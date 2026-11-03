@@ -1,0 +1,37 @@
+{
+	"type": "module",
+	"private": true,
+	"devEngines": {
+		"packageManager": {
+			"name": "pnpm",
+			"version": "^12.16.1",
+			"onFail": "download"
+		},
+		"runtime": {
+			"name": "node",
+			"version": "^26.13.0",
+			"onFail": "download"
+		}
+	},
+	"scripts": {
+		"fmt": "oxfmt --check .",
+		"fmt:fix": "oxfmt .",
+		"lint": "oxlint",
+		"lint:fix": "oxlint --fix",
+		"check": "tsc --build",
+		"test": "vitest run"
+	},
+	"devDependencies": {
+		"@bastidood/eslint-plugin-slopstopper": "catalog:",
+		"@bastidood/oxfmt-config": "catalog:",
+		"@bastidood/oxlint-config": "catalog:",
+		"@bastidood/tsconfig": "catalog:",
+		"@types/node": "catalog:",
+		"oxfmt": "catalog:",
+		"oxlint": "catalog:",
+		"oxlint-plugin-eslint": "catalog:",
+		"oxlint-tsgolint": "catalog:",
+		"typescript": "catalog:",
+		"vitest": "catalog:"
+	}
+}

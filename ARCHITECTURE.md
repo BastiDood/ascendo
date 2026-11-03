@@ -1,0 +1,222 @@
+# Ascendo Architecture
+
+Ascendo runs offline evaluations of Claude Code plugins. It replaces each MCP server of the plugin with a fake server that uses a SQLite database for its state. It runs the plugin through the Claude Agent SDK, records the transcript, and grades the result.
+
+This document records the current design. Keep it current: change it when a decision changes, and remove text that is no longer true.
+
+## Scope
+
+- Ascendo is a library (`@ascendo/core`) and a CLI (`@ascendo/cli`, command `ascendo`) for developers on their local machines.
+- The harness is Claude Code through the Claude Agent SDK. The design keeps the harness behind one module, so that a Codex harness can be added later.
+- Evaluations are offline. Only the fake servers are available to the agent.
+- Ascendo runs suites and reports scores. Baselines, A/B comparisons, and other orchestration are the responsibility of the caller.
+
+## Terms
+
+| Term      | Meaning                                                                               |
+| --------- | ------------------------------------------------------------------------------------- |
+| Server    | A fake MCP server: a Drizzle schema and one tool module per tool.                     |
+| Tool      | One tool of a server: input schema, optional output schema, description, and handler. |
+| Task      | One evaluation: a prompt, a world, a workspace, and graders.                          |
+| World     | The start state of the server databases for a task: rows and faults.                  |
+| Workspace | The files in the working directory of the agent at the start of a run.                |
+| Grader    | One check on a finished run. It returns a score from 0 to 1.                          |
+| Judge     | A grader that a model runs from a Markdown rubric.                                    |
+| Run       | One execution of one task. A task has `runs` runs (default 3).                        |
+| Suite     | All tasks that one command runs.                                                      |
+
+## File System Conventions
+
+The file system defines the suite. The rules are:
+
+- A `+` prefix marks a file or directory that Ascendo reads for a fixed role. A `+` name is never an ID.
+- Any other file stem is an ID in the context of its directory. A server directory name is the server ID. A tool file stem is the tool name. A task directory name is the task ID. A grader file stem is the grader ID.
+- A `_` prefix marks a private file or directory. Ascendo ignores it. Other files can import it.
+- The contents of `+workspace/` are data. Ascendo copies them and does not interpret them.
+
+```text
+evals/
+├── +config.ts
+├── servers/
+│   └── <server>/
+│       ├── +schema.ts
+│       ├── +search.sql
+│       └── <tool>.ts
+└── tasks/
+    └── <task>/
+        ├── +prompt.md
+        ├── +world.ts
+        ├── +workspace/
+        └── +graders/
+            ├── <grader>.ts
+            └── <grader>.md
+```
+
+Use one Node subpath import for the suite, `"#evals/*": "./evals/*"`, in `package.json`. Ascendo uses it in generated types.
+
+## Configuration
+
+`evals/+config.ts` exports a `Config`. The run model is mandatory. The mock model and the judge model are optional. Each unset field of the mock settings and the judge settings falls back to the run settings.
+
+```ts
+import type { Config } from '@ascendo/core';
+
+export default {
+	models: {
+		run: { model: 'claude-sonnet-5-5', effort: 'high' },
+		judge: { model: 'claude-opus-5-5' },
+	},
+	runs: 3,
+} satisfies Config;
+```
+
+`+prompt.md` frontmatter can override the run settings for one task. A judge `.md` frontmatter can override the judge settings for one judge.
+
+## Servers
+
+`+schema.ts` defines the Drizzle tables of the server (Drizzle ORM v1 on `node:sqlite`). Each server has its own in-memory database. Table names have no prefix.
+
+`+search.sql` creates the FTS5 and `vec0` virtual tables and their triggers. Drizzle cannot define virtual tables. Declare each virtual table in `+schema.ts` as `sqliteView(...).existing()` to query it with Drizzle.
+
+A tool file exports a `Tool` as its default export:
+
+```ts
+import type { Tool } from '@ascendo/core';
+import { eq } from 'drizzle-orm';
+import { createSelectSchema } from 'drizzle-orm/zod';
+import { z } from 'zod';
+
+import { issues } from './+schema.ts';
+
+const input = z.object({ id: z.number().int() });
+const output = createSelectSchema(issues);
+
+export default {
+	description: 'Fetch one issue by its ID.',
+	input,
+	output,
+	handler: ({ input, db, structured, error }) => {
+		const issue = db.select().from(issues).where(eq(issues.id, input.id)).get();
+		return issue ? structured(issue) : error(`Issue ${input.id} not found.`);
+	},
+} satisfies Tool<typeof input, typeof output>;
+```
+
+Rules for tools:
+
+- `input` and `output` implement Standard Schema and Standard JSON Schema. Zod 4.2+ and ArkType implement both. Wrap a Valibot schema with `toStandardJsonSchema`.
+- Ascendo advertises `input` as `inputSchema` and `output` as `outputSchema`. It validates the input of each call and the value of each `structured()` result.
+- A returned string is one text block. Ascendo does not parse it.
+- `structured(value)` returns `structuredContent` and the serialized JSON as a text block.
+- `error(message)` returns a tool execution error.
+- `file(specifier)` returns a content block. The file extension selects the block type: text, image, audio, or embedded resource.
+- A plain object is not a valid result. This prevents confusion between a content block and a row.
+
+## Tasks
+
+`+prompt.md` contains the first user message. Its frontmatter contains only overrides, such as limits and model settings.
+
+`+world.ts` exports a `World`: the rows of each server database and the faults of each tool. A fault replaces the result of a matching call with a tool error.
+
+```ts
+import type { World } from '@ascendo/core';
+
+export default {
+	tracker: {
+		rows: {
+			issues: [{ id: 4820, title: 'Login fails on Safari 19', priority: 'high', assignee: 'lee' }],
+		},
+		faults: { get_issue: [{ attempt: 1, error: '503 Service Unavailable' }] },
+	},
+} satisfies World;
+```
+
+A task has one world. To test a variation, create a separate task.
+
+## Graders
+
+Each file in `+graders/` is one grader. The file stem is the grader ID.
+
+A `.ts` grader exports a `Grader` as its default export. Presets return a `Grader`. To set metadata on a preset, spread it into a new object.
+
+```ts
+import type { Grader } from '@ascendo/core';
+import { callCount } from '@ascendo/core/presets';
+
+export default { ...callCount('tracker', 'get_issue', 1), weight: 2 } satisfies Grader;
+```
+
+A grader receives a `GradeContext`:
+
+- `transcript`: the normalized transcript and its indexes (`reply`, `toolUses`, `calls`). Ascendo computes each index on first access, freezes it, and shares it with all graders of the run.
+- `workspace`: a read-only snapshot of the final workspace (`root`) and the list of changed paths (`changes`). Ascendo compares content hashes from the start and the end of the run.
+- `db`: the final database of each server.
+
+A `.md` grader is a judge. The body is the rubric. The frontmatter can set `model`, `effort`, `thinking`, and `votes` (default 1). A judge is an Agent SDK session with read-only tools. Its working directory contains the normalized transcript and the final workspace snapshot. The judge returns a verdict and a `rationale`.
+
+## Scoring
+
+- A grader score is a number from 0 to 1. Presets return 0 or 1. A judge returns the fraction of PASS votes.
+- The run score is the weighted mean of the grader scores.
+- A required grader with a score below 1 sets the run score to 0.
+- A grader passes in a run when its score is at or above the threshold (default 1). A run passes when its score is at or above the threshold.
+- The report gives the mean, pass@k, and pass^k for each grader, each task, and the suite.
+
+## Run Lifecycle
+
+1. Discover the suite from the file system.
+2. For each server, create a template database: generate the DDL from `+schema.ts` (`drizzle-kit/payload/sqlite`), execute it, execute `+search.sql`, and serialize the database.
+3. For each run, deserialize a copy of each template and insert the rows of the world.
+4. Copy `+workspace/` into a new OS temporary directory. Record the content hash of each file.
+5. Create one in-process SDK MCP server for each server, named `plugin_<plugin>_<server>`. The tool names are then the same as the names the plugin uses.
+6. Start the Agent SDK session with these options: `settingSources: []`, `persistSession: false`, `strictMcpConfig: true`, `plugins` with the plugin under test, `mcpServers` with the fake servers only, `systemPrompt: { type: 'preset', preset: 'claude_code' }`, and the run settings.
+7. Write each SDK message to `raw.jsonl`. Write the normalized transcript to `transcript.jsonl`.
+8. After the session, compute the workspace changes, copy the final workspace into the results directory, and mount it read-only with `node:vfs`.
+9. Run the graders, then the judges.
+10. Write `result.json`. Delete the temporary directory in all cases, also on interrupt.
+
+## Results
+
+Ascendo writes results to `.ascendo/` in the current directory:
+
+```text
+.ascendo/
+├── types/servers.d.ts
+└── runs/<suite>/<task>/<n>/
+    ├── raw.jsonl
+    ├── transcript.jsonl
+    ├── result.json
+    └── workspace/
+```
+
+The suite report is a versioned JSON document. It contains every run, every grader score and rationale, the settings of each model, the authentication source (`apiKeySource`), and all aggregates. The consumer renders it. Ascendo does not delete results automatically. `ascendo clean` deletes them.
+
+## Generated Types
+
+TypeScript cannot read the file system. `ascendo sync` writes `.ascendo/types/servers.d.ts`. This file augments the `Servers` interface with the schema module and the tool modules of each server. `World`, `GradeContext`, and the presets get their types from it.
+
+The generator does not use the TypeScript API. It lists the server directories and their files, and it writes `typeof import(...)` references. It uses the subpath imports of `package.json` for the specifiers when an entry covers the file. Otherwise it uses relative paths. The project `tsconfig.json` must include `.ascendo/types/**/*.d.ts`.
+
+Only `ascendo sync` generates the types. Other commands do not.
+
+## Not in Scope Yet
+
+- A Codex harness.
+- LLM-backed tool handlers (`claude` handlers that use the mock model).
+- Faults that match on call input.
+- A search helper that escapes FTS5 queries.
+- Record and replay of model answers.
+- Pass-through to live MCP servers.
+- Concurrency limits and cost limits.
+- Isolation from the built-in plugins and other defaults of the harness. Ascendo uses the harness as it is.
+- Rows and files that more than one task shares.
+
+## Sources
+
+- [Test plugins with evals](https://code.claude.com/docs/en/plugin-evals.md): the behavior of `claude plugin eval` that Ascendo improves on.
+- [Agent SDK: TypeScript](https://code.claude.com/docs/en/agent-sdk/typescript.md) and [Modifying system prompts](https://code.claude.com/docs/en/agent-sdk/modifying-system-prompts.md): session options and the default system prompt.
+- [MCP tools specification](https://modelcontextprotocol.io/specification/2026-07-28/server/tools): content blocks, `structuredContent`, and `outputSchema`.
+- [drizzle-team/drizzle-orm#2046](https://github.com/drizzle-team/drizzle-orm/issues/2046): Drizzle has no virtual table support.
+- [Evaluating Large Language Models Trained on Code](https://arxiv.org/abs/2107.03374): pass@k.
+- [τ-bench](https://arxiv.org/abs/2406.12045): pass^k.
+- [Agent-as-a-Judge](https://arxiv.org/abs/2410.10934): judges that inspect the workspace with tools.

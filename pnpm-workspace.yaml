@@ -1,0 +1,38 @@
+packages:
+  - packages/*
+
+catalog:
+  '@anthropic-ai/claude-agent-sdk': ^0.3.317
+  '@bastidood/eslint-plugin-slopstopper': ^0.3.0
+  '@bastidood/oxfmt-config': ^0.1.1
+  '@bastidood/oxlint-config': ^0.4.0
+  '@bastidood/tsconfig': ^0.1.1
+  '@standard-schema/spec': ^1.1.0
+  '@types/node': ^26.6.6
+  drizzle-orm: 1.0.0-rc.5
+  oxfmt: ^0.75.0
+  oxlint: ^1.90.0
+  oxlint-plugin-eslint: ^1.90.0
+  oxlint-tsgolint: ^7.0.2005
+  tsdown: ^0.23.4
+  type-fest: ^5.10.0
+  typescript: ^7.0.2
+  vitest: ^5.1.0
+
+autoDedupe: true
+
+catalogPrune: true
+
+engineStrict: true
+
+lockfile:
+  includeResolutionSettings: true
+
+minimumReleaseAgeExclude:
+  - '@bastidood/*'
+
+minimumReleaseAgeStrict: true
+
+saveTypes: true
+
+trustPolicy: no-downgrade

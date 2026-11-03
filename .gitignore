@@ -1,0 +1,7 @@
+node_modules/
+dist/
+*.tsbuildinfo
+.ascendo/
+.env
+.env.*
+!.env.example

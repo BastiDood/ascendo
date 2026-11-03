@@ -1,0 +1,33 @@
+{
+	"name": "@ascendo/cli",
+	"version": "0.0.0",
+	"type": "module",
+	"imports": {
+		"#*": "./src/*"
+	},
+	"bin": {
+		"ascendo": "./src/main.ts"
+	},
+	"files": [
+		"dist"
+	],
+	"publishConfig": {
+		"bin": {
+			"ascendo": "./dist/main.mjs"
+		}
+	},
+	"scripts": {
+		"prepack": "tsdown",
+		"check": "tsc"
+	},
+	"dependencies": {
+		"@ascendo/core": "workspace:*"
+	},
+	"devDependencies": {
+		"@types/node": "catalog:",
+		"tsdown": "catalog:"
+	},
+	"engines": {
+		"node": "^26.12.1"
+	}
+}
