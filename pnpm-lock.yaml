@@ -168,51 +168,15 @@ settings:
 
 catalogs:
   default:
-    '@anthropic-ai/claude-agent-sdk':
-      specifier: ^0.3.317
-      version: 0.3.317
-    '@bastidood/eslint-plugin-slopstopper':
-      specifier: ^0.3.0
-      version: 0.3.0
-    '@bastidood/oxfmt-config':
-      specifier: ^0.1.1
-      version: 0.1.1
-    '@bastidood/oxlint-config':
-      specifier: ^0.4.0
-      version: 0.4.0
     '@bastidood/tsconfig':
       specifier: ^0.1.1
       version: 0.1.1
-    '@drizzle-team/brocli':
-      specifier: ^0.12.1
-      version: 0.12.1
-    '@standard-schema/spec':
-      specifier: ^1.1.0
-      version: 1.1.0
     '@types/node':
       specifier: ^26.6.6
       version: 26.6.6
-    drizzle-orm:
-      specifier: 1.0.0-rc.5
-      version: 1.0.0-rc.5
-    oxfmt:
-      specifier: ^0.75.0
-      version: 0.75.0
-    oxlint:
-      specifier: ^1.90.0
-      version: 1.90.0
-    oxlint-plugin-eslint:
-      specifier: ^1.90.0
-      version: 1.90.0
-    oxlint-tsgolint:
-      specifier: ^7.0.2005
-      version: 7.0.2005
     tsdown:
       specifier: ^0.23.4
       version: 0.23.4
-    type-fest:
-      specifier: ^5.10.0
-      version: 5.10.0
     typescript:
       specifier: ^7.0.2
       version: 7.0.2
@@ -225,13 +189,13 @@ importers:
   .:
     devDependencies:
       '@bastidood/eslint-plugin-slopstopper':
-        specifier: 'catalog:'
+        specifier: ^0.3.0
         version: 0.3.0
       '@bastidood/oxfmt-config':
-        specifier: 'catalog:'
+        specifier: ^0.1.1
         version: 0.1.1(oxfmt@0.75.0)
       '@bastidood/oxlint-config':
-        specifier: 'catalog:'
+        specifier: ^0.4.0
         version: 0.4.0(@bastidood/eslint-plugin-slopstopper@0.3.0)(oxlint-plugin-eslint@1.90.0)(oxlint-tsgolint@7.0.2005)(oxlint@1.90.0(oxlint-tsgolint@7.0.2005))
       '@bastidood/tsconfig':
         specifier: 'catalog:'
@@ -243,16 +207,16 @@ importers:
         specifier: runtime:^26.13.0
         version: runtime:26.13.0
       oxfmt:
-        specifier: 'catalog:'
+        specifier: ^0.75.0
         version: 0.75.0
       oxlint:
-        specifier: 'catalog:'
+        specifier: ^1.90.0
         version: 1.90.0(oxlint-tsgolint@7.0.2005)
       oxlint-plugin-eslint:
-        specifier: 'catalog:'
+        specifier: ^1.90.0
         version: 1.90.0
       oxlint-tsgolint:
-        specifier: 'catalog:'
+        specifier: ^7.0.2005
         version: 7.0.2005
       typescript:
         specifier: 'catalog:'
@@ -267,37 +231,52 @@ importers:
         specifier: workspace:*
         version: link:../core
       '@drizzle-team/brocli':
-        specifier: 'catalog:'
+        specifier: ^0.12.1
         version: 0.12.1
     devDependencies:
+      '@bastidood/tsconfig':
+        specifier: 'catalog:'
+        version: 0.1.1
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.6
       tsdown:
         specifier: 'catalog:'
         version: 0.23.4(typescript@7.0.2)
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
 
   packages/core:
     dependencies:
       '@anthropic-ai/claude-agent-sdk':
-        specifier: 'catalog:'
+        specifier: ^0.3.317
         version: 0.3.317(@anthropic-ai/sdk@1.4.0(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(zod@4.6.7)
       '@standard-schema/spec':
-        specifier: 'catalog:'
+        specifier: ^1.1.0
         version: 1.1.0
       type-fest:
-        specifier: 'catalog:'
+        specifier: ^5.10.0
         version: 5.10.0
     devDependencies:
+      '@bastidood/tsconfig':
+        specifier: 'catalog:'
+        version: 0.1.1
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.6
       drizzle-orm:
-        specifier: 'catalog:'
+        specifier: 1.0.0-rc.5
         version: 1.0.0-rc.5(@opentelemetry/api@1.10.0)(zod@4.6.7)
       tsdown:
         specifier: 'catalog:'
         version: 0.23.4(typescript@7.0.2)
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(vite@8.3.5(@types/node@26.6.6))
 
 packages:
 

@@ -22,11 +22,13 @@
 	},
 	"dependencies": {
 		"@ascendo/core": "workspace:*",
-		"@drizzle-team/brocli": "catalog:"
+		"@drizzle-team/brocli": "^0.12.1"
 	},
 	"devDependencies": {
+		"@bastidood/tsconfig": "catalog:",
 		"@types/node": "catalog:",
-		"tsdown": "catalog:"
+		"tsdown": "catalog:",
+		"typescript": "catalog:"
 	},
 	"engines": {
 		"node": "^26.12.1"
