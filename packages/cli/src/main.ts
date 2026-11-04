@@ -1,24 +1,26 @@
 #!/usr/bin/env node
 import { resolve } from 'node:path';
-import process, { cwd, stdout, stderr } from 'node:process';
-import { parseArgs } from 'node:util';
+import { cwd, stdout } from 'node:process';
 
 import { sync } from '@ascendo/core';
+import { command, run, string } from '@drizzle-team/brocli';
 
-const {
-	positionals: [command],
-	values,
-} = parseArgs({
-	allowPositionals: true,
-	options: { suite: { type: 'string', default: 'evals' } },
+const syncCommand = command({
+	name: 'sync',
+	desc: 'Generate the server types in .ascendo/types/servers.d.ts.',
+	options: {
+		suite: string()
+			.desc('Suite directory, relative to the current directory.')
+			.default('evals'),
+	},
+	transform({ suite }) {
+		const root = cwd();
+		return { root, suite: resolve(root, suite) };
+	},
+	async handler(options) {
+		const { output, servers, tools } = await sync(options);
+		stdout.write(`Wrote ${output} (${servers} servers, ${tools} tools).\n`);
+	},
 });
 
-if (command === 'sync') {
-	const root = cwd();
-	const { output, servers, tools } = await sync({ root, suite: resolve(root, values.suite) });
-	stdout.write(`Wrote ${output} (${servers} servers, ${tools} tools).\n`);
-} else {
-	const placeholder = command ?? '(none)';
-	stderr.write(`ascendo: unknown command ${placeholder}\n`);
-	process.exitCode = 1;
-}
+await run([syncCommand], { name: 'ascendo' });

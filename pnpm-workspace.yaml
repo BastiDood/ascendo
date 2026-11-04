@@ -7,6 +7,7 @@ catalog:
   '@bastidood/oxfmt-config': ^0.1.1
   '@bastidood/oxlint-config': ^0.4.0
   '@bastidood/tsconfig': ^0.1.1
+  '@drizzle-team/brocli': ^0.12.1
   '@standard-schema/spec': ^1.1.0
   '@types/node': ^26.6.6
   drizzle-orm: 1.0.0-rc.5

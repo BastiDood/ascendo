@@ -183,6 +183,9 @@ catalogs:
     '@bastidood/tsconfig':
       specifier: ^0.1.1
       version: 0.1.1
+    '@drizzle-team/brocli':
+      specifier: ^0.12.1
+      version: 0.12.1
     '@standard-schema/spec':
       specifier: ^1.1.0
       version: 1.1.0
@@ -263,6 +266,9 @@ importers:
       '@ascendo/core':
         specifier: workspace:*
         version: link:../core
+      '@drizzle-team/brocli':
+        specifier: 'catalog:'
+        version: 0.12.1
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
@@ -385,6 +391,9 @@ packages:
 
   '@bastidood/tsconfig@0.1.1':
     resolution: {integrity: sha512-hKtuEmPIl+hcW+nyjGFlQSQGegTo5cgvIuJIVNTaCYyHCWx/dBbOGoTuo0+Zf14qVZCYfW4XKvGhglhpBhRJAQ==}
+
+  '@drizzle-team/brocli@0.12.1':
+    resolution: {integrity: sha512-yHwomvolVafvUXhy5TdiJVkuNCxXn+bKOs2aWiWEQh/5YaV97Oa/abJz3dmx7lxgIUsUlS1Jl4mEfvJPo3YsVw==}
 
   '@hono/node-server@2.1.6':
     resolution: {integrity: sha512-p/KH9MnfNcsm3sR6x4lNgm5j+QN4Et8srKredl9DZfXiyZ1UQ3aQ2YVpFLbqktYN5JI+DB+VZFKM2PqE5hLKjQ==}
@@ -2163,6 +2172,8 @@ snapshots:
       oxlint-tsgolint: 7.0.2005
 
   '@bastidood/tsconfig@0.1.1': {}
+
+  '@drizzle-team/brocli@0.12.1': {}
 
   '@hono/node-server@2.1.6(hono@4.13.16)':
     dependencies:

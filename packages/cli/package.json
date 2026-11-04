@@ -21,7 +21,8 @@
 		"check": "tsc"
 	},
 	"dependencies": {
-		"@ascendo/core": "workspace:*"
+		"@ascendo/core": "workspace:*",
+		"@drizzle-team/brocli": "catalog:"
 	},
 	"devDependencies": {
 		"@types/node": "catalog:",
