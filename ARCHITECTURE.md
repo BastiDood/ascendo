@@ -7,6 +7,8 @@ This document records the current design. Keep it current: change it when a deci
 ## Scope
 
 - Ascendo is a library (`@ascendo/core`) and a CLI (`@ascendo/cli`, command `ascendo`) for developers on their local machines.
+- The CLI resolves paths relative to the current directory and parses arguments and overrides. It does nothing else. It passes the base directories and overrides to core as explicit options. Another frontend, such as a web UI, uses the same core API.
+- Core does not assume base directories. Core owns the layout below them (for example `<root>/package.json` and `<root>/.ascendo/`) and traverses it by its conventions. Core also owns the domain defaults (runs per task, the pass threshold, judge votes, and the fallback of mock and judge settings to run settings). An override from the frontend has priority over `+config.ts`, and `+config.ts` has priority over the defaults of core.
 - The harness is Claude Code through the Claude Agent SDK. The design keeps the harness behind one module, so that a Codex harness can be added later.
 - Evaluations are offline. Only the fake servers are available to the agent.
 - Ascendo runs suites and reports scores. Baselines, A/B comparisons, and other orchestration are the responsibility of the caller.
@@ -196,6 +198,10 @@ The suite report is a versioned JSON document. It contains every run, every grad
 TypeScript cannot read the file system. `ascendo sync` writes `.ascendo/types/servers.d.ts`. This file augments the `Servers` interface with the schema module and the tool modules of each server. `World`, `GradeContext`, and the presets get their types from it.
 
 The generator does not use the TypeScript API. It lists the server directories and their files, and it writes `typeof import(...)` references. It uses the subpath imports of `package.json` for the specifiers when an entry covers the file. Otherwise it uses relative paths. The project `tsconfig.json` must include `.ascendo/types/**/*.d.ts`.
+
+`sync` from `@ascendo/core` takes two directories: the project root and the suite. Core owns the layout below them. It globs `<suite>/servers/*/*.ts`, reads `<root>/package.json`, and writes `<root>/.ascendo/types/servers.d.ts`. The output is inside the root, so TypeScript resolves its subpath imports against the project `package.json`. `sync` fails when the suite is not a directory.
+
+The CLI command is `ascendo sync`. It passes the current directory as the root and `./evals` (or `--suite <dir>`) as the suite.
 
 Only `ascendo sync` generates the types. Other commands do not.
 

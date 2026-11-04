@@ -1,0 +1,47 @@
+import { glob, mkdir, stat, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+import { OUTPUT, planServers } from './plan.ts';
+import { renderServers } from './render.ts';
+import { parseImports } from './specifier.ts';
+
+export interface SyncOptions {
+	/** Project directory, which contains `package.json`. */
+	readonly root: string;
+	/** Suite directory. */
+	readonly suite: string;
+}
+
+/**
+ * Globs `<suite>/servers/*\/*.ts`, reads the `imports` field of `<root>/package.json`, and writes
+ * `<root>/.ascendo/types/servers.d.ts`. Fails when `suite` is not a directory, so that a wrong path
+ * cannot overwrite the declaration file with no servers.
+ */
+export async function sync({ root, suite }: SyncOptions) {
+	const entry = await stat(suite);
+	if (!entry.isDirectory()) throw new Error(`${suite} is not a directory.`);
+
+	const [paths, imports] = await Promise.all([
+		listServerFiles(suite),
+		readImports(join(root, 'package.json')),
+	]);
+	const servers = planServers(imports, root, paths);
+
+	const output = join(root, OUTPUT);
+	await mkdir(dirname(output), { recursive: true });
+	await writeFile(output, renderServers(servers));
+
+	const tools = servers.reduce((total, { tools: { length } }) => total + length, 0);
+	return { output, servers: servers.length, tools };
+}
+
+async function listServerFiles(suite: string) {
+	return await Array.fromAsync(glob('servers/*/*.ts', { cwd: suite }), path => join(suite, path));
+}
+
+async function readImports(manifest: string) {
+	const { href } = pathToFileURL(manifest);
+	const namespace: unknown = await import(href, { with: { type: 'json' } });
+	return parseImports(namespace);
+}

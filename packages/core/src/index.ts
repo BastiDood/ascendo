@@ -277,3 +277,5 @@ export interface Config {
 	/** Runs per task. Defaults to 3. */
 	readonly runs?: number;
 }
+
+export { sync, type SyncOptions } from '#sync/sync.ts';
