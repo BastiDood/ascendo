@@ -1,17 +1,15 @@
 import { cp, mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 
-import type { SDKResultMessage } from '@anthropic-ai/claude-agent-sdk';
-
 import { runsDirectory } from '#results.ts';
 
 import { diffHashes } from './changes.ts';
 import { discoverSuite, type Suite } from './discover/discover.ts';
 import { createFakeServer } from './fake/server.ts';
 import { grade } from './grade.ts';
-import { createJudge } from './judge.ts';
-import { scoreRun, summarize } from './score.ts';
-import { runSession, type Session } from './session.ts';
+import { createJudge, type JudgeSession } from './judge.ts';
+import { scoreRun, summarize, summarizeSuite } from './score.ts';
+import { describeSession, runSession } from './session.ts';
 import { resolveSettings, type Settings } from './settings.ts';
 import { createTranscript, normalizeMessages } from './transcript.ts';
 import { hashFiles, prepareWorkspace } from './workspace.ts';
@@ -26,6 +24,8 @@ export interface RunOptions {
 	readonly signal: AbortSignal;
 	readonly onRun: (result: RunResult) => void;
 }
+
+const REPORT_VERSION = 1;
 
 type Task = Suite['tasks'][number];
 type Server = Suite['servers'][number];
@@ -57,7 +57,7 @@ export async function runSuite({ root, suite, plugin, signal, onRun }: RunOption
 	);
 
 	const name = basename(suite);
-	const directory = await createRunDirectory(runsDirectory(root));
+	const { directory, started } = await createRunDirectory(runsDirectory(root));
 	const runs: RunResult[] = [];
 	for (const task of tasks) {
 		for (let attempt = 1; attempt <= settings.runs; ++attempt) {
@@ -78,13 +78,22 @@ export async function runSuite({ root, suite, plugin, signal, onRun }: RunOption
 		}
 	}
 
-	return {
+	const summaries = tasks.map(({ id }) => summarizeTask(id, runs, settings.threshold));
+	const report = {
+		version: REPORT_VERSION,
 		suite: name,
-		directory,
+		started,
 		settings,
-		tasks: tasks.map(({ id }) => summarizeTask(id, runs, settings.threshold)),
+		runs,
+		tasks: summaries,
+		summary: summarizeSuite(summaries.map(({ summary }) => summary)),
+		cost: costOf(runs),
 	};
+	await writeFile(join(directory, 'report.json'), `${JSON.stringify(report, null, '\t')}\n`);
+	return { directory, report };
 }
+
+export type Report = Awaited<ReturnType<typeof runSuite>>['report'];
 
 async function runTask({
 	suite,
@@ -117,8 +126,17 @@ async function runTask({
 		messages.map(message => `${JSON.stringify(message)}\n`).join(''),
 	);
 
+	const judgeSessions: JudgeSession[] = [];
 	const judges = task.judges.map(judge =>
-		createJudge(judge, { prompt: task.prompt, settings: settings.judge, results, signal }),
+		createJudge(judge, {
+			prompt: task.prompt,
+			settings: settings.judge,
+			results,
+			signal,
+			onVote(vote) {
+				judgeSessions.push(vote);
+			},
+		}),
 	);
 	const outcomes = await grade([...task.graders, ...judges], {
 		transcript: createTranscript(messages, calls),
@@ -136,6 +154,7 @@ async function runTask({
 		graders: outcomes,
 		changes,
 		session: describeSession(session),
+		judgeSessions,
 	};
 	await writeFile(join(results, 'result.json'), `${JSON.stringify(result, null, '\t')}\n`);
 	return result;
@@ -214,28 +233,22 @@ function startFake(fakeServers: AsyncDisposableStack, world: OpenWorld) {
 async function createRunDirectory(parent: string) {
 	await mkdir(parent, { recursive: true });
 
+	const started = Temporal.Now.instant().toString({ smallestUnit: 'second' });
 	// Windows forbids `:` in file names.
-	const started = Temporal.Now.instant().toString({ smallestUnit: 'second' }).replaceAll(':', '');
-	return await mkdtemp(join(parent, `${started}-`));
+	const directory = await mkdtemp(join(parent, `${started.replaceAll(':', '')}-`));
+	return { directory, started };
 }
 
-function describeSession({ init, result }: Session) {
+function costOf(runs: readonly RunResult[]) {
+	const judgeSessions = runs.flatMap(({ judgeSessions: sessions }) => sessions);
 	return {
-		model: init?.model,
-		apiKeySource: init?.apiKeySource,
-		claudeCodeVersion: init?.claude_code_version,
-		outcome: result?.subtype,
-		turns: result?.num_turns,
-		durationMs: result?.duration_ms,
-		costUsd: result?.total_cost_usd,
-		errors: errorsOf(result),
+		agentUsd: sumCost(runs.map(({ session }) => session)),
+		judgeUsd: sumCost(judgeSessions.map(({ session }) => session)),
 	};
 }
 
-function errorsOf(result: SDKResultMessage | undefined) {
-	if (typeof result === 'undefined') return ['The session ended without a result.'];
-	if (result.subtype === 'success') return result.is_error ? [result.result] : [];
-	return result.errors;
+function sumCost(sessions: readonly { readonly costUsd: number | undefined }[]) {
+	return sessions.reduce((total, { costUsd }) => total + (costUsd ?? 0), 0);
 }
 
 function summarizeTask(id: string, runs: readonly RunResult[], threshold: number) {

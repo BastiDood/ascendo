@@ -24,12 +24,11 @@ function weightedMean(outcomes: readonly GraderOutcome[]) {
 export function summarize(scores: readonly number[], threshold: number) {
 	const runs = scores.length;
 	const { length: passes } = scores.filter(score => score >= threshold);
-	const mean = runs === 0 ? 0 : scores.reduce((total, score) => total + score, 0) / runs;
 
 	return {
 		runs,
 		passes,
-		mean,
+		mean: average(scores),
 		passAtK: Array.from({ length: runs }, (_, index) =>
 			passAtK({ runs, passes, k: index + 1 }),
 		),
@@ -37,6 +36,30 @@ export function summarize(scores: readonly number[], threshold: number) {
 			passHatK({ runs, passes, k: index + 1 }),
 		),
 	};
+}
+
+export type Summary = ReturnType<typeof summarize>;
+
+/** Each task counts equally, whatever its number of runs. */
+export function summarizeSuite(tasks: readonly Summary[]) {
+	const depth = tasks.length === 0 ? 0 : Math.min(...tasks.map(({ runs }) => runs));
+	return {
+		tasks: tasks.length,
+		mean: average(tasks.map(({ mean }) => mean)),
+		passAtK: atDepth(passAtK),
+		passHatK: atDepth(passHatK),
+	};
+
+	function atDepth(rate: typeof passAtK) {
+		return Array.from({ length: depth }, (_, index) =>
+			average(tasks.map(({ runs, passes }) => rate({ runs, passes, k: index + 1 }))),
+		);
+	}
+}
+
+function average(values: readonly number[]) {
+	if (values.length === 0) return 0;
+	return values.reduce((total, value) => total + value, 0) / values.length;
 }
 
 export interface PassSample {

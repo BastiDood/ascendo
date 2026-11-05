@@ -7,7 +7,7 @@ import type { RunSettings } from '#index.ts';
 
 import type { NamedGrader } from './grade.ts';
 import type { JudgeFrontMatter } from './parse.ts';
-import { runSession } from './session.ts';
+import { describeSession, runSession } from './session.ts';
 import { resolveJudge } from './settings.ts';
 import { TemporaryDirectory } from './workspace.ts';
 
@@ -54,12 +54,18 @@ export interface TaskJudge {
 	readonly rubric: string;
 }
 
+export interface JudgeSession extends Vote {
+	readonly session: ReturnType<typeof describeSession>;
+}
+
 export interface JudgeContext {
 	/** The prompt of the task that the run answered. */
 	readonly prompt: string;
 	readonly settings: RunSettings;
 	readonly results: string;
 	readonly signal: AbortSignal;
+	/** Receives every vote session, also one that ends without a verdict, for the results. */
+	readonly onVote: (session: JudgeSession) => void;
 }
 
 /** A judge is a grader, so it gets the same weight, requirement, and score handling as a `.ts` grader. */
@@ -90,6 +96,7 @@ async function judge({
 	votes,
 	results,
 	signal,
+	onVote,
 	snapshot,
 }: JudgeOptions) {
 	await using directory = await TemporaryDirectory.create('ascendo-judge-');
@@ -113,6 +120,7 @@ async function judge({
 				cwd: directory.path,
 				raw: join(raws, `${index + 1}.jsonl`),
 				signal,
+				onVote,
 			}),
 	);
 	return tally(verdicts);
@@ -126,10 +134,20 @@ interface BallotOptions {
 	readonly cwd: string;
 	readonly raw: string;
 	readonly signal: AbortSignal;
+	readonly onVote: JudgeContext['onVote'];
 }
 
-async function castVote({ vote, prompt, rubric, settings, cwd, raw, signal }: BallotOptions) {
-	const { result } = await runSession({
+async function castVote({
+	vote,
+	prompt,
+	rubric,
+	settings,
+	cwd,
+	raw,
+	signal,
+	onVote,
+}: BallotOptions) {
+	const session = await runSession({
 		prompt: `<task_prompt>\n${prompt}\n</task_prompt>\n\n<grading_criteria>\n${rubric}\n</grading_criteria>`,
 		options: {
 			...settings,
@@ -144,7 +162,9 @@ async function castVote({ vote, prompt, rubric, settings, cwd, raw, signal }: Ba
 		signal,
 		raw,
 	});
+	onVote({ ...vote, session: describeSession(session) });
 
+	const { result } = session;
 	if (result?.subtype !== 'success') {
 		throw new JudgeError(vote, `the session ended with ${result?.subtype ?? 'no result'}.`);
 	}

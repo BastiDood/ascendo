@@ -60,3 +60,22 @@ export async function runSession({ prompt, options, signal, raw }: SessionOption
 }
 
 export type Session = Awaited<ReturnType<typeof runSession>>;
+
+export function describeSession({ init, result }: Session) {
+	return {
+		model: init?.model,
+		apiKeySource: init?.apiKeySource,
+		claudeCodeVersion: init?.claude_code_version,
+		outcome: result?.subtype,
+		turns: result?.num_turns,
+		durationMs: result?.duration_ms,
+		costUsd: result?.total_cost_usd,
+		errors: errorsOf(result),
+	};
+}
+
+function errorsOf(result: SDKResultMessage | undefined) {
+	if (typeof result === 'undefined') return ['The session ended without a result.'];
+	if (result.subtype === 'success') return result.is_error ? [result.result] : [];
+	return result.errors;
+}

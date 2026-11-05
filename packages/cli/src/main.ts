@@ -2,7 +2,7 @@
 import { resolve } from 'node:path';
 import process, { cwd, stdout } from 'node:process';
 
-import { clean, runSuite, sync, type RunResult } from '@ascendo/core';
+import { clean, runSuite, sync, type Report, type RunResult } from '@ascendo/core';
 import { command, run, string } from '@drizzle-team/brocli';
 
 const syncCommand = command({
@@ -48,17 +48,12 @@ const runCommand = command({
 			controller.abort();
 		}
 
-		const { directory, tasks } = await runSuite({
+		const { directory, report } = await runSuite({
 			...options,
 			signal: controller.signal,
 			onRun: printRun,
 		});
-		for (const { id, summary } of tasks) {
-			const { runs, passes, mean, passAtK, passHatK } = summary;
-			stdout.write(`${id}: mean ${mean.toFixed(2)}, ${passes}/${runs} passed\n`);
-			stdout.write(`  pass@1..${runs}: ${formatSeries(passAtK)}\n`);
-			stdout.write(`  pass^1..${runs}: ${formatSeries(passHatK)}\n`);
-		}
+		printReport(report);
 		stdout.write(`Results are in ${directory}.\n`);
 	},
 });
@@ -84,6 +79,22 @@ function printRun({ task, attempt, score, passed, graders, session }: RunResult)
 function describeOutcome({ id, score, rationale }: RunResult['graders'][number]) {
 	const head = `${id}: ${score.toFixed(2)}`;
 	return typeof rationale === 'undefined' ? head : `${head} (${rationale})`;
+}
+
+function printReport({ tasks, summary, cost: { agentUsd, judgeUsd } }: Report) {
+	for (const { id, summary: task } of tasks) {
+		stdout.write(`${id}: mean ${task.mean.toFixed(2)}, ${task.passes}/${task.runs} passed\n`);
+		printRates(task);
+	}
+
+	const costs = `$${agentUsd.toFixed(4)} agent, $${judgeUsd.toFixed(4)} judges`;
+	stdout.write(`suite: mean ${summary.mean.toFixed(2)} over ${summary.tasks} tasks, ${costs}\n`);
+	printRates(summary);
+}
+
+function printRates({ passAtK, passHatK }: Pick<Report['summary'], 'passAtK' | 'passHatK'>) {
+	stdout.write(`  pass@1..${passAtK.length}: ${formatSeries(passAtK)}\n`);
+	stdout.write(`  pass^1..${passHatK.length}: ${formatSeries(passHatK)}\n`);
 }
 
 function formatSeries(values: readonly number[]) {

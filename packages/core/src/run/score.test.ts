@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { passAtK, passHatK, scoreRun, summarize } from './score.ts';
+import { passAtK, passHatK, scoreRun, summarize, summarizeSuite } from './score.ts';
 
 describe('run scoring', () => {
 	test('takes the weighted mean of the grader scores', () => {
@@ -57,5 +57,20 @@ describe('pass rates', () => {
 		expect(mean).toBeCloseTo(2.5 / 3);
 		expect(atK.map(value => value.toFixed(4))).toStrictEqual(['0.6667', '1.0000', '1.0000']);
 		expect(hatK.map(value => value.toFixed(4))).toStrictEqual(['0.6667', '0.3333', '0.0000']);
+	});
+});
+
+describe('suite summary', () => {
+	test('weighs every task equally across the mean, pass@k, and pass^k', () => {
+		expect.assertions(1);
+
+		const suite = summarizeSuite([summarize([1, 1], 1), summarize([0, 1], 1)]);
+
+		expect(suite).toStrictEqual({
+			tasks: 2,
+			mean: 0.75,
+			passAtK: [0.75, 1],
+			passHatK: [0.75, 0.5],
+		});
 	});
 });
