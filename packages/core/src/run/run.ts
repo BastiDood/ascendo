@@ -1,14 +1,14 @@
-import { cp, mkdir, mkdtemp, open, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 
-import type { SDKMessage, SDKResultMessage } from '@anthropic-ai/claude-agent-sdk';
+import type { SDKResultMessage } from '@anthropic-ai/claude-agent-sdk';
 
 import { diffHashes } from './changes.ts';
 import { discoverSuite, type Suite } from './discover/discover.ts';
 import { createFakeServer } from './fake/server.ts';
 import { grade } from './grade.ts';
 import { scoreRun, summarize } from './score.ts';
-import { runSession, type Session, type SessionOptions } from './session.ts';
+import { runSession, type Session } from './session.ts';
 import { resolveSettings, type Settings } from './settings.ts';
 import { createTranscript, normalizeMessages } from './transcript.ts';
 import { hashFiles, prepareWorkspace } from './workspace.ts';
@@ -174,12 +174,16 @@ async function runAgent({
 	await using workspace = await prepareWorkspace(task.workspace);
 
 	const before = await hashFiles(workspace.path);
-	const session = await recordSession({
-		cwd: workspace.path,
+	const session = await runSession({
 		prompt: task.prompt,
-		plugin,
-		servers: Object.fromEntries(fakes.map(({ id, config }) => [id, config])),
-		settings: settings.run,
+		options: {
+			...settings.run,
+			cwd: workspace.path,
+			plugins: [{ type: 'local', path: plugin }],
+			mcpServers: Object.fromEntries(fakes.map(({ id, config }) => [id, config])),
+			systemPrompt: { type: 'preset', preset: 'claude_code' },
+			permissionMode: 'auto',
+		},
 		signal,
 		raw: join(results, 'raw.jsonl'),
 	});
@@ -208,21 +212,6 @@ async function createRunDirectory(parent: string) {
 	// Windows forbids `:` in file names.
 	const started = Temporal.Now.instant().toString({ smallestUnit: 'second' }).replaceAll(':', '');
 	return await mkdtemp(join(parent, `${started}-`));
-}
-
-interface RecordOptions extends Omit<SessionOptions, 'onMessage'> {
-	/** Each message is written as it arrives, so that a run that crashes still leaves its messages. */
-	readonly raw: string;
-}
-
-async function recordSession({ raw, ...options }: RecordOptions) {
-	await using handle = await open(raw, 'w');
-	return await runSession({
-		...options,
-		async onMessage(message: SDKMessage) {
-			await handle.write(`${JSON.stringify(message)}\n`);
-		},
-	});
 }
 
 function describeSession({ init, result }: Session) {

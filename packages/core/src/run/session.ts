@@ -1,33 +1,25 @@
+import { open } from 'node:fs/promises';
+
 import {
 	query,
-	type McpServerConfig,
+	type Options,
 	type SDKMessage,
 	type SDKResultMessage,
 	type SDKSystemMessage,
 } from '@anthropic-ai/claude-agent-sdk';
 
-import type { RunSettings } from '#index.ts';
+type Isolation = 'abortController' | 'settingSources' | 'persistSession' | 'strictMcpConfig';
 
 export interface SessionOptions {
-	readonly cwd: string;
 	readonly prompt: string;
-	readonly plugin: string;
-	readonly servers: Readonly<Record<string, McpServerConfig>>;
-	readonly settings: RunSettings;
+	readonly options: Omit<Options, Isolation>;
 	readonly signal: AbortSignal;
-	readonly onMessage: (message: SDKMessage) => Promise<void>;
+	/** Each message is written as it arrives, so that a session that crashes still leaves its messages. */
+	readonly raw: string;
 }
 
-/** The session loads no settings, persists nothing, and sees only the fake servers, so that a run cannot depend on the machine it runs on. */
-export async function runSession({
-	cwd,
-	prompt,
-	plugin,
-	servers,
-	settings,
-	signal,
-	onMessage,
-}: SessionOptions) {
+/** A session loads no settings, persists nothing, and sees only the MCP servers it is given, so that it cannot depend on the machine it runs on. */
+export async function runSession({ prompt, options, signal, raw }: SessionOptions) {
 	// The SDK takes a controller instead of a signal, and it aborts that controller when the
 	// session closes; the listener goes away with it.
 	signal.throwIfAborted();
@@ -37,19 +29,15 @@ export async function runSession({
 		signal: abortController.signal,
 	});
 
+	await using handle = await open(raw, 'w');
 	const session = query({
 		prompt,
 		options: {
-			...settings,
-			cwd,
+			...options,
 			abortController,
 			settingSources: [],
 			persistSession: false,
 			strictMcpConfig: true,
-			plugins: [{ type: 'local', path: plugin }],
-			mcpServers: servers,
-			systemPrompt: { type: 'preset', preset: 'claude_code' },
-			permissionMode: 'auto',
 		},
 	});
 
@@ -59,12 +47,12 @@ export async function runSession({
 	try {
 		for await (const message of session) {
 			messages.push(message);
-			await onMessage(message);
+			await handle.write(`${JSON.stringify(message)}\n`);
 			if (message.type === 'system' && message.subtype === 'init') init = message;
 			if (message.type === 'result') result = message;
 		}
 	} catch (error) {
-		// The SDK throws after an error result; the result already records the failure of the run.
+		// The SDK throws after an error result; the result already records the failure.
 		if (typeof result === 'undefined') throw error;
 	}
 
