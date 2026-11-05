@@ -1,5 +1,7 @@
 import { posix } from 'node:path';
 
+import { isModule, isPublic, stemOf } from './names.ts';
+
 export interface ToolFile {
 	readonly name: string;
 	readonly file: string;
@@ -25,7 +27,7 @@ export function groupServerFiles(paths: readonly string[]) {
 					const stem = stemOf(file);
 					if (stem === '+schema') {
 						server.schema = file;
-					} else if (isTool(stem)) {
+					} else if (isModule(stem)) {
 						server.tools.push({ name: stem, file });
 					}
 					return server;
@@ -38,16 +40,4 @@ export function groupServerFiles(paths: readonly string[]) {
 		.toArray();
 
 	return servers.sort(({ id: a }, { id: b }) => a.localeCompare(b));
-}
-
-function stemOf(file: string) {
-	return posix.basename(file, '.ts');
-}
-
-function isTool(stem: string) {
-	return isPublic(stem) && !stem.endsWith('.test') && !stem.endsWith('.d');
-}
-
-function isPublic(name: string) {
-	return !name.startsWith('+') && !name.startsWith('_');
 }

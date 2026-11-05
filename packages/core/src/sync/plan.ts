@@ -1,6 +1,8 @@
-import { posix, relative, sep } from 'node:path';
+import { posix, relative } from 'node:path';
 
-import { groupServerFiles } from './layout.ts';
+import { groupServerFiles } from '#layout.ts';
+import { toPosix } from '#posix.ts';
+
 import type { ServerModules } from './render.ts';
 import { toSpecifier, type SubpathImport } from './specifier.ts';
 
@@ -33,8 +35,4 @@ export function planServers(
 
 		return server;
 	});
-}
-
-function toPosix(path: string) {
-	return path.split(sep).join(posix.sep);
 }
