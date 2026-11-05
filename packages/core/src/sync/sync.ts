@@ -1,6 +1,8 @@
-import { glob, mkdir, stat, writeFile } from 'node:fs/promises';
+import { glob, mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+
+import { assertSuiteDirectory } from '#suite.ts';
 
 import { OUTPUT, planServers } from './plan.ts';
 import { renderServers } from './render.ts';
@@ -19,8 +21,7 @@ export interface SyncOptions {
  * cannot overwrite the declaration file with no servers.
  */
 export async function sync({ root, suite }: SyncOptions) {
-	const entry = await stat(suite);
-	if (!entry.isDirectory()) throw new Error(`${suite} is not a directory.`);
+	await assertSuiteDirectory(suite);
 
 	const [paths, imports] = await Promise.all([
 		listServerFiles(suite),

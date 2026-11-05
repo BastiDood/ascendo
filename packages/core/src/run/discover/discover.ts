@@ -1,0 +1,199 @@
+import { glob, readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+import { z } from 'zod';
+
+import { groupServerFiles, type ServerFiles } from '#layout.ts';
+import { toPosix } from '#posix.ts';
+import {
+	ConfigModule,
+	GraderModule,
+	InvalidModuleError,
+	SchemaModule,
+	ToolModule,
+	WorldModule,
+	type WorldExport,
+} from '#run/parse.ts';
+import { assertSuiteDirectory } from '#suite.ts';
+
+import { groupTaskFiles, type TaskFiles } from './layout.ts';
+
+const SERVER_FILES = ['servers/*/*.ts', 'servers/*/+search.sql'];
+
+const TASK_FILES = [
+	'tasks/*/+prompt.md',
+	'tasks/*/+world.ts',
+	'tasks/*/+workspace',
+	'tasks/*/+graders/*.ts',
+	'tasks/*/+graders/*.md',
+];
+
+export class PromptFrontmatterError extends Error {
+	override readonly name = 'PromptFrontmatterError';
+	readonly file: string;
+
+	constructor(file: string) {
+		super(`${file}: frontmatter is not supported yet.`);
+		this.file = file;
+	}
+}
+
+export interface WorldReference {
+	readonly task: string;
+	readonly server: string;
+	readonly kind: 'server' | 'tool' | 'table';
+	readonly identifier: string;
+}
+
+export class WorldReferenceError extends Error implements WorldReference {
+	override readonly name = 'WorldReferenceError';
+	readonly task: string;
+	readonly server: string;
+	readonly kind: WorldReference['kind'];
+	readonly identifier: string;
+
+	constructor({ task, server, kind, identifier }: WorldReference) {
+		const target = kind === 'server' ? identifier : `${server}.${identifier}`;
+		super(`Task ${task}: the world names an unknown ${kind} ${target}.`);
+		this.task = task;
+		this.server = server;
+		this.kind = kind;
+		this.identifier = identifier;
+	}
+}
+
+export async function discoverSuite(suite: string) {
+	await assertSuiteDirectory(suite);
+
+	const [serverPaths, taskPaths, { default: config }] = await Promise.all([
+		listFiles(suite, SERVER_FILES),
+		listFiles(suite, TASK_FILES),
+		importModule(suite, '+config.ts', ConfigModule),
+	]);
+
+	const [servers, tasks] = await Promise.all([
+		Promise.all(
+			groupServerFiles(serverPaths).map(async files => await loadServer(suite, files)),
+		),
+		Promise.all(groupTaskFiles(taskPaths).map(async files => await loadTask(suite, files))),
+	]);
+
+	checkWorlds(tasks, servers);
+	return { config, servers, tasks };
+}
+
+export type Suite = Awaited<ReturnType<typeof discoverSuite>>;
+
+async function listFiles(suite: string, patterns: readonly string[]) {
+	return await Array.fromAsync(glob(patterns, { cwd: suite }), path => toPosix(path));
+}
+
+async function loadServer(suite: string, { id, schema, search, tools }: ServerFiles) {
+	const [exports, statements, loaded] = await Promise.all([
+		loadSchema(suite, schema),
+		typeof search === 'undefined' ? '' : readFile(join(suite, search), 'utf8'),
+		Promise.all(
+			tools.map(async ({ name, file }) => {
+				const { default: tool } = await importModule(suite, file, ToolModule);
+				return { name, tool };
+			}),
+		),
+	]);
+
+	return { id, schema: exports, search: statements, tools: loaded };
+}
+
+async function loadSchema(suite: string, file: string | undefined): Promise<SchemaModule> {
+	if (typeof file === 'undefined') return {};
+	return await importModule(suite, file, SchemaModule);
+}
+
+type LoadedServer = Awaited<ReturnType<typeof loadServer>>;
+
+async function loadTask(
+	suite: string,
+	{ id, prompt, world, workspace, graders, judges }: TaskFiles,
+) {
+	const [text, loadedWorld, loadedGraders] = await Promise.all([
+		readFile(join(suite, prompt), 'utf8'),
+		loadWorld(suite, world),
+		Promise.all(
+			graders.map(async ({ id: grader, file }) => {
+				const { default: loaded } = await importModule(suite, file, GraderModule);
+				return { id: grader, grader: loaded };
+			}),
+		),
+	]);
+
+	if (text.startsWith('---')) throw new PromptFrontmatterError(prompt);
+
+	return {
+		id,
+		prompt: text.trim(),
+		world: loadedWorld,
+		graders: loadedGraders,
+		judges: judges.map(({ id: judge }) => judge),
+		workspace: typeof workspace === 'undefined' ? workspace : join(suite, workspace),
+	};
+}
+
+type LoadedTask = Awaited<ReturnType<typeof loadTask>>;
+
+async function loadWorld(suite: string, file: string | undefined): Promise<WorldExport> {
+	if (typeof file === 'undefined') return {};
+
+	const { default: world } = await importModule(suite, file, WorldModule);
+	return world;
+}
+
+function checkWorlds(tasks: readonly LoadedTask[], servers: readonly LoadedServer[]) {
+	const byId = new Map(servers.map(server => [server.id, server]));
+	for (const { id, world } of tasks) {
+		for (const [serverId, { rows, faults }] of Object.entries(world)) {
+			const server = byId.get(serverId);
+			if (typeof server === 'undefined') {
+				throw new WorldReferenceError({
+					task: id,
+					server: serverId,
+					kind: 'server',
+					identifier: serverId,
+				});
+			}
+
+			const tools = new Set(server.tools.map(({ name }) => name));
+			for (const tool of Object.keys(faults ?? {})) {
+				if (!tools.has(tool)) {
+					throw new WorldReferenceError({
+						task: id,
+						server: serverId,
+						kind: 'tool',
+						identifier: tool,
+					});
+				}
+			}
+
+			for (const table of Object.keys(rows ?? {})) {
+				if (!(table in server.schema)) {
+					throw new WorldReferenceError({
+						task: id,
+						server: serverId,
+						kind: 'table',
+						identifier: table,
+					});
+				}
+			}
+		}
+	}
+}
+
+/** The only place where a user module enters core, so that nothing downstream handles unparsed exports. */
+async function importModule<Output>(suite: string, file: string, schema: z.ZodType<Output>) {
+	const { href } = pathToFileURL(join(suite, file));
+	try {
+		return schema.parse(await import(href));
+	} catch (error) {
+		if (error instanceof z.ZodError) throw new InvalidModuleError(file, error);
+		throw error;
+	}
+}

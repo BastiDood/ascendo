@@ -3,13 +3,14 @@ import { describe, expect, test } from 'vitest';
 import { groupServerFiles } from './layout.ts';
 
 describe('server grouping', () => {
-	test('groups tools and the schema by server, sorted by name', () => {
+	test('groups tools, the schema, and the search script by server, sorted by name', () => {
 		expect.assertions(1);
 
 		const servers = groupServerFiles([
 			'evals/servers/tracker/search_issues.ts',
 			'evals/servers/github/get_pr.ts',
 			'evals/servers/tracker/+schema.ts',
+			'evals/servers/tracker/+search.sql',
 			'evals/servers/tracker/get_issue.ts',
 		]);
 
@@ -21,6 +22,7 @@ describe('server grouping', () => {
 			{
 				id: 'tracker',
 				schema: 'evals/servers/tracker/+schema.ts',
+				search: 'evals/servers/tracker/+search.sql',
 				tools: [
 					{ name: 'get_issue', file: 'evals/servers/tracker/get_issue.ts' },
 					{ name: 'search_issues', file: 'evals/servers/tracker/search_issues.ts' },
