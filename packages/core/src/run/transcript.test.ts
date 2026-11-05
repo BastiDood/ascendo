@@ -1,0 +1,62 @@
+import { describe, expect, test } from 'vitest';
+
+import { createTranscript } from './transcript.ts';
+
+describe('transcript indexes', () => {
+	test('takes the reply from the last assistant message and collects every tool use', () => {
+		expect.assertions(3);
+
+		const { reply, toolUses } = createTranscript(
+			[
+				{ role: 'user', parts: [{ type: 'text', text: 'Who owns the Safari bug?' }] },
+				{
+					role: 'assistant',
+					parts: [
+						{ type: 'text', text: 'Searching.' },
+						{
+							type: 'tool_use',
+							id: 'a',
+							name: 'mcp__tracker__search_issues',
+							input: { query: 'Safari' },
+						},
+					],
+				},
+				{
+					role: 'user',
+					parts: [
+						{
+							type: 'tool_result',
+							toolUseId: 'a',
+							result: { type: 'text', text: '4820' },
+						},
+					],
+				},
+				{
+					role: 'assistant',
+					parts: [
+						{ type: 'thinking', text: 'It is 4820.' },
+						{ type: 'text', text: 'Issue 4820 belongs to lee.' },
+					],
+				},
+			],
+			{},
+		);
+
+		expect(reply).toBe('Issue 4820 belongs to lee.');
+		expect(toolUses).toStrictEqual([
+			{ id: 'a', name: 'mcp__tracker__search_issues', input: { query: 'Safari' } },
+		]);
+		expect(Object.isFrozen(toolUses)).toBe(true);
+	});
+
+	test('gives an empty reply when the assistant never answered', () => {
+		expect.assertions(1);
+
+		const { reply } = createTranscript(
+			[{ role: 'user', parts: [{ type: 'text', text: 'Hi' }] }],
+			{},
+		);
+
+		expect(reply).toBe('');
+	});
+});
