@@ -51,6 +51,13 @@ const ModelSettings = z.strictObject({
 
 const RunSettings = ModelSettings.extend({ model: z.string() });
 
+// The keys are Agent SDK options, so the overrides pass to the session as they are.
+export const PromptFrontMatter = ModelSettings.extend({
+	maxTurns: Count.exactOptional(),
+	maxBudgetUsd: z.number().positive().exactOptional(),
+});
+export type PromptFrontMatter = z.infer<typeof PromptFrontMatter>;
+
 export const JudgeFrontMatter = ModelSettings.extend({
 	votes: Count.exactOptional(),
 	weight: z.number().min(0).exactOptional(),

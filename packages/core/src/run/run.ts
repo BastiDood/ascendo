@@ -202,6 +202,7 @@ async function runAgent({
 		prompt: task.prompt,
 		options: {
 			...settings.run,
+			...task.frontMatter,
 			cwd: workspace.path,
 			plugins: [{ type: 'local', path: plugin }],
 			mcpServers: Object.fromEntries(fakes.map(({ id, config }) => [id, config])),

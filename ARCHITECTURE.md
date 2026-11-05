@@ -72,7 +72,7 @@ export default {
 } satisfies Config;
 ```
 
-`+prompt.md` front matter can override the run settings for one task. A judge `.md` front matter can override the judge settings for one judge.
+The YAML front matter of `+prompt.md` can override the run settings for one task. A judge `.md` front matter can override the judge settings for one judge.
 
 ## Servers
 
@@ -116,7 +116,7 @@ Rules for tools:
 
 ## Tasks
 
-`+prompt.md` contains the first user message. Its front matter contains only overrides, such as limits and model settings.
+`+prompt.md` contains the first user message. Its YAML front matter contains only overrides: the model settings (`model`, `effort`, `thinking`) and the limits `maxTurns` and `maxBudgetUsd`. The keys are Agent SDK options, so they pass to the session as they are. The front matter is not part of the message.
 
 `+world.ts` exports a `World`: the rows of each server database and the faults of each tool. A fault replaces the result of a matching call with a tool error.
 
@@ -215,7 +215,6 @@ Only `asc sync` generates the types. Other commands do not.
 
 ## Not in Scope Yet
 
-- Overrides in the front matter of `+prompt.md`. A prompt with front matter is an error.
 - A read-only `node:vfs` mount of the final workspace.
 - Fake server names with the plugin prefix (`plugin_<plugin>_<server>`). Plugin components that name a full tool name do not match the fake tools.
 - A Codex harness.

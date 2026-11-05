@@ -13,6 +13,7 @@ import {
 	GraderModule,
 	InvalidSuiteFileError,
 	JudgeFrontMatter,
+	PromptFrontMatter,
 	SchemaModule,
 	ToolModule,
 	WorldModule,
@@ -31,16 +32,6 @@ const TASK_FILES = [
 	'tasks/*/+graders/*.ts',
 	'tasks/*/+graders/*.md',
 ];
-
-export class PromptFrontMatterError extends Error {
-	override readonly name = 'PromptFrontMatterError';
-	readonly file: string;
-
-	constructor(file: string) {
-		super(`${file}: front matter is not supported yet.`);
-		this.file = file;
-	}
-}
 
 export interface WorldReference {
 	readonly task: string;
@@ -118,8 +109,8 @@ async function loadTask(
 	suite: string,
 	{ id, prompt, world, workspace, graders, judges }: TaskFiles,
 ) {
-	const [text, loadedWorld, loadedGraders, loadedJudges] = await Promise.all([
-		readFile(join(suite, prompt), 'utf8'),
+	const [loadedPrompt, loadedWorld, loadedGraders, loadedJudges] = await Promise.all([
+		loadMarkdown(suite, prompt, PromptFrontMatter),
 		loadWorld(suite, world),
 		Promise.all(
 			graders.map(async ({ id: grader, file }) => {
@@ -130,11 +121,10 @@ async function loadTask(
 		Promise.all(judges.map(async judge => await loadJudge(suite, judge))),
 	]);
 
-	if (text.startsWith('---')) throw new PromptFrontMatterError(prompt);
-
 	return {
 		id,
-		prompt: text.trim(),
+		prompt: loadedPrompt.body,
+		frontMatter: loadedPrompt.frontMatter,
 		world: loadedWorld,
 		graders: loadedGraders,
 		judges: loadedJudges,
@@ -145,11 +135,20 @@ async function loadTask(
 type LoadedTask = Awaited<ReturnType<typeof loadTask>>;
 
 async function loadJudge(suite: string, { id, file }: GraderFile) {
+	const { frontMatter, body } = await loadMarkdown(suite, file, JudgeFrontMatter);
+	return { id, frontMatter, rubric: body };
+}
+
+async function loadMarkdown<FrontMatter>(
+	suite: string,
+	file: string,
+	schema: z.ZodType<FrontMatter>,
+) {
 	const text = await readFile(join(suite, file), 'utf8');
 	const { attrs, body } = hasFrontMatter(text, ['yaml'])
 		? extract(text)
 		: { attrs: {}, body: text };
-	return { id, frontMatter: parseSuiteFile(JudgeFrontMatter, attrs, file), rubric: body.trim() };
+	return { frontMatter: parseSuiteFile(schema, attrs, file), body: body.trim() };
 }
 
 async function loadWorld(suite: string, file: string | undefined): Promise<WorldExport> {
