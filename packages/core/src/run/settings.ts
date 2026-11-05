@@ -1,0 +1,16 @@
+import type { Config } from '#index.ts';
+
+const DEFAULT_RUNS = 3;
+const PASS_THRESHOLD = 1;
+
+export function resolveSettings({ models: { run, mock, judge }, runs }: Config) {
+	return {
+		runs: runs ?? DEFAULT_RUNS,
+		threshold: PASS_THRESHOLD,
+		run,
+		mock: { ...run, ...mock },
+		judge: { ...run, ...judge },
+	};
+}
+
+export type Settings = ReturnType<typeof resolveSettings>;

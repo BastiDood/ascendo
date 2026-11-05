@@ -7,8 +7,8 @@ This document records the current design. Keep it current: change it when a deci
 ## Scope
 
 - Ascendo is a library (`@ascendo/core`) and a CLI (`@ascendo/cli`, command `ascendo`) for developers on their local machines.
-- The CLI resolves paths relative to the current directory and parses arguments and overrides. It does nothing else. It passes the base directories and overrides to core as explicit options. Another frontend, such as a web UI, uses the same core API.
-- Core does not assume base directories. Core owns the layout below them (for example `<root>/package.json` and `<root>/.ascendo/`) and traverses it by its conventions. Core also owns the domain defaults (runs per task, the pass threshold, judge votes, and the fallback of mock and judge settings to run settings). An override from the frontend has priority over `+config.ts`, and `+config.ts` has priority over the defaults of core.
+- The CLI resolves paths relative to the current directory and parses arguments. It does nothing else. It passes the base directories to core as explicit options. Another frontend, such as a web UI, uses the same core API.
+- Core does not assume base directories. Core owns the layout below them (for example `<root>/package.json` and `<root>/.ascendo/`) and traverses it by its conventions. Core also owns the domain defaults (runs per task, the pass threshold, judge votes, and the fallback of mock and judge settings to run settings). `+config.ts` is the source of truth for the settings, and the defaults of core apply only where it leaves a setting unset.
 - The harness is Claude Code through the Claude Agent SDK. The design keeps the harness behind one module, so that a Codex harness can be added later.
 - Evaluations are offline. Only the fake servers are available to the agent.
 - Ascendo runs suites and reports scores. Baselines, A/B comparisons, and other orchestration are the responsibility of the caller.

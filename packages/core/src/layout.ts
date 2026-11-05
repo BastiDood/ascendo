@@ -1,6 +1,7 @@
 import { posix } from 'node:path';
 
 import { isModule, isPublic, stemOf } from './names.ts';
+import { compareCodeUnits } from './order.ts';
 
 export interface ToolFile {
 	readonly name: string;
@@ -34,10 +35,10 @@ export function groupServerFiles(paths: readonly string[]) {
 				},
 				{ id, tools: [] },
 			);
-			grouped.tools.sort(({ name: a }, { name: b }) => a.localeCompare(b));
+			grouped.tools.sort(({ name: a }, { name: b }) => compareCodeUnits(a, b));
 			return grouped;
 		})
 		.toArray();
 
-	return servers.sort(({ id: a }, { id: b }) => a.localeCompare(b));
+	return servers.sort(({ id: a }, { id: b }) => compareCodeUnits(a, b));
 }
