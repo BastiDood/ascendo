@@ -6,14 +6,14 @@
 		"#*": "./src/*"
 	},
 	"bin": {
-		"ascendo": "./src/main.ts"
+		"asc": "./src/main.ts"
 	},
 	"files": [
 		"dist"
 	],
 	"publishConfig": {
 		"bin": {
-			"ascendo": "./dist/main.mjs"
+			"asc": "./dist/main.mjs"
 		}
 	},
 	"scripts": {

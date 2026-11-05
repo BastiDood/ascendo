@@ -23,4 +23,4 @@ const syncCommand = command({
 	},
 });
 
-await run([syncCommand], { name: 'ascendo' });
+await run([syncCommand], { name: 'asc' });
