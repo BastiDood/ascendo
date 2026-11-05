@@ -230,7 +230,7 @@ export interface WorkspaceChange {
 }
 
 export interface Workspace {
-	/** Read-only snapshot of the final workspace, mounted for node:fs. */
+	/** The copy of the final workspace in the results directory. */
 	readonly root: string;
 	/** Paths whose content hash differs between the start and the end of the run. */
 	readonly changes: readonly WorkspaceChange[];
@@ -285,4 +285,5 @@ export interface Config {
 	readonly runs?: number;
 }
 
+export { runSuite, type RunOptions, type RunResult } from '#run/run.ts';
 export { sync, type SyncOptions } from '#sync/sync.ts';

@@ -25,18 +25,15 @@ export async function createTemplate(schema: SchemaModule, search: string) {
 	]);
 	const statements = await generateMigration(empty, current);
 
-	const database = new DatabaseSync(':memory:');
-	try {
-		for (const statement of statements) database.exec(statement);
-		database.exec(search);
-		return database.serialize();
-	} finally {
-		database.close();
-	}
+	using database = new DatabaseSync(':memory:');
+	for (const statement of statements) database.exec(statement);
+	database.exec(search);
+	return database.serialize();
 }
 
 export function openDatabase(template: Uint8Array, schema: SchemaModule, rows: Rows) {
-	const client = new DatabaseSync(':memory:');
+	using guard = new DisposableStack();
+	const client = guard.use(new DatabaseSync(':memory:'));
 	client.deserialize(template);
 
 	const db = drizzle({ client });
@@ -47,5 +44,7 @@ export function openDatabase(template: Uint8Array, schema: SchemaModule, rows: R
 		if (values.length > 0) db.insert(table).values(values).run();
 	}
 
+	// The caller owns the database once it is returned.
+	guard.move();
 	return db;
 }

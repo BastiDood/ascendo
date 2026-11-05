@@ -1,15 +1,36 @@
 import { createHash } from 'node:crypto';
-import { cp, mkdtemp, readdir, readFile } from 'node:fs/promises';
+import { cp, mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 
 import { toPosix } from '#posix.ts';
 
+export class TemporaryDirectory {
+	readonly path: string;
+
+	private constructor(path: string) {
+		this.path = path;
+	}
+
+	static async create(prefix: string) {
+		const path = await mkdtemp(join(tmpdir(), prefix));
+		return new TemporaryDirectory(path);
+	}
+
+	async [Symbol.asyncDispose]() {
+		await rm(this.path, { recursive: true, force: true });
+	}
+}
+
 /** The agent works on a copy, so that `+workspace/` stays the same for every run. */
 export async function prepareWorkspace(source: string | undefined) {
-	const directory = await mkdtemp(join(tmpdir(), 'ascendo-'));
-	if (typeof source !== 'undefined') await cp(source, directory, { recursive: true });
-	return directory;
+	await using guard = new AsyncDisposableStack();
+	const workspace = guard.use(await TemporaryDirectory.create('ascendo-'));
+	if (typeof source !== 'undefined') await cp(source, workspace.path, { recursive: true });
+
+	// The caller owns the directory once it is returned.
+	guard.move();
+	return workspace;
 }
 
 /** Keyed by POSIX path, so that the workspace changes name the same paths on every OS. */
