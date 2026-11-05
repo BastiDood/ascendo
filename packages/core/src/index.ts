@@ -243,13 +243,11 @@ export interface GradeContext {
 	readonly db: { readonly [S in keyof Servers]: NodeSQLiteDatabase };
 }
 
-export interface Scored {
+export interface Score {
+	/** From 0 to 1. */
 	readonly score: number;
-	readonly rationale: string;
+	readonly rationale?: string;
 }
-
-/** A score in [0, 1]. */
-export type Score = number | Scored;
 
 /** The default export of a `+graders/*.ts` file; the file stem is its ID. */
 export interface Grader {

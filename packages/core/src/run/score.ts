@@ -4,7 +4,6 @@ export interface GraderOutcome {
 	readonly required: boolean;
 	readonly score: number;
 	rationale?: string;
-	error?: string;
 }
 
 export function scoreRun(outcomes: readonly GraderOutcome[], threshold: number) {

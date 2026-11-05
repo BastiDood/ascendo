@@ -6,14 +6,16 @@
 		"#*": "./src/*"
 	},
 	"exports": {
-		".": "./src/index.ts"
+		".": "./src/index.ts",
+		"./presets": "./src/presets.ts"
 	},
 	"files": [
 		"dist"
 	],
 	"publishConfig": {
 		"exports": {
-			".": "./dist/index.mjs"
+			".": "./dist/index.mjs",
+			"./presets": "./dist/presets.mjs"
 		}
 	},
 	"scripts": {

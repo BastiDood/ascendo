@@ -8,7 +8,7 @@ This document records the current design. Keep it current: change it when a deci
 
 - Ascendo is a library (`@ascendo/core`) and a CLI (`@ascendo/cli`, command `asc`) for developers on their local machines.
 - The CLI resolves paths relative to the current directory and parses arguments. It does nothing else. It passes the base directories to core as explicit options. Another frontend, such as a web UI, uses the same core API.
-- Core does not assume base directories. Core owns the layout below them (for example `<root>/package.json` and `<root>/.ascendo/`) and traverses it by its conventions. Core also owns the domain defaults (runs per task, the pass threshold, judge votes, and the fallback of mock and judge settings to run settings). `+config.ts` is the source of truth for the settings, and the defaults of core apply only where it leaves a setting unset.
+- Core does not assume base directories. Core owns the layout below them (for example `<root>/package.json` and `<root>/.ascendo/`) and traverses it by its conventions. Core also owns the domain defaults (runs per task, the pass threshold, the grader weight, judge votes, and the fallback of mock and judge settings to run settings). `+config.ts` is the source of truth for the settings, and the defaults of core apply only where it leaves a setting unset.
 - The harness is Claude Code through the Claude Agent SDK. The design keeps the harness behind one module, so that a Codex harness can be added later.
 - Evaluations are offline. Only the fake servers are available to the agent.
 - Ascendo runs suites and reports scores. Baselines, A/B comparisons, and other orchestration are the responsibility of the caller.
@@ -139,13 +139,16 @@ A task has one world. To test a variation, create a separate task.
 
 Each file in `+graders/` is one grader. The file stem is the grader ID.
 
-A `.ts` grader exports a `Grader` as its default export. Presets return a `Grader`. To set metadata on a preset, spread it into a new object.
+A `.ts` grader exports a `Grader` object as its default export. A preset from `@ascendo/core/presets` returns a `check` function, and the grader object sets the metadata.
 
 ```ts
 import type { Grader } from '@ascendo/core';
 import { callCount } from '@ascendo/core/presets';
 
-export default { ...callCount('tracker', 'get_issue', 1), weight: 2 } satisfies Grader;
+export default {
+	weight: 2,
+	check: callCount({ server: 'tracker', tool: 'get_issue', count: 1 }),
+} satisfies Grader;
 ```
 
 A grader receives a `GradeContext`:
