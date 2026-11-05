@@ -111,7 +111,7 @@ Rules for tools:
 - A returned string is one text block. Ascendo does not parse it.
 - `structured(value)` returns `structuredContent` and the serialized JSON as a text block.
 - `error(message)` returns a tool execution error.
-- `file(specifier)` returns a content block. The file extension selects the block type: text, image, audio, or embedded resource.
+- `file(specifier)` returns a reference to a file URL or an absolute path. The fake server reads the file when it answers. The file extension selects the block type: text, image, audio, or embedded resource.
 - A plain object is not a valid result. This prevents confusion between a content block and a row.
 
 ## Tasks
@@ -170,7 +170,7 @@ A `.md` grader is a judge. The body is the rubric. The frontmatter can set `mode
 2. For each server, create a template database: generate the DDL from `+schema.ts` (`drizzle-kit/payload/sqlite`), execute it, execute `+search.sql`, and serialize the database.
 3. For each run, deserialize a copy of each template and insert the rows of the world.
 4. Copy `+workspace/` into a new OS temporary directory. Record the content hash of each file.
-5. Create one in-process SDK MCP server for each server, named `plugin_<plugin>_<server>`. The tool names are then the same as the names the plugin uses.
+5. Create one in-process MCP server for each server with `@modelcontextprotocol/sdk`, registered under its server ID. The tool names are `mcp__<server>__<tool>`. The server answers `tools/list` with the JSON Schema of `input` and `output`, because the `tool()` helper of the Agent SDK accepts only Zod shapes.
 6. Start the Agent SDK session with these options: `settingSources: []`, `persistSession: false`, `strictMcpConfig: true`, `plugins` with the plugin under test, `mcpServers` with the fake servers only, `systemPrompt: { type: 'preset', preset: 'claude_code' }`, and the run settings.
 7. Write each SDK message to `raw.jsonl`. Write the normalized transcript to `transcript.jsonl`.
 8. After the session, compute the workspace changes, copy the final workspace into the results directory, and mount it read-only with `node:vfs`.

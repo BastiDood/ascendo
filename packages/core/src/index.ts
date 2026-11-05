@@ -5,13 +5,11 @@ import type { NodeSQLiteDatabase } from 'drizzle-orm/node-sqlite';
 import type { SQLiteTable } from 'drizzle-orm/sqlite-core';
 import type { ConditionalKeys, Except, JsonValue } from 'type-fest';
 
+import type { CONTENT_TAG, ERROR_TAG, STRUCTURED_TAG } from './tags.ts';
+
 /** Augmented by the generated `.ascendo/types/servers.d.ts`: server stem -> schema module + tool modules. */
 // oxlint-disable-next-line typescript/no-empty-object-type -- filled in by declaration merging
 export interface Servers {}
-
-declare const contentTag: unique symbol;
-declare const structuredTag: unique symbol;
-declare const errorTag: unique symbol;
 
 export interface Annotations {
 	readonly audience?: readonly ('user' | 'assistant')[];
@@ -20,7 +18,7 @@ export interface Annotations {
 }
 
 interface ContentBase {
-	readonly [contentTag]: true;
+	readonly [CONTENT_TAG]: true;
 	readonly annotations?: Annotations;
 }
 
@@ -60,14 +58,26 @@ export interface LinkBlock extends ContentBase {
 	readonly description?: string;
 }
 
-export type ContentBlock = TextBlock | ImageBlock | AudioBlock | ResourceBlock | LinkBlock;
+/** A file that the fake server reads when it answers; the file extension selects the block type. */
+export interface FileBlock extends ContentBase {
+	readonly type: 'file';
+	readonly url: string;
+}
+
+export type ContentBlock =
+	| TextBlock
+	| ImageBlock
+	| AudioBlock
+	| ResourceBlock
+	| LinkBlock
+	| FileBlock;
 
 export interface Structured {
-	readonly [structuredTag]: JsonValue;
+	readonly [STRUCTURED_TAG]: JsonValue;
 }
 
 export interface ToolError {
-	readonly [errorTag]: string;
+	readonly [ERROR_TAG]: string;
 }
 
 /** A string is one text block, never parsed. Objects must come from a context helper or an asset import. */
@@ -75,7 +85,6 @@ export type ToolResult = string | ContentBlock | readonly ContentBlock[] | Struc
 
 export interface Call {
 	readonly attempt: number;
-	readonly toolUseId: string;
 }
 
 export interface InputSchema<Input = unknown, Output = Input> {
@@ -103,8 +112,8 @@ export interface ToolContext<Input, Value> {
 	/** `structuredContent` plus its serialized JSON as a text block; validated against `output`. */
 	readonly structured: (value: Value) => Structured;
 	/** Content block chosen by the file extension of a resolved file URL. */
-	readonly file: (specifier: string) => ContentBlock;
-	readonly link: (link: Except<LinkBlock, typeof contentTag | 'type'>) => LinkBlock;
+	readonly file: (specifier: string) => FileBlock;
+	readonly link: (link: Except<LinkBlock, typeof CONTENT_TAG | 'type'>) => LinkBlock;
 }
 
 /** The default export of a `servers/<server>/<tool>.ts` file; the file stem is the tool name. */
