@@ -285,5 +285,6 @@ export interface Config {
 	readonly runs?: number;
 }
 
+export { clean } from '#clean.ts';
 export { runSuite, type RunOptions, type RunResult } from '#run/run.ts';
 export { sync, type SyncOptions } from '#sync/sync.ts';

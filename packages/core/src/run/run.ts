@@ -3,6 +3,8 @@ import { basename, join } from 'node:path';
 
 import type { SDKResultMessage } from '@anthropic-ai/claude-agent-sdk';
 
+import { runsDirectory } from '#results.ts';
+
 import { diffHashes } from './changes.ts';
 import { discoverSuite, type Suite } from './discover/discover.ts';
 import { createFakeServer } from './fake/server.ts';
@@ -55,7 +57,7 @@ export async function runSuite({ root, suite, plugin, signal, onRun }: RunOption
 	);
 
 	const name = basename(suite);
-	const directory = await createRunDirectory(join(root, '.ascendo', 'runs'));
+	const directory = await createRunDirectory(runsDirectory(root));
 	const runs: RunResult[] = [];
 	for (const task of tasks) {
 		for (let attempt = 1; attempt <= settings.runs; ++attempt) {

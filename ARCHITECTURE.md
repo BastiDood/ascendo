@@ -197,7 +197,7 @@ Ascendo writes results to `.ascendo/` in the current directory:
     └── workspace/
 ```
 
-The suite report is a versioned JSON document. It contains every run, every grader score and rationale, the settings of each model, the authentication source (`apiKeySource`), and all aggregates. The consumer renders it. Each `asc run` writes to a new directory named by its start time (UTC) and a random suffix, so the results of earlier runs stay available for forensics. Each `result.json` records the suite name. Ascendo does not delete results automatically. `asc clean` deletes them.
+The suite report is a versioned JSON document. It contains every run, every grader score and rationale, the settings of each model, the authentication source (`apiKeySource`), and all aggregates. The consumer renders it. Each `asc run` writes to a new directory named by its start time (UTC) and a random suffix, so the results of earlier runs stay available for forensics. Each `result.json` records the suite name. Ascendo does not delete results automatically. `clean(root)` from `@ascendo/core` deletes `<root>/.ascendo/runs/` and keeps the generated types. The CLI command is `asc clean`, with the current directory as the root.
 
 ## Generated Types
 
@@ -216,7 +216,7 @@ Only `asc sync` generates the types. Other commands do not.
 - Overrides in the front matter of `+prompt.md`. A prompt with front matter is an error.
 - A read-only `node:vfs` mount of the final workspace.
 - Fake server names with the plugin prefix (`plugin_<plugin>_<server>`). Plugin components that name a full tool name do not match the fake tools.
-- The suite report file and `asc clean`. `asc run` prints a summary of each task.
+- The suite report file. `asc run` prints a summary of each task.
 - A Codex harness.
 - LLM-backed tool handlers (`claude` handlers that use the mock model).
 - Faults that match on call input.
