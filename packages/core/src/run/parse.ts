@@ -4,12 +4,12 @@ import { z } from 'zod';
 
 import type { Grader, ToolContext, ToolResult } from '#index.ts';
 
-export class InvalidModuleError extends Error {
-	override readonly name = 'InvalidModuleError';
+export class InvalidSuiteFileError extends Error {
+	override readonly name = 'InvalidSuiteFileError';
 	readonly file: string;
 
 	constructor(file: string, cause: z.ZodError) {
-		super(`${file} has an invalid default export.\n${z.prettifyError(cause)}`, { cause });
+		super(`${file} is invalid.\n${z.prettifyError(cause)}`, { cause });
 		this.file = file;
 	}
 }
@@ -50,6 +50,13 @@ const ModelSettings = z.strictObject({
 });
 
 const RunSettings = ModelSettings.extend({ model: z.string() });
+
+export const JudgeFrontMatter = ModelSettings.extend({
+	votes: Count.exactOptional(),
+	weight: z.number().min(0).exactOptional(),
+	required: z.boolean().exactOptional(),
+});
+export type JudgeFrontMatter = z.infer<typeof JudgeFrontMatter>;
 
 const ConfigExport = z.strictObject({
 	models: z.strictObject({

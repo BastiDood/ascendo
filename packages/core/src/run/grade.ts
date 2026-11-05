@@ -27,8 +27,10 @@ export interface NamedGrader {
 }
 
 export async function grade(graders: readonly NamedGrader[], ctx: GradeContext) {
-	return await Promise.all(
-		graders.map(async ({ id, grader }) => await gradeOne(id, grader, ctx)),
+	// One grader after another, so that judge sessions do not run at the same time.
+	return await Array.fromAsync(
+		graders,
+		async ({ id, grader }) => await gradeOne(id, grader, ctx),
 	);
 }
 

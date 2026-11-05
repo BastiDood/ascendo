@@ -7,6 +7,7 @@ import { diffHashes } from './changes.ts';
 import { discoverSuite, type Suite } from './discover/discover.ts';
 import { createFakeServer } from './fake/server.ts';
 import { grade } from './grade.ts';
+import { createJudge } from './judge.ts';
 import { scoreRun, summarize } from './score.ts';
 import { runSession, type Session } from './session.ts';
 import { resolveSettings, type Settings } from './settings.ts';
@@ -114,7 +115,10 @@ async function runTask({
 		messages.map(message => `${JSON.stringify(message)}\n`).join(''),
 	);
 
-	const outcomes = await grade(task.graders, {
+	const judges = task.judges.map(judge =>
+		createJudge(judge, { prompt: task.prompt, settings: settings.judge, results, signal }),
+	);
+	const outcomes = await grade([...task.graders, ...judges], {
 		transcript: createTranscript(messages, calls),
 		workspace: { root: snapshot, changes },
 		db: Object.fromEntries(worlds.map(({ id, db }) => [id, db])),
@@ -128,7 +132,6 @@ async function runTask({
 		score,
 		passed,
 		graders: outcomes,
-		judges: { skipped: task.judges },
 		changes,
 		session: describeSession(session),
 	};

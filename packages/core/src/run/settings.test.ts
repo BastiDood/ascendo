@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { resolveSettings } from './settings.ts';
+import { resolveJudge, resolveSettings } from './settings.ts';
 
 describe('settings resolution', () => {
 	test('falls back to the run settings and the defaults of core', () => {
@@ -17,5 +17,18 @@ describe('settings resolution', () => {
 			mock: { model: 'haiku', effort: 'low' },
 			judge: { model: 'opus', effort: 'low' },
 		});
+	});
+});
+
+describe('judge settings resolution', () => {
+	test('lets the front matter of a judge override the judge settings', () => {
+		expect.assertions(1);
+
+		const judge = resolveJudge(
+			{ model: 'opus', effort: 'low' },
+			{ effort: 'high', votes: 3, weight: 2 },
+		);
+
+		expect(judge).toStrictEqual({ settings: { model: 'opus', effort: 'high' }, votes: 3 });
 	});
 });

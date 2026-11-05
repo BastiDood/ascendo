@@ -72,7 +72,7 @@ export default {
 } satisfies Config;
 ```
 
-`+prompt.md` frontmatter can override the run settings for one task. A judge `.md` frontmatter can override the judge settings for one judge.
+`+prompt.md` front matter can override the run settings for one task. A judge `.md` front matter can override the judge settings for one judge.
 
 ## Servers
 
@@ -116,7 +116,7 @@ Rules for tools:
 
 ## Tasks
 
-`+prompt.md` contains the first user message. Its frontmatter contains only overrides, such as limits and model settings.
+`+prompt.md` contains the first user message. Its front matter contains only overrides, such as limits and model settings.
 
 `+world.ts` exports a `World`: the rows of each server database and the faults of each tool. A fault replaces the result of a matching call with a tool error.
 
@@ -157,7 +157,7 @@ A grader receives a `GradeContext`:
 - `workspace`: the copy of the final workspace in the results directory (`root`) and the list of changed paths (`changes`). Ascendo compares content hashes from the start and the end of the run.
 - `db`: the final database of each server.
 
-A `.md` grader is a judge. The body is the rubric. The frontmatter can set `model`, `effort`, `thinking`, and `votes` (default 1). A judge is an Agent SDK session with read-only tools. Its working directory contains the normalized transcript and the final workspace snapshot. The judge returns a verdict and a `rationale`.
+A `.md` grader is a judge. The body is the rubric. The YAML front matter can set `model`, `effort`, `thinking`, `votes` (default 1), `weight`, and `required`. The model settings override the judge settings of `+config.ts`. Each vote is an Agent SDK session with only the `Read`, `Grep`, and `Glob` tools, so that the judge cannot change the evidence. Its working directory is a temporary copy of `transcript.jsonl` and the final workspace snapshot. The prompt contains the task prompt and the rubric. The session returns a structured verdict (`PASS` or `FAIL`) and a `rationale`. A session that ends without a valid verdict fails the run.
 
 ## Scoring
 
@@ -177,7 +177,7 @@ A `.md` grader is a judge. The body is the rubric. The frontmatter can set `mode
 6. Start the Agent SDK session with these options: `settingSources: []`, `persistSession: false`, `strictMcpConfig: true`, `plugins` with the plugin under test, `mcpServers` with the fake servers only, `systemPrompt: { type: 'preset', preset: 'claude_code' }`, `permissionMode: 'auto'`, and the run settings.
 7. Write each SDK message to `raw.jsonl`. Write the normalized transcript to `transcript.jsonl`. `raw.jsonl` is the complete record. The normalized transcript keeps the text, thinking, tool use, and text tool results of the main thread.
 8. After the session, compute the workspace changes and copy the final workspace into the results directory. A session that ends with an error result is still graded, and `result.json` records its errors.
-9. Run the graders.
+9. Run the `.ts` graders, then the judges, one after another.
 10. Write `result.json`. Delete the temporary directory in all cases, also on interrupt.
 
 Runs are sequential. The CLI command is `asc run`. It passes the current directory as the root, `./evals` (or `--suite <dir>`) as the suite, and the current directory (or `--plugin <dir>`) as the plugin. Ctrl+C aborts the current run.
@@ -193,6 +193,7 @@ Ascendo writes results to `.ascendo/` in the current directory:
     ├── raw.jsonl
     ├── transcript.jsonl
     ├── result.json
+    ├── judges/<judge>/<vote>.jsonl
     └── workspace/
 ```
 
@@ -212,8 +213,7 @@ Only `asc sync` generates the types. Other commands do not.
 
 ## Not in Scope Yet
 
-- Judges. Ascendo lists each `.md` grader as skipped in `result.json`.
-- Overrides in the frontmatter of `+prompt.md`. A prompt with frontmatter is an error.
+- Overrides in the front matter of `+prompt.md`. A prompt with front matter is an error.
 - A read-only `node:vfs` mount of the final workspace.
 - Fake server names with the plugin prefix (`plugin_<plugin>_<server>`). Plugin components that name a full tool name do not match the fake tools.
 - The suite report file and `asc clean`. `asc run` prints a summary of each task.

@@ -2,6 +2,8 @@ import { glob, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+import { test as hasFrontMatter } from '@std/front-matter/test';
+import { extract } from '@std/front-matter/yaml';
 import { z } from 'zod';
 
 import { groupServerFiles, type ServerFiles } from '#layout.ts';
@@ -9,7 +11,8 @@ import { toPosix } from '#posix.ts';
 import {
 	ConfigModule,
 	GraderModule,
-	InvalidModuleError,
+	InvalidSuiteFileError,
+	JudgeFrontMatter,
 	SchemaModule,
 	ToolModule,
 	WorldModule,
@@ -17,7 +20,7 @@ import {
 } from '#run/parse.ts';
 import { assertSuiteDirectory } from '#suite.ts';
 
-import { groupTaskFiles, type TaskFiles } from './layout.ts';
+import { groupTaskFiles, type GraderFile, type TaskFiles } from './layout.ts';
 
 const SERVER_FILES = ['servers/*/*.ts', 'servers/*/+search.sql'];
 
@@ -29,12 +32,12 @@ const TASK_FILES = [
 	'tasks/*/+graders/*.md',
 ];
 
-export class PromptFrontmatterError extends Error {
-	override readonly name = 'PromptFrontmatterError';
+export class PromptFrontMatterError extends Error {
+	override readonly name = 'PromptFrontMatterError';
 	readonly file: string;
 
 	constructor(file: string) {
-		super(`${file}: frontmatter is not supported yet.`);
+		super(`${file}: front matter is not supported yet.`);
 		this.file = file;
 	}
 }
@@ -115,7 +118,7 @@ async function loadTask(
 	suite: string,
 	{ id, prompt, world, workspace, graders, judges }: TaskFiles,
 ) {
-	const [text, loadedWorld, loadedGraders] = await Promise.all([
+	const [text, loadedWorld, loadedGraders, loadedJudges] = await Promise.all([
 		readFile(join(suite, prompt), 'utf8'),
 		loadWorld(suite, world),
 		Promise.all(
@@ -124,21 +127,30 @@ async function loadTask(
 				return { id: grader, grader: loaded };
 			}),
 		),
+		Promise.all(judges.map(async judge => await loadJudge(suite, judge))),
 	]);
 
-	if (text.startsWith('---')) throw new PromptFrontmatterError(prompt);
+	if (text.startsWith('---')) throw new PromptFrontMatterError(prompt);
 
 	return {
 		id,
 		prompt: text.trim(),
 		world: loadedWorld,
 		graders: loadedGraders,
-		judges: judges.map(({ id: judge }) => judge),
+		judges: loadedJudges,
 		workspace: typeof workspace === 'undefined' ? workspace : join(suite, workspace),
 	};
 }
 
 type LoadedTask = Awaited<ReturnType<typeof loadTask>>;
+
+async function loadJudge(suite: string, { id, file }: GraderFile) {
+	const text = await readFile(join(suite, file), 'utf8');
+	const { attrs, body } = hasFrontMatter(text, ['yaml'])
+		? extract(text)
+		: { attrs: {}, body: text };
+	return { id, frontMatter: parseSuiteFile(JudgeFrontMatter, attrs, file), rubric: body.trim() };
+}
 
 async function loadWorld(suite: string, file: string | undefined): Promise<WorldExport> {
 	if (typeof file === 'undefined') return {};
@@ -187,13 +199,17 @@ function checkWorlds(tasks: readonly LoadedTask[], servers: readonly LoadedServe
 	}
 }
 
-/** The only place where a user module enters core, so that nothing downstream handles unparsed exports. */
 async function importModule<Output>(suite: string, file: string, schema: z.ZodType<Output>) {
 	const { href } = pathToFileURL(join(suite, file));
+	return parseSuiteFile(schema, await import(href), file);
+}
+
+/** The only place where user input enters core, so that nothing downstream handles unparsed values. */
+function parseSuiteFile<Output>(schema: z.ZodType<Output>, value: unknown, file: string) {
 	try {
-		return schema.parse(await import(href));
+		return schema.parse(value);
 	} catch (error) {
-		if (error instanceof z.ZodError) throw new InvalidModuleError(file, error);
+		if (error instanceof z.ZodError) throw new InvalidSuiteFileError(file, error);
 		throw error;
 	}
 }
