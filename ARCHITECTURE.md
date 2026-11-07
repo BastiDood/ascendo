@@ -205,6 +205,12 @@ Ascendo writes results to `.ascendo/` in the current directory:
 
 Every error that a suite author can fix extends `AscendoError`. Any other error is a bug in Ascendo. The message states what went wrong, and `cause` holds the details.
 
+A failure in user code is wrapped with its context:
+
+- `GraderError`: the task, the attempt, and the grader. It also wraps `InvalidScoreError` and `JudgeError`.
+- `FakeToolError`: the server, the tool, and the call. A tool handler that throws ends the session, so the run fails with this error instead of the agent seeing a tool error.
+- `JudgeError`: the judge and the vote.
+
 `formatError` from `@ascendo/core` renders the chain: the message of each `AscendoError`, a `ZodError` cause as its readable issues, an operating system error as its message, and any other error with its stack, because that error comes from user code or from a bug.
 
 The CLI prints `formatError` through the `theme` hook of brocli and exits with 1. Ctrl+C prints `Aborted.` and exits with 130. A run that fails its graders is a result, not an error, so `asc run` still exits with 0.

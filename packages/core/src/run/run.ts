@@ -138,11 +138,15 @@ async function runTask({
 			},
 		}),
 	);
-	const outcomes = await grade([...task.graders, ...judges], {
-		transcript: createTranscript(messages, calls),
-		workspace: { root: snapshot, changes },
-		db: Object.fromEntries(worlds.map(({ id, db }) => [id, db])),
-	});
+	const outcomes = await grade(
+		[...task.graders, ...judges],
+		{
+			transcript: createTranscript(messages, calls),
+			workspace: { root: snapshot, changes },
+			db: Object.fromEntries(worlds.map(({ id, db }) => [id, db])),
+		},
+		{ task: task.id, attempt },
+	);
 
 	const { score, passed } = scoreRun(outcomes, settings.threshold);
 	const result = {
@@ -194,10 +198,12 @@ async function runAgent({
 	signal,
 }: AgentOptions) {
 	await using fakeServers = new AsyncDisposableStack();
-	const fakes = worlds.map(world => startFake(fakeServers, world));
+	const toolFailure = new AbortController();
+	const fakes = worlds.map(world => startFake(fakeServers, world, toolFailure));
 	await using workspace = await prepareWorkspace(task.workspace);
 
 	const before = await hashFiles(workspace.path);
+	// The first tool failure ends the session, and its error becomes the error of the run.
 	const session = await runSession({
 		prompt: task.prompt,
 		options: {
@@ -209,7 +215,7 @@ async function runAgent({
 			systemPrompt: { type: 'preset', preset: 'claude_code' },
 			permissionMode: 'auto',
 		},
-		signal,
+		signal: AbortSignal.any([signal, toolFailure.signal]),
 		raw: join(results, 'raw.jsonl'),
 	});
 	const after = await hashFiles(workspace.path);
@@ -222,8 +228,17 @@ async function runAgent({
 	};
 }
 
-function startFake(fakeServers: AsyncDisposableStack, world: OpenWorld) {
-	const { config, calls } = createFakeServer(world);
+function startFake(
+	fakeServers: AsyncDisposableStack,
+	world: OpenWorld,
+	toolFailure: AbortController,
+) {
+	const { config, calls } = createFakeServer({
+		...world,
+		onFailure(error) {
+			toolFailure.abort(error);
+		},
+	});
 	fakeServers.defer(async () => {
 		await config.instance.close();
 	});

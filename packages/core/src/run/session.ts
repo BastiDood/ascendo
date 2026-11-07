@@ -52,10 +52,12 @@ export async function runSession({ prompt, options, signal, raw }: SessionOption
 			if (message.type === 'result') result = message;
 		}
 	} catch (error) {
-		// The SDK throws after an error result; the result already records the failure.
-		if (typeof result === 'undefined') throw error;
+		// The SDK throws after an error result, which already records the failure, and after an
+		// abort, whose reason is the error that the check below throws instead.
+		if (typeof result === 'undefined' && !signal.aborted) throw error;
 	}
 
+	signal.throwIfAborted();
 	return { messages, init, result };
 }
 

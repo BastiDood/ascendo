@@ -9,6 +9,7 @@ import type { StandardSchemaV1 } from '@standard-schema/spec';
 import type { NodeSQLiteDatabase } from 'drizzle-orm/node-sqlite';
 import type { JsonValue } from 'type-fest';
 
+import { AscendoError } from '#errors.ts';
 import type { CallResult, Fault } from '#index.ts';
 import type { ToolExport } from '#run/parse.ts';
 
@@ -26,6 +27,28 @@ export interface FakeServerOptions {
 	readonly tools: readonly FakeTool[];
 	readonly db: NodeSQLiteDatabase;
 	readonly faults: Readonly<Partial<Record<string, readonly Fault[]>>>;
+	/** Receives an unexpected failure of a tool, which would otherwise reach the agent instead of the run. */
+	readonly onFailure: (error: FakeToolError) => void;
+}
+
+interface ToolFailure {
+	readonly server: string;
+	readonly tool: string;
+	readonly attempt: number;
+}
+
+export class FakeToolError extends AscendoError implements ToolFailure {
+	override readonly name = 'FakeToolError';
+	readonly server: string;
+	readonly tool: string;
+	readonly attempt: number;
+
+	constructor({ server, tool, attempt }: ToolFailure, options: ErrorOptions) {
+		super(`Tool ${server}.${tool} failed on call ${attempt}.`, options);
+		this.server = server;
+		this.tool = tool;
+		this.attempt = attempt;
+	}
 }
 
 export interface Recorded {
@@ -49,7 +72,7 @@ interface Call {
 
 const TARGET = 'draft-2020-12';
 
-export function createFakeServer({ id, tools, db, faults }: FakeServerOptions) {
+export function createFakeServer({ id, tools, db, faults, onFailure }: FakeServerOptions) {
 	const byName = new Map<string, Registered>(
 		tools.map(({ name, tool }) => [name, { tool, recorded: [] }]),
 	);
@@ -68,14 +91,11 @@ export function createFakeServer({ id, tools, db, faults }: FakeServerOptions) {
 
 		const { tool, recorded } = registered;
 		const attempt = recorded.length + 1;
-		const { input, converted } = await callTool({
-			tool,
-			attempt,
-			args,
-			db,
-			faults: faults[name] ?? [],
-		});
-
+		const { input, converted } = await callOrReport(
+			{ tool, attempt, args, db, faults: faults[name] ?? [] },
+			{ server: id, tool: name, attempt },
+			onFailure,
+		);
 		recorded.push({ attempt, input, result: converted.recorded });
 		return converted.response;
 	});
@@ -99,6 +119,22 @@ function describeTool(name: string, { description, input, output }: ToolExport) 
 			? tool
 			: { ...tool, outputSchema: output['~standard'].jsonSchema.output({ target: TARGET }) },
 	);
+}
+
+async function callOrReport(
+	call: Call,
+	failure: ToolFailure,
+	onFailure: FakeServerOptions['onFailure'],
+) {
+	try {
+		return await callTool(call);
+	} catch (error) {
+		onFailure(new FakeToolError(failure, { cause: error }));
+		// The run aborts on the failure, so this answer only ends the call.
+		const { args } = call;
+		const { tool } = failure;
+		return { input: args, converted: convertError(`Tool ${tool} failed.`) };
+	}
 }
 
 async function callTool({ tool, attempt, args, db, faults }: Call) {
