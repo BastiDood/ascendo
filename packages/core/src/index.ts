@@ -286,5 +286,6 @@ export interface Config {
 }
 
 export { clean } from '#clean.ts';
+export { AscendoError, formatError } from '#errors.ts';
 export { runSuite, type Report, type RunOptions, type RunResult } from '#run/run.ts';
 export { sync, type SyncOptions } from '#sync/sync.ts';

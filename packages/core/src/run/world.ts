@@ -5,9 +5,11 @@ import { is } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-sqlite';
 import { SQLiteTable } from 'drizzle-orm/sqlite-core';
 
+import { AscendoError } from '#errors.ts';
+
 import type { Rows, SchemaModule } from './parse.ts';
 
-export class NotATableError extends TypeError {
+export class NotATableError extends AscendoError {
 	override readonly name = 'NotATableError';
 	readonly table: string;
 

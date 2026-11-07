@@ -1,9 +1,20 @@
 #!/usr/bin/env node
 import { resolve } from 'node:path';
-import process, { cwd, stdout } from 'node:process';
+import process, { cwd, stderr, stdout } from 'node:process';
 
-import { clean, runSuite, sync, type Report, type RunResult } from '@ascendo/core';
-import { command, run, string } from '@drizzle-team/brocli';
+import {
+	clean,
+	formatError,
+	runSuite,
+	sync,
+	type Report,
+	type RunOptions,
+	type RunResult,
+} from '@ascendo/core';
+import { command, run, string, type BroCliEvent } from '@drizzle-team/brocli';
+
+// The exit code of a process that SIGINT ends.
+const INTERRUPTED = 130;
 
 const syncCommand = command({
 	name: 'sync',
@@ -48,11 +59,17 @@ const runCommand = command({
 			controller.abort();
 		}
 
-		const { directory, report } = await runSuite({
+		const result = await runUntilInterrupt({
 			...options,
 			signal: controller.signal,
 			onRun: printRun,
 		});
+		if (typeof result === 'undefined') {
+			reportInterrupt();
+			return;
+		}
+
+		const { directory, report } = result;
 		printReport(report);
 		stdout.write(`Results are in ${directory}.\n`);
 	},
@@ -67,7 +84,31 @@ const cleanCommand = command({
 	},
 });
 
-await run([syncCommand, runCommand, cleanCommand], { name: 'asc' });
+await run([syncCommand, runCommand, cleanCommand], { name: 'asc', theme: printError });
+
+/** An abort surfaces as whatever error the interrupted step throws, which says nothing new. */
+async function runUntilInterrupt(options: RunOptions) {
+	try {
+		return await runSuite(options);
+	} catch (error) {
+		if (options.signal.aborted) return;
+		throw error;
+	}
+}
+
+function reportInterrupt() {
+	stderr.write('Aborted.\n');
+	process.exitCode = INTERRUPTED;
+}
+
+/** Brocli calls this for every event; it handles only the errors that a command throws. */
+function printError(event: BroCliEvent) {
+	if (event.type === 'error' && event.violation === 'unknown_error') {
+		stderr.write(`${formatError(event.error)}\n`);
+		return true;
+	}
+	return false;
+}
 
 function printRun({ task, attempt, score, passed, graders, session }: RunResult) {
 	const verdict = passed ? 'passed' : 'failed';

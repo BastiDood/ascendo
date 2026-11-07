@@ -1,6 +1,8 @@
 import { stat } from 'node:fs/promises';
 
-export class SuiteDirectoryError extends Error {
+import { AscendoError } from './errors.ts';
+
+export class SuiteDirectoryError extends AscendoError {
 	override readonly name = 'SuiteDirectoryError';
 	readonly suite: string;
 

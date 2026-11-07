@@ -201,6 +201,14 @@ Ascendo writes results to `.ascendo/` in the current directory:
 
 `report.json` is the suite report, a versioned JSON document (`version: 1`) that core exports as the `Report` type. It contains every run with every grader score and rationale, the session details of the agent and of each judge vote (including the authentication source `apiKeySource` and the cost), the settings of each model, the aggregates of each grader, each task, and the suite, and the total cost of the agent and the judges. Every task counts equally in the suite aggregates. The consumer renders it. Ascendo writes it when every run of the invocation is complete; an interrupted invocation keeps the `result.json` of each finished run. Each `asc run` writes to a new directory named by its start time (UTC) and a random suffix, so the results of earlier runs stay available for forensics. Each `result.json` records the suite name. Ascendo does not delete results automatically. `clean(root)` from `@ascendo/core` deletes `<root>/.ascendo/runs/` and keeps the generated types. The CLI command is `asc clean`, with the current directory as the root.
 
+## Errors
+
+Every error that a suite author can fix extends `AscendoError`. Any other error is a bug in Ascendo. The message states what went wrong, and `cause` holds the details.
+
+`formatError` from `@ascendo/core` renders the chain: the message of each `AscendoError`, a `ZodError` cause as its readable issues, an operating system error as its message, and any other error with its stack, because that error comes from user code or from a bug.
+
+The CLI prints `formatError` through the `theme` hook of brocli and exits with 1. Ctrl+C prints `Aborted.` and exits with 130. A run that fails its graders is a result, not an error, so `asc run` still exits with 0.
+
 ## Generated Types
 
 TypeScript cannot read the file system. `asc sync` writes `.ascendo/types/servers.d.ts`. This file augments the `Servers` interface with the schema module and the tool modules of each server. `World`, `GradeContext`, and the presets get their types from it.

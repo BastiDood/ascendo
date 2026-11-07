@@ -6,6 +6,7 @@ import { test as hasFrontMatter } from '@std/front-matter/test';
 import { extract } from '@std/front-matter/yaml';
 import { z } from 'zod';
 
+import { AscendoError } from '#errors.ts';
 import { groupServerFiles, type ServerFiles } from '#layout.ts';
 import { toPosix } from '#posix.ts';
 import {
@@ -40,7 +41,7 @@ export interface WorldReference {
 	readonly identifier: string;
 }
 
-export class WorldReferenceError extends Error implements WorldReference {
+export class WorldReferenceError extends AscendoError implements WorldReference {
 	override readonly name = 'WorldReferenceError';
 	readonly task: string;
 	readonly server: string;

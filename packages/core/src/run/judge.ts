@@ -3,6 +3,7 @@ import { join } from 'node:path';
 
 import { z } from 'zod';
 
+import { AscendoError } from '#errors.ts';
 import type { RunSettings } from '#index.ts';
 
 import type { NamedGrader } from './grade.ts';
@@ -36,7 +37,7 @@ export interface Vote {
 	readonly vote: number;
 }
 
-export class JudgeError extends Error implements Vote {
+export class JudgeError extends AscendoError implements Vote {
 	override readonly name = 'JudgeError';
 	readonly judge: string;
 	readonly vote: number;

@@ -2,14 +2,15 @@ import type { StandardJSONSchemaV1, StandardSchemaV1 } from '@standard-schema/sp
 import type { JsonValue } from 'type-fest';
 import { z } from 'zod';
 
+import { AscendoError } from '#errors.ts';
 import type { Grader, ToolContext, ToolResult } from '#index.ts';
 
-export class InvalidSuiteFileError extends Error {
+export class InvalidSuiteFileError extends AscendoError {
 	override readonly name = 'InvalidSuiteFileError';
 	readonly file: string;
 
 	constructor(file: string, cause: z.ZodError) {
-		super(`${file} is invalid.\n${z.prettifyError(cause)}`, { cause });
+		super(`${file} is invalid.`, { cause });
 		this.file = file;
 	}
 }

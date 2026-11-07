@@ -1,5 +1,6 @@
 import { posix } from 'node:path';
 
+import { AscendoError } from '#errors.ts';
 import { isModule, isPublic } from '#names.ts';
 import { compareCodeUnits } from '#order.ts';
 
@@ -17,7 +18,7 @@ export interface TaskFiles {
 	readonly judges: GraderFile[];
 }
 
-export class MissingPromptError extends Error {
+export class MissingPromptError extends AscendoError {
 	override readonly name = 'MissingPromptError';
 	readonly task: string;
 

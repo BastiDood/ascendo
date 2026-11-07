@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { AscendoError } from '#errors.ts';
 import type { GradeContext } from '#index.ts';
 
 import type { GraderExport } from './parse.ts';
@@ -11,12 +12,12 @@ const Score = z.strictObject({
 	rationale: z.string().exactOptional(),
 });
 
-export class InvalidScoreError extends Error {
+export class InvalidScoreError extends AscendoError {
 	override readonly name = 'InvalidScoreError';
 	readonly grader: string;
 
 	constructor(grader: string, cause: z.ZodError) {
-		super(`Grader ${grader} returned an invalid score.\n${z.prettifyError(cause)}`, { cause });
+		super(`Grader ${grader} returned an invalid score.`, { cause });
 		this.grader = grader;
 	}
 }
