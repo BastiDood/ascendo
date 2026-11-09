@@ -108,10 +108,10 @@ export function createFakeServer({ id, tools, db, faults, onFailure }: FakeServe
 	return { config, calls };
 }
 
-function describeTool(name: string, { description, input, output }: ToolExport) {
+function describeTool(name: string, { input, output, handler: _, ...metadata }: ToolExport) {
 	const tool = {
+		...metadata,
 		name,
-		description,
 		inputSchema: input['~standard'].jsonSchema.input({ target: TARGET }),
 	};
 	return ToolSchema.parse(

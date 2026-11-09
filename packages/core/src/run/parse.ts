@@ -1,5 +1,10 @@
+import type {
+	Icon as McpIcon,
+	Tool as McpTool,
+	ToolAnnotations as McpToolAnnotations,
+} from '@modelcontextprotocol/sdk/types';
 import type { StandardJSONSchemaV1, StandardSchemaV1 } from '@standard-schema/spec';
-import type { JsonValue } from 'type-fest';
+import type { JsonValue, ReadonlyDeep } from 'type-fest';
 import { z } from 'zod';
 
 import { AscendoError } from '#errors.ts';
@@ -75,8 +80,36 @@ const ConfigExport = z.strictObject({
 	runs: Count.exactOptional(),
 });
 
-const ToolExport = z.strictObject({
+// The MCP tool metadata. The MCP schemas strip unknown keys, so these copies reject them. Each `satisfies` turns a key that the SDK adds or removes into a build error.
+const ToolAnnotations = z.strictObject({
+	title: z.string().exactOptional(),
+	readOnlyHint: z.boolean().exactOptional(),
+	destructiveHint: z.boolean().exactOptional(),
+	idempotentHint: z.boolean().exactOptional(),
+	openWorldHint: z.boolean().exactOptional(),
+} satisfies Record<keyof McpToolAnnotations, z.ZodType>);
+
+const Icon = z.strictObject({
+	src: z.string(),
+	mimeType: z.string().exactOptional(),
+	sizes: z.array(z.string()).exactOptional(),
+	theme: z.enum(['light', 'dark']).exactOptional(),
+} satisfies Record<keyof McpIcon, z.ZodType>);
+
+// Ascendo computes `name`, `inputSchema`, and `outputSchema`, and the fake server does not support the tasks of `execution`.
+const ToolMetadata = z.strictObject({
+	title: z.string().exactOptional(),
 	description: z.string(),
+	annotations: ToolAnnotations.exactOptional(),
+	icons: z.array(Icon).exactOptional(),
+	_meta: z.record(z.string(), z.json()).exactOptional(),
+} satisfies Record<
+	Exclude<keyof McpTool, 'name' | 'inputSchema' | 'outputSchema' | 'execution'>,
+	z.ZodType
+>);
+export type ToolMetadata = ReadonlyDeep<z.infer<typeof ToolMetadata>>;
+
+const ToolExport = ToolMetadata.extend({
 	input: Schema,
 	output: Schema.exactOptional(),
 	handler: z.custom<ToolHandler>(isFunction, 'Expected a function.'),

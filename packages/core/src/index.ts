@@ -5,6 +5,7 @@ import type { NodeSQLiteDatabase } from 'drizzle-orm/node-sqlite';
 import type { SQLiteTable } from 'drizzle-orm/sqlite-core';
 import type { ConditionalKeys, Except, JsonValue } from 'type-fest';
 
+import type { ToolMetadata } from './run/parse.ts';
 import type { CONTENT_TAG, ERROR_TAG, STRUCTURED_TAG } from './tags.ts';
 
 /** Augmented by the generated `.ascendo/types/servers.d.ts`: server stem -> schema module + tool modules. */
@@ -116,9 +117,14 @@ export interface ToolContext<Input, Value> {
 	readonly link: (link: Except<LinkBlock, typeof CONTENT_TAG | 'type'>) => LinkBlock;
 }
 
-/** The default export of a `servers/<server>/<tool>.ts` file; the file stem is the tool name. */
-export interface Tool<In extends InputSchema, Out extends InputSchema | undefined = undefined> {
-	readonly description: string;
+/**
+ * The default export of a `servers/<server>/<tool>.ts` file; the file stem is the tool name.
+ * The MCP tool metadata is advertised in `tools/list` as it is.
+ */
+export interface Tool<
+	In extends InputSchema,
+	Out extends InputSchema | undefined = undefined,
+> extends ToolMetadata {
 	readonly input: In;
 	/** Advertised as `outputSchema`; types `structured()` and the value graders see. */
 	readonly output?: Out;

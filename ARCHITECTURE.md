@@ -15,17 +15,17 @@ This document records the current design. Keep it current: change it when a deci
 
 ## Terms
 
-| Term      | Meaning                                                                               |
-| --------- | ------------------------------------------------------------------------------------- |
-| Server    | A fake MCP server: a Drizzle schema and one tool module per tool.                     |
-| Tool      | One tool of a server: input schema, optional output schema, description, and handler. |
-| Task      | One evaluation: a prompt, a world, a workspace, and graders.                          |
-| World     | The start state of the server databases for a task: rows and faults.                  |
-| Workspace | The files in the working directory of the agent at the start of a run.                |
-| Grader    | One check on a finished run. It returns a score from 0 to 1.                          |
-| Judge     | A grader that a model runs from a Markdown rubric.                                    |
-| Run       | One execution of one task. A task has `runs` runs (default 3).                        |
-| Suite     | All tasks that one command runs.                                                      |
+| Term      | Meaning                                                                                             |
+| --------- | --------------------------------------------------------------------------------------------------- |
+| Server    | A fake MCP server: a Drizzle schema and one tool module per tool.                                   |
+| Tool      | One tool of a server: input schema, optional output schema, description, MCP metadata, and handler. |
+| Task      | One evaluation: a prompt, a world, a workspace, and graders.                                        |
+| World     | The start state of the server databases for a task: rows and faults.                                |
+| Workspace | The files in the working directory of the agent at the start of a run.                              |
+| Grader    | One check on a finished run. It returns a score from 0 to 1.                                        |
+| Judge     | A grader that a model runs from a Markdown rubric.                                                  |
+| Run       | One execution of one task. A task has `runs` runs (default 3).                                      |
+| Suite     | All tasks that one command runs.                                                                    |
 
 ## File System Conventions
 
@@ -108,6 +108,8 @@ Rules for tools:
 
 - `input` and `output` implement Standard Schema and Standard JSON Schema. Zod 4.2+ and ArkType implement both. Wrap a Valibot schema with `toStandardJsonSchema`.
 - Ascendo advertises `input` as `inputSchema` and `output` as `outputSchema`. It validates the input of each call and the value of each `structured()` result.
+- The optional fields `title`, `annotations`, `icons`, and `_meta` are the fields of the MCP `Tool` definition. Ascendo advertises them in `tools/list` as they are, so copy the values of the real server. Claude Code reads the hints in `annotations` (such as `readOnlyHint` and `destructiveHint`) for concurrency, retries, and auto-mode permissions. It reads the `anthropic/*` keys in `_meta`, such as `anthropic/searchHint` and `anthropic/alwaysLoad` for tool search and `anthropic/maxResultSizeChars` for the result size limit.
+- An unknown key in `annotations` or `icons` is an error. Each value in `_meta` must be JSON. A tool has no `execution` field, because the fake server does not support tasks.
 - A returned string is one text block. Ascendo does not parse it.
 - `structured(value)` returns `structuredContent` and the serialized JSON as a text block.
 - `error(message)` returns a tool execution error.
@@ -173,7 +175,7 @@ A `.md` grader is a judge. The body is the rubric. The YAML front matter can set
 2. For each server, create a template database: generate the DDL from `+schema.ts` (`drizzle-kit/payload/sqlite`), execute it, execute `+search.sql`, and serialize the database.
 3. For each run, deserialize a copy of each template and insert the rows of the world.
 4. Copy `+workspace/` into a new OS temporary directory. Record the content hash of each file.
-5. Create one in-process MCP server for each server with `@modelcontextprotocol/sdk`, registered under its server ID. The tool names are `mcp__<server>__<tool>`. The server answers `tools/list` with the JSON Schema of `input` and `output`, because the `tool()` helper of the Agent SDK accepts only Zod shapes.
+5. Create one in-process MCP server for each server with `@modelcontextprotocol/sdk`, registered under its server ID. The tool names are `mcp__<server>__<tool>`. The server answers `tools/list` with the MCP metadata of each tool and the JSON Schema of `input` and `output`. Ascendo converts the schemas itself, because the `tool()` helper of the Agent SDK accepts only Zod shapes.
 6. Start the Agent SDK session with these options: `settingSources: []`, `persistSession: false`, `strictMcpConfig: true`, `plugins` with the plugin under test, `mcpServers` with the fake servers only, `systemPrompt: { type: 'preset', preset: 'claude_code' }`, `permissionMode: 'auto'`, and the run settings.
 7. Write each SDK message to `raw.jsonl`. Write the normalized transcript to `transcript.jsonl`. `raw.jsonl` is the complete record. The normalized transcript keeps the text, thinking, tool use, and text tool results of the main thread.
 8. After the session, compute the workspace changes and copy the final workspace into the results directory. A session that ends with an error result is still graded, and `result.json` records its errors.
@@ -237,6 +239,7 @@ Only `asc sync` generates the types. Other commands do not.
 - A search helper that escapes FTS5 queries.
 - Record and replay of model answers.
 - Pass-through to live MCP servers.
+- MCP resources, including the `ui://` resources of MCP Apps. Tools can already declare `_meta.ui`, which Ascendo advertises as it is.
 - Concurrency limits and cost limits.
 - Isolation from the built-in plugins and other defaults of the harness. Ascendo uses the harness as it is.
 - Rows and files that more than one task shares.
