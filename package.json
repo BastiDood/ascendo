@@ -22,15 +22,15 @@
 		"test": "vitest run"
 	},
 	"devDependencies": {
-		"@bastidood/eslint-plugin-slopstopper": "^0.4.0",
-		"@bastidood/oxfmt-config": "^0.1.1",
-		"@bastidood/oxlint-config": "^0.5.0",
+		"@bastidood/eslint-plugin-slopstopper": "^0.5.1",
+		"@bastidood/oxfmt-config": "^0.2.1",
+		"@bastidood/oxlint-config": "^0.6.1",
 		"@bastidood/tsconfig": "catalog:",
 		"@types/node": "catalog:",
-		"oxfmt": "^0.76.0",
-		"oxlint": "^1.91.0",
-		"oxlint-plugin-eslint": "^1.91.0",
-		"oxlint-tsgolint": "^7.0.2005",
+		"oxfmt": "^0.77.0",
+		"oxlint": "^1.92.0",
+		"oxlint-plugin-eslint": "^1.92.0",
+		"oxlint-tsgolint": "^7.0.2006",
 		"typescript": "catalog:",
 		"vitest": "catalog:"
 	}
