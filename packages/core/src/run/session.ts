@@ -63,18 +63,33 @@ export async function runSession({ prompt, options, signal, raw }: SessionOption
 
 export type Session = Awaited<ReturnType<typeof runSession>>;
 
+interface SessionDetails {
+	model?: SDKSystemMessage['model'];
+	apiKeySource?: SDKSystemMessage['apiKeySource'];
+	claudeCodeVersion?: SDKSystemMessage['claude_code_version'];
+	skills?: SDKSystemMessage['skills'];
+	outcome?: SDKResultMessage['subtype'];
+	turns?: SDKResultMessage['num_turns'];
+	durationMs?: SDKResultMessage['duration_ms'];
+	costUsd?: SDKResultMessage['total_cost_usd'];
+	readonly errors: string[];
+}
+
 export function describeSession({ init, result }: Session) {
-	return {
-		model: init?.model,
-		apiKeySource: init?.apiKeySource,
-		claudeCodeVersion: init?.claude_code_version,
-		skills: init?.skills,
-		outcome: result?.subtype,
-		turns: result?.num_turns,
-		durationMs: result?.duration_ms,
-		costUsd: result?.total_cost_usd,
-		errors: errorsOf(result),
-	};
+	const details: SessionDetails = { errors: errorsOf(result) };
+	if (typeof init !== 'undefined') {
+		details.model = init.model;
+		details.apiKeySource = init.apiKeySource;
+		details.claudeCodeVersion = init.claude_code_version;
+		details.skills = init.skills;
+	}
+	if (typeof result !== 'undefined') {
+		details.outcome = result.subtype;
+		details.turns = result.num_turns;
+		details.durationMs = result.duration_ms;
+		details.costUsd = result.total_cost_usd;
+	}
+	return details;
 }
 
 function errorsOf(result: SDKResultMessage | undefined) {

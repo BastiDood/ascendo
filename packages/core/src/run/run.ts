@@ -272,7 +272,7 @@ function costOf(runs: readonly RunResult[]) {
 	};
 }
 
-function sumCost(sessions: readonly { readonly costUsd: number | undefined }[]) {
+function sumCost(sessions: readonly { readonly costUsd?: number }[]) {
 	return sessions.reduce((total, { costUsd }) => total + (costUsd ?? 0), 0);
 }
 

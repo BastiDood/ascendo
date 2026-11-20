@@ -166,8 +166,11 @@ async function castVote({
 	onVote({ ...vote, session: describeSession(session) });
 
 	const { result } = session;
-	if (result?.subtype !== 'success') {
-		throw new JudgeError(vote, `the session ended with ${result?.subtype ?? 'no result'}.`);
+	if (typeof result === 'undefined') {
+		throw new JudgeError(vote, 'the session ended with no result.');
+	}
+	if (result.subtype !== 'success') {
+		throw new JudgeError(vote, `the session ended with ${result.subtype}.`);
 	}
 
 	try {
