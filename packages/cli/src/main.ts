@@ -16,6 +16,10 @@ import { command, run, string, type BroCliEvent } from '@drizzle-team/brocli';
 // The exit code of a process that SIGINT ends.
 const INTERRUPTED = 130;
 
+interface RunArguments extends Pick<RunOptions, 'root' | 'suite' | 'plugin'> {
+	skills?: readonly string[];
+}
+
 const syncCommand = command({
 	name: 'sync',
 	desc: 'Generate the server types in .ascendo/types/servers.d.ts.',
@@ -42,10 +46,19 @@ const runCommand = command({
 			.desc('Suite directory, relative to the current directory.')
 			.default('evals'),
 		plugin: string().desc('Plugin directory, relative to the current directory.').default('.'),
+		skills: string().desc(
+			'Comma-separated skills to enable, as name or plugin:skill. An empty list enables none. Defaults to every skill.',
+		),
 	},
-	transform({ suite, plugin }) {
+	transform({ suite, plugin, skills }) {
 		const root = cwd();
-		return { root, suite: resolve(root, suite), plugin: resolve(root, plugin) };
+		const options: RunArguments = {
+			root,
+			suite: resolve(root, suite),
+			plugin: resolve(root, plugin),
+		};
+		if (typeof skills !== 'undefined') options.skills = parseSkills(skills);
+		return options;
 	},
 	async handler(options) {
 		const controller = new AbortController();
@@ -85,6 +98,14 @@ const cleanCommand = command({
 });
 
 await run([syncCommand, runCommand, cleanCommand], { name: 'asc', theme: printError });
+
+/** Brocli has no repeatable options; skill names cannot contain commas, so a comma separates them. */
+function parseSkills(skills: string) {
+	return skills
+		.split(',')
+		.map(name => name.trim())
+		.filter(({ length }) => length > 0);
+}
 
 /** An abort surfaces as whatever error the interrupted step throws, which says nothing new. */
 async function runUntilInterrupt(options: RunOptions) {

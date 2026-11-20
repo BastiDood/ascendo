@@ -20,6 +20,8 @@ export interface RunOptions {
 	readonly root: string;
 	readonly suite: string;
 	readonly plugin: string;
+	/** Skills the agent may use, as `name` or `plugin:skill`; every skill when unset. */
+	readonly skills?: readonly string[];
 	/** Aborts the current run; its temporary workspace is still deleted. */
 	readonly signal: AbortSignal;
 	readonly onRun: (result: RunResult) => void;
@@ -42,13 +44,15 @@ interface RunContext {
 	readonly servers: readonly PreparedServer[];
 	readonly settings: Settings;
 	readonly plugin: string;
+	readonly skills: string[] | 'all';
 	readonly results: string;
 	readonly signal: AbortSignal;
 }
 
-export async function runSuite({ root, suite, plugin, signal, onRun }: RunOptions) {
+export async function runSuite({ root, suite, plugin, skills, signal, onRun }: RunOptions) {
 	const { config, servers: loaded, tasks } = await discoverSuite(suite);
 	const settings = resolveSettings(config);
+	const enabledSkills = typeof skills === 'undefined' ? 'all' : [...skills];
 	const servers = await Promise.all(
 		loaded.map(async server => ({
 			server,
@@ -70,6 +74,7 @@ export async function runSuite({ root, suite, plugin, signal, onRun }: RunOption
 				servers,
 				settings,
 				plugin,
+				skills: enabledSkills,
 				results,
 				signal,
 			});
@@ -83,7 +88,7 @@ export async function runSuite({ root, suite, plugin, signal, onRun }: RunOption
 		version: REPORT_VERSION,
 		suite: name,
 		started,
-		settings,
+		settings: { ...settings, skills: enabledSkills },
 		runs,
 		tasks: summaries,
 		summary: summarizeSuite(summaries.map(({ summary }) => summary)),
@@ -102,6 +107,7 @@ async function runTask({
 	servers,
 	settings,
 	plugin,
+	skills,
 	results,
 	signal,
 }: RunContext) {
@@ -115,6 +121,7 @@ async function runTask({
 		worlds,
 		settings,
 		plugin,
+		skills,
 		results,
 		snapshot,
 		signal,
@@ -181,7 +188,7 @@ type OpenWorld = ReturnType<typeof openWorld>;
 
 interface AgentOptions extends Pick<
 	RunContext,
-	'task' | 'settings' | 'plugin' | 'results' | 'signal'
+	'task' | 'settings' | 'plugin' | 'skills' | 'results' | 'signal'
 > {
 	readonly worlds: readonly OpenWorld[];
 	readonly snapshot: string;
@@ -193,6 +200,7 @@ async function runAgent({
 	worlds,
 	settings,
 	plugin,
+	skills,
 	results,
 	snapshot,
 	signal,
@@ -211,6 +219,7 @@ async function runAgent({
 			...task.frontMatter,
 			cwd: workspace.path,
 			plugins: [{ type: 'local', path: plugin }],
+			skills,
 			mcpServers: Object.fromEntries(fakes.map(({ id, config }) => [id, config])),
 			systemPrompt: { type: 'preset', preset: 'claude_code' },
 			permissionMode: 'auto',

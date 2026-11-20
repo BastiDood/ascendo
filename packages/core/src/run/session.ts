@@ -68,6 +68,7 @@ export function describeSession({ init, result }: Session) {
 		model: init?.model,
 		apiKeySource: init?.apiKeySource,
 		claudeCodeVersion: init?.claude_code_version,
+		skills: init?.skills,
 		outcome: result?.subtype,
 		turns: result?.num_turns,
 		durationMs: result?.duration_ms,
