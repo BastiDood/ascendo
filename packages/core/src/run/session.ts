@@ -67,6 +67,7 @@ interface SessionDetails {
 	model?: SDKSystemMessage['model'];
 	apiKeySource?: SDKSystemMessage['apiKeySource'];
 	claudeCodeVersion?: SDKSystemMessage['claude_code_version'];
+	permissionMode?: SDKSystemMessage['permissionMode'];
 	skills?: SDKSystemMessage['skills'];
 	outcome?: SDKResultMessage['subtype'];
 	turns?: SDKResultMessage['num_turns'];
@@ -81,6 +82,7 @@ export function describeSession({ init, result }: Session) {
 		details.model = init.model;
 		details.apiKeySource = init.apiKeySource;
 		details.claudeCodeVersion = init.claude_code_version;
+		details.permissionMode = init.permissionMode;
 		details.skills = init.skills;
 	}
 	if (typeof result !== 'undefined') {
