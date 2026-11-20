@@ -173,26 +173,30 @@ function checkWorlds(tasks: readonly LoadedTask[], servers: readonly LoadedServe
 				});
 			}
 
-			const tools = new Set(server.tools.map(({ name }) => name));
-			for (const tool of Object.keys(faults ?? {})) {
-				if (!tools.has(tool)) {
-					throw new WorldReferenceError({
-						task: id,
-						server: serverId,
-						kind: 'tool',
-						identifier: tool,
-					});
+			if (typeof faults !== 'undefined') {
+				const tools = new Set(server.tools.map(({ name }) => name));
+				for (const tool of Object.keys(faults)) {
+					if (!tools.has(tool)) {
+						throw new WorldReferenceError({
+							task: id,
+							server: serverId,
+							kind: 'tool',
+							identifier: tool,
+						});
+					}
 				}
 			}
 
-			for (const table of Object.keys(rows ?? {})) {
-				if (!(table in server.schema)) {
-					throw new WorldReferenceError({
-						task: id,
-						server: serverId,
-						kind: 'table',
-						identifier: table,
-					});
+			if (typeof rows !== 'undefined') {
+				for (const table of Object.keys(rows)) {
+					if (!(table in server.schema)) {
+						throw new WorldReferenceError({
+							task: id,
+							server: serverId,
+							kind: 'table',
+							identifier: table,
+						});
+					}
 				}
 			}
 		}
