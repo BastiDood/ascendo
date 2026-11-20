@@ -6,9 +6,10 @@ const DEFAULT_RUNS = 3;
 const DEFAULT_VOTES = 1;
 const PASS_THRESHOLD = 1;
 
-export function resolveSettings({ models: { run, mock, judge }, runs }: Config) {
+export function resolveSettings({ models: { run, mock, judge }, runs, ablation }: Config) {
 	return {
 		runs: runs ?? DEFAULT_RUNS,
+		ablation: ablation ?? false,
 		threshold: PASS_THRESHOLD,
 		run,
 		mock: { ...run, ...mock },

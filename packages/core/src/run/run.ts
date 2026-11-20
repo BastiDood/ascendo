@@ -8,7 +8,13 @@ import { discoverSuite, type Suite } from './discover/discover.ts';
 import { createFakeServer } from './fake/server.ts';
 import { grade } from './grade.ts';
 import { createJudge, type JudgeSession } from './judge.ts';
-import { scoreRun, summarize, summarizeSuite } from './score.ts';
+import {
+	scoreRun,
+	summarizeSuite,
+	summarizeTasks,
+	type SuiteSummary,
+	type TaskSummary,
+} from './score.ts';
 import { describeSession, runSession } from './session.ts';
 import { resolveSettings, type Settings } from './settings.ts';
 import { createTranscript, normalizeMessages } from './transcript.ts';
@@ -20,14 +26,25 @@ export interface RunOptions {
 	readonly root: string;
 	readonly suite: string;
 	readonly plugin: string;
-	/** Skills the agent may use, as `name` or `plugin:skill`; every skill when unset. */
-	readonly skills?: readonly string[];
 	/** Aborts the current run; its temporary workspace is still deleted. */
 	readonly signal: AbortSignal;
 	readonly onRun: (result: RunResult) => void;
 }
 
-const REPORT_VERSION = 1;
+const REPORT_VERSION = 2;
+
+export interface Report {
+	readonly version: typeof REPORT_VERSION;
+	readonly suite: string;
+	readonly started: string;
+	readonly settings: Settings;
+	readonly runs: readonly RunResult[];
+	readonly tasks: readonly TaskSummary[];
+	readonly summary: SuiteSummary;
+	/** The aggregates of the baseline runs, only in an ablation. */
+	baseline?: SuiteSummary;
+	readonly cost: ReturnType<typeof costOf>;
+}
 
 type Task = Suite['tasks'][number];
 type Server = Suite['servers'][number];
@@ -45,14 +62,14 @@ interface RunContext {
 	readonly settings: Settings;
 	readonly plugin: string;
 	readonly skills: string[] | 'all';
+	readonly baseline: boolean;
 	readonly results: string;
 	readonly signal: AbortSignal;
 }
 
-export async function runSuite({ root, suite, plugin, skills, signal, onRun }: RunOptions) {
+export async function runSuite({ root, suite, plugin, signal, onRun }: RunOptions) {
 	const { config, servers: loaded, tasks } = await discoverSuite(suite);
 	const settings = resolveSettings(config);
-	const enabledSkills = typeof skills === 'undefined' ? 'all' : [...skills];
 	const servers = await Promise.all(
 		loaded.map(async server => ({
 			server,
@@ -64,41 +81,48 @@ export async function runSuite({ root, suite, plugin, skills, signal, onRun }: R
 	const { directory, started } = await createRunDirectory(runsDirectory(root));
 	const runs: RunResult[] = [];
 	for (const task of tasks) {
-		for (let attempt = 1; attempt <= settings.runs; ++attempt) {
-			const results = join(directory, task.id, attempt.toString());
-			// oxlint-disable-next-line no-await-in-loop -- runs are sequential until concurrency limits exist
-			const result = await runTask({
-				suite: name,
-				task,
-				attempt,
-				servers,
-				settings,
-				plugin,
-				skills: enabledSkills,
-				results,
-				signal,
-			});
-			runs.push(result);
-			onRun(result);
+		for (const arm of armsOf(task, settings.ablation)) {
+			const folder = arm.baseline ? 'baseline' : 'skill';
+			for (let attempt = 1; attempt <= settings.runs; ++attempt) {
+				const results = join(directory, task.id, attempt.toString(), folder);
+				// oxlint-disable-next-line no-await-in-loop -- runs are sequential until concurrency limits exist
+				const result = await runTask({
+					suite: name,
+					task,
+					attempt,
+					servers,
+					settings,
+					plugin,
+					...arm,
+					results,
+					signal,
+				});
+				runs.push(result);
+				onRun(result);
+			}
 		}
 	}
 
-	const summaries = tasks.map(({ id }) => summarizeTask(id, runs, settings.threshold));
-	const report = {
+	const { summaries, baselines } = summarizeTasks(
+		tasks.map(({ id }) => id),
+		runs,
+		settings.threshold,
+		settings.ablation,
+	);
+	const report: Report = {
 		version: REPORT_VERSION,
 		suite: name,
 		started,
-		settings: { ...settings, skills: enabledSkills },
+		settings,
 		runs,
 		tasks: summaries,
 		summary: summarizeSuite(summaries.map(({ summary }) => summary)),
 		cost: costOf(runs),
 	};
+	if (settings.ablation) report.baseline = summarizeSuite(baselines);
 	await writeFile(join(directory, 'report.json'), `${JSON.stringify(report, null, '\t')}\n`);
 	return { directory, report };
 }
-
-export type Report = Awaited<ReturnType<typeof runSuite>>['report'];
 
 async function runTask({
 	suite,
@@ -108,6 +132,7 @@ async function runTask({
 	settings,
 	plugin,
 	skills,
+	baseline,
 	results,
 	signal,
 }: RunContext) {
@@ -160,6 +185,8 @@ async function runTask({
 		suite,
 		task: task.id,
 		attempt,
+		baseline,
+		skills,
 		score,
 		passed,
 		graders: outcomes,
@@ -220,6 +247,8 @@ async function runAgent({
 			cwd: workspace.path,
 			plugins: [{ type: 'local', path: plugin }],
 			skills,
+			// Only the plugin under test contributes skills.
+			settings: { disableBundledSkills: true },
 			mcpServers: Object.fromEntries(fakes.map(({ id, config }) => [id, config])),
 			systemPrompt: { type: 'preset', preset: 'claude_code' },
 			permissionMode: 'auto',
@@ -276,23 +305,11 @@ function sumCost(sessions: readonly { readonly costUsd?: number }[]) {
 	return sessions.reduce((total, { costUsd }) => total + (costUsd ?? 0), 0);
 }
 
-function summarizeTask(id: string, runs: readonly RunResult[], threshold: number) {
-	const own = runs.filter(({ task }) => task === id);
-	const graders = Map.groupBy(
-		own.flatMap(({ graders: outcomes }) => outcomes),
-		({ id: grader }) => grader,
-	);
-
-	const scores = own.map(({ score }) => score);
-	return {
-		id,
-		summary: summarize(scores, threshold),
-		graders: graders
-			.entries()
-			.map(([grader, outcomes]) => {
-				const graderScores = outcomes.map(({ score }) => score);
-				return { id: grader, summary: summarize(graderScores, threshold) };
-			})
-			.toArray(),
-	};
+/** A task that already runs without skills is its own baseline. */
+function armsOf({ frontMatter }: Task, ablation: boolean) {
+	const skills = frontMatter.skills ?? 'all';
+	const arms: Pick<RunContext, 'baseline' | 'skills'>[] = [{ baseline: false, skills }];
+	const hasSkills = skills === 'all' || skills.length > 0;
+	if (ablation && hasSkills) arms.push({ baseline: true, skills: [] });
+	return arms;
 }

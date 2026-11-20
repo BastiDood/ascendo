@@ -289,6 +289,8 @@ export interface Config {
 	readonly models: Models;
 	/** Runs per task. Defaults to 3. */
 	readonly runs?: number;
+	/** Also runs each task without skills, as a baseline. Defaults to false. */
+	readonly ablation?: boolean;
 }
 
 export { clean } from '#clean.ts';

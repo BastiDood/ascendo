@@ -12,6 +12,7 @@ describe('settings resolution', () => {
 
 		expect(settings).toStrictEqual({
 			runs: 3,
+			ablation: false,
 			threshold: 1,
 			run: { model: 'haiku', effort: 'low' },
 			mock: { model: 'haiku', effort: 'low' },

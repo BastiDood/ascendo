@@ -74,6 +74,8 @@ export default {
 
 The YAML front matter of `+prompt.md` can override the run settings for one task. A judge `.md` front matter can override the judge settings for one judge.
 
+The `skills` key of the `+prompt.md` front matter is a list of the skills that the agent can use in the task, as `name` or `plugin:skill`. When the key is unset, Ascendo passes `skills: 'all'`, which enables every skill. A list enables only the skills it names, and an empty list enables none. The SDK hides the other skills from the model and rejects them in the `Skill` tool, but their files stay on disk. The plugin under test is the only source of skills: `settingSources: []` excludes the user and project skills, and the `disableBundledSkills` setting removes the skills that ship with Claude Code.
+
 ## Servers
 
 `+schema.ts` defines the Drizzle tables of the server (Drizzle ORM v1 on `node:sqlite`). Each server has its own in-memory database. Table names have no prefix.
@@ -176,7 +178,7 @@ A `.md` grader is a judge. The body is the rubric. The YAML front matter can set
 3. For each run, deserialize a copy of each template and insert the rows of the world.
 4. Copy `+workspace/` into a new OS temporary directory. Record the content hash of each file.
 5. Create one in-process MCP server for each server with `@modelcontextprotocol/sdk`, registered under its server ID. The tool names are `mcp__<server>__<tool>`. The server answers `tools/list` with the MCP metadata of each tool and the JSON Schema of `input` and `output`. Ascendo converts the schemas itself, because the `tool()` helper of the Agent SDK accepts only Zod shapes.
-6. Start the Agent SDK session with these options: `settingSources: []`, `persistSession: false`, `strictMcpConfig: true`, `plugins` with the plugin under test, `skills` with the skills of the invocation, `mcpServers` with the fake servers only, `systemPrompt: { type: 'preset', preset: 'claude_code' }`, `permissionMode: 'auto'`, and the run settings.
+6. Start the Agent SDK session with these options: `settingSources: []`, `persistSession: false`, `strictMcpConfig: true`, `plugins` with the plugin under test, `skills` with the skills of the run, `settings: { disableBundledSkills: true }`, `mcpServers` with the fake servers only, `systemPrompt: { type: 'preset', preset: 'claude_code' }`, `permissionMode: 'auto'`, and the run settings.
 7. Write each SDK message to `raw.jsonl`. Write the normalized transcript to `transcript.jsonl`. `raw.jsonl` is the complete record. The normalized transcript keeps the text, thinking, tool use, and text tool results of the main thread.
 8. After the session, compute the workspace changes and copy the final workspace into the results directory. A session that ends with an error result is still graded, and `result.json` records its errors.
 9. Run the `.ts` graders, then the judges, one after another.
@@ -184,7 +186,7 @@ A `.md` grader is a judge. The body is the rubric. The YAML front matter can set
 
 Runs are sequential. The CLI command is `asc run`. It passes the current directory as the root, `./evals` (or `--suite <dir>`) as the suite, and the current directory (or `--plugin <dir>`) as the plugin. Ctrl+C aborts the current run.
 
-The skills of an invocation are a list of names (`name` or `plugin:skill`) in the `skills` option of `runSuite`. When the option is unset, Ascendo passes `skills: 'all'`, which enables every skill. A list enables only the skills it names, and an empty list enables none. The SDK hides the other skills from the model and rejects them in the `Skill` tool, but their files stay on disk. `asc run --skills a,b` passes a list. Brocli has no repeatable options, so the names are comma-separated; the SDK rejects commas in skill names. To compare skill sets, the caller runs one invocation for each set and compares the reports.
+An ablation measures what the skills contribute. With `ablation: true` in `+config.ts` (default `false`), each task also runs `runs` times with `skills: []`, after its runs with its own skills. A task whose `skills` is already `[]` gets no extra runs, and its own runs are also its baseline.
 
 ## Results
 
@@ -196,14 +198,16 @@ Ascendo writes results to `.ascendo/` in the current directory:
 └── runs/<started>-<suffix>/
     ├── report.json
     └── <task>/<n>/
-        ├── raw.jsonl
-        ├── transcript.jsonl
-        ├── result.json
-        ├── judges/<judge>/<vote>.jsonl
-        └── workspace/
+        ├── skill/
+        │   ├── raw.jsonl
+        │   ├── transcript.jsonl
+        │   ├── result.json
+        │   ├── judges/<judge>/<vote>.jsonl
+        │   └── workspace/
+        └── baseline/
 ```
 
-`report.json` is the suite report, a versioned JSON document (`version: 1`) that core exports as the `Report` type. It contains every run with every grader score and rationale, the session details of the agent and of each judge vote (including the authentication source `apiKeySource`, the permission mode that the session started in, the skills that the session loaded, and the cost), the settings of each model and the skills of the invocation, the aggregates of each grader, each task, and the suite, and the total cost of the agent and the judges. Every task counts equally in the suite aggregates. The consumer renders it. Ascendo writes it when every run of the invocation is complete; an interrupted invocation keeps the `result.json` of each finished run. Each `asc run` writes to a new directory named by its start time (UTC) and a random suffix, so the results of earlier runs stay available for forensics. Each `result.json` records the suite name. Ascendo does not delete results automatically. `clean(root)` from `@ascendo/core` deletes `<root>/.ascendo/runs/` and keeps the generated types. The CLI command is `asc clean`, with the current directory as the root.
+`report.json` is the suite report, a versioned JSON document (`version: 2`) that core exports as the `Report` type. It contains every run with every grader score and rationale, the session details of the agent and of each judge vote (including the authentication source `apiKeySource`, the permission mode that the session started in, the skills that the session found, and the cost), the settings of each model, the aggregates of each grader, each task, and the suite, and the total cost of the agent and the judges. Each run records its skills and whether it is a baseline run. The skills that the session found include the skills that the `skills` option hides. In an ablation, each task and the suite also have a `baseline` with the aggregates of the baseline runs. Every task counts equally in the suite aggregates. The consumer renders it. Ascendo writes it when every run of the invocation is complete; an interrupted invocation keeps the `result.json` of each finished run. `skill/` holds the run with the skills of the task. `baseline/` holds the baseline run of an ablation and has the same files. Each `asc run` writes to a new directory named by its start time (UTC) and a random suffix, so the results of earlier runs stay available for forensics. Each `result.json` records the suite name. Ascendo does not delete results automatically. `clean(root)` from `@ascendo/core` deletes `<root>/.ascendo/runs/` and keeps the generated types. The CLI command is `asc clean`, with the current directory as the root.
 
 ## Errors
 

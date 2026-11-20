@@ -61,6 +61,7 @@ const RunSettings = ModelSettings.extend({ model: z.string() });
 export const PromptFrontMatter = ModelSettings.extend({
 	maxTurns: Count.exactOptional(),
 	maxBudgetUsd: z.number().positive().exactOptional(),
+	skills: z.array(z.string()).exactOptional(),
 });
 export type PromptFrontMatter = z.infer<typeof PromptFrontMatter>;
 
@@ -78,6 +79,7 @@ const ConfigExport = z.strictObject({
 		judge: ModelSettings.exactOptional(),
 	}),
 	runs: Count.exactOptional(),
+	ablation: z.boolean().exactOptional(),
 });
 
 // The MCP tool metadata. The MCP schemas strip unknown keys, so these copies reject them. Each `satisfies` turns a key that the SDK adds or removes into a build error.

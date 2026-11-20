@@ -21,23 +21,6 @@ function weightedMean(outcomes: readonly GraderOutcome[]) {
 	return sum / weight;
 }
 
-export function summarize(scores: readonly number[], threshold: number) {
-	const runs = scores.length;
-	const { length: passes } = scores.filter(score => score >= threshold);
-
-	return {
-		runs,
-		passes,
-		mean: average(scores),
-		passAtK: Array.from({ length: runs }, (_, index) =>
-			passAtK({ runs, passes, k: index + 1 }),
-		),
-		passHatK: Array.from({ length: runs }, (_, index) =>
-			passHatK({ runs, passes, k: index + 1 }),
-		),
-	};
-}
-
 export type Summary = ReturnType<typeof summarize>;
 
 /** Each task counts equally, whatever its number of runs. */
@@ -57,15 +40,85 @@ export function summarizeSuite(tasks: readonly Summary[]) {
 	}
 }
 
+export type SuiteSummary = ReturnType<typeof summarizeSuite>;
+
+/** The part of a run that its summary reads. */
+export interface ScoredRun {
+	readonly task: string;
+	readonly baseline: boolean;
+	readonly score: number;
+	readonly graders: readonly GraderOutcome[];
+}
+
+type RunsSummary = ReturnType<typeof summarizeRuns>;
+
+export interface TaskSummary extends RunsSummary {
+	readonly id: string;
+	/** The aggregates of the baseline runs, only in an ablation. */
+	baseline?: RunsSummary;
+}
+
+/** A task without baseline runs already runs without skills, so its own runs are its baseline. */
+export function summarizeTasks(
+	ids: readonly string[],
+	runs: readonly ScoredRun[],
+	threshold: number,
+	ablation: boolean,
+) {
+	const summaries: TaskSummary[] = [];
+	const baselines: Summary[] = [];
+	for (const id of ids) {
+		const own = runs.filter(({ task, baseline }) => task === id && !baseline);
+		const summary: TaskSummary = { id, ...summarizeRuns(own, threshold) };
+		if (ablation) {
+			const ablated = runs.filter(({ task, baseline }) => task === id && baseline);
+			summary.baseline = summarizeRuns(ablated.length > 0 ? ablated : own, threshold);
+			baselines.push(summary.baseline.summary);
+		}
+		summaries.push(summary);
+	}
+	return { summaries, baselines };
+}
+
+function summarizeRuns(runs: readonly ScoredRun[], threshold: number) {
+	const graders = Map.groupBy(
+		runs.flatMap(({ graders: outcomes }) => outcomes),
+		({ id: grader }) => grader,
+	);
+
+	const scores = runs.map(({ score }) => score);
+	return {
+		summary: summarize(scores, threshold),
+		graders: graders
+			.entries()
+			.map(([grader, outcomes]) => {
+				const graderScores = outcomes.map(({ score }) => score);
+				return { id: grader, summary: summarize(graderScores, threshold) };
+			})
+			.toArray(),
+	};
+}
+
+export function summarize(scores: readonly number[], threshold: number) {
+	const runs = scores.length;
+	const { length: passes } = scores.filter(score => score >= threshold);
+
+	return {
+		runs,
+		passes,
+		mean: average(scores),
+		passAtK: Array.from({ length: runs }, (_, index) =>
+			passAtK({ runs, passes, k: index + 1 }),
+		),
+		passHatK: Array.from({ length: runs }, (_, index) =>
+			passHatK({ runs, passes, k: index + 1 }),
+		),
+	};
+}
+
 function average(values: readonly number[]) {
 	if (values.length === 0) return 0;
 	return values.reduce((total, value) => total + value, 0) / values.length;
-}
-
-export interface PassSample {
-	readonly runs: number;
-	readonly passes: number;
-	readonly k: number;
 }
 
 /** The unbiased estimator of Chen et al. (2021), as a product so that no binomial coefficient overflows. */
@@ -84,4 +137,10 @@ export function passHatK({ runs, passes, k }: PassSample) {
 	let pass = 1;
 	for (let i = 0; i < k; ++i) pass *= (passes - i) / (runs - i);
 	return pass;
+}
+
+export interface PassSample {
+	readonly runs: number;
+	readonly passes: number;
+	readonly k: number;
 }

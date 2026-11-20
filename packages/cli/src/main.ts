@@ -16,10 +16,6 @@ import { command, run, string, type BroCliEvent } from '@drizzle-team/brocli';
 // The exit code of a process that SIGINT ends.
 const INTERRUPTED = 130;
 
-interface RunArguments extends Pick<RunOptions, 'root' | 'suite' | 'plugin'> {
-	skills?: readonly string[];
-}
-
 const syncCommand = command({
 	name: 'sync',
 	desc: 'Generate the server types in .ascendo/types/servers.d.ts.',
@@ -46,19 +42,10 @@ const runCommand = command({
 			.desc('Suite directory, relative to the current directory.')
 			.default('evals'),
 		plugin: string().desc('Plugin directory, relative to the current directory.').default('.'),
-		skills: string().desc(
-			'Comma-separated skills to enable, as name or plugin:skill. An empty list enables none. Defaults to every skill.',
-		),
 	},
-	transform({ suite, plugin, skills }) {
+	transform({ suite, plugin }) {
 		const root = cwd();
-		const options: RunArguments = {
-			root,
-			suite: resolve(root, suite),
-			plugin: resolve(root, plugin),
-		};
-		if (typeof skills !== 'undefined') options.skills = parseSkills(skills);
-		return options;
+		return { root, suite: resolve(root, suite), plugin: resolve(root, plugin) };
 	},
 	async handler(options) {
 		const controller = new AbortController();
@@ -99,14 +86,6 @@ const cleanCommand = command({
 
 await run([syncCommand, runCommand, cleanCommand], { name: 'asc', theme: printError });
 
-/** Brocli has no repeatable options; skill names cannot contain commas, so a comma separates them. */
-function parseSkills(skills: string) {
-	return skills
-		.split(',')
-		.map(name => name.trim())
-		.filter(({ length }) => length > 0);
-}
-
 /** An abort surfaces as whatever error the interrupted step throws, which says nothing new. */
 async function runUntilInterrupt(options: RunOptions) {
 	try {
@@ -131,9 +110,10 @@ function printError(event: BroCliEvent) {
 	return false;
 }
 
-function printRun({ task, attempt, score, passed, graders, session }: RunResult) {
+function printRun({ task, baseline, attempt, score, passed, graders, session }: RunResult) {
 	const verdict = passed ? 'passed' : 'failed';
-	stdout.write(`${task} #${attempt}: ${score.toFixed(2)} ${verdict}\n`);
+	const label = baseline ? `${task} baseline` : task;
+	stdout.write(`${label} #${attempt}: ${score.toFixed(2)} ${verdict}\n`);
 	for (const error of session.errors) stdout.write(`  session error: ${error}\n`);
 	for (const outcome of graders) stdout.write(`  ${describeOutcome(outcome)}\n`);
 }
@@ -143,15 +123,26 @@ function describeOutcome({ id, score, rationale }: RunResult['graders'][number])
 	return typeof rationale === 'undefined' ? head : `${head} (${rationale})`;
 }
 
-function printReport({ tasks, summary, cost: { agentUsd, judgeUsd } }: Report) {
-	for (const { id, summary: task } of tasks) {
-		stdout.write(`${id}: mean ${task.mean.toFixed(2)}, ${task.passes}/${task.runs} passed\n`);
-		printRates(task);
+function printReport({ tasks, summary, baseline, cost: { agentUsd, judgeUsd } }: Report) {
+	for (const { id, summary: task, baseline: taskBaseline } of tasks) {
+		printTask(id, task);
+		if (typeof taskBaseline !== 'undefined') printTask(`${id} baseline`, taskBaseline.summary);
 	}
 
 	const costs = `$${agentUsd.toFixed(4)} agent, $${judgeUsd.toFixed(4)} judges`;
 	stdout.write(`suite: mean ${summary.mean.toFixed(2)} over ${summary.tasks} tasks, ${costs}\n`);
 	printRates(summary);
+	if (typeof baseline !== 'undefined') {
+		stdout.write(
+			`suite baseline: mean ${baseline.mean.toFixed(2)} over ${baseline.tasks} tasks\n`,
+		);
+		printRates(baseline);
+	}
+}
+
+function printTask(label: string, task: Report['tasks'][number]['summary']) {
+	stdout.write(`${label}: mean ${task.mean.toFixed(2)}, ${task.passes}/${task.runs} passed\n`);
+	printRates(task);
 }
 
 function printRates({ passAtK, passHatK }: Pick<Report['summary'], 'passAtK' | 'passHatK'>) {
