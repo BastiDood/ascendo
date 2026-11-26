@@ -27,17 +27,17 @@
 		"@modelcontextprotocol/sdk": "^1.32.2",
 		"@standard-schema/spec": "^1.1.0",
 		"@std/front-matter": "jsr:^1.0.9",
-		"drizzle-kit": "1.0.0-rc.5",
+		"drizzle-kit": "1.0.0-rc.6",
 		"type-fest": "^6.0.3",
 		"zod": "^4.6.7"
 	},
 	"peerDependencies": {
-		"drizzle-orm": "1.0.0-rc.5"
+		"drizzle-orm": "1.0.0-rc.6"
 	},
 	"devDependencies": {
 		"@bastidood/tsconfig": "catalog:",
 		"@types/node": "catalog:",
-		"drizzle-orm": "1.0.0-rc.5",
+		"drizzle-orm": "1.0.0-rc.6",
 		"tsdown": "catalog:",
 		"typescript": "catalog:",
 		"vitest": "catalog:"
