@@ -23,7 +23,7 @@
 		"check": "tsc"
 	},
 	"dependencies": {
-		"@anthropic-ai/claude-agent-sdk": "^0.3.329",
+		"@anthropic-ai/claude-agent-sdk": "^0.3.332",
 		"@modelcontextprotocol/sdk": "^1.32.2",
 		"@standard-schema/spec": "^1.1.0",
 		"@std/front-matter": "jsr:^1.0.9",
