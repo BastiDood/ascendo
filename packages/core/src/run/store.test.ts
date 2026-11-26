@@ -7,13 +7,13 @@ describe(staleDirectories, () => {
 		expect.assertions(1);
 
 		const entries = [
-			{ path: 'a/1', attempt: 'a/1' },
-			{ path: 'a/1/grades/new', attempt: 'a/1' },
-			{ path: 'a/1/grades/old', attempt: 'a/1' },
-			{ path: 'a/1/judges/old', attempt: 'a/1' },
-			{ path: 'a/2', attempt: 'a/2' },
-			{ path: 'a/2/grades/old', attempt: 'a/2' },
-			{ path: 'b/1.staging-x', attempt: 'b/1.staging-x' },
+			{ path: 'a/1', owner: 'a/1' },
+			{ path: 'a/1/grades/new', owner: 'a/1' },
+			{ path: 'a/1/grades/old', owner: 'a/1' },
+			{ path: 'a/1/judges/old', owner: 'a/1' },
+			{ path: 'a/2', owner: 'a/2' },
+			{ path: 'a/2/grades/old', owner: 'a/2' },
+			{ path: 'b/1.staging-x', owner: 'b/1.staging-x' },
 		];
 		const kept = new Set(['a/1', 'a/1/grades/new']);
 

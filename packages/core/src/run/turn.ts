@@ -5,7 +5,14 @@ import { AscendoError } from '#errors.ts';
 import type { Arm } from './arm.ts';
 import { turnKey, type Turn } from './discover/index.ts';
 import { readUnless } from './files.ts';
-import { locationsOf, readRecording, recordingDirectory, writeRecording } from './history/index.ts';
+import {
+	locationsOf,
+	readRecording,
+	recordingRawLog,
+	replaceRecording,
+	writeRecording,
+	type RecordedTurn,
+} from './history/index.ts';
 import type { Invocation } from './invocation.ts';
 import { launch, sessionKey, startOf, type Launched, type Start } from './launch.ts';
 import type { TurnJob } from './plan/index.ts';
@@ -36,52 +43,45 @@ export async function recordTurn(invocation: Invocation, job: TurnJob<Turn>) {
 		overrides: turn.overrides,
 	});
 
-	const directory = recordingDirectory({
-		conversation: turn.conversation.directory,
-		turn: turn.id,
-		arm,
-	});
+	const directory = invocation.store.turnDirectory(key);
+	invocation.store.keep(directory);
+
 	const servers = turn.conversation.world.map(({ server: { id } }) => id);
 	const existing = await readUnless(
 		invocation.force,
-		async () => await readRecording(directory, servers, key),
+		async () => await readRecording(directory, servers),
 	);
 
 	return (
 		existing ??
 		(await invocation.scheduler.run(
 			job.priority,
-			async () => await record(invocation, job, start, { directory, key }),
+			async () => await record(invocation, job, start, directory),
 		))
 	);
 }
 
-interface Target {
-	readonly directory: string;
-	readonly key: string;
-}
+async function record(invocation: Invocation, job: TurnJob<Turn>, start: Start, directory: string) {
+	return await replaceRecording(directory, async staging => {
+		const project = crypto.randomUUID();
+		await using launched = await launch(invocation, {
+			arm: job.arm,
+			start,
+			kind: 'recording',
+			prompt: job.turn.prompt,
+			overrides: job.turn.overrides,
+			project,
+			raw: recordingRawLog(staging),
+		});
 
-async function record(invocation: Invocation, job: TurnJob<Turn>, start: Start, target: Target) {
-	const { config } = invocation.sandbox;
-	const project = crypto.randomUUID();
-	await using launched = await launch(invocation, {
-		arm: job.arm,
-		start,
-		kind: 'recording',
-		prompt: job.turn.prompt,
-		overrides: job.turn.overrides,
-		project,
-		raw: join(config, `${project}.raw.jsonl`),
+		await writeRecording(staging, recordedTurn(invocation, job, project, launched));
 	});
-
-	return await commitRecording(invocation, job, project, target, launched);
 }
 
-async function commitRecording(
+function recordedTurn(
 	{ sandbox: { config }, digests }: Invocation,
 	job: TurnJob<Turn>,
 	project: string,
-	{ directory, key }: Target,
 	{ cwd, worlds, plugin, agent }: Launched,
 ) {
 	const description = describeSession(agent.session);
@@ -91,9 +91,8 @@ async function commitRecording(
 		throw new TurnRecordingError(job, ['the session never started']);
 	}
 
-	return await writeRecording(directory, {
+	return {
 		meta: {
-			key,
 			harness: digests.harness,
 			recorded: Temporal.Now.instant().toString({ smallestUnit: 'second' }),
 		},
@@ -101,5 +100,5 @@ async function commitRecording(
 		locations: locationsOf({ cwd, config, session }, plugin),
 		workspace: cwd,
 		worlds,
-	});
+	} satisfies RecordedTurn;
 }

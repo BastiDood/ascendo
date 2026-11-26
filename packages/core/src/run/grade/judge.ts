@@ -3,6 +3,7 @@ import { join } from 'node:path';
 
 import { z } from 'zod';
 
+import { localLogOf } from '#artifacts.ts';
 import type { RunSettings } from '#contract/config.ts';
 import { AscendoError } from '#errors.ts';
 import type { JudgeFrontMatter } from '#run/discover/index.ts';
@@ -121,7 +122,7 @@ export interface Ballot {
 	readonly rubric: string;
 	readonly settings: RunSettings;
 	readonly votes: number;
-	/** Receives `<vote>.jsonl`. */
+	/** Receives `<vote>.local.jsonl`. */
 	readonly raws: string;
 }
 
@@ -142,7 +143,7 @@ export async function judge(
 							rubric,
 							settings,
 							cwd: await context.evidence.path(),
-							raw: join(raws, `${index + 1}.jsonl`),
+							raw: localLogOf(raws, String(index + 1)),
 						}),
 				),
 		),

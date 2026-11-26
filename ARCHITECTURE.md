@@ -37,7 +37,8 @@ The file system defines the suite. The rules are:
 - A `+` prefix marks a file or directory that Ascendo reads or writes for a fixed role. A `+` name is never an ID.
 - Any other file stem is an ID in the context of its directory. A server directory name is the server ID. A tool file stem is the tool name. A task directory name is the task ID. A grader file stem is the grader ID. A conversation directory name is the conversation ID. A turn file stem is the turn ID.
 - A `_` prefix marks a private file or directory. Ascendo ignores it. Other files can import it.
-- The contents of `+workspace/` and `+recordings/` are data. Ascendo copies them and does not interpret them.
+- The contents of `+workspace/` are data. Ascendo copies them and does not interpret them.
+- Ascendo never writes into the suite. Everything that it writes goes to `.ascendo/` (see [Results](#results)).
 
 ```text
 evals/
@@ -51,8 +52,7 @@ evals/
 │   └── <conversation>/
 │       ├── +world.ts
 │       ├── +workspace/
-│       ├── <turn>.md
-│       └── +recordings/<turn>/<arm>/
+│       └── <turn>.md
 └── tasks/
     └── <task>/
         ├── +prompt.md
@@ -163,14 +163,15 @@ A task has one world. To test a variation, create a separate task. A world seeds
 
 A conversation is a tree of turns. Each `<turn>.md` holds one user message. Its front matter can set `after: <turn>` to continue another turn of the same conversation, and the session overrides. `+world.ts` and `+workspace/` of the conversation are the start state of each root turn. Discovery rejects a reference to an unknown turn and a cycle.
 
-A turn is recorded once for each arm and resumed by every task that continues it. A recording in `+recordings/<turn>/<arm>/` holds:
+A turn is recorded once for each session key and resumed by every task that continues it. A recording in `.ascendo/cache/turns/<session-key>/` holds:
 
 - `session.jsonl`: the session file of Claude Code. The working directory, the config directory, the plugin root, and the session ID are replaced by placeholders, so that the recording is portable.
-- `meta.json`: the session key of the turn, the Agent SDK version, and the recording time.
+- `meta.json`: the Agent SDK version and the recording time.
 - `workspace/`: the files after the turn.
 - `db/<server>.db`: each serialized database after the turn.
+- `raw.local.jsonl`: the raw SDK stream of the recording session, for debugging. `.ascendo/.gitignore` ignores it.
 
-`asc run` records a turn when its recording is missing or when its session key changed. The key of a turn covers the IDs of the conversation and the turn, its prompt, its session overrides, and the recording of its parent (or `+world.ts` and `+workspace/` of the conversation), and the shared inputs of the [session key](#cache). It writes the recording into the suite, so a new recording shows in the git diff. A run of a task that continues the turn copies the recording into the config directory of the invocation under a new session ID, restores the placeholders, and resumes it with `forkSession`, so that the recording stays unchanged. Every run of the task resumes the same recorded sample of the turn. A child turn records itself the same way, as a fork of its parent. Git keeps no empty directory, so a recording without `workspace/` starts from an empty workspace. A recording that misses the database of a server, or whose `meta.json` an older layout wrote, is stale and is recorded again.
+`asc run` records a turn when no recording has its session key. The key of a turn covers the IDs of the conversation and the turn, its prompt, its session overrides, the recording of its parent (or `+world.ts` and `+workspace/` of the conversation), and the shared inputs of the [session key](#cache), the arm included. A changed turn records under a new key, and the prune of the next complete invocation deletes the old recording. A run of a task that continues the turn copies the recording into the config directory of the invocation under a new session ID, restores the placeholders, and resumes it with `forkSession`, so that the recording stays unchanged. Every run of the task resumes the same recorded sample of the turn. A child turn records itself the same way, as a fork of its parent. Git keeps no empty directory, so a recording without `workspace/` starts from an empty workspace. A recording that misses the database of a server, or whose `meta.json` an older layout wrote, is stale and is recorded again.
 
 The counters of the faults restart in each session.
 
@@ -251,7 +252,7 @@ The CLI orders the tasks from `REGRESSION` to `DECISIVE`.
 5. For each attempt that runs a session: copy the start workspace into a new OS temporary directory and record the content hash of each file. Deserialize a copy of each template and insert the rows of the world, or deserialize the databases of the recording of the turn.
 6. Create one in-process MCP server for each server with `@modelcontextprotocol/sdk`, registered under its server ID. The tool names are `mcp__<server>__<tool>`. The server answers `tools/list` with the MCP metadata of each tool and the JSON Schema of `input` and `output`. Ascendo converts the schemas itself, because the `tool()` helper of the Agent SDK accepts only Zod shapes.
 7. Start the Agent SDK session. See [Isolation](#isolation) for its options. In the plugin arm, `plugins` holds the plugin under test.
-8. Write each SDK message to `raw.jsonl`, and each slash command that the harness expanded as `{ "type": "hook", "input": … }`, because the message stream does not show it. Write the normalized transcript to `transcript.jsonl`. `raw.jsonl` is the complete record. It stays in `.ascendo/logs/` on this machine, because the SDK stream names local paths, local settings, and the usage of the account. The normalized transcript keeps the text, thinking, tool use, and text tool results of the main thread.
+8. Write each SDK message to `raw.local.jsonl`, and each slash command that the harness expanded as `{ "type": "hook", "input": … }`, because the message stream does not show it. Write the normalized transcript to `transcript.jsonl`. `raw.local.jsonl` is the complete record. It stays on this machine, because the SDK stream names local paths, local settings, and the usage of the account. The normalized transcript keeps the text, thinking, tool use, and text tool results of the main thread.
 9. After the session, compute the workspace changes, copy the final workspace and the serialized databases into the attempt, and write `session.json` (what every reuse reads) and `trace.json` (the tool calls and the skill runs, which only grading reads). A session that ends with an error result is still graded and cached, and the run is not usable.
 10. Grade the stored attempt: the `.ts` graders and the votes of every judge. The grading is the same whether the session ran now or in an earlier invocation. The databases close when the `.ts` graders settle, and the copy of the evidence for the judges is made when the first vote gets a slot.
 11. Write the report. Delete the temporary directories in all cases, also on interrupt.
@@ -277,7 +278,7 @@ Runs must not depend on the machine they run on, and they must not see each othe
 
 ## Cache
 
-Ascendo resumes by default. A finished attempt is stored in `.ascendo/cache/<session-key>/<attempt>/`, and a later invocation reuses it when its key matches.
+Ascendo resumes by default. A turn recording is stored in `.ascendo/cache/turns/<session-key>/` (see [Conversations](#conversations)), a finished attempt in `.ascendo/cache/sessions/<session-key>/<attempt>/`, and a later invocation reuses either when its key matches.
 
 - The session key covers what changes the session: the Agent SDK version (which pins Claude Code), the arm, the plugin components (`.claude-plugin/`, `agents/`, `commands/`, `hooks/`, `output-styles/`, `settings.json`, `skills/`) in the plugin arm, the run settings, `servers/`, the task ID, the prompt, the session overrides, and the start: `+world.ts` and `+workspace/` of the task, or the recording of the turn that the task continues. `triggers` is not part of the key, because it decides only whether a run counts.
 - The grade key covers the session key and `+graders/`, and it keys the outcomes of the `.ts` graders. Editing a grader regrades the stored session without running it again.
@@ -285,9 +286,9 @@ Ascendo resumes by default. A finished attempt is stored in `.ascendo/cache/<ses
 - The keys hash relative paths and contents. Text files hash with LF line endings, so clones on different machines and operating systems share the cache. The keys contain no absolute path and no time.
 - An attempt, a grade, a judgement, and a recording are written into a staging directory and moved into place, so an interrupted write is never read. Only finished sessions and finished grades are stored. A session is stored as soon as it ends, before grading, so a stop during grading keeps it and the next invocation only grades it again. An attempt whose session ended with an error result is reused like a completed one, and `--force` runs it again.
 - Raising `runs` runs only the new attempts.
-- A consumer can commit `.ascendo/cache/`, so that the team and CI reuse paid sessions. The cache holds only files that Ascendo writes itself: `transcript.jsonl`, `session.json`, `trace.json`, `grade.json`, and `judgement.json` have the working directory, the config directory, and the plugin root replaced by the placeholders of recordings. Files that the agent wrote into the workspace and rows in the databases are stored as they are.
-- The raw SDK stream of each agent session and judge vote goes to `.ascendo/logs/`, which mirrors the layout of the cache and is never committed. The SDK decides its fields, which name local paths, local settings, and the usage of the account. Nothing reads the logs back; they record what happened for debugging.
-- A complete invocation prunes the cache and the logs: it deletes every attempt, grade, and judgement that it did not use, so that the cache holds only what the suite needs. A stopped invocation used only part of the cache, so it prunes nothing. Lowering `runs` deletes the higher attempts.
+- A consumer can commit `.ascendo/cache/`, so that the team and CI reuse paid sessions and resume the same recorded turns. The cache holds only files that Ascendo writes itself: `session.jsonl` of a recording, `transcript.jsonl`, `session.json`, `trace.json`, `grade.json`, and `judgement.json` have the working directory, the config directory, and the plugin root replaced by the placeholders of recordings. Files that the agent wrote into the workspace and rows in the databases are stored as they are.
+- The raw SDK stream of each turn recording, agent session, and judge vote sits beside its entry as `raw.local.jsonl` or `<vote>.local.jsonl`, and `.ascendo/.gitignore` ignores `*.local.jsonl`. The SDK decides its fields, which name local paths, local settings, and the usage of the account. Nothing reads the logs back; they record what happened for debugging.
+- A complete invocation prunes the cache: it deletes every recording, attempt, grade, and judgement that it did not use, so that the cache holds only what the suite needs. A stopped invocation used only part of the cache, so it prunes nothing. Lowering `runs` deletes the higher attempts.
 
 ## Stops
 
@@ -306,18 +307,26 @@ Ascendo writes results to `.ascendo/` in the current directory:
 ```text
 .ascendo/
 ├── types/servers.d.ts
+├── .gitignore
 ├── reports/<started>-<suffix>.json
-├── logs/<session-key>/<attempt>/
-│   ├── raw.jsonl
-│   └── judges/<judgement-key>/<vote>.jsonl
-└── cache/<session-key>/<attempt>/
-    ├── transcript.jsonl
-    ├── session.json
-    ├── trace.json
-    ├── workspace/
-    ├── db/<server>.db
-    ├── grades/<grade-key>/grade.json
-    └── judges/<judgement-key>/judgement.json
+└── cache/
+    ├── turns/<session-key>/
+    │   ├── raw.local.jsonl
+    │   ├── session.jsonl
+    │   ├── meta.json
+    │   ├── workspace/
+    │   └── db/<server>.db
+    └── sessions/<session-key>/<attempt>/
+        ├── raw.local.jsonl
+        ├── transcript.jsonl
+        ├── session.json
+        ├── trace.json
+        ├── workspace/
+        ├── db/<server>.db
+        ├── grades/<grade-key>/grade.json
+        └── judges/<judgement-key>/
+            ├── judgement.json
+            └── <vote>.local.jsonl
 ```
 
 `reports/<started>-<suffix>.json` is the suite report, a versioned JSON document (`version: 4`) that core exports as the `Report` type. It contains every run with every grader score and rationale, the triggers that fired, what came from the cache, the session details of the agent and of each judge vote, the settings of each model, and the aggregates of each grader, each task, and the suite. With `ablation`, each task has an `ablation` field with its baseline aggregates and its class, and the report has an `ablation` field with the baseline aggregates of the suite and the count of each class. `cost` is what this invocation spent on agent sessions, judge votes, and turn recordings. Every session that ends with a result adds its cost, also a session whose run a stop ends later or whose vote fails. Every counted task counts equally in the suite aggregates. The consumer renders it. Each invocation adds a report, and Ascendo never deletes one itself. `clean(root)` from `@ascendo/core` deletes `<root>/.ascendo/reports/`. It keeps the cache, because every complete invocation prunes the cache, and `--force` runs every session again. It keeps the generated types, because only `sync` owns them. The CLI command is `asc clean`, with the current directory as the root.
@@ -347,7 +356,9 @@ The generator does not use the TypeScript API. It lists the server directories a
 
 The CLI command is `asc sync`. It passes the current directory as the root and `./evals` (or `--suite <dir>`) as the suite.
 
-Only `asc sync` generates the types. Other commands do not.
+`sync` also writes `<root>/.ascendo/.gitignore`, which ignores the raw session logs (`*.local.jsonl`) so that a team can commit the cache. It is part of the generated output: Ascendo rewrites it on every `asc sync`, so the user does not edit it.
+
+Only `asc sync` generates the types and `.ascendo/.gitignore`. Other commands do not, so `asc sync` is the one-time setup of a project.
 
 ## Not in Scope Yet
 

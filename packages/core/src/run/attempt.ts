@@ -25,7 +25,7 @@ import { scoreRun } from './score/index.ts';
 import { describeSession, statusOf } from './session.ts';
 import { settingsValue } from './settings.ts';
 import { settleAll, settledValue } from './settle.ts';
-import { Calls, writeSession, type Entry, type StoredSession } from './store.ts';
+import { Calls, rawFile, writeSession, type Entry, type StoredSession } from './store.ts';
 import { createTranscript, normalizeMessages } from './transcript.ts';
 import { restoreDatabase } from './world.ts';
 
@@ -105,10 +105,7 @@ async function runAttemptSession(
 	key: string,
 	start: Start,
 ) {
-	const { store } = invocation;
-	const directory = store.attemptDirectory(key, attempt);
-	const raw = await store.rawLog(key, attempt);
-
+	const directory = invocation.store.attemptDirectory(key, attempt);
 	return await replaceDirectory(directory, async staging => {
 		await using launched = await launch(invocation, {
 			arm,
@@ -117,7 +114,7 @@ async function runAttemptSession(
 			prompt: task.prompt,
 			overrides: task.overrides,
 			project: crypto.randomUUID(),
-			raw,
+			raw: rawFile(staging),
 		});
 		return await storeSession(
 			{ staging, prompt: task.prompt, config: invocation.sandbox.config },
@@ -241,14 +238,14 @@ async function judgeAttempt(graded: Graded, judge: Judge, evidence: SharedEviden
 	const { value: judgement, cached } = await readOrFill(
 		graded,
 		entry,
-		async () =>
+		async staging =>
 			await castJudge(
 				judge,
 				{
 					rubric: judge.rubric,
 					settings: resolved,
 					votes,
-					raws: await store.voteLogs(key, job.attempt, judgementKey),
+					raws: staging,
 				},
 				run,
 				{
@@ -268,7 +265,7 @@ async function judgeAttempt(graded: Graded, judge: Judge, evidence: SharedEviden
 async function readOrFill<Value extends JsonValue>(
 	{ fresh, invocation }: Graded,
 	{ directory, file, schema }: Entry<Value>,
-	fill: () => Promise<Value>,
+	fill: (staging: string) => Promise<Value>,
 ) {
 	invocation.store.keep(directory);
 	const cached = await readUnless(
@@ -278,7 +275,7 @@ async function readOrFill<Value extends JsonValue>(
 	if (typeof cached !== 'undefined') return { value: cached, cached: true };
 
 	const value = await replaceDirectory(directory, async staging => {
-		const filled = await fill();
+		const filled = await fill(staging);
 		await writeJson(join(staging, file), filled);
 		return filled;
 	});

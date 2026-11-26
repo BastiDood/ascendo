@@ -20,7 +20,7 @@ export interface Invocation {
 	readonly root: string;
 	readonly settings: Settings;
 	readonly plugin: string;
-	/** Runs everything again instead of reading the cache and the recordings. */
+	/** Runs everything again instead of reading the cache. */
 	readonly force: boolean;
 	readonly sandbox: Sandbox;
 	readonly store: Store;

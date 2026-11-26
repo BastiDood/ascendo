@@ -35,7 +35,7 @@ export interface RunOptions {
 	readonly suite: string;
 	readonly plugin: string;
 	readonly credentials: Credentials;
-	/** Runs every session again instead of reusing the cache and the recordings. */
+	/** Runs every session again instead of reusing the cache. */
 	readonly force: boolean;
 	/** Finished runs stay in the cache and in the report. */
 	readonly signal: AbortSignal;

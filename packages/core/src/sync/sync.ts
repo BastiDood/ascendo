@@ -2,6 +2,7 @@ import { glob, mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+import { prepareArtifacts } from '#artifacts.ts';
 import { assertSuiteDirectory } from '#suite/directory.ts';
 
 import { OUTPUT, planServers } from './plan.ts';
@@ -30,6 +31,7 @@ export async function sync({ root, suite }: SyncOptions) {
 	const servers = planServers(imports, root, paths);
 
 	const output = join(root, OUTPUT);
+	await prepareArtifacts(root);
 	await mkdir(dirname(output), { recursive: true });
 	await writeFile(output, renderServers(servers));
 

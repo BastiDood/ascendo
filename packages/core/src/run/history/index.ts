@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import type { Writable } from 'type-fest';
 import { z } from 'zod';
 
-import type { Arm } from '#run/arm.ts';
+import { localLogOf } from '#artifacts.ts';
 import { digestPaths } from '#run/digest/index.ts';
 import { readJson, replaceDirectory, writeJson } from '#run/files.ts';
 import {
@@ -19,26 +19,12 @@ import {
 import { restore, scrub, type Locations } from './scrub.ts';
 
 const Meta = z.strictObject({
-	/** A recording with another session key is recorded again. */
-	key: z.string(),
 	harness: z.string(),
 	recorded: z.string(),
 });
 type RecordingMeta = z.infer<typeof Meta>;
 
 const SESSION = 'session.jsonl';
-
-export interface RecordingKey {
-	/** The directory of the conversation. */
-	readonly conversation: string;
-	readonly turn: string;
-	readonly arm: Arm;
-}
-
-/** `+recordings/<turn>/<arm>/` beside the turns of a conversation, so that recordings are committed with the suite. */
-export function recordingDirectory({ conversation, turn, arm }: RecordingKey) {
-	return join(conversation, '+recordings', turn, arm);
-}
 
 export interface Recording {
 	readonly directory: string;
@@ -49,14 +35,13 @@ export interface Recording {
 }
 
 /**
- * A recording with another session key, one that misses the database of a server, or one whose
- * `meta.json` is unreadable or from an older layout is stale, so that the turn records again instead
- * of failing mid-run. Git keeps no empty `db/` for a suite without servers. A stale recording is never
- * digested.
+ * A recording that misses the database of a server, or whose `meta.json` is unreadable or from an
+ * older layout, is stale, so that the turn records again instead of failing mid-run. Git keeps no empty
+ * `db/` for a suite without servers. A stale recording is never digested.
  */
-export async function readRecording(directory: string, servers: readonly string[], key: string) {
+export async function readRecording(directory: string, servers: readonly string[]) {
 	const meta = await readJson(join(directory, 'meta.json'), Meta);
-	if (meta?.key !== key) return;
+	if (typeof meta === 'undefined') return;
 
 	if (await hasDatabases(directory, servers)) return await recordingAt(directory);
 }
@@ -68,19 +53,30 @@ export interface RecordedTurn extends WorldState {
 	readonly locations: Locations;
 }
 
-export async function writeRecording(
+/** Replaces the recording as a whole, so that an interrupted turn leaves the old recording. */
+export async function replaceRecording(
 	directory: string,
+	fill: (staging: string) => Promise<void>,
+) {
+	await replaceDirectory(directory, fill);
+	return await recordingAt(directory);
+}
+
+/** The raw log of the session that records the turn, beside its recording. */
+export function recordingRawLog(staging: string) {
+	return localLogOf(staging, 'raw');
+}
+
+export async function writeRecording(
+	staging: string,
 	{ meta, session, locations, ...state }: RecordedTurn,
 ) {
-	await replaceDirectory(directory, async staging => {
-		const text = await readFile(session, 'utf8');
-		await Promise.all([
-			writeFile(join(staging, SESSION), scrub(text, locations)),
-			writeJson(join(staging, 'meta.json'), meta),
-			writeWorldState(staging, state),
-		]);
-	});
-	return await recordingAt(directory);
+	const text = await readFile(session, 'utf8');
+	await Promise.all([
+		writeFile(join(staging, SESSION), scrub(text, locations)),
+		writeJson(join(staging, 'meta.json'), meta),
+		writeWorldState(staging, state),
+	]);
 }
 
 export interface RestoreTarget {

@@ -1,10 +1,10 @@
-import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { dirname, join, relative } from 'node:path';
+import { readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 
 import type { JsonValue } from 'type-fest';
 import { z } from 'zod';
 
-import { cacheDirectory, logsDirectory } from '#artifacts.ts';
+import { cacheDirectory, localLogOf } from '#artifacts.ts';
 import type { Message, WorkspaceChange } from '#contract/grade.ts';
 
 import { ifExists, readJson } from './files.ts';
@@ -103,46 +103,50 @@ const StoredMessage = z.strictObject({
 }) satisfies z.ZodType<Message>;
 
 export class Store {
-	readonly #base: string;
-	readonly #logs: string;
-	/** Relative to both trees, because the logs mirror the layout of the cache. */
+	readonly #sessions: string;
+	readonly #turns: string;
 	readonly #kept = new Set<string>();
 
 	constructor(root: string) {
-		this.#base = cacheDirectory(root);
-		this.#logs = logsDirectory(root);
+		const cache = cacheDirectory(root);
+		this.#sessions = join(cache, 'sessions');
+		this.#turns = join(cache, 'turns');
 	}
 
-	/** Marks an attempt, a grade, or a judgement that this invocation used, so that `prune` keeps it. */
+	/** Marks a recording, an attempt, a grade, or a judgement that this invocation used, so that `prune` keeps it. */
 	keep(directory: string) {
-		this.#kept.add(relative(this.#base, directory));
+		this.#kept.add(directory);
 	}
 
 	/**
-	 * Deletes every entry and every log that this invocation did not use, so that a committed cache
+	 * Deletes every entry that this invocation did not use, with its logs, so that a committed cache
 	 * holds only what the suite needs. Only a complete invocation may prune, because a stopped one
 	 * used only part of it.
 	 */
 	async prune() {
-		await Promise.all(
-			[this.#base, this.#logs].map(async base => await pruneTree(base, this.#kept)),
+		const [turns, keys] = await Promise.all([
+			directoriesIn(this.#turns),
+			directoriesIn(this.#sessions),
+		]);
+		const attempts = await Promise.all(keys.map(async key => await directoriesIn(key)));
+		const entries = await Promise.all(
+			attempts.flat().map(async attempt => await entriesOf(attempt)),
 		);
-	}
 
-	/** The raw log of a session that runs now; a log of an earlier run of the attempt is replaced. */
-	async rawLog(key: string, attempt: number) {
-		const file = join(this.#logs, key, attempt.toString(), 'raw.jsonl');
-		await mkdir(dirname(file), { recursive: true });
-		await rm(file, { force: true });
-		return file;
-	}
+		const recordings = turns.map(path => ({ path, owner: path }) satisfies CacheEntry);
+		const stale = staleDirectories([...recordings, ...entries.flat()], this.#kept);
+		await Promise.all(
+			stale.map(async path => await rm(path, { recursive: true, force: true })),
+		);
 
-	/** Receives `<vote>.jsonl`; the logs of earlier votes of the judgement are replaced. */
-	async voteLogs(key: string, attempt: number, judgement: string) {
-		const directory = join(this.#logs, key, attempt.toString(), 'judges', judgement);
-		await rm(directory, { recursive: true, force: true });
-		await mkdir(directory, { recursive: true });
-		return directory;
+		const emptied = await Promise.all(
+			keys.map(async key => ({ key, left: await directoriesIn(key) })),
+		);
+		await Promise.all(
+			emptied.flatMap(({ key, left }) =>
+				left.length === 0 ? [rm(key, { recursive: true, force: true })] : [],
+			),
+		);
 	}
 
 	async readSession(key: string, attempt: number) {
@@ -192,39 +196,25 @@ export class Store {
 	}
 
 	attemptDirectory(key: string, attempt: number) {
-		return join(this.#base, key, attempt.toString());
+		return join(this.#sessions, key, attempt.toString());
+	}
+
+	/** Each turn records once for each session key, which covers its arm. */
+	turnDirectory(key: string) {
+		return join(this.#turns, key);
 	}
 }
 
-async function pruneTree(base: string, kept: ReadonlySet<string>) {
-	const keys = await directoriesIn(base);
-	const attempts = await Promise.all(keys.map(async key => await directoriesIn(key)));
-	const entries = await Promise.all(
-		attempts.flat().map(async attempt => await entriesOf(base, attempt)),
+async function entriesOf(attempt: string) {
+	const steps = await Promise.all(
+		STEPS.map(async step => await directoriesIn(join(attempt, step))),
 	);
-	const stale = staleDirectories(entries.flat(), kept);
-	await Promise.all(
-		stale.map(async path => await rm(join(base, path), { recursive: true, force: true })),
-	);
-
-	const emptied = await Promise.all(
-		keys.map(async key => ({ key, left: await directoriesIn(key) })),
-	);
-	await Promise.all(
-		emptied.flatMap(({ key, left }) =>
-			left.length === 0 ? [rm(key, { recursive: true, force: true })] : [],
-		),
-	);
+	return [attempt, ...steps.flat()].map(path => ({ path, owner: attempt }) satisfies CacheEntry);
 }
 
-async function entriesOf(base: string, absolute: string) {
-	const steps = await Promise.all(
-		STEPS.map(async step => await directoriesIn(join(absolute, step))),
-	);
-	const attempt = relative(base, absolute);
-	return [absolute, ...steps.flat()].map(
-		path => ({ path: relative(base, path), attempt }) satisfies CacheEntry,
-	);
+/** Written as the session runs, so that a session that crashes still leaves its messages. */
+export function rawFile(staging: string) {
+	return localLogOf(staging, 'raw');
 }
 
 async function directoriesIn(directory: string) {
@@ -234,17 +224,17 @@ async function directoriesIn(directory: string) {
 		: entries.flatMap(entry => (entry.isDirectory() ? [join(directory, entry.name)] : []));
 }
 
-/** An unused attempt goes as a whole; a grade or a judgement goes when its attempt stays but nothing used it. */
+/** An unused recording or attempt goes as a whole; a grade or a judgement goes when its attempt stays but nothing used it. */
 export function staleDirectories(entries: readonly CacheEntry[], kept: ReadonlySet<string>) {
-	return entries.flatMap(({ path, attempt }) =>
-		!kept.has(path) && (path === attempt || kept.has(attempt)) ? [path] : [],
+	return entries.flatMap(({ path, owner }) =>
+		!kept.has(path) && (path === owner || kept.has(owner)) ? [path] : [],
 	);
 }
 
 export interface CacheEntry {
 	readonly path: string;
-	/** The attempt directory that holds the entry, or the entry itself for an attempt. */
-	readonly attempt: string;
+	/** The attempt directory that holds the entry, or the entry itself for a recording or an attempt. */
+	readonly owner: string;
 }
 
 export interface FinishedSession extends WorldState {
