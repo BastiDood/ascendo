@@ -71,10 +71,10 @@ const runCommand = command({
 
 const cleanCommand = command({
 	name: 'clean',
-	desc: 'Delete the cache, the logs, and the reports in .ascendo/.',
+	desc: 'Delete the reports in .ascendo/reports/.',
 	async handler() {
-		const directories = await clean(cwd());
-		stdout.write(`Deleted ${directories.join(', ')}.\n`);
+		const directory = await clean(cwd());
+		stdout.write(`Deleted ${directory}.\n`);
 	},
 });
 

@@ -18,7 +18,7 @@ export function reportsDirectory(root: string) {
 	return join(artifactsDirectory(root), 'reports');
 }
 
-/** Every invocation writes below this directory, and `clean` deletes it except the generated types. */
+/** Every invocation writes below this directory. */
 function artifactsDirectory(root: string) {
 	return join(root, '.ascendo');
 }
