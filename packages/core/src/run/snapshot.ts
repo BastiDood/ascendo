@@ -1,0 +1,57 @@
+import { cp, mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+
+import type { OpenServer } from './agent/index.ts';
+import { ifExists } from './files.ts';
+
+const WORKSPACE = 'workspace';
+const DATABASES = 'db';
+
+/** The paths below a directory that hold its world state, for a digest that covers it. */
+export const WORLD_STATE = [WORKSPACE, DATABASES];
+
+/** The state that a session left, as an attempt and a recording both store it. */
+export interface WorldState {
+	/** The working directory at the end of the session. */
+	readonly workspace: string;
+	readonly worlds: readonly Pick<OpenServer, 'id' | 'db'>[];
+}
+
+export async function writeWorldState(directory: string, { workspace, worlds }: WorldState) {
+	await mkdir(join(directory, DATABASES));
+	await Promise.all([
+		cp(workspace, workspaceOf(directory), { recursive: true }),
+		...worlds.map(
+			async ({ id, db }) =>
+				await writeFile(databaseOf(directory, id), db.$client.serialize()),
+		),
+	]);
+}
+
+export async function readDatabase(directory: string, server: string) {
+	return await readFile(databaseOf(directory, server));
+}
+
+/** Git keeps no empty directory, so a missing `db/` holds no database. */
+export async function hasDatabases(directory: string, servers: readonly string[]) {
+	const files = new Set(await ifExists(async () => await readdir(join(directory, DATABASES))));
+	return servers.every(id => files.has(fileOf(id)));
+}
+
+/** Git keeps no empty directory, so a session that left no files can have no `workspace/`. */
+export async function hasWorkspace(directory: string) {
+	const entry = await ifExists(async () => await stat(workspaceOf(directory)));
+	return typeof entry !== 'undefined';
+}
+
+export function workspaceOf(directory: string) {
+	return join(directory, WORKSPACE);
+}
+
+function databaseOf(directory: string, server: string) {
+	return join(directory, DATABASES, fileOf(server));
+}
+
+function fileOf(server: string) {
+	return `${server}.db`;
+}

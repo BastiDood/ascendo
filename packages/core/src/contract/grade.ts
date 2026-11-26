@@ -1,0 +1,91 @@
+import type { NodeSQLiteDatabase } from 'drizzle-orm/node-sqlite';
+import type { JsonValue } from 'type-fest';
+
+import type { Servers } from './servers.ts';
+import type { CallResult, RecordedCall } from './tool.ts';
+
+/** A tool the agent used, by harness name, including built-ins such as `Skill` and `Write`. */
+export interface ToolUse {
+	readonly id: string;
+	readonly name: string;
+	readonly input: JsonValue;
+}
+
+export interface TextPart {
+	readonly type: 'text';
+	readonly text: string;
+}
+
+export interface ThinkingPart {
+	readonly type: 'thinking';
+	readonly text: string;
+}
+
+export interface ToolUsePart extends ToolUse {
+	readonly type: 'tool_use';
+}
+
+export interface ToolResultPart {
+	readonly type: 'tool_result';
+	readonly toolUseId: string;
+	readonly result: CallResult<JsonValue>;
+}
+
+export type TranscriptPart = TextPart | ThinkingPart | ToolUsePart | ToolResultPart;
+
+export interface Message {
+	readonly role: 'user' | 'assistant';
+	readonly parts: readonly TranscriptPart[];
+}
+
+export type ServerCalls<S extends keyof Servers> = {
+	readonly [T in keyof Servers[S]['tools']]: readonly RecordedCall<Servers[S]['tools'][T]>[];
+};
+
+/** Harness-agnostic transcript; the raw transcript is stored separately. */
+export interface Transcript {
+	readonly messages: readonly Message[];
+	/** Indexes below are computed on first access, frozen, and shared by every grader in the run. */
+	readonly reply: string;
+	readonly toolUses: readonly ToolUse[];
+	readonly calls: { readonly [S in keyof Servers]: ServerCalls<S> };
+	/**
+	 * Each skill that the session ran, once per run: a `Skill` tool use on any thread, subagents
+	 * included, or a slash command that the harness expanded.
+	 */
+	readonly skills: readonly string[];
+}
+
+export interface WorkspaceChange {
+	readonly path: string;
+	readonly status: 'created' | 'modified' | 'deleted';
+}
+
+export interface Workspace {
+	/** The copy of the final workspace in the results directory. */
+	readonly root: string;
+	/** Paths whose content hash differs between the start and the end of the run. */
+	readonly changes: readonly WorkspaceChange[];
+}
+
+export interface GradeContext {
+	readonly transcript: Transcript;
+	readonly workspace: Workspace;
+	/** Final state of each server's database. */
+	readonly db: { readonly [S in keyof Servers]: NodeSQLiteDatabase };
+}
+
+export interface Score {
+	/** From 0 to 1. */
+	readonly score: number;
+	readonly rationale?: string;
+}
+
+/** The default export of a `+graders/*.ts` file; the file stem is its ID. */
+export interface Grader {
+	/** Relative weight in the run score. Defaults to 1. */
+	readonly weight?: number;
+	/** A required grader scoring below 1 sets the run score to 0. */
+	readonly required?: boolean;
+	readonly check: (ctx: GradeContext) => Score | Promise<Score>;
+}

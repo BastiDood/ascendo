@@ -1,0 +1,38 @@
+import type { ToolListing } from './agent/index.ts';
+import type { Server, Task, Turn } from './discover/index.ts';
+import type { Recording } from './history/index.ts';
+import type { Memo } from './memo.ts';
+import type { TurnJob } from './plan/index.ts';
+import type { Scheduler } from './schedule.ts';
+import type { Sandbox } from './session.ts';
+import type { Settings } from './settings.ts';
+import type { Store } from './store.ts';
+
+export interface SharedDigests {
+	/** The Agent SDK version, which pins Claude Code. */
+	readonly harness: string;
+	readonly plugin: string;
+	readonly servers: string;
+}
+
+export interface Invocation {
+	/** The project directory, which holds `.ascendo/`. */
+	readonly root: string;
+	readonly settings: Settings;
+	readonly plugin: string;
+	/** Runs everything again instead of reading the cache and the recordings. */
+	readonly force: boolean;
+	readonly sandbox: Sandbox;
+	readonly store: Store;
+	readonly scheduler: Scheduler;
+	readonly signal: AbortSignal;
+	readonly digests: SharedDigests;
+	readonly templates: Memo<Server, Promise<Uint8Array>>;
+	/** `tools/list` of the fake server, which converts every schema to JSON Schema. */
+	readonly listings: Memo<Server, ToolListing>;
+	/** `+world.ts` and `+workspace/`, by the directory of the task or the conversation. */
+	readonly startDigests: Memo<string, Promise<string>>;
+	readonly graderDigests: Memo<Task, Promise<string>>;
+	/** Several tasks can continue one turn, which still records once per arm. */
+	readonly recordings: Memo<TurnJob<Turn>, Promise<Recording>>;
+}

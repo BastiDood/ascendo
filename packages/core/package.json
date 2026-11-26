@@ -7,7 +7,7 @@
 	},
 	"exports": {
 		".": "./src/index.ts",
-		"./presets": "./src/presets.ts"
+		"./presets": "./src/presets/index.ts"
 	},
 	"files": [
 		"dist"

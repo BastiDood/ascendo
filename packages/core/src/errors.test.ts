@@ -1,23 +1,22 @@
 import { describe, expect, test } from 'vitest';
-import { z } from 'zod';
 
 import { AscendoError, formatError } from './errors.ts';
 
 describe('error formatting', () => {
-	test('lists each AscendoError in the chain and renders a Zod cause readably', () => {
+	test('lists each AscendoError in the chain and only the message of an operating system cause', () => {
 		expect.assertions(1);
 
-		const cause = new z.ZodError([
-			{ code: 'custom', message: 'Expected an integer.', path: ['votes'], input: 'two' },
-		]);
-		const inner = new AscendoError('evals/+config.ts is invalid.', { cause });
+		const cause = Object.assign(new Error("ENOENT: no such file, open 'evals/+config.ts'"), {
+			syscall: 'open',
+		});
+		const inner = new AscendoError('evals/+config.ts is missing.', { cause });
 		const outer = new AscendoError('Discovery failed.', { cause: inner });
 
 		expect(formatError(outer)).toBe(
 			[
 				'Discovery failed.',
-				'Caused by: evals/+config.ts is invalid.',
-				'Caused by: ✖ Expected an integer.\n  → at votes',
+				'Caused by: evals/+config.ts is missing.',
+				"Caused by: ENOENT: no such file, open 'evals/+config.ts'",
 			].join('\n'),
 		);
 	});

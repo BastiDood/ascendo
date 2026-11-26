@@ -2,7 +2,7 @@ import { glob, mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { assertSuiteDirectory } from '#suite.ts';
+import { assertSuiteDirectory } from '#suite/directory.ts';
 
 import { OUTPUT, planServers } from './plan.ts';
 import { renderServers } from './render.ts';

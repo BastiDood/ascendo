@@ -1,7 +1,7 @@
 import { posix, relative } from 'node:path';
 
-import { groupServerFiles } from '#layout.ts';
 import { toPosix } from '#posix.ts';
+import { groupServerFiles } from '#suite/servers.ts';
 
 import type { ServerModules } from './render.ts';
 import { toSpecifier, type SubpathImport } from './specifier.ts';

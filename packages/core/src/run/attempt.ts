@@ -1,0 +1,265 @@
+import { join, relative } from 'node:path';
+
+import type { JsonValue } from 'type-fest';
+
+import { toPosix } from '#posix.ts';
+
+import { ofPluginArm } from './arm.ts';
+import { digestValue } from './digest/index.ts';
+import type { Judge, Task } from './discover/index.ts';
+import { readJson, readUnless, replaceDirectory, writeJson } from './files.ts';
+import {
+	castJudge,
+	checkGraders,
+	judgeOutcome,
+	resolveJudge,
+	SharedEvidence,
+	type GradedRun,
+} from './grade/index.ts';
+import type { Invocation } from './invocation.ts';
+import { launch, sessionKey, startOf, type Launched, type Start } from './launch.ts';
+import type { AttemptJob } from './plan/index.ts';
+import type { FinishedRun } from './report.ts';
+import { scoreRun } from './score/index.ts';
+import { describeSession, statusOf } from './session.ts';
+import { settingsValue } from './settings.ts';
+import { settleAll, settledValue } from './settle.ts';
+import { Calls, rawFile, writeSession, type Entry, type StoredSession } from './store.ts';
+import { createTranscript, normalizeMessages } from './transcript.ts';
+import { restoreDatabase } from './world.ts';
+
+/** What one attempt shares between its grading steps. */
+interface Graded {
+	readonly invocation: Invocation;
+	readonly job: AttemptJob<Task>;
+	readonly key: string;
+	readonly run: GradedRun;
+	/** The session ran now, so that its directory holds no grade yet. */
+	readonly fresh: boolean;
+}
+
+export async function runAttempt(invocation: Invocation, job: AttemptJob<Task>) {
+	const { store, root, force } = invocation;
+	const { task, arm, attempt } = job;
+	const start = await startOf(invocation, task, job.turn);
+	const key = sessionKey(invocation, arm, start, {
+		task: task.id,
+		prompt: task.prompt,
+		overrides: task.overrides,
+	});
+
+	const cachedSession = await readUnless(
+		force,
+		async () => await store.readSession(key, attempt),
+	);
+	const session =
+		cachedSession ??
+		(await invocation.scheduler.run(
+			job.priority,
+			async () => await runAttemptSession(invocation, job, key, start),
+		));
+
+	const graded: Graded = {
+		invocation,
+		job,
+		key,
+		run: { task: task.id, arm, attempt },
+		fresh: typeof cachedSession === 'undefined',
+	};
+	const { graders, judgeSessions, cached } = await gradeAttempt(graded, session);
+
+	const { score, passed } = scoreRun(graders);
+	const status = statusOf(session.session);
+	const fired = new Set(session.triggers);
+	// The baseline expects no trigger of the plugin that it omits.
+	const expected = ofPluginArm(arm, task.triggers) ?? [];
+
+	return {
+		task: task.id,
+		arm,
+		attempt,
+		status,
+		reused: reusedOf(graded, cached),
+		usable: status === 'completed' && expected.every(name => fired.has(name)),
+		score,
+		passed,
+		triggers: session.triggers,
+		graders,
+		changes: session.changes,
+		session: session.session,
+		judgeSessions,
+		directory: toPosix(relative(root, store.attemptDirectory(key, attempt))),
+	} satisfies FinishedRun;
+}
+
+function reusedOf({ fresh }: Graded, cached: boolean) {
+	if (fresh) return 'none';
+	return cached ? 'grade' : 'session';
+}
+
+async function runAttemptSession(
+	invocation: Invocation,
+	{ task, arm, attempt }: AttemptJob<Task>,
+	key: string,
+	start: Start,
+) {
+	const directory = invocation.store.attemptDirectory(key, attempt);
+	return await replaceDirectory(directory, async staging => {
+		await using launched = await launch(invocation, {
+			arm,
+			start,
+			kind: 'agent',
+			prompt: task.prompt,
+			overrides: task.overrides,
+			project: crypto.randomUUID(),
+			raw: rawFile(staging),
+		});
+		return await storeSession(staging, task.prompt, launched);
+	});
+}
+
+async function storeSession(
+	staging: string,
+	prompt: string,
+	{ cwd, worlds, agent: { session, triggers, skills, changes, calls } }: Launched,
+) {
+	const stored = {
+		session: describeSession(session),
+		triggers,
+		changes,
+	} satisfies StoredSession;
+	await writeSession(staging, {
+		messages: normalizeMessages(prompt, session.messages),
+		workspace: cwd,
+		worlds,
+		stored,
+		trace: {
+			skills,
+			// Graders read the calls as JSON, the same as in a later invocation that reuses them.
+			calls: Calls.parse(calls),
+			servers: worlds.map(({ id }) => id),
+		},
+	});
+
+	return stored;
+}
+
+/**
+ * The `.ts` graders and each judge keep their own cache entry, so that editing one grader or one
+ * rubric votes no other judge again.
+ */
+async function gradeAttempt(graded: Graded, { changes }: StoredSession) {
+	const { invocation, job, key } = graded;
+	await using evidence = new SharedEvidence(invocation.store.evidence(key, job.attempt));
+	const [checking, judging] = await Promise.allSettled([
+		checkAttempt(graded, changes),
+		settleAll(job.task.judges.map(async judge => await judgeAttempt(graded, judge, evidence))),
+	]);
+
+	const {
+		value: { graders },
+		cached: checkCached,
+	} = settledValue(checking);
+	const judged = settledValue(judging);
+
+	return {
+		graders: [...graders, ...judged.map(({ outcome }) => outcome)],
+		judgeSessions: judged.flatMap(({ sessions }) => sessions),
+		cached: checkCached && judged.every(({ cached }) => cached),
+	};
+}
+
+async function checkAttempt(graded: Graded, changes: StoredSession['changes']) {
+	const { invocation, job, key } = graded;
+	const { store, graderDigests } = invocation;
+	const gradeKey = digestValue({ session: key, graders: await graderDigests.get(job.task) });
+
+	return await readOrFill(graded, store.grade(key, job.attempt, gradeKey), async () => ({
+		graders: await checkSession(graded, changes),
+	}));
+}
+
+/** The databases close when the `.ts` graders settle, before any vote waits for a slot. */
+async function checkSession(
+	{ invocation: { store }, job, key, run }: Graded,
+	changes: StoredSession['changes'],
+) {
+	const [messages, { servers, calls, skills }] = await Promise.all([
+		store.readMessages(key, job.attempt),
+		store.readTrace(key, job.attempt),
+	]);
+	const snapshots = await store.readDatabases(key, job.attempt, servers);
+
+	await using disposables = new AsyncDisposableStack();
+	const databases = snapshots.map(([id, snapshot]) => {
+		const db = restoreDatabase(snapshot);
+		disposables.use(db.$client);
+		// A write would change what the next grader sees.
+		db.$client.exec('PRAGMA query_only = ON');
+		return [id, db] as const;
+	});
+
+	const { workspace } = store.evidence(key, job.attempt);
+	const ctx = {
+		transcript: createTranscript({ messages, calls, skills }),
+		workspace: { root: workspace, changes },
+		db: Object.fromEntries(databases),
+	};
+
+	return await checkGraders(job.task.graders, ctx, run);
+}
+
+async function judgeAttempt(graded: Graded, judge: Judge, evidence: SharedEvidence) {
+	const { invocation, job, key, run } = graded;
+	const { store, settings, sandbox, signal } = invocation;
+	const { settings: resolved, votes } = resolveJudge(settings.judge, judge.frontMatter);
+
+	const judgementKey = digestValue({
+		session: key,
+		judge: judge.id,
+		rubric: judge.rubric,
+		settings: settingsValue(resolved),
+		votes,
+	});
+	const entry = store.judgement(key, job.attempt, judgementKey);
+
+	const { value: judgement, cached } = await readOrFill(
+		graded,
+		entry,
+		async staging =>
+			await castJudge(
+				judge,
+				{ rubric: judge.rubric, settings: resolved, votes, raws: staging },
+				run,
+				{
+					prompt: job.task.prompt,
+					slot: async vote => await invocation.scheduler.run(job.votePriority, vote),
+					evidence,
+					sandbox,
+					signal,
+				},
+			),
+	);
+
+	return { outcome: judgeOutcome(judge, judgement), sessions: judgement.sessions, cached };
+}
+
+/** A fresh session has no stored step, so that every step fills its entry. */
+async function readOrFill<Value extends JsonValue>(
+	{ fresh }: Graded,
+	{ directory, file, schema }: Entry<Value>,
+	fill: (staging: string) => Promise<Value>,
+) {
+	const cached = await readUnless(
+		fresh,
+		async () => await readJson(join(directory, file), schema),
+	);
+	if (typeof cached !== 'undefined') return { value: cached, cached: true };
+
+	const value = await replaceDirectory(directory, async staging => {
+		const filled = await fill(staging);
+		await writeJson(join(staging, file), filled);
+		return filled;
+	});
+	return { value, cached: false };
+}

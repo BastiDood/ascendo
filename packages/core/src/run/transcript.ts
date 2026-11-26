@@ -5,7 +5,7 @@ import type {
 } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
 
-import type { Message, ToolUse, Transcript, TranscriptPart } from '#index.ts';
+import type { Message, ToolUse, Transcript, TranscriptPart } from '#contract/grade.ts';
 
 type AssistantBlock = SDKAssistantMessage['message']['content'][number];
 type UserContent = SDKUserMessage['message']['content'];
@@ -41,22 +41,33 @@ export function normalizeMessages(prompt: string, messages: readonly SDKMessage[
 	return normalized;
 }
 
-export function createTranscript(messages: readonly Message[], calls: Transcript['calls']) {
-	let reply: string | undefined;
-	let toolUses: readonly ToolUse[] | undefined;
+export function createTranscript(parts: Pick<Transcript, 'messages' | 'calls' | 'skills'>) {
+	return Object.freeze(new LazyTranscript(parts));
+}
 
-	return Object.freeze({
-		messages,
-		calls,
-		get reply() {
-			reply ??= findReply(messages);
-			return reply;
-		},
-		get toolUses() {
-			toolUses ??= Object.freeze(collectToolUses(messages));
-			return toolUses;
-		},
-	} satisfies Transcript);
+/** Every grader of a run shares one transcript, so that each index is computed once, on first access. */
+class LazyTranscript implements Transcript {
+	readonly messages: Transcript['messages'];
+	readonly calls: Transcript['calls'];
+	readonly skills: Transcript['skills'];
+	#reply: string | undefined;
+	#toolUses: readonly ToolUse[] | undefined;
+
+	constructor({ messages, calls, skills }: Pick<Transcript, 'messages' | 'calls' | 'skills'>) {
+		this.messages = messages;
+		this.calls = calls;
+		this.skills = skills;
+	}
+
+	get reply() {
+		this.#reply ??= findReply(this.messages);
+		return this.#reply;
+	}
+
+	get toolUses() {
+		this.#toolUses ??= Object.freeze(collectToolUses(this.messages));
+		return this.#toolUses;
+	}
 }
 
 function toMessage(message: SDKMessage): Message[] {
@@ -137,6 +148,7 @@ function toUserPart(block: UserBlock): TranscriptPart[] {
 			const { tool_use_id: toolUseId, content, is_error: isError } = block;
 			const text = textOf(content);
 			const type = isError === true ? 'error' : 'text';
+
 			return [{ type: 'tool_result', toolUseId, result: { type, text } }];
 		}
 		case 'bash_code_execution_tool_result':

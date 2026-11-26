@@ -1,17 +1,20 @@
 #!/usr/bin/env node
 import { resolve } from 'node:path';
-import process, { cwd, stderr, stdout } from 'node:process';
+import process, { cwd, env, stderr, stdout } from 'node:process';
 
 import {
+	severityOf,
 	clean,
+	credentialsFrom,
 	formatError,
 	runSuite,
 	sync,
+	type ArmSummary,
 	type Report,
-	type RunOptions,
-	type RunResult,
+	type RunRecord,
+	type TaskSummary,
 } from '@ascendo/core';
-import { command, run, string, type BroCliEvent } from '@drizzle-team/brocli';
+import { boolean, command, run, string, type BroCliEvent } from '@drizzle-team/brocli';
 
 // The exit code of a process that SIGINT ends.
 const INTERRUPTED = 130;
@@ -36,70 +39,66 @@ const syncCommand = command({
 
 const runCommand = command({
 	name: 'run',
-	desc: 'Run each task of the suite against the plugin and grade each run.',
+	desc: 'Run each task of the suite against the plugin, reusing every unchanged run of earlier invocations.',
 	options: {
 		suite: string()
 			.desc('Suite directory, relative to the current directory.')
 			.default('evals'),
 		plugin: string().desc('Plugin directory, relative to the current directory.').default('.'),
+		force: boolean()
+			.desc('Run every session again instead of reusing earlier runs.')
+			.default(false),
 	},
-	transform({ suite, plugin }) {
+	transform({ suite, plugin, force }) {
 		const root = cwd();
-		return { root, suite: resolve(root, suite), plugin: resolve(root, plugin) };
+		return { root, suite: resolve(root, suite), plugin: resolve(root, plugin), force };
 	},
 	async handler(options) {
-		const controller = new AbortController();
-		using listener = new DisposableStack();
+		const credentials = credentialsFrom(env);
+		using interrupt = new Interrupt();
 
-		process.once('SIGINT', abort);
-		listener.defer(() => {
-			process.off('SIGINT', abort);
-		});
-		function abort() {
-			controller.abort();
-		}
-
-		const result = await runUntilInterrupt({
+		const { file, report } = await runSuite({
 			...options,
-			signal: controller.signal,
+			credentials,
+			signal: interrupt.signal,
 			onRun: printRun,
 		});
-		if (typeof result === 'undefined') {
-			reportInterrupt();
-			return;
-		}
-
-		const { directory, report } = result;
 		printReport(report);
-		stdout.write(`Results are in ${directory}.\n`);
+		stdout.write(`The report is in ${file}.\n`);
+		reportStop(report);
 	},
 });
 
 const cleanCommand = command({
 	name: 'clean',
-	desc: 'Delete the results of every run in .ascendo/runs.',
+	desc: 'Delete the cache and the reports in .ascendo/.',
 	async handler() {
-		const directory = await clean(cwd());
-		stdout.write(`Deleted ${directory}.\n`);
+		const directories = await clean(cwd());
+		stdout.write(`Deleted ${directories.join(' and ')}.\n`);
 	},
 });
 
-await run([syncCommand, runCommand, cleanCommand], { name: 'asc', theme: printError });
+/** Ctrl+C aborts the invocation until disposal, so that a later Ctrl+C ends the process as usual. */
+class Interrupt implements Disposable {
+	readonly #controller = new AbortController();
+	readonly #abort = () => {
+		this.#controller.abort();
+	};
 
-/** An abort surfaces as whatever error the interrupted step throws, which says nothing new. */
-async function runUntilInterrupt(options: RunOptions) {
-	try {
-		return await runSuite(options);
-	} catch (error) {
-		if (options.signal.aborted) return;
-		throw error;
+	constructor() {
+		process.once('SIGINT', this.#abort);
+	}
+
+	get signal() {
+		return this.#controller.signal;
+	}
+
+	[Symbol.dispose]() {
+		process.off('SIGINT', this.#abort);
 	}
 }
 
-function reportInterrupt() {
-	stderr.write('Aborted.\n');
-	process.exitCode = INTERRUPTED;
-}
+await run([syncCommand, runCommand, cleanCommand], { name: 'asc', theme: printError });
 
 /** Brocli calls this for every event; it handles only the errors that a command throws. */
 function printError(event: BroCliEvent) {
@@ -110,46 +109,111 @@ function printError(event: BroCliEvent) {
 	return false;
 }
 
-function printRun({ task, baseline, attempt, score, passed, graders, session }: RunResult) {
-	const verdict = passed ? 'passed' : 'failed';
-	const label = baseline ? `${task} baseline` : task;
-	stdout.write(`${label} #${attempt}: ${score.toFixed(2)} ${verdict}\n`);
-	for (const error of session.errors) stdout.write(`  session error: ${error}\n`);
-	for (const outcome of graders) stdout.write(`  ${describeOutcome(outcome)}\n`);
-}
-
-function describeOutcome({ id, score, rationale }: RunResult['graders'][number]) {
-	const head = `${id}: ${score.toFixed(2)}`;
-	return typeof rationale === 'undefined' ? head : `${head} (${rationale})`;
-}
-
-function printReport({ tasks, summary, baseline, cost: { agentUsd, judgeUsd } }: Report) {
-	for (const { id, summary: task, baseline: taskBaseline } of tasks) {
-		printTask(id, task);
-		if (typeof taskBaseline !== 'undefined') printTask(`${id} baseline`, taskBaseline.summary);
+function printRun(record: RunRecord) {
+	const label = `${record.task} ${record.arm} #${record.attempt}`;
+	if (record.status === 'interrupted') {
+		stdout.write(`${label}: interrupted\n`);
+		return;
 	}
 
-	const costs = `$${agentUsd.toFixed(4)} agent, $${judgeUsd.toFixed(4)} judges`;
-	stdout.write(`suite: mean ${summary.mean.toFixed(2)} over ${summary.tasks} tasks, ${costs}\n`);
+	const verdict = record.passed ? 'passed' : 'failed';
+	const reused = record.reused === 'none' ? '' : ` (reused ${record.reused})`;
+	const usable = record.usable ? '' : ', not usable';
+	stdout.write(`${label}: ${record.score.toFixed(2)} ${verdict}${usable}${reused}\n`);
+
+	for (const error of record.session.errors) stdout.write(`  session error: ${error}\n`);
+	if (record.triggers.length > 0) stdout.write(`  triggered: ${record.triggers.join(', ')}\n`);
+	for (const { id, score, rationale } of record.graders) {
+		const head = `${id}: ${score.toFixed(2)}`;
+		stdout.write(`  ${typeof rationale === 'undefined' ? head : `${head} (${rationale})`}\n`);
+	}
+}
+
+function printReport({ tasks, summary, ablation, cost }: Report) {
+	const ordered = tasks.toSorted(compareTasks);
+	for (const task of ordered) {
+		const label =
+			typeof task.ablation === 'undefined' ? task.id : `${task.id} [${task.ablation.class}]`;
+		printArm(label, task.plugin.summary);
+
+		const { runs, expected, unexpected } = task.triggers;
+		for (const { name, fired } of expected) {
+			stdout.write(`  expected ${name}: ${fired}/${runs}\n`);
+		}
+		for (const { name, fired } of unexpected) {
+			stdout.write(`  unexpected ${name}: ${fired}/${runs}\n`);
+		}
+
+		if (typeof task.ablation !== 'undefined') {
+			printArm(`${task.id} baseline`, task.ablation.baseline.summary);
+		}
+	}
+
+	const { agentUsd, judgeUsd, recordingUsd } = cost;
+	const costs = `$${agentUsd.toFixed(4)} agent, $${judgeUsd.toFixed(4)} judges, $${recordingUsd.toFixed(4)} recordings`;
+	stdout.write(`suite: ${meanOf(summary)} over ${summary.tasks} tasks, ${costs}\n`);
 	printRates(summary);
-	if (typeof baseline !== 'undefined') {
-		stdout.write(
-			`suite baseline: mean ${baseline.mean.toFixed(2)} over ${baseline.tasks} tasks\n`,
-		);
-		printRates(baseline);
+	printExcluded('suite', summary.excluded);
+
+	if (typeof ablation !== 'undefined') {
+		printExcluded('baseline', ablation.baseline.excluded);
+
+		const counts = Object.entries(ablation.classes).filter(([, count]) => count > 0);
+		stdout.write(`classes: ${counts.map(([name, count]) => `${count} ${name}`).join(', ')}\n`);
 	}
 }
 
-function printTask(label: string, task: Report['tasks'][number]['summary']) {
-	stdout.write(`${label}: mean ${task.mean.toFixed(2)}, ${task.passes}/${task.runs} passed\n`);
-	printRates(task);
+/** The most severe class first; a suite without a baseline has no classes and keeps its order. */
+function compareTasks({ ablation: a }: TaskSummary, { ablation: b }: TaskSummary) {
+	return typeof a === 'undefined' || typeof b === 'undefined'
+		? 0
+		: severityOf(a.class) - severityOf(b.class);
 }
 
-function printRates({ passAtK, passHatK }: Pick<Report['summary'], 'passAtK' | 'passHatK'>) {
+function printArm(label: string, { runs, finished, passes, ...rates }: ArmSummary) {
+	const counted = runs === finished ? `${runs}` : `${runs} of ${finished} usable`;
+	stdout.write(`${label}: ${meanOf(rates)}, ${passes}/${counted} passed\n`);
+	printRates(rates);
+}
+
+/** A summary without a usable run has no mean, so that no 0 stands for runs that never counted. */
+function meanOf({ mean }: Pick<ArmSummary, 'mean'>) {
+	return typeof mean === 'undefined' ? 'no usable run' : `mean ${mean.toFixed(2)}`;
+}
+
+function printExcluded(label: string, excluded: readonly string[]) {
+	if (excluded.length === 0) return;
+	stdout.write(`  ${label} leaves out ${excluded.join(', ')}: no usable run\n`);
+}
+
+function printRates({ passAtK, passHatK }: Pick<ArmSummary, 'passAtK' | 'passHatK'>) {
 	stdout.write(`  pass@1..${passAtK.length}: ${formatSeries(passAtK)}\n`);
 	stdout.write(`  pass^1..${passHatK.length}: ${formatSeries(passHatK)}\n`);
 }
 
 function formatSeries(values: readonly number[]) {
 	return values.map(value => value.toFixed(2)).join(' ');
+}
+
+/** A stopped invocation still wrote its report; the exit code says that it is incomplete. */
+function reportStop(report: Report) {
+	const { stopped } = report;
+	if (typeof stopped === 'undefined') return;
+
+	switch (stopped.reason) {
+		case 'interrupt':
+			stderr.write('Aborted.\n');
+			process.exitCode = INTERRUPTED;
+			return;
+		case 'rate_limit': {
+			const resets =
+				typeof stopped.resetsAt === 'undefined' ? '' : `; it resets at ${stopped.resetsAt}`;
+			stderr.write(`Stopped at the usage limit${resets}. Run again to finish the suite.\n`);
+			process.exitCode = 1;
+			return;
+		}
+		case 'error':
+			stderr.write(`${stopped.message}\n`);
+			process.exitCode = 1;
+	}
 }

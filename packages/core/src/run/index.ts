@@ -1,0 +1,144 @@
+import { basename } from 'node:path';
+
+import { listTools } from './agent/index.ts';
+import { runAttempt } from './attempt.ts';
+import type { Credentials } from './credentials.ts';
+import { digestPaths, harnessVersion } from './digest/index.ts';
+import { discoverSuite, type Task } from './discover/index.ts';
+import type { Invocation } from './invocation.ts';
+import { Ledger } from './ledger.ts';
+import { Memo } from './memo.ts';
+import { planJobs, type AttemptJob } from './plan/index.ts';
+import { buildReport, writeReport, type InterruptedRun, type RunRecord } from './report.ts';
+import { Scheduler } from './schedule.ts';
+import { resolveSettings } from './settings.ts';
+import { RateLimitedError, stopOf } from './stop.ts';
+import { Store } from './store.ts';
+import { TemporaryDirectory } from './temporary.ts';
+import { recordTurn } from './turn.ts';
+import { createTemplate } from './world.ts';
+
+/** The parts of a plugin that change what a session does; its MCP servers are faked instead. */
+const PLUGIN_COMPONENTS = [
+	'.claude-plugin',
+	'agents',
+	'commands',
+	'hooks',
+	'output-styles',
+	'settings.json',
+	'skills',
+];
+
+export interface RunOptions {
+	/** Project directory; the cache and the reports go to `<root>/.ascendo/`. */
+	readonly root: string;
+	readonly suite: string;
+	readonly plugin: string;
+	readonly credentials: Credentials;
+	/** Runs every session again instead of reusing the cache and the recordings. */
+	readonly force: boolean;
+	/** Finished runs stay in the cache and in the report. */
+	readonly signal: AbortSignal;
+	readonly onRun: (run: RunRecord) => void;
+}
+
+export async function runSuite({
+	root,
+	suite,
+	plugin,
+	credentials,
+	force,
+	signal,
+	onRun,
+}: RunOptions) {
+	const { config: suiteConfig, tasks } = await discoverSuite(suite);
+	const settings = resolveSettings(suiteConfig);
+
+	const [harness, pluginDigest, servers] = await Promise.all([
+		harnessVersion(),
+		digestPaths(plugin, PLUGIN_COMPONENTS),
+		digestPaths(suite, ['servers']),
+	]);
+	const started = Temporal.Now.instant().toString({ smallestUnit: 'second' });
+
+	await using config = await TemporaryDirectory.create('ascendo-config-');
+	// A rate limit or a failure in user code stops every other session of the invocation.
+	const stop = new AbortController();
+	const stopped = AbortSignal.any([signal, stop.signal]);
+
+	// The memo of the recordings calls back into the invocation that holds it.
+	const invocation: Invocation = {
+		root,
+		settings,
+		plugin,
+		force,
+		sandbox: {
+			credentials,
+			config: config.path,
+			ledger: new Ledger(),
+			onRateLimit(info) {
+				stop.abort(new RateLimitedError(info));
+			},
+		},
+		store: new Store(root),
+		scheduler: new Scheduler(settings.concurrency, stopped),
+		signal: stopped,
+		digests: { harness, plugin: pluginDigest, servers },
+		templates: new Memo(async server => await createTemplate(server)),
+		listings: new Memo(({ tools }) => listTools(tools)),
+		startDigests: new Memo(
+			async directory => await digestPaths(directory, ['+world.ts', '+workspace']),
+		),
+		graderDigests: new Memo(
+			async ({ directory }) => await digestPaths(directory, ['+graders']),
+		),
+		recordings: new Memo(async job => await recordTurn(invocation, job)),
+	};
+
+	const attempts = planJobs({
+		tasks,
+		runs: settings.runs,
+		ablation: settings.ablation,
+	});
+	const runs = await Promise.all(
+		attempts.map(async job => {
+			const run = await attemptOrInterrupt(invocation, job, stop);
+			onRun(run);
+			return run;
+		}),
+	);
+
+	const report = buildReport({
+		suite: basename(suite),
+		started,
+		settings,
+		tasks,
+		runs,
+		stopped: stopOf(signal, stop.signal),
+		cost: invocation.sandbox.ledger.totals,
+	});
+	const file = await writeReport(root, started, report);
+	return { file, report };
+}
+
+/** The other attempts still report, so one failure costs only its own run. */
+async function attemptOrInterrupt(
+	invocation: Invocation,
+	job: AttemptJob<Task>,
+	stop: AbortController,
+) {
+	try {
+		return await runAttempt(invocation, job);
+	} catch (error) {
+		// Every other attempt fails with the stop that the first failure caused.
+		if (!invocation.signal.aborted) stop.abort(error);
+
+		const { task, arm, attempt } = job;
+		return { task: task.id, arm, attempt, status: 'interrupted' } satisfies InterruptedRun;
+	}
+}
+
+export type { Report, RunRecord } from './report.ts';
+export type { ArmSummary, TaskSummary } from './score/index.ts';
+export { credentialsFrom, MissingCredentialsError, type Credentials } from './credentials.ts';
+export { severityOf, type TaskClass } from './score/index.ts';

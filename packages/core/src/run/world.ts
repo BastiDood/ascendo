@@ -1,26 +1,12 @@
 import { DatabaseSync } from 'node:sqlite';
 
 import { generateDrizzleJson, generateMigration } from 'drizzle-kit/payload/sqlite';
-import { is } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-sqlite';
-import { SQLiteTable } from 'drizzle-orm/sqlite-core';
 
-import { AscendoError } from '#errors.ts';
-
-import type { Rows, SchemaModule } from './parse.ts';
-
-export class NotATableError extends AscendoError {
-	override readonly name = 'NotATableError';
-	readonly table: string;
-
-	constructor(table: string) {
-		super(`+schema.ts exports no table named ${table}.`);
-		this.table = table;
-	}
-}
+import type { Insert, Server } from './discover/index.ts';
 
 /** Each run deserializes a copy of this template, so that the DDL is generated once per server, not once per run. */
-export async function createTemplate(schema: SchemaModule, search: string) {
+export async function createTemplate({ schema, search }: Pick<Server, 'schema' | 'search'>) {
 	const [empty, current] = await Promise.all([
 		generateDrizzleJson({}),
 		generateDrizzleJson(schema),
@@ -29,24 +15,28 @@ export async function createTemplate(schema: SchemaModule, search: string) {
 
 	using database = new DatabaseSync(':memory:');
 	for (const statement of statements) database.exec(statement);
-	database.exec(search);
+	if (typeof search !== 'undefined') database.exec(search);
+
 	return database.serialize();
 }
 
-export function openDatabase(template: Uint8Array, schema: SchemaModule, rows: Rows) {
+export function openDatabase(template: Uint8Array, inserts: readonly Insert[]) {
 	using guard = new DisposableStack();
-	const client = guard.use(new DatabaseSync(':memory:'));
-	client.deserialize(template);
-
-	const db = drizzle({ client });
-	for (const [name, values] of Object.entries(rows)) {
-		const table = schema[name];
-		if (!is(table, SQLiteTable)) throw new NotATableError(name);
+	const db = restoreDatabase(template);
+	guard.use(db.$client);
+	for (const { table, rows } of inserts) {
 		// Drizzle rejects an insert without values.
-		if (values.length > 0) db.insert(table).values(values).run();
+		if (rows.length > 0) db.insert(table).values(rows).run();
 	}
 
-	// The caller owns the database once it is returned.
 	guard.move();
 	return db;
 }
+
+export function restoreDatabase(snapshot: Uint8Array) {
+	const client = new DatabaseSync(':memory:');
+	client.deserialize(snapshot);
+	return drizzle({ client });
+}
+
+export type Database = ReturnType<typeof restoreDatabase>;

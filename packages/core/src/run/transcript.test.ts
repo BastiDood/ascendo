@@ -6,8 +6,8 @@ describe('transcript indexes', () => {
 	test('takes the reply from the last assistant message and collects every tool use', () => {
 		expect.assertions(3);
 
-		const { reply, toolUses } = createTranscript(
-			[
+		const { reply, toolUses } = createTranscript({
+			messages: [
 				{ role: 'user', parts: [{ type: 'text', text: 'Who owns the Safari bug?' }] },
 				{
 					role: 'assistant',
@@ -39,8 +39,9 @@ describe('transcript indexes', () => {
 					],
 				},
 			],
-			{},
-		);
+			calls: {},
+			skills: [],
+		});
 
 		expect(reply).toBe('Issue 4820 belongs to lee.');
 		expect(toolUses).toStrictEqual([
@@ -52,10 +53,11 @@ describe('transcript indexes', () => {
 	test('gives an empty reply when the assistant never answered', () => {
 		expect.assertions(1);
 
-		const { reply } = createTranscript(
-			[{ role: 'user', parts: [{ type: 'text', text: 'Hi' }] }],
-			{},
-		);
+		const { reply } = createTranscript({
+			messages: [{ role: 'user', parts: [{ type: 'text', text: 'Hi' }] }],
+			calls: {},
+			skills: [],
+		});
 
 		expect(reply).toBe('');
 	});

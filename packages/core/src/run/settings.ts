@@ -1,27 +1,33 @@
-import type { Config, RunSettings } from '#index.ts';
+import type { RunSettings } from '#contract/config.ts';
 
-import type { JudgeFrontMatter } from './parse.ts';
+import type { ConfigExport } from './discover/index.ts';
 
-const DEFAULT_RUNS = 3;
-const DEFAULT_VOTES = 1;
-const PASS_THRESHOLD = 1;
+export interface Settings {
+	readonly runs: number;
+	readonly ablation: boolean;
+	readonly concurrency: number;
+	readonly run: RunSettings;
+	readonly mock: RunSettings;
+	readonly judge: RunSettings;
+}
 
-export function resolveSettings({ models: { run, mock, judge }, runs, ablation }: Config) {
+export function resolveSettings({
+	models: { run, mock, judge },
+	runs,
+	ablation,
+	concurrency,
+}: ConfigExport) {
 	return {
-		runs: runs ?? DEFAULT_RUNS,
-		ablation: ablation ?? false,
-		threshold: PASS_THRESHOLD,
+		runs,
+		ablation,
+		concurrency,
 		run,
 		mock: { ...run, ...mock },
 		judge: { ...run, ...judge },
-	};
+	} satisfies Settings;
 }
 
-export type Settings = ReturnType<typeof resolveSettings>;
-
-export function resolveJudge(
-	judge: RunSettings,
-	{ votes, weight, required, ...model }: JudgeFrontMatter,
-) {
-	return { settings: { ...judge, ...model }, votes: votes ?? DEFAULT_VOTES };
+/** The model settings as a JSON value, for the keys of the cache. */
+export function settingsValue({ model, effort, thinking }: RunSettings) {
+	return { model, effort: effort ?? null, thinking: thinking ?? null };
 }
