@@ -79,7 +79,6 @@ function parseScore(value: unknown) {
 	try {
 		return Score.parse(value);
 	} catch (error) {
-		if (error instanceof z.ZodError) throw new InvalidScoreError(error);
-		throw error;
+		throw error instanceof z.ZodError ? new InvalidScoreError(error) : error;
 	}
 }

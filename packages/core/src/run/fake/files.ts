@@ -28,8 +28,7 @@ export async function readFiles(result: ToolResult): Promise<ReadResult> {
 }
 
 async function readBlock(block: ContentBlock) {
-	if (block.type === 'file') return await readFileBlock(block);
-	return block;
+	return block.type === 'file' ? await readFileBlock(block) : block;
 }
 
 async function readFileBlock({ url }: FileBlock): Promise<ReadBlock> {

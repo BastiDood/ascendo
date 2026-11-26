@@ -63,18 +63,18 @@ function toMessage(message: SDKMessage): Message[] {
 	switch (message.type) {
 		case 'assistant': {
 			const { message: inner, parent_tool_use_id: parent } = message;
-			if (parent !== null) return [];
-			return [
-				{
-					role: 'assistant',
-					parts: inner.content.flatMap(block => toAssistantPart(block)),
-				},
-			];
+			return parent === null
+				? [
+						{
+							role: 'assistant',
+							parts: inner.content.flatMap(block => toAssistantPart(block)),
+						},
+					]
+				: [];
 		}
 		case 'user': {
 			const { message: inner, parent_tool_use_id: parent } = message;
-			if (parent !== null) return [];
-			return [{ role: 'user', parts: toUserParts(inner.content) }];
+			return parent === null ? [{ role: 'user', parts: toUserParts(inner.content) }] : [];
 		}
 		case 'auth_status':
 		case 'conversation_reset':
@@ -123,10 +123,10 @@ function toAssistantPart(block: AssistantBlock): TranscriptPart[] {
 	}
 }
 
-function toUserParts(content: UserContent): TranscriptPart[] {
-	if (typeof content === 'string') return [{ type: 'text', text: content }];
-
-	return content.flatMap(block => toUserPart(block));
+function toUserParts(content: UserContent) {
+	return typeof content === 'string'
+		? [{ type: 'text', text: content } satisfies TranscriptPart]
+		: content.flatMap(block => toUserPart(block));
 }
 
 function toUserPart(block: UserBlock): TranscriptPart[] {
@@ -159,24 +159,24 @@ function toUserPart(block: UserBlock): TranscriptPart[] {
 
 function textOf(content: ToolResultContent) {
 	if (typeof content === 'undefined') return '';
-	if (typeof content === 'string') return content;
-
-	return content
-		.values()
-		.flatMap(block => (block.type === 'text' ? [block.text] : []))
-		.toArray()
-		.join('\n');
+	return typeof content === 'string'
+		? content
+		: content
+				.values()
+				.flatMap(block => (block.type === 'text' ? [block.text] : []))
+				.toArray()
+				.join('\n');
 }
 
 function findReply(messages: readonly Message[]) {
 	const last = messages.findLast(({ role }) => role === 'assistant');
-	if (typeof last === 'undefined') return '';
-
-	return last.parts
-		.values()
-		.flatMap(part => (part.type === 'text' ? [part.text] : []))
-		.toArray()
-		.join('\n\n');
+	return typeof last === 'undefined'
+		? ''
+		: last.parts
+				.values()
+				.flatMap(part => (part.type === 'text' ? [part.text] : []))
+				.toArray()
+				.join('\n\n');
 }
 
 function collectToolUses(messages: readonly Message[]) {

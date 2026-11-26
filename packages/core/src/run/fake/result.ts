@@ -22,8 +22,9 @@ export interface Converted {
 export function convertResult(result: ReadResult): Converted {
 	if (typeof result === 'string') return convertText(result);
 	if (ERROR_TAG in result) return convertError(result[ERROR_TAG]);
-	if (STRUCTURED_TAG in result) return convertStructured(result[STRUCTURED_TAG]);
-	return convertBlocks(result);
+	return STRUCTURED_TAG in result
+		? convertStructured(result[STRUCTURED_TAG])
+		: convertBlocks(result);
 }
 
 function convertText(text: string) {

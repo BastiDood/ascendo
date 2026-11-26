@@ -99,9 +99,8 @@ async function loadServer(suite: string, { id, schema, search, tools }: ServerFi
 	return { id, schema: exports, search: statements, tools: loaded };
 }
 
-async function loadSchema(suite: string, file: string | undefined): Promise<SchemaModule> {
-	if (typeof file === 'undefined') return {};
-	return await importModule(suite, file, SchemaModule);
+async function loadSchema(suite: string, file: string | undefined) {
+	return typeof file === 'undefined' ? {} : await importModule(suite, file, SchemaModule);
 }
 
 type LoadedServer = Awaited<ReturnType<typeof loadServer>>;
@@ -213,7 +212,6 @@ function parseSuiteFile<Output>(schema: z.ZodType<Output>, value: unknown, file:
 	try {
 		return schema.parse(value);
 	} catch (error) {
-		if (error instanceof z.ZodError) throw new InvalidSuiteFileError(file, error);
-		throw error;
+		throw error instanceof z.ZodError ? new InvalidSuiteFileError(file, error) : error;
 	}
 }

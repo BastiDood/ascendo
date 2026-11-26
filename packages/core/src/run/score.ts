@@ -117,8 +117,9 @@ export function summarize(scores: readonly number[], threshold: number) {
 }
 
 function average(values: readonly number[]) {
-	if (values.length === 0) return 0;
-	return values.reduce((total, value) => total + value, 0) / values.length;
+	return values.length === 0
+		? 0
+		: values.reduce((total, value) => total + value, 0) / values.length;
 }
 
 /** The unbiased estimator of Chen et al. (2021), as a product so that no binomial coefficient overflows. */

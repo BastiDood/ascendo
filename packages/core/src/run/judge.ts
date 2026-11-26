@@ -176,10 +176,9 @@ async function castVote({
 	try {
 		return Verdict.parse(result.structured_output);
 	} catch (error) {
-		if (error instanceof z.ZodError) {
-			throw new JudgeError(vote, 'the session returned no valid verdict.', { cause: error });
-		}
-		throw error;
+		throw error instanceof z.ZodError
+			? new JudgeError(vote, 'the session returned no valid verdict.', { cause: error })
+			: error;
 	}
 }
 

@@ -32,11 +32,11 @@ export function parseImports(namespace: unknown) {
 	if (typeof manifest !== 'object' || manifest === null || !('imports' in manifest)) return [];
 
 	const field = manifest.imports;
-	if (typeof field !== 'object' || field === null) return [];
-
-	return Object.entries(field).flatMap(([key, target]) =>
-		typeof target === 'string' ? parseImport({ key, target }) : [],
-	);
+	return typeof field !== 'object' || field === null
+		? []
+		: Object.entries(field).flatMap(([key, target]) =>
+				typeof target === 'string' ? parseImport({ key, target }) : [],
+			);
 }
 
 interface ImportEntry {
