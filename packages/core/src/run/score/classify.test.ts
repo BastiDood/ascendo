@@ -42,8 +42,8 @@ describe(classify, () => {
 	});
 });
 
-function arm(passes: number, usable: number) {
-	return { passes, usable };
+function arm(passes: number, runs: number) {
+	return { passes, runs };
 }
 
 describe(severityOf, () => {

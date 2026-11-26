@@ -7,24 +7,26 @@ export type TaskClass =
 	| 'DECISIVE';
 
 export interface ArmOutcome {
-	/** Runs that count: completed, without session errors, and with every expected trigger. */
-	readonly usable: number;
+	/** The usable runs: completed, without session errors, and with every expected trigger. */
+	readonly runs: number;
 	readonly passes: number;
 }
 
 /** Compares the pass rate with the plugin (`p`) against the pass rate without it (`q`). */
 export function classify(plugin: ArmOutcome, baseline: ArmOutcome): TaskClass {
-	if (plugin.usable === 0 || baseline.usable === 0) return 'INCONCLUSIVE';
+	if (plugin.runs === 0 || baseline.runs === 0) return 'INCONCLUSIVE';
 
-	const p = plugin.passes / plugin.usable;
-	const q = baseline.passes / baseline.usable;
+	const p = plugin.passes / plugin.runs;
+	const q = baseline.passes / baseline.runs;
 	if (p !== 1) return p > q ? 'FLAKY' : 'REGRESSION';
+
 	switch (q) {
 		case 0:
 			return 'DECISIVE';
 		case 1:
 			return 'INERT';
 	}
+
 	return 'IMPROVEMENT';
 }
 
