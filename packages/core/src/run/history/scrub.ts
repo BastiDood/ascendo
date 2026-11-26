@@ -1,12 +1,15 @@
-/** The directories that a recorded session names, which differ on every run and every machine. */
+/** The directories that a stored session names, which differ on every run and every machine. */
 export interface Locations {
 	readonly cwd: string;
 	/** The `CLAUDE_CONFIG_DIR` of the session. */
 	readonly config: string;
 	/** The baseline arm loads no plugin, so its sessions never name one. */
 	readonly plugin?: string;
-	/** The session ID, which every entry repeats; a resumed copy gets a new one, so that copies never collide. */
-	readonly session: string;
+	/**
+	 * The session ID, which every entry repeats. A recording replaces it, so that each resumed copy
+	 * gets a new one and copies never collide; a cached attempt is never resumed, so it keeps it.
+	 */
+	readonly session?: string;
 }
 
 /**
@@ -47,9 +50,9 @@ function entriesOf({ cwd, config, plugin, session }: Locations) {
 	const entries: [keyof Locations, string][] = [
 		['cwd', cwd],
 		['config', config],
-		['session', session],
 	];
 	if (typeof plugin !== 'undefined') entries.push(['plugin', plugin]);
+	if (typeof session !== 'undefined') entries.push(['session', session]);
 	return entries;
 }
 

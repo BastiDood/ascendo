@@ -251,7 +251,7 @@ The CLI orders the tasks from `REGRESSION` to `DECISIVE`.
 5. For each attempt that runs a session: copy the start workspace into a new OS temporary directory and record the content hash of each file. Deserialize a copy of each template and insert the rows of the world, or deserialize the databases of the recording of the turn.
 6. Create one in-process MCP server for each server with `@modelcontextprotocol/sdk`, registered under its server ID. The tool names are `mcp__<server>__<tool>`. The server answers `tools/list` with the MCP metadata of each tool and the JSON Schema of `input` and `output`. Ascendo converts the schemas itself, because the `tool()` helper of the Agent SDK accepts only Zod shapes.
 7. Start the Agent SDK session. See [Isolation](#isolation) for its options. In the plugin arm, `plugins` holds the plugin under test.
-8. Write each SDK message to `raw.jsonl`, and each slash command that the harness expanded as `{ "type": "hook", "input": … }`, because the message stream does not show it. Write the normalized transcript to `transcript.jsonl`. `raw.jsonl` is the complete record. The normalized transcript keeps the text, thinking, tool use, and text tool results of the main thread.
+8. Write each SDK message to `raw.jsonl`, and each slash command that the harness expanded as `{ "type": "hook", "input": … }`, because the message stream does not show it. Write the normalized transcript to `transcript.jsonl`. `raw.jsonl` is the complete record. It stays in `.ascendo/logs/` on this machine, because the SDK stream names local paths, local settings, and the usage of the account. The normalized transcript keeps the text, thinking, tool use, and text tool results of the main thread.
 9. After the session, compute the workspace changes, copy the final workspace and the serialized databases into the attempt, and write `session.json` (what every reuse reads) and `trace.json` (the tool calls and the skill runs, which only grading reads). A session that ends with an error result is still graded and cached, and the run is not usable.
 10. Grade the stored attempt: the `.ts` graders and the votes of every judge. The grading is the same whether the session ran now or in an earlier invocation. The databases close when the `.ts` graders settle, and the copy of the evidence for the judges is made when the first vote gets a slot.
 11. Write the report. Delete the temporary directories in all cases, also on interrupt.
@@ -285,6 +285,9 @@ Ascendo resumes by default. A finished attempt is stored in `.ascendo/cache/<ses
 - The keys hash relative paths and contents. Text files hash with LF line endings, so clones on different machines and operating systems share the cache. The keys contain no absolute path and no time.
 - An attempt, a grade, a judgement, and a recording are written into a staging directory and moved into place, so an interrupted write is never read. Only finished sessions and finished grades are stored. A session is stored as soon as it ends, before grading, so a stop during grading keeps it and the next invocation only grades it again. An attempt whose session ended with an error result is reused like a completed one, and `--force` runs it again.
 - Raising `runs` runs only the new attempts.
+- A consumer can commit `.ascendo/cache/`, so that the team and CI reuse paid sessions. The cache holds only files that Ascendo writes itself: `transcript.jsonl`, `session.json`, `trace.json`, `grade.json`, and `judgement.json` have the working directory, the config directory, and the plugin root replaced by the placeholders of recordings. Files that the agent wrote into the workspace and rows in the databases are stored as they are.
+- The raw SDK stream of each agent session and judge vote goes to `.ascendo/logs/`, which mirrors the layout of the cache and is never committed. The SDK decides its fields, which name local paths, local settings, and the usage of the account. Nothing reads the logs back; they record what happened for debugging.
+- A complete invocation prunes the cache and the logs: it deletes every attempt, grade, and judgement that it did not use, so that the cache holds only what the suite needs. A stopped invocation used only part of the cache, so it prunes nothing. Lowering `runs` deletes the higher attempts.
 
 ## Stops
 
@@ -304,20 +307,20 @@ Ascendo writes results to `.ascendo/` in the current directory:
 .ascendo/
 ├── types/servers.d.ts
 ├── reports/<started>-<suffix>.json
+├── logs/<session-key>/<attempt>/
+│   ├── raw.jsonl
+│   └── judges/<judgement-key>/<vote>.jsonl
 └── cache/<session-key>/<attempt>/
-    ├── raw.jsonl
     ├── transcript.jsonl
     ├── session.json
     ├── trace.json
     ├── workspace/
     ├── db/<server>.db
     ├── grades/<grade-key>/grade.json
-    └── judges/<judgement-key>/
-        ├── judgement.json
-        └── <vote>.jsonl
+    └── judges/<judgement-key>/judgement.json
 ```
 
-`reports/<started>-<suffix>.json` is the suite report, a versioned JSON document (`version: 4`) that core exports as the `Report` type. It contains every run with every grader score and rationale, the triggers that fired, what came from the cache, the session details of the agent and of each judge vote, the settings of each model, and the aggregates of each grader, each task, and the suite. With `ablation`, each task has an `ablation` field with its baseline aggregates and its class, and the report has an `ablation` field with the baseline aggregates of the suite and the count of each class. `cost` is what this invocation spent on agent sessions, judge votes, and turn recordings. Every session that ends with a result adds its cost, also a session whose run a stop ends later or whose vote fails. Every counted task counts equally in the suite aggregates. The consumer renders it. `clean(root)` from `@ascendo/core` deletes `<root>/.ascendo/cache/` and `<root>/.ascendo/reports/` and keeps the generated types. The CLI command is `asc clean`, with the current directory as the root.
+`reports/<started>-<suffix>.json` is the suite report, a versioned JSON document (`version: 4`) that core exports as the `Report` type. It contains every run with every grader score and rationale, the triggers that fired, what came from the cache, the session details of the agent and of each judge vote, the settings of each model, and the aggregates of each grader, each task, and the suite. With `ablation`, each task has an `ablation` field with its baseline aggregates and its class, and the report has an `ablation` field with the baseline aggregates of the suite and the count of each class. `cost` is what this invocation spent on agent sessions, judge votes, and turn recordings. Every session that ends with a result adds its cost, also a session whose run a stop ends later or whose vote fails. Every counted task counts equally in the suite aggregates. The consumer renders it. `clean(root)` from `@ascendo/core` deletes `<root>/.ascendo/cache/`, `<root>/.ascendo/logs/`, and `<root>/.ascendo/reports/` and keeps the generated types. The CLI command is `asc clean`, with the current directory as the root.
 
 ## Errors
 

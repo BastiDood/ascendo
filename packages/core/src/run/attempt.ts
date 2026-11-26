@@ -16,6 +16,7 @@ import {
 	SharedEvidence,
 	type GradedRun,
 } from './grade/index.ts';
+import { locationsOf } from './history/index.ts';
 import type { Invocation } from './invocation.ts';
 import { launch, sessionKey, startOf, type Launched, type Start } from './launch.ts';
 import type { AttemptJob } from './plan/index.ts';
@@ -24,7 +25,7 @@ import { scoreRun } from './score/index.ts';
 import { describeSession, statusOf } from './session.ts';
 import { settingsValue } from './settings.ts';
 import { settleAll, settledValue } from './settle.ts';
-import { Calls, rawFile, writeSession, type Entry, type StoredSession } from './store.ts';
+import { Calls, writeSession, type Entry, type StoredSession } from './store.ts';
 import { createTranscript, normalizeMessages } from './transcript.ts';
 import { restoreDatabase } from './world.ts';
 
@@ -48,6 +49,7 @@ export async function runAttempt(invocation: Invocation, job: AttemptJob<Task>) 
 		overrides: task.overrides,
 	});
 
+	store.keep(store.attemptDirectory(key, attempt));
 	const cachedSession = await readUnless(
 		force,
 		async () => await store.readSession(key, attempt),
@@ -103,7 +105,10 @@ async function runAttemptSession(
 	key: string,
 	start: Start,
 ) {
-	const directory = invocation.store.attemptDirectory(key, attempt);
+	const { store } = invocation;
+	const directory = store.attemptDirectory(key, attempt);
+	const raw = await store.rawLog(key, attempt);
+
 	return await replaceDirectory(directory, async staging => {
 		await using launched = await launch(invocation, {
 			arm,
@@ -112,16 +117,25 @@ async function runAttemptSession(
 			prompt: task.prompt,
 			overrides: task.overrides,
 			project: crypto.randomUUID(),
-			raw: rawFile(staging),
+			raw,
 		});
-		return await storeSession(staging, task.prompt, launched);
+		return await storeSession(
+			{ staging, prompt: task.prompt, config: invocation.sandbox.config },
+			launched,
+		);
 	});
 }
 
+interface SessionTarget {
+	readonly staging: string;
+	readonly prompt: string;
+	/** The `CLAUDE_CONFIG_DIR` of the session, which its logs name. */
+	readonly config: string;
+}
+
 async function storeSession(
-	staging: string,
-	prompt: string,
-	{ cwd, worlds, agent: { session, triggers, skills, changes, calls } }: Launched,
+	{ staging, prompt, config }: SessionTarget,
+	{ cwd, worlds, plugin, agent: { session, triggers, skills, changes, calls } }: Launched,
 ) {
 	const stored = {
 		session: describeSession(session),
@@ -133,6 +147,7 @@ async function storeSession(
 		workspace: cwd,
 		worlds,
 		stored,
+		locations: locationsOf({ cwd, config }, plugin),
 		trace: {
 			skills,
 			// Graders read the calls as JSON, the same as in a later invocation that reuses them.
@@ -226,10 +241,15 @@ async function judgeAttempt(graded: Graded, judge: Judge, evidence: SharedEviden
 	const { value: judgement, cached } = await readOrFill(
 		graded,
 		entry,
-		async staging =>
+		async () =>
 			await castJudge(
 				judge,
-				{ rubric: judge.rubric, settings: resolved, votes, raws: staging },
+				{
+					rubric: judge.rubric,
+					settings: resolved,
+					votes,
+					raws: await store.voteLogs(key, job.attempt, judgementKey),
+				},
 				run,
 				{
 					prompt: job.task.prompt,
@@ -246,10 +266,11 @@ async function judgeAttempt(graded: Graded, judge: Judge, evidence: SharedEviden
 
 /** A fresh session has no stored step, so that every step fills its entry. */
 async function readOrFill<Value extends JsonValue>(
-	{ fresh }: Graded,
+	{ fresh, invocation }: Graded,
 	{ directory, file, schema }: Entry<Value>,
-	fill: (staging: string) => Promise<Value>,
+	fill: () => Promise<Value>,
 ) {
+	invocation.store.keep(directory);
 	const cached = await readUnless(
 		fresh,
 		async () => await readJson(join(directory, file), schema),
@@ -257,7 +278,7 @@ async function readOrFill<Value extends JsonValue>(
 	if (typeof cached !== 'undefined') return { value: cached, cached: true };
 
 	const value = await replaceDirectory(directory, async staging => {
-		const filled = await fill(staging);
+		const filled = await fill();
 		await writeJson(join(staging, file), filled);
 		return filled;
 	});

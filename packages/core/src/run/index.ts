@@ -64,7 +64,7 @@ export async function runSuite({
 	await using config = await TemporaryDirectory.create('ascendo-config-');
 	// A rate limit or a failure in user code stops every other session of the invocation.
 	const stop = new AbortController();
-	const stopped = AbortSignal.any([signal, stop.signal]);
+	const halt = AbortSignal.any([signal, stop.signal]);
 
 	// The memo of the recordings calls back into the invocation that holds it.
 	const invocation: Invocation = {
@@ -81,8 +81,8 @@ export async function runSuite({
 			},
 		},
 		store: new Store(root),
-		scheduler: new Scheduler(settings.concurrency, stopped),
-		signal: stopped,
+		scheduler: new Scheduler(settings.concurrency, halt),
+		signal: halt,
 		digests: { harness, plugin: pluginDigest, servers },
 		templates: new Memo(async server => await createTemplate(server)),
 		listings: new Memo(({ tools }) => listTools(tools)),
@@ -108,16 +108,19 @@ export async function runSuite({
 		}),
 	);
 
+	const stopped = stopOf(signal, stop.signal);
 	const report = buildReport({
 		suite: basename(suite),
 		started,
 		settings,
 		tasks,
 		runs,
-		stopped: stopOf(signal, stop.signal),
+		stopped,
 		cost: invocation.sandbox.ledger.totals,
 	});
 	const file = await writeReport(root, started, report);
+	if (typeof stopped === 'undefined') await invocation.store.prune();
+
 	return { file, report };
 }
 

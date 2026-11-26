@@ -109,12 +109,15 @@ export async function restoreSession(
 	return session;
 }
 
+export { scrub, type Locations } from './scrub.ts';
+
 export function locationsOf(
 	{ cwd, config, session }: Omit<Locations, 'plugin'>,
 	plugin: string | undefined,
 ) {
-	const locations: Writable<Locations> = { cwd, config, session };
+	const locations: Writable<Locations> = { cwd, config };
 	if (typeof plugin !== 'undefined') locations.plugin = plugin;
+	if (typeof session !== 'undefined') locations.session = session;
 	return locations;
 }
 
