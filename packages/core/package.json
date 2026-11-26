@@ -28,6 +28,7 @@
 		"@standard-schema/spec": "^1.1.0",
 		"@std/front-matter": "jsr:^1.0.9",
 		"drizzle-kit": "1.0.0-rc.6",
+		"p-queue": "^10.0.0",
 		"type-fest": "^6.0.3",
 		"zod": "^4.6.7"
 	},
