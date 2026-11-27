@@ -46,7 +46,7 @@ evals/
 ├── servers/
 │   └── <server>/
 │       ├── +schema.ts
-│       ├── +search.sql
+│       ├── +schema.sql
 │       └── <tool>.ts
 ├── conversations/
 │   └── <conversation>/
@@ -93,7 +93,7 @@ The YAML front matter of `+prompt.md` and of a turn can override the run setting
 
 `+schema.ts` defines the Drizzle tables of the server (Drizzle ORM v1 on `node:sqlite`). Each server has its own in-memory database. Table names have no prefix.
 
-`+search.sql` creates the FTS5 and `vec0` virtual tables and their triggers. Drizzle cannot define virtual tables. Declare each virtual table in `+schema.ts` as `sqliteView(...).existing()` to query it with Drizzle.
+`+schema.sql` is optional. It holds the statements that Drizzle cannot define, such as FTS5 and `vec0` virtual tables and triggers. Ascendo executes it after the DDL of `+schema.ts`. Declare each virtual table in `+schema.ts` as `sqliteView(...).existing()` to query it with Drizzle.
 
 A tool file exports a `Tool` as its default export:
 
@@ -246,7 +246,7 @@ The CLI orders the tasks from `REGRESSION` to `DECISIVE`.
 ## Run Lifecycle
 
 1. Discover the suite from the file system.
-2. For each server, when a run first needs it, create a template database once: generate the DDL from `+schema.ts` (`drizzle-kit/payload/sqlite`), execute it, execute `+search.sql`, and serialize the database.
+2. For each server, when a run first needs it, create a template database once: generate the DDL from `+schema.ts` (`drizzle-kit/payload/sqlite`), execute it, execute `+schema.sql`, and serialize the database.
 3. Plan the jobs: one recording for each turn that a task needs, in each arm, and one attempt for each run of each task. See [Scheduling](#scheduling).
 4. For each attempt, compute its keys and reuse what the cache holds. See [Cache](#cache).
 5. For each attempt that runs a session: copy the start workspace into a new OS temporary directory and record the content hash of each file. Deserialize a copy of each template and insert the rows of the world, or deserialize the databases of the recording of the turn.

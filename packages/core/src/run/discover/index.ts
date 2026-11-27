@@ -38,7 +38,7 @@ import {
 import { groupTaskFiles, type GraderFile, type TaskFiles } from './tasks.ts';
 import { resolveWorld, type ServerStart } from './worlds.ts';
 
-const SERVER_FILES = ['servers/*/*.ts', 'servers/*/+search.sql'];
+const SERVER_FILES = ['servers/*/*.ts', 'servers/*/+schema.sql'];
 
 const TASK_FILES = [
 	'tasks/*/+prompt.md',
@@ -73,8 +73,8 @@ export interface NamedTool {
 export interface Server {
 	readonly id: string;
 	readonly schema: SchemaModule;
-	/** `+search.sql`, which creates the virtual tables that Drizzle cannot define. */
-	readonly search?: string;
+	/** `+schema.sql`, the statements that Drizzle cannot define, such as virtual tables and triggers. */
+	readonly sql?: string;
 	readonly tools: readonly NamedTool[];
 }
 
@@ -164,10 +164,10 @@ async function globSuite(suite: string, patterns: readonly string[]) {
 	return await Array.fromAsync(glob(patterns, { cwd: suite }), path => toPosix(path));
 }
 
-async function loadServer(suite: string, { id, schema, search, tools }: ServerFiles) {
+async function loadServer(suite: string, { id, schema, sql, tools }: ServerFiles) {
 	const [exports, statements, loaded] = await Promise.all([
 		loadSchema(suite, schema),
-		typeof search === 'undefined' ? search : readFile(join(suite, search), 'utf8'),
+		typeof sql === 'undefined' ? sql : readFile(join(suite, sql), 'utf8'),
 		Promise.all(
 			tools.map(async ({ name, file }) => {
 				const { default: tool } = await importModule(suite, file, ToolModule);
@@ -177,7 +177,7 @@ async function loadServer(suite: string, { id, schema, search, tools }: ServerFi
 	]);
 
 	const server: Writable<Server> = { id, schema: exports, tools: loaded };
-	if (typeof statements !== 'undefined') server.search = statements;
+	if (typeof statements !== 'undefined') server.sql = statements;
 	return server;
 }
 

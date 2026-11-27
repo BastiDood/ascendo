@@ -14,7 +14,7 @@ export interface ToolFile {
 export interface ServerFiles {
 	readonly id: string;
 	readonly schema?: string;
-	readonly search?: string;
+	readonly sql?: string;
 	readonly tools: readonly ToolFile[];
 }
 
@@ -36,8 +36,8 @@ function toServer(id: string, files: readonly string[]) {
 	const server: Writable<ServerFiles> = { id, tools };
 	for (const file of files) {
 		switch (posix.basename(file)) {
-			case '+search.sql':
-				server.search = file;
+			case '+schema.sql':
+				server.sql = file;
 				break;
 			case '+schema.ts':
 				server.schema = file;

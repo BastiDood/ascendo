@@ -6,7 +6,7 @@ import { drizzle } from 'drizzle-orm/node-sqlite';
 import type { Insert, Server } from './discover/index.ts';
 
 /** Each run deserializes a copy of this template, so that the DDL is generated once per server, not once per run. */
-export async function createTemplate({ schema, search }: Pick<Server, 'schema' | 'search'>) {
+export async function createTemplate({ schema, sql }: Pick<Server, 'schema' | 'sql'>) {
 	const [empty, current] = await Promise.all([
 		generateDrizzleJson({}),
 		generateDrizzleJson(schema),
@@ -15,7 +15,7 @@ export async function createTemplate({ schema, search }: Pick<Server, 'schema' |
 
 	using database = new DatabaseSync(':memory:');
 	for (const statement of statements) database.exec(statement);
-	if (typeof search !== 'undefined') database.exec(search);
+	if (typeof sql !== 'undefined') database.exec(sql);
 
 	return database.serialize();
 }
