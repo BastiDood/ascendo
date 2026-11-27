@@ -5,10 +5,10 @@ import { AscendoError } from '#errors.ts';
 import type { Arm } from '#run/arm.ts';
 import type { GraderExport, Judge, Case } from '#run/discover/index.ts';
 
-import { judge, type Ballot, type JudgeContext, type Judgement } from './judge.ts';
+import { judge, tally, type Ballot, type Judged, type JudgeContext } from './judge.ts';
 
-export { resolveJudge, SharedEvidence } from './judge.ts';
-export type { Ballot, JudgeContext, Judged, Judgement, JudgeSession } from './judge.ts';
+export { resolveJudge, SharedEvidence, Verdict } from './judge.ts';
+export type { Ballot, JudgeContext, Judged, JudgeSession } from './judge.ts';
 
 const Score = z.strictObject({
 	score: z.number().min(0).max(1),
@@ -72,9 +72,9 @@ export async function castJudge(
 	return await withFailure({ ...run, grader: id }, async () => await judge(id, ballot, judging));
 }
 
-/** The weight and `required` of a judge apply to its stored votes, so that changing them votes no more. */
-export function judgeOutcome({ id, frontMatter }: Judge, { score, rationale }: Judgement) {
-	return outcomeOf(id, frontMatter, { score, rationale });
+/** The vote rule, the weight, and `required` apply to the stored verdicts, so that changing them votes no more. */
+export function judgeOutcome({ id, frontMatter }: Judge, { verdicts }: Judged) {
+	return outcomeOf(id, frontMatter, tally(verdicts));
 }
 
 function outcomeOf(

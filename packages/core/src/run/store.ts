@@ -8,7 +8,7 @@ import { cacheDirectory, localLogOf } from '#artifacts.ts';
 import type { Message, WorkspaceChange } from '#contract/grade.ts';
 
 import { ifExists, readJson } from './files.ts';
-import type { Judged } from './grade/index.ts';
+import { Verdict, type Judged } from './grade/index.ts';
 import { scrub, type Locations } from './history/index.ts';
 import type { GraderOutcome } from './score/index.ts';
 import { SessionDescription } from './session.ts';
@@ -69,10 +69,9 @@ const Outcome = z.strictObject({
 const StoredGrade = z.strictObject({ graders: z.array(Outcome) });
 export type StoredGrade = z.infer<typeof StoredGrade>;
 
-/** The votes of one judge, before its weight and `required` apply. */
+/** The votes of one judge, before the vote rule, its weight, and `required` apply. */
 const StoredJudgement = z.strictObject({
-	score: z.number(),
-	rationale: z.string(),
+	verdicts: z.array(Verdict),
 	sessions: z.array(
 		z.strictObject({ judge: z.string(), vote: z.number(), session: SessionDescription }),
 	),

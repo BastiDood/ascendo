@@ -16,7 +16,7 @@ import {
 import { settleAll } from '#run/settle.ts';
 import { TemporaryDirectory } from '#run/temporary.ts';
 
-const Verdict = z.strictObject({
+export const Verdict = z.strictObject({
 	verdict: z.enum(['PASS', 'FAIL']),
 	rationale: z.string(),
 });
@@ -53,12 +53,9 @@ export class JudgeError extends AscendoError implements Vote {
 	}
 }
 
-export interface Judgement {
-	readonly score: number;
-	readonly rationale: string;
-}
-
-export interface Judged extends Judgement {
+/** The verdicts, not their tally, so that a change of the vote rule applies to stored votes. */
+export interface Judged {
+	readonly verdicts: readonly Verdict[];
 	readonly sessions: readonly JudgeSession[];
 }
 
@@ -150,7 +147,7 @@ export async function judge(
 	);
 
 	return {
-		...tally(ballots.map(({ verdict }) => verdict)),
+		verdicts: ballots.map(({ verdict }) => verdict),
 		sessions: ballots.map(({ session }) => session),
 	} satisfies Judged;
 }
