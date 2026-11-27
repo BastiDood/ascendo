@@ -168,7 +168,7 @@ A turn is recorded once for each session key and resumed by every task that cont
 - `session.jsonl`: the session file of Claude Code. The working directory, the config directory, the plugin root, and the session ID are replaced by placeholders, so that the recording is portable.
 - `meta.json`: the Agent SDK version and the recording time.
 - `workspace/`: the files after the turn.
-- `db/<server>.db`: each serialized database after the turn.
+- `databases/<server>.db`: each serialized database after the turn.
 - `raw.local.jsonl`: the raw SDK stream of the recording session, for debugging. `.ascendo/.gitignore` ignores it.
 
 `asc run` records a turn when no recording has its session key. The key of a turn covers the IDs of the conversation and the turn, its prompt, its session overrides, the recording of its parent (or `+world.ts` and `+workspace/` of the conversation), and the shared inputs of the [session key](#cache), the arm included. A changed turn records under a new key, and the prune of the next complete invocation deletes the old recording. A run of a task that continues the turn copies the recording into the config directory of the invocation under a new session ID, restores the placeholders, and resumes it with `forkSession`, so that the recording stays unchanged. Every run of the task resumes the same recorded sample of the turn. A child turn records itself the same way, as a fork of its parent. Git keeps no empty directory, so a recording without `workspace/` starts from an empty workspace. A recording that misses the database of a server, or whose `meta.json` an older layout wrote, is stale and is recorded again.
@@ -316,14 +316,14 @@ Ascendo writes results to `.ascendo/` in the current directory:
     │   ├── session.jsonl
     │   ├── meta.json
     │   ├── workspace/
-    │   └── db/<server>.db
+    │   └── databases/<server>.db
     └── sessions/<session-key>/<attempt>/
         ├── raw.local.jsonl
         ├── transcript.jsonl
         ├── session.json
         ├── trace.json
         ├── workspace/
-        ├── db/<server>.db
+        ├── databases/<server>.db
         ├── grades/<grade-key>/grade.json
         └── judges/<judgement-key>/
             ├── judgement.json

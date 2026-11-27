@@ -5,7 +5,7 @@ import type { OpenServer } from './agent/index.ts';
 import { ifExists } from './files.ts';
 
 const WORKSPACE = 'workspace';
-const DATABASES = 'db';
+const DATABASES = 'databases';
 
 /** The paths below a directory that hold its world state, for a digest that covers it. */
 export const WORLD_STATE = [WORKSPACE, DATABASES];
@@ -32,7 +32,7 @@ export async function readDatabase(directory: string, server: string) {
 	return await readFile(databaseOf(directory, server));
 }
 
-/** Git keeps no empty directory, so a missing `db/` holds no database. */
+/** Git keeps no empty directory, so a missing `databases/` holds no database. */
 export async function hasDatabases(directory: string, servers: readonly string[]) {
 	const files = new Set(await ifExists(async () => await readdir(join(directory, DATABASES))));
 	return servers.every(id => files.has(fileOf(id)));

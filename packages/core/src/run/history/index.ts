@@ -37,7 +37,7 @@ export interface Recording {
 /**
  * A recording that misses the database of a server, or whose `meta.json` is unreadable or from an
  * older layout, is stale, so that the turn records again instead of failing mid-run. Git keeps no empty
- * `db/` for a suite without servers. A stale recording is never digested.
+ * `databases/` for a suite without servers. A stale recording is never digested.
  */
 export async function readRecording(directory: string, servers: readonly string[]) {
 	const meta = await readJson(join(directory, 'meta.json'), Meta);
