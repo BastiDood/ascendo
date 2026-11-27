@@ -3,7 +3,7 @@ import { basename } from 'node:path';
 import { listTools } from './agent/index.ts';
 import { runAttempt } from './attempt.ts';
 import type { Credentials } from './credentials.ts';
-import { digestPaths, harnessVersion } from './digest/index.ts';
+import { digestPaths, digestWithImports, harnessVersion, ImportRecorder } from './digest/index.ts';
 import { discoverSuite, type Task } from './discover/index.ts';
 import type { Invocation } from './invocation.ts';
 import { Ledger } from './ledger.ts';
@@ -51,13 +51,13 @@ export async function runSuite({
 	signal,
 	onRun,
 }: RunOptions) {
-	const { config: suiteConfig, tasks } = await discoverSuite(suite);
+	const { config: suiteConfig, tasks, modules } = await discoverWithImports(suite);
 	const settings = resolveSettings(suiteConfig);
 
 	const [harness, pluginDigest, servers] = await Promise.all([
 		harnessVersion(),
 		digestPaths(plugin, PLUGIN_COMPONENTS),
-		digestPaths(suite, ['servers']),
+		digestWithImports(modules, suite, ['servers']),
 	]);
 	const started = Temporal.Now.instant().toString({ smallestUnit: 'second' });
 
@@ -87,10 +87,11 @@ export async function runSuite({
 		templates: new Memo(async server => await createTemplate(server)),
 		listings: new Memo(({ tools }) => listTools(tools)),
 		startDigests: new Memo(
-			async directory => await digestPaths(directory, ['+world.ts', '+workspace']),
+			async directory =>
+				await digestWithImports(modules, directory, ['+world.ts', '+workspace']),
 		),
 		graderDigests: new Memo(
-			async ({ directory }) => await digestPaths(directory, ['+graders']),
+			async ({ directory }) => await digestWithImports(modules, directory, ['+graders']),
 		),
 		recordings: new Memo(async job => await recordTurn(invocation, job)),
 	};
@@ -122,6 +123,14 @@ export async function runSuite({
 	if (typeof stopped === 'undefined') await invocation.store.prune();
 
 	return { file, report };
+}
+
+/** Discovery loads every module of the suite, so that the recorder sees each of their imports. */
+async function discoverWithImports(suite: string) {
+	using recorder = new ImportRecorder(suite);
+	const discovered = await discoverSuite(suite);
+
+	return { ...discovered, modules: recorder.graph };
 }
 
 /** The other attempts still report, so one failure costs only its own run. */

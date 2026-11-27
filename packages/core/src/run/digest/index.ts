@@ -7,8 +7,19 @@ import { toPosix } from '#posix.ts';
 import { ifExists, listFiles } from '#run/files.ts';
 
 import { digestEntries, hashFile } from './hash.ts';
+import type { ModuleGraph } from './modules.ts';
 
 export { digestValue } from './hash.ts';
+export { ImportRecorder } from './modules.ts';
+
+/** `digestPaths` that also covers the suite modules that the modules at `paths` import from elsewhere. */
+export async function digestWithImports(
+	modules: ModuleGraph,
+	directory: string,
+	paths: readonly string[],
+) {
+	return await digestPaths(directory, [...paths, ...modules.importsBeyond(directory, paths)]);
+}
 
 /** The digest of the files at `paths` below `root`; a missing path counts as empty. */
 export async function digestPaths(root: string, paths: readonly string[]) {
