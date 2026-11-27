@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { resolveJudge, tally } from './judge.ts';
 
 describe('judge votes', () => {
-	test('scores the fraction of PASS votes and keeps the reason of every vote', () => {
+	test('passes on a strict majority of PASS votes and keeps the reason of every vote', () => {
 		expect.assertions(1);
 
 		const outcome = tally([
@@ -13,10 +13,21 @@ describe('judge votes', () => {
 		]);
 
 		expect(outcome).toStrictEqual({
-			score: 2 / 3,
+			score: 1,
 			rationale:
 				'PASS: Names 4820 and lee.\nFAIL: Uses three sentences.\nPASS: Short and direct.',
 		});
+	});
+
+	test('fails on a tie', () => {
+		expect.assertions(1);
+
+		const { score } = tally([
+			{ verdict: 'PASS', rationale: 'Names 4820.' },
+			{ verdict: 'FAIL', rationale: 'Omits the assignee.' },
+		]);
+
+		expect(score).toBe(0);
 	});
 });
 

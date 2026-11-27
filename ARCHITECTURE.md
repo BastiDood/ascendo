@@ -222,7 +222,7 @@ The plugin name is the one that the `init` message gives the plugin directory. T
 
 ## Scoring
 
-- A grader score is a number from 0 to 1. Presets return 0 or 1. A judge returns the fraction of PASS votes.
+- A grader score is a number from 0 to 1. Presets and judges return 0 or 1. A judge returns 1 when more than half of its votes are PASS, so that a tie fails.
 - The run score is the weighted mean of the grader scores.
 - A required grader with a score below 1 sets the run score to 0.
 - A grader passes in a run when its score is at or above the threshold of 1. A run passes when its score is at or above the threshold.
