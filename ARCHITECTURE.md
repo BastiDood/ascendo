@@ -376,7 +376,6 @@ Only `asc sync` generates the types and `.ascendo/.gitignore`. Other commands do
 - Rows and files that more than one task shares.
 - Suite filtering by glob.
 - Passthrough of `ANTHROPIC_BASE_URL`, proxy, and certificate variables for gateways and corporate networks.
-- Hashing the module graph of tools and graders, so that a change in a `_` helper outside the hashed directories invalidates the cache.
 - A `bake` cache of the template databases. A template takes milliseconds to create, and a copy takes microseconds.
 - Enforcing read-only graders with the Node permission model in a child process.
 - Cache affinity by working directory. The prompt cache of Claude Code is scoped to the working directory, so runs in different directories share only the system prompt and the tools.
