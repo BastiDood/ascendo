@@ -53,6 +53,8 @@ export {
 	runSuite,
 	type ArmSummary,
 	type Credentials,
+	type FinishedRun,
+	type Progress,
 	type Report,
 	type CaseClass,
 	type RunOptions,

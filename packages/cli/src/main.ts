@@ -2,19 +2,10 @@
 import { resolve } from 'node:path';
 import process, { cwd, env, stderr, stdout } from 'node:process';
 
-import {
-	severityOf,
-	clean,
-	credentialsFrom,
-	formatError,
-	runSuite,
-	sync,
-	type ArmSummary,
-	type Report,
-	type RunRecord,
-	type CaseSummary,
-} from '@ascendo/core';
+import { clean, credentialsFrom, formatError, runSuite, sync, type Report } from '@ascendo/core';
 import { boolean, command, run, string, type BroCliEvent } from '@drizzle-team/brocli';
+
+import { progressLine, reportLines } from './output.ts';
 
 // The exit code of a process that SIGINT ends.
 const INTERRUPTED = 130;
@@ -61,9 +52,11 @@ const runCommand = command({
 			...options,
 			credentials,
 			signal: interrupt.signal,
-			onRun: printRun,
+			onRun(record, progress) {
+				stdout.write(`${progressLine(record, progress)}\n`);
+			},
 		});
-		printReport(report);
+		stdout.write(`\n${reportLines(report).join('\n')}\n`);
 		stdout.write(`The report is in ${file}.\n`);
 		reportStop(report);
 	},
@@ -107,94 +100,6 @@ function printError(event: BroCliEvent) {
 		return true;
 	}
 	return false;
-}
-
-function printRun(record: RunRecord) {
-	const label = `${record.case} ${record.arm} #${record.attempt}`;
-	if (record.status === 'interrupted') {
-		stdout.write(`${label}: interrupted\n`);
-		return;
-	}
-
-	const verdict = record.passed ? 'passed' : 'failed';
-	const reused = record.reused === 'none' ? '' : ` (reused ${record.reused})`;
-	const usable = record.usable ? '' : ', not usable';
-	stdout.write(`${label}: ${record.score.toFixed(2)} ${verdict}${usable}${reused}\n`);
-
-	for (const error of record.session.errors) stdout.write(`  session error: ${error}\n`);
-	if (record.triggers.length > 0) stdout.write(`  triggered: ${record.triggers.join(', ')}\n`);
-	for (const { id, score, rationale } of record.graders) {
-		const head = `${id}: ${score.toFixed(2)}`;
-		stdout.write(`  ${typeof rationale === 'undefined' ? head : `${head} (${rationale})`}\n`);
-	}
-}
-
-function printReport({ cases, summary, ablation, cost }: Report) {
-	const ordered = cases.toSorted(compareCases);
-	for (const evalCase of ordered) {
-		const label =
-			typeof evalCase.ablation === 'undefined'
-				? evalCase.id
-				: `${evalCase.id} [${evalCase.ablation.class}]`;
-		printArm(label, evalCase.plugin.summary);
-
-		const { runs, expected, unexpected } = evalCase.triggers;
-		for (const { name, fired } of expected) {
-			stdout.write(`  expected ${name}: ${fired}/${runs}\n`);
-		}
-		for (const { name, fired } of unexpected) {
-			stdout.write(`  unexpected ${name}: ${fired}/${runs}\n`);
-		}
-
-		if (typeof evalCase.ablation !== 'undefined') {
-			printArm(`${evalCase.id} baseline`, evalCase.ablation.baseline.summary);
-		}
-	}
-
-	const { agentUsd, judgeUsd, recordingUsd } = cost;
-	const costs = `$${agentUsd.toFixed(4)} agent, $${judgeUsd.toFixed(4)} judges, $${recordingUsd.toFixed(4)} recordings`;
-	stdout.write(`suite: ${meanOf(summary)} over ${summary.cases} cases, ${costs}\n`);
-	printRates(summary);
-	printExcluded('suite', summary.excluded);
-
-	if (typeof ablation !== 'undefined') {
-		printExcluded('baseline', ablation.baseline.excluded);
-
-		const counts = Object.entries(ablation.classes).filter(([, count]) => count > 0);
-		stdout.write(`classes: ${counts.map(([name, count]) => `${count} ${name}`).join(', ')}\n`);
-	}
-}
-
-/** The most severe class first; a suite without a baseline has no classes and keeps its order. */
-function compareCases({ ablation: a }: CaseSummary, { ablation: b }: CaseSummary) {
-	return typeof a === 'undefined' || typeof b === 'undefined'
-		? 0
-		: severityOf(a.class) - severityOf(b.class);
-}
-
-function printArm(label: string, { runs, finished, passes, ...rates }: ArmSummary) {
-	const counted = runs === finished ? `${runs}` : `${runs} of ${finished} usable`;
-	stdout.write(`${label}: ${meanOf(rates)}, ${passes}/${counted} passed\n`);
-	printRates(rates);
-}
-
-/** A summary without a usable run has no mean, so that no 0 stands for runs that never counted. */
-function meanOf({ mean }: Pick<ArmSummary, 'mean'>) {
-	return typeof mean === 'undefined' ? 'no usable run' : `mean ${mean.toFixed(2)}`;
-}
-
-function printExcluded(label: string, excluded: readonly string[]) {
-	if (excluded.length === 0) return;
-	stdout.write(`  ${label} leaves out ${excluded.join(', ')}: no usable run\n`);
-}
-
-function printRates({ passAtK, passHatK }: Pick<ArmSummary, 'passAtK' | 'passHatK'>) {
-	stdout.write(`  pass@1..${passAtK.length}: ${formatSeries(passAtK)}\n`);
-	stdout.write(`  pass^1..${passHatK.length}: ${formatSeries(passHatK)}\n`);
-}
-
-function formatSeries(values: readonly number[]) {
-	return values.map(value => value.toFixed(2)).join(' ');
 }
 
 /** A stopped invocation still wrote its report; the exit code says that it is incomplete. */

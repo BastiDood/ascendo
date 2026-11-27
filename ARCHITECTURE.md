@@ -228,7 +228,7 @@ The plugin name is the one that the `init` message gives the plugin directory. T
 - A grader passes in a run when its score is at or above the threshold of 1. A run passes when its score is at or above the threshold.
 - A run is usable when its session completed without errors and, in the plugin arm, every expected trigger fired. The summaries count only usable runs.
 - The report gives the mean, pass@k, and pass^k for each grader, each case, and the suite.
-- The suite aggregates count only the cases with at least one usable run, so that a case whose trigger never fires or whose sessions all error does not enter the mean as a 0 that no run produced and does not empty pass@k. The report lists the left-out cases in `excluded`, and the CLI names them. A summary without a usable run has no `mean`, and the CLI prints "no usable run" for it.
+- The suite aggregates count only the cases with at least one usable run, so that a case whose trigger never fires or whose sessions all error does not enter the mean as a 0 that no run produced and does not empty pass@k. The report lists the left-out cases in `excluded`, and the CLI names them. A summary without a usable run has no `mean`, and the CLI prints `n/a` for its pass rate.
 
 With `ablation`, each case gets a class from the pass rate of its usable plugin runs (`p`) and of its usable baseline runs (`q`):
 
@@ -258,6 +258,8 @@ The CLI orders the cases from `REGRESSION` to `DECISIVE`.
 11. Write the report. Delete the temporary directories in all cases, also on interrupt.
 
 The CLI command is `asc run`. It passes the current directory as the root, `./evals` (or `--suite <dir>`) as the suite, and the current directory (or `--plugin <dir>`) as the plugin. `--force` runs every session and records every turn again instead of reusing them. Ctrl+C stops the invocation.
+
+While runs finish, `asc run` prints one progress line for each run: a counter, the case, the arm, the attempt, and the verdict. At the end, it prints a block for each case, then a table, then the count of each class and the cost. A case block gives the pass count of each arm. For an arm with a run that did not pass, it also gives each run with its failing graders and their rationales, and runs with the same outcome share one line, such as `#1-3`. The table gives the pass rate of each arm, Δ, and how often the expected trigger that fired least fired. A rate has one decimal, and only a rate of 0 or 1 prints as `0.0%` or `100.0%`. The mean, pass@k, and pass^k stay in the report.
 
 ## Scheduling
 

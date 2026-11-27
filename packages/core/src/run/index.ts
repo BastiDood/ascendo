@@ -39,7 +39,13 @@ export interface RunOptions {
 	readonly force: boolean;
 	/** Finished runs stay in the cache and in the report. */
 	readonly signal: AbortSignal;
-	readonly onRun: (run: RunRecord) => void;
+	readonly onRun: (run: RunRecord, progress: Progress) => void;
+}
+
+/** How many of the planned runs have finished, this one included. */
+export interface Progress {
+	readonly finished: number;
+	readonly total: number;
 }
 
 export async function runSuite({
@@ -101,10 +107,11 @@ export async function runSuite({
 		runs: settings.runs,
 		ablation: settings.ablation,
 	});
+	let finished = 0;
 	const runs = await Promise.all(
 		attempts.map(async job => {
 			const run = await attemptOrInterrupt(invocation, job, stop);
-			onRun(run);
+			onRun(run, { finished: ++finished, total: attempts.length });
 			return run;
 		}),
 	);
@@ -150,7 +157,7 @@ async function attemptOrInterrupt(
 	}
 }
 
-export type { Report, RunRecord } from './report.ts';
+export type { FinishedRun, Report, RunRecord } from './report.ts';
 export type { ArmSummary, CaseSummary } from './score/index.ts';
 export { credentialsFrom, MissingCredentialsError, type Credentials } from './credentials.ts';
 export { severityOf, type CaseClass } from './score/index.ts';
