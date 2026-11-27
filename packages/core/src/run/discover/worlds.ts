@@ -7,7 +7,7 @@ import { AscendoError } from '#errors.ts';
 import type { Rows, SchemaModule, WorldExport } from './parse.ts';
 
 export interface WorldReference {
-	/** The task or conversation whose world names the reference. */
+	/** The case or conversation whose world names the reference. */
 	readonly owner: string;
 	readonly server: string;
 	readonly kind: 'server' | 'tool' | 'table';

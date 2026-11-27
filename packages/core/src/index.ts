@@ -54,9 +54,9 @@ export {
 	type ArmSummary,
 	type Credentials,
 	type Report,
-	type TaskClass,
+	type CaseClass,
 	type RunOptions,
 	type RunRecord,
-	type TaskSummary,
+	type CaseSummary,
 } from '#run/index.ts';
 export { sync, type SyncOptions } from '#sync/sync.ts';

@@ -12,6 +12,7 @@ import { toPosix } from '#posix.ts';
 import { assertSuiteDirectory } from '#suite/directory.ts';
 import { groupServerFiles, type ServerFiles } from '#suite/servers.ts';
 
+import { groupCaseFiles, type GraderFile, type CaseFiles } from './cases.ts';
 import {
 	continuedTurn,
 	groupConversationFiles,
@@ -35,17 +36,16 @@ import {
 	type ToolExport,
 	type WorldExport,
 } from './parse.ts';
-import { groupTaskFiles, type GraderFile, type TaskFiles } from './tasks.ts';
 import { resolveWorld, type ServerStart } from './worlds.ts';
 
 const SERVER_FILES = ['servers/*/*.ts', 'servers/*/+schema.sql'];
 
-const TASK_FILES = [
-	'tasks/*/+prompt.md',
-	'tasks/*/+world.ts',
-	'tasks/*/+workspace',
-	'tasks/*/+graders/*.ts',
-	'tasks/*/+graders/*.md',
+const CASE_FILES = [
+	'cases/*/+prompt.md',
+	'cases/*/+world.ts',
+	'cases/*/+workspace',
+	'cases/*/+graders/*.ts',
+	'cases/*/+graders/*.md',
 ];
 
 const CONVERSATION_FILES = [
@@ -54,14 +54,14 @@ const CONVERSATION_FILES = [
 	'conversations/*/+workspace',
 ];
 
-/** A continued task starts from what its turn left, so a start of its own would be ignored. */
-export class TaskStartStateError extends AscendoError {
-	override readonly name = 'TaskStartStateError';
-	readonly task: string;
+/** A continued case starts from what its turn left, so a start of its own would be ignored. */
+export class CaseStartStateError extends AscendoError {
+	override readonly name = 'CaseStartStateError';
+	readonly case: string;
 
-	constructor(task: string) {
-		super(`Task ${task} continues a turn, so it cannot have a +world.ts or a +workspace/.`);
-		this.task = task;
+	constructor(evalCase: string) {
+		super(`Case ${evalCase} continues a turn, so it cannot have a +world.ts or a +workspace/.`);
+		this.case = evalCase;
 	}
 }
 
@@ -104,7 +104,7 @@ export interface Turn {
 	readonly parent?: Turn;
 }
 
-export interface Task {
+export interface Case {
 	readonly id: string;
 	readonly directory: string;
 	readonly prompt: string;
@@ -122,18 +122,18 @@ export interface Task {
 export async function discoverSuite(suite: string) {
 	await assertSuiteDirectory(suite);
 
-	const [serverPaths, taskPaths, conversationPaths, { default: config }] = await Promise.all([
+	const [serverPaths, casePaths, conversationPaths, { default: config }] = await Promise.all([
 		globSuite(suite, SERVER_FILES),
-		globSuite(suite, TASK_FILES),
+		globSuite(suite, CASE_FILES),
 		globSuite(suite, CONVERSATION_FILES),
 		importModule(suite, '+config.ts', ConfigModule),
 	]);
 
-	const [servers, tasks, conversations] = await Promise.all([
+	const [servers, cases, conversations] = await Promise.all([
 		Promise.all(
 			groupServerFiles(serverPaths).map(async files => await loadServer(suite, files)),
 		),
-		Promise.all(groupTaskFiles(taskPaths).map(async files => await loadTask(suite, files))),
+		Promise.all(groupCaseFiles(casePaths).map(async files => await loadCase(suite, files))),
 		Promise.all(
 			groupConversationFiles(conversationPaths).map(
 				async files => await loadConversation(suite, files),
@@ -147,7 +147,7 @@ export async function discoverSuite(suite: string) {
 		),
 	);
 
-	return { config, tasks: tasks.map(task => linkTask(task, servers, turns)) };
+	return { config, cases: cases.map(evalCase => linkCase(evalCase, servers, turns)) };
 }
 export type {
 	ConfigExport,
@@ -186,9 +186,9 @@ async function loadSchema(suite: string, file: string | undefined) {
 	return typeof file === 'undefined' ? empty : await importModule(suite, file, SchemaModule);
 }
 
-async function loadTask(
+async function loadCase(
 	suite: string,
-	{ id, prompt, world, workspace, graders, judges }: TaskFiles,
+	{ id, prompt, world, workspace, graders, judges }: CaseFiles,
 ) {
 	const [loadedPrompt, loadedWorld, loadedGraders, loadedJudges] = await Promise.all([
 		loadMarkdown(suite, prompt, PromptFrontMatter),
@@ -207,11 +207,11 @@ async function loadTask(
 		body,
 	} = loadedPrompt;
 	const hasStartState = typeof world !== 'undefined' || typeof workspace !== 'undefined';
-	if (typeof after !== 'undefined' && hasStartState) throw new TaskStartStateError(id);
+	if (typeof after !== 'undefined' && hasStartState) throw new CaseStartStateError(id);
 
 	return {
 		id,
-		directory: join(suite, 'tasks', id),
+		directory: join(suite, 'cases', id),
 		prompt: body,
 		overrides,
 		triggers,
@@ -223,7 +223,7 @@ async function loadTask(
 	};
 }
 
-type LoadedTask = Awaited<ReturnType<typeof loadTask>>;
+type LoadedCase = Awaited<ReturnType<typeof loadCase>>;
 
 async function loadConversation(suite: string, { id, world, workspace, turns }: ConversationFiles) {
 	const [loadedWorld, loadedTurns] = await Promise.all([
@@ -275,18 +275,18 @@ function linkConversation(
 	});
 }
 
-function linkTask(
-	{ after, world, workspace, ...task }: LoadedTask,
+function linkCase(
+	{ after, world, workspace, ...evalCase }: LoadedCase,
 	servers: readonly Server[],
 	turns: ReadonlyMap<string, Turn>,
 ) {
-	const linked: Writable<Task> = {
-		...task,
-		world: resolveWorld(`Task ${task.id}`, world, servers),
+	const linked: Writable<Case> = {
+		...evalCase,
+		world: resolveWorld(`Case ${evalCase.id}`, world, servers),
 	};
 	if (typeof workspace !== 'undefined') linked.workspace = workspace;
 	if (typeof after !== 'undefined') {
-		linked.continues = continuedTurn(`Task ${task.id}`, turns, after);
+		linked.continues = continuedTurn(`Case ${evalCase.id}`, turns, after);
 	}
 
 	return linked;

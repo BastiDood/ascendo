@@ -12,7 +12,7 @@ import {
 	type ArmSummary,
 	type Report,
 	type RunRecord,
-	type TaskSummary,
+	type CaseSummary,
 } from '@ascendo/core';
 import { boolean, command, run, string, type BroCliEvent } from '@drizzle-team/brocli';
 
@@ -39,7 +39,7 @@ const syncCommand = command({
 
 const runCommand = command({
 	name: 'run',
-	desc: 'Run each task of the suite against the plugin, reusing every unchanged run of earlier invocations.',
+	desc: 'Run each case of the suite against the plugin, reusing every unchanged run of earlier invocations.',
 	options: {
 		suite: string()
 			.desc('Suite directory, relative to the current directory.')
@@ -110,7 +110,7 @@ function printError(event: BroCliEvent) {
 }
 
 function printRun(record: RunRecord) {
-	const label = `${record.task} ${record.arm} #${record.attempt}`;
+	const label = `${record.case} ${record.arm} #${record.attempt}`;
 	if (record.status === 'interrupted') {
 		stdout.write(`${label}: interrupted\n`);
 		return;
@@ -129,14 +129,16 @@ function printRun(record: RunRecord) {
 	}
 }
 
-function printReport({ tasks, summary, ablation, cost }: Report) {
-	const ordered = tasks.toSorted(compareTasks);
-	for (const task of ordered) {
+function printReport({ cases, summary, ablation, cost }: Report) {
+	const ordered = cases.toSorted(compareCases);
+	for (const evalCase of ordered) {
 		const label =
-			typeof task.ablation === 'undefined' ? task.id : `${task.id} [${task.ablation.class}]`;
-		printArm(label, task.plugin.summary);
+			typeof evalCase.ablation === 'undefined'
+				? evalCase.id
+				: `${evalCase.id} [${evalCase.ablation.class}]`;
+		printArm(label, evalCase.plugin.summary);
 
-		const { runs, expected, unexpected } = task.triggers;
+		const { runs, expected, unexpected } = evalCase.triggers;
 		for (const { name, fired } of expected) {
 			stdout.write(`  expected ${name}: ${fired}/${runs}\n`);
 		}
@@ -144,14 +146,14 @@ function printReport({ tasks, summary, ablation, cost }: Report) {
 			stdout.write(`  unexpected ${name}: ${fired}/${runs}\n`);
 		}
 
-		if (typeof task.ablation !== 'undefined') {
-			printArm(`${task.id} baseline`, task.ablation.baseline.summary);
+		if (typeof evalCase.ablation !== 'undefined') {
+			printArm(`${evalCase.id} baseline`, evalCase.ablation.baseline.summary);
 		}
 	}
 
 	const { agentUsd, judgeUsd, recordingUsd } = cost;
 	const costs = `$${agentUsd.toFixed(4)} agent, $${judgeUsd.toFixed(4)} judges, $${recordingUsd.toFixed(4)} recordings`;
-	stdout.write(`suite: ${meanOf(summary)} over ${summary.tasks} tasks, ${costs}\n`);
+	stdout.write(`suite: ${meanOf(summary)} over ${summary.cases} cases, ${costs}\n`);
 	printRates(summary);
 	printExcluded('suite', summary.excluded);
 
@@ -164,7 +166,7 @@ function printReport({ tasks, summary, ablation, cost }: Report) {
 }
 
 /** The most severe class first; a suite without a baseline has no classes and keeps its order. */
-function compareTasks({ ablation: a }: TaskSummary, { ablation: b }: TaskSummary) {
+function compareCases({ ablation: a }: CaseSummary, { ablation: b }: CaseSummary) {
 	return typeof a === 'undefined' || typeof b === 'undefined'
 		? 0
 		: severityOf(a.class) - severityOf(b.class);

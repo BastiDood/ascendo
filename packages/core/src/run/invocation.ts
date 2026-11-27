@@ -1,5 +1,5 @@
 import type { ToolListing } from './agent/index.ts';
-import type { Server, Task, Turn } from './discover/index.ts';
+import type { Server, Case, Turn } from './discover/index.ts';
 import type { Recording } from './history/index.ts';
 import type { Memo } from './memo.ts';
 import type { TurnJob } from './plan/index.ts';
@@ -30,9 +30,9 @@ export interface Invocation {
 	readonly templates: Memo<Server, Promise<Uint8Array>>;
 	/** `tools/list` of the fake server, which converts every schema to JSON Schema. */
 	readonly listings: Memo<Server, ToolListing>;
-	/** `+world.ts` and `+workspace/`, by the directory of the task or the conversation. */
+	/** `+world.ts` and `+workspace/`, by the directory of the case or the conversation. */
 	readonly startDigests: Memo<string, Promise<string>>;
-	readonly graderDigests: Memo<Task, Promise<string>>;
-	/** Several tasks can continue one turn, which still records once per arm. */
+	readonly graderDigests: Memo<Case, Promise<string>>;
+	/** Several cases can continue one turn, which still records once per arm. */
 	readonly recordings: Memo<TurnJob<Turn>, Promise<Recording>>;
 }

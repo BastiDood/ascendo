@@ -18,7 +18,7 @@ interface GroupedFile extends EntryFile {
 const ENTRY_FILE = /^[^\/]+\/(?<id>[^\/]+)\/(?<role>[^\/]+)(?:\/(?<name>.+))?$/v;
 
 /**
- * The paths must be POSIX and relative to the suite, because the ID of a task or a conversation is
+ * The paths must be POSIX and relative to the suite, because the ID of a case or a conversation is
  * the second segment. A path outside `<kind>/<id>/<role>` belongs to no entry.
  */
 export function groupEntries(paths: readonly string[]) {

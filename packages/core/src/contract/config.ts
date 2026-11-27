@@ -23,9 +23,9 @@ export interface Models {
 /** The default export of `evals/+config.ts`. */
 export interface Config {
 	readonly models: Models;
-	/** Runs per task. Defaults to 3. */
+	/** Runs per case. Defaults to 3. */
 	readonly runs?: number;
-	/** Also runs each task without the plugin, as a baseline. Defaults to false. */
+	/** Also runs each case without the plugin, as a baseline. Defaults to false. */
 	readonly ablation?: boolean;
 	/** The most sessions that run at the same time: agent sessions, judge votes, and turn recordings together. Defaults to 1. */
 	readonly concurrency?: number;

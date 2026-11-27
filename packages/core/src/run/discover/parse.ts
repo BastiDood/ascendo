@@ -96,7 +96,7 @@ const TURN_REFERENCE = /^[^\/]+\/[^\/]+$/v;
 const TurnReference = z.string().regex(TURN_REFERENCE, 'Expected <conversation>/<turn>.');
 
 export const PromptFrontMatter = SessionOverrides.extend({
-	// A task without triggers expects none, so every run counts.
+	// A case without triggers expects none, so every run counts.
 	triggers: z.array(Trigger).default([]),
 	after: TurnReference.exactOptional(),
 });

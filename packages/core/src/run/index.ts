@@ -4,7 +4,7 @@ import { listTools } from './agent/index.ts';
 import { runAttempt } from './attempt.ts';
 import type { Credentials } from './credentials.ts';
 import { digestPaths, digestWithImports, harnessVersion, ImportRecorder } from './digest/index.ts';
-import { discoverSuite, type Task } from './discover/index.ts';
+import { discoverSuite, type Case } from './discover/index.ts';
 import type { Invocation } from './invocation.ts';
 import { Ledger } from './ledger.ts';
 import { Memo } from './memo.ts';
@@ -51,7 +51,7 @@ export async function runSuite({
 	signal,
 	onRun,
 }: RunOptions) {
-	const { config: suiteConfig, tasks, modules } = await discoverWithImports(suite);
+	const { config: suiteConfig, cases, modules } = await discoverWithImports(suite);
 	const settings = resolveSettings(suiteConfig);
 
 	const [harness, pluginDigest, servers] = await Promise.all([
@@ -97,7 +97,7 @@ export async function runSuite({
 	};
 
 	const attempts = planJobs({
-		tasks,
+		cases,
 		runs: settings.runs,
 		ablation: settings.ablation,
 	});
@@ -114,7 +114,7 @@ export async function runSuite({
 		suite: basename(suite),
 		started,
 		settings,
-		tasks,
+		cases,
 		runs,
 		stopped,
 		cost: invocation.sandbox.ledger.totals,
@@ -136,7 +136,7 @@ async function discoverWithImports(suite: string) {
 /** The other attempts still report, so one failure costs only its own run. */
 async function attemptOrInterrupt(
 	invocation: Invocation,
-	job: AttemptJob<Task>,
+	job: AttemptJob<Case>,
 	stop: AbortController,
 ) {
 	try {
@@ -145,12 +145,12 @@ async function attemptOrInterrupt(
 		// Every other attempt fails with the stop that the first failure caused.
 		if (!invocation.signal.aborted) stop.abort(error);
 
-		const { task, arm, attempt } = job;
-		return { task: task.id, arm, attempt, status: 'interrupted' } satisfies InterruptedRun;
+		const { case: evalCase, arm, attempt } = job;
+		return { case: evalCase.id, arm, attempt, status: 'interrupted' } satisfies InterruptedRun;
 	}
 }
 
 export type { Report, RunRecord } from './report.ts';
-export type { ArmSummary, TaskSummary } from './score/index.ts';
+export type { ArmSummary, CaseSummary } from './score/index.ts';
 export { credentialsFrom, MissingCredentialsError, type Credentials } from './credentials.ts';
-export { severityOf, type TaskClass } from './score/index.ts';
+export { severityOf, type CaseClass } from './score/index.ts';

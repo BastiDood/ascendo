@@ -47,7 +47,7 @@ function arm(passes: number, runs: number) {
 }
 
 describe(severityOf, () => {
-	test('a regression sorts before a decisive task', () => {
+	test('a regression sorts before a decisive case', () => {
 		expect.assertions(1);
 
 		expect(severityOf('REGRESSION')).toBeLessThan(severityOf('DECISIVE'));

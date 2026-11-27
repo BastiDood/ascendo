@@ -3,9 +3,9 @@ import type { Writable } from 'type-fest';
 import { compareCodeUnits } from '#order.ts';
 import type { Arm } from '#run/arm.ts';
 
-import { classify, type TaskClass } from './classify.ts';
+import { classify, type CaseClass } from './classify.ts';
 
-export { severityOf, type TaskClass } from './classify.ts';
+export { severityOf, type CaseClass } from './classify.ts';
 
 export interface GraderOutcome {
 	readonly id: string;
@@ -43,11 +43,11 @@ export interface Summary {
 }
 
 export interface SuiteSummary {
-	/** The tasks with at least one usable run, which the aggregates count. */
-	readonly tasks: number;
-	/** The tasks without a usable run, which would otherwise count as a 0 that no run produced. */
+	/** The cases with at least one usable run, which the aggregates count. */
+	readonly cases: number;
+	/** The cases without a usable run, which would otherwise count as a 0 that no run produced. */
 	readonly excluded: readonly string[];
-	/** Absent when no task has a usable run. */
+	/** Absent when no case has a usable run. */
 	readonly mean?: number;
 	readonly passAtK: readonly number[];
 	readonly passHatK: readonly number[];
@@ -80,21 +80,21 @@ export interface TriggerReading {
 
 export interface Ablation {
 	readonly baseline: ArmResult;
-	readonly class: TaskClass;
+	readonly class: CaseClass;
 }
 
-export interface TaskSummary {
+export interface CaseSummary {
 	readonly id: string;
 	readonly plugin: ArmResult;
 	readonly triggers: TriggerReading;
 	readonly ablation?: Ablation;
 }
 
-export interface AblatedTaskSummary extends TaskSummary {
+export interface AblatedCaseSummary extends CaseSummary {
 	readonly ablation: Ablation;
 }
 
-export type ClassCounts = Readonly<Record<TaskClass, number>>;
+export type ClassCounts = Readonly<Record<CaseClass, number>>;
 
 export interface SuiteAblation {
 	readonly baseline: SuiteSummary;
@@ -102,7 +102,7 @@ export interface SuiteAblation {
 }
 
 export interface ScoredRun {
-	readonly task: string;
+	readonly case: string;
 	readonly arm: Arm;
 	/** A run counts only when it completed without session errors and fired every expected trigger. */
 	readonly usable: boolean;
@@ -112,20 +112,20 @@ export interface ScoredRun {
 	readonly triggers: readonly string[];
 }
 
-export interface TaskInput {
+export interface CaseInput {
 	readonly id: string;
 	/** The skills and agents of the plugin that every counted run must fire. */
 	readonly triggers: readonly string[];
 }
 
-export function summarizeTasks(tasks: readonly TaskInput[], runs: readonly ScoredRun[]) {
-	return tasks.map(({ id, triggers }) => {
+export function summarizeCases(cases: readonly CaseInput[], runs: readonly ScoredRun[]) {
+	return cases.map(({ id, triggers }) => {
 		const plugin = runsOf(runs, id, 'plugin');
 		return {
 			id,
 			plugin: summarizeRuns(plugin),
 			triggers: readTriggers(plugin, triggers),
-		} satisfies TaskSummary;
+		} satisfies CaseSummary;
 	});
 }
 
@@ -148,12 +148,12 @@ function readTriggers(runs: readonly ScoredRun[], expected: readonly string[]) {
 	} satisfies TriggerReading;
 }
 
-/** Classifies each task against its baseline runs, and summarizes the baseline of the suite. */
-export function ablate(tasks: readonly TaskSummary[], runs: readonly ScoredRun[]) {
-	const ablated = tasks.map(({ id, plugin, triggers }) => {
+/** Classifies each case against its baseline runs, and summarizes the baseline of the suite. */
+export function ablate(cases: readonly CaseSummary[], runs: readonly ScoredRun[]) {
+	const ablated = cases.map(({ id, plugin, triggers }) => {
 		const baseline = summarizeRuns(runsOf(runs, id, 'baseline'));
 		const ablation = { baseline, class: classify(plugin.summary, baseline.summary) };
-		return { id, plugin, triggers, ablation } satisfies AblatedTaskSummary;
+		return { id, plugin, triggers, ablation } satisfies AblatedCaseSummary;
 	});
 
 	const suite = {
@@ -163,7 +163,7 @@ export function ablate(tasks: readonly TaskSummary[], runs: readonly ScoredRun[]
 		classes: countClasses(ablated.map(({ ablation }) => ablation.class)),
 	} satisfies SuiteAblation;
 
-	return { tasks: ablated, suite };
+	return { cases: ablated, suite };
 }
 
 function summarizeRuns(runs: readonly ScoredRun[]) {
@@ -205,7 +205,7 @@ export function summarize(scores: readonly number[]) {
 }
 
 function runsOf(runs: readonly ScoredRun[], id: string, arm: Arm) {
-	return runs.filter(run => run.task === id && run.arm === arm);
+	return runs.filter(run => run.case === id && run.arm === arm);
 }
 
 export interface SuiteArm {
@@ -213,9 +213,9 @@ export interface SuiteArm {
 	readonly summary: Summary;
 }
 
-/** Each task counts equally, whatever its number of runs. */
+/** Each case counts equally, whatever its number of runs. */
 export function summarizeSuite(arms: readonly SuiteArm[]) {
-	const tasks: Summary[] = [];
+	const cases: Summary[] = [];
 	const means: number[] = [];
 	const excluded: string[] = [];
 	for (const { id, summary } of arms) {
@@ -223,29 +223,29 @@ export function summarizeSuite(arms: readonly SuiteArm[]) {
 		if (typeof mean === 'undefined') {
 			excluded.push(id);
 		} else {
-			tasks.push(summary);
+			cases.push(summary);
 			means.push(mean);
 		}
 	}
 
-	const depth = tasks.length === 0 ? 0 : Math.min(...tasks.map(({ runs }) => runs));
+	const depth = cases.length === 0 ? 0 : Math.min(...cases.map(({ runs }) => runs));
 	const suite: Writable<SuiteSummary> = {
-		tasks: tasks.length,
+		cases: cases.length,
 		excluded,
-		passAtK: ratesUpTo(tasks, depth, passAtK),
-		passHatK: ratesUpTo(tasks, depth, passHatK),
+		passAtK: ratesUpTo(cases, depth, passAtK),
+		passHatK: ratesUpTo(cases, depth, passHatK),
 	};
 	if (means.length > 0) suite.mean = sumOf(means) / means.length;
 	return suite;
 }
 
-/** The mean rate over the tasks for each k up to `depth`, the fewest runs of any task, so that `tasks` is never empty. */
-function ratesUpTo(tasks: readonly Summary[], depth: number, rate: typeof passAtK) {
+/** The mean rate over the cases for each k up to `depth`, the fewest runs of any case, so that `cases` is never empty. */
+function ratesUpTo(cases: readonly Summary[], depth: number, rate: typeof passAtK) {
 	return Array.from(
 		{ length: depth },
 		(_, index) =>
-			sumOf(tasks.map(({ runs, passes }) => rate({ runs, passes, k: index + 1 }))) /
-			tasks.length,
+			sumOf(cases.map(({ runs, passes }) => rate({ runs, passes, k: index + 1 }))) /
+			cases.length,
 	);
 }
 
@@ -272,7 +272,7 @@ function passHatK({ runs, passes, k }: PassSample) {
 }
 
 /** Counts each class, from the most severe to the least severe. */
-function countClasses(classes: readonly TaskClass[]) {
+function countClasses(classes: readonly CaseClass[]) {
 	const counts = {
 		REGRESSION: 0,
 		FLAKY: 0,
@@ -281,7 +281,7 @@ function countClasses(classes: readonly TaskClass[]) {
 		IMPROVEMENT: 0,
 		DECISIVE: 0,
 	} satisfies ClassCounts;
-	for (const taskClass of classes) ++counts[taskClass];
+	for (const caseClass of classes) ++counts[caseClass];
 	return counts;
 }
 

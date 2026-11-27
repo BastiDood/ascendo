@@ -6,15 +6,15 @@ export interface PlannedTurn {
 	readonly parent?: this;
 }
 
-export interface PlannedTask {
+export interface PlannedCase {
 	readonly judges: { readonly length: number };
 	readonly continues?: PlannedTurn;
 }
 
-export type TurnOf<Task extends PlannedTask> = NonNullable<Task['continues']>;
+export type TurnOf<Case extends PlannedCase> = NonNullable<Case['continues']>;
 
-export interface JobPlan<Task> {
-	readonly tasks: readonly Task[];
+export interface JobPlan<Case> {
+	readonly cases: readonly Case[];
 	readonly runs: number;
 	readonly ablation: boolean;
 }
@@ -28,11 +28,11 @@ export interface TurnJob<Turn> {
 	readonly priority: number;
 }
 
-export interface AttemptJob<Task extends PlannedTask> {
-	readonly task: Task;
+export interface AttemptJob<Case extends PlannedCase> {
+	readonly case: Case;
 	readonly arm: Arm;
 	readonly attempt: number;
-	readonly turn?: TurnJob<TurnOf<Task>>;
+	readonly turn?: TurnJob<TurnOf<Case>>;
 	readonly priority: number;
 	/** A vote waits for the session of its attempt, so it sits one level deeper. */
 	readonly votePriority: number;
@@ -50,30 +50,30 @@ const CHAIN = 1000;
  * Sessions on the longest chain start first, and the deeper session wins a tie, so that a deep
  * conversation does not finish last.
  */
-export function planJobs<Task extends PlannedTask>({ tasks, runs, ablation }: JobPlan<Task>) {
+export function planJobs<Case extends PlannedCase>({ cases, runs, ablation }: JobPlan<Case>) {
 	const arms: readonly Arm[] = ablation ? ['plugin', 'baseline'] : ['plugin'];
 	return arms.flatMap(arm => {
-		const plan: ArmPlan<TurnOf<Task>> = {
+		const plan: ArmPlan<TurnOf<Case>> = {
 			arm,
-			jobs: new Map<TurnOf<Task>, Writable<TurnJob<TurnOf<Task>>>>(),
+			jobs: new Map<TurnOf<Case>, Writable<TurnJob<TurnOf<Case>>>>(),
 		};
-		return tasks.flatMap(task => attemptsOf(plan, task, runs));
+		return cases.flatMap(evalCase => attemptsOf(plan, evalCase, runs));
 	});
 }
 
-function attemptsOf<Task extends PlannedTask>(
-	plan: ArmPlan<TurnOf<Task>>,
-	task: Task,
+function attemptsOf<Case extends PlannedCase>(
+	plan: ArmPlan<TurnOf<Case>>,
+	evalCase: Case,
 	runs: number,
 ) {
-	const judged = Number(task.judges.length > 0);
-	const turn = continuedJob(plan, task, judged);
+	const judged = Number(evalCase.judges.length > 0);
+	const turn = continuedJob(plan, evalCase, judged);
 	const depth = typeof turn === 'undefined' ? 1 : turn.depth + 1;
 	const chain = depth + judged;
 
 	return Array.from({ length: runs }, (_, index) => {
-		const job: Writable<AttemptJob<Task>> = {
-			task,
+		const job: Writable<AttemptJob<Case>> = {
+			case: evalCase,
 			arm: plan.arm,
 			attempt: index + 1,
 			priority: priorityOf(chain, depth),
@@ -84,9 +84,9 @@ function attemptsOf<Task extends PlannedTask>(
 	});
 }
 
-function continuedJob<Task extends PlannedTask>(
-	plan: ArmPlan<TurnOf<Task>>,
-	{ continues }: Task,
+function continuedJob<Case extends PlannedCase>(
+	plan: ArmPlan<TurnOf<Case>>,
+	{ continues }: Case,
 	judged: number,
 ) {
 	if (typeof continues === 'undefined') return;
@@ -96,7 +96,7 @@ function continuedJob<Task extends PlannedTask>(
 	return job;
 }
 
-/** Every turn before a task lies on the task's chain. */
+/** Every turn before a case lies on the case's chain. */
 function raise<Turn extends PlannedTurn>(plan: ArmPlan<Turn>, turn: Turn, chain: number) {
 	let current = turn;
 	while (true) {
@@ -109,7 +109,7 @@ function raise<Turn extends PlannedTurn>(plan: ArmPlan<Turn>, turn: Turn, chain:
 	}
 }
 
-/** One job per turn and arm, however many tasks continue the turn. */
+/** One job per turn and arm, however many cases continue the turn. */
 function jobOf<Turn extends PlannedTurn>(plan: ArmPlan<Turn>, turn: Turn): Writable<TurnJob<Turn>> {
 	const known = plan.jobs.get(turn);
 	if (typeof known !== 'undefined') return known;

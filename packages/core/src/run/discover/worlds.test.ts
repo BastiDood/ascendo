@@ -14,7 +14,7 @@ describe(resolveWorld, () => {
 		expect.assertions(3);
 
 		const [trackerStart, mailStart] = resolveWorld(
-			'Task a',
+			'Case a',
 			{ tracker: { rows: { issues: [{ id: 1, title: 'Crash' }] } } },
 			[tracker, mail],
 		);
@@ -29,14 +29,14 @@ describe(resolveWorld, () => {
 	test('rejects an unknown server, tool, or table', () => {
 		expect.assertions(3);
 
-		expect(() => resolveWorld('Task a', { calendar: {} }, [tracker])).toThrow(
+		expect(() => resolveWorld('Case a', { calendar: {} }, [tracker])).toThrow(
 			WorldReferenceError,
 		);
 		expect(() =>
-			resolveWorld('Task a', { tracker: { faults: { delete_issue: [] } } }, [tracker]),
+			resolveWorld('Case a', { tracker: { faults: { delete_issue: [] } } }, [tracker]),
 		).toThrow(WorldReferenceError);
 		expect(() =>
-			resolveWorld('Task a', { tracker: { rows: { labels: [] } } }, [tracker]),
+			resolveWorld('Case a', { tracker: { rows: { labels: [] } } }, [tracker]),
 		).toThrow(WorldReferenceError);
 	});
 
@@ -44,7 +44,7 @@ describe(resolveWorld, () => {
 		expect.assertions(1);
 
 		expect(() =>
-			resolveWorld('Task a', { tracker: { rows: { search: [{ id: 1 }] } } }, [tracker]),
-		).toThrow(new ViewRowsError({ owner: 'Task a', server: 'tracker', view: 'search' }));
+			resolveWorld('Case a', { tracker: { rows: { search: [{ id: 1 }] } } }, [tracker]),
+		).toThrow(new ViewRowsError({ owner: 'Case a', server: 'tracker', view: 'search' }));
 	});
 });

@@ -11,18 +11,18 @@ import type { CostTotals } from './ledger.ts';
 import {
 	ablate,
 	summarizeSuite,
-	summarizeTasks,
+	summarizeCases,
 	type GraderOutcome,
 	type SuiteAblation,
 	type SuiteSummary,
-	type TaskInput,
-	type TaskSummary,
+	type CaseInput,
+	type CaseSummary,
 } from './score/index.ts';
 import type { SessionDescription } from './session.ts';
 import type { Settings } from './settings.ts';
 import type { Stop } from './stop.ts';
 
-const REPORT_VERSION = 4;
+const REPORT_VERSION = 5;
 
 /**
  * The next invocation repeats only what the stop cut off: the session when it had not finished, or
@@ -58,7 +58,7 @@ export interface Report {
 	readonly settings: Settings;
 	readonly stopped?: Stop;
 	readonly runs: readonly RunRecord[];
-	readonly tasks: readonly TaskSummary[];
+	readonly cases: readonly CaseSummary[];
 	readonly summary: SuiteSummary;
 	readonly ablation?: SuiteAblation;
 	/** Every session that this invocation ran, also the ones of stopped runs and failed votes. */
@@ -69,17 +69,17 @@ export interface ReportInput {
 	readonly suite: string;
 	readonly started: string;
 	readonly settings: Settings;
-	readonly tasks: readonly TaskInput[];
+	readonly cases: readonly CaseInput[];
 	readonly runs: readonly RunRecord[];
 	readonly stopped: Stop | undefined;
 	readonly cost: CostTotals;
 }
 
-export function buildReport({ suite, started, settings, tasks, runs, stopped, cost }: ReportInput) {
-	// The runs come in plan order, arm by arm, and the report groups them by task.
-	const sorted = tasks.flatMap(({ id }) => runs.filter(({ task }) => task === id));
+export function buildReport({ suite, started, settings, cases, runs, stopped, cost }: ReportInput) {
+	// The runs come in plan order, arm by arm, and the report groups them by case.
+	const sorted = cases.flatMap(({ id }) => runs.filter(({ case: evalCase }) => evalCase === id));
 	const finished = sorted.filter(run => run.status !== 'interrupted');
-	const summaries = summarizeTasks(tasks, finished);
+	const summaries = summarizeCases(cases, finished);
 
 	const report: Writable<Report> = {
 		version: REPORT_VERSION,
@@ -87,7 +87,7 @@ export function buildReport({ suite, started, settings, tasks, runs, stopped, co
 		started,
 		settings,
 		runs: sorted,
-		tasks: summaries,
+		cases: summaries,
 		summary: summarizeSuite(
 			summaries.map(({ id, plugin }) => ({ id, summary: plugin.summary })),
 		),
@@ -96,8 +96,8 @@ export function buildReport({ suite, started, settings, tasks, runs, stopped, co
 
 	if (typeof stopped !== 'undefined') report.stopped = stopped;
 	if (settings.ablation) {
-		const { tasks: ablated, suite: baseline } = ablate(summaries, finished);
-		report.tasks = ablated;
+		const { cases: ablated, suite: baseline } = ablate(summaries, finished);
+		report.cases = ablated;
 		report.ablation = baseline;
 	}
 

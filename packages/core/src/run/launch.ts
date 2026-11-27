@@ -36,7 +36,7 @@ export interface RecordingStart {
 
 export type Start = WorldStart | RecordingStart;
 
-/** A task or a conversation, whose world and workspace start a job that continues no turn. */
+/** A case or a conversation, whose world and workspace start a job that continues no turn. */
 export interface StartOrigin {
 	readonly directory: string;
 	readonly world: readonly ServerStart<Server>[];

@@ -1,4 +1,4 @@
-export type TaskClass =
+export type CaseClass =
 	| 'REGRESSION'
 	| 'FLAKY'
 	| 'INCONCLUSIVE'
@@ -13,7 +13,7 @@ export interface ArmOutcome {
 }
 
 /** Compares the pass rate with the plugin (`p`) against the pass rate without it (`q`). */
-export function classify(plugin: ArmOutcome, baseline: ArmOutcome): TaskClass {
+export function classify(plugin: ArmOutcome, baseline: ArmOutcome): CaseClass {
 	if (plugin.runs === 0 || baseline.runs === 0) return 'INCONCLUSIVE';
 
 	const p = plugin.passes / plugin.runs;
@@ -30,9 +30,9 @@ export function classify(plugin: ArmOutcome, baseline: ArmOutcome): TaskClass {
 	return 'IMPROVEMENT';
 }
 
-/** The most severe class is 0, so that sorting by it puts the tasks that need work first. */
-export function severityOf(taskClass: TaskClass) {
-	switch (taskClass) {
+/** The most severe class is 0, so that sorting by it puts the cases that need work first. */
+export function severityOf(caseClass: CaseClass) {
+	switch (caseClass) {
 		case 'REGRESSION':
 			return 0;
 		case 'FLAKY':

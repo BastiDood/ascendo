@@ -12,7 +12,7 @@ export class SuiteDirectoryError extends AscendoError {
 	}
 }
 
-/** A wrong suite path must fail instead of looking like a suite without servers or tasks. */
+/** A wrong suite path must fail instead of looking like a suite without servers or cases. */
 export async function assertSuiteDirectory(suite: string) {
 	try {
 		const entry = await stat(suite);

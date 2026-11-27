@@ -5,7 +5,7 @@ import {
 	scoreRun,
 	summarize,
 	summarizeSuite,
-	summarizeTasks,
+	summarizeCases,
 	type ScoredRun,
 } from './index.ts';
 
@@ -40,7 +40,7 @@ describe('run scoring', () => {
 });
 
 describe('pass rates', () => {
-	test('summarizes the scores of all runs of a task with pass@k and pass^k for each k', () => {
+	test('summarizes the scores of all runs of a case with pass@k and pass^k for each k', () => {
 		expect.assertions(4);
 
 		const { runs, passes, mean, passAtK: atK, passHatK: hatK } = summarize([1, 0.5, 1]);
@@ -53,7 +53,7 @@ describe('pass rates', () => {
 });
 
 describe('suite summary', () => {
-	test('weighs every task equally across the mean, pass@k, and pass^k', () => {
+	test('weighs every case equally across the mean, pass@k, and pass^k', () => {
 		expect.assertions(1);
 
 		const suite = summarizeSuite([
@@ -62,7 +62,7 @@ describe('suite summary', () => {
 		]);
 
 		expect(suite).toStrictEqual({
-			tasks: 2,
+			cases: 2,
 			excluded: [],
 			mean: 0.75,
 			passAtK: [0.75, 1],
@@ -70,7 +70,7 @@ describe('suite summary', () => {
 		});
 	});
 
-	test('leaves out and names a task without a usable run', () => {
+	test('leaves out and names a case without a usable run', () => {
 		expect.assertions(1);
 
 		const suite = summarizeSuite([
@@ -79,7 +79,7 @@ describe('suite summary', () => {
 		]);
 
 		expect(suite).toStrictEqual({
-			tasks: 1,
+			cases: 1,
 			excluded: ['b'],
 			mean: 1,
 			passAtK: [1, 1],
@@ -89,15 +89,15 @@ describe('suite summary', () => {
 });
 
 describe(ablate, () => {
-	test('classifies each task against its baseline and counts the classes', () => {
+	test('classifies each case against its baseline and counts the classes', () => {
 		expect.assertions(2);
 
 		const runs = [
-			{ task: 'a', arm: 'plugin', usable: true, score: 1, graders: [], triggers: [] },
-			{ task: 'a', arm: 'baseline', usable: true, score: 0, graders: [], triggers: [] },
-			{ task: 'b', arm: 'plugin', usable: true, score: 1, graders: [], triggers: [] },
+			{ case: 'a', arm: 'plugin', usable: true, score: 1, graders: [], triggers: [] },
+			{ case: 'a', arm: 'baseline', usable: true, score: 0, graders: [], triggers: [] },
+			{ case: 'b', arm: 'plugin', usable: true, score: 1, graders: [], triggers: [] },
 		] satisfies ScoredRun[];
-		const tasks = summarizeTasks(
+		const cases = summarizeCases(
 			[
 				{ id: 'a', triggers: [] },
 				{ id: 'b', triggers: [] },
@@ -105,7 +105,7 @@ describe(ablate, () => {
 			runs,
 		);
 
-		const { tasks: ablated, suite } = ablate(tasks, runs);
+		const { cases: ablated, suite } = ablate(cases, runs);
 
 		expect(ablated.map(({ ablation }) => ablation.class)).toStrictEqual([
 			'DECISIVE',
@@ -123,14 +123,14 @@ describe(ablate, () => {
 });
 
 describe('summaries without a usable run', () => {
-	test('leave the mean out of the task and of the suite', () => {
+	test('leave the mean out of the case and of the suite', () => {
 		expect.assertions(2);
 
 		const empty = summarize([]);
 
 		expect(empty).toStrictEqual({ runs: 0, passes: 0, passAtK: [], passHatK: [] });
 		expect(summarizeSuite([{ id: 'a', summary: empty }])).toStrictEqual({
-			tasks: 0,
+			cases: 0,
 			excluded: ['a'],
 			passAtK: [],
 			passHatK: [],

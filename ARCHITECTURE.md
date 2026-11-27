@@ -1,6 +1,6 @@
 # Ascendo Architecture
 
-Ascendo runs offline evaluations of Claude Code plugins. It replaces each MCP server of the plugin with a fake server that uses a SQLite database for its state. It runs the plugin through the Claude Agent SDK, records the transcript, and grades the result. It runs every task with the plugin. With `ablation`, it also runs each task without the plugin and classifies what the plugin contributes.
+Ascendo runs offline evaluations of Claude Code plugins. It replaces each MCP server of the plugin with a fake server that uses a SQLite database for its state. It runs the plugin through the Claude Agent SDK, records the transcript, and grades the result. It runs every case with the plugin. With `ablation`, it also runs each case without the plugin and classifies what the plugin contributes.
 
 This document records the current design. Keep it current: change it when a decision changes, and remove text that is no longer true.
 
@@ -8,7 +8,7 @@ This document records the current design. Keep it current: change it when a deci
 
 - Ascendo is a library (`@ascendo/core`) and a CLI (`@ascendo/cli`, command `asc`) for developers on their local machines.
 - The CLI resolves paths relative to the current directory, parses arguments, and reads the credentials from the environment. It does nothing else. It passes the base directories and the credentials to core as explicit options. Another frontend, such as a web UI, uses the same core API.
-- Core does not assume base directories. Core owns the layout below them (for example `<root>/package.json` and `<root>/.ascendo/`) and traverses it by its conventions. Core also owns the domain defaults (runs per task, the concurrency, the grader weight, judge votes, and the fallback of mock and judge settings to run settings) and the pass threshold, which is always 1. `+config.ts` is the source of truth for the settings, and the defaults of core apply only where it leaves a setting unset. The CLI has no flags that override settings.
+- Core does not assume base directories. Core owns the layout below them (for example `<root>/package.json` and `<root>/.ascendo/`) and traverses it by its conventions. Core also owns the domain defaults (runs per case, the concurrency, the grader weight, judge votes, and the fallback of mock and judge settings to run settings) and the pass threshold, which is always 1. `+config.ts` is the source of truth for the settings, and the defaults of core apply only where it leaves a setting unset. The CLI has no flags that override settings.
 - The harness is Claude Code through the Claude Agent SDK. The design keeps the harness behind one module, so that a Codex harness can be added later.
 - Evaluations are offline. Only the fake servers are available to the agent.
 
@@ -18,24 +18,24 @@ This document records the current design. Keep it current: change it when a deci
 | ------------ | --------------------------------------------------------------------------------------------------- |
 | Server       | A fake MCP server: a Drizzle schema and one tool module per tool.                                   |
 | Tool         | One tool of a server: input schema, optional output schema, description, MCP metadata, and handler. |
-| Task         | One evaluation: a prompt, a world, a workspace, and graders.                                        |
+| Case         | One evaluation: a prompt, a world, a workspace, and graders.                                        |
 | World        | The start state of the server databases: rows and faults.                                           |
 | Workspace    | The files in the working directory of the agent at the start of a run.                              |
-| Conversation | A tree of turns. A task can continue a turn instead of starting from a world.                       |
-| Turn         | One user message of a conversation, recorded once and resumed by every task that continues it.      |
+| Conversation | A tree of turns. A case can continue a turn instead of starting from a world.                       |
+| Turn         | One user message of a conversation, recorded once and resumed by every case that continues it.      |
 | Grader       | One check on a finished run. It returns a score from 0 to 1.                                        |
 | Judge        | A grader that a model runs from a Markdown rubric.                                                  |
 | Arm          | `plugin` runs with the plugin under test; `baseline` runs without it.                               |
-| Run          | One execution of one task in one arm. A task has `runs` runs in each arm (default 3).               |
+| Run          | One execution of one case in one arm. A case has `runs` runs in each arm (default 3).               |
 | Trigger      | A skill or an agent of the plugin that fired during a run.                                          |
-| Suite        | All tasks and conversations that one command runs.                                                  |
+| Suite        | All cases and conversations that one command runs.                                                  |
 
 ## File System Conventions
 
 The file system defines the suite. The rules are:
 
 - A `+` prefix marks a file or directory that Ascendo reads or writes for a fixed role. A `+` name is never an ID.
-- Any other file stem is an ID in the context of its directory. A server directory name is the server ID. A tool file stem is the tool name. A task directory name is the task ID. A grader file stem is the grader ID. A conversation directory name is the conversation ID. A turn file stem is the turn ID.
+- Any other file stem is an ID in the context of its directory. A server directory name is the server ID. A tool file stem is the tool name. A case directory name is the case ID. A grader file stem is the grader ID. A conversation directory name is the conversation ID. A turn file stem is the turn ID.
 - A `_` prefix marks a private file or directory. Ascendo ignores it. Other files can import it.
 - The contents of `+workspace/` are data. Ascendo copies them and does not interpret them.
 - Ascendo never writes into the suite. Everything that it writes goes to `.ascendo/` (see [Results](#results)).
@@ -53,8 +53,8 @@ evals/
 │       ├── +world.ts
 │       ├── +workspace/
 │       └── <turn>.md
-└── tasks/
-    └── <task>/
+└── cases/
+    └── <case>/
         ├── +prompt.md
         ├── +world.ts
         ├── +workspace/
@@ -83,8 +83,8 @@ export default {
 } satisfies Config;
 ```
 
-- `runs` (default 3) is the number of runs of each task in each arm.
-- `ablation` (default `false`) also runs each task without the plugin. The baseline arm omits the plugin entirely, as the no-plugin baseline of `claude plugin eval` does. Both arms get the fake servers of `servers/`, so that only the components of the plugin differ. The `skills` option cannot ablate a skill that a prompt invokes by slash command, so Ascendo does not ablate by skill.
+- `runs` (default 3) is the number of runs of each case in each arm.
+- `ablation` (default `false`) also runs each case without the plugin. The baseline arm omits the plugin entirely, as the no-plugin baseline of `claude plugin eval` does. Both arms get the fake servers of `servers/`, so that only the components of the plugin differ. The `skills` option cannot ablate a skill that a prompt invokes by slash command, so Ascendo does not ablate by skill.
 - `concurrency` (default 1) is the most sessions that run at the same time: agent sessions, judge votes, and turn recordings together.
 
 The YAML front matter of `+prompt.md` and of a turn can override the run settings (`model`, `effort`, `thinking`) and the limits `maxTurns` and `maxBudgetUsd`. A judge `.md` front matter can override the judge settings for one judge.
@@ -132,12 +132,12 @@ Rules for tools:
 - A plain object is not a valid result. This prevents confusion between a content block and a row.
 - A tool module keeps no module-level mutable state. Ascendo imports each module once, and concurrent runs share it. All state of a run lives in `db`.
 
-## Tasks
+## Cases
 
 `+prompt.md` contains the first user message. Its YAML front matter contains only these keys:
 
 - The session overrides of [Configuration](#configuration).
-- `triggers`: the skills and agents of the plugin that the task expects to fire, as `<plugin>:<name>`.
+- `triggers`: the skills and agents of the plugin that the case expects to fire, as `<plugin>:<name>`.
 - `after`: a turn to continue, as `<conversation>/<turn>`.
 
 The front matter is not part of the message.
@@ -157,13 +157,13 @@ export default {
 } satisfies World;
 ```
 
-A task has one world. To test a variation, create a separate task. A world seeds only the servers that it names, and the other servers start empty. Discovery rejects a world that names an unknown server, an unknown tool, or an unknown table, and rows for a view of `+schema.ts`, because a view cannot take rows. A task with `after` starts from the state that its turn left, so it has no `+world.ts` and no `+workspace/`. The world of its conversation still supplies the faults.
+A case has one world. To test a variation, create a separate case. A world seeds only the servers that it names, and the other servers start empty. Discovery rejects a world that names an unknown server, an unknown tool, or an unknown table, and rows for a view of `+schema.ts`, because a view cannot take rows. A case with `after` starts from the state that its turn left, so it has no `+world.ts` and no `+workspace/`. The world of its conversation still supplies the faults.
 
 ## Conversations
 
 A conversation is a tree of turns. Each `<turn>.md` holds one user message. Its front matter can set `after: <turn>` to continue another turn of the same conversation, and the session overrides. `+world.ts` and `+workspace/` of the conversation are the start state of each root turn. Discovery rejects a reference to an unknown turn and a cycle.
 
-A turn is recorded once for each session key and resumed by every task that continues it. A recording in `.ascendo/cache/turns/<session-key>/` holds:
+A turn is recorded once for each session key and resumed by every case that continues it. A recording in `.ascendo/cache/turns/<session-key>/` holds:
 
 - `session.jsonl`: the session file of Claude Code. The working directory, the config directory, the plugin root, and the session ID are replaced by placeholders, so that the recording is portable.
 - `meta.json`: the Agent SDK version and the recording time.
@@ -171,7 +171,7 @@ A turn is recorded once for each session key and resumed by every task that cont
 - `databases/<server>.db`: each serialized database after the turn.
 - `raw.local.jsonl`: the raw SDK stream of the recording session, for debugging. `.ascendo/.gitignore` ignores it.
 
-`asc run` records a turn when no recording has its session key. The key of a turn covers the IDs of the conversation and the turn, its prompt, its session overrides, the recording of its parent (or `+world.ts` and `+workspace/` of the conversation), and the shared inputs of the [session key](#cache), the arm included. A changed turn records under a new key, and the prune of the next complete invocation deletes the old recording. A run of a task that continues the turn copies the recording into the config directory of the invocation under a new session ID, restores the placeholders, and resumes it with `forkSession`, so that the recording stays unchanged. Every run of the task resumes the same recorded sample of the turn. A child turn records itself the same way, as a fork of its parent. Git keeps no empty directory, so a recording without `workspace/` starts from an empty workspace. A recording that misses the database of a server, or whose `meta.json` an older layout wrote, is stale and is recorded again.
+`asc run` records a turn when no recording has its session key. The key of a turn covers the IDs of the conversation and the turn, its prompt, its session overrides, the recording of its parent (or `+world.ts` and `+workspace/` of the conversation), and the shared inputs of the [session key](#cache), the arm included. A changed turn records under a new key, and the prune of the next complete invocation deletes the old recording. A run of a case that continues the turn copies the recording into the config directory of the invocation under a new session ID, restores the placeholders, and resumes it with `forkSession`, so that the recording stays unchanged. Every run of the case resumes the same recorded sample of the turn. A child turn records itself the same way, as a fork of its parent. Git keeps no empty directory, so a recording without `workspace/` starts from an empty workspace. A recording that misses the database of a server, or whose `meta.json` an older layout wrote, is stale and is recorded again.
 
 The counters of the faults restart in each session.
 
@@ -206,7 +206,7 @@ A grader receives a `GradeContext`:
 - `workspace`: the copy of the final workspace (`root`) and the list of changed paths (`changes`). Ascendo compares content hashes from the start and the end of the run.
 - `db`: the final database of each server, with `PRAGMA query_only` on, so that an accidental write fails. A grader does not write files.
 
-A `.md` grader is a judge. The body is the rubric. The YAML front matter can set `model`, `effort`, `thinking`, `votes` (default 1), `weight`, and `required`. The model settings override the judge settings of `+config.ts`. Each vote is an Agent SDK session with only the `Read`, `Grep`, and `Glob` tools, so that the judge cannot change the evidence. Its working directory is a temporary copy of `transcript.jsonl` and the final workspace, which every judge of the run shares. The prompt contains the task prompt and the rubric. The session returns a structured verdict (`PASS` or `FAIL`) and a `rationale`. A session that ends with an error or without a valid verdict is a `JudgeError`, which stops the invocation (see [Stops](#stops)).
+A `.md` grader is a judge. The body is the rubric. The YAML front matter can set `model`, `effort`, `thinking`, `votes` (default 1), `weight`, and `required`. The model settings override the judge settings of `+config.ts`. Each vote is an Agent SDK session with only the `Read`, `Grep`, and `Glob` tools, so that the judge cannot change the evidence. Its working directory is a temporary copy of `transcript.jsonl` and the final workspace, which every judge of the run shares. The prompt contains the case prompt and the rubric. The session returns a structured verdict (`PASS` or `FAIL`) and a `rationale`. A session that ends with an error or without a valid verdict is a `JudgeError`, which stops the invocation (see [Stops](#stops)).
 
 `triggers` is not a grader. It decides whether a run counts, and graders decide whether it passes. A pass or fail rule about a trigger, such as "must never invoke X", is a grader: `skillUsed({ skill: 'X', times: 0 })`.
 
@@ -218,7 +218,7 @@ Ascendo detects the skills and agents of the plugin that fire in the plugin arm:
 - An `Agent` tool use whose `subagent_type` names the plugin.
 - A slash command that the harness expands before the model sees it. A prompt that starts with `/<plugin>:<skill>` runs the skill without a `Skill` tool use, so every session registers a `UserPromptExpansion` hook. The hook writes the expansion to `raw.jsonl` and returns nothing, so the hooks of the plugin decide as they would without it.
 
-The plugin name is the one that the `init` message gives the plugin directory. The report shows, for each task, how often each expected trigger fired and which other skills or agents of the plugin fired.
+The plugin name is the one that the `init` message gives the plugin directory. The report shows, for each case, how often each expected trigger fired and which other skills or agents of the plugin fired.
 
 ## Scoring
 
@@ -227,27 +227,27 @@ The plugin name is the one that the `init` message gives the plugin directory. T
 - A required grader with a score below 1 sets the run score to 0.
 - A grader passes in a run when its score is at or above the threshold of 1. A run passes when its score is at or above the threshold.
 - A run is usable when its session completed without errors and, in the plugin arm, every expected trigger fired. The summaries count only usable runs.
-- The report gives the mean, pass@k, and pass^k for each grader, each task, and the suite.
-- The suite aggregates count only the tasks with at least one usable run, so that a task whose trigger never fires or whose sessions all error does not enter the mean as a 0 that no run produced and does not empty pass@k. The report lists the left-out tasks in `excluded`, and the CLI names them. A summary without a usable run has no `mean`, and the CLI prints "no usable run" for it.
+- The report gives the mean, pass@k, and pass^k for each grader, each case, and the suite.
+- The suite aggregates count only the cases with at least one usable run, so that a case whose trigger never fires or whose sessions all error does not enter the mean as a 0 that no run produced and does not empty pass@k. The report lists the left-out cases in `excluded`, and the CLI names them. A summary without a usable run has no `mean`, and the CLI prints "no usable run" for it.
 
-With `ablation`, each task gets a class from the pass rate of its usable plugin runs (`p`) and of its usable baseline runs (`q`):
+With `ablation`, each case gets a class from the pass rate of its usable plugin runs (`p`) and of its usable baseline runs (`q`):
 
 | Class          | Rule                      | Meaning                                                  |
 | -------------- | ------------------------- | -------------------------------------------------------- |
 | `INCONCLUSIVE` | An arm has no usable run. | The trigger or the prompt needs work.                    |
-| `DECISIVE`     | `p = 1` and `q = 0`       | The plugin makes the task pass.                          |
-| `IMPROVEMENT`  | `p = 1` and `0 < q < 1`   | The plugin makes a task that sometimes passes pass.      |
-| `INERT`        | `p = 1` and `q = 1`       | The task passes without the plugin; keep it as a canary. |
+| `DECISIVE`     | `p = 1` and `q = 0`       | The plugin makes the case pass.                          |
+| `IMPROVEMENT`  | `p = 1` and `0 < q < 1`   | The plugin makes a case that sometimes passes pass.      |
+| `INERT`        | `p = 1` and `q = 1`       | The case passes without the plugin; keep it as a canary. |
 | `FLAKY`        | `0 < p < 1` and `p > q`   | The plugin helps, but not in every run.                  |
 | `REGRESSION`   | `p < 1` and `p ≤ q`       | The plugin does not reliably help, or it hurts.          |
 
-The CLI orders the tasks from `REGRESSION` to `DECISIVE`.
+The CLI orders the cases from `REGRESSION` to `DECISIVE`.
 
 ## Run Lifecycle
 
 1. Discover the suite from the file system.
 2. For each server, when a run first needs it, create a template database once: generate the DDL from `+schema.ts` (`drizzle-kit/payload/sqlite`), execute it, execute `+schema.sql`, and serialize the database.
-3. Plan the jobs: one recording for each turn that a task needs, in each arm, and one attempt for each run of each task. See [Scheduling](#scheduling).
+3. Plan the jobs: one recording for each turn that a case needs, in each arm, and one attempt for each run of each case. See [Scheduling](#scheduling).
 4. For each attempt, compute its keys and reuse what the cache holds. See [Cache](#cache).
 5. For each attempt that runs a session: copy the start workspace into a new OS temporary directory and record the content hash of each file. Deserialize a copy of each template and insert the rows of the world, or deserialize the databases of the recording of the turn.
 6. Create one in-process MCP server for each server with `@modelcontextprotocol/sdk`, registered under its server ID. The tool names are `mcp__<server>__<tool>`. The server answers `tools/list` with the MCP metadata of each tool and the JSON Schema of `input` and `output`. Ascendo converts the schemas itself, because the `tool()` helper of the Agent SDK accepts only Zod shapes.
@@ -263,7 +263,7 @@ The CLI command is `asc run`. It passes the current directory as the root, `./ev
 
 Every session takes a slot: an agent session, a judge vote, and a turn recording. At most `concurrency` sessions run at the same time (`p-queue`). Nothing else waits: a job starts as soon as its dependencies finish. A turn waits for its parent turn, an attempt waits for the turn it continues, and a vote waits for the session of its attempt. The `.ts` graders take no slot.
 
-A stop rejects the waiting sessions, and a running session keeps its slot until it ends. A waiting session with a higher priority starts first. The priority is the length of the longest chain of sessions through the job, and the deeper job wins a tie, so that deep conversations finish early. The report orders the runs by task, arm, and attempt, whatever order they finish in.
+A stop rejects the waiting sessions, and a running session keeps its slot until it ends. A waiting session with a higher priority starts first. The priority is the length of the longest chain of sessions through the job, and the deeper job wins a tie, so that deep conversations finish early. The report orders the runs by case, arm, and attempt, whatever order they finish in.
 
 ## Isolation
 
@@ -280,7 +280,7 @@ Runs must not depend on the machine they run on, and they must not see each othe
 
 Ascendo resumes by default. A turn recording is stored in `.ascendo/cache/turns/<session-key>/` (see [Conversations](#conversations)), a finished attempt in `.ascendo/cache/sessions/<session-key>/<attempt>/`, and a later invocation reuses either when its key matches.
 
-- The session key covers what changes the session: the Agent SDK version (which pins Claude Code), the arm, the plugin components (`.claude-plugin/`, `agents/`, `commands/`, `hooks/`, `output-styles/`, `settings.json`, `skills/`) in the plugin arm, the run settings, `servers/`, the task ID, the prompt, the session overrides, and the start: `+world.ts` and `+workspace/` of the task, or the recording of the turn that the task continues. `triggers` is not part of the key, because it decides only whether a run counts.
+- The session key covers what changes the session: the Agent SDK version (which pins Claude Code), the arm, the plugin components (`.claude-plugin/`, `agents/`, `commands/`, `hooks/`, `output-styles/`, `settings.json`, `skills/`) in the plugin arm, the run settings, `servers/`, the case ID, the prompt, the session overrides, and the start: `+world.ts` and `+workspace/` of the case, or the recording of the turn that the case continues. `triggers` is not part of the key, because it decides only whether a run counts.
 - The grade key covers the session key and `+graders/`, and it keys the outcomes of the `.ts` graders. Editing a grader regrades the stored session without running it again.
 - The judgement key of each judge covers the session key, the judge ID, its rubric, its resolved model settings, and its votes, and it keys the votes of that judge. Editing one rubric or the judge settings votes only the judges that it changes again. A change of `weight` or `required` votes no judge again, because both apply to the stored votes.
 - The keys hash relative paths and contents. Text files hash with LF line endings, so clones on different machines and operating systems share the cache. The keys contain no absolute path and no time.
@@ -330,7 +330,7 @@ Ascendo writes results to `.ascendo/` in the current directory:
             └── <vote>.local.jsonl
 ```
 
-`reports/<started>-<suffix>.json` is the suite report, a versioned JSON document (`version: 4`) that core exports as the `Report` type. It contains every run with every grader score and rationale, the triggers that fired, what came from the cache, the session details of the agent and of each judge vote, the settings of each model, and the aggregates of each grader, each task, and the suite. With `ablation`, each task has an `ablation` field with its baseline aggregates and its class, and the report has an `ablation` field with the baseline aggregates of the suite and the count of each class. `cost` is what this invocation spent on agent sessions, judge votes, and turn recordings. Every session that ends with a result adds its cost, also a session whose run a stop ends later or whose vote fails. Every counted task counts equally in the suite aggregates. The consumer renders it. Each invocation adds a report, and Ascendo never deletes one itself. `clean(root)` from `@ascendo/core` deletes `<root>/.ascendo/reports/`. It keeps the cache, because every complete invocation prunes the cache, and `--force` runs every session again. It keeps the generated types, because only `sync` owns them. The CLI command is `asc clean`, with the current directory as the root.
+`reports/<started>-<suffix>.json` is the suite report, a versioned JSON document (`version: 5`) that core exports as the `Report` type. It contains every run with every grader score and rationale, the triggers that fired, what came from the cache, the session details of the agent and of each judge vote, the settings of each model, and the aggregates of each grader, each case, and the suite. With `ablation`, each case has an `ablation` field with its baseline aggregates and its class, and the report has an `ablation` field with the baseline aggregates of the suite and the count of each class. `cost` is what this invocation spent on agent sessions, judge votes, and turn recordings. Every session that ends with a result adds its cost, also a session whose run a stop ends later or whose vote fails. Every counted case counts equally in the suite aggregates. The consumer renders it. Each invocation adds a report, and Ascendo never deletes one itself. `clean(root)` from `@ascendo/core` deletes `<root>/.ascendo/reports/`. It keeps the cache, because every complete invocation prunes the cache, and `--force` runs every session again. It keeps the generated types, because only `sync` owns them. The CLI command is `asc clean`, with the current directory as the root.
 
 ## Errors
 
@@ -338,10 +338,10 @@ Every error that a suite author can fix extends `AscendoError`. Any other error 
 
 A failure in user code is wrapped with its context:
 
-- `GraderError`: the task, the arm, the attempt, and the grader. It also wraps `InvalidScoreError` and `JudgeError`.
+- `GraderError`: the case, the arm, the attempt, and the grader. It also wraps `InvalidScoreError` and `JudgeError`.
 - `FakeToolError`: the server, the tool, and the call. A tool handler that throws ends the session, and the error stops the invocation instead of the agent seeing a tool error.
 - `JudgeError`: the judge and the vote.
-- `TurnRecordingError`: a turn whose session ended with an error, which cannot be the start of later turns or tasks.
+- `TurnRecordingError`: a turn whose session ended with an error, which cannot be the start of later turns or cases.
 
 `formatError` from `@ascendo/core` renders the chain: the message of each `AscendoError`, a `ZodError` cause as its readable issues, an operating system error as its message, and any other error with its stack, because that error comes from user code or from a bug.
 
@@ -373,7 +373,7 @@ Only `asc sync` generates the types and `.ascendo/.gitignore`. Other commands do
 - MCP resources, including the `ui://` resources of MCP Apps. Tools can already declare `_meta.ui`, which Ascendo advertises as it is.
 - Cost limits.
 - Isolation from the built-in plugins and other defaults of the harness. Ascendo uses the harness as it is.
-- Rows and files that more than one task shares.
+- Rows and files that more than one case shares.
 - Suite filtering by glob.
 - Passthrough of `ANTHROPIC_BASE_URL`, proxy, and certificate variables for gateways and corporate networks.
 - A `bake` cache of the template databases. A template takes milliseconds to create, and a copy takes microseconds.

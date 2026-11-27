@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { GradeContext, Score as ScoreContract } from '#contract/grade.ts';
 import { AscendoError } from '#errors.ts';
 import type { Arm } from '#run/arm.ts';
-import type { GraderExport, Judge, Task } from '#run/discover/index.ts';
+import type { GraderExport, Judge, Case } from '#run/discover/index.ts';
 
 import { judge, type Ballot, type JudgeContext, type Judgement } from './judge.ts';
 
@@ -25,7 +25,7 @@ export class InvalidScoreError extends AscendoError {
 
 /** The run that a grader grades, so that a failure names it. */
 export interface GradedRun {
-	readonly task: string;
+	readonly case: string;
 	readonly arm: Arm;
 	readonly attempt: number;
 }
@@ -36,21 +36,21 @@ interface GraderFailure extends GradedRun {
 
 export class GraderError extends AscendoError implements GraderFailure {
 	override readonly name = 'GraderError';
-	readonly task: string;
+	readonly case: string;
 	readonly arm: Arm;
 	readonly attempt: number;
 	readonly grader: string;
 
-	constructor({ task, arm, attempt, grader }: GraderFailure, options: ErrorOptions) {
-		super(`Grader ${grader} failed in task ${task}, ${arm} run ${attempt}.`, options);
-		this.task = task;
+	constructor({ case: evalCase, arm, attempt, grader }: GraderFailure, options: ErrorOptions) {
+		super(`Grader ${grader} failed in case ${evalCase}, ${arm} run ${attempt}.`, options);
+		this.case = evalCase;
 		this.arm = arm;
 		this.attempt = attempt;
 		this.grader = grader;
 	}
 }
 
-export async function checkGraders(graders: Task['graders'], ctx: GradeContext, run: GradedRun) {
+export async function checkGraders(graders: Case['graders'], ctx: GradeContext, run: GradedRun) {
 	return await Promise.all(
 		graders.map(async ({ id, grader }) => {
 			const failure = { ...run, grader: id };

@@ -25,7 +25,7 @@ export interface ServerWorld<S extends keyof Servers> {
 	readonly faults?: Faults<S>;
 }
 
-/** The default export of a task's `+world.ts`; files under `+workspace/` complete the world. */
+/** The default export of a case's `+world.ts`; files under `+workspace/` complete the world. */
 export type World = {
 	readonly [S in keyof Servers]?: ServerWorld<S>;
 };

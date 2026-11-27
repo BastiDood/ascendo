@@ -18,7 +18,7 @@ import { launch, sessionKey, startOf, type Launched, type Start } from './launch
 import type { TurnJob } from './plan/index.ts';
 import { describeSession, statusOf } from './session.ts';
 
-/** Later turns and tasks resume a recording, so a recording must end without an error. */
+/** Later turns and cases resume a recording, so a recording must end without an error. */
 export class TurnRecordingError extends AscendoError {
 	override readonly name = 'TurnRecordingError';
 	readonly conversation: string;

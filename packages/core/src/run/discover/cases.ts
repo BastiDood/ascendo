@@ -13,7 +13,7 @@ export interface GraderFile {
 	readonly file: string;
 }
 
-export interface TaskFiles {
+export interface CaseFiles {
 	readonly id: string;
 	readonly prompt: string;
 	readonly world?: string;
@@ -24,32 +24,32 @@ export interface TaskFiles {
 
 export class MissingPromptError extends AscendoError {
 	override readonly name = 'MissingPromptError';
-	readonly task: string;
+	readonly case: string;
 
-	constructor(task: string) {
-		super(`Task ${task} has no +prompt.md.`);
-		this.task = task;
+	constructor(evalCase: string) {
+		super(`Case ${evalCase} has no +prompt.md.`);
+		this.case = evalCase;
 	}
 }
 
-export function groupTaskFiles(paths: readonly string[]) {
-	return groupEntries(paths).map(([id, files]) => toTask(id, files));
+export function groupCaseFiles(paths: readonly string[]) {
+	return groupEntries(paths).map(([id, files]) => toCase(id, files));
 }
 
-function toTask(id: string, files: readonly EntryFile[]) {
+function toCase(id: string, files: readonly EntryFile[]) {
 	const prompt = files.find(({ role }) => role === '+prompt.md');
 	if (typeof prompt === 'undefined') throw new MissingPromptError(id);
 
 	const graders: GraderFile[] = [];
 	const judges: GraderFile[] = [];
-	const task: Writable<TaskFiles> = { id, prompt: prompt.path, graders, judges };
+	const evalCase: Writable<CaseFiles> = { id, prompt: prompt.path, graders, judges };
 	for (const { role, name, path } of files) {
 		switch (role) {
 			case '+world.ts':
-				task.world = path;
+				evalCase.world = path;
 				break;
 			case '+workspace':
-				task.workspace = path;
+				evalCase.workspace = path;
 				break;
 			case '+graders':
 				if (typeof name !== 'undefined') addGrader(graders, judges, name, path);
@@ -61,7 +61,7 @@ function toTask(id: string, files: readonly EntryFile[]) {
 
 	graders.sort(({ id: a }, { id: b }) => compareCodeUnits(a, b));
 	judges.sort(({ id: a }, { id: b }) => compareCodeUnits(a, b));
-	return task;
+	return evalCase;
 }
 
 function addGrader(graders: GraderFile[], judges: GraderFile[], name: string, file: string) {

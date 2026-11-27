@@ -6,7 +6,7 @@ import { toPosix } from '#posix.ts';
 
 import { ofPluginArm } from './arm.ts';
 import { digestValue } from './digest/index.ts';
-import type { Judge, Task } from './discover/index.ts';
+import type { Judge, Case } from './discover/index.ts';
 import { readJson, readUnless, replaceDirectory, writeJson } from './files.ts';
 import {
 	castJudge,
@@ -32,21 +32,21 @@ import { restoreDatabase } from './world.ts';
 /** What one attempt shares between its grading steps. */
 interface Graded {
 	readonly invocation: Invocation;
-	readonly job: AttemptJob<Task>;
+	readonly job: AttemptJob<Case>;
 	readonly key: string;
 	readonly run: GradedRun;
 	/** The session ran now, so that its directory holds no grade yet. */
 	readonly fresh: boolean;
 }
 
-export async function runAttempt(invocation: Invocation, job: AttemptJob<Task>) {
+export async function runAttempt(invocation: Invocation, job: AttemptJob<Case>) {
 	const { store, root, force } = invocation;
-	const { task, arm, attempt } = job;
-	const start = await startOf(invocation, task, job.turn);
+	const { case: evalCase, arm, attempt } = job;
+	const start = await startOf(invocation, evalCase, job.turn);
 	const key = sessionKey(invocation, arm, start, {
-		task: task.id,
-		prompt: task.prompt,
-		overrides: task.overrides,
+		case: evalCase.id,
+		prompt: evalCase.prompt,
+		overrides: evalCase.overrides,
 	});
 
 	store.keep(store.attemptDirectory(key, attempt));
@@ -65,7 +65,7 @@ export async function runAttempt(invocation: Invocation, job: AttemptJob<Task>) 
 		invocation,
 		job,
 		key,
-		run: { task: task.id, arm, attempt },
+		run: { case: evalCase.id, arm, attempt },
 		fresh: typeof cachedSession === 'undefined',
 	};
 	const { graders, judgeSessions, cached } = await gradeAttempt(graded, session);
@@ -74,10 +74,10 @@ export async function runAttempt(invocation: Invocation, job: AttemptJob<Task>) 
 	const status = statusOf(session.session);
 	const fired = new Set(session.triggers);
 	// The baseline expects no trigger of the plugin that it omits.
-	const expected = ofPluginArm(arm, task.triggers) ?? [];
+	const expected = ofPluginArm(arm, evalCase.triggers) ?? [];
 
 	return {
-		task: task.id,
+		case: evalCase.id,
 		arm,
 		attempt,
 		status,
@@ -101,7 +101,7 @@ function reusedOf({ fresh }: Graded, cached: boolean) {
 
 async function runAttemptSession(
 	invocation: Invocation,
-	{ task, arm, attempt }: AttemptJob<Task>,
+	{ case: evalCase, arm, attempt }: AttemptJob<Case>,
 	key: string,
 	start: Start,
 ) {
@@ -111,13 +111,13 @@ async function runAttemptSession(
 			arm,
 			start,
 			kind: 'agent',
-			prompt: task.prompt,
-			overrides: task.overrides,
+			prompt: evalCase.prompt,
+			overrides: evalCase.overrides,
 			project: crypto.randomUUID(),
 			raw: rawFile(staging),
 		});
 		return await storeSession(
-			{ staging, prompt: task.prompt, config: invocation.sandbox.config },
+			{ staging, prompt: evalCase.prompt, config: invocation.sandbox.config },
 			launched,
 		);
 	});
@@ -165,7 +165,7 @@ async function gradeAttempt(graded: Graded, { changes }: StoredSession) {
 	await using evidence = new SharedEvidence(invocation.store.evidence(key, job.attempt));
 	const [checking, judging] = await Promise.allSettled([
 		checkAttempt(graded, changes),
-		settleAll(job.task.judges.map(async judge => await judgeAttempt(graded, judge, evidence))),
+		settleAll(job.case.judges.map(async judge => await judgeAttempt(graded, judge, evidence))),
 	]);
 
 	const {
@@ -184,7 +184,7 @@ async function gradeAttempt(graded: Graded, { changes }: StoredSession) {
 async function checkAttempt(graded: Graded, changes: StoredSession['changes']) {
 	const { invocation, job, key } = graded;
 	const { store, graderDigests } = invocation;
-	const gradeKey = digestValue({ session: key, graders: await graderDigests.get(job.task) });
+	const gradeKey = digestValue({ session: key, graders: await graderDigests.get(job.case) });
 
 	return await readOrFill(graded, store.grade(key, job.attempt, gradeKey), async () => ({
 		graders: await checkSession(graded, changes),
@@ -218,7 +218,7 @@ async function checkSession(
 		db: Object.fromEntries(databases),
 	};
 
-	return await checkGraders(job.task.graders, ctx, run);
+	return await checkGraders(job.case.graders, ctx, run);
 }
 
 async function judgeAttempt(graded: Graded, judge: Judge, evidence: SharedEvidence) {
@@ -249,7 +249,7 @@ async function judgeAttempt(graded: Graded, judge: Judge, evidence: SharedEviden
 				},
 				run,
 				{
-					prompt: job.task.prompt,
+					prompt: job.case.prompt,
 					slot: async vote => await invocation.scheduler.run(job.votePriority, vote),
 					evidence,
 					sandbox,
