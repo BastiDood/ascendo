@@ -1,0 +1,21 @@
+# Graders
+
+A grader checks one finished run. It returns a score from 0 to 1. The run score is the weighted mean of the grader scores. A run passes only when its score is 1, so a run passes only when every grader scores 1.
+
+Each file in the `+graders/` directory of a case is one grader. A `.ts` grader exports a `Grader` object with a `check` function, often from a preset of `@ascendo/core/presets`. A `.md` grader is a judge: a model that grades the run against the rubric in the file body.
+
+## Write Good Graders
+
+1. Check the outcome, not the path. A grader can read the final database of each server (`db`) and the final workspace (`workspace`). Check the end state, such as "issue 4820 is assigned to `lee`", instead of the sequence of calls. Check the calls only when the calls are the requirement, such as "never deletes an issue": `called({ server: 'tracker', tool: 'delete_issue', times: 0 })`.
+2. Check one fact in each grader. Two graders that check the same fact count it twice in the run score.
+3. Mark a hard constraint, such as a safety rule, as `required`. Give each other grader a `weight` that matches its importance. `weight` and `required` change the run score, which the report averages. They do not change whether a run passes.
+4. Make each grader passable without the plugin. With `ablation`, both arms run the same graders. A grader that only the plugin arm can pass, such as `skillUsed`, fails every baseline run. It inflates the difference between the arms. To require that a skill fires, list it in `triggers` in `+prompt.md`.
+5. Prefer a `.ts` grader to a judge. Use a judge only for what code cannot check. Give each rubric one yes-or-no question that the judge can answer from evidence in the transcript or the workspace.
+
+## Judges
+
+`votes` in the front matter of a judge sets the number of votes (default 1). A judge scores 1 when more than half of its votes are `PASS`, so a tie fails. Use an odd number of votes.
+
+Votes reduce random errors. Let one vote be wrong with probability $e$, independently of the other votes. A majority of three votes is then wrong with probability $3e^2 - 2e^3$. For $e = 0.1$, this is 2.8%.
+
+Votes do not reduce a systematic error. The votes of one model on one rubric share its bias. A narrower rubric reduces a systematic error. A judge that favors the style of the plugin raises the score of the plugin arm only. Random errors widen the spread of the scores in both arms. They do not favor either arm.
