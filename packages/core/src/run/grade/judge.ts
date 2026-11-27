@@ -198,6 +198,10 @@ async function castVote({
 	if (result.subtype !== 'success') {
 		throw new JudgeError(vote, `the session ended with ${result.subtype}.`);
 	}
+	// A refusal or an API error on the last request ends with `success`, and its output is not a verdict.
+	if (result.is_error) {
+		throw new JudgeError(vote, `the session ended with an error: ${result.result}`);
+	}
 
 	const { success, data: verdict, error } = Verdict.safeParse(result.structured_output);
 	if (!success) {
