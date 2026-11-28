@@ -106,7 +106,7 @@ export const TurnFrontMatter = SessionOverrides.extend({ after: z.string().exact
 const Weight = z.number().min(0).default(1);
 
 export const JudgeFrontMatter = ModelSettings.extend({
-	votes: Count.default(1),
+	votes: Count.default(3),
 	weight: Weight,
 	required: z.boolean().default(false),
 });

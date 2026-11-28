@@ -14,7 +14,7 @@ Each file in the `+graders/` directory of a case is one grader. A `.ts` grader e
 
 ## Judges
 
-`votes` in the front matter of a judge sets the number of votes (default 1). A judge scores 1 when more than half of its votes are `PASS`, so a tie fails. Use an odd number of votes.
+`votes` in the front matter of a judge sets the number of votes (default 3). A judge scores 1 when more than half of its votes are `PASS`, so a tie fails. Use an odd number of votes.
 
 Votes reduce random errors. Let one vote be wrong with probability $e$, independently of the other votes. A majority of three votes is then wrong with probability $3e^2 - 2e^3$. For $e = 0.1$, this is 2.8%.
 
