@@ -9,6 +9,7 @@ import { z } from 'zod';
 
 import { AscendoError } from '#errors.ts';
 import { toPosix } from '#posix.ts';
+import type { Role } from '#run/role.ts';
 import { assertSuiteDirectory } from '#suite/directory.ts';
 import { groupServerFiles, type ServerFiles } from '#suite/servers.ts';
 
@@ -109,7 +110,8 @@ export interface Case {
 	readonly directory: string;
 	readonly prompt: string;
 	readonly overrides: SessionOverrides;
-	/** The skills and agents of the plugin that every counted run must fire. */
+	readonly role: Role;
+	/** The skills and agents of the plugin that every plugin run should fire. */
 	readonly triggers: readonly string[];
 	readonly world: readonly ServerStart<Server>[];
 	readonly workspace?: string;
@@ -203,7 +205,7 @@ async function loadCase(
 	]);
 
 	const {
-		frontMatter: { triggers, after, ...overrides },
+		frontMatter: { role, triggers, after, ...overrides },
 		body,
 	} = loadedPrompt;
 	const hasStartState = typeof world !== 'undefined' || typeof workspace !== 'undefined';
@@ -214,6 +216,7 @@ async function loadCase(
 		directory: join(suite, 'cases', id),
 		prompt: body,
 		overrides,
+		role,
 		triggers,
 		after,
 		world: loadedWorld,

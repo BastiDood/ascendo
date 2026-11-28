@@ -15,8 +15,8 @@ export type TurnOf<Case extends PlannedCase> = NonNullable<Case['continues']>;
 
 export interface JobPlan<Case> {
 	readonly cases: readonly Case[];
+	readonly arms: readonly Arm[];
 	readonly runs: number;
-	readonly ablation: boolean;
 }
 
 export interface TurnJob<Turn> {
@@ -50,8 +50,7 @@ const CHAIN = 1000;
  * Sessions on the longest chain start first, and the deeper session wins a tie, so that a deep
  * conversation does not finish last.
  */
-export function planJobs<Case extends PlannedCase>({ cases, runs, ablation }: JobPlan<Case>) {
-	const arms: readonly Arm[] = ablation ? ['plugin', 'baseline'] : ['plugin'];
+export function planJobs<Case extends PlannedCase>({ cases, arms, runs }: JobPlan<Case>) {
 	return arms.flatMap(arm => {
 		const plan: ArmPlan<TurnOf<Case>> = {
 			arm,

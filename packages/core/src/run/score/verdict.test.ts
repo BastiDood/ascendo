@@ -1,0 +1,148 @@
+import { describe, expect, test } from 'vitest';
+
+import { hypothesisOf, judgeRoles, verdictOf, type JudgedCase } from './verdict.ts';
+
+const target = hypothesisOf('target');
+const canary = hypothesisOf('canary');
+
+describe(verdictOf, () => {
+	test('a target improves only when the whole interval lies above 0', () => {
+		expect.assertions(3);
+
+		expect(verdictOf(target, { lower: 0.05, upper: 0.4 })).toBe('IMPROVED');
+		expect(verdictOf(target, { lower: -0.05, upper: 0.4 })).toBe('INCONCLUSIVE');
+		expect(verdictOf(target, { lower: -0.4, upper: -0.05 })).toBe('REGRESSED');
+	});
+
+	test('a canary holds within the margin and regresses only beyond it', () => {
+		expect.assertions(3);
+
+		expect(verdictOf(canary, { lower: -0.09, upper: 0.05 })).toBe('SUSTAINED');
+		expect(verdictOf(canary, { lower: -0.3, upper: -0.05 })).toBe('INCONCLUSIVE');
+		expect(verdictOf(canary, { lower: -0.3, upper: -0.15 })).toBe('REGRESSED');
+	});
+
+	test('an interval that touches the margin decides nothing', () => {
+		expect.assertions(2);
+
+		expect(verdictOf(target, { lower: 0, upper: 0.4 })).toBe('INCONCLUSIVE');
+		expect(verdictOf(canary, { lower: -0.3, upper: -0.1 })).toBe('INCONCLUSIVE');
+	});
+});
+
+describe(judgeRoles, () => {
+	test('takes the Newcombe bound when the paired interval collapses, and improves without a detectable effect', () => {
+		expect.assertions(3);
+
+		// Every difference is 1, so the paired interval is the point 1; 18/18 against 0/18 sets the lower bound.
+		const [targets] = judgeRoles(
+			Array.from({ length: 6 }, (_, index) => judged(`t${index}`, 'target', 3, 0)),
+		);
+
+		expect(targets?.interval?.lower).toBeCloseTo(0.7513, 4);
+		expect(targets?.verdict).toBe('IMPROVED');
+		expect(targets).not.toHaveProperty('detectable');
+	});
+
+	test('judges one case on the Newcombe interval of its fractional passes', () => {
+		expect.assertions(2);
+
+		// 2.5 fractional passes of 3 against 0 of 3.
+		const [targets] = judgeRoles([judged('a', 'target', 2.5, 0)]);
+
+		expect(targets?.interval?.lower).toBeCloseTo(0.0658, 4);
+		expect(targets?.interval?.upper).toBeCloseTo(0.9823, 4);
+	});
+
+	test('takes the detectable effect from the longer side of an asymmetric interval', () => {
+		expect.assertions(1);
+
+		// 3/3 against 1.5/3 gives [-0.1751, 0.8747] around 0.5; the lower side is the longer one.
+		const [targets] = judgeRoles([judged('a', 'target', 3, 1.5)]);
+
+		expect(targets?.detectable).toBeCloseTo(0.6751 * (1 + 0.8416 / 1.96), 3);
+	});
+
+	test('widens the interval to the paired spread, clips it to 1, and gives the detectable effect', () => {
+		expect.assertions(4);
+
+		// The differences are 1, 0, and 1: a mean of 2/3 with a standard error of 1/3.
+		const [targets] = judgeRoles([
+			judged('a', 'target', 3, 0),
+			judged('b', 'target', 3, 3),
+			judged('c', 'target', 3, 0),
+		]);
+
+		expect(targets?.estimate).toBeCloseTo(2 / 3);
+		expect(targets?.interval?.lower).toBeCloseTo(2 / 3 - 4.3027 / 3, 3);
+		expect(targets?.interval?.upper).toBe(1);
+		// The half-width of the unclipped interval, times 1 + z(0.8) / z(0.975).
+		expect(targets?.detectable).toBeCloseTo((4.3027 / 3) * (1 + 0.8416 / 1.96), 3);
+	});
+
+	test('names the cases without a completed run in both arms', () => {
+		expect.assertions(1);
+
+		const withoutBaseline = {
+			id: 'a',
+			role: 'target',
+			plugin: { summary: { runs: 1, total: 1 } },
+			baseline: { summary: { runs: 0, total: 0 } },
+		} satisfies JudgedCase;
+		const withoutPlugin = {
+			id: 'b',
+			role: 'target',
+			plugin: { summary: { runs: 0, total: 0 } },
+			baseline: { summary: { runs: 1, total: 1 } },
+		} satisfies JudgedCase;
+
+		expect(judgeRoles([withoutBaseline, withoutPlugin])).toStrictEqual([
+			{
+				role: 'target',
+				test: 'superiority',
+				margin: 0,
+				cases: 0,
+				excluded: ['a', 'b'],
+				verdict: 'INCONCLUSIVE',
+			},
+		]);
+	});
+
+	test('judges the targets before the canaries, each with its own test', () => {
+		expect.assertions(1);
+
+		const verdicts = judgeRoles([judged('c', 'canary', 3, 3), judged('t', 'target', 3, 0)]);
+
+		expect(verdicts.map(({ role, test: kind }) => [role, kind])).toStrictEqual([
+			['target', 'superiority'],
+			['canary', 'non-inferiority'],
+		]);
+	});
+
+	test('sustains canaries that pass every run in both arms only with enough of them', () => {
+		expect.assertions(3);
+
+		const [twelve] = judgeRoles(canaries(12));
+		const [eight] = judgeRoles(canaries(8));
+
+		// 36/36 against 36/36 keeps the Newcombe interval wide where the paired one collapses.
+		expect(twelve?.interval?.lower).toBeCloseTo(-0.0964, 4);
+		expect(twelve?.verdict).toBe('SUSTAINED');
+		expect(eight?.verdict).toBe('INCONCLUSIVE');
+	});
+});
+
+/** Canaries that pass all three runs in both arms. */
+function canaries(count: number) {
+	return Array.from({ length: count }, (_, index) => judged(`c${index}`, 'canary', 3, 3));
+}
+
+/** A case with three completed runs in each arm and the given sums of scores. */
+function judged(id: string, role: JudgedCase['role'], plugin: number, baseline: number) {
+	return {
+		id,
+		role,
+		plugin: { summary: { runs: 3, total: plugin } },
+		baseline: { summary: { runs: 3, total: baseline } },
+	} satisfies JudgedCase;
+}

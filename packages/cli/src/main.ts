@@ -2,7 +2,15 @@
 import { resolve } from 'node:path';
 import process, { cwd, env, stderr, stdout } from 'node:process';
 
-import { clean, credentialsFrom, formatError, runSuite, sync, type Report } from '@ascendo/core';
+import {
+	clean,
+	credentialsFrom,
+	formatError,
+	runSuite,
+	sync,
+	type Mode,
+	type Report,
+} from '@ascendo/core';
 import { boolean, command, run, string, type BroCliEvent } from '@drizzle-team/brocli';
 
 import { progressLine, reportLines } from './output.ts';
@@ -31,36 +39,58 @@ const syncCommand = command({
 const runCommand = command({
 	name: 'run',
 	desc: 'Run each case of the suite against the plugin, reusing every unchanged run of earlier invocations.',
-	options: {
-		suite: string()
-			.desc('Suite directory, relative to the current directory.')
-			.default('evals'),
-		plugin: string().desc('Plugin directory, relative to the current directory.').default('.'),
-		force: boolean()
-			.desc('Run every session again instead of reusing earlier runs.')
-			.default(false),
-	},
-	transform({ suite, plugin, force }) {
-		const root = cwd();
-		return { root, suite: resolve(root, suite), plugin: resolve(root, plugin), force };
-	},
-	async handler(options) {
-		const credentials = credentialsFrom(env);
-		using interrupt = new Interrupt();
-
-		const { file, report } = await runSuite({
-			...options,
-			credentials,
-			signal: interrupt.signal,
-			onRun(record, progress) {
-				stdout.write(`${progressLine(record, progress)}\n`);
-			},
-		});
-		stdout.write(`\n${reportLines(report).join('\n')}\n`);
-		stdout.write(`The report is in ${file}.\n`);
-		reportStop(report);
-	},
+	subcommands: [
+		modeCommand('lite', 'Run each case with the plugin.'),
+		modeCommand(
+			'full',
+			'Run each case with and without the plugin, and give a verdict for each role.',
+		),
+	],
 });
+
+function modeCommand(mode: Mode, desc: string) {
+	return command({
+		name: mode,
+		desc,
+		options: {
+			suite: string()
+				.desc('Suite directory, relative to the current directory.')
+				.default('evals'),
+			plugin: string()
+				.desc('Plugin directory, relative to the current directory.')
+				.default('.'),
+			force: boolean()
+				.desc('Run every session again instead of reusing earlier runs.')
+				.default(false),
+		},
+		transform({ suite, plugin, force }) {
+			const root = cwd();
+			return {
+				root,
+				suite: resolve(root, suite),
+				plugin: resolve(root, plugin),
+				mode,
+				force,
+			};
+		},
+		async handler(options) {
+			const credentials = credentialsFrom(env);
+			using interrupt = new Interrupt();
+
+			const { file, report } = await runSuite({
+				...options,
+				credentials,
+				signal: interrupt.signal,
+				onRun(record, progress) {
+					stdout.write(`${progressLine(record, progress)}\n`);
+				},
+			});
+			stdout.write(`\n${reportLines(report).join('\n')}\n`);
+			stdout.write(`The report is in ${file}.\n`);
+			reportStop(report);
+		},
+	});
+}
 
 const cleanCommand = command({
 	name: 'clean',

@@ -47,18 +47,25 @@ export type { Fault, Faults, Rows, ServerWorld, World } from '#contract/world.ts
 export { clean } from '#clean.ts';
 export { AscendoError, formatError } from '#errors.ts';
 export {
-	severityOf,
 	credentialsFrom,
 	MissingCredentialsError,
 	runSuite,
 	type ArmSummary,
+	type CaseSummary,
+	type ComparedCaseSummary,
 	type Credentials,
 	type FinishedRun,
+	type Flag,
+	type FullReport,
+	type Interval,
+	type LiteReport,
+	type Mode,
 	type Progress,
 	type Report,
-	type CaseClass,
+	type Role,
+	type RoleVerdict,
 	type RunOptions,
 	type RunRecord,
-	type CaseSummary,
+	type Verdict,
 } from '#run/index.ts';
 export { sync, type SyncOptions } from '#sync/sync.ts';

@@ -4,7 +4,6 @@ import type { JsonValue } from 'type-fest';
 
 import { toPosix } from '#posix.ts';
 
-import { ofPluginArm } from './arm.ts';
 import { digestValue } from './digest/index.ts';
 import type { Judge, Case } from './discover/index.ts';
 import { readJson, readUnless, replaceDirectory, writeJson } from './files.ts';
@@ -72,9 +71,6 @@ export async function runAttempt(invocation: Invocation, job: AttemptJob<Case>) 
 
 	const { score, passed } = scoreRun(graders);
 	const status = statusOf(session.session);
-	const fired = new Set(session.triggers);
-	// The baseline expects no trigger of the plugin that it omits.
-	const expected = ofPluginArm(arm, evalCase.triggers) ?? [];
 
 	return {
 		case: evalCase.id,
@@ -82,7 +78,6 @@ export async function runAttempt(invocation: Invocation, job: AttemptJob<Case>) 
 		attempt,
 		status,
 		reused: reusedOf(graded, cached),
-		usable: status === 'completed' && expected.every(name => fired.has(name)),
 		score,
 		passed,
 		triggers: session.triggers,

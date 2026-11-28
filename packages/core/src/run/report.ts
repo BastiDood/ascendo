@@ -8,21 +8,24 @@ import type { WorkspaceChange } from '#contract/grade.ts';
 
 import type { GradedRun, JudgeSession } from './grade/index.ts';
 import type { CostTotals } from './ledger.ts';
+import type { Mode } from './mode.ts';
 import {
-	ablate,
+	compareCases,
+	judgeRoles,
 	summarizeSuite,
 	summarizeCases,
-	type GraderOutcome,
-	type SuiteAblation,
+	type ScoredRun,
+	type RoleVerdict,
 	type SuiteSummary,
 	type CaseInput,
 	type CaseSummary,
+	type ComparedCaseSummary,
 } from './score/index.ts';
 import type { SessionDescription } from './session.ts';
 import type { Settings } from './settings.ts';
 import type { Stop } from './stop.ts';
 
-const REPORT_VERSION = 5;
+const REPORT_VERSION = 6;
 
 /**
  * The next invocation repeats only what the stop cut off: the session when it had not finished, or
@@ -32,16 +35,10 @@ export interface InterruptedRun extends GradedRun {
 	readonly status: 'interrupted';
 }
 
-export interface FinishedRun extends GradedRun {
-	/** An errored session is graded and cached like a completed one, but it is never usable. */
-	readonly status: 'completed' | 'errored';
+/** An errored session is graded and cached like a completed one, but only a completed run counts. */
+export interface FinishedRun extends GradedRun, ScoredRun {
 	readonly reused: 'none' | 'session' | 'grade';
-	/** Counts toward the summaries: completed, and every expected trigger fired. */
-	readonly usable: boolean;
-	readonly score: number;
 	readonly passed: boolean;
-	readonly triggers: readonly string[];
-	readonly graders: readonly GraderOutcome[];
 	readonly changes: readonly WorkspaceChange[];
 	readonly session: SessionDescription;
 	readonly judgeSessions: readonly JudgeSession[];
@@ -51,23 +48,39 @@ export interface FinishedRun extends GradedRun {
 
 export type RunRecord = InterruptedRun | FinishedRun;
 
-export interface Report {
+interface ReportBase {
 	readonly version: typeof REPORT_VERSION;
 	readonly suite: string;
 	readonly started: string;
 	readonly settings: Settings;
 	readonly stopped?: Stop;
 	readonly runs: readonly RunRecord[];
-	readonly cases: readonly CaseSummary[];
+	/** The plugin arm of the suite. */
 	readonly summary: SuiteSummary;
-	readonly ablation?: SuiteAblation;
 	/** Every session that this invocation ran, also the ones of stopped runs and failed votes. */
 	readonly cost: CostTotals;
 }
 
+export interface LiteReport extends ReportBase {
+	readonly mode: 'lite';
+	readonly cases: readonly CaseSummary[];
+}
+
+export interface FullReport extends ReportBase {
+	readonly mode: 'full';
+	readonly cases: readonly ComparedCaseSummary[];
+	/** The baseline arm of the suite. */
+	readonly baseline: SuiteSummary;
+	/** One verdict for each role that has a case. */
+	readonly verdicts: readonly RoleVerdict[];
+}
+
+export type Report = LiteReport | FullReport;
+
 export interface ReportInput {
 	readonly suite: string;
 	readonly started: string;
+	readonly mode: Mode;
 	readonly settings: Settings;
 	readonly cases: readonly CaseInput[];
 	readonly runs: readonly RunRecord[];
@@ -75,33 +88,50 @@ export interface ReportInput {
 	readonly cost: CostTotals;
 }
 
-export function buildReport({ suite, started, settings, cases, runs, stopped, cost }: ReportInput) {
+export function buildReport({
+	suite,
+	started,
+	mode,
+	settings,
+	cases,
+	runs,
+	stopped,
+	cost,
+}: ReportInput) {
 	// The runs come in plan order, arm by arm, and the report groups them by case.
 	const sorted = cases.flatMap(({ id }) => runs.filter(({ case: evalCase }) => evalCase === id));
 	const finished = sorted.filter(run => run.status !== 'interrupted');
 	const summaries = summarizeCases(cases, finished);
 
-	const report: Writable<Report> = {
+	const base: Writable<ReportBase> = {
 		version: REPORT_VERSION,
 		suite,
 		started,
 		settings,
 		runs: sorted,
-		cases: summaries,
 		summary: summarizeSuite(
 			summaries.map(({ id, plugin }) => ({ id, summary: plugin.summary })),
 		),
 		cost,
 	};
+	if (typeof stopped !== 'undefined') base.stopped = stopped;
 
-	if (typeof stopped !== 'undefined') report.stopped = stopped;
-	if (settings.ablation) {
-		const { cases: ablated, suite: baseline } = ablate(summaries, finished);
-		report.cases = ablated;
-		report.ablation = baseline;
+	switch (mode) {
+		case 'lite':
+			return { ...base, mode, cases: summaries } satisfies LiteReport;
+		case 'full': {
+			const compared = compareCases(summaries, finished);
+			return {
+				...base,
+				mode,
+				cases: compared,
+				baseline: summarizeSuite(
+					compared.map(({ id, baseline }) => ({ id, summary: baseline.summary })),
+				),
+				verdicts: judgeRoles(compared),
+			} satisfies FullReport;
+		}
 	}
-
-	return report;
 }
 
 /** The random suffix keeps two invocations that start in the same second apart. */

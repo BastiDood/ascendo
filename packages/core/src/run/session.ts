@@ -160,7 +160,7 @@ export const SessionDescription = z.strictObject({
 });
 export type SessionDescription = z.infer<typeof SessionDescription>;
 
-/** An errored session is graded like a completed one, but it is never usable. */
+/** An errored session is graded like a completed one, but no summary counts it. */
 export function statusOf({ errors }: SessionDescription) {
 	return errors.length === 0 ? 'completed' : 'errored';
 }

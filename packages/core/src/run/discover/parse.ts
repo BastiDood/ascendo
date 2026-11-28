@@ -16,6 +16,7 @@ import type {
 } from '#contract/tool.ts';
 import type { Fault as FaultContract } from '#contract/world.ts';
 import { AscendoError } from '#errors.ts';
+import { ROLES } from '#run/role.ts';
 
 export class InvalidSuiteFileError extends AscendoError {
 	override readonly name = 'InvalidSuiteFileError';
@@ -95,8 +96,12 @@ const TURN_REFERENCE = /^[^\/]+\/[^\/]+$/v;
 // A turn of a conversation, as `<conversation>/<turn>`, which is also the key of the turn.
 const TurnReference = z.string().regex(TURN_REFERENCE, 'Expected <conversation>/<turn>.');
 
+// Every case states what it measures, so that no verdict rests on a default.
+const CaseRole = z.enum(ROLES);
+
 export const PromptFrontMatter = SessionOverrides.extend({
-	// A case without triggers expects none, so every run counts.
+	role: CaseRole,
+	// A case without triggers expects none.
 	triggers: z.array(Trigger).default([]),
 	after: TurnReference.exactOptional(),
 });
@@ -118,8 +123,6 @@ const ConfigExport = z.strictObject({
 		mock: ModelSettings.exactOptional(),
 		judge: ModelSettings.exactOptional(),
 	}),
-	runs: Count.default(3),
-	ablation: z.boolean().default(false),
 	concurrency: Count.default(1),
 }) satisfies z.ZodType<Config>;
 export type ConfigExport = z.infer<typeof ConfigExport>;

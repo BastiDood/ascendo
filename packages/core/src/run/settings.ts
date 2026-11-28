@@ -3,23 +3,14 @@ import type { RunSettings } from '#contract/config.ts';
 import type { ConfigExport } from './discover/index.ts';
 
 export interface Settings {
-	readonly runs: number;
-	readonly ablation: boolean;
 	readonly concurrency: number;
 	readonly run: RunSettings;
 	readonly mock: RunSettings;
 	readonly judge: RunSettings;
 }
 
-export function resolveSettings({
-	models: { run, mock, judge },
-	runs,
-	ablation,
-	concurrency,
-}: ConfigExport) {
+export function resolveSettings({ models: { run, mock, judge }, concurrency }: ConfigExport) {
 	return {
-		runs,
-		ablation,
 		concurrency,
 		run,
 		mock: { ...run, ...mock },

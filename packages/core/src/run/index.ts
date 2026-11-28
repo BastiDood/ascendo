@@ -8,6 +8,7 @@ import { discoverSuite, type Case } from './discover/index.ts';
 import type { Invocation } from './invocation.ts';
 import { Ledger } from './ledger.ts';
 import { Memo } from './memo.ts';
+import { planOf, type Mode } from './mode.ts';
 import { planJobs, type AttemptJob } from './plan/index.ts';
 import { buildReport, writeReport, type InterruptedRun, type RunRecord } from './report.ts';
 import { Scheduler } from './schedule.ts';
@@ -34,6 +35,7 @@ export interface RunOptions {
 	readonly root: string;
 	readonly suite: string;
 	readonly plugin: string;
+	readonly mode: Mode;
 	readonly credentials: Credentials;
 	/** Runs every session again instead of reusing the cache. */
 	readonly force: boolean;
@@ -52,6 +54,7 @@ export async function runSuite({
 	root,
 	suite,
 	plugin,
+	mode,
 	credentials,
 	force,
 	signal,
@@ -102,11 +105,8 @@ export async function runSuite({
 		recordings: new Memo(async job => await recordTurn(invocation, job)),
 	};
 
-	const attempts = planJobs({
-		cases,
-		runs: settings.runs,
-		ablation: settings.ablation,
-	});
+	const plan = planOf(mode);
+	const attempts = planJobs({ cases, ...plan });
 	let finished = 0;
 	const runs = await Promise.all(
 		attempts.map(async job => {
@@ -120,6 +120,7 @@ export async function runSuite({
 	const report = buildReport({
 		suite: basename(suite),
 		started,
+		mode,
 		settings,
 		cases,
 		runs,
@@ -127,7 +128,7 @@ export async function runSuite({
 		cost: invocation.sandbox.ledger.totals,
 	});
 	const file = await writeReport(root, started, report);
-	if (typeof stopped === 'undefined') await invocation.store.prune();
+	if (plan.prunes && typeof stopped === 'undefined') await invocation.store.prune();
 
 	return { file, report };
 }
@@ -157,7 +158,16 @@ async function attemptOrInterrupt(
 	}
 }
 
-export type { FinishedRun, Report, RunRecord } from './report.ts';
-export type { ArmSummary, CaseSummary } from './score/index.ts';
+export type { FinishedRun, FullReport, LiteReport, Report, RunRecord } from './report.ts';
+export type {
+	ArmSummary,
+	CaseSummary,
+	ComparedCaseSummary,
+	Flag,
+	Interval,
+	RoleVerdict,
+	Verdict,
+} from './score/index.ts';
+export type { Mode } from './mode.ts';
+export type { Role } from './role.ts';
 export { credentialsFrom, MissingCredentialsError, type Credentials } from './credentials.ts';
-export { severityOf, type CaseClass } from './score/index.ts';

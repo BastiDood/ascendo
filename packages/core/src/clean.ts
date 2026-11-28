@@ -4,7 +4,7 @@ import { reportsDirectory } from './artifacts.ts';
 
 /**
  * Deletes the reports, the only output that Ascendo never deletes itself. The cache stays, because
- * every complete invocation prunes it.
+ * every complete `full` invocation prunes it.
  */
 export async function clean(root: string) {
 	const directory = reportsDirectory(root);

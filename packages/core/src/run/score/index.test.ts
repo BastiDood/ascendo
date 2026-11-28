@@ -1,11 +1,12 @@
 import { describe, expect, test } from 'vitest';
 
 import {
-	ablate,
+	compareCases,
 	scoreRun,
 	summarize,
 	summarizeSuite,
 	summarizeCases,
+	type CaseInput,
 	type ScoredRun,
 } from './index.ts';
 
@@ -70,7 +71,7 @@ describe('suite summary', () => {
 		});
 	});
 
-	test('leaves out and names a case without a usable run', () => {
+	test('leaves out and names a case without a completed run', () => {
 		expect.assertions(1);
 
 		const suite = summarizeSuite([
@@ -88,47 +89,122 @@ describe('suite summary', () => {
 	});
 });
 
-describe(ablate, () => {
-	test('classifies each case against its baseline and counts the classes', () => {
+describe(summarizeCases, () => {
+	test('flags a trigger that missed a completed plugin run', () => {
 		expect.assertions(2);
 
 		const runs = [
-			{ case: 'a', arm: 'plugin', usable: true, score: 1, graders: [], triggers: [] },
-			{ case: 'a', arm: 'baseline', usable: true, score: 0, graders: [], triggers: [] },
-			{ case: 'b', arm: 'plugin', usable: true, score: 1, graders: [], triggers: [] },
+			{ ...run('a', 'plugin', 1), triggers: ['p:triage'] },
+			{ ...run('a', 'plugin', 1), triggers: ['p:triage'] },
+			run('a', 'plugin', 1),
+		];
+		const [a] = summarizeCases([{ id: 'a', role: 'target', triggers: ['p:triage'] }], runs);
+
+		expect(a?.triggers.expected).toStrictEqual([{ name: 'p:triage', fired: 2 }]);
+		expect(a?.flags).toStrictEqual(['MISSED']);
+	});
+
+	test('counts the triggers of the completed runs only', () => {
+		expect.assertions(2);
+
+		const runs = [
+			{ ...run('a', 'plugin', 1), triggers: ['p:triage'] },
+			{ ...run('a', 'plugin', 1), triggers: ['p:triage'] },
+			{ ...run('a', 'plugin', 0), status: 'errored', triggers: ['p:triage'] },
 		] satisfies ScoredRun[];
-		const cases = summarizeCases(
+		const [a] = summarizeCases([{ id: 'a', role: 'target', triggers: ['p:triage'] }], runs);
+
+		expect(a?.triggers.expected).toStrictEqual([{ name: 'p:triage', fired: 2 }]);
+		expect(a?.flags).toStrictEqual([]);
+	});
+
+	test('gives the Wilson interval of the pass rate, not of the fractional passes', () => {
+		expect.assertions(2);
+
+		const [a] = summarizeCases(
+			[{ id: 'a', role: 'target', triggers: [] }],
+			arm('a', 'plugin', [1, 0.5, 1]),
+		);
+
+		// 2 passes of 3, though the scores sum to 2.5.
+		expect(a?.plugin.summary.interval?.lower).toBeCloseTo(0.2077, 4);
+		expect(a?.plugin.summary.interval?.upper).toBeCloseTo(0.9385, 4);
+	});
+});
+
+describe(compareCases, () => {
+	test('adds the difference of the means', () => {
+		expect.assertions(2);
+
+		const runs = [...arm('a', 'plugin', [1, 1, 1]), ...arm('a', 'baseline', [0, 0, 1])];
+		const [a] = compared([{ id: 'a', role: 'target', triggers: [] }], runs);
+
+		expect(a?.difference).toBeCloseTo(2 / 3);
+		expect(a?.flags).toStrictEqual([]);
+	});
+
+	test('flags only a target whose baseline mean reaches 0.9', () => {
+		expect.assertions(2);
+
+		const runs = [
+			...arm('target', 'plugin', [1, 1]),
+			...arm('target', 'baseline', [1, 0.8]),
+			...arm('canary', 'plugin', [1, 1]),
+			...arm('canary', 'baseline', [1, 1]),
+		];
+		const [target, canary] = compared(
 			[
-				{ id: 'a', triggers: [] },
-				{ id: 'b', triggers: [] },
+				{ id: 'target', role: 'target', triggers: [] },
+				{ id: 'canary', role: 'canary', triggers: [] },
 			],
 			runs,
 		);
 
-		const { cases: ablated, suite } = ablate(cases, runs);
+		expect(target?.flags).toStrictEqual(['SATURATED']);
+		expect(canary?.flags).toStrictEqual([]);
+	});
 
-		expect(ablated.map(({ ablation }) => ablation.class)).toStrictEqual([
-			'DECISIVE',
-			'INCONCLUSIVE',
-		]);
-		expect(suite.classes).toStrictEqual({
-			REGRESSION: 0,
-			FLAKY: 0,
-			INCONCLUSIVE: 1,
-			INERT: 0,
-			IMPROVEMENT: 0,
-			DECISIVE: 1,
-		});
+	test('counts only completed runs and leaves the difference out without one in each arm', () => {
+		expect.assertions(3);
+
+		const runs = [
+			...arm('a', 'plugin', [1, 0]),
+			{ ...run('a', 'baseline', 0), status: 'errored' },
+		] satisfies ScoredRun[];
+		const [a] = compared([{ id: 'a', role: 'canary', triggers: [] }], runs);
+
+		expect(a?.baseline.summary).toMatchObject({ runs: 0, finished: 1 });
+		expect(a?.baseline.summary.interval).toBeUndefined();
+		expect(a?.difference).toBeUndefined();
 	});
 });
 
-describe('summaries without a usable run', () => {
+function compared(cases: readonly CaseInput[], runs: readonly ScoredRun[]) {
+	return compareCases(summarizeCases(cases, runs), runs);
+}
+
+function arm(id: string, which: ScoredRun['arm'], scores: readonly number[]) {
+	return scores.map(score => run(id, which, score));
+}
+
+function run(id: string, which: ScoredRun['arm'], score: number) {
+	return {
+		case: id,
+		arm: which,
+		status: 'completed',
+		score,
+		graders: [],
+		triggers: [],
+	} satisfies ScoredRun;
+}
+
+describe('summaries without a completed run', () => {
 	test('leave the mean out of the case and of the suite', () => {
 		expect.assertions(2);
 
 		const empty = summarize([]);
 
-		expect(empty).toStrictEqual({ runs: 0, passes: 0, passAtK: [], passHatK: [] });
+		expect(empty).toStrictEqual({ runs: 0, passes: 0, total: 0, passAtK: [], passHatK: [] });
 		expect(summarizeSuite([{ id: 'a', summary: empty }])).toStrictEqual({
 			cases: 0,
 			excluded: ['a'],

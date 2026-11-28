@@ -1,11 +1,15 @@
-import {
-	severityOf,
-	type ArmSummary,
-	type CaseSummary,
-	type FinishedRun,
-	type Progress,
-	type Report,
-	type RunRecord,
+import type {
+	ArmSummary,
+	CaseSummary,
+	ComparedCaseSummary,
+	FinishedRun,
+	FullReport,
+	Interval,
+	LiteReport,
+	Progress,
+	Report,
+	RoleVerdict,
+	RunRecord,
 } from '@ascendo/core';
 
 const RATE = { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1 } as const;
@@ -25,48 +29,113 @@ export function progressLine(run: RunRecord, { finished, total }: Progress) {
 }
 
 function progressVerdict(run: RunRecord) {
-	if (run.status === 'interrupted') return 'interrupted';
-
-	const verdict = run.usable ? scoredVerdict(run) : 'not usable';
-	return run.reused === 'none' ? verdict : `${verdict}, reused ${run.reused}`;
-}
-
-/** The detail block of each case, then the table that compares the arms, then the cost. */
-export function reportLines(report: Report) {
-	const ordered = report.cases.toSorted(compareCases);
-	const lines: string[] = [];
-	for (const evalCase of ordered) lines.push(...caseLines(evalCase, report.runs), '');
-	lines.push(...tableLines(ordered, report), ...classLines(report), costLine(report.cost));
-	return lines;
-}
-
-/** The most severe class first; a suite without a baseline has no classes and keeps its order. */
-function compareCases({ ablation: a }: CaseSummary, { ablation: b }: CaseSummary) {
-	return typeof a === 'undefined' || typeof b === 'undefined'
-		? 0
-		: severityOf(a.class) - severityOf(b.class);
-}
-
-function caseLines({ id, plugin, triggers, ablation }: CaseSummary, runs: readonly RunRecord[]) {
-	const expected = triggers.expected.map(({ name }) => name);
-	const lines = [
-		typeof ablation === 'undefined' ? id : `${id}  ${ablation.class}`,
-		...armLines('plugin', plugin.summary, runsOf(runs, id, 'plugin'), expected),
-		...unexpectedLines(triggers),
-	];
-	if (typeof ablation !== 'undefined') {
-		lines.push(
-			...armLines('baseline', ablation.baseline.summary, runsOf(runs, id, 'baseline'), []),
-		);
+	switch (run.status) {
+		case 'interrupted':
+			return 'interrupted';
+		case 'errored':
+			return withReuse(run, 'errored');
+		case 'completed':
+			return withReuse(run, scoredVerdict(run));
 	}
+}
+
+function withReuse({ reused }: FinishedRun, verdict: string) {
+	return reused === 'none' ? verdict : `${verdict}, reused ${reused}`;
+}
+
+/** The detail block of each case, then the table of the cases, then in `full` the verdicts, then the cost. */
+export function reportLines(report: Report) {
+	switch (report.mode) {
+		case 'lite':
+			return liteReportLines(report);
+		case 'full':
+			return fullReportLines(report);
+	}
+}
+
+function liteReportLines(report: LiteReport) {
+	return [
+		...blockLines(report.cases.map(evalCase => pluginLines(evalCase, report.runs))),
+		...liteTableLines(report),
+		costLine(report.cost),
+	];
+}
+
+/**
+ * The verdicts compare the mean scores, so the tables show them rather than the pass rates, which
+ * the case blocks give. An arm or a suite without a completed run has no mean.
+ */
+function liteTableLines({ cases, summary }: LiteReport) {
+	const rows = cases.map(({ id, plugin, triggers, flags }) => [
+		id,
+		rateCell(plugin.summary.mean),
+		triggerCell(triggers, plugin.summary.runs),
+		flags.join(' '),
+	]);
+	return [
+		...renderTable(
+			[
+				['case', 'plugin', 'triggers', 'flags'],
+				...rows,
+				['suite', rateCell(summary.mean), '', ''],
+			],
+			[false, true, true, false],
+		),
+		...excludedLines('suite', summary.excluded),
+	];
+}
+
+/** The case that the plugin helps least comes first. */
+function fullReportLines(report: FullReport) {
+	const ordered = report.cases.toSorted(({ difference: a }, { difference: b }) =>
+		compareDifferences(a, b),
+	);
+	return [
+		...blockLines(ordered.map(evalCase => comparedLines(evalCase, report.runs))),
+		...fullTableLines(ordered, report),
+		...verdictLines(report.verdicts),
+		costLine(report.cost),
+	];
+}
+
+/** A case without a difference sorts before every case with one. */
+function compareDifferences(a: number | undefined, b: number | undefined) {
+	if (typeof a === 'undefined') return typeof b === 'undefined' ? 0 : -1;
+	return typeof b === 'undefined' ? 1 : a - b;
+}
+
+/** Each block ends with a blank line. */
+function blockLines(blocks: readonly (readonly string[])[]) {
+	const lines: string[] = [];
+	for (const block of blocks) lines.push(...block, '');
 	return lines;
 }
 
-function runsOf(runs: readonly RunRecord[], id: string, arm: RunRecord['arm']) {
-	return runs.filter(run => run.case === id && run.arm === arm);
+function comparedLines(evalCase: ComparedCaseSummary, runs: readonly RunRecord[]) {
+	const { id, baseline } = evalCase;
+	return [
+		...pluginLines(evalCase, runs),
+		...armLines('baseline', baseline.summary, runsOf(runs, id, 'baseline'), []),
+	];
 }
 
-/** An arm whose every run passed is one line; otherwise runs with the same outcome share a line. */
+function pluginLines({ id, plugin, triggers, flags }: CaseSummary, runs: readonly RunRecord[]) {
+	const expected = triggers.expected.map(({ name }) => name);
+	return [
+		[id, ...flags].join('  '),
+		...armLines('plugin', plugin.summary, runsOf(runs, id, 'plugin'), expected),
+		...unexpectedLines(triggers, plugin.summary.runs),
+	];
+}
+
+function unexpectedLines({ unexpected }: CaseSummary['triggers'], runs: number) {
+	if (unexpected.length === 0) return [];
+
+	const fired = unexpected.map(({ name, fired: count }) => `${name} ${count}/${runs}`);
+	return [`  ${'unexpected'.padEnd(LABEL_WIDTH)}  ${fired.join(', ')}`];
+}
+
+/** An arm whose every run passed and fired its triggers is one line; otherwise runs with the same outcome share a line. */
 function armLines(
 	arm: RunRecord['arm'],
 	summary: ArmSummary,
@@ -74,7 +143,7 @@ function armLines(
 	expected: readonly string[],
 ) {
 	const lines = [`  ${arm.padEnd(LABEL_WIDTH)}  ${countOf(summary)}`];
-	if (runs.every(run => run.status !== 'interrupted' && run.usable && run.passed)) return lines;
+	if (runs.every(run => isClean(run, expected))) return lines;
 
 	const outcomes = Map.groupBy(runs, run => runLines(run, expected).join('\n'));
 	for (const [outcome, group] of outcomes) {
@@ -89,24 +158,39 @@ function armLines(
 	return lines;
 }
 
-function countOf({ runs: usable, finished, passes }: ArmSummary) {
-	if (usable === 0) return `no usable run of ${finished}`;
+function countOf({ runs: completed, finished, passes }: ArmSummary) {
+	if (completed === 0) return `no completed run of ${finished}`;
 
-	const passed = `${passes}/${usable} passed`;
-	return usable === finished ? passed : `${passed}, ${usable} of ${finished} usable`;
+	const passed = `${passes}/${completed} passed`;
+	return completed === finished ? passed : `${passed}, ${finished - completed} errored`;
+}
+
+function isClean(run: RunRecord, expected: readonly string[]) {
+	switch (run.status) {
+		case 'interrupted':
+		case 'errored':
+			return false;
+		case 'completed': {
+			const silent = silentOf(run, expected);
+			return run.passed && silent.length === 0;
+		}
+	}
 }
 
 /** The outcome of one run, without its attempt, so that runs with the same outcome can merge. */
 function runLines(run: RunRecord, expected: readonly string[]) {
-	if (run.status === 'interrupted') return ['interrupted'];
-	if (run.usable) return [scoredVerdict(run), ...failingGraderLines(run)];
-
-	const silent = expected.filter(name => !run.triggers.includes(name));
-	return [
-		'not usable',
-		...run.session.errors.map(error => `session error: ${error}`),
-		...silent.map(name => `${name} did not fire`),
-	];
+	switch (run.status) {
+		case 'interrupted':
+			return ['interrupted'];
+		case 'errored':
+			return ['errored', ...run.session.errors.map(error => `session error: ${error}`)];
+		case 'completed':
+			return [
+				scoredVerdict(run),
+				...failingGraderLines(run),
+				...silentOf(run, expected).map(name => `${name} did not fire`),
+			];
+	}
 }
 
 function scoredVerdict({ passed, score }: Pick<FinishedRun, 'passed' | 'score'>) {
@@ -125,6 +209,11 @@ function failingGraderLines({ graders }: FinishedRun) {
 	return lines;
 }
 
+/** The expected triggers that did not fire in a run. */
+function silentOf({ triggers }: FinishedRun, expected: readonly string[]) {
+	return expected.filter(name => !triggers.includes(name));
+}
+
 /** Consecutive attempts collapse into a range, so that `#1-3` stands for three runs with one outcome. */
 export function formatAttempts(attempts: readonly number[]) {
 	const ranges: [number, number][] = [];
@@ -138,62 +227,34 @@ export function formatAttempts(attempts: readonly number[]) {
 		.join(', ');
 }
 
-function unexpectedLines({ runs, unexpected }: CaseSummary['triggers']) {
-	if (unexpected.length === 0) return [];
-
-	const fired = unexpected.map(({ name, fired: count }) => `${name} ${count}/${runs}`);
-	return [`  ${'unexpected'.padEnd(LABEL_WIDTH)}  ${fired.join(', ')}`];
+function runsOf(runs: readonly RunRecord[], id: string, arm: RunRecord['arm']) {
+	return runs.filter(run => run.case === id && run.arm === arm);
 }
 
-/**
- * The pass rates decide the class, so the table shows them rather than the mean scores. pass@1 is
- * the pass rate, and an arm or a suite without a usable run has none.
- */
-function tableLines(cases: readonly CaseSummary[], { summary, ablation }: Report) {
-	const suitePlugin = summary.passAtK.at(0);
-	if (typeof ablation === 'undefined') {
-		const rows = cases.map(({ id, plugin, triggers }) => [
-			id,
-			rateCell(plugin.summary.passAtK.at(0)),
-			triggerCell(triggers),
-		]);
-		return [
-			...renderTable(
-				[['case', 'plugin', 'triggers'], ...rows, ['suite', rateCell(suitePlugin), '']],
-				[false, true, true],
-			),
-			...excludedLines('suite', summary.excluded),
-		];
-	}
-
-	const rows = cases.map(({ id, plugin, triggers, ablation: caseAblation }) => {
-		const withPlugin = plugin.summary.passAtK.at(0);
-		const without = caseAblation?.baseline.summary.passAtK.at(0);
-		return [
-			caseAblation?.class ?? '',
-			id,
-			rateCell(withPlugin),
-			rateCell(without),
-			deltaCell(withPlugin, without),
-			triggerCell(triggers),
-		];
-	});
-	const suiteBaseline = ablation.baseline.passAtK.at(0);
+function fullTableLines(cases: readonly ComparedCaseSummary[], { summary, baseline }: FullReport) {
+	const rows = cases.map(({ id, plugin, baseline: without, difference, triggers, flags }) => [
+		id,
+		rateCell(plugin.summary.mean),
+		rateCell(without.summary.mean),
+		deltaCell(difference),
+		triggerCell(triggers, plugin.summary.runs),
+		flags.join(' '),
+	]);
 	const suite = [
-		'',
 		'suite',
-		rateCell(suitePlugin),
-		rateCell(suiteBaseline),
-		deltaCell(suitePlugin, suiteBaseline),
+		rateCell(summary.mean),
+		rateCell(baseline.mean),
+		suiteDeltaCell(summary.mean, baseline.mean),
+		'',
 		'',
 	];
 	return [
 		...renderTable(
-			[['class', 'case', 'plugin', 'baseline', 'Δ', 'triggers'], ...rows, suite],
-			[false, false, true, true, true, true],
+			[['case', 'plugin', 'baseline', 'Δ', 'triggers', 'flags'], ...rows, suite],
+			[false, true, true, true, true, false],
 		),
 		...excludedLines('suite', summary.excluded),
-		...excludedLines('baseline', ablation.baseline.excluded),
+		...excludedLines('baseline', baseline.excluded),
 	];
 }
 
@@ -201,15 +262,86 @@ function rateCell(rate: number | undefined) {
 	return typeof rate === 'undefined' ? 'n/a' : formatRate(rate);
 }
 
-/** Only 0 prints as 0.0% and only 1 prints as 100.0%, so that no rate looks absent or perfect when it is not. */
-export function formatRate(rate: number) {
-	return percent.format(clampEnds(rate));
+/** The expected trigger that fired least, out of the completed plugin runs. */
+function triggerCell({ expected }: CaseSummary['triggers'], runs: number) {
+	return expected.length === 0
+		? '-'
+		: `${Math.min(...expected.map(({ fired }) => fired))}/${runs}`;
 }
 
-function deltaCell(plugin: number | undefined, baseline: number | undefined) {
+function suiteDeltaCell(plugin: number | undefined, baseline: number | undefined) {
 	return typeof plugin === 'undefined' || typeof baseline === 'undefined'
 		? 'n/a'
 		: formatDelta(plugin - baseline);
+}
+
+function excludedLines(label: string, excluded: readonly string[]) {
+	return excluded.length === 0
+		? []
+		: [`${label} leaves out ${excluded.join(', ')}: no completed run`];
+}
+
+/** One row for each role, after a blank line; the note names what keeps a verdict open. */
+function verdictLines(verdicts: readonly RoleVerdict[]) {
+	if (verdicts.length === 0) return [];
+
+	const rows = verdicts.map(verdict => [
+		roleLabel(verdict),
+		verdict.verdict,
+		deltaCell(verdict.estimate),
+		intervalCell(verdict.interval),
+		String(verdict.cases),
+		noteOf(verdict),
+	]);
+	return [
+		'',
+		...renderTable(
+			[['role', 'verdict', 'Δ', '95% CI', 'cases', 'note'], ...rows],
+			[false, false, true, true, true, false],
+		),
+	];
+}
+
+function roleLabel({ role }: RoleVerdict) {
+	switch (role) {
+		case 'target':
+			return 'targets';
+		case 'canary':
+			return 'canaries';
+	}
+}
+
+function deltaCell(delta: number | undefined) {
+	return typeof delta === 'undefined' ? 'n/a' : formatDelta(delta);
+}
+
+function intervalCell(interval: Interval | undefined) {
+	return typeof interval === 'undefined'
+		? 'n/a'
+		: `${formatDelta(interval.lower)} to ${formatDelta(interval.upper)}`;
+}
+
+function noteOf({ detectable, margin, excluded }: RoleVerdict) {
+	const notes: string[] = [];
+	if (typeof detectable !== 'undefined') notes.push(detectableNote(detectable, margin));
+	if (excluded.length > 0) notes.push(`leaves out ${excluded.join(', ')}`);
+	return notes.join('; ');
+}
+
+/**
+ * The effect is a distance from the null bound `-margin`. A difference of scores lies in [-1, 1],
+ * so no difference lies farther than `1 + margin` from the bound, and a test that needs more detects
+ * nothing.
+ */
+function detectableNote(detectable: number, margin: number) {
+	return detectable <= 1 + margin
+		? `detects ±${percent.format(detectable)} from ${formatDelta(-margin)}`
+		: 'detects nothing';
+}
+
+/** Only 0 prints as 0.0% and only 1 prints as 100.0%, so that no rate looks absent or perfect when it is not. */
+export function formatRate(rate: number) {
+	return percent.format(clampEnds(rate));
 }
 
 /** The difference of two rates, with the same ends as `formatRate` and a sign. */
@@ -231,13 +363,6 @@ function isEnd(rate: number) {
 	}
 }
 
-/** The expected trigger that fired least, because a run counts only when every one fired. */
-function triggerCell({ runs, expected }: CaseSummary['triggers']) {
-	return expected.length === 0
-		? '-'
-		: `${Math.min(...expected.map(({ fired }) => fired))}/${runs}`;
-}
-
 /** Text columns align left and number columns align right, so that the decimal points line up. */
 function renderTable(rows: readonly (readonly string[])[], numeric: readonly boolean[]) {
 	const widths = numeric.map((_, column) =>
@@ -252,19 +377,6 @@ function renderTable(rows: readonly (readonly string[])[], numeric: readonly boo
 			.join('  ')
 			.trimEnd(),
 	);
-}
-
-function excludedLines(label: string, excluded: readonly string[]) {
-	return excluded.length === 0
-		? []
-		: [`${label} leaves out ${excluded.join(', ')}: no usable run`];
-}
-
-function classLines({ ablation }: Report) {
-	if (typeof ablation === 'undefined') return [];
-
-	const counts = Object.entries(ablation.classes).filter(([, count]) => count > 0);
-	return [`classes: ${counts.map(([name, count]) => `${count} ${name}`).join(', ')}`];
 }
 
 function costLine({ agentUsd, judgeUsd, recordingUsd }: Report['cost']) {

@@ -2,10 +2,13 @@ import type { Writable } from 'type-fest';
 
 import { compareCodeUnits } from '#order.ts';
 import type { Arm } from '#run/arm.ts';
+import type { Role } from '#run/role.ts';
 
-import { classify, type CaseClass } from './classify.ts';
+import { meanOf, sumOf, wilson, type Interval } from './statistics.ts';
+import { differenceOf } from './verdict.ts';
 
-export { severityOf, type CaseClass } from './classify.ts';
+export type { Interval } from './statistics.ts';
+export { judgeRoles, type RoleVerdict, type Verdict } from './verdict.ts';
 
 export interface GraderOutcome {
 	readonly id: string;
@@ -17,6 +20,9 @@ export interface GraderOutcome {
 
 /** A run or a grader passes only with a perfect score. */
 const THRESHOLD = 1;
+
+/** A target whose baseline mean score reaches this leaves the plugin no room to show a gain. */
+const CEILING = 0.9;
 
 export function scoreRun(outcomes: readonly GraderOutcome[]) {
 	const failsRequirement = outcomes.some(({ required, score }) => required && score < 1);
@@ -36,18 +42,20 @@ function weightedMean(outcomes: readonly GraderOutcome[]) {
 export interface Summary {
 	readonly runs: number;
 	readonly passes: number;
-	/** Absent without a usable run, which no score could stand for. */
+	/** The sum of the scores, as fractional passes. */
+	readonly total: number;
+	/** Absent without a completed run, which no score could stand for. */
 	readonly mean?: number;
 	readonly passAtK: readonly number[];
 	readonly passHatK: readonly number[];
 }
 
 export interface SuiteSummary {
-	/** The cases with at least one usable run, which the aggregates count. */
+	/** The cases with at least one completed run, which the aggregates count. */
 	readonly cases: number;
-	/** The cases without a usable run, which would otherwise count as a 0 that no run produced. */
+	/** The cases without a completed run, which would otherwise count as a 0 that no run produced. */
 	readonly excluded: readonly string[];
-	/** Absent when no case has a usable run. */
+	/** Absent when no case has a completed run. */
 	readonly mean?: number;
 	readonly passAtK: readonly number[];
 	readonly passHatK: readonly number[];
@@ -55,6 +63,8 @@ export interface SuiteSummary {
 
 export interface ArmSummary extends Summary {
 	readonly finished: number;
+	/** The Wilson interval of the pass rate; absent without a completed run. */
+	readonly interval?: Interval;
 }
 
 export interface GraderSummary {
@@ -72,40 +82,37 @@ export interface TriggerCount {
 	readonly fired: number;
 }
 
+/** The counts of the completed runs of the plugin arm, out of `plugin.summary.runs`. */
 export interface TriggerReading {
-	readonly runs: number;
 	readonly expected: readonly TriggerCount[];
 	readonly unexpected: readonly TriggerCount[];
 }
 
-export interface Ablation {
-	readonly baseline: ArmResult;
-	readonly class: CaseClass;
-}
+/**
+ * `SATURATED`: a target whose baseline mean score is at least 0.9. `MISSED`: an expected trigger
+ * did not fire in every completed run of the plugin arm.
+ */
+export type Flag = 'SATURATED' | 'MISSED';
 
 export interface CaseSummary {
 	readonly id: string;
+	readonly role: Role;
 	readonly plugin: ArmResult;
 	readonly triggers: TriggerReading;
-	readonly ablation?: Ablation;
+	readonly flags: readonly Flag[];
 }
 
-export interface AblatedCaseSummary extends CaseSummary {
-	readonly ablation: Ablation;
-}
-
-export type ClassCounts = Readonly<Record<CaseClass, number>>;
-
-export interface SuiteAblation {
-	readonly baseline: SuiteSummary;
-	readonly classes: ClassCounts;
+export interface ComparedCaseSummary extends CaseSummary {
+	readonly baseline: ArmResult;
+	/** The mean score of the plugin arm minus that of the baseline arm; absent unless both arms completed a run. */
+	readonly difference?: number;
 }
 
 export interface ScoredRun {
 	readonly case: string;
 	readonly arm: Arm;
-	/** A run counts only when it completed without session errors and fired every expected trigger. */
-	readonly usable: boolean;
+	/** Only a completed run counts toward the summaries. */
+	readonly status: 'completed' | 'errored';
 	readonly score: number;
 	readonly graders: readonly GraderOutcome[];
 	/** The skills and agents of the plugin that fired; empty in the baseline arm. */
@@ -114,30 +121,35 @@ export interface ScoredRun {
 
 export interface CaseInput {
 	readonly id: string;
-	/** The skills and agents of the plugin that every counted run must fire. */
+	readonly role: Role;
+	/** The skills and agents of the plugin that every plugin run should fire. */
 	readonly triggers: readonly string[];
 }
 
+/** Summarizes the plugin arm of each case, with its triggers. */
 export function summarizeCases(cases: readonly CaseInput[], runs: readonly ScoredRun[]) {
-	return cases.map(({ id, triggers }) => {
-		const plugin = runsOf(runs, id, 'plugin');
+	return cases.map(({ id, role, triggers }) => {
+		const pluginRuns = runsOf(runs, id, 'plugin');
+		const plugin = summarizeRuns(pluginRuns);
+		const reading = readTriggers(pluginRuns, triggers);
 		return {
 			id,
-			plugin: summarizeRuns(plugin),
-			triggers: readTriggers(plugin, triggers),
+			role,
+			plugin,
+			triggers: reading,
+			flags: missed(reading, plugin.summary.runs) ? ['MISSED'] : [],
 		} satisfies CaseSummary;
 	});
 }
 
 function readTriggers(runs: readonly ScoredRun[], expected: readonly string[]) {
 	const counts = new Map<string, number>();
-	for (const { triggers } of runs) {
+	for (const { triggers } of runs.filter(run => isCompleted(run))) {
 		for (const name of triggers) counts.set(name, (counts.get(name) ?? 0) + 1);
 	}
 
 	const listed = new Set(expected);
 	return {
-		runs: runs.length,
 		expected: expected.map(name => ({ name, fired: counts.get(name) ?? 0 })),
 		unexpected: counts
 			.entries()
@@ -148,34 +160,45 @@ function readTriggers(runs: readonly ScoredRun[], expected: readonly string[]) {
 	} satisfies TriggerReading;
 }
 
-/** Classifies each case against its baseline runs, and summarizes the baseline of the suite. */
-export function ablate(cases: readonly CaseSummary[], runs: readonly ScoredRun[]) {
-	const ablated = cases.map(({ id, plugin, triggers }) => {
-		const baseline = summarizeRuns(runsOf(runs, id, 'baseline'));
-		const ablation = { baseline, class: classify(plugin.summary, baseline.summary) };
-		return { id, plugin, triggers, ablation } satisfies AblatedCaseSummary;
-	});
-
-	const suite = {
-		baseline: summarizeSuite(
-			ablated.map(({ id, ablation: { baseline } }) => ({ id, summary: baseline.summary })),
-		),
-		classes: countClasses(ablated.map(({ ablation }) => ablation.class)),
-	} satisfies SuiteAblation;
-
-	return { cases: ablated, suite };
+function missed({ expected }: TriggerReading, completed: number) {
+	return expected.some(({ fired }) => fired < completed);
 }
 
-function summarizeRuns(runs: readonly ScoredRun[]) {
-	const usable = runs.filter(({ usable: isUsable }) => isUsable);
+/** Adds the baseline arm to each case, with the difference of the means and the `SATURATED` flag. */
+export function compareCases(cases: readonly CaseSummary[], runs: readonly ScoredRun[]) {
+	return cases.map(({ id, role, plugin, triggers, flags }) => {
+		const baseline = summarizeRuns(runsOf(runs, id, 'baseline'));
+		const compared: Writable<ComparedCaseSummary> = {
+			id,
+			role,
+			plugin,
+			triggers,
+			baseline,
+			flags: saturatedOf(role, baseline.summary.mean) ? ['SATURATED', ...flags] : flags,
+		};
+		const difference = differenceOf(plugin.summary, baseline.summary);
+		if (typeof difference !== 'undefined') compared.difference = difference;
+		return compared;
+	});
+}
+
+/** Summarizes the completed runs of one arm of one case; `finished` counts the errored runs too. */
+function summarizeRuns(finished: readonly ScoredRun[]) {
+	const completed = finished.filter(run => isCompleted(run));
 	const graders = Map.groupBy(
-		usable.flatMap(({ graders: outcomes }) => outcomes),
+		completed.flatMap(({ graders: outcomes }) => outcomes),
 		({ id: grader }) => grader,
 	);
 
-	const summary = summarize(usable.map(({ score }) => score));
+	const summary: Writable<ArmSummary> = {
+		...summarize(completed.map(({ score }) => score)),
+		finished: finished.length,
+	};
+	if (summary.runs > 0) {
+		summary.interval = wilson({ successes: summary.passes, runs: summary.runs });
+	}
 	return {
-		summary: { ...summary, finished: runs.length },
+		summary,
 		graders: graders
 			.entries()
 			.map(([grader, outcomes]) => {
@@ -183,16 +206,23 @@ function summarizeRuns(runs: readonly ScoredRun[]) {
 				return { id: grader, summary: summarize(graderScores) };
 			})
 			.toArray(),
-	};
+	} satisfies ArmResult;
+}
+
+/** Only a completed run counts; an errored session may have stopped before its triggers and graders. */
+function isCompleted({ status }: ScoredRun) {
+	return status === 'completed';
 }
 
 export function summarize(scores: readonly number[]) {
 	const runs = scores.length;
 	const { length: passes } = scores.filter(score => score >= THRESHOLD);
 
+	const total = sumOf(scores);
 	const summary: Writable<Summary> = {
 		runs,
 		passes,
+		total,
 		passAtK: Array.from({ length: runs }, (_, index) =>
 			passAtK({ runs, passes, k: index + 1 }),
 		),
@@ -200,12 +230,22 @@ export function summarize(scores: readonly number[]) {
 			passHatK({ runs, passes, k: index + 1 }),
 		),
 	};
-	if (runs > 0) summary.mean = sumOf(scores) / runs;
+	if (runs > 0) summary.mean = total / runs;
 	return summary;
 }
 
 function runsOf(runs: readonly ScoredRun[], id: string, arm: Arm) {
 	return runs.filter(run => run.case === id && run.arm === arm);
+}
+
+/** Only a target needs room to gain; a canary is meant to pass without the plugin. */
+function saturatedOf(role: Role, baseline: number | undefined) {
+	switch (role) {
+		case 'target':
+			return typeof baseline !== 'undefined' && baseline >= CEILING;
+		case 'canary':
+			return false;
+	}
 }
 
 export interface SuiteArm {
@@ -235,22 +275,15 @@ export function summarizeSuite(arms: readonly SuiteArm[]) {
 		passAtK: ratesUpTo(cases, depth, passAtK),
 		passHatK: ratesUpTo(cases, depth, passHatK),
 	};
-	if (means.length > 0) suite.mean = sumOf(means) / means.length;
+	if (means.length > 0) suite.mean = meanOf(means);
 	return suite;
 }
 
 /** The mean rate over the cases for each k up to `depth`, the fewest runs of any case, so that `cases` is never empty. */
 function ratesUpTo(cases: readonly Summary[], depth: number, rate: typeof passAtK) {
-	return Array.from(
-		{ length: depth },
-		(_, index) =>
-			sumOf(cases.map(({ runs, passes }) => rate({ runs, passes, k: index + 1 }))) /
-			cases.length,
+	return Array.from({ length: depth }, (_, index) =>
+		meanOf(cases.map(({ runs, passes }) => rate({ runs, passes, k: index + 1 }))),
 	);
-}
-
-function sumOf(values: readonly number[]) {
-	return values.reduce((total, value) => total + value, 0);
 }
 
 /** The unbiased estimator of Chen et al. (2021), as a product so that no binomial coefficient overflows. */
@@ -269,20 +302,6 @@ function passHatK({ runs, passes, k }: PassSample) {
 	let pass = 1;
 	for (let i = 0; i < k; ++i) pass *= (passes - i) / (runs - i);
 	return pass;
-}
-
-/** Counts each class, from the most severe to the least severe. */
-function countClasses(classes: readonly CaseClass[]) {
-	const counts = {
-		REGRESSION: 0,
-		FLAKY: 0,
-		INCONCLUSIVE: 0,
-		INERT: 0,
-		IMPROVEMENT: 0,
-		DECISIVE: 0,
-	} satisfies ClassCounts;
-	for (const caseClass of classes) ++counts[caseClass];
-	return counts;
 }
 
 interface PassSample {

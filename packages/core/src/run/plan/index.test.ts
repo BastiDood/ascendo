@@ -13,7 +13,11 @@ describe(planJobs, () => {
 	test('plans every attempt of every arm', () => {
 		expect.assertions(1);
 
-		const attempts = planJobs({ cases: [{ id: 'a', judges: [] }], runs: 2, ablation: true });
+		const attempts = planJobs({
+			cases: [{ id: 'a', judges: [] }],
+			arms: ['plugin', 'baseline'],
+			runs: 2,
+		});
 
 		expect(attempts.map(({ arm, attempt }) => `${arm}:${attempt}`)).toStrictEqual([
 			'plugin:1',
@@ -32,7 +36,7 @@ describe(planJobs, () => {
 				{ id: 'b', judges: [], continues: upload },
 			],
 			runs: 1,
-			ablation: false,
+			arms: ['plugin'],
 		});
 
 		expect(first?.turn).toBe(second?.turn);
@@ -47,7 +51,7 @@ describe(planJobs, () => {
 		const [plugin, baseline] = planJobs({
 			cases: [{ id: 'a', judges: [], continues: upload }],
 			runs: 1,
-			ablation: true,
+			arms: ['plugin', 'baseline'],
 		});
 
 		expect(plugin?.turn).not.toBe(baseline?.turn);
@@ -62,7 +66,7 @@ describe(planJobs, () => {
 				{ id: 'flat', judges: [] },
 			],
 			runs: 1,
-			ablation: false,
+			arms: ['plugin'],
 		});
 
 		const order = [
