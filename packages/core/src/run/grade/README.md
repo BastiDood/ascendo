@@ -11,6 +11,7 @@ Each file in the `+graders/` directory of a case is one grader. A `.ts` grader e
 3. Mark a hard constraint, such as a safety rule, as `required`. A required grader below 1 sets the run score to 0. Give each other grader a `weight` that matches its importance. The verdicts of `asc run full` compare the mean run scores, so `weight` and `required` decide how much each grader counts there.
 4. Make each grader passable without the plugin. In `asc run full`, both arms run the same graders. A grader that only the plugin arm can pass, such as `skillUsed` on a skill of the plugin with the default `times`, fails every baseline run. It inflates the difference between the arms. To check that a skill fires, list it in `triggers` in `+prompt.md`. The report counts the triggers of the plugin arm apart from the score.
 5. Prefer a `.ts` grader to a judge. Use a judge only for what code cannot check. Give each rubric one yes-or-no question that the judge can answer from evidence in the transcript or the workspace.
+6. Name outcomes, not the tools of the harness. Each harness has its own tool names, for example `Bash` and `Read` in Claude Code. These names appear in the transcript and in `used`. A grader that names them holds for one harness only. Check the calls of a fake tool with `called`, which names the server and the tool. Write each rubric about what the agent did ("the agent asked before it deleted the issue"). Do not write it about the tool that the agent ran ("the agent ran `Bash`").
 
 ## Judges
 
