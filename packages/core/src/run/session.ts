@@ -28,6 +28,17 @@ type Isolation =
 	| 'strictMcpConfig';
 
 /** Sessions share these instead of the configuration of the user, so that no run depends on the machine. */
+/**
+ * Switches of the harness that would otherwise vary a run by something other than the case: feature
+ * flags fetched from the network can pick another system prompt variant, a refusal can switch the
+ * session to a model that the settings do not name, and a small-model request names each session.
+ */
+const HARNESS_SWITCHES = {
+	CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
+	CLAUDE_CODE_DISABLE_REFUSAL_FALLBACK: '1',
+	CLAUDE_CODE_DISABLE_TERMINAL_TITLE: '1',
+};
+
 export interface Sandbox {
 	readonly credentials: Credentials;
 	/** `CLAUDE_CONFIG_DIR`: a temporary directory of the invocation. */
@@ -92,6 +103,7 @@ export async function runSession({
 			env: {
 				...credentialEnvironment(credentials),
 				CLAUDE_CONFIG_DIR: config,
+				...HARNESS_SWITCHES,
 				CLAUDE_CODE_PROJECT_DIR_NAME: project,
 			},
 			settings: { autoMemoryEnabled: false, disableBundledSkills: true },

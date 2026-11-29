@@ -363,7 +363,10 @@ A stop rejects the waiting sessions, and a running session keeps its slot until 
 Runs must not depend on the machine they run on, and they must not see each other.
 
 - The CLI reads the credentials from `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`). An API key wins, as it does in Claude Code. Without either variable, `asc run` fails with `MissingCredentialsError`.
-- A session receives no other variable from the host. Its environment is the credential, `CLAUDE_CONFIG_DIR`, and `CLAUDE_CODE_PROJECT_DIR_NAME`. The host variables of a desktop app (for example the account e-mail) never reach the model.
+- A session receives no other variable from the host. The host variables of a desktop app (for example the account e-mail) never reach the model. Its environment is the credential, `CLAUDE_CONFIG_DIR`, `CLAUDE_CODE_PROJECT_DIR_NAME`, and three switches of the harness:
+  - `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`: no feature flags, telemetry, error reporting, or auto-update. A feature flag can pick another system prompt variant, so that two runs on one machine could get different prompts.
+  - `CLAUDE_CODE_DISABLE_REFUSAL_FALLBACK=1`: a refusal does not switch the session to a fallback model, so that every score comes from the configured model.
+  - `CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1`: no small-model request names the session, which saves its cost in every run.
 - Each invocation has its own temporary `CLAUDE_CONFIG_DIR`, so a session never reads the configuration, the memory, or the sessions of the user. Each session has its own `CLAUDE_CODE_PROJECT_DIR_NAME`, so that session files never collide.
 - Every session has `settingSources: []`, `strictMcpConfig: true`, `persistSession` only for a turn recording, and `settings: { autoMemoryEnabled: false, disableBundledSkills: true }`.
 - An agent session and a turn recording also have `mcpServers` with the fake servers only, `systemPrompt: { type: 'preset', preset: 'claude_code' }`, and `permissionMode: 'auto'`. A judge vote has no MCP servers, its own system prompt, and `permissionMode: 'dontAsk'` (see [Graders](#graders)).
