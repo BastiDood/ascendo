@@ -25,3 +25,11 @@ minimumReleaseAgeStrict: true
 saveTypes: true
 
 trustPolicy: no-downgrade
+
+permissions:
+  drizzle-kit:
+    build: false
+    skills: false
+  tsdown:
+    build: false
+    skills: false
