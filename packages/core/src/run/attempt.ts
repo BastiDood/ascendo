@@ -277,7 +277,6 @@ async function judgeAttempt(graded: Graded, judge: Judge, evidence: SharedEviden
 				},
 				run,
 				{
-					prompt: job.case.prompt,
 					slot: async vote => await invocation.scheduler.run(job.votePriority, vote),
 					evidence,
 					sandbox,
