@@ -16,7 +16,7 @@ import {
 	type WorldState,
 } from '#run/snapshot.ts';
 
-import type { Locations } from './scrub.ts';
+import type { Aliases, Location, Locations } from './scrub.ts';
 
 const Meta = z.strictObject({
 	harness: z.string(),
@@ -84,19 +84,34 @@ export async function readSession(directory: string) {
 	return await readFile(join(directory, SESSION), 'utf8');
 }
 
-export { restore, scrub, type Locations } from './scrub.ts';
+export { restore, scrub, type Aliases, type Location, type Locations } from './scrub.ts';
 
+/** The other spellings of a path, by kind. */
+export type Spell = (path: string) => Aliases;
+
+interface LocationPaths {
+	readonly cwd: string;
+	readonly config: string;
+	readonly session?: string;
+}
+
+/** The locations with the aliases that `spell` gives each one. */
 export function locationsOf(
-	{ cwd, config, session }: Omit<Locations, 'plugins'>,
+	{ cwd, config, session }: LocationPaths,
 	plugins: readonly PluginRoot[],
+	spell: Spell,
 ) {
 	const locations: Writable<Locations> = {
-		cwd,
-		config,
-		plugins: Object.fromEntries(plugins.map(({ name, root }) => [name, root])),
+		cwd: locate(cwd, spell),
+		config: locate(config, spell),
+		plugins: Object.fromEntries(plugins.map(({ name, root }) => [name, locate(root, spell)])),
 	};
 	if (typeof session !== 'undefined') locations.session = session;
 	return locations;
+}
+
+function locate(path: string, spell: Spell) {
+	return { path, aliases: spell(path) } satisfies Location;
 }
 
 async function recordingAt(directory: string, carried: Totals) {

@@ -8,6 +8,7 @@ import { runAgent } from './agent.ts';
 import { credentialsFrom } from './credentials.ts';
 import { runJudge } from './judge.ts';
 import { resumeRecording } from './recording.ts';
+import { spell } from './spellings.ts';
 
 // The installed Agent SDK has a version, or the installation is broken.
 const Manifest = z.object({ version: z.string() });
@@ -27,6 +28,7 @@ export const CLAUDE = {
 			agent: async run => await runAgent(sandbox, run),
 			judge: async run => await runJudge(sandbox, run),
 			resume: async (recording, target) => await resumeRecording(config, recording, target),
+			spell,
 		};
 	},
 } satisfies ProcessHarness;

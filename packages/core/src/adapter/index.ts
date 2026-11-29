@@ -42,7 +42,10 @@ export {
 	locationsOf,
 	restore,
 	scrub,
+	type Aliases,
+	type Location,
 	type Locations,
 	type PluginRoot,
+	type Spell,
 } from '#run/history/index.ts';
 export { compareCodeUnits } from '#order.ts';

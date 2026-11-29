@@ -16,7 +16,7 @@ import {
 	SharedEvidence,
 	type GradedRun,
 } from './grade/index.ts';
-import { locationsOf } from './history/index.ts';
+import { locationsOf, type Spell } from './history/index.ts';
 import type { Invocation } from './invocation.ts';
 import { launch, sessionKey, startOf, type Launched, type Start } from './launch.ts';
 import type { AttemptJob } from './plan/index.ts';
@@ -135,7 +135,8 @@ async function runAttemptSession(
 			cwd,
 			plugins: evalCase.plugins,
 		});
-		return await storeSession({ staging, config: invocation.sandbox.config }, launched);
+		const { config, harness } = invocation.sandbox;
+		return await storeSession({ staging, config, spell: harness.sessions.spell }, launched);
 	});
 }
 
@@ -143,10 +144,11 @@ interface SessionTarget {
 	readonly staging: string;
 	/** The `CLAUDE_CONFIG_DIR` of the session, which its logs name. */
 	readonly config: string;
+	readonly spell: Spell;
 }
 
 async function storeSession(
-	{ staging, config }: SessionTarget,
+	{ staging, config, spell }: SessionTarget,
 	{ cwd, worlds, plugins, agent: { outcome, session, changes, calls } }: Launched,
 ) {
 	const stored = {
@@ -159,7 +161,7 @@ async function storeSession(
 		workspace: cwd,
 		worlds,
 		stored,
-		locations: locationsOf({ cwd, config }, plugins),
+		locations: locationsOf({ cwd, config }, plugins, spell),
 		trace: {
 			skills: [...outcome.skills],
 			// Graders read the calls as JSON, the same as in a later invocation that reuses them.

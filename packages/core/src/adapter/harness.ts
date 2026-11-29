@@ -2,7 +2,7 @@ import type { StandardJSONSchemaV1 } from '@standard-schema/spec';
 
 import type { RunSettings, SessionSettings } from '#contract/config.ts';
 import type { Message } from '#contract/grade.ts';
-import type { PluginRoot } from '#run/history/index.ts';
+import type { PluginRoot, Spell } from '#run/history/index.ts';
 import type { HarnessDescription, Totals } from '#run/session.ts';
 import type { RateLimit } from '#run/stop.ts';
 
@@ -101,6 +101,11 @@ export interface HarnessSessions<Server> {
 	readonly judge: (run: JudgeRun) => Promise<JudgeOutcome>;
 	/** Restores a recording for the session `target.id`, and returns its `AgentRun.resume`. */
 	readonly resume: (recording: string, target: ResumeTarget) => Promise<string>;
+	/**
+	 * The other spellings in which the harness writes a path, so that `scrub` finds the path in each
+	 * one. Every path gets the same kinds on every system, so that a recording restores anywhere.
+	 */
+	readonly spell: Spell;
 }
 
 interface HarnessBase {

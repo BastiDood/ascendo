@@ -1,10 +1,23 @@
+/**
+ * The other spellings in which the programs of a session write a directory, by kind, such as the
+ * form of a shell. The harness gives every path the same kinds on every system, so that a
+ * recording from one system restores on another.
+ */
+export type Aliases = Readonly<Record<string, string>>;
+
+/** A directory that a stored session names, with its aliases. */
+export interface Location {
+	readonly path: string;
+	readonly aliases: Aliases;
+}
+
 /** The directories that a stored session names, which differ on every run and every machine. */
 export interface Locations {
-	readonly cwd: string;
+	readonly cwd: Location;
 	/** The `CLAUDE_CONFIG_DIR` of the session. */
-	readonly config: string;
+	readonly config: Location;
 	/** The directory of each loaded plugin, by name; the baseline arm loads none. */
-	readonly plugins: Readonly<Record<string, string>>;
+	readonly plugins: Readonly<Record<string, Location>>;
 	/**
 	 * The session ID, which every entry repeats. A recording replaces it, so that each resumed copy
 	 * gets a new one and copies never collide; a cached attempt is never resumed, so it keeps it.
@@ -14,18 +27,20 @@ export interface Locations {
 
 /**
  * Replaces each location in a session transcript with its placeholder, so that the recording is
- * portable. One pass replaces every location, so that a placeholder is never scanned again.
+ * portable. One pass replaces every location, so that a placeholder is never scanned again. Where
+ * two spellings write the same text, the first one names it, so that the native path wins.
  */
 export function scrub(text: string, locations: Locations) {
-	const placeholders = new Map(
-		entriesOf(locations).flatMap(([placeholder, path]) =>
-			formsOf(path).map(form => [form, placeholder] as const),
-		),
-	);
+	const placeholders = new Map<string, string>();
+	for (const [placeholder, path] of entriesOf(locations)) {
+		for (const form of formsOf(path)) {
+			if (!placeholders.has(form)) placeholders.set(form, placeholder);
+		}
+	}
 	return replaceAll(text, placeholders);
 }
 
-/** Replaces each placeholder with the location of this run, escaped for a JSON string. */
+/** Replaces each placeholder with the location of this run, in the same spelling, escaped for a JSON string. */
 export function restore(text: string, locations: Locations) {
 	const paths = new Map(
 		entriesOf(locations).map(([placeholder, path]) => [placeholder, escapeJson(path)]),
@@ -46,15 +61,22 @@ function replaceAll(text: string, replacements: ReadonlyMap<string, string>) {
 	return text.replaceAll(pattern, found => replacements.get(found) ?? found);
 }
 
-/** Each location with its placeholder; each plugin has its own, by name. */
+/** Each spelling of each location with its placeholder; each plugin has its own, by name. */
 function entriesOf({ cwd, config, plugins, session }: Locations) {
-	const entries: [string, string][] = [
-		['{{ascendo:cwd}}', cwd],
-		['{{ascendo:config}}', config],
+	const named: [string, Location][] = [
+		['cwd', cwd],
+		['config', config],
 		...Object.entries(plugins).map(
-			([name, root]) => [`{{ascendo:plugin:${name}}}`, root] satisfies [string, string],
+			([name, plugin]) => [`plugin:${name}`, plugin] satisfies [string, Location],
 		),
 	];
+	const entries: [string, string][] = [];
+	for (const [name, { path, aliases }] of named) {
+		entries.push([`{{ascendo:${name}}}`, path]);
+		for (const [kind, alias] of Object.entries(aliases)) {
+			entries.push([`{{ascendo:${name}:${kind}}}`, alias]);
+		}
+	}
 	if (typeof session !== 'undefined') entries.push(['{{ascendo:session}}', session]);
 	return entries;
 }

@@ -9,6 +9,8 @@ import {
 	type ResumeTarget,
 } from '@ascendo/core/adapter';
 
+import { spell } from './spellings.ts';
+
 /** Where a session stores its transcript below `CLAUDE_CONFIG_DIR`. */
 interface SessionFile {
 	readonly config: string;
@@ -24,7 +26,10 @@ interface RecordingSource extends SessionFile {
 /** The session file without the locations of this machine, so that a recording is portable. */
 export async function readRecording({ cwd, plugins, ...file }: RecordingSource) {
 	const text = await readFile(pathOf(file), 'utf8');
-	return scrub(text, locationsOf({ cwd, config: file.config, session: file.session }, plugins));
+	return scrub(
+		text,
+		locationsOf({ cwd, config: file.config, session: file.session }, plugins, spell),
+	);
 }
 
 /** A new session ID for each restore, so that every run that resumes the recording forks its own session. */
@@ -36,7 +41,10 @@ export async function resumeRecording(
 	const session = crypto.randomUUID();
 	const file = pathOf({ config, project, session });
 	await mkdir(join(config, 'projects', project), { recursive: true });
-	await writeFile(file, restore(recording, locationsOf({ cwd, config, session }, plugins)));
+	await writeFile(
+		file,
+		restore(recording, locationsOf({ cwd, config, session }, plugins, spell)),
+	);
 
 	return session;
 }
