@@ -91,6 +91,8 @@ export interface Launch extends Pick<AgentRun, 'prompt' | 'project' | 'raw'> {
 	readonly arm: Arm;
 	readonly start: Start;
 	readonly overrides: SessionOverrides;
+	/** The working directory of the session key, which `Workspaces` lends. */
+	readonly cwd: string;
 }
 
 export interface LaunchedSession {
@@ -121,35 +123,48 @@ export class Launched implements LaunchedSession, AsyncDisposable {
 	}
 }
 
-export async function launch(invocation: Invocation, { arm, start, overrides, ...run }: Launch) {
+export async function launch(
+	invocation: Invocation,
+	{ arm, start, overrides, cwd, ...run }: Launch,
+) {
 	const { settings, sandbox, signal } = invocation;
 	await using disposables = new AsyncDisposableStack();
 
 	const plugin = ofPluginArm(arm, invocation.plugin);
-	const opened = await openStart(invocation, start, run.project, plugin, disposables);
+	const opened = await openStart(
+		invocation,
+		{ start, cwd, project: run.project, plugin },
+		disposables,
+	);
 	const agent = await runAgent({
 		...run,
 		...opened,
+		cwd,
 		settings: { ...settings.run, ...overrides },
 		plugin,
 		sandbox,
 		signal,
 	});
 
-	const { cwd, worlds } = opened;
-	return new Launched({ cwd, worlds, plugin, agent }, disposables.move());
+	return new Launched({ cwd, worlds: opened.worlds, plugin, agent }, disposables.move());
+}
+
+/** Where a session opens: its start, its working directory, and its plugin. */
+interface Opening {
+	readonly start: Start;
+	readonly cwd: string;
+	readonly project: string;
+	readonly plugin: string | undefined;
 }
 
 async function openStart(
 	{ templates, listings, sandbox }: Invocation,
-	start: Start,
-	project: string,
-	plugin: string | undefined,
+	{ start, cwd, project, plugin }: Opening,
 	disposables: AsyncDisposableStack,
 ) {
 	switch (start.kind) {
 		case 'world': {
-			const { path: cwd } = disposables.use(await prepareWorkspace(start.workspace));
+			disposables.use(await prepareWorkspace(cwd, start.workspace));
 			const worlds = await Promise.all(
 				start.world.map(async server => {
 					const template = await templates.get(server.server);
@@ -158,11 +173,11 @@ async function openStart(
 				}),
 			);
 
-			return { cwd, worlds };
+			return { worlds };
 		}
 		case 'recording': {
 			const { recording } = start;
-			const { path: cwd } = disposables.use(await prepareWorkspace(recording.workspace));
+			disposables.use(await prepareWorkspace(cwd, recording.workspace));
 			const [session, worlds] = await Promise.all([
 				restoreSession(recording, { config: sandbox.config, project, cwd, plugin }),
 				Promise.all(
@@ -175,7 +190,7 @@ async function openStart(
 				),
 			]);
 
-			return { cwd, worlds, resume: { session, carried: recording.carried } };
+			return { worlds, resume: { session, carried: recording.carried } };
 		}
 	}
 }

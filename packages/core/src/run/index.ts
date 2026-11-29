@@ -19,6 +19,7 @@ import { RateLimitedError, stopOf } from './stop.ts';
 import { Store } from './store.ts';
 import { TemporaryDirectory } from './temporary.ts';
 import { recordTurn } from './turn.ts';
+import { Workspaces } from './workspaces.ts';
 import { createTemplate } from './world.ts';
 
 /** The parts of a plugin that change what a session does; its MCP servers are faked instead. */
@@ -73,6 +74,7 @@ export async function runSuite({
 	const startedAt = Temporal.Now.instant().toString({ smallestUnit: 'second' });
 
 	await using config = await TemporaryDirectory.create('ascendo-config-');
+	await using work = await TemporaryDirectory.create('ascendo-work-');
 	// A rate limit or a failure in user code stops every other session of the invocation.
 	const stop = new AbortController();
 	const halt = AbortSignal.any([signal, stop.signal]);
@@ -93,6 +95,7 @@ export async function runSuite({
 		},
 		store: new Store(root),
 		scheduler: new Scheduler(settings.concurrency, halt),
+		workspaces: new Workspaces(work.path),
 		signal: halt,
 		digests: { harness, plugin: pluginDigest, servers },
 		templates: new Memo(async server => await createTemplate(server)),

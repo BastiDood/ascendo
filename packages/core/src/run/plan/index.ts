@@ -46,6 +46,9 @@ interface ArmPlan<Turn> {
 // The chain length decides; the depth only breaks ties, so it must stay below this weight.
 const CHAIN = 1000;
 
+/** The first vote of a judge runs alone, and the others follow it, so judging takes two steps of a chain. */
+const JUDGE_STEPS = 2;
+
 /**
  * Sessions on the longest chain start first, and the deeper session wins a tie, so that a deep
  * conversation does not finish last.
@@ -65,7 +68,7 @@ function attemptsOf<Case extends PlannedCase>(
 	evalCase: Case,
 	runs: number,
 ) {
-	const judged = Number(evalCase.judges.length > 0);
+	const judged = evalCase.judges.length > 0 ? JUDGE_STEPS : 0;
 	const turn = continuedJob(plan, evalCase, judged);
 	const depth = typeof turn === 'undefined' ? 1 : turn.depth + 1;
 	const chain = depth + judged;

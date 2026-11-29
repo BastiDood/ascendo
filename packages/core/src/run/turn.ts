@@ -53,14 +53,29 @@ export async function recordTurn(invocation: Invocation, job: TurnJob<Turn>) {
 
 	return (
 		existing ??
-		(await invocation.scheduler.run(
-			job.priority,
-			async () => await record(invocation, job, start, directory),
+		(await invocation.workspaces.run(
+			key,
+			async cwd =>
+				await invocation.scheduler.run(
+					job.priority,
+					async () => await record(invocation, job, { start, directory, cwd }),
+				),
 		))
 	);
 }
 
-async function record(invocation: Invocation, job: TurnJob<Turn>, start: Start, directory: string) {
+/** Where a turn records: its start, its store entry, and its working directory. */
+interface RecordingTarget {
+	readonly start: Start;
+	readonly directory: string;
+	readonly cwd: string;
+}
+
+async function record(
+	invocation: Invocation,
+	job: TurnJob<Turn>,
+	{ start, directory, cwd }: RecordingTarget,
+) {
 	const raw = invocation.store.rawLogOf(directory);
 	return await replaceRecording(directory, async staging => {
 		const project = crypto.randomUUID();
@@ -72,6 +87,7 @@ async function record(invocation: Invocation, job: TurnJob<Turn>, start: Start, 
 			overrides: job.turn.overrides,
 			project,
 			raw,
+			cwd,
 		});
 
 		const turn = recordedTurn(invocation, job, project, launched);

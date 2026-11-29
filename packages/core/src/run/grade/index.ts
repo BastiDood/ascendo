@@ -62,13 +62,8 @@ export async function checkGraders(graders: Case['graders'], ctx: GradeContext, 
 	);
 }
 
-/** The votes of one judge run as soon as a slot is free. */
-export async function castJudge(
-	{ id }: Judge,
-	ballot: Ballot,
-	run: GradedRun,
-	judging: JudgeContext,
-) {
+/** The first vote of a judge runs alone, and the others follow it, each as soon as a slot is free. */
+export async function castJudge(id: string, ballot: Ballot, run: GradedRun, judging: JudgeContext) {
 	return await withFailure({ ...run, grader: id }, async () => await judge(id, ballot, judging));
 }
 

@@ -335,7 +335,7 @@ An invocation whose plugin arm is `REGRESSED` against the pin in any role exits 
 2. For each server, when a run first needs it, create a template database once: generate the DDL from `+schema.ts` (`drizzle-kit/payload/sqlite`), execute it, execute `+schema.sql`, and serialize the database.
 3. Plan the jobs from the arms and the runs of the mode: one recording for each turn that a case needs, in each arm, and one attempt for each run of each case. See [Scheduling](#scheduling).
 4. For each attempt, compute its keys and reuse what the store holds. See [Cache](#cache).
-5. For each attempt that runs a session: copy the start workspace into a new OS temporary directory and record the content hash of each file. Deserialize a copy of each template and insert the rows of the world, or deserialize the databases of the recording of the turn.
+5. For each attempt that runs a session: wait for the working directory of its session key, empty it, copy the start workspace into it, and record the content hash of each file. Deserialize a copy of each template and insert the rows of the world, or deserialize the databases of the recording of the turn.
 6. Create one in-process MCP server for each server with `@modelcontextprotocol/sdk`, registered under its server ID. The tool names are `mcp__<server>__<tool>`. The server answers `tools/list` with the MCP metadata of each tool and the JSON Schema of `input` and `output`. Ascendo converts the schemas itself, because the `tool()` helper of the Agent SDK accepts only Zod shapes.
 7. Start the Agent SDK session. See [Isolation](#isolation) for its options. In the plugin arm, `plugins` holds the plugin under test.
 8. Write each SDK message to the raw log, and each slash command that the harness expanded as `{ "type": "hook", "input": … }`, because the message stream does not show it. The raw log of an attempt is `.ascendo/local/logs/sessions/<session-key>/<attempt>/raw.jsonl`. It is written there as the session runs, outside the staging directory, so that a session that crashes still leaves its messages. A rerun of the attempt replaces it. Write the normalized transcript to `transcript.jsonl`. The raw log is the complete record. It stays on this machine, because the SDK stream names local paths, local settings, and the usage of the account. The normalized transcript keeps the text, thinking, tool use, and text tool results of the main thread.
@@ -354,9 +354,14 @@ While runs finish, `asc run` prints one progress line for each run: a counter, t
 
 ## Scheduling
 
-Every session takes a slot: an agent session, a judge vote, and a turn recording. At most `concurrency` sessions run at the same time (`p-queue`). Nothing else waits: a job starts as soon as its dependencies finish. A turn waits for its parent turn, an attempt waits for the turn it continues, and a vote waits for the session of its attempt. The `.ts` graders take no slot.
+Every session takes a slot: an agent session, a judge vote, and a turn recording. At most `concurrency` sessions run at the same time (`p-queue`). The `.ts` graders take no slot. A job starts as soon as its dependencies finish and the two cache rules below let it. A turn waits for its parent turn, an attempt waits for the turn it continues, and a vote waits for the session of its attempt.
 
-A stop rejects the waiting sessions, and a running session keeps its slot until it ends. A waiting session with a higher priority starts first. The priority is the length of the longest chain of sessions through the job, and the deeper job wins a tie, so that deep conversations finish early. The report orders the runs by case, arm, and attempt, whatever order they finish in.
+Two rules let later sessions read the prompt cache that an earlier one wrote. A request can read a cache entry only after an earlier request wrote it, so identical sessions that start together all miss:
+
+- The runs of one session key take turns in one working directory (see [Isolation](#isolation)). Run 2 of a case and arm starts after run 1 ends, and reads its cached prefix. A run waits for its turn before it asks for a slot, so that a waiting run holds no slot. Different cases and arms still run in parallel, so a suite with fewer session keys than `concurrency` leaves slots empty.
+- The first vote of a judge runs alone, and the other votes start once it ends. The votes share their prompt, so the later votes read it from the cache.
+
+A stop rejects the waiting sessions, and a running session keeps its slot until it ends. A waiting session with a higher priority starts first. The priority is the length of the longest chain of sessions through the job, and the deeper job wins a tie. Judging counts as two steps of a chain: the first vote, then the others. The runs of one session key add the same length to every case, because a mode gives every case the same number of runs, so they change no order. so that deep conversations finish early. The report orders the runs by case, arm, and attempt, whatever order they finish in.
 
 ## Isolation
 
@@ -370,7 +375,8 @@ Runs must not depend on the machine they run on, and they must not see each othe
 - Each invocation has its own temporary `CLAUDE_CONFIG_DIR`, so a session never reads the configuration, the memory, or the sessions of the user. Each session has its own `CLAUDE_CODE_PROJECT_DIR_NAME`, so that session files never collide.
 - Every session has `settingSources: []`, `strictMcpConfig: true`, `persistSession` only for a turn recording, and `settings: { autoMemoryEnabled: false, disableBundledSkills: true }`.
 - An agent session and a turn recording also have `mcpServers` with the fake servers only, `systemPrompt: { type: 'preset', preset: 'claude_code' }`, and `permissionMode: 'auto'`. A judge vote has no MCP servers, its own system prompt, and `permissionMode: 'dontAsk'` (see [Graders](#graders)).
-- Each run has its own working directory and its own databases. Tool modules and graders are shared, so they keep no module-level state.
+- Each session key has one working directory for the invocation, at `<temporary root>/<first 16 characters of the key>`. The temporary root belongs to the invocation and is deleted at its end. The working directory is announced in every conversation, so the runs of one case and arm send the same prefix and can share the prompt cache. They take turns in the directory, and each run starts from an empty directory with a fresh copy of its start workspace. Each run has its own databases. Tool modules and graders are shared, so they keep no module-level state.
+- `excludeDynamicSections` stays off. It would make the system prompt the same across paths, but it moves the context of the session into the first user message, so that the agent would see its context in another place than in Claude Code. The stable working directory gives the cache hits without it.
 
 ## Cache
 
@@ -497,7 +503,6 @@ Only `asc sync` generates the types and `.ascendo/.gitignore`. Other commands do
 - Passthrough of `ANTHROPIC_BASE_URL`, proxy, and certificate variables for gateways and corporate networks.
 - A `bake` cache of the template databases. A template takes milliseconds to create, and a copy takes microseconds.
 - Enforcing read-only graders with the Node permission model in a child process.
-- Cache affinity by working directory. The prompt cache of Claude Code is scoped to the working directory, so runs in different directories share only the system prompt and the tools.
 - A refresh of the baseline arm alone. `--force` runs both arms again.
 - A reference arm: a stored version of the plugin, such as a Git commit, in place of the baseline without the plugin. The same verdicts would then compare two versions of the plugin.
 

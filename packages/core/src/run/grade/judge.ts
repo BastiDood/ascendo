@@ -122,33 +122,40 @@ export interface Ballot {
 	readonly logs: string;
 }
 
-export async function judge(
-	id: string,
-	{ rubric, settings, votes, logs }: Ballot,
-	context: JudgeContext,
-) {
-	const ballots = await settleAll(
+export async function judge(id: string, ballot: Ballot, context: JudgeContext) {
+	// The votes share their prompt, so that the first one writes the prompt cache that the others read.
+	const first = await castInSlot(id, ballot, context, 1);
+	const others = await settleAll(
 		Array.from(
-			{ length: votes },
-			async (_, index) =>
-				await context.slot(
-					async () =>
-						await castVote({
-							...context,
-							vote: { judge: id, vote: index + 1 },
-							rubric,
-							settings,
-							cwd: await context.evidence.path(),
-							raw: join(logs, `${index + 1}.jsonl`),
-						}),
-				),
+			{ length: ballot.votes - 1 },
+			async (_, index) => await castInSlot(id, ballot, context, index + 2),
 		),
 	);
+	const ballots = [first, ...others];
 
 	return {
 		verdicts: ballots.map(({ verdict }) => verdict),
 		sessions: ballots.map(({ session }) => session),
 	} satisfies Judged;
+}
+
+async function castInSlot(
+	judgeId: string,
+	{ rubric, settings, logs }: Ballot,
+	context: JudgeContext,
+	vote: number,
+) {
+	return await context.slot(
+		async () =>
+			await castVote({
+				...context,
+				vote: { judge: judgeId, vote },
+				rubric,
+				settings,
+				cwd: await context.evidence.path(),
+				raw: join(logs, `${vote}.jsonl`),
+			}),
+	);
 }
 
 export function resolveJudge(

@@ -7,6 +7,7 @@ import type { Scheduler } from './schedule.ts';
 import type { Sandbox } from './session.ts';
 import type { Settings } from './settings.ts';
 import type { Store } from './store.ts';
+import type { Workspaces } from './workspaces.ts';
 
 export interface SharedDigests {
 	/** The Agent SDK version, which pins Claude Code. */
@@ -25,6 +26,8 @@ export interface Invocation {
 	readonly sandbox: Sandbox;
 	readonly store: Store;
 	readonly scheduler: Scheduler;
+	/** The working directory of each session key, which its runs take turns in. */
+	readonly workspaces: Workspaces;
 	readonly signal: AbortSignal;
 	readonly digests: SharedDigests;
 	readonly templates: Memo<Server, Promise<Uint8Array>>;

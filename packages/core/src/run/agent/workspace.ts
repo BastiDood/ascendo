@@ -6,10 +6,10 @@ import { toPosix } from '#posix.ts';
 import { listFiles } from '#run/files.ts';
 import { TemporaryDirectory } from '#run/temporary.ts';
 
-/** The agent works on a copy, so that `+workspace/` stays the same for every run. */
-export async function prepareWorkspace(source: string | undefined) {
+/** The agent works on a copy at `path`, so that `+workspace/` stays the same for every run. */
+export async function prepareWorkspace(path: string, source: string | undefined) {
 	await using guard = new AsyncDisposableStack();
-	const workspace = guard.use(await TemporaryDirectory.create('ascendo-'));
+	const workspace = guard.use(await TemporaryDirectory.at(path));
 	if (typeof source !== 'undefined') await cp(source, workspace.path, { recursive: true });
 
 	// The caller owns the directory once it is returned.

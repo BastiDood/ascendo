@@ -55,9 +55,13 @@ export async function runAttempt(invocation: Invocation, job: AttemptJob<Case>) 
 	);
 	const session =
 		cachedSession ??
-		(await invocation.scheduler.run(
-			job.priority,
-			async () => await runAttemptSession(invocation, job, key, start),
+		(await invocation.workspaces.run(
+			key,
+			async cwd =>
+				await invocation.scheduler.run(
+					job.priority,
+					async () => await runAttemptSession(invocation, job, { key, start, cwd }),
+				),
 		));
 
 	const graded: Graded = {
@@ -94,11 +98,17 @@ function reusedOf({ fresh }: Graded, cached: boolean) {
 	return cached ? 'grade' : 'session';
 }
 
+/** Where the session of an attempt runs: its session key, its start, and its working directory. */
+interface AttemptSession {
+	readonly key: string;
+	readonly start: Start;
+	readonly cwd: string;
+}
+
 async function runAttemptSession(
 	invocation: Invocation,
 	{ case: evalCase, arm, attempt }: AttemptJob<Case>,
-	key: string,
-	start: Start,
+	{ key, start, cwd }: AttemptSession,
 ) {
 	const directory = invocation.store.attemptDirectory(key, attempt);
 	const raw = invocation.store.rawLogOf(directory);
@@ -111,6 +121,7 @@ async function runAttemptSession(
 			overrides: evalCase.overrides,
 			project: crypto.randomUUID(),
 			raw,
+			cwd,
 		});
 		return await storeSession(
 			{ staging, prompt: evalCase.prompt, config: invocation.sandbox.config },
@@ -236,7 +247,7 @@ async function judgeAttempt(graded: Graded, judge: Judge, evidence: SharedEviden
 		entry,
 		async () =>
 			await castJudge(
-				judge,
+				judge.id,
 				{
 					rubric: judge.rubric,
 					settings: resolved,
