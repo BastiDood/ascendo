@@ -319,7 +319,7 @@ function changeText(change: PinChange) {
 		case 'harness':
 			return `Agent SDK ${change.from} → ${change.to}`;
 		case 'plugin':
-			return 'plugin';
+			return `plugin ${change.name}`;
 		case 'setting': {
 			const { group, key, from, to } = change;
 			return `${group}.${key} ${settingText(from)} → ${settingText(to)}`;

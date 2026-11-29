@@ -7,7 +7,7 @@ const SETTINGS = { model: 'opus', effort: null, thinking: null };
 
 const INPUTS = {
 	harness: '1.0.0',
-	plugin: 'p',
+	plugins: { p: 'digest' },
 	run: SETTINGS,
 	mock: SETTINGS,
 	definitions: {},
@@ -38,12 +38,18 @@ describe(comparePin, () => {
 
 		const { changes } = comparePin(
 			pinWith([]),
-			{ ...INPUTS, harness: '1.1.0', run: { ...SETTINGS, model: 'sonnet' } },
+			{
+				...INPUTS,
+				harness: '1.1.0',
+				plugins: { p: 'digest', q: 'added' },
+				run: { ...SETTINGS, model: 'sonnet' },
+			},
 			[],
 		);
 
 		expect(changes).toStrictEqual([
 			{ input: 'harness', from: '1.0.0', to: '1.1.0' },
+			{ input: 'plugin', name: 'q' },
 			{ input: 'setting', group: 'run', key: 'model', from: 'opus', to: 'sonnet' },
 		]);
 	});
@@ -55,7 +61,7 @@ function pinWith(cases: Pin['cases']) {
 		report: 'pinned',
 		startedAt: '2026-11-20T00:00:00Z',
 		harness: INPUTS.harness,
-		plugin: INPUTS.plugin,
+		plugins: INPUTS.plugins,
 		run: SETTINGS,
 		mock: SETTINGS,
 		cases,

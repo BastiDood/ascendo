@@ -3,6 +3,7 @@ import type { Server, Case, Turn } from './discover/index.ts';
 import type { Recording } from './history/index.ts';
 import type { Memo } from './memo.ts';
 import type { TurnJob } from './plan/index.ts';
+import type { Plugin } from './plugin/index.ts';
 import type { Scheduler } from './schedule.ts';
 import type { Sandbox } from './session.ts';
 import type { Settings } from './settings.ts';
@@ -12,7 +13,8 @@ import type { Workspaces } from './workspaces.ts';
 export interface SharedDigests {
 	/** The Agent SDK version, which pins Claude Code. */
 	readonly harness: string;
-	readonly plugin: string;
+	/** The digest of each plugin of the plugin source, by name. */
+	readonly plugins: ReadonlyMap<string, string>;
 	readonly servers: string;
 }
 
@@ -20,7 +22,8 @@ export interface Invocation {
 	/** The project directory, which holds `.ascendo/`. */
 	readonly root: string;
 	readonly settings: Settings;
-	readonly plugin: string;
+	/** Every plugin of the plugin source, by name; a session loads the plugins of its set. */
+	readonly plugins: ReadonlyMap<string, Plugin>;
 	/** Runs everything again instead of reading the cache. */
 	readonly force: boolean;
 	readonly sandbox: Sandbox;

@@ -17,7 +17,7 @@ export interface SyncOptions {
 }
 
 /**
- * Globs `<suite>/servers/*\/*.ts`, reads the `imports` field of `<root>/package.json`, and writes
+ * Globs `<suite>/servers/*\/*.ts` and `<suite>/plugins/*\/*\/*.ts`, reads the `imports` field of `<root>/package.json`, and writes
  * `<root>/.ascendo/local/types/servers.d.ts`. Fails when `suite` is not a directory, so that a wrong path
  * cannot overwrite the declaration file with no servers.
  */
@@ -40,7 +40,11 @@ export async function sync({ root, suite }: SyncOptions) {
 }
 
 async function listServerFiles(suite: string) {
-	return await Array.fromAsync(glob('servers/*/*.ts', { cwd: suite }), path => join(suite, path));
+	const [servers, plugins] = await Promise.all([
+		Array.fromAsync(glob('servers/*/*.ts', { cwd: suite }), path => join(suite, path)),
+		Array.fromAsync(glob('plugins/*/*/*.ts', { cwd: suite }), path => join(suite, path)),
+	]);
+	return { servers, plugins };
 }
 
 async function readImports(manifest: string) {

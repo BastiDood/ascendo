@@ -27,8 +27,8 @@ export interface AgentRun extends Pick<
 	/** The working directory, which the caller prepares and deletes. */
 	readonly cwd: string;
 	readonly worlds: readonly OpenServer[];
-	/** The plugin under test; absent in the baseline arm. */
-	readonly plugin: string | undefined;
+	/** The directories of the plugins under test; none in the baseline arm. */
+	readonly plugins: readonly string[];
 	/** Forked, so that the recorded session in the config directory stays the same. */
 	readonly resume?: Resume;
 }
@@ -44,7 +44,7 @@ export async function runAgent({
 	settings,
 	cwd,
 	worlds,
-	plugin,
+	plugins,
 	resume,
 	signal,
 	...session
@@ -72,7 +72,10 @@ export async function runAgent({
 		systemPrompt: { type: 'preset', preset: 'claude_code' },
 		permissionMode: 'auto',
 	};
-	if (typeof plugin !== 'undefined') options.plugins = [{ type: 'local', path: plugin }];
+	// The fakes of the suite replace the MCP servers that the plugins declare.
+	if (plugins.length > 0) {
+		options.plugins = plugins.map(path => ({ type: 'local', path, skipMcpDiscovery: true }));
+	}
 	if (typeof resume !== 'undefined') {
 		options.resume = resume.session;
 		options.forkSession = true;
@@ -91,7 +94,7 @@ export async function runAgent({
 	toolFailure.signal.throwIfAborted();
 	const after = await hashFiles(cwd);
 
-	const triggers = typeof plugin === 'undefined' ? [] : triggersOf(result, plugin);
+	const triggers = triggersOf(result, plugins);
 	return {
 		session: result,
 		triggers,

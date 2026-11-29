@@ -82,13 +82,19 @@ export interface RestoreTarget {
 	readonly config: string;
 	readonly project: string;
 	readonly cwd: string;
-	readonly plugin: string | undefined;
+	readonly plugins: readonly PluginRoot[];
+}
+
+/** A loaded plugin, which a stored session names by its directory. */
+export interface PluginRoot {
+	readonly name: string;
+	readonly root: string;
 }
 
 /** A new session ID for each restore, so that every run that resumes the recording forks its own session. */
 export async function restoreSession(
 	directory: string,
-	{ config, project, cwd, plugin }: RestoreTarget,
+	{ config, project, cwd, plugins }: RestoreTarget,
 ) {
 	const session = crypto.randomUUID();
 	const target = join(config, 'projects', project);
@@ -98,7 +104,7 @@ export async function restoreSession(
 	]);
 	await writeFile(
 		join(target, `${session}.jsonl`),
-		restore(text, locationsOf({ cwd, config, session }, plugin)),
+		restore(text, locationsOf({ cwd, config, session }, plugins)),
 	);
 
 	return session;
@@ -107,11 +113,14 @@ export async function restoreSession(
 export { scrub, type Locations } from './scrub.ts';
 
 export function locationsOf(
-	{ cwd, config, session }: Omit<Locations, 'plugin'>,
-	plugin: string | undefined,
+	{ cwd, config, session }: Omit<Locations, 'plugins'>,
+	plugins: readonly PluginRoot[],
 ) {
-	const locations: Writable<Locations> = { cwd, config };
-	if (typeof plugin !== 'undefined') locations.plugin = plugin;
+	const locations: Writable<Locations> = {
+		cwd,
+		config,
+		plugins: Object.fromEntries(plugins.map(({ name, root }) => [name, root])),
+	};
 	if (typeof session !== 'undefined') locations.session = session;
 	return locations;
 }

@@ -11,6 +11,7 @@ import { Memo } from './memo.ts';
 import { planOf, type Mode } from './mode.ts';
 import { caseDefinition, readPin, type PinInputs } from './pin/index.ts';
 import { planJobs, type AttemptJob } from './plan/index.ts';
+import { loadPlugins, type Plugin } from './plugin/index.ts';
 import { createReportId } from './report-id.ts';
 import { buildReport, writeReport, type InterruptedRun, type RunRecord } from './report.ts';
 import { Scheduler } from './schedule.ts';
@@ -22,22 +23,12 @@ import { recordTurn } from './turn.ts';
 import { Workspaces } from './workspaces.ts';
 import { createTemplate } from './world.ts';
 
-/** The parts of a plugin that change what a session does; its MCP servers are faked instead. */
-const PLUGIN_COMPONENTS = [
-	'.claude-plugin',
-	'agents',
-	'commands',
-	'hooks',
-	'output-styles',
-	'settings.json',
-	'skills',
-];
-
 export interface RunOptions {
 	/** Project directory; the store and the local output go to `<root>/.ascendo/`. */
 	readonly root: string;
 	readonly suite: string;
-	readonly plugin: string;
+	/** A directory with `.claude-plugin/marketplace.json`, or one plugin. */
+	readonly source: string;
 	readonly mode: Mode;
 	readonly credentials: Credentials;
 	/** Runs every session again instead of reusing the cache. */
@@ -56,20 +47,26 @@ export interface Progress {
 export async function runSuite({
 	root,
 	suite,
-	plugin,
+	source,
 	mode,
 	credentials,
 	force,
 	signal,
 	onRun,
 }: RunOptions) {
-	const { config: suiteConfig, cases, modules } = await discoverWithImports(suite);
+	const plugins = await loadPlugins(source);
+	const { config: suiteConfig, cases, modules } = await discoverWithImports(suite, plugins);
 	const settings = resolveSettings(suiteConfig);
 
-	const [harness, pluginDigest, servers] = await Promise.all([
+	const [harness, pluginDigests, servers] = await Promise.all([
 		harnessVersion(),
-		digestPaths(plugin, PLUGIN_COMPONENTS),
-		digestWithImports(modules, suite, ['servers']),
+		Promise.all(
+			plugins.map(
+				async ({ name, root: path, components }) =>
+					[name, await digestPaths(path, components)] as const,
+			),
+		),
+		digestWithImports(modules, suite, ['servers', 'plugins']),
 	]);
 	const startedAt = Temporal.Now.instant().toString({ smallestUnit: 'second' });
 
@@ -83,7 +80,7 @@ export async function runSuite({
 	const invocation: Invocation = {
 		root,
 		settings,
-		plugin,
+		plugins: new Map(plugins.map(plugin => [plugin.name, plugin])),
 		force,
 		sandbox: {
 			credentials,
@@ -97,7 +94,7 @@ export async function runSuite({
 		scheduler: new Scheduler(settings.concurrency, halt),
 		workspaces: new Workspaces(work.path),
 		signal: halt,
-		digests: { harness, plugin: pluginDigest, servers },
+		digests: { harness, plugins: new Map(pluginDigests), servers },
 		templates: new Memo(async server => await createTemplate(server)),
 		listings: new Memo(({ tools }) => listTools(tools)),
 		startDigests: new Memo(
@@ -157,7 +154,7 @@ async function pinContextOf(invocation: Invocation, cases: readonly Case[]) {
 	]);
 	const inputs = {
 		harness: digests.harness,
-		plugin: digests.plugin,
+		plugins: Object.fromEntries(digests.plugins),
 		run: settingsValue(settings.run),
 		mock: settingsValue(settings.mock),
 		definitions: Object.fromEntries(definitions),
@@ -166,9 +163,9 @@ async function pinContextOf(invocation: Invocation, cases: readonly Case[]) {
 }
 
 /** Discovery loads every module of the suite, so that the recorder sees each of their imports. */
-async function discoverWithImports(suite: string) {
+async function discoverWithImports(suite: string, plugins: readonly Plugin[]) {
 	using recorder = new ImportRecorder(suite);
-	const discovered = await discoverSuite(suite);
+	const discovered = await discoverSuite(suite, plugins);
 
 	return { ...discovered, modules: recorder.graph };
 }

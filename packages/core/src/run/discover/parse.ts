@@ -99,14 +99,21 @@ const TurnReference = z.string().regex(TURN_REFERENCE, 'Expected <conversation>/
 // Every case states what it measures, so that no verdict rests on a default.
 const CaseRole = z.enum(ROLES);
 
+// The plugins that a session loads together, by the names of the plugin source.
+const PluginSet = z.array(z.string().min(1)).min(1);
+
 export const PromptFrontMatter = SessionOverrides.extend({
 	role: CaseRole,
+	plugins: PluginSet.exactOptional(),
 	// A case without triggers expects none.
 	triggers: z.array(Trigger).default([]),
 	after: TurnReference.exactOptional(),
 });
 
-export const TurnFrontMatter = SessionOverrides.extend({ after: z.string().exactOptional() });
+export const TurnFrontMatter = SessionOverrides.extend({
+	after: z.string().exactOptional(),
+	plugins: PluginSet.exactOptional(),
+});
 
 const Weight = z.number().min(0).default(1);
 
@@ -124,6 +131,7 @@ const ConfigExport = z.strictObject({
 		judge: ModelSettings.exactOptional(),
 	}),
 	concurrency: Count.default(1),
+	plugins: PluginSet.exactOptional(),
 }) satisfies z.ZodType<Config>;
 export type ConfigExport = z.infer<typeof ConfigExport>;
 

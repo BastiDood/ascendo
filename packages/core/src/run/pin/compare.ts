@@ -1,5 +1,6 @@
 import type { JsonValue } from 'type-fest';
 
+import { compareCodeUnits } from '#order.ts';
 import { digestValue } from '#run/digest/index.ts';
 import type { Role } from '#run/role.ts';
 import {
@@ -44,9 +45,10 @@ interface HarnessChange {
 	readonly to: string;
 }
 
-/** The plugin components changed; their digest says nothing to a reader. */
+/** A plugin changed, or the plugin source gained or lost it; its digest says nothing to a reader. */
 interface PluginChange {
 	readonly input: 'plugin';
+	readonly name: string;
 }
 
 /** A model setting changed, such as the `model` of `run`. */
@@ -188,7 +190,10 @@ function changesOf(pin: Pin, current: PinInputs) {
 	if (pin.harness !== current.harness) {
 		changes.push({ input: 'harness', from: pin.harness, to: current.harness });
 	}
-	if (pin.plugin !== current.plugin) changes.push({ input: 'plugin' });
+	const names = new Set([...Object.keys(pin.plugins), ...Object.keys(current.plugins)]);
+	for (const name of [...names].sort(compareCodeUnits)) {
+		if (pin.plugins[name] !== current.plugins[name]) changes.push({ input: 'plugin', name });
+	}
 	for (const group of SETTING_GROUPS) {
 		for (const key of SETTING_KEYS) {
 			const from = pin[group][key];

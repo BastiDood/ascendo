@@ -26,14 +26,18 @@ export interface ObservedSession {
 	readonly expansions: readonly Expansion[];
 }
 
-/** A session that never started loaded no plugin, so nothing of the plugin fired. */
-export function triggersOf({ init, messages, expansions }: ObservedSession, plugin: string) {
+/** A session that never started loaded no plugin, so nothing of a plugin fired. */
+export function triggersOf(
+	{ init, messages, expansions }: ObservedSession,
+	plugins: readonly string[],
+) {
 	if (typeof init === 'undefined') return [];
 
-	const name = pluginNameOf(init.plugins, plugin);
-	return typeof name === 'undefined'
-		? []
-		: detectTriggers(invokedTools(messages), expansions, name);
+	const names = plugins.flatMap(plugin => {
+		const name = pluginNameOf(init.plugins, plugin);
+		return typeof name === 'undefined' ? [] : [name];
+	});
+	return detectTriggers(invokedTools(messages), expansions, names);
 }
 
 export function pluginNameOf(plugins: readonly LoadedPlugin[], plugin: string) {
@@ -75,16 +79,18 @@ function invokedTools(messages: readonly SDKMessage[]) {
 export function detectTriggers(
 	tools: readonly InvokedTool[],
 	expansions: readonly Expansion[],
-	plugin: string,
+	plugins: readonly string[],
 ) {
-	const prefix = `${plugin}:`;
+	const prefixes = plugins.map(plugin => `${plugin}:`);
 	const fromTools = tools.flatMap(({ name, input }) => invokedName(name, input));
 	const fromExpansions = expansions.flatMap(({ command_name: command, command_source: source }) =>
 		source === 'plugin' ? [command] : [],
 	);
 
 	const names = new Set(
-		[...fromTools, ...fromExpansions].filter(name => name.startsWith(prefix)),
+		[...fromTools, ...fromExpansions].filter(name =>
+			prefixes.some(prefix => name.startsWith(prefix)),
+		),
 	);
 	return names.values().toArray().sort(compareCodeUnits);
 }

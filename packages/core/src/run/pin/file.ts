@@ -17,8 +17,8 @@ const SettingsValue = z.strictObject({
 export const PinInputs = z.strictObject({
 	/** The Agent SDK version. */
 	harness: z.string(),
-	/** The digest of the plugin components. */
-	plugin: z.string(),
+	/** The digest of each plugin of the plugin source, by name. */
+	plugins: z.record(z.string(), z.string()),
 	run: SettingsValue,
 	mock: SettingsValue,
 	/** The `caseDefinition` of each case, by case ID. */

@@ -17,7 +17,7 @@ import {
 } from './grade/index.ts';
 import { locationsOf } from './history/index.ts';
 import type { Invocation } from './invocation.ts';
-import { launch, sessionKey, startOf, type Launched, type Start } from './launch.ts';
+import { launch, serversOf, sessionKey, startOf, type Launched, type Start } from './launch.ts';
 import type { AttemptJob } from './plan/index.ts';
 import type { FinishedRun } from './report.ts';
 import { scoreRun } from './score/index.ts';
@@ -26,7 +26,7 @@ import { settingsValue } from './settings.ts';
 import { settleAll, settledValue } from './settle.ts';
 import { Calls, writeSession, type Entry, type StoredSession } from './store.ts';
 import { createTranscript, normalizeMessages } from './transcript.ts';
-import { restoreDatabase } from './world.ts';
+import { openDatabase, restoreDatabase } from './world.ts';
 
 /** What one attempt shares between its grading steps. */
 interface Graded {
@@ -36,17 +36,24 @@ interface Graded {
 	readonly run: GradedRun;
 	/** The session ran now, so that its directory holds no grade yet. */
 	readonly fresh: boolean;
+	/** The world that seeded the session: the world of the case, or of the conversation that it continues. */
+	readonly world: Start['world'];
 }
 
 export async function runAttempt(invocation: Invocation, job: AttemptJob<Case>) {
 	const { store, root, force } = invocation;
 	const { case: evalCase, arm, attempt } = job;
 	const start = await startOf(invocation, evalCase, job.turn);
-	const key = sessionKey(invocation, arm, start.digest, {
-		case: evalCase.id,
-		prompt: evalCase.prompt,
-		overrides: evalCase.overrides,
-	});
+	const key = sessionKey(
+		invocation,
+		arm,
+		{ digest: start.digest, plugins: evalCase.plugins },
+		{
+			case: evalCase.id,
+			prompt: evalCase.prompt,
+			overrides: evalCase.overrides,
+		},
+	);
 
 	store.keep(store.attemptDirectory(key, attempt));
 	const cachedSession = await readUnless(
@@ -70,6 +77,7 @@ export async function runAttempt(invocation: Invocation, job: AttemptJob<Case>) 
 		key,
 		run: { case: evalCase.id, arm, attempt },
 		fresh: typeof cachedSession === 'undefined',
+		world: serversOf(start.world, evalCase.plugins),
 	};
 	const { graders, judgeSessions, cached } = await gradeAttempt(graded, changes);
 
@@ -128,6 +136,7 @@ async function runAttemptSession(
 			project: crypto.randomUUID(),
 			raw,
 			cwd,
+			plugins: evalCase.plugins,
 		});
 		return await storeSession(
 			{ staging, prompt: evalCase.prompt, config: invocation.sandbox.config },
@@ -145,7 +154,7 @@ interface SessionTarget {
 
 async function storeSession(
 	{ staging, prompt, config }: SessionTarget,
-	{ cwd, worlds, plugin, agent: { session, triggers, skills, changes, calls } }: Launched,
+	{ cwd, worlds, plugins, agent: { session, triggers, skills, changes, calls } }: Launched,
 ) {
 	const stored = {
 		session: describeSession(session),
@@ -157,7 +166,7 @@ async function storeSession(
 		workspace: cwd,
 		worlds,
 		stored,
-		locations: locationsOf({ cwd, config }, plugin),
+		locations: locationsOf({ cwd, config }, plugins),
 		trace: {
 			skills,
 			// Graders read the calls as JSON, the same as in a later invocation that reuses them.
@@ -197,27 +206,46 @@ async function gradeAttempt(graded: Graded, changes: StoredSession['changes']) {
 async function checkAttempt(graded: Graded, changes: StoredSession['changes']) {
 	const { invocation, job, key } = graded;
 	const { store, graderDigests } = invocation;
-	const gradeKey = digestValue({ session: key, graders: await graderDigests.get(job.case) });
+	// The plugins decide which fakes a baseline grade sees unopened, as the session key of the baseline arm does not.
+	const gradeKey = digestValue({
+		session: key,
+		graders: await graderDigests.get(job.case),
+		plugins: job.case.plugins,
+	});
 
 	return await readOrFill(graded, store.grade(key, job.attempt, gradeKey), async () => ({
 		graders: await checkSession(graded, changes),
 	}));
 }
 
-/** The databases close when the `.ts` graders settle, before any vote waits for a slot. */
+/**
+ * The databases close when the `.ts` graders settle, before any vote waits for a slot. The baseline
+ * arm opens no fake of a plugin server, so a grader sees no call of it and the database that the
+ * world seeded, which no session could change.
+ */
 async function checkSession(
-	{ invocation: { store }, job, key, run }: Graded,
+	{ invocation: { store, templates }, job, key, run, world }: Graded,
 	changes: StoredSession['changes'],
 ) {
 	const [messages, { servers, calls, skills }] = await Promise.all([
 		store.readMessages(key, job.attempt),
 		store.readTrace(key, job.attempt),
 	]);
-	const snapshots = await store.readDatabases(key, job.attempt, servers);
+	const opened = new Set(servers);
+	const unopened = world.filter(({ server: { id } }) => !opened.has(id));
+	const [snapshots, seeded] = await Promise.all([
+		store.readDatabases(key, job.attempt, servers),
+		Promise.all(
+			unopened.map(
+				async ({ server, inserts }) =>
+					[server.id, openDatabase(await templates.get(server), inserts)] as const,
+			),
+		),
+	]);
 
 	await using disposables = new AsyncDisposableStack();
-	const databases = snapshots.map(([id, snapshot]) => {
-		const db = restoreDatabase(snapshot);
+	const restored = snapshots.map(([id, snapshot]) => [id, restoreDatabase(snapshot)] as const);
+	const databases = [...restored, ...seeded].map(([id, db]) => {
 		disposables.use(db.$client);
 		// A write would change what the next grader sees.
 		db.$client.exec('PRAGMA query_only = ON');
@@ -225,8 +253,16 @@ async function checkSession(
 	});
 
 	const { workspace } = store.evidence(key, job.attempt);
+	const unseen = unopened.map(
+		({ server }) =>
+			[server.id, Object.fromEntries(server.tools.map(({ name }) => [name, []]))] as const,
+	);
 	const ctx = {
-		transcript: createTranscript({ messages, calls, skills }),
+		transcript: createTranscript({
+			messages,
+			calls: { ...Object.fromEntries(unseen), ...calls },
+			skills,
+		}),
 		workspace: { root: workspace, changes },
 		db: Object.fromEntries(databases),
 	};

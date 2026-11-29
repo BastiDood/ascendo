@@ -14,7 +14,10 @@ describe(detectTriggers, () => {
 			{ name: 'Skill', input: null },
 		];
 
-		expect(detectTriggers(tools, [], 'probe')).toStrictEqual(['probe:hello', 'probe:reviewer']);
+		expect(detectTriggers(tools, [], ['probe'])).toStrictEqual([
+			'probe:hello',
+			'probe:reviewer',
+		]);
 	});
 
 	test('collects slash commands that the plugin provides', () => {
@@ -25,7 +28,7 @@ describe(detectTriggers, () => {
 			{ command_name: 'compact' },
 		];
 
-		expect(detectTriggers([], expansions, 'probe')).toStrictEqual(['probe:hello']);
+		expect(detectTriggers([], expansions, ['probe'])).toStrictEqual(['probe:hello']);
 	});
 
 	test('counts each name once', () => {
@@ -34,7 +37,7 @@ describe(detectTriggers, () => {
 		const tools = [{ name: 'Skill', input: { skill: 'probe:hello' } }];
 		const expansions = [{ command_name: 'probe:hello', command_source: 'plugin' }];
 
-		expect(detectTriggers(tools, expansions, 'probe')).toStrictEqual(['probe:hello']);
+		expect(detectTriggers(tools, expansions, ['probe'])).toStrictEqual(['probe:hello']);
 	});
 });
 

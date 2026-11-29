@@ -25,4 +25,6 @@ export interface Config {
 	readonly models: Models;
 	/** The most sessions that run at the same time: agent sessions, judge votes, and turn recordings together. Defaults to 1. */
 	readonly concurrency?: number;
+	/** The plugins that every case loads together, by name, unless a case or a turn names its own. Defaults to every plugin of the plugin source. */
+	readonly plugins?: readonly string[];
 }

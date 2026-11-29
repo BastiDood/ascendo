@@ -65,19 +65,21 @@ function modeCommand(mode: Mode, desc: string) {
 			suite: string()
 				.desc('Suite directory, relative to the current directory.')
 				.default('evals'),
-			plugin: string()
-				.desc('Plugin directory, relative to the current directory.')
+			marketplace: string()
+				.desc(
+					'Directory with .claude-plugin/marketplace.json, or one plugin, relative to the current directory.',
+				)
 				.default('.'),
 			force: boolean()
 				.desc('Run every session again instead of reusing earlier runs.')
 				.default(false),
 		},
-		transform({ suite, plugin, force }) {
+		transform({ suite, marketplace, force }) {
 			const root = cwd();
 			return {
 				root,
 				suite: resolve(root, suite),
-				plugin: resolve(root, plugin),
+				source: resolve(root, marketplace),
 				mode,
 				force,
 			};

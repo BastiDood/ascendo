@@ -19,6 +19,7 @@ export async function caseDefinition(invocation: Invocation, evalCase: Case) {
 	return digestValue({
 		prompt: evalCase.prompt,
 		overrides: evalCase.overrides,
+		plugins: evalCase.plugins,
 		start,
 		servers: digests.servers,
 		graders,

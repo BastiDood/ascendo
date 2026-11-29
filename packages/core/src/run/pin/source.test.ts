@@ -118,7 +118,13 @@ function fullReport(id: string) {
 		mode: 'full',
 		id,
 		startedAt: '2026-11-29T00:00:00Z',
-		inputs: { harness: '1.0.0', plugin: 'p', run: SETTINGS, mock: SETTINGS, definitions: {} },
+		inputs: {
+			harness: '1.0.0',
+			plugins: { p: 'digest' },
+			run: SETTINGS,
+			mock: SETTINGS,
+			definitions: {},
+		},
 		cases: [],
 		verdicts: [{ role: 'target', verdict: 'IMPROVED' }],
 	} satisfies FullSource;
