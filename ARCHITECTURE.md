@@ -850,7 +850,7 @@ A new file goes to `store/` only when a checkout on another machine can reuse it
   - the settings of each model
   - the aggregates of each grader, each case, and the suite
 - Each case has its role, its flags, and its trigger counts. In `full`, each case also has its `baseline` aggregates and its `difference`.
-- A `full` report also has the `baseline` aggregates of the suite and a `verdicts` entry for each role that has a case: the test, the margin, the counted and left-out cases, the estimate, the interval, the verdict, and `detectable`.
+- A `full` report also has the `baseline` aggregates of the suite and a `verdicts` entry for each role that has a case: the test, the margin, the counted and left-out cases, the mean score of each side over the counted cases, the estimate, the interval, the verdict, and `detectable`.
 - A `full` report also has `inputs`. A pin of the report holds them: the harness version, the digest of each plugin of the source, the `run` settings, and the definition of each case.
 - With a pin, a report of either mode has `pin`:
   - the ID and `startedAt` of the pinned report

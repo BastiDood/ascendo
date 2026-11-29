@@ -74,7 +74,7 @@ describe(judgeRoles, () => {
 	});
 
 	test('widens the interval to the paired spread, clips it to 1, and gives the detectable effect', () => {
-		expect.assertions(4);
+		expect.assertions(6);
 
 		// The differences are 1, 0, and 1: a mean of 2/3 with a standard error of 1/3.
 		const [targets] = judgeRoles(
@@ -82,6 +82,8 @@ describe(judgeRoles, () => {
 			hypothesisOf,
 		);
 
+		expect(targets?.subjectMean).toBe(1);
+		expect(targets?.referenceMean).toBeCloseTo(1 / 3);
 		expect(targets?.estimate).toBeCloseTo(2 / 3);
 		expect(targets?.interval?.lower).toBeCloseTo(2 / 3 - 4.3027 / 3, 3);
 		expect(targets?.interval?.upper).toBe(1);

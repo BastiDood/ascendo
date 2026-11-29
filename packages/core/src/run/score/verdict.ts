@@ -31,7 +31,11 @@ export interface RoleVerdict extends Hypothesis {
 	readonly cases: number;
 	/** The cases of the role without a completed run on both sides. */
 	readonly excluded: readonly string[];
-	/** The mean difference over the counted cases; absent without one. */
+	/** The mean score of the subject over the counted cases; absent without one. */
+	readonly subjectMean?: number;
+	/** The mean score of the reference over the counted cases; absent without one. */
+	readonly referenceMean?: number;
+	/** The mean difference over the counted cases, `subjectMean - referenceMean`; absent without one. */
 	readonly estimate?: number;
 	/** The 95% interval of the difference; absent without a counted case. */
 	readonly interval?: Interval;
@@ -110,6 +114,8 @@ function judgeRole(role: Role, hypothesis: Hypothesis, members: readonly JudgedC
 		...hypothesis,
 		cases: differences.length,
 		excluded,
+		subjectMean: meanOf(counted.map(({ subject }) => subject.total / subject.runs)),
+		referenceMean: meanOf(counted.map(({ reference }) => reference.total / reference.runs)),
 		estimate,
 		interval,
 		verdict,
