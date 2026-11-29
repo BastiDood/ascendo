@@ -10,9 +10,9 @@ import { settingsValue } from '#run/settings.ts';
  * run settings changes with them, because it grades differently.
  */
 export async function caseDefinition(invocation: Invocation, evalCase: Case) {
-	const { digests, settings, graderDigests } = invocation;
+	const { digests, settings, graderDigests, startDigests } = invocation;
 	const [start, graders] = await Promise.all([
-		startDefinition(invocation, evalCase),
+		startDefinition(startDigests, evalCase),
 		graderDigests.get(evalCase),
 	]);
 
@@ -30,7 +30,10 @@ export async function caseDefinition(invocation: Invocation, evalCase: Case) {
 }
 
 /** A continued case starts from its conversation and the turns before it, not from their recordings. */
-async function startDefinition({ startDigests }: Invocation, { directory, continues }: Case) {
+async function startDefinition(
+	startDigests: Invocation['startDigests'],
+	{ directory, continues }: Case,
+) {
 	if (typeof continues === 'undefined') return await startDigests.get(directory);
 
 	const { conversation } = continues;

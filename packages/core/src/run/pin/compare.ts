@@ -93,26 +93,29 @@ interface ReportCase extends PluginReportCase {
 }
 
 /** The cases of a report with their plugin tallies and definitions. */
-export function pluginCasesOf(cases: readonly PluginReportCase[], inputs: PinInputs) {
+export function pluginCasesOf(
+	cases: readonly PluginReportCase[],
+	definitions: PinInputs['definitions'],
+) {
 	return cases.map(
 		({ id, role, plugin }) =>
 			({
 				id,
 				role,
-				definition: definitionOf(inputs, id),
+				definition: definitionOf(definitions, id),
 				plugin: plugin.summary,
 			}) satisfies PinCase,
 	);
 }
 
 /** The cases of a `full` report with the tallies of both arms and their definitions. */
-export function casesOf(cases: readonly ReportCase[], inputs: PinInputs) {
+export function casesOf(cases: readonly ReportCase[], definitions: PinInputs['definitions']) {
 	return cases.map(
 		({ id, role, plugin, baseline }) =>
 			({
 				id,
 				role,
-				definition: definitionOf(inputs, id),
+				definition: definitionOf(definitions, id),
 				plugin: plugin.summary,
 				baseline: baseline.summary,
 			}) satisfies FullPinCase,
@@ -120,7 +123,7 @@ export function casesOf(cases: readonly ReportCase[], inputs: PinInputs) {
 }
 
 /** `runSuite` and the schema of a report source define every case, so a missing one is a bug. */
-function definitionOf({ definitions }: PinInputs, id: string) {
+function definitionOf(definitions: PinInputs['definitions'], id: string) {
 	const definition = definitions[id];
 	if (typeof definition === 'undefined') throw new TypeError(`The report defines no case ${id}.`);
 	return definition;

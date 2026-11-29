@@ -15,7 +15,7 @@ import {
 import type { Invocation } from './invocation.ts';
 import { launch, sessionKey, startOf, type Launched, type Start } from './launch.ts';
 import type { TurnJob } from './plan/index.ts';
-import { describeSession, statusOf } from './session.ts';
+import { describeSession, reportedTotals, statusOf } from './session.ts';
 
 /** Later turns and cases resume a recording, so a recording must end without an error. */
 export class TurnRecordingError extends AscendoError {
@@ -35,7 +35,7 @@ export class TurnRecordingError extends AscendoError {
 export async function recordTurn(invocation: Invocation, job: TurnJob<Turn>) {
 	const { turn, arm } = job;
 	const start = await startOf(invocation, turn.conversation, job.parent);
-	const key = sessionKey(invocation, arm, start, {
+	const key = sessionKey(invocation, arm, start.digest, {
 		conversation: turn.conversation.id,
 		turn: turn.id,
 		prompt: turn.prompt,
@@ -102,22 +102,24 @@ function recordedTurn(
 	project: string,
 	{ cwd, worlds, plugin, agent }: Launched,
 ) {
-	const description = describeSession(agent.session);
+	const { result } = agent.session;
+	if (typeof result === 'undefined') {
+		throw new TurnRecordingError(job, ['the session ended with no result']);
+	}
+
+	const { errors } = describeSession(agent.session);
+	if (statusOf(errors) === 'errored') throw new TurnRecordingError(job, errors);
+
 	const session = agent.session.init?.session_id;
-	const { reported } = agent.session;
-	if (statusOf(description) === 'errored') throw new TurnRecordingError(job, description.errors);
 	if (typeof session === 'undefined') {
 		throw new TurnRecordingError(job, ['the session never started']);
-	}
-	if (typeof reported === 'undefined') {
-		throw new TurnRecordingError(job, ['the session reported no result']);
 	}
 
 	return {
 		meta: {
 			harness: digests.harness,
 			recordedAt: Temporal.Now.instant().toString({ smallestUnit: 'second' }),
-			carried: reported,
+			carried: reportedTotals(result),
 		},
 		session: join(config, 'projects', project, `${session}.jsonl`),
 		locations: locationsOf({ cwd, config, session }, plugin),

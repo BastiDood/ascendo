@@ -10,7 +10,7 @@ describe(stopOf, () => {
 	test('names an interrupt', () => {
 		expect.assertions(1);
 
-		expect(stopOf(aborted('interrupt'), running)).toStrictEqual({
+		expect(stopOf(true, running)).toStrictEqual({
 			reason: 'interrupt',
 		});
 	});
@@ -20,7 +20,7 @@ describe(stopOf, () => {
 
 		const failure = new AscendoError('Grader broke.');
 
-		expect(stopOf(aborted('interrupt'), aborted(failure))).toStrictEqual({
+		expect(stopOf(true, aborted(failure))).toStrictEqual({
 			reason: 'error',
 			message: 'Grader broke.',
 		});
@@ -35,7 +35,7 @@ describe(stopOf, () => {
 			resetsAt: 1_796_108_400,
 		});
 
-		expect(stopOf(running, aborted(limited))).toStrictEqual({
+		expect(stopOf(false, aborted(limited))).toStrictEqual({
 			reason: 'rate_limit',
 			limit: 'five_hour',
 			resetsAt: '2026-12-01T07:00:00Z',
@@ -45,7 +45,7 @@ describe(stopOf, () => {
 	test('an invocation that nothing stopped has no stop', () => {
 		expect.assertions(1);
 
-		expect(stopOf(running, running)).toBeUndefined();
+		expect(stopOf(false, running)).toBeUndefined();
 	});
 });
 

@@ -68,7 +68,7 @@ export async function castJudge(id: string, ballot: Ballot, run: GradedRun, judg
 }
 
 /** The vote rule, the weight, and `required` apply to the stored verdicts, so that changing them votes no more. */
-export function judgeOutcome({ id, frontMatter }: Judge, { verdicts }: Judged) {
+export function judgeOutcome({ id, frontMatter }: Judge, verdicts: Judged['verdicts']) {
 	return outcomeOf(id, frontMatter, tally(verdicts));
 }
 

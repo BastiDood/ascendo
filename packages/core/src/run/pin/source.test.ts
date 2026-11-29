@@ -72,9 +72,9 @@ describe(pinnableReports, () => {
 		]);
 		const read: string[] = [];
 
-		const found = await pinnableReports(files, 1, async ({ id }) => {
-			read.push(id);
-			return await Promise.resolve(reports.get(id));
+		const found = await pinnableReports(files, 1, async name => {
+			read.push(name);
+			return await Promise.resolve(reports.get(name));
 		});
 
 		expect(found.map(({ id }) => id)).toStrictEqual(['a']);

@@ -147,7 +147,7 @@ export function buildReport({
 		case 'lite': {
 			const lite: Writable<LiteReport> = { ...base, mode, cases: summaries };
 			if (typeof pinned !== 'undefined') {
-				lite.pin = comparePin(pinned, inputs, pluginCasesOf(summaries, inputs));
+				lite.pin = comparePin(pinned, inputs, pluginCasesOf(summaries, inputs.definitions));
 			}
 			return lite;
 		}
@@ -172,7 +172,7 @@ export function buildReport({
 				inputs,
 			};
 			if (typeof pinned !== 'undefined') {
-				full.pin = compareFullPin(pinned, inputs, casesOf(compared, inputs));
+				full.pin = compareFullPin(pinned, inputs, casesOf(compared, inputs.definitions));
 			}
 			return full;
 		}

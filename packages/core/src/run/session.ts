@@ -11,6 +11,7 @@ import {
 	type SDKSystemMessage,
 	type UserPromptExpansionHookInput,
 } from '@anthropic-ai/claude-agent-sdk';
+import type { Writable } from 'type-fest';
 import { z } from 'zod';
 
 import { credentialEnvironment, type Credentials } from './credentials.ts';
@@ -27,7 +28,6 @@ type Isolation =
 	| 'settings'
 	| 'strictMcpConfig';
 
-/** Sessions share these instead of the configuration of the user, so that no run depends on the machine. */
 /**
  * Switches of the harness that would otherwise vary a run by something other than the case: feature
  * flags fetched from the network can pick another system prompt variant, a refusal can switch the
@@ -39,6 +39,7 @@ const HARNESS_SWITCHES = {
 	CLAUDE_CODE_DISABLE_TERMINAL_TITLE: '1',
 };
 
+/** Sessions share these instead of the configuration of the user, so that no run depends on the machine. */
 export interface Sandbox {
 	readonly credentials: Credentials;
 	/** `CLAUDE_CONFIG_DIR`: a temporary directory of the invocation. */
@@ -102,8 +103,8 @@ export async function runSession({
 			hooks: { UserPromptExpansion: [observe] },
 			env: {
 				...credentialEnvironment(credentials),
-				CLAUDE_CONFIG_DIR: config,
 				...HARNESS_SWITCHES,
+				CLAUDE_CONFIG_DIR: config,
 				CLAUDE_CODE_PROJECT_DIR_NAME: project,
 			},
 			settings: { autoMemoryEnabled: false, disableBundledSkills: true },
@@ -139,13 +140,14 @@ export async function runSession({
 	// A stop that lands after the result, while the stream closes, keeps the finished session.
 	if (typeof result === 'undefined') {
 		signal.throwIfAborted();
-		return { messages, expansions, init, result } satisfies SessionResult;
+	} else {
+		const { costUsd } = ownTotals(reportedTotals(result), carried);
+		ledger.add(kind, costUsd);
 	}
 
-	const reported = reportedTotals(result);
-	const own = ownTotals(reported, carried);
-	ledger.add(kind, own.costUsd);
-	return { messages, expansions, init, result, reported, own } satisfies SessionResult;
+	const finished: Writable<SessionResult> = { messages, expansions, init, result };
+	if (typeof carried !== 'undefined') finished.carried = carried;
+	return finished;
 }
 
 export interface SessionResult {
@@ -153,10 +155,8 @@ export interface SessionResult {
 	readonly expansions: readonly UserPromptExpansionHookInput[];
 	readonly init: SDKSystemMessage | undefined;
 	readonly result: SDKResultMessage | undefined;
-	/** What the result reported, including what a resumed transcript carried; absent without a result. */
-	readonly reported?: Totals;
-	/** What the session itself spent; absent without a result. */
-	readonly own?: Totals;
+	/** What the resumed transcript carried, which `result` reports again. */
+	readonly carried?: Totals;
 }
 
 /** The hook answers nothing, so that the hooks of the plugin decide as they would without it. */
@@ -199,11 +199,11 @@ export const SessionDescription = z.strictObject({
 export type SessionDescription = z.infer<typeof SessionDescription>;
 
 /** An errored session is graded like a completed one, but no summary counts it. */
-export function statusOf({ errors }: SessionDescription) {
+export function statusOf(errors: SessionDescription['errors']) {
 	return errors.length === 0 ? 'completed' : 'errored';
 }
 
-export function describeSession({ init, result, own }: SessionResult) {
+export function describeSession({ init, result, carried }: SessionResult) {
 	const description: SessionDescription = { errors: errorsOf(result) };
 
 	if (typeof init !== 'undefined') {
@@ -218,10 +218,10 @@ export function describeSession({ init, result, own }: SessionResult) {
 		description.outcome = result.subtype;
 		description.turns = result.num_turns;
 		description.durationMs = result.duration_ms;
-	}
-	if (typeof own !== 'undefined') {
-		description.costUsd = own.costUsd;
-		description.usage = own.usage;
+
+		const { costUsd, usage } = ownTotals(reportedTotals(result), carried);
+		description.costUsd = costUsd;
+		description.usage = usage;
 	}
 
 	return description;
@@ -241,7 +241,7 @@ export const Totals = z.strictObject({
 export type Totals = z.infer<typeof Totals>;
 
 /** The cost and the tokens of the result, which also cover what a resumed transcript carried. */
-function reportedTotals({ total_cost_usd: costUsd, modelUsage }: SDKResultMessage) {
+export function reportedTotals({ total_cost_usd: costUsd, modelUsage }: SDKResultMessage) {
 	return {
 		costUsd,
 		usage: Object.fromEntries(

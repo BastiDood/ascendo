@@ -146,14 +146,14 @@ export function summarizeCases(cases: readonly CaseInput[], runs: readonly Score
 			role,
 			plugin,
 			triggers: reading,
-			flags: missed(reading, plugin.summary.runs) ? ['MISSED'] : [],
+			flags: missed(reading.expected, plugin.summary.runs) ? ['MISSED'] : [],
 		} satisfies CaseSummary;
 	});
 }
 
 function readTriggers(runs: readonly ScoredRun[], expected: readonly string[]) {
 	const counts = new Map<string, number>();
-	for (const { triggers } of runs.filter(run => isCompleted(run))) {
+	for (const { triggers } of runs.filter(({ status }) => isCompleted(status))) {
 		for (const name of triggers) counts.set(name, (counts.get(name) ?? 0) + 1);
 	}
 
@@ -169,7 +169,7 @@ function readTriggers(runs: readonly ScoredRun[], expected: readonly string[]) {
 	} satisfies TriggerReading;
 }
 
-function missed({ expected }: TriggerReading, completed: number) {
+function missed(expected: TriggerReading['expected'], completed: number) {
 	return expected.some(({ fired }) => fired < completed);
 }
 
@@ -193,7 +193,7 @@ export function compareCases(cases: readonly CaseSummary[], runs: readonly Score
 
 /** Summarizes the completed runs of one arm of one case; `finished` counts the errored runs too. */
 function summarizeRuns(finished: readonly ScoredRun[]) {
-	const completed = finished.filter(run => isCompleted(run));
+	const completed = finished.filter(({ status }) => isCompleted(status));
 	const graders = Map.groupBy(
 		completed.flatMap(({ graders: outcomes }) => outcomes),
 		({ id: grader }) => grader,
@@ -219,7 +219,7 @@ function summarizeRuns(finished: readonly ScoredRun[]) {
 }
 
 /** Only a completed run counts; an errored session may have stopped before its triggers and graders. */
-function isCompleted({ status }: ScoredRun) {
+function isCompleted(status: ScoredRun['status']) {
 	return status === 'completed';
 }
 

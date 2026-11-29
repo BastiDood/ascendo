@@ -28,10 +28,10 @@ export async function readFiles(result: ToolResult): Promise<ReadResult> {
 }
 
 async function readBlock(block: ContentBlock) {
-	return block.type === 'file' ? await readFileBlock(block) : block;
+	return block.type === 'file' ? await readFileBlock(block.url) : block;
 }
 
-async function readFileBlock({ url }: FileBlock): Promise<ReadBlock> {
+async function readFileBlock(url: FileBlock['url']): Promise<ReadBlock> {
 	const path = fileURLToPath(url);
 	const file = classifyFile(extname(path).toLowerCase());
 	switch (file.type) {

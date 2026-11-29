@@ -42,7 +42,7 @@ export async function runAttempt(invocation: Invocation, job: AttemptJob<Case>) 
 	const { store, root, force } = invocation;
 	const { case: evalCase, arm, attempt } = job;
 	const start = await startOf(invocation, evalCase, job.turn);
-	const key = sessionKey(invocation, arm, start, {
+	const key = sessionKey(invocation, arm, start.digest, {
 		case: evalCase.id,
 		prompt: evalCase.prompt,
 		overrides: evalCase.overrides,
@@ -53,7 +53,7 @@ export async function runAttempt(invocation: Invocation, job: AttemptJob<Case>) 
 		force,
 		async () => await store.readSession(key, attempt),
 	);
-	const session =
+	const { session, triggers, changes } =
 		cachedSession ??
 		(await invocation.workspaces.run(
 			key,
@@ -71,29 +71,35 @@ export async function runAttempt(invocation: Invocation, job: AttemptJob<Case>) 
 		run: { case: evalCase.id, arm, attempt },
 		fresh: typeof cachedSession === 'undefined',
 	};
-	const { graders, judgeSessions, cached } = await gradeAttempt(graded, session);
+	const { graders, judgeSessions, cached } = await gradeAttempt(graded, changes);
 
 	const { score, passed } = scoreRun(graders);
-	const status = statusOf(session.session);
+	const status = statusOf(session.errors);
 
 	return {
 		case: evalCase.id,
 		arm,
 		attempt,
 		status,
-		reused: reusedOf(graded, cached),
+		reused: reusedOf({ fresh: graded.fresh, cached }),
 		score,
 		passed,
-		triggers: session.triggers,
+		triggers,
 		graders,
-		changes: session.changes,
-		session: session.session,
+		changes,
+		session,
 		judgeSessions,
 		directory: toPosix(relative(root, store.attemptDirectory(key, attempt))),
 	} satisfies FinishedRun;
 }
 
-function reusedOf({ fresh }: Graded, cached: boolean) {
+/** Whether the session and the grades came from the store. */
+interface Reuse {
+	readonly fresh: boolean;
+	readonly cached: boolean;
+}
+
+function reusedOf({ fresh, cached }: Reuse) {
 	if (fresh) return 'none';
 	return cached ? 'grade' : 'session';
 }
@@ -167,7 +173,7 @@ async function storeSession(
  * The `.ts` graders and each judge keep their own cache entry, so that editing one grader or one
  * rubric votes no other judge again.
  */
-async function gradeAttempt(graded: Graded, { changes }: StoredSession) {
+async function gradeAttempt(graded: Graded, changes: StoredSession['changes']) {
 	const { invocation, job, key } = graded;
 	await using evidence = new SharedEvidence(invocation.store.evidence(key, job.attempt));
 	const [checking, judging] = await Promise.allSettled([
@@ -265,7 +271,11 @@ async function judgeAttempt(graded: Graded, judge: Judge, evidence: SharedEviden
 			),
 	);
 
-	return { outcome: judgeOutcome(judge, judgement), sessions: judgement.sessions, cached };
+	return {
+		outcome: judgeOutcome(judge, judgement.verdicts),
+		sessions: judgement.sessions,
+		cached,
+	};
 }
 
 /** A fresh session has no stored step, so that every step fills its entry. */

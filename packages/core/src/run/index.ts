@@ -124,7 +124,7 @@ export async function runSuite({
 		}),
 	);
 
-	const stopped = stopOf(signal, stop.signal);
+	const stopped = stopOf(signal.aborted, stop.signal);
 	const report = buildReport({
 		id: createReportId(),
 		suite: basename(suite),

@@ -47,7 +47,7 @@ export async function readRecording(directory: string, servers: readonly string[
 	const meta = await readJson(join(directory, 'meta.json'), Meta);
 	if (typeof meta === 'undefined') return;
 
-	if (await hasDatabases(directory, servers)) return await recordingAt(directory, meta);
+	if (await hasDatabases(directory, servers)) return await recordingAt(directory, meta.carried);
 }
 
 export interface RecordedTurn extends WorldState {
@@ -62,8 +62,8 @@ export async function replaceRecording(
 	directory: string,
 	fill: (staging: string) => Promise<RecordingMeta>,
 ) {
-	const meta = await replaceDirectory(directory, fill);
-	return await recordingAt(directory, meta);
+	const { carried } = await replaceDirectory(directory, fill);
+	return await recordingAt(directory, carried);
 }
 
 export async function writeRecording(
@@ -87,7 +87,7 @@ export interface RestoreTarget {
 
 /** A new session ID for each restore, so that every run that resumes the recording forks its own session. */
 export async function restoreSession(
-	{ directory }: Recording,
+	directory: string,
 	{ config, project, cwd, plugin }: RestoreTarget,
 ) {
 	const session = crypto.randomUUID();
@@ -116,7 +116,7 @@ export function locationsOf(
 	return locations;
 }
 
-async function recordingAt(directory: string, { carried }: RecordingMeta) {
+async function recordingAt(directory: string, carried: Totals) {
 	const [workspace, digest] = await Promise.all([
 		hasWorkspace(directory),
 		digestPaths(directory, [SESSION, ...WORLD_STATE]),

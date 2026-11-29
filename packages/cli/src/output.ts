@@ -39,13 +39,13 @@ function progressVerdict(run: RunRecord) {
 		case 'interrupted':
 			return 'interrupted';
 		case 'errored':
-			return withReuse(run, 'errored');
+			return withReuse(run.reused, 'errored');
 		case 'completed':
-			return withReuse(run, scoredVerdict(run));
+			return withReuse(run.reused, scoredVerdict(run));
 	}
 }
 
-function withReuse({ reused }: FinishedRun, verdict: string) {
+function withReuse(reused: FinishedRun['reused'], verdict: string) {
 	return reused === 'none' ? verdict : `${verdict}, reused ${reused}`;
 }
 
@@ -77,7 +77,7 @@ function liteTableLines({ cases, summary }: LiteReport) {
 	const rows = cases.map(({ id, plugin, triggers, flags }) => [
 		id,
 		rateCell(plugin.summary.mean),
-		triggerCell(triggers, plugin.summary.runs),
+		triggerCell(triggers.expected, plugin.summary.runs),
 		flags.join(' '),
 	]);
 	return [
@@ -134,11 +134,11 @@ function pluginLines({ id, plugin, triggers, flags }: CaseSummary, runs: readonl
 	return [
 		[id, ...flags].join('  '),
 		...armLines('plugin', plugin.summary, runsOf(runs, id, 'plugin'), expected),
-		...unexpectedLines(triggers, plugin.summary.runs),
+		...unexpectedLines(triggers.unexpected, plugin.summary.runs),
 	];
 }
 
-function unexpectedLines({ unexpected }: CaseSummary['triggers'], runs: number) {
+function unexpectedLines(unexpected: CaseSummary['triggers']['unexpected'], runs: number) {
 	if (unexpected.length === 0) return [];
 
 	const fired = unexpected.map(({ name, fired: count }) => `${name} ${count}/${runs}`);
@@ -181,7 +181,7 @@ function isClean(run: RunRecord, expected: readonly string[]) {
 		case 'errored':
 			return false;
 		case 'completed': {
-			const silent = silentOf(run, expected);
+			const silent = silentOf(run.triggers, expected);
 			return run.passed && silent.length === 0;
 		}
 	}
@@ -197,8 +197,8 @@ function runLines(run: RunRecord, expected: readonly string[]) {
 		case 'completed':
 			return [
 				scoredVerdict(run),
-				...failingGraderLines(run),
-				...silentOf(run, expected).map(name => `${name} did not fire`),
+				...failingGraderLines(run.graders),
+				...silentOf(run.triggers, expected).map(name => `${name} did not fire`),
 			];
 	}
 }
@@ -208,7 +208,7 @@ function scoredVerdict({ passed, score }: Pick<FinishedRun, 'passed' | 'score'>)
 }
 
 /** A judge rationale has one line per vote, so its later lines indent under the grader. */
-function failingGraderLines({ graders }: FinishedRun) {
+function failingGraderLines(graders: FinishedRun['graders']) {
 	const lines: string[] = [];
 	for (const { id, score, rationale } of graders.filter(({ score: graded }) => graded < 1)) {
 		const text = (rationale ?? score.toFixed(2))
@@ -220,7 +220,7 @@ function failingGraderLines({ graders }: FinishedRun) {
 }
 
 /** The expected triggers that did not fire in a run. */
-function silentOf({ triggers }: FinishedRun, expected: readonly string[]) {
+function silentOf(triggers: FinishedRun['triggers'], expected: readonly string[]) {
 	return expected.filter(name => !triggers.includes(name));
 }
 
@@ -247,7 +247,7 @@ function fullTableLines(cases: readonly ComparedCaseSummary[], { summary, baseli
 		rateCell(plugin.summary.mean),
 		rateCell(without.summary.mean),
 		deltaCell(difference),
-		triggerCell(triggers, plugin.summary.runs),
+		triggerCell(triggers.expected, plugin.summary.runs),
 		flags.join(' '),
 	]);
 	const suite = [
@@ -278,7 +278,7 @@ export function formatRate(rate: number) {
 }
 
 /** The expected trigger that fired least, out of the completed plugin runs. */
-function triggerCell({ expected }: CaseSummary['triggers'], runs: number) {
+function triggerCell(expected: CaseSummary['triggers']['expected'], runs: number) {
 	return expected.length === 0
 		? '-'
 		: `${Math.min(...expected.map(({ fired }) => fired))}/${runs}`;

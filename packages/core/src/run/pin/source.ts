@@ -140,7 +140,7 @@ export async function chooseReport(directory: string, prefix?: string) {
 		throw new PinSourceError(named, recent);
 	}
 
-	const picked = pinnableOf(await read(named));
+	const picked = pinnableOf(await read(named.name));
 	if (typeof picked !== 'string') return sourceOf(picked);
 	throw new PinSourceError(
 		{ reason: picked, prefix },
@@ -189,18 +189,18 @@ export function pickFile(files: readonly ReportFile[], prefix: string) {
 	return only.mode === 'lite' ? ({ reason: 'lite', prefix } satisfies Rejection) : only;
 }
 
-/** Up to `count` reports that can be pinned, newest first; `read` gives the report of a file. */
+/** Up to `count` reports that can be pinned, newest first; `read` gives the report of a file name. */
 export async function pinnableReports(
 	files: readonly ReportFile[],
 	count: number,
-	read: (file: ReportFile) => Promise<FullSource | undefined>,
+	read: (name: string) => Promise<FullSource | undefined>,
 ) {
 	const found: FullSource[] = [];
 	for (const file of files) {
 		if (found.length === count) break;
 
 		// oxlint-disable-next-line no-await-in-loop -- one at a time, so that the scan stops at the first reports it needs
-		const picked = pinnableOf(await read(file));
+		const picked = pinnableOf(await read(file.name));
 		if (typeof picked !== 'string') found.push(picked);
 	}
 	return found;
@@ -208,7 +208,7 @@ export async function pinnableReports(
 
 /** Reads the reports of `directory`; another version of Ascendo or a broken file gives none. */
 function readerOf(directory: string) {
-	return async ({ name }: ReportFile) => await readJson(join(directory, name), FullSource);
+	return async (name: string) => await readJson(join(directory, name), FullSource);
 }
 
 /** A report that another version of Ascendo wrote, or a broken one, fails the schema. */
@@ -218,5 +218,5 @@ export function pinnableOf(report: FullSource | undefined) {
 }
 
 function sourceOf({ id, startedAt, inputs, cases }: FullSource) {
-	return { id, startedAt, inputs, cases: casesOf(cases, inputs) } satisfies PinSource;
+	return { id, startedAt, inputs, cases: casesOf(cases, inputs.definitions) } satisfies PinSource;
 }

@@ -72,7 +72,7 @@ export async function startOf(
 export function sessionKey(
 	{ digests, settings }: Invocation,
 	arm: Arm,
-	{ digest }: Start,
+	digest: string,
 	subject: JsonObject,
 ) {
 	return digestValue({
@@ -179,7 +179,12 @@ async function openStart(
 			const { recording } = start;
 			disposables.use(await prepareWorkspace(cwd, recording.workspace));
 			const [session, worlds] = await Promise.all([
-				restoreSession(recording, { config: sandbox.config, project, cwd, plugin }),
+				restoreSession(recording.directory, {
+					config: sandbox.config,
+					project,
+					cwd,
+					plugin,
+				}),
 				Promise.all(
 					start.world.map(async server => {
 						// `readRecording` checked that the recording holds a database for every server.
