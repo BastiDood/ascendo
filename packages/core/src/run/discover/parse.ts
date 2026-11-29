@@ -1,10 +1,10 @@
 import type { StandardJSONSchemaV1, StandardSchemaV1 } from '@standard-schema/spec';
-import type { JsonValue } from 'type-fest';
+import type { JsonObject, JsonValue } from 'type-fest';
 import { z } from 'zod';
 
 import type { DatabaseAdapter } from '#adapter/database.ts';
 import type { Harness } from '#adapter/harness.ts';
-import type { Config, SessionSettings } from '#contract/config.ts';
+import type { Config } from '#contract/config.ts';
 import type { Grader, Trigger as TriggerContract } from '#contract/grade.ts';
 import type {
 	Icon as IconContract,
@@ -25,6 +25,57 @@ export class InvalidSuiteFileError extends AscendoError {
 		super(`${file} is invalid.`, { cause });
 		this.file = file;
 	}
+}
+
+/** The section of a harness in a front matter does not pass the `overrides` of that harness. */
+export class InvalidOverridesError extends AscendoError {
+	override readonly name = 'InvalidOverridesError';
+	readonly file: string;
+	readonly harness: string;
+
+	constructor(file: string, harness: string, issues: readonly StandardSchemaV1.Issue[]) {
+		const lines = issues.map(({ message, path = [] }) => {
+			const where = path
+				.map(segment =>
+					typeof segment === 'object' ? String(segment.key) : String(segment),
+				)
+				.join('.');
+			return where === '' ? `- ${harness}: ${message}` : `- ${harness}.${where}: ${message}`;
+		});
+		super([`${file} has invalid settings for ${harness}:`, ...lines].join('\n'));
+		this.file = file;
+		this.harness = harness;
+	}
+}
+
+/** A front matter as YAML gives it, before its schema parses it. */
+export const FrontMatterRecord = z.record(z.string(), z.json());
+export type FrontMatterRecord = z.infer<typeof FrontMatterRecord>;
+
+/**
+ * Takes the section of each harness out of the front matter `attrs`, so that the rest parses
+ * strictly. Each section must pass the `overrides` of its harness. A harness without a section
+ * gets none.
+ */
+export async function splitOverrides(
+	attrs: FrontMatterRecord,
+	harnesses: readonly Pick<Harness, 'id' | 'overrides'>[],
+	file: string,
+) {
+	const named = harnesses.flatMap(harness => (Object.hasOwn(attrs, harness.id) ? [harness] : []));
+	const ids = new Set(named.map(({ id }) => id));
+	const rest = Object.fromEntries(Object.entries(attrs).filter(([key]) => !ids.has(key)));
+	const sections = await Promise.all(
+		named.map(async ({ id, overrides: schema }) => {
+			const result = await schema['~standard'].validate(attrs[id]);
+			if (typeof result.issues !== 'undefined') {
+				throw new InvalidOverridesError(file, id, result.issues);
+			}
+			return [id, result.value] satisfies [string, JsonObject];
+		}),
+	);
+
+	return { rest, overrides: Object.fromEntries(sections) };
 }
 
 /** Every suite file is parsed here once, so that nothing downstream handles unparsed values. */
@@ -67,29 +118,6 @@ const Schema = z.looseObject({ '~standard': StandardProps });
 
 const Count = z.int().min(1);
 
-const Thinking = z.discriminatedUnion('type', [
-	z.strictObject({ type: z.literal('adaptive') }),
-	z.strictObject({ type: z.literal('disabled') }),
-	z.strictObject({ type: z.literal('enabled'), budgetTokens: Count.exactOptional() }),
-]);
-
-const Effort = z.enum(['low', 'medium', 'high', 'xhigh', 'max']);
-
-const ModelSettings = z.strictObject({
-	model: z.string().exactOptional(),
-	effort: Effort.exactOptional(),
-	thinking: Thinking.exactOptional(),
-});
-
-const RunSettings = ModelSettings.extend({ model: z.string() });
-
-// The overrides apply on top of the run settings, so that a session takes them as they are.
-const SessionOverrides = ModelSettings.extend({
-	maxTurns: Count.exactOptional(),
-	maxBudgetUsd: z.number().positive().exactOptional(),
-}) satisfies z.ZodType<Partial<SessionSettings>>;
-export type SessionOverrides = z.infer<typeof SessionOverrides>;
-
 // A skill or an agent of the plugin under test, written `<plugin>:<name>` and read as its parts.
 const Trigger = z
 	.string()
@@ -110,7 +138,7 @@ const CaseRole = z.enum(ROLES);
 // The plugins that a session loads together, by the names of the plugin source.
 const PluginSet = z.array(z.string().min(1)).min(1);
 
-export const PromptFrontMatter = SessionOverrides.extend({
+export const PromptFrontMatter = z.strictObject({
 	role: CaseRole,
 	plugins: PluginSet.exactOptional(),
 	// A case without triggers expects none.
@@ -118,14 +146,14 @@ export const PromptFrontMatter = SessionOverrides.extend({
 	after: TurnReference.exactOptional(),
 });
 
-export const TurnFrontMatter = SessionOverrides.extend({
+export const TurnFrontMatter = z.strictObject({
 	after: z.string().exactOptional(),
 	plugins: PluginSet.exactOptional(),
 });
 
 const Weight = z.number().min(0).default(1);
 
-export const JudgeFrontMatter = ModelSettings.extend({
+export const JudgeFrontMatter = z.strictObject({
 	votes: Count.default(3),
 	weight: Weight,
 	required: z.boolean().default(false),
@@ -136,10 +164,25 @@ export type JudgeFrontMatter = z.infer<typeof JudgeFrontMatter>;
 const AdapterFunction = z.custom(value => typeof value === 'function', 'Expected a function.');
 
 /** The ID names directories, so it must be a plain name on every file system. */
-const HarnessShape = z.looseObject({
-	id: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/v),
+const HarnessId = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/v);
+
+// `overrides` only needs to validate, so it need not convert to JSON Schema.
+const OverridesShape = z.looseObject({
+	'~standard': z.looseObject({ version: z.literal(1), validate: AdapterFunction }),
+});
+
+const HarnessFields = {
+	id: HarnessId,
 	version: AdapterFunction,
 	start: AdapterFunction,
+	settings: z.record(z.string(), z.json()),
+	overrides: OverridesShape,
+};
+
+/** A judge harness has the fields of a harness; its own `judge` plays no part. */
+const HarnessShape = z.looseObject({
+	...HarnessFields,
+	judge: z.looseObject(HarnessFields).exactOptional(),
 });
 
 const DatabaseShape = z.looseObject({
@@ -150,7 +193,7 @@ const DatabaseShape = z.looseObject({
 
 const HarnessExport = z.custom<Harness>(
 	matches(HarnessShape),
-	'Expected a harness, such as CLAUDE from @ascendo/claude.',
+	'Expected a harness, such as claude({ model }) from @ascendo/claude.',
 );
 
 const DatabaseExport = z.custom<DatabaseAdapter>(
@@ -169,10 +212,6 @@ function matches(shape: z.ZodType) {
 const ConfigExport = z.strictObject({
 	harness: HarnessExport,
 	database: DatabaseExport.exactOptional(),
-	models: z.strictObject({
-		run: RunSettings,
-		judge: ModelSettings.exactOptional(),
-	}),
 	concurrency: Count.default(1),
 	plugins: PluginSet.exactOptional(),
 }) satisfies z.ZodType<Config>;

@@ -16,8 +16,8 @@ import { loadPlugins, type Plugin } from './plugin/index.ts';
 import { createReportId } from './report-id.ts';
 import { buildReport, writeReport, type InterruptedRun, type RunRecord } from './report.ts';
 import { Scheduler } from './schedule.ts';
-import { resolveSettings, settingsValue } from './settings.ts';
-import { RateLimitedError, stopOf } from './stop.ts';
+import { judgeOf, resolveSettings } from './settings.ts';
+import { RateLimitedError, stopOf, type RateLimit } from './stop.ts';
 import { Store } from './store.ts';
 import { TemporaryDirectory } from './temporary.ts';
 import { recordTurn } from './turn.ts';
@@ -57,9 +57,11 @@ export async function runSuite({
 	const plugins = await loadPlugins(source);
 	const { config: suiteConfig, cases, modules } = await discoverWithImports(suite, plugins);
 	const settings = resolveSettings(suiteConfig);
+	const judgeHarness = judgeOf(suiteConfig.harness);
 
-	const [harness, pluginDigests, servers] = await Promise.all([
+	const [harness, judge, pluginDigests, servers] = await Promise.all([
 		suiteConfig.harness.version(),
+		judgeHarness.version(),
 		Promise.all(
 			plugins.map(
 				async ({ name, root: path, components }) =>
@@ -78,12 +80,14 @@ export async function runSuite({
 	// A rate limit or a failure in user code stops every other session of the invocation.
 	const stop = new AbortController();
 	const halt = AbortSignal.any([signal, stop.signal]);
-	const sessions = suiteConfig.harness.start({
+	const host = {
 		env,
-		onRateLimit(limit) {
+		onRateLimit(limit: RateLimit) {
 			stop.abort(new RateLimitedError(limit));
 		},
-	});
+	};
+	const sessions = suiteConfig.harness.start(host);
+	const judges = judgeHarness === suiteConfig.harness ? sessions : judgeHarness.start(host);
 
 	// The memo of the recordings calls back into the invocation that holds it.
 	const invocation: Invocation = {
@@ -91,14 +95,14 @@ export async function runSuite({
 		settings,
 		plugins: new Map(plugins.map(plugin => [plugin.name, plugin])),
 		force,
-		sandbox: { sessions, ledger: new Ledger() },
+		sandbox: { sessions, judges, ledger: new Ledger() },
 		database: suiteConfig.database,
 		store: new Store(root, harnessId),
 		scheduler: new Scheduler(settings.concurrency, halt),
 		homes: new Homes(join(homes, 'agents')),
 		judges: join(homes, 'judges'),
 		signal: halt,
-		digests: { harness, plugins: new Map(pluginDigests), servers },
+		digests: { harness, judge, plugins: new Map(pluginDigests), servers },
 		templates: new Memo(async server => await createTemplate(server, suiteConfig.database)),
 		listings: new Memo(({ tools }) => listTools(tools)),
 		startDigests: new Memo(
@@ -159,7 +163,7 @@ async function pinContextOf(invocation: Invocation, harness: string, cases: read
 	const inputs = {
 		harness: digests.harness,
 		plugins: Object.fromEntries(digests.plugins),
-		run: settingsValue(settings.run),
+		run: settings.run,
 		definitions: Object.fromEntries(definitions),
 	} satisfies PinInputs;
 	return { inputs, pinned };

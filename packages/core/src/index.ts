@@ -1,15 +1,4 @@
-export type {
-	AdaptiveThinking,
-	Config,
-	DisabledThinking,
-	Effort,
-	EnabledThinking,
-	ModelSettings,
-	Models,
-	RunSettings,
-	SessionSettings,
-	Thinking,
-} from '#contract/config.ts';
+export type { Config } from '#contract/config.ts';
 export type {
 	Grader,
 	GradeContext,

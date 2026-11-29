@@ -25,7 +25,6 @@ import type { AttemptJob } from './plan/index.ts';
 import type { FinishedRun } from './report.ts';
 import { scoreRun } from './score/index.ts';
 import { statusOf } from './session.ts';
-import { settingsValue } from './settings.ts';
 import { settleAll, settledValue } from './settle.ts';
 import { Calls, writeSession, type Entry, type StoredSession } from './store.ts';
 import { createTranscript } from './transcript.ts';
@@ -249,14 +248,15 @@ async function checkSession(
 
 async function judgeAttempt(graded: Graded, judge: Judge, evidence: SharedEvidence) {
 	const { invocation, job, key, run } = graded;
-	const { store, settings, sandbox, signal } = invocation;
-	const { settings: resolved, votes } = resolveJudge(settings.judge, judge.frontMatter);
+	const { store, settings, digests, sandbox, signal } = invocation;
+	const { overrides, votes } = resolveJudge(settings.judge.harness, judge);
 
 	const judgementKey = digestValue({
 		session: key,
 		judge: judge.id,
 		rubric: judge.rubric,
-		settings: settingsValue(resolved),
+		harness: { ...settings.judge, version: digests.judge },
+		overrides,
 		votes,
 	});
 	const entry = store.judgement(key, job.attempt, judgementKey);
@@ -269,7 +269,7 @@ async function judgeAttempt(graded: Graded, judge: Judge, evidence: SharedEviden
 				judge.id,
 				{
 					rubric: judge.rubric,
-					settings: resolved,
+					overrides,
 					votes,
 					logs: store.logsOf(entry.directory),
 				},

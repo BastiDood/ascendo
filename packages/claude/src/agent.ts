@@ -7,6 +7,7 @@ import {
 	describeSession,
 	reportedTotals,
 	runSession,
+	sessionSettings,
 	type Sandbox,
 	type SessionOptions,
 } from './session.ts';
@@ -17,7 +18,7 @@ export async function runAgent(
 	sandbox: Sandbox,
 	{
 		prompt,
-		settings,
+		overrides,
 		home,
 		cwd,
 		plugins,
@@ -31,7 +32,7 @@ export async function runAgent(
 ) {
 	await using exposed = new ExposedServers(servers);
 	const options: Writable<SessionOptions['options']> = {
-		...settings,
+		...sessionSettings(sandbox, overrides),
 		cwd,
 		mcpServers: exposed.configs,
 		systemPrompt: { type: 'preset', preset: 'claude_code' },

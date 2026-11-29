@@ -1,42 +1,41 @@
-import type { RunSettings, Thinking } from '#contract/config.ts';
+import type { JsonObject } from 'type-fest';
+
+import type { Harness } from '#adapter/harness.ts';
 
 import type { ConfigExport } from './discover/index.ts';
 
+/** A harness by its ID, with the settings that its sessions start from. A type, so that the keys can hash it as JSON. */
+// oxlint-disable-next-line typescript/consistent-type-definitions
+export type HarnessSettings = {
+	readonly harness: string;
+	readonly settings: JsonObject;
+};
+
+/** What the report gives of the settings of an invocation. */
 export interface Settings {
 	readonly concurrency: number;
-	readonly run: RunSettings;
-	readonly judge: RunSettings;
+	/** The harness of the agent sessions and the turn recordings. */
+	readonly run: HarnessSettings;
+	/** The harness of the judge votes. */
+	readonly judge: HarnessSettings;
 }
 
 export function resolveSettings({
-	models: { run, judge },
+	harness,
 	concurrency,
-}: Pick<ConfigExport, 'models' | 'concurrency'>) {
+}: Pick<ConfigExport, 'harness' | 'concurrency'>) {
 	return {
 		concurrency,
-		run,
-		judge: { ...run, ...judge },
+		run: settingsOf(harness),
+		judge: settingsOf(judgeOf(harness)),
 	} satisfies Settings;
 }
 
-/** The model settings as a JSON value, for the keys of the cache. */
-export function settingsValue({ model, effort, thinking }: RunSettings) {
-	return {
-		model,
-		effort: effort ?? null,
-		thinking: typeof thinking === 'undefined' ? null : thinkingValue(thinking),
-	};
+function settingsOf({ id, settings }: Harness) {
+	return { harness: id, settings } satisfies HarnessSettings;
 }
 
-/** The same keys as the settings, as a JSON object. */
-function thinkingValue(thinking: Thinking) {
-	switch (thinking.type) {
-		case 'adaptive':
-		case 'disabled':
-			return { type: thinking.type };
-		case 'enabled': {
-			const { type, budgetTokens } = thinking;
-			return typeof budgetTokens === 'undefined' ? { type } : { type, budgetTokens };
-		}
-	}
+/** A harness without `judge` judges its own runs. */
+export function judgeOf(harness: Harness) {
+	return harness.judge ?? harness;
 }

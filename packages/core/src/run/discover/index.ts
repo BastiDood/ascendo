@@ -4,14 +4,16 @@ import { pathToFileURL } from 'node:url';
 
 import { test as hasFrontMatter } from '@std/front-matter/test';
 import { extract } from '@std/front-matter/yaml';
-import type { Writable } from 'type-fest';
+import type { JsonObject, Writable } from 'type-fest';
 import { z } from 'zod';
 
 import type { DatabaseAdapter } from '#adapter/database.ts';
+import type { Harness } from '#adapter/harness.ts';
 import type { Trigger } from '#contract/grade.ts';
 import { AscendoError } from '#errors.ts';
 import { toPosix } from '#posix.ts';
 import type { Role } from '#run/role.ts';
+import { judgeOf } from '#run/settings.ts';
 import { assertSuiteDirectory } from '#suite/directory.ts';
 import { groupServerFiles, type ServerFiles } from '#suite/servers.ts';
 
@@ -28,7 +30,9 @@ import {
 import {
 	ConfigModule,
 	GraderModule,
+	FrontMatterRecord,
 	parseSuiteFile,
+	splitOverrides,
 	JudgeFrontMatter,
 	PromptFrontMatter,
 	SchemaModule,
@@ -36,7 +40,6 @@ import {
 	TurnFrontMatter,
 	WorldModule,
 	type GraderExport,
-	type SessionOverrides,
 	type ToolExport,
 	type WorldExport,
 } from './parse.ts';
@@ -86,9 +89,14 @@ export interface Server {
 	readonly tools: readonly NamedTool[];
 }
 
+/** The overrides that a front matter gives each harness, by harness ID; a harness without a section has none. */
+export type Overrides = Readonly<Record<string, JsonObject>>;
+
 export interface Judge {
 	readonly id: string;
 	readonly frontMatter: JudgeFrontMatter;
+	/** The section of the judge harness, which overrides its settings for this judge. */
+	readonly overrides: Overrides;
 	readonly rubric: string;
 }
 
@@ -107,7 +115,7 @@ export interface Conversation {
 export interface Turn {
 	readonly id: string;
 	readonly prompt: string;
-	readonly overrides: SessionOverrides;
+	readonly overrides: Overrides;
 	readonly conversation: Conversation;
 	readonly parent?: Turn;
 	/** The plugins that the plugin arm loads, sorted; a child turn loads the plugins of its parent. */
@@ -118,7 +126,7 @@ export interface Case {
 	readonly id: string;
 	readonly directory: string;
 	readonly prompt: string;
-	readonly overrides: SessionOverrides;
+	readonly overrides: Overrides;
 	readonly role: Role;
 	/** The skills and agents of the plugin that every plugin run should fire. */
 	readonly triggers: readonly Trigger[];
@@ -146,10 +154,14 @@ export async function discoverSuite(suite: string, plugins: readonly DeclaringPl
 		Promise.all(
 			groupServerFiles(serverPaths).map(async files => await loadServer(suite, files)),
 		),
-		Promise.all(groupCaseFiles(casePaths).map(async files => await loadCase(suite, files))),
+		Promise.all(
+			groupCaseFiles(casePaths).map(
+				async files => await loadCase(suite, files, config.harness),
+			),
+		),
 		Promise.all(
 			groupConversationFiles(conversationPaths).map(
-				async files => await loadConversation(suite, files),
+				async files => await loadConversation(suite, files, config.harness),
 			),
 		),
 	]);
@@ -182,9 +194,9 @@ export type {
 	GraderExport,
 	JudgeFrontMatter,
 	SchemaModule,
-	SessionOverrides,
 	ToolExport,
 } from './parse.ts';
+export { InvalidOverridesError } from './parse.ts';
 export type { FaultedTool, Insert, ServerStart } from './worlds.ts';
 export { turnKey } from './conversations.ts';
 
@@ -222,9 +234,10 @@ async function loadSchema(suite: string, file: string | undefined) {
 async function loadCase(
 	suite: string,
 	{ id, prompt, world, workspace, graders, judges }: CaseFiles,
+	harness: Harness,
 ) {
 	const [loadedPrompt, loadedWorld, loadedGraders, loadedJudges] = await Promise.all([
-		loadMarkdown(suite, prompt, PromptFrontMatter),
+		loadMarkdown(suite, prompt, PromptFrontMatter, [harness]),
 		loadWorld(suite, world),
 		Promise.all(
 			graders.map(async ({ id: grader, file }) => {
@@ -232,11 +245,12 @@ async function loadCase(
 				return { id: grader, grader: loaded };
 			}),
 		),
-		Promise.all(judges.map(async judge => await loadJudge(suite, judge))),
+		Promise.all(judges.map(async judge => await loadJudge(suite, judge, judgeOf(harness)))),
 	]);
 
 	const {
-		frontMatter: { role, triggers, after, plugins, ...overrides },
+		frontMatter: { role, triggers, after, plugins },
+		overrides,
 		body,
 	} = loadedPrompt;
 	const hasStartState = typeof world !== 'undefined' || typeof workspace !== 'undefined';
@@ -260,15 +274,20 @@ async function loadCase(
 
 type LoadedCase = Awaited<ReturnType<typeof loadCase>>;
 
-async function loadConversation(suite: string, { id, world, workspace, turns }: ConversationFiles) {
+async function loadConversation(
+	suite: string,
+	{ id, world, workspace, turns }: ConversationFiles,
+	harness: Harness,
+) {
 	const [loadedWorld, loadedTurns] = await Promise.all([
 		loadWorld(suite, world),
 		Promise.all(
 			turns.map(async ({ id: turn, file }) => {
 				const {
-					frontMatter: { after, plugins, ...overrides },
+					frontMatter: { after, plugins },
+					overrides,
 					body,
-				} = await loadMarkdown(suite, file, TurnFrontMatter);
+				} = await loadMarkdown(suite, file, TurnFrontMatter, [harness]);
 				const loaded: Writable<LoadedTurn> = { id: turn, prompt: body, overrides };
 				if (typeof after !== 'undefined') loaded.after = after;
 				if (typeof plugins !== 'undefined') loaded.plugins = plugins;
@@ -290,7 +309,7 @@ type LoadedConversation = Awaited<ReturnType<typeof loadConversation>>;
 
 interface LoadedTurn extends TurnLink {
 	readonly prompt: string;
-	readonly overrides: SessionOverrides;
+	readonly overrides: Overrides;
 	readonly plugins?: readonly string[];
 }
 
@@ -373,15 +392,19 @@ function linkCase(
 	return linked;
 }
 
-async function loadJudge(suite: string, { id, file }: GraderFile) {
-	const { frontMatter, body } = await loadMarkdown(suite, file, JudgeFrontMatter);
-	return { id, frontMatter, rubric: body };
+async function loadJudge(suite: string, { id, file }: GraderFile, judge: Harness) {
+	const { frontMatter, overrides, body } = await loadMarkdown(suite, file, JudgeFrontMatter, [
+		judge,
+	]);
+	return { id, frontMatter, overrides, rubric: body };
 }
 
+/** The section of each harness of `harnesses` is taken out of the front matter before it parses strictly. */
 async function loadMarkdown<FrontMatter>(
 	suite: string,
 	file: string,
 	schema: z.ZodType<FrontMatter>,
+	harnesses: readonly Harness[],
 ) {
 	// A CRLF checkout must give the agent, the judges, and the session keys the same text.
 	const raw = await readFile(join(suite, file), 'utf8');
@@ -390,7 +413,9 @@ async function loadMarkdown<FrontMatter>(
 		? extract(text)
 		: { attrs: {}, body: text };
 
-	return { frontMatter: parseSuiteFile(schema, attrs, file), body: body.trim() };
+	const record = parseSuiteFile(FrontMatterRecord, attrs, file);
+	const { rest, overrides } = await splitOverrides(record, harnesses, file);
+	return { frontMatter: parseSuiteFile(schema, rest, file), overrides, body: body.trim() };
 }
 
 async function loadWorld(suite: string, file: string | undefined) {

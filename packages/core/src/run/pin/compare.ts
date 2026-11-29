@@ -34,11 +34,7 @@ export interface PinSource {
 	readonly cases: readonly FullPinCase[];
 }
 
-const SETTING_GROUPS = ['run'] as const;
-
-const SETTING_KEYS = ['model', 'effort', 'thinking'] as const;
-
-/** The Agent SDK version changed. */
+/** The harness version changed. */
 interface HarnessChange {
 	readonly input: 'harness';
 	readonly from: string;
@@ -51,11 +47,10 @@ interface PluginChange {
 	readonly name: string;
 }
 
-/** A model setting changed, such as the `model` of `run`. */
+/** A setting of the harness changed, such as `model`; `null` stands for a setting that is unset. */
 export interface SettingChange {
 	readonly input: 'setting';
-	readonly group: (typeof SETTING_GROUPS)[number];
-	readonly key: (typeof SETTING_KEYS)[number];
+	readonly key: string;
 	readonly from: JsonValue;
 	readonly to: JsonValue;
 }
@@ -194,13 +189,14 @@ function changesOf(pin: Pin, current: PinInputs) {
 	for (const name of [...names].sort(compareCodeUnits)) {
 		if (pin.plugins[name] !== current.plugins[name]) changes.push({ input: 'plugin', name });
 	}
-	for (const group of SETTING_GROUPS) {
-		for (const key of SETTING_KEYS) {
-			const from = pin[group][key];
-			const to = current[group][key];
-			if (digestValue(from) !== digestValue(to)) {
-				changes.push({ input: 'setting', group, key, from, to });
-			}
+	const { settings: pinned } = pin.run;
+	const { settings: running } = current.run;
+	const keys = new Set([...Object.keys(pinned), ...Object.keys(running)]);
+	for (const key of [...keys].sort(compareCodeUnits)) {
+		const from = pinned[key] ?? null;
+		const to = running[key] ?? null;
+		if (digestValue(from) !== digestValue(to)) {
+			changes.push({ input: 'setting', key, from, to });
 		}
 	}
 	return changes;

@@ -11,14 +11,13 @@ import {
 import { ofPluginArm, type Arm } from './arm.ts';
 import { openDatabase, restoreDatabase, type Database } from './database.ts';
 import { digestValue } from './digest/index.ts';
-import type { Server, ServerStart, SessionOverrides, Turn } from './discover/index.ts';
+import type { Overrides, Server, ServerStart, Turn } from './discover/index.ts';
 import { readSession, type Recording } from './history/index.ts';
 import type { SessionPaths } from './homes.ts';
 import type { Invocation } from './invocation.ts';
 import type { TurnJob } from './plan/index.ts';
 import type { Plugin } from './plugin/index.ts';
 import type { SessionKind } from './session.ts';
-import { settingsValue } from './settings.ts';
 import { readDatabase } from './snapshot.ts';
 
 export interface WorldStart {
@@ -81,7 +80,7 @@ export function sessionKey(
 		harness: digests.harness,
 		arm,
 		plugins: ofPluginArm(arm, inSet(digests.plugins, plugins)) ?? [],
-		run: settingsValue(settings.run),
+		run: settings.run,
 		servers: digests.servers,
 		start: digest,
 		subject,
@@ -98,7 +97,7 @@ export interface Launch extends Pick<AgentRun, 'prompt' | 'raw'> {
 	readonly kind: Exclude<SessionKind, 'judge'>;
 	readonly arm: Arm;
 	readonly start: Start;
-	readonly overrides: SessionOverrides;
+	readonly overrides: Overrides;
 	/** The home of the session key, which `Homes` lends. */
 	readonly paths: SessionPaths;
 	/** The plugins that the plugin arm loads; the baseline arm loads none of them. */
@@ -151,13 +150,18 @@ export async function launch(
 		...run,
 		...opened,
 		...paths,
-		settings: { ...settings.run, ...overrides },
+		overrides: ownOverrides(overrides, settings.run.harness),
 		plugins,
 		sandbox,
 		signal,
 	});
 
 	return new Launched({ ...paths, worlds: opened.worlds, plugins, agent }, disposables.move());
+}
+
+/** The section of `harness` in the overrides of a front matter; none without one. */
+export function ownOverrides(overrides: Overrides, harness: string) {
+	return overrides[harness] ?? {};
 }
 
 /** The entry of each plugin of `set`, in set order; discovery checked that the source has each. */

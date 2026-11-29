@@ -1,6 +1,6 @@
-import type { StandardJSONSchemaV1 } from '@standard-schema/spec';
+import type { StandardJSONSchemaV1, StandardSchemaV1 } from '@standard-schema/spec';
+import type { JsonObject } from 'type-fest';
 
-import type { RunSettings, SessionSettings } from '#contract/config.ts';
 import type { Message, SkillRun } from '#contract/grade.ts';
 import type { PluginRoot, Spell } from '#run/history/index.ts';
 import type { HarnessDescription, Totals } from '#run/session.ts';
@@ -37,7 +37,8 @@ interface SessionRun {
 
 export interface AgentRun extends SessionRun {
 	readonly prompt: string;
-	readonly settings: SessionSettings;
+	/** The overrides that the case or the turn gives this harness, which `Harness.overrides` checked. */
+	readonly overrides: JsonObject;
 	/** The plugins under test; none in the baseline arm. */
 	readonly plugins: readonly PluginRoot[];
 	readonly servers: readonly ToolServer[];
@@ -76,7 +77,8 @@ export interface JudgeRun extends SessionRun {
 	readonly instructions: string;
 	/** The verdict that the session must return. */
 	readonly output: StandardJSONSchemaV1;
-	readonly settings: RunSettings;
+	/** The overrides that the judge gives this harness, which `Harness.overrides` checked. */
+	readonly overrides: JsonObject;
 }
 
 export interface JudgeOutput {
@@ -106,12 +108,18 @@ export interface HarnessSessions {
 	readonly spell: Spell;
 }
 
-/** Runs the sessions, such as `CLAUDE` from `@ascendo/claude`, with the tool servers in this process. */
+/** Runs the sessions with its own settings, such as `claude({ model })` from `@ascendo/claude`, with the tool servers in this process. */
 export interface Harness {
 	/** Names the directories of the harness below `.ascendo/` and below the directory of the invocation, such as `claude`. */
 	readonly id: string;
 	/** The version that pins what the harness does, which every session key covers. */
 	readonly version: () => Promise<string>;
+	/** The settings that every session of the harness starts from, as JSON, which the keys, the reports, and the pins hold. */
+	readonly settings: JsonObject;
+	/** Checks the section of this harness in the front matter of a case, a turn, or a judge, and gives its overrides. */
+	readonly overrides: StandardSchemaV1<unknown, JsonObject>;
+	/** The harness whose sessions vote for the judges; absent when the harness judges its own runs. */
+	readonly judge?: Harness;
 	/** Throws when the host lacks the credentials of the harness. */
 	readonly start: (host: HarnessHost) => HarnessSessions;
 }

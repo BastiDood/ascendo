@@ -22,6 +22,8 @@ export interface OpenServer {
 export interface Sandbox {
 	/** The harness of the suite, started once for the invocation. */
 	readonly sessions: HarnessSessions;
+	/** The sessions of the judge harness, which are `sessions` when the harness judges its own runs. */
+	readonly judges: HarnessSessions;
 	readonly ledger: Ledger;
 }
 

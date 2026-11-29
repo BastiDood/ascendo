@@ -2,19 +2,25 @@ import type { SDKResultMessage } from '@anthropic-ai/claude-agent-sdk';
 import type { JudgeFailure, JudgeOutcome, JudgeOutput, JudgeRun } from '@ascendo/core/adapter';
 import type { Writable } from 'type-fest';
 
-import { describeSession, reportedTotals, runSession, type Sandbox } from './session.ts';
+import {
+	describeSession,
+	reportedTotals,
+	runSession,
+	sessionSettings,
+	type Sandbox,
+} from './session.ts';
 
 // Read-only, so that a judge cannot change the evidence it grades.
 const TOOLS = ['Read', 'Grep', 'Glob'];
 
 export async function runJudge(
 	sandbox: Sandbox,
-	{ prompt, instructions, output, settings, home, cwd, raw, signal, onTotals }: JudgeRun,
+	{ prompt, instructions, output, overrides, home, cwd, raw, signal, onTotals }: JudgeRun,
 ) {
 	const session = await runSession({
 		prompt,
 		options: {
-			...settings,
+			...sessionSettings(sandbox, overrides),
 			cwd,
 			tools: TOOLS,
 			allowedTools: TOOLS,

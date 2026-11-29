@@ -1,12 +1,12 @@
 import { cp, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import type { JsonObject } from 'type-fest';
 import { z } from 'zod';
 
-import type { RunSettings } from '#contract/config.ts';
 import { AscendoError } from '#errors.ts';
 import type { Sandbox } from '#run/agent/index.ts';
-import type { JudgeFrontMatter } from '#run/discover/index.ts';
+import type { Judge } from '#run/discover/index.ts';
 import type { SessionPaths } from '#run/homes.ts';
 import { describeSession, type SessionDescription } from '#run/session.ts';
 import { settleAll } from '#run/settle.ts';
@@ -114,7 +114,8 @@ export interface JudgeContext {
 
 export interface Ballot {
 	readonly rubric: string;
-	readonly settings: RunSettings;
+	/** The section of the judge harness in the front matter of the judge. */
+	readonly overrides: JsonObject;
 	readonly votes: number;
 	/** The log directory of the judgement, which receives `<vote>.jsonl`. */
 	readonly logs: string;
@@ -139,7 +140,7 @@ export async function judge(id: string, ballot: Ballot, context: JudgeContext) {
 
 async function castInSlot(
 	judgeId: string,
-	{ rubric, settings, logs }: Ballot,
+	{ rubric, overrides, logs }: Ballot,
 	context: JudgeContext,
 	vote: number,
 ) {
@@ -149,26 +150,24 @@ async function castInSlot(
 				...context,
 				vote: { judge: judgeId, vote },
 				rubric,
-				settings,
+				overrides,
 				paths: await context.evidence.paths(),
 				raw: join(logs, `${vote}.jsonl`),
 			}),
 	);
 }
 
-export function resolveJudge(
-	judge: RunSettings,
-	{ votes, weight, required, ...model }: JudgeFrontMatter,
-) {
-	return { settings: { ...judge, ...model }, votes };
+/** The overrides that a judge gives the judge harness `harness`, and its votes. */
+export function resolveJudge(harness: string, { frontMatter: { votes }, overrides }: Judge) {
+	return { overrides: overrides[harness] ?? {}, votes };
 }
 
-async function castVote({ vote, rubric, settings, paths, raw, sandbox, signal }: BallotOptions) {
-	const { session, totals, result } = await sandbox.sessions.judge({
+async function castVote({ vote, rubric, overrides, paths, raw, sandbox, signal }: BallotOptions) {
+	const { session, totals, result } = await sandbox.judges.judge({
 		prompt: `<grading_criteria>\n${rubric}\n</grading_criteria>`,
 		instructions: SYSTEM_PROMPT,
 		output: Verdict,
-		settings,
+		overrides,
 		...paths,
 		raw,
 		signal,
@@ -206,7 +205,7 @@ export function tally(verdicts: readonly Verdict[]) {
 interface BallotOptions extends Omit<JudgeContext, 'evidence' | 'slot'> {
 	readonly vote: Vote;
 	readonly rubric: string;
-	readonly settings: RunSettings;
+	readonly overrides: JsonObject;
 	readonly paths: SessionPaths;
 	readonly raw: string;
 }

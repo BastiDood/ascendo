@@ -12,9 +12,10 @@ import {
 	type UserPromptExpansionHookInput,
 } from '@anthropic-ai/claude-agent-sdk';
 import type { HarnessDescription, RateLimit, Totals } from '@ascendo/core/adapter';
-import type { Writable } from 'type-fest';
+import type { JsonObject, Writable } from 'type-fest';
 
 import { credentialEnvironment, type Credentials } from './credentials.ts';
+import { Overrides, type ClaudeSettings } from './settings.ts';
 
 type Isolation =
 	| 'abortController'
@@ -41,6 +42,13 @@ export interface Sandbox {
 	readonly credentials: Credentials;
 	/** After a rejection, no session of the invocation can succeed. */
 	readonly onRateLimit: (limit: RateLimit) => void;
+	/** What every session of the harness starts from, which the overrides of a session change. */
+	readonly settings: ClaudeSettings;
+}
+
+/** The settings of one session: the settings of the harness, then the overrides that `Overrides` checked. */
+export function sessionSettings({ settings }: Sandbox, overrides: JsonObject) {
+	return { ...settings, ...Overrides.parse(overrides) };
 }
 
 /**

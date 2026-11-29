@@ -1,18 +1,21 @@
 import { mkdir, readFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 
+import type { JsonObject } from 'type-fest';
 import { z } from 'zod';
 
 import { pinFile } from '#artifacts.ts';
 import { AscendoError } from '#errors.ts';
 import { ifExists, writeJson } from '#run/files.ts';
 
-/** The model settings as `settingsValue` gives them. */
-const SettingsValue = z.strictObject({
-	model: z.string(),
-	effort: z.string().nullable(),
-	thinking: z.json().nullable(),
-});
+/** Ascendo wrote the settings as JSON, so a read needs no walk of each value. */
+const StoredSettings = z.custom<JsonObject>(
+	value => typeof value === 'object' && value !== null && !Array.isArray(value),
+	'Expected an object.',
+);
+
+/** A harness by its ID, with the settings that its sessions start from. */
+const HarnessSettings = z.strictObject({ harness: z.string(), settings: StoredSettings });
 
 /** What a pin compares besides the scores; every complete `full` report carries it. */
 export const PinInputs = z.strictObject({
@@ -20,7 +23,7 @@ export const PinInputs = z.strictObject({
 	harness: z.string(),
 	/** The digest of each plugin of the plugin source, by name. */
 	plugins: z.record(z.string(), z.string()),
-	run: SettingsValue,
+	run: HarnessSettings,
 	/** The `caseDefinition` of each case, by case ID. */
 	definitions: z.record(z.string(), z.string()),
 });

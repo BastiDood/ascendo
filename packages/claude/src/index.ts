@@ -6,24 +6,40 @@ import { z } from 'zod';
 import { runAgent } from './agent.ts';
 import { credentialsFrom } from './credentials.ts';
 import { runJudge } from './judge.ts';
+import { Overrides, Settings, type ClaudeSettings } from './settings.ts';
 import { spell } from './spellings.ts';
 
 // The installed Agent SDK has a version, or the installation is broken.
 const Manifest = z.object({ version: z.string() });
 
-/** Claude Code through the Claude Agent SDK, with the fake servers in this process. */
-export const CLAUDE = {
-	id: 'claude',
-	version,
-	start({ env, onRateLimit }) {
-		const sandbox = { credentials: credentialsFrom(env), onRateLimit };
-		return {
-			agent: async run => await runAgent(sandbox, run),
-			judge: async run => await runJudge(sandbox, run),
-			spell,
-		};
-	},
-} satisfies Harness;
+export interface ClaudeOptions extends ClaudeSettings {
+	/** The harness whose sessions vote for the judges; without one, this harness judges its own runs. */
+	readonly judge?: Harness;
+}
+
+/**
+ * Claude Code through the Claude Agent SDK, with the fake servers in this process. Every session
+ * starts from `settings`, and the `claude:` section of a front matter overrides them.
+ */
+export function claude({ judge, ...given }: ClaudeOptions) {
+	const settings = Settings.parse(given);
+	const harness = {
+		id: 'claude',
+		version,
+		settings,
+		overrides: Overrides,
+		start({ env, onRateLimit }) {
+			const sandbox = { credentials: credentialsFrom(env), onRateLimit, settings };
+			return {
+				agent: async run => await runAgent(sandbox, run),
+				judge: async run => await runJudge(sandbox, run),
+				spell,
+			};
+		},
+	} satisfies Harness;
+
+	return typeof judge === 'undefined' ? harness : { ...harness, judge };
+}
 
 /** The version of the Agent SDK, which pins the version of Claude Code and so its system prompt and tools. */
 async function version() {
@@ -34,3 +50,4 @@ async function version() {
 }
 
 export { MissingCredentialsError } from './credentials.ts';
+export type { ClaudeSettings } from './settings.ts';

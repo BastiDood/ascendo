@@ -14,6 +14,8 @@ import type { Store } from './store.ts';
 export interface SharedDigests {
 	/** The harness version, which pins what the harness does. */
 	readonly harness: string;
+	/** The version of the judge harness. */
+	readonly judge: string;
 	/** The digest of each plugin of the plugin source, by name. */
 	readonly plugins: ReadonlyMap<string, string>;
 	readonly servers: string;

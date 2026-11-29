@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { comparePin, type PinCase } from './compare.ts';
 import { PIN_VERSION, type Pin, type PinInputs } from './file.ts';
 
-const SETTINGS = { model: 'opus', effort: null, thinking: null };
+const SETTINGS = { harness: 'claude', settings: { model: 'opus' } };
 
 const INPUTS = {
 	harness: '1.0.0',
@@ -41,7 +41,7 @@ describe(comparePin, () => {
 				...INPUTS,
 				harness: '1.1.0',
 				plugins: { p: 'digest', q: 'added' },
-				run: { ...SETTINGS, model: 'sonnet' },
+				run: { harness: 'claude', settings: { model: 'sonnet', effort: 'high' } },
 			},
 			[],
 		);
@@ -49,7 +49,8 @@ describe(comparePin, () => {
 		expect(changes).toStrictEqual([
 			{ input: 'harness', from: '1.0.0', to: '1.1.0' },
 			{ input: 'plugin', name: 'q' },
-			{ input: 'setting', group: 'run', key: 'model', from: 'opus', to: 'sonnet' },
+			{ input: 'setting', key: 'effort', from: null, to: 'high' },
+			{ input: 'setting', key: 'model', from: 'opus', to: 'sonnet' },
 		]);
 	});
 });

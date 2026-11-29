@@ -12,7 +12,7 @@ import {
 	type ReportFile,
 } from './source.ts';
 
-const SETTINGS = { model: 'opus', effort: null, thinking: null };
+const SETTINGS = { harness: 'claude', settings: { model: 'opus' } };
 
 const OLD = `aa${'0'.repeat(30)}`;
 const NEW = `ab${'0'.repeat(30)}`;

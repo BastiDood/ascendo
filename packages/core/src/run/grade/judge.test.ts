@@ -32,14 +32,20 @@ describe('judge votes', () => {
 });
 
 describe('judge settings resolution', () => {
-	test('lets the front matter of a judge override the judge settings', () => {
-		expect.assertions(1);
+	test('takes the section of the judge harness from the front matter of a judge', () => {
+		expect.assertions(2);
 
-		const judge = resolveJudge(
-			{ model: 'opus', effort: 'low' },
-			{ effort: 'high', votes: 3, weight: 2, required: false },
-		);
+		const judge = {
+			id: 'fruits',
+			frontMatter: { votes: 3, weight: 2, required: false },
+			overrides: { claude: { effort: 'high' } },
+			rubric: 'Is it ripe?',
+		};
 
-		expect(judge).toStrictEqual({ settings: { model: 'opus', effort: 'high' }, votes: 3 });
+		expect(resolveJudge('claude', judge)).toStrictEqual({
+			overrides: { effort: 'high' },
+			votes: 3,
+		});
+		expect(resolveJudge('codex', judge)).toStrictEqual({ overrides: {}, votes: 3 });
 	});
 });

@@ -2,7 +2,7 @@ import { digestValue } from '#run/digest/index.ts';
 import type { Case, Turn } from '#run/discover/index.ts';
 import { resolveJudge } from '#run/grade/index.ts';
 import type { Invocation } from '#run/invocation.ts';
-import { settingsValue } from '#run/settings.ts';
+import { ownOverrides } from '#run/launch.ts';
 
 /**
  * What a case asks and how it is graded, without the plugin, the harness, and the run settings, so
@@ -12,20 +12,20 @@ import { settingsValue } from '#run/settings.ts';
 export async function caseDefinition(invocation: Invocation, evalCase: Case) {
 	const { digests, settings, graderDigests, startDigests } = invocation;
 	const [start, graders] = await Promise.all([
-		startDefinition(startDigests, evalCase),
+		startDefinition(startDigests, evalCase, settings.run.harness),
 		graderDigests.get(evalCase),
 	]);
 
 	return digestValue({
 		prompt: evalCase.prompt,
-		overrides: evalCase.overrides,
+		overrides: ownOverrides(evalCase.overrides, settings.run.harness),
 		plugins: evalCase.plugins,
 		start,
 		servers: digests.servers,
 		graders,
-		judges: evalCase.judges.map(({ id, frontMatter }) => {
-			const { settings: resolved, votes } = resolveJudge(settings.judge, frontMatter);
-			return { id, settings: settingsValue(resolved), votes };
+		judges: evalCase.judges.map(judge => {
+			const { overrides, votes } = resolveJudge(settings.judge.harness, judge);
+			return { id: judge.id, harness: settings.judge, overrides, votes };
 		}),
 	});
 }
@@ -34,6 +34,7 @@ export async function caseDefinition(invocation: Invocation, evalCase: Case) {
 async function startDefinition(
 	startDigests: Invocation['startDigests'],
 	{ directory, continues }: Case,
+	harness: string,
 ) {
 	if (typeof continues === 'undefined') return await startDigests.get(directory);
 
@@ -41,7 +42,11 @@ async function startDefinition(
 	return digestValue({
 		conversation: conversation.id,
 		start: await startDigests.get(conversation.directory),
-		turns: turnsUpTo(continues).map(({ id, prompt, overrides }) => ({ id, prompt, overrides })),
+		turns: turnsUpTo(continues).map(({ id, prompt, overrides }) => ({
+			id,
+			prompt,
+			overrides: ownOverrides(overrides, harness),
+		})),
 	});
 }
 

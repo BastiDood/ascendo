@@ -8,7 +8,7 @@ This document records the current design. Keep it current: change it when a deci
 
 - Ascendo is a library (`@ascendo/core`), its adapters, and a CLI (`@ascendo/cli`, command `asc`) for developers on their local machines.
 - The CLI resolves paths relative to the current directory and parses arguments. It does nothing else. It passes the base directories and the environment of the host to core as explicit options. The harness takes its credentials from that environment. Another frontend, such as a web UI, uses the same core API.
-- Core does not assume base directories. Core owns the layout below them (for example `<root>/package.json` and `<root>/.ascendo/`) and traverses it by its conventions. Core also owns the domain defaults (the concurrency, the grader weight, judge votes, and the fallback of judge settings to run settings), the arms and the runs of each mode, the pass threshold, which is always 1, and the parameters of the verdicts. `+config.ts` is the source of truth for the settings, and the defaults of core apply only where it leaves a setting unset. The CLI has no flags that override settings.
+- Core does not assume base directories. Core owns the layout below them (for example `<root>/package.json` and `<root>/.ascendo/`) and traverses it by its conventions. Core also owns the domain defaults (the concurrency, the grader weight, judge votes, and the harness itself as the judge harness when it names none), the arms and the runs of each mode, the pass threshold, which is always 1, and the parameters of the verdicts. `+config.ts` is the source of truth for the settings, and the defaults of core apply only where it leaves a setting unset. The CLI has no flags that override settings.
 - Evaluations are offline. Only the fake servers are available to the agent.
 
 ## Packages
@@ -18,13 +18,13 @@ Core holds no adapter. An adapter exists only where another implementation can t
 | Package            | Role                                                                                                      | Owns                                                                               |
 | ------------------ | --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
 | `@ascendo/core`    | Discovery, fake tool servers, the SQLite databases, planning, the cache, grading, scoring, reports, pins. | `zod`, `type-fest`, `@standard-schema/spec`, `p-queue`, `@std/front-matter`        |
-| `@ascendo/claude`  | `CLAUDE`, the harness: Claude Code through the Claude Agent SDK.                                          | `@anthropic-ai/claude-agent-sdk`, `@anthropic-ai/sdk`, `@modelcontextprotocol/sdk` |
+| `@ascendo/claude`  | `claude()`, the harness: Claude Code through the Claude Agent SDK.                                        | `@anthropic-ai/claude-agent-sdk`, `@anthropic-ai/sdk`, `@modelcontextprotocol/sdk` |
 | `@ascendo/drizzle` | `DRIZZLE`, the database adapter: the tables of `+schema.ts` and a Drizzle `db`.                           | `drizzle-kit`                                                                      |
 | `@ascendo/cli`     | The `asc` command.                                                                                        | `@drizzle-team/brocli`                                                             |
 
-The harness runs the tool servers in this process. `CLAUDE` exposes each one as an in-process MCP server. The Agent SDK requires `@modelcontextprotocol/sdk` in any case, so the harness owns it.
+The harness runs the tool servers in this process. `claude()` exposes each one as an in-process MCP server. The Agent SDK requires `@modelcontextprotocol/sdk` in any case, so the harness owns it.
 
-Each harness has an `id`, such as `claude` for `CLAUDE`. The ID names the directories of the harness below `.ascendo/` and below the directory of the invocation. Discovery accepts only lowercase letters, digits, and inner hyphens.
+Each harness has an `id`, such as `claude` for `claude()`. The ID names the directories of the harness below `.ascendo/` and below the directory of the invocation. Discovery accepts only lowercase letters, digits, and inner hyphens.
 
 Only plain data crosses a package boundary: a tool server is its tool definitions and a `call` function in MCP wire shapes. No package hands an SDK object to another.
 
@@ -85,29 +85,30 @@ Use one Node subpath import for the suite, `"#evals/*": "./evals/*"`, in `packag
 
 ## Configuration
 
-`evals/+config.ts` exports a `Config`. The harness and the run model are mandatory. The judge model is optional, and each unset field of the judge settings falls back to the run settings.
+`evals/+config.ts` exports a `Config`. The harness is mandatory. It carries its own settings.
 
 ```ts
-import { CLAUDE } from '@ascendo/claude';
+import { claude } from '@ascendo/claude';
 import type { Config } from '@ascendo/core';
 import { DRIZZLE } from '@ascendo/drizzle';
 
 export default {
-	harness: CLAUDE,
+	harness: claude({
+		model: 'claude-sonnet-5-5',
+		effort: 'high',
+		judge: claude({ model: 'claude-opus-5-5' }),
+	}),
 	database: DRIZZLE,
-	models: {
-		run: { model: 'claude-sonnet-5-5', effort: 'high' },
-		judge: { model: 'claude-opus-5-5' },
-	},
 	concurrency: 5,
 } satisfies Config;
 ```
 
-- `harness` runs the sessions (see [Packages](#packages)).
+- `harness` runs the sessions with its settings (see [Packages](#packages)). Core holds no setting of a model. Each harness defines its own settings and checks them. `claude()` takes `model`, `effort`, `thinking`, `maxTurns`, and `maxBudgetUsd`.
+- `judge` (optional, a field of the harness) is the harness whose sessions vote for the judges. It can be the same adapter with other settings or another adapter. Without it, the harness judges its own runs with its own settings.
 - `database` (optional) is the schema layer of the fake servers (see [Servers](#servers)).
 - `concurrency` (default 1) is the most sessions that run at the same time: agent sessions, judge votes, and turn recordings together.
 
-The YAML front matter of `+prompt.md` and of a turn can override the run settings (`model`, `effort`, `thinking`) and the limits `maxTurns` and `maxBudgetUsd`. A judge `.md` front matter can override the judge settings for one judge.
+The YAML front matter of `+prompt.md` and of a turn can override the settings of the harness in a section named by the harness ID, such as `claude: { maxTurns: 20 }`. A judge `.md` front matter can override the settings of the judge harness the same way. Discovery takes each section out of the front matter and checks it with the `overrides` schema of its harness. A section that the schema rejects is an `InvalidOverridesError`. A section for a harness that the suite does not run is an unknown key, which the strict front matter rejects.
 
 ## Plugins
 
@@ -195,7 +196,7 @@ Rules for tools:
 
 `+prompt.md` contains the first user message. Its YAML front matter contains only these keys:
 
-- The session overrides of [Configuration](#configuration).
+- The section of the harness, which overrides its settings (see [Configuration](#configuration)).
 - `role` (required): `target` or `canary`. A target is a case that the plugin should make pass. A canary is a case that passes without the plugin, which the plugin must not break. The role selects the test of the verdict (see [Scoring](#scoring)).
 - `plugins`: the plugins that the case loads together, which default to `plugins` of `+config.ts` (see [Plugins](#plugins)). A case that continues a turn loads the plugins of the turn.
 - `triggers`: the skills and agents of the plugins that the case expects to fire, as `<plugin>:<name>`.
@@ -222,18 +223,18 @@ A case has one world. To test a variation, create a separate case. A world seeds
 
 ## Conversations
 
-A conversation is a tree of turns. Each `<turn>.md` holds one user message. Its front matter can set `after: <turn>` to continue another turn of the same conversation, and the session overrides. A root turn can set `plugins`, and a child turn loads the plugins of its parent (see [Plugins](#plugins)). `+world.ts` and `+workspace/` of the conversation are the start state of each root turn. Discovery rejects a reference to an unknown turn and a cycle.
+A conversation is a tree of turns. Each `<turn>.md` holds one user message. Its front matter can set `after: <turn>` to continue another turn of the same conversation, and the overrides for the harness. A root turn can set `plugins`, and a child turn loads the plugins of its parent (see [Plugins](#plugins)). `+world.ts` and `+workspace/` of the conversation are the start state of each root turn. Discovery rejects a reference to an unknown turn and a cycle.
 
 A turn is recorded once for each session key and resumed by every case that continues it. A recording in `.ascendo/store/<harness>/turns/<session-key>/` holds:
 
-- `session.jsonl`: the session of the harness, such as the session file of Claude Code. The harness replaces the working directory, the home directory, the root of each loaded plugin, and the session ID by placeholders. The config directory of the harness sits in the home. The placeholder of the home therefore covers it. The placeholders make the recording portable. The harness restores them for each session that continues the turn. It replaces each path in every spelling that it writes the path in, each with a placeholder of its own, and restores each spelling as it was. `CLAUDE` writes the native path, the drive form `/c/Users/…` in the Git context of each tool call, and the form that its Bash tool prints on Windows, where it is Git Bash. The default mount table of Git for Windows mounts the temp folder of the user as `/tmp` and every other path by its drive, so a working directory prints as `/tmp/…`. On Linux and macOS every form is the native path.
+- `session.jsonl`: the session of the harness, such as the session file of Claude Code. The harness replaces the working directory, the home directory, the root of each loaded plugin, and the session ID by placeholders. The config directory of the harness sits in the home. The placeholder of the home therefore covers it. The placeholders make the recording portable. The harness restores them for each session that continues the turn. It replaces each path in every spelling that it writes the path in, each with a placeholder of its own, and restores each spelling as it was. `claude()` writes the native path, the drive form `/c/Users/…` in the Git context of each tool call, and the form that its Bash tool prints on Windows, where it is Git Bash. The default mount table of Git for Windows mounts the temp folder of the user as `/tmp` and every other path by its drive, so a working directory prints as `/tmp/…`. On Linux and macOS every form is the native path.
 - `meta.json`: the harness version, the recording time (`recordedAt`), and `carried`: the cost and the tokens that the recording session reported. A session that resumes or forks a transcript reports its totals again, so each session that continues the turn subtracts `carried` and counts only its own spend.
 - `workspace/`: the files after the turn.
 - `databases/<server>.db`: each serialized database after the turn.
 
 The raw SDK stream of the recording session goes to `.ascendo/local/logs/<harness>/turns/<session-key>/raw.jsonl`, for debugging.
 
-`asc run` records a turn when no recording has its session key. The key of a turn covers the IDs of the conversation and the turn, its prompt, its session overrides, the recording of its parent (or `+world.ts` and `+workspace/` of the conversation), and the shared inputs of the [session key](#cache), the arm included. A changed turn records under a new key, and the prune of the next complete `full` invocation deletes the old recording. A run of a case that continues the turn passes the recording to the harness as `continues`. The harness restores it itself. `CLAUDE` copies the recording into the config directory in the home of the session under a new session ID, restores the placeholders, and resumes it with `forkSession`, so that the recording stays unchanged. Every run of the case resumes the same recorded sample of the turn. A child turn records itself the same way, as a fork of its parent. Git keeps no empty directory, so a recording without `workspace/` starts from an empty workspace. A recording that misses the database of a server, or whose `meta.json` an older layout wrote, is stale and is recorded again.
+`asc run` records a turn when no recording has its session key. The key of a turn covers the IDs of the conversation and the turn, its prompt, its overrides for the harness, the recording of its parent (or `+world.ts` and `+workspace/` of the conversation), and the shared inputs of the [session key](#cache), the arm included. A changed turn records under a new key, and the prune of the next complete `full` invocation deletes the old recording. A run of a case that continues the turn passes the recording to the harness as `continues`. The harness restores it itself. `claude()` copies the recording into the config directory in the home of the session under a new session ID, restores the placeholders, and resumes it with `forkSession`, so that the recording stays unchanged. Every run of the case resumes the same recorded sample of the turn. A child turn records itself the same way, as a fork of its parent. Git keeps no empty directory, so a recording without `workspace/` starts from an empty workspace. A recording that misses the database of a server, or whose `meta.json` an older layout wrote, is stale and is recorded again.
 
 The counters of the faults restart in each session.
 
@@ -268,7 +269,7 @@ A grader receives a `GradeContext`:
 - `workspace`: the copy of the final workspace (`root`) and the list of changed paths (`changes`). Ascendo compares content hashes from the start and the end of the run.
 - `db`: the final database of each server, with `PRAGMA query_only` on, so that an accidental write fails. A grader does not write files.
 
-A `.md` grader is a judge. The body is the rubric. The YAML front matter can set `model`, `effort`, `thinking`, `votes` (default 3), `weight`, and `required`. The model settings override the judge settings of `+config.ts`. Each vote is a read-only session of the harness, so that the judge cannot change the evidence. `CLAUDE` gives it only the `Read`, `Grep`, and `Glob` tools. Every judge of the run shares one home (see [Isolation](#isolation)). Its working directory is `run/` in that home. `run/` holds a copy of `transcript.jsonl` and a copy of the final workspace as `workspace/`. The prompt contains only the rubric. The system prompt tells the judge that the first message of `transcript.jsonl` is the task of the agent. The session returns a structured verdict (`PASS` or `FAIL`) and a `rationale`. A session that ends with an error or without a valid verdict is a `JudgeError`, which stops the invocation (see [Stops](#stops)).
+A `.md` grader is a judge. The body is the rubric. The YAML front matter can set `votes` (default 3), `weight`, and `required`, and a section of the judge harness that overrides its settings for this judge (see [Configuration](#configuration)). Each vote is a read-only session of the harness, so that the judge cannot change the evidence. `claude()` gives it only the `Read`, `Grep`, and `Glob` tools. Every judge of the run shares one home (see [Isolation](#isolation)). Its working directory is `run/` in that home. `run/` holds a copy of `transcript.jsonl` and a copy of the final workspace as `workspace/`. The prompt contains only the rubric. The system prompt tells the judge that the first message of `transcript.jsonl` is the task of the agent. The session returns a structured verdict (`PASS` or `FAIL`) and a `rationale`. A session that ends with an error or without a valid verdict is a `JudgeError`, which stops the invocation (see [Stops](#stops)).
 
 `triggers` is not a grader. It is an assertion of the plugin arm that the report gives beside the score. The baseline arm can never fire a trigger of the plugin. A grader that only the plugin arm can pass would inflate the difference between the arms. A rule that both arms can meet, such as "must never invoke X", is a grader: `skillUsed({ plugin: 'P', skill: 'X', times: 0 })`.
 
@@ -276,13 +277,13 @@ A `.md` grader is a judge. The body is the rubric. The YAML front matter can set
 
 The harness reports each skill and each agent that a session ran as a record: its kind (`skill` or `agent`), its plugin, and its name. A skill or an agent that belongs to no plugin has no plugin. Core reads two things from the records. The skills of the run are every record of a skill. The triggers of the run are the skills and agents of the loaded plugins, each once, ordered by `<plugin>:<name>`. A trigger of any loaded plugin counts. The front matter writes a trigger as `<plugin>:<name>`. Discovery reads it into its plugin and its name, so that nothing later parses the text.
 
-`CLAUDE` reports these records:
+`claude()` reports these records:
 
 - A `Skill` tool use, by its `skill`, on every thread, including subagents.
 - An `Agent` tool use, by its `subagent_type`.
 - A slash command that the harness expands before the model sees it. A prompt that starts with `/<plugin>:<skill>` runs the skill without a `Skill` tool use, so every session registers a `UserPromptExpansion` hook. The hook writes the expansion to `raw.jsonl` and returns nothing, so the hooks of the plugin decide as they would without it. Only a command whose source is a plugin names a plugin.
 
-Claude Code names the skill or agent of a plugin `<plugin>:<name>`. `CLAUDE` reads the plugin from the text before the first `:`. The report shows, for each case, how often each expected trigger fired in the completed plugin runs and which other skills or agents of the plugin fired. A case whose expected trigger did not fire in every completed plugin run has the flag `MISSED`.
+Claude Code names the skill or agent of a plugin `<plugin>:<name>`. `claude()` reads the plugin from the text before the first `:`. The report shows, for each case, how often each expected trigger fired in the completed plugin runs and which other skills or agents of the plugin fired. A case whose expected trigger did not fire in every completed plugin run has the flag `MISSED`.
 
 A run whose trigger did not fire still counts toward the scores and the verdict (intent-to-treat). The verdict measures what installing the plugin does. Leaving those runs out would bias the verdict toward the plugin: the runs that the plugin handles badly are the ones that would leave.
 
@@ -351,12 +352,12 @@ A pin is a deliberate reference: the score tallies of a complete `full` report t
 
 The pin holds the ID and `startedAt` of its report, the inputs that may change, and the definition and the tally of each arm of each case. The inputs of a case fall into two groups:
 
-| Input               | Against the pin                                     | Contents                                                                                                                                                                                                                                 |
-| ------------------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Case definition** | Must match, else the case is left out as `changed`. | The prompt and its overrides, the start (`+world.ts` and `+workspace/`, or the conversation and the turns that the case continues), the plugins that the case loads, `servers/`, `+graders/`, and the resolved judge settings and votes. |
-| **May change**      | May differ. The report names each one that differs. | The contents of each plugin, the harness version, and the `run` settings.                                                                                                                                                                |
+| Input               | Against the pin                                     | Contents                                                                                                                                                                                                                                                                       |
+| ------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Case definition** | Must match, else the case is left out as `changed`. | The prompt and its overrides, the start (`+world.ts` and `+workspace/`, or the conversation and the turns that the case continues), the plugins that the case loads, `servers/`, `+graders/`, and of each judge the judge harness, its settings, its overrides, and its votes. |
+| **May change**      | May differ. The report names each one that differs. | The contents of each plugin, the harness version, and the settings of the harness.                                                                                                                                                                                             |
 
-A judge that falls back to the `run` settings changes with them. Its cases then show as `changed`, because they are graded differently.
+A harness that judges its own runs judges with its own settings. A change of those settings then also changes how its cases are graded, so they show as `changed`.
 
 For each role, the comparison uses the same differences, union interval, clip, and `detectable` as the verdicts, with the pinned tally in place of the baseline arm:
 
@@ -385,8 +386,8 @@ An invocation whose plugin arm is `REGRESSED` against the pin in any role exits 
 3. Plan the jobs from the arms and the runs of the mode: one recording for each turn that a case needs, in each arm, and one attempt for each run of each case. See [Scheduling](#scheduling).
 4. For each attempt, compute its keys and reuse what the store holds. See [Cache](#cache).
 5. For each attempt that runs a session: wait for the home of its session key, empty it, copy the start workspace into `workspace/` of the home, and record the content hash of each file. Deserialize a copy of each template and insert the rows of the world, or deserialize the databases of the recording of the turn.
-6. Create one tool server for each server, which answers `tools/list` with the MCP metadata of each tool and the JSON Schema of `input` and `output`, and records every call. The harness exposes each tool server itself: `CLAUDE` registers an in-process MCP server under the server ID, so that the tool names are `mcp__<server>__<tool>`. It converts the schemas itself, because the `tool()` helper of the Agent SDK accepts only Zod shapes.
-7. Start the session of the harness. See [Isolation](#isolation) for the options of `CLAUDE`. In the plugin arm, `plugins` holds the plugins of the case, each with `skipMcpDiscovery: true`.
+6. Create one tool server for each server, which answers `tools/list` with the MCP metadata of each tool and the JSON Schema of `input` and `output`, and records every call. The harness exposes each tool server itself: `claude()` registers an in-process MCP server under the server ID, so that the tool names are `mcp__<server>__<tool>`. It converts the schemas itself, because the `tool()` helper of the Agent SDK accepts only Zod shapes.
+7. Start the session of the harness. See [Isolation](#isolation) for the options of `claude()`. In the plugin arm, `plugins` holds the plugins of the case, each with `skipMcpDiscovery: true`.
 8. The harness writes each message to the raw log, and each slash command that the harness expanded as `{ "type": "hook", "input": … }`, because the message stream does not show it. The raw log of an attempt is `.ascendo/local/logs/<harness>/sessions/<session-key>/<attempt>/raw.jsonl`. It is written there as the session runs, outside the staging directory, so that a session that crashes still leaves its messages. A rerun of the attempt replaces it. Write the normalized transcript to `transcript.jsonl`. The raw log is the complete record. It stays on this machine, because the SDK stream names local paths, local settings, and the usage of the account. The normalized transcript keeps the text, thinking, tool use, and text tool results of the main thread.
 9. After the session, compute the workspace changes, copy the final workspace and the serialized databases into the attempt, and write `session.json` (what every reuse reads) and `trace.json` (the tool calls and the skill runs, which only grading reads). A session that ends with an error result is still graded and cached. Its run is `errored`, and no summary counts it.
 10. Grade the stored attempt: the `.ts` graders and the votes of every judge. The grading is the same whether the session ran now or in an earlier invocation. The databases close when the `.ts` graders settle, and the copy of the evidence for the judges is made when the first vote gets a slot.
@@ -416,14 +417,14 @@ A stop rejects the waiting sessions, and a running session keeps its slot until 
 
 Runs must not depend on the machine they run on, and they must not see each other.
 
-The harness owns the isolation of its sessions. `CLAUDE` isolates them as follows:
+The harness owns the isolation of its sessions. `claude()` isolates them as follows:
 
 - It reads the credentials from `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`) when the invocation starts. An API key wins, as it does in Claude Code. Without either variable, `asc run` fails with `MissingCredentialsError` before any session.
 - A session receives no other variable from the host. The host variables of a desktop app (for example the account e-mail) never reach the model. Its environment is the credential, `HOME` and `USERPROFILE` set to the home of the session, `CLAUDE_CONFIG_DIR` set to `.claude/` in that home, `CLAUDE_CODE_PROJECT_DIR_NAME` set to the constant `session`, and three switches of the harness. Without `HOME` and `USERPROFILE`, Claude Code gives its tools the profile of the user, so that `~` would reach it. The switches are:
   - `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`: no feature flags, telemetry, error reporting, or auto-update. A feature flag can pick another system prompt variant, so that two runs on one machine could get different prompts.
   - `CLAUDE_CODE_DISABLE_REFUSAL_FALLBACK=1`: a refusal does not switch the session to a fallback model, so that every score comes from the configured model.
   - `CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1`: no small-model request names the session, which saves its cost in every run.
-- Each invocation has one temporary directory, `ascendo-XXXXXX` in the temp directory of the OS. It is the only directory that `mkdtemp` creates. It holds one directory for the harness, named by its `id`. That directory holds the home of every session. Each session has a home of its own, so a session never reads the configuration, the memory, or the sessions of the user or of another session. Core creates the home and the working directory below it, and passes both to the harness. `CLAUDE` keeps its state in `.claude/` of the home, as on the machine of a user. A home serves one session at a time, so the constant `CLAUDE_CODE_PROJECT_DIR_NAME` never collides and the session file of a recording sits at a known path.
+- Each invocation has one temporary directory, `ascendo-XXXXXX` in the temp directory of the OS. It is the only directory that `mkdtemp` creates. It holds one directory for the harness, named by its `id`. That directory holds the home of every session. Each session has a home of its own, so a session never reads the configuration, the memory, or the sessions of the user or of another session. Core creates the home and the working directory below it, and passes both to the harness. `claude()` keeps its state in `.claude/` of the home, as on the machine of a user. A home serves one session at a time, so the constant `CLAUDE_CODE_PROJECT_DIR_NAME` never collides and the session file of a recording sits at a known path.
 - Every session has `settingSources: []`, `strictMcpConfig: true`, `persistSession` only for a turn recording, and `settings: { autoMemoryEnabled: false, disableBundledSkills: true }`.
 - An agent session and a turn recording also have `mcpServers` with the fake servers only, `systemPrompt: { type: 'preset', preset: 'claude_code' }`, and `permissionMode: 'auto'`. A judge vote has no MCP servers, its own system prompt, and `permissionMode: 'dontAsk'` (see [Graders](#graders)).
 - Each session key has one home for the invocation, at `<harness>/agents/<first 16 characters of the key>/` in the directory of the invocation. Its working directory is `workspace/` in the home. The working directory is announced in every conversation, so the runs of one case and arm send the same prefix and can share the prompt cache. The runs take turns in the home. Core empties the home before each run and copies the start workspace into `workspace/`. The paths stay the same on every run. The config directory and the home are not part of the cached prefix. Each run has its own databases. Tool modules and graders are shared, so they keep no module-level state.
@@ -434,9 +435,9 @@ The harness owns the isolation of its sessions. `CLAUDE` isolates them as follow
 
 Ascendo resumes by default. A turn recording is stored in `.ascendo/store/<harness>/turns/<session-key>/` (see [Conversations](#conversations)), a finished attempt in `.ascendo/store/<harness>/sessions/<session-key>/<attempt>/`, and a later invocation reuses either when its key matches.
 
-- The session key covers what changes the session: the harness version (for `CLAUDE`, the Agent SDK version, which pins Claude Code), the arm, in the plugin arm the digest of each plugin of the set (its manifest, its MCP declarations, `agents/`, `commands/`, `hooks/`, `output-styles/`, `settings.json`, `skills/`, and the reverse-domain directories of an Agent Plugin), the run settings, `servers/`, the case ID, the prompt, the session overrides, and the start: `+world.ts` and `+workspace/` of the case, or the recording of the turn that the case continues. `role` and `triggers` are not part of the key. They change only the reading of the report.
+- The session key covers what changes the session: the harness version (for `claude()`, the Agent SDK version, which pins Claude Code), the arm, in the plugin arm the digest of each plugin of the set (its manifest, its MCP declarations, `agents/`, `commands/`, `hooks/`, `output-styles/`, `settings.json`, `skills/`, and the reverse-domain directories of an Agent Plugin), the harness ID and the settings of the harness, `servers/`, the case ID, the prompt, the overrides for the harness, and the start: `+world.ts` and `+workspace/` of the case, or the recording of the turn that the case continues. `role` and `triggers` are not part of the key. They change only the reading of the report.
 - The grade key covers the session key and `+graders/`, and it keys the outcomes of the `.ts` graders. Editing a grader regrades the stored session without running it again.
-- The judgement key of each judge covers the session key, the judge ID, its rubric, its resolved model settings, and its votes, and it keys the votes of that judge. Editing one rubric or the judge settings votes only the judges that it changes again. `judgement.json` stores each verdict and its rationale, not a score. Changing `weight`, `required`, or the rule that tallies the votes runs no judge again, because each applies to the stored verdicts.
+- The judgement key of each judge covers the session key, the judge ID, its rubric, the judge harness with its version and its settings, the overrides that the judge gives it, and its votes, and it keys the votes of that judge. Editing one rubric or the judge settings votes only the judges that it changes again. `judgement.json` stores each verdict and its rationale, not a score. Changing `weight`, `required`, or the rule that tallies the votes runs no judge again, because each applies to the stored verdicts.
 - The keys hash relative paths and contents. Text files hash with LF line endings, so clones on different machines and operating systems share the store. The keys contain no absolute path and no time.
 - The digests of `servers/`, `+world.ts`, and `+graders/` also cover the suite modules that their modules import from elsewhere in the suite, directly or not, such as a shared `_shared/dates.ts`. Discovery records these imports with `module.registerHooks` while it loads the suite. The digests do not cover Ascendo, packages, or project code outside the suite, so a change there needs `--force`.
 - An attempt, a grade, a judgement, and a recording are written into a staging directory and moved into place, so an interrupted write is never read. Only finished sessions and finished grades are stored. A session is stored as soon as it ends, before grading, so a stop during grading keeps it and the next invocation only grades it again. An attempt whose session ended with an error result is reused like a completed one, and `--force` runs it again.
@@ -530,6 +531,7 @@ The plugin source and the plugin sets have their own errors:
 The pin has two errors of its own:
 
 - `PinSourceError`: `asc pin` found no report to pin. The reason is `none`, `unknown`, `ambiguous`, `unreadable` (another version of Ascendo wrote the report, or it is not a valid report), `lite`, or `stopped`.
+- `InvalidOverridesError`: the section of a harness in a front matter does not pass the `overrides` schema of that harness. The message names the file, the harness, and each issue.
 - `InvalidPinError`: `.ascendo/pins/<harness>.json` is not valid JSON or does not match the pin format. Both modes read the pin before any session, so a broken pin stops the invocation before it costs anything.
 
 `formatError` from `@ascendo/core` renders the chain: the message of each `AscendoError`, a `ZodError` cause as its readable issues, an operating system error as its message, and any other error with its stack, because that error comes from user code or from a bug.

@@ -319,12 +319,12 @@ function changesLine(changes: readonly PinChange[]) {
 function changeText(change: PinChange) {
 	switch (change.input) {
 		case 'harness':
-			return `Agent SDK ${change.from} → ${change.to}`;
+			return `harness ${change.from} → ${change.to}`;
 		case 'plugin':
 			return `plugin ${change.name}`;
 		case 'setting': {
-			const { group, key, from, to } = change;
-			return `${group}.${key} ${settingText(from)} → ${settingText(to)}`;
+			const { key, from, to } = change;
+			return `run.${key} ${settingText(from)} → ${settingText(to)}`;
 		}
 	}
 }
