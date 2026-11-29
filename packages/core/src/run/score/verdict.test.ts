@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { hypothesisOf, judgeRoles, verdictOf, type JudgedCase } from './verdict.ts';
+import { hypothesisOf, judgeRoles, NON_REGRESSION, verdictOf, type JudgedCase } from './verdict.ts';
 
 const target = hypothesisOf('target');
 const canary = hypothesisOf('canary');
@@ -28,6 +28,15 @@ describe(verdictOf, () => {
 		expect(verdictOf(target, { lower: 0, upper: 0.4 })).toBe('INCONCLUSIVE');
 		expect(verdictOf(canary, { lower: -0.3, upper: -0.1 })).toBe('INCONCLUSIVE');
 	});
+
+	test('against the pin, every role improves above 0, holds within the margin, and regresses beyond it', () => {
+		expect.assertions(4);
+
+		expect(verdictOf(NON_REGRESSION, { lower: 0.05, upper: 0.4 })).toBe('IMPROVED');
+		expect(verdictOf(NON_REGRESSION, { lower: -0.09, upper: 0.4 })).toBe('SUSTAINED');
+		expect(verdictOf(NON_REGRESSION, { lower: -0.3, upper: 0.05 })).toBe('INCONCLUSIVE');
+		expect(verdictOf(NON_REGRESSION, { lower: -0.3, upper: -0.15 })).toBe('REGRESSED');
+	});
 });
 
 describe(judgeRoles, () => {
@@ -37,6 +46,7 @@ describe(judgeRoles, () => {
 		// Every difference is 1, so the paired interval is the point 1; 18/18 against 0/18 sets the lower bound.
 		const [targets] = judgeRoles(
 			Array.from({ length: 6 }, (_, index) => judged(`t${index}`, 'target', 3, 0)),
+			hypothesisOf,
 		);
 
 		expect(targets?.interval?.lower).toBeCloseTo(0.7513, 4);
@@ -48,7 +58,7 @@ describe(judgeRoles, () => {
 		expect.assertions(2);
 
 		// 2.5 fractional passes of 3 against 0 of 3.
-		const [targets] = judgeRoles([judged('a', 'target', 2.5, 0)]);
+		const [targets] = judgeRoles([judged('a', 'target', 2.5, 0)], hypothesisOf);
 
 		expect(targets?.interval?.lower).toBeCloseTo(0.0658, 4);
 		expect(targets?.interval?.upper).toBeCloseTo(0.9823, 4);
@@ -58,7 +68,7 @@ describe(judgeRoles, () => {
 		expect.assertions(1);
 
 		// 3/3 against 1.5/3 gives [-0.1751, 0.8747] around 0.5; the lower side is the longer one.
-		const [targets] = judgeRoles([judged('a', 'target', 3, 1.5)]);
+		const [targets] = judgeRoles([judged('a', 'target', 3, 1.5)], hypothesisOf);
 
 		expect(targets?.detectable).toBeCloseTo(0.6751 * (1 + 0.8416 / 1.96), 3);
 	});
@@ -67,11 +77,10 @@ describe(judgeRoles, () => {
 		expect.assertions(4);
 
 		// The differences are 1, 0, and 1: a mean of 2/3 with a standard error of 1/3.
-		const [targets] = judgeRoles([
-			judged('a', 'target', 3, 0),
-			judged('b', 'target', 3, 3),
-			judged('c', 'target', 3, 0),
-		]);
+		const [targets] = judgeRoles(
+			[judged('a', 'target', 3, 0), judged('b', 'target', 3, 3), judged('c', 'target', 3, 0)],
+			hypothesisOf,
+		);
 
 		expect(targets?.estimate).toBeCloseTo(2 / 3);
 		expect(targets?.interval?.lower).toBeCloseTo(2 / 3 - 4.3027 / 3, 3);
@@ -80,23 +89,23 @@ describe(judgeRoles, () => {
 		expect(targets?.detectable).toBeCloseTo((4.3027 / 3) * (1 + 0.8416 / 1.96), 3);
 	});
 
-	test('names the cases without a completed run in both arms', () => {
+	test('names the cases without a completed run on both sides', () => {
 		expect.assertions(1);
 
-		const withoutBaseline = {
+		const withoutReference = {
 			id: 'a',
 			role: 'target',
-			plugin: { summary: { runs: 1, total: 1 } },
-			baseline: { summary: { runs: 0, total: 0 } },
+			subject: { runs: 1, total: 1 },
+			reference: { runs: 0, total: 0 },
 		} satisfies JudgedCase;
-		const withoutPlugin = {
+		const withoutSubject = {
 			id: 'b',
 			role: 'target',
-			plugin: { summary: { runs: 0, total: 0 } },
-			baseline: { summary: { runs: 1, total: 1 } },
+			subject: { runs: 0, total: 0 },
+			reference: { runs: 1, total: 1 },
 		} satisfies JudgedCase;
 
-		expect(judgeRoles([withoutBaseline, withoutPlugin])).toStrictEqual([
+		expect(judgeRoles([withoutReference, withoutSubject], hypothesisOf)).toStrictEqual([
 			{
 				role: 'target',
 				test: 'superiority',
@@ -111,7 +120,10 @@ describe(judgeRoles, () => {
 	test('judges the targets before the canaries, each with its own test', () => {
 		expect.assertions(1);
 
-		const verdicts = judgeRoles([judged('c', 'canary', 3, 3), judged('t', 'target', 3, 0)]);
+		const verdicts = judgeRoles(
+			[judged('c', 'canary', 3, 3), judged('t', 'target', 3, 0)],
+			hypothesisOf,
+		);
 
 		expect(verdicts.map(({ role, test: kind }) => [role, kind])).toStrictEqual([
 			['target', 'superiority'],
@@ -122,8 +134,8 @@ describe(judgeRoles, () => {
 	test('sustains canaries that pass every run in both arms only with enough of them', () => {
 		expect.assertions(3);
 
-		const [twelve] = judgeRoles(canaries(12));
-		const [eight] = judgeRoles(canaries(8));
+		const [twelve] = judgeRoles(canaries(12), hypothesisOf);
+		const [eight] = judgeRoles(canaries(8), hypothesisOf);
 
 		// 36/36 against 36/36 keeps the Newcombe interval wide where the paired one collapses.
 		expect(twelve?.interval?.lower).toBeCloseTo(-0.0964, 4);
@@ -138,11 +150,11 @@ function canaries(count: number) {
 }
 
 /** A case with three completed runs in each arm and the given sums of scores. */
-function judged(id: string, role: JudgedCase['role'], plugin: number, baseline: number) {
+function judged(id: string, role: JudgedCase['role'], subject: number, reference: number) {
 	return {
 		id,
 		role,
-		plugin: { summary: { runs: 3, total: plugin } },
-		baseline: { summary: { runs: 3, total: baseline } },
+		subject: { runs: 3, total: subject },
+		reference: { runs: 3, total: reference },
 	} satisfies JudgedCase;
 }

@@ -1,15 +1,21 @@
-import type {
-	ArmSummary,
-	CaseSummary,
-	ComparedCaseSummary,
-	FinishedRun,
-	FullReport,
-	Interval,
-	LiteReport,
-	Progress,
-	Report,
-	RoleVerdict,
-	RunRecord,
+import {
+	roleLabel,
+	shortReportId,
+	type ArmSummary,
+	type CaseSummary,
+	type ComparedCaseSummary,
+	type FinishedRun,
+	type FullPinComparison,
+	type FullReport,
+	type Interval,
+	type LiteReport,
+	type PinChange,
+	type PinComparison,
+	type Progress,
+	type Report,
+	type RoleVerdict,
+	type RunRecord,
+	type SettingChange,
 } from '@ascendo/core';
 
 const RATE = { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1 } as const;
@@ -54,11 +60,13 @@ export function reportLines(report: Report) {
 }
 
 function liteReportLines(report: LiteReport) {
-	return [
+	const lines = [
 		...blockLines(report.cases.map(evalCase => pluginLines(evalCase, report.runs))),
 		...liteTableLines(report),
-		costLine(report.cost),
 	];
+	if (typeof report.pin !== 'undefined') lines.push(...pinLines(report.pin));
+	lines.push(costLine(report.cost));
+	return lines;
 }
 
 /**
@@ -90,12 +98,14 @@ function fullReportLines(report: FullReport) {
 	const ordered = report.cases.toSorted(({ difference: a }, { difference: b }) =>
 		compareDifferences(a, b),
 	);
-	return [
+	const lines = [
 		...blockLines(ordered.map(evalCase => comparedLines(evalCase, report.runs))),
 		...fullTableLines(ordered, report),
-		...verdictLines(report.verdicts),
-		costLine(report.cost),
+		...verdictLines(report.verdicts, 'role'),
 	];
+	if (typeof report.pin !== 'undefined') lines.push(...pinLines(report.pin));
+	lines.push(costLine(report.cost));
+	return lines;
 }
 
 /** A case without a difference sorts before every case with one. */
@@ -262,6 +272,11 @@ function rateCell(rate: number | undefined) {
 	return typeof rate === 'undefined' ? 'n/a' : formatRate(rate);
 }
 
+/** Only 0 prints as 0.0% and only 1 prints as 100.0%, so that no rate looks absent or perfect when it is not. */
+export function formatRate(rate: number) {
+	return percent.format(clampEnds(rate));
+}
+
 /** The expected trigger that fired least, out of the completed plugin runs. */
 function triggerCell({ expected }: CaseSummary['triggers'], runs: number) {
 	return expected.length === 0
@@ -281,12 +296,52 @@ function excludedLines(label: string, excluded: readonly string[]) {
 		: [`${label} leaves out ${excluded.join(', ')}: no completed run`];
 }
 
-/** One row for each role, after a blank line; the note names what keeps a verdict open. */
-function verdictLines(verdicts: readonly RoleVerdict[]) {
+/**
+ * The arms against the pin, after a blank line. The plugin arm decides the exit code; the baseline
+ * arm of `full` shows what an upgrade did without the plugin.
+ */
+function pinLines(pin: PinComparison | FullPinComparison) {
+	const { report, startedAt, changes, changed, plugin } = pin;
+	const lines = ['', `Against the pin of ${startedAt} (report ${shortReportId(report)}):`];
+	if (changes.length > 0) lines.push(changesLine(changes));
+	if (changed.length > 0) lines.push(`leaves out ${changed.join(', ')}: changed since the pin`);
+	lines.push(...verdictLines(plugin, 'plugin'));
+	if ('baseline' in pin) lines.push(...verdictLines(pin.baseline, 'baseline'));
+	return lines;
+}
+
+function changesLine(changes: readonly PinChange[]) {
+	return `changed since the pin: ${changes.map(change => changeText(change)).join(', ')}`;
+}
+
+function changeText(change: PinChange) {
+	switch (change.input) {
+		case 'harness':
+			return `Agent SDK ${change.from} → ${change.to}`;
+		case 'plugin':
+			return 'plugin';
+		case 'setting': {
+			const { group, key, from, to } = change;
+			return `${group}.${key} ${settingText(from)} → ${settingText(to)}`;
+		}
+	}
+}
+
+/** An unset setting falls back to the default of the harness. */
+function settingText(value: SettingChange['from']) {
+	if (value === null) return 'default';
+	return typeof value === 'string' ? value : JSON.stringify(value);
+}
+
+/**
+ * One row for each role, after a blank line; the note names what keeps a verdict open. `heading`
+ * heads the column of the roles.
+ */
+function verdictLines(verdicts: readonly RoleVerdict[], heading: string) {
 	if (verdicts.length === 0) return [];
 
 	const rows = verdicts.map(verdict => [
-		roleLabel(verdict),
+		roleLabel(verdict.role),
 		verdict.verdict,
 		deltaCell(verdict.estimate),
 		intervalCell(verdict.interval),
@@ -296,19 +351,10 @@ function verdictLines(verdicts: readonly RoleVerdict[]) {
 	return [
 		'',
 		...renderTable(
-			[['role', 'verdict', 'Δ', '95% CI', 'cases', 'note'], ...rows],
+			[[heading, 'verdict', 'Δ', '95% CI', 'cases', 'note'], ...rows],
 			[false, false, true, true, true, false],
 		),
 	];
-}
-
-function roleLabel({ role }: RoleVerdict) {
-	switch (role) {
-		case 'target':
-			return 'targets';
-		case 'canary':
-			return 'canaries';
-	}
 }
 
 function deltaCell(delta: number | undefined) {
@@ -337,11 +383,6 @@ function detectableNote(detectable: number, margin: number) {
 	return detectable <= 1 + margin
 		? `detects ±${percent.format(detectable)} from ${formatDelta(-margin)}`
 		: 'detects nothing';
-}
-
-/** Only 0 prints as 0.0% and only 1 prints as 100.0%, so that no rate looks absent or perfect when it is not. */
-export function formatRate(rate: number) {
-	return percent.format(clampEnds(rate));
 }
 
 /** The difference of two rates, with the same ends as `formatRate` and a sign. */

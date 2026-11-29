@@ -8,7 +8,16 @@ import { meanOf, sumOf, wilson, type Interval } from './statistics.ts';
 import { differenceOf } from './verdict.ts';
 
 export type { Interval } from './statistics.ts';
-export { judgeRoles, type RoleVerdict, type Verdict } from './verdict.ts';
+export {
+	hypothesisOf,
+	judgeRoles,
+	NON_REGRESSION,
+	type JudgedCase,
+	type RoleVerdict,
+	type Tally,
+	type Verdict,
+	VERDICTS,
+} from './verdict.ts';
 
 export interface GraderOutcome {
 	readonly id: string;

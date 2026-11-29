@@ -10,7 +10,18 @@ import type { GradedRun, JudgeSession } from './grade/index.ts';
 import type { CostTotals } from './ledger.ts';
 import type { Mode } from './mode.ts';
 import {
+	casesOf,
+	compareFullPin,
+	comparePin,
+	pluginCasesOf,
+	type FullPinComparison,
+	type Pin,
+	type PinComparison,
+	type PinInputs,
+} from './pin/index.ts';
+import {
 	compareCases,
+	hypothesisOf,
 	judgeRoles,
 	summarizeSuite,
 	summarizeCases,
@@ -24,8 +35,7 @@ import {
 import type { SessionDescription } from './session.ts';
 import type { Settings } from './settings.ts';
 import type { Stop } from './stop.ts';
-
-const REPORT_VERSION = 7;
+import { REPORT_VERSION } from './version.ts';
 
 /**
  * The next invocation repeats only what the stop cut off: the session when it had not finished, or
@@ -50,6 +60,8 @@ export type RunRecord = InterruptedRun | FinishedRun;
 
 interface ReportBase {
 	readonly version: typeof REPORT_VERSION;
+	/** The end of the report file name, which `asc pin` takes. */
+	readonly id: string;
 	readonly suite: string;
 	readonly startedAt: string;
 	readonly settings: Settings;
@@ -64,6 +76,8 @@ interface ReportBase {
 export interface LiteReport extends ReportBase {
 	readonly mode: 'lite';
 	readonly cases: readonly CaseSummary[];
+	/** The plugin arm against the pin; absent without a pin. */
+	readonly pin?: PinComparison;
 }
 
 export interface FullReport extends ReportBase {
@@ -73,11 +87,16 @@ export interface FullReport extends ReportBase {
 	readonly baseline: SuiteSummary;
 	/** One verdict for each role that has a case. */
 	readonly verdicts: readonly RoleVerdict[];
+	/** What a pin of this report compares besides the scores. */
+	readonly inputs: PinInputs;
+	/** Both arms against the pin; absent without a pin. */
+	readonly pin?: FullPinComparison;
 }
 
 export type Report = LiteReport | FullReport;
 
 export interface ReportInput {
+	readonly id: string;
 	readonly suite: string;
 	readonly startedAt: string;
 	readonly mode: Mode;
@@ -86,9 +105,14 @@ export interface ReportInput {
 	readonly runs: readonly RunRecord[];
 	readonly stopped: Stop | undefined;
 	readonly cost: CostTotals;
+	/** What the invocation compares with the pin. */
+	readonly inputs: PinInputs;
+	/** Absent without a pin. */
+	readonly pinned: Pin | undefined;
 }
 
 export function buildReport({
+	id,
 	suite,
 	startedAt,
 	mode,
@@ -97,6 +121,8 @@ export function buildReport({
 	runs,
 	stopped,
 	cost,
+	inputs,
+	pinned,
 }: ReportInput) {
 	// The runs come in plan order, arm by arm, and the report groups them by case.
 	const sorted = cases.flatMap(({ id }) => runs.filter(({ case: evalCase }) => evalCase === id));
@@ -105,6 +131,7 @@ export function buildReport({
 
 	const base: Writable<ReportBase> = {
 		version: REPORT_VERSION,
+		id,
 		suite,
 		startedAt,
 		settings,
@@ -117,24 +144,42 @@ export function buildReport({
 	if (typeof stopped !== 'undefined') base.stopped = stopped;
 
 	switch (mode) {
-		case 'lite':
-			return { ...base, mode, cases: summaries } satisfies LiteReport;
+		case 'lite': {
+			const lite: Writable<LiteReport> = { ...base, mode, cases: summaries };
+			if (typeof pinned !== 'undefined') {
+				lite.pin = comparePin(pinned, inputs, pluginCasesOf(summaries, inputs));
+			}
+			return lite;
+		}
 		case 'full': {
 			const compared = compareCases(summaries, finished);
-			return {
+			const full: Writable<FullReport> = {
 				...base,
 				mode,
 				cases: compared,
 				baseline: summarizeSuite(
 					compared.map(({ id, baseline }) => ({ id, summary: baseline.summary })),
 				),
-				verdicts: judgeRoles(compared),
-			} satisfies FullReport;
+				verdicts: judgeRoles(
+					compared.map(({ id, role, plugin, baseline }) => ({
+						id,
+						role,
+						subject: plugin.summary,
+						reference: baseline.summary,
+					})),
+					hypothesisOf,
+				),
+				inputs,
+			};
+			if (typeof pinned !== 'undefined') {
+				full.pin = compareFullPin(pinned, inputs, casesOf(compared, inputs));
+			}
+			return full;
 		}
 	}
 }
 
-/** The random suffix keeps two invocations that start in the same second apart. */
+/** The ID keeps two invocations that start in the same second apart, and the mode lets `asc pin` skip `lite` reports unread. */
 export async function writeReport(root: string, report: Report) {
 	const directory = reportsDirectory(root);
 	await mkdir(directory, { recursive: true });
@@ -142,7 +187,7 @@ export async function writeReport(root: string, report: Report) {
 	// Windows forbids `:` in file names.
 	const file = join(
 		directory,
-		`${report.startedAt.replaceAll(':', '')}-${crypto.randomUUID().slice(0, 8)}.json`,
+		`${report.startedAt.replaceAll(':', '')}-${report.mode}-${report.id}.json`,
 	);
 	await writeFile(file, `${JSON.stringify(report, null, '\t')}\n`, { flag: 'wx' });
 

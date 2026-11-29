@@ -6,17 +6,23 @@ import {
 	clean,
 	credentialsFrom,
 	formatError,
+	pinReport,
 	runSuite,
+	shortReportId,
 	sync,
 	type Mode,
 	type Report,
 } from '@ascendo/core';
-import { boolean, command, run, string, type BroCliEvent } from '@drizzle-team/brocli';
+import { boolean, command, positional, run, string, type BroCliEvent } from '@drizzle-team/brocli';
 
+import { regressionOf } from './gate.ts';
 import { progressLine, reportLines } from './output.ts';
 
 // The exit code of a process that SIGINT ends.
 const INTERRUPTED = 130;
+
+// The exit code of an invocation whose plugin arm regressed against the pin.
+const REGRESSED = 2;
 
 const syncCommand = command({
 	name: 'sync',
@@ -40,10 +46,13 @@ const runCommand = command({
 	name: 'run',
 	desc: 'Run each case of the suite against the plugin, reusing every unchanged run of earlier invocations.',
 	subcommands: [
-		modeCommand('lite', 'Run each case with the plugin.'),
+		modeCommand(
+			'lite',
+			'Run each case with the plugin, and compare it with the pin. Exit with 2 when the plugin regressed against the pin.',
+		),
 		modeCommand(
 			'full',
-			'Run each case with and without the plugin, and give a verdict for each role.',
+			'Run each case with and without the plugin, give a verdict for each role, and compare both arms with the pin. Exit with 2 when the plugin regressed against the pin.',
 		),
 	],
 });
@@ -86,11 +95,24 @@ function modeCommand(mode: Mode, desc: string) {
 				},
 			});
 			stdout.write(`\n${reportLines(report).join('\n')}\n`);
-			stdout.write(`The report is in ${file}.\n`);
+			stdout.write(`Report ${shortReportId(report.id)} is in ${file}.\n`);
 			reportStop(report);
+			reportRegression(report);
 		},
 	});
 }
+
+const pinCommand = command({
+	name: 'pin',
+	desc: 'Pin a complete full report as the reference that later runs compare with: the newest one, or the one whose ID starts with the given prefix.',
+	options: {
+		id: positional('id').desc('Report ID or a unique prefix of it, as asc run prints it.'),
+	},
+	async handler({ id }) {
+		const { file, pin } = await pinReport(cwd(), id);
+		stdout.write(`Pinned report ${shortReportId(pin.report)} (${pin.startedAt}) to ${file}.\n`);
+	},
+});
 
 const cleanCommand = command({
 	name: 'clean',
@@ -121,7 +143,7 @@ class Interrupt implements Disposable {
 	}
 }
 
-await run([syncCommand, runCommand, cleanCommand], { name: 'asc', theme: printError });
+await run([syncCommand, runCommand, pinCommand, cleanCommand], { name: 'asc', theme: printError });
 
 /** Brocli calls this for every event; it handles only the errors that a command throws. */
 function printError(event: BroCliEvent) {
@@ -153,4 +175,12 @@ function reportStop(report: Report) {
 			stderr.write(`${stopped.message}\n`);
 			process.exitCode = 1;
 	}
+}
+
+function reportRegression(report: Report) {
+	const message = regressionOf(report);
+	if (typeof message === 'undefined') return;
+
+	stderr.write(`${message}\n`);
+	process.exitCode = REGRESSED;
 }

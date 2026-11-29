@@ -1,0 +1,67 @@
+import { describe, expect, test } from 'vitest';
+
+import { comparePin, type PinCase } from './compare.ts';
+import { PIN_VERSION, type Pin, type PinInputs } from './file.ts';
+
+const SETTINGS = { model: 'opus', effort: null, thinking: null };
+
+const INPUTS = {
+	harness: '1.0.0',
+	plugin: 'p',
+	run: SETTINGS,
+	mock: SETTINGS,
+	definitions: {},
+} satisfies PinInputs;
+
+const TALLY = { runs: 3, total: 3 };
+
+describe(comparePin, () => {
+	test('judges only the cases whose definition matches the pin', () => {
+		expect.assertions(2);
+
+		const pin = pinWith([
+			{ id: 'same', definition: 'a', plugin: TALLY, baseline: TALLY },
+			{ id: 'edited', definition: 'b', plugin: TALLY, baseline: TALLY },
+		]);
+		const { changed, plugin } = comparePin(pin, INPUTS, [
+			current('same', 'a'),
+			current('edited', 'b2'),
+			current('new', 'c'),
+		]);
+
+		expect(changed).toStrictEqual(['edited', 'new']);
+		expect(plugin.map(({ cases }) => cases)).toStrictEqual([1]);
+	});
+
+	test('names only the inputs that differ from the pin', () => {
+		expect.assertions(1);
+
+		const { changes } = comparePin(
+			pinWith([]),
+			{ ...INPUTS, harness: '1.1.0', run: { ...SETTINGS, model: 'sonnet' } },
+			[],
+		);
+
+		expect(changes).toStrictEqual([
+			{ input: 'harness', from: '1.0.0', to: '1.1.0' },
+			{ input: 'setting', group: 'run', key: 'model', from: 'opus', to: 'sonnet' },
+		]);
+	});
+});
+
+function pinWith(cases: Pin['cases']) {
+	return {
+		version: PIN_VERSION,
+		report: 'pinned',
+		startedAt: '2026-11-20T00:00:00Z',
+		harness: INPUTS.harness,
+		plugin: INPUTS.plugin,
+		run: SETTINGS,
+		mock: SETTINGS,
+		cases,
+	} satisfies Pin;
+}
+
+function current(id: string, definition: string) {
+	return { id, role: 'target', definition, plugin: TALLY } satisfies PinCase;
+}

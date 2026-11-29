@@ -1,0 +1,222 @@
+import { readdir } from 'node:fs/promises';
+import { join } from 'node:path';
+
+import { z } from 'zod';
+
+import { AscendoError } from '#errors.ts';
+import { compareCodeUnits } from '#order.ts';
+import { ifExists, readJson } from '#run/files.ts';
+import type { Mode } from '#run/mode.ts';
+import { shortReportId } from '#run/report-id.ts';
+import { roleLabel, ROLES } from '#run/role.ts';
+import { VERDICTS } from '#run/score/index.ts';
+import { REPORT_VERSION } from '#run/version.ts';
+
+import { casesOf, type PinSource } from './compare.ts';
+import { PinInputs, PinTally } from './file.ts';
+
+/** How many complete `full` reports a rejection lists to pick from. */
+const RECENT = 5;
+
+/** `<startedAt>-<mode>-<id>.json`, as `writeReport` names it, so that a scan reads no `lite` report. */
+const REPORT_FILE = /-(?<mode>lite|full)-(?<id>[0-9a-f]{32})\.json$/v;
+
+// A report summarizes more of each arm than its tally.
+const ReportArm = z.object({ summary: z.object(PinTally.shape) });
+
+/** The part of a `full` report that a pin reads; the rest of the report stays unparsed. */
+const FullSource = z
+	.object({
+		version: z.literal(REPORT_VERSION),
+		mode: z.literal('full'),
+		id: z.string(),
+		startedAt: z.string(),
+		stopped: z.object({ reason: z.string() }).exactOptional(),
+		inputs: PinInputs,
+		cases: z.array(
+			z.object({
+				id: z.string(),
+				role: z.enum(ROLES),
+				plugin: ReportArm,
+				baseline: ReportArm,
+			}),
+		),
+		verdicts: z.array(z.object({ role: z.enum(ROLES), verdict: z.enum(VERDICTS) })),
+	})
+	.refine(
+		({ cases, inputs: { definitions } }) =>
+			cases.every(({ id }) => Object.hasOwn(definitions, id)),
+		'Every case needs a definition.',
+	);
+export type FullSource = z.infer<typeof FullSource>;
+
+/** No report could be pinned. */
+interface NoReport {
+	readonly reason: 'none';
+}
+
+/** The report that `prefix` names cannot be pinned. */
+interface RefusedReport {
+	readonly reason: 'unknown' | 'unreadable' | 'lite' | 'stopped';
+	readonly prefix: string;
+}
+
+/** `prefix` names more than one report. */
+interface AmbiguousPrefix {
+	readonly reason: 'ambiguous';
+	readonly prefix: string;
+	readonly matches: readonly string[];
+}
+
+export type Rejection = NoReport | RefusedReport | AmbiguousPrefix;
+
+/** Why no report could be pinned, with the newest reports that could. */
+export class PinSourceError extends AscendoError {
+	override readonly name = 'PinSourceError';
+	readonly reason: Rejection['reason'];
+
+	constructor(rejection: Rejection, recent: readonly FullSource[]) {
+		super([reasonText(rejection), ...recentLines(recent)].join('\n'));
+		this.reason = rejection.reason;
+	}
+}
+
+function reasonText(rejection: Rejection) {
+	switch (rejection.reason) {
+		case 'none':
+			return 'No complete full report to pin. Run asc run full first.';
+		case 'unknown':
+			return `No report ID starts with ${rejection.prefix}.`;
+		case 'ambiguous':
+			return `${rejection.prefix} starts the IDs of several reports: ${rejection.matches.join(', ')}. Give more characters.`;
+		case 'unreadable':
+			return `Report ${rejection.prefix} was written by another version of Ascendo or is not a valid report.`;
+		case 'lite':
+			return `Report ${rejection.prefix} is a lite report, which has no baseline arm.`;
+		case 'stopped':
+			return `Report ${rejection.prefix} is from a stopped invocation, which did not finish every run.`;
+	}
+}
+
+function recentLines(recent: readonly FullSource[]) {
+	return recent.length === 0
+		? []
+		: [
+				'The newest complete full reports:',
+				...recent.map(
+					({ id, startedAt, verdicts }) =>
+						`  ${shortReportId(id)}  ${startedAt}  ${verdicts.map(({ role, verdict }) => `${roleLabel(role)} ${verdict}`).join(', ')}`,
+				),
+			];
+}
+
+/** A report file, named by the mode and the ID of its report. */
+export interface ReportFile {
+	readonly name: string;
+	readonly mode: Mode;
+	readonly id: string;
+}
+
+/**
+ * The report to pin: the one whose ID starts with `prefix`, or else the newest complete `full`
+ * report. The files are read one at a time, newest first, so that the common case reads one file;
+ * only a rejection reads on to list the reports that could be pinned.
+ */
+export async function chooseReport(directory: string, prefix?: string) {
+	const files = reportFilesOf((await ifExists(async () => await readdir(directory))) ?? []);
+	const full = files.filter(({ mode }) => mode === 'full');
+	const read = readerOf(directory);
+	if (typeof prefix === 'undefined') {
+		const [newest] = await pinnableReports(full, 1, read);
+		if (typeof newest === 'undefined') throw new PinSourceError({ reason: 'none' }, []);
+		return sourceOf(newest);
+	}
+
+	const named = pickFile(files, prefix);
+	const others = full.filter(file => file !== named);
+	if ('reason' in named) {
+		const recent =
+			named.reason === 'ambiguous' ? [] : await pinnableReports(others, RECENT, read);
+		throw new PinSourceError(named, recent);
+	}
+
+	const picked = pinnableOf(await read(named));
+	if (typeof picked !== 'string') return sourceOf(picked);
+	throw new PinSourceError(
+		{ reason: picked, prefix },
+		await pinnableReports(others, RECENT, read),
+	);
+}
+
+/** The report files among `names`, newest first, because each name starts with `startedAt`. */
+export function reportFilesOf(names: readonly string[]) {
+	const files = names.flatMap(name => {
+		const match = REPORT_FILE.exec(name);
+		const groups = match?.groups;
+		if (typeof groups === 'undefined') return [];
+
+		const { mode, id } = groups;
+		if (typeof mode === 'undefined' || typeof id === 'undefined') return [];
+
+		const fileMode = modeOf(mode);
+		return typeof fileMode === 'undefined'
+			? []
+			: [{ name, mode: fileMode, id } satisfies ReportFile];
+	});
+	return files.sort(({ name: a }, { name: b }) => compareCodeUnits(b, a));
+}
+
+/** `REPORT_FILE` matches only the modes, so this only narrows the type. */
+function modeOf(value: string) {
+	switch (value) {
+		case 'lite':
+		case 'full':
+			return value;
+		default:
+			break;
+	}
+}
+
+/** The file whose ID starts with `prefix`, ignoring case, or why none can be pinned unread. */
+export function pickFile(files: readonly ReportFile[], prefix: string) {
+	const named = files.filter(({ id }) => id.startsWith(prefix.toLowerCase()));
+	const [only, ...others] = named;
+	if (typeof only === 'undefined') return { reason: 'unknown', prefix } satisfies Rejection;
+	if (others.length > 0) {
+		const matches = named.map(({ id }) => id);
+		return { reason: 'ambiguous', prefix, matches } satisfies Rejection;
+	}
+	return only.mode === 'lite' ? ({ reason: 'lite', prefix } satisfies Rejection) : only;
+}
+
+/** Up to `count` reports that can be pinned, newest first; `read` gives the report of a file. */
+export async function pinnableReports(
+	files: readonly ReportFile[],
+	count: number,
+	read: (file: ReportFile) => Promise<FullSource | undefined>,
+) {
+	const found: FullSource[] = [];
+	for (const file of files) {
+		if (found.length === count) break;
+
+		// oxlint-disable-next-line no-await-in-loop -- one at a time, so that the scan stops at the first reports it needs
+		const picked = pinnableOf(await read(file));
+		if (typeof picked !== 'string') found.push(picked);
+	}
+	return found;
+}
+
+/** Reads the reports of `directory`; another version of Ascendo or a broken file gives none. */
+function readerOf(directory: string) {
+	return async ({ name }: ReportFile) => await readJson(join(directory, name), FullSource);
+}
+
+/** A report that another version of Ascendo wrote, or a broken one, fails the schema. */
+export function pinnableOf(report: FullSource | undefined) {
+	if (typeof report === 'undefined') return 'unreadable';
+	return typeof report.stopped === 'undefined' ? report : 'stopped';
+}
+
+function sourceOf({ id, startedAt, inputs, cases }: FullSource) {
+	return { id, startedAt, inputs, cases: casesOf(cases, inputs) } satisfies PinSource;
+}

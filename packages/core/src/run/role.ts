@@ -2,3 +2,13 @@
 export const ROLES = ['target', 'canary'] as const;
 
 export type Role = (typeof ROLES)[number];
+
+/** The cases of a role, as the CLI and the errors of core name them. */
+export function roleLabel(role: Role) {
+	switch (role) {
+		case 'target':
+			return 'targets';
+		case 'canary':
+			return 'canaries';
+	}
+}

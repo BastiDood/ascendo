@@ -1,9 +1,10 @@
 /**
- * Splits `.ascendo/` into one directory for each lifecycle. `store/` holds the paid
+ * Splits `.ascendo/` by lifecycle. `store/` holds the paid
  * evidence that another machine can reuse, so that a team can commit it: the files that Ascendo
  * writes itself name no path of this machine. `local/` holds everything that is cheap to rebuild or
- * names this machine, and is never committed. A new file goes to `store/` only when another
- * checkout can reuse it and rebuilding it costs money.
+ * names this machine, and is never committed. `pin.json` is the deliberate reference, which only
+ * `asc pin` writes and a team commits. A new file goes to `store/` only when another checkout can
+ * reuse it and rebuilding it costs money.
  */
 
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -28,6 +29,11 @@ export async function prepareArtifacts(root: string) {
 	const directory = artifactsDirectory(root);
 	await mkdir(directory, { recursive: true });
 	await writeFile(join(directory, '.gitignore'), LOCAL_IGNORE);
+}
+
+/** The deliberate reference of the suite, which a team commits; only `asc pin` writes it. */
+export function pinFile(root: string) {
+	return join(artifactsDirectory(root), 'pin.json');
 }
 
 /** The raw session logs of this machine, which `Store` lays out at the path of each entry below `store/`. */

@@ -1,0 +1,125 @@
+import { describe, expect, test } from 'vitest';
+
+import { REPORT_VERSION } from '#run/version.ts';
+
+import {
+	pickFile,
+	pinnableOf,
+	pinnableReports,
+	PinSourceError,
+	reportFilesOf,
+	type FullSource,
+	type ReportFile,
+} from './source.ts';
+
+const SETTINGS = { model: 'opus', effort: null, thinking: null };
+
+const OLD = `aa${'0'.repeat(30)}`;
+const NEW = `ab${'0'.repeat(30)}`;
+const LITE = `b1${'0'.repeat(30)}`;
+
+const FILES = reportFilesOf([
+	`2026-11-28T000000Z-full-${OLD}.json`,
+	'notes.txt',
+	`2026-11-29T000000Z-lite-${LITE}.json`,
+	`2026-11-29T120000Z-full-${NEW}.json`,
+]);
+
+describe(reportFilesOf, () => {
+	test('keeps only report files, newest first', () => {
+		expect.assertions(1);
+
+		expect(FILES.map(({ mode, id }) => [mode, id])).toStrictEqual([
+			['full', NEW],
+			['lite', LITE],
+			['full', OLD],
+		]);
+	});
+});
+
+describe(pickFile, () => {
+	test('matches a unique prefix without regard to case', () => {
+		expect.assertions(1);
+
+		expect(pickFile(FILES, 'AB')).toStrictEqual(FILES[0]);
+	});
+
+	test('rejects an unknown prefix, an ambiguous one, and a lite report unread', () => {
+		expect.assertions(3);
+
+		expect(pickFile(FILES, 'ff')).toStrictEqual({ reason: 'unknown', prefix: 'ff' });
+		expect(pickFile(FILES, 'a')).toStrictEqual({
+			reason: 'ambiguous',
+			prefix: 'a',
+			matches: [NEW, OLD],
+		});
+		expect(pickFile(FILES, 'b1')).toStrictEqual({ reason: 'lite', prefix: 'b1' });
+	});
+});
+
+describe(pinnableReports, () => {
+	test('skips a stopped or unreadable newest report and reads no further than it needs', async () => {
+		expect.assertions(2);
+
+		const files = ['c', 'b', 'a', 'z'].map(
+			id => ({ name: id, mode: 'full', id }) satisfies ReportFile,
+		);
+		// `b` is unreadable, so the reader gives none for it.
+		const reports = new Map<string, FullSource>([
+			['c', { ...fullReport('c'), stopped: { reason: 'interrupt' } }],
+			['a', fullReport('a')],
+			['z', fullReport('z')],
+		]);
+		const read: string[] = [];
+
+		const found = await pinnableReports(files, 1, async ({ id }) => {
+			read.push(id);
+			return await Promise.resolve(reports.get(id));
+		});
+
+		expect(found.map(({ id }) => id)).toStrictEqual(['a']);
+		expect(read).toStrictEqual(['c', 'b', 'a']);
+	});
+});
+
+describe(pinnableOf, () => {
+	test('pins only a complete full report of this version', () => {
+		expect.assertions(3);
+
+		const full = fullReport(NEW);
+
+		expect(pinnableOf(full)).toBe(full);
+		expect(pinnableOf({ ...full, stopped: { reason: 'interrupt' } })).toBe('stopped');
+		expect(pinnableOf(void 0)).toBe('unreadable');
+	});
+});
+
+describe(PinSourceError, () => {
+	test('lists the short IDs of the reports that could be pinned', () => {
+		expect.assertions(1);
+
+		const { message } = new PinSourceError({ reason: 'unknown', prefix: 'ff' }, [
+			fullReport(NEW),
+		]);
+
+		expect(message).toBe(
+			[
+				'No report ID starts with ff.',
+				'The newest complete full reports:',
+				'  ab000000  2026-11-29T00:00:00Z  targets IMPROVED',
+			].join('\n'),
+		);
+	});
+});
+
+function fullReport(id: string) {
+	return {
+		version: REPORT_VERSION,
+		mode: 'full',
+		id,
+		startedAt: '2026-11-29T00:00:00Z',
+		inputs: { harness: '1.0.0', plugin: 'p', run: SETTINGS, mock: SETTINGS, definitions: {} },
+		cases: [],
+		verdicts: [{ role: 'target', verdict: 'IMPROVED' }],
+	} satisfies FullSource;
+}

@@ -91,15 +91,16 @@ The YAML front matter of `+prompt.md` and of a turn can override the run setting
 
 The mode is the subcommand of `asc run`. It chooses what to run and overrides no setting.
 
-| Mode   | Arms                | Runs per arm | Output                                                           |
-| ------ | ------------------- | ------------ | ---------------------------------------------------------------- |
-| `lite` | plugin              | 1            | The graders, the triggers, and the scores of each case.          |
-| `full` | plugin and baseline | 3            | The output of `lite`, the baseline, and a verdict for each role. |
+| Mode   | Arms                | Runs per arm | Output                                                                                      |
+| ------ | ------------------- | ------------ | ------------------------------------------------------------------------------------------- |
+| `lite` | plugin              | 1            | The graders, the triggers, the scores of each case, and the plugin arm against the pin.     |
+| `full` | plugin and baseline | 3            | The output of `lite`, the baseline, a verdict for each role, and both arms against the pin. |
 
 - The baseline arm omits the plugin entirely, as the no-plugin baseline of `claude plugin eval` does. Both arms get the fake servers of `servers/`, so that only the components of the plugin differ. The `skills` option cannot ablate a skill that a prompt invokes by slash command, so Ascendo does not ablate by skill.
 - The run of `lite` is attempt 1 of the plugin arm of `full`. The two modes share its cache entry. Each mode reuses what the other ran.
 - Only a complete `full` invocation prunes the store (see [Cache](#cache)). Each entry that `lite` uses is also one that `full` uses. A prune by `lite` would delete the other attempts and the baseline arm.
 - The mode fixes the runs. A verdict gains power from more distinct cases (see [Power](#power)).
+- Both modes compare the plugin arm with the pin. Only `full` also compares the baseline arm, and only a `full` report can be pinned (see [Pin](#pin)).
 
 ## Servers
 
@@ -295,6 +296,39 @@ A case can carry these flags:
 
 The variance of a mean over $N$ cases with $K$ runs each is $(\sigma^2_{\text{between}} + \sigma^2_{\text{within}} / K) / N$. More runs shrink only the second term. More cases shrink both. A suite therefore gains more power from distinct cases than from runs. Variants of one scenario tend to pass or fail together. Cases that continue the same recorded turn share its sample. Both count for less than distinct cases. Each role is tested on its own cases. Graders add no data points: all the graders of a run read the same session.
 
+### Pin
+
+A pin is a deliberate reference: the score tallies of a complete `full` report that the author chose. Each later `full` invocation compares both arms with it, and each later `lite` invocation compares its plugin arm. `asc pin` pins the newest complete `full` report. `asc pin <id>` pins the report whose ID starts with `<id>`, as Git takes a commit. `asc run` prints the first 8 characters of the ID in its last line. A prefix that more than one report shares is rejected with the full IDs of the matches. A `lite` report and a stopped report cannot be pinned. An unknown or unpinnable ID is rejected with the five newest complete `full` reports, each with its ID, `startedAt`, and plugin verdicts, so the author picks one from the message. `asc pin` skips `lite` reports by their file name, reads the `full` reports one at a time, newest first, and stops at the first one it needs. Only `asc pin` writes `.ascendo/pin.json`, so a regressed run never becomes the reference unless the author pins it.
+
+The pin holds the ID and `startedAt` of its report, the inputs that may change, and the definition and the tally of each arm of each case. The inputs of a case fall into two groups:
+
+| Input               | Against the pin                                     | Contents                                                                                                                                                                                                |
+| ------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Case definition** | Must match, else the case is left out as `changed`. | The prompt and its overrides, the start (`+world.ts` and `+workspace/`, or the conversation and the turns that the case continues), `servers/`, `+graders/`, and the resolved judge settings and votes. |
+| **May change**      | May differ. The report names each one that differs. | The plugin, the Agent SDK version, and the `run` and `mock` settings.                                                                                                                                   |
+
+A judge that falls back to the `run` settings changes with them. Its cases then show as `changed`, because they are graded differently.
+
+For each role, the comparison uses the same differences, union interval, clip, and `detectable` as the verdicts, with the pinned tally in place of the baseline arm:
+
+- **The plugin arm against the pinned plugin arm.** This is the gate.
+- **The baseline arm against the pinned baseline arm.** This shows what an upgrade did without the plugin. It does not affect the exit code.
+
+One rule applies to both roles, with $\delta = 0.1$:
+
+| Verdict        | Rule           |
+| -------------- | -------------- |
+| `REGRESSED`    | $U < -\delta$  |
+| `IMPROVED`     | $L > 0$        |
+| `SUSTAINED`    | $L > -\delta$  |
+| `INCONCLUSIVE` | any other case |
+
+This is a non-inferiority test that also reports superiority when the interval lies above 0. Both read the same interval, which is a closed test procedure, so neither needs a correction for multiplicity. A plugin change should make no role worse, so the role does not change the rule.
+
+An invocation whose plugin arm is `REGRESSED` against the pin in any role exits with 2, in both modes (see [Stops](#stops)). A role that holds shows a false `REGRESSED` in at most about 2.5% of invocations, the one-sided error of the 95% interval. To move the reference, run `asc pin` again and commit `.ascendo/pin.json`. `git log` on the file shows each re-pin.
+
+`lite` compares its one run per case with the three pinned runs, so it is a cheap alarm for a large regression during iteration, not proof that a change is safe. Its interval is wider, so `REGRESSED` needs a large drop. `SUSTAINED` needs at least 35 cases, even when every run passes: with $N$ passing runs against a pin that passes, the lower bound is $-z^2_{0.975} / (N + z^2_{0.975}) \approx -3.84 / (N + 3.84)$, which lies above $-\delta$ only from $N = 35$. The false-alarm rate stays at most about 2.5%. When the plugin is unchanged, `lite` reuses attempt 1 of the pinned runs from the store and costs nothing.
+
 ## Run Lifecycle
 
 1. Discover the suite from the file system.
@@ -311,7 +345,7 @@ The variance of a mean over $N$ cases with $K$ runs each is $(\sigma^2_{\text{be
 
 The CLI commands are `asc run lite` and `asc run full` (see [Modes](#modes)). Each passes the current directory as the root, `./evals` (or `--suite <dir>`) as the suite, and the current directory (or `--plugin <dir>`) as the plugin. `--force` runs every session and records every turn again instead of reusing them. Ctrl+C stops the invocation.
 
-While runs finish, `asc run` prints one progress line for each run: a counter, the case, the arm, the attempt, and the outcome. At the end, it prints a block for each case, then a table, then in `full` the verdicts, then the cost.
+While runs finish, `asc run` prints one progress line for each run: a counter, the case, the arm, the attempt, and the outcome. At the end, it prints a block for each case, then a table, then in `full` the verdicts, then with a pin the arms against the pin, then the cost. The last line names the report by its short ID: "Report `3f2a9c1e` is in `<file>`."
 
 - A case block starts with the case ID and its flags. It gives the pass count of each arm. For an arm with a run that did not pass or that missed an expected trigger, it also gives each run with its failing graders, their rationales, and the triggers that did not fire. Runs with the same outcome share one line, such as `#1-3`.
 - The table gives the mean score of the plugin arm, how often the expected trigger that fired least fired, and the flags. In `full`, it also gives the mean score of the baseline arm and Δ, and the cases sort by Δ from the lowest. A case without Δ comes first.
@@ -358,7 +392,7 @@ A stop ends the invocation early, and the report is still written. The report li
 - `rate_limit`: a session received a `rate_limit_event` whose status is `rejected`. No session waits any longer, and the running sessions end. The report gives the limit and `resetsAt`. The CLI exits with 1. The next `asc run` repeats only what the stop cut off: the sessions that had not finished, and the grades of the sessions that had.
 - `error`: a failure in user code or in Ascendo. Every other session ends, and the report carries the error in `stopped.message`. The CLI prints the summary, the report path, and the error, and exits with 1.
 
-A run that fails its graders is a result, not a stop, so `asc run` still exits with 0.
+A run that fails its graders is a result, not a stop. `asc run` exits with 2 only when a complete invocation, in either mode, has a role of the plugin arm that is `REGRESSED` against the pin (see [Pin](#pin)). A stop keeps its own exit code. Otherwise, `asc run` exits with 0.
 
 ## Results
 
@@ -367,6 +401,7 @@ Ascendo writes results to `.ascendo/` in the current directory. It holds one dir
 ```text
 .ascendo/
 ├── .gitignore                     local/
+├── pin.json                       the reference that `asc pin` writes, which a team commits
 ├── store/                         paid evidence that a team can commit
 │   ├── turns/<session-key>/
 │   │   ├── session.jsonl
@@ -383,7 +418,7 @@ Ascendo writes results to `.ascendo/` in the current directory. It holds one dir
 │       └── judges/<judgement-key>/judgement.json
 └── local/                         output of this machine, never committed
     ├── types/servers.d.ts
-    ├── reports/<startedAt>-<suffix>.json
+    ├── reports/<startedAt>-<mode>-<id>.json
     └── logs/
         ├── turns/<session-key>/raw.jsonl
         └── sessions/<session-key>/<attempt>/
@@ -393,17 +428,18 @@ Ascendo writes results to `.ascendo/` in the current directory. It holds one dir
 
 ### Persistence
 
-Every file that Ascendo keeps below `evals/` and `.ascendo/` belongs to one lifecycle. Each lifecycle has its own directory. Version control then follows from the directory alone, with no pattern for single files.
+Every file that Ascendo keeps below `evals/` and `.ascendo/` belongs to one lifecycle. Each lifecycle has its own directory, except the pin, which is one file. Version control then follows from the path alone, with no ignore pattern for single files.
 
-| Lifecycle                        | Directory         | Committed | Rule                                                                                                                                                                                                                                                                                               |
-| -------------------------------- | ----------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Authored suite and settings      | `evals/`          | Yes       | Written by hand. Ascendo only reads it.                                                                                                                                                                                                                                                            |
-| Paid evidence                    | `.ascendo/store/` | Optional  | Costs money to rebuild. The files that Ascendo writes itself name no path of this machine, because the working directory, the config directory, and the plugin root are scrubbed. Files that the agent wrote and database rows are stored as they are. Commit it to share runs with a team and CI. |
-| Derived and machine-local output | `.ascendo/local/` | Never     | Cheap to rebuild, only for debugging, or names local paths, local settings, and the usage of the account. `.ascendo/.gitignore` ignores it as a whole.                                                                                                                                             |
+| Lifecycle                        | Directory           | Committed | Rule                                                                                                                                                                                                                                                                                               |
+| -------------------------------- | ------------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Authored suite and settings      | `evals/`            | Yes       | Written by hand. Ascendo only reads it.                                                                                                                                                                                                                                                            |
+| Paid evidence                    | `.ascendo/store/`   | Optional  | Costs money to rebuild. The files that Ascendo writes itself name no path of this machine, because the working directory, the config directory, and the plugin root are scrubbed. Files that the agent wrote and database rows are stored as they are. Commit it to share runs with a team and CI. |
+| Deliberate reference             | `.ascendo/pin.json` | Yes       | Changes only when the author runs `asc pin`. Commit it, so that CI compares with the same reference.                                                                                                                                                                                               |
+| Derived and machine-local output | `.ascendo/local/`   | Never     | Cheap to rebuild, only for debugging, or names local paths, local settings, and the usage of the account. `.ascendo/.gitignore` ignores it as a whole.                                                                                                                                             |
 
 A new file goes to `store/` only when a checkout on another machine can reuse it and rebuilding it costs money. Every other file goes to `local/`. Ascendo never writes into `evals/`.
 
-`local/reports/<startedAt>-<suffix>.json` is the suite report, a versioned JSON document (`version: 7`) that core exports as the `Report` type. `startedAt` is the start of the invocation. It contains the mode, every run with every grader score and rationale, the triggers that fired, what came from the cache, the session details of the agent and of each judge vote (including the input, output, cache-read, and cache-creation tokens of each model), the settings of each model, and the aggregates of each grader, each case, and the suite. Each case has its role, its flags, and its trigger counts. In `full`, each case also has its `baseline` aggregates and its `difference`. A `full` report also has the `baseline` aggregates of the suite and a `verdicts` entry for each role that has a case: the test, the margin, the counted and left-out cases, the estimate, the interval, the verdict, and `detectable`. `cost` is what this invocation spent on agent sessions, judge votes, and turn recordings. Every session that ends with a result adds its cost, also a session whose run a stop ends later or whose vote fails. Every counted case counts equally in the suite aggregates. The consumer renders it. Each invocation adds a report, and Ascendo never deletes one itself. `clean(root)` from `@ascendo/core` deletes `<root>/.ascendo/local/reports/`. It keeps the store, because every complete `full` invocation prunes the store, and `--force` runs every session again. It keeps the generated types, because only `sync` owns them. The CLI command is `asc clean`, with the current directory as the root.
+`local/reports/<startedAt>-<mode>-<id>.json` is the suite report, a versioned JSON document (`version: 8`) that core exports as the `Report` type. `id` is 32 lowercase hexadecimal characters from 16 random bytes, random in every position, so that any prefix of it is as unique as its length allows. `startedAt` is the start of the invocation. It contains the mode, every run with every grader score and rationale, the triggers that fired, what came from the cache, the session details of the agent and of each judge vote (including the input, output, cache-read, and cache-creation tokens of each model), the settings of each model, and the aggregates of each grader, each case, and the suite. Each case has its role, its flags, and its trigger counts. In `full`, each case also has its `baseline` aggregates and its `difference`. A `full` report also has the `baseline` aggregates of the suite and a `verdicts` entry for each role that has a case: the test, the margin, the counted and left-out cases, the estimate, the interval, the verdict, and `detectable`. A `full` report also has `inputs`, which a pin of it holds: the Agent SDK version, the plugin digest, the `run` and `mock` settings, and the definition of each case. With a pin, a report of either mode has `pin`: the ID and `startedAt` of the pinned report, the inputs that changed, the `changed` cases, and the verdicts of the plugin arm against the pin, and in `full` also of the baseline arm. `cost` is what this invocation spent on agent sessions, judge votes, and turn recordings. Every session that ends with a result adds its cost, also a session whose run a stop ends later or whose vote fails. Every counted case counts equally in the suite aggregates. The consumer renders it. Each invocation adds a report, and Ascendo never deletes one itself. `clean(root)` from `@ascendo/core` deletes `<root>/.ascendo/local/reports/`. It keeps the store, because every complete `full` invocation prunes the store, and `--force` runs every session again. It keeps the generated types, because only `sync` owns them. The CLI command is `asc clean`, with the current directory as the root.
 
 ## Errors
 
@@ -415,6 +451,11 @@ A failure in user code is wrapped with its context:
 - `FakeToolError`: the server, the tool, and the call. A tool handler that throws ends the session, and the error stops the invocation instead of the agent seeing a tool error.
 - `JudgeError`: the judge and the vote.
 - `TurnRecordingError`: a turn whose session ended with an error, which cannot be the start of later turns or cases.
+
+The pin has two errors of its own:
+
+- `PinSourceError`: `asc pin` found no report to pin. The reason is `none`, `unknown`, `ambiguous`, `unreadable` (another version of Ascendo wrote the report, or it is not a valid report), `lite`, or `stopped`.
+- `InvalidPinError`: `.ascendo/pin.json` is not valid JSON or does not match the pin format. Both modes read the pin before any session, so a broken pin stops the invocation before it costs anything.
 
 `formatError` from `@ascendo/core` renders the chain: the message of each `AscendoError`, a `ZodError` cause as its readable issues, an operating system error as its message, and any other error with its stack, because that error comes from user code or from a bug.
 
@@ -476,6 +517,7 @@ Only `asc sync` generates the types and `.ascendo/.gitignore`. Other commands do
 - [A Better Bound on the Variance](https://doi.org/10.1080/00029890.2000.12005203) (Bhatia and Davis, 2000): the variance bound that makes fractional passes conservative.
 - [Handbook of Mathematical Functions, page 948](https://personal.math.ubc.ca/~cbm/aands/page_948.htm) (Abramowitz and Stegun): the closed form of the t distribution, 26.7.3 and 26.7.4.
 - [Non-Inferiority Clinical Trials](https://www.fda.gov/regulatory-information/search-fda-guidance-documents/non-inferiority-clinical-trials) (FDA): the non-inferiority margin.
+- [Points to Consider on Switching between Superiority and Non-Inferiority](https://www.ema.europa.eu/en/documents/scientific-guideline/points-consider-switching-between-superiority-and-non-inferiority_en.pdf) (EMA, CPMP/EWP/482/99): superiority read from a non-inferiority interval needs no correction for multiplicity.
 - [SWE-bench](https://arxiv.org/abs/2310.06770): targets and canaries, as its `FAIL_TO_PASS` and `PASS_TO_PASS` tests.
 - [Counterfactual Trace Auditing of LLM Agent Skills](https://arxiv.org/abs/2605.11946): the ceiling of the baseline pass rate, above which a task shows no gain.
 - [Agent-as-a-Judge](https://arxiv.org/abs/2410.10934): judges that inspect the workspace with tools.

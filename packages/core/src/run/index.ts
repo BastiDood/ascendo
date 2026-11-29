@@ -9,10 +9,12 @@ import type { Invocation } from './invocation.ts';
 import { Ledger } from './ledger.ts';
 import { Memo } from './memo.ts';
 import { planOf, type Mode } from './mode.ts';
+import { caseDefinition, readPin, type PinInputs } from './pin/index.ts';
 import { planJobs, type AttemptJob } from './plan/index.ts';
+import { createReportId } from './report-id.ts';
 import { buildReport, writeReport, type InterruptedRun, type RunRecord } from './report.ts';
 import { Scheduler } from './schedule.ts';
-import { resolveSettings } from './settings.ts';
+import { resolveSettings, settingsValue } from './settings.ts';
 import { RateLimitedError, stopOf } from './stop.ts';
 import { Store } from './store.ts';
 import { TemporaryDirectory } from './temporary.ts';
@@ -105,6 +107,9 @@ export async function runSuite({
 		recordings: new Memo(async job => await recordTurn(invocation, job)),
 	};
 
+	// Before any session, so that a broken pin costs nothing.
+	const pinContext = await pinContextOf(invocation, cases);
+
 	const plan = planOf(mode);
 	const attempts = planJobs({ cases, ...plan });
 	let finished = 0;
@@ -118,6 +123,7 @@ export async function runSuite({
 
 	const stopped = stopOf(signal, stop.signal);
 	const report = buildReport({
+		id: createReportId(),
 		suite: basename(suite),
 		startedAt,
 		mode,
@@ -126,11 +132,34 @@ export async function runSuite({
 		runs,
 		stopped,
 		cost: invocation.sandbox.ledger.totals,
+		...pinContext,
 	});
 	const file = await writeReport(root, report);
 	if (plan.prunes && typeof stopped === 'undefined') await invocation.store.prune();
 
 	return { file, report };
+}
+
+/** What the invocation compares with the pin. The definitions read the same memoized digests as the session keys. */
+async function pinContextOf(invocation: Invocation, cases: readonly Case[]) {
+	const { root, digests, settings } = invocation;
+	const [definitions, pinned] = await Promise.all([
+		Promise.all(
+			cases.map(
+				async evalCase =>
+					[evalCase.id, await caseDefinition(invocation, evalCase)] as const,
+			),
+		),
+		readPin(root),
+	]);
+	const inputs = {
+		harness: digests.harness,
+		plugin: digests.plugin,
+		run: settingsValue(settings.run),
+		mock: settingsValue(settings.mock),
+		definitions: Object.fromEntries(definitions),
+	} satisfies PinInputs;
+	return { inputs, pinned };
 }
 
 /** Discovery loads every module of the suite, so that the recorder sees each of their imports. */
@@ -168,6 +197,20 @@ export type {
 	RoleVerdict,
 	Verdict,
 } from './score/index.ts';
+export {
+	InvalidPinError,
+	pinReport,
+	PinSourceError,
+	type FullPinComparison,
+	type Pin,
+	type PinChange,
+	type PinComparison,
+	type PinInputs,
+	type Rejection,
+	type SettingChange,
+} from './pin/index.ts';
 export type { Mode } from './mode.ts';
 export type { Role } from './role.ts';
 export { credentialsFrom, MissingCredentialsError, type Credentials } from './credentials.ts';
+export { roleLabel } from './role.ts';
+export { shortReportId } from './report-id.ts';
