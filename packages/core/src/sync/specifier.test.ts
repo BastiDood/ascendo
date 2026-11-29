@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { parseImports, toSpecifier } from './specifier.ts';
 
 const FILE = 'evals/servers/tracker/get_issue.ts';
-const FROM = '.ascendo/types';
+const FROM = '.ascendo/local/types';
 
 describe('import parsing', () => {
 	test('parses exact and pattern imports', () => {
@@ -91,7 +91,7 @@ describe('specifier selection', () => {
 		const imports = parseManifest({ '#lib/*': './src/lib/*' });
 
 		expect(toSpecifier({ imports, file: FILE, from: FROM })).toBe(
-			'../../evals/servers/tracker/get_issue.ts',
+			'../../../evals/servers/tracker/get_issue.ts',
 		);
 	});
 });

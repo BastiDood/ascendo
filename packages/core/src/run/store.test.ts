@@ -3,25 +3,32 @@ import { describe, expect, test } from 'vitest';
 import { staleDirectories } from './store.ts';
 
 describe(staleDirectories, () => {
-	test('drops unused attempts whole and unused steps of used attempts', () => {
+	test('drops unused entries whole, unused steps of used attempts, and keys left empty', () => {
 		expect.assertions(1);
 
 		const entries = [
-			{ path: 'a/1', owner: 'a/1' },
-			{ path: 'a/1/grades/new', owner: 'a/1' },
-			{ path: 'a/1/grades/old', owner: 'a/1' },
-			{ path: 'a/1/judges/old', owner: 'a/1' },
-			{ path: 'a/2', owner: 'a/2' },
-			{ path: 'a/2/grades/old', owner: 'a/2' },
-			{ path: 'b/1.staging-x', owner: 'b/1.staging-x' },
+			'turns/t',
+			'turns/u',
+			'sessions/a',
+			'sessions/a/1',
+			'sessions/a/1/grades/new',
+			'sessions/a/1/grades/old',
+			'sessions/a/1/judges/old',
+			'sessions/a/2',
+			'sessions/a/2/grades/old',
+			'sessions/a/1.staging-x',
+			'sessions/b',
+			'sessions/b/1',
 		];
-		const kept = new Set(['a/1', 'a/1/grades/new']);
+		const kept = new Set(['turns/t', 'sessions/a/1', 'sessions/a/1/grades/new']);
 
 		expect(staleDirectories(entries, kept)).toStrictEqual([
-			'a/1/grades/old',
-			'a/1/judges/old',
-			'a/2',
-			'b/1.staging-x',
+			'turns/u',
+			'sessions/a/1/grades/old',
+			'sessions/a/1/judges',
+			'sessions/a/2',
+			'sessions/a/1.staging-x',
+			'sessions/b',
 		]);
 	});
 });

@@ -25,7 +25,7 @@ import type { SessionDescription } from './session.ts';
 import type { Settings } from './settings.ts';
 import type { Stop } from './stop.ts';
 
-const REPORT_VERSION = 6;
+const REPORT_VERSION = 7;
 
 /**
  * The next invocation repeats only what the stop cut off: the session when it had not finished, or
@@ -51,7 +51,7 @@ export type RunRecord = InterruptedRun | FinishedRun;
 interface ReportBase {
 	readonly version: typeof REPORT_VERSION;
 	readonly suite: string;
-	readonly started: string;
+	readonly startedAt: string;
 	readonly settings: Settings;
 	readonly stopped?: Stop;
 	readonly runs: readonly RunRecord[];
@@ -79,7 +79,7 @@ export type Report = LiteReport | FullReport;
 
 export interface ReportInput {
 	readonly suite: string;
-	readonly started: string;
+	readonly startedAt: string;
 	readonly mode: Mode;
 	readonly settings: Settings;
 	readonly cases: readonly CaseInput[];
@@ -90,7 +90,7 @@ export interface ReportInput {
 
 export function buildReport({
 	suite,
-	started,
+	startedAt,
 	mode,
 	settings,
 	cases,
@@ -106,7 +106,7 @@ export function buildReport({
 	const base: Writable<ReportBase> = {
 		version: REPORT_VERSION,
 		suite,
-		started,
+		startedAt,
 		settings,
 		runs: sorted,
 		summary: summarizeSuite(
@@ -135,14 +135,14 @@ export function buildReport({
 }
 
 /** The random suffix keeps two invocations that start in the same second apart. */
-export async function writeReport(root: string, started: string, report: Report) {
+export async function writeReport(root: string, report: Report) {
 	const directory = reportsDirectory(root);
 	await mkdir(directory, { recursive: true });
 
 	// Windows forbids `:` in file names.
 	const file = join(
 		directory,
-		`${started.replaceAll(':', '')}-${crypto.randomUUID().slice(0, 8)}.json`,
+		`${report.startedAt.replaceAll(':', '')}-${crypto.randomUUID().slice(0, 8)}.json`,
 	);
 	await writeFile(file, `${JSON.stringify(report, null, '\t')}\n`, { flag: 'wx' });
 

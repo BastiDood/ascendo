@@ -18,7 +18,7 @@ export interface SyncOptions {
 
 /**
  * Globs `<suite>/servers/*\/*.ts`, reads the `imports` field of `<root>/package.json`, and writes
- * `<root>/.ascendo/types/servers.d.ts`. Fails when `suite` is not a directory, so that a wrong path
+ * `<root>/.ascendo/local/types/servers.d.ts`. Fails when `suite` is not a directory, so that a wrong path
  * cannot overwrite the declaration file with no servers.
  */
 export async function sync({ root, suite }: SyncOptions) {

@@ -1,11 +1,12 @@
 import { readdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 
 import type { JsonValue } from 'type-fest';
 import { z } from 'zod';
 
-import { cacheDirectory, localLogOf } from '#artifacts.ts';
+import { logsDirectory, storeDirectory } from '#artifacts.ts';
 import type { Message, WorkspaceChange } from '#contract/grade.ts';
+import { toPosix } from '#posix.ts';
 
 import { ifExists, readJson } from './files.ts';
 import { Verdict, type Judged } from './grade/index.ts';
@@ -102,14 +103,17 @@ const StoredMessage = z.strictObject({
 }) satisfies z.ZodType<Message>;
 
 export class Store {
+	readonly #store: string;
+	readonly #logs: string;
 	readonly #sessions: string;
 	readonly #turns: string;
 	readonly #kept = new Set<string>();
 
 	constructor(root: string) {
-		const cache = cacheDirectory(root);
-		this.#sessions = join(cache, 'sessions');
-		this.#turns = join(cache, 'turns');
+		this.#store = storeDirectory(root);
+		this.#logs = logsDirectory(root);
+		this.#sessions = join(this.#store, 'sessions');
+		this.#turns = join(this.#store, 'turns');
 	}
 
 	/** Marks a recording, an attempt, a grade, or a judgement that this invocation used, so that `prune` keeps it. */
@@ -118,33 +122,48 @@ export class Store {
 	}
 
 	/**
-	 * Deletes every entry that this invocation did not use, with its logs, so that a committed cache
-	 * holds only what the suite needs. Only a complete invocation may prune, because a stopped one
-	 * used only part of it.
+	 * The raw log of a recording or an attempt, at the path of its entry below `local/logs/`. The
+	 * session writes it as it runs, outside the staging directory, so that a session that crashes
+	 * still leaves its messages.
+	 */
+	rawLogOf(entry: string) {
+		return join(this.logsOf(entry), 'raw.jsonl');
+	}
+
+	/** The directory of the raw logs of an entry, at its path below `local/logs/`. */
+	logsOf(entry: string) {
+		return join(this.#logs, relative(this.#store, entry));
+	}
+
+	/**
+	 * Deletes every entry that this invocation did not use, and every log whose entry is gone, so
+	 * that a committed store holds only what the suite needs. Only a complete invocation may prune,
+	 * because a stopped one used only part of it, and so every kept entry is on disk.
 	 */
 	async prune() {
+		const kept = new Set([...this.#kept].map(entry => toPosix(relative(this.#store, entry))));
+		const [entries, logs] = await Promise.all([this.#entries(), directoriesBelow(this.#logs)]);
+		await Promise.all([
+			...staleDirectories(entries, kept).map(async path => await remove(this.#store, path)),
+			...staleDirectories(logs, kept).map(async path => await remove(this.#logs, path)),
+		]);
+	}
+
+	/** Every recording, attempt, grade, and judgement, as POSIX paths relative to `store/`. */
+	async #entries() {
 		const [turns, keys] = await Promise.all([
 			directoriesIn(this.#turns),
 			directoriesIn(this.#sessions),
 		]);
-		const attempts = await Promise.all(keys.map(async key => await directoriesIn(key)));
-		const entries = await Promise.all(
-			attempts.flat().map(async attempt => await entriesOf(attempt)),
-		);
-
-		const recordings = turns.map(path => ({ path, owner: path }) satisfies CacheEntry);
-		const stale = staleDirectories([...recordings, ...entries.flat()], this.#kept);
-		await Promise.all(
-			stale.map(async path => await rm(path, { recursive: true, force: true })),
-		);
-
-		const emptied = await Promise.all(
-			keys.map(async key => ({ key, left: await directoriesIn(key) })),
-		);
-		await Promise.all(
-			emptied.flatMap(({ key, left }) =>
-				left.length === 0 ? [rm(key, { recursive: true, force: true })] : [],
+		const byKey = await Promise.all(keys.map(async key => await directoriesIn(key)));
+		const attempts = byKey.flat();
+		const steps = await Promise.all(
+			attempts.flatMap(attempt =>
+				STEPS.map(async step => await directoriesIn(join(attempt, step))),
 			),
+		);
+		return [...turns, ...keys, ...attempts, ...steps.flat()].map(path =>
+			toPosix(relative(this.#store, path)),
 		);
 	}
 
@@ -163,7 +182,6 @@ export class Store {
 		return { directory, file: GRADE, schema: StoredGrade } satisfies Entry<StoredGrade>;
 	}
 
-	/** The staging directory also receives `<vote>.jsonl`. */
 	judgement(key: string, attempt: number, judgement: string) {
 		const directory = join(this.attemptDirectory(key, attempt), 'judges', judgement);
 		return {
@@ -204,16 +222,38 @@ export class Store {
 	}
 }
 
-async function entriesOf(attempt: string) {
-	const steps = await Promise.all(
-		STEPS.map(async step => await directoriesIn(join(attempt, step))),
-	);
-	return [attempt, ...steps.flat()].map(path => ({ path, owner: attempt }) satisfies CacheEntry);
+/**
+ * The directories to delete, as POSIX paths relative to one root: for each directory that is not
+ * kept, its highest ancestor that holds no kept directory. An unused entry goes as a whole, an
+ * unused grade or judgement goes while its attempt stays, and no directory is left empty.
+ */
+export function staleDirectories(directories: readonly string[], kept: ReadonlySet<string>) {
+	const held = new Set([...kept].flatMap(directory => prefixesOf(directory)));
+	const roots = directories.flatMap(directory => {
+		const root = prefixesOf(directory).find(prefix => !held.has(prefix));
+		return typeof root === 'undefined' ? [] : [root];
+	});
+	return [...new Set(roots)];
 }
 
-/** Written as the session runs, so that a session that crashes still leaves its messages. */
-export function rawFile(staging: string) {
-	return localLogOf(staging, 'raw');
+/** `a`, `a/b`, and `a/b/c` for `a/b/c`. */
+function prefixesOf(path: string) {
+	const parts = path.split('/');
+	return parts.map((_, index) => parts.slice(0, index + 1).join('/'));
+}
+
+async function remove(root: string, path: string) {
+	await rm(join(root, path), { recursive: true, force: true });
+}
+
+/** Every directory below `root`, as POSIX paths relative to it; none when `root` is missing. */
+async function directoriesBelow(root: string) {
+	const entries = await ifExists(
+		async () => await readdir(root, { recursive: true, withFileTypes: true }),
+	);
+	return (entries ?? []).flatMap(entry =>
+		entry.isDirectory() ? [toPosix(relative(root, join(entry.parentPath, entry.name)))] : [],
+	);
 }
 
 async function directoriesIn(directory: string) {
@@ -223,24 +263,11 @@ async function directoriesIn(directory: string) {
 		: entries.flatMap(entry => (entry.isDirectory() ? [join(directory, entry.name)] : []));
 }
 
-/** An unused recording or attempt goes as a whole; a grade or a judgement goes when its attempt stays but nothing used it. */
-export function staleDirectories(entries: readonly CacheEntry[], kept: ReadonlySet<string>) {
-	return entries.flatMap(({ path, owner }) =>
-		!kept.has(path) && (path === owner || kept.has(owner)) ? [path] : [],
-	);
-}
-
-export interface CacheEntry {
-	readonly path: string;
-	/** The attempt directory that holds the entry, or the entry itself for a recording or an attempt. */
-	readonly owner: string;
-}
-
 export interface FinishedSession extends WorldState {
 	readonly messages: readonly Message[];
 	readonly stored: StoredSession;
 	readonly trace: StoredTrace;
-	/** Every stored file of the attempt is scrubbed of them, so that the cache can be committed. */
+	/** Every stored file of the attempt is scrubbed of them, so that the store can be committed. */
 	readonly locations: Locations;
 }
 

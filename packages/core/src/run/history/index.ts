@@ -4,7 +4,6 @@ import { join } from 'node:path';
 import type { Writable } from 'type-fest';
 import { z } from 'zod';
 
-import { localLogOf } from '#artifacts.ts';
 import { digestPaths } from '#run/digest/index.ts';
 import { readJson, replaceDirectory, writeJson } from '#run/files.ts';
 import {
@@ -20,7 +19,7 @@ import { restore, scrub, type Locations } from './scrub.ts';
 
 const Meta = z.strictObject({
 	harness: z.string(),
-	recorded: z.string(),
+	recordedAt: z.string(),
 });
 type RecordingMeta = z.infer<typeof Meta>;
 
@@ -60,11 +59,6 @@ export async function replaceRecording(
 ) {
 	await replaceDirectory(directory, fill);
 	return await recordingAt(directory);
-}
-
-/** The raw log of the session that records the turn, beside its recording. */
-export function recordingRawLog(staging: string) {
-	return localLogOf(staging, 'raw');
 }
 
 export async function writeRecording(

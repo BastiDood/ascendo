@@ -1,4 +1,5 @@
-import { open, type FileHandle } from 'node:fs/promises';
+import { mkdir, open, writeFile, type FileHandle } from 'node:fs/promises';
+import { dirname } from 'node:path';
 
 import {
 	query,
@@ -70,7 +71,10 @@ export async function runSession({
 		signal: abortController.signal,
 	});
 
-	// Append mode, so that a hook and the message loop never overwrite each other's lines.
+	// A rerun of the entry replaces its log. Append mode, so that a hook and the message loop never
+	// overwrite each other's lines.
+	await mkdir(dirname(raw), { recursive: true });
+	await writeFile(raw, '');
 	await using handle = await open(raw, 'a');
 	const expansions: UserPromptExpansionHookInput[] = [];
 	const observe = {
@@ -145,6 +149,14 @@ async function recordExpansion(
 	return {};
 }
 
+/** The tokens of one model, so that the cache reads and writes of a session can be measured. */
+const TokenUsage = z.strictObject({
+	inputTokens: z.number(),
+	outputTokens: z.number(),
+	cacheReadInputTokens: z.number(),
+	cacheCreationInputTokens: z.number(),
+});
+
 // Plain strings, because a cached session outlives the SDK version whose unions narrow them.
 export const SessionDescription = z.strictObject({
 	model: z.string().exactOptional(),
@@ -156,6 +168,11 @@ export const SessionDescription = z.strictObject({
 	turns: z.number().exactOptional(),
 	durationMs: z.number().exactOptional(),
 	costUsd: z.number().exactOptional(),
+	/**
+	 * The tokens of every model call of the session, by model. A resumed or forked session starts
+	 * from the totals that its transcript saved, as `costUsd` does.
+	 */
+	usage: z.record(z.string(), TokenUsage).exactOptional(),
 	errors: z.array(z.string()),
 });
 export type SessionDescription = z.infer<typeof SessionDescription>;
@@ -181,6 +198,17 @@ export function describeSession({ init, result }: SessionResult) {
 		description.turns = result.num_turns;
 		description.durationMs = result.duration_ms;
 		description.costUsd = result.total_cost_usd;
+		description.usage = Object.fromEntries(
+			Object.entries(result.modelUsage).map(
+				([
+					model,
+					{ inputTokens, outputTokens, cacheReadInputTokens, cacheCreationInputTokens },
+				]) => [
+					model,
+					{ inputTokens, outputTokens, cacheReadInputTokens, cacheCreationInputTokens },
+				],
+			),
+		);
 	}
 
 	return description;

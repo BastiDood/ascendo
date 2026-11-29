@@ -7,7 +7,7 @@ import type { ServerModules } from './render.ts';
 import { toSpecifier, type SubpathImport } from './specifier.ts';
 
 /** POSIX path of the declaration file, relative to the project root. */
-export const OUTPUT = '.ascendo/types/servers.d.ts';
+export const OUTPUT = '.ascendo/local/types/servers.d.ts';
 
 const FROM = posix.dirname(OUTPUT);
 

@@ -8,7 +8,6 @@ import { readUnless } from './files.ts';
 import {
 	locationsOf,
 	readRecording,
-	recordingRawLog,
 	replaceRecording,
 	writeRecording,
 	type RecordedTurn,
@@ -62,6 +61,7 @@ export async function recordTurn(invocation: Invocation, job: TurnJob<Turn>) {
 }
 
 async function record(invocation: Invocation, job: TurnJob<Turn>, start: Start, directory: string) {
+	const raw = invocation.store.rawLogOf(directory);
 	return await replaceRecording(directory, async staging => {
 		const project = crypto.randomUUID();
 		await using launched = await launch(invocation, {
@@ -71,7 +71,7 @@ async function record(invocation: Invocation, job: TurnJob<Turn>, start: Start, 
 			prompt: job.turn.prompt,
 			overrides: job.turn.overrides,
 			project,
-			raw: recordingRawLog(staging),
+			raw,
 		});
 
 		await writeRecording(staging, recordedTurn(invocation, job, project, launched));
@@ -94,7 +94,7 @@ function recordedTurn(
 	return {
 		meta: {
 			harness: digests.harness,
-			recorded: Temporal.Now.instant().toString({ smallestUnit: 'second' }),
+			recordedAt: Temporal.Now.instant().toString({ smallestUnit: 'second' }),
 		},
 		session: join(config, 'projects', project, `${session}.jsonl`),
 		locations: locationsOf({ cwd, config, session }, plugin),

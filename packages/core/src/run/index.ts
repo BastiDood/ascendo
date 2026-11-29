@@ -31,7 +31,7 @@ const PLUGIN_COMPONENTS = [
 ];
 
 export interface RunOptions {
-	/** Project directory; the cache and the reports go to `<root>/.ascendo/`. */
+	/** Project directory; the store and the local output go to `<root>/.ascendo/`. */
 	readonly root: string;
 	readonly suite: string;
 	readonly plugin: string;
@@ -68,7 +68,7 @@ export async function runSuite({
 		digestPaths(plugin, PLUGIN_COMPONENTS),
 		digestWithImports(modules, suite, ['servers']),
 	]);
-	const started = Temporal.Now.instant().toString({ smallestUnit: 'second' });
+	const startedAt = Temporal.Now.instant().toString({ smallestUnit: 'second' });
 
 	await using config = await TemporaryDirectory.create('ascendo-config-');
 	// A rate limit or a failure in user code stops every other session of the invocation.
@@ -119,7 +119,7 @@ export async function runSuite({
 	const stopped = stopOf(signal, stop.signal);
 	const report = buildReport({
 		suite: basename(suite),
-		started,
+		startedAt,
 		mode,
 		settings,
 		cases,
@@ -127,7 +127,7 @@ export async function runSuite({
 		stopped,
 		cost: invocation.sandbox.ledger.totals,
 	});
-	const file = await writeReport(root, started, report);
+	const file = await writeReport(root, report);
 	if (plan.prunes && typeof stopped === 'undefined') await invocation.store.prune();
 
 	return { file, report };

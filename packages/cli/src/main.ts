@@ -20,7 +20,7 @@ const INTERRUPTED = 130;
 
 const syncCommand = command({
 	name: 'sync',
-	desc: 'Generate the server types in .ascendo/types/servers.d.ts.',
+	desc: 'Generate the server types in .ascendo/local/types/servers.d.ts.',
 	options: {
 		suite: string()
 			.desc('Suite directory, relative to the current directory.')
@@ -94,7 +94,7 @@ function modeCommand(mode: Mode, desc: string) {
 
 const cleanCommand = command({
 	name: 'clean',
-	desc: 'Delete the reports in .ascendo/reports/.',
+	desc: 'Delete the reports in .ascendo/local/reports/.',
 	async handler() {
 		const directory = await clean(cwd());
 		stdout.write(`Deleted ${directory}.\n`);

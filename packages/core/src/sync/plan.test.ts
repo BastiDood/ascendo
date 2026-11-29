@@ -34,7 +34,7 @@ describe('server planning', () => {
 		expect(servers).toStrictEqual([
 			{
 				id: 'clock',
-				tools: [{ name: 'now', specifier: '../../evals/servers/clock/now.ts' }],
+				tools: [{ name: 'now', specifier: '../../../evals/servers/clock/now.ts' }],
 			},
 		]);
 	});
