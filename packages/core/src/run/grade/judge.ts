@@ -67,8 +67,12 @@ export class SharedEvidence implements AsyncDisposable {
 	#pending: Promise<TemporaryDirectory> | undefined;
 	#directory: TemporaryDirectory | undefined;
 
-	constructor(evidence: Evidence) {
+	readonly #target: string;
+
+	/** `target` is a directory below the directory of the invocation, so that no copy lands elsewhere. */
+	constructor(evidence: Evidence, target: string) {
 		this.#evidence = evidence;
+		this.#target = target;
 	}
 
 	async path() {
@@ -86,7 +90,7 @@ export class SharedEvidence implements AsyncDisposable {
 	async #copy() {
 		const { transcript, workspace } = this.#evidence;
 		await using guard = new AsyncDisposableStack();
-		const directory = guard.use(await TemporaryDirectory.create('ascendo-judge-'));
+		const directory = guard.use(await TemporaryDirectory.at(this.#target));
 		await Promise.all([
 			cp(transcript, join(directory.path, 'transcript.jsonl')),
 			cp(workspace, join(directory.path, 'workspace'), { recursive: true }),

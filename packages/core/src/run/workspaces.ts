@@ -33,6 +33,11 @@ export class Workspaces {
 		task: (cwd: string) => Promise<T>,
 	) {
 		await previous;
-		return await task(join(this.#root, key.slice(0, NAME_LENGTH)));
+		return await task(join(this.#root, nameOf(key)));
 	}
+}
+
+/** The name of the directory of a session key, short enough for every path limit. */
+export function nameOf(key: string) {
+	return key.slice(0, NAME_LENGTH);
 }

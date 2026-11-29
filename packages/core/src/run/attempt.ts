@@ -27,6 +27,7 @@ import { settingsValue } from './settings.ts';
 import { settleAll, settledValue } from './settle.ts';
 import { Calls, writeSession, type Entry, type StoredSession } from './store.ts';
 import { createTranscript } from './transcript.ts';
+import { nameOf } from './workspaces.ts';
 
 /** What one attempt shares between its grading steps. */
 interface Graded {
@@ -184,7 +185,10 @@ async function storeSession(
  */
 async function gradeAttempt(graded: Graded, changes: StoredSession['changes']) {
 	const { invocation, job, key } = graded;
-	await using evidence = new SharedEvidence(invocation.store.evidence(key, job.attempt));
+	await using evidence = new SharedEvidence(
+		invocation.store.evidence(key, job.attempt),
+		join(invocation.judging, `${nameOf(key)}-${job.attempt}`),
+	);
 	const [checking, judging] = await Promise.allSettled([
 		checkAttempt(graded, changes),
 		settleAll(job.case.judges.map(async judge => await judgeAttempt(graded, judge, evidence))),

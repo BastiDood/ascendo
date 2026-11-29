@@ -106,6 +106,7 @@ export async function runSuite({
 		store: new Store(root),
 		scheduler: new Scheduler(settings.concurrency, halt),
 		workspaces: new Workspaces(join(scratch.path, 'work')),
+		judging: join(scratch.path, 'judging'),
 		signal: halt,
 		digests: { harness, plugins: new Map(pluginDigests), servers },
 		templates: new Memo(async server => await createTemplate(server, suiteConfig.database)),

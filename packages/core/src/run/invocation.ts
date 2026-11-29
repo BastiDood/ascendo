@@ -34,6 +34,8 @@ export interface Invocation {
 	readonly scheduler: Scheduler;
 	/** The working directory of each session key, which its runs take turns in. */
 	readonly workspaces: Workspaces;
+	/** The directory of the copies of the evidence that the judges of each attempt read. */
+	readonly judging: string;
 	readonly signal: AbortSignal;
 	readonly digests: SharedDigests;
 	readonly templates: Memo<Server, Promise<Uint8Array>>;
