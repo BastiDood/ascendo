@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import type { Writable } from 'type-fest';
@@ -16,7 +16,7 @@ import {
 	type WorldState,
 } from '#run/snapshot.ts';
 
-import { restore, scrub, type Locations } from './scrub.ts';
+import type { Locations } from './scrub.ts';
 
 const Meta = z.strictObject({
 	harness: z.string(),
@@ -52,9 +52,8 @@ export async function readRecording(directory: string, servers: readonly string[
 
 export interface RecordedTurn extends WorldState {
 	readonly meta: RecordingMeta;
-	/** The session file that the turn left in the config directory. */
-	readonly session: string;
-	readonly locations: Locations;
+	/** The session of the turn, which the harness already scrubbed of the locations of this machine. */
+	readonly recording: string;
 }
 
 /** Replaces the recording as a whole, so that an interrupted turn leaves the old recording. */
@@ -66,23 +65,12 @@ export async function replaceRecording(
 	return await recordingAt(directory, carried);
 }
 
-export async function writeRecording(
-	staging: string,
-	{ meta, session, locations, ...state }: RecordedTurn,
-) {
-	const text = await readFile(session, 'utf8');
+export async function writeRecording(staging: string, { meta, recording, ...state }: RecordedTurn) {
 	await Promise.all([
-		writeFile(join(staging, SESSION), scrub(text, locations)),
+		writeFile(join(staging, SESSION), recording),
 		writeJson(join(staging, 'meta.json'), meta),
 		writeWorldState(staging, state),
 	]);
-}
-
-export interface RestoreTarget {
-	readonly config: string;
-	readonly project: string;
-	readonly cwd: string;
-	readonly plugins: readonly PluginRoot[];
 }
 
 /** A loaded plugin, which a stored session names by its directory. */
@@ -91,26 +79,12 @@ export interface PluginRoot {
 	readonly root: string;
 }
 
-/** A new session ID for each restore, so that every run that resumes the recording forks its own session. */
-export async function restoreSession(
-	directory: string,
-	{ config, project, cwd, plugins }: RestoreTarget,
-) {
-	const session = crypto.randomUUID();
-	const target = join(config, 'projects', project);
-	const [text] = await Promise.all([
-		readFile(join(directory, SESSION), 'utf8'),
-		mkdir(target, { recursive: true }),
-	]);
-	await writeFile(
-		join(target, `${session}.jsonl`),
-		restore(text, locationsOf({ cwd, config, session }, plugins)),
-	);
-
-	return session;
+/** The session of a recording, which the harness restores for each session that continues it. */
+export async function readSession(directory: string) {
+	return await readFile(join(directory, SESSION), 'utf8');
 }
 
-export { scrub, type Locations } from './scrub.ts';
+export { restore, scrub, type Locations } from './scrub.ts';
 
 export function locationsOf(
 	{ cwd, config, session }: Omit<Locations, 'plugins'>,

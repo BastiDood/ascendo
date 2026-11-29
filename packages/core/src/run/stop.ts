@@ -1,19 +1,23 @@
-import type { SDKRateLimitInfo } from '@anthropic-ai/claude-agent-sdk';
-import type { Writable } from 'type-fest';
-
 import { AscendoError, formatError } from '#errors.ts';
+
+/** A usage limit that rejected a session, as the harness reports it. */
+export interface RateLimit {
+	readonly limit?: string;
+	/** An ISO instant. */
+	readonly resetsAt?: string;
+}
 
 export class RateLimitedError extends AscendoError {
 	override readonly name = 'RateLimitedError';
-	readonly info: SDKRateLimitInfo;
+	readonly limit: RateLimit;
 
-	constructor(info: SDKRateLimitInfo) {
-		const limit =
-			typeof info.rateLimitType === 'undefined'
+	constructor(limit: RateLimit) {
+		const subject =
+			typeof limit.limit === 'undefined'
 				? 'The usage limit'
-				: `The ${info.rateLimitType} usage limit`;
-		super(`${limit} rejected a session.`);
-		this.info = info;
+				: `The ${limit.limit} usage limit`;
+		super(`${subject} rejected a session.`);
+		this.limit = limit;
 	}
 }
 
@@ -21,11 +25,8 @@ export interface UserInterrupt {
 	readonly reason: 'interrupt';
 }
 
-export interface RateLimitStop {
+export interface RateLimitStop extends RateLimit {
 	readonly reason: 'rate_limit';
-	readonly limit?: string;
-	/** An ISO instant. */
-	readonly resetsAt?: string;
 }
 
 export interface FailureStop {
@@ -46,19 +47,8 @@ export function stopOf(
 	// An interrupt that follows a stop only ends the sessions that the stop already ends.
 	if (stopped) {
 		return reason instanceof RateLimitedError
-			? rateLimitStop(reason.info)
+			? { reason: 'rate_limit', ...reason.limit }
 			: { reason: 'error', message: formatError(reason) };
 	}
 	if (interrupted) return { reason: 'interrupt' };
-}
-
-function rateLimitStop({ rateLimitType, resetsAt }: SDKRateLimitInfo) {
-	const stop: Writable<RateLimitStop> = { reason: 'rate_limit' };
-	if (typeof rateLimitType !== 'undefined') stop.limit = rateLimitType;
-	// The SDK reports seconds since the epoch.
-	if (typeof resetsAt !== 'undefined') {
-		stop.resetsAt = Temporal.Instant.fromEpochMilliseconds(resetsAt * 1000).toString();
-	}
-
-	return stop;
 }

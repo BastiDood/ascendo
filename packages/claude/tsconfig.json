@@ -1,0 +1,13 @@
+{
+	"extends": "@bastidood/tsconfig",
+	"include": ["src/**/*.ts", "*.ts"],
+	"compilerOptions": {
+		"lib": ["ESNext"],
+		"module": "nodenext",
+		"types": ["node"],
+		"noEmit": true,
+		"allowImportingTsExtensions": true,
+		"erasableSyntaxOnly": true,
+		"incremental": true
+	}
+}

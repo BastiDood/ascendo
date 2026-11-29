@@ -3,6 +3,8 @@
 	"references": [
 		{ "path": "./tsconfig.root.json" },
 		{ "path": "./packages/core" },
+		{ "path": "./packages/claude" },
+		{ "path": "./packages/drizzle" },
 		{ "path": "./packages/cli" }
 	]
 }

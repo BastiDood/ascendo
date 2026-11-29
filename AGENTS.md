@@ -1,6 +1,6 @@
 # Ascendo
 
-An offline evaluation runner for Claude Code plugins. It fakes each MCP server of a plugin with a SQLite-backed implementation, runs the plugin through the Claude Agent SDK, and grades the result. See [the architecture](./ARCHITECTURE.md) before you change behavior, and update it when a decision changes.
+An offline evaluation runner for Claude Code plugins. It fakes each MCP server of a plugin with a SQLite-backed implementation, runs the plugin through a harness adapter (Claude Code through the Claude Agent SDK), and grades the result. See [the architecture](./ARCHITECTURE.md) before you change behavior, and update it when a decision changes.
 
 ## Typical Workflow
 

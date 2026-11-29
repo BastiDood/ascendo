@@ -1,15 +1,4 @@
-import type { InferInsertModel } from 'drizzle-orm';
-import type { SQLiteTable } from 'drizzle-orm/sqlite-core';
-import type { ConditionalKeys } from 'type-fest';
-
 import type { Servers } from './servers.ts';
-
-export type Rows<Schema> = {
-	readonly [K in ConditionalKeys<Schema, SQLiteTable>]?: Schema[K] extends infer Table extends
-		SQLiteTable
-		? readonly InferInsertModel<Table>[]
-		: never;
-};
 
 export interface Fault {
 	readonly attempt?: number;
@@ -21,7 +10,8 @@ export type Faults<S extends keyof Servers> = {
 };
 
 export interface ServerWorld<S extends keyof Servers> {
-	readonly rows?: Rows<Servers[S]['schema']>;
+	/** The rows of each table, which the database adapter of the suite types and inserts. */
+	readonly rows?: Servers[S]['rows'];
 	readonly faults?: Faults<S>;
 }
 

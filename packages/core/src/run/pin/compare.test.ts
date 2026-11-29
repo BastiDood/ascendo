@@ -9,7 +9,6 @@ const INPUTS = {
 	harness: '1.0.0',
 	plugins: { p: 'digest' },
 	run: SETTINGS,
-	mock: SETTINGS,
 	definitions: {},
 } satisfies PinInputs;
 
@@ -63,7 +62,6 @@ function pinWith(cases: Pin['cases']) {
 		harness: INPUTS.harness,
 		plugins: INPUTS.plugins,
 		run: SETTINGS,
-		mock: SETTINGS,
 		cases,
 	} satisfies Pin;
 }

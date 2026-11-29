@@ -1,14 +1,8 @@
-import type { McpSdkServerConfigWithInstance } from '@anthropic-ai/claude-agent-sdk';
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import {
-	CallToolRequestSchema,
-	ListToolsRequestSchema,
-	ToolSchema,
-} from '@modelcontextprotocol/sdk/types.js';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
-import type { NodeSQLiteDatabase } from 'drizzle-orm/node-sqlite';
 import type { JsonValue } from 'type-fest';
+import { z } from 'zod';
 
+import type { ToolDefinition, ToolServer } from '#adapter/tools.ts';
 import type { CallResult } from '#contract/tool.ts';
 import type { Fault } from '#contract/world.ts';
 import { AscendoError } from '#errors.ts';
@@ -18,11 +12,12 @@ import { error, file, link, structured } from './context.ts';
 import { readFiles } from './files.ts';
 import { convertError, convertResult } from './result.ts';
 
-export interface FakeServerOptions {
+export interface ToolServerOptions {
 	readonly id: string;
 	readonly tools: readonly FaultedTool<NamedTool>[];
 	readonly listing: ToolListing;
-	readonly db: NodeSQLiteDatabase;
+	/** What every handler receives as `db`. */
+	readonly db: unknown;
 	/** Receives an unexpected failure of a tool, which would otherwise reach the agent instead of the run. */
 	readonly onFailure: (error: FakeToolError) => void;
 }
@@ -64,11 +59,14 @@ interface Call {
 	readonly tool: ToolExport;
 	readonly attempt: number;
 	readonly args: unknown;
-	readonly db: NodeSQLiteDatabase;
+	readonly db: unknown;
 	readonly faults: readonly Fault[];
 }
 
 const TARGET = 'draft-2020-12';
+
+// MCP advertises only object schemas for the input and the output of a tool.
+const ObjectSchema = z.object({ type: z.literal('object') }).catchall(z.json());
 
 /** The answer to `tools/list`, the same for every session of the server. */
 export function listTools(tools: readonly NamedTool[]) {
@@ -77,61 +75,60 @@ export function listTools(tools: readonly NamedTool[]) {
 
 export type ToolListing = ReturnType<typeof listTools>;
 
-export function createFakeServer({ id, tools, listing, db, onFailure }: FakeServerOptions) {
+/** The calls of each tool, by tool name, so that graders see every call in order. */
+export function createToolServer({ id, tools, listing, db, onFailure }: ToolServerOptions) {
 	const byName = new Map<string, Registered>(
 		tools.map(({ tool: { name, tool }, faults }) => [name, { tool, faults, recorded: [] }]),
 	);
 	const calls = new Map(byName.entries().map(([name, { recorded }]) => [name, recorded]));
 
-	const mcp = new McpServer({ name: id, version: '0.0.0' }, { capabilities: { tools: {} } });
-	mcp.server.setRequestHandler(ListToolsRequestSchema, () => ({ tools: listing }));
-	mcp.server.setRequestHandler(CallToolRequestSchema, async ({ params }) => {
-		const { name, arguments: args = {} } = params;
-		const registered = byName.get(name);
-		if (typeof registered === 'undefined') {
-			const { response } = convertError(`Unknown tool ${name}.`);
+	const server = {
+		id,
+		tools: listing,
+		async call(name, args) {
+			const registered = byName.get(name);
+			if (typeof registered === 'undefined') {
+				const { response } = convertError(`Unknown tool ${name}.`);
+				return response;
+			}
+
+			const { tool, faults, recorded } = registered;
+			const attempt = recorded.length + 1;
+			const { recorded: result, response } = await callOrReport(
+				{ tool, attempt, args, db, faults },
+				{ server: id, tool: name, attempt },
+				onFailure,
+			);
+			recorded.push({ attempt, input: args, result });
+
 			return response;
-		}
+		},
+	} satisfies ToolServer;
 
-		const { tool, faults, recorded } = registered;
-		const attempt = recorded.length + 1;
-		const { recorded: result, response } = await callOrReport(
-			{ tool, attempt, args, db, faults },
-			{ server: id, tool: name, attempt },
-			onFailure,
-		);
-		recorded.push({ attempt, input: args, result });
-
-		return response;
-	});
-
-	const config = {
-		type: 'sdk',
-		name: id,
-		instance: mcp,
-	} satisfies McpSdkServerConfigWithInstance;
-
-	return { config, calls };
+	return { server, calls };
 }
 
 function describeTool(name: string, { input, output, handler: _, ...metadata }: ToolExport) {
 	const tool = {
 		...metadata,
 		name,
-		inputSchema: input['~standard'].jsonSchema.input({ target: TARGET }),
-	};
+		inputSchema: ObjectSchema.parse(input['~standard'].jsonSchema.input({ target: TARGET })),
+	} satisfies ToolDefinition;
 
-	return ToolSchema.parse(
-		typeof output === 'undefined'
-			? tool
-			: { ...tool, outputSchema: output['~standard'].jsonSchema.output({ target: TARGET }) },
-	);
+	return typeof output === 'undefined'
+		? tool
+		: ({
+				...tool,
+				outputSchema: ObjectSchema.parse(
+					output['~standard'].jsonSchema.output({ target: TARGET }),
+				),
+			} satisfies ToolDefinition);
 }
 
 async function callOrReport(
 	call: Call,
 	failure: ToolFailure,
-	onFailure: FakeServerOptions['onFailure'],
+	onFailure: ToolServerOptions['onFailure'],
 ) {
 	try {
 		return await callTool(call);

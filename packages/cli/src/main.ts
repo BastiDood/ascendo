@@ -4,7 +4,6 @@ import process, { cwd, env, stderr, stdout } from 'node:process';
 
 import {
 	clean,
-	credentialsFrom,
 	formatError,
 	pinReport,
 	runSuite,
@@ -85,12 +84,11 @@ function modeCommand(mode: Mode, desc: string) {
 			};
 		},
 		async handler(options) {
-			const credentials = credentialsFrom(env);
 			using interrupt = new Interrupt();
 
 			const { file, report } = await runSuite({
 				...options,
-				credentials,
+				env,
 				signal: interrupt.signal,
 				onRun(record, progress) {
 					stdout.write(`${progressLine(record, progress)}\n`);

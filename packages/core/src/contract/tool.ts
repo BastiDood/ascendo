@@ -1,7 +1,7 @@
 import type { StandardJSONSchemaV1, StandardSchemaV1 } from '@standard-schema/spec';
-import type { NodeSQLiteDatabase } from 'drizzle-orm/node-sqlite';
 import type { Except, JsonValue } from 'type-fest';
 
+import type { Database } from './servers.ts';
 import type { CONTENT_TAG, ERROR_TAG, STRUCTURED_TAG } from './tags.ts';
 
 export interface Annotations {
@@ -100,7 +100,7 @@ type ValueOf<T> = T extends HasOutput<infer Schema> ? Infer<Schema> : JsonValue;
 
 export interface ToolContext<Input, Value> {
 	readonly input: Input;
-	readonly db: NodeSQLiteDatabase;
+	readonly db: Database;
 	readonly call: Call;
 	readonly error: (message: string) => ToolError;
 	/** `structuredContent` plus its serialized JSON as a text block; validated against `output`. */

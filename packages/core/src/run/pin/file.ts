@@ -15,12 +15,11 @@ const SettingsValue = z.strictObject({
 
 /** What a pin compares besides the scores; every complete `full` report carries it. */
 export const PinInputs = z.strictObject({
-	/** The Agent SDK version. */
+	/** The harness version. */
 	harness: z.string(),
 	/** The digest of each plugin of the plugin source, by name. */
 	plugins: z.record(z.string(), z.string()),
 	run: SettingsValue,
-	mock: SettingsValue,
 	/** The `caseDefinition` of each case, by case ID. */
 	definitions: z.record(z.string(), z.string()),
 });

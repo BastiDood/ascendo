@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { renderServers } from './render.ts';
 
 describe('declaration rendering', () => {
-	test('renders schema and tool modules for each server', () => {
+	test('renders the schema, rows, and tool modules of each server', () => {
 		expect.assertions(1);
 
 		const text = renderServers([
@@ -22,12 +22,14 @@ describe('declaration rendering', () => {
 				'\tinterface Servers {',
 				'\t\t"tracker": {',
 				'\t\t\tschema: typeof import("#evals/servers/tracker/+schema.ts");',
+				'\t\t\trows: import("@ascendo/drizzle").Rows<typeof import("#evals/servers/tracker/+schema.ts")>;',
 				'\t\t\ttools: {',
 				'\t\t\t\t"get_issue": typeof import("#evals/servers/tracker/get_issue.ts").default;',
 				'\t\t\t};',
 				'\t\t};',
 				'\t\t"clock": {',
 				'\t\t\tschema: Record<never, never>;',
+				'\t\t\trows: Record<never, never>;',
 				'\t\t\ttools: {',
 				'\t\t\t};',
 				'\t\t};',

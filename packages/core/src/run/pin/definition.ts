@@ -5,9 +5,9 @@ import type { Invocation } from '#run/invocation.ts';
 import { settingsValue } from '#run/settings.ts';
 
 /**
- * What a case asks and how it is graded, without the plugin, the Agent SDK, and the run and mock
- * settings, so that a pin still matches the case after an upgrade. A judge that falls back to the
- * run settings changes with them, because it grades differently.
+ * What a case asks and how it is graded, without the plugin, the harness, and the run settings, so
+ * that a pin still matches the case after an upgrade. A judge that falls back to the run settings
+ * changes with them, because it grades differently.
  */
 export async function caseDefinition(invocation: Invocation, evalCase: Case) {
 	const { digests, settings, graderDigests, startDigests } = invocation;

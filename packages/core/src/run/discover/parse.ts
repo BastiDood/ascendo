@@ -1,15 +1,15 @@
-import type {
-	Icon as McpIcon,
-	Tool as McpTool,
-	ToolAnnotations as McpToolAnnotations,
-} from '@modelcontextprotocol/sdk/types';
 import type { StandardJSONSchemaV1, StandardSchemaV1 } from '@standard-schema/spec';
 import type { JsonValue } from 'type-fest';
 import { z } from 'zod';
 
-import type { Config } from '#contract/config.ts';
+import type { DatabaseAdapter } from '#adapter/database.ts';
+import type { EndpointHarness, ProcessHarness } from '#adapter/harness.ts';
+import type { McpHost } from '#adapter/mcp.ts';
+import type { Config, SessionSettings } from '#contract/config.ts';
 import type { Grader } from '#contract/grade.ts';
 import type {
+	Icon as IconContract,
+	ToolAnnotations as ToolAnnotationsContract,
 	ToolContext,
 	ToolMetadata as ToolMetadataContract,
 	ToolResult,
@@ -35,7 +35,10 @@ export function parseSuiteFile<Output>(schema: z.ZodType<Output>, value: unknown
 	throw new InvalidSuiteFileError(file, error);
 }
 
-export type HandlerContext = ToolContext<unknown, JsonValue>;
+/** A tool module is user code, so the fake server hands it the handle of the database adapter as it is. */
+export interface HandlerContext extends Omit<ToolContext<unknown, JsonValue>, 'db'> {
+	readonly db: unknown;
+}
 
 type ToolHandler = (ctx: HandlerContext) => ToolResult;
 
@@ -81,11 +84,11 @@ const ModelSettings = z.strictObject({
 
 const RunSettings = ModelSettings.extend({ model: z.string() });
 
-// The session keys are Agent SDK options, so the overrides pass to the session as they are.
+// The overrides apply on top of the run settings, so that a session takes them as they are.
 const SessionOverrides = ModelSettings.extend({
 	maxTurns: Count.exactOptional(),
 	maxBudgetUsd: z.number().positive().exactOptional(),
-});
+}) satisfies z.ZodType<Partial<SessionSettings>>;
 export type SessionOverrides = z.infer<typeof SessionOverrides>;
 
 // A skill or an agent of the plugin under test, named as the session names it.
@@ -124,32 +127,85 @@ export const JudgeFrontMatter = ModelSettings.extend({
 });
 export type JudgeFrontMatter = z.infer<typeof JudgeFrontMatter>;
 
-const ConfigExport = z.strictObject({
+// An adapter is a plain object of functions, which `z.custom` keeps as it is.
+const AdapterFunction = z.custom(value => typeof value === 'function', 'Expected a function.');
+
+const ProcessHarnessShape = z.looseObject({
+	reach: z.literal('process'),
+	version: AdapterFunction,
+	start: AdapterFunction,
+});
+
+const EndpointHarnessShape = ProcessHarnessShape.extend({ reach: z.literal('endpoint') });
+
+const DatabaseShape = z.looseObject({
+	ddl: AdapterFunction,
+	isTable: AdapterFunction,
+	open: AdapterFunction,
+});
+
+const McpShape = z.looseObject({ serve: AdapterFunction });
+
+const ProcessHarnessExport = z.custom<ProcessHarness>(
+	matches(ProcessHarnessShape),
+	'Expected a harness that reaches the servers in this process, such as CLAUDE from @ascendo/claude.',
+);
+
+const EndpointHarnessExport = z.custom<EndpointHarness>(
+	matches(EndpointHarnessShape),
+	'Expected a harness that reaches the servers at an endpoint.',
+);
+
+const DatabaseExport = z.custom<DatabaseAdapter>(
+	matches(DatabaseShape),
+	'Expected a database adapter, such as DRIZZLE from @ascendo/drizzle.',
+);
+
+const McpExport = z.custom<McpHost>(
+	matches(McpShape),
+	'Expected an MCP host, such as MCP from @ascendo/mcp.',
+);
+
+/** The predicate of `z.custom`, which keeps the adapter as it is instead of a parsed copy. */
+function matches(shape: z.ZodType) {
+	return (value: unknown) => {
+		const { success } = shape.safeParse(value);
+		return success;
+	};
+}
+
+const ConfigBase = z.strictObject({
+	database: DatabaseExport.exactOptional(),
 	models: z.strictObject({
 		run: RunSettings,
-		mock: ModelSettings.exactOptional(),
 		judge: ModelSettings.exactOptional(),
 	}),
 	concurrency: Count.default(1),
 	plugins: PluginSet.exactOptional(),
-}) satisfies z.ZodType<Config>;
+});
+
+// A harness that runs the servers in this process takes no MCP host, so that the config cannot name one it ignores.
+const ConfigExport = z.union([
+	ConfigBase.extend({ harness: ProcessHarnessExport }),
+	ConfigBase.extend({ harness: EndpointHarnessExport, mcp: McpExport.exactOptional() }),
+]) satisfies z.ZodType<Config>;
 export type ConfigExport = z.infer<typeof ConfigExport>;
 
-// The MCP tool metadata. The MCP schemas strip unknown keys, so these copies reject them. Each `satisfies` turns a key that the SDK adds or removes into a build error.
+// The MCP tool metadata. These copies reject the unknown keys that MCP would strip. Each `satisfies` turns a key that the contract adds or removes into a build error.
 const ToolAnnotations = z.strictObject({
 	title: z.string().exactOptional(),
 	readOnlyHint: z.boolean().exactOptional(),
 	destructiveHint: z.boolean().exactOptional(),
 	idempotentHint: z.boolean().exactOptional(),
 	openWorldHint: z.boolean().exactOptional(),
-} satisfies Record<keyof McpToolAnnotations, z.ZodType>);
+} satisfies Record<keyof ToolAnnotationsContract, z.ZodType>);
 
 const Icon = z.strictObject({
 	src: z.string(),
 	mimeType: z.string().exactOptional(),
 	sizes: z.array(z.string()).exactOptional(),
 	theme: z.enum(['light', 'dark']).exactOptional(),
-} satisfies Record<keyof McpIcon, z.ZodType>);
+} satisfies Record<keyof IconContract, z.ZodType>);
 
 // Ascendo computes `name`, `inputSchema`, and `outputSchema`, and the fake server does not support the tasks of `execution`.
 const ToolMetadata = z.strictObject({
@@ -159,7 +215,7 @@ const ToolMetadata = z.strictObject({
 	icons: z.array(Icon).exactOptional(),
 	_meta: z.record(z.string(), z.json()).exactOptional(),
 } satisfies Record<
-	Exclude<keyof McpTool, 'name' | 'inputSchema' | 'outputSchema' | 'execution'>,
+	keyof ToolMetadataContract,
 	z.ZodType
 >) satisfies z.ZodType<ToolMetadataContract>;
 

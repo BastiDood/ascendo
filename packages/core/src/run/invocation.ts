@@ -1,17 +1,18 @@
-import type { ToolListing } from './agent/index.ts';
+import type { DatabaseAdapter } from '#adapter/database.ts';
+
+import type { Sandbox, ToolListing } from './agent/index.ts';
 import type { Server, Case, Turn } from './discover/index.ts';
 import type { Recording } from './history/index.ts';
 import type { Memo } from './memo.ts';
 import type { TurnJob } from './plan/index.ts';
 import type { Plugin } from './plugin/index.ts';
 import type { Scheduler } from './schedule.ts';
-import type { Sandbox } from './session.ts';
 import type { Settings } from './settings.ts';
 import type { Store } from './store.ts';
 import type { Workspaces } from './workspaces.ts';
 
 export interface SharedDigests {
-	/** The Agent SDK version, which pins Claude Code. */
+	/** The harness version, which pins what the harness does. */
 	readonly harness: string;
 	/** The digest of each plugin of the plugin source, by name. */
 	readonly plugins: ReadonlyMap<string, string>;
@@ -27,6 +28,8 @@ export interface Invocation {
 	/** Runs everything again instead of reading the cache. */
 	readonly force: boolean;
 	readonly sandbox: Sandbox;
+	/** The schema layer of the fake servers; without one, user code receives the SQLite databases. */
+	readonly database: DatabaseAdapter | undefined;
 	readonly store: Store;
 	readonly scheduler: Scheduler;
 	/** The working directory of each session key, which its runs take turns in. */

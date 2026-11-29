@@ -5,8 +5,7 @@ import type {
 	SDKSystemMessage,
 	UserPromptExpansionHookInput,
 } from '@anthropic-ai/claude-agent-sdk';
-
-import { compareCodeUnits } from '#order.ts';
+import { compareCodeUnits } from '@ascendo/core/adapter';
 
 export type Expansion = Pick<UserPromptExpansionHookInput, 'command_name' | 'command_source'>;
 

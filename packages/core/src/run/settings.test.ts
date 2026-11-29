@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { resolveSettings } from './settings.ts';
 
 describe('settings resolution', () => {
-	test('falls back to the run settings for the mock and the judge', () => {
+	test('falls back to the run settings for the judge', () => {
 		expect.assertions(1);
 
 		const settings = resolveSettings({
@@ -14,7 +14,6 @@ describe('settings resolution', () => {
 		expect(settings).toStrictEqual({
 			concurrency: 1,
 			run: { model: 'haiku', effort: 'low' },
-			mock: { model: 'haiku', effort: 'low' },
 			judge: { model: 'opus', effort: 'low' },
 		});
 	});

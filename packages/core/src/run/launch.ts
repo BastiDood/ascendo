@@ -1,5 +1,7 @@
 import type { JsonObject, Writable } from 'type-fest';
 
+import type { ResumeTarget } from '#adapter/harness.ts';
+
 import {
 	prepareWorkspace,
 	runAgent,
@@ -9,16 +11,16 @@ import {
 	type ToolListing,
 } from './agent/index.ts';
 import { ofPluginArm, type Arm } from './arm.ts';
+import { openDatabase, restoreDatabase, type Database } from './database.ts';
 import { digestValue } from './digest/index.ts';
 import type { Server, ServerStart, SessionOverrides, Turn } from './discover/index.ts';
-import { restoreSession, type Recording } from './history/index.ts';
+import { readSession, type Recording } from './history/index.ts';
 import type { Invocation } from './invocation.ts';
 import type { TurnJob } from './plan/index.ts';
 import type { Plugin } from './plugin/index.ts';
 import type { SessionKind } from './session.ts';
 import { settingsValue } from './settings.ts';
 import { readDatabase } from './snapshot.ts';
-import { openDatabase, restoreDatabase, type Database } from './world.ts';
 
 export interface WorldStart {
 	readonly kind: 'world';
@@ -93,7 +95,7 @@ interface KeyedStart {
 	readonly plugins: readonly string[];
 }
 
-export interface Launch extends Pick<AgentRun, 'prompt' | 'project' | 'raw'> {
+export interface Launch extends Pick<AgentRun, 'prompt' | 'id' | 'raw'> {
 	readonly kind: Exclude<SessionKind, 'judge'>;
 	readonly arm: Arm;
 	readonly start: Start;
@@ -141,17 +143,13 @@ export async function launch(
 	await using disposables = new AsyncDisposableStack();
 
 	const plugins = ofPluginArm(arm, inSet(invocation.plugins, set)) ?? [];
-	const opened = await openStart(
-		invocation,
-		{ start, cwd, project: run.project, plugins },
-		disposables,
-	);
+	const opened = await openStart(invocation, { start, cwd, id: run.id, plugins }, disposables);
 	const agent = await runAgent({
 		...run,
 		...opened,
 		cwd,
 		settings: { ...settings.run, ...overrides },
-		plugins: plugins.map(({ root }) => root),
+		plugins,
 		sandbox,
 		signal,
 	});
@@ -171,8 +169,8 @@ function inSet<Value>(entries: ReadonlyMap<string, Value>, set: readonly string[
 }
 
 async function openStart(
-	{ templates, listings, sandbox }: Invocation,
-	{ start, cwd, project, plugins }: Opening,
+	{ templates, listings, sandbox, database }: Invocation,
+	{ start, cwd, id, plugins }: Opening,
 	disposables: AsyncDisposableStack,
 ) {
 	switch (start.kind) {
@@ -181,8 +179,8 @@ async function openStart(
 			const worlds = await Promise.all(
 				start.world.map(async server => {
 					const template = await templates.get(server.server);
-					const db = openDatabase(template, server.inserts);
-					return openServer(disposables, server, db, listings.get(server.server));
+					const opened = openDatabase(template, server.server, server.inserts, database);
+					return openServer(disposables, server, opened, listings.get(server.server));
 				}),
 			);
 
@@ -192,18 +190,18 @@ async function openStart(
 			const { recording } = start;
 			disposables.use(await prepareWorkspace(cwd, recording.workspace));
 			const [session, worlds] = await Promise.all([
-				restoreSession(recording.directory, {
-					config: sandbox.config,
-					project,
-					cwd,
-					plugins,
-				}),
+				resumeRecording(sandbox, recording, { id, cwd, plugins }),
 				Promise.all(
 					start.world.map(async server => {
 						// `readRecording` checked that the recording holds a database for every server.
 						const snapshot = await readDatabase(recording.directory, server.server.id);
-						const db = restoreDatabase(snapshot);
-						return openServer(disposables, server, db, listings.get(server.server));
+						const restored = restoreDatabase(snapshot, server.server, database);
+						return openServer(
+							disposables,
+							server,
+							restored,
+							listings.get(server.server),
+						);
 					}),
 				),
 			]);
@@ -216,17 +214,25 @@ async function openStart(
 function openServer(
 	disposables: AsyncDisposableStack,
 	{ server: { id }, tools }: ServerStart<Server>,
-	db: Database,
+	database: Database,
 	listing: ToolListing,
 ) {
-	disposables.use(db.$client);
-	return { id, tools, listing, db };
+	disposables.use(database);
+	return { id, tools, listing, database } satisfies OpenServer;
+}
+
+async function resumeRecording(
+	{ harness }: Invocation['sandbox'],
+	{ directory }: Recording,
+	target: ResumeTarget,
+) {
+	return await harness.sessions.resume(await readSession(directory), target);
 }
 
 /** Where a session opens: its start, its working directory, and its plugins. */
 interface Opening {
 	readonly start: Start;
 	readonly cwd: string;
-	readonly project: string;
+	readonly id: string;
 	readonly plugins: readonly Plugin[];
 }

@@ -1,18 +1,16 @@
-import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
-import type { JsonValue } from 'type-fest';
+import type { JsonValue, Writable } from 'type-fest';
 import { z } from 'zod';
 
+import type { LinkContent, ResponseContent, ToolResponse } from '#adapter/tools.ts';
 import { ERROR_TAG, STRUCTURED_TAG } from '#contract/tags.ts';
 import type { CallResult } from '#contract/tool.ts';
 
 import type { ReadBlock, ReadResult } from './files.ts';
 
-type McpBlock = CallToolResult['content'][number];
-
 const JsonObject = z.record(z.string(), z.json());
 
 export interface Converted {
-	readonly response: CallToolResult;
+	readonly response: ToolResponse;
 	/** What graders see in `transcript.calls`. */
 	readonly recorded: CallResult<JsonValue>;
 	/** The value of a `structured()` result, to validate against the output schema. */
@@ -64,7 +62,7 @@ function convertBlocks(blocks: readonly ReadBlock[]) {
 	return { response: { content }, recorded: { type: 'text', text } } satisfies Converted;
 }
 
-function toMcpBlock(block: ReadBlock): McpBlock {
+function toMcpBlock(block: ReadBlock): ResponseContent {
 	switch (block.type) {
 		case 'text':
 			return { type: block.type, text: block.text };
@@ -75,7 +73,11 @@ function toMcpBlock(block: ReadBlock): McpBlock {
 		case 'resource':
 			return { type: block.type, resource: { ...block.resource } };
 		case 'resource_link': {
-			const mcp: McpBlock = { type: block.type, uri: block.uri, name: block.name };
+			const mcp: Writable<LinkContent> = {
+				type: block.type,
+				uri: block.uri,
+				name: block.name,
+			};
 			if (typeof block.mimeType !== 'undefined') mcp.mimeType = block.mimeType;
 			if (typeof block.description !== 'undefined') mcp.description = block.description;
 			return mcp;

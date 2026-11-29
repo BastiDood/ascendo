@@ -21,10 +21,13 @@
 		"check": "tsc"
 	},
 	"dependencies": {
-		"@ascendo/core": "workspace:*",
 		"@drizzle-team/brocli": "^0.12.1"
 	},
+	"peerDependencies": {
+		"@ascendo/core": "catalog:"
+	},
 	"devDependencies": {
+		"@ascendo/core": "catalog:",
 		"@bastidood/tsconfig": "catalog:",
 		"@types/node": "catalog:",
 		"tsdown": "catalog:",

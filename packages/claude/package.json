@@ -1,0 +1,41 @@
+{
+	"name": "@ascendo/claude",
+	"version": "0.0.0",
+	"type": "module",
+	"exports": {
+		".": "./src/index.ts"
+	},
+	"files": [
+		"dist"
+	],
+	"publishConfig": {
+		"exports": {
+			".": "./dist/index.mjs"
+		}
+	},
+	"scripts": {
+		"prepack": "tsdown",
+		"check": "tsc"
+	},
+	"dependencies": {
+		"@anthropic-ai/claude-agent-sdk": "^0.3.332",
+		"@anthropic-ai/sdk": "^1.4.0",
+		"@modelcontextprotocol/sdk": "catalog:",
+		"type-fest": "catalog:",
+		"zod": "catalog:"
+	},
+	"peerDependencies": {
+		"@ascendo/core": "catalog:"
+	},
+	"devDependencies": {
+		"@ascendo/core": "catalog:",
+		"@bastidood/tsconfig": "catalog:",
+		"@types/node": "catalog:",
+		"tsdown": "catalog:",
+		"typescript": "catalog:",
+		"vitest": "catalog:"
+	},
+	"engines": {
+		"node": "^26.12.1"
+	}
+}

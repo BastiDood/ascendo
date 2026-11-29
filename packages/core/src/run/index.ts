@@ -2,9 +2,10 @@ import { basename } from 'node:path';
 
 import { listTools } from './agent/index.ts';
 import { runAttempt } from './attempt.ts';
-import type { Credentials } from './credentials.ts';
-import { digestPaths, digestWithImports, harnessVersion, ImportRecorder } from './digest/index.ts';
+import { createTemplate } from './database.ts';
+import { digestPaths, digestWithImports, ImportRecorder } from './digest/index.ts';
 import { discoverSuite, type Case } from './discover/index.ts';
+import { startHarness } from './harness.ts';
 import type { Invocation } from './invocation.ts';
 import { Ledger } from './ledger.ts';
 import { Memo } from './memo.ts';
@@ -21,7 +22,6 @@ import { Store } from './store.ts';
 import { TemporaryDirectory } from './temporary.ts';
 import { recordTurn } from './turn.ts';
 import { Workspaces } from './workspaces.ts';
-import { createTemplate } from './world.ts';
 
 export interface RunOptions {
 	/** Project directory; the store and the local output go to `<root>/.ascendo/`. */
@@ -30,7 +30,8 @@ export interface RunOptions {
 	/** A directory with `.claude-plugin/marketplace.json`, or one plugin. */
 	readonly source: string;
 	readonly mode: Mode;
-	readonly credentials: Credentials;
+	/** The environment of the host, from which the harness takes its credentials and nothing else. */
+	readonly env: Readonly<Record<string, string | undefined>>;
 	/** Runs every session again instead of reusing the cache. */
 	readonly force: boolean;
 	/** Finished runs stay in the cache and in the report. */
@@ -49,7 +50,7 @@ export async function runSuite({
 	suite,
 	source,
 	mode,
-	credentials,
+	env,
 	force,
 	signal,
 	onRun,
@@ -59,7 +60,7 @@ export async function runSuite({
 	const settings = resolveSettings(suiteConfig);
 
 	const [harness, pluginDigests, servers] = await Promise.all([
-		harnessVersion(),
+		suiteConfig.harness.version(),
 		Promise.all(
 			plugins.map(
 				async ({ name, root: path, components }) =>
@@ -83,19 +84,23 @@ export async function runSuite({
 		plugins: new Map(plugins.map(plugin => [plugin.name, plugin])),
 		force,
 		sandbox: {
-			credentials,
+			harness: startHarness(suiteConfig, {
+				env,
+				config: config.path,
+				onRateLimit(limit) {
+					stop.abort(new RateLimitedError(limit));
+				},
+			}),
 			config: config.path,
 			ledger: new Ledger(),
-			onRateLimit(info) {
-				stop.abort(new RateLimitedError(info));
-			},
 		},
+		database: suiteConfig.database,
 		store: new Store(root),
 		scheduler: new Scheduler(settings.concurrency, halt),
 		workspaces: new Workspaces(work.path),
 		signal: halt,
 		digests: { harness, plugins: new Map(pluginDigests), servers },
-		templates: new Memo(async server => await createTemplate(server)),
+		templates: new Memo(async server => await createTemplate(server, suiteConfig.database)),
 		listings: new Memo(({ tools }) => listTools(tools)),
 		startDigests: new Memo(
 			async directory =>
@@ -156,7 +161,6 @@ async function pinContextOf(invocation: Invocation, cases: readonly Case[]) {
 		harness: digests.harness,
 		plugins: Object.fromEntries(digests.plugins),
 		run: settingsValue(settings.run),
-		mock: settingsValue(settings.mock),
 		definitions: Object.fromEntries(definitions),
 	} satisfies PinInputs;
 	return { inputs, pinned };
@@ -211,6 +215,5 @@ export {
 } from './pin/index.ts';
 export type { Mode } from './mode.ts';
 export type { Role } from './role.ts';
-export { credentialsFrom, MissingCredentialsError, type Credentials } from './credentials.ts';
 export { roleLabel } from './role.ts';
 export { shortReportId } from './report-id.ts';

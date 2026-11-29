@@ -122,7 +122,6 @@ function fullReport(id: string) {
 			harness: '1.0.0',
 			plugins: { p: 'digest' },
 			run: SETTINGS,
-			mock: SETTINGS,
 			definitions: {},
 		},
 		cases: [],

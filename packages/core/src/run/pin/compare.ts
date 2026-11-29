@@ -34,7 +34,7 @@ export interface PinSource {
 	readonly cases: readonly FullPinCase[];
 }
 
-const SETTING_GROUPS = ['run', 'mock'] as const;
+const SETTING_GROUPS = ['run'] as const;
 
 const SETTING_KEYS = ['model', 'effort', 'thinking'] as const;
 

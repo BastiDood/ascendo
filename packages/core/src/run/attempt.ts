@@ -4,6 +4,7 @@ import type { JsonValue } from 'type-fest';
 
 import { toPosix } from '#posix.ts';
 
+import { restoreDatabase } from './database.ts';
 import { digestValue } from './digest/index.ts';
 import type { Judge, Case } from './discover/index.ts';
 import { readJson, readUnless, replaceDirectory, writeJson } from './files.ts';
@@ -21,12 +22,11 @@ import { launch, sessionKey, startOf, type Launched, type Start } from './launch
 import type { AttemptJob } from './plan/index.ts';
 import type { FinishedRun } from './report.ts';
 import { scoreRun } from './score/index.ts';
-import { describeSession, statusOf } from './session.ts';
+import { statusOf } from './session.ts';
 import { settingsValue } from './settings.ts';
 import { settleAll, settledValue } from './settle.ts';
 import { Calls, writeSession, type Entry, type StoredSession } from './store.ts';
-import { createTranscript, normalizeMessages } from './transcript.ts';
-import { restoreDatabase } from './world.ts';
+import { createTranscript } from './transcript.ts';
 
 /** What one attempt shares between its grading steps. */
 interface Graded {
@@ -130,42 +130,38 @@ async function runAttemptSession(
 			kind: 'agent',
 			prompt: evalCase.prompt,
 			overrides: evalCase.overrides,
-			project: crypto.randomUUID(),
+			id: crypto.randomUUID(),
 			raw,
 			cwd,
 			plugins: evalCase.plugins,
 		});
-		return await storeSession(
-			{ staging, prompt: evalCase.prompt, config: invocation.sandbox.config },
-			launched,
-		);
+		return await storeSession({ staging, config: invocation.sandbox.config }, launched);
 	});
 }
 
 interface SessionTarget {
 	readonly staging: string;
-	readonly prompt: string;
 	/** The `CLAUDE_CONFIG_DIR` of the session, which its logs name. */
 	readonly config: string;
 }
 
 async function storeSession(
-	{ staging, prompt, config }: SessionTarget,
-	{ cwd, worlds, plugins, agent: { session, triggers, skills, changes, calls } }: Launched,
+	{ staging, config }: SessionTarget,
+	{ cwd, worlds, plugins, agent: { outcome, session, changes, calls } }: Launched,
 ) {
 	const stored = {
-		session: describeSession(session),
-		triggers,
+		session,
+		triggers: [...outcome.triggers],
 		changes,
 	} satisfies StoredSession;
 	await writeSession(staging, {
-		messages: normalizeMessages(prompt, session.messages),
+		messages: outcome.messages,
 		workspace: cwd,
 		worlds,
 		stored,
 		locations: locationsOf({ cwd, config }, plugins),
 		trace: {
-			skills,
+			skills: [...outcome.skills],
 			// Graders read the calls as JSON, the same as in a later invocation that reuses them.
 			calls: Calls.parse(calls),
 			servers: worlds.map(({ id }) => id),
@@ -212,7 +208,7 @@ async function checkAttempt(graded: Graded, changes: StoredSession['changes']) {
 
 /** The databases close when the `.ts` graders settle, before any vote waits for a slot. */
 async function checkSession(
-	{ invocation: { store }, job, key, run }: Graded,
+	{ invocation: { store, database }, job, key, run }: Graded,
 	changes: StoredSession['changes'],
 ) {
 	const [messages, { servers, calls, skills }] = await Promise.all([
@@ -222,12 +218,17 @@ async function checkSession(
 	const snapshots = await store.readDatabases(key, job.attempt, servers);
 
 	await using disposables = new AsyncDisposableStack();
+	const byId = new Map(job.case.world.map(({ server }) => [server.id, server]));
 	const databases = snapshots.map(([id, snapshot]) => {
-		const db = restoreDatabase(snapshot);
-		disposables.use(db.$client);
+		const server = byId.get(id);
+		if (typeof server === 'undefined') {
+			throw new TypeError(`The trace names unknown server ${id}.`);
+		}
+
+		const { client, handle } = disposables.use(restoreDatabase(snapshot, server, database));
 		// A write would change what the next grader sees.
-		db.$client.exec('PRAGMA query_only = ON');
-		return [id, db] as const;
+		client.exec('PRAGMA query_only = ON');
+		return [id, handle] as const;
 	});
 
 	const { workspace } = store.evidence(key, job.attempt);

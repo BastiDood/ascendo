@@ -1,4 +1,4 @@
-import { AscendoError } from '#errors.ts';
+import { AscendoError } from '@ascendo/core/adapter';
 
 export interface OauthToken {
 	readonly type: 'oauth';

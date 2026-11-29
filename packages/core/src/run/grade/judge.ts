@@ -5,13 +5,9 @@ import { z } from 'zod';
 
 import type { RunSettings } from '#contract/config.ts';
 import { AscendoError } from '#errors.ts';
+import type { Sandbox } from '#run/agent/index.ts';
 import type { JudgeFrontMatter } from '#run/discover/index.ts';
-import {
-	describeSession,
-	runSession,
-	type SessionDescription,
-	type SessionOptions,
-} from '#run/session.ts';
+import { describeSession, type SessionDescription } from '#run/session.ts';
 import { settleAll } from '#run/settle.ts';
 import { TemporaryDirectory } from '#run/temporary.ts';
 
@@ -20,12 +16,6 @@ export const Verdict = z.strictObject({
 	rationale: z.string(),
 });
 export type Verdict = z.infer<typeof Verdict>;
-
-// The CLI validates the schema with a draft 7 validator.
-const VERDICT_SCHEMA = z.toJSONSchema(Verdict, { target: 'draft-7' });
-
-// Read-only, so that a judge cannot change the evidence it grades.
-const TOOLS = ['Read', 'Grep', 'Glob'];
 
 const SYSTEM_PROMPT = [
 	'You grade one run of an AI agent.',
@@ -108,7 +98,9 @@ export class SharedEvidence implements AsyncDisposable {
 	}
 }
 
-export interface JudgeContext extends Pick<SessionOptions, 'sandbox' | 'signal'> {
+export interface JudgeContext {
+	readonly sandbox: Sandbox;
+	readonly signal: AbortSignal;
 	readonly prompt: string;
 	readonly slot: <T>(task: () => Promise<T>) => Promise<T>;
 	readonly evidence: SharedEvidence;
@@ -175,45 +167,31 @@ async function castVote({
 	sandbox,
 	signal,
 }: BallotOptions) {
-	const session = await runSession({
+	const { session, totals, result } = await sandbox.harness.sessions.judge({
 		prompt: `<task_prompt>\n${prompt}\n</task_prompt>\n\n<grading_criteria>\n${rubric}\n</grading_criteria>`,
-		options: {
-			...settings,
-			cwd,
-			tools: TOOLS,
-			allowedTools: TOOLS,
-			mcpServers: {},
-			systemPrompt: SYSTEM_PROMPT,
-			permissionMode: 'dontAsk',
-			outputFormat: { type: 'json_schema', schema: VERDICT_SCHEMA },
-		},
-		sandbox,
-		kind: 'judge',
-		project: crypto.randomUUID(),
-		signal,
+		instructions: SYSTEM_PROMPT,
+		output: Verdict,
+		settings,
+		cwd,
 		raw,
+		signal,
 	});
+	// Every vote that ends with a result costs, also one whose verdict is invalid.
+	if (typeof totals !== 'undefined') sandbox.ledger.add('judge', totals.costUsd);
 
-	const { result } = session;
-	if (typeof result === 'undefined') {
-		throw new JudgeError(vote, 'the session ended with no result.');
-	}
-	if (result.subtype !== 'success') {
-		throw new JudgeError(vote, `the session ended with ${result.subtype}.`);
-	}
-	// A refusal or an API error on the last request ends with `success`, and its output is not a verdict.
-	if (result.is_error) {
-		throw new JudgeError(vote, `the session ended with an error: ${result.result}`);
-	}
+	if (result.type === 'failure') throw new JudgeError(vote, result.reason);
 
-	const { success, data: verdict, error } = Verdict.safeParse(result.structured_output);
+	const { success, data: verdict, error } = Verdict.safeParse(result.value);
 	if (!success) {
 		throw new JudgeError(vote, 'the session returned no valid verdict.', { cause: error });
 	}
 
 	return {
 		verdict,
-		session: { ...vote, session: describeSession(session) } satisfies JudgeSession,
+		session: {
+			...vote,
+			session: describeSession(session, totals, void 0),
+		} satisfies JudgeSession,
 	};
 }
 

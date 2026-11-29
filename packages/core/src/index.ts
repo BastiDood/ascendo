@@ -1,4 +1,17 @@
-export type { Config, ModelSettings, Models, RunSettings } from '#contract/config.ts';
+export type {
+	AdaptiveThinking,
+	Config,
+	DisabledThinking,
+	Effort,
+	EnabledThinking,
+	EndpointConfig,
+	ModelSettings,
+	Models,
+	ProcessConfig,
+	RunSettings,
+	SessionSettings,
+	Thinking,
+} from '#contract/config.ts';
 export type {
 	Grader,
 	GradeContext,
@@ -15,7 +28,7 @@ export type {
 	Workspace,
 	WorkspaceChange,
 } from '#contract/grade.ts';
-export type { Servers } from '#contract/servers.ts';
+export type { Database, Register, Servers } from '#contract/servers.ts';
 export type {
 	Annotations,
 	AudioBlock,
@@ -42,14 +55,12 @@ export type {
 	ToolMetadata,
 	ToolResult,
 } from '#contract/tool.ts';
-export type { Fault, Faults, Rows, ServerWorld, World } from '#contract/world.ts';
+export type { Fault, Faults, ServerWorld, World } from '#contract/world.ts';
 
 export { clean } from '#clean.ts';
 export { AscendoError, formatError } from '#errors.ts';
 export {
-	credentialsFrom,
 	InvalidPinError,
-	MissingCredentialsError,
 	pinReport,
 	PinSourceError,
 	roleLabel,
@@ -58,7 +69,6 @@ export {
 	type ArmSummary,
 	type CaseSummary,
 	type ComparedCaseSummary,
-	type Credentials,
 	type FinishedRun,
 	type Flag,
 	type FullPinComparison,

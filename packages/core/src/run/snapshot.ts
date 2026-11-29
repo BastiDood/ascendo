@@ -14,7 +14,7 @@ export const WORLD_STATE = [WORKSPACE, DATABASES];
 export interface WorldState {
 	/** The working directory at the end of the session. */
 	readonly workspace: string;
-	readonly worlds: readonly Pick<OpenServer, 'id' | 'db'>[];
+	readonly worlds: readonly Pick<OpenServer, 'id' | 'database'>[];
 }
 
 export async function writeWorldState(directory: string, { workspace, worlds }: WorldState) {
@@ -22,8 +22,8 @@ export async function writeWorldState(directory: string, { workspace, worlds }: 
 	await Promise.all([
 		cp(workspace, workspaceOf(directory), { recursive: true }),
 		...worlds.map(
-			async ({ id, db }) =>
-				await writeFile(databaseOf(directory, id), db.$client.serialize()),
+			async ({ id, database }) =>
+				await writeFile(databaseOf(directory, id), database.client.serialize()),
 		),
 	]);
 }

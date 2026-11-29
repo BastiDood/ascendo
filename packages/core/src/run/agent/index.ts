@@ -1,13 +1,15 @@
-import type { Options } from '@anthropic-ai/claude-agent-sdk';
 import type { Writable } from 'type-fest';
 
+import type { AgentRun as HarnessRun } from '#adapter/harness.ts';
+import type { ToolServer } from '#adapter/tools.ts';
+import type { Database } from '#run/database.ts';
 import type { Server, ServerStart } from '#run/discover/index.ts';
-import { runSession, type SessionOptions, type Totals } from '#run/session.ts';
-import type { Database } from '#run/world.ts';
+import { runOnHarness, type StartedHarness } from '#run/harness.ts';
+import type { Ledger } from '#run/ledger.ts';
+import { createToolServer, type ToolListing } from '#run/servers/server.ts';
+import { describeSession, ownTotals, type SessionKind, type Totals } from '#run/session.ts';
 
 import { diffHashes } from './changes.ts';
-import { createFakeServer, type ToolListing } from './fake/server.ts';
-import { skillsOf, triggersOf } from './triggers.ts';
 import { hashFiles } from './workspace.ts';
 
 /** A fake server of one session: its tools with their faults, and its database. */
@@ -15,21 +17,22 @@ export interface OpenServer {
 	readonly id: string;
 	readonly tools: ServerStart<Server>['tools'];
 	readonly listing: ToolListing;
-	readonly db: Database;
+	readonly database: Database;
 }
 
-export interface AgentRun extends Pick<
-	SessionOptions,
-	'sandbox' | 'kind' | 'project' | 'signal' | 'raw'
-> {
-	readonly prompt: string;
-	readonly settings: Pick<Options, 'model' | 'effort' | 'thinking' | 'maxTurns' | 'maxBudgetUsd'>;
-	/** The working directory, which the caller prepares and deletes. */
-	readonly cwd: string;
+/** What every session of the invocation shares. */
+export interface Sandbox {
+	readonly harness: StartedHarness;
+	/** The configuration directory of the harness, which the stored files name. */
+	readonly config: string;
+	readonly ledger: Ledger;
+}
+
+export interface AgentRun extends Omit<HarnessRun<ToolServer>, 'servers' | 'resume' | 'record'> {
+	readonly sandbox: Sandbox;
+	readonly kind: Exclude<SessionKind, 'judge'>;
 	readonly worlds: readonly OpenServer[];
-	/** The directories of the plugins under test; none in the baseline arm. */
-	readonly plugins: readonly string[];
-	/** Forked, so that the recorded session in the config directory stays the same. */
+	/** Forked, so that the recorded session stays the same. */
 	readonly resume?: Resume;
 }
 
@@ -40,71 +43,59 @@ export interface Resume {
 }
 
 export async function runAgent({
-	prompt,
-	settings,
-	cwd,
+	sandbox: { harness, ledger },
+	kind,
 	worlds,
-	plugins,
 	resume,
 	signal,
-	...session
+	...run
 }: AgentRun) {
-	await using fakeServers = new AsyncDisposableStack();
 	const toolFailure = new AbortController();
-	const fakes = worlds.map(world => {
-		const { config, calls } = createFakeServer({
-			...world,
+	const fakes = worlds.map(({ id, tools, listing, database }) =>
+		createToolServer({
+			id,
+			tools,
+			listing,
+			db: database.handle,
 			onFailure(error) {
 				toolFailure.abort(error);
 			},
-		});
-		fakeServers.defer(async () => {
-			await config.instance.close();
-		});
+		}),
+	);
 
-		return { id: world.id, config, calls };
-	});
-
-	const options: SessionOptions['options'] = {
-		...settings,
-		cwd,
-		mcpServers: Object.fromEntries(fakes.map(({ id, config }) => [id, config])),
-		systemPrompt: { type: 'preset', preset: 'claude_code' },
-		permissionMode: 'auto',
-	};
-	// The fakes of the suite replace the MCP servers that the plugins declare.
-	if (plugins.length > 0) {
-		options.plugins = plugins.map(path => ({ type: 'local', path, skipMcpDiscovery: true }));
-	}
-	if (typeof resume !== 'undefined') {
-		options.resume = resume.session;
-		options.forkSession = true;
-	}
-
-	const before = await hashFiles(cwd);
+	const before = await hashFiles(run.cwd);
 	// The first tool failure ends the session, and its error becomes the error of the run.
-	const sessionOptions: Writable<SessionOptions> = {
-		...session,
-		prompt,
-		options,
+	const session: Writable<Omit<HarnessRun<ToolServer>, 'servers'>> = {
+		...run,
+		record: kind === 'recording',
 		signal: AbortSignal.any([signal, toolFailure.signal]),
 	};
-	if (typeof resume !== 'undefined') sessionOptions.carried = resume.carried;
-	const result = await runSession(sessionOptions);
-	toolFailure.signal.throwIfAborted();
-	const after = await hashFiles(cwd);
+	if (typeof resume !== 'undefined') session.resume = resume.session;
 
-	const triggers = triggersOf(result, plugins);
+	const outcome = await runOnHarness(
+		harness,
+		session,
+		fakes.map(({ server }) => server),
+	);
+	const carried = resume?.carried;
+	if (typeof outcome.totals !== 'undefined') {
+		const { costUsd } = ownTotals(outcome.totals, carried);
+		ledger.add(kind, costUsd);
+	}
+	toolFailure.signal.throwIfAborted();
+	const after = await hashFiles(run.cwd);
+
 	return {
-		session: result,
-		triggers,
-		skills: skillsOf(result),
+		outcome,
+		session: describeSession(outcome.session, outcome.totals, carried),
 		changes: diffHashes(before, after),
-		calls: Object.fromEntries(fakes.map(({ id, calls }) => [id, Object.fromEntries(calls)])),
+		calls: Object.fromEntries(
+			fakes.map(({ server: { id }, calls }) => [id, Object.fromEntries(calls)]),
+		),
 	};
 }
 
 export type AgentResult = Awaited<ReturnType<typeof runAgent>>;
 
-export { listTools, type ToolListing } from './fake/server.ts';
+export { listTools, type ToolListing } from '#run/servers/server.ts';
 export { prepareWorkspace } from './workspace.ts';

@@ -30,9 +30,8 @@ describe(stopOf, () => {
 		expect.assertions(1);
 
 		const limited = new RateLimitedError({
-			status: 'rejected',
-			rateLimitType: 'five_hour',
-			resetsAt: 1_796_108_400,
+			limit: 'five_hour',
+			resetsAt: '2026-12-01T07:00:00Z',
 		});
 
 		expect(stopOf(false, aborted(limited))).toStrictEqual({

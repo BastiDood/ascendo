@@ -1,12 +1,9 @@
-import { join } from 'node:path';
-
 import { AscendoError } from '#errors.ts';
 
 import type { Arm } from './arm.ts';
 import { turnKey, type Turn } from './discover/index.ts';
 import { readUnless } from './files.ts';
 import {
-	locationsOf,
 	readRecording,
 	replaceRecording,
 	writeRecording,
@@ -15,7 +12,7 @@ import {
 import type { Invocation } from './invocation.ts';
 import { launch, sessionKey, startOf, type Launched, type Start } from './launch.ts';
 import type { TurnJob } from './plan/index.ts';
-import { describeSession, reportedTotals, statusOf } from './session.ts';
+import { statusOf } from './session.ts';
 
 /** Later turns and cases resume a recording, so a recording must end without an error. */
 export class TurnRecordingError extends AscendoError {
@@ -83,41 +80,38 @@ async function record(
 ) {
 	const raw = invocation.store.rawLogOf(directory);
 	return await replaceRecording(directory, async staging => {
-		const project = crypto.randomUUID();
 		await using launched = await launch(invocation, {
 			arm: job.arm,
 			start,
 			kind: 'recording',
 			prompt: job.turn.prompt,
 			overrides: job.turn.overrides,
-			project,
+			id: crypto.randomUUID(),
 			raw,
 			cwd,
 			plugins: job.turn.plugins,
 		});
 
-		const turn = recordedTurn(invocation, job, project, launched);
+		const turn = recordedTurn(invocation, job, launched);
 		await writeRecording(staging, turn);
 		return turn.meta;
 	});
 }
 
 function recordedTurn(
-	{ sandbox: { config }, digests }: Invocation,
+	{ digests }: Invocation,
 	job: TurnJob<Turn>,
-	project: string,
-	{ cwd, worlds, plugins, agent }: Launched,
+	{ cwd, worlds, agent: { outcome, session } }: Launched,
 ) {
-	const { result } = agent.session;
-	if (typeof result === 'undefined') {
+	const { totals, recording } = outcome;
+	if (typeof totals === 'undefined') {
 		throw new TurnRecordingError(job, ['the session ended with no result']);
 	}
 
-	const { errors } = describeSession(agent.session);
+	const { errors } = session;
 	if (statusOf(errors) === 'errored') throw new TurnRecordingError(job, errors);
 
-	const session = agent.session.init?.session_id;
-	if (typeof session === 'undefined') {
+	if (typeof recording === 'undefined') {
 		throw new TurnRecordingError(job, ['the session never started']);
 	}
 
@@ -125,10 +119,9 @@ function recordedTurn(
 		meta: {
 			harness: digests.harness,
 			recordedAt: Temporal.Now.instant().toString({ smallestUnit: 'second' }),
-			carried: reportedTotals(result),
+			carried: totals,
 		},
-		session: join(config, 'projects', project, `${session}.jsonl`),
-		locations: locationsOf({ cwd, config, session }, plugins),
+		recording,
 		workspace: cwd,
 		worlds,
 	} satisfies RecordedTurn;

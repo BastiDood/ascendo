@@ -1,9 +1,8 @@
-import { is } from 'drizzle-orm';
-import { SQLiteTable } from 'drizzle-orm/sqlite-core';
-
+import type { DatabaseAdapter } from '#adapter/database.ts';
 import type { Fault } from '#contract/world.ts';
 import { AscendoError } from '#errors.ts';
 
+import { MissingAdapterError } from './adapters.ts';
 import type { Rows, SchemaModule, WorldExport } from './parse.ts';
 
 export interface WorldReference {
@@ -71,7 +70,8 @@ export interface FaultedTool<Tool> {
 }
 
 export interface Insert {
-	readonly table: SQLiteTable;
+	/** The export name of the table in `+schema.ts`. */
+	readonly table: string;
 	readonly rows: Rows[string];
 }
 
@@ -86,11 +86,13 @@ export interface ServerStart<Server extends WorldServer> {
 /**
  * One start for every server of the suite, in suite order, so that a run never looks a server up.
  * A view of `+schema.ts` cannot take rows, so a world that seeds one fails here instead of mid-run.
+ * Only a database adapter inserts rows, so a world with rows needs one.
  */
 export function resolveWorld<Server extends WorldServer>(
 	owner: string,
 	world: WorldExport,
 	servers: readonly Server[],
+	database: Pick<DatabaseAdapter, 'isTable'> | undefined,
 ) {
 	const known = new Set(servers.map(({ id }) => id));
 	for (const server of Object.keys(world)) {
@@ -99,13 +101,14 @@ export function resolveWorld<Server extends WorldServer>(
 		}
 	}
 
-	return servers.map(server => resolveServer(owner, server, world[server.id]));
+	return servers.map(server => resolveServer(owner, server, world[server.id], database));
 }
 
 function resolveServer<Server extends WorldServer>(
 	owner: string,
 	server: Server,
 	world: ServerWorld | undefined,
+	database: Pick<DatabaseAdapter, 'isTable'> | undefined,
 ) {
 	// A world seeds only the servers that it names, with only the tables and faults that it lists.
 	const rows = world?.rows ?? {};
@@ -124,8 +127,16 @@ function resolveServer<Server extends WorldServer>(
 	}
 
 	const inserts = Object.entries(rows).map(([name, values]) => {
+		if (typeof database === 'undefined') {
+			throw new MissingAdapterError(
+				'database',
+				`${owner} seeds rows of server ${server.id}`,
+				'DRIZZLE from @ascendo/drizzle',
+			);
+		}
+
 		const table = server.schema[name];
-		if (is(table, SQLiteTable)) return { table, rows: values };
+		if (database.isTable(table)) return { table: name, rows: values };
 		throw typeof table === 'undefined'
 			? new WorldReferenceError({
 					owner,

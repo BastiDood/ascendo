@@ -7,12 +7,14 @@ import { extract } from '@std/front-matter/yaml';
 import type { Writable } from 'type-fest';
 import { z } from 'zod';
 
+import type { DatabaseAdapter } from '#adapter/database.ts';
 import { AscendoError } from '#errors.ts';
 import { toPosix } from '#posix.ts';
 import type { Role } from '#run/role.ts';
 import { assertSuiteDirectory } from '#suite/directory.ts';
 import { groupServerFiles, type ServerFiles } from '#suite/servers.ts';
 
+import { checkAdapters } from './adapters.ts';
 import { groupCaseFiles, type GraderFile, type CaseFiles } from './cases.ts';
 import {
 	continuedTurn,
@@ -76,6 +78,8 @@ export interface Server {
 	/** The MCP server name, which a plugin that declares the server names too. */
 	readonly id: string;
 	readonly schema: SchemaModule;
+	/** The server has a `+schema.ts`, which only a database adapter reads. */
+	readonly stateful: boolean;
 	/** `+schema.sql`, the statements that Drizzle cannot define, such as virtual tables and triggers. */
 	readonly sql?: string;
 	readonly tools: readonly NamedTool[];
@@ -151,7 +155,12 @@ export async function discoverSuite(suite: string, plugins: readonly DeclaringPl
 
 	const names = plugins.map(({ name }) => name);
 	const known = new Set(names);
-	const sets = { known, fallback: pluginSetOf('+config.ts', config.plugins, names, known) };
+	checkAdapters(config, servers);
+	const sets = {
+		known,
+		fallback: pluginSetOf('+config.ts', config.plugins, names, known),
+		database: config.database,
+	};
 
 	const turns = new Map(
 		conversations.flatMap(conversation =>
@@ -194,7 +203,12 @@ async function loadServer(suite: string, { id, schema, sql, tools }: ServerFiles
 		),
 	]);
 
-	const server: Writable<Server> = { id, schema: exports, tools: loaded };
+	const server: Writable<Server> = {
+		id,
+		schema: exports,
+		stateful: typeof schema !== 'undefined',
+		tools: loaded,
+	};
 	if (typeof statements !== 'undefined') server.sql = statements;
 	return server;
 }
@@ -279,21 +293,25 @@ interface LoadedTurn extends TurnLink {
 	readonly plugins?: readonly string[];
 }
 
-/** The plugins of the plugin source, and the set that applies where a case or a turn names none. */
-interface PluginSets {
+/**
+ * The plugins of the plugin source, the set that applies where a case or a turn names none, and the
+ * database adapter that seeds the worlds.
+ */
+interface Links {
 	readonly known: ReadonlySet<string>;
 	readonly fallback: readonly string[];
+	readonly database: DatabaseAdapter | undefined;
 }
 
 function linkConversation(
 	{ id, directory, world, workspace, turns }: LoadedConversation,
 	servers: readonly Server[],
-	{ known, fallback }: PluginSets,
+	{ known, fallback, database }: Links,
 ) {
 	const conversation: Writable<Conversation> = {
 		id,
 		directory,
-		world: resolveWorld(`Conversation ${id}`, world, servers),
+		world: resolveWorld(`Conversation ${id}`, world, servers, database),
 	};
 	if (typeof workspace !== 'undefined') conversation.workspace = workspace;
 
@@ -329,7 +347,7 @@ function linkCase(
 	{ after, world, workspace, plugins, ...evalCase }: LoadedCase,
 	servers: readonly Server[],
 	turns: ReadonlyMap<string, Turn>,
-	{ known, fallback }: PluginSets,
+	{ known, fallback, database }: Links,
 ) {
 	const owner = `Case ${evalCase.id}`;
 	if (typeof after !== 'undefined') {
@@ -339,7 +357,7 @@ function linkCase(
 		return {
 			...evalCase,
 			plugins: continues.plugins,
-			world: resolveWorld(owner, world, servers),
+			world: resolveWorld(owner, world, servers, database),
 			continues,
 		} satisfies Case;
 	}
@@ -348,7 +366,7 @@ function linkCase(
 	const linked: Writable<Case> = {
 		...evalCase,
 		plugins: set,
-		world: resolveWorld(owner, world, servers),
+		world: resolveWorld(owner, world, servers, database),
 	};
 	if (typeof workspace !== 'undefined') linked.workspace = workspace;
 	return linked;

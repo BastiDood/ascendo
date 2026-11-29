@@ -1,8 +1,6 @@
 import { readFile, stat } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 
-import { z } from 'zod';
-
 import { toPosix } from '#posix.ts';
 import { ifExists, listFiles } from '#run/files.ts';
 
@@ -40,15 +38,4 @@ async function filesAt(path: string) {
 	if (typeof entry === 'undefined') return [];
 
 	return entry.isDirectory() ? await listFiles(path) : [path];
-}
-
-// The installed Agent SDK has a version, or the installation is broken.
-const Manifest = z.object({ version: z.string() });
-
-/** The version of the Agent SDK, which pins the version of Claude Code and so its system prompt and tools. */
-export async function harnessVersion() {
-	const entry = import.meta.resolve('@anthropic-ai/claude-agent-sdk');
-	const manifest: unknown = JSON.parse(await readFile(new URL('package.json', entry), 'utf8'));
-	const { version } = Manifest.parse(manifest);
-	return version;
 }

@@ -10,13 +10,20 @@ export interface ServerModules {
 	readonly tools: readonly ToolModule[];
 }
 
-/** Renders the `Servers` augmentation that `asc sync` writes. */
+/**
+ * Renders the `Servers` augmentation that `asc sync` writes. Only a server with `+schema.ts` has
+ * rows, which `@ascendo/drizzle` types from its tables.
+ */
 export function renderServers(servers: readonly ServerModules[]) {
 	const entries = servers.map(({ id, schema, tools }) => {
 		const schemaType =
 			typeof schema === 'undefined'
 				? 'Record<never, never>'
 				: `typeof import(${quote(schema)})`;
+		const rowsType =
+			typeof schema === 'undefined'
+				? 'Record<never, never>'
+				: `import("@ascendo/drizzle").Rows<${schemaType}>`;
 		const toolLines = tools.map(
 			({ name, specifier }) =>
 				`\t\t\t\t${quote(name)}: typeof import(${quote(specifier)}).default;`,
@@ -25,6 +32,7 @@ export function renderServers(servers: readonly ServerModules[]) {
 		return [
 			`\t\t${quote(id)}: {`,
 			`\t\t\tschema: ${schemaType};`,
+			`\t\t\trows: ${rowsType};`,
 			'\t\t\ttools: {',
 			...toolLines,
 			'\t\t\t};',

@@ -1,7 +1,6 @@
-import type { NodeSQLiteDatabase } from 'drizzle-orm/node-sqlite';
 import type { JsonValue } from 'type-fest';
 
-import type { Servers } from './servers.ts';
+import type { Database, Servers } from './servers.ts';
 import type { CallResult, RecordedCall } from './tool.ts';
 
 /** A tool the agent used, by harness name, including built-ins such as `Skill` and `Write`. */
@@ -72,7 +71,7 @@ export interface GradeContext {
 	readonly transcript: Transcript;
 	readonly workspace: Workspace;
 	/** Final state of each server's database. */
-	readonly db: { readonly [S in keyof Servers]: NodeSQLiteDatabase };
+	readonly db: { readonly [S in keyof Servers]: Database };
 }
 
 export interface Score {
