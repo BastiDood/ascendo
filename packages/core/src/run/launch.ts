@@ -222,11 +222,11 @@ function openServer(
 }
 
 async function resumeRecording(
-	{ harness }: Invocation['sandbox'],
+	{ sessions }: Invocation['sandbox'],
 	{ directory }: Recording,
 	target: ResumeTarget,
 ) {
-	return await harness.sessions.resume(await readSession(directory), target);
+	return await sessions.resume(await readSession(directory), target);
 }
 
 /** Where a session opens: its start, its working directory, and its plugins. */

@@ -22,12 +22,9 @@ Core holds no adapter. An adapter exists only where another implementation can t
 | `@ascendo/drizzle` | `DRIZZLE`, the database adapter: the tables of `+schema.ts` and a Drizzle `db`.                           | `drizzle-kit`                                                                      |
 | `@ascendo/cli`     | The `asc` command.                                                                                        | `@drizzle-team/brocli`                                                             |
 
-A harness reaches the tool servers in one of two ways, which its `reach` names:
+The harness runs the tool servers in this process. `CLAUDE` exposes each one as an in-process MCP server. The Agent SDK requires `@modelcontextprotocol/sdk` in any case, so the harness owns it.
 
-- `process`: the harness runs the tool servers in this process. `CLAUDE` exposes each one as an in-process MCP server. The Agent SDK requires `@modelcontextprotocol/sdk` in any case, so the harness owns it.
-- `endpoint`: the harness runs in another process. For a suite with servers, `+config.ts` must set `mcp`, which serves each tool server at an endpoint for the length of a session. A suite without servers needs no MCP host, so it installs no MCP SDK.
-
-Only plain data crosses a package boundary: a tool server is its tool definitions and a `call` function in MCP wire shapes, and an endpoint is a URL. No package hands an SDK object to another.
+Only plain data crosses a package boundary: a tool server is its tool definitions and a `call` function in MCP wire shapes. No package hands an SDK object to another.
 
 ## Terms
 
@@ -106,7 +103,6 @@ export default {
 
 - `harness` runs the sessions (see [Packages](#packages)).
 - `database` (optional) is the schema layer of the fake servers (see [Servers](#servers)).
-- `mcp` (optional) serves the tool servers to a harness whose `reach` is `endpoint`. The `Config` type rejects it for a harness whose `reach` is `process`, and discovery fails with `MissingAdapterError` when an endpoint harness has servers but no MCP host.
 - `concurrency` (default 1) is the most sessions that run at the same time: agent sessions, judge votes, and turn recordings together.
 
 The YAML front matter of `+prompt.md` and of a turn can override the run settings (`model`, `effort`, `thinking`) and the limits `maxTurns` and `maxBudgetUsd`. A judge `.md` front matter can override the judge settings for one judge.
@@ -385,7 +381,7 @@ An invocation whose plugin arm is `REGRESSED` against the pin in any role exits 
 3. Plan the jobs from the arms and the runs of the mode: one recording for each turn that a case needs, in each arm, and one attempt for each run of each case. See [Scheduling](#scheduling).
 4. For each attempt, compute its keys and reuse what the store holds. See [Cache](#cache).
 5. For each attempt that runs a session: wait for the working directory of its session key, empty it, copy the start workspace into it, and record the content hash of each file. Deserialize a copy of each template and insert the rows of the world, or deserialize the databases of the recording of the turn.
-6. Create one tool server for each server, which answers `tools/list` with the MCP metadata of each tool and the JSON Schema of `input` and `output`, and records every call. A `process` harness exposes each tool server itself: `CLAUDE` registers an in-process MCP server under the server ID, so that the tool names are `mcp__<server>__<tool>`. It converts the schemas itself, because the `tool()` helper of the Agent SDK accepts only Zod shapes. For an `endpoint` harness, the MCP host serves the tool servers for the length of the session.
+6. Create one tool server for each server, which answers `tools/list` with the MCP metadata of each tool and the JSON Schema of `input` and `output`, and records every call. The harness exposes each tool server itself: `CLAUDE` registers an in-process MCP server under the server ID, so that the tool names are `mcp__<server>__<tool>`. It converts the schemas itself, because the `tool()` helper of the Agent SDK accepts only Zod shapes.
 7. Start the session of the harness. See [Isolation](#isolation) for the options of `CLAUDE`. In the plugin arm, `plugins` holds the plugins of the case, each with `skipMcpDiscovery: true`.
 8. The harness writes each message to the raw log, and each slash command that the harness expanded as `{ "type": "hook", "input": … }`, because the message stream does not show it. The raw log of an attempt is `.ascendo/local/logs/sessions/<session-key>/<attempt>/raw.jsonl`. It is written there as the session runs, outside the staging directory, so that a session that crashes still leaves its messages. A rerun of the attempt replaces it. Write the normalized transcript to `transcript.jsonl`. The raw log is the complete record. It stays on this machine, because the SDK stream names local paths, local settings, and the usage of the account. The normalized transcript keeps the text, thinking, tool use, and text tool results of the main thread.
 9. After the session, compute the workspace changes, copy the final workspace and the serialized databases into the attempt, and write `session.json` (what every reuse reads) and `trace.json` (the tool calls and the skill runs, which only grading reads). A session that ends with an error result is still graded and cached. Its run is `errored`, and no summary counts it.
@@ -520,7 +516,7 @@ The plugin source and the plugin sets have their own errors:
 - `UnsupportedMcpError`: a Claude manifest points `mcpServers` at an MCPB bundle or a URL.
 - `UnknownPluginError`: `+config.ts`, a case, or a turn names a plugin that the source does not provide.
 - `MissingFakeServerError`: a plugin under test declares a server without a fake in `servers/<server>/`.
-- `MissingAdapterError`: the suite needs an adapter that `+config.ts` does not set: `database` for a `+schema.ts` or a world with rows, or `mcp` for an endpoint harness with servers.
+- `MissingAdapterError`: a `+schema.ts` or a world with rows needs `database`, which `+config.ts` does not set.
 - `InheritedPluginsError`: a continued case or a child turn sets `plugins`.
 
 The pin has two errors of its own:
@@ -551,7 +547,7 @@ Only `asc sync` generates the types and `.ascendo/.gitignore`. Other commands do
 ## Not in Scope Yet
 
 - A read-only `node:vfs` mount of the final workspace.
-- A Codex harness, and an MCP host that serves the tool servers at an endpoint.
+- A Codex harness.
 - LLM-backed tool handlers.
 - Faults that match on call input.
 - A search helper that escapes FTS5 queries.

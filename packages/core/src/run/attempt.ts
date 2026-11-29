@@ -136,11 +136,8 @@ async function runAttemptSession(
 			cwd,
 			plugins: evalCase.plugins,
 		});
-		const { config, home, harness } = invocation.sandbox;
-		return await storeSession(
-			{ staging, config, home, spell: harness.sessions.spell },
-			launched,
-		);
+		const { config, home, sessions } = invocation.sandbox;
+		return await storeSession({ staging, config, home, spell: sessions.spell }, launched);
 	});
 }
 

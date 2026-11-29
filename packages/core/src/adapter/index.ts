@@ -2,7 +2,6 @@ export type { DatabaseAdapter, OpenDatabase, Row, SchemaModule } from './databas
 export type {
 	AgentOutcome,
 	AgentRun,
-	EndpointHarness,
 	Harness,
 	HarnessHost,
 	HarnessSessions,
@@ -10,17 +9,8 @@ export type {
 	JudgeOutcome,
 	JudgeOutput,
 	JudgeRun,
-	ProcessHarness,
 	ResumeTarget,
 } from './harness.ts';
-export type {
-	HostedServer,
-	HostedServers,
-	HttpEndpoint,
-	McpEndpoint,
-	McpHost,
-	StdioEndpoint,
-} from './mcp.ts';
 export type {
 	AudioContent,
 	ImageContent,

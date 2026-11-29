@@ -3,8 +3,7 @@ import type { JsonValue } from 'type-fest';
 import { z } from 'zod';
 
 import type { DatabaseAdapter } from '#adapter/database.ts';
-import type { EndpointHarness, ProcessHarness } from '#adapter/harness.ts';
-import type { McpHost } from '#adapter/mcp.ts';
+import type { Harness } from '#adapter/harness.ts';
 import type { Config, SessionSettings } from '#contract/config.ts';
 import type { Grader } from '#contract/grade.ts';
 import type {
@@ -130,13 +129,7 @@ export type JudgeFrontMatter = z.infer<typeof JudgeFrontMatter>;
 // An adapter is a plain object of functions, which `z.custom` keeps as it is.
 const AdapterFunction = z.custom(value => typeof value === 'function', 'Expected a function.');
 
-const ProcessHarnessShape = z.looseObject({
-	reach: z.literal('process'),
-	version: AdapterFunction,
-	start: AdapterFunction,
-});
-
-const EndpointHarnessShape = ProcessHarnessShape.extend({ reach: z.literal('endpoint') });
+const HarnessShape = z.looseObject({ version: AdapterFunction, start: AdapterFunction });
 
 const DatabaseShape = z.looseObject({
 	ddl: AdapterFunction,
@@ -144,26 +137,14 @@ const DatabaseShape = z.looseObject({
 	open: AdapterFunction,
 });
 
-const McpShape = z.looseObject({ serve: AdapterFunction });
-
-const ProcessHarnessExport = z.custom<ProcessHarness>(
-	matches(ProcessHarnessShape),
-	'Expected a harness that reaches the servers in this process, such as CLAUDE from @ascendo/claude.',
-);
-
-const EndpointHarnessExport = z.custom<EndpointHarness>(
-	matches(EndpointHarnessShape),
-	'Expected a harness that reaches the servers at an endpoint.',
+const HarnessExport = z.custom<Harness>(
+	matches(HarnessShape),
+	'Expected a harness, such as CLAUDE from @ascendo/claude.',
 );
 
 const DatabaseExport = z.custom<DatabaseAdapter>(
 	matches(DatabaseShape),
 	'Expected a database adapter, such as DRIZZLE from @ascendo/drizzle.',
-);
-
-const McpExport = z.custom<McpHost>(
-	matches(McpShape),
-	'Expected an MCP host, such as MCP from @ascendo/mcp.',
 );
 
 /** The predicate of `z.custom`, which keeps the adapter as it is instead of a parsed copy. */
@@ -174,7 +155,8 @@ function matches(shape: z.ZodType) {
 	};
 }
 
-const ConfigBase = z.strictObject({
+const ConfigExport = z.strictObject({
+	harness: HarnessExport,
 	database: DatabaseExport.exactOptional(),
 	models: z.strictObject({
 		run: RunSettings,
@@ -182,13 +164,7 @@ const ConfigBase = z.strictObject({
 	}),
 	concurrency: Count.default(1),
 	plugins: PluginSet.exactOptional(),
-});
-
-// A harness that runs the servers in this process takes no MCP host, so that the config cannot name one it ignores.
-const ConfigExport = z.union([
-	ConfigBase.extend({ harness: ProcessHarnessExport }),
-	ConfigBase.extend({ harness: EndpointHarnessExport, mcp: McpExport.exactOptional() }),
-]) satisfies z.ZodType<Config>;
+}) satisfies z.ZodType<Config>;
 export type ConfigExport = z.infer<typeof ConfigExport>;
 
 // The MCP tool metadata. These copies reject the unknown keys that MCP would strip. Each `satisfies` turns a key that the contract adds or removes into a build error.

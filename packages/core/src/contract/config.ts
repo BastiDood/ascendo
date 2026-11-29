@@ -1,6 +1,5 @@
 import type { DatabaseAdapter } from '#adapter/database.ts';
-import type { EndpointHarness, ProcessHarness } from '#adapter/harness.ts';
-import type { McpHost } from '#adapter/mcp.ts';
+import type { Harness } from '#adapter/harness.ts';
 
 export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 
@@ -43,7 +42,10 @@ export interface Models {
 	readonly judge?: ModelSettings;
 }
 
-interface ConfigBase {
+/** The default export of `evals/+config.ts`. */
+export interface Config {
+	/** Runs the sessions, such as `CLAUDE` from `@ascendo/claude`. */
+	readonly harness: Harness;
 	/** The schema layer of the fake servers. Without one, `db` is a `DatabaseSync` and `+schema.ts` is an error. */
 	readonly database?: DatabaseAdapter;
 	readonly models: Models;
@@ -52,18 +54,3 @@ interface ConfigBase {
 	/** The plugins that every case loads together, by name, unless a case or a turn names its own. Defaults to every plugin of the plugin source. */
 	readonly plugins?: readonly string[];
 }
-
-/** A harness that runs the fake servers in this process needs no MCP host. */
-export interface ProcessConfig extends ConfigBase {
-	readonly harness: ProcessHarness;
-	readonly mcp?: never;
-}
-
-/** A harness in another process needs an MCP host when the suite has servers. */
-export interface EndpointConfig extends ConfigBase {
-	readonly harness: EndpointHarness;
-	readonly mcp?: McpHost;
-}
-
-/** The default export of `evals/+config.ts`. */
-export type Config = ProcessConfig | EndpointConfig;

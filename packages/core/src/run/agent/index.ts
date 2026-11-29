@@ -1,10 +1,8 @@
 import type { Writable } from 'type-fest';
 
-import type { AgentRun as HarnessRun } from '#adapter/harness.ts';
-import type { ToolServer } from '#adapter/tools.ts';
+import type { AgentRun as HarnessRun, HarnessSessions } from '#adapter/harness.ts';
 import type { Database } from '#run/database.ts';
 import type { Server, ServerStart } from '#run/discover/index.ts';
-import { runOnHarness, type StartedHarness } from '#run/harness.ts';
 import type { Ledger } from '#run/ledger.ts';
 import { createToolServer, type ToolListing } from '#run/servers/server.ts';
 import { describeSession, ownTotals, type SessionKind, type Totals } from '#run/session.ts';
@@ -22,7 +20,8 @@ export interface OpenServer {
 
 /** What every session of the invocation shares. */
 export interface Sandbox {
-	readonly harness: StartedHarness;
+	/** The harness of the suite, started once for the invocation. */
+	readonly sessions: HarnessSessions;
 	/** The configuration directory of the harness, which the stored files name. */
 	readonly config: string;
 	/** The home of every session, which the stored files name. */
@@ -30,10 +29,7 @@ export interface Sandbox {
 	readonly ledger: Ledger;
 }
 
-export interface AgentRun extends Omit<
-	HarnessRun<ToolServer>,
-	'servers' | 'resume' | 'record' | 'onTotals'
-> {
+export interface AgentRun extends Omit<HarnessRun, 'servers' | 'resume' | 'record' | 'onTotals'> {
 	readonly sandbox: Sandbox;
 	readonly kind: Exclude<SessionKind, 'judge'>;
 	readonly worlds: readonly OpenServer[];
@@ -48,7 +44,7 @@ export interface Resume {
 }
 
 export async function runAgent({
-	sandbox: { harness, ledger },
+	sandbox: { sessions, ledger },
 	kind,
 	worlds,
 	resume,
@@ -71,7 +67,7 @@ export async function runAgent({
 	const before = await hashFiles(run.cwd);
 	const carried = resume?.carried;
 	// The first tool failure ends the session, and its error becomes the error of the run.
-	const session: Writable<Omit<HarnessRun<ToolServer>, 'servers'>> = {
+	const session: Writable<Omit<HarnessRun, 'servers'>> = {
 		...run,
 		record: kind === 'recording',
 		signal: AbortSignal.any([signal, toolFailure.signal]),
@@ -82,11 +78,10 @@ export async function runAgent({
 	};
 	if (typeof resume !== 'undefined') session.resume = resume.session;
 
-	const outcome = await runOnHarness(
-		harness,
-		session,
-		fakes.map(({ server }) => server),
-	);
+	const outcome = await sessions.agent({
+		...session,
+		servers: fakes.map(({ server }) => server),
+	});
 	toolFailure.signal.throwIfAborted();
 	const after = await hashFiles(run.cwd);
 

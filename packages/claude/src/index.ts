@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 
-import type { ProcessHarness } from '@ascendo/core/adapter';
+import type { Harness } from '@ascendo/core/adapter';
 import { z } from 'zod';
 
 import { runAgent } from './agent.ts';
@@ -12,9 +12,8 @@ import { spell } from './spellings.ts';
 // The installed Agent SDK has a version, or the installation is broken.
 const Manifest = z.object({ version: z.string() });
 
-/** Claude Code through the Claude Agent SDK, which reaches the fake servers in this process. */
+/** Claude Code through the Claude Agent SDK, with the fake servers in this process. */
 export const CLAUDE = {
-	reach: 'process',
 	version,
 	start({ env, config, home, onRateLimit }) {
 		const sandbox = { credentials: credentialsFrom(env), config, home, onRateLimit };
@@ -26,7 +25,7 @@ export const CLAUDE = {
 			spell,
 		};
 	},
-} satisfies ProcessHarness;
+} satisfies Harness;
 
 /** The version of the Agent SDK, which pins the version of Claude Code and so its system prompt and tools. */
 async function version() {

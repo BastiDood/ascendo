@@ -6,7 +6,6 @@ import { runAttempt } from './attempt.ts';
 import { createTemplate } from './database.ts';
 import { digestPaths, digestWithImports, ImportRecorder } from './digest/index.ts';
 import { discoverSuite, type Case } from './discover/index.ts';
-import { startHarness } from './harness.ts';
 import type { Invocation } from './invocation.ts';
 import { Ledger } from './ledger.ts';
 import { Memo } from './memo.ts';
@@ -81,7 +80,7 @@ export async function runSuite({
 	// A rate limit or a failure in user code stops every other session of the invocation.
 	const stop = new AbortController();
 	const halt = AbortSignal.any([signal, stop.signal]);
-	const sessions = startHarness(suiteConfig, {
+	const sessions = suiteConfig.harness.start({
 		env,
 		config,
 		home,
@@ -97,7 +96,7 @@ export async function runSuite({
 		plugins: new Map(plugins.map(plugin => [plugin.name, plugin])),
 		force,
 		sandbox: {
-			harness: sessions,
+			sessions,
 			config,
 			home,
 			ledger: new Ledger(),

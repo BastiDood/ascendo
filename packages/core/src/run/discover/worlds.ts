@@ -128,11 +128,7 @@ function resolveServer<Server extends WorldServer>(
 
 	const inserts = Object.entries(rows).map(([name, values]) => {
 		if (typeof database === 'undefined') {
-			throw new MissingAdapterError(
-				'database',
-				`${owner} seeds rows of server ${server.id}`,
-				'DRIZZLE from @ascendo/drizzle',
-			);
+			throw new MissingAdapterError(`${owner} seeds rows of server ${server.id}`);
 		}
 
 		const table = server.schema[name];

@@ -171,7 +171,7 @@ async function castVote({
 	sandbox,
 	signal,
 }: BallotOptions) {
-	const { session, totals, result } = await sandbox.harness.sessions.judge({
+	const { session, totals, result } = await sandbox.sessions.judge({
 		prompt: `<task_prompt>\n${prompt}\n</task_prompt>\n\n<grading_criteria>\n${rubric}\n</grading_criteria>`,
 		instructions: SYSTEM_PROMPT,
 		output: Verdict,

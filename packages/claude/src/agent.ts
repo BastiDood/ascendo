@@ -1,4 +1,4 @@
-import type { AgentOutcome, AgentRun, ToolServer } from '@ascendo/core/adapter';
+import type { AgentOutcome, AgentRun } from '@ascendo/core/adapter';
 import type { Writable } from 'type-fest';
 
 import { readRecording } from './recording.ts';
@@ -27,7 +27,7 @@ export async function runAgent(
 		raw,
 		signal,
 		onTotals,
-	}: AgentRun<ToolServer>,
+	}: AgentRun,
 ) {
 	await using exposed = new ExposedServers(servers);
 	const options: Writable<SessionOptions['options']> = {
