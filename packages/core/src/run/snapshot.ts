@@ -1,5 +1,5 @@
-import { cp, mkdir, readFile, stat, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { cp, mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 
 import type { OpenServer } from './agent/index.ts';
 import { ifExists } from './files.ts';
@@ -21,11 +21,10 @@ export async function writeWorldState(directory: string, { workspace, worlds }: 
 	await mkdir(join(directory, DATABASES));
 	await Promise.all([
 		cp(workspace, workspaceOf(directory), { recursive: true }),
-		...worlds.map(async ({ id, db }) => {
-			const file = databaseOf(directory, id);
-			await mkdir(dirname(file), { recursive: true });
-			await writeFile(file, db.$client.serialize());
-		}),
+		...worlds.map(
+			async ({ id, db }) =>
+				await writeFile(databaseOf(directory, id), db.$client.serialize()),
+		),
 	]);
 }
 
@@ -35,10 +34,8 @@ export async function readDatabase(directory: string, server: string) {
 
 /** Git keeps no empty directory, so a missing `databases/` holds no database. */
 export async function hasDatabases(directory: string, servers: readonly string[]) {
-	const entries = await Promise.all(
-		servers.map(async id => await ifExists(async () => await stat(databaseOf(directory, id)))),
-	);
-	return entries.every(entry => typeof entry !== 'undefined');
+	const files = new Set(await ifExists(async () => await readdir(join(directory, DATABASES))));
+	return servers.every(id => files.has(fileOf(id)));
 }
 
 /** Git keeps no empty directory, so a session that left no files can have no `workspace/`. */
@@ -52,17 +49,9 @@ export function workspaceOf(directory: string) {
 }
 
 function databaseOf(directory: string, server: string) {
-	return join(directory, DATABASES, databaseFileOf(server));
+	return join(directory, DATABASES, fileOf(server));
 }
 
-/**
- * The fake of a plugin server, `plugin:<plugin>:<server>`, is stored as
- * `plugins/<plugin>/<server>.db`, as the suite lays it out, because a file name on Windows cannot
- * hold `:`.
- */
-export function databaseFileOf(server: string) {
-	const [kind, plugin, name] = server.split(':');
-	return kind === 'plugin' && typeof plugin !== 'undefined' && typeof name !== 'undefined'
-		? join('plugins', plugin, `${name}.db`)
-		: `${server}.db`;
+function fileOf(server: string) {
+	return `${server}.db`;
 }

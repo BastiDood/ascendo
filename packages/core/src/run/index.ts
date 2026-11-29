@@ -66,7 +66,7 @@ export async function runSuite({
 					[name, await digestPaths(path, components)] as const,
 			),
 		),
-		digestWithImports(modules, suite, ['servers', 'plugins']),
+		digestWithImports(modules, suite, ['servers']),
 	]);
 	const startedAt = Temporal.Now.instant().toString({ smallestUnit: 'second' });
 

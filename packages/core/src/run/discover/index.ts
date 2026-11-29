@@ -11,7 +11,7 @@ import { AscendoError } from '#errors.ts';
 import { toPosix } from '#posix.ts';
 import type { Role } from '#run/role.ts';
 import { assertSuiteDirectory } from '#suite/directory.ts';
-import { groupPluginServerFiles, groupServerFiles, type ServerFiles } from '#suite/servers.ts';
+import { groupServerFiles, type ServerFiles } from '#suite/servers.ts';
 
 import { groupCaseFiles, type GraderFile, type CaseFiles } from './cases.ts';
 import {
@@ -37,19 +37,10 @@ import {
 	type ToolExport,
 	type WorldExport,
 } from './parse.ts';
-import {
-	checkFakes,
-	InheritedPluginsError,
-	pluginSetOf,
-	serversFor,
-	type DeclaringPlugin,
-} from './plugins.ts';
+import { checkFakes, InheritedPluginsError, pluginSetOf, type DeclaringPlugin } from './plugins.ts';
 import { resolveWorld, type ServerStart } from './worlds.ts';
 
 const SERVER_FILES = ['servers/*/*.ts', 'servers/*/+schema.sql'];
-
-/** The fakes of the MCP servers that the plugins declare, by plugin. */
-const PLUGIN_SERVER_FILES = ['plugins/*/*/*.ts', 'plugins/*/*/+schema.sql'];
 
 const CASE_FILES = [
 	'cases/*/+prompt.md',
@@ -82,10 +73,8 @@ export interface NamedTool {
 }
 
 export interface Server {
-	/** The MCP server name: `<server>`, or `plugin:<plugin>:<server>` for the fake of a plugin server. */
+	/** The MCP server name, which a plugin that declares the server names too. */
 	readonly id: string;
-	/** The plugin whose server this fakes, which only its sessions load; absent for a user server. */
-	readonly plugin?: string;
 	readonly schema: SchemaModule;
 	/** `+schema.sql`, the statements that Drizzle cannot define, such as virtual tables and triggers. */
 	readonly sql?: string;
@@ -141,20 +130,16 @@ export interface Case {
 export async function discoverSuite(suite: string, plugins: readonly DeclaringPlugin[]) {
 	await assertSuiteDirectory(suite);
 
-	const [serverPaths, pluginServerPaths, casePaths, conversationPaths, { default: config }] =
-		await Promise.all([
-			globSuite(suite, SERVER_FILES),
-			globSuite(suite, PLUGIN_SERVER_FILES),
-			globSuite(suite, CASE_FILES),
-			globSuite(suite, CONVERSATION_FILES),
-			importModule(suite, '+config.ts', ConfigModule),
-		]);
+	const [serverPaths, casePaths, conversationPaths, { default: config }] = await Promise.all([
+		globSuite(suite, SERVER_FILES),
+		globSuite(suite, CASE_FILES),
+		globSuite(suite, CONVERSATION_FILES),
+		importModule(suite, '+config.ts', ConfigModule),
+	]);
 
 	const [servers, cases, conversations] = await Promise.all([
 		Promise.all(
-			[...groupServerFiles(serverPaths), ...groupPluginServerFiles(pluginServerPaths)].map(
-				async files => await loadServer(suite, files),
-			),
+			groupServerFiles(serverPaths).map(async files => await loadServer(suite, files)),
 		),
 		Promise.all(groupCaseFiles(casePaths).map(async files => await loadCase(suite, files))),
 		Promise.all(
@@ -178,7 +163,7 @@ export async function discoverSuite(suite: string, plugins: readonly DeclaringPl
 	const linked = cases.map(evalCase => linkCase(evalCase, servers, turns, sets));
 
 	const used = new Set([...linked, ...turns.values()].flatMap(({ plugins: set }) => set));
-	checkFakes(plugins, used, servers);
+	checkFakes(plugins, used, new Set(servers.map(({ id }) => id)));
 
 	return { config, cases: linked };
 }
@@ -197,7 +182,7 @@ async function globSuite(suite: string, patterns: readonly string[]) {
 	return await Array.fromAsync(glob(patterns, { cwd: suite }), path => toPosix(path));
 }
 
-async function loadServer(suite: string, { id, plugin, schema, sql, tools }: ServerFiles) {
+async function loadServer(suite: string, { id, schema, sql, tools }: ServerFiles) {
 	const [exports, statements, loaded] = await Promise.all([
 		loadSchema(suite, schema),
 		typeof sql === 'undefined' ? sql : readFile(join(suite, sql), 'utf8'),
@@ -211,7 +196,6 @@ async function loadServer(suite: string, { id, plugin, schema, sql, tools }: Ser
 
 	const server: Writable<Server> = { id, schema: exports, tools: loaded };
 	if (typeof statements !== 'undefined') server.sql = statements;
-	if (typeof plugin !== 'undefined') server.plugin = plugin;
 	return server;
 }
 
@@ -306,19 +290,10 @@ function linkConversation(
 	servers: readonly Server[],
 	{ known, fallback }: PluginSets,
 ) {
-	const roots = new Map(
-		turns.flatMap(({ id: turn, after, plugins }) =>
-			typeof after === 'undefined'
-				? [[turn, pluginSetOf(`Turn ${id}/${turn}`, plugins, fallback, known)] as const]
-				: [],
-		),
-	);
-	// A world names only the servers of the plugins that some root turn of the conversation loads.
-	const loaded = [...roots.values()].flat();
 	const conversation: Writable<Conversation> = {
 		id,
 		directory,
-		world: resolveWorld(`Conversation ${id}`, world, serversFor(servers, loaded)),
+		world: resolveWorld(`Conversation ${id}`, world, servers),
 	};
 	if (typeof workspace !== 'undefined') conversation.workspace = workspace;
 
@@ -327,18 +302,14 @@ function linkConversation(
 		turns,
 		({ id: turn, prompt, overrides, plugins }, parent) => {
 			const owner = `Turn ${id}/${turn}`;
-			const rootSet = roots.get(turn);
-			if (typeof rootSet !== 'undefined') {
+			if (typeof parent === 'undefined') {
 				return {
 					id: turn,
 					prompt,
 					overrides,
 					conversation,
-					plugins: rootSet,
+					plugins: pluginSetOf(owner, plugins, fallback, known),
 				} satisfies Turn;
-			}
-			if (typeof parent === 'undefined') {
-				throw new TypeError(`${owner} has no parent and no plugin set.`);
 			}
 			if (typeof plugins !== 'undefined') throw new InheritedPluginsError(owner);
 
@@ -354,7 +325,6 @@ function linkConversation(
 	);
 }
 
-/** A world names only the servers of the plugins that its case loads. */
 function linkCase(
 	{ after, world, workspace, plugins, ...evalCase }: LoadedCase,
 	servers: readonly Server[],
@@ -369,7 +339,7 @@ function linkCase(
 		return {
 			...evalCase,
 			plugins: continues.plugins,
-			world: resolveWorld(owner, world, serversFor(servers, continues.plugins)),
+			world: resolveWorld(owner, world, servers),
 			continues,
 		} satisfies Case;
 	}
@@ -378,7 +348,7 @@ function linkCase(
 	const linked: Writable<Case> = {
 		...evalCase,
 		plugins: set,
-		world: resolveWorld(owner, world, serversFor(servers, set)),
+		world: resolveWorld(owner, world, servers),
 	};
 	if (typeof workspace !== 'undefined') linked.workspace = workspace;
 	return linked;

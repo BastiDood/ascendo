@@ -11,7 +11,6 @@ import {
 import { ofPluginArm, type Arm } from './arm.ts';
 import { digestValue } from './digest/index.ts';
 import type { Server, ServerStart, SessionOverrides, Turn } from './discover/index.ts';
-import { isLoaded } from './discover/plugins.ts';
 import { restoreSession, type Recording } from './history/index.ts';
 import type { Invocation } from './invocation.ts';
 import type { TurnJob } from './plan/index.ts';
@@ -176,15 +175,11 @@ async function openStart(
 	{ start, cwd, project, plugins }: Opening,
 	disposables: AsyncDisposableStack,
 ) {
-	const servers = serversOf(
-		start.world,
-		plugins.map(({ name }) => name),
-	);
 	switch (start.kind) {
 		case 'world': {
 			disposables.use(await prepareWorkspace(cwd, start.workspace));
 			const worlds = await Promise.all(
-				servers.map(async server => {
+				start.world.map(async server => {
 					const template = await templates.get(server.server);
 					const db = openDatabase(template, server.inserts);
 					return openServer(disposables, server, db, listings.get(server.server));
@@ -204,7 +199,7 @@ async function openStart(
 					plugins,
 				}),
 				Promise.all(
-					servers.map(async server => {
+					start.world.map(async server => {
 						// `readRecording` checked that the recording holds a database for every server.
 						const snapshot = await readDatabase(recording.directory, server.server.id);
 						const db = restoreDatabase(snapshot);
@@ -216,11 +211,6 @@ async function openStart(
 			return { worlds, resume: { session, carried: recording.carried } };
 		}
 	}
-}
-
-/** The servers of a session: the user servers, and in the plugin arm the fakes of its plugins. */
-export function serversOf(world: readonly ServerStart<Server>[], plugins: readonly string[]) {
-	return world.filter(({ server }) => isLoaded(server.plugin, plugins));
 }
 
 function openServer(

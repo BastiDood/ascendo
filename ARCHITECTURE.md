@@ -37,7 +37,7 @@ This document records the current design. Keep it current: change it when a deci
 The file system defines the suite. The rules are:
 
 - A `+` prefix marks a file or directory that Ascendo reads or writes for a fixed role. A `+` name is never an ID.
-- Any other file stem is an ID in the context of its directory. A server directory name is the server ID. Below `plugins/`, a directory name is a plugin name, and a server directory below it is the name of a server that the plugin declares. A tool file stem is the tool name. A case directory name is the case ID. A grader file stem is the grader ID. A conversation directory name is the conversation ID. A turn file stem is the turn ID.
+- Any other file stem is an ID in the context of its directory. A server directory name is the server ID. A tool file stem is the tool name. A case directory name is the case ID. A grader file stem is the grader ID. A conversation directory name is the conversation ID. A turn file stem is the turn ID.
 - A `_` prefix marks a private file or directory. Ascendo ignores it. Other files can import it.
 - The contents of `+workspace/` are data. Ascendo copies them and does not interpret them.
 - Ascendo never writes into the suite. Everything that it writes goes to `.ascendo/` (see [Results](#results)).
@@ -50,12 +50,6 @@ evals/
 │       ├── +schema.ts
 │       ├── +schema.sql
 │       └── <tool>.ts
-├── plugins/
-│   └── <plugin>/
-│       └── <server>/
-│           ├── +schema.ts
-│           ├── +schema.sql
-│           └── <tool>.ts
 ├── conversations/
 │   └── <conversation>/
 │       ├── +world.ts
@@ -108,9 +102,11 @@ A directory with neither manifest is no plugin. A Claude manifest wins when both
 
 `plugins` in `+config.ts` lists the plugins that every case loads together. It defaults to every plugin of the source. A case or a root turn can set its own `plugins` in its front matter. A case that continues a turn, and a child turn, load the plugins of the turn that they continue, so they cannot set `plugins`.
 
-The plugin arm loads the plugins of its set with `skipMcpDiscovery: true`, so that Claude Code reads none of their MCP declarations and contacts no server. The suite fakes every server that a plugin under test declares, in `evals/plugins/<plugin>/<server>/`, in the same layout as `servers/`. Discovery fails with `MissingFakeServerError` when a declared server has no fake, remote or not, and with `UnknownFakeServerError` when a fake names a plugin or a server that the source does not declare. The fake is named `plugin:<plugin>:<server>`, as Claude Code names a plugin server, so that its tools are `mcp__plugin_<plugin>_<server>__<tool>`. A world, a grader, and the generated types name it `plugin:<plugin>:<server>` too.
+The plugin arm loads the plugins of its set with `skipMcpDiscovery: true`, so that Claude Code reads none of their MCP declarations and contacts no server.
 
-The baseline arm loads no plugin and no fake of a plugin server. It keeps the user servers of `servers/`, which stand for MCP servers that the user configured without any plugin. The verdict then measures what installing the plugins does, their MCP tools included. A canary that needs an MCP tool takes it from `servers/`. A grader of a baseline run sees no call of a plugin server, and the database that the world seeded.
+Every MCP server is a user server. A fake in `servers/` stands for a server that the user installed before the run, so both arms open every fake. Ablating the plugins removes their skills, agents, commands, hooks, output styles, and settings. It removes no server. The verdict then measures what the plugins add to servers that are already installed.
+
+Discovery matches each server that a plugin under test declares, remote or not, to the fake of the same name. It fails with `MissingFakeServerError` when `servers/<server>/` does not exist. One fake serves every plugin that declares a server of its name. The fake keeps its user-server tool names `mcp__<server>__<tool>` (see [Not in Scope Yet](#not-in-scope-yet)).
 
 ## Modes
 
@@ -208,7 +204,7 @@ A turn is recorded once for each session key and resumed by every case that cont
 - `session.jsonl`: the session file of Claude Code. The working directory, the config directory, the root of each loaded plugin, and the session ID are replaced by placeholders, so that the recording is portable.
 - `meta.json`: the Agent SDK version, the recording time (`recordedAt`), and `carried`: the cost and the tokens that the recording session reported. A session that resumes or forks a transcript reports its totals again, so each session that continues the turn subtracts `carried` and counts only its own spend.
 - `workspace/`: the files after the turn.
-- `databases/<server>.db`: each serialized database after the turn, and `databases/plugins/<plugin>/<server>.db` for a fake of a plugin server, because a file name on Windows cannot hold `:`.
+- `databases/<server>.db`: each serialized database after the turn.
 
 The raw SDK stream of the recording session goes to `.ascendo/local/logs/turns/<session-key>/raw.jsonl`, for debugging.
 
@@ -328,10 +324,10 @@ A pin is a deliberate reference: the score tallies of a complete `full` report t
 
 The pin holds the ID and `startedAt` of its report, the inputs that may change, and the definition and the tally of each arm of each case. The inputs of a case fall into two groups:
 
-| Input               | Against the pin                                     | Contents                                                                                                                                                                                                                                             |
-| ------------------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Case definition** | Must match, else the case is left out as `changed`. | The prompt and its overrides, the start (`+world.ts` and `+workspace/`, or the conversation and the turns that the case continues), the plugins that the case loads, `servers/`, `plugins/`, `+graders/`, and the resolved judge settings and votes. |
-| **May change**      | May differ. The report names each one that differs. | The contents of each plugin, the Agent SDK version, and the `run` and `mock` settings.                                                                                                                                                               |
+| Input               | Against the pin                                     | Contents                                                                                                                                                                                                                                 |
+| ------------------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Case definition** | Must match, else the case is left out as `changed`. | The prompt and its overrides, the start (`+world.ts` and `+workspace/`, or the conversation and the turns that the case continues), the plugins that the case loads, `servers/`, `+graders/`, and the resolved judge settings and votes. |
+| **May change**      | May differ. The report names each one that differs. | The contents of each plugin, the Agent SDK version, and the `run` and `mock` settings.                                                                                                                                                   |
 
 A judge that falls back to the `run` settings changes with them. Its cases then show as `changed`, because they are graded differently.
 
@@ -362,7 +358,7 @@ An invocation whose plugin arm is `REGRESSED` against the pin in any role exits 
 3. Plan the jobs from the arms and the runs of the mode: one recording for each turn that a case needs, in each arm, and one attempt for each run of each case. See [Scheduling](#scheduling).
 4. For each attempt, compute its keys and reuse what the store holds. See [Cache](#cache).
 5. For each attempt that runs a session: wait for the working directory of its session key, empty it, copy the start workspace into it, and record the content hash of each file. Deserialize a copy of each template and insert the rows of the world, or deserialize the databases of the recording of the turn.
-6. Create one in-process MCP server for each server with `@modelcontextprotocol/sdk`, registered under its server ID. The tool names are `mcp__<server>__<tool>`, and `mcp__plugin_<plugin>_<server>__<tool>` for a fake of a plugin server, as Claude Code names it. The server answers `tools/list` with the MCP metadata of each tool and the JSON Schema of `input` and `output`. Ascendo converts the schemas itself, because the `tool()` helper of the Agent SDK accepts only Zod shapes.
+6. Create one in-process MCP server for each server with `@modelcontextprotocol/sdk`, registered under its server ID. The tool names are `mcp__<server>__<tool>`. The server answers `tools/list` with the MCP metadata of each tool and the JSON Schema of `input` and `output`. Ascendo converts the schemas itself, because the `tool()` helper of the Agent SDK accepts only Zod shapes.
 7. Start the Agent SDK session. See [Isolation](#isolation) for its options. In the plugin arm, `plugins` holds the plugins of the case, each with `skipMcpDiscovery: true`.
 8. Write each SDK message to the raw log, and each slash command that the harness expanded as `{ "type": "hook", "input": … }`, because the message stream does not show it. The raw log of an attempt is `.ascendo/local/logs/sessions/<session-key>/<attempt>/raw.jsonl`. It is written there as the session runs, outside the staging directory, so that a session that crashes still leaves its messages. A rerun of the attempt replaces it. Write the normalized transcript to `transcript.jsonl`. The raw log is the complete record. It stays on this machine, because the SDK stream names local paths, local settings, and the usage of the account. The normalized transcript keeps the text, thinking, tool use, and text tool results of the main thread.
 9. After the session, compute the workspace changes, copy the final workspace and the serialized databases into the attempt, and write `session.json` (what every reuse reads) and `trace.json` (the tool calls and the skill runs, which only grading reads). A session that ends with an error result is still graded and cached. Its run is `errored`, and no summary counts it.
@@ -408,11 +404,11 @@ Runs must not depend on the machine they run on, and they must not see each othe
 
 Ascendo resumes by default. A turn recording is stored in `.ascendo/store/turns/<session-key>/` (see [Conversations](#conversations)), a finished attempt in `.ascendo/store/sessions/<session-key>/<attempt>/`, and a later invocation reuses either when its key matches.
 
-- The session key covers what changes the session: the Agent SDK version (which pins Claude Code), the arm, in the plugin arm the digest of each plugin of the set (its manifest, its MCP declarations, `agents/`, `commands/`, `hooks/`, `output-styles/`, `settings.json`, `skills/`, and the reverse-domain directories of an Agent Plugin), the run settings, `servers/` and `plugins/`, the case ID, the prompt, the session overrides, and the start: `+world.ts` and `+workspace/` of the case, or the recording of the turn that the case continues. `role` and `triggers` are not part of the key. They change only the reading of the report.
+- The session key covers what changes the session: the Agent SDK version (which pins Claude Code), the arm, in the plugin arm the digest of each plugin of the set (its manifest, its MCP declarations, `agents/`, `commands/`, `hooks/`, `output-styles/`, `settings.json`, `skills/`, and the reverse-domain directories of an Agent Plugin), the run settings, `servers/`, the case ID, the prompt, the session overrides, and the start: `+world.ts` and `+workspace/` of the case, or the recording of the turn that the case continues. `role` and `triggers` are not part of the key. They change only the reading of the report.
 - The grade key covers the session key and `+graders/`, and it keys the outcomes of the `.ts` graders. Editing a grader regrades the stored session without running it again.
 - The judgement key of each judge covers the session key, the judge ID, its rubric, its resolved model settings, and its votes, and it keys the votes of that judge. Editing one rubric or the judge settings votes only the judges that it changes again. `judgement.json` stores each verdict and its rationale, not a score. Changing `weight`, `required`, or the rule that tallies the votes runs no judge again, because each applies to the stored verdicts.
 - The keys hash relative paths and contents. Text files hash with LF line endings, so clones on different machines and operating systems share the store. The keys contain no absolute path and no time.
-- The digests of `servers/`, `plugins/`, `+world.ts`, and `+graders/` also cover the suite modules that their modules import from elsewhere in the suite, directly or not, such as a shared `_shared/dates.ts`. Discovery records these imports with `module.registerHooks` while it loads the suite. The digests do not cover Ascendo, packages, or project code outside the suite, so a change there needs `--force`.
+- The digests of `servers/`, `+world.ts`, and `+graders/` also cover the suite modules that their modules import from elsewhere in the suite, directly or not, such as a shared `_shared/dates.ts`. Discovery records these imports with `module.registerHooks` while it loads the suite. The digests do not cover Ascendo, packages, or project code outside the suite, so a change there needs `--force`.
 - An attempt, a grade, a judgement, and a recording are written into a staging directory and moved into place, so an interrupted write is never read. Only finished sessions and finished grades are stored. A session is stored as soon as it ends, before grading, so a stop during grading keeps it and the next invocation only grades it again. An attempt whose session ended with an error result is reused like a completed one, and `--force` runs it again.
 - `full` after `lite` runs only the attempts that `lite` did not run.
 - A consumer can commit `.ascendo/store/`, so that the team and CI reuse paid sessions and resume the same recorded turns. The store holds only files that Ascendo writes itself: `session.jsonl` of a recording, `transcript.jsonl`, `session.json`, `trace.json`, `grade.json`, and `judgement.json` have the working directory, the config directory, and the plugin roots replaced by the placeholders of recordings. Files that the agent wrote into the workspace and rows in the databases are stored as they are.
@@ -442,13 +438,13 @@ Ascendo writes results to `.ascendo/` in the current directory. It holds one dir
 │   │   ├── session.jsonl
 │   │   ├── meta.json
 │   │   ├── workspace/
-│   │   └── databases/<server>.db, plugins/<plugin>/<server>.db
+│   │   └── databases/<server>.db
 │   └── sessions/<session-key>/<attempt>/
 │       ├── transcript.jsonl
 │       ├── session.json
 │       ├── trace.json
 │       ├── workspace/
-│       ├── databases/<server>.db, plugins/<plugin>/<server>.db
+│       ├── databases/<server>.db
 │       ├── grades/<grade-key>/grade.json
 │       └── judges/<judgement-key>/judgement.json
 └── local/                         output of this machine, never committed
@@ -494,8 +490,7 @@ The plugin source and the plugin sets have their own errors:
 - `PluginSourceError`: a marketplace entry has a remote source or a name that its manifest does not give, or the marketplace lists a name twice.
 - `UnsupportedMcpError`: a Claude manifest points `mcpServers` at an MCPB bundle or a URL.
 - `UnknownPluginError`: `+config.ts`, a case, or a turn names a plugin that the source does not provide.
-- `MissingFakeServerError`: a plugin under test declares a server without a fake in `plugins/<plugin>/<server>/`.
-- `UnknownFakeServerError`: a fake names a plugin or a server that the source does not declare.
+- `MissingFakeServerError`: a plugin under test declares a server without a fake in `servers/<server>/`.
 - `InheritedPluginsError`: a continued case or a child turn sets `plugins`.
 
 The pin has two errors of its own:
@@ -509,13 +504,13 @@ The CLI prints `formatError` through the `theme` hook of brocli and exits with 1
 
 ## Generated Types
 
-TypeScript cannot read the file system. `asc sync` writes `.ascendo/local/types/servers.d.ts`. This file augments the `Servers` interface with the schema module and the tool modules of each server, a fake of a plugin server under its name `plugin:<plugin>:<server>`. `World`, `GradeContext`, and the presets get their types from it.
+TypeScript cannot read the file system. `asc sync` writes `.ascendo/local/types/servers.d.ts`. This file augments the `Servers` interface with the schema module and the tool modules of each server. `World`, `GradeContext`, and the presets get their types from it.
 
 The generator does not use the TypeScript API. It lists the server directories and their files, and it writes `typeof import(...)` references. It uses the subpath imports of `package.json` for the specifiers when an entry covers the file. Otherwise it uses relative paths. The project `tsconfig.json` must include `.ascendo/local/types/**/*.d.ts`.
 
 The types are not committed: `asc sync` rebuilds them in milliseconds. A project runs `asc sync` in the `prepare` script of its `package.json`, so that an install and CI generate them.
 
-`sync` from `@ascendo/core` takes two directories: the project root and the suite. Core owns the layout below them. It globs `<suite>/servers/*/*.ts` and `<suite>/plugins/*/*/*.ts`, reads `<root>/package.json`, and writes `<root>/.ascendo/local/types/servers.d.ts`. The output is inside the root, so TypeScript resolves its subpath imports against the project `package.json`. `sync` fails when the suite is not a directory.
+`sync` from `@ascendo/core` takes two directories: the project root and the suite. Core owns the layout below them. It globs `<suite>/servers/*/*.ts`, reads `<root>/package.json`, and writes `<root>/.ascendo/local/types/servers.d.ts`. The output is inside the root, so TypeScript resolves its subpath imports against the project `package.json`. `sync` fails when the suite is not a directory.
 
 The CLI command is `asc sync`. It passes the current directory as the root and `./evals` (or `--suite <dir>`) as the suite.
 
@@ -540,6 +535,7 @@ Only `asc sync` generates the types and `.ascendo/.gitignore`. Other commands do
 - A `bake` cache of the template databases. A template takes milliseconds to create, and a copy takes microseconds.
 - Enforcing read-only graders with the Node permission model in a child process.
 - A refresh of the baseline arm alone. `--force` runs both arms again.
+- Plugin MCP servers. Claude Code names a server that a plugin declares `plugin:<plugin>:<server>`, with the tools `mcp__plugin_<plugin>_<server>__<tool>`. Ascendo registers each fake as a user server, with the tools `mcp__<server>__<tool>`. The tool name is the only thing that tells Claude which plugin a server belongs to, so a session cannot tell a fake of a plugin server from a user server. A skill, an agent, or a hook matcher that names the plugin form of a tool does not match the fake.
 - A reference arm: a stored version of the plugin, such as a Git commit, in place of the baseline without the plugin. The same verdicts would then compare two versions of the plugin.
 
 ## Sources

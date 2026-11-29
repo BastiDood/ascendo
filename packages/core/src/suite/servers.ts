@@ -12,10 +12,7 @@ export interface ToolFile {
 }
 
 export interface ServerFiles {
-	/** The MCP server name: `<server>` for a user server, `plugin:<plugin>:<server>` for a fake of a plugin server. */
 	readonly id: string;
-	/** The plugin whose declared server this fakes; absent for a user server, which every arm has. */
-	readonly plugin?: string;
 	readonly schema?: string;
 	readonly sql?: string;
 	readonly tools: readonly ToolFile[];
@@ -30,24 +27,6 @@ export function groupServerFiles(paths: readonly string[]) {
 		.entries()
 		.filter(([id]) => isPublic(id))
 		.map(([id, files]) => toServer(id, files))
-		.toArray()
-		.sort(({ id: a }, { id: b }) => compareCodeUnits(a, b));
-}
-
-/**
- * The fakes of plugin servers, at `plugins/<plugin>/<server>/` of the suite. Claude Code names a
- * plugin server `plugin:<plugin>:<server>`, so that its tools are `mcp__plugin_<plugin>_<server>__<tool>`.
- */
-export function groupPluginServerFiles(paths: readonly string[]) {
-	return Map.groupBy(paths, file => posix.dirname(file))
-		.entries()
-		.flatMap(([directory, files]) => {
-			const server = posix.basename(directory);
-			const plugin = posix.basename(posix.dirname(directory));
-			return isPublic(server) && isPublic(plugin)
-				? [{ ...toServer(`plugin:${plugin}:${server}`, files), plugin }]
-				: [];
-		})
 		.toArray()
 		.sort(({ id: a }, { id: b }) => compareCodeUnits(a, b));
 }

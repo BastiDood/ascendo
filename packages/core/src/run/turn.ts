@@ -2,7 +2,7 @@ import { join } from 'node:path';
 
 import { AscendoError } from '#errors.ts';
 
-import { ofPluginArm, type Arm } from './arm.ts';
+import type { Arm } from './arm.ts';
 import { turnKey, type Turn } from './discover/index.ts';
 import { readUnless } from './files.ts';
 import {
@@ -13,7 +13,7 @@ import {
 	type RecordedTurn,
 } from './history/index.ts';
 import type { Invocation } from './invocation.ts';
-import { launch, serversOf, sessionKey, startOf, type Launched, type Start } from './launch.ts';
+import { launch, sessionKey, startOf, type Launched, type Start } from './launch.ts';
 import type { TurnJob } from './plan/index.ts';
 import { describeSession, reportedTotals, statusOf } from './session.ts';
 
@@ -50,9 +50,7 @@ export async function recordTurn(invocation: Invocation, job: TurnJob<Turn>) {
 	const directory = invocation.store.turnDirectory(key);
 	invocation.store.keep(directory);
 
-	// A recording holds the databases of the servers that its session opened.
-	const opened = serversOf(turn.conversation.world, ofPluginArm(arm, turn.plugins) ?? []);
-	const servers = opened.map(({ server: { id } }) => id);
+	const servers = turn.conversation.world.map(({ server: { id } }) => id);
 	const existing = await readUnless(
 		invocation.force,
 		async () => await readRecording(directory, servers),

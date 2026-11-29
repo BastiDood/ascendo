@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { groupPluginServerFiles, groupServerFiles } from './servers.ts';
+import { groupServerFiles } from './servers.ts';
 
 describe('server grouping', () => {
 	test('groups tools, the schema, and the schema script by server, sorted by name', () => {
@@ -47,27 +47,6 @@ describe('server grouping', () => {
 			{
 				id: 'tracker',
 				tools: [{ name: 'get_issue', file: 'evals/servers/tracker/get_issue.ts' }],
-			},
-		]);
-	});
-});
-
-describe('plugin server grouping', () => {
-	test('names each fake as Claude Code names the server of its plugin', () => {
-		expect.assertions(1);
-
-		const servers = groupPluginServerFiles([
-			'evals/plugins/reviews/tracker/get_issue.ts',
-			'evals/plugins/reviews/tracker/+schema.ts',
-			'evals/plugins/_shared/tracker/util.ts',
-		]);
-
-		expect(servers).toStrictEqual([
-			{
-				id: 'plugin:reviews:tracker',
-				plugin: 'reviews',
-				schema: 'evals/plugins/reviews/tracker/+schema.ts',
-				tools: [{ name: 'get_issue', file: 'evals/plugins/reviews/tracker/get_issue.ts' }],
 			},
 		]);
 	});
