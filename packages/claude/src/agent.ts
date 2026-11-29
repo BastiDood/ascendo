@@ -26,6 +26,7 @@ export async function runAgent(
 		record,
 		raw,
 		signal,
+		onTotals,
 	}: AgentRun<ToolServer>,
 ) {
 	await using exposed = new ExposedServers(servers);
@@ -58,6 +59,7 @@ export async function runAgent(
 		project: id,
 		signal,
 		raw,
+		onTotals,
 	});
 
 	const outcome: Writable<AgentOutcome> = {

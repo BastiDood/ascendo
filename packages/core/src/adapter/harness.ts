@@ -19,7 +19,19 @@ export interface HarnessHost {
 	readonly onRateLimit: (limit: RateLimit) => void;
 }
 
-export interface AgentRun<Server> {
+/** What every session of a harness takes. */
+interface SessionRun {
+	/** The raw log, which the harness writes as the session runs, so that a crash still leaves it. */
+	readonly raw: string;
+	readonly signal: AbortSignal;
+	/**
+	 * Receives what the session reported in total as soon as it reports it, so that its cost counts
+	 * even when the harness fails after the session ends.
+	 */
+	readonly onTotals: (totals: Totals) => void;
+}
+
+export interface AgentRun<Server> extends SessionRun {
 	/** Unique to the session, so that the files of two sessions never collide. */
 	readonly id: string;
 	readonly prompt: string;
@@ -33,9 +45,6 @@ export interface AgentRun<Server> {
 	readonly resume?: string;
 	/** A recorded turn keeps its session, which the outcome returns as `recording`. */
 	readonly record: boolean;
-	/** The raw log, which the harness writes as the session runs, so that a crash still leaves it. */
-	readonly raw: string;
-	readonly signal: AbortSignal;
 }
 
 export interface AgentOutcome {
@@ -52,7 +61,7 @@ export interface AgentOutcome {
 	readonly recording?: string;
 }
 
-export interface JudgeRun {
+export interface JudgeRun extends SessionRun {
 	readonly prompt: string;
 	/** The system prompt of the judge. */
 	readonly instructions: string;
@@ -61,8 +70,6 @@ export interface JudgeRun {
 	readonly settings: RunSettings;
 	/** A copy of the evidence, which the session can only read. */
 	readonly cwd: string;
-	readonly raw: string;
-	readonly signal: AbortSignal;
 }
 
 export interface JudgeOutput {

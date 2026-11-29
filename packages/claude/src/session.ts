@@ -53,6 +53,8 @@ export interface SessionOptions {
 	readonly sandbox: Sandbox;
 	/** Only a recorded turn keeps its session file, which later runs resume. */
 	readonly persist: boolean;
+	/** Receives the totals of the result as it arrives, before anything after the session can fail. */
+	readonly onTotals: (totals: Totals) => void;
 	/** `CLAUDE_CODE_PROJECT_DIR_NAME`, unique to the session, so that session files never collide. */
 	readonly project: string;
 	readonly signal: AbortSignal;
@@ -72,6 +74,7 @@ export async function runSession({
 	project,
 	signal,
 	raw,
+	onTotals,
 }: SessionOptions) {
 	// The SDK takes a controller instead of a signal and aborts it when the session closes, which
 	// also removes this listener.
@@ -120,7 +123,10 @@ export async function runSession({
 			messages.push(message);
 			await handle.write(`${JSON.stringify(message)}\n`);
 			if (message.type === 'system' && message.subtype === 'init') init = message;
-			if (message.type === 'result') result = message;
+			if (message.type === 'result') {
+				result = message;
+				onTotals(reportedTotals(message));
+			}
 			if (
 				message.type === 'rate_limit_event' &&
 				message.rate_limit_info.status === 'rejected'

@@ -28,7 +28,10 @@ export interface Sandbox {
 	readonly ledger: Ledger;
 }
 
-export interface AgentRun extends Omit<HarnessRun<ToolServer>, 'servers' | 'resume' | 'record'> {
+export interface AgentRun extends Omit<
+	HarnessRun<ToolServer>,
+	'servers' | 'resume' | 'record' | 'onTotals'
+> {
 	readonly sandbox: Sandbox;
 	readonly kind: Exclude<SessionKind, 'judge'>;
 	readonly worlds: readonly OpenServer[];
@@ -64,11 +67,16 @@ export async function runAgent({
 	);
 
 	const before = await hashFiles(run.cwd);
+	const carried = resume?.carried;
 	// The first tool failure ends the session, and its error becomes the error of the run.
 	const session: Writable<Omit<HarnessRun<ToolServer>, 'servers'>> = {
 		...run,
 		record: kind === 'recording',
 		signal: AbortSignal.any([signal, toolFailure.signal]),
+		onTotals(totals) {
+			const { costUsd } = ownTotals(totals, carried);
+			ledger.add(kind, costUsd);
+		},
 	};
 	if (typeof resume !== 'undefined') session.resume = resume.session;
 
@@ -77,11 +85,6 @@ export async function runAgent({
 		session,
 		fakes.map(({ server }) => server),
 	);
-	const carried = resume?.carried;
-	if (typeof outcome.totals !== 'undefined') {
-		const { costUsd } = ownTotals(outcome.totals, carried);
-		ledger.add(kind, costUsd);
-	}
 	toolFailure.signal.throwIfAborted();
 	const after = await hashFiles(run.cwd);
 

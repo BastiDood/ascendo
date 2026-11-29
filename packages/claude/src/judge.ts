@@ -9,7 +9,7 @@ const TOOLS = ['Read', 'Grep', 'Glob'];
 
 export async function runJudge(
 	sandbox: Sandbox,
-	{ prompt, instructions, output, settings, cwd, raw, signal }: JudgeRun,
+	{ prompt, instructions, output, settings, cwd, raw, signal, onTotals }: JudgeRun,
 ) {
 	const session = await runSession({
 		prompt,
@@ -32,6 +32,7 @@ export async function runJudge(
 		project: crypto.randomUUID(),
 		signal,
 		raw,
+		onTotals,
 	});
 
 	const { result } = session;

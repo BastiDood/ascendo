@@ -175,9 +175,11 @@ async function castVote({
 		cwd,
 		raw,
 		signal,
+		// Every vote that ends with a result costs, also one whose verdict is invalid.
+		onTotals({ costUsd }) {
+			sandbox.ledger.add('judge', costUsd);
+		},
 	});
-	// Every vote that ends with a result costs, also one whose verdict is invalid.
-	if (typeof totals !== 'undefined') sandbox.ledger.add('judge', totals.costUsd);
 
 	if (result.type === 'failure') throw new JudgeError(vote, result.reason);
 
