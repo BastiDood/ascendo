@@ -17,6 +17,7 @@ describe(checkAdapters, () => {
 function config() {
 	return {
 		harness: {
+			id: 'stub',
 			version: async () => await Promise.resolve('1.0.0'),
 			start() {
 				throw new TypeError('No session starts in this test.');

@@ -7,17 +7,17 @@ const TEMP = String.raw`C:\Users\someone\AppData\Local\Temp`;
 
 interface Machine {
 	readonly temp: string;
-	readonly cwd: string;
-	readonly config: string;
 	readonly home: string;
+	readonly cwd: string;
 	readonly plugin: string;
 }
 
+const RECORDED_HOME = `${TEMP}\\ascendo-a\\claude\\agents\\0fb5`;
+
 const recorded = {
 	temp: TEMP,
-	cwd: `${TEMP}\\ascendo-a\\work\\0fb5`,
-	config: `${TEMP}\\ascendo-a\\config`,
-	home: `${TEMP}\\ascendo-a\\home`,
+	home: RECORDED_HOME,
+	cwd: `${RECORDED_HOME}\\workspace`,
 	plugin: String.raw`X:\projects\plugin`,
 };
 
@@ -36,16 +36,14 @@ describe('a recording', () => {
 
 		const windows = {
 			temp: String.raw`D:\Temp`,
-			cwd: String.raw`D:\Temp\ascendo-c\work\9a1e`,
-			config: String.raw`D:\Temp\ascendo-c\config`,
-			home: String.raw`D:\Temp\ascendo-c\home`,
+			home: String.raw`D:\Temp\ascendo-c\claude\agents\9a1e`,
+			cwd: String.raw`D:\Temp\ascendo-c\claude\agents\9a1e\workspace`,
 			plugin: String.raw`E:\checkout\plugin`,
 		};
 		const linux = {
 			temp: '/tmp',
-			cwd: '/tmp/ascendo-c/work/9a1e',
-			config: '/tmp/ascendo-c/config',
-			home: '/tmp/ascendo-c/home',
+			home: '/tmp/ascendo-c/claude/agents/9a1e',
+			cwd: '/tmp/ascendo-c/claude/agents/9a1e/workspace',
 			plugin: '/home/ci/plugin',
 		};
 		const scrubbed = scrub(lineOf(recorded), locationsIn(recorded, 'recorded'));
@@ -58,7 +56,7 @@ describe('a recording', () => {
 			git: { cwd: linux.cwd },
 			output: `${linux.cwd}\n${linux.home}`,
 			skill: String.raw`/home/ci/plugin\skills\triage`,
-			transcript: String.raw`/tmp/ascendo-c/config\projects\run\1.jsonl`,
+			transcript: String.raw`/tmp/ascendo-c/claude/agents/9a1e\.claude\projects\session\1.jsonl`,
 		});
 	});
 });
@@ -74,18 +72,18 @@ describe(shellOf, () => {
 });
 
 /** A transcript line with each spelling that Claude Code and Git Bash write on Windows. */
-function lineOf({ cwd, config, home, plugin }: Machine) {
+function lineOf({ home, cwd, plugin }: Machine) {
 	return JSON.stringify({
 		cwd,
 		git: { cwd: driveForm(cwd) },
 		output: `${gitBash(cwd)}\n${gitBash(home)}`,
 		skill: `${plugin}\\skills\\triage`,
-		transcript: `${config}\\projects\\run\\1.jsonl`,
+		transcript: `${home}\\.claude\\projects\\session\\1.jsonl`,
 	});
 }
 
-function locationsIn({ temp, cwd, config, home, plugin }: Machine, session: string) {
-	return locationsOf({ cwd, config, home, session }, [{ name: 'triage', root: plugin }], path =>
+function locationsIn({ temp, home, cwd, plugin }: Machine, session: string) {
+	return locationsOf({ cwd, home, session }, [{ name: 'triage', root: plugin }], path =>
 		spellIn(temp, path),
 	);
 }

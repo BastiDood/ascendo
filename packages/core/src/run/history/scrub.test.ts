@@ -2,16 +2,14 @@ import { describe, expect, test } from 'vitest';
 
 import { restore, scrub } from './scrub.ts';
 
+const HOME = String.raw`C:\Temp\ascendo-abc\claude\agents\0fb5`;
+
 const recorded = {
-	cwd: { path: String.raw`C:\Temp\ascendo-abc`, aliases: { drive: '/c/Temp/ascendo-abc' } },
-	config: {
-		path: String.raw`C:\Temp\ascendo-config-xyz`,
-		aliases: { drive: '/c/Temp/ascendo-config-xyz' },
+	cwd: {
+		path: `${HOME}\\workspace`,
+		aliases: { drive: '/c/Temp/ascendo-abc/claude/agents/0fb5/workspace' },
 	},
-	home: {
-		path: String.raw`C:\Temp\ascendo-home-xyz`,
-		aliases: { drive: '/c/Temp/ascendo-home-xyz' },
-	},
+	home: { path: HOME, aliases: { drive: '/c/Temp/ascendo-abc/claude/agents/0fb5' } },
 	plugins: {
 		probe: { path: String.raw`X:\projects\plugin`, aliases: { drive: '/x/projects/plugin' } },
 	},
@@ -26,7 +24,7 @@ describe(scrub, () => {
 			cwd: recorded.cwd.path,
 			file: `${recorded.cwd.path}\\notes.md`,
 			skill: 'X:/projects/plugin/skills/hello',
-			transcript: `${recorded.config.path}\\projects\\run\\1.jsonl`,
+			transcript: `${HOME}\\.claude\\projects\\session\\1.jsonl`,
 		});
 		const scrubbed = scrub(line, recorded);
 
@@ -34,14 +32,14 @@ describe(scrub, () => {
 			cwd: '{{ascendo:cwd}}',
 			file: String.raw`{{ascendo:cwd}}\notes.md`,
 			skill: '{{ascendo:plugin:probe}}/skills/hello',
-			transcript: String.raw`{{ascendo:config}}\projects\run\1.jsonl`,
+			transcript: String.raw`{{ascendo:home}}\.claude\projects\session\1.jsonl`,
 		});
 	});
 
 	test('replaces each alias with a placeholder of its kind', () => {
 		expect.assertions(1);
 
-		const line = JSON.stringify({ git: { cwd: '/c/Temp/ascendo-abc' } });
+		const line = JSON.stringify({ git: { cwd: recorded.cwd.aliases.drive } });
 
 		expect(JSON.parse(scrub(line, recorded))).toStrictEqual({
 			git: { cwd: '{{ascendo:cwd:drive}}' },
@@ -52,23 +50,23 @@ describe(scrub, () => {
 		expect.assertions(1);
 
 		const posix = { path: '/tmp/run', aliases: { drive: '/tmp/run' } };
-		const locations = { cwd: posix, config: posix, home: posix, plugins: {} };
+		const locations = { cwd: posix, home: posix, plugins: {} };
 
 		expect(scrub('"/tmp/run/a"', locations)).toBe('"{{ascendo:cwd}}/a"');
 	});
 
 	test('does not split a location that contains another one', () => {
-		expect.assertions(1);
+		expect.assertions(2);
 
 		const nested = {
-			cwd: { path: '/tmp/run', aliases: {} },
-			config: { path: '/tmp/run-config', aliases: {} },
-			home: { path: '/tmp/run-home', aliases: {} },
+			cwd: { path: '/tmp/home/workspace', aliases: {} },
+			home: { path: '/tmp/home', aliases: {} },
 			plugins: {},
 			session: 's',
 		};
 
-		expect(scrub('"/tmp/run-config/a"', nested)).toBe('"{{ascendo:config}}/a"');
+		expect(scrub('"/tmp/home/workspace/a"', nested)).toBe('"{{ascendo:cwd}}/a"');
+		expect(scrub('"/tmp/home/.claude/a"', nested)).toBe('"{{ascendo:home}}/.claude/a"');
 	});
 
 	test('leaves the plugin alone in the baseline arm', () => {
@@ -86,15 +84,16 @@ describe(restore, () => {
 
 		const line = JSON.stringify({ file: `${recorded.cwd.path}\\notes.md` });
 		const current = {
-			cwd: { path: '/home/ci/run', aliases: { drive: '/home/ci/run' } },
-			config: { path: '/home/ci/config', aliases: { drive: '/home/ci/config' } },
-			home: { path: '/home/ci/home', aliases: { drive: '/home/ci/home' } },
+			cwd: { path: '/home/ci/run/workspace', aliases: { drive: '/home/ci/run/workspace' } },
+			home: { path: '/home/ci/run', aliases: { drive: '/home/ci/run' } },
 			plugins: {},
 			session: 'new',
 		};
 		const restored = restore(scrub(line, recorded), current);
 
-		expect(JSON.parse(restored)).toStrictEqual({ file: String.raw`/home/ci/run\notes.md` });
+		expect(JSON.parse(restored)).toStrictEqual({
+			file: String.raw`/home/ci/run/workspace\notes.md`,
+		});
 	});
 
 	test('writes an alias back in the spelling of its kind', () => {

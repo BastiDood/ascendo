@@ -3,13 +3,13 @@ import type { DatabaseAdapter } from '#adapter/database.ts';
 import type { Sandbox, ToolListing } from './agent/index.ts';
 import type { Server, Case, Turn } from './discover/index.ts';
 import type { Recording } from './history/index.ts';
+import type { Homes } from './homes.ts';
 import type { Memo } from './memo.ts';
 import type { TurnJob } from './plan/index.ts';
 import type { Plugin } from './plugin/index.ts';
 import type { Scheduler } from './schedule.ts';
 import type { Settings } from './settings.ts';
 import type { Store } from './store.ts';
-import type { Workspaces } from './workspaces.ts';
 
 export interface SharedDigests {
 	/** The harness version, which pins what the harness does. */
@@ -32,10 +32,10 @@ export interface Invocation {
 	readonly database: DatabaseAdapter | undefined;
 	readonly store: Store;
 	readonly scheduler: Scheduler;
-	/** The working directory of each session key, which its runs take turns in. */
-	readonly workspaces: Workspaces;
-	/** The directory of the copies of the evidence that the judges of each attempt read. */
-	readonly judging: string;
+	/** The home of each session key, which its runs take turns in. */
+	readonly homes: Homes;
+	/** The directory of the homes of the judges of each attempt. */
+	readonly judges: string;
 	readonly signal: AbortSignal;
 	readonly digests: SharedDigests;
 	readonly templates: Memo<Server, Promise<Uint8Array>>;

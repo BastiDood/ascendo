@@ -1,5 +1,5 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 import {
 	locationsOf,
@@ -9,53 +9,33 @@ import {
 	type ResumeTarget,
 } from '@ascendo/core/adapter';
 
+import { configOf, PROJECT } from './session.ts';
 import { spell } from './spellings.ts';
 
-/** Where a session stores its transcript below `CLAUDE_CONFIG_DIR`. */
-interface SessionFile {
-	readonly config: string;
-	readonly project: string;
-	readonly session: string;
-}
-
-interface RecordingSource extends SessionFile {
-	readonly cwd: string;
+/** The session whose transcript Claude Code stored below the config directory of its home. */
+interface RecordingSource {
 	readonly home: string;
+	readonly cwd: string;
+	readonly session: string;
 	readonly plugins: readonly PluginRoot[];
 }
 
 /** The session file without the locations of this machine, so that a recording is portable. */
-export async function readRecording({ cwd, home, plugins, ...file }: RecordingSource) {
-	const text = await readFile(pathOf(file), 'utf8');
-	return scrub(
-		text,
-		locationsOf({ cwd, config: file.config, home, session: file.session }, plugins, spell),
-	);
+export async function readRecording({ home, cwd, session, plugins }: RecordingSource) {
+	const text = await readFile(pathOf(home, session), 'utf8');
+	return scrub(text, locationsOf({ cwd, home, session }, plugins, spell));
 }
 
 /** A new session ID for each restore, so that every run that resumes the recording forks its own session. */
-/** The directories of the invocation that a restored session names. */
-interface Directories {
-	readonly config: string;
-	readonly home: string;
-}
-
-export async function resumeRecording(
-	{ config, home }: Directories,
-	recording: string,
-	{ id: project, cwd, plugins }: ResumeTarget,
-) {
+export async function resumeRecording(recording: string, { home, cwd, plugins }: ResumeTarget) {
 	const session = crypto.randomUUID();
-	const file = pathOf({ config, project, session });
-	await mkdir(join(config, 'projects', project), { recursive: true });
-	await writeFile(
-		file,
-		restore(recording, locationsOf({ cwd, config, home, session }, plugins, spell)),
-	);
+	const file = pathOf(home, session);
+	await mkdir(dirname(file), { recursive: true });
+	await writeFile(file, restore(recording, locationsOf({ cwd, home, session }, plugins, spell)));
 
 	return session;
 }
 
-function pathOf({ config, project, session }: SessionFile) {
-	return join(config, 'projects', project, `${session}.jsonl`);
+function pathOf(home: string, session: string) {
+	return join(configOf(home), 'projects', PROJECT, `${session}.jsonl`);
 }

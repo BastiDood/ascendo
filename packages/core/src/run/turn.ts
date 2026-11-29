@@ -9,6 +9,7 @@ import {
 	writeRecording,
 	type RecordedTurn,
 } from './history/index.ts';
+import type { SessionPaths } from './homes.ts';
 import type { Invocation } from './invocation.ts';
 import { launch, sessionKey, startOf, type Launched, type Start } from './launch.ts';
 import type { TurnJob } from './plan/index.ts';
@@ -55,28 +56,28 @@ export async function recordTurn(invocation: Invocation, job: TurnJob<Turn>) {
 
 	return (
 		existing ??
-		(await invocation.workspaces.run(
+		(await invocation.homes.run(
 			key,
-			async cwd =>
+			async paths =>
 				await invocation.scheduler.run(
 					job.priority,
-					async () => await record(invocation, job, { start, directory, cwd }),
+					async () => await record(invocation, job, { start, directory, paths }),
 				),
 		))
 	);
 }
 
-/** Where a turn records: its start, its store entry, and its working directory. */
+/** Where a turn records: its start, its store entry, and its home. */
 interface RecordingTarget {
 	readonly start: Start;
 	readonly directory: string;
-	readonly cwd: string;
+	readonly paths: SessionPaths;
 }
 
 async function record(
 	invocation: Invocation,
 	job: TurnJob<Turn>,
-	{ start, directory, cwd }: RecordingTarget,
+	{ start, directory, paths }: RecordingTarget,
 ) {
 	const raw = invocation.store.rawLogOf(directory);
 	return await replaceRecording(directory, async staging => {
@@ -86,9 +87,8 @@ async function record(
 			kind: 'recording',
 			prompt: job.turn.prompt,
 			overrides: job.turn.overrides,
-			id: crypto.randomUUID(),
 			raw,
-			cwd,
+			paths,
 			plugins: job.turn.plugins,
 		});
 

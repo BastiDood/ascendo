@@ -16,9 +16,9 @@ import { skillsOf, triggersOf } from './triggers.ts';
 export async function runAgent(
 	sandbox: Sandbox,
 	{
-		id,
 		prompt,
 		settings,
+		home,
 		cwd,
 		plugins,
 		servers,
@@ -55,8 +55,8 @@ export async function runAgent(
 		prompt,
 		options,
 		sandbox,
+		home,
 		persist: record,
-		project: id,
 		signal,
 		raw,
 		onTotals,
@@ -75,14 +75,7 @@ export async function runAgent(
 
 	const started = session.init?.session_id;
 	if (record && typeof started !== 'undefined') {
-		outcome.recording = await readRecording({
-			config: sandbox.config,
-			home: sandbox.home,
-			project: id,
-			session: started,
-			cwd,
-			plugins,
-		});
+		outcome.recording = await readRecording({ home, cwd, session: started, plugins });
 	}
 
 	return outcome;

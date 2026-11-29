@@ -109,8 +109,11 @@ const pinCommand = command({
 		id: positional('id').desc('Report ID or a unique prefix of it, as asc run prints it.'),
 	},
 	async handler({ id }) {
-		const { file, pin } = await pinReport(cwd(), id);
-		stdout.write(`Pinned report ${shortReportId(pin.report)} (${pin.startedAt}) to ${file}.\n`);
+		for (const { harness, file, pin } of await pinReport(cwd(), id)) {
+			stdout.write(
+				`Pinned report ${shortReportId(pin.report)} (${pin.startedAt}) of ${harness} to ${file}.\n`,
+			);
+		}
 	},
 });
 

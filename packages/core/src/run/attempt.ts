@@ -17,6 +17,7 @@ import {
 	type GradedRun,
 } from './grade/index.ts';
 import { locationsOf, type Spell } from './history/index.ts';
+import { nameOf, sessionPathsOf, type SessionPaths } from './homes.ts';
 import type { Invocation } from './invocation.ts';
 import { launch, sessionKey, startOf, type Launched, type Start } from './launch.ts';
 import type { AttemptJob } from './plan/index.ts';
@@ -27,7 +28,6 @@ import { settingsValue } from './settings.ts';
 import { settleAll, settledValue } from './settle.ts';
 import { Calls, writeSession, type Entry, type StoredSession } from './store.ts';
 import { createTranscript } from './transcript.ts';
-import { nameOf } from './workspaces.ts';
 
 /** What one attempt shares between its grading steps. */
 interface Graded {
@@ -61,12 +61,12 @@ export async function runAttempt(invocation: Invocation, job: AttemptJob<Case>) 
 	);
 	const { session, triggers, changes } =
 		cachedSession ??
-		(await invocation.workspaces.run(
+		(await invocation.homes.run(
 			key,
-			async cwd =>
+			async paths =>
 				await invocation.scheduler.run(
 					job.priority,
-					async () => await runAttemptSession(invocation, job, { key, start, cwd }),
+					async () => await runAttemptSession(invocation, job, { key, start, paths }),
 				),
 		));
 
@@ -110,17 +110,17 @@ function reusedOf({ fresh, cached }: Reuse) {
 	return cached ? 'grade' : 'session';
 }
 
-/** Where the session of an attempt runs: its session key, its start, and its working directory. */
+/** Where the session of an attempt runs: its session key, its start, and its home. */
 interface AttemptSession {
 	readonly key: string;
 	readonly start: Start;
-	readonly cwd: string;
+	readonly paths: SessionPaths;
 }
 
 async function runAttemptSession(
 	invocation: Invocation,
 	{ case: evalCase, arm, attempt }: AttemptJob<Case>,
-	{ key, start, cwd }: AttemptSession,
+	{ key, start, paths }: AttemptSession,
 ) {
 	const directory = invocation.store.attemptDirectory(key, attempt);
 	const raw = invocation.store.rawLogOf(directory);
@@ -131,28 +131,22 @@ async function runAttemptSession(
 			kind: 'agent',
 			prompt: evalCase.prompt,
 			overrides: evalCase.overrides,
-			id: crypto.randomUUID(),
 			raw,
-			cwd,
+			paths,
 			plugins: evalCase.plugins,
 		});
-		const { config, home, sessions } = invocation.sandbox;
-		return await storeSession({ staging, config, home, spell: sessions.spell }, launched);
+		return await storeSession({ staging, spell: invocation.sandbox.sessions.spell }, launched);
 	});
 }
 
 interface SessionTarget {
 	readonly staging: string;
-	/** The `CLAUDE_CONFIG_DIR` of the session, which its logs name. */
-	readonly config: string;
-	/** The home of the session, which its logs name. */
-	readonly home: string;
 	readonly spell: Spell;
 }
 
 async function storeSession(
-	{ staging, config, home, spell }: SessionTarget,
-	{ cwd, worlds, plugins, agent: { outcome, session, changes, calls } }: Launched,
+	{ staging, spell }: SessionTarget,
+	{ home, cwd, worlds, plugins, agent: { outcome, session, changes, calls } }: Launched,
 ) {
 	const stored = {
 		session,
@@ -164,7 +158,7 @@ async function storeSession(
 		workspace: cwd,
 		worlds,
 		stored,
-		locations: locationsOf({ cwd, config, home }, plugins, spell),
+		locations: locationsOf({ cwd, home }, plugins, spell),
 		trace: {
 			skills: [...outcome.skills],
 			// Graders read the calls as JSON, the same as in a later invocation that reuses them.
@@ -184,7 +178,7 @@ async function gradeAttempt(graded: Graded, changes: StoredSession['changes']) {
 	const { invocation, job, key } = graded;
 	await using evidence = new SharedEvidence(
 		invocation.store.evidence(key, job.attempt),
-		join(invocation.judging, `${nameOf(key)}-${job.attempt}`),
+		sessionPathsOf(join(invocation.judges, `${nameOf(key)}-${job.attempt}`), 'run'),
 	);
 	const [checking, judging] = await Promise.allSettled([
 		checkAttempt(graded, changes),

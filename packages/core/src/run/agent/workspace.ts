@@ -1,20 +1,25 @@
 import { createHash } from 'node:crypto';
-import { cp, readFile } from 'node:fs/promises';
+import { cp, mkdir, readFile } from 'node:fs/promises';
 import { relative } from 'node:path';
 
 import { toPosix } from '#posix.ts';
 import { listFiles } from '#run/files.ts';
+import type { SessionPaths } from '#run/homes.ts';
 import { TemporaryDirectory } from '#run/temporary.ts';
 
-/** The agent works on a copy at `path`, so that `+workspace/` stays the same for every run. */
-export async function prepareWorkspace(path: string, source: string | undefined) {
+/**
+ * An empty home whose working directory holds a copy of `source`, so that no state of an earlier
+ * run reaches the session and `+workspace/` stays the same for every run.
+ */
+export async function prepareHome({ home, cwd }: SessionPaths, source: string | undefined) {
 	await using guard = new AsyncDisposableStack();
-	const workspace = guard.use(await TemporaryDirectory.at(path));
-	if (typeof source !== 'undefined') await cp(source, workspace.path, { recursive: true });
+	const directory = guard.use(await TemporaryDirectory.at(home));
+	await mkdir(cwd);
+	if (typeof source !== 'undefined') await cp(source, cwd, { recursive: true });
 
-	// The caller owns the directory once it is returned.
+	// The caller owns the home once it is returned.
 	guard.move();
-	return workspace;
+	return directory;
 }
 
 /** Keyed by POSIX path, so that the workspace changes name the same paths on every OS. */

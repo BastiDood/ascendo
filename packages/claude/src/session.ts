@@ -1,5 +1,5 @@
 import { mkdir, open, writeFile, type FileHandle } from 'node:fs/promises';
-import { dirname } from 'node:path';
+import { dirname, join } from 'node:path';
 
 import {
 	query,
@@ -36,27 +36,29 @@ const HARNESS_SWITCHES = {
 	CLAUDE_CODE_DISABLE_TERMINAL_TITLE: '1',
 };
 
-/** Sessions share these instead of the configuration of the user, so that no run depends on the machine. */
+/** What every session of the invocation shares. */
 export interface Sandbox {
 	readonly credentials: Credentials;
-	/** `CLAUDE_CONFIG_DIR`: a temporary directory of the invocation. */
-	readonly config: string;
-	/** `HOME` and `USERPROFILE`, so that `~` in a session never reaches the profile of the user. */
-	readonly home: string;
 	/** After a rejection, no session of the invocation can succeed. */
 	readonly onRateLimit: (limit: RateLimit) => void;
 }
+
+/**
+ * `CLAUDE_CODE_PROJECT_DIR_NAME` of every session. Each session has a config directory of its own,
+ * so that one name never collides and the session file of a recording sits at a known path.
+ */
+export const PROJECT = 'session';
 
 export interface SessionOptions {
 	readonly prompt: string;
 	readonly options: Omit<Options, Isolation>;
 	readonly sandbox: Sandbox;
+	/** `HOME` and `USERPROFILE`, so that `~` in a session never reaches the profile of the user. */
+	readonly home: string;
 	/** Only a recorded turn keeps its session file, which later runs resume. */
 	readonly persist: boolean;
 	/** Receives the totals of the result as it arrives, before anything after the session can fail. */
 	readonly onTotals: (totals: Totals) => void;
-	/** `CLAUDE_CODE_PROJECT_DIR_NAME`, unique to the session, so that session files never collide. */
-	readonly project: string;
 	readonly signal: AbortSignal;
 	/**
 	 * Each message is written as it arrives, so that a session that crashes still leaves its
@@ -69,9 +71,9 @@ export interface SessionOptions {
 export async function runSession({
 	prompt,
 	options,
-	sandbox: { credentials, config, home, onRateLimit },
+	sandbox: { credentials, onRateLimit },
+	home,
 	persist,
-	project,
 	signal,
 	raw,
 	onTotals,
@@ -87,7 +89,11 @@ export async function runSession({
 
 	// A rerun of the entry replaces its log. Append mode, so that a hook and the message loop never
 	// overwrite each other's lines.
-	await mkdir(dirname(raw), { recursive: true });
+	const config = configOf(home);
+	await Promise.all([
+		mkdir(dirname(raw), { recursive: true }),
+		mkdir(config, { recursive: true }),
+	]);
 	await writeFile(raw, '');
 	await using handle = await open(raw, 'a');
 	const expansions: UserPromptExpansionHookInput[] = [];
@@ -104,7 +110,7 @@ export async function runSession({
 				...credentialEnvironment(credentials),
 				...HARNESS_SWITCHES,
 				CLAUDE_CONFIG_DIR: config,
-				CLAUDE_CODE_PROJECT_DIR_NAME: project,
+				CLAUDE_CODE_PROJECT_DIR_NAME: PROJECT,
 				HOME: home,
 				USERPROFILE: home,
 			},
@@ -146,11 +152,9 @@ export async function runSession({
 	return { messages, expansions, init, result } satisfies SessionResult;
 }
 
-export interface SessionResult {
-	readonly messages: readonly SDKMessage[];
-	readonly expansions: readonly UserPromptExpansionHookInput[];
-	readonly init: SDKSystemMessage | undefined;
-	readonly result: SDKResultMessage | undefined;
+/** `CLAUDE_CONFIG_DIR` of a session: `.claude/` in its home, as on the machine of a user. */
+export function configOf(home: string) {
+	return join(home, '.claude');
 }
 
 /** The hook answers nothing, so that the hooks of the plugin decide as they would without it. */
@@ -165,32 +169,6 @@ async function recordExpansion(
 	}
 
 	return {};
-}
-
-export function describeSession({ init, result }: Pick<SessionResult, 'init' | 'result'>) {
-	const description: Writable<HarnessDescription> = { errors: errorsOf(result) };
-
-	if (typeof init !== 'undefined') {
-		description.model = init.model;
-		description.apiKeySource = init.apiKeySource;
-		description.claudeCodeVersion = init.claude_code_version;
-		description.permissionMode = init.permissionMode;
-		description.skills = init.skills;
-	}
-
-	if (typeof result !== 'undefined') {
-		description.outcome = result.subtype;
-		description.turns = result.num_turns;
-		description.durationMs = result.duration_ms;
-	}
-
-	return description;
-}
-
-function errorsOf(result: SDKResultMessage | undefined) {
-	if (typeof result === 'undefined') return ['The session ended without a result.'];
-	if (result.subtype === 'success') return result.is_error ? [result.result] : [];
-	return result.errors;
 }
 
 /** The cost and the tokens of the result, which also cover what a resumed transcript carried. */
@@ -220,4 +198,37 @@ export function rateLimitOf({ rateLimitType, resetsAt }: SDKRateLimitInfo) {
 	}
 
 	return limit;
+}
+
+export interface SessionResult {
+	readonly messages: readonly SDKMessage[];
+	readonly expansions: readonly UserPromptExpansionHookInput[];
+	readonly init: SDKSystemMessage | undefined;
+	readonly result: SDKResultMessage | undefined;
+}
+
+export function describeSession({ init, result }: Pick<SessionResult, 'init' | 'result'>) {
+	const description: Writable<HarnessDescription> = { errors: errorsOf(result) };
+
+	if (typeof init !== 'undefined') {
+		description.model = init.model;
+		description.apiKeySource = init.apiKeySource;
+		description.claudeCodeVersion = init.claude_code_version;
+		description.permissionMode = init.permissionMode;
+		description.skills = init.skills;
+	}
+
+	if (typeof result !== 'undefined') {
+		description.outcome = result.subtype;
+		description.turns = result.num_turns;
+		description.durationMs = result.duration_ms;
+	}
+
+	return description;
+}
+
+function errorsOf(result: SDKResultMessage | undefined) {
+	if (typeof result === 'undefined') return ['The session ended without a result.'];
+	if (result.subtype === 'success') return result.is_error ? [result.result] : [];
+	return result.errors;
 }

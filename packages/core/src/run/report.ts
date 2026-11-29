@@ -180,8 +180,8 @@ export function buildReport({
 }
 
 /** The ID keeps two invocations that start in the same second apart, and the mode lets `asc pin` skip `lite` reports unread. */
-export async function writeReport(root: string, report: Report) {
-	const directory = reportsDirectory(root);
+export async function writeReport(root: string, harness: string, report: Report) {
+	const directory = join(reportsDirectory(root), harness);
 	await mkdir(directory, { recursive: true });
 
 	// Windows forbids `:` in file names.

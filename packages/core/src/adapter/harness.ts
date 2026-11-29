@@ -12,16 +12,19 @@ import type { ToolServer } from './tools.ts';
 export interface HarnessHost {
 	/** The environment of the host, from which the harness takes its credentials and nothing else. */
 	readonly env: Readonly<Record<string, string | undefined>>;
-	/** `CLAUDE_CONFIG_DIR` and the like: a temporary directory for the state of the harness, which every session shares. */
-	readonly config: string;
-	/** A temporary directory next to `config` for the home of every session, so that `~` never reaches the profile of the user. */
-	readonly home: string;
 	/** After a rejection, no session of the invocation can succeed. */
 	readonly onRateLimit: (limit: RateLimit) => void;
 }
 
 /** What every session of a harness takes. */
 interface SessionRun {
+	/**
+	 * `HOME` of the session: a directory that only this session uses, which the caller empties and
+	 * deletes. The harness keeps its state below it, as it does in the home of a user.
+	 */
+	readonly home: string;
+	/** The working directory, below `home`, which the caller prepares. */
+	readonly cwd: string;
 	/** The raw log, which the harness writes as the session runs, so that a crash still leaves it. */
 	readonly raw: string;
 	readonly signal: AbortSignal;
@@ -33,12 +36,8 @@ interface SessionRun {
 }
 
 export interface AgentRun extends SessionRun {
-	/** Unique to the session, so that the files of two sessions never collide. */
-	readonly id: string;
 	readonly prompt: string;
 	readonly settings: SessionSettings;
-	/** The working directory, which the caller prepares and deletes. */
-	readonly cwd: string;
 	/** The plugins under test; none in the baseline arm. */
 	readonly plugins: readonly PluginRoot[];
 	readonly servers: readonly ToolServer[];
@@ -69,8 +68,6 @@ export interface JudgeRun extends SessionRun {
 	/** The verdict that the session must return. */
 	readonly output: StandardJSONSchemaV1;
 	readonly settings: RunSettings;
-	/** A copy of the evidence, which the session can only read. */
-	readonly cwd: string;
 }
 
 export interface JudgeOutput {
@@ -90,9 +87,9 @@ export interface JudgeOutcome {
 	readonly result: JudgeOutput | JudgeFailure;
 }
 
+/** The session that continues a recording. */
 export interface ResumeTarget {
-	/** The `id` of the session that continues the recording. */
-	readonly id: string;
+	readonly home: string;
 	readonly cwd: string;
 	readonly plugins: readonly PluginRoot[];
 }
@@ -111,6 +108,8 @@ export interface HarnessSessions {
 
 /** Runs the sessions, such as `CLAUDE` from `@ascendo/claude`, with the tool servers in this process. */
 export interface Harness {
+	/** Names the directories of the harness below `.ascendo/` and below the directory of the invocation, such as `claude`. */
+	readonly id: string;
 	/** The version that pins what the harness does, which every session key covers. */
 	readonly version: () => Promise<string>;
 	/** Throws when the host lacks the credentials of the harness. */

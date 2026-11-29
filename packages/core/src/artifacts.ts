@@ -1,10 +1,10 @@
 /**
- * Splits `.ascendo/` by lifecycle. `store/` holds the paid
- * evidence that another machine can reuse, so that a team can commit it: the files that Ascendo
- * writes itself name no path of this machine. `local/` holds everything that is cheap to rebuild or
- * names this machine, and is never committed. `pin.json` is the deliberate reference, which only
- * `asc pin` writes and a team commits. A new file goes to `store/` only when another checkout can
- * reuse it and rebuilding it costs money.
+ * Splits `.ascendo/` by lifecycle, with one directory for each harness below each lifecycle.
+ * `store/` holds the paid evidence that another machine can reuse, so that a team can commit it:
+ * the files that Ascendo writes itself name no path of this machine. `local/` holds everything that
+ * is cheap to rebuild or names this machine, and is never committed. `pins/` holds the deliberate
+ * reference of each harness, which only `asc pin` writes and a team commits. A new file goes to
+ * `store/` only when another checkout can reuse it and rebuilding it costs money.
  */
 
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -31,22 +31,22 @@ export async function prepareArtifacts(root: string) {
 	await writeFile(join(directory, '.gitignore'), LOCAL_IGNORE);
 }
 
-/** The deliberate reference of the suite, which a team commits; only `asc pin` writes it. */
-export function pinFile(root: string) {
-	return join(artifactsDirectory(root), 'pin.json');
+/** The deliberate reference of one harness, which a team commits; only `asc pin` writes it. */
+export function pinFile(root: string, harness: string) {
+	return join(artifactsDirectory(root), 'pins', `${harness}.json`);
 }
 
-/** The raw session logs of this machine, which `Store` lays out at the path of each entry below `store/`. */
-export function logsDirectory(root: string) {
-	return join(localDirectory(root), 'logs');
+/** The raw session logs of one harness, which `Store` lays out at the path of each entry below its store. */
+export function logsDirectory(root: string, harness: string) {
+	return join(localDirectory(root), 'logs', harness);
 }
 
-/** The turn recordings and the finished attempts, which later invocations reuse and a team can commit. */
-export function storeDirectory(root: string) {
-	return join(artifactsDirectory(root), 'store');
+/** The turn recordings and the finished attempts of one harness, which later invocations reuse and a team can commit. */
+export function storeDirectory(root: string, harness: string) {
+	return join(artifactsDirectory(root), 'store', harness);
 }
 
-/** One suite report for each invocation. */
+/** The suite reports, in one directory for each harness. */
 export function reportsDirectory(root: string) {
 	return join(localDirectory(root), 'reports');
 }

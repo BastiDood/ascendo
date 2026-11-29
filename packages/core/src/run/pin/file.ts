@@ -1,4 +1,5 @@
-import { readFile } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
+import { dirname } from 'node:path';
 
 import { z } from 'zod';
 
@@ -61,9 +62,9 @@ export class InvalidPinError extends AscendoError {
 	}
 }
 
-/** Absent without a pin, which leaves the comparison out. */
-export async function readPin(root: string) {
-	const file = pinFile(root);
+/** Absent without a pin of `harness`, which leaves the comparison out. */
+export async function readPin(root: string, harness: string) {
+	const file = pinFile(root, harness);
 	const text = await ifExists(async () => await readFile(file, 'utf8'));
 	if (typeof text === 'undefined') return;
 
@@ -80,8 +81,9 @@ export async function readPin(root: string) {
 	throw new InvalidPinError(file, 'It does not match the pin format.', { cause: error });
 }
 
-export async function writePin(root: string, pin: Pin) {
-	const file = pinFile(root);
+export async function writePin(root: string, harness: string, pin: Pin) {
+	const file = pinFile(root, harness);
+	await mkdir(dirname(file), { recursive: true });
 	await writeJson(file, pin);
 	return file;
 }

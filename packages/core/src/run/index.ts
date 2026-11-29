@@ -1,4 +1,3 @@
-import { mkdir } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 
 import { listTools } from './agent/index.ts';
@@ -6,6 +5,7 @@ import { runAttempt } from './attempt.ts';
 import { createTemplate } from './database.ts';
 import { digestPaths, digestWithImports, ImportRecorder } from './digest/index.ts';
 import { discoverSuite, type Case } from './discover/index.ts';
+import { Homes } from './homes.ts';
 import type { Invocation } from './invocation.ts';
 import { Ledger } from './ledger.ts';
 import { Memo } from './memo.ts';
@@ -21,7 +21,6 @@ import { RateLimitedError, stopOf } from './stop.ts';
 import { Store } from './store.ts';
 import { TemporaryDirectory } from './temporary.ts';
 import { recordTurn } from './turn.ts';
-import { Workspaces } from './workspaces.ts';
 
 export interface RunOptions {
 	/** Project directory; the store and the local output go to `<root>/.ascendo/`. */
@@ -71,19 +70,16 @@ export async function runSuite({
 	]);
 	const startedAt = Temporal.Now.instant().toString({ smallestUnit: 'second' });
 
-	// One directory of the invocation holds the state of the harness, the home of every session, and
-	// every working directory.
-	await using scratch = await TemporaryDirectory.create('ascendo-');
-	const config = join(scratch.path, 'config');
-	const home = join(scratch.path, 'home');
-	await Promise.all([mkdir(config), mkdir(home)]);
+	// One directory of the invocation holds the home of every session, below the directory of its
+	// harness.
+	await using directory = await TemporaryDirectory.create('ascendo-');
+	const { id: harnessId } = suiteConfig.harness;
+	const homes = join(directory.path, harnessId);
 	// A rate limit or a failure in user code stops every other session of the invocation.
 	const stop = new AbortController();
 	const halt = AbortSignal.any([signal, stop.signal]);
 	const sessions = suiteConfig.harness.start({
 		env,
-		config,
-		home,
 		onRateLimit(limit) {
 			stop.abort(new RateLimitedError(limit));
 		},
@@ -95,17 +91,12 @@ export async function runSuite({
 		settings,
 		plugins: new Map(plugins.map(plugin => [plugin.name, plugin])),
 		force,
-		sandbox: {
-			sessions,
-			config,
-			home,
-			ledger: new Ledger(),
-		},
+		sandbox: { sessions, ledger: new Ledger() },
 		database: suiteConfig.database,
-		store: new Store(root),
+		store: new Store(root, harnessId),
 		scheduler: new Scheduler(settings.concurrency, halt),
-		workspaces: new Workspaces(join(scratch.path, 'work')),
-		judging: join(scratch.path, 'judging'),
+		homes: new Homes(join(homes, 'agents')),
+		judges: join(homes, 'judges'),
 		signal: halt,
 		digests: { harness, plugins: new Map(pluginDigests), servers },
 		templates: new Memo(async server => await createTemplate(server, suiteConfig.database)),
@@ -121,7 +112,7 @@ export async function runSuite({
 	};
 
 	// Before any session, so that a broken pin costs nothing.
-	const pinContext = await pinContextOf(invocation, cases);
+	const pinContext = await pinContextOf(invocation, harnessId, cases);
 
 	const plan = planOf(mode);
 	const attempts = planJobs({ cases, ...plan });
@@ -147,14 +138,14 @@ export async function runSuite({
 		cost: invocation.sandbox.ledger.totals,
 		...pinContext,
 	});
-	const file = await writeReport(root, report);
+	const file = await writeReport(root, harnessId, report);
 	if (plan.prunes && typeof stopped === 'undefined') await invocation.store.prune();
 
 	return { file, report };
 }
 
 /** What the invocation compares with the pin. The definitions read the same memoized digests as the session keys. */
-async function pinContextOf(invocation: Invocation, cases: readonly Case[]) {
+async function pinContextOf(invocation: Invocation, harness: string, cases: readonly Case[]) {
 	const { root, digests, settings } = invocation;
 	const [definitions, pinned] = await Promise.all([
 		Promise.all(
@@ -163,7 +154,7 @@ async function pinContextOf(invocation: Invocation, cases: readonly Case[]) {
 					[evalCase.id, await caseDefinition(invocation, evalCase)] as const,
 			),
 		),
-		readPin(root),
+		readPin(root, harness),
 	]);
 	const inputs = {
 		harness: digests.harness,

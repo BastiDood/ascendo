@@ -22,10 +22,6 @@ export interface OpenServer {
 export interface Sandbox {
 	/** The harness of the suite, started once for the invocation. */
 	readonly sessions: HarnessSessions;
-	/** The configuration directory of the harness, which the stored files name. */
-	readonly config: string;
-	/** The home of every session, which the stored files name. */
-	readonly home: string;
 	readonly ledger: Ledger;
 }
 
@@ -98,4 +94,4 @@ export async function runAgent({
 export type AgentResult = Awaited<ReturnType<typeof runAgent>>;
 
 export { listTools, type ToolListing } from '#run/servers/server.ts';
-export { prepareWorkspace } from './workspace.ts';
+export { prepareHome } from './workspace.ts';

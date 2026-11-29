@@ -1,4 +1,4 @@
-import { cp } from 'node:fs/promises';
+import { cp, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { z } from 'zod';
@@ -7,6 +7,7 @@ import type { RunSettings } from '#contract/config.ts';
 import { AscendoError } from '#errors.ts';
 import type { Sandbox } from '#run/agent/index.ts';
 import type { JudgeFrontMatter } from '#run/discover/index.ts';
+import type { SessionPaths } from '#run/homes.ts';
 import { describeSession, type SessionDescription } from '#run/session.ts';
 import { settleAll } from '#run/settle.ts';
 import { TemporaryDirectory } from '#run/temporary.ts';
@@ -58,27 +59,27 @@ export interface Evidence {
 }
 
 /**
- * Judges only read, so every judge of a run shares one copy. The first vote that gets a slot makes
- * it, so that no copy waits on the disk while its votes wait for a slot. The copy keeps a judge from
- * changing the stored attempt even outside its tools.
+ * Judges only read, so every judge of a run shares one home with one copy in its working
+ * directory. The first vote that gets a slot makes it, so that no copy waits on the disk while its
+ * votes wait for a slot. The copy keeps a judge from changing the stored attempt even outside its
+ * tools.
  */
 export class SharedEvidence implements AsyncDisposable {
 	readonly #evidence: Evidence;
+	readonly #target: SessionPaths;
 	#pending: Promise<TemporaryDirectory> | undefined;
 	#directory: TemporaryDirectory | undefined;
 
-	readonly #target: string;
-
-	/** `target` is a directory below the directory of the invocation, so that no copy lands elsewhere. */
-	constructor(evidence: Evidence, target: string) {
+	/** `target` is a home below the directory of the invocation, so that no copy lands elsewhere. */
+	constructor(evidence: Evidence, target: SessionPaths) {
 		this.#evidence = evidence;
 		this.#target = target;
 	}
 
-	async path() {
+	async paths() {
 		this.#pending ??= this.#copy();
-		const { path } = await this.#pending;
-		return path;
+		await this.#pending;
+		return this.#target;
 	}
 
 	async [Symbol.asyncDispose]() {
@@ -89,11 +90,13 @@ export class SharedEvidence implements AsyncDisposable {
 
 	async #copy() {
 		const { transcript, workspace } = this.#evidence;
+		const { home, cwd } = this.#target;
 		await using guard = new AsyncDisposableStack();
-		const directory = guard.use(await TemporaryDirectory.at(this.#target));
+		const directory = guard.use(await TemporaryDirectory.at(home));
+		await mkdir(cwd);
 		await Promise.all([
-			cp(transcript, join(directory.path, 'transcript.jsonl')),
-			cp(workspace, join(directory.path, 'workspace'), { recursive: true }),
+			cp(transcript, join(cwd, 'transcript.jsonl')),
+			cp(workspace, join(cwd, 'workspace'), { recursive: true }),
 		]);
 
 		guard.move();
@@ -147,7 +150,7 @@ async function castInSlot(
 				vote: { judge: judgeId, vote },
 				rubric,
 				settings,
-				cwd: await context.evidence.path(),
+				paths: await context.evidence.paths(),
 				raw: join(logs, `${vote}.jsonl`),
 			}),
 	);
@@ -160,13 +163,13 @@ export function resolveJudge(
 	return { settings: { ...judge, ...model }, votes };
 }
 
-async function castVote({ vote, rubric, settings, cwd, raw, sandbox, signal }: BallotOptions) {
+async function castVote({ vote, rubric, settings, paths, raw, sandbox, signal }: BallotOptions) {
 	const { session, totals, result } = await sandbox.sessions.judge({
 		prompt: `<grading_criteria>\n${rubric}\n</grading_criteria>`,
 		instructions: SYSTEM_PROMPT,
 		output: Verdict,
 		settings,
-		cwd,
+		...paths,
 		raw,
 		signal,
 		// Every vote that ends with a result costs, also one whose verdict is invalid.
@@ -204,6 +207,6 @@ interface BallotOptions extends Omit<JudgeContext, 'evidence' | 'slot'> {
 	readonly vote: Vote;
 	readonly rubric: string;
 	readonly settings: RunSettings;
-	readonly cwd: string;
+	readonly paths: SessionPaths;
 	readonly raw: string;
 }

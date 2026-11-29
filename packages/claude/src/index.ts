@@ -14,14 +14,14 @@ const Manifest = z.object({ version: z.string() });
 
 /** Claude Code through the Claude Agent SDK, with the fake servers in this process. */
 export const CLAUDE = {
+	id: 'claude',
 	version,
-	start({ env, config, home, onRateLimit }) {
-		const sandbox = { credentials: credentialsFrom(env), config, home, onRateLimit };
+	start({ env, onRateLimit }) {
+		const sandbox = { credentials: credentialsFrom(env), onRateLimit };
 		return {
 			agent: async run => await runAgent(sandbox, run),
 			judge: async run => await runJudge(sandbox, run),
-			resume: async (recording, target) =>
-				await resumeRecording({ config, home }, recording, target),
+			resume: resumeRecording,
 			spell,
 		};
 	},

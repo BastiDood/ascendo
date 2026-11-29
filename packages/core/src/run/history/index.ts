@@ -91,20 +91,18 @@ export type Spell = (path: string) => Aliases;
 
 interface LocationPaths {
 	readonly cwd: string;
-	readonly config: string;
 	readonly home: string;
 	readonly session?: string;
 }
 
 /** The locations with the aliases that `spell` gives each one. */
 export function locationsOf(
-	{ cwd, config, home, session }: LocationPaths,
+	{ cwd, home, session }: LocationPaths,
 	plugins: readonly PluginRoot[],
 	spell: Spell,
 ) {
 	const locations: Writable<Locations> = {
 		cwd: locate(cwd, spell),
-		config: locate(config, spell),
 		home: locate(home, spell),
 		plugins: Object.fromEntries(plugins.map(({ name, root }) => [name, locate(root, spell)])),
 	};

@@ -129,7 +129,12 @@ export type JudgeFrontMatter = z.infer<typeof JudgeFrontMatter>;
 // An adapter is a plain object of functions, which `z.custom` keeps as it is.
 const AdapterFunction = z.custom(value => typeof value === 'function', 'Expected a function.');
 
-const HarnessShape = z.looseObject({ version: AdapterFunction, start: AdapterFunction });
+/** The ID names directories, so it must be a plain name on every file system. */
+const HarnessShape = z.looseObject({
+	id: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/v),
+	version: AdapterFunction,
+	start: AdapterFunction,
+});
 
 const DatabaseShape = z.looseObject({
 	ddl: AdapterFunction,

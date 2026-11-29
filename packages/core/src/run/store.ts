@@ -109,9 +109,9 @@ export class Store {
 	readonly #turns: string;
 	readonly #kept = new Set<string>();
 
-	constructor(root: string) {
-		this.#store = storeDirectory(root);
-		this.#logs = logsDirectory(root);
+	constructor(root: string, harness: string) {
+		this.#store = storeDirectory(root, harness);
+		this.#logs = logsDirectory(root, harness);
 		this.#sessions = join(this.#store, 'sessions');
 		this.#turns = join(this.#store, 'turns');
 	}
@@ -122,7 +122,7 @@ export class Store {
 	}
 
 	/**
-	 * The raw log of a recording or an attempt, at the path of its entry below `local/logs/`. The
+	 * The raw log of a recording or an attempt, at the path of its entry below `local/logs/<harness>/`. The
 	 * session writes it as it runs, outside the staging directory, so that a session that crashes
 	 * still leaves its messages.
 	 */
@@ -130,7 +130,7 @@ export class Store {
 		return join(this.logsOf(entry), 'raw.jsonl');
 	}
 
-	/** The directory of the raw logs of an entry, at its path below `local/logs/`. */
+	/** The directory of the raw logs of an entry, at its path below `local/logs/<harness>/`. */
 	logsOf(entry: string) {
 		return join(this.#logs, relative(this.#store, entry));
 	}
