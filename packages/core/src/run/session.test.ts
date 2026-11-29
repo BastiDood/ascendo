@@ -2,13 +2,6 @@ import { describe, expect, test } from 'vitest';
 
 import { ownTotals } from './session.ts';
 
-const tokens = (input: number, read: number) => ({
-	inputTokens: input,
-	outputTokens: 4,
-	cacheReadInputTokens: read,
-	cacheCreationInputTokens: 0,
-});
-
 describe(ownTotals, () => {
 	test('subtracts what the resumed transcript carried, and drops a model that only it used', () => {
 		expect.assertions(1);
@@ -32,3 +25,12 @@ describe(ownTotals, () => {
 		});
 	});
 });
+
+function tokens(input: number, read: number) {
+	return {
+		inputTokens: input,
+		outputTokens: 4,
+		cacheReadInputTokens: read,
+		cacheCreationInputTokens: 0,
+	};
+}
