@@ -210,13 +210,7 @@ export interface SessionResult {
 export function describeSession({ init, result }: Pick<SessionResult, 'init' | 'result'>) {
 	const description: Writable<HarnessDescription> = { errors: errorsOf(result) };
 
-	if (typeof init !== 'undefined') {
-		description.model = init.model;
-		description.apiKeySource = init.apiKeySource;
-		description.claudeCodeVersion = init.claude_code_version;
-		description.permissionMode = init.permissionMode;
-		description.skills = init.skills;
-	}
+	if (typeof init !== 'undefined') description.model = init.model;
 
 	if (typeof result !== 'undefined') {
 		description.outcome = result.subtype;

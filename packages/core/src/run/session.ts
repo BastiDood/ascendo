@@ -13,10 +13,6 @@ const TokenUsage = z.strictObject({
 // Plain strings, because a cached session outlives the harness version whose unions narrow them.
 export const SessionDescription = z.strictObject({
 	model: z.string().exactOptional(),
-	apiKeySource: z.string().exactOptional(),
-	claudeCodeVersion: z.string().exactOptional(),
-	permissionMode: z.string().exactOptional(),
-	skills: z.array(z.string()).exactOptional(),
 	outcome: z.string().exactOptional(),
 	turns: z.number().exactOptional(),
 	durationMs: z.number().exactOptional(),
