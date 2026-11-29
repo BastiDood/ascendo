@@ -38,6 +38,8 @@ const HIGHEST = 0.99;
 // A report starts in UTC, so its date does not depend on the time zone of the reader.
 const date = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' });
 
+const count = new Intl.NumberFormat('en-US');
+
 const GAP = '  ';
 const INDENT = '  ';
 
@@ -68,14 +70,15 @@ function scoredVerdict({ passed, score }: Pick<FinishedRun, 'passed' | 'score'>,
 	return `${outcome} ${formatRate(score)}`;
 }
 
-/** A section for each role, then the runs to check, then the comparison with the baseline, then the cost. */
+/** A section for each role, then the runs to check, then the comparison with the baseline, then the usage. */
 export function reportLines(report: Report, paint: Paint) {
 	const sections =
 		report.mode === 'lite' ? liteRoleSections(report, paint) : fullRoleSections(report, paint);
 	const checks = checkLines(report, paint);
 	if (checks.length > 0) sections.push(checks);
 	if (typeof report.pin !== 'undefined') sections.push(baselineLines(report.pin, paint));
-	sections.push([costLine(report.cost, paint)]);
+	const usage = usageLines(report, paint);
+	if (usage.length > 0) sections.push(usage);
 
 	// A blank line separates the sections.
 	const lines: string[] = [];
@@ -189,9 +192,11 @@ function checkLines({ cases, runs }: Report, paint: Paint) {
 
 				const key = outcomeKey(run, wanted);
 				const outcome = outcomes.get(key);
-				if (typeof outcome === 'undefined')
+				if (typeof outcome === 'undefined') {
 					outcomes.set(key, { run, attempts: [run.attempt] });
-				else outcome.attempts.push(run.attempt);
+				} else {
+					outcome.attempts.push(run.attempt);
+				}
 			}
 			return outcomes
 				.values()
@@ -382,11 +387,83 @@ function baselineRow(
 	];
 }
 
-/** The cost keeps four decimals, because tokens are billed per million. */
-function costLine({ agentUsd, judgeUsd, recordingUsd }: Report['cost'], paint: Paint) {
-	const total = agentUsd + judgeUsd + recordingUsd;
-	const parts = `(agent $${agentUsd.toFixed(4)}, judges $${judgeUsd.toFixed(4)}, recordings $${recordingUsd.toFixed(4)})`;
-	return `Cost $${total.toFixed(4)} ${paint('dim', parts)}`;
+type KindTotals = Report['cost']['agent'];
+
+/**
+ * The tokens of each kind of session that spent any, in one table for each harness that ran it. The
+ * judge votes can run on another harness than the agents and the recordings, and the tokens of two
+ * harnesses do not add up. Each harness therefore has its own total, when it has more than one row.
+ * An unknown cost stays blank. The cost keeps four decimals, because tokens are billed per million.
+ */
+function usageLines({ cost: { agent, judge, recording }, settings }: Report, paint: Paint) {
+	const kinds = [
+		{ label: 'Agents', harness: settings.run.harness, totals: agent },
+		{ label: 'Judges', harness: settings.judge.harness, totals: judge },
+		{ label: 'Recordings', harness: settings.run.harness, totals: recording },
+	].filter(({ totals }) => hasSpent(totals));
+	const facets = [...Map.groupBy(kinds, ({ harness }) => harness)].map(([harness, members]) => {
+		const rows = members.map(({ label, totals }) => usageRow(label, totals, false));
+		if (members.length > 1) {
+			rows.push(usageRow('Total', totalOf(members.map(({ totals }) => totals)), true));
+		}
+		const table = withoutEmptyColumns({
+			header: ['Sessions', 'Input', 'Cache Read', 'Cache Write', 'Output', 'Cost'],
+			numeric: [false, true, true, true, true, true],
+			rows,
+		});
+		return { harness, table };
+	});
+
+	const rendered = renderAligned(
+		facets.map(({ table }) => table),
+		6,
+		paint,
+	);
+	const lines: string[] = [];
+	for (const [index, { harness }] of facets.entries()) {
+		if (lines.length > 0) lines.push('');
+		lines.push(`${paint('bold', 'Usage')}${paint('dim', ` · ${harness}`)}`);
+		const table = rendered[index];
+		if (typeof table !== 'undefined') lines.push(...table);
+	}
+	return lines;
+}
+
+function usageRow(label: string, totals: KindTotals, bold: boolean) {
+	return [
+		label,
+		count.format(totals.inputTokens),
+		count.format(totals.cacheReadInputTokens),
+		count.format(totals.cacheCreationInputTokens),
+		count.format(totals.outputTokens),
+		costText(totals),
+	].map(text => (bold ? ({ text, format: 'bold' } satisfies Cell) : plain(text)));
+}
+
+function costText({ costUsd }: KindTotals) {
+	return typeof costUsd === 'undefined' ? '' : `$${costUsd.toFixed(4)}`;
+}
+
+function hasSpent({ costUsd, ...tokens }: KindTotals) {
+	return (costUsd ?? 0) > 0 || Object.values(tokens).some(value => value > 0);
+}
+
+/** A kind without a cost leaves the total cost unknown, so that the total never understates it. */
+function totalOf(kinds: readonly KindTotals[]) {
+	const tokens = {
+		inputTokens: sumOf(kinds.map(({ inputTokens }) => inputTokens)),
+		outputTokens: sumOf(kinds.map(({ outputTokens }) => outputTokens)),
+		cacheReadInputTokens: sumOf(kinds.map(({ cacheReadInputTokens }) => cacheReadInputTokens)),
+		cacheCreationInputTokens: sumOf(
+			kinds.map(({ cacheCreationInputTokens }) => cacheCreationInputTokens),
+		),
+	};
+	const costs = kinds.flatMap(({ costUsd }) => (typeof costUsd === 'undefined' ? [] : [costUsd]));
+	return costs.length === kinds.length ? { ...tokens, costUsd: sumOf(costs) } : tokens;
+}
+
+function sumOf(values: readonly number[]) {
+	return values.reduce((total, value) => total + value, 0);
 }
 
 /** A title, then the thresholds that decide the verdicts below it. */

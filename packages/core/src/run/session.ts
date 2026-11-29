@@ -9,6 +9,7 @@ const TokenUsage = z.strictObject({
 	cacheReadInputTokens: z.number(),
 	cacheCreationInputTokens: z.number(),
 });
+export type TokenUsage = z.infer<typeof TokenUsage>;
 
 // Plain strings, because a cached session outlives the harness version whose unions narrow them.
 export const SessionDescription = z.strictObject({
@@ -31,9 +32,9 @@ export function statusOf(errors: SessionDescription['errors']) {
 	return errors.length === 0 ? 'completed' : 'errored';
 }
 
-/** What a session reports in total: its cost and the tokens of each model. */
+/** What a session reports in total: the tokens of each model, and its cost when the harness prices it. */
 export const Totals = z.strictObject({
-	costUsd: z.number(),
+	costUsd: z.number().exactOptional(),
 	usage: z.record(z.string(), TokenUsage),
 });
 export type Totals = z.infer<typeof Totals>;
@@ -44,15 +45,15 @@ export function describeSession(
 	reported: Totals | undefined,
 	carried: Totals | undefined,
 ) {
-	if (typeof reported === 'undefined') return description;
-
-	const { costUsd, usage } = ownTotals(reported, carried);
-	return { ...description, costUsd, usage } satisfies SessionDescription;
+	return typeof reported === 'undefined'
+		? description
+		: ({ ...description, ...ownTotals(reported, carried) } satisfies SessionDescription);
 }
 
 /**
  * A resumed or forked session continues from the totals that its transcript saved, so that its own
- * spend is the difference. A model that only the transcript used drops out.
+ * spend is the difference. A model that only the transcript used drops out. The own cost is known
+ * only when both totals give one.
  */
 export function ownTotals(reported: Totals, carried: Totals | undefined) {
 	if (typeof carried === 'undefined') return reported;
@@ -70,8 +71,8 @@ export function ownTotals(reported: Totals, carried: Totals | undefined) {
 		};
 		return Object.values(spent).every(count => count === 0) ? [] : [[model, spent] as const];
 	});
-	return {
-		costUsd: reported.costUsd - carried.costUsd,
-		usage: Object.fromEntries(usage),
-	} satisfies Totals;
+	const own = Object.fromEntries(usage);
+	return typeof reported.costUsd === 'undefined' || typeof carried.costUsd === 'undefined'
+		? ({ usage: own } satisfies Totals)
+		: ({ costUsd: reported.costUsd - carried.costUsd, usage: own } satisfies Totals);
 }

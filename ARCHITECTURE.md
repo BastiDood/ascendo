@@ -829,7 +829,7 @@ A new file goes to `store/` only when a checkout on another machine can reuse it
   - every run with every grader score and rationale
   - the triggers that fired
   - what came from the cache
-  - the session details of the agent and of each judge vote (the model, the outcome, the turns, the duration, the errors, the cost, and the input, output, cache-read, and cache-creation tokens of each model: only what every harness reports)
+  - the session details of the agent and of each judge vote (the model, the outcome, the turns, the duration, the errors, the cost, and the input, output, cache-read, and cache-creation tokens of each model: only what every harness reports, and the cost only when the harness prices the session)
   - the settings of each model
   - the aggregates of each grader, each case, and the suite
 - Each case has its role, its flags, and its trigger counts. In `full`, each case also has its `baseline` aggregates and its `difference`.
@@ -841,8 +841,10 @@ A new file goes to `store/` only when a checkout on another machine can reuse it
   - the `changed` cases
   - the verdicts of the plugin arm against the pin
   - in `full`, the verdicts of the baseline arm against the pin
-- `cost` is what this invocation spent on agent sessions, judge votes, and turn recordings.
-  - Every session that ends with a result adds its own cost when it reports the result. This also applies to a session whose run a stop ends later, whose vote fails, or whose harness fails after the session ends.
+- `cost` is what this invocation spent on agent sessions, judge votes, and turn recordings. Each of the three kinds gives its input, output, cache-read, and cache-creation tokens.
+  - The judge votes count toward the report of the harness whose runs they grade. They run on the judge harness, which `settings.judge` names. The agent sessions and the recordings run on the harness of `settings.run`.
+  - A harness without a price for a model reports tokens and no dollars. Each kind therefore gives `costUsd` only when every session of that kind reported a cost. A partial sum would understate it.
+  - Every session that ends with a result adds its own tokens and cost when it reports the result. This also applies to a session whose run a stop ends later, whose vote fails, or whose harness fails after the session ends.
   - A session that continues a recorded turn counts only what it spent itself. The recording is thus not counted twice.
   - The session details give the same own cost and tokens.
 - Every counted case counts equally in the suite aggregates.

@@ -1,39 +1,76 @@
-import type { SessionKind } from './session.ts';
+import type { SessionKind, TokenUsage, Totals } from './session.ts';
+
+/** The tokens of every session of one kind, and their cost when every one of them reported a cost. */
+export interface KindTotals extends TokenUsage {
+	readonly costUsd?: number;
+}
 
 export interface CostTotals {
-	readonly agentUsd: number;
-	readonly judgeUsd: number;
-	readonly recordingUsd: number;
+	readonly agent: KindTotals;
+	readonly judge: KindTotals;
+	readonly recording: KindTotals;
 }
 
 /**
- * Every session adds its cost when it ends, so that a session whose run is stopped or reused later
- * still counts toward what this invocation spent.
+ * Every session adds its tokens and its cost when it ends, so that a session whose run is stopped or
+ * reused later still counts toward what this invocation spent.
  */
 export class Ledger {
-	#agent = 0;
-	#judge = 0;
-	#recording = 0;
+	readonly #agent = new Tally();
+	readonly #judge = new Tally();
+	readonly #recording = new Tally();
 
-	add(kind: SessionKind, costUsd: number) {
-		switch (kind) {
-			case 'agent':
-				this.#agent += costUsd;
-				break;
-			case 'judge':
-				this.#judge += costUsd;
-				break;
-			case 'recording':
-				this.#recording += costUsd;
-				break;
-		}
+	add(kind: SessionKind, totals: Totals) {
+		this.#tallyOf(kind).add(totals);
 	}
 
 	get totals() {
 		return {
-			agentUsd: this.#agent,
-			judgeUsd: this.#judge,
-			recordingUsd: this.#recording,
+			agent: this.#agent.totals,
+			judge: this.#judge.totals,
+			recording: this.#recording.totals,
 		} satisfies CostTotals;
+	}
+
+	#tallyOf(kind: SessionKind) {
+		switch (kind) {
+			case 'agent':
+				return this.#agent;
+			case 'judge':
+				return this.#judge;
+			case 'recording':
+				return this.#recording;
+		}
+	}
+}
+
+/** One session without a cost leaves the cost of its kind unknown, so that no total understates it. */
+class Tally {
+	#inputTokens = 0;
+	#outputTokens = 0;
+	#cacheReadInputTokens = 0;
+	#cacheCreationInputTokens = 0;
+	#costUsd = 0;
+	#priced = true;
+
+	add({ costUsd, usage }: Totals) {
+		for (const tokens of Object.values(usage)) {
+			this.#inputTokens += tokens.inputTokens;
+			this.#outputTokens += tokens.outputTokens;
+			this.#cacheReadInputTokens += tokens.cacheReadInputTokens;
+			this.#cacheCreationInputTokens += tokens.cacheCreationInputTokens;
+		}
+		if (typeof costUsd === 'undefined') this.#priced = false;
+		else this.#costUsd += costUsd;
+	}
+
+	get totals() {
+		const tokens = {
+			inputTokens: this.#inputTokens,
+			outputTokens: this.#outputTokens,
+			cacheReadInputTokens: this.#cacheReadInputTokens,
+			cacheCreationInputTokens: this.#cacheCreationInputTokens,
+		} satisfies TokenUsage;
+		return this.#priced ? { ...tokens, costUsd: this.#costUsd } : tokens;
 	}
 }

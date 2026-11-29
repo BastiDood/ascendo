@@ -172,8 +172,8 @@ async function castVote({ vote, rubric, overrides, paths, raw, sandbox, signal }
 		raw,
 		signal,
 		// Every vote that ends with a result costs, also one whose verdict is invalid.
-		onTotals({ costUsd }) {
-			sandbox.ledger.add('judge', costUsd);
+		onTotals(totals) {
+			sandbox.ledger.add('judge', totals);
 		},
 	});
 

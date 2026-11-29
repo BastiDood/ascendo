@@ -72,8 +72,7 @@ export async function runAgent({
 		record: kind === 'recording',
 		signal: AbortSignal.any([signal, toolFailure.signal]),
 		onTotals(totals) {
-			const { costUsd } = ownTotals(totals, carried);
-			ledger.add(kind, costUsd);
+			ledger.add(kind, ownTotals(totals, carried));
 		},
 	};
 	if (typeof resume !== 'undefined') session.continues = resume.recording;
