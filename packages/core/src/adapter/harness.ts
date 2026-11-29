@@ -105,14 +105,14 @@ interface HarnessBase {
 export interface ProcessHarness extends HarnessBase {
 	readonly reach: 'process';
 	/** Throws when the host lacks the credentials of the harness. */
-	readonly start: (host: HarnessHost) => HarnessSessions<ToolServer>;
+	readonly start: (host: HarnessHost) => Promise<HarnessSessions<ToolServer>>;
 }
 
 /** A harness that runs in another process, which reaches the tool servers that an `McpHost` serves. */
 export interface EndpointHarness extends HarnessBase {
 	readonly reach: 'endpoint';
 	/** Throws when the host lacks the credentials of the harness. */
-	readonly start: (host: HarnessHost) => HarnessSessions<HostedServer>;
+	readonly start: (host: HarnessHost) => Promise<HarnessSessions<HostedServer>>;
 }
 
 export type Harness = ProcessHarness | EndpointHarness;

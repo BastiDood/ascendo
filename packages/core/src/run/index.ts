@@ -1,4 +1,5 @@
-import { basename } from 'node:path';
+import { mkdir } from 'node:fs/promises';
+import { basename, join } from 'node:path';
 
 import { listTools } from './agent/index.ts';
 import { runAttempt } from './attempt.ts';
@@ -71,11 +72,20 @@ export async function runSuite({
 	]);
 	const startedAt = Temporal.Now.instant().toString({ smallestUnit: 'second' });
 
-	await using config = await TemporaryDirectory.create('ascendo-config-');
-	await using work = await TemporaryDirectory.create('ascendo-work-');
+	// One directory of the invocation holds the configuration of the harness and every working directory.
+	await using scratch = await TemporaryDirectory.create('ascendo-');
+	const config = join(scratch.path, 'config');
+	await mkdir(config);
 	// A rate limit or a failure in user code stops every other session of the invocation.
 	const stop = new AbortController();
 	const halt = AbortSignal.any([signal, stop.signal]);
+	const sessions = await startHarness(suiteConfig, {
+		env,
+		config,
+		onRateLimit(limit) {
+			stop.abort(new RateLimitedError(limit));
+		},
+	});
 
 	// The memo of the recordings calls back into the invocation that holds it.
 	const invocation: Invocation = {
@@ -84,20 +94,14 @@ export async function runSuite({
 		plugins: new Map(plugins.map(plugin => [plugin.name, plugin])),
 		force,
 		sandbox: {
-			harness: startHarness(suiteConfig, {
-				env,
-				config: config.path,
-				onRateLimit(limit) {
-					stop.abort(new RateLimitedError(limit));
-				},
-			}),
-			config: config.path,
+			harness: sessions,
+			config,
 			ledger: new Ledger(),
 		},
 		database: suiteConfig.database,
 		store: new Store(root),
 		scheduler: new Scheduler(settings.concurrency, halt),
-		workspaces: new Workspaces(work.path),
+		workspaces: new Workspaces(join(scratch.path, 'work')),
 		signal: halt,
 		digests: { harness, plugins: new Map(pluginDigests), servers },
 		templates: new Memo(async server => await createTemplate(server, suiteConfig.database)),

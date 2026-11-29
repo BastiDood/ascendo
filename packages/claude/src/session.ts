@@ -41,6 +41,8 @@ export interface Sandbox {
 	readonly credentials: Credentials;
 	/** `CLAUDE_CONFIG_DIR`: a temporary directory of the invocation. */
 	readonly config: string;
+	/** `HOME` and `USERPROFILE`: `home/` below `config`, so that `~` in a session never reaches the profile of the user. */
+	readonly home: string;
 	/** After a rejection, no session of the invocation can succeed. */
 	readonly onRateLimit: (limit: RateLimit) => void;
 }
@@ -65,7 +67,7 @@ export interface SessionOptions {
 export async function runSession({
 	prompt,
 	options,
-	sandbox: { credentials, config, onRateLimit },
+	sandbox: { credentials, config, home, onRateLimit },
 	persist,
 	project,
 	signal,
@@ -100,6 +102,8 @@ export async function runSession({
 				...HARNESS_SWITCHES,
 				CLAUDE_CONFIG_DIR: config,
 				CLAUDE_CODE_PROJECT_DIR_NAME: project,
+				HOME: home,
+				USERPROFILE: home,
 			},
 			settings: { autoMemoryEnabled: false, disableBundledSkills: true },
 			settingSources: [],

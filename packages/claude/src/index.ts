@@ -1,4 +1,5 @@
-import { readFile } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 
 import type { ProcessHarness } from '@ascendo/core/adapter';
 import { z } from 'zod';
@@ -15,8 +16,13 @@ const Manifest = z.object({ version: z.string() });
 export const CLAUDE = {
 	reach: 'process',
 	version,
-	start({ env, config, onRateLimit }) {
-		const sandbox = { credentials: credentialsFrom(env), config, onRateLimit };
+	async start({ env, config, onRateLimit }) {
+		const credentials = credentialsFrom(env);
+		// Every session of the invocation shares one home, which exists before the first one starts.
+		const home = join(config, 'home');
+		await mkdir(home);
+
+		const sandbox = { credentials, config, home, onRateLimit };
 		return {
 			agent: async run => await runAgent(sandbox, run),
 			judge: async run => await runJudge(sandbox, run),
