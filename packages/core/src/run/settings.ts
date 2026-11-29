@@ -20,10 +20,7 @@ export interface Settings {
 	readonly judge: HarnessSettings;
 }
 
-export function resolveSettings({
-	harness,
-	concurrency,
-}: Pick<ConfigExport, 'harness' | 'concurrency'>) {
+export function resolveSettings(harness: Harness, concurrency: number) {
 	return {
 		concurrency,
 		run: settingsOf(harness),
@@ -33,6 +30,11 @@ export function resolveSettings({
 
 function settingsOf({ id, settings }: Harness) {
 	return { harness: id, settings } satisfies HarnessSettings;
+}
+
+/** The harnesses of the suite, in the order that `+config.ts` lists them. */
+export function harnessesOf({ harness }: Pick<ConfigExport, 'harness'>) {
+	return 'start' in harness ? [harness] : harness;
 }
 
 /** A harness without `judge` judges its own runs. */

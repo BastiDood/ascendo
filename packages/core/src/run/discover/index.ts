@@ -13,7 +13,7 @@ import type { Trigger } from '#contract/grade.ts';
 import { AscendoError } from '#errors.ts';
 import { toPosix } from '#posix.ts';
 import type { Role } from '#run/role.ts';
-import { judgeOf } from '#run/settings.ts';
+import { harnessesOf } from '#run/settings.ts';
 import { assertSuiteDirectory } from '#suite/directory.ts';
 import { groupServerFiles, type ServerFiles } from '#suite/servers.ts';
 
@@ -27,6 +27,7 @@ import {
 	type ConversationFiles,
 	type TurnLink,
 } from './conversations.ts';
+import { checkHarnessIds, checkHarnessSet, judgesOf } from './harnesses.ts';
 import {
 	ConfigModule,
 	GraderModule,
@@ -137,6 +138,8 @@ export interface Case {
 	readonly continues?: Turn;
 	/** The plugins that the plugin arm loads, sorted; a continued case loads the plugins of its turn. */
 	readonly plugins: readonly string[];
+	/** The IDs of the harnesses that run the case; absent when every harness runs it. */
+	readonly harness?: readonly string[];
 }
 
 /** Every reference of the suite is resolved here, so that nothing downstream looks a name up. */
@@ -150,21 +153,30 @@ export async function discoverSuite(suite: string, plugins: readonly DeclaringPl
 		importModule(suite, '+config.ts', ConfigModule),
 	]);
 
+	const harnesses = harnessesOf(config);
+	checkHarnessIds(harnesses);
+	const judges = judgesOf(harnesses);
+
 	const [servers, cases, conversations] = await Promise.all([
 		Promise.all(
 			groupServerFiles(serverPaths).map(async files => await loadServer(suite, files)),
 		),
 		Promise.all(
 			groupCaseFiles(casePaths).map(
-				async files => await loadCase(suite, files, config.harness),
+				async files => await loadCase(suite, files, harnesses, judges),
 			),
 		),
 		Promise.all(
 			groupConversationFiles(conversationPaths).map(
-				async files => await loadConversation(suite, files, config.harness),
+				async files => await loadConversation(suite, files, harnesses),
 			),
 		),
 	]);
+
+	const ids = new Set(harnesses.map(({ id }) => id));
+	for (const { id, harness } of cases) {
+		if (typeof harness !== 'undefined') checkHarnessSet(`Case ${id}`, harness, ids);
+	}
 
 	const names = plugins.map(({ name }) => name);
 	const known = new Set(names);
@@ -234,10 +246,11 @@ async function loadSchema(suite: string, file: string | undefined) {
 async function loadCase(
 	suite: string,
 	{ id, prompt, world, workspace, graders, judges }: CaseFiles,
-	harness: Harness,
+	harnesses: readonly Harness[],
+	judgeHarnesses: readonly Harness[],
 ) {
 	const [loadedPrompt, loadedWorld, loadedGraders, loadedJudges] = await Promise.all([
-		loadMarkdown(suite, prompt, PromptFrontMatter, [harness]),
+		loadMarkdown(suite, prompt, PromptFrontMatter, harnesses),
 		loadWorld(suite, world),
 		Promise.all(
 			graders.map(async ({ id: grader, file }) => {
@@ -245,11 +258,11 @@ async function loadCase(
 				return { id: grader, grader: loaded };
 			}),
 		),
-		Promise.all(judges.map(async judge => await loadJudge(suite, judge, judgeOf(harness)))),
+		Promise.all(judges.map(async judge => await loadJudge(suite, judge, judgeHarnesses))),
 	]);
 
 	const {
-		frontMatter: { role, triggers, after, plugins },
+		frontMatter: { role, triggers, after, plugins, harness },
 		overrides,
 		body,
 	} = loadedPrompt;
@@ -265,6 +278,7 @@ async function loadCase(
 		triggers,
 		after,
 		plugins,
+		harness,
 		world: loadedWorld,
 		workspace: typeof workspace === 'undefined' ? workspace : join(suite, workspace),
 		graders: loadedGraders,
@@ -277,7 +291,7 @@ type LoadedCase = Awaited<ReturnType<typeof loadCase>>;
 async function loadConversation(
 	suite: string,
 	{ id, world, workspace, turns }: ConversationFiles,
-	harness: Harness,
+	harnesses: readonly Harness[],
 ) {
 	const [loadedWorld, loadedTurns] = await Promise.all([
 		loadWorld(suite, world),
@@ -287,7 +301,7 @@ async function loadConversation(
 					frontMatter: { after, plugins },
 					overrides,
 					body,
-				} = await loadMarkdown(suite, file, TurnFrontMatter, [harness]);
+				} = await loadMarkdown(suite, file, TurnFrontMatter, harnesses);
 				const loaded: Writable<LoadedTurn> = { id: turn, prompt: body, overrides };
 				if (typeof after !== 'undefined') loaded.after = after;
 				if (typeof plugins !== 'undefined') loaded.plugins = plugins;
@@ -364,38 +378,43 @@ function linkConversation(
 }
 
 function linkCase(
-	{ after, world, workspace, plugins, ...evalCase }: LoadedCase,
+	{ after, world, workspace, plugins, harness, ...evalCase }: LoadedCase,
 	servers: readonly Server[],
 	turns: ReadonlyMap<string, Turn>,
 	{ known, fallback, database }: Links,
 ) {
 	const owner = `Case ${evalCase.id}`;
-	if (typeof after !== 'undefined') {
-		if (typeof plugins !== 'undefined') throw new InheritedPluginsError(owner);
-
-		const continues = continuedTurn(owner, turns, after);
-		return {
+	if (typeof after === 'undefined') {
+		const set = pluginSetOf(owner, plugins, fallback, known);
+		const linked: Writable<Case> = {
 			...evalCase,
-			plugins: continues.plugins,
+			plugins: set,
 			world: resolveWorld(owner, world, servers, database),
-			continues,
-		} satisfies Case;
+		};
+		if (typeof workspace !== 'undefined') linked.workspace = workspace;
+		if (typeof harness !== 'undefined') linked.harness = harness;
+		return linked;
 	}
+	if (typeof plugins !== 'undefined') throw new InheritedPluginsError(owner);
 
-	const set = pluginSetOf(owner, plugins, fallback, known);
-	const linked: Writable<Case> = {
+	const continues = continuedTurn(owner, turns, after);
+	const continued: Writable<Case> = {
 		...evalCase,
-		plugins: set,
+		plugins: continues.plugins,
 		world: resolveWorld(owner, world, servers, database),
+		continues,
 	};
-	if (typeof workspace !== 'undefined') linked.workspace = workspace;
-	return linked;
+	if (typeof harness !== 'undefined') continued.harness = harness;
+	return continued;
 }
 
-async function loadJudge(suite: string, { id, file }: GraderFile, judge: Harness) {
-	const { frontMatter, overrides, body } = await loadMarkdown(suite, file, JudgeFrontMatter, [
-		judge,
-	]);
+async function loadJudge(suite: string, { id, file }: GraderFile, judges: readonly Harness[]) {
+	const { frontMatter, overrides, body } = await loadMarkdown(
+		suite,
+		file,
+		JudgeFrontMatter,
+		judges,
+	);
 	return { id, frontMatter, overrides, rubric: body };
 }
 

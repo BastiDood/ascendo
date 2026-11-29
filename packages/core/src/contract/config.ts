@@ -3,8 +3,11 @@ import type { Harness } from '#adapter/harness.ts';
 
 /** The default export of `evals/+config.ts`. */
 export interface Config {
-	/** Runs the sessions with its own settings, such as `claude({ model })` from `@ascendo/claude`. */
-	readonly harness: Harness;
+	/**
+	 * Runs the sessions with its own settings, such as `claude({ model })` from `@ascendo/claude`.
+	 * Several harnesses run the suite side by side on one scheduler, each with its own reports.
+	 */
+	readonly harness: Harness | readonly Harness[];
 	/** The schema layer of the fake servers. Without one, `db` is a `DatabaseSync` and `+schema.ts` is an error. */
 	readonly database?: DatabaseAdapter;
 	/** The most sessions that run at the same time: agent sessions, judge votes, and turn recordings together. Defaults to 1. */

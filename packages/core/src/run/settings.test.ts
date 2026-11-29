@@ -8,7 +8,7 @@ describe('settings resolution', () => {
 	test('lets a harness without a judge judge its own runs', () => {
 		expect.assertions(1);
 
-		const settings = resolveSettings({ harness: HAIKU, concurrency: 1 });
+		const settings = resolveSettings(HAIKU, 1);
 
 		expect(settings).toStrictEqual({
 			concurrency: 1,
@@ -20,7 +20,7 @@ describe('settings resolution', () => {
 	test('gives the judge the settings of its own harness', () => {
 		expect.assertions(1);
 
-		const { judge } = resolveSettings({ harness: { ...HAIKU, judge: OPUS }, concurrency: 1 });
+		const { judge } = resolveSettings({ ...HAIKU, judge: OPUS }, 1);
 
 		expect(judge).toStrictEqual({ harness: 'stub', settings: { model: 'opus' } });
 	});

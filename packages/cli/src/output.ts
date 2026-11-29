@@ -29,10 +29,10 @@ const RUN_INDENT = '    ';
 const DETAIL_INDENT = '        ';
 
 /** One line per finished run; the details wait for the report, where no other run interleaves. */
-export function progressLine(run: RunRecord, { finished, total }: Progress) {
+export function progressLine(run: RunRecord, { finished, total, harness }: Progress) {
 	const { length: digits } = String(total);
 	const counter = `[${String(finished).padStart(digits)}/${total}]`;
-	return `${counter} ${run.case} ${run.arm} #${run.attempt}: ${progressVerdict(run)}`;
+	return `${counter} ${harness} ${run.case} ${run.arm} #${run.attempt}: ${progressVerdict(run)}`;
 }
 
 function progressVerdict(run: RunRecord) {

@@ -103,12 +103,27 @@ export default {
 } satisfies Config;
 ```
 
-- `harness` runs the sessions with its settings (see [Packages](#packages)). Core holds no setting of a model. Each harness defines its own settings and checks them. `claude()` takes `model`, `effort`, `thinking`, `maxTurns`, and `maxBudgetUsd`.
+- `harness` runs the sessions with its settings (see [Packages](#packages)). It is one harness or a list of them. Several harnesses run the suite side by side on one scheduler (see [Harnesses](#harnesses)). Core holds no setting of a model. Each harness defines its own settings and checks them. `claude()` takes `model`, `effort`, `thinking`, `maxTurns`, and `maxBudgetUsd`.
 - `judge` (optional, a field of the harness) is the harness whose sessions vote for the judges. It can be the same adapter with other settings or another adapter. Without it, the harness judges its own runs with its own settings.
 - `database` (optional) is the schema layer of the fake servers (see [Servers](#servers)).
 - `concurrency` (default 1) is the most sessions that run at the same time: agent sessions, judge votes, and turn recordings together.
 
 The YAML front matter of `+prompt.md` and of a turn can override the settings of the harness in a section named by the harness ID, such as `claude: { maxTurns: 20 }`. A judge `.md` front matter can override the settings of the judge harness the same way. Discovery takes each section out of the front matter and checks it with the `overrides` schema of its harness. A section that the schema rejects is an `InvalidOverridesError`. A section for a harness that the suite does not run is an unknown key, which the strict front matter rejects.
+
+## Harnesses
+
+`harness` in `+config.ts` lists one harness or several. Each harness runs every case that does not restrict itself with `harness` in its front matter. The harnesses run side by side on one scheduler. `concurrency` caps the sessions of every harness together.
+
+Each harness keeps its own:
+
+- settings, judge harness, and session homes below its directory in the directory of the invocation;
+- store, logs, report, and pin below `.ascendo/` (see [Results](#results));
+- ledger, so that each report gives the cost of its own harness;
+- stop for a rate limit (see [Stops](#stops)).
+
+The harnesses share the discovered suite, the template databases, the digests of the suite, and one report ID. `asc pin <id>` therefore pins the reports of every harness of one invocation together. Two harnesses of one suite need two IDs. `claude({ id })` sets the ID of a Claude harness. Two harnesses with one ID are a `DuplicateHarnessError`.
+
+The reports of two harnesses are not compared with each other. Each report compares its own arms and its own pin, because the harnesses detect triggers differently and can grade with different judges.
 
 ## Plugins
 
@@ -201,6 +216,7 @@ Rules for tools:
 - `plugins`: the plugins that the case loads together, which default to `plugins` of `+config.ts` (see [Plugins](#plugins)). A case that continues a turn loads the plugins of the turn.
 - `triggers`: the skills and agents of the plugins that the case expects to fire, as `<plugin>:<name>`.
 - `after`: a turn to continue, as `<conversation>/<turn>`.
+- `harness`: the IDs of the harnesses that run the case. Without it, every harness runs it. An ID that `+config.ts` does not list is an `UnknownHarnessError`. A case that only one harness can run names it, such as a prompt that starts with a slash command of `claude()`.
 
 The front matter is not part of the message.
 
@@ -395,7 +411,7 @@ An invocation whose plugin arm is `REGRESSED` against the pin in any role exits 
 
 The CLI commands are `asc run lite` and `asc run full` (see [Modes](#modes)). Each passes the current directory as the root, `./evals` (or `--suite <dir>`) as the suite, and the current directory (or `--marketplace <dir>`) as the plugin source. `--force` runs every session and records every turn again instead of reusing them. Ctrl+C stops the invocation.
 
-While runs finish, `asc run` prints one progress line for each run: a counter, the case, the arm, the attempt, and the outcome. At the end, it prints a block for each case, then a table, then in `full` the verdicts, then with a pin the arms against the pin, then the cost. The last line names the report by its short ID: "Report `3f2a9c1e` is in `<file>`."
+While runs finish, `asc run` prints one progress line for each run: a counter over the runs of every harness, the harness, the case, the arm, the attempt, and the outcome. At the end, it prints for each harness its ID, then a block for each case, then a table, then in `full` the verdicts, then with a pin the arms against the pin, then the cost. The last line of each harness names its report by the short ID: "Report `3f2a9c1e` of claude is in `<file>`."
 
 - A case block starts with the case ID and its flags. It gives the pass count of each arm. For an arm with a run that did not pass or that missed an expected trigger, it also gives each run with its failing graders, their rationales, and the triggers that did not fire. Runs with the same outcome share one line, such as `#1-3`.
 - The table gives the mean score of the plugin arm, how often the expected trigger that fired least fired, and the flags. In `full`, it also gives the mean score of the baseline arm and Δ, and the cases sort by Δ from the lowest. A case without Δ comes first.
@@ -404,7 +420,7 @@ While runs finish, `asc run` prints one progress line for each run: a counter, t
 
 ## Scheduling
 
-Every session takes a slot: an agent session, a judge vote, and a turn recording. At most `concurrency` sessions run at the same time (`p-queue`). The `.ts` graders take no slot. A job starts as soon as its dependencies finish and the two cache rules below let it. A turn waits for its parent turn, an attempt waits for the turn it continues, and a vote waits for the session of its attempt.
+Every session takes a slot: an agent session, a judge vote, and a turn recording. At most `concurrency` sessions of every harness together run at the same time, in one queue (`p-queue`). Each harness sees the queue through its own stop. A waiting session of a stopped harness throws when it gets a slot, so that it frees the slot without work. The `.ts` graders take no slot. A job starts as soon as its dependencies finish and the two cache rules below let it. A turn waits for its parent turn, an attempt waits for the turn it continues, and a vote waits for the session of its attempt.
 
 Two rules let later sessions read the prompt cache that an earlier one wrote. A request can read a cache entry only after an earlier request wrote it, so identical sessions that start together all miss:
 
@@ -451,10 +467,10 @@ Ascendo resumes by default. A turn recording is stored in `.ascendo/store/<harne
 A stop ends the invocation early, and the report is still written. The report lists each run as `completed`, `errored`, or `interrupted`, and its `stopped` field gives the reason. A run is `interrupted` when the stop ended its session or its grading. The verdicts of a stopped `full` report count only the runs that finished. A stop can drop single runs or whole cases, so a partial verdict can differ from the final one in either direction. It is not final. The next invocation reuses the finished runs from the store and completes the others, so a rerun adds the missing runs and draws no new sample of the finished ones.
 
 - `interrupt`: Ctrl+C. The CLI exits with 130.
-- `rate_limit`: a session received a `rate_limit_event` whose status is `rejected`. No session waits any longer, and the running sessions end. The report gives the limit and `resetsAt`. The CLI exits with 1. The next `asc run` repeats only what the stop cut off: the sessions that had not finished, and the grades of the sessions that had.
-- `error`: a failure in user code or in Ascendo. Every other session ends, and the report carries the error in `stopped.message`. The CLI prints the summary, the report path, and the error, and exits with 1.
+- `rate_limit`: a session received a `rate_limit_event` whose status is `rejected`. The stop ends only the sessions of that harness. No session of it waits any longer, and its running sessions end. The other harnesses run on. The report gives the limit and `resetsAt`. The CLI exits with 1. The next `asc run` repeats only what the stop cut off: the sessions that had not finished, and the grades of the sessions that had.
+- `error`: a failure in user code or in Ascendo. Every other session of every harness ends, and the report carries the error in `stopped.message`. The CLI prints the summary, the report path, and the error, and exits with 1.
 
-A run that fails its graders is a result, not a stop. `asc run` exits with 2 only when a complete invocation, in either mode, has a role of the plugin arm that is `REGRESSED` against the pin (see [Pin](#pin)). A stop keeps its own exit code. Otherwise, `asc run` exits with 0.
+A run that fails its graders is a result, not a stop. `asc run` exits with 2 only when a complete invocation, in either mode, has a role of the plugin arm of any harness that is `REGRESSED` against the pin of that harness (see [Pin](#pin)). A stop of any harness keeps its own exit code. An interrupt exits with 130 over every other code. Otherwise, `asc run` exits with 0.
 
 ## Results
 
@@ -531,6 +547,8 @@ The plugin source and the plugin sets have their own errors:
 The pin has two errors of its own:
 
 - `PinSourceError`: `asc pin` found no report to pin. The reason is `none`, `unknown`, `ambiguous`, `unreadable` (another version of Ascendo wrote the report, or it is not a valid report), `lite`, or `stopped`.
+- `DuplicateHarnessError`: two harnesses of `+config.ts` share an ID.
+- `UnknownHarnessError`: `harness` in the front matter of a case names a harness that `+config.ts` does not list.
 - `InvalidOverridesError`: the section of a harness in a front matter does not pass the `overrides` schema of that harness. The message names the file, the harness, and each issue.
 - `InvalidPinError`: `.ascendo/pins/<harness>.json` is not valid JSON or does not match the pin format. Both modes read the pin before any session, so a broken pin stops the invocation before it costs anything.
 

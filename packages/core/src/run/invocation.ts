@@ -7,7 +7,7 @@ import type { Homes } from './homes.ts';
 import type { Memo } from './memo.ts';
 import type { TurnJob } from './plan/index.ts';
 import type { Plugin } from './plugin/index.ts';
-import type { Scheduler } from './schedule.ts';
+import type { Slots } from './schedule.ts';
 import type { Settings } from './settings.ts';
 import type { Store } from './store.ts';
 
@@ -33,7 +33,8 @@ export interface Invocation {
 	/** The schema layer of the fake servers; without one, user code receives the SQLite databases. */
 	readonly database: DatabaseAdapter | undefined;
 	readonly store: Store;
-	readonly scheduler: Scheduler;
+	/** The slots of the one scheduler of the invocation, as this harness sees them. */
+	readonly scheduler: Slots;
 	/** The home of each session key, which its runs take turns in. */
 	readonly homes: Homes;
 	/** The directory of the homes of the judges of each attempt. */

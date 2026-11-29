@@ -86,7 +86,7 @@ function modeCommand(mode: Mode, desc: string) {
 		async handler(options) {
 			using interrupt = new Interrupt();
 
-			const { file, report } = await runSuite({
+			const reports = await runSuite({
 				...options,
 				env,
 				signal: interrupt.signal,
@@ -94,10 +94,15 @@ function modeCommand(mode: Mode, desc: string) {
 					stdout.write(`${progressLine(record, progress)}\n`);
 				},
 			});
-			stdout.write(`\n${reportLines(report).join('\n')}\n`);
-			stdout.write(`Report ${shortReportId(report.id)} is in ${file}.\n`);
-			reportStop(report);
-			reportRegression(report);
+			for (const { harness, file, report } of reports) {
+				stdout.write(`\n${harness}\n\n${reportLines(report).join('\n')}\n`);
+				stdout.write(`Report ${shortReportId(report.id)} of ${harness} is in ${file}.\n`);
+			}
+			// A stop keeps its own exit code, so that a regression decides only a complete invocation.
+			reportStops(reports.map(({ report }) => report));
+			if (typeof process.exitCode === 'undefined') {
+				for (const { report } of reports) reportRegression(report);
+			}
 		},
 	});
 }
@@ -157,26 +162,34 @@ function printError(event: BroCliEvent) {
 	return false;
 }
 
-/** A stopped invocation still wrote its report; the exit code says that it is incomplete. */
-function reportStop(report: Report) {
-	const { stopped } = report;
-	if (typeof stopped === 'undefined') return;
+/**
+ * A stopped invocation still wrote its reports; the exit code says that they are incomplete. An
+ * interrupt and a failure stop every harness, so each message prints once. A rate limit stops only
+ * the harness that it names.
+ */
+function reportStops(reports: readonly Report[]) {
+	const messages = new Set<string>();
+	for (const { stopped, settings } of reports) {
+		if (typeof stopped === 'undefined') continue;
 
+		messages.add(stopMessage(stopped, settings.run.harness));
+		if (stopped.reason === 'interrupt') process.exitCode = INTERRUPTED;
+		else process.exitCode ??= 1;
+	}
+	for (const message of messages) stderr.write(`${message}\n`);
+}
+
+function stopMessage(stopped: NonNullable<Report['stopped']>, harness: string) {
 	switch (stopped.reason) {
 		case 'interrupt':
-			stderr.write('Aborted.\n');
-			process.exitCode = INTERRUPTED;
-			return;
+			return 'Aborted.';
 		case 'rate_limit': {
 			const resets =
 				typeof stopped.resetsAt === 'undefined' ? '' : `; it resets at ${stopped.resetsAt}`;
-			stderr.write(`Stopped at the usage limit${resets}. Run again to finish the suite.\n`);
-			process.exitCode = 1;
-			return;
+			return `Stopped ${harness} at the usage limit${resets}. Run again to finish the suite.`;
 		}
 		case 'error':
-			stderr.write(`${stopped.message}\n`);
-			process.exitCode = 1;
+			return stopped.message;
 	}
 }
 

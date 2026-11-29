@@ -135,6 +135,9 @@ const TurnReference = z.string().regex(TURN_REFERENCE, 'Expected <conversation>/
 // Every case states what it measures, so that no verdict rests on a default.
 const CaseRole = z.enum(ROLES);
 
+// The harnesses that run a case, by their IDs; a case without them runs on every harness.
+const HarnessSet = z.array(z.string().min(1)).min(1);
+
 // The plugins that a session loads together, by the names of the plugin source.
 const PluginSet = z.array(z.string().min(1)).min(1);
 
@@ -144,6 +147,7 @@ export const PromptFrontMatter = z.strictObject({
 	// A case without triggers expects none.
 	triggers: z.array(Trigger).default([]),
 	after: TurnReference.exactOptional(),
+	harness: HarnessSet.exactOptional(),
 });
 
 export const TurnFrontMatter = z.strictObject({
@@ -210,7 +214,7 @@ function matches(shape: z.ZodType) {
 }
 
 const ConfigExport = z.strictObject({
-	harness: HarnessExport,
+	harness: z.union([HarnessExport, z.array(HarnessExport).min(1)]),
 	database: DatabaseExport.exactOptional(),
 	concurrency: Count.default(1),
 	plugins: PluginSet.exactOptional(),

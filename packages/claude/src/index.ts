@@ -13,6 +13,8 @@ import { spell } from './spellings.ts';
 const Manifest = z.object({ version: z.string() });
 
 export interface ClaudeOptions extends ClaudeSettings {
+	/** Names the directories, the reports, the pin, and the front matter section of this harness. Defaults to `claude`; two harnesses of one suite need two IDs. */
+	readonly id?: string;
 	/** The harness whose sessions vote for the judges; without one, this harness judges its own runs. */
 	readonly judge?: Harness;
 }
@@ -21,10 +23,10 @@ export interface ClaudeOptions extends ClaudeSettings {
  * Claude Code through the Claude Agent SDK, with the fake servers in this process. Every session
  * starts from `settings`, and the `claude:` section of a front matter overrides them.
  */
-export function claude({ judge, ...given }: ClaudeOptions) {
+export function claude({ id = 'claude', judge, ...given }: ClaudeOptions) {
 	const settings = Settings.parse(given);
 	const harness = {
-		id: 'claude',
+		id,
 		version,
 		settings,
 		overrides: Overrides,
