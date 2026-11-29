@@ -16,6 +16,8 @@ export interface Locations {
 	readonly cwd: Location;
 	/** The `CLAUDE_CONFIG_DIR` of the session. */
 	readonly config: Location;
+	/** The home of the session: `HOME` and `USERPROFILE`. */
+	readonly home: Location;
 	/** The directory of each loaded plugin, by name; the baseline arm loads none. */
 	readonly plugins: Readonly<Record<string, Location>>;
 	/**
@@ -62,10 +64,11 @@ function replaceAll(text: string, replacements: ReadonlyMap<string, string>) {
 }
 
 /** Each spelling of each location with its placeholder; each plugin has its own, by name. */
-function entriesOf({ cwd, config, plugins, session }: Locations) {
+function entriesOf({ cwd, config, home, plugins, session }: Locations) {
 	const named: [string, Location][] = [
 		['cwd', cwd],
 		['config', config],
+		['home', home],
 		...Object.entries(plugins).map(
 			([name, plugin]) => [`plugin:${name}`, plugin] satisfies [string, Location],
 		),

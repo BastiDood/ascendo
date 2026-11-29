@@ -8,6 +8,10 @@ const recorded = {
 		path: String.raw`C:\Temp\ascendo-config-xyz`,
 		aliases: { drive: '/c/Temp/ascendo-config-xyz' },
 	},
+	home: {
+		path: String.raw`C:\Temp\ascendo-home-xyz`,
+		aliases: { drive: '/c/Temp/ascendo-home-xyz' },
+	},
 	plugins: {
 		probe: { path: String.raw`X:\projects\plugin`, aliases: { drive: '/x/projects/plugin' } },
 	},
@@ -48,7 +52,7 @@ describe(scrub, () => {
 		expect.assertions(1);
 
 		const posix = { path: '/tmp/run', aliases: { drive: '/tmp/run' } };
-		const locations = { cwd: posix, config: posix, plugins: {} };
+		const locations = { cwd: posix, config: posix, home: posix, plugins: {} };
 
 		expect(scrub('"/tmp/run/a"', locations)).toBe('"{{ascendo:cwd}}/a"');
 	});
@@ -59,6 +63,7 @@ describe(scrub, () => {
 		const nested = {
 			cwd: { path: '/tmp/run', aliases: {} },
 			config: { path: '/tmp/run-config', aliases: {} },
+			home: { path: '/tmp/run-home', aliases: {} },
 			plugins: {},
 			session: 's',
 		};
@@ -83,6 +88,7 @@ describe(restore, () => {
 		const current = {
 			cwd: { path: '/home/ci/run', aliases: { drive: '/home/ci/run' } },
 			config: { path: '/home/ci/config', aliases: { drive: '/home/ci/config' } },
+			home: { path: '/home/ci/home', aliases: { drive: '/home/ci/home' } },
 			plugins: {},
 			session: 'new',
 		};

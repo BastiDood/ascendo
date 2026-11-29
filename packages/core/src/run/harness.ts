@@ -21,18 +21,18 @@ interface EndpointSessions {
 /** The harness of the suite, started once for the invocation. */
 export type StartedHarness = ProcessSessions | EndpointSessions;
 
-export async function startHarness(config: ConfigExport, host: HarnessHost) {
+export function startHarness(config: ConfigExport, host: HarnessHost) {
 	const { harness } = config;
 	switch (harness.reach) {
 		case 'process':
 			return {
 				reach: 'process',
-				sessions: await harness.start(host),
+				sessions: harness.start(host),
 			} satisfies ProcessSessions;
 		case 'endpoint': {
 			const started: Writable<EndpointSessions> = {
 				reach: 'endpoint',
-				sessions: await harness.start(host),
+				sessions: harness.start(host),
 			};
 			if ('mcp' in config && typeof config.mcp !== 'undefined') started.mcp = config.mcp;
 			return started;

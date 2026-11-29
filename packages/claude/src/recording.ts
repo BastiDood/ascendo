@@ -20,21 +20,28 @@ interface SessionFile {
 
 interface RecordingSource extends SessionFile {
 	readonly cwd: string;
+	readonly home: string;
 	readonly plugins: readonly PluginRoot[];
 }
 
 /** The session file without the locations of this machine, so that a recording is portable. */
-export async function readRecording({ cwd, plugins, ...file }: RecordingSource) {
+export async function readRecording({ cwd, home, plugins, ...file }: RecordingSource) {
 	const text = await readFile(pathOf(file), 'utf8');
 	return scrub(
 		text,
-		locationsOf({ cwd, config: file.config, session: file.session }, plugins, spell),
+		locationsOf({ cwd, config: file.config, home, session: file.session }, plugins, spell),
 	);
 }
 
 /** A new session ID for each restore, so that every run that resumes the recording forks its own session. */
+/** The directories of the invocation that a restored session names. */
+interface Directories {
+	readonly config: string;
+	readonly home: string;
+}
+
 export async function resumeRecording(
-	config: string,
+	{ config, home }: Directories,
 	recording: string,
 	{ id: project, cwd, plugins }: ResumeTarget,
 ) {
@@ -43,7 +50,7 @@ export async function resumeRecording(
 	await mkdir(join(config, 'projects', project), { recursive: true });
 	await writeFile(
 		file,
-		restore(recording, locationsOf({ cwd, config, session }, plugins, spell)),
+		restore(recording, locationsOf({ cwd, config, home, session }, plugins, spell)),
 	);
 
 	return session;

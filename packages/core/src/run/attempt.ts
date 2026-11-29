@@ -135,8 +135,11 @@ async function runAttemptSession(
 			cwd,
 			plugins: evalCase.plugins,
 		});
-		const { config, harness } = invocation.sandbox;
-		return await storeSession({ staging, config, spell: harness.sessions.spell }, launched);
+		const { config, home, harness } = invocation.sandbox;
+		return await storeSession(
+			{ staging, config, home, spell: harness.sessions.spell },
+			launched,
+		);
 	});
 }
 
@@ -144,11 +147,13 @@ interface SessionTarget {
 	readonly staging: string;
 	/** The `CLAUDE_CONFIG_DIR` of the session, which its logs name. */
 	readonly config: string;
+	/** The home of the session, which its logs name. */
+	readonly home: string;
 	readonly spell: Spell;
 }
 
 async function storeSession(
-	{ staging, config, spell }: SessionTarget,
+	{ staging, config, home, spell }: SessionTarget,
 	{ cwd, worlds, plugins, agent: { outcome, session, changes, calls } }: Launched,
 ) {
 	const stored = {
@@ -161,7 +166,7 @@ async function storeSession(
 		workspace: cwd,
 		worlds,
 		stored,
-		locations: locationsOf({ cwd, config }, plugins, spell),
+		locations: locationsOf({ cwd, config, home }, plugins, spell),
 		trace: {
 			skills: [...outcome.skills],
 			// Graders read the calls as JSON, the same as in a later invocation that reuses them.

@@ -9,13 +9,15 @@ interface Machine {
 	readonly temp: string;
 	readonly cwd: string;
 	readonly config: string;
+	readonly home: string;
 	readonly plugin: string;
 }
 
 const recorded = {
 	temp: TEMP,
-	cwd: `${TEMP}\\ascendo-work-a\\0fb5`,
-	config: `${TEMP}\\ascendo-config-b`,
+	cwd: `${TEMP}\\ascendo-a\\work\\0fb5`,
+	config: `${TEMP}\\ascendo-a\\config`,
+	home: `${TEMP}\\ascendo-a\\home`,
 	plugin: String.raw`X:\projects\plugin`,
 };
 
@@ -34,14 +36,16 @@ describe('a recording', () => {
 
 		const windows = {
 			temp: String.raw`D:\Temp`,
-			cwd: String.raw`D:\Temp\ascendo-work-c\9a1e`,
-			config: String.raw`D:\Temp\ascendo-config-d`,
+			cwd: String.raw`D:\Temp\ascendo-c\work\9a1e`,
+			config: String.raw`D:\Temp\ascendo-c\config`,
+			home: String.raw`D:\Temp\ascendo-c\home`,
 			plugin: String.raw`E:\checkout\plugin`,
 		};
 		const linux = {
 			temp: '/tmp',
-			cwd: '/tmp/ascendo-work-c/9a1e',
-			config: '/tmp/ascendo-config-d',
+			cwd: '/tmp/ascendo-c/work/9a1e',
+			config: '/tmp/ascendo-c/config',
+			home: '/tmp/ascendo-c/home',
 			plugin: '/home/ci/plugin',
 		};
 		const scrubbed = scrub(lineOf(recorded), locationsIn(recorded, 'recorded'));
@@ -52,8 +56,9 @@ describe('a recording', () => {
 		expect(JSON.parse(restore(scrubbed, locationsIn(linux, 'resumed')))).toStrictEqual({
 			cwd: linux.cwd,
 			git: { cwd: linux.cwd },
-			output: `${linux.cwd}\n${linux.config}/home`,
+			output: `${linux.cwd}\n${linux.home}`,
 			skill: String.raw`/home/ci/plugin\skills\triage`,
+			transcript: String.raw`/tmp/ascendo-c/config\projects\run\1.jsonl`,
 		});
 	});
 });
@@ -69,17 +74,18 @@ describe(shellOf, () => {
 });
 
 /** A transcript line with each spelling that Claude Code and Git Bash write on Windows. */
-function lineOf({ cwd, config, plugin }: Machine) {
+function lineOf({ cwd, config, home, plugin }: Machine) {
 	return JSON.stringify({
 		cwd,
 		git: { cwd: driveForm(cwd) },
-		output: `${gitBash(cwd)}\n${gitBash(config)}/home`,
+		output: `${gitBash(cwd)}\n${gitBash(home)}`,
 		skill: `${plugin}\\skills\\triage`,
+		transcript: `${config}\\projects\\run\\1.jsonl`,
 	});
 }
 
-function locationsIn({ temp, cwd, config, plugin }: Machine, session: string) {
-	return locationsOf({ cwd, config, session }, [{ name: 'triage', root: plugin }], path =>
+function locationsIn({ temp, cwd, config, home, plugin }: Machine, session: string) {
+	return locationsOf({ cwd, config, home, session }, [{ name: 'triage', root: plugin }], path =>
 		spellIn(temp, path),
 	);
 }

@@ -13,8 +13,10 @@ import type { ToolServer } from './tools.ts';
 export interface HarnessHost {
 	/** The environment of the host, from which the harness takes its credentials and nothing else. */
 	readonly env: Readonly<Record<string, string | undefined>>;
-	/** A temporary directory for the configuration of the harness, which every session shares. */
+	/** `CLAUDE_CONFIG_DIR` and the like: a temporary directory for the state of the harness, which every session shares. */
 	readonly config: string;
+	/** A temporary directory next to `config` for the home of every session, so that `~` never reaches the profile of the user. */
+	readonly home: string;
 	/** After a rejection, no session of the invocation can succeed. */
 	readonly onRateLimit: (limit: RateLimit) => void;
 }
@@ -117,14 +119,14 @@ interface HarnessBase {
 export interface ProcessHarness extends HarnessBase {
 	readonly reach: 'process';
 	/** Throws when the host lacks the credentials of the harness. */
-	readonly start: (host: HarnessHost) => Promise<HarnessSessions<ToolServer>>;
+	readonly start: (host: HarnessHost) => HarnessSessions<ToolServer>;
 }
 
 /** A harness that runs in another process, which reaches the tool servers that an `McpHost` serves. */
 export interface EndpointHarness extends HarnessBase {
 	readonly reach: 'endpoint';
 	/** Throws when the host lacks the credentials of the harness. */
-	readonly start: (host: HarnessHost) => Promise<HarnessSessions<HostedServer>>;
+	readonly start: (host: HarnessHost) => HarnessSessions<HostedServer>;
 }
 
 export type Harness = ProcessHarness | EndpointHarness;

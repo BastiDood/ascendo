@@ -41,7 +41,7 @@ export interface Sandbox {
 	readonly credentials: Credentials;
 	/** `CLAUDE_CONFIG_DIR`: a temporary directory of the invocation. */
 	readonly config: string;
-	/** `HOME` and `USERPROFILE`: `home/` below `config`, so that `~` in a session never reaches the profile of the user. */
+	/** `HOME` and `USERPROFILE`, so that `~` in a session never reaches the profile of the user. */
 	readonly home: string;
 	/** After a rejection, no session of the invocation can succeed. */
 	readonly onRateLimit: (limit: RateLimit) => void;

@@ -25,6 +25,8 @@ export interface Sandbox {
 	readonly harness: StartedHarness;
 	/** The configuration directory of the harness, which the stored files name. */
 	readonly config: string;
+	/** The home of every session, which the stored files name. */
+	readonly home: string;
 	readonly ledger: Ledger;
 }
 

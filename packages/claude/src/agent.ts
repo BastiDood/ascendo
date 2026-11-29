@@ -77,6 +77,7 @@ export async function runAgent(
 	if (record && typeof started !== 'undefined') {
 		outcome.recording = await readRecording({
 			config: sandbox.config,
+			home: sandbox.home,
 			project: id,
 			session: started,
 			cwd,

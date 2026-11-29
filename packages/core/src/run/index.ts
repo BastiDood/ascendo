@@ -72,16 +72,19 @@ export async function runSuite({
 	]);
 	const startedAt = Temporal.Now.instant().toString({ smallestUnit: 'second' });
 
-	// One directory of the invocation holds the configuration of the harness and every working directory.
+	// One directory of the invocation holds the state of the harness, the home of every session, and
+	// every working directory.
 	await using scratch = await TemporaryDirectory.create('ascendo-');
 	const config = join(scratch.path, 'config');
-	await mkdir(config);
+	const home = join(scratch.path, 'home');
+	await Promise.all([mkdir(config), mkdir(home)]);
 	// A rate limit or a failure in user code stops every other session of the invocation.
 	const stop = new AbortController();
 	const halt = AbortSignal.any([signal, stop.signal]);
-	const sessions = await startHarness(suiteConfig, {
+	const sessions = startHarness(suiteConfig, {
 		env,
 		config,
+		home,
 		onRateLimit(limit) {
 			stop.abort(new RateLimitedError(limit));
 		},
@@ -96,6 +99,7 @@ export async function runSuite({
 		sandbox: {
 			harness: sessions,
 			config,
+			home,
 			ledger: new Ledger(),
 		},
 		database: suiteConfig.database,
