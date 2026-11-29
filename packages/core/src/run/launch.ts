@@ -163,7 +163,7 @@ async function openStart(
 		case 'recording': {
 			const { recording } = start;
 			const { path: cwd } = disposables.use(await prepareWorkspace(recording.workspace));
-			const [resume, worlds] = await Promise.all([
+			const [session, worlds] = await Promise.all([
 				restoreSession(recording, { config: sandbox.config, project, cwd, plugin }),
 				Promise.all(
 					start.world.map(async server => {
@@ -175,7 +175,7 @@ async function openStart(
 				),
 			]);
 
-			return { cwd, worlds, resume };
+			return { cwd, worlds, resume: { session, carried: recording.carried } };
 		}
 	}
 }

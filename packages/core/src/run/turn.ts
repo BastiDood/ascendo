@@ -74,7 +74,9 @@ async function record(invocation: Invocation, job: TurnJob<Turn>, start: Start, 
 			raw,
 		});
 
-		await writeRecording(staging, recordedTurn(invocation, job, project, launched));
+		const turn = recordedTurn(invocation, job, project, launched);
+		await writeRecording(staging, turn);
+		return turn.meta;
 	});
 }
 
@@ -86,15 +88,20 @@ function recordedTurn(
 ) {
 	const description = describeSession(agent.session);
 	const session = agent.session.init?.session_id;
+	const { reported } = agent.session;
 	if (statusOf(description) === 'errored') throw new TurnRecordingError(job, description.errors);
 	if (typeof session === 'undefined') {
 		throw new TurnRecordingError(job, ['the session never started']);
+	}
+	if (typeof reported === 'undefined') {
+		throw new TurnRecordingError(job, ['the session reported no result']);
 	}
 
 	return {
 		meta: {
 			harness: digests.harness,
 			recordedAt: Temporal.Now.instant().toString({ smallestUnit: 'second' }),
+			carried: reported,
 		},
 		session: join(config, 'projects', project, `${session}.jsonl`),
 		locations: locationsOf({ cwd, config, session }, plugin),

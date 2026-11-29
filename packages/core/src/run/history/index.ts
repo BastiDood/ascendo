@@ -6,6 +6,7 @@ import { z } from 'zod';
 
 import { digestPaths } from '#run/digest/index.ts';
 import { readJson, replaceDirectory, writeJson } from '#run/files.ts';
+import { Totals } from '#run/session.ts';
 import {
 	hasDatabases,
 	hasWorkspace,
@@ -20,6 +21,8 @@ import { restore, scrub, type Locations } from './scrub.ts';
 const Meta = z.strictObject({
 	harness: z.string(),
 	recordedAt: z.string(),
+	/** What the recorded session reported, which every session that resumes the recording reports again. */
+	carried: Totals,
 });
 type RecordingMeta = z.infer<typeof Meta>;
 
@@ -29,6 +32,8 @@ export interface Recording {
 	readonly directory: string;
 	/** Covers the recording itself, so that a run that resumes a new recording runs again. */
 	readonly digest: string;
+	/** The totals that a session resuming the recording starts from. */
+	readonly carried: Totals;
 	/** Git keeps no empty directory, so a clone has no `workspace/` for a turn that left no files. */
 	readonly workspace?: string;
 }
@@ -42,7 +47,7 @@ export async function readRecording(directory: string, servers: readonly string[
 	const meta = await readJson(join(directory, 'meta.json'), Meta);
 	if (typeof meta === 'undefined') return;
 
-	if (await hasDatabases(directory, servers)) return await recordingAt(directory);
+	if (await hasDatabases(directory, servers)) return await recordingAt(directory, meta);
 }
 
 export interface RecordedTurn extends WorldState {
@@ -55,10 +60,10 @@ export interface RecordedTurn extends WorldState {
 /** Replaces the recording as a whole, so that an interrupted turn leaves the old recording. */
 export async function replaceRecording(
 	directory: string,
-	fill: (staging: string) => Promise<void>,
+	fill: (staging: string) => Promise<RecordingMeta>,
 ) {
-	await replaceDirectory(directory, fill);
-	return await recordingAt(directory);
+	const meta = await replaceDirectory(directory, fill);
+	return await recordingAt(directory, meta);
 }
 
 export async function writeRecording(
@@ -111,13 +116,13 @@ export function locationsOf(
 	return locations;
 }
 
-async function recordingAt(directory: string) {
+async function recordingAt(directory: string, { carried }: RecordingMeta) {
 	const [workspace, digest] = await Promise.all([
 		hasWorkspace(directory),
 		digestPaths(directory, [SESSION, ...WORLD_STATE]),
 	]);
 
-	const recording: Writable<Recording> = { directory, digest };
+	const recording: Writable<Recording> = { directory, digest, carried };
 	if (workspace) recording.workspace = workspaceOf(directory);
 	return recording;
 }

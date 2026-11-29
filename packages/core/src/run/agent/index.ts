@@ -1,7 +1,8 @@
 import type { Options } from '@anthropic-ai/claude-agent-sdk';
+import type { Writable } from 'type-fest';
 
 import type { Server, ServerStart } from '#run/discover/index.ts';
-import { runSession, type SessionOptions } from '#run/session.ts';
+import { runSession, type SessionOptions, type Totals } from '#run/session.ts';
 import type { Database } from '#run/world.ts';
 
 import { diffHashes } from './changes.ts';
@@ -29,7 +30,13 @@ export interface AgentRun extends Pick<
 	/** The plugin under test; absent in the baseline arm. */
 	readonly plugin: string | undefined;
 	/** Forked, so that the recorded session in the config directory stays the same. */
-	readonly resume?: string;
+	readonly resume?: Resume;
+}
+
+/** A recorded session to continue, with the totals that its transcript carries. */
+export interface Resume {
+	readonly session: string;
+	readonly carried: Totals;
 }
 
 export async function runAgent({
@@ -67,18 +74,20 @@ export async function runAgent({
 	};
 	if (typeof plugin !== 'undefined') options.plugins = [{ type: 'local', path: plugin }];
 	if (typeof resume !== 'undefined') {
-		options.resume = resume;
+		options.resume = resume.session;
 		options.forkSession = true;
 	}
 
 	const before = await hashFiles(cwd);
 	// The first tool failure ends the session, and its error becomes the error of the run.
-	const result = await runSession({
+	const sessionOptions: Writable<SessionOptions> = {
 		...session,
 		prompt,
 		options,
 		signal: AbortSignal.any([signal, toolFailure.signal]),
-	});
+	};
+	if (typeof resume !== 'undefined') sessionOptions.carried = resume.carried;
+	const result = await runSession(sessionOptions);
 	toolFailure.signal.throwIfAborted();
 	const after = await hashFiles(cwd);
 

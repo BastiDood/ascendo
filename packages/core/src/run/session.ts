@@ -45,6 +45,8 @@ export interface SessionOptions {
 	/** `CLAUDE_CODE_PROJECT_DIR_NAME`, unique to the session, so that session files never collide. */
 	readonly project: string;
 	readonly signal: AbortSignal;
+	/** The totals that a resumed transcript carries, which the session reports again. */
+	readonly carried?: Totals;
 	/**
 	 * Each message is written as it arrives, so that a session that crashes still leaves its
 	 * messages. Each slash command that the harness expands is written as
@@ -61,6 +63,7 @@ export async function runSession({
 	project,
 	signal,
 	raw,
+	carried,
 }: SessionOptions) {
 	// The SDK takes a controller instead of a signal and aborts it when the session closes, which
 	// also removes this listener.
@@ -122,10 +125,15 @@ export async function runSession({
 	}
 
 	// A stop that lands after the result, while the stream closes, keeps the finished session.
-	if (typeof result === 'undefined') signal.throwIfAborted();
-	else ledger.add(kind, result.total_cost_usd);
+	if (typeof result === 'undefined') {
+		signal.throwIfAborted();
+		return { messages, expansions, init, result } satisfies SessionResult;
+	}
 
-	return { messages, expansions, init, result } satisfies SessionResult;
+	const reported = reportedTotals(result);
+	const own = ownTotals(reported, carried);
+	ledger.add(kind, own.costUsd);
+	return { messages, expansions, init, result, reported, own } satisfies SessionResult;
 }
 
 export interface SessionResult {
@@ -133,6 +141,10 @@ export interface SessionResult {
 	readonly expansions: readonly UserPromptExpansionHookInput[];
 	readonly init: SDKSystemMessage | undefined;
 	readonly result: SDKResultMessage | undefined;
+	/** What the result reported, including what a resumed transcript carried; absent without a result. */
+	readonly reported?: Totals;
+	/** What the session itself spent; absent without a result. */
+	readonly own?: Totals;
 }
 
 /** The hook answers nothing, so that the hooks of the plugin decide as they would without it. */
@@ -168,10 +180,7 @@ export const SessionDescription = z.strictObject({
 	turns: z.number().exactOptional(),
 	durationMs: z.number().exactOptional(),
 	costUsd: z.number().exactOptional(),
-	/**
-	 * The tokens of every model call of the session, by model. A resumed or forked session starts
-	 * from the totals that its transcript saved, as `costUsd` does.
-	 */
+	/** The tokens of every model call of the session itself, by model, as `costUsd` counts them. */
 	usage: z.record(z.string(), TokenUsage).exactOptional(),
 	errors: z.array(z.string()),
 });
@@ -182,7 +191,7 @@ export function statusOf({ errors }: SessionDescription) {
 	return errors.length === 0 ? 'completed' : 'errored';
 }
 
-export function describeSession({ init, result }: SessionResult) {
+export function describeSession({ init, result, own }: SessionResult) {
 	const description: SessionDescription = { errors: errorsOf(result) };
 
 	if (typeof init !== 'undefined') {
@@ -197,18 +206,10 @@ export function describeSession({ init, result }: SessionResult) {
 		description.outcome = result.subtype;
 		description.turns = result.num_turns;
 		description.durationMs = result.duration_ms;
-		description.costUsd = result.total_cost_usd;
-		description.usage = Object.fromEntries(
-			Object.entries(result.modelUsage).map(
-				([
-					model,
-					{ inputTokens, outputTokens, cacheReadInputTokens, cacheCreationInputTokens },
-				]) => [
-					model,
-					{ inputTokens, outputTokens, cacheReadInputTokens, cacheCreationInputTokens },
-				],
-			),
-		);
+	}
+	if (typeof own !== 'undefined') {
+		description.costUsd = own.costUsd;
+		description.usage = own.usage;
 	}
 
 	return description;
@@ -218,4 +219,55 @@ function errorsOf(result: SDKResultMessage | undefined) {
 	if (typeof result === 'undefined') return ['The session ended without a result.'];
 	if (result.subtype === 'success') return result.is_error ? [result.result] : [];
 	return result.errors;
+}
+
+/** What a session reports in total: its cost and the tokens of each model. */
+export const Totals = z.strictObject({
+	costUsd: z.number(),
+	usage: z.record(z.string(), TokenUsage),
+});
+export type Totals = z.infer<typeof Totals>;
+
+/** The cost and the tokens of the result, which also cover what a resumed transcript carried. */
+function reportedTotals({ total_cost_usd: costUsd, modelUsage }: SDKResultMessage) {
+	return {
+		costUsd,
+		usage: Object.fromEntries(
+			Object.entries(modelUsage).map(
+				([
+					model,
+					{ inputTokens, outputTokens, cacheReadInputTokens, cacheCreationInputTokens },
+				]) => [
+					model,
+					{ inputTokens, outputTokens, cacheReadInputTokens, cacheCreationInputTokens },
+				],
+			),
+		),
+	} satisfies Totals;
+}
+
+/**
+ * A resumed or forked session continues from the totals that its transcript saved, so that its own
+ * spend is the difference. A model that only the transcript used drops out.
+ */
+export function ownTotals(reported: Totals, carried: Totals | undefined) {
+	if (typeof carried === 'undefined') return reported;
+
+	const usage = Object.entries(reported.usage).flatMap(([model, tokens]) => {
+		const before = carried.usage[model];
+		if (typeof before === 'undefined') return [[model, tokens] as const];
+
+		const spent = {
+			inputTokens: tokens.inputTokens - before.inputTokens,
+			outputTokens: tokens.outputTokens - before.outputTokens,
+			cacheReadInputTokens: tokens.cacheReadInputTokens - before.cacheReadInputTokens,
+			cacheCreationInputTokens:
+				tokens.cacheCreationInputTokens - before.cacheCreationInputTokens,
+		};
+		return Object.values(spent).every(count => count === 0) ? [] : [[model, spent] as const];
+	});
+	return {
+		costUsd: reported.costUsd - carried.costUsd,
+		usage: Object.fromEntries(usage),
+	} satisfies Totals;
 }
