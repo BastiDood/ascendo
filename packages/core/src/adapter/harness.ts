@@ -41,8 +41,11 @@ export interface AgentRun extends SessionRun {
 	/** The plugins under test; none in the baseline arm. */
 	readonly plugins: readonly PluginRoot[];
 	readonly servers: readonly ToolServer[];
-	/** What `resume` returned for the recorded turn that this session continues. */
-	readonly resume?: string;
+	/**
+	 * The `recording` of the turn that this session continues. The harness restores it below `home`
+	 * and continues a copy, so that the recording stays the same for every session that continues it.
+	 */
+	readonly continues?: string;
 	/** A recorded turn keeps its session, which the outcome returns as `recording`. */
 	readonly record: boolean;
 }
@@ -87,18 +90,9 @@ export interface JudgeOutcome {
 	readonly result: JudgeOutput | JudgeFailure;
 }
 
-/** The session that continues a recording. */
-export interface ResumeTarget {
-	readonly home: string;
-	readonly cwd: string;
-	readonly plugins: readonly PluginRoot[];
-}
-
 export interface HarnessSessions {
 	readonly agent: (run: AgentRun) => Promise<AgentOutcome>;
 	readonly judge: (run: JudgeRun) => Promise<JudgeOutcome>;
-	/** Restores a recording for the session `target.id`, and returns its `AgentRun.resume`. */
-	readonly resume: (recording: string, target: ResumeTarget) => Promise<string>;
 	/**
 	 * The other spellings in which the harness writes a path, so that `scrub` finds the path in each
 	 * one. Every path gets the same kinds on every system, so that a recording restores anywhere.

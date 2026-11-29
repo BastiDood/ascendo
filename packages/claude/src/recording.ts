@@ -1,23 +1,21 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
-import {
-	locationsOf,
-	restore,
-	scrub,
-	type PluginRoot,
-	type ResumeTarget,
-} from '@ascendo/core/adapter';
+import { locationsOf, restore, scrub, type PluginRoot } from '@ascendo/core/adapter';
 
 import { configOf, PROJECT } from './session.ts';
 import { spell } from './spellings.ts';
 
-/** The session whose transcript Claude Code stored below the config directory of its home. */
-interface RecordingSource {
+/** The directories of a session that its session file names. */
+interface SessionPlace {
 	readonly home: string;
 	readonly cwd: string;
-	readonly session: string;
 	readonly plugins: readonly PluginRoot[];
+}
+
+/** The session whose transcript Claude Code stored below the config directory of its home. */
+interface RecordingSource extends SessionPlace {
+	readonly session: string;
 }
 
 /** The session file without the locations of this machine, so that a recording is portable. */
@@ -26,8 +24,11 @@ export async function readRecording({ home, cwd, session, plugins }: RecordingSo
 	return scrub(text, locationsOf({ cwd, home, session }, plugins, spell));
 }
 
-/** A new session ID for each restore, so that every run that resumes the recording forks its own session. */
-export async function resumeRecording(recording: string, { home, cwd, plugins }: ResumeTarget) {
+/**
+ * Writes the recording into the home of the session under a new session ID, so that every run that
+ * continues the recording forks its own session. Returns that ID.
+ */
+export async function restoreRecording(recording: string, { home, cwd, plugins }: SessionPlace) {
 	const session = crypto.randomUUID();
 	const file = pathOf(home, session);
 	await mkdir(dirname(file), { recursive: true });

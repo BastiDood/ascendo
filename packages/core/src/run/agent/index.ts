@@ -25,17 +25,19 @@ export interface Sandbox {
 	readonly ledger: Ledger;
 }
 
-export interface AgentRun extends Omit<HarnessRun, 'servers' | 'resume' | 'record' | 'onTotals'> {
+export interface AgentRun extends Omit<
+	HarnessRun,
+	'servers' | 'continues' | 'record' | 'onTotals'
+> {
 	readonly sandbox: Sandbox;
 	readonly kind: Exclude<SessionKind, 'judge'>;
 	readonly worlds: readonly OpenServer[];
-	/** Forked, so that the recorded session stays the same. */
 	readonly resume?: Resume;
 }
 
 /** A recorded session to continue, with the totals that its transcript carries. */
 export interface Resume {
-	readonly session: string;
+	readonly recording: string;
 	readonly carried: Totals;
 }
 
@@ -72,7 +74,7 @@ export async function runAgent({
 			ledger.add(kind, costUsd);
 		},
 	};
-	if (typeof resume !== 'undefined') session.resume = resume.session;
+	if (typeof resume !== 'undefined') session.continues = resume.recording;
 
 	const outcome = await sessions.agent({
 		...session,

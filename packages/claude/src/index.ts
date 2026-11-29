@@ -6,7 +6,6 @@ import { z } from 'zod';
 import { runAgent } from './agent.ts';
 import { credentialsFrom } from './credentials.ts';
 import { runJudge } from './judge.ts';
-import { resumeRecording } from './recording.ts';
 import { spell } from './spellings.ts';
 
 // The installed Agent SDK has a version, or the installation is broken.
@@ -21,7 +20,6 @@ export const CLAUDE = {
 		return {
 			agent: async run => await runAgent(sandbox, run),
 			judge: async run => await runJudge(sandbox, run),
-			resume: resumeRecording,
 			spell,
 		};
 	},

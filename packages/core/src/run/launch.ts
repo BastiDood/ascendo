@@ -1,7 +1,5 @@
 import type { JsonObject, Writable } from 'type-fest';
 
-import type { ResumeTarget } from '#adapter/harness.ts';
-
 import {
 	prepareHome,
 	runAgent,
@@ -148,7 +146,7 @@ export async function launch(
 	await using disposables = new AsyncDisposableStack();
 
 	const plugins = ofPluginArm(arm, inSet(invocation.plugins, set)) ?? [];
-	const opened = await openStart(invocation, { start, paths, plugins }, disposables);
+	const opened = await openStart(invocation, { start, paths }, disposables);
 	const agent = await runAgent({
 		...run,
 		...opened,
@@ -174,8 +172,8 @@ function inSet<Value>(entries: ReadonlyMap<string, Value>, set: readonly string[
 }
 
 async function openStart(
-	{ templates, listings, sandbox, database }: Invocation,
-	{ start, paths, plugins }: Opening,
+	{ templates, listings, database }: Invocation,
+	{ start, paths }: Opening,
 	disposables: AsyncDisposableStack,
 ) {
 	switch (start.kind) {
@@ -195,7 +193,7 @@ async function openStart(
 			const { recording } = start;
 			disposables.use(await prepareHome(paths, recording.workspace));
 			const [session, worlds] = await Promise.all([
-				resumeRecording(sandbox, recording, { ...paths, plugins }),
+				readSession(recording.directory),
 				Promise.all(
 					start.world.map(async server => {
 						// `readRecording` checked that the recording holds a database for every server.
@@ -211,7 +209,7 @@ async function openStart(
 				),
 			]);
 
-			return { worlds, resume: { session, carried: recording.carried } };
+			return { worlds, resume: { recording: session, carried: recording.carried } };
 		}
 	}
 }
@@ -226,17 +224,8 @@ function openServer(
 	return { id, tools, listing, database } satisfies OpenServer;
 }
 
-async function resumeRecording(
-	{ sessions }: Invocation['sandbox'],
-	{ directory }: Recording,
-	target: ResumeTarget,
-) {
-	return await sessions.resume(await readSession(directory), target);
-}
-
-/** Where a session opens: its start, its home, and its plugins. */
+/** Where a session opens: its start and its home. */
 interface Opening {
 	readonly start: Start;
 	readonly paths: SessionPaths;
-	readonly plugins: readonly Plugin[];
 }

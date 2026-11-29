@@ -1,7 +1,7 @@
 import type { AgentOutcome, AgentRun } from '@ascendo/core/adapter';
 import type { Writable } from 'type-fest';
 
-import { readRecording } from './recording.ts';
+import { readRecording, restoreRecording } from './recording.ts';
 import { ExposedServers } from './servers.ts';
 import {
 	describeSession,
@@ -22,7 +22,7 @@ export async function runAgent(
 		cwd,
 		plugins,
 		servers,
-		resume,
+		continues,
 		record,
 		raw,
 		signal,
@@ -46,8 +46,8 @@ export async function runAgent(
 		}));
 	}
 	// Forked, so that the recorded session stays the same.
-	if (typeof resume !== 'undefined') {
-		options.resume = resume;
+	if (typeof continues !== 'undefined') {
+		options.resume = await restoreRecording(continues, { home, cwd, plugins });
 		options.forkSession = true;
 	}
 

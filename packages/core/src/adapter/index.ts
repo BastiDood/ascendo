@@ -9,7 +9,6 @@ export type {
 	JudgeOutcome,
 	JudgeOutput,
 	JudgeRun,
-	ResumeTarget,
 } from './harness.ts';
 export type {
 	AudioContent,
