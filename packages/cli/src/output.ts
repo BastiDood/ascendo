@@ -1,179 +1,220 @@
+import type { styleText } from 'node:util';
+
 import {
 	roleLabel,
+	ROLES,
 	shortReportId,
-	type ArmSummary,
 	type CaseSummary,
 	type ComparedCaseSummary,
 	type FinishedRun,
 	type FullPinComparison,
 	type FullReport,
-	type Interval,
 	type LiteReport,
 	type PinChange,
 	type PinComparison,
 	type Progress,
 	type Report,
+	type Role,
 	type RoleVerdict,
 	type RunRecord,
 	type SettingChange,
+	type Verdict,
 	triggerName,
 } from '@ascendo/core';
 
-const RATE = { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1 } as const;
+type Format = Parameters<typeof styleText>[0];
+
+/** Styles a piece of text; `main.ts` passes `styleText` for stdout, which drops the style when stdout has no colors. */
+export type Paint = (format: Format, text: string) => string;
+
+const RATE = { style: 'percent', maximumFractionDigits: 0 } as const;
 const percent = new Intl.NumberFormat('en-US', RATE);
 const signedPercent = new Intl.NumberFormat('en-US', { ...RATE, signDisplay: 'exceptZero' });
 
-// The label column of the detail blocks fits the arms and the unexpected triggers.
-const LABEL_WIDTH = 'unexpected'.length;
-const RUN_INDENT = '    ';
-const DETAIL_INDENT = '        ';
+// The rates closest to the ends that still print as neither end.
+const LOWEST = 0.01;
+const HIGHEST = 0.99;
+
+// A report starts in UTC, so its date does not depend on the time zone of the reader.
+const date = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' });
+
+const GAP = '  ';
+const INDENT = '  ';
 
 /** One line per finished run; the details wait for the report, where no other run interleaves. */
-export function progressLine(run: RunRecord, { finished, total, harness }: Progress) {
+export function progressLine(run: RunRecord, { finished, total, harness }: Progress, paint: Paint) {
 	const { length: digits } = String(total);
-	const counter = `[${String(finished).padStart(digits)}/${total}]`;
-	return `${counter} ${harness} ${run.case} ${run.arm} #${run.attempt}: ${progressVerdict(run)}`;
+	const counter = paint('dim', `[${String(finished).padStart(digits)}/${total}]`);
+	return `${counter} ${harness} ${run.case} ${armLabel(run.arm)} #${run.attempt}: ${progressVerdict(run, paint)}`;
 }
 
-function progressVerdict(run: RunRecord) {
+function progressVerdict(run: RunRecord, paint: Paint) {
 	switch (run.status) {
 		case 'interrupted':
-			return 'interrupted';
+			return paint('yellow', 'interrupted');
 		case 'errored':
-			return withReuse(run.reused, 'errored');
+			return withReuse(run.reused, paint('red', 'errored'), paint);
 		case 'completed':
-			return withReuse(run.reused, scoredVerdict(run));
+			return withReuse(run.reused, scoredVerdict(run, paint), paint);
 	}
 }
 
-function withReuse(reused: FinishedRun['reused'], verdict: string) {
-	return reused === 'none' ? verdict : `${verdict}, reused ${reused}`;
+function withReuse(reused: FinishedRun['reused'], verdict: string, paint: Paint) {
+	return reused === 'none' ? verdict : `${verdict}${paint('dim', `, reused ${reused}`)}`;
 }
 
-/** The detail block of each case, then the table of the cases, then in `full` the verdicts, then the cost. */
-export function reportLines(report: Report) {
-	switch (report.mode) {
-		case 'lite':
-			return liteReportLines(report);
-		case 'full':
-			return fullReportLines(report);
+function scoredVerdict({ passed, score }: Pick<FinishedRun, 'passed' | 'score'>, paint: Paint) {
+	const outcome = passed ? paint('green', 'passed') : paint('red', 'failed');
+	return `${outcome} ${formatRate(score)}`;
+}
+
+/** A section for each role, then the runs to check, then the comparison with the baseline, then the cost. */
+export function reportLines(report: Report, paint: Paint) {
+	const sections =
+		report.mode === 'lite' ? liteRoleSections(report, paint) : fullRoleSections(report, paint);
+	const checks = checkLines(report, paint);
+	if (checks.length > 0) sections.push(checks);
+	if (typeof report.pin !== 'undefined') sections.push(baselineLines(report.pin, paint));
+	sections.push([costLine(report.cost, paint)]);
+
+	// A blank line separates the sections.
+	const lines: string[] = [];
+	for (const section of sections) {
+		if (lines.length > 0) lines.push('');
+		lines.push(...section);
 	}
-}
-
-function liteReportLines(report: LiteReport) {
-	const lines = [
-		...blockLines(report.cases.map(evalCase => pluginLines(evalCase, report.runs))),
-		...liteTableLines(report),
-	];
-	if (typeof report.pin !== 'undefined') lines.push(...pinLines(report.pin));
-	lines.push(costLine(report.cost));
 	return lines;
 }
 
-/**
- * The verdicts compare the mean scores, so the tables show them rather than the pass rates, which
- * the case blocks give. An arm or a suite without a completed run has no mean.
- */
-function liteTableLines({ cases, summary }: LiteReport) {
-	const rows = cases.map(({ id, plugin, triggers, flags }) => [
-		id,
-		rateCell(plugin.summary.mean),
-		triggerCell(triggers.expected, plugin.summary.runs),
-		flags.join(' '),
-	]);
-	return [
-		...renderTable(
-			[
-				['case', 'plugin', 'triggers', 'flags'],
-				...rows,
-				['suite', rateCell(summary.mean), '', ''],
-			],
-			[false, true, true, false],
-		),
-		...excludedLines('suite', summary.excluded),
-	];
+function liteRoleSections({ cases }: LiteReport, paint: Paint) {
+	const sections: string[][] = [];
+	for (const role of ROLES) {
+		const members = cases.filter(({ role: caseRole }) => caseRole === role);
+		if (members.length === 0) continue;
+
+		const table = withoutEmptyColumns({
+			header: ['Case', 'Treatment', 'Note'],
+			numeric: [false, true, false],
+			rows: members.map(evalCase => [
+				plain(evalCase.id),
+				plain(rateText(evalCase.plugin.summary.mean)),
+				plain(noteOf(evalCase)),
+			]),
+		});
+		const [lines = []] = renderAligned([table], 0, paint);
+		sections.push([paint('bold', roleTitle(role)), ...lines]);
+	}
+	return sections;
 }
 
-/** The case that the plugin helps least comes first. */
-function fullReportLines(report: FullReport) {
-	const ordered = report.cases.toSorted(({ difference: a }, { difference: b }) =>
-		compareDifferences(a, b),
-	);
-	const lines = [
-		...blockLines(ordered.map(evalCase => comparedLines(evalCase, report.runs))),
-		...fullTableLines(ordered, report),
-		...verdictLines(report.verdicts, 'role'),
-	];
-	if (typeof report.pin !== 'undefined') lines.push(...pinLines(report.pin));
-	lines.push(costLine(report.cost));
-	return lines;
+/** `judgeRoles` gives a verdict for each role that has a case, from the targets to the canaries. */
+function fullRoleSections({ cases, verdicts }: FullReport, paint: Paint) {
+	return verdicts.map(verdict => {
+		const members = cases
+			.filter(({ role }) => role === verdict.role)
+			.toSorted(({ difference: a }, { difference: b }) => compareDifferences(a, b));
+		return comparedRoleLines(verdict, members, paint);
+	});
 }
 
-/** A case without a difference sorts before every case with one. */
+/** The case that the plugin helps least comes first; a case without a difference comes before it. */
 function compareDifferences(a: number | undefined, b: number | undefined) {
 	if (typeof a === 'undefined') return typeof b === 'undefined' ? 0 : -1;
 	return typeof b === 'undefined' ? 1 : a - b;
 }
 
-/** Each block ends with a blank line. */
-function blockLines(blocks: readonly (readonly string[])[]) {
-	const lines: string[] = [];
-	for (const block of blocks) lines.push(...block, '');
-	return lines;
-}
-
-function comparedLines(evalCase: ComparedCaseSummary, runs: readonly RunRecord[]) {
-	const { id, baseline } = evalCase;
-	return [
-		...pluginLines(evalCase, runs),
-		...armLines('baseline', baseline.summary, runsOf(runs, id, 'baseline'), []),
-	];
-}
-
-function pluginLines({ id, plugin, triggers, flags }: CaseSummary, runs: readonly RunRecord[]) {
-	const expected = triggers.expected.map(trigger => triggerName(trigger));
-	return [
-		[id, ...flags].join('  '),
-		...armLines('plugin', plugin.summary, runsOf(runs, id, 'plugin'), expected),
-		...unexpectedLines(triggers.unexpected, plugin.summary.runs),
-	];
-}
-
-function unexpectedLines(unexpected: CaseSummary['triggers']['unexpected'], runs: number) {
-	if (unexpected.length === 0) return [];
-
-	const fired = unexpected.map(count => `${triggerName(count)} ${count.fired}/${runs}`);
-	return [`  ${'unexpected'.padEnd(LABEL_WIDTH)}  ${fired.join(', ')}`];
-}
-
-/** An arm whose every run passed and fired its triggers is one line; otherwise runs with the same outcome share a line. */
-function armLines(
-	arm: RunRecord['arm'],
-	summary: ArmSummary,
-	runs: readonly RunRecord[],
-	expected: readonly string[],
+/** The control and treatment columns of both tables line up. */
+function comparedRoleLines(
+	verdict: RoleVerdict,
+	members: readonly ComparedCaseSummary[],
+	paint: Paint,
 ) {
-	const lines = [`  ${arm.padEnd(LABEL_WIDTH)}  ${countOf(summary)}`];
-	if (runs.every(run => isClean(run, expected))) return lines;
+	const cases = withoutEmptyColumns({
+		header: ['Case', 'Control', 'Treatment', 'Change', 'Note'],
+		numeric: [false, true, true, true, false],
+		rows: members.map(evalCase => [
+			plain(evalCase.id),
+			reference(evalCase.baseline.summary.mean),
+			plain(rateText(evalCase.plugin.summary.mean)),
+			changeCell(evalCase.difference),
+			plain(noteOf(evalCase)),
+		]),
+	});
+	const verdictTable = withoutEmptyColumns({
+		header: ['Verdict', 'Control', 'Treatment', 'Low', 'Change', 'High', 'Note'],
+		numeric: [false, true, true, true, true, true, false],
+		rows: [
+			[
+				verdictCell(verdict.verdict),
+				reference(verdict.referenceMean),
+				plain(rateText(verdict.subjectMean)),
+				plain(deltaText(verdict.interval?.lower)),
+				changeCell(verdict.estimate),
+				plain(deltaText(verdict.interval?.upper)),
+				plain(excludedNote(verdict.excluded)),
+			],
+		],
+	});
+	const [caseLines = [], verdictLines = []] = renderAligned([cases, verdictTable], 3, paint);
+	return [titleLine(roleTitle(verdict.role), verdict, paint), ...caseLines, '', ...verdictLines];
+}
 
-	const outcomes = Map.groupBy(runs, run => runLines(run, expected).join('\n'));
-	for (const [outcome, group] of outcomes) {
-		const label = formatAttempts(group.map(({ attempt }) => attempt));
-		const indented = outcome
-			.split('\n')
-			.map((line, index) =>
-				index === 0 ? `${RUN_INDENT}${label}  ${line}` : `${DETAIL_INDENT}${line}`,
-			);
-		lines.push(...indented);
+/** The flags of a case, then the triggers that fired without being expected. */
+function noteOf({ flags, triggers, plugin }: CaseSummary) {
+	const notes: string[] = [...flags];
+	if (triggers.unexpected.length > 0) {
+		const fired = triggers.unexpected.map(
+			count => `${triggerName(count)} ${count.fired}/${plugin.summary.runs}`,
+		);
+		notes.push(`Unexpected ${fired.join(', ')}`);
+	}
+	return notes.join(', ');
+}
+
+/**
+ * The runs that failed or missed an expected trigger, with their failing graders. The control arm of
+ * a target is meant to fail, so only the control runs of a canary count. Runs with the same outcome
+ * share an entry, such as `#1-3`.
+ */
+function checkLines({ cases, runs }: Report, paint: Paint) {
+	const entries = cases.flatMap(({ id, role, triggers }) => {
+		const expected = triggers.expected.map(trigger => triggerName(trigger));
+		const arms: RunRecord['arm'][] = role === 'canary' ? ['plugin', 'baseline'] : ['plugin'];
+		return arms.flatMap(arm => {
+			// Only the treatment can fire a trigger of the plugin.
+			const wanted = arm === 'plugin' ? expected : [];
+			const outcomes = new Map<string, { run: RunRecord; attempts: number[] }>();
+			for (const run of runs) {
+				if (run.case !== id || run.arm !== arm || isClean(run, wanted)) continue;
+
+				const key = outcomeKey(run, wanted);
+				const outcome = outcomes.get(key);
+				if (typeof outcome === 'undefined')
+					outcomes.set(key, { run, attempts: [run.attempt] });
+				else outcome.attempts.push(run.attempt);
+			}
+			return outcomes
+				.values()
+				.map(({ run, attempts }) => ({
+					label: `${id} ${armLabel(arm)} ${formatAttempts(attempts)}`,
+					score: scoreCell(run),
+					details: detailLines(run, wanted),
+				}))
+				.toArray();
+		});
+	});
+	if (entries.length === 0) return [];
+
+	const labelWidth = Math.max(...entries.map(({ label }) => label.length));
+	const scoreWidth = Math.max(...entries.map(({ score: { text } }) => text.length));
+	const indent = ' '.repeat(INDENT.length + labelWidth + GAP.length + scoreWidth + GAP.length);
+	const lines = [paint('bold', 'Runs to Check')];
+	for (const { label, score, details } of entries) {
+		const [first = '', ...rest] = details;
+		const head = `${INDENT}${label.padEnd(labelWidth)}${GAP}${padCell(score, scoreWidth, true, paint)}`;
+		lines.push(`${head}${GAP}${first}`.trimEnd(), ...rest.map(detail => `${indent}${detail}`));
 	}
 	return lines;
-}
-
-function countOf({ runs: completed, finished, passes }: ArmSummary) {
-	if (completed === 0) return `no completed run of ${finished}`;
-
-	const passed = `${passes}/${completed} passed`;
-	return completed === finished ? passed : `${passed}, ${finished - completed} errored`;
 }
 
 function isClean(run: RunRecord, expected: readonly string[]) {
@@ -188,36 +229,50 @@ function isClean(run: RunRecord, expected: readonly string[]) {
 	}
 }
 
-/** The outcome of one run, without its attempt, so that runs with the same outcome can merge. */
-function runLines(run: RunRecord, expected: readonly string[]) {
+/** The runs with one outcome share a key; the first run of an outcome stands for the others. */
+function outcomeKey(run: RunRecord, expected: readonly string[]) {
+	const { text } = scoreCell(run);
+	return [run.status, text, ...detailLines(run, expected)].join('\n');
+}
+
+function scoreCell(run: RunRecord) {
 	switch (run.status) {
 		case 'interrupted':
-			return ['interrupted'];
+			return { text: 'interrupted', format: 'yellow' } satisfies Cell;
 		case 'errored':
-			return ['errored', ...run.session.errors.map(error => `session error: ${error}`)];
+			return { text: 'errored', format: 'red' } satisfies Cell;
+		case 'completed':
+			return run.passed
+				? plain(formatRate(run.score))
+				: ({ text: formatRate(run.score), format: 'red' } satisfies Cell);
+	}
+}
+
+/** The failing graders with their rationales, the expected triggers that did not fire, and the session errors. */
+function detailLines(run: RunRecord, expected: readonly string[]) {
+	switch (run.status) {
+		case 'interrupted':
+			return [];
+		case 'errored':
+			return run.session.errors.map(error => `session error: ${error}`);
 		case 'completed':
 			return [
-				scoredVerdict(run),
 				...failingGraderLines(run.graders),
-				...silentOf(run.triggers, expected).map(name => `${name} did not fire`),
+				...silentOf(run.triggers, expected).map(name => `${name}: did not fire`),
 			];
 	}
 }
 
-function scoredVerdict({ passed, score }: Pick<FinishedRun, 'passed' | 'score'>) {
-	return `${passed ? 'passed' : 'failed'} ${score.toFixed(2)}`;
-}
-
-/** A judge rationale has one line per vote, so its later lines indent under the grader. */
+/** A judge rationale has one line per vote, so its later lines indent under the first. */
 function failingGraderLines(graders: FinishedRun['graders']) {
-	const lines: string[] = [];
-	for (const { id, score, rationale } of graders.filter(({ score: graded }) => graded < 1)) {
-		const text = (rationale ?? score.toFixed(2))
-			.split('\n')
-			.map((line, index) => (index === 0 ? `${id}: ${line}` : `  ${line}`));
-		lines.push(...text);
-	}
-	return lines;
+	return graders
+		.filter(({ score }) => score < 1)
+		.flatMap(({ id, score, rationale }) => {
+			const indent = ' '.repeat(id.length + 2);
+			return (rationale ?? formatRate(score))
+				.split('\n')
+				.map((line, index) => (index === 0 ? `${id}: ${line}` : `${indent}${line}`));
+		});
 }
 
 /** The expected triggers that did not fire in a run. */
@@ -239,81 +294,57 @@ export function formatAttempts(attempts: readonly number[]) {
 		.join(', ');
 }
 
-function runsOf(runs: readonly RunRecord[], id: string, arm: RunRecord['arm']) {
-	return runs.filter(run => run.case === id && run.arm === arm);
-}
-
-function fullTableLines(cases: readonly ComparedCaseSummary[], { summary, baseline }: FullReport) {
-	const rows = cases.map(({ id, plugin, baseline: without, difference, triggers, flags }) => [
-		id,
-		rateCell(plugin.summary.mean),
-		rateCell(without.summary.mean),
-		deltaCell(difference),
-		triggerCell(triggers.expected, plugin.summary.runs),
-		flags.join(' '),
-	]);
-	const suite = [
-		'suite',
-		rateCell(summary.mean),
-		rateCell(baseline.mean),
-		suiteDeltaCell(summary.mean, baseline.mean),
-		'',
-		'',
-	];
-	return [
-		...renderTable(
-			[['case', 'plugin', 'baseline', 'Δ', 'triggers', 'flags'], ...rows, suite],
-			[false, true, true, true, true, false],
-		),
-		...excludedLines('suite', summary.excluded),
-		...excludedLines('baseline', baseline.excluded),
-	];
-}
-
-function rateCell(rate: number | undefined) {
-	return typeof rate === 'undefined' ? 'n/a' : formatRate(rate);
-}
-
-/** Only 0 prints as 0.0% and only 1 prints as 100.0%, so that no rate looks absent or perfect when it is not. */
-export function formatRate(rate: number) {
-	return percent.format(clampEnds(rate));
-}
-
-/** The expected trigger that fired least, out of the completed plugin runs. */
-function triggerCell(expected: CaseSummary['triggers']['expected'], runs: number) {
-	return expected.length === 0
-		? '-'
-		: `${Math.min(...expected.map(({ fired }) => fired))}/${runs}`;
-}
-
-function suiteDeltaCell(plugin: number | undefined, baseline: number | undefined) {
-	return typeof plugin === 'undefined' || typeof baseline === 'undefined'
-		? 'n/a'
-		: formatDelta(plugin - baseline);
-}
-
-function excludedLines(label: string, excluded: readonly string[]) {
-	return excluded.length === 0
-		? []
-		: [`${label} leaves out ${excluded.join(', ')}: no completed run`];
-}
-
 /**
- * The arms against the pin, after a blank line. The plugin arm decides the exit code; the baseline
- * arm of `full` shows what an upgrade did without the plugin.
+ * The arms against the baseline that `asc pin` set, one section for each role. The treatment rows
+ * decide the exit code; the control rows of `full` show what an upgrade did without the plugin.
  */
-function pinLines(pin: PinComparison | FullPinComparison) {
+function baselineLines(pin: PinComparison | FullPinComparison, paint: Paint) {
 	const { report, startedAt, changes, changed, plugin } = pin;
-	const lines = ['', `Against the pin of ${startedAt} (report ${shortReportId(report)}):`];
-	if (changes.length > 0) lines.push(changesLine(changes));
-	if (changed.length > 0) lines.push(`leaves out ${changed.join(', ')}: changed since the pin`);
-	lines.push(...verdictLines(plugin, 'plugin'));
-	if ('baseline' in pin) lines.push(...verdictLines(pin.baseline, 'baseline'));
+	const title = `Against Baseline ${shortReportId(report)} (${formatDate(startedAt)})`;
+	const lines = [
+		titleLine(title, plugin[0], paint),
+		...listLines([
+			{ label: 'Changed:', items: changes.map(change => changeText(change)) },
+			{ label: 'Excluded:', items: changed.length === 0 ? [] : [changed.join(', ')] },
+		]),
+	];
+
+	const control = 'baseline' in pin ? pin.baseline : [];
+	const tables = plugin.map(treatment => {
+		const reference = control.find(({ role }) => role === treatment.role);
+		const rows =
+			typeof reference === 'undefined'
+				? [baselineRow('Treatment', treatment)]
+				: [baselineRow('Control', reference), baselineRow('Treatment', treatment)];
+		return withoutEmptyColumns({
+			header: ['Arm', 'Baseline', 'Current', 'Low', 'Change', 'High', 'Verdict', 'Note'],
+			numeric: [false, true, true, true, true, true, false, false],
+			rows,
+		});
+	});
+	const rendered = renderAligned(tables, 7, paint);
+	for (const [index, { role }] of plugin.entries()) {
+		lines.push('', paint('bold', roleTitle(role)));
+		const table = rendered[index];
+		if (typeof table !== 'undefined') lines.push(...table);
+	}
 	return lines;
 }
 
-function changesLine(changes: readonly PinChange[]) {
-	return `changed since the pin: ${changes.map(change => changeText(change)).join(', ')}`;
+interface Listing {
+	readonly label: string;
+	readonly items: readonly string[];
+}
+
+/** Each listing with an item, its items one per line under the first, and every label padded to the longest. */
+function listLines(listings: readonly Listing[]) {
+	const present = listings.filter(({ items }) => items.length > 0);
+	if (present.length === 0) return [];
+
+	const width = Math.max(...present.map(({ label }) => label.length));
+	return present.flatMap(({ label, items }) =>
+		items.map((item, index) => `${INDENT}${(index === 0 ? label : '').padEnd(width)} ${item}`),
+	);
 }
 
 function changeText(change: PinChange) {
@@ -335,56 +366,111 @@ function settingText(value: SettingChange['from']) {
 	return typeof value === 'string' ? value : JSON.stringify(value);
 }
 
-/**
- * One row for each role, after a blank line; the note names what keeps a verdict open. `heading`
- * heads the column of the roles.
- */
-function verdictLines(verdicts: readonly RoleVerdict[], heading: string) {
-	if (verdicts.length === 0) return [];
-
-	const rows = verdicts.map(verdict => [
-		roleLabel(verdict.role),
-		verdict.verdict,
-		deltaCell(verdict.estimate),
-		intervalCell(verdict.interval),
-		String(verdict.cases),
-		noteOf(verdict),
-	]);
+function baselineRow(
+	arm: string,
+	{ referenceMean, subjectMean, interval, estimate, verdict, excluded }: RoleVerdict,
+) {
 	return [
-		'',
-		...renderTable(
-			[[heading, 'verdict', 'Δ', '95% CI', 'cases', 'note'], ...rows],
-			[false, false, true, true, true, false],
-		),
+		plain(arm),
+		reference(referenceMean),
+		plain(rateText(subjectMean)),
+		plain(deltaText(interval?.lower)),
+		changeCell(estimate),
+		plain(deltaText(interval?.upper)),
+		verdictCell(verdict),
+		plain(excludedNote(excluded)),
 	];
 }
 
-function deltaCell(delta: number | undefined) {
+/** The cost keeps four decimals, because tokens are billed per million. */
+function costLine({ agentUsd, judgeUsd, recordingUsd }: Report['cost'], paint: Paint) {
+	const total = agentUsd + judgeUsd + recordingUsd;
+	const parts = `(agent $${agentUsd.toFixed(4)}, judges $${judgeUsd.toFixed(4)}, recordings $${recordingUsd.toFixed(4)})`;
+	return `Cost $${total.toFixed(4)} ${paint('dim', parts)}`;
+}
+
+/** A title, then the thresholds that decide the verdicts below it. */
+function titleLine(title: string, verdict: RoleVerdict | undefined, paint: Paint) {
+	const bold = paint('bold', title);
+	return typeof verdict === 'undefined'
+		? bold
+		: `${bold}${paint('dim', ['', ...thresholdsOf(verdict)].join(' · '))}`;
+}
+
+/** The low must stay above the floor, and above the gain it improves; a non-inferiority test cannot improve. */
+function thresholdsOf({ test, margin }: RoleVerdict) {
+	const floor = `Floor ${formatDelta(-margin)}`;
+	switch (test) {
+		case 'non-inferiority':
+			return [floor];
+		case 'superiority':
+		case 'non-regression':
+			return [floor, `Gain ${formatDelta(0)}`];
+	}
+}
+
+function roleTitle(role: Role) {
+	const label = roleLabel(role);
+	return `${label.charAt(0).toUpperCase()}${label.slice(1)}`;
+}
+
+function excludedNote(excluded: readonly string[]) {
+	return excluded.length === 0 ? '' : `Excluded ${excluded.join(', ')}`;
+}
+
+/** The arms as the glossary names them: the plugins are the treatment, and their absence is the control. */
+function armLabel(arm: RunRecord['arm']) {
+	switch (arm) {
+		case 'plugin':
+			return 'treatment';
+		case 'baseline':
+			return 'control';
+	}
+}
+
+export function formatDate(startedAt: string) {
+	return date.format(new Date(startedAt));
+}
+
+function verdictCell(verdict: Verdict) {
+	return { text: verdict, format: verdictFormat(verdict) } satisfies Cell;
+}
+
+function verdictFormat(verdict: Verdict) {
+	switch (verdict) {
+		case 'IMPROVED':
+		case 'SUSTAINED':
+			return ['green', 'bold'] as const;
+		case 'REGRESSED':
+			return ['red', 'bold'] as const;
+		case 'INCONCLUSIVE':
+			return ['yellow', 'bold'] as const;
+	}
+}
+
+/** The reference side of a comparison recedes, so that the subject and the change stand out. */
+function reference(rate: number | undefined) {
+	return { text: rateText(rate), format: 'dim' } satisfies Cell;
+}
+
+function changeCell(delta: number | undefined) {
+	const text = deltaText(delta);
+	return typeof delta === 'undefined' || text === formatDelta(0)
+		? plain(text)
+		: ({ text, format: delta < 0 ? 'red' : 'green' } satisfies Cell);
+}
+
+function rateText(rate: number | undefined) {
+	return typeof rate === 'undefined' ? 'n/a' : formatRate(rate);
+}
+
+function deltaText(delta: number | undefined) {
 	return typeof delta === 'undefined' ? 'n/a' : formatDelta(delta);
 }
 
-function intervalCell(interval: Interval | undefined) {
-	return typeof interval === 'undefined'
-		? 'n/a'
-		: `${formatDelta(interval.lower)} to ${formatDelta(interval.upper)}`;
-}
-
-function noteOf({ detectable, margin, excluded }: RoleVerdict) {
-	const notes: string[] = [];
-	if (typeof detectable !== 'undefined') notes.push(detectableNote(detectable, margin));
-	if (excluded.length > 0) notes.push(`leaves out ${excluded.join(', ')}`);
-	return notes.join('; ');
-}
-
-/**
- * The effect is a distance from the null bound `-margin`. A difference of scores lies in [-1, 1],
- * so no difference lies farther than `1 + margin` from the bound, and a test that needs more detects
- * nothing.
- */
-function detectableNote(detectable: number, margin: number) {
-	return detectable <= 1 + margin
-		? `detects ±${percent.format(detectable)} from ${formatDelta(-margin)}`
-		: 'detects nothing';
+/** Only 0 prints as 0% and only 1 prints as 100%, so that no rate looks absent or perfect when it is not. */
+export function formatRate(rate: number) {
+	return percent.format(clampEnds(rate));
 }
 
 /** The difference of two rates, with the same ends as `formatRate` and a sign. */
@@ -393,7 +479,7 @@ export function formatDelta(delta: number) {
 }
 
 function clampEnds(rate: number) {
-	return isEnd(rate) ? rate : Math.min(Math.max(rate, 0.001), 0.999);
+	return isEnd(rate) ? rate : Math.min(Math.max(rate, LOWEST), HIGHEST);
 }
 
 function isEnd(rate: number) {
@@ -406,23 +492,67 @@ function isEnd(rate: number) {
 	}
 }
 
-/** Text columns align left and number columns align right, so that the decimal points line up. */
-function renderTable(rows: readonly (readonly string[])[], numeric: readonly boolean[]) {
-	const widths = numeric.map((_, column) =>
-		Math.max(...rows.map(row => row[column]?.length ?? 0)),
+interface Cell {
+	readonly text: string;
+	/** Absent for plain text. */
+	readonly format?: Format;
+}
+
+interface Table {
+	readonly header: readonly string[];
+	/** Number columns align right, so that their digits line up. */
+	readonly numeric: readonly boolean[];
+	readonly rows: readonly (readonly Cell[])[];
+}
+
+/** A column whose every row is empty adds nothing, so it goes, header and all. */
+function withoutEmptyColumns({ header, numeric, rows }: Table) {
+	const kept = header.flatMap((_, column) =>
+		rows.some(row => (row[column]?.text ?? '') !== '') ? [column] : [],
 	);
-	return rows.map(row =>
-		row
-			.map((cell, column) => {
-				const width = widths[column] ?? 0;
-				return numeric[column] === true ? cell.padStart(width) : cell.padEnd(width);
-			})
-			.join('  ')
-			.trimEnd(),
+	return {
+		header: kept.map(column => header[column] ?? ''),
+		numeric: kept.map(column => numeric[column] ?? false),
+		rows: rows.map(row => kept.map(column => row[column] ?? plain(''))),
+	} satisfies Table;
+}
+
+/**
+ * The lines of each table, with the first `leading` columns as wide as the widest of all tables, so
+ * that those columns line up across them. The widths count the text before it is painted.
+ */
+function renderAligned(tables: readonly Table[], leading: number, paint: Paint) {
+	const own = tables.map(table => widthsOf(table));
+	const shared = Array.from({ length: leading }, (_, column) =>
+		Math.max(...own.map(widths => widths[column] ?? 0)),
+	);
+	return tables.map(({ header, numeric, rows }, index) => {
+		const widths = (own[index] ?? []).map((width, column) => shared[column] ?? width);
+		const heading = header.map(text => ({ text, format: 'dim' }) satisfies Cell);
+		return [heading, ...rows].map(row =>
+			row
+				.map((cell, column) =>
+					padCell(cell, widths[column] ?? 0, numeric[column] === true, paint),
+				)
+				.join(GAP)
+				.trimEnd(),
+		);
+	});
+}
+
+function widthsOf({ header, rows }: Table) {
+	return header.map(({ length }, column) =>
+		Math.max(length, ...rows.map(row => row[column]?.text.length ?? 0)),
 	);
 }
 
-function costLine({ agentUsd, judgeUsd, recordingUsd }: Report['cost']) {
-	const total = agentUsd + judgeUsd + recordingUsd;
-	return `cost $${total.toFixed(4)} (agent $${agentUsd.toFixed(4)}, judges $${judgeUsd.toFixed(4)}, recordings $${recordingUsd.toFixed(4)})`;
+/** The padding stays outside the style, so that `trimEnd` removes it from the end of a line. */
+function padCell({ text, format }: Cell, width: number, numeric: boolean, paint: Paint) {
+	const padding = ' '.repeat(Math.max(0, width - text.length));
+	const styled = typeof format === 'undefined' ? text : paint(format, text);
+	return numeric ? `${padding}${styled}` : `${styled}${padding}`;
+}
+
+function plain(text: string) {
+	return { text } satisfies Cell;
 }

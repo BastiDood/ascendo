@@ -344,5 +344,5 @@ export {
 } from './pin/index.ts';
 export type { Mode } from './mode.ts';
 export type { Role } from './role.ts';
-export { roleLabel } from './role.ts';
+export { roleLabel, ROLES } from './role.ts';
 export { shortReportId } from './report-id.ts';

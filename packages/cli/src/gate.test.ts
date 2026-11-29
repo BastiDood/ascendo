@@ -11,9 +11,7 @@ describe(regressionOf, () => {
 			regressionOf({
 				pin: pinWith([verdict('target', 'REGRESSED'), verdict('canary', 'SUSTAINED')]),
 			}),
-		).toBe(
-			'The plugin regressed against the pin of 2026-11-20T00:00:00Z (report 3f2a9c1e) on the targets.',
-		);
+		).toBe('The treatment REGRESSED against baseline 3f2a9c1e (Nov 20, 2026) on the targets.');
 	});
 
 	test('ignores a regression of the baseline arm and of a stopped invocation', () => {

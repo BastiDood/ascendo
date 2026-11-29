@@ -1,5 +1,7 @@
 import { roleLabel, shortReportId, type Report } from '@ascendo/core';
 
+import { formatDate } from './output.ts';
+
 /**
  * The message when a role of the plugin arm regressed against the pin; absent otherwise. A stopped
  * invocation keeps the exit code of its stop.
@@ -11,5 +13,5 @@ export function regressionOf({ stopped, pin }: Pick<Report, 'stopped' | 'pin'>) 
 	if (regressed.length === 0) return;
 
 	const roles = regressed.map(({ role }) => roleLabel(role)).join(' and ');
-	return `The plugin regressed against the pin of ${pin.startedAt} (report ${shortReportId(pin.report)}) on the ${roles}.`;
+	return `The treatment REGRESSED against baseline ${shortReportId(pin.report)} (${formatDate(pin.startedAt)}) on the ${roles}.`;
 }

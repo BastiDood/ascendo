@@ -453,8 +453,8 @@ A run whose trigger did not fire still counts toward the scores and the verdict 
 - The report gives the Wilson interval of the pass rate of each arm of each case.
 - The suite aggregates count only the cases with at least one completed run.
   - A case whose sessions all error does not enter the mean as a 0 that no run produced. It does not empty pass@k either.
-  - The report lists the left-out cases in `excluded`. The CLI names them.
-  - A summary without a completed run has no `mean`. The CLI prints `n/a` for it.
+  - The report lists the left-out cases in `excluded`.
+  - A summary without a completed run has no `mean`.
 
 ### Verdicts
 
@@ -628,23 +628,6 @@ When the plugin is unchanged, `lite` reuses attempt 1 of the pinned runs from th
 The CLI commands are `asc run lite` and `asc run full` (see [Modes](#modes)). Each passes the current directory as the root, `./evals` (or `--suite <dir>`) as the suite, and the current directory (or `--marketplace <dir>`) as the plugin source.
 
 `--force` runs every session and records every turn again instead of reusing them. Ctrl+C stops the invocation.
-
-While runs finish, `asc run` prints one progress line for each run: a counter over the runs of every harness, the harness, the case, the arm, the attempt, and the outcome.
-
-At the end, `asc run` prints for each harness its ID, then a block for each case, then a table, then in `full` the verdicts, then with a pin the arms against the pin, then the cost.
-
-The last line of each harness names its report by the short ID: "Report `3f2a9c1e` of claude is in `<file>`."
-
-- A case block starts with the case ID and its flags. It gives the pass count of each arm.
-  - For an arm with a run that did not pass or that missed an expected trigger, the block also gives each run with its failing graders, their rationales, and the triggers that did not fire.
-  - Runs with the same outcome share one line, such as `#1-3`.
-- The table gives the mean score of the plugin arm, how often the expected trigger that fired least fired, and the flags.
-  - In `full`, it also gives the mean score of the baseline arm and Δ. The cases then sort by Δ from the lowest. A case without Δ comes first.
-- The verdicts give one row for each role: the verdict, the estimate, the 95% interval, the counted cases, and a note.
-  - The note gives `detectable` for an `INCONCLUSIVE` verdict with the null bound it is measured from, such as `detects ±12.0% from -10.0%`.
-  - The note says "detects nothing" when `detectable` exceeds $1 + \delta$, the largest distance of a difference in $[-1, 1]$ from the bound.
-  - The note also names the left-out cases.
-- A rate has one decimal. Only a rate of 0 or 1 prints as `0.0%` or `100.0%`. pass@k and pass^k stay in the report.
 
 ## Scheduling
 

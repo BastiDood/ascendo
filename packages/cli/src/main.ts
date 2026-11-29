@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { resolve } from 'node:path';
 import process, { cwd, env, stderr, stdout } from 'node:process';
+import { styleText } from 'node:util';
 
 import {
 	clean,
@@ -15,13 +16,16 @@ import {
 import { boolean, command, positional, run, string, type BroCliEvent } from '@drizzle-team/brocli';
 
 import { regressionOf } from './gate.ts';
-import { progressLine, reportLines } from './output.ts';
+import { progressLine, reportLines, type Paint } from './output.ts';
 
 // The exit code of a process that SIGINT ends.
 const INTERRUPTED = 130;
 
 // The exit code of an invocation whose plugin arm regressed against the pin.
 const REGRESSED = 2;
+
+// `styleText` checks the stream, so piped output and `NO_COLOR` get plain text.
+const paint = ((format, text) => styleText(format, text, { stream: stdout })) satisfies Paint;
 
 const syncCommand = command({
 	name: 'sync',
@@ -91,12 +95,16 @@ function modeCommand(mode: Mode, desc: string) {
 				env,
 				signal: interrupt.signal,
 				onRun(record, progress) {
-					stdout.write(`${progressLine(record, progress)}\n`);
+					stdout.write(`${progressLine(record, progress, paint)}\n`);
 				},
 			});
 			for (const { harness, file, report } of reports) {
-				stdout.write(`\n${harness}\n\n${reportLines(report).join('\n')}\n`);
-				stdout.write(`Report ${shortReportId(report.id)} of ${harness} is in ${file}.\n`);
+				stdout.write(
+					`\n${paint('bold', harness)}\n\n${reportLines(report, paint).join('\n')}\n`,
+				);
+				stdout.write(
+					`Report ${paint('bold', shortReportId(report.id))} of ${harness}: ${file}\n`,
+				);
 			}
 			// A stop keeps its own exit code, so that a regression decides only a complete invocation.
 			reportStops(reports.map(({ report }) => report));

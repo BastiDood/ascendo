@@ -54,6 +54,7 @@ export {
 	pinReport,
 	PinSourceError,
 	roleLabel,
+	ROLES,
 	runSuite,
 	shortReportId,
 	type ArmSummary,
