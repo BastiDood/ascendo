@@ -5,7 +5,7 @@ import { z } from 'zod';
 import type { DatabaseAdapter } from '#adapter/database.ts';
 import type { Harness } from '#adapter/harness.ts';
 import type { Config, SessionSettings } from '#contract/config.ts';
-import type { Grader } from '#contract/grade.ts';
+import type { Grader, Trigger as TriggerContract } from '#contract/grade.ts';
 import type {
 	Icon as IconContract,
 	ToolAnnotations as ToolAnnotationsContract,
@@ -90,8 +90,14 @@ const SessionOverrides = ModelSettings.extend({
 }) satisfies z.ZodType<Partial<SessionSettings>>;
 export type SessionOverrides = z.infer<typeof SessionOverrides>;
 
-// A skill or an agent of the plugin under test, named as the session names it.
-const Trigger = z.string().regex(/^[^:\s]+:[^:\s]+$/v, 'Expected <plugin>:<name>.');
+// A skill or an agent of the plugin under test, written `<plugin>:<name>` and read as its parts.
+const Trigger = z
+	.string()
+	.regex(/^[^:\s]+:[^:\s]+$/v, 'Expected <plugin>:<name>.')
+	.transform(text => {
+		const [plugin = '', name = ''] = text.split(':');
+		return { plugin, name } satisfies TriggerContract;
+	});
 
 const TURN_REFERENCE = /^[^\/]+\/[^\/]+$/v;
 

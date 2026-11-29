@@ -94,13 +94,16 @@ describe(summarizeCases, () => {
 		expect.assertions(2);
 
 		const runs = [
-			{ ...run('a', 'plugin', 1), triggers: ['p:triage'] },
-			{ ...run('a', 'plugin', 1), triggers: ['p:triage'] },
+			{ ...run('a', 'plugin', 1), triggers: [{ plugin: 'p', name: 'triage' }] },
+			{ ...run('a', 'plugin', 1), triggers: [{ plugin: 'p', name: 'triage' }] },
 			run('a', 'plugin', 1),
 		];
-		const [a] = summarizeCases([{ id: 'a', role: 'target', triggers: ['p:triage'] }], runs);
+		const [a] = summarizeCases(
+			[{ id: 'a', role: 'target', triggers: [{ plugin: 'p', name: 'triage' }] }],
+			runs,
+		);
 
-		expect(a?.triggers.expected).toStrictEqual([{ name: 'p:triage', fired: 2 }]);
+		expect(a?.triggers.expected).toStrictEqual([{ plugin: 'p', name: 'triage', fired: 2 }]);
 		expect(a?.flags).toStrictEqual(['MISSED']);
 	});
 
@@ -108,13 +111,20 @@ describe(summarizeCases, () => {
 		expect.assertions(2);
 
 		const runs = [
-			{ ...run('a', 'plugin', 1), triggers: ['p:triage'] },
-			{ ...run('a', 'plugin', 1), triggers: ['p:triage'] },
-			{ ...run('a', 'plugin', 0), status: 'errored', triggers: ['p:triage'] },
+			{ ...run('a', 'plugin', 1), triggers: [{ plugin: 'p', name: 'triage' }] },
+			{ ...run('a', 'plugin', 1), triggers: [{ plugin: 'p', name: 'triage' }] },
+			{
+				...run('a', 'plugin', 0),
+				status: 'errored',
+				triggers: [{ plugin: 'p', name: 'triage' }],
+			},
 		] satisfies ScoredRun[];
-		const [a] = summarizeCases([{ id: 'a', role: 'target', triggers: ['p:triage'] }], runs);
+		const [a] = summarizeCases(
+			[{ id: 'a', role: 'target', triggers: [{ plugin: 'p', name: 'triage' }] }],
+			runs,
+		);
 
-		expect(a?.triggers.expected).toStrictEqual([{ name: 'p:triage', fired: 2 }]);
+		expect(a?.triggers.expected).toStrictEqual([{ plugin: 'p', name: 'triage', fired: 2 }]);
 		expect(a?.flags).toStrictEqual([]);
 	});
 

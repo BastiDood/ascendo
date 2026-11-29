@@ -5,7 +5,7 @@ import type { JsonValue } from 'type-fest';
 import { z } from 'zod';
 
 import { logsDirectory, storeDirectory } from '#artifacts.ts';
-import type { Message, WorkspaceChange } from '#contract/grade.ts';
+import type { Message, SkillRun, Trigger, WorkspaceChange } from '#contract/grade.ts';
 import { toPosix } from '#posix.ts';
 
 import { ifExists, readJson } from './files.ts';
@@ -35,17 +35,27 @@ const Change = z.strictObject({
 	status: z.enum(['created', 'modified', 'deleted']),
 }) satisfies z.ZodType<WorkspaceChange>;
 
+const StoredTrigger = z.strictObject({
+	plugin: z.string(),
+	name: z.string(),
+}) satisfies z.ZodType<Trigger>;
+
+const StoredSkillRun = z.strictObject({
+	plugin: z.string().exactOptional(),
+	name: z.string(),
+}) satisfies z.ZodType<SkillRun>;
+
 /** What every reuse reads, so that a cached rerun parses no tool call. */
 const StoredSession = z.strictObject({
 	session: SessionDescription,
-	triggers: z.array(z.string()),
+	triggers: z.array(StoredTrigger),
 	changes: z.array(Change),
 });
 export type StoredSession = z.infer<typeof StoredSession>;
 
 /** What only a grade miss reads. */
 const StoredTrace = z.strictObject({
-	skills: z.array(z.string()),
+	skills: z.array(StoredSkillRun),
 	calls: z.record(z.string(), z.record(z.string(), z.array(StoredJson))),
 	servers: z.array(z.string()),
 });

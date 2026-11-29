@@ -67,19 +67,24 @@ export function called<
 }
 
 export interface SkillUsedOptions {
+	/** The plugin of the skill; absent for a skill that belongs to no plugin. */
+	readonly plugin?: string;
 	readonly skill: string;
 	/** Defaults to at least once. */
 	readonly times?: Times;
 }
 
 /**
- * Scores 1 when the number of runs of `skill` satisfies `times`. A run is a `Skill` tool use on any
- * thread, subagents included, or a slash command that the harness expanded.
+ * Scores 1 when the number of runs of `skill` satisfies `times`. A run is any run of the skill that
+ * the harness reports, on any thread, subagents included.
  */
-export function skillUsed({ skill, times }: SkillUsedOptions) {
+export function skillUsed({ plugin, skill, times }: SkillUsedOptions) {
+	const label = typeof plugin === 'undefined' ? skill : `${plugin}:${skill}`;
 	return ({ transcript: { skills } }: GradeContext) => {
-		const runs = skills.flatMap(name => (name === skill ? [[]] : []));
-		return grade(`Skill ${skill}`, boundsOf(times), runs);
+		const runs = skills.flatMap(run =>
+			run.plugin === plugin && run.name === skill ? [[]] : [],
+		);
+		return grade(`Skill ${label}`, boundsOf(times), runs);
 	};
 }
 

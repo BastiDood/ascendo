@@ -8,6 +8,7 @@ import type { Writable } from 'type-fest';
 import { z } from 'zod';
 
 import type { DatabaseAdapter } from '#adapter/database.ts';
+import type { Trigger } from '#contract/grade.ts';
 import { AscendoError } from '#errors.ts';
 import { toPosix } from '#posix.ts';
 import type { Role } from '#run/role.ts';
@@ -120,7 +121,7 @@ export interface Case {
 	readonly overrides: SessionOverrides;
 	readonly role: Role;
 	/** The skills and agents of the plugin that every plugin run should fire. */
-	readonly triggers: readonly string[];
+	readonly triggers: readonly Trigger[];
 	readonly world: readonly ServerStart<Server>[];
 	readonly workspace?: string;
 	readonly graders: readonly NamedGrader[];

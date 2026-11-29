@@ -5,6 +5,7 @@ export type {
 	Harness,
 	HarnessHost,
 	HarnessSessions,
+	Invoked,
 	JudgeFailure,
 	JudgeOutcome,
 	JudgeOutput,

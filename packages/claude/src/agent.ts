@@ -11,7 +11,7 @@ import {
 	type SessionOptions,
 } from './session.ts';
 import { normalizeMessages } from './transcript.ts';
-import { skillsOf, triggersOf } from './triggers.ts';
+import { invokedOf } from './triggers.ts';
 
 export async function runAgent(
 	sandbox: Sandbox,
@@ -64,11 +64,7 @@ export async function runAgent(
 
 	const outcome: Writable<AgentOutcome> = {
 		messages: normalizeMessages(prompt, session.messages),
-		skills: skillsOf(session),
-		triggers: triggersOf(
-			session,
-			plugins.map(({ root }) => root),
-		),
+		invoked: invokedOf(session),
 		session: describeSession(session),
 	};
 	if (typeof session.result !== 'undefined') outcome.totals = reportedTotals(session.result);

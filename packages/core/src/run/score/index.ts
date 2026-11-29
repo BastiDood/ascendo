@@ -1,6 +1,8 @@
 import type { Writable } from 'type-fest';
 
+import type { Trigger } from '#contract/grade.ts';
 import { compareCodeUnits } from '#order.ts';
+import { triggerName } from '#run/agent/invoked.ts';
 import type { Arm } from '#run/arm.ts';
 import type { Role } from '#run/role.ts';
 
@@ -86,8 +88,7 @@ export interface ArmResult {
 	readonly graders: readonly GraderSummary[];
 }
 
-export interface TriggerCount {
-	readonly name: string;
+export interface TriggerCount extends Trigger {
 	readonly fired: number;
 }
 
@@ -125,14 +126,14 @@ export interface ScoredRun {
 	readonly score: number;
 	readonly graders: readonly GraderOutcome[];
 	/** The skills and agents of the plugin that fired; empty in the baseline arm. */
-	readonly triggers: readonly string[];
+	readonly triggers: readonly Trigger[];
 }
 
 export interface CaseInput {
 	readonly id: string;
 	readonly role: Role;
 	/** The skills and agents of the plugin that every plugin run should fire. */
-	readonly triggers: readonly string[];
+	readonly triggers: readonly Trigger[];
 }
 
 /** Summarizes the plugin arm of each case, with its triggers. */
@@ -151,21 +152,29 @@ export function summarizeCases(cases: readonly CaseInput[], runs: readonly Score
 	});
 }
 
-function readTriggers(runs: readonly ScoredRun[], expected: readonly string[]) {
-	const counts = new Map<string, number>();
+function readTriggers(runs: readonly ScoredRun[], expected: readonly Trigger[]) {
+	const counts = new Map<string, TriggerCount>();
 	for (const { triggers } of runs.filter(({ status }) => isCompleted(status))) {
-		for (const name of triggers) counts.set(name, (counts.get(name) ?? 0) + 1);
+		for (const { plugin, name } of triggers) {
+			const key = triggerName({ plugin, name });
+			const counted = counts.get(key);
+			const fired = typeof counted === 'undefined' ? 1 : counted.fired + 1;
+			counts.set(key, { plugin, name, fired });
+		}
 	}
 
-	const listed = new Set(expected);
+	const listed = new Set(expected.map(trigger => triggerName(trigger)));
 	return {
-		expected: expected.map(name => ({ name, fired: counts.get(name) ?? 0 })),
+		expected: expected.map(({ plugin, name }) => {
+			const counted = counts.get(triggerName({ plugin, name }));
+			return { plugin, name, fired: typeof counted === 'undefined' ? 0 : counted.fired };
+		}),
 		unexpected: counts
 			.entries()
-			.filter(([name]) => !listed.has(name))
-			.map(([name, fired]) => ({ name, fired }))
+			.filter(([key]) => !listed.has(key))
 			.toArray()
-			.sort(({ name: a }, { name: b }) => compareCodeUnits(a, b)),
+			.sort(([a], [b]) => compareCodeUnits(a, b))
+			.map(([, count]) => count),
 	} satisfies TriggerReading;
 }
 

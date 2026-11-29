@@ -257,7 +257,7 @@ The presets are:
 
 - `called({ server, tool, input?, result?, times? })`: the calls of a fake tool. `input` matches the arguments as the agent sent them, before the input schema of the tool transforms them.
 - `used({ tool, input?, times? })`: the tool uses of the harness, such as `Bash`.
-- `skillUsed({ skill, times? })`: the runs of one skill. A run is a `Skill` tool use on any thread, subagents included, or a slash command that the harness expanded, the same sources that [trigger detection](#triggers) reads.
+- `skillUsed({ plugin?, skill, times? })`: the runs of one skill. `plugin` names the plugin of the skill. Without it, the preset counts a skill that belongs to no plugin. A run is any run of the skill that the harness reports, the same source that [trigger detection](#triggers) reads.
 - `replyMatches({ pattern })`: the final reply.
 
 An expectation (`input` or `result`) is a plain value, a Standard Schema, or a predicate. A plain value matches as a deep subset: an object matches by the keys it lists, an array matches by its length and order with each item matched by the same rule, and any other value matches with `Object.is`. A schema matches when it validates the value. `times` is a count or `{ min?, max? }` (default `{ min: 1 }`). On a miss, the rationale names the closest call and its issues.
@@ -270,17 +270,19 @@ A grader receives a `GradeContext`:
 
 A `.md` grader is a judge. The body is the rubric. The YAML front matter can set `model`, `effort`, `thinking`, `votes` (default 3), `weight`, and `required`. The model settings override the judge settings of `+config.ts`. Each vote is a read-only session of the harness, so that the judge cannot change the evidence. `CLAUDE` gives it only the `Read`, `Grep`, and `Glob` tools. Every judge of the run shares one home (see [Isolation](#isolation)). Its working directory is `run/` in that home. `run/` holds a copy of `transcript.jsonl` and a copy of the final workspace as `workspace/`. The prompt contains only the rubric. The system prompt tells the judge that the first message of `transcript.jsonl` is the task of the agent. The session returns a structured verdict (`PASS` or `FAIL`) and a `rationale`. A session that ends with an error or without a valid verdict is a `JudgeError`, which stops the invocation (see [Stops](#stops)).
 
-`triggers` is not a grader. It is an assertion of the plugin arm that the report gives beside the score. The baseline arm can never fire a trigger of the plugin. A grader that only the plugin arm can pass would inflate the difference between the arms. A rule that both arms can meet, such as "must never invoke X", is a grader: `skillUsed({ skill: 'X', times: 0 })`.
+`triggers` is not a grader. It is an assertion of the plugin arm that the report gives beside the score. The baseline arm can never fire a trigger of the plugin. A grader that only the plugin arm can pass would inflate the difference between the arms. A rule that both arms can meet, such as "must never invoke X", is a grader: `skillUsed({ plugin: 'P', skill: 'X', times: 0 })`.
 
 ## Triggers
 
-Ascendo detects the skills and agents of the plugin that fire in the plugin arm:
+The harness reports each skill and each agent that a session ran as a record: its kind (`skill` or `agent`), its plugin, and its name. A skill or an agent that belongs to no plugin has no plugin. Core reads two things from the records. The skills of the run are every record of a skill. The triggers of the run are the skills and agents of the loaded plugins, each once, ordered by `<plugin>:<name>`. A trigger of any loaded plugin counts. The front matter writes a trigger as `<plugin>:<name>`. Discovery reads it into its plugin and its name, so that nothing later parses the text.
 
-- A `Skill` tool use whose `skill` names the plugin, on every thread, including subagents.
-- An `Agent` tool use whose `subagent_type` names the plugin.
-- A slash command that the harness expands before the model sees it. A prompt that starts with `/<plugin>:<skill>` runs the skill without a `Skill` tool use, so every session registers a `UserPromptExpansion` hook. The hook writes the expansion to `raw.jsonl` and returns nothing, so the hooks of the plugin decide as they would without it.
+`CLAUDE` reports these records:
 
-The name of each loaded plugin is the one that the `init` message gives its directory, and a trigger of any loaded plugin counts. The report shows, for each case, how often each expected trigger fired in the completed plugin runs and which other skills or agents of the plugin fired. A case whose expected trigger did not fire in every completed plugin run has the flag `MISSED`.
+- A `Skill` tool use, by its `skill`, on every thread, including subagents.
+- An `Agent` tool use, by its `subagent_type`.
+- A slash command that the harness expands before the model sees it. A prompt that starts with `/<plugin>:<skill>` runs the skill without a `Skill` tool use, so every session registers a `UserPromptExpansion` hook. The hook writes the expansion to `raw.jsonl` and returns nothing, so the hooks of the plugin decide as they would without it. Only a command whose source is a plugin names a plugin.
+
+Claude Code names the skill or agent of a plugin `<plugin>:<name>`. `CLAUDE` reads the plugin from the text before the first `:`. The report shows, for each case, how often each expected trigger fired in the completed plugin runs and which other skills or agents of the plugin fired. A case whose expected trigger did not fire in every completed plugin run has the flag `MISSED`.
 
 A run whose trigger did not fire still counts toward the scores and the verdict (intent-to-treat). The verdict measures what installing the plugin does. Leaving those runs out would bias the verdict toward the plugin: the runs that the plugin handles badly are the ones that would leave.
 

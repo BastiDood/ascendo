@@ -4,6 +4,7 @@ import type { JsonValue } from 'type-fest';
 
 import { toPosix } from '#posix.ts';
 
+import { skillsOf, triggersOf } from './agent/invoked.ts';
 import { restoreDatabase } from './database.ts';
 import { digestValue } from './digest/index.ts';
 import type { Judge, Case } from './discover/index.ts';
@@ -150,7 +151,10 @@ async function storeSession(
 ) {
 	const stored = {
 		session,
-		triggers: [...outcome.triggers],
+		triggers: triggersOf(
+			outcome.invoked,
+			plugins.map(({ name }) => name),
+		),
 		changes,
 	} satisfies StoredSession;
 	await writeSession(staging, {
@@ -160,7 +164,7 @@ async function storeSession(
 		stored,
 		locations: locationsOf({ cwd, home }, plugins, spell),
 		trace: {
-			skills: [...outcome.skills],
+			skills: skillsOf(outcome.invoked),
 			// Graders read the calls as JSON, the same as in a later invocation that reuses them.
 			calls: Calls.parse(calls),
 			servers: worlds.map(({ id }) => id),

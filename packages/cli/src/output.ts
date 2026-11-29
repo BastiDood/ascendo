@@ -16,6 +16,7 @@ import {
 	type RoleVerdict,
 	type RunRecord,
 	type SettingChange,
+	triggerName,
 } from '@ascendo/core';
 
 const RATE = { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1 } as const;
@@ -130,7 +131,7 @@ function comparedLines(evalCase: ComparedCaseSummary, runs: readonly RunRecord[]
 }
 
 function pluginLines({ id, plugin, triggers, flags }: CaseSummary, runs: readonly RunRecord[]) {
-	const expected = triggers.expected.map(({ name }) => name);
+	const expected = triggers.expected.map(trigger => triggerName(trigger));
 	return [
 		[id, ...flags].join('  '),
 		...armLines('plugin', plugin.summary, runsOf(runs, id, 'plugin'), expected),
@@ -141,7 +142,7 @@ function pluginLines({ id, plugin, triggers, flags }: CaseSummary, runs: readonl
 function unexpectedLines(unexpected: CaseSummary['triggers']['unexpected'], runs: number) {
 	if (unexpected.length === 0) return [];
 
-	const fired = unexpected.map(({ name, fired: count }) => `${name} ${count}/${runs}`);
+	const fired = unexpected.map(count => `${triggerName(count)} ${count.fired}/${runs}`);
 	return [`  ${'unexpected'.padEnd(LABEL_WIDTH)}  ${fired.join(', ')}`];
 }
 
@@ -221,7 +222,8 @@ function failingGraderLines(graders: FinishedRun['graders']) {
 
 /** The expected triggers that did not fire in a run. */
 function silentOf(triggers: FinishedRun['triggers'], expected: readonly string[]) {
-	return expected.filter(name => !triggers.includes(name));
+	const fired = new Set(triggers.map(trigger => triggerName(trigger)));
+	return expected.filter(name => !fired.has(name));
 }
 
 /** Consecutive attempts collapse into a range, so that `#1-3` stands for three runs with one outcome. */

@@ -48,11 +48,20 @@ export interface Transcript {
 	readonly reply: string;
 	readonly toolUses: readonly ToolUse[];
 	readonly calls: { readonly [S in keyof Servers]: ServerCalls<S> };
-	/**
-	 * Each skill that the session ran, once per run: a `Skill` tool use on any thread, subagents
-	 * included, or a slash command that the harness expanded.
-	 */
-	readonly skills: readonly string[];
+	/** Each skill that the session ran, once per run, on any thread, subagents included. */
+	readonly skills: readonly SkillRun[];
+}
+
+/** One run of a skill. A skill that belongs to no plugin has no `plugin`. */
+export interface SkillRun {
+	readonly plugin?: string;
+	readonly name: string;
+}
+
+/** A skill or an agent of a plugin under test, which `triggers` in `+prompt.md` writes as `<plugin>:<name>`. */
+export interface Trigger {
+	readonly plugin: string;
+	readonly name: string;
 }
 
 export interface WorkspaceChange {

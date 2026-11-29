@@ -21,11 +21,14 @@ export type {
 	ToolResultPart,
 	ToolUse,
 	ToolUsePart,
+	SkillRun,
 	Transcript,
 	TranscriptPart,
+	Trigger,
 	Workspace,
 	WorkspaceChange,
 } from '#contract/grade.ts';
+export { triggerName } from '#run/agent/invoked.ts';
 export type { Database, Register, Servers } from '#contract/servers.ts';
 export type {
 	Annotations,

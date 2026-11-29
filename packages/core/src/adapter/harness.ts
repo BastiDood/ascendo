@@ -1,7 +1,7 @@
 import type { StandardJSONSchemaV1 } from '@standard-schema/spec';
 
 import type { RunSettings, SessionSettings } from '#contract/config.ts';
-import type { Message } from '#contract/grade.ts';
+import type { Message, SkillRun } from '#contract/grade.ts';
 import type { PluginRoot, Spell } from '#run/history/index.ts';
 import type { HarnessDescription, Totals } from '#run/session.ts';
 import type { RateLimit } from '#run/stop.ts';
@@ -53,15 +53,21 @@ export interface AgentRun extends SessionRun {
 export interface AgentOutcome {
 	/** The main thread, starting with the prompt. */
 	readonly messages: readonly Message[];
-	/** Each skill that the session ran, once per run, subagents included. */
-	readonly skills: readonly string[];
-	/** The skills and agents of the plugins under test that fired, as `<plugin>:<name>`. */
-	readonly triggers: readonly string[];
+	/**
+	 * Each skill and each agent that the session ran, once per run, on any thread, subagents included.
+	 * Core reads the skills and the triggers of the run from it.
+	 */
+	readonly invoked: readonly Invoked[];
 	readonly session: HarnessDescription;
 	/** What the session reported in total, including what a resumed recording carried; absent without a result. */
 	readonly totals?: Totals;
 	/** The session of a recorded turn, without the locations of this machine; absent when it never started. */
 	readonly recording?: string;
+}
+
+/** A skill or an agent that a session ran. One that belongs to no plugin has no `plugin`. */
+export interface Invoked extends SkillRun {
+	readonly kind: 'skill' | 'agent';
 }
 
 export interface JudgeRun extends SessionRun {
