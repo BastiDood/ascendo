@@ -1,0 +1,58 @@
+import { formatChange, formatRate } from './format.ts';
+
+interface ShiftProps {
+	/** The reference: the control, or the pin; absent without one. */
+	readonly from: number | undefined;
+	/** The subject: the treatment, or the current run. */
+	readonly to: number | undefined;
+	/** Whether to print the change after the values. */
+	readonly change?: boolean;
+}
+
+/**
+ * Both arms on one track from 0% to 100%: a hollow dot for the reference, a solid dot for the subject,
+ * and a segment between them that is green for a gain and red for a loss.
+ */
+export function Shift({ from, to, change = false }: ShiftProps) {
+	return typeof to === 'undefined' ? null : (
+		<div class="flex items-center gap-3">
+			<div class="relative h-3 w-28 shrink-0">
+				<div class="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-border" />
+				{typeof from === 'undefined' ? null : <Segment from={from} to={to} />}
+				{typeof from === 'undefined' ? null : (
+					<span
+						class="absolute top-1/2 size-2.5 -translate-1/2 rounded-full border-2 border-muted-foreground bg-card"
+						style={{ left: formatRate(from) }}
+					/>
+				)}
+				<span
+					class="absolute top-1/2 size-2.5 -translate-1/2 rounded-full bg-foreground"
+					style={{ left: formatRate(to) }}
+				/>
+			</div>
+			<span>
+				{typeof from === 'undefined' ? null : (
+					<span class="text-muted-foreground">{formatRate(from)} → </span>
+				)}
+				{formatRate(to)}
+			</span>
+			{change && typeof from !== 'undefined' ? <Change delta={to - from} /> : null}
+		</div>
+	);
+}
+
+/** A difference of two rates, green for a gain and red for a loss. */
+export function Change({ delta }: { delta: number }) {
+	return <span class={delta >= 0 ? 'text-gain' : 'text-loss'}>{formatChange(delta)}</span>;
+}
+
+/** The segment between the two dots of a shift, colored by its direction. */
+function Segment({ from, to }: { from: number; to: number }) {
+	const low = Math.min(from, to);
+	return (
+		<div
+			class={`absolute top-1/2 h-0.5 -translate-y-1/2 rounded-full ${to >= from ? 'bg-score-pass' : 'bg-score-fail'}`}
+			style={{ left: formatRate(low), width: formatRate(Math.abs(to - from)) }}
+		/>
+	);
+}

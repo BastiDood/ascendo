@@ -1,1 +1,99 @@
 @import 'tailwindcss' source('.');
+@plugin '@iconify/tailwind4';
+
+/*
+ * The tokens of the page; the system theme picks the light or the dark set. The score scale diverges
+ * from green through gray to red. Each step differs from its neighbors in lightness, so that it stays
+ * distinct under color blindness. The series colors tell the kinds of tokens apart.
+ */
+:root {
+	--background: #ffffff;
+	--foreground: #09090b;
+	--card: #ffffff;
+	--popover: #ffffff;
+	--muted: #f4f4f5;
+	--muted-foreground: #5b5b66;
+	--border: #e0e0e4;
+	--primary: #18181b;
+	--primary-foreground: #fafafa;
+	--ring: #a1a1aa;
+	--score-pass: #085c29;
+	--score-high: #62c47f;
+	--score-mid: #8f8f89;
+	--score-low: #f7b0b0;
+	--score-fail: #e85050;
+	--gain: #087a36;
+	--loss: #b42323;
+	--series-1: #2a78d6;
+	--series-2: #eb6834;
+	--series-3: #1baf7a;
+	--series-4: #eda100;
+}
+
+@media (prefers-color-scheme: dark) {
+	:root {
+		--background: #09090b;
+		--foreground: #fafafa;
+		--card: #111113;
+		--popover: #18181b;
+		--muted: #232327;
+		--muted-foreground: #b4b4bd;
+		--border: #2c2c31;
+		--primary: #fafafa;
+		--primary-foreground: #18181b;
+		--ring: #52525b;
+		--score-pass: #2fb35a;
+		--score-high: #b4f0c4;
+		--score-mid: #4a4a45;
+		--score-low: #f5a3a3;
+		--score-fail: #c93030;
+		--gain: #4cc777;
+		--loss: #f5a3a3;
+		--series-1: #3987e5;
+		--series-2: #d95926;
+		--series-3: #199e70;
+		--series-4: #c98500;
+	}
+}
+
+@theme inline {
+	--color-background: var(--background);
+	--color-foreground: var(--foreground);
+	--color-card: var(--card);
+	--color-popover: var(--popover);
+	--color-muted: var(--muted);
+	--color-muted-foreground: var(--muted-foreground);
+	--color-border: var(--border);
+	--color-primary: var(--primary);
+	--color-primary-foreground: var(--primary-foreground);
+	--color-ring: var(--ring);
+	--color-score-pass: var(--score-pass);
+	--color-score-high: var(--score-high);
+	--color-score-mid: var(--score-mid);
+	--color-score-low: var(--score-low);
+	--color-score-fail: var(--score-fail);
+	--color-gain: var(--gain);
+	--color-loss: var(--loss);
+	--color-series-1: var(--series-1);
+	--color-series-2: var(--series-2);
+	--color-series-3: var(--series-3);
+	--color-series-4: var(--series-4);
+}
+
+@layer base {
+	* {
+		border-color: var(--border);
+	}
+
+	body {
+		background-color: var(--background);
+		color: var(--foreground);
+		-webkit-font-smoothing: antialiased;
+		font-feature-settings: 'cv11', 'ss01';
+	}
+
+	:focus-visible {
+		outline: 2px solid var(--ring);
+		outline-offset: 1px;
+	}
+}
