@@ -750,6 +750,7 @@ The harness owns the isolation of its sessions. `claude()` isolates them as foll
   - `SystemDrive` and `LOCALAPPDATA` of the host on Windows. The native sandbox of Windows requires them.
 - The config of every session sets:
   - `windows.sandbox = "mxc"` on Windows. MXC is the native sandbox of Windows. It needs no setup. It changes no account, ACL, or firewall rule of the host.
+  - `project_root_markers = []`. The working directory is then the root of the project. Codex reads no `.codex/config.toml` and no `.agents/skills/` of a parent directory, even when a parent directory has a `.git`. `settingSources: []` has the same effect in Claude Code.
   - `project_doc_max_bytes = 0`. Codex then reads no `AGENTS.md`.
   - `memories.use_memories = false` and `memories.generate_memories = false`.
   - `skills.bundled.enabled = false`. Codex then lists none of its bundled skills. `claude()` also disables its bundled skills.

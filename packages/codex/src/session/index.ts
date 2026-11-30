@@ -105,11 +105,14 @@ export function codexHomeOf(home: string) {
 
 /**
  * The config of every session. MXC is the native sandbox of Windows. It needs no setup and changes
- * no account, ACL, or firewall rule of the host. The other settings keep the project instructions,
- * the memories, the bundled skills of Codex, and the `hidden` skills of the user out of the session.
+ * no account, ACL, or firewall rule of the host. Without project root markers, the working directory
+ * is the root of the project, so no config or skill of a parent directory reaches the session. The
+ * other settings keep the project instructions, the memories, the bundled skills of Codex, and the
+ * `hidden` skills of the user out of the session.
  */
 function isolation(hidden: readonly string[]) {
 	const config: Config = {
+		project_root_markers: [],
 		project_doc_max_bytes: 0,
 		memories: { use_memories: false, generate_memories: false },
 		skills: {
