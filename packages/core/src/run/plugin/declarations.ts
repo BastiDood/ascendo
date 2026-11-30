@@ -35,6 +35,11 @@ export const ClaudeManifest = z.looseObject({
 /** `plugin.json` of an Agent Plugin, which declares no component. */
 export const AgentManifest = z.looseObject({ name: z.string().min(1) });
 
+/** The `$schema` of every version of Agent Plugins, by which Codex tells its manifest from another `plugin.json`. */
+export const AgentSchema = z.looseObject({
+	$schema: z.string().startsWith('https://agent-plugins.org/schemas/'),
+});
+
 /** The server names of `mcp.json` of an Agent Plugin, the only place that it declares MCP servers. */
 export const AgentMcpFile = z
 	.looseObject({ mcpServers: ServerEntries })

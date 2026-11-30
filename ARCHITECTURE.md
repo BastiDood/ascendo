@@ -181,15 +181,18 @@ Ascendo supports three plugin formats:
 
 | Format       | Manifest                     | MCP servers                                                                                                                                                              |
 | ------------ | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Claude       | `.claude-plugin/plugin.json` | `.mcp.json` at the root (as `{ "mcpServers": { … } }` or as the server map itself) and `mcpServers` of the manifest (servers inline or the path of a configuration file) |
-| Codex        | `.codex-plugin/plugin.json`  | The same as a Claude manifest                                                                                                                                            |
 | Agent Plugin | `plugin.json` at the root    | `mcp.json` at the root with `mcpServers`                                                                                                                                 |
+| Codex        | `.codex-plugin/plugin.json`  | The same as a Claude manifest                                                                                                                                            |
+| Claude       | `.claude-plugin/plugin.json` | `.mcp.json` at the root (as `{ "mcpServers": { … } }` or as the server map itself) and `mcpServers` of the manifest (servers inline or the path of a configuration file) |
 
-A directory with none of these manifests is no plugin. A plugin can have several manifests. Each harness reads the manifest of its own format. Discovery therefore reads every manifest that exists:
+A root `plugin.json` is an Agent Plugins manifest only when its `$schema` starts with `https://agent-plugins.org/schemas/`. Codex reads it by the same rule. Any other root `plugin.json` is no manifest.
+
+A directory with none of these manifests is no plugin. A plugin can have several manifests. Each harness reads the manifest of its own format. Discovery therefore reads every manifest that exists, in the order of the table, which is the order of Codex:
 
 - Every manifest must give the plugin the same name. A manifest that names another plugin is an `InvalidPluginFileError`.
 - The plugin declares the servers of every manifest. Each of them needs a fake.
 - Every manifest and every file that it names are part of the session key.
+- Claude Code needs no manifest. Without `.claude-plugin/plugin.json`, it names the plugin by its directory. A plugin without a Claude manifest must therefore be in a directory with its name. Any other directory is a `PluginSourceError`.
 
 Only the bundle names its servers. A manifest that points `mcpServers` at an MCPB bundle or a URL is therefore rejected. A configuration file that the manifest names must exist.
 
