@@ -713,7 +713,8 @@ The harness owns the isolation of its sessions. `claude()` isolates them as foll
     - `CLAUDE_CODE_DISABLE_REFUSAL_FALLBACK=1`: a refusal does not switch the session to a fallback model. Every score thus comes from the configured model.
     - `CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1`: no small-model request names the session. This saves its cost in every run.
 - Each invocation has one temporary directory, `ascendo-XXXXXX` in the temp directory of the OS. It is the only directory that `mkdtemp` creates.
-  - The temporary directory holds one directory for the harness, named by its `id`. That directory holds the home of every session.
+  - The temporary directory holds one directory for the harness, named by its `id`. That directory holds the home of every session in `agents/` and `judges/`.
+  - Core passes that directory to the harness as `HarnessHost.directory`. The harness keeps what its sessions share in any other entry, so that it writes it once for the invocation. `codex()` keeps its plugin copies in `plugins/`.
   - Each session has a home of its own. A session therefore never reads the configuration, the memory, or the sessions of the user or of another session.
   - Core creates the home and the working directory below it. Core passes both to the harness.
   - `claude()` keeps its state in `.claude/` of the home. This matches the machine of a user.

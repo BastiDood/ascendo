@@ -14,6 +14,12 @@ export interface HarnessHost {
 	readonly env: Readonly<Record<string, string | undefined>>;
 	/** After a rejection, no session of the invocation can succeed. */
 	readonly onRateLimit: (limit: RateLimit) => void;
+	/**
+	 * The directory of the harness in the directory of the invocation, which the caller deletes. The
+	 * homes of its sessions are in `agents/` and `judges/` below it. The harness keeps what its
+	 * sessions share in any other entry, so that it writes that once for the invocation.
+	 */
+	readonly directory: string;
 }
 
 /** What every session of a harness takes. */

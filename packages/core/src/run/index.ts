@@ -195,9 +195,12 @@ async function openLane(
 			stop.abort(new RateLimitedError(limit));
 		},
 	};
-	const sessions = harness.start(host);
-	const judges = judgeHarness === harness ? sessions : judgeHarness.start(host);
 	const homes = join(directory, harness.id);
+	const sessions = harness.start({ ...host, directory: homes });
+	const judges =
+		judgeHarness === harness
+			? sessions
+			: judgeHarness.start({ ...host, directory: join(directory, judgeHarness.id) });
 
 	// The memo of the recordings calls back into the invocation that holds it.
 	const invocation: Invocation = {
