@@ -1,10 +1,11 @@
 import { compose } from '@bastidood/oxlint-config';
 import { CORE } from '@bastidood/oxlint-config/core';
+import { JSX_A11Y } from '@bastidood/oxlint-config/jsx-a11y';
 import { NODE } from '@bastidood/oxlint-config/node';
 import { VITEST } from '@bastidood/oxlint-config/vitest';
 import { defineConfig } from 'oxlint';
 
 export default defineConfig({
-	extends: [compose(CORE, NODE, VITEST)],
+	extends: [compose(CORE, NODE, VITEST, JSX_A11Y)],
 	options: { respectEslintDisableDirectives: false },
 });
