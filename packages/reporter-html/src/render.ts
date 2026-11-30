@@ -10,6 +10,6 @@ export interface AssetLinks {
  */
 export async function loadDocument() {
 	await import('./hooks.ts');
-	const { renderDocument } = await import('./html/index.tsx');
+	const { renderDocument } = await import('#html/index.tsx');
 	return renderDocument;
 }

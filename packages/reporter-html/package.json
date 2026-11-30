@@ -9,7 +9,9 @@
 		".": "./src/index.ts"
 	},
 	"files": [
-		"dist"
+		"dist",
+		"src/html",
+		"!src/html/**/*.test.ts"
 	],
 	"publishConfig": {
 		"exports": {

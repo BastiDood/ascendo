@@ -958,7 +958,7 @@ The reporter compiles its components from their sources on each invocation, in t
 - `loadDocument` imports `html/index.tsx` after it registers a load hook. The hook compiles each component as Node loads it: Solid compiles the JSX for the server, and Rolldown strips the types. Node does not strip types below `node_modules`, so the hook handles every `.ts` and `.tsx` file of `html/`. Node resolves the imports of the components as usual, and nothing reaches the disk.
 - The hook applies to the whole process, so that only the first render registers it. Node runs the hooks of `registerHooks` synchronously, so the hook compiles synchronously.
 - The reporter is a composite TypeScript project that emits only declarations, and the CLI references it. A consumer thus checks against those declarations and never reaches the components, which need JSX and the DOM. `loadDocument` therefore imports the page by its path, with its full type.
-- tsdown copies `src/html/` to `dist/html/` and keeps `./html/` out of the bundle. A module that resolves `./html/…` therefore sits directly in `src/`, so that the path is the same from `src/` and from `dist/`.
+- The package ships `src/html/` beside `dist/`, and every module reaches the components through the subpath `#html/…`, which resolves to `src/html/` in the workspace and in the published package alike. tsdown keeps `#html/` out of the bundle.
 - The compilers are native binaries, which work only as installed dependencies. `deps.onlyBundle: []` therefore fails the build when tsdown would bundle a dependency.
 
 ## Errors

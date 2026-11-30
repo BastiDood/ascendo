@@ -5,8 +5,8 @@ import { transformSync } from 'rolldown/utils';
 
 import { compileSolid } from './compile.ts';
 
-/** The components. Their imports stay below this directory or name a package. */
-const { href: COMPONENTS } = new URL('html/', import.meta.url);
+/** The components, which the package ships as sources. Their imports stay below this directory or name a package. */
+const { href: COMPONENTS } = new URL('./', import.meta.resolve('#html/index.tsx'));
 
 const decoder = new TextDecoder();
 
