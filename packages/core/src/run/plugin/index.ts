@@ -17,7 +17,7 @@ import {
 
 export { UnsupportedMcpError } from './declarations.ts';
 
-/** A plugin of a Claude manifest or of an Agent Plugins manifest. */
+/** A plugin with a Claude manifest, a Codex manifest, an Agent Plugins manifest, or several of them. */
 export interface Plugin {
 	readonly name: string;
 	/** The absolute directory of the plugin. */
@@ -29,11 +29,12 @@ export interface Plugin {
 }
 
 /**
- * What Claude Code loads from a plugin of either format. The MCP servers are faked, but their
+ * What a harness loads from a plugin of any format. The MCP servers are faked, but their
  * declarations stay in the key, so that a renamed server reruns the plugin.
  */
 const COMPONENTS = [
 	'.claude-plugin',
+	'.codex-plugin',
 	'.mcp.json',
 	'agents',
 	'commands',
@@ -61,7 +62,7 @@ export class PluginManifestError extends AscendoError {
 
 	constructor(root: string) {
 		super(
-			`${root} has neither .claude-plugin/plugin.json nor plugin.json, so it is no plugin that Ascendo supports.`,
+			`${root} has no .claude-plugin/plugin.json, .codex-plugin/plugin.json, or plugin.json, so it is no plugin that Ascendo supports.`,
 		);
 		this.root = root;
 	}
@@ -122,18 +123,50 @@ export async function loadPlugins(source: string) {
 	return plugins.toSorted(({ name: a }, { name: b }) => compareCodeUnits(a, b));
 }
 
-/** A Claude manifest wins, as it does in Claude Code. */
+/**
+ * Each harness reads the manifest of its own format, so the plugin declares the servers of every
+ * manifest that it has. Every manifest must give the plugin the same name.
+ */
 async function loadPlugin(root: string) {
-	const [claude, agent, namespaces] = await Promise.all([
-		readOptional(join(root, '.claude-plugin', 'plugin.json'), ClaudeManifest),
-		readOptional(join(root, 'plugin.json'), AgentManifest),
+	const [declarations, namespaces] = await Promise.all([
+		declarationsOf(root),
 		namespacesOf(root),
 	]);
-	const components = [...COMPONENTS, ...namespaces];
+	const [first] = declarations;
+	if (typeof first === 'undefined') throw new PluginManifestError(root);
 
-	if (typeof claude !== 'undefined') return await claudePlugin(root, claude, components);
-	if (typeof agent !== 'undefined') return await agentPlugin(root, agent.name, components);
-	throw new PluginManifestError(root);
+	const other = declarations.find(({ name }) => name !== first.name);
+	if (typeof other !== 'undefined') {
+		throw new InvalidPluginFileError(
+			other.manifest,
+			`It names the plugin ${other.name}, but ${first.manifest} names it ${first.name}.`,
+		);
+	}
+	return pluginOf(
+		first.name,
+		root,
+		declarations.flatMap(({ servers }) => servers),
+		[...COMPONENTS, ...namespaces, ...declarations.flatMap(({ files }) => files)],
+	);
+}
+
+/** What one manifest declares. */
+interface Declaration {
+	readonly manifest: string;
+	readonly name: string;
+	readonly servers: readonly string[];
+	/** The configuration files that the manifest names, which change what a session does. */
+	readonly files: readonly string[];
+}
+
+/** The declarations of each manifest that exists: Claude, Codex, then Agent Plugins. */
+async function declarationsOf(root: string) {
+	const [claude, codex, agent] = await Promise.all([
+		manifestDeclaration(root, join('.claude-plugin', 'plugin.json')),
+		manifestDeclaration(root, join('.codex-plugin', 'plugin.json')),
+		agentDeclaration(root),
+	]);
+	return [claude, codex, agent].filter(declaration => typeof declaration !== 'undefined');
 }
 
 async function namespacesOf(root: string) {
@@ -144,12 +177,16 @@ async function namespacesOf(root: string) {
 	);
 }
 
-/** The servers of `.mcp.json`, and of the manifest: inline, or in the files that it names. */
-async function claudePlugin(
-	root: string,
-	{ name, mcpServers }: z.infer<typeof ClaudeManifest>,
-	components: readonly string[],
-) {
+/**
+ * The servers of `.mcp.json`, and of the manifest: inline, or in the files that it names. A Codex
+ * manifest declares its servers as a Claude manifest does.
+ */
+async function manifestDeclaration(root: string, path: string) {
+	const manifest = join(root, path);
+	const parsed = await readOptional(manifest, ClaudeManifest);
+	if (typeof parsed === 'undefined') return;
+
+	const { name, mcpServers } = parsed;
 	const { names, files } = manifestServersOf(name, mcpServers);
 	const [fromFile, fromFiles] = await Promise.all([
 		readOptional(join(root, '.mcp.json'), ClaudeMcpFile),
@@ -157,7 +194,7 @@ async function claudePlugin(
 	]);
 	const servers = [...names, ...fromFiles.flat()];
 	if (typeof fromFile !== 'undefined') servers.push(...fromFile);
-	return pluginOf(name, root, servers, [...components, ...files]);
+	return { manifest, name, servers, files } satisfies Declaration;
 }
 
 /** A file that a manifest names must exist, so that a typo never hides a server. */
@@ -170,9 +207,13 @@ async function readNamed<Output>(file: string, schema: z.ZodType<Output>) {
 }
 
 /** An Agent Plugin declares its servers only in `mcp.json`. */
-async function agentPlugin(root: string, name: string, components: readonly string[]) {
+async function agentDeclaration(root: string) {
+	const manifest = join(root, 'plugin.json');
+	const parsed = await readOptional(manifest, AgentManifest);
+	if (typeof parsed === 'undefined') return;
+
 	const servers = await readOptional(join(root, 'mcp.json'), AgentMcpFile);
-	return pluginOf(name, root, servers ?? [], components);
+	return { manifest, name: parsed.name, servers: servers ?? [], files: [] } satisfies Declaration;
 }
 
 /** Absent when the file is missing; a file that exists must parse, so that a typo never hides a server. */

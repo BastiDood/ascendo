@@ -173,15 +173,20 @@ The `plugins` of the marketplace list each plugin by `name` and by a local `sour
 - The name of each entry must match the manifest of its plugin.
 - No name may appear twice.
 
-Ascendo supports two plugin formats:
+Ascendo supports three plugin formats:
 
 | Format       | Manifest                     | MCP servers                                                                                                                                                              |
 | ------------ | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Claude       | `.claude-plugin/plugin.json` | `.mcp.json` at the root (as `{ "mcpServers": { … } }` or as the server map itself) and `mcpServers` of the manifest (servers inline or the path of a configuration file) |
 | Agent Plugin | `plugin.json` at the root    | `mcp.json` at the root with `mcpServers`                                                                                                                                 |
 
-A directory with neither manifest is no plugin. A Claude manifest wins when both exist. Claude Code does the same.
+A directory with none of these manifests is no plugin. A plugin can have several manifests. Each harness reads the manifest of its own format. Discovery therefore reads every manifest that exists:
 
+- Every manifest must give the plugin the same name. A manifest that names another plugin is an `InvalidPluginFileError`.
+- The plugin declares the servers of every manifest. Each of them needs a fake.
+- Every manifest and every file that it names are part of the session key.
+
+| Codex        | `.codex-plugin/plugin.json`  | The same as a Claude manifest                                                                                                                                            |
 Only the bundle names its servers. A manifest that points `mcpServers` at an MCPB bundle or a URL is therefore rejected. A configuration file that the manifest names must exist.
 
 `plugins` in `+config.ts` lists the plugins that every case loads together. It defaults to every plugin of the source.
