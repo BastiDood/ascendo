@@ -4,6 +4,10 @@ An offline evaluation runner for Claude Code plugins. It fakes each MCP server o
 
 ## Typical Workflow
 
+When testing the Ascendo CLI:
+
+1. Run `pnpm asc` as the base command.
+
 After implementing a feature, fixing a bug, refactoring modules, or any other notable change to the codebase:
 
 1. Run the linter `pnpm lint:fix`.
