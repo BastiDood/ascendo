@@ -1,0 +1,61 @@
+import type { JudgeFailure, JudgeOutcome, JudgeOutput, JudgeRun } from '@ascendo/core/adapter';
+import type { ThreadItem } from '@openai/codex-sdk';
+import type { Writable } from 'type-fest';
+
+import {
+	codexFor,
+	runTurn,
+	sessionSettings,
+	threadOptions,
+	type Sandbox,
+} from './session/index.ts';
+
+/** Read-only, so that a judge cannot change the evidence it grades. */
+export async function runJudge(
+	sandbox: Sandbox,
+	{ prompt, instructions, output, overrides, home, cwd, raw, signal, onTotals }: JudgeRun,
+) {
+	const settings = sessionSettings(sandbox, overrides);
+	const codex = await codexFor(sandbox, home, { developer_instructions: instructions });
+	const thread = codex.startThread(threadOptions(settings, cwd, 'read-only'));
+	// The API takes a strict JSON schema without its `$schema` keyword.
+	const { $schema: _, ...outputSchema } = output['~standard'].jsonSchema.output({
+		target: 'draft-07',
+	});
+
+	const turn = await runTurn({
+		thread,
+		prompt,
+		model: settings.model,
+		outputSchema,
+		raw,
+		signal,
+		onTotals,
+		onRateLimit: sandbox.onRateLimit,
+	});
+
+	const outcome: Writable<JudgeOutcome> = {
+		session: turn.session,
+		result: verdictOf(turn.session.errors, turn.items),
+	};
+	if (typeof turn.totals !== 'undefined') outcome.totals = turn.totals;
+	return outcome;
+}
+
+function verdictOf(errors: readonly string[], items: readonly ThreadItem[]) {
+	if (errors.length > 0) return failure(`the session ended with an error: ${errors.join(' ')}`);
+	const answer = items.findLast(item => item.type === 'agent_message');
+	if (typeof answer === 'undefined') return failure('the session ended without an answer.');
+
+	try {
+		const value: unknown = JSON.parse(answer.text);
+		return { type: 'output', value } satisfies JudgeOutput;
+	} catch (error) {
+		if (!(error instanceof SyntaxError)) throw error;
+		return failure(`the answer is not JSON (${error.message}): ${answer.text}`);
+	}
+}
+
+function failure(reason: string) {
+	return { type: 'failure', reason } satisfies JudgeFailure;
+}

@@ -38,10 +38,13 @@ A package that the files of `evals/` import is a peer: `@ascendo/core` of every 
 | ------------------ | --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
 | `@ascendo/core`    | Discovery, fake tool servers, the SQLite databases, planning, the cache, grading, scoring, reports, pins. | `zod`, `type-fest`, `@standard-schema/spec`, `p-queue`, `@std/front-matter`        |
 | `@ascendo/claude`  | `claude()`, the harness: Claude Code through the Claude Agent SDK.                                        | `@anthropic-ai/claude-agent-sdk`, `@anthropic-ai/sdk`, `@modelcontextprotocol/sdk` |
+| `@ascendo/codex`   | `codex()`, the harness: Codex through the Codex SDK.                                                      | `@openai/codex-sdk`, `@modelcontextprotocol/server`, `@modelcontextprotocol/node`  |
 | `@ascendo/drizzle` | `DRIZZLE`, the database adapter: the tables of `+schema.ts` and a Drizzle `db`.                           | `drizzle-kit`                                                                      |
 | `@ascendo/cli`     | The `asc` command.                                                                                        | `@drizzle-team/brocli`                                                             |
 
 The harness runs the tool servers in this process. `claude()` exposes each one as an in-process MCP server.
+
+Codex runs as a child process. `codex()` therefore serves the tool servers of a session over Streamable HTTP. `toNodeHandler` of `@modelcontextprotocol/node` adapts each MCP handler to `node:http`. Each tool server of a session listens on a loopback port of its own. The config of the session names one URL for each server. It approves every call of a server. A user approves a server that they installed in the same way.
 
 The Agent SDK requires `@modelcontextprotocol/sdk` in any case. The harness therefore owns it.
 
@@ -133,6 +136,7 @@ export default {
 - `harness` runs the sessions with its settings (see [Packages](#packages)). It is one harness or a list of them. Several harnesses run the suite side by side on one scheduler (see [Harnesses](#harnesses)).
   - Core holds no setting of a model. Each harness defines its own settings and checks them.
   - `claude()` takes `model`, `effort`, `thinking`, `maxTurns`, and `maxBudgetUsd`.
+  - `codex()` takes `model` and `effort`.
 - `judge` (optional, a field of the harness) is the harness whose sessions vote for the judges. It can be the same adapter with other settings or another adapter. Without it, the harness judges its own runs with its own settings.
 - `database` (optional) is the schema layer of the fake servers (see [Servers](#servers)).
 - `concurrency` (default 1) is the most sessions that run at the same time: agent sessions, judge votes, and turn recordings together.
@@ -154,12 +158,12 @@ Each harness keeps its own:
 
 - Settings, judge harness, and session homes. The homes are below the directory of the harness in the directory of the invocation.
 - Store, logs, report, and pin below `.ascendo/` (see [Results](#results)).
-- Ledger. Each report gives the cost of its own harness.
+- Ledger. Each report gives the tokens of its own harness. It gives the cost only when the harness prices its sessions. `codex()` prices none.
 - Stop for a rate limit (see [Stops](#stops)).
 
 The harnesses share the discovered suite, the template databases, the digests of the suite, and one report ID. `asc pin <id>` therefore pins the reports of every harness of one invocation together.
 
-Two harnesses of one suite need two IDs. `claude({ id })` sets the ID of a Claude harness. Two harnesses with one ID are a `DuplicateHarnessError`.
+Two harnesses of one suite need two IDs. `claude({ id })` sets the ID of a Claude harness. `codex({ id })` sets the ID of a Codex harness. Two harnesses with one ID are a `DuplicateHarnessError`.
 
 The reports of two harnesses are not compared with each other. The harnesses detect triggers differently and can grade with different judges. Each report therefore compares its own arms and its own pin.
 
@@ -178,6 +182,7 @@ Ascendo supports three plugin formats:
 | Format       | Manifest                     | MCP servers                                                                                                                                                              |
 | ------------ | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Claude       | `.claude-plugin/plugin.json` | `.mcp.json` at the root (as `{ "mcpServers": { … } }` or as the server map itself) and `mcpServers` of the manifest (servers inline or the path of a configuration file) |
+| Codex        | `.codex-plugin/plugin.json`  | The same as a Claude manifest                                                                                                                                            |
 | Agent Plugin | `plugin.json` at the root    | `mcp.json` at the root with `mcpServers`                                                                                                                                 |
 
 A directory with none of these manifests is no plugin. A plugin can have several manifests. Each harness reads the manifest of its own format. Discovery therefore reads every manifest that exists:
@@ -186,14 +191,19 @@ A directory with none of these manifests is no plugin. A plugin can have several
 - The plugin declares the servers of every manifest. Each of them needs a fake.
 - Every manifest and every file that it names are part of the session key.
 
-| Codex        | `.codex-plugin/plugin.json`  | The same as a Claude manifest                                                                                                                                            |
 Only the bundle names its servers. A manifest that points `mcpServers` at an MCPB bundle or a URL is therefore rejected. A configuration file that the manifest names must exist.
 
 `plugins` in `+config.ts` lists the plugins that every case loads together. It defaults to every plugin of the source.
 
 A case or a root turn can set its own `plugins` in its front matter. A case that continues a turn and a child turn load the plugins of the turn that they continue. They therefore cannot set `plugins`.
 
-The plugin arm loads the plugins of its set with `skipMcpDiscovery: true`. Claude Code then reads none of their MCP declarations and contacts no server.
+The plugin arm of `claude()` loads the plugins of its set with `skipMcpDiscovery: true`. Claude Code then reads none of their MCP declarations. It contacts no server.
+
+The plugin arm of `codex()` installs each plugin of its set into the home of the session. The install matches `codex plugin add`:
+
+- `codex()` copies the plugin to `plugins/cache/ascendo/<plugin>/local/` of `CODEX_HOME`. Codex loads that directory whatever version the manifest names.
+- The copy has no MCP servers. `codex()` leaves out `.mcp.json` and `mcp.json`. It removes `mcpServers` from each manifest that Codex reads: `plugin.json`, `.codex-plugin/plugin.json`, `.claude-plugin/plugin.json`, and `.cursor-plugin/plugin.json`. Codex therefore starts no server of a plugin. `skipMcpDiscovery` has the same effect in Claude Code.
+- A marketplace named `ascendo` lists the plugins. The config enables each of them.
 
 Every MCP server is a user server. A fake in `servers/` stands for a server that the user installed before the run. Both arms therefore open every fake.
 
@@ -325,14 +335,17 @@ A root turn can set `plugins`. A child turn loads the plugins of its parent (see
 
 A turn is recorded once for each session key and resumed by every case that continues it. A recording in `.ascendo/store/<harness>/turns/<session-key>/` holds:
 
-- `session.jsonl`: the session of the harness, such as the session file of Claude Code.
+- `session.jsonl`: the session of the harness, such as the session file of Claude Code or the rollout of Codex.
   - The harness replaces the working directory, the home directory, the root of each loaded plugin, and the session ID by placeholders.
   - The config directory of the harness sits in the home. The placeholder of the home therefore covers it.
   - The placeholders make the recording portable. The harness restores them for each session that continues the turn.
   - The harness replaces each path in every spelling that it writes the path in. Each spelling gets a placeholder of its own. The harness restores each spelling as it was.
+  - Core reads the forward-slash form of a path as the path itself. That form therefore comes back in the native form. Windows reads both.
   - `claude()` writes the native path, the drive form `/c/Users/…` in the Git context of each tool call, and the form that its Bash tool prints on Windows.
     - On Windows, its Bash tool is Git Bash. The default mount table of Git for Windows mounts the temp folder of the user as `/tmp` and every other path by its drive. A working directory therefore prints as `/tmp/…`.
     - On Linux and macOS every form is the native path.
+  - `codex()` writes the native path, its forward-slash form in PowerShell commands, and a `file:` URL.
+    - A session that continues a turn writes the rollout under a new thread ID. It then resumes that thread. The recording thus stays the same for every session that continues it.
 - `meta.json`: the harness version, the recording time (`recordedAt`), and `carried`: the cost and the tokens that the recording session reported. A session that resumes or forks a transcript reports its totals again. Each session that continues the turn therefore subtracts `carried` and counts only its own spend.
 - `workspace/`: the files after the turn.
 - `databases/<server>.db`: each serialized database after the turn.
@@ -406,7 +419,9 @@ A grader does not write files.
 
 A `.md` grader is a judge. The body is the rubric. The YAML front matter can set `votes` (default 3), `weight`, `required`, and a section of the judge harness that overrides its settings for this judge (see [Configuration](#configuration)).
 
-Each vote is a read-only session of the harness. The judge thus cannot change the evidence. `claude()` gives it only the `Read`, `Grep`, and `Glob` tools.
+Each vote is a read-only session of the harness. The judge thus cannot change the evidence. `claude()` gives it only the `Read`, `Grep`, and `Glob` tools. `codex()` runs it in the `read-only` sandbox of Codex.
+
+`codex()` passes the system prompt of the judge as the developer instructions of the session. An output schema constrains the final message. The verdict is the JSON of that message.
 
 Every judge of the run shares one home (see [Isolation](#isolation)). Its working directory is `run/` in that home. `run/` holds a copy of `transcript.jsonl` and a copy of the final workspace as `workspace/`.
 
@@ -440,6 +455,15 @@ The front matter writes a trigger as `<plugin>:<name>`. Discovery reads it into 
   - Only a command whose source is a plugin names a plugin.
 
 Claude Code names the skill or agent of a plugin `<plugin>:<name>`. `claude()` reads the plugin from the text before the first `:`.
+
+`codex()` reports a skill for each `SKILL.md` that a successful shell command printed:
+
+- Codex lists its skills to the model. The model runs a skill by reading its `SKILL.md`.
+- A skill counts only when the output of the command holds the line `name: <skill>` of its front matter. A command that only tests for the file does not count. A glob names no skill.
+- A file at `skills/<skill>/SKILL.md` of an installed plugin names that plugin. Any other `SKILL.md` names a skill without a plugin.
+- Codex has no plugin agents. `codex()` therefore reports no agents.
+- The stream of a thread holds no item of a subagent of Codex. A skill that only a subagent runs therefore does not count. Nor does a skill that the model applies from its description without reading its `SKILL.md`.
+- Codex injects a skill that the prompt names as `$<skill>` into the context. No command reads its `SKILL.md`. `codex()` therefore does not detect that run. A case that expects such a trigger gets the flag `MISSED`.
 
 For each case, the report shows how often each expected trigger fired in the completed plugin runs and which other skills or agents of the plugin fired. A case whose expected trigger did not fire in every completed plugin run has the flag `MISSED`.
 
@@ -614,9 +638,11 @@ When the plugin is unchanged, `lite` reuses attempt 1 of the pinned runs from th
    - Each tool server answers `tools/list` with the MCP metadata of each tool and the JSON Schema of `input` and `output`. It also records every call.
    - The harness exposes each tool server itself: `claude()` registers an in-process MCP server under the server ID. The tool names are thus `mcp__<server>__<tool>`.
    - The `tool()` helper of the Agent SDK accepts only Zod shapes. `claude()` therefore converts the schemas itself.
-7. Start the session of the harness. See [Isolation](#isolation) for the options of `claude()`.
-   - In the plugin arm, `plugins` holds the plugins of the case, each with `skipMcpDiscovery: true`.
-8. The harness writes each message to the raw log.
+   - `codex()` serves each tool server over Streamable HTTP. Its transcript also names each call `mcp__<server>__<tool>`.
+7. Start the session of the harness. See [Isolation](#isolation) for the options of each harness.
+   - In the plugin arm of `claude()`, `plugins` holds the plugins of the case, each with `skipMcpDiscovery: true`.
+   - In the plugin arm of `codex()`, the home of the session holds an install of each plugin of the case (see [Plugins](#plugins)).
+8. The harness writes each message or event of the session to the raw log.
    - The message stream does not show a slash command that the harness expanded. The harness therefore also writes each such command to the raw log as `{ "type": "hook", "input": … }`.
    - The raw log of an attempt is `.ascendo/local/logs/<harness>/sessions/<session-key>/<attempt>/raw.jsonl`. It is written there outside the staging directory as the session runs.
    - A session that crashes thus still leaves its messages. A rerun of the attempt replaces it.
@@ -701,9 +727,36 @@ The harness owns the isolation of its sessions. `claude()` isolates them as foll
   - Each run has its own databases. Tool modules and graders are shared. They therefore keep no module-level state.
 - The votes of the judges of one attempt share one home. The home is at `<harness>/judges/<first 16 characters of the key>-<attempt>/`. Their working directory is `run/` in the home (see [Graders](#graders)).
   - Core removes the home when the judging of the attempt ends.
-- `excludeDynamicSections` stays off. It would make the system prompt the same across paths.
+- `excludeDynamicSections` of `claude()` stays off. It would make the system prompt the same across paths.
   - But it moves the context of the session into the first user message. The agent would then see its context in another place than in Claude Code.
   - The stable working directory gives the cache hits without it.
+
+`codex()` isolates its sessions as follows:
+
+- It reads the API key from `CODEX_API_KEY` when the invocation starts. Without it, `asc run` fails with `MissingCredentialsError` before any session.
+- A Codex process serves one session. The config of a Codex process applies to all its threads.
+- The environment of a session is:
+  - `CODEX_API_KEY`.
+  - `CODEX_HOME` set to `.codex/` in the home of the session.
+  - `HOME` and `USERPROFILE` set to the home of the session.
+  - `PATH` of the host. The shell commands of the agent find their programs through it.
+  - `SystemDrive` and `LOCALAPPDATA` of the host on Windows. The native sandbox of Windows requires them.
+- The config of every session sets:
+  - `windows.sandbox = "mxc"` on Windows. MXC is the native sandbox of Windows. It needs no setup. It changes no account, ACL, or firewall rule of the host.
+  - `project_doc_max_bytes = 0`. Codex then reads no `AGENTS.md`.
+  - `memories.use_memories = false` and `memories.generate_memories = false`.
+  - `skills.bundled.enabled = false`. Codex then lists none of its bundled skills. `claude()` also disables its bundled skills.
+  - A `skills.config` rule with `enabled = false` for each `SKILL.md` below `.agents/skills/` of the profile of the user, on Windows only.
+    - On Windows, Codex finds `~/.agents/skills` through the profile folder of the account. `HOME` and `USERPROFILE` do not change it. No setting removes that root.
+    - `codex()` lists the files once per invocation. It reads no file. A root without an enabled skill does not appear in the prompt. The prompt and the recording thus name no path of the user.
+    - On Linux and macOS, Codex finds the root through `HOME`. The root is then in the home of the session.
+- Subagents of Codex stay enabled. Ascendo uses the harness as it is.
+- Every thread has `approvalPolicy: "never"`, `networkAccessEnabled: false`, `webSearchMode: "disabled"`, and `skipGitRepoCheck: true`.
+- An agent session and a turn recording run in the `workspace-write` sandbox. A judge vote runs in the `read-only` sandbox.
+- Codex refuses to create its `apply_patch` helper below the temp folder. The agent then writes files through the shell.
+- Two writes leave the directory of the invocation:
+  - The Codex SDK writes the output schema of a judge vote to a file in the temp folder of the OS. It removes the file when the vote ends.
+  - The shell of the agent and MXC keep state below `LOCALAPPDATA` of the host.
 
 ## Cache
 
@@ -931,7 +984,9 @@ Only `asc sync` generates the types and `.ascendo/.gitignore`. Other commands do
 ## Not in Scope Yet
 
 - A read-only `node:vfs` mount of the final workspace.
-- A Codex harness.
+- Codex sign-in with a ChatGPT plan. `codex()` takes an API key only.
+  - Each session would need a copy of the ChatGPT login in its `CODEX_HOME`.
+  - The token must stay out of the recordings and the logs.
 - LLM-backed tool handlers.
 - Faults that match on call input.
 - A search helper that escapes FTS5 queries.
@@ -955,6 +1010,7 @@ Only `asc sync` generates the types and `.ascendo/.gitignore`. Other commands do
 ## Sources
 
 - [Test plugins with evals](https://code.claude.com/docs/en/plugin-evals.md): the behavior of `claude plugin eval` that Ascendo improves on, including its no-plugin baseline and its trigger checks that stay out of the score.
+- [Codex SDK](https://github.com/openai/codex/tree/main/sdk/typescript), [Codex configuration](https://github.com/openai/codex/blob/main/docs/config.md), and [Codex sandbox](https://github.com/openai/codex/blob/main/docs/sandbox.md): threads, the config of a Codex process, plugins, and the sandbox modes.
 - [Agent SDK: TypeScript](https://code.claude.com/docs/en/agent-sdk/typescript.md) and [Modifying system prompts](https://code.claude.com/docs/en/agent-sdk/modifying-system-prompts.md): session options and the default system prompt.
 - [Work with sessions](https://code.claude.com/docs/en/agent-sdk/sessions.md): `resume`, `forkSession`, and moving session files.
 - [Extend agents with skills](https://code.claude.com/docs/en/agent-sdk/skills.md): a `/<name>` prompt runs a skill that the `skills` option omits.

@@ -4,6 +4,7 @@
 		{ "path": "./tsconfig.root.json" },
 		{ "path": "./packages/core" },
 		{ "path": "./packages/claude" },
+		{ "path": "./packages/codex" },
 		{ "path": "./packages/drizzle" },
 		{ "path": "./packages/cli" }
 	]
