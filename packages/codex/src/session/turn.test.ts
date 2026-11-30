@@ -42,30 +42,28 @@ describe(TurnRecord, () => {
 	});
 
 	test('drops the errors of retries that a completed turn recovered from', () => {
-		expect.assertions(2);
+		expect.assertions(1);
 
 		const { record } = recordOf('m');
 		record.observe({ type: 'error', message: 'stream error: 429 Too Many Requests; retrying' });
 		record.observe({ type: 'turn.completed', usage: USAGE });
 		const { session } = record.result(null, 1);
 
-		expect(record.rateLimited).toBe(false);
 		expect(session.errors).toStrictEqual([]);
 	});
 
-	test('fails a turn that never completed, and names a rejection by a limit', () => {
-		expect.assertions(3);
+	test('fails a turn that never completed, with its errors', () => {
+		expect.assertions(2);
 
-		const { record: limited } = recordOf('m');
-		limited.observe({
+		const { record: failed } = recordOf('m');
+		failed.observe({
 			type: 'turn.failed',
 			error: { message: "You've hit your usage limit." },
 		});
 		const { record: silent } = recordOf('m');
-		const { session } = limited.result(null, 1);
+		const { session } = failed.result(null, 1);
 		const { session: unanswered } = silent.result(null, 1);
 
-		expect(limited.rateLimited).toBe(true);
 		expect(session).toStrictEqual({
 			model: 'm',
 			outcome: 'failed',

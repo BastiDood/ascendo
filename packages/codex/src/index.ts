@@ -33,12 +33,11 @@ export function codex({ id = 'codex', judge, ...given }: CodexOptions) {
 		version,
 		settings,
 		overrides: Overrides,
-		start({ env, onRateLimit, directory }) {
+		start({ env, directory }) {
 			const sandbox = {
 				key: credentialsFrom(env),
 				host: hostVariables(env),
 				userSkills: new UserSkills(env),
-				onRateLimit,
 				settings,
 			};
 			const copies = new PluginCopies(join(directory, 'plugins'));

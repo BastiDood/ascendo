@@ -1,7 +1,7 @@
 import { mkdir, open, readdir } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 
-import { ifExists, type RateLimit, type Totals } from '@ascendo/core/adapter';
+import { ifExists, type Totals } from '@ascendo/core/adapter';
 import {
 	Codex,
 	type CodexOptions,
@@ -25,8 +25,6 @@ export interface Sandbox {
 	readonly host: Readonly<Record<string, string>>;
 	/** The `SKILL.md` files of the user that every session disables, listed once from the host. */
 	readonly userSkills: UserSkills;
-	/** After a rejection, no session of the invocation can succeed. */
-	readonly onRateLimit: (limit: RateLimit) => void;
 	/** What every session of the harness starts from, which the overrides of a session change. */
 	readonly settings: CodexSettings;
 }
@@ -151,10 +149,12 @@ export interface TurnRun {
 	readonly raw: string;
 	readonly signal: AbortSignal;
 	readonly onTotals: (totals: Totals) => void;
-	readonly onRateLimit: (limit: RateLimit) => void;
 }
 
-/** Each event is written as it arrives, so that a session that crashes still leaves its events. */
+/**
+ * Each event is written as it arrives, so that a session that crashes still leaves its events. Codex
+ * reports a failed request only as a message, so a rate limit fails the session like any other error.
+ */
 export async function runTurn({
 	thread,
 	prompt,
@@ -163,7 +163,6 @@ export async function runTurn({
 	raw,
 	signal,
 	onTotals,
-	onRateLimit,
 }: TurnRun) {
 	signal.throwIfAborted();
 	// A rerun of the entry replaces its log.
@@ -175,8 +174,7 @@ export async function runTurn({
 	try {
 		const { events } = await thread.runStreamed(prompt, { signal, outputSchema });
 		for await (const event of events) {
-			await handle.write(`${JSON.stringify(event)}
-`);
+			await handle.write(`${JSON.stringify(event)}\n`);
 			record.observe(event);
 		}
 	} catch (error) {
@@ -186,6 +184,5 @@ export async function runTurn({
 	}
 
 	if (!record.completed) signal.throwIfAborted();
-	if (record.rateLimited) onRateLimit({});
 	return record.result(thread.id, Math.round(performance.now() - started));
 }

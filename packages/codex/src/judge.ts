@@ -31,7 +31,6 @@ export async function runJudge(
 		raw,
 		signal,
 		onTotals,
-		onRateLimit: sandbox.onRateLimit,
 	});
 
 	const outcome: Writable<JudgeOutcome> = {

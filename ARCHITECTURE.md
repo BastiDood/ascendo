@@ -825,6 +825,7 @@ The next invocation reuses the finished runs from the store and completes the ot
   - The other harnesses run on.
   - The report gives the limit and `resetsAt`. The CLI exits with 1.
   - The next `asc run` repeats only what the stop cut off: the sessions that had not finished and the grades of the sessions that had.
+  - `codex()` never stops for a rate limit. `codex exec` reports a failed request only as a message, without its kind. A session that a limit rejects is therefore an errored run. The store keeps it, so only `--force` runs it again.
 - `error`: a failure in user code or in Ascendo. Every other session of every harness ends.
   - The report carries the error in `stopped.message`.
   - The CLI prints the summary, the report path, and the error. It then exits with 1.

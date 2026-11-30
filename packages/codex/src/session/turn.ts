@@ -61,14 +61,6 @@ export class TurnRecord {
 		return !this.completed && this.#errors.length > 0;
 	}
 
-	/**
-	 * Codex reports a rejected request only as text. Codex also reports each retry of a request as an
-	 * error, which a completed turn recovered from.
-	 */
-	get rateLimited() {
-		return !this.completed && this.#errors.some(message => isRateLimit(message));
-	}
-
 	result(threadId: string | null, durationMs: number) {
 		const totals = this.#totals;
 		const session: Writable<HarnessDescription> = {
@@ -131,9 +123,4 @@ function totalsOf(model: string, usage: Usage) {
 			},
 		},
 	} satisfies Totals;
-}
-
-/** A rejection by a rate or usage limit stops the invocation, so that no session stores an error that a later run could avoid. */
-function isRateLimit(message: string) {
-	return /rate.?limit|usage limit|quota|\b429\b/iv.test(message);
 }

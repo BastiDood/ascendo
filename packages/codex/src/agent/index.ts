@@ -56,7 +56,6 @@ export async function runAgent(
 		raw,
 		signal,
 		onTotals,
-		onRateLimit: sandbox.onRateLimit,
 	});
 
 	const outcome: Writable<AgentOutcome> = {
