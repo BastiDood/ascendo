@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { rateLimitOf } from './session.ts';
+import { rateLimitOf } from './result.ts';
 
 describe(rateLimitOf, () => {
 	test('names the limit and turns the reset from epoch seconds into an instant', () => {

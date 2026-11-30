@@ -1,16 +1,10 @@
 import type { AgentOutcome, AgentRun } from '@ascendo/core/adapter';
 import type { Writable } from 'type-fest';
 
+import { runSession, sessionSettings, type Sandbox, type SessionOptions } from '#session/index.ts';
+
 import { readRecording, restoreRecording } from './recording.ts';
 import { ExposedServers } from './servers.ts';
-import {
-	describeSession,
-	reportedTotals,
-	runSession,
-	sessionSettings,
-	type Sandbox,
-	type SessionOptions,
-} from './session.ts';
 import { normalizeMessages } from './transcript.ts';
 import { invokedOf } from './triggers.ts';
 
@@ -48,7 +42,12 @@ export async function runAgent(
 	}
 	// Forked, so that the recorded session stays the same.
 	if (typeof continues !== 'undefined') {
-		options.resume = await restoreRecording(continues, { home, cwd, plugins });
+		options.resume = await restoreRecording(continues, {
+			home,
+			cwd,
+			plugins,
+			spell: sandbox.spell,
+		});
 		options.forkSession = true;
 	}
 
@@ -66,13 +65,19 @@ export async function runAgent(
 	const outcome: Writable<AgentOutcome> = {
 		messages: normalizeMessages(prompt, session.messages),
 		invoked: invokedOf(session),
-		session: describeSession(session),
+		session: session.description,
 	};
-	if (typeof session.result !== 'undefined') outcome.totals = reportedTotals(session.result);
+	if (typeof session.totals !== 'undefined') outcome.totals = session.totals;
 
 	const started = session.init?.session_id;
 	if (record && typeof started !== 'undefined') {
-		outcome.recording = await readRecording({ home, cwd, session: started, plugins });
+		outcome.recording = await readRecording({
+			home,
+			cwd,
+			session: started,
+			plugins,
+			spell: sandbox.spell,
+		});
 	}
 
 	return outcome;

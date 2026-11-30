@@ -1,17 +1,12 @@
-import { tmpdir } from 'node:os';
 import { win32 } from 'node:path';
 
 /**
  * The spellings in which a session writes a path besides the native one. `drive` is the form that
  * Claude Code writes in its Git context: `/c/Users/…` for `C:\Users\…`. `shell` is the form that the
- * Bash tool prints on Windows, where it is Git Bash. Any other path, such as a POSIX one, stays as it
- * is, so that every system gives the same kinds.
+ * Bash tool prints on Windows, where it is Git Bash, which mounts `temp`, the temp folder of the
+ * machine, as `/tmp`. Any other path, such as a POSIX one, stays as it is, so that every system gives
+ * the same kinds.
  */
-export function spell(path: string) {
-	return spellIn(tmpdir(), path);
-}
-
-/** `spell` with the temp folder of the machine, which Git Bash mounts as `/tmp`. */
 export function spellIn(temp: string, path: string) {
 	return { drive: driveOf(path), shell: shellOf(path, temp) };
 }

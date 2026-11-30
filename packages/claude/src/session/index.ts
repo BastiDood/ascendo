@@ -6,16 +6,17 @@ import {
 	type HookInput,
 	type Options,
 	type SDKMessage,
-	type SDKRateLimitInfo,
 	type SDKResultMessage,
 	type SDKSystemMessage,
 	type UserPromptExpansionHookInput,
 } from '@anthropic-ai/claude-agent-sdk';
-import type { HarnessDescription, RateLimit, Totals } from '@ascendo/core/adapter';
+import type { HarnessDescription, RateLimit, Spell, Totals } from '@ascendo/core/adapter';
 import type { JsonObject, Writable } from 'type-fest';
 
-import { credentialEnvironment, type Credentials } from './credentials.ts';
-import { Overrides, type ClaudeSettings } from './settings.ts';
+import { credentialEnvironment, type Credentials } from '#credentials.ts';
+import { Overrides, type ClaudeSettings } from '#settings.ts';
+
+import { describeSession, rateLimitOf, reportedTotals } from './result.ts';
 
 type Isolation =
 	| 'abortController'
@@ -44,6 +45,8 @@ export interface Sandbox {
 	readonly onRateLimit: (limit: RateLimit) => void;
 	/** What every session of the harness starts from, which the overrides of a session change. */
 	readonly settings: ClaudeSettings;
+	/** The spellings of a path on this machine, which a recording leaves out and restores. */
+	readonly spell: Spell;
 }
 
 /** The settings of one session: the settings of the harness, then the overrides that `Overrides` checked. */
@@ -157,7 +160,15 @@ export async function runSession({
 	// A stop that lands after the result, while the stream closes, keeps the finished session.
 	if (typeof result === 'undefined') signal.throwIfAborted();
 
-	return { messages, expansions, init, result } satisfies SessionResult;
+	const observed: Writable<SessionResult> = {
+		messages,
+		expansions,
+		init,
+		result,
+		description: describeSession({ init, result }),
+	};
+	if (typeof result !== 'undefined') observed.totals = reportedTotals(result);
+	return observed;
 }
 
 /** `CLAUDE_CONFIG_DIR` of a session: `.claude/` in its home, as on the machine of a user. */
@@ -179,58 +190,12 @@ async function recordExpansion(
 	return {};
 }
 
-/** The cost and the tokens of the result, which also cover what a resumed transcript carried. */
-export function reportedTotals({ total_cost_usd: costUsd, modelUsage }: SDKResultMessage) {
-	return {
-		costUsd,
-		usage: Object.fromEntries(
-			Object.entries(modelUsage).map(
-				([
-					model,
-					{ inputTokens, outputTokens, cacheReadInputTokens, cacheCreationInputTokens },
-				]) => [
-					model,
-					{ inputTokens, outputTokens, cacheReadInputTokens, cacheCreationInputTokens },
-				],
-			),
-		),
-	} satisfies Totals;
-}
-
-export function rateLimitOf({ rateLimitType, resetsAt }: SDKRateLimitInfo) {
-	const limit: Writable<RateLimit> = {};
-	if (typeof rateLimitType !== 'undefined') limit.limit = rateLimitType;
-	// The SDK reports seconds since the epoch.
-	if (typeof resetsAt !== 'undefined') {
-		limit.resetsAt = Temporal.Instant.fromEpochMilliseconds(resetsAt * 1000).toString();
-	}
-
-	return limit;
-}
-
 export interface SessionResult {
 	readonly messages: readonly SDKMessage[];
 	readonly expansions: readonly UserPromptExpansionHookInput[];
 	readonly init: SDKSystemMessage | undefined;
 	readonly result: SDKResultMessage | undefined;
-}
-
-export function describeSession({ init, result }: Pick<SessionResult, 'init' | 'result'>) {
-	const description: Writable<HarnessDescription> = { errors: errorsOf(result) };
-
-	if (typeof init !== 'undefined') description.model = init.model;
-
-	if (typeof result !== 'undefined') {
-		description.outcome = result.subtype;
-		description.turns = result.num_turns;
-		description.durationMs = result.duration_ms;
-	}
-
-	return description;
-}
-
-function errorsOf(result: SDKResultMessage | undefined) {
-	if (typeof result === 'undefined') return ['The session ended without a result.'];
-	if (result.subtype === 'success') return result.is_error ? [result.result] : [];
-	return result.errors;
+	readonly description: HarnessDescription;
+	/** What the result reported in total; absent without a result. */
+	readonly totals?: Totals;
 }
