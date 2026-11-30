@@ -12,7 +12,7 @@ import { ifExists, readJson } from './files.ts';
 import { Verdict, type Judged } from './grade/index.ts';
 import { scrub, type Locations } from './history/index.ts';
 import type { GraderOutcome } from './score/index.ts';
-import { SessionDescription } from './session.ts';
+import { SessionDescription, statusOf } from './session.ts';
 import { readDatabase, workspaceOf, writeWorldState, type WorldState } from './snapshot.ts';
 
 const SESSION = 'session.json';
@@ -177,8 +177,16 @@ export class Store {
 		);
 	}
 
-	async readSession(key: string, attempt: number) {
-		return await readJson(join(this.attemptDirectory(key, attempt), SESSION), StoredSession);
+	/**
+	 * The stored session of an attempt, which a later run reuses, when it completed. An errored
+	 * session runs again: its error can come from the harness, the API, or the network, and so say
+	 * nothing about the case. The run replaces its directory, its grades included.
+	 */
+	async readCompletedSession(key: string, attempt: number) {
+		const file = join(this.attemptDirectory(key, attempt), SESSION);
+		const stored = await readJson(file, StoredSession);
+		if (typeof stored === 'undefined' || statusOf(stored.session.errors) === 'errored') return;
+		return stored;
 	}
 
 	/** The session of a stored attempt wrote its trace, so a missing trace is a broken entry. */

@@ -45,7 +45,7 @@ export interface InterruptedRun extends GradedRun {
 	readonly status: 'interrupted';
 }
 
-/** An errored session is graded and cached like a completed one, but only a completed run counts. */
+/** An errored session is graded like a completed one, but only a completed run counts, and only a completed session is reused. */
 export interface FinishedRun extends GradedRun, ScoredRun {
 	readonly reused: 'none' | 'session' | 'grade';
 	readonly passed: boolean;

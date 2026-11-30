@@ -656,7 +656,7 @@ When the plugin is unchanged, `lite` reuses attempt 1 of the pinned runs from th
    - The raw log is the complete record. The SDK stream names local paths, local settings, and the usage of the account. The raw log therefore stays on this machine.
    - The normalized transcript keeps the text, thinking, tool use, and text tool results of the main thread.
 9. After the session, compute the workspace changes, copy the final workspace and the serialized databases into the attempt, and write `session.json` (what every reuse reads) and `trace.json` (the tool calls and the skill runs, read only by grading).
-   - A session that ends with an error result is still graded and cached. Its run is `errored`. No summary counts it.
+   - A session that ends with an error result is still graded. Its run is `errored`. No summary counts it. No later run reuses it (see [Cache](#cache)).
 10. Grade the stored attempt: the `.ts` graders and the votes of every judge. The grading is the same whether the session ran now or in an earlier invocation.
     - The databases close when the `.ts` graders settle.
     - The copy of the evidence for the judges is made when the first vote gets a slot.
@@ -794,7 +794,7 @@ A later invocation reuses either when its key matches.
   - Only finished sessions and finished grades are stored.
   - A session is stored as soon as it ends. This happens before grading.
   - A stop during grading therefore keeps it. The next invocation only grades it again.
-  - An attempt whose session ended with an error result is reused like a completed one. `--force` runs it again.
+  - An attempt whose session ended with an error result is never reused. The next invocation runs it again, because its error can come from the harness, the API, or the network. The new session replaces the attempt, its grades included.
 - `full` after `lite` runs only the attempts that `lite` did not run.
 - A consumer can commit `.ascendo/store/`. The team and CI then reuse paid sessions and resume the same recorded turns.
   - The store holds only files that Ascendo writes itself: `session.jsonl` of a recording, `transcript.jsonl`, `session.json`, `trace.json`, `grade.json`, and `judgement.json` have the working directory, the home, and the plugin roots replaced by the placeholders of recordings.
@@ -825,7 +825,7 @@ The next invocation reuses the finished runs from the store and completes the ot
   - The other harnesses run on.
   - The report gives the limit and `resetsAt`. The CLI exits with 1.
   - The next `asc run` repeats only what the stop cut off: the sessions that had not finished and the grades of the sessions that had.
-  - `codex()` never stops for a rate limit. `codex exec` reports a failed request only as a message, without its kind. A session that a limit rejects is therefore an errored run. The store keeps it, so only `--force` runs it again.
+  - `codex()` never stops for a rate limit. `codex exec` reports a failed request only as a message, without its kind. A session that a limit rejects is therefore an errored run. The next invocation runs it again (see [Cache](#cache)).
 - `error`: a failure in user code or in Ascendo. Every other session of every harness ends.
   - The report carries the error in `stopped.message`.
   - The CLI prints the summary, the report path, and the error. It then exits with 1.

@@ -57,7 +57,7 @@ export async function runAttempt(invocation: Invocation, job: AttemptJob<Case>) 
 	store.keep(store.attemptDirectory(key, attempt));
 	const cachedSession = await readUnless(
 		force,
-		async () => await store.readSession(key, attempt),
+		async () => await store.readCompletedSession(key, attempt),
 	);
 	const { session, triggers, changes } =
 		cachedSession ??

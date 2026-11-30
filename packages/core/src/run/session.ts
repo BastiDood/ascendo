@@ -27,7 +27,7 @@ export type SessionDescription = z.infer<typeof SessionDescription>;
 /** What a harness describes; the cost and the tokens follow from the totals that it reports. */
 export type HarnessDescription = Omit<SessionDescription, 'costUsd' | 'usage'>;
 
-/** An errored session is graded like a completed one, but no summary counts it. */
+/** An errored session is graded like a completed one, but no summary counts it, and no later run reuses it. */
 export function statusOf(errors: SessionDescription['errors']) {
 	return errors.length === 0 ? 'completed' : 'errored';
 }
