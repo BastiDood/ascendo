@@ -201,9 +201,12 @@ The plugin arm of `claude()` loads the plugins of its set with `skipMcpDiscovery
 
 The plugin arm of `codex()` installs each plugin of its set into the home of the session. The install matches `codex plugin add`:
 
-- `codex()` copies the plugin to `plugins/cache/ascendo/<plugin>/local/` of `CODEX_HOME`. Codex loads that directory whatever version the manifest names.
-- The copy has no MCP servers. `codex()` leaves out `.mcp.json` and `mcp.json`. It removes `mcpServers` from each manifest that Codex reads: `plugin.json`, `.codex-plugin/plugin.json`, `.claude-plugin/plugin.json`, and `.cursor-plugin/plugin.json`. Codex therefore starts no server of a plugin. `skipMcpDiscovery` has the same effect in Claude Code.
-- A marketplace named `ascendo` lists the plugins. The config enables each of them.
+- `codex()` copies each plugin once for the invocation, to `codex/plugins/<plugin>/` in the directory of the invocation. The first session that loads the plugin makes the copy.
+- The copy has no MCP servers. `codex()` leaves out `.mcp.json`, `mcp.json`, and `.git`. It removes `mcpServers` from each manifest that Codex reads: `plugin.json`, `.codex-plugin/plugin.json`, `.claude-plugin/plugin.json`, and `.cursor-plugin/plugin.json`. Codex therefore starts no server of a plugin. `skipMcpDiscovery` has the same effect in Claude Code.
+- Codex loads a plugin only from `plugins/cache/<marketplace>/<plugin>/<version>/` of `CODEX_HOME`. It loads no plugin whose directory there is a symbolic link or a junction.
+  - Each session therefore gets real directories at `plugins/cache/ascendo/<plugin>/local/`. Each file there is a hard link to the copy of the invocation. A session thus writes no file content.
+  - Codex loads `local` whatever version the manifest names.
+- A marketplace named `ascendo` lists the copies. The config enables each plugin. A refresh of the cache by Codex installs the copy again, which has no MCP server either.
 
 Every MCP server is a user server. A fake in `servers/` stands for a server that the user installed before the run. Both arms therefore open every fake.
 

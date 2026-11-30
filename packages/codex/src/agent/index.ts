@@ -11,13 +11,16 @@ import {
 } from '#session/index.ts';
 
 import { invokedOf } from './invoked.ts';
-import { installPlugins } from './plugins.ts';
+import type { PluginCopies } from './plugins.ts';
 import { readRecording, restoreRecording } from './recording.ts';
 import { ServedTools } from './servers.ts';
 import { normalizeItems } from './transcript.ts';
 
+export { PluginCopies } from './plugins.ts';
+
 export async function runAgent(
 	sandbox: Sandbox,
+	copies: PluginCopies,
 	{
 		prompt,
 		overrides,
@@ -33,7 +36,7 @@ export async function runAgent(
 	}: AgentRun,
 ) {
 	await using served = await ServedTools.open(servers);
-	const { installed, config } = await installPlugins(codexHomeOf(home), plugins);
+	const { installed, config } = await copies.install(codexHomeOf(home), plugins);
 	const settings = sessionSettings(sandbox, overrides);
 	const codex = await codexFor(sandbox, home, { ...config, mcp_servers: served.config });
 	const options = threadOptions(settings, cwd, 'workspace-write');

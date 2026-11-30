@@ -1,9 +1,10 @@
 import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 
 import type { Harness } from '@ascendo/core/adapter';
 import { z } from 'zod';
 
-import { runAgent } from './agent/index.ts';
+import { PluginCopies, runAgent } from './agent/index.ts';
 import { credentialsFrom } from './credentials.ts';
 import { runJudge } from './judge.ts';
 import { hostVariables, UserSkills } from './session/index.ts';
@@ -32,7 +33,7 @@ export function codex({ id = 'codex', judge, ...given }: CodexOptions) {
 		version,
 		settings,
 		overrides: Overrides,
-		start({ env, onRateLimit }) {
+		start({ env, onRateLimit, directory }) {
 			const sandbox = {
 				key: credentialsFrom(env),
 				host: hostVariables(env),
@@ -40,8 +41,9 @@ export function codex({ id = 'codex', judge, ...given }: CodexOptions) {
 				onRateLimit,
 				settings,
 			};
+			const copies = new PluginCopies(join(directory, 'plugins'));
 			return {
-				agent: async run => await runAgent(sandbox, run),
+				agent: async run => await runAgent(sandbox, copies, run),
 				judge: async run => await runJudge(sandbox, run),
 				spell,
 			};
