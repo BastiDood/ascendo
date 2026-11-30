@@ -13,10 +13,10 @@ import {
 	type Mode,
 	type Report,
 } from '@ascendo/core';
+import { progressLine, reportLines, type Paint } from '@ascendo/reporter-ansi';
 import { boolean, command, positional, run, string, type BroCliEvent } from '@drizzle-team/brocli';
 
 import { regressionOf } from './gate.ts';
-import { progressLine, reportLines, type Paint } from './output.ts';
 
 // The exit code of a process that SIGINT ends.
 const INTERRUPTED = 130;

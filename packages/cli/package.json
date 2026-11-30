@@ -21,6 +21,7 @@
 		"check": "tsc"
 	},
 	"dependencies": {
+		"@ascendo/reporter-ansi": "catalog:",
 		"@drizzle-team/brocli": "^0.12.1"
 	},
 	"peerDependencies": {

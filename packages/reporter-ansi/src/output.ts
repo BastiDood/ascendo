@@ -99,9 +99,9 @@ function liteRoleSections({ cases }: LiteReport, paint: Paint) {
 			header: ['Case', 'Treatment', 'Note'],
 			numeric: [false, true, false],
 			rows: members.map(evalCase => [
-				plain(evalCase.id),
-				plain(rateText(evalCase.plugin.summary.mean)),
-				plain(noteOf(evalCase)),
+				{ text: evalCase.id },
+				{ text: rateText(evalCase.plugin.summary.mean) },
+				{ text: noteOf(evalCase) },
 			]),
 		});
 		const [lines = []] = renderAligned([table], 0, paint);
@@ -136,11 +136,11 @@ function comparedRoleLines(
 		header: ['Case', 'Control', 'Treatment', 'Change', 'Note'],
 		numeric: [false, true, true, true, false],
 		rows: members.map(evalCase => [
-			plain(evalCase.id),
+			{ text: evalCase.id },
 			reference(evalCase.baseline.summary.mean),
-			plain(rateText(evalCase.plugin.summary.mean)),
+			{ text: rateText(evalCase.plugin.summary.mean) },
 			changeCell(evalCase.difference),
-			plain(noteOf(evalCase)),
+			{ text: noteOf(evalCase) },
 		]),
 	});
 	const verdictTable = withoutEmptyColumns({
@@ -150,11 +150,11 @@ function comparedRoleLines(
 			[
 				verdictCell(verdict.verdict),
 				reference(verdict.referenceMean),
-				plain(rateText(verdict.subjectMean)),
-				plain(deltaText(verdict.interval?.lower)),
+				{ text: rateText(verdict.subjectMean) },
+				{ text: deltaText(verdict.interval?.lower) },
 				changeCell(verdict.estimate),
-				plain(deltaText(verdict.interval?.upper)),
-				plain(excludedNote(verdict.excluded)),
+				{ text: deltaText(verdict.interval?.upper) },
+				{ text: excludedNote(verdict.excluded) },
 			],
 		],
 	});
@@ -248,7 +248,7 @@ function scoreCell(run: RunRecord) {
 			return { text: 'errored', format: 'red' } satisfies Cell;
 		case 'completed':
 			return run.passed
-				? plain(formatRate(run.score))
+				? { text: formatRate(run.score) }
 				: ({ text: formatRate(run.score), format: 'red' } satisfies Cell);
 	}
 }
@@ -376,14 +376,14 @@ function baselineRow(
 	{ referenceMean, subjectMean, interval, estimate, verdict, excluded }: RoleVerdict,
 ) {
 	return [
-		plain(arm),
+		{ text: arm },
 		reference(referenceMean),
-		plain(rateText(subjectMean)),
-		plain(deltaText(interval?.lower)),
+		{ text: rateText(subjectMean) },
+		{ text: deltaText(interval?.lower) },
 		changeCell(estimate),
-		plain(deltaText(interval?.upper)),
+		{ text: deltaText(interval?.upper) },
 		verdictCell(verdict),
-		plain(excludedNote(excluded)),
+		{ text: excludedNote(excluded) },
 	];
 }
 
@@ -437,7 +437,7 @@ function usageRow(label: string, totals: KindTotals, bold: boolean) {
 		count.format(totals.cacheCreationInputTokens),
 		count.format(totals.outputTokens),
 		costText(totals),
-	].map(text => (bold ? ({ text, format: 'bold' } satisfies Cell) : plain(text)));
+	].map(text => (bold ? ({ text, format: 'bold' } satisfies Cell) : { text }));
 }
 
 function costText({ costUsd }: KindTotals) {
@@ -533,16 +533,18 @@ function reference(rate: number | undefined) {
 function changeCell(delta: number | undefined) {
 	const text = deltaText(delta);
 	return typeof delta === 'undefined' || text === formatDelta(0)
-		? plain(text)
+		? { text }
 		: ({ text, format: delta < 0 ? 'red' : 'green' } satisfies Cell);
 }
 
+/** An unknown rate stays blank. */
 function rateText(rate: number | undefined) {
-	return typeof rate === 'undefined' ? 'n/a' : formatRate(rate);
+	return typeof rate === 'undefined' ? '' : formatRate(rate);
 }
 
+/** An unknown difference stays blank. */
 function deltaText(delta: number | undefined) {
-	return typeof delta === 'undefined' ? 'n/a' : formatDelta(delta);
+	return typeof delta === 'undefined' ? '' : formatDelta(delta);
 }
 
 /** Only 0 prints as 0% and only 1 prints as 100%, so that no rate looks absent or perfect when it is not. */
@@ -590,7 +592,7 @@ function withoutEmptyColumns({ header, numeric, rows }: Table) {
 	return {
 		header: kept.map(column => header[column] ?? ''),
 		numeric: kept.map(column => numeric[column] ?? false),
-		rows: rows.map(row => kept.map(column => row[column] ?? plain(''))),
+		rows: rows.map(row => kept.map(column => row[column] ?? { text: '' })),
 	} satisfies Table;
 }
 
@@ -628,8 +630,4 @@ function padCell({ text, format }: Cell, width: number, numeric: boolean, paint:
 	const padding = ' '.repeat(Math.max(0, width - text.length));
 	const styled = typeof format === 'undefined' ? text : paint(format, text);
 	return numeric ? `${padding}${styled}` : `${styled}${padding}`;
-}
-
-function plain(text: string) {
-	return { text } satisfies Cell;
 }

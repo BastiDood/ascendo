@@ -1,6 +1,5 @@
 import { roleLabel, shortReportId, type Report } from '@ascendo/core';
-
-import { formatDate } from './output.ts';
+import { formatDate } from '@ascendo/reporter-ansi';
 
 /**
  * The message when a role of the plugin arm regressed against the pin; absent otherwise. A stopped

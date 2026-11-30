@@ -14,7 +14,7 @@ Keep it current. Change it when a decision changes. Remove text that is no longe
 ## Scope
 
 - Ascendo is a library (`@ascendo/core`), its adapters, and a CLI (`@ascendo/cli`, command `asc`) for developers on their local machines.
-- The CLI resolves paths relative to the current directory and parses arguments. It does nothing else.
+- The CLI resolves paths relative to the current directory and parses arguments. It prints the reports through the reporters (see [Reporters](#reporters)). It does nothing else.
 - The CLI passes the base directories and the environment of the host to core as explicit options. The harness takes its credentials from that environment.
 - Another frontend, such as a web UI, uses the same core API.
 - Core does not assume base directories. Core owns the layout below them (for example `<root>/package.json` and `<root>/.ascendo/`) and traverses it by its conventions.
@@ -34,13 +34,14 @@ Each adapter owns the third-party packages that it calls. A suite thus installs 
 
 A package that the files of `evals/` import is a peer: `@ascendo/core` of every other package and `drizzle-orm` of `@ascendo/drizzle`. `@ascendo/core/adapter` exports the interfaces that the adapters implement.
 
-| Package            | Role                                                                                                      | Owns                                                                               |
-| ------------------ | --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| `@ascendo/core`    | Discovery, fake tool servers, the SQLite databases, planning, the cache, grading, scoring, reports, pins. | `zod`, `type-fest`, `@standard-schema/spec`, `p-queue`, `@std/front-matter`        |
-| `@ascendo/claude`  | `claude()`, the harness: Claude Code through the Claude Agent SDK.                                        | `@anthropic-ai/claude-agent-sdk`, `@anthropic-ai/sdk`, `@modelcontextprotocol/sdk` |
-| `@ascendo/codex`   | `codex()`, the harness: Codex through the Codex SDK.                                                      | `@openai/codex-sdk`, `@modelcontextprotocol/server`, `@modelcontextprotocol/node`  |
-| `@ascendo/drizzle` | `DRIZZLE`, the database adapter: the tables of `+schema.ts` and a Drizzle `db`.                           | `drizzle-kit`                                                                      |
-| `@ascendo/cli`     | The `asc` command.                                                                                        | `@drizzle-team/brocli`                                                             |
+| Package                  | Role                                                                                                      | Owns                                                                               |
+| ------------------------ | --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `@ascendo/core`          | Discovery, fake tool servers, the SQLite databases, planning, the cache, grading, scoring, reports, pins. | `zod`, `type-fest`, `@standard-schema/spec`, `p-queue`, `@std/front-matter`        |
+| `@ascendo/claude`        | `claude()`, the harness: Claude Code through the Claude Agent SDK.                                        | `@anthropic-ai/claude-agent-sdk`, `@anthropic-ai/sdk`, `@modelcontextprotocol/sdk` |
+| `@ascendo/codex`         | `codex()`, the harness: Codex through the Codex SDK.                                                      | `@openai/codex-sdk`, `@modelcontextprotocol/server`, `@modelcontextprotocol/node`  |
+| `@ascendo/drizzle`       | `DRIZZLE`, the database adapter: the tables of `+schema.ts` and a Drizzle `db`.                           | `drizzle-kit`                                                                      |
+| `@ascendo/reporter-ansi` | `reportLines` and `progressLine`: a report as terminal lines. The CLI requires it.                        | None                                                                               |
+| `@ascendo/cli`           | The `asc` command.                                                                                        | `@drizzle-team/brocli`                                                             |
 
 The harness runs the tool servers in this process. `claude()` exposes each one as an in-process MCP server.
 
@@ -887,7 +888,7 @@ Version control then follows from the path alone. It needs no ignore pattern for
 
 A new file goes to `store/` only when a checkout on another machine can reuse it and rebuilding it costs money. Every other file goes to `local/`. Ascendo never writes into `evals/`.
 
-`local/reports/<harness>/<startedAt>-<mode>-<id>.json` is the suite report, a versioned JSON document (`version: 1`) that core exports as the `Report` type. The consumer renders it.
+`local/reports/<harness>/<startedAt>-<mode>-<id>.json` is the suite report, a versioned JSON document (`version: 1`) that core exports as the `Report` type. The consumer renders it (see [Reporters](#reporters)).
 
 - `id` is 32 lowercase hexadecimal characters from 16 random bytes. It is random in every position. Any prefix of it is thus as unique as its length allows.
 - `startedAt` is the start of the invocation.
@@ -920,6 +921,12 @@ A new file goes to `store/` only when a checkout on another machine can reuse it
   - `clean` keeps the store for two reasons. Every complete `full` invocation prunes the store. `--force` runs every session again.
   - Only `sync` owns the generated types. `clean` therefore keeps them.
   - The CLI command is `asc clean`. It passes the current directory as the root.
+
+### Reporters
+
+A reporter renders a `Report` and does nothing else. Each reporter is a package of its own, so that another frontend picks what it renders.
+
+- `@ascendo/reporter-ansi` gives the lines that `asc run` prints. The CLI depends on it.
 
 ## Errors
 
