@@ -9,5 +9,6 @@
 		"allowImportingTsExtensions": true,
 		"erasableSyntaxOnly": true,
 		"incremental": true
-	}
+	},
+	"references": [{ "path": "../reporter-html" }]
 }

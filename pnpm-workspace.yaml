@@ -4,6 +4,7 @@ packages:
 catalog:
   '@ascendo/core': workspace:^
   '@ascendo/reporter-ansi': workspace:^
+  '@ascendo/reporter-html': workspace:^
   '@bastidood/tsconfig': ^0.1.1
   '@modelcontextprotocol/sdk': ^1.32.2
   '@standard-schema/spec': ^1.1.0
@@ -35,8 +36,14 @@ saveTypes: true
 trustPolicy: no-downgrade
 
 permissions:
+  '@solidjs/web':
+    skills: false
+  '@tanstack/charts':
+    skills: false
   drizzle-kit:
     build: false
+    skills: false
+  solid-js:
     skills: false
   tsdown:
     build: false

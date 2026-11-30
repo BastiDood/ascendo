@@ -7,6 +7,7 @@
 		{ "path": "./packages/codex" },
 		{ "path": "./packages/drizzle" },
 		{ "path": "./packages/reporter-ansi" },
+		{ "path": "./packages/reporter-html" },
 		{ "path": "./packages/cli" }
 	]
 }

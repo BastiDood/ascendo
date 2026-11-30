@@ -1,0 +1,32 @@
+import { shortReportId, type Report } from '@ascendo/core';
+import { HydrationScript, renderToString } from '@solidjs/web';
+import { NoHydration } from 'solid-js';
+
+import type { AssetLinks } from '#render.ts';
+
+import { Page } from './client/page.tsx';
+
+/**
+ * The document is static except for its islands. The hydration script records the islands before the
+ * deferred browser script claims them.
+ */
+export function renderDocument(report: Report, { script, stylesheet }: AssetLinks) {
+	const document = renderToString(() => (
+		<NoHydration>
+			<html lang="en">
+				<head>
+					<meta charset="utf-8" />
+					<meta name="viewport" content="width=device-width,initial-scale=1" />
+					<title>{`Ascendo Report ${shortReportId(report.id)}`}</title>
+					<link rel="stylesheet" href={stylesheet} />
+					<HydrationScript />
+					<script src={script} defer />
+				</head>
+				<body>
+					<Page report={report} />
+				</body>
+			</html>
+		</NoHydration>
+	));
+	return `<!doctype html>${document}`;
+}

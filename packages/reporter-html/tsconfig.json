@@ -1,0 +1,17 @@
+{
+	"extends": "@bastidood/tsconfig",
+	"include": ["src/**/*.ts", "src/**/*.tsx", "*.ts"],
+	"compilerOptions": {
+		"lib": ["ESNext", "DOM", "DOM.Iterable"],
+		"module": "nodenext",
+		"types": ["node"],
+		"jsx": "preserve",
+		"jsxImportSource": "@solidjs/web",
+		"composite": true,
+		"emitDeclarationOnly": true,
+		"outDir": "node_modules/.cache/types",
+		"allowImportingTsExtensions": true,
+		"erasableSyntaxOnly": true,
+		"incremental": true
+	}
+}

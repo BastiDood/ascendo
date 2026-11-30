@@ -17,6 +17,7 @@ import { progressLine, reportLines, type Paint } from '@ascendo/reporter-ansi';
 import { boolean, command, positional, run, string, type BroCliEvent } from '@drizzle-team/brocli';
 
 import { regressionOf } from './gate.ts';
+import { importHtmlReporter, writeHtmlReports } from './html.ts';
 
 // The exit code of a process that SIGINT ends.
 const INTERRUPTED = 130;
@@ -90,6 +91,8 @@ function modeCommand(mode: Mode, desc: string) {
 		async handler(options) {
 			using interrupt = new Interrupt();
 
+			// A broken install of the reporter fails before the suite runs.
+			const html = await importHtmlReporter();
 			const reports = await runSuite({
 				...options,
 				env,
@@ -105,6 +108,11 @@ function modeCommand(mode: Mode, desc: string) {
 				stdout.write(
 					`Report ${paint('bold', shortReportId(report.id))} of ${harness}: ${file}\n`,
 				);
+			}
+			if (typeof html !== 'undefined') {
+				for (const { harness, page } of await writeHtmlReports(html, reports)) {
+					stdout.write(`HTML report of ${harness}: ${page}\n`);
+				}
 			}
 			// A stop keeps its own exit code, so that a regression decides only a complete invocation.
 			reportStops(reports.map(({ report }) => report));

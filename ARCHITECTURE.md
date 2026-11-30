@@ -14,7 +14,7 @@ Keep it current. Change it when a decision changes. Remove text that is no longe
 ## Scope
 
 - Ascendo is a library (`@ascendo/core`), its adapters, and a CLI (`@ascendo/cli`, command `asc`) for developers on their local machines.
-- The CLI resolves paths relative to the current directory and parses arguments. It prints the reports through the reporters (see [Reporters](#reporters)). It does nothing else.
+- The CLI resolves paths relative to the current directory and parses arguments. It prints and writes the reports through the reporters (see [Reporters](#reporters)). It does nothing else.
 - The CLI passes the base directories and the environment of the host to core as explicit options. The harness takes its credentials from that environment.
 - Another frontend, such as a web UI, uses the same core API.
 - Core does not assume base directories. Core owns the layout below them (for example `<root>/package.json` and `<root>/.ascendo/`) and traverses it by its conventions.
@@ -34,14 +34,15 @@ Each adapter owns the third-party packages that it calls. A suite thus installs 
 
 A package that the files of `evals/` import is a peer: `@ascendo/core` of every other package and `drizzle-orm` of `@ascendo/drizzle`. `@ascendo/core/adapter` exports the interfaces that the adapters implement.
 
-| Package                  | Role                                                                                                      | Owns                                                                               |
-| ------------------------ | --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| `@ascendo/core`          | Discovery, fake tool servers, the SQLite databases, planning, the cache, grading, scoring, reports, pins. | `zod`, `type-fest`, `@standard-schema/spec`, `p-queue`, `@std/front-matter`        |
-| `@ascendo/claude`        | `claude()`, the harness: Claude Code through the Claude Agent SDK.                                        | `@anthropic-ai/claude-agent-sdk`, `@anthropic-ai/sdk`, `@modelcontextprotocol/sdk` |
-| `@ascendo/codex`         | `codex()`, the harness: Codex through the Codex SDK.                                                      | `@openai/codex-sdk`, `@modelcontextprotocol/server`, `@modelcontextprotocol/node`  |
-| `@ascendo/drizzle`       | `DRIZZLE`, the database adapter: the tables of `+schema.ts` and a Drizzle `db`.                           | `drizzle-kit`                                                                      |
-| `@ascendo/reporter-ansi` | `reportLines` and `progressLine`: a report as terminal lines. The CLI requires it.                        | None                                                                               |
-| `@ascendo/cli`           | The `asc` command.                                                                                        | `@drizzle-team/brocli`                                                             |
+| Package                  | Role                                                                                                                             | Owns                                                                                                                                     |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `@ascendo/core`          | Discovery, fake tool servers, the SQLite databases, planning, the cache, grading, scoring, reports, pins.                        | `zod`, `type-fest`, `@standard-schema/spec`, `p-queue`, `@std/front-matter`                                                              |
+| `@ascendo/claude`        | `claude()`, the harness: Claude Code through the Claude Agent SDK.                                                               | `@anthropic-ai/claude-agent-sdk`, `@anthropic-ai/sdk`, `@modelcontextprotocol/sdk`                                                       |
+| `@ascendo/codex`         | `codex()`, the harness: Codex through the Codex SDK.                                                                             | `@openai/codex-sdk`, `@modelcontextprotocol/server`, `@modelcontextprotocol/node`                                                        |
+| `@ascendo/drizzle`       | `DRIZZLE`, the database adapter: the tables of `+schema.ts` and a Drizzle `db`.                                                  | `drizzle-kit`                                                                                                                            |
+| `@ascendo/reporter-ansi` | `reportLines` and `progressLine`: a report as terminal lines. The CLI requires it.                                               | None                                                                                                                                     |
+| `@ascendo/reporter-html` | `loadDocument` and `buildAssets`: a report as a static HTML page with interactive islands. The CLI uses it when it is installed. | `solid-js`, `@solidjs/web`, `@solidjs/compiler`, `@tanstack/charts`, `rolldown`, `postcss`, `tailwindcss`, `@tailwindcss/postcss`, `zod` |
+| `@ascendo/cli`           | The `asc` command.                                                                                                               | `@drizzle-team/brocli`                                                                                                                   |
 
 The harness runs the tool servers in this process. `claude()` exposes each one as an in-process MCP server.
 
@@ -855,6 +856,8 @@ flowchart TB
     local["local: output of this machine, never committed"]
     types["types/servers.d.ts"]
     reports["reports/{harness}/{startedAt}-{mode}-{id}.json"]
+    pages["reports/{harness}/{startedAt}-{mode}-{id}.html: with @ascendo/reporter-html"]
+    assets["reports/assets: report-{hash}.js, report-{hash}.css"]
     logs["logs/{harness}"]
     turnLogs["turns/{session-key}/raw.jsonl"]
     sessionLogs["sessions/{session-key}/{attempt}: raw.jsonl, judges/{judgement-key}/{vote}.jsonl"]
@@ -868,6 +871,8 @@ flowchart TB
     sessions --> judgements
     local --> types
     local --> reports
+    local --> pages
+    local --> assets
     local --> logs
     logs --> turnLogs
     logs --> sessionLogs
@@ -927,6 +932,34 @@ A new file goes to `store/` only when a checkout on another machine can reuse it
 A reporter renders a `Report` and does nothing else. Each reporter is a package of its own, so that another frontend picks what it renders.
 
 - `@ascendo/reporter-ansi` gives the lines that `asc run` prints. The CLI depends on it.
+- `@ascendo/reporter-html` is an optional peer of the CLI.
+  - When the project installs it, `asc run` also writes a page next to each JSON report, with the same name and the extension `.html`.
+  - Without it, `asc run` writes no page. A missing module skips the pages too. Any other failure to load the reporter fails the invocation before the suite runs.
+
+The pages of one reporter version share one script and one stylesheet in `local/reports/assets/`:
+
+- Each name carries the hash of its contents, such as `report-{hash}.js`. A page of another version thus never loads them.
+- Each page links them relatively (`../assets/…`). The reports directory therefore stays portable as a whole. A single page without the directory does not.
+- The script is a classic script, because a page that the browser opens from the file system cannot load a module script.
+- `buildAssets` builds both on each invocation. Rolldown bundles `html/client/index.tsx`, which imports `html/client/report.css`. A Rolldown plugin runs Tailwind on the stylesheet and emits it as an asset. The stylesheet takes its classes from `html/client/` alone (`source('.')`).
+- `html/client/` holds everything that the browser script bundles, and every component whose classes the stylesheet needs. `html/index.tsx` is the only module outside it: the server entry, which renders `client/page.tsx` into the document.
+
+Each page is static HTML. Only its islands run in the browser:
+
+- `html/index.tsx` renders the whole document as JSX under `<NoHydration>`, in one line without indentation.
+- `html/client/islands.ts` names each island and pairs its component with a `zod/mini` schema of its props.
+- `<Island>` marks each interactive part with its name and an ID from `createUniqueId`. The marker is `display: contents`, so that it adds no box to the layout. It writes the props to the hydration registry of Solid under that ID with `getHydrationWriter`, which serializes them with seroval.
+- The browser script takes the props of each marker with `takeHydrationValue` and parses them with the schema of its island. It then hydrates the marker with the component, the props, and the ID as the `renderId`. A marker whose island this version lacks stays static.
+- Both sides spread the props as a plain object. Any other spread compiles to `mergeProps`, which takes a hydration key. A spread on one side only thus moves the keys of the browser, which then creates new elements instead of claiming the server markup.
+- A chart island draws its SVG on the server with `renderChartSvg`. In the browser, `mountChart` of `@tanstack/charts/dom` adopts that SVG and adds the interaction. The Solid adapter of TanStack Charts supports only Solid 1.
+
+The reporter compiles its components from their sources on each invocation, in the same way in the workspace and in the published package. A change to a component thus takes effect on the next invocation, and no build output goes stale:
+
+- `loadDocument` imports `html/index.tsx` after it registers a load hook. The hook compiles each component as Node loads it: Solid compiles the JSX for the server, and Rolldown strips the types. Node does not strip types below `node_modules`, so the hook handles every `.ts` and `.tsx` file of `html/`. Node resolves the imports of the components as usual, and nothing reaches the disk.
+- The hook applies to the whole process, so that only the first render registers it. Node runs the hooks of `registerHooks` synchronously, so the hook compiles synchronously.
+- The reporter is a composite TypeScript project that emits only declarations, and the CLI references it. A consumer thus checks against those declarations and never reaches the components, which need JSX and the DOM. `loadDocument` therefore imports the page by its path, with its full type.
+- tsdown copies `src/html/` to `dist/html/` and keeps `./html/` out of the bundle. A module that resolves `./html/…` therefore sits directly in `src/`, so that the path is the same from `src/` and from `dist/`.
+- The compilers are native binaries, which work only as installed dependencies. `deps.onlyBundle: []` therefore fails the build when tsdown would bundle a dependency.
 
 ## Errors
 

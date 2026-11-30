@@ -8,4 +8,11 @@ import { defineConfig } from 'oxlint';
 export default defineConfig({
 	extends: [compose(CORE, NODE, VITEST, JSX_A11Y)],
 	options: { respectEslintDisableDirectives: false },
+	overrides: [
+		{
+			// Node runs the hooks of `registerHooks` synchronously, so the hook compiles synchronously.
+			files: ['packages/reporter-html/src/hooks.ts'],
+			rules: { 'node/no-sync': 'off' },
+		},
+	],
 });

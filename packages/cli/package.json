@@ -25,10 +25,17 @@
 		"@drizzle-team/brocli": "^0.12.1"
 	},
 	"peerDependencies": {
-		"@ascendo/core": "catalog:"
+		"@ascendo/core": "catalog:",
+		"@ascendo/reporter-html": "catalog:"
+	},
+	"peerDependenciesMeta": {
+		"@ascendo/reporter-html": {
+			"optional": true
+		}
 	},
 	"devDependencies": {
 		"@ascendo/core": "catalog:",
+		"@ascendo/reporter-html": "catalog:",
 		"@bastidood/tsconfig": "catalog:",
 		"@types/node": "catalog:",
 		"tsdown": "catalog:",
