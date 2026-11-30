@@ -1,7 +1,7 @@
 import { cp, link, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 
-import type { PluginRoot } from '@ascendo/core/adapter';
+import { ifExists, type PluginRoot } from '@ascendo/core/adapter';
 import { z } from 'zod';
 
 /** The marketplace that Ascendo writes into each session, which names the plugins under test. */
@@ -142,26 +142,9 @@ function isCopied(path: string) {
 
 /** Removes `mcpServers` from the manifest, which declares the servers inline or names their files. */
 async function withoutServers(manifest: string) {
-	const text = await readIfExists(manifest);
+	const text = await ifExists(async () => await readFile(manifest, 'utf8'));
 	if (typeof text === 'undefined') return;
 
 	const { mcpServers: _, ...rest } = Manifest.parse(JSON.parse(text));
 	await writeFile(manifest, JSON.stringify(rest));
-}
-
-/** Absent when the file is missing, so that a missing manifest is an expected outcome. */
-async function readIfExists(file: string) {
-	try {
-		return await readFile(file, 'utf8');
-	} catch (error) {
-		if (
-			typeof error === 'object' &&
-			error !== null &&
-			'code' in error &&
-			error.code === 'ENOENT'
-		) {
-			return;
-		}
-		throw error;
-	}
 }

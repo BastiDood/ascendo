@@ -1,7 +1,7 @@
 import { mkdir, open, readdir } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 
-import type { RateLimit, Totals } from '@ascendo/core/adapter';
+import { ifExists, type RateLimit, type Totals } from '@ascendo/core/adapter';
 import {
 	Codex,
 	type CodexOptions,
@@ -77,24 +77,8 @@ async function skillFilesBelow(profile: string | undefined) {
 	if (process.platform !== 'win32' || typeof profile === 'undefined' || profile === '') return [];
 
 	const root = join(profile, '.agents', 'skills');
-	const entries = await entriesBelow(root);
+	const entries = (await ifExists(async () => await readdir(root, { recursive: true }))) ?? [];
 	return entries.filter(entry => basename(entry) === 'SKILL.md').map(entry => join(root, entry));
-}
-
-async function entriesBelow(directory: string) {
-	try {
-		return await readdir(directory, { recursive: true });
-	} catch (error) {
-		if (
-			typeof error === 'object' &&
-			error !== null &&
-			'code' in error &&
-			error.code === 'ENOENT'
-		) {
-			return [];
-		}
-		throw error;
-	}
 }
 
 /**

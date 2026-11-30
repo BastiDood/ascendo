@@ -28,6 +28,7 @@ export type { HarnessDescription, Totals } from '#run/session.ts';
 export type { RateLimit } from '#run/stop.ts';
 
 export { AscendoError } from '#errors.ts';
+export { ifExists } from '#run/files.ts';
 export {
 	locationsOf,
 	restore,
