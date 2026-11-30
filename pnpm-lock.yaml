@@ -229,14 +229,14 @@ importers:
   .:
     devDependencies:
       '@bastidood/eslint-plugin-slopstopper':
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.9.0
+        version: 0.9.0
       '@bastidood/oxfmt-config':
         specifier: ^0.5.0
         version: 0.5.0(oxfmt@0.80.0)
       '@bastidood/oxlint-config':
-        specifier: ^0.11.0
-        version: 0.11.0(@bastidood/eslint-plugin-slopstopper@0.8.0)(oxlint-plugin-eslint@1.95.0)(oxlint-tsgolint@7.0.2009)(oxlint@1.95.0(oxlint-tsgolint@7.0.2009))
+        specifier: ^0.12.0
+        version: 0.12.0(@bastidood/eslint-plugin-slopstopper@0.9.0)(oxlint-plugin-eslint@1.95.0)(oxlint-tsgolint@7.0.2009)(oxlint@1.95.0(oxlint-tsgolint@7.0.2009))
       '@bastidood/tsconfig':
         specifier: 'catalog:'
         version: 0.1.1
@@ -493,8 +493,8 @@ packages:
     resolution: {integrity: sha512-LKBjGopxrQE0aFucNL69OyyyF143MOWUULEOftU3oCgyD35Sy84UUpVnt/sNvTb7ZmCyALSt7om+fojlW35zYQ==}
     engines: {node: '>=6.9.0'}
 
-  '@bastidood/eslint-plugin-slopstopper@0.8.0':
-    resolution: {integrity: sha512-5p34Hkyctyeak5vEfmE/kcr0FJO1xEAdiir8v5ngNpwNFR6YOYEVx5Tmsj4WLeUnXa7WY3l+p/10lsurD5fPNg==}
+  '@bastidood/eslint-plugin-slopstopper@0.9.0':
+    resolution: {integrity: sha512-3nkbBdoeEhfnfyZq3S02hgxYiFU0zfz4D8ilZejJu3ihCbv2b6A4+gFLhctgzoAgUtxq8j2GdaCNlohiZaO+lg==}
 
   '@bastidood/oxfmt-config@0.5.0':
     resolution: {integrity: sha512-MGF0m8+PCmQPqdFu+sYxqtwAQzmknHh4k9E1G/3Rz+TzMlvJI10udq1uNUzxEIgimjbHUuk/wIcMkk7MCoDQOg==}
@@ -508,10 +508,10 @@ packages:
       svelte:
         optional: true
 
-  '@bastidood/oxlint-config@0.11.0':
-    resolution: {integrity: sha512-VLZd64SCRqgBUfCMYRy5Feuk6fTdISoD5JKhZniuqUYIZ/lWot6xbZD+bxzzHfjms6LJXpM5F+eIhU846tYtsw==}
+  '@bastidood/oxlint-config@0.12.0':
+    resolution: {integrity: sha512-OHU/PS5GuoJHkyHJ0VM76SSE0HIXggWTcbJstxxvvQNCx6SLcyEnL1bmp7JAsHWB9KH4Ewzg3iNqmTio8fkE8w==}
     peerDependencies:
-      '@bastidood/eslint-plugin-slopstopper': ^0.8.0
+      '@bastidood/eslint-plugin-slopstopper': ^0.9.0
       oxlint: ^1.95.0
       oxlint-plugin-eslint: ^1.94.0
       oxlint-tsgolint: ^7.0.2008
@@ -2331,7 +2331,7 @@ snapshots:
 
   '@babel/runtime@7.29.16': {}
 
-  '@bastidood/eslint-plugin-slopstopper@0.8.0':
+  '@bastidood/eslint-plugin-slopstopper@0.9.0':
     dependencies:
       '@oxlint/plugins': 1.94.0
 
@@ -2339,9 +2339,9 @@ snapshots:
     dependencies:
       oxfmt: 0.80.0
 
-  '@bastidood/oxlint-config@0.11.0(@bastidood/eslint-plugin-slopstopper@0.8.0)(oxlint-plugin-eslint@1.95.0)(oxlint-tsgolint@7.0.2009)(oxlint@1.95.0(oxlint-tsgolint@7.0.2009))':
+  '@bastidood/oxlint-config@0.12.0(@bastidood/eslint-plugin-slopstopper@0.9.0)(oxlint-plugin-eslint@1.95.0)(oxlint-tsgolint@7.0.2009)(oxlint@1.95.0(oxlint-tsgolint@7.0.2009))':
     dependencies:
-      '@bastidood/eslint-plugin-slopstopper': 0.8.0
+      '@bastidood/eslint-plugin-slopstopper': 0.9.0
       oxlint: 1.95.0(oxlint-tsgolint@7.0.2009)
       oxlint-plugin-eslint: 1.95.0
       oxlint-tsgolint: 7.0.2009
