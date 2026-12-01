@@ -328,9 +328,12 @@ export type {
 	ArmSummary,
 	CaseSummary,
 	ComparedCaseSummary,
+	ComparedRoleSummary,
 	Flag,
 	Interval,
+	RoleSummary,
 	RoleVerdict,
+	SuiteSummary,
 	Verdict,
 } from './score/index.ts';
 export {

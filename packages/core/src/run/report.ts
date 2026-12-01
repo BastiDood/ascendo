@@ -21,13 +21,15 @@ import {
 } from './pin/index.ts';
 import {
 	compareCases,
+	compareRoles,
 	hypothesisOf,
 	judgeRoles,
-	summarizeSuite,
 	summarizeCases,
+	summarizeRoles,
+	type ComparedRoleSummary,
+	type RoleSummary,
 	type ScoredRun,
 	type RoleVerdict,
-	type SuiteSummary,
 	type CaseInput,
 	type CaseSummary,
 	type ComparedCaseSummary,
@@ -67,8 +69,6 @@ interface ReportBase {
 	readonly settings: Settings;
 	readonly stopped?: Stop;
 	readonly runs: readonly RunRecord[];
-	/** The plugin arm of the suite. */
-	readonly summary: SuiteSummary;
 	/** Every session that this invocation ran, also the ones of stopped runs and failed votes. */
 	readonly cost: CostTotals;
 }
@@ -76,6 +76,8 @@ interface ReportBase {
 export interface LiteReport extends ReportBase {
 	readonly mode: 'lite';
 	readonly cases: readonly CaseSummary[];
+	/** The plugin arm of each role that has a case. */
+	readonly roles: readonly RoleSummary[];
 	/** The plugin arm against the pin; absent without a pin. */
 	readonly pin?: PinComparison;
 }
@@ -83,8 +85,8 @@ export interface LiteReport extends ReportBase {
 export interface FullReport extends ReportBase {
 	readonly mode: 'full';
 	readonly cases: readonly ComparedCaseSummary[];
-	/** The baseline arm of the suite. */
-	readonly baseline: SuiteSummary;
+	/** Both arms of each role that has a case. */
+	readonly roles: readonly ComparedRoleSummary[];
 	/** One verdict for each role that has a case. */
 	readonly verdicts: readonly RoleVerdict[];
 	/** What a pin of this report compares besides the scores. */
@@ -136,16 +138,18 @@ export function buildReport({
 		startedAt,
 		settings,
 		runs: sorted,
-		summary: summarizeSuite(
-			summaries.map(({ id, plugin }) => ({ id, summary: plugin.summary })),
-		),
 		cost,
 	};
 	if (typeof stopped !== 'undefined') base.stopped = stopped;
 
 	switch (mode) {
 		case 'lite': {
-			const lite: Writable<LiteReport> = { ...base, mode, cases: summaries };
+			const lite: Writable<LiteReport> = {
+				...base,
+				mode,
+				cases: summaries,
+				roles: summarizeRoles(summaries),
+			};
 			if (typeof pinned !== 'undefined') {
 				lite.pin = comparePin(pinned, inputs, pluginCasesOf(summaries, inputs.definitions));
 			}
@@ -157,9 +161,7 @@ export function buildReport({
 				...base,
 				mode,
 				cases: compared,
-				baseline: summarizeSuite(
-					compared.map(({ id, baseline }) => ({ id, summary: baseline.summary })),
-				),
+				roles: compareRoles(compared),
 				verdicts: judgeRoles(
 					compared.map(({ id, role, plugin, baseline }) => ({
 						id,

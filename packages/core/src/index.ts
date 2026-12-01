@@ -60,6 +60,7 @@ export {
 	type ArmSummary,
 	type CaseSummary,
 	type ComparedCaseSummary,
+	type ComparedRoleSummary,
 	type FinishedRun,
 	type Flag,
 	type FullPinComparison,
@@ -76,10 +77,12 @@ export {
 	type Rejection,
 	type Report,
 	type Role,
+	type RoleSummary,
 	type RoleVerdict,
 	type RunOptions,
 	type RunRecord,
 	type SettingChange,
+	type SuiteSummary,
 	type Verdict,
 } from '#run/index.ts';
 export { sync, type SyncOptions } from '#sync/sync.ts';

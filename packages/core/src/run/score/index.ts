@@ -5,7 +5,7 @@ import { compareCodeUnits } from '#order.ts';
 import { triggerName } from '#run/agent/invoked.ts';
 import type { Arm } from '#run/arm.ts';
 import type { Verdict as JudgeVerdict } from '#run/grade/judge.ts';
-import type { Role } from '#run/role.ts';
+import { ROLES, type Role } from '#run/role.ts';
 
 import { meanOf, sumOf, wilson, type Interval } from './statistics.ts';
 import { differenceOf } from './verdict.ts';
@@ -85,6 +85,19 @@ export interface SuiteSummary {
 	readonly mean?: number;
 	readonly passAtK: readonly number[];
 	readonly passHatK: readonly number[];
+}
+
+/**
+ * The suite aggregates of the plugin arm of one role. Targets must gain and canaries must hold, so the
+ * aggregates of the two never mix.
+ */
+export interface RoleSummary {
+	readonly role: Role;
+	readonly plugin: SuiteSummary;
+}
+
+export interface ComparedRoleSummary extends RoleSummary {
+	readonly baseline: SuiteSummary;
 }
 
 export interface ArmSummary extends Summary {
@@ -284,6 +297,43 @@ function saturatedOf(role: Role, baseline: number | undefined) {
 export interface SuiteArm {
 	readonly id: string;
 	readonly summary: Summary;
+}
+
+/** The plugin arm of each role that has a case, from the targets to the canaries. */
+export function summarizeRoles(cases: readonly CaseSummary[]) {
+	return membersOf(cases).map(
+		({ role, members }) =>
+			({
+				role,
+				plugin: summarizeSuite(
+					members.map(({ id, plugin }) => ({ id, summary: plugin.summary })),
+				),
+			}) satisfies RoleSummary,
+	);
+}
+
+/** Both arms of each role that has a case, from the targets to the canaries. */
+export function compareRoles(cases: readonly ComparedCaseSummary[]) {
+	return membersOf(cases).map(
+		({ role, members }) =>
+			({
+				role,
+				plugin: summarizeSuite(
+					members.map(({ id, plugin }) => ({ id, summary: plugin.summary })),
+				),
+				baseline: summarizeSuite(
+					members.map(({ id, baseline }) => ({ id, summary: baseline.summary })),
+				),
+			}) satisfies ComparedRoleSummary,
+	);
+}
+
+/** The cases of each role that has one, in the order of the roles. */
+function membersOf<T extends CaseSummary>(cases: readonly T[]) {
+	return ROLES.flatMap(role => {
+		const members = cases.filter(({ role: caseRole }) => caseRole === role);
+		return members.length === 0 ? [] : [{ role, members }];
+	});
 }
 
 /** Each case counts equally, whatever its number of runs. */

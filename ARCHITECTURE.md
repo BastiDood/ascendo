@@ -904,9 +904,10 @@ A new file goes to `store/` only when a checkout on another machine can reuse it
   - what came from the cache
   - the session details of the agent and of each judge vote (the model, the outcome, the turns, the duration, the errors, the cost, and the input, output, cache-read, and cache-creation tokens of each model: only what every harness reports, and the cost only when the harness prices the session)
   - the settings of each model
-  - the aggregates of each grader, each case, and the suite
+  - the aggregates of each grader, each case, and each role
 - Each case has its role, its flags, and its trigger counts. In `full`, each case also has its `baseline` aggregates and its `difference`.
-- A `full` report also has the `baseline` aggregates of the suite and a `verdicts` entry for each role that has a case: the test, the margin, the counted and left-out cases, the mean score of each side over the counted cases, the estimate, the interval, the verdict, and `detectable`.
+- `roles` has the aggregates of each role that has a case: the mean, pass@k, and pass^k of the plugin arm, and in `full` of the baseline arm too. Targets must gain and canaries must hold, so no aggregate mixes the two.
+- A `full` report also has a `verdicts` entry for each role that has a case: the test, the margin, the counted and left-out cases, the mean score of each side over the counted cases, the estimate, the interval, the verdict, and `detectable`.
 - A `full` report also has `inputs`. A pin of the report holds them: the harness version, the digest of each plugin of the source, the `run` settings, and the definition of each case.
 - With a pin, a report of either mode has `pin`:
   - the ID and `startedAt` of the pinned report
@@ -920,7 +921,7 @@ A new file goes to `store/` only when a checkout on another machine can reuse it
   - Every session that ends with a result adds its own tokens and cost when it reports the result. This also applies to a session whose run a stop ends later, whose vote fails, or whose harness fails after the session ends.
   - A session that continues a recorded turn counts only what it spent itself. The recording is thus not counted twice.
   - The session details give the same own cost and tokens.
-- Every counted case counts equally in the suite aggregates.
+- Every counted case counts equally in the aggregates of its role.
 - Each invocation adds a report. Ascendo never deletes one itself.
 - `clean(root)` from `@ascendo/core` deletes `<root>/.ascendo/local/reports/`.
   - `clean` keeps the store for two reasons. Every complete `full` invocation prunes the store. `--force` runs every session again.

@@ -2,10 +2,12 @@ import { describe, expect, test } from 'vitest';
 
 import {
 	compareCases,
+	compareRoles,
 	scoreRun,
 	summarize,
 	summarizeSuite,
 	summarizeCases,
+	summarizeRoles,
 	type CaseInput,
 	type ScoredRun,
 } from './index.ts';
@@ -86,6 +88,34 @@ describe('suite summary', () => {
 			passAtK: [1, 1],
 			passHatK: [1, 1],
 		});
+	});
+});
+
+describe(compareRoles, () => {
+	test('summarizes each role apart, targets before canaries, and skips a role without a case', () => {
+		expect.assertions(2);
+
+		const cases = [
+			{ id: 'c', role: 'canary', triggers: [] },
+			{ id: 't', role: 'target', triggers: [] },
+		] satisfies CaseInput[];
+		const runs = [
+			run('t', 'plugin', 1),
+			run('t', 'baseline', 0),
+			run('c', 'plugin', 1),
+			run('c', 'baseline', 1),
+		];
+
+		const roles = compareRoles(compared(cases, runs));
+		const targets = summarizeRoles(summarizeCases(cases.slice(1), runs));
+
+		expect(
+			roles.map(({ role, plugin, baseline }) => [role, plugin.mean, baseline.mean]),
+		).toStrictEqual([
+			['target', 1, 0],
+			['canary', 1, 1],
+		]);
+		expect(targets.map(({ role }) => role)).toStrictEqual(['target']);
 	});
 });
 

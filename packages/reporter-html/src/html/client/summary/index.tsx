@@ -1,14 +1,7 @@
 import type { Report } from '@ascendo/core';
 import type { JSX } from '@solidjs/web';
 
-import { Change } from '#html/client/ui/charts.tsx';
-import {
-	armLabel,
-	formatCompact,
-	formatDollars,
-	formatRate,
-	TONE,
-} from '#html/client/ui/format.ts';
+import { formatCompact, formatDollars, TONE } from '#html/client/ui/format.ts';
 import { Icon } from '#html/client/ui/icon.tsx';
 import { OUTCOME } from '#html/client/ui/marks.ts';
 import { Popover } from '#html/client/ui/popover.tsx';
@@ -16,14 +9,14 @@ import { Popover } from '#html/client/ui/popover.tsx';
 import { kindsOf, sumOf, Usage } from './usage.tsx';
 
 /**
- * The figures of the whole report on one strip: the means, the cases, the runs, and their cost. The
- * cost adds up only when every kind of session has a price, and the tokens only within one harness.
+ * What the invocation ran and spent on one strip: the cases, the runs, and their cost. A mean score
+ * would mix the roles, which test different hypotheses, so the verdicts give the means of each role.
+ * The cost adds up only when every kind of session has a price, and the tokens only within one harness.
  */
 export function SummaryStrip({ report }: { report: Report }) {
-	const { runs, summary } = report;
-	const { mean, cases, excluded } = summary;
-	const baseline = report.mode === 'full' ? report.baseline : null;
-	const control = baseline?.mean;
+	const { runs, roles } = report;
+	const cases = roles.reduce((total, { plugin }) => total + plugin.cases, 0);
+	const { length: excluded } = roles.flatMap(({ plugin }) => plugin.excluded);
 	const finished = runs.filter(({ status }) => status !== 'interrupted');
 	const { length: errored } = finished.filter(({ status }) => status === 'errored');
 	const interrupted = runs.length - finished.length;
@@ -35,18 +28,8 @@ export function SummaryStrip({ report }: { report: Report }) {
 	const harnesses = new Set(kinds.map(({ harness }) => harness));
 	return (
 		<div class="grid grid-cols-3 divide-x overflow-hidden rounded-lg border bg-card whitespace-nowrap lg:auto-cols-fr lg:grid-flow-col">
-			{typeof control === 'undefined' ? null : (
-				<Figure label={armLabel('baseline')} value={formatRate(control)} />
-			)}
-			{typeof mean === 'undefined' ? null : (
-				<Figure label={armLabel('plugin')} value={formatRate(mean)}>
-					{typeof control === 'undefined' ? null : <Change delta={mean - control} />}
-				</Figure>
-			)}
 			<Figure label="Cases" value={String(cases)}>
-				{excluded.length > 0 ? (
-					<span class="text-muted-foreground">{excluded.length} Excluded</span>
-				) : null}
+				{excluded > 0 ? <span class={TONE.caution}>{excluded} Excluded</span> : null}
 			</Figure>
 			<Figure label="Runs" value={String(finished.length)}>
 				<span class="flex gap-1.5">
