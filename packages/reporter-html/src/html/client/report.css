@@ -123,12 +123,11 @@
 /*
  * Below the trigger, or above it or to its other side when the viewport has no room. Without room on
  * either side, it centers across the viewport below the trigger. Without room there either, it centers
- * in the viewport and scrolls. It is never wider than the viewport inside its margins. Chromium tries
- * no more than five fallbacks, which is the least that the specification allows.
+ * in the viewport and scrolls. Chromium tries no more than five fallbacks, which is the least that the
+ * specification allows.
  */
 @utility popover-anchored {
 	inset: auto;
-	max-width: calc(100vw - --spacing(2));
 	position-area: bottom span-right;
 	position-try-fallbacks:
 		flip-block,
@@ -138,16 +137,19 @@
 		--popover-centered;
 }
 
+/* Each fallback holds the panel and its `mx-1` margins inside its area, which leaves out a scrollbar. */
 @position-try --popover-across {
 	position-area: bottom span-all;
 	justify-self: center;
+	max-width: calc(100% - --spacing(2));
 }
 
 @position-try --popover-centered {
 	position-area: none;
 	inset: 0;
 	margin: auto;
-	max-height: calc(100vh - --spacing(2));
+	max-width: calc(100% - --spacing(2));
+	max-height: calc(100% - --spacing(2));
 }
 
 /*
