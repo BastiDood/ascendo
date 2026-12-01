@@ -21,6 +21,7 @@ import {
 	type Verdict,
 	triggerName,
 } from '@ascendo/core';
+import { fsum, max } from 'd3-array';
 
 type Format = Parameters<typeof styleText>[0];
 
@@ -210,8 +211,8 @@ function checkLines({ cases, runs }: Report, paint: Paint) {
 	});
 	if (entries.length === 0) return [];
 
-	const labelWidth = Math.max(...entries.map(({ label }) => label.length));
-	const scoreWidth = Math.max(...entries.map(({ score: { text } }) => text.length));
+	const labelWidth = max(entries, ({ label }) => label.length) ?? 0;
+	const scoreWidth = max(entries, ({ score: { text } }) => text.length) ?? 0;
 	const indent = ' '.repeat(INDENT.length + labelWidth + GAP.length + scoreWidth + GAP.length);
 	const lines = [paint('bold', 'Runs to Check')];
 	for (const { label, score, details } of entries) {
@@ -284,7 +285,7 @@ function failingGraderLines(graders: FinishedRun['graders']) {
 function reasonLines({ score, rationale, votes }: FinishedRun['graders'][number]) {
 	return typeof votes === 'undefined'
 		? (rationale ?? formatRate(score)).split('\n')
-		: votes.flatMap(({ verdict, rationale: reason }) => `${verdict}: ${reason}`.split('\n'));
+		: votes.flatMap(({ verdict, rationale }) => `${verdict}: ${rationale}`.split('\n'));
 }
 
 /** The expected triggers that did not fire in a run. */
@@ -353,7 +354,7 @@ function listLines(listings: readonly Listing[]) {
 	const present = listings.filter(({ items }) => items.length > 0);
 	if (present.length === 0) return [];
 
-	const width = Math.max(...present.map(({ label }) => label.length));
+	const width = max(present, ({ label }) => label.length) ?? 0;
 	return present.flatMap(({ label, items }) =>
 		items.map((item, index) => `${INDENT}${(index === 0 ? label : '').padEnd(width)} ${item}`),
 	);
@@ -458,19 +459,16 @@ function hasSpent({ costUsd, ...tokens }: KindTotals) {
 /** A kind without a cost leaves the total cost unknown, so that the total never understates it. */
 function totalOf(kinds: readonly KindTotals[]) {
 	const tokens = {
-		inputTokens: sumOf(kinds.map(({ inputTokens }) => inputTokens)),
-		outputTokens: sumOf(kinds.map(({ outputTokens }) => outputTokens)),
-		cacheReadInputTokens: sumOf(kinds.map(({ cacheReadInputTokens }) => cacheReadInputTokens)),
-		cacheCreationInputTokens: sumOf(
-			kinds.map(({ cacheCreationInputTokens }) => cacheCreationInputTokens),
+		inputTokens: fsum(kinds, ({ inputTokens }) => inputTokens),
+		outputTokens: fsum(kinds, ({ outputTokens }) => outputTokens),
+		cacheReadInputTokens: fsum(kinds, ({ cacheReadInputTokens }) => cacheReadInputTokens),
+		cacheCreationInputTokens: fsum(
+			kinds,
+			({ cacheCreationInputTokens }) => cacheCreationInputTokens,
 		),
 	};
 	const costs = kinds.flatMap(({ costUsd }) => (typeof costUsd === 'undefined' ? [] : [costUsd]));
-	return costs.length === kinds.length ? { ...tokens, costUsd: sumOf(costs) } : tokens;
-}
-
-function sumOf(values: readonly number[]) {
-	return values.reduce((total, value) => total + value, 0);
+	return costs.length === kinds.length ? { ...tokens, costUsd: fsum(costs) } : tokens;
 }
 
 /** A title, then the thresholds that decide the verdicts below it. */
@@ -609,8 +607,9 @@ function withoutEmptyColumns({ header, numeric, rows }: Table) {
  */
 function renderAligned(tables: readonly Table[], leading: number, paint: Paint) {
 	const own = tables.map(table => widthsOf(table));
-	const shared = Array.from({ length: leading }, (_, column) =>
-		Math.max(...own.map(widths => widths[column] ?? 0)),
+	const shared = Array.from(
+		{ length: leading },
+		(_, column) => max(own, widths => widths[column]) ?? 0,
 	);
 	return tables.map(({ header, numeric, rows }, index) => {
 		const widths = (own[index] ?? []).map((width, column) => shared[column] ?? width);
@@ -628,7 +627,7 @@ function renderAligned(tables: readonly Table[], leading: number, paint: Paint) 
 
 function widthsOf({ header, rows }: Table) {
 	return header.map(({ length }, column) =>
-		Math.max(length, ...rows.map(row => row[column]?.text.length ?? 0)),
+		Math.max(length, max(rows, row => row[column]?.text.length) ?? 0),
 	);
 }
 

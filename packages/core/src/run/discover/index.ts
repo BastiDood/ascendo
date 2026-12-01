@@ -196,7 +196,7 @@ export async function discoverSuite(suite: string, plugins: readonly DeclaringPl
 	);
 	const linked = cases.map(evalCase => linkCase(evalCase, servers, turns, sets));
 
-	const used = new Set([...linked, ...turns.values()].flatMap(({ plugins: set }) => set));
+	const used = new Set([...linked, ...turns.values()].flatMap(({ plugins }) => plugins));
 	checkFakes(plugins, used, new Set(servers.map(({ id }) => id)));
 
 	return { config, cases: linked };
@@ -253,9 +253,9 @@ async function loadCase(
 		loadMarkdown(suite, prompt, PromptFrontMatter, harnesses),
 		loadWorld(suite, world),
 		Promise.all(
-			graders.map(async ({ id: grader, file }) => {
-				const { default: loaded } = await importModule(suite, file, GraderModule);
-				return { id: grader, grader: loaded };
+			graders.map(async ({ id, file }) => {
+				const { default: grader } = await importModule(suite, file, GraderModule);
+				return { id, grader };
 			}),
 		),
 		Promise.all(judges.map(async judge => await loadJudge(suite, judge, judgeHarnesses))),
@@ -296,13 +296,13 @@ async function loadConversation(
 	const [loadedWorld, loadedTurns] = await Promise.all([
 		loadWorld(suite, world),
 		Promise.all(
-			turns.map(async ({ id: turn, file }) => {
+			turns.map(async ({ id, file }) => {
 				const {
 					frontMatter: { after, plugins },
 					overrides,
 					body,
 				} = await loadMarkdown(suite, file, TurnFrontMatter, harnesses);
-				const loaded: Writable<LoadedTurn> = { id: turn, prompt: body, overrides };
+				const loaded: Writable<LoadedTurn> = { id, prompt: body, overrides };
 				if (typeof after !== 'undefined') loaded.after = after;
 				if (typeof plugins !== 'undefined') loaded.plugins = plugins;
 				return loaded;

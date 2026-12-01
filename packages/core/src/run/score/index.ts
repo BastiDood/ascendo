@@ -1,3 +1,4 @@
+import { fsum, mean, min } from 'd3-array';
 import type { Writable } from 'type-fest';
 
 import type { Trigger } from '#contract/grade.ts';
@@ -7,7 +8,7 @@ import type { Arm } from '#run/arm.ts';
 import type { Verdict as JudgeVerdict } from '#run/grade/judge.ts';
 import { ROLES, type Role } from '#run/role.ts';
 
-import { meanOf, sumOf, wilson, type Interval } from './statistics.ts';
+import { wilson, type Interval } from './statistics.ts';
 import { differenceOf } from './verdict.ts';
 
 export type { Interval } from './statistics.ts';
@@ -57,12 +58,9 @@ export function scoreRun(outcomes: readonly GraderOutcome[]) {
 }
 
 function weightedMean(outcomes: readonly GraderOutcome[]) {
-	const weight = outcomes.reduce((total, { weight }) => total + weight, 0);
+	const weight = fsum(outcomes, ({ weight }) => weight);
 	// Without weight, nothing showed that the run succeeded.
-	if (weight === 0) return 0;
-
-	const sum = outcomes.reduce((total, { weight, score }) => total + weight * score, 0);
-	return sum / weight;
+	return weight === 0 ? 0 : fsum(outcomes, ({ weight, score }) => weight * score) / weight;
 }
 
 export interface Summary {
@@ -232,8 +230,8 @@ export function compareCases(cases: readonly CaseSummary[], runs: readonly Score
 function summarizeRuns(finished: readonly ScoredRun[]) {
 	const completed = finished.filter(({ status }) => isCompleted(status));
 	const graders = Map.groupBy(
-		completed.flatMap(({ graders: outcomes }) => outcomes),
-		({ id: grader }) => grader,
+		completed.flatMap(({ graders }) => graders),
+		({ id }) => id,
 	);
 
 	const summary: Writable<ArmSummary> = {
@@ -264,7 +262,7 @@ export function summarize(scores: readonly number[]) {
 	const runs = scores.length;
 	const { length: passes } = scores.filter(score => score >= THRESHOLD);
 
-	const total = sumOf(scores);
+	const total = fsum(scores);
 	const summary: Writable<Summary> = {
 		runs,
 		passes,
@@ -351,21 +349,24 @@ export function summarizeSuite(arms: readonly SuiteArm[]) {
 		}
 	}
 
-	const depth = cases.length === 0 ? 0 : Math.min(...cases.map(({ runs }) => runs));
+	const depth = min(cases, ({ runs }) => runs) ?? 0;
 	const suite: Writable<SuiteSummary> = {
 		cases: cases.length,
 		excluded,
 		passAtK: ratesUpTo(cases, depth, passAtK),
 		passHatK: ratesUpTo(cases, depth, passHatK),
 	};
-	if (means.length > 0) suite.mean = meanOf(means);
+	const average = mean(means);
+	if (typeof average !== 'undefined') suite.mean = average;
 	return suite;
 }
 
 /** The mean rate over the cases for each k up to `depth`, the fewest runs of any case, so that `cases` is never empty. */
 function ratesUpTo(cases: readonly Summary[], depth: number, rate: typeof passAtK) {
-	return Array.from({ length: depth }, (_, index) =>
-		meanOf(cases.map(({ runs, passes }) => rate({ runs, passes, k: index + 1 }))),
+	return Array.from(
+		{ length: depth },
+		(_, index) =>
+			fsum(cases, ({ runs, passes }) => rate({ runs, passes, k: index + 1 })) / cases.length,
 	);
 }
 

@@ -2,6 +2,8 @@ import { glob, mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+import { sum } from 'd3-array';
+
 import { prepareArtifacts } from '#artifacts.ts';
 import { assertSuiteDirectory } from '#suite/directory.ts';
 
@@ -35,7 +37,7 @@ export async function sync({ root, suite }: SyncOptions) {
 	await mkdir(dirname(output), { recursive: true });
 	await writeFile(output, renderServers(servers));
 
-	const tools = servers.reduce((total, { tools: { length } }) => total + length, 0);
+	const tools = sum(servers, ({ tools: { length } }) => length);
 	return { output, servers: servers.length, tools };
 }
 

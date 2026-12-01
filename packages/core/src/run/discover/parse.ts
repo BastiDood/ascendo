@@ -66,8 +66,8 @@ export async function splitOverrides(
 	const ids = new Set(named.map(({ id }) => id));
 	const rest = Object.fromEntries(Object.entries(attrs).filter(([key]) => !ids.has(key)));
 	const sections = await Promise.all(
-		named.map(async ({ id, overrides: schema }) => {
-			const result = await schema['~standard'].validate(attrs[id]);
+		named.map(async ({ id, overrides }) => {
+			const result = await overrides['~standard'].validate(attrs[id]);
 			if (typeof result.issues !== 'undefined') {
 				throw new InvalidOverridesError(file, id, result.issues);
 			}

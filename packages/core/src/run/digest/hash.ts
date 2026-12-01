@@ -19,9 +19,7 @@ const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 
 /** Paths are relative, so that clones on different machines and operating systems agree. */
 export function digestEntries(entries: readonly Entry[]) {
-	const lines = entries
-		.map(({ path, hash: file }) => `${path}\0${file}\n`)
-		.sort(compareCodeUnits);
+	const lines = entries.map(({ path, hash }) => `${path}\0${hash}\n`).sort(compareCodeUnits);
 	return hash(lines.join(''));
 }
 

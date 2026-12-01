@@ -1,16 +1,9 @@
+import { fsum } from 'd3-array';
 import type { Writable } from 'type-fest';
 
 import { ROLES, type Role } from '#run/role.ts';
 
-import {
-	detectable,
-	meanOf,
-	newcombe,
-	paired,
-	sumOf,
-	type Interval,
-	type Pooled,
-} from './statistics.ts';
+import { detectable, newcombe, paired, type Interval, type Pooled } from './statistics.ts';
 
 export const VERDICTS = ['IMPROVED', 'SUSTAINED', 'REGRESSED', 'INCONCLUSIVE'] as const;
 
@@ -108,14 +101,15 @@ function judgeRole(role: Role, hypothesis: Hypothesis, members: readonly JudgedC
 		upper: Math.min(1, union.upper),
 	} satisfies Interval;
 	const verdict = verdictOf(hypothesis, interval);
-	const estimate = meanOf(differences);
+	const estimate = fsum(differences) / differences.length;
 	const result: Writable<RoleVerdict> = {
 		role,
 		...hypothesis,
 		cases: differences.length,
 		excluded,
-		subjectMean: meanOf(counted.map(({ subject }) => subject.total / subject.runs)),
-		referenceMean: meanOf(counted.map(({ reference }) => reference.total / reference.runs)),
+		subjectMean: fsum(counted, ({ subject }) => subject.total / subject.runs) / counted.length,
+		referenceMean:
+			fsum(counted, ({ reference }) => reference.total / reference.runs) / counted.length,
 		estimate,
 		interval,
 		verdict,
@@ -166,8 +160,8 @@ function unionOf(differences: readonly number[], subject: Pooled, reference: Poo
 /** The scores of the completed runs of several cases, as fractional passes. */
 function pooledOf(summaries: readonly Tally[]) {
 	return {
-		successes: sumOf(summaries.map(({ total }) => total)),
-		runs: sumOf(summaries.map(({ runs }) => runs)),
+		successes: fsum(summaries, ({ total }) => total),
+		runs: fsum(summaries, ({ runs }) => runs),
 	} satisfies Pooled;
 }
 

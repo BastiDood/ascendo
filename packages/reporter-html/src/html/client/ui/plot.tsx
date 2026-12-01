@@ -1,6 +1,6 @@
 import type { JSX } from '@solidjs/web';
 
-import { scaleOf, type Axis } from './axis.ts';
+import type { Axis } from './axis.ts';
 
 /** Where a value of each axis sits in the plot area, as a percentage of its width or of its height from the top. */
 export interface Scales {
@@ -76,7 +76,8 @@ export function Panel({
 	points,
 	columns,
 }: PanelProps) {
-	const scales = { x: scaleOf(x, [0, 100]), y: scaleOf(y, [100, 0]) } satisfies Scales;
+	// The y axis grows upward, and a position counts from the top.
+	const scales = { x: x.scale, y: (value: number) => 100 - y.scale(value) } satisfies Scales;
 	const rows = [...y.ticks].toReversed();
 	return (
 		<figure
@@ -113,13 +114,13 @@ export function Panel({
 						<ColumnBands columns={columns} position={scales.x} />
 					)}
 					{marks(scales)}
-					{points?.map(({ x: across, y: down, label: text, card }) => {
-						const at = { left: scales.x(across), top: scales.y(down) };
+					{points?.map(({ x, y, label, card }) => {
+						const at = { left: scales.x(x), top: scales.y(y) };
 						return (
 							<PointCard
 								at={at}
 								toward={{ right: at.left < 50, down: at.top < 50 }}
-								label={text}
+								label={label}
 								card={card}
 							/>
 						);

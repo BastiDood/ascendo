@@ -1,4 +1,5 @@
 import type { KindTotals, Report } from '@ascendo/core';
+import { fsum, max } from 'd3-array';
 
 import { FACET_ROW, FacetCell } from '#html/client/ui/facet.tsx';
 import { formatCompact, formatDollars, formatRate, TONE } from '#html/client/ui/format.ts';
@@ -17,7 +18,7 @@ const TOKENS = [
  */
 export function Usage({ report }: { report: Report }) {
 	const kinds = kindsOf(report);
-	const largest = Math.max(...kinds.map(({ totals }) => sumOf(totals)));
+	const largest = max(kinds, ({ totals }) => sumOf(totals)) ?? 0;
 	const harnesses = Map.groupBy(kinds, ({ harness }) => harness);
 	const faceted = harnesses.size > 1;
 	return (
@@ -57,11 +58,11 @@ export function Usage({ report }: { report: Report }) {
 										class={`flex h-3 ${sumOf(totals) / largest < 0.05 ? '' : 'gap-0.5'}`}
 										style={{ width: `${(sumOf(totals) / largest) * 100}%` }}
 									>
-										{TOKENS.flatMap(({ key, label: kind, fill }) =>
+										{TOKENS.flatMap(({ key, label, fill }) =>
 											totals[key] > 0
 												? [
 														<Segment
-															kind={kind}
+															kind={label}
 															fill={fill}
 															tokens={totals[key]}
 															share={totals[key] / sumOf(totals)}
@@ -100,7 +101,7 @@ export function kindsOf({ cost: { agent, judge, recording }, settings }: Report)
 
 /** The tokens of one kind of session, across the kinds of tokens. */
 export function sumOf(totals: KindTotals) {
-	return TOKENS.reduce((total, { key }) => total + totals[key], 0);
+	return fsum(TOKENS, ({ key }) => totals[key]);
 }
 
 /**

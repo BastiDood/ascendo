@@ -57,8 +57,8 @@ async function version() {
 	const entry = import.meta.resolve('@openai/codex-sdk');
 	// The entry is `dist/index.js` of the package.
 	const manifest: unknown = JSON.parse(await readFile(new URL('../package.json', entry), 'utf8'));
-	const { version: installed } = Manifest.parse(manifest);
-	return installed;
+	const { version } = Manifest.parse(manifest);
+	return version;
 }
 
 export { MissingCredentialsError } from './credentials.ts';

@@ -46,12 +46,20 @@ describe('pass rates', () => {
 	test('summarizes the scores of all runs of a case with pass@k and pass^k for each k', () => {
 		expect.assertions(4);
 
-		const { runs, passes, mean, passAtK: atK, passHatK: hatK } = summarize([1, 0.5, 1]);
+		const { runs, passes, mean, passAtK, passHatK } = summarize([1, 0.5, 1]);
 
 		expect([runs, passes]).toStrictEqual([3, 2]);
 		expect(mean).toBeCloseTo(2.5 / 3);
-		expect(atK.map(value => value.toFixed(4))).toStrictEqual(['0.6667', '1.0000', '1.0000']);
-		expect(hatK.map(value => value.toFixed(4))).toStrictEqual(['0.6667', '0.3333', '0.0000']);
+		expect(passAtK.map(value => value.toFixed(4))).toStrictEqual([
+			'0.6667',
+			'1.0000',
+			'1.0000',
+		]);
+		expect(passHatK.map(value => value.toFixed(4))).toStrictEqual([
+			'0.6667',
+			'0.3333',
+			'0.0000',
+		]);
 	});
 });
 

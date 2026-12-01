@@ -27,12 +27,15 @@
 	"dependencies": {
 		"@standard-schema/spec": "catalog:",
 		"@std/front-matter": "jsr:^1.0.9",
+		"@stdlib/stats-base-dists-t-quantile": "^0.2.3",
+		"d3-array": "catalog:",
 		"p-queue": "^10.0.0",
 		"type-fest": "catalog:",
 		"zod": "catalog:"
 	},
 	"devDependencies": {
 		"@bastidood/tsconfig": "catalog:",
+		"@types/d3-array": "catalog:",
 		"@types/node": "catalog:",
 		"tsdown": "catalog:",
 		"typescript": "catalog:",

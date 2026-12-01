@@ -108,8 +108,8 @@ export async function runSuite({
 	const [pluginDigests, servers] = await Promise.all([
 		Promise.all(
 			plugins.map(
-				async ({ name, root: path, components }) =>
-					[name, await digestPaths(path, components)] as const,
+				async ({ name, root, components }) =>
+					[name, await digestPaths(root, components)] as const,
 			),
 		),
 		digestWithImports(modules, suite, ['servers']),
@@ -139,8 +139,7 @@ export async function runSuite({
 			async start => await digestWithImports(modules, start, ['+world.ts', '+workspace']),
 		),
 		graderDigests: new Memo(
-			async ({ directory: graders }) =>
-				await digestWithImports(modules, graders, ['+graders']),
+			async ({ directory }) => await digestWithImports(modules, directory, ['+graders']),
 		),
 	};
 

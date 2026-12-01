@@ -190,14 +190,14 @@ async function gradeAttempt(graded: Graded, changes: StoredSession['changes']) {
 
 	const {
 		value: { graders },
-		cached: checkCached,
+		cached,
 	} = settledValue(checking);
 	const judged = settledValue(judging);
 
 	return {
 		graders: [...graders, ...judged.map(({ outcome }) => outcome)],
 		judgeSessions: judged.flatMap(({ sessions }) => sessions),
-		cached: checkCached && judged.every(({ cached }) => cached),
+		cached: cached && judged.every(({ cached }) => cached),
 	};
 }
 

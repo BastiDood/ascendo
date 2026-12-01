@@ -1,3 +1,6 @@
+import quantile from '@stdlib/stats-base-dists-t-quantile';
+import { mean, variance } from 'd3-array';
+
 /** The 0.975 quantile of the standard normal distribution, for two-sided 95% intervals. */
 const Z = 1.959963984540054;
 
@@ -49,22 +52,14 @@ export function wilson({ successes, runs }: Pooled) {
 
 /** The paired t-interval of the mean difference over the cases; one case has no spread to measure. */
 export function paired(differences: readonly number[]) {
+	const center = mean(differences);
+	// The sample variance needs two values, so it is absent for one case.
+	const spread = variance(differences);
+	if (typeof center === 'undefined' || typeof spread === 'undefined') return;
+
 	const { length: cases } = differences;
-	if (cases < 2) return;
-
-	const mean = meanOf(differences);
-	const variance = sumOf(differences.map(value => (value - mean) ** 2)) / (cases - 1);
-	const half = tQuantile(0.975, cases - 1) * Math.sqrt(variance / cases);
-	return { lower: mean - half, upper: mean + half } satisfies Interval;
-}
-
-/** `values` must not be empty. */
-export function meanOf(values: readonly number[]) {
-	return sumOf(values) / values.length;
-}
-
-export function sumOf(values: readonly number[]) {
-	return values.reduce((total, value) => total + value, 0);
+	const half = quantile(0.975, cases - 1) * Math.sqrt(spread / cases);
+	return { lower: center - half, upper: center + half } satisfies Interval;
 }
 
 /**
@@ -76,50 +71,4 @@ export function sumOf(values: readonly number[]) {
  */
 export function detectable({ lower, upper }: Interval, estimate: number) {
 	return Math.max(estimate - lower, upper - estimate) * (1 + Z_POWER / Z);
-}
-
-/** The quantile of Student's t distribution for a probability above 0.5, by bisection on its CDF. */
-export function tQuantile(probability: number, freedom: number) {
-	const target = 2 * probability - 1;
-	let low = 0;
-	let high = 1;
-	while (twoSided(high, freedom) < target) high *= 2;
-
-	for (let step = 0; step < 100; ++step) {
-		const middle = (low + high) / 2;
-		if (twoSided(middle, freedom) < target) low = middle;
-		else high = middle;
-	}
-	return (low + high) / 2;
-}
-
-/**
- * P(|T| ≤ t) for an integer number of degrees of freedom, in the closed form of Abramowitz and
- * Stegun 26.7.3 (odd) and 26.7.4 (even).
- */
-function twoSided(t: number, freedom: number) {
-	const theta = Math.atan(t / Math.sqrt(freedom));
-	const sine = Math.sin(theta);
-	const cosine = Math.cos(theta);
-	const squared = cosine ** 2;
-
-	if (freedom % 2 === 0) {
-		let term = 1;
-		let sum = 1;
-		for (let k = 1; k <= (freedom - 2) / 2; ++k) {
-			term *= (squared * (2 * k - 1)) / (2 * k);
-			sum += term;
-		}
-		return sine * sum;
-	}
-
-	if (freedom === 1) return (2 / Math.PI) * theta;
-
-	let term = 1;
-	let sum = 1;
-	for (let k = 1; k <= (freedom - 3) / 2; ++k) {
-		term *= (squared * 2 * k) / (2 * k + 1);
-		sum += term;
-	}
-	return (2 / Math.PI) * (theta + sine * cosine * sum);
 }

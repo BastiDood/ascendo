@@ -42,16 +42,16 @@ export function SettingsTable({ report }: { report: Report }) {
 				</tr>
 			</thead>
 			<tbody class="divide-y divide-border">
-				{rows.map(({ path, run: ran, judge: judged }) => (
+				{rows.map(({ path, run, judge }) => (
 					<tr>
 						<td class="h-10 pr-12 font-mono whitespace-nowrap text-muted-foreground">
 							{path}
 						</td>
 						<td class="h-10 pr-3">
-							<Value value={ran} />
+							<Value value={run} />
 						</td>
 						<td class="h-10">
-							<Value value={judged} />
+							<Value value={judge} />
 						</td>
 					</tr>
 				))}

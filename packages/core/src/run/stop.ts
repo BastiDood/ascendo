@@ -40,12 +40,9 @@ export type Stop = UserInterrupt | RateLimitStop | FailureStop;
  * `signal` is the caller's interrupt. `stop` aborts with the first failure, or with a
  * `RateLimitedError`, and every session of the invocation observes it.
  */
-export function stopOf(
-	interrupted: boolean,
-	{ aborted: stopped, reason }: AbortSignal,
-): Stop | undefined {
+export function stopOf(interrupted: boolean, { aborted, reason }: AbortSignal): Stop | undefined {
 	// An interrupt that follows a stop only ends the sessions that the stop already ends.
-	if (stopped) {
+	if (aborted) {
 		return reason instanceof RateLimitedError
 			? { reason: 'rate_limit', ...reason.limit }
 			: { reason: 'error', message: formatError(reason) };

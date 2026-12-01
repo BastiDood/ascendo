@@ -1,4 +1,5 @@
 import type { JSX } from '@solidjs/web';
+import { max } from 'd3-array';
 
 import { axisOf } from '#html/client/ui/axis.ts';
 import { changeText } from '#html/client/ui/charts.tsx';
@@ -43,8 +44,8 @@ export function ShiftPlot({ shifts }: { shifts: readonly Shift[] }) {
 	}));
 	// No change sits in the middle, and the axes reach at least two cents and ten points, so that
 	// their ticks fall on whole cents.
-	const cost = Math.max(0.02, reachOf(changes.map(({ cost: change }) => change)));
-	const score = Math.max(0.1, reachOf(changes.map(({ score: change }) => change)));
+	const cost = Math.max(0.02, max(changes, ({ cost }) => Math.abs(cost)) ?? 0);
+	const score = Math.max(0.1, max(changes, ({ score }) => Math.abs(score)) ?? 0);
 	const x = axisOf({ min: -cost, max: cost, count: 4, format: formatDollarChange });
 	const y = axisOf({ min: -score, max: score, count: 4, format: formatChange });
 	return (
@@ -59,19 +60,19 @@ export function ShiftPlot({ shifts }: { shifts: readonly Shift[] }) {
 			marks={scales => (
 				<>
 					<Corners />
-					{changes.map(({ score: change, cost: spent }) => (
+					{changes.map(({ score, cost }) => (
 						<At
-							left={scales.x(spent)}
-							top={scales.y(change)}
+							left={scales.x(cost)}
+							top={scales.y(score)}
 							class="size-2.5 rounded-full bg-foreground ring-2 ring-card"
 						/>
 					))}
 				</>
 			)}
-			points={changes.map(({ shift, score: change, cost: spent }) => ({
-				x: spent,
-				y: change,
-				label: `${shift.id}: ${formatChange(change)} score, ${formatDollarChange(spent)} an attempt.`,
+			points={changes.map(({ shift, score, cost }) => ({
+				x: cost,
+				y: score,
+				label: `${shift.id}: ${formatChange(score)} score, ${formatDollarChange(cost)} an attempt.`,
 				card: <ShiftCard shift={shift} />,
 			}))}
 		/>
@@ -115,11 +116,6 @@ function CardRow({ term, value, change }: { term: string; value: string; change:
 			<span class="font-medium">{change}</span>
 		</>
 	);
-}
-
-/** How far from no change the farthest value lies, so that the axis centers no change. */
-function reachOf(values: readonly number[]) {
-	return Math.max(...values.map(value => Math.abs(value)));
 }
 
 /**

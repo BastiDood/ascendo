@@ -1,3 +1,5 @@
+import { Adder } from 'd3-array';
+
 import type { SessionKind, TokenUsage, Totals } from './session.ts';
 
 /** The tokens of every session of one kind, and their cost when every one of them reported a cost. */
@@ -50,7 +52,8 @@ class Tally {
 	#outputTokens = 0;
 	#cacheReadInputTokens = 0;
 	#cacheCreationInputTokens = 0;
-	#costUsd = 0;
+	/** Sums the costs without the rounding error that adding floats one by one collects. */
+	readonly #costUsd = new Adder();
 	#priced = true;
 
 	add({ costUsd, usage }: Totals) {
@@ -61,7 +64,7 @@ class Tally {
 			this.#cacheCreationInputTokens += tokens.cacheCreationInputTokens;
 		}
 		if (typeof costUsd === 'undefined') this.#priced = false;
-		else this.#costUsd += costUsd;
+		else this.#costUsd.add(costUsd);
 	}
 
 	get totals() {
@@ -71,6 +74,6 @@ class Tally {
 			cacheReadInputTokens: this.#cacheReadInputTokens,
 			cacheCreationInputTokens: this.#cacheCreationInputTokens,
 		} satisfies TokenUsage;
-		return this.#priced ? { ...tokens, costUsd: this.#costUsd } : tokens;
+		return this.#priced ? { ...tokens, costUsd: this.#costUsd.valueOf() } : tokens;
 	}
 }

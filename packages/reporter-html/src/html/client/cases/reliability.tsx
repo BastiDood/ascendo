@@ -1,5 +1,7 @@
 import type { Report, Role, RunRecord } from '@ascendo/core';
 import type { JSX } from '@solidjs/web';
+import { max, min, range, tickStep } from 'd3-array';
+import { scaleLinear } from 'd3-scale';
 
 import { axisOf, type Axis } from '#html/client/ui/axis.ts';
 import { DOT } from '#html/client/ui/charts.tsx';
@@ -38,9 +40,7 @@ export function curvesOf({ roles }: Report) {
 
 /** The axis of k that the panels of every role share, so that the roles compare at a glance. */
 export function kAxisOf(curves: ReadonlyMap<Role, readonly Curves[]>) {
-	const depth = Math.max(
-		...[...curves.values()].flatMap(list => list.map(({ any }) => any.length)),
-	);
+	const depth = max([...curves.values()].flat(), ({ any }) => any.length) ?? 0;
 	return depth < 2 ? null : kAxis(depth);
 }
 
@@ -49,10 +49,10 @@ export function kAxisOf(curves: ReadonlyMap<Role, readonly Curves[]>) {
  * depth, so that the ticks run evenly from one end of the axis to the other.
  */
 function kAxis(depth: number) {
-	const step = Math.ceil((depth - 1) / 4);
-	const count = Math.ceil((depth - 1) / step) + 1;
-	const ticks = Array.from({ length: count }, (_, index) => 1 + index * step);
-	return { domain: [1, 1 + (count - 1) * step], ticks, format: String } satisfies Axis;
+	const step = Math.max(1, Math.round(tickStep(1, depth, 4)));
+	const ticks = range(1, depth + step, step);
+	const scale = scaleLinear([1, 1 + (ticks.length - 1) * step], [0, 100]);
+	return { scale, ticks, format: String } satisfies Axis;
 }
 
 /** The pass@k and the pass^k of the arms of one role, one panel each, on the shared axis of k. */
@@ -73,7 +73,7 @@ export function RoleReliability({ curves, x }: { curves: readonly Curves[]; x: A
 				xLabel={<K />}
 				endLabels
 				marks={scales => <CurveMarks scales={scales} curves={linesOf(curves, 'any')} />}
-				columns={columnsOf(x, linesOf(curves, 'any'))}
+				columns={columnsOf(linesOf(curves, 'any'))}
 			/>
 			<Panel
 				title={
@@ -88,7 +88,7 @@ export function RoleReliability({ curves, x }: { curves: readonly Curves[]; x: A
 				xLabel={<K />}
 				endLabels
 				marks={scales => <CurveMarks scales={scales} curves={linesOf(curves, 'every')} />}
-				columns={columnsOf(x, linesOf(curves, 'every'))}
+				columns={columnsOf(linesOf(curves, 'every'))}
 			/>
 		</>
 	);
@@ -183,12 +183,11 @@ function linesOf(curves: readonly Curves[], rate: 'any' | 'every') {
 	return curves.map(curve => ({ arm: curve.arm, rates: curve[rate] }));
 }
 
-/** Each value of k on the axis, with the card of the rate of every line at it. */
-function columnsOf({ domain: [low, high] }: Axis, curves: readonly Line[]) {
-	return Array.from({ length: high - low + 1 }, (_, index) => {
-		const k = low + index;
-		const rates = curves.flatMap(({ arm, rates: values }) => {
-			const rate = values[k - 1];
+/** Each value of k that a line reaches, with the card of the rate of every line at it. */
+function columnsOf(curves: readonly Line[]) {
+	return range(1, (max(curves, ({ rates }) => rates.length) ?? 0) + 1).map(k => {
+		const rates = curves.flatMap(({ arm, rates }) => {
+			const rate = rates[k - 1];
 			return typeof rate === 'undefined' ? [] : [{ arm, rate }];
 		});
 		return {
@@ -221,7 +220,7 @@ function columnsOf({ domain: [low, high] }: Axis, curves: readonly Line[]) {
  * the strictest rate that the arms share.
  */
 export function AllPassPreview({ curves }: { curves: readonly Curves[] }) {
-	const k = Math.min(...curves.map(({ every }) => every.length));
+	const k = min(curves, ({ every }) => every.length) ?? 0;
 	const rates = curves.flatMap(({ arm, every }) => {
 		const rate = every[k - 1];
 		return typeof rate === 'undefined' ? [] : [{ arm, rate }];

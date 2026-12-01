@@ -1,5 +1,6 @@
 import type { Report } from '@ascendo/core';
 import type { JSX } from '@solidjs/web';
+import { fsum } from 'd3-array';
 
 import { formatCompact, formatDollars, TONE } from '#html/client/ui/format.ts';
 import { Icon } from '#html/client/ui/icon.tsx';
@@ -15,7 +16,7 @@ import { kindsOf, sumOf, Usage } from './usage.tsx';
  */
 export function SummaryStrip({ report }: { report: Report }) {
 	const { runs, roles } = report;
-	const cases = roles.reduce((total, { plugin }) => total + plugin.cases, 0);
+	const cases = fsum(roles, ({ plugin }) => plugin.cases);
 	const { length: excluded } = roles.flatMap(({ plugin }) => plugin.excluded);
 	const finished = runs.filter(({ status }) => status !== 'interrupted');
 	const { length: errored } = finished.filter(({ status }) => status === 'errored');
@@ -73,9 +74,7 @@ export function SummaryStrip({ report }: { report: Report }) {
 								</span>
 								{priced ? (
 									<span class="text-title font-semibold tracking-tight">
-										{formatDollars(
-											prices.reduce((total, price) => total + price, 0),
-										)}
+										{formatDollars(fsum(prices))}
 									</span>
 								) : null}
 								<span class="ml-auto icon-[lucide--chevron-down] text-muted-foreground" />
@@ -89,9 +88,7 @@ export function SummaryStrip({ report }: { report: Report }) {
 			{harnesses.size === 1 ? (
 				<Figure
 					label="Tokens"
-					value={formatCompact(
-						kinds.reduce((total, { totals }) => total + sumOf(totals), 0),
-					)}
+					value={formatCompact(fsum(kinds, ({ totals }) => sumOf(totals)))}
 				/>
 			) : null}
 		</div>

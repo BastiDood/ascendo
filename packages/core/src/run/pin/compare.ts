@@ -135,8 +135,8 @@ export function pinOf({ id, startedAt, inputs, cases }: PinSource) {
 		startedAt,
 		...pinned,
 		// The role is read from the current suite, so that a pin survives a change of role.
-		cases: cases.map(({ id: evalCase, definition, plugin, baseline }) => ({
-			id: evalCase,
+		cases: cases.map(({ id, definition, plugin, baseline }) => ({
+			id,
 			definition,
 			plugin,
 			baseline,

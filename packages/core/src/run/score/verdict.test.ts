@@ -127,7 +127,7 @@ describe(judgeRoles, () => {
 			hypothesisOf,
 		);
 
-		expect(verdicts.map(({ role, test: kind }) => [role, kind])).toStrictEqual([
+		expect(verdicts.map(({ role, test }) => [role, test])).toStrictEqual([
 			['target', 'superiority'],
 			['canary', 'non-inferiority'],
 		]);

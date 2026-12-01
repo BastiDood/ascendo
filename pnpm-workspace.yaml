@@ -8,7 +8,9 @@ catalog:
   '@bastidood/tsconfig': ^0.1.1
   '@modelcontextprotocol/sdk': ^1.32.2
   '@standard-schema/spec': ^1.1.0
+  '@types/d3-array': ^3.2.2
   '@types/node': ^26.6.10
+  d3-array: ^3.2.5
   drizzle-kit: 1.0.0-rc.6
   drizzle-orm: 1.0.0-rc.6
   tsdown: ^0.23.5

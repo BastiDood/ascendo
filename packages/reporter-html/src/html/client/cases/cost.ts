@@ -1,4 +1,5 @@
 import type { RunRecord } from '@ascendo/core';
+import { mean } from 'd3-array';
 
 const dollarChange = new Intl.NumberFormat('en-US', {
 	style: 'currency',
@@ -17,9 +18,8 @@ export function meanCostOf(runs: readonly RunRecord[]) {
 			? []
 			: [run.session.costUsd],
 	);
-	return costs.length === 0
-		? null
-		: Math.round((costs.reduce((total, cost) => total + cost, 0) / costs.length) * 100) / 100;
+	const average = mean(costs);
+	return typeof average === 'undefined' ? null : Math.round(average * 100) / 100;
 }
 
 /** A difference of two amounts, with its sign, such as +$0.04. */

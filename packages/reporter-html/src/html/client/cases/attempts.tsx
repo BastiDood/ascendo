@@ -1,5 +1,6 @@
 import { triggerName, type FinishedRun, type RunRecord, type Trigger } from '@ascendo/core';
 import type { JSX } from '@solidjs/web';
+import { fsum } from 'd3-array';
 
 import { FACET_ROW, FacetCell } from '#html/client/ui/facet.tsx';
 import {
@@ -169,7 +170,7 @@ function judgeCostText({ judgeSessions }: FinishedRun) {
 		typeof session.costUsd === 'undefined' ? [] : [session.costUsd],
 	);
 	if (costs.length === 0 || costs.length < judgeSessions.length) return '';
-	const total = formatDollars(costs.reduce((sum, cost) => sum + cost, 0));
+	const total = formatDollars(fsum(costs));
 	return costs.length === 1
 		? `Its judge vote cost ${total} more.`
 		: `Its ${costs.length} judge votes cost ${total} more.`;
