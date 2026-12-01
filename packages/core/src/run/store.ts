@@ -11,7 +11,7 @@ import { toPosix } from '#posix.ts';
 import { ifExists, readJson } from './files.ts';
 import { Verdict, type Judged } from './grade/index.ts';
 import { scrub, type Locations } from './history/index.ts';
-import type { GraderOutcome } from './score/index.ts';
+import type { CheckGrade } from './score/index.ts';
 import { SessionDescription, statusOf } from './session.ts';
 import { readDatabase, workspaceOf, writeWorldState, type WorldState } from './snapshot.ts';
 
@@ -74,7 +74,7 @@ const Outcome = z.strictObject({
 	required: z.boolean(),
 	score: z.number(),
 	rationale: z.string().exactOptional(),
-}) satisfies z.ZodType<GraderOutcome>;
+}) satisfies z.ZodType<CheckGrade>;
 
 /** The outcomes of the `.ts` graders. */
 const StoredGrade = z.strictObject({ graders: z.array(Outcome) });

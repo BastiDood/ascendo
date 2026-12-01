@@ -4,6 +4,7 @@ import type { GradeContext, Score as ScoreContract } from '#contract/grade.ts';
 import { AscendoError } from '#errors.ts';
 import type { Arm } from '#run/arm.ts';
 import type { GraderExport, Judge, Case } from '#run/discover/index.ts';
+import type { CheckGrade, JudgeGrade } from '#run/score/index.ts';
 
 import { judge, tally, type Ballot, type Judged, type JudgeContext } from './judge.ts';
 
@@ -67,9 +68,13 @@ export async function castJudge(id: string, ballot: Ballot, run: GradedRun, judg
 	return await withFailure({ ...run, grader: id }, async () => await judge(id, ballot, judging));
 }
 
-/** The vote rule, the weight, and `required` apply to the stored verdicts, so that changing them votes no more. */
+/**
+ * The vote rule, the weight, and `required` apply to the stored verdicts, so that changing them votes
+ * no more. The outcome keeps each vote with its reason, in place of a rationale.
+ */
 export function judgeOutcome({ id, frontMatter }: Judge, verdicts: Judged['verdicts']) {
-	return outcomeOf(id, frontMatter, tally(verdicts));
+	const { weight, required } = frontMatter;
+	return { id, weight, required, score: tally(verdicts), votes: verdicts } satisfies JudgeGrade;
 }
 
 function outcomeOf(
@@ -77,7 +82,7 @@ function outcomeOf(
 	{ weight, required }: Pick<GraderExport, 'weight' | 'required'>,
 	score: z.infer<typeof Score>,
 ) {
-	return { id, weight, required, ...score };
+	return { id, weight, required, ...score } satisfies CheckGrade;
 }
 
 async function withFailure<T>(failure: GraderFailure, task: () => Promise<T>) {

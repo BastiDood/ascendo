@@ -268,16 +268,23 @@ function detailLines(run: RunRecord, expected: readonly string[]) {
 	}
 }
 
-/** A judge rationale has one line per vote, so its later lines indent under the first. */
+/** A judge has one line per vote, so its later lines indent under the first. */
 function failingGraderLines(graders: FinishedRun['graders']) {
 	return graders
 		.filter(({ score }) => score < 1)
-		.flatMap(({ id, score, rationale }) => {
-			const indent = ' '.repeat(id.length + 2);
-			return (rationale ?? formatRate(score))
-				.split('\n')
-				.map((line, index) => (index === 0 ? `${id}: ${line}` : `${indent}${line}`));
+		.flatMap(outcome => {
+			const indent = ' '.repeat(outcome.id.length + 2);
+			return reasonLines(outcome).map((line, index) =>
+				index === 0 ? `${outcome.id}: ${line}` : `${indent}${line}`,
+			);
 		});
+}
+
+/** The lines that explain a score: one or more for each vote of a judge, or those of a rationale. */
+function reasonLines({ score, rationale, votes }: FinishedRun['graders'][number]) {
+	return typeof votes === 'undefined'
+		? (rationale ?? formatRate(score)).split('\n')
+		: votes.flatMap(({ verdict, rationale: reason }) => `${verdict}: ${reason}`.split('\n'));
 }
 
 /** The expected triggers that did not fire in a run. */

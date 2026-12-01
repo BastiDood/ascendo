@@ -4,6 +4,7 @@ import type { Trigger } from '#contract/grade.ts';
 import { compareCodeUnits } from '#order.ts';
 import { triggerName } from '#run/agent/invoked.ts';
 import type { Arm } from '#run/arm.ts';
+import type { Verdict as JudgeVerdict } from '#run/grade/judge.ts';
 import type { Role } from '#run/role.ts';
 
 import { meanOf, sumOf, wilson, type Interval } from './statistics.ts';
@@ -21,13 +22,27 @@ export {
 	VERDICTS,
 } from './verdict.ts';
 
-export interface GraderOutcome {
+interface Graded {
 	readonly id: string;
 	readonly weight: number;
 	readonly required: boolean;
 	readonly score: number;
-	readonly rationale?: string;
 }
+
+/** The outcome of a `.ts` grader, which may explain its score in a rationale. */
+export interface CheckGrade extends Graded {
+	readonly rationale?: string;
+	readonly votes?: never;
+}
+
+/** The outcome of a judge: each vote with its reason, in order. */
+export interface JudgeGrade extends Graded {
+	readonly votes: readonly JudgeVerdict[];
+	readonly rationale?: never;
+}
+
+/** A grader explains its score either in a rationale or in the votes of a judge, never both. */
+export type GraderOutcome = CheckGrade | JudgeGrade;
 
 /** A run or a grader passes only with a perfect score. */
 const THRESHOLD = 1;

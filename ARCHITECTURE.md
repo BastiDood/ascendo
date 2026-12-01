@@ -899,7 +899,7 @@ A new file goes to `store/` only when a checkout on another machine can reuse it
 - `startedAt` is the start of the invocation.
 - The report contains:
   - the mode
-  - every run with every grader score and rationale
+  - every run with every grader score, rationale, and judge vote
   - the triggers that fired
   - what came from the cache
   - the session details of the agent and of each judge vote (the model, the outcome, the turns, the duration, the errors, the cost, and the input, output, cache-read, and cache-creation tokens of each model: only what every harness reports, and the cost only when the harness prices the session)

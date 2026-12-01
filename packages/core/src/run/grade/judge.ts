@@ -196,10 +196,7 @@ async function castVote({ vote, rubric, overrides, paths, raw, sandbox, signal }
 /** A strict majority of PASS votes passes, so that a tie fails. */
 export function tally(verdicts: readonly Verdict[]) {
 	const { length: passes } = verdicts.filter(({ verdict }) => verdict === 'PASS');
-	return {
-		score: passes * 2 > verdicts.length ? 1 : 0,
-		rationale: verdicts.map(({ verdict, rationale }) => `${verdict}: ${rationale}`).join('\n'),
-	};
+	return passes * 2 > verdicts.length ? 1 : 0;
 }
 
 interface BallotOptions extends Omit<JudgeContext, 'evidence' | 'slot'> {
