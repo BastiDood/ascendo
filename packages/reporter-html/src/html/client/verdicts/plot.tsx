@@ -119,7 +119,7 @@ export function IntervalKey() {
 /** How the report builds the interval of a change: the union of two 95% intervals. */
 function IntervalMethod() {
 	return (
-		<div class="w-104 space-y-3 text-sm whitespace-normal">
+		<div class="w-104 max-w-full space-y-3 text-sm whitespace-normal">
 			<p class="font-semibold">95% Confidence Interval</p>
 			<p class="text-muted-foreground">
 				The bar spans the union of two 95% intervals of the change. The report clips it to

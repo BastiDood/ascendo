@@ -183,7 +183,7 @@ function VerdictCells({ id, title, verdict, domain }: CellsProps) {
 function VerdictCard({ verdict }: { verdict: RoleVerdict }) {
 	const { test, margin, excluded, detectable } = verdict;
 	return (
-		<div class="w-80 space-y-3 text-sm whitespace-normal">
+		<div class="w-80 max-w-full space-y-3 text-sm whitespace-normal">
 			<div class="flex gap-1.5">
 				<span class={TONE.neutral}>{testName(test)}</span>
 				<span class={TONE.neutral}>Floor {formatChange(-margin)}</span>

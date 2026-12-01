@@ -399,7 +399,7 @@ const KEY_TEXT = 'col-span-2 text-muted-foreground';
 /** What every mark of the case list means. */
 function CaseKey({ compared }: { compared: boolean }) {
 	return (
-		<dl class="grid w-lg grid-cols-[5.5rem_max-content_1fr] gap-x-4 gap-y-3 text-sm whitespace-normal">
+		<dl class="grid w-lg max-w-full grid-cols-[5.5rem_max-content_1fr] gap-x-4 gap-y-3 text-sm whitespace-normal">
 			<dt class="font-medium">Runs</dt>
 			<dd class={KEY_LIST}>
 				<p class="col-span-2">Each cell is one attempt in the color of its score.</p>

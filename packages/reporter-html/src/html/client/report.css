@@ -120,11 +120,34 @@
 	@apply my-1 rounded-lg border bg-popover p-3 text-left text-sm font-normal text-foreground shadow-lg shadow-black/5 dark:shadow-black/40;
 }
 
-/* Below the trigger, or above it or to its other side when the viewport has no room. */
+/*
+ * Below the trigger, or above it or to its other side when the viewport has no room. Without room on
+ * either side, it centers across the viewport below the trigger. Without room there either, it centers
+ * in the viewport and scrolls. It is never wider than the viewport inside its margins. Chromium tries
+ * no more than five fallbacks, which is the least that the specification allows.
+ */
 @utility popover-anchored {
 	inset: auto;
+	max-width: calc(100vw - --spacing(2));
 	position-area: bottom span-right;
-	position-try-fallbacks: flip-block, flip-inline;
+	position-try-fallbacks:
+		flip-block,
+		flip-inline,
+		flip-block flip-inline,
+		--popover-across,
+		--popover-centered;
+}
+
+@position-try --popover-across {
+	position-area: bottom span-all;
+	justify-self: center;
+}
+
+@position-try --popover-centered {
+	position-area: none;
+	inset: 0;
+	margin: auto;
+	max-height: calc(100vh - --spacing(2));
 }
 
 /*

@@ -227,7 +227,6 @@ function Explained({ attempt, outcome, children }: ExplainedProps) {
 		<Popover
 			id={`grader-${attempt}-${outcome.id}`}
 			label={`Open the rationale of ${outcome.id}.`}
-			wide
 			class="underline decoration-muted-foreground decoration-dotted underline-offset-4"
 			trigger={children}
 		>
@@ -239,13 +238,15 @@ function Explained({ attempt, outcome, children }: ExplainedProps) {
 /** The votes of a judge, the rationale of a `.ts` grader, or nothing when a grader wrote none. */
 function reasonOf({ votes, rationale }: GraderOutcome) {
 	if (typeof votes !== 'undefined') return <Votes votes={votes} />;
-	return typeof rationale === 'undefined' ? null : <p class="whitespace-pre-line">{rationale}</p>;
+	return typeof rationale === 'undefined' ? null : (
+		<p class="max-w-lg whitespace-pre-line">{rationale}</p>
+	);
 }
 
 /** The votes of a judge, one row each. */
 function Votes({ votes }: { votes: NonNullable<GraderOutcome['votes']> }) {
 	return (
-		<table class="w-full text-sm">
+		<table class="w-lg max-w-full text-sm">
 			<thead class="text-left text-xs text-muted-foreground">
 				<tr class="h-8 border-b">
 					<th class="pr-4 text-right font-medium">Vote</th>
