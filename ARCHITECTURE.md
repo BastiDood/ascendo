@@ -943,7 +943,8 @@ The pages of one reporter version share one script and one stylesheet in `local/
 - The script is a classic script, because a page that the browser opens from the file system cannot load a module script.
 - `buildAssets` builds both on each invocation. Rolldown bundles `html/client/index.tsx`, which imports `html/client/report.css`. A Rolldown plugin runs Tailwind on the stylesheet and emits it as an asset. The stylesheet takes its classes from `html/client/` alone (`source('.')`).
 - `html/client/` holds everything that the browser script bundles, and every component whose classes the stylesheet needs. `html/index.tsx` is the only module outside it: the server entry, which renders `client/page.tsx` into the document.
-- Each section of the page owns its folder below `html/client/`: `verdicts/`, `cases/`, and `settings/`. `page.tsx` composes them, and `ui/` holds what several sections share. A section reaches `ui/` through the subpath `#html/client/ui/…`, never through `../`.
+- Each section of the page owns its folder below `html/client/`: `summary/` (the strip and its usage), `verdicts/` (the verdicts against the control and against the pin), `cases/`, and `settings/`. `page.tsx` composes them, and `ui/` holds what several sections share. A section reaches `ui/` through the subpath `#html/client/ui/…`, never through `../`.
+- `report.css` names the class sets that many elements repeat, such as `badge`, its tones, and the popover panel. Each element then carries one short class. The tones read theme tokens, so that each color has one source.
 
 Each page is static HTML. Its popovers use the `popover` attribute with CSS anchor positioning, and its sections and cases fold with `<details>`. Its hover cards are CSS. Only its islands run in the browser:
 
@@ -952,6 +953,7 @@ Each page is static HTML. Its popovers use the `popover` attribute with CSS anch
 - `<Island>` marks each interactive part with its name and an ID from `createUniqueId`. The marker is `display: contents`, so that it adds no box to the layout. It writes the props to the hydration registry of Solid under that ID with `getHydrationWriter`, which serializes them with seroval.
 - The browser script takes the props of each marker with `takeHydrationValue` and parses them with the schema of its island. It then hydrates the marker with the component, the props, and the ID as the `renderId`. A marker whose island this version lacks stays static.
 - Both sides spread the props as a plain object. Any other spread compiles to `mergeProps`, which takes a hydration key. A spread on one side only thus moves the keys of the browser, which then creates new elements instead of claiming the server markup.
+- The `DateTime` island (`date-time.tsx`) shows each point in time: the start of the report, the start of the pin, and the reset of a usage limit. The server knows neither the locale nor the time zone of the reader, so it renders UTC. The browser hydrates that markup, then shows the local time with the name of its zone.
 - The browser script bundles every island with its imports. An island therefore imports nothing that needs Node, such as `@ascendo/core`.
 
 The reporter compiles its components from their sources on each invocation, in the same way in the workspace and in the published package. A change to a component thus takes effect on the next invocation, and no build output goes stale:

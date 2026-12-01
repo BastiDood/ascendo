@@ -64,6 +64,7 @@ export {
 	type Flag,
 	type FullPinComparison,
 	type FullReport,
+	type KindTotals,
 	type Interval,
 	type LiteReport,
 	type Mode,

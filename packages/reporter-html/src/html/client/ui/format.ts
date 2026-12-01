@@ -1,4 +1,4 @@
-import type { Verdict } from '@ascendo/core';
+import { roleLabel, type Role, type RunRecord, type Verdict } from '@ascendo/core';
 
 const percent = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 0 });
 const change = new Intl.NumberFormat('en-US', {
@@ -13,14 +13,18 @@ const dollars = new Intl.NumberFormat('en-US', {
 	currency: 'USD',
 	minimumFractionDigits: 2,
 });
-const date = new Intl.DateTimeFormat('en-US', {
-	dateStyle: 'medium',
-	timeStyle: 'short',
-	timeZone: 'UTC',
-});
+/**
+ * Scores repeat across thousands of cells and take only a few distinct values, so the strings stay
+ * cached for the process; the distinct rates of a few reports bound the cache.
+ */
+const rates = new Map<number, string>();
 
 export function formatRate(rate: number) {
-	return percent.format(rate);
+	const cached = rates.get(rate);
+	if (typeof cached !== 'undefined') return cached;
+	const text = percent.format(rate);
+	rates.set(rate, text);
+	return text;
 }
 
 /** The difference of two rates, with its sign, such as +24%. */
@@ -40,35 +44,57 @@ export function formatDollars(value: number) {
 	return dollars.format(value);
 }
 
-/** A report starts in UTC, so its date does not depend on the time zone of the reader. */
-export function formatDate(iso: string) {
-	return `${date.format(new Date(iso))} UTC`;
-}
-
-/** A small badge; a tone tints it only where the color carries meaning. */
-const BADGE =
-	'inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs leading-none font-medium whitespace-nowrap';
-
+/** A small badge in the classes of `report.css`; a tone tints it only where the color carries meaning. */
 export const TONE = {
-	neutral: `${BADGE} border-border text-foreground`,
-	positive: `${BADGE} border-gain/40 bg-gain/10 text-gain dark:bg-gain/15`,
-	info: `${BADGE} border-sky-600/30 bg-sky-500/10 text-sky-800 dark:border-sky-400/40 dark:bg-sky-400/15 dark:text-sky-300`,
-	caution: `${BADGE} border-amber-600/35 bg-amber-500/10 text-amber-800 dark:border-amber-400/40 dark:bg-amber-400/15 dark:text-amber-300`,
-	negative: `${BADGE} border-loss/40 bg-loss/10 text-loss dark:bg-loss/15`,
+	neutral: 'badge tone-neutral',
+	positive: 'badge tone-positive',
+	info: 'badge tone-info',
+	caution: 'badge tone-caution',
+	negative: 'badge tone-negative',
 };
 
-/** The badge and the fill of each verdict. */
+/** The badge, the emphasized badge, and the fill of each verdict. */
 export const VERDICT_TONE = {
-	IMPROVED: { badge: TONE.positive, fill: 'bg-score-pass' },
-	SUSTAINED: { badge: TONE.info, fill: 'bg-sky-500' },
-	REGRESSED: { badge: TONE.negative, fill: 'bg-score-fail' },
-	INCONCLUSIVE: { badge: TONE.caution, fill: 'bg-amber-500' },
-} satisfies Record<Verdict, { badge: string; fill: string }>;
+	IMPROVED: { badge: TONE.positive, mark: `${TONE.positive} verdict`, fill: 'bg-score-pass' },
+	SUSTAINED: { badge: TONE.info, mark: `${TONE.info} verdict`, fill: 'bg-info-fill' },
+	REGRESSED: { badge: TONE.negative, mark: `${TONE.negative} verdict`, fill: 'bg-score-fail' },
+	INCONCLUSIVE: {
+		badge: TONE.caution,
+		mark: `${TONE.caution} verdict`,
+		fill: 'bg-caution-fill',
+	},
+} satisfies Record<Verdict, { badge: string; mark: string; fill: string }>;
 
-/** The fill of a score, from a failure through a partial score to a pass. */
+/** The steps of the score scale, from a pass down to a failure, each with its lowest score. */
+export const SCORE_SCALE = [
+	{ min: 1, label: 'Pass', fill: 'bg-score-pass' },
+	{ min: 0.75, label: 'At Least 75%', fill: 'bg-score-high' },
+	{ min: 0.5, label: 'At Least 50%', fill: 'bg-score-mid' },
+	{ min: Number.MIN_VALUE, label: 'Partial', fill: 'bg-score-low' },
+	{ min: 0, label: 'Fail', fill: 'bg-score-fail' },
+] as const;
+
+/** The fill of the step of the score scale that holds a score. */
 export function scoreFill(score: number) {
-	if (score >= 1) return 'bg-score-pass';
-	if (score >= 0.75) return 'bg-score-high';
-	if (score >= 0.5) return 'bg-score-mid';
-	return score > 0 ? 'bg-score-low' : 'bg-score-fail';
+	const { fill } = SCORE_SCALE.find(({ min }) => score >= min) ?? SCORE_SCALE[4];
+	return fill;
+}
+
+/** A role as the page titles it, such as `Targets`. */
+export function roleTitle(role: Role) {
+	const label = roleLabel(role);
+	return `${label.charAt(0).toUpperCase()}${label.slice(1)}`;
+}
+
+/** What the means of a comparison with the control show: the control first, then the treatment. */
+export const COMPARED = `${armLabel('baseline')} → ${armLabel('plugin')}`;
+
+/** The arms as the glossary names them: the plugins are the treatment, and their absence is the control. */
+export function armLabel(arm: RunRecord['arm']) {
+	switch (arm) {
+		case 'plugin':
+			return 'Treatment';
+		case 'baseline':
+			return 'Control';
+	}
 }

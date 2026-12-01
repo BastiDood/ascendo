@@ -2,14 +2,11 @@ import type { JsonValue } from 'type-fest';
 
 import { TONE } from './format.ts';
 
-/** A JSON value, styled by its type; an absent one shows nothing. */
+/** A JSON value, styled by its type; an absent or unset one shows nothing. */
 export function Value({ value }: { value: JsonValue | undefined }) {
 	if (typeof value === 'undefined') return null;
-	if (value === null) return <span class="text-muted-foreground italic">Unset</span>;
-	if (typeof value === 'string') {
-		return <span class="font-mono">{value}</span>;
-	}
-	if (typeof value === 'number') {
+	if (value === null) return null;
+	if (typeof value === 'string' || typeof value === 'number') {
 		return <span class="font-mono">{value}</span>;
 	}
 	if (typeof value === 'boolean') {

@@ -1,14 +1,8 @@
 import type { JSX } from '@solidjs/web';
 
-interface PopoverProps {
-	/** Unique on the page; it also names the anchor of the trigger. */
-	readonly id: string;
-	readonly label: string;
-	/** The classes of the trigger. */
-	readonly class: string;
-	readonly trigger: JSX.Element;
-	/** Whether the panel spans the viewport below its trigger, as a wide table needs. */
-	readonly wide?: boolean;
+interface PopoverProps extends ButtonProps {
+	/** Spans the viewport below its trigger, as a wide table needs. */
+	readonly wide?: true;
 	readonly children: JSX.Element;
 }
 
@@ -18,40 +12,78 @@ interface PopoverProps {
  * room below.
  */
 export function Popover({ id, label, class: classes, trigger, wide, children }: PopoverProps) {
-	const anchor = `--${id}`;
 	return (
 		<>
-			<button
-				type="button"
-				popovertarget={id}
-				aria-label={label}
-				class={`cursor-pointer rounded-sm ${classes}`}
-				style={{ 'anchor-name': anchor }}
-			>
-				{trigger}
-			</button>
-			<div
-				id={id}
-				popover="auto"
-				class={`my-1 rounded-lg border bg-popover p-3 text-left text-sm font-normal text-foreground shadow-lg shadow-black/5 dark:shadow-black/40 ${wide === true ? 'mx-4' : 'mx-1 w-max'}`}
-				style={
-					wide === true
-						? {
-								inset: 'auto 0',
-								'position-anchor': anchor,
-								'position-area': 'bottom span-all',
-								'position-try-fallbacks': 'flip-block',
-							}
-						: {
-								inset: 'auto',
-								'position-anchor': anchor,
-								'position-area': 'bottom span-right',
-								'position-try-fallbacks': 'flip-block, flip-inline',
-							}
-				}
-			>
+			<PopoverButton id={id} label={label} class={classes} trigger={trigger} />
+			<PopoverPanel id={id} wide={wide}>
 				{children}
-			</div>
+			</PopoverPanel>
 		</>
 	);
 }
+
+interface ButtonProps {
+	/** Unique on the page; case and grader IDs may hold any character. */
+	readonly id: string;
+	readonly label: string;
+	/** The classes of the trigger. */
+	readonly class: string;
+	readonly trigger: JSX.Element;
+}
+
+/** The trigger of a popover, on its own where the panel must sit elsewhere in the document. */
+export function PopoverButton({ id, label, class: classes, trigger }: ButtonProps) {
+	const name = identOf(id);
+	return (
+		<button
+			type="button"
+			popovertarget={name}
+			aria-label={label}
+			class={`cursor-pointer rounded-sm ${classes}`}
+			style={{ 'anchor-name': `--${name}` }}
+		>
+			{trigger}
+		</button>
+	);
+}
+
+interface PanelProps {
+	readonly id: string;
+	readonly wide?: true | undefined;
+	readonly children: JSX.Element;
+}
+
+/**
+ * The panel of a popover. Inside a `<summary>`, a click on the panel would fold its section, so a
+ * trigger there needs its panel outside the summary.
+ */
+export function PopoverPanel({ id, wide, children }: PanelProps) {
+	const name = identOf(id);
+	return (
+		<div
+			id={name}
+			popover="auto"
+			class={
+				wide === true
+					? 'popover-panel popover-wide mx-4'
+					: 'popover-panel popover-anchored mx-1 w-max'
+			}
+			style={{ 'position-anchor': `--${name}` }}
+		>
+			{children}
+		</div>
+	);
+}
+
+/**
+ * An ID as a CSS identifier, which `anchor-name` needs. Each character outside letters, digits, and
+ * `-` becomes its UTF-8 bytes in hex between underscores, so that two IDs never share one.
+ */
+function identOf(id: string) {
+	return id.replaceAll(/[^\w\-]|_/gv, character => {
+		const bytes = Array.from(UTF8.encode(character), byte => byte.toString(16));
+		return `_${bytes.join('_')}_`;
+	});
+}
+
+const UTF8 = new TextEncoder();

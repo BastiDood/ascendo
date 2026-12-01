@@ -6,14 +6,20 @@ interface ShiftProps {
 	/** The subject: the treatment, or the current run. */
 	readonly to: number | undefined;
 	/** Whether to print the change after the values. */
-	readonly change?: boolean;
+	readonly change?: true;
 }
+
+/** The dots of a shift: hollow for the reference, solid for the subject. Legends reuse them. */
+export const DOT = {
+	reference: 'size-2.5 rounded-full border-2 border-muted-foreground bg-card',
+	subject: 'size-2.5 rounded-full bg-foreground',
+};
 
 /**
  * Both arms on one track from 0% to 100%: a hollow dot for the reference, a solid dot for the subject,
  * and a segment between them that is green for a gain and red for a loss.
  */
-export function Shift({ from, to, change = false }: ShiftProps) {
+export function Shift({ from, to, change }: ShiftProps) {
 	return typeof to === 'undefined' ? null : (
 		<div class="flex items-center gap-3">
 			<div class="relative h-3 w-28 shrink-0">
@@ -21,12 +27,12 @@ export function Shift({ from, to, change = false }: ShiftProps) {
 				{typeof from === 'undefined' ? null : <Segment from={from} to={to} />}
 				{typeof from === 'undefined' ? null : (
 					<span
-						class="absolute top-1/2 size-2.5 -translate-1/2 rounded-full border-2 border-muted-foreground bg-card"
+						class={`absolute top-1/2 -translate-1/2 ${DOT.reference}`}
 						style={{ left: formatRate(from) }}
 					/>
 				)}
 				<span
-					class="absolute top-1/2 size-2.5 -translate-1/2 rounded-full bg-foreground"
+					class={`absolute top-1/2 -translate-1/2 ${DOT.subject}`}
 					style={{ left: formatRate(to) }}
 				/>
 			</div>
@@ -36,14 +42,19 @@ export function Shift({ from, to, change = false }: ShiftProps) {
 				)}
 				{formatRate(to)}
 			</span>
-			{change && typeof from !== 'undefined' ? <Change delta={to - from} /> : null}
+			{change === true && typeof from !== 'undefined' ? <Change delta={to - from} /> : null}
 		</div>
 	);
 }
 
-/** A difference of two rates, green for a gain and red for a loss. */
+/** A difference of two rates, green for a gain, red for a loss, and muted for none. */
 export function Change({ delta }: { delta: number }) {
-	return <span class={delta >= 0 ? 'text-gain' : 'text-loss'}>{formatChange(delta)}</span>;
+	return <span class={toneOf(delta)}>{formatChange(delta)}</span>;
+}
+
+function toneOf(delta: number) {
+	if (delta > 0) return 'text-gain';
+	return delta < 0 ? 'text-loss' : 'text-muted-foreground';
 }
 
 /** The segment between the two dots of a shift, colored by its direction. */

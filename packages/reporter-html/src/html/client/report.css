@@ -24,6 +24,10 @@
 	--score-fail: #e85050;
 	--gain: #087a36;
 	--loss: #b42323;
+	--caution: #92400e;
+	--info: #075985;
+	--caution-fill: #d97706;
+	--info-fill: #0284c7;
 	--series-1: #2a78d6;
 	--series-2: #eb6834;
 	--series-3: #1baf7a;
@@ -49,6 +53,10 @@
 		--score-fail: #c93030;
 		--gain: #4cc777;
 		--loss: #f5a3a3;
+		--caution: #fcd34d;
+		--info: #7dd3fc;
+		--caution-fill: #f59e0b;
+		--info-fill: #0ea5e9;
 		--series-1: #3987e5;
 		--series-2: #d95926;
 		--series-3: #199e70;
@@ -74,10 +82,61 @@
 	--color-score-fail: var(--score-fail);
 	--color-gain: var(--gain);
 	--color-loss: var(--loss);
+	--color-caution: var(--caution);
+	--color-info: var(--info);
+	--color-caution-fill: var(--caution-fill);
+	--color-info-fill: var(--info-fill);
 	--color-series-1: var(--series-1);
 	--color-series-2: var(--series-2);
 	--color-series-3: var(--series-3);
 	--color-series-4: var(--series-4);
+}
+
+/* The classes that many elements share, so that each element names one class instead of its parts. */
+@utility badge {
+	@apply inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs leading-none font-medium whitespace-nowrap;
+}
+
+@utility tone-neutral {
+	@apply border-border text-foreground;
+}
+
+@utility tone-positive {
+	@apply border-gain/40 bg-gain/10 text-gain dark:bg-gain/15;
+}
+
+@utility tone-info {
+	@apply border-info/40 bg-info/10 text-info dark:bg-info/15;
+}
+
+@utility tone-caution {
+	@apply border-caution/40 bg-caution/10 text-caution dark:bg-caution/15;
+}
+
+@utility tone-negative {
+	@apply border-loss/40 bg-loss/10 text-loss dark:bg-loss/15;
+}
+
+@utility verdict {
+	@apply font-semibold tracking-wide;
+}
+
+@utility popover-panel {
+	@apply my-1 rounded-lg border bg-popover p-3 text-left text-sm font-normal text-foreground shadow-lg shadow-black/5 dark:shadow-black/40;
+}
+
+/* Below the trigger, or above it or to its other side when the viewport has no room. */
+@utility popover-anchored {
+	inset: auto;
+	position-area: bottom span-right;
+	position-try-fallbacks: flip-block, flip-inline;
+}
+
+/* Below the trigger across the whole viewport, as a wide table needs. */
+@utility popover-wide {
+	inset: auto 0;
+	position-area: bottom span-all;
+	position-try-fallbacks: flip-block;
 }
 
 @layer base {

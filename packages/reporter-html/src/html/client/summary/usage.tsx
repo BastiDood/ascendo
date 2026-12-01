@@ -1,9 +1,7 @@
-import type { Report } from '@ascendo/core';
+import type { KindTotals, Report } from '@ascendo/core';
 
-import { formatCompact, formatDollars, formatRate } from './ui/format.ts';
-
-/** The tokens and the cost of one kind of session. */
-type KindTotals = Report['cost']['agent'];
+import { FACET_ROW, FacetCell } from '#html/client/ui/facet.tsx';
+import { formatCompact, formatDollars, formatRate, TONE } from '#html/client/ui/format.ts';
 
 const TOKENS = [
 	{ key: 'inputTokens', label: 'Input', fill: 'bg-series-1' },
@@ -14,22 +12,19 @@ const TOKENS = [
 
 /**
  * The tokens and the cost of each kind of session. A bar compares the tokens of the kinds, and its
- * segments split them by kind of token.
+ * segments split them by kind of token. The tokens of two harnesses do not add up, so the rows of
+ * each harness form a facet when the run and the judge differ.
  */
 export function Usage({ report }: { report: Report }) {
-	const {
-		cost: { agent, judge, recording },
-	} = report;
-	const kinds = [
-		{ label: 'Agents', totals: agent },
-		{ label: 'Judges', totals: judge },
-		{ label: 'Recordings', totals: recording },
-	].filter(({ totals }) => sumOf(totals) > 0);
+	const kinds = kindsOf(report);
 	const largest = Math.max(...kinds.map(({ totals }) => sumOf(totals)));
+	const harnesses = Map.groupBy(kinds, ({ harness }) => harness);
+	const faceted = harnesses.size > 1;
 	return (
 		<table class="w-full text-sm whitespace-nowrap">
 			<thead class="text-left text-xs text-muted-foreground">
 				<tr class="h-9 border-b">
+					{faceted ? <th class="pr-6 font-medium">Harness</th> : null}
 					<th class="pr-6 font-medium">Session</th>
 					<th colspan={2} class="pr-6 font-medium">
 						Tokens
@@ -45,12 +40,17 @@ export function Usage({ report }: { report: Report }) {
 					<th class="text-right font-medium">Cost</th>
 				</tr>
 			</thead>
-			<tbody class="divide-y divide-border">
-				{kinds.map(({ label, totals }) => (
-					<tr class="h-10">
-						<td class="pr-6">{label}</td>
-						<td class="w-full pr-3" aria-hidden="true">
-							<span class="block">
+			{[...harnesses].map(([harness, members]) => (
+				<tbody>
+					{members.map(({ label, totals }, index) => (
+						<tr class={`h-10 ${FACET_ROW}`}>
+							{faceted && index === 0 ? (
+								<FacetCell span={members.length}>
+									<span class={`${TONE.neutral} font-mono`}>{harness}</span>
+								</FacetCell>
+							) : null}
+							<td class="pr-6">{label}</td>
+							<td class="w-full pr-3" aria-hidden="true">
 								<span
 									class="flex h-3 min-w-fit gap-0.5"
 									style={{ width: `${(sumOf(totals) / largest) * 100}%` }}
@@ -68,30 +68,36 @@ export function Usage({ report }: { report: Report }) {
 											: [],
 									)}
 								</span>
-							</span>
-						</td>
-						<td class="pr-6 text-right">{formatCompact(sumOf(totals))}</td>
-						{TOKENS.map(({ key }) => (
-							<td class="pr-6 text-right">{formatCompact(totals[key])}</td>
-						))}
-						<td class="text-right font-medium">
-							{typeof totals.costUsd === 'undefined'
-								? null
-								: formatDollars(totals.costUsd)}
-						</td>
-					</tr>
-				))}
-			</tbody>
+							</td>
+							<td class="pr-6 text-right">{formatCompact(sumOf(totals))}</td>
+							{TOKENS.map(({ key }) => (
+								<td class="pr-6 text-right">{formatCompact(totals[key])}</td>
+							))}
+							<td class="text-right font-medium">
+								{typeof totals.costUsd === 'undefined'
+									? null
+									: formatDollars(totals.costUsd)}
+							</td>
+						</tr>
+					))}
+				</tbody>
+			))}
 		</table>
 	);
 }
 
-interface SegmentProps {
-	readonly kind: string;
-	readonly fill: string;
-	readonly tokens: number;
-	/** The share of the tokens of its kind of session. */
-	readonly share: number;
+/** Each kind of session that spent tokens, with the harness that ran it. */
+export function kindsOf({ cost: { agent, judge, recording }, settings }: Report) {
+	return [
+		{ label: 'Agents', harness: settings.run.harness, totals: agent },
+		{ label: 'Judges', harness: settings.judge.harness, totals: judge },
+		{ label: 'Recordings', harness: settings.run.harness, totals: recording },
+	].filter(({ totals }) => sumOf(totals) > 0);
+}
+
+/** The tokens of one kind of session, across the kinds of tokens. */
+export function sumOf(totals: KindTotals) {
+	return TOKENS.reduce((total, { key }) => total + totals[key], 0);
 }
 
 /** A kind of token in a bar; a hover shows its tokens and its share. */
@@ -111,6 +117,10 @@ function Segment({ kind, fill, tokens, share }: SegmentProps) {
 	);
 }
 
-function sumOf(totals: KindTotals) {
-	return TOKENS.reduce((total, { key }) => total + totals[key], 0);
+interface SegmentProps {
+	readonly kind: string;
+	readonly fill: string;
+	readonly tokens: number;
+	/** The share of the tokens of its kind of session. */
+	readonly share: number;
 }

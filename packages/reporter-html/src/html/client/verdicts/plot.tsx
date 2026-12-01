@@ -1,5 +1,6 @@
 import type { Interval, Verdict } from '@ascendo/core';
 
+import { DOT } from '#html/client/ui/charts.tsx';
 import { formatChange, VERDICT_TONE } from '#html/client/ui/format.ts';
 import { Popover } from '#html/client/ui/popover.tsx';
 
@@ -76,6 +77,14 @@ export function IntervalPlot({ domain, margin, interval, estimate, verdict }: In
 export function IntervalKey() {
 	return (
 		<span class="flex items-center gap-4 text-xs text-muted-foreground">
+			<span class="flex items-center gap-1.5">
+				<span class={DOT.reference} />
+				Control or Pinned
+			</span>
+			<span class="flex items-center gap-1.5">
+				<span class={DOT.subject} />
+				Treatment or Current
+			</span>
 			<span class="flex items-center gap-1.5">
 				<span class="size-2.5 rounded-full bg-muted-foreground" />
 				Estimate

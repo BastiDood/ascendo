@@ -1,8 +1,10 @@
+import type { JSX } from '@solidjs/web';
+
 /** The first cell of a facet: its name, which spans every row of the facet. */
-export function FacetCell({ label, span }: { label: string; span: number }) {
+export function FacetCell({ span, children }: { span: number; children: JSX.Element }) {
 	return (
 		<th class="pr-5 text-left align-middle font-medium" rowspan={span} scope="rowgroup">
-			{label}
+			{children}
 		</th>
 	);
 }
