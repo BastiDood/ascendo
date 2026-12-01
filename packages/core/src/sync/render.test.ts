@@ -9,8 +9,8 @@ describe('declaration rendering', () => {
 		const text = renderServers([
 			{
 				id: 'tracker',
-				schema: '#evals/servers/tracker/+schema.ts',
-				tools: [{ name: 'get_issue', specifier: '#evals/servers/tracker/get_issue.ts' }],
+				schema: '#evals/+servers/tracker/+schema.ts',
+				tools: [{ name: 'get_issue', specifier: '#evals/+servers/tracker/get_issue.ts' }],
 			},
 			{ id: 'clock', tools: [] },
 		]);
@@ -21,10 +21,10 @@ describe('declaration rendering', () => {
 				"declare module '@ascendo/core' {",
 				'\tinterface Servers {',
 				'\t\t"tracker": {',
-				'\t\t\tschema: typeof import("#evals/servers/tracker/+schema.ts");',
-				'\t\t\trows: import("@ascendo/drizzle").Rows<typeof import("#evals/servers/tracker/+schema.ts")>;',
+				'\t\t\tschema: typeof import("#evals/+servers/tracker/+schema.ts");',
+				'\t\t\trows: import("@ascendo/drizzle").Rows<typeof import("#evals/+servers/tracker/+schema.ts")>;',
 				'\t\t\ttools: {',
-				'\t\t\t\t"get_issue": typeof import("#evals/servers/tracker/get_issue.ts").default;',
+				'\t\t\t\t"get_issue": typeof import("#evals/+servers/tracker/get_issue.ts").default;',
 				'\t\t\t};',
 				'\t\t};',
 				'\t\t"clock": {',

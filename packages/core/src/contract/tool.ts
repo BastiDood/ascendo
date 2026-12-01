@@ -136,7 +136,7 @@ export interface ToolMetadata {
 }
 
 /**
- * The default export of a `servers/<server>/<tool>.ts` file; the file stem is the tool name.
+ * The default export of a `+servers/<server>/<tool>.ts` file; the file stem is the tool name.
  * The MCP tool metadata is advertised in `tools/list` as it is.
  */
 export interface Tool<

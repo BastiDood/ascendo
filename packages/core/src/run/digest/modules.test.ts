@@ -12,17 +12,17 @@ describe(ModuleGraph, () => {
 		expect.assertions(2);
 
 		const graph = new ModuleGraph(SUITE);
-		graph.record(urlOf('servers/tracker/create.ts'), urlOf('_shared/dates.ts'));
-		graph.record(urlOf('servers/tracker/create.ts'), urlOf('servers/tracker/_query.ts'));
+		graph.record(urlOf('+servers/tracker/create.ts'), urlOf('_shared/dates.ts'));
+		graph.record(urlOf('+servers/tracker/create.ts'), urlOf('+servers/tracker/_query.ts'));
 		graph.record(urlOf('_shared/dates.ts'), urlOf('_shared/zones.ts'));
 		graph.record(urlOf('_shared/zones.ts'), urlOf('_shared/dates.ts'));
-		graph.record(urlOf('cases/stale/+world.ts'), urlOf('_shared/fixtures.ts'));
+		graph.record(urlOf('+cases/stale/+world.ts'), urlOf('_shared/fixtures.ts'));
 
-		expect(graph.importsBeyond(SUITE, ['servers'])).toStrictEqual([
+		expect(graph.importsBeyond(SUITE, ['+servers'])).toStrictEqual([
 			'_shared/dates.ts',
 			'_shared/zones.ts',
 		]);
-		expect(graph.importsBeyond(join(SUITE, 'cases/stale'), ['+world.ts'])).toStrictEqual([
+		expect(graph.importsBeyond(join(SUITE, '+cases/stale'), ['+world.ts'])).toStrictEqual([
 			'../../_shared/fixtures.ts',
 		]);
 	});
@@ -32,10 +32,10 @@ describe(ModuleGraph, () => {
 
 		const graph = new ModuleGraph(SUITE);
 		const { href: project } = pathToFileURL(resolve('src/parse.ts'));
-		graph.record(urlOf('servers/tracker/create.ts'), project);
-		graph.record(urlOf('servers/tracker/create.ts'), 'node:fs');
+		graph.record(urlOf('+servers/tracker/create.ts'), project);
+		graph.record(urlOf('+servers/tracker/create.ts'), 'node:fs');
 
-		expect(graph.importsBeyond(SUITE, ['servers'])).toStrictEqual([]);
+		expect(graph.importsBeyond(SUITE, ['+servers'])).toStrictEqual([]);
 	});
 });
 

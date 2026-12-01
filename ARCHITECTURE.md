@@ -78,8 +78,8 @@ Only plain data crosses a package boundary: a tool server is its tool definition
 
 The file system defines the suite. The rules are:
 
-- A `+` prefix marks a file or directory that Ascendo reads or writes for a fixed role. A `+` name is never an ID.
-- Any other file stem is an ID in the context of its directory:
+- A `+` prefix marks a file or directory that Ascendo prescribes. Its name and its role are fixed. A `+` name is never an ID.
+- The user creates every other name. Below a `+` directory, such a name is an ID in the context of its directory:
   - A server directory name is the server ID.
   - A tool file stem is the tool name.
   - A case directory name is the case ID.
@@ -93,17 +93,17 @@ The file system defines the suite. The rules are:
 ```text
 evals/
 ├── +config.ts
-├── servers/
+├── +servers/
 │   └── <server>/
 │       ├── +schema.ts
 │       ├── +schema.sql
 │       └── <tool>.ts
-├── conversations/
+├── +conversations/
 │   └── <conversation>/
 │       ├── +world.ts
 │       ├── +workspace/
 │       └── <turn>.md
-└── cases/
+└── +cases/
     └── <case>/
         ├── +prompt.md
         ├── +world.ts
@@ -213,11 +213,11 @@ The plugin arm of `codex()` installs each plugin of its set into the home of the
   - Codex loads `local` whatever version the manifest names.
 - A marketplace named `ascendo` lists the copies. The config enables each plugin. A refresh of the cache by Codex installs the copy again, which has no MCP server either.
 
-Every MCP server is a user server. A fake in `servers/` stands for a server that the user installed before the run. Both arms therefore open every fake.
+Every MCP server is a user server. A fake in `+servers/` stands for a server that the user installed before the run. Both arms therefore open every fake.
 
 Ablating the plugins removes their skills, agents, commands, hooks, output styles, and settings. It removes no server. The verdict then measures what the plugins add to servers that are already installed.
 
-Discovery matches each server that a plugin under test declares, remote or not, to the fake of the same name. It fails with `MissingFakeServerError` when `servers/<server>/` does not exist.
+Discovery matches each server that a plugin under test declares, remote or not, to the fake of the same name. It fails with `MissingFakeServerError` when `+servers/<server>/` does not exist.
 
 One fake serves every plugin that declares a server of its name. The fake keeps its user-server tool names `mcp__<server>__<tool>` (see [Not in Scope Yet](#not-in-scope-yet)).
 
@@ -230,7 +230,7 @@ The mode is the subcommand of `asc run`. It chooses what to run and overrides no
 | `lite` | plugin              | 1            | The graders, the triggers, the scores of each case, and the plugin arm against the pin.     |
 | `full` | plugin and baseline | 3            | The output of `lite`, the baseline, a verdict for each role, and both arms against the pin. |
 
-- The baseline arm omits the plugins entirely and with them the fakes of their servers. The no-plugin baseline of `claude plugin eval` does the same (see [Plugins](#plugins)). Both arms get the user servers of `servers/`.
+- The baseline arm omits the plugins entirely and with them the fakes of their servers. The no-plugin baseline of `claude plugin eval` does the same (see [Plugins](#plugins)). Both arms get the user servers of `+servers/`.
   - The `skills` option cannot ablate a skill that a prompt invokes by slash command. Ascendo therefore does not ablate by skill.
 - The run of `lite` is attempt 1 of the plugin arm of `full`. The two modes share its cache entry. Each mode reuses what the other ran.
 - Only a complete `full` invocation prunes the store (see [Cache](#cache)). Each entry that `lite` uses is also one that `full` uses. A prune by `lite` would delete the other attempts and the baseline arm.
@@ -596,10 +596,10 @@ Only `asc pin` writes the pins. A regressed run therefore never becomes the refe
 
 The pin holds the ID and `startedAt` of its report, the inputs that may change, and the definition and the tally of each arm of each case. The inputs of a case fall into two groups:
 
-| Input               | Against the pin                                          | Contents                                                                                                                                                                                                                                                                       |
-| ------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Case definition** | Must match. Otherwise the case is left out as `changed`. | The prompt and its overrides, the start (`+world.ts` and `+workspace/`, or the conversation and the turns that the case continues), the plugins that the case loads, `servers/`, `+graders/`, and of each judge the judge harness, its settings, its overrides, and its votes. |
-| **May change**      | May differ. The report names each one that differs.      | The contents of each plugin, the harness version, and the settings of the harness.                                                                                                                                                                                             |
+| Input               | Against the pin                                          | Contents                                                                                                                                                                                                                                                                        |
+| ------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Case definition** | Must match. Otherwise the case is left out as `changed`. | The prompt and its overrides, the start (`+world.ts` and `+workspace/`, or the conversation and the turns that the case continues), the plugins that the case loads, `+servers/`, `+graders/`, and of each judge the judge harness, its settings, its overrides, and its votes. |
+| **May change**      | May differ. The report names each one that differs.      | The contents of each plugin, the harness version, and the settings of the harness.                                                                                                                                                                                              |
 
 A harness that judges its own runs judges with its own settings. A change of those settings then also changes how its cases are graded. They therefore show as `changed`.
 
@@ -779,7 +779,7 @@ A later invocation reuses either when its key matches.
   - the arm
   - in the plugin arm, the digest of each plugin of the set (its manifest, its MCP declarations, `agents/`, `commands/`, `hooks/`, `output-styles/`, `settings.json`, `skills/`, and the reverse-domain directories of an Agent Plugin)
   - the harness ID and the settings of the harness
-  - `servers/`
+  - `+servers/`
   - the case ID
   - the prompt
   - the overrides for the harness
@@ -791,7 +791,7 @@ A later invocation reuses either when its key matches.
   - `judgement.json` stores each verdict and its rationale, not a score. Changing `weight`, `required`, or the rule that tallies the votes runs no judge again. Each of them applies to the stored verdicts.
 - The keys hash relative paths and contents. The keys contain no absolute path and no time. Text files hash with LF line endings.
   - Clones on different machines and operating systems therefore share the store.
-- The digests of `servers/`, `+world.ts`, and `+graders/` also cover the suite modules that their modules import from elsewhere in the suite, directly or not, such as a shared `_shared/dates.ts`. Discovery records these imports with `module.registerHooks` while it loads the suite.
+- The digests of `+servers/`, `+world.ts`, and `+graders/` also cover the suite modules that their modules import from elsewhere in the suite, directly or not, such as a shared `_shared/dates.ts`. Discovery records these imports with `module.registerHooks` while it loads the suite.
   - The digests do not cover Ascendo, packages, or project code outside the suite. A change there therefore needs `--force`.
 - An attempt, a grade, a judgement, and a recording are written into a staging directory and moved into place. An interrupted write is thus never read.
   - Only finished sessions and finished grades are stored.
@@ -986,7 +986,7 @@ The plugin source and the plugin sets have their own errors:
 - `PluginSourceError`: a marketplace entry has a remote source or a name that its manifest does not give. The error also covers a marketplace that lists a name twice.
 - `UnsupportedMcpError`: a Claude manifest points `mcpServers` at an MCPB bundle or a URL.
 - `UnknownPluginError`: `+config.ts`, a case, or a turn names a plugin that the source does not provide.
-- `MissingFakeServerError`: a plugin under test declares a server without a fake in `servers/<server>/`.
+- `MissingFakeServerError`: a plugin under test declares a server without a fake in `+servers/<server>/`.
 - `MissingAdapterError`: a `+schema.ts` or a world with rows needs `database`. `+config.ts` does not set it.
 - `InheritedPluginsError`: a continued case or a child turn sets `plugins`.
 
@@ -1021,7 +1021,7 @@ The types are not committed: `asc sync` rebuilds them in milliseconds. A project
 
 `sync` from `@ascendo/core` takes two directories: the project root and the suite. Core owns the layout below them.
 
-`sync` globs `<suite>/servers/*/*.ts`, reads `<root>/package.json`, and writes `<root>/.ascendo/local/types/servers.d.ts`. The output is inside the root. TypeScript therefore resolves its subpath imports against the project `package.json`.
+`sync` globs `<suite>/+servers/*/*.ts`, reads `<root>/package.json`, and writes `<root>/.ascendo/local/types/servers.d.ts`. The output is inside the root. TypeScript therefore resolves its subpath imports against the project `package.json`.
 
 `sync` fails when the suite is not a directory.
 

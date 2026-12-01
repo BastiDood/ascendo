@@ -13,7 +13,7 @@ describe(splitOverrides, () => {
 		const split = await splitOverrides(
 			{ role: 'target', claude: { effort: 'high' } },
 			[CLAUDE, CODEX],
-			'cases/a/+prompt.md',
+			'+cases/a/+prompt.md',
 		);
 
 		expect(split).toStrictEqual({
@@ -34,7 +34,7 @@ describe(splitOverrides, () => {
 		expect.assertions(1);
 
 		await expect(
-			splitOverrides({ claude: { budget: 5 } }, [CLAUDE], 'cases/a/+prompt.md'),
+			splitOverrides({ claude: { budget: 5 } }, [CLAUDE], '+cases/a/+prompt.md'),
 		).rejects.toThrow(InvalidOverridesError);
 	});
 });

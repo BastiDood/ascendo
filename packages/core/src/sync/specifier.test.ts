@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 
 import { parseImports, toSpecifier } from './specifier.ts';
 
-const FILE = 'evals/servers/tracker/get_issue.ts';
+const FILE = 'evals/+servers/tracker/get_issue.ts';
 const FROM = '.ascendo/local/types';
 
 describe('import parsing', () => {
@@ -26,7 +26,7 @@ describe('import parsing', () => {
 
 		const imports = parseManifest({
 			'#conditional': { node: './db.ts' },
-			'#one-sided/*': './evals/servers/tracker/get_issue.ts',
+			'#one-sided/*': './evals/+servers/tracker/get_issue.ts',
 			'#many/*': './evals/*/*',
 		});
 
@@ -51,7 +51,7 @@ describe('specifier selection', () => {
 		const imports = parseManifest({ '#evals/*': './evals/*' });
 
 		expect(toSpecifier({ imports, file: FILE, from: FROM })).toBe(
-			'#evals/servers/tracker/get_issue.ts',
+			'#evals/+servers/tracker/get_issue.ts',
 		);
 	});
 
@@ -60,7 +60,7 @@ describe('specifier selection', () => {
 
 		const imports = parseManifest({
 			'#*': './*',
-			'#servers/*': './evals/servers/*',
+			'#servers/*': './evals/+servers/*',
 			'#evals/*': './evals/*',
 		});
 
@@ -80,7 +80,7 @@ describe('specifier selection', () => {
 	test('keeps the suffix of a pattern import', () => {
 		expect.assertions(1);
 
-		const imports = parseManifest({ '#tools/*.js': './evals/servers/tracker/*.ts' });
+		const imports = parseManifest({ '#tools/*.js': './evals/+servers/tracker/*.ts' });
 
 		expect(toSpecifier({ imports, file: FILE, from: FROM })).toBe('#tools/get_issue.js');
 	});
@@ -91,7 +91,7 @@ describe('specifier selection', () => {
 		const imports = parseManifest({ '#lib/*': './src/lib/*' });
 
 		expect(toSpecifier({ imports, file: FILE, from: FROM })).toBe(
-			'../../../evals/servers/tracker/get_issue.ts',
+			'../../../evals/+servers/tracker/get_issue.ts',
 		);
 	});
 });

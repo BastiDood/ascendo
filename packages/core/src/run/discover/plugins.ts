@@ -28,7 +28,7 @@ export class MissingFakeServerError extends AscendoError {
 
 	constructor(plugin: string, server: string) {
 		super(
-			`Plugin ${plugin} declares the MCP server ${server}, which has no fake in servers/${server}/.`,
+			`Plugin ${plugin} declares the MCP server ${server}, which has no fake in +servers/${server}/.`,
 		);
 		this.plugin = plugin;
 		this.server = server;

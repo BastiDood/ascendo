@@ -7,25 +7,25 @@ describe('server grouping', () => {
 		expect.assertions(1);
 
 		const servers = groupServerFiles([
-			'evals/servers/tracker/search_issues.ts',
-			'evals/servers/github/get_pr.ts',
-			'evals/servers/tracker/+schema.ts',
-			'evals/servers/tracker/+schema.sql',
-			'evals/servers/tracker/get_issue.ts',
+			'evals/+servers/tracker/search_issues.ts',
+			'evals/+servers/github/get_pr.ts',
+			'evals/+servers/tracker/+schema.ts',
+			'evals/+servers/tracker/+schema.sql',
+			'evals/+servers/tracker/get_issue.ts',
 		]);
 
 		expect(servers).toStrictEqual([
 			{
 				id: 'github',
-				tools: [{ name: 'get_pr', file: 'evals/servers/github/get_pr.ts' }],
+				tools: [{ name: 'get_pr', file: 'evals/+servers/github/get_pr.ts' }],
 			},
 			{
 				id: 'tracker',
-				schema: 'evals/servers/tracker/+schema.ts',
-				sql: 'evals/servers/tracker/+schema.sql',
+				schema: 'evals/+servers/tracker/+schema.ts',
+				sql: 'evals/+servers/tracker/+schema.sql',
 				tools: [
-					{ name: 'get_issue', file: 'evals/servers/tracker/get_issue.ts' },
-					{ name: 'search_issues', file: 'evals/servers/tracker/search_issues.ts' },
+					{ name: 'get_issue', file: 'evals/+servers/tracker/get_issue.ts' },
+					{ name: 'search_issues', file: 'evals/+servers/tracker/search_issues.ts' },
 				],
 			},
 		]);
@@ -35,18 +35,18 @@ describe('server grouping', () => {
 		expect.assertions(1);
 
 		const servers = groupServerFiles([
-			'evals/servers/tracker/_helpers.ts',
-			'evals/servers/tracker/+other.ts',
-			'evals/servers/tracker/get_issue.test.ts',
-			'evals/servers/tracker/types.d.ts',
-			'evals/servers/_shared/util.ts',
-			'evals/servers/tracker/get_issue.ts',
+			'evals/+servers/tracker/_helpers.ts',
+			'evals/+servers/tracker/+other.ts',
+			'evals/+servers/tracker/get_issue.test.ts',
+			'evals/+servers/tracker/types.d.ts',
+			'evals/+servers/_shared/util.ts',
+			'evals/+servers/tracker/get_issue.ts',
 		]);
 
 		expect(servers).toStrictEqual([
 			{
 				id: 'tracker',
-				tools: [{ name: 'get_issue', file: 'evals/servers/tracker/get_issue.ts' }],
+				tools: [{ name: 'get_issue', file: 'evals/+servers/tracker/get_issue.ts' }],
 			},
 		]);
 	});

@@ -7,28 +7,28 @@ describe('case grouping', () => {
 		expect.assertions(1);
 
 		const cases = groupCaseFiles([
-			'cases/triage/+graders/writes-summary.ts',
-			'cases/triage/+prompt.md',
-			'cases/triage/+workspace',
-			'cases/triage/+graders/answers-directly.md',
-			'cases/triage/+world.ts',
-			'cases/triage/+graders/cites-issue.ts',
-			'cases/greet/+prompt.md',
+			'+cases/triage/+graders/writes-summary.ts',
+			'+cases/triage/+prompt.md',
+			'+cases/triage/+workspace',
+			'+cases/triage/+graders/answers-directly.md',
+			'+cases/triage/+world.ts',
+			'+cases/triage/+graders/cites-issue.ts',
+			'+cases/greet/+prompt.md',
 		]);
 
 		expect(cases).toStrictEqual([
-			{ id: 'greet', prompt: 'cases/greet/+prompt.md', graders: [], judges: [] },
+			{ id: 'greet', prompt: '+cases/greet/+prompt.md', graders: [], judges: [] },
 			{
 				id: 'triage',
-				prompt: 'cases/triage/+prompt.md',
-				world: 'cases/triage/+world.ts',
-				workspace: 'cases/triage/+workspace',
+				prompt: '+cases/triage/+prompt.md',
+				world: '+cases/triage/+world.ts',
+				workspace: '+cases/triage/+workspace',
 				graders: [
-					{ id: 'cites-issue', file: 'cases/triage/+graders/cites-issue.ts' },
-					{ id: 'writes-summary', file: 'cases/triage/+graders/writes-summary.ts' },
+					{ id: 'cites-issue', file: '+cases/triage/+graders/cites-issue.ts' },
+					{ id: 'writes-summary', file: '+cases/triage/+graders/writes-summary.ts' },
 				],
 				judges: [
-					{ id: 'answers-directly', file: 'cases/triage/+graders/answers-directly.md' },
+					{ id: 'answers-directly', file: '+cases/triage/+graders/answers-directly.md' },
 				],
 			},
 		]);
@@ -38,14 +38,14 @@ describe('case grouping', () => {
 		expect.assertions(1);
 
 		const cases = groupCaseFiles([
-			'cases/_draft/+prompt.md',
-			'cases/triage/+prompt.md',
-			'cases/triage/+graders/_helpers.ts',
-			'cases/triage/+graders/cites-issue.test.ts',
+			'+cases/_draft/+prompt.md',
+			'+cases/triage/+prompt.md',
+			'+cases/triage/+graders/_helpers.ts',
+			'+cases/triage/+graders/cites-issue.test.ts',
 		]);
 
 		expect(cases).toStrictEqual([
-			{ id: 'triage', prompt: 'cases/triage/+prompt.md', graders: [], judges: [] },
+			{ id: 'triage', prompt: '+cases/triage/+prompt.md', graders: [], judges: [] },
 		]);
 	});
 
@@ -57,5 +57,5 @@ describe('case grouping', () => {
 });
 
 function groupWithoutPrompt() {
-	return groupCaseFiles(['cases/triage/+world.ts']);
+	return groupCaseFiles(['+cases/triage/+world.ts']);
 }

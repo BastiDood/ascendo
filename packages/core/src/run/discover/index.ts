@@ -47,20 +47,20 @@ import {
 import { checkFakes, InheritedPluginsError, pluginSetOf, type DeclaringPlugin } from './plugins.ts';
 import { resolveWorld, type ServerStart } from './worlds.ts';
 
-const SERVER_FILES = ['servers/*/*.ts', 'servers/*/+schema.sql'];
+const SERVER_FILES = ['+servers/*/*.ts', '+servers/*/+schema.sql'];
 
 const CASE_FILES = [
-	'cases/*/+prompt.md',
-	'cases/*/+world.ts',
-	'cases/*/+workspace',
-	'cases/*/+graders/*.ts',
-	'cases/*/+graders/*.md',
+	'+cases/*/+prompt.md',
+	'+cases/*/+world.ts',
+	'+cases/*/+workspace',
+	'+cases/*/+graders/*.ts',
+	'+cases/*/+graders/*.md',
 ];
 
 const CONVERSATION_FILES = [
-	'conversations/*/*.md',
-	'conversations/*/+world.ts',
-	'conversations/*/+workspace',
+	'+conversations/*/*.md',
+	'+conversations/*/+world.ts',
+	'+conversations/*/+workspace',
 ];
 
 /** A continued case starts from what its turn left, so a start of its own would be ignored. */
@@ -271,7 +271,7 @@ async function loadCase(
 
 	return {
 		id,
-		directory: join(suite, 'cases', id),
+		directory: join(suite, '+cases', id),
 		prompt: body,
 		overrides,
 		role,
@@ -312,7 +312,7 @@ async function loadConversation(
 
 	return {
 		id,
-		directory: join(suite, 'conversations', id),
+		directory: join(suite, '+conversations', id),
 		world: loadedWorld,
 		workspace: typeof workspace === 'undefined' ? workspace : join(suite, workspace),
 		turns: loadedTurns,

@@ -14,21 +14,21 @@ describe(groupConversationFiles, () => {
 
 		expect(
 			groupConversationFiles([
-				'conversations/intake/upload.md',
-				'conversations/intake/+world.ts',
-				'conversations/intake/greet.md',
-				'conversations/intake/_draft.md',
-				'conversations/intake/+workspace',
-				'conversations/_wip/greet.md',
+				'+conversations/intake/upload.md',
+				'+conversations/intake/+world.ts',
+				'+conversations/intake/greet.md',
+				'+conversations/intake/_draft.md',
+				'+conversations/intake/+workspace',
+				'+conversations/_wip/greet.md',
 			]),
 		).toStrictEqual([
 			{
 				id: 'intake',
-				world: 'conversations/intake/+world.ts',
-				workspace: 'conversations/intake/+workspace',
+				world: '+conversations/intake/+world.ts',
+				workspace: '+conversations/intake/+workspace',
 				turns: [
-					{ id: 'greet', file: 'conversations/intake/greet.md' },
-					{ id: 'upload', file: 'conversations/intake/upload.md' },
+					{ id: 'greet', file: '+conversations/intake/greet.md' },
+					{ id: 'upload', file: '+conversations/intake/upload.md' },
 				],
 			},
 		]);

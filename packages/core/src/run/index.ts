@@ -112,7 +112,7 @@ export async function runSuite({
 					[name, await digestPaths(root, components)] as const,
 			),
 		),
-		digestWithImports(modules, suite, ['servers']),
+		digestWithImports(modules, suite, ['+servers']),
 	]);
 
 	await using directory = await TemporaryDirectory.create('ascendo-');
