@@ -22,7 +22,7 @@ registerHooks({
 		const filename = fileURLToPath(url);
 		const text = typeof source === 'string' ? source : decoder.decode(source);
 		const typescript = filename.endsWith('.tsx')
-			? compileSolid({ source: text, filename })
+			? compileSolid({ source: text, filename, generate: 'ssr' })
 			: text;
 
 		// The compiled component has no JSX left, so it parses as TypeScript.

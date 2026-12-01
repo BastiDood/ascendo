@@ -1,5 +1,6 @@
 /** Where a page finds the shared assets, relative to the page itself. */
 export interface AssetLinks {
+	readonly script: string;
 	readonly stylesheet: string;
 }
 

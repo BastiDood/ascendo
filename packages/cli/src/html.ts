@@ -20,7 +20,8 @@ interface WrittenReport {
 interface Layout {
 	/** The JSON file of the report. */
 	readonly file: string;
-	/** The name of the shared stylesheet. */
+	/** The names of the shared assets. */
+	readonly script: string;
 	readonly stylesheet: string;
 }
 
@@ -37,8 +38,8 @@ export async function importHtmlReporter() {
 }
 
 /**
- * Each report as an HTML page next to its JSON file. The pages of one version share a stylesheet and
- * link it relatively. The reports directory thus stays portable as a whole.
+ * Each report as an HTML page next to its JSON file. The pages of one version share a script and a
+ * stylesheet. Each page links them relatively. The reports directory thus stays portable as a whole.
  */
 export async function writeHtmlReports(
 	reporter: typeof HtmlReporter,
@@ -46,19 +47,23 @@ export async function writeHtmlReports(
 ) {
 	if (reports.length === 0) return [];
 
-	const [stylesheet, renderDocument] = await Promise.all([
-		reporter.buildStylesheet(),
+	const [{ script, stylesheet }, renderDocument] = await Promise.all([
+		reporter.buildAssets(),
 		reporter.loadDocument(),
 	]);
 	const pages = reports.map(({ harness, file, report }) => ({
 		harness,
 		report,
-		layout: layoutOf({ file, stylesheet: stylesheet.name }),
+		layout: layoutOf({ file, script: script.name, stylesheet: stylesheet.name }),
 	}));
 	await Promise.all(
 		new Set(pages.map(({ layout }) => layout.assets)).values().map(async directory => {
 			await mkdir(directory, { recursive: true });
-			await writeFile(join(directory, stylesheet.name), stylesheet.contents);
+			await Promise.all(
+				[script, stylesheet].map(async ({ name, contents }) => {
+					await writeFile(join(directory, name), contents);
+				}),
+			);
 		}),
 	);
 	return await Promise.all(
@@ -70,11 +75,11 @@ export async function writeHtmlReports(
 }
 
 /** Where the page of a report and its assets go, and how the page links the assets. */
-export function layoutOf({ file, stylesheet }: Layout) {
+export function layoutOf({ file, script, stylesheet }: Layout) {
 	const page = file.replace(/\.json$/v, '.html');
 	return {
 		page,
 		assets: join(dirname(page), ASSETS),
-		links: { stylesheet: `${ASSETS}/${stylesheet}` },
+		links: { script: `${ASSETS}/${script}`, stylesheet: `${ASSETS}/${stylesheet}` },
 	};
 }
