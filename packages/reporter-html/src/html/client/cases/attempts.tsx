@@ -2,7 +2,14 @@ import { triggerName, type FinishedRun, type RunRecord, type Trigger } from '@as
 import type { JSX } from '@solidjs/web';
 
 import { FACET_ROW, FacetCell } from '#html/client/ui/facet.tsx';
-import { armLabel, formatDollars, formatRate, scoreFill, TONE } from '#html/client/ui/format.ts';
+import {
+	armLabel,
+	formatDollars,
+	formatRate,
+	formatSeconds,
+	scoreFill,
+	TONE,
+} from '#html/client/ui/format.ts';
 import { Popover } from '#html/client/ui/popover.tsx';
 
 import { CachedIcons, Outcome, TriggerBadge } from './marks.tsx';
@@ -48,7 +55,8 @@ export function Attempts({ id, row, graders }: AttemptsProps) {
 							{grader}
 						</th>
 					))}
-					<th class="w-full pr-5 font-medium">Triggers</th>
+					<th class="w-full min-w-48 pr-5 font-medium">Triggers</th>
+					<th class="pr-5 text-right font-medium">Files</th>
 					<th class="pr-5 text-right font-medium">Turns</th>
 					<th class="pr-5 text-right font-medium">Time</th>
 					<th class="text-right font-medium">Cost</th>
@@ -101,7 +109,7 @@ function AttemptRow({ id, run, graders, expected, lead }: AttemptRowProps) {
 				<Score attempt={attempt} run={run} graders={graders} />
 			</td>
 			{run.status === 'interrupted' ? (
-				<td aria-hidden="true" colspan={graders.length + 4} />
+				<td aria-hidden="true" colspan={graders.length + 5} />
 			) : (
 				<FinishedCells attempt={attempt} run={run} graders={graders} expected={expected} />
 			)}
@@ -119,6 +127,7 @@ interface FinishedCellsProps {
 
 function FinishedCells({ attempt, run, graders, expected }: FinishedCellsProps) {
 	const { turns, durationMs, costUsd } = run.session;
+	const { changes } = run;
 	const outcomes = new Map(run.graders.map(outcome => [outcome.id, outcome]));
 	return (
 		<>
@@ -135,15 +144,35 @@ function FinishedCells({ attempt, run, graders, expected }: FinishedCellsProps) 
 			<td class="pr-5">
 				<TriggerBadges run={run} expected={expected} />
 			</td>
+			<td
+				class="pr-5 text-right"
+				title={changes.map(({ status, path }) => `${status} ${path}`).join('\n')}
+			>
+				{changes.length}
+			</td>
 			<td class="pr-5 text-right">{turns}</td>
 			<td class="pr-5 text-right">
-				{typeof durationMs === 'undefined' ? null : `${Math.round(durationMs / 1000)} s`}
+				{typeof durationMs === 'undefined'
+					? null
+					: formatSeconds(Math.round(durationMs / 1000))}
 			</td>
-			<td class="text-right">
+			<td class="text-right" title={typeof costUsd === 'undefined' ? '' : judgeCostText(run)}>
 				{typeof costUsd === 'undefined' ? null : formatDollars(costUsd)}
 			</td>
 		</>
 	);
+}
+
+/** What the votes of the judges on an attempt cost besides the attempt; empty unless each has a price. */
+function judgeCostText({ judgeSessions }: FinishedRun) {
+	const costs = judgeSessions.flatMap(({ session }) =>
+		typeof session.costUsd === 'undefined' ? [] : [session.costUsd],
+	);
+	if (costs.length === 0 || costs.length < judgeSessions.length) return '';
+	const total = formatDollars(costs.reduce((sum, cost) => sum + cost, 0));
+	return costs.length === 1
+		? `Its judge vote cost ${total} more.`
+		: `Its ${costs.length} judge votes cost ${total} more.`;
 }
 
 interface ScoreProps {
@@ -197,6 +226,7 @@ function Explained({ attempt, outcome, children }: ExplainedProps) {
 		<Popover
 			id={`grader-${attempt}-${outcome.id}`}
 			label={`Open the rationale of ${outcome.id}.`}
+			wide
 			class="underline decoration-muted-foreground decoration-dotted underline-offset-4"
 			trigger={children}
 		>
@@ -208,15 +238,13 @@ function Explained({ attempt, outcome, children }: ExplainedProps) {
 /** The votes of a judge, the rationale of a `.ts` grader, or nothing when a grader wrote none. */
 function reasonOf({ votes, rationale }: GraderOutcome) {
 	if (typeof votes !== 'undefined') return <Votes votes={votes} />;
-	return typeof rationale === 'undefined' ? null : (
-		<p class="max-w-md whitespace-pre-line">{rationale}</p>
-	);
+	return typeof rationale === 'undefined' ? null : <p class="whitespace-pre-line">{rationale}</p>;
 }
 
 /** The votes of a judge, one row each. */
 function Votes({ votes }: { votes: NonNullable<GraderOutcome['votes']> }) {
 	return (
-		<table class="text-sm">
+		<table class="w-full text-sm">
 			<thead class="text-left text-xs text-muted-foreground">
 				<tr class="h-8 border-b">
 					<th class="pr-4 text-right font-medium">Vote</th>
@@ -233,7 +261,7 @@ function Votes({ votes }: { votes: NonNullable<GraderOutcome['votes']> }) {
 								{verdict}
 							</span>
 						</td>
-						<td class="max-w-md py-2 whitespace-pre-line">{rationale}</td>
+						<td class="w-full py-2 whitespace-pre-line">{rationale}</td>
 					</tr>
 				))}
 			</tbody>

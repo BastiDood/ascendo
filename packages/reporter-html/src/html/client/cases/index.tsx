@@ -1,52 +1,49 @@
 import { ROLES, triggerName, type CaseSummary, type Report, type RunRecord } from '@ascendo/core';
 import type { JSX } from '@solidjs/web';
 
-import { DOT, Shift } from '#html/client/ui/charts.tsx';
+import { changeBadge, DOT, Shift } from '#html/client/ui/charts.tsx';
 import {
 	armLabel,
 	COMPARED,
+	formatDollars,
 	formatRate,
 	roleTitle,
 	SCORE_SCALE,
 	scoreFill,
+	TONE,
 } from '#html/client/ui/format.ts';
 import { OUTCOME } from '#html/client/ui/marks.ts';
 import { PopoverButton, PopoverPanel } from '#html/client/ui/popover.tsx';
 
 import { Attempts } from './attempts.tsx';
+import { formatDollarChange, meanCostOf } from './cost.ts';
 import { CACHED, Cell, CELL, FLAG, FlagIcon, RunCell, TriggerBadge } from './marks.tsx';
+import { AllPassPreview, curvesOf, kAxisOf, RoleReliability, type Curves } from './reliability.tsx';
 import { rowsOf, type CaseRow } from './runs.ts';
+import { ShiftPlot, shiftsOf } from './shift.tsx';
 
 const LEGEND = 'legend-cases';
 
 /**
- * Every case of the report, grouped by role, one line each. A line opens into the attempts of the
- * case. The header and every line are subgrids of one grid, so that each column fits its widest
- * cell and the triggers take the rest of the width.
+ * Every case of the report, grouped by role, one line each. A role opens into its reliability and
+ * the shift of each of its cases, then its cases. A line opens into the attempts of the case. The
+ * header and every line are subgrids of one grid, so that each column fits its widest cell and the
+ * triggers take the rest of the width.
  */
 export function CaseList({ report, compared }: { report: Report; compared: boolean }) {
 	const rows = rowsOf(report);
 	const byRole = Map.groupBy(rows, ({ summary }) => summary.role);
-	const graders = columnsOf(rows.flatMap(({ summary }) => summary.plugin.graders));
-	const template = `repeat(${graders.length + 5}, max-content) minmax(max-content, 1fr)`;
+	// Graders belong to their case, so the list gives them one cell rather than a column each.
+	const template = 'repeat(7, max-content) minmax(max-content, 1fr)';
+	const curves = curvesOf(report);
+	const k = kAxisOf(curves);
 	return (
-		<div class="overflow-x-auto text-sm">
+		<div class="@container overflow-x-auto text-sm">
 			<div class="grid min-w-max gap-x-6" style={{ 'grid-template-columns': template }}>
-				<div class="col-span-full grid h-10 grid-cols-subgrid items-center border-b px-4 text-xs whitespace-nowrap text-muted-foreground">
-					<span />
-					<span>Case</span>
-					<span>{compared ? COMPARED : armLabel('plugin')}</span>
-					<span>Runs</span>
-					<span class="text-right">Passed</span>
-					{graders.map(id => (
-						<span class="font-mono" title={`The mean score of the grader ${id}.`}>
-							{id}
-						</span>
-					))}
-					<span>Triggers</span>
-				</div>
 				{ROLES.map(role => {
 					const members = byRole.get(role) ?? [];
+					const roleCurves = curves.get(role) ?? [];
+					const shifts = shiftsOf(members);
 					return members.length === 0 ? null : (
 						<details
 							open
@@ -58,10 +55,26 @@ export function CaseList({ report, compared }: { report: Report; compared: boole
 									<span class="hidden icon-[lucide--chevron-down] group-open/role:inline-block" />
 								</span>
 								<span class="font-semibold text-foreground">{roleTitle(role)}</span>
-								<span>{members.length}</span>
+								<span class={TONE.neutral}>
+									{members.length} {members.length === 1 ? 'Case' : 'Cases'}
+								</span>
+								{roleCurves.length === 0 ? null : (
+									<span class="ml-4">
+										<AllPassPreview curves={roleCurves} />
+									</span>
+								)}
 							</summary>
+							{(k === null || roleCurves.length === 0) &&
+							shifts.length === 0 ? null : (
+								<RolePanel
+									curves={k === null ? [] : roleCurves}
+									k={k}
+									shifts={shifts}
+								/>
+							)}
+							<ColumnHeader compared={compared} />
 							{members.map(row => (
-								<CaseLine row={row} graders={graders} />
+								<CaseLine row={row} />
 							))}
 						</details>
 					);
@@ -71,53 +84,190 @@ export function CaseList({ report, compared }: { report: Report; compared: boole
 	);
 }
 
-function CaseLine({ row, graders }: CaseLineProps) {
+function CaseLine({ row }: { row: CaseRow }) {
 	const { summary, control, runs } = row;
 	const { plugin, flags, triggers } = summary;
 	const { runs: total, passes, interval, mean } = plugin.summary;
-	const treatmentMeans = meansOf(plugin.graders);
 	const controlMeans = meansOf(control?.arm.graders ?? []);
+	const popover = `graders-${summary.id}`;
 	return (
-		<details class="group col-span-full grid grid-cols-subgrid border-b details-content:col-span-full">
-			<summary class="col-span-full grid h-12 cursor-pointer list-none grid-cols-subgrid items-center px-4 whitespace-nowrap hover:bg-muted/40">
-				<span class="flex w-4 text-muted-foreground">
-					<span class="icon-[lucide--chevron-right] group-open:hidden" />
-					<span class="hidden icon-[lucide--chevron-down] group-open:inline-block" />
-				</span>
-				<span class="flex items-center gap-2">
-					<span class="font-mono">{summary.id}</span>
-					{flags.map(flag => (
-						<FlagIcon flag={flag} />
-					))}
-				</span>
-				<Shift from={control?.arm.summary.mean} to={mean} change />
-				<span class="flex flex-col gap-0.5">
-					{typeof control === 'undefined' ? null : <RunStrip runs={control.runs} />}
-					<RunStrip runs={runs} />
-				</span>
-				<span
-					class="text-right"
-					title={
-						typeof interval === 'undefined'
-							? ''
-							: `The pass rate lies between ${formatRate(interval.lower)} and ${formatRate(interval.upper)} with 95% confidence.`
-					}
-				>
-					{total === 0 ? null : `${passes}/${total}`}
-				</span>
-				{graders.map(id => (
-					<GraderMean
-						id={id}
-						treatment={treatmentMeans.get(id)}
-						control={controlMeans.get(id)}
+		<>
+			<details class="group col-span-full grid grid-cols-subgrid border-b details-content:col-span-full">
+				<summary class="col-span-full grid h-12 cursor-pointer list-none grid-cols-subgrid items-center px-4 whitespace-nowrap hover:bg-muted/40">
+					<span class="flex w-4 text-muted-foreground">
+						<span class="icon-[lucide--chevron-right] group-open:hidden" />
+						<span class="hidden icon-[lucide--chevron-down] group-open:inline-block" />
+					</span>
+					<span class="flex items-center gap-2">
+						<span class="font-mono">{summary.id}</span>
+						{flags.map(flag => (
+							<FlagIcon flag={flag} />
+						))}
+					</span>
+					<Shift from={control?.arm.summary.mean} to={mean} change />
+					<CostShift
+						from={typeof control === 'undefined' ? null : meanCostOf(control.runs)}
+						to={meanCostOf(runs)}
 					/>
-				))}
-				{total === 0 ? <span /> : <TriggerCounts triggers={triggers} total={total} />}
-			</summary>
-			<div class="border-t bg-muted/20 py-1 pr-4 pl-14">
-				<Attempts id={summary.id} row={row} graders={columnsOf(plugin.graders)} />
+					<span class="flex flex-col gap-0.5">
+						{typeof control === 'undefined' ? null : <RunStrip runs={control.runs} />}
+						<RunStrip runs={runs} />
+					</span>
+					<span
+						class="flex justify-end gap-1.5"
+						title={
+							typeof interval === 'undefined'
+								? ''
+								: `The pass rate of the treatment lies between ${formatRate(interval.lower)} and ${formatRate(interval.upper)} with 95% confidence.`
+						}
+					>
+						{typeof control === 'undefined' || control.arm.summary.runs === 0 ? null : (
+							<span class="text-muted-foreground">
+								{control.arm.summary.passes}/{control.arm.summary.runs} →
+							</span>
+						)}
+						{total === 0 ? null : `${passes}/${total}`}
+					</span>
+					<GraderDots id={popover} graders={plugin.graders} />
+					{total === 0 ? <span /> : <TriggerCounts triggers={triggers} total={total} />}
+				</summary>
+				<div class="sticky left-0 w-[100cqw] overflow-x-auto border-t bg-muted/20 py-1 pr-4 pl-14">
+					<Attempts id={summary.id} row={row} graders={columnsOf(plugin.graders)} />
+				</div>
+			</details>
+			{/* After the case, so that the panel opens whether the case is folded or not. */}
+			{plugin.graders.length === 0 ? null : (
+				<PopoverPanel id={popover}>
+					<GraderMeans graders={plugin.graders} control={controlMeans} />
+				</PopoverPanel>
+			)}
+		</>
+	);
+}
+
+/**
+ * One dot for each grader of a case, in the color of its mean score in the treatment. A click opens
+ * the panel of their names and means. The cell keeps one width whatever the graders of the suite.
+ */
+function GraderDots({ id, graders }: { id: string; graders: CaseSummary['plugin']['graders'] }) {
+	return graders.length === 0 ? (
+		<span />
+	) : (
+		<PopoverButton
+			id={id}
+			label={`Open the mean scores of the ${graders.length === 1 ? 'grader' : `${graders.length} graders`}.`}
+			class="flex h-6 items-center gap-1 rounded-md border px-1.5 hover:bg-muted"
+			trigger={graders.map(({ summary: { mean } }) => (
+				<span
+					class={`size-2.5 rounded-full ${typeof mean === 'undefined' ? 'bg-muted' : scoreFill(mean)}`}
+				/>
+			))}
+		/>
+	);
+}
+
+/** Each grader of a case by its name, with its mean score in the control and then in the treatment. */
+function GraderMeans({
+	graders,
+	control,
+}: {
+	graders: CaseSummary['plugin']['graders'];
+	control: ReadonlyMap<string, number | undefined>;
+}) {
+	return (
+		<span class="grid grid-cols-[auto_auto] items-center gap-x-6 gap-y-1.5 text-sm whitespace-nowrap">
+			{graders.map(({ id, summary }) => (
+				<>
+					<span class="font-mono">{id}</span>
+					<GraderMean id={id} treatment={summary.mean} control={control.get(id)} />
+				</>
+			))}
+		</span>
+	);
+}
+
+/** The names of the columns of the case lines, right above the lines of each role. */
+function ColumnHeader({ compared }: { compared: boolean }) {
+	return (
+		<div class="col-span-full grid h-9 grid-cols-subgrid items-center border-b px-4 text-xs whitespace-nowrap text-muted-foreground">
+			<span />
+			<span>Case</span>
+			<span>{compared ? COMPARED : armLabel('plugin')}</span>
+			<span title="The mean cost of a completed attempt.">Cost</span>
+			<span>Runs</span>
+			<span
+				class="text-right"
+				title="The completed attempts that scored 100%, out of all completed attempts."
+			>
+				Passed
+			</span>
+			<span title="The mean score of each grader of the case in the treatment.">Graders</span>
+			<span>Triggers</span>
+		</div>
+	);
+}
+
+interface RolePanelProps {
+	/** The curves of the arms of the role; empty without two attempts in every case. */
+	readonly curves: readonly Curves[];
+	/** The axis of k that every role shares; null when no role has curves. */
+	readonly k: ReturnType<typeof kAxisOf>;
+	readonly shifts: ReturnType<typeof shiftsOf>;
+}
+
+/** What a role shows before its cases: how reliably it passes, and how each case shifted. */
+function RolePanel({ curves, k, shifts }: RolePanelProps) {
+	return (
+		<div class="col-span-full border-b">
+			{/* The list scrolls sideways, so the panel takes the width of the scroll container, which a container query gives, and stays in view. */}
+			<div class="sticky left-0 flex w-[100cqw] flex-col items-center gap-3 px-4 py-4">
+				{curves.length > 1 ? (
+					<span class="flex items-center gap-3 text-xs text-muted-foreground">
+						<ArmKey />
+					</span>
+				) : null}
+				{/* Each panel takes between 18 and 26 rem, as many fit in a row as the width allows, and every row centers, a wrapped one too. */}
+				<div class="flex w-full flex-wrap justify-center gap-x-10 gap-y-6 *:max-w-[26rem] *:flex-[1_1_18rem]">
+					{k === null || curves.length === 0 ? null : (
+						<RoleReliability curves={curves} x={k} />
+					)}
+					{shifts.length === 0 ? null : <ShiftPlot shifts={shifts} />}
+				</div>
 			</div>
-		</details>
+		</div>
+	);
+}
+
+/** What the two dots of the arms mean, in the key of a chart that shows both arms. */
+function ArmKey() {
+	return (
+		<>
+			<span class="flex items-center gap-1.5">
+				<span class={DOT.reference} />
+				{armLabel('baseline')}
+			</span>
+			<span class="flex items-center gap-1.5">
+				<span class={DOT.subject} />
+				{armLabel('plugin')}
+			</span>
+		</>
+	);
+}
+
+/** The mean cost of an attempt: the control, then the treatment, with the change. */
+function CostShift({ from, to }: { from: number | null; to: number | null }) {
+	return to === null ? (
+		<span />
+	) : (
+		<span class="flex items-baseline gap-1.5">
+			{from === null ? null : (
+				<span class="text-muted-foreground">{formatDollars(from)} →</span>
+			)}
+			{formatDollars(to)}
+			{from === null ? null : (
+				<span class={changeBadge(from - to)}>{formatDollarChange(to - from)}</span>
+			)}
+		</span>
 	);
 }
 
@@ -211,14 +361,14 @@ export function CaseLegend() {
 		<span class="flex items-center gap-3 text-xs text-muted-foreground">
 			{SCORE_SCALE.map(({ label, fill }) => (
 				<span class="flex items-center gap-1.5">
-					<span class={`size-2.5 rounded-[3px] ${fill}`} />
+					<span class={`size-2.5 rounded-xs ${fill}`} />
 					{label}
 				</span>
 			))}
 			<PopoverButton
 				id={LEGEND}
 				label="Open the legend of the cases."
-				class="flex h-7 items-center gap-1.5 rounded-md border px-2 text-foreground hover:bg-muted"
+				class="flex h-6 items-center gap-1.5 rounded-md border px-2 text-foreground hover:bg-muted"
 				trigger={
 					<>
 						<span class="icon-[lucide--info]" />
@@ -239,15 +389,24 @@ export function CaseLegendPanel({ compared }: { compared: boolean }) {
 	);
 }
 
+/** An entry of the legend that lists marks: its marks and their texts fill the two columns of the list. */
+const KEY_LIST =
+	'col-span-2 grid grid-cols-subgrid content-start items-center gap-y-1.5 text-muted-foreground';
+
+/** An entry of the legend that only explains, across both columns. */
+const KEY_TEXT = 'col-span-2 text-muted-foreground';
+
 /** What every mark of the case list means. */
 function CaseKey({ compared }: { compared: boolean }) {
 	return (
-		<dl class="grid w-[30rem] grid-cols-[5.5rem_1fr] gap-x-4 gap-y-3 text-sm whitespace-normal">
+		<dl class="grid w-lg grid-cols-[5.5rem_max-content_1fr] gap-x-4 gap-y-3 text-sm whitespace-normal">
 			<dt class="font-medium">Runs</dt>
-			<dd class="space-y-1.5 text-muted-foreground">
-				<p>Each cell is one attempt in the color of its score.</p>
+			<dd class={KEY_LIST}>
+				<p class="col-span-2">Each cell is one attempt in the color of its score.</p>
 				{compared ? (
-					<p>The upper strip is the control. The lower strip is the treatment.</p>
+					<p class="col-span-2">
+						The upper strip is the control. The lower strip is the treatment.
+					</p>
 				) : null}
 				<KeyMark mark={<Cell fill={CELL.interrupted} />}>
 					A stop cut the attempt off.
@@ -255,7 +414,7 @@ function CaseKey({ compared }: { compared: boolean }) {
 				<KeyMark mark={<Cell fill={CELL.errored} />}>The session errored.</KeyMark>
 			</dd>
 			<dt class="font-medium">Score</dt>
-			<dd class="space-y-1.5 text-muted-foreground">
+			<dd class={KEY_LIST}>
 				<KeyMark
 					mark={
 						<span class={`${OUTCOME.interrupted.icon} ${OUTCOME.interrupted.text}`} />
@@ -268,7 +427,7 @@ function CaseKey({ compared }: { compared: boolean }) {
 				</KeyMark>
 			</dd>
 			<dt class="font-medium">Means</dt>
-			<dd class="space-y-1.5 text-muted-foreground">
+			<dd class={KEY_LIST}>
 				{compared ? (
 					<KeyMark mark={<span class={DOT.reference} />}>
 						The mean of the control.
@@ -276,22 +435,31 @@ function CaseKey({ compared }: { compared: boolean }) {
 				) : null}
 				<KeyMark mark={<span class={DOT.subject} />}>The mean of the treatment.</KeyMark>
 				{compared ? (
-					<p>The line between them is green for a gain and red for a loss.</p>
+					<p class="col-span-2">
+						The line between them is green for a gain and red for a loss.
+					</p>
 				) : null}
 			</dd>
+			<dt class="font-medium">Cost</dt>
+			<dd class={KEY_TEXT}>
+				{compared
+					? 'The mean cost of a completed attempt of the control, then of the treatment. The change is green when the treatment costs less and red when it costs more.'
+					: 'The mean cost of a completed attempt.'}
+			</dd>
 			<dt class="font-medium">Passed</dt>
-			<dd class="text-muted-foreground">
-				The completed runs of the treatment that passed out of all its completed runs. A
-				hover shows the 95% interval of the pass rate.
+			<dd class={KEY_TEXT}>
+				{compared
+					? 'The completed attempts that scored 100%, out of all completed attempts: the control, then the treatment. A hover shows the 95% interval of the pass rate of the treatment.'
+					: 'The completed attempts that scored 100%, out of all completed attempts. A hover shows the 95% interval of the pass rate.'}
 			</dd>
 			<dt class="font-medium">Graders</dt>
-			<dd class="text-muted-foreground">
+			<dd class={KEY_TEXT}>
 				{compared
-					? 'The mean score of each grader in the control and then in the treatment. The dot takes the color of the treatment score.'
-					: 'The mean score of each grader. The dot takes the color of the score.'}
+					? 'One dot for each grader of the case, in the color of its mean score in the treatment. A click lists each grader with its mean score in the control and then in the treatment.'
+					: 'One dot for each grader of the case, in the color of its mean score. A click lists each grader with its mean score.'}
 			</dd>
 			<dt class="font-medium">Triggers</dt>
-			<dd class="space-y-1.5 text-muted-foreground">
+			<dd class={KEY_LIST}>
 				<KeyMark mark={<TriggerBadge state="fired">5/5</TriggerBadge>}>
 					Fired in every run.
 				</KeyMark>
@@ -306,13 +474,13 @@ function CaseKey({ compared }: { compared: boolean }) {
 				</KeyMark>
 			</dd>
 			<dt class="font-medium">Flags</dt>
-			<dd class="text-muted-foreground">
+			<dd class={KEY_LIST}>
 				<KeyMark mark={<span class={`${FLAG.SATURATED.icon} text-caution`} />}>
 					{FLAG.SATURATED.label}
 				</KeyMark>
 			</dd>
 			<dt class="font-medium">Cached</dt>
-			<dd class="space-y-1.5 text-muted-foreground">
+			<dd class={KEY_LIST}>
 				<KeyMark mark={<span class={CACHED.session.icon} />}>
 					The session came from an earlier invocation.
 				</KeyMark>
@@ -324,20 +492,17 @@ function CaseKey({ compared }: { compared: boolean }) {
 	);
 }
 
-/** A mark of the legend in a column of its own, then what it means. */
+/**
+ * A mark of the legend, then what it means. The marks of every entry share one column, as wide as the
+ * widest mark, so that no mark runs into its text and every text starts at the same edge.
+ */
 function KeyMark({ mark, children }: { mark: JSX.Element; children: JSX.Element }) {
 	return (
-		<span class="flex items-center gap-2">
-			<span class="flex w-11 shrink-0">{mark}</span>
-			{children}
-		</span>
+		<>
+			<span class="flex items-center">{mark}</span>
+			<span>{children}</span>
+		</>
 	);
-}
-
-interface CaseLineProps {
-	readonly row: CaseRow;
-	/** The grader columns of the list. */
-	readonly graders: readonly string[];
 }
 
 interface GraderMeanProps {

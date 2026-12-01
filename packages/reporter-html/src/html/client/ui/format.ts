@@ -44,6 +44,11 @@ export function formatDollars(value: number) {
 	return dollars.format(value);
 }
 
+/** A duration in seconds, such as 72 s. */
+export function formatSeconds(seconds: number) {
+	return `${seconds} s`;
+}
+
 /** A small badge in the classes of `report.css`; a tone tints it only where the color carries meaning. */
 export const TONE = {
 	neutral: 'badge tone-neutral',
@@ -53,15 +58,15 @@ export const TONE = {
 	negative: 'badge tone-negative',
 };
 
-/** The badge, the emphasized badge, and the fill of each verdict. */
+/** The badge, the emphasized badge, and the fill of each verdict; the fill takes the color of the badge. */
 export const VERDICT_TONE = {
-	IMPROVED: { badge: TONE.positive, mark: `${TONE.positive} verdict`, fill: 'bg-score-pass' },
-	SUSTAINED: { badge: TONE.info, mark: `${TONE.info} verdict`, fill: 'bg-info-fill' },
-	REGRESSED: { badge: TONE.negative, mark: `${TONE.negative} verdict`, fill: 'bg-score-fail' },
+	IMPROVED: { badge: TONE.positive, mark: `${TONE.positive} verdict`, fill: 'bg-gain' },
+	SUSTAINED: { badge: TONE.info, mark: `${TONE.info} verdict`, fill: 'bg-info' },
+	REGRESSED: { badge: TONE.negative, mark: `${TONE.negative} verdict`, fill: 'bg-loss' },
 	INCONCLUSIVE: {
 		badge: TONE.caution,
 		mark: `${TONE.caution} verdict`,
-		fill: 'bg-caution-fill',
+		fill: 'bg-caution',
 	},
 } satisfies Record<Verdict, { badge: string; mark: string; fill: string }>;
 

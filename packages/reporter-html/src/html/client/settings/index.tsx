@@ -13,8 +13,8 @@ interface SettingRow {
 }
 
 /**
- * Every setting of the run and of the judge, one row each. The concurrency, the harness version, and
- * the plugins close the table. The section on the pin shows what changed since it.
+ * Every setting of the run and of the judge, one row each. The mode, the concurrency, the harness
+ * version, and the plugins close the table. The section on the pin shows what changed since it.
  */
 export function SettingsTable({ report }: { report: Report }) {
 	const { settings } = report;
@@ -55,6 +55,12 @@ export function SettingsTable({ report }: { report: Report }) {
 						</td>
 					</tr>
 				))}
+				<tr>
+					<td class="h-10 pr-12 text-muted-foreground">Mode</td>
+					<td class="h-10" colspan={2}>
+						{report.mode === 'full' ? 'Full' : 'Lite'}
+					</td>
+				</tr>
 				<tr>
 					<td class="h-10 pr-12 text-muted-foreground">Concurrency</td>
 					<td class="h-10" colspan={2}>

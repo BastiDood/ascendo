@@ -6,59 +6,46 @@ import { CaseLegend, CaseLegendPanel, CaseList } from './cases/index.tsx';
 import { Island } from './island.tsx';
 import { SettingsTable } from './settings/index.tsx';
 import { SummaryStrip } from './summary/index.tsx';
-import { COMPARED } from './ui/format.ts';
 import { Icon } from './ui/icon.tsx';
 import { Pill } from './ui/pill.tsx';
 import { Popover } from './ui/popover.tsx';
-import { VerdictBadges, verdictDomain, VerdictTable } from './verdicts/index.tsx';
-import { PinComparisonTable, PinIdentity, PinSummary } from './verdicts/pin.tsx';
+import { groupsOf, VerdictBadges, VerdictTable } from './verdicts/index.tsx';
+import { PinChangesButton, PinChangesPanel, PinIdentity } from './verdicts/pin.tsx';
 
 /**
  * Static except for its islands, which hydrate in the browser. It renders only on the server. Every
- * section starts open and folds into its title on request.
+ * section starts open and folds into its title on request. The verdicts decide; the cases explain
+ * them, from each role down to each attempt.
  */
 export function Page({ report }: { report: Report }) {
 	const { pin } = report;
 	const full = report.mode === 'full' ? report : null;
 	const compared = full !== null;
-	const verdicts = full?.verdicts ?? [];
-	const pinControl = full?.pin?.baseline ?? [];
-	const domain = verdictDomain(
-		typeof pin === 'undefined' ? verdicts : [...verdicts, ...pin.plugin, ...pinControl],
-	);
+	const groups = groupsOf(report);
+	// A folded section shows the verdicts that decide: against the control, or else against the pin.
+	const decisive = full?.verdicts ?? pin?.plugin ?? [];
 	return (
 		<div class="min-h-screen bg-background text-foreground tabular-nums">
 			<Header report={report} />
 			<main class="space-y-3 px-4 py-3">
 				<SummaryStrip report={report} />
-				<Show when={verdicts.length > 0}>
+				<Show when={groups.length > 0}>
 					<Section
-						title="Treatment Against Control"
-						summary={<VerdictBadges verdicts={verdicts} />}
+						title="Verdicts"
+						aside={
+							typeof pin === 'undefined' ? null : (
+								<>
+									<PinIdentity pin={pin} />
+									<PinChangesButton pin={pin} />
+								</>
+							)
+						}
+						summary={<VerdictBadges verdicts={decisive} />}
+						detached={typeof pin === 'undefined' ? null : <PinChangesPanel pin={pin} />}
 					>
-						<VerdictTable
-							idPrefix="control"
-							verdicts={verdicts}
-							domain={domain}
-							means={COMPARED}
-							keyed
-						/>
+						<VerdictTable groups={groups} />
 					</Section>
 				</Show>
-				{typeof pin === 'undefined' ? null : (
-					<Section
-						title="Against the Pin"
-						aside={<PinIdentity pin={pin} />}
-						summary={<PinSummary pin={pin} />}
-					>
-						<PinComparisonTable
-							pin={pin}
-							control={pinControl}
-							domain={domain}
-							keyed={verdicts.length === 0}
-						/>
-					</Section>
-				)}
 				<Section
 					title="Cases"
 					flush
@@ -72,9 +59,9 @@ export function Page({ report }: { report: Report }) {
 	);
 }
 
-/** What the report is: its ID, its mode, the harness that ran it, and when it started. */
+/** What the report is: its ID, and when it started. The harness opens every setting of the run. */
 function Header({ report }: { report: Report }) {
-	const { id, mode, settings, startedAt, stopped } = report;
+	const { id, settings, startedAt, stopped } = report;
 	return (
 		<header class="sticky top-0 z-10 border-b bg-background/85 backdrop-blur">
 			<div class="flex h-14 items-center gap-2 px-4 text-sm">
@@ -83,30 +70,22 @@ function Header({ report }: { report: Report }) {
 						<span class="font-mono font-semibold">{shortReportId(id)}</span>
 					</Pill>
 				</h1>
-				<Pill kind="Mode" tone="neutral">
-					<span class="font-semibold">{mode === 'full' ? 'Full' : 'Lite'}</span>
-				</Pill>
-				<Pill kind="Harness" tone="neutral">
-					<span class="font-mono font-semibold">{settings.run.harness}</span>
-				</Pill>
 				<Pill kind="Started" tone="neutral">
 					<Island name="dateTime" props={{ value: startedAt }} />
 				</Pill>
-				<span class="ml-auto">
-					<Popover
-						id="settings"
-						label="Open the settings of the run."
-						class="flex h-8 items-center gap-2 rounded-md border px-3 hover:bg-muted"
-						trigger={
-							<>
-								<span class="icon-[lucide--settings-2]" />
-								Settings
-							</>
-						}
-					>
-						<SettingsTable report={report} />
-					</Popover>
-				</span>
+				<Popover
+					id="settings"
+					label="Open the settings of the run."
+					class="flex hover:bg-muted"
+					trigger={
+						<Pill kind="Harness" tone="neutral">
+							<span class="font-mono font-semibold">{settings.run.harness}</span>
+							<span class="icon-[lucide--chevron-down] text-muted-foreground" />
+						</Pill>
+					}
+				>
+					<SettingsTable report={report} />
+				</Popover>
 			</div>
 			{typeof stopped === 'undefined' ? null : (
 				<div class="border-t border-caution/30 bg-caution/10 text-caution">
@@ -136,8 +115,8 @@ interface SectionProps {
 	/** Beside the title while the section is folded; the body shows it when open. */
 	readonly summary?: JSX.Element;
 	/**
-	 * Popover panels that the line of the title opens. A click on a panel inside the summary would
-	 * fold the section, so they sit after it.
+	 * Popover panels that the line of the title opens. They sit after the section: a click on a panel
+	 * inside the summary would fold it, and a folded section hides everything but its summary.
 	 */
 	readonly detached?: JSX.Element;
 	/** Whether the body spans the section without padding, as a list does. */
@@ -148,21 +127,23 @@ interface SectionProps {
 /** A section that folds into its title and a line that summarizes it. */
 function Section({ title, aside, summary, detached, flush, children }: SectionProps) {
 	return (
-		<details open class="group/section overflow-hidden rounded-lg border bg-card">
-			<summary class="flex h-12 cursor-pointer list-none items-center gap-3 px-4 text-sm whitespace-nowrap select-none hover:bg-muted/40 group-open/section:border-b">
-				<span class="flex text-muted-foreground">
-					<span class="icon-[lucide--chevron-right] group-open/section:hidden" />
-					<span class="hidden icon-[lucide--chevron-down] group-open/section:inline-block" />
-				</span>
-				<h2 class="text-[15px] font-medium">{title}</h2>
-				<span class="flex min-w-0 items-center gap-3">{aside}</span>
-				<span class="flex min-w-0 items-center gap-3 group-open/section:hidden">
-					{summary}
-				</span>
-			</summary>
+		<>
+			<details open class="group/section overflow-hidden rounded-lg border bg-card">
+				<summary class="flex h-12 cursor-pointer list-none items-center gap-3 px-4 text-sm whitespace-nowrap select-none hover:bg-muted/40 group-open/section:border-b">
+					<span class="flex text-muted-foreground">
+						<span class="icon-[lucide--chevron-right] group-open/section:hidden" />
+						<span class="hidden icon-[lucide--chevron-down] group-open/section:inline-block" />
+					</span>
+					<h2 class="text-title font-medium">{title}</h2>
+					<span class="flex min-w-0 items-center gap-3">{aside}</span>
+					<span class="flex min-w-0 items-center gap-3 group-open/section:hidden">
+						{summary}
+					</span>
+				</summary>
+				<div class={flush === true ? '' : 'p-4'}>{children}</div>
+			</details>
 			{detached}
-			<div class={flush === true ? '' : 'p-4'}>{children}</div>
-		</details>
+		</>
 	);
 }
 

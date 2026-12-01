@@ -64,7 +64,7 @@ export function RunCell({ run }: { run: RunRecord }) {
 }
 
 export function Cell({ fill, title }: { fill: string; title?: string }) {
-	return <span class={`block size-3 rounded-[3px] ${fill}`} title={title} />;
+	return <span class={`block size-3 rounded-xs ${fill}`} title={title} />;
 }
 
 /** What an earlier invocation already did of an attempt. */

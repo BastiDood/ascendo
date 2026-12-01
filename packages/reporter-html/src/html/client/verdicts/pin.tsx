@@ -1,12 +1,10 @@
-import { shortReportId, type PinChange, type PinComparison, type RoleVerdict } from '@ascendo/core';
+import { shortReportId, type PinChange, type PinComparison } from '@ascendo/core';
 import type { JsonValue } from 'type-fest';
 
 import { Island } from '#html/client/island.tsx';
 import { Pill } from '#html/client/ui/pill.tsx';
+import { PopoverButton, PopoverPanel } from '#html/client/ui/popover.tsx';
 import { Value } from '#html/client/ui/value.tsx';
-
-import type { Domain } from './domain.ts';
-import { FacetedVerdictTable, VerdictBadges, type ArmVerdict, type RoleFacet } from './index.tsx';
 
 /** The pinned report and when it started. */
 export function PinIdentity({ pin }: { pin: PinComparison }) {
@@ -20,71 +18,48 @@ export function PinIdentity({ pin }: { pin: PinComparison }) {
 	);
 }
 
-/** What the folded pin section summarizes: its verdicts, and how many inputs changed. */
-export function PinSummary({ pin }: { pin: PinComparison }) {
-	const { length: changes } = pin.changes;
-	return (
-		<>
-			<VerdictBadges verdicts={pin.plugin} />
-			{changes === 0 ? null : (
-				<span class="text-muted-foreground">
-					{changes} {changes === 1 ? 'Changed Input' : 'Changed Inputs'}
-				</span>
-			)}
-		</>
+const CHANGES = 'pin-changes';
+
+/** How many inputs and cases changed since the pin; it opens the panel that lists them. */
+export function PinChangesButton({ pin }: { pin: PinComparison }) {
+	const count = pin.changes.length + pin.changed.length;
+	return count === 0 ? null : (
+		<PopoverButton
+			id={CHANGES}
+			label="Open what changed since the pin."
+			class="flex h-6 items-center gap-1.5 rounded-md border px-2 text-xs hover:bg-muted"
+			trigger={
+				<>
+					{count} {count === 1 ? 'Change' : 'Changes'}
+					<span class="icon-[lucide--chevron-down] text-muted-foreground" />
+				</>
+			}
+		/>
 	);
 }
 
-interface PinComparisonTableProps {
-	readonly pin: PinComparison;
-	/** The control arm against the pinned control arm; empty without a control. */
-	readonly control: readonly RoleVerdict[];
-	readonly domain: Domain;
-	/** Whether the table carries the key of the marks, as the first table of the page does. */
-	readonly keyed: boolean;
-}
-
-/** What changed since the pin, then each role against the pin: the control first, then the treatment. */
-export function PinComparisonTable({ pin, control, domain, keyed }: PinComparisonTableProps) {
-	const facets = pin.plugin.map(
-		treatment =>
-			({
-				role: treatment.role,
-				arms: [
-					...control
-						.filter(({ role }) => role === treatment.role)
-						.map(verdict => ({ arm: 'baseline', verdict }) satisfies ArmVerdict),
-					{ arm: 'plugin', verdict: treatment } satisfies ArmVerdict,
-				],
-			}) satisfies RoleFacet,
-	);
-	return (
-		<>
-			{pin.changes.length + pin.changed.length === 0 ? null : (
-				<div class="mb-3 flex flex-wrap items-center gap-2 text-xs">
-					<span class="mr-1 text-muted-foreground">Changes</span>
-					{pin.changes.map(change => (
-						<ChangeChip change={change} />
-					))}
-					{pin.changed.map(id => (
-						<Pill
-							kind="Excluded"
-							tone="caution"
-							title="The pin does not hold this case or its definition changed. No verdict counts it."
-						>
-							<span class="font-mono font-semibold">{id}</span>
-						</Pill>
-					))}
-				</div>
-			)}
-			<FacetedVerdictTable
-				idPrefix="pin"
-				facets={facets}
-				domain={domain}
-				means="Pinned → Current"
-				keyed={keyed}
-			/>
-		</>
+/**
+ * The panel of what changed since the pin: each input with its pinned and its current value, then
+ * each case that no verdict counts. It sits outside the summary line of its section.
+ */
+export function PinChangesPanel({ pin }: { pin: PinComparison }) {
+	return pin.changes.length + pin.changed.length === 0 ? null : (
+		<PopoverPanel id={CHANGES}>
+			<div class="flex max-w-xl flex-wrap items-center gap-2 text-xs">
+				{pin.changes.map(change => (
+					<ChangeChip change={change} />
+				))}
+				{pin.changed.map(id => (
+					<Pill
+						kind="Excluded"
+						tone="caution"
+						title="The pin does not hold this case or its definition changed. No verdict counts it."
+					>
+						<span class="font-mono font-semibold">{id}</span>
+					</Pill>
+				))}
+			</div>
+		</PopoverPanel>
 	);
 }
 

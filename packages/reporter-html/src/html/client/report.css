@@ -23,11 +23,9 @@
 	--score-low: #f7b0b0;
 	--score-fail: #e85050;
 	--gain: #087a36;
-	--loss: #b42323;
-	--caution: #92400e;
+	--loss: #be123c;
+	--caution: #a16207;
 	--info: #075985;
-	--caution-fill: #d97706;
-	--info-fill: #0284c7;
 	--series-1: #2a78d6;
 	--series-2: #eb6834;
 	--series-3: #1baf7a;
@@ -52,11 +50,9 @@
 		--score-low: #f5a3a3;
 		--score-fail: #c93030;
 		--gain: #4cc777;
-		--loss: #f5a3a3;
+		--loss: #f87171;
 		--caution: #fcd34d;
 		--info: #7dd3fc;
-		--caution-fill: #f59e0b;
-		--info-fill: #0ea5e9;
 		--series-1: #3987e5;
 		--series-2: #d95926;
 		--series-3: #199e70;
@@ -65,6 +61,7 @@
 }
 
 @theme inline {
+	--text-title: 0.9375rem;
 	--color-background: var(--background);
 	--color-foreground: var(--foreground);
 	--color-card: var(--card);
@@ -84,8 +81,6 @@
 	--color-loss: var(--loss);
 	--color-caution: var(--caution);
 	--color-info: var(--info);
-	--color-caution-fill: var(--caution-fill);
-	--color-info-fill: var(--info-fill);
 	--color-series-1: var(--series-1);
 	--color-series-2: var(--series-2);
 	--color-series-3: var(--series-3);
@@ -94,7 +89,7 @@
 
 /* The classes that many elements share, so that each element names one class instead of its parts. */
 @utility badge {
-	@apply inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs leading-none font-medium whitespace-nowrap;
+	@apply inline-flex items-center gap-1 rounded-sm border px-1.5 py-0.5 text-xs leading-none font-medium whitespace-nowrap;
 }
 
 @utility tone-neutral {
@@ -132,9 +127,14 @@
 	position-try-fallbacks: flip-block, flip-inline;
 }
 
-/* Below the trigger across the whole viewport, as a wide table needs. */
+/*
+ * Below the trigger across the whole width of the page inside its margins. A popover is as wide as its
+ * content by default, and a spanning area centers it on its anchor, so the panel stretches instead.
+ */
 @utility popover-wide {
 	inset: auto 0;
+	width: auto;
+	justify-self: stretch;
 	position-area: bottom span-all;
 	position-try-fallbacks: flip-block;
 }

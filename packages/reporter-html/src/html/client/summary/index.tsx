@@ -72,7 +72,7 @@ export function SummaryStrip({ report }: { report: Report }) {
 									{priced ? 'Cost' : 'Usage'}
 								</span>
 								{priced ? (
-									<span class="text-[15px] font-semibold tracking-tight">
+									<span class="text-title font-semibold tracking-tight">
 										{formatDollars(
 											prices.reduce((total, price) => total + price, 0),
 										)}
@@ -110,7 +110,7 @@ function Figure({
 	return (
 		<div class="flex h-12 items-center gap-2.5 px-3 text-sm leading-none">
 			<span class="text-muted-foreground">{label}</span>
-			<span class="text-[15px] font-semibold tracking-tight">{value}</span>
+			<span class="text-title font-semibold tracking-tight">{value}</span>
 			<span class="ml-auto flex items-center gap-2">{children}</span>
 		</div>
 	);

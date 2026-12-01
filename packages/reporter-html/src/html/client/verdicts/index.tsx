@@ -1,169 +1,147 @@
-import type { Role, RoleVerdict, RunRecord } from '@ascendo/core';
-import type { JSX } from '@solidjs/web';
+import type { Report, RoleVerdict } from '@ascendo/core';
 
 import { Shift } from '#html/client/ui/charts.tsx';
-import { FACET_ROW, FacetCell } from '#html/client/ui/facet.tsx';
-import { armLabel, formatChange, roleTitle, TONE, VERDICT_TONE } from '#html/client/ui/format.ts';
+import {
+	armLabel,
+	COMPARED,
+	formatChange,
+	roleTitle,
+	TONE,
+	VERDICT_TONE,
+} from '#html/client/ui/format.ts';
+import { Pill } from '#html/client/ui/pill.tsx';
 import { Popover } from '#html/client/ui/popover.tsx';
 
 import { domainOf, type Domain } from './domain.ts';
 import { IntervalAxis, IntervalKey, IntervalPlot } from './plot.tsx';
 
-/** The verdict of one arm of a role. */
-export interface ArmVerdict {
-	readonly arm: RunRecord['arm'];
-	readonly verdict: RoleVerdict;
-}
-
-/** The verdicts of a role, one for each arm, in the order of their rows. */
-export interface RoleFacet {
-	readonly role: Role;
-	readonly arms: readonly ArmVerdict[];
-}
-
-interface TableProps {
-	/** Makes the IDs of the popovers of the table unique on the page. */
-	readonly idPrefix: string;
-	readonly domain: Domain;
-	/** What the means compare, such as `Control → Treatment`. */
-	readonly means: string;
-	/** Whether the key of the marks sits under the table; only the first table of the page carries it. */
-	readonly keyed: boolean;
-}
-
-interface VerdictTableProps extends TableProps {
+/** One comparison: what it compares, and a verdict for each role, from the targets to the canaries. */
+interface ComparisonGroup {
+	/** Unique on the page, so that the popovers of its verdicts have unique IDs. */
+	readonly key: string;
+	/** The question that the comparison answers. */
+	readonly title: string;
+	/** Where the comparison happens: within this run, or in one arm across the pin. */
+	readonly scope: string;
+	/** The baseline, then what it compares with the baseline. */
+	readonly compares: string;
 	readonly verdicts: readonly RoleVerdict[];
 }
 
-interface FacetedVerdictTableProps extends TableProps {
-	readonly facets: readonly RoleFacet[];
+/**
+ * Every comparison of the report that has a verdict, the baseline first in each. Within this run, the
+ * control against the treatment shows what the plugin adds. Against the pin, the control shows what
+ * changed without the plugin, and the treatment what changed with it, which decides the exit code.
+ */
+export function groupsOf(report: Report) {
+	const { pin } = report;
+	const full = report.mode === 'full' ? report : null;
+	const groups: ComparisonGroup[] = [
+		{
+			key: 'control',
+			title: 'Plugin Effect',
+			scope: 'This Run',
+			compares: COMPARED,
+			verdicts: full?.verdicts ?? [],
+		},
+		{
+			key: 'pin-control',
+			title: 'Drift without the Plugin',
+			scope: armLabel('baseline'),
+			compares: 'Pinned → Current',
+			verdicts: full?.pin?.baseline ?? [],
+		},
+		{
+			key: 'pin-treatment',
+			title: 'Change with the Plugin',
+			scope: armLabel('plugin'),
+			compares: 'Pinned → Current',
+			verdicts: pin?.plugin ?? [],
+		},
+	];
+	// Each list of verdicts already runs from the targets to the canaries.
+	return groups.filter(({ verdicts }) => verdicts.length > 0);
 }
 
-/** The axis that every verdict table of the page shares, from every bound and every floor. */
-export function verdictDomain(verdicts: readonly RoleVerdict[]) {
-	return domainOf(
-		verdicts.flatMap(({ interval, margin }) =>
-			typeof interval === 'undefined' ? [-margin] : [-margin, interval.lower, interval.upper],
-		),
-	);
-}
-
-/** One line for each role: the means, the interval of the change against its floor, and the verdict. */
-export function VerdictTable({ idPrefix, domain, means, keyed, verdicts }: VerdictTableProps) {
+/**
+ * Each comparison under a header of its own, then one line for each role, all on one shared axis. The
+ * header carries the comparison, so that a line only names its role.
+ */
+export function VerdictTable({ groups }: { groups: readonly ComparisonGroup[] }) {
+	const domain = domainOfGroups(groups);
 	return (
-		<VerdictFrame
-			domain={domain}
-			means={means}
-			keyed={keyed}
-			leading={<th class={HEAD}>Role</th>}
-		>
-			<tbody class="divide-y divide-border">
-				{verdicts.map(verdict => (
-					<tr class="h-9">
-						<td class="pr-5 font-medium">{roleTitle(verdict.role)}</td>
-						<VerdictCells
-							id={`${idPrefix}-${verdict.role}`}
-							title={roleTitle(verdict.role)}
-							verdict={verdict}
-							domain={domain}
-						/>
-					</tr>
-				))}
-			</tbody>
-		</VerdictFrame>
-	);
-}
-
-/** One line for each arm of each role, faceted by the role. */
-export function FacetedVerdictTable({
-	idPrefix,
-	domain,
-	means,
-	keyed,
-	facets,
-}: FacetedVerdictTableProps) {
-	return (
-		<VerdictFrame
-			domain={domain}
-			means={means}
-			keyed={keyed}
-			leading={
-				<>
-					<th class={HEAD}>Role</th>
-					<th class={HEAD}>Arm</th>
-				</>
-			}
-		>
-			{facets.map(({ role, arms }) => (
-				<tbody>
-					{arms.map(({ arm, verdict }, index) => (
-						<tr class={`h-9 ${FACET_ROW}`}>
-							{index === 0 ? (
-								<FacetCell span={arms.length}>{roleTitle(role)}</FacetCell>
-							) : null}
-							<td class="pr-5 font-medium">{armLabel(arm)}</td>
-							<VerdictCells
-								id={`${idPrefix}-${arm}-${role}`}
-								title={`${armLabel(arm)} ${roleTitle(role)}`}
-								verdict={verdict}
-								domain={domain}
-							/>
-						</tr>
-					))}
-				</tbody>
-			))}
-		</VerdictFrame>
-	);
-}
-
-const HEAD = 'pr-5 pb-2 font-medium';
-
-interface FrameProps {
-	readonly domain: Domain;
-	readonly means: string;
-	readonly keyed: boolean;
-	/** The header cells of the columns that name a row. */
-	readonly leading: JSX.Element;
-	readonly children: JSX.Element;
-}
-
-/** The table around the lines: its key, its header, and its axis. */
-function VerdictFrame({ domain, means, keyed, leading, children }: FrameProps) {
-	return (
-		<table class="w-full text-sm whitespace-nowrap">
-			{keyed ? (
+		<div class="overflow-x-auto">
+			<table class="w-full text-sm whitespace-nowrap [&_tr>*:first-child]:pl-3 [&_tr>*:last-child]:pr-3">
 				<caption class="caption-bottom pt-3">
 					<IntervalKey />
 				</caption>
-			) : null}
-			<thead class="text-left text-xs text-muted-foreground">
-				<tr class="h-9 align-bottom">
-					{leading}
-					<th
-						class={`${HEAD} text-right`}
-						title="The verdict counts these cases out of every case of the role."
-					>
-						Cases
-					</th>
-					<th class={HEAD}>{means}</th>
-					<th class="w-full px-10 pb-2 font-normal">
-						<IntervalAxis domain={domain} />
-					</th>
-					<th class="pb-2 font-medium">Verdict</th>
-				</tr>
-			</thead>
-			{children}
-		</table>
+				<thead class="text-left text-xs text-muted-foreground">
+					<tr class="h-9 align-bottom">
+						<th class={HEAD}>Role</th>
+						<th
+							class={`${HEAD} text-right`}
+							title="The verdict counts these cases out of every case of the role."
+						>
+							Cases
+						</th>
+						<th class={HEAD}>Mean Score</th>
+						<th class="w-full px-10 pb-2 font-normal">
+							<span class="flex flex-col gap-1">
+								<span class="text-center font-medium">Change in Mean Score</span>
+								<IntervalAxis domain={domain} />
+							</span>
+						</th>
+						<th class="pb-2 font-medium">Verdict</th>
+					</tr>
+				</thead>
+				{groups.map(({ key, title, scope, compares, verdicts }) => (
+					<tbody>
+						<tr class="h-9 border-y bg-muted/40">
+							<th
+								scope="rowgroup"
+								aria-label={`${title}. ${scope}: ${compares}.`}
+								colspan={5}
+								class="text-left text-xs font-normal text-muted-foreground"
+							>
+								<span class="flex items-center gap-3">
+									<span class="text-sm font-semibold text-foreground">
+										{title}
+									</span>
+									<Pill kind={scope} tone="neutral">
+										<span class="font-medium text-foreground">{compares}</span>
+									</Pill>
+								</span>
+							</th>
+						</tr>
+						{verdicts.map(verdict => (
+							<tr class="h-9 border-b border-border/50 last:border-0">
+								<td class="pr-5 font-medium">{roleTitle(verdict.role)}</td>
+								<VerdictCells
+									id={`${key}-${verdict.role}`}
+									title={`${roleTitle(verdict.role)}, ${title}`}
+									verdict={verdict}
+									domain={domain}
+								/>
+							</tr>
+						))}
+					</tbody>
+				))}
+			</table>
+		</div>
 	);
 }
 
-interface CellsProps {
-	/** Unique on the page. */
-	readonly id: string;
-	/** What the line compares, such as `Control Targets`. */
-	readonly title: string;
-	readonly verdict: RoleVerdict;
-	readonly domain: Domain;
+/** The axis of the table, from every bound and every floor of its verdicts. */
+function domainOfGroups(groups: readonly ComparisonGroup[]) {
+	return domainOf(
+		groups.flatMap(({ verdicts }) =>
+			verdicts.flatMap(({ interval, margin }) =>
+				typeof interval === 'undefined'
+					? [-margin]
+					: [-margin, interval.lower, interval.upper],
+			),
+		),
+	);
 }
 
 /** The cells of a line after the ones that name it. */
@@ -248,6 +226,17 @@ function testText(test: RoleVerdict['test']) {
 		case 'non-regression':
 			return `The current run holds when the whole interval lies above the floor. It improves on the pin when the whole interval lies above ${formatChange(0)}.`;
 	}
+}
+
+const HEAD = 'pr-5 pb-2 font-medium';
+
+interface CellsProps {
+	/** Unique on the page. */
+	readonly id: string;
+	/** What the line compares, such as `Control Targets`. */
+	readonly title: string;
+	readonly verdict: RoleVerdict;
+	readonly domain: Domain;
 }
 
 /** A badge for each verdict, as the summary lines show them: the role, then the verdict. */

@@ -18,7 +18,7 @@ export function Pill({ kind, tone, title, children }: PillProps) {
 	const { pill, kind: shade } = PILL_TONE[tone];
 	return (
 		<span
-			class={`inline-flex h-7 items-stretch overflow-hidden rounded-md border whitespace-nowrap ${pill}`}
+			class={`inline-flex h-6 items-stretch overflow-hidden rounded-md border whitespace-nowrap ${pill}`}
 			title={title}
 		>
 			<span class={`flex items-center border-r px-2 ${shade}`}>{kind}</span>

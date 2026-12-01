@@ -79,11 +79,11 @@ export function IntervalKey() {
 		<span class="flex items-center gap-4 text-xs text-muted-foreground">
 			<span class="flex items-center gap-1.5">
 				<span class={DOT.reference} />
-				Control or Pinned
+				Baseline
 			</span>
 			<span class="flex items-center gap-1.5">
 				<span class={DOT.subject} />
-				Treatment or Current
+				Compared
 			</span>
 			<span class="flex items-center gap-1.5">
 				<span class="size-2.5 rounded-full bg-muted-foreground" />

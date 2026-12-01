@@ -1,4 +1,4 @@
-import { formatChange, formatRate } from './format.ts';
+import { formatChange, formatRate, TONE } from './format.ts';
 
 interface ShiftProps {
 	/** The reference: the control, or the pin; absent without one. */
@@ -21,8 +21,8 @@ export const DOT = {
  */
 export function Shift({ from, to, change }: ShiftProps) {
 	return typeof to === 'undefined' ? null : (
-		<div class="flex items-center gap-3">
-			<div class="relative h-3 w-28 shrink-0">
+		<div class="flex items-baseline gap-3">
+			<div class="relative h-3 w-28 shrink-0 self-center">
 				<div class="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-border" />
 				{typeof from === 'undefined' ? null : <Segment from={from} to={to} />}
 				{typeof from === 'undefined' ? null : (
@@ -47,14 +47,24 @@ export function Shift({ from, to, change }: ShiftProps) {
 	);
 }
 
-/** A difference of two rates, green for a gain, red for a loss, and muted for none. */
+/** A difference of two rates as a badge: green for a gain, red for a loss, and neutral for none. */
 export function Change({ delta }: { delta: number }) {
-	return <span class={toneOf(delta)}>{formatChange(delta)}</span>;
+	return <span class={changeBadge(delta)}>{formatChange(delta)}</span>;
 }
 
-function toneOf(delta: number) {
-	if (delta > 0) return 'text-gain';
-	return delta < 0 ? 'text-loss' : 'text-muted-foreground';
+/**
+ * The badge of a change by whether it is better: green, red, or neutral for none. Pass the change so
+ * that a positive value is better, such as the negated change of a cost.
+ */
+export function changeBadge(better: number) {
+	if (better > 0) return TONE.positive;
+	return better < 0 ? TONE.negative : TONE.neutral;
+}
+
+/** The color of the text of a change by whether it is better, as `changeBadge` takes it. */
+export function changeText(better: number) {
+	if (better > 0) return 'text-gain';
+	return better < 0 ? 'text-loss' : 'text-muted-foreground';
 }
 
 /** The segment between the two dots of a shift, colored by its direction. */
