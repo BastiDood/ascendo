@@ -41,8 +41,6 @@ trustPolicy: no-downgrade
 permissions:
   '@solidjs/web':
     skills: false
-  '@tanstack/charts':
-    skills: false
   drizzle-kit:
     build: false
     skills: false
