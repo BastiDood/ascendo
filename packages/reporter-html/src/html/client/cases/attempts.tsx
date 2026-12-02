@@ -147,7 +147,7 @@ function FinishedCells({ attempt, run, graders, expected }: FinishedCellsProps) 
 			</td>
 			<td
 				class="pr-5 text-right"
-				title={changes.map(({ status, path }) => `${status} ${path}`).join('\n')}
+				title={changes.map(({ status, path }) => `${status} \`${path}\``).join('\n')}
 			>
 				{changes.length}
 			</td>
@@ -287,7 +287,10 @@ function TriggerBadges({ run, expected }: { run: FinishedRun; expected: readonly
 	return (
 		<span class="flex gap-2">
 			{badges.map(({ trigger, state }) => (
-				<TriggerBadge state={state} title={`${triggerName(trigger)} ${outcomeText(state)}`}>
+				<TriggerBadge
+					state={state}
+					title={`\`${triggerName(trigger)}\` ${outcomeText(state)}`}
+				>
 					{trigger.name}
 				</TriggerBadge>
 			))}

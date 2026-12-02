@@ -18,7 +18,15 @@ import { PopoverButton, PopoverPanel } from '#html/client/ui/popover.tsx';
 import { Attempts } from './attempts.tsx';
 import { formatDollarChange, meanCostOf } from './cost.ts';
 import { CACHED, Cell, CELL, FLAG, FlagIcon, RunCell, TriggerBadge } from './marks.tsx';
-import { AllPassPreview, curvesOf, kAxisOf, RoleReliability, type Curves } from './reliability.tsx';
+import {
+	AllPassPreview,
+	curvesOf,
+	kAxisOf,
+	RoleReliability,
+	shortfallOf,
+	type Curves,
+	type Shortfall,
+} from './reliability.tsx';
 import { rowsOf, type CaseRow } from './runs.ts';
 import { ShiftPlot, shiftsOf } from './shift.tsx';
 
@@ -36,13 +44,14 @@ export function CaseList({ report, compared }: { report: Report; compared: boole
 	// Graders belong to their case, so the list gives them one cell rather than a column each.
 	const template = 'repeat(7, max-content) minmax(max-content, 1fr)';
 	const curves = curvesOf(report);
-	const k = kAxisOf(curves);
 	return (
 		<div class="@container overflow-x-auto text-sm">
 			<div class="grid min-w-max gap-x-6" style={{ 'grid-template-columns': template }}>
 				{ROLES.map(role => {
 					const members = byRole.get(role) ?? [];
 					const roleCurves = curves.get(role) ?? [];
+					const k = kAxisOf(roleCurves);
+					const shortfall = shortfallOf(report, role, roleCurves);
 					const shifts = shiftsOf(members);
 					return members.length === 0 ? null : (
 						<details
@@ -69,6 +78,7 @@ export function CaseList({ report, compared }: { report: Report; compared: boole
 								<RolePanel
 									curves={k === null ? [] : roleCurves}
 									k={k}
+									shortfall={shortfall}
 									shifts={shifts}
 								/>
 							)}
@@ -211,13 +221,15 @@ function ColumnHeader({ compared }: { compared: boolean }) {
 interface RolePanelProps {
 	/** The curves of the conditions of the role; empty without two attempts in every case. */
 	readonly curves: readonly Curves[];
-	/** The axis of k that every role shares; null when no role has curves. */
+	/** The axis of k of the role; null without curves. */
 	readonly k: ReturnType<typeof kAxisOf>;
+	/** The errored runs that end the curves before the planned runs; absent when nothing ends them early. */
+	readonly shortfall: Shortfall | undefined;
 	readonly shifts: ReturnType<typeof shiftsOf>;
 }
 
 /** What a role shows before its cases: how reliably it passes, and how each case shifted. */
-function RolePanel({ curves, k, shifts }: RolePanelProps) {
+function RolePanel({ curves, k, shortfall, shifts }: RolePanelProps) {
 	return (
 		<div class="col-span-full border-b">
 			{/* The list scrolls sideways, so the panel takes the width of the scroll container, which a container query gives, and stays in view. */}
@@ -225,6 +237,9 @@ function RolePanel({ curves, k, shifts }: RolePanelProps) {
 				{curves.length > 1 ? (
 					<span class="flex items-center gap-3 text-xs text-muted-foreground">
 						<ConditionKey />
+						{typeof shortfall === 'undefined' ? null : (
+							<ErroredKey shortfall={shortfall} />
+						)}
 					</span>
 				) : null}
 				{/* Each panel takes between 18 and 26 rem, as many fit in a row as the width allows, and every row centers, a wrapped one too. */}
@@ -252,6 +267,19 @@ function ConditionKey() {
 				{conditionLabel('plugin')}
 			</span>
 		</>
+	);
+}
+
+/** The errored runs that end the reliability curves of a role before its planned runs. */
+function ErroredKey({ shortfall: { errored, depth, planned } }: { shortfall: Shortfall }) {
+	return (
+		<span
+			class="flex items-center gap-1.5"
+			title={`${errored === 1 ? 'A run' : `${errored} runs`} errored, so \`pass^k\` ends at \`k = ${depth}\` of ${planned} planned runs. The next \`asc run full\` runs them again.`}
+		>
+			<span class={`${OUTCOME.errored.icon} ${OUTCOME.errored.text}`} />
+			{errored} {errored === 1 ? 'Error' : 'Errors'}
+		</span>
 	);
 }
 
@@ -291,7 +319,7 @@ function TriggerCounts({ triggers, total }: { triggers: CaseSummary['triggers'];
 			{badges.map(({ trigger, state, after }) => (
 				<TriggerBadge
 					state={state}
-					title={`${triggerName(trigger)} fired in ${trigger.fired} of ${total} runs${after}`}
+					title={`\`${triggerName(trigger)}\` fired in ${trigger.fired} of ${total} runs${after}`}
 				>
 					{trigger.name}
 					<span class="font-normal">
@@ -334,8 +362,8 @@ function GraderMean({ id, baseline, plugin }: GraderMeanProps) {
 			class="flex items-center gap-1.5"
 			title={
 				typeof baseline === 'undefined'
-					? `The grader ${id} scores the plugin ${formatRate(plugin)}.`
-					: `The grader ${id} scores the baseline ${formatRate(baseline)} and the plugin ${formatRate(plugin)}.`
+					? `The grader \`${id}\` scores the plugin ${formatRate(plugin)}.`
+					: `The grader \`${id}\` scores the baseline ${formatRate(baseline)} and the plugin ${formatRate(plugin)}.`
 			}
 		>
 			<span class={`size-2.5 shrink-0 rounded-full ${scoreFill(plugin)}`} />

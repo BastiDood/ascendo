@@ -1,7 +1,6 @@
 import type { Report, Role, RunRecord } from '@ascendo/core';
 import type { JSX } from '@solidjs/web';
-import { max, min, range, tickStep } from 'd3-array';
-import { scaleLinear } from 'd3-scale';
+import { max, min, range } from 'd3-array';
 
 import { axisOf, type Axis } from '#html/client/ui/axis.ts';
 import { DOT } from '#html/client/ui/charts.tsx';
@@ -38,21 +37,49 @@ export function curvesOf({ roles }: Report) {
 	);
 }
 
-/** The axis of k that the panels of every role share, so that the roles compare at a glance. */
-export function kAxisOf(curves: ReadonlyMap<Role, readonly Curves[]>) {
-	const depth = max([...curves.values()].flat(), ({ any }) => any.length) ?? 0;
+/** The axis of k of one role, which both of its conditions share. */
+export function kAxisOf(curves: readonly Curves[]) {
+	const depth = max(curves, ({ any }) => any.length) ?? 0;
 	return depth < 2 ? null : kAxis(depth);
 }
 
+/** Why the curves of a role end before the runs that its waves planned: runs that errored. */
+export interface Shortfall {
+	readonly errored: number;
+	/** The deepest k of pass^k that every condition of the role reaches. */
+	readonly depth: number;
+	readonly planned: number;
+}
+
 /**
- * The axis of k: whole numbers from 1, about four of them, through the first one at or past the
- * depth, so that the ticks run evenly from one end of the axis to the other.
+ * The errored runs of a role whose curves end before its planned runs; absent when they reach them,
+ * in `lite`, which plans no waves, and when no run errored, since a stop explains itself.
+ */
+export function shortfallOf(report: Report, role: Role, curves: readonly Curves[]) {
+	if (report.mode === 'lite') return;
+
+	const verdict = report.verdicts.find(({ role: verdictRole }) => verdictRole === role);
+	const planned = verdict?.waves?.runs;
+	const depth = min(curves, ({ every }) => every.length);
+	if (typeof planned === 'undefined' || typeof depth === 'undefined' || depth >= planned) return;
+
+	const members = new Set(
+		report.cases.flatMap(({ id, role: caseRole }) => (caseRole === role ? [id] : [])),
+	);
+	const { length: errored } = report.runs.filter(
+		run => run.status === 'errored' && members.has(run.case),
+	);
+	if (errored === 0) return;
+
+	return { errored, depth, planned } satisfies Shortfall;
+}
+
+/**
+ * The axis of k. Up to a depth of 11, every k from 1 to the depth gets a tick, since k only takes
+ * whole values. A deeper axis widens to about five round steps, such as 0 to 30 by 5.
  */
 function kAxis(depth: number) {
-	const step = Math.max(1, Math.round(tickStep(1, depth, 4)));
-	const ticks = range(1, depth + step, step);
-	const scale = scaleLinear([1, 1 + (ticks.length - 1) * step], [0, 100]);
-	return { scale, ticks, format: String } satisfies Axis;
+	return axisOf({ min: 1, max: depth, count: depth <= 11 ? depth - 1 : 5, format: String });
 }
 
 /** The pass@k and the pass^k of the conditions of one role, one panel each, on the shared axis of k. */
