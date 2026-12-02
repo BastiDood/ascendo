@@ -122,9 +122,7 @@ function fullRoleSections(
 	paint: Paint,
 ) {
 	return verdicts.map(verdict => {
-		const members = cases
-			.filter(({ role }) => role === verdict.role)
-			.toSorted(({ difference: a }, { difference: b }) => compareDifferences(a, b));
+		const members = cases.filter(({ role }) => role === verdict.role);
 		return comparedRoleLines(
 			verdict,
 			wavesText(verdict, sizing, power),
@@ -164,12 +162,6 @@ function reasonParts(reason: SizingReason) {
 		case 'needs-cases':
 			return ['needs-cases', 'add cases'];
 	}
-}
-
-/** The case that the plugin helps least comes first; a case without a difference comes before it. */
-function compareDifferences(a: number | undefined, b: number | undefined) {
-	if (typeof a === 'undefined') return typeof b === 'undefined' ? 0 : -1;
-	return typeof b === 'undefined' ? 1 : a - b;
 }
 
 /** The baseline and plugin columns of both tables line up. */

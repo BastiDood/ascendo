@@ -32,8 +32,29 @@ export class MissingPromptError extends AscendoError {
 	}
 }
 
+/** A directory is a case or a group of cases, never both. */
+export class NestedCaseError extends AscendoError {
+	override readonly name = 'NestedCaseError';
+	readonly case: string;
+	readonly outer: string;
+
+	constructor(evalCase: string, outer: string) {
+		super(`Case ${evalCase} is inside case ${outer}. A case cannot contain another case.`);
+		this.case = evalCase;
+		this.outer = outer;
+	}
+}
+
+/** The ID of a case is its path below `+cases/`, up to the first `+` name. */
+const CASE_FILE = /^\+cases\/(?<id>.+?)\/(?<role>\+[^\/]+)(?:\/(?<name>[^\/]+))?$/v;
+
 export function groupCaseFiles(paths: readonly string[]) {
-	return groupEntries(paths).map(([id, files]) => toCase(id, files));
+	const cases = groupEntries(paths, CASE_FILE).map(([id, files]) => toCase(id, files));
+	for (const { id } of cases) {
+		const outer = cases.find(({ id: other }) => id.startsWith(`${other}/`));
+		if (typeof outer !== 'undefined') throw new NestedCaseError(id, outer.id);
+	}
+	return cases;
 }
 
 function toCase(id: string, files: readonly EntryFile[]) {

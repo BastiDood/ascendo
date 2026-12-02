@@ -50,11 +50,11 @@ import { resolveWorld, type ServerStart } from './worlds.ts';
 const SERVER_FILES = ['+servers/*/*.ts', '+servers/*/+schema.sql'];
 
 const CASE_FILES = [
-	'+cases/*/+prompt.md',
-	'+cases/*/+world.ts',
-	'+cases/*/+workspace',
-	'+cases/*/+graders/*.ts',
-	'+cases/*/+graders/*.md',
+	'+cases/**/+prompt.md',
+	'+cases/**/+world.ts',
+	'+cases/**/+workspace',
+	'+cases/**/+graders/*.ts',
+	'+cases/**/+graders/*.md',
 ];
 
 const CONVERSATION_FILES = [
@@ -62,6 +62,9 @@ const CONVERSATION_FILES = [
 	'+conversations/*/+world.ts',
 	'+conversations/*/+workspace',
 ];
+
+/** A workspace is data, so a file in it never belongs to the suite, whatever its name. */
+const WORKSPACE_FILES = '**/+workspace/**';
 
 /** A continued case starts from what its turn left, so a start of its own would be ignored. */
 export class CaseStartStateError extends AscendoError {
@@ -213,7 +216,9 @@ export type { FaultedTool, Insert, ServerStart } from './worlds.ts';
 export { turnKey } from './conversations.ts';
 
 async function globSuite(suite: string, patterns: readonly string[]) {
-	return await Array.fromAsync(glob(patterns, { cwd: suite }), path => toPosix(path));
+	return await Array.fromAsync(glob(patterns, { cwd: suite, exclude: [WORKSPACE_FILES] }), path =>
+		toPosix(path),
+	);
 }
 
 async function loadServer(suite: string, { id, schema, sql, tools }: ServerFiles) {

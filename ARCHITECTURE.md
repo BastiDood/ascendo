@@ -73,6 +73,7 @@ Only plain data crosses a package boundary: a tool server is its tool definition
 | Pooled       | The runs of one condition across the cases of a role, taken as one sample without regard to their case.                                                                    |
 | Mode         | `lite` runs the plugin condition once. `full` runs both conditions in two waves: a first wave of 3 runs sizes the second, so that each role has a verdict of enough power. |
 | Trigger      | A skill or an agent of the plugin that fired during a run.                                                                                                                 |
+| Group        | A directory of cases and other groups. It only names them.                                                                                                                 |
 | Suite        | All cases and conversations that one command runs.                                                                                                                         |
 
 ## File System Conventions
@@ -83,12 +84,16 @@ The file system defines the suite. The rules are:
 - The user creates every other name. Below a `+` directory, such a name is an ID in the context of its directory:
   - A server directory name is the server ID.
   - A tool file stem is the tool name.
-  - A case directory name is the case ID.
+  - The path of a case directory below `+cases/` is the case ID, such as `tracker/search/stale`.
   - A grader file stem is the grader ID.
   - A conversation directory name is the conversation ID.
   - A turn file stem is the turn ID.
-- A `_` prefix marks a private file or directory. Ascendo ignores it. Other files can import it.
-- The contents of `+workspace/` are data. Ascendo copies them and does not interpret them.
+- `+prompt.md` makes a directory below `+cases/` a case. Any directory between `+cases/` and a case is a group. Groups nest to any depth.
+  - A directory is a case or a group, never both. A case inside another case is a `NestedCaseError`.
+  - A group has no `+` file of its own, so its cases inherit nothing from it. A `+` file or directory of a case in a directory without `+prompt.md` is a `MissingPromptError`.
+  - Moving a case changes its ID. Its sessions then run again, and a pin leaves the case out as `changed`.
+- A `_` prefix marks a private file or directory. Ascendo ignores it. Other files can import it. A private group hides every case below it.
+- The contents of `+workspace/` are data. Ascendo copies them and does not interpret them. A `+prompt.md` in a workspace is therefore no case.
 - Ascendo never writes into the suite. Everything that it writes goes to `.ascendo/` (see [Results](#results)).
 
 ```text
@@ -105,13 +110,14 @@ evals/
 │       ├── +workspace/
 │       └── <turn>.md
 └── +cases/
-    └── <case>/
-        ├── +prompt.md
-        ├── +world.ts
-        ├── +workspace/
-        └── +graders/
-            ├── <grader>.ts
-            └── <grader>.md
+    └── <group>/
+        └── <case>/
+            ├── +prompt.md
+            ├── +world.ts
+            ├── +workspace/
+            └── +graders/
+                ├── <grader>.ts
+                └── <grader>.md
 ```
 
 Use one Node subpath import for the suite in `package.json`: `"#evals/*": "./evals/*"`. Ascendo uses it in generated types.
@@ -972,6 +978,7 @@ A reporter renders a `Report` and does nothing else. Each reporter is a package 
 
 - `@ascendo/reporter-ansi` gives the lines that `asc run` prints. The CLI depends on it.
 - Both reporters disclose how `full` sized each role: the runs per case, the reason that its waves stopped, and `detectable` at 80% power against the target. Both label each interval with the confidence of the report. The HTML page also lists the power in its settings, and for `full` the first wave, `maxRuns`, and the target.
+- Both reporters list the cases of a role by ID, so that the cases of a group stay together.
 - Both reporters call the reference of a pin comparison "Pin" or "Pinned". "Baseline" means only the condition without the plugins.
 - `@ascendo/reporter-html` is an optional peer of the CLI.
   - When the project installs it, `asc run` also writes a page of each JSON report to `local/html/harnesses/<harness>/`, with the same name and the extension `.html`.
@@ -1035,6 +1042,11 @@ The harnesses of the suite have their own errors:
 - `DuplicateHarnessError`: two harnesses of `+config.ts` share an ID.
 - `UnknownHarnessError`: `harness` in the front matter of a case names a harness that `+config.ts` does not list.
 - `InvalidOverridesError`: the section of a harness in a front matter does not pass the `overrides` schema of that harness. The message names the file, the harness, and each issue.
+
+The cases of the suite have their own errors:
+
+- `MissingPromptError`: a case has no `+prompt.md`.
+- `NestedCaseError`: a case is inside another case.
 
 The pin has two errors of its own:
 

@@ -107,6 +107,7 @@ interface ReportBase {
 
 export interface LiteReport extends ReportBase {
 	readonly mode: 'lite';
+	/** In code unit order of their IDs. */
 	readonly cases: readonly CaseSummary[];
 	/** The plugin condition of each role that has a case. */
 	readonly roles: readonly RoleSummary[];
@@ -116,6 +117,7 @@ export interface LiteReport extends ReportBase {
 
 export interface FullReport extends ReportBase {
 	readonly mode: 'full';
+	/** In code unit order of their IDs. */
 	readonly cases: readonly ComparedCaseSummary[];
 	/** Both conditions of each role that has a case. */
 	readonly roles: readonly ComparedRoleSummary[];

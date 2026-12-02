@@ -67,8 +67,11 @@ export class TurnCycleError extends AscendoError {
 	}
 }
 
+/** The ID of a conversation is one segment, because a turn reference is `<conversation>/<turn>`. */
+const CONVERSATION_FILE = /^\+conversations\/(?<id>[^\/]+)\/(?<role>[^\/]+)$/v;
+
 export function groupConversationFiles(paths: readonly string[]) {
-	return groupEntries(paths).map(([id, files]) => toConversation(id, files));
+	return groupEntries(paths, CONVERSATION_FILE).map(([id, files]) => toConversation(id, files));
 }
 
 function toConversation(id: string, files: readonly EntryFile[]) {
