@@ -876,7 +876,7 @@ A stop of any harness keeps its own exit code. An interrupt exits with 130 over 
 
 Ascendo writes results to `.ascendo/` in the current directory. It holds one directory for each lifecycle.
 
-Below each lifecycle, each harness has a directory of its own. Its `id` names the directory:
+Below each lifecycle, each harness has a directory of its own. Its `id` names the directory. `local/html/` holds these directories in `harnesses/`, beside the assets that every harness shares:
 
 ```mermaid
 flowchart TB
@@ -891,8 +891,8 @@ flowchart TB
     local["local: output of this machine, never committed"]
     types["types/servers.d.ts"]
     reports["reports/{harness}/{startedAt}-{mode}-{id}.json"]
-    pages["reports/{harness}/{startedAt}-{mode}-{id}.html: with @ascendo/reporter-html"]
-    assets["reports/assets: report-{hash}.js, report-{hash}.css"]
+    pages["html/harnesses/{harness}/{startedAt}-{mode}-{id}.html: with @ascendo/reporter-html"]
+    assets["html/assets: report-{hash}.js, report-{hash}.css"]
     logs["logs/{harness}"]
     turnLogs["turns/{session-key}/raw.jsonl"]
     sessionLogs["sessions/{session-key}/{attempt}: raw.jsonl, judges/{judgement-key}/{vote}.jsonl"]
@@ -959,11 +959,12 @@ A new file goes to `store/` only when a checkout on another machine can reuse it
   - A session that continues a recorded turn counts only what it spent itself. The recording is thus not counted twice.
   - The session details give the same own cost and tokens.
 - Every counted case counts equally in the aggregates of its role.
-- Each invocation adds a report. Ascendo never deletes one itself.
-- `clean(root)` from `@ascendo/core` deletes `<root>/.ascendo/local/reports/`.
-  - `clean` keeps the store. It is paid evidence.
+- Each invocation adds a report. Only `clean` deletes one.
+- `clean(root)` from `@ascendo/core` deletes `<root>/.ascendo/local/reports/` and `<root>/.ascendo/local/logs/`.
+  - `clean` keeps the store and the pins. They are paid evidence and the deliberate reference.
+  - `asc pin` reads the reports. After `clean`, it therefore needs another `full` invocation, which reuses the store.
   - Only `sync` owns the generated types. `clean` therefore keeps them.
-  - The CLI command is `asc clean`. It passes the current directory as the root.
+  - The CLI command is `asc clean`. It passes the current directory as the root. It also deletes the HTML pages in `<root>/.ascendo/local/html/`, which the CLI owns.
 
 ### Reporters
 
@@ -973,13 +974,13 @@ A reporter renders a `Report` and does nothing else. Each reporter is a package 
 - Both reporters disclose how `full` sized each role: the runs per case, the reason that its waves stopped, and `detectable` at 80% power against the target. Both label each interval with the confidence of the report. The HTML page also lists the power in its settings, and for `full` the first wave, `maxRuns`, and the target.
 - Both reporters call the reference of a pin comparison "Pin" or "Pinned". "Baseline" means only the condition without the plugins.
 - `@ascendo/reporter-html` is an optional peer of the CLI.
-  - When the project installs it, `asc run` also writes a page next to each JSON report, with the same name and the extension `.html`.
+  - When the project installs it, `asc run` also writes a page of each JSON report to `local/html/harnesses/<harness>/`, with the same name and the extension `.html`.
   - Without it, `asc run` writes no page. A missing module skips the pages too. Any other failure to load the reporter fails the invocation before the suite runs.
 
-The pages of one reporter version share one script and one stylesheet in `local/reports/assets/`:
+The pages of one reporter version share one script and one stylesheet in `local/html/assets/`:
 
 - Each name carries the hash of its contents, such as `report-{hash}.js`. A page of another version thus never loads them.
-- Each page links them relatively (`../assets/…`). The reports directory therefore stays portable as a whole. A single page without the directory does not.
+- Each page links them relatively (`../../assets/…`). `local/html/` therefore stays portable as a whole. A single page without the directory does not.
 - The script is a classic script, because a page that the browser opens from the file system cannot load a module script.
 - `buildAssets` builds both on each invocation. Rolldown bundles `html/client/index.tsx`, which imports `html/client/report.css`. A Rolldown plugin runs Tailwind on the stylesheet and emits it as an asset. The stylesheet takes its classes from `html/client/` alone (`source('.')`).
 - `html/client/` holds everything that the browser script bundles, and every component whose classes the stylesheet needs. `html/index.tsx` is the only module outside it: the server entry, which renders `client/page.tsx` into the document.

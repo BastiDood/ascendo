@@ -47,6 +47,7 @@ export type {
 } from '#contract/tool.ts';
 export type { Fault, Faults, ServerWorld, World } from '#contract/world.ts';
 
+export { localDirectory } from '#artifacts.ts';
 export { clean } from '#clean.ts';
 export { AscendoError, formatError } from '#errors.ts';
 export {

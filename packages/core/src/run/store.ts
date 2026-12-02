@@ -116,7 +116,7 @@ export class Store {
 
 	constructor(root: string, harness: string) {
 		this.#store = storeDirectory(root, harness);
-		this.#logs = logsDirectory(root, harness);
+		this.#logs = join(logsDirectory(root), harness);
 		this.#sessions = join(this.#store, 'sessions');
 		this.#turns = join(this.#store, 'turns');
 	}

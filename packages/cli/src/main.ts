@@ -17,7 +17,7 @@ import { progressLine, reportLines, type Paint } from '@ascendo/reporter-ansi';
 import { Command, Option } from 'commander';
 
 import { regressionOf } from './gate.ts';
-import { importHtmlReporter, writeHtmlReports } from './html.ts';
+import { cleanHtmlReports, importHtmlReporter, writeHtmlReports } from './html.ts';
 
 // The exit code of a process that SIGINT ends.
 const INTERRUPTED = 130;
@@ -75,10 +75,14 @@ asc.command('pin')
 	});
 
 asc.command('clean')
-	.description('Delete the reports in .ascendo/local/reports/.')
+	.description(
+		'Delete the reports, their HTML pages, and the raw session logs in .ascendo/local/. The store and the pins stay.',
+	)
 	.action(async () => {
-		const directory = await clean(cwd());
-		stdout.write(`Deleted ${directory}.\n`);
+		const root = cwd();
+		for (const directory of [...(await clean(root)), await cleanHtmlReports(root)]) {
+			stdout.write(`Deleted ${directory}.\n`);
+		}
 	});
 
 function modeCommand(mode: Mode, description: string) {
@@ -118,7 +122,7 @@ function modeCommand(mode: Mode, description: string) {
 				);
 			}
 			if (typeof html !== 'undefined') {
-				for (const { harness, page } of await writeHtmlReports(html, reports)) {
+				for (const { harness, page } of await writeHtmlReports(html, root, reports)) {
 					stdout.write(`HTML report of ${harness}: ${page}\n`);
 				}
 			}
