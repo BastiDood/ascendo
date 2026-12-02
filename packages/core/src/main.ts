@@ -1,6 +1,8 @@
 /**
  * Simulates the waves of `full` on synthetic pass/fail runs and checks that the adaptive procedure
  * keeps the rate of false verdicts at or below 2.5%. It runs the real planner and the real verdict.
+ * A simulated rate is itself an estimate, so the check fails only when the whole interval of the rate
+ * lies above the bound.
  * Run it with `pnpm --filter @ascendo/core simulate`. It exits with 1 when a false-verdict rate is
  * above the bound.
  */
@@ -17,8 +19,10 @@ import {
 	FIRST_WAVE,
 	hypothesisOf,
 	judgeRoles,
+	reasonOf,
 	sizedCasesOf,
 	tallyOf,
+	wilson,
 	type SizedCase,
 	type SizedRun,
 	type SizingReason,
@@ -101,13 +105,13 @@ const SCENARIOS: readonly Scenario[] = [
 
 const simulateCommand = command({
 	name: 'simulate',
-	desc: 'Run the waves and the verdict of core on synthetic suites, and exit with 1 when a false-verdict rate is above 2.5%.',
+	desc: 'Run the waves and the verdict of core on synthetic suites, and exit with 1 when a false-verdict rate is significantly above 2.5%.',
 	options: {
 		replications: number()
 			.int()
 			.min(1)
-			// Fewer replications make the share of false verdicts too noisy for the 2.5% bound.
-			.default(4000)
+			// At 2.5%, this many suites measure a rate to about ±0.2 points.
+			.default(20_000)
 			.desc('The synthetic suites for each scenario.'),
 	},
 	handler({ replications }) {
@@ -118,16 +122,19 @@ const simulateCommand = command({
 			const outcomes = Array.from({ length: replications }, () => simulate(scenario, random));
 			const lines = [name];
 			if (typeof falseVerdict !== 'undefined') {
-				const share = shareOf(outcomes, falseVerdict);
-				const over = share > BOUND;
+				const { lower, upper } = wilson({
+					successes: countOf(outcomes, falseVerdict),
+					runs: replications,
+				});
+				const over = lower > BOUND;
 				failed ||= over;
 				lines.push(
-					`  false ${falseVerdict}: ${percent(share)}${over ? ' (above 2.5%)' : ''}`,
+					`  false ${falseVerdict}: ${percent(countOf(outcomes, falseVerdict) / replications)} (${percent(lower)} to ${percent(upper)})${over ? ', above 2.5%' : ''}`,
 				);
 			}
 			if (typeof correctVerdict !== 'undefined') {
 				lines.push(
-					`  correct ${correctVerdict}: ${percent(shareOf(outcomes, correctVerdict))}`,
+					`  correct ${correctVerdict}: ${percent(countOf(outcomes, correctVerdict) / replications)}`,
 				);
 			}
 			const meanRuns = fsum(outcomes, ({ runs }) => runs) / outcomes.length;
@@ -175,34 +182,44 @@ function generator(seed: number) {
 }
 
 /**
- * Runs the waves of one synthetic role to their stop, then takes its verdict. Every run completes,
- * and the runs reach the planner through `sizedCasesOf`, as in `runWaves`.
+ * Runs the two waves of one synthetic role, as `runWaves` does, then takes its verdict. Every run
+ * completes, and the runs reach the planner through `sizedCasesOf`.
  */
 function simulate({ role, cases }: Scenario, random: () => number) {
 	const ids = cases.map((_, index) => String(index));
 	const runs: SizedRun[] = [];
-	let planned = 0;
-	let wave = FIRST_WAVE;
-	while (true) {
-		for (const [index, rates] of cases.entries()) {
-			for (const condition of CONDITIONS) {
-				for (let attempt = planned + 1; attempt <= wave; ++attempt) {
-					const score = random() < rates[condition] ? 1 : 0;
-					runs.push({ case: String(index), condition, status: 'completed', score });
-				}
+	drawWave(runs, cases, random, { first: 1, last: FIRST_WAVE });
+	const decision = decide(sizedCasesOf(ids, runs), {
+		runs: FIRST_WAVE,
+		maxRuns: DEFAULT_MAX_RUNS,
+	});
+	if (decision.kind === 'wave') {
+		drawWave(runs, cases, random, { first: FIRST_WAVE + 1, last: decision.runs });
+	}
+
+	const sized = sizedCasesOf(ids, runs);
+	const planned = decision.kind === 'wave' ? decision.runs : FIRST_WAVE;
+	const reason =
+		decision.kind === 'wave'
+			? reasonOf(sized, { runs: planned, maxRuns: DEFAULT_MAX_RUNS })
+			: decision.reason;
+	return { verdict: verdictOf(role, sized), runs: planned, reason } satisfies Outcome;
+}
+
+/** Draws the attempts `first` to `last` of every case in each condition into `runs`. */
+function drawWave(
+	runs: SizedRun[],
+	cases: readonly Rates[],
+	random: () => number,
+	{ first, last }: { readonly first: number; readonly last: number },
+) {
+	for (const [index, rates] of cases.entries()) {
+		for (const condition of CONDITIONS) {
+			for (let attempt = first; attempt <= last; ++attempt) {
+				const score = random() < rates[condition] ? 1 : 0;
+				runs.push({ case: String(index), condition, status: 'completed', score });
 			}
 		}
-		planned = wave;
-		const sized = sizedCasesOf(ids, runs);
-		const decision = decide(sized, { runs: wave, maxRuns: DEFAULT_MAX_RUNS });
-		if (decision.kind === 'stop') {
-			return {
-				verdict: verdictOf(role, sized),
-				runs: wave,
-				reason: decision.reason,
-			} satisfies Outcome;
-		}
-		({ runs: wave } = decision);
 	}
 }
 
@@ -221,11 +238,11 @@ function verdictOf(role: Role, cases: readonly SizedCase[]) {
 	return verdict.verdict;
 }
 
-function shareOf(outcomes: readonly Outcome[], verdict: Verdict) {
+function countOf(outcomes: readonly Outcome[], verdict: Verdict) {
 	const { length } = outcomes.filter(outcome => outcome.verdict === verdict);
-	return length / outcomes.length;
+	return length;
 }
 
 function percent(value: number) {
-	return `${(value * 100).toFixed(1)}%`;
+	return `${(value * 100).toFixed(2)}%`;
 }

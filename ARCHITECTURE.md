@@ -56,24 +56,24 @@ Only plain data crosses a package boundary: a tool server is its tool definition
 
 ## Terms
 
-| Term         | Meaning                                                                                                                    |
-| ------------ | -------------------------------------------------------------------------------------------------------------------------- |
-| Server       | A fake MCP server: an optional schema and one tool module per tool.                                                        |
-| Tool         | One tool of a server: input schema, optional output schema, description, MCP metadata, and handler.                        |
-| Case         | One evaluation: a prompt, a role, a world, a workspace, and graders.                                                       |
-| Role         | `target` is a case that the plugin should make pass. `canary` is a case that passes without it.                            |
-| World        | The start state of the server databases: rows and faults.                                                                  |
-| Workspace    | The files in the working directory of the agent at the start of a run.                                                     |
-| Conversation | A tree of turns. A case can continue a turn instead of starting from a world.                                              |
-| Turn         | One user message of a conversation. It is recorded once and resumed by every case that continues it.                       |
-| Grader       | One check on a finished run. It returns a score from 0 to 1.                                                               |
-| Judge        | A grader that a model runs from a Markdown rubric.                                                                         |
-| Condition    | `baseline` runs without the plugins under test. `plugin` runs with them.                                                   |
-| Run          | One execution of one case in one condition. The mode sets the conditions and the runs of each case.                        |
-| Pooled       | The runs of one condition across the cases of a role, taken as one sample without regard to their case.                    |
-| Mode         | `lite` runs the plugin condition once. `full` runs both conditions in waves until each role has a verdict of enough power. |
-| Trigger      | A skill or an agent of the plugin that fired during a run.                                                                 |
-| Suite        | All cases and conversations that one command runs.                                                                         |
+| Term         | Meaning                                                                                                                                                                    |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Server       | A fake MCP server: an optional schema and one tool module per tool.                                                                                                        |
+| Tool         | One tool of a server: input schema, optional output schema, description, MCP metadata, and handler.                                                                        |
+| Case         | One evaluation: a prompt, a role, a world, a workspace, and graders.                                                                                                       |
+| Role         | `target` is a case that the plugin should make pass. `canary` is a case that passes without it.                                                                            |
+| World        | The start state of the server databases: rows and faults.                                                                                                                  |
+| Workspace    | The files in the working directory of the agent at the start of a run.                                                                                                     |
+| Conversation | A tree of turns. A case can continue a turn instead of starting from a world.                                                                                              |
+| Turn         | One user message of a conversation. It is recorded once and resumed by every case that continues it.                                                                       |
+| Grader       | One check on a finished run. It returns a score from 0 to 1.                                                                                                               |
+| Judge        | A grader that a model runs from a Markdown rubric.                                                                                                                         |
+| Condition    | `baseline` runs without the plugins under test. `plugin` runs with them.                                                                                                   |
+| Run          | One execution of one case in one condition. The mode sets the conditions and the runs of each case.                                                                        |
+| Pooled       | The runs of one condition across the cases of a role, taken as one sample without regard to their case.                                                                    |
+| Mode         | `lite` runs the plugin condition once. `full` runs both conditions in two waves: a first wave of 3 runs sizes the second, so that each role has a verdict of enough power. |
+| Trigger      | A skill or an agent of the plugin that fired during a run.                                                                                                                 |
+| Suite        | All cases and conversations that one command runs.                                                                                                                         |
 
 ## File System Conventions
 
@@ -143,7 +143,7 @@ export default {
 - `judge` (optional, a field of the harness) is the harness whose sessions vote for the judges. It can be the same adapter with other settings or another adapter. Without it, the harness judges its own runs with its own settings.
 - `database` (optional) is the schema layer of the fake servers (see [Servers](#servers)).
 - `concurrency` (default 1) is the most sessions that run at the same time: agent sessions, judge votes, and turn recordings together.
-- `maxRuns` (default 10, at least 2) is the most runs of each case in each condition that the waves of `full` plan for a role (see [Waves](#waves)).
+- `maxRuns` (default 10, at least 3) is the most runs of each case in each condition that the waves of `full` plan for a role (see [Waves](#waves)).
 
 The YAML front matter of `+prompt.md` and of a turn can override the settings of the harness in a section named by the harness ID, such as `claude: { maxTurns: 20 }`. A judge `.md` front matter can override the settings of the judge harness the same way.
 
@@ -230,13 +230,13 @@ The mode is the subcommand of `asc run`. It chooses what to run and overrides no
 | Mode   | Conditions          | Runs per condition            | Output                                                                                            |
 | ------ | ------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------- |
 | `lite` | plugin              | 1                             | The graders, the triggers, the scores of each case, and the plugin condition against the pin.     |
-| `full` | baseline and plugin | 2 to `maxRuns`, for each role | The output of `lite`, the baseline, a verdict for each role, and both conditions against the pin. |
+| `full` | baseline and plugin | 3 to `maxRuns`, for each role | The output of `lite`, the baseline, a verdict for each role, and both conditions against the pin. |
 
 - The baseline condition omits the plugins entirely and with them the fakes of their servers. The no-plugin baseline of `claude plugin eval` does the same (see [Plugins](#plugins)). Both conditions get the user servers of `+servers/`.
   - The `skills` option cannot ablate a skill that a prompt invokes by slash command. Ascendo therefore does not ablate by skill.
 - The run of `lite` is attempt 1 of the plugin condition of `full`. The two modes share its cache entry. Each mode reuses what the other ran.
 - Only a complete `full` invocation prunes the store (see [Cache](#cache)). Each entry that `lite` uses is also one that `full` uses. A prune by `lite` would delete the other attempts and the baseline condition.
-- `full` sizes the runs of each role in waves (see [Waves](#waves)). A verdict gains more power from distinct cases than from runs (see [Power](#power)).
+- `full` sizes the runs of each role in two waves (see [Waves](#waves)). A verdict gains more power from distinct cases than from runs (see [Power](#power)).
 - Both modes compare the plugin condition with the pin. Only `full` also compares the baseline condition. Only a `full` report can be pinned (see [Pin](#pin)).
 
 ## Servers
@@ -577,11 +577,14 @@ Each role is tested on its own cases. Graders add no data points: all the grader
 
 ### Waves
 
-`full` runs each role in waves. A wave gives every case of the role the same number of new runs in each condition. The roles of a harness run their waves side by side on the shared scheduler.
+`full` runs each role in at most two waves. A wave gives every case of the role the same number of new runs in each condition. The roles of a harness run their waves side by side on the shared scheduler.
 
-1. The first wave plans 2 runs per case. Two runs are the fewest that show the run noise of a case.
-2. After each wave, the planner reads the completed runs of the role. The role stops when the union interval of its verdict detects an effect of $\delta = 0.1$ with 80% power, that is, when `detectable` is at most $\delta$.
-3. Otherwise the planner predicts the union interval at more runs per case. The next wave goes to the fewest runs whose prediction meets the target, or else to `maxRuns`.
+1. The first wave plans 3 runs per case, the usual trial count of skill benchmarks such as [SkillsBench](https://arxiv.org/abs/2602.12670). Three runs estimate the run noise of a case well enough to size the second wave.
+2. The planner then reads the completed runs of the role, once. The role stops when the union interval of its verdict already detects an effect of $\delta = 0.1$ with 80% power, that is, when `detectable` is at most $\delta$.
+3. Otherwise the planner predicts the union interval at more runs per case. The second wave goes to the fewest runs whose prediction meets the target, or else to `maxRuns`.
+4. After the second wave, the verdict reads every completed run. No further wave follows.
+
+This is a two-stage design with an internal pilot: the first wave sizes the run, and the second wave completes it. The planner decides only once. Deciding again after every wave would let the stop follow the estimate, which inflates the false verdicts. In the simulation, a canary at the margin got a false `SUSTAINED` in 2.7% of invocations when the planner re-decided after each wave, and in 2.1% with two stages.
 
 The prediction splits the variance of the $d_i$ into the spread between the cases and the noise of the runs. This is the method-of-moments estimate of a one-way random-effects model:
 
@@ -592,21 +595,22 @@ $$\hat\sigma^2_{\text{between}} = \max\left(0,\ s_d^2 - \frac{1}{N} \sum_i \left
 
 At $K$ runs per case, the paired part has the variance $\hat\sigma^2_{\text{between}} + (v^{\text{plugin}} + v^{\text{baseline}}) / K$. The Newcombe part keeps the pooled rate of each condition over $N \cdot K$ runs. The prediction combines both parts with the same union and `detectable` as the verdict.
 
-A first wave estimates the spread between the cases too roughly to give up on more runs. A role that misses the target therefore spends its runs up to `maxRuns`. Each run only narrows the interval.
+A first wave estimates the spread between the cases too roughly to give up on more runs. A role whose prediction misses the target at every run count therefore runs its second wave to `maxRuns`. Each run only narrows the interval.
 
-The waves of a role stop for one of three reasons:
+The waves of a role stop for one of four reasons:
 
-| Reason        | Meaning                                                                                                          | Action                 |
-| ------------- | ---------------------------------------------------------------------------------------------------------------- | ---------------------- |
-| `reached`     | The verdict detects the target with 80% power.                                                                   | None.                  |
-| `max-runs`    | The role reached `maxRuns`. More runs would meet the target.                                                     | Raise `maxRuns`.       |
-| `needs-cases` | The role has fewer than two counted cases, or at `maxRuns` the spread between its cases alone misses the target. | Add cases to the role. |
+| Reason        | Meaning                                                                                                          | Action                                          |
+| ------------- | ---------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| `reached`     | The verdict detects the target with 80% power.                                                                   | None.                                           |
+| `fell-short`  | The second wave ran the predicted runs below `maxRuns`, and the verdict fell just short of the target.           | None. The verdict stands with its `detectable`. |
+| `max-runs`    | The role reached `maxRuns`. More runs would meet the target.                                                     | Raise `maxRuns`.                                |
+| `needs-cases` | The role has fewer than two counted cases, or at `maxRuns` the spread between its cases alone misses the target. | Add cases to the role.                          |
 
-The stop reads only the width of the interval, never the verdict. A role that stops early therefore does not favor a verdict.
+The stop reads only the width of the interval, never the verdict.
 
-The runs of a role count planned attempts, errored ones included. A later wave never runs an errored attempt again. It starts at the next attempt number.
+The runs of a role count planned attempts, errored ones included. The second wave never runs an errored attempt again. It starts at the next attempt number.
 
-`pnpm --filter @ascendo/core simulate` runs the waves and the verdict of core on synthetic pass/fail runs. It checks that a role at the margin gets a false verdict in at most 2.5% of invocations. It exits with 1 otherwise.
+`pnpm --filter @ascendo/core simulate` runs the waves and the verdict of core on synthetic pass/fail runs. A simulated rate is itself an estimate, so the check gives each false-verdict rate with its 95% interval. It exits with 1 when the whole interval of a rate lies above 2.5%.
 
 ### Pin
 

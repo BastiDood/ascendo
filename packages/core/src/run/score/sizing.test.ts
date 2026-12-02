@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { decide, sizedCasesOf } from './sizing.ts';
+import { decide, reasonOf, sizedCasesOf } from './sizing.ts';
 
 describe(decide, () => {
 	// With every run passing, only the Newcombe interval has width: its half-width is
@@ -72,6 +72,37 @@ describe(decide, () => {
 
 		const cases = [...same(6, [1]), ...same(6, [0])];
 		expect(decide(cases, { runs: 1, maxRuns: 50 })).toStrictEqual({ kind: 'wave', runs: 42 });
+	});
+});
+
+describe(reasonOf, () => {
+	// As in the first test of `decide`: 12 canaries that pass every run detect 0.106 at 4 runs and
+	// 0.086 at 5 runs, against the target of 0.1.
+	test('a second wave that reaches the target stops as reached', () => {
+		expect.assertions(1);
+
+		expect(reasonOf(same(12, passes(5)), { runs: 5, maxRuns: 10 })).toBe('reached');
+	});
+
+	test('a second wave below maxRuns that misses the target fell short', () => {
+		expect.assertions(1);
+
+		expect(reasonOf(same(12, passes(4)), { runs: 4, maxRuns: 10 })).toBe('fell-short');
+	});
+
+	test('a second wave at maxRuns names what would reach the target', () => {
+		expect.assertions(2);
+
+		// More runs would narrow the Newcombe interval to the target; the spread of these cases is 0.
+		expect(reasonOf(same(12, passes(4)), { runs: 4, maxRuns: 4 })).toBe('max-runs');
+		// The plugin always wins two cases and always loses two: only the spread between them is left.
+		const cases = [
+			{ baseline: [0, 0, 0], plugin: [1, 1, 1] },
+			{ baseline: [1, 1, 1], plugin: [0, 0, 0] },
+			{ baseline: [0, 0, 0], plugin: [1, 1, 1] },
+			{ baseline: [1, 1, 1], plugin: [0, 0, 0] },
+		];
+		expect(reasonOf(cases, { runs: 3, maxRuns: 3 })).toBe('needs-cases');
 	});
 });
 

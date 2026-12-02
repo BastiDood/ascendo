@@ -146,6 +146,8 @@ function reasonParts(reason: SizingReason) {
 	switch (reason) {
 		case 'reached':
 			return ['reached'];
+		case 'fell-short':
+			return ['fell-short'];
 		case 'max-runs':
 			return ['max-runs', 'raise maxRuns'];
 		case 'needs-cases':

@@ -13,7 +13,13 @@ import { Ledger } from './ledger.ts';
 import { Memo } from './memo.ts';
 import { planOf, type Mode } from './mode.ts';
 import { caseDefinition, readPin, type PinInputs } from './pin/index.ts';
-import { attemptsOf, planChains, type AttemptJob, type Chain } from './plan/index.ts';
+import {
+	attemptsOf,
+	planChains,
+	type AttemptJob,
+	type Attempts,
+	type Chain,
+} from './plan/index.ts';
 import { loadPlugins, type Plugin } from './plugin/index.ts';
 import { createReportId } from './report-id.ts';
 import {
@@ -26,7 +32,7 @@ import {
 } from './report.ts';
 import { ROLES, type Role } from './role.ts';
 import { Scheduler } from './schedule.ts';
-import { decide, sizedCasesOf } from './score/index.ts';
+import { decide, reasonOf, sizedCasesOf } from './score/index.ts';
 import { harnessesOf, judgeOf, resolveSettings } from './settings.ts';
 import { RateLimitedError, stopOf, type RateLimit } from './stop.ts';
 import { Store } from './store.ts';
@@ -322,46 +328,58 @@ interface Waves extends LaneProgress {
 }
 
 /**
- * Runs the waves of one role. Each wave gives every case of the role the same number of new runs.
- * After each wave of `full`, the planner decides from the completed runs whether another wave is
- * needed. `lite` runs one wave, and a stopped lane runs no further wave.
+ * Runs the waves of one role in two stages. Each wave gives every case of the role the same number
+ * of new runs. After the first wave of `full`, the planner sizes at most one more wave from its
+ * completed runs, once. `lite` runs one wave, and a stopped lane runs no further wave.
  */
-async function runWaves(
-	{ invocation, failure, plan, maxRuns, chains, onPlanned, onFinished }: Waves,
-	role: Role,
-) {
+async function runWaves(waves: Waves, role: Role) {
+	const { invocation, plan, maxRuns, chains } = waves;
 	const ids = [...new Set(chains.map(({ case: { id: caseId } }) => caseId))];
-	const records: RunRecord[] = [];
-	let planned = 0;
-	let runs = plan.firstWave;
-	while (true) {
-		const jobs = attemptsOf(chains, { first: planned + 1, last: runs });
-		onPlanned(jobs.length);
-		records.push(
-			// Each wave needs the completed runs of the waves before it.
-			// oxlint-disable-next-line eslint/no-await-in-loop
-			...(await Promise.all(
-				jobs.map(async job => {
-					const run = await attemptOrInterrupt(invocation, job, failure);
-					onFinished(run);
-					return run;
-				}),
-			)),
-		);
-		planned = runs;
-		if (!plan.adaptive || invocation.signal.aborted) return { role, records };
 
-		const scored = records.filter(run => run.status !== 'interrupted');
-		const decision = decide(sizedCasesOf(ids, scored), { runs, maxRuns });
-		if (decision.kind === 'stop') {
-			return {
-				role,
-				records,
-				waves: { runs, reason: decision.reason } satisfies WaveStop,
-			};
-		}
-		({ runs } = decision);
+	const first = await runWave(waves, { first: 1, last: plan.firstWave });
+	if (!plan.adaptive || isHalted(invocation)) return { role, records: first };
+
+	const decision = decide(sizedOf(ids, first), { runs: plan.firstWave, maxRuns });
+	if (decision.kind === 'stop') {
+		const stop = { runs: plan.firstWave, reason: decision.reason } satisfies WaveStop;
+		return { role, records: first, waves: stop };
 	}
+
+	const second = await runWave(waves, { first: plan.firstWave + 1, last: decision.runs });
+	const records = [...first, ...second];
+	if (isHalted(invocation)) return { role, records };
+
+	const reason = reasonOf(sizedOf(ids, records), { runs: decision.runs, maxRuns });
+	return { role, records, waves: { runs: decision.runs, reason } satisfies WaveStop };
+}
+
+/** The counted cases of a role, from the runs that a stop did not interrupt. */
+function sizedOf(ids: readonly string[], records: readonly RunRecord[]) {
+	return sizedCasesOf(
+		ids,
+		records.filter(run => run.status !== 'interrupted'),
+	);
+}
+
+/** Read after each wave, since a stop can arrive while the sessions of a wave run. */
+function isHalted({ signal }: Invocation) {
+	return signal.aborted;
+}
+
+/** One wave: the given attempts of every chain of the role, side by side. */
+async function runWave(
+	{ invocation, failure, chains, onPlanned, onFinished }: Waves,
+	attempts: Attempts,
+) {
+	const jobs = attemptsOf(chains, attempts);
+	onPlanned(jobs.length);
+	return await Promise.all(
+		jobs.map(async job => {
+			const run = await attemptOrInterrupt(invocation, job, failure);
+			onFinished(run);
+			return run;
+		}),
+	);
 }
 
 /** What the invocation compares with the pin. The definitions read the same memoized digests as the session keys. */

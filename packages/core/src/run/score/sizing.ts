@@ -13,8 +13,8 @@ import {
 } from './statistics.ts';
 import { MARGIN, unionInterval } from './verdict.ts';
 
-/** The runs of each case in each condition that the first wave of `full` plans. Two runs are the fewest that show the noise of a case. */
-export const FIRST_WAVE = 2;
+/** The runs of each case in each condition that the first wave of `full` plans: the usual trial count of skill benchmarks, which estimates the noise of a case well enough to size the next wave. */
+export const FIRST_WAVE = 3;
 
 /** The most runs of each case in each condition that the waves of a role plan, unless `+config.ts` sets `maxRuns`. */
 export const DEFAULT_MAX_RUNS = 10;
@@ -22,7 +22,7 @@ export const DEFAULT_MAX_RUNS = 10;
 /** A role stops when the effect that it detects with 80% power is at most the margin. */
 export const TARGET = MARGIN;
 
-export type SizingReason = 'reached' | 'max-runs' | 'needs-cases';
+export type SizingReason = 'reached' | 'fell-short' | 'max-runs' | 'needs-cases';
 
 /** The scores of the completed runs of one counted case. */
 export interface SizedCase {
@@ -52,7 +52,7 @@ export interface Stop {
 export type Decision = Wave | Stop;
 
 interface Budget {
-	/** The planned runs of each case in each condition so far. */
+	/** The planned runs of each case in each condition. */
 	readonly runs: number;
 	readonly maxRuns: number;
 }
@@ -86,11 +86,11 @@ function scoresIn(runs: readonly SizedRun[], condition: Condition) {
 }
 
 /**
- * Whether a role needs another wave, and of how many runs per case. The role stops once the union
- * interval of its verdict detects the target with 80% power. Otherwise the next wave goes to the
- * fewest runs whose predicted interval does, or else to `maxRuns`. At `maxRuns`, the role stops
- * and names what would help: more runs, or more cases when only the spread between the cases is
- * left. The decision reads the width of the interval, never the verdict.
+ * Whether a role needs a second wave after its first, and of how many runs per case. The role stops
+ * when the union interval of its verdict already detects the target with 80% power. Otherwise the
+ * second wave goes to the fewest runs whose predicted interval does, or else to `maxRuns`. The
+ * decision is made once and reads the width of the interval, never the verdict: deciding again after
+ * every wave would let the stop follow the estimate and inflate the false verdicts.
  */
 export function decide(cases: readonly SizedCase[], { runs, maxRuns }: Budget): Decision {
 	const spread = spreadOf(cases);
@@ -106,11 +106,25 @@ export function decide(cases: readonly SizedCase[], { runs, maxRuns }: Budget): 
 	}
 	// A first wave estimates the spread between the cases too roughly to give up on more runs, so a
 	// role that misses the target spends its runs up to the limit, which only narrows the interval.
-	if (runs < maxRuns) return { kind: 'wave', runs: maxRuns };
+	return runs < maxRuns
+		? { kind: 'wave', runs: maxRuns }
+		: { kind: 'stop', reason: limitReasonOf(spread) };
+}
 
-	return detectable(limitUnion(spread), spread.estimate) <= TARGET
-		? { kind: 'stop', reason: 'max-runs' }
-		: { kind: 'stop', reason: 'needs-cases' };
+/**
+ * Why the waves of a role stopped, read after its last wave: it reached the target, the planned runs
+ * fell short of it, or it ran `maxRuns` and names what would help.
+ */
+export function reasonOf(cases: readonly SizedCase[], { runs, maxRuns }: Budget): SizingReason {
+	const spread = spreadOf(cases);
+	if (typeof spread === 'undefined') return 'needs-cases';
+	if (detectable(spread.union, spread.estimate) <= TARGET) return 'reached';
+	return runs < maxRuns ? 'fell-short' : limitReasonOf(spread);
+}
+
+/** At `maxRuns`: more runs would reach the target, or only the spread between the cases is left. */
+function limitReasonOf(spread: Spread) {
+	return detectable(limitUnion(spread), spread.estimate) <= TARGET ? 'max-runs' : 'needs-cases';
 }
 
 /** The paired interval needs two cases, so one case has no spread. */

@@ -236,6 +236,8 @@ function stopText(reason: SizingReason) {
 	switch (reason) {
 		case 'reached':
 			return 'Stopped because the role reached the target.';
+		case 'fell-short':
+			return 'Stopped after the planned runs, which fell just short of the target.';
 		case 'max-runs':
 			return 'Stopped because the role needs more runs than maxRuns allows.';
 		case 'needs-cases':
