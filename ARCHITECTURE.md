@@ -20,7 +20,7 @@ Keep it current. Change it when a decision changes. Remove text that is no longe
 - Core does not assume base directories. Core owns the layout below them (for example `<root>/package.json` and `<root>/.ascendo/`) and traverses it by its conventions.
 - Core also owns:
   - The domain defaults: the concurrency, the grader weight, judge votes, and the harness itself as the judge harness when it names none.
-  - The arms and the runs of each mode.
+  - The conditions and the runs of each mode.
   - The pass threshold. It is always 1.
   - The parameters of the verdicts.
 - `+config.ts` is the source of truth for the settings. The defaults of core apply only where it leaves a setting unset. The CLI has no flags that override settings.
@@ -56,23 +56,24 @@ Only plain data crosses a package boundary: a tool server is its tool definition
 
 ## Terms
 
-| Term         | Meaning                                                                                              |
-| ------------ | ---------------------------------------------------------------------------------------------------- |
-| Server       | A fake MCP server: an optional schema and one tool module per tool.                                  |
-| Tool         | One tool of a server: input schema, optional output schema, description, MCP metadata, and handler.  |
-| Case         | One evaluation: a prompt, a role, a world, a workspace, and graders.                                 |
-| Role         | `target` is a case that the plugin should make pass. `canary` is a case that passes without it.      |
-| World        | The start state of the server databases: rows and faults.                                            |
-| Workspace    | The files in the working directory of the agent at the start of a run.                               |
-| Conversation | A tree of turns. A case can continue a turn instead of starting from a world.                        |
-| Turn         | One user message of a conversation. It is recorded once and resumed by every case that continues it. |
-| Grader       | One check on a finished run. It returns a score from 0 to 1.                                         |
-| Judge        | A grader that a model runs from a Markdown rubric.                                                   |
-| Arm          | `plugin` runs with the plugins under test. `baseline` runs without them.                             |
-| Run          | One execution of one case in one arm. The mode sets the arms and the runs of each case.              |
-| Mode         | `lite` runs the plugin arm once. `full` runs both arms three times.                                  |
-| Trigger      | A skill or an agent of the plugin that fired during a run.                                           |
-| Suite        | All cases and conversations that one command runs.                                                   |
+| Term         | Meaning                                                                                                 |
+| ------------ | ------------------------------------------------------------------------------------------------------- |
+| Server       | A fake MCP server: an optional schema and one tool module per tool.                                     |
+| Tool         | One tool of a server: input schema, optional output schema, description, MCP metadata, and handler.     |
+| Case         | One evaluation: a prompt, a role, a world, a workspace, and graders.                                    |
+| Role         | `target` is a case that the plugin should make pass. `canary` is a case that passes without it.         |
+| World        | The start state of the server databases: rows and faults.                                               |
+| Workspace    | The files in the working directory of the agent at the start of a run.                                  |
+| Conversation | A tree of turns. A case can continue a turn instead of starting from a world.                           |
+| Turn         | One user message of a conversation. It is recorded once and resumed by every case that continues it.    |
+| Grader       | One check on a finished run. It returns a score from 0 to 1.                                            |
+| Judge        | A grader that a model runs from a Markdown rubric.                                                      |
+| Condition    | `baseline` runs without the plugins under test. `plugin` runs with them.                                |
+| Run          | One execution of one case in one condition. The mode sets the conditions and the runs of each case.     |
+| Pooled       | The runs of one condition across the cases of a role, taken as one sample without regard to their case. |
+| Mode         | `lite` runs the plugin condition once. `full` runs both conditions three times.                         |
+| Trigger      | A skill or an agent of the plugin that fired during a run.                                              |
+| Suite        | All cases and conversations that one command runs.                                                      |
 
 ## File System Conventions
 
@@ -167,7 +168,7 @@ The harnesses share the discovered suite, the template databases, the digests of
 
 Two harnesses of one suite need two IDs. `claude({ id })` sets the ID of a Claude harness. `codex({ id })` sets the ID of a Codex harness. Two harnesses with one ID are a `DuplicateHarnessError`.
 
-The reports of two harnesses are not compared with each other. The harnesses detect triggers differently and can grade with different judges. Each report therefore compares its own arms and its own pin.
+The reports of two harnesses are not compared with each other. The harnesses detect triggers differently and can grade with different judges. Each report therefore compares its own conditions and its own pin.
 
 ## Plugins
 
@@ -202,9 +203,9 @@ Only the bundle names its servers. A manifest that points `mcpServers` at an MCP
 
 A case or a root turn can set its own `plugins` in its front matter. A case that continues a turn and a child turn load the plugins of the turn that they continue. They therefore cannot set `plugins`.
 
-The plugin arm of `claude()` loads the plugins of its set with `skipMcpDiscovery: true`. Claude Code then reads none of their MCP declarations. It contacts no server.
+The plugin condition of `claude()` loads the plugins of its set with `skipMcpDiscovery: true`. Claude Code then reads none of their MCP declarations. It contacts no server.
 
-The plugin arm of `codex()` installs each plugin of its set into the home of the session. The install matches `codex plugin add`:
+The plugin condition of `codex()` installs each plugin of its set into the home of the session. The install matches `codex plugin add`:
 
 - `codex()` copies each plugin once for the invocation, to `codex/plugins/<plugin>/` in the directory of the invocation. The first session that loads the plugin makes the copy.
 - The copy has no MCP servers. `codex()` leaves out `.mcp.json`, `mcp.json`, and `.git`. It removes `mcpServers` from each manifest that Codex reads: `plugin.json`, `.codex-plugin/plugin.json`, `.claude-plugin/plugin.json`, and `.cursor-plugin/plugin.json`. Codex therefore starts no server of a plugin. `skipMcpDiscovery` has the same effect in Claude Code.
@@ -213,7 +214,7 @@ The plugin arm of `codex()` installs each plugin of its set into the home of the
   - Codex loads `local` whatever version the manifest names.
 - A marketplace named `ascendo` lists the copies. The config enables each plugin. A refresh of the cache by Codex installs the copy again, which has no MCP server either.
 
-Every MCP server is a user server. A fake in `+servers/` stands for a server that the user installed before the run. Both arms therefore open every fake.
+Every MCP server is a user server. A fake in `+servers/` stands for a server that the user installed before the run. Both conditions therefore open every fake.
 
 Ablating the plugins removes their skills, agents, commands, hooks, output styles, and settings. It removes no server. The verdict then measures what the plugins add to servers that are already installed.
 
@@ -225,17 +226,17 @@ One fake serves every plugin that declares a server of its name. The fake keeps 
 
 The mode is the subcommand of `asc run`. It chooses what to run and overrides no setting.
 
-| Mode   | Arms                | Runs per arm | Output                                                                                      |
-| ------ | ------------------- | ------------ | ------------------------------------------------------------------------------------------- |
-| `lite` | plugin              | 1            | The graders, the triggers, the scores of each case, and the plugin arm against the pin.     |
-| `full` | plugin and baseline | 3            | The output of `lite`, the baseline, a verdict for each role, and both arms against the pin. |
+| Mode   | Conditions          | Runs per condition | Output                                                                                            |
+| ------ | ------------------- | ------------------ | ------------------------------------------------------------------------------------------------- |
+| `lite` | plugin              | 1                  | The graders, the triggers, the scores of each case, and the plugin condition against the pin.     |
+| `full` | baseline and plugin | 3                  | The output of `lite`, the baseline, a verdict for each role, and both conditions against the pin. |
 
-- The baseline arm omits the plugins entirely and with them the fakes of their servers. The no-plugin baseline of `claude plugin eval` does the same (see [Plugins](#plugins)). Both arms get the user servers of `+servers/`.
+- The baseline condition omits the plugins entirely and with them the fakes of their servers. The no-plugin baseline of `claude plugin eval` does the same (see [Plugins](#plugins)). Both conditions get the user servers of `+servers/`.
   - The `skills` option cannot ablate a skill that a prompt invokes by slash command. Ascendo therefore does not ablate by skill.
-- The run of `lite` is attempt 1 of the plugin arm of `full`. The two modes share its cache entry. Each mode reuses what the other ran.
-- Only a complete `full` invocation prunes the store (see [Cache](#cache)). Each entry that `lite` uses is also one that `full` uses. A prune by `lite` would delete the other attempts and the baseline arm.
+- The run of `lite` is attempt 1 of the plugin condition of `full`. The two modes share its cache entry. Each mode reuses what the other ran.
+- Only a complete `full` invocation prunes the store (see [Cache](#cache)). Each entry that `lite` uses is also one that `full` uses. A prune by `lite` would delete the other attempts and the baseline condition.
 - The mode fixes the runs. A verdict gains power from more distinct cases (see [Power](#power)).
-- Both modes compare the plugin arm with the pin. Only `full` also compares the baseline arm. Only a `full` report can be pinned (see [Pin](#pin)).
+- Both modes compare the plugin condition with the pin. Only `full` also compares the baseline condition. Only a `full` report can be pinned (see [Pin](#pin)).
 
 ## Servers
 
@@ -366,7 +367,7 @@ The raw SDK stream of the recording session goes to `.ascendo/local/logs/<harnes
 - its prompt
 - its overrides for the harness
 - the recording of its parent (or `+world.ts` and `+workspace/` of the conversation)
-- the shared inputs of the [session key](#cache), the arm included
+- the shared inputs of the [session key](#cache), the condition included
 
 A changed turn records under a new key. The prune of the next complete `full` invocation deletes the old recording.
 
@@ -437,9 +438,9 @@ The prompt contains only the rubric. The system prompt tells the judge that the 
 
 A session that ends with an error or without a valid verdict is a `JudgeError`. A `JudgeError` stops the invocation (see [Stops](#stops)).
 
-`triggers` is not a grader. It is an assertion of the plugin arm that the report gives beside the score.
+`triggers` is not a grader. It is an assertion of the plugin condition that the report gives beside the score.
 
-The baseline arm can never fire a trigger of the plugin. A grader that only the plugin arm can pass would inflate the difference between the arms. A rule that both arms can meet, such as "must never invoke X", is a grader: `skillUsed({ plugin: 'P', skill: 'X', times: 0 })`.
+The baseline condition can never fire a trigger of the plugin. A grader that only the plugin condition can pass would inflate the difference between the conditions. A rule that both conditions can meet, such as "must never invoke X", is a grader: `skillUsed({ plugin: 'P', skill: 'X', times: 0 })`.
 
 ## Triggers
 
@@ -487,7 +488,7 @@ A run whose trigger did not fire still counts toward the scores and the verdict 
 - A run counts when its session completed without errors. The summaries count only completed runs.
   - An errored run is graded and reported. No summary counts it.
 - The report gives the mean score, pass@k, and pass^k for each grader, each case, and the suite. pass^k measures reliability: the chance that $k$ runs all pass.
-- The report gives the Wilson interval of the pass rate of each arm of each case.
+- The report gives the Wilson interval of the pass rate of each condition of each case.
 - The suite aggregates count only the cases with at least one completed run.
   - A case whose sessions all error does not enter the mean as a 0 that no run produced. It does not empty pass@k either.
   - The report lists the left-out cases in `excluded`.
@@ -497,11 +498,11 @@ A run whose trigger did not fire still counts toward the scores and the verdict 
 
 In `full`, the report gives one verdict for each role that has a case.
 
-The verdict compares the mean run scores of the arms, not the pass rates. A run score keeps partial credit. It carries more information than a pass.
+The verdict compares the mean run scores of the conditions, not the pass rates. A run score keeps partial credit. It carries more information than a pass.
 
 `weight` and `required` decide how much each grader counts.
 
-For case $i$ of a role, let $\bar s^{\text{plugin}}_i$ and $\bar s^{\text{baseline}}_i$ be the mean scores of its completed runs in each arm. A case without a completed run in each arm leaves the verdict. The report lists it in `excluded`.
+For case $i$ of a role, let $\bar s^{\text{plugin}}_i$ and $\bar s^{\text{baseline}}_i$ be the mean scores of its completed runs in each condition. A case without a completed run in each condition leaves the verdict. The report lists it in `excluded`.
 
 The difference of case $i$ is:
 
@@ -530,14 +531,14 @@ The interval is the union of two 95% intervals, clipped to $[-1, 1]$:
 
 $$\bar d \pm t_{0.975,\,N-1} \cdot \frac{s_d}{\sqrt N}$$
 
-- The Newcombe interval over the pooled runs measures the sampling of the runs. It takes the sum of the run scores of each arm as a count of fractional passes. It combines the Wilson interval of each arm.
+- The Newcombe interval over the pooled runs measures the sampling of the runs. It takes the sum of the run scores of each condition as a count of fractional passes. It combines the Wilson interval of each condition.
   - A run score lies in $[0, 1]$. Its variance is therefore at most $\mu(1 - \mu)$, the variance of a pass with the same mean. The interval is thus conservative.
 
-The paired interval collapses to a point when every $d_i$ is equal. This happens when every canary passes every run in both arms. The paired interval also needs at least two cases.
+The paired interval collapses to a point when every $d_i$ is equal. This happens when every canary passes every run in both conditions. The paired interval also needs at least two cases.
 
 The Newcombe interval stays wide at 0% and 100%. The union keeps a verdict from claiming more than either source supports.
 
-For example, 12 canaries that pass every run in both arms give $L = -0.096$ and `SUSTAINED`. 8 such canaries give $L = -0.138$ and `INCONCLUSIVE`.
+For example, 12 canaries that pass every run in both conditions give $L = -0.096$ and `SUSTAINED`. 8 such canaries give $L = -0.138$ and `INCONCLUSIVE`.
 
 An `INCONCLUSIVE` verdict with an interval also gives `detectable`: the smallest distance from the null bound that a test of this width detects with 80% power. The null bound is $0$ for a target and $-\delta$ for a canary.
 
@@ -575,7 +576,7 @@ Each role is tested on its own cases. Graders add no data points: all the grader
 
 ### Pin
 
-A pin is a deliberate reference: the score tallies of a complete `full` report that the author chose. Each later `full` invocation compares both arms with it. Each later `lite` invocation compares its plugin arm with it.
+A pin is a deliberate reference: the score tallies of a complete `full` report that the author chose. Each later `full` invocation compares both conditions with it. Each later `lite` invocation compares its plugin condition with it.
 
 `asc pin` selects a report by these rules:
 
@@ -594,7 +595,7 @@ Each harness has its own pin, `.ascendo/pins/<harness>.json`. `asc pin` reads th
 
 Only `asc pin` writes the pins. A regressed run therefore never becomes the reference unless the author pins it.
 
-The pin holds the ID and `startedAt` of its report, the inputs that may change, and the definition and the tally of each arm of each case. The inputs of a case fall into two groups:
+The pin holds the ID and `startedAt` of its report, the inputs that may change, and the definition and the tally of each condition of each case. The inputs of a case fall into two groups:
 
 | Input               | Against the pin                                          | Contents                                                                                                                                                                                                                                                                        |
 | ------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -603,10 +604,10 @@ The pin holds the ID and `startedAt` of its report, the inputs that may change, 
 
 A harness that judges its own runs judges with its own settings. A change of those settings then also changes how its cases are graded. They therefore show as `changed`.
 
-For each role, the comparison uses the same differences, union interval, clip, and `detectable` as the verdicts. The pinned tally takes the place of the baseline arm. The comparisons are:
+For each role, the comparison uses the same differences, union interval, clip, and `detectable` as the verdicts. The pinned tally takes the place of the baseline condition. The comparisons are:
 
-- **The plugin arm against the pinned plugin arm.** This is the gate.
-- **The baseline arm against the pinned baseline arm.** This shows what an upgrade did without the plugin. It does not affect the exit code.
+- **The plugin condition against the pinned plugin condition.** This is the gate.
+- **The baseline condition against the pinned baseline condition.** This shows what an upgrade did without the plugin. It does not affect the exit code.
 
 One rule with $\delta = 0.1$ applies to both roles:
 
@@ -623,7 +624,7 @@ This is a closed test procedure. Neither therefore needs a correction for multip
 
 A plugin change should make no role worse. The role therefore does not change the rule.
 
-In both modes, an invocation whose plugin arm is `REGRESSED` against the pin in any role exits with 2 (see [Stops](#stops)). A role that holds shows a false `REGRESSED` in at most about 2.5% of invocations. This is the one-sided error of the 95% interval.
+In both modes, an invocation whose plugin condition is `REGRESSED` against the pin in any role exits with 2 (see [Stops](#stops)). A role that holds shows a false `REGRESSED` in at most about 2.5% of invocations. This is the one-sided error of the 95% interval.
 
 To move the reference, run `asc pin` again and commit `.ascendo/pins/`. `git log` on the pin of a harness shows each re-pin.
 
@@ -639,7 +640,7 @@ When the plugin is unchanged, `lite` reuses attempt 1 of the pinned runs from th
 
 1. Discover the suite from the file system.
 2. For each server, when a run first needs it, create a template database once: get the DDL of `+schema.ts` from the database adapter (`DRIZZLE` uses `drizzle-kit/payload/sqlite`), execute it, execute `+schema.sql`, and serialize the database.
-3. Plan the jobs from the arms and the runs of the mode: one recording in each arm for each turn that a case needs and one attempt for each run of each case. See [Scheduling](#scheduling).
+3. Plan the jobs from the conditions and the runs of the mode: one recording in each condition for each turn that a case needs and one attempt for each run of each case. See [Scheduling](#scheduling).
 4. For each attempt, compute its keys and reuse what the store holds. See [Cache](#cache).
 5. For each attempt that runs a session: wait for the home of its session key, empty it, copy the start workspace into `workspace/` of the home, and record the content hash of each file. Either deserialize a copy of each template and insert the rows of the world or deserialize the databases of the recording of the turn.
 6. Create one tool server for each server.
@@ -648,8 +649,8 @@ When the plugin is unchanged, `lite` reuses attempt 1 of the pinned runs from th
    - The `tool()` helper of the Agent SDK accepts only Zod shapes. `claude()` therefore converts the schemas itself.
    - `codex()` serves each tool server over Streamable HTTP. Its transcript also names each call `mcp__<server>__<tool>`.
 7. Start the session of the harness. See [Isolation](#isolation) for the options of each harness.
-   - In the plugin arm of `claude()`, `plugins` holds the plugins of the case, each with `skipMcpDiscovery: true`.
-   - In the plugin arm of `codex()`, the home of the session holds an install of each plugin of the case (see [Plugins](#plugins)).
+   - In the plugin condition of `claude()`, `plugins` holds the plugins of the case, each with `skipMcpDiscovery: true`.
+   - In the plugin condition of `codex()`, the home of the session holds an install of each plugin of the case (see [Plugins](#plugins)).
 8. The harness writes each message or event of the session to the raw log.
    - The message stream does not show a slash command that the harness expanded. The harness therefore also writes each such command to the raw log as `{ "type": "hook", "input": … }`.
    - The raw log of an attempt is `.ascendo/local/logs/<harness>/sessions/<session-key>/<attempt>/raw.jsonl`. It is written there outside the staging directory as the session runs.
@@ -686,9 +687,9 @@ Two rules let later sessions read the prompt cache that an earlier one wrote. A 
 
 The rules are:
 
-- The runs of one session key take turns in one working directory (see [Isolation](#isolation)). Run 2 of a case and arm starts after run 1 ends. It reads the cached prefix of run 1.
+- The runs of one session key take turns in one working directory (see [Isolation](#isolation)). Run 2 of a case and condition starts after run 1 ends. It reads the cached prefix of run 1.
   - A run waits for its turn before it asks for a slot. A waiting run thus holds no slot.
-  - Different cases and arms still run in parallel. A suite with fewer session keys than `concurrency` therefore leaves slots empty.
+  - Different cases and conditions still run in parallel. A suite with fewer session keys than `concurrency` therefore leaves slots empty.
 - The first vote of a judge runs alone. The other votes start once it ends.
   - The votes share their prompt. The later votes therefore read it from the cache.
 
@@ -700,7 +701,7 @@ Deep conversations therefore finish early. Judging counts as two steps of a chai
 
 A mode gives every case the same number of runs. The runs of one session key therefore add the same length to every case. They change no order.
 
-The report orders the runs by case, arm, and attempt. The order in which the runs finish does not change this order.
+The report orders the runs by case, condition, and attempt. The order in which the runs finish does not change this order.
 
 ## Isolation
 
@@ -730,7 +731,7 @@ The harness owns the isolation of its sessions. `claude()` isolates them as foll
 - Every session has `settingSources: []`, `strictMcpConfig: true`, `persistSession` only for a turn recording, and `settings: { autoMemoryEnabled: false, disableBundledSkills: true }`.
 - An agent session and a turn recording also have `mcpServers` with the fake servers only, `systemPrompt: { type: 'preset', preset: 'claude_code' }`, and `permissionMode: 'auto'`. A judge vote has no MCP servers, its own system prompt, and `permissionMode: 'dontAsk'` (see [Graders](#graders)).
 - Each session key has one home for the invocation. The home is at `<harness>/agents/<first 16 characters of the key>/` in the directory of the invocation. Its working directory is `workspace/` in the home.
-  - The working directory is announced in every conversation. The runs of one case and arm therefore send the same prefix and can share the prompt cache.
+  - The working directory is announced in every conversation. The runs of one case and condition therefore send the same prefix and can share the prompt cache.
   - The runs take turns in the home. Core empties the home before each run and copies the start workspace into `workspace/`. The paths stay the same on every run.
   - The config directory and the home are not part of the cached prefix.
   - Each run has its own databases. Tool modules and graders are shared. They therefore keep no module-level state.
@@ -776,8 +777,8 @@ A later invocation reuses either when its key matches.
 
 - The session key covers what changes the session:
   - the harness version (for `claude()`, the Agent SDK version: the SDK pins Claude Code)
-  - the arm
-  - in the plugin arm, the digest of each plugin of the set (its manifest, its MCP declarations, `agents/`, `commands/`, `hooks/`, `output-styles/`, `settings.json`, `skills/`, and the reverse-domain directories of an Agent Plugin)
+  - the condition
+  - in the plugin condition, the digest of each plugin of the set (its manifest, its MCP declarations, `agents/`, `commands/`, `hooks/`, `output-styles/`, `settings.json`, `skills/`, and the reverse-domain directories of an Agent Plugin)
   - the harness ID and the settings of the harness
   - `+servers/`
   - the case ID
@@ -808,7 +809,7 @@ A later invocation reuses either when its key matches.
 - A complete `full` invocation prunes the store: it deletes every recording, attempt, grade, and judgement that it did not use. The store then holds only what the suite needs.
   - The prune also deletes every log whose entry is gone, including the log of a session that crashed before its entry was stored.
   - A stopped invocation used only part of the store. It therefore prunes nothing.
-  - `lite` prunes nothing either. It uses only attempt 1 of the plugin arm.
+  - `lite` prunes nothing either. It uses only attempt 1 of the plugin condition.
 
 ## Stops
 
@@ -833,7 +834,7 @@ The next invocation reuses the finished runs from the store and completes the ot
   - The report carries the error in `stopped.message`.
   - The CLI prints the summary, the report path, and the error. It then exits with 1.
 
-A run that fails its graders is a result, not a stop. In either mode, `asc run` exits with 2 only when a complete invocation has a role of the plugin arm of any harness that is `REGRESSED` against the pin of that harness (see [Pin](#pin)).
+A run that fails its graders is a result, not a stop. In either mode, `asc run` exits with 2 only when a complete invocation has a role of the plugin condition of any harness that is `REGRESSED` against the pin of that harness (see [Pin](#pin)).
 
 A stop of any harness keeps its own exit code. An interrupt exits with 130 over every other code. Otherwise, `asc run` exits with 0.
 
@@ -906,15 +907,15 @@ A new file goes to `store/` only when a checkout on another machine can reuse it
   - the settings of each model
   - the aggregates of each grader, each case, and each role
 - Each case has its role, its flags, and its trigger counts. In `full`, each case also has its `baseline` aggregates and its `difference`.
-- `roles` has the aggregates of each role that has a case: the mean, pass@k, and pass^k of the plugin arm, and in `full` of the baseline arm too. Targets must gain and canaries must hold, so no aggregate mixes the two.
+- `roles` has the aggregates of each role that has a case: the mean, pass@k, and pass^k of the plugin condition, and in `full` of the baseline condition too. Targets must gain and canaries must hold, so no aggregate mixes the two.
 - A `full` report also has a `verdicts` entry for each role that has a case: the test, the margin, the counted and left-out cases, the mean score of each side over the counted cases, the estimate, the interval, the verdict, and `detectable`.
 - A `full` report also has `inputs`. A pin of the report holds them: the harness version, the digest of each plugin of the source, the `run` settings, and the definition of each case.
 - With a pin, a report of either mode has `pin`:
   - the ID and `startedAt` of the pinned report
   - the inputs that changed
   - the `changed` cases
-  - the verdicts of the plugin arm against the pin
-  - in `full`, the verdicts of the baseline arm against the pin
+  - the verdicts of the plugin condition against the pin
+  - in `full`, the verdicts of the baseline condition against the pin
 - `cost` is what this invocation spent on agent sessions, judge votes, and turn recordings. Each of the three kinds gives its input, output, cache-read, and cache-creation tokens.
   - The judge votes count toward the report of the harness whose runs they grade. They run on the judge harness, which `settings.judge` names. The agent sessions and the recordings run on the harness of `settings.run`.
   - A harness without a price for a model reports tokens and no dollars. Each kind therefore gives `costUsd` only when every session of that kind reported a cost. A partial sum would understate it.
@@ -944,8 +945,8 @@ The pages of one reporter version share one script and one stylesheet in `local/
 - The script is a classic script, because a page that the browser opens from the file system cannot load a module script.
 - `buildAssets` builds both on each invocation. Rolldown bundles `html/client/index.tsx`, which imports `html/client/report.css`. A Rolldown plugin runs Tailwind on the stylesheet and emits it as an asset. The stylesheet takes its classes from `html/client/` alone (`source('.')`).
 - `html/client/` holds everything that the browser script bundles, and every component whose classes the stylesheet needs. `html/index.tsx` is the only module outside it: the server entry, which renders `client/page.tsx` into the document.
-- Each section of the page owns its folder below `html/client/`: `summary/` (the strip and its usage), `verdicts/` (one table with a header for each comparison, the control against the treatment and then each arm against the pin, and a line for each role under it), `cases/`, and `settings/`. `page.tsx` composes them, and `ui/` holds what several sections share. A section reaches `ui/` through the subpath `#html/client/ui/…`, never through `../`.
-- `cases/` discloses from the role down: a role opens into its pass@k and pass^k and the shift of the score and the cost of each of its cases, then its cases. A case opens into its attempts, and a grader of an attempt into its votes or its rationale. A folded role still shows its pass^k at the deepest k that both arms reached.
+- Each section of the page owns its folder below `html/client/`: `summary/` (the strip and its usage), `verdicts/` (one table with a header for each comparison, the control against the treatment and then each condition against the pin, and a line for each role under it), `cases/`, and `settings/`. `page.tsx` composes them, and `ui/` holds what several sections share. A section reaches `ui/` through the subpath `#html/client/ui/…`, never through `../`.
+- `cases/` discloses from the role down: a role opens into its pass@k and pass^k and the shift of the score and the cost of each of its cases, then its cases. A case opens into its attempts, and a grader of an attempt into its votes or its rationale. A folded role still shows its pass^k at the deepest k that both conditions reached.
 - `report.css` names the class sets that many elements repeat, such as `badge`, its tones, and the popover panel. Each element then carries one short class. The tones read theme tokens, so that each color has one source.
 
 Each page is static HTML. Its popovers use the `popover` attribute with CSS anchor positioning, and its sections and cases fold with `<details>`. Its hover cards are CSS. Only its islands run in the browser:
@@ -974,7 +975,7 @@ The message states what went wrong. `cause` holds the details.
 
 A failure in user code is wrapped with its context:
 
-- `GraderError`: the case, the arm, the attempt, and the grader. It also wraps `InvalidScoreError` and `JudgeError`.
+- `GraderError`: the case, the condition, the attempt, and the grader. It also wraps `InvalidScoreError` and `JudgeError`.
 - `FakeToolError`: the server, the tool, and the call. A tool handler that throws ends the session. The error stops the invocation instead of the agent seeing a tool error.
 - `JudgeError`: the judge and the vote.
 - `TurnRecordingError`: a turn whose session ended with an error. Such a turn cannot be the start of later turns or cases.
@@ -1053,13 +1054,13 @@ Only `asc sync` generates the types and `.ascendo/.gitignore`. Other commands do
 - Passthrough of `ANTHROPIC_BASE_URL`, proxy, and certificate variables for gateways and corporate networks.
 - A `bake` cache of the template databases. A template takes milliseconds to create. A copy takes microseconds.
 - Enforcing read-only graders with the Node permission model in a child process.
-- A refresh of the baseline arm alone. `--force` runs both arms again.
+- A refresh of the baseline condition alone. `--force` runs both conditions again.
 - Plugin MCP servers.
   - Claude Code names a server that a plugin declares `plugin:<plugin>:<server>`. Its tools are `mcp__plugin_<plugin>_<server>__<tool>`.
   - Ascendo registers each fake as a user server. Its tools are `mcp__<server>__<tool>`.
   - The tool name is the only thing that tells Claude which plugin a server belongs to. A session therefore cannot tell a fake of a plugin server from a user server.
   - A skill, an agent, or a hook matcher that names the plugin form of a tool does not match the fake.
-- A reference arm: a stored version of the plugin (such as a Git commit) in place of the baseline without the plugin. The same verdicts would then compare two versions of the plugin.
+- A reference condition: a stored version of the plugin (such as a Git commit) in place of the baseline without the plugin. The same verdicts would then compare two versions of the plugin.
 
 ## Sources
 
