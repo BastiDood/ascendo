@@ -83,13 +83,14 @@ describe(pinnableReports, () => {
 });
 
 describe(pinnableOf, () => {
-	test('pins only a complete full report of this version', () => {
-		expect.assertions(3);
+	test('pins only a complete full report of the whole suite and of this version', () => {
+		expect.assertions(4);
 
 		const full = fullReport(NEW);
 
 		expect(pinnableOf(full)).toBe(full);
 		expect(pinnableOf({ ...full, stopped: { reason: 'interrupt' } })).toBe('stopped');
+		expect(pinnableOf({ ...full, globs: ['tracker'] })).toBe('subset');
 		expect(pinnableOf(void 0)).toBe('unreadable');
 	});
 });
@@ -110,7 +111,7 @@ describe(PinSourceError, () => {
 		expect(message).toBe(
 			[
 				'claude: No report ID starts with ff.',
-				'The newest complete full reports:',
+				'The newest complete full reports of the whole suite:',
 				'  ab000000  2026-11-29T00:00:00Z  targets IMPROVED',
 				'codex: Report ff is a lite report, which has no baseline condition.',
 			].join('\n'),
@@ -124,6 +125,7 @@ function fullReport(id: string) {
 		mode: 'full',
 		id,
 		startedAt: '2026-11-29T00:00:00Z',
+		globs: [],
 		inputs: {
 			harness: '1.0.0',
 			plugins: { p: 'digest' },

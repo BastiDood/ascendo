@@ -74,7 +74,7 @@ Only plain data crosses a package boundary: a tool server is its tool definition
 | Mode         | `lite` runs the plugin condition once. `full` runs both conditions in two waves: a first wave of 3 runs sizes the second, so that each role has a verdict of enough power. |
 | Trigger      | A skill or an agent of the plugin that fired during a run.                                                                                                                 |
 | Group        | A directory of cases and other groups. It only names them.                                                                                                                 |
-| Suite        | All cases and conversations that one command runs.                                                                                                                         |
+| Suite        | All cases and conversations of one directory.                                                                                                                              |
 
 ## File System Conventions
 
@@ -160,7 +160,7 @@ Discovery takes each section out of the front matter and checks it with the `ove
 
 ## Harnesses
 
-`harness` in `+config.ts` lists one harness or several. Each harness runs every case that does not restrict itself with `harness` in its front matter.
+`harness` in `+config.ts` lists one harness or several. Each harness runs every case that does not restrict itself with `harness` in its front matter. A harness that runs no selected case does not start and writes no report.
 
 The harnesses run side by side on one scheduler. `concurrency` caps the sessions of every harness together.
 
@@ -241,6 +241,12 @@ The mode is the subcommand of `asc run`. It chooses what to run and overrides no
 - The baseline condition omits the plugins entirely and with them the fakes of their servers. The no-plugin baseline of `claude plugin eval` does the same (see [Plugins](#plugins)). Both conditions get the user servers of `+servers/`.
   - The `skills` option cannot ablate a skill that a prompt invokes by slash command. Ascendo therefore does not ablate by skill.
 - The run of `lite` is attempt 1 of the plugin condition of `full`. The two modes share its cache entry. Each mode reuses what the other ran.
+- Both modes take globs that select a subset of the cases, such as `asc run full tracker "*/search"`. Without a glob, every case runs.
+  - A glob selects a case when `path.posix.matchesGlob` matches the case ID or one of its groups. `tracker` thus selects every case of that group.
+  - A glob that matches no case is an `UnmatchedGlobError`.
+  - Discovery loads and checks the whole suite first. A subset therefore finds the same errors and gets the same digests as the whole suite.
+  - The globs are not part of any key. A subset reuses the runs of the whole suite, and the whole suite reuses the runs of a subset.
+  - The verdicts, the waves, and the exit code cover the selected cases. The report holds the globs, and it cannot be pinned (see [Pin](#pin)).
 - `full` sizes the runs of each role in two waves (see [Waves](#waves)). A verdict gains more power from distinct cases than from runs (see [Power](#power)).
 - Both modes compare the plugin condition with the pin. Only `full` also compares the baseline condition. Only a `full` report can be pinned (see [Pin](#pin)).
 
@@ -619,15 +625,15 @@ The runs of a role count planned attempts, errored ones included. The second wav
 
 ### Pin
 
-A pin is a deliberate reference: the score tallies of a complete `full` report that the author chose. Each later `full` invocation compares both conditions with it. Each later `lite` invocation compares its plugin condition with it.
+A pin is a deliberate reference: the score tallies of a complete `full` report of the whole suite that the author chose. Each later `full` invocation compares both conditions with it. Each later `lite` invocation compares its plugin condition with it.
 
 `asc pin` selects a report by these rules:
 
-- `asc pin` pins the newest complete `full` report.
+- `asc pin` pins the newest complete `full` report of the whole suite.
 - `asc pin <id>` pins the report whose ID starts with `<id>`. Git takes a commit the same way. `asc run` prints the first 8 characters of the ID in its last line.
 - A prefix that more than one report shares is rejected with the full IDs of the matches.
-- A `lite` report and a stopped report cannot be pinned.
-- An unknown or unpinnable ID is rejected with the five newest complete `full` reports. The message gives the ID, `startedAt`, and plugin verdicts of each. The author picks one from the message.
+- A `lite` report, a stopped report, and a report of a subset cannot be pinned. A pin of a subset would drop the tallies of every other case.
+- An unknown or unpinnable ID is rejected with the five newest complete `full` reports of the whole suite. The message gives the ID, `startedAt`, and plugin verdicts of each. The author picks one from the message.
 
 `asc pin` skips `lite` reports by their file name, reads the `full` reports one at a time, newest first, and stops at the first one it needs.
 
@@ -708,9 +714,11 @@ When the plugin is unchanged, `lite` reuses attempt 1 of the pinned runs from th
     - The copy of the evidence for the judges is made when the first vote gets a slot.
 11. Write the report. Delete the temporary directories in all cases. This includes an interrupt.
 
-The CLI commands are `asc run lite` and `asc run full` (see [Modes](#modes)). Each passes the current directory as the root, `./evals` (or `--suite <dir>`) as the suite, and the current directory (or `--marketplace <dir>`) as the plugin source.
+The CLI commands are `asc run lite` and `asc run full` (see [Modes](#modes)). Each passes the current directory as the root, `./evals` (or `--suite <dir>`) as the suite, and the current directory (or `--marketplace <dir>`) as the plugin source. The positional arguments are the globs.
 
-`--force` runs every session and records every turn again instead of reusing them. Ctrl+C stops the invocation.
+`--force` runs every selected session and records every turn that it continues again instead of reusing them. Ctrl+C stops the invocation.
+
+The recording of a turn is part of the session key of every case that continues it (see [Cache](#cache)). After `--force` with globs, the cases outside the subset that continue a turn that was recorded again therefore run again too.
 
 ## Scheduling
 
@@ -940,6 +948,7 @@ A new file goes to `store/` only when a checkout on another machine can reuse it
 - `startedAt` is the start of the invocation.
 - The report contains:
   - the mode
+  - `globs`, the globs that selected its cases, empty for the whole suite
   - every run with every grader score, rationale, and judge vote
   - the triggers that fired
   - what came from the cache
@@ -978,7 +987,7 @@ A reporter renders a `Report` and does nothing else. Each reporter is a package 
 
 - `@ascendo/reporter-ansi` gives the lines that `asc run` prints. The CLI depends on it.
 - Both reporters disclose how `full` sized each role: the runs per case, the reason that its waves stopped, and `detectable` at 80% power against the target. Both label each interval with the confidence of the report. The HTML page also lists the power in its settings, and for `full` the first wave, `maxRuns`, and the target.
-- Both reporters list the cases of a role by ID, so that the cases of a group stay together.
+- Both reporters list the cases of a role by ID, so that the cases of a group stay together. Both name the globs of a subset.
 - Both reporters call the reference of a pin comparison "Pin" or "Pinned". "Baseline" means only the condition without the plugins.
 - `@ascendo/reporter-html` is an optional peer of the CLI.
   - When the project installs it, `asc run` also writes a page of each JSON report to `local/html/harnesses/<harness>/`, with the same name and the extension `.html`.
@@ -1047,10 +1056,11 @@ The cases of the suite have their own errors:
 
 - `MissingPromptError`: a case has no `+prompt.md`.
 - `NestedCaseError`: a case is inside another case.
+- `UnmatchedGlobError`: a glob of `asc run` matches no case.
 
 The pin has two errors of its own:
 
-- `PinSourceError`: `asc pin` found no report to pin. It gives the reason of each harness: `none`, `unknown`, `ambiguous`, `unreadable` (another version of Ascendo wrote the report or it is not a valid report), `lite`, or `stopped`.
+- `PinSourceError`: `asc pin` found no report to pin. It gives the reason of each harness: `none`, `unknown`, `ambiguous`, `unreadable` (another version of Ascendo wrote the report or it is not a valid report), `lite`, `stopped`, or `subset` (globs selected the cases of the report).
 - `InvalidPinError`: `.ascendo/pins/<harness>.json` is not valid JSON or does not match the pin format. Both modes read the pin before any session. A broken pin therefore stops the invocation before it costs anything.
 
 `formatError` from `@ascendo/core` renders the chain: the message of each `AscendoError`, a `ZodError` cause as its readable issues, an operating system error as its message, and any other error with its stack. Such an error comes from user code or from a bug.
@@ -1101,7 +1111,6 @@ Only `asc sync` generates the types and `.ascendo/.gitignore`. Other commands do
 - Cost limits.
 - Isolation from the built-in plugins and other defaults of the harness. Ascendo uses the harness as it is.
 - Rows and files that more than one case shares.
-- Suite filtering by glob.
 - A command that deletes the stale entries of the store. `.ascendo/store/` can be deleted by hand, at the cost of every session in it.
 - Passthrough of `ANTHROPIC_BASE_URL`, proxy, and certificate variables for gateways and corporate networks.
 - A `bake` cache of the template databases. A template takes milliseconds to create. A copy takes microseconds.

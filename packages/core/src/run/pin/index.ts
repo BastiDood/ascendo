@@ -30,7 +30,7 @@ interface HarnessSource {
 
 /**
  * Pins, for each harness, the report whose ID starts with `prefix`, or else its newest complete
- * `full` report, so that the author chooses the reference. A harness without such a report keeps
+ * `full` report of the whole suite, so that the author chooses the reference. A harness without such a report keeps
  * its pin. When no harness has one, the error says why for each.
  */
 export async function pinReport(root: string, prefix?: string) {

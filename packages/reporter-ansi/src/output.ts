@@ -74,10 +74,16 @@ function scoredVerdict({ passed, score }: Pick<FinishedRun, 'passed' | 'score'>,
 	return `${outcome} ${formatRate(score)}`;
 }
 
-/** A section for each role, then the runs to check, then the comparison with the pin, then the usage. */
+/**
+ * The globs of a subset, then a section for each role, then the runs to check, then the comparison with
+ * the pin, then the usage.
+ */
 export function reportLines(report: Report, paint: Paint) {
 	const sections =
 		report.mode === 'lite' ? liteRoleSections(report, paint) : fullRoleSections(report, paint);
+	if (report.globs.length > 0) {
+		sections.unshift([paint('yellow', `Only the cases that match ${report.globs.join(', ')}`)]);
+	}
 	const checks = checkLines(report, paint);
 	if (checks.length > 0) sections.push(checks);
 	if (typeof report.pin !== 'undefined') {

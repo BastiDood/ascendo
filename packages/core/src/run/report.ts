@@ -93,6 +93,8 @@ interface ReportBase {
 	/** The end of the report file name, which `asc pin` takes. */
 	readonly id: string;
 	readonly suite: string;
+	/** The globs that selected the cases; empty when every case of the suite ran. */
+	readonly globs: readonly string[];
 	readonly startedAt: string;
 	readonly settings: Settings;
 	/** The confidence of every interval of the report, in either mode. */
@@ -135,6 +137,7 @@ export type Report = LiteReport | FullReport;
 export interface ReportInput {
 	readonly id: string;
 	readonly suite: string;
+	readonly globs: readonly string[];
 	readonly startedAt: string;
 	readonly mode: Mode;
 	readonly settings: Settings;
@@ -154,6 +157,7 @@ export interface ReportInput {
 export function buildReport({
 	id,
 	suite,
+	globs,
 	startedAt,
 	mode,
 	settings,
@@ -177,6 +181,7 @@ export function buildReport({
 		version: REPORT_VERSION,
 		id,
 		suite,
+		globs,
 		startedAt,
 		settings,
 		confidence: CONFIDENCE,

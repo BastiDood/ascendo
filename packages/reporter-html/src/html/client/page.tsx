@@ -65,9 +65,9 @@ export function Page({ report }: { report: Report }) {
 	);
 }
 
-/** What the report is: its ID, and when it started. The harness opens every setting of the run. */
+/** What the report is: its ID, when it started, and the globs of a subset. The harness opens every setting of the run. */
 function Header({ report }: { report: Report }) {
-	const { id, settings, startedAt, stopped } = report;
+	const { id, settings, startedAt, globs, stopped } = report;
 	return (
 		<header class="sticky top-0 z-10 border-b bg-background/85 backdrop-blur">
 			<div class="flex h-14 items-center gap-2 px-4 text-sm">
@@ -79,6 +79,17 @@ function Header({ report }: { report: Report }) {
 				<Pill kind="Started" tone="neutral">
 					<Island name="dateTime" props={{ value: startedAt }} />
 				</Pill>
+				{globs.length === 0 ? null : (
+					<Pill
+						kind="Globs"
+						tone="caution"
+						title={`Only the cases that match ${globs.join(', ')} ran.`}
+					>
+						<span class="max-w-96 truncate font-mono font-semibold">
+							{globs.join(', ')}
+						</span>
+					</Pill>
+				)}
 				<Popover
 					id="settings"
 					label="Open the settings of the run."

@@ -46,7 +46,7 @@ asc.command('sync')
 
 asc.command('run')
 	.description(
-		'Run each case of the suite against the plugin, reusing every unchanged run of earlier invocations.',
+		'Run the cases of the suite against the plugin, reusing every unchanged run of earlier invocations.',
 	)
 	.addCommand(
 		modeCommand(
@@ -63,7 +63,7 @@ asc.command('run')
 
 asc.command('pin')
 	.description(
-		'Pin a complete full report as the reference that later runs compare with: the newest one, or the one whose ID starts with the given prefix.',
+		'Pin a complete full report of the whole suite as the reference that later runs compare with: the newest one, or the one whose ID starts with the given prefix.',
 	)
 	.argument('[id]', 'Report ID or a unique prefix of it, as asc run prints it.')
 	.action(async id => {
@@ -88,14 +88,22 @@ asc.command('clean')
 function modeCommand(mode: Mode, description: string) {
 	return new Command(mode)
 		.description(description)
+		.argument(
+			'[globs...]',
+			'Run only the cases whose ID or group matches a glob, such as tracker or "*/search".',
+		)
 		.addOption(SUITE)
 		.option(
 			'--marketplace <directory>',
 			'Directory with .claude-plugin/marketplace.json, or one plugin, relative to the current directory.',
 			'.',
 		)
-		.option('--force', 'Run every session again instead of reusing earlier runs.', false)
-		.action(async ({ suite, marketplace, force }) => {
+		.option(
+			'--force',
+			'Run every selected session again instead of reusing earlier runs.',
+			false,
+		)
+		.action(async (globs, { suite, marketplace, force }) => {
 			using interrupt = new Interrupt();
 
 			// A broken install of the reporter fails before the suite runs.
@@ -106,6 +114,7 @@ function modeCommand(mode: Mode, description: string) {
 				suite: resolve(root, suite),
 				source: resolve(root, marketplace),
 				mode,
+				globs,
 				env,
 				force,
 				signal: interrupt.signal,

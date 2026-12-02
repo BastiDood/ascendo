@@ -33,6 +33,7 @@ import {
 import { ROLES, type Role } from './role.ts';
 import { Scheduler } from './schedule.ts';
 import { decide, reasonOf, sizedCasesOf } from './score/index.ts';
+import { selectCases } from './select.ts';
 import { harnessesOf, judgeOf, resolveSettings } from './settings.ts';
 import { RateLimitedError, stopOf, type RateLimit } from './stop.ts';
 import { Store } from './store.ts';
@@ -46,9 +47,11 @@ export interface RunOptions {
 	/** A directory with `.claude-plugin/marketplace.json`, or one plugin. */
 	readonly source: string;
 	readonly mode: Mode;
+	/** Selects the cases whose ID or group matches one of them; without a glob, every case of the suite runs. */
+	readonly globs: readonly string[];
 	/** The environment of the host, from which the harness takes its credentials and nothing else. */
 	readonly env: Readonly<Record<string, string | undefined>>;
-	/** Runs every session again instead of reusing the cache. */
+	/** Runs every selected session, and records every turn that it continues, again instead of reusing the cache. */
 	readonly force: boolean;
 	/** Finished runs stay in the cache and in the report. */
 	readonly signal: AbortSignal;
@@ -94,6 +97,7 @@ interface SharedRun extends Pick<
 	/** One report ID for the reports of every harness, so that `asc pin <id>` pins them together. */
 	readonly id: string;
 	readonly suite: string;
+	readonly globs: readonly string[];
 	readonly startedAt: string;
 	readonly concurrency: number;
 	/** The most runs of each case in each condition that the waves of a role plan. */
@@ -104,21 +108,23 @@ interface SharedRun extends Pick<
 }
 
 /**
- * Runs the suite on each harness of `+config.ts`, side by side on one scheduler. Each harness has
- * its own store, ledger, stop, report, and pin. Returns the report of each harness.
+ * Runs the suite on each harness of `+config.ts` that runs a selected case, side by side on one
+ * scheduler. Each has its own store, ledger, stop, report, and pin. Returns the report of each.
  */
 export async function runSuite({
 	root,
 	suite,
 	source,
 	mode,
+	globs,
 	env,
 	force,
 	signal,
 	onRun,
 }: RunOptions) {
 	const plugins = await loadPlugins(source);
-	const { config, cases, modules } = await discoverWithImports(suite, plugins);
+	const { config, cases: discovered, modules } = await discoverWithImports(suite, plugins);
+	const cases = selectCases(discovered, globs);
 	const [pluginDigests, servers] = await Promise.all([
 		Promise.all(
 			plugins.map(
@@ -140,6 +146,7 @@ export async function runSuite({
 		directory: directory.path,
 		id: createReportId(),
 		suite: basename(suite),
+		globs,
 		startedAt: Temporal.Now.instant().toString({ smallestUnit: 'second' }),
 		concurrency: config.concurrency,
 		maxRuns: config.maxRuns,
@@ -160,7 +167,12 @@ export async function runSuite({
 
 	// Every harness reads its pin before any session runs, so that a broken pin costs nothing.
 	const lanes = await Promise.all(
-		harnessesOf(config).map(async harness => await openLane(shared, harness, cases)),
+		harnessesOf(config).flatMap(harness => {
+			const own = cases.filter(
+				({ harness: set }) => typeof set === 'undefined' || set.includes(harness.id),
+			);
+			return own.length === 0 ? [] : [openLane(shared, harness, own)];
+		}),
 	);
 	let total = 0;
 	let finished = 0;
@@ -247,18 +259,15 @@ async function openLane(
 		recordings: new Memo(async job => await recordTurn(invocation, job)),
 	};
 
-	const own = cases.filter(
-		({ harness: set }) => typeof set === 'undefined' || set.includes(harness.id),
-	);
 	const plan = planOf(mode);
 	return {
 		harness: harness.id,
 		invocation,
 		stop,
-		cases: own,
+		cases,
 		plan,
-		chains: planChains({ cases: own, conditions: plan.conditions }),
-		pinContext: await pinContextOf(invocation, harness.id, own),
+		chains: planChains({ cases, conditions: plan.conditions }),
+		pinContext: await pinContextOf(invocation, harness.id, cases),
 	};
 }
 
@@ -272,7 +281,7 @@ interface LaneProgress {
 
 /** The roles of a lane run their waves side by side on the shared scheduler. */
 async function runLane(
-	{ root, id, suite, startedAt, mode, signal, failure, maxRuns }: SharedRun,
+	{ root, id, suite, globs, startedAt, mode, signal, failure, maxRuns }: SharedRun,
 	{ harness, invocation, stop, cases, plan, chains, pinContext }: Lane,
 	progress: LaneProgress,
 ) {
@@ -300,6 +309,7 @@ async function runLane(
 	const report = buildReport({
 		id,
 		suite,
+		globs,
 		startedAt,
 		mode,
 		settings: invocation.settings,
