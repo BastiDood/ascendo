@@ -40,7 +40,7 @@ describe(verdictOf, () => {
 });
 
 describe(judgeRoles, () => {
-	test('takes the Newcombe bound when the paired interval collapses, and improves without a detectable effect', () => {
+	test('takes the Newcombe bound when the paired interval collapses, and still gives the detectable effect when it improves', () => {
 		expect.assertions(3);
 
 		// Every difference is 1, so the paired interval is the point 1; 18/18 against 0/18 sets the lower bound.
@@ -51,7 +51,8 @@ describe(judgeRoles, () => {
 
 		expect(targets?.interval?.lower).toBeCloseTo(0.7513, 4);
 		expect(targets?.verdict).toBe('IMPROVED');
-		expect(targets).not.toHaveProperty('detectable');
+		// The longer side is 1 − 0.7513, since the upper bound stays at 1.
+		expect(targets?.detectable).toBeCloseTo((1 - 0.7513) * (1 + 0.8416 / 1.96), 3);
 	});
 
 	test('judges one case on the Newcombe interval of its fractional passes', () => {

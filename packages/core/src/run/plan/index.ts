@@ -13,10 +13,9 @@ export interface PlannedCase {
 
 export type TurnOf<Case extends PlannedCase> = NonNullable<Case['continues']>;
 
-export interface JobPlan<Case> {
+export interface ChainPlan<Case> {
 	readonly cases: readonly Case[];
 	readonly conditions: readonly Condition[];
-	readonly runs: number;
 }
 
 export interface TurnJob<Turn> {
@@ -28,14 +27,24 @@ export interface TurnJob<Turn> {
 	readonly priority: number;
 }
 
-export interface AttemptJob<Case extends PlannedCase> {
+/** What every attempt of one case in one condition shares: its turn and its priorities. */
+export interface Chain<Case extends PlannedCase> {
 	readonly case: Case;
 	readonly condition: Condition;
-	readonly attempt: number;
 	readonly turn?: TurnJob<TurnOf<Case>>;
 	readonly priority: number;
 	/** A vote waits for the session of its attempt, so it sits one level deeper. */
 	readonly votePriority: number;
+}
+
+export interface AttemptJob<Case extends PlannedCase> extends Chain<Case> {
+	readonly attempt: number;
+}
+
+/** The attempt numbers of one wave, both included. */
+export interface Attempts {
+	readonly first: number;
+	readonly last: number;
 }
 
 interface ConditionPlan<Turn> {
@@ -50,40 +59,47 @@ const CHAIN = 1000;
 const JUDGE_STEPS = 2;
 
 /**
- * Sessions on the longest chain start first, and the deeper session wins a tie, so that a deep
- * conversation does not finish last.
+ * One chain for each case in each condition, planned once for every case of an invocation, so that
+ * each turn has one job that every wave shares. Sessions on the longest chain start first, and the
+ * deeper session wins a tie, so that a deep conversation does not finish last.
  */
-export function planJobs<Case extends PlannedCase>({ cases, conditions, runs }: JobPlan<Case>) {
+export function planChains<Case extends PlannedCase>({ cases, conditions }: ChainPlan<Case>) {
 	return conditions.flatMap(condition => {
 		const plan: ConditionPlan<TurnOf<Case>> = {
 			condition,
 			jobs: new Map<TurnOf<Case>, Writable<TurnJob<TurnOf<Case>>>>(),
 		};
-		return cases.flatMap(evalCase => attemptsOf(plan, evalCase, runs));
+		return cases.map(evalCase => chainOf(plan, evalCase));
 	});
 }
 
-function attemptsOf<Case extends PlannedCase>(
-	plan: ConditionPlan<TurnOf<Case>>,
-	evalCase: Case,
-	runs: number,
+/** The attempts of one wave of each chain, chain by chain. */
+export function attemptsOf<Case extends PlannedCase>(
+	chains: readonly Chain<Case>[],
+	{ first, last }: Attempts,
 ) {
+	return chains.flatMap(chain =>
+		Array.from(
+			{ length: last - first + 1 },
+			(_, index) => ({ ...chain, attempt: first + index }) satisfies AttemptJob<Case>,
+		),
+	);
+}
+
+function chainOf<Case extends PlannedCase>(plan: ConditionPlan<TurnOf<Case>>, evalCase: Case) {
 	const judged = evalCase.judges.length > 0 ? JUDGE_STEPS : 0;
 	const turn = continuedJob(plan, evalCase, judged);
 	const depth = typeof turn === 'undefined' ? 1 : turn.depth + 1;
 	const chain = depth + judged;
 
-	return Array.from({ length: runs }, (_, index) => {
-		const job: Writable<AttemptJob<Case>> = {
-			case: evalCase,
-			condition: plan.condition,
-			attempt: index + 1,
-			priority: priorityOf(chain, depth),
-			votePriority: priorityOf(chain, depth + 1),
-		};
-		if (typeof turn !== 'undefined') job.turn = turn;
-		return job;
-	});
+	const planned: Writable<Chain<Case>> = {
+		case: evalCase,
+		condition: plan.condition,
+		priority: priorityOf(chain, depth),
+		votePriority: priorityOf(chain, depth + 1),
+	};
+	if (typeof turn !== 'undefined') planned.turn = turn;
+	return planned;
 }
 
 function continuedJob<Case extends PlannedCase>(

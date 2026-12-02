@@ -19,8 +19,8 @@ Keep it current. Change it when a decision changes. Remove text that is no longe
 - Another frontend, such as a web UI, uses the same core API.
 - Core does not assume base directories. Core owns the layout below them (for example `<root>/package.json` and `<root>/.ascendo/`) and traverses it by its conventions.
 - Core also owns:
-  - The domain defaults: the concurrency, the grader weight, judge votes, and the harness itself as the judge harness when it names none.
-  - The conditions and the runs of each mode.
+  - The domain defaults: the concurrency, `maxRuns`, the grader weight, judge votes, and the harness itself as the judge harness when it names none.
+  - The conditions of each mode and the rule that sizes its waves.
   - The pass threshold. It is always 1.
   - The parameters of the verdicts.
 - `+config.ts` is the source of truth for the settings. The defaults of core apply only where it leaves a setting unset. The CLI has no flags that override settings.
@@ -56,24 +56,24 @@ Only plain data crosses a package boundary: a tool server is its tool definition
 
 ## Terms
 
-| Term         | Meaning                                                                                                 |
-| ------------ | ------------------------------------------------------------------------------------------------------- |
-| Server       | A fake MCP server: an optional schema and one tool module per tool.                                     |
-| Tool         | One tool of a server: input schema, optional output schema, description, MCP metadata, and handler.     |
-| Case         | One evaluation: a prompt, a role, a world, a workspace, and graders.                                    |
-| Role         | `target` is a case that the plugin should make pass. `canary` is a case that passes without it.         |
-| World        | The start state of the server databases: rows and faults.                                               |
-| Workspace    | The files in the working directory of the agent at the start of a run.                                  |
-| Conversation | A tree of turns. A case can continue a turn instead of starting from a world.                           |
-| Turn         | One user message of a conversation. It is recorded once and resumed by every case that continues it.    |
-| Grader       | One check on a finished run. It returns a score from 0 to 1.                                            |
-| Judge        | A grader that a model runs from a Markdown rubric.                                                      |
-| Condition    | `baseline` runs without the plugins under test. `plugin` runs with them.                                |
-| Run          | One execution of one case in one condition. The mode sets the conditions and the runs of each case.     |
-| Pooled       | The runs of one condition across the cases of a role, taken as one sample without regard to their case. |
-| Mode         | `lite` runs the plugin condition once. `full` runs both conditions three times.                         |
-| Trigger      | A skill or an agent of the plugin that fired during a run.                                              |
-| Suite        | All cases and conversations that one command runs.                                                      |
+| Term         | Meaning                                                                                                                    |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| Server       | A fake MCP server: an optional schema and one tool module per tool.                                                        |
+| Tool         | One tool of a server: input schema, optional output schema, description, MCP metadata, and handler.                        |
+| Case         | One evaluation: a prompt, a role, a world, a workspace, and graders.                                                       |
+| Role         | `target` is a case that the plugin should make pass. `canary` is a case that passes without it.                            |
+| World        | The start state of the server databases: rows and faults.                                                                  |
+| Workspace    | The files in the working directory of the agent at the start of a run.                                                     |
+| Conversation | A tree of turns. A case can continue a turn instead of starting from a world.                                              |
+| Turn         | One user message of a conversation. It is recorded once and resumed by every case that continues it.                       |
+| Grader       | One check on a finished run. It returns a score from 0 to 1.                                                               |
+| Judge        | A grader that a model runs from a Markdown rubric.                                                                         |
+| Condition    | `baseline` runs without the plugins under test. `plugin` runs with them.                                                   |
+| Run          | One execution of one case in one condition. The mode sets the conditions and the runs of each case.                        |
+| Pooled       | The runs of one condition across the cases of a role, taken as one sample without regard to their case.                    |
+| Mode         | `lite` runs the plugin condition once. `full` runs both conditions in waves until each role has a verdict of enough power. |
+| Trigger      | A skill or an agent of the plugin that fired during a run.                                                                 |
+| Suite        | All cases and conversations that one command runs.                                                                         |
 
 ## File System Conventions
 
@@ -143,6 +143,7 @@ export default {
 - `judge` (optional, a field of the harness) is the harness whose sessions vote for the judges. It can be the same adapter with other settings or another adapter. Without it, the harness judges its own runs with its own settings.
 - `database` (optional) is the schema layer of the fake servers (see [Servers](#servers)).
 - `concurrency` (default 1) is the most sessions that run at the same time: agent sessions, judge votes, and turn recordings together.
+- `maxRuns` (default 10, at least 2) is the most runs of each case in each condition that the waves of `full` plan for a role (see [Waves](#waves)).
 
 The YAML front matter of `+prompt.md` and of a turn can override the settings of the harness in a section named by the harness ID, such as `claude: { maxTurns: 20 }`. A judge `.md` front matter can override the settings of the judge harness the same way.
 
@@ -226,16 +227,16 @@ One fake serves every plugin that declares a server of its name. The fake keeps 
 
 The mode is the subcommand of `asc run`. It chooses what to run and overrides no setting.
 
-| Mode   | Conditions          | Runs per condition | Output                                                                                            |
-| ------ | ------------------- | ------------------ | ------------------------------------------------------------------------------------------------- |
-| `lite` | plugin              | 1                  | The graders, the triggers, the scores of each case, and the plugin condition against the pin.     |
-| `full` | baseline and plugin | 3                  | The output of `lite`, the baseline, a verdict for each role, and both conditions against the pin. |
+| Mode   | Conditions          | Runs per condition            | Output                                                                                            |
+| ------ | ------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------- |
+| `lite` | plugin              | 1                             | The graders, the triggers, the scores of each case, and the plugin condition against the pin.     |
+| `full` | baseline and plugin | 2 to `maxRuns`, for each role | The output of `lite`, the baseline, a verdict for each role, and both conditions against the pin. |
 
 - The baseline condition omits the plugins entirely and with them the fakes of their servers. The no-plugin baseline of `claude plugin eval` does the same (see [Plugins](#plugins)). Both conditions get the user servers of `+servers/`.
   - The `skills` option cannot ablate a skill that a prompt invokes by slash command. Ascendo therefore does not ablate by skill.
 - The run of `lite` is attempt 1 of the plugin condition of `full`. The two modes share its cache entry. Each mode reuses what the other ran.
 - Only a complete `full` invocation prunes the store (see [Cache](#cache)). Each entry that `lite` uses is also one that `full` uses. A prune by `lite` would delete the other attempts and the baseline condition.
-- The mode fixes the runs. A verdict gains power from more distinct cases (see [Power](#power)).
+- `full` sizes the runs of each role in waves (see [Waves](#waves)). A verdict gains more power from distinct cases than from runs (see [Power](#power)).
 - Both modes compare the plugin condition with the pin. Only `full` also compares the baseline condition. Only a `full` report can be pinned (see [Pin](#pin)).
 
 ## Servers
@@ -540,7 +541,7 @@ The Newcombe interval stays wide at 0% and 100%. The union keeps a verdict from 
 
 For example, 12 canaries that pass every run in both conditions give $L = -0.096$ and `SUSTAINED`. 8 such canaries give $L = -0.138$ and `INCONCLUSIVE`.
 
-An `INCONCLUSIVE` verdict with an interval also gives `detectable`: the smallest distance from the null bound that a test of this width detects with 80% power. The null bound is $0$ for a target and $-\delta$ for a canary.
+Every verdict with an interval also gives `detectable`: the smallest distance from the null bound that a test of this width detects with 80% power. The null bound is $0$ for a target and $-\delta$ for a canary.
 
 A canary is `SUSTAINED` with at least 80% power when $\mu_d \ge -\delta + \text{detectable}$. A canary is `REGRESSED` with at least 80% power when $\mu_d \le -\delta - \text{detectable}$.
 
@@ -573,6 +574,39 @@ A suite therefore gains more power from distinct cases than from runs.
 Variants of one scenario tend to pass or fail together. Cases that continue the same recorded turn share its sample. Both count for less than distinct cases.
 
 Each role is tested on its own cases. Graders add no data points: all the graders of a run read the same session.
+
+### Waves
+
+`full` runs each role in waves. A wave gives every case of the role the same number of new runs in each condition. The roles of a harness run their waves side by side on the shared scheduler.
+
+1. The first wave plans 2 runs per case. Two runs are the fewest that show the run noise of a case.
+2. After each wave, the planner reads the completed runs of the role. The role stops when the union interval of its verdict detects an effect of $\delta = 0.1$ with 80% power, that is, when `detectable` is at most $\delta$.
+3. Otherwise the planner predicts the union interval at more runs per case. The next wave goes to the fewest runs whose prediction meets the target, or else to `maxRuns`.
+
+The prediction splits the variance of the $d_i$ into the spread between the cases and the noise of the runs. This is the method-of-moments estimate of a one-way random-effects model:
+
+- $v^{\text{plugin}}$ and $v^{\text{baseline}}$ are the variance of one run score in each condition: the mean sample variance over the cases with at least two completed runs in that condition. Without such a case, it is the bound $\mu(1 - \mu)$ of the pooled mean $\mu$. This bound only sizes the waves. The verdict never uses it.
+- $n_i$ is the number of completed runs of case $i$ in a condition. With equal run counts, the sum below is the mean noise of the cases. With errored runs, each case adds the noise of its own runs.
+
+$$\hat\sigma^2_{\text{between}} = \max\left(0,\ s_d^2 - \frac{1}{N} \sum_i \left(\frac{v^{\text{plugin}}}{n^{\text{plugin}}_i} + \frac{v^{\text{baseline}}}{n^{\text{baseline}}_i}\right)\right)$$
+
+At $K$ runs per case, the paired part has the variance $\hat\sigma^2_{\text{between}} + (v^{\text{plugin}} + v^{\text{baseline}}) / K$. The Newcombe part keeps the pooled rate of each condition over $N \cdot K$ runs. The prediction combines both parts with the same union and `detectable` as the verdict.
+
+A first wave estimates the spread between the cases too roughly to give up on more runs. A role that misses the target therefore spends its runs up to `maxRuns`. Each run only narrows the interval.
+
+The waves of a role stop for one of three reasons:
+
+| Reason        | Meaning                                                                                                          | Action                 |
+| ------------- | ---------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| `reached`     | The verdict detects the target with 80% power.                                                                   | None.                  |
+| `max-runs`    | The role reached `maxRuns`. More runs would meet the target.                                                     | Raise `maxRuns`.       |
+| `needs-cases` | The role has fewer than two counted cases, or at `maxRuns` the spread between its cases alone misses the target. | Add cases to the role. |
+
+The stop reads only the width of the interval, never the verdict. A role that stops early therefore does not favor a verdict.
+
+The runs of a role count planned attempts, errored ones included. A later wave never runs an errored attempt again. It starts at the next attempt number.
+
+`pnpm --filter @ascendo/core simulate` runs the waves and the verdict of core on synthetic pass/fail runs. It checks that a role at the margin gets a false verdict in at most 2.5% of invocations. It exits with 1 otherwise.
 
 ### Pin
 
@@ -628,7 +662,7 @@ In both modes, an invocation whose plugin condition is `REGRESSED` against the p
 
 To move the reference, run `asc pin` again and commit `.ascendo/pins/`. `git log` on the pin of a harness shows each re-pin.
 
-`lite` compares its one run per case with the three pinned runs. It is therefore a cheap alarm for a large regression during iteration. It is not proof that a change is safe.
+`lite` compares its one run per case with the pinned runs. It is therefore a cheap alarm for a large regression during iteration. It is not proof that a change is safe.
 
 Its interval is wider. `REGRESSED` therefore needs a large drop. Even when every run passes, `SUSTAINED` needs at least 35 cases.
 
@@ -699,7 +733,7 @@ A waiting session with a higher priority starts first. The priority is the lengt
 
 Deep conversations therefore finish early. Judging counts as two steps of a chain: the first vote, then the others.
 
-A mode gives every case the same number of runs. The runs of one session key therefore add the same length to every case. They change no order.
+A wave gives every case of a role the same number of runs. The runs of one session key therefore add the same length to every case of the role. They change no order.
 
 The report orders the runs by case, condition, and attempt. The order in which the runs finish does not change this order.
 
@@ -810,6 +844,7 @@ A later invocation reuses either when its key matches.
   - The prune also deletes every log whose entry is gone, including the log of a session that crashed before its entry was stored.
   - A stopped invocation used only part of the store. It therefore prunes nothing.
   - `lite` prunes nothing either. It uses only attempt 1 of the plugin condition.
+  - The prune keeps every attempt up to `maxRuns` of each session key that the invocation used, even above the runs that its waves planned. A later invocation that plans more runs reuses them. The session key covers every input of its sessions, so these attempts hold no stale data. Below them, only the grades and judgements whose keys the invocation used stay.
 
 ## Stops
 
@@ -894,7 +929,7 @@ Version control then follows from the path alone. It needs no ignore pattern for
 
 A new file goes to `store/` only when a checkout on another machine can reuse it and rebuilding it costs money. Every other file goes to `local/`. Ascendo never writes into `evals/`.
 
-`local/reports/<harness>/<startedAt>-<mode>-<id>.json` is the suite report, a versioned JSON document (`version: 1`) that core exports as the `Report` type. The consumer renders it (see [Reporters](#reporters)).
+`local/reports/<harness>/<startedAt>-<mode>-<id>.json` is the suite report, a versioned JSON document (`version: 2`) that core exports as the `Report` type. The consumer renders it (see [Reporters](#reporters)).
 
 - `id` is 32 lowercase hexadecimal characters from 16 random bytes. It is random in every position. Any prefix of it is thus as unique as its length allows.
 - `startedAt` is the start of the invocation.
@@ -908,7 +943,9 @@ A new file goes to `store/` only when a checkout on another machine can reuse it
   - the aggregates of each grader, each case, and each role
 - Each case has its role, its flags, and its trigger counts. In `full`, each case also has its `baseline` aggregates and its `difference`.
 - `roles` has the aggregates of each role that has a case: the mean, pass@k, and pass^k of the plugin condition, and in `full` of the baseline condition too. Targets must gain and canaries must hold, so no aggregate mixes the two.
-- A `full` report also has a `verdicts` entry for each role that has a case: the test, the margin, the counted and left-out cases, the mean score of each side over the counted cases, the estimate, the interval, the verdict, and `detectable`.
+- A `full` report also has a `verdicts` entry for each role that has a case: the test, the margin, the counted and left-out cases, the mean score of each side over the counted cases, the estimate, the interval, the verdict, `detectable`, and `waves`: the planned runs per case and the reason that the waves of the role stopped. A role whose harness stopped before the decision of its role has no `waves`.
+- Every report has `power`: the power at which each `detectable` is computed, the pin comparisons of `lite` included.
+- A `full` report also has `sizing`, the rule of its waves: the first wave, `maxRuns`, and the target.
 - A `full` report also has `inputs`. A pin of the report holds them: the harness version, the digest of each plugin of the source, the `run` settings, and the definition of each case.
 - With a pin, a report of either mode has `pin`:
   - the ID and `startedAt` of the pinned report
@@ -945,7 +982,7 @@ The pages of one reporter version share one script and one stylesheet in `local/
 - The script is a classic script, because a page that the browser opens from the file system cannot load a module script.
 - `buildAssets` builds both on each invocation. Rolldown bundles `html/client/index.tsx`, which imports `html/client/report.css`. A Rolldown plugin runs Tailwind on the stylesheet and emits it as an asset. The stylesheet takes its classes from `html/client/` alone (`source('.')`).
 - `html/client/` holds everything that the browser script bundles, and every component whose classes the stylesheet needs. `html/index.tsx` is the only module outside it: the server entry, which renders `client/page.tsx` into the document.
-- Each section of the page owns its folder below `html/client/`: `summary/` (the strip and its usage), `verdicts/` (one table with a header for each comparison, the control against the treatment and then each condition against the pin, and a line for each role under it), `cases/`, and `settings/`. `page.tsx` composes them, and `ui/` holds what several sections share. A section reaches `ui/` through the subpath `#html/client/ui/…`, never through `../`.
+- Each section of the page owns its folder below `html/client/`: `summary/` (the strip and its usage), `verdicts/` (one table with a header for each comparison, the baseline against the plugin and then each condition against the pin, and a line for each role under it), `cases/`, and `settings/`. `page.tsx` composes them, and `ui/` holds what several sections share. A section reaches `ui/` through the subpath `#html/client/ui/…`, never through `../`.
 - `cases/` discloses from the role down: a role opens into its pass@k and pass^k and the shift of the score and the cost of each of its cases, then its cases. A case opens into its attempts, and a grader of an attempt into its votes or its rationale. A folded role still shows its pass^k at the deepest k that both conditions reached.
 - `report.css` names the class sets that many elements repeat, such as `badge`, its tones, and the popover panel. Each element then carries one short class. The tones read theme tokens, so that each color has one source.
 

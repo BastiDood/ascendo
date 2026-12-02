@@ -147,11 +147,16 @@ export class Store {
 
 	/**
 	 * Deletes every entry that this invocation did not use, and every log whose entry is gone, so
-	 * that a committed store holds only what the suite needs. Only a complete invocation may prune,
-	 * because a stopped one used only part of it, and so every kept entry is on disk.
+	 * that a committed store holds only what the suite needs. The attempts up to `maxRuns` of each
+	 * session key that it used stay too, so that a later invocation that plans more runs reuses them.
+	 * Only a complete invocation may prune, because a stopped one used only part of it, and so every
+	 * kept entry is on disk.
 	 */
-	async prune() {
-		const kept = new Set([...this.#kept].map(entry => toPosix(relative(this.#store, entry))));
+	async prune(maxRuns: number) {
+		const kept = retainedOf(
+			new Set([...this.#kept].map(entry => toPosix(relative(this.#store, entry)))),
+			maxRuns,
+		);
 		const [entries, logs] = await Promise.all([this.#entries(), directoriesBelow(this.#logs)]);
 		await Promise.all([
 			...staleDirectories(entries, kept).map(async path => await remove(this.#store, path)),
@@ -253,6 +258,32 @@ export function staleDirectories(directories: readonly string[], kept: ReadonlyS
 	});
 	return [...new Set(roots)];
 }
+
+/**
+ * The kept entries, with the same entries of every attempt up to `maxRuns` of each session key that
+ * holds one. A session key covers every input of its sessions, and a grade or judgement key every
+ * input of its grading, so these entries hold no stale data. A grade or judgement under an older key
+ * stays out, since no attempt of this invocation used it.
+ */
+export function retainedOf(kept: ReadonlySet<string>, maxRuns: number) {
+	return new Set(
+		[...kept].flatMap(path => {
+			// An attempt is `sessions/<key>/<attempt>`, and its entries lie below it.
+			const [root, key, attempt, ...rest] = path.split('/');
+			return root !== 'sessions' ||
+				typeof key === 'undefined' ||
+				typeof attempt === 'undefined' ||
+				!ATTEMPT.test(attempt)
+				? [path]
+				: Array.from({ length: maxRuns }, (_, index) =>
+						[root, key, String(index + 1), ...rest].join('/'),
+					);
+		}),
+	);
+}
+
+/** The directory name of an attempt, which a staging directory never matches. */
+const ATTEMPT = /^\d+$/u;
 
 /** `a`, `a/b`, and `a/b/c` for `a/b/c`. */
 function prefixesOf(path: string) {

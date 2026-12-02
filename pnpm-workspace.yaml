@@ -6,6 +6,7 @@ catalog:
   '@ascendo/reporter-ansi': workspace:^
   '@ascendo/reporter-html': workspace:^
   '@bastidood/tsconfig': ^0.1.1
+  '@drizzle-team/brocli': ^0.12.1
   '@modelcontextprotocol/sdk': ^1.32.2
   '@standard-schema/spec': ^1.1.0
   '@types/d3-array': ^3.2.2

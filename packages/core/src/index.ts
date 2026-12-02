@@ -57,8 +57,8 @@ export {
 	ROLES,
 	runSuite,
 	shortReportId,
-	type ConditionSummary,
 	type CaseSummary,
+	type ConditionSummary,
 	type ComparedCaseSummary,
 	type ComparedRoleSummary,
 	type FinishedRun,
@@ -82,7 +82,11 @@ export {
 	type RunOptions,
 	type RunRecord,
 	type SettingChange,
+	type SizedVerdict,
+	type Sizing,
+	type SizingReason,
 	type SuiteSummary,
 	type Verdict,
+	type WaveStop,
 } from '#run/index.ts';
 export { sync, type SyncOptions } from '#sync/sync.ts';

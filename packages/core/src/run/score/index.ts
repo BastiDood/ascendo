@@ -11,14 +11,24 @@ import { ROLES, type Role } from '#run/role.ts';
 import { wilson, type Interval } from './statistics.ts';
 import { differenceOf } from './verdict.ts';
 
-export type { Interval } from './statistics.ts';
+export { POWER, type Interval, type Tally } from './statistics.ts';
+export {
+	decide,
+	DEFAULT_MAX_RUNS,
+	FIRST_WAVE,
+	sizedCasesOf,
+	tallyOf,
+	TARGET,
+	type SizedCase,
+	type SizedRun,
+	type SizingReason,
+} from './sizing.ts';
 export {
 	hypothesisOf,
 	judgeRoles,
 	NON_REGRESSION,
 	type JudgedCase,
 	type RoleVerdict,
-	type Tally,
 	type Verdict,
 	VERDICTS,
 } from './verdict.ts';

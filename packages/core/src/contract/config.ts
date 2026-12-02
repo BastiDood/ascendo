@@ -12,6 +12,12 @@ export interface Config {
 	readonly database?: DatabaseAdapter;
 	/** The most sessions that run at the same time: agent sessions, judge votes, and turn recordings together. Defaults to 1. */
 	readonly concurrency?: number;
+	/**
+	 * The most runs of each case in each condition that `full` plans for a role. A role runs in waves
+	 * until its verdict detects an effect of 10 points with 80% power, or until this limit. At least 2;
+	 * defaults to 10.
+	 */
+	readonly maxRuns?: number;
 	/** The plugins that every case loads together, by name, unless a case or a turn names its own. Defaults to every plugin of the plugin source. */
 	readonly plugins?: readonly string[];
 }

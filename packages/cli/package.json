@@ -22,7 +22,7 @@
 	},
 	"dependencies": {
 		"@ascendo/reporter-ansi": "catalog:",
-		"@drizzle-team/brocli": "^0.12.1"
+		"@drizzle-team/brocli": "catalog:"
 	},
 	"peerDependencies": {
 		"@ascendo/core": "catalog:",

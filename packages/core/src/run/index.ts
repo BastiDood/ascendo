@@ -13,7 +13,7 @@ import { Ledger } from './ledger.ts';
 import { Memo } from './memo.ts';
 import { planOf, type Mode } from './mode.ts';
 import { caseDefinition, readPin, type PinInputs } from './pin/index.ts';
-import { planJobs, type AttemptJob } from './plan/index.ts';
+import { attemptsOf, planChains, type AttemptJob, type Chain } from './plan/index.ts';
 import { loadPlugins, type Plugin } from './plugin/index.ts';
 import { createReportId } from './report-id.ts';
 import {
@@ -22,8 +22,11 @@ import {
 	type InterruptedRun,
 	type Report,
 	type RunRecord,
+	type WaveStop,
 } from './report.ts';
+import { ROLES, type Role } from './role.ts';
 import { Scheduler } from './schedule.ts';
+import { decide, sizedCasesOf } from './score/index.ts';
 import { harnessesOf, judgeOf, resolveSettings } from './settings.ts';
 import { RateLimitedError, stopOf, type RateLimit } from './stop.ts';
 import { Store } from './store.ts';
@@ -46,7 +49,10 @@ export interface RunOptions {
 	readonly onRun: (run: RunRecord, progress: Progress) => void;
 }
 
-/** How many of the planned runs of every harness have finished, this one included, and the harness of this one. */
+/**
+ * How many of the runs planned so far for every harness have finished, this one included, and the
+ * harness of this one. Each wave raises the total.
+ */
 export interface Progress {
 	readonly finished: number;
 	readonly total: number;
@@ -84,6 +90,8 @@ interface SharedRun extends Pick<
 	readonly suite: string;
 	readonly startedAt: string;
 	readonly concurrency: number;
+	/** The most runs of each case in each condition that the waves of a role plan. */
+	readonly maxRuns: number;
 	readonly scheduler: Scheduler;
 	readonly pluginDigests: ReadonlyMap<string, string>;
 	readonly servers: string;
@@ -128,6 +136,7 @@ export async function runSuite({
 		suite: basename(suite),
 		startedAt: Temporal.Now.instant().toString({ smallestUnit: 'second' }),
 		concurrency: config.concurrency,
+		maxRuns: config.maxRuns,
 		scheduler: new Scheduler(config.concurrency),
 		plugins: new Map(plugins.map(plugin => [plugin.name, plugin])),
 		pluginDigests: new Map(pluginDigests),
@@ -147,19 +156,24 @@ export async function runSuite({
 	const lanes = await Promise.all(
 		harnessesOf(config).map(async harness => await openLane(shared, harness, cases)),
 	);
-	const { length: total } = lanes.flatMap(({ attempts }) => attempts);
+	let total = 0;
 	let finished = 0;
 	return await Promise.all(
 		lanes.map(
 			async lane =>
-				await runLane(shared, lane, run => {
-					onRun(run, { finished: ++finished, total, harness: lane.harness });
+				await runLane(shared, lane, {
+					onPlanned(count) {
+						total += count;
+					},
+					onFinished(run) {
+						onRun(run, { finished: ++finished, total, harness: lane.harness });
+					},
 				}),
 		),
 	);
 }
 
-/** Starts one harness, plans its jobs, and reads its pin, so that its runs only wait for slots. */
+/** Starts one harness, plans its chains, and reads its pin, so that its runs only wait for slots. */
 async function openLane(
 	{
 		root,
@@ -237,24 +251,43 @@ async function openLane(
 		stop,
 		cases: own,
 		plan,
-		attempts: planJobs({ cases: own, ...plan }),
+		chains: planChains({ cases: own, conditions: plan.conditions }),
 		pinContext: await pinContextOf(invocation, harness.id, own),
 	};
 }
 
 type Lane = Awaited<ReturnType<typeof openLane>>;
 
+/** What a lane reports while its waves run. */
+interface LaneProgress {
+	readonly onPlanned: (count: number) => void;
+	readonly onFinished: (run: RunRecord) => void;
+}
+
+/** The roles of a lane run their waves side by side on the shared scheduler. */
 async function runLane(
-	{ root, id, suite, startedAt, mode, signal, failure }: SharedRun,
-	{ harness, invocation, stop, cases, plan, attempts, pinContext }: Lane,
-	onFinished: (run: RunRecord) => void,
+	{ root, id, suite, startedAt, mode, signal, failure, maxRuns }: SharedRun,
+	{ harness, invocation, stop, cases, plan, chains, pinContext }: Lane,
+	progress: LaneProgress,
 ) {
-	const runs = await Promise.all(
-		attempts.map(async job => {
-			const run = await attemptOrInterrupt(invocation, job, failure);
-			onFinished(run);
-			return run;
+	const roles = await Promise.all(
+		ROLES.flatMap(role => {
+			const own = chains.filter(({ case: { role: caseRole } }) => caseRole === role);
+			return own.length === 0
+				? []
+				: [
+						runWaves(
+							{ invocation, failure, plan, maxRuns, chains: own, ...progress },
+							role,
+						),
+					];
 		}),
+	);
+	const runs = roles.flatMap(({ records }) => records);
+	const waves = new Map(
+		roles.flatMap(({ role, waves: stop }) =>
+			typeof stop === 'undefined' ? [] : [[role, stop] as const],
+		),
 	);
 
 	const stopped = stopOf(signal.aborted, AbortSignal.any([failure.signal, stop.signal]));
@@ -266,14 +299,69 @@ async function runLane(
 		settings: invocation.settings,
 		cases,
 		runs,
+		waves,
+		maxRuns,
 		stopped,
 		cost: invocation.sandbox.ledger.totals,
 		...pinContext,
 	});
 	const file = await writeReport(root, harness, report);
-	if (plan.prunes && typeof stopped === 'undefined') await invocation.store.prune();
+	if (plan.prunes && typeof stopped === 'undefined') await invocation.store.prune(maxRuns);
 
 	return { harness, file, report } satisfies HarnessReport;
+}
+
+/** What the waves of one role run with. */
+interface Waves extends LaneProgress {
+	readonly invocation: Invocation;
+	readonly failure: AbortController;
+	readonly plan: Lane['plan'];
+	readonly maxRuns: number;
+	/** The chains of the cases of the role. */
+	readonly chains: readonly Chain<Case>[];
+}
+
+/**
+ * Runs the waves of one role. Each wave gives every case of the role the same number of new runs.
+ * After each wave of `full`, the planner decides from the completed runs whether another wave is
+ * needed. `lite` runs one wave, and a stopped lane runs no further wave.
+ */
+async function runWaves(
+	{ invocation, failure, plan, maxRuns, chains, onPlanned, onFinished }: Waves,
+	role: Role,
+) {
+	const ids = [...new Set(chains.map(({ case: { id: caseId } }) => caseId))];
+	const records: RunRecord[] = [];
+	let planned = 0;
+	let runs = plan.firstWave;
+	while (true) {
+		const jobs = attemptsOf(chains, { first: planned + 1, last: runs });
+		onPlanned(jobs.length);
+		records.push(
+			// Each wave needs the completed runs of the waves before it.
+			// oxlint-disable-next-line eslint/no-await-in-loop
+			...(await Promise.all(
+				jobs.map(async job => {
+					const run = await attemptOrInterrupt(invocation, job, failure);
+					onFinished(run);
+					return run;
+				}),
+			)),
+		);
+		planned = runs;
+		if (!plan.adaptive || invocation.signal.aborted) return { role, records };
+
+		const scored = records.filter(run => run.status !== 'interrupted');
+		const decision = decide(sizedCasesOf(ids, scored), { runs, maxRuns });
+		if (decision.kind === 'stop') {
+			return {
+				role,
+				records,
+				waves: { runs, reason: decision.reason } satisfies WaveStop,
+			};
+		}
+		({ runs } = decision);
+	}
 }
 
 /** What the invocation compares with the pin. The definitions read the same memoized digests as the session keys. */
@@ -327,16 +415,26 @@ async function attemptOrInterrupt(
 	}
 }
 
-export type { FinishedRun, FullReport, LiteReport, Report, RunRecord } from './report.ts';
 export type {
-	ConditionSummary,
+	FinishedRun,
+	FullReport,
+	LiteReport,
+	Report,
+	RunRecord,
+	SizedVerdict,
+	Sizing,
+	WaveStop,
+} from './report.ts';
+export type {
 	CaseSummary,
+	ConditionSummary,
 	ComparedCaseSummary,
 	ComparedRoleSummary,
 	Flag,
 	Interval,
 	RoleSummary,
 	RoleVerdict,
+	SizingReason,
 	SuiteSummary,
 	Verdict,
 } from './score/index.ts';

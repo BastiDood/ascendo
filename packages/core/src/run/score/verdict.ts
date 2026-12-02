@@ -1,16 +1,23 @@
 import { fsum } from 'd3-array';
-import type { Writable } from 'type-fest';
 
 import { ROLES, type Role } from '#run/role.ts';
 
-import { detectable, newcombe, paired, type Interval, type Pooled } from './statistics.ts';
+import {
+	detectable,
+	newcombe,
+	paired,
+	pooledOf,
+	unionOf,
+	type Interval,
+	type Tally,
+} from './statistics.ts';
 
 export const VERDICTS = ['IMPROVED', 'SUSTAINED', 'REGRESSED', 'INCONCLUSIVE'] as const;
 
 export type Verdict = (typeof VERDICTS)[number];
 
 /** How much lower than its reference the mean score of a canary, or of any role against the pin, may be while it holds. */
-const MARGIN = 0.1;
+export const MARGIN = 0.1;
 
 export interface Hypothesis {
 	readonly test: 'superiority' | 'non-inferiority' | 'non-regression';
@@ -33,15 +40,8 @@ export interface RoleVerdict extends Hypothesis {
 	/** The 95% interval of the difference; absent without a counted case. */
 	readonly interval?: Interval;
 	readonly verdict: Verdict;
-	/** The smallest distance from the null bound `-margin` that a test of this width detects with 80% power; only for `INCONCLUSIVE` with an interval. */
+	/** The smallest distance from the null bound `-margin` that a test of this width detects with 80% power; absent without an interval. */
 	readonly detectable?: number;
-}
-
-/** The completed runs of one condition of one case. */
-export interface Tally {
-	readonly runs: number;
-	/** The sum of the scores, as fractional passes. */
-	readonly total: number;
 }
 
 /** What a verdict reads of a case: the condition under test, and the condition or the pin that it is compared with. */
@@ -66,19 +66,14 @@ export function judgeRoles(
 	});
 }
 
-function judgeRole(role: Role, hypothesis: Hypothesis, members: readonly JudgedCase[]) {
-	const judged = members.map(({ id, subject, reference }) => ({
-		id,
-		subject,
-		reference,
-		difference: differenceOf(subject, reference),
-	}));
-	const counted = judged.flatMap(({ difference, subject, reference }) =>
-		typeof difference === 'undefined' ? [] : [{ difference, subject, reference }],
-	);
-	const excluded = judged.flatMap(({ id, difference }) =>
-		typeof difference === 'undefined' ? [id] : [],
-	);
+// The two branches carry different optional fields, so the return type names the union they share.
+function judgeRole(
+	role: Role,
+	hypothesis: Hypothesis,
+	members: readonly JudgedCase[],
+): RoleVerdict {
+	const counted = members.filter(member => isCounted(member));
+	const excluded = members.flatMap(member => (isCounted(member) ? [] : [member.id]));
 	if (counted.length === 0) {
 		return {
 			role,
@@ -89,33 +84,66 @@ function judgeRole(role: Role, hypothesis: Hypothesis, members: readonly JudgedC
 		} satisfies RoleVerdict;
 	}
 
-	const differences = counted.map(({ difference }) => difference);
-	const union = unionOf(
-		differences,
-		pooledOf(counted.map(({ subject }) => subject)),
-		pooledOf(counted.map(({ reference }) => reference)),
-	);
+	const { differences, estimate, union } = unionInterval(counted);
 	// A difference of scores lies in [-1, 1], so the reported interval does too.
 	const interval = {
 		lower: Math.max(-1, union.lower),
 		upper: Math.min(1, union.upper),
 	} satisfies Interval;
 	const verdict = verdictOf(hypothesis, interval);
-	const estimate = fsum(differences) / differences.length;
-	const result: Writable<RoleVerdict> = {
+	return {
 		role,
 		...hypothesis,
 		cases: differences.length,
 		excluded,
-		subjectMean: fsum(counted, ({ subject }) => subject.total / subject.runs) / counted.length,
-		referenceMean:
-			fsum(counted, ({ reference }) => reference.total / reference.runs) / counted.length,
+		subjectMean: fsum(counted, ({ subject }) => rateOf(subject)) / counted.length,
+		referenceMean: fsum(counted, ({ reference }) => rateOf(reference)) / counted.length,
 		estimate,
 		interval,
 		verdict,
+		detectable: detectable(union, estimate),
+	} satisfies RoleVerdict;
+}
+
+/**
+ * The union interval of a verdict before the clip, with the difference of each case, their mean, and
+ * the pooled runs of each side. The planner reads the same interval, so a role stops exactly when its
+ * verdict detects the target.
+ */
+export function unionInterval(counted: readonly CountedCase[]) {
+	const differences = counted.map(
+		({ subject, reference }) => rateOf(subject) - rateOf(reference),
+	);
+	const subject = pooledOf(counted.map(({ subject: tally }) => tally));
+	const reference = pooledOf(counted.map(({ reference: tally }) => tally));
+	return {
+		differences,
+		estimate: fsum(differences) / differences.length,
+		subject,
+		reference,
+		union: unionOf(newcombe(subject, reference), paired(differences)),
 	};
-	if (verdict === 'INCONCLUSIVE') result.detectable = detectable(union, estimate);
-	return result;
+}
+
+/** The interval of the subject minus the reference decides; an interval across `-margin` decides nothing. */
+export function verdictOf({ test, margin }: Hypothesis, { lower, upper }: Interval) {
+	if (upper < -margin) return 'REGRESSED';
+	if (lower <= -margin) return 'INCONCLUSIVE';
+
+	switch (test) {
+		case 'superiority':
+			return 'IMPROVED';
+		case 'non-inferiority':
+			return 'SUSTAINED';
+		case 'non-regression':
+			return lower > 0 ? 'IMPROVED' : 'SUSTAINED';
+	}
+}
+
+/** The tallies of one counted case: a completed run on both sides. */
+export interface CountedCase {
+	readonly subject: Tally;
+	readonly reference: Tally;
 }
 
 /** A target must beat the baseline; a canary must not fall behind it by the margin or more. */
@@ -136,46 +164,17 @@ export const NON_REGRESSION = { test: 'non-regression', margin: MARGIN } satisfi
 
 /** The mean score of the subject minus that of the reference; absent unless both completed a run. */
 export function differenceOf(subject: Tally, reference: Tally) {
-	if (subject.runs === 0 || reference.runs === 0) return;
+	if (!isCounted({ subject, reference })) return;
 
-	return subject.total / subject.runs - reference.total / reference.runs;
+	return rateOf(subject) - rateOf(reference);
 }
 
-/**
- * The union of the paired t-interval over the cases and the Newcombe interval over the pooled runs,
- * so that a verdict holds under the spread between the cases and under the sampling of the runs. The
- * paired interval collapses when every difference is equal, and one case has none.
- */
-function unionOf(differences: readonly number[], subject: Pooled, reference: Pooled) {
-	const pooled = newcombe(subject, reference);
-	const spread = paired(differences);
-	return typeof spread === 'undefined'
-		? pooled
-		: ({
-				lower: Math.min(pooled.lower, spread.lower),
-				upper: Math.max(pooled.upper, spread.upper),
-			} satisfies Interval);
+/** A case counts when both sides completed a run. */
+function isCounted({ subject, reference }: CountedCase) {
+	return subject.runs > 0 && reference.runs > 0;
 }
 
-/** The scores of the completed runs of several cases, as fractional passes. */
-function pooledOf(summaries: readonly Tally[]) {
-	return {
-		successes: fsum(summaries, ({ total }) => total),
-		runs: fsum(summaries, ({ runs }) => runs),
-	} satisfies Pooled;
-}
-
-/** The interval of the subject minus the reference decides; an interval across `-margin` decides nothing. */
-export function verdictOf({ test, margin }: Hypothesis, { lower, upper }: Interval) {
-	if (upper < -margin) return 'REGRESSED';
-	if (lower <= -margin) return 'INCONCLUSIVE';
-
-	switch (test) {
-		case 'superiority':
-			return 'IMPROVED';
-		case 'non-inferiority':
-			return 'SUSTAINED';
-		case 'non-regression':
-			return lower > 0 ? 'IMPROVED' : 'SUSTAINED';
-	}
+/** The mean score of the completed runs of a tally; it needs a completed run. */
+function rateOf({ total, runs }: Tally) {
+	return total / runs;
 }

@@ -1,10 +1,13 @@
 import quantile from '@stdlib/stats-base-dists-t-quantile';
-import { mean, variance } from 'd3-array';
+import { fsum, mean, variance } from 'd3-array';
 
 /** The 0.975 quantile of the standard normal distribution, for two-sided 95% intervals. */
 const Z = 1.959963984540054;
 
-/** The 0.8 quantile of the standard normal distribution, for 80% power. */
+/** The power at which a verdict reports its detectable effect, and at which a role of `full` detects its target. */
+export const POWER = 0.8;
+
+/** The `POWER` quantile of the standard normal distribution. */
 const Z_POWER = 0.8416212335729143;
 
 export interface Interval {
@@ -16,6 +19,21 @@ export interface Interval {
 export interface Pooled {
 	readonly successes: number;
 	readonly runs: number;
+}
+
+/** The completed runs of one condition of one case. */
+export interface Tally {
+	readonly runs: number;
+	/** The sum of the scores, as fractional passes. */
+	readonly total: number;
+}
+
+/** The scores of the completed runs of several cases, as fractional passes. */
+export function pooledOf(tallies: readonly Tally[]) {
+	return {
+		successes: fsum(tallies, ({ total }) => total),
+		runs: fsum(tallies, ({ runs }) => runs),
+	} satisfies Pooled;
 }
 
 /**
@@ -57,9 +75,27 @@ export function paired(differences: readonly number[]) {
 	const spread = variance(differences);
 	if (typeof center === 'undefined' || typeof spread === 'undefined') return;
 
-	const { length: cases } = differences;
-	const half = quantile(0.975, cases - 1) * Math.sqrt(spread / cases);
+	const half = pairedHalfWidth(spread, differences.length);
 	return { lower: center - half, upper: center + half } satisfies Interval;
+}
+
+/** The half-width of the paired t-interval over `cases` differences with the sample variance `spread`. */
+export function pairedHalfWidth(spread: number, cases: number) {
+	return quantile(0.975, cases - 1) * Math.sqrt(spread / cases);
+}
+
+/**
+ * The union of the Newcombe interval over the pooled runs and the paired t-interval over the cases,
+ * so that a verdict holds under the sampling of the runs and under the spread between the cases. The
+ * paired interval collapses when every difference is equal, and one case has none.
+ */
+export function unionOf(pooled: Interval, spread?: Interval) {
+	return typeof spread === 'undefined'
+		? pooled
+		: ({
+				lower: Math.min(pooled.lower, spread.lower),
+				upper: Math.max(pooled.upper, spread.upper),
+			} satisfies Interval);
 }
 
 /**

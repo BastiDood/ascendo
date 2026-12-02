@@ -28,5 +28,6 @@ function config() {
 			},
 		},
 		concurrency: 1,
+		maxRuns: 10,
 	} satisfies ConfigExport;
 }

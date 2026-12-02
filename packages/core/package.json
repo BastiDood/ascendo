@@ -22,7 +22,8 @@
 	},
 	"scripts": {
 		"prepack": "tsdown",
-		"check": "tsc"
+		"check": "tsc",
+		"simulate": "node src/main.ts simulate"
 	},
 	"dependencies": {
 		"@standard-schema/spec": "catalog:",
@@ -35,6 +36,7 @@
 	},
 	"devDependencies": {
 		"@bastidood/tsconfig": "catalog:",
+		"@drizzle-team/brocli": "catalog:",
 		"@types/d3-array": "catalog:",
 		"@types/node": "catalog:",
 		"tsdown": "catalog:",

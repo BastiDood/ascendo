@@ -6,6 +6,7 @@ import type { Writable } from 'type-fest';
 import { reportsDirectory } from '#artifacts.ts';
 import type { WorkspaceChange } from '#contract/grade.ts';
 
+import { CONDITIONS } from './condition.ts';
 import type { GradedRun, JudgeSession } from './grade/index.ts';
 import type { CostTotals } from './ledger.ts';
 import type { Mode } from './mode.ts';
@@ -19,6 +20,7 @@ import {
 	type PinComparison,
 	type PinInputs,
 } from './pin/index.ts';
+import type { Role } from './role.ts';
 import {
 	compareCases,
 	compareRoles,
@@ -33,6 +35,10 @@ import {
 	type CaseInput,
 	type CaseSummary,
 	type ComparedCaseSummary,
+	FIRST_WAVE,
+	POWER,
+	TARGET,
+	type SizingReason,
 } from './score/index.ts';
 import type { SessionDescription } from './session.ts';
 import type { Settings } from './settings.ts';
@@ -60,6 +66,27 @@ export interface FinishedRun extends GradedRun, ScoredRun {
 
 export type RunRecord = InterruptedRun | FinishedRun;
 
+/** How many runs the waves of a role planned, and why they stopped. */
+export interface WaveStop {
+	/** The planned runs of each case in each condition, also the ones that errored. */
+	readonly runs: number;
+	readonly reason: SizingReason;
+}
+
+/** A verdict of `full`, with the stop of the waves of its role. */
+export interface SizedVerdict extends RoleVerdict {
+	/** Absent when the harness stopped before the decision of the role. */
+	readonly waves?: WaveStop;
+}
+
+/** The rule that sized the waves of `full`. */
+export interface Sizing {
+	readonly firstWave: number;
+	readonly maxRuns: number;
+	/** A role stops once it detects an effect of this size with the `power` of the report. */
+	readonly target: number;
+}
+
 interface ReportBase {
 	readonly version: typeof REPORT_VERSION;
 	/** The end of the report file name, which `asc pin` takes. */
@@ -67,6 +94,8 @@ interface ReportBase {
 	readonly suite: string;
 	readonly startedAt: string;
 	readonly settings: Settings;
+	/** The power at which every `detectable` of the report is computed, in either mode. */
+	readonly power: number;
 	readonly stopped?: Stop;
 	readonly runs: readonly RunRecord[];
 	/** Every session that this invocation ran, also the ones of stopped runs and failed votes. */
@@ -88,7 +117,8 @@ export interface FullReport extends ReportBase {
 	/** Both conditions of each role that has a case. */
 	readonly roles: readonly ComparedRoleSummary[];
 	/** One verdict for each role that has a case. */
-	readonly verdicts: readonly RoleVerdict[];
+	readonly verdicts: readonly SizedVerdict[];
+	readonly sizing: Sizing;
 	/** What a pin of this report compares besides the scores. */
 	readonly inputs: PinInputs;
 	/** Both conditions against the pin; absent without a pin. */
@@ -105,6 +135,9 @@ export interface ReportInput {
 	readonly settings: Settings;
 	readonly cases: readonly CaseInput[];
 	readonly runs: readonly RunRecord[];
+	/** How the waves of each role stopped; only a `full` report keeps them. */
+	readonly waves: ReadonlyMap<Role, WaveStop>;
+	readonly maxRuns: number;
 	readonly stopped: Stop | undefined;
 	readonly cost: CostTotals;
 	/** What the invocation compares with the pin. */
@@ -121,13 +154,17 @@ export function buildReport({
 	settings,
 	cases,
 	runs,
+	waves,
+	maxRuns,
 	stopped,
 	cost,
 	inputs,
 	pinned,
 }: ReportInput) {
-	// The runs come in plan order, condition by condition, and the report groups them by case.
-	const sorted = cases.flatMap(({ id }) => runs.filter(({ case: evalCase }) => evalCase === id));
+	// The report lists the runs of each case condition by condition, then attempt by attempt.
+	const sorted = cases.flatMap(({ id }) =>
+		runs.filter(({ case: evalCase }) => evalCase === id).toSorted(byConditionAndAttempt),
+	);
 	const finished = sorted.filter(run => run.status !== 'interrupted');
 	const summaries = summarizeCases(cases, finished);
 
@@ -137,6 +174,7 @@ export function buildReport({
 		suite,
 		startedAt,
 		settings,
+		power: POWER,
 		runs: sorted,
 		cost,
 	};
@@ -170,7 +208,8 @@ export function buildReport({
 						reference: baseline.summary,
 					})),
 					hypothesisOf,
-				),
+				).map(verdict => withWaves(verdict, waves)),
+				sizing: { firstWave: FIRST_WAVE, maxRuns, target: TARGET },
 				inputs,
 			};
 			if (typeof pinned !== 'undefined') {
@@ -179,6 +218,21 @@ export function buildReport({
 			return full;
 		}
 	}
+}
+
+function withWaves(verdict: RoleVerdict, waves: ReadonlyMap<Role, WaveStop>) {
+	const stop = waves.get(verdict.role);
+	return typeof stop === 'undefined'
+		? verdict
+		: ({ ...verdict, waves: stop } satisfies SizedVerdict);
+}
+
+function byConditionAndAttempt(
+	{ condition: first, attempt: firstAttempt }: RunRecord,
+	{ condition: second, attempt: secondAttempt }: RunRecord,
+) {
+	const byCondition = CONDITIONS.indexOf(first) - CONDITIONS.indexOf(second);
+	return byCondition === 0 ? firstAttempt - secondAttempt : byCondition;
 }
 
 /** The ID keeps two invocations that start in the same second apart, and the mode lets `asc pin` skip `lite` reports unread. */
