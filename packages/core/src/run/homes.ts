@@ -11,7 +11,7 @@ export interface SessionPaths {
 
 /**
  * One home for each session key, below a temporary root of the invocation. The runs of a case and
- * arm then announce the same paths, so that a later run reads the prompt cache that an earlier one
+ * condition then announce the same paths, so that a later run reads the prompt cache that an earlier one
  * wrote. They take turns in it, because each run edits its files.
  */
 export class Homes {

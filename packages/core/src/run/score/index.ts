@@ -4,7 +4,7 @@ import type { Writable } from 'type-fest';
 import type { Trigger } from '#contract/grade.ts';
 import { compareCodeUnits } from '#order.ts';
 import { triggerName } from '#run/agent/invoked.ts';
-import type { Arm } from '#run/arm.ts';
+import type { Condition } from '#run/condition.ts';
 import type { Verdict as JudgeVerdict } from '#run/grade/judge.ts';
 import { ROLES, type Role } from '#run/role.ts';
 
@@ -86,7 +86,7 @@ export interface SuiteSummary {
 }
 
 /**
- * The suite aggregates of the plugin arm of one role. Targets must gain and canaries must hold, so the
+ * The suite aggregates of the plugin condition of one role. Targets must gain and canaries must hold, so the
  * aggregates of the two never mix.
  */
 export interface RoleSummary {
@@ -98,7 +98,7 @@ export interface ComparedRoleSummary extends RoleSummary {
 	readonly baseline: SuiteSummary;
 }
 
-export interface ArmSummary extends Summary {
+export interface ConditionSummary extends Summary {
 	readonly finished: number;
 	/** The Wilson interval of the pass rate; absent without a completed run. */
 	readonly interval?: Interval;
@@ -109,8 +109,8 @@ export interface GraderSummary {
 	readonly summary: Summary;
 }
 
-export interface ArmResult {
-	readonly summary: ArmSummary;
+export interface ConditionResult {
+	readonly summary: ConditionSummary;
 	readonly graders: readonly GraderSummary[];
 }
 
@@ -118,7 +118,7 @@ export interface TriggerCount extends Trigger {
 	readonly fired: number;
 }
 
-/** The counts of the completed runs of the plugin arm, out of `plugin.summary.runs`. */
+/** The counts of the completed runs of the plugin condition, out of `plugin.summary.runs`. */
 export interface TriggerReading {
 	readonly expected: readonly TriggerCount[];
 	readonly unexpected: readonly TriggerCount[];
@@ -126,32 +126,32 @@ export interface TriggerReading {
 
 /**
  * `SATURATED`: a target whose baseline mean score is at least 0.9. `MISSED`: an expected trigger
- * did not fire in every completed run of the plugin arm.
+ * did not fire in every completed run of the plugin condition.
  */
 export type Flag = 'SATURATED' | 'MISSED';
 
 export interface CaseSummary {
 	readonly id: string;
 	readonly role: Role;
-	readonly plugin: ArmResult;
+	readonly plugin: ConditionResult;
 	readonly triggers: TriggerReading;
 	readonly flags: readonly Flag[];
 }
 
 export interface ComparedCaseSummary extends CaseSummary {
-	readonly baseline: ArmResult;
-	/** The mean score of the plugin arm minus that of the baseline arm; absent unless both arms completed a run. */
+	readonly baseline: ConditionResult;
+	/** The mean score of the plugin condition minus that of the baseline condition; absent unless both conditions completed a run. */
 	readonly difference?: number;
 }
 
 export interface ScoredRun {
 	readonly case: string;
-	readonly arm: Arm;
+	readonly condition: Condition;
 	/** Only a completed run counts toward the summaries. */
 	readonly status: 'completed' | 'errored';
 	readonly score: number;
 	readonly graders: readonly GraderOutcome[];
-	/** The skills and agents of the plugin that fired; empty in the baseline arm. */
+	/** The skills and agents of the plugin that fired; empty in the baseline condition. */
 	readonly triggers: readonly Trigger[];
 }
 
@@ -162,7 +162,7 @@ export interface CaseInput {
 	readonly triggers: readonly Trigger[];
 }
 
-/** Summarizes the plugin arm of each case, with its triggers. */
+/** Summarizes the plugin condition of each case, with its triggers. */
 export function summarizeCases(cases: readonly CaseInput[], runs: readonly ScoredRun[]) {
 	return cases.map(({ id, role, triggers }) => {
 		const pluginRuns = runsOf(runs, id, 'plugin');
@@ -208,16 +208,16 @@ function missed(expected: TriggerReading['expected'], completed: number) {
 	return expected.some(({ fired }) => fired < completed);
 }
 
-/** Adds the baseline arm to each case, with the difference of the means and the `SATURATED` flag. */
+/** Adds the baseline condition to each case, with the difference of the means and the `SATURATED` flag. */
 export function compareCases(cases: readonly CaseSummary[], runs: readonly ScoredRun[]) {
 	return cases.map(({ id, role, plugin, triggers, flags }) => {
 		const baseline = summarizeRuns(runsOf(runs, id, 'baseline'));
 		const compared: Writable<ComparedCaseSummary> = {
 			id,
 			role,
+			baseline,
 			plugin,
 			triggers,
-			baseline,
 			flags: saturatedOf(role, baseline.summary.mean) ? ['SATURATED', ...flags] : flags,
 		};
 		const difference = differenceOf(plugin.summary, baseline.summary);
@@ -226,7 +226,7 @@ export function compareCases(cases: readonly CaseSummary[], runs: readonly Score
 	});
 }
 
-/** Summarizes the completed runs of one arm of one case; `finished` counts the errored runs too. */
+/** Summarizes the completed runs of one condition of one case; `finished` counts the errored runs too. */
 function summarizeRuns(finished: readonly ScoredRun[]) {
 	const completed = finished.filter(({ status }) => isCompleted(status));
 	const graders = Map.groupBy(
@@ -234,7 +234,7 @@ function summarizeRuns(finished: readonly ScoredRun[]) {
 		({ id }) => id,
 	);
 
-	const summary: Writable<ArmSummary> = {
+	const summary: Writable<ConditionSummary> = {
 		...summarize(completed.map(({ score }) => score)),
 		finished: finished.length,
 	};
@@ -250,7 +250,7 @@ function summarizeRuns(finished: readonly ScoredRun[]) {
 				return { id: grader, summary: summarize(graderScores) };
 			})
 			.toArray(),
-	} satisfies ArmResult;
+	} satisfies ConditionResult;
 }
 
 /** Only a completed run counts; an errored session may have stopped before its triggers and graders. */
@@ -278,8 +278,8 @@ export function summarize(scores: readonly number[]) {
 	return summary;
 }
 
-function runsOf(runs: readonly ScoredRun[], id: string, arm: Arm) {
-	return runs.filter(run => run.case === id && run.arm === arm);
+function runsOf(runs: readonly ScoredRun[], id: string, condition: Condition) {
+	return runs.filter(run => run.case === id && run.condition === condition);
 }
 
 /** Only a target needs room to gain; a canary is meant to pass without the plugin. */
@@ -292,12 +292,12 @@ function saturatedOf(role: Role, baseline: number | undefined) {
 	}
 }
 
-export interface SuiteArm {
+export interface SuiteCondition {
 	readonly id: string;
 	readonly summary: Summary;
 }
 
-/** The plugin arm of each role that has a case, from the targets to the canaries. */
+/** The plugin condition of each role that has a case, from the targets to the canaries. */
 export function summarizeRoles(cases: readonly CaseSummary[]) {
 	return membersOf(cases).map(
 		({ role, members }) =>
@@ -310,17 +310,17 @@ export function summarizeRoles(cases: readonly CaseSummary[]) {
 	);
 }
 
-/** Both arms of each role that has a case, from the targets to the canaries. */
+/** Both conditions of each role that has a case, from the targets to the canaries. */
 export function compareRoles(cases: readonly ComparedCaseSummary[]) {
 	return membersOf(cases).map(
 		({ role, members }) =>
 			({
 				role,
-				plugin: summarizeSuite(
-					members.map(({ id, plugin }) => ({ id, summary: plugin.summary })),
-				),
 				baseline: summarizeSuite(
 					members.map(({ id, baseline }) => ({ id, summary: baseline.summary })),
+				),
+				plugin: summarizeSuite(
+					members.map(({ id, plugin }) => ({ id, summary: plugin.summary })),
 				),
 			}) satisfies ComparedRoleSummary,
 	);
@@ -335,11 +335,11 @@ function membersOf<T extends CaseSummary>(cases: readonly T[]) {
 }
 
 /** Each case counts equally, whatever its number of runs. */
-export function summarizeSuite(arms: readonly SuiteArm[]) {
+export function summarizeSuite(conditions: readonly SuiteCondition[]) {
 	const cases: Summary[] = [];
 	const means: number[] = [];
 	const excluded: string[] = [];
-	for (const { id, summary } of arms) {
+	for (const { id, summary } of conditions) {
 		const { mean } = summary;
 		if (typeof mean === 'undefined') {
 			excluded.push(id);

@@ -1,9 +1,9 @@
 import { formatChange, formatRate, TONE } from './format.ts';
 
 interface ShiftProps {
-	/** The reference: the control, or the pin; absent without one. */
+	/** The reference: the baseline, or the pin; absent without one. */
 	readonly from: number | undefined;
-	/** The subject: the treatment, or the current run. */
+	/** The subject: the plugin, or the current run. */
 	readonly to: number | undefined;
 	/** Whether to print the change after the values. */
 	readonly change?: true;
@@ -16,7 +16,7 @@ export const DOT = {
 };
 
 /**
- * Both arms on one track from 0% to 100%: a hollow dot for the reference, a solid dot for the subject,
+ * Both conditions on one track from 0% to 100%: a hollow dot for the reference, a solid dot for the subject,
  * and a segment between them that is green for a gain and red for a loss.
  */
 export function Shift({ from, to, change }: ShiftProps) {

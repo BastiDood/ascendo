@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import type { GradeContext, Score as ScoreContract } from '#contract/grade.ts';
 import { AscendoError } from '#errors.ts';
-import type { Arm } from '#run/arm.ts';
+import type { Condition } from '#run/condition.ts';
 import type { GraderExport, Judge, Case } from '#run/discover/index.ts';
 import type { CheckGrade, JudgeGrade } from '#run/score/index.ts';
 
@@ -27,7 +27,7 @@ export class InvalidScoreError extends AscendoError {
 /** The run that a grader grades, so that a failure names it. */
 export interface GradedRun {
 	readonly case: string;
-	readonly arm: Arm;
+	readonly condition: Condition;
 	readonly attempt: number;
 }
 
@@ -38,14 +38,17 @@ interface GraderFailure extends GradedRun {
 export class GraderError extends AscendoError implements GraderFailure {
 	override readonly name = 'GraderError';
 	readonly case: string;
-	readonly arm: Arm;
+	readonly condition: Condition;
 	readonly attempt: number;
 	readonly grader: string;
 
-	constructor({ case: evalCase, arm, attempt, grader }: GraderFailure, options: ErrorOptions) {
-		super(`Grader ${grader} failed in case ${evalCase}, ${arm} run ${attempt}.`, options);
+	constructor(
+		{ case: evalCase, condition, attempt, grader }: GraderFailure,
+		options: ErrorOptions,
+	) {
+		super(`Grader ${grader} failed in case ${evalCase}, ${condition} run ${attempt}.`, options);
 		this.case = evalCase;
-		this.arm = arm;
+		this.condition = condition;
 		this.attempt = attempt;
 		this.grader = grader;
 	}

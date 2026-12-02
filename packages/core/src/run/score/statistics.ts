@@ -20,7 +20,7 @@ export interface Pooled {
 
 /**
  * The Newcombe hybrid score interval of `plugin` minus `baseline`, from the Wilson interval of each
- * arm. A run score is in [0, 1], so its variance is at most μ(1 − μ), and the interval of fractional
+ * condition. A run score is in [0, 1], so its variance is at most μ(1 − μ), and the interval of fractional
  * passes is conservative.
  */
 export function newcombe(plugin: Pooled, baseline: Pooled) {

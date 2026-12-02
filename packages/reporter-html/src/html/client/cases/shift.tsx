@@ -9,38 +9,38 @@ import { At, Panel } from '#html/client/ui/plot.tsx';
 import { formatDollarChange, meanCostOf } from './cost.ts';
 import type { CaseRow } from './runs.ts';
 
-/** Each case of a role whose arms both have a mean score and a mean cost of an attempt. */
+/** Each case of a role whose conditions both have a mean score and a mean cost of an attempt. */
 export function shiftsOf(rows: readonly CaseRow[]) {
-	return rows.flatMap(({ summary, runs, control }) => {
-		if (typeof control === 'undefined') return [];
-		const { mean: treatmentScore } = summary.plugin.summary;
-		const { mean: controlScore } = control.arm.summary;
-		const treatmentCost = meanCostOf(runs);
-		const controlCost = meanCostOf(control.runs);
-		return typeof treatmentScore === 'undefined' ||
-			typeof controlScore === 'undefined' ||
-			treatmentCost === null ||
-			controlCost === null
+	return rows.flatMap(({ summary, runs, baseline }) => {
+		if (typeof baseline === 'undefined') return [];
+		const { mean: pluginScore } = summary.plugin.summary;
+		const { mean: baselineScore } = baseline.result.summary;
+		const pluginCost = meanCostOf(runs);
+		const baselineCost = meanCostOf(baseline.runs);
+		return typeof pluginScore === 'undefined' ||
+			typeof baselineScore === 'undefined' ||
+			pluginCost === null ||
+			baselineCost === null
 			? []
 			: [
 					{
 						id: summary.id,
-						control: { score: controlScore, cost: controlCost },
-						treatment: { score: treatmentScore, cost: treatmentCost },
+						baseline: { score: baselineScore, cost: baselineCost },
+						plugin: { score: pluginScore, cost: pluginCost },
 					} satisfies Shift,
 				];
 	});
 }
 
 /**
- * One dot per case of a role: right costs more with the treatment, and up scores higher. The corners
+ * One dot per case of a role: right costs more with the plugin, and up scores higher. The corners
  * name what each quadrant means.
  */
 export function ShiftPlot({ shifts }: { shifts: readonly Shift[] }) {
 	const changes = shifts.map(shift => ({
 		shift,
-		score: shift.treatment.score - shift.control.score,
-		cost: shift.treatment.cost - shift.control.cost,
+		score: shift.plugin.score - shift.baseline.score,
+		cost: shift.plugin.cost - shift.baseline.cost,
 	}));
 	// No change sits in the middle, and the axes reach at least two cents and ten points, so that
 	// their ticks fall on whole cents.
@@ -51,7 +51,7 @@ export function ShiftPlot({ shifts }: { shifts: readonly Shift[] }) {
 	return (
 		<Panel
 			title="Score and Cost by Case"
-			label="Each case by how much the treatment changed its mean score and its mean cost of an attempt."
+			label="Each case by how much the plugin changed its mean score and its mean cost of an attempt."
 			x={x}
 			y={y}
 			xLabel="Change in Cost of an Attempt"
@@ -79,27 +79,27 @@ export function ShiftPlot({ shifts }: { shifts: readonly Shift[] }) {
 	);
 }
 
-/** A case in its card: both means of each arm, and how the treatment changed them. */
-function ShiftCard({ shift: { id, control, treatment } }: { shift: Shift }) {
+/** A case in its card: both means of each condition, and how the plugin changed them. */
+function ShiftCard({ shift: { id, baseline, plugin } }: { shift: Shift }) {
 	return (
 		<span class="flex flex-col gap-1.5">
 			<span class="font-mono font-medium">{id}</span>
 			<span class="grid grid-cols-[auto_auto_auto] gap-x-3 gap-y-1">
 				<CardRow
 					term="Mean Score"
-					value={`${formatRate(control.score)} → ${formatRate(treatment.score)}`}
+					value={`${formatRate(baseline.score)} → ${formatRate(plugin.score)}`}
 					change={
-						<span class={changeText(treatment.score - control.score)}>
-							{formatChange(treatment.score - control.score)}
+						<span class={changeText(plugin.score - baseline.score)}>
+							{formatChange(plugin.score - baseline.score)}
 						</span>
 					}
 				/>
 				<CardRow
 					term="Cost of an Attempt"
-					value={`${formatDollars(control.cost)} → ${formatDollars(treatment.cost)}`}
+					value={`${formatDollars(baseline.cost)} → ${formatDollars(plugin.cost)}`}
 					change={
-						<span class={changeText(control.cost - treatment.cost)}>
-							{formatDollarChange(treatment.cost - control.cost)}
+						<span class={changeText(baseline.cost - plugin.cost)}>
+							{formatDollarChange(plugin.cost - baseline.cost)}
 						</span>
 					}
 				/>
@@ -121,7 +121,7 @@ function CardRow({ term, value, change }: { term: string; value: string; change:
 /**
  * What each quadrant of the plot of the cases means, in its corner of a two-by-two grid. Both axes
  * center no change, so the cells of the grid are the quadrants. The score decides the hue and the
- * cost its strength: green where the treatment scores higher, strongest when it also costs less, and
+ * cost its strength: green where the plugin scores higher, strongest when it also costs less, and
  * red where it scores lower, strongest when it also costs more.
  */
 function Corners() {
@@ -135,14 +135,14 @@ function Corners() {
 	);
 }
 
-/** A case by the mean score and the mean cost of an attempt of each arm. */
+/** A case by the mean score and the mean cost of an attempt of each condition. */
 export interface Shift {
 	readonly id: string;
-	readonly control: ArmMeans;
-	readonly treatment: ArmMeans;
+	readonly baseline: ConditionMeans;
+	readonly plugin: ConditionMeans;
 }
 
-interface ArmMeans {
+interface ConditionMeans {
 	readonly score: number;
 	/** In whole cents, so that the change of equal costs is exactly nothing. */
 	readonly cost: number;

@@ -22,7 +22,7 @@ import { importHtmlReporter, writeHtmlReports } from './html.ts';
 // The exit code of a process that SIGINT ends.
 const INTERRUPTED = 130;
 
-// The exit code of an invocation whose plugin arm regressed against the pin.
+// The exit code of an invocation whose plugin condition regressed against the pin.
 const REGRESSED = 2;
 
 // `styleText` checks the stream, so piped output and `NO_COLOR` get plain text.
@@ -56,7 +56,7 @@ const runCommand = command({
 		),
 		modeCommand(
 			'full',
-			'Run each case with and without the plugin, give a verdict for each role, and compare both arms with the pin. Exit with 2 when the plugin regressed against the pin.',
+			'Run each case with and without the plugin, give a verdict for each role, and compare both conditions with the pin. Exit with 2 when the plugin regressed against the pin.',
 		),
 	],
 });

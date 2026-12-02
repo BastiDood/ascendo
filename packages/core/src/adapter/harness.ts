@@ -45,7 +45,7 @@ export interface AgentRun extends SessionRun {
 	readonly prompt: string;
 	/** The overrides that the case or the turn gives this harness, which `Harness.overrides` checked. */
 	readonly overrides: JsonObject;
-	/** The plugins under test; none in the baseline arm. */
+	/** The plugins under test; none in the baseline condition. */
 	readonly plugins: readonly PluginRoot[];
 	readonly servers: readonly ToolServer[];
 	/**

@@ -13,7 +13,7 @@ import {
 
 import { PIN_VERSION, type Pin, type PinInputs } from './file.ts';
 
-/** A case of a report, with its definition and the tally of its plugin arm. */
+/** A case of a report, with its definition and the tally of its plugin condition. */
 export interface PinCase {
 	readonly id: string;
 	readonly role: Role;
@@ -21,7 +21,7 @@ export interface PinCase {
 	readonly plugin: Tally;
 }
 
-/** A case of a complete `full` report, which also has a baseline arm. */
+/** A case of a complete `full` report, which also has a baseline condition. */
 interface FullPinCase extends PinCase {
 	readonly baseline: Tally;
 }
@@ -67,13 +67,13 @@ export interface PinComparison {
 	readonly changes: readonly PinChange[];
 	/** The cases that the pin does not hold or whose definition changed, which no verdict counts. */
 	readonly changed: readonly string[];
-	/** The plugin arm against the pinned plugin arm, which decides the exit code. */
+	/** The plugin condition against the pinned plugin condition, which decides the exit code. */
 	readonly plugin: readonly RoleVerdict[];
 }
 
-/** `full` also compares its baseline arm, which `lite` does not run. */
+/** `full` also compares its baseline condition, which `lite` does not run. */
 export interface FullPinComparison extends PinComparison {
-	/** The baseline arm against the pinned baseline arm: what changed without the plugin. */
+	/** The baseline condition against the pinned baseline condition: what changed without the plugin. */
 	readonly baseline: readonly RoleVerdict[];
 }
 
@@ -105,16 +105,16 @@ export function pluginCasesOf(
 	);
 }
 
-/** The cases of a `full` report with the tallies of both arms and their definitions. */
+/** The cases of a `full` report with the tallies of both conditions and their definitions. */
 export function casesOf(cases: readonly ReportCase[], definitions: PinInputs['definitions']) {
 	return cases.map(
-		({ id, role, plugin, baseline }) =>
+		({ id, role, baseline, plugin }) =>
 			({
 				id,
 				role,
 				definition: definitionOf(definitions, id),
-				plugin: plugin.summary,
 				baseline: baseline.summary,
+				plugin: plugin.summary,
 			}) satisfies FullPinCase,
 	);
 }
@@ -135,16 +135,16 @@ export function pinOf({ id, startedAt, inputs, cases }: PinSource) {
 		startedAt,
 		...pinned,
 		// The role is read from the current suite, so that a pin survives a change of role.
-		cases: cases.map(({ id, definition, plugin, baseline }) => ({
+		cases: cases.map(({ id, definition, baseline, plugin }) => ({
 			id,
 			definition,
-			plugin,
 			baseline,
+			plugin,
 		})),
 	} satisfies Pin;
 }
 
-/** `comparePin`, and the baseline arm against the pinned baseline arm. */
+/** `comparePin`, and the baseline condition against the pinned baseline condition. */
 export function compareFullPin(pin: Pin, inputs: PinInputs, cases: readonly FullPinCase[]) {
 	return {
 		...comparePin(pin, inputs, cases),

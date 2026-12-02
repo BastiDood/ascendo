@@ -47,6 +47,6 @@ export interface Invocation {
 	/** `+world.ts` and `+workspace/`, by the directory of the case or the conversation. */
 	readonly startDigests: Memo<string, Promise<string>>;
 	readonly graderDigests: Memo<Case, Promise<string>>;
-	/** Several cases can continue one turn, which still records once per arm. */
+	/** Several cases can continue one turn, which still records once per condition. */
 	readonly recordings: Memo<TurnJob<Turn>, Promise<Recording>>;
 }

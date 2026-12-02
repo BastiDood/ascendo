@@ -91,15 +91,15 @@ export function roleTitle(role: Role) {
 	return `${label.charAt(0).toUpperCase()}${label.slice(1)}`;
 }
 
-/** What the means of a comparison with the control show: the control first, then the treatment. */
-export const COMPARED = `${armLabel('baseline')} → ${armLabel('plugin')}`;
+/** What the means of a comparison with the baseline show: the baseline first, then the plugin. */
+export const COMPARED = `${conditionLabel('baseline')} → ${conditionLabel('plugin')}`;
 
-/** The arms as the glossary names them: the plugins are the treatment, and their absence is the control. */
-export function armLabel(arm: RunRecord['arm']) {
-	switch (arm) {
+/** The conditions as the glossary names them. */
+export function conditionLabel(condition: RunRecord['condition']) {
+	switch (condition) {
 		case 'plugin':
-			return 'Treatment';
+			return 'Plugin';
 		case 'baseline':
-			return 'Control';
+			return 'Baseline';
 	}
 }

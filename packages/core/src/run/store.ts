@@ -234,7 +234,7 @@ export class Store {
 		return join(this.#sessions, key, attempt.toString());
 	}
 
-	/** Each turn records once for each session key, which covers its arm. */
+	/** Each turn records once for each session key, which covers its condition. */
 	turnDirectory(key: string) {
 		return join(this.#turns, key);
 	}

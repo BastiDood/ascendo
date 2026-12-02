@@ -4,17 +4,17 @@ import { describe, expect, test } from 'vitest';
 import { regressionOf } from './gate.ts';
 
 describe(regressionOf, () => {
-	test('names the roles of the plugin arm that regressed against the pin', () => {
+	test('names the roles of the plugin condition that regressed against the pin', () => {
 		expect.assertions(1);
 
 		expect(
 			regressionOf({
 				pin: pinWith([verdict('target', 'REGRESSED'), verdict('canary', 'SUSTAINED')]),
 			}),
-		).toBe('The treatment REGRESSED against baseline 3f2a9c1e (Nov 20, 2026) on the targets.');
+		).toBe('The plugin REGRESSED against pin 3f2a9c1e (Nov 20, 2026) on the targets.');
 	});
 
-	test('ignores a regression of the baseline arm and of a stopped invocation', () => {
+	test('ignores a regression of the baseline condition and of a stopped invocation', () => {
 		expect.assertions(2);
 
 		const regressed = [verdict('target', 'REGRESSED')];
@@ -35,8 +35,8 @@ function pinWith(plugin: readonly RoleVerdict[]) {
 		startedAt: '2026-11-20T00:00:00Z',
 		changes: [],
 		changed: [],
-		plugin,
 		baseline: [],
+		plugin,
 	};
 }
 

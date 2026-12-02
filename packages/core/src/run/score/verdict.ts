@@ -37,14 +37,14 @@ export interface RoleVerdict extends Hypothesis {
 	readonly detectable?: number;
 }
 
-/** The completed runs of one arm of one case. */
+/** The completed runs of one condition of one case. */
 export interface Tally {
 	readonly runs: number;
 	/** The sum of the scores, as fractional passes. */
 	readonly total: number;
 }
 
-/** What a verdict reads of a case: the arm under test, and the arm or the pin that it is compared with. */
+/** What a verdict reads of a case: the condition under test, and the condition or the pin that it is compared with. */
 export interface JudgedCase {
 	readonly id: string;
 	readonly role: Role;

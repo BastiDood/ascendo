@@ -76,22 +76,22 @@ interface ReportBase {
 export interface LiteReport extends ReportBase {
 	readonly mode: 'lite';
 	readonly cases: readonly CaseSummary[];
-	/** The plugin arm of each role that has a case. */
+	/** The plugin condition of each role that has a case. */
 	readonly roles: readonly RoleSummary[];
-	/** The plugin arm against the pin; absent without a pin. */
+	/** The plugin condition against the pin; absent without a pin. */
 	readonly pin?: PinComparison;
 }
 
 export interface FullReport extends ReportBase {
 	readonly mode: 'full';
 	readonly cases: readonly ComparedCaseSummary[];
-	/** Both arms of each role that has a case. */
+	/** Both conditions of each role that has a case. */
 	readonly roles: readonly ComparedRoleSummary[];
 	/** One verdict for each role that has a case. */
 	readonly verdicts: readonly RoleVerdict[];
 	/** What a pin of this report compares besides the scores. */
 	readonly inputs: PinInputs;
-	/** Both arms against the pin; absent without a pin. */
+	/** Both conditions against the pin; absent without a pin. */
 	readonly pin?: FullPinComparison;
 }
 
@@ -126,7 +126,7 @@ export function buildReport({
 	inputs,
 	pinned,
 }: ReportInput) {
-	// The runs come in plan order, arm by arm, and the report groups them by case.
+	// The runs come in plan order, condition by condition, and the report groups them by case.
 	const sorted = cases.flatMap(({ id }) => runs.filter(({ case: evalCase }) => evalCase === id));
 	const finished = sorted.filter(run => run.status !== 'interrupted');
 	const summaries = summarizeCases(cases, finished);

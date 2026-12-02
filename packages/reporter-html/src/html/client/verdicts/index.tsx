@@ -2,7 +2,7 @@ import type { Report, RoleVerdict } from '@ascendo/core';
 
 import { Shift } from '#html/client/ui/charts.tsx';
 import {
-	armLabel,
+	conditionLabel,
 	COMPARED,
 	formatChange,
 	roleTitle,
@@ -21,40 +21,40 @@ interface ComparisonGroup {
 	readonly key: string;
 	/** The question that the comparison answers. */
 	readonly title: string;
-	/** Where the comparison happens: within this run, or in one arm across the pin. */
+	/** Where the comparison happens: within this run, or in one condition across the pin. */
 	readonly scope: string;
-	/** The baseline, then what it compares with the baseline. */
+	/** The reference, then what it compares with the reference. */
 	readonly compares: string;
 	readonly verdicts: readonly RoleVerdict[];
 }
 
 /**
- * Every comparison of the report that has a verdict, the baseline first in each. Within this run, the
- * control against the treatment shows what the plugin adds. Against the pin, the control shows what
- * changed without the plugin, and the treatment what changed with it, which decides the exit code.
+ * Every comparison of the report that has a verdict, the reference first in each. Within this run, the
+ * baseline against the plugin shows what the plugin adds. Against the pin, the baseline shows what
+ * changed without the plugin, and the plugin what changed with it, which decides the exit code.
  */
 export function groupsOf(report: Report) {
 	const { pin } = report;
 	const full = report.mode === 'full' ? report : null;
 	const groups: ComparisonGroup[] = [
 		{
-			key: 'control',
+			key: 'effect',
 			title: 'Plugin Effect',
 			scope: 'This Run',
 			compares: COMPARED,
 			verdicts: full?.verdicts ?? [],
 		},
 		{
-			key: 'pin-control',
+			key: 'pin-baseline',
 			title: 'Drift without the Plugin',
-			scope: armLabel('baseline'),
+			scope: conditionLabel('baseline'),
 			compares: 'Pinned → Current',
 			verdicts: full?.pin?.baseline ?? [],
 		},
 		{
-			key: 'pin-treatment',
+			key: 'pin-plugin',
 			title: 'Change with the Plugin',
-			scope: armLabel('plugin'),
+			scope: conditionLabel('plugin'),
 			compares: 'Pinned → Current',
 			verdicts: pin?.plugin ?? [],
 		},
@@ -220,9 +220,9 @@ function testName(test: RoleVerdict['test']) {
 function testText(test: RoleVerdict['test']) {
 	switch (test) {
 		case 'superiority':
-			return 'The treatment improves on the control only when the whole interval lies above the floor.';
+			return 'The plugin improves on the baseline only when the whole interval lies above the floor.';
 		case 'non-inferiority':
-			return 'The treatment holds when the whole interval lies above the floor. It is then at most as much worse than the control as the floor allows.';
+			return 'The plugin holds when the whole interval lies above the floor. It is then at most as much worse than the baseline as the floor allows.';
 		case 'non-regression':
 			return `The current run holds when the whole interval lies above the floor. It improves on the pin when the whole interval lies above ${formatChange(0)}.`;
 	}
@@ -233,7 +233,7 @@ const HEAD = 'pr-5 pb-2 font-medium';
 interface CellsProps {
 	/** Unique on the page. */
 	readonly id: string;
-	/** What the line compares, such as `Control Targets`. */
+	/** What the line compares, such as `Baseline Targets`. */
 	readonly title: string;
 	readonly verdict: RoleVerdict;
 	readonly domain: Domain;

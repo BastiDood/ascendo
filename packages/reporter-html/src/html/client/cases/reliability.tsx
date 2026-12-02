@@ -5,13 +5,13 @@ import { scaleLinear } from 'd3-scale';
 
 import { axisOf, type Axis } from '#html/client/ui/axis.ts';
 import { DOT } from '#html/client/ui/charts.tsx';
-import { armLabel, formatRate } from '#html/client/ui/format.ts';
+import { conditionLabel, formatRate } from '#html/client/ui/format.ts';
 import { Pill } from '#html/client/ui/pill.tsx';
 import { At, Lines, Panel, type PlotColumn, type Scales } from '#html/client/ui/plot.tsx';
 
-/** The rates of one arm of one role for each k, from 1 up to the fewest attempts of any of its cases. */
+/** The rates of one condition of one role for each k, from 1 up to the fewest attempts of any of its cases. */
 export interface Curves {
-	readonly arm: RunRecord['arm'];
+	readonly condition: RunRecord['condition'];
 	/** The chance that at least one of k attempts passes: pass@k. */
 	readonly any: readonly number[];
 	/** The chance that every one of k attempts passes: pass^k. */
@@ -20,7 +20,7 @@ export interface Curves {
 
 /**
  * The curves of each role by the role, which never mix: a target must gain and a canary must hold. An
- * arm needs at least two attempts in every case of the role. With fewer, its two rates are both the
+ * condition needs at least two attempts in every case of the role. With fewer, its two rates are both the
  * pass rate at k = 1, and tell nothing apart.
  */
 export function curvesOf({ roles }: Report) {
@@ -29,10 +29,10 @@ export function curvesOf({ roles }: Report) {
 			const curves: Curves[] = [];
 			if ('baseline' in summary) {
 				const { passAtK, passHatK } = summary.baseline;
-				curves.push({ arm: 'baseline', any: passAtK, every: passHatK });
+				curves.push({ condition: 'baseline', any: passAtK, every: passHatK });
 			}
 			const { passAtK, passHatK } = summary.plugin;
-			curves.push({ arm: 'plugin', any: passAtK, every: passHatK });
+			curves.push({ condition: 'plugin', any: passAtK, every: passHatK });
 			return [summary.role, curves.filter(({ any }) => any.length >= 2)];
 		}),
 	);
@@ -55,7 +55,7 @@ function kAxis(depth: number) {
 	return { scale, ticks, format: String } satisfies Axis;
 }
 
-/** The pass@k and the pass^k of the arms of one role, one panel each, on the shared axis of k. */
+/** The pass@k and the pass^k of the conditions of one role, one panel each, on the shared axis of k. */
 export function RoleReliability({ curves, x }: { curves: readonly Curves[]; x: Axis }) {
 	const y = axisOf({ min: 0, max: 1, count: 4, format: formatRate });
 	return (
@@ -114,12 +114,12 @@ function K() {
 
 /**
  * Each line with its dots, and its last rate beside its end. Two ends that would overlap move apart,
- * the control below the treatment.
+ * the baseline below the plugin.
  */
 function CurveMarks({ scales, curves }: { scales: Scales; curves: readonly Line[] }) {
-	const plotted = curves.map(({ arm, rates }) => {
+	const plotted = curves.map(({ condition, rates }) => {
 		const points = rates.map((rate, index) => ({ k: index + 1, rate }));
-		return { arm, points, end: points.at(-1) };
+		return { condition, points, end: points.at(-1) };
 	});
 	const ends = plotted.flatMap(({ end }) =>
 		typeof end === 'undefined' ? [] : [{ k: end.k, top: scales.y(end.rate) }],
@@ -134,20 +134,20 @@ function CurveMarks({ scales, curves }: { scales: Scales; curves: readonly Line[
 	return (
 		<>
 			<Lines
-				lines={plotted.map(({ arm, points }) => ({
+				lines={plotted.map(({ condition, points }) => ({
 					points: points.map(({ k, rate }) => [scales.x(k), scales.y(rate)] as const),
-					class: arm === 'plugin' ? 'stroke-foreground' : 'stroke-muted-foreground',
+					class: condition === 'plugin' ? 'stroke-foreground' : 'stroke-muted-foreground',
 				}))}
 			/>
-			{plotted.flatMap(({ arm, points }) =>
+			{plotted.flatMap(({ condition, points }) =>
 				points.map(({ k, rate }) => (
-					<At left={scales.x(k)} top={scales.y(rate)} class={armDot(arm)} />
+					<At left={scales.x(k)} top={scales.y(rate)} class={conditionDot(condition)} />
 				)),
 			)}
-			{plotted.map(({ arm, end }) =>
+			{plotted.map(({ condition, end }) =>
 				typeof end === 'undefined' ? null : (
 					<span
-						class={`absolute ml-2.5 -translate-y-1/2 font-medium ${crowded ? nudgeOf(arm) : ''}`}
+						class={`absolute ml-2.5 -translate-y-1/2 font-medium ${crowded ? nudgeOf(condition) : ''}`}
 						style={{ left: `${scales.x(end.k)}%`, top: `${scales.y(end.rate)}%` }}
 					>
 						{formatRate(end.rate)}
@@ -158,9 +158,9 @@ function CurveMarks({ scales, curves }: { scales: Scales; curves: readonly Line[
 	);
 }
 
-/** The dot of an arm, as `DOT` draws it: hollow for the control, solid for the treatment. */
-function armDot(arm: RunRecord['arm']) {
-	switch (arm) {
+/** The dot of a condition, as `DOT` draws it: hollow for the baseline, solid for the plugin. */
+function conditionDot(condition: RunRecord['condition']) {
+	switch (condition) {
 		case 'baseline':
 			return DOT.reference;
 		case 'plugin':
@@ -168,9 +168,9 @@ function armDot(arm: RunRecord['arm']) {
 	}
 }
 
-/** Where the label of an end moves when it would overlap the other: the control goes below. */
-function nudgeOf(arm: RunRecord['arm']) {
-	switch (arm) {
+/** Where the label of an end moves when it would overlap the other: the baseline goes below. */
+function nudgeOf(condition: RunRecord['condition']) {
+	switch (condition) {
 		case 'baseline':
 			return 'mt-2';
 		case 'plugin':
@@ -178,21 +178,21 @@ function nudgeOf(arm: RunRecord['arm']) {
 	}
 }
 
-/** One rate of each arm as a line. */
+/** One rate of each condition as a line. */
 function linesOf(curves: readonly Curves[], rate: 'any' | 'every') {
-	return curves.map(curve => ({ arm: curve.arm, rates: curve[rate] }));
+	return curves.map(curve => ({ condition: curve.condition, rates: curve[rate] }));
 }
 
 /** Each value of k that a line reaches, with the card of the rate of every line at it. */
 function columnsOf(curves: readonly Line[]) {
 	return range(1, (max(curves, ({ rates }) => rates.length) ?? 0) + 1).map(k => {
-		const rates = curves.flatMap(({ arm, rates }) => {
+		const rates = curves.flatMap(({ condition, rates }) => {
 			const rate = rates[k - 1];
-			return typeof rate === 'undefined' ? [] : [{ arm, rate }];
+			return typeof rate === 'undefined' ? [] : [{ condition, rate }];
 		});
 		return {
 			x: k,
-			label: `k = ${k}: ${rates.map(({ arm, rate }) => `${armLabel(arm)} ${formatRate(rate)}`).join(', ')}.`,
+			label: `k = ${k}: ${rates.map(({ condition, rate }) => `${conditionLabel(condition)} ${formatRate(rate)}`).join(', ')}.`,
 			card: (
 				<span class="flex flex-col gap-1.5">
 					<math class="text-muted-foreground">
@@ -201,10 +201,12 @@ function columnsOf(curves: readonly Line[]) {
 						<mn>{k}</mn>
 					</math>
 					<span class="grid grid-cols-[auto_auto_auto] items-center gap-x-2 gap-y-1">
-						{rates.map(({ arm, rate }) => (
+						{rates.map(({ condition, rate }) => (
 							<>
-								<span class={arm === 'plugin' ? DOT.subject : DOT.reference} />
-								<span>{armLabel(arm)}</span>
+								<span
+									class={condition === 'plugin' ? DOT.subject : DOT.reference}
+								/>
+								<span>{conditionLabel(condition)}</span>
 								<span class="text-right font-medium">{formatRate(rate)}</span>
 							</>
 						))}
@@ -216,14 +218,14 @@ function columnsOf(curves: readonly Line[]) {
 }
 
 /**
- * What a folded role says of its reliability: pass^k of each arm at the deepest k that both reached,
- * the strictest rate that the arms share.
+ * What a folded role says of its reliability: pass^k of each condition at the deepest k that both reached,
+ * the strictest rate that the conditions share.
  */
 export function AllPassPreview({ curves }: { curves: readonly Curves[] }) {
 	const k = min(curves, ({ every }) => every.length) ?? 0;
-	const rates = curves.flatMap(({ arm, every }) => {
+	const rates = curves.flatMap(({ condition, every }) => {
 		const rate = every[k - 1];
-		return typeof rate === 'undefined' ? [] : [{ arm, rate }];
+		return typeof rate === 'undefined' ? [] : [{ condition, rate }];
 	});
 	return rates.length === 0 ? null : (
 		<Pill
@@ -231,12 +233,12 @@ export function AllPassPreview({ curves }: { curves: readonly Curves[] }) {
 			tone="neutral"
 			title={`The chance that all ${k} attempts pass.`}
 		>
-			{rates.map(({ arm, rate }, index) => (
+			{rates.map(({ condition, rate }, index) => (
 				<>
 					{index === 0 ? null : <span class="text-muted-foreground">→</span>}
 					<span
 						class={
-							arm === 'plugin'
+							condition === 'plugin'
 								? 'font-semibold text-foreground'
 								: 'text-muted-foreground'
 						}
@@ -262,6 +264,6 @@ function PassHatK({ k }: { k: JSX.Element }) {
 }
 
 interface Line {
-	readonly arm: RunRecord['arm'];
+	readonly condition: RunRecord['condition'];
 	readonly rates: readonly number[];
 }

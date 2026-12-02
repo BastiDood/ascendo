@@ -16,7 +16,7 @@ export interface Locations {
 	readonly cwd: Location;
 	/** The home of the session, which also holds the state of the harness. */
 	readonly home: Location;
-	/** The directory of each loaded plugin, by name; the baseline arm loads none. */
+	/** The directory of each loaded plugin, by name; the baseline condition loads none. */
 	readonly plugins: Readonly<Record<string, Location>>;
 	/**
 	 * The session ID, which every entry repeats. A recording replaces it, so that each resumed copy

@@ -21,8 +21,8 @@ const RECENT = 5;
 /** `<startedAt>-<mode>-<id>.json`, as `writeReport` names it, so that a scan reads no `lite` report. */
 const REPORT_FILE = /-(?<mode>lite|full)-(?<id>[0-9a-f]{32})\.json$/v;
 
-// A report summarizes more of each arm than its tally.
-const ReportArm = z.object({ summary: z.object(PinTally.shape) });
+// A report summarizes more of each condition than its tally.
+const ReportCondition = z.object({ summary: z.object(PinTally.shape) });
 
 /** The part of a `full` report that a pin reads; the rest of the report stays unparsed. */
 const FullSource = z
@@ -37,8 +37,8 @@ const FullSource = z
 			z.object({
 				id: z.string(),
 				role: z.enum(ROLES),
-				plugin: ReportArm,
-				baseline: ReportArm,
+				baseline: ReportCondition,
+				plugin: ReportCondition,
 			}),
 		),
 		verdicts: z.array(z.object({ role: z.enum(ROLES), verdict: z.enum(VERDICTS) })),
@@ -92,7 +92,7 @@ function reasonText(rejection: Rejection) {
 		case 'unreadable':
 			return `Report ${rejection.prefix} was written by another version of Ascendo or is not a valid report.`;
 		case 'lite':
-			return `Report ${rejection.prefix} is a lite report, which has no baseline arm.`;
+			return `Report ${rejection.prefix} is a lite report, which has no baseline condition.`;
 		case 'stopped':
 			return `Report ${rejection.prefix} is from a stopped invocation, which did not finish every run.`;
 	}

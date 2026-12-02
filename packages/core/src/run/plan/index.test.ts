@@ -10,16 +10,16 @@ const greet: Turn = { id: 'greet' };
 const upload: Turn = { id: 'upload', parent: greet };
 
 describe(planJobs, () => {
-	test('plans every attempt of every arm', () => {
+	test('plans every attempt of every condition', () => {
 		expect.assertions(1);
 
 		const attempts = planJobs({
 			cases: [{ id: 'a', judges: [] }],
-			arms: ['plugin', 'baseline'],
+			conditions: ['plugin', 'baseline'],
 			runs: 2,
 		});
 
-		expect(attempts.map(({ arm, attempt }) => `${arm}:${attempt}`)).toStrictEqual([
+		expect(attempts.map(({ condition, attempt }) => `${condition}:${attempt}`)).toStrictEqual([
 			'plugin:1',
 			'plugin:2',
 			'baseline:1',
@@ -36,7 +36,7 @@ describe(planJobs, () => {
 				{ id: 'b', judges: [], continues: upload },
 			],
 			runs: 1,
-			arms: ['plugin'],
+			conditions: ['plugin'],
 		});
 
 		expect(first?.turn).toBe(second?.turn);
@@ -45,13 +45,13 @@ describe(planJobs, () => {
 		expect([first?.turn?.depth, first?.turn?.parent?.depth]).toStrictEqual([2, 1]);
 	});
 
-	test('each arm has its own turn jobs', () => {
+	test('each condition has its own turn jobs', () => {
 		expect.assertions(1);
 
 		const [plugin, baseline] = planJobs({
 			cases: [{ id: 'a', judges: [], continues: upload }],
 			runs: 1,
-			arms: ['plugin', 'baseline'],
+			conditions: ['plugin', 'baseline'],
 		});
 
 		expect(plugin?.turn).not.toBe(baseline?.turn);
@@ -66,7 +66,7 @@ describe(planJobs, () => {
 				{ id: 'flat', judges: [] },
 			],
 			runs: 1,
-			arms: ['plugin'],
+			conditions: ['plugin'],
 		});
 
 		const order = [

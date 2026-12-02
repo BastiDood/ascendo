@@ -1,10 +1,10 @@
-import type { Arm } from './arm.ts';
+import type { Condition } from './condition.ts';
 
-/** `lite` runs the plugin arm once per case; `full` runs both arms often enough for a verdict. */
+/** `lite` runs the plugin condition once per case; `full` runs both conditions often enough for a verdict. */
 export type Mode = 'lite' | 'full';
 
 interface ModePlan {
-	readonly arms: readonly Arm[];
+	readonly conditions: readonly Condition[];
 	readonly runs: number;
 	/** Whether a complete invocation deletes the cache entries that it did not use. */
 	readonly prunes: boolean;
@@ -17,8 +17,8 @@ interface ModePlan {
 export function planOf(mode: Mode) {
 	switch (mode) {
 		case 'lite':
-			return { arms: ['plugin'], runs: 1, prunes: false } satisfies ModePlan;
+			return { conditions: ['plugin'], runs: 1, prunes: false } satisfies ModePlan;
 		case 'full':
-			return { arms: ['plugin', 'baseline'], runs: 3, prunes: true } satisfies ModePlan;
+			return { conditions: ['baseline', 'plugin'], runs: 3, prunes: true } satisfies ModePlan;
 	}
 }

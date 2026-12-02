@@ -171,7 +171,7 @@ describe(summarizeCases, () => {
 
 		const [a] = summarizeCases(
 			[{ id: 'a', role: 'target', triggers: [] }],
-			arm('a', 'plugin', [1, 0.5, 1]),
+			runsIn('a', 'plugin', [1, 0.5, 1]),
 		);
 
 		// 2 passes of 3, though the scores sum to 2.5.
@@ -184,7 +184,7 @@ describe(compareCases, () => {
 	test('adds the difference of the means', () => {
 		expect.assertions(2);
 
-		const runs = [...arm('a', 'plugin', [1, 1, 1]), ...arm('a', 'baseline', [0, 0, 1])];
+		const runs = [...runsIn('a', 'plugin', [1, 1, 1]), ...runsIn('a', 'baseline', [0, 0, 1])];
 		const [a] = compared([{ id: 'a', role: 'target', triggers: [] }], runs);
 
 		expect(a?.difference).toBeCloseTo(2 / 3);
@@ -195,10 +195,10 @@ describe(compareCases, () => {
 		expect.assertions(2);
 
 		const runs = [
-			...arm('target', 'plugin', [1, 1]),
-			...arm('target', 'baseline', [1, 0.8]),
-			...arm('canary', 'plugin', [1, 1]),
-			...arm('canary', 'baseline', [1, 1]),
+			...runsIn('target', 'plugin', [1, 1]),
+			...runsIn('target', 'baseline', [1, 0.8]),
+			...runsIn('canary', 'plugin', [1, 1]),
+			...runsIn('canary', 'baseline', [1, 1]),
 		];
 		const [target, canary] = compared(
 			[
@@ -212,11 +212,11 @@ describe(compareCases, () => {
 		expect(canary?.flags).toStrictEqual([]);
 	});
 
-	test('counts only completed runs and leaves the difference out without one in each arm', () => {
+	test('counts only completed runs and leaves the difference out without one in each condition', () => {
 		expect.assertions(3);
 
 		const runs = [
-			...arm('a', 'plugin', [1, 0]),
+			...runsIn('a', 'plugin', [1, 0]),
 			{ ...run('a', 'baseline', 0), status: 'errored' },
 		] satisfies ScoredRun[];
 		const [a] = compared([{ id: 'a', role: 'canary', triggers: [] }], runs);
@@ -231,14 +231,14 @@ function compared(cases: readonly CaseInput[], runs: readonly ScoredRun[]) {
 	return compareCases(summarizeCases(cases, runs), runs);
 }
 
-function arm(id: string, which: ScoredRun['arm'], scores: readonly number[]) {
+function runsIn(id: string, which: ScoredRun['condition'], scores: readonly number[]) {
 	return scores.map(score => run(id, which, score));
 }
 
-function run(id: string, which: ScoredRun['arm'], score: number) {
+function run(id: string, which: ScoredRun['condition'], score: number) {
 	return {
 		case: id,
-		arm: which,
+		condition: which,
 		status: 'completed',
 		score,
 		graders: [],

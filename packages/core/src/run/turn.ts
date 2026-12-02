@@ -1,6 +1,6 @@
 import { AscendoError } from '#errors.ts';
 
-import type { Arm } from './arm.ts';
+import type { Condition } from './condition.ts';
 import { turnKey, type Turn } from './discover/index.ts';
 import { readUnless } from './files.ts';
 import {
@@ -20,22 +20,22 @@ export class TurnRecordingError extends AscendoError {
 	override readonly name = 'TurnRecordingError';
 	readonly conversation: string;
 	readonly turn: string;
-	readonly arm: Arm;
+	readonly condition: Condition;
 
-	constructor({ turn, arm }: TurnJob<Turn>, errors: readonly string[]) {
-		super(`Turn ${turnKey(turn)} (${arm}) failed to record: ${errors.join('; ')}`);
+	constructor({ turn, condition }: TurnJob<Turn>, errors: readonly string[]) {
+		super(`Turn ${turnKey(turn)} (${condition}) failed to record: ${errors.join('; ')}`);
 		this.conversation = turn.conversation.id;
 		this.turn = turn.id;
-		this.arm = arm;
+		this.condition = condition;
 	}
 }
 
 export async function recordTurn(invocation: Invocation, job: TurnJob<Turn>) {
-	const { turn, arm } = job;
+	const { turn, condition } = job;
 	const start = await startOf(invocation, turn.conversation, job.parent);
 	const key = sessionKey(
 		invocation,
-		arm,
+		condition,
 		{ digest: start.digest, plugins: turn.plugins },
 		{
 			conversation: turn.conversation.id,
@@ -82,7 +82,7 @@ async function record(
 	const raw = invocation.store.rawLogOf(directory);
 	return await replaceRecording(directory, async staging => {
 		await using launched = await launch(invocation, {
-			arm: job.arm,
+			condition: job.condition,
 			start,
 			kind: 'recording',
 			prompt: job.turn.prompt,

@@ -1,13 +1,13 @@
 import type { CaseSummary, Report, RunRecord } from '@ascendo/core';
 
-import { armLabel } from '#html/client/ui/format.ts';
+import { conditionLabel } from '#html/client/ui/format.ts';
 
-/** A case with the runs of its treatment, and its control in a `full` report. */
+/** A case with its plugin runs, and its baseline in a `full` report. */
 export interface CaseRow {
 	readonly summary: CaseSummary;
 	readonly runs: readonly RunRecord[];
-	readonly control?: {
-		readonly arm: CaseSummary['plugin'];
+	readonly baseline?: {
+		readonly result: CaseSummary['plugin'];
 		readonly runs: readonly RunRecord[];
 	};
 }
@@ -21,27 +21,27 @@ export function rowsOf(report: Report) {
 				summary =>
 					({
 						summary,
-						runs: armsOf(byCase.get(summary.id) ?? []).get('plugin') ?? [],
+						runs: conditionsOf(byCase.get(summary.id) ?? []).get('plugin') ?? [],
 					}) satisfies CaseRow,
 			);
 		case 'full':
 			return report.cases.map(summary => {
-				const arms = armsOf(byCase.get(summary.id) ?? []);
+				const conditions = conditionsOf(byCase.get(summary.id) ?? []);
 				return {
 					summary,
-					runs: arms.get('plugin') ?? [],
-					control: { arm: summary.baseline, runs: arms.get('baseline') ?? [] },
+					runs: conditions.get('plugin') ?? [],
+					baseline: { result: summary.baseline, runs: conditions.get('baseline') ?? [] },
 				} satisfies CaseRow;
 			});
 	}
 }
 
-/** The runs of a case by their arm. */
-function armsOf(runs: readonly RunRecord[]) {
-	return Map.groupBy(runs, ({ arm }) => arm);
+/** The runs of a case by their condition. */
+function conditionsOf(runs: readonly RunRecord[]) {
+	return Map.groupBy(runs, ({ condition }) => condition);
 }
 
-/** An attempt by its arm and its number, such as `Treatment 2`. */
-export function attemptLabel({ arm, attempt }: Pick<RunRecord, 'arm' | 'attempt'>) {
-	return `${armLabel(arm)} ${attempt}`;
+/** An attempt by its condition and its number, such as `Plugin 2`. */
+export function attemptLabel({ condition, attempt }: Pick<RunRecord, 'condition' | 'attempt'>) {
+	return `${conditionLabel(condition)} ${attempt}`;
 }

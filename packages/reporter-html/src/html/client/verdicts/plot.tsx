@@ -79,11 +79,11 @@ export function IntervalKey() {
 		<span class="flex items-center gap-4 text-xs text-muted-foreground">
 			<span class="flex items-center gap-1.5">
 				<span class={DOT.reference} />
-				Baseline
+				From
 			</span>
 			<span class="flex items-center gap-1.5">
 				<span class={DOT.subject} />
-				Compared
+				To
 			</span>
 			<span class="flex items-center gap-1.5">
 				<span class="size-2.5 rounded-full bg-muted-foreground" />
@@ -134,8 +134,8 @@ function IntervalMethod() {
 				</dd>
 				<dt class="font-medium">Newcombe</dt>
 				<dd class="text-muted-foreground">
-					Over the pooled runs of each arm. It measures the sampling of the runs. It stays
-					wide at 0% and 100%.
+					Over the pooled runs of each condition. It measures the sampling of the runs. It
+					stays wide at 0% and 100%.
 				</dd>
 			</dl>
 			<p class="text-muted-foreground">

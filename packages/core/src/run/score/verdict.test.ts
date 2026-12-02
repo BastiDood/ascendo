@@ -133,7 +133,7 @@ describe(judgeRoles, () => {
 		]);
 	});
 
-	test('sustains canaries that pass every run in both arms only with enough of them', () => {
+	test('sustains canaries that pass every run in both conditions only with enough of them', () => {
 		expect.assertions(3);
 
 		const [twelve] = judgeRoles(canaries(12), hypothesisOf);
@@ -146,12 +146,12 @@ describe(judgeRoles, () => {
 	});
 });
 
-/** Canaries that pass all three runs in both arms. */
+/** Canaries that pass all three runs in both conditions. */
 function canaries(count: number) {
 	return Array.from({ length: count }, (_, index) => judged(`c${index}`, 'canary', 3, 3));
 }
 
-/** A case with three completed runs in each arm and the given sums of scores. */
+/** A case with three completed runs in each condition and the given sums of scores. */
 function judged(id: string, role: JudgedCase['role'], subject: number, reference: number) {
 	return {
 		id,

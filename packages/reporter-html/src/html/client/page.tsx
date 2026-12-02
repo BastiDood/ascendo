@@ -22,7 +22,7 @@ export function Page({ report }: { report: Report }) {
 	const full = report.mode === 'full' ? report : null;
 	const compared = full !== null;
 	const groups = groupsOf(report);
-	// A folded section shows the verdicts that decide: against the control, or else against the pin.
+	// A folded section shows the verdicts that decide: against the baseline, or else against the pin.
 	const decisive = full?.verdicts ?? pin?.plugin ?? [];
 	return (
 		<div class="min-h-screen bg-background text-foreground tabular-nums">

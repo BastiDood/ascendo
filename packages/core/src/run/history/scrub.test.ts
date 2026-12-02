@@ -69,7 +69,7 @@ describe(scrub, () => {
 		expect(scrub('"/tmp/home/.claude/a"', nested)).toBe('"{{ascendo:home}}/.claude/a"');
 	});
 
-	test('leaves the plugin alone in the baseline arm', () => {
+	test('leaves the plugin alone in the baseline condition', () => {
 		expect.assertions(1);
 
 		const baseline = { ...recorded, plugins: {} };

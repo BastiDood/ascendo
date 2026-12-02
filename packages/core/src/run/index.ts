@@ -317,14 +317,19 @@ async function attemptOrInterrupt(
 		// Every other attempt fails with the stop that the first failure caused.
 		if (!invocation.signal.aborted) failure.abort(error);
 
-		const { case: evalCase, arm, attempt } = job;
-		return { case: evalCase.id, arm, attempt, status: 'interrupted' } satisfies InterruptedRun;
+		const { case: evalCase, condition, attempt } = job;
+		return {
+			case: evalCase.id,
+			condition,
+			attempt,
+			status: 'interrupted',
+		} satisfies InterruptedRun;
 	}
 }
 
 export type { FinishedRun, FullReport, LiteReport, Report, RunRecord } from './report.ts';
 export type {
-	ArmSummary,
+	ConditionSummary,
 	CaseSummary,
 	ComparedCaseSummary,
 	ComparedRoleSummary,

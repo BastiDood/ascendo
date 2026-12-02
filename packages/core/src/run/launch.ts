@@ -8,7 +8,7 @@ import {
 	type OpenServer,
 	type ToolListing,
 } from './agent/index.ts';
-import { ofPluginArm, type Arm } from './arm.ts';
+import { ofPluginCondition, type Condition } from './condition.ts';
 import { openDatabase, restoreDatabase, type Database } from './database.ts';
 import { digestValue } from './digest/index.ts';
 import type { Overrides, Server, ServerStart, Turn } from './discover/index.ts';
@@ -72,14 +72,14 @@ export async function startOf(
 /** Everything that changes what a session does, so that a cached session is reused only for the same inputs. */
 export function sessionKey(
 	{ digests, settings }: Invocation,
-	arm: Arm,
+	condition: Condition,
 	{ digest, plugins }: KeyedStart,
 	subject: JsonObject,
 ) {
 	return digestValue({
 		harness: digests.harness,
-		arm,
-		plugins: ofPluginArm(arm, inSet(digests.plugins, plugins)) ?? [],
+		condition,
+		plugins: ofPluginCondition(condition, inSet(digests.plugins, plugins)) ?? [],
 		run: settings.run,
 		servers: digests.servers,
 		start: digest,
@@ -87,7 +87,7 @@ export function sessionKey(
 	});
 }
 
-/** The start of a session and the plugins that its plugin arm loads. */
+/** The start of a session and the plugins that its plugin condition loads. */
 interface KeyedStart {
 	readonly digest: string;
 	readonly plugins: readonly string[];
@@ -95,12 +95,12 @@ interface KeyedStart {
 
 export interface Launch extends Pick<AgentRun, 'prompt' | 'raw'> {
 	readonly kind: Exclude<SessionKind, 'judge'>;
-	readonly arm: Arm;
+	readonly condition: Condition;
 	readonly start: Start;
 	readonly overrides: Overrides;
 	/** The home of the session key, which `Homes` lends. */
 	readonly paths: SessionPaths;
-	/** The plugins that the plugin arm loads; the baseline arm loads none of them. */
+	/** The plugins that the plugin condition loads; the baseline condition loads none of them. */
 	readonly plugins: readonly string[];
 }
 
@@ -139,12 +139,12 @@ export class Launched implements LaunchedSession, AsyncDisposable {
 
 export async function launch(
 	invocation: Invocation,
-	{ arm, start, overrides, paths, plugins: set, ...run }: Launch,
+	{ condition, start, overrides, paths, plugins: set, ...run }: Launch,
 ) {
 	const { settings, sandbox, signal } = invocation;
 	await using disposables = new AsyncDisposableStack();
 
-	const plugins = ofPluginArm(arm, inSet(invocation.plugins, set)) ?? [];
+	const plugins = ofPluginCondition(condition, inSet(invocation.plugins, set)) ?? [];
 	const opened = await openStart(invocation, { start, paths }, disposables);
 	const agent = await runAgent({
 		...run,

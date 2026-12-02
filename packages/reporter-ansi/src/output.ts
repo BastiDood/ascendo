@@ -48,7 +48,7 @@ const INDENT = '  ';
 export function progressLine(run: RunRecord, { finished, total, harness }: Progress, paint: Paint) {
 	const { length: digits } = String(total);
 	const counter = paint('dim', `[${String(finished).padStart(digits)}/${total}]`);
-	return `${counter} ${harness} ${run.case} ${armLabel(run.arm)} #${run.attempt}: ${progressVerdict(run, paint)}`;
+	return `${counter} ${harness} ${run.case} ${run.condition} #${run.attempt}: ${progressVerdict(run, paint)}`;
 }
 
 function progressVerdict(run: RunRecord, paint: Paint) {
@@ -71,13 +71,13 @@ function scoredVerdict({ passed, score }: Pick<FinishedRun, 'passed' | 'score'>,
 	return `${outcome} ${formatRate(score)}`;
 }
 
-/** A section for each role, then the runs to check, then the comparison with the baseline, then the usage. */
+/** A section for each role, then the runs to check, then the comparison with the pin, then the usage. */
 export function reportLines(report: Report, paint: Paint) {
 	const sections =
 		report.mode === 'lite' ? liteRoleSections(report, paint) : fullRoleSections(report, paint);
 	const checks = checkLines(report, paint);
 	if (checks.length > 0) sections.push(checks);
-	if (typeof report.pin !== 'undefined') sections.push(baselineLines(report.pin, paint));
+	if (typeof report.pin !== 'undefined') sections.push(pinLines(report.pin, paint));
 	const usage = usageLines(report, paint);
 	if (usage.length > 0) sections.push(usage);
 
@@ -97,7 +97,7 @@ function liteRoleSections({ cases }: LiteReport, paint: Paint) {
 		if (members.length === 0) continue;
 
 		const table = withoutEmptyColumns({
-			header: ['Case', 'Treatment', 'Note'],
+			header: ['Case', 'Plugin', 'Note'],
 			numeric: [false, true, false],
 			rows: members.map(evalCase => [
 				{ text: evalCase.id },
@@ -127,14 +127,14 @@ function compareDifferences(a: number | undefined, b: number | undefined) {
 	return typeof b === 'undefined' ? 1 : a - b;
 }
 
-/** The control and treatment columns of both tables line up. */
+/** The baseline and plugin columns of both tables line up. */
 function comparedRoleLines(
 	verdict: RoleVerdict,
 	members: readonly ComparedCaseSummary[],
 	paint: Paint,
 ) {
 	const cases = withoutEmptyColumns({
-		header: ['Case', 'Control', 'Treatment', 'Change', 'Note'],
+		header: ['Case', 'Baseline', 'Plugin', 'Change', 'Note'],
 		numeric: [false, true, true, true, false],
 		rows: members.map(evalCase => [
 			{ text: evalCase.id },
@@ -145,7 +145,7 @@ function comparedRoleLines(
 		]),
 	});
 	const verdictTable = withoutEmptyColumns({
-		header: ['Verdict', 'Control', 'Treatment', 'Low', 'Change', 'High', 'Note'],
+		header: ['Verdict', 'Baseline', 'Plugin', 'Low', 'Change', 'High', 'Note'],
 		numeric: [false, true, true, true, true, true, false],
 		rows: [
 			[
@@ -176,20 +176,23 @@ function noteOf({ flags, triggers, plugin }: CaseSummary) {
 }
 
 /**
- * The runs that failed or missed an expected trigger, with their failing graders. The control arm of
- * a target is meant to fail, so only the control runs of a canary count. Runs with the same outcome
+ * The runs that failed or missed an expected trigger, with their failing graders. The baseline condition
+ * of a target is meant to fail, so only the baseline runs of a canary count. Runs with the same outcome
  * share an entry, such as `#1-3`.
  */
 function checkLines({ cases, runs }: Report, paint: Paint) {
 	const entries = cases.flatMap(({ id, role, triggers }) => {
 		const expected = triggers.expected.map(trigger => triggerName(trigger));
-		const arms: RunRecord['arm'][] = role === 'canary' ? ['plugin', 'baseline'] : ['plugin'];
-		return arms.flatMap(arm => {
-			// Only the treatment can fire a trigger of the plugin.
-			const wanted = arm === 'plugin' ? expected : [];
+		const conditions: RunRecord['condition'][] =
+			role === 'canary' ? ['baseline', 'plugin'] : ['plugin'];
+		return conditions.flatMap(condition => {
+			// Only the plugin condition can fire a trigger of the plugin.
+			const wanted = condition === 'plugin' ? expected : [];
 			const outcomes = new Map<string, { run: RunRecord; attempts: number[] }>();
 			for (const run of runs) {
-				if (run.case !== id || run.arm !== arm || isClean(run, wanted)) continue;
+				if (run.case !== id || run.condition !== condition || isClean(run, wanted)) {
+					continue;
+				}
 
 				const key = outcomeKey(run, wanted);
 				const outcome = outcomes.get(key);
@@ -202,7 +205,7 @@ function checkLines({ cases, runs }: Report, paint: Paint) {
 			return outcomes
 				.values()
 				.map(({ run, attempts }) => ({
-					label: `${id} ${armLabel(arm)} ${formatAttempts(attempts)}`,
+					label: `${id} ${condition} ${formatAttempts(attempts)}`,
 					score: scoreCell(run),
 					details: detailLines(run, wanted),
 				}))
@@ -308,12 +311,12 @@ export function formatAttempts(attempts: readonly number[]) {
 }
 
 /**
- * The arms against the baseline that `asc pin` set, one section for each role. The treatment rows
- * decide the exit code; the control rows of `full` show what an upgrade did without the plugin.
+ * Both conditions against the pin that `asc pin` set, one section for each role. The plugin rows
+ * decide the exit code; the baseline rows of `full` show what an upgrade did without the plugin.
  */
-function baselineLines(pin: PinComparison | FullPinComparison, paint: Paint) {
+function pinLines(pin: PinComparison | FullPinComparison, paint: Paint) {
 	const { report, startedAt, changes, changed, plugin } = pin;
-	const title = `Against Baseline ${shortReportId(report)} (${formatDate(startedAt)})`;
+	const title = `Against Pin ${shortReportId(report)} (${formatDate(startedAt)})`;
 	const lines = [
 		titleLine(title, plugin[0], paint),
 		...listLines([
@@ -322,15 +325,15 @@ function baselineLines(pin: PinComparison | FullPinComparison, paint: Paint) {
 		]),
 	];
 
-	const control = 'baseline' in pin ? pin.baseline : [];
-	const tables = plugin.map(treatment => {
-		const reference = control.find(({ role }) => role === treatment.role);
+	const baseline = 'baseline' in pin ? pin.baseline : [];
+	const tables = plugin.map(subject => {
+		const reference = baseline.find(({ role }) => role === subject.role);
 		const rows =
 			typeof reference === 'undefined'
-				? [baselineRow('Treatment', treatment)]
-				: [baselineRow('Control', reference), baselineRow('Treatment', treatment)];
+				? [pinRow('Plugin', subject)]
+				: [pinRow('Baseline', reference), pinRow('Plugin', subject)];
 		return withoutEmptyColumns({
-			header: ['Arm', 'Baseline', 'Current', 'Low', 'Change', 'High', 'Verdict', 'Note'],
+			header: ['Condition', 'Pinned', 'Current', 'Low', 'Change', 'High', 'Verdict', 'Note'],
 			numeric: [false, true, true, true, true, true, false, false],
 			rows,
 		});
@@ -379,12 +382,12 @@ function settingText(value: SettingChange['from']) {
 	return typeof value === 'string' ? value : JSON.stringify(value);
 }
 
-function baselineRow(
-	arm: string,
+function pinRow(
+	condition: string,
 	{ referenceMean, subjectMean, interval, estimate, verdict, excluded }: RoleVerdict,
 ) {
 	return [
-		{ text: arm },
+		{ text: condition },
 		reference(referenceMean),
 		{ text: rateText(subjectMean) },
 		{ text: deltaText(interval?.lower) },
@@ -498,16 +501,6 @@ function roleTitle(role: Role) {
 
 function excludedNote(excluded: readonly string[]) {
 	return excluded.length === 0 ? '' : `Excluded ${excluded.join(', ')}`;
-}
-
-/** The arms as the glossary names them: the plugins are the treatment, and their absence is the control. */
-function armLabel(arm: RunRecord['arm']) {
-	switch (arm) {
-		case 'plugin':
-			return 'treatment';
-		case 'baseline':
-			return 'control';
-	}
 }
 
 export function formatDate(startedAt: string) {

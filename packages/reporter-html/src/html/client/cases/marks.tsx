@@ -37,7 +37,7 @@ export function TriggerBadge({ state, title, children }: TriggerBadgeProps) {
 export const FLAG = {
 	SATURATED: {
 		icon: 'icon-[lucide--gauge]',
-		label: 'The control already scores at least 90%. The plugin has little room to gain.',
+		label: 'The baseline already scores at least 90%. The plugin has little room to gain.',
 	},
 	MISSED: null,
 } satisfies Record<Flag, { icon: string; label: string } | null>;

@@ -3,7 +3,7 @@ import type { JSX } from '@solidjs/web';
 
 import { changeBadge, DOT, Shift } from '#html/client/ui/charts.tsx';
 import {
-	armLabel,
+	conditionLabel,
 	COMPARED,
 	formatDollars,
 	formatRate,
@@ -85,10 +85,10 @@ export function CaseList({ report, compared }: { report: Report; compared: boole
 }
 
 function CaseLine({ row }: { row: CaseRow }) {
-	const { summary, control, runs } = row;
+	const { summary, baseline, runs } = row;
 	const { plugin, flags, triggers } = summary;
 	const { runs: total, passes, interval, mean } = plugin.summary;
-	const controlMeans = meansOf(control?.arm.graders ?? []);
+	const baselineMeans = meansOf(baseline?.result.graders ?? []);
 	const popover = `graders-${summary.id}`;
 	return (
 		<>
@@ -104,13 +104,13 @@ function CaseLine({ row }: { row: CaseRow }) {
 							<FlagIcon flag={flag} />
 						))}
 					</span>
-					<Shift from={control?.arm.summary.mean} to={mean} change />
+					<Shift from={baseline?.result.summary.mean} to={mean} change />
 					<CostShift
-						from={typeof control === 'undefined' ? null : meanCostOf(control.runs)}
+						from={typeof baseline === 'undefined' ? null : meanCostOf(baseline.runs)}
 						to={meanCostOf(runs)}
 					/>
 					<span class="flex flex-col gap-0.5">
-						{typeof control === 'undefined' ? null : <RunStrip runs={control.runs} />}
+						{typeof baseline === 'undefined' ? null : <RunStrip runs={baseline.runs} />}
 						<RunStrip runs={runs} />
 					</span>
 					<span
@@ -118,12 +118,13 @@ function CaseLine({ row }: { row: CaseRow }) {
 						title={
 							typeof interval === 'undefined'
 								? ''
-								: `The pass rate of the treatment lies between ${formatRate(interval.lower)} and ${formatRate(interval.upper)} with 95% confidence.`
+								: `The pass rate of the plugin lies between ${formatRate(interval.lower)} and ${formatRate(interval.upper)} with 95% confidence.`
 						}
 					>
-						{typeof control === 'undefined' || control.arm.summary.runs === 0 ? null : (
+						{typeof baseline === 'undefined' ||
+						baseline.result.summary.runs === 0 ? null : (
 							<span class="text-muted-foreground">
-								{control.arm.summary.passes}/{control.arm.summary.runs} →
+								{baseline.result.summary.passes}/{baseline.result.summary.runs} →
 							</span>
 						)}
 						{total === 0 ? null : `${passes}/${total}`}
@@ -138,7 +139,7 @@ function CaseLine({ row }: { row: CaseRow }) {
 			{/* After the case, so that the panel opens whether the case is folded or not. */}
 			{plugin.graders.length === 0 ? null : (
 				<PopoverPanel id={popover}>
-					<GraderMeans graders={plugin.graders} control={controlMeans} />
+					<GraderMeans graders={plugin.graders} baseline={baselineMeans} />
 				</PopoverPanel>
 			)}
 		</>
@@ -146,7 +147,7 @@ function CaseLine({ row }: { row: CaseRow }) {
 }
 
 /**
- * One dot for each grader of a case, in the color of its mean score in the treatment. A click opens
+ * One dot for each grader of a case, in the color of its mean score with the plugin. A click opens
  * the panel of their names and means. The cell keeps one width whatever the graders of the suite.
  */
 function GraderDots({ id, graders }: { id: string; graders: CaseSummary['plugin']['graders'] }) {
@@ -166,20 +167,20 @@ function GraderDots({ id, graders }: { id: string; graders: CaseSummary['plugin'
 	);
 }
 
-/** Each grader of a case by its name, with its mean score in the control and then in the treatment. */
+/** Each grader of a case by its name, with its mean score without and then with the plugin. */
 function GraderMeans({
 	graders,
-	control,
+	baseline,
 }: {
 	graders: CaseSummary['plugin']['graders'];
-	control: ReadonlyMap<string, number | undefined>;
+	baseline: ReadonlyMap<string, number | undefined>;
 }) {
 	return (
 		<span class="grid grid-cols-[auto_auto] items-center gap-x-6 gap-y-1.5 text-sm whitespace-nowrap">
 			{graders.map(({ id, summary }) => (
 				<>
 					<span class="font-mono">{id}</span>
-					<GraderMean id={id} treatment={summary.mean} control={control.get(id)} />
+					<GraderMean id={id} baseline={baseline.get(id)} plugin={summary.mean} />
 				</>
 			))}
 		</span>
@@ -192,7 +193,7 @@ function ColumnHeader({ compared }: { compared: boolean }) {
 		<div class="col-span-full grid h-9 grid-cols-subgrid items-center border-b px-4 text-xs whitespace-nowrap text-muted-foreground">
 			<span />
 			<span>Case</span>
-			<span>{compared ? COMPARED : armLabel('plugin')}</span>
+			<span>{compared ? COMPARED : conditionLabel('plugin')}</span>
 			<span title="The mean cost of a completed attempt.">Cost</span>
 			<span>Runs</span>
 			<span
@@ -201,14 +202,14 @@ function ColumnHeader({ compared }: { compared: boolean }) {
 			>
 				Passed
 			</span>
-			<span title="The mean score of each grader of the case in the treatment.">Graders</span>
+			<span title="The mean score of each grader of the case with the plugin.">Graders</span>
 			<span>Triggers</span>
 		</div>
 	);
 }
 
 interface RolePanelProps {
-	/** The curves of the arms of the role; empty without two attempts in every case. */
+	/** The curves of the conditions of the role; empty without two attempts in every case. */
 	readonly curves: readonly Curves[];
 	/** The axis of k that every role shares; null when no role has curves. */
 	readonly k: ReturnType<typeof kAxisOf>;
@@ -223,7 +224,7 @@ function RolePanel({ curves, k, shifts }: RolePanelProps) {
 			<div class="sticky left-0 flex w-[100cqw] flex-col items-center gap-3 px-4 py-4">
 				{curves.length > 1 ? (
 					<span class="flex items-center gap-3 text-xs text-muted-foreground">
-						<ArmKey />
+						<ConditionKey />
 					</span>
 				) : null}
 				{/* Each panel takes between 18 and 26 rem, as many fit in a row as the width allows, and every row centers, a wrapped one too. */}
@@ -238,23 +239,23 @@ function RolePanel({ curves, k, shifts }: RolePanelProps) {
 	);
 }
 
-/** What the two dots of the arms mean, in the key of a chart that shows both arms. */
-function ArmKey() {
+/** What the two dots of the conditions mean, in the key of a chart that shows both conditions. */
+function ConditionKey() {
 	return (
 		<>
 			<span class="flex items-center gap-1.5">
 				<span class={DOT.reference} />
-				{armLabel('baseline')}
+				{conditionLabel('baseline')}
 			</span>
 			<span class="flex items-center gap-1.5">
 				<span class={DOT.subject} />
-				{armLabel('plugin')}
+				{conditionLabel('plugin')}
 			</span>
 		</>
 	);
 }
 
-/** The mean cost of an attempt: the control, then the treatment, with the change. */
+/** The mean cost of an attempt: the baseline, then the plugin, with the change. */
 function CostShift({ from, to }: { from: number | null; to: number | null }) {
 	return to === null ? (
 		<span />
@@ -271,7 +272,7 @@ function CostShift({ from, to }: { from: number | null; to: number | null }) {
 	);
 }
 
-/** How often each trigger fired across the completed runs of the treatment. */
+/** How often each trigger fired across the completed runs with the plugin. */
 function TriggerCounts({ triggers, total }: { triggers: CaseSummary['triggers']; total: number }) {
 	const badges = [
 		...triggers.expected.map(trigger => ({
@@ -313,7 +314,7 @@ function meansOf(graders: CaseSummary['plugin']['graders']) {
 	return new Map(graders.map(({ id, summary }) => [id, summary.mean]));
 }
 
-/** One cell for each attempt of an arm, colored by its score. */
+/** One cell for each attempt of a condition, colored by its score. */
 function RunStrip({ runs }: { runs: readonly RunRecord[] }) {
 	return (
 		<span class="flex gap-0.5">
@@ -324,24 +325,24 @@ function RunStrip({ runs }: { runs: readonly RunRecord[] }) {
 	);
 }
 
-/** The mean score of a grader: the control, then the treatment, which a dot colors by its score. */
-function GraderMean({ id, treatment, control }: GraderMeanProps) {
-	return typeof treatment === 'undefined' ? (
+/** The mean score of a grader: the baseline, then the plugin, which a dot colors by its score. */
+function GraderMean({ id, baseline, plugin }: GraderMeanProps) {
+	return typeof plugin === 'undefined' ? (
 		<span />
 	) : (
 		<span
 			class="flex items-center gap-1.5"
 			title={
-				typeof control === 'undefined'
-					? `The grader ${id} scores the treatment ${formatRate(treatment)}.`
-					: `The grader ${id} scores the control ${formatRate(control)} and the treatment ${formatRate(treatment)}.`
+				typeof baseline === 'undefined'
+					? `The grader ${id} scores the plugin ${formatRate(plugin)}.`
+					: `The grader ${id} scores the baseline ${formatRate(baseline)} and the plugin ${formatRate(plugin)}.`
 			}
 		>
-			<span class={`size-2.5 shrink-0 rounded-full ${scoreFill(treatment)}`} />
-			{typeof control === 'undefined' ? null : (
-				<span class="text-muted-foreground">{formatRate(control)} →</span>
+			<span class={`size-2.5 shrink-0 rounded-full ${scoreFill(plugin)}`} />
+			{typeof baseline === 'undefined' ? null : (
+				<span class="text-muted-foreground">{formatRate(baseline)} →</span>
 			)}
-			{formatRate(treatment)}
+			{formatRate(plugin)}
 		</span>
 	);
 }
@@ -405,7 +406,7 @@ function CaseKey({ compared }: { compared: boolean }) {
 				<p class="col-span-2">Each cell is one attempt in the color of its score.</p>
 				{compared ? (
 					<p class="col-span-2">
-						The upper strip is the control. The lower strip is the treatment.
+						The upper strip is the baseline. The lower strip is the plugin.
 					</p>
 				) : null}
 				<KeyMark mark={<Cell fill={CELL.interrupted} />}>
@@ -430,10 +431,10 @@ function CaseKey({ compared }: { compared: boolean }) {
 			<dd class={KEY_LIST}>
 				{compared ? (
 					<KeyMark mark={<span class={DOT.reference} />}>
-						The mean of the control.
+						The mean of the baseline.
 					</KeyMark>
 				) : null}
-				<KeyMark mark={<span class={DOT.subject} />}>The mean of the treatment.</KeyMark>
+				<KeyMark mark={<span class={DOT.subject} />}>The mean of the plugin.</KeyMark>
 				{compared ? (
 					<p class="col-span-2">
 						The line between them is green for a gain and red for a loss.
@@ -443,19 +444,19 @@ function CaseKey({ compared }: { compared: boolean }) {
 			<dt class="font-medium">Cost</dt>
 			<dd class={KEY_TEXT}>
 				{compared
-					? 'The mean cost of a completed attempt of the control, then of the treatment. The change is green when the treatment costs less and red when it costs more.'
+					? 'The mean cost of a completed attempt of the baseline, then of the plugin. The change is green when the plugin costs less and red when it costs more.'
 					: 'The mean cost of a completed attempt.'}
 			</dd>
 			<dt class="font-medium">Passed</dt>
 			<dd class={KEY_TEXT}>
 				{compared
-					? 'The completed attempts that scored 100%, out of all completed attempts: the control, then the treatment. A hover shows the 95% interval of the pass rate of the treatment.'
+					? 'The completed attempts that scored 100%, out of all completed attempts: the baseline, then the plugin. A hover shows the 95% interval of the pass rate of the plugin.'
 					: 'The completed attempts that scored 100%, out of all completed attempts. A hover shows the 95% interval of the pass rate.'}
 			</dd>
 			<dt class="font-medium">Graders</dt>
 			<dd class={KEY_TEXT}>
 				{compared
-					? 'One dot for each grader of the case, in the color of its mean score in the treatment. A click lists each grader with its mean score in the control and then in the treatment.'
+					? 'One dot for each grader of the case, in the color of its mean score with the plugin. A click lists each grader with its mean score without and then with the plugin.'
 					: 'One dot for each grader of the case, in the color of its mean score. A click lists each grader with its mean score.'}
 			</dd>
 			<dt class="font-medium">Triggers</dt>
@@ -507,7 +508,7 @@ function KeyMark({ mark, children }: { mark: JSX.Element; children: JSX.Element 
 
 interface GraderMeanProps {
 	readonly id: string;
-	readonly treatment: number | undefined;
-	/** The mean of the control arm; absent without one. */
-	readonly control: number | undefined;
+	/** The mean of the baseline condition; absent without one. */
+	readonly baseline: number | undefined;
+	readonly plugin: number | undefined;
 }

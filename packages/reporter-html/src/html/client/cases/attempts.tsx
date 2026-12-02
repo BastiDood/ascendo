@@ -4,7 +4,7 @@ import { fsum } from 'd3-array';
 
 import { FACET_ROW, FacetCell } from '#html/client/ui/facet.tsx';
 import {
-	armLabel,
+	conditionLabel,
 	formatDollars,
 	formatRate,
 	formatSeconds,
@@ -27,13 +27,13 @@ interface AttemptsProps {
 }
 
 /**
- * Every attempt of a case, faceted by arm: the control first, then the treatment. The mark of a
+ * Every attempt of a case, faceted by condition: the baseline first, then the plugin. The mark of a
  * grader that did not pass opens its votes or its rationale.
  */
 export function Attempts({ id, row, graders }: AttemptsProps) {
 	const facets = [
-		{ arm: 'baseline', runs: row.control?.runs ?? [], expected: [] },
-		{ arm: 'plugin', runs: row.runs, expected: row.summary.triggers.expected },
+		{ condition: 'baseline', runs: row.baseline?.runs ?? [], expected: [] },
+		{ condition: 'plugin', runs: row.runs, expected: row.summary.triggers.expected },
 	] as const;
 	const outcomes = new Map(
 		facets
@@ -45,7 +45,7 @@ export function Attempts({ id, row, graders }: AttemptsProps) {
 		<table class="w-full text-sm whitespace-nowrap">
 			<thead class="text-left text-xs text-muted-foreground">
 				<tr class="h-9 border-b">
-					<th class="pr-5 font-medium">Arm</th>
+					<th class="pr-5 font-medium">Condition</th>
 					<th class="pr-5 font-medium">Attempt</th>
 					<th class="pr-5 text-right font-medium">Score</th>
 					{graders.map(grader => (
@@ -75,7 +75,7 @@ export function Attempts({ id, row, graders }: AttemptsProps) {
 								lead={
 									index === 0 ? (
 										<FacetCell span={facet.runs.length}>
-											{armLabel(facet.arm)}
+											{conditionLabel(facet.condition)}
 										</FacetCell>
 									) : null
 								}
@@ -96,7 +96,7 @@ function weightText(outcome: GraderOutcome | undefined) {
 }
 
 function AttemptRow({ id, run, graders, expected, lead }: AttemptRowProps) {
-	const attempt = `${id}-${run.arm}-${run.attempt}`;
+	const attempt = `${id}-${run.condition}-${run.attempt}`;
 	return (
 		<tr class={`h-9 ${FACET_ROW}`}>
 			{lead}
@@ -311,7 +311,7 @@ interface AttemptRowProps {
 	readonly id: string;
 	readonly run: RunRecord;
 	readonly graders: readonly string[];
-	/** The triggers that the run should fire; a control run fires none of the plugin. */
+	/** The triggers that the run should fire; a baseline run fires none of the plugin. */
 	readonly expected: readonly Trigger[];
 	/** The cell of the facet, which only its first row carries. */
 	readonly lead: JSX.Element;

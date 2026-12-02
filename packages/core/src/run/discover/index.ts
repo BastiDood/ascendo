@@ -119,7 +119,7 @@ export interface Turn {
 	readonly overrides: Overrides;
 	readonly conversation: Conversation;
 	readonly parent?: Turn;
-	/** The plugins that the plugin arm loads, sorted; a child turn loads the plugins of its parent. */
+	/** The plugins that the plugin condition loads, sorted; a child turn loads the plugins of its parent. */
 	readonly plugins: readonly string[];
 }
 
@@ -136,7 +136,7 @@ export interface Case {
 	readonly graders: readonly NamedGrader[];
 	readonly judges: readonly Judge[];
 	readonly continues?: Turn;
-	/** The plugins that the plugin arm loads, sorted; a continued case loads the plugins of its turn. */
+	/** The plugins that the plugin condition loads, sorted; a continued case loads the plugins of its turn. */
 	readonly plugins: readonly string[];
 	/** The IDs of the harnesses that run the case; absent when every harness runs it. */
 	readonly harness?: readonly string[];

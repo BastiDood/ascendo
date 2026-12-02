@@ -32,10 +32,10 @@ export type PinInputs = z.infer<typeof PinInputs>;
 /** The version of the pin format. */
 export const PIN_VERSION = 1;
 
-/** The completed runs of one arm of one case, and the sum of their scores. */
+/** The completed runs of one condition of one case, and the sum of their scores. */
 export const PinTally = z.strictObject({ runs: z.number(), total: z.number() });
 
-/** The deliberate reference that each later invocation compares its plugin arm with, and `full` also its baseline arm. */
+/** The deliberate reference that each later invocation compares its plugin condition with, and `full` also its baseline condition. */
 export const Pin = PinInputs.omit({ definitions: true }).extend({
 	version: z.literal(PIN_VERSION),
 	/** The ID of the pinned report. */
@@ -46,8 +46,8 @@ export const Pin = PinInputs.omit({ definitions: true }).extend({
 		z.strictObject({
 			id: z.string(),
 			definition: z.string(),
-			plugin: PinTally,
 			baseline: PinTally,
+			plugin: PinTally,
 		}),
 	),
 });

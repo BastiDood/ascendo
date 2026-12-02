@@ -57,7 +57,7 @@ export {
 	ROLES,
 	runSuite,
 	shortReportId,
-	type ArmSummary,
+	type ConditionSummary,
 	type CaseSummary,
 	type ComparedCaseSummary,
 	type ComparedRoleSummary,

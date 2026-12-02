@@ -41,11 +41,11 @@ interface Graded {
 
 export async function runAttempt(invocation: Invocation, job: AttemptJob<Case>) {
 	const { store, root, force } = invocation;
-	const { case: evalCase, arm, attempt } = job;
+	const { case: evalCase, condition, attempt } = job;
 	const start = await startOf(invocation, evalCase, job.turn);
 	const key = sessionKey(
 		invocation,
-		arm,
+		condition,
 		{ digest: start.digest, plugins: evalCase.plugins },
 		{
 			case: evalCase.id,
@@ -74,7 +74,7 @@ export async function runAttempt(invocation: Invocation, job: AttemptJob<Case>) 
 		invocation,
 		job,
 		key,
-		run: { case: evalCase.id, arm, attempt },
+		run: { case: evalCase.id, condition, attempt },
 		fresh: typeof cachedSession === 'undefined',
 	};
 	const { graders, judgeSessions, cached } = await gradeAttempt(graded, changes);
@@ -84,7 +84,7 @@ export async function runAttempt(invocation: Invocation, job: AttemptJob<Case>) 
 
 	return {
 		case: evalCase.id,
-		arm,
+		condition,
 		attempt,
 		status,
 		reused: reusedOf({ fresh: graded.fresh, cached }),
@@ -119,14 +119,14 @@ interface AttemptSession {
 
 async function runAttemptSession(
 	invocation: Invocation,
-	{ case: evalCase, arm, attempt }: AttemptJob<Case>,
+	{ case: evalCase, condition, attempt }: AttemptJob<Case>,
 	{ key, start, paths }: AttemptSession,
 ) {
 	const directory = invocation.store.attemptDirectory(key, attempt);
 	const raw = invocation.store.rawLogOf(directory);
 	return await replaceDirectory(directory, async staging => {
 		await using launched = await launch(invocation, {
-			arm,
+			condition,
 			start,
 			kind: 'agent',
 			prompt: evalCase.prompt,
