@@ -199,9 +199,9 @@ catalogs:
     '@bastidood/tsconfig':
       specifier: ^0.1.1
       version: 0.1.1
-    '@drizzle-team/brocli':
-      specifier: ^0.12.1
-      version: 0.12.1
+    '@commander-js/extra-typings':
+      specifier: ^15.1.0
+      version: 15.1.0
     '@modelcontextprotocol/sdk':
       specifier: ^1.32.2
       version: 1.32.2
@@ -214,6 +214,9 @@ catalogs:
     '@types/node':
       specifier: ^26.6.10
       version: 26.6.11
+    commander:
+      specifier: ^15.1.0
+      version: 15.1.0
     d3-array:
       specifier: ^3.2.5
       version: 3.2.5
@@ -325,9 +328,9 @@ importers:
       '@ascendo/reporter-ansi':
         specifier: 'catalog:'
         version: link:../reporter-ansi
-      '@drizzle-team/brocli':
+      commander:
         specifier: 'catalog:'
-        version: 0.12.1
+        version: 15.1.0
     devDependencies:
       '@ascendo/core':
         specifier: 'catalog:'
@@ -338,6 +341,9 @@ importers:
       '@bastidood/tsconfig':
         specifier: 'catalog:'
         version: 0.1.1
+      '@commander-js/extra-typings':
+        specifier: 'catalog:'
+        version: 15.1.0(commander@15.1.0)
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.11
@@ -412,15 +418,18 @@ importers:
       '@bastidood/tsconfig':
         specifier: 'catalog:'
         version: 0.1.1
-      '@drizzle-team/brocli':
+      '@commander-js/extra-typings':
         specifier: 'catalog:'
-        version: 0.12.1
+        version: 15.1.0(commander@15.1.0)
       '@types/d3-array':
         specifier: 'catalog:'
         version: 3.2.2
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.11
+      commander:
+        specifier: 'catalog:'
+        version: 15.1.0
       tsdown:
         specifier: 'catalog:'
         version: 0.23.7(@tsdown/css@0.23.7)(typescript@7.0.2)
@@ -657,11 +666,13 @@ packages:
   '@bastidood/tsconfig@0.1.1':
     resolution: {integrity: sha512-hKtuEmPIl+hcW+nyjGFlQSQGegTo5cgvIuJIVNTaCYyHCWx/dBbOGoTuo0+Zf14qVZCYfW4XKvGhglhpBhRJAQ==}
 
+  '@commander-js/extra-typings@15.1.0':
+    resolution: {integrity: sha512-FsI7l5tFON52RyyDKyCkvwFl+peHZuP5TZ7AhxbDFGo/5T6KQd4+KE48aJ8jrDSSAQDvZ8hYKX47fmwZ5bGFNw==}
+    peerDependencies:
+      commander: ~15.1.0
+
   '@cyberalien/svg-utils@1.2.21':
     resolution: {integrity: sha512-exLnXg7+DfTRHD6Qm0SbWLXAICO0L4SdYevvY3irn3bU6zJ+WvIS6ogomE3T7EXE3krJjCpUKmkiRq4Mp/HoTw==}
-
-  '@drizzle-team/brocli@0.12.1':
-    resolution: {integrity: sha512-yHwomvolVafvUXhy5TdiJVkuNCxXn+bKOs2aWiWEQh/5YaV97Oa/abJz3dmx7lxgIUsUlS1Jl4mEfvJPo3YsVw==}
 
   '@emnapi/core@1.11.3':
     resolution: {integrity: sha512-zLpS5asjEb7lq8jYLq37N6XKaE41DIexlY1rF/z4/tIl3wo13Sqm28fRyfIsKZD+NZ8mM5RoKkpW/rBcuoSZSg==}
@@ -2707,6 +2718,10 @@ packages:
     resolution: {integrity: sha512-yPVavfyCcRhmorC7rWlkHn15b4wDVgVmBA7kV4QVBsF7kv/9TKJAbAXVTxvTnwP8HHKjRCJDClKbciiYS7p0DQ==}
     engines: {node: '>=16'}
 
+  commander@15.1.0:
+    resolution: {integrity: sha512-cgnQ88TRrWcC7pVq46RzJVRMktu3W2RcbnoidnfBsl1bmDCBwJS/udcIZpKoCrbAYYaCqsz1yZCVIgbIaU3ddQ==}
+    engines: {node: '>=22.12.0'}
+
   content-disposition@2.0.1:
     resolution: {integrity: sha512-e+H0ZXHSWYrENhQzw1LPuP4oF5MzVKmDU6d3hxlvaPEYLLg62MxtQNPRx4SYSuYJSBUgnQIG4HIN2tEtNv7Dog==}
     engines: {node: '>=18'}
@@ -4004,11 +4019,13 @@ snapshots:
 
   '@bastidood/tsconfig@0.1.1': {}
 
+  '@commander-js/extra-typings@15.1.0(commander@15.1.0)':
+    dependencies:
+      commander: 15.1.0
+
   '@cyberalien/svg-utils@1.2.21':
     dependencies:
       '@iconify/types': 2.0.0
-
-  '@drizzle-team/brocli@0.12.1': {}
 
   '@emnapi/core@1.11.3':
     dependencies:
@@ -6202,6 +6219,8 @@ snapshots:
   chai@6.3.0: {}
 
   commander@11.1.0: {}
+
+  commander@15.1.0: {}
 
   content-disposition@2.0.1: {}
 

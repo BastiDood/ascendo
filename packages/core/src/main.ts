@@ -8,7 +8,7 @@
  */
 import { stdout } from 'node:process';
 
-import { command, number, run } from '@drizzle-team/brocli';
+import { Command, InvalidArgumentError } from '@commander-js/extra-typings';
 import { fsum } from 'd3-array';
 
 import { CONDITIONS } from '#run/condition.ts';
@@ -103,18 +103,18 @@ const SCENARIOS: readonly Scenario[] = [
 	},
 ];
 
-const simulateCommand = command({
-	name: 'simulate',
-	desc: 'Run the waves and the verdict of core on synthetic suites, and exit with 1 when a false-verdict rate is significantly above 2.5%.',
-	options: {
-		replications: number()
-			.int()
-			.min(1)
-			// At 2.5%, this many suites measure a rate to about ±0.2 points.
-			.default(20_000)
-			.desc('The synthetic suites for each scenario.'),
-	},
-	handler({ replications }) {
+new Command('simulate')
+	.description(
+		'Run the waves and the verdict of core on synthetic suites, and exit with 1 when a false-verdict rate is significantly above 2.5%.',
+	)
+	.option(
+		'--replications <count>',
+		'The synthetic suites for each scenario.',
+		parseCount,
+		// At 2.5%, this many suites measure a rate to about ±0.2 points.
+		20_000,
+	)
+	.action(({ replications }) => {
 		const random = generator(20_261_202);
 		let failed = false;
 		for (const scenario of SCENARIOS) {
@@ -149,10 +149,14 @@ const simulateCommand = command({
 			stdout.write(`${lines.join('\n')}\n`);
 		}
 		if (failed) process.exitCode = 1;
-	},
-});
+	})
+	.parse();
 
-await run([simulateCommand], { name: 'simulate' });
+function parseCount(text: string) {
+	const count = Number(text);
+	if (Number.isSafeInteger(count) && count >= 1) return count;
+	throw new InvalidArgumentError('It must be a positive integer.');
+}
 
 function twelve(rates: Rates) {
 	return Array.from({ length: 12 }, () => rates);

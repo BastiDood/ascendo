@@ -42,7 +42,7 @@ A package that the files of `evals/` import is a peer: `@ascendo/core` of every 
 | `@ascendo/drizzle`       | `DRIZZLE`, the database adapter: the tables of `+schema.ts` and a Drizzle `db`.                                                  | `drizzle-kit`                                                                                                                                                                              |
 | `@ascendo/reporter-ansi` | `reportLines` and `progressLine`: a report as terminal lines. The CLI requires it.                                               | `d3-array`                                                                                                                                                                                 |
 | `@ascendo/reporter-html` | `loadDocument` and `buildAssets`: a report as a static HTML page with interactive islands. The CLI uses it when it is installed. | `solid-js`, `@solidjs/web`, `@solidjs/compiler`, `rolldown`, `postcss`, `tailwindcss`, `@tailwindcss/postcss`, `@iconify/tailwind4`, `@iconify-json/lucide`, `zod`, `d3-array`, `d3-scale` |
-| `@ascendo/cli`           | The `asc` command.                                                                                                               | `@drizzle-team/brocli`                                                                                                                                                                     |
+| `@ascendo/cli`           | The `asc` command.                                                                                                               | `commander`                                                                                                                                                                                |
 
 The harness runs the tool servers in this process. `claude()` exposes each one as an in-process MCP server.
 
@@ -1047,7 +1047,7 @@ The pin has two errors of its own:
 
 `formatError` from `@ascendo/core` renders the chain: the message of each `AscendoError`, a `ZodError` cause as its readable issues, an operating system error as its message, and any other error with its stack. Such an error comes from user code or from a bug.
 
-The CLI prints `formatError` through the `theme` hook of brocli and exits with 1.
+The CLI prints `formatError` through the `error` method of its Commander program and exits with 1.
 
 ## Generated Types
 

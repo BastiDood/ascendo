@@ -22,7 +22,7 @@
 	},
 	"dependencies": {
 		"@ascendo/reporter-ansi": "catalog:",
-		"@drizzle-team/brocli": "catalog:"
+		"commander": "catalog:"
 	},
 	"peerDependencies": {
 		"@ascendo/core": "catalog:",
@@ -37,6 +37,7 @@
 		"@ascendo/core": "catalog:",
 		"@ascendo/reporter-html": "catalog:",
 		"@bastidood/tsconfig": "catalog:",
+		"@commander-js/extra-typings": "catalog:",
 		"@types/node": "catalog:",
 		"tsdown": "catalog:",
 		"typescript": "catalog:"
