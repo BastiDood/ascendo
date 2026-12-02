@@ -46,7 +46,6 @@ export async function recordTurn(invocation: Invocation, job: TurnJob<Turn>) {
 	);
 
 	const directory = invocation.store.turnDirectory(key);
-	invocation.store.keep(directory);
 
 	const servers = turn.conversation.world.map(({ server: { id } }) => id);
 	const existing = await readUnless(

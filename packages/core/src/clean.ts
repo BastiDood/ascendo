@@ -3,8 +3,8 @@ import { rm } from 'node:fs/promises';
 import { reportsDirectory } from './artifacts.ts';
 
 /**
- * Deletes the reports, the only output that Ascendo never deletes itself. The store stays, because
- * every complete `full` invocation prunes it.
+ * Deletes the reports. The store stays, because it costs money to rebuild. The generated types stay,
+ * because `sync` owns them.
  */
 export async function clean(root: string) {
 	const directory = reportsDirectory(root);

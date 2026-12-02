@@ -235,7 +235,6 @@ The mode is the subcommand of `asc run`. It chooses what to run and overrides no
 - The baseline condition omits the plugins entirely and with them the fakes of their servers. The no-plugin baseline of `claude plugin eval` does the same (see [Plugins](#plugins)). Both conditions get the user servers of `+servers/`.
   - The `skills` option cannot ablate a skill that a prompt invokes by slash command. Ascendo therefore does not ablate by skill.
 - The run of `lite` is attempt 1 of the plugin condition of `full`. The two modes share its cache entry. Each mode reuses what the other ran.
-- Only a complete `full` invocation prunes the store (see [Cache](#cache)). Each entry that `lite` uses is also one that `full` uses. A prune by `lite` would delete the other attempts and the baseline condition.
 - `full` sizes the runs of each role in two waves (see [Waves](#waves)). A verdict gains more power from distinct cases than from runs (see [Power](#power)).
 - Both modes compare the plugin condition with the pin. Only `full` also compares the baseline condition. Only a `full` report can be pinned (see [Pin](#pin)).
 
@@ -370,7 +369,7 @@ The raw SDK stream of the recording session goes to `.ascendo/local/logs/<harnes
 - the recording of its parent (or `+world.ts` and `+workspace/` of the conversation)
 - the shared inputs of the [session key](#cache), the condition included
 
-A changed turn records under a new key. The prune of the next complete `full` invocation deletes the old recording.
+A changed turn records under a new key.
 
 A run of a case that continues the turn passes the recording to the harness as `continues`. The harness restores it itself. `claude()` copies the recording into the config directory in the home of the session under a new session ID, restores the placeholders, and resumes it with `forkSession`.
 
@@ -844,11 +843,7 @@ A later invocation reuses either when its key matches.
 - The raw SDK stream of each turn recording, agent session, and judge vote goes to `.ascendo/local/logs/<harness>/`. Its path there is the path of its entry below `store/<harness>/`: `raw.jsonl` for a recording or an attempt and `<vote>.jsonl` for a judge vote.
   - The SDK decides its fields. They name local paths, local settings, and the usage of the account.
   - Nothing reads the logs back. They record what happened for debugging.
-- A complete `full` invocation prunes the store: it deletes every recording, attempt, grade, and judgement that it did not use. The store then holds only what the suite needs.
-  - The prune also deletes every log whose entry is gone, including the log of a session that crashed before its entry was stored.
-  - A stopped invocation used only part of the store. It therefore prunes nothing.
-  - `lite` prunes nothing either. It uses only attempt 1 of the plugin condition.
-  - The prune keeps every attempt up to `maxRuns` of each session key that the invocation used, even above the runs that its waves planned. A later invocation that plans more runs reuses them. The session key covers every input of its sessions, so these attempts hold no stale data. Below them, only the grades and judgements whose keys the invocation used stay.
+- An invocation deletes no entry that it does not replace. An entry of an older key stays in the store, where no read finds it until its inputs return, such as after a revert or a switch of branches.
 
 ## Stops
 
@@ -966,7 +961,7 @@ A new file goes to `store/` only when a checkout on another machine can reuse it
 - Every counted case counts equally in the aggregates of its role.
 - Each invocation adds a report. Ascendo never deletes one itself.
 - `clean(root)` from `@ascendo/core` deletes `<root>/.ascendo/local/reports/`.
-  - `clean` keeps the store for two reasons. Every complete `full` invocation prunes the store. `--force` runs every session again.
+  - `clean` keeps the store. It is paid evidence.
   - Only `sync` owns the generated types. `clean` therefore keeps them.
   - The CLI command is `asc clean`. It passes the current directory as the root.
 
@@ -1094,6 +1089,7 @@ Only `asc sync` generates the types and `.ascendo/.gitignore`. Other commands do
 - Isolation from the built-in plugins and other defaults of the harness. Ascendo uses the harness as it is.
 - Rows and files that more than one case shares.
 - Suite filtering by glob.
+- A command that deletes the stale entries of the store. `.ascendo/store/` can be deleted by hand, at the cost of every session in it.
 - Passthrough of `ANTHROPIC_BASE_URL`, proxy, and certificate variables for gateways and corporate networks.
 - A `bake` cache of the template databases. A template takes milliseconds to create. A copy takes microseconds.
 - Enforcing read-only graders with the Node permission model in a child process.

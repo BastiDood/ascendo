@@ -10,14 +10,9 @@ interface ModePlan {
 	readonly firstWave: number;
 	/** Whether the planner adds waves after the first. */
 	readonly adaptive: boolean;
-	/** Whether a complete invocation deletes the cache entries that it did not use. */
-	readonly prunes: boolean;
 }
 
-/**
- * The runs of `lite` are the first runs of `full`, so that `full` reuses them from the cache. Every
- * entry that `lite` uses is one that `full` uses too, so only `full` knows which entries are stale.
- */
+/** The runs of `lite` are the first runs of `full`, so that `full` reuses them from the cache. */
 export function planOf(mode: Mode) {
 	switch (mode) {
 		case 'lite':
@@ -25,14 +20,12 @@ export function planOf(mode: Mode) {
 				conditions: ['plugin'],
 				firstWave: 1,
 				adaptive: false,
-				prunes: false,
 			} satisfies ModePlan;
 		case 'full':
 			return {
 				conditions: CONDITIONS,
 				firstWave: FIRST_WAVE,
 				adaptive: true,
-				prunes: true,
 			} satisfies ModePlan;
 	}
 }

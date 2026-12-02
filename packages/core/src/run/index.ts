@@ -312,7 +312,6 @@ async function runLane(
 		...pinContext,
 	});
 	const file = await writeReport(root, harness, report);
-	if (plan.prunes && typeof stopped === 'undefined') await invocation.store.prune(maxRuns);
 
 	return { harness, file, report } satisfies HarnessReport;
 }
