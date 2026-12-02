@@ -1,10 +1,12 @@
-import type { Report, RoleVerdict } from '@ascendo/core';
+import type { Report, RoleVerdict, SizedVerdict, SizingReason } from '@ascendo/core';
 
 import { Shift } from '#html/client/ui/charts.tsx';
 import {
 	conditionLabel,
 	COMPARED,
 	formatChange,
+	formatCount,
+	formatRate,
 	roleTitle,
 	TONE,
 	VERDICT_TONE,
@@ -25,7 +27,8 @@ interface ComparisonGroup {
 	readonly scope: string;
 	/** The reference, then what it compares with the reference. */
 	readonly compares: string;
-	readonly verdicts: readonly RoleVerdict[];
+	/** Only the verdicts of this run carry the stop of the waves; a comparison with the pin drives none. */
+	readonly verdicts: readonly SizedVerdict[];
 }
 
 /**
@@ -67,7 +70,14 @@ export function groupsOf(report: Report) {
  * Each comparison under a header of its own, then one line for each role, all on one shared axis. The
  * header carries the comparison, so that a line only names its role.
  */
-export function VerdictTable({ groups }: { groups: readonly ComparisonGroup[] }) {
+export function VerdictTable({
+	groups,
+	power,
+}: {
+	groups: readonly ComparisonGroup[];
+	/** The power of every `detectable` of the report. */
+	power: number;
+}) {
 	const domain = domainOfGroups(groups);
 	return (
 		<div class="overflow-x-auto">
@@ -121,6 +131,7 @@ export function VerdictTable({ groups }: { groups: readonly ComparisonGroup[] })
 									title={`${roleTitle(verdict.role)}, ${title}`}
 									verdict={verdict}
 									domain={domain}
+									power={power}
 								/>
 							</tr>
 						))}
@@ -145,7 +156,7 @@ function domainOfGroups(groups: readonly ComparisonGroup[]) {
 }
 
 /** The cells of a line after the ones that name it. */
-function VerdictCells({ id, title, verdict, domain }: CellsProps) {
+function VerdictCells({ id, title, verdict, domain, power }: CellsProps) {
 	const { cases, excluded, referenceMean, subjectMean, margin, interval, estimate } = verdict;
 	return (
 		<>
@@ -172,16 +183,16 @@ function VerdictCells({ id, title, verdict, domain }: CellsProps) {
 					class={VERDICT_TONE[verdict.verdict].mark}
 					trigger={verdict.verdict}
 				>
-					<VerdictCard verdict={verdict} />
+					<VerdictCard verdict={verdict} power={power} />
 				</Popover>
 			</td>
 		</>
 	);
 }
 
-/** What the verdict tested, beyond what its line shows. */
-function VerdictCard({ verdict }: { verdict: RoleVerdict }) {
-	const { test, margin, excluded, detectable } = verdict;
+/** What the verdict tested, beyond what its line shows, and how many runs the waves gave the role. */
+function VerdictCard({ verdict, power }: Pick<CellsProps, 'verdict' | 'power'>) {
+	const { test, margin, excluded, detectable, waves } = verdict;
 	return (
 		<div class="w-80 max-w-full space-y-3 text-sm whitespace-normal">
 			<div class="flex gap-1.5">
@@ -189,10 +200,25 @@ function VerdictCard({ verdict }: { verdict: RoleVerdict }) {
 				<span class={TONE.neutral}>Floor {formatChange(-margin)}</span>
 			</div>
 			<p class="text-muted-foreground">{testText(test)}</p>
-			{typeof detectable === 'undefined' ? null : (
-				<dl class="grid grid-cols-[auto_1fr] gap-x-4">
-					<dt class="text-muted-foreground">Detectable</dt>
-					<dd>{formatChange(detectable)} from the floor at 80% power</dd>
+			{typeof detectable === 'undefined' && typeof waves === 'undefined' ? null : (
+				<dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
+					{typeof detectable === 'undefined' ? null : (
+						<>
+							<dt class="text-muted-foreground">Detectable</dt>
+							<dd>
+								{formatChange(detectable)} from the floor at {formatRate(power)}{' '}
+								power
+							</dd>
+						</>
+					)}
+					{typeof waves === 'undefined' ? null : (
+						<>
+							<dt class="text-muted-foreground">Runs</dt>
+							<dd>
+								{formatCount(waves.runs)} runs per case. {stopText(waves.reason)}
+							</dd>
+						</>
+					)}
 				</dl>
 			)}
 			{excluded.length > 0 ? (
@@ -203,6 +229,18 @@ function VerdictCard({ verdict }: { verdict: RoleVerdict }) {
 			) : null}
 		</div>
 	);
+}
+
+/** Why the waves stopped adding runs to the role. */
+function stopText(reason: SizingReason) {
+	switch (reason) {
+		case 'reached':
+			return 'Stopped because the role reached the target.';
+		case 'max-runs':
+			return 'Stopped because the role needs more runs than maxRuns allows.';
+		case 'needs-cases':
+			return 'Stopped because more runs cannot reach the target. Add cases.';
+	}
 }
 
 function testName(test: RoleVerdict['test']) {
@@ -235,8 +273,9 @@ interface CellsProps {
 	readonly id: string;
 	/** What the line compares, such as `Baseline Targets`. */
 	readonly title: string;
-	readonly verdict: RoleVerdict;
+	readonly verdict: SizedVerdict;
 	readonly domain: Domain;
+	readonly power: number;
 }
 
 /** A badge for each verdict, as the summary lines show them: the role, then the verdict. */

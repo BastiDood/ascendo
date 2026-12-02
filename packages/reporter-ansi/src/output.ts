@@ -18,6 +18,9 @@ import {
 	type RoleVerdict,
 	type RunRecord,
 	type SettingChange,
+	type SizedVerdict,
+	type Sizing,
+	type SizingReason,
 	type Verdict,
 	triggerName,
 } from '@ascendo/core';
@@ -112,13 +115,42 @@ function liteRoleSections({ cases }: LiteReport, paint: Paint) {
 }
 
 /** `judgeRoles` gives a verdict for each role that has a case, from the targets to the canaries. */
-function fullRoleSections({ cases, verdicts }: FullReport, paint: Paint) {
+function fullRoleSections({ cases, verdicts, sizing, power }: FullReport, paint: Paint) {
 	return verdicts.map(verdict => {
 		const members = cases
 			.filter(({ role }) => role === verdict.role)
 			.toSorted(({ difference: a }, { difference: b }) => compareDifferences(a, b));
-		return comparedRoleLines(verdict, members, paint);
+		return comparedRoleLines(verdict, wavesText(verdict, sizing, power), members, paint);
 	});
+}
+
+/**
+ * How many runs the waves gave the role and why they stopped, then the effect that its interval
+ * detects, at the power and against the target of the waves. A role whose harness stopped before
+ * its decision has no runs, and a role without an interval detects nothing yet.
+ */
+function wavesText({ waves, detectable }: SizedVerdict, { target }: Sizing, power: number) {
+	const goal = `at ${formatRate(power)} power (target ${formatRate(target)})`;
+	const parts =
+		typeof waves === 'undefined'
+			? []
+			: [`${count.format(waves.runs)} runs per case`, ...reasonParts(waves.reason)];
+	parts.push(
+		typeof detectable === 'undefined' ? goal : `detects ${formatRate(detectable)} ${goal}`,
+	);
+	return parts.join(' · ');
+}
+
+/** The stop reason, then what lets the role reach the target when it did not. */
+function reasonParts(reason: SizingReason) {
+	switch (reason) {
+		case 'reached':
+			return ['reached'];
+		case 'max-runs':
+			return ['max-runs', 'raise maxRuns'];
+		case 'needs-cases':
+			return ['needs-cases', 'add cases'];
+	}
 }
 
 /** The case that the plugin helps least comes first; a case without a difference comes before it. */
@@ -130,6 +162,7 @@ function compareDifferences(a: number | undefined, b: number | undefined) {
 /** The baseline and plugin columns of both tables line up. */
 function comparedRoleLines(
 	verdict: RoleVerdict,
+	waves: string,
 	members: readonly ComparedCaseSummary[],
 	paint: Paint,
 ) {
@@ -160,7 +193,13 @@ function comparedRoleLines(
 		],
 	});
 	const [caseLines = [], verdictLines = []] = renderAligned([cases, verdictTable], 3, paint);
-	return [titleLine(roleTitle(verdict.role), verdict, paint), ...caseLines, '', ...verdictLines];
+	return [
+		titleLine(roleTitle(verdict.role), verdict, paint),
+		paint('dim', waves),
+		...caseLines,
+		'',
+		...verdictLines,
+	];
 }
 
 /** The flags of a case, then the triggers that fired without being expected. */
@@ -333,8 +372,18 @@ function pinLines(pin: PinComparison | FullPinComparison, paint: Paint) {
 				? [pinRow('Plugin', subject)]
 				: [pinRow('Baseline', reference), pinRow('Plugin', subject)];
 		return withoutEmptyColumns({
-			header: ['Condition', 'Pinned', 'Current', 'Low', 'Change', 'High', 'Verdict', 'Note'],
-			numeric: [false, true, true, true, true, true, false, false],
+			header: [
+				'Condition',
+				'Pinned',
+				'Current',
+				'Low',
+				'Change',
+				'High',
+				'Verdict',
+				'Detectable',
+				'Note',
+			],
+			numeric: [false, true, true, true, true, true, false, true, false],
 			rows,
 		});
 	});
@@ -384,7 +433,7 @@ function settingText(value: SettingChange['from']) {
 
 function pinRow(
 	condition: string,
-	{ referenceMean, subjectMean, interval, estimate, verdict, excluded }: RoleVerdict,
+	{ referenceMean, subjectMean, interval, estimate, verdict, detectable, excluded }: RoleVerdict,
 ) {
 	return [
 		{ text: condition },
@@ -394,6 +443,7 @@ function pinRow(
 		changeCell(estimate),
 		{ text: deltaText(interval?.upper) },
 		verdictCell(verdict),
+		{ text: rateText(detectable) },
 		{ text: excludedNote(excluded) },
 	];
 }

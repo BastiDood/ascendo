@@ -43,7 +43,7 @@ export function Page({ report }: { report: Report }) {
 						summary={<VerdictBadges verdicts={decisive} />}
 						detached={typeof pin === 'undefined' ? null : <PinChangesPanel pin={pin} />}
 					>
-						<VerdictTable groups={groups} />
+						<VerdictTable groups={groups} power={report.power} />
 					</Section>
 				</Show>
 				<Section

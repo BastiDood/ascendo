@@ -1,6 +1,6 @@
 import type { Report } from '@ascendo/core';
 
-import { TONE } from '#html/client/ui/format.ts';
+import { formatRate, TONE } from '#html/client/ui/format.ts';
 import { Value } from '#html/client/ui/value.tsx';
 
 import { flatten, type Leaf } from './flatten.ts';
@@ -13,8 +13,8 @@ interface SettingRow {
 }
 
 /**
- * Every setting of the run and of the judge, one row each. The mode, the concurrency, the harness
- * version, and the plugins close the table. The section on the pin shows what changed since it.
+ * Every setting of the run and of the judge, one row each. The mode, the concurrency, the sizing of
+ * the waves, the harness version, and the plugins close the table. The section on the pin shows what changed since it.
  */
 export function SettingsTable({ report }: { report: Report }) {
 	const { settings } = report;
@@ -67,8 +67,26 @@ export function SettingsTable({ report }: { report: Report }) {
 						<Value value={settings.concurrency} />
 					</td>
 				</tr>
+				<tr>
+					<td class="h-10 pr-12 text-muted-foreground">Power</td>
+					<td class="h-10" colspan={2}>
+						{formatRate(report.power)}
+					</td>
+				</tr>
 				{report.mode === 'full' ? (
 					<>
+						<tr>
+							<td class="h-10 pr-12 text-muted-foreground">Runs per Case</td>
+							<td class="h-10" colspan={2}>
+								{report.sizing.firstWave} to {report.sizing.maxRuns}
+							</td>
+						</tr>
+						<tr>
+							<td class="h-10 pr-12 text-muted-foreground">Detectable Target</td>
+							<td class="h-10" colspan={2}>
+								{formatRate(report.sizing.target)}
+							</td>
+						</tr>
 						<tr>
 							<td class="h-10 pr-12 text-muted-foreground">Harness Version</td>
 							<td class="h-10" colspan={2}>

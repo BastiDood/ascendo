@@ -971,6 +971,8 @@ A new file goes to `store/` only when a checkout on another machine can reuse it
 A reporter renders a `Report` and does nothing else. Each reporter is a package of its own, so that another frontend picks what it renders.
 
 - `@ascendo/reporter-ansi` gives the lines that `asc run` prints. The CLI depends on it.
+- Both reporters disclose how `full` sized each role: the runs per case, the reason that its waves stopped, and `detectable` at 80% power against the target. The HTML page also lists the power in its settings, and for `full` the first wave, `maxRuns`, and the target.
+- Both reporters call the reference of a pin comparison "Pin" or "Pinned". "Baseline" means only the condition without the plugins.
 - `@ascendo/reporter-html` is an optional peer of the CLI.
   - When the project installs it, `asc run` also writes a page next to each JSON report, with the same name and the extension `.html`.
   - Without it, `asc run` writes no page. A missing module skips the pages too. Any other failure to load the reporter fails the invocation before the suite runs.
