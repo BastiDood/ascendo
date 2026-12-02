@@ -74,7 +74,7 @@ export function CaseList({ report, compared }: { report: Report; compared: boole
 							)}
 							<ColumnHeader compared={compared} />
 							{members.map(row => (
-								<CaseLine row={row} />
+								<CaseLine row={row} confidence={report.confidence} />
 							))}
 						</details>
 					);
@@ -84,7 +84,7 @@ export function CaseList({ report, compared }: { report: Report; compared: boole
 	);
 }
 
-function CaseLine({ row }: { row: CaseRow }) {
+function CaseLine({ row, confidence }: { row: CaseRow; confidence: number }) {
 	const { summary, baseline, runs } = row;
 	const { plugin, flags, triggers } = summary;
 	const { runs: total, passes, interval, mean } = plugin.summary;
@@ -118,7 +118,7 @@ function CaseLine({ row }: { row: CaseRow }) {
 						title={
 							typeof interval === 'undefined'
 								? ''
-								: `The pass rate of the plugin lies between ${formatRate(interval.lower)} and ${formatRate(interval.upper)} with 95% confidence.`
+								: `The pass rate of the plugin lies between ${formatRate(interval.lower)} and ${formatRate(interval.upper)} with ${formatRate(confidence)} confidence.`
 						}
 					>
 						{typeof baseline === 'undefined' ||
@@ -382,10 +382,16 @@ export function CaseLegend() {
 }
 
 /** The panel of the legend, which sits outside the summary line of its section. */
-export function CaseLegendPanel({ compared }: { compared: boolean }) {
+export function CaseLegendPanel({
+	compared,
+	confidence,
+}: {
+	compared: boolean;
+	confidence: number;
+}) {
 	return (
 		<PopoverPanel id={LEGEND}>
-			<CaseKey compared={compared} />
+			<CaseKey compared={compared} confidence={confidence} />
 		</PopoverPanel>
 	);
 }
@@ -398,7 +404,7 @@ const KEY_LIST =
 const KEY_TEXT = 'col-span-2 text-muted-foreground';
 
 /** What every mark of the case list means. */
-function CaseKey({ compared }: { compared: boolean }) {
+function CaseKey({ compared, confidence }: { compared: boolean; confidence: number }) {
 	return (
 		<dl class="grid w-lg max-w-full grid-cols-[5.5rem_max-content_1fr] gap-x-4 gap-y-3 text-sm whitespace-normal">
 			<dt class="font-medium">Runs</dt>
@@ -450,8 +456,8 @@ function CaseKey({ compared }: { compared: boolean }) {
 			<dt class="font-medium">Passed</dt>
 			<dd class={KEY_TEXT}>
 				{compared
-					? 'The completed attempts that scored 100%, out of all completed attempts: the baseline, then the plugin. A hover shows the 95% interval of the pass rate of the plugin.'
-					: 'The completed attempts that scored 100%, out of all completed attempts. A hover shows the 95% interval of the pass rate.'}
+					? `The completed attempts that scored 100%, out of all completed attempts: the baseline, then the plugin. A hover shows the ${formatRate(confidence)} interval of the pass rate of the plugin.`
+					: `The completed attempts that scored 100%, out of all completed attempts. A hover shows the ${formatRate(confidence)} interval of the pass rate.`}
 			</dd>
 			<dt class="font-medium">Graders</dt>
 			<dd class={KEY_TEXT}>

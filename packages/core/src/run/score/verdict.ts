@@ -37,7 +37,7 @@ export interface RoleVerdict extends Hypothesis {
 	readonly referenceMean?: number;
 	/** The mean difference over the counted cases, `subjectMean - referenceMean`; absent without one. */
 	readonly estimate?: number;
-	/** The 95% interval of the difference; absent without a counted case. */
+	/** The interval of the difference at the `confidence` of the report; absent without a counted case. */
 	readonly interval?: Interval;
 	readonly verdict: Verdict;
 	/** The smallest distance from the null bound `-margin` that a test of this width detects with 80% power; absent without an interval. */

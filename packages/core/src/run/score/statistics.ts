@@ -1,7 +1,10 @@
 import quantile from '@stdlib/stats-base-dists-t-quantile';
 import { fsum, mean, variance } from 'd3-array';
 
-/** The 0.975 quantile of the standard normal distribution, for two-sided 95% intervals. */
+/** The confidence of every interval of the report. */
+export const CONFIDENCE = 0.95;
+
+/** The two-sided `CONFIDENCE` quantile of the standard normal distribution. */
 const Z = 1.959963984540054;
 
 /** The power at which a verdict reports its detectable effect, and at which a role of `full` detects its target. */
@@ -81,7 +84,7 @@ export function paired(differences: readonly number[]) {
 
 /** The half-width of the paired t-interval over `cases` differences with the sample variance `spread`. */
 export function pairedHalfWidth(spread: number, cases: number) {
-	return quantile(0.975, cases - 1) * Math.sqrt(spread / cases);
+	return quantile(1 - (1 - CONFIDENCE) / 2, cases - 1) * Math.sqrt(spread / cases);
 }
 
 /**
@@ -100,7 +103,7 @@ export function unionOf(pooled: Interval, spread?: Interval) {
 
 /**
  * The smallest mean difference that a test at the width of `interval` around `estimate` detects
- * with 80% power. The half-width is the 0.975 quantile times the standard error, and the power adds
+ * with 80% power. The half-width is the two-sided `CONFIDENCE` quantile times the standard error, and the power adds
  * the 0.8 quantile. The longer side stands for the half-width, since the Newcombe interval is
  * asymmetric near 0% and 100%. The ratio of the two quantiles grows with the degrees of freedom up
  * to the normal ratio, so the normal ratio never understates the effect.

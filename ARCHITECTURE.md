@@ -948,7 +948,7 @@ A new file goes to `store/` only when a checkout on another machine can reuse it
 - Each case has its role, its flags, and its trigger counts. In `full`, each case also has its `baseline` aggregates and its `difference`.
 - `roles` has the aggregates of each role that has a case: the mean, pass@k, and pass^k of the plugin condition, and in `full` of the baseline condition too. Targets must gain and canaries must hold, so no aggregate mixes the two.
 - A `full` report also has a `verdicts` entry for each role that has a case: the test, the margin, the counted and left-out cases, the mean score of each side over the counted cases, the estimate, the interval, the verdict, `detectable`, and `waves`: the planned runs per case and the reason that the waves of the role stopped. A role whose harness stopped before the decision of its role has no `waves`.
-- Every report has `power`: the power at which each `detectable` is computed, the pin comparisons of `lite` included.
+- Every report has `confidence`, the confidence of each interval, and `power`, the power at which each `detectable` is computed. Both apply to the pin comparisons of `lite` too.
 - A `full` report also has `sizing`, the rule of its waves: the first wave, `maxRuns`, and the target.
 - A `full` report also has `inputs`. A pin of the report holds them: the harness version, the digest of each plugin of the source, the `run` settings, and the definition of each case.
 - With a pin, a report of either mode has `pin`:
@@ -975,7 +975,7 @@ A new file goes to `store/` only when a checkout on another machine can reuse it
 A reporter renders a `Report` and does nothing else. Each reporter is a package of its own, so that another frontend picks what it renders.
 
 - `@ascendo/reporter-ansi` gives the lines that `asc run` prints. The CLI depends on it.
-- Both reporters disclose how `full` sized each role: the runs per case, the reason that its waves stopped, and `detectable` at 80% power against the target. The HTML page also lists the power in its settings, and for `full` the first wave, `maxRuns`, and the target.
+- Both reporters disclose how `full` sized each role: the runs per case, the reason that its waves stopped, and `detectable` at 80% power against the target. Both label each interval with the confidence of the report. The HTML page also lists the power in its settings, and for `full` the first wave, `maxRuns`, and the target.
 - Both reporters call the reference of a pin comparison "Pin" or "Pinned". "Baseline" means only the condition without the plugins.
 - `@ascendo/reporter-html` is an optional peer of the CLI.
   - When the project installs it, `asc run` also writes a page next to each JSON report, with the same name and the extension `.html`.

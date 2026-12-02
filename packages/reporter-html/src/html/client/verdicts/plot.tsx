@@ -1,7 +1,7 @@
 import type { Interval, Verdict } from '@ascendo/core';
 
 import { DOT } from '#html/client/ui/charts.tsx';
-import { formatChange, VERDICT_TONE } from '#html/client/ui/format.ts';
+import { formatChange, formatRate, VERDICT_TONE } from '#html/client/ui/format.ts';
 import { Popover } from '#html/client/ui/popover.tsx';
 
 import { positionOf, type Domain } from './domain.ts';
@@ -12,14 +12,22 @@ interface IntervalPlotProps {
 	readonly interval: Interval | undefined;
 	readonly estimate: number | undefined;
 	readonly verdict: Verdict;
+	readonly confidence: number;
 }
 
 /**
  * A forest plot row. Gridlines continue the ticks of the axis through the row, a stronger line marks
- * no change, and a dashed line marks the floor. A capped bar spans the 95% confidence interval of the
+ * no change, and a dashed line marks the floor. A capped bar spans the confidence interval of the
  * change, and a dot marks its estimate. The estimate labels its dot, and each bound labels its cap.
  */
-export function IntervalPlot({ domain, margin, interval, estimate, verdict }: IntervalPlotProps) {
+export function IntervalPlot({
+	domain,
+	margin,
+	interval,
+	estimate,
+	verdict,
+	confidence,
+}: IntervalPlotProps) {
 	const { fill } = VERDICT_TONE[verdict];
 	const floor = positionOf(domain, -margin);
 	return (
@@ -43,7 +51,7 @@ export function IntervalPlot({ domain, margin, interval, estimate, verdict }: In
 						left: positionOf(domain, interval.lower),
 						width: `calc(${positionOf(domain, interval.upper)} - ${positionOf(domain, interval.lower)})`,
 					}}
-					title={`The change lies between ${formatChange(interval.lower)} and ${formatChange(interval.upper)} with 95% confidence.`}
+					title={`The change lies between ${formatChange(interval.lower)} and ${formatChange(interval.upper)} with ${formatRate(confidence)} confidence.`}
 				>
 					<IntervalBar fill={fill} />
 					<span class="absolute top-1/2 right-full mr-1 -translate-y-1/2 rounded-sm bg-card px-0.5 py-px text-xs leading-none text-muted-foreground">
@@ -74,7 +82,7 @@ export function IntervalPlot({ domain, margin, interval, estimate, verdict }: In
 }
 
 /** What each mark of the interval plots means, under their table. */
-export function IntervalKey() {
+export function IntervalKey({ confidence }: { confidence: number }) {
 	return (
 		<span class="flex items-center gap-4 text-xs text-muted-foreground">
 			<span class="flex items-center gap-1.5">
@@ -91,18 +99,18 @@ export function IntervalKey() {
 			</span>
 			<Popover
 				id="interval-method"
-				label="Explain how the report builds the 95% confidence interval."
+				label={`Explain how the report builds the ${formatRate(confidence)} confidence interval.`}
 				class="flex items-center gap-1.5 underline decoration-muted-foreground decoration-dotted underline-offset-4 hover:text-foreground"
 				trigger={
 					<>
 						<span class="relative h-3 w-6">
 							<IntervalBar fill="bg-muted-foreground" />
 						</span>
-						95% Confidence Interval
+						{formatRate(confidence)} Confidence Interval
 					</>
 				}
 			>
-				<IntervalMethod />
+				<IntervalMethod confidence={confidence} />
 			</Popover>
 			<span class="flex items-center gap-1.5">
 				<span class="h-3 border-l-2 border-dashed border-loss" />
@@ -116,14 +124,14 @@ export function IntervalKey() {
 	);
 }
 
-/** How the report builds the interval of a change: the union of two 95% intervals. */
-function IntervalMethod() {
+/** How the report builds the interval of a change: the union of two intervals at the confidence of the report. */
+function IntervalMethod({ confidence }: { confidence: number }) {
 	return (
 		<div class="w-104 max-w-full space-y-3 text-sm whitespace-normal">
-			<p class="font-semibold">95% Confidence Interval</p>
+			<p class="font-semibold">{formatRate(confidence)} Confidence Interval</p>
 			<p class="text-muted-foreground">
-				The bar spans the union of two 95% intervals of the change. The report clips it to
-				±100%.
+				The bar spans the union of two {formatRate(confidence)} intervals of the change. The
+				report clips it to ±100%.
 			</p>
 			<dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
 				<dt class="font-medium">

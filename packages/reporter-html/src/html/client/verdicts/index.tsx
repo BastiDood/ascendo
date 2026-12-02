@@ -73,17 +73,20 @@ export function groupsOf(report: Report) {
 export function VerdictTable({
 	groups,
 	power,
+	confidence,
 }: {
 	groups: readonly ComparisonGroup[];
 	/** The power of every `detectable` of the report. */
 	power: number;
+	/** The confidence of every interval of the report. */
+	confidence: number;
 }) {
 	const domain = domainOfGroups(groups);
 	return (
 		<div class="overflow-x-auto">
 			<table class="w-full text-sm whitespace-nowrap [&_tr>*:first-child]:pl-3 [&_tr>*:last-child]:pr-3">
 				<caption class="caption-bottom pt-3">
-					<IntervalKey />
+					<IntervalKey confidence={confidence} />
 				</caption>
 				<thead class="text-left text-xs text-muted-foreground">
 					<tr class="h-9 align-bottom">
@@ -132,6 +135,7 @@ export function VerdictTable({
 									verdict={verdict}
 									domain={domain}
 									power={power}
+									confidence={confidence}
 								/>
 							</tr>
 						))}
@@ -156,7 +160,7 @@ function domainOfGroups(groups: readonly ComparisonGroup[]) {
 }
 
 /** The cells of a line after the ones that name it. */
-function VerdictCells({ id, title, verdict, domain, power }: CellsProps) {
+function VerdictCells({ id, title, verdict, domain, power, confidence }: CellsProps) {
 	const { cases, excluded, referenceMean, subjectMean, margin, interval, estimate } = verdict;
 	return (
 		<>
@@ -174,6 +178,7 @@ function VerdictCells({ id, title, verdict, domain, power }: CellsProps) {
 					interval={interval}
 					estimate={estimate}
 					verdict={verdict.verdict}
+					confidence={confidence}
 				/>
 			</td>
 			<td>
@@ -278,6 +283,7 @@ interface CellsProps {
 	readonly verdict: SizedVerdict;
 	readonly domain: Domain;
 	readonly power: number;
+	readonly confidence: number;
 }
 
 /** A badge for each verdict, as the summary lines show them: the role, then the verdict. */

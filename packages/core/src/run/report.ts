@@ -28,6 +28,7 @@ import {
 	judgeRoles,
 	summarizeCases,
 	summarizeRoles,
+	CONFIDENCE,
 	type ComparedRoleSummary,
 	type RoleSummary,
 	type ScoredRun,
@@ -94,6 +95,8 @@ interface ReportBase {
 	readonly suite: string;
 	readonly startedAt: string;
 	readonly settings: Settings;
+	/** The confidence of every interval of the report, in either mode. */
+	readonly confidence: number;
 	/** The power at which every `detectable` of the report is computed, in either mode. */
 	readonly power: number;
 	readonly stopped?: Stop;
@@ -174,6 +177,7 @@ export function buildReport({
 		suite,
 		startedAt,
 		settings,
+		confidence: CONFIDENCE,
 		power: POWER,
 		runs: sorted,
 		cost,

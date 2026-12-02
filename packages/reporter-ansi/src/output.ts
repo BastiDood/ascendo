@@ -80,7 +80,9 @@ export function reportLines(report: Report, paint: Paint) {
 		report.mode === 'lite' ? liteRoleSections(report, paint) : fullRoleSections(report, paint);
 	const checks = checkLines(report, paint);
 	if (checks.length > 0) sections.push(checks);
-	if (typeof report.pin !== 'undefined') sections.push(pinLines(report.pin, paint));
+	if (typeof report.pin !== 'undefined') {
+		sections.push(pinLines(report.pin, report.confidence, paint));
+	}
 	const usage = usageLines(report, paint);
 	if (usage.length > 0) sections.push(usage);
 
@@ -115,12 +117,21 @@ function liteRoleSections({ cases }: LiteReport, paint: Paint) {
 }
 
 /** `judgeRoles` gives a verdict for each role that has a case, from the targets to the canaries. */
-function fullRoleSections({ cases, verdicts, sizing, power }: FullReport, paint: Paint) {
+function fullRoleSections(
+	{ cases, verdicts, sizing, power, confidence }: FullReport,
+	paint: Paint,
+) {
 	return verdicts.map(verdict => {
 		const members = cases
 			.filter(({ role }) => role === verdict.role)
 			.toSorted(({ difference: a }, { difference: b }) => compareDifferences(a, b));
-		return comparedRoleLines(verdict, wavesText(verdict, sizing, power), members, paint);
+		return comparedRoleLines(
+			verdict,
+			wavesText(verdict, sizing, power),
+			members,
+			confidence,
+			paint,
+		);
 	});
 }
 
@@ -166,6 +177,7 @@ function comparedRoleLines(
 	verdict: RoleVerdict,
 	waves: string,
 	members: readonly ComparedCaseSummary[],
+	confidence: number,
 	paint: Paint,
 ) {
 	const cases = withoutEmptyColumns({
@@ -180,7 +192,15 @@ function comparedRoleLines(
 		]),
 	});
 	const verdictTable = withoutEmptyColumns({
-		header: ['Verdict', 'Baseline', 'Plugin', 'Low', 'Change', 'High', 'Note'],
+		header: [
+			'Verdict',
+			'Baseline',
+			'Plugin',
+			`${formatRate(confidence)} Low`,
+			'Change',
+			`${formatRate(confidence)} High`,
+			'Note',
+		],
 		numeric: [false, true, true, true, true, true, false],
 		rows: [
 			[
@@ -355,7 +375,7 @@ export function formatAttempts(attempts: readonly number[]) {
  * Both conditions against the pin that `asc pin` set, one section for each role. The plugin rows
  * decide the exit code; the baseline rows of `full` show what an upgrade did without the plugin.
  */
-function pinLines(pin: PinComparison | FullPinComparison, paint: Paint) {
+function pinLines(pin: PinComparison | FullPinComparison, confidence: number, paint: Paint) {
 	const { report, startedAt, changes, changed, plugin } = pin;
 	const title = `Against Pin ${shortReportId(report)} (${formatDate(startedAt)})`;
 	const lines = [
@@ -378,9 +398,9 @@ function pinLines(pin: PinComparison | FullPinComparison, paint: Paint) {
 				'Condition',
 				'Pinned',
 				'Current',
-				'Low',
+				`${formatRate(confidence)} Low`,
 				'Change',
-				'High',
+				`${formatRate(confidence)} High`,
 				'Verdict',
 				'Detectable',
 				'Note',

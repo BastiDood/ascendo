@@ -43,14 +43,20 @@ export function Page({ report }: { report: Report }) {
 						summary={<VerdictBadges verdicts={decisive} />}
 						detached={typeof pin === 'undefined' ? null : <PinChangesPanel pin={pin} />}
 					>
-						<VerdictTable groups={groups} power={report.power} />
+						<VerdictTable
+							groups={groups}
+							power={report.power}
+							confidence={report.confidence}
+						/>
 					</Section>
 				</Show>
 				<Section
 					title="Cases"
 					flush
 					aside={<CaseLegend />}
-					detached={<CaseLegendPanel compared={compared} />}
+					detached={
+						<CaseLegendPanel compared={compared} confidence={report.confidence} />
+					}
 				>
 					<CaseList report={report} compared={compared} />
 				</Section>
