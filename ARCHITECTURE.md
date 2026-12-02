@@ -628,7 +628,7 @@ A pin is a deliberate reference: the score tallies of a complete `full` report t
 Each harness has its own pin, `.ascendo/pins/<harness>.json`. `asc pin` reads the reports of each harness in `local/reports/<harness>/` and pins each harness that has a report to pin:
 
 - A harness without one keeps its pin.
-- When no harness has one, the rejection of the first harness explains why.
+- When no harness has one, the error gives the rejection of each harness.
 
 Only `asc pin` writes the pins. A regressed run therefore never becomes the reference unless the author pins it.
 
@@ -1038,7 +1038,7 @@ The harnesses of the suite have their own errors:
 
 The pin has two errors of its own:
 
-- `PinSourceError`: `asc pin` found no report to pin. The reason is `none`, `unknown`, `ambiguous`, `unreadable` (another version of Ascendo wrote the report or it is not a valid report), `lite`, or `stopped`.
+- `PinSourceError`: `asc pin` found no report to pin. It gives the reason of each harness: `none`, `unknown`, `ambiguous`, `unreadable` (another version of Ascendo wrote the report or it is not a valid report), `lite`, or `stopped`.
 - `InvalidPinError`: `.ascendo/pins/<harness>.json` is not valid JSON or does not match the pin format. Both modes read the pin before any session. A broken pin therefore stops the invocation before it costs anything.
 
 `formatError` from `@ascendo/core` renders the chain: the message of each `AscendoError`, a `ZodError` cause as its readable issues, an operating system error as its message, and any other error with its stack. Such an error comes from user code or from a bug.

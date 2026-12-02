@@ -5,9 +5,9 @@ import { reportsDirectory } from '#artifacts.ts';
 import { compareCodeUnits } from '#order.ts';
 import { ifExists } from '#run/files.ts';
 
-import { pinOf } from './compare.ts';
+import { pinOf, type PinSource } from './compare.ts';
 import { writePin } from './file.ts';
-import { chooseReport, PinSourceError } from './source.ts';
+import { chooseReport, PinSourceError, type RejectedHarness } from './source.ts';
 
 export { caseDefinition } from './definition.ts';
 export {
@@ -23,32 +23,33 @@ export {
 export { InvalidPinError, readPin, type Pin, type PinInputs } from './file.ts';
 export { PinSourceError, type Rejection } from './source.ts';
 
+interface HarnessSource {
+	readonly harness: string;
+	readonly source: PinSource;
+}
+
 /**
  * Pins, for each harness, the report whose ID starts with `prefix`, or else its newest complete
  * `full` report, so that the author chooses the reference. A harness without such a report keeps
- * its pin. When no harness has one, the rejection of the first harness explains why.
+ * its pin. When no harness has one, the error says why for each.
  */
 export async function pinReport(root: string, prefix?: string) {
 	const directory = reportsDirectory(root);
 	const harnesses = await harnessesIn(directory);
-	const chosen = await Promise.allSettled(
+	const choices = await Promise.all(
 		harnesses.map(async harness => ({
 			harness,
-			source: await chooseReport(join(directory, harness), prefix),
+			choice: await chooseReport(join(directory, harness), prefix),
 		})),
 	);
 
-	const sources = chosen.flatMap(result => {
-		if (result.status === 'fulfilled') return [result.value];
-		if (result.reason instanceof PinSourceError) return [];
-		throw result.reason;
-	});
-	if (sources.length === 0) {
-		const [first] = chosen;
-		throw first?.status === 'rejected'
-			? first.reason
-			: new PinSourceError({ reason: 'none' }, []);
+	const rejected: RejectedHarness[] = [];
+	const sources: HarnessSource[] = [];
+	for (const { harness, choice } of choices) {
+		if ('rejection' in choice) rejected.push({ harness, ...choice });
+		else sources.push({ harness, source: choice });
 	}
+	if (sources.length === 0) throw new PinSourceError(rejected);
 
 	return await Promise.all(
 		sources.map(async ({ harness, source }) => {

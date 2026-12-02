@@ -70,15 +70,33 @@ interface AmbiguousPrefix {
 
 export type Rejection = NoReport | RefusedReport | AmbiguousPrefix;
 
-/** Why no report could be pinned, with the newest reports that could. */
+/** Why a harness has no report to pin, with its newest reports that could be pinned. */
+interface Rejected {
+	readonly rejection: Rejection;
+	readonly recent: readonly FullSource[];
+}
+
+export interface RejectedHarness extends Rejected {
+	readonly harness: string;
+}
+
+/** No harness has a report to pin. */
 export class PinSourceError extends AscendoError {
 	override readonly name = 'PinSourceError';
-	readonly reason: Rejection['reason'];
+	readonly rejections: readonly Pick<RejectedHarness, 'harness' | 'rejection'>[];
 
-	constructor(rejection: Rejection, recent: readonly FullSource[]) {
-		super([reasonText(rejection), ...recentLines(recent)].join('\n'));
-		this.reason = rejection.reason;
+	constructor(rejected: readonly RejectedHarness[]) {
+		super(
+			rejected.length === 0
+				? reasonText({ reason: 'none' })
+				: rejected.map(entry => rejectedText(entry)).join('\n'),
+		);
+		this.rejections = rejected.map(({ harness, rejection }) => ({ harness, rejection }));
 	}
+}
+
+function rejectedText({ harness, rejection, recent }: RejectedHarness) {
+	return [`${harness}: ${reasonText(rejection)}`, ...recentLines(recent)].join('\n');
 }
 
 function reasonText(rejection: Rejection) {
@@ -128,8 +146,9 @@ export async function chooseReport(directory: string, prefix?: string) {
 	const read = readerOf(directory);
 	if (typeof prefix === 'undefined') {
 		const [newest] = await pinnableReports(full, 1, read);
-		if (typeof newest === 'undefined') throw new PinSourceError({ reason: 'none' }, []);
-		return sourceOf(newest);
+		return typeof newest === 'undefined'
+			? ({ rejection: { reason: 'none' }, recent: [] } satisfies Rejected)
+			: sourceOf(newest);
 	}
 
 	const named = pickFile(files, prefix);
@@ -137,15 +156,16 @@ export async function chooseReport(directory: string, prefix?: string) {
 	if ('reason' in named) {
 		const recent =
 			named.reason === 'ambiguous' ? [] : await pinnableReports(others, RECENT, read);
-		throw new PinSourceError(named, recent);
+		return { rejection: named, recent } satisfies Rejected;
 	}
 
 	const picked = pinnableOf(await read(named.name));
-	if (typeof picked !== 'string') return sourceOf(picked);
-	throw new PinSourceError(
-		{ reason: picked, prefix },
-		await pinnableReports(others, RECENT, read),
-	);
+	return typeof picked === 'string'
+		? ({
+				rejection: { reason: picked, prefix },
+				recent: await pinnableReports(others, RECENT, read),
+			} satisfies Rejected)
+		: sourceOf(picked);
 }
 
 /** The report files among `names`, newest first, because each name starts with `startedAt`. */

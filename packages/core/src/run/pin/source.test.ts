@@ -95,18 +95,24 @@ describe(pinnableOf, () => {
 });
 
 describe(PinSourceError, () => {
-	test('lists the short IDs of the reports that could be pinned', () => {
+	test('gives the rejection of each harness, with the short IDs of its reports that could be pinned', () => {
 		expect.assertions(1);
 
-		const { message } = new PinSourceError({ reason: 'unknown', prefix: 'ff' }, [
-			fullReport(NEW),
+		const { message } = new PinSourceError([
+			{
+				harness: 'claude',
+				rejection: { reason: 'unknown', prefix: 'ff' },
+				recent: [fullReport(NEW)],
+			},
+			{ harness: 'codex', rejection: { reason: 'lite', prefix: 'ff' }, recent: [] },
 		]);
 
 		expect(message).toBe(
 			[
-				'No report ID starts with ff.',
+				'claude: No report ID starts with ff.',
 				'The newest complete full reports:',
 				'  ab000000  2026-11-29T00:00:00Z  targets IMPROVED',
+				'codex: Report ff is a lite report, which has no baseline condition.',
 			].join('\n'),
 		);
 	});
