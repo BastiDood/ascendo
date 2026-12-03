@@ -24,6 +24,19 @@ describe(invokedOf, () => {
 		]);
 	});
 
+	test('credits a skill at any path of a plugin to that plugin', () => {
+		expect.assertions(1);
+
+		const elsewhere = GREET.replace('/skills/greet/', '/05-business/summary/');
+		const atRoot = GREET.replace('/skills/greet/', '/survey/');
+		const items = [read(`cat ${elsewhere}`, 'summary'), read(`cat ${atRoot}`, 'survey')];
+
+		expect(invokedOf({ plugins: PLUGINS, ignoreCase: false }, items)).toStrictEqual([
+			{ kind: 'skill', plugin: 'probe', name: 'summary' },
+			{ kind: 'skill', plugin: 'probe', name: 'survey' },
+		]);
+	});
+
 	test('reads a path with backslashes or doubled backslashes', () => {
 		expect.assertions(1);
 

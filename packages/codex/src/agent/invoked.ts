@@ -3,7 +3,7 @@ import type { CommandExecutionItem, ThreadItem } from '@openai/codex-sdk';
 
 import type { InstalledPlugin } from './plugins/index.ts';
 
-/** The directory name of a skill: no separator, quote, space, or glob character. */
+/** A directory name in a path: no separator, quote, space, or glob character. */
 const NAME = String.raw`[^\/\\'"\s*?\[\]\{\}]+`;
 
 /** The directory name of any other skill, before its `SKILL.md`. */
@@ -45,8 +45,8 @@ function printsName(output: string, name: string) {
 }
 
 /**
- * A `SKILL.md` at `skills/<skill>/` of an installed plugin names that plugin. Any other `SKILL.md`
- * names a skill without a plugin.
+ * A `SKILL.md` of an installed plugin names that plugin, as a manifest can list a skill at any path.
+ * Any other `SKILL.md` names a skill without a plugin.
  */
 function skillsIn({ plugins, ignoreCase }: SkillPlaces, command: string) {
 	const flags = ignoreCase ? 'giv' : 'gv';
@@ -54,7 +54,10 @@ function skillsIn({ plugins, ignoreCase }: SkillPlaces, command: string) {
 	let rest = separated(command);
 	for (const { name: plugin, directory } of plugins) {
 		const root = RegExp.escape(separated(directory));
-		const pattern = new RegExp(String.raw`${root}/skills/(?<name>${NAME})/SKILL\.md`, flags);
+		const pattern = new RegExp(
+			String.raw`${root}/(?:${NAME}/)*(?<name>${NAME})/SKILL\.md`,
+			flags,
+		);
 		for (const { groups } of rest.matchAll(pattern)) {
 			const name = groups?.name;
 			if (typeof name !== 'undefined') found.push({ kind: 'skill', plugin, name });
