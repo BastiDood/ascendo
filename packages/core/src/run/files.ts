@@ -1,8 +1,10 @@
-import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import type { JsonValue } from 'type-fest';
 import type { z } from 'zod';
+
+import { settleAll } from './settle.ts';
 
 /** `--force` and a fresh session both skip a read, so that the step runs again. */
 export async function readUnless<Value>(skip: boolean, read: () => Promise<Value | undefined>) {
@@ -32,24 +34,6 @@ export async function readJson<Value>(file: string, schema: z.ZodType<Value>) {
 	if (success) return data;
 }
 
-/** Absent when the file is missing, so that a missing file is an expected outcome and not a failure. */
-export async function ifExists<Value>(read: () => Promise<Value>) {
-	try {
-		return await read();
-	} catch (error) {
-		// A call that takes the error would count as recording it before the rethrow.
-		if (
-			typeof error === 'object' &&
-			error !== null &&
-			'code' in error &&
-			error.code === 'ENOENT'
-		) {
-			return;
-		}
-		throw error;
-	}
-}
-
 export async function writeJson(file: string, value: JsonValue) {
 	await writeFile(file, `${JSON.stringify(value, null, '\t')}\n`);
 }
@@ -65,11 +49,60 @@ export async function replaceDirectory<T>(target: string, fill: (staging: string
 	try {
 		const value = await fill(staging);
 
-		await rm(target, { recursive: true, force: true });
+		await removeTree(target);
 		await rename(staging, target);
 
 		return value;
 	} finally {
-		await rm(staging, { recursive: true, force: true });
+		await removeTree(staging);
+	}
+}
+
+/**
+ * Deletes the directory at `path`, if any. Outside Windows, an entry of a directory without write
+ * permission cannot be deleted. A session can make such a directory.
+ */
+export async function removeTree(path: string) {
+	try {
+		await rm(path, { recursive: true, force: true });
+	} catch (error) {
+		if (!Error.isError(error) || !('code' in error) || error.code !== 'EACCES') throw error;
+
+		await makeWritable(path);
+		await rm(path, { recursive: true, force: true });
+	}
+}
+
+async function makeWritable(directory: string): Promise<void> {
+	// The deletion that failed can still delete other entries.
+	const entries = await ifExists(async () => {
+		await chmod(directory, 0o700);
+		return await readdir(directory, { withFileTypes: true });
+	});
+	if (typeof entries === 'undefined') return;
+
+	const directories = entries.filter(entry => entry.isDirectory());
+	await settleAll(
+		directories.map(async ({ name }) => {
+			await makeWritable(join(directory, name));
+		}),
+	);
+}
+
+/** Absent when the file is missing, so that a missing file is an expected outcome and not a failure. */
+export async function ifExists<Value>(read: () => Promise<Value>) {
+	try {
+		return await read();
+	} catch (error) {
+		// A call that takes the error would count as recording it before the rethrow.
+		if (
+			typeof error === 'object' &&
+			error !== null &&
+			'code' in error &&
+			error.code === 'ENOENT'
+		) {
+			return;
+		}
+		throw error;
 	}
 }
