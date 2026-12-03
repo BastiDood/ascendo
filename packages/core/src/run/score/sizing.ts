@@ -43,19 +43,6 @@ interface InterruptedRun {
 	readonly status: 'interrupted';
 }
 
-/** Run another wave up to `runs` per case. */
-export interface Wave {
-	readonly kind: 'wave';
-	readonly runs: number;
-}
-
-export interface Stop {
-	readonly kind: 'stop';
-	readonly reason: SizingReason;
-}
-
-export type Decision = Wave | Stop;
-
 interface Budget {
 	/** The planned runs of each case in each condition. */
 	readonly runs: number;
@@ -90,29 +77,23 @@ export function sizedCasesOf(ids: Iterable<string>, runs: Iterable<SizedRun | In
 }
 
 /**
- * Whether a role needs a second wave after its first, and of how many runs per case. The role stops
+ * The runs per case that a role plans after its first wave of `runs`. The role needs no second wave
  * when the union interval of its verdict already detects the target with 80% power. Otherwise the
  * second wave goes to the fewest runs whose predicted interval does, or else to `maxRuns`. The
  * decision is made once and reads the width of the interval, never the verdict: deciding again after
  * every wave would let the stop follow the estimate and inflate the false verdicts.
  */
-export function decide(cases: readonly SizedCase[], { runs, maxRuns }: Budget): Decision {
+export function plannedRuns(cases: readonly SizedCase[], { runs, maxRuns }: Budget) {
 	const spread = spreadOf(cases);
-	if (typeof spread === 'undefined') return { kind: 'stop', reason: 'needs-cases' };
-	if (detectable(spread.union, spread.estimate) <= TARGET) {
-		return { kind: 'stop', reason: 'reached' };
-	}
+	if (typeof spread === 'undefined') return runs;
+	if (detectable(spread.union, spread.estimate) <= TARGET) return runs;
 
 	for (let next = runs + 1; next <= maxRuns; ++next) {
-		if (detectable(predictedUnion(spread, next), spread.estimate) <= TARGET) {
-			return { kind: 'wave', runs: next };
-		}
+		if (detectable(predictedUnion(spread, next), spread.estimate) <= TARGET) return next;
 	}
 	// A first wave estimates the spread between the cases too roughly to give up on more runs, so a
 	// role that misses the target spends its runs up to the limit, which only narrows the interval.
-	return runs < maxRuns
-		? { kind: 'wave', runs: maxRuns }
-		: { kind: 'stop', reason: limitReasonOf(spread) };
+	return Math.max(runs, maxRuns);
 }
 
 /**

@@ -22,7 +22,7 @@ import { locationsOf, type Spell } from './history/index.ts';
 import { nameOf, sessionPathsOf, type SessionPaths } from './homes.ts';
 import type { Invocation } from './invocation.ts';
 import { launch, ownOverrides, sessionKey, startOf, type Launched, type Start } from './launch.ts';
-import type { AttemptJob } from './plan/index.ts';
+import type { AttemptJob, Chain } from './plan/index.ts';
 import type { FinishedRun } from './report.ts';
 import { scoreRun } from './score/index.ts';
 import { statusOf } from './session.ts';
@@ -44,17 +44,7 @@ interface Graded {
 export async function runAttempt(invocation: Invocation, job: AttemptJob<Case>) {
 	const { store, root, force } = invocation;
 	const { case: evalCase, condition, attempt } = job;
-	const start = await startOf(invocation, evalCase, job.turn);
-	const key = sessionKey(
-		invocation,
-		condition,
-		{ digest: start.digest, plugins: evalCase.plugins },
-		{
-			case: evalCase.id,
-			prompt: evalCase.prompt,
-			overrides: ownOverrides(evalCase.overrides, invocation.settings.run.harness),
-		},
-	);
+	const { start, key } = await openChain(invocation, job);
 
 	const cachedSession = await readUnless(
 		force,
@@ -105,6 +95,26 @@ export async function runAttempt(invocation: Invocation, job: AttemptJob<Case>) 
 		judgeSessions,
 		directory: toPosix(relative(root, store.attemptDirectory(key, attempt))),
 	} satisfies FinishedRun;
+}
+
+/** The start that the sessions of a chain share, and their session key. */
+export async function openChain(
+	invocation: Invocation,
+	{ case: evalCase, condition, turn }: Chain<Case>,
+) {
+	const { id, prompt, overrides, plugins } = evalCase;
+	const start = await startOf(invocation, evalCase, turn);
+	const key = sessionKey(
+		invocation,
+		condition,
+		{ digest: start.digest, plugins },
+		{
+			case: id,
+			prompt,
+			overrides: ownOverrides(overrides, invocation.settings.run.harness),
+		},
+	);
+	return { start, key };
 }
 
 /** Whether the session and the grades came from the store. */

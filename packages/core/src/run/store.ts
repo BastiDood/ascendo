@@ -1,4 +1,4 @@
-import { readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 
 import type { JsonValue } from 'type-fest';
@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { logsDirectory, storeDirectory } from '#artifacts.ts';
 import type { Message, SkillRun, Trigger, WorkspaceChange } from '#contract/grade.ts';
 
-import { readJson } from './files.ts';
+import { readJson, writeJson } from './files.ts';
 import { Verdict, type Judged } from './grade/index.ts';
 import { scrub, type Locations } from './history/index.ts';
 import type { CheckGrade } from './score/index.ts';
@@ -89,6 +89,9 @@ const StoredJudgement = z.strictObject({
 }) satisfies z.ZodType<Judged>;
 export type StoredJudgement = z.infer<typeof StoredJudgement>;
 
+/** The planned runs of each case of a role. */
+const StoredPlan = z.strictObject({ runs: z.int().positive() });
+
 const Result = z.discriminatedUnion('type', [
 	z.strictObject({ type: z.literal('text'), text: z.string() }),
 	z.strictObject({ type: z.literal('structured'), value: StoredJson }),
@@ -117,12 +120,14 @@ export class Store {
 	readonly #logs: string;
 	readonly #sessions: string;
 	readonly #turns: string;
+	readonly #plans: string;
 
 	constructor(root: string, harness: string) {
 		this.#store = storeDirectory(root, harness);
 		this.#logs = join(logsDirectory(root), harness);
 		this.#sessions = join(this.#store, 'sessions');
 		this.#turns = join(this.#store, 'turns');
+		this.#plans = join(this.#store, 'plans');
 	}
 
 	/**
@@ -171,6 +176,15 @@ export class Store {
 		} satisfies Entry<StoredJudgement>;
 	}
 
+	async readPlan(key: string) {
+		return await readJson(this.#planFile(key), StoredPlan);
+	}
+
+	async writePlan(key: string, runs: number) {
+		await mkdir(this.#plans, { recursive: true });
+		await writeJson(this.#planFile(key), { runs });
+	}
+
 	async readMessages(key: string, attempt: number) {
 		const text = await readFile(join(this.attemptDirectory(key, attempt), TRANSCRIPT), 'utf8');
 		return text
@@ -200,13 +214,17 @@ export class Store {
 	turnDirectory(key: string) {
 		return join(this.#turns, key);
 	}
+
+	#planFile(key: string) {
+		return join(this.#plans, `${key}.json`);
+	}
 }
 
 export interface FinishedSession extends WorldState {
 	readonly messages: readonly Message[];
 	readonly stored: StoredSession;
 	readonly trace: StoredTrace;
-	/** Every stored file of the attempt is scrubbed of them, so that the store can be committed. */
+	/** Every stored file of the attempt is scrubbed of them, so that it names no path of the session. */
 	readonly locations: Locations;
 }
 

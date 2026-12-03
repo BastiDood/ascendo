@@ -14,11 +14,11 @@ import { fsum } from 'd3-array';
 import { CONDITIONS } from '#run/condition.ts';
 import type { Role } from '#run/role.ts';
 import {
-	decide,
 	DEFAULT_MAX_RUNS,
 	FIRST_WAVE,
 	hypothesisOf,
 	judgeRoles,
+	plannedRuns,
 	reasonOf,
 	sizedCasesOf,
 	tallyOf,
@@ -193,20 +193,14 @@ function simulate({ role, cases }: Scenario, random: () => number) {
 	const ids = cases.map((_, index) => String(index));
 	const runs: SizedRun[] = [];
 	drawWave(runs, cases, random, { first: 1, last: FIRST_WAVE });
-	const decision = decide(sizedCasesOf(ids, runs), {
+	const planned = plannedRuns(sizedCasesOf(ids, runs), {
 		runs: FIRST_WAVE,
 		maxRuns: DEFAULT_MAX_RUNS,
 	});
-	if (decision.kind === 'wave') {
-		drawWave(runs, cases, random, { first: FIRST_WAVE + 1, last: decision.runs });
-	}
+	drawWave(runs, cases, random, { first: FIRST_WAVE + 1, last: planned });
 
 	const sized = sizedCasesOf(ids, runs);
-	const planned = decision.kind === 'wave' ? decision.runs : FIRST_WAVE;
-	const reason =
-		decision.kind === 'wave'
-			? reasonOf(sized, { runs: planned, maxRuns: DEFAULT_MAX_RUNS })
-			: decision.reason;
+	const reason = reasonOf(sized, { runs: planned, maxRuns: DEFAULT_MAX_RUNS });
 	return { verdict: verdictOf(role, sized), runs: planned, reason } satisfies Outcome;
 }
 

@@ -622,6 +622,8 @@ Each role is tested on its own cases. Graders add no data points: all the grader
 3. Otherwise the planner predicts the union interval at more runs per case. The second wave goes to the fewest runs whose prediction meets the target, or else to `maxRuns`.
 4. After the second wave, the verdict reads every completed run. No further wave follows.
 
+The store keeps the planned runs of a role. The key covers the role, the session keys of its first wave, the runs of that wave, and `maxRuns`. An invocation that reuses these sessions thus plans the same runs, also after an edit of a grader. `--force` plans again. A stopped harness stores no plan. The reason that the waves stopped is not stored. It follows from the current scores.
+
 This is a two-stage design with an internal pilot: the first wave sizes the run, and the second wave completes it. The planner decides only once. Deciding again after every wave would let the stop follow the estimate, which inflates the false verdicts. In the simulation, a canary at the margin got a false `SUSTAINED` in 2.7% of invocations when the planner re-decided after each wave, and in 2.1% with two stages.
 
 The prediction splits the variance of the $d_i$ into the spread between the cases and the noise of the runs. This is the method-of-moments estimate of a one-way random-effects model:
@@ -931,6 +933,7 @@ flowchart TB
     ignore[".gitignore: ignores everything but pins"]
     pins["pins/{harness}.json: the reference that asc pin writes, which a team commits"]
     store["store/{harness}: paid evidence that later invocations reuse"]
+    plans["plans/{plan-key}.json: the planned runs of a role"]
     turns["turns/{session-key}: session.jsonl, meta.json, workspace, databases/{server}.db"]
     sessions["sessions/{session-key}/{attempt}: transcript.jsonl, session.json, trace.json, workspace, databases/{server}.db"]
     grades["grades/{grade-key}/grade.json"]
@@ -949,6 +952,7 @@ flowchart TB
     root --> local
     store --> turns
     store --> sessions
+    store --> plans
     sessions --> grades
     sessions --> judgements
     local --> types

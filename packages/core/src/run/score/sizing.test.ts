@@ -1,39 +1,31 @@
 import { describe, expect, test } from 'vitest';
 
-import { decide, reasonOf, sizedCasesOf } from './sizing.ts';
+import { plannedRuns, reasonOf, sizedCasesOf } from './sizing.ts';
 
-describe(decide, () => {
+describe(plannedRuns, () => {
 	// With every run passing, only the Newcombe interval has width: its half-width is
 	// 3.84 / (n + 3.84) over n = 12 × runs pooled runs, times 1.43 for 80% power. At 4 runs that is
 	// 0.106, above the target; at 5 runs it is 0.086.
 	test('12 canaries that pass every run of a first wave plan a wave to the fewest runs that reach the target', () => {
 		expect.assertions(1);
 
-		expect(decide(same(12, passes(2)), { runs: 2, maxRuns: 10 })).toStrictEqual({
-			kind: 'wave',
-			runs: 5,
-		});
+		expect(plannedRuns(same(12, passes(2)), { runs: 2, maxRuns: 10 })).toBe(5);
 	});
 
-	test('12 canaries that pass every one of 5 runs reach the target', () => {
+	test('12 canaries that pass every one of 5 runs plan no second wave', () => {
 		expect.assertions(1);
 
-		expect(decide(same(12, passes(5)), { runs: 5, maxRuns: 10 })).toStrictEqual({
-			kind: 'stop',
-			reason: 'reached',
-		});
+		expect(plannedRuns(same(12, passes(5)), { runs: 5, maxRuns: 10 })).toBe(5);
 	});
 
-	test('a role with one counted case needs more cases', () => {
-		expect.assertions(1);
+	test('a role with one counted case plans no second wave and needs more cases', () => {
+		expect.assertions(2);
 
-		expect(decide(same(1, passes(2)), { runs: 2, maxRuns: 10 })).toStrictEqual({
-			kind: 'stop',
-			reason: 'needs-cases',
-		});
+		expect(plannedRuns(same(1, passes(2)), { runs: 2, maxRuns: 10 })).toBe(2);
+		expect(reasonOf(same(1, passes(2)), { runs: 2, maxRuns: 10 })).toBe('needs-cases');
 	});
 
-	test('a role whose cases disagree beyond the target spends its runs, then needs more cases', () => {
+	test('a role whose cases disagree beyond the target spends its runs up to the limit', () => {
 		expect.assertions(2);
 
 		// The plugin always wins two cases and always loses the other two: no run noise, all spread.
@@ -43,24 +35,15 @@ describe(decide, () => {
 			{ baseline: [0, 0], plugin: [1, 1] },
 			{ baseline: [1, 1], plugin: [0, 0] },
 		];
-		expect(decide(cases, { runs: 2, maxRuns: 10 })).toStrictEqual({ kind: 'wave', runs: 10 });
-		expect(decide(cases, { runs: 10, maxRuns: 10 })).toStrictEqual({
-			kind: 'stop',
-			reason: 'needs-cases',
-		});
+		expect(plannedRuns(cases, { runs: 2, maxRuns: 10 })).toBe(10);
+		expect(plannedRuns(cases, { runs: 10, maxRuns: 10 })).toBe(10);
 	});
 
-	test('a role that more runs would bring to the target spends its runs, then stops at the limit', () => {
+	test('a role that misses the target within the limit spends its runs up to the limit', () => {
 		expect.assertions(2);
 
-		expect(decide(same(12, passes(2)), { runs: 2, maxRuns: 4 })).toStrictEqual({
-			kind: 'wave',
-			runs: 4,
-		});
-		expect(decide(same(12, passes(4)), { runs: 4, maxRuns: 4 })).toStrictEqual({
-			kind: 'stop',
-			reason: 'max-runs',
-		});
+		expect(plannedRuns(same(12, passes(2)), { runs: 2, maxRuns: 4 })).toBe(4);
+		expect(plannedRuns(same(12, passes(4)), { runs: 4, maxRuns: 4 })).toBe(4);
 	});
 
 	// Half of 12 cases pass and half fail, in both conditions, with one run each. The pooled bound of
@@ -71,7 +54,7 @@ describe(decide, () => {
 		expect.assertions(1);
 
 		const cases = [...same(6, [1]), ...same(6, [0])];
-		expect(decide(cases, { runs: 1, maxRuns: 50 })).toStrictEqual({ kind: 'wave', runs: 42 });
+		expect(plannedRuns(cases, { runs: 1, maxRuns: 50 })).toBe(42);
 	});
 });
 

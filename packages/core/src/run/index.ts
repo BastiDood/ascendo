@@ -2,12 +2,14 @@ import { basename, join } from 'node:path';
 
 import type { Harness } from '#adapter/harness.ts';
 import { artifactsDirectory } from '#artifacts.ts';
+import { compareCodeUnits } from '#order.ts';
 
 import { listTools } from './agent/index.ts';
-import { runAttempt } from './attempt.ts';
+import { openChain, runAttempt } from './attempt.ts';
 import { createTemplate } from './database.ts';
-import { digestWithImports, ImportRecorder } from './digest/index.ts';
+import { digestValue, digestWithImports, ImportRecorder } from './digest/index.ts';
 import { discoverSuite, type Case } from './discover/index.ts';
+import { readUnless } from './files.ts';
 import { Homes } from './homes.ts';
 import type { Invocation } from './invocation.ts';
 import { Ledger } from './ledger.ts';
@@ -33,7 +35,7 @@ import {
 } from './report.ts';
 import { ROLES, type Role } from './role.ts';
 import { Scheduler } from './schedule.ts';
-import { decide, reasonOf, sizedCasesOf } from './score/index.ts';
+import { plannedRuns, reasonOf, sizedCasesOf, type SizedCase } from './score/index.ts';
 import { selectCases } from './select.ts';
 import { harnessesOf, judgeOf, resolveSettings } from './settings.ts';
 import { settledValue } from './settle.ts';
@@ -342,21 +344,47 @@ async function runWaves(waves: Waves, role: Role) {
 	const ids = new Set<string>();
 	for (const { case: evalCase } of chains) ids.add(evalCase.id);
 
-	const first = await runWave(waves, { first: 1, last: plan.firstWave });
-	if (!plan.adaptive || isHalted(invocation)) return { role, records: first };
+	const records = await runWave(waves, { first: 1, last: plan.firstWave });
+	if (!plan.adaptive || isHalted(invocation)) return { role, records };
 
-	const decision = decide(sizedCasesOf(ids, first), { runs: plan.firstWave, maxRuns });
-	if (decision.kind === 'stop') {
-		const stop = { runs: plan.firstWave, reason: decision.reason } satisfies WaveStop;
-		return { role, records: first, waves: stop };
+	const runs = await planRuns(waves, role, sizedCasesOf(ids, records));
+	if (runs > plan.firstWave) {
+		records.push(...(await runWave(waves, { first: plan.firstWave + 1, last: runs })));
+		if (isHalted(invocation)) return { role, records };
 	}
 
-	const second = await runWave(waves, { first: plan.firstWave + 1, last: decision.runs });
-	const records = [...first, ...second];
-	if (isHalted(invocation)) return { role, records };
+	const reason = reasonOf(sizedCasesOf(ids, records), { runs, maxRuns });
+	return { role, records, waves: { runs, reason } satisfies WaveStop };
+}
 
-	const reason = reasonOf(sizedCasesOf(ids, records), { runs: decision.runs, maxRuns });
-	return { role, records, waves: { runs: decision.runs, reason } satisfies WaveStop };
+/**
+ * The stored run count of the sessions of the first wave, or else a new one. An edit of a grader
+ * thus changes no run count, and a rerun of the same sessions plans no other wave.
+ */
+async function planRuns(
+	{ invocation, plan: { firstWave }, maxRuns, chains }: Waves,
+	role: Role,
+	cases: readonly SizedCase[],
+) {
+	const { store, force } = invocation;
+	const keys = await Promise.all(
+		chains.map(async chain => {
+			const { key } = await openChain(invocation, chain);
+			return key;
+		}),
+	);
+	const key = digestValue({
+		role,
+		sessions: keys.toSorted(compareCodeUnits),
+		firstWave,
+		maxRuns,
+	});
+	const stored = await readUnless(force, async () => await store.readPlan(key));
+	if (typeof stored !== 'undefined') return stored.runs;
+
+	const runs = plannedRuns(cases, { runs: firstWave, maxRuns });
+	await store.writePlan(key, runs);
+	return runs;
 }
 
 /** Read after each wave, since a stop can arrive while the sessions of a wave run. */
