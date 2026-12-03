@@ -334,12 +334,13 @@ interface Waves extends LaneProgress {
  */
 async function runWaves(waves: Waves, role: Role) {
 	const { invocation, plan, maxRuns, chains } = waves;
-	const ids = [...new Set(chains.map(({ case: { id: caseId } }) => caseId))];
+	const ids = new Set<string>();
+	for (const { case: evalCase } of chains) ids.add(evalCase.id);
 
 	const first = await runWave(waves, { first: 1, last: plan.firstWave });
 	if (!plan.adaptive || isHalted(invocation)) return { role, records: first };
 
-	const decision = decide(sizedOf(ids, first), { runs: plan.firstWave, maxRuns });
+	const decision = decide(sizedCasesOf(ids, first), { runs: plan.firstWave, maxRuns });
 	if (decision.kind === 'stop') {
 		const stop = { runs: plan.firstWave, reason: decision.reason } satisfies WaveStop;
 		return { role, records: first, waves: stop };
@@ -349,16 +350,8 @@ async function runWaves(waves: Waves, role: Role) {
 	const records = [...first, ...second];
 	if (isHalted(invocation)) return { role, records };
 
-	const reason = reasonOf(sizedOf(ids, records), { runs: decision.runs, maxRuns });
+	const reason = reasonOf(sizedCasesOf(ids, records), { runs: decision.runs, maxRuns });
 	return { role, records, waves: { runs: decision.runs, reason } satisfies WaveStop };
-}
-
-/** The counted cases of a role, from the runs that a stop did not interrupt. */
-function sizedOf(ids: readonly string[], records: readonly RunRecord[]) {
-	return sizedCasesOf(
-		ids,
-		records.filter(run => run.status !== 'interrupted'),
-	);
 }
 
 /** Read after each wave, since a stop can arrive while the sessions of a wave run. */

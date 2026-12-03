@@ -1,10 +1,9 @@
 import { mkdir, symlink } from 'node:fs/promises';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 import type { PluginRoot } from '#run/history/index.ts';
 import { settleAll } from '#run/settle.ts';
 
-import { ancestorsOf } from './ancestors.ts';
 import type { PluginFiles } from './list/index.ts';
 
 /** A plugin at its root, with what it consists of there. */
@@ -28,7 +27,8 @@ export async function layOutPlugin(
 	place: (placement: Placement) => Promise<void>,
 ) {
 	await settleAll(
-		directoriesOf({ files, packages }).map(
+		Array.from(
+			directoriesOf({ files, packages }),
 			async path => await mkdir(join(target, path), { recursive: true }),
 		),
 	);
@@ -45,5 +45,19 @@ export async function layOutPlugin(
 
 /** The root of the plugin as `.`, and each directory below it that holds a file or a link. */
 export function directoriesOf({ files, packages }: PluginFiles) {
-	return [...new Set([...files, ...packages].flatMap(path => ancestorsOf(path, '.')))];
+	const directories = new Set(['.']);
+	for (const path of files) addParents(directories, path);
+	for (const path of packages) addParents(directories, path);
+	return directories;
+}
+
+/** Every parent of a known directory is known, so the walk ends at the first one. */
+function addParents(directories: Set<string>, path: string) {
+	for (
+		let directory = dirname(path);
+		!directories.has(directory);
+		directory = dirname(directory)
+	) {
+		directories.add(directory);
+	}
 }

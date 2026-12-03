@@ -38,6 +38,11 @@ export interface SizedRun {
 	readonly score: number;
 }
 
+/** A run that a stop interrupted has no score. */
+interface InterruptedRun {
+	readonly status: 'interrupted';
+}
+
 /** Run another wave up to `runs` per case. */
 export interface Wave {
 	readonly kind: 'wave';
@@ -70,19 +75,18 @@ interface Spread {
 }
 
 /** The cases among `ids` with a completed run in each condition, the same cases that a verdict counts. */
-export function sizedCasesOf(ids: readonly string[], runs: readonly SizedRun[]) {
-	return ids.flatMap(id => {
-		const completed = runs.filter(run => run.case === id && run.status === 'completed');
-		const baseline = scoresIn(completed, 'baseline');
-		const plugin = scoresIn(completed, 'plugin');
-		return baseline.length === 0 || plugin.length === 0
-			? []
-			: [{ baseline, plugin } satisfies SizedCase];
-	});
-}
+export function sizedCasesOf(ids: Iterable<string>, runs: Iterable<SizedRun | InterruptedRun>) {
+	const scores = new Map<string, Record<Condition, number[]>>();
+	for (const id of ids) scores.set(id, { baseline: [], plugin: [] });
+	for (const run of runs) {
+		if (run.status === 'completed') scores.get(run.case)?.[run.condition].push(run.score);
+	}
 
-function scoresIn(runs: readonly SizedRun[], condition: Condition) {
-	return runs.flatMap(run => (run.condition === condition ? [run.score] : []));
+	const cases: SizedCase[] = [];
+	for (const sized of scores.values()) {
+		if (sized.baseline.length > 0 && sized.plugin.length > 0) cases.push(sized);
+	}
+	return cases;
 }
 
 /**
@@ -143,14 +147,8 @@ function spreadOf(cases: readonly SizedCase[]) {
 	const observed = variance(differences);
 	if (typeof observed === 'undefined') return;
 
-	const pluginRun = perRunOf(
-		cases.map(({ plugin: scores }) => scores),
-		plugin,
-	);
-	const baselineRun = perRunOf(
-		cases.map(({ baseline: scores }) => scores),
-		baseline,
-	);
+	const pluginRun = perRunOf(cases, 'plugin', plugin);
+	const baselineRun = perRunOf(cases, 'baseline', baseline);
 	// The noise that the runs of each case add to its difference, at the runs that it completed.
 	const noise = fsum(
 		cases,
@@ -177,13 +175,10 @@ export function tallyOf(scores: readonly number[]) {
  * The variance of one run score in one condition: the mean sample variance of the cases with two
  * runs or more. Without such a case, the bound μ(1 − μ) of a score in [0, 1] with the pooled mean μ.
  */
-function perRunOf(scores: readonly (readonly number[])[], { successes, runs }: Pooled) {
-	const spreads = scores.flatMap(each => {
-		const spread = variance(each);
-		return typeof spread === 'undefined' ? [] : [spread];
-	});
+function perRunOf(cases: Iterable<SizedCase>, condition: Condition, { successes, runs }: Pooled) {
 	const rate = successes / runs;
-	return mean(spreads) ?? rate * (1 - rate);
+	// The mean leaves out a case with one run, whose variance is undefined.
+	return mean(cases, sized => variance(sized[condition])) ?? rate * (1 - rate);
 }
 
 /** The interval at `runs` per case, with the rate of each condition and the spread held. */

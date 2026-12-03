@@ -4,7 +4,6 @@ import { basename, dirname, join, parse, relative } from 'node:path';
 
 import { posixBelow, toPosix } from '#posix.ts';
 import { ifExists } from '#run/files.ts';
-import { ancestorsOf } from '#run/plugin/ancestors.ts';
 
 import { patternsOf, rulesFor, type IgnoreRules } from './rules.ts';
 
@@ -54,6 +53,16 @@ export async function listPluginFiles(source: string, { root: project, reserved 
 		files: file.map(({ path }) => toPosix(relative(plugin, path))),
 		packages: packages.map(({ path }) => toPosix(relative(plugin, path))),
 	} satisfies PluginFiles;
+}
+
+/** The directories from `top` down to the parent of `path`. */
+function ancestorsOf(path: string, top: string) {
+	const ancestors: string[] = [];
+	for (let directory = path; directory !== top;) {
+		directory = dirname(directory);
+		ancestors.push(directory);
+	}
+	return ancestors.reverse();
 }
 
 /** The closest directory at or above `directory` that has a `.git`; a worktree has a file there. */

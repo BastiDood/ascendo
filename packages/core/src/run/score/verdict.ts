@@ -114,8 +114,8 @@ export function unionInterval(counted: readonly CountedCase[]) {
 	const differences = counted.map(
 		({ subject, reference }) => rateOf(subject) - rateOf(reference),
 	);
-	const subject = pooledOf(counted.map(({ subject: tally }) => tally));
-	const reference = pooledOf(counted.map(({ reference: tally }) => tally));
+	const subject = pooledOf(counted, ({ subject: tally }) => tally);
+	const reference = pooledOf(counted, ({ reference: tally }) => tally);
 	return {
 		differences,
 		estimate: fsum(differences) / differences.length,

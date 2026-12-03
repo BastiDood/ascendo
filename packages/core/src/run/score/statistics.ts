@@ -1,5 +1,5 @@
 import quantile from '@stdlib/stats-base-dists-t-quantile';
-import { fsum, mean, variance } from 'd3-array';
+import { Adder, mean, variance } from 'd3-array';
 
 /** The confidence of every interval of the report. */
 export const CONFIDENCE = 0.95;
@@ -31,12 +31,16 @@ export interface Tally {
 	readonly total: number;
 }
 
-/** The scores of the completed runs of several cases, as fractional passes. */
-export function pooledOf(tallies: readonly Tally[]) {
-	return {
-		successes: fsum(tallies, ({ total }) => total),
-		runs: fsum(tallies, ({ runs }) => runs),
-	} satisfies Pooled;
+/** The scores of the completed runs of one side of several cases, as fractional passes. */
+export function pooledOf<Case>(cases: Iterable<Case>, sideOf: (entry: Case) => Tally) {
+	const successes = new Adder();
+	let runs = 0;
+	for (const entry of cases) {
+		const { total, runs: completed } = sideOf(entry);
+		successes.add(total);
+		runs += completed;
+	}
+	return { successes: successes.valueOf(), runs } satisfies Pooled;
 }
 
 /**

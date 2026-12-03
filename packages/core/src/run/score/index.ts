@@ -174,9 +174,10 @@ export interface CaseInput {
 }
 
 /** Summarizes the plugin condition of each case, with its triggers. */
-export function summarizeCases(cases: readonly CaseInput[], runs: readonly ScoredRun[]) {
+export function summarizeCases(cases: readonly CaseInput[], runs: Iterable<ScoredRun>) {
+	const byCase = runsByCase(runs, 'plugin');
 	return cases.map(({ id, role, triggers }) => {
-		const pluginRuns = runsOf(runs, id, 'plugin');
+		const pluginRuns = byCase.get(id) ?? [];
 		const plugin = summarizeRuns(pluginRuns);
 		const reading = readTriggers(pluginRuns, triggers);
 		return {
@@ -191,7 +192,8 @@ export function summarizeCases(cases: readonly CaseInput[], runs: readonly Score
 
 function readTriggers(runs: readonly ScoredRun[], expected: readonly Trigger[]) {
 	const counts = new Map<string, TriggerCount>();
-	for (const { triggers } of runs.filter(({ status }) => isCompleted(status))) {
+	for (const { status, triggers } of runs) {
+		if (!isCompleted(status)) continue;
 		for (const { plugin, name } of triggers) {
 			const key = triggerName({ plugin, name });
 			const counted = counts.get(key);
@@ -220,9 +222,10 @@ function missed(expected: TriggerReading['expected'], completed: number) {
 }
 
 /** Adds the baseline condition to each case, with the difference of the means and the `SATURATED` flag. */
-export function compareCases(cases: readonly CaseSummary[], runs: readonly ScoredRun[]) {
+export function compareCases(cases: readonly CaseSummary[], runs: Iterable<ScoredRun>) {
+	const byCase = runsByCase(runs, 'baseline');
 	return cases.map(({ id, role, plugin, triggers, flags }) => {
-		const baseline = summarizeRuns(runsOf(runs, id, 'baseline'));
+		const baseline = summarizeRuns(byCase.get(id) ?? []);
 		const compared: Writable<ComparedCaseSummary> = {
 			id,
 			role,
@@ -239,14 +242,19 @@ export function compareCases(cases: readonly CaseSummary[], runs: readonly Score
 
 /** Summarizes the completed runs of one condition of one case; `finished` counts the errored runs too. */
 function summarizeRuns(finished: readonly ScoredRun[]) {
-	const completed = finished.filter(({ status }) => isCompleted(status));
-	const graders = Map.groupBy(
-		completed.flatMap(({ graders }) => graders),
-		({ id }) => id,
-	);
+	const scores: number[] = [];
+	const graderScores = new Map<string, number[]>();
+	for (const { status, score, graders } of finished) {
+		if (!isCompleted(status)) continue;
+
+		scores.push(score);
+		for (const { id, score: own } of graders) {
+			graderScores.getOrInsertComputed(id, () => []).push(own);
+		}
+	}
 
 	const summary: Writable<ConditionSummary> = {
-		...summarize(completed.map(({ score }) => score)),
+		...summarize(scores),
 		finished: finished.length,
 	};
 	if (summary.runs > 0) {
@@ -254,13 +262,7 @@ function summarizeRuns(finished: readonly ScoredRun[]) {
 	}
 	return {
 		summary,
-		graders: graders
-			.entries()
-			.map(([grader, outcomes]) => {
-				const graderScores = outcomes.map(({ score }) => score);
-				return { id: grader, summary: summarize(graderScores) };
-			})
-			.toArray(),
+		graders: Array.from(graderScores, ([id, own]) => ({ id, summary: summarize(own) })),
 	} satisfies ConditionResult;
 }
 
@@ -289,8 +291,13 @@ export function summarize(scores: readonly number[]) {
 	return summary;
 }
 
-function runsOf(runs: readonly ScoredRun[], id: string, condition: Condition) {
-	return runs.filter(run => run.case === id && run.condition === condition);
+/** The runs of `condition` by case, so that no case reads the runs of the others. */
+function runsByCase(runs: Iterable<ScoredRun>, condition: Condition) {
+	const byCase = new Map<string, ScoredRun[]>();
+	for (const run of runs) {
+		if (run.condition === condition) byCase.getOrInsertComputed(run.case, () => []).push(run);
+	}
+	return byCase;
 }
 
 /** Only a target needs room to gain; a canary is meant to pass without the plugin. */

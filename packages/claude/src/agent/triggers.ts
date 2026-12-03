@@ -22,41 +22,48 @@ export function invokedOf({ messages, expansions }: ObservedSession) {
  * A `Skill` or an `Agent` tool use names its skill or agent as `<plugin>:<name>` or as a bare name.
  * A slash command runs its skill without a `Skill` tool use, and only a plugin command names a plugin.
  */
-export function collectInvoked(tools: readonly InvokedTool[], expansions: readonly Expansion[]) {
-	const fromTools = tools.flatMap(({ name, input }) => invokedByTool(name, input));
-	const fromExpansions = expansions.map(({ command_name: command, command_source: source }) =>
-		source === 'plugin'
-			? partsOf('skill', command)
-			: ({ kind: 'skill', name: command } satisfies Invoked),
-	);
-	return [...fromTools, ...fromExpansions];
+export function collectInvoked(tools: Iterable<InvokedTool>, expansions: Iterable<Expansion>) {
+	const invoked: Invoked[] = [];
+	for (const { name, input } of tools) {
+		const found = invokedByTool(name, input);
+		if (typeof found !== 'undefined') invoked.push(found);
+	}
+	for (const { command_name: command, command_source: source } of expansions) {
+		invoked.push(
+			source === 'plugin' ? partsOf('skill', command) : { kind: 'skill', name: command },
+		);
+	}
+	return invoked;
 }
 
 /** Subagents can invoke skills too, so the tool uses of every thread count. */
-function invokedTools(messages: readonly SDKMessage[]) {
-	return messages.flatMap(message =>
-		message.type === 'assistant'
-			? message.message.content.flatMap(block =>
-					block.type === 'tool_use' ? [{ name: block.name, input: block.input }] : [],
-				)
-			: [],
-	);
+function invokedTools(messages: Iterable<SDKMessage>) {
+	const tools: InvokedTool[] = [];
+	for (const message of messages) {
+		if (message.type !== 'assistant') continue;
+		for (const block of message.message.content) {
+			if (block.type === 'tool_use') tools.push(block);
+		}
+	}
+	return tools;
 }
 
 function invokedByTool(tool: string, input: unknown) {
-	if (typeof input !== 'object' || input === null) return [];
+	if (typeof input !== 'object' || input === null) return;
 
 	switch (tool) {
 		case 'Skill':
-			return 'skill' in input && typeof input.skill === 'string'
-				? [partsOf('skill', input.skill)]
-				: [];
+			if ('skill' in input && typeof input.skill === 'string') {
+				return partsOf('skill', input.skill);
+			}
+			break;
 		case 'Agent':
-			return 'subagent_type' in input && typeof input.subagent_type === 'string'
-				? [partsOf('agent', input.subagent_type)]
-				: [];
+			if ('subagent_type' in input && typeof input.subagent_type === 'string') {
+				return partsOf('agent', input.subagent_type);
+			}
+			break;
 		default:
-			return [];
+			break;
 	}
 }
 

@@ -32,7 +32,7 @@ async function copyPlugin(source: LoadedPlugin, root: string) {
 	await layOutPlugin(source, root, copyReadOnly);
 
 	await settleAll(
-		directoriesOf(source).map(async path => {
+		Array.from(directoriesOf(source), async path => {
 			await chmod(join(root, path), 0o555);
 		}),
 	);
