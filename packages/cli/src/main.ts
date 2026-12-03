@@ -89,7 +89,9 @@ asc.command('clean')
 	)
 	.action(async () => {
 		const root = cwd();
-		for (const directory of [...(await clean(root)), await cleanHtmlReports(root)]) {
+		const directories = await clean(root);
+		directories.push(await cleanHtmlReports(root));
+		for (const directory of directories) {
 			stdout.write(`Deleted ${directory}.\n`);
 		}
 	});
