@@ -3,6 +3,7 @@ import type { Case, Turn } from '#run/discover/index.ts';
 import { resolveJudge } from '#run/grade/index.ts';
 import type { Invocation } from '#run/invocation.ts';
 import { ownOverrides } from '#run/launch.ts';
+import { startCopyOf } from '#run/starts.ts';
 
 /**
  * What a case asks and how it is graded, without the plugin, the harness, and the run settings, so
@@ -10,19 +11,15 @@ import { ownOverrides } from '#run/launch.ts';
  * changes with them, because it grades differently.
  */
 export async function caseDefinition(invocation: Invocation, evalCase: Case) {
-	const { settings, servers, graderDigests, startDigests } = invocation;
-	const [start, graders] = await Promise.all([
-		startDefinition(startDigests, evalCase, settings.run.harness),
-		graderDigests.get(evalCase),
-	]);
+	const { settings, servers, graderDigests, starts } = invocation;
 
 	return digestValue({
 		prompt: evalCase.prompt,
 		overrides: ownOverrides(evalCase.overrides, settings.run.harness),
 		plugins: evalCase.plugins,
-		start,
+		start: startDefinition(starts, evalCase, settings.run.harness),
 		servers,
-		graders,
+		graders: await graderDigests.get(evalCase),
 		judges: evalCase.judges.map(judge => {
 			const { overrides, votes } = resolveJudge(settings.judge.harness, judge);
 			return { id: judge.id, harness: settings.judge, overrides, votes };
@@ -31,17 +28,15 @@ export async function caseDefinition(invocation: Invocation, evalCase: Case) {
 }
 
 /** A continued case starts from its conversation and the turns before it, not from their recordings. */
-async function startDefinition(
-	startDigests: Invocation['startDigests'],
-	{ directory, continues }: Case,
-	harness: string,
-) {
-	if (typeof continues === 'undefined') return await startDigests.get(directory);
+function startDefinition(starts: Invocation['starts'], evalCase: Case, harness: string) {
+	const { continues } = evalCase;
+	const { digest } = startCopyOf(starts, continues?.conversation ?? evalCase);
+	if (typeof continues === 'undefined') return digest;
 
 	const { conversation } = continues;
 	return digestValue({
 		conversation: conversation.id,
-		start: await startDigests.get(conversation.directory),
+		start: digest,
 		turns: turnsUpTo(continues).map(({ id, prompt, overrides }) => ({
 			id,
 			prompt,

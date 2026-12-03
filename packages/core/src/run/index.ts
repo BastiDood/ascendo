@@ -36,6 +36,8 @@ import { Scheduler } from './schedule.ts';
 import { decide, reasonOf, sizedCasesOf } from './score/index.ts';
 import { selectCases } from './select.ts';
 import { harnessesOf, judgeOf, resolveSettings } from './settings.ts';
+import { settledValue } from './settle.ts';
+import { copyStarts } from './starts.ts';
 import { RateLimitedError, stopOf, type RateLimit } from './stop.ts';
 import { Store } from './store.ts';
 import { TemporaryDirectory } from './temporary.ts';
@@ -86,7 +88,7 @@ interface SharedRun extends Pick<
 	| 'database'
 	| 'templates'
 	| 'listings'
-	| 'startDigests'
+	| 'starts'
 	| 'graderDigests'
 > {
 	readonly mode: Mode;
@@ -132,8 +134,13 @@ export async function runSuite({
 
 	await using temporary = await TemporaryDirectory.create('ascendo-');
 	const { path: directory } = temporary;
-	// No harness ID has a plus sign, so that no directory of a harness has this name.
-	const plugins = await copyPlugins(sources, join(directory, '+plugins'));
+	// No harness ID has a plus sign, so that no directory of a harness has one of these names.
+	const [copying, starting] = await Promise.allSettled([
+		copyPlugins(sources, join(directory, '+plugins')),
+		copyStarts(modules, cases, join(directory, '+workspaces')),
+	]);
+	const plugins = settledValue(copying);
+	const starts = settledValue(starting);
 
 	const shared: SharedRun = {
 		root,
@@ -155,9 +162,7 @@ export async function runSuite({
 		database: config.database,
 		templates: new Memo(async server => await createTemplate(server, config.database)),
 		listings: new Memo(({ tools }) => listTools(tools)),
-		startDigests: new Memo(
-			async start => await digestWithImports(modules, start, ['+world.ts', '+workspace']),
-		),
+		starts,
 		graderDigests: new Memo(
 			async ({ directory: own }) => await digestWithImports(modules, own, ['+graders']),
 		),
@@ -206,7 +211,7 @@ async function openLane(
 		database,
 		templates,
 		listings,
-		startDigests,
+		starts,
 		graderDigests,
 	}: SharedRun,
 	harness: Harness,
@@ -244,7 +249,7 @@ async function openLane(
 		versions: { run, judge },
 		templates,
 		listings,
-		startDigests,
+		starts,
 		graderDigests,
 		recordings: new Memo(async job => await recordTurn(invocation, job)),
 	};

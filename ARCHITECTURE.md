@@ -720,7 +720,7 @@ When the plugin is unchanged, `lite` reuses attempt 1 of the pinned runs from th
 2. For each server, when a run first needs it, create a template database once: get the DDL of `+schema.ts` from the database adapter (`DRIZZLE` uses `drizzle-kit/payload/sqlite`), execute it, execute `+schema.sql`, and serialize the database.
 3. Plan the jobs from the conditions and the runs of the mode: one recording in each condition for each turn that a case needs and one attempt for each run of each case. See [Scheduling](#scheduling).
 4. For each attempt, compute its keys and reuse what the store holds. See [Cache](#cache).
-5. For each attempt that runs a session: wait for the home of its session key, empty it, copy the start workspace into `workspace/` of the home, and record the content hash of each file. Either deserialize a copy of each template and insert the rows of the world or deserialize the databases of the recording of the turn.
+5. For each attempt that runs a session: wait for the home of its session key, empty it, copy the start workspace (see [Cache](#cache)) into `workspace/` of the home, and record the content hash of each file. Either deserialize a copy of each template and insert the rows of the world or deserialize the databases of the recording of the turn.
 6. Create one tool server for each server.
    - Each tool server answers `tools/list` with the MCP metadata of each tool and the JSON Schema of `input` and `output`. It also records every call.
    - The harness exposes each tool server itself: `claude()` registers an in-process MCP server under the server ID. The tool names are thus `mcp__<server>__<tool>`.
@@ -802,7 +802,7 @@ The harness owns the isolation of its sessions. `claude()` isolates them as foll
     - `CLAUDE_CODE_DISABLE_REFUSAL_FALLBACK=1`: a refusal does not switch the session to a fallback model. Every score thus comes from the configured model.
     - `CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1`: no small-model request names the session. This saves its cost in every run.
 - Each invocation has one temporary directory, `ascendo-XXXXXX` in the temp directory of the OS. It is the only directory that `mkdtemp` creates.
-  - The temporary directory holds the plugin copies in `+plugins/` and one directory for the harness, named by its `id`. No ID has a plus sign. That directory holds the home of every session in `agents/` and `judges/`.
+  - The temporary directory holds the plugin copies in `+plugins/`, the workspace copies in `+workspaces/`, and one directory for the harness, named by its `id`. No ID has a plus sign. That directory holds the home of every session in `agents/` and `judges/`.
   - Each session has a home of its own. A session therefore never reads the configuration, the memory, or the sessions of the user or of another session.
   - Core creates the home and the working directory below it. Core passes both to the harness.
   - `claude()` keeps its state in `.claude/` of the home. This matches the machine of a user.
@@ -869,6 +869,9 @@ A later invocation reuses either when its key matches.
   - A run is stale when one of these versions is not the current one. An older or a newer version both count.
   - A plugin edit after an upgrade reruns only the plugin condition. The verdict then compares it with a stale baseline condition.
   - Staleness stops no run and changes no exit code. The reports and the reporters warn about it until every stale run ran again, such as with `--force`.
+- Core copies each `+workspace/` that a selected case starts from once for the invocation, before any session, to `+workspaces/<index>/` in the directory of the invocation. The key covers the files of that copy. An edit during an invocation thus changes neither a session nor a key.
+  - A link is copied as what it points at. No session thus reaches a file that its key does not cover.
+  - The copy keeps the permissions, so that a session can write to its own copy of it.
 - The grade key covers the session key and `+graders/`. It keys the outcomes of the `.ts` graders. Editing a grader regrades the stored session without running it again.
 - The judgement key of each judge covers the session key, the judge ID, the system prompt of judges, its rubric, the judge harness and its settings, the overrides that the judge gives it, and its votes. It keys the votes of that judge.
   - Editing one rubric or the judge settings votes only the judges that it changes again.

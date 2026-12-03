@@ -8,7 +8,7 @@ import { digestEntries, hashFile } from './hash.ts';
 import type { ModuleGraph } from './modules.ts';
 
 export { digestValue } from './hash.ts';
-export { ImportRecorder } from './modules.ts';
+export { ImportRecorder, type ModuleGraph } from './modules.ts';
 
 /** `digestPaths` that also covers the modules that the modules at `paths` import from elsewhere. */
 export async function digestWithImports(

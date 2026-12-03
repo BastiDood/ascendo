@@ -1,4 +1,4 @@
-import type { JsonObject, Writable } from 'type-fest';
+import type { JsonObject } from 'type-fest';
 
 import {
 	prepareHome,
@@ -19,12 +19,11 @@ import type { TurnJob } from './plan/index.ts';
 import type { PluginCopy } from './plugin/index.ts';
 import type { SessionKind } from './session.ts';
 import { readDatabase } from './snapshot.ts';
+import { startCopyOf, type StartCopy, type StartOrigin } from './starts.ts';
 
-export interface WorldStart {
+export interface WorldStart extends StartCopy {
 	readonly kind: 'world';
 	readonly world: readonly ServerStart<Server>[];
-	readonly workspace?: string;
-	readonly digest: string;
 }
 
 /** The world of the conversation still supplies the faults; the databases come from the recording. */
@@ -37,36 +36,22 @@ export interface RecordingStart {
 
 export type Start = WorldStart | RecordingStart;
 
-/** A case or a conversation, whose world and workspace start a job that continues no turn. */
-export interface StartOrigin {
-	readonly directory: string;
-	readonly world: readonly ServerStart<Server>[];
-	readonly workspace?: string;
-}
-
 export async function startOf(
-	{ startDigests, recordings }: Invocation,
+	{ starts, recordings }: Invocation,
 	origin: StartOrigin,
 	previous?: TurnJob<Turn>,
 ) {
-	if (typeof previous !== 'undefined') {
-		const recording = await recordings.get(previous);
-		return {
-			kind: 'recording',
-			recording,
-			world: previous.turn.conversation.world,
-			digest: recording.digest,
-		} satisfies Start;
+	if (typeof previous === 'undefined') {
+		const copy = startCopyOf(starts, origin);
+		return { kind: 'world', world: origin.world, ...copy } satisfies Start;
 	}
-	const { directory, world, workspace } = origin;
-	const start: Writable<WorldStart> = {
-		kind: 'world',
-		world,
-		digest: await startDigests.get(directory),
-	};
-	if (typeof workspace !== 'undefined') start.workspace = workspace;
-
-	return start;
+	const recording = await recordings.get(previous);
+	return {
+		kind: 'recording',
+		recording,
+		world: previous.turn.conversation.world,
+		digest: recording.digest,
+	} satisfies Start;
 }
 
 /** Everything that changes what a session does, so that a cached session is reused only for the same inputs. */

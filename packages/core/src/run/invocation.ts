@@ -10,6 +10,7 @@ import type { PluginCopy } from './plugin/index.ts';
 import type { Slots } from './schedule.ts';
 import type { Settings } from './settings.ts';
 import type { HarnessVersions } from './stale.ts';
+import type { StartCopy, StartOrigin } from './starts.ts';
 import type { Store } from './store.ts';
 
 export interface Invocation {
@@ -38,8 +39,8 @@ export interface Invocation {
 	readonly templates: Memo<Server, Promise<Uint8Array>>;
 	/** `tools/list` of the fake server, which converts every schema to JSON Schema. */
 	readonly listings: Memo<Server, ToolListing>;
-	/** `+world.ts` and `+workspace/`, by the directory of the case or the conversation. */
-	readonly startDigests: Memo<string, Promise<string>>;
+	/** The copy of the start of each selected case, or of the conversation that the case continues. */
+	readonly starts: ReadonlyMap<StartOrigin, StartCopy>;
 	readonly graderDigests: Memo<Case, Promise<string>>;
 	/** Several cases can continue one turn, which still records once per condition. */
 	readonly recordings: Memo<TurnJob<Turn>, Promise<Recording>>;
