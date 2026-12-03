@@ -11,7 +11,7 @@ import {
 } from '#session/index.ts';
 
 import { invokedOf } from './invoked.ts';
-import { installPlugins } from './plugins.ts';
+import { installPlugins } from './plugins/index.ts';
 import { readRecording, restoreRecording } from './recording.ts';
 import { ServedTools } from './servers.ts';
 import { normalizeItems } from './transcript.ts';

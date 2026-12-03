@@ -1,5 +1,5 @@
-import { readFile } from 'node:fs/promises';
-import { basename, join, relative, resolve } from 'node:path';
+import { readFile, stat } from 'node:fs/promises';
+import { basename, dirname, join, relative, resolve } from 'node:path';
 
 import { z } from 'zod';
 
@@ -16,25 +16,22 @@ import {
 	ClaudeMcpFile,
 	manifestServersOf,
 } from './declarations.ts';
-import type { LoadedPlugin } from './layout.ts';
+import type { LoadedPlugin, LoadedSource } from './layout.ts';
 import { listPluginFiles, type Project } from './list/index.ts';
+import { directoryOfEntry, Marketplace, PluginSourceError, type Listing } from './marketplace.ts';
 
-export { copyPlugins, type PluginCopy } from './copy.ts';
-export { UnsupportedMcpError } from './declarations.ts';
+export { copyPlugins, type PluginCopy } from './copy/index.ts';
+export { AgentSchema, UnsupportedMcpError } from './declarations.ts';
 export { layOutPlugin, type LoadedPlugin } from './layout.ts';
+export { PluginSourceError } from './marketplace.ts';
 
-/** A plugin with a Claude manifest, a Codex manifest, an Agent Plugins manifest, or several of them. */
+const MARKETPLACE_FILE = '.claude-plugin/marketplace.json';
+
+/** A plugin with a marketplace entry, a Claude manifest, a Codex manifest, an Agent Plugins manifest, or several of them. */
 export interface Plugin extends LoadedPlugin {
 	/** The MCP servers that the plugin declares, which the suite fakes, sorted by name. */
 	readonly servers: readonly string[];
 }
-
-/** Only a plugin inside the checkout can run offline; a remote source would be fetched. */
-const Marketplace = z.looseObject({
-	plugins: z.array(
-		z.looseObject({ name: z.string(), source: z.union([z.string(), z.looseObject({})]) }),
-	),
-});
 
 export class PluginManifestError extends AscendoError {
 	override readonly name = 'PluginManifestError';
@@ -58,16 +55,6 @@ export class InvalidPluginFileError extends AscendoError {
 	}
 }
 
-export class PluginSourceError extends AscendoError {
-	override readonly name = 'PluginSourceError';
-	readonly plugin: string;
-
-	constructor(plugin: string, problem: string) {
-		super(`Plugin ${plugin} ${problem}`);
-		this.plugin = plugin;
-	}
-}
-
 /** Where the plugins are, and the project that tests them. */
 export interface PluginSource extends Project {
 	/** A directory with `.claude-plugin/marketplace.json`, or one plugin. */
@@ -79,43 +66,49 @@ export interface PluginSource extends Project {
  * one plugin, sorted by name.
  */
 export async function loadPlugins({ source, ...project }: PluginSource) {
-	const marketplace = await readOptional(
-		join(source, '.claude-plugin', 'marketplace.json'),
-		Marketplace,
-	);
-	if (typeof marketplace === 'undefined') return [await loadPlugin(resolve(source), project)];
+	const root = resolve(source);
+	const marketplace = await readOptional(join(root, MARKETPLACE_FILE), Marketplace);
+	if (typeof marketplace === 'undefined') {
+		const plugin = await loadPlugin(root, project);
+		return { root: dirname(root), files: [], plugins: [plugin] } satisfies LoadedSource;
+	}
 
-	const names = marketplace.plugins.map(({ name }) => name);
+	const { name: marketplaceName, plugins: entries } = marketplace;
+	const names = entries.map(({ name }) => name);
 	const repeated = names.find((name, index) => names.indexOf(name) !== index);
 	if (typeof repeated !== 'undefined') {
 		throw new PluginSourceError(repeated, 'is listed twice in the marketplace.');
 	}
 
 	const plugins = await Promise.all(
-		marketplace.plugins.map(async ({ name, source: entry }) => {
-			if (typeof entry !== 'string') {
-				throw new PluginSourceError(
-					name,
-					'has a remote source, which an offline run cannot fetch.',
-				);
+		entries.map(async entry => {
+			const directory = directoryOfEntry(root, marketplace, entry);
+			if (typeof (await ifExists(async () => await stat(directory))) === 'undefined') {
+				throw new PluginSourceError(entry.name, `is not at ${directory}.`);
 			}
-			const plugin = await loadPlugin(resolve(source, entry), project);
-			if (plugin.name !== name) {
-				throw new PluginSourceError(name, `is named ${plugin.name} in its manifest.`);
-			}
-			return plugin;
+			return await loadPlugin(directory, project, {
+				marketplace: marketplaceName,
+				root,
+				entry,
+			});
 		}),
 	);
-	return plugins.toSorted(({ name: a }, { name: b }) => compareCodeUnits(a, b));
+	return {
+		root,
+		files: [MARKETPLACE_FILE],
+		plugins: plugins.toSorted(({ name: a }, { name: b }) => compareCodeUnits(a, b)),
+	} satisfies LoadedSource;
 }
 
 /**
- * Each harness reads the manifest of its own format, so the plugin declares the servers of every
- * manifest that it has. Every manifest must give the plugin the same name. Without a Claude manifest,
- * Claude Code names the plugin by its directory, so the directory must have that name too.
+ * Each harness reads the manifest of its own format and the marketplace entry, so the plugin declares
+ * the servers of each one. Each one must give the plugin the same name. Without a Claude manifest and
+ * an entry, Claude Code names the plugin by its directory, so the directory must have that name.
  */
-async function loadPlugin(root: string, project: Project) {
-	const declarations = await declarationsOf(root);
+async function loadPlugin(root: string, project: Project, listing?: Listing) {
+	const manifests = await declarationsOf(root);
+	const declarations =
+		typeof listing === 'undefined' ? manifests : [entryDeclaration(listing), ...manifests];
 	const [first] = declarations;
 	if (typeof first === 'undefined') throw new PluginManifestError(root);
 
@@ -136,7 +129,7 @@ async function loadPlugin(root: string, project: Project) {
 
 	const listed = await listPluginFiles(root, project);
 	const loaded = { name: first.name, root, ...listed } satisfies LoadedPlugin;
-	const ignored = declarations.find(({ manifest }) => !isListed(loaded, manifest));
+	const ignored = manifests.find(({ manifest }) => !isListed(loaded, manifest));
 	if (typeof ignored !== 'undefined') {
 		throw new PluginSourceError(
 			first.name,
@@ -146,10 +139,11 @@ async function loadPlugin(root: string, project: Project) {
 	const servers = await Promise.all(
 		declarations.map(async declaration => await serversOf(loaded, declaration)),
 	);
-	return {
+	const plugin = {
 		...loaded,
 		servers: [...new Set(servers.flat())].sort(compareCodeUnits),
 	} satisfies Plugin;
+	return typeof listing === 'undefined' ? plugin : ({ ...plugin, listing } satisfies Plugin);
 }
 
 interface ManifestFile {
@@ -182,13 +176,24 @@ async function declarationsOf(root: string) {
 	return [agent, codex, claude].filter(declaration => typeof declaration !== 'undefined');
 }
 
+/** The entry that lists a plugin declares servers as a Claude manifest does. */
+function entryDeclaration({ root, entry }: Listing) {
+	const file = join(root, MARKETPLACE_FILE);
+	return serverDeclaration('claude', file, parseValue(file, entry, ClaudeManifest));
+}
+
 /** A Codex manifest declares its servers as a Claude manifest does. */
 async function manifestDeclaration(root: string, format: 'codex' | 'claude') {
-	const manifest = join(root, `.${format}-plugin`, 'plugin.json');
-	const parsed = await readOptional(manifest, ClaudeManifest);
-	if (typeof parsed === 'undefined') return;
+	const file = join(root, `.${format}-plugin`, 'plugin.json');
+	const manifest = await readOptional(file, ClaudeManifest);
+	if (typeof manifest !== 'undefined') return serverDeclaration(format, file, manifest);
+}
 
-	const { name, mcpServers } = parsed;
+function serverDeclaration(
+	format: 'codex' | 'claude',
+	manifest: string,
+	{ name, mcpServers }: z.infer<typeof ClaudeManifest>,
+) {
 	const { names, files } = manifestServersOf(name, mcpServers);
 	return { format, manifest, name, inline: names, named: files } satisfies ServerDeclaration;
 }

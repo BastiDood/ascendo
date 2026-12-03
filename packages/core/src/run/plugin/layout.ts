@@ -5,9 +5,22 @@ import type { PluginRoot } from '#run/history/index.ts';
 import { settleAll } from '#run/settle.ts';
 
 import type { PluginFiles } from './list/index.ts';
+import type { Listing } from './marketplace.ts';
 
 /** A plugin at its root, with what it consists of there. */
-export interface LoadedPlugin extends PluginRoot, PluginFiles {}
+export interface LoadedPlugin extends PluginRoot, PluginFiles {
+	/** Absent for a plugin that no marketplace lists. */
+	readonly listing?: Listing;
+}
+
+/** The plugins of one source. */
+export interface LoadedSource {
+	/** The directory of the marketplace, or the parent of the one plugin. */
+	readonly root: string;
+	/** The files that belong to no plugin but tell a harness where each one is, as POSIX paths below `root`. */
+	readonly files: readonly string[];
+	readonly plugins: readonly LoadedPlugin[];
+}
 
 /** Where a file of a plugin goes. */
 export interface Placement {
@@ -22,7 +35,7 @@ export interface Placement {
  * directory of packages is a link to the original.
  */
 export async function layOutPlugin(
-	{ root, files, packages }: LoadedPlugin,
+	{ root, files, packages }: Pick<LoadedPlugin, 'root' | 'files' | 'packages'>,
 	target: string,
 	place: (placement: Placement) => Promise<void>,
 ) {

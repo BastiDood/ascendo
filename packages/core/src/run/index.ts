@@ -140,25 +140,25 @@ export async function runSuite({
 	onRun,
 	onPinConflict,
 }: RunOptions) {
-	const sources = await loadPlugins({
+	const loaded = await loadPlugins({
 		source,
 		root,
 		reserved: [suite, artifactsDirectory(root)],
 	});
-	const { config, cases: discovered, modules } = await discoverWithImports(suite, sources);
+	const { config, cases: discovered, modules } = await discoverWithImports(suite, loaded.plugins);
 	const cases = selectCases(discovered, globs);
 
 	await using temporary = await TemporaryDirectory.create('ascendo-');
 	const { path: directory } = temporary;
 	// No harness ID has a plus sign, so that no directory of a harness has one of these names.
 	const [copying, starting] = await Promise.allSettled([
-		copyPlugins(sources, join(directory, '+plugins')),
+		copyPlugins(loaded, join(directory, '+plugins')),
 		copyStarts(modules, cases, join(directory, '+workspaces')),
 	]);
 	const plugins = settledValue(copying);
 	const starts = settledValue(starting);
 
-	const sourcesByName = new Map(sources.map(plugin => [plugin.name, plugin]));
+	const sourcesByName = new Map(loaded.plugins.map(plugin => [plugin.name, plugin]));
 	const shared: SharedRun = {
 		root,
 		mode,

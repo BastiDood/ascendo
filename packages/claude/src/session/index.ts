@@ -15,6 +15,7 @@ import {
 import {
 	redact,
 	type HarnessDescription,
+	type LoadedPlugin,
 	type RateLimit,
 	type Spell,
 	type Totals,
@@ -24,6 +25,7 @@ import type { JsonObject, Writable } from 'type-fest';
 import { credentialEnvironment, secretOf, type Credentials } from '#credentials.ts';
 import { Overrides, type ClaudeSettings } from '#settings.ts';
 
+import { checkLoaded, localPlugins, marketplaceSettings } from './plugins.ts';
 import { describeSession, rateLimitOf, reportedTotals } from './result.ts';
 
 type Isolation =
@@ -32,6 +34,7 @@ type Isolation =
 	| 'hooks'
 	| 'permissionMode'
 	| 'persistSession'
+	| 'plugins'
 	| 'settingSources'
 	| 'settings'
 	| 'strictMcpConfig';
@@ -39,12 +42,14 @@ type Isolation =
 /**
  * Switches of the harness that would otherwise vary a run by something other than the case: feature
  * flags fetched from the network can pick another system prompt variant, a refusal can switch the
- * session to a model that the settings do not name, and a small-model request names each session.
+ * session to a model that the settings do not name, a small-model request names each session, and a
+ * marketplace can install after the session starts.
  */
 const HARNESS_SWITCHES = {
 	CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
 	CLAUDE_CODE_DISABLE_REFUSAL_FALLBACK: '1',
 	CLAUDE_CODE_DISABLE_TERMINAL_TITLE: '1',
+	CLAUDE_CODE_SYNC_PLUGIN_INSTALL: '1',
 };
 
 /** The shell commands, the hooks, and the MCP servers of a session get no credential. */
@@ -75,6 +80,8 @@ export const PROJECT = 'session';
 export interface SessionOptions {
 	readonly prompt: string;
 	readonly options: Omit<Options, Isolation>;
+	/** The plugins that the session loads. */
+	readonly plugins: readonly LoadedPlugin[];
 	readonly permissionMode: PermissionMode;
 	readonly sandbox: Sandbox;
 	/** `HOME` and `USERPROFILE`, so that `~` in a session never reaches the profile of the user. */
@@ -95,6 +102,7 @@ export interface SessionOptions {
 export async function runSession({
 	prompt,
 	options,
+	plugins,
 	permissionMode,
 	sandbox: { credentials, onRateLimit },
 	home,
@@ -142,7 +150,12 @@ export async function runSession({
 				HOME: home,
 				USERPROFILE: home,
 			},
-			settings: { autoMemoryEnabled: false, disableBundledSkills: true },
+			plugins: localPlugins(plugins),
+			settings: {
+				...marketplaceSettings(plugins),
+				autoMemoryEnabled: false,
+				disableBundledSkills: true,
+			},
 			settingSources: [],
 			persistSession: persist,
 			strictMcpConfig: true,
@@ -159,7 +172,10 @@ export async function runSession({
 		for await (const message of session) {
 			messages.push(message);
 			await log(message);
-			if (message.type === 'system' && message.subtype === 'init') init = message;
+			if (message.type === 'system' && message.subtype === 'init') {
+				checkLoaded(plugins, message);
+				init = message;
+			}
 			if (message.type === 'result') {
 				result = message;
 				onTotals(reportedTotals(message));

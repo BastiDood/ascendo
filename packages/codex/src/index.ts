@@ -62,5 +62,6 @@ async function version() {
 }
 
 export { MissingCredentialsError } from './credentials.ts';
+export { PluginLoadError } from './agent/plugins/entry.ts';
 export { MissingRolloutError } from './agent/recording.ts';
 export type { CodexSettings } from './settings.ts';

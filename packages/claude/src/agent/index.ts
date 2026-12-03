@@ -31,14 +31,6 @@ export async function runAgent(
 		mcpServers: exposed.configs,
 		systemPrompt: { type: 'preset', preset: 'claude_code' },
 	};
-	// The fakes of the suite replace the MCP servers that the plugins declare.
-	if (plugins.length > 0) {
-		options.plugins = plugins.map(({ root }) => ({
-			type: 'local',
-			path: root,
-			skipMcpDiscovery: true,
-		}));
-	}
 	// Forked, so that the recorded session stays the same.
 	if (typeof continues !== 'undefined') {
 		options.resume = await restoreRecording(continues, {
@@ -53,6 +45,7 @@ export async function runAgent(
 	const session = await runSession({
 		prompt,
 		options,
+		plugins,
 		permissionMode: 'auto',
 		sandbox,
 		home,

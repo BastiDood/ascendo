@@ -26,6 +26,7 @@ export async function runJudge(
 				schema: output['~standard'].jsonSchema.output({ target: 'draft-07' }),
 			},
 		},
+		plugins: [],
 		permissionMode: 'dontAsk',
 		sandbox,
 		home,

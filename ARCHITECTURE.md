@@ -184,8 +184,12 @@ The reports of two harnesses are not compared with each other. The harnesses det
 The `plugins` of the marketplace list each plugin by `name` and by a local `source` path. The entries follow these rules:
 
 - An offline run cannot fetch a remote source. A marketplace entry with a remote source is therefore rejected.
-- The name of each entry must match the manifest of its plugin.
+- A source path is `.` or starts with `./`. With `metadata.pluginRoot`, any other path is below that directory. Without it, no harness loads such a path, so it is rejected.
+- A plugin is at the marketplace or below it.
+- The name of each entry must match the manifests of its plugin.
 - No name may appear twice.
+
+An entry can also declare components of its plugin, such as `skills` and `hooks`. Core does not read them. Each harness combines them with the plugin as it does outside Ascendo.
 
 Ascendo supports three plugin formats:
 
@@ -197,11 +201,11 @@ Ascendo supports three plugin formats:
 
 A root `plugin.json` is an Agent Plugins manifest only when its `$schema` starts with `https://agent-plugins.org/schemas/`. Codex reads it by the same rule. Any other root `plugin.json` is no manifest.
 
-A directory with none of these manifests is no plugin. A plugin can have several manifests. Each harness reads the manifest of its own format. Discovery therefore reads every manifest that exists, in the order of the table, which is the order of Codex:
+A directory with none of these manifests is a plugin only when a marketplace lists it. A plugin can have several manifests. Each harness reads the manifest of its own format. Discovery therefore reads every manifest that exists, in the order of the table, which is the order of Codex:
 
 - Every manifest must give the plugin the same name. A manifest that names another plugin is an `InvalidPluginFileError`.
-- The plugin declares the servers of every manifest. Each of them needs a fake.
-- Claude Code needs no manifest. Without `.claude-plugin/plugin.json`, it names the plugin by its directory. A plugin without a Claude manifest must therefore be in a directory with its name. Any other directory is a `PluginSourceError`.
+- The plugin declares the servers of every manifest and of its marketplace entry, whose `mcpServers` is that of a Claude manifest. Each of them needs a fake.
+- Claude Code needs no manifest. Without `.claude-plugin/plugin.json` and without a marketplace, it names the plugin by its directory. Such a plugin must therefore be in a directory with its name. Any other directory is a `PluginSourceError`.
 
 Only the bundle names its servers. A manifest that points `mcpServers` at an MCPB bundle or a URL is therefore rejected. A configuration file that the manifest names must exist.
 
@@ -222,7 +226,9 @@ The list differs from that of Git in these ways:
 
 A manifest that a rule ignores is a `PluginSourceError`. An ignored MCP file is no part of the plugin, so it declares no server. A manifest that names one is an `InvalidPluginFileError`.
 
-Core copies the listed files of each plugin once for the invocation, before any session, to `+plugins/<index>/<directory>/` in the directory of the invocation. Every session of every harness loads that copy. The session key covers the digest of the copy. An edit of a plugin during an invocation thus changes neither.
+Core copies the plugin source once for the invocation, before any session, to `+plugins/` in the directory of the invocation. The copy has the structure of the source: `.claude-plugin/marketplace.json` as it is, and the listed files of each plugin at the path of its entry. One plugin without a marketplace is at `+plugins/<directory>/`. Every session of every harness loads that copy. The session key covers the digest of the copied files of each plugin and its marketplace entry. An edit of a plugin during an invocation thus changes neither.
+
+- Sources can overlap, such as `./` and `./plugins/a`. Each file is copied once. It counts for every plugin that contains it.
 
 - The copy is read-only. A session that writes to a file of its plugin fails. A plugin keeps its state in `CLAUDE_PLUGIN_DATA`, as Claude Code documents.
   - Each file has no write permission. Its execute permission stays. The digest does not cover that permission, so a change of it alone needs `--force`.
@@ -231,22 +237,29 @@ Core copies the listed files of each plugin once for the invocation, before any 
 - A deletion that a directory without write permission refuses restores the permissions of the tree and runs again. This covers the copy, the homes, and what they leave in the store.
 - `copyFile` clones each file where the volume supports it. A hard link to the source would pass on an edit in place.
 - An ignored `node_modules/` is linked into the copy, so that hooks can import its packages. No key covers the packages. They stay writable.
-- The copy has nothing above the plugin, as with an installed plugin.
-- `claude()` loads the copy by its path, at no cost per session. `codex()` links it into the home of each session (see below).
+- Of the marketplace, the copy has only these files. A plugin can reach another plugin by a relative path, as in the marketplace. Its digest does not cover that plugin.
+- `claude()` loads the copy in place, at no cost per session. `codex()` links it into the home of each session (see below).
 
 `plugins` in `+config.ts` lists the plugins that every case loads together. It defaults to every plugin of the source.
 
 A case or a root turn can set its own `plugins` in its front matter. A case that continues a turn and a child turn load the plugins of the turn that they continue. They therefore cannot set `plugins`.
 
-The plugin condition of `claude()` loads the plugins of its set with `skipMcpDiscovery: true`. Claude Code then reads none of their MCP declarations. It contacts no server.
+The plugin condition of `claude()` loads the plugins of its set in place:
+
+- The settings of the session name the copy as a `directory` source in `extraKnownMarketplaces` and enable each plugin of the set in `enabledPlugins`. Claude Code then applies the entries. `strictMcpConfig` keeps out every MCP server that the plugins and their entries declare.
+- A plugin that no marketplace lists is in `plugins` with `skipMcpDiscovery: true`. Claude Code then reads none of its MCP declarations.
+- Claude Code skips a plugin that it cannot load. A session whose `init` message lacks a plugin of the set is a `PluginLoadError`. One cause is a marketplace with a name that Claude Code reserves, such as `claude-plugins-official`.
 
 The plugin condition of `codex()` installs each plugin of its set into the home of the session. The install matches `codex plugin add`:
 
 - Codex loads a plugin only from `plugins/cache/<marketplace>/<plugin>/<version>/` of `CODEX_HOME`. It loads no plugin whose directory there is a symbolic link or a junction.
   - Each session therefore gets real directories at `plugins/cache/ascendo/<plugin>/local/`. Each file there is a hard link to a read-only file of the copy. `node_modules/` is linked as in the copy.
   - Codex loads `local` whatever version the manifest names.
-- The session loads no MCP server of a plugin. `codex()` leaves out `.mcp.json` and `mcp.json`. It writes each manifest that Codex reads as a new read-only file without `mcpServers`: `plugin.json`, `.codex-plugin/plugin.json`, `.claude-plugin/plugin.json`, and `.cursor-plugin/plugin.json`. Codex therefore starts no server of a plugin. `skipMcpDiscovery` has the same effect in Claude Code.
-- A marketplace named `ascendo` lists a second layout of each plugin, which is in the home too and is the same. The config enables each plugin. A refresh of the cache by Codex installs that layout, which has no MCP server either.
+- The session loads no MCP server of a plugin. `codex()` leaves out `.mcp.json` and `mcp.json`. It writes each manifest that Codex reads as a new read-only file without `mcpServers`: `plugin.json`, `.codex-plugin/plugin.json`, `.claude-plugin/plugin.json`, and `.cursor-plugin/plugin.json`. Codex therefore starts no server of a plugin. `strictMcpConfig` has the same effect in Claude Code.
+- A plugin without any manifest gets its marketplace entry as `.codex-plugin/plugin.json`, without `source`, `policy`, and `mcpServers`. `codex plugin add` writes the same file. Codex ignores the entry of any other plugin.
+  - An entry cannot become the `plugin.json` of an Agent Plugin. That format has no field for skills.
+- `codex plugin add` does not install a plugin whose source is below `metadata.pluginRoot`, or a plugin without a manifest whose entry has only a name and a source. A session with such a plugin is a `PluginLoadError`.
+- The config enables each plugin and names no marketplace. Codex loads an enabled plugin from its cache. `codex exec` refreshes no cache from a local marketplace.
 
 Every MCP server is a user server. A fake in `+servers/` stands for a server that the user installed before the run. Both conditions therefore open every fake.
 
@@ -745,7 +758,7 @@ When the plugin is unchanged, `lite` reuses attempt 1 of the pinned runs from th
    - The `tool()` helper of the Agent SDK accepts only Zod shapes. `claude()` therefore converts the schemas itself.
    - `codex()` serves each tool server over Streamable HTTP. Its transcript also names each call `mcp__<server>__<tool>`.
 7. Start the session of the harness. See [Isolation](#isolation) for the options of each harness.
-   - In the plugin condition of `claude()`, `plugins` holds the plugins of the case, each with `skipMcpDiscovery: true`.
+   - In the plugin condition of `claude()`, the session loads the copy of each plugin of the case (see [Plugins](#plugins)).
    - In the plugin condition of `codex()`, the home of the session holds an install of each plugin of the case (see [Plugins](#plugins)).
 8. The harness writes each message or event of the session to the raw log.
    - The message stream does not show a slash command that the harness expanded. The harness therefore also writes each such command to the raw log as `{ "type": "hook", "input": … }`.
@@ -819,13 +832,14 @@ The harness owns the isolation of its sessions. `claude()` isolates them as foll
     - `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`: no feature flags, telemetry, error reporting, or auto-update. A feature flag can pick another system prompt variant. Two runs on one machine could then get different prompts.
     - `CLAUDE_CODE_DISABLE_REFUSAL_FALLBACK=1`: a refusal does not switch the session to a fallback model. Every score thus comes from the configured model.
     - `CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1`: no small-model request names the session. This saves its cost in every run.
+    - `CLAUDE_CODE_SYNC_PLUGIN_INSTALL=1`: the first turn waits for the plugins of the marketplace. Otherwise, Claude Code can install them after the session starts.
 - Each invocation has one temporary directory, `ascendo-XXXXXX` in the temp directory of the OS. It is the only directory that `mkdtemp` creates.
   - The temporary directory holds the plugin copies in `+plugins/`, the workspace copies in `+workspaces/`, and one directory for the harness, named by its `id`. No ID has a plus sign. That directory holds the home of every session in `agents/` and `judges/`.
   - Each session has a home of its own. A session therefore never reads the configuration, the memory, or the sessions of the user or of another session.
   - Core creates the home and the working directory below it. Core passes both to the harness.
   - `claude()` keeps its state in `.claude/` of the home. This matches the machine of a user.
   - A home serves one session at a time. The constant `CLAUDE_CODE_PROJECT_DIR_NAME` therefore never collides and the session file of a recording sits at a known path.
-- Every session has `settingSources: []`, `strictMcpConfig: true`, `persistSession` only for a turn recording, and `settings: { autoMemoryEnabled: false, disableBundledSkills: true }`.
+- Every session has `settingSources: []`, `strictMcpConfig: true`, `persistSession` only for a turn recording, and `settings` with `autoMemoryEnabled: false`, `disableBundledSkills: true`, and the marketplace of its plugins (see [Plugins](#plugins)).
 - An agent session and a turn recording also have `mcpServers` with the fake servers only, `systemPrompt: { type: 'preset', preset: 'claude_code' }`, and the permission mode `auto`. A judge vote has no MCP servers, its own system prompt, and the permission mode `dontAsk` (see [Graders](#graders)).
   - `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` starts every session in the mode `default`, whatever `permissionMode` says. `claude()` therefore calls `setPermissionMode` before it sends the prompt.
 - Each session key has one home for the invocation. The home is at `<harness>/agents/<first 16 characters of the key>/` in the directory of the invocation. Its working directory is `workspace/` in the home.
@@ -1102,10 +1116,11 @@ A failure in user code is wrapped with its context:
 
 The plugin source and the plugin sets have their own errors:
 
-- `PluginManifestError`: a plugin directory has neither `.claude-plugin/plugin.json` nor `plugin.json`.
-- `InvalidPluginFileError`: a manifest, a marketplace, or an MCP file is not valid JSON or does not match its format. The error also covers a configuration file that a manifest names and that is no listed file of the plugin.
-- `PluginSourceError`: a marketplace entry has a remote source or a name that its manifest does not give. The error also covers a marketplace that lists a name twice and a plugin whose manifest `.gitignore` or `.ascignore` ignores.
-- `UnsupportedMcpError`: a Claude manifest points `mcpServers` at an MCPB bundle or a URL.
+- `PluginManifestError`: a plugin without a marketplace entry has neither `.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`, nor `plugin.json` with an Agent Plugins `$schema`.
+- `InvalidPluginFileError`: a manifest, a marketplace, or an MCP file is not valid JSON or does not match its format. The error also covers a manifest that gives the plugin another name than its other manifests or its entry, and a configuration file that a manifest names and that is no listed file of the plugin.
+- `PluginSourceError`: a marketplace entry has a remote source, a path that no harness loads, a path outside the marketplace, or a path that does not exist. The error also covers a marketplace that lists a name twice, a plugin whose manifest `.gitignore` or `.ascignore` ignores, and a plugin that Claude Code would name by another directory.
+- `PluginLoadError`: Claude Code did not load a plugin under test, or `codex plugin add` would not install it. The error has the problem.
+- `UnsupportedMcpError`: a manifest or a marketplace entry points `mcpServers` at an MCPB bundle or a URL.
 - `UnknownPluginError`: `+config.ts`, a case, or a turn names a plugin that the source does not provide.
 - `MissingFakeServerError`: a plugin under test declares a server without a fake in `+servers/<server>/`.
 - `MissingAdapterError`: a `+schema.ts` or a world with rows needs `database`. `+config.ts` does not set it.

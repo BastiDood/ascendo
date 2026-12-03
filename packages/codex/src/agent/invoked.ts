@@ -1,7 +1,7 @@
 import type { Invoked } from '@ascendo/core/adapter';
 import type { CommandExecutionItem, ThreadItem } from '@openai/codex-sdk';
 
-import type { InstalledPlugin } from './plugins.ts';
+import type { InstalledPlugin } from './plugins/index.ts';
 
 /** The directory name of a skill: no separator, quote, space, or glob character. */
 const NAME = String.raw`[^\/\\'"\s*?\[\]\{\}]+`;
