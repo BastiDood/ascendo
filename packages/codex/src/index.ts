@@ -33,8 +33,9 @@ export function codex({ id = 'codex', judge, ...given }: CodexOptions) {
 		settings,
 		overrides: Overrides,
 		start({ env }) {
+			const key = credentialsFrom(env);
 			const sandbox = {
-				key: credentialsFrom(env),
+				key,
 				host: hostVariables(env),
 				userSkills: new UserSkills(env),
 				settings,
@@ -42,6 +43,7 @@ export function codex({ id = 'codex', judge, ...given }: CodexOptions) {
 			return {
 				agent: async run => await runAgent(sandbox, run),
 				judge: async run => await runJudge(sandbox, run),
+				credential: key,
 				spell,
 			};
 		},

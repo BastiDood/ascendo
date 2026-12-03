@@ -1,0 +1,32 @@
+import { chmod, readFile, writeFile } from 'node:fs/promises';
+
+/** Stands for the credential of a harness in everything that Ascendo stores. */
+const PLACEHOLDER = '{{ascendo:credential}}';
+
+/** Redacts every string of a JSON value. A value without the credential stays the same object. */
+export function redactValue<Value>(value: Value, credential: string): Value {
+	// Wrapped, so that an absent value has a text too.
+	const text = JSON.stringify({ value });
+	if (!text.includes(credential)) return value;
+
+	// oxlint-disable-next-line typescript/no-unsafe-assignment -- the same value with other strings
+	const { value: redacted }: { value: Value } = JSON.parse(redact(text, credential));
+	return redacted;
+}
+
+/** Redacts a file in place, where binary content keeps every other byte. Returns its content. */
+export async function redactFile(file: string, credential: string) {
+	const content = await readFile(file);
+	if (!content.includes(credential)) return content;
+
+	const redacted = Buffer.from(redact(content.toString('latin1'), credential), 'latin1');
+	// The session can leave a read-only file.
+	await chmod(file, 0o600);
+	await writeFile(file, redacted);
+	return redacted;
+}
+
+/** A credential is a header value without quotes or backslashes, so JSON text holds it as it is. */
+export function redact(text: string, credential: string) {
+	return text.replaceAll(credential, PLACEHOLDER);
+}

@@ -20,13 +20,13 @@ export async function runJudge(
 			allowedTools: TOOLS,
 			mcpServers: {},
 			systemPrompt: instructions,
-			permissionMode: 'dontAsk',
 			// The CLI validates the schema with a draft 7 validator.
 			outputFormat: {
 				type: 'json_schema',
 				schema: output['~standard'].jsonSchema.output({ target: 'draft-07' }),
 			},
 		},
+		permissionMode: 'dontAsk',
 		sandbox,
 		home,
 		persist: false,

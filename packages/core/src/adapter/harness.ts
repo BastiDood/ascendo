@@ -103,6 +103,11 @@ export interface HarnessSessions {
 	readonly agent: (run: AgentRun) => Promise<AgentOutcome>;
 	readonly judge: (run: JudgeRun) => Promise<JudgeOutcome>;
 	/**
+	 * The secret of the host that the sessions authenticate with. A session can print it, so core
+	 * redacts everything that it stores of a session, and the harness redacts its raw log.
+	 */
+	readonly credential: string;
+	/**
 	 * The other spellings in which the harness writes a path, so that `scrub` finds the path in each
 	 * one. Every path gets the same kinds on every system, so that a recording restores anywhere.
 	 */

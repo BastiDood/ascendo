@@ -30,7 +30,6 @@ export async function runAgent(
 		cwd,
 		mcpServers: exposed.configs,
 		systemPrompt: { type: 'preset', preset: 'claude_code' },
-		permissionMode: 'auto',
 	};
 	// The fakes of the suite replace the MCP servers that the plugins declare.
 	if (plugins.length > 0) {
@@ -54,6 +53,7 @@ export async function runAgent(
 	const session = await runSession({
 		prompt,
 		options,
+		permissionMode: 'auto',
 		sandbox,
 		home,
 		persist: record,

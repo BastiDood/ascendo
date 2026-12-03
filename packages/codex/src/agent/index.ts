@@ -47,6 +47,7 @@ export async function runAgent(
 				);
 
 	const turn = await runTurn({
+		sandbox,
 		thread,
 		prompt,
 		model: settings.model,

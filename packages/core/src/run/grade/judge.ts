@@ -8,6 +8,7 @@ import { AscendoError } from '#errors.ts';
 import type { Sandbox } from '#run/agent/index.ts';
 import type { Judge } from '#run/discover/index.ts';
 import type { SessionPaths } from '#run/homes.ts';
+import { redactValue } from '#run/redact.ts';
 import { describeSession, type SessionDescription } from '#run/session.ts';
 import { settleAll } from '#run/settle.ts';
 import { TemporaryDirectory } from '#run/temporary.ts';
@@ -163,7 +164,7 @@ export function resolveJudge(harness: string, { frontMatter: { votes }, override
 }
 
 async function castVote({ vote, rubric, overrides, paths, raw, sandbox, signal }: BallotOptions) {
-	const { session, totals, result } = await sandbox.judges.judge({
+	const reported = await sandbox.judges.judge({
 		prompt: `<grading_criteria>\n${rubric}\n</grading_criteria>`,
 		instructions: SYSTEM_PROMPT,
 		output: Verdict,
@@ -177,6 +178,7 @@ async function castVote({ vote, rubric, overrides, paths, raw, sandbox, signal }
 		},
 	});
 
+	const { session, totals, result } = redactValue(reported, sandbox.judges.credential);
 	if (result.type === 'failure') throw new JudgeError(vote, result.reason);
 
 	const { success, data: verdict, error } = Verdict.safeParse(result.value);

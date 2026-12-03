@@ -1,7 +1,7 @@
 import { mkdir, open, readdir } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 
-import { ifExists, type Totals } from '@ascendo/core/adapter';
+import { ifExists, redact, type Totals } from '@ascendo/core/adapter';
 import {
 	Codex,
 	type CodexOptions,
@@ -107,13 +107,15 @@ export function codexHomeOf(home: string) {
  * The config of every session. MXC is the native sandbox of Windows. It needs no setup and changes
  * no account, ACL, or firewall rule of the host. Without project root markers, the working directory
  * is the root of the project, so no config or skill of a parent directory reaches the session. The
- * other settings keep the project instructions, the memories, the bundled skills of Codex, and the
- * `hidden` skills of the user out of the session.
+ * shell commands of the agent get no variable whose name looks like a secret, such as the credential
+ * of the session. The other settings keep the project instructions, the memories, the bundled skills
+ * of Codex, and the `hidden` skills of the user out of the session.
  */
 function isolation(hidden: readonly string[]) {
 	const config: Config = {
 		project_root_markers: [],
 		project_doc_max_bytes: 0,
+		shell_environment_policy: { ignore_default_excludes: false },
 		memories: { use_memories: false, generate_memories: false },
 		skills: {
 			bundled: { enabled: false },
@@ -144,6 +146,7 @@ export function threadOptions(
 }
 
 export interface TurnRun {
+	readonly sandbox: Sandbox;
 	readonly thread: Thread;
 	readonly prompt: string;
 	readonly model: string;
@@ -159,6 +162,7 @@ export interface TurnRun {
  * reports a failed request only as a message, so a rate limit fails the session like any other error.
  */
 export async function runTurn({
+	sandbox: { key },
 	thread,
 	prompt,
 	model,
@@ -177,7 +181,7 @@ export async function runTurn({
 	try {
 		const { events } = await thread.runStreamed(prompt, { signal, outputSchema });
 		for await (const event of events) {
-			await handle.write(`${JSON.stringify(event)}\n`);
+			await handle.write(`${redact(JSON.stringify(event), key)}\n`);
 			record.observe(event);
 		}
 	} catch (error) {

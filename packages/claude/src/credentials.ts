@@ -31,6 +31,15 @@ export function credentialsFrom(env: Readonly<Record<string, string | undefined>
 	throw new MissingCredentialsError();
 }
 
+export function secretOf(credentials: Credentials) {
+	switch (credentials.type) {
+		case 'api-key':
+			return credentials.key;
+		case 'oauth':
+			return credentials.token;
+	}
+}
+
 /** The only variables that a session receives from the host. */
 export function credentialEnvironment(credentials: Credentials) {
 	switch (credentials.type) {

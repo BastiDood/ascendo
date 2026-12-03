@@ -811,7 +811,7 @@ The harness owns the isolation of its sessions. `claude()` isolates them as foll
   - Without either variable, `asc run` fails with `MissingCredentialsError` before any session.
 - A session receives no other variable from the host. The host variables of a desktop app (for example the account e-mail) never reach the model.
 - The environment of a session is:
-  - The credential.
+  - The credential. `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1` keeps it out of the shell commands, the hooks, and the stdio MCP servers of the session.
   - `HOME` and `USERPROFILE` set to the home of the session. Without `HOME` and `USERPROFILE`, Claude Code gives its tools the profile of the user. `~` would then reach it.
   - `CLAUDE_CONFIG_DIR` set to `.claude/` in that home.
   - `CLAUDE_CODE_PROJECT_DIR_NAME` set to the constant `session`.
@@ -826,7 +826,8 @@ The harness owns the isolation of its sessions. `claude()` isolates them as foll
   - `claude()` keeps its state in `.claude/` of the home. This matches the machine of a user.
   - A home serves one session at a time. The constant `CLAUDE_CODE_PROJECT_DIR_NAME` therefore never collides and the session file of a recording sits at a known path.
 - Every session has `settingSources: []`, `strictMcpConfig: true`, `persistSession` only for a turn recording, and `settings: { autoMemoryEnabled: false, disableBundledSkills: true }`.
-- An agent session and a turn recording also have `mcpServers` with the fake servers only, `systemPrompt: { type: 'preset', preset: 'claude_code' }`, and `permissionMode: 'auto'`. A judge vote has no MCP servers, its own system prompt, and `permissionMode: 'dontAsk'` (see [Graders](#graders)).
+- An agent session and a turn recording also have `mcpServers` with the fake servers only, `systemPrompt: { type: 'preset', preset: 'claude_code' }`, and the permission mode `auto`. A judge vote has no MCP servers, its own system prompt, and the permission mode `dontAsk` (see [Graders](#graders)).
+  - `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` starts every session in the mode `default`, whatever `permissionMode` says. `claude()` therefore calls `setPermissionMode` before it sends the prompt.
 - Each session key has one home for the invocation. The home is at `<harness>/agents/<first 16 characters of the key>/` in the directory of the invocation. Its working directory is `workspace/` in the home.
   - The working directory is announced in every conversation. The runs of one case and condition therefore send the same prefix and can share the prompt cache.
   - The runs take turns in the home. Core empties the home before each run and copies the start workspace into `workspace/`. The paths stay the same on every run.
@@ -853,6 +854,7 @@ The harness owns the isolation of its sessions. `claude()` isolates them as foll
   - `project_root_markers = []`. The working directory is then the root of the project. Codex reads no `.codex/config.toml` and no `.agents/skills/` of a parent directory, even when a parent directory has a `.git`. `settingSources: []` has the same effect in Claude Code.
   - `project_doc_max_bytes = 0`. Codex then reads no `AGENTS.md`.
   - `memories.use_memories = false` and `memories.generate_memories = false`.
+  - `shell_environment_policy.ignore_default_excludes = false`. The shell commands of the agent then get no variable whose name holds `KEY`, `SECRET`, or `TOKEN`, such as `CODEX_API_KEY`. The default of Codex passes them on.
   - `skills.bundled.enabled = false`. Codex then lists none of its bundled skills. `claude()` also disables its bundled skills.
   - A `skills.config` rule with `enabled = false` for each `SKILL.md` below `.agents/skills/` of the profile of the user, on Windows only.
     - On Windows, Codex finds `~/.agents/skills` through the profile folder of the account. `HOME` and `USERPROFILE` do not change it. No setting removes that root.
@@ -904,7 +906,11 @@ A later invocation reuses either when its key matches.
   - A stop during grading therefore keeps it. The next invocation only grades it again.
   - An attempt whose session ended with an error result is never reused. The next invocation runs it again, because its error can come from the harness, the API, or the network. The new session replaces the attempt, its grades included.
 - `full` after `lite` runs only the attempts that `lite` did not run.
-- `session.jsonl` of a recording, `transcript.jsonl`, `session.json`, and `trace.json` have the working directory, the home, and the plugin roots replaced by the placeholders of recordings. Files that the agent wrote into the workspace, rows in the databases, and the rationales in `grade.json` and `judgement.json` are stored as they are.
+- `session.jsonl` of a recording, `transcript.jsonl`, `session.json`, and `trace.json` have the working directory, the home, and the plugin roots replaced by the placeholders of recordings. Files that the agent wrote into the workspace, rows in the databases, and the rationales in `grade.json` and `judgement.json` keep their paths.
+- Nothing that Ascendo stores of a session holds the credential of the harness. A session can still find it, so `{{ascendo:credential}}` replaces its exact value.
+  - Core replaces it in what the harness reports, in the arguments of each tool call, in the files of the workspace, and in what a judge reports. This happens before the graders run.
+  - The harness replaces it in the raw log.
+  - An encoded credential, such as Base64, does not match.
 - The raw SDK stream of each turn recording, agent session, and judge vote goes to `.ascendo/local/logs/<harness>/`. Its path there is the path of its entry below `store/<harness>/`: `raw.jsonl` for a recording or an attempt and `<vote>.jsonl` for a judge vote.
   - The SDK decides its fields. They name local paths, local settings, and the usage of the account.
   - Nothing reads the logs back. They record what happened for debugging.
@@ -1191,7 +1197,7 @@ Only `asc sync` generates the types and `.ascendo/.gitignore`. Other commands do
 - [Work with sessions](https://code.claude.com/docs/en/agent-sdk/sessions.md): `resume`, `forkSession`, and moving session files.
 - [Extend agents with skills](https://code.claude.com/docs/en/agent-sdk/skills.md): a `/<name>` prompt runs a skill that the `skills` option omits.
 - [How Claude Code uses prompt caching](https://code.claude.com/docs/en/prompt-caching.md): the cache scope and the TTL of each request.
-- [Environment variables](https://code.claude.com/docs/en/env-vars.md): `CLAUDE_CODE_OAUTH_TOKEN`, `CLAUDE_CONFIG_DIR`, and `CLAUDE_CODE_PROJECT_DIR_NAME`.
+- [Environment variables](https://code.claude.com/docs/en/env-vars.md): `CLAUDE_CODE_OAUTH_TOKEN`, `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB`, `CLAUDE_CONFIG_DIR`, and `CLAUDE_CODE_PROJECT_DIR_NAME`.
 - [How Claude remembers your project](https://code.claude.com/docs/en/memory.md): `autoMemoryEnabled`.
 - [MCP tools specification](https://modelcontextprotocol.io/specification/2026-07-28/server/tools): content blocks, `structuredContent`, and `outputSchema`.
 - [drizzle-team/drizzle-orm#2046](https://github.com/drizzle-team/drizzle-orm/issues/2046): Drizzle has no virtual table support.

@@ -24,6 +24,7 @@ export async function runJudge(
 	});
 
 	const turn = await runTurn({
+		sandbox,
 		thread,
 		prompt,
 		model: settings.model,

@@ -5,7 +5,7 @@ import type { Harness } from '@ascendo/core/adapter';
 import { z } from 'zod';
 
 import { runAgent } from './agent/index.ts';
-import { credentialsFrom } from './credentials.ts';
+import { credentialsFrom, secretOf } from './credentials.ts';
 import { runJudge } from './judge.ts';
 import { Overrides, Settings, type ClaudeSettings } from './settings.ts';
 import { spellIn } from './spellings.ts';
@@ -34,10 +34,12 @@ export function claude({ id = 'claude', judge, ...given }: ClaudeOptions) {
 		start({ env, onRateLimit }) {
 			// The temp folder is read once, when the invocation starts.
 			const spell = spellIn.bind(null, tmpdir());
-			const sandbox = { credentials: credentialsFrom(env), onRateLimit, settings, spell };
+			const credentials = credentialsFrom(env);
+			const sandbox = { credentials, onRateLimit, settings, spell };
 			return {
 				agent: async run => await runAgent(sandbox, run),
 				judge: async run => await runJudge(sandbox, run),
+				credential: secretOf(credentials),
 				spell,
 			};
 		},

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { cp, mkdir, readFile } from 'node:fs/promises';
+import { cp, mkdir } from 'node:fs/promises';
 import { relative } from 'node:path';
 
 import { toPosix } from '#posix.ts';
@@ -23,11 +23,11 @@ export async function prepareHome({ home, cwd }: SessionPaths, source: string | 
 }
 
 /** Keyed by POSIX path, so that the workspace changes name the same paths on every OS. */
-export async function hashFiles(directory: string) {
+export async function hashFiles(directory: string, read: (path: string) => Promise<Buffer>) {
 	const files = await listFiles(directory);
 	const hashes = await Promise.all(
 		files.map(async path => {
-			const content = await readFile(path);
+			const content = await read(path);
 			const hash = createHash('sha256').update(content).digest('hex');
 			return [toPosix(relative(directory, path)), hash] as const;
 		}),

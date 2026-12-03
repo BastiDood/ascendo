@@ -1,9 +1,12 @@
+import { readFile } from 'node:fs/promises';
+
 import type { Writable } from 'type-fest';
 
 import type { AgentRun as HarnessRun, HarnessSessions } from '#adapter/harness.ts';
 import type { Database } from '#run/database.ts';
 import type { Server, ServerStart } from '#run/discover/index.ts';
 import type { Ledger } from '#run/ledger.ts';
+import { redactFile, redactValue } from '#run/redact.ts';
 import { createToolServer, type ToolListing } from '#run/servers/server.ts';
 import { describeSession, ownTotals, type SessionKind, type Totals } from '#run/session.ts';
 
@@ -64,7 +67,8 @@ export async function runAgent({
 		}),
 	);
 
-	const before = await hashFiles(run.cwd);
+	const { credential } = sessions;
+	const before = await hashFiles(run.cwd, async path => await readFile(path));
 	const carried = resume?.carried;
 	// The first tool failure ends the session, and its error becomes the error of the run.
 	const session: Writable<Omit<HarnessRun, 'servers'>> = {
@@ -77,12 +81,18 @@ export async function runAgent({
 	};
 	if (typeof resume !== 'undefined') session.continues = resume.recording;
 
-	const outcome = await sessions.agent({
+	const reported = await sessions.agent({
 		...session,
-		servers: fakes.map(({ server }) => server),
+		servers: fakes.map(({ server }) => ({
+			id: server.id,
+			tools: server.tools,
+			// A tool can store its arguments in the database.
+			call: async (tool, args) => await server.call(tool, redactValue(args, credential)),
+		})),
 	});
 	toolFailure.signal.throwIfAborted();
-	const after = await hashFiles(run.cwd);
+	const outcome = redactValue(reported, credential);
+	const after = await hashFiles(run.cwd, async path => await redactFile(path, credential));
 
 	return {
 		outcome,

@@ -1,19 +1,27 @@
-import { mkdir, open, writeFile, type FileHandle } from 'node:fs/promises';
+import { mkdir, open, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
 import {
 	query,
 	type HookInput,
 	type Options,
+	type PermissionMode,
 	type SDKMessage,
 	type SDKResultMessage,
 	type SDKSystemMessage,
+	type SDKUserMessage,
 	type UserPromptExpansionHookInput,
 } from '@anthropic-ai/claude-agent-sdk';
-import type { HarnessDescription, RateLimit, Spell, Totals } from '@ascendo/core/adapter';
+import {
+	redact,
+	type HarnessDescription,
+	type RateLimit,
+	type Spell,
+	type Totals,
+} from '@ascendo/core/adapter';
 import type { JsonObject, Writable } from 'type-fest';
 
-import { credentialEnvironment, type Credentials } from '#credentials.ts';
+import { credentialEnvironment, secretOf, type Credentials } from '#credentials.ts';
 import { Overrides, type ClaudeSettings } from '#settings.ts';
 
 import { describeSession, rateLimitOf, reportedTotals } from './result.ts';
@@ -22,6 +30,7 @@ type Isolation =
 	| 'abortController'
 	| 'env'
 	| 'hooks'
+	| 'permissionMode'
 	| 'persistSession'
 	| 'settingSources'
 	| 'settings'
@@ -37,6 +46,9 @@ const HARNESS_SWITCHES = {
 	CLAUDE_CODE_DISABLE_REFUSAL_FALLBACK: '1',
 	CLAUDE_CODE_DISABLE_TERMINAL_TITLE: '1',
 };
+
+/** The shell commands, the hooks, and the MCP servers of a session get no credential. */
+const CREDENTIAL_SCRUB = { CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: '1' };
 
 /** What every session of the invocation shares. */
 export interface Sandbox {
@@ -63,6 +75,7 @@ export const PROJECT = 'session';
 export interface SessionOptions {
 	readonly prompt: string;
 	readonly options: Omit<Options, Isolation>;
+	readonly permissionMode: PermissionMode;
 	readonly sandbox: Sandbox;
 	/** `HOME` and `USERPROFILE`, so that `~` in a session never reaches the profile of the user. */
 	readonly home: string;
@@ -82,6 +95,7 @@ export interface SessionOptions {
 export async function runSession({
 	prompt,
 	options,
+	permissionMode,
 	sandbox: { credentials, onRateLimit },
 	home,
 	persist,
@@ -108,11 +122,13 @@ export async function runSession({
 	await writeFile(raw, '');
 	await using handle = await open(raw, 'a');
 	const expansions: UserPromptExpansionHookInput[] = [];
+	const secret = secretOf(credentials);
+	const ready = Promise.withResolvers<PermissionMode>();
 	const observe = {
-		hooks: [async (input: HookInput) => await recordExpansion(handle, expansions, input)],
+		hooks: [async (input: HookInput) => await recordExpansion(log, expansions, input)],
 	};
 	const session = query({
-		prompt,
+		prompt: promptAfter(ready.promise, prompt),
 		options: {
 			...options,
 			abortController,
@@ -120,6 +136,7 @@ export async function runSession({
 			env: {
 				...credentialEnvironment(credentials),
 				...HARNESS_SWITCHES,
+				...CREDENTIAL_SCRUB,
 				CLAUDE_CONFIG_DIR: config,
 				CLAUDE_CODE_PROJECT_DIR_NAME: PROJECT,
 				HOME: home,
@@ -131,14 +148,17 @@ export async function runSession({
 			strictMcpConfig: true,
 		},
 	});
-
 	const messages: SDKMessage[] = [];
+
 	let init: SDKSystemMessage | undefined;
 	let result: SDKResultMessage | undefined;
 	try {
+		// The scrub starts every session in the default mode, whatever the options name.
+		await session.setPermissionMode(permissionMode);
+		ready.resolve(permissionMode);
 		for await (const message of session) {
 			messages.push(message);
-			await handle.write(`${JSON.stringify(message)}\n`);
+			await log(message);
 			if (message.type === 'system' && message.subtype === 'init') init = message;
 			if (message.type === 'result') {
 				result = message;
@@ -155,6 +175,9 @@ export async function runSession({
 		// The SDK throws after an error result, which already records the failure, and after an
 		// abort, whose reason the check below throws instead.
 		if (typeof result === 'undefined' && !signal.aborted) throw error;
+	}
+	async function log(entry: SDKMessage | HookEntry) {
+		await handle.write(`${redact(JSON.stringify(entry), secret)}\n`);
 	}
 
 	// A stop that lands after the result, while the stream closes, keeps the finished session.
@@ -176,18 +199,33 @@ export function configOf(home: string) {
 	return join(home, '.claude');
 }
 
+/** Holds the prompt back until the session is ready for it. */
+async function* promptAfter(ready: Promise<PermissionMode>, prompt: string) {
+	await ready;
+	yield {
+		type: 'user',
+		message: { role: 'user', content: prompt },
+		parent_tool_use_id: null,
+	} satisfies SDKUserMessage;
+}
+
 /** The hook answers nothing, so that the hooks of the plugin decide as they would without it. */
 async function recordExpansion(
-	raw: FileHandle,
+	log: (entry: HookEntry) => Promise<void>,
 	expansions: UserPromptExpansionHookInput[],
 	input: HookInput,
 ) {
 	if (input.hook_event_name === 'UserPromptExpansion') {
 		expansions.push(input);
-		await raw.write(`${JSON.stringify({ type: 'hook', input })}\n`);
+		await log({ type: 'hook', input });
 	}
 
 	return {};
+}
+
+interface HookEntry {
+	readonly type: 'hook';
+	readonly input: UserPromptExpansionHookInput;
 }
 
 export interface SessionResult {
