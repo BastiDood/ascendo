@@ -13,7 +13,7 @@ import type { Invocation } from './invocation.ts';
 import { Ledger } from './ledger.ts';
 import { Memo } from './memo.ts';
 import { planOf, type Mode } from './mode.ts';
-import { caseDefinition, readPin, type PinInputs } from './pin/index.ts';
+import { caseDefinition, readPin, type PlannedInputs } from './pin/index.ts';
 import {
 	attemptsOf,
 	planChains,
@@ -213,7 +213,7 @@ async function openLane(
 	cases: readonly Case[],
 ) {
 	const judgeHarness = judgeOf(harness);
-	const [version, judge] = await Promise.all([harness.version(), judgeHarness.version()]);
+	const [run, judge] = await Promise.all([harness.version(), judgeHarness.version()]);
 
 	const stop = new AbortController();
 	const halt = AbortSignal.any([signal, failure.signal, stop.signal]);
@@ -241,7 +241,7 @@ async function openLane(
 		homes: new Homes(join(homes, 'agents')),
 		judges: join(homes, 'judges'),
 		signal: halt,
-		digests: { harness: version, judge },
+		versions: { run, judge },
 		templates,
 		listings,
 		startDigests,
@@ -303,6 +303,7 @@ async function runLane(
 		startedAt,
 		mode,
 		settings: invocation.settings,
+		versions: invocation.versions,
 		cases,
 		runs,
 		waves,
@@ -383,7 +384,7 @@ async function runWave(
 
 /** What the invocation compares with the pin. The definitions read the same memoized digests as the session keys. */
 async function pinContextOf(invocation: Invocation, harness: string, cases: readonly Case[]) {
-	const { root, plugins, digests, settings } = invocation;
+	const { root, plugins, settings } = invocation;
 	const [definitions, pinned] = await Promise.all([
 		Promise.all(
 			cases.map(
@@ -394,13 +395,12 @@ async function pinContextOf(invocation: Invocation, harness: string, cases: read
 		readPin(root, harness),
 	]);
 	const inputs = {
-		harness: digests.harness,
 		plugins: Object.fromEntries(
 			[...plugins.values()].map(({ name, digest }) => [name, digest]),
 		),
 		run: settings.run,
 		definitions: Object.fromEntries(definitions),
-	} satisfies PinInputs;
+	} satisfies PlannedInputs;
 	return { inputs, pinned };
 }
 
@@ -469,6 +469,14 @@ export {
 	type Rejection,
 	type SettingChange,
 } from './pin/index.ts';
+export {
+	PARTS,
+	partLabel,
+	staleText,
+	type HarnessVersions,
+	type RunVersions,
+	type StaleRuns,
+} from './stale.ts';
 export type { Mode } from './mode.ts';
 export type { Role } from './role.ts';
 export { roleLabel, ROLES } from './role.ts';

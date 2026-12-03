@@ -1,4 +1,4 @@
-import { shortReportId, type Report } from '@ascendo/core';
+import { shortReportId, staleText, type Report } from '@ascendo/core';
 import type { JSX } from '@solidjs/web';
 import { Show } from 'solid-js';
 
@@ -67,7 +67,7 @@ export function Page({ report }: { report: Report }) {
 
 /** What the report is: its ID, when it started, and the globs of a subset. The harness opens every setting of the run. */
 function Header({ report }: { report: Report }) {
-	const { id, settings, startedAt, globs, stopped } = report;
+	const { id, settings, startedAt, globs, stopped, stale } = report;
 	return (
 		<header class="sticky top-0 z-10 border-b bg-background/85 backdrop-blur">
 			<div class="flex h-14 items-center gap-2 px-4 text-sm">
@@ -105,23 +105,45 @@ function Header({ report }: { report: Report }) {
 				</Popover>
 			</div>
 			{typeof stopped === 'undefined' ? null : (
-				<div class="border-t border-caution/30 bg-caution/10 text-caution">
-					<div class="flex items-center gap-2 px-4 py-2 text-sm whitespace-nowrap">
-						<Icon
-							class="icon-[lucide--octagon-pause]"
-							label="The invocation stopped early."
-						/>
-						<span
-							class="truncate"
-							title={stopped.reason === 'error' ? stopped.message : ''}
-						>
-							<StopText stop={stopped} /> Only the runs that finished before the stop
-							count.
-						</span>
-					</div>
-				</div>
+				<Notice
+					icon="icon-[lucide--octagon-pause]"
+					label="The invocation stopped early."
+					title={stopped.reason === 'error' ? stopped.message : ''}
+				>
+					<StopText stop={stopped} /> Only the runs that finished before the stop count.
+				</Notice>
 			)}
+			{stale.map(runs => (
+				<Notice icon="icon-[lucide--history]" label="Some runs are stale.">
+					{staleText(runs, report)} A run with <span class="font-mono">--force</span>{' '}
+					replaces them.
+				</Notice>
+			))}
 		</header>
+	);
+}
+
+interface NoticeProps {
+	/** The icon class, such as `icon-[lucide--timer]`, written out so that Tailwind finds it. */
+	readonly icon: string;
+	/** What the icon stands for. */
+	readonly label: string;
+	/** What a hover adds to the text. */
+	readonly title?: string;
+	readonly children: JSX.Element;
+}
+
+/** A line below the header that limits what the report shows. */
+function Notice({ icon, label, title, children }: NoticeProps) {
+	return (
+		<div class="border-t border-caution/30 bg-caution/10 text-caution">
+			<div class="flex items-center gap-2 px-4 py-2 text-sm whitespace-nowrap">
+				<Icon class={icon} label={label} />
+				<span class="truncate" title={title}>
+					{children}
+				</span>
+			</div>
+		</div>
 	);
 }
 

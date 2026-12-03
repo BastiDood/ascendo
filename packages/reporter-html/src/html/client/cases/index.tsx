@@ -17,7 +17,7 @@ import { PopoverButton, PopoverPanel } from '#html/client/ui/popover.tsx';
 
 import { Attempts } from './attempts.tsx';
 import { formatDollarChange, meanCostOf } from './cost.ts';
-import { CACHED, Cell, CELL, FLAG, FlagIcon, RunCell, TriggerBadge } from './marks.tsx';
+import { CACHED, Cell, CELL, FLAG, FlagIcon, RunCell, STALE, TriggerBadge } from './marks.tsx';
 import {
 	AllPassPreview,
 	curvesOf,
@@ -521,6 +521,9 @@ function CaseKey({ compared, confidence }: { compared: boolean; confidence: numb
 				</KeyMark>
 				<KeyMark mark={<span class={CACHED.grades.icon} />}>
 					The grades came from an earlier invocation.
+				</KeyMark>
+				<KeyMark mark={<span class={`${STALE.icon} text-caution`} />}>
+					{STALE.label}
 				</KeyMark>
 			</dd>
 		</dl>

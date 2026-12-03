@@ -4,6 +4,8 @@ import {
 	roleLabel,
 	ROLES,
 	shortReportId,
+	partLabel,
+	staleText,
 	type CaseSummary,
 	type ComparedCaseSummary,
 	type FinishedRun,
@@ -59,14 +61,20 @@ function progressVerdict(run: RunRecord, paint: Paint) {
 		case 'interrupted':
 			return paint('yellow', 'interrupted');
 		case 'errored':
-			return withReuse(run.reused, paint('red', 'errored'), paint);
+			return withOrigin(run, paint('red', 'errored'), paint);
 		case 'completed':
-			return withReuse(run.reused, scoredVerdict(run, paint), paint);
+			return withOrigin(run, scoredVerdict(run, paint), paint);
 	}
 }
 
-function withReuse(reused: FinishedRun['reused'], verdict: string, paint: Paint) {
-	return reused === 'none' ? verdict : `${verdict}${paint('dim', `, reused ${reused}`)}`;
+/** What the run reuses and whether it is stale, after its verdict. */
+function withOrigin(
+	{ reused, stale }: Pick<FinishedRun, 'reused' | 'stale'>,
+	verdict: string,
+	paint: Paint,
+) {
+	const reuse = reused === 'none' ? verdict : `${verdict}${paint('dim', `, reused ${reused}`)}`;
+	return stale ? `${reuse}${paint('yellow', ', stale')}` : reuse;
 }
 
 function scoredVerdict({ passed, score }: Pick<FinishedRun, 'passed' | 'score'>, paint: Paint) {
@@ -75,15 +83,26 @@ function scoredVerdict({ passed, score }: Pick<FinishedRun, 'passed' | 'score'>,
 }
 
 /**
- * The globs of a subset, then a section for each role, then the runs to check, then the comparison with
+ * The stale runs, then the globs of a subset, then a section for each role, then the runs to check, then the comparison with
  * the pin, then the usage.
  */
 export function reportLines(report: Report, paint: Paint) {
-	const sections =
-		report.mode === 'lite' ? liteRoleSections(report, paint) : fullRoleSections(report, paint);
-	if (report.globs.length > 0) {
-		sections.unshift([paint('yellow', `Only the cases that match ${report.globs.join(', ')}`)]);
+	const sections: string[][] = [];
+	if (report.stale.length > 0) {
+		sections.push(
+			report.stale.map(runs =>
+				paint('yellow', `${staleText(runs, report)} Run with --force to replace them.`),
+			),
+		);
 	}
+	if (report.globs.length > 0) {
+		sections.push([paint('yellow', `Only the cases that match ${report.globs.join(', ')}`)]);
+	}
+	sections.push(
+		...(report.mode === 'lite'
+			? liteRoleSections(report, paint)
+			: fullRoleSections(report, paint)),
+	);
 	const checks = checkLines(report, paint);
 	if (checks.length > 0) sections.push(checks);
 	if (typeof report.pin !== 'undefined') {
@@ -371,7 +390,7 @@ export function formatAttempts(attempts: readonly number[]) {
 
 /**
  * Both conditions against the pin that `asc pin` set, one section for each role. The plugin rows
- * decide the exit code; the baseline rows of `full` show what an upgrade did without the plugin.
+ * decide the exit code; the baseline rows of `full` show what a change of the harness did without the plugin, once they ran again on it.
  */
 function pinLines(pin: PinComparison | FullPinComparison, confidence: number, paint: Paint) {
 	const { report, startedAt, changes, changed, plugin } = pin;
@@ -434,8 +453,8 @@ function listLines(listings: readonly Listing[]) {
 
 function changeText(change: PinChange) {
 	switch (change.input) {
-		case 'harness':
-			return `harness ${change.from} → ${change.to}`;
+		case 'versions':
+			return `${change.condition} ${partLabel(change.part)} ${change.from.join(', ')} → ${change.to.join(', ')}`;
 		case 'plugin':
 			return `plugin ${change.name}`;
 		case 'setting': {

@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { reportsDirectory } from '#artifacts.ts';
 import { compareCodeUnits } from '#order.ts';
 import { ifExists } from '#run/files.ts';
+import { mergeRunVersions } from '#run/stale.ts';
 
 import { pinOf, type PinSource } from './compare.ts';
 import { writePin } from './file.ts';
@@ -20,7 +21,7 @@ export {
 	type PinComparison,
 	type SettingChange,
 } from './compare.ts';
-export { InvalidPinError, readPin, type Pin, type PinInputs } from './file.ts';
+export { InvalidPinError, readPin, type Pin, type PinInputs, type PlannedInputs } from './file.ts';
 export { PinSourceError, type Rejection } from './source.ts';
 
 interface HarnessSource {
@@ -55,7 +56,9 @@ export async function pinReport(root: string, prefix?: string) {
 		sources.map(async ({ harness, source }) => {
 			const pin = pinOf(source);
 			const file = await writePin(root, harness, pin);
-			return { harness, file, pin };
+			const { baseline, plugin } = pin.versions;
+			const versions = mergeRunVersions(baseline, plugin);
+			return { harness, file, pin, versions };
 		}),
 	);
 }

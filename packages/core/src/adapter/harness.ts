@@ -113,7 +113,7 @@ export interface HarnessSessions {
 export interface Harness {
 	/** Names the directories of the harness below `.ascendo/` and below the directory of the invocation, such as `claude`. */
 	readonly id: string;
-	/** The version that pins what the harness does, which every session key covers. */
+	/** The version that pins what the harness does. A reused session of another version is stale. */
 	readonly version: () => Promise<string>;
 	/** The settings that every session of the harness starts from, as JSON, which the keys, the reports, and the pins hold. */
 	readonly settings: JsonObject;

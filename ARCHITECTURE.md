@@ -394,7 +394,7 @@ A turn is recorded once for each session key and resumed by every case that cont
     - On Linux and macOS every form is the native path.
   - `codex()` writes the native path, its forward-slash form in PowerShell commands, and a `file:` URL.
     - A session that continues a turn writes the rollout under a new thread ID. It then resumes that thread. The recording thus stays the same for every session that continues it.
-- `meta.json`: the harness version, the recording time (`recordedAt`), and `carried`: the cost and the tokens that the recording session reported. A session that resumes or forks a transcript reports its totals again. Each session that continues the turn therefore subtracts `carried` and counts only its own spend.
+- `meta.json`: `versions` (the harness versions that recorded the turn and the turns that it continues), the recording time (`recordedAt`), and `carried`: the cost and the tokens that the recording session reported. A session that resumes or forks a transcript reports its totals again. Each session that continues the turn therefore subtracts `carried` and counts only its own spend.
 - `workspace/`: the files after the turn.
 - `databases/<server>.db`: each serialized database after the turn.
 
@@ -676,14 +676,16 @@ The pin holds the ID and `startedAt` of its report, the inputs that may change, 
 | Input               | Against the pin                                          | Contents                                                                                                                                                                                                                                                                        |
 | ------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Case definition** | Must match. Otherwise the case is left out as `changed`. | The prompt and its overrides, the start (`+world.ts` and `+workspace/`, or the conversation and the turns that the case continues), the plugins that the case loads, `+servers/`, `+graders/`, and of each judge the judge harness, its settings, its overrides, and its votes. |
-| **May change**      | May differ. The report names each one that differs.      | The contents of each plugin, the harness version, and the settings of the harness.                                                                                                                                                                                              |
+| **May change**      | May differ. The report names each one that differs.      | The contents of each plugin, the harness versions that ran the completed sessions of each condition and cast their votes, and the settings of the harness.                                                                                                                      |
+
+The harness versions of a condition differ when the invocation has one that the pin lacks for that condition. The versions of the sessions and those of the votes are compared on their own. A pin without votes has none to compare. Fewer versions are no difference: `lite` reads only the first pinned run of each case.
 
 A harness that judges its own runs judges with its own settings. A change of those settings then also changes how its cases are graded. They therefore show as `changed`.
 
 For each role, the comparison uses the same differences, union interval, clip, and `detectable` as the verdicts. The pinned tally takes the place of the baseline condition. The comparisons are:
 
 - **The plugin condition against the pinned plugin condition.** This is the gate.
-- **The baseline condition against the pinned baseline condition.** This shows what an upgrade did without the plugin. It does not affect the exit code.
+- **The baseline condition against the pinned baseline condition.** This shows what an upgrade did without the plugin, once the baseline runs ran again on the new version. It does not affect the exit code.
 
 One rule with $\delta = 0.1$ applies to both roles:
 
@@ -734,7 +736,7 @@ When the plugin is unchanged, `lite` reuses attempt 1 of the pinned runs from th
    - Write the normalized transcript to `transcript.jsonl`.
    - The raw log is the complete record. The SDK stream names local paths, local settings, and the usage of the account. The raw log therefore stays on this machine.
    - The normalized transcript keeps the text, thinking, tool use, and text tool results of the main thread.
-9. After the session, compute the workspace changes, copy the final workspace and the serialized databases into the attempt, and write `session.json` (what every reuse reads) and `trace.json` (the tool calls and the skill runs, read only by grading).
+9. After the session, compute the workspace changes, copy the final workspace and the serialized databases into the attempt, and write `session.json` (what every reuse reads, with the harness versions) and `trace.json` (the tool calls and the skill runs, read only by grading).
    - A session that ends with an error result is still graded. Its run is `errored`. No summary counts it. No later run reuses it (see [Cache](#cache)).
 10. Grade the stored attempt: the `.ts` graders and the votes of every judge. The grading is the same whether the session ran now or in an earlier invocation.
     - The databases close when the `.ts` graders settle.
@@ -853,7 +855,6 @@ Ascendo resumes by default. A turn recording is stored in `.ascendo/store/<harne
 A later invocation reuses either when its key matches.
 
 - The session key covers what changes the session:
-  - the harness version (for `claude()`, the Agent SDK version: the SDK pins Claude Code)
   - the condition
   - in the plugin condition, the digest of each plugin of the set (each file that no rule ignores, see [Plugins](#plugins))
   - the harness ID and the settings of the harness
@@ -863,8 +864,13 @@ A later invocation reuses either when its key matches.
   - the overrides for the harness
   - the start: `+world.ts` and `+workspace/` of the case, or the recording of the turn that the case continues
 - `role` and `triggers` are not part of the key. They change only the reading of the report.
+- No key covers the version of a harness (for `claude()`, the Agent SDK version: the SDK pins Claude Code) or of Ascendo. An upgrade thus reuses the store.
+  - Each stored session and each recording holds the version that ran it, and those of the turns that it continues. Each judgement holds the version that cast its votes.
+  - A run is stale when one of these versions is not the current one. An older or a newer version both count.
+  - A plugin edit after an upgrade reruns only the plugin condition. The verdict then compares it with a stale baseline condition.
+  - Staleness stops no run and changes no exit code. The reports and the reporters warn about it until every stale run ran again, such as with `--force`.
 - The grade key covers the session key and `+graders/`. It keys the outcomes of the `.ts` graders. Editing a grader regrades the stored session without running it again.
-- The judgement key of each judge covers the session key, the judge ID, its rubric, the judge harness with its version and its settings, the overrides that the judge gives it, and its votes. It keys the votes of that judge.
+- The judgement key of each judge covers the session key, the judge ID, its rubric, the judge harness and its settings, the overrides that the judge gives it, and its votes. It keys the votes of that judge.
   - Editing one rubric or the judge settings votes only the judges that it changes again.
   - `judgement.json` stores each verdict and its rationale, not a score. Changing `weight`, `required`, or the rule that tallies the votes runs no judge again. Each of them applies to the stored verdicts.
 - The keys hash relative paths and contents. The keys contain no absolute path and no time. Text files hash with LF line endings.
@@ -968,7 +974,7 @@ Version control then follows from the path alone. It needs no ignore pattern for
 
 A new file goes to `store/` only when a checkout on another machine can reuse it and rebuilding it costs money. Every other file goes to `local/`. Ascendo never writes into `evals/`.
 
-`local/reports/<harness>/<startedAt>-<mode>-<id>.json` is the suite report, a versioned JSON document (`version: 2`) that core exports as the `Report` type. The consumer renders it (see [Reporters](#reporters)).
+`local/reports/<harness>/<startedAt>-<mode>-<id>.json` is the suite report, a versioned JSON document (`version: 1`) that core exports as the `Report` type. The consumer renders it (see [Reporters](#reporters)).
 
 - `id` is 32 lowercase hexadecimal characters from 16 random bytes. It is random in every position. Any prefix of it is thus as unique as its length allows.
 - `startedAt` is the start of the invocation.
@@ -978,15 +984,17 @@ A new file goes to `store/` only when a checkout on another machine can reuse it
   - every run with every grader score, rationale, and judge vote
   - the triggers that fired
   - what came from the cache
+  - `versions` of each finished run: the harness versions that ran its session and those that cast its votes. `stale` says whether one of them is not the current one.
   - the session details of the agent and of each judge vote (the model, the outcome, the turns, the duration, the errors, the cost, and the input, output, cache-read, and cache-creation tokens of each model: only what every harness reports, and the cost only when the harness prices the session)
   - the settings of each model
   - the aggregates of each grader, each case, and each role
+- `versions` has the current versions of the run harness and of the judge harness. `stale` has an entry for each condition with a stale run: the stale runs, the finished runs, and the versions of the stale runs that are not current (see [Cache](#cache)).
 - Each case has its role, its flags, and its trigger counts. In `full`, each case also has its `baseline` aggregates and its `difference`.
 - `roles` has the aggregates of each role that has a case: the mean, pass@k, and pass^k of the plugin condition, and in `full` of the baseline condition too. Targets must gain and canaries must hold, so no aggregate mixes the two.
 - A `full` report also has a `verdicts` entry for each role that has a case: the test, the margin, the counted and left-out cases, the mean score of each side over the counted cases, the estimate, the interval, the verdict, `detectable`, and `waves`: the planned runs per case and the reason that the waves of the role stopped. A role whose harness stopped before the decision of its role has no `waves`.
 - Every report has `confidence`, the confidence of each interval, and `power`, the power at which each `detectable` is computed. Both apply to the pin comparisons of `lite` too.
 - A `full` report also has `sizing`, the rule of its waves: the first wave, `maxRuns`, and the target.
-- A `full` report also has `inputs`. A pin of the report holds them: the harness version, the digest of each plugin of the source, the `run` settings, and the definition of each case.
+- A `full` report also has `inputs`. A pin of the report holds them: the harness versions that ran the completed sessions of each condition and those that cast their votes, the digest of each plugin of the source, the `run` settings, and the definition of each case.
 - With a pin, a report of either mode has `pin`:
   - the ID and `startedAt` of the pinned report
   - the inputs that changed
@@ -1014,6 +1022,7 @@ A reporter renders a `Report` and does nothing else. Each reporter is a package 
 - `@ascendo/reporter-ansi` gives the lines that `asc run` prints. The CLI depends on it.
 - Both reporters disclose how `full` sized each role: the runs per case, the reason that its waves stopped, and `detectable` at 80% power against the target. Both label each interval with the confidence of the report. The HTML page also lists the power in its settings, and for `full` the first wave, `maxRuns`, and the target.
 - Both reporters list the cases of a role by ID, so that the cases of a group stay together. Both name the globs of a subset.
+- Both reporters warn about the stale runs of each condition, name their harness versions, and mark each stale run. `asc pin` warns when the pin mixes sessions or votes of several harness versions.
 - Both reporters call the reference of a pin comparison "Pin" or "Pinned". "Baseline" means only the condition without the plugins.
 - `@ascendo/reporter-html` is an optional peer of the CLI.
   - When the project installs it, `asc run` also writes a page of each JSON report to `local/html/harnesses/<harness>/`, with the same name and the extension `.html`.

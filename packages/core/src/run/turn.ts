@@ -91,16 +91,15 @@ async function record(
 			plugins: job.turn.plugins,
 		});
 
-		const turn = recordedTurn(invocation, job, launched);
+		const turn = recordedTurn(job, launched);
 		await writeRecording(staging, turn);
 		return turn.meta;
 	});
 }
 
 function recordedTurn(
-	{ digests }: Invocation,
 	job: TurnJob<Turn>,
-	{ cwd, worlds, agent: { outcome, session } }: Launched,
+	{ cwd, worlds, versions, agent: { outcome, session } }: Launched,
 ) {
 	const { totals, recording } = outcome;
 	if (typeof totals === 'undefined') {
@@ -116,7 +115,7 @@ function recordedTurn(
 
 	return {
 		meta: {
-			harness: digests.harness,
+			versions,
 			recordedAt: Temporal.Now.instant().toString({ smallestUnit: 'second' }),
 			carried: totals,
 		},

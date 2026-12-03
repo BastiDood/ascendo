@@ -13,7 +13,7 @@ import {
 } from '#html/client/ui/format.ts';
 import { Popover } from '#html/client/ui/popover.tsx';
 
-import { CachedIcons, Outcome, TriggerBadge } from './marks.tsx';
+import { CachedIcons, Outcome, StaleIcon, TriggerBadge } from './marks.tsx';
 import type { CaseRow } from './runs.ts';
 
 type GraderOutcome = FinishedRun['graders'][number];
@@ -103,7 +103,12 @@ function AttemptRow({ id, run, graders, expected, lead }: AttemptRowProps) {
 			<td class="pr-5" title={run.status === 'interrupted' ? '' : run.directory}>
 				<span class="flex items-center gap-2">
 					{run.attempt}
-					{run.status === 'interrupted' ? null : <CachedIcons run={run} />}
+					{run.status === 'interrupted' ? null : (
+						<>
+							<CachedIcons run={run} />
+							<StaleIcon run={run} />
+						</>
+					)}
 				</span>
 			</td>
 			<td class="pr-5 text-right">

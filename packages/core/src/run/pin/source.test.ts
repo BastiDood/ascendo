@@ -127,7 +127,10 @@ function fullReport(id: string) {
 		startedAt: '2026-11-29T00:00:00Z',
 		globs: [],
 		inputs: {
-			harness: '1.0.0',
+			versions: {
+				baseline: { run: ['1.0.0'], judge: [] },
+				plugin: { run: ['1.0.0'], judge: [] },
+			},
 			plugins: { p: 'digest' },
 			run: SETTINGS,
 			definitions: {},

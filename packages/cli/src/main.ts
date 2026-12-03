@@ -6,6 +6,8 @@ import { styleText } from 'node:util';
 import {
 	clean,
 	formatError,
+	PARTS,
+	partLabel,
 	pinReport,
 	runSuite,
 	shortReportId,
@@ -67,10 +69,17 @@ asc.command('pin')
 	)
 	.argument('[id]', 'Report ID or a unique prefix of it, as asc run prints it.')
 	.action(async id => {
-		for (const { harness, file, pin } of await pinReport(cwd(), id)) {
+		for (const { harness, file, pin, versions } of await pinReport(cwd(), id)) {
 			stdout.write(
 				`Pinned report ${shortReportId(pin.report)} (${pin.startedAt}) of ${harness} to ${file}.\n`,
 			);
+			for (const part of PARTS) {
+				if (versions[part].length > 1) {
+					stderr.write(
+						`The pin of ${harness} mixes ${partLabel(part)} of the harness versions ${versions[part].join(', ')}.\n`,
+					);
+				}
+			}
 		}
 	});
 

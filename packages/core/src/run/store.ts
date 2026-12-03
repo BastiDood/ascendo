@@ -43,6 +43,8 @@ const StoredSkillRun = z.strictObject({
 
 /** What every reuse reads, so that a cached rerun parses no tool call. */
 const StoredSession = z.strictObject({
+	/** The harness versions that ran the session and recorded the turns that it continues. */
+	versions: z.tuple([z.string()], z.string()).readonly(),
 	session: SessionDescription,
 	triggers: z.array(StoredTrigger),
 	changes: z.array(Change),
@@ -78,6 +80,8 @@ export type StoredGrade = z.infer<typeof StoredGrade>;
 
 /** The votes of one judge, before the vote rule, its weight, and `required` apply. */
 const StoredJudgement = z.strictObject({
+	/** The version of the judge harness that cast the votes. */
+	version: z.string(),
 	verdicts: z.array(Verdict),
 	sessions: z.array(
 		z.strictObject({ judge: z.string(), vote: z.number(), session: SessionDescription }),

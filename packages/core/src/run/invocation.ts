@@ -9,14 +9,8 @@ import type { TurnJob } from './plan/index.ts';
 import type { PluginCopy } from './plugin/index.ts';
 import type { Slots } from './schedule.ts';
 import type { Settings } from './settings.ts';
+import type { HarnessVersions } from './stale.ts';
 import type { Store } from './store.ts';
-
-export interface HarnessDigests {
-	/** The harness version, which pins what the harness does. */
-	readonly harness: string;
-	/** The version of the judge harness. */
-	readonly judge: string;
-}
 
 export interface Invocation {
 	/** The project directory, which holds `.ascendo/`. */
@@ -39,7 +33,8 @@ export interface Invocation {
 	/** The directory of the homes of the judges of each attempt. */
 	readonly judges: string;
 	readonly signal: AbortSignal;
-	readonly digests: HarnessDigests;
+	/** No key covers them, so that an upgrade reuses the store and marks what it reuses as stale. */
+	readonly versions: HarnessVersions;
 	readonly templates: Memo<Server, Promise<Uint8Array>>;
 	/** `tools/list` of the fake server, which converts every schema to JSON Schema. */
 	readonly listings: Memo<Server, ToolListing>;

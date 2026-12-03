@@ -26,6 +26,7 @@ import type { FinishedRun } from './report.ts';
 import { scoreRun } from './score/index.ts';
 import { statusOf } from './session.ts';
 import { settleAll, settledValue } from './settle.ts';
+import { isStale, sortVersions, type RunVersions } from './stale.ts';
 import { Calls, writeSession, type Entry, type StoredSession } from './store.ts';
 import { createTranscript } from './transcript.ts';
 
@@ -58,16 +59,20 @@ export async function runAttempt(invocation: Invocation, job: AttemptJob<Case>) 
 		force,
 		async () => await store.readCompletedSession(key, attempt),
 	);
-	const { session, triggers, changes } =
-		cachedSession ??
-		(await invocation.homes.run(
-			key,
-			async paths =>
-				await invocation.scheduler.run(
-					job.priority,
-					async () => await runAttemptSession(invocation, job, { key, start, paths }),
-				),
-		));
+	const {
+		session,
+		versions: ran,
+		triggers,
+		changes,
+	} = cachedSession ??
+	(await invocation.homes.run(
+		key,
+		async paths =>
+			await invocation.scheduler.run(
+				job.priority,
+				async () => await runAttemptSession(invocation, job, { key, start, paths }),
+			),
+	));
 
 	const graded: Graded = {
 		invocation,
@@ -76,10 +81,11 @@ export async function runAttempt(invocation: Invocation, job: AttemptJob<Case>) 
 		run: { case: evalCase.id, condition, attempt },
 		fresh: typeof cachedSession === 'undefined',
 	};
-	const { graders, judgeSessions, cached } = await gradeAttempt(graded, changes);
+	const { graders, judgeSessions, judgeVersions, cached } = await gradeAttempt(graded, changes);
 
 	const { score, passed } = scoreRun(graders);
 	const status = statusOf(session.errors);
+	const versions = { run: ran, judge: judgeVersions } satisfies RunVersions;
 
 	return {
 		case: evalCase.id,
@@ -87,6 +93,8 @@ export async function runAttempt(invocation: Invocation, job: AttemptJob<Case>) 
 		attempt,
 		status,
 		reused: reusedOf({ fresh: graded.fresh, cached }),
+		versions,
+		stale: isStale(versions, invocation.versions),
 		score,
 		passed,
 		triggers,
@@ -145,9 +153,10 @@ interface SessionTarget {
 
 async function storeSession(
 	{ staging, spell }: SessionTarget,
-	{ home, cwd, worlds, plugins, agent: { outcome, session, changes, calls } }: Launched,
+	{ home, cwd, worlds, versions, plugins, agent: { outcome, session, changes, calls } }: Launched,
 ) {
 	const stored = {
+		versions,
 		session,
 		triggers: triggersOf(
 			outcome.invoked,
@@ -193,9 +202,13 @@ async function gradeAttempt(graded: Graded, changes: StoredSession['changes']) {
 	} = settledValue(checking);
 	const judged = settledValue(judging);
 
+	const judgeVersions = new Set<string>();
+	for (const { version } of judged) judgeVersions.add(version);
+
 	return {
 		graders: [...graders, ...judged.map(({ outcome }) => outcome)],
 		judgeSessions: judged.flatMap(({ sessions }) => sessions),
+		judgeVersions: sortVersions(judgeVersions),
 		cached: cached && judged.every(({ cached }) => cached),
 	};
 }
@@ -247,44 +260,43 @@ async function checkSession(
 
 async function judgeAttempt(graded: Graded, judge: Judge, evidence: SharedEvidence) {
 	const { invocation, job, key, run } = graded;
-	const { store, settings, digests, sandbox, signal } = invocation;
+	const { store, settings, versions, sandbox, signal } = invocation;
 	const { overrides, votes } = resolveJudge(settings.judge.harness, judge);
 
 	const judgementKey = digestValue({
 		session: key,
 		judge: judge.id,
 		rubric: judge.rubric,
-		harness: { ...settings.judge, version: digests.judge },
+		harness: settings.judge,
 		overrides,
 		votes,
 	});
 	const entry = store.judgement(key, job.attempt, judgementKey);
 
-	const { value: judgement, cached } = await readOrFill(
-		graded,
-		entry,
-		async () =>
-			await castJudge(
-				judge.id,
-				{
-					rubric: judge.rubric,
-					overrides,
-					votes,
-					logs: store.logsOf(entry.directory),
-				},
-				run,
-				{
-					slot: async vote => await invocation.scheduler.run(job.votePriority, vote),
-					evidence,
-					sandbox,
-					signal,
-				},
-			),
-	);
+	const { value: judgement, cached } = await readOrFill(graded, entry, async () => {
+		const { verdicts, sessions } = await castJudge(
+			judge.id,
+			{
+				rubric: judge.rubric,
+				overrides,
+				votes,
+				logs: store.logsOf(entry.directory),
+			},
+			run,
+			{
+				slot: async vote => await invocation.scheduler.run(job.votePriority, vote),
+				evidence,
+				sandbox,
+				signal,
+			},
+		);
+		return { version: versions.judge, verdicts, sessions };
+	});
 
 	return {
 		outcome: judgeOutcome(judge, judgement.verdicts),
 		sessions: judgement.sessions,
+		version: judgement.version,
 		cached,
 	};
 }

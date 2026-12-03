@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { pinFile } from '#artifacts.ts';
 import { AscendoError } from '#errors.ts';
 import { ifExists, writeJson } from '#run/files.ts';
+import type { RunVersions } from '#run/stale.ts';
 
 /** Ascendo wrote the settings as JSON, so a read needs no walk of each value. */
 const StoredSettings = z.custom<JsonObject>(
@@ -17,15 +18,25 @@ const StoredSettings = z.custom<JsonObject>(
 /** A harness by its ID, with the settings that its sessions start from. */
 const HarnessSettings = z.strictObject({ harness: z.string(), settings: StoredSettings });
 
-/** What a pin compares besides the scores; every complete `full` report carries it. */
-export const PinInputs = z.strictObject({
-	/** The harness version. */
-	harness: z.string(),
+/** The versions that ran the completed sessions of a condition and cast their votes, in code unit order. */
+const ConditionVersions = z.strictObject({
+	run: z.array(z.string()).readonly(),
+	judge: z.array(z.string()).readonly(),
+}) satisfies z.ZodType<RunVersions>;
+
+/** The inputs of a pin that are known before any run. */
+const PlannedInputs = z.strictObject({
 	/** The digest of each plugin of the plugin source, by name. */
 	plugins: z.record(z.string(), z.string()),
 	run: HarnessSettings,
 	/** The `caseDefinition` of each case, by case ID. */
 	definitions: z.record(z.string(), z.string()),
+});
+export type PlannedInputs = z.infer<typeof PlannedInputs>;
+
+/** What a pin compares besides the scores; every complete `full` report carries it. */
+export const PinInputs = PlannedInputs.extend({
+	versions: z.strictObject({ baseline: ConditionVersions, plugin: ConditionVersions }),
 });
 export type PinInputs = z.infer<typeof PinInputs>;
 

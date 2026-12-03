@@ -6,7 +6,10 @@ import { PIN_VERSION, type Pin, type PinInputs } from './file.ts';
 const SETTINGS = { harness: 'claude', settings: { model: 'opus' } };
 
 const INPUTS = {
-	harness: '1.0.0',
+	versions: {
+		baseline: { run: ['1.0.0'], judge: ['4.0.0'] },
+		plugin: { run: ['1.0.0', '1.1.0'], judge: [] },
+	},
 	plugins: { p: 'digest' },
 	run: SETTINGS,
 	definitions: {},
@@ -32,14 +35,17 @@ describe(comparePin, () => {
 		expect(plugin.map(({ cases }) => cases)).toStrictEqual([1]);
 	});
 
-	test('names only the inputs that differ from the pin', () => {
+	test('names only the inputs that differ from the pin, and no versions that it cannot compare', () => {
 		expect.assertions(1);
 
 		const { changes } = comparePin(
 			pinWith([]),
 			{
 				...INPUTS,
-				harness: '1.1.0',
+				versions: {
+					baseline: { run: ['1.0.0', '1.1.0'], judge: ['5.0.0'] },
+					plugin: { run: ['1.1.0'], judge: ['5.0.0'] },
+				},
 				plugins: { p: 'digest', q: 'added' },
 				run: { harness: 'claude', settings: { model: 'sonnet', effort: 'high' } },
 			},
@@ -47,7 +53,20 @@ describe(comparePin, () => {
 		);
 
 		expect(changes).toStrictEqual([
-			{ input: 'harness', from: '1.0.0', to: '1.1.0' },
+			{
+				input: 'versions',
+				condition: 'baseline',
+				part: 'run',
+				from: ['1.0.0'],
+				to: ['1.0.0', '1.1.0'],
+			},
+			{
+				input: 'versions',
+				condition: 'baseline',
+				part: 'judge',
+				from: ['4.0.0'],
+				to: ['5.0.0'],
+			},
 			{ input: 'plugin', name: 'q' },
 			{ input: 'setting', key: 'effort', from: null, to: 'high' },
 			{ input: 'setting', key: 'model', from: 'opus', to: 'sonnet' },
@@ -60,7 +79,7 @@ function pinWith(cases: Pin['cases']) {
 		version: PIN_VERSION,
 		report: 'pinned',
 		startedAt: '2026-11-20T00:00:00Z',
-		harness: INPUTS.harness,
+		versions: INPUTS.versions,
 		plugins: INPUTS.plugins,
 		run: SETTINGS,
 		cases,

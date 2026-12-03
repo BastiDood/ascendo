@@ -1,0 +1,143 @@
+import { compareCodeUnits } from '#order.ts';
+
+import { CONDITIONS, type Condition } from './condition.ts';
+import type { Settings } from './settings.ts';
+
+/** What a harness version makes of a run: its sessions, and the votes of its judges. */
+export const PARTS = ['run', 'judge'] as const;
+
+export type Part = (typeof PARTS)[number];
+
+/** The current version of the harness that runs the sessions and of the one that judges them. */
+export interface HarnessVersions {
+	readonly run: string;
+	readonly judge: string;
+}
+
+/** The versions that ran the sessions of a run and cast its votes, each one once, in code unit order. */
+export interface RunVersions {
+	/** Also the versions that recorded the turns that the session continues. */
+	readonly run: readonly string[];
+	readonly judge: readonly string[];
+}
+
+/** The stale runs of one condition. A run is stale when another harness version made a part of it. */
+export interface StaleRuns {
+	readonly condition: Condition;
+	readonly stale: number;
+	readonly finished: number;
+	/** The versions of the stale runs that are not the current ones. */
+	readonly versions: RunVersions;
+}
+
+/** What staleness needs from a finished run. */
+interface VersionedRun {
+	readonly condition: Condition;
+	readonly versions: RunVersions;
+}
+
+/** One entry for each condition that has a stale run. */
+export function staleRunsOf(runs: Iterable<VersionedRun>, current: HarnessVersions) {
+	const counts = {
+		baseline: { finished: 0, stale: 0, versions: new VersionCollector() },
+		plugin: { finished: 0, stale: 0, versions: new VersionCollector() },
+	};
+	for (const { condition, versions } of runs) {
+		const count = counts[condition];
+		++count.finished;
+		if (isStale(versions, current)) {
+			++count.stale;
+			count.versions.add(versions);
+		}
+	}
+
+	return CONDITIONS.flatMap(condition => {
+		const { finished, stale, versions } = counts[condition];
+		return stale === 0
+			? []
+			: [
+					{
+						condition,
+						stale,
+						finished,
+						versions: othersOf(versions.collect(), current),
+					} satisfies StaleRuns,
+				];
+	});
+}
+
+export function isStale({ run, judge }: RunVersions, current: HarnessVersions) {
+	return (
+		run.some(version => version !== current.run) ||
+		judge.some(version => version !== current.judge)
+	);
+}
+
+function othersOf({ run, judge }: RunVersions, current: HarnessVersions) {
+	return {
+		run: run.filter(version => version !== current.run),
+		judge: judge.filter(version => version !== current.judge),
+	} satisfies RunVersions;
+}
+
+export function mergeRunVersions(...versions: readonly RunVersions[]) {
+	const collector = new VersionCollector();
+	for (const own of versions) collector.add(own);
+	return collector.collect();
+}
+
+/** Collects the versions of runs without a copy of any list. */
+export class VersionCollector {
+	readonly #run = new Set<string>();
+	readonly #judge = new Set<string>();
+
+	add({ run, judge }: RunVersions) {
+		for (const version of run) this.#run.add(version);
+		for (const version of judge) this.#judge.add(version);
+	}
+
+	/** Each version once, in code unit order. */
+	collect() {
+		return {
+			run: sortVersions(this.#run),
+			judge: sortVersions(this.#judge),
+		} satisfies RunVersions;
+	}
+}
+
+export function sortVersions(versions: ReadonlySet<string>) {
+	return [...versions].sort(compareCodeUnits);
+}
+
+/** The sentence of a warning about stale runs, as every reporter shows it. */
+export function staleText(
+	{ condition, stale, finished, versions }: StaleRuns,
+	{ settings, versions: current }: Staleness,
+) {
+	const parts: string[] = [];
+	for (const part of PARTS) {
+		const others = versions[part];
+		if (others.length > 0) {
+			const { harness } = settings[part];
+			parts.push(
+				`${partLabel(part)} of ${harness} ${others.join(', ')}, now ${current[part]}`,
+			);
+		}
+	}
+	return `${stale} of ${finished} ${condition} runs are stale (${parts.join('; ')}).`;
+}
+
+export function partLabel(part: Part) {
+	switch (part) {
+		case 'run':
+			return 'sessions';
+		case 'judge':
+			return 'votes';
+	}
+}
+
+/** The current versions of a report and the harnesses that have them. */
+interface Staleness {
+	readonly settings: Pick<Settings, 'run' | 'judge'>;
+	readonly versions: HarnessVersions;
+}

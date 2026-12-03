@@ -1,6 +1,7 @@
 import type { JsonValue } from 'type-fest';
 
 import { compareCodeUnits } from '#order.ts';
+import { CONDITIONS, type Condition } from '#run/condition.ts';
 import { digestValue } from '#run/digest/index.ts';
 import type { Role } from '#run/role.ts';
 import {
@@ -10,6 +11,7 @@ import {
 	type RoleVerdict,
 	type Tally,
 } from '#run/score/index.ts';
+import { PARTS, type Part } from '#run/stale.ts';
 
 import { PIN_VERSION, type Pin, type PinInputs } from './file.ts';
 
@@ -34,11 +36,13 @@ export interface PinSource {
 	readonly cases: readonly FullPinCase[];
 }
 
-/** The harness version changed. */
-interface HarnessChange {
-	readonly input: 'harness';
-	readonly from: string;
-	readonly to: string;
+/** A harness version made this part of runs of the condition, and of none of its pinned runs. */
+interface VersionsChange {
+	readonly input: 'versions';
+	readonly condition: Condition;
+	readonly part: Part;
+	readonly from: readonly string[];
+	readonly to: readonly string[];
 }
 
 /** A plugin changed, or the plugin source gained or lost it; its digest says nothing to a reader. */
@@ -56,7 +60,7 @@ export interface SettingChange {
 }
 
 /** An input that may change since the pin. */
-export type PinChange = HarnessChange | PluginChange | SettingChange;
+export type PinChange = VersionsChange | PluginChange | SettingChange;
 
 export interface PinComparison {
 	/** The ID of the pinned report. */
@@ -180,17 +184,28 @@ export function comparePin(pin: Pin, inputs: PinInputs, cases: readonly PinCase[
 	} satisfies PinComparison;
 }
 
-function changesOf(pin: Pin, current: PinInputs) {
+function changesOf(
+	{ versions: pinnedVersions, plugins: pinnedPlugins, run: { settings: pinned } }: Pin,
+	{ versions, plugins, run: { settings: running } }: PinInputs,
+) {
 	const changes: PinChange[] = [];
-	if (pin.harness !== current.harness) {
-		changes.push({ input: 'harness', from: pin.harness, to: current.harness });
+	for (const condition of CONDITIONS) {
+		for (const part of PARTS) {
+			const from = pinnedVersions[condition][part];
+			const to = versions[condition][part];
+			// Without pinned votes, the current ones have nothing to compare with.
+			const isCompared = from.length > 0;
+			// A part of the pinned runs, such as the first attempts, can have fewer versions.
+			const isKnown = to.every(version => from.includes(version));
+			if (isCompared && !isKnown) {
+				changes.push({ input: 'versions', condition, part, from, to });
+			}
+		}
 	}
-	const names = new Set([...Object.keys(pin.plugins), ...Object.keys(current.plugins)]);
+	const names = new Set([...Object.keys(pinnedPlugins), ...Object.keys(plugins)]);
 	for (const name of [...names].sort(compareCodeUnits)) {
-		if (pin.plugins[name] !== current.plugins[name]) changes.push({ input: 'plugin', name });
+		if (pinnedPlugins[name] !== plugins[name]) changes.push({ input: 'plugin', name });
 	}
-	const { settings: pinned } = pin.run;
-	const { settings: running } = current.run;
 	const keys = new Set([...Object.keys(pinned), ...Object.keys(running)]);
 	for (const key of [...keys].sort(compareCodeUnits)) {
 		const from = pinned[key] ?? null;

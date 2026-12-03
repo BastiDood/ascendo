@@ -19,6 +19,7 @@ import {
 	type Pin,
 	type PinComparison,
 	type PinInputs,
+	type PlannedInputs,
 } from './pin/index.ts';
 import type { Role } from './role.ts';
 import {
@@ -43,6 +44,13 @@ import {
 } from './score/index.ts';
 import type { SessionDescription } from './session.ts';
 import type { Settings } from './settings.ts';
+import {
+	staleRunsOf,
+	VersionCollector,
+	type HarnessVersions,
+	type RunVersions,
+	type StaleRuns,
+} from './stale.ts';
 import type { Stop } from './stop.ts';
 import { REPORT_VERSION } from './version.ts';
 
@@ -57,6 +65,10 @@ export interface InterruptedRun extends GradedRun {
 /** An errored session is graded like a completed one, but only a completed run counts, and only a completed session is reused. */
 export interface FinishedRun extends GradedRun, ScoredRun {
 	readonly reused: 'none' | 'session' | 'grade';
+	/** The harness versions that made the run. */
+	readonly versions: RunVersions;
+	/** Whether one of `versions` is not the current one. */
+	readonly stale: boolean;
 	readonly passed: boolean;
 	readonly changes: readonly WorkspaceChange[];
 	readonly session: SessionDescription;
@@ -97,6 +109,10 @@ interface ReportBase {
 	readonly globs: readonly string[];
 	readonly startedAt: string;
 	readonly settings: Settings;
+	/** The current harness versions. */
+	readonly versions: HarnessVersions;
+	/** The conditions with stale runs; empty when the current versions made every run. */
+	readonly stale: readonly StaleRuns[];
 	/** The confidence of every interval of the report, in either mode. */
 	readonly confidence: number;
 	/** The power at which every `detectable` of the report is computed, in either mode. */
@@ -141,6 +157,7 @@ export interface ReportInput {
 	readonly startedAt: string;
 	readonly mode: Mode;
 	readonly settings: Settings;
+	readonly versions: HarnessVersions;
 	readonly cases: readonly CaseInput[];
 	readonly runs: readonly RunRecord[];
 	/** How the waves of each role stopped; only a `full` report keeps them. */
@@ -148,8 +165,8 @@ export interface ReportInput {
 	readonly maxRuns: number;
 	readonly stopped: Stop | undefined;
 	readonly cost: CostTotals;
-	/** What the invocation compares with the pin. */
-	readonly inputs: PinInputs;
+	/** What the invocation compares with the pin; the runs give the versions. */
+	readonly inputs: PlannedInputs;
 	/** Absent without a pin. */
 	readonly pinned: Pin | undefined;
 }
@@ -161,13 +178,14 @@ export function buildReport({
 	startedAt,
 	mode,
 	settings,
+	versions,
 	cases,
 	runs,
 	waves,
 	maxRuns,
 	stopped,
 	cost,
-	inputs,
+	inputs: shared,
 	pinned,
 }: ReportInput) {
 	// The report lists the runs of each case condition by condition, then attempt by attempt.
@@ -176,6 +194,7 @@ export function buildReport({
 	);
 	const finished = sorted.filter(run => run.status !== 'interrupted');
 	const summaries = summarizeCases(cases, finished);
+	const inputs = { ...shared, versions: versionsOf(finished) } satisfies PinInputs;
 
 	const base: Writable<ReportBase> = {
 		version: REPORT_VERSION,
@@ -184,6 +203,8 @@ export function buildReport({
 		globs,
 		startedAt,
 		settings,
+		versions,
+		stale: staleRunsOf(finished, versions),
 		confidence: CONFIDENCE,
 		power: POWER,
 		runs: sorted,
@@ -229,6 +250,18 @@ export function buildReport({
 			return full;
 		}
 	}
+}
+
+/** The harness versions behind the completed runs of each condition, which a pin holds. */
+function versionsOf(runs: Iterable<FinishedRun>) {
+	const collectors = { baseline: new VersionCollector(), plugin: new VersionCollector() };
+	for (const { status, condition, versions } of runs) {
+		if (status === 'completed') collectors[condition].add(versions);
+	}
+	return {
+		baseline: collectors.baseline.collect(),
+		plugin: collectors.plugin.collect(),
+	};
 }
 
 function withWaves(verdict: RoleVerdict, waves: ReadonlyMap<Role, WaveStop>) {

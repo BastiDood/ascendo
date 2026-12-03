@@ -71,13 +71,12 @@ export async function startOf(
 
 /** Everything that changes what a session does, so that a cached session is reused only for the same inputs. */
 export function sessionKey(
-	{ digests, settings, servers, plugins: copies }: Invocation,
+	{ settings, servers, plugins: copies }: Invocation,
 	condition: Condition,
 	{ digest, plugins }: KeyedStart,
 	subject: JsonObject,
 ) {
 	return digestValue({
-		harness: digests.harness,
 		condition,
 		plugins: loadedPlugins(copies, condition, plugins).map(({ digest: own }) => own),
 		run: settings.run,
@@ -106,6 +105,8 @@ export interface Launch extends Pick<AgentRun, 'prompt' | 'raw'> {
 
 export interface LaunchedSession extends SessionPaths {
 	readonly worlds: readonly OpenServer[];
+	/** The harness versions behind the session: its own, then those of the turns that it continues. */
+	readonly versions: readonly [string, ...string[]];
 	/** The plugins that the session loaded. */
 	readonly plugins: readonly PluginCopy[];
 	readonly agent: AgentResult;
@@ -116,17 +117,19 @@ export class Launched implements LaunchedSession, AsyncDisposable {
 	readonly home: string;
 	readonly cwd: string;
 	readonly worlds: readonly OpenServer[];
+	readonly versions: readonly [string, ...string[]];
 	readonly plugins: readonly PluginCopy[];
 	readonly agent: AgentResult;
 	readonly #open: AsyncDisposableStack;
 
 	constructor(
-		{ home, cwd, worlds, plugins, agent }: LaunchedSession,
+		{ home, cwd, worlds, versions, plugins, agent }: LaunchedSession,
 		open: AsyncDisposableStack,
 	) {
 		this.home = home;
 		this.cwd = cwd;
 		this.worlds = worlds;
+		this.versions = versions;
 		this.plugins = plugins;
 		this.agent = agent;
 		this.#open = open;
@@ -141,7 +144,7 @@ export async function launch(
 	invocation: Invocation,
 	{ condition, start, overrides, paths, plugins: set, ...run }: Launch,
 ) {
-	const { settings, sandbox, signal } = invocation;
+	const { settings, versions, sandbox, signal } = invocation;
 	await using disposables = new AsyncDisposableStack();
 
 	const plugins = loadedPlugins(invocation.plugins, condition, set);
@@ -156,7 +159,25 @@ export async function launch(
 		signal,
 	});
 
-	return new Launched({ ...paths, worlds: opened.worlds, plugins, agent }, disposables.move());
+	return new Launched(
+		{
+			...paths,
+			worlds: opened.worlds,
+			versions: versionsOf(start, versions.run),
+			plugins,
+			agent,
+		},
+		disposables.move(),
+	);
+}
+
+function versionsOf(start: Start, version: string): readonly [string, ...string[]] {
+	switch (start.kind) {
+		case 'world':
+			return [version];
+		case 'recording':
+			return [version, ...start.recording.versions.filter(own => own !== version)];
+	}
 }
 
 /** The section of `harness` in the overrides of a front matter; none without one. */

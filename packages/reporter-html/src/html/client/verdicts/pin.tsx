@@ -1,7 +1,8 @@
-import { shortReportId, type PinChange, type PinComparison } from '@ascendo/core';
+import { partLabel, shortReportId, type PinChange, type PinComparison } from '@ascendo/core';
 import type { JsonValue } from 'type-fest';
 
 import { Island } from '#html/client/island.tsx';
+import { conditionLabel } from '#html/client/ui/format.ts';
 import { Pill } from '#html/client/ui/pill.tsx';
 import { PopoverButton, PopoverPanel } from '#html/client/ui/popover.tsx';
 import { Value } from '#html/client/ui/value.tsx';
@@ -66,10 +67,13 @@ export function PinChangesPanel({ pin }: { pin: PinComparison }) {
 /** A changed input: its kind and its pinned value recede, and its current value stands out. */
 function ChangeChip({ change }: { change: PinChange }) {
 	switch (change.input) {
-		case 'harness':
+		case 'versions':
 			return (
-				<Pill kind="Harness" tone="neutral">
-					<InputShift from={change.from} to={change.to} />
+				<Pill
+					kind={`${conditionLabel(change.condition)} ${partLabel(change.part)}`}
+					tone="neutral"
+				>
+					<InputShift from={change.from.join(', ')} to={change.to.join(', ')} />
 				</Pill>
 			);
 		case 'setting':

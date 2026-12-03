@@ -13,11 +13,11 @@ interface SettingRow {
 }
 
 /**
- * Every setting of the run and of the judge, one row each. The mode, the concurrency, the sizing of
- * the waves, the harness version, and the plugins close the table. The section on the pin shows what changed since it.
+ * Every setting of the run and of the judge, one row each. The harness versions, the mode, the
+ * concurrency, the sizing of the waves, and the plugins close the table. The section on the pin shows what changed since it.
  */
 export function SettingsTable({ report }: { report: Report }) {
-	const { settings } = report;
+	const { settings, versions } = report;
 	const run = flatten(settings.run.settings);
 	const judge = flatten(settings.judge.settings);
 	const rows = [...new Set([...run.keys(), ...judge.keys()])]
@@ -56,6 +56,15 @@ export function SettingsTable({ report }: { report: Report }) {
 					</tr>
 				))}
 				<tr>
+					<td class="h-10 pr-12 text-muted-foreground">Harness Version</td>
+					<td class="h-10 pr-3">
+						<Value value={versions.run} />
+					</td>
+					<td class="h-10">
+						<Value value={versions.judge} />
+					</td>
+				</tr>
+				<tr>
 					<td class="h-10 pr-12 text-muted-foreground">Mode</td>
 					<td class="h-10" colspan={2}>
 						{report.mode === 'full' ? 'Full' : 'Lite'}
@@ -85,12 +94,6 @@ export function SettingsTable({ report }: { report: Report }) {
 							<td class="h-10 pr-12 text-muted-foreground">Detectable Target</td>
 							<td class="h-10" colspan={2}>
 								{formatRate(report.sizing.target)}
-							</td>
-						</tr>
-						<tr>
-							<td class="h-10 pr-12 text-muted-foreground">Harness Version</td>
-							<td class="h-10" colspan={2}>
-								<Value value={report.inputs.harness} />
 							</td>
 						</tr>
 						{Object.entries(report.inputs.plugins).map(([name, digest]) => (

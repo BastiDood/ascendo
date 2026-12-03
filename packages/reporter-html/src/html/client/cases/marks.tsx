@@ -100,6 +100,25 @@ export function CachedIcons({ run: { reused } }: { run: FinishedRun }) {
 	}
 }
 
+/** Another harness version made a part of the attempt. */
+export const STALE = {
+	icon: 'icon-[lucide--history]',
+	label: 'Another harness version made this run.',
+};
+
+export function StaleIcon({ run: { stale, versions } }: { run: FinishedRun }) {
+	if (!stale) return null;
+
+	const { run, judge } = versions;
+	const label = [STALE.label, `Sessions: ${run.join(', ')}.`];
+	if (judge.length > 0) label.push(`Votes: ${judge.join(', ')}.`);
+	return (
+		<span class="flex text-caution">
+			<Icon class={STALE.icon} label={label.join(' ')} />
+		</span>
+	);
+}
+
 /** The outcome of an attempt: its score, or an icon when it has none. */
 export function Outcome({ run }: { run: RunRecord }) {
 	switch (run.status) {
