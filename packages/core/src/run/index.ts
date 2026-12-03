@@ -10,6 +10,7 @@ import { createTemplate } from './database.ts';
 import { digestValue, digestWithImports, ImportRecorder } from './digest/index.ts';
 import { discoverSuite, type Case } from './discover/index.ts';
 import { readUnless } from './files.ts';
+import { digestGrader } from './grade/index.ts';
 import { Homes } from './homes.ts';
 import type { Invocation } from './invocation.ts';
 import { Ledger } from './ledger.ts';
@@ -92,6 +93,7 @@ interface SharedRun extends Pick<
 	| 'listings'
 	| 'starts'
 	| 'graderDigests'
+	| 'checkDigests'
 > {
 	readonly mode: Mode;
 	readonly env: RunOptions['env'];
@@ -168,6 +170,7 @@ export async function runSuite({
 		graderDigests: new Memo(
 			async ({ directory: own }) => await digestWithImports(modules, own, ['+graders']),
 		),
+		checkDigests: new Memo(async file => await digestGrader(modules, file)),
 	};
 
 	// Every harness reads its pin before any session runs, so that a broken pin costs nothing.
@@ -215,6 +218,7 @@ async function openLane(
 		listings,
 		starts,
 		graderDigests,
+		checkDigests,
 	}: SharedRun,
 	harness: Harness,
 	cases: readonly Case[],
@@ -253,6 +257,7 @@ async function openLane(
 		listings,
 		starts,
 		graderDigests,
+		checkDigests,
 		recordings: new Memo(async job => await recordTurn(invocation, job)),
 	};
 

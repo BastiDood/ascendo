@@ -24,11 +24,14 @@ describe('case grouping', () => {
 				world: '+cases/triage/+world.ts',
 				workspace: '+cases/triage/+workspace',
 				graders: [
-					{ id: 'cites-issue', file: '+cases/triage/+graders/cites-issue.ts' },
-					{ id: 'writes-summary', file: '+cases/triage/+graders/writes-summary.ts' },
+					{ id: 'cites-issue.ts', file: '+cases/triage/+graders/cites-issue.ts' },
+					{ id: 'writes-summary.ts', file: '+cases/triage/+graders/writes-summary.ts' },
 				],
 				judges: [
-					{ id: 'answers-directly', file: '+cases/triage/+graders/answers-directly.md' },
+					{
+						id: 'answers-directly.md',
+						file: '+cases/triage/+graders/answers-directly.md',
+					},
 				],
 			},
 		]);
@@ -87,7 +90,7 @@ describe('case grouping', () => {
 				workspace: '+cases/tracker/search/stale/+workspace',
 				graders: [
 					{
-						id: 'cites-issue',
+						id: 'cites-issue.ts',
 						file: '+cases/tracker/search/stale/+graders/cites-issue.ts',
 					},
 				],

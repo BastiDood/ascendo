@@ -64,7 +64,8 @@ export interface InterruptedRun extends GradedRun {
 
 /** An errored session is graded like a completed one, but only a completed run counts, and only a completed session is reused. */
 export interface FinishedRun extends GradedRun, ScoredRun {
-	readonly reused: 'none' | 'session' | 'grade';
+	/** The session came from the store. */
+	readonly reused: boolean;
 	/** The harness versions that made the run. */
 	readonly versions: RunVersions;
 	/** Whether one of `versions` is not the current one. */

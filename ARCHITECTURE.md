@@ -85,7 +85,7 @@ The file system defines the suite. The rules are:
   - A server directory name is the server ID.
   - A tool file stem is the tool name.
   - The path of a case directory below `+cases/` is the case ID, such as `tracker/search/stale`.
-  - A grader file stem is the grader ID.
+  - A grader file name is the grader ID, such as `cites-issue.ts`.
   - A conversation directory name is the conversation ID.
   - A turn file stem is the turn ID.
 - `+prompt.md` makes a directory below `+cases/` a case. Any directory between `+cases/` and a case is a group. Groups nest to any depth.
@@ -424,7 +424,7 @@ The counters of the faults restart in each session.
 
 ## Graders
 
-Each file in `+graders/` is one grader. The file stem is the grader ID.
+Each `.ts` or `.md` file directly in `+graders/` is one grader. The file name is the grader ID. Any other file there belongs to the graders, such as a fixture or a private helper.
 
 A `.ts` grader exports a `Grader` object as its default export. A preset from `@ascendo/core/presets` returns a `check` function. The grader object sets the metadata.
 
@@ -464,6 +464,8 @@ A grader receives a `GradeContext`:
 - `db`: the final database of each server. `PRAGMA query_only` is on. An accidental write therefore fails.
 
 A grader does not write files.
+
+Every `.ts` grader runs in every invocation, so that a change of anything that it reads takes effect. `cache: true` reuses the score of a reused session while the grader, its imports, and the files of `+graders/` that are no grader stay the same. Such a grader must depend on nothing else.
 
 A `.md` grader is a judge. The body is the rubric. The YAML front matter can set `votes` (default 3), `weight`, `required`, and a section of the judge harness that overrides its settings for this judge (see [Configuration](#configuration)).
 
@@ -874,10 +876,10 @@ A later invocation reuses either when its key matches.
 - Core copies each `+workspace/` that a selected case starts from once for the invocation, before any session, to `+workspaces/<index>/` in the directory of the invocation. The key covers the files of that copy. An edit during an invocation thus changes neither a session nor a key.
   - A link is copied as what it points at. No session thus reaches a file that its key does not cover.
   - The copy keeps the permissions, so that a session can write to its own copy of it.
-- The grade key covers the session key and `+graders/`. It keys the outcomes of the `.ts` graders. Editing a grader regrades the stored session without running it again.
+- The grade key of a `.ts` grader with `cache` covers the session key, the grader ID, the grader, its imports, and the files of `+graders/` that are no grader. It keys the score of that grader. Every other `.ts` grader runs again on the stored session, without a key.
 - The judgement key of each judge covers the session key, the judge ID, the system prompt of judges, its rubric, the judge harness and its settings, the overrides that the judge gives it, and its votes. It keys the votes of that judge.
   - Editing one rubric or the judge settings votes only the judges that it changes again.
-  - `judgement.json` stores each verdict and its rationale, not a score. Changing `weight`, `required`, or the rule that tallies the votes runs no judge again. Each of them applies to the stored verdicts.
+  - `judgement.json` stores each verdict and its rationale, not a score. Changing `weight`, `required`, or the rule that tallies the votes runs no judge again. Each of them applies to the stored verdicts. The same holds for a stored score.
 - The keys hash relative paths and contents. The keys contain no absolute path and no time. Text files hash with LF line endings.
   - Clones on different machines and operating systems therefore compute the same keys and case definitions. A pin thus compares in every clone.
 - The digests of `+servers/`, `+world.ts`, and `+graders/` also cover the files that their modules import from elsewhere, directly or not, such as a shared `_shared/dates.ts` or project code outside the suite. Discovery records these imports with `module.registerHooks` while it loads the suite.
@@ -990,7 +992,7 @@ A new file goes to `store/` only when rebuilding it costs money. Every other fil
   - `globs`, the globs that selected its cases, empty for the whole suite
   - every run with every grader score, rationale, and judge vote
   - the triggers that fired
-  - what came from the cache
+  - `reused` of each finished run and of each grader score: whether the session, the score, or the votes came from the store
   - `versions` of each finished run: the harness versions that ran its session and those that cast its votes. `stale` says whether one of them is not the current one.
   - the session details of the agent and of each judge vote (the model, the outcome, the turns, the duration, the errors, the cost, and the input, output, cache-read, and cache-creation tokens of each model: only what every harness reports, and the cost only when the harness prices the session)
   - the settings of each model
@@ -1029,6 +1031,7 @@ A reporter renders a `Report` and does nothing else. Each reporter is a package 
 - `@ascendo/reporter-ansi` gives the lines that `asc run` prints. The CLI depends on it.
 - Both reporters disclose how `full` sized each role: the runs per case, the reason that its waves stopped, and `detectable` at 80% power against the target. Both label each interval with the confidence of the report. The HTML page also lists the power in its settings, and for `full` the first wave, `maxRuns`, and the target.
 - Both reporters list the cases of a role by ID, so that the cases of a group stay together. Both name the globs of a subset.
+- Both reporters mark what came from the store: the session of a run and each grade.
 - Both reporters warn about the stale runs of each condition, name their harness versions, and mark each stale run. `asc pin` warns when the pin mixes sessions or votes of several harness versions.
 - Both reporters call the reference of a pin comparison "Pin" or "Pinned". "Baseline" means only the condition without the plugins.
 - `@ascendo/reporter-html` is an optional peer of the CLI.

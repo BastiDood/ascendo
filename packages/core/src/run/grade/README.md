@@ -2,7 +2,7 @@
 
 A grader checks one finished run. It returns a score from 0 to 1. The run score is the weighted mean of the grader scores. A run passes only when its score is 1, so a run passes only when every grader with a positive weight scores 1.
 
-Each file in the `+graders/` directory of a case is one grader. A `.ts` grader exports a `Grader` object with a `check` function, often from a preset of `@ascendo/core/presets`. A `.md` grader is a judge: a model that grades the run against the rubric in the file body.
+Each `.ts` or `.md` file directly in the `+graders/` directory of a case is one grader. A `.ts` grader exports a `Grader` object with a `check` function, often from a preset of `@ascendo/core/presets`. A `.md` grader is a judge: a model that grades the run against the rubric in the file body.
 
 ## Write Good Graders
 

@@ -280,6 +280,7 @@ export type WorldExport = z.infer<typeof WorldExport>;
 const GraderExport = z.strictObject({
 	weight: Weight,
 	required: z.boolean().default(false),
+	cache: z.boolean().default(false),
 	check: z.custom<Grader['check']>(value => typeof value === 'function', 'Expected a function.'),
 }) satisfies z.ZodType<Grader>;
 export type GraderExport = z.infer<typeof GraderExport>;

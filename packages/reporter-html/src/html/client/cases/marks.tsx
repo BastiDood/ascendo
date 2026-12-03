@@ -73,31 +73,24 @@ export const CACHED = {
 		icon: 'icon-[lucide--database]',
 		label: 'This invocation took the session from the store of an earlier invocation.',
 	},
-	grades: {
+	grade: {
 		icon: 'icon-[lucide--clipboard-check]',
-		label: 'This invocation took the grades from the store of an earlier invocation.',
+		label: 'This invocation took the grade from the store of an earlier invocation.',
 	},
 };
 
-/** A cached session, then cached grades, which come only with a cached session. */
-export function CachedIcons({ run: { reused } }: { run: FinishedRun }) {
-	switch (reused) {
-		case 'none':
-			return null;
-		case 'session':
-			return (
-				<span class="flex gap-1.5 text-muted-foreground">
-					<Icon class={CACHED.session.icon} label={CACHED.session.label} />
-				</span>
-			);
-		case 'grade':
-			return (
-				<span class="flex gap-1.5 text-muted-foreground">
-					<Icon class={CACHED.session.icon} label={CACHED.session.label} />
-					<Icon class={CACHED.grades.icon} label={CACHED.grades.label} />
-				</span>
-			);
-	}
+interface CachedIconProps {
+	readonly kind: keyof typeof CACHED;
+	readonly reused: boolean;
+}
+
+export function CachedIcon({ kind, reused }: CachedIconProps) {
+	const { icon, label } = CACHED[kind];
+	return reused ? (
+		<span class="flex text-muted-foreground">
+			<Icon class={icon} label={label} />
+		</span>
+	) : null;
 }
 
 /** Another harness version made a part of the attempt. */

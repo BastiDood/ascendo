@@ -519,8 +519,8 @@ function CaseKey({ compared, confidence }: { compared: boolean; confidence: numb
 				<KeyMark mark={<span class={CACHED.session.icon} />}>
 					The session came from an earlier invocation.
 				</KeyMark>
-				<KeyMark mark={<span class={CACHED.grades.icon} />}>
-					The grades came from an earlier invocation.
+				<KeyMark mark={<span class={CACHED.grade.icon} />}>
+					The grade came from an earlier invocation.
 				</KeyMark>
 				<KeyMark mark={<span class={`${STALE.icon} text-caution`} />}>
 					{STALE.label}

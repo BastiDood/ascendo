@@ -2,16 +2,18 @@ import { join, relative } from 'node:path';
 
 import type { JsonValue } from 'type-fest';
 
+import type { GradeContext } from '#contract/grade.ts';
 import { toPosix } from '#posix.ts';
 
 import { skillsOf, triggersOf } from './agent/invoked.ts';
 import { restoreDatabase } from './database.ts';
 import { digestValue } from './digest/index.ts';
-import type { Judge, Case } from './discover/index.ts';
+import type { Judge, Case, NamedGrader } from './discover/index.ts';
 import { readJson, readUnless, replaceDirectory, writeJson } from './files.ts';
 import {
 	castJudge,
-	checkGraders,
+	checkGrader,
+	checkOutcome,
 	judgeOutcome,
 	resolveJudge,
 	SharedEvidence,
@@ -72,7 +74,7 @@ export async function runAttempt(invocation: Invocation, job: AttemptJob<Case>) 
 		run: { case: evalCase.id, condition, attempt },
 		fresh: typeof cachedSession === 'undefined',
 	};
-	const { graders, judgeSessions, judgeVersions, cached } = await gradeAttempt(graded, changes);
+	const { graders, judgeSessions, judgeVersions } = await gradeAttempt(graded, changes);
 
 	const { score, passed } = scoreRun(graders);
 	const status = statusOf(session.errors);
@@ -83,7 +85,7 @@ export async function runAttempt(invocation: Invocation, job: AttemptJob<Case>) 
 		condition,
 		attempt,
 		status,
-		reused: reusedOf({ fresh: graded.fresh, cached }),
+		reused: !graded.fresh,
 		versions,
 		stale: isStale(versions, invocation.versions),
 		score,
@@ -115,17 +117,6 @@ export async function openChain(
 		},
 	);
 	return { start, key };
-}
-
-/** Whether the session and the grades came from the store. */
-interface Reuse {
-	readonly fresh: boolean;
-	readonly cached: boolean;
-}
-
-function reusedOf({ fresh, cached }: Reuse) {
-	if (fresh) return 'none';
-	return cached ? 'grade' : 'session';
 }
 
 /** Where the session of an attempt runs: its session key, its start, and its home. */
@@ -193,8 +184,8 @@ async function storeSession(
 }
 
 /**
- * The `.ts` graders and each judge keep their own cache entry, so that editing one grader or one
- * rubric votes no other judge again.
+ * Each judge and each `.ts` grader with `cache` keeps its own cache entry, so that editing one
+ * grader or one rubric grades with no other one again.
  */
 async function gradeAttempt(graded: Graded, changes: StoredSession['changes']) {
 	const { invocation, job, key } = graded;
@@ -207,37 +198,82 @@ async function gradeAttempt(graded: Graded, changes: StoredSession['changes']) {
 		settleAll(job.case.judges.map(async judge => await judgeAttempt(graded, judge, evidence))),
 	]);
 
-	const {
-		value: { graders },
-		cached,
-	} = settledValue(checking);
+	const checked = settledValue(checking);
 	const judged = settledValue(judging);
 
 	const judgeVersions = new Set<string>();
 	for (const { version } of judged) judgeVersions.add(version);
 
 	return {
-		graders: [...graders, ...judged.map(({ outcome }) => outcome)],
+		graders: [...checked, ...judged.map(({ outcome }) => outcome)],
 		judgeSessions: judged.flatMap(({ sessions }) => sessions),
 		judgeVersions: sortVersions(judgeVersions),
-		cached: cached && judged.every(({ cached }) => cached),
 	};
 }
 
+/** The databases close when the `.ts` graders settle, before any vote waits for a slot. */
 async function checkAttempt(graded: Graded, changes: StoredSession['changes']) {
-	const { invocation, job, key } = graded;
-	const { store, graderDigests } = invocation;
-	const gradeKey = digestValue({ session: key, graders: await graderDigests.get(job.case) });
-
-	return await readOrFill(graded, store.grade(key, job.attempt, gradeKey), async () => ({
-		graders: await checkSession(graded, changes),
-	}));
+	await using context = new SharedContext(graded, changes);
+	return await settleAll(
+		graded.job.case.graders.map(async named => {
+			const score = await checkOnce(graded, named, context);
+			return checkOutcome(named, score);
+		}),
+	);
 }
 
-/** The databases close when the `.ts` graders settle, before any vote waits for a slot. */
-async function checkSession(
-	{ invocation: { store, database }, job, key, run }: Graded,
+/** Only a grader with `cache` reads or writes the store. */
+async function checkOnce(graded: Graded, named: NamedGrader, context: SharedContext) {
+	if (!named.grader.cache) {
+		return { value: await checkGrader(named, await context.get(), graded.run), cached: false };
+	}
+	const entry = await gradeEntry(graded, named);
+	return await readOrFill(
+		graded,
+		entry,
+		async () => await checkGrader(named, await context.get(), graded.run),
+	);
+}
+
+/** What every `.ts` grader of an attempt reads. The first one that runs opens it. */
+class SharedContext implements AsyncDisposable {
+	readonly #graded: Graded;
+	readonly #changes: StoredSession['changes'];
+	readonly #databases = new AsyncDisposableStack();
+	#opening: Promise<GradeContext> | undefined;
+
+	constructor(graded: Graded, changes: StoredSession['changes']) {
+		this.#graded = graded;
+		this.#changes = changes;
+	}
+
+	async get() {
+		this.#opening ??= openContext(this.#graded, this.#changes, this.#databases);
+		return await this.#opening;
+	}
+
+	async [Symbol.asyncDispose]() {
+		await this.#databases.disposeAsync();
+	}
+}
+
+async function gradeEntry(
+	{ invocation: { store, checkDigests }, job, key }: Graded,
+	{ id }: NamedGrader,
+) {
+	const file = join(job.case.directory, '+graders', id);
+	const gradeKey = digestValue({
+		session: key,
+		grader: id,
+		files: await checkDigests.get(file),
+	});
+	return store.grade(key, job.attempt, gradeKey);
+}
+
+async function openContext(
+	{ invocation: { store, database }, job, key }: Graded,
 	changes: StoredSession['changes'],
+	disposables: AsyncDisposableStack,
 ) {
 	const [messages, { servers, calls, skills }] = await Promise.all([
 		store.readMessages(key, job.attempt),
@@ -245,7 +281,6 @@ async function checkSession(
 	]);
 	const snapshots = await store.readDatabases(key, job.attempt, servers);
 
-	await using disposables = new AsyncDisposableStack();
 	const byId = new Map(job.case.world.map(({ server }) => [server.id, server]));
 	const databases = snapshots.map(([id, snapshot]) => {
 		const server = byId.get(id);
@@ -260,13 +295,11 @@ async function checkSession(
 	});
 
 	const { workspace } = store.evidence(key, job.attempt);
-	const ctx = {
+	return {
 		transcript: createTranscript({ messages, calls, skills }),
 		workspace: { root: workspace, changes },
 		db: Object.fromEntries(databases),
-	};
-
-	return await checkGraders(job.case.graders, ctx, run);
+	} satisfies GradeContext;
 }
 
 async function judgeAttempt(graded: Graded, judge: Judge, evidence: SharedEvidence) {
@@ -285,7 +318,7 @@ async function judgeAttempt(graded: Graded, judge: Judge, evidence: SharedEviden
 	});
 	const entry = store.judgement(key, job.attempt, judgementKey);
 
-	const { value: judgement, cached } = await readOrFill(graded, entry, async () => {
+	const judgement = await readOrFill(graded, entry, async () => {
 		const { verdicts, sessions } = await castJudge(
 			judge.id,
 			{
@@ -306,10 +339,9 @@ async function judgeAttempt(graded: Graded, judge: Judge, evidence: SharedEviden
 	});
 
 	return {
-		outcome: judgeOutcome(judge, judgement.verdicts),
-		sessions: judgement.sessions,
-		version: judgement.version,
-		cached,
+		outcome: judgeOutcome(judge, judgement),
+		sessions: judgement.value.sessions,
+		version: judgement.value.version,
 	};
 }
 

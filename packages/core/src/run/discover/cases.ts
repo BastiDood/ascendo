@@ -9,6 +9,7 @@ import { isModule, isPublic } from '#suite/names.ts';
 import { groupEntries, type EntryFile } from './layout.ts';
 
 export interface GraderFile {
+	/** The name of the file, so that a grader and a judge of one stem differ. */
 	readonly id: string;
 	readonly file: string;
 }
@@ -85,17 +86,29 @@ function toCase(id: string, files: readonly EntryFile[]) {
 	return evalCase;
 }
 
-function addGrader(graders: GraderFile[], judges: GraderFile[], name: string, file: string) {
+function addGrader(graders: GraderFile[], judges: GraderFile[], id: string, file: string) {
+	switch (graderKindOf(id)) {
+		case 'check':
+			graders.push({ id, file });
+			break;
+		case 'judge':
+			judges.push({ id, file });
+			break;
+		case 'none':
+			break;
+	}
+}
+
+/** What a file directly in `+graders/` is. */
+export function graderKindOf(name: string) {
 	const extension = posix.extname(name);
-	const id = posix.basename(name, extension);
+	const stem = posix.basename(name, extension);
 	switch (extension) {
 		case '.ts':
-			if (isModule(id)) graders.push({ id, file });
-			break;
+			return isModule(stem) ? 'check' : 'none';
 		case '.md':
-			if (isPublic(id)) judges.push({ id, file });
-			break;
+			return isPublic(stem) ? 'judge' : 'none';
 		default:
-			break;
+			return 'none';
 	}
 }

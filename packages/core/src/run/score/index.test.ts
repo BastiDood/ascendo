@@ -17,8 +17,8 @@ describe('run scoring', () => {
 		expect.assertions(1);
 
 		const run = scoreRun([
-			{ id: 'cites-issue', weight: 1, required: false, score: 1 },
-			{ id: 'fetches-once', weight: 3, required: false, score: 0 },
+			{ id: 'cites-issue', weight: 1, required: false, score: 1, reused: false },
+			{ id: 'fetches-once', weight: 3, required: false, score: 0, reused: false },
 		]);
 
 		expect(run).toStrictEqual({ score: 0.25, passed: false });
@@ -28,8 +28,8 @@ describe('run scoring', () => {
 		expect.assertions(1);
 
 		const run = scoreRun([
-			{ id: 'names-owner', weight: 1, required: true, score: 0.5 },
-			{ id: 'cites-issue', weight: 1, required: false, score: 1 },
+			{ id: 'names-owner', weight: 1, required: true, score: 0.5, reused: false },
+			{ id: 'cites-issue', weight: 1, required: false, score: 1, reused: false },
 		]);
 
 		expect(run).toStrictEqual({ score: 0, passed: false });

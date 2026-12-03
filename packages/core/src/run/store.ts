@@ -8,9 +8,8 @@ import { logsDirectory, storeDirectory } from '#artifacts.ts';
 import type { Message, SkillRun, Trigger, WorkspaceChange } from '#contract/grade.ts';
 
 import { readJson, writeJson } from './files.ts';
-import { Verdict, type Judged } from './grade/index.ts';
+import { Score, Verdict, type Judged } from './grade/index.ts';
 import { scrub, type Locations } from './history/index.ts';
-import type { CheckGrade } from './score/index.ts';
 import { SessionDescription, statusOf } from './session.ts';
 import { readDatabase, workspaceOf, writeWorldState, type WorldState } from './snapshot.ts';
 
@@ -51,7 +50,7 @@ const StoredSession = z.strictObject({
 });
 export type StoredSession = z.infer<typeof StoredSession>;
 
-/** What only a grade miss reads. */
+/** What only a `.ts` grader that runs reads. */
 const StoredTrace = z.strictObject({
 	skills: z.array(StoredSkillRun),
 	calls: z.record(z.string(), z.record(z.string(), z.array(StoredJson))),
@@ -65,18 +64,6 @@ export interface Entry<Value> {
 	readonly file: string;
 	readonly schema: z.ZodType<Value>;
 }
-
-const Outcome = z.strictObject({
-	id: z.string(),
-	weight: z.number(),
-	required: z.boolean(),
-	score: z.number(),
-	rationale: z.string().exactOptional(),
-}) satisfies z.ZodType<CheckGrade>;
-
-/** The outcomes of the `.ts` graders. */
-const StoredGrade = z.strictObject({ graders: z.array(Outcome) });
-export type StoredGrade = z.infer<typeof StoredGrade>;
 
 /** The votes of one judge, before the vote rule, its weight, and `required` apply. */
 const StoredJudgement = z.strictObject({
@@ -162,9 +149,10 @@ export class Store {
 		return StoredTrace.parse(JSON.parse(text));
 	}
 
+	/** The score of one `.ts` grader with `cache`, before its weight and `required` apply. */
 	grade(key: string, attempt: number, grade: string) {
 		const directory = join(this.attemptDirectory(key, attempt), 'grades', grade);
-		return { directory, file: GRADE, schema: StoredGrade } satisfies Entry<StoredGrade>;
+		return { directory, file: GRADE, schema: Score } satisfies Entry<Score>;
 	}
 
 	judgement(key: string, attempt: number, judgement: string) {

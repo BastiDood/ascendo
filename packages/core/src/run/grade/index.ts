@@ -3,18 +3,20 @@ import { z } from 'zod';
 import type { GradeContext, Score as ScoreContract } from '#contract/grade.ts';
 import { AscendoError } from '#errors.ts';
 import type { Condition } from '#run/condition.ts';
-import type { GraderExport, Judge, Case } from '#run/discover/index.ts';
+import type { Judge, NamedGrader } from '#run/discover/index.ts';
 import type { CheckGrade, JudgeGrade } from '#run/score/index.ts';
 
 import { judge, tally, type Ballot, type Judged, type JudgeContext } from './judge.ts';
 
+export { digestGrader } from './digest.ts';
 export { resolveJudge, SharedEvidence, SYSTEM_PROMPT, Verdict } from './judge.ts';
 export type { Ballot, JudgeContext, Judged, JudgeSession } from './judge.ts';
 
-const Score = z.strictObject({
+export const Score = z.strictObject({
 	score: z.number().min(0).max(1),
 	rationale: z.string().exactOptional(),
 }) satisfies z.ZodType<ScoreContract>;
+export type Score = z.infer<typeof Score>;
 
 export class InvalidScoreError extends AscendoError {
 	override readonly name = 'InvalidScoreError';
@@ -54,16 +56,22 @@ export class GraderError extends AscendoError implements GraderFailure {
 	}
 }
 
-export async function checkGraders(graders: Case['graders'], ctx: GradeContext, run: GradedRun) {
-	return await Promise.all(
-		graders.map(async ({ id, grader }) => {
-			const failure = { ...run, grader: id };
-			const score = await withFailure(failure, async () =>
-				parseScore(await grader.check(ctx)),
-			);
-			return outcomeOf(id, grader, score);
-		}),
+export async function checkGrader({ id, grader }: NamedGrader, ctx: GradeContext, run: GradedRun) {
+	return await withFailure({ ...run, grader: id }, async () =>
+		parseScore(await grader.check(ctx)),
 	);
+}
+
+/** What a step returned, now or in an earlier invocation. */
+interface Filled<Value> {
+	readonly value: Value;
+	readonly cached: boolean;
+}
+
+/** The weight and `required` apply to the stored score, so that changing them runs no grader. */
+export function checkOutcome({ id, grader }: NamedGrader, { value, cached }: Filled<Score>) {
+	const { weight, required } = grader;
+	return { id, weight, required, ...value, reused: cached } satisfies CheckGrade;
 }
 
 /** The first vote of a judge runs alone, and the others follow it, each as soon as a slot is free. */
@@ -75,17 +83,19 @@ export async function castJudge(id: string, ballot: Ballot, run: GradedRun, judg
  * The vote rule, the weight, and `required` apply to the stored verdicts, so that changing them votes
  * no more. The outcome keeps each vote with its reason, in place of a rationale.
  */
-export function judgeOutcome({ id, frontMatter }: Judge, verdicts: Judged['verdicts']) {
-	const { weight, required } = frontMatter;
-	return { id, weight, required, score: tally(verdicts), votes: verdicts } satisfies JudgeGrade;
-}
-
-function outcomeOf(
-	id: string,
-	{ weight, required }: Pick<GraderExport, 'weight' | 'required'>,
-	score: z.infer<typeof Score>,
+export function judgeOutcome(
+	{ id, frontMatter }: Judge,
+	{ value: { verdicts }, cached }: Filled<Pick<Judged, 'verdicts'>>,
 ) {
-	return { id, weight, required, ...score } satisfies CheckGrade;
+	const { weight, required } = frontMatter;
+	return {
+		id,
+		weight,
+		required,
+		score: tally(verdicts),
+		votes: verdicts,
+		reused: cached,
+	} satisfies JudgeGrade;
 }
 
 async function withFailure<T>(failure: GraderFailure, task: () => Promise<T>) {

@@ -69,12 +69,21 @@ function progressVerdict(run: RunRecord, paint: Paint) {
 
 /** What the run reuses and whether it is stale, after its verdict. */
 function withOrigin(
-	{ reused, stale }: Pick<FinishedRun, 'reused' | 'stale'>,
+	{ reused, stale, graders }: Pick<FinishedRun, 'reused' | 'stale' | 'graders'>,
 	verdict: string,
 	paint: Paint,
 ) {
-	const reuse = reused === 'none' ? verdict : `${verdict}${paint('dim', `, reused ${reused}`)}`;
+	const reuse = reused ? `${verdict}${paint('dim', `, reused ${reuseText(graders)}`)}` : verdict;
 	return stale ? `${reuse}${paint('yellow', ', stale')}` : reuse;
+}
+
+/** Only a reused session has reused grades. */
+function reuseText(graders: FinishedRun['graders']) {
+	const reused = graders.filter(({ reused: own }) => own);
+	if (reused.length === 0) return 'session';
+	return reused.length === graders.length
+		? 'session and grades'
+		: `session and ${reused.length} of ${graders.length} grades`;
 }
 
 function scoredVerdict({ passed, score }: Pick<FinishedRun, 'passed' | 'score'>, paint: Paint) {

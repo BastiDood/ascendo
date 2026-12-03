@@ -42,6 +42,8 @@ export interface Invocation {
 	/** The copy of the start of each selected case, or of the conversation that the case continues. */
 	readonly starts: ReadonlyMap<StartOrigin, StartCopy>;
 	readonly graderDigests: Memo<Case, Promise<string>>;
+	/** The digest of a `.ts` grader with `cache`, by its file. */
+	readonly checkDigests: Memo<string, Promise<string>>;
 	/** Several cases can continue one turn, which still records once per condition. */
 	readonly recordings: Memo<TurnJob<Turn>, Promise<Recording>>;
 }

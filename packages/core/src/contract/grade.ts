@@ -89,11 +89,17 @@ export interface Score {
 	readonly rationale?: string;
 }
 
-/** The default export of a `+graders/*.ts` file; the file stem is its ID. */
+/** The default export of a `+graders/*.ts` file; the file name is its ID. */
 export interface Grader {
 	/** Relative weight in the run score. Defaults to 1. */
 	readonly weight?: number;
 	/** A required grader scoring below 1 sets the run score to 0. */
 	readonly required?: boolean;
+	/**
+	 * Reuses the score of a reused session while the grader, its imports, and the other files of
+	 * `+graders/` that are no grader stay the same. Set it only when the score depends on nothing else.
+	 * Defaults to false, so that the grader always runs.
+	 */
+	readonly cache?: boolean;
 	readonly check: (ctx: GradeContext) => Score | Promise<Score>;
 }

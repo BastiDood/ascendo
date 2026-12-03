@@ -213,6 +213,7 @@ export type {
 } from './parse.ts';
 export { InvalidOverridesError } from './parse.ts';
 export type { FaultedTool, Insert, ServerStart } from './worlds.ts';
+export { graderKindOf } from './cases.ts';
 export { turnKey } from './conversations.ts';
 
 async function globSuite(suite: string, patterns: readonly string[]) {

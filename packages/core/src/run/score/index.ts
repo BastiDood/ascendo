@@ -35,10 +35,13 @@ export {
 } from './verdict.ts';
 
 interface Graded {
+	/** The file name of the grader. */
 	readonly id: string;
 	readonly weight: number;
 	readonly required: boolean;
 	readonly score: number;
+	/** The score or the votes came from the store. */
+	readonly reused: boolean;
 }
 
 /** The outcome of a `.ts` grader, which may explain its score in a rationale. */

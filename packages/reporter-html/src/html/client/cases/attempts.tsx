@@ -13,7 +13,7 @@ import {
 } from '#html/client/ui/format.ts';
 import { Popover } from '#html/client/ui/popover.tsx';
 
-import { CachedIcons, Outcome, StaleIcon, TriggerBadge } from './marks.tsx';
+import { CachedIcon, Outcome, StaleIcon, TriggerBadge } from './marks.tsx';
 import type { CaseRow } from './runs.ts';
 
 type GraderOutcome = FinishedRun['graders'][number];
@@ -105,7 +105,7 @@ function AttemptRow({ id, run, graders, expected, lead }: AttemptRowProps) {
 					{run.attempt}
 					{run.status === 'interrupted' ? null : (
 						<>
-							<CachedIcons run={run} />
+							<CachedIcon kind="session" reused={run.reused} />
 							<StaleIcon run={run} />
 						</>
 					)}
@@ -195,9 +195,12 @@ interface ScoreProps {
 function Score({ attempt, run, graders }: ScoreProps) {
 	const [sole, ...others] = run.status === 'interrupted' ? [] : run.graders;
 	return graders.length === 0 && typeof sole !== 'undefined' && others.length === 0 ? (
-		<Explained attempt={attempt} outcome={sole}>
-			<Outcome run={run} />
-		</Explained>
+		<span class="flex items-center justify-end gap-1.5">
+			<CachedIcon kind="grade" reused={sole.reused} />
+			<Explained attempt={attempt} outcome={sole}>
+				<Outcome run={run} />
+			</Explained>
+		</span>
 	) : (
 		<Outcome run={run} />
 	);
@@ -205,14 +208,17 @@ function Score({ attempt, run, graders }: ScoreProps) {
 
 /** A grader score with the dot of its color. */
 function GraderScore({ attempt, outcome }: { attempt: string; outcome: GraderOutcome }) {
-	const { score } = outcome;
+	const { score, reused } = outcome;
 	return (
-		<Explained attempt={attempt} outcome={outcome}>
-			<span class="flex items-center gap-1.5">
-				<span class={`size-2.5 rounded-full ${scoreFill(score)}`} />
-				{formatRate(score)}
-			</span>
-		</Explained>
+		<span class="flex items-center gap-1.5">
+			<Explained attempt={attempt} outcome={outcome}>
+				<span class="flex items-center gap-1.5">
+					<span class={`size-2.5 rounded-full ${scoreFill(score)}`} />
+					{formatRate(score)}
+				</span>
+			</Explained>
+			<CachedIcon kind="grade" reused={reused} />
+		</span>
 	);
 }
 
