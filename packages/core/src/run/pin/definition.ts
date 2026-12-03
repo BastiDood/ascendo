@@ -10,7 +10,7 @@ import { ownOverrides } from '#run/launch.ts';
  * changes with them, because it grades differently.
  */
 export async function caseDefinition(invocation: Invocation, evalCase: Case) {
-	const { digests, settings, graderDigests, startDigests } = invocation;
+	const { settings, servers, graderDigests, startDigests } = invocation;
 	const [start, graders] = await Promise.all([
 		startDefinition(startDigests, evalCase, settings.run.harness),
 		graderDigests.get(evalCase),
@@ -21,7 +21,7 @@ export async function caseDefinition(invocation: Invocation, evalCase: Case) {
 		overrides: ownOverrides(evalCase.overrides, settings.run.harness),
 		plugins: evalCase.plugins,
 		start,
-		servers: digests.servers,
+		servers,
 		graders,
 		judges: evalCase.judges.map(judge => {
 			const { overrides, votes } = resolveJudge(settings.judge.harness, judge);

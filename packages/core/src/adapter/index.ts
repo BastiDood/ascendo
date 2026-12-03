@@ -40,3 +40,5 @@ export {
 	type Spell,
 } from '#run/history/index.ts';
 export { compareCodeUnits } from '#order.ts';
+export { layOutPlugin, type LoadedPlugin } from '#run/plugin/index.ts';
+export { settleAll } from '#run/settle.ts';

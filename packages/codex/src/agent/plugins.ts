@@ -1,7 +1,7 @@
-import { cp, link, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
-import { join, relative } from 'node:path';
+import { link, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 
-import { ifExists, type PluginRoot } from '@ascendo/core/adapter';
+import { layOutPlugin, settleAll, type LoadedPlugin } from '@ascendo/core/adapter';
 import { z } from 'zod';
 
 /** The marketplace that Ascendo writes into each session, which names the plugins under test. */
@@ -9,14 +9,6 @@ const MARKETPLACE = 'ascendo';
 
 /** The cache directory of each plugin, which Codex loads whatever version the manifest names. */
 const VERSION = 'local';
-
-/** Every manifest that Codex reads, in its order. */
-const MANIFESTS = [
-	'plugin.json',
-	join('.codex-plugin', 'plugin.json'),
-	join('.claude-plugin', 'plugin.json'),
-	join('.cursor-plugin', 'plugin.json'),
-];
 
 const Manifest = z.record(z.string(), z.json());
 
@@ -28,123 +20,86 @@ export interface InstalledPlugin {
 }
 
 /**
- * One copy of each plugin for the invocation, without its MCP servers. The fakes of the suite
- * replace them, so the copy has no MCP file and no manifest names a server. Codex therefore starts no
- * server of a plugin. `skipMcpDiscovery` has the same effect in Claude Code.
+ * Installs each plugin as `codex plugin add` would, at `plugins/cache/<marketplace>/<plugin>/local/`.
+ * Codex loads a plugin only from its cache, which is below `CODEX_HOME`, and it loads no plugin whose
+ * cache directory is a link. The cache therefore holds real directories with a hard link to each
+ * read-only file. Both are in the directory of the invocation, on one volume. The marketplace lists
+ * a second layout, so that a refresh of the cache by Codex installs no MCP server either.
  */
-export class PluginCopies {
-	readonly #directory: string;
-	/** The copy of each plugin by name, which the first session that loads it makes. */
-	readonly #copies = new Map<string, Promise<string>>();
-
-	/** `directory` holds a copy of each plugin, by name. */
-	constructor(directory: string) {
-		this.#directory = directory;
-	}
-
-	/**
-	 * Installs each plugin as `codex plugin add` would, at `plugins/cache/<marketplace>/<plugin>/local/`.
-	 * Codex loads a plugin only from its cache, which is below `CODEX_HOME`, and it loads no plugin
-	 * whose cache directory is a link. The cache therefore holds real directories whose files are
-	 * hard links to the copy of the invocation, so that a session writes no file content. Both are in
-	 * the directory of the invocation, on one volume. The marketplace lists the copies too, so that a
-	 * refresh of the cache by Codex installs no MCP server.
-	 */
-	async install(codexHome: string, plugins: readonly PluginRoot[]) {
-		const marketplace = join(codexHome, 'ascendo-marketplace');
-		const installed = await Promise.all(
-			plugins.map(async plugin => {
-				const copy = await this.#copyOf(plugin);
-				const directory = join(
-					codexHome,
-					'plugins',
-					'cache',
-					MARKETPLACE,
-					plugin.name,
-					VERSION,
-				);
-				await linkTree(copy, directory);
-				return { name: plugin.name, copy, directory };
-			}),
-		);
-
-		await mkdir(join(marketplace, '.claude-plugin'), { recursive: true });
-		await writeFile(
-			join(marketplace, '.claude-plugin', 'marketplace.json'),
-			JSON.stringify({
-				name: MARKETPLACE,
-				owner: { name: MARKETPLACE },
-				plugins: installed.map(({ name, copy }) => ({ name, source: copy })),
-			}),
-		);
-
-		const config = {
-			marketplaces: { [MARKETPLACE]: { source_type: 'local', source: marketplace } },
-			plugins: Object.fromEntries(
-				plugins.map(({ name }) => [`${name}@${MARKETPLACE}`, { enabled: true }]),
-			),
-		};
-		return {
-			installed: installed.map(
-				({ name, directory }) => ({ name, directory }) satisfies InstalledPlugin,
-			),
-			config,
-		};
-	}
-
-	async #copyOf({ name, root }: PluginRoot) {
-		const known = this.#copies.get(name);
-		if (typeof known !== 'undefined') return await known;
-
-		const made = strippedCopy(root, join(this.#directory, name));
-		this.#copies.set(name, made);
-		return await made;
-	}
-}
-
-/** The directories of `source` again below `target`, with a hard link for each file. */
-async function linkTree(source: string, target: string) {
-	const entries = await readdir(source, { recursive: true, withFileTypes: true });
-	const directories = entries.filter(entry => entry.isDirectory());
-	const files = entries.filter(entry => entry.isFile());
-	await mkdir(target, { recursive: true });
-	await Promise.all(
-		directories.map(async ({ parentPath, name }) => {
-			await mkdir(join(target, relative(source, parentPath), name), { recursive: true });
+export async function installPlugins(codexHome: string, plugins: readonly LoadedPlugin[]) {
+	const marketplace = join(codexHome, 'ascendo-marketplace');
+	const cache = join(codexHome, 'plugins', 'cache', MARKETPLACE);
+	const laidOut = await settleAll(
+		plugins.map(async plugin => {
+			const { name } = plugin;
+			const source = join(marketplace, 'plugins', name);
+			const directory = join(cache, name, VERSION);
+			await settleAll([
+				layOutWithoutServers(plugin, source),
+				layOutWithoutServers(plugin, directory),
+			]);
+			return { source, installed: { name, directory } satisfies InstalledPlugin };
 		}),
 	);
-	await Promise.all(
-		files.map(async ({ parentPath, name }) => {
-			const path = join(relative(source, parentPath), name);
-			await link(join(source, path), join(target, path));
+
+	await mkdir(join(marketplace, '.claude-plugin'), { recursive: true });
+	await writeFile(
+		join(marketplace, '.claude-plugin', 'marketplace.json'),
+		JSON.stringify({
+			name: MARKETPLACE,
+			owner: { name: MARKETPLACE },
+			plugins: laidOut.map(({ source, installed: { name } }) => ({ name, source })),
 		}),
 	);
+
+	const config = {
+		marketplaces: { [MARKETPLACE]: { source_type: 'local', source: marketplace } },
+		plugins: Object.fromEntries(
+			plugins.map(({ name }) => [`${name}@${MARKETPLACE}`, { enabled: true }]),
+		),
+	};
+	return { installed: laidOut.map(({ installed }) => installed), config };
 }
 
-/** The plugin without its MCP files, its Git directory, and the `mcpServers` of each manifest. */
-async function strippedCopy(root: string, copy: string) {
-	await cp(root, copy, { recursive: true, filter: source => isCopied(relative(root, source)) });
-	await Promise.all(MANIFESTS.map(async path => await withoutServers(join(copy, path))));
-	return copy;
+/**
+ * The fakes of the suite replace the MCP servers of the plugin, so the layout has no MCP file and no
+ * manifest names a server. Codex therefore starts no server of a plugin. `skipMcpDiscovery` has the
+ * same effect in Claude Code.
+ */
+async function layOutWithoutServers(plugin: LoadedPlugin, target: string) {
+	const files = plugin.files.filter(file => !isMcpFile(file));
+	await layOutPlugin({ ...plugin, files }, target, async ({ file, from, to }) => {
+		await (isManifest(file) ? copyWithoutServers(from, to) : link(from, to));
+	});
 }
 
-/** Codex finds MCP servers in `.mcp.json` and `mcp.json`. No session reads `.git`. */
-function isCopied(path: string) {
-	switch (path) {
+/** Whether Codex finds MCP servers in `file` of the plugin. */
+function isMcpFile(file: string) {
+	switch (file) {
 		case '.mcp.json':
 		case 'mcp.json':
-		case '.git':
-			return false;
-		default:
 			return true;
+		default:
+			return false;
 	}
 }
 
-/** Removes `mcpServers` from the manifest, which declares the servers inline or names their files. */
-async function withoutServers(manifest: string) {
-	const text = await ifExists(async () => await readFile(manifest, 'utf8'));
-	if (typeof text === 'undefined') return;
+/** Whether `file` is a manifest of the plugin that Codex reads. */
+function isManifest(file: string) {
+	switch (file) {
+		case 'plugin.json':
+		case '.codex-plugin/plugin.json':
+		case '.claude-plugin/plugin.json':
+		case '.cursor-plugin/plugin.json':
+			return true;
+		default:
+			return false;
+	}
+}
 
+/** A new file, as a hard link would pass the change on to the plugin of every other session. */
+async function copyWithoutServers(manifest: string, copy: string) {
+	const text = await readFile(manifest, 'utf8');
 	const { mcpServers: _, ...rest } = Manifest.parse(JSON.parse(text));
-	await writeFile(manifest, JSON.stringify(rest));
+	await writeFile(copy, JSON.stringify(rest), { mode: 0o444 });
 }

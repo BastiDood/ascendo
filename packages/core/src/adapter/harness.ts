@@ -2,7 +2,8 @@ import type { StandardJSONSchemaV1, StandardSchemaV1 } from '@standard-schema/sp
 import type { JsonObject } from 'type-fest';
 
 import type { Message, SkillRun } from '#contract/grade.ts';
-import type { PluginRoot, Spell } from '#run/history/index.ts';
+import type { Spell } from '#run/history/index.ts';
+import type { LoadedPlugin } from '#run/plugin/index.ts';
 import type { HarnessDescription, Totals } from '#run/session.ts';
 import type { RateLimit } from '#run/stop.ts';
 
@@ -14,12 +15,6 @@ export interface HarnessHost {
 	readonly env: Readonly<Record<string, string | undefined>>;
 	/** After a rejection, no session of the invocation can succeed. */
 	readonly onRateLimit: (limit: RateLimit) => void;
-	/**
-	 * The directory of the harness in the directory of the invocation, which the caller deletes. The
-	 * homes of its sessions are in `agents/` and `judges/` below it. The harness keeps what its
-	 * sessions share in any other entry, so that it writes that once for the invocation.
-	 */
-	readonly directory: string;
 }
 
 /** What every session of a harness takes. */
@@ -45,8 +40,8 @@ export interface AgentRun extends SessionRun {
 	readonly prompt: string;
 	/** The overrides that the case or the turn gives this harness, which `Harness.overrides` checked. */
 	readonly overrides: JsonObject;
-	/** The plugins under test; none in the baseline condition. */
-	readonly plugins: readonly PluginRoot[];
+	/** The plugins under test, each at its read-only copy; none in the baseline condition. */
+	readonly plugins: readonly LoadedPlugin[];
 	readonly servers: readonly ToolServer[];
 	/**
 	 * The `recording` of the turn that this session continues. The harness restores it below `home`

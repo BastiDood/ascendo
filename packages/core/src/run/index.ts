@@ -6,7 +6,7 @@ import { artifactsDirectory } from '#artifacts.ts';
 import { listTools } from './agent/index.ts';
 import { runAttempt } from './attempt.ts';
 import { createTemplate } from './database.ts';
-import { digestPaths, digestWithImports, ImportRecorder } from './digest/index.ts';
+import { digestWithImports, ImportRecorder } from './digest/index.ts';
 import { discoverSuite, type Case } from './discover/index.ts';
 import { Homes } from './homes.ts';
 import type { Invocation } from './invocation.ts';
@@ -21,7 +21,7 @@ import {
 	type Attempts,
 	type Chain,
 } from './plan/index.ts';
-import { loadPlugins, type Plugin } from './plugin/index.ts';
+import { copyPlugins, loadPlugins, type Plugin } from './plugin/index.ts';
 import { createReportId } from './report-id.ts';
 import {
 	buildReport,
@@ -82,6 +82,7 @@ interface SharedRun extends Pick<
 	| 'root'
 	| 'force'
 	| 'plugins'
+	| 'servers'
 	| 'database'
 	| 'templates'
 	| 'listings'
@@ -104,8 +105,6 @@ interface SharedRun extends Pick<
 	/** The most runs of each case in each condition that the waves of a role plan. */
 	readonly maxRuns: number;
 	readonly scheduler: Scheduler;
-	readonly pluginDigests: ReadonlyMap<string, string>;
-	readonly servers: string;
 }
 
 /**
@@ -123,24 +122,19 @@ export async function runSuite({
 	signal,
 	onRun,
 }: RunOptions) {
-	const plugins = await loadPlugins({
+	const sources = await loadPlugins({
 		source,
 		root,
 		reserved: [suite, artifactsDirectory(root)],
 	});
-	const { config, cases: discovered, modules } = await discoverWithImports(suite, plugins);
+	const { config, cases: discovered, modules } = await discoverWithImports(suite, sources);
 	const cases = selectCases(discovered, globs);
-	const [pluginDigests, servers] = await Promise.all([
-		Promise.all(
-			plugins.map(
-				async ({ name, root: own, files }) =>
-					[name, await digestPaths(own, files)] as const,
-			),
-		),
-		digestWithImports(modules, suite, ['+servers']),
-	]);
 
-	await using directory = await TemporaryDirectory.create('ascendo-');
+	await using temporary = await TemporaryDirectory.create('ascendo-');
+	const { path: directory } = temporary;
+	// No harness ID has a plus sign, so that no directory of a harness has this name.
+	const plugins = await copyPlugins(sources, join(directory, '+plugins'));
+
 	const shared: SharedRun = {
 		root,
 		mode,
@@ -148,7 +142,7 @@ export async function runSuite({
 		force,
 		signal,
 		failure: new AbortController(),
-		directory: directory.path,
+		directory,
 		id: createReportId(),
 		suite: basename(suite),
 		globs,
@@ -157,8 +151,7 @@ export async function runSuite({
 		maxRuns: config.maxRuns,
 		scheduler: new Scheduler(config.concurrency),
 		plugins: new Map(plugins.map(plugin => [plugin.name, plugin])),
-		pluginDigests: new Map(pluginDigests),
-		servers,
+		servers: await digestWithImports(modules, suite, ['+servers']),
 		database: config.database,
 		templates: new Memo(async server => await createTemplate(server, config.database)),
 		listings: new Memo(({ tools }) => listTools(tools)),
@@ -166,7 +159,7 @@ export async function runSuite({
 			async start => await digestWithImports(modules, start, ['+world.ts', '+workspace']),
 		),
 		graderDigests: new Memo(
-			async ({ directory }) => await digestWithImports(modules, directory, ['+graders']),
+			async ({ directory: own }) => await digestWithImports(modules, own, ['+graders']),
 		),
 	};
 
@@ -209,7 +202,6 @@ async function openLane(
 		concurrency,
 		scheduler,
 		plugins,
-		pluginDigests,
 		servers,
 		database,
 		templates,
@@ -232,17 +224,15 @@ async function openLane(
 		},
 	};
 	const homes = join(directory, harness.id);
-	const sessions = harness.start({ ...host, directory: homes });
-	const judges =
-		judgeHarness === harness
-			? sessions
-			: judgeHarness.start({ ...host, directory: join(directory, judgeHarness.id) });
+	const sessions = harness.start(host);
+	const judges = judgeHarness === harness ? sessions : judgeHarness.start(host);
 
 	// The memo of the recordings calls back into the invocation that holds it.
 	const invocation: Invocation = {
 		root,
 		settings: resolveSettings(harness, concurrency),
 		plugins,
+		servers,
 		force,
 		sandbox: { sessions, judges, ledger: new Ledger() },
 		database,
@@ -251,12 +241,7 @@ async function openLane(
 		homes: new Homes(join(homes, 'agents')),
 		judges: join(homes, 'judges'),
 		signal: halt,
-		digests: {
-			harness: version,
-			judge,
-			plugins: pluginDigests,
-			servers,
-		},
+		digests: { harness: version, judge },
 		templates,
 		listings,
 		startDigests,
@@ -398,7 +383,7 @@ async function runWave(
 
 /** What the invocation compares with the pin. The definitions read the same memoized digests as the session keys. */
 async function pinContextOf(invocation: Invocation, harness: string, cases: readonly Case[]) {
-	const { root, digests, settings } = invocation;
+	const { root, plugins, digests, settings } = invocation;
 	const [definitions, pinned] = await Promise.all([
 		Promise.all(
 			cases.map(
@@ -410,7 +395,9 @@ async function pinContextOf(invocation: Invocation, harness: string, cases: read
 	]);
 	const inputs = {
 		harness: digests.harness,
-		plugins: Object.fromEntries(digests.plugins),
+		plugins: Object.fromEntries(
+			[...plugins.values()].map(({ name, digest }) => [name, digest]),
+		),
 		run: settings.run,
 		definitions: Object.fromEntries(definitions),
 	} satisfies PinInputs;

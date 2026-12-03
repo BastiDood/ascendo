@@ -7,7 +7,6 @@ import { AscendoError } from '#errors.ts';
 import { compareCodeUnits } from '#order.ts';
 import { toPosix } from '#posix.ts';
 import { ifExists } from '#run/files.ts';
-import type { PluginRoot } from '#run/history/index.ts';
 
 import {
 	AgentManifest,
@@ -17,12 +16,12 @@ import {
 	ClaudeMcpFile,
 	manifestServersOf,
 } from './declarations.ts';
-import { listPluginFiles, type PluginFiles, type Project } from './list/index.ts';
+import type { LoadedPlugin } from './layout.ts';
+import { listPluginFiles, type Project } from './list/index.ts';
 
+export { copyPlugins, type PluginCopy } from './copy.ts';
 export { UnsupportedMcpError } from './declarations.ts';
-
-/** A plugin at its root, with what it consists of there. */
-interface LoadedPlugin extends PluginRoot, PluginFiles {}
+export { layOutPlugin, type LoadedPlugin } from './layout.ts';
 
 /** A plugin with a Claude manifest, a Codex manifest, an Agent Plugins manifest, or several of them. */
 export interface Plugin extends LoadedPlugin {

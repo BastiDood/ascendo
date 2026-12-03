@@ -8,7 +8,7 @@ import {
 	type OpenServer,
 	type ToolListing,
 } from './agent/index.ts';
-import { ofPluginCondition, type Condition } from './condition.ts';
+import type { Condition } from './condition.ts';
 import { openDatabase, restoreDatabase, type Database } from './database.ts';
 import { digestValue } from './digest/index.ts';
 import type { Overrides, Server, ServerStart, Turn } from './discover/index.ts';
@@ -16,7 +16,7 @@ import { readSession, type Recording } from './history/index.ts';
 import type { SessionPaths } from './homes.ts';
 import type { Invocation } from './invocation.ts';
 import type { TurnJob } from './plan/index.ts';
-import type { Plugin } from './plugin/index.ts';
+import type { PluginCopy } from './plugin/index.ts';
 import type { SessionKind } from './session.ts';
 import { readDatabase } from './snapshot.ts';
 
@@ -71,7 +71,7 @@ export async function startOf(
 
 /** Everything that changes what a session does, so that a cached session is reused only for the same inputs. */
 export function sessionKey(
-	{ digests, settings }: Invocation,
+	{ digests, settings, servers, plugins: copies }: Invocation,
 	condition: Condition,
 	{ digest, plugins }: KeyedStart,
 	subject: JsonObject,
@@ -79,9 +79,9 @@ export function sessionKey(
 	return digestValue({
 		harness: digests.harness,
 		condition,
-		plugins: ofPluginCondition(condition, inSet(digests.plugins, plugins)) ?? [],
+		plugins: loadedPlugins(copies, condition, plugins).map(({ digest: own }) => own),
 		run: settings.run,
-		servers: digests.servers,
+		servers,
 		start: digest,
 		subject,
 	});
@@ -107,7 +107,7 @@ export interface Launch extends Pick<AgentRun, 'prompt' | 'raw'> {
 export interface LaunchedSession extends SessionPaths {
 	readonly worlds: readonly OpenServer[];
 	/** The plugins that the session loaded. */
-	readonly plugins: readonly Plugin[];
+	readonly plugins: readonly PluginCopy[];
 	readonly agent: AgentResult;
 }
 
@@ -116,7 +116,7 @@ export class Launched implements LaunchedSession, AsyncDisposable {
 	readonly home: string;
 	readonly cwd: string;
 	readonly worlds: readonly OpenServer[];
-	readonly plugins: readonly Plugin[];
+	readonly plugins: readonly PluginCopy[];
 	readonly agent: AgentResult;
 	readonly #open: AsyncDisposableStack;
 
@@ -144,7 +144,7 @@ export async function launch(
 	const { settings, sandbox, signal } = invocation;
 	await using disposables = new AsyncDisposableStack();
 
-	const plugins = ofPluginCondition(condition, inSet(invocation.plugins, set)) ?? [];
+	const plugins = loadedPlugins(invocation.plugins, condition, set);
 	const opened = await openStart(invocation, { start, paths }, disposables);
 	const agent = await runAgent({
 		...run,
@@ -164,15 +164,27 @@ export function ownOverrides(overrides: Overrides, harness: string) {
 	return overrides[harness] ?? {};
 }
 
-/** The entry of each plugin of `set`, in set order; discovery checked that the source has each. */
-function inSet<Value>(entries: ReadonlyMap<string, Value>, set: readonly string[]) {
-	return set.map(name => {
-		const entry = entries.get(name);
-		if (typeof entry === 'undefined') {
-			throw new TypeError(`The plugin source has no plugin ${name}.`);
-		}
-		return entry;
-	});
+/**
+ * The plugins of `set` in set order, none in the baseline condition; discovery checked that the source
+ * has each.
+ */
+function loadedPlugins(
+	plugins: Invocation['plugins'],
+	condition: Condition,
+	set: readonly string[],
+) {
+	switch (condition) {
+		case 'baseline':
+			return [];
+		case 'plugin':
+			return set.map(name => {
+				const plugin = plugins.get(name);
+				if (typeof plugin === 'undefined') {
+					throw new TypeError(`The plugin source has no plugin ${name}.`);
+				}
+				return plugin;
+			});
+	}
 }
 
 async function openStart(

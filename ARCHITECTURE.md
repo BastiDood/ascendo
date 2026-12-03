@@ -222,6 +222,18 @@ The list differs from that of Git in these ways:
 
 A manifest that a rule ignores is a `PluginSourceError`. An ignored MCP file is no part of the plugin, so it declares no server. A manifest that names one is an `InvalidPluginFileError`.
 
+Core copies the listed files of each plugin once for the invocation, before any session, to `+plugins/<index>/<directory>/` in the directory of the invocation. Every session of every harness loads that copy. The session key covers the digest of the copy. An edit of a plugin during an invocation thus changes neither.
+
+- The copy is read-only. A session that writes to a file of its plugin fails. A plugin keeps its state in `CLAUDE_PLUGIN_DATA`, as Claude Code documents.
+  - Each file has no write permission. Its execute permission stays. The digest does not cover that permission, so a change of it alone needs `--force`.
+  - Each directory has no write permission. Windows ignores this permission of a directory. There, a session can add files to the copy or delete files from it.
+- What a session copies out of its plugin can take over these permissions. An agent that edits such a file then has to change its permission first.
+- A deletion that a directory without write permission refuses restores the permissions of the tree and runs again. This covers the copy, the homes, and what they leave in the store.
+- `copyFile` clones each file where the volume supports it. A hard link to the source would pass on an edit in place.
+- An ignored `node_modules/` is linked into the copy, so that hooks can import its packages. No key covers the packages. They stay writable.
+- The copy has nothing above the plugin, as with an installed plugin.
+- `claude()` loads the copy by its path, at no cost per session. `codex()` links it into the home of each session (see below).
+
 `plugins` in `+config.ts` lists the plugins that every case loads together. It defaults to every plugin of the source.
 
 A case or a root turn can set its own `plugins` in its front matter. A case that continues a turn and a child turn load the plugins of the turn that they continue. They therefore cannot set `plugins`.
@@ -230,12 +242,11 @@ The plugin condition of `claude()` loads the plugins of its set with `skipMcpDis
 
 The plugin condition of `codex()` installs each plugin of its set into the home of the session. The install matches `codex plugin add`:
 
-- `codex()` copies each plugin once for the invocation, to `codex/plugins/<plugin>/` in the directory of the invocation. The first session that loads the plugin makes the copy.
-- The copy has no MCP servers. `codex()` leaves out `.mcp.json`, `mcp.json`, and `.git`. It removes `mcpServers` from each manifest that Codex reads: `plugin.json`, `.codex-plugin/plugin.json`, `.claude-plugin/plugin.json`, and `.cursor-plugin/plugin.json`. Codex therefore starts no server of a plugin. `skipMcpDiscovery` has the same effect in Claude Code.
 - Codex loads a plugin only from `plugins/cache/<marketplace>/<plugin>/<version>/` of `CODEX_HOME`. It loads no plugin whose directory there is a symbolic link or a junction.
-  - Each session therefore gets real directories at `plugins/cache/ascendo/<plugin>/local/`. Each file there is a hard link to the copy of the invocation. A session thus writes no file content.
+  - Each session therefore gets real directories at `plugins/cache/ascendo/<plugin>/local/`. Each file there is a hard link to a read-only file of the copy. `node_modules/` is linked as in the copy.
   - Codex loads `local` whatever version the manifest names.
-- A marketplace named `ascendo` lists the copies. The config enables each plugin. A refresh of the cache by Codex installs the copy again, which has no MCP server either.
+- The session loads no MCP server of a plugin. `codex()` leaves out `.mcp.json` and `mcp.json`. It writes each manifest that Codex reads as a new read-only file without `mcpServers`: `plugin.json`, `.codex-plugin/plugin.json`, `.claude-plugin/plugin.json`, and `.cursor-plugin/plugin.json`. Codex therefore starts no server of a plugin. `skipMcpDiscovery` has the same effect in Claude Code.
+- A marketplace named `ascendo` lists a second layout of each plugin, which is in the home too and is the same. The config enables each plugin. A refresh of the cache by Codex installs that layout, which has no MCP server either.
 
 Every MCP server is a user server. A fake in `+servers/` stands for a server that the user installed before the run. Both conditions therefore open every fake.
 
@@ -789,8 +800,7 @@ The harness owns the isolation of its sessions. `claude()` isolates them as foll
     - `CLAUDE_CODE_DISABLE_REFUSAL_FALLBACK=1`: a refusal does not switch the session to a fallback model. Every score thus comes from the configured model.
     - `CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1`: no small-model request names the session. This saves its cost in every run.
 - Each invocation has one temporary directory, `ascendo-XXXXXX` in the temp directory of the OS. It is the only directory that `mkdtemp` creates.
-  - The temporary directory holds one directory for the harness, named by its `id`. That directory holds the home of every session in `agents/` and `judges/`.
-  - Core passes that directory to the harness as `HarnessHost.directory`. The harness keeps what its sessions share in any other entry, so that it writes it once for the invocation. `codex()` keeps its plugin copies in `plugins/`.
+  - The temporary directory holds the plugin copies in `+plugins/` and one directory for the harness, named by its `id`. No ID has a plus sign. That directory holds the home of every session in `agents/` and `judges/`.
   - Each session has a home of its own. A session therefore never reads the configuration, the memory, or the sessions of the user or of another session.
   - Core creates the home and the working directory below it. Core passes both to the harness.
   - `claude()` keeps its state in `.claude/` of the home. This matches the machine of a user.

@@ -6,19 +6,16 @@ import type { Recording } from './history/index.ts';
 import type { Homes } from './homes.ts';
 import type { Memo } from './memo.ts';
 import type { TurnJob } from './plan/index.ts';
-import type { Plugin } from './plugin/index.ts';
+import type { PluginCopy } from './plugin/index.ts';
 import type { Slots } from './schedule.ts';
 import type { Settings } from './settings.ts';
 import type { Store } from './store.ts';
 
-export interface SharedDigests {
+export interface HarnessDigests {
 	/** The harness version, which pins what the harness does. */
 	readonly harness: string;
 	/** The version of the judge harness. */
 	readonly judge: string;
-	/** The digest of each plugin of the plugin source, by name. */
-	readonly plugins: ReadonlyMap<string, string>;
-	readonly servers: string;
 }
 
 export interface Invocation {
@@ -26,7 +23,9 @@ export interface Invocation {
 	readonly root: string;
 	readonly settings: Settings;
 	/** Every plugin of the plugin source, by name; a session loads the plugins of its set. */
-	readonly plugins: ReadonlyMap<string, Plugin>;
+	readonly plugins: ReadonlyMap<string, PluginCopy>;
+	/** The digest of `+servers/`. */
+	readonly servers: string;
 	/** Runs everything again instead of reading the cache. */
 	readonly force: boolean;
 	readonly sandbox: Sandbox;
@@ -40,7 +39,7 @@ export interface Invocation {
 	/** The directory of the homes of the judges of each attempt. */
 	readonly judges: string;
 	readonly signal: AbortSignal;
-	readonly digests: SharedDigests;
+	readonly digests: HarnessDigests;
 	readonly templates: Memo<Server, Promise<Uint8Array>>;
 	/** `tools/list` of the fake server, which converts every schema to JSON Schema. */
 	readonly listings: Memo<Server, ToolListing>;

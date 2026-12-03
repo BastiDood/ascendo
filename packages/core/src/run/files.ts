@@ -60,7 +60,8 @@ export async function replaceDirectory<T>(target: string, fill: (staging: string
 
 /**
  * Deletes the directory at `path`, if any. Outside Windows, an entry of a directory without write
- * permission cannot be deleted. A session can make such a directory.
+ * permission cannot be deleted. A session can make such a directory, also by a copy from its
+ * read-only plugin.
  */
 export async function removeTree(path: string) {
 	try {
