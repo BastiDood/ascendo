@@ -16,7 +16,14 @@ import type { Invocation } from './invocation.ts';
 import { Ledger } from './ledger.ts';
 import { Memo } from './memo.ts';
 import { planOf, type Mode } from './mode.ts';
-import { caseDefinition, readPin, type PlannedInputs } from './pin/index.ts';
+import {
+	caseDefinition,
+	pinConflictOf,
+	readPin,
+	sharedFilesOf,
+	type PinConflict,
+	type PlannedInputs,
+} from './pin/index.ts';
 import {
 	attemptsOf,
 	planChains,
@@ -62,6 +69,8 @@ export interface RunOptions {
 	/** Finished runs stay in the cache and in the report. */
 	readonly signal: AbortSignal;
 	readonly onRun: (run: RunRecord, progress: Progress) => void;
+	/** Receives each conflict with a pin before any session runs. */
+	readonly onPinConflict: (conflict: PinConflict) => void;
 }
 
 /**
@@ -111,6 +120,8 @@ interface SharedRun extends Pick<
 	/** The most runs of each case in each condition that the waves of a role plan. */
 	readonly maxRuns: number;
 	readonly scheduler: Scheduler;
+	/** The files that each case shares with the plugins that it loads. */
+	readonly sharedFiles: Memo<Case, Promise<readonly string[]>>;
 }
 
 /**
@@ -127,6 +138,7 @@ export async function runSuite({
 	force,
 	signal,
 	onRun,
+	onPinConflict,
 }: RunOptions) {
 	const sources = await loadPlugins({
 		source,
@@ -146,6 +158,7 @@ export async function runSuite({
 	const plugins = settledValue(copying);
 	const starts = settledValue(starting);
 
+	const sourcesByName = new Map(sources.map(plugin => [plugin.name, plugin]));
 	const shared: SharedRun = {
 		root,
 		mode,
@@ -171,6 +184,10 @@ export async function runSuite({
 			async ({ directory: own }) => await digestWithImports(modules, own, ['+graders']),
 		),
 		checkDigests: new Memo(async file => await digestGrader(modules, file)),
+		sharedFiles: new Memo(
+			async evalCase =>
+				await sharedFilesOf({ root, suite, modules, plugins: sourcesByName }, evalCase),
+		),
 	};
 
 	// Every harness reads its pin before any session runs, so that a broken pin costs nothing.
@@ -182,6 +199,11 @@ export async function runSuite({
 			return own.length === 0 ? [] : [openLane(shared, harness, own)];
 		}),
 	);
+	for (const { pinContext } of lanes) {
+		const { conflict } = pinContext;
+		if (typeof conflict !== 'undefined') onPinConflict(conflict);
+	}
+
 	let total = 0;
 	let finished = 0;
 	return await Promise.all(
@@ -219,6 +241,7 @@ async function openLane(
 		starts,
 		graderDigests,
 		checkDigests,
+		sharedFiles,
 	}: SharedRun,
 	harness: Harness,
 	cases: readonly Case[],
@@ -269,7 +292,7 @@ async function openLane(
 		cases,
 		plan,
 		chains: planChains({ cases, conditions: plan.conditions }),
-		pinContext: await pinContextOf(invocation, harness.id, cases),
+		pinContext: await pinContextOf(invocation, sharedFiles, cases),
 	};
 }
 
@@ -322,7 +345,8 @@ async function runLane(
 		maxRuns,
 		stopped,
 		cost: invocation.sandbox.ledger.totals,
-		...pinContext,
+		inputs: pinContext.inputs,
+		pinned: pinContext.pinned,
 	});
 	const file = await writeReport(root, harness, report);
 
@@ -414,14 +438,22 @@ async function runWave(
 }
 
 /** What the invocation compares with the pin. The definitions read the same memoized digests as the session keys. */
-async function pinContextOf(invocation: Invocation, harness: string, cases: readonly Case[]) {
+async function pinContextOf(
+	invocation: Invocation,
+	sharedFiles: SharedRun['sharedFiles'],
+	cases: readonly Case[],
+) {
 	const { root, plugins, settings } = invocation;
+	const { harness } = settings.run;
 	const [definitions, pinned] = await Promise.all([
 		Promise.all(
-			cases.map(
-				async evalCase =>
-					[evalCase.id, await caseDefinition(invocation, evalCase)] as const,
-			),
+			cases.map(async evalCase => {
+				const [digest, shared] = await Promise.all([
+					caseDefinition(invocation, evalCase),
+					sharedFiles.get(evalCase),
+				]);
+				return [evalCase.id, { digest, plugins: evalCase.plugins, shared }] as const;
+			}),
 		),
 		readPin(root, harness),
 	]);
@@ -432,7 +464,7 @@ async function pinContextOf(invocation: Invocation, harness: string, cases: read
 		run: settings.run,
 		definitions: Object.fromEntries(definitions),
 	} satisfies PlannedInputs;
-	return { inputs, pinned };
+	return { inputs, pinned, conflict: pinConflictOf(harness, pinned, inputs) };
 }
 
 /** Discovery loads every module of the suite, so that the recorder sees each of their imports. */
@@ -490,8 +522,11 @@ export type {
 } from './score/index.ts';
 export {
 	InvalidPinError,
+	PinConflictError,
+	pinConflictText,
 	pinReport,
 	PinSourceError,
+	type PinConflict,
 	type FullPinComparison,
 	type Pin,
 	type PinChange,

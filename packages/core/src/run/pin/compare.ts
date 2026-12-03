@@ -127,7 +127,7 @@ export function casesOf(cases: readonly ReportCase[], definitions: PinInputs['de
 function definitionOf(definitions: PinInputs['definitions'], id: string) {
 	const definition = definitions[id];
 	if (typeof definition === 'undefined') throw new TypeError(`The report defines no case ${id}.`);
-	return definition;
+	return definition.digest;
 }
 
 export function pinOf({ id, startedAt, inputs, cases }: PinSource) {

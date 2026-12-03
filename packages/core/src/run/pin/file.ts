@@ -24,13 +24,22 @@ const ConditionVersions = z.strictObject({
 	judge: z.array(z.string()).readonly(),
 }) satisfies z.ZodType<RunVersions>;
 
+const CaseInputs = z.strictObject({
+	/** The `caseDefinition` of the case. */
+	digest: z.string(),
+	/** The plugins that the case loads. */
+	plugins: z.array(z.string()).readonly(),
+	/** The files of these plugins that the case imports, relative to the project root. */
+	shared: z.array(z.string()).readonly(),
+});
+
 /** The inputs of a pin that are known before any run. */
 const PlannedInputs = z.strictObject({
 	/** The digest of each plugin of the plugin source, by name. */
 	plugins: z.record(z.string(), z.string()),
 	run: HarnessSettings,
-	/** The `caseDefinition` of each case, by case ID. */
-	definitions: z.record(z.string(), z.string()),
+	/** The definition of each case, by case ID. */
+	definitions: z.record(z.string(), CaseInputs),
 });
 export type PlannedInputs = z.infer<typeof PlannedInputs>;
 
@@ -71,7 +80,10 @@ export class InvalidPinError extends AscendoError {
 
 	/** `problem` says what is wrong in one sentence; a schema failure adds its issues as the cause. */
 	constructor(file: string, problem: string, options?: ErrorOptions) {
-		super(`${file} is not a valid pin: ${problem} Run asc pin to write it again.`, options);
+		super(
+			`${file} is not a valid pin: ${problem} Restore it, or delete it and run \`asc pin\`.`,
+			options,
+		);
 		this.file = file;
 	}
 }

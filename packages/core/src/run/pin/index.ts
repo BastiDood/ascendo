@@ -7,10 +7,13 @@ import { ifExists } from '#run/files.ts';
 import { mergeRunVersions } from '#run/stale.ts';
 
 import { pinOf, type PinSource } from './compare.ts';
-import { writePin } from './file.ts';
+import { readPin, writePin } from './file.ts';
+import { pinConflictOf, PinConflictError } from './guard.ts';
 import { chooseReport, PinSourceError, type RejectedHarness } from './source.ts';
 
 export { caseDefinition } from './definition.ts';
+export { pinConflictOf, pinConflictText, PinConflictError, type PinConflict } from './guard.ts';
+export { sharedFilesOf } from './shared.ts';
 export {
 	casesOf,
 	compareFullPin,
@@ -51,6 +54,7 @@ export async function pinReport(root: string, prefix?: string) {
 		else sources.push({ harness, source: choice });
 	}
 	if (sources.length === 0) throw new PinSourceError(rejected);
+	await checkConflicts(root, sources);
 
 	return await Promise.all(
 		sources.map(async ({ harness, source }) => {
@@ -61,6 +65,18 @@ export async function pinReport(root: string, prefix?: string) {
 			return { harness, file, pin, versions };
 		}),
 	);
+}
+
+/** Reads every pin before any is written, so that a conflict of one harness keeps the pins of all. */
+async function checkConflicts(root: string, sources: readonly HarnessSource[]) {
+	const pins = await Promise.all(
+		sources.map(async ({ harness }) => await readPin(root, harness)),
+	);
+	const conflicts = sources.flatMap(({ harness, source: { inputs } }, index) => {
+		const conflict = pinConflictOf(harness, pins[index], inputs);
+		return typeof conflict === 'undefined' ? [] : [conflict];
+	});
+	if (conflicts.length > 0) throw new PinConflictError(conflicts);
 }
 
 /** The harnesses that wrote reports, in code unit order. */

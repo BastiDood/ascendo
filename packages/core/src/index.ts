@@ -53,6 +53,8 @@ export { AscendoError, formatError } from '#errors.ts';
 export {
 	InvalidPinError,
 	pinReport,
+	PinConflictError,
+	pinConflictText,
 	PinSourceError,
 	roleLabel,
 	ROLES,
@@ -77,6 +79,7 @@ export {
 	type Pin,
 	type PinChange,
 	type PinComparison,
+	type PinConflict,
 	type PinInputs,
 	type Progress,
 	type Rejection,

@@ -1,0 +1,115 @@
+import { pinFile } from '#artifacts.ts';
+import { AscendoError } from '#errors.ts';
+import { toPosix } from '#posix.ts';
+import { shortReportId } from '#run/report-id.ts';
+
+import type { Pin, PlannedInputs } from './file.ts';
+
+/**
+ * Pinned cases that changed together with a plugin that they load. The pin cannot compare such a
+ * case, so that a regression of the plugin there would go unnoticed.
+ */
+export interface PinConflict {
+	readonly harness: string;
+	/** The ID of the pinned report. */
+	readonly report: string;
+	/** The pin file, relative to the project root. */
+	readonly file: string;
+	readonly cases: readonly string[];
+	/** The changed plugins that these cases load. */
+	readonly plugins: readonly string[];
+	/** The files that belong to a plugin and that these cases import. */
+	readonly shared: readonly string[];
+}
+
+/** The pins that a command must not replace. */
+export class PinConflictError extends AscendoError {
+	override readonly name = 'PinConflictError';
+	readonly conflicts: readonly PinConflict[];
+
+	constructor(conflicts: readonly PinConflict[]) {
+		super(conflicts.map(conflict => pinConflictText(conflict)).join('\n\n'));
+		this.conflicts = conflicts;
+	}
+}
+
+/** Absent without a pin, or when no pinned case changed together with a plugin that it loads. */
+export function pinConflictOf(harness: string, pin: Pin | undefined, inputs: PlannedInputs) {
+	if (typeof pin === 'undefined') return;
+
+	const conflict = conflictOf(pin, inputs);
+	if (typeof conflict === 'undefined') return;
+
+	return {
+		...conflict,
+		harness,
+		file: toPosix(pinFile('.', harness)),
+	} satisfies PinConflict;
+}
+
+export function conflictOf(
+	{ report, plugins: pinned, cases }: Pick<Pin, 'report' | 'plugins' | 'cases'>,
+	{ plugins: current, definitions }: Pick<PlannedInputs, 'plugins' | 'definitions'>,
+) {
+	const changedCases: string[] = [];
+	const changedPlugins = new Set<string>();
+	const sharedFiles = new Set<string>();
+	for (const { id, definition } of cases) {
+		const now = definitions[id];
+		// A removed case, or one that no glob selected, says nothing.
+		if (typeof now === 'undefined' || now.digest === definition) continue;
+
+		// A plugin that the pin does not hold has no pinned runs to regress from.
+		const changed = now.plugins.filter(
+			name => Object.hasOwn(pinned, name) && pinned[name] !== current[name],
+		);
+		if (changed.length === 0) continue;
+
+		changedCases.push(id);
+		for (const name of changed) changedPlugins.add(name);
+		for (const file of now.shared) sharedFiles.add(file);
+	}
+	if (changedCases.length === 0) return;
+
+	return {
+		report,
+		cases: changedCases,
+		plugins: [...changedPlugins],
+		shared: [...sharedFiles],
+	} satisfies Omit<PinConflict, 'harness' | 'file'>;
+}
+
+export function pinConflictText({ harness, report, file, cases, plugins, shared }: PinConflict) {
+	const names = AND.format(quoted(plugins));
+	const lines = [
+		`Cases and plugins both changed since pin \`${shortReportId(report)}\` of \`${harness}\`.`,
+		`The pin cannot compare: ${quoted(cases).join(', ')}.`,
+		`A regression of ${OR.format(quoted(plugins))} in these cases would go unnoticed.`,
+		'A case changes with its files, its imports, the fake servers, and the judge settings.',
+	];
+	if (shared.length > 0) {
+		lines.push(
+			'',
+			`Both a plugin and these cases use ${AND.format(quoted(shared))}, so that every edit there changes both:`,
+			'  - If only the suite needs the file, ignore it in `.ascignore`.',
+			'  - If the plugin needs the file, do not import it in the suite.',
+		);
+	}
+	lines.push(
+		'',
+		'Update cases before plugins:',
+		`  1. Restore the pinned version of ${names}.`,
+		'  2. Run `asc run full`, then `asc pin`.',
+		'  3. Reapply the plugin changes and run `asc run full` again.',
+		'',
+		`To accept a new reference, delete \`${file}\` and run \`asc pin\`.`,
+	);
+	return lines.join('\n');
+}
+
+function quoted(names: readonly string[]) {
+	return names.map(name => `\`${name}\``);
+}
+
+const AND = new Intl.ListFormat('en', { type: 'conjunction' });
+const OR = new Intl.ListFormat('en', { type: 'disjunction' });

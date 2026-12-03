@@ -8,11 +8,13 @@ import {
 	formatError,
 	PARTS,
 	partLabel,
+	pinConflictText,
 	pinReport,
 	runSuite,
 	shortReportId,
 	sync,
 	type Mode,
+	type PinConflict,
 	type Report,
 } from '@ascendo/core';
 import { progressLine, reportLines, type Paint } from '@ascendo/reporter-ansi';
@@ -23,6 +25,9 @@ import { cleanHtmlReports, importHtmlReporter, writeHtmlReports } from './html.t
 
 // The exit code of a process that SIGINT ends.
 const INTERRUPTED = 130;
+
+// The exit code of an invocation whose cases and plugins both changed since the pin.
+const CONFLICTED = 1;
 
 // The exit code of an invocation whose plugin condition regressed against the pin.
 const REGRESSED = 2;
@@ -53,13 +58,13 @@ asc.command('run')
 	.addCommand(
 		modeCommand(
 			'lite',
-			'Run each case with the plugin, and compare it with the pin. Exit with 2 when the plugin regressed against the pin.',
+			'Run each case with the plugin, and compare it with the pin. Exit with 2 when the plugin regressed against the pin, and with 1 when a pinned case changed together with a plugin that it loads.',
 		),
 	)
 	.addCommand(
 		modeCommand(
 			'full',
-			'Run each case with and without the plugin, give a verdict for each role, and compare both conditions with the pin. Exit with 2 when the plugin regressed against the pin.',
+			'Run each case with and without the plugin, give a verdict for each role, and compare both conditions with the pin. Exit with 2 when the plugin regressed against the pin, and with 1 when a pinned case changed together with a plugin that it loads.',
 		),
 	);
 
@@ -120,6 +125,7 @@ function modeCommand(mode: Mode, description: string) {
 			// A broken install of the reporter fails before the suite runs.
 			const html = await importHtmlReporter();
 			const root = cwd();
+			const conflicts: PinConflict[] = [];
 			const reports = await runSuite({
 				root,
 				suite: resolve(root, suite),
@@ -131,6 +137,10 @@ function modeCommand(mode: Mode, description: string) {
 				signal: interrupt.signal,
 				onRun(record, progress) {
 					stdout.write(`${progressLine(record, progress, paint)}\n`);
+				},
+				onPinConflict(conflict) {
+					conflicts.push(conflict);
+					stderr.write(`${pinConflictText(conflict)}\n\n`);
 				},
 			});
 			for (const { harness, file, report } of reports) {
@@ -151,6 +161,7 @@ function modeCommand(mode: Mode, description: string) {
 			if (typeof process.exitCode === 'undefined') {
 				for (const { report } of reports) reportRegression(report);
 			}
+			if (conflicts.length > 0) process.exitCode ??= CONFLICTED;
 		});
 }
 

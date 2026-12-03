@@ -672,6 +672,7 @@ Each harness has its own pin, `.ascendo/pins/<harness>.json`. `asc pin` reads th
 
 - A harness without one keeps its pin.
 - When no harness has one, the error gives the rejection of each harness.
+- When one harness has a conflict (see [below](#changes-of-cases-and-plugins)), no harness gets a pin.
 
 Only `asc pin` writes the pins. A regressed run therefore never becomes the reference unless the author pins it.
 
@@ -709,6 +710,19 @@ A plugin change should make no role worse. The role therefore does not change th
 In both modes, an invocation whose plugin condition is `REGRESSED` against the pin in any role exits with 2 (see [Stops](#stops)). A role that holds shows a false `REGRESSED` in at most about 2.5% of invocations. This is the one-sided error of the 95% interval.
 
 To move the reference, run `asc pin` again and commit `.ascendo/pins/`. `git log` on the pin of a harness shows each re-pin.
+
+### Changes of Cases and Plugins
+
+A pin cannot compare a case whose definition changed. When a plugin that the case loads changed too, nothing measures what the plugin change did to the case. Ascendo treats a pinned case that changed together with such a plugin as a conflict:
+
+- `asc run` prints it before any session. A complete invocation then exits with 1, unless the plugin condition regressed, which exits with 2.
+- `asc pin` throws a `PinConflictError` and writes no pin.
+- The message gives the order that keeps every comparison: restore the pinned plugin, run and pin the changed cases, and then reapply the plugin change.
+- To accept a new reference without a comparison, the author deletes the pin of the harness and runs `asc pin`. A pin that Ascendo cannot read has to be restored or deleted too.
+
+A change of a case alone, a new case, a removed case, and a plugin that the pin does not hold are no conflict.
+
+A suite can import a file that also belongs to a plugin. Every edit of that file changes both. The message then names the file. A file that only the suite needs belongs into `.ascignore`. A file that the plugin needs should not be an import of the suite. The `inputs` of a report therefore hold the shared files of each case.
 
 `lite` compares its one run per case with the pinned runs. It is therefore a cheap alarm for a large regression during iteration. It is not proof that a change is safe.
 
@@ -919,7 +933,7 @@ The next invocation reuses the finished runs from the store and completes the ot
   - The report carries the error in `stopped.message`.
   - The CLI prints the summary, the report path, and the error. It then exits with 1.
 
-A run that fails its graders is a result, not a stop. In either mode, `asc run` exits with 2 only when a complete invocation has a role of the plugin condition of any harness that is `REGRESSED` against the pin of that harness (see [Pin](#pin)).
+A run that fails its graders is a result, not a stop. In either mode, `asc run` exits with 2 only when a complete invocation has a role of the plugin condition of any harness that is `REGRESSED` against the pin of that harness (see [Pin](#pin)). Otherwise, a complete invocation with a conflict exits with 1 (see [Changes of Cases and Plugins](#changes-of-cases-and-plugins)).
 
 A stop of any harness keeps its own exit code. An interrupt exits with 130 over every other code. Otherwise, `asc run` exits with 0.
 
@@ -1003,7 +1017,7 @@ A new file goes to `store/` only when rebuilding it costs money. Every other fil
 - A `full` report also has a `verdicts` entry for each role that has a case: the test, the margin, the counted and left-out cases, the mean score of each side over the counted cases, the estimate, the interval, the verdict, `detectable`, and `waves`: the planned runs per case and the reason that the waves of the role stopped. A role whose harness stopped before the decision of its role has no `waves`.
 - Every report has `confidence`, the confidence of each interval, and `power`, the power at which each `detectable` is computed. Both apply to the pin comparisons of `lite` too.
 - A `full` report also has `sizing`, the rule of its waves: the first wave, `maxRuns`, and the target.
-- A `full` report also has `inputs`. A pin of the report holds them: the harness versions that ran the completed sessions of each condition and those that cast their votes, the digest of each plugin of the source, the `run` settings, and the definition of each case.
+- A `full` report also has `inputs`. A pin of the report holds them: the harness versions that ran the completed sessions of each condition and those that cast their votes, the digest of each plugin of the source, the `run` settings, and the definition, the plugins, and the shared files of each case. The pin itself holds only the definition of a case.
 - With a pin, a report of either mode has `pin`:
   - the ID and `startedAt` of the pinned report
   - the inputs that changed
@@ -1103,10 +1117,11 @@ The cases of the suite have their own errors:
 - `NestedCaseError`: a case is inside another case.
 - `UnmatchedGlobError`: a glob of `asc run` matches no case.
 
-The pin has two errors of its own:
+The pin has its own errors:
 
 - `PinSourceError`: `asc pin` found no report to pin. It gives the reason of each harness: `none`, `unknown`, `ambiguous`, `unreadable` (another version of Ascendo wrote the report or it is not a valid report), `lite`, `stopped`, or `subset` (globs selected the cases of the report).
-- `InvalidPinError`: `.ascendo/pins/<harness>.json` is not valid JSON or does not match the pin format. Both modes read the pin before any session. A broken pin therefore stops the invocation before it costs anything.
+- `InvalidPinError`: `.ascendo/pins/<harness>.json` is not valid JSON or does not match the pin format. Both modes read the pin before any session. A broken pin therefore stops the invocation before it costs anything. `asc pin` does not replace it either.
+- `PinConflictError`: `asc pin` would replace a pin although a pinned case changed together with a plugin that it loads. `conflicts` gives the harness, the cases, the plugins, and the shared files of each conflict.
 
 `formatError` from `@ascendo/core` renders the chain: the message of each `AscendoError`, a `ZodError` cause as its readable issues, an operating system error as its message, and any other error with its stack. Such an error comes from user code or from a bug.
 
