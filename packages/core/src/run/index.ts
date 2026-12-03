@@ -1,6 +1,7 @@
 import { basename, join } from 'node:path';
 
 import type { Harness } from '#adapter/harness.ts';
+import { artifactsDirectory } from '#artifacts.ts';
 
 import { listTools } from './agent/index.ts';
 import { runAttempt } from './attempt.ts';
@@ -122,14 +123,18 @@ export async function runSuite({
 	signal,
 	onRun,
 }: RunOptions) {
-	const plugins = await loadPlugins(source);
+	const plugins = await loadPlugins({
+		source,
+		root,
+		reserved: [suite, artifactsDirectory(root)],
+	});
 	const { config, cases: discovered, modules } = await discoverWithImports(suite, plugins);
 	const cases = selectCases(discovered, globs);
 	const [pluginDigests, servers] = await Promise.all([
 		Promise.all(
 			plugins.map(
-				async ({ name, root, components }) =>
-					[name, await digestPaths(root, components)] as const,
+				async ({ name, root: own, files }) =>
+					[name, await digestPaths(own, files)] as const,
 			),
 		),
 		digestWithImports(modules, suite, ['+servers']),

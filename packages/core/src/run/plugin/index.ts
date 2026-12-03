@@ -1,11 +1,13 @@
-import { readdir, readFile } from 'node:fs/promises';
-import { basename, join, resolve } from 'node:path';
+import { readFile } from 'node:fs/promises';
+import { basename, join, relative, resolve } from 'node:path';
 
 import { z } from 'zod';
 
 import { AscendoError } from '#errors.ts';
 import { compareCodeUnits } from '#order.ts';
+import { toPosix } from '#posix.ts';
 import { ifExists } from '#run/files.ts';
+import type { PluginRoot } from '#run/history/index.ts';
 
 import {
 	AgentManifest,
@@ -15,40 +17,18 @@ import {
 	ClaudeMcpFile,
 	manifestServersOf,
 } from './declarations.ts';
+import { listPluginFiles, type PluginFiles, type Project } from './list/index.ts';
 
 export { UnsupportedMcpError } from './declarations.ts';
 
+/** A plugin at its root, with what it consists of there. */
+interface LoadedPlugin extends PluginRoot, PluginFiles {}
+
 /** A plugin with a Claude manifest, a Codex manifest, an Agent Plugins manifest, or several of them. */
-export interface Plugin {
-	readonly name: string;
-	/** The absolute directory of the plugin. */
-	readonly root: string;
+export interface Plugin extends LoadedPlugin {
 	/** The MCP servers that the plugin declares, which the suite fakes, sorted by name. */
 	readonly servers: readonly string[];
-	/** The paths below `root` that change what a session does, for the session key. */
-	readonly components: readonly string[];
 }
-
-/**
- * What a harness loads from a plugin of any format. The MCP servers are faked, but their
- * declarations stay in the key, so that a renamed server reruns the plugin.
- */
-const COMPONENTS = [
-	'.claude-plugin',
-	'.codex-plugin',
-	'.mcp.json',
-	'agents',
-	'commands',
-	'hooks',
-	'mcp.json',
-	'output-styles',
-	'plugin.json',
-	'settings.json',
-	'skills',
-];
-
-/** A top-level directory named for a reverse-domain namespace holds the client files of an Agent Plugin. */
-const NAMESPACE = /^[a-z0-9\-]+(?:\.[a-z0-9\-]+)+$/v;
 
 /** Only a plugin inside the checkout can run offline; a remote source would be fetched. */
 const Marketplace = z.looseObject({
@@ -89,16 +69,22 @@ export class PluginSourceError extends AscendoError {
 	}
 }
 
+/** Where the plugins are, and the project that tests them. */
+export interface PluginSource extends Project {
+	/** A directory with `.claude-plugin/marketplace.json`, or one plugin. */
+	readonly source: string;
+}
+
 /**
  * The plugins that `.claude-plugin/marketplace.json` of `source` lists, or else `source` itself as
  * one plugin, sorted by name.
  */
-export async function loadPlugins(source: string) {
+export async function loadPlugins({ source, ...project }: PluginSource) {
 	const marketplace = await readOptional(
 		join(source, '.claude-plugin', 'marketplace.json'),
 		Marketplace,
 	);
-	if (typeof marketplace === 'undefined') return [await loadPlugin(resolve(source))];
+	if (typeof marketplace === 'undefined') return [await loadPlugin(resolve(source), project)];
 
 	const names = marketplace.plugins.map(({ name }) => name);
 	const repeated = names.find((name, index) => names.indexOf(name) !== index);
@@ -114,7 +100,7 @@ export async function loadPlugins(source: string) {
 					'has a remote source, which an offline run cannot fetch.',
 				);
 			}
-			const plugin = await loadPlugin(resolve(source, entry));
+			const plugin = await loadPlugin(resolve(source, entry), project);
 			if (plugin.name !== name) {
 				throw new PluginSourceError(name, `is named ${plugin.name} in its manifest.`);
 			}
@@ -129,11 +115,8 @@ export async function loadPlugins(source: string) {
  * manifest that it has. Every manifest must give the plugin the same name. Without a Claude manifest,
  * Claude Code names the plugin by its directory, so the directory must have that name too.
  */
-async function loadPlugin(root: string) {
-	const [declarations, namespaces] = await Promise.all([
-		declarationsOf(root),
-		namespacesOf(root),
-	]);
+async function loadPlugin(root: string, project: Project) {
+	const declarations = await declarationsOf(root);
 	const [first] = declarations;
 	if (typeof first === 'undefined') throw new PluginManifestError(root);
 
@@ -151,23 +134,44 @@ async function loadPlugin(root: string) {
 			`is in the directory ${directory}. Without .claude-plugin/plugin.json, Claude Code names a plugin by its directory.`,
 		);
 	}
-	return pluginOf(
-		first.name,
-		root,
-		declarations.flatMap(({ servers }) => servers),
-		[...COMPONENTS, ...namespaces, ...declarations.flatMap(({ files }) => files)],
+
+	const listed = await listPluginFiles(root, project);
+	const loaded = { name: first.name, root, ...listed } satisfies LoadedPlugin;
+	const ignored = declarations.find(({ manifest }) => !isListed(loaded, manifest));
+	if (typeof ignored !== 'undefined') {
+		throw new PluginSourceError(
+			first.name,
+			`has the manifest ${ignored.manifest}, which .gitignore or .ascignore ignores. A negated pattern in .ascignore restores it.`,
+		);
+	}
+	const servers = await Promise.all(
+		declarations.map(async declaration => await serversOf(loaded, declaration)),
 	);
+	return {
+		...loaded,
+		servers: [...new Set(servers.flat())].sort(compareCodeUnits),
+	} satisfies Plugin;
+}
+
+interface ManifestFile {
+	readonly manifest: string;
+	readonly name: string;
+}
+
+interface AgentDeclaration extends ManifestFile {
+	readonly format: 'agent';
+}
+
+interface ServerDeclaration extends ManifestFile {
+	readonly format: 'codex' | 'claude';
+	/** The servers that the manifest declares inline. */
+	readonly inline: readonly string[];
+	/** The MCP files that the manifest names. */
+	readonly named: readonly string[];
 }
 
 /** What one manifest declares. */
-interface Declaration {
-	readonly format: 'agent' | 'codex' | 'claude';
-	readonly manifest: string;
-	readonly name: string;
-	readonly servers: readonly string[];
-	/** The configuration files that the manifest names, which change what a session does. */
-	readonly files: readonly string[];
-}
+type Declaration = AgentDeclaration | ServerDeclaration;
 
 /** The declarations of each manifest that exists, in the order of Codex: Agent Plugins, Codex, then Claude. */
 async function declarationsOf(root: string) {
@@ -179,18 +183,7 @@ async function declarationsOf(root: string) {
 	return [agent, codex, claude].filter(declaration => typeof declaration !== 'undefined');
 }
 
-async function namespacesOf(root: string) {
-	const entries =
-		(await ifExists(async () => await readdir(root, { withFileTypes: true }))) ?? [];
-	return entries.flatMap(entry =>
-		entry.isDirectory() && NAMESPACE.test(entry.name) ? [entry.name] : [],
-	);
-}
-
-/**
- * The servers of `.mcp.json`, and of the manifest: inline, or in the files that it names. A Codex
- * manifest declares its servers as a Claude manifest does.
- */
+/** A Codex manifest declares its servers as a Claude manifest does. */
 async function manifestDeclaration(root: string, format: 'codex' | 'claude') {
 	const manifest = join(root, `.${format}-plugin`, 'plugin.json');
 	const parsed = await readOptional(manifest, ClaudeManifest);
@@ -198,22 +191,7 @@ async function manifestDeclaration(root: string, format: 'codex' | 'claude') {
 
 	const { name, mcpServers } = parsed;
 	const { names, files } = manifestServersOf(name, mcpServers);
-	const [fromFile, fromFiles] = await Promise.all([
-		readOptional(join(root, '.mcp.json'), ClaudeMcpFile),
-		Promise.all(files.map(async file => await readNamed(join(root, file), ClaudeMcpFile))),
-	]);
-	const servers = [...names, ...fromFiles.flat()];
-	if (typeof fromFile !== 'undefined') servers.push(...fromFile);
-	return { format, manifest, name, servers, files } satisfies Declaration;
-}
-
-/** A file that a manifest names must exist, so that a typo never hides a server. */
-async function readNamed<Output>(file: string, schema: z.ZodType<Output>) {
-	const value = await readOptional(file, schema);
-	if (typeof value === 'undefined') {
-		throw new InvalidPluginFileError(file, 'The manifest names it, but it does not exist.');
-	}
-	return value;
+	return { format, manifest, name, inline: names, named: files } satisfies ServerDeclaration;
 }
 
 /**
@@ -229,14 +207,44 @@ async function agentDeclaration(root: string) {
 	if (!isAgentPlugin) return;
 
 	const { name } = parseValue(manifest, value, AgentManifest);
-	const servers = await readOptional(join(root, 'mcp.json'), AgentMcpFile);
-	return {
-		format: 'agent',
-		manifest,
-		name,
-		servers: servers ?? [],
-		files: [],
-	} satisfies Declaration;
+	return { format: 'agent', manifest, name } satisfies AgentDeclaration;
+}
+
+/** The servers of the manifest, of the MCP files that it names, and of the MCP file of its format. */
+async function serversOf(plugin: LoadedPlugin, declaration: Declaration) {
+	switch (declaration.format) {
+		case 'agent':
+			return (await readListed(plugin, 'mcp.json', AgentMcpFile)) ?? [];
+		case 'codex':
+		case 'claude': {
+			const { inline, named } = declaration;
+			const [fromFile = [], fromNamed] = await Promise.all([
+				readListed(plugin, '.mcp.json', ClaudeMcpFile),
+				Promise.all(named.map(async file => await readNamed(plugin, file))),
+			]);
+			return [...inline, ...fromNamed.flat(), ...fromFile];
+		}
+	}
+}
+
+/** A file that a manifest names must be there, so that a typo never hides a server. */
+async function readNamed(plugin: LoadedPlugin, file: string) {
+	const servers = await readListed(plugin, file, ClaudeMcpFile);
+	if (typeof servers !== 'undefined') return servers;
+	throw new InvalidPluginFileError(
+		join(plugin.root, file),
+		'The manifest names it, but the plugin has no such file, or .gitignore or .ascignore ignores it.',
+	);
+}
+
+/** Absent when the file is no part of the plugin, so that an ignored file declares no server. */
+async function readListed<Output>(plugin: LoadedPlugin, file: string, schema: z.ZodType<Output>) {
+	const path = join(plugin.root, file);
+	if (isListed(plugin, path)) return await readOptional(path, schema);
+}
+
+function isListed({ root, files }: LoadedPlugin, path: string) {
+	return files.includes(toPosix(relative(root, path)));
 }
 
 /** Absent when the file is missing; a file that exists must parse, so that a typo never hides a server. */
@@ -263,18 +271,4 @@ function parseValue<Output>(file: string, value: unknown, schema: z.ZodType<Outp
 	throw new InvalidPluginFileError(file, 'It does not match the expected format.', {
 		cause: error,
 	});
-}
-
-function pluginOf(
-	name: string,
-	root: string,
-	servers: readonly string[],
-	components: readonly string[],
-) {
-	return {
-		name,
-		root,
-		servers: [...new Set(servers)].sort(compareCodeUnits),
-		components,
-	} satisfies Plugin;
 }

@@ -57,6 +57,6 @@ export function localDirectory(root: string) {
 }
 
 /** Every invocation writes below this directory. */
-function artifactsDirectory(root: string) {
+export function artifactsDirectory(root: string) {
 	return join(root, '.ascendo');
 }

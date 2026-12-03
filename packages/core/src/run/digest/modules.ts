@@ -1,9 +1,9 @@
 import { registerHooks, type ModuleHooks } from 'node:module';
-import { isAbsolute, join, relative, sep } from 'node:path';
+import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { compareCodeUnits } from '#order.ts';
-import { toPosix } from '#posix.ts';
+import { posixBelow, toPosix } from '#posix.ts';
 
 /**
  * The imports between the modules of a suite, by POSIX path relative to the suite. Ascendo, packages,
@@ -64,11 +64,7 @@ export class ModuleGraph {
 	#pathOf(url: string | undefined) {
 		if (typeof url === 'undefined' || !url.startsWith('file:')) return;
 
-		const path = relative(this.#suite, fileURLToPath(url));
-		// Another drive on Windows gives an absolute path.
-		if (isAbsolute(path) || path === '..' || path.startsWith(`..${sep}`)) return;
-
-		return toPosix(path);
+		return posixBelow(this.#suite, fileURLToPath(url));
 	}
 }
 

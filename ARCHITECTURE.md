@@ -36,7 +36,7 @@ A package that the files of `evals/` import is a peer: `@ascendo/core` of every 
 
 | Package                  | Role                                                                                                                             | Owns                                                                                                                                                                                       |
 | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `@ascendo/core`          | Discovery, fake tool servers, the SQLite databases, planning, the cache, grading, scoring, reports, pins.                        | `zod`, `type-fest`, `@standard-schema/spec`, `p-queue`, `@std/front-matter`, `d3-array`, `@stdlib/stats-base-dists-t-quantile`                                                             |
+| `@ascendo/core`          | Discovery, fake tool servers, the SQLite databases, planning, the cache, grading, scoring, reports, pins.                        | `zod`, `type-fest`, `@standard-schema/spec`, `p-queue`, `@std/front-matter`, `ignore`, `d3-array`, `@stdlib/stats-base-dists-t-quantile`                                                   |
 | `@ascendo/claude`        | `claude()`, the harness: Claude Code through the Claude Agent SDK.                                                               | `@anthropic-ai/claude-agent-sdk`, `@anthropic-ai/sdk`, `@modelcontextprotocol/sdk`                                                                                                         |
 | `@ascendo/codex`         | `codex()`, the harness: Codex through the Codex SDK.                                                                             | `@openai/codex-sdk`, `@modelcontextprotocol/server`, `@modelcontextprotocol/node`                                                                                                          |
 | `@ascendo/drizzle`       | `DRIZZLE`, the database adapter: the tables of `+schema.ts` and a Drizzle `db`.                                                  | `drizzle-kit`                                                                                                                                                                              |
@@ -201,10 +201,26 @@ A directory with none of these manifests is no plugin. A plugin can have several
 
 - Every manifest must give the plugin the same name. A manifest that names another plugin is an `InvalidPluginFileError`.
 - The plugin declares the servers of every manifest. Each of them needs a fake.
-- Every manifest and every file that it names are part of the session key.
 - Claude Code needs no manifest. Without `.claude-plugin/plugin.json`, it names the plugin by its directory. A plugin without a Claude manifest must therefore be in a directory with its name. Any other directory is a `PluginSourceError`.
 
 Only the bundle names its servers. A manifest that points `mcpServers` at an MCPB bundle or a URL is therefore rejected. A configuration file that the manifest names must exist.
+
+The digest of a plugin covers each of its files that no rule ignores. Discovery lists them with the `ignore` package and runs no Git. The rules apply in this order. The last pattern that matches a path wins:
+
+1. The defaults ignore `.git`, `node_modules/`, `.DS_Store`, and `Thumbs.db`.
+2. Every `.gitignore` from the Git repository of the plugin down, also outside the plugin. Without a repository, the first one is in the project directory. For a plugin outside the project directory, it is in the plugin.
+3. `.ascignore` in the project directory, which is optional. It has the syntax of `.gitignore`. It applies to the plugins inside the project directory. Its negated patterns restore what Git ignores, such as `!dist/` for build output that a hook loads.
+
+The suite and `.ascendo/` are never part of a plugin. No pattern restores them. `asc pin` and an edit of a grader therefore never change the plugin.
+
+The list differs from that of Git in these ways:
+
+- Patterns match with case on every system. Clones on different systems therefore agree.
+- `.git/info/exclude`, the global ignore file, and the index are not read. A tracked file that a `.gitignore` ignores is therefore left out.
+- A link counts as the file or the directory that it points to. A harness follows it too.
+- When Git ignores the plugin as a whole, only the `.gitignore` files inside the plugin apply.
+
+A manifest that a rule ignores is a `PluginSourceError`. An ignored MCP file is no part of the plugin, so it declares no server. A manifest that names one is an `InvalidPluginFileError`.
 
 `plugins` in `+config.ts` lists the plugins that every case loads together. It defaults to every plugin of the source.
 
@@ -829,7 +845,7 @@ A later invocation reuses either when its key matches.
 - The session key covers what changes the session:
   - the harness version (for `claude()`, the Agent SDK version: the SDK pins Claude Code)
   - the condition
-  - in the plugin condition, the digest of each plugin of the set (its manifest, its MCP declarations, `agents/`, `commands/`, `hooks/`, `output-styles/`, `settings.json`, `skills/`, and the reverse-domain directories of an Agent Plugin)
+  - in the plugin condition, the digest of each plugin of the set (each file that no rule ignores, see [Plugins](#plugins))
   - the harness ID and the settings of the harness
   - `+servers/`
   - the case ID
@@ -1038,8 +1054,8 @@ A failure in user code is wrapped with its context:
 The plugin source and the plugin sets have their own errors:
 
 - `PluginManifestError`: a plugin directory has neither `.claude-plugin/plugin.json` nor `plugin.json`.
-- `InvalidPluginFileError`: a manifest, a marketplace, or an MCP file is not valid JSON or does not match its format. The error also covers a configuration file that a manifest names and that does not exist.
-- `PluginSourceError`: a marketplace entry has a remote source or a name that its manifest does not give. The error also covers a marketplace that lists a name twice.
+- `InvalidPluginFileError`: a manifest, a marketplace, or an MCP file is not valid JSON or does not match its format. The error also covers a configuration file that a manifest names and that is no listed file of the plugin.
+- `PluginSourceError`: a marketplace entry has a remote source or a name that its manifest does not give. The error also covers a marketplace that lists a name twice and a plugin whose manifest `.gitignore` or `.ascignore` ignores.
 - `UnsupportedMcpError`: a Claude manifest points `mcpServers` at an MCPB bundle or a URL.
 - `UnknownPluginError`: `+config.ts`, a case, or a turn names a plugin that the source does not provide.
 - `MissingFakeServerError`: a plugin under test declares a server without a fake in `+servers/<server>/`.
