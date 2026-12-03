@@ -874,7 +874,7 @@ A later invocation reuses either when its key matches.
   - Editing one rubric or the judge settings votes only the judges that it changes again.
   - `judgement.json` stores each verdict and its rationale, not a score. Changing `weight`, `required`, or the rule that tallies the votes runs no judge again. Each of them applies to the stored verdicts.
 - The keys hash relative paths and contents. The keys contain no absolute path and no time. Text files hash with LF line endings.
-  - Clones on different machines and operating systems therefore share the store.
+  - Clones on different machines and operating systems therefore compute the same keys and case definitions. A pin thus compares in every clone.
 - The digests of `+servers/`, `+world.ts`, and `+graders/` also cover the suite modules that their modules import from elsewhere in the suite, directly or not, such as a shared `_shared/dates.ts`. Discovery records these imports with `module.registerHooks` while it loads the suite.
   - The digests do not cover Ascendo, packages, or project code outside the suite. A change there therefore needs `--force`.
 - An attempt, a grade, a judgement, and a recording are written into a staging directory and moved into place. An interrupted write is thus never read.
@@ -883,9 +883,7 @@ A later invocation reuses either when its key matches.
   - A stop during grading therefore keeps it. The next invocation only grades it again.
   - An attempt whose session ended with an error result is never reused. The next invocation runs it again, because its error can come from the harness, the API, or the network. The new session replaces the attempt, its grades included.
 - `full` after `lite` runs only the attempts that `lite` did not run.
-- A consumer can commit `.ascendo/store/`. The team and CI then reuse paid sessions and resume the same recorded turns.
-  - The store holds only files that Ascendo writes itself: `session.jsonl` of a recording, `transcript.jsonl`, `session.json`, `trace.json`, `grade.json`, and `judgement.json` have the working directory, the home, and the plugin roots replaced by the placeholders of recordings.
-  - Files that the agent wrote into the workspace and rows in the databases are stored as they are.
+- `session.jsonl` of a recording, `transcript.jsonl`, `session.json`, and `trace.json` have the working directory, the home, and the plugin roots replaced by the placeholders of recordings. Files that the agent wrote into the workspace, rows in the databases, and the rationales in `grade.json` and `judgement.json` are stored as they are.
 - The raw SDK stream of each turn recording, agent session, and judge vote goes to `.ascendo/local/logs/<harness>/`. Its path there is the path of its entry below `store/<harness>/`: `raw.jsonl` for a recording or an attempt and `<vote>.jsonl` for a judge vote.
   - The SDK decides its fields. They name local paths, local settings, and the usage of the account.
   - Nothing reads the logs back. They record what happened for debugging.
@@ -927,14 +925,14 @@ Below each lifecycle, each harness has a directory of its own. Its `id` names th
 ```mermaid
 flowchart TB
     root[".ascendo"]
-    ignore[".gitignore: ignores local"]
+    ignore[".gitignore: ignores everything but pins"]
     pins["pins/{harness}.json: the reference that asc pin writes, which a team commits"]
-    store["store/{harness}: paid evidence that a team can commit"]
+    store["store/{harness}: paid evidence that later invocations reuse"]
     turns["turns/{session-key}: session.jsonl, meta.json, workspace, databases/{server}.db"]
     sessions["sessions/{session-key}/{attempt}: transcript.jsonl, session.json, trace.json, workspace, databases/{server}.db"]
     grades["grades/{grade-key}/grade.json"]
     judgements["judges/{judgement-key}/judgement.json"]
-    local["local: output of this machine, never committed"]
+    local["local: output that is cheap to rebuild"]
     types["types/servers.d.ts"]
     reports["reports/{harness}/{startedAt}-{mode}-{id}.json"]
     pages["html/harnesses/{harness}/{startedAt}-{mode}-{id}.html: with @ascendo/reporter-html"]
@@ -965,14 +963,16 @@ Every file that Ascendo keeps below `evals/` and `.ascendo/` belongs to one life
 
 Version control then follows from the path alone. It needs no ignore pattern for single files.
 
-| Lifecycle                        | Directory         | Committed | Rule                                                                                                                                                                                                                                                                                      |
-| -------------------------------- | ----------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Authored suite and settings      | `evals/`          | Yes       | Written by hand. Ascendo only reads it.                                                                                                                                                                                                                                                   |
-| Paid evidence                    | `.ascendo/store/` | Optional  | Costs money to rebuild. The working directory, the home, and the plugin roots are scrubbed. The files that Ascendo writes itself therefore name no path of this machine. Files that the agent wrote and database rows are stored as they are. Commit it to share runs with a team and CI. |
-| Deliberate reference             | `.ascendo/pins/`  | Yes       | Changes only when the author runs `asc pin`. Commit it. CI then compares with the same reference.                                                                                                                                                                                         |
-| Derived and machine-local output | `.ascendo/local/` | Never     | Cheap to rebuild, only for debugging, or names local paths, local settings, and the usage of the account. `.ascendo/.gitignore` ignores it as a whole.                                                                                                                                    |
+| Lifecycle                        | Directory         | Committed | Rule                                                                                                      |
+| -------------------------------- | ----------------- | --------- | --------------------------------------------------------------------------------------------------------- |
+| Authored suite and settings      | `evals/`          | Yes       | Written by hand. Ascendo only reads it.                                                                   |
+| Paid evidence                    | `.ascendo/store/` | Never     | Costs money to rebuild. Later invocations in this checkout reuse it.                                      |
+| Deliberate reference             | `.ascendo/pins/`  | Yes       | Changes only when the author runs `asc pin`. Commit it. CI then compares with the same reference.         |
+| Derived and machine-local output | `.ascendo/local/` | Never     | Cheap to rebuild, only for debugging, or names local paths, local settings, and the usage of the account. |
 
-A new file goes to `store/` only when a checkout on another machine can reuse it and rebuilding it costs money. Every other file goes to `local/`. Ascendo never writes into `evals/`.
+`.ascendo/.gitignore` ignores everything in `.ascendo/` but itself and `pins/`.
+
+A new file goes to `store/` only when rebuilding it costs money. Every other file goes to `local/`. Ascendo never writes into `evals/`.
 
 `local/reports/<harness>/<startedAt>-<mode>-<id>.json` is the suite report, a versioned JSON document (`version: 1`) that core exports as the `Report` type. The consumer renders it (see [Reporters](#reporters)).
 
@@ -1124,7 +1124,7 @@ The types are not committed: `asc sync` rebuilds them in milliseconds. A project
 
 The CLI command is `asc sync`. It passes the current directory as the root and `./evals` (or `--suite <dir>`) as the suite.
 
-`sync` also writes `<root>/.ascendo/.gitignore`. This file ignores `local/`. A team can then commit the store.
+`sync` also writes `<root>/.ascendo/.gitignore`. This file ignores everything in `.ascendo/` but itself and `pins/`. Git thus takes only the pins.
 
 The file is part of the generated output. Ascendo rewrites it on every `asc sync`. The user therefore does not edit it.
 
