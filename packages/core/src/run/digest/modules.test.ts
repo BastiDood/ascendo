@@ -12,11 +12,11 @@ describe(ModuleGraph, () => {
 		expect.assertions(2);
 
 		const graph = new ModuleGraph(SUITE);
-		graph.record(urlOf('+servers/tracker/create.ts'), urlOf('_shared/dates.ts'));
-		graph.record(urlOf('+servers/tracker/create.ts'), urlOf('+servers/tracker/_query.ts'));
-		graph.record(urlOf('_shared/dates.ts'), urlOf('_shared/zones.ts'));
-		graph.record(urlOf('_shared/zones.ts'), urlOf('_shared/dates.ts'));
-		graph.record(urlOf('+cases/stale/+world.ts'), urlOf('_shared/fixtures.ts'));
+		record(graph, '+servers/tracker/create.ts', '_shared/dates.ts');
+		record(graph, '+servers/tracker/create.ts', '+servers/tracker/_query.ts');
+		record(graph, '_shared/dates.ts', '_shared/zones.ts');
+		record(graph, '_shared/zones.ts', '_shared/dates.ts');
+		record(graph, '+cases/stale/+world.ts', '_shared/fixtures.ts');
 
 		expect(graph.importsBeyond(SUITE, ['+servers'])).toStrictEqual([
 			'_shared/dates.ts',
@@ -27,17 +27,43 @@ describe(ModuleGraph, () => {
 		]);
 	});
 
-	test('leaves out project code, packages, and built-ins', () => {
+	test('follows project code outside the suite, also back into the suite', () => {
 		expect.assertions(1);
 
 		const graph = new ModuleGraph(SUITE);
-		const { href: project } = pathToFileURL(resolve('src/parse.ts'));
-		graph.record(urlOf('+servers/tracker/create.ts'), project);
-		graph.record(urlOf('+servers/tracker/create.ts'), 'node:fs');
+		record(graph, '+servers/tracker/create.ts', '../src/parse.ts');
+		record(graph, '../src/parse.ts', '_shared/dates.ts');
+
+		expect(graph.importsBeyond(SUITE, ['+servers'])).toStrictEqual([
+			'../src/parse.ts',
+			'_shared/dates.ts',
+		]);
+	});
+
+	test('leaves out packages, built-ins, and a linked package of Ascendo', () => {
+		expect.assertions(1);
+
+		const graph = new ModuleGraph(SUITE);
+		const importer = urlOf('+servers/tracker/create.ts');
+		graph.record({ specifier: 'node:fs', importer, imported: 'node:fs' });
+		graph.record({
+			specifier: 'zod',
+			importer,
+			imported: urlOf('../node_modules/zod/index.js'),
+		});
+		graph.record({
+			specifier: '@ascendo/core',
+			importer,
+			imported: urlOf('../../ascendo/packages/core/src/index.ts'),
+		});
 
 		expect(graph.importsBeyond(SUITE, ['+servers'])).toStrictEqual([]);
 	});
 });
+
+function record(graph: ModuleGraph, importer: string, imported: string) {
+	graph.record({ specifier: imported, importer: urlOf(importer), imported: urlOf(imported) });
+}
 
 function urlOf(path: string) {
 	const { href } = pathToFileURL(join(SUITE, path));

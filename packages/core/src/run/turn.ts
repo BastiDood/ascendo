@@ -11,7 +11,7 @@ import {
 } from './history/index.ts';
 import type { SessionPaths } from './homes.ts';
 import type { Invocation } from './invocation.ts';
-import { launch, sessionKey, startOf, type Launched, type Start } from './launch.ts';
+import { launch, ownOverrides, sessionKey, startOf, type Launched, type Start } from './launch.ts';
 import type { TurnJob } from './plan/index.ts';
 import { statusOf } from './session.ts';
 
@@ -41,7 +41,7 @@ export async function recordTurn(invocation: Invocation, job: TurnJob<Turn>) {
 			conversation: turn.conversation.id,
 			turn: turn.id,
 			prompt: turn.prompt,
-			overrides: turn.overrides,
+			overrides: ownOverrides(turn.overrides, invocation.settings.run.harness),
 		},
 	);
 

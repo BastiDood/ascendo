@@ -8,7 +8,7 @@ import type { CheckGrade, JudgeGrade } from '#run/score/index.ts';
 
 import { judge, tally, type Ballot, type Judged, type JudgeContext } from './judge.ts';
 
-export { resolveJudge, SharedEvidence, Verdict } from './judge.ts';
+export { resolveJudge, SharedEvidence, SYSTEM_PROMPT, Verdict } from './judge.ts';
 export type { Ballot, JudgeContext, Judged, JudgeSession } from './judge.ts';
 
 const Score = z.strictObject({

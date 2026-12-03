@@ -3,11 +3,21 @@ import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { compareCodeUnits } from '#order.ts';
-import { posixBelow, toPosix } from '#posix.ts';
+import { toPosix } from '#posix.ts';
+
+/** A resolved import. */
+export interface Import {
+	readonly specifier: string;
+	/** The URL of the module that imports; absent for an entry point. */
+	readonly importer?: string | undefined;
+	/** The URL of the imported module. */
+	readonly imported: string;
+}
 
 /**
- * The imports between the modules of a suite, by POSIX path relative to the suite. Ascendo, packages,
- * and project code outside the suite are not part of it, so that a change there needs `--force`.
+ * The imports between the modules of a suite and of the project code that they reach, by POSIX path
+ * relative to the suite. Ascendo, the files below `node_modules`, and the built-ins are not part of
+ * it, so that a change there needs `--force`.
  */
 export class ModuleGraph {
 	readonly #suite: string;
@@ -17,8 +27,10 @@ export class ModuleGraph {
 		this.#suite = suite;
 	}
 
-	/** Takes the URLs of a resolved import; an import from or to a module outside the suite is dropped. */
-	record(importer: string | undefined, imported: string) {
+	record({ specifier, importer, imported }: Import) {
+		// A linked package of Ascendo is outside `node_modules`.
+		if (specifier.startsWith('@ascendo/')) return;
+
 		const from = this.#pathOf(importer);
 		const to = this.#pathOf(imported);
 		if (typeof from === 'undefined' || typeof to === 'undefined') return;
@@ -32,8 +44,8 @@ export class ModuleGraph {
 	}
 
 	/**
-	 * The suite modules that the modules at `paths` below `directory` import, directly or not, apart
-	 * from those at `paths`, as POSIX paths relative to `directory`.
+	 * The modules that the modules at `paths` below `directory` import, directly or not, apart from
+	 * those at `paths`, as POSIX paths relative to `directory`.
 	 */
 	importsBeyond(directory: string, paths: readonly string[]) {
 		const base = relative(this.#suite, directory);
@@ -45,7 +57,7 @@ export class ModuleGraph {
 			.filter(file => isWithin(file, roots))
 			.toArray();
 		for (let file = pending.pop(); typeof file !== 'undefined'; file = pending.pop()) {
-			// A module that records no import imports nothing from the suite.
+			// A module without a record imports nothing that counts.
 			for (const imported of this.#imports.get(file) ?? []) {
 				if (reached.has(imported)) continue;
 				reached.add(imported);
@@ -64,7 +76,8 @@ export class ModuleGraph {
 	#pathOf(url: string | undefined) {
 		if (typeof url === 'undefined' || !url.startsWith('file:')) return;
 
-		return posixBelow(this.#suite, fileURLToPath(url));
+		const path = toPosix(relative(this.#suite, fileURLToPath(url)));
+		if (!path.split('/').includes('node_modules')) return path;
 	}
 }
 
@@ -82,7 +95,11 @@ export class ImportRecorder implements Disposable {
 		this.#hooks = registerHooks({
 			resolve(specifier, context, next) {
 				const resolved = next(specifier, context);
-				graph.record(context.parentURL, resolved.url);
+				graph.record({
+					specifier,
+					importer: context.parentURL,
+					imported: resolved.url,
+				});
 				return resolved;
 			},
 		});

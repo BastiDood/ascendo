@@ -15,12 +15,13 @@ import {
 	judgeOutcome,
 	resolveJudge,
 	SharedEvidence,
+	SYSTEM_PROMPT,
 	type GradedRun,
 } from './grade/index.ts';
 import { locationsOf, type Spell } from './history/index.ts';
 import { nameOf, sessionPathsOf, type SessionPaths } from './homes.ts';
 import type { Invocation } from './invocation.ts';
-import { launch, sessionKey, startOf, type Launched, type Start } from './launch.ts';
+import { launch, ownOverrides, sessionKey, startOf, type Launched, type Start } from './launch.ts';
 import type { AttemptJob } from './plan/index.ts';
 import type { FinishedRun } from './report.ts';
 import { scoreRun } from './score/index.ts';
@@ -51,7 +52,7 @@ export async function runAttempt(invocation: Invocation, job: AttemptJob<Case>) 
 		{
 			case: evalCase.id,
 			prompt: evalCase.prompt,
-			overrides: evalCase.overrides,
+			overrides: ownOverrides(evalCase.overrides, invocation.settings.run.harness),
 		},
 	);
 
@@ -266,6 +267,7 @@ async function judgeAttempt(graded: Graded, judge: Judge, evidence: SharedEviden
 	const judgementKey = digestValue({
 		session: key,
 		judge: judge.id,
+		instructions: SYSTEM_PROMPT,
 		rubric: judge.rubric,
 		harness: settings.judge,
 		overrides,

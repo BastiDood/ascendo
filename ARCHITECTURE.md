@@ -870,13 +870,13 @@ A later invocation reuses either when its key matches.
   - A plugin edit after an upgrade reruns only the plugin condition. The verdict then compares it with a stale baseline condition.
   - Staleness stops no run and changes no exit code. The reports and the reporters warn about it until every stale run ran again, such as with `--force`.
 - The grade key covers the session key and `+graders/`. It keys the outcomes of the `.ts` graders. Editing a grader regrades the stored session without running it again.
-- The judgement key of each judge covers the session key, the judge ID, its rubric, the judge harness and its settings, the overrides that the judge gives it, and its votes. It keys the votes of that judge.
+- The judgement key of each judge covers the session key, the judge ID, the system prompt of judges, its rubric, the judge harness and its settings, the overrides that the judge gives it, and its votes. It keys the votes of that judge.
   - Editing one rubric or the judge settings votes only the judges that it changes again.
   - `judgement.json` stores each verdict and its rationale, not a score. Changing `weight`, `required`, or the rule that tallies the votes runs no judge again. Each of them applies to the stored verdicts.
 - The keys hash relative paths and contents. The keys contain no absolute path and no time. Text files hash with LF line endings.
   - Clones on different machines and operating systems therefore compute the same keys and case definitions. A pin thus compares in every clone.
-- The digests of `+servers/`, `+world.ts`, and `+graders/` also cover the suite modules that their modules import from elsewhere in the suite, directly or not, such as a shared `_shared/dates.ts`. Discovery records these imports with `module.registerHooks` while it loads the suite.
-  - The digests do not cover Ascendo, packages, or project code outside the suite. A change there therefore needs `--force`.
+- The digests of `+servers/`, `+world.ts`, and `+graders/` also cover the files that their modules import from elsewhere, directly or not, such as a shared `_shared/dates.ts` or project code outside the suite. Discovery records these imports with `module.registerHooks` while it loads the suite.
+  - The digests do not cover Ascendo, files below `node_modules`, or a file that a module reads without an import. A change there therefore needs `--force`.
 - An attempt, a grade, a judgement, and a recording are written into a staging directory and moved into place. An interrupted write is thus never read.
   - Only finished sessions and finished grades are stored.
   - A session is stored as soon as it ends. This happens before grading.
