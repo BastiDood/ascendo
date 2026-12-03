@@ -189,9 +189,12 @@ export function buildReport({
 	pinned,
 }: ReportInput) {
 	// The report lists the runs of each case condition by condition, then attempt by attempt.
-	const sorted = cases.flatMap(({ id }) =>
-		runs.filter(({ case: evalCase }) => evalCase === id).toSorted(byConditionAndAttempt),
-	);
+	const byCase = Map.groupBy(runs, ({ case: evalCase }) => evalCase);
+	const sorted: RunRecord[] = [];
+	for (const { id: caseId } of cases) {
+		const own = byCase.get(caseId);
+		if (typeof own !== 'undefined') sorted.push(...own.sort(byConditionAndAttempt));
+	}
 	const finished = sorted.filter(run => run.status !== 'interrupted');
 	const summaries = summarizeCases(cases, finished);
 	const inputs = { ...shared, versions: versionsOf(finished) } satisfies PinInputs;
