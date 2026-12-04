@@ -196,6 +196,7 @@ export function buildReport({
 		const own = byCase.get(caseId);
 		if (typeof own !== 'undefined') sorted.push(...own.sort(byConditionAndAttempt));
 	}
+
 	const finished = sorted.filter(run => run.status !== 'interrupted');
 	const summaries = summarizeCases(cases, finished);
 	const inputs = { ...shared, versions: versionsOf(finished) } satisfies PinInputs;

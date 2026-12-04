@@ -21,7 +21,9 @@ export interface ReportAssets {
 
 /** A classic script, because a page opened from the file system cannot load a module script. */
 export async function buildAssets() {
-	const { output } = await build({
+	const {
+		output: [script, ...assets],
+	} = await build({
 		input: CLIENT,
 		platform: 'browser',
 		write: false,
@@ -35,11 +37,11 @@ export async function buildAssets() {
 			assetFileNames: 'report-[hash][extname]',
 		},
 	});
-	const [script, ...assets] = output;
 	const stylesheet = assets.find(({ fileName }) => fileName.endsWith('.css'));
 	if (stylesheet?.type !== 'asset') {
 		throw new Error(`The build of ${CLIENT} emitted no stylesheet.`);
 	}
+
 	return {
 		script: { name: script.fileName, contents: script.code },
 		stylesheet: { name: stylesheet.fileName, contents: stylesheet.source },

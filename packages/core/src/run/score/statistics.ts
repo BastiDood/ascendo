@@ -40,6 +40,7 @@ export function pooledOf<Case>(cases: Iterable<Case>, sideOf: (entry: Case) => T
 		successes.add(total);
 		runs += completed;
 	}
+
 	return { successes: successes.valueOf(), runs } satisfies Pooled;
 }
 
@@ -54,6 +55,7 @@ export function newcombe(plugin: Pooled, baseline: Pooled) {
 	const { lower: pluginLower, upper: pluginUpper } = wilson(plugin);
 	const { lower: baselineLower, upper: baselineUpper } = wilson(baseline);
 	const difference = p - q;
+
 	return {
 		lower: difference - Math.hypot(p - pluginLower, baselineUpper - q),
 		upper: difference + Math.hypot(pluginUpper - p, q - baselineLower),

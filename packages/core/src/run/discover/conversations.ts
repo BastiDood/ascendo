@@ -153,9 +153,10 @@ function parentOf<Link extends TurnLink, Linked>(
 ) {
 	if (typeof after === 'undefined') return;
 
-	const { conversation, byId } = linking;
-	const parent = byId.get(after);
+	const parent = linking.byId.get(after);
 	if (typeof parent !== 'undefined') return visit(linking, parent);
+
+	const { conversation } = linking;
 	throw new TurnReferenceError(
 		`Turn ${referenceOf(conversation, id)}`,
 		referenceOf(conversation, after),

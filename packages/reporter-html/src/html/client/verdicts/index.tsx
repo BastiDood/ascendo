@@ -37,7 +37,6 @@ interface ComparisonGroup {
  * changed without the plugin, and the plugin what changed with it, which decides the exit code.
  */
 export function groupsOf(report: Report) {
-	const { pin } = report;
 	const full = report.mode === 'full' ? report : null;
 	const groups: ComparisonGroup[] = [
 		{
@@ -59,7 +58,7 @@ export function groupsOf(report: Report) {
 			title: 'Change with the Plugin',
 			scope: conditionLabel('plugin'),
 			compares: 'Pinned → Current',
-			verdicts: pin?.plugin ?? [],
+			verdicts: report.pin?.plugin ?? [],
 		},
 	];
 	// Each list of verdicts already runs from the targets to the canaries.
@@ -196,8 +195,10 @@ function VerdictCells({ id, title, verdict, domain, power, confidence }: CellsPr
 }
 
 /** What the verdict tested, beyond what its line shows, and how many runs the waves gave the role. */
-function VerdictCard({ verdict, power }: Pick<CellsProps, 'verdict' | 'power'>) {
-	const { test, margin, excluded, detectable, waves } = verdict;
+function VerdictCard({
+	verdict: { test, margin, excluded, detectable, waves },
+	power,
+}: Pick<CellsProps, 'verdict' | 'power'>) {
 	return (
 		<div class="w-80 max-w-full space-y-3 text-sm whitespace-normal">
 			<div class="flex gap-1.5">

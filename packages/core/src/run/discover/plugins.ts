@@ -59,6 +59,7 @@ export function pluginSetOf(
 	for (const plugin of set) {
 		if (!known.has(plugin)) throw new UnknownPluginError(owner, plugin);
 	}
+
 	return set;
 }
 

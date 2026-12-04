@@ -106,13 +106,15 @@ function isTyped(type: string) {
  * holds the reasoning tokens. The thread reports its totals, so a continued session also counts what
  * its recording spent, which core subtracts.
  */
-function totalsOf(model: string, usage: Usage) {
-	const {
+function totalsOf(
+	model: string,
+	{
 		input_tokens: input,
 		cached_input_tokens: cached,
 		cache_write_input_tokens: written,
 		output_tokens: output,
-	} = usage;
+	}: Usage,
+) {
 	return {
 		usage: {
 			[model]: {

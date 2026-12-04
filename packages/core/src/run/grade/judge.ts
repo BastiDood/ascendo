@@ -90,11 +90,12 @@ export class SharedEvidence implements AsyncDisposable {
 	}
 
 	async #copy() {
-		const { transcript, workspace } = this.#evidence;
 		const { home, cwd } = this.#target;
 		await using guard = new AsyncDisposableStack();
 		const directory = guard.use(await TemporaryDirectory.at(home));
 		await mkdir(cwd);
+
+		const { transcript, workspace } = this.#evidence;
 		await Promise.all([
 			cp(transcript, join(cwd, 'transcript.jsonl')),
 			cp(workspace, join(cwd, 'workspace'), { recursive: true }),

@@ -99,10 +99,16 @@ export const STALE = {
 	label: 'Another harness version made this run.',
 };
 
-export function StaleIcon({ run: { stale, versions } }: { run: FinishedRun }) {
+export function StaleIcon({
+	run: {
+		stale,
+		versions: { run, judge },
+	},
+}: {
+	run: FinishedRun;
+}) {
 	if (!stale) return null;
 
-	const { run, judge } = versions;
 	const label = [STALE.label, `Sessions: ${run.join(', ')}.`];
 	if (judge.length > 0) label.push(`Votes: ${judge.join(', ')}.`);
 	return (

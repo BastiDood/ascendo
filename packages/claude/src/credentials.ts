@@ -23,9 +23,10 @@ export class MissingCredentialsError extends AscendoError {
 }
 
 /** An API key wins over an OAuth token, as it does in Claude Code. */
-export function credentialsFrom(env: Readonly<Record<string, string | undefined>>): Credentials {
-	const { ANTHROPIC_API_KEY: key, CLAUDE_CODE_OAUTH_TOKEN: token } = env;
-
+export function credentialsFrom({
+	ANTHROPIC_API_KEY: key,
+	CLAUDE_CODE_OAUTH_TOKEN: token,
+}: Readonly<Record<string, string | undefined>>): Credentials {
 	if (typeof key !== 'undefined' && key !== '') return { type: 'api-key', key };
 	if (typeof token !== 'undefined' && token !== '') return { type: 'oauth', token };
 	throw new MissingCredentialsError();

@@ -22,6 +22,7 @@ export function marketplaceSettings(plugins: readonly LoadedPlugin[]) {
 	const listed = plugins.flatMap(({ name, listing }) =>
 		typeof listing === 'undefined' ? [] : [{ name, ...listing }],
 	);
+
 	return {
 		extraKnownMarketplaces: Object.fromEntries(
 			listed.map(({ marketplace, root }) => [
@@ -52,6 +53,7 @@ export function checkLoaded(
 	const names = new Set(loaded.map(({ name }) => name));
 	const missing = plugins.find(({ name }) => !names.has(name));
 	if (typeof missing === 'undefined') return;
+
 	throw new PluginLoadError(
 		missing.name,
 		errors.map(({ plugin, message }) => `${plugin}: ${message}`),

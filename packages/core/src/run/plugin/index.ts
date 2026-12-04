@@ -73,7 +73,7 @@ export async function loadPlugins({ source, ...project }: PluginSource) {
 		return { root: dirname(root), files: [], plugins: [plugin] } satisfies LoadedSource;
 	}
 
-	const { name: marketplaceName, plugins: entries } = marketplace;
+	const { plugins: entries } = marketplace;
 	const names = entries.map(({ name }) => name);
 	const repeated = names.find((name, index) => names.indexOf(name) !== index);
 	if (typeof repeated !== 'undefined') {
@@ -86,8 +86,9 @@ export async function loadPlugins({ source, ...project }: PluginSource) {
 			if (typeof (await ifExists(async () => await stat(directory))) === 'undefined') {
 				throw new PluginSourceError(entry.name, `is not at ${directory}.`);
 			}
+
 			return await loadPlugin(directory, project, {
-				marketplace: marketplaceName,
+				marketplace: marketplace.name,
 				root,
 				entry,
 			});
@@ -119,6 +120,7 @@ async function loadPlugin(root: string, project: Project, listing?: Listing) {
 			`It names the plugin ${other.name}, but ${first.manifest} names it ${first.name}.`,
 		);
 	}
+
 	const directory = basename(root);
 	if (!declarations.some(({ format }) => format === 'claude') && directory !== first.name) {
 		throw new PluginSourceError(
@@ -136,6 +138,7 @@ async function loadPlugin(root: string, project: Project, listing?: Listing) {
 			`has the manifest ${ignored.manifest}, which .gitignore or .ascignore ignores. A negated pattern in .ascignore restores it.`,
 		);
 	}
+
 	const servers = await Promise.all(
 		declarations.map(async declaration => await serversOf(loaded, declaration)),
 	);
@@ -207,6 +210,7 @@ async function agentDeclaration(root: string) {
 	const manifest = join(root, 'plugin.json');
 	const value = await readOptional(manifest, z.json());
 	if (typeof value === 'undefined') return;
+
 	const { success: isAgentPlugin } = AgentSchema.safeParse(value);
 	if (!isAgentPlugin) return;
 

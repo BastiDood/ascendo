@@ -10,9 +10,10 @@ import { startCopyOf } from '#run/starts.ts';
  * that a pin still matches the case after an upgrade. A judge that falls back to the run settings
  * changes with them, because it grades differently.
  */
-export async function caseDefinition(invocation: Invocation, evalCase: Case) {
-	const { settings, servers, graderDigests, starts } = invocation;
-
+export async function caseDefinition(
+	{ settings, servers, graderDigests, starts }: Invocation,
+	evalCase: Case,
+) {
 	return digestValue({
 		prompt: evalCase.prompt,
 		overrides: ownOverrides(evalCase.overrides, settings.run.harness),

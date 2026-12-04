@@ -181,9 +181,10 @@ export async function discoverSuite(suite: string, plugins: readonly DeclaringPl
 		if (typeof harness !== 'undefined') checkHarnessSet(`Case ${id}`, harness, ids);
 	}
 
+	checkAdapters(config, servers);
+
 	const names = plugins.map(({ name }) => name);
 	const known = new Set(names);
-	checkAdapters(config, servers);
 	const sets = {
 		known,
 		fallback: pluginSetOf('+config.ts', config.plugins, names, known),
@@ -204,6 +205,7 @@ export async function discoverSuite(suite: string, plugins: readonly DeclaringPl
 
 	return { config, cases: linked };
 }
+
 export type {
 	ConfigExport,
 	GraderExport,
@@ -241,6 +243,7 @@ async function loadServer(suite: string, { id, schema, sql, tools }: ServerFiles
 		tools: loaded,
 	};
 	if (typeof statements !== 'undefined') server.sql = statements;
+
 	return server;
 }
 
@@ -255,7 +258,16 @@ async function loadCase(
 	harnesses: readonly Harness[],
 	judgeHarnesses: readonly Harness[],
 ) {
-	const [loadedPrompt, loadedWorld, loadedGraders, loadedJudges] = await Promise.all([
+	const [
+		{
+			frontMatter: { role, triggers, after, plugins, harness },
+			overrides,
+			body,
+		},
+		loadedWorld,
+		loadedGraders,
+		loadedJudges,
+	] = await Promise.all([
 		loadMarkdown(suite, prompt, PromptFrontMatter, harnesses),
 		loadWorld(suite, world),
 		Promise.all(
@@ -267,11 +279,6 @@ async function loadCase(
 		Promise.all(judges.map(async judge => await loadJudge(suite, judge, judgeHarnesses))),
 	]);
 
-	const {
-		frontMatter: { role, triggers, after, plugins, harness },
-		overrides,
-		body,
-	} = loadedPrompt;
 	const hasStartState = typeof world !== 'undefined' || typeof workspace !== 'undefined';
 	if (typeof after !== 'undefined' && hasStartState) throw new CaseStartStateError(id);
 

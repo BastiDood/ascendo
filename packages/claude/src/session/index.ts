@@ -120,21 +120,23 @@ export async function runSession({
 		signal: abortController.signal,
 	});
 
-	// A rerun of the entry replaces its log. Append mode, so that a hook and the message loop never
-	// overwrite each other's lines.
 	const config = configOf(home);
 	await Promise.all([
 		mkdir(dirname(raw), { recursive: true }),
 		mkdir(config, { recursive: true }),
 	]);
+
+	// A rerun of the entry replaces its log. Append mode, so that a hook and the message loop never
+	// overwrite each other's lines.
 	await writeFile(raw, '');
 	await using handle = await open(raw, 'a');
-	const expansions: UserPromptExpansionHookInput[] = [];
 	const secret = secretOf(credentials);
-	const ready = Promise.withResolvers<PermissionMode>();
+
+	const expansions: UserPromptExpansionHookInput[] = [];
 	const observe = {
 		hooks: [async (input: HookInput) => await recordExpansion(log, expansions, input)],
 	};
+	const ready = Promise.withResolvers<PermissionMode>();
 	const session = query({
 		prompt: promptAfter(ready.promise, prompt),
 		options: {
@@ -161,25 +163,29 @@ export async function runSession({
 			strictMcpConfig: true,
 		},
 	});
-	const messages: SDKMessage[] = [];
 
+	const messages: SDKMessage[] = [];
 	let init: SDKSystemMessage | undefined;
 	let result: SDKResultMessage | undefined;
 	try {
 		// The scrub starts every session in the default mode, whatever the options name.
 		await session.setPermissionMode(permissionMode);
 		ready.resolve(permissionMode);
+
 		for await (const message of session) {
 			messages.push(message);
 			await log(message);
+
 			if (message.type === 'system' && message.subtype === 'init') {
 				checkLoaded(plugins, message);
 				init = message;
 			}
+
 			if (message.type === 'result') {
 				result = message;
 				onTotals(reportedTotals(message));
 			}
+
 			if (
 				message.type === 'rate_limit_event' &&
 				message.rate_limit_info.status === 'rejected'
@@ -192,6 +198,7 @@ export async function runSession({
 		// abort, whose reason the check below throws instead.
 		if (typeof result === 'undefined' && !signal.aborted) throw error;
 	}
+
 	async function log(entry: SDKMessage | HookEntry) {
 		await handle.write(`${redact(JSON.stringify(entry), secret)}\n`);
 	}

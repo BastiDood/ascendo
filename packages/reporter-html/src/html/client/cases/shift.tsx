@@ -13,6 +13,7 @@ import type { CaseRow } from './runs.ts';
 export function shiftsOf(rows: readonly CaseRow[]) {
 	return rows.flatMap(({ summary, runs, baseline }) => {
 		if (typeof baseline === 'undefined') return [];
+
 		const { mean: pluginScore } = summary.plugin.summary;
 		const { mean: baselineScore } = baseline.result.summary;
 		const pluginCost = meanCostOf(runs);

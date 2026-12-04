@@ -104,19 +104,24 @@ export function reportLines(report: Report, paint: Paint) {
 			),
 		);
 	}
+
 	if (report.globs.length > 0) {
 		sections.push([paint('yellow', `Only the cases that match ${report.globs.join(', ')}`)]);
 	}
+
 	sections.push(
 		...(report.mode === 'lite'
 			? liteRoleSections(report, paint)
 			: fullRoleSections(report, paint)),
 	);
+
 	const checks = checkLines(report, paint);
 	if (checks.length > 0) sections.push(checks);
+
 	if (typeof report.pin !== 'undefined') {
 		sections.push(pinLines(report.pin, report.confidence, paint));
 	}
+
 	const usage = usageLines(report, paint);
 	if (usage.length > 0) sections.push(usage);
 
@@ -304,6 +309,7 @@ function checkLines({ cases, runs }: Report, paint: Paint) {
 	const labelWidth = max(entries, ({ label }) => label.length) ?? 0;
 	const scoreWidth = max(entries, ({ score: { text } }) => text.length) ?? 0;
 	const indent = ' '.repeat(INDENT.length + labelWidth + GAP.length + scoreWidth + GAP.length);
+
 	const lines = [paint('bold', 'Runs to Check')];
 	for (const { label, score, details } of entries) {
 		const [first = '', ...rest] = details;
@@ -435,6 +441,7 @@ function pinLines(pin: PinComparison | FullPinComparison, confidence: number, pa
 			rows,
 		});
 	});
+
 	const rendered = renderAligned(tables, 7, paint);
 	for (const [index, { role }] of plugin.entries()) {
 		lines.push('', paint('bold', roleTitle(role)));
@@ -510,11 +517,13 @@ function usageLines({ cost: { agent, judge, recording }, settings }: Report, pai
 		{ label: 'Judges', harness: settings.judge.harness, totals: judge },
 		{ label: 'Recordings', harness: settings.run.harness, totals: recording },
 	].filter(({ totals }) => hasSpent(totals));
+
 	const facets = [...Map.groupBy(kinds, ({ harness }) => harness)].map(([harness, members]) => {
 		const rows = members.map(({ label, totals }) => usageRow(label, totals, false));
 		if (members.length > 1) {
 			rows.push(usageRow('Total', totalOf(members.map(({ totals }) => totals)), true));
 		}
+
 		const table = withoutEmptyColumns({
 			header: ['Sessions', 'Input', 'Cache Read', 'Cache Write', 'Output', 'Cost'],
 			numeric: [false, true, true, true, true, true],

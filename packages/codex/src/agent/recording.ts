@@ -54,10 +54,12 @@ export async function restoreRecording(recording: string, { home, cwd, plugins }
 		String(now.day).padStart(2, '0'),
 	);
 	const stamp = now.toString({ smallestUnit: 'second' }).replaceAll(':', '-');
+
 	await mkdir(day, { recursive: true });
 	await writeFile(
 		join(day, `rollout-${stamp}-${thread}.jsonl`),
 		restore(recording, locationsOf({ cwd, home, session: thread }, plugins, spell)),
 	);
+
 	return thread;
 }

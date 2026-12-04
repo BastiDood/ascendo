@@ -15,12 +15,15 @@ import { kindsOf, sumOf, Usage } from './usage.tsx';
  * The cost adds up only when every kind of session has a price, and the tokens only within one harness.
  */
 export function SummaryStrip({ report }: { report: Report }) {
-	const { runs, roles } = report;
+	const { roles } = report;
 	const cases = fsum(roles, ({ plugin }) => plugin.cases);
 	const { length: excluded } = roles.flatMap(({ plugin }) => plugin.excluded);
+
+	const { runs } = report;
 	const finished = runs.filter(({ status }) => status !== 'interrupted');
 	const { length: errored } = finished.filter(({ status }) => status === 'errored');
 	const interrupted = runs.length - finished.length;
+
 	const kinds = kindsOf(report);
 	const prices = kinds.flatMap(({ totals: { costUsd } }) =>
 		typeof costUsd === 'undefined' ? [] : [costUsd],

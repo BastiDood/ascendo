@@ -22,6 +22,7 @@ const rates = new Map<number, string>();
 export function formatRate(rate: number) {
 	const cached = rates.get(rate);
 	if (typeof cached !== 'undefined') return cached;
+
 	const text = percent.format(rate);
 	rates.set(rate, text);
 	return text;

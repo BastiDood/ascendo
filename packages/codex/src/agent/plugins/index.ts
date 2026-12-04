@@ -37,9 +37,10 @@ export async function installPlugins(codexHome: string, plugins: readonly Loaded
 	const cache = join(codexHome, 'plugins', 'cache', MARKETPLACE);
 	const installed = await settleAll(
 		plugins.map(async plugin => {
-			const { name, files } = plugin;
-			const directory = join(cache, name, VERSION);
+			const directory = join(cache, plugin.name, VERSION);
 			await installWithoutServers(plugin, directory);
+
+			const { name, files } = plugin;
 			return { name, skills: skillsIn(directory, files) } satisfies InstalledPlugin;
 		}),
 	);
@@ -88,9 +89,10 @@ async function installWithoutServers(plugin: LoadedPlugin, target: string) {
 
 /** The manifest that Codex takes from the marketplace; absent when the plugin has its own or no marketplace lists it. */
 async function entryManifestOf(plugin: LoadedPlugin) {
-	const { name, listing } = plugin;
+	const { listing } = plugin;
 	if (typeof listing === 'undefined') return;
 
+	const { name } = plugin;
 	checkSource(name, listing.entry);
 	if (!(await hasManifest(plugin))) return manifestOfEntry(name, listing.entry);
 }

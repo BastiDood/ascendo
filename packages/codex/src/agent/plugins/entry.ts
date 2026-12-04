@@ -15,8 +15,10 @@ export class PluginLoadError extends AscendoError {
 /** Codex reads no `metadata.pluginRoot`, so it finds only a path from the marketplace. */
 export function checkSource(plugin: string, { source }: JsonObject) {
 	if (typeof source !== 'string') return;
+
 	const [first, ...rest] = source.split('/');
 	if (first === '.' && !rest.includes('..')) return;
+
 	throw new PluginLoadError(
 		plugin,
 		`Its source ${source} in the marketplace must start with ./ and contain no ../.`,
@@ -27,8 +29,10 @@ export function checkSource(plugin: string, { source }: JsonObject) {
  * The manifest that `codex plugin add` writes for a plugin without one, but without the MCP servers,
  * which the fakes of the suite replace. An entry that only names and places the plugin gives none.
  */
-export function manifestOfEntry(plugin: string, entry: JsonObject) {
-	const { name: _name, source: _source, policy: _policy, ...metadata } = entry;
+export function manifestOfEntry(
+	plugin: string,
+	{ name: _name, source: _source, policy: _policy, ...metadata }: JsonObject,
+) {
 	const [field] = Object.keys(metadata);
 	if (typeof field !== 'undefined') {
 		const { mcpServers: _servers, ...manifest } = metadata;

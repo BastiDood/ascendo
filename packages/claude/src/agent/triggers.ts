@@ -28,11 +28,13 @@ export function collectInvoked(tools: Iterable<InvokedTool>, expansions: Iterabl
 		const found = invokedByTool(name, input);
 		if (typeof found !== 'undefined') invoked.push(found);
 	}
+
 	for (const { command_name: command, command_source: source } of expansions) {
 		invoked.push(
 			source === 'plugin' ? partsOf('skill', command) : { kind: 'skill', name: command },
 		);
 	}
+
 	return invoked;
 }
 
@@ -41,10 +43,12 @@ function invokedTools(messages: Iterable<SDKMessage>) {
 	const tools: InvokedTool[] = [];
 	for (const message of messages) {
 		if (message.type !== 'assistant') continue;
+
 		for (const block of message.message.content) {
 			if (block.type === 'tool_use') tools.push(block);
 		}
 	}
+
 	return tools;
 }
 

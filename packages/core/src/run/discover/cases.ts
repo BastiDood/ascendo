@@ -51,10 +51,12 @@ const CASE_FILE = /^\+cases\/(?<id>.+?)\/(?<role>\+[^\/]+)(?:\/(?<name>[^\/]+))?
 
 export function groupCaseFiles(paths: readonly string[]) {
 	const cases = groupEntries(paths, CASE_FILE).map(([id, files]) => toCase(id, files));
+
 	for (const { id } of cases) {
 		const outer = cases.find(({ id: other }) => id.startsWith(`${other}/`));
 		if (typeof outer !== 'undefined') throw new NestedCaseError(id, outer.id);
 	}
+
 	return cases;
 }
 

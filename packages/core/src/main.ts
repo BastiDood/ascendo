@@ -118,8 +118,9 @@ new Command('simulate')
 		const random = generator(20_261_202);
 		let failed = false;
 		for (const scenario of SCENARIOS) {
-			const { name, falseVerdict, correctVerdict } = scenario;
 			const outcomes = Array.from({ length: replications }, () => simulate(scenario, random));
+
+			const { name, falseVerdict, correctVerdict } = scenario;
 			const lines = [name];
 			if (typeof falseVerdict !== 'undefined') {
 				const { lower, upper } = wilson({
@@ -132,11 +133,13 @@ new Command('simulate')
 					`  false ${falseVerdict}: ${percent(countOf(outcomes, falseVerdict) / replications)} (${percent(lower)} to ${percent(upper)})${over ? ', above 2.5%' : ''}`,
 				);
 			}
+
 			if (typeof correctVerdict !== 'undefined') {
 				lines.push(
 					`  correct ${correctVerdict}: ${percent(countOf(outcomes, correctVerdict) / replications)}`,
 				);
 			}
+
 			const meanRuns = fsum(outcomes, ({ runs }) => runs) / outcomes.length;
 			const reasons = Object.entries(Object.groupBy(outcomes, ({ reason }) => reason)).map(
 				([reason, group]) => `${reason} ${percent(group.length / outcomes.length)}`,
@@ -146,6 +149,7 @@ new Command('simulate')
 				`  stops: ${reasons.join(', ')}`,
 				'',
 			);
+
 			stdout.write(`${lines.join('\n')}\n`);
 		}
 		if (failed) process.exitCode = 1;

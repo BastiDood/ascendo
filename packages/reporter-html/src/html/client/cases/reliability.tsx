@@ -30,8 +30,10 @@ export function curvesOf({ roles }: Report) {
 				const { passAtK, passHatK } = summary.baseline;
 				curves.push({ condition: 'baseline', any: passAtK, every: passHatK });
 			}
+
 			const { passAtK, passHatK } = summary.plugin;
 			curves.push({ condition: 'plugin', any: passAtK, every: passHatK });
+
 			return [summary.role, curves.filter(({ any }) => any.length >= 2)];
 		}),
 	);

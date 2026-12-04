@@ -60,8 +60,9 @@ describe(TurnRecord, () => {
 			type: 'turn.failed',
 			error: { message: "You've hit your usage limit." },
 		});
-		const { record: silent } = recordOf('m');
 		const { session } = failed.result(null, 1);
+
+		const { record: silent } = recordOf('m');
 		const { session: unanswered } = silent.result(null, 1);
 
 		expect(session).toStrictEqual({

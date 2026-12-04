@@ -54,12 +54,14 @@ export async function pinReport(root: string, prefix?: string) {
 		else sources.push({ harness, source: choice });
 	}
 	if (sources.length === 0) throw new PinSourceError(rejected);
+
 	await checkConflicts(root, sources);
 
 	return await Promise.all(
 		sources.map(async ({ harness, source }) => {
 			const pin = pinOf(source);
 			const file = await writePin(root, harness, pin);
+
 			const { baseline, plugin } = pin.versions;
 			const versions = mergeRunVersions(baseline, plugin);
 			return { harness, file, pin, versions };

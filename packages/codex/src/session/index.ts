@@ -86,6 +86,7 @@ async function skillFilesBelow(profile: string | undefined) {
 export async function codexFor({ key, host, userSkills }: Sandbox, home: string, config: Config) {
 	const codexHome = codexHomeOf(home);
 	const [hidden] = await Promise.all([userSkills.list(), mkdir(codexHome, { recursive: true })]);
+
 	return new Codex({
 		env: {
 			...host,

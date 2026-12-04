@@ -14,8 +14,9 @@ import { islands, propsKey, type IslandName, type IslandProps } from './islands.
  */
 export function Island<K extends IslandName>({ name, props }: { name: K; props: IslandProps<K> }) {
 	const id = createUniqueId();
-	const { component: Component } = islands[name];
 	getHydrationWriter()?.write(propsKey(id), props);
+
+	const { component: Component } = islands[name];
 	return (
 		<div class="contents" data-island={name} data-island-id={id}>
 			<Hydration id={id}>

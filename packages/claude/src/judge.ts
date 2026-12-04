@@ -41,6 +41,7 @@ export async function runJudge(
 		result: verdictOf(session.result),
 	};
 	if (typeof session.totals !== 'undefined') outcome.totals = session.totals;
+
 	return outcome;
 }
 

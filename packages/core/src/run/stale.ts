@@ -83,6 +83,7 @@ function othersOf({ run, judge }: RunVersions, current: HarnessVersions) {
 export function mergeRunVersions(...versions: readonly RunVersions[]) {
 	const collector = new VersionCollector();
 	for (const own of versions) collector.add(own);
+
 	return collector.collect();
 }
 

@@ -129,11 +129,12 @@ export async function launch(
 	invocation: Invocation,
 	{ condition, start, overrides, paths, plugins: set, ...run }: Launch,
 ) {
-	const { settings, versions, sandbox, signal } = invocation;
 	await using disposables = new AsyncDisposableStack();
 
 	const plugins = loadedPlugins(invocation.plugins, condition, set);
 	const opened = await openStart(invocation, { start, paths }, disposables);
+
+	const { settings, versions, sandbox, signal } = invocation;
 	const agent = await runAgent({
 		...run,
 		...opened,

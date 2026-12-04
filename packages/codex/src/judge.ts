@@ -39,11 +39,13 @@ export async function runJudge(
 		result: verdictOf(turn.session.errors, turn.items),
 	};
 	if (typeof turn.totals !== 'undefined') outcome.totals = turn.totals;
+
 	return outcome;
 }
 
 function verdictOf(errors: readonly string[], items: readonly ThreadItem[]) {
 	if (errors.length > 0) return failure(`the session ended with an error: ${errors.join(' ')}`);
+
 	const answer = items.findLast(item => item.type === 'agent_message');
 	if (typeof answer === 'undefined') return failure('the session ended without an answer.');
 

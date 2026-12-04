@@ -136,6 +136,7 @@ function spreadOf(cases: readonly SizedCase[]) {
 		({ plugin: pluginScores, baseline: baselineScores }) =>
 			pluginRun / pluginScores.length + baselineRun / baselineScores.length,
 	);
+
 	return {
 		cases: cases.length,
 		estimate,
@@ -163,8 +164,10 @@ function perRunOf(cases: Iterable<SizedCase>, condition: Condition, { successes,
 }
 
 /** The interval at `runs` per case, with the rate of each condition and the spread held. */
-function predictedUnion(spread: Spread, runs: number) {
-	const { cases, estimate, between, perRun, plugin, baseline } = spread;
+function predictedUnion(
+	{ cases, estimate, between, perRun, plugin, baseline }: Spread,
+	runs: number,
+) {
 	return unionOf(
 		newcombe(scaled(plugin, cases * runs), scaled(baseline, cases * runs)),
 		around(estimate, pairedHalfWidth(between + perRun / runs, cases)),

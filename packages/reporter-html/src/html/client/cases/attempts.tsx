@@ -91,6 +91,7 @@ export function Attempts({ id, row, graders }: AttemptsProps) {
 /** The weight of a grader, and whether it must pass, as a sentence. */
 function weightText(outcome: GraderOutcome | undefined) {
 	if (typeof outcome === 'undefined') return '';
+
 	const { weight, required } = outcome;
 	return required ? `It weighs ${weight} and must pass.` : `It weighs ${weight}.`;
 }
@@ -132,8 +133,10 @@ interface FinishedCellsProps {
 }
 
 function FinishedCells({ attempt, run, graders, expected }: FinishedCellsProps) {
-	const { turns, durationMs, costUsd } = run.session;
-	const { changes } = run;
+	const {
+		changes,
+		session: { turns, durationMs, costUsd },
+	} = run;
 	const outcomes = new Map(run.graders.map(outcome => [outcome.id, outcome]));
 	return (
 		<>
@@ -175,6 +178,7 @@ function judgeCostText({ judgeSessions }: FinishedRun) {
 		typeof session.costUsd === 'undefined' ? [] : [session.costUsd],
 	);
 	if (costs.length === 0 || costs.length < judgeSessions.length) return '';
+
 	const total = formatDollars(fsum(costs));
 	return costs.length === 1
 		? `Its judge vote cost ${total} more.`

@@ -61,6 +61,7 @@ export function directoryOfEntry(
 			`has the source ${source}, which starts with no ./ in a marketplace without metadata.pluginRoot, so no harness loads it.`,
 		);
 	}
+
 	const directory = resolve(root, join(base, source));
 	if (typeof posixBelow(root, directory) !== 'undefined') return directory;
 	throw new PluginSourceError(

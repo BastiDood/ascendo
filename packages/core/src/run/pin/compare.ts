@@ -130,9 +130,13 @@ function definitionOf(definitions: PinInputs['definitions'], id: string) {
 	return definition.digest;
 }
 
-export function pinOf({ id, startedAt, inputs, cases }: PinSource) {
+export function pinOf({
+	id,
+	startedAt,
 	// Each case holds its own definition.
-	const { definitions: _, ...pinned } = inputs;
+	inputs: { definitions: _, ...pinned },
+	cases,
+}: PinSource) {
 	return {
 		version: PIN_VERSION,
 		report: id,
@@ -202,10 +206,12 @@ function changesOf(
 			}
 		}
 	}
+
 	const names = new Set([...Object.keys(pinnedPlugins), ...Object.keys(plugins)]);
 	for (const name of [...names].sort(compareCodeUnits)) {
 		if (pinnedPlugins[name] !== plugins[name]) changes.push({ input: 'plugin', name });
 	}
+
 	const keys = new Set([...Object.keys(pinned), ...Object.keys(running)]);
 	for (const key of [...keys].sort(compareCodeUnits)) {
 		const from = pinned[key] ?? null;
@@ -214,6 +220,7 @@ function changesOf(
 			changes.push({ input: 'setting', key, from, to });
 		}
 	}
+
 	return changes;
 }
 

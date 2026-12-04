@@ -46,7 +46,6 @@ export async function recordTurn(invocation: Invocation, job: TurnJob<Turn>) {
 	);
 
 	const directory = invocation.store.turnDirectory(key);
-
 	const servers = turn.conversation.world.map(({ server: { id } }) => id);
 	const existing = await readUnless(
 		invocation.force,
@@ -99,14 +98,20 @@ async function record(
 
 function recordedTurn(
 	job: TurnJob<Turn>,
-	{ cwd, worlds, versions, agent: { outcome, session } }: Launched,
+	{
+		cwd,
+		worlds,
+		versions,
+		agent: {
+			outcome: { totals, recording },
+			session: { errors },
+		},
+	}: Launched,
 ) {
-	const { totals, recording } = outcome;
 	if (typeof totals === 'undefined') {
 		throw new TurnRecordingError(job, ['the session ended with no result']);
 	}
 
-	const { errors } = session;
 	if (statusOf(errors) === 'errored') throw new TurnRecordingError(job, errors);
 
 	if (typeof recording === 'undefined') {

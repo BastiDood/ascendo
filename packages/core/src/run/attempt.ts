@@ -44,13 +44,12 @@ interface Graded {
 }
 
 export async function runAttempt(invocation: Invocation, job: AttemptJob<Case>) {
-	const { store, root, force } = invocation;
-	const { case: evalCase, condition, attempt } = job;
 	const { start, key } = await openChain(invocation, job);
 
+	const { store, force } = invocation;
 	const cachedSession = await readUnless(
 		force,
-		async () => await store.readCompletedSession(key, attempt),
+		async () => await store.readCompletedSession(key, job.attempt),
 	);
 	const {
 		session,
@@ -67,6 +66,7 @@ export async function runAttempt(invocation: Invocation, job: AttemptJob<Case>) 
 			),
 	));
 
+	const { case: evalCase, condition, attempt } = job;
 	const graded: Graded = {
 		invocation,
 		job,
@@ -95,7 +95,7 @@ export async function runAttempt(invocation: Invocation, job: AttemptJob<Case>) 
 		changes,
 		session,
 		judgeSessions,
-		directory: toPosix(relative(root, store.attemptDirectory(key, attempt))),
+		directory: toPosix(relative(invocation.root, store.attemptDirectory(key, attempt))),
 	} satisfies FinishedRun;
 }
 
@@ -104,8 +104,9 @@ export async function openChain(
 	invocation: Invocation,
 	{ case: evalCase, condition, turn }: Chain<Case>,
 ) {
-	const { id, prompt, overrides, plugins } = evalCase;
 	const start = await startOf(invocation, evalCase, turn);
+
+	const { id, prompt, overrides, plugins } = evalCase;
 	const key = sessionKey(
 		invocation,
 		condition,
@@ -193,11 +194,11 @@ async function gradeAttempt(graded: Graded, changes: StoredSession['changes']) {
 		invocation.store.evidence(key, job.attempt),
 		sessionPathsOf(join(invocation.judges, `${nameOf(key)}-${job.attempt}`), 'run'),
 	);
+
 	const [checking, judging] = await Promise.allSettled([
 		checkAttempt(graded, changes),
 		settleAll(job.case.judges.map(async judge => await judgeAttempt(graded, judge, evidence))),
 	]);
-
 	const checked = settledValue(checking);
 	const judged = settledValue(judging);
 
@@ -227,6 +228,7 @@ async function checkOnce(graded: Graded, named: NamedGrader, context: SharedCont
 	if (!named.grader.cache) {
 		return { value: await checkGrader(named, await context.get(), graded.run), cached: false };
 	}
+
 	const entry = await gradeEntry(graded, named);
 	return await readOrFill(
 		graded,
@@ -303,8 +305,8 @@ async function openContext(
 }
 
 async function judgeAttempt(graded: Graded, judge: Judge, evidence: SharedEvidence) {
-	const { invocation, job, key, run } = graded;
-	const { store, settings, versions, sandbox, signal } = invocation;
+	const { invocation, job, key } = graded;
+	const { store, settings } = invocation;
 	const { overrides, votes } = resolveJudge(settings.judge.harness, judge);
 
 	const judgementKey = digestValue({
@@ -319,6 +321,7 @@ async function judgeAttempt(graded: Graded, judge: Judge, evidence: SharedEviden
 	const entry = store.judgement(key, job.attempt, judgementKey);
 
 	const judgement = await readOrFill(graded, entry, async () => {
+		const { scheduler, versions, sandbox, signal } = invocation;
 		const { verdicts, sessions } = await castJudge(
 			judge.id,
 			{
@@ -327,9 +330,9 @@ async function judgeAttempt(graded: Graded, judge: Judge, evidence: SharedEviden
 				votes,
 				logs: store.logsOf(entry.directory),
 			},
-			run,
+			graded.run,
 			{
-				slot: async vote => await invocation.scheduler.run(job.votePriority, vote),
+				slot: async vote => await scheduler.run(job.votePriority, vote),
 				evidence,
 				sandbox,
 				signal,

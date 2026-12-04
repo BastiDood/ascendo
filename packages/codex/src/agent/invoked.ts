@@ -26,13 +26,16 @@ export function invokedOf(places: SkillPlaces, items: readonly ThreadItem[]) {
 	const invoked = new Map<string, Invoked>();
 	for (const item of items) {
 		if (item.type !== 'command_execution' || !succeeded(item)) continue;
+
 		for (const { 0: name, index } of item.command.matchAll(SKILL)) {
 			const text = comparable(item.command.slice(0, index + name.length), places.ignoreCase);
 			const skill = skillAtEnd(installed, text) ?? { kind: 'skill', name };
 			if (!printsName(item.aggregated_output, skill.name)) continue;
+
 			invoked.set(`${skill.plugin ?? ''}:${skill.name}`, skill);
 		}
 	}
+
 	return [...invoked.values()];
 }
 

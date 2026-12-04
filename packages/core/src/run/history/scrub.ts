@@ -37,6 +37,7 @@ export function scrub(text: string, locations: Locations) {
 			if (!placeholders.has(form)) placeholders.set(form, placeholder);
 		}
 	}
+
 	return replaceAll(text, placeholders);
 }
 
@@ -59,6 +60,7 @@ interface Cursor {
 /** A longer search string wins at the same position, so that a path inside another path cannot split it. */
 function replaceAll(text: string, replacements: ReadonlyMap<string, string>) {
 	const cursors = cursorsOf(text, replacements);
+
 	let result = '';
 	let done = 0;
 	let next = earliest(cursors);
@@ -66,11 +68,13 @@ function replaceAll(text: string, replacements: ReadonlyMap<string, string>) {
 		const { search, replacement, position } = next;
 		result += text.slice(done, position) + replacement;
 		done = position + search.length;
+
 		for (const cursor of cursors) {
 			if (cursor.position < done) cursor.position = positionOf(text, cursor.search, done);
 		}
 		next = earliest(cursors);
 	}
+
 	return result + text.slice(done);
 }
 
@@ -111,6 +115,7 @@ function entriesOf({ cwd, home, plugins, session }: Locations) {
 			([name, plugin]) => [`plugin:${name}`, plugin] satisfies [string, Location],
 		),
 	];
+
 	const entries: [string, string][] = [];
 	for (const [name, { path, aliases }] of named) {
 		entries.push([`{{ascendo:${name}}}`, path]);

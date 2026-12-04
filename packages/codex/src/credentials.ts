@@ -9,8 +9,9 @@ export class MissingCredentialsError extends AscendoError {
 }
 
 /** The API key of every session. Sessions never read the login or the configuration of the user. */
-export function credentialsFrom(env: Readonly<Record<string, string | undefined>>) {
-	const { CODEX_API_KEY: key } = env;
+export function credentialsFrom({
+	CODEX_API_KEY: key,
+}: Readonly<Record<string, string | undefined>>) {
 	if (typeof key === 'undefined' || key === '') throw new MissingCredentialsError();
 	return key;
 }

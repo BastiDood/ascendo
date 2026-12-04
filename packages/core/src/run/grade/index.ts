@@ -69,8 +69,10 @@ interface Filled<Value> {
 }
 
 /** The weight and `required` apply to the stored score, so that changing them runs no grader. */
-export function checkOutcome({ id, grader }: NamedGrader, { value, cached }: Filled<Score>) {
-	const { weight, required } = grader;
+export function checkOutcome(
+	{ id, grader: { weight, required } }: NamedGrader,
+	{ value, cached }: Filled<Score>,
+) {
 	return { id, weight, required, ...value, reused: cached } satisfies CheckGrade;
 }
 
@@ -84,10 +86,9 @@ export async function castJudge(id: string, ballot: Ballot, run: GradedRun, judg
  * no more. The outcome keeps each vote with its reason, in place of a rationale.
  */
 export function judgeOutcome(
-	{ id, frontMatter }: Judge,
+	{ id, frontMatter: { weight, required } }: Judge,
 	{ value: { verdicts }, cached }: Filled<Pick<Judged, 'verdicts'>>,
 ) {
-	const { weight, required } = frontMatter;
 	return {
 		id,
 		weight,

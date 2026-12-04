@@ -197,6 +197,7 @@ function readTriggers(runs: readonly ScoredRun[], expected: readonly Trigger[]) 
 	const counts = new Map<string, TriggerCount>();
 	for (const { status, triggers } of runs) {
 		if (!isCompleted(status)) continue;
+
 		for (const { plugin, name } of triggers) {
 			const key = triggerName({ plugin, name });
 			const counted = counts.get(key);
@@ -277,8 +278,8 @@ function isCompleted(status: ScoredRun['status']) {
 export function summarize(scores: readonly number[]) {
 	const runs = scores.length;
 	const { length: passes } = scores.filter(score => score >= THRESHOLD);
-
 	const total = fsum(scores);
+
 	const summary: Writable<Summary> = {
 		runs,
 		passes,

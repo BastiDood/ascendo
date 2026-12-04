@@ -54,6 +54,7 @@ export async function writeHtmlReports(
 		reporter.buildAssets(),
 		reporter.loadDocument(),
 	]);
+
 	const directory = htmlDirectory(root);
 	const assets = join(directory, ASSETS);
 	await mkdir(assets, { recursive: true });
@@ -62,6 +63,7 @@ export async function writeHtmlReports(
 			await writeFile(join(assets, name), contents);
 		}),
 	);
+
 	return await Promise.all(
 		reports.map(async ({ harness, file, report }) => {
 			const { page, links } = layoutOf(directory, {
@@ -72,6 +74,7 @@ export async function writeHtmlReports(
 			});
 			await mkdir(dirname(page), { recursive: true });
 			await writeFile(page, renderDocument(report, links));
+
 			return { harness, page };
 		}),
 	);

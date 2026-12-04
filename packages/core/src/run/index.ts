@@ -199,8 +199,9 @@ export async function runSuite({
 			return own.length === 0 ? [] : [openLane(shared, harness, own)];
 		}),
 	);
-	for (const { pinContext } of lanes) {
-		const { conflict } = pinContext;
+	for (const {
+		pinContext: { conflict },
+	} of lanes) {
 		if (typeof conflict !== 'undefined') onPinConflict(conflict);
 	}
 
@@ -248,6 +249,7 @@ async function openLane(
 ) {
 	const judgeHarness = judgeOf(harness);
 	const [run, judge] = await Promise.all([harness.version(), judgeHarness.version()]);
+	const versions = { run, judge };
 
 	const stop = new AbortController();
 	const halt = AbortSignal.any([signal, failure.signal, stop.signal]);
@@ -257,10 +259,10 @@ async function openLane(
 			stop.abort(new RateLimitedError(limit));
 		},
 	};
-	const homes = join(directory, harness.id);
 	const sessions = harness.start(host);
 	const judges = judgeHarness === harness ? sessions : judgeHarness.start(host);
 
+	const homes = join(directory, harness.id);
 	// The memo of the recordings calls back into the invocation that holds it.
 	const invocation: Invocation = {
 		root,
@@ -275,7 +277,7 @@ async function openLane(
 		homes: new Homes(join(homes, 'agents')),
 		judges: join(homes, 'judges'),
 		signal: halt,
-		versions: { run, judge },
+		versions,
 		templates,
 		listings,
 		starts,
@@ -369,10 +371,10 @@ interface Waves extends LaneProgress {
  * completed runs, once. `lite` runs one wave, and a stopped lane runs no further wave.
  */
 async function runWaves(waves: Waves, role: Role) {
-	const { invocation, plan, maxRuns, chains } = waves;
 	const ids = new Set<string>();
-	for (const { case: evalCase } of chains) ids.add(evalCase.id);
+	for (const { case: evalCase } of waves.chains) ids.add(evalCase.id);
 
+	const { invocation, plan } = waves;
 	const records = await runWave(waves, { first: 1, last: plan.firstWave });
 	if (!plan.adaptive || isHalted(invocation)) return { role, records };
 
@@ -382,7 +384,7 @@ async function runWaves(waves: Waves, role: Role) {
 		if (isHalted(invocation)) return { role, records };
 	}
 
-	const reason = reasonOf(sizedCasesOf(ids, records), { runs, maxRuns });
+	const reason = reasonOf(sizedCasesOf(ids, records), { runs, maxRuns: waves.maxRuns });
 	return { role, records, waves: { runs, reason } satisfies WaveStop };
 }
 
@@ -395,7 +397,6 @@ async function planRuns(
 	role: Role,
 	cases: readonly SizedCase[],
 ) {
-	const { store, force } = invocation;
 	const keys = await Promise.all(
 		chains.map(async chain => {
 			const { key } = await openChain(invocation, chain);
@@ -408,6 +409,8 @@ async function planRuns(
 		firstWave,
 		maxRuns,
 	});
+
+	const { store, force } = invocation;
 	const stored = await readUnless(force, async () => await store.readPlan(key));
 	if (typeof stored !== 'undefined') return stored.runs;
 
@@ -443,8 +446,7 @@ async function pinContextOf(
 	sharedFiles: SharedRun['sharedFiles'],
 	cases: readonly Case[],
 ) {
-	const { root, plugins, settings } = invocation;
-	const { harness } = settings.run;
+	const { run } = invocation.settings;
 	const [definitions, pinned] = await Promise.all([
 		Promise.all(
 			cases.map(async evalCase => {
@@ -455,16 +457,17 @@ async function pinContextOf(
 				return [evalCase.id, { digest, plugins: evalCase.plugins, shared }] as const;
 			}),
 		),
-		readPin(root, harness),
+		readPin(invocation.root, run.harness),
 	]);
+
 	const inputs = {
 		plugins: Object.fromEntries(
-			[...plugins.values()].map(({ name, digest }) => [name, digest]),
+			[...invocation.plugins.values()].map(({ name, digest }) => [name, digest]),
 		),
-		run: settings.run,
+		run,
 		definitions: Object.fromEntries(definitions),
 	} satisfies PlannedInputs;
-	return { inputs, pinned, conflict: pinConflictOf(harness, pinned, inputs) };
+	return { inputs, pinned, conflict: pinConflictOf(run.harness, pinned, inputs) };
 }
 
 /** Discovery loads every module of the suite, so that the recorder sees each of their imports. */

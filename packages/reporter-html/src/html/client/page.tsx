@@ -18,10 +18,11 @@ import { PinChangesButton, PinChangesPanel, PinIdentity } from './verdicts/pin.t
  * them, from each role down to each attempt.
  */
 export function Page({ report }: { report: Report }) {
-	const { pin } = report;
+	const groups = groupsOf(report);
 	const full = report.mode === 'full' ? report : null;
 	const compared = full !== null;
-	const groups = groupsOf(report);
+
+	const { pin } = report;
 	// A folded section shows the verdicts that decide: against the baseline, or else against the pin.
 	const decisive = full?.verdicts ?? pin?.plugin ?? [];
 	return (

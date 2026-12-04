@@ -124,6 +124,7 @@ function modeCommand(mode: Mode, description: string) {
 
 			// A broken install of the reporter fails before the suite runs.
 			const html = await importHtmlReporter();
+
 			const root = cwd();
 			const conflicts: PinConflict[] = [];
 			const reports = await runSuite({
@@ -143,6 +144,7 @@ function modeCommand(mode: Mode, description: string) {
 					stderr.write(`${pinConflictText(conflict)}\n\n`);
 				},
 			});
+
 			for (const { harness, file, report } of reports) {
 				stdout.write(
 					`\n${paint('bold', harness)}\n\n${reportLines(report, paint).join('\n')}\n`,
@@ -151,13 +153,16 @@ function modeCommand(mode: Mode, description: string) {
 					`Report ${paint('bold', shortReportId(report.id))} of ${harness}: ${file}\n`,
 				);
 			}
+
 			if (typeof html !== 'undefined') {
 				for (const { harness, page } of await writeHtmlReports(html, root, reports)) {
 					stdout.write(`HTML report of ${harness}: ${page}\n`);
 				}
 			}
+
 			// A stop keeps its own exit code, so that a regression decides only a complete invocation.
 			reportStops(reports.map(({ report }) => report));
+
 			if (typeof process.exitCode === 'undefined') {
 				for (const { report } of reports) reportRegression(report);
 			}

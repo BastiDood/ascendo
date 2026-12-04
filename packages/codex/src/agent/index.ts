@@ -33,9 +33,11 @@ export async function runAgent(
 	}: AgentRun,
 ) {
 	await using served = await ServedTools.open(servers);
+
 	const { installed, config } = await installPlugins(codexHomeOf(home), plugins);
-	const settings = sessionSettings(sandbox, overrides);
 	const codex = await codexFor(sandbox, home, { ...config, mcp_servers: served.config });
+
+	const settings = sessionSettings(sandbox, overrides);
 	const options = threadOptions(settings, cwd, 'workspace-write');
 	// A copy, so that the recorded thread stays the same.
 	const thread =

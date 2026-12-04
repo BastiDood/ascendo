@@ -67,8 +67,8 @@ export async function runAgent({
 		}),
 	);
 
-	const { credential } = sessions;
 	const before = await hashFiles(run.cwd, async path => await readFile(path));
+
 	const carried = resume?.carried;
 	// The first tool failure ends the session, and its error becomes the error of the run.
 	const session: Writable<Omit<HarnessRun, 'servers'>> = {
@@ -81,6 +81,7 @@ export async function runAgent({
 	};
 	if (typeof resume !== 'undefined') session.continues = resume.recording;
 
+	const { credential } = sessions;
 	const reported = await sessions.agent({
 		...session,
 		servers: fakes.map(({ server }) => ({
@@ -91,6 +92,7 @@ export async function runAgent({
 		})),
 	});
 	toolFailure.signal.throwIfAborted();
+
 	const outcome = redactValue(reported, credential);
 	const after = await hashFiles(run.cwd, async path => await redactFile(path, credential));
 
