@@ -48,17 +48,58 @@ export function restore(text: string, locations: Locations) {
 	return replaceAll(text, paths);
 }
 
+/** The next occurrence of a search string that no replacement has passed. */
+interface Cursor {
+	readonly search: string;
+	readonly replacement: string;
+	/** `Infinity` after the last occurrence. */
+	position: number;
+}
+
 /** A longer search string wins at the same position, so that a path inside another path cannot split it. */
 function replaceAll(text: string, replacements: ReadonlyMap<string, string>) {
-	const searches = replacements
-		.keys()
-		.filter(search => search !== '')
-		.toArray();
-	if (searches.length === 0) return text;
+	const cursors = cursorsOf(text, replacements);
+	let result = '';
+	let done = 0;
+	let next = earliest(cursors);
+	while (typeof next !== 'undefined') {
+		const { search, replacement, position } = next;
+		result += text.slice(done, position) + replacement;
+		done = position + search.length;
+		for (const cursor of cursors) {
+			if (cursor.position < done) cursor.position = positionOf(text, cursor.search, done);
+		}
+		next = earliest(cursors);
+	}
+	return result + text.slice(done);
+}
 
-	searches.sort(({ length: a }, { length: b }) => b - a);
-	const pattern = new RegExp(searches.map(search => RegExp.escape(search)).join('|'), 'gu');
-	return text.replaceAll(pattern, found => replacements.get(found) ?? found);
+/** The cursor of each search string, the longest one first; an empty one finds nothing to replace. */
+function cursorsOf(text: string, replacements: ReadonlyMap<string, string>) {
+	const cursors: Cursor[] = [];
+	for (const [search, replacement] of replacements) {
+		if (search === '') continue;
+		cursors.push({ search, replacement, position: positionOf(text, search, 0) });
+	}
+	return cursors.sort(({ search: { length: a } }, { search: { length: b } }) => b - a);
+}
+
+/** The first of the cursors that are at the lowest position; absent when every one is at its end. */
+function earliest(cursors: readonly Cursor[]) {
+	let first: Cursor | undefined;
+	let lowest = Number.POSITIVE_INFINITY;
+	for (const cursor of cursors) {
+		if (cursor.position < lowest) {
+			first = cursor;
+			lowest = cursor.position;
+		}
+	}
+	return first;
+}
+
+function positionOf(text: string, search: string, from: number) {
+	const position = text.indexOf(search, from);
+	return position === -1 ? Number.POSITIVE_INFINITY : position;
 }
 
 /** Each spelling of each location with its placeholder; each plugin has its own, by name. */
@@ -84,7 +125,7 @@ function entriesOf({ cwd, home, plugins, session }: Locations) {
 /** The spellings of a path in a JSONL transcript: native and POSIX separators, escaped or not. */
 function formsOf(path: string) {
 	const posix = path.replaceAll('\\', '/');
-	return new Set([escapeJson(path), path, escapeJson(posix), posix]).values().toArray();
+	return [escapeJson(path), path, escapeJson(posix), posix];
 }
 
 function escapeJson(text: string) {
