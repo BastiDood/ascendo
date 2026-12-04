@@ -4,7 +4,16 @@ import { describe, expect, test } from 'vitest';
 import { invokedOf } from './invoked.ts';
 
 const PLUGIN = String.raw`C:\Temp\ascendo-a\codex\agents\0fb5\.codex\plugins\cache\ascendo\probe\1.2.3`;
-const PLUGINS = [{ name: 'probe', directory: PLUGIN }];
+const PLUGINS = [
+	{
+		name: 'probe',
+		skills: [
+			{ name: 'greet', directory: String.raw`${PLUGIN}\skills\greet` },
+			{ name: 'summary', directory: String.raw`${PLUGIN}\05-business\summary` },
+			{ name: 'survey', directory: String.raw`${PLUGIN}\survey` },
+		],
+	},
+];
 const GREET =
 	'C:/Temp/ascendo-a/codex/agents/0fb5/.codex/plugins/cache/ascendo/probe/1.2.3/skills/greet/SKILL.md';
 
@@ -34,6 +43,20 @@ describe(invokedOf, () => {
 		expect(invokedOf({ plugins: PLUGINS, ignoreCase: false }, items)).toStrictEqual([
 			{ kind: 'skill', plugin: 'probe', name: 'summary' },
 			{ kind: 'skill', plugin: 'probe', name: 'survey' },
+		]);
+	});
+
+	test('credits only the skill that a joined command names to the plugin', () => {
+		expect.assertions(1);
+
+		const command = `cat ${GREET};cat<.agents/skills/local/SKILL.md`;
+		const joined = `Get-Content ${GREET},workspace/other/SKILL.md`;
+		const items = [read(command, 'local'), read(joined, 'other'), read(command, 'greet')];
+
+		expect(invokedOf({ plugins: PLUGINS, ignoreCase: false }, items)).toStrictEqual([
+			{ kind: 'skill', name: 'local' },
+			{ kind: 'skill', name: 'other' },
+			{ kind: 'skill', plugin: 'probe', name: 'greet' },
 		]);
 	});
 

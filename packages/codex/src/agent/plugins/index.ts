@@ -1,5 +1,5 @@
 import { link, mkdir, readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, posix } from 'node:path';
 
 import { AgentSchema, layOutPlugin, settleAll, type LoadedPlugin } from '@ascendo/core/adapter';
 import { z } from 'zod';
@@ -17,7 +17,13 @@ const Manifest = z.record(z.string(), z.json());
 /** A plugin as Codex installed it in the home of a session. */
 export interface InstalledPlugin {
 	readonly name: string;
-	/** The path that Codex reads, below `plugins/cache/` of `CODEX_HOME`. */
+	readonly skills: readonly InstalledSkill[];
+}
+
+/** A skill where Codex reads it, below `plugins/cache/` of `CODEX_HOME`. */
+export interface InstalledSkill {
+	readonly name: string;
+	/** The directory of its `SKILL.md`. */
 	readonly directory: string;
 }
 
@@ -31,10 +37,10 @@ export async function installPlugins(codexHome: string, plugins: readonly Loaded
 	const cache = join(codexHome, 'plugins', 'cache', MARKETPLACE);
 	const installed = await settleAll(
 		plugins.map(async plugin => {
-			const { name } = plugin;
+			const { name, files } = plugin;
 			const directory = join(cache, name, VERSION);
 			await installWithoutServers(plugin, directory);
-			return { name, directory } satisfies InstalledPlugin;
+			return { name, skills: skillsIn(directory, files) } satisfies InstalledPlugin;
 		}),
 	);
 
@@ -44,6 +50,17 @@ export async function installPlugins(codexHome: string, plugins: readonly Loaded
 		),
 	};
 	return { installed, config };
+}
+
+/** A manifest can list a skill at any path, so each directory with a `SKILL.md` is one. */
+function skillsIn(directory: string, files: readonly string[]) {
+	const skills: InstalledSkill[] = [];
+	for (const file of files) {
+		if (!file.endsWith('/SKILL.md')) continue;
+		const path = posix.dirname(file);
+		skills.push({ name: posix.basename(path), directory: join(directory, path) });
+	}
+	return skills;
 }
 
 /**
