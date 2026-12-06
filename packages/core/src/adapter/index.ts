@@ -13,7 +13,7 @@ export type {
 	JudgeRun,
 	Part,
 	PluginFiles,
-	PluginModel,
+	PluginScope,
 	Root,
 	SessionReads,
 	Unit,

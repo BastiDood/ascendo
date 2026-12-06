@@ -56,26 +56,26 @@ Only plain data crosses a package boundary: a tool server is its tool definition
 
 ## Terms
 
-| Term         | Meaning                                                                                                                                                                                                                                             |
-| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Server       | A fake MCP server: an optional schema and one tool module per tool.                                                                                                                                                                                 |
-| Tool         | One tool of a server: input schema, optional output schema, description, MCP metadata, and handler.                                                                                                                                                 |
-| Case         | One evaluation: a prompt, a role, a world, a workspace, and graders.                                                                                                                                                                                |
-| Role         | `target` is a case that the plugin should make pass. `canary` is a case that passes without it.                                                                                                                                                     |
-| World        | The start state of the server databases: rows and faults.                                                                                                                                                                                           |
-| Workspace    | The files in the working directory of the agent at the start of a run.                                                                                                                                                                              |
-| Conversation | A tree of turns. A case can continue a turn instead of starting from a world.                                                                                                                                                                       |
-| Turn         | One user message of a conversation. It is recorded once and resumed by every case that continues it.                                                                                                                                                |
-| Grader       | One check on a finished run. It returns a score from 0 to 1.                                                                                                                                                                                        |
-| Judge        | A grader that a model runs from a Markdown rubric.                                                                                                                                                                                                  |
-| Condition    | `baseline` runs without the plugins under test. `plugin` runs with them.                                                                                                                                                                            |
-| Run          | One execution of one case in one condition. The mode sets the conditions and the runs of each case.                                                                                                                                                 |
-| Pooled       | The runs of one condition across the cases of a role, taken as one sample without regard to their case.                                                                                                                                             |
-| Mode         | Both modes run both conditions in waves. `full` runs two waves: a first wave of 3 runs sizes the second, so that each role has a verdict of enough power. `lite` runs only the first wave.                                                          |
-| Trigger      | A skill or an agent of the plugin that fired during a run.                                                                                                                                                                                          |
-| Plugin model | How the sessions of one harness consume a plugin: its units, its surface, whether it runs code, and its roots. Each harness derives it from the files of the plugin (see [Plugin Models](#plugin-models)). It is not the model that runs the agent. |
-| Group        | A directory of cases and other groups. It only names them.                                                                                                                                                                                          |
-| Suite        | All cases and conversations of one directory.                                                                                                                                                                                                       |
+| Term         | Meaning                                                                                                                                                                                                    |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Server       | A fake MCP server: an optional schema and one tool module per tool.                                                                                                                                        |
+| Tool         | One tool of a server: input schema, optional output schema, description, MCP metadata, and handler.                                                                                                        |
+| Case         | One evaluation: a prompt, a role, a world, a workspace, and graders.                                                                                                                                       |
+| Role         | `target` is a case that the plugin should make pass. `canary` is a case that passes without it.                                                                                                            |
+| World        | The start state of the server databases: rows and faults.                                                                                                                                                  |
+| Workspace    | The files in the working directory of the agent at the start of a run.                                                                                                                                     |
+| Conversation | A tree of turns. A case can continue a turn instead of starting from a world.                                                                                                                              |
+| Turn         | One user message of a conversation. It is recorded once and resumed by every case that continues it.                                                                                                       |
+| Grader       | One check on a finished run. It returns a score from 0 to 1.                                                                                                                                               |
+| Judge        | A grader that a model runs from a Markdown rubric.                                                                                                                                                         |
+| Condition    | `baseline` runs without the plugins under test. `plugin` runs with them.                                                                                                                                   |
+| Run          | One execution of one case in one condition. The mode sets the conditions and the runs of each case.                                                                                                        |
+| Pooled       | The runs of one condition across the cases of a role, taken as one sample without regard to their case.                                                                                                    |
+| Mode         | Both modes run both conditions in waves. `full` runs two waves: a first wave of 3 runs sizes the second, so that each role has a verdict of enough power. `lite` runs only the first wave.                 |
+| Trigger      | A skill or an agent of the plugin that fired during a run.                                                                                                                                                 |
+| Plugin scope | How the sessions of one harness consume a plugin: its units, its surface, whether it runs code, and its roots. Each harness derives it from the files of the plugin (see [Plugin Scopes](#plugin-scopes)). |
+| Group        | A directory of cases and other groups. It only names them.                                                                                                                                                 |
+| Suite        | All cases and conversations of one directory.                                                                                                                                                              |
 
 ## File System Conventions
 
@@ -206,7 +206,7 @@ A directory with none of these manifests is a plugin only when a marketplace lis
 
 - Every manifest must give the plugin the same name. A manifest that names another plugin is an `InvalidPluginFileError`.
 - The plugin declares the servers of every manifest and of its marketplace entry, whose `mcpServers` is that of a Claude manifest. Each of them needs a fake.
-- Claude Code needs no manifest. The model of `claude()` checks the directory of such a plugin (see [Plugin Models](#plugin-models)).
+- Claude Code needs no manifest. The scope of `claude()` checks the directory of such a plugin (see [Plugin Scopes](#plugin-scopes)).
 
 Only the bundle names its servers. A manifest that points `mcpServers` at an MCPB bundle or a URL is therefore rejected. A configuration file that the manifest names must exist.
 
@@ -227,7 +227,7 @@ The list differs from that of Git in these ways:
 
 A manifest that a rule ignores is a `PluginSourceError`. An ignored MCP file is no part of the plugin, so it declares no server. A manifest that names one is an `InvalidPluginFileError`.
 
-Core copies the plugin source once for the invocation, before any session, to `+plugins/` in the directory of the invocation. The copy has the structure of the source: `.claude-plugin/marketplace.json` as it is, and the listed files of each plugin at the path of its entry. One plugin without a marketplace is at `+plugins/<directory>/`. Every session of every harness loads that copy. Core then reads the bytes of each plugin from the copy, once. The plugin models and every digest of the keys come from that one snapshot. An edit of a plugin during an invocation thus changes no model, no key, and no session.
+Core copies the plugin source once for the invocation, before any session, to `+plugins/` in the directory of the invocation. The copy has the structure of the source: `.claude-plugin/marketplace.json` as it is, and the listed files of each plugin at the path of its entry. One plugin without a marketplace is at `+plugins/<directory>/`. Every session of every harness loads that copy. Core then reads the bytes of each plugin from the copy, once. The plugin scopes and every digest of the keys come from that one snapshot. An edit of a plugin during an invocation thus changes no scope, no key, and no session.
 
 - Sources can overlap, such as `./` and `./plugins/a`. Each file is copied once. It counts for every plugin that contains it.
 
@@ -270,23 +270,23 @@ Discovery matches each server that a plugin under test declares, remote or not, 
 
 One fake serves every plugin that declares a server of its name. The fake keeps its user-server tool names `mcp__<server>__<tool>` (see [Not in Scope Yet](#not-in-scope-yet)).
 
-### Plugin Models
+### Plugin Scopes
 
-Each harness decides how its sessions consume a plugin. Core never interprets the plugin conventions of a harness. The `model` of a harness takes the plugin as `PluginFiles`: its name, the name of its directory, the bytes of each listed file by POSIX path, and its marketplace entry. It returns a `PluginModel`:
+Each harness decides how its sessions consume a plugin. Core never interprets the plugin conventions of a harness. The `scope` of a harness takes the plugin as `PluginFiles`: its name, the name of its directory, the bytes of each listed file by POSIX path, and its marketplace entry. It returns a `PluginScope`:
 
 - A **unit** is a part of the plugin that enters the context of a session only on demand, such as a skill. Its anchor is the file that names it. Its members are whole files or the front matter or the body of a Markdown file. The unit also lists the names by which the harness invokes it, the units that a session observes together with it, and whether observing it runs code of the plugin.
-- The **surface** is every part that no unit claims, plus the marketplace entry. The harness loads it into every session. Anything that the adapter does not model therefore stays surface.
+- The **surface** is every part that no unit claims, plus the marketplace entry. The harness loads it into every session. Anything that the adapter places in no unit therefore stays surface.
 - `executes` marks a plugin that runs code in every session, such as hooks. All of such a plugin is surface. A process of a plugin can read the files of every plugin of the session. When any plugin of a set runs code, every plugin of the set therefore counts as surface in full.
 - `roots` are the places besides the copy where a session reaches the plugin root: the installs of the harness and the tokens of its environment.
 - A Markdown file (`.md`) is inert. Any other file can be a script or data that a script reads. Its bytes therefore do not decide what enters the context.
 
-Discovery calls the model of every harness of the suite for every plugin before any session. It passes the bytes that core read from the copy (see [Plugins](#plugins)) and returns the plugin models that it checked. The keys and the observations of each harness use them. Each session also receives the model of every plugin that it loads. Its adapter takes the unit of each skill that the session invoked from these models. A model that throws `PluginSourceError` rejects the plugin for its harness. Discovery throws a `PluginRejectedError` with the harness, the plugin, and the rejection as its `cause`. A suite without that harness never sees the rejection.
+Discovery calls the scope of every harness of the suite for every plugin before any session. It passes the bytes that core read from the copy (see [Plugins](#plugins)) and returns the plugin scopes that it checked. The keys and the observations of each harness use them. Each session also receives the scope of every plugin that it loads. Its adapter takes the unit of each skill that the session invoked from these scopes. A scope that throws `PluginSourceError` rejects the plugin for its harness. Discovery throws a `PluginRejectedError` with the harness, the plugin, and the rejection as its `cause`. A suite without that harness never sees the rejection.
 
-Discovery also checks each model. Every anchor and every member is a listed file. No part belongs to two units. No two units share an anchor or a name. Every unit that a unit includes is a unit of the plugin. Only a Markdown file is split into front matter and body. A violation is a bug of the adapter.
+Discovery also checks each scope. Every anchor and every member is a listed file. No part belongs to two units. No two units share an anchor or a name. Every unit that a unit includes is a unit of the plugin. Only a Markdown file is split into front matter and body. A violation is a bug of the adapter.
 
 `splitFrontMatter` of `@ascendo/core/adapter` splits a Markdown file as Claude Code does, after it turns every CRLF into LF. The front matter runs from a leading `---` to the next `---` anywhere, together with the whitespace after it. The front matter and the body together are the whole text. An edit anywhere therefore changes one of them.
 
-The model of `codex()` follows the skill loader of Codex 0.172.0:
+The scope of `codex()` follows the skill loader of Codex 0.172.0:
 
 - A **skill directory** is the directory of a `SKILL.md` below the plugin root. A nested `SKILL.md` starts its own skill directory. Codex rejects `./` as a skills path, so a `SKILL.md` at the plugin root is surface.
 - A `skill` unit holds the body of its `SKILL.md` plus every non-Markdown file of its skill directory. Its name is `<plugin>:<name>` by the `name` of its front matter, else by its directory. The installer reports a trigger by the same rule. Two skills with one name are a `SkillNameError`.
@@ -295,21 +295,21 @@ The model of `codex()` follows the skill loader of Codex 0.172.0:
 - Codex lists a skill by its front matter in every session. Its front matter ends at the first line that trims to `---`. `splitFrontMatter` can end earlier, such as at a `---` inside a value. Such a `SKILL.md` stays surface as a whole. So does a `SKILL.md` that is no UTF-8.
 - Every file outside skill directories is surface, and so is every manifest. Codex has no plugin agents.
 - A manifest that does not parse as a JSON object is a `PluginSourceError`.
-- A manifest or the marketplace entry can place a component anywhere below the plugin root, such as `apps` or an interface asset. Every path that it names outside `skills` and `source` stays surface with every file below it, even inside a skill directory. Codex takes such a path only with `./`. The model also takes every text below `extensions` as a path without `./`, which covers `extensions["com.openai"].onboardingSkill`.
+- A manifest or the marketplace entry can place a component anywhere below the plugin root, such as `apps` or an interface asset. Every path that it names outside `skills` and `source` stays surface with every file below it, even inside a skill directory. Codex takes such a path only with `./`. The scope also takes every text below `extensions` as a path without `./`, which covers `extensions["com.openai"].onboardingSkill`.
 - The plugin runs code in every session if it declares hooks. It declares them in `hooks/hooks.json` or as a `hooks` key in a manifest or in its marketplace entry.
 - The root is the install below `CODEX_HOME`: the marker `plugins/cache/ascendo/` with the path `<plugin>/local/`. The marker leaves out `.codex/`, so that it also matches a call that spells the install as `$CODEX_HOME/plugins/…`, `$env:CODEX_HOME\plugins\…`, or a relative path from `CODEX_HOME`. The agent's shell gets `CODEX_HOME`.
 
 #### Claude Code
 
-The model of `claude()` reproduces the plugin loader of the Claude Code that the Agent SDK bundles. It reads the listed files and the marketplace entry. It runs nothing. When it cannot tell how Claude Code reads a file, it takes the wider reading: more surface or code that runs.
+The scope of `claude()` reproduces the plugin loader of the Claude Code that the Agent SDK bundles. It reads the listed files and the marketplace entry. It runs nothing. When it cannot tell how Claude Code reads a file, it takes the wider reading: more surface or code that runs.
 
-The model is strict. It fails the run on a source that Claude Code tolerates but reads otherwise than written: a manifest, `settings.json`, or a front matter that does not parse, a front matter value of the wrong shape, a skill directory with two spellings of `SKILL.md`, a spelling other than `SKILL.md` below `skills/` or at the plugin root, a component file whose extension is not exactly `.md`, a preload or an `agent` setting that names no single unit of the plugin, an agent with more preloads than Claude Code takes, and `settings.json` or a component directory in another letter case. The error names the plugin and the file. The model checks a plugin that `executes` too.
+The scope is strict. It fails the run on a source that Claude Code tolerates but reads otherwise than written: a manifest, `settings.json`, or a front matter that does not parse, a front matter value of the wrong shape, a skill directory with two spellings of `SKILL.md`, a spelling other than `SKILL.md` below `skills/` or at the plugin root, a component file whose extension is not exactly `.md`, a preload or an `agent` setting that names no single unit of the plugin, an agent with more preloads than Claude Code takes, and `settings.json` or a component directory in another letter case. The error names the plugin and the file. The scope checks a plugin that `executes` too.
 
-A plugin passes through the model in four steps:
+A plugin passes through the scope in four steps:
 
-1. **Processes.** Claude Code starts code of a plugin in every session through hooks, monitors, language servers, and executables that it puts on the shell path. A manifest key that the model does not understand counts too. Such a key can load components from places that the model does not read. A new feature of Claude Code then falls on the safe side. In either case, the model declares no units. The plugin then `executes`.
+1. **Processes.** Claude Code starts code of a plugin in every session through hooks, monitors, language servers, and executables that it puts on the shell path. A manifest key that the scope does not understand counts too. Such a key can load components from places that the scope does not read. A new feature of Claude Code then falls on the safe side. In either case, the scope declares no units. The plugin then `executes`.
 2. **Units.** Otherwise, each file becomes what Claude Code loads it as. A skill holds its main file and the scripts and data of its directory. Every other Markdown file of a skill directory is a doc. No name invokes a doc. A command or an agent holds its own file. Every other file is surface. So is every file that a manifest or the entry names. Claude Code loads such a file on its own.
-3. **Front matter.** The model reads the front matter of each unit as Claude Code does. It reads `skills` only for an agent.
+3. **Front matter.** The scope reads the front matter of each unit as Claude Code does. It reads `skills` only for an agent.
 4. **Code and context.** A skill runs code when its front matter declares hooks. A skill or a command runs code when its body embeds a shell command that Claude Code runs before the model sees the body. Claude Code ignores the hooks of a command and of a plugin agent. An agent includes the skills and commands that it preloads. It can preload only one that the model can invoke and that has a description. A body that Claude Code can load without its name is surface. Claude Code describes a skill or a command without a description by its body. It loads one with matching paths on its own. The agent that `agent` in the plugin settings names is in every session. Its body is surface. Every other agent keeps its body. Without `skills/`, Claude Code loads the `SKILL.md` at the plugin root as a skill. Its body is surface. Two units that share a name lose it. The plugin `executes` when a unit that runs code loads in every session or loses its name. It also `executes` when the root `SKILL.md` runs code.
 
 The roots are the shell spellings of the plugin root and of the skill directory. Claude Code exports neither to a shell of the agent.
@@ -332,8 +332,8 @@ The harness reports what a session read as `AgentOutcome.observed`, a `SessionRe
 
 The Claude harness reads the messages of every thread, subagents included. Each tool use is a call, and the text of each tool result is an output. Any tool can print paths, such as a subagent that reports the files that it found. A session that uses a tool whose work can reach the model outside the message stream is `opaque`: `Monitor`, whose output arrives as notifications, `Workflow`, which runs scripted subagents, and `CronCreate`, `ScheduleWakeup`, and `RemoteTrigger`, which start later turns. `Task` is another name of `Agent`. Each `Skill` and `Agent` tool use and each slash command names a skill, an agent, or a command, which resolves in this order:
 
-1. A name that the model of a loaded plugin lists observes that unit. The model lists names that Claude Code does not show, such as the `name` of the front matter of a skill.
-2. A name that only the `init` message of the session lists, outside the namespace of every loaded plugin, belongs to Claude Code or to one of its built-in plugins. It observes nothing. Inside the namespace of a loaded plugin, a name that its model does not list can still load one of its units, such as a name that two of its units share.
+1. A name that the scope of a loaded plugin lists observes that unit. The scope lists names that Claude Code does not show, such as the `name` of the front matter of a skill.
+2. A name that only the `init` message of the session lists, outside the namespace of every loaded plugin, belongs to Claude Code or to one of its built-in plugins. It observes nothing. Inside the namespace of a loaded plugin, a name that its scope does not list can still load one of its units, such as a name that two of its units share.
 3. Any other name observes every loaded plugin whole. Claude Code resolves a name that it does not find by its suffix, across plugins.
 
 The Codex harness takes the reads of a session from the logs that Codex writes in its state directory, one for each thread. The stream of the SDK carries only the main thread. The adapter therefore reads every log after the turn and before it removes that directory:
@@ -345,7 +345,7 @@ The Codex harness takes the reads of a session from the logs that Codex writes i
 - `opaque` is `false`. Codex writes a log for every thread. Ascendo never turns on the guardian review that encrypts the input of a call.
 - A session that continues a turn appends to the restored recording. The log of that thread skips the recording. The session that recorded it already observed its calls. A subagent that forks the thread repeats these calls. That only observes more.
 
-`observeSession` in `packages/core/src/run/observe/` takes the loaded plugins with their models and the reads of a session. It is pure and returns the whole plugins, the observed units, and a pessimization for each plugin that became whole, with its reason and the offending call or line of output:
+`observeSession` in `packages/core/src/run/observe/` takes the loaded plugins with their scopes and the reads of a session. It is pure and returns the whole plugins, the observed units, and a pessimization for each plugin that became whole, with its reason and the offending call or line of output:
 
 1. An `opaque` session observes every loaded plugin whole (`opaque`).
 2. Each plugin in `whole` is whole (`unexplained`). The `units` are closed over `includes`, as an agent preloads its skills. When one of them runs code, every loaded plugin is whole (`executes`), because a process can read the files of every plugin.
@@ -356,7 +356,7 @@ A unit or a plugin of `SessionReads` that the session did not load is a bug of t
 
 Core stores what each attempt and each recording observed with the digests of that time (see [Cache](#cache)). The call that made a plugin whole is stored with the attempt like its transcript: core redacts the credential in what the harness reports, and the store replaces the locations of the session by placeholders.
 
-**Roots.** Each plugin has the root of its copy, the marker `+plugins/` with the path of its entry, such as `tracker/`, and the roots of its model. A marker is the text that every plugin of the place shares, such as `plugins/cache/ascendo/` or `${CLAUDE_PLUGIN_ROOT}`. A root matches every spelling that ends with it: an absolute path, `~/…`, `$HOME/…`, and a relative path such as `../../../+plugins/tracker/`.
+**Roots.** Each plugin has the root of its copy, the marker `+plugins/` with the path of its entry, such as `tracker/`, and the roots of its scope. A marker is the text that every plugin of the place shares, such as `plugins/cache/ascendo/` or `${CLAUDE_PLUGIN_ROOT}`. A root matches every spelling that ends with it: an absolute path, `~/…`, `$HOME/…`, and a relative path such as `../../../+plugins/tracker/`.
 
 **Normalization.** Each call, each marker, each path, and each file path pass through one normalization, a loop over the characters without a `RegExp`: Unicode NFC, `toLowerCase()`, and one `/` for every run of `/` and `\`. A JSON-escaped Windows path then reads like a POSIX path. A second copy of each call has every `%XX` escape decoded, so that a `file:` URL with `%2B` for `+` matches. Both copies are scanned.
 
@@ -1010,7 +1010,7 @@ A later invocation reuses either when its chain key matches and the observations
 
 - The chain key covers what changes the session:
   - the condition
-  - in the plugin condition, the surface digest and the model digest of each plugin of the set (see [Plugin Models](#plugin-models))
+  - in the plugin condition, the surface digest and the scope digest of each plugin of the set (see [Plugin Scopes](#plugin-scopes))
   - the harness ID and the settings of the harness
   - `+servers/`
   - the case ID
@@ -1018,7 +1018,7 @@ A later invocation reuses either when its chain key matches and the observations
   - the overrides for the harness
   - the start: `+world.ts` and `+workspace/` of the case, or the recording of the turn that the case continues
 - The chain key leaves out the units of the plugins. The generations of the chain check them by what their sessions observed (see [Observation](#observation)).
-  - The model digest covers the shape of the plugin model: how it splits the plugin into units, which parts run code, and its roots. An adapter that classifies the same files differently thus starts new chains. No observation of the old shape is reused.
+  - The scope digest covers the shape of the plugin scope: how it splits the plugin into units, which parts run code, and its roots. An adapter that classifies the same files differently thus starts new chains. No observation of the old shape is reused.
 - Each stored attempt records what its session observed: the plugins that it observed whole, and the digest of each unit that it observed, at the time of the run. A plugin that it observed whole counts as one unit with its full digest. The attempt also records each reason that made a plugin whole, with the call or the line of output that caused it.
 - A generation is a number below its chain: `1`, `2`, and so on. Its number says nothing about the state of the plugins. The directory of a chain lists its generations, so the store needs no index.
 - `--force` starts the generation after the highest one. Before its first session runs, it marks that generation as forced in the directory of the chain. The highest forced generation is the **floor** of the chain. A forced generation counts even before it holds an attempt.

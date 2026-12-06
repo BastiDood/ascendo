@@ -1,18 +1,18 @@
-import type { PluginModel, Unit } from '@ascendo/core/adapter';
+import type { PluginScope, Unit } from '@ascendo/core/adapter';
 import { describe, expect, test } from 'vitest';
 
 import { resolverOf } from './names.ts';
 
 const PROBE = {
 	name: 'probe',
-	model: {
+	scope: {
 		units: [
 			unit('skills/triage.v2/SKILL.md', ['probe:triage-v2', 'probe:triage-issues']),
 			unit('commands/sub/hello.md', ['probe:sub:hello', 'probe:greet']),
 		],
 		executes: false,
 		roots: [],
-	} satisfies PluginModel,
+	} satisfies PluginScope,
 };
 
 function unit(anchor: string, names: string[]) {
@@ -25,7 +25,7 @@ function unit(anchor: string, names: string[]) {
 	} satisfies Unit;
 }
 
-/** As the `init` message of Claude Code lists them, with a name that the model of `probe` dropped. */
+/** As the `init` message of Claude Code lists them, with a name that the scope of `probe` dropped. */
 const LISTED = {
 	skills: ['probe:triage-v2', 'probe:shared', 'doctor'],
 	agents: ['general-purpose', 'Explore'],
@@ -40,7 +40,7 @@ describe(resolverOf, () => {
 		['probe:triage-issues', 'probe:skills/triage.v2/SKILL.md'],
 		['probe:sub:hello', 'probe:commands/sub/hello.md'],
 		['probe:greet', 'probe:commands/sub/hello.md'],
-	] as const)('resolves %s by the model', ([name, expected]) => {
+	] as const)('resolves %s by the scope', ([name, expected]) => {
 		expect.assertions(1);
 		expect(resolve(name)).toStrictEqual({ type: 'unit', unit: expected });
 	});
@@ -53,7 +53,7 @@ describe(resolverOf, () => {
 	test.for([
 		// Claude Code falls back to a name that ends with `:missing`, in any plugin.
 		'probe:missing',
-		// The model dropped the name that two of its units share, and Claude Code loads one of them.
+		// The scope dropped the name that two of its units share, and Claude Code loads one of them.
 		'probe:shared',
 		'triage-v2',
 		'other:triage-v2',

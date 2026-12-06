@@ -1,17 +1,17 @@
-import type { PluginModel, SessionReads, Unit, UnitId } from '#adapter/harness.ts';
+import type { PluginScope, SessionReads, Unit, UnitId } from '#adapter/harness.ts';
 import { isInert } from '#run/plugin/index.ts';
 
 import { markersOf, mentionsIn, type Markers, type Mention } from './mention.ts';
 import { decodeEscapes, normalizeText } from './normalize.ts';
 
-/** A plugin that a session loaded, with its plugin model for the harness of the session. */
+/** A plugin that a session loaded, with its plugin scope for the harness of the session. */
 export interface SessionPlugin {
 	readonly name: string;
 	/** The POSIX path of the plugin root below the copy, `+plugins/`, such as `plugins/tracker`. */
 	readonly copy: string;
 	/** The POSIX path of each listed file below the plugin root. */
 	readonly files: Iterable<string>;
-	readonly model: PluginModel;
+	readonly scope: PluginScope;
 }
 
 /** Why a session observed a plugin whole. */
@@ -66,7 +66,7 @@ export function observeSession(
 	}
 
 	const { calls: callMarkers, outputs: outputMarkers } = markersOf(
-		plugins.map(({ name, copy, files, model }) => ({ name, copy, files, roots: model.roots })),
+		plugins.map(({ name, copy, files, scope }) => ({ name, copy, files, roots: scope.roots })),
 	);
 	const owners = ownersOf(loaded.values());
 	// A printed path ends at its line, so a `..` on a later line of an output climbs from no marker.
@@ -140,8 +140,8 @@ class Tally {
 
 function loadedUnits(plugins: readonly SessionPlugin[]) {
 	const loaded = new Map<UnitId, LoadedUnit>();
-	for (const { name: plugin, model } of plugins) {
-		for (const unit of model.units) {
+	for (const { name: plugin, scope } of plugins) {
+		for (const unit of scope.units) {
 			const id = `${plugin}:${unit.anchor}` as const;
 			loaded.set(id, { id, plugin, unit });
 		}

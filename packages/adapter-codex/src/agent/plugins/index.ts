@@ -56,14 +56,14 @@ export async function installPlugins(codexHome: string, plugins: readonly AgentP
 }
 
 /**
- * Each skill that the model of the plugin names. Each has the name by which Codex lists it, the
+ * Each skill that the scope of the plugin names. Each has the name by which Codex lists it, the
  * directory of its `SKILL.md` in the install, and its unit.
  */
 export function skillsIn(
-	{ name: plugin, model }: Pick<AgentPlugin, 'name' | 'model'>,
+	{ name: plugin, scope }: Pick<AgentPlugin, 'name' | 'scope'>,
 	directory: string,
 ) {
-	return model.units.flatMap(({ anchor, names }) =>
+	return scope.units.flatMap(({ anchor, names }) =>
 		names.map(
 			name =>
 				({

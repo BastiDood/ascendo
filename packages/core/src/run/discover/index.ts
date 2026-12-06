@@ -47,7 +47,7 @@ import {
 import {
 	checkFakes,
 	InheritedPluginsError,
-	modelsOf,
+	scopesOf,
 	pluginSetOf,
 	type DeclaringPlugin,
 } from './plugins.ts';
@@ -151,14 +151,14 @@ export interface Case {
 	readonly harness?: readonly string[];
 }
 
-/** A plugin of the source with the one snapshot of its bytes that every model reads. */
+/** A plugin of the source with the one snapshot of its bytes that the scope of every harness reads. */
 export interface DiscoveredPlugin extends DeclaringPlugin {
 	readonly contents: PluginFiles;
 }
 
 /**
  * Every reference of the suite is resolved here, so that nothing downstream looks a name up. Returns
- * the checked plugin model of each plugin for each harness, which the keys and the observations use.
+ * the checked plugin scope of each plugin for each harness, which the keys and the observations use.
  */
 export async function discoverSuite(suite: string, plugins: readonly DiscoveredPlugin[]) {
 	await assertSuiteDirectory(suite);
@@ -189,7 +189,7 @@ export async function discoverSuite(suite: string, plugins: readonly DiscoveredP
 			),
 		),
 	]);
-	const models = modelsOf(
+	const scopes = scopesOf(
 		harnesses,
 		plugins.map(({ contents }) => contents),
 	);
@@ -221,7 +221,7 @@ export async function discoverSuite(suite: string, plugins: readonly DiscoveredP
 	const used = new Set([...linked, ...turns.values()].flatMap(({ plugins }) => plugins));
 	checkFakes(plugins, used, new Set(servers.map(({ id }) => id)));
 
-	return { config, cases: linked, models };
+	return { config, cases: linked, scopes };
 }
 
 export type {

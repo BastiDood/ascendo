@@ -7,7 +7,7 @@ export interface Attributes {
 	readonly name: string;
 	/** A non-blank `description` or a non-empty `when_to_use`. Without either, Claude Code describes the unit by its body. */
 	readonly described: boolean;
-	/** A truthy `paths`. The model takes every such value as a path condition. */
+	/** A truthy `paths`. The scope takes every such value as a path condition. */
 	readonly paths: boolean;
 	/** A truthy `hooks`. */
 	readonly hooks: boolean;

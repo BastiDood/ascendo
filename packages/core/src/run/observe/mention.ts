@@ -12,7 +12,7 @@ export interface RootedPlugin {
 	readonly copy: string;
 	/** The POSIX path of each listed file below the plugin root. */
 	readonly files: Iterable<string>;
-	/** The roots of its model besides the copy. */
+	/** The roots of its scope besides the copy. */
 	readonly roots: readonly Root[];
 }
 

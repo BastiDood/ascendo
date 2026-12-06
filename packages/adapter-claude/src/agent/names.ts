@@ -22,21 +22,21 @@ interface OtherResolution {
 /**
  * Resolves a name in this order:
  *
- * 1. A name that the model of a loaded plugin lists leads to that unit. The model lists names that
+ * 1. A name that the scope of a loaded plugin lists leads to that unit. The scope lists names that
  *    `init` does not, such as the `name` of the front matter of a skill.
  * 2. Any other name that `init` lists leads to Claude Code, unless it starts with `<plugin>:` of a
- *    loaded plugin. A model drops a name that two of its units share, and Claude Code still loads one.
+ *    loaded plugin. A scope drops a name that two of its units share, and Claude Code still loads one.
  * 3. Any other name is unknown. Claude Code falls back from an exact name to a name with the prefix of
  *    the agent, and then to any skill whose name ends with `:<name>`, so it can load a unit of any
  *    loaded plugin.
  */
 export function resolverOf(
-	plugins: readonly Pick<AgentPlugin, 'name' | 'model'>[],
+	plugins: readonly Pick<AgentPlugin, 'name' | 'scope'>[],
 	listed: Listed | undefined,
 ) {
 	const units = new Map<string, UnitId>();
-	for (const { name: plugin, model } of plugins) {
-		for (const { anchor, names } of model.units) {
+	for (const { name: plugin, scope } of plugins) {
+		for (const { anchor, names } of scope.units) {
 			for (const name of names) units.set(name, `${plugin}:${anchor}`);
 		}
 	}

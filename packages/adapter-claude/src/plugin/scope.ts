@@ -6,7 +6,7 @@ import {
 	splitFrontMatter,
 	type Part,
 	type PluginFiles,
-	type PluginModel,
+	type PluginScope,
 	type Unit,
 } from '@ascendo/core/adapter';
 import type { JsonObject, JsonValue } from 'type-fest';
@@ -23,7 +23,7 @@ import {
 	AGENTS,
 	COMMANDS,
 	isManifest,
-	isModeled,
+	isScoped,
 	MANIFEST,
 	MARKDOWN,
 	PRELOAD_LIMIT,
@@ -41,7 +41,7 @@ const decoder = new TextDecoder('utf-8', { ignoreBOM: true });
 
 /** A manifest or a marketplace entry: any JSON object. */
 const Declaration = z.record(z.string(), z.json());
-/** The plugin settings that the model reads. Claude Code runs `subagentStatusLine` only on a terminal. */
+/** The plugin settings that the scope reads. Claude Code runs `subagentStatusLine` only on a terminal. */
 const Settings = z.object({ agent: z.string().optional() });
 
 /** Without a Claude manifest and without a marketplace entry, Claude Code names a plugin by its directory. */
@@ -114,14 +114,14 @@ export interface Document {
 	readonly body: string;
 }
 
-/** A plugin as the model reads it. */
+/** A plugin as the scope reads it. */
 export interface Plugin extends Pick<PluginFiles, 'name' | 'directory' | 'entry'> {
 	readonly paths: readonly string[];
 	/** Each manifest that Claude Code reads by its path. */
 	readonly manifests: ReadonlyMap<string, JsonObject>;
 	/** `settings.json`, or no keys without one. */
 	readonly settings: z.infer<typeof Settings>;
-	/** Reads each Markdown file by its path. The model reads only the front matter that Claude Code reads. */
+	/** Reads each Markdown file by its path. The scope reads only the front matter that Claude Code reads. */
 	readonly documents: ReadonlyMap<string, Reader>;
 }
 
@@ -149,11 +149,11 @@ interface Layout {
 	readonly origins: ReadonlyMap<string, Origin>;
 }
 
-/** Reads the files of a plugin for `modelOf`. A manifest or a front matter that does not parse fails the plugin. */
-export function model({ files, ...plugin }: PluginFiles) {
+/** Reads the files of a plugin for `scopeOf`. A manifest or a front matter that does not parse fails the plugin. */
+export function scope({ files, ...plugin }: PluginFiles) {
 	const { name } = plugin;
 	const settings = files.get(SETTINGS);
-	return modelOf({
+	return scopeOf({
 		...plugin,
 		paths: [...files.keys()],
 		manifests: new Map(
@@ -196,7 +196,7 @@ export function model({ files, ...plugin }: PluginFiles) {
 }
 
 /** How Claude Code consumes a plugin: skills, docs, commands, and agents as units, and every other file as surface. */
-export function modelOf({ name, directory, entry, paths, manifests, settings, documents }: Plugin) {
+export function scopeOf({ name, directory, entry, paths, manifests, settings, documents }: Plugin) {
 	if (typeof entry === 'undefined' && !manifests.has(MANIFEST) && directory !== name) {
 		throw new PluginDirectoryError(name, directory);
 	}
@@ -282,8 +282,8 @@ export function modelOf({ name, directory, entry, paths, manifests, settings, do
 		.flatMap(([, value]) => stringsOf(value))
 		.flatMap(value => (value.startsWith(RELATIVE) ? [normalized(value).toLowerCase()] : []));
 	return paths.some(path => isAtOrBelowAny(PROCESS_PATHS, path)) ||
-		!declarations.every(declaration => Object.keys(declaration).every(key => isModeled(key)))
-		? ({ units: [], executes: true, roots: ROOTS } satisfies PluginModel)
+		!declarations.every(declaration => Object.keys(declaration).every(key => isScoped(key)))
+		? ({ units: [], executes: true, roots: ROOTS } satisfies PluginScope)
 		: ({
 				units: units.map(({ anchor, names, members, includes, executes }) => ({
 					anchor,
@@ -305,7 +305,7 @@ export function modelOf({ name, directory, entry, paths, manifests, settings, do
 								names.some(unitName => shared.has(unitName))),
 					),
 				roots: ROOTS,
-			} satisfies PluginModel);
+			} satisfies PluginScope);
 }
 
 /** Reads untrusted bytes. Any error of `read` fails the plugin. */

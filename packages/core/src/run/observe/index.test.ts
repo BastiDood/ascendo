@@ -29,7 +29,7 @@ const TRACKER = {
 		'skills/triage/references/labels.md.v2.md',
 		'skills/triage/scripts/label.sh',
 	],
-	model: {
+	scope: {
 		units: [
 			unit('skills/triage/SKILL.md', {
 				names: ['tracker:triage'],
@@ -55,7 +55,7 @@ const OTHER = {
 	name: 'other',
 	copy: 'other',
 	files: ['.claude-plugin/plugin.json', 'skills/ping/SKILL.md'],
-	model: {
+	scope: {
 		units: [unit('skills/ping/SKILL.md')],
 		executes: false,
 		roots: [...TOKENS, { marker: CODEX, path: 'other/local/' }],
@@ -73,7 +73,7 @@ const PROBE = {
 		'commands/hello.md',
 		'skills/triage.v2/SKILL.md',
 	],
-	model: {
+	scope: {
 		units: [unit('skills/triage.v2/SKILL.md')],
 		executes: false,
 		roots: [{ marker: CODEX, path: 'probe/local/' }],

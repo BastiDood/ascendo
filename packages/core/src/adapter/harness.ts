@@ -52,9 +52,9 @@ export interface AgentRun extends SessionRun {
 	readonly record: boolean;
 }
 
-/** A plugin under test, with its model for the harness of the session. */
+/** A plugin under test, with its scope for the harness of the session. */
 export interface AgentPlugin extends LoadedPlugin {
-	readonly model: PluginModel;
+	readonly scope: PluginScope;
 }
 
 export interface AgentOutcome {
@@ -165,10 +165,10 @@ export interface Harness {
 	 * Discovery calls it for every plugin before any session. It throws `PluginSourceError` for a
 	 * plugin that the harness cannot load.
 	 */
-	readonly model: (plugin: PluginFiles) => PluginModel;
+	readonly scope: (plugin: PluginFiles) => PluginScope;
 }
 
-/** A plugin as its model sees it. */
+/** A plugin as the `scope` of a harness reads it. */
 export interface PluginFiles {
 	readonly name: string;
 	/** The name of the directory of the plugin root. */
@@ -199,7 +199,7 @@ export interface Unit {
 }
 
 /** Every part of a plugin that no unit claims is surface: the harness loads it into every session. */
-export interface PluginModel {
+export interface PluginScope {
 	readonly units: readonly Unit[];
 	/** The plugin runs code in every session, such as hooks. */
 	readonly executes: boolean;

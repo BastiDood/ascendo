@@ -93,7 +93,7 @@ export function forcedMarker(number: number) {
 	return `${number.toString()}${MARKER}`;
 }
 
-/** A plugin with its name and its digests under its plugin model for the harness of the invocation. */
+/** A plugin with its name and its digests under its plugin scope for the harness of the invocation. */
 interface DigestedPlugin {
 	readonly name: string;
 	readonly digests: Pick<PluginDigests, 'full' | 'units'>;

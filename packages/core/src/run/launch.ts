@@ -17,7 +17,7 @@ import { readSession, type Recording } from './history/index.ts';
 import type { SessionPaths } from './homes.ts';
 import type { Invocation } from './invocation.ts';
 import type { TurnJob } from './plan/index.ts';
-import { surfaceDigests, type ModeledCopy } from './plugin/index.ts';
+import { surfaceDigests, type ScopedCopy } from './plugin/index.ts';
 import type { SessionKind } from './session.ts';
 import { readDatabase } from './snapshot.ts';
 import { startCopyOf, type StartCopy, type StartOrigin } from './starts.ts';
@@ -58,8 +58,8 @@ export async function startOf(
 /**
  * The key of a chain: everything that changes what a session does, except the units of its plugins,
  * which the generations of the chain check by what their sessions observed. Each plugin counts with
- * its surface digest in the set and its model digest, so that no observation of another shape of
- * the model is reused.
+ * its surface digest in the set and its scope digest, so that no observation of another shape of
+ * the scope is reused.
  */
 export function chainKey(
 	{ settings, servers, plugins: copies }: Invocation,
@@ -104,7 +104,7 @@ export interface LaunchedSession extends SessionPaths {
 	/** The harness versions behind the session: its own, then those of the turns that it continues. */
 	readonly versions: readonly [string, ...string[]];
 	/** The plugins that the session loaded. */
-	readonly plugins: readonly ModeledCopy[];
+	readonly plugins: readonly ScopedCopy[];
 	readonly agent: AgentResult;
 }
 
@@ -114,7 +114,7 @@ export class Launched implements LaunchedSession, AsyncDisposable {
 	readonly cwd: string;
 	readonly worlds: readonly OpenServer[];
 	readonly versions: readonly [string, ...string[]];
-	readonly plugins: readonly ModeledCopy[];
+	readonly plugins: readonly ScopedCopy[];
 	readonly agent: AgentResult;
 	readonly #open: AsyncDisposableStack;
 

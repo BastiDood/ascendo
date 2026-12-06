@@ -2,7 +2,7 @@ import type { InstalledSkill } from './plugins/index.ts';
 
 /**
  * Each skill that the prompt mentions. Codex injects such a skill into the session without a path.
- * Codex resolves a mention by the qualified name `<plugin>:<name>` that the model lists for a skill.
+ * Codex resolves a mention by the qualified name `<plugin>:<name>` that the scope lists for a skill.
  * It resolves a linked mention by its path instead. A linked mention therefore observes every one of
  * the `plugins` whole.
  */

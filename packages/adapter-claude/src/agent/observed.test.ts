@@ -1,5 +1,5 @@
 import type { ToolResultBlockParam } from '@anthropic-ai/sdk/resources';
-import type { PluginModel, Unit } from '@ascendo/core/adapter';
+import type { PluginScope, Unit } from '@ascendo/core/adapter';
 import { describe, expect, test } from 'vitest';
 
 import type { Listed } from './names.ts';
@@ -18,7 +18,7 @@ const messages = messagesWith('Agent');
 
 const PROBE = {
 	name: 'probe',
-	model: {
+	scope: {
 		units: [
 			unit('skills/triage.v2/SKILL.md', ['probe:triage-v2', 'probe:triage-issues']),
 			unit('agents/reviewer.md', ['probe:code-reviewer']),
@@ -26,7 +26,7 @@ const PROBE = {
 		],
 		executes: false,
 		roots: [],
-	} satisfies PluginModel,
+	} satisfies PluginScope,
 };
 
 function unit(anchor: string, names: string[]) {
@@ -39,7 +39,7 @@ function unit(anchor: string, names: string[]) {
 	} satisfies Unit;
 }
 
-const OTHER = { name: 'other', model: { units: [], executes: false, roots: [] } };
+const OTHER = { name: 'other', scope: { units: [], executes: false, roots: [] } };
 
 describe(observedOf, () => {
 	test('reads the tool uses and the tool results of every thread', () => {

@@ -15,18 +15,18 @@ import { settleAll } from '#run/settle.ts';
 
 import { mergeFiles } from './merge.ts';
 
-/** A read-only copy of a plugin, with the one snapshot of its bytes that every model and digest reads. */
+/** A read-only copy of a plugin, with the one snapshot of its bytes that every scope and digest reads. */
 export interface PluginCopy extends LoadedPlugin {
 	/** The POSIX path of the plugin root below the copy of the source, `+plugins/`, such as `plugins/tracker`. */
 	readonly copy: string;
-	/** The listed files of the copy with their bytes, as the `model` of a harness takes them. */
+	/** The listed files of the copy with their bytes, as the `scope` of a harness takes them. */
 	readonly contents: PluginFiles;
 }
 
 /**
  * One read-only copy of the plugin source, which every session of the invocation loads. Each plugin
  * keeps its path below the source, so that a harness loads the copy as it would load the source. An
- * edit of a plugin during the invocation thus changes no session, no model, and no key: each plugin
+ * edit of a plugin during the invocation thus changes no session, no scope, and no key: each plugin
  * is read once from its copy. `directory` is in the directory of the invocation, so that a harness
  * can hard-link the files.
  */
@@ -67,7 +67,7 @@ async function readCopy<Loaded extends LoadedPlugin>(plugin: Loaded, from: strin
 	return { ...copied, copy, contents } satisfies PluginCopy;
 }
 
-/** The listed files of a plugin with their bytes, sorted by path, as the `model` of a harness takes them. */
+/** The listed files of a plugin with their bytes, sorted by path, as the `scope` of a harness takes them. */
 async function readPluginFiles({ name, root, files, listing }: LoadedPlugin, directory: string) {
 	const contents = await Promise.all(
 		files

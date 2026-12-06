@@ -1,6 +1,6 @@
 import { basename, join } from 'node:path';
 
-import type { Harness, PluginModel } from '#adapter/harness.ts';
+import type { Harness, PluginScope } from '#adapter/harness.ts';
 import { artifactsDirectory } from '#artifacts.ts';
 import { compareCodeUnits } from '#order.ts';
 
@@ -33,7 +33,7 @@ import {
 	type Attempts,
 	type Chain,
 } from './plan/index.ts';
-import { copyPlugins, loadPlugins, modelCopy, type PluginCopy } from './plugin/index.ts';
+import { copyPlugins, loadPlugins, scopeCopy, type PluginCopy } from './plugin/index.ts';
 import { createReportId } from './report-id.ts';
 import {
 	buildReport,
@@ -107,8 +107,8 @@ interface SharedRun extends Pick<
 	readonly mode: Mode;
 	/** The copy of every plugin of the plugin source, by name. */
 	readonly plugins: ReadonlyMap<string, PluginCopy>;
-	/** The plugin model of every plugin for every harness, by harness ID and then by plugin name. */
-	readonly models: ReadonlyMap<string, ReadonlyMap<string, PluginModel>>;
+	/** The plugin scope of every plugin for every harness, by harness ID and then by plugin name. */
+	readonly scopes: ReadonlyMap<string, ReadonlyMap<string, PluginScope>>;
 	readonly env: RunOptions['env'];
 	readonly signal: AbortSignal;
 	/** A failure in user code or in Ascendo stops every harness; a rate limit stops only its own. */
@@ -152,13 +152,13 @@ export async function runSuite({
 	await using temporary = await TemporaryDirectory.create('ascendo-');
 	const { path: directory } = temporary;
 	// No harness ID has a plus sign, so that no directory of a harness has one of these names. The
-	// models and the digests read the copy, so that an edit of the source during the invocation
+	// scopes and the digests read the copy, so that an edit of the source during the invocation
 	// changes neither.
 	const plugins = await copyPlugins(loaded, join(directory, '+plugins'));
 	const {
 		config,
 		cases: discovered,
-		models,
+		scopes,
 		modules,
 	} = await discoverWithImports(suite, plugins);
 	const cases = selectCases(discovered, globs);
@@ -181,7 +181,7 @@ export async function runSuite({
 		maxRuns: maxRunsOf(mode, config.maxRuns),
 		scheduler: new Scheduler(config.concurrency),
 		plugins: new Map(plugins.map(plugin => [plugin.name, plugin])),
-		models,
+		scopes,
 		servers: await digestWithImports(modules, suite, ['+servers']),
 		database: config.database,
 		templates: new Memo(async server => await createTemplate(server, config.database)),
@@ -241,7 +241,7 @@ async function startHarness(
 		concurrency,
 		scheduler,
 		plugins: copies,
-		models,
+		scopes,
 		servers,
 		database,
 		templates,
@@ -269,7 +269,7 @@ async function startHarness(
 	const sessions = harness.start(host);
 	const judges = judgeHarness === harness ? sessions : judgeHarness.start(host);
 
-	const plugins = modeledCopies(copies, models, harness.id);
+	const plugins = scopedCopies(copies, scopes, harness.id);
 	const homes = join(directory, harness.id);
 	// The memos of the generations and the recordings call back into the invocation that holds them.
 	const invocation: Invocation = {
@@ -308,15 +308,15 @@ async function startHarness(
 
 type StartedHarness = Awaited<ReturnType<typeof startHarness>>;
 
-/** Every copy with its plugin model for the harness, which discovery checked for every harness of the suite. */
-function modeledCopies(copies: SharedRun['plugins'], models: SharedRun['models'], harness: string) {
-	const own = models.get(harness);
+/** Every copy with its plugin scope for the harness, which discovery checked for every harness of the suite. */
+function scopedCopies(copies: SharedRun['plugins'], scopes: SharedRun['scopes'], harness: string) {
+	const own = scopes.get(harness);
 	return new Map(
 		copies.entries().map(([name, copy]) => {
-			const model = own?.get(name);
-			if (typeof model !== 'undefined') return [name, modelCopy(copy, model)] as const;
+			const scope = own?.get(name);
+			if (typeof scope !== 'undefined') return [name, scopeCopy(copy, scope)] as const;
 			throw new TypeError(
-				`Discovery gave plugin ${name} no plugin model for the harness ${harness}.`,
+				`Discovery gave plugin ${name} no plugin scope for the harness ${harness}.`,
 			);
 		}),
 	);

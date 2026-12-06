@@ -2,13 +2,13 @@ import { isUtf8 } from 'node:buffer';
 
 import type { JsonObject } from 'type-fest';
 
-import type { Part, PluginFiles, PluginModel, Root, Unit, UnitId } from '#adapter/harness.ts';
+import type { Part, PluginFiles, PluginScope, Root, Unit, UnitId } from '#adapter/harness.ts';
 import { compareCodeUnits } from '#order.ts';
 import { digestEntries, digestValue, hashFile } from '#run/digest/index.ts';
 
-/** A plugin with its plugin model for one harness. */
-export interface ModeledPlugin extends PluginFiles {
-	readonly model: PluginModel;
+/** A plugin with its plugin scope for one harness. */
+export interface ScopedPlugin extends PluginFiles {
+	readonly scope: PluginScope;
 }
 
 type PartKind = Part['part'];
@@ -24,8 +24,8 @@ const BOM = '\uFEFF';
 const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 const encoder = new TextEncoder();
 
-/** The plugin model that a harness gives a plugin breaks the rules of the contract, which is a bug of the adapter. */
-export function checkModel(harness: string, { name, files }: PluginFiles, { units }: PluginModel) {
+/** The plugin scope that a harness gives a plugin breaks the rules of the contract, which is a bug of the adapter. */
+export function checkScope(harness: string, { name, files }: PluginFiles, { units }: PluginScope) {
 	const anchors = new Set<string>();
 
 	const names = new Set<string>();
@@ -70,7 +70,7 @@ export function checkModel(harness: string, { name, files }: PluginFiles, { unit
 
 	function fail(problem: string) {
 		return new Error(
-			`The plugin model of the harness ${harness} for plugin ${name} ${problem}`,
+			`The plugin scope of the harness ${harness} for plugin ${name} ${problem}`,
 		);
 	}
 }
@@ -88,26 +88,26 @@ function overlaps(a: PartKind, b: PartKind) {
 	return a === b || a === 'file' || b === 'file';
 }
 
-/** The digests of a plugin under its plugin model for one harness, which the keys and the stored observations cover. */
+/** The digests of a plugin under its plugin scope for one harness, which the keys and the stored observations cover. */
 export interface PluginDigests {
 	/** The files and the entry, as the copy has them. */
 	readonly full: string;
 	/** The surface of the plugin alone, before execution spreads over its set. */
 	readonly surface: string;
-	readonly model: string;
+	readonly scope: string;
 	/** The digest of each unit by its ID, `<plugin>:<anchor>`. */
 	readonly units: ReadonlyMap<UnitId, string>;
 }
 
 /** Every digest of a plugin, computed once, so that no key hashes the files again. */
-export function pluginDigests(plugin: ModeledPlugin) {
-	const { name, model } = plugin;
+export function pluginDigests(plugin: ScopedPlugin) {
+	const { name, scope } = plugin;
 	return {
 		full: fullDigest(plugin),
 		surface: surfaceDigest(plugin),
-		model: modelDigest(model),
+		scope: scopeDigest(scope),
 		units: new Map(
-			model.units
+			scope.units
 				.values()
 				.map(unit => [`${name}:${unit.anchor}` as const, unitDigest(plugin, unit)]),
 		),
@@ -116,20 +116,20 @@ export function pluginDigests(plugin: ModeledPlugin) {
 
 /** A plugin of a set with its digests. */
 interface DigestedPlugin {
-	readonly model: Pick<PluginModel, 'executes'>;
+	readonly scope: Pick<PluginScope, 'executes'>;
 	readonly digests: PluginDigests;
 }
 
 /**
- * The surface digest and the model digest of each plugin of a set, in set order. A process of a
+ * The surface digest and the scope digest of each plugin of a set, in set order. A process of a
  * plugin can read the files of every plugin of the session, so when any plugin of the set runs code,
  * every plugin of the set has its full digest as its surface digest.
  */
 export function surfaceDigests(set: readonly DigestedPlugin[]) {
-	const executes = set.some(({ model }) => model.executes);
+	const executes = set.some(({ scope }) => scope.executes);
 	return set.values().map(({ digests }) => ({
 		surface: executes ? digests.full : digests.surface,
-		model: digests.model,
+		scope: digests.scope,
 	}));
 }
 
@@ -137,12 +137,12 @@ export function surfaceDigests(set: readonly DigestedPlugin[]) {
  * The digest of the surface: every part that no unit claims, and the entry. A plugin that runs code
  * in every session can read any of its files, so all of it is surface.
  */
-export function surfaceDigest(plugin: ModeledPlugin) {
-	const { model, files, entry } = plugin;
-	if (model.executes) return fullDigest(plugin);
+export function surfaceDigest(plugin: ScopedPlugin) {
+	const { scope, files, entry } = plugin;
+	if (scope.executes) return fullDigest(plugin);
 
 	const claimed = new Map<string, Set<PartKind>>();
-	for (const { path, part } of model.units.flatMap(({ members }) => members)) {
+	for (const { path, part } of scope.units.flatMap(({ members }) => members)) {
 		claimed.getOrInsertComputed(path, () => new Set<PartKind>()).add(part);
 	}
 
@@ -183,11 +183,11 @@ export function unitDigest(plugin: PluginFiles, { members }: Unit) {
 }
 
 /**
- * The digest of the shape of a model. An adapter that classifies the same files differently changes
+ * The digest of the shape of a scope. An adapter that classifies the same files differently changes
  * it, so that no observation of the old shape is reused. Sets are sorted, so that their order does
  * not matter.
  */
-export function modelDigest({ units, executes, roots }: PluginModel) {
+export function scopeDigest({ units, executes, roots }: PluginScope) {
 	return digestValue({
 		units: units
 			.map(({ anchor, names, members, includes, executes: runs }) => ({

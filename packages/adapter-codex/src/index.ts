@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { runAgent } from './agent/index.ts';
 import { credentialsFrom } from './credentials.ts';
 import { runJudge } from './judge.ts';
-import { model } from './plugin/model.ts';
+import { scope } from './plugin/scope.ts';
 import { hostVariables, UserSkills } from './session/index.ts';
 import { Overrides, Settings, type CodexSettings } from './settings.ts';
 import { spell } from './spellings.ts';
@@ -33,7 +33,7 @@ export function codex({ id = 'codex', judge, ...given }: CodexOptions) {
 		version,
 		settings,
 		overrides: Overrides,
-		model,
+		scope,
 		start({ env }) {
 			const key = credentialsFrom(env);
 			const sandbox = {

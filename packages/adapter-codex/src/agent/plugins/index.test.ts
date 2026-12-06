@@ -2,14 +2,14 @@ import { join } from 'node:path';
 
 import { describe, expect, test } from 'vitest';
 
-import { model } from '#plugin/model.ts';
+import { scope } from '#plugin/scope.ts';
 
 import { skillsIn } from './index.ts';
 
 const encoder = new TextEncoder();
 
 describe(skillsIn, () => {
-	test('lists each skill of the model by its front-matter name and its install directory', () => {
+	test('lists each skill of the scope by its front-matter name and its install directory', () => {
 		expect.assertions(1);
 
 		const files = new Map([
@@ -18,7 +18,7 @@ describe(skillsIn, () => {
 		]);
 		const plugin = {
 			name: 'probe',
-			model: model({
+			scope: scope({
 				name: 'probe',
 				directory: 'probe',
 				files: new Map(files.entries().map(([path, text]) => [path, encoder.encode(text)])),

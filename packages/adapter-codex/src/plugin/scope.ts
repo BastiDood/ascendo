@@ -7,7 +7,7 @@ import {
 	splitFrontMatter,
 	type Part,
 	type PluginFiles,
-	type PluginModel,
+	type PluginScope,
 	type Unit,
 } from '@ascendo/core/adapter';
 import type { JsonObject, JsonValue } from 'type-fest';
@@ -51,7 +51,7 @@ export class SkillNameError extends PluginSourceError {
  * How Codex consumes a plugin. Each directory of a `SKILL.md` below the plugin root is a skill, and a
  * nested `SKILL.md` starts its own. Codex has no plugin agents, so every other file is surface.
  */
-export function model({ name, files, entry }: PluginFiles) {
+export function scope({ name, files, entry }: PluginFiles) {
 	const declarations = declarationsOf(name, files, entry).toArray();
 	const declared = declarations
 		.values()
@@ -80,7 +80,7 @@ export function model({ name, files, entry }: PluginFiles) {
 			files.has(HOOKS) ||
 			declarations.some(declaration => Object.hasOwn(declaration, 'hooks')),
 		roots: [{ marker: MARKER, path: `${name}/${VERSION}/` }],
-	} satisfies PluginModel;
+	} satisfies PluginScope;
 }
 
 /** Each manifest and the entry. A manifest that does not parse as an object is a `PluginSourceError`. */
@@ -110,7 +110,7 @@ function manifestOf(plugin: string, path: string, content: Uint8Array) {
 /**
  * Every path below the plugin root that a declaration names outside its skills and its source, without
  * `./`. Codex takes such a path only with `./`, except `extensions["com.openai"].onboardingSkill`. The
- * model takes every text below `extensions` with or without `./`.
+ * scope takes every text below `extensions` with or without `./`.
  */
 function* declaredPathsOf(declaration: JsonObject) {
 	for (const [key, value] of Object.entries(declaration)) {

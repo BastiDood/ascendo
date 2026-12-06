@@ -46,7 +46,7 @@ export function isManifest(path: string) {
 }
 
 /** A declaration key that loads no component and runs no code under the harness, which enables every plugin and keeps out every MCP server. */
-export function isModeled(key: string) {
+export function isScoped(key: string) {
 	switch (key) {
 		case '$schema':
 		case 'name':

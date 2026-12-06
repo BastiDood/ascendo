@@ -3,7 +3,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 
 import { z } from 'zod';
 
-import type { PluginModel } from '#adapter/harness.ts';
+import type { PluginScope } from '#adapter/harness.ts';
 import { AscendoError } from '#errors.ts';
 import { compareCodeUnits } from '#order.ts';
 import { toPosix } from '#posix.ts';
@@ -21,35 +21,35 @@ import {
 import type { LoadedPlugin, LoadedSource } from './layout.ts';
 import { listPluginFiles, type Project } from './list/index.ts';
 import { directoryOfEntry, Marketplace, PluginSourceError, type Listing } from './marketplace.ts';
-import { pluginDigests, type PluginDigests } from './model.ts';
+import { pluginDigests, type PluginDigests } from './scope.ts';
 
 export { copyPlugins, type PluginCopy } from './copy/index.ts';
 export { AgentSchema, UnsupportedMcpError } from './declarations.ts';
 export { layOutPlugin, type LoadedPlugin } from './layout.ts';
 export { PluginSourceError } from './marketplace.ts';
 export {
-	checkModel,
+	checkScope,
 	isInert,
 	splitFrontMatter,
 	surfaceDigests,
 	type PluginDigests,
-} from './model.ts';
+} from './scope.ts';
 
 const MARKETPLACE_FILE = '.claude-plugin/marketplace.json';
 
-/** A copy of a plugin with its plugin model for one harness, and its digests under that plugin model. */
-export interface ModeledCopy extends PluginCopy {
-	readonly model: PluginModel;
+/** A copy of a plugin with its plugin scope for one harness, and its digests under that plugin scope. */
+export interface ScopedCopy extends PluginCopy {
+	readonly scope: PluginScope;
 	readonly digests: PluginDigests;
 }
 
 /** Hashes the snapshot of the copy once, so that no key hashes the files again. */
-export function modelCopy(copy: PluginCopy, model: PluginModel) {
+export function scopeCopy(copy: PluginCopy, scope: PluginScope) {
 	return {
 		...copy,
-		model,
-		digests: pluginDigests({ ...copy.contents, model }),
-	} satisfies ModeledCopy;
+		scope,
+		digests: pluginDigests({ ...copy.contents, scope }),
+	} satisfies ScopedCopy;
 }
 
 /** A plugin with a marketplace entry, a Claude manifest, a Codex manifest, an Agent Plugins manifest, or several of them. */

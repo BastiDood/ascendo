@@ -7,7 +7,7 @@ import type { Recording } from './history/index.ts';
 import type { Homes } from './homes.ts';
 import type { Memo } from './memo.ts';
 import type { TurnJob } from './plan/index.ts';
-import type { ModeledCopy } from './plugin/index.ts';
+import type { ScopedCopy } from './plugin/index.ts';
 import type { Slots } from './schedule.ts';
 import type { Settings } from './settings.ts';
 import type { HarnessVersions } from './stale.ts';
@@ -18,8 +18,8 @@ export interface Invocation {
 	/** The project directory, which holds `.ascendo/`. */
 	readonly root: string;
 	readonly settings: Settings;
-	/** Every plugin of the plugin source with the model of this harness, by name; a session loads the plugins of its set. */
-	readonly plugins: ReadonlyMap<string, ModeledCopy>;
+	/** Every plugin of the plugin source with the scope of this harness, by name; a session loads the plugins of its set. */
+	readonly plugins: ReadonlyMap<string, ScopedCopy>;
 	/** The current digest of each unit and each whole plugin (`<plugin>:*`), which stored observations must match. */
 	readonly digests: ReadonlyMap<string, string>;
 	/** The digest of `+servers/`. */

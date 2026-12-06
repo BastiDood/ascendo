@@ -49,7 +49,7 @@ interface ObservedSession {
  */
 export function observedOf(
 	{ messages, expansions, init }: ObservedSession,
-	plugins: readonly Pick<AgentPlugin, 'name' | 'model'>[],
+	plugins: readonly Pick<AgentPlugin, 'name' | 'scope'>[],
 ) {
 	const calls = toolUsesOf(messages)
 		.map(({ name, input }) => `${name} ${JSON.stringify(input)}`)

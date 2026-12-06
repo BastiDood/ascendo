@@ -1,7 +1,7 @@
 import type { Harness, PluginFiles } from '#adapter/harness.ts';
 import { AscendoError } from '#errors.ts';
 import { compareCodeUnits } from '#order.ts';
-import { checkModel, PluginSourceError } from '#run/plugin/index.ts';
+import { checkScope, PluginSourceError } from '#run/plugin/index.ts';
 
 /** The fields of a plugin that discovery checks a suite against. */
 export interface DeclaringPlugin {
@@ -22,7 +22,7 @@ export class UnknownPluginError extends AscendoError {
 	}
 }
 
-/** The `model` of a harness rejects a plugin, which `cause` explains. */
+/** The `scope` of a harness rejects a plugin, which `cause` explains. */
 export class PluginRejectedError extends AscendoError {
 	override readonly name = 'PluginRejectedError';
 	readonly harness: string;
@@ -97,29 +97,29 @@ export function checkFakes(
 }
 
 /**
- * The checked plugin model of every plugin for every harness, by harness ID and then by plugin name. It
- * calls each model before any session, so that a plugin that a harness cannot load fails early. A
+ * The checked plugin scope of every plugin for every harness, by harness ID and then by plugin name. It
+ * calls each scope before any session, so that a plugin that a harness cannot load fails early. A
  * suite without that harness never sees the rejection.
  */
-export function modelsOf(
-	harnesses: readonly Pick<Harness, 'id' | 'model'>[],
+export function scopesOf(
+	harnesses: readonly Pick<Harness, 'id' | 'scope'>[],
 	plugins: readonly PluginFiles[],
 ) {
 	return new Map(
 		harnesses.values().map(harness => {
-			const models = plugins.values().map(plugin => {
-				const model = modelOf(harness, plugin);
-				checkModel(harness.id, plugin, model);
-				return [plugin.name, model] as const;
+			const scopes = plugins.values().map(plugin => {
+				const scope = scopeOf(harness, plugin);
+				checkScope(harness.id, plugin, scope);
+				return [plugin.name, scope] as const;
 			});
-			return [harness.id, new Map(models)] as const;
+			return [harness.id, new Map(scopes)] as const;
 		}),
 	);
 }
 
-function modelOf({ id, model }: Pick<Harness, 'id' | 'model'>, plugin: PluginFiles) {
+function scopeOf({ id, scope }: Pick<Harness, 'id' | 'scope'>, plugin: PluginFiles) {
 	try {
-		return model(plugin);
+		return scope(plugin);
 	} catch (error) {
 		throw error instanceof PluginSourceError ? new PluginRejectedError(id, error) : error;
 	}

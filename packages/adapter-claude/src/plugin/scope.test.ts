@@ -3,7 +3,7 @@ import type { JsonObject } from 'type-fest';
 import { describe, expect, test } from 'vitest';
 
 import type { AgentAttributes, Attributes } from './front.ts';
-import { modelOf, type Plugin, type Reader } from './model.ts';
+import { scopeOf, type Plugin, type Reader } from './scope.ts';
 
 const MANIFEST = '.claude-plugin/plugin.json';
 const NONE = {
@@ -18,11 +18,11 @@ const NONE = {
 const SKILL = markdown({ name: 'triage-issues', described: true });
 const DESCRIBED = markdown({ described: true });
 
-describe(modelOf, () => {
+describe(scopeOf, () => {
 	test('rejects a plugin that Claude Code would name by another directory', () => {
 		expect.assertions(1);
 
-		expect(() => modelOf(pluginOf({}, { directory: 'other' }))).toThrow(
+		expect(() => scopeOf(pluginOf({}, { directory: 'other' }))).toThrow(
 			expect.objectContaining({
 				name: 'PluginDirectoryError',
 				plugin: 'probe',
@@ -35,18 +35,18 @@ describe(modelOf, () => {
 		expect.assertions(3);
 
 		expect(() =>
-			modelOf(pluginOf({ manifests: { [MANIFEST]: {} } }, { directory: 'other' })),
+			scopeOf(pluginOf({ manifests: { [MANIFEST]: {} } }, { directory: 'other' })),
 		).not.toThrow();
 		expect(() =>
-			modelOf(pluginOf({}, { directory: 'other', entry: { name: 'probe' } })),
+			scopeOf(pluginOf({}, { directory: 'other', entry: { name: 'probe' } })),
 		).not.toThrow();
-		expect(() => modelOf(pluginOf({}))).not.toThrow();
+		expect(() => scopeOf(pluginOf({}))).not.toThrow();
 	});
 
 	test('names a skill by its sanitized directory and by the name of its front matter', () => {
 		expect.assertions(1);
 
-		const { units } = modelOf(
+		const { units } = scopeOf(
 			pluginOf({
 				documents: {
 					'skills/triage.v2/SKILL.md': SKILL,
@@ -64,7 +64,7 @@ describe(modelOf, () => {
 	test('names the one skill of `skills/SKILL.md` by its front matter and no skill below it', () => {
 		expect.assertions(1);
 
-		const { units } = modelOf(
+		const { units } = scopeOf(
 			pluginOf({
 				documents: {
 					'skills/SKILL.md': markdown({ name: 'probe:Root Skill', described: true }),
@@ -82,7 +82,7 @@ describe(modelOf, () => {
 	test('names an agent by its front matter or its stem below its namespace', () => {
 		expect.assertions(1);
 
-		const { units } = modelOf(
+		const { units } = scopeOf(
 			pluginOf({
 				documents: {
 					'agents/reviewer.md': markdown({ name: 'code-reviewer', described: true }),
@@ -102,7 +102,7 @@ describe(modelOf, () => {
 	test('names a command by its stem below its namespace and a skill below `commands/` by its directory', () => {
 		expect.assertions(1);
 
-		const { units } = modelOf(
+		const { units } = scopeOf(
 			pluginOf({
 				documents: {
 					'commands/hello.md': DESCRIBED,
@@ -122,7 +122,7 @@ describe(modelOf, () => {
 	test('gives a skill its body and the other files of its directory and each other Markdown file there a doc', () => {
 		expect.assertions(1);
 
-		const { units } = modelOf(
+		const { units } = scopeOf(
 			pluginOf({
 				documents: {
 					'skills/triage/SKILL.md': SKILL,
@@ -325,7 +325,7 @@ describe(modelOf, () => {
 		({ path, problem, files }) => {
 			expect.assertions(1);
 
-			expect(() => modelOf(pluginOf(files))).toThrow(
+			expect(() => scopeOf(pluginOf(files))).toThrow(
 				expect.objectContaining({ name: 'PluginFileError', path, problem }),
 			);
 		},
@@ -338,7 +338,7 @@ describe(modelOf, () => {
 		const unread = ['skills/a/notes.md', 'README.md', 'SKILL.md', 'skills/x/y/SKILL.md'];
 
 		expect(() =>
-			modelOf({
+			scopeOf({
 				...plugin,
 				paths: [...plugin.paths, ...unread],
 				documents: new Map([
@@ -358,7 +358,7 @@ describe(modelOf, () => {
 	test('leaves the body of a skill surface when Claude Code loads it for `paths` or describes it by its body', () => {
 		expect.assertions(1);
 
-		const { units } = modelOf(
+		const { units } = scopeOf(
 			pluginOf({
 				documents: {
 					'skills/auto/SKILL.md': markdown({ described: true, paths: true }),
@@ -379,7 +379,7 @@ describe(modelOf, () => {
 	test('includes each skill and command that an agent preloads', () => {
 		expect.assertions(1);
 
-		const { units } = modelOf(
+		const { units } = scopeOf(
 			pluginOf({
 				documents: {
 					'skills/triage.v2/SKILL.md': SKILL,
@@ -407,7 +407,7 @@ describe(modelOf, () => {
 	test('runs code for a skill with hooks or for a skill or a command with a live shell command', () => {
 		expect.assertions(1);
 
-		const { units, executes } = modelOf(
+		const { units, executes } = scopeOf(
 			pluginOf({
 				documents: {
 					'skills/hooked/SKILL.md': markdown({ described: true, hooks: true }),
@@ -444,7 +444,7 @@ describe(modelOf, () => {
 		agent => {
 			expect.assertions(1);
 
-			const { units, executes } = modelOf(
+			const { units, executes } = scopeOf(
 				pluginOf({
 					documents: {
 						'agents/main.md': markdown({ described: true, skills: ['shell'] }),
@@ -470,7 +470,7 @@ describe(modelOf, () => {
 		},
 	);
 
-	test('runs code in every session for a process file or a declaration key new to the model', () => {
+	test('runs code in every session for a process file or a declaration key new to the scope', () => {
 		expect.assertions(1);
 
 		const cases = [
@@ -531,12 +531,12 @@ describe(modelOf, () => {
 				plugin: pluginOf({ manifests: { [MANIFEST]: { name: 'probe' } } }),
 			},
 			{
-				label: 'key new to the model',
+				label: 'key new to the scope',
 				executes: true,
 				plugin: pluginOf({ manifests: { [MANIFEST]: { dependencies: ['other'] } } }),
 			},
 			{
-				label: 'modeled keys',
+				label: 'scoped keys',
 				executes: false,
 				plugin: pluginOf(
 					{
@@ -573,7 +573,7 @@ describe(modelOf, () => {
 
 		expect(
 			cases.map(({ label, plugin }) => {
-				const { executes } = modelOf(plugin);
+				const { executes } = scopeOf(plugin);
 				return { label, executes };
 			}),
 		).toStrictEqual(cases.map(({ label, executes }) => ({ label, executes })));
@@ -641,7 +641,7 @@ describe(modelOf, () => {
 
 		expect(
 			cases.map(({ label, plugin }) => {
-				const { executes } = modelOf(plugin);
+				const { executes } = scopeOf(plugin);
 				return { label, executes };
 			}),
 		).toStrictEqual(cases.map(({ label, executes }) => ({ label, executes })));
@@ -650,7 +650,7 @@ describe(modelOf, () => {
 	test('keeps every path that the Claude manifest or the entry names surface', () => {
 		expect.assertions(1);
 
-		const { units } = modelOf(
+		const { units } = scopeOf(
 			pluginOf(
 				{
 					manifests: {
@@ -690,7 +690,7 @@ describe(modelOf, () => {
 	test('drops a name that two units share and runs code when a unit that runs code loses one', () => {
 		expect.assertions(1);
 
-		const { units, executes } = modelOf(
+		const { units, executes } = scopeOf(
 			pluginOf({
 				documents: {
 					'skills/a.b/SKILL.md': markdown({ described: true }, '!`ls`\n'),
