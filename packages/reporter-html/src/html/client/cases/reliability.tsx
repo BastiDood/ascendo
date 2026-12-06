@@ -25,15 +25,10 @@ export interface Curves {
 export function curvesOf({ roles }: Report) {
 	return new Map(
 		roles.map(summary => {
-			const curves: Curves[] = [];
-			if ('baseline' in summary) {
-				const { passAtK, passHatK } = summary.baseline;
-				curves.push({ condition: 'baseline', any: passAtK, every: passHatK });
-			}
-
-			const { passAtK, passHatK } = summary.plugin;
-			curves.push({ condition: 'plugin', any: passAtK, every: passHatK });
-
+			const curves = (['baseline', 'plugin'] as const).map(condition => {
+				const { passAtK, passHatK } = summary[condition];
+				return { condition, any: passAtK, every: passHatK } satisfies Curves;
+			});
 			return [summary.role, curves.filter(({ any }) => any.length >= 2)];
 		}),
 	);
@@ -55,20 +50,22 @@ export interface Shortfall {
 
 /**
  * The errored runs of a role whose curves end before its planned runs; absent when they reach them,
- * in `lite`, which plans no waves, and when no run errored, since a stop explains itself.
+ * and when no run errored, since a stop explains itself.
  */
-export function shortfallOf(report: Report, role: Role, curves: readonly Curves[]) {
-	if (report.mode === 'lite') return;
-
-	const verdict = report.verdicts.find(({ role: verdictRole }) => verdictRole === role);
+export function shortfallOf(
+	{ verdicts, cases, runs }: Report,
+	role: Role,
+	curves: readonly Curves[],
+) {
+	const verdict = verdicts.find(({ role: verdictRole }) => verdictRole === role);
 	const planned = verdict?.waves?.runs;
 	const depth = min(curves, ({ every }) => every.length);
 	if (typeof planned === 'undefined' || typeof depth === 'undefined' || depth >= planned) return;
 
 	const members = new Set(
-		report.cases.flatMap(({ id, role: caseRole }) => (caseRole === role ? [id] : [])),
+		cases.flatMap(({ id, role: caseRole }) => (caseRole === role ? [id] : [])),
 	);
-	const { length: errored } = report.runs.filter(
+	const { length: errored } = runs.filter(
 		run => run.status === 'errored' && members.has(run.case),
 	);
 	if (errored === 0) return;

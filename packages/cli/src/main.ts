@@ -58,13 +58,13 @@ asc.command('run')
 	.addCommand(
 		modeCommand(
 			'lite',
-			'Run each case with the plugin, and compare it with the pin. Exit with 2 when the plugin regressed against the pin, and with 1 when a pinned case changed together with a plugin that it loads.',
+			'Run the first wave of full: each case with and without the plugin, 3 times each. Give a verdict for each role, and compare both conditions with the pin. A later full reuses these runs and adds only its second wave. Exit with 2 when the plugin regressed against the pin, and with 1 when a pinned case changed together with a plugin that it loads.',
 		),
 	)
 	.addCommand(
 		modeCommand(
 			'full',
-			'Run each case with and without the plugin, give a verdict for each role, and compare both conditions with the pin. Exit with 2 when the plugin regressed against the pin, and with 1 when a pinned case changed together with a plugin that it loads.',
+			'Run each case with and without the plugin in waves until each role has a verdict of enough power, give a verdict for each role, and compare both conditions with the pin. Only a full report can be pinned. Exit with 2 when the plugin regressed against the pin, and with 1 when a pinned case changed together with a plugin that it loads.',
 		),
 	);
 

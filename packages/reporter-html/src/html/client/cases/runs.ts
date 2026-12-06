@@ -2,38 +2,27 @@ import type { CaseSummary, Report, RunRecord } from '@ascendo/core';
 
 import { conditionLabel } from '#html/client/ui/format.ts';
 
-/** A case with its plugin runs, and its baseline in a `full` report. */
+/** A case with its plugin runs and its baseline. */
 export interface CaseRow {
 	readonly summary: CaseSummary;
 	readonly runs: readonly RunRecord[];
-	readonly baseline?: {
+	readonly baseline: {
 		readonly result: CaseSummary['plugin'];
 		readonly runs: readonly RunRecord[];
 	};
 }
 
 /** Every case of the report with its runs, in the order of the report. */
-export function rowsOf(report: Report) {
-	const byCase = Map.groupBy(report.runs, ({ case: id }) => id);
-	switch (report.mode) {
-		case 'lite':
-			return report.cases.map(
-				summary =>
-					({
-						summary,
-						runs: conditionsOf(byCase.get(summary.id) ?? []).get('plugin') ?? [],
-					}) satisfies CaseRow,
-			);
-		case 'full':
-			return report.cases.map(summary => {
-				const conditions = conditionsOf(byCase.get(summary.id) ?? []);
-				return {
-					summary,
-					runs: conditions.get('plugin') ?? [],
-					baseline: { result: summary.baseline, runs: conditions.get('baseline') ?? [] },
-				} satisfies CaseRow;
-			});
-	}
+export function rowsOf({ runs, cases }: Report) {
+	const byCase = Map.groupBy(runs, ({ case: id }) => id);
+	return cases.map<CaseRow>(summary => {
+		const conditions = conditionsOf(byCase.get(summary.id) ?? []);
+		return {
+			summary,
+			runs: conditions.get('plugin') ?? [],
+			baseline: { result: summary.baseline, runs: conditions.get('baseline') ?? [] },
+		};
+	});
 }
 
 /** The runs of a case by their condition. */

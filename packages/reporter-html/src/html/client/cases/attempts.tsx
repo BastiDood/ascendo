@@ -32,7 +32,7 @@ interface AttemptsProps {
  */
 export function Attempts({ id, row, graders }: AttemptsProps) {
 	const facets = [
-		{ condition: 'baseline', runs: row.baseline?.runs ?? [], expected: [] },
+		{ condition: 'baseline', runs: row.baseline.runs, expected: [] },
 		{ condition: 'plugin', runs: row.runs, expected: row.summary.triggers.expected },
 	] as const;
 	const outcomes = new Map(

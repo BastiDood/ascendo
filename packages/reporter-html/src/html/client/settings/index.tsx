@@ -82,32 +82,30 @@ export function SettingsTable({ report }: { report: Report }) {
 						{formatRate(report.power)}
 					</td>
 				</tr>
-				{report.mode === 'full' ? (
-					<>
-						<tr>
-							<td class="h-10 pr-12 text-muted-foreground">Runs per Case</td>
-							<td class="h-10" colspan={2}>
-								{report.sizing.firstWave} to {report.sizing.maxRuns}
-							</td>
-						</tr>
-						<tr>
-							<td class="h-10 pr-12 text-muted-foreground">Detectable Target</td>
-							<td class="h-10" colspan={2}>
-								{formatRate(report.sizing.target)}
-							</td>
-						</tr>
-						{Object.entries(report.inputs.plugins).map(([name, digest]) => (
-							<tr>
-								<td class="h-10 pr-12 text-muted-foreground">
-									Plugin <span class="font-mono">{name}</span>
-								</td>
-								<td class="h-10" colspan={2}>
-									<Value value={digest} />
-								</td>
-							</tr>
-						))}
-					</>
-				) : null}
+				<tr>
+					<td class="h-10 pr-12 text-muted-foreground">Runs per Case</td>
+					<td class="h-10" colspan={2}>
+						{report.sizing.firstWave === report.sizing.maxRuns
+							? report.sizing.firstWave
+							: `${report.sizing.firstWave} to ${report.sizing.maxRuns}`}
+					</td>
+				</tr>
+				<tr>
+					<td class="h-10 pr-12 text-muted-foreground">Detectable Target</td>
+					<td class="h-10" colspan={2}>
+						{formatRate(report.sizing.target)}
+					</td>
+				</tr>
+				{Object.entries(report.inputs.plugins).map(([name, digest]) => (
+					<tr>
+						<td class="h-10 pr-12 text-muted-foreground">
+							Plugin <span class="font-mono">{name}</span>
+						</td>
+						<td class="h-10" colspan={2}>
+							<Value value={digest} />
+						</td>
+					</tr>
+				))}
 			</tbody>
 		</table>
 	);

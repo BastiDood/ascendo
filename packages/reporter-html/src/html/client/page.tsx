@@ -19,12 +19,7 @@ import { PinChangesButton, PinChangesPanel, PinIdentity } from './verdicts/pin.t
  */
 export function Page({ report }: { report: Report }) {
 	const groups = groupsOf(report);
-	const full = report.mode === 'full' ? report : null;
-	const compared = full !== null;
-
 	const { pin } = report;
-	// A folded section shows the verdicts that decide: against the baseline, or else against the pin.
-	const decisive = full?.verdicts ?? pin?.plugin ?? [];
 	return (
 		<div class="min-h-screen bg-background text-foreground tabular-nums">
 			<Header report={report} />
@@ -41,11 +36,12 @@ export function Page({ report }: { report: Report }) {
 								</>
 							)
 						}
-						summary={<VerdictBadges verdicts={decisive} />}
+						summary={<VerdictBadges verdicts={report.verdicts} />}
 						detached={typeof pin === 'undefined' ? null : <PinChangesPanel pin={pin} />}
 					>
 						<VerdictTable
 							groups={groups}
+							mode={report.mode}
 							power={report.power}
 							confidence={report.confidence}
 						/>
@@ -55,11 +51,9 @@ export function Page({ report }: { report: Report }) {
 					title="Cases"
 					flush
 					aside={<CaseLegend />}
-					detached={
-						<CaseLegendPanel compared={compared} confidence={report.confidence} />
-					}
+					detached={<CaseLegendPanel confidence={report.confidence} />}
 				>
-					<CaseList report={report} compared={compared} />
+					<CaseList report={report} />
 				</Section>
 			</main>
 		</div>

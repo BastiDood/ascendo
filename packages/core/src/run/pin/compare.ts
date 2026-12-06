@@ -15,17 +15,13 @@ import { PARTS, type Part } from '#run/stale.ts';
 
 import { PIN_VERSION, type Pin, type PinInputs } from './file.ts';
 
-/** A case of a report, with its definition and the tally of its plugin condition. */
+/** A case of a report, with its definition and the tallies of both conditions. */
 export interface PinCase {
 	readonly id: string;
 	readonly role: Role;
 	readonly definition: string;
-	readonly plugin: Tally;
-}
-
-/** A case of a complete `full` report, which also has a baseline condition. */
-interface FullPinCase extends PinCase {
 	readonly baseline: Tally;
+	readonly plugin: Tally;
 }
 
 /** A complete `full` report as `asc pin` reads it. */
@@ -33,7 +29,7 @@ export interface PinSource {
 	readonly id: string;
 	readonly startedAt: string;
 	readonly inputs: PinInputs;
-	readonly cases: readonly FullPinCase[];
+	readonly cases: readonly PinCase[];
 }
 
 /** A harness version made this part of runs of the condition, and of none of its pinned runs. */
@@ -71,45 +67,21 @@ export interface PinComparison {
 	readonly changes: readonly PinChange[];
 	/** The cases that the pin does not hold or whose definition changed, which no verdict counts. */
 	readonly changed: readonly string[];
+	/** The baseline condition against the pinned baseline condition: what changed without the plugin. */
+	readonly baseline: readonly RoleVerdict[];
 	/** The plugin condition against the pinned plugin condition, which decides the exit code. */
 	readonly plugin: readonly RoleVerdict[];
 }
 
-/** `full` also compares its baseline condition, which `lite` does not run. */
-export interface FullPinComparison extends PinComparison {
-	/** The baseline condition against the pinned baseline condition: what changed without the plugin. */
-	readonly baseline: readonly RoleVerdict[];
-}
-
-/** What every report summarizes of a case. */
-interface PluginReportCase {
+/** What a report summarizes of a case. */
+interface ReportCase {
 	readonly id: string;
 	readonly role: Role;
+	readonly baseline: { readonly summary: Tally };
 	readonly plugin: { readonly summary: Tally };
 }
 
-/** What a `full` report summarizes of a case. */
-interface ReportCase extends PluginReportCase {
-	readonly baseline: { readonly summary: Tally };
-}
-
-/** The cases of a report with their plugin tallies and definitions. */
-export function pluginCasesOf(
-	cases: readonly PluginReportCase[],
-	definitions: PinInputs['definitions'],
-) {
-	return cases.map(
-		({ id, role, plugin }) =>
-			({
-				id,
-				role,
-				definition: definitionOf(definitions, id),
-				plugin: plugin.summary,
-			}) satisfies PinCase,
-	);
-}
-
-/** The cases of a `full` report with the tallies of both conditions and their definitions. */
+/** The cases of a report with the tallies of both conditions and their definitions. */
 export function casesOf(cases: readonly ReportCase[], definitions: PinInputs['definitions']) {
 	return cases.map(
 		({ id, role, baseline, plugin }) =>
@@ -119,7 +91,7 @@ export function casesOf(cases: readonly ReportCase[], definitions: PinInputs['de
 				definition: definitionOf(definitions, id),
 				baseline: baseline.summary,
 				plugin: plugin.summary,
-			}) satisfies FullPinCase,
+			}) satisfies PinCase,
 	);
 }
 
@@ -152,21 +124,6 @@ export function pinOf({
 	} satisfies Pin;
 }
 
-/** `comparePin`, and the baseline condition against the pinned baseline condition. */
-export function compareFullPin(pin: Pin, inputs: PinInputs, cases: readonly FullPinCase[]) {
-	return {
-		...comparePin(pin, inputs, cases),
-		baseline: judgeAgainstPin(
-			matchedOf(pin.cases, cases).map(({ entry, reference }) => ({
-				id: entry.id,
-				role: entry.role,
-				subject: entry.baseline,
-				reference: reference.baseline,
-			})),
-		),
-	} satisfies FullPinComparison;
-}
-
 /** Only a case whose definition matches the pin measures the same thing as its pinned runs. */
 export function comparePin(pin: Pin, inputs: PinInputs, cases: readonly PinCase[]) {
 	const matched = matchedOf(pin.cases, cases);
@@ -177,6 +134,14 @@ export function comparePin(pin: Pin, inputs: PinInputs, cases: readonly PinCase[
 		startedAt: pin.startedAt,
 		changes: changesOf(pin, inputs),
 		changed: cases.flatMap(({ id }) => (counted.has(id) ? [] : [id])),
+		baseline: judgeAgainstPin(
+			matched.map(({ entry, reference }) => ({
+				id: entry.id,
+				role: entry.role,
+				subject: entry.baseline,
+				reference: reference.baseline,
+			})),
+		),
 		plugin: judgeAgainstPin(
 			matched.map(({ entry, reference }) => ({
 				id: entry.id,

@@ -12,10 +12,7 @@ import type { CostTotals } from './ledger.ts';
 import type { Mode } from './mode.ts';
 import {
 	casesOf,
-	compareFullPin,
 	comparePin,
-	pluginCasesOf,
-	type FullPinComparison,
 	type Pin,
 	type PinComparison,
 	type PinInputs,
@@ -28,14 +25,11 @@ import {
 	hypothesisOf,
 	judgeRoles,
 	summarizeCases,
-	summarizeRoles,
 	CONFIDENCE,
 	type ComparedRoleSummary,
-	type RoleSummary,
 	type ScoredRun,
 	type RoleVerdict,
 	type CaseInput,
-	type CaseSummary,
 	type ComparedCaseSummary,
 	FIRST_WAVE,
 	POWER,
@@ -93,16 +87,19 @@ export interface SizedVerdict extends RoleVerdict {
 	readonly waves?: WaveStop;
 }
 
-/** The rule that sized the waves of `full`. */
+/** The rule that sized the waves. */
 export interface Sizing {
 	readonly firstWave: number;
+	/** `lite` caps it at `firstWave`. */
 	readonly maxRuns: number;
 	/** A role stops once it detects an effect of this size with the `power` of the report. */
 	readonly target: number;
 }
 
-interface ReportBase {
+export interface Report {
 	readonly version: typeof REPORT_VERSION;
+	/** Only a `full` report can be pinned. */
+	readonly mode: Mode;
 	/** The end of the report file name, which `asc pin` takes. */
 	readonly id: string;
 	readonly suite: string;
@@ -114,28 +111,14 @@ interface ReportBase {
 	readonly versions: HarnessVersions;
 	/** The conditions with stale runs; empty when the current versions made every run. */
 	readonly stale: readonly StaleRuns[];
-	/** The confidence of every interval of the report, in either mode. */
+	/** The confidence of every interval of the report. */
 	readonly confidence: number;
-	/** The power at which every `detectable` of the report is computed, in either mode. */
+	/** The power at which every `detectable` of the report is computed. */
 	readonly power: number;
 	readonly stopped?: Stop;
 	readonly runs: readonly RunRecord[];
 	/** Every session that this invocation ran, also the ones of stopped runs and failed votes. */
 	readonly cost: CostTotals;
-}
-
-export interface LiteReport extends ReportBase {
-	readonly mode: 'lite';
-	/** In code unit order of their IDs. */
-	readonly cases: readonly CaseSummary[];
-	/** The plugin condition of each role that has a case. */
-	readonly roles: readonly RoleSummary[];
-	/** The plugin condition against the pin; absent without a pin. */
-	readonly pin?: PinComparison;
-}
-
-export interface FullReport extends ReportBase {
-	readonly mode: 'full';
 	/** In code unit order of their IDs. */
 	readonly cases: readonly ComparedCaseSummary[];
 	/** Both conditions of each role that has a case. */
@@ -146,10 +129,8 @@ export interface FullReport extends ReportBase {
 	/** What a pin of this report compares besides the scores. */
 	readonly inputs: PinInputs;
 	/** Both conditions against the pin; absent without a pin. */
-	readonly pin?: FullPinComparison;
+	readonly pin?: PinComparison;
 }
-
-export type Report = LiteReport | FullReport;
 
 export interface ReportInput {
 	readonly id: string;
@@ -161,7 +142,7 @@ export interface ReportInput {
 	readonly versions: HarnessVersions;
 	readonly cases: readonly CaseInput[];
 	readonly runs: readonly RunRecord[];
-	/** How the waves of each role stopped; only a `full` report keeps them. */
+	/** How the waves of each role stopped. */
 	readonly waves: ReadonlyMap<Role, WaveStop>;
 	readonly maxRuns: number;
 	readonly stopped: Stop | undefined;
@@ -198,11 +179,12 @@ export function buildReport({
 	}
 
 	const finished = sorted.filter(run => run.status !== 'interrupted');
-	const summaries = summarizeCases(cases, finished);
+	const compared = compareCases(summarizeCases(cases, finished), finished);
 	const inputs = { ...shared, versions: versionsOf(finished) } satisfies PinInputs;
 
-	const base: Writable<ReportBase> = {
+	const report: Writable<Report> = {
 		version: REPORT_VERSION,
+		mode,
 		id,
 		suite,
 		globs,
@@ -214,47 +196,25 @@ export function buildReport({
 		power: POWER,
 		runs: sorted,
 		cost,
+		cases: compared,
+		roles: compareRoles(compared),
+		verdicts: judgeRoles(
+			compared.map(({ id: caseId, role, plugin, baseline }) => ({
+				id: caseId,
+				role,
+				subject: plugin.summary,
+				reference: baseline.summary,
+			})),
+			hypothesisOf,
+		).map(verdict => withWaves(verdict, waves)),
+		sizing: { firstWave: FIRST_WAVE, maxRuns, target: TARGET },
+		inputs,
 	};
-	if (typeof stopped !== 'undefined') base.stopped = stopped;
-
-	switch (mode) {
-		case 'lite': {
-			const lite: Writable<LiteReport> = {
-				...base,
-				mode,
-				cases: summaries,
-				roles: summarizeRoles(summaries),
-			};
-			if (typeof pinned !== 'undefined') {
-				lite.pin = comparePin(pinned, inputs, pluginCasesOf(summaries, inputs.definitions));
-			}
-			return lite;
-		}
-		case 'full': {
-			const compared = compareCases(summaries, finished);
-			const full: Writable<FullReport> = {
-				...base,
-				mode,
-				cases: compared,
-				roles: compareRoles(compared),
-				verdicts: judgeRoles(
-					compared.map(({ id, role, plugin, baseline }) => ({
-						id,
-						role,
-						subject: plugin.summary,
-						reference: baseline.summary,
-					})),
-					hypothesisOf,
-				).map(verdict => withWaves(verdict, waves)),
-				sizing: { firstWave: FIRST_WAVE, maxRuns, target: TARGET },
-				inputs,
-			};
-			if (typeof pinned !== 'undefined') {
-				full.pin = compareFullPin(pinned, inputs, casesOf(compared, inputs.definitions));
-			}
-			return full;
-		}
+	if (typeof stopped !== 'undefined') report.stopped = stopped;
+	if (typeof pinned !== 'undefined') {
+		report.pin = comparePin(pinned, inputs, casesOf(compared, inputs.definitions));
 	}
+	return report;
 }
 
 /** The harness versions behind the completed runs of each condition, which a pin holds. */

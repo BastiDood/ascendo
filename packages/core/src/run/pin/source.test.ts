@@ -113,7 +113,7 @@ describe(PinSourceError, () => {
 				'claude: No report ID starts with ff.',
 				'The newest complete full reports of the whole suite:',
 				'  ab000000  2026-11-29T00:00:00Z  targets IMPROVED',
-				'codex: Report ff is a lite report, which has no baseline condition.',
+				'codex: Report ff is a lite report, which runs only the first wave. Only a full report can be pinned.',
 			].join('\n'),
 		);
 	});

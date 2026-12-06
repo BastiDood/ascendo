@@ -111,7 +111,7 @@ function reasonText(rejection: Rejection) {
 		case 'unreadable':
 			return `Report ${rejection.prefix} was written by another version of Ascendo or is not a valid report.`;
 		case 'lite':
-			return `Report ${rejection.prefix} is a lite report, which has no baseline condition.`;
+			return `Report ${rejection.prefix} is a lite report, which runs only the first wave. Only a full report can be pinned.`;
 		case 'stopped':
 			return `Report ${rejection.prefix} is from a stopped invocation, which did not finish every run.`;
 		case 'subset':

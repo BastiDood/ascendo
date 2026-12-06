@@ -2,18 +2,15 @@ import type { styleText } from 'node:util';
 
 import {
 	roleLabel,
-	ROLES,
 	shortReportId,
 	partLabel,
 	staleText,
 	type CaseSummary,
 	type ComparedCaseSummary,
 	type FinishedRun,
-	type FullPinComparison,
-	type FullReport,
-	type LiteReport,
 	type PinChange,
 	type PinComparison,
+	type Mode,
 	type Progress,
 	type Report,
 	type Role,
@@ -21,7 +18,6 @@ import {
 	type RunRecord,
 	type SettingChange,
 	type SizedVerdict,
-	type Sizing,
 	type SizingReason,
 	type Verdict,
 	triggerName,
@@ -109,11 +105,7 @@ export function reportLines(report: Report, paint: Paint) {
 		sections.push([paint('yellow', `Only the cases that match ${report.globs.join(', ')}`)]);
 	}
 
-	sections.push(
-		...(report.mode === 'lite'
-			? liteRoleSections(report, paint)
-			: fullRoleSections(report, paint)),
-	);
+	sections.push(...roleSections(report, paint));
 
 	const checks = checkLines(report, paint);
 	if (checks.length > 0) sections.push(checks);
@@ -134,41 +126,12 @@ export function reportLines(report: Report, paint: Paint) {
 	return lines;
 }
 
-function liteRoleSections({ cases }: LiteReport, paint: Paint) {
-	const sections: string[][] = [];
-	for (const role of ROLES) {
-		const members = cases.filter(({ role: caseRole }) => caseRole === role);
-		if (members.length === 0) continue;
-
-		const table = withoutEmptyColumns({
-			header: ['Case', 'Plugin', 'Note'],
-			numeric: [false, true, false],
-			rows: members.map(evalCase => [
-				{ text: evalCase.id },
-				{ text: rateText(evalCase.plugin.summary.mean) },
-				{ text: noteOf(evalCase) },
-			]),
-		});
-		const [lines = []] = renderAligned([table], 0, paint);
-		sections.push([paint('bold', roleTitle(role)), ...lines]);
-	}
-	return sections;
-}
-
 /** `judgeRoles` gives a verdict for each role that has a case, from the targets to the canaries. */
-function fullRoleSections(
-	{ cases, verdicts, sizing, power, confidence }: FullReport,
-	paint: Paint,
-) {
+function roleSections(report: Report, paint: Paint) {
+	const { cases, verdicts, confidence } = report;
 	return verdicts.map(verdict => {
 		const members = cases.filter(({ role }) => role === verdict.role);
-		return comparedRoleLines(
-			verdict,
-			wavesText(verdict, sizing, power),
-			members,
-			confidence,
-			paint,
-		);
+		return comparedRoleLines(verdict, wavesText(report, verdict), members, confidence, paint);
 	});
 }
 
@@ -177,27 +140,30 @@ function fullRoleSections(
  * detects, at the power and against the target of the waves. A role whose harness stopped before
  * its decision has no runs, and a role without an interval detects nothing yet.
  */
-function wavesText({ waves, detectable }: SizedVerdict, { target }: Sizing, power: number) {
+function wavesText(
+	{ mode, sizing: { target }, power }: Pick<Report, 'mode' | 'sizing' | 'power'>,
+	{ waves, detectable }: SizedVerdict,
+) {
 	const goal = `at ${formatRate(power)} power (target ${formatRate(target)})`;
 	const parts =
 		typeof waves === 'undefined'
 			? []
-			: [`${count.format(waves.runs)} runs per case`, ...reasonParts(waves.reason)];
+			: [`${count.format(waves.runs)} runs per case`, ...reasonParts(mode, waves.reason)];
 	parts.push(
 		typeof detectable === 'undefined' ? goal : `detects ${formatRate(detectable)} ${goal}`,
 	);
 	return parts.join(' · ');
 }
 
-/** The stop reason, then what lets the role reach the target when it did not. */
-function reasonParts(reason: SizingReason) {
+/** The stop reason, then what lets the role reach the target when it did not. `lite` stops at the first wave, which a `full` run continues. */
+function reasonParts(mode: Mode, reason: SizingReason) {
 	switch (reason) {
 		case 'reached':
 			return ['reached'];
 		case 'fell-short':
 			return ['fell-short'];
 		case 'max-runs':
-			return ['max-runs', 'raise maxRuns'];
+			return mode === 'lite' ? ['first wave', 'run full'] : ['max-runs', 'raise maxRuns'];
 		case 'needs-cases':
 			return ['needs-cases', 'add cases'];
 	}
@@ -405,10 +371,13 @@ export function formatAttempts(attempts: readonly number[]) {
 
 /**
  * Both conditions against the pin that `asc pin` set, one section for each role. The plugin rows
- * decide the exit code; the baseline rows of `full` show what a change of the harness did without the plugin, once they ran again on it.
+ * decide the exit code; the baseline rows show what a change of the harness did without the plugin, once they ran again on it.
  */
-function pinLines(pin: PinComparison | FullPinComparison, confidence: number, paint: Paint) {
-	const { report, startedAt, changes, changed, plugin } = pin;
+function pinLines(
+	{ report, startedAt, changes, changed, baseline, plugin }: PinComparison,
+	confidence: number,
+	paint: Paint,
+) {
 	const title = `Against Pin ${shortReportId(report)} (${formatDate(startedAt)})`;
 	const lines = [
 		titleLine(title, plugin[0], paint),
@@ -418,7 +387,6 @@ function pinLines(pin: PinComparison | FullPinComparison, confidence: number, pa
 		]),
 	];
 
-	const baseline = 'baseline' in pin ? pin.baseline : [];
 	const tables = plugin.map(subject => {
 		const reference = baseline.find(({ role }) => role === subject.role);
 		const rows =

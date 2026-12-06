@@ -1,4 +1,4 @@
-import type { Report, RoleVerdict, SizedVerdict, SizingReason } from '@ascendo/core';
+import type { Mode, Report, RoleVerdict, SizedVerdict, SizingReason } from '@ascendo/core';
 
 import { Shift } from '#html/client/ui/charts.tsx';
 import {
@@ -36,33 +36,32 @@ interface ComparisonGroup {
  * baseline against the plugin shows what the plugin adds. Against the pin, the baseline shows what
  * changed without the plugin, and the plugin what changed with it, which decides the exit code.
  */
-export function groupsOf(report: Report) {
-	const full = report.mode === 'full' ? report : null;
+export function groupsOf({ verdicts, pin }: Report) {
 	const groups: ComparisonGroup[] = [
 		{
 			key: 'effect',
 			title: 'Plugin Effect',
 			scope: 'This Run',
 			compares: COMPARED,
-			verdicts: full?.verdicts ?? [],
+			verdicts,
 		},
 		{
 			key: 'pin-baseline',
 			title: 'Drift without the Plugin',
 			scope: conditionLabel('baseline'),
 			compares: 'Pinned → Current',
-			verdicts: full?.pin?.baseline ?? [],
+			verdicts: pin?.baseline ?? [],
 		},
 		{
 			key: 'pin-plugin',
 			title: 'Change with the Plugin',
 			scope: conditionLabel('plugin'),
 			compares: 'Pinned → Current',
-			verdicts: report.pin?.plugin ?? [],
+			verdicts: pin?.plugin ?? [],
 		},
 	];
 	// Each list of verdicts already runs from the targets to the canaries.
-	return groups.filter(({ verdicts }) => verdicts.length > 0);
+	return groups.filter(({ verdicts: own }) => own.length > 0);
 }
 
 /**
@@ -71,10 +70,12 @@ export function groupsOf(report: Report) {
  */
 export function VerdictTable({
 	groups,
+	mode,
 	power,
 	confidence,
 }: {
 	groups: readonly ComparisonGroup[];
+	mode: Mode;
 	/** The power of every `detectable` of the report. */
 	power: number;
 	/** The confidence of every interval of the report. */
@@ -133,6 +134,7 @@ export function VerdictTable({
 									title={`${roleTitle(verdict.role)}, ${title}`}
 									verdict={verdict}
 									domain={domain}
+									mode={mode}
 									power={power}
 									confidence={confidence}
 								/>
@@ -159,7 +161,7 @@ function domainOfGroups(groups: readonly ComparisonGroup[]) {
 }
 
 /** The cells of a line after the ones that name it. */
-function VerdictCells({ id, title, verdict, domain, power, confidence }: CellsProps) {
+function VerdictCells({ id, title, verdict, domain, mode, power, confidence }: CellsProps) {
 	const { cases, excluded, referenceMean, subjectMean, margin, interval, estimate } = verdict;
 	return (
 		<>
@@ -187,7 +189,7 @@ function VerdictCells({ id, title, verdict, domain, power, confidence }: CellsPr
 					class={VERDICT_TONE[verdict.verdict].mark}
 					trigger={verdict.verdict}
 				>
-					<VerdictCard verdict={verdict} power={power} />
+					<VerdictCard verdict={verdict} mode={mode} power={power} />
 				</Popover>
 			</td>
 		</>
@@ -197,8 +199,9 @@ function VerdictCells({ id, title, verdict, domain, power, confidence }: CellsPr
 /** What the verdict tested, beyond what its line shows, and how many runs the waves gave the role. */
 function VerdictCard({
 	verdict: { test, margin, excluded, detectable, waves },
+	mode,
 	power,
-}: Pick<CellsProps, 'verdict' | 'power'>) {
+}: Pick<CellsProps, 'verdict' | 'mode' | 'power'>) {
 	return (
 		<div class="w-80 max-w-full space-y-3 text-sm whitespace-normal">
 			<div class="flex gap-1.5">
@@ -221,7 +224,8 @@ function VerdictCard({
 						<>
 							<dt class="text-muted-foreground">Runs</dt>
 							<dd>
-								{formatCount(waves.runs)} runs per case. {stopText(waves.reason)}
+								{formatCount(waves.runs)} runs per case.{' '}
+								{stopText(mode, waves.reason)}
 							</dd>
 						</>
 					)}
@@ -237,15 +241,17 @@ function VerdictCard({
 	);
 }
 
-/** Why the waves stopped adding runs to the role. */
-function stopText(reason: SizingReason) {
+/** Why the waves stopped adding runs to the role. `lite` stops at the first wave, which a `full` run continues. */
+function stopText(mode: Mode, reason: SizingReason) {
 	switch (reason) {
 		case 'reached':
 			return 'Stopped because the role reached the target.';
 		case 'fell-short':
 			return 'Stopped after the planned runs, which fell just short of the target.';
 		case 'max-runs':
-			return 'Stopped because the role needs more runs than maxRuns allows.';
+			return mode === 'lite'
+				? 'Stopped after the first wave. A full run adds the runs that the role needs.'
+				: 'Stopped because the role needs more runs than maxRuns allows.';
 		case 'needs-cases':
 			return 'Stopped because more runs cannot reach the target. Add cases.';
 	}
@@ -283,6 +289,7 @@ interface CellsProps {
 	readonly title: string;
 	readonly verdict: SizedVerdict;
 	readonly domain: Domain;
+	readonly mode: Mode;
 	readonly power: number;
 	readonly confidence: number;
 }

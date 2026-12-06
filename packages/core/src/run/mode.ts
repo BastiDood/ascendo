@@ -1,31 +1,18 @@
-import { CONDITIONS, type Condition } from './condition.ts';
 import { FIRST_WAVE } from './score/index.ts';
 
-/** `lite` runs the plugin condition once per case; `full` runs both conditions in waves until each role has a verdict of enough power. */
+/** Both modes run both conditions in waves; `lite` stops after the first wave, and `full` sizes a second wave to the verdict of each role. */
 export type Mode = 'lite' | 'full';
 
-interface ModePlan {
-	readonly conditions: readonly Condition[];
-	/** The runs of each case in each condition that the first wave plans. */
-	readonly firstWave: number;
-	/** Whether the planner adds waves after the first. */
-	readonly adaptive: boolean;
-}
-
-/** The runs of `lite` are the first runs of `full`, so that `full` reuses them from the cache. */
-export function planOf(mode: Mode) {
+/**
+ * The most runs of each case in each condition that the waves of a role plan. `lite` is `full`
+ * capped at its first wave, so that a later `full` reuses the attempts of `lite` from the cache and
+ * runs only its second wave.
+ */
+export function maxRunsOf(mode: Mode, configured: number) {
 	switch (mode) {
 		case 'lite':
-			return {
-				conditions: ['plugin'],
-				firstWave: 1,
-				adaptive: false,
-			} satisfies ModePlan;
+			return FIRST_WAVE;
 		case 'full':
-			return {
-				conditions: CONDITIONS,
-				firstWave: FIRST_WAVE,
-				adaptive: true,
-			} satisfies ModePlan;
+			return configured;
 	}
 }

@@ -87,5 +87,5 @@ function pinWith(cases: Pin['cases']) {
 }
 
 function current(id: string, definition: string) {
-	return { id, role: 'target', definition, plugin: TALLY } satisfies PinCase;
+	return { id, role: 'target', definition, baseline: TALLY, plugin: TALLY } satisfies PinCase;
 }

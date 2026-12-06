@@ -319,19 +319,6 @@ export interface SuiteCondition {
 	readonly summary: Summary;
 }
 
-/** The plugin condition of each role that has a case, from the targets to the canaries. */
-export function summarizeRoles(cases: readonly CaseSummary[]) {
-	return membersOf(cases).map(
-		({ role, members }) =>
-			({
-				role,
-				plugin: summarizeSuite(
-					members.map(({ id, plugin }) => ({ id, summary: plugin.summary })),
-				),
-			}) satisfies RoleSummary,
-	);
-}
-
 /** Both conditions of each role that has a case, from the targets to the canaries. */
 export function compareRoles(cases: readonly ComparedCaseSummary[]) {
 	return membersOf(cases).map(

@@ -6,6 +6,7 @@ import { compareCodeUnits } from '#order.ts';
 
 import { listTools } from './agent/index.ts';
 import { openChain, runAttempt } from './attempt.ts';
+import { CONDITIONS } from './condition.ts';
 import { createTemplate } from './database.ts';
 import { digestValue, digestWithImports, ImportRecorder } from './digest/index.ts';
 import { discoverSuite, type Case } from './discover/index.ts';
@@ -15,7 +16,7 @@ import { Homes } from './homes.ts';
 import type { Invocation } from './invocation.ts';
 import { Ledger } from './ledger.ts';
 import { Memo } from './memo.ts';
-import { planOf, type Mode } from './mode.ts';
+import { maxRunsOf, type Mode } from './mode.ts';
 import {
 	caseDefinition,
 	pinConflictOf,
@@ -43,7 +44,7 @@ import {
 } from './report.ts';
 import { ROLES, type Role } from './role.ts';
 import { Scheduler } from './schedule.ts';
-import { plannedRuns, reasonOf, sizedCasesOf, type SizedCase } from './score/index.ts';
+import { FIRST_WAVE, plannedRuns, reasonOf, sizedCasesOf, type SizedCase } from './score/index.ts';
 import { selectCases } from './select.ts';
 import { harnessesOf, judgeOf, resolveSettings } from './settings.ts';
 import { settledValue } from './settle.ts';
@@ -117,7 +118,7 @@ interface SharedRun extends Pick<
 	readonly globs: readonly string[];
 	readonly startedAt: string;
 	readonly concurrency: number;
-	/** The most runs of each case in each condition that the waves of a role plan. */
+	/** The most runs of each case in each condition that the waves of a role plan, which the mode caps. */
 	readonly maxRuns: number;
 	readonly scheduler: Scheduler;
 	/** The files that each case shares with the plugins that it loads. */
@@ -172,7 +173,7 @@ export async function runSuite({
 		globs,
 		startedAt: Temporal.Now.instant().toString({ smallestUnit: 'second' }),
 		concurrency: config.concurrency,
-		maxRuns: config.maxRuns,
+		maxRuns: maxRunsOf(mode, config.maxRuns),
 		scheduler: new Scheduler(config.concurrency),
 		plugins: new Map(plugins.map(plugin => [plugin.name, plugin])),
 		servers: await digestWithImports(modules, suite, ['+servers']),
@@ -226,7 +227,6 @@ export async function runSuite({
 async function openLane(
 	{
 		root,
-		mode,
 		env,
 		force,
 		signal,
@@ -286,14 +286,12 @@ async function openLane(
 		recordings: new Memo(async job => await recordTurn(invocation, job)),
 	};
 
-	const plan = planOf(mode);
 	return {
 		harness: harness.id,
 		invocation,
 		stop,
 		cases,
-		plan,
-		chains: planChains({ cases, conditions: plan.conditions }),
+		chains: planChains({ cases, conditions: CONDITIONS }),
 		pinContext: await pinContextOf(invocation, sharedFiles, cases),
 	};
 }
@@ -309,7 +307,7 @@ interface LaneProgress {
 /** The roles of a lane run their waves side by side on the shared scheduler. */
 async function runLane(
 	{ root, id, suite, globs, startedAt, mode, signal, failure, maxRuns }: SharedRun,
-	{ harness, invocation, stop, cases, plan, chains, pinContext }: Lane,
+	{ harness, invocation, stop, cases, chains, pinContext }: Lane,
 	progress: LaneProgress,
 ) {
 	const roles = await Promise.all(
@@ -317,12 +315,7 @@ async function runLane(
 			const own = chains.filter(({ case: { role: caseRole } }) => caseRole === role);
 			return own.length === 0
 				? []
-				: [
-						runWaves(
-							{ invocation, failure, plan, maxRuns, chains: own, ...progress },
-							role,
-						),
-					];
+				: [runWaves({ invocation, failure, maxRuns, chains: own, ...progress }, role)];
 		}),
 	);
 	const runs = roles.flatMap(({ records }) => records);
@@ -359,7 +352,6 @@ async function runLane(
 interface Waves extends LaneProgress {
 	readonly invocation: Invocation;
 	readonly failure: AbortController;
-	readonly plan: Lane['plan'];
 	readonly maxRuns: number;
 	/** The chains of the cases of the role. */
 	readonly chains: readonly Chain<Case>[];
@@ -367,20 +359,21 @@ interface Waves extends LaneProgress {
 
 /**
  * Runs the waves of one role in two stages. Each wave gives every case of the role the same number
- * of new runs. After the first wave of `full`, the planner sizes at most one more wave from its
- * completed runs, once. `lite` runs one wave, and a stopped lane runs no further wave.
+ * of new runs. After the first wave, the planner sizes at most one more wave from its completed
+ * runs, once, up to `maxRuns`. `lite` caps `maxRuns` at the first wave, so it plans no second wave,
+ * and a stopped lane runs no further wave.
  */
 async function runWaves(waves: Waves, role: Role) {
 	const ids = new Set<string>();
 	for (const { case: evalCase } of waves.chains) ids.add(evalCase.id);
 
-	const { invocation, plan } = waves;
-	const records = await runWave(waves, { first: 1, last: plan.firstWave });
-	if (!plan.adaptive || isHalted(invocation)) return { role, records };
+	const { invocation } = waves;
+	const records = await runWave(waves, { first: 1, last: FIRST_WAVE });
+	if (isHalted(invocation)) return { role, records };
 
 	const runs = await planRuns(waves, role, sizedCasesOf(ids, records));
-	if (runs > plan.firstWave) {
-		records.push(...(await runWave(waves, { first: plan.firstWave + 1, last: runs })));
+	if (runs > FIRST_WAVE) {
+		records.push(...(await runWave(waves, { first: FIRST_WAVE + 1, last: runs })));
 		if (isHalted(invocation)) return { role, records };
 	}
 
@@ -393,7 +386,7 @@ async function runWaves(waves: Waves, role: Role) {
  * thus changes no run count, and a rerun of the same sessions plans no other wave.
  */
 async function planRuns(
-	{ invocation, plan: { firstWave }, maxRuns, chains }: Waves,
+	{ invocation, maxRuns, chains }: Waves,
 	role: Role,
 	cases: readonly SizedCase[],
 ) {
@@ -406,7 +399,7 @@ async function planRuns(
 	const key = digestValue({
 		role,
 		sessions: keys.toSorted(compareCodeUnits),
-		firstWave,
+		firstWave: FIRST_WAVE,
 		maxRuns,
 	});
 
@@ -414,7 +407,7 @@ async function planRuns(
 	const stored = await readUnless(force, async () => await store.readPlan(key));
 	if (typeof stored !== 'undefined') return stored.runs;
 
-	const runs = plannedRuns(cases, { runs: firstWave, maxRuns });
+	const runs = plannedRuns(cases, { runs: FIRST_WAVE, maxRuns });
 	await store.writePlan(key, runs);
 	return runs;
 }
@@ -500,16 +493,7 @@ async function attemptOrInterrupt(
 	}
 }
 
-export type {
-	FinishedRun,
-	FullReport,
-	LiteReport,
-	Report,
-	RunRecord,
-	SizedVerdict,
-	Sizing,
-	WaveStop,
-} from './report.ts';
+export type { FinishedRun, Report, RunRecord, SizedVerdict, Sizing, WaveStop } from './report.ts';
 export type {
 	CaseSummary,
 	ConditionSummary,
@@ -530,7 +514,6 @@ export {
 	pinReport,
 	PinSourceError,
 	type PinConflict,
-	type FullPinComparison,
 	type Pin,
 	type PinChange,
 	type PinComparison,

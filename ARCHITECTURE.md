@@ -4,8 +4,8 @@ Ascendo runs offline evaluations of Claude Code plugins. It replaces each MCP se
 
 Ascendo has two modes:
 
-- `asc run lite` runs every case once with the plugin.
-- `asc run full` runs every case with and without the plugin. It also gives a statistical verdict on what the plugin contributes.
+- `asc run lite` runs the first wave of `full`: every case 3 times with and 3 times without the plugin. It gives a statistical verdict on what the plugin contributes.
+- `asc run full` continues from the first wave with a second wave, sized so that each verdict has enough power.
 
 This document records the current design.
 
@@ -56,25 +56,25 @@ Only plain data crosses a package boundary: a tool server is its tool definition
 
 ## Terms
 
-| Term         | Meaning                                                                                                                                                                    |
-| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Server       | A fake MCP server: an optional schema and one tool module per tool.                                                                                                        |
-| Tool         | One tool of a server: input schema, optional output schema, description, MCP metadata, and handler.                                                                        |
-| Case         | One evaluation: a prompt, a role, a world, a workspace, and graders.                                                                                                       |
-| Role         | `target` is a case that the plugin should make pass. `canary` is a case that passes without it.                                                                            |
-| World        | The start state of the server databases: rows and faults.                                                                                                                  |
-| Workspace    | The files in the working directory of the agent at the start of a run.                                                                                                     |
-| Conversation | A tree of turns. A case can continue a turn instead of starting from a world.                                                                                              |
-| Turn         | One user message of a conversation. It is recorded once and resumed by every case that continues it.                                                                       |
-| Grader       | One check on a finished run. It returns a score from 0 to 1.                                                                                                               |
-| Judge        | A grader that a model runs from a Markdown rubric.                                                                                                                         |
-| Condition    | `baseline` runs without the plugins under test. `plugin` runs with them.                                                                                                   |
-| Run          | One execution of one case in one condition. The mode sets the conditions and the runs of each case.                                                                        |
-| Pooled       | The runs of one condition across the cases of a role, taken as one sample without regard to their case.                                                                    |
-| Mode         | `lite` runs the plugin condition once. `full` runs both conditions in two waves: a first wave of 3 runs sizes the second, so that each role has a verdict of enough power. |
-| Trigger      | A skill or an agent of the plugin that fired during a run.                                                                                                                 |
-| Group        | A directory of cases and other groups. It only names them.                                                                                                                 |
-| Suite        | All cases and conversations of one directory.                                                                                                                              |
+| Term         | Meaning                                                                                                                                                                                    |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Server       | A fake MCP server: an optional schema and one tool module per tool.                                                                                                                        |
+| Tool         | One tool of a server: input schema, optional output schema, description, MCP metadata, and handler.                                                                                        |
+| Case         | One evaluation: a prompt, a role, a world, a workspace, and graders.                                                                                                                       |
+| Role         | `target` is a case that the plugin should make pass. `canary` is a case that passes without it.                                                                                            |
+| World        | The start state of the server databases: rows and faults.                                                                                                                                  |
+| Workspace    | The files in the working directory of the agent at the start of a run.                                                                                                                     |
+| Conversation | A tree of turns. A case can continue a turn instead of starting from a world.                                                                                                              |
+| Turn         | One user message of a conversation. It is recorded once and resumed by every case that continues it.                                                                                       |
+| Grader       | One check on a finished run. It returns a score from 0 to 1.                                                                                                                               |
+| Judge        | A grader that a model runs from a Markdown rubric.                                                                                                                                         |
+| Condition    | `baseline` runs without the plugins under test. `plugin` runs with them.                                                                                                                   |
+| Run          | One execution of one case in one condition. The mode sets the conditions and the runs of each case.                                                                                        |
+| Pooled       | The runs of one condition across the cases of a role, taken as one sample without regard to their case.                                                                                    |
+| Mode         | Both modes run both conditions in waves. `full` runs two waves: a first wave of 3 runs sizes the second, so that each role has a verdict of enough power. `lite` runs only the first wave. |
+| Trigger      | A skill or an agent of the plugin that fired during a run.                                                                                                                                 |
+| Group        | A directory of cases and other groups. It only names them.                                                                                                                                 |
+| Suite        | All cases and conversations of one directory.                                                                                                                                              |
 
 ## File System Conventions
 
@@ -273,14 +273,14 @@ One fake serves every plugin that declares a server of its name. The fake keeps 
 
 The mode is the subcommand of `asc run`. It chooses what to run and overrides no setting.
 
-| Mode   | Conditions          | Runs per condition            | Output                                                                                            |
-| ------ | ------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------- |
-| `lite` | plugin              | 1                             | The graders, the triggers, the scores of each case, and the plugin condition against the pin.     |
-| `full` | baseline and plugin | 3 to `maxRuns`, for each role | The output of `lite`, the baseline, a verdict for each role, and both conditions against the pin. |
+| Mode   | Conditions          | Runs per condition            | Output                                                                                                                               |
+| ------ | ------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `lite` | baseline and plugin | 3, the first wave             | The graders, the triggers, the scores of each case in both conditions, a verdict for each role, and both conditions against the pin. |
+| `full` | baseline and plugin | 3 to `maxRuns`, for each role | The same as `lite`, after a second wave that sizes each verdict to the target. Only a `full` report can be pinned.                   |
 
 - The baseline condition omits the plugins entirely and with them the fakes of their servers. The no-plugin baseline of `claude plugin eval` does the same (see [Plugins](#plugins)). Both conditions get the user servers of `+servers/`.
   - The `skills` option cannot ablate a skill that a prompt invokes by slash command. Ascendo therefore does not ablate by skill.
-- The run of `lite` is attempt 1 of the plugin condition of `full`. The two modes share its cache entry. Each mode reuses what the other ran.
+- `lite` is `full` with `maxRuns` equal to the first wave. It has no code path of its own: its runs are attempts 1 to 3 of each condition of `full`, with the same cache entries. A later `full` reuses them and runs only its second wave, and a later `lite` reuses the first wave of `full`.
 - Both modes take globs that select a subset of the cases, such as `asc run full tracker "*/search"`. Without a glob, every case runs.
   - A glob selects a case when `path.posix.matchesGlob` matches the case ID or one of its groups. `tracker` thus selects every case of that group.
   - A glob that matches no case is an `UnmatchedGlobError`.
@@ -288,7 +288,8 @@ The mode is the subcommand of `asc run`. It chooses what to run and overrides no
   - The globs are not part of any key. A subset reuses the runs of the whole suite, and the whole suite reuses the runs of a subset.
   - The verdicts, the waves, and the exit code cover the selected cases. The report holds the globs, and it cannot be pinned (see [Pin](#pin)).
 - `full` sizes the runs of each role in two waves (see [Waves](#waves)). A verdict gains more power from distinct cases than from runs (see [Power](#power)).
-- Both modes compare the plugin condition with the pin. Only `full` also compares the baseline condition. Only a `full` report can be pinned (see [Pin](#pin)).
+- Both modes give each role its verdict with its `detectable`, and compare both conditions with the pin. Only a `full` report can be pinned (see [Pin](#pin)).
+- Both modes exit with 2 when the plugin condition regressed against the pin, and with 1 on a conflict with the pin (see [Changes of Cases and Plugins](#changes-of-cases-and-plugins)).
 
 ## Servers
 
@@ -553,7 +554,7 @@ A run whose trigger did not fire still counts toward the scores and the verdict 
 
 ### Verdicts
 
-In `full`, the report gives one verdict for each role that has a case.
+The report of either mode gives one verdict for each role that has a case.
 
 The verdict compares the mean run scores of the conditions, not the pass rates. A run score keeps partial credit. It carries more information than a pass.
 
@@ -633,14 +634,14 @@ Each role is tested on its own cases. Graders add no data points: all the grader
 
 ### Waves
 
-`full` runs each role in at most two waves. A wave gives every case of the role the same number of new runs in each condition. The roles of a harness run their waves side by side on the shared scheduler.
+`full` runs each role in at most two waves. `lite` runs only the first. A wave gives every case of the role the same number of new runs in each condition. The roles of a harness run their waves side by side on the shared scheduler.
 
 1. The first wave plans 3 runs per case, the usual trial count of skill benchmarks such as [SkillsBench](https://arxiv.org/abs/2602.12670). Three runs estimate the run noise of a case well enough to size the second wave.
 2. The planner then reads the completed runs of the role, once. The role stops when the union interval of its verdict already detects an effect of $\delta = 0.1$ with 80% power, that is, when `detectable` is at most $\delta$.
 3. Otherwise the planner predicts the union interval at more runs per case. The second wave goes to the fewest runs whose prediction meets the target, or else to `maxRuns`.
 4. After the second wave, the verdict reads every completed run. No further wave follows.
 
-The store keeps the planned runs of a role. The key covers the role, the session keys of its first wave, the runs of that wave, and `maxRuns`. An invocation that reuses these sessions thus plans the same runs, also after an edit of a grader. `--force` plans again. A stopped harness stores no plan. The reason that the waves stopped is not stored. It follows from the current scores.
+The store keeps the planned runs of a role. The key covers the role, the session keys of its first wave, the runs of that wave, and `maxRuns`, which `lite` caps at the first wave. An invocation that reuses these sessions thus plans the same runs, also after an edit of a grader. `--force` plans again. A stopped harness stores no plan. The reason that the waves stopped is not stored. It follows from the current scores.
 
 This is a two-stage design with an internal pilot: the first wave sizes the run, and the second wave completes it. The planner decides only once. Deciding again after every wave would let the stop follow the estimate, which inflates the false verdicts. In the simulation, a canary at the margin got a false `SUSTAINED` in 2.7% of invocations when the planner re-decided after each wave, and in 2.1% with two stages.
 
@@ -661,7 +662,7 @@ The waves of a role stop for one of four reasons:
 | ------------- | ---------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
 | `reached`     | The verdict detects the target with 80% power.                                                                   | None.                                           |
 | `fell-short`  | The second wave ran the predicted runs below `maxRuns`, and the verdict fell just short of the target.           | None. The verdict stands with its `detectable`. |
-| `max-runs`    | The role reached `maxRuns`. More runs would meet the target.                                                     | Raise `maxRuns`.                                |
+| `max-runs`    | The role reached `maxRuns`. More runs would meet the target.                                                     | Raise `maxRuns`. After `lite`, run `full`.      |
 | `needs-cases` | The role has fewer than two counted cases, or at `maxRuns` the spread between its cases alone misses the target. | Add cases to the role.                          |
 
 The stop reads only the width of the interval, never the verdict.
@@ -672,14 +673,14 @@ The runs of a role count planned attempts, errored ones included. The second wav
 
 ### Pin
 
-A pin is a deliberate reference: the score tallies of a complete `full` report of the whole suite that the author chose. Each later `full` invocation compares both conditions with it. Each later `lite` invocation compares its plugin condition with it.
+A pin is a deliberate reference: the score tallies of a complete `full` report of the whole suite that the author chose. Each later invocation of either mode compares both conditions with it.
 
 `asc pin` selects a report by these rules:
 
 - `asc pin` pins the newest complete `full` report of the whole suite.
 - `asc pin <id>` pins the report whose ID starts with `<id>`. Git takes a commit the same way. `asc run` prints the first 8 characters of the ID in its last line.
 - A prefix that more than one report shares is rejected with the full IDs of the matches.
-- A `lite` report, a stopped report, and a report of a subset cannot be pinned. A pin of a subset would drop the tallies of every other case.
+- A `lite` report, a stopped report, and a report of a subset cannot be pinned. A `lite` report stops before its verdicts reach the target. A pin of a subset would drop the tallies of every other case.
 - An unknown or unpinnable ID is rejected with the five newest complete `full` reports of the whole suite. The message gives the ID, `startedAt`, and plugin verdicts of each. The author picks one from the message.
 
 `asc pin` skips `lite` reports by their file name, reads the `full` reports one at a time, newest first, and stops at the first one it needs.
@@ -699,7 +700,7 @@ The pin holds the ID and `startedAt` of its report, the inputs that may change, 
 | **Case definition** | Must match. Otherwise the case is left out as `changed`. | The prompt and its overrides, the start (`+world.ts` and `+workspace/`, or the conversation and the turns that the case continues), the plugins that the case loads, `+servers/`, `+graders/`, and of each judge the judge harness, its settings, its overrides, and its votes. |
 | **May change**      | May differ. The report names each one that differs.      | The contents of each plugin, the harness versions that ran the completed sessions of each condition and cast their votes, and the settings of the harness.                                                                                                                      |
 
-The harness versions of a condition differ when the invocation has one that the pin lacks for that condition. The versions of the sessions and those of the votes are compared on their own. A pin without votes has none to compare. Fewer versions are no difference: `lite` reads only the first pinned run of each case.
+The harness versions of a condition differ when the invocation has one that the pin lacks for that condition. The versions of the sessions and those of the votes are compared on their own. A pin without votes has none to compare. Fewer versions are no difference: `lite` reads only the first wave of the pinned runs.
 
 A harness that judges its own runs judges with its own settings. A change of those settings then also changes how its cases are graded. They therefore show as `changed`.
 
@@ -740,13 +741,9 @@ A change of a case alone, a new case, a removed case, and a plugin that the pin 
 
 A suite can import a file that also belongs to a plugin. Every edit of that file changes both. The message then names the file. A file that only the suite needs belongs into `.ascignore`. A file that the plugin needs should not be an import of the suite. The `inputs` of a report therefore hold the shared files of each case.
 
-`lite` compares its one run per case with the pinned runs. It is therefore a cheap alarm for a large regression during iteration. It is not proof that a change is safe.
+`lite` compares the first wave of each condition with the pinned runs. Its intervals are wider than those of `full`, whose second wave sizes each verdict to the target. Each comparison therefore reports its `detectable`: the drop that it detects with 80% power. A `SUSTAINED` of `lite` rules out only drops larger than that.
 
-Its interval is wider. `REGRESSED` therefore needs a large drop. Even when every run passes, `SUSTAINED` needs at least 35 cases.
-
-With $N$ passing runs against a pin that passes, the lower bound is $-z^2_{0.975} / (N + z^2_{0.975}) \approx -3.84 / (N + 3.84)$. This bound lies above $-\delta$ only from $N = 35$. The false-alarm rate stays at most about 2.5%.
-
-When the plugin is unchanged, `lite` reuses attempt 1 of the pinned runs from the store and costs nothing.
+The cache keeps `lite` cheap during iteration. A baseline session loads no plugin, so a plugin edit never invalidates it, and the first `lite` of a suite pays for the baseline once. When the plugin is unchanged, `lite` reuses the first wave of both conditions from the store and costs nothing.
 
 ## Run Lifecycle
 
@@ -926,7 +923,7 @@ A later invocation reuses either when its key matches.
   - A session is stored as soon as it ends. This happens before grading.
   - A stop during grading therefore keeps it. The next invocation only grades it again.
   - An attempt whose session ended with an error result is never reused. The next invocation runs it again, because its error can come from the harness, the API, or the network. The new session replaces the attempt, its grades included.
-- `full` after `lite` runs only the attempts that `lite` did not run.
+- `full` after `lite` reuses the first wave and runs only its second wave. `lite` after `full` runs nothing that `full` ran.
 - `session.jsonl` of a recording, `transcript.jsonl`, `session.json`, and `trace.json` have the working directory, the home, and the plugin roots replaced by the placeholders of recordings. Files that the agent wrote into the workspace, rows in the databases, and the rationales in `grade.json` and `judgement.json` keep their paths.
 - Nothing that Ascendo stores of a session holds the credential of the harness. A session can still find it, so `{{ascendo:credential}}` replaces its exact value.
   - Core replaces it in what the harness reports, in the arguments of each tool call, in the files of the workspace, and in what a judge reports. This happens before the graders run.
@@ -1039,18 +1036,18 @@ A new file goes to `store/` only when rebuilding it costs money. Every other fil
   - the settings of each model
   - the aggregates of each grader, each case, and each role
 - `versions` has the current versions of the run harness and of the judge harness. `stale` has an entry for each condition with a stale run: the stale runs, the finished runs, and the versions of the stale runs that are not current (see [Cache](#cache)).
-- Each case has its role, its flags, and its trigger counts. In `full`, each case also has its `baseline` aggregates and its `difference`.
-- `roles` has the aggregates of each role that has a case: the mean, pass@k, and pass^k of the plugin condition, and in `full` of the baseline condition too. Targets must gain and canaries must hold, so no aggregate mixes the two.
-- A `full` report also has a `verdicts` entry for each role that has a case: the test, the margin, the counted and left-out cases, the mean score of each side over the counted cases, the estimate, the interval, the verdict, `detectable`, and `waves`: the planned runs per case and the reason that the waves of the role stopped. A role whose harness stopped before the decision of its role has no `waves`.
-- Every report has `confidence`, the confidence of each interval, and `power`, the power at which each `detectable` is computed. Both apply to the pin comparisons of `lite` too.
-- A `full` report also has `sizing`, the rule of its waves: the first wave, `maxRuns`, and the target.
-- A `full` report also has `inputs`. A pin of the report holds them: the harness versions that ran the completed sessions of each condition and those that cast their votes, the digest of each plugin of the source, the `run` settings, and the definition, the plugins, and the shared files of each case. The pin itself holds only the definition of a case.
+- Each case has its role, its flags, its trigger counts, its `baseline` aggregates, and its `difference`.
+- `roles` has the aggregates of each role that has a case: the mean, pass@k, and pass^k of each condition. Targets must gain and canaries must hold, so no aggregate mixes the two.
+- Every report has a `verdicts` entry for each role that has a case: the test, the margin, the counted and left-out cases, the mean score of each side over the counted cases, the estimate, the interval, the verdict, `detectable`, and `waves`: the planned runs per case and the reason that the waves of the role stopped. A role whose harness stopped before the decision of its role has no `waves`.
+- Every report has `confidence`, the confidence of each interval, and `power`, the power at which each `detectable` is computed.
+- Every report has `sizing`, the rule of its waves: the first wave, `maxRuns` (the first wave in `lite`), and the target.
+- Every report has `inputs`. A pin of the report holds them: the harness versions that ran the completed sessions of each condition and those that cast their votes, the digest of each plugin of the source, the `run` settings, and the definition, the plugins, and the shared files of each case. The pin itself holds only the definition of a case.
 - With a pin, a report of either mode has `pin`:
   - the ID and `startedAt` of the pinned report
   - the inputs that changed
   - the `changed` cases
   - the verdicts of the plugin condition against the pin
-  - in `full`, the verdicts of the baseline condition against the pin
+  - the verdicts of the baseline condition against the pin
 - `cost` is what this invocation spent on agent sessions, judge votes, and turn recordings. Each of the three kinds gives its input, output, cache-read, and cache-creation tokens.
   - The judge votes count toward the report of the harness whose runs they grade. They run on the judge harness, which `settings.judge` names. The agent sessions and the recordings run on the harness of `settings.run`.
   - A harness without a price for a model reports tokens and no dollars. Each kind therefore gives `costUsd` only when every session of that kind reported a cost. A partial sum would understate it.
@@ -1070,7 +1067,7 @@ A new file goes to `store/` only when rebuilding it costs money. Every other fil
 A reporter renders a `Report` and does nothing else. Each reporter is a package of its own, so that another frontend picks what it renders.
 
 - `@ascendo/reporter-ansi` gives the lines that `asc run` prints. The CLI depends on it.
-- Both reporters disclose how `full` sized each role: the runs per case, the reason that its waves stopped, and `detectable` at 80% power against the target. Both label each interval with the confidence of the report. The HTML page also lists the power in its settings, and for `full` the first wave, `maxRuns`, and the target.
+- Both reporters disclose how the waves sized each role: the runs per case, the reason that its waves stopped, and `detectable` at 80% power against the target. After `lite`, a role that needs more runs points to `full` instead of `maxRuns`. Both label each interval with the confidence of the report. The HTML page also lists the power, the first wave, `maxRuns`, and the target in its settings.
 - Both reporters list the cases of a role by ID, so that the cases of a group stay together. Both name the globs of a subset.
 - Both reporters mark what came from the store: the session of a run and each grade.
 - Both reporters warn about the stale runs of each condition, name their harness versions, and mark each stale run. `asc pin` warns when the pin mixes sessions or votes of several harness versions.

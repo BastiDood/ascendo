@@ -38,7 +38,7 @@ const LEGEND = 'legend-cases';
  * header and every line are subgrids of one grid, so that each column fits its widest cell and the
  * triggers take the rest of the width.
  */
-export function CaseList({ report, compared }: { report: Report; compared: boolean }) {
+export function CaseList({ report }: { report: Report }) {
 	const rows = rowsOf(report);
 	const byRole = Map.groupBy(rows, ({ summary }) => summary.role);
 	// Graders belong to their case, so the list gives them one cell rather than a column each.
@@ -82,7 +82,7 @@ export function CaseList({ report, compared }: { report: Report; compared: boole
 									shifts={shifts}
 								/>
 							)}
-							<ColumnHeader compared={compared} />
+							<ColumnHeader />
 							{members.map(row => (
 								<CaseLine row={row} confidence={report.confidence} />
 							))}
@@ -98,7 +98,7 @@ function CaseLine({ row, confidence }: { row: CaseRow; confidence: number }) {
 	const { summary, baseline, runs } = row;
 	const { plugin, flags, triggers } = summary;
 	const { runs: total, passes, interval, mean } = plugin.summary;
-	const baselineMeans = meansOf(baseline?.result.graders ?? []);
+	const baselineMeans = meansOf(baseline.result.graders);
 	const popover = `graders-${summary.id}`;
 	return (
 		<>
@@ -114,13 +114,10 @@ function CaseLine({ row, confidence }: { row: CaseRow; confidence: number }) {
 							<FlagIcon flag={flag} />
 						))}
 					</span>
-					<Shift from={baseline?.result.summary.mean} to={mean} change />
-					<CostShift
-						from={typeof baseline === 'undefined' ? null : meanCostOf(baseline.runs)}
-						to={meanCostOf(runs)}
-					/>
+					<Shift from={baseline.result.summary.mean} to={mean} change />
+					<CostShift from={meanCostOf(baseline.runs)} to={meanCostOf(runs)} />
 					<span class="flex flex-col gap-0.5">
-						{typeof baseline === 'undefined' ? null : <RunStrip runs={baseline.runs} />}
+						<RunStrip runs={baseline.runs} />
 						<RunStrip runs={runs} />
 					</span>
 					<span
@@ -131,8 +128,7 @@ function CaseLine({ row, confidence }: { row: CaseRow; confidence: number }) {
 								: `The pass rate of the plugin lies between ${formatRate(interval.lower)} and ${formatRate(interval.upper)} with ${formatRate(confidence)} confidence.`
 						}
 					>
-						{typeof baseline === 'undefined' ||
-						baseline.result.summary.runs === 0 ? null : (
+						{baseline.result.summary.runs === 0 ? null : (
 							<span class="text-muted-foreground">
 								{baseline.result.summary.passes}/{baseline.result.summary.runs} →
 							</span>
@@ -198,12 +194,12 @@ function GraderMeans({
 }
 
 /** The names of the columns of the case lines, right above the lines of each role. */
-function ColumnHeader({ compared }: { compared: boolean }) {
+function ColumnHeader() {
 	return (
 		<div class="col-span-full grid h-9 grid-cols-subgrid items-center border-b px-4 text-xs whitespace-nowrap text-muted-foreground">
 			<span />
 			<span>Case</span>
-			<span>{compared ? COMPARED : conditionLabel('plugin')}</span>
+			<span>{COMPARED}</span>
 			<span title="The mean cost of a completed attempt.">Cost</span>
 			<span>Runs</span>
 			<span
@@ -410,16 +406,10 @@ export function CaseLegend() {
 }
 
 /** The panel of the legend, which sits outside the summary line of its section. */
-export function CaseLegendPanel({
-	compared,
-	confidence,
-}: {
-	compared: boolean;
-	confidence: number;
-}) {
+export function CaseLegendPanel({ confidence }: { confidence: number }) {
 	return (
 		<PopoverPanel id={LEGEND}>
-			<CaseKey compared={compared} confidence={confidence} />
+			<CaseKey confidence={confidence} />
 		</PopoverPanel>
 	);
 }
@@ -432,17 +422,15 @@ const KEY_LIST =
 const KEY_TEXT = 'col-span-2 text-muted-foreground';
 
 /** What every mark of the case list means. */
-function CaseKey({ compared, confidence }: { compared: boolean; confidence: number }) {
+function CaseKey({ confidence }: { confidence: number }) {
 	return (
 		<dl class="grid w-lg max-w-full grid-cols-[5.5rem_max-content_1fr] gap-x-4 gap-y-3 text-sm whitespace-normal">
 			<dt class="font-medium">Runs</dt>
 			<dd class={KEY_LIST}>
 				<p class="col-span-2">Each cell is one attempt in the color of its score.</p>
-				{compared ? (
-					<p class="col-span-2">
-						The upper strip is the baseline. The lower strip is the plugin.
-					</p>
-				) : null}
+				<p class="col-span-2">
+					The upper strip is the baseline. The lower strip is the plugin.
+				</p>
 				<KeyMark mark={<Cell fill={CELL.interrupted} />}>
 					A stop cut the attempt off.
 				</KeyMark>
@@ -463,35 +451,25 @@ function CaseKey({ compared, confidence }: { compared: boolean; confidence: numb
 			</dd>
 			<dt class="font-medium">Means</dt>
 			<dd class={KEY_LIST}>
-				{compared ? (
-					<KeyMark mark={<span class={DOT.reference} />}>
-						The mean of the baseline.
-					</KeyMark>
-				) : null}
+				<KeyMark mark={<span class={DOT.reference} />}>The mean of the baseline.</KeyMark>
 				<KeyMark mark={<span class={DOT.subject} />}>The mean of the plugin.</KeyMark>
-				{compared ? (
-					<p class="col-span-2">
-						The line between them is green for a gain and red for a loss.
-					</p>
-				) : null}
+				<p class="col-span-2">
+					The line between them is green for a gain and red for a loss.
+				</p>
 			</dd>
 			<dt class="font-medium">Cost</dt>
 			<dd class={KEY_TEXT}>
-				{compared
-					? 'The mean cost of a completed attempt of the baseline, then of the plugin. The change is green when the plugin costs less and red when it costs more.'
-					: 'The mean cost of a completed attempt.'}
+				The mean cost of a completed attempt of the baseline, then of the plugin. The change
+				is green when the plugin costs less and red when it costs more.
 			</dd>
 			<dt class="font-medium">Passed</dt>
 			<dd class={KEY_TEXT}>
-				{compared
-					? `The completed attempts that scored 100%, out of all completed attempts: the baseline, then the plugin. A hover shows the ${formatRate(confidence)} interval of the pass rate of the plugin.`
-					: `The completed attempts that scored 100%, out of all completed attempts. A hover shows the ${formatRate(confidence)} interval of the pass rate.`}
+				{`The completed attempts that scored 100%, out of all completed attempts: the baseline, then the plugin. A hover shows the ${formatRate(confidence)} interval of the pass rate of the plugin.`}
 			</dd>
 			<dt class="font-medium">Graders</dt>
 			<dd class={KEY_TEXT}>
-				{compared
-					? 'One dot for each grader of the case, in the color of its mean score with the plugin. A click lists each grader with its mean score without and then with the plugin.'
-					: 'One dot for each grader of the case, in the color of its mean score. A click lists each grader with its mean score.'}
+				One dot for each grader of the case, in the color of its mean score with the plugin.
+				A click lists each grader with its mean score without and then with the plugin.
 			</dd>
 			<dt class="font-medium">Triggers</dt>
 			<dd class={KEY_LIST}>

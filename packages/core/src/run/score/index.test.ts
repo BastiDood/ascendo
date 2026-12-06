@@ -7,7 +7,6 @@ import {
 	summarize,
 	summarizeSuite,
 	summarizeCases,
-	summarizeRoles,
 	type CaseInput,
 	type ScoredRun,
 } from './index.ts';
@@ -115,7 +114,7 @@ describe(compareRoles, () => {
 		];
 
 		const roles = compareRoles(compared(cases, runs));
-		const targets = summarizeRoles(summarizeCases(cases.slice(1), runs));
+		const targets = compareRoles(compared(cases.slice(1), runs));
 
 		expect(
 			roles.map(({ role, plugin, baseline }) => [role, plugin.mean, baseline.mean]),

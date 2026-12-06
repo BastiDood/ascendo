@@ -16,10 +16,7 @@ export { pinConflictOf, pinConflictText, PinConflictError, type PinConflict } fr
 export { sharedFilesOf } from './shared.ts';
 export {
 	casesOf,
-	compareFullPin,
 	comparePin,
-	pluginCasesOf,
-	type FullPinComparison,
 	type PinChange,
 	type PinComparison,
 	type SettingChange,
