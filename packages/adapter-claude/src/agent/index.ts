@@ -59,6 +59,7 @@ export async function runAgent(
 		messages: normalizeMessages(prompt, session.messages),
 		invoked: invokedOf(session),
 		session: session.description,
+		observed: { units: [], whole: [], calls: [], outputs: [], opaque: true },
 	};
 	if (typeof session.totals !== 'undefined') outcome.totals = session.totals;
 

@@ -65,11 +65,38 @@ export interface AgentOutcome {
 	readonly totals?: Totals;
 	/** The session of a recorded turn, without the locations of this machine; absent when it never started. */
 	readonly recording?: string;
+	/** What the session read of the plugins under test, from which core derives the units that it observed. */
+	readonly observed: SessionReads;
+}
+
+/** A unit of a plugin, as `${plugin}:${anchor}`. */
+export type UnitId = `${string}:${string}`;
+
+/**
+ * What a session read of the plugins under test, as its harness recorded it. Core matches the calls
+ * and the outputs against the roots of the plugins; the adapter parses none of them.
+ */
+export interface SessionReads {
+	/** The units that the harness loaded without a path: invoked or injected skills, agents, and commands. */
+	readonly units: readonly UnitId[];
+	/** The plugins whose loaded content the adapter could not map to a unit. */
+	readonly whole: readonly string[];
+	/**
+	 * The input of each tool call of every thread, subagents included, as text: the tool name and its
+	 * full input (JSON or raw), working directory included where the harness records one.
+	 */
+	readonly calls: readonly string[];
+	/** The output of each tool call whose output the harness defines as a listing of the paths that it touched, as text. */
+	readonly outputs: readonly string[];
+	/** The adapter could not account for every tool call of the session, so the session observed every loaded plugin whole. */
+	readonly opaque: boolean;
 }
 
 /** A skill or an agent that a session ran. One that belongs to no plugin has no `plugin`. */
 export interface Invoked extends SkillRun {
 	readonly kind: 'skill' | 'agent';
+	/** The unit of a plugin under test that the name resolves to; absent for one that belongs to no plugin under test. */
+	readonly unit?: UnitId;
 }
 
 export interface JudgeRun extends SessionRun {

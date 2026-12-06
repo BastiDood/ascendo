@@ -67,6 +67,7 @@ export async function runAgent(
 			turn.items,
 		),
 		session: turn.session,
+		observed: { units: [], whole: [], calls: [], outputs: [], opaque: true },
 	};
 	if (typeof turn.totals === 'undefined') return outcome;
 	outcome.totals = turn.totals;

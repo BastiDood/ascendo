@@ -14,7 +14,9 @@ export type {
 	PluginFiles,
 	PluginModel,
 	Root,
+	SessionReads,
 	Unit,
+	UnitId,
 } from './harness.ts';
 export type {
 	AudioContent,
