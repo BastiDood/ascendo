@@ -331,6 +331,9 @@ importers:
       '@openai/codex-sdk':
         specifier: ^0.172.0
         version: 0.172.0
+      '@std/front-matter':
+        specifier: jsr:^1.0.9
+        version: '@jsr/std__front-matter@1.0.9'
       type-fest:
         specifier: 'catalog:'
         version: 6.0.3

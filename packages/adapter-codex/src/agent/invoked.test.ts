@@ -11,6 +11,7 @@ const PLUGINS = [
 			{ name: 'greet', directory: String.raw`${PLUGIN}\skills\greet` },
 			{ name: 'summary', directory: String.raw`${PLUGIN}\05-business\summary` },
 			{ name: 'survey', directory: String.raw`${PLUGIN}\survey` },
+			{ name: 'triage-issues', directory: String.raw`${PLUGIN}\skills\triage.v2` },
 		],
 	},
 ];
@@ -43,6 +44,17 @@ describe(invokedOf, () => {
 		expect(invokedOf({ plugins: PLUGINS, ignoreCase: false }, items)).toStrictEqual([
 			{ kind: 'skill', plugin: 'probe', name: 'summary' },
 			{ kind: 'skill', plugin: 'probe', name: 'survey' },
+		]);
+	});
+
+	test('names a skill of a plugin by the name of its front matter, not by its directory', () => {
+		expect.assertions(1);
+
+		const triage = GREET.replace('/skills/greet/', '/skills/triage.v2/');
+		const items = [read(`cat ${triage}`, 'triage.v2'), read(`cat ${triage}`, 'triage-issues')];
+
+		expect(invokedOf({ plugins: PLUGINS, ignoreCase: false }, items)).toStrictEqual([
+			{ kind: 'skill', plugin: 'probe', name: 'triage-issues' },
 		]);
 	});
 

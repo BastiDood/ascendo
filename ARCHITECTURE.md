@@ -522,7 +522,9 @@ Claude Code names the skill or agent of a plugin `<plugin>:<name>`. `claude()` r
 `codex()` reports a skill for each `SKILL.md` that a successful shell command printed:
 
 - Codex lists its skills to the model. The model runs a skill by reading its `SKILL.md`.
+- Codex names a skill by the `name` of its front matter. Without a `name`, it names the skill by its directory. `codex()` reports the skill of a plugin by the same name.
 - A skill counts only when the output of the command holds the line `name: <skill>` of its front matter. A command that only tests for the file does not count. A glob names no skill.
+  - A `SKILL.md` outside the plugins names its skill by its directory.
 - The full path of `<skill>/SKILL.md`, at any depth of an installed plugin, names that plugin. Any other `SKILL.md` names a skill without a plugin.
 - Codex has no plugin agents. `codex()` therefore reports no agents.
 - The stream of a thread holds no item of a subagent of Codex. A skill that only a subagent runs therefore does not count. Nor does a skill that the model applies from its description without reading its `SKILL.md`.

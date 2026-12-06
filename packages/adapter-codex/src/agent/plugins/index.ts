@@ -5,6 +5,7 @@ import { AgentSchema, layOutPlugin, settleAll, type LoadedPlugin } from '@ascend
 import { z } from 'zod';
 
 import { checkSource, manifestOfEntry } from './entry.ts';
+import { skillNameOf } from './skill.ts';
 
 /** The marketplace of every installed plugin, which only names the cache and the config of Codex. */
 const MARKETPLACE = 'ascendo';
@@ -22,6 +23,7 @@ export interface InstalledPlugin {
 
 /** A skill where Codex reads it, below `plugins/cache/` of `CODEX_HOME`. */
 export interface InstalledSkill {
+	/** The name by which Codex lists the skill (see `skillNameOf`). */
 	readonly name: string;
 	/** The directory of its `SKILL.md`. */
 	readonly directory: string;
@@ -40,8 +42,10 @@ export async function installPlugins(codexHome: string, plugins: readonly Loaded
 			const directory = join(cache, plugin.name, VERSION);
 			await installWithoutServers(plugin, directory);
 
-			const { name, files } = plugin;
-			return { name, skills: skillsIn(directory, files) } satisfies InstalledPlugin;
+			return {
+				name: plugin.name,
+				skills: await skillsIn(plugin, directory),
+			} satisfies InstalledPlugin;
 		}),
 	);
 
@@ -54,14 +58,19 @@ export async function installPlugins(codexHome: string, plugins: readonly Loaded
 }
 
 /** A manifest can list a skill at any path, so each directory with a `SKILL.md` is one. */
-function skillsIn(directory: string, files: readonly string[]) {
-	const skills: InstalledSkill[] = [];
-	for (const file of files) {
-		if (!file.endsWith('/SKILL.md')) continue;
-		const path = posix.dirname(file);
-		skills.push({ name: posix.basename(path), directory: join(directory, path) });
-	}
-	return skills;
+async function skillsIn({ root, files }: LoadedPlugin, directory: string) {
+	return await Promise.all(
+		files
+			.filter(file => file.endsWith('/SKILL.md'))
+			.map(async file => {
+				const path = posix.dirname(file);
+				const text = await readFile(join(root, file), 'utf8');
+				return {
+					name: skillNameOf(text, posix.basename(path)),
+					directory: join(directory, path),
+				} satisfies InstalledSkill;
+			}),
+	);
 }
 
 /**
