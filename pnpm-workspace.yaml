@@ -43,10 +43,8 @@ permissions:
   '@solidjs/web':
     skills: false
   drizzle-kit:
-    build: false
     skills: false
   solid-js:
     skills: false
   tsdown:
-    build: false
     skills: false
