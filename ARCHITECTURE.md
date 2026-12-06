@@ -415,7 +415,7 @@ A root turn can set `plugins`. A child turn loads the plugins of its parent (see
 
 `+world.ts` and `+workspace/` of the conversation are the start state of each root turn. Discovery rejects a reference to an unknown turn and a cycle.
 
-A turn is recorded once for each session key and resumed by every case that continues it. A recording in `.ascendo/store/<harness>/turns/<session-key>/` holds:
+A turn is recorded once for each generation of its chain and resumed by every case that continues it. A recording in `.ascendo/store/<harness>/turns/<chain-key>/<generation>/` holds:
 
 - `session.jsonl`: the session of the harness, such as the session file of Claude Code or the rollout of Codex.
   - The harness replaces the working directory, the home directory, the root of each loaded plugin, and the session ID by placeholders.
@@ -433,17 +433,17 @@ A turn is recorded once for each session key and resumed by every case that cont
 - `workspace/`: the files after the turn.
 - `databases/<server>.db`: each serialized database after the turn.
 
-The raw SDK stream of the recording session goes to `.ascendo/local/logs/<harness>/turns/<session-key>/raw.jsonl`. It is for debugging.
+The raw SDK stream of the recording session goes to `.ascendo/local/logs/<harness>/turns/<chain-key>/<generation>/raw.jsonl`. It is for debugging.
 
-`asc run` records a turn when no recording has its session key. The key of a turn covers:
+`asc run` records a turn when the generation that it chooses holds no recording (see [Cache](#cache)). The chain key of a turn covers:
 
 - the IDs of the conversation and the turn
 - its prompt
 - its overrides for the harness
 - the recording of its parent (or `+world.ts` and `+workspace/` of the conversation)
-- the shared inputs of the [session key](#cache), the condition included
+- the shared inputs of the [chain key](#cache), the condition included
 
-A changed turn records under a new key.
+A changed turn records under a new chain key.
 
 A run of a case that continues the turn passes the recording to the harness as `continues`. The harness restores it itself. `claude()` copies the recording into the config directory in the home of the session under a new session ID, restores the placeholders, and resumes it with `forkSession`.
 
@@ -453,7 +453,7 @@ A child turn records itself the same way. It is a fork of its parent.
 
 Git keeps no empty directory. A recording without `workspace/` therefore starts from an empty workspace.
 
-A recording is stale when it misses the database of a server or when an older layout wrote its `meta.json`. A stale recording is recorded again.
+A recording is stale when it misses the database of a server or when an older layout wrote its `meta.json`. A stale recording is recorded again into its generation.
 
 The counters of the faults restart in each session.
 
@@ -782,7 +782,7 @@ The cache keeps `lite` cheap during iteration. A baseline session loads no plugi
    - In the plugin condition of `codex()`, the home of the session holds an install of each plugin of the case (see [Plugins](#plugins)).
 8. The harness writes each message or event of the session to the raw log.
    - The message stream does not show a slash command that the harness expanded. The harness therefore also writes each such command to the raw log as `{ "type": "hook", "input": … }`.
-   - The raw log of an attempt is `.ascendo/local/logs/<harness>/sessions/<session-key>/<attempt>/raw.jsonl`. It is written there outside the staging directory as the session runs.
+   - The raw log of an attempt is `.ascendo/local/logs/<harness>/sessions/<chain-key>/<generation>/<attempt>/raw.jsonl`. It is written there outside the staging directory as the session runs.
    - A session that crashes thus still leaves its messages. A rerun of the attempt replaces it.
    - Write the normalized transcript to `transcript.jsonl`.
    - The raw log is the complete record. The SDK stream names local paths, local settings, and the usage of the account. The raw log therefore stays on this machine.
@@ -796,9 +796,9 @@ The cache keeps `lite` cheap during iteration. A baseline session loads no plugi
 
 The CLI commands are `asc run lite` and `asc run full` (see [Modes](#modes)). Each passes the current directory as the root, `./evals` (or `--suite <dir>`) as the suite, and the current directory (or `--marketplace <dir>`) as the plugin source. The positional arguments are the globs.
 
-`--force` runs every selected session and records every turn that it continues again instead of reusing them. Ctrl+C stops the invocation.
+`--force` starts a new generation of every selected chain and of every turn that it continues (see [Cache](#cache)). Every selected session thus runs again, and every turn that it continues records again. Ctrl+C stops the invocation.
 
-The recording of a turn is part of the session key of every case that continues it (see [Cache](#cache)). After `--force` with globs, the cases outside the subset that continue a turn that was recorded again therefore run again too.
+The recording of a turn is part of the chain key of every case that continues it (see [Cache](#cache)). After `--force` with globs, the cases outside the subset that continue a turn that was recorded again therefore run again too.
 
 ## Scheduling
 
@@ -908,11 +908,11 @@ The harness owns the isolation of its sessions. `claude()` isolates them as foll
 
 ## Cache
 
-Ascendo resumes by default. A turn recording is stored in `.ascendo/store/<harness>/turns/<session-key>/` (see [Conversations](#conversations)). A finished attempt is stored in `.ascendo/store/<harness>/sessions/<session-key>/<attempt>/`.
+Ascendo resumes by default. A turn recording is stored in `.ascendo/store/<harness>/turns/<chain-key>/<generation>/` (see [Conversations](#conversations)). A finished attempt is stored in `.ascendo/store/<harness>/sessions/<chain-key>/<generation>/<attempt>/`.
 
-A later invocation reuses either when its key matches.
+A later invocation reuses either when its chain key matches.
 
-- The session key covers what changes the session:
+- The chain key covers what changes the session:
   - the condition
   - in the plugin condition, the digest of each plugin of the set (each file that no rule ignores, see [Plugins](#plugins))
   - the harness ID and the settings of the harness
@@ -921,6 +921,13 @@ A later invocation reuses either when its key matches.
   - the prompt
   - the overrides for the harness
   - the start: `+world.ts` and `+workspace/` of the case, or the recording of the turn that the case continues
+- A generation is a number below its chain: `1`, `2`, and so on. Its number says nothing about the inputs of its sessions. The directory of a chain lists its generations, so the store needs no index.
+  - An invocation chooses one generation for each chain. Every attempt of the chain uses it, those of later waves included. The invocation memoizes the choice by chain key.
+  - Without `--force`, the invocation uses the highest generation of the chain. A chain without one starts at generation `1`. Every generation of a chain has the same inputs, so the highest one is as good as any.
+  - `--force` starts the generation after the highest one. A new generation starts empty, so old and new sessions never mix.
+  - The baseline condition loads no plugin. Its chain thus keeps the one generation `1`, unless `--force` starts another.
+  - A turn chooses the generation of its chain the same way, once for each invocation.
+- The session key is the digest of the chain key and the generation. The home of a session, the grade key, and the judgement key cover it. A reused generation thus reuses its grades and votes.
 - `role` and `triggers` are not part of the key. They change only the reading of the report.
 - No key covers the version of a harness (for `claude()`, the Agent SDK version: the SDK pins Claude Code) or of Ascendo. An upgrade thus reuses the store.
   - Each stored session and each recording holds the version that ran it, and those of the turns that it continues. Each judgement holds the version that cast its votes.
@@ -952,7 +959,7 @@ A later invocation reuses either when its key matches.
 - The raw SDK stream of each turn recording, agent session, and judge vote goes to `.ascendo/local/logs/<harness>/`. Its path there is the path of its entry below `store/<harness>/`: `raw.jsonl` for a recording or an attempt and `<vote>.jsonl` for a judge vote.
   - The SDK decides its fields. They name local paths, local settings, and the usage of the account.
   - Nothing reads the logs back. They record what happened for debugging.
-- An invocation deletes no entry that it does not replace. An entry of an older key stays in the store, where no read finds it until its inputs return, such as after a revert or a switch of branches.
+- An invocation deletes no entry that it does not replace. An entry of an older chain key stays in the store, where no read finds it until its inputs return, such as after a revert or a switch of branches. A generation below the highest one of its chain stays too. No read finds it.
 
 ## Stops
 
@@ -994,8 +1001,8 @@ flowchart TB
     pins["pins/{harness}.json: the reference that asc pin writes, which a team commits"]
     store["store/{harness}: paid evidence that later invocations reuse"]
     plans["plans/{plan-key}.json: the planned runs of a role"]
-    turns["turns/{session-key}: session.jsonl, meta.json, workspace, databases/{server}.db"]
-    sessions["sessions/{session-key}/{attempt}: transcript.jsonl, session.json, trace.json, workspace, databases/{server}.db"]
+    turns["turns/{chain-key}/{generation}: session.jsonl, meta.json, workspace, databases/{server}.db"]
+    sessions["sessions/{chain-key}/{generation}/{attempt}: transcript.jsonl, session.json, trace.json, workspace, databases/{server}.db"]
     grades["grades/{grade-key}/grade.json"]
     judgements["judges/{judgement-key}/judgement.json"]
     local["local: output that is cheap to rebuild"]
@@ -1004,8 +1011,8 @@ flowchart TB
     pages["html/harnesses/{harness}/{startedAt}-{mode}-{id}.html: with @ascendo/reporter-html"]
     assets["html/assets: report-{hash}.js, report-{hash}.css"]
     logs["logs/{harness}"]
-    turnLogs["turns/{session-key}/raw.jsonl"]
-    sessionLogs["sessions/{session-key}/{attempt}: raw.jsonl, judges/{judgement-key}/{vote}.jsonl"]
+    turnLogs["turns/{chain-key}/{generation}/raw.jsonl"]
+    sessionLogs["sessions/{chain-key}/{generation}/{attempt}: raw.jsonl, judges/{judgement-key}/{vote}.jsonl"]
     root --> ignore
     root --> pins
     root --> store

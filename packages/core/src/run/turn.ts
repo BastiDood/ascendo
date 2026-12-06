@@ -2,7 +2,7 @@ import { AscendoError } from '#errors.ts';
 
 import type { Condition } from './condition.ts';
 import { turnKey, type Turn } from './discover/index.ts';
-import { readUnless } from './files.ts';
+import { chooseGeneration } from './generation.ts';
 import {
 	readRecording,
 	replaceRecording,
@@ -11,7 +11,15 @@ import {
 } from './history/index.ts';
 import type { SessionPaths } from './homes.ts';
 import type { Invocation } from './invocation.ts';
-import { launch, ownOverrides, sessionKey, startOf, type Launched, type Start } from './launch.ts';
+import {
+	chainKey,
+	launch,
+	ownOverrides,
+	sessionKey,
+	startOf,
+	type Launched,
+	type Start,
+} from './launch.ts';
 import type { TurnJob } from './plan/index.ts';
 import { statusOf } from './session.ts';
 
@@ -30,10 +38,15 @@ export class TurnRecordingError extends AscendoError {
 	}
 }
 
+/**
+ * The recording in the generation of the chain of the turn, which the turn records when the
+ * generation holds none. `Invocation.recordings` memoizes it, so a turn chooses its generation once.
+ */
 export async function recordTurn(invocation: Invocation, job: TurnJob<Turn>) {
 	const { turn, condition } = job;
+	const { store, force } = invocation;
 	const start = await startOf(invocation, turn.conversation, job.parent);
-	const key = sessionKey(
+	const chain = chainKey(
 		invocation,
 		condition,
 		{ digest: start.digest, plugins: turn.plugins },
@@ -45,12 +58,15 @@ export async function recordTurn(invocation: Invocation, job: TurnJob<Turn>) {
 		},
 	);
 
-	const directory = invocation.store.turnDirectory(key);
+	const generation = {
+		chain,
+		number: chooseGeneration(await store.turnGenerations(chain), force),
+	};
+	const key = sessionKey(generation);
+
+	const directory = store.turnDirectory(generation);
 	const servers = turn.conversation.world.map(({ server: { id } }) => id);
-	const existing = await readUnless(
-		invocation.force,
-		async () => await readRecording(directory, servers),
-	);
+	const existing = await readRecording(directory, servers);
 
 	return (
 		existing ??

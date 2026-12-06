@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 
 import type { JsonValue } from 'type-fest';
@@ -7,7 +7,8 @@ import { z } from 'zod';
 import { logsDirectory, storeDirectory } from '#artifacts.ts';
 import type { Message, SkillRun, Trigger, WorkspaceChange } from '#contract/grade.ts';
 
-import { readJson, writeJson } from './files.ts';
+import { ifExists, readJson, writeJson } from './files.ts';
+import { generationsAmong, type Generation } from './generation.ts';
 import { Score, Verdict, type Judged } from './grade/index.ts';
 import { scrub, type Locations } from './history/index.ts';
 import { SessionDescription, statusOf } from './session.ts';
@@ -136,27 +137,30 @@ export class Store {
 	 * session runs again: its error can come from the harness, the API, or the network, and so say
 	 * nothing about the case. The run replaces its directory, its grades included.
 	 */
-	async readCompletedSession(key: string, attempt: number) {
-		const file = join(this.attemptDirectory(key, attempt), SESSION);
+	async readCompletedSession(generation: Generation, attempt: number) {
+		const file = join(this.attemptDirectory(generation, attempt), SESSION);
 		const stored = await readJson(file, StoredSession);
 		if (typeof stored === 'undefined' || statusOf(stored.session.errors) === 'errored') return;
 		return stored;
 	}
 
 	/** The session of a stored attempt wrote its trace, so a missing trace is a broken entry. */
-	async readTrace(key: string, attempt: number) {
-		const text = await readFile(join(this.attemptDirectory(key, attempt), TRACE), 'utf8');
+	async readTrace(generation: Generation, attempt: number) {
+		const text = await readFile(
+			join(this.attemptDirectory(generation, attempt), TRACE),
+			'utf8',
+		);
 		return StoredTrace.parse(JSON.parse(text));
 	}
 
 	/** The score of one `.ts` grader with `cache`, before its weight and `required` apply. */
-	grade(key: string, attempt: number, grade: string) {
-		const directory = join(this.attemptDirectory(key, attempt), 'grades', grade);
+	grade(generation: Generation, attempt: number, grade: string) {
+		const directory = join(this.attemptDirectory(generation, attempt), 'grades', grade);
 		return { directory, file: GRADE, schema: Score } satisfies Entry<Score>;
 	}
 
-	judgement(key: string, attempt: number, judgement: string) {
-		const directory = join(this.attemptDirectory(key, attempt), 'judges', judgement);
+	judgement(generation: Generation, attempt: number, judgement: string) {
+		const directory = join(this.attemptDirectory(generation, attempt), 'judges', judgement);
 		return {
 			directory,
 			file: JUDGEMENT,
@@ -173,39 +177,62 @@ export class Store {
 		await writeJson(this.#planFile(key), { runs });
 	}
 
-	async readMessages(key: string, attempt: number) {
-		const text = await readFile(join(this.attemptDirectory(key, attempt), TRANSCRIPT), 'utf8');
+	async readMessages(generation: Generation, attempt: number) {
+		const text = await readFile(
+			join(this.attemptDirectory(generation, attempt), TRANSCRIPT),
+			'utf8',
+		);
 		return text
 			.split('\n')
 			.filter(line => line !== '')
 			.map(line => StoredMessage.parse(JSON.parse(line)));
 	}
 
-	async readDatabases(key: string, attempt: number, servers: readonly string[]) {
-		const directory = this.attemptDirectory(key, attempt);
+	async readDatabases(generation: Generation, attempt: number, servers: readonly string[]) {
+		const directory = this.attemptDirectory(generation, attempt);
 		return await Promise.all(
 			servers.map(async id => [id, await readDatabase(directory, id)] as const),
 		);
 	}
 
 	/** What graders and judges read: the final workspace and the normalized transcript. */
-	evidence(key: string, attempt: number) {
-		const directory = this.attemptDirectory(key, attempt);
+	evidence(generation: Generation, attempt: number) {
+		const directory = this.attemptDirectory(generation, attempt);
 		return { transcript: join(directory, TRANSCRIPT), workspace: workspaceOf(directory) };
 	}
 
-	attemptDirectory(key: string, attempt: number) {
-		return join(this.#sessions, key, attempt.toString());
+	attemptDirectory(generation: Generation, attempt: number) {
+		return join(generationDirectory(this.#sessions, generation), attempt.toString());
 	}
 
-	/** Each turn records once for each session key, which covers its condition. */
-	turnDirectory(key: string) {
-		return join(this.#turns, key);
+	/** Each turn records once for each generation of its chain, whose key covers its condition. */
+	turnDirectory(generation: Generation) {
+		return generationDirectory(this.#turns, generation);
+	}
+
+	/** The numbers of the stored generations of a chain of sessions, in no order. */
+	async sessionGenerations(chain: string) {
+		return await generationsIn(join(this.#sessions, chain));
+	}
+
+	/** The numbers of the stored generations of a chain of turn recordings, in no order. */
+	async turnGenerations(chain: string) {
+		return await generationsIn(join(this.#turns, chain));
 	}
 
 	#planFile(key: string) {
 		return join(this.#plans, `${key}.json`);
 	}
+}
+
+function generationDirectory(kind: string, { chain, number }: Generation) {
+	return join(kind, chain, number.toString());
+}
+
+async function generationsIn(directory: string) {
+	const entries = await ifExists(async () => await readdir(directory, { withFileTypes: true }));
+	const directories = (entries ?? []).filter(entry => entry.isDirectory());
+	return generationsAmong(directories.map(({ name }) => name));
 }
 
 export interface FinishedSession extends WorldState {

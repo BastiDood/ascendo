@@ -10,6 +10,7 @@ import { restoreDatabase } from './database.ts';
 import { digestValue } from './digest/index.ts';
 import type { Judge, Case, NamedGrader } from './discover/index.ts';
 import { readJson, readUnless, replaceDirectory, writeJson } from './files.ts';
+import { chooseGeneration, type Generation } from './generation.ts';
 import {
 	castJudge,
 	checkGrader,
@@ -23,7 +24,15 @@ import {
 import { locationsOf, type Spell } from './history/index.ts';
 import { nameOf, sessionPathsOf, type SessionPaths } from './homes.ts';
 import type { Invocation } from './invocation.ts';
-import { launch, ownOverrides, sessionKey, startOf, type Launched, type Start } from './launch.ts';
+import {
+	chainKey,
+	launch,
+	ownOverrides,
+	sessionKey,
+	startOf,
+	type Launched,
+	type Start,
+} from './launch.ts';
 import type { AttemptJob, Chain } from './plan/index.ts';
 import type { FinishedRun } from './report.ts';
 import { scoreRun } from './score/index.ts';
@@ -37,6 +46,8 @@ import { createTranscript } from './transcript.ts';
 interface Graded {
 	readonly invocation: Invocation;
 	readonly job: AttemptJob<Case>;
+	readonly generation: Generation;
+	/** The session key of the generation. */
 	readonly key: string;
 	readonly run: GradedRun;
 	/** The session ran now, so that its directory holds no grade yet. */
@@ -44,13 +55,10 @@ interface Graded {
 }
 
 export async function runAttempt(invocation: Invocation, job: AttemptJob<Case>) {
-	const { start, key } = await openChain(invocation, job);
+	const { start, generation, key } = await openChain(invocation, job);
 
-	const { store, force } = invocation;
-	const cachedSession = await readUnless(
-		force,
-		async () => await store.readCompletedSession(key, job.attempt),
-	);
+	const { store } = invocation;
+	const cachedSession = await store.readCompletedSession(generation, job.attempt);
 	const {
 		session,
 		versions: ran,
@@ -62,7 +70,7 @@ export async function runAttempt(invocation: Invocation, job: AttemptJob<Case>) 
 		async paths =>
 			await invocation.scheduler.run(
 				job.priority,
-				async () => await runAttemptSession(invocation, job, { key, start, paths }),
+				async () => await runAttemptSession(invocation, job, { generation, start, paths }),
 			),
 	));
 
@@ -70,6 +78,7 @@ export async function runAttempt(invocation: Invocation, job: AttemptJob<Case>) 
 	const graded: Graded = {
 		invocation,
 		job,
+		generation,
 		key,
 		run: { case: evalCase.id, condition, attempt },
 		fresh: typeof cachedSession === 'undefined',
@@ -95,11 +104,11 @@ export async function runAttempt(invocation: Invocation, job: AttemptJob<Case>) 
 		changes,
 		session,
 		judgeSessions,
-		directory: toPosix(relative(invocation.root, store.attemptDirectory(key, attempt))),
+		directory: toPosix(relative(invocation.root, store.attemptDirectory(generation, attempt))),
 	} satisfies FinishedRun;
 }
 
-/** The start that the sessions of a chain share, and their session key. */
+/** The start that the sessions of a chain share, their generation, and its session key. */
 export async function openChain(
 	invocation: Invocation,
 	{ case: evalCase, condition, turn }: Chain<Case>,
@@ -107,7 +116,7 @@ export async function openChain(
 	const start = await startOf(invocation, evalCase, turn);
 
 	const { id, prompt, overrides, plugins } = evalCase;
-	const key = sessionKey(
+	const chain = chainKey(
 		invocation,
 		condition,
 		{ digest: start.digest, plugins },
@@ -117,12 +126,19 @@ export async function openChain(
 			overrides: ownOverrides(overrides, invocation.settings.run.harness),
 		},
 	);
-	return { start, key };
+	const generation = await invocation.generations.get(chain);
+	return { start, generation, key: sessionKey(generation) };
 }
 
-/** Where the session of an attempt runs: its session key, its start, and its home. */
+/** The generation that every attempt of a chain uses in this invocation; `Invocation.generations` memoizes it. */
+export async function generationOf({ store, force }: Invocation, chain: string) {
+	const stored = await store.sessionGenerations(chain);
+	return { chain, number: chooseGeneration(stored, force) } satisfies Generation;
+}
+
+/** Where the session of an attempt runs: its generation, its start, and its home. */
 interface AttemptSession {
-	readonly key: string;
+	readonly generation: Generation;
 	readonly start: Start;
 	readonly paths: SessionPaths;
 }
@@ -130,9 +146,9 @@ interface AttemptSession {
 async function runAttemptSession(
 	invocation: Invocation,
 	{ case: evalCase, condition, attempt }: AttemptJob<Case>,
-	{ key, start, paths }: AttemptSession,
+	{ generation, start, paths }: AttemptSession,
 ) {
-	const directory = invocation.store.attemptDirectory(key, attempt);
+	const directory = invocation.store.attemptDirectory(generation, attempt);
 	const raw = invocation.store.rawLogOf(directory);
 	return await replaceDirectory(directory, async staging => {
 		await using launched = await launch(invocation, {
@@ -189,9 +205,9 @@ async function storeSession(
  * grader or one rubric grades with no other one again.
  */
 async function gradeAttempt(graded: Graded, changes: StoredSession['changes']) {
-	const { invocation, job, key } = graded;
+	const { invocation, job, generation, key } = graded;
 	await using evidence = new SharedEvidence(
-		invocation.store.evidence(key, job.attempt),
+		invocation.store.evidence(generation, job.attempt),
 		sessionPathsOf(join(invocation.judges, `${nameOf(key)}-${job.attempt}`), 'run'),
 	);
 
@@ -260,7 +276,7 @@ class SharedContext implements AsyncDisposable {
 }
 
 async function gradeEntry(
-	{ invocation: { store, checkDigests }, job, key }: Graded,
+	{ invocation: { store, checkDigests }, job, generation, key }: Graded,
 	{ id }: NamedGrader,
 ) {
 	const file = join(job.case.directory, '+graders', id);
@@ -269,19 +285,19 @@ async function gradeEntry(
 		grader: id,
 		files: await checkDigests.get(file),
 	});
-	return store.grade(key, job.attempt, gradeKey);
+	return store.grade(generation, job.attempt, gradeKey);
 }
 
 async function openContext(
-	{ invocation: { store, database }, job, key }: Graded,
+	{ invocation: { store, database }, job, generation }: Graded,
 	changes: StoredSession['changes'],
 	disposables: AsyncDisposableStack,
 ) {
 	const [messages, { servers, calls, skills }] = await Promise.all([
-		store.readMessages(key, job.attempt),
-		store.readTrace(key, job.attempt),
+		store.readMessages(generation, job.attempt),
+		store.readTrace(generation, job.attempt),
 	]);
-	const snapshots = await store.readDatabases(key, job.attempt, servers);
+	const snapshots = await store.readDatabases(generation, job.attempt, servers);
 
 	const byId = new Map(job.case.world.map(({ server }) => [server.id, server]));
 	const databases = snapshots.map(([id, snapshot]) => {
@@ -296,7 +312,7 @@ async function openContext(
 		return [id, handle] as const;
 	});
 
-	const { workspace } = store.evidence(key, job.attempt);
+	const { workspace } = store.evidence(generation, job.attempt);
 	return {
 		transcript: createTranscript({ messages, calls, skills }),
 		workspace: { root: workspace, changes },
@@ -305,7 +321,7 @@ async function openContext(
 }
 
 async function judgeAttempt(graded: Graded, judge: Judge, evidence: SharedEvidence) {
-	const { invocation, job, key } = graded;
+	const { invocation, job, generation, key } = graded;
 	const { store, settings } = invocation;
 	const { overrides, votes } = resolveJudge(settings.judge.harness, judge);
 
@@ -318,7 +334,7 @@ async function judgeAttempt(graded: Graded, judge: Judge, evidence: SharedEviden
 		overrides,
 		votes,
 	});
-	const entry = store.judgement(key, job.attempt, judgementKey);
+	const entry = store.judgement(generation, job.attempt, judgementKey);
 
 	const judgement = await readOrFill(graded, entry, async () => {
 		const { scheduler, versions, sandbox, signal } = invocation;

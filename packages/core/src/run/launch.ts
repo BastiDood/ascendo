@@ -12,6 +12,7 @@ import type { Condition } from './condition.ts';
 import { openDatabase, restoreDatabase, type Database } from './database.ts';
 import { digestValue } from './digest/index.ts';
 import type { Overrides, Server, ServerStart, Turn } from './discover/index.ts';
+import type { Generation } from './generation.ts';
 import { readSession, type Recording } from './history/index.ts';
 import type { SessionPaths } from './homes.ts';
 import type { Invocation } from './invocation.ts';
@@ -54,8 +55,11 @@ export async function startOf(
 	} satisfies Start;
 }
 
-/** Everything that changes what a session does, so that a cached session is reused only for the same inputs. */
-export function sessionKey(
+/**
+ * The key of a chain: everything that changes what a session does, so that a cached session is
+ * reused only for the same inputs. The generations of the chain number its stored sessions.
+ */
+export function chainKey(
 	{ settings, servers, plugins: copies }: Invocation,
 	condition: Condition,
 	{ digest, plugins }: KeyedStart,
@@ -69,6 +73,11 @@ export function sessionKey(
 		start: digest,
 		subject,
 	});
+}
+
+/** The grade and judgement keys cover it, so that a reused generation reuses its grades and votes. */
+export function sessionKey({ chain, number }: Generation) {
+	return digestValue({ chain, generation: number });
 }
 
 /** The start of a session and the plugins that its plugin condition loads. */

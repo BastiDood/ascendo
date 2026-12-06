@@ -5,7 +5,7 @@ import { artifactsDirectory } from '#artifacts.ts';
 import { compareCodeUnits } from '#order.ts';
 
 import { listTools } from './agent/index.ts';
-import { openChain, runAttempt } from './attempt.ts';
+import { generationOf, openChain, runAttempt } from './attempt.ts';
 import { CONDITIONS } from './condition.ts';
 import { createTemplate } from './database.ts';
 import { digestValue, digestWithImports, ImportRecorder } from './digest/index.ts';
@@ -263,7 +263,7 @@ async function openLane(
 	const judges = judgeHarness === harness ? sessions : judgeHarness.start(host);
 
 	const homes = join(directory, harness.id);
-	// The memo of the recordings calls back into the invocation that holds it.
+	// The memos of the generations and the recordings call back into the invocation that holds them.
 	const invocation: Invocation = {
 		root,
 		settings: resolveSettings(harness, concurrency),
@@ -283,6 +283,7 @@ async function openLane(
 		starts,
 		graderDigests,
 		checkDigests,
+		generations: new Memo(async chain => await generationOf(invocation, chain)),
 		recordings: new Memo(async job => await recordTurn(invocation, job)),
 	};
 
