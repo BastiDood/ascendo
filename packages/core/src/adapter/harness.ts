@@ -91,7 +91,7 @@ export interface SessionReads {
 	 * full input (JSON or raw), working directory included where the harness records one.
 	 */
 	readonly calls: readonly string[];
-	/** The output of each tool call whose output the harness defines as a listing of the paths that it touched, as text. */
+	/** The output of each tool call that can name the paths that it touched, as text, such as a search or a subagent's report. */
 	readonly outputs: readonly string[];
 	/** The adapter could not account for every tool call of the session, so the session observed every loaded plugin whole. */
 	readonly opaque: boolean;

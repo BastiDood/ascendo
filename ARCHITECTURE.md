@@ -311,10 +311,16 @@ The harness reports what a session read as `AgentOutcome.observed`, a `SessionRe
 - `units`: the units that the harness loaded without a path, as `<plugin>:<anchor>`, such as an invoked skill, an agent, or an expanded command.
 - `whole`: the plugins whose loaded content the adapter could not map to a unit.
 - `calls`: the input of each tool call of every thread, subagents included, as text: the tool name and its full input, with the working directory where the harness records one.
-- `outputs`: the output of each tool call whose output the harness defines as a listing of the paths that it touched, such as `rg -l`, `Get-ChildItem -Recurse`, and Claude's `Grep` and `Glob`.
+- `outputs`: the output of each tool call that can name the paths that it touched, such as `rg -l`, `Get-ChildItem -Recurse`, Claude's `Grep` and `Glob`, and the report of a subagent.
 - `opaque`: the adapter could not account for every tool call of the session.
 
-`Invoked.unit` names the unit that the name of an invoked skill or agent resolves to. `claude()` and `codex()` report every session as `opaque` with empty lists, so every session observes every loaded plugin whole.
+`Invoked.unit` names the unit that the name of an invoked skill or agent resolves to. The Codex harness reports every session as `opaque` with empty lists, so every session observes every loaded plugin whole.
+
+The Claude harness reads the messages of every thread, subagents included. Each tool use is a call, and the text of each tool result is an output. Any tool can print paths, such as a subagent that reports the files that it found. A session that uses a tool whose work can reach the model outside the message stream is `opaque`: `Monitor`, whose output arrives as notifications, `Workflow`, which runs scripted subagents, and `CronCreate`, `ScheduleWakeup`, and `RemoteTrigger`, which start later turns. `Task` is another name of `Agent`. Each `Skill` and `Agent` tool use and each slash command names a skill, an agent, or a command, which resolves in this order:
+
+1. A name that the model of a loaded plugin lists observes that unit. The model lists names that Claude Code does not show, such as the `name` of the front matter of a skill.
+2. A name that only the `init` message of the session lists, outside the namespace of every loaded plugin, belongs to Claude Code or to one of its built-in plugins. It observes nothing. Inside the namespace of a loaded plugin, a name that its model does not list can still load one of its units, such as a name that two of its units share.
+3. Any other name observes every loaded plugin whole. Claude Code resolves a name that it does not find by its suffix, across plugins.
 
 `observeSession` in `packages/core/src/run/observe/` takes the loaded plugins with their models and the reads of a session. It is pure and returns the whole plugins, the observed units, and a pessimization for each plugin that became whole, with its reason and the offending call or line of output:
 

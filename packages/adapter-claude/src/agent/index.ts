@@ -3,10 +3,10 @@ import type { Writable } from 'type-fest';
 
 import { runSession, sessionSettings, type Sandbox, type SessionOptions } from '#session/index.ts';
 
+import { observedOf } from './observed.ts';
 import { readRecording, restoreRecording } from './recording.ts';
 import { ExposedServers } from './servers.ts';
 import { normalizeMessages } from './transcript.ts';
-import { invokedOf } from './triggers.ts';
 
 export async function runAgent(
 	sandbox: Sandbox,
@@ -57,9 +57,8 @@ export async function runAgent(
 
 	const outcome: Writable<AgentOutcome> = {
 		messages: normalizeMessages(prompt, session.messages),
-		invoked: invokedOf(session),
+		...observedOf(session, plugins),
 		session: session.description,
-		observed: { units: [], whole: [], calls: [], outputs: [], opaque: true },
 	};
 	if (typeof session.totals !== 'undefined') outcome.totals = session.totals;
 
