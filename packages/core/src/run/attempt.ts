@@ -6,11 +6,12 @@ import type { GradeContext } from '#contract/grade.ts';
 import { toPosix } from '#posix.ts';
 
 import { skillsOf, triggersOf } from './agent/invoked.ts';
+import type { Condition } from './condition.ts';
 import { restoreDatabase } from './database.ts';
 import { digestValue } from './digest/index.ts';
 import type { Judge, Case, NamedGrader } from './discover/index.ts';
 import { readJson, readUnless, replaceDirectory, writeJson } from './files.ts';
-import { chooseGeneration, type Generation } from './generation.ts';
+import { chooseGeneration, digestObserved, type Generation } from './generation.ts';
 import {
 	castJudge,
 	checkGrader,
@@ -33,9 +34,10 @@ import {
 	type Launched,
 	type Start,
 } from './launch.ts';
+import { observeSession } from './observe/index.ts';
 import type { AttemptJob, Chain } from './plan/index.ts';
 import type { FinishedRun } from './report.ts';
-import { scoreRun } from './score/index.ts';
+import { FIRST_WAVE, scoreRun } from './score/index.ts';
 import { statusOf } from './session.ts';
 import { settleAll, settledValue } from './settle.ts';
 import { isStale, sortVersions, type RunVersions } from './stale.ts';
@@ -55,10 +57,10 @@ interface Graded {
 }
 
 export async function runAttempt(invocation: Invocation, job: AttemptJob<Case>) {
-	const { start, generation, key } = await openChain(invocation, job);
+	const { start, generation, key, sessions } = await openChain(invocation, job);
 
 	const { store } = invocation;
-	const cachedSession = await store.readCompletedSession(generation, job.attempt);
+	const cachedSession = sessions.get(job.attempt);
 	const {
 		session,
 		versions: ran,
@@ -126,14 +128,61 @@ export async function openChain(
 			overrides: ownOverrides(overrides, invocation.settings.run.harness),
 		},
 	);
-	const generation = await invocation.generations.get(chain);
-	return { start, generation, key: sessionKey(generation) };
+	const { generation, sessions } = await invocation.generations.getOrInsertComputed(
+		chain,
+		async () => await generationOf(invocation, chain, condition),
+	);
+	return { start, generation, sessions, key: sessionKey(generation) };
 }
 
-/** The generation that every attempt of a chain uses in this invocation; `Invocation.generations` memoizes it. */
-export async function generationOf({ store, force }: Invocation, chain: string) {
+/**
+ * The generation of a chain of sessions that every attempt of the chain uses in an invocation, with
+ * the stored session of each attempt that completed, which a later run reuses. An errored session runs
+ * again: its error can come from the harness, the API, or the network, and so say nothing about the
+ * case. The run replaces its directory, its grades included.
+ */
+export interface ChainGeneration {
+	readonly generation: Generation;
+	readonly sessions: ReadonlyMap<number, StoredSession>;
+}
+
+/**
+ * The generation that every attempt of a chain uses in this invocation, with its completed sessions.
+ * `--force` marks the generation that it starts before any attempt runs.
+ */
+async function generationOf(
+	{ store, force, digests }: Invocation,
+	chain: string,
+	condition: Condition,
+) {
 	const stored = await store.sessionGenerations(chain);
-	return { chain, number: chooseGeneration(stored, force) } satisfies Generation;
+	const minimum = minimumAttemptsOf(condition);
+	const generation = {
+		chain,
+		number: chooseGeneration(stored, { force, minimum, digests }),
+	} satisfies Generation;
+	if (force) await store.markForcedSessions(generation);
+
+	const sessions = new Map<number, StoredSession>();
+	const chosen = stored.find(({ number }) => number === generation.number);
+	for (const { attempt, session } of chosen?.attempts ?? []) {
+		if (typeof session !== 'undefined') sessions.set(attempt, session);
+	}
+	return { generation, sessions } satisfies ChainGeneration;
+}
+
+/**
+ * A generation of the plugin condition needs the first wave to be reused, so that a reused case
+ * carries at most the reuse bias of the first wave. A baseline session loads no plugin and observes
+ * nothing, so it needs none.
+ */
+function minimumAttemptsOf(condition: Condition) {
+	switch (condition) {
+		case 'baseline':
+			return 0;
+		case 'plugin':
+			return FIRST_WAVE;
+	}
 }
 
 /** Where the session of an attempt runs: its generation, its start, and its home. */
@@ -161,19 +210,25 @@ async function runAttemptSession(
 			paths,
 			plugins: evalCase.plugins,
 		});
-		return await storeSession({ staging, spell: invocation.sandbox.sessions.spell }, launched);
+		return await storeSession(
+			{ staging, spell: invocation.sandbox.sessions.spell, digests: invocation.digests },
+			launched,
+		);
 	});
 }
 
 interface SessionTarget {
 	readonly staging: string;
 	readonly spell: Spell;
+	/** The current digest of each observation, which the stored observations carry. */
+	readonly digests: ReadonlyMap<string, string>;
 }
 
 async function storeSession(
-	{ staging, spell }: SessionTarget,
+	{ staging, spell, digests }: SessionTarget,
 	{ home, cwd, worlds, versions, plugins, agent: { outcome, session, changes, calls } }: Launched,
 ) {
+	const observed = observeSession(plugins, outcome.observed);
 	const stored = {
 		versions,
 		session,
@@ -182,6 +237,8 @@ async function storeSession(
 			plugins.map(({ name }) => name),
 		),
 		changes,
+		observed: digestObserved(observed, digests),
+		pessimized: observed.pessimized,
 	} satisfies StoredSession;
 	await writeSession(staging, {
 		messages: outcome.messages,

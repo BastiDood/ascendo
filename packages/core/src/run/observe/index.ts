@@ -4,7 +4,7 @@ import { isInert } from '#run/plugin/index.ts';
 import { markersOf, mentionsIn, type Markers, type Mention } from './mention.ts';
 import { decodeEscapes, normalizeText } from './normalize.ts';
 
-/** A plugin that a session loaded, with the model of its harness. */
+/** A plugin that a session loaded, with its plugin model for the harness of the session. */
 export interface SessionPlugin {
 	readonly name: string;
 	/** The POSIX path of the plugin root below the copy, `+plugins/`, such as `plugins/tracker`. */

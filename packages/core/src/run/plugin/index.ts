@@ -1,14 +1,15 @@
 import { readFile, stat } from 'node:fs/promises';
-import { basename, dirname, join, relative, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 
 import { z } from 'zod';
 
-import type { PluginFiles } from '#adapter/harness.ts';
+import type { PluginModel } from '#adapter/harness.ts';
 import { AscendoError } from '#errors.ts';
 import { compareCodeUnits } from '#order.ts';
 import { toPosix } from '#posix.ts';
 import { ifExists } from '#run/files.ts';
 
+import type { PluginCopy } from './copy/index.ts';
 import {
 	AgentManifest,
 	AgentMcpFile,
@@ -20,14 +21,36 @@ import {
 import type { LoadedPlugin, LoadedSource } from './layout.ts';
 import { listPluginFiles, type Project } from './list/index.ts';
 import { directoryOfEntry, Marketplace, PluginSourceError, type Listing } from './marketplace.ts';
+import { pluginDigests, type PluginDigests } from './model.ts';
 
 export { copyPlugins, type PluginCopy } from './copy/index.ts';
 export { AgentSchema, UnsupportedMcpError } from './declarations.ts';
 export { layOutPlugin, type LoadedPlugin } from './layout.ts';
 export { PluginSourceError } from './marketplace.ts';
-export { checkModel, isInert, splitFrontMatter } from './model.ts';
+export {
+	checkModel,
+	isInert,
+	splitFrontMatter,
+	surfaceDigests,
+	type PluginDigests,
+} from './model.ts';
 
 const MARKETPLACE_FILE = '.claude-plugin/marketplace.json';
+
+/** A copy of a plugin with its plugin model for one harness, and its digests under that plugin model. */
+export interface ModeledCopy extends PluginCopy {
+	readonly model: PluginModel;
+	readonly digests: PluginDigests;
+}
+
+/** Hashes the snapshot of the copy once, so that no key hashes the files again. */
+export function modelCopy(copy: PluginCopy, model: PluginModel) {
+	return {
+		...copy,
+		model,
+		digests: pluginDigests({ ...copy.contents, model }),
+	} satisfies ModeledCopy;
+}
 
 /** A plugin with a marketplace entry, a Claude manifest, a Codex manifest, an Agent Plugins manifest, or several of them. */
 export interface Plugin extends LoadedPlugin {
@@ -140,23 +163,6 @@ async function loadPlugin(root: string, project: Project, listing?: Listing) {
 		servers: [...new Set(servers.flat())].sort(compareCodeUnits),
 	} satisfies Plugin;
 	return typeof listing === 'undefined' ? plugin : ({ ...plugin, listing } satisfies Plugin);
-}
-
-/** The listed files of a plugin with their bytes, sorted by path, as the model of a harness takes them. */
-export async function readPluginFiles({ name, root, files, listing }: LoadedPlugin) {
-	const contents = await Promise.all(
-		files
-			.toSorted(compareCodeUnits)
-			.map(async file => [file, await readFile(join(root, file))] as const),
-	);
-	const plugin = {
-		name,
-		directory: basename(root),
-		files: new Map(contents),
-	} satisfies PluginFiles;
-	return typeof listing === 'undefined'
-		? plugin
-		: ({ ...plugin, entry: listing.entry } satisfies PluginFiles);
 }
 
 interface ManifestFile {

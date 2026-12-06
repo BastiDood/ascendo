@@ -4,7 +4,7 @@ import { PluginSourceError } from '#run/plugin/index.ts';
 
 import {
 	checkFakes,
-	checkModels,
+	modelsOf,
 	MissingFakeServerError,
 	pluginSetOf,
 	UnknownPluginError,
@@ -52,7 +52,7 @@ describe(checkFakes, () => {
 	});
 });
 
-describe(checkModels, () => {
+describe(modelsOf, () => {
 	const FILES = { name: 'probe', directory: 'probe', files: new Map<string, Uint8Array>() };
 	const SURFACE = { units: [], executes: false, roots: [] };
 
@@ -69,10 +69,10 @@ describe(checkModels, () => {
 		const accepting = { id: 'codex', model: () => SURFACE };
 
 		expect(() => {
-			checkModels([accepting], [FILES]);
+			modelsOf([accepting], [FILES]);
 		}).not.toThrow();
 		expect(() => {
-			checkModels([accepting, rejecting], [FILES]);
+			modelsOf([accepting, rejecting], [FILES]);
 		}).toThrow(
 			expect.objectContaining({
 				name: 'PluginRejectedError',

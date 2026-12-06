@@ -1,16 +1,17 @@
 import { basename, join } from 'node:path';
 
-import type { Harness } from '#adapter/harness.ts';
+import type { Harness, PluginModel } from '#adapter/harness.ts';
 import { artifactsDirectory } from '#artifacts.ts';
 import { compareCodeUnits } from '#order.ts';
 
 import { listTools } from './agent/index.ts';
-import { generationOf, openChain, runAttempt } from './attempt.ts';
+import { openChain, runAttempt, type ChainGeneration } from './attempt.ts';
 import { CONDITIONS } from './condition.ts';
 import { createTemplate } from './database.ts';
 import { digestValue, digestWithImports, ImportRecorder } from './digest/index.ts';
-import { discoverSuite, type Case } from './discover/index.ts';
+import { discoverSuite, type Case, type DiscoveredPlugin } from './discover/index.ts';
 import { readUnless } from './files.ts';
+import { observationDigests } from './generation.ts';
 import { digestGrader } from './grade/index.ts';
 import { Homes } from './homes.ts';
 import type { Invocation } from './invocation.ts';
@@ -32,7 +33,7 @@ import {
 	type Attempts,
 	type Chain,
 } from './plan/index.ts';
-import { copyPlugins, loadPlugins, type Plugin } from './plugin/index.ts';
+import { copyPlugins, loadPlugins, modelCopy, type PluginCopy } from './plugin/index.ts';
 import { createReportId } from './report-id.ts';
 import {
 	buildReport,
@@ -47,7 +48,6 @@ import { Scheduler } from './schedule.ts';
 import { FIRST_WAVE, plannedRuns, reasonOf, sizedCasesOf, type SizedCase } from './score/index.ts';
 import { selectCases } from './select.ts';
 import { harnessesOf, judgeOf, resolveSettings } from './settings.ts';
-import { settledValue } from './settle.ts';
 import { copyStarts } from './starts.ts';
 import { RateLimitedError, stopOf, type RateLimit } from './stop.ts';
 import { Store } from './store.ts';
@@ -96,7 +96,6 @@ interface SharedRun extends Pick<
 	Invocation,
 	| 'root'
 	| 'force'
-	| 'plugins'
 	| 'servers'
 	| 'database'
 	| 'templates'
@@ -106,6 +105,10 @@ interface SharedRun extends Pick<
 	| 'checkDigests'
 > {
 	readonly mode: Mode;
+	/** The copy of every plugin of the plugin source, by name. */
+	readonly plugins: ReadonlyMap<string, PluginCopy>;
+	/** The plugin model of every plugin for every harness, by harness ID and then by plugin name. */
+	readonly models: ReadonlyMap<string, ReadonlyMap<string, PluginModel>>;
 	readonly env: RunOptions['env'];
 	readonly signal: AbortSignal;
 	/** A failure in user code or in Ascendo stops every harness; a rate limit stops only its own. */
@@ -146,18 +149,20 @@ export async function runSuite({
 		root,
 		reserved: [suite, artifactsDirectory(root)],
 	});
-	const { config, cases: discovered, modules } = await discoverWithImports(suite, loaded.plugins);
-	const cases = selectCases(discovered, globs);
-
 	await using temporary = await TemporaryDirectory.create('ascendo-');
 	const { path: directory } = temporary;
-	// No harness ID has a plus sign, so that no directory of a harness has one of these names.
-	const [copying, starting] = await Promise.allSettled([
-		copyPlugins(loaded, join(directory, '+plugins')),
-		copyStarts(modules, cases, join(directory, '+workspaces')),
-	]);
-	const plugins = settledValue(copying);
-	const starts = settledValue(starting);
+	// No harness ID has a plus sign, so that no directory of a harness has one of these names. The
+	// models and the digests read the copy, so that an edit of the source during the invocation
+	// changes neither.
+	const plugins = await copyPlugins(loaded, join(directory, '+plugins'));
+	const {
+		config,
+		cases: discovered,
+		models,
+		modules,
+	} = await discoverWithImports(suite, plugins);
+	const cases = selectCases(discovered, globs);
+	const starts = await copyStarts(modules, cases, join(directory, '+workspaces'));
 
 	const sourcesByName = new Map(loaded.plugins.map(plugin => [plugin.name, plugin]));
 	const shared: SharedRun = {
@@ -176,6 +181,7 @@ export async function runSuite({
 		maxRuns: maxRunsOf(mode, config.maxRuns),
 		scheduler: new Scheduler(config.concurrency),
 		plugins: new Map(plugins.map(plugin => [plugin.name, plugin])),
+		models,
 		servers: await digestWithImports(modules, suite, ['+servers']),
 		database: config.database,
 		templates: new Memo(async server => await createTemplate(server, config.database)),
@@ -234,7 +240,8 @@ async function startHarness(
 		directory,
 		concurrency,
 		scheduler,
-		plugins,
+		plugins: copies,
+		models,
 		servers,
 		database,
 		templates,
@@ -262,12 +269,14 @@ async function startHarness(
 	const sessions = harness.start(host);
 	const judges = judgeHarness === harness ? sessions : judgeHarness.start(host);
 
+	const plugins = modeledCopies(copies, models, harness.id);
 	const homes = join(directory, harness.id);
 	// The memos of the generations and the recordings call back into the invocation that holds them.
 	const invocation: Invocation = {
 		root,
 		settings: resolveSettings(harness, concurrency),
 		plugins,
+		digests: observationDigests(plugins.values()),
 		servers,
 		force,
 		sandbox: { sessions, judges, ledger: new Ledger() },
@@ -283,7 +292,7 @@ async function startHarness(
 		starts,
 		graderDigests,
 		checkDigests,
-		generations: new Memo(async chain => await generationOf(invocation, chain)),
+		generations: new Map<string, Promise<ChainGeneration>>(),
 		recordings: new Memo(async job => await recordTurn(invocation, job)),
 	};
 
@@ -298,6 +307,20 @@ async function startHarness(
 }
 
 type StartedHarness = Awaited<ReturnType<typeof startHarness>>;
+
+/** Every copy with its plugin model for the harness, which discovery checked for every harness of the suite. */
+function modeledCopies(copies: SharedRun['plugins'], models: SharedRun['models'], harness: string) {
+	const own = models.get(harness);
+	return new Map(
+		copies.entries().map(([name, copy]) => {
+			const model = own?.get(name);
+			if (typeof model !== 'undefined') return [name, modelCopy(copy, model)] as const;
+			throw new TypeError(
+				`Discovery gave plugin ${name} no plugin model for the harness ${harness}.`,
+			);
+		}),
+	);
+}
 
 /** What a harness reports while its waves run. */
 interface HarnessProgress {
@@ -456,7 +479,7 @@ async function pinContextOf(
 
 	const inputs = {
 		plugins: Object.fromEntries(
-			[...invocation.plugins.values()].map(({ name, digest }) => [name, digest]),
+			invocation.plugins.values().map(({ name, digests }) => [name, digests.full]),
 		),
 		run,
 		definitions: Object.fromEntries(definitions),
@@ -465,7 +488,7 @@ async function pinContextOf(
 }
 
 /** Discovery loads every module of the suite, so that the recorder sees each of their imports. */
-async function discoverWithImports(suite: string, plugins: readonly Plugin[]) {
+async function discoverWithImports(suite: string, plugins: readonly DiscoveredPlugin[]) {
 	using recorder = new ImportRecorder(suite);
 	const discovered = await discoverSuite(suite, plugins);
 

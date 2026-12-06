@@ -2,11 +2,11 @@ import { isUtf8 } from 'node:buffer';
 
 import type { JsonObject } from 'type-fest';
 
-import type { Part, PluginFiles, PluginModel, Root, Unit } from '#adapter/harness.ts';
+import type { Part, PluginFiles, PluginModel, Root, Unit, UnitId } from '#adapter/harness.ts';
 import { compareCodeUnits } from '#order.ts';
 import { digestEntries, digestValue, hashFile } from '#run/digest/index.ts';
 
-/** A plugin with the model of one harness. */
+/** A plugin with its plugin model for one harness. */
 export interface ModeledPlugin extends PluginFiles {
 	readonly model: PluginModel;
 }
@@ -24,7 +24,7 @@ const BOM = '\uFEFF';
 const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 const encoder = new TextEncoder();
 
-/** The model of a harness for a plugin breaks the rules of the contract, which is a bug of the adapter. */
+/** The plugin model that a harness gives a plugin breaks the rules of the contract, which is a bug of the adapter. */
 export function checkModel(harness: string, { name, files }: PluginFiles, { units }: PluginModel) {
 	const anchors = new Set<string>();
 
@@ -69,7 +69,9 @@ export function checkModel(harness: string, { name, files }: PluginFiles, { unit
 	}
 
 	function fail(problem: string) {
-		return new Error(`The model of the harness ${harness} for plugin ${name} ${problem}`);
+		return new Error(
+			`The plugin model of the harness ${harness} for plugin ${name} ${problem}`,
+		);
 	}
 }
 
@@ -86,16 +88,49 @@ function overlaps(a: PartKind, b: PartKind) {
 	return a === b || a === 'file' || b === 'file';
 }
 
+/** The digests of a plugin under its plugin model for one harness, which the keys and the stored observations cover. */
+export interface PluginDigests {
+	/** The files and the entry, as the copy has them. */
+	readonly full: string;
+	/** The surface of the plugin alone, before execution spreads over its set. */
+	readonly surface: string;
+	readonly model: string;
+	/** The digest of each unit by its ID, `<plugin>:<anchor>`. */
+	readonly units: ReadonlyMap<UnitId, string>;
+}
+
+/** Every digest of a plugin, computed once, so that no key hashes the files again. */
+export function pluginDigests(plugin: ModeledPlugin) {
+	const { name, model } = plugin;
+	return {
+		full: fullDigest(plugin),
+		surface: surfaceDigest(plugin),
+		model: modelDigest(model),
+		units: new Map(
+			model.units
+				.values()
+				.map(unit => [`${name}:${unit.anchor}` as const, unitDigest(plugin, unit)]),
+		),
+	} satisfies PluginDigests;
+}
+
+/** A plugin of a set with its digests. */
+interface DigestedPlugin {
+	readonly model: Pick<PluginModel, 'executes'>;
+	readonly digests: PluginDigests;
+}
+
 /**
- * The surface digest of each plugin of a set, by name. A process of a plugin can read the files of
- * every plugin of the session, so when any plugin of the set runs code, every plugin of the set has
- * its full digest as its surface digest.
+ * The surface digest and the model digest of each plugin of a set, in set order. A process of a
+ * plugin can read the files of every plugin of the session, so when any plugin of the set runs code,
+ * every plugin of the set has its full digest as its surface digest.
  */
-export function surfaceDigests(set: readonly ModeledPlugin[]) {
+export function surfaceDigests(set: readonly DigestedPlugin[]) {
 	const executes = set.some(({ model }) => model.executes);
-	return new Map(
-		set.map(plugin => [plugin.name, executes ? fullDigest(plugin) : surfaceDigest(plugin)]),
-	);
+	return set.values().map(({ digests }) => ({
+		surface: executes ? digests.full : digests.surface,
+		model: digests.model,
+	}));
 }
 
 /**
@@ -127,8 +162,8 @@ function surfaceKinds(claimed: ReadonlySet<PartKind>) {
 }
 
 /**
- * The digest of the files and the entry, as the copy has them. The session keys cover it; it is the
- * surface digest of a plugin whose set runs code.
+ * The digest of the files and the entry, as the copy has them: the surface digest of a plugin whose
+ * set runs code, and the digest of a plugin that a session observed whole.
  */
 export function fullDigest({ files, entry }: PluginFiles) {
 	const entries = Array.from(files, ([path, content]) => ({ path, hash: hashFile(content) }));
@@ -136,7 +171,7 @@ export function fullDigest({ files, entry }: PluginFiles) {
 }
 
 /** The digest of the files of a plugin, together with the entry that lists it. */
-export function withEntry(files: string, entry: JsonObject | undefined) {
+function withEntry(files: string, entry: JsonObject | undefined) {
 	return typeof entry === 'undefined' ? files : digestValue({ files, entry });
 }
 

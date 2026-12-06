@@ -56,25 +56,26 @@ Only plain data crosses a package boundary: a tool server is its tool definition
 
 ## Terms
 
-| Term         | Meaning                                                                                                                                                                                    |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Server       | A fake MCP server: an optional schema and one tool module per tool.                                                                                                                        |
-| Tool         | One tool of a server: input schema, optional output schema, description, MCP metadata, and handler.                                                                                        |
-| Case         | One evaluation: a prompt, a role, a world, a workspace, and graders.                                                                                                                       |
-| Role         | `target` is a case that the plugin should make pass. `canary` is a case that passes without it.                                                                                            |
-| World        | The start state of the server databases: rows and faults.                                                                                                                                  |
-| Workspace    | The files in the working directory of the agent at the start of a run.                                                                                                                     |
-| Conversation | A tree of turns. A case can continue a turn instead of starting from a world.                                                                                                              |
-| Turn         | One user message of a conversation. It is recorded once and resumed by every case that continues it.                                                                                       |
-| Grader       | One check on a finished run. It returns a score from 0 to 1.                                                                                                                               |
-| Judge        | A grader that a model runs from a Markdown rubric.                                                                                                                                         |
-| Condition    | `baseline` runs without the plugins under test. `plugin` runs with them.                                                                                                                   |
-| Run          | One execution of one case in one condition. The mode sets the conditions and the runs of each case.                                                                                        |
-| Pooled       | The runs of one condition across the cases of a role, taken as one sample without regard to their case.                                                                                    |
-| Mode         | Both modes run both conditions in waves. `full` runs two waves: a first wave of 3 runs sizes the second, so that each role has a verdict of enough power. `lite` runs only the first wave. |
-| Trigger      | A skill or an agent of the plugin that fired during a run.                                                                                                                                 |
-| Group        | A directory of cases and other groups. It only names them.                                                                                                                                 |
-| Suite        | All cases and conversations of one directory.                                                                                                                                              |
+| Term         | Meaning                                                                                                                                                                                                                                             |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Server       | A fake MCP server: an optional schema and one tool module per tool.                                                                                                                                                                                 |
+| Tool         | One tool of a server: input schema, optional output schema, description, MCP metadata, and handler.                                                                                                                                                 |
+| Case         | One evaluation: a prompt, a role, a world, a workspace, and graders.                                                                                                                                                                                |
+| Role         | `target` is a case that the plugin should make pass. `canary` is a case that passes without it.                                                                                                                                                     |
+| World        | The start state of the server databases: rows and faults.                                                                                                                                                                                           |
+| Workspace    | The files in the working directory of the agent at the start of a run.                                                                                                                                                                              |
+| Conversation | A tree of turns. A case can continue a turn instead of starting from a world.                                                                                                                                                                       |
+| Turn         | One user message of a conversation. It is recorded once and resumed by every case that continues it.                                                                                                                                                |
+| Grader       | One check on a finished run. It returns a score from 0 to 1.                                                                                                                                                                                        |
+| Judge        | A grader that a model runs from a Markdown rubric.                                                                                                                                                                                                  |
+| Condition    | `baseline` runs without the plugins under test. `plugin` runs with them.                                                                                                                                                                            |
+| Run          | One execution of one case in one condition. The mode sets the conditions and the runs of each case.                                                                                                                                                 |
+| Pooled       | The runs of one condition across the cases of a role, taken as one sample without regard to their case.                                                                                                                                             |
+| Mode         | Both modes run both conditions in waves. `full` runs two waves: a first wave of 3 runs sizes the second, so that each role has a verdict of enough power. `lite` runs only the first wave.                                                          |
+| Trigger      | A skill or an agent of the plugin that fired during a run.                                                                                                                                                                                          |
+| Plugin model | How the sessions of one harness consume a plugin: its units, its surface, whether it runs code, and its roots. Each harness derives it from the files of the plugin (see [Plugin Models](#plugin-models)). It is not the model that runs the agent. |
+| Group        | A directory of cases and other groups. It only names them.                                                                                                                                                                                          |
+| Suite        | All cases and conversations of one directory.                                                                                                                                                                                                       |
 
 ## File System Conventions
 
@@ -226,7 +227,7 @@ The list differs from that of Git in these ways:
 
 A manifest that a rule ignores is a `PluginSourceError`. An ignored MCP file is no part of the plugin, so it declares no server. A manifest that names one is an `InvalidPluginFileError`.
 
-Core copies the plugin source once for the invocation, before any session, to `+plugins/` in the directory of the invocation. The copy has the structure of the source: `.claude-plugin/marketplace.json` as it is, and the listed files of each plugin at the path of its entry. One plugin without a marketplace is at `+plugins/<directory>/`. Every session of every harness loads that copy. The session key covers the digest of the copied files of each plugin and its marketplace entry. An edit of a plugin during an invocation thus changes neither.
+Core copies the plugin source once for the invocation, before any session, to `+plugins/` in the directory of the invocation. The copy has the structure of the source: `.claude-plugin/marketplace.json` as it is, and the listed files of each plugin at the path of its entry. One plugin without a marketplace is at `+plugins/<directory>/`. Every session of every harness loads that copy. Core then reads the bytes of each plugin from the copy, once. The plugin models and every digest of the keys come from that one snapshot. An edit of a plugin during an invocation thus changes no model, no key, and no session.
 
 - Sources can overlap, such as `./` and `./plugins/a`. Each file is copied once. It counts for every plugin that contains it.
 
@@ -279,7 +280,7 @@ Each harness decides how its sessions consume a plugin. Core never interprets th
 - `roots` are the places besides the copy where a session reaches the plugin root: the installs of the harness and the tokens of its environment.
 - A Markdown file (`.md`) is inert. Any other file can be a script or data that a script reads. Its bytes therefore do not decide what enters the context.
 
-Discovery calls the model of every harness of the suite for every plugin before any session. A model that throws `PluginSourceError` rejects the plugin for its harness. Discovery throws a `PluginRejectedError` with the harness, the plugin, and the rejection as its `cause`. A suite without that harness never sees the rejection.
+Discovery calls the model of every harness of the suite for every plugin before any session. It passes the bytes that core read from the copy (see [Plugins](#plugins)) and returns the plugin models that it checked. The keys and the observations of each harness use them. A model that throws `PluginSourceError` rejects the plugin for its harness. Discovery throws a `PluginRejectedError` with the harness, the plugin, and the rejection as its `cause`. A suite without that harness never sees the rejection.
 
 Discovery also checks each model. Every anchor and every member is a listed file. No part belongs to two units. No two units share an anchor or a name. Every unit that a unit includes is a unit of the plugin. Only a Markdown file is split into front matter and body. A violation is a bug of the adapter.
 
@@ -323,6 +324,8 @@ The harness reports what a session read as `AgentOutcome.observed`, a `SessionRe
 4. Each line of each output is matched the same way, against the roots with a path only. A token of the environment appears only in a command. A printed path ends at its line, so a `..` on one line cannot continue a marker on an earlier one. A call stays one text, because a `..` after a `cd` into a root climbs from that root.
 
 A unit or a plugin of `SessionReads` that the session did not load is a bug of the adapter, and `observeSession` throws.
+
+Core stores what each attempt and each recording observed with the digests of that time (see [Cache](#cache)). The call that made a plugin whole is stored with the attempt like its transcript: core redacts the credential in what the harness reports, and the store replaces the locations of the session by placeholders.
 
 **Roots.** Each plugin has the root of its copy, the marker `+plugins/` with the path of its entry, such as `tracker/`, and the roots of its model. A marker is the text that every plugin of the place shares, such as `plugins/cache/ascendo/` or `${CLAUDE_PLUGIN_ROOT}`. A root matches every spelling that ends with it: an absolute path, `~/…`, `$HOME/…`, and a relative path such as `../../../+plugins/tracker/`.
 
@@ -491,13 +494,15 @@ A turn is recorded once for each generation of its chain and resumed by every ca
     - On Linux and macOS every form is the native path.
   - `codex()` writes the native path, its forward-slash form in PowerShell commands, and a `file:` URL.
     - A session that continues a turn writes the rollout under a new thread ID. It then resumes that thread. The recording thus stays the same for every session that continues it.
-- `meta.json`: `versions` (the harness versions that recorded the turn and the turns that it continues), the recording time (`recordedAt`), and `carried`: the cost and the tokens that the recording session reported. A session that resumes or forks a transcript reports its totals again. Each session that continues the turn therefore subtracts `carried` and counts only its own spend.
+- `meta.json`: `versions` (the harness versions that recorded the turn and the turns that it continues), the recording time (`recordedAt`), and `carried`: the cost and the tokens that the recording session reported. A session that resumes or forks a transcript reports its totals again. Each session that continues the turn therefore subtracts `carried` and counts only its own spend. It also holds what the recording session observed of its plugins, as an attempt does (see [Cache](#cache)).
 - `workspace/`: the files after the turn.
 - `databases/<server>.db`: each serialized database after the turn.
 
 The raw SDK stream of the recording session goes to `.ascendo/local/logs/<harness>/turns/<chain-key>/<generation>/raw.jsonl`. It is for debugging.
 
-`asc run` records a turn when the generation that it chooses holds no recording (see [Cache](#cache)). The chain key of a turn covers:
+`asc run` records a turn when the generation that it chooses holds no recording (see [Cache](#cache)). A generation of a turn is valid when its recording exists and every unit that the recording observed has the same digest now. No minimum of attempts applies. A recording is a fixed start, like the workspace of a case, and no tally counts it. A turn thus records once, and records again only when its own observations no longer hold.
+
+What a case that continues a turn measures is therefore conditional on its recorded start: how the plugin does after this recorded turn, not over every way that the turn could go. A new recording changes the start digest of every case that continues it, which starts a new chain for each. The chain key of a turn covers:
 
 - the IDs of the conversation and the turn
 - its prompt
@@ -515,7 +520,7 @@ A child turn records itself the same way. It is a fork of its parent.
 
 Git keeps no empty directory. A recording without `workspace/` therefore starts from an empty workspace.
 
-A recording is stale when it misses the database of a server or when an older layout wrote its `meta.json`. A stale recording is recorded again into its generation.
+A recording is stale when it misses the database of a server. A stale recording is recorded again into its generation. A recording whose metadata is unreadable leaves its generation invalid, so that the turn records into a new generation.
 
 The counters of the faults restart in each session.
 
@@ -972,23 +977,32 @@ The harness owns the isolation of its sessions. `claude()` isolates them as foll
 
 Ascendo resumes by default. A turn recording is stored in `.ascendo/store/<harness>/turns/<chain-key>/<generation>/` (see [Conversations](#conversations)). A finished attempt is stored in `.ascendo/store/<harness>/sessions/<chain-key>/<generation>/<attempt>/`.
 
-A later invocation reuses either when its chain key matches.
+A later invocation reuses either when its chain key matches and the observations of its generation still hold.
 
 - The chain key covers what changes the session:
   - the condition
-  - in the plugin condition, the digest of each plugin of the set (each file that no rule ignores, see [Plugins](#plugins))
+  - in the plugin condition, the surface digest and the model digest of each plugin of the set (see [Plugin Models](#plugin-models))
   - the harness ID and the settings of the harness
   - `+servers/`
   - the case ID
   - the prompt
   - the overrides for the harness
   - the start: `+world.ts` and `+workspace/` of the case, or the recording of the turn that the case continues
-- A generation is a number below its chain: `1`, `2`, and so on. Its number says nothing about the inputs of its sessions. The directory of a chain lists its generations, so the store needs no index.
-  - An invocation chooses one generation for each chain. Every attempt of the chain uses it, those of later waves included. The invocation memoizes the choice by chain key.
-  - Without `--force`, the invocation uses the highest generation of the chain. A chain without one starts at generation `1`. Every generation of a chain has the same inputs, so the highest one is as good as any.
-  - `--force` starts the generation after the highest one. A new generation starts empty, so old and new sessions never mix.
-  - The baseline condition loads no plugin. Its chain thus keeps the one generation `1`, unless `--force` starts another.
-  - A turn chooses the generation of its chain the same way, once for each invocation.
+- The chain key leaves out the units of the plugins. The generations of the chain check them by what their sessions observed (see [Observation](#observation)).
+  - The model digest covers the shape of the plugin model: how it splits the plugin into units, which parts run code, and its roots. An adapter that classifies the same files differently thus starts new chains. No observation of the old shape is reused.
+- Each stored attempt records what its session observed: the plugins that it observed whole, and the digest of each unit that it observed, at the time of the run. A plugin that it observed whole counts as one unit with its full digest. The attempt also records each reason that made a plugin whole, with the call or the line of output that caused it.
+- A generation is a number below its chain: `1`, `2`, and so on. Its number says nothing about the state of the plugins. The directory of a chain lists its generations, so the store needs no index.
+- `--force` starts the generation after the highest one. Before its first session runs, it marks that generation as forced in the directory of the chain. The highest forced generation is the **floor** of the chain. A forced generation counts even before it holds an attempt.
+- An invocation chooses one generation for each chain. It memoizes the choice by chain key. Every attempt of the chain uses it, those of later waves included:
+  1. It reads the record of every stored attempt of every generation at or above the floor, once. Older generations are no candidates, so no later run undoes `--force`. Errored attempts count too. An errored attempt runs again, but it ran, and it may have read a unit before it failed. Leaving it out would hide that runs reach the unit.
+  2. A generation is **valid** when every unit that any of its attempts observed has the same digest now. An attempt whose record is unreadable leaves its generation invalid.
+  3. In the plugin condition, a valid generation also needs at least 3 completed attempts, the first wave (see below). Errored attempts do not count toward it.
+  4. The valid generation with the most completed attempts wins. A tie goes to the lower number.
+  5. Without a valid generation, the chain starts the generation after the highest one. A new generation starts empty, so sessions of two plugin states never mix.
+- A joining attempt of a later wave observes the current digests. They equal those of the generation, because the generation is valid.
+- The baseline condition loads no plugin. Its sessions observe nothing, and its generations need no minimum. Its chain thus keeps the one generation `1`, unless `--force` starts another.
+- A turn chooses the generation of its chain the same way, once for each invocation (see [Conversations](#conversations)).
+
 - The session key is the digest of the chain key and the generation. The home of a session, the grade key, and the judgement key cover it. A reused generation thus reuses its grades and votes.
 - `role` and `triggers` are not part of the key. They change only the reading of the report.
 - No key covers the version of a harness (for `claude()`, the Agent SDK version: the SDK pins Claude Code) or of Ascendo. An upgrade thus reuses the store.
@@ -1021,7 +1035,21 @@ A later invocation reuses either when its chain key matches.
 - The raw SDK stream of each turn recording, agent session, and judge vote goes to `.ascendo/local/logs/<harness>/`. Its path there is the path of its entry below `store/<harness>/`: `raw.jsonl` for a recording or an attempt and `<vote>.jsonl` for a judge vote.
   - The SDK decides its fields. They name local paths, local settings, and the usage of the account.
   - Nothing reads the logs back. They record what happened for debugging.
-- An invocation deletes no entry that it does not replace. An entry of an older chain key stays in the store, where no read finds it until its inputs return, such as after a revert or a switch of branches. A generation below the highest one of its chain stays too. No read finds it.
+- An invocation deletes no entry that it does not replace. An entry of an older chain key stays in the store, where no read finds it until its inputs return, such as after a revert or a switch of branches. Every generation of a chain stays too. The lookup finds an old one at or above the floor again when its observations hold, such as after a revert.
+
+**Whole-case invalidation.** When one attempt of a case observed a changed unit, every attempt of the case runs again in a new generation. Rerunning only the affected attempts would bias the case toward the old plugin. Whether a run reads a file is decided before it sees the file. A fresh rerun of an affected attempt may therefore skip the file, and the edited path ends up under-represented.
+
+**The first wave as a minimum.** Reuse still depends on the samples that it reuses. Take a case whose runs reach a unit with probability $p$, and an edit of that unit. With $N$ stored attempts, none of them read the unit with probability $(1 - p)^N$. The case is then reused, and its samples hold no run of the edited branch. Over chance, its pass rate is off by
+
+$$\text{bias} = (1 - p)^N \cdot p \cdot (q_{\text{skip}} - q_{\text{new}})$$
+
+where $q_{\text{skip}}$ is the pass rate of the runs that skip the unit and $q_{\text{new}}$ that of the runs that read the edited unit. Its worst case over $p$ is $\frac{1}{N+1} \left(\frac{N}{N+1}\right)^N |q_{\text{skip}} - q_{\text{new}}|$:
+
+| N attempts | 1    | 2    | 3     | 4    | 5    | 7    | 10   |
+| ---------- | ---- | ---- | ----- | ---- | ---- | ---- | ---- |
+| max bias   | 0.25 | 0.15 | 0.105 | 0.08 | 0.07 | 0.05 | 0.04 |
+
+A generation of the plugin condition is therefore reused only with the 3 completed attempts of the first wave. Its worst case of 0.105 is just above $\delta = 0.1$ of the pin. It assumes the least favourable $p$ and an edit that turns the branch from always passing to always failing. In that worst case, a true drop of about 0.2 can still read `SUSTAINED`.
 
 ## Stops
 
@@ -1211,8 +1239,8 @@ The plugin source and the plugin sets have their own errors:
 
 - `PluginManifestError`: a plugin without a marketplace entry has neither `.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`, nor `plugin.json` with an Agent Plugins `$schema`.
 - `InvalidPluginFileError`: a manifest, a marketplace, or an MCP file is not valid JSON or does not match its format. The error also covers a manifest that gives the plugin another name than its other manifests or its entry, and a configuration file that a manifest names and that is no listed file of the plugin.
-- `PluginSourceError`: a marketplace entry has a remote source, a path that no harness loads, a path outside the marketplace, or a path that does not exist. The error also covers a marketplace that lists a name twice, a plugin whose manifest `.gitignore` or `.ascignore` ignores, and the reason why the model of a harness rejects a plugin. A subclass carries the fields of its reason. `PluginDirectoryError` of `claude()` gives the directory of a plugin that Claude Code would name by that directory.
-- `PluginRejectedError`: the model of a harness rejects a plugin. It names the harness and the plugin. Its `cause` is the `PluginSourceError` of the model.
+- `PluginSourceError`: a marketplace entry has a remote source, a path that no harness loads, a path outside the marketplace, or a path that does not exist. The error also covers a marketplace that lists a name twice, a plugin whose manifest `.gitignore` or `.ascignore` ignores, and the reason why a harness rejects a plugin. A subclass carries the fields of its reason. `PluginDirectoryError` of `claude()` gives the directory of a plugin that Claude Code would name by that directory.
+- `PluginRejectedError`: a harness rejects a plugin. It names the harness and the plugin. Its `cause` is the `PluginSourceError` of the rejection.
 - `PluginLoadError`: Claude Code did not load a plugin under test, or `codex plugin add` would not install it. The error has the problem.
 - `UnsupportedMcpError`: a manifest or a marketplace entry points `mcpServers` at an MCPB bundle or a URL.
 - `UnknownPluginError`: `+config.ts`, a case, or a turn names a plugin that the source does not provide.

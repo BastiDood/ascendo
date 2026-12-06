@@ -2,9 +2,9 @@ import { AscendoError } from '#errors.ts';
 
 import type { Condition } from './condition.ts';
 import { turnKey, type Turn } from './discover/index.ts';
-import { chooseGeneration } from './generation.ts';
+import { chooseGeneration, digestObserved, type Generation } from './generation.ts';
 import {
-	readRecording,
+	openRecording,
 	replaceRecording,
 	writeRecording,
 	type RecordedTurn,
@@ -20,6 +20,7 @@ import {
 	type Launched,
 	type Start,
 } from './launch.ts';
+import { observeSession } from './observe/index.ts';
 import type { TurnJob } from './plan/index.ts';
 import { statusOf } from './session.ts';
 
@@ -41,10 +42,11 @@ export class TurnRecordingError extends AscendoError {
 /**
  * The recording in the generation of the chain of the turn, which the turn records when the
  * generation holds none. `Invocation.recordings` memoizes it, so a turn chooses its generation once.
+ * A recording is a fixed start, which no tally counts, so it needs no minimum of attempts.
  */
 export async function recordTurn(invocation: Invocation, job: TurnJob<Turn>) {
 	const { turn, condition } = job;
-	const { store, force } = invocation;
+	const { store, force, digests } = invocation;
 	const start = await startOf(invocation, turn.conversation, job.parent);
 	const chain = chainKey(
 		invocation,
@@ -58,15 +60,18 @@ export async function recordTurn(invocation: Invocation, job: TurnJob<Turn>) {
 		},
 	);
 
+	const stored = await store.turnGenerations(chain);
 	const generation = {
 		chain,
-		number: chooseGeneration(await store.turnGenerations(chain), force),
-	};
+		number: chooseGeneration(stored, { force, minimum: 0, digests }),
+	} satisfies Generation;
+	if (force) await store.markForcedTurn(generation);
 	const key = sessionKey(generation);
 
 	const directory = store.turnDirectory(generation);
 	const servers = turn.conversation.world.map(({ server: { id } }) => id);
-	const existing = await readRecording(directory, servers);
+	const chosen = stored.find(({ number }) => number === generation.number);
+	const existing = await openRecording(directory, chosen?.meta, servers);
 
 	return (
 		existing ??
@@ -106,7 +111,7 @@ async function record(
 			plugins: job.turn.plugins,
 		});
 
-		const turn = recordedTurn(job, launched);
+		const turn = recordedTurn(job, launched, invocation.digests);
 		await writeRecording(staging, turn);
 		return turn.meta;
 	});
@@ -118,11 +123,13 @@ function recordedTurn(
 		cwd,
 		worlds,
 		versions,
+		plugins,
 		agent: {
-			outcome: { totals, recording },
+			outcome: { totals, recording, observed },
 			session: { errors },
 		},
 	}: Launched,
+	digests: ReadonlyMap<string, string>,
 ) {
 	if (typeof totals === 'undefined') {
 		throw new TurnRecordingError(job, ['the session ended with no result']);
@@ -139,6 +146,7 @@ function recordedTurn(
 			versions,
 			recordedAt: Temporal.Now.instant().toString({ smallestUnit: 'second' }),
 			carried: totals,
+			observed: digestObserved(observeSession(plugins, observed), digests),
 		},
 		recording,
 		workspace: cwd,

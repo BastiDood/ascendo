@@ -1,13 +1,13 @@
 import type { DatabaseAdapter } from '#adapter/database.ts';
 
 import type { Sandbox, ToolListing } from './agent/index.ts';
+import type { ChainGeneration } from './attempt.ts';
 import type { Server, Case, Turn } from './discover/index.ts';
-import type { Generation } from './generation.ts';
 import type { Recording } from './history/index.ts';
 import type { Homes } from './homes.ts';
 import type { Memo } from './memo.ts';
 import type { TurnJob } from './plan/index.ts';
-import type { PluginCopy } from './plugin/index.ts';
+import type { ModeledCopy } from './plugin/index.ts';
 import type { Slots } from './schedule.ts';
 import type { Settings } from './settings.ts';
 import type { HarnessVersions } from './stale.ts';
@@ -18,8 +18,10 @@ export interface Invocation {
 	/** The project directory, which holds `.ascendo/`. */
 	readonly root: string;
 	readonly settings: Settings;
-	/** Every plugin of the plugin source, by name; a session loads the plugins of its set. */
-	readonly plugins: ReadonlyMap<string, PluginCopy>;
+	/** Every plugin of the plugin source with the model of this harness, by name; a session loads the plugins of its set. */
+	readonly plugins: ReadonlyMap<string, ModeledCopy>;
+	/** The current digest of each unit and each whole plugin (`<plugin>:*`), which stored observations must match. */
+	readonly digests: ReadonlyMap<string, string>;
 	/** The digest of `+servers/`. */
 	readonly servers: string;
 	/** Starts a new generation of every chain and every turn, so that everything runs again. */
@@ -43,8 +45,11 @@ export interface Invocation {
 	/** The copy of the start of each selected case, or of the conversation that the case continues. */
 	readonly starts: ReadonlyMap<StartOrigin, StartCopy>;
 	readonly graderDigests: Memo<Case, Promise<string>>;
-	/** The generation of each chain of sessions, by its chain key, which every attempt of the chain uses. */
-	readonly generations: Memo<string, Promise<Generation>>;
+	/**
+	 * The generation of each chain of sessions, by its chain key, which every attempt of the chain uses.
+	 * The chain key covers everything that the lookup depends on, so the first lookup holds for all.
+	 */
+	readonly generations: Map<string, Promise<ChainGeneration>>;
 	/** The digest of a `.ts` grader with `cache`, by its file. */
 	readonly checkDigests: Memo<string, Promise<string>>;
 	/** Several cases can continue one turn, which still records once per condition. */

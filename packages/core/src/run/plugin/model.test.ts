@@ -8,6 +8,7 @@ import {
 	fullDigest,
 	isInert,
 	modelDigest,
+	pluginDigests,
 	splitFrontMatter,
 	surfaceDigest,
 	surfaceDigests,
@@ -248,7 +249,7 @@ describe(surfaceDigest, () => {
 
 describe(surfaceDigests, () => {
 	test('gives every plugin of a set its full digest when any plugin of the set runs code', () => {
-		expect.assertions(3);
+		expect.assertions(2);
 
 		const model = modelOf([
 			unitOf('skills/triage/SKILL.md', {
@@ -257,13 +258,20 @@ describe(surfaceDigests, () => {
 		]);
 		const probe = { ...PLUGIN, model };
 		const hooks = { ...PLUGIN, name: 'hooks', model: { ...modelOf([]), executes: true } };
+		const digested = [
+			{ ...probe, digests: pluginDigests(probe) },
+			{ ...hooks, digests: pluginDigests(hooks) },
+		];
 
-		const alone = surfaceDigests([probe]);
-		const together = surfaceDigests([probe, hooks]);
+		const alone = surfaceDigests(digested.slice(0, 1))
+			.map(({ surface }) => surface)
+			.toArray();
+		const together = surfaceDigests(digested)
+			.map(({ surface }) => surface)
+			.toArray();
 
-		expect(alone.get('probe')).toBe(surfaceDigest(probe));
-		expect(together.get('probe')).toBe(fullDigest(PLUGIN));
-		expect(together.get('hooks')).toBe(fullDigest(PLUGIN));
+		expect(alone).toStrictEqual([surfaceDigest(probe)]);
+		expect(together).toStrictEqual([fullDigest(PLUGIN), fullDigest(PLUGIN)]);
 	});
 });
 

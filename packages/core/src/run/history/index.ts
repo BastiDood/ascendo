@@ -6,6 +6,7 @@ import { z } from 'zod';
 
 import { digestPaths } from '#run/digest/index.ts';
 import { readJson, replaceDirectory, writeJson } from '#run/files.ts';
+import { ObservedDigests } from '#run/generation.ts';
 import { Totals } from '#run/session.ts';
 import {
 	hasDatabases,
@@ -24,6 +25,8 @@ const Meta = z.strictObject({
 	recordedAt: z.string(),
 	/** What the recorded session reported, which every session that resumes the recording reports again. */
 	carried: Totals,
+	/** What the recording session observed of its plugins, which the lookup of its generation checks. */
+	observed: ObservedDigests,
 });
 type RecordingMeta = z.infer<typeof Meta>;
 
@@ -41,13 +44,21 @@ export interface Recording {
 	readonly workspace?: string;
 }
 
+/** The `meta.json` of the recording in `directory`; absent when it is missing or unreadable. */
+export async function readRecordingMeta(directory: string) {
+	return await readJson(join(directory, 'meta.json'), Meta);
+}
+
 /**
- * A recording that misses the database of a server, or whose `meta.json` is unreadable or from an
- * older layout, is stale, so that the turn records again instead of failing mid-run. Git keeps no empty
+ * The recording of a generation, absent for a new generation. A recording that misses the database
+ * of a server is stale, so that the turn records again instead of failing mid-run. Git keeps no empty
  * `databases/` for a suite without servers. A stale recording is never digested.
  */
-export async function readRecording(directory: string, servers: readonly string[]) {
-	const meta = await readJson(join(directory, 'meta.json'), Meta);
+export async function openRecording(
+	directory: string,
+	meta: RecordingMeta | undefined,
+	servers: readonly string[],
+) {
 	if (typeof meta === 'undefined') return;
 
 	if (await hasDatabases(directory, servers)) return await recordingAt(directory, meta);

@@ -14,12 +14,12 @@ export interface LoadedPlugin extends PluginRoot, ListedFiles {
 }
 
 /** The plugins of one source. */
-export interface LoadedSource {
+export interface LoadedSource<Loaded extends LoadedPlugin = LoadedPlugin> {
 	/** The directory of the marketplace, or the parent of the one plugin. */
 	readonly root: string;
 	/** The files that belong to no plugin but tell a harness where each one is, as POSIX paths below `root`. */
 	readonly files: readonly string[];
-	readonly plugins: readonly LoadedPlugin[];
+	readonly plugins: readonly Loaded[];
 }
 
 /** Where a file of a plugin goes. */

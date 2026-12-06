@@ -22,7 +22,7 @@ export class UnknownPluginError extends AscendoError {
 	}
 }
 
-/** The model of a harness rejects a plugin, which `cause` explains. */
+/** The `model` of a harness rejects a plugin, which `cause` explains. */
 export class PluginRejectedError extends AscendoError {
 	override readonly name = 'PluginRejectedError';
 	readonly harness: string;
@@ -97,16 +97,24 @@ export function checkFakes(
 }
 
 /**
- * Calls the model of every harness for every plugin before any session, so that a plugin that a
- * harness cannot load fails early. A suite without that harness never sees the rejection.
+ * The checked plugin model of every plugin for every harness, by harness ID and then by plugin name. It
+ * calls each model before any session, so that a plugin that a harness cannot load fails early. A
+ * suite without that harness never sees the rejection.
  */
-export function checkModels(
+export function modelsOf(
 	harnesses: readonly Pick<Harness, 'id' | 'model'>[],
 	plugins: readonly PluginFiles[],
 ) {
-	for (const harness of harnesses) {
-		for (const plugin of plugins) checkModel(harness.id, plugin, modelOf(harness, plugin));
-	}
+	return new Map(
+		harnesses.values().map(harness => {
+			const models = plugins.values().map(plugin => {
+				const model = modelOf(harness, plugin);
+				checkModel(harness.id, plugin, model);
+				return [plugin.name, model] as const;
+			});
+			return [harness.id, new Map(models)] as const;
+		}),
+	);
 }
 
 function modelOf({ id, model }: Pick<Harness, 'id' | 'model'>, plugin: PluginFiles) {

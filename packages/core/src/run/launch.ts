@@ -17,7 +17,7 @@ import { readSession, type Recording } from './history/index.ts';
 import type { SessionPaths } from './homes.ts';
 import type { Invocation } from './invocation.ts';
 import type { TurnJob } from './plan/index.ts';
-import type { PluginCopy } from './plugin/index.ts';
+import { surfaceDigests, type ModeledCopy } from './plugin/index.ts';
 import type { SessionKind } from './session.ts';
 import { readDatabase } from './snapshot.ts';
 import { startCopyOf, type StartCopy, type StartOrigin } from './starts.ts';
@@ -56,8 +56,10 @@ export async function startOf(
 }
 
 /**
- * The key of a chain: everything that changes what a session does, so that a cached session is
- * reused only for the same inputs. The generations of the chain number its stored sessions.
+ * The key of a chain: everything that changes what a session does, except the units of its plugins,
+ * which the generations of the chain check by what their sessions observed. Each plugin counts with
+ * its surface digest in the set and its model digest, so that no observation of another shape of
+ * the model is reused.
  */
 export function chainKey(
 	{ settings, servers, plugins: copies }: Invocation,
@@ -67,7 +69,7 @@ export function chainKey(
 ) {
 	return digestValue({
 		condition,
-		plugins: loadedPlugins(copies, condition, plugins).map(({ digest: own }) => own),
+		plugins: [...surfaceDigests(loadedPlugins(copies, condition, plugins))],
 		run: settings.run,
 		servers,
 		start: digest,
@@ -102,7 +104,7 @@ export interface LaunchedSession extends SessionPaths {
 	/** The harness versions behind the session: its own, then those of the turns that it continues. */
 	readonly versions: readonly [string, ...string[]];
 	/** The plugins that the session loaded. */
-	readonly plugins: readonly PluginCopy[];
+	readonly plugins: readonly ModeledCopy[];
 	readonly agent: AgentResult;
 }
 
@@ -112,7 +114,7 @@ export class Launched implements LaunchedSession, AsyncDisposable {
 	readonly cwd: string;
 	readonly worlds: readonly OpenServer[];
 	readonly versions: readonly [string, ...string[]];
-	readonly plugins: readonly PluginCopy[];
+	readonly plugins: readonly ModeledCopy[];
 	readonly agent: AgentResult;
 	readonly #open: AsyncDisposableStack;
 
@@ -228,7 +230,7 @@ async function openStart(
 				readSession(recording.directory),
 				Promise.all(
 					start.world.map(async server => {
-						// `readRecording` checked that the recording holds a database for every server.
+						// `openRecording` checked that the recording holds a database for every server.
 						const snapshot = await readDatabase(recording.directory, server.server.id);
 						const restored = restoreDatabase(snapshot, server.server, database);
 						return openServer(

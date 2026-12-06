@@ -8,9 +8,18 @@ import { logsDirectory, storeDirectory } from '#artifacts.ts';
 import type { Message, SkillRun, Trigger, WorkspaceChange } from '#contract/grade.ts';
 
 import { ifExists, readJson, writeJson } from './files.ts';
-import { generationsAmong, type Generation } from './generation.ts';
+import {
+	forcedMarker,
+	generationsAmong,
+	numbersAmong,
+	ObservedDigests,
+	type Generation,
+	type StoredAttempt,
+	type StoredGeneration,
+} from './generation.ts';
 import { Score, Verdict, type Judged } from './grade/index.ts';
-import { scrub, type Locations } from './history/index.ts';
+import { readRecordingMeta, scrub, type Locations } from './history/index.ts';
+import type { Pessimization, PessimizationReason } from './observe/index.ts';
 import { SessionDescription, statusOf } from './session.ts';
 import { readDatabase, workspaceOf, writeWorldState, type WorldState } from './snapshot.ts';
 
@@ -41,6 +50,18 @@ const StoredSkillRun = z.strictObject({
 	name: z.string(),
 }) satisfies z.ZodType<SkillRun>;
 
+const StoredPessimization = z.strictObject({
+	plugin: z.string(),
+	reason: z.enum([
+		'unexplained',
+		'file',
+		'executes',
+		'opaque',
+	]) satisfies z.ZodType<PessimizationReason>,
+	/** The call or the line of output, which the store scrubs of the locations of the session. */
+	call: z.string().exactOptional(),
+}) satisfies z.ZodType<Pessimization>;
+
 /** What every reuse reads, so that a cached rerun parses no tool call. */
 const StoredSession = z.strictObject({
 	/** The harness versions that ran the session and recorded the turns that it continues. */
@@ -48,8 +69,18 @@ const StoredSession = z.strictObject({
 	session: SessionDescription,
 	triggers: z.array(StoredTrigger),
 	changes: z.array(Change),
+	/** What the session observed of its plugins, which the lookup of its generation checks. */
+	observed: ObservedDigests,
+	/** Each plugin that the session observed whole, with the reason and the call. */
+	pessimized: z.array(StoredPessimization).readonly(),
 });
 export type StoredSession = z.infer<typeof StoredSession>;
+
+/** A stored attempt of a chain of sessions, with its session when it completed. */
+interface StoredSessionAttempt extends StoredAttempt {
+	readonly attempt: number;
+	readonly session?: StoredSession;
+}
 
 /** What only a `.ts` grader that runs reads. */
 const StoredTrace = z.strictObject({
@@ -132,18 +163,6 @@ export class Store {
 		return join(this.#logs, relative(this.#store, entry));
 	}
 
-	/**
-	 * The stored session of an attempt, which a later run reuses, when it completed. An errored
-	 * session runs again: its error can come from the harness, the API, or the network, and so say
-	 * nothing about the case. The run replaces its directory, its grades included.
-	 */
-	async readCompletedSession(generation: Generation, attempt: number) {
-		const file = join(this.attemptDirectory(generation, attempt), SESSION);
-		const stored = await readJson(file, StoredSession);
-		if (typeof stored === 'undefined' || statusOf(stored.session.errors) === 'errored') return;
-		return stored;
-	}
-
 	/** The session of a stored attempt wrote its trace, so a missing trace is a broken entry. */
 	async readTrace(generation: Generation, attempt: number) {
 		const text = await readFile(
@@ -210,14 +229,54 @@ export class Store {
 		return generationDirectory(this.#turns, generation);
 	}
 
-	/** The numbers of the stored generations of a chain of sessions, in no order. */
+	/**
+	 * The stored generations of a chain of sessions, in no order, with what each attempt observed. An
+	 * errored attempt counts too: it ran, and may have read a unit before it failed.
+	 */
 	async sessionGenerations(chain: string) {
-		return await generationsIn(join(this.#sessions, chain));
+		const directory = join(this.#sessions, chain);
+		const generations = generationsAmong(await entriesOf(directory));
+		return await Promise.all(
+			generations.map(
+				async number =>
+					({
+						number,
+						attempts: await readAttempts(join(directory, number.toString())),
+					}) satisfies StoredGeneration,
+			),
+		);
 	}
 
-	/** The numbers of the stored generations of a chain of turn recordings, in no order. */
+	/**
+	 * The stored generations of a chain of turn recordings, in no order, each with the `meta.json` of
+	 * its one recording.
+	 */
 	async turnGenerations(chain: string) {
-		return await generationsIn(join(this.#turns, chain));
+		const directory = join(this.#turns, chain);
+		const generations = generationsAmong(await entriesOf(directory));
+		return await Promise.all(
+			generations.map(async number => {
+				const meta = await readRecordingMeta(join(directory, number.toString()));
+				const recording =
+					typeof meta === 'undefined'
+						? { completed: false }
+						: { completed: true, observed: meta.observed };
+				return { number, meta, attempts: [recording] };
+			}),
+		);
+	}
+
+	/**
+	 * Marks a generation of a chain of sessions that `--force` starts, before its first session runs,
+	 * so that no later run chooses an older one.
+	 */
+	async markForcedSessions(generation: Generation) {
+		await markForced(this.#sessions, generation);
+	}
+
+	/** Marks a turn recording that `--force` starts, before it records. */
+	async markForcedTurn(generation: Generation) {
+		await markForced(this.#turns, generation);
 	}
 
 	#planFile(key: string) {
@@ -229,10 +288,39 @@ function generationDirectory(kind: string, { chain, number }: Generation) {
 	return join(kind, chain, number.toString());
 }
 
-async function generationsIn(directory: string) {
+async function readAttempts(generation: string) {
+	const attempts = numbersAmong(await entriesOf(generation));
+	return await Promise.all(
+		attempts.map(
+			async attempt => await readAttempt(join(generation, attempt.toString()), attempt),
+		),
+	);
+}
+
+/** The entries of `directory` with their file types; none when it is missing. */
+async function entriesOf(directory: string) {
 	const entries = await ifExists(async () => await readdir(directory, { withFileTypes: true }));
-	const directories = (entries ?? []).filter(entry => entry.isDirectory());
-	return generationsAmong(directories.map(({ name }) => name));
+	return entries ?? [];
+}
+
+/** An attempt whose `session.json` is unreadable observed something unknown, which no generation reuses. */
+async function readAttempt(directory: string, attempt: number) {
+	const session = await readJson(join(directory, SESSION), StoredSession);
+	if (typeof session === 'undefined') {
+		return { attempt, completed: false } satisfies StoredSessionAttempt;
+	}
+
+	const { observed } = session;
+	return statusOf(session.session.errors) === 'errored'
+		? ({ attempt, completed: false, observed } satisfies StoredSessionAttempt)
+		: ({ attempt, completed: true, observed, session } satisfies StoredSessionAttempt);
+}
+
+/** The marker sits beside the generation, since a recording replaces its directory as a whole. */
+async function markForced(kind: string, { chain, number }: Generation) {
+	const directory = join(kind, chain);
+	await mkdir(directory, { recursive: true });
+	await writeFile(join(directory, forcedMarker(number)), '');
 }
 
 export interface FinishedSession extends WorldState {

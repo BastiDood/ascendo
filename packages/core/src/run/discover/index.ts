@@ -8,11 +8,10 @@ import type { JsonObject, Writable } from 'type-fest';
 import { z } from 'zod';
 
 import type { DatabaseAdapter } from '#adapter/database.ts';
-import type { Harness } from '#adapter/harness.ts';
+import type { Harness, PluginFiles } from '#adapter/harness.ts';
 import type { Trigger } from '#contract/grade.ts';
 import { AscendoError } from '#errors.ts';
 import { toPosix } from '#posix.ts';
-import { readPluginFiles, type Plugin } from '#run/plugin/index.ts';
 import type { Role } from '#run/role.ts';
 import { harnessesOf } from '#run/settings.ts';
 import { assertSuiteDirectory } from '#suite/directory.ts';
@@ -45,7 +44,13 @@ import {
 	type ToolExport,
 	type WorldExport,
 } from './parse.ts';
-import { checkFakes, checkModels, InheritedPluginsError, pluginSetOf } from './plugins.ts';
+import {
+	checkFakes,
+	InheritedPluginsError,
+	modelsOf,
+	pluginSetOf,
+	type DeclaringPlugin,
+} from './plugins.ts';
 import { resolveWorld, type ServerStart } from './worlds.ts';
 
 const SERVER_FILES = ['+servers/*/*.ts', '+servers/*/+schema.sql'];
@@ -146,8 +151,16 @@ export interface Case {
 	readonly harness?: readonly string[];
 }
 
-/** Every reference of the suite is resolved here, so that nothing downstream looks a name up. */
-export async function discoverSuite(suite: string, plugins: readonly Plugin[]) {
+/** A plugin of the source with the one snapshot of its bytes that every model reads. */
+export interface DiscoveredPlugin extends DeclaringPlugin {
+	readonly contents: PluginFiles;
+}
+
+/**
+ * Every reference of the suite is resolved here, so that nothing downstream looks a name up. Returns
+ * the checked plugin model of each plugin for each harness, which the keys and the observations use.
+ */
+export async function discoverSuite(suite: string, plugins: readonly DiscoveredPlugin[]) {
 	await assertSuiteDirectory(suite);
 
 	const [serverPaths, casePaths, conversationPaths, { default: config }] = await Promise.all([
@@ -161,7 +174,7 @@ export async function discoverSuite(suite: string, plugins: readonly Plugin[]) {
 	checkHarnessIds(harnesses);
 	const judges = judgesOf(harnesses);
 
-	const [servers, cases, conversations, files] = await Promise.all([
+	const [servers, cases, conversations] = await Promise.all([
 		Promise.all(
 			groupServerFiles(serverPaths).map(async files => await loadServer(suite, files)),
 		),
@@ -175,9 +188,11 @@ export async function discoverSuite(suite: string, plugins: readonly Plugin[]) {
 				async files => await loadConversation(suite, files, harnesses),
 			),
 		),
-		Promise.all(plugins.map(async plugin => await readPluginFiles(plugin))),
 	]);
-	checkModels(harnesses, files);
+	const models = modelsOf(
+		harnesses,
+		plugins.map(({ contents }) => contents),
+	);
 
 	const ids = new Set(harnesses.map(({ id }) => id));
 	for (const { id, harness } of cases) {
@@ -206,7 +221,7 @@ export async function discoverSuite(suite: string, plugins: readonly Plugin[]) {
 	const used = new Set([...linked, ...turns.values()].flatMap(({ plugins }) => plugins));
 	checkFakes(plugins, used, new Set(servers.map(({ id }) => id)));
 
-	return { config, cases: linked };
+	return { config, cases: linked, models };
 }
 
 export type {
