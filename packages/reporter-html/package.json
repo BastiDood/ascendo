@@ -31,7 +31,7 @@
 		"d3-array": "catalog:",
 		"d3-scale": "^4.0.3",
 		"postcss": "^8.5.34",
-		"rolldown": "^1.3.4",
+		"rolldown": "~1.3.4",
 		"solid-js": "2.0.4",
 		"tailwindcss": "^4.3.5",
 		"zod": "catalog:"
