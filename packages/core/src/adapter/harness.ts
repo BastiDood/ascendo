@@ -129,3 +129,49 @@ export interface Harness {
 	/** Throws when the host lacks the credentials of the harness. */
 	readonly start: (host: HarnessHost) => HarnessSessions;
 }
+
+/** A plugin as its model sees it. */
+export interface PluginFiles {
+	readonly name: string;
+	/** The name of the directory of the plugin root. */
+	readonly directory: string;
+	/** Each listed file of the plugin, by its POSIX path below the plugin root, sorted by path. */
+	readonly files: ReadonlyMap<string, Uint8Array>;
+	/** The marketplace entry of the plugin; absent without a marketplace. */
+	readonly entry?: JsonObject;
+}
+
+/** A file as a whole, or the front matter or the body of a Markdown file, as `splitFrontMatter` splits it. */
+export interface Part {
+	readonly path: string;
+	readonly part: 'file' | 'front' | 'body';
+}
+
+/** A part of a plugin that enters the context of a session only on demand. */
+export interface Unit {
+	/** The file that names the unit. Its `UnitId` is `${plugin}:${anchor}`. */
+	readonly anchor: string;
+	/** Every name by which the harness invokes the unit, as `<plugin>:<name>`; empty for a unit that only a path mention observes. */
+	readonly names: readonly string[];
+	readonly members: readonly Part[];
+	/** The anchors of other units of the plugin that a session observes together with this one, such as the skills that an agent preloads. */
+	readonly includes: readonly string[];
+	/** Observing the unit runs code of the plugin, such as an inline shell command of a skill or a hook in its front matter. */
+	readonly executes: boolean;
+}
+
+/** Every part of a plugin that no unit claims is surface: the harness loads it into every session. */
+export interface PluginModel {
+	readonly units: readonly Unit[];
+	/** The plugin runs code in every session, such as hooks. */
+	readonly executes: boolean;
+	/** The places besides the copy where a session reaches the plugin root: the installs of the harness, and the tokens of its environment. */
+	readonly roots: readonly Root[];
+}
+
+export interface Root {
+	/** The text before the path of the plugin, which every plugin of the place shares, such as `.codex/plugins/cache/ascendo/` or `${CLAUDE_PLUGIN_ROOT}`. */
+	readonly marker: string;
+	/** The path of the plugin root after the marker, such as `tracker/local/`; empty for a token that stands for the root itself. */
+	readonly path: string;
+}

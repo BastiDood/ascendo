@@ -2,7 +2,7 @@ import { chmod, constants, copyFile, stat } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 
 import { toPosix } from '#posix.ts';
-import { digestPaths, digestValue } from '#run/digest/index.ts';
+import { digestPaths } from '#run/digest/index.ts';
 import {
 	directoriesOf,
 	layOutPlugin,
@@ -10,6 +10,7 @@ import {
 	type LoadedSource,
 	type Placement,
 } from '#run/plugin/layout.ts';
+import { withEntry } from '#run/plugin/model.ts';
 import { settleAll } from '#run/settle.ts';
 
 import { mergeFiles } from './merge.ts';
@@ -48,15 +49,10 @@ export async function copyPlugins({ root, files, plugins }: LoadedSource, direct
 /** The plugin in the copy of its source, which is at `to` instead of `from`. */
 async function digestCopy({ listing, ...plugin }: LoadedPlugin, from: string, to: string) {
 	const root = join(to, relative(from, plugin.root));
-	const digest = await digestPaths(root, plugin.files);
+	const digest = withEntry(await digestPaths(root, plugin.files), listing?.entry);
 	return typeof listing === 'undefined'
 		? ({ ...plugin, root, digest } satisfies PluginCopy)
-		: ({
-				...plugin,
-				root,
-				listing: { ...listing, root: to },
-				digest: digestValue({ files: digest, entry: listing.entry }),
-			} satisfies PluginCopy);
+		: ({ ...plugin, root, listing: { ...listing, root: to }, digest } satisfies PluginCopy);
 }
 
 /** A hard link would pass on an edit in place, so the bytes are copied, or cloned where the volume can. */

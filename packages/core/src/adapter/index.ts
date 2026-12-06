@@ -10,6 +10,11 @@ export type {
 	JudgeOutcome,
 	JudgeOutput,
 	JudgeRun,
+	Part,
+	PluginFiles,
+	PluginModel,
+	Root,
+	Unit,
 } from './harness.ts';
 export type {
 	AudioContent,
@@ -40,6 +45,12 @@ export {
 	type Spell,
 } from '#run/history/index.ts';
 export { compareCodeUnits } from '#order.ts';
-export { AgentSchema, layOutPlugin, type LoadedPlugin } from '#run/plugin/index.ts';
+export {
+	AgentSchema,
+	layOutPlugin,
+	isInert,
+	splitFrontMatter,
+	type LoadedPlugin,
+} from '#run/plugin/index.ts';
 export { redact } from '#run/redact.ts';
 export { settleAll } from '#run/settle.ts';

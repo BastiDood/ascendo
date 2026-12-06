@@ -24,6 +24,7 @@ export { copyPlugins, type PluginCopy } from './copy/index.ts';
 export { AgentSchema, UnsupportedMcpError } from './declarations.ts';
 export { layOutPlugin, type LoadedPlugin } from './layout.ts';
 export { PluginSourceError } from './marketplace.ts';
+export { checkModel, isInert, splitFrontMatter } from './model.ts';
 
 const MARKETPLACE_FILE = '.claude-plugin/marketplace.json';
 
