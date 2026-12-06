@@ -14,11 +14,9 @@ describe(inlineCommands, () => {
 	test('takes an inline form at the start of a line or after whitespace, across lines', () => {
 		expect.assertions(1);
 
-		expect(inlineCommands('!`date`\nUser: !`whoami`\n\t!`echo a\necho b`')).toStrictEqual([
-			'date',
-			'whoami',
-			'echo a\necho b',
-		]);
+		expect(
+			inlineCommands('!`date`\nUser: !`whoami`\n\t!`echo a\necho b`\n!`echo $ARGUMENTS`'),
+		).toStrictEqual(['date', 'whoami', 'echo a\necho b', 'echo $ARGUMENTS']);
 	});
 
 	test('does not exempt either form inside a code fence', () => {
@@ -41,10 +39,13 @@ describe(inlineCommands, () => {
 		expect(inlineCommands('Type `x !` and `y` here.')).toStrictEqual([]);
 	});
 
-	test('keeps a code span that opens after `!` or on another line', () => {
+	test('keeps a code span that opens after `!` or `` ` ``, or on another line', () => {
 		expect.assertions(1);
 
-		expect(inlineCommands('`a\n!`ls`')).toStrictEqual(['ls']);
+		expect(['`a\n!`ls`', '``a !`ls`` b`'].map(body => inlineCommands(body))).toStrictEqual([
+			['ls'],
+			['ls'],
+		]);
 	});
 
 	test('skips blank commands in both forms', () => {
