@@ -238,7 +238,7 @@ Core copies the plugin source once for the invocation, before any session, to `+
 - `copyFile` clones each file where the volume supports it. A hard link to the source would pass on an edit in place.
 - An ignored `node_modules/` is linked into the copy, so that hooks can import its packages. No key covers the packages. They stay writable.
 - Of the marketplace, the copy has only these files. A plugin can reach another plugin by a relative path, as in the marketplace. Its digest does not cover that plugin.
-- `claude()` loads the copy in place, at no cost per session. `codex()` links it into the home of each session (see below).
+- `claude()` loads the copy in place, at no cost per session. `codex()` links it into `CODEX_HOME` of each session (see below).
 
 `plugins` in `+config.ts` lists the plugins that every case loads together. It defaults to every plugin of the source.
 
@@ -324,7 +324,7 @@ The harness reports what a session read as `AgentOutcome.observed`, a `SessionRe
 
 A unit or a plugin of `SessionReads` that the session did not load is a bug of the adapter, and `observeSession` throws.
 
-**Roots.** Each plugin has the root of its copy, the marker `+plugins/` with the path of its entry, such as `tracker/`, and the roots of its model. A marker is the text that every plugin of the place shares, such as `.codex/plugins/cache/ascendo/` or `${CLAUDE_PLUGIN_ROOT}`. A root matches every spelling that ends with it: an absolute path, `~/…`, `$HOME/…`, and a relative path such as `../../../+plugins/tracker/`.
+**Roots.** Each plugin has the root of its copy, the marker `+plugins/` with the path of its entry, such as `tracker/`, and the roots of its model. A marker is the text that every plugin of the place shares, such as `plugins/cache/ascendo/` or `${CLAUDE_PLUGIN_ROOT}`. A root matches every spelling that ends with it: an absolute path, `~/…`, `$HOME/…`, and a relative path such as `../../../+plugins/tracker/`.
 
 **Normalization.** Each call, each marker, each path, and each file path pass through one normalization, a loop over the characters without a `RegExp`: Unicode NFC, `toLowerCase()`, and one `/` for every run of `/` and `\`. A JSON-escaped Windows path then reads like a POSIX path. A second copy of each call has every `%XX` escape decoded, so that a `file:` URL with `%2B` for `+` matches. Both copies are scanned.
 
@@ -841,7 +841,7 @@ The cache keeps `lite` cheap during iteration. A baseline session loads no plugi
    - `codex()` serves each tool server over Streamable HTTP. Its transcript also names each call `mcp__<server>__<tool>`.
 7. Start the session of the harness. See [Isolation](#isolation) for the options of each harness.
    - In the plugin condition of `claude()`, the session loads the copy of each plugin of the case (see [Plugins](#plugins)).
-   - In the plugin condition of `codex()`, the home of the session holds an install of each plugin of the case (see [Plugins](#plugins)).
+   - In the plugin condition of `codex()`, `CODEX_HOME` of the session holds an install of each plugin of the case (see [Plugins](#plugins)).
 8. The harness writes each message or event of the session to the raw log.
    - The message stream does not show a slash command that the harness expanded. The harness therefore also writes each such command to the raw log as `{ "type": "hook", "input": … }`.
    - The raw log of an attempt is `.ascendo/local/logs/<harness>/sessions/<chain-key>/<generation>/<attempt>/raw.jsonl`. It is written there outside the staging directory as the session runs.
