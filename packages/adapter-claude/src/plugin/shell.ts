@@ -25,7 +25,7 @@ function* blockCommands(text: string) {
 	}
 }
 
-/** Each ``!`…` `` at the start or after whitespace. The command can span lines. */
+/** Each ``!`command` `` at the start or after whitespace. The command can span lines. */
 function* spanCommands(text: string) {
 	for (let at = 0; at < text.length; ++at) {
 		if (text.charAt(at) !== '!' || text.charAt(at + 1) !== TICK) continue;
