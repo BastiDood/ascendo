@@ -40,7 +40,7 @@ export async function runAgent(
 	const place = { home, codexHome: codexHome.path, cwd, plugins };
 
 	const { installed, config } = await installPlugins(codexHome.path, plugins);
-	const codex = await codexFor(sandbox, place, { ...config, mcp_servers: served.config });
+	const codex = await codexFor(sandbox, home, { ...config, mcp_servers: served.config });
 
 	const settings = sessionSettings(sandbox, overrides);
 	const options = threadOptions(settings, cwd, 'workspace-write');
