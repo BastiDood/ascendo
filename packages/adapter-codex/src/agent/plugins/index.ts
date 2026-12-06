@@ -1,15 +1,13 @@
 import { link, mkdir, readFile, writeFile } from 'node:fs/promises';
-import { join, posix } from 'node:path';
+import { join } from 'node:path';
 
 import { AgentSchema, layOutPlugin, settleAll, type LoadedPlugin } from '@ascendo/core/adapter';
 import { z } from 'zod';
 
-import { CACHE, isManifest, MARKETPLACE, VERSION } from '#plugin/layout.ts';
-import { skillNameOf } from '#plugin/skill.ts';
+import { CACHE, isManifest, Manifest, MARKETPLACE, VERSION } from '#plugin/layout.ts';
+import { SKILL, skillDirectoriesOf, skillNameOf } from '#plugin/skill.ts';
 
 import { checkSource, manifestOfEntry } from './entry.ts';
-
-const Manifest = z.record(z.string(), z.json());
 
 /** A plugin as Codex installed it in `CODEX_HOME` of a session. */
 export interface InstalledPlugin {
@@ -56,16 +54,13 @@ export async function installPlugins(codexHome: string, plugins: readonly Loaded
 /** A manifest can list a skill at any path, so each directory with a `SKILL.md` is one. */
 async function skillsIn({ root, files }: LoadedPlugin, directory: string) {
 	return await Promise.all(
-		files
-			.filter(file => file.endsWith('/SKILL.md'))
-			.map(async file => {
-				const path = posix.dirname(file);
-				const text = await readFile(join(root, file), 'utf8');
-				return {
-					name: skillNameOf(text, posix.basename(path)),
-					directory: join(directory, path),
-				} satisfies InstalledSkill;
-			}),
+		skillDirectoriesOf(files).map(async path => {
+			const text = await readFile(join(root, path, SKILL), 'utf8');
+			return {
+				name: skillNameOf(text, path),
+				directory: join(directory, path),
+			} satisfies InstalledSkill;
+		}),
 	);
 }
 
@@ -108,8 +103,13 @@ async function hasManifest({ root, files }: LoadedPlugin) {
 	if (!files.includes('plugin.json')) return false;
 
 	const text = await readFile(join(root, 'plugin.json'), 'utf8');
-	const { success } = AgentSchema.safeParse(JSON.parse(text));
-	return success;
+	try {
+		AgentSchema.parse(JSON.parse(text));
+		return true;
+	} catch (error) {
+		if (error instanceof z.ZodError) return false;
+		throw error;
+	}
 }
 
 /** Whether Codex finds MCP servers in `file` of the plugin. */

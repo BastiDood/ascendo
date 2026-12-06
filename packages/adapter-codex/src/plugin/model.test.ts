@@ -1,4 +1,4 @@
-import type { PluginFiles } from '@ascendo/core/adapter';
+import { compareCodeUnits, type PluginFiles } from '@ascendo/core/adapter';
 import { describe, expect, test } from 'vitest';
 
 import { model, SkillNameError } from './model.ts';
@@ -24,7 +24,9 @@ describe(model, () => {
 
 		const { units } = model(plugin);
 
-		expect(units).toStrictEqual([
+		expect(
+			units.toSorted(({ anchor: a }, { anchor: b }) => compareCodeUnits(a, b)),
+		).toStrictEqual([
 			{
 				anchor: 'skills/triage.v2/SKILL.md',
 				names: ['probe:triage-issues'],
@@ -36,19 +38,19 @@ describe(model, () => {
 				executes: false,
 			},
 			{
-				anchor: 'skills/triage.v2/references/labels.md',
-				names: [],
-				members: [{ path: 'skills/triage.v2/references/labels.md', part: 'body' }],
-				includes: [],
-				executes: false,
-			},
-			{
 				anchor: 'skills/triage.v2/nested/SKILL.md',
 				names: ['probe:nested'],
 				members: [
 					{ path: 'skills/triage.v2/nested/SKILL.md', part: 'body' },
 					{ path: 'skills/triage.v2/nested/data.json', part: 'file' },
 				],
+				includes: [],
+				executes: false,
+			},
+			{
+				anchor: 'skills/triage.v2/references/labels.md',
+				names: [],
+				members: [{ path: 'skills/triage.v2/references/labels.md', part: 'body' }],
 				includes: [],
 				executes: false,
 			},
@@ -91,7 +93,9 @@ describe(model, () => {
 		};
 		const { units } = model(plugin);
 
-		expect(units.map(({ anchor, members }) => ({ anchor, members }))).toStrictEqual([
+		const sorted = units.toSorted(({ anchor: a }, { anchor: b }) => compareCodeUnits(a, b));
+
+		expect(sorted.map(({ anchor, members }) => ({ anchor, members }))).toStrictEqual([
 			{
 				anchor: 'skills/a/SKILL.md',
 				members: [
@@ -122,7 +126,6 @@ describe(model, () => {
 
 		const skill = { 'skills/a/SKILL.md': SKILL };
 		const hooks = '{"name":"probe","hooks":"./config/hooks.json"}';
-
 		const entry = { name: 'probe', hooks: './hooks.json' };
 
 		expect(executesWith(pluginOf(skill))).toBe(false);
@@ -146,7 +149,7 @@ describe(model, () => {
 function pluginOf(texts: Record<string, string>) {
 	const files = new Map(
 		Object.entries(texts)
-			.toSorted(([a], [b]) => (a < b ? -1 : 1))
+			.toSorted(([a], [b]) => compareCodeUnits(a, b))
 			.map(([path, text]) => [path, encoder.encode(text)] as const),
 	);
 	return { name: 'probe', directory: 'probe', files };

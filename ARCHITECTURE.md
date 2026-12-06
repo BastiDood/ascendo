@@ -289,15 +289,15 @@ Discovery also checks each model. Every anchor and every member is a listed file
 
 The model of `codex()` follows the skill loader of Codex 0.172.0:
 
-- A **skill directory** is the directory of a `SKILL.md` below the plugin root. A nested `SKILL.md` starts its own skill directory. A `SKILL.md` at the plugin root is surface.
-- A `skill` unit holds the body of its `SKILL.md` plus every non-Markdown file of its skill directory. Its name is `<plugin>:<name>` by the `name` of its front matter, else by its directory. The installer reports a trigger by the same rule, because both use `skillNameOf`. Two skills with one name are a `SkillNameError`.
+- A **skill directory** is the directory of a `SKILL.md` below the plugin root. A nested `SKILL.md` starts its own skill directory. Codex rejects `./` as a skills path, so a `SKILL.md` at the plugin root is surface.
+- A `skill` unit holds the body of its `SKILL.md` plus every non-Markdown file of its skill directory. Its name is `<plugin>:<name>` by the `name` of its front matter, else by its directory. The installer reports a trigger by the same rule. Two skills with one name are a `SkillNameError`.
 - A `doc` unit is each other Markdown file of a skill directory, body only. It has no name. Only a path mention observes it.
 - `agents/openai.yaml` of a skill directory is surface. Codex reads its policy, interface, and dependencies when it loads the skill into every session.
 - Codex lists a skill by its front matter in every session. Its front matter ends at the first line that trims to `---`. `splitFrontMatter` can end earlier, such as at a `---` inside a value. Such a `SKILL.md` stays surface as a whole. So does a `SKILL.md` that is no UTF-8.
-- Codex has no plugin agents. `agents/`, commands, manifests, and every other file are surface.
-- A manifest or the marketplace entry can place a component anywhere below the plugin root, such as `apps` or an interface asset. Every path that it names outside `skills` and `source` stays surface with every file below it, even inside a skill directory. Codex takes such a path only with `./`. The one exception is `extensions["com.openai"].onboardingSkill`, which the model reads with or without `./`. The model finds skills by their `SKILL.md`, so a `skills` path needs no rule. Codex rejects `./` as a path, so a `SKILL.md` at the plugin root is never a skill.
+- Every file outside skill directories is surface. Codex has no plugin agents.
+- A manifest or the marketplace entry can place a component anywhere below the plugin root, such as `apps` or an interface asset. Every path that it names outside `skills` and `source` stays surface with every file below it, even inside a skill directory. Codex takes such a path only with `./`. The model also takes every text below `extensions` as a path without `./`, which covers `extensions["com.openai"].onboardingSkill`.
 - The plugin runs code in every session if it declares hooks. It declares them in `hooks/hooks.json` or as a `hooks` key in a manifest or in its marketplace entry.
-- The root is the install below `CODEX_HOME`: the marker `plugins/cache/ascendo/` with the path `<plugin>/local/`. The marker leaves out `.codex/`, so that it also matches a call that spells the install as `$CODEX_HOME/plugins/…`, `$env:CODEX_HOME\plugins\…`, or a relative path from `CODEX_HOME`. The agent's shell gets `CODEX_HOME`. The installer and the model take the marker and the path from `plugin/layout.ts`.
+- The root is the install below `CODEX_HOME`: the marker `plugins/cache/ascendo/` with the path `<plugin>/local/`. The marker leaves out `.codex/`, so that it also matches a call that spells the install as `$CODEX_HOME/plugins/…`, `$env:CODEX_HOME\plugins\…`, or a relative path from `CODEX_HOME`. The agent's shell gets `CODEX_HOME`.
 
 `claude()` rejects a plugin without `.claude-plugin/plugin.json` and without a marketplace entry when its directory differs from its name. Claude Code names such a plugin by its directory. A suite that runs only `codex()` loads such a plugin.
 

@@ -10,13 +10,11 @@ import {
 	type PluginModel,
 	type Unit,
 } from '@ascendo/core/adapter';
-import type { JsonObject } from 'type-fest';
+import type { JsonObject, JsonValue } from 'type-fest';
 import { z } from 'zod';
 
-import { CACHE, isManifest, VERSION } from './layout.ts';
-import { skillNameOf } from './skill.ts';
-
-const SKILL = 'SKILL.md';
+import { CACHE, isManifest, Manifest, VERSION } from './layout.ts';
+import { SKILL, skillDirectoriesOf, skillNameOf } from './skill.ts';
 
 /** The metadata of a skill, which Codex reads when it loads the skill into every session. */
 const SKILL_METADATA = 'agents/openai.yaml';
@@ -30,20 +28,6 @@ const HOOKS = 'hooks/hooks.json';
  */
 const MARKER = `${CACHE.join('/')}/`;
 
-/** A manifest or the marketplace entry, which declares the components of a plugin. */
-const Declaration = z.record(z.string(), z.json());
-
-type Json = z.infer<ReturnType<typeof z.json>>;
-
-/** The one path of a declaration that Codex also takes without `./`. */
-const OnboardingSkill = z
-	.looseObject({
-		extensions: z.looseObject({
-			'com.openai': z.looseObject({ onboardingSkill: z.string() }),
-		}),
-	})
-	.transform(({ extensions }) => extensions['com.openai'].onboardingSkill);
-
 /** Like `readFile(path, 'utf8')`, which the installer uses: invalid bytes become U+FFFD, and a BOM stays. */
 const decoder = new TextDecoder('utf-8', { ignoreBOM: true });
 
@@ -54,11 +38,13 @@ const OUTER_WHITE_SPACE = /^\p{White_Space}+|\p{White_Space}+$/gu;
 export class SkillNameError extends PluginSourceError {
 	override readonly name = 'SkillNameError';
 	readonly skill: string;
-	/** The anchors of the two skills, in the order of the files. */
 	readonly anchors: readonly [string, string];
 
 	constructor(plugin: string, skill: string, anchors: readonly [string, string]) {
-		super(plugin, 'gives one name to two skills.');
+		super(
+			plugin,
+			`gives the name \`${skill}\` to both \`${anchors[0]}\` and \`${anchors[1]}\`.`,
+		);
 		this.skill = skill;
 		this.anchors = anchors;
 	}
@@ -69,18 +55,21 @@ export class SkillNameError extends PluginSourceError {
  * nested `SKILL.md` starts its own. Codex has no plugin agents, so every other file is surface.
  */
 export function model({ name, files, entry }: PluginFiles) {
-	const declarations = declarationsOf(files, entry);
-	const declared = declaredPathsOf(declarations).toArray();
-	const units = skillUnitsOf(name, files, path => isBelowAny(declared, path));
+	const declarations = declarationsOf(files, entry).toArray();
+	const declared = declarations
+		.values()
+		.flatMap(declaration => declaredPathsOf(declaration))
+		.toArray();
+	const units = skillUnitsOf(name, files, path => isBelowAny(declared, path)).toArray();
 
-	const names = new Map<string, string>();
-	for (const { anchor, names: own } of units) {
-		for (const skill of own) {
-			const other = names.get(skill);
+	const anchors = new Map<string, string>();
+	for (const { anchor, names } of units) {
+		for (const skill of names) {
+			const other = anchors.get(skill);
 			if (typeof other !== 'undefined') {
 				throw new SkillNameError(name, skill, [other, anchor]);
 			}
-			names.set(skill, anchor);
+			anchors.set(skill, anchor);
 		}
 	}
 
@@ -94,19 +83,16 @@ export function model({ name, files, entry }: PluginFiles) {
 }
 
 /** Each manifest that parses as an object, and the entry. Codex reads nothing from any other manifest. */
-function declarationsOf(files: ReadonlyMap<string, Uint8Array>, entry: JsonObject | undefined) {
-	const declarations = files
-		.entries()
-		.filter(([path]) => isManifest(path))
-		.flatMap(([, content]) => parseDeclaration(decoder.decode(content)))
-		.toArray();
-	if (typeof entry !== 'undefined') declarations.push(Declaration.parse(entry));
-	return declarations;
+function* declarationsOf(files: ReadonlyMap<string, Uint8Array>, entry: JsonObject | undefined) {
+	for (const [path, content] of files) {
+		if (isManifest(path)) yield* parseManifest(decoder.decode(content));
+	}
+	if (typeof entry !== 'undefined') yield entry;
 }
 
-function parseDeclaration(text: string) {
+function parseManifest(text: string) {
 	try {
-		return [Declaration.parse(JSON.parse(text))];
+		return [Manifest.parse(JSON.parse(text))];
 	} catch (error) {
 		if (error instanceof SyntaxError || error instanceof z.ZodError) return [];
 		throw error;
@@ -114,20 +100,14 @@ function parseDeclaration(text: string) {
 }
 
 /**
- * Every path below the plugin root that a declaration names outside its skills, without `./`. Codex
- * takes a path of a declaration only with `./`, except for the onboarding skill of its extensions.
+ * Every path below the plugin root that a declaration names outside its skills and its source, without
+ * `./`. Codex takes such a path only with `./`, except `extensions["com.openai"].onboardingSkill`. The
+ * model takes every text below `extensions` with or without `./`.
  */
-function* declaredPathsOf(declarations: readonly z.infer<typeof Declaration>[]) {
-	for (const declaration of declarations) {
-		for (const [key, value] of Object.entries(declaration)) {
-			if (!isOnDemand(key)) yield* stringsIn(value).flatMap(text => pluginPathOf(text));
-		}
-		const onboardingSkill = onboardingSkillOf(declaration);
-		if (typeof onboardingSkill !== 'undefined') {
-			yield* pluginPathOf(
-				onboardingSkill.startsWith('./') ? onboardingSkill : `./${onboardingSkill}`,
-			);
-		}
+function* declaredPathsOf(declaration: JsonObject) {
+	for (const [key, value] of Object.entries(declaration)) {
+		if (isOnDemand(key)) continue;
+		for (const text of stringsIn(value)) yield* pluginPathOf(text, key === 'extensions');
 	}
 }
 
@@ -142,22 +122,20 @@ function isOnDemand(key: string) {
 	}
 }
 
-function* stringsIn(value: Json): Generator<string> {
+function* stringsIn(value: JsonValue | undefined): Generator<string> {
 	if (typeof value === 'string') {
 		yield value;
-	} else if (Array.isArray(value)) {
-		for (const item of value) yield* stringsIn(item);
-	} else if (value !== null && typeof value === 'object') {
+	} else if (typeof value === 'object' && value !== null) {
 		for (const item of Object.values(value)) yield* stringsIn(item);
 	}
 }
 
-/** The POSIX path below the plugin root that a declared `./` path names; none for any other text. */
-function pluginPathOf(declared: string) {
+/** The POSIX path below the plugin root that `declared` names; none for a text that names no such path. */
+function pluginPathOf(declared: string, acceptsBare: boolean) {
 	const slashed = declared.replaceAll('\\', '/');
-	if (!slashed.startsWith('./')) return [];
+	if (!acceptsBare && !slashed.startsWith('./')) return [];
 
-	const path = posix.normalize(slashed).replace(/\/+$/u, '');
+	const path = posix.normalize(`./${slashed}`).replace(/\/+$/u, '');
 	return isOutside(path) ? [] : [path];
 }
 
@@ -167,82 +145,67 @@ function isOutside(path: string) {
 		case '..':
 			return true;
 		default:
-			return path.startsWith('../') || path.startsWith('/');
+			return path.startsWith('../');
 	}
 }
 
-/** The onboarding skill of the extensions of Codex; absent without one. */
-function onboardingSkillOf(declaration: z.infer<typeof Declaration>) {
-	try {
-		return OnboardingSkill.parse(declaration);
-	} catch (error) {
-		if (error instanceof z.ZodError) return;
-		throw error;
-	}
+/** Whether `path` is a declared path, or a file below one. */
+function isBelowAny(declared: readonly string[], path: string) {
+	return declared.some(other => path === other || path.startsWith(`${other}/`));
 }
 
-/**
- * The `skill` unit of each skill directory and a `doc` unit for each other Markdown file in it. A skill
- * holds the body of its `SKILL.md` and every other file of its directory except its metadata. A file
- * that a declaration names stays surface, as Codex can load it into every session.
- */
-function skillUnitsOf(
+/** The `skill` unit and the `doc` units of each skill directory. */
+function* skillUnitsOf(
 	plugin: string,
 	files: ReadonlyMap<string, Uint8Array>,
 	isDeclared: (path: string) => boolean,
 ) {
-	const directories = new Set(
-		files
-			.keys()
-			.filter(path => path.endsWith(`/${SKILL}`))
-			.map(path => posix.dirname(path)),
-	);
-	const owned = Map.groupBy(
-		files.keys().flatMap(path => {
-			const directory = skillDirectoryOf(directories, path);
-			return typeof directory === 'undefined' ? [] : [{ directory, path }];
-		}),
-		({ directory }) => directory,
-	);
+	const directories = new Set(skillDirectoriesOf(files.keys()));
+	const owned = Map.groupBy(files, ([path]) => skillDirectoryOf(directories, path));
+	for (const [directory, entries] of owned) {
+		if (typeof directory === 'string') {
+			yield* unitsOfSkill(plugin, directory, entries, isDeclared);
+		}
+	}
+}
 
-	return owned
-		.entries()
-		.flatMap(([directory, paths]) => {
-			const anchor = `${directory}/${SKILL}`;
-			const content = files.get(anchor) ?? new Uint8Array();
+/**
+ * The `skill` unit holds the body of its `SKILL.md` and every other file of its directory except its
+ * metadata. Each other Markdown file is a `doc` unit of its body. A file that a declaration names stays
+ * surface, as Codex can load it into every session.
+ */
+function* unitsOfSkill(
+	plugin: string,
+	directory: string,
+	entries: Iterable<readonly [string, Uint8Array]>,
+	isDeclared: (path: string) => boolean,
+) {
+	const anchor = `${directory}/${SKILL}`;
+	const metadata = `${directory}/${SKILL_METADATA}`;
+	const names: string[] = [];
+	const members: Part[] = [];
+	for (const [path, content] of entries) {
+		if (path === anchor) {
 			const text = decoder.decode(content);
-
-			const metadata = `${directory}/${SKILL_METADATA}`;
-			const members: Part[] = [];
-			const units: Unit[] = [
-				{
-					anchor,
-					names: [`${plugin}:${skillNameOf(text, posix.basename(directory))}`],
-					members,
+			names.push(`${plugin}:${skillNameOf(text, directory)}`);
+			if (!isDeclared(path) && isBodyOnDemand(content, text)) {
+				members.push({ path, part: 'body' });
+			}
+		} else if (!isDeclared(path) && path !== metadata) {
+			if (isInert(path)) {
+				yield {
+					anchor: path,
+					names: [],
+					members: [{ path, part: 'body' }],
 					includes: [],
 					executes: false,
-				},
-			];
-			if (!isDeclared(anchor) && isBodyOnDemand(content, text)) {
-				members.push({ path: anchor, part: 'body' });
+				} satisfies Unit;
+			} else {
+				members.push({ path, part: 'file' });
 			}
-			for (const { path } of paths) {
-				if (path === anchor || isDeclared(path)) continue;
-				if (isInert(path)) {
-					units.push({
-						anchor: path,
-						names: [],
-						members: [{ path, part: 'body' }],
-						includes: [],
-						executes: false,
-					});
-				} else if (path !== metadata) {
-					members.push({ path, part: 'file' });
-				}
-			}
-			return units;
-		})
-		.toArray();
+		}
+	}
+	yield { anchor, names, members, includes: [], executes: false } satisfies Unit;
 }
 
 /** The nearest directory of a `SKILL.md` that holds `path`, below the plugin root. */
@@ -295,9 +258,4 @@ function* linesOf(text: string) {
 
 function isDelimiter(line: string) {
 	return line.replaceAll(OUTER_WHITE_SPACE, '') === '---';
-}
-
-/** Whether `path` is a declared path, or a file below one. */
-function isBelowAny(declared: readonly string[], path: string) {
-	return declared.some(other => path === other || path.startsWith(`${other}/`));
 }

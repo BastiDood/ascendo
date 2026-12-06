@@ -1,8 +1,19 @@
+import { posix } from 'node:path';
+
 import { test as hasFrontMatter } from '@std/front-matter/test';
 import { extract } from '@std/front-matter/yaml';
 import { z } from 'zod';
 
+export const SKILL = 'SKILL.md';
+
 const SkillFrontMatter = z.looseObject({ name: z.string().trim().min(1) });
+
+/** The directory of each `SKILL.md` below the plugin root, which is a skill directory. */
+export function* skillDirectoriesOf(paths: Iterable<string>) {
+	for (const path of paths) {
+		if (path.endsWith(`/${SKILL}`)) yield posix.dirname(path);
+	}
+}
 
 /**
  * The name by which Codex lists a skill: the `name` of the front matter of its `SKILL.md`, or the
@@ -15,7 +26,7 @@ export function skillNameOf(text: string, directory: string) {
 		const { name } = SkillFrontMatter.parse(attrs);
 		return name;
 	} catch (error) {
-		if (error instanceof z.ZodError) return directory;
+		if (error instanceof z.ZodError) return posix.basename(directory);
 		throw error;
 	}
 }
@@ -27,6 +38,7 @@ function frontMatterOf(text: string) {
 		const { attrs } = extract(text);
 		return attrs;
 	} catch (error) {
-		if (!(error instanceof SyntaxError)) throw error;
+		if (error instanceof SyntaxError) return;
+		throw error;
 	}
 }
