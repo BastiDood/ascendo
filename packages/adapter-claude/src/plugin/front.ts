@@ -1,69 +1,115 @@
+import { AscendoError } from '@ascendo/core/adapter';
 import { parse } from 'yaml';
 
-/** The front matter keys that shape a unit. */
+/** The front matter keys that shape a skill or a command, read as Claude Code 0.3.337 reads them. */
 export interface Attributes {
-	/** `name` as text. It is empty when missing. */
+	/** `name`. It is empty when missing. */
 	readonly name: string;
-	/** A non-blank `description`. Without one, Claude Code describes the unit by its body. */
+	/** A non-blank `description` or a non-empty `when_to_use`. Without either, Claude Code describes the unit by its body. */
 	readonly described: boolean;
+	/** A truthy `paths`. The model takes every such value as a path condition. */
 	readonly paths: boolean;
+	/** A truthy `hooks`. */
 	readonly hooks: boolean;
-	/** The skills that an agent preloads. */
+	/** No `disable-model-invocation: true`. Only such a unit can be preloaded. */
+	readonly invocable: boolean;
+}
+
+/** The front matter keys that shape an agent. Claude Code reads `skills` only for an agent. */
+export interface AgentAttributes extends Pick<Attributes, 'name'> {
+	/** The skills that the agent preloads. */
 	readonly skills: readonly string[];
 }
 
 const DELIMITER = '---';
-/** An entry that preloads every skill. */
-const ALL = '*';
-/** The characters at which Claude Code splits an entry of `skills`. */
-const SEPARATORS = [',', ' '];
+/** The longest `name` that Claude Code keeps. */
+const NAME_LIMIT = 256;
 
-/** Throws a `YAMLParseError` for YAML that does not parse. Claude Code also merges `<<`. */
-export function attributesOf(front: string) {
-	if (front === '') return attributesOfDocument({});
+/** A key of the wrong shape, or `mapping` for a front matter that is no mapping. */
+type Problem =
+	| 'mapping'
+	| 'name'
+	| 'description'
+	| 'when_to_use'
+	| 'disable-model-invocation'
+	| 'skills';
 
-	const yaml = front.slice(front.indexOf('\n') + 1, front.lastIndexOf(DELIMITER));
-	return attributesOfDocument(parse(yaml, { merge: true, logLevel: 'error' }));
+/** A front matter that Claude Code tolerates but reads otherwise than written. */
+export class FrontMatterValueError extends AscendoError {
+	override readonly name = 'FrontMatterValueError';
+	readonly problem: Problem;
+
+	constructor(problem: Problem) {
+		super(`${messageOf(problem)}.`);
+		this.problem = problem;
+	}
 }
 
-/** The attributes of a parsed front matter. A key with a `null` value is missing. Throws a `SyntaxError` for a value of the wrong shape. */
-export function attributesOfDocument(document: unknown) {
-	const table = new Map<string, unknown>(
-		typeof document === 'object' && document !== null
-			? Object.entries(document).filter(([, value]) => value !== null)
-			: [],
-	);
+function messageOf(problem: Problem) {
+	switch (problem) {
+		case 'mapping':
+			return 'The front matter is no mapping';
+		case 'name':
+			return `\`name\` is no text of at most ${NAME_LIMIT} characters`;
+		case 'description':
+		case 'when_to_use':
+			return `\`${problem}\` is no text`;
+		case 'disable-model-invocation':
+			return '`disable-model-invocation` is no boolean';
+		case 'skills':
+			return 'Each entry of `skills` must be one skill name without commas or spaces. Write a list instead: `skills: [triage, label]`';
+	}
+}
+
+/** The keys of a front matter. Throws for YAML that does not parse, for duplicate keys, and for a front matter that is no mapping. Like Claude Code, it merges `<<`. */
+export function frontMatterOf(front: string) {
+	const yaml = front.slice(front.indexOf('\n') + 1, front.lastIndexOf(DELIMITER));
+	const document: unknown = parse(yaml, { merge: true, logLevel: 'error' });
+	if (document === null) return new Map<string, unknown>();
+	if (typeof document !== 'object' || Array.isArray(document)) {
+		throw new FrontMatterValueError('mapping');
+	}
+	return new Map<string, unknown>(Object.entries(document));
+}
+
+/** The attributes of the front matter of a skill or a command. A `null` value is missing. */
+export function attributesOf(table: ReadonlyMap<string, unknown>) {
+	const description = table.get('description') ?? '';
+	if (typeof description !== 'string') throw new FrontMatterValueError('description');
+	const whenToUse = table.get('when_to_use') ?? '';
+	if (typeof whenToUse !== 'string') throw new FrontMatterValueError('when_to_use');
+	const disabled = table.get('disable-model-invocation') ?? false;
+	if (typeof disabled !== 'boolean') throw new FrontMatterValueError('disable-model-invocation');
 	return {
-		name: textOf(table, 'name'),
-		described: textOf(table, 'description').trim() !== '',
-		paths: table.has('paths'),
-		hooks: table.has('hooks'),
-		skills: skillsOf(table.get('skills')),
+		name: nameIn(table),
+		described: description.trim() !== '' || whenToUse !== '',
+		paths: Boolean(table.get('paths')),
+		hooks: Boolean(table.get('hooks')),
+		invocable: !disabled,
 	} satisfies Attributes;
 }
 
-/** A text value. It is empty when missing. */
-function textOf(table: ReadonlyMap<string, unknown>, key: string) {
-	const value = table.get(key) ?? '';
-	if (typeof value !== 'string') throw new SyntaxError(`\`${key}\` is no text.`);
-	return value;
-}
-
-/** A skill name or a list of skill names. Claude Code would split or trim any other entry. */
-function skillsOf(value: unknown) {
-	if (typeof value === 'undefined') return [];
+/** The attributes of the front matter of an agent. An entry of `skills` is one name without a comma or a space. */
+export function agentAttributesOf(table: ReadonlyMap<string, unknown>) {
+	const value = table.get('skills') ?? [];
 	const entries: readonly unknown[] = Array.isArray(value) ? value : [value];
-	const names = entries.filter(entry => typeof entry === 'string').filter(name => isName(name));
-	if (names.length !== entries.length) {
-		throw new SyntaxError('`skills` holds an entry that is no single skill name.');
-	}
-	return names.includes(ALL) ? [ALL] : names;
+	const skills = entries.map(entry => {
+		if (
+			typeof entry === 'string' &&
+			entry !== '' &&
+			entry.trim() === entry &&
+			!entry.includes(',') &&
+			!entry.includes(' ')
+		) {
+			return entry;
+		}
+		throw new FrontMatterValueError('skills');
+	});
+	return { name: nameIn(table), skills } satisfies AgentAttributes;
 }
 
-function isName(name: string) {
-	return (
-		name !== '' &&
-		name.trim() === name &&
-		!SEPARATORS.some(separator => name.includes(separator))
-	);
+function nameIn(table: ReadonlyMap<string, unknown>) {
+	const name = table.get('name') ?? '';
+	if (typeof name === 'string' && name.length <= NAME_LIMIT) return name;
+	throw new FrontMatterValueError('name');
 }
