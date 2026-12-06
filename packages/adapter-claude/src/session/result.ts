@@ -1,6 +1,7 @@
 import type {
 	SDKRateLimitInfo,
 	SDKResultMessage,
+	SDKResultSuccess,
 	SDKSystemMessage,
 } from '@anthropic-ai/claude-agent-sdk';
 import type { HarnessDescription, RateLimit, Totals } from '@ascendo/core/adapter';
@@ -56,6 +57,20 @@ export function describeSession({ init, result }: Observed) {
 
 function errorsOf(result: SDKResultMessage | undefined) {
 	if (typeof result === 'undefined') return ['The session ended without a result.'];
-	if (result.subtype === 'success') return result.is_error ? [result.result] : [];
+	if (result.subtype === 'success') return result.is_error ? errorsOfFailure(result) : [];
 	return result.errors;
+}
+
+/**
+ * A failed result holds the error text, or the final assistant text when auto mode refused actions
+ * that its safety check could not judge. The errors then name each such action instead.
+ */
+export function errorsOfFailure({
+	result,
+	permission_denials: denials,
+}: Pick<SDKResultSuccess, 'permission_denials' | 'result'>) {
+	const unchecked = denials.flatMap(({ tool_name: tool, auto_mode_unchecked: reason }) =>
+		typeof reason === 'undefined' ? [] : [`Auto mode could not check \`${tool}\` (${reason}).`],
+	);
+	return unchecked.length > 0 ? unchecked : [result];
 }

@@ -828,7 +828,7 @@ The harness owns the isolation of its sessions. `claude()` isolates them as foll
   - `HOME` and `USERPROFILE` set to the home of the session. Without `HOME` and `USERPROFILE`, Claude Code gives its tools the profile of the user. `~` would then reach it.
   - `CLAUDE_CONFIG_DIR` set to `.claude/` in that home.
   - `CLAUDE_CODE_PROJECT_DIR_NAME` set to the constant `session`.
-  - Three switches of the harness. The switches are:
+  - Four switches of the harness. The switches are:
     - `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`: no feature flags, telemetry, error reporting, or auto-update. A feature flag can pick another system prompt variant. Two runs on one machine could then get different prompts.
     - `CLAUDE_CODE_DISABLE_REFUSAL_FALLBACK=1`: a refusal does not switch the session to a fallback model. Every score thus comes from the configured model.
     - `CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1`: no small-model request names the session. This saves its cost in every run.
@@ -842,6 +842,7 @@ The harness owns the isolation of its sessions. `claude()` isolates them as foll
 - Every session has `settingSources: []`, `strictMcpConfig: true`, `persistSession` only for a turn recording, and `settings` with `autoMemoryEnabled: false`, `disableBundledSkills: true`, and the marketplace of its plugins (see [Plugins](#plugins)).
 - An agent session and a turn recording also have `mcpServers` with the fake servers only, `systemPrompt: { type: 'preset', preset: 'claude_code' }`, and the permission mode `auto`. A judge vote has no MCP servers, its own system prompt, and the permission mode `dontAsk` (see [Graders](#graders)).
   - `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` starts every session in the mode `default`, whatever `permissionMode` says. `claude()` therefore calls `setPermissionMode` before it sends the prompt.
+  - Auto mode refuses an action that its safety check could not judge, and the session ends with an error. Its run is thus `errored`, so an outage of the check never lowers a score. The errors name each such action with the reason: `no_verdict` when the check gave no verdict, or `no_check_in_session` when the check did not run in the session.
 - Each session key has one home for the invocation. The home is at `<harness>/agents/<first 16 characters of the key>/` in the directory of the invocation. Its working directory is `workspace/` in the home.
   - The working directory is announced in every conversation. The runs of one case and condition therefore send the same prefix and can share the prompt cache.
   - The runs take turns in the home. Core empties the home before each run and copies the start workspace into `workspace/`. The paths stay the same on every run.
