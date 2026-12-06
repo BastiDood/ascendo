@@ -2,6 +2,7 @@ import { mkdir, rm } from 'node:fs/promises';
 import { dirname } from 'node:path';
 
 import type { AgentOutcome, AgentRun } from '@ascendo/core/adapter';
+import type { Codex, ThreadOptions } from '@openai/codex-sdk';
 import type { Writable } from 'type-fest';
 
 import {
@@ -14,8 +15,11 @@ import {
 } from '#session/index.ts';
 
 import { invokedOf } from './invoked.ts';
+import { mentionedSkills } from './mentions.ts';
+import { sessionReads } from './observed.ts';
 import { installPlugins } from './plugins/index.ts';
-import { readRecording, restoreRecording } from './recording.ts';
+import { recordingOf, restoreRecording, type SessionPlace } from './recording.ts';
+import { readRollouts } from './rollouts.ts';
 import { ServedTools } from './servers.ts';
 import { normalizeItems } from './transcript.ts';
 
@@ -39,16 +43,12 @@ export async function runAgent(
 	await using codexHome = await CodexHome.empty(home);
 	const place = { home, codexHome: codexHome.path, cwd, plugins };
 
-	const { installed, config } = await installPlugins(codexHome.path, plugins);
+	const { skills, config } = await installPlugins(codexHome.path, plugins);
 	const codex = await codexFor(sandbox, home, { ...config, mcp_servers: served.config });
 
 	const settings = sessionSettings(sandbox, overrides);
 	const options = threadOptions(settings, cwd, 'workspace-write');
-	// A copy, so that the recorded thread stays the same.
-	const thread =
-		typeof continues === 'undefined'
-			? codex.startThread(options)
-			: codex.resumeThread(await restoreRecording(continues, place), options);
+	const { thread, restored } = await threadFor(codex, options, place, continues);
 
 	const turn = await runTurn({
 		sandbox,
@@ -60,24 +60,51 @@ export async function runAgent(
 		onTotals,
 	});
 
+	const rollouts = await readRollouts(codexHome.path);
+	const { skills: mentioned, whole } = mentionedSkills(
+		prompt,
+		skills,
+		plugins.map(({ name }) => name),
+	);
 	const outcome: Writable<AgentOutcome> = {
 		messages: normalizeItems(prompt, turn.items),
 		invoked: invokedOf(
-			{ plugins: installed, ignoreCase: process.platform === 'win32' },
+			{ skills, ignoreCase: process.platform === 'win32' },
+			mentioned,
 			turn.items,
 		),
 		session: turn.session,
-		observed: { units: [], whole: [], calls: [], outputs: [], opaque: true },
+		observed: {
+			units: mentioned.map(({ unit }) => unit),
+			whole,
+			...sessionReads(rollouts, restored),
+		},
 	};
 	if (typeof turn.totals === 'undefined') return outcome;
 	outcome.totals = turn.totals;
 
 	// Only a completed turn leaves a rollout that a later turn can continue.
 	if (record && typeof turn.threadId !== 'undefined') {
-		outcome.recording = await readRecording({ ...place, thread: turn.threadId });
+		outcome.recording = recordingOf(rollouts, { ...place, thread: turn.threadId });
 	}
 
 	return outcome;
+}
+
+/**
+ * A new thread or a copy of the recorded thread that the session continues. A copy keeps the
+ * recording unchanged. It also returns the rollout that it starts from.
+ */
+async function threadFor(
+	codex: Codex,
+	options: ThreadOptions,
+	place: SessionPlace,
+	continues?: string,
+) {
+	if (typeof continues === 'undefined') return { thread: codex.startThread(options) };
+
+	const { thread, restored } = await restoreRecording(continues, place);
+	return { thread: codex.resumeThread(thread, options), restored };
 }
 
 /**

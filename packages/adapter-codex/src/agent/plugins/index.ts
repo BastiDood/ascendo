@@ -1,26 +1,34 @@
 import { link, mkdir, readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, posix } from 'node:path';
 
-import { AgentSchema, layOutPlugin, settleAll, type LoadedPlugin } from '@ascendo/core/adapter';
+import {
+	AgentSchema,
+	layOutPlugin,
+	settleAll,
+	type AgentPlugin,
+	type Invoked,
+	type LoadedPlugin,
+	type UnitId,
+} from '@ascendo/core/adapter';
 import { z } from 'zod';
 
 import { CACHE, isManifest, Manifest, MARKETPLACE, VERSION } from '#plugin/layout.ts';
-import { SKILL, skillDirectoriesOf, skillNameOf } from '#plugin/skill.ts';
 
 import { checkSource, manifestOfEntry } from './entry.ts';
 
-/** A plugin as Codex installed it in `CODEX_HOME` of a session. */
-export interface InstalledPlugin {
+/** A skill of a plugin as a session that runs it reports it. */
+export interface PluginSkill extends Invoked {
+	readonly plugin: string;
+	/** The name by which Codex lists the skill. It omits the name of the plugin. */
 	readonly name: string;
-	readonly skills: readonly InstalledSkill[];
+	readonly unit: UnitId;
 }
 
 /** A skill where Codex reads it, below `plugins/cache/` of `CODEX_HOME`. */
 export interface InstalledSkill {
-	/** The name by which Codex lists the skill (see `skillNameOf`). */
-	readonly name: string;
 	/** The directory of its `SKILL.md`. */
 	readonly directory: string;
+	readonly skill: PluginSkill;
 }
 
 /**
@@ -29,17 +37,13 @@ export interface InstalledSkill {
  * cache directory is a link. The cache therefore holds real directories with a hard link to each
  * read-only file. Both are in the directory of the invocation, on one volume.
  */
-export async function installPlugins(codexHome: string, plugins: readonly LoadedPlugin[]) {
+export async function installPlugins(codexHome: string, plugins: readonly AgentPlugin[]) {
 	const cache = join(codexHome, ...CACHE);
-	const installed = await settleAll(
+	const skills = await settleAll(
 		plugins.map(async plugin => {
 			const directory = join(cache, plugin.name, VERSION);
 			await installWithoutServers(plugin, directory);
-
-			return {
-				name: plugin.name,
-				skills: await skillsIn(plugin, directory),
-			} satisfies InstalledPlugin;
+			return skillsIn(plugin, directory);
 		}),
 	);
 
@@ -48,19 +52,30 @@ export async function installPlugins(codexHome: string, plugins: readonly Loaded
 			plugins.map(({ name }) => [`${name}@${MARKETPLACE}`, { enabled: true }]),
 		),
 	};
-	return { installed, config };
+	return { skills: skills.flat(), config };
 }
 
-/** A manifest can list a skill at any path, so each directory with a `SKILL.md` is one. */
-async function skillsIn({ root, files }: LoadedPlugin, directory: string) {
-	return await Promise.all(
-		skillDirectoriesOf(files).map(async path => {
-			const text = await readFile(join(root, path, SKILL), 'utf8');
-			return {
-				name: skillNameOf(text, path),
-				directory: join(directory, path),
-			} satisfies InstalledSkill;
-		}),
+/**
+ * Each skill that the model of the plugin names. Each has the name by which Codex lists it, the
+ * directory of its `SKILL.md` in the install, and its unit.
+ */
+export function skillsIn(
+	{ name: plugin, model }: Pick<AgentPlugin, 'name' | 'model'>,
+	directory: string,
+) {
+	return model.units.flatMap(({ anchor, names }) =>
+		names.map(
+			name =>
+				({
+					directory: join(directory, posix.dirname(anchor)),
+					skill: {
+						kind: 'skill',
+						plugin,
+						name: name.slice(plugin.length + 1),
+						unit: `${plugin}:${anchor}`,
+					},
+				}) satisfies InstalledSkill,
+		),
 	);
 }
 

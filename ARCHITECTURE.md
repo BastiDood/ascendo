@@ -280,7 +280,7 @@ Each harness decides how its sessions consume a plugin. Core never interprets th
 - `roots` are the places besides the copy where a session reaches the plugin root: the installs of the harness and the tokens of its environment.
 - A Markdown file (`.md`) is inert. Any other file can be a script or data that a script reads. Its bytes therefore do not decide what enters the context.
 
-Discovery calls the model of every harness of the suite for every plugin before any session. It passes the bytes that core read from the copy (see [Plugins](#plugins)) and returns the plugin models that it checked. The keys and the observations of each harness use them. A model that throws `PluginSourceError` rejects the plugin for its harness. Discovery throws a `PluginRejectedError` with the harness, the plugin, and the rejection as its `cause`. A suite without that harness never sees the rejection.
+Discovery calls the model of every harness of the suite for every plugin before any session. It passes the bytes that core read from the copy (see [Plugins](#plugins)) and returns the plugin models that it checked. The keys and the observations of each harness use them. Each session also receives the model of every plugin that it loads. Its adapter takes the unit of each skill that the session invoked from these models. A model that throws `PluginSourceError` rejects the plugin for its harness. Discovery throws a `PluginRejectedError` with the harness, the plugin, and the rejection as its `cause`. A suite without that harness never sees the rejection.
 
 Discovery also checks each model. Every anchor and every member is a listed file. No part belongs to two units. No two units share an anchor or a name. Every unit that a unit includes is a unit of the plugin. Only a Markdown file is split into front matter and body. A violation is a bug of the adapter.
 
@@ -314,13 +314,22 @@ The harness reports what a session read as `AgentOutcome.observed`, a `SessionRe
 - `outputs`: the output of each tool call that can name the paths that it touched, such as `rg -l`, `Get-ChildItem -Recurse`, Claude's `Grep` and `Glob`, and the report of a subagent.
 - `opaque`: the adapter could not account for every tool call of the session.
 
-`Invoked.unit` names the unit that the name of an invoked skill or agent resolves to. The Codex harness reports every session as `opaque` with empty lists, so every session observes every loaded plugin whole.
+`Invoked.unit` names the unit that the name of an invoked skill or agent resolves to.
 
 The Claude harness reads the messages of every thread, subagents included. Each tool use is a call, and the text of each tool result is an output. Any tool can print paths, such as a subagent that reports the files that it found. A session that uses a tool whose work can reach the model outside the message stream is `opaque`: `Monitor`, whose output arrives as notifications, `Workflow`, which runs scripted subagents, and `CronCreate`, `ScheduleWakeup`, and `RemoteTrigger`, which start later turns. `Task` is another name of `Agent`. Each `Skill` and `Agent` tool use and each slash command names a skill, an agent, or a command, which resolves in this order:
 
 1. A name that the model of a loaded plugin lists observes that unit. The model lists names that Claude Code does not show, such as the `name` of the front matter of a skill.
 2. A name that only the `init` message of the session lists, outside the namespace of every loaded plugin, belongs to Claude Code or to one of its built-in plugins. It observes nothing. Inside the namespace of a loaded plugin, a name that its model does not list can still load one of its units, such as a name that two of its units share.
 3. Any other name observes every loaded plugin whole. Claude Code resolves a name that it does not find by its suffix, across plugins.
+
+The Codex harness takes the reads of a session from the logs that Codex writes in its state directory, one for each thread. The stream of the SDK carries only the main thread. The adapter therefore reads every log after the turn and before it removes that directory:
+
+- Each tool call of every thread is a call with its full input. The threads of subagents count too. Each tool output is an output. Codex cannot tell a listing from any other output. Every output therefore counts.
+- In code mode, Codex runs each shell command inside a script. The script, each command that it ran with its working directory, and the full output of that command all count. A command that hides its output from the script therefore still counts.
+- A skill that the prompt mentions by its qualified name `$<plugin>:<skill>` is a unit. Codex injects that skill into the context. A mention by a path observes every loaded plugin whole.
+- A line of a log that does not parse stops the run with an error that names the log and the line. So does a tool item of a known type that does not parse.
+- `opaque` is `false`. Codex writes a log for every thread. Ascendo never turns on the guardian review that encrypts the input of a call.
+- A session that continues a turn appends to the restored recording. The log of that thread skips the recording. The session that recorded it already observed its calls. A subagent that forks the thread repeats these calls. That only observes more.
 
 `observeSession` in `packages/core/src/run/observe/` takes the loaded plugins with their models and the reads of a session. It is pure and returns the whole plugins, the observed units, and a pessimization for each plugin that became whole, with its reason and the offending call or line of output:
 
@@ -614,7 +623,7 @@ The front matter writes a trigger as `<plugin>:<name>`. Discovery reads it into 
 
 Claude Code names the skill or agent of a plugin `<plugin>:<name>`. `claude()` reads the plugin from the text before the first `:`.
 
-`codex()` reports a skill for each `SKILL.md` that a successful shell command printed:
+The Codex adapter reports each skill that the prompt mentions and a skill for each `SKILL.md` that a successful shell command printed:
 
 - Codex lists its skills to the model. The model runs a skill by reading its `SKILL.md`.
 - Codex names a skill by the `name` of its front matter. Without a `name`, it names the skill by its directory. `codex()` reports the skill of a plugin by the same name.
@@ -623,7 +632,7 @@ Claude Code names the skill or agent of a plugin `<plugin>:<name>`. `claude()` r
 - The full path of `<skill>/SKILL.md`, at any depth of an installed plugin, names that plugin. Any other `SKILL.md` names a skill without a plugin.
 - Codex has no plugin agents. `codex()` therefore reports no agents.
 - The stream of a thread holds no item of a subagent of Codex. A skill that only a subagent runs therefore does not count. Nor does a skill that the model applies from its description without reading its `SKILL.md`.
-- Codex injects a skill that the prompt names as `$<skill>` into the context. No command reads its `SKILL.md`. `codex()` therefore does not detect that run. A case that expects such a trigger gets the flag `MISSED`.
+- Codex injects a skill that the prompt names as `$<plugin>:<skill>` into the context. The adapter reports that skill as invoked. A mention by a path is not a trigger. Its path depends on where the install lives on the machine.
 
 For each case, the report shows how often each expected trigger fired in the completed plugin runs and which other skills or agents of the plugin fired. A case whose expected trigger did not fire in every completed plugin run has the flag `MISSED`.
 

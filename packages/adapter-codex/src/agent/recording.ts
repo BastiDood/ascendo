@@ -1,12 +1,14 @@
-import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { AscendoError, locationsOf, restore, scrub, type PluginRoot } from '@ascendo/core/adapter';
 
 import { spell } from '#spellings.ts';
 
+import type { Rollout } from './rollouts.ts';
+
 /** The directories of a session that its rollout names. */
-interface SessionPlace {
+export interface SessionPlace {
 	readonly home: string;
 	/** `CODEX_HOME`, which is outside `home`. */
 	readonly codexHome: string;
@@ -28,21 +30,20 @@ export class MissingRolloutError extends AscendoError {
 	}
 }
 
-/** The rollout without the locations of this machine, so that a recording is portable. */
-export async function readRecording({ thread, ...place }: RecordingSource) {
-	const sessions = join(place.codexHome, 'sessions');
-	const entries = await readdir(sessions, { recursive: true });
-	const rollout = entries.find(entry => entry.endsWith(`-${thread}.jsonl`));
+/** The rollout of the thread without the locations of this machine. A recording is therefore portable. */
+export function recordingOf(rollouts: readonly Rollout[], { thread, ...place }: RecordingSource) {
+	// Codex finds the rollout of a thread by the thread ID at the end of its name.
+	const rollout = rollouts.find(({ name }) => name.endsWith(`-${thread}.jsonl`));
 	if (typeof rollout === 'undefined') throw new MissingRolloutError(thread);
 
-	const text = await readFile(join(sessions, rollout), 'utf8');
-	return scrub(text, locationsIn(place, thread));
+	return scrub(rollout.text, locationsIn(place, thread));
 }
 
 /**
  * Writes the recording into the home of the session as the rollout of a new thread, so that every
  * run that continues the recording resumes its own thread. Codex finds a rollout by the thread ID at
- * the end of its name. Returns that ID.
+ * the end of its name. It appends the lines of the turn to that rollout. Returns that ID and the
+ * rollout as written.
  */
 export async function restoreRecording(recording: string, place: SessionPlace) {
 	const thread = crypto.randomUUID();
@@ -56,13 +57,14 @@ export async function restoreRecording(recording: string, place: SessionPlace) {
 	);
 	const stamp = now.toString({ smallestUnit: 'second' }).replaceAll(':', '-');
 
+	const restored = {
+		name: `rollout-${stamp}-${thread}.jsonl`,
+		text: restore(recording, locationsIn(place, thread)),
+	} satisfies Rollout;
 	await mkdir(day, { recursive: true });
-	await writeFile(
-		join(day, `rollout-${stamp}-${thread}.jsonl`),
-		restore(recording, locationsIn(place, thread)),
-	);
+	await writeFile(join(day, restored.name), restored.text);
 
-	return thread;
+	return { thread, restored };
 }
 
 /** The locations that a rollout names, `CODEX_HOME` with the plugins that Codex installed below it among them. */
