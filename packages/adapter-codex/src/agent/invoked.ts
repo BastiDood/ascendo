@@ -1,13 +1,12 @@
 import type { Invoked } from '@ascendo/core/adapter';
 import type { CommandExecutionItem, ThreadItem } from '@openai/codex-sdk';
 
+import { SKILL } from '#plugin/skill.ts';
+
 import type { InstalledSkill, PluginSkill } from './plugins/index.ts';
 
-/** The directory name of a skill, before its `SKILL.md`. */
-const SKILL = /[^\/\\'"\s*?\[\]\{\}]+(?=[\/\\]+SKILL\.md)/giv;
-
-/** A front matter line `name: <skill>`, quoted or not. */
-const NAME_LINE = /^name:[ \t]*["']?(?<name>.*?)["']?[ \t]*$/gmv;
+/** The front matter line that names a skill. */
+const NAME = 'name:';
 
 /** Where the skills of a session are, and whether its paths ignore case, as Windows paths do. */
 export interface SkillPlaces {
@@ -32,8 +31,8 @@ export function invokedOf(
 	for (const item of items) {
 		if (item.type !== 'command_execution' || !succeeded(item)) continue;
 
-		for (const { 0: name, index } of item.command.matchAll(SKILL)) {
-			const text = comparable(item.command.slice(0, index + name.length), places.ignoreCase);
+		for (const { name, end } of skillNamesIn(item.command)) {
+			const text = comparable(item.command.slice(0, end), places.ignoreCase);
 			const skill: Invoked = skillAtEnd(installed, text) ?? { kind: 'skill', name };
 			if (!printsName(item.aggregated_output, skill.name)) continue;
 
@@ -61,12 +60,62 @@ function succeeded({ status, exit_code: code }: CommandExecutionItem) {
 	return status === 'completed' && code === 0;
 }
 
-/** Whether a front matter line of the output names the skill. */
+/** Whether a front matter line of the output names the skill, quoted or not. */
 function printsName(output: string, name: string) {
-	for (const { groups } of output.matchAll(NAME_LINE)) {
-		if (groups?.name === name) return true;
+	const values = new Set([name, `"${name}"`, `'${name}'`]);
+	return output
+		.replaceAll('\r', '\n')
+		.split('\n')
+		.some(line => line.startsWith(NAME) && values.has(line.slice(NAME.length).trim()));
+}
+
+/**
+ * The directory name before each `SKILL.md` of the command and the end of that name. The name ends
+ * at one or more path separators before the `SKILL.md`, in any case.
+ */
+function* skillNamesIn(command: string) {
+	for (let index = 0; index < command.length; ++index) {
+		if (command.slice(index, index + SKILL.length).toLowerCase() !== SKILL.toLowerCase()) {
+			continue;
+		}
+
+		let end = index;
+		while (isSeparator(command.charAt(end - 1))) --end;
+		let start = end;
+		while (isNameChar(command.charAt(start - 1))) --start;
+		if (end < index && start < end) yield { name: command.slice(start, end), end };
 	}
-	return false;
+}
+
+/**
+ * A character that a directory name in a command can hold. A quote, a glob character, a path
+ * separator, and whitespace end the name. So does the start of the command.
+ */
+function isNameChar(char: string) {
+	if (isSeparator(char)) return false;
+	switch (char) {
+		case "'":
+		case '"':
+		case '*':
+		case '?':
+		case '[':
+		case ']':
+		case '{':
+		case '}':
+			return false;
+		default:
+			return char.trim() !== '';
+	}
+}
+
+function isSeparator(char: string) {
+	switch (char) {
+		case '/':
+		case '\\':
+			return true;
+		default:
+			return false;
+	}
 }
 
 /**
@@ -74,6 +123,7 @@ function printsName(output: string, name: string) {
  * backslashes, or with doubled backslashes.
  */
 function comparable(path: string, ignoreCase: boolean) {
-	const separated = path.replaceAll(/[\/\\]+/gv, '/');
+	let separated = path.replaceAll('\\', '/');
+	while (separated.includes('//')) separated = separated.replaceAll('//', '/');
 	return ignoreCase ? separated.toLowerCase() : separated;
 }

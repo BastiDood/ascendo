@@ -31,9 +31,6 @@ const MARKER = `${CACHE.join('/')}/`;
 /** Like `readFile(path, 'utf8')`, which the installer uses: invalid bytes become U+FFFD, and a BOM stays. */
 const decoder = new TextDecoder('utf-8', { ignoreBOM: true });
 
-/** A Rust `str::trim` trims the Unicode `White_Space` property, which excludes the BOM. */
-const OUTER_WHITE_SPACE = /^\p{White_Space}+|\p{White_Space}+$/gu;
-
 /** Two skills of a plugin with one name, which therefore names neither of them alone. */
 export class SkillNameError extends PluginSourceError {
 	override readonly name = 'SkillNameError';
@@ -146,7 +143,9 @@ function pluginPathOf(declared: string, acceptsBare: boolean) {
 	const slashed = declared.replaceAll('\\', '/');
 	if (!acceptsBare && !slashed.startsWith('./')) return [];
 
-	const path = posix.normalize(`./${slashed}`).replace(/\/+$/u, '');
+	// `posix.normalize` keeps at most one trailing slash.
+	const normalized = posix.normalize(`./${slashed}`);
+	const path = normalized.endsWith('/') ? normalized.slice(0, -1) : normalized;
 	return isOutside(path) ? [] : [path];
 }
 
@@ -267,6 +266,10 @@ function* linesOf(text: string) {
 	}
 }
 
+/**
+ * Whether `line` trims to `---` as a Rust `str::trim` trims it. Rust trims U+0085 but keeps the BOM.
+ * JavaScript `trim` does the opposite.
+ */
 function isDelimiter(line: string) {
-	return line.replaceAll(OUTER_WHITE_SPACE, '') === '---';
+	return line.replaceAll('\u0085', ' ').trim() === '---' && !line.includes('\uFEFF');
 }
