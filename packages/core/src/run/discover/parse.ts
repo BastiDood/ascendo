@@ -198,7 +198,7 @@ const DatabaseShape = z.looseObject({
 
 const HarnessExport = z.custom<Harness>(
 	matches(HarnessShape),
-	'Expected a harness, such as claude({ model }) from @ascendo/claude.',
+	'Expected a harness, such as claude({ model }) from @ascendo/adapter-claude.',
 );
 
 const DatabaseExport = z.custom<DatabaseAdapter>(

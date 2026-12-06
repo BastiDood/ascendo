@@ -114,7 +114,7 @@ export interface HarnessSessions {
 	readonly spell: Spell;
 }
 
-/** Runs the sessions with its own settings, such as `claude({ model })` from `@ascendo/claude`, with the tool servers in this process. */
+/** Runs the sessions with its own settings, such as `claude({ model })` from `@ascendo/adapter-claude`, with the tool servers in this process. */
 export interface Harness {
 	/** Names the directories of the harness below `.ascendo/` and below the directory of the invocation, such as `claude`. */
 	readonly id: string;

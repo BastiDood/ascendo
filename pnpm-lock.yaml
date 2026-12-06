@@ -286,7 +286,7 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.4.0(@types/node@26.6.11)(jiti@2.7.0))
 
-  packages/claude:
+  packages/adapter-claude:
     dependencies:
       '@anthropic-ai/claude-agent-sdk':
         specifier: ^0.3.332
@@ -354,7 +354,7 @@ importers:
         specifier: 'catalog:'
         version: 7.0.2
 
-  packages/codex:
+  packages/adapter-codex:
     dependencies:
       '@modelcontextprotocol/node':
         specifier: ^2.1.2

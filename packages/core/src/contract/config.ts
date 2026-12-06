@@ -4,7 +4,7 @@ import type { Harness } from '#adapter/harness.ts';
 /** The default export of `evals/+config.ts`. */
 export interface Config {
 	/**
-	 * Runs the sessions with its own settings, such as `claude({ model })` from `@ascendo/claude`.
+	 * Runs the sessions with its own settings, such as `claude({ model })` from `@ascendo/adapter-claude`.
 	 * Several harnesses run the suite side by side on one scheduler, each with its own reports.
 	 */
 	readonly harness: Harness | readonly Harness[];
