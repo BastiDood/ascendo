@@ -15,7 +15,7 @@ export interface Project {
 }
 
 /** What a plugin consists of, as POSIX paths below it. */
-export interface PluginFiles {
+export interface ListedFiles {
 	/** The files that change what a session does. */
 	readonly files: readonly string[];
 	/** The ignored directories of installed packages, from which the files can import. */
@@ -52,7 +52,7 @@ export async function listPluginFiles(source: string, { root: project, reserved 
 	return {
 		files: file.map(({ path }) => toPosix(relative(plugin, path))),
 		packages: packages.map(({ path }) => toPosix(relative(plugin, path))),
-	} satisfies PluginFiles;
+	} satisfies ListedFiles;
 }
 
 /** The directories from `top` down to the parent of `path`. */

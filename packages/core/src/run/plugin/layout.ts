@@ -4,11 +4,11 @@ import { dirname, join } from 'node:path';
 import type { PluginRoot } from '#run/history/index.ts';
 import { settleAll } from '#run/settle.ts';
 
-import type { PluginFiles } from './list/index.ts';
+import type { ListedFiles } from './list/index.ts';
 import type { Listing } from './marketplace.ts';
 
 /** A plugin at its root, with what it consists of there. */
-export interface LoadedPlugin extends PluginRoot, PluginFiles {
+export interface LoadedPlugin extends PluginRoot, ListedFiles {
 	/** Absent for a plugin that no marketplace lists. */
 	readonly listing?: Listing;
 }
@@ -57,7 +57,7 @@ export async function layOutPlugin(
 }
 
 /** The root of the plugin as `.`, and each directory below it that holds a file or a link. */
-export function directoriesOf({ files, packages }: PluginFiles) {
+export function directoriesOf({ files, packages }: ListedFiles) {
 	const directories = new Set(['.']);
 	for (const path of files) addParents(directories, path);
 	for (const path of packages) addParents(directories, path);

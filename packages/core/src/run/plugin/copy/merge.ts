@@ -1,9 +1,9 @@
 import { posix } from 'node:path';
 
-import type { PluginFiles } from '#run/plugin/list/index.ts';
+import type { ListedFiles } from '#run/plugin/list/index.ts';
 
 /** What is at `path`, a POSIX path below the source; empty for the source itself. */
-export interface PlacedFiles extends PluginFiles {
+export interface PlacedFiles extends ListedFiles {
 	readonly path: string;
 }
 
@@ -27,5 +27,5 @@ export function mergeFiles(parts: readonly PlacedFiles[]) {
 		packages: [...packages].filter(
 			directory => !paths.some(path => path.startsWith(`${directory}/`)),
 		),
-	} satisfies PluginFiles;
+	} satisfies ListedFiles;
 }
