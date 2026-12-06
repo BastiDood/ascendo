@@ -192,31 +192,31 @@ export async function runSuite({
 	};
 
 	// Every harness reads its pin before any session runs, so that a broken pin costs nothing.
-	const lanes = await Promise.all(
+	const started = await Promise.all(
 		harnessesOf(config).flatMap(harness => {
 			const own = cases.filter(
 				({ harness: set }) => typeof set === 'undefined' || set.includes(harness.id),
 			);
-			return own.length === 0 ? [] : [openLane(shared, harness, own)];
+			return own.length === 0 ? [] : [startHarness(shared, harness, own)];
 		}),
 	);
 	for (const {
 		pinContext: { conflict },
-	} of lanes) {
+	} of started) {
 		if (typeof conflict !== 'undefined') onPinConflict(conflict);
 	}
 
 	let total = 0;
 	let finished = 0;
 	return await Promise.all(
-		lanes.map(
-			async lane =>
-				await runLane(shared, lane, {
+		started.map(
+			async each =>
+				await runHarness(shared, each, {
 					onPlanned(count) {
 						total += count;
 					},
 					onFinished(run) {
-						onRun(run, { finished: ++finished, total, harness: lane.harness });
+						onRun(run, { finished: ++finished, total, harness: each.harness });
 					},
 				}),
 		),
@@ -224,7 +224,7 @@ export async function runSuite({
 }
 
 /** Starts one harness, plans its chains, and reads its pin, so that its runs only wait for slots. */
-async function openLane(
+async function startHarness(
 	{
 		root,
 		env,
@@ -297,19 +297,19 @@ async function openLane(
 	};
 }
 
-type Lane = Awaited<ReturnType<typeof openLane>>;
+type StartedHarness = Awaited<ReturnType<typeof startHarness>>;
 
-/** What a lane reports while its waves run. */
-interface LaneProgress {
+/** What a harness reports while its waves run. */
+interface HarnessProgress {
 	readonly onPlanned: (count: number) => void;
 	readonly onFinished: (run: RunRecord) => void;
 }
 
-/** The roles of a lane run their waves side by side on the shared scheduler. */
-async function runLane(
+/** The roles of a harness run their waves side by side on the shared scheduler. */
+async function runHarness(
 	{ root, id, suite, globs, startedAt, mode, signal, failure, maxRuns }: SharedRun,
-	{ harness, invocation, stop, cases, chains, pinContext }: Lane,
-	progress: LaneProgress,
+	{ harness, invocation, stop, cases, chains, pinContext }: StartedHarness,
+	progress: HarnessProgress,
 ) {
 	const roles = await Promise.all(
 		ROLES.flatMap(role => {
@@ -350,7 +350,7 @@ async function runLane(
 }
 
 /** What the waves of one role run with. */
-interface Waves extends LaneProgress {
+interface Waves extends HarnessProgress {
 	readonly invocation: Invocation;
 	readonly failure: AbortController;
 	readonly maxRuns: number;
@@ -362,7 +362,7 @@ interface Waves extends LaneProgress {
  * Runs the waves of one role in two stages. Each wave gives every case of the role the same number
  * of new runs. After the first wave, the planner sizes at most one more wave from its completed
  * runs, once, up to `maxRuns`. `lite` caps `maxRuns` at the first wave, so it plans no second wave,
- * and a stopped lane runs no further wave.
+ * and a stopped harness runs no further wave.
  */
 async function runWaves(waves: Waves, role: Role) {
 	const ids = new Set<string>();
