@@ -4,14 +4,10 @@ import { join, posix } from 'node:path';
 import { AgentSchema, layOutPlugin, settleAll, type LoadedPlugin } from '@ascendo/core/adapter';
 import { z } from 'zod';
 
+import { CACHE, isManifest, MARKETPLACE, VERSION } from '#plugin/layout.ts';
+import { skillNameOf } from '#plugin/skill.ts';
+
 import { checkSource, manifestOfEntry } from './entry.ts';
-import { skillNameOf } from './skill.ts';
-
-/** The marketplace of every installed plugin, which only names the cache and the config of Codex. */
-const MARKETPLACE = 'ascendo';
-
-/** The cache directory of each plugin, which Codex loads whatever version the manifest names. */
-const VERSION = 'local';
 
 const Manifest = z.record(z.string(), z.json());
 
@@ -36,7 +32,7 @@ export interface InstalledSkill {
  * read-only file. Both are in the directory of the invocation, on one volume.
  */
 export async function installPlugins(codexHome: string, plugins: readonly LoadedPlugin[]) {
-	const cache = join(codexHome, 'plugins', 'cache', MARKETPLACE);
+	const cache = join(codexHome, ...CACHE);
 	const installed = await settleAll(
 		plugins.map(async plugin => {
 			const directory = join(cache, plugin.name, VERSION);
@@ -132,17 +128,4 @@ async function copyWithoutServers(manifest: string, copy: string) {
 	const text = await readFile(manifest, 'utf8');
 	const { mcpServers: _, ...rest } = Manifest.parse(JSON.parse(text));
 	await writeFile(copy, JSON.stringify(rest), { mode: 0o444 });
-}
-
-/** Whether `file` is a manifest of the plugin that Codex reads. */
-function isManifest(file: string) {
-	switch (file) {
-		case 'plugin.json':
-		case '.codex-plugin/plugin.json':
-		case '.claude-plugin/plugin.json':
-		case '.cursor-plugin/plugin.json':
-			return true;
-		default:
-			return false;
-	}
 }
