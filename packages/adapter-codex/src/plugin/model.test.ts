@@ -1,4 +1,4 @@
-import { compareCodeUnits, type PluginFiles } from '@ascendo/core/adapter';
+import { compareCodeUnits, PluginSourceError, type PluginFiles } from '@ascendo/core/adapter';
 import { describe, expect, test } from 'vitest';
 
 import { model, SkillNameError } from './model.ts';
@@ -12,14 +12,14 @@ describe(model, () => {
 		expect.assertions(1);
 
 		const plugin = pluginOf({
-			'.codex-plugin/plugin.json': '{"name":"probe"}',
+			'.codex-plugin/plugin.json': JSON.stringify({ name: 'probe' }),
 			'agents/reviewer.md': '---\nname: reviewer\n---\nReview.\n',
 			'skills/triage.v2/SKILL.md': SKILL,
 			'skills/triage.v2/agents/openai.yaml': 'policy:\n  allow_implicit_invocation: false\n',
 			'skills/triage.v2/references/labels.md': '# Labels\n',
 			'skills/triage.v2/scripts/triage.py': 'print(1)\n',
 			'skills/triage.v2/nested/SKILL.md': 'No front matter.\n',
-			'skills/triage.v2/nested/data.json': '{}',
+			'skills/triage.v2/nested/data.json': JSON.stringify({}),
 		});
 
 		const { units } = model(plugin);
@@ -83,7 +83,7 @@ describe(model, () => {
 			...pluginOf({
 				'.codex-plugin/plugin.json': JSON.stringify(manifest),
 				'skills/a/SKILL.md': '---\nname: a\n---\nBody.\n',
-				'skills/a/app.json': '{}',
+				'skills/a/app.json': JSON.stringify({}),
 				'skills/a/assets/logo.png': 'png',
 				'skills/a/run.py': 'print(1)\n',
 				'skills/b/SKILL.md': '---\nname: b\n---\nBody.\n',
@@ -112,7 +112,7 @@ describe(model, () => {
 
 		const plugin = pluginOf({
 			'.codex-plugin/SKILL.md': SKILL,
-			'.codex-plugin/plugin.json': '{"name":"probe"}',
+			'.codex-plugin/plugin.json': JSON.stringify({ name: 'probe' }),
 		});
 		const { units } = model(plugin);
 
@@ -134,19 +134,35 @@ describe(model, () => {
 	});
 
 	test('executes when the plugin declares hooks', () => {
-		expect.assertions(5);
+		expect.assertions(4);
 
 		const skill = { 'skills/a/SKILL.md': SKILL };
-		const hooks = '{"name":"probe","hooks":"./config/hooks.json"}';
+		const hooks = JSON.stringify({ name: 'probe', hooks: './config/hooks.json' });
 		const entry = { name: 'probe', hooks: './hooks.json' };
 
 		expect(executesWith(pluginOf(skill))).toBe(false);
-		expect(executesWith(pluginOf({ ...skill, 'hooks/hooks.json': '{}' }))).toBe(true);
+		expect(executesWith(pluginOf({ ...skill, 'hooks/hooks.json': JSON.stringify({}) }))).toBe(
+			true,
+		);
 		expect(executesWith(pluginOf({ ...skill, '.claude-plugin/plugin.json': hooks }))).toBe(
 			true,
 		);
-		expect(executesWith(pluginOf({ ...skill, 'plugin.json': '{' }))).toBe(false);
 		expect(executesWith({ ...pluginOf(skill), entry })).toBe(true);
+	});
+
+	test.for([
+		['no JSON', 'Not JSON.'],
+		['no object', JSON.stringify(['probe'])],
+	] as const)('rejects a manifest that is %s', ([, text]) => {
+		expect.assertions(2);
+
+		// Core reads no Cursor manifest. Only the model of Codex therefore checks it.
+		const plugin = pluginOf({ '.cursor-plugin/plugin.json': text });
+
+		expect(() => model(plugin)).toThrow(PluginSourceError);
+		expect(() => model(plugin)).toThrow(
+			'Plugin probe has a manifest `.cursor-plugin/plugin.json` that does not parse.',
+		);
 	});
 
 	test('reaches the plugin in the cache of CODEX_HOME', () => {

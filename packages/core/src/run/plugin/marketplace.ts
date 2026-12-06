@@ -35,8 +35,8 @@ export class PluginSourceError extends AscendoError {
 	override readonly name: string = 'PluginSourceError';
 	readonly plugin: string;
 
-	constructor(plugin: string, problem: string) {
-		super(`Plugin ${plugin} ${problem}`);
+	constructor(plugin: string, problem: string, options?: ErrorOptions) {
+		super(`Plugin ${plugin} ${problem}`, options);
 		this.plugin = plugin;
 	}
 }

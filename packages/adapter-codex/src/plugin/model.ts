@@ -55,7 +55,7 @@ export class SkillNameError extends PluginSourceError {
  * nested `SKILL.md` starts its own. Codex has no plugin agents, so every other file is surface.
  */
 export function model({ name, files, entry }: PluginFiles) {
-	const declarations = declarationsOf(files, entry).toArray();
+	const declarations = declarationsOf(name, files, entry).toArray();
 	const declared = declarations
 		.values()
 		.flatMap(declaration => declaredPathsOf(declaration))
@@ -86,20 +86,27 @@ export function model({ name, files, entry }: PluginFiles) {
 	} satisfies PluginModel;
 }
 
-/** Each manifest that parses as an object, and the entry. Codex reads nothing from any other manifest. */
-function* declarationsOf(files: ReadonlyMap<string, Uint8Array>, entry: JsonObject | undefined) {
+/** Each manifest and the entry. A manifest that does not parse as an object is a `PluginSourceError`. */
+function* declarationsOf(
+	plugin: string,
+	files: ReadonlyMap<string, Uint8Array>,
+	entry: JsonObject | undefined,
+) {
 	for (const [path, content] of files) {
-		if (isManifest(path)) yield* parseManifest(decoder.decode(content));
+		if (isManifest(path)) yield manifestOf(plugin, path, content);
 	}
 	if (typeof entry !== 'undefined') yield entry;
 }
 
-function parseManifest(text: string) {
+function manifestOf(plugin: string, path: string, content: Uint8Array) {
 	try {
-		return [Manifest.parse(JSON.parse(text))];
+		return Manifest.parse(JSON.parse(decoder.decode(content)));
 	} catch (error) {
-		if (error instanceof SyntaxError || error instanceof z.ZodError) return [];
-		throw error;
+		throw error instanceof SyntaxError || error instanceof z.ZodError
+			? new PluginSourceError(plugin, `has a manifest \`${path}\` that does not parse.`, {
+					cause: error,
+				})
+			: error;
 	}
 }
 
