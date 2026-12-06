@@ -2,7 +2,7 @@ import { chmod, mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/
 import { join } from 'node:path';
 
 import type { JsonValue } from 'type-fest';
-import type { z } from 'zod';
+import { z } from 'zod';
 
 import { settleAll } from './settle.ts';
 
@@ -30,8 +30,12 @@ export async function readJson<Value>(file: string, schema: z.ZodType<Value>) {
 		throw error;
 	}
 
-	const { success, data } = schema.safeParse(value);
-	if (success) return data;
+	try {
+		return schema.parse(value);
+	} catch (error) {
+		if (error instanceof z.ZodError) return;
+		throw error;
+	}
 }
 
 export async function writeJson(file: string, value: JsonValue) {
