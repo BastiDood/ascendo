@@ -42,8 +42,7 @@
 		"@types/node": "catalog:",
 		"commander": "catalog:",
 		"tsdown": "catalog:",
-		"typescript": "catalog:",
-		"vitest": "catalog:"
+		"typescript": "catalog:"
 	},
 	"engines": {
 		"node": "^26.12.1"
