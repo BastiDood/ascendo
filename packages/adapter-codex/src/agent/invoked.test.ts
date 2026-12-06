@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 
 import { invokedOf } from './invoked.ts';
 
-const PLUGIN = String.raw`C:\Temp\ascendo-a\codex\agents\0fb5\.codex\plugins\cache\ascendo\probe\1.2.3`;
+const PLUGIN = String.raw`C:\Temp\ascendo-a\codex\agents\+codex\0fb5\.codex\plugins\cache\ascendo\probe\local`;
 const PLUGINS = [
 	{
 		name: 'probe',
@@ -16,7 +16,7 @@ const PLUGINS = [
 	},
 ];
 const GREET =
-	'C:/Temp/ascendo-a/codex/agents/0fb5/.codex/plugins/cache/ascendo/probe/1.2.3/skills/greet/SKILL.md';
+	'C:/Temp/ascendo-a/codex/agents/+codex/0fb5/.codex/plugins/cache/ascendo/probe/local/skills/greet/SKILL.md';
 
 describe(invokedOf, () => {
 	test('reads the skill of each SKILL.md that a command printed, once', () => {

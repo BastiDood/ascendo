@@ -4,6 +4,7 @@ import type { Writable } from 'type-fest';
 
 import {
 	codexFor,
+	codexHomeOf,
 	runTurn,
 	sessionSettings,
 	threadOptions,
@@ -16,7 +17,12 @@ export async function runJudge(
 	{ prompt, instructions, output, overrides, home, cwd, raw, signal, onTotals }: JudgeRun,
 ) {
 	const settings = sessionSettings(sandbox, overrides);
-	const codex = await codexFor(sandbox, home, { developer_instructions: instructions });
+	// The votes of one attempt share the home, so their `CODEX_HOME` goes with the invocation.
+	const codex = await codexFor(
+		sandbox,
+		{ home, codexHome: codexHomeOf(home) },
+		{ developer_instructions: instructions },
+	);
 	const thread = codex.startThread(threadOptions(settings, cwd, 'read-only'));
 	// The API takes a strict JSON schema without its `$schema` keyword.
 	const { $schema: _, ...outputSchema } = output['~standard'].jsonSchema.output({

@@ -250,7 +250,7 @@ The plugin condition of `claude()` loads the plugins of its set in place:
 - A plugin that no marketplace lists is in `plugins` with `skipMcpDiscovery: true`. Claude Code then reads none of its MCP declarations.
 - Claude Code skips a plugin that it cannot load. A session whose `init` message lacks a plugin of the set is a `PluginLoadError`. One cause is a marketplace with a name that Claude Code reserves, such as `claude-plugins-official`.
 
-The plugin condition of `codex()` installs each plugin of its set into the home of the session. The install matches `codex plugin add`:
+The plugin condition of `codex()` installs each plugin of its set into `CODEX_HOME` of the session. The install matches `codex plugin add`:
 
 - Codex loads a plugin only from `plugins/cache/<marketplace>/<plugin>/<version>/` of `CODEX_HOME`. It loads no plugin whose directory there is a symbolic link or a junction.
   - Each session therefore gets real directories at `plugins/cache/ascendo/<plugin>/local/`. Each file there is a hard link to a read-only file of the copy. `node_modules/` is linked as in the copy.
@@ -398,7 +398,8 @@ A turn is recorded once for each session key and resumed by every case that cont
 
 - `session.jsonl`: the session of the harness, such as the session file of Claude Code or the rollout of Codex.
   - The harness replaces the working directory, the home directory, the root of each loaded plugin, and the session ID by placeholders.
-  - The config directory of the harness sits in the home. The placeholder of the home therefore covers it.
+  - The config directory of `claude()` sits in the home. The placeholder of the home therefore covers it.
+  - `CODEX_HOME` of `codex()` sits outside the home. It gets a placeholder of its own, which also covers the plugins that Codex installs below it.
   - The placeholders make the recording portable. The harness restores them for each session that continues the turn.
   - The harness replaces each path in every spelling that it writes the path in. Each spelling gets a placeholder of its own. The harness restores each spelling as it was.
   - Core reads the forward-slash form of a path as the path itself. That form therefore comes back in the native form. Windows reads both.
@@ -862,7 +863,10 @@ The harness owns the isolation of its sessions. `claude()` isolates them as foll
 - A Codex process serves one session. The config of a Codex process applies to all its threads.
 - The environment of a session is:
   - `CODEX_API_KEY`.
-  - `CODEX_HOME` set to `.codex/` in the home of the session.
+  - `CODEX_HOME` set to `+codex/<name of the home>/.codex/` beside the home of the session.
+    - A shell command that searches `~` therefore does not reach the installed plugins. The directory keeps the name `.codex`, as on the machine of a user.
+    - Codex reads its plugins and writes its rollouts there. Its config needs no file, because `codex()` passes the config as overrides.
+    - An agent session empties the directory at its start and removes it at its end. The votes of the judges of one attempt share one, which the directory of the invocation takes with it.
   - `HOME` and `USERPROFILE` set to the home of the session.
   - `PATH` of the host. The shell commands of the agent find their programs through it.
   - `SystemDrive` and `LOCALAPPDATA` of the host on Windows. The native sandbox of Windows requires them.

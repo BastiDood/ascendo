@@ -79,12 +79,21 @@ async function skillFilesBelow(profile: string | undefined) {
 	return entries.filter(entry => basename(entry) === 'SKILL.md').map(entry => join(root, entry));
 }
 
+/** The home of a session and its `CODEX_HOME`, which `codexHomeOf` places outside the home. */
+export interface CodexPlace {
+	readonly home: string;
+	readonly codexHome: string;
+}
+
 /**
  * A Codex process for one session, because the config of a Codex instance applies to all its
  * threads. Codex refuses a `CODEX_HOME` that does not exist.
  */
-export async function codexFor({ key, host, userSkills }: Sandbox, home: string, config: Config) {
-	const codexHome = codexHomeOf(home);
+export async function codexFor(
+	{ key, host, userSkills }: Sandbox,
+	{ home, codexHome }: CodexPlace,
+	config: Config,
+) {
 	const [hidden] = await Promise.all([userSkills.list(), mkdir(codexHome, { recursive: true })]);
 
 	return new Codex({
@@ -97,11 +106,6 @@ export async function codexFor({ key, host, userSkills }: Sandbox, home: string,
 		},
 		config: { ...isolation(hidden), ...config },
 	});
-}
-
-/** `CODEX_HOME` of a session: `.codex/` in its home, as on the machine of a user. */
-export function codexHomeOf(home: string) {
-	return join(home, '.codex');
 }
 
 /**
@@ -125,6 +129,16 @@ function isolation(hidden: readonly string[]) {
 	};
 	if (process.platform === 'win32') config.windows = { sandbox: 'mxc' };
 	return config;
+}
+
+/**
+ * `CODEX_HOME` of a session: `+codex/<name of the home>/.codex/` beside its home. A command of the
+ * agent that searches its home then does not reach the plugins below `CODEX_HOME`, and the directory
+ * keeps the name that it has on the machine of a user. Each home has a name of its own in its
+ * directory, so no two homes share a `CODEX_HOME`.
+ */
+export function codexHomeOf(home: string) {
+	return join(dirname(home), '+codex', basename(home), '.codex');
 }
 
 /** No approvals, no network, and no web search, so that a session depends only on its case. */

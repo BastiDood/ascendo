@@ -15,7 +15,7 @@ const VERSION = 'local';
 
 const Manifest = z.record(z.string(), z.json());
 
-/** A plugin as Codex installed it in the home of a session. */
+/** A plugin as Codex installed it in `CODEX_HOME` of a session. */
 export interface InstalledPlugin {
 	readonly name: string;
 	readonly skills: readonly InstalledSkill[];
