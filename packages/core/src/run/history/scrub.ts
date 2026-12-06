@@ -14,8 +14,10 @@ export interface Location {
 /** The directories that a stored session names, which differ on every run and every machine. */
 export interface Locations {
 	readonly cwd: Location;
-	/** The home of the session, which also holds the state of the harness. */
+	/** The home of the session, which also holds the state of the harness unless `state` does. */
 	readonly home: Location;
+	/** Where the harness keeps its state, when that is outside the home, such as `CODEX_HOME` of `codex()`. */
+	readonly state?: Location;
 	/** The directory of each loaded plugin, by name; the baseline condition loads none. */
 	readonly plugins: Readonly<Record<string, Location>>;
 	/**
@@ -107,7 +109,7 @@ function positionOf(text: string, search: string, from: number) {
 }
 
 /** Each spelling of each location with its placeholder; each plugin has its own, by name. */
-function entriesOf({ cwd, home, plugins, session }: Locations) {
+function entriesOf({ cwd, home, state, plugins, session }: Locations) {
 	const named: [string, Location][] = [
 		['cwd', cwd],
 		['home', home],
@@ -115,6 +117,7 @@ function entriesOf({ cwd, home, plugins, session }: Locations) {
 			([name, plugin]) => [`plugin:${name}`, plugin] satisfies [string, Location],
 		),
 	];
+	if (typeof state !== 'undefined') named.push(['state', state]);
 
 	const entries: [string, string][] = [];
 	for (const [name, { path, aliases }] of named) {

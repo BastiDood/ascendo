@@ -95,12 +95,14 @@ export type Spell = (path: string) => Aliases;
 interface LocationPaths {
 	readonly cwd: string;
 	readonly home: string;
+	/** Where the harness keeps its state, when that is outside `home`. */
+	readonly state?: string;
 	readonly session?: string;
 }
 
 /** The locations with the aliases that `spell` gives each one. */
 export function locationsOf(
-	{ cwd, home, session }: LocationPaths,
+	{ cwd, home, state, session }: LocationPaths,
 	plugins: readonly PluginRoot[],
 	spell: Spell,
 ) {
@@ -109,6 +111,7 @@ export function locationsOf(
 		home: locate(home, spell),
 		plugins: Object.fromEntries(plugins.map(({ name, root }) => [name, locate(root, spell)])),
 	};
+	if (typeof state !== 'undefined') locations.state = locate(state, spell);
 	if (typeof session !== 'undefined') locations.session = session;
 	return locations;
 }

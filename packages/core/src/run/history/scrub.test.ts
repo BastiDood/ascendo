@@ -69,6 +69,22 @@ describe(scrub, () => {
 		expect(scrub('"/tmp/home/.claude/a"', nested)).toBe('"{{ascendo:home}}/.claude/a"');
 	});
 
+	test('replaces the state of the harness outside the home', () => {
+		expect.assertions(2);
+
+		const outside = {
+			cwd: { path: '/tmp/agents/0fb5/workspace', aliases: {} },
+			home: { path: '/tmp/agents/0fb5', aliases: {} },
+			state: { path: '/tmp/agents/+codex/0fb5/.codex', aliases: { url: 'file:///tmp/s' } },
+			plugins: {},
+		};
+		const line = '"/tmp/agents/+codex/0fb5/.codex/plugins/a" "file:///tmp/s/sessions"';
+		const scrubbed = scrub(line, outside);
+
+		expect(scrubbed).toBe('"{{ascendo:state}}/plugins/a" "{{ascendo:state:url}}/sessions"');
+		expect(restore(scrubbed, outside)).toBe(line);
+	});
+
 	test('leaves the plugin alone in the baseline condition', () => {
 		expect.assertions(1);
 
