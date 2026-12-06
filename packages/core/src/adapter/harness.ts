@@ -41,7 +41,7 @@ export interface AgentRun extends SessionRun {
 	/** The overrides that the case or the turn gives this harness, which `Harness.overrides` checked. */
 	readonly overrides: JsonObject;
 	/** The plugins under test, each at its read-only copy; none in the baseline condition. */
-	readonly plugins: readonly LoadedPlugin[];
+	readonly plugins: readonly AgentPlugin[];
 	readonly servers: readonly ToolServer[];
 	/**
 	 * The `recording` of the turn that this session continues. The harness restores it below `home`
@@ -50,6 +50,11 @@ export interface AgentRun extends SessionRun {
 	readonly continues?: string;
 	/** A recorded turn keeps its session, which the outcome returns as `recording`. */
 	readonly record: boolean;
+}
+
+/** A plugin under test, with its model for the harness of the session. */
+export interface AgentPlugin extends LoadedPlugin {
+	readonly model: PluginModel;
 }
 
 export interface AgentOutcome {

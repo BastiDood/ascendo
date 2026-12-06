@@ -1,6 +1,7 @@
 export type { DatabaseAdapter, OpenDatabase, Row, SchemaModule } from './database.ts';
 export type {
 	AgentOutcome,
+	AgentPlugin,
 	AgentRun,
 	Harness,
 	HarnessHost,
