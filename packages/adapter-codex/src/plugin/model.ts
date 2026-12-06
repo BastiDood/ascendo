@@ -60,7 +60,11 @@ export function model({ name, files, entry }: PluginFiles) {
 		.values()
 		.flatMap(declaration => declaredPathsOf(declaration))
 		.toArray();
-	const units = skillUnitsOf(name, files, path => isBelowAny(declared, path)).toArray();
+	const units = skillUnitsOf(
+		name,
+		files,
+		path => isManifest(path) || isBelowAny(declared, path),
+	).toArray();
 
 	const anchors = new Map<string, string>();
 	for (const { anchor, names } of units) {
@@ -158,27 +162,27 @@ function isBelowAny(declared: readonly string[], path: string) {
 function* skillUnitsOf(
 	plugin: string,
 	files: ReadonlyMap<string, Uint8Array>,
-	isDeclared: (path: string) => boolean,
+	isSurface: (path: string) => boolean,
 ) {
 	const directories = new Set(skillDirectoriesOf(files.keys()));
 	const owned = Map.groupBy(files, ([path]) => skillDirectoryOf(directories, path));
 	for (const [directory, entries] of owned) {
 		if (typeof directory === 'string') {
-			yield* unitsOfSkill(plugin, directory, entries, isDeclared);
+			yield* unitsOfSkill(plugin, directory, entries, isSurface);
 		}
 	}
 }
 
 /**
  * The `skill` unit holds the body of its `SKILL.md` and every other file of its directory except its
- * metadata. Each other Markdown file is a `doc` unit of its body. A file that a declaration names stays
- * surface, as Codex can load it into every session.
+ * metadata. Each other Markdown file is a `doc` unit of its body. A manifest and a file that a
+ * declaration names stay surface, as Codex can load them into every session.
  */
 function* unitsOfSkill(
 	plugin: string,
 	directory: string,
 	entries: Iterable<readonly [string, Uint8Array]>,
-	isDeclared: (path: string) => boolean,
+	isSurface: (path: string) => boolean,
 ) {
 	const anchor = `${directory}/${SKILL}`;
 	const metadata = `${directory}/${SKILL_METADATA}`;
@@ -188,10 +192,10 @@ function* unitsOfSkill(
 		if (path === anchor) {
 			const text = decoder.decode(content);
 			names.push(`${plugin}:${skillNameOf(text, directory)}`);
-			if (!isDeclared(path) && isBodyOnDemand(content, text)) {
+			if (!isSurface(path) && isBodyOnDemand(content, text)) {
 				members.push({ path, part: 'body' });
 			}
-		} else if (!isDeclared(path) && path !== metadata) {
+		} else if (!isSurface(path) && path !== metadata) {
 			if (isInert(path)) {
 				yield {
 					anchor: path,

@@ -107,6 +107,18 @@ describe(model, () => {
 		]);
 	});
 
+	test('keeps a manifest in a skill directory surface', () => {
+		expect.assertions(1);
+
+		const plugin = pluginOf({
+			'.codex-plugin/SKILL.md': SKILL,
+			'.codex-plugin/plugin.json': '{"name":"probe"}',
+		});
+		const { units } = model(plugin);
+
+		expect(units[0]?.members).toStrictEqual([{ path: '.codex-plugin/SKILL.md', part: 'body' }]);
+	});
+
 	test('rejects two skills with one name', () => {
 		expect.assertions(2);
 
