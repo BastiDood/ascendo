@@ -48,7 +48,7 @@ export function checkModel(harness: string, { name, files }: PluginFiles, { unit
 				throw fail(`splits ${path} in ${anchor}, which is no Markdown file.`);
 			}
 
-			const claimed = owners.get(path) ?? new Map<PartKind, string>();
+			const claimed = owners.getOrInsertComputed(path, () => new Map<PartKind, string>());
 			const other = claimed
 				.entries()
 				.find(([kind, owner]) => owner !== anchor && overlaps(kind, part));
@@ -59,7 +59,6 @@ export function checkModel(harness: string, { name, files }: PluginFiles, { unit
 				);
 			}
 			claimed.set(part, anchor);
-			owners.set(path, claimed);
 		}
 	}
 	for (const { anchor, includes } of units) {
@@ -109,9 +108,7 @@ export function surfaceDigest(plugin: ModeledPlugin) {
 
 	const claimed = new Map<string, Set<PartKind>>();
 	for (const { path, part } of model.units.flatMap(({ members }) => members)) {
-		const kinds = claimed.get(path) ?? new Set<PartKind>();
-		kinds.add(part);
-		claimed.set(path, kinds);
+		claimed.getOrInsertComputed(path, () => new Set<PartKind>()).add(part);
 	}
 
 	const parts = Array.from(files.keys(), path => {

@@ -33,7 +33,7 @@ export function judgesOf(harnesses: readonly Harness[]) {
 	const byId = new Map<string, Harness>();
 	for (const harness of harnesses) {
 		const judge = judgeOf(harness);
-		if (!byId.has(judge.id)) byId.set(judge.id, judge);
+		byId.getOrInsert(judge.id, judge);
 	}
 	return byId.values().toArray();
 }

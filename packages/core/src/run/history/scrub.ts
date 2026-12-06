@@ -36,7 +36,7 @@ export function scrub(text: string, locations: Locations) {
 	const placeholders = new Map<string, string>();
 	for (const [placeholder, path] of entriesOf(locations)) {
 		for (const form of formsOf(path)) {
-			if (!placeholders.has(form)) placeholders.set(form, placeholder);
+			placeholders.getOrInsert(form, placeholder);
 		}
 	}
 
