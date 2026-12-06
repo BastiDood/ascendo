@@ -289,6 +289,56 @@ Discovery also checks each model. Every anchor and every member is a listed file
 
 `claude()` rejects a plugin without `.claude-plugin/plugin.json` and without a marketplace entry when its directory differs from its name. Claude Code names such a plugin by its directory. A suite that runs only `codex()` loads such a plugin.
 
+### Observation
+
+A session observes a unit when its context can hold the unit. It observes a plugin **whole** when Ascendo cannot tell which parts of the plugin it reached. Ascendo never parses a command, a script, or a path. It matches the text of each tool call against strings that it computed itself, and it assumes the whole plugin wherever that match explains nothing. Over-invalidation is acceptable. A stale reuse is a bug.
+
+The harness reports what a session read as `AgentOutcome.observed`, a `SessionReads`:
+
+- `units`: the units that the harness loaded without a path, as `<plugin>:<anchor>`, such as an invoked skill, an agent, or an expanded command.
+- `whole`: the plugins whose loaded content the adapter could not map to a unit.
+- `calls`: the input of each tool call of every thread, subagents included, as text: the tool name and its full input, with the working directory where the harness records one.
+- `outputs`: the output of each tool call whose output the harness defines as a listing of the paths that it touched, such as `rg -l`, `Get-ChildItem -Recurse`, and Claude's `Grep` and `Glob`.
+- `opaque`: the adapter could not account for every tool call of the session.
+
+`Invoked.unit` names the unit that the name of an invoked skill or agent resolves to. `claude()` and `codex()` report every session as `opaque` with empty lists, so every session observes every loaded plugin whole.
+
+`observeSession` in `packages/core/src/run/observe/` takes the loaded plugins with their models and the reads of a session. It is pure and returns the whole plugins, the observed units, and a pessimization for each plugin that became whole, with its reason and the offending call or line of output:
+
+1. An `opaque` session observes every loaded plugin whole (`opaque`).
+2. Each plugin in `whole` is whole (`unexplained`). The `units` are closed over `includes`, as an agent preloads its skills. When one of them runs code, every loaded plugin is whole (`executes`), because a process can read the files of every plugin.
+3. Each call is matched against the roots of every plugin (below).
+4. Each line of each output is matched the same way, against the roots with a path only. A token of the environment appears only in a command. A printed path ends at its line, so a `..` on one line cannot continue a marker on an earlier one. A call stays one text, because a `..` after a `cd` into a root climbs from that root.
+
+A unit or a plugin of `SessionReads` that the session did not load is a bug of the adapter, and `observeSession` throws.
+
+**Roots.** Each plugin has the root of its copy, the marker `+plugins/` with the path of its entry, such as `tracker/`, and the roots of its model. A marker is the text that every plugin of the place shares, such as `.codex/plugins/cache/ascendo/` or `${CLAUDE_PLUGIN_ROOT}`. A root matches every spelling that ends with it: an absolute path, `~/…`, `$HOME/…`, and a relative path such as `../../../+plugins/tracker/`.
+
+**Normalization.** Each call, each marker, each path, and each file path pass through one normalization, a loop over the characters without a `RegExp`: Unicode NFC, `toLowerCase()`, and one `/` for every run of `/` and `\`. A JSON-escaped Windows path then reads like a POSIX path. A second copy of each call has every `%XX` escape decoded, so that a `file:` URL with `%2B` for `+` matches. Both copies are scanned.
+
+**Matching.** For each occurrence of a marker:
+
+- When a `..` follows the start of the marker anywhere in the call or the line, every loaded plugin is whole. A `..` after a root can climb into the root of any plugin, as in `cat …/+plugins/tracker/../other/skills/ping/SKILL.md`. A `..` before the marker only climbs to the directory that holds the root.
+- When no plugin's path follows the marker, every loaded plugin is whole. That covers a root that a quote splits, such as `+plugins/"tracker"/…`, the root of the marketplace, and a root without a separator after it.
+- Otherwise, each plugin whose path follows the marker is a candidate. A token has an empty path, so every plugin is a candidate. From the end of the root, a trie of the normalized paths of the listed files of the candidate is walked along the text. The first file that the walk reaches is collected, together with every file whose path extends it. That covers a glob or a brace expansion after a full file name, such as `…/notes.md*`.
+
+**Attribution.** For each candidate:
+
+- An inert file observes each unit that it anchors or is a member of. An inert file of the surface observes nothing.
+- A file that is not inert makes every loaded plugin whole (`file`). It can be a script, or data that a script reads. Ascendo never analyses scripts.
+- When nothing is collected, the candidate is whole (`unexplained`). The text names its root, a directory, a glob before a file name, or a variable.
+
+A `cd` into a plugin, a working directory inside it, and a relative path from there therefore make the plugin whole. What a `cd` does is never worked out.
+
+**Known gaps.** A call can reach a plugin without any root in its text or its output. String matching cannot see these reads:
+
+- A recursive read from an ancestor directory that prints no path, such as `grep -rh label ../../..` or `find ../../.. -name '*.md' -exec cat {} +`. No plugin is below `HOME`, so `~` reaches none.
+- A `cd` into an ancestor of a root, followed by a relative path below it.
+- A path in the 8.3 short form of Windows, such as `_PLUGI~1` for `+plugins`.
+- An encoded or assembled command, such as `-EncodedCommand` or `$(echo /run/+plu)gins/…`.
+
+Running a Markdown file of a plugin as a script, as in `bash notes.md`, is out of scope by design. Every `.md` file is text.
+
 ## Modes
 
 The mode is the subcommand of `asc run`. It chooses what to run and overrides no setting.
