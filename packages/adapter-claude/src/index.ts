@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { runAgent } from './agent/index.ts';
 import { credentialsFrom, secretOf } from './credentials.ts';
 import { runJudge } from './judge.ts';
+import { model } from './plugin/model.ts';
 import { Overrides, Settings, type ClaudeSettings } from './settings.ts';
 import { spellIn } from './spellings.ts';
 
@@ -31,6 +32,7 @@ export function claude({ id = 'claude', judge, ...given }: ClaudeOptions) {
 		version,
 		settings,
 		overrides: Overrides,
+		model,
 		start({ env, onRateLimit }) {
 			// The temp folder is read once, when the invocation starts.
 			const spell = spellIn.bind(null, tmpdir());
@@ -57,5 +59,6 @@ async function version() {
 }
 
 export { MissingCredentialsError } from './credentials.ts';
+export { PluginDirectoryError } from './plugin/model.ts';
 export { PluginLoadError } from './session/plugins.ts';
 export type { ClaudeSettings } from './settings.ts';

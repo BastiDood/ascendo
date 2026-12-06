@@ -49,6 +49,7 @@ export {
 	AgentSchema,
 	layOutPlugin,
 	isInert,
+	PluginSourceError,
 	splitFrontMatter,
 	type LoadedPlugin,
 } from '#run/plugin/index.ts';

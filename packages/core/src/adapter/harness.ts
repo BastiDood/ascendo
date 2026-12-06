@@ -128,6 +128,12 @@ export interface Harness {
 	readonly judge?: Harness;
 	/** Throws when the host lacks the credentials of the harness. */
 	readonly start: (host: HarnessHost) => HarnessSessions;
+	/**
+	 * How the sessions of this harness consume a plugin. Pure: it reads only the files that it gets.
+	 * Discovery calls it for every plugin before any session. It throws `PluginSourceError` for a
+	 * plugin that the harness cannot load.
+	 */
+	readonly model: (plugin: PluginFiles) => PluginModel;
 }
 
 /** A plugin as its model sees it. */

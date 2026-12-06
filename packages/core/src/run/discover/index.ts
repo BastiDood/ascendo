@@ -12,6 +12,7 @@ import type { Harness } from '#adapter/harness.ts';
 import type { Trigger } from '#contract/grade.ts';
 import { AscendoError } from '#errors.ts';
 import { toPosix } from '#posix.ts';
+import { readPluginFiles, type Plugin } from '#run/plugin/index.ts';
 import type { Role } from '#run/role.ts';
 import { harnessesOf } from '#run/settings.ts';
 import { assertSuiteDirectory } from '#suite/directory.ts';
@@ -44,7 +45,7 @@ import {
 	type ToolExport,
 	type WorldExport,
 } from './parse.ts';
-import { checkFakes, InheritedPluginsError, pluginSetOf, type DeclaringPlugin } from './plugins.ts';
+import { checkFakes, checkModels, InheritedPluginsError, pluginSetOf } from './plugins.ts';
 import { resolveWorld, type ServerStart } from './worlds.ts';
 
 const SERVER_FILES = ['+servers/*/*.ts', '+servers/*/+schema.sql'];
@@ -146,7 +147,7 @@ export interface Case {
 }
 
 /** Every reference of the suite is resolved here, so that nothing downstream looks a name up. */
-export async function discoverSuite(suite: string, plugins: readonly DeclaringPlugin[]) {
+export async function discoverSuite(suite: string, plugins: readonly Plugin[]) {
 	await assertSuiteDirectory(suite);
 
 	const [serverPaths, casePaths, conversationPaths, { default: config }] = await Promise.all([
@@ -160,7 +161,7 @@ export async function discoverSuite(suite: string, plugins: readonly DeclaringPl
 	checkHarnessIds(harnesses);
 	const judges = judgesOf(harnesses);
 
-	const [servers, cases, conversations] = await Promise.all([
+	const [servers, cases, conversations, files] = await Promise.all([
 		Promise.all(
 			groupServerFiles(serverPaths).map(async files => await loadServer(suite, files)),
 		),
@@ -174,7 +175,9 @@ export async function discoverSuite(suite: string, plugins: readonly DeclaringPl
 				async files => await loadConversation(suite, files, harnesses),
 			),
 		),
+		Promise.all(plugins.map(async plugin => await readPluginFiles(plugin))),
 	]);
+	checkModels(harnesses, files);
 
 	const ids = new Set(harnesses.map(({ id }) => id));
 	for (const { id, harness } of cases) {

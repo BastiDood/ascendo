@@ -205,7 +205,7 @@ A directory with none of these manifests is a plugin only when a marketplace lis
 
 - Every manifest must give the plugin the same name. A manifest that names another plugin is an `InvalidPluginFileError`.
 - The plugin declares the servers of every manifest and of its marketplace entry, whose `mcpServers` is that of a Claude manifest. Each of them needs a fake.
-- Claude Code needs no manifest. Without `.claude-plugin/plugin.json` and without a marketplace, it names the plugin by its directory. Such a plugin must therefore be in a directory with its name. Any other directory is a `PluginSourceError`.
+- Claude Code needs no manifest. The model of `claude()` checks the directory of such a plugin (see [Plugin Models](#plugin-models)).
 
 Only the bundle names its servers. A manifest that points `mcpServers` at an MCPB bundle or a URL is therefore rejected. A configuration file that the manifest names must exist.
 
@@ -268,6 +268,26 @@ Ablating the plugins removes their skills, agents, commands, hooks, output style
 Discovery matches each server that a plugin under test declares, remote or not, to the fake of the same name. It fails with `MissingFakeServerError` when `+servers/<server>/` does not exist.
 
 One fake serves every plugin that declares a server of its name. The fake keeps its user-server tool names `mcp__<server>__<tool>` (see [Not in Scope Yet](#not-in-scope-yet)).
+
+### Plugin Models
+
+Each harness decides how its sessions consume a plugin. Core never interprets the plugin conventions of a harness. The `model` of a harness takes the plugin as `PluginFiles`: its name, the name of its directory, the bytes of each listed file by POSIX path, and its marketplace entry. It returns a `PluginModel`:
+
+- A **unit** is a part of the plugin that enters the context of a session only on demand, such as a skill. Its anchor is the file that names it. Its members are whole files or the front matter or the body of a Markdown file. The unit also lists the names by which the harness invokes it, the units that a session observes together with it, and whether observing it runs code of the plugin.
+- The **surface** is every part that no unit claims, plus the marketplace entry. The harness loads it into every session. Anything that the adapter does not model therefore stays surface.
+- `executes` marks a plugin that runs code in every session, such as hooks. All of such a plugin is surface. A process of a plugin can read the files of every plugin of the session. When any plugin of a set runs code, every plugin of the set therefore counts as surface in full.
+- `roots` are the places besides the copy where a session reaches the plugin root: the installs of the harness and the tokens of its environment.
+- A Markdown file (`.md`) is inert. Any other file can be a script or data that a script reads. Its bytes therefore do not decide what enters the context.
+
+Discovery calls the model of every harness of the suite for every plugin before any session. A model that throws `PluginSourceError` rejects the plugin for its harness. Discovery throws a `PluginRejectedError` with the harness, the plugin, and the rejection as its `cause`. A suite without that harness never sees the rejection.
+
+Discovery also checks each model. Every anchor and every member is a listed file. No part belongs to two units. No two units share an anchor or a name. Every unit that a unit includes is a unit of the plugin. Only a Markdown file is split into front matter and body. A violation is a bug of the adapter.
+
+`splitFrontMatter` of `@ascendo/core/adapter` splits a Markdown file as Claude Code does, after it turns every CRLF into LF. The front matter runs from a leading `---` to the next `---` anywhere, together with the whitespace after it. The front matter and the body together are the whole text. An edit anywhere therefore changes one of them.
+
+`claude()` and `codex()` model every part of a plugin as surface. They declare no units, no code that runs, and no roots.
+
+`claude()` rejects a plugin without `.claude-plugin/plugin.json` and without a marketplace entry when its directory differs from its name. Claude Code names such a plugin by its directory. A suite that runs only `codex()` loads such a plugin.
 
 ## Modes
 
@@ -1122,7 +1142,8 @@ The plugin source and the plugin sets have their own errors:
 
 - `PluginManifestError`: a plugin without a marketplace entry has neither `.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`, nor `plugin.json` with an Agent Plugins `$schema`.
 - `InvalidPluginFileError`: a manifest, a marketplace, or an MCP file is not valid JSON or does not match its format. The error also covers a manifest that gives the plugin another name than its other manifests or its entry, and a configuration file that a manifest names and that is no listed file of the plugin.
-- `PluginSourceError`: a marketplace entry has a remote source, a path that no harness loads, a path outside the marketplace, or a path that does not exist. The error also covers a marketplace that lists a name twice, a plugin whose manifest `.gitignore` or `.ascignore` ignores, and a plugin that Claude Code would name by another directory.
+- `PluginSourceError`: a marketplace entry has a remote source, a path that no harness loads, a path outside the marketplace, or a path that does not exist. The error also covers a marketplace that lists a name twice, a plugin whose manifest `.gitignore` or `.ascignore` ignores, and the reason why the model of a harness rejects a plugin. A subclass carries the fields of its reason. `PluginDirectoryError` of `claude()` gives the directory of a plugin that Claude Code would name by that directory.
+- `PluginRejectedError`: the model of a harness rejects a plugin. It names the harness and the plugin. Its `cause` is the `PluginSourceError` of the model.
 - `PluginLoadError`: Claude Code did not load a plugin under test, or `codex plugin add` would not install it. The error has the problem.
 - `UnsupportedMcpError`: a manifest or a marketplace entry points `mcpServers` at an MCPB bundle or a URL.
 - `UnknownPluginError`: `+config.ts`, a case, or a turn names a plugin that the source does not provide.

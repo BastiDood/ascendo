@@ -1,6 +1,14 @@
 import { describe, expect, test } from 'vitest';
 
-import { checkFakes, MissingFakeServerError, pluginSetOf, UnknownPluginError } from './plugins.ts';
+import { PluginSourceError } from '#run/plugin/index.ts';
+
+import {
+	checkFakes,
+	checkModels,
+	MissingFakeServerError,
+	pluginSetOf,
+	UnknownPluginError,
+} from './plugins.ts';
 
 const PLUGINS = [
 	{ name: 'reviews', servers: ['tracker'] },
@@ -41,5 +49,37 @@ describe(checkFakes, () => {
 		expect(() => {
 			checkFakes(PLUGINS, new Set(['remote']), fakes);
 		}).toThrow(MissingFakeServerError);
+	});
+});
+
+describe(checkModels, () => {
+	const FILES = { name: 'probe', directory: 'probe', files: new Map<string, Uint8Array>() };
+	const SURFACE = { units: [], executes: false, roots: [] };
+
+	test('names the harness that rejects a plugin, with its reason as the cause', () => {
+		expect.assertions(2);
+
+		const reason = new PluginSourceError('probe', 'is in the directory `other`.');
+		const rejecting = {
+			id: 'claude',
+			model() {
+				throw reason;
+			},
+		};
+		const accepting = { id: 'codex', model: () => SURFACE };
+
+		expect(() => {
+			checkModels([accepting], [FILES]);
+		}).not.toThrow();
+		expect(() => {
+			checkModels([accepting, rejecting], [FILES]);
+		}).toThrow(
+			expect.objectContaining({
+				name: 'PluginRejectedError',
+				harness: 'claude',
+				plugin: 'probe',
+				cause: reason,
+			}),
+		);
 	});
 });

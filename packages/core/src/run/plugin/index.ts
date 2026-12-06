@@ -3,6 +3,7 @@ import { basename, dirname, join, relative, resolve } from 'node:path';
 
 import { z } from 'zod';
 
+import type { PluginFiles } from '#adapter/harness.ts';
 import { AscendoError } from '#errors.ts';
 import { compareCodeUnits } from '#order.ts';
 import { toPosix } from '#posix.ts';
@@ -104,8 +105,7 @@ export async function loadPlugins({ source, ...project }: PluginSource) {
 
 /**
  * Each harness reads the manifest of its own format and the marketplace entry, so the plugin declares
- * the servers of each one. Each one must give the plugin the same name. Without a Claude manifest and
- * an entry, Claude Code names the plugin by its directory, so the directory must have that name.
+ * the servers of each one. Each one must give the plugin the same name.
  */
 async function loadPlugin(root: string, project: Project, listing?: Listing) {
 	const manifests = await declarationsOf(root);
@@ -119,14 +119,6 @@ async function loadPlugin(root: string, project: Project, listing?: Listing) {
 		throw new InvalidPluginFileError(
 			other.manifest,
 			`It names the plugin ${other.name}, but ${first.manifest} names it ${first.name}.`,
-		);
-	}
-
-	const directory = basename(root);
-	if (!declarations.some(({ format }) => format === 'claude') && directory !== first.name) {
-		throw new PluginSourceError(
-			first.name,
-			`is in the directory ${directory}. Without .claude-plugin/plugin.json, Claude Code names a plugin by its directory.`,
 		);
 	}
 
@@ -148,6 +140,23 @@ async function loadPlugin(root: string, project: Project, listing?: Listing) {
 		servers: [...new Set(servers.flat())].sort(compareCodeUnits),
 	} satisfies Plugin;
 	return typeof listing === 'undefined' ? plugin : ({ ...plugin, listing } satisfies Plugin);
+}
+
+/** The listed files of a plugin with their bytes, sorted by path, as the model of a harness takes them. */
+export async function readPluginFiles({ name, root, files, listing }: LoadedPlugin) {
+	const contents = await Promise.all(
+		files
+			.toSorted(compareCodeUnits)
+			.map(async file => [file, await readFile(join(root, file))] as const),
+	);
+	const plugin = {
+		name,
+		directory: basename(root),
+		files: new Map(contents),
+	} satisfies PluginFiles;
+	return typeof listing === 'undefined'
+		? plugin
+		: ({ ...plugin, entry: listing.entry } satisfies PluginFiles);
 }
 
 interface ManifestFile {

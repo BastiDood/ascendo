@@ -30,8 +30,9 @@ export interface Listing {
 	readonly entry: JsonObject;
 }
 
+/** A subclass carries the fields of its problem. */
 export class PluginSourceError extends AscendoError {
-	override readonly name = 'PluginSourceError';
+	override readonly name: string = 'PluginSourceError';
 	readonly plugin: string;
 
 	constructor(plugin: string, problem: string) {

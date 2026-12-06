@@ -1,5 +1,7 @@
+import type { Harness, PluginFiles } from '#adapter/harness.ts';
 import { AscendoError } from '#errors.ts';
 import { compareCodeUnits } from '#order.ts';
+import { checkModel, PluginSourceError } from '#run/plugin/index.ts';
 
 /** The fields of a plugin that discovery checks a suite against. */
 export interface DeclaringPlugin {
@@ -17,6 +19,19 @@ export class UnknownPluginError extends AscendoError {
 		super(`${owner} names plugin ${plugin}, which the plugin source does not provide.`);
 		this.owner = owner;
 		this.plugin = plugin;
+	}
+}
+
+/** The model of a harness rejects a plugin, which `cause` explains. */
+export class PluginRejectedError extends AscendoError {
+	override readonly name = 'PluginRejectedError';
+	readonly harness: string;
+	readonly plugin: string;
+
+	constructor(harness: string, cause: PluginSourceError) {
+		super(`The harness \`${harness}\` cannot load plugin \`${cause.plugin}\`.`, { cause });
+		this.harness = harness;
+		this.plugin = cause.plugin;
 	}
 }
 
@@ -78,5 +93,26 @@ export function checkFakes(
 
 		const missing = servers.find(server => !fakes.has(server));
 		if (typeof missing !== 'undefined') throw new MissingFakeServerError(name, missing);
+	}
+}
+
+/**
+ * Calls the model of every harness for every plugin before any session, so that a plugin that a
+ * harness cannot load fails early. A suite without that harness never sees the rejection.
+ */
+export function checkModels(
+	harnesses: readonly Pick<Harness, 'id' | 'model'>[],
+	plugins: readonly PluginFiles[],
+) {
+	for (const harness of harnesses) {
+		for (const plugin of plugins) checkModel(harness.id, plugin, modelOf(harness, plugin));
+	}
+}
+
+function modelOf({ id, model }: Pick<Harness, 'id' | 'model'>, plugin: PluginFiles) {
+	try {
+		return model(plugin);
+	} catch (error) {
+		throw error instanceof PluginSourceError ? new PluginRejectedError(id, error) : error;
 	}
 }
