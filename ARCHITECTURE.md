@@ -286,8 +286,6 @@ Discovery also checks each model. Every anchor and every member is a listed file
 
 `splitFrontMatter` of `@ascendo/core/adapter` splits a Markdown file as Claude Code does, after it turns every CRLF into LF. The front matter runs from a leading `---` to the next `---` anywhere, together with the whitespace after it. The front matter and the body together are the whole text. An edit anywhere therefore changes one of them.
 
-`claude()` models every part of a plugin as surface. It declares no units, no code that runs, and no roots.
-
 The model of `codex()` follows the skill loader of Codex 0.172.0:
 
 - A **skill directory** is the directory of a `SKILL.md` below the plugin root. A nested `SKILL.md` starts its own skill directory. Codex rejects `./` as a skills path, so a `SKILL.md` at the plugin root is surface.
@@ -300,6 +298,21 @@ The model of `codex()` follows the skill loader of Codex 0.172.0:
 - A manifest or the marketplace entry can place a component anywhere below the plugin root, such as `apps` or an interface asset. Every path that it names outside `skills` and `source` stays surface with every file below it, even inside a skill directory. Codex takes such a path only with `./`. The model also takes every text below `extensions` as a path without `./`, which covers `extensions["com.openai"].onboardingSkill`.
 - The plugin runs code in every session if it declares hooks. It declares them in `hooks/hooks.json` or as a `hooks` key in a manifest or in its marketplace entry.
 - The root is the install below `CODEX_HOME`: the marker `plugins/cache/ascendo/` with the path `<plugin>/local/`. The marker leaves out `.codex/`, so that it also matches a call that spells the install as `$CODEX_HOME/plugins/…`, `$env:CODEX_HOME\plugins\…`, or a relative path from `CODEX_HOME`. The agent's shell gets `CODEX_HOME`.
+
+#### Claude Code
+
+The model of `claude()` reproduces the plugin loader of the Claude Code that the Agent SDK bundles. It reads the listed files and the marketplace entry. It runs nothing. When it cannot tell how Claude Code reads a file, it takes the wider reading: more surface or code that runs.
+
+The model is strict. It fails the run on a source that Claude Code tolerates but reads otherwise than written: a manifest, `settings.json`, or a front matter that does not parse, a front matter value of the wrong shape, a skill directory with two spellings of `SKILL.md`, a spelling other than `SKILL.md` below `skills/` or at the plugin root, a component file whose extension is not exactly `.md`, a preload or an `agent` setting that names no single unit of the plugin, an agent with more preloads than Claude Code takes, and `settings.json` or a component directory in another letter case. The error names the plugin and the file. The model checks a plugin that `executes` too.
+
+A plugin passes through the model in four steps:
+
+1. **Processes.** Claude Code starts code of a plugin in every session through hooks, monitors, language servers, and executables that it puts on the shell path. A manifest key that the model does not understand counts too. Such a key can load components from places that the model does not read. A new feature of Claude Code then falls on the safe side. In either case, the model declares no units. The plugin then `executes`.
+2. **Units.** Otherwise, each file becomes what Claude Code loads it as. A skill holds its main file and the scripts and data of its directory. Every other Markdown file of a skill directory is a doc. No name invokes a doc. A command or an agent holds its own file. Every other file is surface. So is every file that a manifest or the entry names. Claude Code loads such a file on its own.
+3. **Front matter.** The model reads the front matter of each unit as Claude Code does. It reads `skills` only for an agent.
+4. **Code and context.** A skill runs code when its front matter declares hooks. A skill or a command runs code when its body embeds a shell command that Claude Code runs before the model sees the body. Claude Code ignores the hooks of a command and of a plugin agent. An agent includes the skills and commands that it preloads. It can preload only one that the model can invoke and that has a description. A body that Claude Code can load without its name is surface. Claude Code describes a skill or a command without a description by its body. It loads one with matching paths on its own. The agent that `agent` in the plugin settings names is in every session. Its body is surface. Every other agent keeps its body. Without `skills/`, Claude Code loads the `SKILL.md` at the plugin root as a skill. Its body is surface. Two units that share a name lose it. The plugin `executes` when a unit that runs code loads in every session or loses its name. It also `executes` when the root `SKILL.md` runs code.
+
+The roots are the shell spellings of the plugin root and of the skill directory. Claude Code exports neither to a shell of the agent.
 
 `claude()` rejects a plugin without `.claude-plugin/plugin.json` and without a marketplace entry when its directory differs from its name. Claude Code names such a plugin by its directory. A suite that runs only `codex()` loads such a plugin.
 
@@ -1255,7 +1268,7 @@ The plugin source and the plugin sets have their own errors:
 
 - `PluginManifestError`: a plugin without a marketplace entry has neither `.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`, nor `plugin.json` with an Agent Plugins `$schema`.
 - `InvalidPluginFileError`: a manifest, a marketplace, or an MCP file is not valid JSON or does not match its format. The error also covers a manifest that gives the plugin another name than its other manifests or its entry, and a configuration file that a manifest names and that is no listed file of the plugin.
-- `PluginSourceError`: a marketplace entry has a remote source, a path that no harness loads, a path outside the marketplace, or a path that does not exist. The error also covers a marketplace that lists a name twice, a plugin whose manifest `.gitignore` or `.ascignore` ignores, and the reason why a harness rejects a plugin. A subclass carries the fields of its reason. `PluginDirectoryError` of `claude()` gives the directory of a plugin that Claude Code would name by that directory.
+- `PluginSourceError`: a marketplace entry has a remote source, a path that no harness loads, a path outside the marketplace, or a path that does not exist. The error also covers a marketplace that lists a name twice, a plugin whose manifest `.gitignore` or `.ascignore` ignores, and the reason why a harness rejects a plugin. A subclass carries the fields of its reason. `PluginDirectoryError` of `claude()` gives the directory of a plugin that Claude Code would name by that directory. `PluginFileError` of `claude()` gives the path of a file that Claude Code tolerates but reads otherwise than written.
 - `PluginRejectedError`: a harness rejects a plugin. It names the harness and the plugin. Its `cause` is the `PluginSourceError` of the rejection.
 - `PluginLoadError`: Claude Code did not load a plugin under test, or `codex plugin add` would not install it. The error has the problem.
 - `UnsupportedMcpError`: a manifest or a marketplace entry points `mcpServers` at an MCPB bundle or a URL.

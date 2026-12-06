@@ -59,6 +59,6 @@ async function version() {
 }
 
 export { MissingCredentialsError } from './credentials.ts';
-export { PluginDirectoryError } from './plugin/model.ts';
+export { PluginDirectoryError, PluginFileError } from './plugin/model.ts';
 export { PluginLoadError } from './session/plugins.ts';
 export type { ClaudeSettings } from './settings.ts';
