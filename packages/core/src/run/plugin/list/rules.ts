@@ -61,13 +61,27 @@ function ignoresPlugin(plugin: string, outer: readonly string[]) {
 
 /** The patterns of an ignore file in `directory`, as patterns of the base directory. */
 export function patternsOf(text: string, directory: string) {
-	return text
-		.replace(/^\u{FEFF}/v, '')
-		.split(/\r?\n/v)
+	const unmarked = text.startsWith('\uFEFF') ? text.slice(1) : text;
+	return unmarked
+		.replaceAll('\r\n', '\n')
+		.split('\n')
 		.filter(line => !line.startsWith('#'))
 		.map(line => line.replace(/(?<!\\) +$/v, ''))
-		.filter(pattern => !/^!?\/?$/v.test(pattern))
+		.filter(pattern => !isEmptyPattern(pattern))
 		.map(pattern => rebase(pattern, directory));
+}
+
+/** A pattern with no path after its `!` and its leading `/`, which matches nothing. */
+function isEmptyPattern(pattern: string) {
+	switch (pattern) {
+		case '':
+		case '!':
+		case '/':
+		case '!/':
+			return true;
+		default:
+			return false;
+	}
 }
 
 /** Only a pattern with a slash before its end is relative to the directory of its file. */

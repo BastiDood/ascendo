@@ -38,7 +38,7 @@ export async function listPluginFiles(source: string, { root: project, reserved 
 	const top = (await repositoryOf(plugin)) ?? (isInProject ? root : plugin);
 	const [outer, own] = await Promise.all([
 		Promise.all(
-			ancestorsOf(plugin, top).map(
+			directoriesFrom(top, plugin).map(
 				async directory => await readPatterns(join(directory, '.gitignore')),
 			),
 		),
@@ -56,7 +56,7 @@ export async function listPluginFiles(source: string, { root: project, reserved 
 }
 
 /** The directories from `top` down to the parent of `path`. */
-function ancestorsOf(path: string, top: string) {
+function directoriesFrom(top: string, path: string) {
 	const ancestors: string[] = [];
 	for (let directory = path; directory !== top;) {
 		directory = dirname(directory);

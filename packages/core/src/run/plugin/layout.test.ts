@@ -12,7 +12,7 @@ describe(directoriesOf, () => {
 		});
 
 		expect([...directories].sort()).toStrictEqual([
-			'.',
+			'',
 			'hooks',
 			'skills',
 			'skills/a',

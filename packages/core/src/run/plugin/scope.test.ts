@@ -237,14 +237,6 @@ describe(surfaceDigest, () => {
 			}),
 		).not.toBe(surface);
 	});
-
-	test('is the full digest of a plugin that runs code', () => {
-		expect.assertions(1);
-
-		expect(
-			surfaceDigest({ ...PLUGIN, scope: { ...scopeOf([SKILL_UNIT]), executes: true } }),
-		).toBe(fullDigest(PLUGIN));
-	});
 });
 
 describe(surfaceDigests, () => {

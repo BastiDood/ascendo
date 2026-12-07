@@ -133,14 +133,9 @@ export function surfaceDigests(set: readonly DigestedPlugin[]) {
 	}));
 }
 
-/**
- * The digest of the surface: every part that no unit claims, and the entry. A plugin that runs code
- * in every session can read any of its files, so all of it is surface.
- */
+/** The digest of the surface: every part that no unit claims, and the entry. */
 export function surfaceDigest(plugin: ScopedPlugin) {
 	const { scope, files, entry } = plugin;
-	if (scope.executes) return fullDigest(plugin);
-
 	const claimed = new Map<string, Set<PartKind>>();
 	for (const { path, part } of scope.units.flatMap(({ members }) => members)) {
 		claimed.getOrInsertComputed(path, () => new Set<PartKind>()).add(part);

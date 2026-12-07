@@ -3,7 +3,7 @@ import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { compareCodeUnits } from '#order.ts';
-import { toPosix } from '#posix.ts';
+import { isAtOrBelow, toPosix } from '#posix.ts';
 
 /** A resolved import. */
 export interface Import {
@@ -54,7 +54,7 @@ export class ModuleGraph {
 		const reached = new Set<string>();
 		const pending = this.#imports
 			.keys()
-			.filter(file => isWithin(file, roots))
+			.filter(file => roots.some(root => isAtOrBelow(root, file)))
 			.toArray();
 		for (let file = pending.pop(); typeof file !== 'undefined'; file = pending.pop()) {
 			// A module without a record imports nothing that counts.
@@ -67,7 +67,7 @@ export class ModuleGraph {
 
 		return reached
 			.values()
-			.filter(file => !isWithin(file, roots))
+			.filter(file => !roots.some(root => isAtOrBelow(root, file)))
 			.map(file => toPosix(relative(directory, join(this.#suite, file))))
 			.toArray()
 			.toSorted(compareCodeUnits);
@@ -108,8 +108,4 @@ export class ImportRecorder implements Disposable {
 	[Symbol.dispose]() {
 		this.#hooks.deregister();
 	}
-}
-
-function isWithin(file: string, roots: readonly string[]) {
-	return roots.some(root => file === root || file.startsWith(`${root}/`));
 }
