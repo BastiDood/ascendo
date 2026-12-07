@@ -8,7 +8,7 @@ import { settleAll } from '#run/settle.ts';
 import type { ListedFiles } from './list/index.ts';
 import type { Listing } from './marketplace.ts';
 
-/** A plugin at its root, with what it consists of there. */
+/** A plugin at its root and what it consists of there. */
 export interface LoadedPlugin extends PluginRoot, ListedFiles {
 	/** Absent for a plugin that no marketplace lists. */
 	readonly listing?: Listing;
@@ -32,7 +32,7 @@ export interface Placement {
 }
 
 /**
- * Lays out the plugin at `target`: `place` puts each file there. The directories are new, and each
+ * Lays out the plugin at `target`: `place` puts each file there. The directories are new and each
  * directory of packages is a link to the original.
  */
 export async function layOutPlugin(

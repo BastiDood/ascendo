@@ -52,7 +52,7 @@ const SERVER_FILES = [
 	['claude', '.claude-plugin/plugin.json'],
 ] as const;
 
-/** A copy of a plugin with its plugin scope for one harness, and its digests under that plugin scope. */
+/** A copy of a plugin with its plugin scope for one harness. Its digests are under that plugin scope. */
 export interface ScopedCopy extends PluginCopy {
 	readonly scope: PluginScope;
 	readonly digests: PluginDigests;
@@ -95,7 +95,7 @@ export class InvalidPluginFileError extends AscendoError {
 	}
 }
 
-/** Where the plugins are, and the project that tests them. */
+/** Where the plugins are and the project that tests them. */
 export interface PluginSource extends Project {
 	/** A directory with `.claude-plugin/marketplace.json`, or one plugin. */
 	readonly source: string;
@@ -142,7 +142,7 @@ export async function loadPlugins({ source, ...project }: PluginSource) {
 }
 
 /**
- * Each harness reads the manifest of its own format and the marketplace entry, so the plugin declares
+ * Each harness reads the manifest of its own format and the marketplace entry. The plugin therefore declares
  * the servers of each one. Each one must give the plugin the same name.
  */
 async function loadPlugin(root: string, project: Project, listing?: Listing) {
@@ -282,7 +282,7 @@ async function serversOf(plugin: LoadedPlugin, declaration: Declaration) {
 	}
 }
 
-/** A file that a manifest names must be there, so that a typo never hides a server. */
+/** A file that a manifest names must be there so that a typo never hides a server. */
 async function readNamed(plugin: LoadedPlugin, file: string) {
 	const servers = await readListed(plugin, file, ClaudeMcpFile);
 	if (typeof servers !== 'undefined') return servers;
@@ -309,7 +309,7 @@ function isListed({ root, files }: LoadedPlugin, path: string) {
 	return files.includes(toPosix(relative(root, path)));
 }
 
-/** Absent when the file is missing; a file that exists must parse, so that a typo never hides a server. */
+/** Absent when the file is missing; a file that exists must parse so that a typo never hides a server. */
 async function readOptional<Output>(file: string, schema: z.ZodType<Output>) {
 	const text = await ifExists(async () => await readFile(file, 'utf8'));
 	return typeof text === 'undefined' ? text : parseText(file, text, schema);

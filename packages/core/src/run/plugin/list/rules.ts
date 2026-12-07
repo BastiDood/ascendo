@@ -1,6 +1,6 @@
 import ignore from 'ignore';
 
-/** What no session of a plugin reads by default, at any depth of the plugin. */
+/** What no session of a plugin reads by default at any depth of the plugin. */
 const DEFAULTS = ['.git', 'node_modules/', '.DS_Store', 'Thumbs.db'];
 
 /** The patterns that apply to a plugin. The last pattern that matches a path wins. */
@@ -11,7 +11,7 @@ interface Layers {
 	readonly own: readonly string[];
 }
 
-/** Every path is POSIX and relative to one base directory, below which every ignore file lies. */
+/** Every path is POSIX and relative to one base directory below which every ignore file lies. */
 export class IgnoreRules {
 	readonly #layers: Layers;
 	readonly #matcher;
@@ -38,7 +38,7 @@ export class IgnoreRules {
 	}
 }
 
-/** What decides which files of a plugin count, besides the ignore files in the plugin. */
+/** What decides which files of a plugin count besides the ignore files in the plugin. */
 export interface PluginPatterns {
 	/** The patterns of each `.gitignore` above the plugin, outermost first. */
 	readonly outer: readonly string[];

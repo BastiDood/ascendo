@@ -18,13 +18,13 @@ export interface Project {
 export interface ListedFiles {
 	/** The files that change what a session does. */
 	readonly files: readonly string[];
-	/** The ignored directories of installed packages, from which the files can import. */
+	/** The ignored directories of installed packages from which the files can import. */
 	readonly packages: readonly string[];
 }
 
 /**
  * The files of `plugin` that neither Git nor `.ascignore` ignores. Every `.gitignore` from the
- * repository down applies, without a call of Git.
+ * repository down applies without a call of Git.
  */
 export async function listPluginFiles(source: string, { root: project, reserved }: Project) {
 	// Another case of a path can open the same directory, so each one takes its spelling on disk.
@@ -74,7 +74,7 @@ async function repositoryOf(directory: string): Promise<string | undefined> {
 	if (parent !== directory) return await repositoryOf(parent);
 }
 
-/** Enters no directory of `skipped`: the reserved ones, and those above, so that a cycle of links ends. */
+/** Enters no directory of `skipped`: the reserved ones and those above so that a cycle of links ends. */
 async function walk(
 	directory: string,
 	inherited: IgnoreRules,

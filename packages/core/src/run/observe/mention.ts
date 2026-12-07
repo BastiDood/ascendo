@@ -55,7 +55,7 @@ const UNEXPLAINED = { type: 'unexplained' } as const satisfies Unexplained;
 
 /**
  * The markers of the calls and of the outputs. A call matches every root; an output matches only
- * the roots with a path, never a token, which only a command spells.
+ * the roots with a path and never a token that only a command spells.
  */
 export function markersOf(plugins: readonly RootedPlugin[]) {
 	const calls = new Map<string, Follower[]>();
@@ -97,7 +97,7 @@ function emptyNode() {
 	return { children: new Map<string, PathTrie>(), files } satisfies PathTrie;
 }
 
-/** Each occurrence of each marker in the normalized text, and what follows it. */
+/** Each occurrence of each marker in the normalized text and what follows it. */
 export function* mentionsIn(text: string, markers: Markers) {
 	// A `..` at or after an occurrence can climb out of its root.
 	const climb = text.lastIndexOf('..');
@@ -118,9 +118,9 @@ export function* mentionsIn(text: string, markers: Markers) {
 }
 
 /**
- * The files whose path the text spells from `start`, and every file whose path extends one of them,
+ * The files whose path the text spells from `start` and every file whose path extends one of them,
  * as a glob or a brace expansion after a full file name reads it. Each file that the walk passes
- * extends the first one, so the files below the first one are all of them.
+ * extends the first one. The files below the first one are therefore all of them.
  */
 function walkFiles({ slash, trie }: Follower, text: string, start: number) {
 	if (slash && text.charAt(start) !== '/') return [];

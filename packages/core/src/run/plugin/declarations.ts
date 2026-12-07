@@ -6,7 +6,7 @@ import { accepts } from '#schema.ts';
 /** A server entry is passed to no one, so only its name matters; its fields stay unparsed. */
 const ServerEntries = z.record(z.string(), z.looseObject({}));
 
-/** The server names of `.mcp.json` of a Claude plugin: `{ "mcpServers": { … } }`, or the server map itself. */
+/** The server names of `.mcp.json` of a Claude plugin: `{ "mcpServers": { ... } }`, or the server map itself. */
 export const ClaudeMcpFile = z.union([
 	z
 		.looseObject({ mcpServers: ServerEntries })
@@ -109,7 +109,7 @@ export class UnsupportedMcpError extends AscendoError {
 }
 
 /**
- * The entries of manifest `mcpServers`: the server names that it declares inline, and the
+ * The entries of manifest `mcpServers`: the server names that it declares inline and the
  * configuration files that it points to. An MCPB bundle or a URL names its servers only inside
  * the bundle, so it cannot be faked.
  */

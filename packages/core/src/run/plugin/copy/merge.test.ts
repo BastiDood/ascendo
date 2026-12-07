@@ -22,7 +22,7 @@ describe(mergeFiles, () => {
 		});
 	});
 
-	test('links no packages that hold a plugin, whose copy would then change the original', () => {
+	test('links no packages that hold a plugin whose copy would then change the original', () => {
 		expect.assertions(1);
 
 		const merged = mergeFiles([

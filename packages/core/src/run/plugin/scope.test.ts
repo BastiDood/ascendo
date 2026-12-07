@@ -149,7 +149,7 @@ describe(surfaceDigest, () => {
 		],
 	});
 
-	test('covers every file that no unit claims, and the entry', () => {
+	test('covers every file that no unit claims and the entry', () => {
 		expect.assertions(3);
 
 		const surface = surfaceDigest({ ...PLUGIN, scope: scopeOf([]) });
@@ -161,7 +161,7 @@ describe(surfaceDigest, () => {
 		expect(surfaceDigest({ ...PLUGIN, scope: scopeOf([]) })).toBe(surface);
 	});
 
-	test('leaves out what a unit claims, and keeps the half of a file that it does not', () => {
+	test('leaves out what a unit claims and keeps the half of a file that it does not', () => {
 		expect.assertions(3);
 
 		const scope = scopeOf([SKILL_UNIT]);

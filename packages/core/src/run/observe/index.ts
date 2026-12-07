@@ -4,7 +4,7 @@ import { isInert } from '#run/plugin/index.ts';
 import { markersOf, mentionsIn, type Markers, type Mention, type RootedPlugin } from './mention.ts';
 import { decodeEscapes, normalizeText } from './normalize.ts';
 
-/** A plugin that a session loaded, with its plugin scope for the harness of the session. */
+/** A plugin that a session loaded. Its scope is that of the harness of the session. */
 export interface SessionPlugin extends RootedPlugin {
 	readonly scope: PluginScope;
 }
@@ -35,11 +35,11 @@ interface LoadedUnit {
 	readonly unit: Unit;
 }
 
-/** The units of each file by plugin: the unit that the file anchors, and each unit that it is a member of. */
+/** The units of each file by plugin: the unit that the file anchors and each unit that it is a member of. */
 type Owners = ReadonlyMap<string, ReadonlyMap<string, readonly UnitId[]>>;
 
 /**
- * The units and the whole plugins that a session observed: the units that its harness loaded, and
+ * The units and the whole plugins that a session observed: the units that its harness loaded and
  * the files that its calls and its outputs spell after a root of a plugin. Whatever the session
  * reached in a way that names no unit makes a plugin whole.
  */
@@ -112,7 +112,7 @@ class Tally {
 	}
 
 	/**
-	 * An inert file observes its units, and a surface file nothing. A file that is not inert can be a
+	 * An inert file observes its units. A surface file observes nothing. A file that is not inert can be a
 	 * script, which can read any plugin. A mention that names no file names a directory, a glob, or
 	 * a variable, whose reads observation cannot tell.
 	 */
@@ -166,7 +166,7 @@ function loadedUnits(plugins: readonly SessionPlugin[]) {
 	return loaded;
 }
 
-/** The units that the harness loaded, and every unit that one of them includes, as an agent preloads skills. */
+/** The units that the harness loaded and every unit that one of them includes, as an agent preloads skills. */
 function closeIncludes(loaded: ReadonlyMap<UnitId, LoadedUnit>, ids: readonly UnitId[]) {
 	const closed = new Map<UnitId, LoadedUnit>();
 	const pending = [...ids];
@@ -197,7 +197,7 @@ function ownersOf(units: Iterable<LoadedUnit>) {
 	return owners satisfies Owners;
 }
 
-/** The mentions in the text, and in a second copy with every `%XX` escape decoded, as in a `file:` URL. */
+/** The mentions in the text and in a second copy with every `%XX` escape decoded, as in a `file:` URL. */
 function* mentionsOf(text: string, markers: Markers) {
 	yield* mentionsIn(normalizeText(text), markers);
 	if (!text.includes('%')) return;

@@ -18,7 +18,7 @@ type PartKind = Part['part'];
 const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 const encoder = new TextEncoder();
 
-/** The plugin scope that a harness gives a plugin breaks the rules of the contract, which is a bug of the adapter. */
+/** The plugin scope that a harness gives a plugin breaks the rules of the contract. Such a scope is a bug of the adapter. */
 export function checkScope(harness: string, { name, files }: PluginFiles, { units }: PluginScope) {
 	const anchors = new Set<string>();
 
@@ -71,7 +71,7 @@ export function checkScope(harness: string, { name, files }: PluginFiles, { unit
 
 /**
  * A Markdown file is text. Core attributes a path mention only to an inert file: any other file can
- * be a script, or data that a script reads, so its bytes do not decide what enters the context.
+ * be a script, or data that a script reads. Its bytes therefore do not decide what enters the context.
  */
 export function isInert(path: string) {
 	return path.endsWith('.md');
@@ -93,7 +93,7 @@ export interface PluginDigests {
 	readonly units: ReadonlyMap<UnitId, string>;
 }
 
-/** Every digest of a plugin, computed once, so that no key hashes the files again. */
+/** Every digest of a plugin, computed once so that no key hashes the files again. */
 export function pluginDigests(plugin: ScopedPlugin) {
 	const { name, scope } = plugin;
 	return {
@@ -115,8 +115,8 @@ interface DigestedPlugin {
 }
 
 /**
- * The surface digest and the scope digest of each plugin of a set, in set order. A process of a
- * plugin can read the files of every plugin of the session, so when any plugin of the set runs code,
+ * The surface digest and the scope digest of each plugin of a set in set order. A process of a
+ * plugin can read the files of every plugin of the session. When any plugin of the set runs code,
  * every plugin of the set has its full digest as its surface digest.
  */
 export function surfaceDigests(set: readonly DigestedPlugin[]) {
@@ -127,7 +127,7 @@ export function surfaceDigests(set: readonly DigestedPlugin[]) {
 	}));
 }
 
-/** The digest of the surface: every part that no unit claims, and the entry. */
+/** The digest of the surface: every part that no unit claims and the entry. */
 export function surfaceDigest(plugin: ScopedPlugin) {
 	const { scope, files, entry } = plugin;
 	const claimed = new Map<string, Set<PartKind>>();
@@ -152,7 +152,7 @@ function surfaceKinds(claimed: ReadonlySet<PartKind>) {
 
 /**
  * The digest of the files and the entry, as the copy has them: the surface digest of a plugin whose
- * set runs code, and the digest of a plugin that a session observed whole.
+ * set runs code and the digest of a plugin that a session observed whole.
  */
 export function fullDigest({ files, entry }: PluginFiles) {
 	const entries = Array.from(files, ([path, content]) => ({ path, hash: hashFile(content) }));
@@ -173,7 +173,7 @@ export function unitDigest(plugin: PluginFiles, { members }: Unit) {
 
 /**
  * The digest of the shape of a scope. An adapter that classifies the same files differently changes
- * it, so that no observation of the old shape is reused. Sets are sorted, so that their order does
+ * it so that no observation of the old shape is reused. Sets are sorted so that their order does
  * not matter.
  */
 export function scopeDigest({ units, executes, roots }: PluginScope) {

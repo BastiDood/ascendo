@@ -45,7 +45,7 @@ describe('declarations of MCP servers', () => {
 		});
 	});
 
-	test('rejects an MCPB bundle and a URL, whose server names only the bundle holds', () => {
+	test('rejects an MCPB bundle and a URL whose server names only the bundle holds', () => {
 		expect.assertions(2);
 
 		expect(() => manifestServersOf('reviews', './server.mcpb')).toThrow(UnsupportedMcpError);

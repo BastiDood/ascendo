@@ -23,7 +23,7 @@ export interface PluginSkill extends Invoked {
 	readonly unit: UnitId;
 }
 
-/** A skill where Codex reads it, below `plugins/cache/` of `CODEX_HOME`. */
+/** A skill that Codex reads below `plugins/cache/` of `CODEX_HOME`. */
 export interface InstalledSkill {
 	/** The directory of its `SKILL.md`. */
 	readonly directory: string;
@@ -31,10 +31,10 @@ export interface InstalledSkill {
 }
 
 /**
- * Installs each plugin as `codex plugin add` would, at `plugins/cache/<marketplace>/<plugin>/local/`.
- * Codex loads a plugin only from its cache, which is below `CODEX_HOME`, and it loads no plugin whose
+ * Installs each plugin as `codex plugin add` would. It writes to `plugins/cache/<marketplace>/<plugin>/local/`.
+ * Codex loads a plugin only from its cache. The cache is below `CODEX_HOME`. Codex loads no plugin whose
  * cache directory is a link. The cache therefore holds real directories with a hard link to each
- * read-only file. Both are in the directory of the invocation, on one volume.
+ * read-only file. Both are in the directory of the invocation and on one volume.
  */
 export async function installPlugins(
 	codexHome: string,
@@ -95,9 +95,9 @@ export class InstallManifests {
 }
 
 /**
- * The fakes of the suite replace the MCP servers of the plugin, so the install has no MCP file and no
- * manifest names a server. Codex therefore starts no server of a plugin. `strictMcpConfig` has the
- * same effect in Claude Code.
+ * The fakes of the suite replace the MCP servers of the plugin. The install therefore has no MCP file.
+ * No manifest names a server. Codex starts no server of a plugin. `strictMcpConfig` has the same
+ * effect in Claude Code.
  */
 async function installWithoutServers(
 	plugin: LoadedPlugin,

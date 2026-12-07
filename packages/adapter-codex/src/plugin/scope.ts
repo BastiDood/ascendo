@@ -62,7 +62,7 @@ export class UnsupportedSkillRootError extends AscendoError {
 }
 
 /**
- * Where every session reaches the install of a plugin. The marker starts below `CODEX_HOME`, so that it
+ * Where every session reaches the install of a plugin. The marker starts below `CODEX_HOME` so that it
  * also matches a call that spells the install through `$CODEX_HOME` or relative to it.
  */
 const MARKER = `${CACHE.join('/')}/`;
@@ -188,7 +188,7 @@ function skillPathsOf(plugin: string, value: JsonValue | undefined) {
 }
 
 /**
- * Every path below the plugin root that a declaration names outside its skills and its source, without
+ * Every path below the plugin root that a declaration names outside its skills and its source without
  * `./`. Codex takes such a path only with `./`, except `extensions["com.openai"].onboardingSkill`. The
  * scope takes every text below `extensions` with or without `./`.
  */
@@ -260,7 +260,7 @@ function isFoundBelow(root: string, directory: string) {
 /**
  * The `skill` unit holds the body of its `SKILL.md` and every other file of its directory except its
  * metadata. Each other Markdown file is a `doc` unit of its body. A manifest and a file that a
- * declaration names stay surface, as Codex can load them into every session.
+ * declaration names stay surface. Codex can load them into every session.
  */
 function* unitsOfSkill(
 	plugin: string,

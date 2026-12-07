@@ -21,7 +21,7 @@ const TRACKER = {
 		'.claude-plugin/plugin.json',
 		'README.md',
 		'agents/reviewer.md',
-		'skills/café/SKILL.md',
+		'skills/caf\u00E9/SKILL.md',
 		'skills/run/SKILL.md',
 		'skills/triage/SKILL.md',
 		'skills/triage/notes.md',
@@ -44,7 +44,7 @@ const TRACKER = {
 			unit('skills/triage/references/labels.md'),
 			unit('skills/triage/references/labels.md.v2.md'),
 			unit('skills/run/SKILL.md', { executes: true }),
-			unit('skills/café/SKILL.md'),
+			unit('skills/caf\u00E9/SKILL.md'),
 			unit('agents/reviewer.md', { includes: ['skills/triage/SKILL.md'] }),
 		],
 		executes: false,
@@ -98,7 +98,7 @@ const LABELS_V2 = 'tracker:skills/triage/references/labels.md.v2.md';
 const PROBE_TRIAGE = 'probe:skills/triage.v2/SKILL.md';
 const BOTH = ['other', 'tracker'];
 
-/** The temporary directory of the live runs, without the name of the user. */
+/** The temporary directory of the live runs that omits the name of the user. */
 const TEMP = String.raw`C:\Users\me\AppData\Local\Temp\ascendo-JagerV`;
 const CODEX_HOME = `${TEMP}\\codex\\agents\\+codex\\d4832163ce0778bb\\.codex`;
 const POWERSHELL = String.raw`"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe" -Command`;
@@ -157,7 +157,7 @@ describe(observeSession, () => {
 	test.for([
 		['Bash', 'Bash {"command":"cat /run/+plugins/tracker/skills/triage/SKILL.md"}', [TRIAGE]],
 		[
-			'a doc, and each file whose path extends it',
+			'a doc and each file whose path extends it',
 			'cat /run/+plugins/tracker/skills/triage/references/labels.md',
 			[LABELS, LABELS_V2],
 		],
@@ -192,7 +192,7 @@ describe(observeSession, () => {
 		[
 			'NFD',
 			'cat /run/+plugins/tracker/skills/cafe\u0301/SKILL.md',
-			['tracker:skills/café/SKILL.md'],
+			['tracker:skills/caf\u00E9/SKILL.md'],
 		],
 		['a file: URL', 'Read file:///C:/run/%2Bplugins/tracker/skills/triage/SKILL.md', [TRIAGE]],
 		['~ and the Codex install', `cat ~/${CODEX}tracker/local/skills/triage/SKILL.md`, [TRIAGE]],
@@ -291,7 +291,7 @@ describe(observeSession, () => {
 		},
 	);
 
-	test('observes a token for every plugin that has the file, and every other plugin whole', () => {
+	test('observes a token for every plugin that has the file and every other plugin whole', () => {
 		expect.assertions(2);
 
 		expect(
@@ -337,7 +337,7 @@ describe(observeSession, () => {
 			{ whole: ['probe', 'tracker'], units: [], reasons: ['unexplained'] },
 		],
 		[
-			'a token, which only a command spells',
+			'a token that only a command spells',
 			`\${CLAUDE_PLUGIN_ROOT}/skills/triage/SKILL.md`,
 			{ whole: [], units: [], reasons: [] },
 		],
@@ -359,7 +359,7 @@ describe(observeSession, () => {
 		});
 	});
 
-	test('matches each line of a listing apart, so that a .. on one line climbs from no earlier marker', () => {
+	test('matches each line of a listing apart so that a .. on one line climbs from no earlier marker', () => {
 		expect.assertions(2);
 
 		const hits = String.raw`../../../..\+plugins\probe\skills\triage.v2\SKILL.md
@@ -379,7 +379,7 @@ describe(observeSession, () => {
 		});
 	});
 
-	test('records each pessimization once, with its call', () => {
+	test('records each pessimization once with its call', () => {
 		expect.assertions(1);
 
 		const call = 'ls /run/+plugins/tracker/skills';

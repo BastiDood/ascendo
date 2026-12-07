@@ -13,16 +13,16 @@ describe(normalizeText, () => {
 	test('composes and lowers every character', () => {
 		expect.assertions(1);
 
-		expect(normalizeText('Skills/CAFE\u0301/SKILL.md')).toBe('skills/café/skill.md');
+		expect(normalizeText('Skills/CAFE\u0301/SKILL.md')).toBe('skills/caf\u00E9/skill.md');
 	});
 });
 
 describe(decodeEscapes, () => {
-	test('decodes each escape, and an escaped UTF-8 sequence to its character', () => {
+	test('decodes each escape and an escaped UTF-8 sequence to its character', () => {
 		expect.assertions(1);
 
 		expect(decodeEscapes('file:///C:/run/%2Bplugins/caf%C3%A9%2fSKILL.md')).toBe(
-			'file:///C:/run/+plugins/café/SKILL.md',
+			'file:///C:/run/+plugins/caf\u00E9/SKILL.md',
 		);
 	});
 
