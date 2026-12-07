@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest';
 import type { Root, SessionReads, Unit } from '#adapter/harness.ts';
 
 import { observeSession, type SessionPlugin } from './index.ts';
+import { pathTrieOf } from './mention.ts';
 
 const TOKENS = [
 	`\${CLAUDE_PLUGIN_ROOT}`,
@@ -16,7 +17,7 @@ const CODEX = '.codex/plugins/cache/ascendo/';
 const TRACKER = {
 	name: 'tracker',
 	copy: 'tracker',
-	files: [
+	trie: pathTrieOf([
 		'.claude-plugin/plugin.json',
 		'README.md',
 		'agents/reviewer.md',
@@ -28,7 +29,7 @@ const TRACKER = {
 		'skills/triage/references/labels.md',
 		'skills/triage/references/labels.md.v2.md',
 		'skills/triage/scripts/label.sh',
-	],
+	]),
 	scope: {
 		units: [
 			unit('skills/triage/SKILL.md', {
@@ -54,7 +55,7 @@ const TRACKER = {
 const OTHER = {
 	name: 'other',
 	copy: 'other',
-	files: ['.claude-plugin/plugin.json', 'skills/ping/SKILL.md'],
+	trie: pathTrieOf(['.claude-plugin/plugin.json', 'skills/ping/SKILL.md']),
 	scope: {
 		units: [unit('skills/ping/SKILL.md')],
 		executes: false,
@@ -66,13 +67,13 @@ const OTHER = {
 const PROBE = {
 	name: 'probe',
 	copy: 'probe',
-	files: [
+	trie: pathTrieOf([
 		'.claude-plugin/plugin.json',
 		'agents/lint.v2 x.md',
 		'agents/reviewer.md',
 		'commands/hello.md',
 		'skills/triage.v2/SKILL.md',
-	],
+	]),
 	scope: {
 		units: [unit('skills/triage.v2/SKILL.md')],
 		executes: false,

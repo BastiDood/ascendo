@@ -1,4 +1,4 @@
-import type { Root } from '#adapter/harness.ts';
+import type { PluginScope } from '#adapter/harness.ts';
 
 import { normalizeText } from './normalize.ts';
 
@@ -10,14 +10,14 @@ export interface RootedPlugin {
 	readonly name: string;
 	/** The POSIX path of the plugin root below the copy, `+plugins/`, such as `plugins/tracker`. */
 	readonly copy: string;
-	/** The POSIX path of each listed file below the plugin root. */
-	readonly files: Iterable<string>;
-	/** The roots of its scope besides the copy. */
-	readonly roots: readonly Root[];
+	/** The listed files below the plugin root by their normalized paths. */
+	readonly trie: PathTrie;
+	/** Its scope with the roots besides the copy. */
+	readonly scope: Pick<PluginScope, 'roots'>;
 }
 
 /** The normalized relative paths of the files of a plugin, one UTF-16 code unit per edge. */
-interface PathTrie {
+export interface PathTrie {
 	readonly children: Map<string, PathTrie>;
 	/** The files whose normalized path ends here. Two files can differ only in letter case. */
 	readonly files: string[];
@@ -60,11 +60,10 @@ const UNEXPLAINED = { type: 'unexplained' } as const satisfies Unexplained;
 export function markersOf(plugins: readonly RootedPlugin[]) {
 	const calls = new Map<string, Follower[]>();
 	const outputs = new Map<string, Follower[]>();
-	for (const { name, copy, files, roots } of plugins) {
-		const trie = trieOf(files);
+	for (const { name, copy, trie, scope } of plugins) {
 		const own = [
 			{ root: { marker: COPY_MARKER, path: copy === '' ? '' : `${copy}/` }, token: false },
-			...roots.map(root => ({ root, token: root.path === '' })),
+			...scope.roots.map(root => ({ root, token: root.path === '' })),
 		];
 		for (const { root, token } of own) {
 			const marker = normalizeText(root.marker);
@@ -79,7 +78,8 @@ export function markersOf(plugins: readonly RootedPlugin[]) {
 	return { calls: calls satisfies Markers, outputs: outputs satisfies Markers };
 }
 
-function trieOf(files: Iterable<string>) {
+/** The trie of the POSIX paths of `files` below the plugin root. A copy of a plugin builds it once. */
+export function pathTrieOf(files: Iterable<string>) {
 	const root = emptyNode();
 	for (const file of files) {
 		const path = normalizeText(file);
@@ -98,23 +98,23 @@ function emptyNode() {
 }
 
 /** Each occurrence of each marker in the normalized text, and what follows it. */
-export function mentionsIn(text: string, markers: Markers) {
-	const mentions: Mention[] = [];
+export function* mentionsIn(text: string, markers: Markers) {
+	// A `..` at or after an occurrence can climb out of its root.
+	const climb = text.lastIndexOf('..');
 	for (const [marker, followers] of markers) {
 		for (let at = text.indexOf(marker); at !== -1; at = text.indexOf(marker, at + 1)) {
 			const end = at + marker.length;
 			const candidates = followers.filter(({ path }) => text.startsWith(path, end));
-			if (candidates.length === 0 || text.includes('..', at)) {
-				mentions.push(UNEXPLAINED);
+			if (candidates.length === 0 || climb >= at) {
+				yield UNEXPLAINED;
 				continue;
 			}
 			for (const candidate of candidates) {
 				const files = walkFiles(candidate, text, end + candidate.path.length);
-				mentions.push({ type: 'named', plugin: candidate.plugin, files });
+				yield { type: 'named', plugin: candidate.plugin, files } satisfies Named;
 			}
 		}
 	}
-	return mentions;
 }
 
 /**
@@ -126,12 +126,13 @@ function walkFiles({ slash, trie }: Follower, text: string, start: number) {
 	if (slash && text.charAt(start) !== '/') return [];
 	let node: PathTrie | undefined = trie;
 	for (let index = slash ? start + 1 : start; typeof node !== 'undefined'; ++index) {
-		if (node.files.length > 0) return filesBelow(node);
+		if (node.files.length > 0) return [...filesBelow(node)];
 		node = node.children.get(text.charAt(index));
 	}
 	return [];
 }
 
-function filesBelow({ files, children }: PathTrie): string[] {
-	return [...files, ...children.values().flatMap(child => filesBelow(child))];
+function* filesBelow({ files, children }: PathTrie): Generator<string> {
+	yield* files;
+	for (const child of children.values()) yield* filesBelow(child);
 }

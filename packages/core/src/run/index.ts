@@ -14,10 +14,11 @@ import { readUnless } from './files.ts';
 import { observationDigests } from './generation.ts';
 import { digestGrader } from './grade/index.ts';
 import { Homes } from './homes.ts';
-import type { Invocation } from './invocation.ts';
+import type { Invocation, ObservedCopy } from './invocation.ts';
 import { Ledger } from './ledger.ts';
 import { Memo } from './memo.ts';
 import { maxRunsOf, type Mode } from './mode.ts';
+import { pathTrieOf } from './observe/mention.ts';
 import {
 	caseDefinition,
 	pinConflictOf,
@@ -314,7 +315,10 @@ function scopedCopies(copies: SharedRun['plugins'], scopes: SharedRun['scopes'],
 	return new Map(
 		copies.entries().map(([name, copy]) => {
 			const scope = own?.get(name);
-			if (typeof scope !== 'undefined') return [name, scopeCopy(copy, scope)] as const;
+			if (typeof scope !== 'undefined') {
+				const observed = { ...scopeCopy(copy, scope), trie: pathTrieOf(copy.files) };
+				return [name, observed satisfies ObservedCopy] as const;
+			}
 			throw new TypeError(
 				`Discovery gave plugin ${name} no plugin scope for the harness ${harness}.`,
 			);

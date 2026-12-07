@@ -15,9 +15,9 @@ import type { Overrides, Server, ServerStart, Turn } from './discover/index.ts';
 import type { Generation } from './generation.ts';
 import { readSession, type Recording } from './history/index.ts';
 import type { SessionPaths } from './homes.ts';
-import type { Invocation } from './invocation.ts';
+import type { Invocation, ObservedCopy } from './invocation.ts';
 import type { TurnJob } from './plan/index.ts';
-import { surfaceDigests, type ScopedCopy } from './plugin/index.ts';
+import { surfaceDigests } from './plugin/index.ts';
 import type { SessionKind } from './session.ts';
 import { readDatabase } from './snapshot.ts';
 import { startCopyOf, type StartCopy, type StartOrigin } from './starts.ts';
@@ -104,7 +104,7 @@ export interface LaunchedSession extends SessionPaths {
 	/** The harness versions behind the session: its own, then those of the turns that it continues. */
 	readonly versions: readonly [string, ...string[]];
 	/** The plugins that the session loaded. */
-	readonly plugins: readonly ScopedCopy[];
+	readonly plugins: readonly ObservedCopy[];
 	readonly agent: AgentResult;
 }
 
@@ -114,7 +114,7 @@ export class Launched implements LaunchedSession, AsyncDisposable {
 	readonly cwd: string;
 	readonly worlds: readonly OpenServer[];
 	readonly versions: readonly [string, ...string[]];
-	readonly plugins: readonly ScopedCopy[];
+	readonly plugins: readonly ObservedCopy[];
 	readonly agent: AgentResult;
 	readonly #open: AsyncDisposableStack;
 

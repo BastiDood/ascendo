@@ -6,6 +6,7 @@ import type { Server, Case, Turn } from './discover/index.ts';
 import type { Recording } from './history/index.ts';
 import type { Homes } from './homes.ts';
 import type { Memo } from './memo.ts';
+import type { PathTrie } from './observe/mention.ts';
 import type { TurnJob } from './plan/index.ts';
 import type { ScopedCopy } from './plugin/index.ts';
 import type { Slots } from './schedule.ts';
@@ -14,12 +15,17 @@ import type { HarnessVersions } from './stale.ts';
 import type { StartCopy, StartOrigin } from './starts.ts';
 import type { Store } from './store.ts';
 
+/** A copy of a plugin with its plugin scope for the harness. Observation finds its files through the trie. */
+export interface ObservedCopy extends ScopedCopy {
+	readonly trie: PathTrie;
+}
+
 export interface Invocation {
 	/** The project directory, which holds `.ascendo/`. */
 	readonly root: string;
 	readonly settings: Settings;
 	/** Every plugin of the plugin source with the scope of this harness, by name; a session loads the plugins of its set. */
-	readonly plugins: ReadonlyMap<string, ScopedCopy>;
+	readonly plugins: ReadonlyMap<string, ObservedCopy>;
 	/** The current digest of each unit and each whole plugin (`<plugin>:*`), which stored observations must match. */
 	readonly digests: ReadonlyMap<string, string>;
 	/** The digest of `+servers/`. */

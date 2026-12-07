@@ -1,16 +1,11 @@
 import type { PluginScope, SessionReads, Unit, UnitId } from '#adapter/harness.ts';
 import { isInert } from '#run/plugin/index.ts';
 
-import { markersOf, mentionsIn, type Markers, type Mention } from './mention.ts';
+import { markersOf, mentionsIn, type Markers, type Mention, type RootedPlugin } from './mention.ts';
 import { decodeEscapes, normalizeText } from './normalize.ts';
 
 /** A plugin that a session loaded, with its plugin scope for the harness of the session. */
-export interface SessionPlugin {
-	readonly name: string;
-	/** The POSIX path of the plugin root below the copy, `+plugins/`, such as `plugins/tracker`. */
-	readonly copy: string;
-	/** The POSIX path of each listed file below the plugin root. */
-	readonly files: Iterable<string>;
+export interface SessionPlugin extends RootedPlugin {
 	readonly scope: PluginScope;
 }
 
@@ -65,22 +60,34 @@ export function observeSession(
 		if (unit.executes) tally.pessimizeAll('executes');
 	}
 
-	const { calls: callMarkers, outputs: outputMarkers } = markersOf(
-		plugins.map(({ name, copy, files, scope }) => ({ name, copy, files, roots: scope.roots })),
-	);
+	const { calls: callMarkers, outputs: outputMarkers } = markersOf(plugins);
 	const owners = ownersOf(loaded.values());
-	// A printed path ends at its line, so a `..` on a later line of an output climbs from no marker.
-	// A call stays one text: a `..` after a `cd` into a root climbs from it.
-	const texts = [
-		...calls.map(text => ({ text, markers: callMarkers })),
-		...outputs.flatMap(output =>
-			output.split('\n').map(text => ({ text, markers: outputMarkers })),
-		),
-	];
-	for (const { text, markers } of texts) {
+	for (const { text, markers } of textsOf(calls, outputs, callMarkers, outputMarkers)) {
 		for (const mention of mentionsOf(text, markers)) tally.attribute(mention, text, owners);
 	}
 	return tally.observed();
+}
+
+/**
+ * Each call is one text. A `..` after a `cd` into a root climbs from it. Each line of an output is
+ * one text. A printed path ends at its line. A `..` on a later line climbs from no marker.
+ */
+function* textsOf(
+	calls: readonly string[],
+	outputs: readonly string[],
+	callMarkers: Markers,
+	outputMarkers: Markers,
+) {
+	for (const text of calls) yield { text, markers: callMarkers };
+	for (const output of outputs) {
+		for (let start = 0; ;) {
+			const newline = output.indexOf('\n', start);
+			const end = newline === -1 ? output.length : newline;
+			yield { text: output.slice(start, end), markers: outputMarkers };
+			if (newline === -1) break;
+			start = newline + 1;
+		}
+	}
 }
 
 /** What a session observed so far. */
@@ -88,7 +95,9 @@ class Tally {
 	readonly units = new Set<UnitId>();
 	readonly #names: readonly string[];
 	readonly #whole = new Set<string>();
-	readonly #pessimized = new Map<string, Pessimization>();
+	readonly #pessimized: Pessimization[] = [];
+	/** The calls of each reason of each plugin that pessimized it. */
+	readonly #seen = new Map<string, Map<PessimizationReason, Set<string | undefined>>>();
 
 	constructor(names: readonly string[]) {
 		this.#names = names;
@@ -98,7 +107,7 @@ class Tally {
 		return {
 			whole: this.#whole,
 			units: this.units,
-			pessimized: [...this.#pessimized.values()],
+			pessimized: this.#pessimized,
 		} satisfies Observed;
 	}
 
@@ -132,9 +141,17 @@ class Tally {
 			throw new Error(`The session observed the plugin ${plugin}, which it did not load.`);
 		}
 		this.#whole.add(plugin);
-		const pessimization =
-			typeof call === 'undefined' ? { plugin, reason } : { plugin, reason, call };
-		this.#pessimized.set(JSON.stringify([plugin, reason, call]), pessimization);
+		const calls = this.#seen
+			.getOrInsertComputed(
+				plugin,
+				() => new Map<PessimizationReason, Set<string | undefined>>(),
+			)
+			.getOrInsertComputed(reason, () => new Set<string | undefined>());
+		if (calls.has(call)) return;
+		calls.add(call);
+		this.#pessimized.push(
+			typeof call === 'undefined' ? { plugin, reason } : { plugin, reason, call },
+		);
 	}
 }
 
@@ -181,7 +198,9 @@ function ownersOf(units: Iterable<LoadedUnit>) {
 }
 
 /** The mentions in the text, and in a second copy with every `%XX` escape decoded, as in a `file:` URL. */
-function mentionsOf(text: string, markers: Markers) {
-	const copies = text.includes('%') ? [text, decodeEscapes(text)] : [text];
-	return copies.flatMap(copy => mentionsIn(normalizeText(copy), markers));
+function* mentionsOf(text: string, markers: Markers) {
+	yield* mentionsIn(normalizeText(text), markers);
+	if (!text.includes('%')) return;
+	const decoded = decodeEscapes(text);
+	if (decoded !== text) yield* mentionsIn(normalizeText(decoded), markers);
 }
