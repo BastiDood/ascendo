@@ -43,7 +43,7 @@ export async function runAgent(
 	await using codexHome = await CodexHome.empty(home);
 	const place = { home, codexHome: codexHome.path, cwd, plugins };
 
-	const { skills, config } = await installPlugins(codexHome.path, plugins);
+	const { skills, config } = await installPlugins(codexHome.path, plugins, sandbox.manifests);
 	const codex = await codexFor(sandbox, home, { ...config, mcp_servers: served.config });
 
 	const settings = sessionSettings(sandbox, overrides);

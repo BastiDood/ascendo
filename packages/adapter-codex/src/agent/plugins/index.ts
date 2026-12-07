@@ -2,17 +2,16 @@ import { link, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, posix } from 'node:path';
 
 import {
-	AgentSchema,
 	layOutPlugin,
+	parseManifest,
 	settleAll,
 	type AgentPlugin,
 	type Invoked,
 	type LoadedPlugin,
 	type UnitId,
 } from '@ascendo/core/adapter';
-import { z } from 'zod';
 
-import { CACHE, isManifest, Manifest, MARKETPLACE, VERSION } from '#plugin/layout.ts';
+import { CACHE, codexManifestOf, isManifest, MARKETPLACE, VERSION } from '#plugin/layout.ts';
 
 import { checkSource, manifestOfEntry } from './entry.ts';
 
@@ -37,12 +36,16 @@ export interface InstalledSkill {
  * cache directory is a link. The cache therefore holds real directories with a hard link to each
  * read-only file. Both are in the directory of the invocation, on one volume.
  */
-export async function installPlugins(codexHome: string, plugins: readonly AgentPlugin[]) {
+export async function installPlugins(
+	codexHome: string,
+	plugins: readonly AgentPlugin[],
+	manifests: InstallManifests,
+) {
 	const cache = join(codexHome, ...CACHE);
 	const skills = await settleAll(
 		plugins.map(async plugin => {
 			const directory = join(cache, plugin.name, VERSION);
-			await installWithoutServers(plugin, directory);
+			await installWithoutServers(plugin, directory, manifests);
 			return skillsIn(plugin, directory);
 		}),
 	);
@@ -80,51 +83,69 @@ export function skillsIn(
 }
 
 /**
+ * The manifests that each install of an invocation writes for each plugin. The plugins of an invocation
+ * are the same objects in every session. Each plugin therefore reads its manifests once.
+ */
+export class InstallManifests {
+	readonly #manifests = new WeakMap<LoadedPlugin, ReturnType<typeof manifestsOf>>();
+
+	async of(plugin: LoadedPlugin) {
+		return await this.#manifests.getOrInsertComputed(plugin, manifestsOf);
+	}
+}
+
+/**
  * The fakes of the suite replace the MCP servers of the plugin, so the install has no MCP file and no
  * manifest names a server. Codex therefore starts no server of a plugin. `strictMcpConfig` has the
  * same effect in Claude Code.
  */
-async function installWithoutServers(plugin: LoadedPlugin, target: string) {
-	const manifest = await entryManifestOf(plugin);
-
+async function installWithoutServers(
+	plugin: LoadedPlugin,
+	target: string,
+	manifests: InstallManifests,
+) {
+	const { stripped, entry } = await manifests.of(plugin);
 	const files = plugin.files.filter(file => !isMcpFile(file));
 	await layOutPlugin({ ...plugin, files }, target, async ({ file, from, to }) => {
-		if (isManifest(file)) {
-			await copyWithoutServers(from, to);
+		// A new file. A hard link would pass the change on to the plugin of every other session.
+		const manifest = stripped.get(file);
+		if (typeof manifest !== 'undefined') {
+			await writeFile(to, manifest, { mode: 0o444 });
 			return;
 		}
 		await link(from, to);
 	});
-	if (typeof manifest === 'undefined') return;
+	if (typeof entry === 'undefined') return;
 
 	const directory = join(target, '.codex-plugin');
 	await mkdir(directory, { recursive: true });
-	await writeFile(join(directory, 'plugin.json'), JSON.stringify(manifest), { mode: 0o444 });
+	await writeFile(join(directory, 'plugin.json'), entry, { mode: 0o444 });
 }
 
-/** The manifest that Codex takes from the marketplace; absent when the plugin has its own or no marketplace lists it. */
-async function entryManifestOf(plugin: LoadedPlugin) {
-	const { listing } = plugin;
-	if (typeof listing === 'undefined') return;
+/**
+ * The text of each manifest of the plugin without its MCP servers is keyed by file. The text of the
+ * manifest that Codex takes from the marketplace is given separately.
+ */
+async function manifestsOf(plugin: LoadedPlugin) {
+	const { name, root, files, listing } = plugin;
+	if (typeof listing !== 'undefined') checkSource(name, listing.entry);
 
-	const { name } = plugin;
-	checkSource(name, listing.entry);
-	if (!(await hasManifest(plugin))) return manifestOfEntry(name, listing.entry);
-}
-
-/** A root `plugin.json` is a manifest only of an Agent Plugin. */
-async function hasManifest({ root, files }: LoadedPlugin) {
-	if (files.some(file => isManifest(file) && file !== 'plugin.json')) return true;
-	if (!files.includes('plugin.json')) return false;
-
-	const text = await readFile(join(root, 'plugin.json'), 'utf8');
-	try {
-		AgentSchema.parse(JSON.parse(text));
-		return true;
-	} catch (error) {
-		if (error instanceof z.ZodError) return false;
-		throw error;
-	}
+	const parsed = new Map(
+		await settleAll(
+			files
+				.filter(file => isManifest(file))
+				.map(async file => {
+					const bytes = await readFile(join(root, file));
+					return [file, parseManifest(name, file, bytes)] as const;
+				}),
+		),
+	);
+	const stripped = new Map(
+		parsed.entries().map(([file, { mcpServers: _, ...rest }]) => [file, JSON.stringify(rest)]),
+	);
+	return typeof listing === 'undefined' || typeof codexManifestOf(parsed) !== 'undefined'
+		? { stripped }
+		: { stripped, entry: JSON.stringify(manifestOfEntry(name, listing.entry)) };
 }
 
 /** Whether Codex finds MCP servers in `file` of the plugin. */
@@ -136,11 +157,4 @@ function isMcpFile(file: string) {
 		default:
 			return false;
 	}
-}
-
-/** A new file, as a hard link would pass the change on to the plugin of every other session. */
-async function copyWithoutServers(manifest: string, copy: string) {
-	const text = await readFile(manifest, 'utf8');
-	const { mcpServers: _, ...rest } = Manifest.parse(JSON.parse(text));
-	await writeFile(copy, JSON.stringify(rest), { mode: 0o444 });
 }

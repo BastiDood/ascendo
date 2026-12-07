@@ -26,7 +26,7 @@ import { pluginDigests, type PluginDigests } from './scope.ts';
 import { parsePluginFile, PluginSourceError } from './source.ts';
 
 export { copyPlugins, type PluginCopy } from './copy/index.ts';
-export { AgentSchema, UnsupportedMcpError } from './declarations.ts';
+export { isAgentManifest, UnsupportedMcpError } from './declarations.ts';
 export { parseFrontMatter, splitFrontMatter } from './front.ts';
 export { layOutPlugin, type LoadedPlugin } from './layout.ts';
 export { checkScope, isInert, surfaceDigests, type PluginDigests } from './scope.ts';

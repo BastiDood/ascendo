@@ -81,7 +81,7 @@ function isAgentPluginName(name: string) {
 }
 
 /** The `$schema` of every version of Agent Plugins. */
-export const AgentSchema = z.looseObject({
+const AgentSchema = z.looseObject({
 	$schema: z.string().startsWith(AGENT_SCHEMAS),
 });
 

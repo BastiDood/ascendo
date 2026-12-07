@@ -52,7 +52,7 @@ export {
 export { compareCodeUnits } from '#order.ts';
 export { ancestorsOf, directoryOf, isAtOrBelow, normalizePath } from '#posix.ts';
 export {
-	AgentSchema,
+	isAgentManifest,
 	isInert,
 	layOutPlugin,
 	parseFrontMatter,

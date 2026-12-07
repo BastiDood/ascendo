@@ -1,5 +1,9 @@
 # `@ascendo/adapter-codex`
 
+## Skills
+
+- The skill rules follow Codex 0.172.0. After a Codex upgrade, compare how Codex finds, parses, and names the front matter of a `SKILL.md` with the scope.
+
 ## Rollouts
 
 Observation reads the rollouts that Codex writes below `CODEX_HOME/sessions/`. Their format is internal to Codex and changes without notice.

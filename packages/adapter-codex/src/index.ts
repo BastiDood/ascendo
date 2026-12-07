@@ -1,6 +1,7 @@
 import { packageVersion, type Harness } from '@ascendo/core/adapter';
 
 import { runAgent } from './agent/index.ts';
+import { InstallManifests } from './agent/plugins/index.ts';
 import { credentialsFrom } from './credentials.ts';
 import { runJudge } from './judge.ts';
 import { scope } from './plugin/scope.ts';
@@ -39,6 +40,7 @@ export function codex({ id = 'codex', judge, ...given }: CodexOptions) {
 				key,
 				host: hostVariables(env),
 				userSkills: new UserSkills(env),
+				manifests: new InstallManifests(),
 				settings,
 			};
 			return {

@@ -1,4 +1,5 @@
-import { z } from 'zod';
+import { isAgentManifest } from '@ascendo/core/adapter';
+import type { JsonObject } from 'type-fest';
 
 /** The marketplace of every installed plugin, which only names the cache and the config of Codex. */
 export const MARKETPLACE = 'ascendo';
@@ -9,18 +10,29 @@ export const VERSION = 'local';
 /** The directories below `CODEX_HOME` that hold the install of every plugin, one directory per plugin. */
 export const CACHE = ['plugins', 'cache', MARKETPLACE] as const;
 
-/** A manifest of the plugin that Codex reads. */
-export const Manifest = z.record(z.string(), z.json());
+/** The root manifest, which Codex reads first when it is the manifest of an Agent Plugin. */
+export const AGENT_MANIFEST = 'plugin.json';
+
+/** The other manifests that Codex looks for, in this order. */
+const MANIFESTS = [
+	'.codex-plugin/plugin.json',
+	'.claude-plugin/plugin.json',
+	'.cursor-plugin/plugin.json',
+];
 
 /** Whether `file` is a manifest of the plugin that Codex reads. */
 export function isManifest(file: string) {
-	switch (file) {
-		case 'plugin.json':
-		case '.codex-plugin/plugin.json':
-		case '.claude-plugin/plugin.json':
-		case '.cursor-plugin/plugin.json':
-			return true;
-		default:
-			return false;
+	return file === AGENT_MANIFEST || MANIFESTS.includes(file);
+}
+
+/** The manifest that Codex reads among the parsed manifests of a plugin by path; none without one. */
+export function codexManifestOf(manifests: ReadonlyMap<string, JsonObject>) {
+	const root = manifests.get(AGENT_MANIFEST);
+	if (typeof root !== 'undefined' && isAgentManifest(root)) {
+		return { path: AGENT_MANIFEST, manifest: root };
+	}
+	for (const path of MANIFESTS) {
+		const manifest = manifests.get(path);
+		if (typeof manifest !== 'undefined') return { path, manifest };
 	}
 }

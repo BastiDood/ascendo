@@ -13,7 +13,10 @@ describe(skillsIn, () => {
 		expect.assertions(1);
 
 		const files = new Map([
-			['skills/triage.v2/SKILL.md', '---\nname: triage-issues\n---\nTriage.\n'],
+			[
+				'skills/triage.v2/SKILL.md',
+				'---\nname: triage-issues\ndescription: Triage.\n---\nTriage.\n',
+			],
 			['skills/triage.v2/references/labels.md', '# Labels\n'],
 		]);
 		const plugin = {

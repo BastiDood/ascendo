@@ -12,6 +12,7 @@ import {
 } from '@openai/codex-sdk';
 import type { JsonObject } from 'type-fest';
 
+import type { InstallManifests } from '#agent/plugins/index.ts';
 import { Overrides, type CodexSettings } from '#settings.ts';
 
 import { TurnRecord } from './turn.ts';
@@ -27,6 +28,8 @@ export interface Sandbox {
 	readonly userSkills: UserSkills;
 	/** What every session of the harness starts from, which the overrides of a session change. */
 	readonly settings: CodexSettings;
+	/** The manifests that each install writes, read once per plugin. */
+	readonly manifests: InstallManifests;
 }
 
 /**
