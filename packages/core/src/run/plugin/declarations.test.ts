@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'vitest';
+import { z } from 'zod';
 
 import {
+	AgentManifest,
 	AgentMcpFile,
 	ClaudeMcpFile,
 	manifestServersOf,
@@ -53,12 +55,53 @@ describe('declarations of MCP servers', () => {
 	});
 });
 
+describe('the manifest of an Agent Plugin', () => {
+	const manifest = {
+		$schema: 'https://agent-plugins.org/schemas/1.0.0/plugin.schema.json',
+		name: 'triage.v2',
+		author: { name: 'Probe' },
+		keywords: ['triage'],
+		extensions: {
+			'com.openai': { hooks: './hooks.json', skills: './custom' },
+			'com.example': 7,
+		},
+		category: 'Developer Tools',
+	};
+
+	test('accepts a manifest that Codex loads, with fields that Codex drops', () => {
+		expect.assertions(1);
+
+		expect(AgentManifest.parse(manifest)).toStrictEqual(manifest);
+	});
+
+	test.for([
+		[
+			'a schema of another version',
+			{ $schema: 'https://agent-plugins.org/schemas/2.0.0/plugin.schema.json' },
+		],
+		['an uppercase name', { name: 'Triage' }],
+		['a name that ends in a dot', { name: 'triage.' }],
+		['a name with `--`', { name: 'tri--age' }],
+		['a name of 65 characters', { name: 'n'.repeat(65) }],
+		['a null field', { author: { name: null } }],
+		['an author with another field', { author: { name: 'Probe', team: 'Triage' } }],
+		['null keywords', { keywords: null }],
+		['a keyword that is no text', { keywords: [7] }],
+		['extensions that are no object', { extensions: ['com.openai'] }],
+		['a Codex extension that is no object', { extensions: { 'com.openai': './codex.json' } }],
+	] as const)('rejects %s', ([, change]) => {
+		expect.assertions(1);
+
+		expect(() => AgentManifest.parse({ ...manifest, ...change })).toThrow(z.ZodError);
+	});
+});
+
 describe('a broken .mcp.json', () => {
 	test('fails instead of naming a server mcpServers', () => {
 		expect.assertions(1);
 
-		const { success } = ClaudeMcpFile.safeParse({ mcpServers: { tracker: 'not a server' } });
-
-		expect(success).toBe(false);
+		expect(() => ClaudeMcpFile.parse({ mcpServers: { tracker: 'not a server' } })).toThrow(
+			z.ZodError,
+		);
 	});
 });

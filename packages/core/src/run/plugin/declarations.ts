@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { AscendoError } from '#errors.ts';
+import { accepts } from '#schema.ts';
 
 /** A server entry is passed to no one, so only its name matters; its fields stay unparsed. */
 const ServerEntries = z.record(z.string(), z.looseObject({}));
@@ -32,13 +33,60 @@ export const ClaudeManifest = z.looseObject({
 	mcpServers: ManifestServers.nullish(),
 });
 
-/** `plugin.json` of an Agent Plugin, which declares no component. */
-export const AgentManifest = z.looseObject({ name: z.string().min(1) });
+/** The start of the `$schema` of every version of Agent Plugins. */
+const AGENT_SCHEMAS = 'https://agent-plugins.org/schemas/';
 
-/** The `$schema` of every version of Agent Plugins, by which Codex tells its manifest from another `plugin.json`. */
-export const AgentSchema = z.looseObject({
-	$schema: z.string().startsWith('https://agent-plugins.org/schemas/'),
+/** The `$schema` of Agent Plugins 1.0.0, the only version that Codex 0.172.0 loads. */
+const AGENT_SCHEMA = `${AGENT_SCHEMAS}1.0.0/plugin.schema.json`;
+
+const NAME_CHARACTERS = 'abcdefghijklmnopqrstuvwxyz0123456789.-';
+/** The longest `name` of an Agent Plugin that Codex loads. */
+const NAME_LIMIT = 64;
+
+/** A text field that Codex refuses as `null` or any other type. */
+const AgentText = z.string().exactOptional();
+
+/**
+ * `plugin.json` of an Agent Plugin, which declares no component. Codex refuses a manifest that fails
+ * it and loads nothing of the plugin. Codex drops an `extensions` or `extensions["com.openai"]` that
+ * is no object. That fails the run too. Any other field passes.
+ */
+export const AgentManifest = z.looseObject({
+	$schema: z.literal(AGENT_SCHEMA),
+	name: z
+		.string()
+		.refine(
+			isAgentPluginName,
+			`\`name\` is no run of at most ${NAME_LIMIT} lowercase letters, digits, dots, or hyphens that starts and ends with a letter or digit and has no \`--\` or \`..\`.`,
+		),
+	version: AgentText,
+	description: AgentText,
+	author: z.strictObject({ name: AgentText, email: AgentText, url: AgentText }).exactOptional(),
+	homepage: AgentText,
+	repository: AgentText,
+	license: AgentText,
+	keywords: z.array(z.string()).exactOptional(),
+	extensions: z.looseObject({ 'com.openai': z.looseObject({}).exactOptional() }).exactOptional(),
 });
+
+/** Whether Codex takes `name` as the name of an Agent Plugin. */
+function isAgentPluginName(name: string) {
+	const edges = [name.at(0), name.at(-1)];
+	return (
+		name.length <= NAME_LIMIT &&
+		name.split('').every(character => NAME_CHARACTERS.includes(character)) &&
+		!['--', '..'].some(run => name.includes(run)) &&
+		!edges.some(edge => typeof edge === 'undefined' || '.-'.includes(edge))
+	);
+}
+
+/** The `$schema` of every version of Agent Plugins. */
+export const AgentSchema = z.looseObject({
+	$schema: z.string().startsWith(AGENT_SCHEMAS),
+});
+
+/** Whether a root `plugin.json` is the manifest of an Agent Plugin. Codex tells it by its `$schema`. */
+export const isAgentManifest = accepts(AgentSchema);
 
 /** The server names of `mcp.json` of an Agent Plugin, the only place that it declares MCP servers. */
 export const AgentMcpFile = z

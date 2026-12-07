@@ -1,6 +1,7 @@
 import { readFile, stat } from 'node:fs/promises';
 import { dirname, join, relative, resolve } from 'node:path';
 
+import type { JsonValue } from 'type-fest';
 import { z } from 'zod';
 
 import type { PluginScope } from '#adapter/harness.ts';
@@ -13,9 +14,9 @@ import type { PluginCopy } from './copy/index.ts';
 import {
 	AgentManifest,
 	AgentMcpFile,
-	AgentSchema,
 	ClaudeManifest,
 	ClaudeMcpFile,
+	isAgentManifest,
 	manifestServersOf,
 } from './declarations.ts';
 import type { LoadedPlugin, LoadedSource } from './layout.ts';
@@ -38,6 +39,18 @@ export {
 } from './source.ts';
 
 const MARKETPLACE_FILE = '.claude-plugin/marketplace.json';
+
+/** The root manifest, which is an Agent Plugins manifest only with an Agent Plugins `$schema`. */
+const AGENT_FILE = 'plugin.json';
+
+/** The manifest of Codex, which Codex also reads beside an Agent Plugins manifest for its hooks and apps. */
+const CODEX_FILE = '.codex-plugin/plugin.json';
+
+/** The manifests that declare servers as a Claude manifest does, in the order of Codex. */
+const SERVER_FILES = [
+	['codex', CODEX_FILE],
+	['claude', '.claude-plugin/plugin.json'],
+] as const;
 
 /** A copy of a plugin with its plugin scope for one harness, and its digests under that plugin scope. */
 export interface ScopedCopy extends PluginCopy {
@@ -133,9 +146,20 @@ export async function loadPlugins({ source, ...project }: PluginSource) {
  * the servers of each one. Each one must give the plugin the same name.
  */
 async function loadPlugin(root: string, project: Project, listing?: Listing) {
-	const manifests = await declarationsOf(root);
+	const read = await readManifests(root);
+	const manifests = declarationsOf(root, read);
+	// The entry that lists a plugin declares servers as a Claude manifest does.
 	const declarations =
-		typeof listing === 'undefined' ? manifests : [entryDeclaration(listing), ...manifests];
+		typeof listing === 'undefined'
+			? manifests
+			: [
+					serverDeclaration(
+						'claude',
+						join(listing.root, MARKETPLACE_FILE),
+						listing.entry,
+					),
+					...manifests,
+				];
 	const [first] = declarations;
 	if (typeof first === 'undefined') throw new PluginManifestError(root);
 
@@ -149,20 +173,24 @@ async function loadPlugin(root: string, project: Project, listing?: Listing) {
 
 	const listed = await listPluginFiles(root, project);
 	const loaded = { name: first.name, root, ...listed } satisfies LoadedPlugin;
-	const ignored = manifests.find(({ manifest }) => !isListed(loaded, manifest));
+	const paths = manifests.map(({ manifest }) => manifest);
+	if (read.has(CODEX_FILE)) paths.push(join(root, CODEX_FILE));
+	const ignored = paths.find(path => !isListed(loaded, path));
 	if (typeof ignored !== 'undefined') {
 		throw new PluginSourceError(
 			first.name,
-			`has the manifest ${ignored.manifest}, which .gitignore or .ascignore ignores. A negated pattern in .ascignore restores it.`,
+			`has the manifest ${ignored}, which .gitignore or .ascignore ignores. A negated pattern in .ascignore restores it.`,
 		);
 	}
 
-	const servers = await Promise.all(
-		declarations.map(async declaration => await serversOf(loaded, declaration)),
-	);
+	// Claude Code reads `.mcp.json` of every plugin. Codex reads it when its manifest names no servers.
+	const [fromMcpFile = [], servers] = await Promise.all([
+		readListed(loaded, '.mcp.json', ClaudeMcpFile),
+		Promise.all(declarations.map(async declaration => await serversOf(loaded, declaration))),
+	]);
 	const plugin = {
 		...loaded,
-		servers: [...new Set(servers.flat())].sort(compareCodeUnits),
+		servers: [...new Set([...servers.flat(), ...fromMcpFile])].sort(compareCodeUnits),
 	} satisfies Plugin;
 	return typeof listing === 'undefined' ? plugin : ({ ...plugin, listing } satisfies Plugin);
 }
@@ -187,34 +215,40 @@ interface ServerDeclaration extends ManifestFile {
 /** What one manifest declares. */
 type Declaration = AgentDeclaration | ServerDeclaration;
 
-/** The declarations of each manifest that exists, in the order of Codex: Agent Plugins, Codex, then Claude. */
-async function declarationsOf(root: string) {
-	const [agent, codex, claude] = await Promise.all([
-		agentDeclaration(root),
-		manifestDeclaration(root, 'codex'),
-		manifestDeclaration(root, 'claude'),
-	]);
-	return [agent, codex, claude].filter(declaration => typeof declaration !== 'undefined');
+/** Each manifest that exists as JSON by its path below `root`. A manifest that is no JSON fails the run. */
+async function readManifests(root: string) {
+	const read = await Promise.all(
+		[AGENT_FILE, ...SERVER_FILES.map(([, file]) => file)].map(
+			async file => [file, await readOptional(join(root, file), z.json())] as const,
+		),
+	);
+	return new Map(
+		read.flatMap(([file, value]) =>
+			typeof value === 'undefined' ? [] : [[file, value] as const],
+		),
+	);
 }
 
-/** The entry that lists a plugin declares servers as a Claude manifest does. */
-function entryDeclaration({ root, entry }: Listing) {
-	const file = join(root, MARKETPLACE_FILE);
-	return serverDeclaration('claude', file, parseValue(file, entry, ClaudeManifest));
+/**
+ * The declarations of the manifests of the plugin at `root` in the order of Codex: Agent Plugins,
+ * Codex, then Claude. `manifests` holds each manifest by its path below `root`. Beside an Agent Plugins
+ * manifest, Codex reads no name and no server of its own manifest.
+ */
+export function declarationsOf(root: string, manifests: ReadonlyMap<string, JsonValue>) {
+	const agent = agentDeclaration(root, manifests.get(AGENT_FILE));
+	const servers = SERVER_FILES.filter(
+		([format]) => typeof agent === 'undefined' || format !== 'codex',
+	).flatMap(([format, file]) => {
+		const value = manifests.get(file);
+		return typeof value === 'undefined'
+			? []
+			: [serverDeclaration(format, join(root, file), value)];
+	});
+	return typeof agent === 'undefined' ? servers : [agent, ...servers];
 }
 
-/** A Codex manifest declares its servers as a Claude manifest does. */
-async function manifestDeclaration(root: string, format: 'codex' | 'claude') {
-	const file = join(root, `.${format}-plugin`, 'plugin.json');
-	const manifest = await readOptional(file, ClaudeManifest);
-	if (typeof manifest !== 'undefined') return serverDeclaration(format, file, manifest);
-}
-
-function serverDeclaration(
-	format: 'codex' | 'claude',
-	manifest: string,
-	{ name, mcpServers }: z.infer<typeof ClaudeManifest>,
-) {
+function serverDeclaration(format: 'codex' | 'claude', manifest: string, value: JsonValue) {
+	const { name, mcpServers } = parseValue(manifest, value, ClaudeManifest);
 	const { names, files } = manifestServersOf(name, mcpServers);
 	return { format, manifest, name, inline: names, named: files } satisfies ServerDeclaration;
 }
@@ -224,19 +258,15 @@ function serverDeclaration(
  * when its `$schema` names Agent Plugins, as Codex reads it. Any other file of that name is no
  * manifest.
  */
-async function agentDeclaration(root: string) {
-	const manifest = join(root, 'plugin.json');
-	const value = await readOptional(manifest, z.json());
-	if (typeof value === 'undefined') return;
+function agentDeclaration(root: string, value: JsonValue | undefined) {
+	if (typeof value === 'undefined' || !isAgentManifest(value)) return;
 
-	const { success: isAgentPlugin } = AgentSchema.safeParse(value);
-	if (!isAgentPlugin) return;
-
+	const manifest = join(root, AGENT_FILE);
 	const { name } = parseValue(manifest, value, AgentManifest);
 	return { format: 'agent', manifest, name } satisfies AgentDeclaration;
 }
 
-/** The servers of the manifest, of the MCP files that it names, and of the MCP file of its format. */
+/** The servers of the manifest and of the MCP files that it names. An Agent Plugin names `mcp.json`. */
 async function serversOf(plugin: LoadedPlugin, declaration: Declaration) {
 	switch (declaration.format) {
 		case 'agent':
@@ -244,11 +274,10 @@ async function serversOf(plugin: LoadedPlugin, declaration: Declaration) {
 		case 'codex':
 		case 'claude': {
 			const { inline, named } = declaration;
-			const [fromFile = [], fromNamed] = await Promise.all([
-				readListed(plugin, '.mcp.json', ClaudeMcpFile),
-				Promise.all(named.map(async file => await readNamed(plugin, file))),
-			]);
-			return [...inline, ...fromNamed.flat(), ...fromFile];
+			const fromNamed = await Promise.all(
+				named.map(async file => await readNamed(plugin, file)),
+			);
+			return [...inline, ...fromNamed.flat()];
 		}
 	}
 }
