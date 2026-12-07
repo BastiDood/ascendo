@@ -45,20 +45,25 @@ export async function runJudge(
 }
 
 function verdictOf(errors: readonly string[], items: readonly ThreadItem[]) {
-	if (errors.length > 0) return failure(`the session ended with an error: ${errors.join(' ')}`);
+	if (errors.length > 0) {
+		const reason = `the session ended with an error: ${errors.join(' ')}`;
+		return { type: 'failure', reason } satisfies JudgeFailure;
+	}
 
 	const answer = items.findLast(item => item.type === 'agent_message');
-	if (typeof answer === 'undefined') return failure('the session ended without an answer.');
+	if (typeof answer === 'undefined') {
+		const reason = 'the session ended without an answer.';
+		return { type: 'failure', reason } satisfies JudgeFailure;
+	}
 
 	try {
 		const value: unknown = JSON.parse(answer.text);
 		return { type: 'output', value } satisfies JudgeOutput;
 	} catch (error) {
-		if (!(error instanceof SyntaxError)) throw error;
-		return failure(`the answer is not JSON (${error.message}): ${answer.text}`);
+		if (error instanceof SyntaxError) {
+			const reason = `the answer is not JSON (${error.message}): ${answer.text}`;
+			return { type: 'failure', reason } satisfies JudgeFailure;
+		}
+		throw error;
 	}
-}
-
-function failure(reason: string) {
-	return { type: 'failure', reason } satisfies JudgeFailure;
 }

@@ -1,8 +1,6 @@
-import { readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 
-import type { Harness } from '@ascendo/core/adapter';
-import { z } from 'zod';
+import { packageVersion, type Harness } from '@ascendo/core/adapter';
 
 import { runAgent } from './agent/index.ts';
 import { credentialsFrom, secretOf } from './credentials.ts';
@@ -10,9 +8,6 @@ import { runJudge } from './judge.ts';
 import { scope } from './plugin/scope.ts';
 import { Overrides, Settings, type ClaudeSettings } from './settings.ts';
 import { spellIn } from './spellings.ts';
-
-// The installed Agent SDK has a version, or the installation is broken.
-const Manifest = z.object({ version: z.string() });
 
 export interface ClaudeOptions extends ClaudeSettings {
 	/** Names the directories, the reports, the pin, and the front matter section of this harness. Defaults to `claude`; two harnesses of one suite need two IDs. */
@@ -29,7 +24,11 @@ export function claude({ id = 'claude', judge, ...given }: ClaudeOptions) {
 	const settings = Settings.parse(given);
 	const harness = {
 		id,
-		version,
+		/** The version of the Agent SDK. It pins the version of Claude Code with its system prompt and tools. */
+		version: async () =>
+			await packageVersion(
+				new URL('package.json', import.meta.resolve('@anthropic-ai/claude-agent-sdk')),
+			),
 		settings,
 		overrides: Overrides,
 		scope,
@@ -48,14 +47,6 @@ export function claude({ id = 'claude', judge, ...given }: ClaudeOptions) {
 	} satisfies Harness;
 
 	return typeof judge === 'undefined' ? harness : { ...harness, judge };
-}
-
-/** The version of the Agent SDK, which pins the version of Claude Code and so its system prompt and tools. */
-async function version() {
-	const entry = import.meta.resolve('@anthropic-ai/claude-agent-sdk');
-	const manifest: unknown = JSON.parse(await readFile(new URL('package.json', entry), 'utf8'));
-	const { version } = Manifest.parse(manifest);
-	return version;
 }
 
 export { MissingCredentialsError } from './credentials.ts';

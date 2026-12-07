@@ -1,7 +1,4 @@
-import { readFile } from 'node:fs/promises';
-
-import type { Harness } from '@ascendo/core/adapter';
-import { z } from 'zod';
+import { packageVersion, type Harness } from '@ascendo/core/adapter';
 
 import { runAgent } from './agent/index.ts';
 import { credentialsFrom } from './credentials.ts';
@@ -10,9 +7,6 @@ import { scope } from './plugin/scope.ts';
 import { hostVariables, UserSkills } from './session/index.ts';
 import { Overrides, Settings, type CodexSettings } from './settings.ts';
 import { spell } from './spellings.ts';
-
-// The installed Codex SDK has a version, or the installation is broken.
-const Manifest = z.object({ version: z.string() });
 
 export interface CodexOptions extends CodexSettings {
 	/** Names the directories, the reports, the pin, and the front matter section of this harness. Defaults to `codex`; two harnesses of one suite need two IDs. */
@@ -30,7 +24,12 @@ export function codex({ id = 'codex', judge, ...given }: CodexOptions) {
 	const settings = Settings.parse(given);
 	const harness = {
 		id,
-		version,
+		/** The version of the Codex SDK. It pins the version of Codex with its system prompt and tools. */
+		// The entry is `dist/index.js` of the package.
+		version: async () =>
+			await packageVersion(
+				new URL('../package.json', import.meta.resolve('@openai/codex-sdk')),
+			),
 		settings,
 		overrides: Overrides,
 		scope,
@@ -52,15 +51,6 @@ export function codex({ id = 'codex', judge, ...given }: CodexOptions) {
 	} satisfies Harness;
 
 	return typeof judge === 'undefined' ? harness : { ...harness, judge };
-}
-
-/** The version of the Codex SDK, which pins the version of Codex and so its system prompt and tools. */
-async function version() {
-	const entry = import.meta.resolve('@openai/codex-sdk');
-	// The entry is `dist/index.js` of the package.
-	const manifest: unknown = JSON.parse(await readFile(new URL('../package.json', entry), 'utf8'));
-	const { version } = Manifest.parse(manifest);
-	return version;
 }
 
 export { MissingCredentialsError } from './credentials.ts';

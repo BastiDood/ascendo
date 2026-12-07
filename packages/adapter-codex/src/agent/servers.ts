@@ -2,8 +2,7 @@ import { once } from 'node:events';
 import { createServer, type Server as HttpServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
-import type { Icon } from '@ascendo/core';
-import type { ToolDefinition, ToolResponse, ToolServer } from '@ascendo/core/adapter';
+import { mcpResultOf, mcpToolOf, type ToolServer } from '@ascendo/core/adapter';
 import { toNodeHandler } from '@modelcontextprotocol/node';
 import {
 	createMcpHandler,
@@ -12,9 +11,6 @@ import {
 	type McpHttpHandler,
 	type Tool,
 } from '@modelcontextprotocol/server';
-import type { Writable } from 'type-fest';
-
-type McpIcon = NonNullable<Tool['icons']>[number];
 
 /** A tool server of a session, on a loopback port of its own. */
 interface Listening {
@@ -89,30 +85,13 @@ function portOf(listener: HttpServer) {
  * its tools, which `registerTool` would validate again.
  */
 function mcpServerOf({ id, tools, call }: ToolServer) {
-	const listing = tools.map(tool => toMcpTool(tool));
+	const listing = tools.map(tool => mcpToolOf(tool) satisfies Tool);
 	const mcp = new McpServer({ name: id, version: '0.0.0' }, { capabilities: { tools: {} } });
 	mcp.server.setRequestHandler('tools/list', () => ({ tools: listing }));
-	mcp.server.setRequestHandler('tools/call', async ({ params }) =>
-		toMcpResult(await call(params.name, params.arguments ?? {})),
+	mcp.server.setRequestHandler(
+		'tools/call',
+		async ({ params }) =>
+			mcpResultOf(await call(params.name, params.arguments ?? {})) satisfies CallToolResult,
 	);
 	return mcp;
-}
-
-/** A copy in the mutable shapes of the MCP SDK, which also checks that the two shapes still agree. */
-function toMcpTool({ icons, ...tool }: ToolDefinition) {
-	const copy: Tool = { ...tool };
-	if (typeof icons !== 'undefined') copy.icons = icons.map(icon => toMcpIcon(icon));
-	return copy;
-}
-
-function toMcpIcon({ src, mimeType, sizes, theme }: Icon) {
-	const icon: Writable<McpIcon> = { src };
-	if (typeof mimeType !== 'undefined') icon.mimeType = mimeType;
-	if (typeof sizes !== 'undefined') icon.sizes = [...sizes];
-	if (typeof theme !== 'undefined') icon.theme = theme;
-	return icon;
-}
-
-function toMcpResult({ content, ...response }: ToolResponse) {
-	return { ...response, content: [...content] } satisfies CallToolResult;
 }

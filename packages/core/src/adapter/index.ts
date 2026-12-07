@@ -1,4 +1,6 @@
 export type { DatabaseAdapter, OpenDatabase, Row, SchemaModule } from './database.ts';
+export { mcpResultOf, mcpToolOf } from './mcp.ts';
+export { packageVersion } from './version.ts';
 export type {
 	AgentOutcome,
 	AgentPlugin,

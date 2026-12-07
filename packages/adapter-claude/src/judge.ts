@@ -46,14 +46,18 @@ export async function runJudge(
 }
 
 function verdictOf(result: SDKResultMessage | undefined) {
-	if (typeof result === 'undefined') return failure('the session ended with no result.');
-	if (result.subtype !== 'success') return failure(`the session ended with ${result.subtype}.`);
-	// A refusal or an API error on the last request ends with `success`, and its output is not a verdict.
-	return result.is_error
-		? failure(`the session ended with an error: ${result.result}`)
-		: ({ type: 'output', value: result.structured_output } satisfies JudgeOutput);
-}
-
-function failure(reason: string) {
-	return { type: 'failure', reason } satisfies JudgeFailure;
+	if (typeof result === 'undefined') {
+		const reason = 'the session ended with no result.';
+		return { type: 'failure', reason } satisfies JudgeFailure;
+	}
+	if (result.subtype !== 'success') {
+		const reason = `the session ended with ${result.subtype}.`;
+		return { type: 'failure', reason } satisfies JudgeFailure;
+	}
+	// A refusal or an API error on the last request ends with `success`. Its output is no verdict.
+	if (result.is_error) {
+		const reason = `the session ended with an error: ${result.result}`;
+		return { type: 'failure', reason } satisfies JudgeFailure;
+	}
+	return { type: 'output', value: result.structured_output } satisfies JudgeOutput;
 }
