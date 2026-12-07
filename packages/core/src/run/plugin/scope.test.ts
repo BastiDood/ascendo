@@ -9,7 +9,6 @@ import {
 	isInert,
 	scopeDigest,
 	pluginDigests,
-	splitFrontMatter,
 	surfaceDigest,
 	surfaceDigests,
 	unitDigest,
@@ -18,58 +17,6 @@ import {
 const encoder = new TextEncoder();
 
 const SKILL = '---\nname: triage\ndescription: Triage issues.\n---\n\nReply with TRIAGED.\n';
-
-describe(splitFrontMatter, () => {
-	test('splits after the closing delimiter and the whitespace that follows it', () => {
-		expect.assertions(1);
-
-		expect(splitFrontMatter(SKILL)).toStrictEqual({
-			front: '---\nname: triage\ndescription: Triage issues.\n---\n\n',
-			body: 'Reply with TRIAGED.\n',
-		});
-	});
-
-	test('keeps every character, so that an edit anywhere changes a half', () => {
-		expect.assertions(2);
-
-		const text = '\uFEFF---  \n\nname: a\n---\nbody\n---\nmore';
-		const { front, body } = splitFrontMatter(text);
-
-		expect(`${front}${body}`).toBe(text);
-		expect(front).toBe('\uFEFF---  \n\nname: a\n---\n');
-	});
-
-	test('closes the front matter at the first --- anywhere, as Claude Code does', () => {
-		expect.assertions(1);
-
-		expect(splitFrontMatter('---\ndescription: a --- b\n---\nbody')).toStrictEqual({
-			front: '---\ndescription: a --- ',
-			body: 'b\n---\nbody',
-		});
-	});
-
-	test('turns CRLF into LF', () => {
-		expect.assertions(1);
-
-		expect(splitFrontMatter(SKILL.replaceAll('\n', '\r\n'))).toStrictEqual(
-			splitFrontMatter(SKILL),
-		);
-	});
-
-	test('gives the whole text as the body without front matter', () => {
-		expect.assertions(3);
-
-		expect(splitFrontMatter('Reply.\n')).toStrictEqual({ front: '', body: 'Reply.\n' });
-		expect(splitFrontMatter('---\nname: a\n')).toStrictEqual({
-			front: '',
-			body: '---\nname: a\n',
-		});
-		expect(splitFrontMatter(' ---\nname: a\n---\n')).toStrictEqual({
-			front: '',
-			body: ' ---\nname: a\n---\n',
-		});
-	});
-});
 
 describe(isInert, () => {
 	test('takes only a Markdown file as text', () => {

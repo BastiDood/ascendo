@@ -1,5 +1,4 @@
 import { AscendoError } from '@ascendo/core/adapter';
-import { parse } from 'yaml';
 
 /** The front matter keys that shape a skill or a command, read as Claude Code 0.3.337 reads them. */
 export interface Attributes {
@@ -21,18 +20,11 @@ export interface AgentAttributes extends Pick<Attributes, 'name'> {
 	readonly skills: readonly string[];
 }
 
-const DELIMITER = '---';
 /** The longest `name` that Claude Code keeps. */
 const NAME_LIMIT = 256;
 
-/** A key of the wrong shape, or `mapping` for a front matter that is no mapping. */
-type Problem =
-	| 'mapping'
-	| 'name'
-	| 'description'
-	| 'when_to_use'
-	| 'disable-model-invocation'
-	| 'skills';
+/** A key of the wrong shape. */
+type Problem = 'name' | 'description' | 'when_to_use' | 'disable-model-invocation' | 'skills';
 
 /** A front matter that Claude Code tolerates but reads otherwise than written. */
 export class FrontMatterValueError extends AscendoError {
@@ -47,8 +39,6 @@ export class FrontMatterValueError extends AscendoError {
 
 function messageOf(problem: Problem) {
 	switch (problem) {
-		case 'mapping':
-			return 'The front matter is no mapping';
 		case 'name':
 			return `\`name\` is no text of at most ${NAME_LIMIT} characters`;
 		case 'description':
@@ -59,17 +49,6 @@ function messageOf(problem: Problem) {
 		case 'skills':
 			return 'Each entry of `skills` must be one skill name without commas or spaces. Write a list instead: `skills: [triage, label]`';
 	}
-}
-
-/** The keys of a front matter. Throws for YAML that does not parse, for duplicate keys, and for a front matter that is no mapping. Like Claude Code, it merges `<<`. */
-export function frontMatterOf(front: string) {
-	const yaml = front.slice(front.indexOf('\n') + 1, front.lastIndexOf(DELIMITER));
-	const document: unknown = parse(yaml, { merge: true, logLevel: 'error' });
-	if (document === null) return new Map<string, unknown>();
-	if (typeof document !== 'object' || Array.isArray(document)) {
-		throw new FrontMatterValueError('mapping');
-	}
-	return new Map<string, unknown>(Object.entries(document));
 }
 
 /** The attributes of the front matter of a skill or a command. A `null` value is missing. */

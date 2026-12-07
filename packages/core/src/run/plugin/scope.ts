@@ -6,20 +6,14 @@ import type { Part, PluginFiles, PluginScope, Root, Unit, UnitId } from '#adapte
 import { compareCodeUnits } from '#order.ts';
 import { digestEntries, digestValue, hashFile } from '#run/digest/index.ts';
 
+import { splitFrontMatter } from './front.ts';
+
 /** A plugin with its plugin scope for one harness. */
 export interface ScopedPlugin extends PluginFiles {
 	readonly scope: PluginScope;
 }
 
 type PartKind = Part['part'];
-
-/**
- * The front matter of Claude Code: `---`, a run of whitespace with a line break, then everything up
- * to the next `---` anywhere, and the whitespace after it.
- */
-const FRONT_MATTER = /^---\s*\n[\s\S]*?---\s*\n?/u;
-
-const BOM = '\uFEFF';
 
 const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 const encoder = new TextEncoder();
@@ -223,19 +217,4 @@ function hashPart(content: Uint8Array, kind: PartKind) {
 	if (kind === 'file' || !isUtf8(content)) return hashFile(content);
 	const halves = splitFrontMatter(decoder.decode(content));
 	return hashFile(encoder.encode(halves[kind]));
-}
-
-/**
- * Splits a Markdown file into its front matter and its body as Claude Code does, after it turns every
- * CRLF into LF. `front` holds the delimiters and is empty without front matter. Together, `front`
- * and `body` are the whole text, so that an edit anywhere changes one of them.
- */
-export function splitFrontMatter(text: string) {
-	const normalized = text.replaceAll('\r\n', '\n');
-	const bom = normalized.startsWith(BOM) ? BOM : '';
-	const match = FRONT_MATTER.exec(normalized.slice(bom.length));
-	if (match === null) return { front: '', body: normalized };
-
-	const front = `${bom}${match[0]}`;
-	return { front, body: normalized.slice(front.length) };
 }

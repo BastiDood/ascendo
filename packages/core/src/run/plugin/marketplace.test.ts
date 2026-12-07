@@ -2,7 +2,8 @@ import { resolve } from 'node:path';
 
 import { describe, expect, test } from 'vitest';
 
-import { directoryOfEntry, PluginSourceError } from './marketplace.ts';
+import { directoryOfEntry } from './marketplace.ts';
+import { PluginSourceError } from './source.ts';
 
 const ROOT = resolve('market');
 

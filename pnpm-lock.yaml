@@ -300,9 +300,6 @@ importers:
       type-fest:
         specifier: 'catalog:'
         version: 6.0.3
-      yaml:
-        specifier: ^2.9.1
-        version: 2.9.1
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -396,9 +393,6 @@ importers:
       '@standard-schema/spec':
         specifier: 'catalog:'
         version: 1.1.0
-      '@std/front-matter':
-        specifier: jsr:^1.0.9
-        version: '@jsr/std__front-matter@1.0.9'
       '@stdlib/stats-base-dists-t-quantile':
         specifier: ^0.2.3
         version: 0.2.3
@@ -414,6 +408,9 @@ importers:
       type-fest:
         specifier: 'catalog:'
         version: 6.0.3
+      yaml:
+        specifier: ^2.9.1
+        version: 2.9.1
       zod:
         specifier: 'catalog:'
         version: 4.6.7

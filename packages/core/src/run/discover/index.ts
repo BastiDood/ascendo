@@ -2,8 +2,6 @@ import { glob, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { test as hasFrontMatter } from '@std/front-matter/test';
-import { extract } from '@std/front-matter/yaml';
 import type { JsonObject, Writable } from 'type-fest';
 import { z } from 'zod';
 
@@ -12,6 +10,7 @@ import type { Harness, PluginFiles } from '#adapter/harness.ts';
 import type { Trigger } from '#contract/grade.ts';
 import { AscendoError } from '#errors.ts';
 import { toPosix } from '#posix.ts';
+import { parseFrontMatter, splitFrontMatter } from '#run/plugin/index.ts';
 import type { Role } from '#run/role.ts';
 import { harnessesOf } from '#run/settings.ts';
 import { assertSuiteDirectory } from '#suite/directory.ts';
@@ -456,16 +455,17 @@ async function loadMarkdown<FrontMatter>(
 	schema: z.ZodType<FrontMatter>,
 	harnesses: readonly Harness[],
 ) {
-	// A CRLF checkout must give the agent, the judges, and the session keys the same text.
-	const raw = await readFile(join(suite, file), 'utf8');
-	const text = raw.replaceAll('\r\n', '\n');
-	const { attrs, body } = hasFrontMatter(text, ['yaml'])
-		? extract(text)
-		: { attrs: {}, body: text };
-
-	const record = parseSuiteFile(FrontMatterRecord, attrs, file);
+	// The split turns CRLF into LF. A CRLF checkout must give the agent, the judges, and the session keys the same text.
+	const { yaml, body } = splitFrontMatter(await readFile(join(suite, file), 'utf8'));
+	const record = parseSuiteFile(file, () =>
+		FrontMatterRecord.parse(Object.fromEntries(parseFrontMatter(yaml))),
+	);
 	const { rest, overrides } = await splitOverrides(record, harnesses, file);
-	return { frontMatter: parseSuiteFile(schema, rest, file), overrides, body: body.trim() };
+	return {
+		frontMatter: parseSuiteFile(file, () => schema.parse(rest)),
+		overrides,
+		body: body.trim(),
+	};
 }
 
 async function loadWorld(suite: string, file: string | undefined) {
@@ -478,5 +478,6 @@ async function loadWorld(suite: string, file: string | undefined) {
 
 async function importModule<Output>(suite: string, file: string, schema: z.ZodType<Output>) {
 	const { href } = pathToFileURL(join(suite, file));
-	return parseSuiteFile(schema, await import(href), file);
+	const module: unknown = await import(href);
+	return parseSuiteFile(file, () => schema.parse(module));
 }

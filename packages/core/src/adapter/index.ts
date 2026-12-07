@@ -50,12 +50,18 @@ export {
 	type Spell,
 } from '#run/history/index.ts';
 export { compareCodeUnits } from '#order.ts';
+export { ancestorsOf, directoryOf, isAtOrBelow, normalizePath } from '#posix.ts';
 export {
 	AgentSchema,
-	layOutPlugin,
 	isInert,
+	layOutPlugin,
+	parseFrontMatter,
+	parseManifest,
+	parsePluginFile,
+	PluginParseError,
 	PluginSourceError,
 	splitFrontMatter,
+	stringsIn,
 	type LoadedPlugin,
 } from '#run/plugin/index.ts';
 export { redact } from '#run/redact.ts';

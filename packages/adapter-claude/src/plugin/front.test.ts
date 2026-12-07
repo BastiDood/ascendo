@@ -1,7 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { YAMLParseError } from 'yaml';
 
-import { agentAttributesOf, attributesOf, frontMatterOf } from './front.ts';
+import { agentAttributesOf, attributesOf } from './front.ts';
 
 describe(attributesOf, () => {
 	test('reads the keys that shape a skill or a command as Claude Code does', () => {
@@ -87,45 +86,3 @@ describe(agentAttributesOf, () => {
 		}
 	});
 });
-
-describe(frontMatterOf, () => {
-	test('merges a merge key as Claude Code does', () => {
-		expect.assertions(1);
-
-		const table = frontMatterOf(front(['base: &base', '  hooks: {}', '<<: *base']));
-
-		expect(table.get('hooks')).toStrictEqual({});
-	});
-
-	test('reads an empty front matter as empty', () => {
-		expect.assertions(1);
-
-		expect(frontMatterOf(front([]))).toStrictEqual(new Map<string, unknown>());
-	});
-
-	test('rejects duplicate keys', () => {
-		expect.assertions(1);
-
-		expect(() => frontMatterOf(front(['description: A.', "description: ''"]))).toThrow(
-			YAMLParseError,
-		);
-	});
-
-	test('rejects a front matter that is no mapping', () => {
-		expect.assertions(1);
-
-		expect(() => frontMatterOf(front(['- name: a']))).toThrow(
-			expect.objectContaining({ name: 'FrontMatterValueError', problem: 'mapping' }),
-		);
-	});
-
-	test('rejects a line indented by a tab', () => {
-		expect.assertions(1);
-
-		expect(() => frontMatterOf(front(['hooks:', '\tStop: []']))).toThrow(YAMLParseError);
-	});
-});
-
-function front(lines: readonly string[]) {
-	return `---\n${lines.join('\n')}\n---\n`;
-}

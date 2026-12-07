@@ -20,20 +20,22 @@ import {
 } from './declarations.ts';
 import type { LoadedPlugin, LoadedSource } from './layout.ts';
 import { listPluginFiles, type Project } from './list/index.ts';
-import { directoryOfEntry, Marketplace, PluginSourceError, type Listing } from './marketplace.ts';
+import { directoryOfEntry, Marketplace, type Listing } from './marketplace.ts';
 import { pluginDigests, type PluginDigests } from './scope.ts';
+import { parsePluginFile, PluginSourceError } from './source.ts';
 
 export { copyPlugins, type PluginCopy } from './copy/index.ts';
 export { AgentSchema, UnsupportedMcpError } from './declarations.ts';
+export { parseFrontMatter, splitFrontMatter } from './front.ts';
 export { layOutPlugin, type LoadedPlugin } from './layout.ts';
-export { PluginSourceError } from './marketplace.ts';
+export { checkScope, isInert, surfaceDigests, type PluginDigests } from './scope.ts';
 export {
-	checkScope,
-	isInert,
-	splitFrontMatter,
-	surfaceDigests,
-	type PluginDigests,
-} from './scope.ts';
+	parseManifest,
+	parsePluginFile,
+	PluginParseError,
+	PluginSourceError,
+	stringsIn,
+} from './source.ts';
 
 const MARKETPLACE_FILE = '.claude-plugin/marketplace.json';
 
@@ -255,16 +257,23 @@ async function serversOf(plugin: LoadedPlugin, declaration: Declaration) {
 async function readNamed(plugin: LoadedPlugin, file: string) {
 	const servers = await readListed(plugin, file, ClaudeMcpFile);
 	if (typeof servers !== 'undefined') return servers;
-	throw new InvalidPluginFileError(
-		join(plugin.root, file),
-		'The manifest names it, but the plugin has no such file, or .gitignore or .ascignore ignores it.',
+	throw new PluginSourceError(
+		plugin.name,
+		`has a manifest that names \`${file}\`. The plugin has no such file, or .gitignore or .ascignore ignores it.`,
 	);
 }
 
-/** Absent when the file is no part of the plugin, so that an ignored file declares no server. */
+/**
+ * Absent when the file is no part of the plugin or is missing. An ignored file therefore declares no
+ * server. A file that does not parse names the plugin.
+ */
 async function readListed<Output>(plugin: LoadedPlugin, file: string, schema: z.ZodType<Output>) {
 	const path = join(plugin.root, file);
-	if (isListed(plugin, path)) return await readOptional(path, schema);
+	if (!isListed(plugin, path)) return;
+
+	const bytes = await ifExists(async () => await readFile(path));
+	if (typeof bytes === 'undefined') return;
+	return parsePluginFile(plugin.name, file, bytes, text => schema.parse(JSON.parse(text)));
 }
 
 function isListed({ root, files }: LoadedPlugin, path: string) {
@@ -283,16 +292,20 @@ function parseText<Output>(file: string, text: string, schema: z.ZodType<Output>
 		value = JSON.parse(text);
 	} catch (error) {
 		throw error instanceof SyntaxError
-			? new InvalidPluginFileError(file, `${error.message}.`)
+			? new InvalidPluginFileError(file, `${error.message}.`, { cause: error })
 			: error;
 	}
 	return parseValue(file, value, schema);
 }
 
 function parseValue<Output>(file: string, value: unknown, schema: z.ZodType<Output>) {
-	const { success, data, error } = schema.safeParse(value);
-	if (success) return data;
-	throw new InvalidPluginFileError(file, 'It does not match the expected format.', {
-		cause: error,
-	});
+	try {
+		return schema.parse(value);
+	} catch (error) {
+		throw error instanceof z.ZodError
+			? new InvalidPluginFileError(file, 'It does not match the expected format.', {
+					cause: error,
+				})
+			: error;
+	}
 }

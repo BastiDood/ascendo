@@ -3,8 +3,9 @@ import { join, resolve } from 'node:path';
 import type { JsonObject } from 'type-fest';
 import { z } from 'zod';
 
-import { AscendoError } from '#errors.ts';
 import { posixBelow } from '#posix.ts';
+
+import { PluginSourceError } from './source.ts';
 
 /** The fields of an entry that place the plugin; its manifest fields stay unparsed here. */
 const Entry = z
@@ -28,17 +29,6 @@ export interface Listing {
 	readonly root: string;
 	/** The entry of the plugin, as `marketplace.json` has it. */
 	readonly entry: JsonObject;
-}
-
-/** A subclass carries the fields of its problem. */
-export class PluginSourceError extends AscendoError {
-	override readonly name: string = 'PluginSourceError';
-	readonly plugin: string;
-
-	constructor(plugin: string, problem: string, options?: ErrorOptions) {
-		super(`Plugin ${plugin} ${problem}`, options);
-		this.plugin = plugin;
-	}
 }
 
 /** The directory of a plugin of the marketplace at `root`. An offline run cannot fetch a remote source. */

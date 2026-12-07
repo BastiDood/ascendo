@@ -17,12 +17,13 @@ import type { Fault as FaultContract } from '#contract/world.ts';
 import { AscendoError } from '#errors.ts';
 import { ROLES } from '#run/role.ts';
 import { DEFAULT_MAX_RUNS, FIRST_WAVE } from '#run/score/index.ts';
+import { accepts } from '#schema.ts';
 
 export class InvalidSuiteFileError extends AscendoError {
 	override readonly name = 'InvalidSuiteFileError';
 	readonly file: string;
 
-	constructor(file: string, cause: z.ZodError) {
+	constructor(file: string, cause: unknown) {
 		super(`${file} is invalid.`, { cause });
 		this.file = file;
 	}
@@ -80,10 +81,12 @@ export async function splitOverrides(
 }
 
 /** Every suite file is parsed here once, so that nothing downstream handles unparsed values. */
-export function parseSuiteFile<Output>(schema: z.ZodType<Output>, value: unknown, file: string) {
-	const { success, data, error } = schema.safeParse(value);
-	if (success) return data;
-	throw new InvalidSuiteFileError(file, error);
+export function parseSuiteFile<Output>(file: string, parse: () => Output) {
+	try {
+		return parse();
+	} catch (error) {
+		throw new InvalidSuiteFileError(file, error);
+	}
 }
 
 /** A tool module is user code, so the fake server hands it the handle of the database adapter as it is. */
@@ -197,22 +200,14 @@ const DatabaseShape = z.looseObject({
 });
 
 const HarnessExport = z.custom<Harness>(
-	matches(HarnessShape),
+	accepts(HarnessShape),
 	'Expected a harness, such as claude({ model }) from @ascendo/adapter-claude.',
 );
 
 const DatabaseExport = z.custom<DatabaseAdapter>(
-	matches(DatabaseShape),
+	accepts(DatabaseShape),
 	'Expected a database adapter, such as DRIZZLE from @ascendo/drizzle.',
 );
-
-/** The predicate of `z.custom`, which keeps the adapter as it is instead of a parsed copy. */
-function matches(shape: z.ZodType) {
-	return (value: unknown) => {
-		const { success } = shape.safeParse(value);
-		return success;
-	};
-}
 
 const ConfigExport = z.strictObject({
 	harness: z.union([HarnessExport, z.array(HarnessExport).min(1)]),

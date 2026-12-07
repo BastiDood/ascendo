@@ -1,24 +1,26 @@
 import { posix } from 'node:path';
 
 import {
+	ancestorsOf,
+	directoryOf,
+	isAtOrBelow,
 	isInert,
+	normalizePath,
+	parseFrontMatter,
+	parseManifest,
+	parsePluginFile,
 	PluginSourceError,
 	splitFrontMatter,
+	stringsIn,
 	type Part,
 	type PluginFiles,
 	type PluginScope,
 	type Unit,
 } from '@ascendo/core/adapter';
-import type { JsonObject, JsonValue } from 'type-fest';
+import type { JsonObject } from 'type-fest';
 import { z } from 'zod';
 
-import {
-	agentAttributesOf,
-	attributesOf,
-	frontMatterOf,
-	type AgentAttributes,
-	type Attributes,
-} from './front.ts';
+import { agentAttributesOf, attributesOf, type AgentAttributes, type Attributes } from './front.ts';
 import {
 	AGENTS,
 	COMMANDS,
@@ -37,10 +39,6 @@ import {
 } from './layout.ts';
 import { inlineCommands } from './shell.ts';
 
-const decoder = new TextDecoder('utf-8', { ignoreBOM: true });
-
-/** A manifest or a marketplace entry: any JSON object. */
-const Declaration = z.record(z.string(), z.json());
 /** The plugin settings that the scope reads. Claude Code runs `subagentStatusLine` only on a terminal. */
 const Settings = z.object({ agent: z.string().optional() });
 
@@ -58,15 +56,7 @@ export class PluginDirectoryError extends PluginSourceError {
 	}
 }
 
-type Problem =
-	| 'invalid'
-	| 'case'
-	| 'extension'
-	| 'duplicate'
-	| 'inexact'
-	| 'preload'
-	| 'limit'
-	| 'agent';
+type Problem = 'case' | 'extension' | 'duplicate' | 'inexact' | 'preload' | 'limit' | 'agent';
 
 /** A file that Claude Code tolerates but reads otherwise than written. */
 export class PluginFileError extends PluginSourceError {
@@ -83,8 +73,6 @@ export class PluginFileError extends PluginSourceError {
 
 function problemOf(problem: Problem) {
 	switch (problem) {
-		case 'invalid':
-			return 'is invalid';
 		case 'case':
 			return 'is spelled in another letter case than Claude Code reads';
 		case 'extension':
@@ -160,18 +148,14 @@ export function scope({ files, ...plugin }: PluginFiles) {
 			files
 				.entries()
 				.filter(([path]) => isManifest(path))
-				.map(
-					([path, bytes]) =>
-						[
-							path,
-							fileOf(name, path, bytes, text => Declaration.parse(JSON.parse(text))),
-						] as const,
-				),
+				.map(([path, bytes]) => [path, parseManifest(name, path, bytes)] as const),
 		),
 		settings:
 			typeof settings === 'undefined'
 				? {}
-				: fileOf(name, SETTINGS, settings, text => Settings.parse(JSON.parse(text))),
+				: parsePluginFile(name, SETTINGS, settings, text =>
+						Settings.parse(JSON.parse(text)),
+					),
 		documents: new Map(
 			files
 				.entries()
@@ -179,14 +163,17 @@ export function scope({ files, ...plugin }: PluginFiles) {
 				.map(([path, bytes]) => {
 					const reader = {
 						prompt: () =>
-							fileOf(name, path, bytes, text => {
-								const { front, body } = splitFrontMatter(text);
-								return { attributes: attributesOf(frontMatterOf(front)), body };
+							parsePluginFile(name, path, bytes, text => {
+								const { yaml, body } = splitFrontMatter(text);
+								return {
+									attributes: attributesOf(parseFrontMatter(yaml)),
+									body,
+								};
 							}),
 						agent: () =>
-							fileOf(name, path, bytes, text => {
-								const { front } = splitFrontMatter(text);
-								return agentAttributesOf(frontMatterOf(front));
+							parsePluginFile(name, path, bytes, text => {
+								const { yaml } = splitFrontMatter(text);
+								return agentAttributesOf(parseFrontMatter(yaml));
 							}),
 					} satisfies Reader;
 					return [path, reader] as const;
@@ -238,7 +225,7 @@ export function scopeOf({ name, directory, entry, paths, manifests, settings, do
 		.toArray();
 	const commandPrompts = command.map(([anchor, read]) => {
 		const { attributes, body } = read.prompt();
-		const namespace = [name, ...directoryOf(anchor).split('/').slice(1)];
+		const namespace = namespaceOf(name, anchor);
 		const place = { namespace, leaf: posix.basename(anchor, MARKDOWN) };
 		return { anchor, attributes, body, hooks: false, place, extras: [] };
 	});
@@ -277,10 +264,13 @@ export function scopeOf({ name, directory, entry, paths, manifests, settings, do
 		(seen.has(unitName) ? shared : seen).add(unitName);
 	}
 	const declared = declarations
+		.values()
 		.flatMap(declaration => Object.entries(declaration))
 		.filter(([key]) => key !== SOURCE)
-		.flatMap(([, value]) => stringsOf(value))
-		.flatMap(value => (value.startsWith(RELATIVE) ? [normalized(value).toLowerCase()] : []));
+		.flatMap(([, value]) => stringsIn(value))
+		.filter(value => value.startsWith(RELATIVE))
+		.map(value => normalizePath(value).toLowerCase())
+		.toArray();
 	return paths.some(path => isAtOrBelowAny(PROCESS_PATHS, path)) ||
 		!declarations.every(declaration => Object.keys(declaration).every(key => isScoped(key)))
 		? ({ units: [], executes: true, roots: ROOTS } satisfies PluginScope)
@@ -308,20 +298,6 @@ export function scopeOf({ name, directory, entry, paths, manifests, settings, do
 			} satisfies PluginScope);
 }
 
-/** Reads untrusted bytes. Any error of `read` fails the plugin. */
-function fileOf<Value>(
-	plugin: string,
-	path: string,
-	bytes: Uint8Array,
-	read: (text: string) => Value,
-) {
-	try {
-		return read(decoder.decode(bytes));
-	} catch (error) {
-		throw new PluginFileError(plugin, path, 'invalid', { cause: error });
-	}
-}
-
 /** Where Claude Code loads skills from. Throws for a source that Claude Code reads otherwise than written. */
 function layoutOf(plugin: string, paths: readonly string[]) {
 	const miscased = paths.find(path => isMiscased(path));
@@ -344,7 +320,7 @@ function layoutOf(plugin: string, paths: readonly string[]) {
 	for (const [skillDirectory, { skillFiles }] of loaded) {
 		if (skillFiles.length > 1) throw new PluginFileError(plugin, skillDirectory, 'duplicate');
 	}
-	const rooted = !paths.some(path => path === SKILLS || path.startsWith(`${SKILLS}/`));
+	const rooted = !paths.some(path => isAtOrBelow(SKILLS, path));
 	const layout = {
 		rooted,
 		loaded: new Set(loaded.keys()),
@@ -420,10 +396,6 @@ function kindOf(layout: Layout, path: string) {
 	return path.startsWith(`${AGENTS}/`) ? 'agent' : 'surface';
 }
 
-function* ancestorsOf(path: string) {
-	for (let parent = directoryOf(path); parent !== ''; parent = directoryOf(parent)) yield parent;
-}
-
 /** The place of a skill directory: `skills/` by its `name`, a directory in it by its own name, both sanitized, and one below `commands/` by its path. */
 function skillPlaceOf(
 	plugin: string,
@@ -440,7 +412,7 @@ function skillPlaceOf(
 			return { namespace: [plugin], leaf: sanitize(posix.basename(skillDirectory)) };
 		case 'command':
 			return {
-				namespace: [plugin, ...directoryOf(skillDirectory).split('/').slice(1)],
+				namespace: namespaceOf(plugin, skillDirectory),
 				leaf: posix.basename(skillDirectory),
 			};
 	}
@@ -450,17 +422,13 @@ function skillPlaceOf(
 function originOf(skillDirectory: string) {
 	if (skillDirectory === SKILLS) return 'root';
 	if (directoryOf(skillDirectory) === SKILLS) return 'child';
-	return skillDirectory === COMMANDS || skillDirectory.startsWith(`${COMMANDS}/`)
-		? 'command'
-		: 'none';
+	return isAtOrBelow(COMMANDS, skillDirectory) ? 'command' : 'none';
 }
 
 /** Whether `path` is at or below any of the lower-case `prefixes`. It matches in any letter case. */
 function isAtOrBelowAny(prefixes: readonly string[], path: string) {
 	const lower = path.toLowerCase();
-	return prefixes.some(
-		prefix => prefix === '' || lower === prefix || lower.startsWith(`${prefix}/`),
-	);
+	return prefixes.some(prefix => isAtOrBelow(prefix, lower));
 }
 
 /** Each UTF-16 code unit outside `[a-zA-Z0-9_-]` becomes `-`. */
@@ -526,28 +494,18 @@ function agentOf(
 	const leaf = name === '' ? posix.basename(anchor, MARKDOWN) : name;
 	return {
 		anchor,
-		names: [[plugin, ...directoryOf(anchor).split('/').slice(1), leaf].join(':')],
+		names: [[...namespaceOf(plugin, anchor), leaf].join(':')],
 		members: [{ path: anchor, part: 'body' }],
 		includes: [...new Set(preloads.map(({ anchor: included }) => included))],
 		executes: false,
 	} satisfies Unit;
 }
 
-/** The parent of `path`. It is empty at the plugin root. */
-function directoryOf(path: string) {
-	const slash = path.lastIndexOf('/');
-	return slash === -1 ? '' : path.slice(0, slash);
-}
-
-function stringsOf(value: JsonValue | undefined): string[] {
-	if (typeof value === 'string') return [value];
-	return typeof value === 'object' && value !== null
-		? Object.values(value).flatMap(item => stringsOf(item))
-		: [];
-}
-
-function normalized(path: string) {
-	const normal = posix.normalize(path);
-	const trimmed = normal.endsWith('/') ? normal.slice(0, -1) : normal;
-	return trimmed === '.' ? '' : trimmed;
+/**
+ * The namespace that Claude Code gives a component at `path`. It holds the plugin and then each
+ * directory between the component directory and `path`. `commands/git/push.md` of `probe` has the
+ * namespace `probe:git`.
+ */
+function namespaceOf(plugin: string, path: string) {
+	return [plugin, ...directoryOf(path).split('/').slice(1)];
 }
