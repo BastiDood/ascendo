@@ -1,4 +1,5 @@
 import type { JSX } from '@solidjs/web';
+import { cn } from 'cn';
 
 interface PopoverProps extends ButtonProps {
 	/** Spans the viewport below its trigger, as a wide table needs. */
@@ -39,7 +40,7 @@ export function PopoverButton({ id, label, class: classes, trigger }: ButtonProp
 			type="button"
 			popovertarget={name}
 			aria-label={label}
-			class={`cursor-pointer rounded-sm ${classes}`}
+			class={cn('cursor-pointer rounded-sm', classes)}
 			style={{ 'anchor-name': `--${name}` }}
 		>
 			{trigger}

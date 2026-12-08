@@ -1,4 +1,5 @@
 import type { JSX } from '@solidjs/web';
+import { cn } from 'cn';
 
 import type { Axis } from './axis.ts';
 
@@ -82,7 +83,10 @@ export function Panel({
 	return (
 		<figure
 			aria-label={label}
-			class={`grid w-full grid-cols-[auto_auto_minmax(0,1fr)] gap-x-2 gap-y-1.5 text-xs ${endLabels === true ? 'pr-10' : 'pr-3'}`}
+			class={cn(
+				'grid w-full grid-cols-[auto_auto_minmax(0,1fr)] gap-x-2 gap-y-1.5 text-xs',
+				endLabels === true ? 'pr-10' : 'pr-3',
+			)}
 		>
 			{typeof title === 'undefined' ? null : (
 				<figcaption class="col-start-3 mb-1 flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
@@ -101,12 +105,12 @@ export function Panel({
 			<div class="col-start-3 grid aspect-[3/2] *:col-start-1 *:row-start-1">
 				<span class="flex flex-col justify-between">
 					{rows.map(tick => (
-						<span class={`h-px ${lineOf(zero, tick)}`} />
+						<span class={cn('h-px', lineOf(zero, tick))} />
 					))}
 				</span>
 				<span class="flex justify-between">
 					{x.ticks.map(tick => (
-						<span class={`w-px ${lineOf(zero, tick)}`} />
+						<span class={cn('w-px', lineOf(zero, tick))} />
 					))}
 				</span>
 				<span class="relative">
@@ -189,7 +193,7 @@ export function At({
 }) {
 	return (
 		<span
-			class={`absolute -translate-1/2 ${classes}`}
+			class={cn('absolute -translate-1/2', classes)}
 			style={{ left: `${left}%`, top: `${top}%` }}
 		>
 			{children}
@@ -226,7 +230,10 @@ function ColumnBands({
 			>
 				<span class="invisible absolute inset-y-0 left-1/2 w-px bg-foreground/40 group-hover/column:visible group-focus-visible/column:visible" />
 				<span
-					class={`invisible absolute top-0 z-20 w-max rounded-md border bg-popover px-2.5 py-2 text-left text-xs shadow-md group-hover/column:visible group-focus-visible/column:visible ${left < 50 ? 'left-1/2 ml-2' : 'right-1/2 mr-2'}`}
+					class={cn(
+						'invisible absolute top-0 z-20 w-max rounded-md border bg-popover px-2.5 py-2 text-left text-xs shadow-md group-hover/column:visible group-focus-visible/column:visible',
+						left < 50 ? 'left-1/2 ml-2' : 'right-1/2 mr-2',
+					)}
 				>
 					{card}
 				</span>
@@ -256,7 +263,11 @@ function PointCard({ at: { left, top }, toward, label, card }: PointCardProps) {
 			style={{ left: `${left}%`, top: `${top}%` }}
 		>
 			<span
-				class={`invisible absolute z-20 w-max rounded-md border bg-popover px-2.5 py-2 text-left text-xs shadow-md group-hover/point:visible group-focus-visible/point:visible ${across} ${down}`}
+				class={cn(
+					'invisible absolute z-20 w-max rounded-md border bg-popover px-2.5 py-2 text-left text-xs shadow-md group-hover/point:visible group-focus-visible/point:visible',
+					across,
+					down,
+				)}
 			>
 				{card}
 			</span>

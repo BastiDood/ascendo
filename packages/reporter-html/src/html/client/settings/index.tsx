@@ -1,4 +1,5 @@
 import type { PinInputs, Report } from '@ascendo/core';
+import { cn } from 'cn';
 
 import { formatRate, TONE } from '#html/client/ui/format.ts';
 import { Pill } from '#html/client/ui/pill.tsx';
@@ -8,7 +9,7 @@ import { flatten, type Leaf } from './flatten.ts';
 
 /** Every cell keeps the same height and inset. The rows then line up. */
 const CELL = 'h-10 px-3 whitespace-nowrap';
-const LABEL = `${CELL} text-muted-foreground`;
+const LABEL = cn(CELL, 'text-muted-foreground');
 
 interface SettingRow {
 	/** The path of the setting, with a dot between the keys. */
@@ -33,13 +34,13 @@ export function SettingsTable({ report }: { report: Report }) {
 		<table class="text-sm">
 			<thead class="text-left text-xs text-muted-foreground">
 				<tr class="border-b">
-					<th class={`${CELL} font-medium`}>Setting</th>
-					<th class={`${CELL} w-px font-medium`}>Run</th>
-					<th class={`${CELL} font-medium`}>
+					<th class={cn(CELL, 'font-medium')}>Setting</th>
+					<th class={cn(CELL, 'w-px font-medium')}>Run</th>
+					<th class={cn(CELL, 'font-medium')}>
 						<span class="flex items-center gap-2">
 							Judge
 							{settings.judge.harness === settings.run.harness ? null : (
-								<span class={`${TONE.neutral} font-mono font-normal`}>
+								<span class={cn(TONE.neutral, 'font-mono font-normal')}>
 									{settings.judge.harness}
 								</span>
 							)}
@@ -50,7 +51,7 @@ export function SettingsTable({ report }: { report: Report }) {
 			<tbody class="divide-y divide-border">
 				{rows.map(({ path, run, judge }) => (
 					<tr>
-						<td class={`${LABEL} font-mono`}>{path}</td>
+						<td class={cn(LABEL, 'font-mono')}>{path}</td>
 						<td class={CELL}>
 							<Value value={run} />
 						</td>

@@ -1,4 +1,5 @@
 import type { Interval, Verdict } from '@ascendo/core';
+import { cn } from 'cn';
 
 import { DOT } from '#html/client/ui/charts.tsx';
 import { formatChange, formatRate, VERDICT_TONE } from '#html/client/ui/format.ts';
@@ -34,7 +35,10 @@ export function IntervalPlot({
 		<div class="relative h-11 w-full min-w-64">
 			{ticksOf(domain).map(tick => (
 				<div
-					class={`absolute inset-y-0 w-px ${tick === 0 ? 'bg-foreground/50' : 'bg-border'}`}
+					class={cn(
+						'absolute inset-y-0 w-px',
+						tick === 0 ? 'bg-foreground/50' : 'bg-border',
+					)}
 					style={{ left: positionOf(domain, tick) }}
 				/>
 			))}
@@ -65,7 +69,10 @@ export function IntervalPlot({
 			{typeof estimate === 'undefined' ? null : (
 				<>
 					<div
-						class={`absolute top-1/2 size-3.5 -translate-1/2 rounded-full ring-2 ring-card ${fill}`}
+						class={cn(
+							'absolute top-1/2 size-3.5 -translate-1/2 rounded-full ring-2 ring-card',
+							fill,
+						)}
 						style={{ left: positionOf(domain, estimate) }}
 						title={`The estimated change is ${formatChange(estimate)}.`}
 					/>
@@ -159,7 +166,7 @@ export function IntervalAxis({ domain }: { domain: Domain }) {
 		<div class="relative h-4 w-full min-w-64 text-xs text-muted-foreground">
 			{ticksOf(domain).map(tick => (
 				<span
-					class={`absolute whitespace-nowrap ${anchorOf(domain, tick)}`}
+					class={cn('absolute whitespace-nowrap', anchorOf(domain, tick))}
 					style={{ left: positionOf(domain, tick) }}
 				>
 					{formatChange(tick)}
@@ -174,10 +181,10 @@ function IntervalBar({ fill }: { fill: string }) {
 	return (
 		<>
 			<span
-				class={`absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full ${fill}`}
+				class={cn('absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full', fill)}
 			/>
-			<span class={`absolute top-1/2 left-0 h-3 w-0.5 -translate-y-1/2 ${fill}`} />
-			<span class={`absolute top-1/2 right-0 h-3 w-0.5 -translate-y-1/2 ${fill}`} />
+			<span class={cn('absolute top-1/2 left-0 h-3 w-0.5 -translate-y-1/2', fill)} />
+			<span class={cn('absolute top-1/2 right-0 h-3 w-0.5 -translate-y-1/2', fill)} />
 		</>
 	);
 }

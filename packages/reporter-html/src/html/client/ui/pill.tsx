@@ -1,4 +1,5 @@
 import type { JSX } from '@solidjs/web';
+import { cn } from 'cn';
 
 const PILL_TONE = {
 	neutral: { pill: 'border-border', kind: 'border-border bg-muted text-muted-foreground' },
@@ -18,10 +19,13 @@ export function Pill({ kind, tone, title, children }: PillProps) {
 	const { pill, kind: shade } = PILL_TONE[tone];
 	return (
 		<span
-			class={`inline-flex h-6 items-stretch overflow-hidden rounded-md border whitespace-nowrap ${pill}`}
+			class={cn(
+				'inline-flex h-6 items-stretch overflow-hidden rounded-md border whitespace-nowrap',
+				pill,
+			)}
 			title={title}
 		>
-			<span class={`flex items-center border-r px-2 ${shade}`}>{kind}</span>
+			<span class={cn('flex items-center border-r px-2', shade)}>{kind}</span>
 			<span class="flex items-center gap-1.5 px-2">{children}</span>
 		</span>
 	);

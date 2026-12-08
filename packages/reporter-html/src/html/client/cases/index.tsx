@@ -1,5 +1,6 @@
 import { ROLES, triggerName, type CaseSummary, type Report, type RunRecord } from '@ascendo/core';
 import type { JSX } from '@solidjs/web';
+import { cn } from 'cn';
 
 import { changeBadge, DOT, Shift } from '#html/client/ui/charts.tsx';
 import {
@@ -166,7 +167,10 @@ function GraderDots({ id, graders }: { id: string; graders: CaseSummary['plugin'
 			class="flex h-6 items-center gap-1 rounded-md border px-1.5 hover:bg-muted"
 			trigger={graders.map(({ summary: { mean } }) => (
 				<span
-					class={`size-2.5 rounded-full ${typeof mean === 'undefined' ? 'bg-muted' : scoreFill(mean)}`}
+					class={cn(
+						'size-2.5 rounded-full',
+						typeof mean === 'undefined' ? 'bg-muted' : scoreFill(mean),
+					)}
 				/>
 			))}
 		/>
@@ -273,7 +277,7 @@ function ErroredKey({ shortfall: { errored, depth, planned } }: { shortfall: Sho
 			class="flex items-center gap-1.5"
 			title={`${errored === 1 ? 'A run' : `${errored} runs`} errored, so \`pass^k\` ends at \`k = ${depth}\` of ${planned} planned runs. The next \`asc run full\` runs them again.`}
 		>
-			<span class={`${OUTCOME.errored.icon} ${OUTCOME.errored.text}`} />
+			<span class={cn(OUTCOME.errored.icon, OUTCOME.errored.text)} />
 			{errored} {errored === 1 ? 'Error' : 'Errors'}
 		</span>
 	);
@@ -362,7 +366,7 @@ function GraderMean({ id, baseline, plugin }: GraderMeanProps) {
 					: `The grader \`${id}\` scores the baseline ${formatRate(baseline)} and the plugin ${formatRate(plugin)}.`
 			}
 		>
-			<span class={`size-2.5 shrink-0 rounded-full ${scoreFill(plugin)}`} />
+			<span class={cn('size-2.5 shrink-0 rounded-full', scoreFill(plugin))} />
 			{typeof baseline === 'undefined' ? null : (
 				<span class="text-muted-foreground">{formatRate(baseline)} →</span>
 			)}
@@ -386,7 +390,7 @@ export function CaseLegend() {
 		<span class="flex items-center gap-3 text-xs text-muted-foreground">
 			{SCORE_SCALE.map(({ label, fill }) => (
 				<span class="flex items-center gap-1.5">
-					<span class={`size-2.5 rounded-xs ${fill}`} />
+					<span class={cn('size-2.5 rounded-xs', fill)} />
 					{label}
 				</span>
 			))}
@@ -439,13 +443,11 @@ function CaseKey({ confidence }: { confidence: number }) {
 			<dt class="font-medium">Score</dt>
 			<dd class={KEY_LIST}>
 				<KeyMark
-					mark={
-						<span class={`${OUTCOME.interrupted.icon} ${OUTCOME.interrupted.text}`} />
-					}
+					mark={<span class={cn(OUTCOME.interrupted.icon, OUTCOME.interrupted.text)} />}
 				>
 					A stop cut the attempt off.
 				</KeyMark>
-				<KeyMark mark={<span class={`${OUTCOME.errored.icon} ${OUTCOME.errored.text}`} />}>
+				<KeyMark mark={<span class={cn(OUTCOME.errored.icon, OUTCOME.errored.text)} />}>
 					The session errored.
 				</KeyMark>
 			</dd>
@@ -488,7 +490,7 @@ function CaseKey({ confidence }: { confidence: number }) {
 			</dd>
 			<dt class="font-medium">Flags</dt>
 			<dd class={KEY_LIST}>
-				<KeyMark mark={<span class={`${FLAG.SATURATED.icon} text-caution`} />}>
+				<KeyMark mark={<span class={cn(FLAG.SATURATED.icon, 'text-caution')} />}>
 					{FLAG.SATURATED.label}
 				</KeyMark>
 			</dd>
@@ -500,7 +502,7 @@ function CaseKey({ confidence }: { confidence: number }) {
 				<KeyMark mark={<span class={CACHED.grade.icon} />}>
 					The grade came from an earlier invocation.
 				</KeyMark>
-				<KeyMark mark={<span class={`${STALE.icon} text-caution`} />}>
+				<KeyMark mark={<span class={cn(STALE.icon, 'text-caution')} />}>
 					{STALE.label}
 				</KeyMark>
 			</dd>

@@ -28,6 +28,7 @@
 		"@solidjs/compiler": "2.0.3",
 		"@solidjs/web": "2.0.4",
 		"@tailwindcss/postcss": "^4.3.5",
+		"cn": "^0.5.2",
 		"d3-array": "catalog:",
 		"d3-scale": "^4.0.3",
 		"postcss": "^8.5.34",

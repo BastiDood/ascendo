@@ -1,5 +1,6 @@
 import { triggerName, type FinishedRun, type RunRecord, type Trigger } from '@ascendo/core';
 import type { JSX } from '@solidjs/web';
+import { cn } from 'cn';
 import { fsum } from 'd3-array';
 
 import { FACET_ROW, FacetCell } from '#html/client/ui/facet.tsx';
@@ -99,7 +100,7 @@ function weightText(outcome: GraderOutcome | undefined) {
 function AttemptRow({ id, run, graders, expected, lead }: AttemptRowProps) {
 	const attempt = `${id}-${run.condition}-${run.attempt}`;
 	return (
-		<tr class={`h-9 ${FACET_ROW}`}>
+		<tr class={cn('h-9', FACET_ROW)}>
 			{lead}
 			<td class="pr-5" title={run.status === 'interrupted' ? '' : run.directory}>
 				<span class="flex items-center gap-2">
@@ -217,7 +218,7 @@ function GraderScore({ attempt, outcome }: { attempt: string; outcome: GraderOut
 		<span class="flex items-center gap-1.5">
 			<Explained attempt={attempt} outcome={outcome}>
 				<span class="flex items-center gap-1.5">
-					<span class={`size-2.5 rounded-full ${scoreFill(score)}`} />
+					<span class={cn('size-2.5 rounded-full', scoreFill(score))} />
 					{formatRate(score)}
 				</span>
 			</Explained>

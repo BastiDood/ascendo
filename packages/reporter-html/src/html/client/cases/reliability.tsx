@@ -1,5 +1,6 @@
 import type { Report, Role, RunRecord } from '@ascendo/core';
 import type { JSX } from '@solidjs/web';
+import { cn } from 'cn';
 import { max, min, range } from 'd3-array';
 
 import { axisOf, type Axis } from '#html/client/ui/axis.ts';
@@ -173,7 +174,10 @@ function CurveMarks({ scales, curves }: { scales: Scales; curves: readonly Line[
 			{plotted.map(({ condition, end }) =>
 				typeof end === 'undefined' ? null : (
 					<span
-						class={`absolute ml-2.5 -translate-y-1/2 font-medium ${crowded ? nudgeOf(condition) : ''}`}
+						class={cn(
+							'absolute ml-2.5 -translate-y-1/2 font-medium',
+							crowded ? nudgeOf(condition) : '',
+						)}
 						style={{ left: `${scales.x(end.k)}%`, top: `${scales.y(end.rate)}%` }}
 					>
 						{formatRate(end.rate)}

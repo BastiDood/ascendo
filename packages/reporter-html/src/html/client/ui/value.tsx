@@ -1,3 +1,4 @@
+import { cn } from 'cn';
 import type { JsonValue } from 'type-fest';
 
 import { TONE } from './format.ts';
@@ -10,7 +11,7 @@ export function Value({ value }: { value: JsonValue | undefined }) {
 		return <span class="font-mono">{value}</span>;
 	}
 	if (typeof value === 'boolean') {
-		return <span class={`font-mono ${TONE.neutral}`}>{String(value)}</span>;
+		return <span class={cn('font-mono', TONE.neutral)}>{String(value)}</span>;
 	}
 	return Array.isArray(value) ? (
 		<span class="inline-flex flex-wrap gap-1">

@@ -1,4 +1,5 @@
 import type { KindTotals, Report } from '@ascendo/core';
+import { cn } from 'cn';
 import { fsum, max } from 'd3-array';
 
 import { FACET_ROW, FacetCell } from '#html/client/ui/facet.tsx';
@@ -34,7 +35,7 @@ export function Usage({ report }: { report: Report }) {
 						{TOKENS.map(({ label, fill }) => (
 							<th class="pr-6 text-right font-medium">
 								<span class="inline-flex items-center gap-1.5">
-									<span class={`size-2 rounded-sm ${fill}`} />
+									<span class={cn('size-2 rounded-sm', fill)} />
 									{label}
 								</span>
 							</th>
@@ -45,17 +46,19 @@ export function Usage({ report }: { report: Report }) {
 				{[...harnesses].map(([harness, members]) => (
 					<tbody>
 						{members.map(({ label, totals }, index) => (
-							<tr class={`h-10 ${FACET_ROW}`}>
+							<tr class={cn('h-10', FACET_ROW)}>
 								{faceted && index === 0 ? (
 									<FacetCell span={members.length}>
-										<span class={`${TONE.neutral} font-mono`}>{harness}</span>
+										<span class={cn(TONE.neutral, 'font-mono')}>{harness}</span>
 									</FacetCell>
 								) : null}
 								<td class="pr-6">{label}</td>
 								<td class="w-full min-w-40 pr-3" aria-hidden="true">
 									{/* A bar under a twentieth of the longest has no room for the gaps between its segments. */}
 									<span
-										class={`flex h-3 ${sumOf(totals) / largest < 0.05 ? '' : 'gap-0.5'}`}
+										class={cn('flex h-3', {
+											'gap-0.5': sumOf(totals) / largest >= 0.05,
+										})}
 										style={{ width: `${(sumOf(totals) / largest) * 100}%` }}
 									>
 										{TOKENS.flatMap(({ key, label, fill }) =>
@@ -111,11 +114,14 @@ export function sumOf(totals: KindTotals) {
 function Segment({ kind, fill, tokens, share }: SegmentProps) {
 	return (
 		<span
-			class={`group/segment relative min-w-0 basis-0 first:rounded-l-sm last:rounded-r-sm hover:ring-2 hover:ring-foreground/60 ${fill}`}
+			class={cn(
+				'group/segment relative min-w-0 basis-0 first:rounded-l-sm last:rounded-r-sm hover:ring-2 hover:ring-foreground/60',
+				fill,
+			)}
 			style={{ 'flex-grow': String(tokens) }}
 		>
 			<span class="invisible absolute bottom-full left-1/2 z-10 mb-2 flex -translate-x-1/2 items-center gap-2 rounded-md border bg-popover px-2.5 py-1.5 text-xs whitespace-nowrap shadow-md group-hover/segment:visible">
-				<span class={`size-2 rounded-sm ${fill}`} />
+				<span class={cn('size-2 rounded-sm', fill)} />
 				{kind}
 				<span class="font-medium">{formatCompact(tokens)}</span>
 				<span class="text-muted-foreground">{formatRate(share)}</span>

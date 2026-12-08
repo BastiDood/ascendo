@@ -1,4 +1,5 @@
 import type { Mode, Report, RoleVerdict, SizedVerdict, SizingReason } from '@ascendo/core';
+import { cn } from 'cn';
 
 import { Shift } from '#html/client/ui/charts.tsx';
 import {
@@ -92,7 +93,7 @@ export function VerdictTable({
 					<tr class="h-9 align-bottom">
 						<th class={HEAD}>Role</th>
 						<th
-							class={`${HEAD} text-right`}
+							class={cn(HEAD, 'text-right')}
 							title="The verdict counts these cases out of every case of the role."
 						>
 							Cases

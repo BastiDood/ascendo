@@ -1,3 +1,5 @@
+import { cn } from 'cn';
+
 import { formatChange, formatRate, TONE } from './format.ts';
 
 interface ShiftProps {
@@ -27,12 +29,12 @@ export function Shift({ from, to, change }: ShiftProps) {
 				{typeof from === 'undefined' ? null : <Segment from={from} to={to} />}
 				{typeof from === 'undefined' ? null : (
 					<span
-						class={`absolute top-1/2 -translate-1/2 ${DOT.reference}`}
+						class={cn('absolute top-1/2 -translate-1/2', DOT.reference)}
 						style={{ left: formatRate(from) }}
 					/>
 				)}
 				<span
-					class={`absolute top-1/2 -translate-1/2 ${DOT.subject}`}
+					class={cn('absolute top-1/2 -translate-1/2', DOT.subject)}
 					style={{ left: formatRate(to) }}
 				/>
 			</div>
@@ -72,7 +74,10 @@ function Segment({ from, to }: { from: number; to: number }) {
 	const low = Math.min(from, to);
 	return (
 		<div
-			class={`absolute top-1/2 h-0.5 -translate-y-1/2 rounded-full ${to >= from ? 'bg-score-pass' : 'bg-score-fail'}`}
+			class={cn(
+				'absolute top-1/2 h-0.5 -translate-y-1/2 rounded-full',
+				to >= from ? 'bg-score-pass' : 'bg-score-fail',
+			)}
 			style={{ left: formatRate(low), width: formatRate(Math.abs(to - from)) }}
 		/>
 	);

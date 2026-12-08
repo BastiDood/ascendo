@@ -1,5 +1,6 @@
 import type { Flag, FinishedRun, RunRecord } from '@ascendo/core';
 import type { JSX } from '@solidjs/web';
+import { cn } from 'cn';
 
 import { formatRate, scoreFill, TONE } from '#html/client/ui/format.ts';
 import { Icon } from '#html/client/ui/icon.tsx';
@@ -26,7 +27,7 @@ interface TriggerBadgeProps {
 export function TriggerBadge({ state, title, children }: TriggerBadgeProps) {
 	const { tone, icon } = TRIGGER[state];
 	return (
-		<span class={`${tone} font-mono`} title={title}>
+		<span class={cn(tone, 'font-mono')} title={title}>
 			<span class={icon} />
 			{children}
 		</span>
@@ -64,7 +65,7 @@ export function RunCell({ run }: { run: RunRecord }) {
 }
 
 export function Cell({ fill, title }: { fill: string; title?: string }) {
-	return <span class={`block size-3 rounded-xs ${fill}`} title={title} />;
+	return <span class={cn('block size-3 rounded-xs', fill)} title={title} />;
 }
 
 /** What an earlier invocation already did of an attempt. */
@@ -123,13 +124,13 @@ export function Outcome({ run }: { run: RunRecord }) {
 	switch (run.status) {
 		case 'interrupted':
 			return (
-				<span class={`inline-flex ${OUTCOME.interrupted.text}`}>
+				<span class={cn('inline-flex', OUTCOME.interrupted.text)}>
 					<Icon class={OUTCOME.interrupted.icon} label="A stop cut this attempt off." />
 				</span>
 			);
 		case 'errored':
 			return (
-				<span class={`inline-flex ${OUTCOME.errored.text}`}>
+				<span class={cn('inline-flex', OUTCOME.errored.text)}>
 					<Icon
 						class={OUTCOME.errored.icon}
 						label={['The session errored.', ...run.session.errors].join(' ')}
