@@ -140,48 +140,170 @@ function digestOf(digests: ReadonlyMap<string, string>, id: string) {
 	return digest;
 }
 
+/** The chosen generation holds a completed attempt. Every observation of it holds now. */
+interface Reused {
+	readonly type: 'reused';
+}
+
+/**
+ * The lookup found no stored attempt to compare with. That happens on the first run of a chain. It also
+ * happens after a change of what its key covers or after a `--force` run that stopped before it stored
+ * an attempt.
+ */
+interface NewChain {
+	readonly type: 'new';
+}
+
+/** `--force` started the generation. */
+interface Forced {
+	readonly type: 'forced';
+}
+
+/** Every observation of the closest stored generation holds. It has too few completed attempts. */
+interface Incomplete {
+	readonly type: 'incomplete';
+	readonly completed: number;
+}
+
+interface Changed {
+	readonly type: 'changed';
+	/** The IDs of the observations of the closest stored generation whose digest changed. `<plugin>:*` stands for a whole plugin. */
+	readonly units: readonly [string, ...string[]];
+}
+
+/** No readable stored generation has an attempt. A stored generation has an attempt whose observations the store cannot read. */
+interface Unreadable {
+	readonly type: 'unreadable';
+}
+
+/** Why an invocation reused the stored attempts of a chain or ran them again. */
+export type Reuse = Reused | NewChain | Forced | Incomplete | Changed | Unreadable;
+
+/** The generation of a chain that an invocation uses. `reuse` says why. */
+export interface ChosenGeneration {
+	readonly number: number;
+	readonly reuse: Reuse;
+}
+
+/** A stored generation whose every attempt has readable observations. It counts the attempts and lists the changed observations. */
+interface ReadableGeneration {
+	readonly number: number;
+	readonly readable: true;
+	readonly attempts: number;
+	readonly completed: number;
+	/** The IDs of the observations whose digest changed. They are in code unit order. */
+	readonly changed: readonly string[];
+}
+
+/** An attempt of the generation has no observations that the store can read. The generation holds nothing. */
+interface UnreadableGeneration {
+	readonly number: number;
+	readonly readable: false;
+}
+
+type CheckedGeneration = ReadableGeneration | UnreadableGeneration;
+
 /**
  * The generation of a chain that an invocation uses. A stored generation is valid when every
  * observation of every attempt, errored attempts included, has the same digest now, and when it holds
  * the minimum of completed attempts. The valid generation with the most completed attempts wins, the
  * lower number on a tie. Without one, or with `--force`, the chain starts the generation after the
- * highest one.
+ * highest one. `reuse` says why the invocation reuses the generation or runs its attempts again.
  */
 export function chooseGeneration(
 	stored: readonly StoredGeneration[],
 	{ force, minimum, digests }: GenerationRule,
 ) {
-	const highest = Math.max(0, ...stored.values().map(({ number }) => number));
-	if (force) return highest + 1;
+	const next = Math.max(0, ...stored.values().map(({ number }) => number)) + 1;
+	if (force) return { number: next, reuse: { type: 'forced' } } satisfies ChosenGeneration;
 
-	// Any valid candidate beats the new generation.
-	let best = { number: highest + 1, completed: -1 };
-	for (const { number, attempts } of stored) {
-		const completed = completedIfValid(attempts, digests);
-		if (typeof completed === 'undefined' || completed < minimum) continue;
+	const checked = stored.map(({ number, attempts }) =>
+		checkGeneration(number, attempts, digests),
+	);
+	let best: { number: number; completed: number } | undefined;
+	for (const generation of checked) {
+		if (!generation.readable) continue;
 
-		const tied = completed === best.completed;
-		if (completed > best.completed || (tied && number < best.number)) {
+		const { number, completed, changed } = generation;
+		if (changed.length > 0 || completed < minimum) continue;
+
+		const tied = completed === best?.completed;
+		if (
+			typeof best === 'undefined' ||
+			completed > best.completed ||
+			(tied && number < best.number)
+		) {
 			best = { number, completed };
 		}
 	}
-	return best.number;
+
+	// A generation without a completed attempt reuses nothing, also when the minimum is zero.
+	return typeof best !== 'undefined' && best.completed > 0
+		? ({ number: best.number, reuse: { type: 'reused' } } satisfies ChosenGeneration)
+		: ({ number: best?.number ?? next, reuse: rerunOf(checked) } satisfies ChosenGeneration);
 }
 
-/** The completed attempts of a generation whose every observation holds now; absent otherwise. */
-function completedIfValid(attempts: Iterable<StoredAttempt>, digests: ReadonlyMap<string, string>) {
+function checkGeneration(
+	number: number,
+	attempts: Iterable<StoredAttempt>,
+	digests: ReadonlyMap<string, string>,
+) {
+	const changed = new Set<string>();
+	let count = 0;
 	let completed = 0;
 	for (const { completed: own, observed } of attempts) {
-		if (!holdsNow(observed, digests)) return;
+		if (typeof observed === 'undefined') {
+			return { number, readable: false } satisfies CheckedGeneration;
+		}
+
+		for (const [id, digest] of Object.entries(observed.units)) {
+			if (digests.get(id) !== digest) changed.add(id);
+		}
+		++count;
 		if (own) ++completed;
 	}
-	return completed;
+	return {
+		number,
+		readable: true,
+		attempts: count,
+		completed,
+		changed: [...changed].sort(compareCodeUnits),
+	} satisfies CheckedGeneration;
 }
 
-/** Every observation has its digest now; an unreadable record holds nothing. */
-function holdsNow(observed: ObservedDigests | undefined, digests: ReadonlyMap<string, string>) {
-	return (
-		typeof observed !== 'undefined' &&
-		Object.entries(observed.units).every(([id, digest]) => digests.get(id) === digest)
-	);
+/**
+ * Why a chain runs its attempts again. The closest stored generation explains it. That is the one
+ * with the fewest changed observations. A tie goes to the higher number. The last of a series of
+ * edits then names only its own units. A generation without an attempt explains nothing.
+ */
+function rerunOf(checked: readonly CheckedGeneration[]) {
+	let closest: { number: number; completed: number; changed: readonly string[] } | undefined;
+	let unreadable = false;
+	for (const generation of checked) {
+		if (!generation.readable) {
+			unreadable = true;
+			continue;
+		}
+		if (generation.attempts === 0) continue;
+
+		const { number, completed, changed } = generation;
+		const tied = changed.length === closest?.changed.length;
+		if (
+			typeof closest === 'undefined' ||
+			changed.length < closest.changed.length ||
+			(tied && number > closest.number)
+		) {
+			closest = { number, completed, changed };
+		}
+	}
+
+	if (typeof closest === 'undefined') {
+		return unreadable
+			? ({ type: 'unreadable' } satisfies Reuse)
+			: ({ type: 'new' } satisfies Reuse);
+	}
+	const [first, ...rest] = closest.changed;
+	return typeof first === 'undefined'
+		? ({ type: 'incomplete', completed: closest.completed } satisfies Reuse)
+		: ({ type: 'changed', units: [first, ...rest] } satisfies Reuse);
 }

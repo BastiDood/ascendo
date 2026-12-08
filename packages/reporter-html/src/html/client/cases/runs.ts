@@ -1,13 +1,13 @@
-import type { CaseSummary, Report, RunRecord } from '@ascendo/core';
+import type { Report, ReportedCase, RunRecord } from '@ascendo/core';
 
 import { conditionLabel } from '#html/client/ui/format.ts';
 
 /** A case with its plugin runs and its baseline. */
 export interface CaseRow {
-	readonly summary: CaseSummary;
+	readonly summary: ReportedCase;
 	readonly runs: readonly RunRecord[];
 	readonly baseline: {
-		readonly result: CaseSummary['plugin'];
+		readonly result: ReportedCase['plugin'];
 		readonly runs: readonly RunRecord[];
 	};
 }

@@ -354,6 +354,8 @@ async function runHarness(
 	);
 
 	const stopped = stopOf(signal.aborted, AbortSignal.any([failure.signal, stop.signal]));
+	// A lookup that failed has already failed its attempts. That stopped the harness.
+	const lookups = await Promise.allSettled(invocation.generations.values());
 	const report = buildReport({
 		id,
 		suite,
@@ -364,6 +366,9 @@ async function runHarness(
 		versions: invocation.versions,
 		cases,
 		runs,
+		generations: lookups.flatMap(lookup =>
+			lookup.status === 'fulfilled' ? [lookup.value] : [],
+		),
 		waves,
 		maxRuns,
 		stopped,
@@ -530,7 +535,17 @@ async function attemptOrInterrupt(
 	}
 }
 
-export type { FinishedRun, Report, RunRecord, SizedVerdict, Sizing, WaveStop } from './report.ts';
+export {
+	type CaseGeneration,
+	type FinishedRun,
+	type Report,
+	type ReportedCase,
+	type RunRecord,
+	type SizedVerdict,
+	type Sizing,
+	type WaveStop,
+} from './report.ts';
+export type { Reuse } from './generation.ts';
 export type {
 	CaseSummary,
 	ConditionSummary,

@@ -1,8 +1,8 @@
-import type { Flag, FinishedRun, RunRecord } from '@ascendo/core';
+import type { CaseGeneration, Flag, FinishedRun, RunRecord } from '@ascendo/core';
 import type { JSX } from '@solidjs/web';
 import { cn } from 'cn';
 
-import { formatRate, scoreFill, TONE } from '#html/client/ui/format.ts';
+import { conditionLabel, formatRate, scoreFill, TONE } from '#html/client/ui/format.ts';
 import { Icon } from '#html/client/ui/icon.tsx';
 import { OUTCOME } from '#html/client/ui/marks.ts';
 
@@ -117,6 +117,51 @@ export function StaleIcon({
 			<Icon class={STALE.icon} label={label.join(' ')} />
 		</span>
 	);
+}
+
+/** Whether a condition of a case reused its stored attempts or ran them again. */
+export const GENERATION = {
+	reused: { icon: 'icon-[lucide--recycle]', tone: 'text-muted-foreground' },
+	rerun: { icon: 'icon-[lucide--refresh-cw]', tone: 'text-caution' },
+};
+
+interface GenerationIconProps {
+	readonly condition: RunRecord['condition'];
+	/** Absent when a stop cut the condition off before its lookup. */
+	readonly generation: CaseGeneration | undefined;
+}
+
+/** The generation of a condition. Its label says why the condition reused its attempts or ran them again. */
+export function GenerationIcon({ condition, generation }: GenerationIconProps) {
+	if (typeof generation === 'undefined') return null;
+
+	const { icon, tone } = GENERATION[generation.reuse.type === 'reused' ? 'reused' : 'rerun'];
+	return (
+		<span class={cn('flex', tone)}>
+			<Icon class={icon} label={generationText(condition, generation)} />
+		</span>
+	);
+}
+
+function generationText(condition: RunRecord['condition'], { number, reuse }: CaseGeneration) {
+	const label = conditionLabel(condition);
+	const ran = `${label} runs in generation ${number}.`;
+	switch (reuse.type) {
+		case 'reused':
+			return `${label} reused generation ${number}. Every observation of its stored attempts holds.`;
+		case 'new':
+			return `${ran} The lookup found no stored attempt to compare with.`;
+		case 'forced':
+			return `${ran} \`--force\` started it.`;
+		case 'incomplete': {
+			const { completed } = reuse;
+			return `${ran} The closest stored generation holds only ${completed} completed ${completed === 1 ? 'attempt' : 'attempts'}.`;
+		}
+		case 'changed':
+			return `${ran} These units changed since the closest stored generation: ${reuse.units.join(', ')}.`;
+		case 'unreadable':
+			return `${ran} The store cannot read the observations of its stored attempts.`;
+	}
 }
 
 /** The outcome of an attempt: its score, or an icon when it has none. */

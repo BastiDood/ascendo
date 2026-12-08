@@ -13,6 +13,7 @@ import {
 	type Mode,
 	type Progress,
 	type Report,
+	type Reuse,
 	type Role,
 	type RoleVerdict,
 	type RunRecord,
@@ -88,8 +89,8 @@ function scoredVerdict({ passed, score }: Pick<FinishedRun, 'passed' | 'score'>,
 }
 
 /**
- * The stale runs, then the globs of a subset, then a section for each role, then the runs to check, then the comparison with
- * the pin, then the usage.
+ * The stale runs, then the globs of a subset, then a section for each role, then the runs to check,
+ * then the generations, then the comparison with the pin, then the usage.
  */
 export function reportLines(report: Report, paint: Paint) {
 	const sections: string[][] = [];
@@ -109,6 +110,9 @@ export function reportLines(report: Report, paint: Paint) {
 
 	const checks = checkLines(report, paint);
 	if (checks.length > 0) sections.push(checks);
+
+	const generations = generationLines(report, paint);
+	if (generations.length > 0) sections.push(generations);
 
 	if (typeof report.pin !== 'undefined') {
 		sections.push(pinLines(report.pin, report.confidence, paint));
@@ -354,6 +358,50 @@ function reasonLines({ score, rationale, votes }: FinishedRun['graders'][number]
 function silentOf(triggers: FinishedRun['triggers'], expected: readonly string[]) {
 	const fired = new Set(triggers.map(trigger => triggerName(trigger)));
 	return expected.filter(name => !fired.has(name));
+}
+
+/**
+ * Whether each case reused the stored attempts of each condition, then the units whose change ran
+ * them again. A condition that a stop cut off before its lookup stays blank.
+ */
+function generationLines({ cases }: Report, paint: Paint) {
+	if (cases.length === 0) return [];
+
+	const table = withoutEmptyColumns({
+		header: ['Case', 'Baseline', 'Plugin', 'Changed'],
+		numeric: [false, false, false, false],
+		rows: cases.map(({ id, generations: { baseline, plugin } }) => {
+			const changed = [baseline, plugin].flatMap(generation =>
+				generation?.reuse.type === 'changed' ? generation.reuse.units : [],
+			);
+			return [
+				{ text: id },
+				reuseCell(baseline?.reuse),
+				reuseCell(plugin?.reuse),
+				{ text: [...new Set(changed)].join(', ') },
+			];
+		}),
+	});
+	const [lines = []] = renderAligned([table], 0, paint);
+	return [paint('bold', 'Generations'), ...lines];
+}
+
+function reuseCell(reuse: Reuse | undefined) {
+	if (typeof reuse === 'undefined') return { text: '' } satisfies Cell;
+	switch (reuse.type) {
+		case 'reused':
+			return { text: 'reused', format: 'dim' } satisfies Cell;
+		case 'new':
+		case 'forced':
+		case 'changed':
+		case 'unreadable':
+			return { text: reuse.type, format: 'yellow' } satisfies Cell;
+		case 'incomplete':
+			return {
+				text: `incomplete, ${count.format(reuse.completed)} completed`,
+				format: 'yellow',
+			} satisfies Cell;
+	}
 }
 
 /** Consecutive attempts collapse into a range, so that `#1-3` stands for three runs with one outcome. */

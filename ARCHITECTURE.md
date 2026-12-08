@@ -1184,6 +1184,7 @@ A new file goes to `store/` only when rebuilding it costs money. Every other fil
   - `globs`, the globs that selected its cases, empty for the whole suite
   - every run with every grader score, rationale, and judge vote
   - the triggers that fired
+  - `generations` of each case: the generation that each condition used and `reuse`, the reason that the invocation reused its stored attempts or ran them again. A rerun names the changed units of the closest stored generation as `<plugin>:<path>`. It names `<plugin>:*` for a plugin that a session observed whole.
   - `reused` of each finished run and of each grader score: whether the session, the score, or the votes came from the store
   - `versions` of each finished run: the harness versions that ran its session and those that cast its votes. `stale` says whether one of them is not the current one.
   - the session details of the agent and of each judge vote (the model, the outcome, the turns, the duration, the errors, the cost, and the input, output, cache-read, and cache-creation tokens of each model: only what every harness reports, and the cost only when the harness prices the session)
@@ -1224,6 +1225,7 @@ A reporter renders a `Report` and does nothing else. Each reporter is a package 
 - Both reporters disclose how the waves sized each role: the runs per case, the reason that its waves stopped, and `detectable` at 80% power against the target. After `lite`, a role that needs more runs points to `full` instead of `maxRuns`. Both label each interval with the confidence of the report. The HTML page also lists the power, the first wave, `maxRuns`, and the target in its settings.
 - Both reporters list the cases of a role by ID, so that the cases of a group stay together. Both name the globs of a subset.
 - Both reporters mark what came from the store: the session of a run and each grade.
+- Both reporters show whether each case reused the stored attempts of each condition. A rerun shows its reason and the changed units.
 - Both reporters warn about the stale runs of each condition, name their harness versions, and mark each stale run. `asc pin` warns when the pin mixes sessions or votes of several harness versions.
 - Both reporters call the reference of a pin comparison "Pin" or "Pinned". "Baseline" means only the condition without the plugins.
 - `@ascendo/reporter-html` is an optional peer of the CLI.

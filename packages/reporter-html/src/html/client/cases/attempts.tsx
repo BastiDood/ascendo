@@ -14,7 +14,7 @@ import {
 } from '#html/client/ui/format.ts';
 import { Popover } from '#html/client/ui/popover.tsx';
 
-import { CachedIcon, Outcome, StaleIcon, TriggerBadge } from './marks.tsx';
+import { CachedIcon, GenerationIcon, Outcome, StaleIcon, TriggerBadge } from './marks.tsx';
 import type { CaseRow } from './runs.ts';
 
 type GraderOutcome = FinishedRun['graders'][number];
@@ -76,7 +76,15 @@ export function Attempts({ id, row, graders }: AttemptsProps) {
 								lead={
 									index === 0 ? (
 										<FacetCell span={facet.runs.length}>
-											{conditionLabel(facet.condition)}
+											<span class="flex items-center gap-2">
+												{conditionLabel(facet.condition)}
+												<GenerationIcon
+													condition={facet.condition}
+													generation={
+														row.summary.generations[facet.condition]
+													}
+												/>
+											</span>
 										</FacetCell>
 									) : null
 								}

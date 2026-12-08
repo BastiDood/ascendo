@@ -18,7 +18,18 @@ import { PopoverButton, PopoverPanel } from '#html/client/ui/popover.tsx';
 
 import { Attempts } from './attempts.tsx';
 import { formatDollarChange, meanCostOf } from './cost.ts';
-import { CACHED, Cell, CELL, FLAG, FlagIcon, RunCell, STALE, TriggerBadge } from './marks.tsx';
+import {
+	CACHED,
+	Cell,
+	CELL,
+	FLAG,
+	FlagIcon,
+	GENERATION,
+	GenerationIcon,
+	RunCell,
+	STALE,
+	TriggerBadge,
+} from './marks.tsx';
 import {
 	AllPassPreview,
 	curvesOf,
@@ -114,6 +125,10 @@ function CaseLine({ row, confidence }: { row: CaseRow; confidence: number }) {
 						{flags.map(flag => (
 							<FlagIcon flag={flag} />
 						))}
+						<GenerationIcon
+							condition="plugin"
+							generation={summary.generations.plugin}
+						/>
 					</span>
 					<Shift from={baseline.result.summary.mean} to={mean} change />
 					<CostShift from={meanCostOf(baseline.runs)} to={meanCostOf(runs)} />
@@ -492,6 +507,15 @@ function CaseKey({ confidence }: { confidence: number }) {
 			<dd class={KEY_LIST}>
 				<KeyMark mark={<span class={cn(FLAG.SATURATED.icon, 'text-caution')} />}>
 					{FLAG.SATURATED.label}
+				</KeyMark>
+			</dd>
+			<dt class="font-medium">Generation</dt>
+			<dd class={KEY_LIST}>
+				<KeyMark mark={<span class={cn(GENERATION.reused.icon, GENERATION.reused.tone)} />}>
+					The condition reused its stored attempts.
+				</KeyMark>
+				<KeyMark mark={<span class={cn(GENERATION.rerun.icon, GENERATION.rerun.tone)} />}>
+					The condition ran its attempts again. A hover says why.
 				</KeyMark>
 			</dd>
 			<dt class="font-medium">Cached</dt>

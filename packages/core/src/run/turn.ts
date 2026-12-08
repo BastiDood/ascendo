@@ -61,10 +61,8 @@ export async function recordTurn(invocation: Invocation, job: TurnJob<Turn>) {
 	);
 
 	const stored = await store.turnGenerations(chain);
-	const generation = {
-		chain,
-		number: chooseGeneration(stored, { force, minimum: 0, digests }),
-	} satisfies Generation;
+	const { number } = chooseGeneration(stored, { force, minimum: 0, digests });
+	const generation = { chain, number } satisfies Generation;
 	if (force) await store.markForcedTurn(generation);
 	const key = sessionKey(generation);
 

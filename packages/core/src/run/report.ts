@@ -6,8 +6,9 @@ import type { Writable } from 'type-fest';
 import { reportsDirectory } from '#artifacts.ts';
 import type { WorkspaceChange } from '#contract/grade.ts';
 
-import { CONDITIONS } from './condition.ts';
-import type { ObservedDigests } from './generation.ts';
+import type { ChainGeneration } from './attempt.ts';
+import { CONDITIONS, type Condition } from './condition.ts';
+import type { ObservedDigests, Reuse } from './generation.ts';
 import type { GradedRun, JudgeSession } from './grade/index.ts';
 import type { CostTotals } from './ledger.ts';
 import type { Mode } from './mode.ts';
@@ -100,6 +101,17 @@ export interface Sizing {
 	readonly target: number;
 }
 
+/** The generation of one condition of a case. `reuse` says why the invocation reused its attempts or ran them again. */
+export interface CaseGeneration {
+	readonly number: number;
+	readonly reuse: Reuse;
+}
+
+export interface ReportedCase extends ComparedCaseSummary {
+	/** The generation of each condition; absent for a condition that a stop cut off before its lookup. */
+	readonly generations: Partial<Record<Condition, CaseGeneration>>;
+}
+
 export interface Report {
 	readonly version: typeof REPORT_VERSION;
 	/** Only a `full` report can be pinned. */
@@ -124,7 +136,7 @@ export interface Report {
 	/** Every session that this invocation ran, also the ones of stopped runs and failed votes. */
 	readonly cost: CostTotals;
 	/** In code unit order of their IDs. */
-	readonly cases: readonly ComparedCaseSummary[];
+	readonly cases: readonly ReportedCase[];
 	/** Both conditions of each role that has a case. */
 	readonly roles: readonly ComparedRoleSummary[];
 	/** One verdict for each role that has a case. */
@@ -146,6 +158,8 @@ export interface ReportInput {
 	readonly versions: HarnessVersions;
 	readonly cases: readonly CaseInput[];
 	readonly runs: readonly RunRecord[];
+	/** The generation of each chain that the invocation looked up. */
+	readonly generations: Iterable<ChainGeneration>;
 	/** How the waves of each role stopped. */
 	readonly waves: ReadonlyMap<Role, WaveStop>;
 	readonly maxRuns: number;
@@ -167,6 +181,7 @@ export function buildReport({
 	versions,
 	cases,
 	runs,
+	generations,
 	waves,
 	maxRuns,
 	stopped,
@@ -204,7 +219,7 @@ export function buildReport({
 		power: POWER,
 		runs: sorted,
 		cost,
-		cases: compared,
+		cases: withGenerations(compared, generations),
 		roles: compareRoles(compared),
 		verdicts: judgeRoles(
 			compared.map(({ id: caseId, role, plugin, baseline }) => ({
@@ -235,6 +250,22 @@ function versionsOf(runs: Iterable<FinishedRun>) {
 		baseline: collectors.baseline.collect(),
 		plugin: collectors.plugin.collect(),
 	};
+}
+
+function withGenerations(
+	cases: readonly ComparedCaseSummary[],
+	generations: Iterable<ChainGeneration>,
+) {
+	const byCase = Map.groupBy(generations, ({ case: id }) => id);
+	return cases.map(summary => withGeneration(summary, byCase.get(summary.id) ?? []));
+}
+
+function withGeneration(summary: ComparedCaseSummary, generations: readonly ChainGeneration[]) {
+	const own = generations.map(
+		({ condition, generation, reuse }) =>
+			[condition, { number: generation.number, reuse } satisfies CaseGeneration] as const,
+	);
+	return { ...summary, generations: Object.fromEntries(own) } satisfies ReportedCase;
 }
 
 function withWaves(verdict: RoleVerdict, waves: ReadonlyMap<Role, WaveStop>) {

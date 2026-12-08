@@ -16,6 +16,7 @@ import {
 	digestObserved,
 	type Generation,
 	type ObservedDigests,
+	type Reuse,
 } from './generation.ts';
 import {
 	castJudge,
@@ -156,7 +157,7 @@ export async function openChain(
 	);
 	const { generation, sessions } = await invocation.generations.getOrInsertComputed(
 		chain,
-		async () => await generationOf(invocation, chain, condition),
+		async () => await generationOf(invocation, chain, { case: id, condition }),
 	);
 	return { start, generation, sessions, key: sessionKey(generation) };
 }
@@ -168,7 +169,11 @@ export async function openChain(
  * case. The run replaces its directory, its grades included.
  */
 export interface ChainGeneration {
+	readonly case: string;
+	readonly condition: Condition;
 	readonly generation: Generation;
+	/** Why the invocation reused the stored attempts of the generation or ran them again. */
+	readonly reuse: Reuse;
 	readonly sessions: ReadonlyMap<number, StoredSession>;
 }
 
@@ -179,22 +184,26 @@ export interface ChainGeneration {
 async function generationOf(
 	{ store, force, digests }: Invocation,
 	chain: string,
-	condition: Condition,
+	{ case: id, condition }: Pick<ChainGeneration, 'case' | 'condition'>,
 ) {
 	const stored = await store.sessionGenerations(chain);
 	const minimum = minimumAttemptsOf(condition);
-	const generation = {
-		chain,
-		number: chooseGeneration(stored, { force, minimum, digests }),
-	} satisfies Generation;
+	const { number, reuse } = chooseGeneration(stored, { force, minimum, digests });
+	const generation = { chain, number } satisfies Generation;
 	if (force) await store.markForcedSessions(generation);
 
 	const sessions = new Map<number, StoredSession>();
-	const chosen = stored.find(({ number }) => number === generation.number);
+	const chosen = stored.find(({ number: own }) => own === number);
 	for (const { attempt, session } of chosen?.attempts ?? []) {
 		if (typeof session !== 'undefined') sessions.set(attempt, session);
 	}
-	return { generation, sessions } satisfies ChainGeneration;
+	return {
+		case: id,
+		condition,
+		generation,
+		reuse,
+		sessions,
+	} satisfies ChainGeneration;
 }
 
 /**

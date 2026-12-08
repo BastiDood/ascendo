@@ -99,15 +99,16 @@ function lookup(
 		number,
 		attempts: attempts.get(number) ?? [],
 	}));
-	return chooseGeneration(generations, PLUGIN);
+	const { number } = chooseGeneration(generations, PLUGIN);
+	return number;
 }
 
 describe(chooseGeneration, () => {
 	test('starts a chain without a generation at 1, with or without `--force`', () => {
 		expect.assertions(2);
 
-		expect(chooseGeneration([], PLUGIN)).toBe(1);
-		expect(chooseGeneration([], { ...PLUGIN, force: true })).toBe(1);
+		expect(chooseGeneration([], PLUGIN)).toMatchObject({ number: 1 });
+		expect(chooseGeneration([], { ...PLUGIN, force: true })).toMatchObject({ number: 1 });
 	});
 
 	test('reuses a generation whose observations hold, and starts a new one with `--force`', () => {
@@ -115,8 +116,10 @@ describe(chooseGeneration, () => {
 
 		const generations = [stored(1, wave('t1'))];
 
-		expect(chooseGeneration(generations, PLUGIN)).toBe(1);
-		expect(chooseGeneration(generations, { ...PLUGIN, force: true })).toBe(2);
+		expect(chooseGeneration(generations, PLUGIN)).toMatchObject({ number: 1 });
+		expect(chooseGeneration(generations, { ...PLUGIN, force: true })).toMatchObject({
+			number: 2,
+		});
 	});
 
 	test('starts the generation after the highest one when a unit changed, past any gap', () => {
@@ -125,7 +128,7 @@ describe(chooseGeneration, () => {
 		// A count of the generations would pick 3, which the store already holds.
 		const generations = [stored(1, wave('t0')), stored(3, wave('t0'))];
 
-		expect(chooseGeneration(generations, PLUGIN)).toBe(4);
+		expect(chooseGeneration(generations, PLUGIN)).toMatchObject({ number: 4 });
 	});
 
 	test('invalidates a generation when an observation of any attempt no longer holds', () => {
@@ -137,7 +140,9 @@ describe(chooseGeneration, () => {
 		const unreadable = { completed: false };
 
 		for (const last of [changed, errored, gone, unreadable]) {
-			expect(chooseGeneration([stored(1, [...wave('t1'), last])], PLUGIN)).toBe(2);
+			expect(chooseGeneration([stored(1, [...wave('t1'), last])], PLUGIN)).toMatchObject({
+				number: 2,
+			});
 		}
 	});
 
@@ -146,8 +151,10 @@ describe(chooseGeneration, () => {
 
 		const partial = [...wave('t1').slice(0, 2), attempt({}, false)];
 
-		expect(chooseGeneration([stored(1, partial)], PLUGIN)).toBe(2);
-		expect(chooseGeneration([stored(1, partial)], { ...PLUGIN, minimum: 0 })).toBe(1);
+		expect(chooseGeneration([stored(1, partial)], PLUGIN)).toMatchObject({ number: 2 });
+		expect(chooseGeneration([stored(1, partial)], { ...PLUGIN, minimum: 0 })).toMatchObject({
+			number: 1,
+		});
 	});
 
 	test('prefers the valid generation with the most completed attempts, then the lower number', () => {
@@ -155,8 +162,91 @@ describe(chooseGeneration, () => {
 
 		const more = [...wave('t1'), attempt({})];
 
-		expect(chooseGeneration([stored(1, wave('t1')), stored(2, more)], PLUGIN)).toBe(2);
-		expect(chooseGeneration([stored(2, wave('t1')), stored(1, wave('t1'))], PLUGIN)).toBe(1);
+		expect(chooseGeneration([stored(1, wave('t1')), stored(2, more)], PLUGIN)).toMatchObject({
+			number: 2,
+		});
+		expect(
+			chooseGeneration([stored(2, wave('t1')), stored(1, wave('t1'))], PLUGIN),
+		).toMatchObject({ number: 1 });
+	});
+});
+
+// Each test also pins the number. The reason never changes it.
+describe('the reuse of a chosen generation', () => {
+	test('tells a reused generation from a new chain and from `--force`', () => {
+		expect.assertions(3);
+
+		const generations = [stored(1, wave('t1'))];
+
+		expect(chooseGeneration(generations, PLUGIN)).toStrictEqual({
+			number: 1,
+			reuse: { type: 'reused' },
+		});
+		expect(chooseGeneration([], PLUGIN)).toStrictEqual({ number: 1, reuse: { type: 'new' } });
+		expect(chooseGeneration(generations, { ...PLUGIN, force: true })).toStrictEqual({
+			number: 2,
+			reuse: { type: 'forced' },
+		});
+	});
+
+	test('names the changed units of the closest generation, the higher number on a tie', () => {
+		expect.assertions(2);
+
+		// Generation 1 ran before an edit of `triage`, generation 2 before an edit of `labels`.
+		const linear = [stored(1, labelsWave('t0', 'l0')), stored(2, labelsWave('t1', 'l0'))];
+		const tied = [stored(1, labelsWave('t0', 'l1')), stored(2, labelsWave('t1', 'l0'))];
+
+		expect(chooseGeneration(linear, PLUGIN)).toStrictEqual({
+			number: 3,
+			reuse: { type: 'changed', units: ['probe:skills/triage/labels.md'] },
+		});
+		expect(chooseGeneration(tied, PLUGIN)).toStrictEqual({
+			number: 3,
+			reuse: { type: 'changed', units: ['probe:skills/triage/labels.md'] },
+		});
+	});
+
+	test('prefers a generation that holds with too few completed attempts', () => {
+		expect.assertions(1);
+
+		const partial = [...wave('t1').slice(0, 2), attempt({}, false)];
+
+		expect(chooseGeneration([stored(1, wave('t0')), stored(2, partial)], PLUGIN)).toStrictEqual(
+			{
+				number: 3,
+				reuse: { type: 'incomplete', completed: 2 },
+			},
+		);
+	});
+
+	test('reuses nothing from a generation without a completed attempt, even without a minimum', () => {
+		expect.assertions(2);
+
+		const baseline = { ...PLUGIN, minimum: 0 };
+
+		expect(chooseGeneration([stored(1, [attempt({}, false)])], baseline)).toStrictEqual({
+			number: 1,
+			reuse: { type: 'incomplete', completed: 0 },
+		});
+		expect(chooseGeneration([stored(1, [])], baseline)).toStrictEqual({
+			number: 1,
+			reuse: { type: 'new' },
+		});
+	});
+
+	test('explains a rerun by unreadable attempts only without a readable generation', () => {
+		expect.assertions(2);
+
+		const unreadable = stored(2, [{ completed: false }]);
+
+		expect(chooseGeneration([unreadable], PLUGIN)).toStrictEqual({
+			number: 3,
+			reuse: { type: 'unreadable' },
+		});
+		expect(chooseGeneration([stored(1, wave('t0')), unreadable], PLUGIN)).toStrictEqual({
+			number: 3,
+			reuse: { type: 'changed', units: ['probe:skills/triage/SKILL.md'] },
+		});
 	});
 });
 
@@ -186,6 +276,16 @@ class Listed implements Entry {
 /** Three completed attempts that observed the triage skill at `digest`. */
 function wave(digest: string) {
 	return Array.from({ length: 3 }, () => attempt({ 'probe:skills/triage/SKILL.md': digest }));
+}
+
+/** Three completed attempts that observed the triage skill and its labels doc at these digests. */
+function labelsWave(triage: string, labels: string) {
+	return Array.from({ length: 3 }, () =>
+		attempt({
+			'probe:skills/triage/SKILL.md': triage,
+			'probe:skills/triage/labels.md': labels,
+		}),
+	);
 }
 
 function attempt(units: Readonly<Record<string, string>>, completed = true) {
