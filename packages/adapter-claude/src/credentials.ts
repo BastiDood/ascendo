@@ -14,6 +14,7 @@ export interface ApiKey {
 /** How each session authenticates. Sessions never read the configuration of the user. */
 export type Credentials = OauthToken | ApiKey;
 
+/** The host lacks the credential of the harness. The invocation checks it before any session. */
 export class MissingCredentialsError extends AscendoError {
 	override readonly name = 'MissingCredentialsError';
 

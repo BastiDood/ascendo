@@ -37,6 +37,7 @@ interface GraderFailure extends GradedRun {
 	readonly grader: string;
 }
 
+/** Any failure of a Grader, an invalid score and a failed Judge included. Its `cause` is the failure. */
 export class GraderError extends AscendoError implements GraderFailure {
 	override readonly name = 'GraderError';
 	readonly case: string;

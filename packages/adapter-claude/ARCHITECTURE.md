@@ -1,0 +1,157 @@
+# Claude Code Harness
+
+This package is the Harness of Claude Code through the Claude Agent SDK. It derives the Plugin Scope of each Plugin as Claude Code reads it. It runs each Session in isolation against the Fake Servers. It reports the reads and the Triggers of each Session to core.
+
+## Settings
+
+The Harness takes `model`, `effort`, `thinking`, `maxTurns`, and `maxBudgetUsd`. Its `id` defaults to `claude`. A Suite that runs two Claude Harnesses gives each its own `id`. `judge` names the Harness whose Sessions cast the Votes. Without it, the Harness judges its own Runs with its own settings.
+
+## Fake Servers
+
+The Harness runs the Fake Servers in its own process. It registers each one as an in-process MCP server under its server ID. Its tools are therefore `mcp__<server>__<tool>`. The Harness converts the schemas of each Tool itself.
+
+## Plugin Condition
+
+The Plugin Condition loads the Plugin Copy in place at no cost per Session:
+
+- The settings of the Session name the Plugin Copy as a `directory` source in `extraKnownMarketplaces`. They enable each Plugin of the Plugin Set in `enabledPlugins`. Claude Code then applies the marketplace entries.
+- `strictMcpConfig` keeps out every MCP server that the Plugins and their entries declare.
+- A Plugin that no marketplace lists loads through `plugins` with `skipMcpDiscovery: true`. Claude Code then reads none of its MCP declarations.
+- Claude Code skips a Plugin that it cannot load. A Session whose `init` message lacks a Plugin of the Plugin Set fails the Run. One cause is a marketplace with a name that Claude Code reserves, such as `claude-plugins-official`.
+- The Harness rejects a Plugin without `.claude-plugin/plugin.json` and without a marketplace entry when its directory differs from its name. Claude Code names such a Plugin by its directory. A Suite that runs only the Codex Harness loads such a Plugin.
+
+## Plugin Scope
+
+The Plugin Scope reproduces the plugin loader of the Claude Code that the Agent SDK bundles. It reads the listed files and the marketplace entry. It runs nothing. When it cannot tell how Claude Code reads a file, it takes the wider reading: more Surface or code that runs.
+
+The Plugin Scope is strict. It fails the Run on a source that Claude Code tolerates but reads otherwise than written:
+
+- a manifest, `settings.json`, or a front matter that does not parse.
+- a front matter value of the wrong shape.
+- a skill directory with two spellings of `SKILL.md`.
+- a spelling other than `SKILL.md` below `skills/` or at the plugin root.
+- a component file whose extension is not exactly `.md`.
+- a preload or an `agent` setting that names no single Unit of the Plugin.
+- an agent with more preloads than Claude Code takes.
+- `settings.json` or a component directory in another letter case.
+
+The error names the Plugin and the file. The Plugin Scope checks a Plugin that runs code too.
+
+A Plugin passes through the Plugin Scope in four steps:
+
+1. **Processes.** Claude Code starts code of a Plugin in every Session through hooks, monitors, language servers, and executables that it puts on the shell path. A manifest key that the Plugin Scope does not understand counts too. Such a key can load components from places that the Plugin Scope does not read. A new feature of Claude Code then falls on the safe side. In either case, the Plugin Scope declares no Units. The Plugin then runs code in every Session.
+2. **Units.** Otherwise, each file becomes what Claude Code loads it as. A skill holds the body of its `SKILL.md` and the scripts and data of its directory. Every other Markdown file of a skill directory is a doc. No name invokes a doc. A command or an agent holds the body of its own file. The front matter of each anchor stays Surface. Every other file is Surface. So is every file at or below a `./` path that a manifest or the entry names outside `source`. Claude Code loads such a file on its own.
+3. **Front matter.** The Plugin Scope reads the front matter of each Unit as Claude Code does. It reads `skills` only for an agent.
+4. **Code and context.** A skill runs code when its front matter declares hooks. A skill or a command runs code when its body embeds a shell command that Claude Code runs before the model sees the body. Claude Code ignores the hooks of a command and of a plugin agent. An agent includes the skills and commands that it preloads. It can preload only one that the model can invoke and that has a description.
+
+The fourth step also decides what loads in every Session:
+
+- A body that Claude Code can load without its name is Surface. Claude Code describes a skill or a command without a description by its body. It loads one with matching `paths` on its own.
+- The agent that `agent` in the plugin settings names is in every Session. Its body is Surface. Every other agent keeps its body.
+- Without `skills/`, Claude Code loads the `SKILL.md` at the plugin root as a skill. Its body is Surface.
+- Two Units that share a name lose it.
+- The Plugin runs code in every Session when a Unit that runs code loads in every Session or loses its name. It also runs code when the root `SKILL.md` runs code.
+
+The Roots are the shell spellings of the plugin root and of the skill directory. Claude Code exports neither to a shell of the agent.
+
+## Inline Shell Commands
+
+Claude Code runs a shell command that a skill or a command embeds before the model sees the body. The Plugin Scope finds each one as Claude Code does:
+
+- The block form is the text between ` ```! ` and the next ` ``` `.
+- The inline form is a `!` at the start of a line or after whitespace, followed by a command in backticks. Claude Code first blanks every one-line code span that does not follow `!` or a backtick. The command can span lines.
+- A fenced code block exempts neither form.
+
+A skill that only documents an inline command escapes it as ``\!`...` ``. A `!` after a backslash starts no command.
+
+## Authoring Advice
+
+- Split the branches of a large skill into Markdown files inside its skill directory. Each doc is then a Unit of its own. An edit of one branch reruns only the Cases whose Sessions read it.
+- Keep references outside the skill directories few. Every such file is Surface. An edit of it reruns every Case that loads the Plugin.
+- Avoid hooks and inline shell commands where a skill body does the job. A Plugin that runs code makes every Plugin of the Plugin Set Surface in full.
+
+## Observation
+
+The Harness reads the messages of every thread, subagents included. Each tool use is a call. The text of each tool result is an output. Any tool can print paths, such as a subagent that reports the files that it found.
+
+A Session that uses a tool whose work can reach the model outside the message stream is opaque:
+
+- `Monitor`, whose output arrives as notifications
+- `Workflow` and `RunWorkflow`, which run scripted subagents
+- `CronCreate`, `ScheduleWakeup`, and `RemoteTrigger`, which start later turns
+
+`Task` is another name of `Agent`. Each `Skill` tool use, each `Agent` tool use, and each slash command names a skill, an agent, or a command. The name resolves in this order:
+
+1. A name that the Plugin Scope of a loaded Plugin lists observes that Unit. The Plugin Scope lists names that Claude Code does not show, such as the `name` of the front matter of a skill.
+2. A name that only the `init` message of the Session lists, outside the namespace of every loaded Plugin, belongs to Claude Code or to one of its built-in plugins. It observes nothing. Inside the namespace of a loaded Plugin, a name that its Plugin Scope does not list can still load one of its Units. Two of its Units can share such a name.
+3. Any other name observes every loaded Plugin Whole. Claude Code resolves a name that it does not find by its suffix across Plugins.
+
+## Triggers
+
+The Harness reports these records:
+
+- a `Skill` tool use by its `skill` on every thread, subagents included
+- an `Agent` tool use by its `subagent_type`
+- a slash command that Claude Code expands before the model sees it
+
+A prompt that starts with `/<plugin>:<skill>` runs the skill without a `Skill` tool use. The message stream does not show that expansion. Every Session therefore registers a `UserPromptExpansion` hook. The hook writes the expansion to the raw log and returns nothing. The hooks of the Plugin thus decide as they would without it. Only a command whose source is a Plugin names a Plugin.
+
+Claude Code names the skill or the agent of a Plugin `<plugin>:<name>`. The Harness reads the Plugin from the text before the first `:`.
+
+## Isolation
+
+The Harness reads the credential from `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`) when the invocation starts. An API key wins. It also wins in Claude Code. Without either variable, `asc run` fails before any Session.
+
+A Session receives no other variable from the host. The host variables of a desktop app, such as the account e-mail, never reach the model. The environment of a Session is:
+
+- The credential. `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1` keeps it out of the shell commands, the hooks, and the stdio MCP servers of the Session.
+- `HOME` and `USERPROFILE` set to the home of the Session. Without them, Claude Code gives its tools the profile of the user. `~` would then reach it.
+- `CLAUDE_CONFIG_DIR` set to `.claude/` in the home. This matches the machine of a user.
+- `CLAUDE_CODE_PROJECT_DIR_NAME` set to the constant `session`. A home serves one Session at a time. The constant therefore never collides. The session file of a Recording sits at a known path.
+- `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`: no feature flags, telemetry, error reporting, or auto-update. A feature flag can pick another system prompt variant. Two Runs on one machine could then get different prompts.
+- `CLAUDE_CODE_DISABLE_REFUSAL_FALLBACK=1`: a refusal does not switch the Session to a fallback model. Every score thus comes from the configured model.
+- `CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1`: no small-model request names the Session. This saves its cost in every Run.
+- `CLAUDE_CODE_SYNC_PLUGIN_INSTALL=1`: the first turn waits for the Plugins of the marketplace. Otherwise, Claude Code can install them after the Session starts.
+
+Every Session has `settingSources: []`, `strictMcpConfig: true`, and `persistSession` only for a Recording. Its `settings` set `autoMemoryEnabled: false`, `disableBundledSkills: true`, and the marketplace of its Plugins. The Harness keeps nothing in the state directory of the Session.
+
+An agent Session and a Recording also have:
+
+- `mcpServers` with the Fake Servers of the Server Set only
+- `systemPrompt: { type: 'preset', preset: 'claude_code' }`
+- the permission mode `auto`
+
+Auto mode refuses an action that its safety check could not judge. The Session then ends with an error. Its Run is thus errored. An outage of the check therefore never lowers a score. The errors name each such action with the reason: `no_verdict` when the check gave no verdict, or `no_check_in_session` when the check did not run in the Session.
+
+`excludeDynamicSections` stays off. It would make the system prompt the same across paths. It would also move the context of the Session into the first user message. Claude Code never puts it there. The stable working directory of core gives the cache hits without it.
+
+## Judges
+
+A Vote has no MCP servers, its own system prompt, and the permission mode `dontAsk`. It gets only the `Read`, `Grep`, and `Glob` tools. The Judge thus cannot change the evidence.
+
+## Recordings
+
+The Harness writes the session file of Claude Code as the Recording of a Turn. The config directory sits in the home. The placeholder of the home therefore covers it.
+
+The Harness replaces each location of the Session in every spelling that Claude Code writes:
+
+- the native path
+- the drive form `/c/Users/...` in the Git context of each tool call
+- the form that its Bash tool prints on Windows
+
+On Windows, the Bash tool is Git Bash. The default mount table of Git for Windows mounts the temp folder of the user as `/tmp` and every other path by its drive. A working directory therefore prints as `/tmp/...`. On Linux and macOS every form is the native path.
+
+A Session that continues a Turn gets the Recording as a copy in the config directory of its home under a new session ID. The Harness restores the placeholders and resumes the copy with `forkSession`. The Recording thus stays unchanged.
+
+## Rate Limits
+
+A `rate_limit_event` whose status is `rejected` stops the Sessions of this Harness.
+
+## Sources
+
+- [Agent SDK: TypeScript](https://code.claude.com/docs/en/agent-sdk/typescript.md) and [Modifying system prompts](https://code.claude.com/docs/en/agent-sdk/modifying-system-prompts.md): the Session options and the default system prompt.
+- [Work with sessions](https://code.claude.com/docs/en/agent-sdk/sessions.md): `resume`, `forkSession`, and moving session files.
+- [Extend agents with skills](https://code.claude.com/docs/en/agent-sdk/skills.md): a `/<name>` prompt runs a skill that the `skills` option omits.
+- [How Claude Code uses prompt caching](https://code.claude.com/docs/en/prompt-caching.md): the cache scope and the TTL of each request.
+- [Environment variables](https://code.claude.com/docs/en/env-vars.md): `CLAUDE_CODE_OAUTH_TOKEN`, `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB`, `CLAUDE_CONFIG_DIR`, and `CLAUDE_CODE_PROJECT_DIR_NAME`.
+- [How Claude remembers your project](https://code.claude.com/docs/en/memory.md): `autoMemoryEnabled`.

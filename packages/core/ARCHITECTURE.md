@@ -1,0 +1,430 @@
+# Ascendo Core
+
+Core discovers and checks the Suite. It copies the Plugin Source and keeps the Fake Servers with their databases. It plans the Sessions, reuses the Store, grades and scores the Runs, writes the reports, and keeps the Pins. It holds no Harness and no database adapter. It reaches both through the interfaces that it exports to the adapters.
+
+These subsystems document their own contract:
+
+- [Plugins](./src/run/plugin/ARCHITECTURE.md): the Plugin Source, the manifests, the listed files, the Plugin Copy, and the checks of each Plugin Scope.
+- [Observation](./src/run/observe/ARCHITECTURE.md): how the reads of a Session become its Observation.
+- [Scoring](./src/run/score/ARCHITECTURE.md): the scores, the Verdicts, and the Waves.
+- [Pin](./src/run/pin/ARCHITECTURE.md): the Pin and its comparisons.
+
+## Suite
+
+The file system defines the Suite. Discovery loads and checks the whole Suite before any Session. A subset of Cases therefore finds the same errors and gets the same digests as the whole Suite.
+
+### Names
+
+- A `+` prefix marks a file or a directory that Ascendo prescribes. Its name and its role are fixed. A `+` name is never an ID.
+- The author creates every other name. Below a `+` directory, such a name is an ID in the context of its directory:
+  - A server directory name is the server ID.
+  - A Tool file stem is the Tool name.
+  - The path of a Case directory below `+cases/` is the Case ID, such as `tracker/search/stale`.
+  - A Grader file name is the Grader ID, such as `cites-issue.ts`.
+  - A Conversation directory name is the Conversation ID.
+  - A Turn file stem is the Turn ID.
+- `+prompt.md` makes a directory below `+cases/` a Case. Any directory between `+cases/` and a Case is a Group. Groups nest to any depth.
+- A directory is a Case or a Group, never both. A Case inside another Case fails the Run.
+- A Group has no `+` file of its own. Its Cases therefore inherit nothing from it. A `+` file or directory of a Case in a directory without `+prompt.md` fails the Run.
+- Moving a Case changes its ID. Its Sessions then run again. A Pin leaves the Case out as `changed`.
+- A `_` prefix marks a private file or directory. Ascendo ignores it. Other files can import it. A private Group hides every Case below it.
+- The contents of `+workspace/` are data. Ascendo copies them and does not interpret them. A `+prompt.md` in a Workspace is therefore no Case.
+- The Suite uses one Node subpath import in `package.json`: `"#evals/*": "./evals/*"`. The generated types use it.
+
+### Configuration
+
+`+config.ts` exports the configuration of the Suite. The Harness is mandatory. It carries its own settings.
+
+- `harness` is one Harness or a list of them (see [Harnesses](#harnesses)). Core holds no setting of a model. Each Harness defines its own settings and checks them.
+- `judge` is an optional field of a Harness. It names the Harness whose Sessions cast the Votes. It can be the same adapter with other settings or another adapter. Without it, the Harness judges its own Runs with its own settings.
+- `database` is the optional database adapter of the Fake Servers (see [Fake Servers](#fake-servers)).
+- `concurrency` is the most Sessions that run at the same time: agent Sessions, Votes, and Recordings together. It defaults to 1.
+- `maxRuns` is the most Runs of each Case in each Condition that the Waves of `full` plan for a Role. It defaults to 10. It is at least 3.
+- `plugins` lists the Plugins that every Case loads together. It defaults to every Plugin of the Plugin Source. A name that the Plugin Source does not provide fails the Run.
+
+The YAML front matter of `+prompt.md` and of a Turn can override the settings of a Harness in a section named by the Harness ID, such as `claude: { maxTurns: 20 }`. The front matter of a Judge can override the settings of the judge Harness the same way. Discovery takes each section out of the front matter and checks it with the override schema of its Harness. A section that the schema rejects fails the Run. A section for a Harness that the Suite does not run is an unknown key. The strict front matter rejects it.
+
+### Harnesses
+
+Each Harness runs every Case that does not restrict itself with `harness` in its front matter. A Harness that runs no selected Case does not start and writes no report. The Harnesses run side by side on one scheduler. `concurrency` caps the Sessions of every Harness together.
+
+Each Harness has an ID. The ID names the directories of the Harness below `.ascendo/` and below the directory of the Invocation. Discovery accepts only lowercase letters, digits, and inner hyphens. Two Harnesses with one ID fail the Run.
+
+Each Harness keeps its own:
+
+- settings, judge Harness, and Session homes
+- Store, logs, report, and Pin below `.ascendo/`
+- ledger: each report gives the tokens of its own Harness. It gives the cost only when the Harness prices its Sessions.
+- stop for a rate limit (see [Stops](#stops))
+
+The Harnesses share the discovered Suite, the template databases, the digests of the Suite, and one report ID. `asc pin <id>` therefore pins the reports of every Harness of one Invocation together.
+
+The reports of two Harnesses are not compared with each other. The Harnesses detect Triggers differently and can grade with different Judges. Each report therefore compares its own Conditions and its own Pin.
+
+### Fake Servers
+
+Each Fake Server has its own in-memory SQLite database on `node:sqlite`. Core creates, seeds, snapshots, and restores it. The database adapter gives core the DDL of `+schema.ts`. It also inserts the rows of a World and wraps the database for user code. Without a database adapter, `db` is the raw SQLite database. Only an adapter can create the tables of `+schema.ts` and insert rows. A `+schema.ts` or a World with rows therefore fails the Run without one.
+
+`+schema.sql` is optional. It holds the statements that the schema layer cannot define, such as FTS5 virtual tables and triggers. Core executes it after the DDL of `+schema.ts`.
+
+A Tool module default-exports its Tool. Its rules are:
+
+- `input` and `output` implement Standard Schema and Standard JSON Schema. Zod 4.2+ and ArkType implement both. Wrap a Valibot schema with `toStandardJsonSchema`.
+- Ascendo advertises `input` as `inputSchema` and `output` as `outputSchema`. It validates the input of each call and the value of each structured result.
+- The optional fields `title`, `annotations`, `icons`, and `_meta` are the fields of the MCP tool definition. Ascendo advertises them in `tools/list` as they are. Copy the values of the real server. Claude Code reads the hints in `annotations` for concurrency, retries, and auto-mode permissions. It reads the `anthropic/*` keys in `_meta` for tool search and the result size limit.
+- An unknown key in `annotations` or `icons` fails the Run. Each value in `_meta` must be JSON.
+- The Fake Server does not support tasks. A Tool therefore has no `execution` field.
+- A result is a text, a structured value, a Tool error, or a file reference. A returned string is one text block. Ascendo does not parse it. A structured value becomes `structuredContent` and its serialized JSON as a text block. The Fake Server reads a referenced file when it answers. The file extension selects the block type: text, image, audio, or embedded resource. A plain object is no result. This prevents confusion between a content block and a row.
+- A Tool module keeps no module-level mutable state. Ascendo imports each module once. Concurrent Runs share it. All state of a Run lives in `db`.
+
+A Case or a root Turn lists its Server Set in `servers`, such as `servers: [docs]` or `servers: []`. Without the key, the Server Set is every server of `+servers/`.
+
+- An ID that `+servers/` does not have fails the Run.
+- A Case that continues a Turn and a child Turn get the Server Set of the Turn. Their front matter rejects `servers` with an error that says the key is inherited from the Turn.
+- A Fake Server outside the Server Set is absent from the Session and records no calls. In the transcript, each of its Tools has an empty list of calls. A Grader that expects none of its calls therefore passes. `db` has no database of it.
+- A Case may leave out a server that one of its Plugins declares. Its Sessions then model a user who has not signed in to the server of the Plugin.
+
+### Cases
+
+`+prompt.md` holds the first user message. The front matter is not part of the message. It holds only these keys:
+
+- the section of each Harness, which overrides its settings
+- `role` (required): `target` or `canary`
+- `plugins`: the Plugin Set. It defaults to `plugins` of `+config.ts`. A Case that continues a Turn loads the Plugin Set of the Turn. A name that the Plugin Source does not provide fails the Run.
+- `servers`: the Server Set. A Case that continues a Turn gets the Server Set of the Turn.
+- `triggers`: the skills and agents of the Plugins that the Case expects to fire, as `<plugin>:<name>`
+- `after`: a Turn to continue, as `<conversation>/<turn>`
+- `harness`: the IDs of the Harnesses that run the Case. Without it, every Harness runs it. An ID that `+config.ts` does not list fails the Run. A Case that only one Harness can run names it, such as a prompt that starts with a slash command of Claude Code.
+
+The front matter of a Case is either a root shape or a continuing shape. The root shape has no `after`. The continuing shape has `after` and rejects `plugins` and `servers`.
+
+`+world.ts` exports the World: the rows of each Fake Server database and the faults of each Tool. A fault replaces the result of a matching call with a Tool error. The counters of the faults restart in each Session.
+
+- A Case has one World. To test a variation, create a separate Case.
+- A World seeds only the Fake Servers that it names. The other Fake Servers of the Server Set start empty.
+- Discovery rejects a World that names an unknown server, an unknown Tool, or an unknown table. A view takes no rows. Discovery therefore also rejects rows for a view of `+schema.ts`. A World that seeds a server outside the Server Set fails the Run.
+- A Case with `after` starts from the state that its Turn left. It therefore has no `+world.ts` and no `+workspace/`. The World of its Conversation still supplies the faults.
+
+### Conversations
+
+A Conversation is a tree of Turns. Each `<turn>.md` holds one user message. Its front matter can set `after: <turn>` to continue another Turn of the same Conversation. It can also set the overrides of a Harness. A root Turn can set `plugins` and `servers`. A child Turn loads the Plugin Set and gets the Server Set of its parent.
+
+`+world.ts` and `+workspace/` of the Conversation are the start state of each root Turn. The World must seed only servers of the Server Set of each root Turn. Discovery rejects a reference to an unknown Turn and a cycle.
+
+A Turn is recorded once for each Generation of its Chain. Every Case that continues it resumes that Recording. A Recording holds:
+
+- The Session of the Harness, such as the session file of Claude Code or the rollout of Codex.
+- Its metadata: the Harness versions that recorded the Turn and the Turns that it continues, the recording time, and the cost and the tokens that the recording Session reported. A Session that resumes or forks a transcript reports its totals again. Each Session that continues the Turn therefore subtracts the recorded totals and counts only its own spend. The metadata also holds the Observation and the Pessimizations of the recording Session, as an Attempt does.
+- The Workspace after the Turn.
+- The serialized database of each Fake Server after the Turn.
+
+The Harness replaces the working directory, the home, the state directory, the root of each loaded Plugin, and the session ID by placeholders. The placeholders make the Recording portable. The Harness restores them for each Session that continues the Turn. It replaces each path in every spelling that it writes the path in. Each spelling gets a placeholder of its own. The Harness restores each spelling as it was. Core reads the forward-slash form of a path as the path itself. That form therefore comes back in the native form. Windows reads both.
+
+`asc run` records a Turn when the Generation that it chooses holds no Recording (see [Cache](#cache)). A Generation of a Turn is valid when its Recording exists and every Unit that the Recording observed has the same digest now. No minimum of Attempts applies. A Recording is a fixed start, like the Workspace of a Case. No tally counts it. A Turn thus records once. It records again only when its own Observation no longer holds.
+
+A Case that continues a Turn therefore measures how the Plugins do after this Recording, not over every way that the Turn could go. A new Recording changes the start digest of every Case that continues it. That starts a new Chain for each. The Chain Key of a Turn covers:
+
+- the IDs of the Conversation and the Turn
+- its prompt
+- its overrides of the Harness
+- the Recording of its parent or else `+world.ts` and `+workspace/` of the Conversation
+- the shared inputs of the [Chain Key](#cache), the Condition included
+
+A Run of a Case that continues the Turn passes the Recording to the Harness. The Harness restores it itself and resumes a copy. The Recording thus stays unchanged. Every Run of the Case resumes the same recorded sample of the Turn. A child Turn records itself the same way. It is a fork of its parent.
+
+Git keeps no empty directory. A Recording without a Workspace therefore starts from an empty Workspace. A Recording that misses the database of a server is stale. A stale Recording is recorded again into its Generation. A Recording whose metadata is unreadable leaves its Generation invalid. The Turn then records into a new Generation.
+
+### Graders
+
+Each `.ts` or `.md` file directly in `+graders/` is one Grader. The file name is the Grader ID. Any other file there belongs to the Graders, such as a fixture or a private helper. The [grader guide](./src/run/grade/README.md) tells authors how to write good Graders.
+
+A `.ts` Grader default-exports a check function and its metadata: `weight` (default 1), `required`, and `cache`. The presets of core build the check function. They check the calls of a Fake Tool, the tool uses of the Harness, the runs of a skill, and the final reply. A preset that checks calls matches the input as the agent sent it. The input schema of the Tool has not transformed it yet. An expectation is a plain value, a Standard Schema, or a predicate:
+
+- A plain value matches as a deep subset. An object matches by the keys that it lists. An array matches by its length and order. Each of its items matches by the same rule. Any other value matches with `Object.is`.
+- A schema matches when it validates the value.
+- A count is exact or a range. It defaults to at least one. On a miss, the rationale names the closest call and its issues.
+
+A Grader receives:
+
+- the normalized transcript, the calls of each Fake Tool, every run of a skill, and two indexes of the reply and the tool uses. Ascendo computes each index on first access, freezes it, and shares it with all Graders of the Run.
+- the copy of the final Workspace and the list of changed paths. Ascendo compares content hashes from the start and the end of the Run.
+- `db`: the final database of each Fake Server. `PRAGMA query_only` is on. An accidental write therefore fails.
+
+A Grader writes no files. Every `.ts` Grader runs in every Invocation. A change of anything that it reads thus takes effect. `cache: true` reuses the score of a reused Session while the Grader, its imports, and the files of `+graders/` that are no Grader stay the same. Such a Grader must depend on nothing else.
+
+A `.md` Grader is a Judge. The body is the rubric. The front matter can set `votes` (default 3), `weight`, `required`, and a section of the judge Harness that overrides its settings for this Judge.
+
+- Each Vote is a read-only Session of the judge Harness. The Judge thus cannot change the evidence.
+- Every Judge of an Attempt shares one home. Its working directory holds a copy of the transcript and a copy of the final Workspace.
+- The prompt holds only the rubric inside a `<grading_criteria>` tag. The system prompt tells the Judge that the first message of the transcript is the task of the agent.
+- The Session returns a structured verdict, `PASS` or `FAIL`, and a rationale.
+- A Session that ends with an error or without a valid verdict stops the Invocation (see [Stops](#stops)).
+
+`triggers` is no Grader. It is an assertion of the Plugin Condition that the report gives beside the score. The Baseline Condition can never fire a Trigger of the Plugin. A Grader that only the Plugin Condition can pass would inflate the difference between the Conditions. A rule that both Conditions can meet, such as "must never invoke X", is a Grader that expects zero runs of the skill.
+
+### Triggers
+
+The Harness reports each skill and each agent that a Session ran as a record: its kind, its Plugin, its name as the transcript shows it, and the Unit that the name resolves to. A skill or an agent that belongs to no Plugin has no Plugin. One that belongs to no Plugin under test has no Unit.
+
+- The skills of the Run are every record of a skill by name.
+- The Triggers of the Run are the Units that fired. Each appears once. A Harness can name one Unit in several ways, such as by its directory and by the `name` of its front matter. Every name of a Unit therefore counts as the same Trigger.
+- A Trigger of any loaded Plugin counts.
+
+The front matter writes a Trigger as `<plugin>:<name>`. Discovery resolves it through the names of the Plugin Scope of every Harness that runs the Case. It looks only in the Plugins that the Case loads. A Trigger of a Plugin that the Case does not load fails the Run. So does a Trigger that names no Unit for one of the Harnesses. The error names that Harness.
+
+The counts and the `MISSED` flag compare Units. The report shows an expected Trigger as the Case writes it. It shows any other Unit that fired as `<plugin>:<anchor>`. For each Case, the report shows how often each expected Trigger fired in the completed Runs of the Plugin Condition. It also shows which other skills or agents of the Plugin fired. A Case whose expected Trigger did not fire in every completed Run of the Plugin Condition has the flag `MISSED`.
+
+A Run whose Trigger did not fire still counts toward the scores and the Verdict (intent-to-treat). The Verdict measures what installing the Plugin does. Leaving those Runs out would bias the Verdict toward the Plugin: the Runs that the Plugin handles badly are the ones that would leave.
+
+## Run Lifecycle
+
+1. Discover the Suite. Copy the Plugin Source and each `+workspace/` that a selected Case starts from. Derive and check the Plugin Scope of every Plugin for every Harness.
+2. For each Fake Server, when a Run first needs it, create a template database once: execute the DDL of the database adapter and `+schema.sql`. Then serialize the database.
+3. Plan the jobs: one Recording in each Condition for each Turn that a Case needs and one Attempt for each Run of the First Wave (see [Scheduling](#scheduling)).
+4. For each Chain, choose a Generation and reuse what the Store holds (see [Cache](#cache)).
+5. For each Attempt that runs a Session, wait for the home of its Session Key and empty it. Copy the start Workspace into the working directory and record the content hash of each file. Either deserialize a copy of each template and insert the rows of the World or deserialize the databases of the Recording.
+6. Create one tool server for each Fake Server of the Server Set. It answers `tools/list` with the MCP metadata of each Tool and the JSON Schema of `input` and `output`. It records every call. The Harness exposes each tool server itself. The tool names are `mcp__<server>__<tool>`.
+7. Start the Session of the Harness. In the Plugin Condition, it loads the Plugin Copy of each Plugin of the Plugin Set.
+8. The Harness writes each message or event of the Session to the raw log as the Session runs. A Session that crashes thus still leaves its messages. A rerun of the Attempt replaces them. The raw log is the complete record. It names local paths, local settings, and the usage of the account. It therefore stays on this machine.
+9. After the Session, turn its reads into its Observation (see [Observation](./src/run/observe/ARCHITECTURE.md)). Compute the Workspace changes. Store the Attempt: the normalized transcript, the record that every reuse reads, the trace of the calls and the skill runs that only grading reads, the final Workspace, and the serialized databases. The normalized transcript keeps the text, thinking, tool use, and text tool results of the main thread. A Session that ends with an error result is still graded. Its Run is errored. No summary counts it. No later Invocation reuses it.
+10. Grade the stored Attempt: the `.ts` Graders and the Votes of every Judge. The grading is the same whether the Session ran now or in an earlier Invocation. The databases close when the `.ts` Graders settle. The copy of the evidence for the Judges is made when the first Vote gets a slot.
+11. Score the Runs. Plan and run the Second Wave of `full` (see [Scoring](./src/run/score/ARCHITECTURE.md)).
+12. Write the report. Delete the temporary directory in all cases, an interrupt included.
+
+`--force` starts a new Generation of every selected Chain and of every Turn that it continues. Every selected Session thus runs again. Every Turn that it continues records again. The Recording of a Turn is part of the Chain Key of every Case that continues it. After `--force` with globs, the Cases outside the subset that continue a Turn that recorded again therefore run again too.
+
+## Scheduling
+
+Every Session takes a slot: an agent Session, a Vote, and a Recording. At most `concurrency` Sessions of every Harness together run at the same time. They share one queue. The `.ts` Graders take no slot. Each Harness sees the queue through its own stop. A waiting Session of a stopped Harness throws when it gets a slot. It thus frees the slot without work.
+
+A job starts as soon as its dependencies finish and the two cache rules below let it:
+
+- A Turn waits for its parent Turn.
+- An Attempt waits for the Turn that it continues.
+- A Vote waits for the Session of its Attempt.
+
+A request can read a prompt cache entry only after an earlier request wrote it. Identical Sessions that start together therefore all miss. Two rules let later Sessions read the prompt cache that an earlier one wrote:
+
+- The Runs of one Session Key take turns in one working directory (see [Isolation](#isolation)). Run 2 of a Case and Condition starts after Run 1 ends. It reads the cached prefix of Run 1. A Run waits for its turn before it asks for a slot. A waiting Run thus holds no slot. Different Cases and Conditions still run in parallel. A Suite with fewer Session Keys than `concurrency` therefore leaves slots empty.
+- The first Vote of a Judge runs alone. The other Votes start once it ends. The Votes share their prompt. The later Votes therefore read it from the cache.
+
+A waiting Session with a higher priority starts first. The priority is the length of the longest chain of Sessions through the job. The deeper job wins a tie. Deep Conversations therefore finish early. Judging counts as two steps of a chain: the first Vote, then the others. A Wave gives every Case of a Role the same number of Runs. The Runs of one Session Key therefore add the same length to every Case of the Role. They change no order.
+
+A stop rejects the waiting Sessions of the Harnesses that it stops. A running Session keeps its slot until it ends. The report orders the Runs by Case, Condition, and Attempt. The order in which the Runs finish does not change this order.
+
+## Isolation
+
+Runs must not depend on the machine they run on. They must not see each other. Each Harness isolates its Sessions from the host. Core gives each Session its directories:
+
+- Each Invocation has one temporary directory, `ascendo-XXXXXX` in the temp directory of the OS. It holds the Plugin Copy in `+plugins/`, the Workspace copies in `+workspaces/`, and one directory for each Harness named by its ID. No ID has a plus sign. The directory of a Harness holds the home of every Session in `agents/` and `judges/`.
+- Each Session has a home of its own. A Session therefore never reads the configuration, the memory, or the sessions of the user or of another Session. Core creates the home and the working directory below it. It passes both to the Harness.
+- Each Session Key has one home for the Invocation at `<harness>/agents/<first 16 characters of the key>/`. Its working directory is `workspace/` in the home. The Runs take turns in the home. Core empties the home before each Run and copies the start Workspace into `workspace/`. The paths stay the same on every Run.
+- The working directory is announced in every conversation. The Runs of one Case and Condition therefore send the same prefix and can share the prompt cache. The config directory and the home are not part of the cached prefix.
+- Each Session also has a state directory, `+state/<name of the home>/` beside its home. A shell command that searches `~` therefore does not reach it. Core empties it with the home before each Run. It removes both after the Run. A Harness that keeps state outside the home keeps it there.
+- Each Run has its own databases. Tool modules and Graders are shared. They therefore keep no module-level state.
+- The Votes of the Judges of one Attempt share one home and one state directory at `<harness>/judges/<first 16 characters of the key>-<attempt>/`. Their working directory is `run/` in the home. Core removes both when the judging of the Attempt ends.
+
+## Cache
+
+Ascendo resumes by default. A Recording is stored in `.ascendo/store/<harness>/turns/<chain-key>/<generation>/`. A finished Attempt is stored in `.ascendo/store/<harness>/sessions/<chain-key>/<generation>/<attempt>/`. A later Invocation reuses either when its Chain Key matches and the Observations of its Generation still hold.
+
+### Keys
+
+The Chain Key covers what changes the Session:
+
+- the Condition
+- in the Plugin Condition, the surface digest and the scope digest of each Plugin of the Plugin Set (see [Plugins](./src/run/plugin/ARCHITECTURE.md#digests))
+- the Harness ID and the settings of the Harness
+- the Server Set and the contents of each Fake Server in it. An edit of a server outside the Server Set reuses the Chain. A Turn and a Case that continues it count the Server Set of the root Turn.
+- the Case ID
+- the prompt
+- the overrides of the Harness
+- the start: `+world.ts` and `+workspace/` of the Case, or the Recording of the Turn that the Case continues
+
+The Chain Key leaves out the Units of the Plugins. The Generations of the Chain check them by the Observations of their Sessions. The scope digest covers the shape of the Plugin Scope: how it splits the Plugin into Units, which parts run code, and its Roots. An adapter that classifies the same files differently thus starts new Chains. No Observation of the old shape is reused.
+
+The Session Key is the digest of the Chain Key and the Generation. The home of a Session, the grade key, and the judgement key cover it. A reused Generation thus reuses its grades and Votes.
+
+- The grade key of a `.ts` Grader with `cache` covers the Session Key, the Grader ID, the Grader, its imports, the files of `+graders/` that are no Grader, and the Tool names of every Fake Server. The transcript lists the Tools of a server outside the Server Set too. Every other `.ts` Grader runs again on the stored Session. It has no key.
+- The judgement key of each Judge covers the Session Key, the Judge ID, the system prompt of Judges, its rubric, the judge Harness and its settings, the overrides that the Judge gives it, and its Votes. Editing one rubric or the judge settings votes only the Judges that it changes again. The judgement stores each verdict and its rationale, not a score. Changing `weight`, `required`, or the rule that tallies the Votes runs no Judge again. Each of them applies to the stored verdicts. The same holds for a stored score.
+- `role` and `triggers` are no part of any key. They change only the reading of the report.
+- The globs are no part of any key. A subset reuses the Runs of the whole Suite. The whole Suite reuses the Runs of a subset.
+- The keys hash relative paths and contents. They contain no absolute path and no time. Text files hash with LF line endings. Clones on different machines and operating systems therefore compute the same keys and Case definitions. A Pin thus compares in every clone.
+- The digests of each Fake Server, `+world.ts`, and `+graders/` also cover the files that their modules import from elsewhere. An import counts directly or through other modules. Examples are a shared `_shared/dates.ts` and project code outside the Suite. Discovery records these imports while it loads the Suite. The digests do not cover Ascendo, files below `node_modules`, or a file that a module reads without an import. A change there needs `--force`.
+- Before any Session, core copies each `+workspace/` that a selected Case starts from to `+workspaces/<index>/` of the temporary directory. It copies each one once per Invocation. The key covers the files of that copy. An edit during an Invocation thus changes neither a Session nor a key. A link is copied as what it points at. No Session thus reaches a file that its key does not cover. The copy keeps the permissions. A Session can thus write to its own copy of it.
+
+No key covers the version of a Harness or of Ascendo. For the Claude Harness, that is the Agent SDK version, which pins Claude Code. An upgrade thus reuses the Store:
+
+- Each stored Session and each Recording holds the version that ran it and those of the Turns that it continues. Each judgement holds the version that cast its Votes.
+- A Run is stale when one of these versions is not the current one. An older or a newer version both count.
+- A Plugin edit after an upgrade reruns only the Plugin Condition. The Verdict then compares it with a stale Baseline Condition.
+- Staleness stops no Run and changes no exit code. The reports and the reporters warn about it until every stale Run ran again, such as with `--force`.
+
+### Generations
+
+Each stored Attempt records its Observation at the time of the Run: the Plugins that it observed Whole and the digest of each Unit that it observed. A Plugin that it observed Whole counts as one Unit with its full digest. The Attempt also records each Pessimization.
+
+A Generation is a number below its Chain: `1`, `2`, and so on. Its number says nothing about the state of the Plugins. The directory of a Chain lists its Generations. The Store therefore needs no index.
+
+`--force` starts the Generation after the highest one. Before its first Session runs, it marks that Generation as forced in the directory of the Chain. The highest forced Generation is the **floor** of the Chain. A forced Generation counts even before it holds an Attempt.
+
+An Invocation chooses one Generation for each Chain. It memoizes the choice by Chain Key. Every Attempt of the Chain uses it, those of the Second Wave included:
+
+1. Read the record of every stored Attempt of every Generation at or above the floor once. Older Generations are no candidates. No later Run thus undoes `--force`. Errored Attempts count too. An errored Attempt runs again. It still ran. It may have read a Unit before it failed. Leaving it out would hide that Runs reach the Unit.
+2. A Generation is **valid** when every Unit that any of its Attempts observed has the same digest now. An Attempt whose record is unreadable leaves its Generation invalid.
+3. In the Plugin Condition, a valid Generation also needs at least 3 completed Attempts: the First Wave. Errored Attempts do not count toward it.
+4. The valid Generation with the most completed Attempts wins. A tie goes to the lower number.
+5. Without a valid Generation, the Chain starts the Generation after the highest one. A new Generation starts empty. Sessions of two plugin states thus never mix.
+
+A joining Attempt of the Second Wave observes the current digests. They equal those of the Generation because the Generation is valid.
+
+The Baseline Condition loads no Plugin. Its Sessions observe nothing. Its Generations need no minimum. Its Chain thus keeps one Generation unless `--force` starts another or an unreadable Attempt record makes that Generation invalid.
+
+A Turn chooses the Generation of its Chain the same way, once for each Invocation (see [Conversations](#conversations)).
+
+### Whole-Case Invalidation
+
+When one Attempt of a Case observed a changed Unit, every Attempt of the Case runs again in a new Generation. Rerunning only the affected Attempts would bias the Case toward the old Plugin. Whether a Run reads a file is decided before it sees the file. A fresh rerun of an affected Attempt may therefore skip the file. The edited path then ends up under-represented.
+
+### The First Wave as a Minimum
+
+Reuse still depends on the samples that it reuses. Take a Case whose Runs reach a Unit with probability $p$. Take an edit of that Unit. With $N$ stored Attempts, none of them read the Unit with probability $(1 - p)^N$. The Case is then reused. Its samples hold no Run of the edited branch. Over chance, its pass rate is off by
+
+$$\text{bias} = (1 - p)^N \cdot p \cdot (q_{\text{skip}} - q_{\text{new}})$$
+
+Here $q_{\text{skip}}$ is the pass rate of the Runs that skip the Unit. $q_{\text{new}}$ is that of the Runs that read the edited Unit. The worst case over $p$ is $\frac{1}{N+1} \left(\frac{N}{N+1}\right)^N |q_{\text{skip}} - q_{\text{new}}|$:
+
+| N Attempts | 1    | 2    | 3     | 4    | 5    | 7    | 10   |
+| ---------- | ---- | ---- | ----- | ---- | ---- | ---- | ---- |
+| max bias   | 0.25 | 0.15 | 0.105 | 0.08 | 0.07 | 0.05 | 0.04 |
+
+A Generation of the Plugin Condition is therefore reused only with the 3 completed Attempts of the First Wave. Its worst case of 0.105 is just above $\delta = 0.1$ of the Pin. It assumes the least favourable $p$ and an edit that turns the branch from always passing to always failing. In that worst case, a true drop of about 0.2 can still read `SUSTAINED`.
+
+### Deliberate Invalidations
+
+Each rule below makes more of a Case stale than its reads prove. Each one errs on the side of a rerun. The first three change the Chain Key. They show in no warning. The `inputs` of the report hold the current surface digest and scope digest of each Plugin. `generations` gives `new` as the reuse of each Chain that such a change started. Each other rule makes a Plugin Whole. The reporters show it as a Pessimization of the Run with its reason.
+
+- A change of the Surface of a Plugin reruns every Case that loads it. The Surface reaches the context of every Session that loads the Plugin. No Observation can rule it out.
+- A change of the scope digest starts new Chains for every Case of the Harness that loads the Plugin. The old Observations name Units of the old split. A reuse by them could miss a change.
+- A Plugin that runs code in every Session, such as through hooks, makes every Plugin of the Plugin Set Surface in full. A process of the Plugin can read the files of every Plugin of the Session. Ascendo cannot see these reads.
+- A Session that observes a Unit that runs code, such as a skill with an inline shell command, observes every loaded Plugin Whole (`executes`). The code can read every Plugin.
+- A call or an output that names a file that is not inert observes every loaded Plugin Whole (`file`). The file can be a script or data that a script reads.
+- A marker that no path of a Plugin follows and a `..` after the start of a marker observe every loaded Plugin Whole (`unexplained`). Either can reach the Root of any Plugin.
+- A call that names a Plugin through its Root, a directory, a glob, or a variable observes that Plugin Whole (`unexplained`). Ascendo cannot tell which files it reads.
+- A Plugin whose loaded content the Harness cannot map to a Unit is Whole (`unexplained`). A name of a skill or an agent that no Plugin Scope explains observes every loaded Plugin Whole.
+- An opaque Session observes every loaded Plugin Whole (`opaque`). The Harness cannot account for each of its tool calls.
+
+### Writes
+
+- An Attempt, a grade, a judgement, and a Recording are written into a staging directory and moved into place. An interrupted write is thus never read.
+- Only finished Sessions and finished grades are stored. A Session is stored as soon as it ends. That is before grading. A stop during grading therefore keeps it. The next Invocation only grades it again.
+- An Attempt whose Session ended with an error result is never reused. The next Invocation runs it again. Its error can come from the Harness, the API, or the network. The new Session replaces the Attempt, its grades included. A Plugin Generation with fewer than 3 completed Attempts is not reused at all. Its Chain starts a new Generation (see [The First Wave as a Minimum](#the-first-wave-as-a-minimum)).
+- The stored Session of a Recording, the normalized transcript, the record, and the trace have the working directory, the home, the state directory, and the Plugin Roots replaced by the placeholders of Recordings. Files that the agent wrote into the Workspace, rows in the databases, and the rationales of grades and judgements keep their paths.
+- The call of a Pessimization is stored with the Attempt like its transcript. The Store scrubs each call of the locations of the Session before it writes the call as JSON. A path that the call escapes itself, such as one in a string of a script, is then still found.
+- Nothing that Ascendo stores of a Session holds the credential of the Harness. A Session can still find it. `{{ascendo:credential}}` therefore replaces its exact value. Core replaces it in what the Harness reports, in the arguments of each tool call, in the files of the Workspace, and in what a Judge reports. This happens before the Graders run. The Harness replaces it in the raw log. An encoded credential, such as Base64, does not match.
+- The raw SDK stream of each Recording, agent Session, and Vote goes to `.ascendo/local/logs/<harness>/`. Its path there is the path of its entry below `store/<harness>/`: `raw.jsonl` for a Recording or an Attempt and `<vote>.jsonl` for a Vote. Nothing reads the logs back. They record what happened for debugging.
+- An Invocation deletes no entry that it does not replace. An entry of an older Chain Key stays in the Store, where no read finds it until its inputs return, such as after a revert or a switch of branches. Every Generation of a Chain stays too. The lookup finds an old one at or above the floor again when its Observations hold, such as after a revert.
+
+## Stops
+
+A stop ends the Invocation early. The report is still written. It lists each Run as `completed`, `errored`, or `interrupted`. Its `stopped` field gives the reason. A Run is `interrupted` when the stop ended its Session or its grading.
+
+The Verdicts of a stopped report count only the Runs that finished. A stop can drop single Runs or whole Cases. A partial Verdict can therefore differ from the final one in either direction. It is not final. The next Invocation reuses the finished Runs from the Store and completes the others. A rerun thus adds the missing Runs and draws no new sample of the finished ones. In the Plugin Condition, this holds only for a Generation with at least 3 completed Attempts. A Chain with fewer starts a new Generation and runs the First Wave again (see [The First Wave as a Minimum](#the-first-wave-as-a-minimum)).
+
+- `interrupt`: Ctrl+C.
+- `rate_limit`: a Session of a Harness reported that a rate limit rejected it. The stop ends only the Sessions of that Harness. No Session of it waits any longer. Its running Sessions end. The other Harnesses run on. The report gives the limit and its reset time. The next `asc run` repeats only what the stop cut off: the Sessions that had not finished and the grades of the Sessions that had. A Plugin Generation with fewer than 3 completed Attempts runs again as a whole.
+- `error`: a failure in user code or in Ascendo. Every other Session of every Harness ends. The report carries the error.
+
+## Results
+
+Below each lifecycle of `.ascendo/`, each Harness has a directory of its own named by its ID. The HTML pages of every Harness sit below `html/harnesses/` beside the assets that they share:
+
+```mermaid
+flowchart TB
+    root[".ascendo"]
+    ignore[".gitignore: ignores everything but the pins"]
+    pins["pins/{harness}.json: the Pin that asc pin writes and a team commits"]
+    store["store/{harness}: the Store"]
+    plans["plans/{plan-key}.json: the planned Runs of a Role"]
+    turns["turns/{chain-key}/{generation}: the Recording of a Turn"]
+    sessions["sessions/{chain-key}/{generation}/{attempt}: an Attempt"]
+    grades["grades/{grade-key}: a stored score"]
+    judgements["judges/{judgement-key}: the Votes of a Judge"]
+    local["local: output that is cheap to rebuild"]
+    types["types: the generated types"]
+    reports["reports/{harness}/{startedAt}-{mode}-{id}.json"]
+    pages["html/harnesses/{harness}/{startedAt}-{mode}-{id}.html"]
+    assets["html/assets: the shared script and stylesheet"]
+    logs["logs/{harness}: the raw SDK streams"]
+    root --> ignore
+    root --> pins
+    root --> store
+    root --> local
+    store --> plans
+    store --> turns
+    store --> sessions
+    sessions --> grades
+    sessions --> judgements
+    local --> types
+    local --> reports
+    local --> pages
+    local --> assets
+    local --> logs
+```
+
+`.ascendo/.gitignore` ignores everything in `.ascendo/` but itself and `pins/`.
+
+### Report
+
+The suite report of each Harness is a versioned JSON document that core exports as a type. The consumer renders it.
+
+- The report ID is 32 lowercase hexadecimal characters from 16 random bytes. It is random in every position. Any prefix of it is thus as unique as its length allows.
+- `startedAt` is the start of the Invocation.
+- The report holds the Mode and the globs that selected its Cases. The globs are empty for the whole Suite.
+- It holds every Run with every Grader score, rationale, and Vote. It holds the Triggers that fired.
+- `generations` of each Case gives the Generation that each Condition used and `reuse`: the reason that the Invocation reused its stored Attempts or ran them again. A rerun names the changed Units of the closest stored Generation as `<plugin>:<path>`. It names `<plugin>:*` for a Plugin that a Session observed Whole.
+- `pessimized` of each finished Run gives each Plugin that its Session or a Recording that it continues observed Whole, the reason, and the redacted call when a call caused it. A warning of a Recording names the Turn as `<conversation>/<turn>`. Its call is not in the transcript of the Run.
+- `reused` of each finished Run and of each Grader score says whether the Session, the score, or the Votes came from the Store.
+- `versions` of each finished Run gives the Harness versions that ran its Session and those that cast its Votes. `stale` says whether one of them is not the current one.
+- The Session details of the agent and of each Vote give the model, the outcome, the turns, the duration, the errors, the cost, and the input, output, cache-read, and cache-creation tokens of each model. They hold only what every Harness reports. The cost appears only when the Harness prices the Session.
+- The report holds the settings of each model.
+- `versions` of the report gives the current versions of the run Harness and of the judge Harness. `stale` gives each Condition with a stale Run: the stale Runs, the finished Runs, and the versions of the stale Runs that are not current.
+- Each Case has its Role, its flags, its Trigger counts, its Baseline aggregates, and its difference.
+- The aggregates cover each Grader, each Case, and each Role (see [Scoring](./src/run/score/ARCHITECTURE.md)). Targets must gain and Canaries must hold. No aggregate therefore mixes the two Roles. Every counted Case counts equally in the aggregates of its Role.
+- `verdicts` gives each Role that has a Case its test, its margin, its counted and left-out Cases, the mean score of each side over the counted Cases, the estimate, the interval, the Verdict, `detectable`, and `waves`: the planned Runs per Case and the reason that the Waves of the Role stopped. A Role whose Harness stopped before the decision of its Role has no `waves`.
+- `confidence` is the confidence of each interval. `power` is the power at which each `detectable` is computed. `sizing` is the rule of the Waves: the First Wave, `maxRuns`, and the target. `maxRuns` is the First Wave in `lite`.
+- `inputs` holds the Harness versions that ran the completed Sessions of each Condition and those that cast their Votes, the digests of each Plugin of the Plugin Source, the run settings, and the definition, the Plugin Set, and the shared files of each Case. A Pin of the report holds them.
+- With a Pin, `pin` gives the ID and `startedAt` of the pinned report, the inputs that changed, the `changed` Cases, and the Verdicts of each Condition against the Pin.
+- `cost` is what this Invocation spent on agent Sessions, Votes, and Recordings. Each of the three kinds gives its input, output, cache-read, and cache-creation tokens.
+  - The Votes count toward the report of the Harness whose Runs they grade. They run on the judge Harness. The agent Sessions and the Recordings run on the run Harness.
+  - A Harness without a price for a model reports tokens and no dollars. Each kind therefore gives `costUsd` only when every Session of that kind reported a cost. A partial sum would understate it.
+  - Every Session that ends with a result adds its own tokens and cost when it reports the result. This also holds for a Session whose Run a stop ends later, whose Vote fails, or whose Harness fails after the Session ends.
+  - A Session that continues a Recording counts only what it spent itself. The Recording is thus not counted twice. The Session details give the same own cost and tokens.
+
+Each Invocation adds a report. Only the clean operation deletes one. It deletes the reports and the raw logs below `.ascendo/local/`. It keeps the Store and the Pins: they are paid evidence and the deliberate reference. `asc pin` reads the reports. After a clean, it therefore needs another `full` Invocation, which reuses the Store. Only the sync operation owns the generated types. The clean operation therefore keeps them.
+
+## Generated Types
+
+TypeScript cannot read the file system. The sync operation writes the declaration of the Fake Servers to `.ascendo/local/types/`. It augments the registry of servers of core with the schema module and the Tool modules of each Fake Server. The World, the Grader context, and the presets get their types from it.
+
+- The generator does not use the TypeScript API. It lists the server directories and their files. It writes `typeof import(...)` references.
+- The generator uses the subpath imports of `package.json` for the specifiers when an entry covers the file. Otherwise it uses relative paths. The output is inside the project root. TypeScript therefore resolves its subpath imports against the project `package.json`.
+- The project `tsconfig.json` must include `.ascendo/local/types/**/*.d.ts`.
+- The types are not committed. `asc sync` rebuilds them in milliseconds. A project runs `asc sync` in the `prepare` script of its `package.json`. An install and CI thus generate them.
+- The sync operation fails when the Suite is not a directory.
+- It also writes `.ascendo/.gitignore`. The file is part of the generated output. Ascendo rewrites it on every sync. The author therefore does not edit it. Only the sync operation generates the types and `.ascendo/.gitignore`. Other commands do not.
+
+## Errors
+
+An error that a suite author can fix extends the base error of core. Any other error is a bug in Ascendo. Its message states what went wrong. Its `cause` holds the details. A failure in user code is wrapped with its context:
+
+- A Grader names the Case, the Condition, the Attempt, and the Grader.
+- A Tool handler names the server, the Tool, and the call.
+- A Judge names the Judge and the Vote.
+
+- A Tool handler that throws ends the Session. The error stops the Invocation instead of the agent seeing a Tool error.
+- A Recording whose Session ended with an error stops the Invocation. Such a Turn cannot be the start of later Turns or Cases.
+- A Plugin Scope that rejects a Plugin rejects it for its Harness only. The error names the Harness and the Plugin. Its cause is the rejection. A Suite without that Harness never sees the rejection.
+- A broken Pin stops the Invocation before any Session. It therefore costs nothing.
+
+The formatted chain gives the message of each error that the author can fix, a schema error as its readable issues, an operating system error as its message, and any other error with its stack. Such an error comes from user code or from a bug.

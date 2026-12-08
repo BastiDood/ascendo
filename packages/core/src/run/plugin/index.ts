@@ -85,6 +85,7 @@ export class PluginManifestError extends AscendoError {
 	}
 }
 
+/** A manifest or a marketplace that does not parse or match its format. Also a manifest that names the plugin otherwise than another manifest or its marketplace entry. */
 export class InvalidPluginFileError extends AscendoError {
 	override readonly name = 'InvalidPluginFileError';
 	readonly file: string;
