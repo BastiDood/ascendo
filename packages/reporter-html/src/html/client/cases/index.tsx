@@ -26,6 +26,7 @@ import {
 	FlagIcon,
 	GENERATION,
 	GenerationIcon,
+	PESSIMIZED,
 	RunCell,
 	STALE,
 	TriggerBadge,
@@ -528,6 +529,11 @@ function CaseKey({ confidence }: { confidence: number }) {
 				</KeyMark>
 				<KeyMark mark={<span class={cn(STALE.icon, 'text-caution')} />}>
 					{STALE.label}
+				</KeyMark>
+				<KeyMark mark={<span class={cn(PESSIMIZED, 'text-caution')} />}>
+					The session or a recorded turn that it continues observed a plugin whole. Any
+					edit of that plugin invalidates the case. A hover names each reason. It also
+					names the recorded turn and the call when they apply.
 				</KeyMark>
 			</dd>
 		</dl>

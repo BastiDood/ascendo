@@ -14,13 +14,13 @@ import {
 	generationsAmong,
 	numbersAmong,
 	ObservedDigests,
+	StoredPessimization,
 	type Generation,
 	type StoredAttempt,
 	type StoredGeneration,
 } from './generation.ts';
 import { Score, Verdict, type Judged } from './grade/index.ts';
 import { readRecordingMeta, scrub, type Locations } from './history/index.ts';
-import type { Pessimization, PessimizationReason } from './observe/index.ts';
 import { SessionDescription, statusOf } from './session.ts';
 import { readDatabase, workspaceOf, writeWorldState, type WorldState } from './snapshot.ts';
 
@@ -45,18 +45,6 @@ const StoredSkillRun = z.strictObject({
 	plugin: z.string().exactOptional(),
 	name: z.string(),
 }) satisfies z.ZodType<SkillRun>;
-
-const StoredPessimization = z.strictObject({
-	plugin: z.string(),
-	reason: z.enum([
-		'unexplained',
-		'file',
-		'executes',
-		'opaque',
-	]) satisfies z.ZodType<PessimizationReason>,
-	/** The call or the line of output, which the store scrubs of the locations of the session. */
-	call: z.string().exactOptional(),
-}) satisfies z.ZodType<Pessimization>;
 
 /** What every reuse reads, so that a cached rerun parses no tool call. */
 const StoredSession = z.strictObject({
@@ -328,17 +316,20 @@ export interface FinishedSession extends WorldState {
 	readonly locations: Locations;
 }
 
+/** The stored session as a later invocation reads it back. A fresh run then reports the same data as its reuse. */
 export async function writeSession(
 	staging: string,
 	{ messages, stored, trace, locations, ...state }: FinishedSession,
 ) {
 	const transcript = messages.map(message => `${JSON.stringify(message)}\n`).join('');
+	const session = scrub(jsonOf(stored), locations);
 	await Promise.all([
 		writeFile(join(staging, TRANSCRIPT), scrub(transcript, locations)),
-		writeFile(join(staging, SESSION), scrub(jsonOf(stored), locations)),
+		writeFile(join(staging, SESSION), session),
 		writeFile(join(staging, TRACE), scrub(jsonOf(trace), locations)),
 		writeWorldState(staging, state),
 	]);
+	return StoredSession.parse(JSON.parse(session));
 }
 
 function jsonOf(value: StoredSession | StoredTrace) {

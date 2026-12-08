@@ -12,6 +12,7 @@ import type { ObservedDigests, Reuse } from './generation.ts';
 import type { GradedRun, JudgeSession } from './grade/index.ts';
 import type { CostTotals } from './ledger.ts';
 import type { Mode } from './mode.ts';
+import type { Pessimization, PessimizationReason } from './observe/index.ts';
 import {
 	casesOf,
 	comparePin,
@@ -72,12 +73,41 @@ export interface FinishedRun extends GradedRun, ScoredRun {
 	readonly session: SessionDescription;
 	/** What the session observed of its plugins, which a pin holds. */
 	readonly observed: ObservedDigests;
+	/** Each plugin that the session or a recorded turn that it continues observed whole. */
+	readonly pessimized: readonly RunPessimization[];
 	readonly judgeSessions: readonly JudgeSession[];
 	/** The stored attempt, relative to the project root. */
 	readonly directory: string;
 }
 
 export type RunRecord = InterruptedRun | FinishedRun;
+
+export interface RunPessimization extends Pessimization {
+	/** The recorded turn whose session observed the plugin whole, as `<conversation>/<turn>`. Absent for the session of the run. */
+	readonly turn?: string;
+}
+
+/** The pessimizations of a recorded turn, named by the turn. */
+export interface TurnPessimizations {
+	readonly turn: string;
+	readonly pessimized: readonly Pessimization[];
+}
+
+/**
+ * The pessimizations of a run. The turns come nearest first, as the walk up the parents of a turn finds
+ * them. The run lists them in the order of the conversation. Its own session comes last.
+ */
+export function pessimizationsOf(
+	own: readonly Pessimization[],
+	turns: readonly TurnPessimizations[],
+) {
+	const all: RunPessimization[] = [];
+	for (const { turn, pessimized } of turns.toReversed()) {
+		for (const pessimization of pessimized) all.push({ ...pessimization, turn });
+	}
+	all.push(...own);
+	return all;
+}
 
 /** How many runs the waves of a role planned, and why they stopped. */
 export interface WaveStop {
@@ -281,6 +311,26 @@ function byConditionAndAttempt(
 ) {
 	const byCondition = CONDITIONS.indexOf(first) - CONDITIONS.indexOf(second);
 	return byCondition === 0 ? firstAttempt - secondAttempt : byCondition;
+}
+
+/** Why a run observed a plugin whole. Every reporter shows this text. Each reporter adds the call itself. */
+export function pessimizationText({ plugin, reason, call }: Pessimization) {
+	return `${pessimizationCause(plugin, reason, typeof call !== 'undefined')} Any edit of ${plugin} now invalidates this case.`;
+}
+
+function pessimizationCause(plugin: string, reason: PessimizationReason, called: boolean) {
+	switch (reason) {
+		case 'unexplained':
+			return called
+				? `The harness cannot tell which files of ${plugin} a tool call or its output names.`
+				: `The harness cannot tell whether the session loaded a unit of ${plugin}.`;
+		case 'file':
+			return `A tool call or its output names a plugin file that is not Markdown. Such a file can run code that reads ${plugin}.`;
+		case 'executes':
+			return `The session observed a unit that runs code. That code can read ${plugin}.`;
+		case 'opaque':
+			return 'The harness could not account for every tool call of the session.';
+	}
 }
 
 /** The ID keeps two invocations that start in the same second apart, and the mode lets `asc pin` skip `lite` reports unread. */

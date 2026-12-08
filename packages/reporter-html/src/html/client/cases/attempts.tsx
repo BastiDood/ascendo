@@ -14,7 +14,14 @@ import {
 } from '#html/client/ui/format.ts';
 import { Popover } from '#html/client/ui/popover.tsx';
 
-import { CachedIcon, GenerationIcon, Outcome, StaleIcon, TriggerBadge } from './marks.tsx';
+import {
+	CachedIcon,
+	GenerationIcon,
+	Outcome,
+	PessimizedIcon,
+	StaleIcon,
+	TriggerBadge,
+} from './marks.tsx';
 import type { CaseRow } from './runs.ts';
 
 type GraderOutcome = FinishedRun['graders'][number];
@@ -117,6 +124,7 @@ function AttemptRow({ id, run, graders, expected, lead }: AttemptRowProps) {
 						<>
 							<CachedIcon kind="session" reused={run.reused} />
 							<StaleIcon run={run} />
+							<PessimizedIcon run={run} />
 						</>
 					)}
 				</span>

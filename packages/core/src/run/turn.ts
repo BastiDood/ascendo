@@ -4,9 +4,12 @@ import type { Condition } from './condition.ts';
 import { turnKey, type Turn } from './discover/index.ts';
 import { chooseGeneration, digestObserved, type Generation } from './generation.ts';
 import {
+	locationsOf,
 	openRecording,
 	replaceRecording,
+	scrub,
 	writeRecording,
+	type Locations,
 	type RecordedTurn,
 } from './history/index.ts';
 import type { SessionPaths } from './homes.ts';
@@ -20,7 +23,7 @@ import {
 	type Launched,
 	type Start,
 } from './launch.ts';
-import { observeSession } from './observe/index.ts';
+import { observeSession, type Pessimization } from './observe/index.ts';
 import type { TurnJob } from './plan/index.ts';
 import { statusOf } from './session.ts';
 
@@ -109,7 +112,7 @@ async function record(
 			plugins: job.turn.plugins,
 		});
 
-		const turn = recordedTurn(job, launched, invocation.digests);
+		const turn = recordedTurn(job, launched, invocation);
 		await writeRecording(staging, turn);
 		return turn.meta;
 	});
@@ -118,6 +121,7 @@ async function record(
 function recordedTurn(
 	job: TurnJob<Turn>,
 	{
+		home,
 		cwd,
 		worlds,
 		versions,
@@ -127,7 +131,7 @@ function recordedTurn(
 			session: { errors },
 		},
 	}: Launched,
-	digests: ReadonlyMap<string, string>,
+	{ digests, sandbox }: Pick<Invocation, 'digests' | 'sandbox'>,
 ) {
 	if (typeof totals === 'undefined') {
 		throw new TurnRecordingError(job, ['the session ended with no result']);
@@ -139,15 +143,35 @@ function recordedTurn(
 		throw new TurnRecordingError(job, ['the session never started']);
 	}
 
+	const seen = observeSession(plugins, observed);
+
 	return {
 		meta: {
 			versions,
 			recordedAt: Temporal.Now.instant().toString({ smallestUnit: 'second' }),
 			carried: totals,
-			observed: digestObserved(observeSession(plugins, observed), digests),
+			observed: digestObserved(seen, digests),
+			pessimized: scrubbedCalls(
+				seen.pessimized,
+				locationsOf({ cwd, home }, plugins, sandbox.sessions.spell),
+			),
 		},
 		recording,
 		workspace: cwd,
 		worlds,
 	} satisfies RecordedTurn;
+}
+
+/** The calls name the paths of the recording session. The store keeps placeholders in their place. */
+function scrubbedCalls(pessimized: readonly Pessimization[], locations: Locations) {
+	const scrubbed: Pessimization[] = [];
+	for (const pessimization of pessimized) {
+		const { call } = pessimization;
+		scrubbed.push(
+			typeof call === 'undefined'
+				? pessimization
+				: { ...pessimization, call: scrub(call, locations) },
+		);
+	}
+	return scrubbed;
 }

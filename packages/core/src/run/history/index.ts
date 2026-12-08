@@ -6,7 +6,8 @@ import { z } from 'zod';
 
 import { digestPaths } from '#run/digest/index.ts';
 import { readJson, replaceDirectory, writeJson } from '#run/files.ts';
-import { ObservedDigests } from '#run/generation.ts';
+import { ObservedDigests, StoredPessimization } from '#run/generation.ts';
+import type { Pessimization } from '#run/observe/index.ts';
 import { Totals } from '#run/session.ts';
 import {
 	hasDatabases,
@@ -27,6 +28,8 @@ const Meta = z.strictObject({
 	carried: Totals,
 	/** What the recording session observed of its plugins, which the lookup of its generation checks. */
 	observed: ObservedDigests,
+	/** Each plugin that the recording session observed whole. Each entry gives the reason. It also gives the call when a call caused it. */
+	pessimized: z.array(StoredPessimization).readonly(),
 });
 type RecordingMeta = z.infer<typeof Meta>;
 
@@ -42,6 +45,8 @@ export interface Recording {
 	readonly carried: Totals;
 	/** What the recording session observed of its plugins, which every session that resumes it also depends on. */
 	readonly observed: ObservedDigests;
+	/** Each plugin that the recording session observed whole. Every session that resumes it warns about them. */
+	readonly pessimized: readonly Pessimization[];
 	/** Git keeps no empty directory, so a clone has no `workspace/` for a turn that left no files. */
 	readonly workspace?: string;
 }
@@ -133,13 +138,23 @@ function locate(path: string, spell: Spell) {
 	return { path, aliases: spell(path) } satisfies Location;
 }
 
-async function recordingAt(directory: string, { versions, carried, observed }: RecordingMeta) {
+async function recordingAt(
+	directory: string,
+	{ versions, carried, observed, pessimized }: RecordingMeta,
+) {
 	const [workspace, digest] = await Promise.all([
 		hasWorkspace(directory),
 		digestPaths(directory, [SESSION, ...WORLD_STATE]),
 	]);
 
-	const recording: Writable<Recording> = { directory, digest, versions, carried, observed };
+	const recording: Writable<Recording> = {
+		directory,
+		digest,
+		versions,
+		carried,
+		observed,
+		pessimized,
+	};
 	if (workspace) recording.workspace = workspaceOf(directory);
 	return recording;
 }

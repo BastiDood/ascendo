@@ -9,7 +9,7 @@ import { namedTriggers, skillsOf, triggersOf } from './agent/invoked.ts';
 import type { Condition } from './condition.ts';
 import { restoreDatabase } from './database.ts';
 import { digestValue } from './digest/index.ts';
-import type { Judge, Case, NamedGrader, Turn } from './discover/index.ts';
+import { turnKey, type Judge, type Case, type NamedGrader, type Turn } from './discover/index.ts';
 import { readJson, readUnless, replaceDirectory, writeJson } from './files.ts';
 import {
 	chooseGeneration,
@@ -28,7 +28,7 @@ import {
 	SYSTEM_PROMPT,
 	type GradedRun,
 } from './grade/index.ts';
-import { locationsOf, type Recording, type Spell } from './history/index.ts';
+import { locationsOf, type Spell } from './history/index.ts';
 import { nameOf, sessionPathsOf, type SessionPaths } from './homes.ts';
 import type { Invocation } from './invocation.ts';
 import {
@@ -40,10 +40,10 @@ import {
 	type Launched,
 	type Start,
 } from './launch.ts';
-import { observeSession } from './observe/index.ts';
+import { observeSession, type Pessimization } from './observe/index.ts';
 import { unionOf } from './pin/index.ts';
 import type { AttemptJob, Chain, TurnJob } from './plan/index.ts';
-import type { FinishedRun } from './report.ts';
+import { pessimizationsOf, type FinishedRun } from './report.ts';
 import { FIRST_WAVE, scoreRun } from './score/index.ts';
 import { statusOf } from './session.ts';
 import { settleAll, settledValue } from './settle.ts';
@@ -74,6 +74,7 @@ export async function runAttempt(invocation: Invocation, job: AttemptJob<Case>) 
 		triggers,
 		changes,
 		observed,
+		pessimized,
 	} = cachedSession ??
 	(await invocation.homes.run(
 		key,
@@ -98,6 +99,10 @@ export async function runAttempt(invocation: Invocation, job: AttemptJob<Case>) 
 	const { score, passed } = scoreRun(graders);
 	const status = statusOf(session.errors);
 	const versions = { run: ran, judge: judgeVersions } satisfies RunVersions;
+	const { observed: seen, pessimized: warned } = await seenWithTurns(invocation, job.turn, {
+		observed,
+		pessimized,
+	});
 
 	return {
 		case: evalCase.id,
@@ -113,28 +118,44 @@ export async function runAttempt(invocation: Invocation, job: AttemptJob<Case>) 
 		graders,
 		changes,
 		session,
-		observed: await observedWithTurns(invocation, job.turn, observed),
+		observed: seen,
+		pessimized: warned,
 		judgeSessions,
 		directory: toPosix(relative(invocation.root, store.attemptDirectory(generation, attempt))),
 	} satisfies FinishedRun;
 }
 
+/** What a session observed of its plugins. */
+interface Seen {
+	readonly observed: ObservedDigests;
+	readonly pessimized: readonly Pessimization[];
+}
+
 /**
  * What the session observed, together with what the recordings of the turns that it continues
  * observed. These turns put their reads into the context of the session, so that a pin depends on
- * them too.
+ * them too. Each warning of a turn names the turn. Its call is not in the transcript of the run.
  */
-async function observedWithTurns(
+async function seenWithTurns(
 	{ recordings }: Invocation,
 	turn: TurnJob<Turn> | undefined,
-	observed: ObservedDigests,
+	{ observed, pessimized }: Seen,
 ) {
-	const pending: Promise<Recording>[] = [];
-	for (let job = turn; typeof job !== 'undefined'; job = job.parent) {
-		pending.push(recordings.get(job));
-	}
-	const recorded = await Promise.all(pending);
-	return unionOf([observed, ...recorded.map(({ observed: own }) => own)]);
+	const jobs: TurnJob<Turn>[] = [];
+	for (let job = turn; typeof job !== 'undefined'; job = job.parent) jobs.push(job);
+	const recorded = await Promise.all(
+		jobs.map(async job => ({ turn: turnKey(job.turn), recording: await recordings.get(job) })),
+	);
+	return {
+		observed: unionOf([observed, ...recorded.map(({ recording }) => recording.observed)]),
+		pessimized: pessimizationsOf(
+			pessimized,
+			recorded.map(({ turn: key, recording }) => ({
+				turn: key,
+				pessimized: recording.pessimized,
+			})),
+		),
+	};
 }
 
 /** The start that the sessions of a chain share, their generation, and its session key. */
@@ -272,7 +293,7 @@ async function storeSession(
 		observed: digestObserved(observed, digests),
 		pessimized: observed.pessimized,
 	} satisfies StoredSession;
-	await writeSession(staging, {
+	return await writeSession(staging, {
 		messages: outcome.messages,
 		workspace: cwd,
 		worlds,
@@ -285,8 +306,6 @@ async function storeSession(
 			servers: worlds.map(({ id }) => id),
 		},
 	});
-
-	return stored;
 }
 
 /**

@@ -4,6 +4,7 @@ import {
 	roleLabel,
 	shortReportId,
 	partLabel,
+	pessimizationText,
 	staleText,
 	type CaseSummary,
 	type ComparedCaseSummary,
@@ -90,7 +91,7 @@ function scoredVerdict({ passed, score }: Pick<FinishedRun, 'passed' | 'score'>,
 
 /**
  * The stale runs, then the globs of a subset, then a section for each role, then the runs to check,
- * then the generations, then the comparison with the pin, then the usage.
+ * then the generations, then the pessimized runs, then the comparison with the pin, then the usage.
  */
 export function reportLines(report: Report, paint: Paint) {
 	const sections: string[][] = [];
@@ -113,6 +114,9 @@ export function reportLines(report: Report, paint: Paint) {
 
 	const generations = generationLines(report, paint);
 	if (generations.length > 0) sections.push(generations);
+
+	const pessimized = pessimizedLines(report, paint);
+	if (pessimized.length > 0) sections.push(pessimized);
 
 	if (typeof report.pin !== 'undefined') {
 		sections.push(pinLines(report.pin, report.confidence, paint));
@@ -402,6 +406,41 @@ function reuseCell(reuse: Reuse | undefined) {
 				format: 'yellow',
 			} satisfies Cell;
 	}
+}
+
+/**
+ * Each run that observed a plugin whole. A warning line for each pessimization follows the run. The recorded
+ * turn of a warning follows it. The call of a warning follows on its own lines. A call can be long.
+ */
+function pessimizedLines({ runs }: Report, paint: Paint) {
+	const entries = runs.flatMap(run =>
+		run.status === 'interrupted' || run.pessimized.length === 0
+			? []
+			: [{ label: `${run.case} ${run.condition} #${run.attempt}`, run }],
+	);
+	if (entries.length === 0) return [];
+
+	const width = max(entries, ({ label }) => label.length) ?? 0;
+	const indent = ' '.repeat(INDENT.length + width + GAP.length);
+	const lines = [paint('bold', 'Pessimized Runs')];
+	for (const { label, run } of entries) {
+		const details: string[] = [];
+		for (const pessimization of run.pessimized) {
+			details.push(paint('yellow', pessimizationText(pessimization)));
+			const { turn, call } = pessimization;
+			if (typeof turn !== 'undefined') details.push(paint('dim', `recorded turn: ${turn}`));
+			if (typeof call === 'undefined') continue;
+			for (const line of `call: ${call.trimEnd()}`.split('\n')) {
+				details.push(paint('dim', line.trimEnd()));
+			}
+		}
+		const [first = '', ...rest] = details;
+		lines.push(
+			`${INDENT}${label.padEnd(width)}${GAP}${first}`,
+			...rest.map(detail => `${indent}${detail}`),
+		);
+	}
+	return lines;
 }
 
 /** Consecutive attempts collapse into a range, so that `#1-3` stands for three runs with one outcome. */

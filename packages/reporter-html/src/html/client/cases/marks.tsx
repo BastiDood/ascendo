@@ -1,4 +1,10 @@
-import type { CaseGeneration, Flag, FinishedRun, RunRecord } from '@ascendo/core';
+import {
+	pessimizationText,
+	type CaseGeneration,
+	type Flag,
+	type FinishedRun,
+	type RunRecord,
+} from '@ascendo/core';
 import type { JSX } from '@solidjs/web';
 import { cn } from 'cn';
 
@@ -162,6 +168,30 @@ function generationText(condition: RunRecord['condition'], { number, reuse }: Ca
 		case 'unreadable':
 			return `${ran} The store cannot read the observations of its stored attempts.`;
 	}
+}
+
+/** The session or a recorded turn that it continues observed a plugin whole. The case lost its fine-grained reuse. */
+export const PESSIMIZED = 'icon-[lucide--unlink]';
+
+/**
+ * Each plugin that the session or a recorded turn observed whole. Its label gives the reason of each.
+ * It also gives the recorded turn and the call when they apply.
+ */
+export function PessimizedIcon({ run: { pessimized } }: { run: FinishedRun }) {
+	if (pessimized.length === 0) return null;
+
+	const label = pessimized.map(pessimization => {
+		const { turn, call } = pessimization;
+		const lines = [pessimizationText(pessimization)];
+		if (typeof turn !== 'undefined') lines.push(`Recorded turn: ${turn}.`);
+		if (typeof call !== 'undefined') lines.push(`Call: ${call.trimEnd()}`);
+		return lines.join(' ');
+	});
+	return (
+		<span class="flex text-caution">
+			<Icon class={PESSIMIZED} label={label.join('\n\n')} />
+		</span>
+	);
 }
 
 /** The outcome of an attempt: its score, or an icon when it has none. */

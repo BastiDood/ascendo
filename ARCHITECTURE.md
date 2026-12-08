@@ -525,7 +525,7 @@ A turn is recorded once for each generation of its chain and resumed by every ca
     - On Linux and macOS every form is the native path.
   - `codex()` writes the native path, its forward-slash form in PowerShell commands, and a `file:` URL.
     - A session that continues a turn writes the rollout under a new thread ID. It then resumes that thread. The recording thus stays the same for every session that continues it.
-- `meta.json`: `versions` (the harness versions that recorded the turn and the turns that it continues), the recording time (`recordedAt`), and `carried`: the cost and the tokens that the recording session reported. A session that resumes or forks a transcript reports its totals again. Each session that continues the turn therefore subtracts `carried` and counts only its own spend. It also holds what the recording session observed of its plugins, as an attempt does (see [Cache](#cache)).
+- `meta.json`: `versions` (the harness versions that recorded the turn and the turns that it continues), the recording time (`recordedAt`), and `carried`: the cost and the tokens that the recording session reported. A session that resumes or forks a transcript reports its totals again. Each session that continues the turn therefore subtracts `carried` and counts only its own spend. It also holds what the recording session observed of its plugins and its pessimizations, as an attempt does (see [Cache](#cache)). The store scrubs the call of each pessimization of the locations of the session.
 - `workspace/`: the files after the turn.
 - `databases/<server>.db`: each serialized database after the turn.
 
@@ -1185,6 +1185,7 @@ A new file goes to `store/` only when rebuilding it costs money. Every other fil
   - every run with every grader score, rationale, and judge vote
   - the triggers that fired
   - `generations` of each case: the generation that each condition used and `reuse`, the reason that the invocation reused its stored attempts or ran them again. A rerun names the changed units of the closest stored generation as `<plugin>:<path>`. It names `<plugin>:*` for a plugin that a session observed whole.
+  - `pessimized` of each finished run: each plugin that its session or a recorded turn that it continues observed whole, the reason, and the redacted call when a call caused it. A warning of a recorded turn names the turn as `<conversation>/<turn>`. Its call is not in the transcript of the run.
   - `reused` of each finished run and of each grader score: whether the session, the score, or the votes came from the store
   - `versions` of each finished run: the harness versions that ran its session and those that cast its votes. `stale` says whether one of them is not the current one.
   - the session details of the agent and of each judge vote (the model, the outcome, the turns, the duration, the errors, the cost, and the input, output, cache-read, and cache-creation tokens of each model: only what every harness reports, and the cost only when the harness prices the session)
@@ -1226,6 +1227,7 @@ A reporter renders a `Report` and does nothing else. Each reporter is a package 
 - Both reporters list the cases of a role by ID, so that the cases of a group stay together. Both name the globs of a subset.
 - Both reporters mark what came from the store: the session of a run and each grade.
 - Both reporters show whether each case reused the stored attempts of each condition. A rerun shows its reason and the changed units.
+- Both reporters warn about each pessimized run. The warning names the reason. It also names the recorded turn and the call when they apply. It says that any edit of the plugin now invalidates the case.
 - Both reporters warn about the stale runs of each condition, name their harness versions, and mark each stale run. `asc pin` warns when the pin mixes sessions or votes of several harness versions.
 - Both reporters call the reference of a pin comparison "Pin" or "Pinned". "Baseline" means only the condition without the plugins.
 - `@ascendo/reporter-html` is an optional peer of the CLI.

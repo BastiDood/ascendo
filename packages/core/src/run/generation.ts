@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import { compareCodeUnits } from '#order.ts';
 
-import type { Observed } from './observe/index.ts';
+import type { Observed, Pessimization, PessimizationReason } from './observe/index.ts';
 import type { PluginDigests } from './plugin/index.ts';
 
 /** The sessions of a chain that share one generation, in `sessions/<chain>/<number>/` or `turns/<chain>/<number>/`. */
@@ -22,6 +22,19 @@ export const ObservedDigests = z.strictObject({
 	units: z.record(z.string(), z.string()).readonly(),
 });
 export type ObservedDigests = z.infer<typeof ObservedDigests>;
+
+/** Why a session observed a plugin whole. `session.json` of an attempt and `meta.json` of a recording hold it. */
+export const StoredPessimization = z.strictObject({
+	plugin: z.string(),
+	reason: z.enum([
+		'unexplained',
+		'file',
+		'executes',
+		'opaque',
+	]) satisfies z.ZodType<PessimizationReason>,
+	/** The call or the line of output, which the store scrubs of the locations of the session. */
+	call: z.string().exactOptional(),
+}) satisfies z.ZodType<Pessimization>;
 
 /** A stored attempt of a generation, or the recording of a turn. */
 export interface StoredAttempt {
