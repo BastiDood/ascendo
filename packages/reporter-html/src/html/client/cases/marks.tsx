@@ -1,6 +1,6 @@
 import {
 	pessimizationText,
-	type CaseGeneration,
+	type ChosenGeneration,
 	type Flag,
 	type FinishedRun,
 	type RunRecord,
@@ -134,7 +134,7 @@ export const GENERATION = {
 interface GenerationIconProps {
 	readonly condition: RunRecord['condition'];
 	/** Absent when a stop cut the condition off before its lookup. */
-	readonly generation: CaseGeneration | undefined;
+	readonly generation: ChosenGeneration | undefined;
 }
 
 /** The generation of a condition. Its label says why the condition reused its attempts or ran them again. */
@@ -149,7 +149,7 @@ export function GenerationIcon({ condition, generation }: GenerationIconProps) {
 	);
 }
 
-function generationText(condition: RunRecord['condition'], { number, reuse }: CaseGeneration) {
+function generationText(condition: RunRecord['condition'], { number, reuse }: ChosenGeneration) {
 	const label = conditionLabel(condition);
 	const ran = `${label} runs in generation ${number}.`;
 	switch (reuse.type) {

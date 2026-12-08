@@ -8,7 +8,7 @@ import type { WorkspaceChange } from '#contract/grade.ts';
 
 import type { ChainGeneration } from './attempt.ts';
 import { CONDITIONS, type Condition } from './condition.ts';
-import type { ObservedDigests, Reuse } from './generation.ts';
+import type { ChosenGeneration, ObservedDigests } from './generation.ts';
 import type { GradedRun, JudgeSession } from './grade/index.ts';
 import type { CostTotals } from './ledger.ts';
 import type { Mode } from './mode.ts';
@@ -131,15 +131,9 @@ export interface Sizing {
 	readonly target: number;
 }
 
-/** The generation of one condition of a case. `reuse` says why the invocation reused its attempts or ran them again. */
-export interface CaseGeneration {
-	readonly number: number;
-	readonly reuse: Reuse;
-}
-
 export interface ReportedCase extends ComparedCaseSummary {
 	/** The generation of each condition; absent for a condition that a stop cut off before its lookup. */
-	readonly generations: Partial<Record<Condition, CaseGeneration>>;
+	readonly generations: Partial<Record<Condition, ChosenGeneration>>;
 }
 
 export interface Report {
@@ -293,7 +287,7 @@ function withGenerations(
 function withGeneration(summary: ComparedCaseSummary, generations: readonly ChainGeneration[]) {
 	const own = generations.map(
 		({ condition, generation, reuse }) =>
-			[condition, { number: generation.number, reuse } satisfies CaseGeneration] as const,
+			[condition, { number: generation.number, reuse } satisfies ChosenGeneration] as const,
 	);
 	return { ...summary, generations: Object.fromEntries(own) } satisfies ReportedCase;
 }

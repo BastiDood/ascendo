@@ -1,3 +1,4 @@
+import { greatest, least } from 'd3-array';
 import { z } from 'zod';
 
 import { compareCodeUnits } from '#order.ts';
@@ -233,22 +234,17 @@ export function chooseGeneration(
 	const checked = stored.map(({ number, attempts }) =>
 		checkGeneration(number, attempts, digests),
 	);
-	let best: { number: number; completed: number } | undefined;
-	for (const generation of checked) {
-		if (!generation.readable) continue;
-
-		const { number, completed, changed } = generation;
-		if (changed.length > 0 || completed < minimum) continue;
-
-		const tied = completed === best?.completed;
-		if (
-			typeof best === 'undefined' ||
-			completed > best.completed ||
-			(tied && number < best.number)
-		) {
-			best = { number, completed };
-		}
-	}
+	// The most completed attempts win. A tie goes to the lower number.
+	const best = greatest(
+		checked.flatMap(generation =>
+			generation.readable &&
+			generation.changed.length === 0 &&
+			generation.completed >= minimum
+				? [generation]
+				: [],
+		),
+		({ completed: a, number: m }, { completed: b, number: n }) => (a === b ? n - m : a - b),
+	);
 
 	// A generation without a completed attempt reuses nothing, also when the minimum is zero.
 	return typeof best !== 'undefined' && best.completed > 0
@@ -290,30 +286,17 @@ function checkGeneration(
  * edits then names only its own units. A generation without an attempt explains nothing.
  */
 function rerunOf(checked: readonly CheckedGeneration[]) {
-	let closest: { number: number; completed: number; changed: readonly string[] } | undefined;
-	let unreadable = false;
-	for (const generation of checked) {
-		if (!generation.readable) {
-			unreadable = true;
-			continue;
-		}
-		if (generation.attempts === 0) continue;
-
-		const { number, completed, changed } = generation;
-		const tied = changed.length === closest?.changed.length;
-		if (
-			typeof closest === 'undefined' ||
-			changed.length < closest.changed.length ||
-			(tied && number > closest.number)
-		) {
-			closest = { number, completed, changed };
-		}
-	}
-
+	const closest = least(
+		checked.flatMap(generation =>
+			generation.readable && generation.attempts > 0 ? [generation] : [],
+		),
+		({ changed: { length: a }, number: m }, { changed: { length: b }, number: n }) =>
+			a === b ? n - m : a - b,
+	);
 	if (typeof closest === 'undefined') {
-		return unreadable
-			? ({ type: 'unreadable' } satisfies Reuse)
-			: ({ type: 'new' } satisfies Reuse);
+		return checked.every(({ readable }) => readable)
+			? ({ type: 'new' } satisfies Reuse)
+			: ({ type: 'unreadable' } satisfies Reuse);
 	}
 	const [first, ...rest] = closest.changed;
 	return typeof first === 'undefined'
