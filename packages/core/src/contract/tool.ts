@@ -169,7 +169,7 @@ export interface ErrorResult {
 /** Graders see text and structured results; other content blocks are recorded but not gradable yet. */
 export type CallResult<Value> = TextResult | StructuredResult<Value> | ErrorResult;
 
-/** One call of the fake tool `T`, as graders see it. */
+/** One call of the fake tool `T` as graders see it. */
 export interface RecordedCall<T> {
 	readonly attempt: number;
 	readonly input: InputOf<T>;

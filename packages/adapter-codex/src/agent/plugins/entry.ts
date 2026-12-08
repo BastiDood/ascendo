@@ -12,7 +12,7 @@ export class PluginLoadError extends AscendoError {
 	}
 }
 
-/** Codex reads no `metadata.pluginRoot`, so it finds only a path from the marketplace. */
+/** Codex reads no `metadata.pluginRoot`. It therefore finds only a path from the marketplace. */
 export function checkSource(plugin: string, { source }: JsonObject) {
 	if (typeof source !== 'string') return;
 
@@ -26,8 +26,9 @@ export function checkSource(plugin: string, { source }: JsonObject) {
 }
 
 /**
- * The manifest that `codex plugin add` writes for a plugin without one, but without the MCP servers,
- * which the fakes of the suite replace. An entry that only names and places the plugin gives none.
+ * The manifest that `codex plugin add` writes for a plugin without one. It leaves out the MCP
+ * servers, which the fakes of the suite replace. An entry that only names and places the plugin
+ * gives none.
  */
 export function manifestOfEntry(
 	plugin: string,
@@ -40,6 +41,6 @@ export function manifestOfEntry(
 	}
 	throw new PluginLoadError(
 		plugin,
-		'It has no manifest, and its marketplace entry has only a name and a source.',
+		'It has no manifest. Its marketplace entry has only a name and a source.',
 	);
 }

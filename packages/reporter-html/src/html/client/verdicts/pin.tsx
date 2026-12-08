@@ -64,7 +64,7 @@ export function PinChangesPanel({ pin }: { pin: PinComparison }) {
 	);
 }
 
-/** A changed input: its kind and its pinned value recede, and its current value stands out. */
+/** A changed input: its kind and its pinned value recede. Its current value stands out. */
 function ChangeChip({ change }: { change: PinChange }) {
 	switch (change.input) {
 		case 'versions':

@@ -104,7 +104,7 @@ export function Attempts({ id, row, graders }: AttemptsProps) {
 	);
 }
 
-/** The weight of a grader, and whether it must pass, as a sentence. */
+/** A sentence that gives the weight of a grader and whether it must pass. */
 function weightText(outcome: GraderOutcome | undefined) {
 	if (typeof outcome === 'undefined') return '';
 
@@ -210,8 +210,8 @@ interface ScoreProps {
 }
 
 /**
- * The score of an attempt. A case with one grader has no column for it, so the score opens the votes
- * or the rationale of that grader.
+ * The score of an attempt. A case with one grader has no column for it. The score therefore opens the
+ * votes or the rationale of that grader.
  */
 function Score({ attempt, run, graders }: ScoreProps) {
 	const [sole, ...others] = run.status === 'interrupted' ? [] : run.graders;
@@ -330,7 +330,7 @@ function TriggerBadges({ run, expected }: { run: FinishedRun; expected: readonly
 	);
 }
 
-/** What a trigger did in one run, as a sentence after its name. */
+/** A sentence after the name of a trigger that says what it did in one run. */
 function outcomeText(state: 'fired' | 'unexpected' | 'silent') {
 	switch (state) {
 		case 'fired':

@@ -25,9 +25,9 @@ export const Marketplace = z.looseObject({
 /** How a marketplace lists a plugin. */
 export interface Listing {
 	readonly marketplace: string;
-	/** The directory of the marketplace, at or above the plugin. */
+	/** The directory of the marketplace at or above the plugin. */
 	readonly root: string;
-	/** The entry of the plugin, as `marketplace.json` has it. */
+	/** The entry of the plugin as `marketplace.json` has it. */
 	readonly entry: JsonObject;
 }
 
@@ -49,7 +49,7 @@ export function directoryOfEntry(
 	if (typeof base === 'undefined') {
 		throw new PluginSourceError(
 			name,
-			`has the source ${source}, which starts with no ./ in a marketplace without metadata.pluginRoot, so no harness loads it.`,
+			`has the source ${source}, which starts with no ./ in a marketplace without metadata.pluginRoot. No harness loads it.`,
 		);
 	}
 

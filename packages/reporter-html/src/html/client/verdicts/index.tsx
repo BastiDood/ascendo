@@ -18,7 +18,7 @@ import { Popover } from '#html/client/ui/popover.tsx';
 import { domainOf, type Domain } from './domain.ts';
 import { IntervalAxis, IntervalKey, IntervalPlot } from './plot.tsx';
 
-/** One comparison: what it compares, and a verdict for each role, from the targets to the canaries. */
+/** One comparison: what it compares and a verdict for each role. The verdicts go from the targets to the canaries. */
 interface ComparisonGroup {
 	/** Unique on the page, so that the popovers of its verdicts have unique IDs. */
 	readonly key: string;
@@ -35,7 +35,7 @@ interface ComparisonGroup {
 /**
  * Every comparison of the report that has a verdict, the reference first in each. Within this run, the
  * baseline against the plugin shows what the plugin adds. Against the pin, the baseline shows what
- * changed without the plugin, and the plugin what changed with it, which decides the exit code.
+ * changed without the plugin. The plugin shows what changed with it, which decides the exit code.
  */
 export function groupsOf({ verdicts, pin }: Report) {
 	const groups: ComparisonGroup[] = [
@@ -148,7 +148,7 @@ export function VerdictTable({
 	);
 }
 
-/** The axis of the table, from every bound and every floor of its verdicts. */
+/** The axis of the table. Every bound and every floor of its verdicts decide it. */
 function domainOfGroups(groups: readonly ComparisonGroup[]) {
 	return domainOf(
 		groups.flatMap(({ verdicts }) =>
@@ -197,7 +197,7 @@ function VerdictCells({ id, title, verdict, domain, mode, power, confidence }: C
 	);
 }
 
-/** What the verdict tested, beyond what its line shows, and how many runs the waves gave the role. */
+/** What the verdict tested beyond what its line shows and how many runs the waves gave the role. */
 function VerdictCard({
 	verdict: { test, margin, excluded, detectable, waves },
 	mode,
@@ -295,7 +295,7 @@ interface CellsProps {
 	readonly confidence: number;
 }
 
-/** A badge for each verdict, as the summary lines show them: the role, then the verdict. */
+/** A badge for each verdict as the summary lines show them: the role, then the verdict. */
 export function VerdictBadges({ verdicts }: { verdicts: readonly RoleVerdict[] }) {
 	return (
 		<span class="flex gap-2">

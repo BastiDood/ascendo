@@ -1,8 +1,8 @@
 /**
  * Simulates the waves of `full` on synthetic pass/fail runs and checks that the adaptive procedure
  * keeps the rate of false verdicts at or below 2.5%. It runs the real planner and the real verdict.
- * A simulated rate is itself an estimate, so the check fails only when the whole interval of the rate
- * lies above the bound.
+ * A simulated rate is itself an estimate. The check therefore fails only when the whole interval of
+ * the rate lies above the bound.
  * Run it with `pnpm --filter @ascendo/core simulate`. It exits with 1 when a false-verdict rate is
  * above the bound.
  */
@@ -31,7 +31,7 @@ import {
 
 const BOUND = 0.025;
 
-/** The true pass rates of one case, in the baseline and with the plugin. */
+/** The true pass rates of one case in the baseline and with the plugin. */
 interface Rates {
 	readonly baseline: number;
 	readonly plugin: number;
@@ -172,7 +172,7 @@ interface Spread {
 	readonly gain: number;
 }
 
-/** 12 cases whose baseline rates run evenly from `low` to `low + width`, with the plugin `gain` above. */
+/** 12 cases whose baseline rates run evenly from `low` to `low + width`. Each plugin rate is `gain` above its baseline. */
 function spread({ low, width, gain }: Spread) {
 	return Array.from({ length: 12 }, (_, index) => {
 		const baseline = low + (width * index) / 11;
@@ -190,8 +190,8 @@ function generator(seed: number) {
 }
 
 /**
- * Runs the two waves of one synthetic role, as `runWaves` does, then takes its verdict. Every run
- * completes, and the runs reach the planner through `sizedCasesOf`.
+ * Runs the two waves of one synthetic role the way `runWaves` does, then takes its verdict. Every
+ * run completes. The runs reach the planner through `sizedCasesOf`.
  */
 function simulate({ role, cases }: Scenario, random: () => number) {
 	const ids = cases.map((_, index) => String(index));
@@ -235,7 +235,7 @@ function verdictOf(role: Role, cases: readonly SizedCase[]) {
 		})),
 		hypothesisOf,
 	);
-	// A role with a case always has a verdict, so a missing one is a broken invariant, not an outcome.
+	// A role with a case always has a verdict. A missing one is therefore a broken invariant, not an outcome.
 	if (typeof verdict === 'undefined') throw new TypeError(`The ${role} role has no verdict.`);
 	return verdict.verdict;
 }

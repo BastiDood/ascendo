@@ -44,7 +44,7 @@ export interface RoleVerdict extends Hypothesis {
 	readonly detectable?: number;
 }
 
-/** What a verdict reads of a case: the condition under test, and the condition or the pin that it is compared with. */
+/** What a verdict reads of a case: the condition under test and the condition or the pin that it is compared with. */
 export interface JudgedCase {
 	readonly id: string;
 	readonly role: Role;
@@ -53,8 +53,8 @@ export interface JudgedCase {
 }
 
 /**
- * One verdict for each role that has a case, from the targets to the canaries, each under the
- * hypothesis that `hypothesisFor` gives its role.
+ * One verdict for each role that has a case from the targets to the canaries. Each verdict is under
+ * the hypothesis that `hypothesisFor` gives its role.
  */
 export function judgeRoles(
 	cases: readonly JudgedCase[],
@@ -66,7 +66,7 @@ export function judgeRoles(
 	});
 }
 
-// The two branches carry different optional fields, so the return type names the union they share.
+// The two branches carry different optional fields. The return type thus names the union they share.
 function judgeRole(
 	role: Role,
 	hypothesis: Hypothesis,
@@ -85,7 +85,7 @@ function judgeRole(
 	}
 
 	const { differences, estimate, union } = unionInterval(counted);
-	// A difference of scores lies in [-1, 1], so the reported interval does too.
+	// A difference of scores lies in [-1, 1]. The reported interval thus does too.
 	const interval = {
 		lower: Math.max(-1, union.lower),
 		upper: Math.min(1, union.upper),
@@ -106,9 +106,9 @@ function judgeRole(
 }
 
 /**
- * The union interval of a verdict before the clip, with the difference of each case, their mean, and
- * the pooled runs of each side. The planner reads the same interval, so a role stops exactly when its
- * verdict detects the target.
+ * The union interval of a verdict before the clip. It comes with the difference of each case, their
+ * mean, and the pooled runs of each side. The planner reads the same interval. A role thus stops
+ * exactly when its verdict detects the target.
  */
 export function unionInterval(counted: readonly CountedCase[]) {
 	const differences = counted.map(
@@ -157,8 +157,9 @@ export function hypothesisOf(role: Role) {
 }
 
 /**
- * Against the pin, no role may fall behind by the margin or more, and a role that beats the pin
- * improves. Both checks read the same interval, so the second needs no correction for multiplicity.
+ * Against the pin, no role may fall behind by the margin or more. A role that beats the pin
+ * improves. Both checks read the same interval. The second thus needs no correction for
+ * multiplicity.
  */
 export const NON_REGRESSION = { test: 'non-regression', margin: MARGIN } satisfies Hypothesis;
 

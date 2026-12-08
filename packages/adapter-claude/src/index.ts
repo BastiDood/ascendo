@@ -17,8 +17,8 @@ export interface ClaudeOptions extends ClaudeSettings {
 }
 
 /**
- * Claude Code through the Claude Agent SDK, with the fake servers in this process. Every session
- * starts from `settings`, and the `claude:` section of a front matter overrides them.
+ * Claude Code through the Claude Agent SDK with the fake servers in this process. Every session
+ * starts from `settings`. The `claude:` section of a front matter overrides them.
  */
 export function claude({ id = 'claude', judge, ...given }: ClaudeOptions) {
 	const settings = Settings.parse(given);

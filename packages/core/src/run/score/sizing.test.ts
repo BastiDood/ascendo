@@ -46,10 +46,10 @@ describe(plannedRuns, () => {
 		expect(plannedRuns(same(12, passes(4)), { runs: 4, maxRuns: 4 })).toBe(4);
 	});
 
-	// Half of 12 cases pass and half fail, in both conditions, with one run each. The pooled bound of
-	// one run is 0.25 per condition. The paired half-width at K runs is then t(0.975, 11) = 2.201
-	// times √(0.5 / 12K), which meets the target only from K = 42. Without the bound, the Newcombe
-	// interval alone would meet it near K = 33.
+	// Half of 12 cases pass and half fail in both conditions. Each case has one run. The pooled
+	// bound of one run is 0.25 per condition. The paired half-width at K runs is then
+	// t(0.975, 11) = 2.201 times sqrt(0.5 / 12K), which meets the target only from K = 42. Without
+	// the bound, the Newcombe interval alone would meet it near K = 33.
 	test('a role whose cases have one run each takes the run noise from the pooled bound', () => {
 		expect.assertions(1);
 
@@ -99,7 +99,7 @@ function passes(runs: number) {
 }
 
 describe(sizedCasesOf, () => {
-	test('a case counts only with a completed run in each condition, as a verdict counts it', () => {
+	test('a case counts only with a completed run in each condition as a verdict counts it', () => {
 		expect.assertions(1);
 
 		const runs = [

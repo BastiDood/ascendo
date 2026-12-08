@@ -25,7 +25,10 @@ function unit(anchor: string, names: string[]) {
 	} satisfies Unit;
 }
 
-/** As the `init` message of Claude Code lists them, with a name that the scope of `probe` dropped. */
+/**
+ * As the `init` message of Claude Code lists them. The list holds a name that the scope of `probe`
+ * dropped.
+ */
 const LISTED = {
 	skills: ['probe:triage-v2', 'probe:shared', 'doctor'],
 	agents: ['general-purpose', 'Explore'],
@@ -51,9 +54,9 @@ describe(resolverOf, () => {
 	});
 
 	test.for([
-		// Claude Code falls back to a name that ends with `:missing`, in any plugin.
+		// Claude Code falls back to a name in any plugin that ends with `:missing`.
 		'probe:missing',
-		// The scope dropped the name that two of its units share, and Claude Code loads one of them.
+		// The scope dropped the name that two of its units share. Claude Code loads one of them.
 		'probe:shared',
 		'triage-v2',
 		'other:triage-v2',

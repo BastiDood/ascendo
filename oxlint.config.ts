@@ -10,7 +10,7 @@ export default defineConfig({
 	options: { respectEslintDisableDirectives: false },
 	overrides: [
 		{
-			// Node runs the hooks of `registerHooks` synchronously, so the hook compiles synchronously.
+			// Node runs the hooks of `registerHooks` synchronously. The hook therefore compiles synchronously.
 			files: ['packages/reporter-html/src/hooks.ts'],
 			rules: { 'node/no-sync': 'off' },
 		},

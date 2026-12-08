@@ -18,8 +18,8 @@ export interface SessionPaths {
 
 /**
  * One home for each session key, below a temporary root of the invocation. The runs of a case and
- * condition then announce the same paths, so that a later run reads the prompt cache that an earlier one
- * wrote. They take turns in it, because each run edits its files.
+ * condition then announce the same paths, so that a later run reads the prompt cache that an
+ * earlier one wrote. They take turns in it because each run edits its files.
  */
 export class Homes {
 	readonly #root: string;
@@ -52,7 +52,7 @@ export class Homes {
 
 /**
  * The home, the working directory `cwd` below it, and the state directory `+state/<name of the home>/`
- * beside it. No two homes of a directory share a name, so no two share a state directory.
+ * beside it. No two homes of a directory share a name. No two thus share a state directory.
  */
 export function sessionPathsOf(home: string, cwd: string) {
 	return {

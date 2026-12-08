@@ -11,7 +11,7 @@ import type { ToolServer } from './tools.ts';
 
 /** What every session of one invocation shares. */
 export interface HarnessHost {
-	/** The environment of the host, from which the harness takes its credentials and nothing else. */
+	/** The environment of the host. The harness takes its credentials from it and nothing else. */
 	readonly env: Readonly<Record<string, string | undefined>>;
 	/** After a rejection, no session of the invocation can succeed. */
 	readonly onRateLimit: (limit: RateLimit) => void;
@@ -21,7 +21,7 @@ export interface HarnessHost {
 interface SessionRun {
 	/**
 	 * `HOME` of the session: a directory that only this session uses, which the caller empties and
-	 * deletes. The harness keeps its state below it, as it does in the home of a user.
+	 * deletes. The harness keeps its state below it as it does in the home of a user.
 	 */
 	readonly home: string;
 	/** The working directory, below `home`, which the caller prepares. */
@@ -57,7 +57,7 @@ export interface AgentRun extends SessionRun {
 	readonly record: boolean;
 }
 
-/** A plugin under test, with its scope for the harness of the session. */
+/** A plugin under test and its scope for the harness of the session. */
 export interface AgentPlugin extends LoadedPlugin {
 	readonly scope: PluginScope;
 }
@@ -66,24 +66,24 @@ export interface AgentOutcome {
 	/** The main thread, starting with the prompt. */
 	readonly messages: readonly Message[];
 	/**
-	 * Each skill and each agent that the session ran, once per run, on any thread, subagents included.
+	 * One entry for each run of a skill or an agent on any thread of the session, subagents included.
 	 * Core reads the skills and the triggers of the run from it.
 	 */
 	readonly invoked: readonly Invoked[];
 	readonly session: HarnessDescription;
 	/** What the session reported in total, including what a resumed recording carried; absent without a result. */
 	readonly totals?: Totals;
-	/** The session of a recorded turn, without the locations of this machine; absent when it never started. */
+	/** The session of a recorded turn without the locations of this machine; absent when it never started. */
 	readonly recording?: string;
-	/** What the session read of the plugins under test, from which core derives the units that it observed. */
+	/** What the session read of the plugins under test. Core derives the units that it observed from it. */
 	readonly observed: SessionReads;
 }
 
-/** A unit of a plugin, as `${plugin}:${anchor}`. */
+/** A unit of a plugin in the form `${plugin}:${anchor}`. */
 export type UnitId = `${string}:${string}`;
 
 /**
- * What a session read of the plugins under test, as its harness recorded it. Core matches the calls
+ * What a session read of the plugins under test as its harness recorded it. Core matches the calls
  * and the outputs against the roots of the plugins; the adapter parses none of them.
  */
 export interface SessionReads {
@@ -92,13 +92,13 @@ export interface SessionReads {
 	/** The plugins whose loaded content the adapter could not map to a unit. */
 	readonly whole: readonly string[];
 	/**
-	 * The input of each tool call of every thread, subagents included, as text: the tool name and its
-	 * full input (JSON or raw), working directory included where the harness records one.
+	 * The text of the input of each tool call of every thread, subagents included: the tool name and
+	 * its full input (JSON or raw), working directory included where the harness records one.
 	 */
 	readonly calls: readonly string[];
-	/** The output of each tool call that can name the paths that it touched, as text, such as a search or a subagent's report. */
+	/** The text of the output of each tool call that can name the paths that it touched, such as a search or a subagent's report. */
 	readonly outputs: readonly string[];
-	/** The adapter could not account for every tool call of the session, so the session observed every loaded plugin whole. */
+	/** The adapter could not account for every tool call of the session. The session therefore observed every loaded plugin whole. */
 	readonly opaque: boolean;
 }
 
@@ -140,8 +140,8 @@ export interface HarnessSessions {
 	readonly agent: (run: AgentRun) => Promise<AgentOutcome>;
 	readonly judge: (run: JudgeRun) => Promise<JudgeOutcome>;
 	/**
-	 * The secret of the host that the sessions authenticate with. A session can print it, so core
-	 * redacts everything that it stores of a session, and the harness redacts its raw log.
+	 * The secret of the host that the sessions authenticate with. A session can print it. Core
+	 * therefore redacts everything that it stores of a session. The harness redacts its raw log.
 	 */
 	readonly credential: string;
 	/**
@@ -151,15 +151,15 @@ export interface HarnessSessions {
 	readonly spell: Spell;
 }
 
-/** Runs the sessions with its own settings, such as `claude({ model })` from `@ascendo/adapter-claude`, with the tool servers in this process. */
+/** Runs the sessions with the tool servers in this process and with its own settings, such as `claude({ model })` from `@ascendo/adapter-claude`. */
 export interface Harness {
 	/** Names the directories of the harness below `.ascendo/` and below the directory of the invocation, such as `claude`. */
 	readonly id: string;
 	/** The version that pins what the harness does. A reused session of another version is stale. */
 	readonly version: () => Promise<string>;
-	/** The settings that every session of the harness starts from, as JSON, which the keys, the reports, and the pins hold. */
+	/** The JSON settings that every session of the harness starts from, which the keys, the reports, and the pins hold. */
 	readonly settings: JsonObject;
-	/** Checks the section of this harness in the front matter of a case, a turn, or a judge, and gives its overrides. */
+	/** Checks the section of this harness in the front matter of a case, a turn, or a judge. It returns the overrides of that section. */
 	readonly overrides: StandardSchemaV1<unknown, JsonObject>;
 	/** The harness whose sessions vote for the judges; absent when the harness judges its own runs. */
 	readonly judge?: Harness;
@@ -178,13 +178,13 @@ export interface PluginFiles {
 	readonly name: string;
 	/** The name of the directory of the plugin root. */
 	readonly directory: string;
-	/** Each listed file of the plugin, by its POSIX path below the plugin root, sorted by path. */
+	/** Each listed file of the plugin keyed by its POSIX path below the plugin root, sorted by path. */
 	readonly files: ReadonlyMap<string, Uint8Array>;
 	/** The marketplace entry of the plugin; absent without a marketplace. */
 	readonly entry?: JsonObject;
 }
 
-/** A file as a whole, or the front matter or the body of a Markdown file, as `splitFrontMatter` splits it. */
+/** A file as a whole, or the front matter or the body of a Markdown file as `splitFrontMatter` splits it. */
 export interface Part {
 	readonly path: string;
 	readonly part: 'file' | 'front' | 'body';
@@ -194,7 +194,7 @@ export interface Part {
 export interface Unit {
 	/** The file that names the unit. Its `UnitId` is `${plugin}:${anchor}`. */
 	readonly anchor: string;
-	/** Every name by which the harness invokes the unit, as `<plugin>:<name>`; empty for a unit that only a path mention observes. */
+	/** Every name by which the harness invokes the unit in the form `<plugin>:<name>`; empty for a unit that only a path mention observes. */
 	readonly names: readonly string[];
 	readonly members: readonly Part[];
 	/** The anchors of other units of the plugin that a session observes together with this one, such as the skills that an agent preloads. */
@@ -208,7 +208,7 @@ export interface PluginScope {
 	readonly units: readonly Unit[];
 	/** The plugin runs code in every session, such as hooks. */
 	readonly executes: boolean;
-	/** The places besides the copy where a session reaches the plugin root: the installs of the harness, and the tokens of its environment. */
+	/** The places besides the copy where a session reaches the plugin root: the installs of the harness and the tokens of its environment. */
 	readonly roots: readonly Root[];
 }
 

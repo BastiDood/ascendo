@@ -15,7 +15,7 @@ import { PinChangesButton, PinChangesPanel, PinIdentity } from './verdicts/pin.t
 /**
  * Static except for its islands, which hydrate in the browser. It renders only on the server. Every
  * section starts open and folds into its title on request. The verdicts decide; the cases explain
- * them, from each role down to each attempt.
+ * them from each role down to each attempt.
  */
 export function Page({ report }: { report: Report }) {
 	const groups = groupsOf(report);
@@ -150,10 +150,10 @@ interface SectionProps {
 	readonly summary?: JSX.Element;
 	/**
 	 * Popover panels that the line of the title opens. They sit after the section: a click on a panel
-	 * inside the summary would fold it, and a folded section hides everything but its summary.
+	 * inside the summary would fold it. A folded section hides everything but its summary.
 	 */
 	readonly detached?: JSX.Element;
-	/** Whether the body spans the section without padding, as a list does. */
+	/** Whether the body spans the section without padding as a list does. */
 	readonly flush?: true;
 	readonly children: JSX.Element;
 }
@@ -181,7 +181,7 @@ function Section({ title, aside, summary, detached, flush, children }: SectionPr
 	);
 }
 
-/** Why the invocation stopped; a usage limit names when it resets, in the time of the reader. */
+/** Why the invocation stopped; a usage limit names when it resets in the time of the reader. */
 function StopText({ stop }: { stop: NonNullable<Report['stopped']> }) {
 	switch (stop.reason) {
 		case 'interrupt':

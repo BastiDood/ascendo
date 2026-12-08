@@ -73,7 +73,7 @@ export function directoriesOf({ files, packages }: ListedFiles) {
 	return directories;
 }
 
-/** Every parent of a known directory is known, so the walk ends at the first one. */
+/** Every parent of a known directory is known. The walk thus ends at the first one. */
 function addParents(directories: Set<string>, path: string) {
 	for (const directory of ancestorsOf(path)) {
 		if (directories.has(directory)) return;

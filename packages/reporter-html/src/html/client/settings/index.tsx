@@ -12,7 +12,7 @@ const CELL = 'h-10 px-3 whitespace-nowrap';
 const LABEL = cn(CELL, 'text-muted-foreground');
 
 interface SettingRow {
-	/** The path of the setting, with a dot between the keys. */
+	/** The path of the setting. A dot separates the keys. */
 	readonly path: string;
 	readonly run: Leaf | undefined;
 	readonly judge: Leaf | undefined;

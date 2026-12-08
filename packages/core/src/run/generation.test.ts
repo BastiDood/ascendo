@@ -24,7 +24,7 @@ const DIGESTS = new Map([
 const PLUGIN = { force: false, minimum: 3, digests: DIGESTS };
 
 describe(numbersAmong, () => {
-	test('reads each positive integer directory as a number, and no staging directory or file', () => {
+	test('reads each positive integer directory as a number and no staging directory or file', () => {
 		expect.assertions(1);
 
 		const entries = [directory('2'), directory('2.staging-0b5e'), directory('01'), file('3')];
@@ -104,14 +104,14 @@ function lookup(
 }
 
 describe(chooseGeneration, () => {
-	test('starts a chain without a generation at 1, with or without `--force`', () => {
+	test('starts a chain without a generation at 1 with or without `--force`', () => {
 		expect.assertions(2);
 
 		expect(chooseGeneration([], PLUGIN)).toMatchObject({ number: 1 });
 		expect(chooseGeneration([], { ...PLUGIN, force: true })).toMatchObject({ number: 1 });
 	});
 
-	test('reuses a generation whose observations hold, and starts a new one with `--force`', () => {
+	test('reuses a generation whose observations hold and starts a new one with `--force`', () => {
 		expect.assertions(2);
 
 		const generations = [stored(1, wave('t1'))];
@@ -304,7 +304,7 @@ describe(digestObserved, () => {
 		{ name: 'other', digests: { full: 'full2', units: new Map<UnitId, string>() } },
 	]);
 
-	test('records each unit with its digest, and each whole plugin as `<plugin>:*` with its full digest', () => {
+	test('records each unit with its digest and each whole plugin as `<plugin>:*` with its full digest', () => {
 		expect.assertions(1);
 
 		const observed = digestObserved(

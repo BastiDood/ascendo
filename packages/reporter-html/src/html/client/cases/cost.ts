@@ -9,8 +9,8 @@ const dollarChange = new Intl.NumberFormat('en-US', {
 });
 
 /**
- * The mean cost of the completed attempts that the harness priced, in whole cents, as it prints, so
- * that equal costs differ by exactly nothing. Null without such an attempt.
+ * The mean cost of the completed attempts that the harness priced. It rounds to whole cents as it
+ * prints, so that equal costs differ by exactly nothing. Null without such an attempt.
  */
 export function meanCostOf(runs: readonly RunRecord[]) {
 	const costs = runs.flatMap(run =>
@@ -22,7 +22,7 @@ export function meanCostOf(runs: readonly RunRecord[]) {
 	return typeof average === 'undefined' ? null : Math.round(average * 100) / 100;
 }
 
-/** A difference of two amounts, with its sign, such as +$0.04. */
+/** A signed difference of two amounts, such as +$0.04. */
 export function formatDollarChange(value: number) {
 	return dollarChange.format(value);
 }

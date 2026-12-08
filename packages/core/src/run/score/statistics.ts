@@ -7,7 +7,7 @@ export const CONFIDENCE = 0.95;
 /** The two-sided `CONFIDENCE` quantile of the standard normal distribution. */
 const Z = 1.959963984540054;
 
-/** The power at which a verdict reports its detectable effect, and at which a role of `full` detects its target. */
+/** The power at which a verdict reports its detectable effect and at which a role of `full` detects its target. */
 export const POWER = 0.8;
 
 /** The `POWER` quantile of the standard normal distribution. */
@@ -45,9 +45,9 @@ export function pooledOf<Case>(cases: Iterable<Case>, sideOf: (entry: Case) => T
 }
 
 /**
- * The Newcombe hybrid score interval of `plugin` minus `baseline`, from the Wilson interval of each
- * condition. A run score is in [0, 1], so its variance is at most μ(1 − μ), and the interval of fractional
- * passes is conservative.
+ * The Newcombe hybrid score interval of `plugin` minus `baseline`. It comes from the Wilson interval
+ * of each condition. A run score is in [0, 1]. Its variance is thus at most mu(1 - mu) for the mean
+ * mu. The interval of fractional passes is therefore conservative.
  */
 export function newcombe(plugin: Pooled, baseline: Pooled) {
 	const p = plugin.successes / plugin.runs;
@@ -80,7 +80,7 @@ export function wilson({ successes, runs }: Pooled) {
 /** The paired t-interval of the mean difference over the cases; one case has no spread to measure. */
 export function paired(differences: readonly number[]) {
 	const center = mean(differences);
-	// The sample variance needs two values, so it is absent for one case.
+	// The sample variance needs two values. It is thus absent for one case.
 	const spread = variance(differences);
 	if (typeof center === 'undefined' || typeof spread === 'undefined') return;
 
@@ -94,9 +94,9 @@ export function pairedHalfWidth(spread: number, cases: number) {
 }
 
 /**
- * The union of the Newcombe interval over the pooled runs and the paired t-interval over the cases,
- * so that a verdict holds under the sampling of the runs and under the spread between the cases. The
- * paired interval collapses when every difference is equal, and one case has none.
+ * The union of the Newcombe interval over the pooled runs and the paired t-interval over the
+ * cases, so that a verdict holds under the sampling of the runs and under the spread between the
+ * cases. The paired interval collapses when every difference is equal. One case has none.
  */
 export function unionOf(pooled: Interval, spread?: Interval) {
 	return typeof spread === 'undefined'
@@ -109,10 +109,10 @@ export function unionOf(pooled: Interval, spread?: Interval) {
 
 /**
  * The smallest mean difference that a test at the width of `interval` around `estimate` detects
- * with 80% power. The half-width is the two-sided `CONFIDENCE` quantile times the standard error, and the power adds
- * the 0.8 quantile. The longer side stands for the half-width, since the Newcombe interval is
- * asymmetric near 0% and 100%. The ratio of the two quantiles grows with the degrees of freedom up
- * to the normal ratio, so the normal ratio never understates the effect.
+ * with 80% power. The half-width is the two-sided `CONFIDENCE` quantile times the standard error.
+ * The power adds the 0.8 quantile. The longer side stands for the half-width because the Newcombe
+ * interval is asymmetric near 0% and 100%. The ratio of the two quantiles grows with the degrees of
+ * freedom up to the normal ratio. The normal ratio thus never understates the effect.
  */
 export function detectable({ lower, upper }: Interval, estimate: number) {
 	return Math.max(estimate - lower, upper - estimate) * (1 + Z_POWER / Z);

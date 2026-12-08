@@ -12,7 +12,7 @@ export interface CaseRow {
 	};
 }
 
-/** Every case of the report with its runs, in the order of the report. */
+/** Every case of the report with its runs in the order of the report. */
 export function rowsOf({ runs, cases }: Report) {
 	const byCase = Map.groupBy(runs, ({ case: id }) => id);
 	return cases.map<CaseRow>(summary => {

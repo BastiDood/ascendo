@@ -9,8 +9,8 @@ export interface PlacedFiles extends ListedFiles {
 
 /**
  * The files and the packages of every part, as paths below the source. Parts can overlap, such as a
- * plugin whose source is the marketplace, so each path counts once. Packages are a link to the
- * original, so nothing is laid out below them.
+ * plugin whose source is the marketplace. Each path thus counts once. Packages are a link to the
+ * original. Nothing is thus laid out below them.
  */
 export function mergeFiles(parts: readonly PlacedFiles[]) {
 	const placed = parts.map(({ path, files, packages }) => ({

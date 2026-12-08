@@ -6,19 +6,19 @@ import { compareCodeUnits } from '#order.ts';
 import type { Observed, Pessimization, PessimizationReason } from './observe/index.ts';
 import type { PluginDigests } from './plugin/index.ts';
 
-/** The sessions of a chain that share one generation, in `sessions/<chain>/<number>/` or `turns/<chain>/<number>/`. */
+/** The sessions of a chain that share one generation. They are in `sessions/<chain>/<number>/` or `turns/<chain>/<number>/`. */
 export interface Generation {
 	readonly chain: string;
 	readonly number: number;
 }
 
 /**
- * What a session observed, with the digest of each observation when it ran: each unit by its ID, and
- * each plugin that it observed whole by `<plugin>:*` with its full digest. `session.json` of an
- * attempt and `meta.json` of a recording hold it.
+ * What a session observed and the digest of each observation when it ran. It holds each unit by
+ * its ID and each plugin that it observed whole by `<plugin>:*` with its full digest.
+ * `session.json` of an attempt and `meta.json` of a recording hold it.
  */
 export const ObservedDigests = z.strictObject({
-	/** The plugins that the session observed whole, by name. */
+	/** The plugins that the session observed whole by name. */
 	whole: z.array(z.string()).readonly(),
 	units: z.record(z.string(), z.string()).readonly(),
 });
@@ -66,13 +66,13 @@ const NUMBER = /^[1-9]\d*$/v;
 /** The file beside a generation that `--force` started: `<number>.forced`. */
 const MARKER = '.forced';
 
-/** An entry of a directory, as `readdir` lists it with its file types. */
+/** An entry of a directory as `readdir` lists it with its file types. */
 export interface Entry {
 	readonly name: string;
 	readonly isDirectory: () => boolean;
 }
 
-/** The numbers of the numbered directories among the entries, such as attempts, in no order. */
+/** The numbers of the numbered directories among the entries, such as attempts. They come in no order. */
 export function* numbersAmong(entries: Iterable<Entry>) {
 	for (const entry of entries) {
 		if (entry.isDirectory() && NUMBER.test(entry.name)) yield Number(entry.name);
@@ -80,9 +80,9 @@ export function* numbersAmong(entries: Iterable<Entry>) {
 }
 
 /**
- * The generations among the entries of the directory of a chain, in no order, from the highest one
- * that `--force` started on, so that no later run undoes `--force`. A marker without its directory
- * is a forced generation that holds no attempt yet.
+ * The generations among the entries of the directory of a chain in no order. They start from the
+ * highest one that `--force` started on, so that no later run undoes `--force`. A marker without
+ * its directory is a forced generation that holds no attempt yet.
  */
 export function generationsAmong(entries: Iterable<Entry>) {
 	const generations = new Set<number>();
@@ -113,7 +113,7 @@ interface DigestedPlugin {
 	readonly digests: Pick<PluginDigests, 'full' | 'units'>;
 }
 
-/** The current digest of each observation by its ID: every unit, and every plugin as a whole. */
+/** The current digest of each observation by its ID: every unit and every plugin as a whole. */
 export function observationDigests(plugins: Iterable<DigestedPlugin>) {
 	const digests = new Map<string, string>();
 	for (const { name, digests: own } of plugins) {
@@ -123,7 +123,7 @@ export function observationDigests(plugins: Iterable<DigestedPlugin>) {
 	return digests;
 }
 
-/** What a session observed, with the digests that its plugins have now, as the store keeps it. */
+/** What a session observed and the digests that its plugins have now. The store keeps it in this form. */
 export function digestObserved(
 	{ whole, units }: Pick<Observed, 'whole' | 'units'>,
 	digests: ReadonlyMap<string, string>,
@@ -219,7 +219,7 @@ type CheckedGeneration = ReadableGeneration | UnreadableGeneration;
 
 /**
  * The generation of a chain that an invocation uses. A stored generation is valid when every
- * observation of every attempt, errored attempts included, has the same digest now, and when it holds
+ * observation of every attempt, errored attempts included, has the same digest now and when it holds
  * the minimum of completed attempts. The valid generation with the most completed attempts wins, the
  * lower number on a tie. Without one, or with `--force`, the chain starts the generation after the
  * highest one. `reuse` says why the invocation reuses the generation or runs its attempts again.

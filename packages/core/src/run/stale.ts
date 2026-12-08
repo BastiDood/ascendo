@@ -3,7 +3,7 @@ import { compareCodeUnits } from '#order.ts';
 import { CONDITIONS, type Condition } from './condition.ts';
 import type { Settings } from './settings.ts';
 
-/** What a harness version makes of a run: its sessions, and the votes of its judges. */
+/** What a harness version makes of a run: its sessions and the votes of its judges. */
 export const PARTS = ['run', 'judge'] as const;
 
 export type Part = (typeof PARTS)[number];
@@ -14,7 +14,7 @@ export interface HarnessVersions {
 	readonly judge: string;
 }
 
-/** The versions that ran the sessions of a run and cast its votes, each one once, in code unit order. */
+/** The versions that ran the sessions of a run and cast its votes. Each one appears once in code unit order. */
 export interface RunVersions {
 	/** Also the versions that recorded the turns that the session continues. */
 	readonly run: readonly string[];
@@ -97,7 +97,7 @@ export class VersionCollector {
 		for (const version of judge) this.#judge.add(version);
 	}
 
-	/** Each version once, in code unit order. */
+	/** Each version once in code unit order. */
 	collect() {
 		return {
 			run: sortVersions(this.#run),
@@ -110,7 +110,7 @@ export function sortVersions(versions: ReadonlySet<string>) {
 	return [...versions].sort(compareCodeUnits);
 }
 
-/** The sentence of a warning about stale runs, as every reporter shows it. */
+/** The sentence of a warning about stale runs as every reporter shows it. */
 export function staleText(
 	{ condition, stale, finished, versions }: StaleRuns,
 	{ settings, versions: current }: Staleness,

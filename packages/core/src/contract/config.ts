@@ -18,6 +18,6 @@ export interface Config {
 	 * limit. At least 3, the first wave; defaults to 10.
 	 */
 	readonly maxRuns?: number;
-	/** The plugins that every case loads together, by name, unless a case or a turn names its own. Defaults to every plugin of the plugin source. */
+	/** The names of the plugins that every case loads together, unless a case or a turn names its own. Defaults to every plugin of the plugin source. */
 	readonly plugins?: readonly string[];
 }

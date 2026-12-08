@@ -21,7 +21,7 @@ interface RecordingSource extends SessionPlace {
 	readonly thread: string;
 }
 
-/** A completed turn always leaves its rollout, so a missing one means that Codex changed where it keeps them. */
+/** A completed turn always leaves its rollout. A missing one therefore means that Codex changed where it keeps them. */
 export class MissingRolloutError extends AscendoError {
 	override readonly name = 'MissingRolloutError';
 

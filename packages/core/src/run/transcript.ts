@@ -28,7 +28,9 @@ export function suiteCalls<Call>(
 	);
 }
 
-/** Every grader of a run shares one transcript, so that each index is computed once, on first access. */
+/**
+ * Every grader of a run shares one transcript, so that each index is computed once on first access.
+ */
 class LazyTranscript implements Transcript {
 	readonly messages: Transcript['messages'];
 	readonly calls: Transcript['calls'];

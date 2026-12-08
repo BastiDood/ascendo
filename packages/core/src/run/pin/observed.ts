@@ -5,7 +5,7 @@ import { surfaceDigests } from '#run/plugin/index.ts';
 
 import type { CaseObservations, PlannedInputs } from './file.ts';
 
-/** The digests of each plugin of the plugin source, by name. */
+/** The digests of each plugin of the plugin source by name. */
 type SourceDigests = PlannedInputs['plugins'];
 
 /** A finished run of a case with what it observed. */
@@ -85,7 +85,7 @@ function observationOf(
 }
 
 /**
- * The surface digest and the scope digest of each plugin of a set, by name. A plugin that the
+ * The surface digest and the scope digest of each plugin of a set by name. A plugin that the
  * plugin source does not have is absent. Execution spreads over the plugins that it has.
  */
 export function chainOf(set: readonly string[], digests: SourceDigests) {

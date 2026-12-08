@@ -22,7 +22,7 @@ const recorded = {
 };
 
 describe('a recording', () => {
-	test('names no path of the machine that recorded it, in any spelling', () => {
+	test('names no path of the machine that recorded it in any spelling', () => {
 		expect.assertions(2);
 
 		const scrubbed = scrub(textOf(recorded), locationsIn(recorded, 'recorded'));
@@ -62,7 +62,7 @@ describe('a recording', () => {
 });
 
 describe(shellOf, () => {
-	test('writes a Windows path below the temp folder below /tmp, and any other one by its drive', () => {
+	test('writes a Windows path below the temp folder below /tmp and any other one by its drive', () => {
 		expect.assertions(3);
 
 		expect(shellOf(TEMP, TEMP)).toBe('/tmp');

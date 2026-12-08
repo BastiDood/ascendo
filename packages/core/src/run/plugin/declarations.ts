@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { AscendoError } from '#errors.ts';
 import { accepts } from '#schema.ts';
 
-/** A server entry is passed to no one, so only its name matters; its fields stay unparsed. */
+/** A server entry is passed to no one. Only its name thus matters. Its fields stay unparsed. */
 const ServerEntries = z.record(z.string(), z.looseObject({}));
 
 /** The server names of `.mcp.json` of a Claude plugin: `{ "mcpServers": { ... } }`, or the server map itself. */
@@ -93,7 +93,7 @@ export const AgentMcpFile = z
 	.looseObject({ mcpServers: ServerEntries })
 	.transform(({ mcpServers }) => Object.keys(mcpServers));
 
-/** A server that no file names cannot be faked, so a run would contact the real one. */
+/** A server that no file names cannot be faked. A run would thus contact the real one. */
 export class UnsupportedMcpError extends AscendoError {
 	override readonly name = 'UnsupportedMcpError';
 	readonly plugin: string;
@@ -111,7 +111,7 @@ export class UnsupportedMcpError extends AscendoError {
 /**
  * The entries of manifest `mcpServers`: the server names that it declares inline and the
  * configuration files that it points to. An MCPB bundle or a URL names its servers only inside
- * the bundle, so it cannot be faked.
+ * the bundle. It thus cannot be faked.
  */
 export function manifestServersOf(
 	plugin: string,

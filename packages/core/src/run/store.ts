@@ -30,7 +30,7 @@ const GRADE = 'grade.json';
 const JUDGEMENT = 'judgement.json';
 const TRANSCRIPT = 'transcript.jsonl';
 
-// This module wrote the value as JSON, so a read needs no walk of each value.
+// This module wrote the value as JSON. A read thus needs no walk of each value.
 const StoredJson = z.custom<JsonValue>();
 
 /** `calls[server][tool]`; a fresh run holds whatever the tools returned, which graders must see as JSON. */
@@ -56,12 +56,12 @@ const StoredSession = z.strictObject({
 	changes: z.array(Change),
 	/** What the session observed of its plugins, which the lookup of its generation checks. */
 	observed: ObservedDigests,
-	/** Each plugin that the session observed whole, with the reason and the call. */
+	/** Each plugin that the session observed whole with the reason and the call. */
 	pessimized: z.array(StoredPessimization).readonly(),
 });
 export type StoredSession = z.infer<typeof StoredSession>;
 
-/** A stored attempt of a chain of sessions, with its session when it completed. */
+/** A stored attempt of a chain of sessions with its session when it completed. */
 interface StoredSessionAttempt extends StoredAttempt {
 	readonly attempt: number;
 	readonly session?: StoredSession;
@@ -82,7 +82,7 @@ export interface Entry<Value> {
 	readonly schema: z.ZodType<Value>;
 }
 
-/** The votes of one judge, before the vote rule, its weight, and `required` apply. */
+/** The votes of one judge before the vote rule, its weight, and `required` apply. */
 const StoredJudgement = z.strictObject({
 	/** The version of the judge harness that cast the votes. */
 	version: z.string(),
@@ -135,20 +135,20 @@ export class Store {
 	}
 
 	/**
-	 * The raw log of a recording or an attempt, at the path of its entry below `local/logs/<harness>/`. The
-	 * session writes it as it runs, outside the staging directory, so that a session that crashes
-	 * still leaves its messages.
+	 * The raw log of a recording or an attempt at the path of its entry below
+	 * `local/logs/<harness>/`. The session writes it as it runs. It lies outside the staging
+	 * directory, so that a session that crashes still leaves its messages.
 	 */
 	rawLogOf(entry: string) {
 		return join(this.logsOf(entry), 'raw.jsonl');
 	}
 
-	/** The directory of the raw logs of an entry, at its path below `local/logs/<harness>/`. */
+	/** The directory of the raw logs of an entry at its path below `local/logs/<harness>/`. */
 	logsOf(entry: string) {
 		return join(this.#logs, relative(this.#store, entry));
 	}
 
-	/** The session of a stored attempt wrote its trace, so a missing trace is a broken entry. */
+	/** The session of a stored attempt wrote its trace. A missing trace is thus a broken entry. */
 	async readTrace(generation: Generation, attempt: number) {
 		const text = await readFile(
 			join(this.attemptDirectory(generation, attempt), TRACE),
@@ -157,7 +157,7 @@ export class Store {
 		return StoredTrace.parse(JSON.parse(text));
 	}
 
-	/** The score of one `.ts` grader with `cache`, before its weight and `required` apply. */
+	/** The score of one `.ts` grader with `cache` before its weight and `required` apply. */
 	grade(generation: Generation, attempt: number, grade: string) {
 		const directory = join(this.attemptDirectory(generation, attempt), 'grades', grade);
 		return { directory, file: GRADE, schema: Score } satisfies Entry<Score>;
@@ -215,8 +215,8 @@ export class Store {
 	}
 
 	/**
-	 * The stored generations of a chain of sessions, in no order, with what each attempt observed. An
-	 * errored attempt counts too: it ran, and may have read a unit before it failed.
+	 * The stored generations of a chain of sessions in no order. They hold what each attempt
+	 * observed. An errored attempt counts too: it ran and may have read a unit before it failed.
 	 */
 	async sessionGenerations(chain: string) {
 		const directory = join(this.#sessions, chain);
@@ -233,8 +233,8 @@ export class Store {
 	}
 
 	/**
-	 * The stored generations of a chain of turn recordings, in no order, each with the `meta.json` of
-	 * its one recording.
+	 * The stored generations of a chain of turn recordings in no order. Each holds the `meta.json`
+	 * of its one recording.
 	 */
 	async turnGenerations(chain: string) {
 		const directory = join(this.#turns, chain);
@@ -252,14 +252,14 @@ export class Store {
 	}
 
 	/**
-	 * Marks a generation of a chain of sessions that `--force` starts, before its first session runs,
-	 * so that no later run chooses an older one.
+	 * Marks a generation of a chain of sessions that `--force` starts before its first session
+	 * runs, so that no later run chooses an older one.
 	 */
 	async markForcedSessions(generation: Generation) {
 		await markForced(this.#sessions, generation);
 	}
 
-	/** Marks a turn recording that `--force` starts, before it records. */
+	/** Marks a turn recording that `--force` starts before it records. */
 	async markForcedTurn(generation: Generation) {
 		await markForced(this.#turns, generation);
 	}
@@ -301,7 +301,7 @@ async function readAttempt(directory: string, attempt: number) {
 		: ({ attempt, completed: true, observed, session } satisfies StoredSessionAttempt);
 }
 
-/** The marker sits beside the generation, since a recording replaces its directory as a whole. */
+/** The marker sits beside the generation because a recording replaces its directory as a whole. */
 async function markForced(kind: string, { chain, number }: Generation) {
 	const directory = join(kind, chain);
 	await mkdir(directory, { recursive: true });

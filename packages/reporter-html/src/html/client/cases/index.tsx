@@ -54,7 +54,7 @@ const LEGEND = 'legend-cases';
 export function CaseList({ report }: { report: Report }) {
 	const rows = rowsOf(report);
 	const byRole = Map.groupBy(rows, ({ summary }) => summary.role);
-	// Graders belong to their case, so the list gives them one cell rather than a column each.
+	// Graders belong to their case. The list therefore gives them one cell rather than a column each.
 	const template = 'repeat(7, max-content) minmax(max-content, 1fr)';
 	const curves = curvesOf(report);
 	return (
@@ -170,7 +170,7 @@ function CaseLine({ row, confidence }: { row: CaseRow; confidence: number }) {
 }
 
 /**
- * One dot for each grader of a case, in the color of its mean score with the plugin. A click opens
+ * One dot for each grader of a case in the color of its mean score with the plugin. A click opens
  * the panel of their names and means. The cell keeps one width whatever the graders of the suite.
  */
 function GraderDots({ id, graders }: { id: string; graders: CaseSummary['plugin']['graders'] }) {
@@ -193,7 +193,7 @@ function GraderDots({ id, graders }: { id: string; graders: CaseSummary['plugin'
 	);
 }
 
-/** Each grader of a case by its name, with its mean score without and then with the plugin. */
+/** The name of each grader of a case and its mean score without and then with the plugin. */
 function GraderMeans({
 	graders,
 	baseline,
@@ -244,11 +244,11 @@ interface RolePanelProps {
 	readonly shifts: ReturnType<typeof shiftsOf>;
 }
 
-/** What a role shows before its cases: how reliably it passes, and how each case shifted. */
+/** What a role shows before its cases: how reliably it passes and how each case shifted. */
 function RolePanel({ curves, k, shortfall, shifts }: RolePanelProps) {
 	return (
 		<div class="col-span-full border-b">
-			{/* The list scrolls sideways, so the panel takes the width of the scroll container, which a container query gives, and stays in view. */}
+			{/* The list scrolls sideways. The panel therefore takes the width of the scroll container, which a container query gives. It also stays in view. */}
 			<div class="sticky left-0 flex w-[100cqw] flex-col items-center gap-3 px-4 py-4">
 				{curves.length > 1 ? (
 					<span class="flex items-center gap-3 text-xs text-muted-foreground">
@@ -270,7 +270,7 @@ function RolePanel({ curves, k, shortfall, shifts }: RolePanelProps) {
 	);
 }
 
-/** What the two dots of the conditions mean, in the key of a chart that shows both conditions. */
+/** What the two dots of the conditions mean. It sits in the key of a chart that shows both conditions. */
 function ConditionKey() {
 	return (
 		<>
@@ -291,7 +291,7 @@ function ErroredKey({ shortfall: { errored, depth, planned } }: { shortfall: Sho
 	return (
 		<span
 			class="flex items-center gap-1.5"
-			title={`${errored === 1 ? 'A run' : `${errored} runs`} errored, so \`pass^k\` ends at \`k = ${depth}\` of ${planned} planned runs. The next \`asc run full\` runs them again.`}
+			title={`${errored === 1 ? 'A run' : `${errored} runs`} errored. \`pass^k\` therefore ends at \`k = ${depth}\` of ${planned} planned runs. The next \`asc run full\` runs them again.`}
 		>
 			<span class={cn(OUTCOME.errored.icon, OUTCOME.errored.text)} />
 			{errored} {errored === 1 ? 'Error' : 'Errors'}
@@ -299,7 +299,7 @@ function ErroredKey({ shortfall: { errored, depth, planned } }: { shortfall: Sho
 	);
 }
 
-/** The mean cost of an attempt: the baseline, then the plugin, with the change. */
+/** The mean cost of an attempt: the baseline, then the plugin, and then the change. */
 function CostShift({ from, to }: { from: number | null; to: number | null }) {
 	return to === null ? (
 		<span />
@@ -353,7 +353,7 @@ function countState(fired: number, total: number) {
 	return fired === 0 ? ('silent' as const) : ('partial' as const);
 }
 
-/** The mean score of each grader, by its ID. */
+/** The mean score of each grader by its ID. */
 function meansOf(graders: CaseSummary['plugin']['graders']) {
 	return new Map(graders.map(({ id, summary }) => [id, summary.mean]));
 }
@@ -392,7 +392,7 @@ function GraderMean({ id, baseline, plugin }: GraderMeanProps) {
 }
 
 /**
- * The grader IDs that get a column of their own, in order. A single grader gets none, since the
+ * The grader IDs that get a column of their own in order. A single grader gets none because the
  * score of a run already is its score.
  */
 function columnsOf(graders: readonly { id: string }[]) {
@@ -486,7 +486,7 @@ function CaseKey({ confidence }: { confidence: number }) {
 			</dd>
 			<dt class="font-medium">Graders</dt>
 			<dd class={KEY_TEXT}>
-				One dot for each grader of the case, in the color of its mean score with the plugin.
+				One dot for each grader of the case in the color of its mean score with the plugin.
 				A click lists each grader with its mean score without and then with the plugin.
 			</dd>
 			<dt class="font-medium">Triggers</dt>
@@ -541,8 +541,8 @@ function CaseKey({ confidence }: { confidence: number }) {
 }
 
 /**
- * A mark of the legend, then what it means. The marks of every entry share one column, as wide as the
- * widest mark, so that no mark runs into its text and every text starts at the same edge.
+ * A mark of the legend, then what it means. The marks of every entry share one column. It is as wide
+ * as the widest mark, so that no mark runs into its text and every text starts at the same edge.
  */
 function KeyMark({ mark, children }: { mark: JSX.Element; children: JSX.Element }) {
 	return (

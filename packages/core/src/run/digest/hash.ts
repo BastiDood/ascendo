@@ -34,7 +34,7 @@ export function digestValue(value: JsonValue) {
 }
 
 function normalize(content: Uint8Array) {
-	// Without a CR, normalized text has the same bytes, so the scans and copies below are skipped.
+	// Without a CR, normalized text has the same bytes. The scans and copies below are then skipped.
 	if (!content.includes(CR)) return content;
 	// A NUL byte or bytes that are not UTF-8 mark binary content, which hashes as it is.
 	return isUtf8(content) && !content.includes(0)

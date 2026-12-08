@@ -16,7 +16,8 @@ export async function runJudge(
 	{ prompt, instructions, output, overrides, home, cwd, state, raw, signal, onTotals }: JudgeRun,
 ) {
 	const settings = sessionSettings(sandbox, overrides);
-	// The votes of one attempt share the home and the state directory, so they share `CODEX_HOME`.
+	// The votes of one attempt share the home and the state directory. They therefore share
+	// `CODEX_HOME`.
 	const codex = await codexFor(
 		sandbox,
 		{ home, state },

@@ -188,10 +188,10 @@ export async function openChain(
 }
 
 /**
- * The generation of a chain of sessions that every attempt of the chain uses in an invocation, with
- * the stored session of each attempt that completed, which a later run reuses. An errored session runs
- * again: its error can come from the harness, the API, or the network, and so say nothing about the
- * case. The run replaces its directory, its grades included.
+ * The generation of a chain of sessions that every attempt of the chain uses in an invocation. It
+ * holds the stored session of each attempt that completed, which a later run reuses. An errored
+ * session runs again. Its error can come from the harness, the API, or the network. It thus says
+ * nothing about the case. The run replaces its directory, its grades included.
  */
 export interface ChainGeneration {
 	readonly case: string;
@@ -203,7 +203,8 @@ export interface ChainGeneration {
 }
 
 /**
- * The generation that every attempt of a chain uses in this invocation, with its completed sessions.
+ * The generation that every attempt of a chain uses in this invocation. It holds the completed
+ * sessions of the generation.
  * `--force` marks the generation that it starts before any attempt runs.
  */
 async function generationOf(
@@ -234,7 +235,7 @@ async function generationOf(
 /**
  * A generation of the plugin condition needs the first wave to be reused, so that a reused case
  * carries at most the reuse bias of the first wave. A baseline session loads no plugin and observes
- * nothing, so it needs none.
+ * nothing. It therefore needs none.
  */
 function minimumAttemptsOf(condition: Condition) {
 	switch (condition) {
@@ -349,7 +350,7 @@ async function gradeAttempt(graded: Graded, changes: StoredSession['changes']) {
 	};
 }
 
-/** The databases close when the `.ts` graders settle, before any vote waits for a slot. */
+/** The databases close when the `.ts` graders settle. This happens before any vote waits for a slot. */
 async function checkAttempt(graded: Graded, changes: StoredSession['changes']) {
 	await using context = new SharedContext(graded, changes);
 	return await settleAll(

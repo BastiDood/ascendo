@@ -2,7 +2,7 @@ import { Adder } from 'd3-array';
 
 import type { SessionKind, TokenUsage, Totals } from './session.ts';
 
-/** The tokens of every session of one kind, and their cost when every one of them reported a cost. */
+/** The tokens of every session of one kind and their cost when every one of them reported a cost. */
 export interface KindTotals extends TokenUsage {
 	readonly costUsd?: number;
 }

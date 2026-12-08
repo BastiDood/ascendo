@@ -1,6 +1,6 @@
 import { AscendoError, formatError } from '#errors.ts';
 
-/** A usage limit that rejected a session, as the harness reports it. */
+/** A usage limit that rejected a session as the harness reports it. */
 export interface RateLimit {
 	readonly limit?: string;
 	/** An ISO instant. */
@@ -37,8 +37,8 @@ export interface FailureStop {
 export type Stop = UserInterrupt | RateLimitStop | FailureStop;
 
 /**
- * `signal` is the caller's interrupt. `stop` aborts with the first failure, or with a
- * `RateLimitedError`, and every session of the invocation observes it.
+ * `signal` is the caller's interrupt. `stop` aborts with the first failure or with a
+ * `RateLimitedError`. Every session of the invocation observes it.
  */
 export function stopOf(interrupted: boolean, { aborted, reason }: AbortSignal): Stop | undefined {
 	// An interrupt that follows a stop only ends the sessions that the stop already ends.

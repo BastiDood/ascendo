@@ -26,7 +26,7 @@ export type Path = readonly PropertyKey[];
 const PredicateShape = z.custom<Predicate<unknown>>(value => typeof value === 'function');
 
 // A value whose `~standard` property can validate is a Standard Schema, also when it is callable as
-// an ArkType type is; any other object is a subset.
+// an ArkType type is. Any other object is a subset.
 const SchemaShape = z.custom<StandardSchemaV1>(isStandardSchema);
 
 export interface Bounds {
@@ -34,7 +34,7 @@ export interface Bounds {
 	readonly max: number;
 }
 
-/** An absent `times` means at least once, and an absent bound of a range is open. */
+/** An absent `times` means at least once. An absent bound of a range is open. */
 export function boundsOf(times?: Times) {
 	if (typeof times === 'undefined') {
 		return { min: 1, max: Number.POSITIVE_INFINITY } satisfies Bounds;

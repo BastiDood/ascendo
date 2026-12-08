@@ -4,7 +4,7 @@ import type { Rows, SchemaModule } from '#run/discover/parse.ts';
 
 export type { SchemaModule } from '#run/discover/parse.ts';
 
-/** A row of a world, by the property names of its table, which only the adapter can check. */
+/** A row of a world keyed by the property names of its table, which only the adapter can check. */
 export type Row = Rows[string][number];
 
 /** A database of one session, which the adapter wraps for user code. */
@@ -17,7 +17,7 @@ export interface OpenDatabase {
 
 /**
  * The schema layer of the fake servers, such as `DRIZZLE` from `@ascendo/drizzle`. Ascendo owns each
- * SQLite database: it creates, seeds, snapshots, and restores it, and the adapter only reads
+ * SQLite database: it creates, seeds, snapshots, and restores it. The adapter only reads
  * `+schema.ts` and wraps the database for user code.
  */
 export interface DatabaseAdapter {

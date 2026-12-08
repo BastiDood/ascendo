@@ -6,9 +6,9 @@ import { ownOverrides, serverDigests } from '#run/launch.ts';
 import { startCopyOf } from '#run/starts.ts';
 
 /**
- * What a case asks and how it is graded, without the plugin, the harness, and the run settings, so
- * that a pin still matches the case after an upgrade. A judge that falls back to the run settings
- * changes with them, because it grades differently.
+ * What a case asks and how it is graded. It leaves out the plugin, the harness, and the run
+ * settings, so that a pin still matches the case after an upgrade. A judge that falls back to the
+ * run settings changes with them because it grades differently.
  */
 export async function caseDefinition(
 	{

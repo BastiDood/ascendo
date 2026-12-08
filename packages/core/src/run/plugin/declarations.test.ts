@@ -68,7 +68,7 @@ describe('the manifest of an Agent Plugin', () => {
 		category: 'Developer Tools',
 	};
 
-	test('accepts a manifest that Codex loads, with fields that Codex drops', () => {
+	test('accepts a manifest that Codex loads with fields that Codex drops', () => {
 		expect.assertions(1);
 
 		expect(AgentManifest.parse(manifest)).toStrictEqual(manifest);

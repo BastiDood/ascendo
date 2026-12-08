@@ -15,7 +15,7 @@ import { PARTS, type Part } from '#run/stale.ts';
 
 import { PIN_VERSION, type Pin, type PinInputs } from './file.ts';
 
-/** A case of a report, with its definition and the tallies of both conditions. */
+/** A case of a report with its definition and the tallies of both conditions. */
 export interface PinCase {
 	readonly id: string;
 	readonly role: Role;
@@ -32,7 +32,7 @@ export interface PinSource {
 	readonly cases: readonly PinCase[];
 }
 
-/** A harness version made this part of runs of the condition, and of none of its pinned runs. */
+/** A harness version made this part of runs of the condition and of none of its pinned runs. */
 interface VersionsChange {
 	readonly input: 'versions';
 	readonly condition: Condition;
@@ -95,7 +95,7 @@ export function casesOf(cases: readonly ReportCase[], definitions: PinInputs['de
 	);
 }
 
-/** `runSuite` and the schema of a report source define every case, so a missing one is a bug. */
+/** `runSuite` and the schema of a report source define every case. A missing one is thus a bug. */
 function definitionOf(definitions: PinInputs['definitions'], id: string) {
 	const definition = definitions[id];
 	if (typeof definition === 'undefined') throw new TypeError(`The report defines no case ${id}.`);
@@ -105,7 +105,7 @@ function definitionOf(definitions: PinInputs['definitions'], id: string) {
 export function pinOf({
 	id,
 	startedAt,
-	// Each case holds its own definition and observations, with the digests when its runs ran.
+	// Each case holds its own definition and observations. The observations hold the digests when its runs ran.
 	inputs: { definitions: _definitions, observed, ...pinned },
 	cases,
 }: PinSource) {
@@ -125,7 +125,7 @@ export function pinOf({
 	} satisfies Pin;
 }
 
-/** `buildReport` and the schema of a report source observe every case, so a missing one is a bug. */
+/** `buildReport` and the schema of a report source observe every case. A missing one is thus a bug. */
 function observedOf(observed: PinInputs['observed'], id: string) {
 	const observations = observed[id];
 	if (typeof observations === 'undefined') {

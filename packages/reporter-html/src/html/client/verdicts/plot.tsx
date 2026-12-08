@@ -19,7 +19,7 @@ interface IntervalPlotProps {
 /**
  * A forest plot row. Gridlines continue the ticks of the axis through the row, a stronger line marks
  * no change, and a dashed line marks the floor. A capped bar spans the confidence interval of the
- * change, and a dot marks its estimate. The estimate labels its dot, and each bound labels its cap.
+ * change. A dot marks its estimate. The estimate labels its dot. Each bound labels its cap.
  */
 export function IntervalPlot({
 	domain,
@@ -88,7 +88,7 @@ export function IntervalPlot({
 	);
 }
 
-/** What each mark of the interval plots means, under their table. */
+/** What each mark of the interval plots means. It sits under their table. */
 export function IntervalKey({ confidence }: { confidence: number }) {
 	return (
 		<span class="flex items-center gap-4 text-xs text-muted-foreground">
@@ -176,7 +176,7 @@ export function IntervalAxis({ domain }: { domain: Domain }) {
 	);
 }
 
-/** A capped bar across its box, as the interval plots and their key draw it. */
+/** A capped bar across its box as the interval plots and their key draw it. */
 function IntervalBar({ fill }: { fill: string }) {
 	return (
 		<>

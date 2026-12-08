@@ -27,7 +27,7 @@ export interface ListedFiles {
  * repository down applies without a call of Git.
  */
 export async function listPluginFiles(source: string, { root: project, reserved }: Project) {
-	// Another case of a path can open the same directory, so each one takes its spelling on disk.
+	// Another case of a path can open the same directory. Each one thus takes its spelling on disk.
 	const [plugin, root, ...excluded] = await Promise.all([
 		realpath(source),
 		realpath(project),
@@ -119,7 +119,7 @@ function keyOf(path: string) {
 	return toPosix(relative(root, path));
 }
 
-/** A harness follows a link, so a link counts as its target; a broken link has none. */
+/** A harness follows a link. A link thus counts as its target. A broken link has none. */
 async function targetOf(entry: Dirent) {
 	return entry.isSymbolicLink()
 		? await ifExists(async () => await stat(join(entry.parentPath, entry.name)))

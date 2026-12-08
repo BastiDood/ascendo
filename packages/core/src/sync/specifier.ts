@@ -5,14 +5,14 @@ interface Affix {
 	readonly suffix: string;
 }
 
-/** A subpath import without a wildcard, as in `"#db": "./src/db.ts"`. */
+/** A subpath import without a wildcard, such as `"#db": "./src/db.ts"`. */
 interface ExactImport {
 	readonly kind: 'exact';
 	readonly key: string;
 	readonly target: string;
 }
 
-/** A subpath import with one wildcard in the key and one in the target, as in `"#evals/*": "./evals/*"`. */
+/** A subpath import with one wildcard in the key and one in the target, such as `"#evals/*": "./evals/*"`. */
 interface PatternImport {
 	readonly kind: 'pattern';
 	readonly key: Affix;
@@ -44,7 +44,7 @@ interface ImportEntry {
 	readonly target: string;
 }
 
-/** The parsed form of one entry, as zero or one imports. */
+/** The parsed form of one entry: zero or one imports. */
 function parseImport({ key, target }: ImportEntry): SubpathImport[] {
 	const keyWildcards = countWildcards(key);
 	const targetWildcards = countWildcards(target);
@@ -97,7 +97,7 @@ export function toSpecifier({ imports, file, from }: SpecifierQuery) {
 	return relative.startsWith('.') ? relative : `./${relative}`;
 }
 
-/** The specifier that `entry` gives `target`, as zero or one matches. */
+/** The specifier that `entry` gives `target`: zero or one matches. */
 function matchImport(entry: SubpathImport, target: string): Match[] {
 	if (entry.kind === 'exact') {
 		return entry.target === target

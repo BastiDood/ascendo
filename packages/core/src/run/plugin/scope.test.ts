@@ -79,10 +79,10 @@ describe(checkScope, () => {
 		}).toThrow('gives the body of skills/triage/labels.md to skills/triage/labels.md');
 		expect(() => {
 			checkScope('claude', PLUGIN, claiming('file', 'body'));
-		}).toThrow('but its file to skills/triage/SKILL.md');
+		}).toThrow('It gives its file to skills/triage/SKILL.md');
 		expect(() => {
 			checkScope('claude', PLUGIN, claiming('body', 'file'));
-		}).toThrow('but its body to skills/triage/SKILL.md');
+		}).toThrow('It gives its body to skills/triage/SKILL.md');
 	});
 
 	test('rejects two units at one anchor and a name of two units', () => {

@@ -38,7 +38,7 @@ export function judgesOf(harnesses: readonly Harness[]) {
 	return byId.values().toArray();
 }
 
-/** Each harness ID names directories and front matter sections, so no two harnesses may share one. */
+/** Each harness ID names directories and front matter sections. No two harnesses may thus share one. */
 export function checkHarnessIds(harnesses: readonly Harness[]) {
 	const seen = new Set<string>();
 	for (const { id } of harnesses) {

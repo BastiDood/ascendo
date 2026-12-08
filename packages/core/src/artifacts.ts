@@ -1,5 +1,5 @@
 /**
- * Splits `.ascendo/` by lifecycle, with one directory for each harness below each lifecycle.
+ * Splits `.ascendo/` by lifecycle. Each lifecycle has one directory for each harness.
  * `pins/` holds the deliberate reference of each harness, which only `asc pin` writes and a team
  * commits. `store/` holds the paid evidence that later invocations reuse. `local/` holds everything
  * that is cheap to rebuild. Git ignores both. A new file goes to `store/` only when rebuilding it
@@ -34,7 +34,7 @@ export function pinFile(root: string, harness: string) {
 	return join(artifactsDirectory(root), 'pins', `${harness}.json`);
 }
 
-/** The raw session logs, in one directory for each harness, which `Store` lays out like its entries. */
+/** The raw session logs in one directory for each harness, which `Store` lays out like its entries. */
 export function logsDirectory(root: string) {
 	return join(localDirectory(root), 'logs');
 }
@@ -44,7 +44,7 @@ export function storeDirectory(root: string, harness: string) {
 	return join(artifactsDirectory(root), 'store', harness);
 }
 
-/** The suite reports, in one directory for each harness. */
+/** The suite reports in one directory for each harness. */
 export function reportsDirectory(root: string) {
 	return join(localDirectory(root), 'reports');
 }

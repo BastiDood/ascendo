@@ -30,7 +30,7 @@ export interface Invocation {
 	/** The project directory, which holds `.ascendo/`. */
 	readonly root: string;
 	readonly settings: Settings;
-	/** Every plugin of the plugin source with the scope of this harness, by name; a session loads the plugins of its set. */
+	/** Every plugin of the plugin source with the scope of this harness by name. A session loads the plugins of its set. */
 	readonly plugins: ReadonlyMap<string, ObservedCopy>;
 	/** The current digest of each unit and each whole plugin (`<plugin>:*`), which stored observations must match. */
 	readonly digests: ReadonlyMap<string, string>;
@@ -42,7 +42,7 @@ export interface Invocation {
 	/** The schema layer of the fake servers; without one, user code receives the SQLite databases. */
 	readonly database: DatabaseAdapter | undefined;
 	readonly store: Store;
-	/** The slots of the one scheduler of the invocation, as this harness sees them. */
+	/** The slots of the one scheduler of the invocation as this harness sees them. */
 	readonly scheduler: Slots;
 	/** The home of each session key, which its runs take turns in. */
 	readonly homes: Homes;
@@ -58,11 +58,12 @@ export interface Invocation {
 	readonly starts: ReadonlyMap<StartOrigin, StartCopy>;
 	readonly graderDigests: Memo<Case, Promise<string>>;
 	/**
-	 * The generation of each chain of sessions, by its chain key, which every attempt of the chain uses.
-	 * The chain key covers everything that the lookup depends on, so the first lookup holds for all.
+	 * The generation of each chain of sessions by its chain key, which every attempt of the chain
+	 * uses. The chain key covers everything that the lookup depends on. The first lookup thus holds
+	 * for all.
 	 */
 	readonly generations: Map<string, Promise<ChainGeneration>>;
-	/** The digest of a `.ts` grader with `cache`, by its file. */
+	/** The digest of a `.ts` grader with `cache` by its file. */
 	readonly checkDigests: Memo<string, Promise<string>>;
 	/** Several cases can continue one turn, which still records once per condition. */
 	readonly recordings: Memo<TurnJob<Turn>, Promise<Recording>>;

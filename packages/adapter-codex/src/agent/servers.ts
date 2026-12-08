@@ -12,7 +12,7 @@ import {
 	type Tool,
 } from '@modelcontextprotocol/server';
 
-/** A tool server of a session, on a loopback port of its own. */
+/** A tool server of a session on a loopback port of its own. */
 interface Listening {
 	readonly id: string;
 	readonly listener: HttpServer;
@@ -20,7 +20,7 @@ interface Listening {
 }
 
 /**
- * The tool servers of one session over Streamable HTTP. Codex runs in another process, so it reaches
+ * The tool servers of one session over Streamable HTTP. Codex runs in another process and reaches
  * them at a URL. The tool servers and their databases stay in this process.
  */
 export class ServedTools implements AsyncDisposable {
@@ -36,7 +36,10 @@ export class ServedTools implements AsyncDisposable {
 		);
 	}
 
-	/** The `mcp_servers` config of Codex. Each call is approved, as a user approves a server it installed. */
+	/**
+	 * The `mcp_servers` config of Codex. Each call is approved the way a user approves a server it
+	 * installed.
+	 */
 	get config() {
 		return Object.fromEntries(
 			this.#listening.map(({ id, listener }) => [
@@ -64,7 +67,7 @@ export class ServedTools implements AsyncDisposable {
 async function listen(server: ToolServer) {
 	const handler = createMcpHandler(() => mcpServerOf(server));
 	const listener = createServer();
-	// oxlint-disable-next-line typescript/no-misused-promises, typescript/strict-void-return -- the adapter answers its own failures with 500, so its promise never rejects
+	// oxlint-disable-next-line typescript/no-misused-promises, typescript/strict-void-return -- its promise never rejects because the adapter answers its own failures with 500
 	listener.on('request', toNodeHandler(handler));
 	listener.listen(0, '127.0.0.1');
 	await once(listener, 'listening');
@@ -81,8 +84,8 @@ function portOf(listener: HttpServer) {
 }
 
 /**
- * The handlers of the underlying server, because each tool server already gives the JSON Schemas of
- * its tools, which `registerTool` would validate again.
+ * The handlers of the underlying server. Each tool server already gives the JSON Schemas of its
+ * tools, which `registerTool` would validate again.
  */
 function mcpServerOf({ id, tools, call }: ToolServer) {
 	const listing = tools.map(tool => mcpToolOf(tool) satisfies Tool);

@@ -19,7 +19,7 @@ export interface ReportAssets {
 	readonly stylesheet: Asset;
 }
 
-/** A classic script, because a page opened from the file system cannot load a module script. */
+/** A classic script because a page opened from the file system cannot load a module script. */
 export async function buildAssets() {
 	const {
 		output: [script, ...assets],

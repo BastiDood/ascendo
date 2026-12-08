@@ -15,7 +15,7 @@ export class PluginLoadError extends AscendoError {
 }
 
 /**
- * The settings that enable the plugins of a marketplace. Claude Code loads each plugin in place, with
+ * The settings that enable the plugins of a marketplace. Claude Code loads each plugin in place with
  * the components of its entry.
  */
 export function marketplaceSettings(plugins: readonly LoadedPlugin[]) {
@@ -45,7 +45,7 @@ export function localPlugins(plugins: readonly LoadedPlugin[]) {
 	);
 }
 
-/** Claude Code skips a plugin that it cannot load, without an error of the session. */
+/** Claude Code skips a plugin that it cannot load. It gives the session no error. */
 export function checkLoaded(
 	plugins: readonly LoadedPlugin[],
 	{ plugins: loaded, plugin_errors: errors = [] }: ObservedPlugins,

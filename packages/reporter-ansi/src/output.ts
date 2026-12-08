@@ -39,7 +39,7 @@ const signedPercent = new Intl.NumberFormat('en-US', { ...RATE, signDisplay: 'ex
 const LOWEST = 0.01;
 const HIGHEST = 0.99;
 
-// A report starts in UTC so that its date does not depend on the time zone of the reader.
+// A report starts in UTC, so that its date does not depend on the time zone of the reader.
 const date = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' });
 
 const count = new Intl.NumberFormat('en-US');
@@ -435,7 +435,7 @@ function warningLines(pessimized: FinishedRun['pessimized'], paint: Paint) {
 	return lines;
 }
 
-/** Consecutive attempts collapse into a range: `#1-3` stands for three runs with one outcome. */
+/** Consecutive attempts collapse into a range, so that `#1-3` stands for three runs with one outcome. */
 export function formatAttempts(attempts: readonly number[]) {
 	const ranges: [number, number][] = [];
 	for (const attempt of attempts) {
@@ -643,7 +643,7 @@ function hasSpent({ costUsd, ...tokens }: KindTotals) {
 	return (costUsd ?? 0) > 0 || Object.values(tokens).some(value => value > 0);
 }
 
-/** A kind without a cost leaves the total cost unknown so that the total never understates it. */
+/** A kind without a cost leaves the total cost unknown, so that the total never understates it. */
 function totalOf(kinds: readonly KindTotals[]) {
 	const tokens = {
 		inputTokens: fsum(kinds, ({ inputTokens }) => inputTokens),
@@ -707,7 +707,7 @@ function verdictFormat(verdict: Verdict) {
 	}
 }
 
-/** The reference side of a comparison recedes so that the subject and the change stand out. */
+/** The reference side of a comparison recedes, so that the subject and the change stand out. */
 function reference(rate: number | undefined) {
 	return { text: rateText(rate), format: 'dim' } satisfies Cell;
 }
@@ -729,7 +729,7 @@ function deltaText(delta: number | undefined) {
 	return typeof delta === 'undefined' ? '' : formatDelta(delta);
 }
 
-/** Only 0 prints as 0% and only 1 prints as 100% so that no rate looks absent or perfect when it is not. */
+/** Only 0 prints as 0% and only 1 prints as 100%, so that no rate looks absent or perfect when it is not. */
 export function formatRate(rate: number) {
 	return percent.format(clampEnds(rate));
 }
@@ -761,7 +761,7 @@ interface Cell {
 
 interface Table {
 	readonly header: readonly string[];
-	/** Number columns align right so that their digits line up. */
+	/** Number columns align right, so that their digits line up. */
 	readonly numeric: readonly boolean[];
 	readonly rows: readonly (readonly Cell[])[];
 }
@@ -808,7 +808,7 @@ function widthsOf({ header, rows }: Table) {
 	);
 }
 
-/** The padding stays outside the style so that `trimEnd` removes it from the end of a line. */
+/** The padding stays outside the style, so that `trimEnd` removes it from the end of a line. */
 function padCell({ text, format }: Cell, width: number, numeric: boolean, paint: Paint) {
 	const padding = ' '.repeat(Math.max(0, width - text.length));
 	const styled = typeof format === 'undefined' ? text : paint(format, text);

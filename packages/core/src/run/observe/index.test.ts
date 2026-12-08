@@ -63,7 +63,7 @@ const OTHER = {
 	},
 } satisfies SessionPlugin;
 
-/** The probe plugin of the live runs, as Codex installs it. */
+/** The probe plugin of the live runs in the form that Codex installs. */
 const PROBE = {
 	name: 'probe',
 	copy: 'probe',
@@ -319,7 +319,7 @@ describe(observeSession, () => {
 
 	test.for([
 		[
-			'rg -l from an ancestor directory, in the live run',
+			'rg -l from an ancestor directory in the live run',
 			'../../../..\\+plugins\\probe\\skills\\triage.v2\\SKILL.md\r\n',
 			{ whole: [], units: [PROBE_TRIAGE], reasons: [] },
 		],
@@ -329,7 +329,7 @@ describe(observeSession, () => {
 			{ whole: ['probe'], units: [], reasons: ['unexplained'] },
 		],
 		[
-			'a table that cuts a path short, in the live run',
+			'a table that cuts a path short in the live run',
 			`\r\nFullName\r\n--------\r\n${CODEX_HOME}\\plugins\\cache\\ascendo\\p...\r\n`,
 			{ whole: ['probe', 'tracker'], units: [], reasons: ['unexplained'] },
 		],

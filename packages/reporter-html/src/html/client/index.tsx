@@ -4,7 +4,7 @@ import { hydrate, takeHydrationValue } from '@solidjs/web';
 import { islands, propsKey } from './islands.ts';
 
 // A marker whose name this version lacks stays static. The server writes every marker as an element
-// with its ID and its props (see `island.tsx`), so a marker without them is a defect.
+// with its ID and its props (see `island.tsx`). A marker without them is therefore a defect.
 for (const [name, { component: Component, props: schema }] of Object.entries(islands)) {
 	for (const element of document.querySelectorAll(`[data-island="${name}"]`)) {
 		if (!(element instanceof HTMLElement)) {
@@ -21,7 +21,7 @@ for (const [name, { component: Component, props: schema }] of Object.entries(isl
 			throw new TypeError(`The island ${islandId} has no props.`);
 		}
 
-		// A plain object, like the props of the island on the server (see `island.tsx`).
+		// A plain object like the props of the island on the server (see `island.tsx`).
 		const props = schema.parse(taken.value);
 		hydrate(() => <Component {...props} />, element, { renderId: islandId });
 	}

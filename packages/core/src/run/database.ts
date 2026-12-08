@@ -4,7 +4,7 @@ import type { DatabaseAdapter, OpenDatabase } from '#adapter/database.ts';
 
 import type { Insert, Server } from './discover/index.ts';
 
-/** The database of one server in one session: the SQLite database, and what user code receives as `db`. */
+/** The database of one server in one session: the SQLite database and what user code receives as `db`. */
 export class Database implements Disposable {
 	readonly client: DatabaseSync;
 	readonly handle: unknown;
@@ -72,7 +72,7 @@ function deserialize(bytes: Uint8Array) {
 	return client;
 }
 
-/** Without an adapter, user code receives the SQLite database itself, and discovery allowed no rows. */
+/** Without an adapter, user code receives the SQLite database itself. Discovery allowed no rows. */
 function openWith(
 	client: DatabaseSync,
 	{ schema }: Pick<Server, 'schema'>,
@@ -83,7 +83,7 @@ function openWith(
 				handle: client,
 				insert(table) {
 					throw new TypeError(
-						`Table ${table} has rows, but the suite has no database adapter.`,
+						`Table ${table} has rows. The suite has no database adapter.`,
 					);
 				},
 			} satisfies OpenDatabase)

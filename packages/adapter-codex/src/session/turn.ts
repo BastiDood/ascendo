@@ -101,10 +101,10 @@ function isTyped(type: string) {
 }
 
 /**
- * The tokens of the thread, without a price. Codex counts the cached and the newly cached input
- * tokens in `input_tokens`, so the rest is the input that no cache holds. `output_tokens` already
- * holds the reasoning tokens. The thread reports its totals, so a continued session also counts what
- * its recording spent, which core subtracts.
+ * The tokens of the thread without a price. Codex counts the cached and the newly cached input
+ * tokens in `input_tokens`. The rest is therefore the input that no cache holds. `output_tokens`
+ * already holds the reasoning tokens. Because the thread reports its totals, a continued session also
+ * counts what its recording spent, which core subtracts.
  */
 function totalsOf(
 	model: string,

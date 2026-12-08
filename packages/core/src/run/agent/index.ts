@@ -13,7 +13,7 @@ import { describeSession, ownTotals, type SessionKind, type Totals } from '#run/
 import { diffHashes } from './changes.ts';
 import { hashFiles } from './workspace.ts';
 
-/** A fake server of one session: its tools with their faults, and its database. */
+/** A fake server of one session: its tools with their faults and its database. */
 export interface OpenServer {
 	readonly id: string;
 	readonly tools: ServerStart<Server>['tools'];
@@ -40,7 +40,7 @@ export interface AgentRun extends Omit<
 	readonly resume?: Resume;
 }
 
-/** A recorded session to continue, with the totals that its transcript carries. */
+/** A recorded session to continue and the totals that its transcript carries. */
 export interface Resume {
 	readonly recording: string;
 	readonly carried: Totals;
@@ -70,7 +70,7 @@ export async function runAgent({
 	const before = await hashFiles(run.cwd, async path => await readFile(path));
 
 	const carried = resume?.carried;
-	// The first tool failure ends the session, and its error becomes the error of the run.
+	// The first tool failure ends the session. Its error becomes the error of the run.
 	const session: Writable<Omit<HarnessRun, 'servers'>> = {
 		...run,
 		record: kind === 'recording',

@@ -1,7 +1,7 @@
 /**
- * The non-blank shell commands that Claude Code runs from the raw body of a skill or a command, before
+ * The non-blank shell commands that Claude Code runs from the raw body of a skill or a command before
  * the model sees it: block forms, then inline forms. A fenced code block exempts neither form. Claude
- * Code escapes every argument that it substitutes, so only the text of the file counts.
+ * Code escapes every argument that it substitutes. Only the text of the file therefore counts.
  */
 export function inlineCommands(body: string) {
 	return [...blockCommands(body), ...spanCommands(blankCodeSpans(body))];

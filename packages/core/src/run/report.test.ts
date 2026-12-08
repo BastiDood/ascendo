@@ -12,7 +12,7 @@ const PARENT = {
 const ROOT = { plugin: 'other', reason: 'executes' } satisfies Pessimization;
 
 describe(pessimizationsOf, () => {
-	test('names the turn of each warning of a recorded turn, in the order of the conversation', () => {
+	test('names the turn of each warning of a recorded turn in the order of the conversation', () => {
 		expect.assertions(1);
 
 		// The walk finds the nearest turn first. Its parent follows.

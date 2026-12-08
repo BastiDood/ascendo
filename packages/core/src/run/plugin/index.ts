@@ -46,7 +46,7 @@ const AGENT_FILE = 'plugin.json';
 /** The manifest of Codex, which Codex also reads beside an Agent Plugins manifest for its hooks and apps. */
 const CODEX_FILE = '.codex-plugin/plugin.json';
 
-/** The manifests that declare servers as a Claude manifest does, in the order of Codex. */
+/** The manifests that declare servers as a Claude manifest does in the order of Codex. */
 const SERVER_FILES = [
 	['codex', CODEX_FILE],
 	['claude', '.claude-plugin/plugin.json'],
@@ -59,8 +59,8 @@ export interface ScopedCopy extends Omit<PluginCopy, 'contents'> {
 }
 
 /**
- * The copy under the scope of each harness by harness ID. It hashes the snapshot of the copy once.
- * No key hashes the files again. The scoped copies leave the bytes behind.
+ * The copy under the scope of each harness by harness ID. It hashes the snapshot of the copy once,
+ * so that no key hashes the files again. The scoped copies leave the bytes behind.
  */
 export function scopeCopy(
 	{ contents, ...copy }: PluginCopy,
@@ -87,7 +87,7 @@ export class PluginManifestError extends AscendoError {
 
 	constructor(root: string) {
 		super(
-			`${root} has no .claude-plugin/plugin.json, no .codex-plugin/plugin.json, and no plugin.json with an Agent Plugins $schema, so it is no plugin that Ascendo supports.`,
+			`${root} has no .claude-plugin/plugin.json, no .codex-plugin/plugin.json, and no plugin.json with an Agent Plugins $schema. It is no plugin that Ascendo supports.`,
 		);
 		this.root = root;
 	}
@@ -176,7 +176,7 @@ async function loadPlugin(root: string, project: Project, listing?: Listing) {
 	if (typeof other !== 'undefined') {
 		throw new InvalidPluginFileError(
 			other.manifest,
-			`It names the plugin ${other.name}, but ${first.manifest} names it ${first.name}.`,
+			`It names the plugin ${other.name}. ${first.manifest} names it ${first.name}.`,
 		);
 	}
 
@@ -264,7 +264,7 @@ function serverDeclaration(format: 'codex' | 'claude', manifest: string, value: 
 
 /**
  * An Agent Plugin declares its servers only in `mcp.json`. A root `plugin.json` is its manifest only
- * when its `$schema` names Agent Plugins, as Codex reads it. Any other file of that name is no
+ * when its `$schema` names Agent Plugins as Codex reads it. Any other file of that name is no
  * manifest.
  */
 function agentDeclaration(root: string, value: JsonValue | undefined) {

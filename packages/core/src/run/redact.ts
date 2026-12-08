@@ -26,7 +26,7 @@ export async function redactFile(file: string, credential: string) {
 	return redacted;
 }
 
-/** A credential is a header value without quotes or backslashes, so JSON text holds it as it is. */
+/** A credential is a header value without quotes or backslashes. JSON text thus holds it as it is. */
 export function redact(text: string, credential: string) {
 	return text.replaceAll(credential, PLACEHOLDER);
 }

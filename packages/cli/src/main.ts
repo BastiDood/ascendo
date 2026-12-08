@@ -32,7 +32,7 @@ const CONFLICTED = 1;
 // The exit code of an invocation whose plugin condition regressed against the pin.
 const REGRESSED = 2;
 
-// `styleText` checks the stream, so piped output and `NO_COLOR` get plain text.
+// `styleText` checks the stream. Piped output and `NO_COLOR` therefore get plain text.
 const paint = ((format, text) => styleText(format, text, { stream: stdout })) satisfies Paint;
 
 const SUITE = new Option(
@@ -198,8 +198,8 @@ try {
 
 /**
  * A stopped invocation still wrote its reports; the exit code says that they are incomplete. An
- * interrupt and a failure stop every harness, so each message prints once. A rate limit stops only
- * the harness that it names.
+ * interrupt and a failure stop every harness. Each message therefore prints once. A rate limit
+ * stops only the harness that it names.
  */
 function reportStops(reports: readonly Report[]) {
 	const messages = new Set<string>();

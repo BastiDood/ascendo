@@ -2,13 +2,13 @@ import type { PluginScope, UnitId } from '#adapter/harness.ts';
 import type { Trigger } from '#contract/grade.ts';
 import { AscendoError } from '#errors.ts';
 
-/** A trigger as the case writes it, with the unit that it names for each harness that runs the case. */
+/** A trigger as the case writes it and the unit that it names for each harness that runs the case. */
 export interface ExpectedTrigger extends Trigger {
-	/** The unit that the trigger names, by harness ID. */
+	/** The unit that the trigger names by harness ID. */
 	readonly units: ReadonlyMap<string, UnitId>;
 }
 
-/** The scope of each plugin for one harness, by plugin name. */
+/** The scope of each plugin for one harness by plugin name. */
 export type HarnessScopes = readonly [harness: string, scopes: ReadonlyMap<string, PluginScope>];
 
 export interface TriggerReference {

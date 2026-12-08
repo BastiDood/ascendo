@@ -15,7 +15,7 @@ const ALL = { suite: [tracker, mail], set: [tracker, mail] };
 const TRACKER = { suite: [tracker], set: [tracker] };
 
 describe(resolveWorld, () => {
-	test('starts every server, and seeds only what the world lists', () => {
+	test('starts every server and seeds only what the world lists', () => {
 		expect.assertions(3);
 
 		const [trackerStart, mailStart] = resolveWorld(

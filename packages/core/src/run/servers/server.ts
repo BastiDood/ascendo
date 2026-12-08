@@ -75,7 +75,7 @@ export function listTools(tools: readonly NamedTool[]) {
 
 export type ToolListing = ReturnType<typeof listTools>;
 
-/** The calls of each tool, by tool name, so that graders see every call in order. */
+/** The calls of each tool by tool name, so that graders see every call in order. */
 export function createToolServer({ id, tools, listing, db, onFailure }: ToolServerOptions) {
 	const byName = new Map<string, Registered>(
 		tools.map(({ tool: { name, tool }, faults }) => [name, { tool, faults, recorded: [] }]),
@@ -134,7 +134,7 @@ async function callOrReport(
 		return await callTool(call);
 	} catch (error) {
 		onFailure(new FakeToolError(failure, { cause: error }));
-		// The run aborts on the failure, so this answer only ends the call.
+		// The run aborts on the failure. This answer thus only ends the call.
 		return convertError(`Tool ${failure.tool} failed.`);
 	}
 }

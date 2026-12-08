@@ -85,7 +85,7 @@ function htmlDirectory(root: string) {
 	return join(localDirectory(root), 'html');
 }
 
-/** Where the page of a report goes, and how it links the assets. A harness named `assets` stays apart from them. */
+/** Where the page of a report goes and how it links the assets. A harness named `assets` stays apart from them. */
 export function layoutOf(directory: string, { harness, file, script, stylesheet }: Layout) {
 	const { name } = parse(file);
 	return {

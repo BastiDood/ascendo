@@ -14,8 +14,8 @@ const TOKENS = [
 
 /**
  * The tokens and the cost of each kind of session. The length of a bar is its tokens against the kind
- * with the most, and its segments split them by kind of token. The tokens of two harnesses do not add
- * up, so the rows of each harness form a facet when the run and the judge differ.
+ * with the most. Its segments split them by kind of token. The tokens of two harnesses do not add
+ * up. The rows of each harness therefore form a facet when the run and the judge differ.
  */
 export function Usage({ report }: { report: Report }) {
 	const kinds = kindsOf(report);
@@ -93,7 +93,7 @@ export function Usage({ report }: { report: Report }) {
 	);
 }
 
-/** Each kind of session that spent tokens, with the harness that ran it. */
+/** Each kind of session that spent tokens together with the harness that ran it. */
 export function kindsOf({ cost: { agent, judge, recording }, settings }: Report) {
 	return [
 		{ label: 'Agents', harness: settings.run.harness, totals: agent },

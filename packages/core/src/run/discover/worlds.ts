@@ -99,8 +99,8 @@ export interface ServerStart<Server extends WorldServer> {
 
 /**
  * One start for every server of the set in suite order. A run thus never looks a server up.
- * A view of `+schema.ts` cannot take rows, so a world that seeds one fails here instead of mid-run.
- * Only a database adapter inserts rows, so a world with rows needs one.
+ * A view of `+schema.ts` cannot take rows. A world that seeds one thus fails here instead of
+ * mid-run. Only a database adapter inserts rows. A world with rows thus needs one.
  */
 export function resolveWorld<Server extends WorldServer>(
 	owner: string,
@@ -126,7 +126,7 @@ function resolveServer<Server extends WorldServer>(
 	world: ServerWorld | undefined,
 	database: Pick<DatabaseAdapter, 'isTable'> | undefined,
 ) {
-	// A world seeds only the servers that it names, with only the tables and faults that it lists.
+	// A world seeds only the servers that it names. It seeds only the tables and faults that it lists.
 	const rows = world?.rows ?? {};
 	const faults = world?.faults ?? {};
 

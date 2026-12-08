@@ -3,7 +3,7 @@ import { transform } from '@solidjs/compiler';
 interface Component {
 	readonly source: string;
 	readonly filename: string;
-	/** `ssr` renders the page in Node, and `dom` hydrates its islands in the browser. */
+	/** `ssr` renders the page in Node. `dom` hydrates its islands in the browser. */
 	readonly generate: 'ssr' | 'dom';
 }
 

@@ -76,7 +76,7 @@ export interface SkillUsedOptions {
 
 /**
  * Scores 1 when the number of runs of `skill` satisfies `times`. A run is any run of the skill that
- * the harness reports, on any thread, subagents included.
+ * the harness reports on any thread, subagents included.
  */
 export function skillUsed({ plugin, skill, times }: SkillUsedOptions) {
 	const label = typeof plugin === 'undefined' ? skill : `${plugin}:${skill}`;

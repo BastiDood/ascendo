@@ -71,7 +71,7 @@ describe(splitFrontMatter, () => {
 		expect(yaml).toBe('name: a\n');
 	});
 
-	test('closes the front matter at the first --- anywhere, as Claude Code does', () => {
+	test('closes the front matter at the first --- anywhere as Claude Code does', () => {
 		expect.assertions(1);
 
 		expect(splitFrontMatter('---\ndescription: a --- b\n---\nbody')).toStrictEqual({

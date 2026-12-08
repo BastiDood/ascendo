@@ -28,7 +28,7 @@ interface Follower {
 	readonly plugin: string;
 	/** The normalized path of the plugin root after the marker; empty for a token. */
 	readonly path: string;
-	/** The root does not end with `/`, so the path of a file starts with one. */
+	/** The root does not end with `/`. The path of a file thus starts with one. */
 	readonly slash: boolean;
 	readonly trie: PathTrie;
 }
@@ -118,7 +118,7 @@ export function* mentionsIn(text: string, markers: Markers) {
 }
 
 /**
- * The files whose path the text spells from `start` and every file whose path extends one of them,
+ * The files whose path the text spells from `start` and every file whose path extends one of them
  * as a glob or a brace expansion after a full file name reads it. Each file that the walk passes
  * extends the first one. The files below the first one are therefore all of them.
  */

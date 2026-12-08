@@ -36,7 +36,7 @@ describe(attemptsOf, () => {
 		const later = attemptsOf(chains, { first: 3, last: 5 });
 
 		expect(later.map(({ attempt }) => attempt)).toStrictEqual([3, 4, 5]);
-		// The recordings are memoized by the turn job, so a new job would record the turn again.
+		// The recordings are memoized by the turn job. A new job would thus record the turn again.
 		expect(later[0]?.turn).toBe(first[0]?.turn);
 	});
 });
@@ -72,7 +72,7 @@ describe(planChains, () => {
 		expect(baseline?.turn).not.toBe(plugin?.turn);
 	});
 
-	test('the longest chain starts first, and the deeper session wins a tie', () => {
+	test('the longest chain starts first and the deeper session wins a tie', () => {
 		expect.assertions(1);
 
 		const [deep, flat] = planJobs(

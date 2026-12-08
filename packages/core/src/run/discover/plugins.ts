@@ -67,8 +67,8 @@ export function pluginSetOf(
 
 /**
  * Every server that a plugin under test declares has a fake of the same name, so that no session
- * contacts a real server. Every fake is a user server in every session, so plugins that declare
- * the same server share its fake.
+ * contacts a real server. Every fake is a user server in every session. Plugins that declare the
+ * same server thus share its fake.
  */
 export function checkFakes(
 	plugins: readonly DeclaringPlugin[],
@@ -84,9 +84,9 @@ export function checkFakes(
 }
 
 /**
- * The checked plugin scope of every plugin for every harness, by harness ID and then by plugin name. It
- * calls each scope before any session, so that a plugin that a harness cannot load fails early. A
- * suite without that harness never sees the rejection.
+ * The checked plugin scope of every plugin for every harness by harness ID and then by plugin name.
+ * It calls each scope before any session, so that a plugin that a harness cannot load fails early.
+ * A suite without that harness never sees the rejection.
  */
 export function scopesOf(
 	harnesses: readonly Pick<Harness, 'id' | 'scope'>[],

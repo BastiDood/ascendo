@@ -2,15 +2,15 @@ import type { JSX } from '@solidjs/web';
 import { cn } from 'cn';
 
 interface PopoverProps extends ButtonProps {
-	/** Spans the viewport below its trigger, as a wide table needs. */
+	/** Spans the viewport below its trigger as a wide table needs. */
 	readonly wide?: true;
 	readonly children: JSX.Element;
 }
 
 /**
  * A native popover. The browser opens it on a click of its trigger and closes it on a click outside
- * or on Escape, so it needs no script. It sits below its trigger, or above when the viewport has no
- * room below.
+ * or on Escape. It therefore needs no script. It sits below its trigger, or above when the viewport
+ * has no room below.
  */
 export function Popover({ id, label, class: classes, trigger, wide, children }: PopoverProps) {
 	return (
@@ -32,7 +32,7 @@ interface ButtonProps {
 	readonly trigger: JSX.Element;
 }
 
-/** The trigger of a popover, on its own where the panel must sit elsewhere in the document. */
+/** The trigger of a popover on its own. It serves where the panel must sit elsewhere in the document. */
 export function PopoverButton({ id, label, class: classes, trigger }: ButtonProps) {
 	const name = identOf(id);
 	return (
@@ -55,8 +55,8 @@ interface PanelProps {
 }
 
 /**
- * The panel of a popover. Inside a `<summary>`, a click on the panel would fold its section, so a
- * trigger there needs its panel outside the summary.
+ * The panel of a popover. Inside a `<summary>`, a click on the panel would fold its section. A
+ * trigger there therefore needs its panel outside the summary.
  */
 export function PopoverPanel({ id, wide, children }: PanelProps) {
 	const name = identOf(id);

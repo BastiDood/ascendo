@@ -33,7 +33,7 @@ export interface Chain<Case extends PlannedCase> {
 	readonly condition: Condition;
 	readonly turn?: TurnJob<TurnOf<Case>>;
 	readonly priority: number;
-	/** A vote waits for the session of its attempt, so it sits one level deeper. */
+	/** A vote waits for the session of its attempt. It thus sits one level deeper. */
 	readonly votePriority: number;
 }
 
@@ -52,16 +52,16 @@ interface ConditionPlan<Turn> {
 	readonly jobs: Map<Turn, Writable<TurnJob<Turn>>>;
 }
 
-// The chain length decides; the depth only breaks ties, so it must stay below this weight.
+// The chain length decides; the depth only breaks ties. The depth must thus stay below this weight.
 const CHAIN = 1000;
 
-/** The first vote of a judge runs alone, and the others follow it, so judging takes two steps of a chain. */
+/** The first vote of a judge runs alone. The others follow it. Judging thus takes two steps of a chain. */
 const JUDGE_STEPS = 2;
 
 /**
- * One chain for each case in each condition, planned once for every case of an invocation, so that
- * each turn has one job that every wave shares. Sessions on the longest chain start first, and the
- * deeper session wins a tie, so that a deep conversation does not finish last.
+ * One chain for each case in each condition. The chains are planned once for every case of an
+ * invocation, so that each turn has one job that every wave shares. Sessions on the longest chain
+ * start first. The deeper session wins a tie, so that a deep conversation does not finish last.
  */
 export function planChains<Case extends PlannedCase>({ cases, conditions }: ChainPlan<Case>) {
 	return conditions.flatMap(condition => {

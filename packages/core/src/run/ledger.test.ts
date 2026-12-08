@@ -19,7 +19,7 @@ describe(Ledger, () => {
 		});
 	});
 
-	test('leaves out the cost of a kind with a session without a cost, and keeps the other kinds', () => {
+	test('leaves out the cost of a kind with a session without a cost and keeps the other kinds', () => {
 		expect.assertions(3);
 
 		const ledger = new Ledger();

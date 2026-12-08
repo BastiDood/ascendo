@@ -35,7 +35,7 @@ const resumed = machine({
 });
 
 describe('a recording', () => {
-	test('names no path or thread of the machine that recorded it, in any spelling', () => {
+	test('names no path or thread of the machine that recorded it in any spelling', () => {
 		expect.assertions(3);
 
 		const scrubbed = scrub(textOf(recorded), locationsOf(recorded));
@@ -55,7 +55,7 @@ describe('a recording', () => {
 			[
 				resumed.session,
 				escaped(resumed.cwd),
-				// A forward-slash path comes back native. Windows reads it too.
+				// A forward-slash path comes back native, which Windows also reads.
 				`Get-Content -LiteralPath '${escaped(resumed.codexHome)}/${SKILL}'`,
 				`${href}/notes.md`,
 				escaped(escaped(resumed.cwd)),
@@ -65,8 +65,9 @@ describe('a recording', () => {
 });
 
 /**
- * A rollout line with each spelling that Codex writes: native, forward slashes, a `file:` URL, and
- * the arguments of a tool call as a JSON string.
+ * Each spelling that Codex writes in the form that a string of a rollout line holds: native, forward
+ * slashes, a `file:` URL, and a path in the arguments of a tool call. The arguments are a JSON string
+ * inside the string of the line. Their path is therefore escaped twice.
  */
 function textOf({ codexHome, cwd, session }: Machine) {
 	const skill = `${codexHome.replaceAll('\\', '/')}/${SKILL}`;

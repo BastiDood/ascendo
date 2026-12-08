@@ -17,7 +17,10 @@ export async function listFiles(directory: string) {
 	return entries.flatMap(entry => (entry.isFile() ? [join(entry.parentPath, entry.name)] : []));
 }
 
-/** Absent when the file is missing, is not JSON, or fails the schema, so that the caller treats it as stale. */
+/**
+ * Absent when the file is missing, is not JSON, or fails the schema, so that the caller treats it
+ * as stale.
+ */
 export async function readJson<Value>(file: string, schema: z.ZodType<Value>) {
 	const text = await ifExists(async () => await readFile(file, 'utf8'));
 	if (typeof text === 'undefined') return;

@@ -56,7 +56,7 @@ const STUB = {
 	},
 } satisfies Omit<Harness, 'id'>;
 
-/** A stub harness is a plain object, because `Harness` is plain data that `+config.ts` passes. */
+/** A stub harness is a plain object because `Harness` is plain data that `+config.ts` passes. */
 // oxlint-disable-next-line slopstopper/prefer-class-over-factory
 function harnessOf(id: string) {
 	return { ...STUB, id } satisfies Harness;

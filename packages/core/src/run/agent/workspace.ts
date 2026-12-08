@@ -7,8 +7,9 @@ import { listFiles } from '#run/files.ts';
 import { emptySessionDirectories, type SessionPaths } from '#run/homes.ts';
 
 /**
- * An empty home whose working directory holds a copy of `source`, and an empty state directory. No
- * state of an earlier run then reaches the session, and `+workspace/` stays the same for every run.
+ * An empty home whose working directory holds a copy of `source`. The home also has an empty state
+ * directory. No state of an earlier run then reaches the session. `+workspace/` then stays the same
+ * for every run.
  */
 export async function prepareHome(paths: SessionPaths, source: string | undefined) {
 	const { cwd } = paths;

@@ -4,7 +4,7 @@ import type { DatabaseSync } from 'node:sqlite';
 // oxlint-disable-next-line typescript/no-empty-object-type -- filled in by declaration merging
 export interface Servers {}
 
-/** Augmented by the database adapter of the suite, such as `@ascendo/drizzle`, with the type of its `database`. */
+/** The database adapter of the suite, such as `@ascendo/drizzle`, augments this with the type of its `database`. */
 // oxlint-disable-next-line typescript/no-empty-object-type -- filled in by declaration merging
 export interface Register {}
 

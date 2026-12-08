@@ -9,5 +9,5 @@ export function FacetCell({ span, children }: { span: number; children: JSX.Elem
 	);
 }
 
-/** A row of a facet; a line separates it from the row above, and the facet itself from the one above. */
+/** A row of a facet; a line separates it from the row above. A line also separates the facet itself from the one above. */
 export const FACET_ROW = 'border-t border-border/50 first:border-border';

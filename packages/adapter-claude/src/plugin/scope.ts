@@ -182,7 +182,7 @@ export function scope({ files, ...plugin }: PluginFiles) {
 	});
 }
 
-/** How Claude Code consumes a plugin: skills, docs, commands, and agents as units, and every other file as surface. */
+/** How Claude Code consumes a plugin. Skills, docs, commands, and agents are units. Every other file is surface. */
 export function scopeOf({ name, directory, entry, paths, manifests, settings, documents }: Plugin) {
 	if (typeof entry === 'undefined' && !manifests.has(MANIFEST) && directory !== name) {
 		throw new PluginDirectoryError(name, directory);

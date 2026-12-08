@@ -17,9 +17,9 @@ export interface CodexOptions extends CodexSettings {
 }
 
 /**
- * Codex through the Codex SDK, with the fake servers in this process. Every session starts from
- * `settings`, and the `codex:` section of a front matter overrides them. Codex reports tokens but no
- * price, so its sessions have no cost.
+ * Codex through the Codex SDK with the fake servers in this process. Every session starts from
+ * `settings`. The `codex:` section of a front matter overrides them. Its sessions have no cost
+ * because Codex reports tokens but no price.
  */
 export function codex({ id = 'codex', judge, ...given }: CodexOptions) {
 	const settings = Settings.parse(given);

@@ -16,6 +16,6 @@ export function formatError(error: unknown): string {
 			: `${message}\nCaused by: ${formatError(cause)}`;
 	}
 	if (error instanceof z.ZodError) return z.prettifyError(error);
-	// An operating system error describes the environment, and its stack only points into Node.
+	// An operating system error describes the environment. Its stack only points into Node.
 	return Error.isError(error) && 'syscall' in error ? error.message : inspect(error);
 }

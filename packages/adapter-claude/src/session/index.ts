@@ -72,7 +72,7 @@ export function sessionSettings({ settings }: Sandbox, overrides: JsonObject) {
 }
 
 /**
- * `CLAUDE_CODE_PROJECT_DIR_NAME` of every session. Each session has a config directory of its own,
+ * `CLAUDE_CODE_PROJECT_DIR_NAME` of every session. Each session has a config directory of its own
  * so that one name never collides and the session file of a recording sits at a known path.
  */
 export const PROJECT = 'session';
@@ -88,13 +88,16 @@ export interface SessionOptions {
 	readonly home: string;
 	/** Only a recorded turn keeps its session file, which later runs resume. */
 	readonly persist: boolean;
-	/** Receives the totals of the result as it arrives, before anything after the session can fail. */
+	/**
+	 * Receives the totals of the result as it arrives and before anything after the session can
+	 * fail.
+	 */
 	readonly onTotals: (totals: Totals) => void;
 	readonly signal: AbortSignal;
 	/**
 	 * Each message is written as it arrives, so that a session that crashes still leaves its
-	 * messages. Each slash command that the harness expands is written as
-	 * `{ "type": "hook", "input": … }`, because the message stream does not show it.
+	 * messages. The message stream does not show a slash command that the harness expands. Each one
+	 * is written as `{ "type": "hook", "input": ... }`.
 	 */
 	readonly raw: string;
 }
@@ -194,8 +197,8 @@ export async function runSession({
 			}
 		}
 	} catch (error) {
-		// The SDK throws after an error result, which already records the failure, and after an
-		// abort, whose reason the check below throws instead.
+		// The SDK throws after an error result, which already records the failure. It also throws
+		// after an abort. The check below throws the reason of the abort instead.
 		if (typeof result === 'undefined' && !signal.aborted) throw error;
 	}
 
@@ -203,7 +206,7 @@ export async function runSession({
 		await handle.write(`${redact(JSON.stringify(entry), secret)}\n`);
 	}
 
-	// A stop that lands after the result, while the stream closes, keeps the finished session.
+	// A stop that lands while the stream closes after the result keeps the finished session.
 	if (typeof result === 'undefined') signal.throwIfAborted();
 
 	const observed: Writable<SessionResult> = {
@@ -217,7 +220,7 @@ export async function runSession({
 	return observed;
 }
 
-/** `CLAUDE_CONFIG_DIR` of a session: `.claude/` in its home, as on the machine of a user. */
+/** `CLAUDE_CONFIG_DIR` of a session: `.claude/` in its home, which matches the machine of a user. */
 export function configOf(home: string) {
 	return join(home, '.claude');
 }

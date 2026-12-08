@@ -91,8 +91,8 @@ export function plannedRuns(cases: readonly SizedCase[], { runs, maxRuns }: Budg
 	for (let next = runs + 1; next <= maxRuns; ++next) {
 		if (detectable(predictedUnion(spread, next), spread.estimate) <= TARGET) return next;
 	}
-	// A first wave estimates the spread between the cases too roughly to give up on more runs, so a
-	// role that misses the target spends its runs up to the limit, which only narrows the interval.
+	// A first wave estimates the spread between the cases too roughly to give up on more runs. A role
+	// that misses the target thus spends its runs up to the limit, which only narrows the interval.
 	return Math.max(runs, maxRuns);
 }
 
@@ -112,7 +112,7 @@ function limitReasonOf(spread: Spread) {
 	return detectable(limitUnion(spread), spread.estimate) <= TARGET ? 'max-runs' : 'needs-cases';
 }
 
-/** The paired interval needs two cases, so one case has no spread. */
+/** The paired interval needs two cases. One case thus has no spread. */
 function spreadOf(cases: readonly SizedCase[]) {
 	const counted = cases.map(({ baseline, plugin }) => ({
 		subject: tallyOf(plugin),
@@ -130,7 +130,7 @@ function spreadOf(cases: readonly SizedCase[]) {
 
 	const pluginRun = perRunOf(cases, 'plugin', plugin);
 	const baselineRun = perRunOf(cases, 'baseline', baseline);
-	// The noise that the runs of each case add to its difference, at the runs that it completed.
+	// The noise that the runs of each case add to its difference at the runs that it completed.
 	const noise = fsum(
 		cases,
 		({ plugin: pluginScores, baseline: baselineScores }) =>
@@ -148,7 +148,7 @@ function spreadOf(cases: readonly SizedCase[]) {
 	} satisfies Spread;
 }
 
-/** The tally of the scores of one case in one condition, as a verdict reads it. */
+/** The tally of the scores of one case in one condition as a verdict reads it. */
 export function tallyOf(scores: readonly number[]) {
 	return { runs: scores.length, total: fsum(scores) } satisfies Tally;
 }
@@ -163,7 +163,7 @@ function perRunOf(cases: Iterable<SizedCase>, condition: Condition, { successes,
 	return mean(cases, sized => variance(sized[condition])) ?? rate * (1 - rate);
 }
 
-/** The interval at `runs` per case, with the rate of each condition and the spread held. */
+/** The interval at `runs` per case with the rate of each condition and the spread held. */
 function predictedUnion(
 	{ cases, estimate, between, perRun, plugin, baseline }: Spread,
 	runs: number,

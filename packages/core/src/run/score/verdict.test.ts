@@ -40,10 +40,10 @@ describe(verdictOf, () => {
 });
 
 describe(judgeRoles, () => {
-	test('takes the Newcombe bound when the paired interval collapses, and still gives the detectable effect when it improves', () => {
+	test('takes the Newcombe bound when the paired interval collapses and still gives the detectable effect when it improves', () => {
 		expect.assertions(3);
 
-		// Every difference is 1, so the paired interval is the point 1; 18/18 against 0/18 sets the lower bound.
+		// Every difference is 1. The paired interval is thus the point 1. 18/18 against 0/18 sets the lower bound.
 		const [targets] = judgeRoles(
 			Array.from({ length: 6 }, (_, index) => judged(`t${index}`, 'target', 3, 0)),
 			hypothesisOf,
@@ -51,7 +51,7 @@ describe(judgeRoles, () => {
 
 		expect(targets?.interval?.lower).toBeCloseTo(0.7513, 4);
 		expect(targets?.verdict).toBe('IMPROVED');
-		// The longer side is 1 − 0.7513, since the upper bound stays at 1.
+		// The longer side is 1 - 0.7513 because the upper bound stays at 1.
 		expect(targets?.detectable).toBeCloseTo((1 - 0.7513) * (1 + 0.8416 / 1.96), 3);
 	});
 

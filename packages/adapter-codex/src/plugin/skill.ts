@@ -50,7 +50,7 @@ export function* skillDirectoriesOf(paths: Iterable<string>) {
 }
 
 /**
- * A skill of the `SKILL.md` text in `directory`, as Codex lists it. Its name is the `name` of its front
+ * A skill of the `SKILL.md` text in `directory` as Codex lists it. Its name is the `name` of its front
  * matter. A missing or blank `name` gives the name of `directory`. `end` is the end of its front matter.
  * Throws for a front matter that Codex rejects or reads otherwise: one that is missing, is no YAML
  * mapping, has no `description`, has a `name` that is too long, or has a `metadata` of another shape.
@@ -91,8 +91,8 @@ function sanitizedText(table: ReadonlyMap<string, unknown>, key: 'name' | 'descr
 
 /**
  * The front matter as Codex finds it. Its first line trims to `---`. The next line that trims to `---`
- * closes it. One without lines counts as missing. Offsets count in the text with every CRLF as LF,
- * as `splitFrontMatter` turns it. `end` is the end of the closing line.
+ * closes it. One without lines counts as missing. Offsets count in the text after
+ * `splitFrontMatter` turns every CRLF into LF. `end` is the end of the closing line.
  */
 function frontMatterOf(text: string) {
 	const normalized = text.replaceAll('\r\n', '\n');
@@ -108,7 +108,7 @@ function frontMatterOf(text: string) {
 }
 
 /**
- * Each run of whitespace as one space, as `sanitize_single_line` has it. Leading and trailing
+ * Each run of whitespace as one space, which matches `sanitize_single_line`. Leading and trailing
  * whitespace goes. Whitespace is that of Rust's `char::is_whitespace`: JavaScript `trim` also strips
  * the BOM but keeps U+0085.
  */

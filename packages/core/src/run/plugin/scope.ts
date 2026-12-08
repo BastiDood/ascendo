@@ -49,7 +49,7 @@ export function checkScope(harness: string, { name, files }: PluginFiles, { unit
 			if (typeof other !== 'undefined') {
 				const [kind, owner] = other;
 				throw fail(
-					`gives the ${part} of ${path} to ${anchor}, but its ${kind} to ${owner}.`,
+					`gives the ${part} of ${path} to ${anchor}. It gives its ${kind} to ${owner}.`,
 				);
 			}
 			claimed.set(part, anchor);
@@ -84,9 +84,9 @@ function overlaps(a: PartKind, b: PartKind) {
 
 /** The digests of a plugin under its plugin scope for one harness, which the keys and the stored observations cover. */
 export interface PluginDigests {
-	/** The files and the entry, as the copy has them. */
+	/** The files and the entry as the copy has them. */
 	readonly full: string;
-	/** The surface of the plugin alone, before execution spreads over its set. */
+	/** The surface of the plugin alone before execution spreads over its set. */
 	readonly surface: string;
 	readonly scope: string;
 	/** The digest of each unit by its ID, `<plugin>:<anchor>`. */
@@ -154,7 +154,7 @@ function surfaceKinds(claimed: ReadonlySet<PartKind>) {
 }
 
 /**
- * The digest of the files and the entry, as the copy has them: the surface digest of a plugin whose
+ * The digest of the files and the entry as the copy has them: the surface digest of a plugin whose
  * set runs code and the digest of a plugin that a session observed whole.
  */
 export function fullDigest({ files, entry }: PluginFiles) {
@@ -200,7 +200,7 @@ function compareRoots({ marker: a, path: c }: Root, { marker: b, path: d }: Root
 	return byMarker === 0 ? compareCodeUnits(c, d) : byMarker;
 }
 
-/** The hash of each part by path and kind. A missing path counts as empty, as in `digestPaths`. */
+/** The hash of each part by path and kind. A missing path counts as empty as in `digestPaths`. */
 function digestParts(
 	{ files }: PluginFiles,
 	parts: readonly (readonly [string, readonly PartKind[]])[],
@@ -215,7 +215,7 @@ function digestParts(
 	return digestValue(typeof entry === 'undefined' ? { parts: hashes } : { parts: hashes, entry });
 }
 
-/** A Markdown file that is no UTF-8 has no halves, so either half hashes as the whole file. */
+/** A Markdown file that is no UTF-8 has no halves. Either half thus hashes as the whole file. */
 function hashPart(content: Uint8Array, kind: PartKind) {
 	if (kind === 'file' || !isUtf8(content)) return hashFile(content);
 	const halves = splitFrontMatter(decoder.decode(content));

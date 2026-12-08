@@ -11,14 +11,14 @@ const TokenUsage = z.strictObject({
 });
 export type TokenUsage = z.infer<typeof TokenUsage>;
 
-// Plain strings, because a cached session outlives the harness version whose unions narrow them.
+// Plain strings because a cached session outlives the harness version whose unions narrow them.
 export const SessionDescription = z.strictObject({
 	model: z.string().exactOptional(),
 	outcome: z.string().exactOptional(),
 	turns: z.number().exactOptional(),
 	durationMs: z.number().exactOptional(),
 	costUsd: z.number().exactOptional(),
-	/** The tokens of every model call of the session itself, by model, as `costUsd` counts them. */
+	/** The tokens of every model call of the session itself by model. `costUsd` counts them the same way. */
 	usage: z.record(z.string(), TokenUsage).exactOptional(),
 	errors: z.array(z.string()),
 });
@@ -27,12 +27,12 @@ export type SessionDescription = z.infer<typeof SessionDescription>;
 /** What a harness describes; the cost and the tokens follow from the totals that it reports. */
 export type HarnessDescription = Omit<SessionDescription, 'costUsd' | 'usage'>;
 
-/** An errored session is graded like a completed one, but no summary counts it, and no later run reuses it. */
+/** An errored session is graded like a completed one. No summary counts it. No later run reuses it. */
 export function statusOf(errors: SessionDescription['errors']) {
 	return errors.length === 0 ? 'completed' : 'errored';
 }
 
-/** What a session reports in total: the tokens of each model, and its cost when the harness prices it. */
+/** What a session reports in total: the tokens of each model and its cost when the harness prices it. */
 export const Totals = z.strictObject({
 	costUsd: z.number().exactOptional(),
 	usage: z.record(z.string(), TokenUsage),

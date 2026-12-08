@@ -15,9 +15,9 @@ export interface Import {
 }
 
 /**
- * The imports between the modules of a suite and of the project code that they reach, by POSIX path
- * relative to the suite. Ascendo, the files below `node_modules`, and the built-ins are not part of
- * it, so that a change there needs `--force`.
+ * The imports between the modules of a suite and of the project code that they reach. Each module
+ * is keyed by its POSIX path relative to the suite. Ascendo, the files below `node_modules`, and the
+ * built-ins are not part of it, so that a change there needs `--force`.
  */
 export class ModuleGraph {
 	readonly #suite: string;
@@ -82,8 +82,8 @@ export class ModuleGraph {
 }
 
 /**
- * Records each import of the suite until disposal. Node keeps a loaded module, so the graph holds only
- * the imports of modules that load while the recorder lives.
+ * Records each import of the suite until disposal. Node keeps a loaded module. The graph thus holds
+ * only the imports of modules that load while the recorder lives.
  */
 export class ImportRecorder implements Disposable {
 	readonly graph: ModuleGraph;

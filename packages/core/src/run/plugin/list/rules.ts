@@ -18,7 +18,7 @@ export class IgnoreRules {
 
 	constructor(layers: Layers) {
 		this.#layers = layers;
-		// Git folds the case of a path on some systems only, so clones would disagree.
+		// Git folds the case of a path on some systems only. Clones would thus disagree.
 		this.#matcher = ignore({ ignoreCase: false }).add([...layers.git, ...layers.own]);
 	}
 

@@ -77,14 +77,14 @@ export function checkOutcome(
 	return { id, weight, required, ...value, reused: cached } satisfies CheckGrade;
 }
 
-/** The first vote of a judge runs alone, and the others follow it, each as soon as a slot is free. */
+/** The first vote of a judge runs alone. The others follow it, each as soon as a slot is free. */
 export async function castJudge(id: string, ballot: Ballot, run: GradedRun, judging: JudgeContext) {
 	return await withFailure({ ...run, grader: id }, async () => await judge(id, ballot, judging));
 }
 
 /**
- * The vote rule, the weight, and `required` apply to the stored verdicts, so that changing them votes
- * no more. The outcome keeps each vote with its reason, in place of a rationale.
+ * The vote rule, the weight, and `required` apply to the stored verdicts, so that changing them
+ * votes no more. The outcome keeps each vote with its reason in place of a rationale.
  */
 export function judgeOutcome(
 	{ id, frontMatter: { weight, required } }: Judge,

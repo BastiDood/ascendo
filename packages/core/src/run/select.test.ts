@@ -19,7 +19,7 @@ describe(selectCases, () => {
 		expect(idsOf(['tracker/*'])).toStrictEqual(['tracker/create', 'tracker/search/stale']);
 	});
 
-	test('selects a case once, in the order of the suite, when several globs match it', () => {
+	test('selects a case once in the order of the suite when several globs match it', () => {
 		expect.assertions(1);
 
 		expect(idsOf(['tracker/create', 'tracker', 'greet'])).toStrictEqual([

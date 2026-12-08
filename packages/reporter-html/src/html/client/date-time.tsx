@@ -5,14 +5,14 @@ import * as z from 'zod/mini';
 export const DateTimeProps = z.object({ value: z.iso.datetime() });
 type DateTimeProps = z.infer<typeof DateTimeProps>;
 
-/** The server knows no reader, so it writes UTC and says so. */
+/** The server knows no reader. It therefore writes UTC and says so. */
 const UTC = new Intl.DateTimeFormat('en-US', {
 	dateStyle: 'medium',
 	timeStyle: 'short',
 	timeZone: 'UTC',
 });
 
-/** The locale and the time zone of the reader, with the zone named, since the server shows UTC. */
+/** The locale and the time zone of the reader. The zone is named because the server shows UTC. */
 const LOCAL = new Intl.DateTimeFormat([], {
 	year: 'numeric',
 	month: 'short',
@@ -23,9 +23,9 @@ const LOCAL = new Intl.DateTimeFormat([], {
 });
 
 /**
- * A point in time. The server knows neither the locale nor the time zone of the reader, so the server
- * and the hydrating browser render UTC. Only after hydration does the browser compute the local time.
- * The browser bundles this module, so it imports nothing that needs Node.
+ * A point in time. The server knows neither the locale nor the time zone of the reader. The server
+ * and the hydrating browser therefore render UTC. Only after hydration does the browser compute the
+ * local time. The browser bundles this module. It therefore imports nothing that needs Node.
  */
 export function DateTime({ value }: DateTimeProps) {
 	const date = new Date(value);

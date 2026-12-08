@@ -4,7 +4,10 @@ import type { Harness } from '#adapter/harness.ts';
 
 import type { ConfigExport } from './discover/index.ts';
 
-/** A harness by its ID, with the settings that its sessions start from. A type, so that the keys can hash it as JSON. */
+/**
+ * A harness by its ID and the settings that its sessions start from. It is a type, so that the keys
+ * can hash it as JSON.
+ */
 // oxlint-disable-next-line typescript/consistent-type-definitions
 export type HarnessSettings = {
 	readonly harness: string;
@@ -32,7 +35,7 @@ function settingsOf({ id, settings }: Harness) {
 	return { harness: id, settings } satisfies HarnessSettings;
 }
 
-/** The harnesses of the suite, in the order that `+config.ts` lists them. */
+/** The harnesses of the suite in the order that `+config.ts` lists them. */
 export function harnessesOf({ harness }: Pick<ConfigExport, 'harness'>) {
 	return 'start' in harness ? [harness] : harness;
 }

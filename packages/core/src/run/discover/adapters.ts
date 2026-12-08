@@ -7,7 +7,9 @@ export class MissingAdapterError extends AscendoError {
 	override readonly name = 'MissingAdapterError';
 
 	constructor(need: string) {
-		super(`${need}, so +config.ts must set database, such as DRIZZLE from @ascendo/drizzle.`);
+		super(
+			`${need}. +config.ts must therefore set database, such as DRIZZLE from @ascendo/drizzle.`,
+		);
 	}
 }
 

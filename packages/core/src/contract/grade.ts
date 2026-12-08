@@ -3,7 +3,7 @@ import type { JsonValue } from 'type-fest';
 import type { Database, Servers } from './servers.ts';
 import type { CallResult, RecordedCall } from './tool.ts';
 
-/** A tool the agent used, by harness name, including built-ins such as `Skill` and `Write`. */
+/** A tool that the agent used under its harness name, including built-ins such as `Skill` and `Write`. */
 export interface ToolUse {
 	readonly id: string;
 	readonly name: string;
@@ -48,7 +48,7 @@ export interface Transcript {
 	readonly reply: string;
 	readonly toolUses: readonly ToolUse[];
 	readonly calls: { readonly [S in keyof Servers]: ServerCalls<S> };
-	/** Each skill that the session ran, once per run, on any thread, subagents included. */
+	/** One entry for each run of a skill on any thread of the session, subagents included. */
 	readonly skills: readonly SkillRun[];
 }
 

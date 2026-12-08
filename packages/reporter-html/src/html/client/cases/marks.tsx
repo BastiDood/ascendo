@@ -14,7 +14,7 @@ import { OUTCOME } from '#html/client/ui/marks.ts';
 
 import { attemptLabel } from './runs.ts';
 
-/** How a trigger fared, as its badge shows it. */
+/** How a trigger fared as its badge shows it. */
 const TRIGGER = {
 	fired: { tone: TONE.positive, icon: 'icon-[lucide--zap]' },
 	partial: { tone: TONE.caution, icon: 'icon-[lucide--zap]' },

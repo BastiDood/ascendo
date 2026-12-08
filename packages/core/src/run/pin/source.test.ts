@@ -64,7 +64,7 @@ describe(pinnableReports, () => {
 		const files = ['c', 'b', 'a', 'z'].map(
 			id => ({ name: id, mode: 'full', id }) satisfies ReportFile,
 		);
-		// `b` is unreadable, so the reader gives none for it.
+		// `b` is unreadable. The reader thus gives none for it.
 		const reports = new Map<string, FullSource>([
 			['c', { ...fullReport('c'), stopped: { reason: 'interrupt' } }],
 			['a', fullReport('a')],
@@ -96,7 +96,7 @@ describe(pinnableOf, () => {
 });
 
 describe(PinSourceError, () => {
-	test('gives the rejection of each harness, with the short IDs of its reports that could be pinned', () => {
+	test('gives the rejection of each harness and the short IDs of its reports that could be pinned', () => {
 		expect.assertions(1);
 
 		const { message } = new PinSourceError([

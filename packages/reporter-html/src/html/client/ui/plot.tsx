@@ -3,7 +3,7 @@ import { cn } from 'cn';
 
 import type { Axis } from './axis.ts';
 
-/** Where a value of each axis sits in the plot area, as a percentage of its width or of its height from the top. */
+/** Where a value of each axis sits in the plot area as a percentage of its width or of its height from the top. */
 export interface Scales {
 	readonly x: (value: number) => number;
 	readonly y: (value: number) => number;
@@ -12,7 +12,7 @@ export interface Scales {
 interface PanelProps {
 	/** Absent where a grid of panels titles its columns instead. */
 	readonly title?: JSX.Element;
-	/** What the panel plots, in a sentence for assistive technology. */
+	/** What the panel plots as a sentence for assistive technology. */
 	readonly label: string;
 	/** Its ticks run evenly from one end of its domain to the other. */
 	readonly x: Axis;
@@ -38,10 +38,10 @@ interface PanelProps {
 	readonly columns?: readonly PlotColumn[];
 }
 
-/** A value of x of a line chart, with the card of every line at it. */
+/** A value of x of a line chart together with the card of every line at it. */
 export interface PlotColumn {
 	readonly x: number;
-	/** What the card says, in a sentence for assistive technology. */
+	/** What the card says as a sentence for assistive technology. */
 	readonly label: string;
 	readonly card: JSX.Element;
 }
@@ -50,18 +50,18 @@ export interface PlotColumn {
 export interface PlotPoint {
 	readonly x: number;
 	readonly y: number;
-	/** What the card says, in a sentence for assistive technology. */
+	/** What the card says as a sentence for assistive technology. */
 	readonly label: string;
 	readonly card: JSX.Element;
 }
 
 /**
  * A panel of one plot that fills the width it gets. A grid lays out the label of the y axis, its
- * ticks, the plot area, and the ticks and the label of the x axis, so that each takes the room of its
- * text. The ticks of an axis run evenly across it, so flex rows space their labels and their
- * gridlines. The plot area keeps its aspect ratio and stacks its layers in one cell. Only the marks
- * sit at their values. Each point gets a target over its mark, which opens its card on hover or focus
- * without a script.
+ * ticks, the plot area, and the ticks and the label of the x axis, so that each takes the room of
+ * its text. The ticks of an axis run evenly across it. Flex rows therefore space their labels and
+ * their gridlines. The plot area keeps its aspect ratio and stacks its layers in one cell. Only the
+ * marks sit at their values. Each point gets a target over its mark, which opens its card on hover
+ * or focus without a script.
  */
 export function Panel({
 	title,
@@ -77,7 +77,7 @@ export function Panel({
 	points,
 	columns,
 }: PanelProps) {
-	// The y axis grows upward, and a position counts from the top.
+	// The y axis grows upward. A position counts from the top.
 	const scales = { x: x.scale, y: (value: number) => 100 - y.scale(value) } satisfies Scales;
 	const rows = [...y.ticks].toReversed();
 	return (
@@ -147,8 +147,8 @@ function lineOf(zero: true | undefined, tick: number) {
 }
 
 /**
- * The lines of a plot, through points in percentages of the plot area. The drawing stretches with the
- * area, and its strokes keep their width.
+ * The lines of a plot through points in percentages of the plot area. The drawing stretches with the
+ * area. Its strokes keep their width.
  */
 export function Lines({ lines }: { lines: readonly PlotLine[] }) {
 	return (
@@ -179,7 +179,7 @@ export interface PlotLine {
 	readonly class: string;
 }
 
-/** A mark or a label centered on its point, in percentages of the plot area. */
+/** A mark or a label centered on its point. Its position is in percentages of the plot area. */
 export function At({
 	left,
 	top,
@@ -202,9 +202,9 @@ export function At({
 }
 
 /**
- * A band around each value of x, as wide as the step between two values, that shows a guide through
- * the value and its card while a pointer is over it or it has the focus. The card opens toward the
- * middle of the plot.
+ * A band around each value of x that is as wide as the step between two values. The band shows a
+ * guide through the value and its card while a pointer is over it or it has the focus. The card
+ * opens toward the middle of the plot.
  */
 function ColumnBands({
 	columns,
@@ -213,7 +213,7 @@ function ColumnBands({
 	columns: readonly PlotColumn[];
 	position: (value: number) => number;
 }) {
-	// The values of x of a line chart step evenly, so the first two give the width of every band.
+	// The values of x of a line chart step evenly. The first two therefore give the width of every band.
 	const [first, second] = columns;
 	const step =
 		typeof first === 'undefined' || typeof second === 'undefined'
@@ -243,7 +243,7 @@ function ColumnBands({
 }
 
 interface PointCardProps {
-	/** Where the mark sits, in percentages of the plot area. */
+	/** Where the mark sits in percentages of the plot area. */
 	readonly at: { readonly left: number; readonly top: number };
 	/** Which way the card opens: toward the middle of the plot, so that the section does not clip it. */
 	readonly toward: { readonly right: boolean; readonly down: boolean };

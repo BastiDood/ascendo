@@ -67,7 +67,7 @@ export class TurnCycleError extends AscendoError {
 	}
 }
 
-/** The ID of a conversation is one segment, because a turn reference is `<conversation>/<turn>`. */
+/** The ID of a conversation is one segment because a turn reference is `<conversation>/<turn>`. */
 const CONVERSATION_FILE = /^\+conversations\/(?<id>[^\/]+)\/(?<role>[^\/]+)$/v;
 
 export function groupConversationFiles(paths: readonly string[]) {
@@ -104,7 +104,7 @@ interface Linking<Link, Linked> {
 	readonly conversation: string;
 	readonly byId: ReadonlyMap<string, Link>;
 	readonly built: Map<Link, Linked>;
-	/** The chain of turns that the current visit descends through, to name a cycle. */
+	/** The chain of turns that the current visit descends through. The error of a cycle names it. */
 	readonly visiting: string[];
 	readonly build: (turn: Link, parent: Linked | undefined) => Linked;
 }

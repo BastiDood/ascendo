@@ -9,7 +9,7 @@ import { conditionLabel, formatRate } from '#html/client/ui/format.ts';
 import { Pill } from '#html/client/ui/pill.tsx';
 import { At, Lines, Panel, type PlotColumn, type Scales } from '#html/client/ui/plot.tsx';
 
-/** The rates of one condition of one role for each k, from 1 up to the fewest attempts of any of its cases. */
+/** The rates of one condition of one role for each k from 1 up to the fewest attempts of any of its cases. */
 export interface Curves {
 	readonly condition: RunRecord['condition'];
 	/** The chance that at least one of k attempts passes: pass@k. */
@@ -21,7 +21,7 @@ export interface Curves {
 /**
  * The curves of each role by the role, which never mix: a target must gain and a canary must hold. An
  * condition needs at least two attempts in every case of the role. With fewer, its two rates are both the
- * pass rate at k = 1, and tell nothing apart.
+ * pass rate at k = 1 and tell nothing apart.
  */
 export function curvesOf({ roles }: Report) {
 	return new Map(
@@ -50,8 +50,9 @@ export interface Shortfall {
 }
 
 /**
- * The errored runs of a role whose curves end before its planned runs; absent when they reach them,
- * and when no run errored, since a stop explains itself.
+ * The errored runs of a role whose curves end before its planned runs. They are absent when the
+ * curves reach the planned runs. They are also absent when no run errored because a stop explains
+ * itself.
  */
 export function shortfallOf(
 	{ verdicts, cases, runs }: Report,
@@ -75,14 +76,14 @@ export function shortfallOf(
 }
 
 /**
- * The axis of k. Up to a depth of 11, every k from 1 to the depth gets a tick, since k only takes
+ * The axis of k. Up to a depth of 11, every k from 1 to the depth gets a tick because k only takes
  * whole values. A deeper axis widens to about five round steps, such as 0 to 30 by 5.
  */
 function kAxis(depth: number) {
 	return axisOf({ min: 1, max: depth, count: depth <= 11 ? depth - 1 : 5, format: String });
 }
 
-/** The pass@k and the pass^k of the conditions of one role, one panel each, on the shared axis of k. */
+/** The pass@k and the pass^k of the conditions of one role in one panel each. The panels share the axis of k. */
 export function RoleReliability({ curves, x }: { curves: readonly Curves[]; x: Axis }) {
 	const y = axisOf({ min: 0, max: 1, count: 4, format: formatRate });
 	return (
@@ -140,7 +141,7 @@ function K() {
 }
 
 /**
- * Each line with its dots, and its last rate beside its end. Two ends that would overlap move apart,
+ * Each line with its dots and its last rate beside its end. Two ends that would overlap move apart,
  * the baseline below the plugin.
  */
 function CurveMarks({ scales, curves }: { scales: Scales; curves: readonly Line[] }) {
@@ -188,7 +189,7 @@ function CurveMarks({ scales, curves }: { scales: Scales; curves: readonly Line[
 	);
 }
 
-/** The dot of a condition, as `DOT` draws it: hollow for the baseline, solid for the plugin. */
+/** The dot of a condition as `DOT` draws it: hollow for the baseline, solid for the plugin. */
 function conditionDot(condition: RunRecord['condition']) {
 	switch (condition) {
 		case 'baseline':
@@ -213,7 +214,7 @@ function linesOf(curves: readonly Curves[], rate: 'any' | 'every') {
 	return curves.map(curve => ({ condition: curve.condition, rates: curve[rate] }));
 }
 
-/** Each value of k that a line reaches, with the card of the rate of every line at it. */
+/** Each value of k that a line reaches together with the card of the rate of every line at it. */
 function columnsOf(curves: readonly Line[]) {
 	return range(1, (max(curves, ({ rates }) => rates.length) ?? 0) + 1).map(k => {
 		const rates = curves.flatMap(({ condition, rates }) => {
@@ -281,7 +282,7 @@ export function AllPassPreview({ curves }: { curves: readonly Curves[] }) {
 	);
 }
 
-/** The pass^k, with k as a letter or as a number. */
+/** The pass^k. It shows k as a letter or as a number. */
 function PassHatK({ k }: { k: JSX.Element }) {
 	return (
 		<math class="text-muted-foreground">

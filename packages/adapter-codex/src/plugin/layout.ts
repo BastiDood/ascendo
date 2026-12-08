@@ -13,7 +13,7 @@ export const CACHE = ['plugins', 'cache', MARKETPLACE] as const;
 /** The root manifest, which Codex reads first when it is the manifest of an Agent Plugin. */
 export const AGENT_MANIFEST = 'plugin.json';
 
-/** The other manifests that Codex looks for, in this order. */
+/** The other manifests that Codex looks for in this order. */
 const MANIFESTS = [
 	'.codex-plugin/plugin.json',
 	'.claude-plugin/plugin.json',

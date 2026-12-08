@@ -47,7 +47,7 @@ export interface Recording {
 	readonly observed: ObservedDigests;
 	/** Each plugin that the recording session observed whole. Every session that resumes it warns about them. */
 	readonly pessimized: readonly Pessimization[];
-	/** Git keeps no empty directory, so a clone has no `workspace/` for a turn that left no files. */
+	/** Git keeps no empty directory. A clone therefore has no `workspace/` for a turn that left no files. */
 	readonly workspace?: string;
 }
 
@@ -128,7 +128,7 @@ export async function readSession(directory: string) {
 
 export { restore, scrub, type Aliases, type Location, type Locations } from './scrub.ts';
 
-/** The other spellings of a path, by kind. */
+/** The other spellings of a path keyed by kind. */
 export type Spell = (path: string) => Aliases;
 
 interface LocationPaths {
@@ -162,7 +162,7 @@ function locate(path: string, spell: Spell) {
 /**
  * The pessimizations with each call scrubbed of the locations. A call can hold a path that it escapes
  * itself, such as one in a string of a script. The scrub of the call text finds that path. The scrub
- * of the stored JSON misses it, since the JSON escapes it again.
+ * of the stored JSON misses it. The JSON escapes it again.
  */
 export function scrubbedCalls(pessimized: readonly Pessimization[], locations: Locations) {
 	// A call that pessimizes every plugin repeats once per plugin. Each distinct call is scrubbed once.

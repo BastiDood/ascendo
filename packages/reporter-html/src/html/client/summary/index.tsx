@@ -11,8 +11,9 @@ import { kindsOf, sumOf, Usage } from './usage.tsx';
 
 /**
  * What the invocation ran and spent on one strip: the cases, the runs, and their cost. A mean score
- * would mix the roles, which test different hypotheses, so the verdicts give the means of each role.
- * The cost adds up only when every kind of session has a price, and the tokens only within one harness.
+ * would mix the roles, which test different hypotheses. The verdicts therefore give the means of each
+ * role. The cost adds up only when every kind of session has a price. The tokens add up only within
+ * one harness.
  */
 export function SummaryStrip({ report }: { report: Report }) {
 	const { roles } = report;

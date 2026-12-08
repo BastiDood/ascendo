@@ -6,7 +6,7 @@ import type { Plugin } from 'rolldown';
 
 import { compileSolid } from './compile.ts';
 
-/** Solid compiles the JSX of each component for hydration, and Rolldown then strips the types. */
+/** Solid compiles the JSX of each component for hydration. Rolldown then strips the types. */
 export const SOLID = {
 	name: 'solid',
 	transform: {
@@ -18,7 +18,7 @@ export const SOLID = {
 } satisfies Plugin;
 
 /**
- * Tailwind builds each imported stylesheet from the classes of the sources that it names, and the
+ * Tailwind builds each imported stylesheet from the classes of the sources that it names. The
  * stylesheet leaves the script as an asset of its own. Tailwind resolves its own `@import`.
  */
 export const TAILWIND = {

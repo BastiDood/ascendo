@@ -31,9 +31,9 @@ interface HarnessSource {
 }
 
 /**
- * Pins, for each harness, the report whose ID starts with `prefix`, or else its newest complete
- * `full` report of the whole suite, so that the author chooses the reference. A harness without such a report keeps
- * its pin. When no harness has one, the error says why for each.
+ * For each harness, pins the report whose ID starts with `prefix`, or else its newest complete
+ * `full` report of the whole suite, so that the author chooses the reference. A harness without
+ * such a report keeps its pin. When no harness has one, the error says why for each.
  */
 export async function pinReport(root: string, prefix?: string) {
 	const directory = reportsDirectory(root);
@@ -79,7 +79,7 @@ async function checkConflicts(root: string, sources: readonly HarnessSource[]) {
 	if (conflicts.length > 0) throw new PinConflictError(conflicts);
 }
 
-/** The harnesses that wrote reports, in code unit order. */
+/** The harnesses that wrote reports in code unit order. */
 async function harnessesIn(directory: string) {
 	const entries = await ifExists(async () => await readdir(directory, { withFileTypes: true }));
 	return (entries ?? [])

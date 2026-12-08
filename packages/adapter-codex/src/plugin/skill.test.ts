@@ -11,7 +11,7 @@ describe(skillOf, () => {
 		expect(name).toBe('triage-issues');
 	});
 
-	test('collapses each run of whitespace in the name, as Codex does', () => {
+	test('collapses each run of whitespace in the name as Codex does', () => {
 		expect.assertions(1);
 
 		const { name } = skillOf(

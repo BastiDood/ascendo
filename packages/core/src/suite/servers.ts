@@ -19,7 +19,7 @@ export interface ServerFiles {
 }
 
 /**
- * The paths must be POSIX. The server ID is the name of the parent directory, because `sync` passes
+ * The paths must be POSIX. The server ID is the name of the parent directory because `sync` passes
  * paths relative to the project root, below any suite directory.
  */
 export function groupServerFiles(paths: readonly string[]) {

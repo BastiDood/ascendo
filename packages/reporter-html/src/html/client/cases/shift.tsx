@@ -32,7 +32,7 @@ export function shiftsOf(rows: readonly CaseRow[]) {
 }
 
 /**
- * One dot per case of a role: right costs more with the plugin, and up scores higher. The corners
+ * One dot per case of a role: right costs more with the plugin; up scores higher. The corners
  * name what each quadrant means.
  */
 export function ShiftPlot({ shifts }: { shifts: readonly Shift[] }) {
@@ -41,7 +41,7 @@ export function ShiftPlot({ shifts }: { shifts: readonly Shift[] }) {
 		score: shift.plugin.score - shift.baseline.score,
 		cost: shift.plugin.cost - shift.baseline.cost,
 	}));
-	// No change sits in the middle, and the axes reach at least two cents and ten points, so that
+	// No change sits in the middle. The axes reach at least two cents and ten points, so that
 	// their ticks fall on whole cents.
 	const cost = Math.max(0.02, max(changes, ({ cost }) => Math.abs(cost)) ?? 0);
 	const score = Math.max(0.1, max(changes, ({ score }) => Math.abs(score)) ?? 0);
@@ -78,7 +78,7 @@ export function ShiftPlot({ shifts }: { shifts: readonly Shift[] }) {
 	);
 }
 
-/** A case in its card: both means of each condition, and how the plugin changed them. */
+/** A case in its card: both means of each condition and how the plugin changed them. */
 function ShiftCard({ shift: { id, baseline, plugin } }: { shift: Shift }) {
 	return (
 		<span class="flex flex-col gap-1.5">
@@ -118,9 +118,9 @@ function CardRow({ term, value, change }: { term: string; value: string; change:
 }
 
 /**
- * What each quadrant of the plot of the cases means, in its corner of a two-by-two grid. Both axes
- * center no change, so the cells of the grid are the quadrants. The score decides the hue and the
- * cost its strength: green where the plugin scores higher, strongest when it also costs less, and
+ * What each quadrant of the plot of the cases means in its corner of a two-by-two grid. Both axes
+ * center no change. The cells of the grid are therefore the quadrants. The score decides the hue and
+ * the cost its strength: green where the plugin scores higher, strongest when it also costs less;
  * red where it scores lower, strongest when it also costs more.
  */
 function Corners() {

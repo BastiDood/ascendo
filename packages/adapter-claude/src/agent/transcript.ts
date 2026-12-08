@@ -19,8 +19,8 @@ type ToolResultContent = Extract<UserBlock, ToolResultType>['content'];
 const Json = z.json();
 
 /**
- * The SDK emits each content block of a turn as its own message, so consecutive messages of one
- * role merge. Subagent messages are left out, because graders judge the main thread.
+ * Consecutive messages of one role merge because the SDK emits each content block of a turn as its
+ * own message. Subagent messages are left out because graders judge the main thread.
  */
 export function normalizeMessages(prompt: string, messages: readonly SDKMessage[]) {
 	const normalized: Message[] = [{ role: 'user', parts: [{ type: 'text', text: prompt }] }];

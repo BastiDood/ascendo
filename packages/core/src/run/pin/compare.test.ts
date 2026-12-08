@@ -40,7 +40,7 @@ describe(comparePin, () => {
 		expect(plugin.map(({ cases }) => cases)).toStrictEqual([1]);
 	});
 
-	test('names only the inputs that differ from the pin, and no versions that it cannot compare', () => {
+	test('names only the inputs that differ from the pin and no versions that it cannot compare', () => {
 		expect.assertions(1);
 
 		const { changes } = comparePin(

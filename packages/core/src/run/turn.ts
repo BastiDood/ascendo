@@ -27,7 +27,7 @@ import { observeSession } from './observe/index.ts';
 import type { TurnJob } from './plan/index.ts';
 import { statusOf } from './session.ts';
 
-/** Later turns and cases resume a recording, so a recording must end without an error. */
+/** Later turns and cases resume a recording. A recording must thus end without an error. */
 export class TurnRecordingError extends AscendoError {
 	override readonly name = 'TurnRecordingError';
 	readonly conversation: string;
@@ -44,8 +44,8 @@ export class TurnRecordingError extends AscendoError {
 
 /**
  * The recording in the generation of the chain of the turn, which the turn records when the
- * generation holds none. `Invocation.recordings` memoizes it, so a turn chooses its generation once.
- * A recording is a fixed start, which no tally counts, so it needs no minimum of attempts.
+ * generation holds none. `Invocation.recordings` memoizes it. A turn thus chooses its generation
+ * once. A recording is a fixed start, which no tally counts. It thus needs no minimum of attempts.
  */
 export async function recordTurn(invocation: Invocation, job: TurnJob<Turn>) {
 	const { turn, condition } = job;

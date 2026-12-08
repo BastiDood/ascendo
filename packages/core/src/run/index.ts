@@ -71,9 +71,9 @@ export interface RunOptions {
 	readonly mode: Mode;
 	/** Selects the cases whose ID or group matches one of them; without a glob, every case of the suite runs. */
 	readonly globs: readonly string[];
-	/** The environment of the host, from which the harness takes its credentials and nothing else. */
+	/** The environment of the host. The harness takes its credentials and nothing else from it. */
 	readonly env: Readonly<Record<string, string | undefined>>;
-	/** Runs every selected session, and records every turn that it continues, again instead of reusing the cache. */
+	/** Runs every selected session again instead of reusing the cache. It also records every turn that it continues again. */
 	readonly force: boolean;
 	/** Finished runs stay in the cache and in the report. */
 	readonly signal: AbortSignal;
@@ -83,8 +83,8 @@ export interface RunOptions {
 }
 
 /**
- * How many of the runs planned so far for every harness have finished, this one included, and the
- * harness of this one. Each wave raises the total.
+ * How many of the runs planned so far for every harness have finished, this one included. It also
+ * holds the harness of this one. Each wave raises the total.
  */
 export interface Progress {
 	readonly finished: number;
@@ -157,7 +157,7 @@ export async function runSuite({
 	});
 	await using temporary = await TemporaryDirectory.create('ascendo-');
 	const { path: directory } = temporary;
-	// No harness ID has a plus sign. No directory of a harness therefore has one of these names.
+	// No harness ID has a plus sign, so that no directory of a harness has one of these names.
 	const {
 		config,
 		servers,
@@ -244,7 +244,9 @@ export async function runSuite({
 	);
 }
 
-/** Starts one harness, plans its chains, and reads its pin, so that its runs only wait for slots. */
+/**
+ * Starts one harness, plans its chains, and reads its pin, so that its runs only wait for slots.
+ */
 async function startHarness(
 	{
 		root,
@@ -336,9 +338,9 @@ function harnessCopies(copies: SharedRun['plugins'], harness: string) {
 }
 
 /**
- * Copies the plugins and discovers the suite on the copies. The scopes and the digests read the copy.
- * An edit of the source during the invocation therefore changes neither. Only this call holds the
- * bytes of the copies. Each copy is hashed once. The copies that it returns keep no bytes.
+ * Copies the plugins and discovers the suite on the copies. The scopes and the digests read the
+ * copy, so that an edit of the source during the invocation changes neither. Only this call holds
+ * the bytes of the copies. Each copy is hashed once. The copies that it returns keep no bytes.
  */
 async function discoverCopies(suite: string, loaded: LoadedSource<Plugin>, directory: string) {
 	const copies = await copyPlugins(loaded, directory);
@@ -429,8 +431,8 @@ interface Waves extends HarnessProgress {
 /**
  * Runs the waves of one role in two stages. Each wave gives every case of the role the same number
  * of new runs. After the first wave, the planner sizes at most one more wave from its completed
- * runs, once, up to `maxRuns`. `lite` caps `maxRuns` at the first wave, so it plans no second wave,
- * and a stopped harness runs no further wave.
+ * runs, once, up to `maxRuns`. `lite` caps `maxRuns` at the first wave. It thus plans no second
+ * wave. A stopped harness runs no further wave.
  */
 async function runWaves(waves: Waves, role: Role) {
 	const ids = new Set<string>();
@@ -452,7 +454,7 @@ async function runWaves(waves: Waves, role: Role) {
 
 /**
  * The stored run count of the sessions of the first wave, or else a new one. An edit of a grader
- * thus changes no run count, and a rerun of the same sessions plans no other wave.
+ * thus changes no run count. A rerun of the same sessions plans no other wave.
  */
 async function planRuns(
 	{ invocation, maxRuns, chains }: Waves,
@@ -481,7 +483,7 @@ async function planRuns(
 	return runs;
 }
 
-/** Read after each wave, since a stop can arrive while the sessions of a wave run. */
+/** Read after each wave because a stop can arrive while the sessions of a wave run. */
 function isHalted({ signal }: Invocation) {
 	return signal.aborted;
 }
@@ -549,7 +551,7 @@ async function discoverWithImports(suite: string, plugins: readonly DiscoveredPl
 	return { ...discovered, modules: recorder.graph };
 }
 
-/** The other attempts still report, so one failure costs only its own run. */
+/** The other attempts still report. One failure thus costs only its own run. */
 async function attemptOrInterrupt(
 	invocation: Invocation,
 	job: AttemptJob<Case>,

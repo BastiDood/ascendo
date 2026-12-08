@@ -70,6 +70,6 @@ export interface ToolResponse {
 export interface ToolServer {
 	readonly id: string;
 	readonly tools: readonly ToolDefinition[];
-	/** The arguments come from the agent as they are, and the tool validates them. */
+	/** The arguments come from the agent as they are. The tool validates them. */
 	readonly call: (tool: string, args: unknown) => Promise<ToolResponse>;
 }

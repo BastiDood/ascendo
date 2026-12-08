@@ -6,9 +6,10 @@ import { z } from 'zod';
 const Json = z.json();
 
 /**
- * Each item that a turn completed, in order, as the messages of its thread. A command, a patch, and
- * an MCP call each become a tool use with its result. An MCP tool is named `mcp__<server>__<tool>`,
- * as Claude Code names it, so that one grader reads both harnesses.
+ * Each item that a turn completed as the messages of its thread. The messages keep the order of the
+ * items. A command, a patch, and an MCP call each become a tool use with its result. An MCP tool
+ * gets the name `mcp__<server>__<tool>` that Claude Code gives it, so that one grader reads both
+ * harnesses.
  */
 export function normalizeItems(prompt: string, items: readonly ThreadItem[]) {
 	const normalized: Message[] = [{ role: 'user', parts: [{ type: 'text', text: prompt }] }];

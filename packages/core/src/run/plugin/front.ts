@@ -54,7 +54,7 @@ export function splitFrontMatter(text: string) {
 	};
 }
 
-/** The end of the run of whitespace at `start`, as the `\s` of a regular expression has it. */
+/** The end of the run of whitespace at `start` as the `\s` of a regular expression has it. */
 function whitespaceEnd(text: string, start: number) {
 	let end = start;
 	while (end < text.length && text.charAt(end).trim() === '') ++end;

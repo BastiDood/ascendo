@@ -23,7 +23,7 @@ export class MissingCredentialsError extends AscendoError {
 	}
 }
 
-/** An API key wins over an OAuth token, as it does in Claude Code. */
+/** An API key wins over an OAuth token. Claude Code applies the same order. */
 export function credentialsFrom({
 	ANTHROPIC_API_KEY: key,
 	CLAUDE_CODE_OAUTH_TOKEN: token,

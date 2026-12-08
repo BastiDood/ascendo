@@ -25,10 +25,10 @@ interface OtherResolution {
  * 1. A name that the scope of a loaded plugin lists leads to that unit. The scope lists names that
  *    `init` does not, such as the `name` of the front matter of a skill.
  * 2. Any other name that `init` lists leads to Claude Code, unless it starts with `<plugin>:` of a
- *    loaded plugin. A scope drops a name that two of its units share, and Claude Code still loads one.
+ *    loaded plugin. A scope drops a name that two of its units share. Claude Code still loads one.
  * 3. Any other name is unknown. Claude Code falls back from an exact name to a name with the prefix of
- *    the agent, and then to any skill whose name ends with `:<name>`, so it can load a unit of any
- *    loaded plugin.
+ *    the agent and then to any skill whose name ends with `:<name>`. It can therefore load a unit of
+ *    any loaded plugin.
  */
 export function resolverOf(
 	plugins: readonly Pick<AgentPlugin, 'name' | 'scope'>[],

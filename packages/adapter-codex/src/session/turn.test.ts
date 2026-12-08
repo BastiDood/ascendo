@@ -12,7 +12,7 @@ const USAGE = {
 };
 
 describe(TurnRecord, () => {
-	test('reports the totals of a completed turn at once, with only the uncached input as input', () => {
+	test('reports the totals of a completed turn at once with only the uncached input as input', () => {
 		expect.assertions(2);
 
 		const { record, reported } = recordOf('gpt-6-luna');
@@ -52,7 +52,7 @@ describe(TurnRecord, () => {
 		expect(session.errors).toStrictEqual([]);
 	});
 
-	test('fails a turn that never completed, with its errors', () => {
+	test('fails a turn that never completed and keeps its errors', () => {
 		expect.assertions(2);
 
 		const { record: failed } = recordOf('m');

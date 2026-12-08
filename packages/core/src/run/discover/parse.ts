@@ -50,7 +50,7 @@ export class InvalidOverridesError extends AscendoError {
 	}
 }
 
-/** A front matter as YAML gives it, before its schema parses it. */
+/** A front matter as YAML gives it before its schema parses it. */
 export const FrontMatterRecord = z.record(z.string(), z.json());
 export type FrontMatterRecord = z.infer<typeof FrontMatterRecord>;
 
@@ -89,7 +89,7 @@ export function parseSuiteFile<Output>(file: string, parse: () => Output) {
 	}
 }
 
-/** A tool module is user code, so the fake server hands it the handle of the database adapter as it is. */
+/** A tool module is user code. The fake server thus hands it the handle of the database adapter as it is. */
 export interface HandlerContext extends Omit<ToolContext<unknown, JsonValue>, 'db'> {
 	readonly db: unknown;
 }
@@ -139,10 +139,10 @@ const TurnReference = z.string().regex(TURN_REFERENCE, 'Expected <conversation>/
 // Every case states what it measures, so that no verdict rests on a default.
 const CaseRole = z.enum(ROLES);
 
-// The harnesses that run a case, by their IDs; a case without them runs on every harness.
+// The harnesses that run a case by their IDs. A case without them runs on every harness.
 const HarnessSet = z.array(z.string().min(1)).min(1);
 
-// The plugins that a session loads together, by the names of the plugin source.
+// The plugins that a session loads together by the names of the plugin source.
 const PluginSet = z.array(z.string().min(1)).min(1);
 
 // The IDs of the fake servers that a session gets. An empty set gives it none.
@@ -202,10 +202,10 @@ export type JudgeFrontMatter = z.infer<typeof JudgeFrontMatter>;
 // An adapter is a plain object of functions, which `z.custom` keeps as it is.
 const AdapterFunction = z.custom(value => typeof value === 'function', 'Expected a function.');
 
-/** The ID names directories, so it must be a plain name on every file system. */
+/** The ID names directories. It must thus be a plain name on every file system. */
 const HarnessId = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/v);
 
-// `overrides` only needs to validate, so it need not convert to JSON Schema.
+// `overrides` only needs to validate. It need not convert to JSON Schema.
 const OverridesShape = z.looseObject({
 	'~standard': z.looseObject({ version: z.literal(1), validate: AdapterFunction }),
 });
@@ -265,7 +265,7 @@ const Icon = z.strictObject({
 	theme: z.enum(['light', 'dark']).exactOptional(),
 } satisfies Record<keyof IconContract, z.ZodType>);
 
-// Ascendo computes `name`, `inputSchema`, and `outputSchema`, and the fake server does not support the tasks of `execution`.
+// Ascendo computes `name`, `inputSchema`, and `outputSchema`. The fake server does not support the tasks of `execution`.
 const ToolMetadata = z.strictObject({
 	title: z.string().exactOptional(),
 	description: z.string(),
@@ -311,7 +311,7 @@ const GraderExport = z.strictObject({
 }) satisfies z.ZodType<Grader>;
 export type GraderExport = z.infer<typeof GraderExport>;
 
-// Any export is allowed, because a schema module can also export views, relations, and helpers.
+// Any export is allowed because a schema module can also export views, relations, and helpers.
 export const SchemaModule = z.record(z.string(), z.unknown());
 export type SchemaModule = z.infer<typeof SchemaModule>;
 

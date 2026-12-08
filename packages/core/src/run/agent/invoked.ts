@@ -3,7 +3,7 @@ import type { SkillRun, Trigger } from '#contract/grade.ts';
 import { compareCodeUnits } from '#order.ts';
 import type { ExpectedTrigger } from '#run/discover/index.ts';
 
-/** Each run of a skill, in the order that the session ran them. */
+/** Each run of a skill in the order that the session ran them. */
 export function skillsOf(invoked: readonly Invoked[]) {
 	return invoked.flatMap(({ kind, plugin, name }) =>
 		kind === 'skill'
@@ -21,9 +21,9 @@ export function triggersOf(invoked: readonly Invoked[]) {
 }
 
 /**
- * The triggers of a run of `harness` as the report shows them, each once, in the order of their
- * names. Each expected trigger whose unit fired keeps the name that the case writes. Each other
- * unit that fired shows as `<plugin>:<anchor>`.
+ * The triggers of a run of `harness` as the report shows them. Each one appears once. They come in
+ * the order of their names. Each expected trigger whose unit fired keeps the name that the case
+ * writes. Each other unit that fired shows as `<plugin>:<anchor>`.
  */
 export function namedTriggers(
 	fired: readonly UnitId[],
@@ -52,7 +52,7 @@ function anchorTrigger(unit: UnitId) {
 	return { plugin: unit.slice(0, colon), name: unit.slice(colon + 1) } satisfies Trigger;
 }
 
-/** `<plugin>:<name>`, as `triggers` in `+prompt.md` writes a trigger. */
+/** `<plugin>:<name>`. This is how `triggers` in `+prompt.md` writes a trigger. */
 export function triggerName({ plugin, name }: Trigger) {
 	return `${plugin}:${name}`;
 }

@@ -1,11 +1,11 @@
 /**
- * The other spellings in which the programs of a session write a directory, by kind, such as the
- * form of a shell. The harness gives every path the same kinds on every system, so that a
+ * The other spellings in which the programs of a session write a directory keyed by kind, such as
+ * the form of a shell. The harness gives every path the same kinds on every system, so that a
  * recording from one system restores on another.
  */
 export type Aliases = Readonly<Record<string, string>>;
 
-/** A directory that a stored session names, with its aliases. */
+/** A directory that a stored session names and its aliases. */
 export interface Location {
 	readonly path: string;
 	readonly aliases: Aliases;
@@ -18,11 +18,12 @@ export interface Locations {
 	readonly home: Location;
 	/** Where the harness keeps its state, when that is outside the home, such as `CODEX_HOME` of `codex()`. */
 	readonly state?: Location;
-	/** The directory of each loaded plugin, by name; the baseline condition loads none. */
+	/** The directory of each loaded plugin keyed by name. The baseline condition loads none. */
 	readonly plugins: Readonly<Record<string, Location>>;
 	/**
 	 * The session ID, which every entry repeats. A recording replaces it, so that each resumed copy
-	 * gets a new one and copies never collide; a cached attempt is never resumed, so it keeps it.
+	 * gets a new one and copies never collide. A cached attempt is never resumed. It therefore keeps
+	 * the session ID.
 	 */
 	readonly session?: string;
 }
@@ -43,7 +44,7 @@ export function scrub(text: string, locations: Locations) {
 	return replaceAll(text, placeholders);
 }
 
-/** Replaces each placeholder with the location of this run, in the same spelling, escaped for a JSON string. */
+/** Replaces each placeholder with the location of this run. The location keeps the spelling of the placeholder and is escaped for a JSON string. */
 export function restore(text: string, locations: Locations) {
 	const paths = new Map(
 		entriesOf(locations).map(([placeholder, path]) => [placeholder, escapeJson(path)]),
@@ -108,7 +109,7 @@ function positionOf(text: string, search: string, from: number) {
 	return position === -1 ? Number.POSITIVE_INFINITY : position;
 }
 
-/** Each spelling of each location with its placeholder; each plugin has its own, by name. */
+/** Each spelling of each location with its placeholder. Each plugin has its own placeholder with its name. */
 function entriesOf({ cwd, home, state, plugins, session }: Locations) {
 	const named: [string, Location][] = [
 		['cwd', cwd],

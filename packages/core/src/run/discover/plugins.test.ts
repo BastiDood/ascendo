@@ -56,7 +56,7 @@ describe(scopesOf, () => {
 	const FILES = { name: 'probe', directory: 'probe', files: new Map<string, Uint8Array>() };
 	const SURFACE = { units: [], executes: false, roots: [] };
 
-	test('names the harness that rejects a plugin, with its reason as the cause', () => {
+	test('names the harness that rejects a plugin and gives its reason as the cause', () => {
 		expect.assertions(2);
 
 		const reason = new PluginSourceError('probe', 'is in the directory `other`.');

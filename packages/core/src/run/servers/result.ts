@@ -13,7 +13,7 @@ export interface Converted {
 	readonly response: ToolResponse;
 	/** What graders see in `transcript.calls`. */
 	readonly recorded: CallResult<JsonValue>;
-	/** The value of a `structured()` result, to validate against the output schema. */
+	/** The value of a `structured()` result. The output schema validates it. */
 	readonly structured?: z.infer<typeof JsonObject>;
 }
 

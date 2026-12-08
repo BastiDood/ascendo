@@ -12,7 +12,7 @@ declare module '@ascendo/core' {
 	}
 }
 
-/** The rows of a world for the tables of one `+schema.ts`, by the export name of each table. */
+/** The rows of a world for the tables of one `+schema.ts`, keyed by the export name of each table. */
 export type Rows<Schema> = {
 	readonly [K in ConditionalKeys<Schema, SQLiteTable>]?: Schema[K] extends infer Table extends
 		SQLiteTable
@@ -20,7 +20,7 @@ export type Rows<Schema> = {
 		: never;
 };
 
-/** Drizzle ORM v1 on `node:sqlite`: the tables of `+schema.ts`, and a Drizzle `db` for tool handlers and graders. */
+/** Drizzle ORM v1 on `node:sqlite`: the tables of `+schema.ts` and a Drizzle `db` for tool handlers and graders. */
 export const DRIZZLE = {
 	async ddl(schema) {
 		const [empty, current] = await Promise.all([

@@ -11,8 +11,8 @@ const { href: COMPONENTS } = new URL('./', import.meta.resolve('#html/index.tsx'
 const decoder = new TextDecoder();
 
 /**
- * Node cannot compile JSX, and below `node_modules` it also refuses to strip types. So Solid compiles
- * the JSX of each component for the server as Node loads it, and Rolldown strips the types.
+ * Node cannot compile JSX. Below `node_modules` it also refuses to strip types. So Solid compiles the
+ * JSX of each component for the server as Node loads it. Rolldown strips the types.
  */
 registerHooks({
 	load(url, context, next) {
@@ -25,7 +25,7 @@ registerHooks({
 			? compileSolid({ source: text, filename, generate: 'ssr' })
 			: text;
 
-		// The compiled component has no JSX left, so it parses as TypeScript.
+		// The compiled component has no JSX left. It therefore parses as TypeScript.
 		const { code, errors } = transformSync(filename.replace(/\.tsx$/v, '.ts'), typescript);
 		if (errors.length > 0) throw new AggregateError(errors, `Cannot compile ${filename}`);
 

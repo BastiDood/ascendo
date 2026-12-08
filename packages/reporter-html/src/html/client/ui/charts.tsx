@@ -63,7 +63,7 @@ export function changeBadge(better: number) {
 	return better < 0 ? TONE.negative : TONE.neutral;
 }
 
-/** The color of the text of a change by whether it is better, as `changeBadge` takes it. */
+/** The color of the text of a change by whether it is better as `changeBadge` takes it. */
 export function changeText(better: number) {
 	if (better > 0) return 'text-gain';
 	return better < 0 ? 'text-loss' : 'text-muted-foreground';

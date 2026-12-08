@@ -55,7 +55,7 @@ export function sessionSettings({ settings }: Sandbox, overrides: JsonObject) {
 
 /**
  * The `SKILL.md` of each skill of the user on Windows. There, Codex finds `~/.agents/skills` through
- * the profile folder of the account, which `HOME` and `USERPROFILE` do not change, and no setting
+ * the profile folder of the account, which `HOME` and `USERPROFILE` do not change. No setting
  * removes that root. Each session therefore disables each skill below it. Elsewhere, Codex finds the
  * root through `HOME`, which is the home of the session.
  */
@@ -83,7 +83,7 @@ async function skillFilesBelow(profile: string | undefined) {
 }
 
 /**
- * A Codex process for one session, because the config of a Codex instance applies to all its
+ * A Codex process for one session. The config of a Codex instance applies to all its
  * threads. `CODEX_HOME` is the state directory of the session, which core creates.
  */
 export async function codexFor(
@@ -108,10 +108,10 @@ export async function codexFor(
 /**
  * The config of every session. MXC is the native sandbox of Windows. It needs no setup and changes
  * no account, ACL, or firewall rule of the host. Without project root markers, the working directory
- * is the root of the project, so no config or skill of a parent directory reaches the session. The
- * shell commands of the agent get no variable whose name looks like a secret, such as the credential
- * of the session. The other settings keep the project instructions, the memories, the bundled skills
- * of Codex, and the `hidden` skills of the user out of the session.
+ * is the root of the project. No config or skill of a parent directory therefore reaches the session.
+ * The shell commands of the agent get no variable whose name looks like a secret, such as the
+ * credential of the session. The other settings keep the project instructions, the memories, the
+ * bundled skills of Codex, and the `hidden` skills of the user out of the session.
  */
 function isolation(hidden: readonly string[]) {
 	const config: Config = {
@@ -160,8 +160,9 @@ export interface TurnRun {
 }
 
 /**
- * Each event is written as it arrives, so that a session that crashes still leaves its events. Codex
- * reports a failed request only as a message, so a rate limit fails the session like any other error.
+ * Each event is written as it arrives, so that a session that crashes still leaves its events.
+ * Codex reports a failed request only as a message. A rate limit therefore fails the session like
+ * any other error.
  */
 export async function runTurn({
 	sandbox: { key },
@@ -187,8 +188,8 @@ export async function runTurn({
 			record.observe(event);
 		}
 	} catch (error) {
-		// An abort ends the stream, and its reason is thrown below instead. Codex exits with an error
-		// after a turn that failed, and the events of the turn already name the failure.
+		// An abort ends the stream. Its reason is thrown below instead. Codex exits with an error
+		// after a turn that failed. The events of the turn already name the failure.
 		if (!signal.aborted && !record.failed) throw error;
 	}
 

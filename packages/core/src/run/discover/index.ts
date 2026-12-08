@@ -63,16 +63,16 @@ const CONVERSATION_FILES = [
 	'+conversations/*/+workspace',
 ];
 
-/** A workspace is data, so a file in it never belongs to the suite, whatever its name. */
+/** A workspace is data. A file in it thus never belongs to the suite, whatever its name. */
 const WORKSPACE_FILES = '**/+workspace/**';
 
-/** A continued case starts from what its turn left, so a start of its own would be ignored. */
+/** A continued case starts from what its turn left. A start of its own would thus be ignored. */
 export class CaseStartStateError extends AscendoError {
 	override readonly name = 'CaseStartStateError';
 	readonly case: string;
 
 	constructor(evalCase: string) {
-		super(`Case ${evalCase} continues a turn, so it cannot have a +world.ts or a +workspace/.`);
+		super(`Case ${evalCase} continues a turn. It cannot have a +world.ts or a +workspace/.`);
 		this.case = evalCase;
 	}
 }
@@ -93,7 +93,7 @@ export interface Server {
 	readonly tools: readonly NamedTool[];
 }
 
-/** The overrides that a front matter gives each harness, by harness ID; a harness without a section has none. */
+/** The overrides that a front matter gives each harness by harness ID. A harness without a section has none. */
 export type Overrides = Readonly<Record<string, JsonObject>>;
 
 export interface Judge {

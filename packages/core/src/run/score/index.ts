@@ -50,7 +50,7 @@ export interface CheckGrade extends Graded {
 	readonly votes?: never;
 }
 
-/** The outcome of a judge: each vote with its reason, in order. */
+/** The outcome of a judge: each vote with its reason in order. */
 export interface JudgeGrade extends Graded {
 	readonly votes: readonly JudgeVerdict[];
 	readonly rationale?: never;
@@ -100,8 +100,8 @@ export interface SuiteSummary {
 }
 
 /**
- * The suite aggregates of the plugin condition of one role. Targets must gain and canaries must hold, so the
- * aggregates of the two never mix.
+ * The suite aggregates of the plugin condition of one role. Targets must gain and canaries must
+ * hold. The aggregates of the two thus never mix.
  */
 export interface RoleSummary {
 	readonly role: Role;
@@ -176,7 +176,7 @@ export interface CaseInput {
 	readonly triggers: readonly Trigger[];
 }
 
-/** Summarizes the plugin condition of each case, with its triggers. */
+/** Summarizes the plugin condition of each case and its triggers. */
 export function summarizeCases(cases: readonly CaseInput[], runs: Iterable<ScoredRun>) {
 	const byCase = runsByCase(runs, 'plugin');
 	return cases.map(({ id, role, triggers }) => {
@@ -225,7 +225,7 @@ function missed(expected: TriggerReading['expected'], completed: number) {
 	return expected.some(({ fired }) => fired < completed);
 }
 
-/** Adds the baseline condition to each case, with the difference of the means and the `SATURATED` flag. */
+/** Adds the baseline condition to each case. It also adds the difference of the means and the `SATURATED` flag. */
 export function compareCases(cases: readonly CaseSummary[], runs: Iterable<ScoredRun>) {
 	const byCase = runsByCase(runs, 'baseline');
 	return cases.map(({ id, role, plugin, triggers, flags }) => {
@@ -319,7 +319,7 @@ export interface SuiteCondition {
 	readonly summary: Summary;
 }
 
-/** Both conditions of each role that has a case, from the targets to the canaries. */
+/** Both conditions of each role that has a case from the targets to the canaries. */
 export function compareRoles(cases: readonly ComparedCaseSummary[]) {
 	return membersOf(cases).map(
 		({ role, members }) =>
@@ -335,7 +335,7 @@ export function compareRoles(cases: readonly ComparedCaseSummary[]) {
 	);
 }
 
-/** The cases of each role that has one, in the order of the roles. */
+/** The cases of each role that has one in the order of the roles. */
 function membersOf<T extends CaseSummary>(cases: readonly T[]) {
 	return ROLES.flatMap(role => {
 		const members = cases.filter(({ role: caseRole }) => caseRole === role);
@@ -379,7 +379,7 @@ function ratesUpTo(cases: readonly Summary[], depth: number, rate: typeof passAt
 	);
 }
 
-/** The unbiased estimator of Chen et al. (2021), as a product so that no binomial coefficient overflows. */
+/** The unbiased estimator of Chen et al. (2021). It is computed as a product so that no binomial coefficient overflows. */
 function passAtK({ runs, passes, k }: PassSample) {
 	if (runs - passes < k) return 1;
 
@@ -388,7 +388,7 @@ function passAtK({ runs, passes, k }: PassSample) {
 	return 1 - fail;
 }
 
-/** C(passes, k) / C(runs, k), as a product so that no binomial coefficient overflows. */
+/** C(passes, k) / C(runs, k). It is computed as a product so that no binomial coefficient overflows. */
 function passHatK({ runs, passes, k }: PassSample) {
 	if (passes < k) return 0;
 

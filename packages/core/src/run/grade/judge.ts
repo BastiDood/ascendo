@@ -59,7 +59,7 @@ export interface Evidence {
 }
 
 /**
- * Judges only read, so every judge of a run shares one home with one copy in its working
+ * Judges only read. Every judge of a run thus shares one home with one copy in its working
  * directory. The first vote that gets a slot makes it, so that no copy waits on the disk while its
  * votes wait for a slot. The copy keeps a judge from changing the stored attempt even outside its
  * tools.
@@ -158,7 +158,7 @@ async function castInSlot(
 	);
 }
 
-/** The overrides that a judge gives the judge harness `harness`, and its votes. */
+/** The overrides that a judge gives the judge harness `harness` and its votes. */
 export function resolveJudge(harness: string, { frontMatter: { votes }, overrides }: Judge) {
 	return { overrides: overrides[harness] ?? {}, votes };
 }

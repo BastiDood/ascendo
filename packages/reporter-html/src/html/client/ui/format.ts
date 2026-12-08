@@ -14,8 +14,8 @@ const dollars = new Intl.NumberFormat('en-US', {
 	minimumFractionDigits: 2,
 });
 /**
- * Scores repeat across thousands of cells and take only a few distinct values, so the strings stay
- * cached for the process; the distinct rates of a few reports bound the cache.
+ * Scores repeat across thousands of cells and take only a few distinct values. The strings therefore
+ * stay cached for the process; the distinct rates of a few reports bound the cache.
  */
 const rates = new Map<number, string>();
 
@@ -28,7 +28,7 @@ export function formatRate(rate: number) {
 	return text;
 }
 
-/** The difference of two rates, with its sign, such as +24%. */
+/** The signed difference of two rates, such as +24%. */
 export function formatChange(delta: number) {
 	return change.format(delta);
 }
@@ -71,7 +71,7 @@ export const VERDICT_TONE = {
 	},
 } satisfies Record<Verdict, { badge: string; mark: string; fill: string }>;
 
-/** The steps of the score scale, from a pass down to a failure, each with its lowest score. */
+/** The steps of the score scale from a pass down to a failure. Each step has its lowest score. */
 export const SCORE_SCALE = [
 	{ min: 1, label: 'Pass', fill: 'bg-score-pass' },
 	{ min: 0.75, label: 'At Least 75%', fill: 'bg-score-high' },

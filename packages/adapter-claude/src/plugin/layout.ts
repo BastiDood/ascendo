@@ -19,7 +19,10 @@ export const RELATIVE = './';
 /** The key of a marketplace entry that names the plugin directory. It names no component. */
 export const SOURCE = 'source';
 
-/** Files at or below these paths run code in every session, in any letter case. `bin/` joins the `PATH` of every shell. */
+/**
+ * Files at or below these paths run code in every session. The paths match in any letter case.
+ * `bin/` joins the `PATH` of every shell.
+ */
 export const PROCESS_PATHS = ['hooks/hooks.json', 'monitors/monitors.json', '.lsp.json', 'bin'];
 
 /** The shell spellings of the plugin root and the skill directory. Claude Code exports neither to the shell of the agent. */

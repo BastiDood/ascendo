@@ -18,7 +18,9 @@ import { PinInputs, PinTally } from './file.ts';
 /** How many complete `full` reports a rejection lists to pick from. */
 const RECENT = 5;
 
-/** `<startedAt>-<mode>-<id>.json`, as `writeReport` names it, so that a scan reads no `lite` report. */
+/**
+ * `<startedAt>-<mode>-<id>.json` as `writeReport` names it, so that a scan reads no `lite` report.
+ */
 const REPORT_FILE = /-(?<mode>lite|full)-(?<id>[0-9a-f]{32})\.json$/v;
 
 // A report summarizes more of each condition than its tally.
@@ -71,7 +73,7 @@ interface AmbiguousPrefix {
 
 export type Rejection = NoReport | RefusedReport | AmbiguousPrefix;
 
-/** Why a harness has no report to pin, with its newest reports that could be pinned. */
+/** Why a harness has no report to pin and its newest reports that could be pinned. */
 interface Rejected {
 	readonly rejection: Rejection;
 	readonly recent: readonly FullSource[];
@@ -171,7 +173,7 @@ export async function chooseReport(directory: string, prefix?: string) {
 		: sourceOf(picked);
 }
 
-/** The report files among `names`, newest first, because each name starts with `startedAt`. */
+/** The report files among `names`, newest first. The order holds because each name starts with `startedAt`. */
 export function reportFilesOf(names: readonly string[]) {
 	const files = names.flatMap(name => {
 		const match = REPORT_FILE.exec(name);
@@ -189,7 +191,7 @@ export function reportFilesOf(names: readonly string[]) {
 	return files.sort(({ name: a }, { name: b }) => compareCodeUnits(b, a));
 }
 
-/** `REPORT_FILE` matches only the modes, so this only narrows the type. */
+/** `REPORT_FILE` matches only the modes. This thus only narrows the type. */
 function modeOf(value: string) {
 	switch (value) {
 		case 'lite':

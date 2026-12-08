@@ -18,8 +18,8 @@ interface Identified {
 }
 
 /**
- * The cases whose ID, or one of whose groups, matches a glob, in the order of `cases`. Without a glob,
- * every case.
+ * The cases whose ID, or one of whose groups, matches a glob. They come in the order of `cases`.
+ * Without a glob, every case.
  */
 export function selectCases<Case extends Identified>(
 	cases: readonly Case[],

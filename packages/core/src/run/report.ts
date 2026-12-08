@@ -53,14 +53,16 @@ import type { Stop } from './stop.ts';
 import { REPORT_VERSION } from './version.ts';
 
 /**
- * The next invocation repeats only what the stop cut off: the session when it had not finished, or
- * only the grade when the session was already stored.
+ * The next invocation repeats only what the stop cut off. A session that had not finished runs again.
+ * A stored session is only graded again. A plugin generation with fewer completed attempts than the
+ * first wave is the exception. The generation lookup skips such a generation. The chain then runs the
+ * first wave again in a new generation.
  */
 export interface InterruptedRun extends GradedRun {
 	readonly status: 'interrupted';
 }
 
-/** An errored session is graded like a completed one, but only a completed run counts, and only a completed session is reused. */
+/** An errored session is graded like a completed one. Only a completed run counts. Only a completed session is reused. */
 export interface FinishedRun extends GradedRun, ScoredRun {
 	/** The session came from the store. */
 	readonly reused: boolean;
@@ -94,8 +96,9 @@ export interface TurnPessimizations {
 }
 
 /**
- * The pessimizations of a run. The turns come nearest first, as the walk up the parents of a turn finds
- * them. The run lists them in the order of the conversation. Its own session comes last.
+ * The pessimizations of a run. The turns come nearest first in the order that the walk up the
+ * parents of a turn finds them. The run lists them in the order of the conversation. Its own session
+ * comes last.
  */
 export function pessimizationsOf(
 	own: readonly Pessimization[],
@@ -109,14 +112,14 @@ export function pessimizationsOf(
 	return all;
 }
 
-/** How many runs the waves of a role planned, and why they stopped. */
+/** How many runs the waves of a role planned and why they stopped. */
 export interface WaveStop {
 	/** The planned runs of each case in each condition, also the ones that errored. */
 	readonly runs: number;
 	readonly reason: SizingReason;
 }
 
-/** A verdict of `full`, with the stop of the waves of its role. */
+/** A verdict of `full` and the stop of the waves of its role. */
 export interface SizedVerdict extends RoleVerdict {
 	/** Absent when the harness stopped before the decision of the role. */
 	readonly waves?: WaveStop;
@@ -327,7 +330,7 @@ function pessimizationCause(plugin: string, reason: PessimizationReason, called:
 	}
 }
 
-/** The ID keeps two invocations that start in the same second apart, and the mode lets `asc pin` skip `lite` reports unread. */
+/** The ID keeps two invocations that start in the same second apart. The mode lets `asc pin` skip `lite` reports unread. */
 export async function writeReport(root: string, harness: string, report: Report) {
 	const directory = join(reportsDirectory(root), harness);
 	await mkdir(directory, { recursive: true });
