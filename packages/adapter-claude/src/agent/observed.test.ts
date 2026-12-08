@@ -7,7 +7,7 @@ import { observedOf } from './observed.ts';
 
 type Message = Parameters<typeof observedOf>[0]['messages'][number];
 
-/** Claude Code lists the `name` of a skill's front matter, not the name of its directory. */
+/** Claude Code lists a skill by its directory. It leaves out the `name` of its front matter. */
 const init = {
 	skills: ['probe:triage-v2'],
 	agents: ['general-purpose', 'probe:code-reviewer'],
