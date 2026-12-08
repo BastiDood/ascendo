@@ -155,7 +155,7 @@ describe(observeSession, () => {
 	});
 
 	test.for([
-		['Bash', 'Bash {"command":"cat /run/+plugins/tracker/skills/triage/SKILL.md"}', [TRIAGE]],
+		['Bash', 'Bash cat /run/+plugins/tracker/skills/triage/SKILL.md', [TRIAGE]],
 		[
 			'a doc and each file whose path extends it',
 			'cat /run/+plugins/tracker/skills/triage/references/labels.md',
@@ -163,12 +163,12 @@ describe(observeSession, () => {
 		],
 		[
 			'PowerShell in another letter case',
-			String.raw`PowerShell {"command":"Get-Content C:\\RUN\\+PLUGINS\\TRACKER\\skills/triage\\SKILL.md"}`,
+			String.raw`PowerShell Get-Content C:\\RUN\\+PLUGINS\\TRACKER\\skills/triage\\SKILL.md`,
 			[TRIAGE],
 		],
 		[
-			'cmd',
-			`Bash ${JSON.stringify({ command: String.raw`cmd /c type C:\run\+plugins\tracker\skills\triage\SKILL.md` })}`,
+			'cmd in a JSON string',
+			String.raw`Bash cmd /c type C:\\run\\+plugins\\tracker\\skills\\triage\\SKILL.md`,
 			[TRIAGE],
 		],
 		[
@@ -177,11 +177,8 @@ describe(observeSession, () => {
 			[TRIAGE],
 		],
 		[
-			'Codex code mode',
-			codeMode(
-				String.raw`type C:\run\+plugins\tracker\skills\triage\SKILL.md`,
-				String.raw`C:\run\cwd`,
-			),
+			'Codex code mode, which escapes the path twice',
+			String.raw`exec type C:\\\\run\\\\+plugins\\\\tracker\\\\skills\\\\triage\\\\SKILL.md`,
 			[TRIAGE],
 		],
 		[
@@ -412,10 +409,4 @@ function observe(
 		units: [...units].sort(),
 		reasons: [...new Set(pessimized.map(({ reason }) => reason))].sort(),
 	};
-}
-
-/** A call of Codex code mode, which carries its command as a string of JavaScript in JSON. */
-function codeMode(cmd: string, workdir: string) {
-	const code = `tools.exec_command({cmd:${JSON.stringify(cmd)}, workdir:${JSON.stringify(workdir)}})`;
-	return `exec ${JSON.stringify({ code })}`;
 }

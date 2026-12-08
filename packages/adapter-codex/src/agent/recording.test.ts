@@ -38,7 +38,7 @@ describe('a recording', () => {
 	test('names no path or thread of the machine that recorded it, in any spelling', () => {
 		expect.assertions(3);
 
-		const scrubbed = scrub(lineOf(recorded), locationsOf(recorded));
+		const scrubbed = scrub(textOf(recorded), locationsOf(recorded));
 
 		expect(scrubbed).not.toContain('someone');
 		expect(scrubbed).not.toContain('ascendo-');
@@ -48,17 +48,19 @@ describe('a recording', () => {
 	test('restores the paths and the thread of the session that resumes it', () => {
 		expect.assertions(1);
 
-		const scrubbed = scrub(lineOf(recorded), locationsOf(recorded));
+		const scrubbed = scrub(textOf(recorded), locationsOf(recorded));
 		const { href } = pathToFileURL(resumed.cwd);
 
-		expect(JSON.parse(restore(scrubbed, locationsOf(resumed)))).toStrictEqual({
-			id: resumed.session,
-			cwd: resumed.cwd,
-			// A forward-slash path comes back native, which Windows also reads.
-			command: `Get-Content -LiteralPath '${resumed.codexHome}/${SKILL}'`,
-			link: `${href}/notes.md`,
-			arguments: JSON.stringify({ workdir: resumed.cwd }),
-		});
+		expect(restore(scrubbed, locationsOf(resumed))).toBe(
+			[
+				resumed.session,
+				escaped(resumed.cwd),
+				// A forward-slash path comes back native. Windows reads it too.
+				`Get-Content -LiteralPath '${escaped(resumed.codexHome)}/${SKILL}'`,
+				`${href}/notes.md`,
+				escaped(escaped(resumed.cwd)),
+			].join(' '),
+		);
 	});
 });
 
@@ -66,16 +68,21 @@ describe('a recording', () => {
  * A rollout line with each spelling that Codex writes: native, forward slashes, a `file:` URL, and
  * the arguments of a tool call as a JSON string.
  */
-function lineOf({ codexHome, cwd, session }: Machine) {
+function textOf({ codexHome, cwd, session }: Machine) {
 	const skill = `${codexHome.replaceAll('\\', '/')}/${SKILL}`;
 	const { href } = pathToFileURL(cwd);
-	return JSON.stringify({
-		id: session,
-		cwd,
-		command: `Get-Content -LiteralPath '${skill}'`,
-		link: `${href}/notes.md`,
-		arguments: JSON.stringify({ workdir: cwd }),
-	});
+	return [
+		session,
+		escaped(cwd),
+		`Get-Content -LiteralPath '${skill}'`,
+		`${href}/notes.md`,
+		escaped(escaped(cwd)),
+	].join(' ');
+}
+
+/** The path as a JSON string holds it, written out by hand. */
+function escaped(path: string) {
+	return path.replaceAll('\\', String.raw`\\`);
 }
 
 function machine({ home, session }: Pick<Machine, 'home' | 'session'>) {

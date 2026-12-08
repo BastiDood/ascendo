@@ -16,7 +16,8 @@ describe(scrubbedCalls, () => {
 	test('scrubs a path that the call escapes itself and keeps a pessimization without a call', () => {
 		expect.assertions(1);
 
-		const call = `exec ${JSON.stringify({ cmd: `Get-ChildItem '${PROBE}'` })}`;
+		// The command of the call is a JSON string. It escapes each backslash of the path.
+		const call = `exec Get-ChildItem '${PROBE.replaceAll('\\', String.raw`\\`)}'`;
 		const scrubbed = scrubbedCalls(
 			[
 				{ plugin: 'probe', reason: 'unexplained', call },
@@ -25,12 +26,11 @@ describe(scrubbedCalls, () => {
 			locations,
 		);
 
-		const placeholder = String.raw`Get-ChildItem '{{ascendo:state}}\plugins\cache\ascendo\probe'`;
 		expect(scrubbed).toStrictEqual([
 			{
 				plugin: 'probe',
 				reason: 'unexplained',
-				call: `exec ${JSON.stringify({ cmd: placeholder })}`,
+				call: String.raw`exec Get-ChildItem '{{ascendo:state}}\\plugins\\cache\\ascendo\\probe'`,
 			},
 			{ plugin: 'probe', reason: 'opaque' },
 		]);

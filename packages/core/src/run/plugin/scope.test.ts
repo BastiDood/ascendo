@@ -305,7 +305,8 @@ function scopeOf(units: readonly Unit[]) {
 const ENTRY: JsonObject = { name: 'probe', source: './probe' };
 
 const PLUGIN = pluginOf({
-	'.claude-plugin/plugin.json': '{ "name": "probe" }',
+	// The digests hash the manifest bytes. Nothing here parses them.
+	'.claude-plugin/plugin.json': 'manifest',
 	'skills/triage/SKILL.md': SKILL,
 	'skills/triage/labels.md': '---\ndescription: Labels.\n---\nBug, feature.\n',
 	'skills/triage/run.sh': 'exit 0',

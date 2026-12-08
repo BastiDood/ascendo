@@ -22,7 +22,7 @@ describe('tool result conversion', () => {
 
 		expect(converted).toStrictEqual({
 			response: {
-				content: [{ type: 'text', text: '{"id":4820}' }],
+				content: [{ type: 'text', text: JSON.stringify({ id: 4820 }) }],
 				structuredContent: { id: 4820 },
 			},
 			recorded: { type: 'structured', value: { id: 4820 } },

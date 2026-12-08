@@ -30,7 +30,7 @@ const SKILL_METADATA = 'agents/openai.yaml';
 /** The hooks of a plugin, which Codex runs in every session. */
 const HOOKS = 'hooks/hooks.json';
 
-/** The skill root without a `skills` path, and the one of every Agent Plugin. */
+/** The skill root without a `skills` path. It is also the skill root of every Agent Plugin. */
 const SKILLS = 'skills';
 
 /** A `skills` value that Codex ignores. `path` is the ignored path of a list. */
@@ -83,13 +83,29 @@ export class SkillNameError extends PluginSourceError {
 	}
 }
 
+/** A plugin with each of its manifests parsed. */
+export interface CodexPlugin extends PluginFiles {
+	/** Each manifest by its path. Each one is also a file of the plugin. */
+	readonly manifests: ReadonlyMap<string, JsonObject>;
+}
+
+/** The scope of the plugin. A manifest that does not parse as an object fails the plugin. */
+export function scope(plugin: PluginFiles) {
+	const manifests = new Map(
+		plugin.files
+			.entries()
+			.filter(([path]) => isManifest(path))
+			.map(([path, bytes]) => [path, parseManifest(plugin.name, path, bytes)] as const),
+	);
+	return scopeOf({ ...plugin, manifests });
+}
+
 /**
  * How Codex consumes a plugin. Each directory of a `SKILL.md` below a skill root is a skill. A nested
- * `SKILL.md` starts its own. Any other `SKILL.md` is a plain file. Codex has no plugin agents, so
- * every other file is surface.
+ * `SKILL.md` starts its own. Any other `SKILL.md` is a plain file. Codex has no plugin agents. Every
+ * other file is therefore surface.
  */
-export function scope({ name, files, entry }: PluginFiles) {
-	const manifests = new Map(manifestsOf(name, files));
+export function scopeOf({ name, files, manifests, entry }: CodexPlugin) {
 	const declarations =
 		typeof entry === 'undefined' ? [...manifests.values()] : [...manifests.values(), entry];
 	const declared = declarations
@@ -123,19 +139,12 @@ export function scope({ name, files, entry }: PluginFiles) {
 	} satisfies PluginScope;
 }
 
-/** Each manifest by its path. A manifest that does not parse as an object fails the plugin. */
-function* manifestsOf(plugin: string, files: ReadonlyMap<string, Uint8Array>) {
-	for (const [path, content] of files) {
-		if (isManifest(path)) yield [path, parseManifest(plugin, path, content)] as const;
-	}
-}
-
 /**
- * Whether Codex finds a skill in a directory, as `plugin_skill_roots` of Codex 0.172.0 and its walk
- * give it. The skill roots are the `skills` paths of the manifest that Codex reads, else `skills`.
+ * Whether Codex finds a skill in a directory. `plugin_skill_roots` of Codex 0.172.0 and its walk
+ * decide it. The skill roots are the `skills` paths of the manifest that Codex reads, else `skills`.
  * Without a manifest, the install writes the entry as the manifest. An Agent Plugin always has
- * `skills`, and Codex finds its skills only in the direct children of a root. A `skills` value that
- * Codex ignores fails the plugin.
+ * `skills`. Codex finds its skills only in the direct children of a root. A `skills` value that Codex
+ * ignores fails the plugin.
  */
 function skillFinderOf(
 	plugin: string,

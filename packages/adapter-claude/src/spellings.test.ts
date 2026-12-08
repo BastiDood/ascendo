@@ -25,7 +25,7 @@ describe('a recording', () => {
 	test('names no path of the machine that recorded it, in any spelling', () => {
 		expect.assertions(2);
 
-		const scrubbed = scrub(lineOf(recorded), locationsIn(recorded, 'recorded'));
+		const scrubbed = scrub(textOf(recorded), locationsIn(recorded, 'recorded'));
 
 		expect(scrubbed).not.toContain('someone');
 		expect(scrubbed).not.toContain('ascendo-');
@@ -46,18 +46,18 @@ describe('a recording', () => {
 			cwd: '/tmp/ascendo-c/claude/agents/9a1e/workspace',
 			plugin: '/home/ci/plugin',
 		};
-		const scrubbed = scrub(lineOf(recorded), locationsIn(recorded, 'recorded'));
+		const scrubbed = scrub(textOf(recorded), locationsIn(recorded, 'recorded'));
 
-		expect(JSON.parse(restore(scrubbed, locationsIn(windows, 'resumed')))).toStrictEqual(
-			JSON.parse(lineOf(windows)),
+		expect(restore(scrubbed, locationsIn(windows, 'resumed'))).toBe(textOf(windows));
+		expect(restore(scrubbed, locationsIn(linux, 'resumed'))).toBe(
+			[
+				linux.cwd,
+				linux.cwd,
+				String.raw`${linux.cwd}\n${linux.home}`,
+				String.raw`/home/ci/plugin\\skills\\triage`,
+				String.raw`/tmp/ascendo-c/claude/agents/9a1e\\.claude\\projects\\session\\1.jsonl`,
+			].join(' '),
 		);
-		expect(JSON.parse(restore(scrubbed, locationsIn(linux, 'resumed')))).toStrictEqual({
-			cwd: linux.cwd,
-			git: { cwd: linux.cwd },
-			output: `${linux.cwd}\n${linux.home}`,
-			skill: String.raw`/home/ci/plugin\skills\triage`,
-			transcript: String.raw`/tmp/ascendo-c/claude/agents/9a1e\.claude\projects\session\1.jsonl`,
-		});
 	});
 });
 
@@ -71,15 +71,23 @@ describe(shellOf, () => {
 	});
 });
 
-/** A transcript line with each spelling that Claude Code and Git Bash write on Windows. */
-function lineOf({ home, cwd, plugin }: Machine) {
-	return JSON.stringify({
-		cwd,
-		git: { cwd: driveForm(cwd) },
-		output: `${gitBash(cwd)}\n${gitBash(home)}`,
-		skill: `${plugin}\\skills\\triage`,
-		transcript: `${home}\\.claude\\projects\\session\\1.jsonl`,
-	});
+/**
+ * Each spelling that Claude Code and Git Bash write on Windows in the form that a string of a
+ * transcript line holds. The JSON string escapes each backslash and each line break.
+ */
+function textOf({ home, cwd, plugin }: Machine) {
+	return [
+		escaped(cwd),
+		driveForm(cwd),
+		String.raw`${gitBash(cwd)}\n${gitBash(home)}`,
+		escaped(`${plugin}\\skills\\triage`),
+		escaped(`${home}\\.claude\\projects\\session\\1.jsonl`),
+	].join(' ');
+}
+
+/** The path as a JSON string holds it, written out by hand. */
+function escaped(path: string) {
+	return path.replaceAll('\\', String.raw`\\`);
 }
 
 function locationsIn({ temp, home, cwd, plugin }: Machine, session: string) {
