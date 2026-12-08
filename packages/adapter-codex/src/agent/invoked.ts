@@ -8,7 +8,7 @@ import type { InstalledSkill, PluginSkill } from './plugins/index.ts';
 /** The front matter line that names a skill. */
 const NAME = 'name:';
 
-/** Where the skills of a session are, and whether its paths ignore case, as Windows paths do. */
+/** Where the skills of a session are and whether its paths ignore case. Windows paths ignore case. */
 export interface SkillPlaces {
 	readonly skills: readonly InstalledSkill[];
 	readonly ignoreCase: boolean;
@@ -31,10 +31,12 @@ export function invokedOf(
 	for (const item of items) {
 		if (item.type !== 'command_execution' || !succeeded(item)) continue;
 
+		let printed: ReadonlySet<string> | undefined;
 		for (const { name, end } of skillNamesIn(item.command)) {
 			const text = comparable(item.command.slice(0, end), places.ignoreCase);
 			const skill: Invoked = skillAtEnd(installed, text) ?? { kind: 'skill', name };
-			if (!printsName(item.aggregated_output, skill.name)) continue;
+			printed ??= printedNames(item.aggregated_output);
+			if (!printed.has(skill.name)) continue;
 
 			invoked.set(`${skill.plugin ?? ''}:${skill.name}`, skill);
 		}
@@ -60,18 +62,34 @@ function succeeded({ status, exit_code: code }: CommandExecutionItem) {
 	return status === 'completed' && code === 0;
 }
 
-/** Whether a front matter line of the output names the skill, quoted or not. */
-function printsName(output: string, name: string) {
-	const values = new Set([name, `"${name}"`, `'${name}'`]);
-	return output
-		.replaceAll('\r', '\n')
-		.split('\n')
-		.some(line => line.startsWith(NAME) && values.has(line.slice(NAME.length).trim()));
+/** Each name that a front matter line of the output gives a skill, quoted or not. */
+function printedNames(output: string) {
+	const names = new Set<string>();
+	for (const line of output.replaceAll('\r', '\n').split('\n')) {
+		if (!line.startsWith(NAME)) continue;
+		const value = line.slice(NAME.length).trim();
+		names.add(value);
+		const quote = value.charAt(0);
+		if (value.length >= 2 && isQuote(quote) && value.endsWith(quote)) {
+			names.add(value.slice(1, -1));
+		}
+	}
+	return names;
+}
+
+function isQuote(char: string) {
+	switch (char) {
+		case '"':
+		case "'":
+			return true;
+		default:
+			return false;
+	}
 }
 
 /**
  * The directory name before each `SKILL.md` of the command and the end of that name. The name ends
- * at one or more path separators before the `SKILL.md`, in any case.
+ * at one or more path separators before the `SKILL.md`. `SKILL.md` matches in any letter case.
  */
 function* skillNamesIn(command: string) {
 	for (let index = 0; index < command.length; ++index) {

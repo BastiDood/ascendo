@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 
 import { RolloutLineError, rolloutReads, type RolloutLine } from './observed.ts';
 
-const SPAWN = { task: 'read the triage skill' };
+const SPAWN = 'read the triage skill';
 const SCRIPT = { command: ['sh', '-c', 'cat SKILL.md'], cwd: 'file:///w' };
 const SILENT = { command: ['true'], cwd: 'file:///w' };
 const LISTING = { type: 'exec', command: ['ls'] };
@@ -13,7 +13,7 @@ const MAIN = log('main', [
 	item({
 		type: 'function_call',
 		name: 'spawn_agent',
-		arguments: JSON.stringify(SPAWN),
+		arguments: SPAWN,
 		call_id: 'a',
 	}),
 	completed('main', { type: 'SubAgentActivity', agent_thread_id: 'child' }),
@@ -40,16 +40,15 @@ describe(rolloutReads, () => {
 	test('reads the calls and the outputs of every thread, the subagent included', () => {
 		expect.assertions(1);
 
-		expect(rolloutReads([MAIN, CHILD])).toStrictEqual({
+		expect(rolloutReads([MAIN, CHILD], [])).toStrictEqual({
 			calls: [
-				`spawn_agent ${JSON.stringify(SPAWN)}`,
-				'exec text(1)',
-				`CommandExecution ${JSON.stringify(SCRIPT)}`,
-				`CommandExecution ${JSON.stringify(SILENT)}`,
-				`local_shell_call ${JSON.stringify(LISTING)}`,
+				{ type: 'text', name: 'spawn_agent', text: SPAWN },
+				{ type: 'text', name: 'exec', text: 'text(1)' },
+				{ type: 'value', name: 'CommandExecution', value: SCRIPT },
+				{ type: 'value', name: 'CommandExecution', value: SILENT },
+				{ type: 'value', name: 'local_shell_call', value: LISTING },
 			],
 			outputs: ['spawned', '---\n', 'Script completed'],
-			opaque: false,
 		});
 	});
 
@@ -61,9 +60,21 @@ describe(rolloutReads, () => {
 			item({ type: 'custom_tool_call', name: 'exec', input: 'text(2)', call_id: 'd' }),
 		]);
 		expect(rolloutReads([continued], MAIN.lines)).toStrictEqual({
-			calls: ['exec text(2)'],
+			calls: [{ type: 'text', name: 'exec', text: 'text(2)' }],
 			outputs: [],
-			opaque: false,
+		});
+	});
+
+	test('counts the calls of a rollout that holds only a part of the restored recording', () => {
+		expect.assertions(1);
+
+		const forked = log('fork', [
+			...MAIN.lines.slice(0, 2),
+			item({ type: 'function_call_output', output: 'x' }),
+		]);
+		expect(rolloutReads([forked], MAIN.lines)).toStrictEqual({
+			calls: [{ type: 'text', name: 'spawn_agent', text: SPAWN }],
+			outputs: ['x'],
 		});
 	});
 
@@ -77,8 +88,8 @@ describe(rolloutReads, () => {
 		expect.assertions(2);
 
 		const logs = [log('a', [item({ type: 'message' }), line])];
-		expect(() => rolloutReads(logs)).toThrow(RolloutLineError);
-		expect(() => rolloutReads(logs)).toThrow(
+		expect(() => rolloutReads(logs, [])).toThrow(RolloutLineError);
+		expect(() => rolloutReads(logs, [])).toThrow(
 			'Line 2 of the Codex rollout rollout-2026-01-01T00-00-00-a.jsonl does not parse.',
 		);
 	});
@@ -90,10 +101,9 @@ describe(rolloutReads, () => {
 			{ type: 'later_line', payload: [1] },
 			item({ type: 'later_call', arguments: 'cat x' }),
 		];
-		expect(rolloutReads([log('a', lines)])).toStrictEqual({
+		expect(rolloutReads([log('a', lines)], [])).toStrictEqual({
 			calls: [],
 			outputs: [],
-			opaque: false,
 		});
 	});
 });
