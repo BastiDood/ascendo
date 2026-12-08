@@ -1,6 +1,7 @@
-import type { Invoked } from '#adapter/harness.ts';
+import type { Invoked, UnitId } from '#adapter/harness.ts';
 import type { SkillRun, Trigger } from '#contract/grade.ts';
 import { compareCodeUnits } from '#order.ts';
+import type { ExpectedTrigger } from '#run/discover/index.ts';
 
 /** Each run of a skill, in the order that the session ran them. */
 export function skillsOf(invoked: readonly Invoked[]) {
@@ -11,22 +12,44 @@ export function skillsOf(invoked: readonly Invoked[]) {
 	);
 }
 
-/** The skills and agents of the loaded `plugins` that fired, each once, in the order of their names. */
-export function triggersOf(invoked: readonly Invoked[], plugins: readonly string[]) {
-	const loaded = new Set(plugins);
-	const fired = new Map<string, Trigger>();
-	for (const { plugin, name } of invoked) {
-		if (typeof plugin !== 'undefined' && loaded.has(plugin)) {
-			const trigger = { plugin, name } satisfies Trigger;
-			fired.set(triggerName(trigger), trigger);
+/** The units of the plugins under test that fired, each once, sorted. */
+export function triggersOf(invoked: readonly Invoked[]) {
+	const fired = new Set(
+		invoked.values().flatMap(({ unit }) => (typeof unit === 'undefined' ? [] : [unit])),
+	);
+	return [...fired].sort(compareCodeUnits);
+}
+
+/**
+ * The triggers of a run of `harness` as the report shows them, each once, in the order of their
+ * names. Each expected trigger whose unit fired keeps the name that the case writes. Each other
+ * unit that fired shows as `<plugin>:<anchor>`.
+ */
+export function namedTriggers(
+	fired: readonly UnitId[],
+	expected: readonly ExpectedTrigger[],
+	harness: string,
+) {
+	const named = new Map<string, Trigger>();
+	for (const unit of fired) {
+		const matches = expected.filter(({ units }) => units.get(harness) === unit);
+		for (const trigger of matches.length > 0 ? matches : [anchorTrigger(unit)]) {
+			const { plugin, name } = trigger;
+			named.set(triggerName(trigger), { plugin, name });
 		}
 	}
 
-	return fired
+	return named
 		.entries()
 		.toArray()
 		.sort(([a], [b]) => compareCodeUnits(a, b))
 		.map(([, trigger]) => trigger);
+}
+
+/** A unit as `<plugin>:<anchor>`. The adapters name a plugin by the text before the first `:`. */
+function anchorTrigger(unit: UnitId) {
+	const colon = unit.indexOf(':');
+	return { plugin: unit.slice(0, colon), name: unit.slice(colon + 1) } satisfies Trigger;
 }
 
 /** `<plugin>:<name>`, as `triggers` in `+prompt.md` writes a trigger. */

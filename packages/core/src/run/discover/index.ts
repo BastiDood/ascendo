@@ -7,7 +7,6 @@ import { z } from 'zod';
 
 import type { DatabaseAdapter } from '#adapter/database.ts';
 import type { Harness, PluginFiles } from '#adapter/harness.ts';
-import type { Trigger } from '#contract/grade.ts';
 import { AscendoError } from '#errors.ts';
 import { toPosix } from '#posix.ts';
 import { parseFrontMatter, splitFrontMatter } from '#run/plugin/index.ts';
@@ -50,6 +49,7 @@ import {
 	pluginSetOf,
 	type DeclaringPlugin,
 } from './plugins.ts';
+import { resolveTriggers, type ExpectedTrigger, type HarnessScopes } from './triggers.ts';
 import { resolveWorld, type ServerStart } from './worlds.ts';
 
 const SERVER_FILES = ['+servers/*/*.ts', '+servers/*/+schema.sql'];
@@ -137,8 +137,8 @@ export interface Case {
 	readonly prompt: string;
 	readonly overrides: Overrides;
 	readonly role: Role;
-	/** The skills and agents of the plugin that every plugin run should fire. */
-	readonly triggers: readonly Trigger[];
+	/** The skills and agents of the plugins that every plugin run should fire. */
+	readonly triggers: readonly ExpectedTrigger[];
 	readonly world: readonly ServerStart<Server>[];
 	readonly workspace?: string;
 	readonly graders: readonly NamedGrader[];
@@ -206,6 +206,7 @@ export async function discoverSuite(suite: string, plugins: readonly DiscoveredP
 		known,
 		fallback: pluginSetOf('+config.ts', config.plugins, names, known),
 		database: config.database,
+		scopes: [...scopes],
 	};
 
 	const turns = new Map(
@@ -234,6 +235,7 @@ export { InvalidOverridesError } from './parse.ts';
 export type { FaultedTool, Insert, ServerStart } from './worlds.ts';
 export { graderKindOf } from './cases.ts';
 export { turnKey } from './conversations.ts';
+export type { ExpectedTrigger } from './triggers.ts';
 
 async function globSuite(suite: string, patterns: readonly string[]) {
 	return await Array.fromAsync(glob(patterns, { cwd: suite, exclude: [WORKSPACE_FILES] }), path =>
@@ -358,13 +360,15 @@ interface LoadedTurn extends TurnLink {
 }
 
 /**
- * The plugins of the plugin source, the set that applies where a case or a turn names none, and the
- * database adapter that seeds the worlds.
+ * The plugins of the plugin source, the set that applies where a case or a turn names none, the
+ * database adapter that seeds the worlds, and the scope of each plugin for each harness, which
+ * resolves the triggers.
  */
 interface Links {
 	readonly known: ReadonlySet<string>;
 	readonly fallback: readonly string[];
 	readonly database: DatabaseAdapter | undefined;
+	readonly scopes: readonly HarnessScopes[];
 }
 
 function linkConversation(
@@ -408,17 +412,19 @@ function linkConversation(
 }
 
 function linkCase(
-	{ after, world, workspace, plugins, harness, ...evalCase }: LoadedCase,
+	{ after, world, workspace, plugins, harness, triggers, ...evalCase }: LoadedCase,
 	servers: readonly Server[],
 	turns: ReadonlyMap<string, Turn>,
-	{ known, fallback, database }: Links,
+	{ known, fallback, database, scopes }: Links,
 ) {
 	const owner = `Case ${evalCase.id}`;
+	const ownScopes = scopes.filter(([id]) => harness?.includes(id) ?? true);
 	if (typeof after === 'undefined') {
 		const set = pluginSetOf(owner, plugins, fallback, known);
 		const linked: Writable<Case> = {
 			...evalCase,
 			plugins: set,
+			triggers: resolveTriggers(evalCase.id, triggers, set, ownScopes),
 			world: resolveWorld(owner, world, servers, database),
 		};
 		if (typeof workspace !== 'undefined') linked.workspace = workspace;
@@ -431,6 +437,7 @@ function linkCase(
 	const continued: Writable<Case> = {
 		...evalCase,
 		plugins: continues.plugins,
+		triggers: resolveTriggers(evalCase.id, triggers, continues.plugins, ownScopes),
 		world: resolveWorld(owner, world, servers, database),
 		continues,
 	};

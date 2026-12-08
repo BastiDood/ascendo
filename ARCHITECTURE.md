@@ -618,16 +618,18 @@ The baseline condition can never fire a trigger of the plugin. A grader that onl
 
 ## Triggers
 
-The harness reports each skill and each agent that a session ran as a record: its kind (`skill` or `agent`), its plugin, and its name. A skill or an agent that belongs to no plugin has no plugin.
+The harness reports each skill and each agent that a session ran as a record: its kind (`skill` or `agent`), its plugin, its name as the transcript shows it, and the unit that the name resolves to. A skill or an agent that belongs to no plugin has no plugin. One that belongs to no plugin under test has no unit.
 
 Core reads two things from the records:
 
-- The skills of the run are every record of a skill.
-- The triggers of the run are the skills and agents of the loaded plugins. Each appears once. They are ordered by `<plugin>:<name>`.
+- The skills of the run are every record of a skill, by name.
+- The triggers of the run are the units that fired. Each appears once. A harness can name one unit in several ways, such as by its directory and by the `name` of its front matter. Every name of a unit therefore counts as the same trigger.
 
 A trigger of any loaded plugin counts.
 
-The front matter writes a trigger as `<plugin>:<name>`. Discovery reads it into its plugin and its name. Nothing later parses the text.
+The front matter writes a trigger as `<plugin>:<name>`. Discovery resolves it through the names of the plugin scope of every harness that runs the case. It looks only in the plugins that the case loads. A trigger of a plugin that the case does not load fails the run. So does a trigger that names no unit for one of the harnesses. The error names that harness.
+
+The counts and `MISSED` compare units. The report shows an expected trigger as the case writes it. It shows any other unit that fired as `<plugin>:<anchor>`.
 
 `claude()` reports these records:
 

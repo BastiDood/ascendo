@@ -5,7 +5,7 @@ import type { JsonValue } from 'type-fest';
 import type { GradeContext } from '#contract/grade.ts';
 import { toPosix } from '#posix.ts';
 
-import { skillsOf, triggersOf } from './agent/invoked.ts';
+import { namedTriggers, skillsOf, triggersOf } from './agent/invoked.ts';
 import type { Condition } from './condition.ts';
 import { restoreDatabase } from './database.ts';
 import { digestValue } from './digest/index.ts';
@@ -101,7 +101,7 @@ export async function runAttempt(invocation: Invocation, job: AttemptJob<Case>) 
 		stale: isStale(versions, invocation.versions),
 		score,
 		passed,
-		triggers,
+		triggers: namedTriggers(triggers, evalCase.triggers, invocation.settings.run.harness),
 		graders,
 		changes,
 		session,
@@ -232,10 +232,7 @@ async function storeSession(
 	const stored = {
 		versions,
 		session,
-		triggers: triggersOf(
-			outcome.invoked,
-			plugins.map(({ name }) => name),
-		),
+		triggers: triggersOf(outcome.invoked),
 		changes,
 		observed: digestObserved(observed, digests),
 		pessimized: observed.pessimized,

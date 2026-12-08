@@ -4,8 +4,9 @@ import { join, relative } from 'node:path';
 import type { JsonValue } from 'type-fest';
 import { z } from 'zod';
 
+import type { UnitId } from '#adapter/harness.ts';
 import { logsDirectory, storeDirectory } from '#artifacts.ts';
-import type { Message, SkillRun, Trigger, WorkspaceChange } from '#contract/grade.ts';
+import type { Message, SkillRun, WorkspaceChange } from '#contract/grade.ts';
 
 import { ifExists, readJson, writeJson } from './files.ts';
 import {
@@ -40,11 +41,6 @@ const Change = z.strictObject({
 	status: z.enum(['created', 'modified', 'deleted']),
 }) satisfies z.ZodType<WorkspaceChange>;
 
-const StoredTrigger = z.strictObject({
-	plugin: z.string(),
-	name: z.string(),
-}) satisfies z.ZodType<Trigger>;
-
 const StoredSkillRun = z.strictObject({
 	plugin: z.string().exactOptional(),
 	name: z.string(),
@@ -67,7 +63,8 @@ const StoredSession = z.strictObject({
 	/** The harness versions that ran the session and recorded the turns that it continues. */
 	versions: z.tuple([z.string()], z.string()).readonly(),
 	session: SessionDescription,
-	triggers: z.array(StoredTrigger),
+	/** The units that fired, which the report names after the triggers of the case. */
+	triggers: z.array(z.templateLiteral([z.string(), ':', z.string()]) satisfies z.ZodType<UnitId>),
 	changes: z.array(Change),
 	/** What the session observed of its plugins, which the lookup of its generation checks. */
 	observed: ObservedDigests,

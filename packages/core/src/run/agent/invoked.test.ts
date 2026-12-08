@@ -1,24 +1,49 @@
 import { describe, expect, test } from 'vitest';
 
 import type { Invoked } from '#adapter/harness.ts';
+import type { ExpectedTrigger } from '#run/discover/index.ts';
 
-import { skillsOf, triggersOf } from './invoked.ts';
+import { namedTriggers, skillsOf, triggersOf } from './invoked.ts';
+
+const TRIAGE = 'probe:skills/triage.v2/SKILL.md';
+const REVIEWER = 'probe:agents/reviewer.md';
 
 describe(triggersOf, () => {
-	test('keeps the skills and agents of the loaded plugins, each once, by name', () => {
+	test('keeps each unit once, whatever name fired it', () => {
 		expect.assertions(1);
 
 		const invoked = [
-			{ kind: 'skill', plugin: 'probe', name: 'hello' },
-			{ kind: 'agent', plugin: 'probe', name: 'reviewer' },
-			{ kind: 'skill', plugin: 'other', name: 'hello' },
+			{ kind: 'skill', plugin: 'probe', name: 'triage-v2', unit: TRIAGE },
+			{ kind: 'agent', plugin: 'probe', name: 'code-reviewer', unit: REVIEWER },
 			{ kind: 'skill', name: 'compact' },
-			{ kind: 'skill', plugin: 'probe', name: 'hello' },
+			{ kind: 'skill', plugin: 'probe', name: 'triage-issues', unit: TRIAGE },
 		] satisfies Invoked[];
 
-		expect(triggersOf(invoked, ['probe'])).toStrictEqual([
-			{ plugin: 'probe', name: 'hello' },
-			{ plugin: 'probe', name: 'reviewer' },
+		expect(triggersOf(invoked)).toStrictEqual([REVIEWER, TRIAGE]);
+	});
+});
+
+describe(namedTriggers, () => {
+	const expected = [
+		{ plugin: 'probe', name: 'triage-v2', units: new Map([['claude', TRIAGE]]) },
+		{ plugin: 'probe', name: 'triage-issues', units: new Map([['claude', TRIAGE]]) },
+	] satisfies ExpectedTrigger[];
+
+	test('names a fired unit after every expected trigger of the harness that names it', () => {
+		expect.assertions(1);
+
+		expect(namedTriggers([TRIAGE], expected, 'claude')).toStrictEqual([
+			{ plugin: 'probe', name: 'triage-issues' },
+			{ plugin: 'probe', name: 'triage-v2' },
+		]);
+	});
+
+	test('names any other fired unit by its anchor', () => {
+		expect.assertions(1);
+
+		expect(namedTriggers([REVIEWER, TRIAGE], expected, 'codex')).toStrictEqual([
+			{ plugin: 'probe', name: 'agents/reviewer.md' },
+			{ plugin: 'probe', name: 'skills/triage.v2/SKILL.md' },
 		]);
 	});
 });
