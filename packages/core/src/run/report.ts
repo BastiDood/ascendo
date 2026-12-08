@@ -7,12 +7,14 @@ import { reportsDirectory } from '#artifacts.ts';
 import type { WorkspaceChange } from '#contract/grade.ts';
 
 import { CONDITIONS } from './condition.ts';
+import type { ObservedDigests } from './generation.ts';
 import type { GradedRun, JudgeSession } from './grade/index.ts';
 import type { CostTotals } from './ledger.ts';
 import type { Mode } from './mode.ts';
 import {
 	casesOf,
 	comparePin,
+	observationsOf,
 	type Pin,
 	type PinComparison,
 	type PinInputs,
@@ -67,6 +69,8 @@ export interface FinishedRun extends GradedRun, ScoredRun {
 	readonly passed: boolean;
 	readonly changes: readonly WorkspaceChange[];
 	readonly session: SessionDescription;
+	/** What the session observed of its plugins, which a pin holds. */
+	readonly observed: ObservedDigests;
 	readonly judgeSessions: readonly JudgeSession[];
 	/** The stored attempt, relative to the project root. */
 	readonly directory: string;
@@ -180,7 +184,11 @@ export function buildReport({
 
 	const finished = sorted.filter(run => run.status !== 'interrupted');
 	const compared = compareCases(summarizeCases(cases, finished), finished);
-	const inputs = { ...shared, versions: versionsOf(finished) } satisfies PinInputs;
+	const inputs = {
+		...shared,
+		versions: versionsOf(finished),
+		observed: observationsOf(shared, finished),
+	} satisfies PinInputs;
 
 	const report: Writable<Report> = {
 		version: REPORT_VERSION,

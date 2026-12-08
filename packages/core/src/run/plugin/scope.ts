@@ -111,7 +111,7 @@ export function pluginDigests(plugin: ScopedPlugin) {
 /** A plugin of a set with its digests. */
 interface DigestedPlugin {
 	readonly scope: Pick<PluginScope, 'executes'>;
-	readonly digests: PluginDigests;
+	readonly digests: Pick<PluginDigests, 'full' | 'surface' | 'scope'>;
 }
 
 /**

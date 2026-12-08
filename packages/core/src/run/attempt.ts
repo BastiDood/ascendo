@@ -9,9 +9,14 @@ import { namedTriggers, skillsOf, triggersOf } from './agent/invoked.ts';
 import type { Condition } from './condition.ts';
 import { restoreDatabase } from './database.ts';
 import { digestValue } from './digest/index.ts';
-import type { Judge, Case, NamedGrader } from './discover/index.ts';
+import type { Judge, Case, NamedGrader, Turn } from './discover/index.ts';
 import { readJson, readUnless, replaceDirectory, writeJson } from './files.ts';
-import { chooseGeneration, digestObserved, type Generation } from './generation.ts';
+import {
+	chooseGeneration,
+	digestObserved,
+	type Generation,
+	type ObservedDigests,
+} from './generation.ts';
 import {
 	castJudge,
 	checkGrader,
@@ -22,7 +27,7 @@ import {
 	SYSTEM_PROMPT,
 	type GradedRun,
 } from './grade/index.ts';
-import { locationsOf, type Spell } from './history/index.ts';
+import { locationsOf, type Recording, type Spell } from './history/index.ts';
 import { nameOf, sessionPathsOf, type SessionPaths } from './homes.ts';
 import type { Invocation } from './invocation.ts';
 import {
@@ -35,7 +40,8 @@ import {
 	type Start,
 } from './launch.ts';
 import { observeSession } from './observe/index.ts';
-import type { AttemptJob, Chain } from './plan/index.ts';
+import { unionOf } from './pin/index.ts';
+import type { AttemptJob, Chain, TurnJob } from './plan/index.ts';
 import type { FinishedRun } from './report.ts';
 import { FIRST_WAVE, scoreRun } from './score/index.ts';
 import { statusOf } from './session.ts';
@@ -66,6 +72,7 @@ export async function runAttempt(invocation: Invocation, job: AttemptJob<Case>) 
 		versions: ran,
 		triggers,
 		changes,
+		observed,
 	} = cachedSession ??
 	(await invocation.homes.run(
 		key,
@@ -105,9 +112,28 @@ export async function runAttempt(invocation: Invocation, job: AttemptJob<Case>) 
 		graders,
 		changes,
 		session,
+		observed: await observedWithTurns(invocation, job.turn, observed),
 		judgeSessions,
 		directory: toPosix(relative(invocation.root, store.attemptDirectory(generation, attempt))),
 	} satisfies FinishedRun;
+}
+
+/**
+ * What the session observed, together with what the recordings of the turns that it continues
+ * observed. These turns put their reads into the context of the session, so that a pin depends on
+ * them too.
+ */
+async function observedWithTurns(
+	{ recordings }: Invocation,
+	turn: TurnJob<Turn> | undefined,
+	observed: ObservedDigests,
+) {
+	const pending: Promise<Recording>[] = [];
+	for (let job = turn; typeof job !== 'undefined'; job = job.parent) {
+		pending.push(recordings.get(job));
+	}
+	const recorded = await Promise.all(pending);
+	return unionOf([observed, ...recorded.map(({ observed: own }) => own)]);
 }
 
 /** The start that the sessions of a chain share, their generation, and its session key. */

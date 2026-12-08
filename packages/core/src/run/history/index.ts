@@ -40,6 +40,8 @@ export interface Recording {
 	readonly versions: readonly [string, ...string[]];
 	/** The totals that a session resuming the recording starts from. */
 	readonly carried: Totals;
+	/** What the recording session observed of its plugins, which every session that resumes it also depends on. */
+	readonly observed: ObservedDigests;
 	/** Git keeps no empty directory, so a clone has no `workspace/` for a turn that left no files. */
 	readonly workspace?: string;
 }
@@ -131,13 +133,13 @@ function locate(path: string, spell: Spell) {
 	return { path, aliases: spell(path) } satisfies Location;
 }
 
-async function recordingAt(directory: string, { versions, carried }: RecordingMeta) {
+async function recordingAt(directory: string, { versions, carried, observed }: RecordingMeta) {
 	const [workspace, digest] = await Promise.all([
 		hasWorkspace(directory),
 		digestPaths(directory, [SESSION, ...WORLD_STATE]),
 	]);
 
-	const recording: Writable<Recording> = { directory, digest, versions, carried };
+	const recording: Writable<Recording> = { directory, digest, versions, carried, observed };
 	if (workspace) recording.workspace = workspaceOf(directory);
 	return recording;
 }

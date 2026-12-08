@@ -483,7 +483,16 @@ async function pinContextOf(
 
 	const inputs = {
 		plugins: Object.fromEntries(
-			invocation.plugins.values().map(({ name, digests }) => [name, digests.full]),
+			invocation.plugins.values().map(({ name, scope, digests }) => [
+				name,
+				{
+					full: digests.full,
+					surface: digests.surface,
+					scope: digests.scope,
+					executes: scope.executes,
+					units: Object.fromEntries(digests.units),
+				},
+			]),
 		),
 		run,
 		definitions: Object.fromEntries(definitions),

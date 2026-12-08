@@ -45,9 +45,9 @@ const FullSource = z
 		verdicts: z.array(z.object({ role: z.enum(ROLES), verdict: z.enum(VERDICTS) })),
 	})
 	.refine(
-		({ cases, inputs: { definitions } }) =>
-			cases.every(({ id }) => Object.hasOwn(definitions, id)),
-		'Every case needs a definition.',
+		({ cases, inputs: { definitions, observed } }) =>
+			cases.every(({ id }) => Object.hasOwn(definitions, id) && Object.hasOwn(observed, id)),
+		'Every case needs a definition and observations.',
 	);
 export type FullSource = z.infer<typeof FullSource>;
 

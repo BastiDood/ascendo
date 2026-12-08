@@ -105,8 +105,8 @@ function definitionOf(definitions: PinInputs['definitions'], id: string) {
 export function pinOf({
 	id,
 	startedAt,
-	// Each case holds its own definition.
-	inputs: { definitions: _, ...pinned },
+	// Each case holds its own definition and observations, with the digests when its runs ran.
+	inputs: { definitions: _definitions, observed, ...pinned },
 	cases,
 }: PinSource) {
 	return {
@@ -120,8 +120,18 @@ export function pinOf({
 			definition,
 			baseline,
 			plugin,
+			observed: observedOf(observed, id),
 		})),
 	} satisfies Pin;
+}
+
+/** `buildReport` and the schema of a report source observe every case, so a missing one is a bug. */
+function observedOf(observed: PinInputs['observed'], id: string) {
+	const observations = observed[id];
+	if (typeof observations === 'undefined') {
+		throw new TypeError(`The report holds no observations of case ${id}.`);
+	}
+	return observations;
 }
 
 /** Only a case whose definition matches the pin measures the same thing as its pinned runs. */
@@ -153,6 +163,16 @@ export function comparePin(pin: Pin, inputs: PinInputs, cases: readonly PinCase[
 	} satisfies PinComparison;
 }
 
+function matchedOf<Case extends PinCase>(pinnedCases: Pin['cases'], cases: readonly Case[]) {
+	const pinned = new Map(pinnedCases.map(entry => [entry.id, entry]));
+	return cases.flatMap(entry => {
+		const reference = pinned.get(entry.id);
+		return typeof reference !== 'undefined' && reference.definition === entry.definition
+			? [{ entry, reference }]
+			: [];
+	});
+}
+
 function changesOf(
 	{ versions: pinnedVersions, plugins: pinnedPlugins, run: { settings: pinned } }: Pin,
 	{ versions, plugins, run: { settings: running } }: PinInputs,
@@ -174,7 +194,9 @@ function changesOf(
 
 	const names = new Set([...Object.keys(pinnedPlugins), ...Object.keys(plugins)]);
 	for (const name of [...names].sort(compareCodeUnits)) {
-		if (pinnedPlugins[name] !== plugins[name]) changes.push({ input: 'plugin', name });
+		if (pinnedPlugins[name]?.full !== plugins[name]?.full) {
+			changes.push({ input: 'plugin', name });
+		}
 	}
 
 	const keys = new Set([...Object.keys(pinned), ...Object.keys(running)]);
@@ -191,14 +213,4 @@ function changesOf(
 
 function judgeAgainstPin(cases: readonly JudgedCase[]) {
 	return judgeRoles(cases, () => NON_REGRESSION);
-}
-
-function matchedOf<Case extends PinCase>(pinnedCases: Pin['cases'], cases: readonly Case[]) {
-	const pinned = new Map(pinnedCases.map(entry => [entry.id, entry]));
-	return cases.flatMap(entry => {
-		const reference = pinned.get(entry.id);
-		return typeof reference !== 'undefined' && reference.definition === entry.definition
-			? [{ entry, reference }]
-			: [];
-	});
 }

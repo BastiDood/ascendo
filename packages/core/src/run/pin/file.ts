@@ -6,6 +6,7 @@ import { z } from 'zod';
 
 import { pinFile } from '#artifacts.ts';
 import { AscendoError } from '#errors.ts';
+import { CONDITIONS } from '#run/condition.ts';
 import { ifExists, writeJson } from '#run/files.ts';
 import type { RunVersions } from '#run/stale.ts';
 
@@ -33,19 +34,46 @@ const CaseInputs = z.strictObject({
 	shared: z.array(z.string()).readonly(),
 });
 
+/** The digests of a plugin under the plugin scope of the harness, which the observations of its runs compare. */
+const PluginInputs = z.strictObject({
+	/** The files and the entry, as the copy has them. */
+	full: z.string(),
+	/** The surface of the plugin alone, before execution spreads over its set. */
+	surface: z.string(),
+	scope: z.string(),
+	executes: z.boolean(),
+	/** The digest of each unit by its ID, `<plugin>:<anchor>`. */
+	units: z.record(z.string(), z.string()),
+});
+
 /** The inputs of a pin that are known before any run. */
 const PlannedInputs = z.strictObject({
-	/** The digest of each plugin of the plugin source, by name. */
-	plugins: z.record(z.string(), z.string()),
+	/** The digests of each plugin of the plugin source, by name. */
+	plugins: z.record(z.string(), PluginInputs),
 	run: HarnessSettings,
 	/** The definition of each case, by case ID. */
 	definitions: z.record(z.string(), CaseInputs),
 });
 export type PlannedInputs = z.infer<typeof PlannedInputs>;
 
+/** What the runs of a condition of a case observed of one plugin of their set, with the digests when they ran. */
+const PluginObservation = z.strictObject({
+	/** Its surface digest in the set, after execution spreads over the set. */
+	surface: z.string(),
+	scope: z.string(),
+	/** Each observed unit by its ID, and `<plugin>:*` with the full digest when a run observed the plugin whole. */
+	units: z.record(z.string(), z.string()),
+});
+
+/** The union of what the runs of each condition of a case observed, by each plugin of its set. */
+const CaseObservations = z.record(z.enum(CONDITIONS), z.record(z.string(), PluginObservation));
+export type CaseObservations = z.infer<typeof CaseObservations>;
+
 /** What a pin compares besides the scores; every complete `full` report carries it. */
 export const PinInputs = PlannedInputs.extend({
 	versions: z.strictObject({ baseline: ConditionVersions, plugin: ConditionVersions }),
+	/** The observations of each case by case ID, of its completed and errored runs. */
+	observed: z.record(z.string(), CaseObservations),
 });
 export type PinInputs = z.infer<typeof PinInputs>;
 
@@ -56,7 +84,7 @@ export const PIN_VERSION = 1;
 export const PinTally = z.strictObject({ runs: z.number(), total: z.number() });
 
 /** The deliberate reference that each later invocation compares its plugin condition with, and `full` also its baseline condition. */
-export const Pin = PinInputs.omit({ definitions: true }).extend({
+export const Pin = PinInputs.omit({ definitions: true, observed: true }).extend({
 	version: z.literal(PIN_VERSION),
 	/** The ID of the pinned report. */
 	report: z.string(),
@@ -68,6 +96,7 @@ export const Pin = PinInputs.omit({ definitions: true }).extend({
 			definition: z.string(),
 			baseline: PinTally,
 			plugin: PinTally,
+			observed: CaseObservations,
 		}),
 	),
 });

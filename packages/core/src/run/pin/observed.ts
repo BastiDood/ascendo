@@ -1,0 +1,94 @@
+import { compareCodeUnits } from '#order.ts';
+import type { Condition } from '#run/condition.ts';
+import type { ObservedDigests } from '#run/generation.ts';
+import { surfaceDigests } from '#run/plugin/index.ts';
+
+import type { CaseObservations, PlannedInputs } from './file.ts';
+
+/** The digests of each plugin of the plugin source, by name. */
+type SourceDigests = PlannedInputs['plugins'];
+
+/** A finished run of a case with what it observed. */
+interface ObservingRun {
+	readonly case: string;
+	readonly condition: Condition;
+	readonly observed: ObservedDigests;
+}
+
+/** The union of the observations of one plugin set, such as those of a session and the turns that it continues. */
+export function unionOf(observations: readonly ObservedDigests[]) {
+	return {
+		whole: [...new Set(observations.flatMap(({ whole }) => whole))].sort(compareCodeUnits),
+		units: Object.fromEntries(
+			observations
+				.flatMap(({ units }) => Object.entries(units))
+				.sort(([a], [b]) => compareCodeUnits(a, b)),
+		),
+	} satisfies ObservedDigests;
+}
+
+/**
+ * What the runs of each case observed in each condition. Every plugin of the set of the condition
+ * counts with its digests in the set, even when no run observed a unit of it.
+ */
+export function observationsOf(
+	{ definitions, plugins: digests }: Pick<PlannedInputs, 'definitions' | 'plugins'>,
+	runs: Iterable<ObservingRun>,
+) {
+	// The baseline condition loads no plugin, so that its runs observe nothing.
+	const unions = new Map<string, Map<string, string>>();
+	for (const { case: id, condition, observed } of runs) {
+		if (condition === 'baseline') continue;
+
+		const union = unions.getOrInsertComputed(id, () => new Map<string, string>());
+		for (const [unit, digest] of Object.entries(observed.units)) union.set(unit, digest);
+	}
+
+	return Object.fromEntries(
+		Object.entries(definitions).map(([id, { plugins }]) => [
+			id,
+			{
+				baseline: {},
+				plugin: observationOf(plugins, unions.get(id), digests),
+			} satisfies CaseObservations,
+		]),
+	);
+}
+
+function observationOf(
+	set: readonly string[],
+	union: ReadonlyMap<string, string> | undefined,
+	digests: SourceDigests,
+) {
+	const chain = chainOf(set, digests);
+	return Object.fromEntries(
+		set.map(name => {
+			const link = chain.get(name);
+			const plugin = digests[name];
+			// Discovery checks that the plugin source has every plugin of a set.
+			if (typeof link === 'undefined' || typeof plugin === 'undefined') {
+				throw new TypeError(`The plugin source has no plugin ${name}.`);
+			}
+
+			const ids = [`${name}:*`, ...Object.keys(plugin.units)].sort(compareCodeUnits);
+			const units = ids.flatMap(id => {
+				const digest = union?.get(id);
+				return typeof digest === 'undefined' ? [] : [[id, digest] as const];
+			});
+			return [name, { ...link, units: Object.fromEntries(units) }];
+		}),
+	);
+}
+
+/**
+ * The surface digest and the scope digest of each plugin of a set, by name. A plugin that the
+ * plugin source does not have is absent. Execution spreads over the plugins that it has.
+ */
+export function chainOf(set: readonly string[], digests: SourceDigests) {
+	const present = set.flatMap(name => {
+		const plugin = digests[name];
+		return typeof plugin === 'undefined' ? [] : [{ name, scope: plugin, digests: plugin }];
+	});
+	const links = surfaceDigests(present).toArray();
+	return new Map(present.map(({ name }, index) => [name, links[index]]));
+}

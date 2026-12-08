@@ -5,25 +5,30 @@ import { PIN_VERSION, type Pin, type PinInputs } from './file.ts';
 
 const SETTINGS = { harness: 'claude', settings: { model: 'opus' } };
 
+const PLUGIN = { full: 'digest', surface: 'surface', scope: 'scope', executes: false, units: {} };
+
 const INPUTS = {
 	versions: {
 		baseline: { run: ['1.0.0'], judge: ['4.0.0'] },
 		plugin: { run: ['1.0.0', '1.1.0'], judge: [] },
 	},
-	plugins: { p: 'digest' },
+	plugins: { p: PLUGIN },
 	run: SETTINGS,
 	definitions: {},
+	observed: {},
 } satisfies PinInputs;
 
 const TALLY = { runs: 3, total: 3 };
+
+const NOTHING = { baseline: {}, plugin: {} };
 
 describe(comparePin, () => {
 	test('judges only the cases whose definition matches the pin', () => {
 		expect.assertions(2);
 
 		const pin = pinWith([
-			{ id: 'same', definition: 'a', plugin: TALLY, baseline: TALLY },
-			{ id: 'edited', definition: 'b', plugin: TALLY, baseline: TALLY },
+			{ id: 'same', definition: 'a', plugin: TALLY, baseline: TALLY, observed: NOTHING },
+			{ id: 'edited', definition: 'b', plugin: TALLY, baseline: TALLY, observed: NOTHING },
 		]);
 		const { changed, plugin } = comparePin(pin, INPUTS, [
 			current('same', 'a'),
@@ -46,7 +51,7 @@ describe(comparePin, () => {
 					baseline: { run: ['1.0.0', '1.1.0'], judge: ['5.0.0'] },
 					plugin: { run: ['1.1.0'], judge: ['5.0.0'] },
 				},
-				plugins: { p: 'digest', q: 'added' },
+				plugins: { p: PLUGIN, q: { ...PLUGIN, full: 'added' } },
 				run: { harness: 'claude', settings: { model: 'sonnet', effort: 'high' } },
 			},
 			[],

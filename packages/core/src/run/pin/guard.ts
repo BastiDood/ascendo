@@ -1,13 +1,15 @@
 import { pinFile } from '#artifacts.ts';
 import { AscendoError } from '#errors.ts';
 import { toPosix } from '#posix.ts';
+import { CONDITIONS, type Condition } from '#run/condition.ts';
 import { shortReportId } from '#run/report-id.ts';
 
-import type { Pin, PlannedInputs } from './file.ts';
+import type { CaseObservations, Pin, PlannedInputs } from './file.ts';
+import { chainOf } from './observed.ts';
 
 /**
- * Pinned cases that changed together with a plugin that they load. The pin cannot compare such a
- * case, so that a regression of the plugin there would go unnoticed.
+ * Pinned cases that changed together with a plugin that their pinned runs observed. The pin cannot
+ * compare such a case, so that a regression of the plugin there would go unnoticed.
  */
 export interface PinConflict {
 	readonly harness: string;
@@ -16,7 +18,7 @@ export interface PinConflict {
 	/** The pin file, relative to the project root. */
 	readonly file: string;
 	readonly cases: readonly string[];
-	/** The changed plugins that these cases load. */
+	/** The plugins whose pinned observations in these cases no longer hold. */
 	readonly plugins: readonly string[];
 	/** The files that belong to a plugin and that these cases import. */
 	readonly shared: readonly string[];
@@ -33,7 +35,7 @@ export class PinConflictError extends AscendoError {
 	}
 }
 
-/** Absent without a pin, or when no pinned case changed together with a plugin that it loads. */
+/** Absent without a pin, or when no pinned case changed together with what its pinned runs observed. */
 export function pinConflictOf(harness: string, pin: Pin | undefined, inputs: PlannedInputs) {
 	if (typeof pin === 'undefined') return;
 
@@ -47,23 +49,26 @@ export function pinConflictOf(harness: string, pin: Pin | undefined, inputs: Pla
 	} satisfies PinConflict;
 }
 
+/**
+ * A pinned case conflicts when its definition changed and the observations of its pinned runs no
+ * longer hold for the current plugins. A plugin that no pinned run loaded has nothing to regress from.
+ */
 export function conflictOf(
-	{ report, plugins: pinned, cases }: Pick<Pin, 'report' | 'plugins' | 'cases'>,
-	{ plugins: current, definitions }: Pick<PlannedInputs, 'plugins' | 'definitions'>,
+	{ report, cases }: Pick<Pin, 'report' | 'cases'>,
+	{ definitions, plugins: current }: Pick<PlannedInputs, 'plugins' | 'definitions'>,
 ) {
 	const changedCases: string[] = [];
 	const changedPlugins = new Set<string>();
 	const sharedFiles = new Set<string>();
-	for (const { id, definition } of cases) {
+	for (const { id, definition, observed } of cases) {
 		const now = definitions[id];
 		// A removed case, or one that no glob selected, says nothing.
 		if (typeof now === 'undefined' || now.digest === definition) continue;
 
-		// A plugin that the pin does not hold has no pinned runs to regress from.
-		const changed = now.plugins.filter(
-			name => Object.hasOwn(pinned, name) && pinned[name] !== current[name],
+		const changed = new Set(
+			CONDITIONS.values().flatMap(condition => unheldOf(observed[condition], current)),
 		);
-		if (changed.length === 0) continue;
+		if (changed.size === 0) continue;
 
 		changedCases.push(id);
 		for (const name of changed) changedPlugins.add(name);
@@ -77,6 +82,27 @@ export function conflictOf(
 		plugins: [...changedPlugins],
 		shared: [...sharedFiles],
 	} satisfies Omit<PinConflict, 'harness' | 'file'>;
+}
+
+/**
+ * The plugins whose observation differs from the current digests: the surface digest in the pinned
+ * set, the scope digest, or the digest of an observed unit. A plugin that the plugin source no
+ * longer has differs.
+ */
+function* unheldOf(observed: CaseObservations[Condition], current: PlannedInputs['plugins']) {
+	const chain = chainOf(Object.keys(observed), current);
+	for (const [name, { surface, scope, units }] of Object.entries(observed)) {
+		const link = chain.get(name);
+		const plugin = current[name];
+		const holds =
+			link?.surface === surface &&
+			link.scope === scope &&
+			Object.entries(units).every(
+				([id, digest]) =>
+					(id === `${name}:*` ? plugin?.full : plugin?.units[id]) === digest,
+			);
+		if (!holds) yield name;
+	}
 }
 
 export function pinConflictText({ harness, report, file, cases, plugins, shared }: PinConflict) {

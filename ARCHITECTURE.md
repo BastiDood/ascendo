@@ -813,7 +813,7 @@ Each harness has its own pin, `.ascendo/pins/<harness>.json`. `asc pin` reads th
 
 Only `asc pin` writes the pins. A regressed run therefore never becomes the reference unless the author pins it.
 
-The pin holds the ID and `startedAt` of its report, the inputs that may change, and the definition and the tally of each condition of each case. The inputs of a case fall into two groups:
+The pin holds the ID and `startedAt` of its report, the inputs that may change, and the definition, the tally, and the observations of each condition of each case. The inputs of a case fall into two groups:
 
 | Input               | Against the pin                                          | Contents                                                                                                                                                                                                                                                                        |
 | ------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -850,14 +850,18 @@ To move the reference, run `asc pin` again and commit `.ascendo/pins/`. `git log
 
 ### Changes of Cases and Plugins
 
-A pin cannot compare a case whose definition changed. When a plugin that the case loads changed too, nothing measures what the plugin change did to the case. Ascendo treats a pinned case that changed together with such a plugin as a conflict:
+A pin cannot compare a case whose definition changed. When the pinned runs of the case observed a part of a plugin that changed too, nothing measures what the plugin change did to the case. Ascendo treats such a case as a conflict.
+
+For each condition of each case, the pin holds the union of what its pinned runs observed, together with the turns that they continue (see [Observation](#observation)). For each plugin of the set of the condition, it holds the surface digest and the scope digest of the plugin in its set, and the digest of each observed unit. A plugin that a run observed whole counts as the unit `<plugin>:*` with its full digest. A pinned case conflicts when its definition changed and any of these digests differs from the current plugins. The check reads only the pin and the current plugins, never the store. `asc pin` takes the current digests from the `inputs` of the new report.
+
+A conflict has these effects:
 
 - `asc run` prints it before any session. A complete invocation then exits with 1, unless the plugin condition regressed, which exits with 2.
 - `asc pin` throws a `PinConflictError` and writes no pin.
 - The message gives the order that keeps every comparison: restore the pinned plugin, run and pin the changed cases, and then reapply the plugin change.
 - To accept a new reference without a comparison, the author deletes the pin of the harness and runs `asc pin`. A pin that Ascendo cannot read has to be restored or deleted too.
 
-A change of a case alone, a new case, a removed case, and a plugin that the pin does not hold are no conflict.
+A change of a case alone, an edit of a plugin that its pinned runs did not observe, a new case, a removed case, and a plugin that the pin does not hold are no conflict.
 
 A suite can import a file that also belongs to a plugin. Every edit of that file changes both. The message then names the file. A file that only the suite needs belongs into `.ascignore`. A file that the plugin needs should not be an import of the suite. The `inputs` of a report therefore hold the shared files of each case.
 
