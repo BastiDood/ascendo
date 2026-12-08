@@ -34,7 +34,7 @@ interface ValueCall {
 
 export type RolloutCall = TextCall | ValueCall;
 
-/** A line of a rollout that Codex 0.172.0 does not write. The adapter must follow a new rollout format. */
+/** A line of a rollout that Codex does not write. The adapter must follow a new rollout format. */
 export class RolloutLineError extends Error {
 	override readonly name = 'RolloutLineError';
 

@@ -1,6 +1,6 @@
 import { AscendoError } from '@ascendo/core/adapter';
 
-/** The front matter keys that shape a skill or a command, read as Claude Code 0.3.337 reads them. */
+/** The front matter keys that shape a skill or a command, read as Claude Code reads them. */
 export interface Attributes {
 	/** `name`. It is empty when missing. */
 	readonly name: string;

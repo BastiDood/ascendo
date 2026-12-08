@@ -20,7 +20,7 @@ export type Rows<Schema> = {
 		: never;
 };
 
-/** Drizzle ORM v1 on `node:sqlite`: the tables of `+schema.ts` and a Drizzle `db` for tool handlers and graders. */
+/** Drizzle ORM on `node:sqlite`: the tables of `+schema.ts` and a Drizzle `db` for tool handlers and graders. */
 export const DRIZZLE = {
 	async ddl(schema) {
 		const [empty, current] = await Promise.all([

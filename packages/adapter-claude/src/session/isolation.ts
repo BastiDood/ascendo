@@ -28,7 +28,7 @@ export interface SessionDirectories {
  * writes. A shell command gets no network.
  *
  * `blockReadsExemptPaths` is missing from the settings reference of Claude Code. The `Settings` type
- * of `@anthropic-ai/claude-agent-sdk` 0.3.337 and the Claude Code 2.1.337 that it bundles define it.
+ * of `@anthropic-ai/claude-agent-sdk` and the Claude Code that it bundles define it.
  * Claude Code reads it only from the settings of the query. A working directory would enter the
  * system prompt and open the plugin copy to writes. This setting does neither.
  */

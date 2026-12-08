@@ -1,4 +1,4 @@
-/** The plugin layout of Claude Code 0.3.337. Recheck every value when the lockfile moves `@anthropic-ai/claude-agent-sdk`. */
+/** The plugin layout of the Claude Code that `@anthropic-ai/claude-agent-sdk` bundles. Recheck every value when the lockfile moves that package. */
 
 /** The manifest of a plugin. It names the plugin when the plugin has no marketplace entry. */
 export const MANIFEST = '.claude-plugin/plugin.json';

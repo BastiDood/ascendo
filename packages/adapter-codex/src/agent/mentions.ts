@@ -21,7 +21,7 @@ export function mentionedSkills(
 
 /**
  * The name of each plain mention `$name` of the prompt and whether the prompt has a linked mention
- * `[$name](path)`. This reads the prompt as `extract_tool_mentions` of Codex 0.172.0
+ * `[$name](path)`. This reads the prompt as `extract_tool_mentions` of Codex
  * (`codex-rs/skills`) does.
  */
 function mentionsIn(prompt: string) {

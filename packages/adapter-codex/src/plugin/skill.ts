@@ -2,7 +2,7 @@ import { posix } from 'node:path';
 
 import { AscendoError, directoryOf, linesOf, parseFrontMatter } from '@ascendo/core/adapter';
 
-// The skill rules of Codex 0.172.0: `codex-rs/skills/src/parser.rs` and the loader of `codex-rs/ext/skills`.
+// The skill rules of Codex: `codex-rs/skills/src/parser.rs` and the loader of `codex-rs/ext/skills`.
 
 export const SKILL = 'SKILL.md';
 

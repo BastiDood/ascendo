@@ -140,7 +140,7 @@ export function scopeOf({ name, files, manifests, entry }: CodexPlugin) {
 }
 
 /**
- * Whether Codex finds a skill in a directory. `plugin_skill_roots` of Codex 0.172.0 and its walk
+ * Whether Codex finds a skill in a directory. `plugin_skill_roots` of Codex and its walk
  * decide it. The skill roots are the `skills` paths of the manifest that Codex reads, else `skills`.
  * Without a manifest, the install writes the entry as the manifest. An Agent Plugin always has
  * `skills`. Codex finds its skills only in the direct children of a root. A `skills` value that Codex

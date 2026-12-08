@@ -36,7 +36,7 @@ export const ClaudeManifest = z.looseObject({
 /** The start of the `$schema` of every version of Agent Plugins. */
 const AGENT_SCHEMAS = 'https://agent-plugins.org/schemas/';
 
-/** The `$schema` of Agent Plugins 1.0.0, the only version that Codex 0.172.0 loads. */
+/** The `$schema` of Agent Plugins 1.0.0, the only version that Codex loads. */
 const AGENT_SCHEMA = `${AGENT_SCHEMAS}1.0.0/plugin.schema.json`;
 
 const NAME_CHARACTERS = 'abcdefghijklmnopqrstuvwxyz0123456789.-';
