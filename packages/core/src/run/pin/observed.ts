@@ -70,11 +70,15 @@ function observationOf(
 				throw new TypeError(`The plugin source has no plugin ${name}.`);
 			}
 
-			const ids = [`${name}:*`, ...Object.keys(plugin.units)].sort(compareCodeUnits);
-			const units = ids.flatMap(id => {
-				const digest = union?.get(id);
-				return typeof digest === 'undefined' ? [] : [[id, digest] as const];
-			});
+			const whole = `${name}:*`;
+			const units =
+				typeof union === 'undefined'
+					? []
+					: union
+							.entries()
+							.filter(([id]) => id === whole || Object.hasOwn(plugin.units, id))
+							.toArray()
+							.sort(([a], [b]) => compareCodeUnits(a, b));
 			return [name, { ...link, units: Object.fromEntries(units) }];
 		}),
 	);

@@ -23,6 +23,7 @@ import {
 	caseDefinition,
 	pinConflictOf,
 	readPin,
+	realFilesOf,
 	sharedFilesOf,
 	type PinConflict,
 	type PlannedInputs,
@@ -167,7 +168,13 @@ export async function runSuite({
 	const cases = selectCases(discovered, globs);
 	const starts = await copyStarts(modules, cases, join(directory, '+workspaces'));
 
-	const sourcesByName = new Map(loaded.plugins.map(plugin => [plugin.name, plugin]));
+	const sources = {
+		root,
+		suite,
+		modules,
+		plugins: new Map(loaded.plugins.map(plugin => [plugin.name, plugin])),
+		files: new Memo(realFilesOf),
+	};
 	const shared: SharedRun = {
 		root,
 		mode,
@@ -202,10 +209,7 @@ export async function runSuite({
 			async ({ directory: own }) => await digestWithImports(modules, own, ['+graders']),
 		),
 		checkDigests: new Memo(async file => await digestGrader(modules, file)),
-		sharedFiles: new Memo(
-			async evalCase =>
-				await sharedFilesOf({ root, suite, modules, plugins: sourcesByName }, evalCase),
-		),
+		sharedFiles: new Memo(async evalCase => await sharedFilesOf(sources, evalCase)),
 	};
 
 	// Every harness reads its pin before any session runs, so that a broken pin costs nothing.

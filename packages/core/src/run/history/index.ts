@@ -165,13 +165,18 @@ function locate(path: string, spell: Spell) {
  * of the stored JSON misses it, since the JSON escapes it again.
  */
 export function scrubbedCalls(pessimized: readonly Pessimization[], locations: Locations) {
+	// A call that pessimizes every plugin repeats once per plugin. Each distinct call is scrubbed once.
+	const calls = new Map<string, string>();
 	const scrubbed: Pessimization[] = [];
 	for (const pessimization of pessimized) {
 		const { call } = pessimization;
 		scrubbed.push(
 			typeof call === 'undefined'
 				? pessimization
-				: { ...pessimization, call: scrub(call, locations) },
+				: {
+						...pessimization,
+						call: calls.getOrInsertComputed(call, () => scrub(call, locations)),
+					},
 		);
 	}
 	return scrubbed;

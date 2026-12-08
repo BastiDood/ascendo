@@ -5,6 +5,7 @@ import { compareCodeUnits } from '#order.ts';
 import { posixBelow, toPosix } from '#posix.ts';
 import type { ModuleGraph } from '#run/digest/index.ts';
 import type { Case } from '#run/discover/index.ts';
+import type { Memo } from '#run/memo.ts';
 import type { LoadedPlugin } from '#run/plugin/index.ts';
 
 /** The plugins by name, the project, and its suite. */
@@ -13,6 +14,8 @@ export interface SharedSources {
 	readonly suite: string;
 	readonly modules: ModuleGraph;
 	readonly plugins: ReadonlyMap<string, LoadedPlugin>;
+	/** The files of each plugin from `realFilesOf`. An invocation resolves each plugin once. */
+	readonly files: Memo<LoadedPlugin, Promise<ReadonlySet<string>>>;
 }
 
 /**
@@ -20,7 +23,7 @@ export interface SharedSources {
  * case loads, relative to the project root. An edit of such a file changes both.
  */
 export async function sharedFilesOf(
-	{ root, suite, modules, plugins }: SharedSources,
+	{ root, suite, modules, plugins, files }: SharedSources,
 	{ directory, continues, plugins: loaded, world }: Case,
 ) {
 	const start = continues?.conversation.directory ?? directory;
@@ -35,11 +38,10 @@ export async function sharedFilesOf(
 	const owned = await Promise.all(
 		loaded.map(async name => {
 			const plugin = plugins.get(name);
-			return typeof plugin === 'undefined' ? [] : await filesOf(plugin);
+			return typeof plugin === 'undefined' ? new Set<string>() : await files.get(plugin);
 		}),
 	);
-	const files = new Set(owned.flat());
-	const shared = new Set(imports.filter(file => files.has(file)));
+	const shared = new Set(imports.filter(file => owned.some(own => own.has(file))));
 	return Array.from(shared, file => toPosix(relative(root, file))).sort(compareCodeUnits);
 }
 
@@ -47,8 +49,8 @@ function importsOf(modules: ModuleGraph, directory: string, path: string) {
 	return modules.importsBeyond(directory, [path]).map(file => resolve(directory, file));
 }
 
-/** The module loader resolves links, so the files take the real path of the plugin. */
-async function filesOf({ root, files }: LoadedPlugin) {
+/** The module loader resolves links. The files thus take the real path of the plugin. */
+export async function realFilesOf({ root, files }: LoadedPlugin) {
 	const real = await realpath(root);
-	return files.map(file => resolve(real, file));
+	return new Set(files.map(file => resolve(real, file)));
 }
