@@ -260,7 +260,7 @@ async function runAttemptSession(
 ) {
 	const directory = invocation.store.attemptDirectory(generation, attempt);
 	const raw = invocation.store.rawLogOf(directory);
-	return await replaceDirectory(directory, async staging => {
+	return await replaceDirectory(invocation.store.staging, directory, async staging => {
 		await using launched = await launch(invocation, {
 			condition,
 			start,
@@ -501,7 +501,7 @@ async function judgeAttempt(graded: Graded, judge: Judge, evidence: SharedEviden
 
 /** A fresh session has no stored step, so that every step fills its entry. */
 async function readOrFill<Value extends JsonValue>(
-	{ fresh }: Pick<Graded, 'fresh'>,
+	{ fresh, invocation }: Pick<Graded, 'fresh' | 'invocation'>,
 	{ directory, file, schema }: Entry<Value>,
 	fill: () => Promise<Value>,
 ) {
@@ -511,7 +511,7 @@ async function readOrFill<Value extends JsonValue>(
 	);
 	if (typeof cached !== 'undefined') return { value: cached, cached: true };
 
-	const value = await replaceDirectory(directory, async staging => {
+	const value = await replaceDirectory(invocation.store.staging, directory, async staging => {
 		const filled = await fill();
 		await writeJson(join(staging, file), filled);
 		return filled;

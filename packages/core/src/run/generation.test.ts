@@ -24,10 +24,10 @@ const DIGESTS = new Map([
 const PLUGIN = { force: false, minimum: 3, digests: DIGESTS };
 
 describe(numbersAmong, () => {
-	test('reads each positive integer directory as a number and no staging directory or file', () => {
+	test('reads each positive integer directory as a number and no other directory or file', () => {
 		expect.assertions(1);
 
-		const entries = [directory('2'), directory('2.staging-0b5e'), directory('01'), file('3')];
+		const entries = [directory('2'), directory('01'), file('3')];
 
 		expect([...numbersAmong(entries)]).toStrictEqual([2]);
 	});

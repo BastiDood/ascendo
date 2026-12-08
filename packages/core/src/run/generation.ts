@@ -64,7 +64,7 @@ interface GenerationRule {
 	readonly digests: ReadonlyMap<string, string>;
 }
 
-/** A staging directory (`<number>.staging-<uuid>`) is no generation and no attempt. */
+/** The name of a generation or an attempt. */
 const NUMBER = /^[1-9]\d*$/v;
 
 /** The file beside a generation that `--force` started: `<number>.forced`. */

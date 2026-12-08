@@ -103,7 +103,7 @@ async function record(
 	{ start, directory, paths }: RecordingTarget,
 ) {
 	const raw = invocation.store.rawLogOf(directory);
-	return await replaceRecording(directory, async staging => {
+	return await replaceRecording(invocation.store.staging, directory, async staging => {
 		await using launched = await launch(invocation, {
 			condition: job.condition,
 			start,

@@ -79,10 +79,11 @@ export interface RecordedTurn extends WorldState {
 
 /** Replaces the recording as a whole, so that an interrupted turn leaves the old recording. */
 export async function replaceRecording(
+	staging: string,
 	directory: string,
 	fill: (staging: string) => Promise<RecordingMeta>,
 ) {
-	const meta = await replaceDirectory(directory, fill);
+	const meta = await replaceDirectory(staging, directory, fill);
 	return await recordingAt(directory, meta);
 }
 

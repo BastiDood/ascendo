@@ -125,6 +125,11 @@ export class Store {
 	readonly #sessions: string;
 	readonly #turns: string;
 	readonly #plans: string;
+	/**
+	 * Where each entry is written before it moves into place. No listing of the entries thus sees
+	 * an interrupted write.
+	 */
+	readonly staging: string;
 
 	constructor(root: string, harness: string) {
 		this.#store = storeDirectory(root, harness);
@@ -132,6 +137,7 @@ export class Store {
 		this.#sessions = join(this.#store, 'sessions');
 		this.#turns = join(this.#store, 'turns');
 		this.#plans = join(this.#store, 'plans');
+		this.staging = join(this.#store, 'staging');
 	}
 
 	/**

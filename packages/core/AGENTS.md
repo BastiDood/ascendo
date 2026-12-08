@@ -9,7 +9,7 @@ Core owns every system that depends on no Harness and no database: discovery of 
 
 ## Store
 
-- Write every entry of the Store into a staging directory and move it into place. A reader must never see an interrupted write.
+- Write every entry of the Store into the staging directory of the Store and move it into place. A reader must never see an interrupted write. A listing of a Chain must never see one either.
 - A key hashes relative paths and contents only. Never put an absolute path, a time, or a machine-local value into a key. Clones on other machines must compute the same keys.
 - Scrub the locations of a Session from a call before you serialize it as JSON. JSON doubles every backslash. The spellings of a Windows path would then no longer match.
 - Redact the credential of the Harness before the Graders run. The stored grades and rationales must never hold it.

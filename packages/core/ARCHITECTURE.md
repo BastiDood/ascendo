@@ -316,7 +316,7 @@ Each rule below makes more of a Case stale than its reads prove. Each one errs o
 
 ### Writes
 
-- An Attempt, a grade, a judgement, and a Recording are written into a staging directory and moved into place. An interrupted write is thus never read.
+- An Attempt, a grade, a judgement, and a Recording are written into a directory below `staging/` of the Store and moved into place. An interrupted write is thus never read. No listing of a Chain sees it.
 - Only finished Sessions and finished grades are stored. A Session is stored as soon as it ends. That is before grading. A stop during grading therefore keeps it. The next Invocation only grades it again.
 - An Attempt whose Session ended with an error result is never reused. The next Invocation runs it again. Its error can come from the Harness, the API, or the network. The new Session replaces the Attempt, its grades included. A Plugin Generation with fewer than 3 completed Attempts is not reused at all. Its Chain starts a new Generation (see [The First Wave as a Minimum](#the-first-wave-as-a-minimum)).
 - The stored Session of a Recording, the normalized transcript, the record, and the trace have the working directory, the home, the state directory, and the Plugin Roots replaced by the placeholders of Recordings. Files that the agent wrote into the Workspace, rows in the databases, and the rationales of grades and judgements keep their paths.
@@ -350,6 +350,7 @@ flowchart TB
     sessions["sessions/{chain-key}/{generation}/{attempt}: an Attempt"]
     grades["grades/{grade-key}: a stored score"]
     judgements["judges/{judgement-key}: the Votes of a Judge"]
+    staging["staging/{uuid}: an entry while it is written"]
     local["local: output that is cheap to rebuild"]
     types["types: the generated types"]
     reports["reports/{harness}/{startedAt}-{mode}-{id}.json"]
@@ -363,6 +364,7 @@ flowchart TB
     store --> plans
     store --> turns
     store --> sessions
+    store --> staging
     sessions --> grades
     sessions --> judgements
     local --> types

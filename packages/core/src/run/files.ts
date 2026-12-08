@@ -1,5 +1,5 @@
 import { chmod, mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 import type { JsonValue } from 'type-fest';
 import { z } from 'zod';
@@ -46,22 +46,28 @@ export async function writeJson(file: string, value: JsonValue) {
 }
 
 /**
- * A reader sees the old directory or the new one, never half of one, also when `fill` is
- * interrupted.
+ * Fills a new directory below `staging` and moves it to `target`. A reader sees the old directory
+ * or the new one, never half of one, also when `fill` is interrupted. `staging` lies on the volume
+ * of `target`, so that the move is a rename.
  */
-export async function replaceDirectory<T>(target: string, fill: (staging: string) => Promise<T>) {
-	const staging = `${target}.staging-${crypto.randomUUID()}`;
-	await mkdir(staging, { recursive: true });
+export async function replaceDirectory<T>(
+	staging: string,
+	target: string,
+	fill: (staging: string) => Promise<T>,
+) {
+	const filling = join(staging, crypto.randomUUID());
+	await mkdir(filling, { recursive: true });
 
 	try {
-		const value = await fill(staging);
+		const value = await fill(filling);
 
 		await removeTree(target);
-		await rename(staging, target);
+		await mkdir(dirname(target), { recursive: true });
+		await rename(filling, target);
 
 		return value;
 	} finally {
-		await removeTree(staging);
+		await removeTree(filling);
 	}
 }
 
