@@ -93,7 +93,7 @@ export function roleTitle(role: Role) {
 }
 
 /** What the means of a comparison with the baseline show: the baseline first, then the plugin. */
-export const COMPARED = `${conditionLabel('baseline')} → ${conditionLabel('plugin')}`;
+export const COMPARED = `${conditionLabel('baseline')} -> ${conditionLabel('plugin')}`;
 
 /** The conditions as the glossary names them. */
 export function conditionLabel(condition: RunRecord['condition']) {

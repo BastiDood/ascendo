@@ -266,7 +266,7 @@ export function AllPassPreview({ curves }: { curves: readonly Curves[] }) {
 		>
 			{rates.map(({ condition, rate }, index) => (
 				<>
-					{index === 0 ? null : <span class="text-muted-foreground">→</span>}
+					{index === 0 ? null : <span class="text-muted-foreground">{'->'}</span>}
 					<span
 						class={
 							condition === 'plugin'

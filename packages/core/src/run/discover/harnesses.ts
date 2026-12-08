@@ -9,7 +9,7 @@ export class DuplicateHarnessError extends AscendoError {
 
 	constructor(harness: string) {
 		super(
-			`+config.ts lists two harnesses with the ID ${harness}. Give one of them another id, such as claude({ id: '${harness}-2', … }).`,
+			`+config.ts lists two harnesses with the ID ${harness}. Give one of them another id, such as claude({ id: '${harness}-2', ... }).`,
 		);
 		this.harness = harness;
 	}

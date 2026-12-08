@@ -147,7 +147,8 @@ function CaseLine({ row, confidence }: { row: CaseRow; confidence: number }) {
 					>
 						{baseline.result.summary.runs === 0 ? null : (
 							<span class="text-muted-foreground">
-								{baseline.result.summary.passes}/{baseline.result.summary.runs} →
+								{baseline.result.summary.passes}/{baseline.result.summary.runs}{' '}
+								{'->'}
 							</span>
 						)}
 						{total === 0 ? null : `${passes}/${total}`}
@@ -306,7 +307,9 @@ function CostShift({ from, to }: { from: number | null; to: number | null }) {
 	) : (
 		<span class="flex items-baseline gap-1.5">
 			{from === null ? null : (
-				<span class="text-muted-foreground">{formatDollars(from)} →</span>
+				<span class="text-muted-foreground">
+					{formatDollars(from)} {'->'}
+				</span>
 			)}
 			{formatDollars(to)}
 			{from === null ? null : (
@@ -384,7 +387,9 @@ function GraderMean({ id, baseline, plugin }: GraderMeanProps) {
 		>
 			<span class={cn('size-2.5 shrink-0 rounded-full', scoreFill(plugin))} />
 			{typeof baseline === 'undefined' ? null : (
-				<span class="text-muted-foreground">{formatRate(baseline)} →</span>
+				<span class="text-muted-foreground">
+					{formatRate(baseline)} {'->'}
+				</span>
 			)}
 			{formatRate(plugin)}
 		</span>

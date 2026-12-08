@@ -155,7 +155,7 @@ export function tallyOf(scores: readonly number[]) {
 
 /**
  * The variance of one run score in one condition: the mean sample variance of the cases with two
- * runs or more. Without such a case, the bound μ(1 − μ) of a score in [0, 1] with the pooled mean μ.
+ * runs or more. Without such a case, the bound μ(1 - μ) of a score in [0, 1] with the pooled mean μ.
  */
 function perRunOf(cases: Iterable<SizedCase>, condition: Condition, { successes, runs }: Pooled) {
 	const rate = successes / runs;

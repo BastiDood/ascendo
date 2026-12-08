@@ -547,12 +547,12 @@ function listLines(listings: readonly Listing[]) {
 function changeText(change: PinChange) {
 	switch (change.input) {
 		case 'versions':
-			return `${change.condition} ${partLabel(change.part)} ${change.from.join(', ')} → ${change.to.join(', ')}`;
+			return `${change.condition} ${partLabel(change.part)} ${change.from.join(', ')} -> ${change.to.join(', ')}`;
 		case 'plugin':
 			return `plugin ${change.name}`;
 		case 'setting': {
 			const { key, from, to } = change;
-			return `run.${key} ${settingText(from)} → ${settingText(to)}`;
+			return `run.${key} ${settingText(from)} -> ${settingText(to)}`;
 		}
 	}
 }

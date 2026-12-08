@@ -40,7 +40,9 @@ export function Shift({ from, to, change }: ShiftProps) {
 			</div>
 			<span>
 				{typeof from === 'undefined' ? null : (
-					<span class="text-muted-foreground">{formatRate(from)} → </span>
+					<span class="text-muted-foreground">
+						{formatRate(from)} {'->'}{' '}
+					</span>
 				)}
 				{formatRate(to)}
 			</span>
