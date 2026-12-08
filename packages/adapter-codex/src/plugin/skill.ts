@@ -1,6 +1,6 @@
 import { posix } from 'node:path';
 
-import { AscendoError, directoryOf, parseFrontMatter } from '@ascendo/core/adapter';
+import { AscendoError, directoryOf, linesOf, parseFrontMatter } from '@ascendo/core/adapter';
 
 // The skill rules of Codex 0.172.0: `codex-rs/skills/src/parser.rs` and the loader of `codex-rs/ext/skills`.
 
@@ -105,18 +105,6 @@ function frontMatterOf(text: string) {
 	const closing = lines.find(({ line }) => sanitizeLine(line) === DELIMITER);
 	if (typeof closing === 'undefined' || closing.start === start) return;
 	return { yaml: normalized.slice(start, closing.start - 1), end: closing.end };
-}
-
-/** Each line of `text` with the offsets of its start and of its end before its `\n`, as `str::lines` splits it. */
-function* linesOf(text: string) {
-	let start = 0;
-	while (true) {
-		const newline = text.indexOf('\n', start);
-		const end = newline === -1 ? text.length : newline;
-		yield { line: text.slice(start, end), start, end };
-		if (newline === -1) return;
-		start = newline + 1;
-	}
 }
 
 /**

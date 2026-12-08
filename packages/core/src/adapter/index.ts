@@ -50,6 +50,7 @@ export {
 	type Spell,
 } from '#run/history/index.ts';
 export { compareCodeUnits } from '#order.ts';
+export { linesOf } from '#lines.ts';
 export { ancestorsOf, directoryOf, isAtOrBelow, normalizePath } from '#posix.ts';
 export {
 	isAgentManifest,
