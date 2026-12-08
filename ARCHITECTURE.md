@@ -262,11 +262,11 @@ The plugin condition of `codex()` installs each plugin of its set into `CODEX_HO
 - `codex plugin add` does not install a plugin whose source is below `metadata.pluginRoot`, or a plugin without a manifest whose entry has only a name and a source. A session with such a plugin is a `PluginLoadError`.
 - The config enables each plugin and names no marketplace. Codex loads an enabled plugin from its cache. `codex exec` refreshes no cache from a local marketplace.
 
-Every MCP server is a user server. A fake in `+servers/` stands for a server that the user installed before the run. Both conditions therefore open every fake.
+Every MCP server is a user server. A fake in `+servers/` stands for a server that the user installed before the run. Both conditions therefore open the same fakes: the set of the case (see [Servers](#servers)).
 
 Ablating the plugins removes their skills, agents, commands, hooks, output styles, and settings. It removes no server. The verdict then measures what the plugins add to servers that are already installed.
 
-Discovery matches each server that a plugin under test declares, remote or not, to the fake of the same name. It fails with `MissingFakeServerError` when `+servers/<server>/` does not exist.
+Discovery matches each server that a plugin under test declares to the fake of the same name. This holds for a remote server too. It fails with `MissingFakeServerError` when `+servers/<server>/` does not exist. A case can still leave such a server out of its set. Its sessions then model a user who has not signed in to the server of the plugin.
 
 One fake serves every plugin that declares a server of its name. The fake keeps its user-server tool names `mcp__<server>__<tool>` (see [Not in Scope Yet](#not-in-scope-yet)).
 
@@ -394,7 +394,7 @@ The mode is the subcommand of `asc run`. It chooses what to run and overrides no
 | `lite` | baseline and plugin | 3, the first wave             | The graders, the triggers, the scores of each case in both conditions, a verdict for each role, and both conditions against the pin. |
 | `full` | baseline and plugin | 3 to `maxRuns`, for each role | The same as `lite`, after a second wave that sizes each verdict to the target. Only a `full` report can be pinned.                   |
 
-- The baseline condition omits the plugins entirely and with them the fakes of their servers. The no-plugin baseline of `claude plugin eval` does the same (see [Plugins](#plugins)). Both conditions get the user servers of `+servers/`.
+- The baseline condition omits the plugins entirely and with them the fakes of their servers. The no-plugin baseline of `claude plugin eval` does the same (see [Plugins](#plugins)). Both conditions get the same user servers: the set of the case (see [Servers](#servers)).
   - The `skills` option cannot ablate a skill that a prompt invokes by slash command. Ascendo therefore does not ablate by skill.
 - `lite` is `full` with `maxRuns` equal to the first wave. It has no code path of its own: its runs are attempts 1 to 3 of each condition of `full`, with the same cache entries. A later `full` reuses them and runs only its second wave, and a later `lite` reuses the first wave of `full`.
 - Both modes take globs that select a subset of the cases, such as `asc run full tracker "*/search"`. Without a glob, every case runs.
@@ -461,6 +461,12 @@ Rules for tools:
 - A tool module keeps no module-level mutable state. Ascendo imports each module once. Concurrent runs share it.
 - All state of a run lives in `db`.
 
+A case or a root turn lists the fake servers that its sessions get, such as `servers: [docs]` or `servers: []`. This list is the set of the case. Without the key, the set is every server of `+servers/`.
+
+- An ID that `+servers/` does not have is an `UnknownServerError`.
+- A case that continues a turn and a child turn get the set of the turn. Their front matter rejects `servers` in the same way as `plugins`.
+- A server outside the set is absent from the session and records no calls. In the transcript, each of its tools has an empty list of calls. A grader that expects none of its calls therefore passes. `db` has no database of it.
+
 ## Cases
 
 `+prompt.md` contains the first user message. Its YAML front matter contains only these keys:
@@ -470,6 +476,7 @@ Rules for tools:
   - A target is a case that the plugin should make pass.
   - A canary is a case that passes without the plugin. The plugin must not break it.
 - `plugins`: the plugins that the case loads together. They default to `plugins` of `+config.ts` (see [Plugins](#plugins)). A case that continues a turn loads the plugins of the turn.
+- `servers`: the fake servers that the case gets. They default to every server of `+servers/` (see [Servers](#servers)). A case that continues a turn gets the servers of the turn.
 - `triggers`: the skills and agents of the plugins that the case expects to fire, as `<plugin>:<name>`.
 - `after`: a turn to continue, as `<conversation>/<turn>`.
 - `harness`: the IDs of the harnesses that run the case. Without it, every harness runs it.
@@ -495,9 +502,9 @@ export default {
 
 A case has one world. To test a variation, create a separate case.
 
-A world seeds only the servers that it names. The other servers start empty.
+A world seeds only the servers that it names. The other servers of the set start empty.
 
-Discovery rejects a world that names an unknown server, an unknown tool, or an unknown table. A view cannot take rows. Discovery therefore also rejects rows for a view of `+schema.ts`.
+Discovery rejects a world that names an unknown server, an unknown tool, or an unknown table. A view cannot take rows. Discovery therefore also rejects rows for a view of `+schema.ts`. A world that names a server outside the set of its sessions is an `ExcludedServerError`.
 
 A case with `after` starts from the state that its turn left. It therefore has no `+world.ts` and no `+workspace/`. The world of its conversation still supplies the faults.
 
@@ -507,9 +514,9 @@ A conversation is a tree of turns. Each `<turn>.md` holds one user message.
 
 The front matter of a turn can set `after: <turn>` to continue another turn of the same conversation. It can also set the overrides for the harness.
 
-A root turn can set `plugins`. A child turn loads the plugins of its parent (see [Plugins](#plugins)).
+A root turn can set `plugins` and `servers`. A child turn loads the plugins and gets the servers of its parent (see [Plugins](#plugins) and [Servers](#servers)).
 
-`+world.ts` and `+workspace/` of the conversation are the start state of each root turn. Discovery rejects a reference to an unknown turn and a cycle.
+`+world.ts` and `+workspace/` of the conversation are the start state of each root turn. The world must seed only servers of the set of each root turn. Discovery rejects a reference to an unknown turn and a cycle.
 
 A turn is recorded once for each generation of its chain and resumed by every case that continues it. A recording in `.ascendo/store/<harness>/turns/<chain-key>/<generation>/` holds:
 
@@ -815,10 +822,10 @@ Only `asc pin` writes the pins. A regressed run therefore never becomes the refe
 
 The pin holds the ID and `startedAt` of its report, the inputs that may change, and the definition, the tally, and the observations of each condition of each case. The inputs of a case fall into two groups:
 
-| Input               | Against the pin                                          | Contents                                                                                                                                                                                                                                                                        |
-| ------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Case definition** | Must match. Otherwise the case is left out as `changed`. | The prompt and its overrides, the start (`+world.ts` and `+workspace/`, or the conversation and the turns that the case continues), the plugins that the case loads, `+servers/`, `+graders/`, and of each judge the judge harness, its settings, its overrides, and its votes. |
-| **May change**      | May differ. The report names each one that differs.      | The contents of each plugin, the harness versions that ran the completed sessions of each condition and cast their votes, and the settings of the harness.                                                                                                                      |
+| Input               | Against the pin                                          | Contents                                                                                                                                                                                                                                                                                                                 |
+| ------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Case definition** | Must match. Otherwise the case is left out as `changed`. | The prompt and its overrides, the start (`+world.ts` and `+workspace/`, or the conversation and the turns that the case continues), the plugins that the case loads, the set of servers of the case and each server in it, `+graders/`, and of each judge the judge harness, its settings, its overrides, and its votes. |
+| **May change**      | May differ. The report names each one that differs.      | The contents of each plugin, the harness versions that ran the completed sessions of each condition and cast their votes, and the settings of the harness.                                                                                                                                                               |
 
 The harness versions of a condition differ when the invocation has one that the pin lacks for that condition. The versions of the sessions and those of the votes are compared on their own. A pin without votes has none to compare. Fewer versions are no difference: `lite` reads only the first wave of the pinned runs.
 
@@ -1021,7 +1028,7 @@ A later invocation reuses either when its chain key matches and the observations
   - the condition
   - in the plugin condition, the surface digest and the scope digest of each plugin of the set (see [Plugin Scopes](#plugin-scopes))
   - the harness ID and the settings of the harness
-  - `+servers/`
+  - the set of servers and each server in it (see [Servers](#servers)). An edit of a server outside the set reuses the chain. A turn and a case that continues it count the set of the root turn.
   - the case ID
   - the prompt
   - the overrides for the harness
@@ -1051,13 +1058,13 @@ A later invocation reuses either when its chain key matches and the observations
 - Core copies each `+workspace/` that a selected case starts from once for the invocation, before any session, to `+workspaces/<index>/` in the directory of the invocation. The key covers the files of that copy. An edit during an invocation thus changes neither a session nor a key.
   - A link is copied as what it points at. No session thus reaches a file that its key does not cover.
   - The copy keeps the permissions, so that a session can write to its own copy of it.
-- The grade key of a `.ts` grader with `cache` covers the session key, the grader ID, the grader, its imports, and the files of `+graders/` that are no grader. It keys the score of that grader. Every other `.ts` grader runs again on the stored session, without a key.
+- The grade key of a `.ts` grader with `cache` covers the session key, the grader ID, the grader, its imports, the files of `+graders/` that are no grader, and the tool names of every server. The transcript lists the tools of a server outside the set too. It keys the score of that grader. Every other `.ts` grader runs again on the stored session. It has no key.
 - The judgement key of each judge covers the session key, the judge ID, the system prompt of judges, its rubric, the judge harness and its settings, the overrides that the judge gives it, and its votes. It keys the votes of that judge.
   - Editing one rubric or the judge settings votes only the judges that it changes again.
   - `judgement.json` stores each verdict and its rationale, not a score. Changing `weight`, `required`, or the rule that tallies the votes runs no judge again. Each of them applies to the stored verdicts. The same holds for a stored score.
 - The keys hash relative paths and contents. The keys contain no absolute path and no time. Text files hash with LF line endings.
   - Clones on different machines and operating systems therefore compute the same keys and case definitions. A pin thus compares in every clone.
-- The digests of `+servers/`, `+world.ts`, and `+graders/` also cover the files that their modules import from elsewhere, directly or not, such as a shared `_shared/dates.ts` or project code outside the suite. Discovery records these imports with `module.registerHooks` while it loads the suite.
+- The digests of each server, `+world.ts`, and `+graders/` also cover the files that their modules import from elsewhere. An import counts directly or through other modules. Examples are a shared `_shared/dates.ts` and project code outside the suite. Discovery records these imports with `module.registerHooks` while it loads the suite.
   - The digests do not cover Ascendo, files below `node_modules`, or a file that a module reads without an import. A change there therefore needs `--force`.
 - An attempt, a grade, a judgement, and a recording are written into a staging directory and moved into place. An interrupted write is thus never read.
   - Only finished sessions and finished grades are stored.
@@ -1288,7 +1295,13 @@ The plugin source and the plugin sets have their own errors:
 - `UnknownPluginError`: `+config.ts`, a case, or a turn names a plugin that the source does not provide.
 - `MissingFakeServerError`: a plugin under test declares a server without a fake in `+servers/<server>/`.
 - `MissingAdapterError`: a `+schema.ts` or a world with rows needs `database`. `+config.ts` does not set it.
-- `InheritedPluginsError`: a continued case or a child turn sets `plugins`.
+
+A continued case or a child turn that sets `plugins` or `servers` fails to parse. The error says that it inherits the key from the turn.
+
+The server sets have their own errors:
+
+- `UnknownServerError`: `servers` in the front matter of a case or a root turn names a server that `+servers/` does not have.
+- `ExcludedServerError`: the world of a case or a conversation names a server outside the set of its sessions.
 
 The harnesses of the suite have their own errors:
 

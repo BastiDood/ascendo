@@ -5,8 +5,8 @@ import { digestPaths, digestValue, digestWithImports, type ModuleGraph } from '.
 import type { Case, Conversation } from './discover/index.ts';
 import { settleAll } from './settle.ts';
 
-/** A case or a conversation, whose world and workspace start a job that continues no turn. */
-export type StartOrigin = Pick<Case | Conversation, 'directory' | 'world' | 'workspace'>;
+/** A case or a conversation. Its `+world.ts` and workspace start a job that continues no turn. */
+export type StartOrigin = Pick<Case | Conversation, 'directory' | 'workspace'>;
 
 /** What every session that starts at an origin loads. */
 export interface StartCopy {

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
 import { MissingAdapterError } from './adapters.ts';
-import { resolveWorld, ViewRowsError, WorldReferenceError } from './worlds.ts';
+import { ExcludedServerError, resolveWorld, ViewRowsError, WorldReferenceError } from './worlds.ts';
 
 const issues = { kind: 'table' };
 const search = { kind: 'view' };
@@ -11,6 +11,9 @@ const database = { isTable: (value: unknown) => value === issues };
 const tracker = { id: 'tracker', schema: { issues, search }, tools: [{ name: 'get_issue' }] };
 const mail = { id: 'mail', schema: {}, tools: [] };
 
+const ALL = { suite: [tracker, mail], set: [tracker, mail] };
+const TRACKER = { suite: [tracker], set: [tracker] };
+
 describe(resolveWorld, () => {
 	test('starts every server, and seeds only what the world lists', () => {
 		expect.assertions(3);
@@ -18,7 +21,7 @@ describe(resolveWorld, () => {
 		const [trackerStart, mailStart] = resolveWorld(
 			'Case a',
 			{ tracker: { rows: { issues: [{ id: 1, title: 'Crash' }] } } },
-			[tracker, mail],
+			ALL,
 			database,
 		);
 
@@ -29,22 +32,48 @@ describe(resolveWorld, () => {
 		expect(mailStart?.inserts).toStrictEqual([]);
 	});
 
+	test('starts only the servers of the set', () => {
+		expect.assertions(1);
+
+		const starts = resolveWorld(
+			'Case a',
+			{},
+			{ suite: [tracker, mail], set: [mail] },
+			database,
+		);
+
+		expect(starts.map(({ server }) => server)).toStrictEqual([mail]);
+	});
+
+	test('rejects a world that seeds a server outside the set', () => {
+		expect.assertions(1);
+
+		expect(() =>
+			resolveWorld(
+				'Case a',
+				{ tracker: { faults: { get_issue: [] } } },
+				{ suite: [tracker, mail], set: [mail] },
+				database,
+			),
+		).toThrow(new ExcludedServerError('Case a', 'tracker'));
+	});
+
 	test('rejects an unknown server, tool, or table', () => {
 		expect.assertions(3);
 
-		expect(() => resolveWorld('Case a', { calendar: {} }, [tracker], database)).toThrow(
+		expect(() => resolveWorld('Case a', { calendar: {} }, TRACKER, database)).toThrow(
 			WorldReferenceError,
 		);
 		expect(() =>
 			resolveWorld(
 				'Case a',
 				{ tracker: { faults: { delete_issue: [] } } },
-				[tracker],
+				TRACKER,
 				database,
 			),
 		).toThrow(WorldReferenceError);
 		expect(() =>
-			resolveWorld('Case a', { tracker: { rows: { labels: [] } } }, [tracker], database),
+			resolveWorld('Case a', { tracker: { rows: { labels: [] } } }, TRACKER, database),
 		).toThrow(WorldReferenceError);
 	});
 
@@ -55,7 +84,7 @@ describe(resolveWorld, () => {
 			resolveWorld(
 				'Case a',
 				{ tracker: { rows: { search: [{ id: 1 }] } } },
-				[tracker],
+				TRACKER,
 				database,
 			),
 		).toThrow(new ViewRowsError({ owner: 'Case a', server: 'tracker', view: 'search' }));
@@ -65,12 +94,7 @@ describe(resolveWorld, () => {
 		expect.assertions(1);
 
 		expect(() =>
-			resolveWorld(
-				'Case a',
-				{ tracker: { rows: { issues: [{ id: 1 }] } } },
-				[tracker],
-				void 0,
-			),
+			resolveWorld('Case a', { tracker: { rows: { issues: [{ id: 1 }] } } }, TRACKER, void 0),
 		).toThrow(MissingAdapterError);
 	});
 });

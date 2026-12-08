@@ -21,11 +21,11 @@ export interface SharedSources {
  */
 export async function sharedFilesOf(
 	{ root, suite, modules, plugins }: SharedSources,
-	{ directory, continues, plugins: loaded }: Case,
+	{ directory, continues, plugins: loaded, world }: Case,
 ) {
 	const start = continues?.conversation.directory ?? directory;
 	const imports = [
-		...importsOf(modules, suite, '+servers'),
+		...world.flatMap(({ server: { id } }) => importsOf(modules, suite, `+servers/${id}`)),
 		...importsOf(modules, start, '+world.ts'),
 		...importsOf(modules, directory, '+graders'),
 	];

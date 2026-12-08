@@ -50,19 +50,6 @@ export class MissingFakeServerError extends AscendoError {
 	}
 }
 
-/** A session continues the session of its turn, so it loads the plugins that the turn loaded. */
-export class InheritedPluginsError extends AscendoError {
-	override readonly name = 'InheritedPluginsError';
-	readonly owner: string;
-
-	constructor(owner: string) {
-		super(
-			`${owner} continues a turn, so it loads the plugins of the turn and cannot set plugins.`,
-		);
-		this.owner = owner;
-	}
-}
-
 /** The plugins that the sessions of `owner` load, sorted by name; `fallback` applies when it declares none. */
 export function pluginSetOf(
 	owner: string,

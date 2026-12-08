@@ -36,7 +36,8 @@ import {
 	launch,
 	ownOverrides,
 	sessionKey,
-	startOf,
+	recordingStart,
+	worldStart,
 	type Launched,
 	type Start,
 } from './launch.ts';
@@ -49,7 +50,7 @@ import { statusOf } from './session.ts';
 import { settleAll, settledValue } from './settle.ts';
 import { isStale, sortVersions, type RunVersions } from './stale.ts';
 import { Calls, writeSession, type Entry, type StoredSession } from './store.ts';
-import { createTranscript } from './transcript.ts';
+import { createTranscript, suiteCalls } from './transcript.ts';
 
 /** What one attempt shares between its grading steps. */
 interface Graded {
@@ -163,13 +164,16 @@ export async function openChain(
 	invocation: Invocation,
 	{ case: evalCase, condition, turn }: Chain<Case>,
 ) {
-	const start = await startOf(invocation, evalCase, turn);
+	const start =
+		typeof turn === 'undefined'
+			? worldStart(invocation.starts, evalCase, evalCase.world)
+			: await recordingStart(invocation.recordings, turn);
 
 	const { id, prompt, overrides, plugins } = evalCase;
 	const chain = chainKey(
 		invocation,
 		condition,
-		{ digest: start.digest, plugins },
+		{ digest: start.digest, world: start.world, plugins },
 		{
 			case: id,
 			prompt,
@@ -393,7 +397,7 @@ class SharedContext implements AsyncDisposable {
 }
 
 async function gradeEntry(
-	{ invocation: { store, checkDigests }, job, generation, key }: Graded,
+	{ invocation: { store, checkDigests, servers }, job, generation, key }: Graded,
 	{ id }: NamedGrader,
 ) {
 	const file = join(job.case.directory, '+graders', id);
@@ -401,12 +405,17 @@ async function gradeEntry(
 		session: key,
 		grader: id,
 		files: await checkDigests.get(file),
+		// The transcript lists the tools of every server. The session key leaves out the servers outside the set.
+		tools: servers
+			.values()
+			.map(({ server }) => [server.id, server.tools.map(({ name }) => name)] as const)
+			.toArray(),
 	});
 	return store.grade(generation, job.attempt, gradeKey);
 }
 
 async function openContext(
-	{ invocation: { store, database }, job, generation }: Graded,
+	{ invocation: { store, database, servers: suite }, job, generation }: Graded,
 	changes: StoredSession['changes'],
 	disposables: AsyncDisposableStack,
 ) {
@@ -416,14 +425,15 @@ async function openContext(
 	]);
 	const snapshots = await store.readDatabases(generation, job.attempt, servers);
 
-	const byId = new Map(job.case.world.map(({ server }) => [server.id, server]));
 	const databases = snapshots.map(([id, snapshot]) => {
-		const server = byId.get(id);
-		if (typeof server === 'undefined') {
+		const digested = suite.get(id);
+		if (typeof digested === 'undefined') {
 			throw new TypeError(`The trace names unknown server ${id}.`);
 		}
 
-		const { client, handle } = disposables.use(restoreDatabase(snapshot, server, database));
+		const { client, handle } = disposables.use(
+			restoreDatabase(snapshot, digested.server, database),
+		);
 		// A write would change what the next grader sees.
 		client.exec('PRAGMA query_only = ON');
 		return [id, handle] as const;
@@ -431,7 +441,14 @@ async function openContext(
 
 	const { workspace } = store.evidence(generation, job.attempt);
 	return {
-		transcript: createTranscript({ messages, calls, skills }),
+		transcript: createTranscript({
+			messages,
+			calls: suiteCalls(
+				suite.values().map(({ server }) => server),
+				calls,
+			),
+			skills,
+		}),
 		workspace: { root: workspace, changes },
 		db: Object.fromEntries(databases),
 	} satisfies GradeContext;

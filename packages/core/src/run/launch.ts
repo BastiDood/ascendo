@@ -37,20 +37,25 @@ export interface RecordingStart {
 
 export type Start = WorldStart | RecordingStart;
 
-export async function startOf(
-	{ starts, recordings }: Invocation,
+/** The start of a session that continues no turn: the world of its servers and the copy of its origin. */
+export function worldStart(
+	starts: Invocation['starts'],
 	origin: StartOrigin,
-	previous?: TurnJob<Turn>,
+	world: readonly ServerStart<Server>[],
 ) {
-	if (typeof previous === 'undefined') {
-		const copy = startCopyOf(starts, origin);
-		return { kind: 'world', world: origin.world, ...copy } satisfies Start;
-	}
+	return { kind: 'world', world, ...startCopyOf(starts, origin) } satisfies Start;
+}
+
+/** The start of a session that continues the recording of `previous`. It gets the servers of the turn. */
+export async function recordingStart(
+	recordings: Invocation['recordings'],
+	previous: TurnJob<Turn>,
+) {
 	const recording = await recordings.get(previous);
 	return {
 		kind: 'recording',
 		recording,
-		world: previous.turn.conversation.world,
+		world: previous.turn.world,
 		digest: recording.digest,
 	} satisfies Start;
 }
@@ -59,19 +64,20 @@ export async function startOf(
  * The key of a chain: everything that changes what a session does, except the units of its plugins,
  * which the generations of the chain check by what their sessions observed. Each plugin counts with
  * its surface digest in the set and its scope digest, so that no observation of another shape of
- * the scope is reused.
+ * the scope is reused. Each server of the world counts with its digest. An edit of a server outside
+ * the world thus reuses the chain.
  */
 export function chainKey(
-	{ settings, servers, plugins: copies }: Invocation,
+	{ settings, servers, plugins: copies }: Pick<Invocation, 'settings' | 'servers' | 'plugins'>,
 	condition: Condition,
-	{ digest, plugins }: KeyedStart,
+	{ digest, world, plugins }: KeyedStart,
 	subject: JsonObject,
 ) {
 	return digestValue({
 		condition,
 		plugins: [...surfaceDigests(loadedPlugins(copies, condition, plugins))],
 		run: settings.run,
-		servers,
+		servers: serverDigests(servers, world),
 		start: digest,
 		subject,
 	});
@@ -83,9 +89,19 @@ export function sessionKey({ chain, number }: Generation) {
 }
 
 /** The start of a session and the plugins that its plugin condition loads. */
-interface KeyedStart {
-	readonly digest: string;
+interface KeyedStart extends Pick<Start, 'digest' | 'world'> {
 	readonly plugins: readonly string[];
+}
+
+/** The ID and the digest of each server of `world` in the order of `world`. */
+export function serverDigests(servers: Invocation['servers'], world: Start['world']) {
+	return world.map(({ server: { id } }) => {
+		const digested = servers.get(id);
+		if (typeof digested === 'undefined') {
+			throw new TypeError(`The suite has no digest of server ${id}.`);
+		}
+		return [id, digested.digest] as const;
+	});
 }
 
 export interface Launch extends Pick<AgentRun, 'prompt' | 'raw'> {

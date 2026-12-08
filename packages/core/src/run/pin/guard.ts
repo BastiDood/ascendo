@@ -111,7 +111,7 @@ export function pinConflictText({ harness, report, file, cases, plugins, shared 
 		`Cases and plugins both changed since pin \`${shortReportId(report)}\` of \`${harness}\`.`,
 		`The pin cannot compare: ${quoted(cases).join(', ')}.`,
 		`A regression of ${OR.format(quoted(plugins))} in these cases would go unnoticed.`,
-		'A case changes with its files, its imports, the fake servers, and the judge settings.',
+		'A case changes with its files, its imports, its fake servers, and the judge settings.',
 	];
 	if (shared.length > 0) {
 		lines.push(

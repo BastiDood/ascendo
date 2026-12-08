@@ -20,6 +20,12 @@ export interface ObservedCopy extends ScopedCopy {
 	readonly trie: PathTrie;
 }
 
+/** A fake server with the digest of its directory and of the modules that it imports from elsewhere. */
+export interface DigestedServer {
+	readonly server: Server;
+	readonly digest: string;
+}
+
 export interface Invocation {
 	/** The project directory, which holds `.ascendo/`. */
 	readonly root: string;
@@ -28,8 +34,8 @@ export interface Invocation {
 	readonly plugins: ReadonlyMap<string, ObservedCopy>;
 	/** The current digest of each unit and each whole plugin (`<plugin>:*`), which stored observations must match. */
 	readonly digests: ReadonlyMap<string, string>;
-	/** The digest of `+servers/`. */
-	readonly servers: string;
+	/** Every fake server of the suite and its digest by server ID. */
+	readonly servers: ReadonlyMap<string, DigestedServer>;
 	/** Starts a new generation of every chain and every turn, so that everything runs again. */
 	readonly force: boolean;
 	readonly sandbox: Sandbox;

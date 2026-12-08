@@ -145,19 +145,50 @@ const HarnessSet = z.array(z.string().min(1)).min(1);
 // The plugins that a session loads together, by the names of the plugin source.
 const PluginSet = z.array(z.string().min(1)).min(1);
 
-export const PromptFrontMatter = z.strictObject({
+// The IDs of the fake servers that a session gets. An empty set gives it none.
+const ServerSet = z.array(z.string().min(1));
+
+// A root session continues no turn.
+const NoTurn = z.never().exactOptional();
+
+// A session that continues a turn takes these keys from the turn.
+const InheritedPlugins = z
+	.never({ error: 'A session that continues a turn inherits plugins from the turn.' })
+	.exactOptional();
+const InheritedServers = z
+	.never({ error: 'A session that continues a turn inherits servers from the turn.' })
+	.exactOptional();
+
+const CaseFields = {
 	role: CaseRole,
-	plugins: PluginSet.exactOptional(),
 	// A case without triggers expects none.
 	triggers: z.array(Trigger).default([]),
-	after: TurnReference.exactOptional(),
 	harness: HarnessSet.exactOptional(),
-});
+};
 
-export const TurnFrontMatter = z.strictObject({
-	after: z.string().exactOptional(),
-	plugins: PluginSet.exactOptional(),
-});
+export const PromptFrontMatter = z.union([
+	z.strictObject({
+		...CaseFields,
+		after: NoTurn,
+		plugins: PluginSet.exactOptional(),
+		servers: ServerSet.exactOptional(),
+	}),
+	z.strictObject({
+		...CaseFields,
+		after: TurnReference,
+		plugins: InheritedPlugins,
+		servers: InheritedServers,
+	}),
+]);
+
+export const TurnFrontMatter = z.union([
+	z.strictObject({
+		after: NoTurn,
+		plugins: PluginSet.exactOptional(),
+		servers: ServerSet.exactOptional(),
+	}),
+	z.strictObject({ after: z.string(), plugins: InheritedPlugins, servers: InheritedServers }),
+]);
 
 const Weight = z.number().min(0).default(1);
 

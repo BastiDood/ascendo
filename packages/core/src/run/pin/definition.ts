@@ -2,7 +2,7 @@ import { digestValue } from '#run/digest/index.ts';
 import type { Case, Turn } from '#run/discover/index.ts';
 import { resolveJudge } from '#run/grade/index.ts';
 import type { Invocation } from '#run/invocation.ts';
-import { ownOverrides } from '#run/launch.ts';
+import { ownOverrides, serverDigests } from '#run/launch.ts';
 import { startCopyOf } from '#run/starts.ts';
 
 /**
@@ -11,7 +11,12 @@ import { startCopyOf } from '#run/starts.ts';
  * changes with them, because it grades differently.
  */
 export async function caseDefinition(
-	{ settings, servers, graderDigests, starts }: Invocation,
+	{
+		settings,
+		servers,
+		graderDigests,
+		starts,
+	}: Pick<Invocation, 'settings' | 'servers' | 'graderDigests' | 'starts'>,
 	evalCase: Case,
 ) {
 	return digestValue({
@@ -19,7 +24,7 @@ export async function caseDefinition(
 		overrides: ownOverrides(evalCase.overrides, settings.run.harness),
 		plugins: evalCase.plugins,
 		start: startDefinition(starts, evalCase, settings.run.harness),
-		servers,
+		servers: serverDigests(servers, evalCase.world),
 		graders: await graderDigests.get(evalCase),
 		judges: evalCase.judges.map(judge => {
 			const { overrides, votes } = resolveJudge(settings.judge.harness, judge);

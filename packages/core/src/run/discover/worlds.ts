@@ -4,6 +4,7 @@ import { AscendoError } from '#errors.ts';
 
 import { MissingAdapterError } from './adapters.ts';
 import type { Rows, SchemaModule, WorldExport } from './parse.ts';
+import type { ServerSelection } from './servers.ts';
 
 export interface WorldReference {
 	/** The case or conversation whose world names the reference. */
@@ -27,6 +28,19 @@ export class WorldReferenceError extends AscendoError implements WorldReference 
 		this.server = server;
 		this.kind = kind;
 		this.identifier = identifier;
+	}
+}
+
+/** A world seeds a server that the sessions that start from it do not get. */
+export class ExcludedServerError extends AscendoError {
+	override readonly name = 'ExcludedServerError';
+	readonly owner: string;
+	readonly server: string;
+
+	constructor(owner: string, server: string) {
+		super(`${owner} does not get the server ${server}, which its world seeds.`);
+		this.owner = owner;
+		this.server = server;
 	}
 }
 
@@ -84,24 +98,26 @@ export interface ServerStart<Server extends WorldServer> {
 }
 
 /**
- * One start for every server of the suite, in suite order, so that a run never looks a server up.
+ * One start for every server of the set in suite order. A run thus never looks a server up.
  * A view of `+schema.ts` cannot take rows, so a world that seeds one fails here instead of mid-run.
  * Only a database adapter inserts rows, so a world with rows needs one.
  */
 export function resolveWorld<Server extends WorldServer>(
 	owner: string,
 	world: WorldExport,
-	servers: readonly Server[],
+	{ suite, set }: ServerSelection<Server>,
 	database: Pick<DatabaseAdapter, 'isTable'> | undefined,
 ) {
-	const known = new Set(servers.map(({ id }) => id));
+	const known = new Set(suite.map(({ id }) => id));
+	const own = new Set(set.map(({ id }) => id));
 	for (const server of Object.keys(world)) {
 		if (!known.has(server)) {
 			throw new WorldReferenceError({ owner, server, kind: 'server', identifier: server });
 		}
+		if (!own.has(server)) throw new ExcludedServerError(owner, server);
 	}
 
-	return servers.map(server => resolveServer(owner, server, world[server.id], database));
+	return set.map(server => resolveServer(owner, server, world[server.id], database));
 }
 
 function resolveServer<Server extends WorldServer>(

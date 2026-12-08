@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { createTranscript } from './transcript.ts';
+import { createTranscript, suiteCalls } from './transcript.ts';
 
 describe('transcript indexes', () => {
 	test('takes the reply from the last assistant message and collects every tool use', () => {
@@ -60,5 +60,20 @@ describe('transcript indexes', () => {
 		});
 
 		expect(reply).toBe('');
+	});
+});
+
+describe(suiteCalls, () => {
+	test('gives each tool of a server that the session did not get no call', () => {
+		expect.assertions(1);
+
+		const tracker = { id: 'tracker', tools: [{ name: 'get_issue' }] };
+		const docs = { id: 'docs', tools: [{ name: 'search' }, { name: 'read' }] };
+		const recorded = { tracker: { get_issue: [{ attempt: 1 }] } };
+
+		expect(suiteCalls([tracker, docs], recorded)).toStrictEqual({
+			tracker: { get_issue: [{ attempt: 1 }] },
+			docs: { search: [], read: [] },
+		});
 	});
 });

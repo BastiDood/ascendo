@@ -158,6 +158,7 @@ export async function runSuite({
 	const plugins = await copyPlugins(loaded, join(directory, '+plugins'));
 	const {
 		config,
+		servers,
 		cases: discovered,
 		scopes,
 		modules,
@@ -183,7 +184,16 @@ export async function runSuite({
 		scheduler: new Scheduler(config.concurrency),
 		plugins: new Map(plugins.map(plugin => [plugin.name, plugin])),
 		scopes,
-		servers: await digestWithImports(modules, suite, ['+servers']),
+		servers: new Map(
+			await Promise.all(
+				servers.map(async server => {
+					const digest = await digestWithImports(modules, suite, [
+						`+servers/${server.id}`,
+					]);
+					return [server.id, { server, digest }] as const;
+				}),
+			),
+		),
 		database: config.database,
 		templates: new Memo(async server => await createTemplate(server, config.database)),
 		listings: new Memo(({ tools }) => listTools(tools)),

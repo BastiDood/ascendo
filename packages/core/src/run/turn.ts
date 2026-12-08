@@ -18,7 +18,8 @@ import {
 	launch,
 	ownOverrides,
 	sessionKey,
-	startOf,
+	recordingStart,
+	worldStart,
 	type Launched,
 	type Start,
 } from './launch.ts';
@@ -49,11 +50,14 @@ export class TurnRecordingError extends AscendoError {
 export async function recordTurn(invocation: Invocation, job: TurnJob<Turn>) {
 	const { turn, condition } = job;
 	const { store, force, digests } = invocation;
-	const start = await startOf(invocation, turn.conversation, job.parent);
+	const start =
+		typeof job.parent === 'undefined'
+			? worldStart(invocation.starts, turn.conversation, turn.world)
+			: await recordingStart(invocation.recordings, job.parent);
 	const chain = chainKey(
 		invocation,
 		condition,
-		{ digest: start.digest, plugins: turn.plugins },
+		{ digest: start.digest, world: start.world, plugins: turn.plugins },
 		{
 			conversation: turn.conversation.id,
 			turn: turn.id,
@@ -69,7 +73,7 @@ export async function recordTurn(invocation: Invocation, job: TurnJob<Turn>) {
 	const key = sessionKey(generation);
 
 	const directory = store.turnDirectory(generation);
-	const servers = turn.conversation.world.map(({ server: { id } }) => id);
+	const servers = turn.world.map(({ server: { id } }) => id);
 	const chosen = stored.find(({ number }) => number === generation.number);
 	const existing = await openRecording(directory, chosen?.meta, servers);
 
