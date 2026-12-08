@@ -25,6 +25,7 @@ import type { JsonObject, Writable } from 'type-fest';
 import { credentialEnvironment, secretOf, type Credentials } from '#credentials.ts';
 import { Overrides, type ClaudeSettings } from '#settings.ts';
 
+import { isolationOf, type Machine } from './isolation.ts';
 import { checkLoaded, localPlugins, marketplaceSettings } from './plugins.ts';
 import { describeSession, rateLimitOf, reportedTotals } from './result.ts';
 
@@ -64,6 +65,7 @@ export interface Sandbox {
 	readonly settings: ClaudeSettings;
 	/** The spellings of a path on this machine, which a recording leaves out and restores. */
 	readonly spell: Spell;
+	readonly machine: Machine;
 }
 
 /** The settings of one session: the settings of the harness, then the overrides that `Overrides` checked. */
@@ -86,6 +88,8 @@ export interface SessionOptions {
 	readonly sandbox: Sandbox;
 	/** `HOME` and `USERPROFILE`, so that `~` in a session never reaches the profile of the user. */
 	readonly home: string;
+	/** The state directory of the session, outside `home`, which the session may read. */
+	readonly state: string;
 	/** Only a recorded turn keeps its session file, which later runs resume. */
 	readonly persist: boolean;
 	/**
@@ -107,8 +111,9 @@ export async function runSession({
 	options,
 	plugins,
 	permissionMode,
-	sandbox: { credentials, onRateLimit },
+	sandbox: { credentials, onRateLimit, machine },
 	home,
+	state,
 	persist,
 	signal,
 	raw,
@@ -124,10 +129,10 @@ export async function runSession({
 	});
 
 	const config = configOf(home);
-	await Promise.all([
-		mkdir(dirname(raw), { recursive: true }),
-		mkdir(config, { recursive: true }),
-	]);
+	const isolation = isolationOf(machine, { home, state, plugins });
+	const directories = [dirname(raw), config];
+	if ('TMPDIR' in isolation.env) directories.push(isolation.env.TMPDIR);
+	await Promise.all(directories.map(async path => await mkdir(path, { recursive: true })));
 
 	// A rerun of the entry replaces its log. Append mode, so that a hook and the message loop never
 	// overwrite each other's lines.
@@ -154,10 +159,12 @@ export async function runSession({
 				CLAUDE_CODE_PROJECT_DIR_NAME: PROJECT,
 				HOME: home,
 				USERPROFILE: home,
+				...isolation.env,
 			},
 			plugins: localPlugins(plugins),
 			settings: {
 				...marketplaceSettings(plugins),
+				...isolation.settings,
 				autoMemoryEnabled: false,
 				disableBundledSkills: true,
 			},

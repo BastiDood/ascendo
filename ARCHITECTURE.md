@@ -218,6 +218,8 @@ Each of these designs came up and was rejected. Each entry says why and what wou
 - MCP resources, including the `ui://` resources of MCP Apps. A Tool can already declare `_meta.ui`. Ascendo advertises it as it is.
 - A cost limit for the Invocation. The Claude Harness limits only single Sessions with `maxBudgetUsd`.
 - Isolation from the built-in plugins and other defaults of the Harness. Ascendo uses the Harness as it is.
+- Read and write scoping of Codex Sessions. A Codex Session can read the Plugin Copy and the directories of other Sessions.
+- Scoping of the shell commands of Claude Code Sessions on native Windows. It waits until Claude Code supports its sandbox on native Windows.
 - Rows and files that more than one Case shares.
 - A command that deletes the stale entries of the Store. `.ascendo/store/` can be deleted by hand at the cost of every Session in it.
 - Pass-through of `ANTHROPIC_BASE_URL`, proxy, and certificate variables for gateways and corporate networks.

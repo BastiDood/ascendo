@@ -34,9 +34,11 @@ export function claude({ id = 'claude', judge, ...given }: ClaudeOptions) {
 		scope,
 		start({ env, onRateLimit }) {
 			// The temp folder is read once, when the invocation starts.
-			const spell = spellIn.bind(null, tmpdir());
+			const temp = tmpdir();
+			const spell = spellIn.bind(null, temp);
 			const credentials = credentialsFrom(env);
-			const sandbox = { credentials, onRateLimit, settings, spell };
+			const machine = { platform: process.platform, temp };
+			const sandbox = { credentials, onRateLimit, settings, spell, machine };
 			return {
 				agent: async run => await runAgent(sandbox, run),
 				judge: async run => await runJudge(sandbox, run),

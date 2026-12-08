@@ -115,6 +115,15 @@ A Session receives no other variable from the host. The host variables of a desk
 
 Every Session has `settingSources: []`, `strictMcpConfig: true`, and `persistSession` only for a Recording. Its `settings` set `autoMemoryEnabled: false`, `disableBundledSkills: true`, and the marketplace of its Plugins. The Harness keeps nothing in the state directory of the Session.
 
+These settings keep the tools of each Session out of the Plugin Copy and the directories of other Sessions:
+
+- `permissions.blockReadsOutsideWorkingDirectories` and `permissions.blockWritesOutsideWorkingDirectories` keep the file tools in the working directory: `Read`, `Grep`, `Glob`, `LSP`, `Write`, `Edit`, and `NotebookEdit`. They cannot reach the Plugin Copy, another Session, or the home. Claude Code still reads the files that it needs itself, such as its config directory.
+- That exception of Claude Code misses a Plugin that loads in place from the Plugin Copy. In the Plugin Condition, `permissions.blockReadsExemptPaths` lists the root of each Plugin of the Plugin Set. The file tools read there and write nothing. The Baseline Condition lists no root.
+- On every platform but native Windows, the sandbox of Claude Code runs every shell command. `sandbox.enabled`, `failIfUnavailable`, and no `allowUnsandboxedCommands` make a Session fail where the sandbox cannot start. `network.strictAllowlist` with no allowed domain gives a shell command no network. `filesystem.denyRead` hides the temp folder of the machine, which holds every Invocation. `filesystem.allowRead` opens the home, the state directory, and the roots of the Plugin Set again. `TMPDIR` names `.tmp/` in the home. The temp directory of the sandbox then holds no other Session. The sandbox still lets every command write `/tmp/claude/`. On macOS that folder lies outside the temp folder of the machine. A command can therefore leave files there for another Session.
+- Claude Code supports no sandbox on native Windows. Its sandboxing guide sends such a machine to WSL2. A shell command there reads every file of the user, the Plugin Copy and other Sessions included.
+
+None of these settings enters the Chain Key. Ascendo sets them. The author controls none of them.
+
 An agent Session and a Recording also have:
 
 - `mcpServers` with the Fake Servers of the Server Set only
