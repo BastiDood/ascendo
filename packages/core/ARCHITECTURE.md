@@ -323,7 +323,7 @@ Each rule below makes more of a Case stale than its reads prove. Each one errs o
 - The call or the line of output of a Pessimization is stored with the Attempt like its transcript. The Store scrubs its text of the locations of the Session before it writes the text as JSON. A path that the text escapes itself, such as one in a string of a script, is then still found.
 - Nothing that Ascendo stores of a Session holds the credential of the Harness. A Session can still find it. `{{ascendo:credential}}` therefore replaces its exact value. Core replaces it in what the Harness reports, in the arguments of each tool call, in the files of the Workspace, and in what a Judge reports. This happens before the Graders run. The Harness replaces it in the raw log. An encoded credential, such as Base64, does not match.
 - The raw SDK stream of each Recording, agent Session, and Vote goes to `.ascendo/local/logs/<harness>/`. Its path there is the path of its entry below `store/<harness>/`: `raw.jsonl` for a Recording or an Attempt and `<vote>.jsonl` for a Vote. Nothing reads the logs back. They record what happened for debugging.
-- An Invocation deletes no entry that it does not replace, except the Generations of a Chain that `--force` replaces. An entry of an older Chain Key stays in the Store, where no read finds it until its inputs return, such as after a revert or a switch of branches. Without `--force`, every Generation of a Chain stays too. The lookup finds an old one again when its Observations hold, such as after a revert.
+- An Invocation deletes no entry that it does not replace, except the Generations of a Chain that `--force` replaces. An entry of an older Chain Key stays in the Store until `asc clean` deletes it (see [Results](#results)). No read finds it until its inputs return, such as after a revert or a switch of branches. Without `--force`, every Generation of a Chain stays too. The lookup finds an old one again when its Observations hold, such as after a revert.
 
 ## Stops
 
@@ -403,7 +403,14 @@ The suite report of each Harness is a versioned JSON document that core exports 
   - Every Session that ends with a result adds its own tokens and cost when it reports the result. This also holds for a Session whose Run a stop ends later, whose Vote fails, or whose Harness fails after the Session ends.
   - A Session that continues a Recording counts only what it spent itself. The Recording is thus not counted twice. The Session details give the same own cost and tokens.
 
-Each Invocation adds a report. Only the clean operation deletes one. It deletes the reports and the raw logs below `.ascendo/local/`. It keeps the Store and the Pins: they are paid evidence and the deliberate reference. `asc pin` reads the reports. After a clean, it therefore needs another `full` Invocation, which reuses the Store. Only the sync operation owns the generated types. The clean operation therefore keeps them.
+Each Invocation adds a report. Only the clean operation deletes one. It deletes the reports and the raw logs below `.ascendo/local/`. It deletes every leftover below `staging/` of each Store. It keeps the Pins: they are the deliberate reference. `asc pin` reads the reports. After a clean, it therefore needs another `full` Invocation, which reuses the Store. Only the sync operation owns the generated types. The clean operation therefore keeps them.
+
+The clean operation also deletes the evidence of the Store that the current Suite no longer uses. A Chain is in use when `asc run full` of the whole current Suite would compute its Chain Key: every Case, both Conditions, and every Harness. The clean operation computes the keys with the planning pass of `asc run`. It discovers the Suite and computes the keys. It runs no Session, writes nothing, and starts no Harness. A Case that continues a Turn gets a Chain Key from each kept Recording of the Turn. By default, every stored Recording is kept. A run computes the Chain Keys below the one Recording that it chooses. A revert can make another one the chosen Recording again. Nothing in the Store of a Harness that the configuration no longer lists is in use, its plans included.
+
+- By default, it keeps every Generation of a Chain in use and every plan of a Harness that the configuration lists. The Chain Key covers everything but the Units of the Plugins. A Generation whose Observations no longer hold thus becomes valid again when its Plugin is reverted. The Store keeps the evidence that such a revert reuses.
+- With `--aggressive`, it keeps only the Generation of each Chain in use that the next Invocation chooses. It keeps none when no Generation is valid. Only the Chains below the kept Recording of a Turn are in use. It keeps only the plans whose keys come from the chosen Generations: the plan of each Role of the whole Suite. It thus gives up the reuse after a revert to free disk.
+
+It deletes the raw logs of each deleted entry with it.
 
 ## Generated Types
 

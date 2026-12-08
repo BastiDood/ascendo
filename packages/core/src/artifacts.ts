@@ -41,7 +41,12 @@ export function logsDirectory(root: string) {
 
 /** The turn recordings and the finished attempts of one harness, which later invocations reuse. */
 export function storeDirectory(root: string, harness: string) {
-	return join(artifactsDirectory(root), 'store', harness);
+	return join(storesDirectory(root), harness);
+}
+
+/** The store of every harness in one directory for each harness. */
+export function storesDirectory(root: string) {
+	return join(artifactsDirectory(root), 'store');
 }
 
 /** The suite reports in one directory for each harness. */

@@ -18,7 +18,7 @@ import {
 	launch,
 	ownOverrides,
 	sessionKey,
-	recordingStart,
+	startAfter,
 	worldStart,
 	type Launched,
 	type Start,
@@ -48,23 +48,13 @@ export class TurnRecordingError extends AscendoError {
  * once. A recording is a fixed start, which no tally counts. It thus needs no minimum of attempts.
  */
 export async function recordTurn(invocation: Invocation, job: TurnJob<Turn>) {
-	const { turn, condition } = job;
+	const { turn } = job;
 	const { store, force, digests } = invocation;
 	const start =
 		typeof job.parent === 'undefined'
 			? worldStart(invocation.starts, turn.conversation, turn.world)
-			: await recordingStart(invocation.recordings, job.parent);
-	const chain = chainKey(
-		invocation,
-		condition,
-		{ digest: start.digest, world: start.world, plugins: turn.plugins },
-		{
-			conversation: turn.conversation.id,
-			turn: turn.id,
-			prompt: turn.prompt,
-			overrides: ownOverrides(turn.overrides, invocation.settings.run.harness),
-		},
-	);
+			: startAfter(job.parent, await invocation.recordings.get(job.parent));
+	const chain = turnChainKey(invocation, job, start);
 
 	if (force) await store.clearTurns(chain);
 	const stored = force ? [] : await store.turnGenerations(chain);
@@ -87,6 +77,25 @@ export async function recordTurn(invocation: Invocation, job: TurnJob<Turn>) {
 					async () => await record(invocation, job, { start, directory, paths }),
 				),
 		))
+	);
+}
+
+/** The chain key of the recordings of a turn in a condition from `start`. */
+export function turnChainKey(
+	invocation: Pick<Invocation, 'settings' | 'servers' | 'plugins'>,
+	{ turn, condition }: Pick<TurnJob<Turn>, 'turn' | 'condition'>,
+	{ digest, world }: Pick<Start, 'digest' | 'world'>,
+) {
+	return chainKey(
+		invocation,
+		condition,
+		{ digest, world, plugins: turn.plugins },
+		{
+			conversation: turn.conversation.id,
+			turn: turn.id,
+			prompt: turn.prompt,
+			overrides: ownOverrides(turn.overrides, invocation.settings.run.harness),
+		},
 	);
 }
 

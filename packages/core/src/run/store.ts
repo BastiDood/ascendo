@@ -1,3 +1,4 @@
+import type { Dirent } from 'node:fs';
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 
@@ -19,6 +20,7 @@ import {
 } from './generation.ts';
 import { Score, Verdict, type Judged } from './grade/index.ts';
 import { readRecordingMeta, scrub, type Locations } from './history/index.ts';
+import { forEachInPool } from './pool/index.ts';
 import { SessionDescription, statusOf } from './session.ts';
 import { readDatabase, workspaceOf, writeWorldState, type WorldState } from './snapshot.ts';
 
@@ -27,6 +29,7 @@ const TRACE = 'trace.json';
 const GRADE = 'grade.json';
 const JUDGEMENT = 'judgement.json';
 const TRANSCRIPT = 'transcript.jsonl';
+const PLAN = '.json';
 
 // This module wrote the value as JSON. A read thus needs no walk of each value.
 const StoredJson = z.custom<JsonValue>();
@@ -181,7 +184,7 @@ export class Store {
 	}
 
 	#planFile(key: string) {
-		return join(this.#plans, `${key}.json`);
+		return join(this.#plans, `${key}${PLAN}`);
 	}
 
 	async readMessages(generation: Generation, attempt: number) {
@@ -212,6 +215,36 @@ export class Store {
 		return join(generationDirectory(this.#sessions, generation), attempt.toString());
 	}
 
+	/** The directory of every chain of sessions and of turns with its kind. */
+	async listChains() {
+		const [sessions, turns] = await Promise.all([
+			entriesOf(this.#sessions),
+			entriesOf(this.#turns),
+		]);
+		return chainsAmong([
+			{ kind: 'sessions', directory: this.#sessions, entries: sessions },
+			{ kind: 'turns', directory: this.#turns, entries: turns },
+		]);
+	}
+
+	/** The entries that an interrupted write left in the staging directory. */
+	async listStaging() {
+		const entries = await entriesOf(this.staging);
+		return entries.values().map(({ name }) => join(this.staging, name));
+	}
+
+	/** The file of each stored plan by its key. */
+	async listPlans() {
+		const entries = await entriesOf(this.#plans);
+		return entries
+			.values()
+			.filter(({ name }) => name.endsWith(PLAN))
+			.map(({ name }) => ({
+				key: name.slice(0, -PLAN.length),
+				file: join(this.#plans, name),
+			}));
+	}
+
 	/** Each turn records once for each generation of its chain, whose key covers its condition. */
 	turnDirectory(generation: Generation) {
 		return generationDirectory(this.#turns, generation);
@@ -222,7 +255,7 @@ export class Store {
 	 * observed. An errored attempt counts too: it ran and may have read a unit before it failed.
 	 */
 	async sessionGenerations(chain: string) {
-		const directory = join(this.#sessions, chain);
+		const directory = this.sessionChain(chain);
 		const generations = numbersAmong(await entriesOf(directory));
 		return await Promise.all(
 			generations.map(
@@ -240,7 +273,7 @@ export class Store {
 	 * of its one recording.
 	 */
 	async turnGenerations(chain: string) {
-		const directory = join(this.#turns, chain);
+		const directory = this.turnChain(chain);
 		const generations = numbersAmong(await entriesOf(directory));
 		return await Promise.all(
 			generations.map(async number => {
@@ -256,12 +289,17 @@ export class Store {
 
 	/** Deletes every stored generation of a chain of sessions, so that `--force` replaces its evidence. */
 	async clearSessions(chain: string) {
-		await this.#clear(join(this.#sessions, chain));
+		await this.#clear(this.sessionChain(chain));
+	}
+
+	/** The directory of a chain of sessions, which holds its generations. */
+	sessionChain(chain: string) {
+		return join(this.#sessions, chain);
 	}
 
 	/** Deletes every stored recording of a chain of turns, so that `--force` records it again. */
 	async clearTurns(chain: string) {
-		await this.#clear(join(this.#turns, chain));
+		await this.#clear(this.turnChain(chain));
 	}
 
 	/** The directory of the chain stays. Only its generations go. */
@@ -272,19 +310,38 @@ export class Store {
 
 	/**
 	 * Deletes the entries at the given paths with their raw logs. Every deletion of an entry that
-	 * no new entry replaces passes through here.
+	 * no new entry replaces passes through here. It deletes as many entries at once as the machine
+	 * runs in parallel. Thousands of stale entries thus never wait in the libuv threadpool at once.
 	 */
 	async delete(entries: Iterable<string>) {
-		await Promise.all(
-			Iterator.from(entries).map(async entry => {
-				await Promise.all([removeTree(entry), removeTree(this.logsOf(entry))]);
-			}),
-		);
+		await forEachInPool(entries, async entry => {
+			await Promise.all([removeTree(entry), removeTree(this.logsOf(entry))]);
+		});
 	}
 
 	/** The directory of the raw logs of an entry at its path below `local/logs/<harness>/`. */
 	logsOf(entry: string) {
 		return join(this.#logs, relative(this.#store, entry));
+	}
+
+	/** The directory of a chain of turns, which holds its recordings. */
+	turnChain(chain: string) {
+		return join(this.#turns, chain);
+	}
+}
+
+/** The entries of the directory of each kind of chain. */
+interface ChainKind {
+	readonly kind: 'sessions' | 'turns';
+	readonly directory: string;
+	readonly entries: Iterable<Dirent>;
+}
+
+function* chainsAmong(kinds: Iterable<ChainKind>) {
+	for (const { kind, directory, entries } of kinds) {
+		for (const entry of entries) {
+			if (entry.isDirectory()) yield { kind, directory: join(directory, entry.name) };
+		}
 	}
 }
 

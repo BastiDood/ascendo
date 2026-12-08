@@ -1,15 +1,13 @@
 import { basename, join } from 'node:path';
 
 import type { Harness } from '#adapter/harness.ts';
-import { artifactsDirectory } from '#artifacts.ts';
-import { compareCodeUnits } from '#order.ts';
 
 import { listTools } from './agent/index.ts';
 import { openChain, runAttempt, type ChainGeneration } from './attempt.ts';
 import { CONDITIONS } from './condition.ts';
 import { createTemplate } from './database.ts';
-import { digestValue, digestWithImports, ImportRecorder } from './digest/index.ts';
-import { discoverSuite, type Case, type DiscoveredPlugin } from './discover/index.ts';
+import { digestWithImports } from './digest/index.ts';
+import type { Case } from './discover/index.ts';
 import { readUnless } from './files.ts';
 import { observationDigests } from './generation.ts';
 import { digestGrader } from './grade/index.ts';
@@ -18,7 +16,6 @@ import type { Invocation, ObservedCopy } from './invocation.ts';
 import { Ledger } from './ledger.ts';
 import { Memo } from './memo.ts';
 import { maxRunsOf, type Mode } from './mode.ts';
-import { pathTrieOf } from './observe/mention.ts';
 import {
 	caseDefinition,
 	pinConflictOf,
@@ -31,17 +28,12 @@ import {
 import {
 	attemptsOf,
 	planChains,
+	planKey,
 	type AttemptJob,
 	type Attempts,
 	type Chain,
 } from './plan/index.ts';
-import {
-	copyPlugins,
-	loadPlugins,
-	scopeCopy,
-	type LoadedSource,
-	type Plugin,
-} from './plugin/index.ts';
+import { harnessCopies, prepareSuite, type SuiteSource } from './prepare.ts';
 import { createReportId } from './report-id.ts';
 import {
 	buildReport,
@@ -62,12 +54,7 @@ import { Store } from './store.ts';
 import { TemporaryDirectory } from './temporary.ts';
 import { recordTurn } from './turn.ts';
 
-export interface RunOptions {
-	/** Project directory; the store and the local output go to `<root>/.ascendo/`. */
-	readonly root: string;
-	readonly suite: string;
-	/** A directory with `.claude-plugin/marketplace.json`, or one plugin. */
-	readonly source: string;
+export interface RunOptions extends SuiteSource {
 	readonly mode: Mode;
 	/** Selects the cases whose ID or group matches one of them; without a glob, every case of the suite runs. */
 	readonly globs: readonly string[];
@@ -150,21 +137,16 @@ export async function runSuite({
 	onRun,
 	onPinConflict,
 }: RunOptions) {
-	const loaded = await loadPlugins({
-		source,
-		root,
-		reserved: [suite, artifactsDirectory(root)],
-	});
 	await using temporary = await TemporaryDirectory.create('ascendo-');
 	const { path: directory } = temporary;
-	// No harness ID has a plus sign, so that no directory of a harness has one of these names.
 	const {
 		config,
 		servers,
 		cases: discovered,
 		modules,
 		plugins,
-	} = await discoverCopies(suite, loaded, join(directory, '+plugins'));
+		loaded,
+	} = await prepareSuite({ root, suite, source }, directory);
 	const cases = selectCases(discovered, globs);
 	const starts = await copyStarts(modules, cases, join(directory, '+workspaces'));
 
@@ -191,16 +173,7 @@ export async function runSuite({
 		maxRuns: maxRunsOf(mode, config.maxRuns),
 		scheduler: new Scheduler(config.concurrency),
 		plugins,
-		servers: new Map(
-			await Promise.all(
-				servers.map(async server => {
-					const digest = await digestWithImports(modules, suite, [
-						`+servers/${server.id}`,
-					]);
-					return [server.id, { server, digest }] as const;
-				}),
-			),
-		),
+		servers,
 		database: config.database,
 		templates: new Memo(async server => await createTemplate(server, config.database)),
 		listings: new Memo(({ tools }) => listTools(tools)),
@@ -324,46 +297,6 @@ async function startHarness(
 
 type StartedHarness = Awaited<ReturnType<typeof startHarness>>;
 
-/** Every copy with its plugin scope for the harness, which discovery checked for every harness of the suite. */
-function harnessCopies(copies: SharedRun['plugins'], harness: string) {
-	return new Map(
-		copies.entries().map(([name, byHarness]) => {
-			const copy = byHarness.get(harness);
-			if (typeof copy !== 'undefined') return [name, copy] as const;
-			throw new TypeError(
-				`Discovery gave plugin ${name} no plugin scope for the harness ${harness}.`,
-			);
-		}),
-	);
-}
-
-/**
- * Copies the plugins and discovers the suite on the copies. The scopes and the digests read the
- * copy, so that an edit of the source during the invocation changes neither. Only this call holds
- * the bytes of the copies. Each copy is hashed once. The copies that it returns keep no bytes.
- */
-async function discoverCopies(suite: string, loaded: LoadedSource<Plugin>, directory: string) {
-	const copies = await copyPlugins(loaded, directory);
-	const { scopes, ...discovered } = await discoverWithImports(suite, copies);
-	const plugins = new Map(
-		copies.map(copy => {
-			const trie = pathTrieOf(copy.files);
-			const own = scopes.entries().flatMap(([harness, byName]) => {
-				const scope = byName.get(copy.name);
-				return typeof scope === 'undefined' ? [] : [[harness, scope] as const];
-			});
-			const byHarness = scopeCopy(copy, own)
-				.entries()
-				.map(
-					([harness, scoped]) =>
-						[harness, { ...scoped, trie } satisfies ObservedCopy] as const,
-				);
-			return [copy.name, new Map(byHarness)] as const;
-		}),
-	);
-	return { ...discovered, plugins };
-}
-
 /** What a harness reports while its waves run. */
 interface HarnessProgress {
 	readonly onPlanned: (count: number) => void;
@@ -467,12 +400,7 @@ async function planRuns(
 			return key;
 		}),
 	);
-	const key = digestValue({
-		role,
-		sessions: keys.toSorted(compareCodeUnits),
-		firstWave: FIRST_WAVE,
-		maxRuns,
-	});
+	const key = planKey(role, keys, maxRuns);
 
 	const { store, force } = invocation;
 	const stored = await readUnless(force, async () => await store.readPlan(key));
@@ -541,14 +469,6 @@ async function pinContextOf(
 		definitions: Object.fromEntries(definitions),
 	} satisfies PlannedInputs;
 	return { inputs, pinned, conflict: pinConflictOf(run.harness, pinned, inputs) };
-}
-
-/** Discovery loads every module of the suite, so that the recorder sees each of their imports. */
-async function discoverWithImports(suite: string, plugins: readonly DiscoveredPlugin[]) {
-	using recorder = new ImportRecorder(suite);
-	const discovered = await discoverSuite(suite, plugins);
-
-	return { ...discovered, modules: recorder.graph };
 }
 
 /** The other attempts still report. One failure thus costs only its own run. */

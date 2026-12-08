@@ -48,7 +48,7 @@ export type {
 export type { Fault, Faults, ServerWorld, World } from '#contract/world.ts';
 
 export { localDirectory } from '#artifacts.ts';
-export { clean } from '#clean.ts';
+export { clean, type CleanOptions } from '#run/clean/index.ts';
 export { AscendoError, formatError } from '#errors.ts';
 export {
 	InvalidPinError,

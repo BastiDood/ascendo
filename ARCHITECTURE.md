@@ -221,7 +221,6 @@ Each of these designs came up and was rejected. Each entry says why and what wou
 - Read and write scoping of Codex Sessions. A Codex Session can read the Plugin Copy and the directories of other Sessions.
 - Scoping of the shell commands of Claude Code Sessions on native Windows. It waits until Claude Code supports its sandbox on native Windows.
 - Rows and files that more than one Case shares.
-- A command that deletes the stale entries of the Store. `.ascendo/store/` can be deleted by hand at the cost of every Session in it.
 - Pass-through of `ANTHROPIC_BASE_URL`, proxy, and certificate variables for gateways and corporate networks.
 - A `bake` cache of the template databases. A template takes milliseconds to create. A copy takes microseconds.
 - Read-only Graders through the Node permission model in a child process.

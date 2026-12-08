@@ -36,7 +36,7 @@ import {
 	launch,
 	ownOverrides,
 	sessionKey,
-	recordingStart,
+	startAfter,
 	worldStart,
 	type Launched,
 	type Start,
@@ -167,24 +167,35 @@ export async function openChain(
 	const start =
 		typeof turn === 'undefined'
 			? worldStart(invocation.starts, evalCase, evalCase.world)
-			: await recordingStart(invocation.recordings, turn);
+			: startAfter(turn, await invocation.recordings.get(turn));
 
-	const { id, prompt, overrides, plugins } = evalCase;
-	const chain = chainKey(
+	const chain = caseChainKey(invocation, { case: evalCase, condition }, start);
+	const { generation, sessions } = await invocation.generations.getOrInsertComputed(
+		chain,
+		async () => await generationOf(invocation, chain, { case: evalCase.id, condition }),
+	);
+	return { start, generation, sessions, key: sessionKey(generation) };
+}
+
+/** The chain key of the sessions of a case in a condition from `start`. */
+export function caseChainKey(
+	invocation: Pick<Invocation, 'settings' | 'servers' | 'plugins'>,
+	{
+		case: { id, prompt, overrides, plugins },
+		condition,
+	}: Pick<Chain<Case>, 'case' | 'condition'>,
+	{ digest, world }: Pick<Start, 'digest' | 'world'>,
+) {
+	return chainKey(
 		invocation,
 		condition,
-		{ digest: start.digest, world: start.world, plugins },
+		{ digest, world, plugins },
 		{
 			case: id,
 			prompt,
 			overrides: ownOverrides(overrides, invocation.settings.run.harness),
 		},
 	);
-	const { generation, sessions } = await invocation.generations.getOrInsertComputed(
-		chain,
-		async () => await generationOf(invocation, chain, { case: id, condition }),
-	);
-	return { start, generation, sessions, key: sessionKey(generation) };
 }
 
 /**
@@ -236,7 +247,7 @@ async function generationOf(
  * carries at most the reuse bias of the first wave. A baseline session loads no plugin and observes
  * nothing. It therefore needs none.
  */
-function minimumAttemptsOf(condition: Condition) {
+export function minimumAttemptsOf(condition: Condition) {
 	switch (condition) {
 		case 'baseline':
 			return 0;

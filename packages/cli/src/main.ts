@@ -22,6 +22,7 @@ import { Command, Option } from 'commander';
 
 import { regressionOf } from './gate.ts';
 import { cleanHtmlReports, importHtmlReporter, writeHtmlReports } from './html.ts';
+import { sizeText } from './size.ts';
 
 // The exit code of a process that SIGINT ends.
 const INTERRUPTED = 130;
@@ -39,6 +40,11 @@ const SUITE = new Option(
 	'--suite <directory>',
 	'Suite directory, relative to the current directory.',
 ).default('evals');
+
+const MARKETPLACE = new Option(
+	'--marketplace <directory>',
+	'Directory with .claude-plugin/marketplace.json, or one plugin, relative to the current directory.',
+).default('.');
 
 const asc = new Command('asc');
 
@@ -90,12 +96,27 @@ asc.command('pin')
 
 asc.command('clean')
 	.description(
-		'Delete the reports, their HTML pages, and the raw session logs in .ascendo/local/. The store and the pins stay.',
+		'Delete the reports, their HTML pages, the raw session logs, the leftovers of interrupted writes, and the stored sessions that the current suite no longer uses. The pins stay.',
 	)
-	.action(async () => {
+	.addOption(SUITE)
+	.addOption(MARKETPLACE)
+	.option(
+		'--aggressive',
+		'Keep only the stored sessions that the next run reuses and the plans of a full run of the whole suite. A revert of a plugin then runs its sessions again.',
+		false,
+	)
+	.action(async ({ suite, marketplace, aggressive }) => {
 		const root = cwd();
-		const directories = await clean(root);
+		const { sessions, bytes, directories } = await clean({
+			root,
+			suite: resolve(root, suite),
+			source: resolve(root, marketplace),
+			aggressive,
+		});
 		directories.push(await cleanHtmlReports(root));
+		if (sessions > 0) {
+			stdout.write(`Deleted ${sessions.toString()} sessions (${sizeText(bytes)}).\n`);
+		}
 		for (const directory of directories) {
 			stdout.write(`Deleted ${directory}.\n`);
 		}
@@ -109,11 +130,7 @@ function modeCommand(mode: Mode, description: string) {
 			'Run only the cases whose ID or group matches a glob, such as tracker or "*/search".',
 		)
 		.addOption(SUITE)
-		.option(
-			'--marketplace <directory>',
-			'Directory with .claude-plugin/marketplace.json, or one plugin, relative to the current directory.',
-			'.',
-		)
+		.addOption(MARKETPLACE)
 		.option('--force', 'Delete the stored runs of every selected case and run it again.', false)
 		.action(async (globs, { suite, marketplace, force }) => {
 			using interrupt = new Interrupt();

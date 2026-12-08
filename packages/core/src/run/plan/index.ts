@@ -1,6 +1,10 @@
 import type { Writable } from 'type-fest';
 
+import { compareCodeUnits } from '#order.ts';
 import type { Condition } from '#run/condition.ts';
+import { digestValue } from '#run/digest/index.ts';
+import type { Role } from '#run/role.ts';
+import { FIRST_WAVE } from '#run/score/index.ts';
 
 export interface PlannedTurn {
 	readonly parent?: this;
@@ -84,6 +88,19 @@ export function attemptsOf<Case extends PlannedCase>(
 			(_, index) => ({ ...chain, attempt: first + index }) satisfies AttemptJob<Case>,
 		),
 	);
+}
+
+/**
+ * The key of the stored runs of a role: the role, the session keys of its first wave, the runs of
+ * that wave, and `maxRuns`. An invocation that reuses these sessions thus plans the same runs.
+ */
+export function planKey(role: Role, sessions: readonly string[], maxRuns: number) {
+	return digestValue({
+		role,
+		sessions: sessions.toSorted(compareCodeUnits),
+		firstWave: FIRST_WAVE,
+		maxRuns,
+	});
 }
 
 function chainOf<Case extends PlannedCase>(plan: ConditionPlan<TurnOf<Case>>, evalCase: Case) {

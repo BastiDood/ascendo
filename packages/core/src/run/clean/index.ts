@@ -1,0 +1,335 @@
+import { readdir, rm, stat } from 'node:fs/promises';
+import { join } from 'node:path';
+
+import { fsum } from 'd3-array';
+
+import { logsDirectory, reportsDirectory, storesDirectory } from '#artifacts.ts';
+import { caseChainKey, minimumAttemptsOf } from '#run/attempt.ts';
+import { CONDITIONS } from '#run/condition.ts';
+import type { Case } from '#run/discover/index.ts';
+import { ifExists } from '#run/files.ts';
+import { numbersAmong, observationDigests } from '#run/generation.ts';
+import { openRecording } from '#run/history/index.ts';
+import type { Invocation } from '#run/invocation.ts';
+import { sessionKey, startAfter, worldStart, type Start } from '#run/launch.ts';
+import { planChains, planKey, type Chain } from '#run/plan/index.ts';
+import { forEachInPool } from '#run/pool/index.ts';
+import { harnessCopies, prepareSuite, type SuiteSource } from '#run/prepare.ts';
+import { ROLES } from '#run/role.ts';
+import { harnessesOf, resolveSettings } from '#run/settings.ts';
+import { copyStarts } from '#run/starts.ts';
+import { Store } from '#run/store.ts';
+import { TemporaryDirectory } from '#run/temporary.ts';
+import { turnChainKey } from '#run/turn.ts';
+
+import {
+	chosenGenerations,
+	staleEntries,
+	turnTreeOf,
+	type StaleEntry,
+	type TurnNode,
+} from './prune.ts';
+
+export interface CleanOptions extends SuiteSource {
+	/**
+	 * Keeps only the generation of each chain in use that the next run reuses. Keeps only the plans
+	 * of a full run of the whole suite on those generations.
+	 */
+	readonly aggressive: boolean;
+}
+
+/**
+ * Deletes the reports and the raw logs below `.ascendo/local/`, the leftovers of the staging
+ * directory of each store, and the evidence of the store that the current suite no longer uses.
+ * A chain is in use when `asc run full` of the whole suite would compute its key from a kept
+ * recording. Returns what it deleted: the attempts and the recordings with their size on disk, and
+ * the directories below `.ascendo/local/`.
+ */
+export async function clean({ aggressive, ...source }: CleanOptions) {
+	const { root } = source;
+	await using temporary = await TemporaryDirectory.create('ascendo-');
+	const { path: directory } = temporary;
+	const { config, cases, modules, plugins, servers } = await prepareSuite(source, directory);
+	const starts = await copyStarts(modules, cases, join(directory, '+workspaces'));
+
+	const configured = new Map(
+		harnessesOf(config)
+			.values()
+			.map(harness => [harness.id, harness]),
+	);
+	const ids = new Set(configured.keys());
+	for (const id of await listedHarnesses(root)) ids.add(id);
+	const stores = await Promise.all(
+		ids.values().map(async id => {
+			const store = new Store(root, id);
+			const harness = configured.get(id);
+			if (typeof harness === 'undefined') {
+				const reached = { dropped: new Map<string, number[]>(), plans: new Set<string>() };
+				return await staleOf(store, reached, await listStore(store));
+			}
+
+			const own = harnessCopies(plugins, id);
+			const keying = {
+				settings: resolveSettings(harness, config.concurrency),
+				servers,
+				plugins: own,
+				digests: observationDigests(own.values()),
+				starts,
+				store,
+			} satisfies Keying;
+			const [reached, listed] = await Promise.all([
+				reachSuite(
+					keying,
+					cases.filter(
+						({ harness: set }) => typeof set === 'undefined' || set.includes(id),
+					),
+					{ aggressive, maxRuns: config.maxRuns },
+				),
+				listStore(store),
+			]);
+			return await staleOf(store, reached, listed);
+		}),
+	);
+
+	const sessions = fsum(stores, ({ measured }) => measured.sessions);
+	const bytes = fsum(stores, ({ measured }) => measured.bytes);
+	await Promise.all(
+		stores.values().map(async ({ store, entries }) => {
+			await store.delete(entries);
+		}),
+	);
+	const directories = [reportsDirectory(root), logsDirectory(root)];
+	await Promise.all(
+		directories.values().map(async local => {
+			await rm(local, { recursive: true, force: true });
+		}),
+	);
+	return { sessions, bytes, directories };
+}
+
+/** The harnesses with a store, which can include a harness that `+config.ts` no longer lists. */
+async function listedHarnesses(root: string) {
+	const entries = await ifExists(
+		async () => await readdir(storesDirectory(root), { withFileTypes: true }),
+	);
+	return typeof entries === 'undefined'
+		? []
+		: entries
+				.values()
+				.filter(entry => entry.isDirectory())
+				.map(({ name }) => name);
+}
+
+/** The chains and the leftovers of the staging directory of one store. */
+async function listStore(store: Store) {
+	const [chains, staging] = await Promise.all([store.listChains(), store.listStaging()]);
+	return { chains, staging };
+}
+
+/**
+ * The entries of one store that `asc clean` deletes, and the sessions among them. It measures as
+ * many stale entries at once as the machine runs in parallel. A store of many stale generations
+ * thus never has the files of all of them in flight.
+ */
+async function staleOf(
+	store: Store,
+	{ dropped, plans }: Reached,
+	{ chains, staging }: Awaited<ReturnType<typeof listStore>>,
+) {
+	const stale = [...staleEntries(chains, dropped)];
+	const entries = [...stale.values().map(({ entry }) => entry), ...staging];
+	if (typeof plans !== 'undefined') {
+		for (const { key, file } of await store.listPlans()) {
+			if (!plans.has(key)) entries.push(file);
+		}
+	}
+
+	let sessions = 0;
+	let bytes = 0;
+	await forEachInPool(stale, async own => {
+		const { sessions: count, bytes: size } = await measure(own);
+		sessions += count;
+		bytes += size;
+	});
+	return { store, entries, measured: { sessions, bytes } };
+}
+
+/**
+ * The sessions of a stale entry and the size of its files from one listing of its tree. A session
+ * is an attempt below a generation of sessions, or the recording of a generation of a turn. It
+ * reads the size of as many files at once as the machine runs in parallel.
+ */
+async function measure({ kind, entry, whole }: StaleEntry) {
+	const entries = await readdir(entry, { recursive: true, withFileTypes: true });
+	let bytes = 0;
+	await forEachInPool(
+		entries.values().filter(own => own.isFile()),
+		async ({ parentPath, name }) => {
+			const { size } = await stat(join(parentPath, name));
+			bytes += size;
+		},
+	);
+	const generations = whole
+		? new Set(
+				numbersAmong(entries.values().filter(({ parentPath }) => parentPath === entry)).map(
+					number => join(entry, number.toString()),
+				),
+			)
+		: new Set([entry]);
+	const sessions =
+		kind === 'turns'
+			? generations.size
+			: numbersAmong(
+					entries.values().filter(({ parentPath }) => generations.has(parentPath)),
+				).reduce(count => count + 1, 0);
+	return { sessions, bytes };
+}
+
+/**
+ * Computes the key of every chain that `asc run full` of the whole suite would compute, with no
+ * session. A chain that continues a turn has a key for each kept recording of the turn. By default,
+ * these are the chains below every stored recording, which a revert can make the chosen one again.
+ * With `--aggressive`, it reads the generations of the chains of the cases after the walk, as many
+ * chains at once as the machine runs in parallel.
+ */
+async function reachSuite(
+	keying: Keying,
+	cases: readonly Case[],
+	{ aggressive, maxRuns }: { readonly aggressive: boolean; readonly maxRuns: number },
+) {
+	const chains = planChains({ cases, conditions: CONDITIONS });
+	const { starting, roots } = turnTreeOf(chains);
+	const walk = {
+		keying,
+		aggressive,
+		dropped: new Map<string, number[]>(),
+		cases: new Array<ReachedCase>(),
+	} satisfies Walk;
+	for (const chain of starting) {
+		reachCase(walk, chain, worldStart(keying.starts, chain.case, chain.case.world));
+	}
+	await Promise.all(
+		roots.values().map(async node => {
+			const { conversation, world } = node.job.turn;
+			await reachTurn(walk, node, worldStart(keying.starts, conversation, world));
+		}),
+	);
+
+	const { dropped } = walk;
+	if (!aggressive) {
+		for (const { key } of walk.cases) dropped.set(keying.store.sessionChain(key), []);
+		return { dropped } satisfies Reached;
+	}
+	const sessions = new Map<Chain<Case>, string>();
+	await forEachInPool(walk.cases, async reached => {
+		const { directory, generations, session } = await chosenOf(keying, reached);
+		dropped.set(directory, generations);
+		sessions.set(reached.chain, session);
+	});
+	return { dropped, plans: planKeysOf(chains, sessions, maxRuns) } satisfies Reached;
+}
+
+/** The chain of a turn, then the chains below each recording that it keeps. */
+async function reachTurn(
+	walk: Walk,
+	{ job, turns, cases }: TurnNode<Case>,
+	start: Pick<Start, 'digest' | 'world'>,
+) {
+	const { keying, aggressive, dropped } = walk;
+	const { store, digests } = keying;
+	const key = turnChainKey(keying, job, start);
+	const stored = await store.turnGenerations(key);
+	const own = aggressive ? chosenGenerations(stored, { minimum: 0, digests }) : stored;
+	dropped.set(
+		store.turnChain(key),
+		stored.flatMap(generation => (own.includes(generation) ? [] : [generation.number])),
+	);
+
+	const servers = job.turn.world.map(({ server: { id } }) => id);
+	await Promise.all(
+		own.values().map(async ({ number, meta }) => {
+			const directory = store.turnDirectory({ chain: key, number });
+			// A stale recording records again. What continues it then gets new keys.
+			const recording = await openRecording(directory, meta, servers);
+			if (typeof recording === 'undefined') return;
+
+			const next = startAfter(job, recording);
+			for (const chain of cases) reachCase(walk, chain, next);
+			await Promise.all(
+				turns.values().map(async child => {
+					await reachTurn(walk, child, next);
+				}),
+			);
+		}),
+	);
+}
+
+/** Collects the key of the chain of a case. */
+function reachCase(
+	{ keying, cases }: Walk,
+	chain: Chain<Case>,
+	start: Pick<Start, 'digest' | 'world'>,
+) {
+	cases.push({ chain, key: caseChainKey(keying, chain, start) });
+}
+
+/**
+ * The generations that a chain of a case drops with `--aggressive`, and the session key of the
+ * first wave of the next run. The next run reuses the chosen generation, or else starts the emptied
+ * chain at generation 1.
+ */
+async function chosenOf({ store, digests }: Keying, { chain, key }: ReachedCase) {
+	const stored = await store.sessionGenerations(key);
+	const [chosen] = chosenGenerations(stored, {
+		minimum: minimumAttemptsOf(chain.condition),
+		digests,
+	});
+	return {
+		directory: store.sessionChain(key),
+		generations: stored.flatMap(({ number }) => (number === chosen?.number ? [] : [number])),
+		session: sessionKey({ chain: key, number: chosen?.number ?? 1 }),
+	};
+}
+
+/** The plan key of each role whose every chain the walk reached. */
+function planKeysOf(
+	chains: readonly Chain<Case>[],
+	sessions: ReadonlyMap<Chain<Case>, string>,
+	maxRuns: number,
+) {
+	const plans = new Set<string>();
+	for (const role of ROLES) {
+		const keys = chains.flatMap(chain =>
+			chain.case.role === role ? [sessions.get(chain)] : [],
+		);
+		if (keys.length > 0 && keys.every(key => typeof key === 'string')) {
+			plans.add(planKey(role, keys, maxRuns));
+		}
+	}
+	return plans;
+}
+
+/** What the keys of the chains of one harness depend on. */
+type Keying = Pick<Invocation, 'settings' | 'servers' | 'plugins' | 'starts' | 'digests' | 'store'>;
+
+/** What the current suite uses of the store of one harness. */
+interface Reached {
+	/** The generations that each chain directory in use drops. A chain that keeps all drops none. */
+	readonly dropped: ReadonlyMap<string, readonly number[]>;
+	/** The keys of the plans that it keeps. It keeps every plan without them. */
+	readonly plans?: ReadonlySet<string>;
+}
+
+/** The chain of a case that the walk reached, with its key. */
+interface ReachedCase {
+	readonly chain: Chain<Case>;
+	readonly key: string;
+}
+
+/** What a walk of the turn tree of one harness shares and fills. */
+interface Walk {
+	readonly keying: Keying;
+	readonly aggressive: boolean;
+	readonly dropped: Map<string, number[]>;
+	readonly cases: ReachedCase[];
+}

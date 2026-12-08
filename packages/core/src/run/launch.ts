@@ -46,16 +46,12 @@ export function worldStart(
 	return { kind: 'world', world, ...startCopyOf(starts, origin) } satisfies Start;
 }
 
-/** The start of a session that continues the recording of `previous`. It gets the servers of the turn. */
-export async function recordingStart(
-	recordings: Invocation['recordings'],
-	previous: TurnJob<Turn>,
-) {
-	const recording = await recordings.get(previous);
+/** The start of a session that continues a turn from its recording. It gets the servers of the turn. */
+export function startAfter({ turn }: TurnJob<Turn>, recording: Recording) {
 	return {
 		kind: 'recording',
 		recording,
-		world: previous.turn.world,
+		world: turn.world,
 		digest: recording.digest,
 	} satisfies Start;
 }
