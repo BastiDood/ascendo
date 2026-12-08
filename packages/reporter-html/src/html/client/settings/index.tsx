@@ -1,9 +1,14 @@
-import type { Report } from '@ascendo/core';
+import type { PinInputs, Report } from '@ascendo/core';
 
 import { formatRate, TONE } from '#html/client/ui/format.ts';
+import { Pill } from '#html/client/ui/pill.tsx';
 import { Value } from '#html/client/ui/value.tsx';
 
 import { flatten, type Leaf } from './flatten.ts';
+
+/** Every cell keeps the same height and inset. The rows then line up. */
+const CELL = 'h-10 px-3 whitespace-nowrap';
+const LABEL = `${CELL} text-muted-foreground`;
 
 interface SettingRow {
 	/** The path of the setting, with a dot between the keys. */
@@ -14,7 +19,8 @@ interface SettingRow {
 
 /**
  * Every setting of the run and of the judge, one row each. The harness versions, the mode, the
- * concurrency, the sizing of the waves, and the plugins close the table. The section on the pin shows what changed since it.
+ * concurrency, the sizing of the waves, and the digests of each plugin close the table. The section
+ * on the pin shows what changed since it.
  */
 export function SettingsTable({ report }: { report: Report }) {
 	const { settings, versions } = report;
@@ -27,9 +33,9 @@ export function SettingsTable({ report }: { report: Report }) {
 		<table class="text-sm">
 			<thead class="text-left text-xs text-muted-foreground">
 				<tr class="border-b">
-					<th class="h-10 pr-12 font-medium">Setting</th>
-					<th class="h-10 pr-12 font-medium">Run</th>
-					<th class="h-10 font-medium">
+					<th class={`${CELL} font-medium`}>Setting</th>
+					<th class={`${CELL} w-px font-medium`}>Run</th>
+					<th class={`${CELL} font-medium`}>
 						<span class="flex items-center gap-2">
 							Judge
 							{settings.judge.harness === settings.run.harness ? null : (
@@ -44,69 +50,101 @@ export function SettingsTable({ report }: { report: Report }) {
 			<tbody class="divide-y divide-border">
 				{rows.map(({ path, run, judge }) => (
 					<tr>
-						<td class="h-10 pr-12 font-mono whitespace-nowrap text-muted-foreground">
-							{path}
-						</td>
-						<td class="h-10 pr-3">
+						<td class={`${LABEL} font-mono`}>{path}</td>
+						<td class={CELL}>
 							<Value value={run} />
 						</td>
-						<td class="h-10">
+						<td class={CELL}>
 							<Value value={judge} />
 						</td>
 					</tr>
 				))}
 				<tr>
-					<td class="h-10 pr-12 text-muted-foreground">Harness Version</td>
-					<td class="h-10 pr-3">
+					<td class={LABEL}>Harness Version</td>
+					<td class={CELL}>
 						<Value value={versions.run} />
 					</td>
-					<td class="h-10">
+					<td class={CELL}>
 						<Value value={versions.judge} />
 					</td>
 				</tr>
 				<tr>
-					<td class="h-10 pr-12 text-muted-foreground">Mode</td>
-					<td class="h-10" colspan={2}>
+					<td class={LABEL}>Mode</td>
+					<td class={CELL} colspan={2}>
 						{report.mode === 'full' ? 'Full' : 'Lite'}
 					</td>
 				</tr>
 				<tr>
-					<td class="h-10 pr-12 text-muted-foreground">Concurrency</td>
-					<td class="h-10" colspan={2}>
+					<td class={LABEL}>Concurrency</td>
+					<td class={CELL} colspan={2}>
 						<Value value={settings.concurrency} />
 					</td>
 				</tr>
 				<tr>
-					<td class="h-10 pr-12 text-muted-foreground">Power</td>
-					<td class="h-10" colspan={2}>
+					<td class={LABEL}>Power</td>
+					<td class={CELL} colspan={2}>
 						{formatRate(report.power)}
 					</td>
 				</tr>
 				<tr>
-					<td class="h-10 pr-12 text-muted-foreground">Runs per Case</td>
-					<td class="h-10" colspan={2}>
+					<td class={LABEL}>Runs per Case</td>
+					<td class={CELL} colspan={2}>
 						{report.sizing.firstWave === report.sizing.maxRuns
 							? report.sizing.firstWave
 							: `${report.sizing.firstWave} to ${report.sizing.maxRuns}`}
 					</td>
 				</tr>
 				<tr>
-					<td class="h-10 pr-12 text-muted-foreground">Detectable Target</td>
-					<td class="h-10" colspan={2}>
+					<td class={LABEL}>Detectable Target</td>
+					<td class={CELL} colspan={2}>
 						{formatRate(report.sizing.target)}
 					</td>
 				</tr>
-				{Object.entries(report.inputs.plugins).map(([name, digest]) => (
-					<tr>
-						<td class="h-10 pr-12 text-muted-foreground">
-							Plugin <span class="font-mono">{name}</span>
-						</td>
-						<td class="h-10" colspan={2}>
-							<Value value={digest} />
-						</td>
-					</tr>
+				{Object.entries(report.inputs.plugins).map(([name, digests]) => (
+					<PluginRow name={name} digests={digests} />
 				))}
 			</tbody>
 		</table>
+	);
+}
+
+interface PluginRowProps {
+	readonly name: string;
+	readonly digests: PinInputs['plugins'][string];
+}
+
+/** A digest shows as many characters as a report ID. A hover shows all of it. */
+const DIGEST_LENGTH = 8;
+
+/** The digests of a plugin in one row. The number of its units stands in place of their digests. */
+function PluginRow({ name, digests: { full, surface, scope, executes, units } }: PluginRowProps) {
+	const { length: count } = Object.keys(units);
+	return (
+		<tr>
+			<td class={LABEL}>
+				Plugin <span class="font-mono">{name}</span>
+			</td>
+			<td class={CELL} colspan={2}>
+				<span class="flex flex-wrap gap-2">
+					<DigestPill kind="full" digest={full} />
+					<DigestPill kind="surface" digest={surface} />
+					<DigestPill kind="scope" digest={scope} />
+					<Pill kind={<span class="font-mono">executes</span>} tone="neutral">
+						<span class="font-mono">{String(executes)}</span>
+					</Pill>
+					<Pill kind={<span class="font-mono">units</span>} tone="neutral">
+						<span class="font-mono">{count}</span>
+					</Pill>
+				</span>
+			</td>
+		</tr>
+	);
+}
+
+function DigestPill({ kind, digest }: { kind: string; digest: string }) {
+	return (
+		<Pill kind={<span class="font-mono">{kind}</span>} tone="neutral" title={digest}>
+			<span class="font-mono">{digest.slice(0, DIGEST_LENGTH)}</span>
+		</Pill>
 	);
 }
