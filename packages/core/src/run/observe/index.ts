@@ -10,16 +10,30 @@ export interface SessionPlugin extends RootedPlugin {
 	readonly scope: PluginScope;
 }
 
-/** Why a session observed a plugin whole. */
-export type PessimizationReason = 'unexplained' | 'file' | 'executes' | 'opaque';
+/** The text that made a plugin whole as the harness gave it: a call or a line of an output. */
+export interface Cause {
+	readonly kind: 'call' | 'output';
+	readonly text: string;
+}
+
+/** A pessimization that no call and no output caused. */
+export interface UncausedPessimization {
+	readonly plugin: string;
+	readonly reason: 'opaque' | 'executes' | 'unmapped';
+}
+
+/** A pessimization that a call or a line of an output caused. */
+export interface CausedPessimization {
+	readonly plugin: string;
+	readonly reason: 'unexplained' | 'file';
+	readonly cause: Cause;
+}
 
 /** A loss of fine-grained reuse: the session observed the whole plugin. */
-export interface Pessimization {
-	readonly plugin: string;
-	readonly reason: PessimizationReason;
-	/** The call, or the line of an output, that made the plugin whole as the harness gave it. */
-	readonly call?: string;
-}
+export type Pessimization = UncausedPessimization | CausedPessimization;
+
+/** Why a session observed a plugin whole. */
+export type PessimizationReason = Pessimization['reason'];
 
 /** What a session observed of its plugins. */
 export interface Observed {
@@ -39,6 +53,9 @@ interface LoadedUnit {
 /** The units of each file by plugin: the unit that the file anchors and each unit that it is a member of. */
 type Owners = ReadonlyMap<string, ReadonlyMap<string, readonly UnitId[]>>;
 
+/** The texts of the causes of a reason by their kind. A reason that no call and no output causes holds none. */
+type CauseTexts = Map<Cause['kind'], Set<string>>;
+
 /**
  * The units and the whole plugins that a session observed: the units that its harness loaded and
  * the files that its calls and its outputs spell after a root of a plugin. Whatever the session
@@ -50,21 +67,23 @@ export function observeSession(
 ) {
 	const tally = new Tally(plugins.map(({ name }) => name));
 	if (opaque) {
-		tally.pessimizeAll('opaque');
+		tally.pessimizeAll(plugin => ({ plugin, reason: 'opaque' }));
 		return tally.observed();
 	}
 
 	const loaded = loadedUnits(plugins);
-	for (const plugin of whole) tally.pessimize(plugin, 'unexplained');
+	for (const plugin of whole) tally.pessimize({ plugin, reason: 'unmapped' });
 	for (const { id, unit } of closeIncludes(loaded, units)) {
 		tally.units.add(id);
-		if (unit.executes) tally.pessimizeAll('executes');
+		if (unit.executes) tally.pessimizeAll(plugin => ({ plugin, reason: 'executes' }));
 	}
 
 	const { calls: callMarkers, outputs: outputMarkers } = markersOf(plugins);
 	const owners = ownersOf(loaded.values());
-	for (const { text, markers } of textsOf(calls, outputs, callMarkers, outputMarkers)) {
-		for (const mention of mentionsOf(text, markers)) tally.attribute(mention, text, owners);
+	for (const { cause, markers } of textsOf(calls, outputs, callMarkers, outputMarkers)) {
+		for (const mention of mentionsOf(cause.text, markers)) {
+			tally.attribute(mention, cause, owners);
+		}
 	}
 	return tally.observed();
 }
@@ -80,13 +99,18 @@ function* textsOf(
 	callMarkers: Markers,
 	outputMarkers: Markers,
 ) {
-	for (const text of calls) yield { text, markers: callMarkers };
+	for (const text of calls) {
+		yield { cause: { kind: 'call', text } satisfies Cause, markers: callMarkers };
+	}
 	for (const output of outputs) {
 		const marked = markedLines(normalizeText(output), outputMarkers.keys());
 		let index = 0;
 		for (const { line } of linesOf(output)) {
 			if (marked.has(index) || line.includes('%')) {
-				yield { text: line, markers: outputMarkers };
+				yield {
+					cause: { kind: 'output', text: line } satisfies Cause,
+					markers: outputMarkers,
+				};
 			}
 			++index;
 		}
@@ -123,8 +147,8 @@ class Tally {
 	readonly #names: readonly string[];
 	readonly #whole = new Set<string>();
 	readonly #pessimized: Pessimization[] = [];
-	/** The calls of each reason of each plugin that pessimized it. */
-	readonly #seen = new Map<string, Map<PessimizationReason, Set<string | undefined>>>();
+	/** The causes of each reason of each plugin that pessimized it. */
+	readonly #seen = new Map<string, Map<PessimizationReason, CauseTexts>>();
 
 	constructor(names: readonly string[]) {
 		this.#names = names;
@@ -143,15 +167,17 @@ class Tally {
 	 * script, which can read any plugin. A mention that names no file names a directory, a glob, or
 	 * a variable, whose reads observation cannot tell.
 	 */
-	attribute(mention: Mention, call: string, owners: Owners) {
+	attribute(mention: Mention, cause: Cause, owners: Owners) {
 		switch (mention.type) {
 			case 'unexplained':
-				this.pessimizeAll('unexplained', call);
+				this.pessimizeAll(plugin => ({ plugin, reason: 'unexplained', cause }));
 				return;
 			case 'named': {
 				const { plugin, files } = mention;
-				if (files.length === 0) this.pessimize(plugin, 'unexplained', call);
-				if (!files.every(file => isInert(file))) this.pessimizeAll('file', call);
+				if (files.length === 0) this.pessimize({ plugin, reason: 'unexplained', cause });
+				if (!files.every(file => isInert(file))) {
+					this.pessimizeAll(name => ({ plugin: name, reason: 'file', cause }));
+				}
 				for (const file of files) {
 					for (const id of owners.get(plugin)?.get(file) ?? []) this.units.add(id);
 				}
@@ -159,26 +185,38 @@ class Tally {
 		}
 	}
 
-	pessimizeAll(reason: PessimizationReason, call?: string) {
-		for (const name of this.#names) this.pessimize(name, reason, call);
+	/** The pessimization of each loaded plugin. */
+	pessimizeAll(pessimizationOf: (plugin: string) => Pessimization) {
+		for (const name of this.#names) this.pessimize(pessimizationOf(name));
 	}
 
-	pessimize(plugin: string, reason: PessimizationReason, call?: string) {
+	pessimize(pessimization: Pessimization) {
+		const { plugin } = pessimization;
 		if (!this.#names.includes(plugin)) {
 			throw new Error(`The session observed the plugin ${plugin}, which it did not load.`);
 		}
 		this.#whole.add(plugin);
-		const calls = this.#seen
-			.getOrInsertComputed(
-				plugin,
-				() => new Map<PessimizationReason, Set<string | undefined>>(),
-			)
-			.getOrInsertComputed(reason, () => new Set<string | undefined>());
-		if (calls.has(call)) return;
-		calls.add(call);
-		this.#pessimized.push(
-			typeof call === 'undefined' ? { plugin, reason } : { plugin, reason, call },
+		if (this.#isNew(pessimization)) this.#pessimized.push(pessimization);
+	}
+
+	/** Whether no pessimization with the same plugin, reason, and cause came before. */
+	#isNew(pessimization: Pessimization) {
+		const { plugin, reason } = pessimization;
+		const reasons = this.#seen.getOrInsertComputed(
+			plugin,
+			() => new Map<PessimizationReason, CauseTexts>(),
 		);
+		const reasonCount = reasons.size;
+		const causes = reasons.getOrInsertComputed(
+			reason,
+			() => new Map<Cause['kind'], Set<string>>(),
+		);
+		if (!('cause' in pessimization)) return reasons.size > reasonCount;
+		const { kind, text } = pessimization.cause;
+		const texts = causes.getOrInsertComputed(kind, () => new Set<string>());
+		const textCount = texts.size;
+		texts.add(text);
+		return texts.size > textCount;
 	}
 }
 

@@ -28,7 +28,7 @@ const Meta = z.strictObject({
 	carried: Totals,
 	/** What the recording session observed of its plugins, which the lookup of its generation checks. */
 	observed: ObservedDigests,
-	/** Each plugin that the recording session observed whole. Each entry gives the reason. It also gives the call when a call caused it. */
+	/** Each plugin that the recording session observed whole. Each entry gives the reason. A call or a line of an output that caused it is its cause. */
 	pessimized: z.array(StoredPessimization).readonly(),
 });
 type RecordingMeta = z.infer<typeof Meta>;
@@ -160,24 +160,24 @@ function locate(path: string, spell: Spell) {
 }
 
 /**
- * The pessimizations with each call scrubbed of the locations. A call can hold a path that it escapes
- * itself, such as one in a string of a script. The scrub of the call text finds that path. The scrub
- * of the stored JSON misses it. The JSON escapes it again.
+ * The pessimizations with the text of each cause scrubbed of the locations. A call can hold a path
+ * that it escapes itself, such as one in a string of a script. The scrub of the text finds that path.
+ * The scrub of the stored JSON misses it. The JSON escapes it again.
  */
-export function scrubbedCalls(pessimized: readonly Pessimization[], locations: Locations) {
-	// A call that pessimizes every plugin repeats once per plugin. Each distinct call is scrubbed once.
-	const calls = new Map<string, string>();
+export function scrubbedCauses(pessimized: readonly Pessimization[], locations: Locations) {
+	// A cause that pessimizes every plugin repeats once per plugin. Each distinct text is scrubbed once.
+	const texts = new Map<string, string>();
 	const scrubbed: Pessimization[] = [];
 	for (const pessimization of pessimized) {
-		const { call } = pessimization;
-		scrubbed.push(
-			typeof call === 'undefined'
-				? pessimization
-				: {
-						...pessimization,
-						call: calls.getOrInsertComputed(call, () => scrub(call, locations)),
-					},
-		);
+		if (!('cause' in pessimization)) {
+			scrubbed.push(pessimization);
+			continue;
+		}
+		const { kind, text } = pessimization.cause;
+		scrubbed.push({
+			...pessimization,
+			cause: { kind, text: texts.getOrInsertComputed(text, () => scrub(text, locations)) },
+		});
 	}
 	return scrubbed;
 }

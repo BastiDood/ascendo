@@ -190,7 +190,7 @@ A reporter renders a report and does nothing else. Each reporter is a package of
 - The Cases of a Role by ID. The Cases of a Group thus stay together. A report of a subset names its globs.
 - What came from the Store: the Session of a Run and each grade.
 - Whether each Case reused the stored Attempts of each Condition. A rerun shows its reason and the changed Units.
-- Each pessimized Run with its reason, its recorded Turn, and its call where they apply. The warning says that any edit of the Plugin now invalidates the Case.
+- Each pessimized Run with one warning for each Plugin and reason of each of its Sessions. A warning names its recorded Turn where it applies. Each call and each line of output that caused it follows it with a label that says which of the two it is. The warning says that any edit of the Plugin now invalidates the Case.
 - The stale Runs of each Condition, with their Harness versions. Each stale Run has a mark.
 - The reference of a Pin comparison as "Pin" or "Pinned". "Baseline" means only the Baseline Condition.
 

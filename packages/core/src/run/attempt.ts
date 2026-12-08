@@ -28,7 +28,7 @@ import {
 	SYSTEM_PROMPT,
 	type GradedRun,
 } from './grade/index.ts';
-import { locationsOf, scrubbedCalls, type Spell } from './history/index.ts';
+import { locationsOf, scrubbedCauses, type Spell } from './history/index.ts';
 import { nameOf, sessionPathsOf, type SessionPaths } from './homes.ts';
 import type { Invocation } from './invocation.ts';
 import {
@@ -305,7 +305,7 @@ async function storeSession(
 		triggers: triggersOf(outcome.invoked),
 		changes,
 		observed: digestObserved(observed, digests),
-		pessimized: scrubbedCalls(observed.pessimized, locations),
+		pessimized: scrubbedCauses(observed.pessimized, locations),
 	} satisfies StoredSession;
 	return await writeSession(staging, {
 		messages: outcome.messages,

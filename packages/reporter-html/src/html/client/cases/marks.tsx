@@ -1,5 +1,7 @@
 import {
 	pessimizationText,
+	pessimizationWarnings,
+	type Cause,
 	type ChosenGeneration,
 	type Flag,
 	type FinishedRun,
@@ -174,24 +176,35 @@ function generationText(condition: RunRecord['condition'], { number, reuse }: Ch
 export const PESSIMIZED = 'icon-[lucide--unlink]';
 
 /**
- * Each plugin that the session or a recorded turn observed whole. Its label gives the reason of each.
- * It also gives the recorded turn and the call when they apply.
+ * Each plugin that the session or a recorded turn observed whole. Its label gives one warning for each
+ * plugin and reason of each session. A warning gives its recorded turn where it applies. Each call
+ * and each line of an output that caused the warning follows it on a line of its own.
  */
 export function PessimizedIcon({ run: { pessimized } }: { run: FinishedRun }) {
 	if (pessimized.length === 0) return null;
 
-	const label = pessimized.map(pessimization => {
-		const { turn, call } = pessimization;
-		const lines = [pessimizationText(pessimization)];
-		if (typeof turn !== 'undefined') lines.push(`Recorded turn: ${turn}.`);
-		if (typeof call !== 'undefined') lines.push(`Call: ${call.trimEnd()}`);
-		return lines.join(' ');
+	const label = Array.from(pessimizationWarnings(pessimized), warning => {
+		const { turn, causes } = warning;
+		const head = [pessimizationText(warning)];
+		if (typeof turn !== 'undefined') head.push(`Recorded turn: ${turn}.`);
+		const lines = [head.join(' ')];
+		for (const { kind, text } of causes) lines.push(`${causeLabel(kind)}: ${text.trimEnd()}`);
+		return lines.join('\n');
 	});
 	return (
 		<span class="flex text-caution">
 			<Icon class={PESSIMIZED} label={label.join('\n\n')} />
 		</span>
 	);
+}
+
+function causeLabel(kind: Cause['kind']) {
+	switch (kind) {
+		case 'call':
+			return 'Call';
+		case 'output':
+			return 'Output';
+	}
 }
 
 /** The outcome of an attempt: its score, or an icon when it has none. */

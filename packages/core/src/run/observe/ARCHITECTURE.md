@@ -19,9 +19,11 @@ The Harness also resolves the name of each invoked skill or agent to its Unit.
 Observation takes the loaded Plugins with their Plugin Scopes and the reads of a Session. It is pure. It returns the Plugins that the Session observed Whole, the observed Units, and a Pessimization for each Plugin that became Whole:
 
 1. An opaque Session observes every loaded Plugin Whole (`opaque`).
-2. Each Plugin that the adapter could not map is Whole (`unexplained`). The loaded Units are closed over the Units that they include. An agent thus observes the skills that it preloads. When one of them runs code, every loaded Plugin is Whole (`executes`). A process can read the files of every Plugin.
+2. Each Plugin that the adapter could not map is Whole (`unmapped`). The loaded Units are closed over the Units that they include. An agent thus observes the skills that it preloads. When one of them runs code, every loaded Plugin is Whole (`executes`). A process can read the files of every Plugin.
 3. Each call is matched against the Roots of every Plugin (see [Matching](#matching)).
 4. Each line of each output is matched the same way against the Roots with a path only. A token of the environment appears only in a command. A printed path ends at its line. A `..` on one line therefore cannot continue a marker on an earlier one. A call stays one text. A `..` after a `cd` into a Root climbs from that Root.
+
+A Pessimization of the reason `unexplained` or `file` holds the call or the line of an output that caused it. It also records which of the two caused it. No call and no line causes the other reasons.
 
 A Unit or a Plugin in the reads that the Session did not load is a bug of the adapter. Observation then throws.
 

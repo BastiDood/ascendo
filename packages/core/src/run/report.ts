@@ -12,7 +12,13 @@ import type { ChosenGeneration, ObservedDigests } from './generation.ts';
 import type { GradedRun, JudgeSession } from './grade/index.ts';
 import type { CostTotals } from './ledger.ts';
 import type { Mode } from './mode.ts';
-import type { Pessimization, PessimizationReason } from './observe/index.ts';
+import type {
+	Cause,
+	CausedPessimization,
+	Pessimization,
+	PessimizationReason,
+	UncausedPessimization,
+} from './observe/index.ts';
 import {
 	casesOf,
 	comparePin,
@@ -84,10 +90,17 @@ export interface FinishedRun extends GradedRun, ScoredRun {
 
 export type RunRecord = InterruptedRun | FinishedRun;
 
-export interface RunPessimization extends Pessimization {
+/** The session of a pessimization of a run. */
+export interface PessimizationTurn {
 	/** The recorded turn whose session observed the plugin whole, as `<conversation>/<turn>`. Absent for the session of the run. */
 	readonly turn?: string;
 }
+
+interface UncausedRunPessimization extends UncausedPessimization, PessimizationTurn {}
+
+interface CausedRunPessimization extends CausedPessimization, PessimizationTurn {}
+
+export type RunPessimization = UncausedRunPessimization | CausedRunPessimization;
 
 /** The pessimizations of a recorded turn, named by the turn. */
 export interface TurnPessimizations {
@@ -110,6 +123,29 @@ export function pessimizationsOf(
 	}
 	all.push(...own);
 	return all;
+}
+
+/** A warning of a run: a session observed a plugin whole for one reason. */
+export interface PessimizationWarning extends PessimizationTurn {
+	readonly plugin: string;
+	readonly reason: PessimizationReason;
+	/** Each call and each line of an output that caused it. It is empty for a reason that neither causes. */
+	readonly causes: Cause[];
+}
+
+/** One warning for each plugin and reason of each session of a run. Each warning lists its causes in their order. */
+export function pessimizationWarnings(pessimized: readonly RunPessimization[]) {
+	const warnings = new Map<string, PessimizationWarning>();
+	for (const pessimization of pessimized) {
+		const { turn, plugin, reason } = pessimization;
+		const { causes } = warnings.getOrInsertComputed([turn, plugin, reason].join('\n'), () =>
+			typeof turn === 'undefined'
+				? { plugin, reason, causes: [] }
+				: { turn, plugin, reason, causes: [] },
+		);
+		if ('cause' in pessimization) causes.push(pessimization.cause);
+	}
+	return warnings.values();
 }
 
 /** How many runs the waves of a role planned and why they stopped. */
@@ -310,17 +346,17 @@ function byConditionAndAttempt(
 	return byCondition === 0 ? firstAttempt - secondAttempt : byCondition;
 }
 
-/** Why a run observed a plugin whole. Every reporter shows this text. Each reporter adds the call itself. */
-export function pessimizationText({ plugin, reason, call }: Pessimization) {
-	return `${pessimizationCause(plugin, reason, typeof call !== 'undefined')} Any edit of ${plugin} now invalidates this case.`;
+/** Why a run observed a plugin whole. Every reporter shows this text. Each reporter adds the causes themselves. */
+export function pessimizationText({ plugin, reason }: PessimizationWarning) {
+	return `${reasonText(plugin, reason)} Any edit of ${plugin} now invalidates this case.`;
 }
 
-function pessimizationCause(plugin: string, reason: PessimizationReason, called: boolean) {
+function reasonText(plugin: string, reason: PessimizationReason) {
 	switch (reason) {
+		case 'unmapped':
+			return `The harness cannot tell whether the session loaded a unit of ${plugin}.`;
 		case 'unexplained':
-			return called
-				? `The harness cannot tell which files of ${plugin} a tool call or its output names.`
-				: `The harness cannot tell whether the session loaded a unit of ${plugin}.`;
+			return `The harness cannot tell which files of ${plugin} a tool call or its output names.`;
 		case 'file':
 			return `A tool call or its output names a plugin file that is not Markdown. Such a file can run code that reads ${plugin}.`;
 		case 'executes':

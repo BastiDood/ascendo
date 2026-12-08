@@ -143,7 +143,7 @@ describe(observeSession, () => {
 		expect(observe({ whole: ['other'] })).toStrictEqual({
 			whole: ['other'],
 			units: [],
-			reasons: ['unexplained'],
+			reasons: ['unmapped'],
 		});
 	});
 
@@ -388,7 +388,9 @@ describe(observeSession, () => {
 			opaque: false,
 		});
 
-		expect(pessimized).toStrictEqual([{ plugin: 'tracker', reason: 'unexplained', call }]);
+		expect(pessimized).toStrictEqual([
+			{ plugin: 'tracker', reason: 'unexplained', cause: { kind: 'call', text: call } },
+		]);
 	});
 });
 

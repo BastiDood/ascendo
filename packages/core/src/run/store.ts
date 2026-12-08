@@ -56,7 +56,7 @@ const StoredSession = z.strictObject({
 	changes: z.array(Change),
 	/** What the session observed of its plugins, which the lookup of its generation checks. */
 	observed: ObservedDigests,
-	/** Each plugin that the session observed whole with the reason and the call. */
+	/** Each plugin that the session observed whole. Each entry gives the reason. A call or a line of an output that caused it is its cause. */
 	pessimized: z.array(StoredPessimization).readonly(),
 });
 export type StoredSession = z.infer<typeof StoredSession>;

@@ -5,6 +5,7 @@ import {
 	shortReportId,
 	partLabel,
 	pessimizationText,
+	pessimizationWarnings,
 	staleText,
 	type CaseSummary,
 	type ComparedCaseSummary,
@@ -396,9 +397,10 @@ function reuseCell(reuse: Reuse | undefined) {
 }
 
 /**
- * Each run that observed a plugin whole. A warning line for each pessimization follows the run. The recorded
- * turn of a warning follows it. The call of a warning follows on its own lines. A call can be long. The
- * runs of a case and a condition with the same warnings share an entry, such as `#1-3`.
+ * Each run that observed a plugin whole. A warning line for each plugin and reason of each session
+ * follows the run. The recorded turn of a warning follows it. Each call and each line of an output
+ * that caused the warning follows on lines of its own. A call can be long. The runs of a case and a
+ * condition with the same warnings share an entry, such as `#1-3`.
  */
 function pessimizedLines({ runs }: Report, paint: Paint) {
 	const groups = new Map<string, { run: FinishedRun; details: string[]; attempts: number[] }>();
@@ -423,13 +425,14 @@ function pessimizedLines({ runs }: Report, paint: Paint) {
 
 function warningLines(pessimized: FinishedRun['pessimized'], paint: Paint) {
 	const lines: string[] = [];
-	for (const pessimization of pessimized) {
-		lines.push(paint('yellow', pessimizationText(pessimization)));
-		const { turn, call } = pessimization;
+	for (const warning of pessimizationWarnings(pessimized)) {
+		lines.push(paint('yellow', pessimizationText(warning)));
+		const { turn, causes } = warning;
 		if (typeof turn !== 'undefined') lines.push(paint('dim', `recorded turn: ${turn}`));
-		if (typeof call === 'undefined') continue;
-		for (const line of `call: ${call.trimEnd()}`.split('\n')) {
-			lines.push(paint('dim', line.trimEnd()));
+		for (const { kind, text } of causes) {
+			for (const line of `${kind}: ${text.trimEnd()}`.split('\n')) {
+				lines.push(paint('dim', line.trimEnd()));
+			}
 		}
 	}
 	return lines;

@@ -7,7 +7,7 @@ import {
 	openRecording,
 	replaceRecording,
 	locationsOf,
-	scrubbedCalls,
+	scrubbedCauses,
 	writeRecording,
 	type RecordedTurn,
 } from './history/index.ts';
@@ -155,7 +155,7 @@ function recordedTurn(
 			recordedAt: Temporal.Now.instant().toString({ smallestUnit: 'second' }),
 			carried: totals,
 			observed: digestObserved(seen, digests),
-			pessimized: scrubbedCalls(
+			pessimized: scrubbedCauses(
 				seen.pessimized,
 				locationsOf({ cwd, home, state }, plugins, sandbox.sessions.spell),
 			),

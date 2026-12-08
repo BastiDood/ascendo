@@ -575,6 +575,7 @@ async function attemptOrInterrupt(
 
 export {
 	pessimizationText,
+	pessimizationWarnings,
 	type FinishedRun,
 	type Report,
 	type ReportedCase,
@@ -583,7 +584,7 @@ export {
 	type Sizing,
 	type WaveStop,
 } from './report.ts';
-export type { Pessimization, PessimizationReason } from './observe/index.ts';
+export type { Cause, Pessimization, PessimizationReason } from './observe/index.ts';
 export type { ChosenGeneration, Reuse } from './generation.ts';
 export type {
 	CaseSummary,
