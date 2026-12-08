@@ -181,9 +181,13 @@ async function castVote({ vote, rubric, overrides, paths, raw, sandbox, signal }
 	const { session, totals, result } = redactValue(reported, sandbox.judges.credential);
 	if (result.type === 'failure') throw new JudgeError(vote, result.reason);
 
-	const { success, data: verdict, error } = Verdict.safeParse(result.value);
-	if (!success) {
-		throw new JudgeError(vote, 'the session returned no valid verdict.', { cause: error });
+	let verdict: Verdict;
+	try {
+		verdict = Verdict.parse(result.value);
+	} catch (error) {
+		throw error instanceof z.ZodError
+			? new JudgeError(vote, 'the session returned no valid verdict.', { cause: error })
+			: error;
 	}
 
 	return {

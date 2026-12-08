@@ -64,12 +64,12 @@ export async function match(
 	expected: unknown,
 	path: Path,
 ): Promise<readonly string[]> {
-	const { success: isSchema, data: schema } = SchemaShape.safeParse(expected);
-	if (isSchema) return await matchSchema(path, value, schema['~standard']);
+	const schema = shaped(SchemaShape, expected);
+	if (typeof schema !== 'undefined') return await matchSchema(path, value, schema['~standard']);
 
-	const predicate = PredicateShape.safeParse(expected);
-	if (predicate.success) {
-		return predicate.data(value) ? [] : [issue(path, `${show(value)} fails the predicate`)];
+	const predicate = shaped(PredicateShape, expected);
+	if (typeof predicate !== 'undefined') {
+		return predicate(value) ? [] : [issue(path, `${show(value)} fails the predicate`)];
 	}
 
 	if (Array.isArray(expected)) return await matchArray(path, value, expected);
@@ -151,4 +151,14 @@ function isStandardSchema(value: unknown) {
 		'validate' in standard &&
 		typeof standard.validate === 'function'
 	);
+}
+
+/** The value as the shape types it. Absent for a value without the shape. */
+function shaped<T>(shape: z.ZodType<T>, value: unknown) {
+	try {
+		return shape.parse(value);
+	} catch (error) {
+		if (error instanceof z.ZodError) return;
+		throw error;
+	}
 }

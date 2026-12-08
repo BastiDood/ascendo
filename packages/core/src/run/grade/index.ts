@@ -109,7 +109,9 @@ async function withFailure<T>(failure: GraderFailure, task: () => Promise<T>) {
 }
 
 function parseScore(value: unknown) {
-	const { success, data, error } = Score.safeParse(value);
-	if (success) return data;
-	throw new InvalidScoreError(error);
+	try {
+		return Score.parse(value);
+	} catch (error) {
+		throw error instanceof z.ZodError ? new InvalidScoreError(error) : error;
+	}
 }

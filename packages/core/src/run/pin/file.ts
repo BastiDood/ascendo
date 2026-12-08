@@ -131,9 +131,13 @@ export async function readPin(root: string, harness: string) {
 		throw error instanceof SyntaxError ? new InvalidPinError(file, `${error.message}.`) : error;
 	}
 
-	const { success, data, error } = Pin.safeParse(value);
-	if (success) return data;
-	throw new InvalidPinError(file, 'It does not match the pin format.', { cause: error });
+	try {
+		return Pin.parse(value);
+	} catch (error) {
+		throw error instanceof z.ZodError
+			? new InvalidPinError(file, 'It does not match the pin format.', { cause: error })
+			: error;
+	}
 }
 
 export async function writePin(root: string, harness: string, pin: Pin) {
