@@ -1,4 +1,5 @@
 import type { PluginScope, SessionReads, Unit, UnitId } from '#adapter/harness.ts';
+import { linesOf } from '#lines.ts';
 import { isInert } from '#run/plugin/index.ts';
 
 import { markersOf, mentionsIn, type Markers, type Mention, type RootedPlugin } from './mention.ts';
@@ -16,7 +17,7 @@ export type PessimizationReason = 'unexplained' | 'file' | 'executes' | 'opaque'
 export interface Pessimization {
 	readonly plugin: string;
 	readonly reason: PessimizationReason;
-	/** The call, or the line of an output, that made the plugin whole, as the harness gave it. */
+	/** The call, or the line of an output, that made the plugin whole as the harness gave it. */
 	readonly call?: string;
 }
 
@@ -70,7 +71,8 @@ export function observeSession(
 
 /**
  * Each call is one text. A `..` after a `cd` into a root climbs from it. Each line of an output is
- * one text. A printed path ends at its line. A `..` on a later line climbs from no marker.
+ * one text. A printed path ends at its line. A `..` on a later line climbs from no marker. A line
+ * that spells no marker and holds no escape mentions nothing. Only the other lines are texts.
  */
 function* textsOf(
 	calls: readonly string[],
@@ -80,14 +82,39 @@ function* textsOf(
 ) {
 	for (const text of calls) yield { text, markers: callMarkers };
 	for (const output of outputs) {
-		for (let start = 0; ;) {
-			const newline = output.indexOf('\n', start);
-			const end = newline === -1 ? output.length : newline;
-			yield { text: output.slice(start, end), markers: outputMarkers };
-			if (newline === -1) break;
-			start = newline + 1;
+		const marked = markedLines(normalizeText(output), outputMarkers.keys());
+		let index = 0;
+		for (const { line } of linesOf(output)) {
+			if (marked.has(index) || line.includes('%')) {
+				yield { text: line, markers: outputMarkers };
+			}
+			++index;
 		}
 	}
+}
+
+/**
+ * The index of each line of the normalized text that spells a marker. Normalization keeps every line
+ * break. Line `n` of the normalized text is therefore the normalized line `n` of the text.
+ */
+function markedLines(normalized: string, markers: Iterable<string>) {
+	const marked = new Set<number>();
+	for (const marker of markers) {
+		let line = 0;
+		let lineEnd = normalized.indexOf('\n');
+		for (
+			let at = normalized.indexOf(marker);
+			at !== -1;
+			at = normalized.indexOf(marker, at + 1)
+		) {
+			while (lineEnd !== -1 && lineEnd < at) {
+				++line;
+				lineEnd = normalized.indexOf('\n', lineEnd + 1);
+			}
+			marked.add(line);
+		}
+	}
+	return marked;
 }
 
 /** What a session observed so far. */
@@ -166,7 +193,7 @@ function loadedUnits(plugins: readonly SessionPlugin[]) {
 	return loaded;
 }
 
-/** The units that the harness loaded and every unit that one of them includes, as an agent preloads skills. */
+/** The units that the harness loaded and every unit that one of them includes. An agent preloads skills this way. */
 function closeIncludes(loaded: ReadonlyMap<UnitId, LoadedUnit>, ids: readonly UnitId[]) {
 	const closed = new Map<UnitId, LoadedUnit>();
 	const pending = [...ids];
@@ -197,7 +224,7 @@ function ownersOf(units: Iterable<LoadedUnit>) {
 	return owners satisfies Owners;
 }
 
-/** The mentions in the text and in a second copy with every `%XX` escape decoded, as in a `file:` URL. */
+/** The mentions in the text and in a second copy with every `%XX` escape decoded as in a `file:` URL. */
 function* mentionsOf(text: string, markers: Markers) {
 	yield* mentionsIn(normalizeText(text), markers);
 	if (!text.includes('%')) return;
