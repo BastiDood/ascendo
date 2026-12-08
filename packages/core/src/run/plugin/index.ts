@@ -22,13 +22,13 @@ import {
 import type { LoadedPlugin, LoadedSource } from './layout.ts';
 import { listPluginFiles, type Project } from './list/index.ts';
 import { directoryOfEntry, Marketplace, type Listing } from './marketplace.ts';
-import { pluginDigests, type PluginDigests } from './scope.ts';
+import { fullDigest, pluginDigests, type PluginDigests } from './scope.ts';
 import { parsePluginFile, PluginSourceError } from './source.ts';
 
 export { copyPlugins, type PluginCopy } from './copy/index.ts';
 export { isAgentManifest, UnsupportedMcpError } from './declarations.ts';
 export { parseFrontMatter, splitFrontMatter } from './front.ts';
-export { layOutPlugin, type LoadedPlugin } from './layout.ts';
+export { layOutPlugin, type LoadedPlugin, type LoadedSource } from './layout.ts';
 export { checkScope, isInert, surfaceDigests, type PluginDigests } from './scope.ts';
 export {
 	parseManifest,
@@ -52,19 +52,27 @@ const SERVER_FILES = [
 	['claude', '.claude-plugin/plugin.json'],
 ] as const;
 
-/** A copy of a plugin with its plugin scope for one harness. Its digests are under that plugin scope. */
-export interface ScopedCopy extends PluginCopy {
+/** A copy of a plugin with its plugin scope for one harness. Its digests are under that plugin scope. It keeps no bytes. */
+export interface ScopedCopy extends Omit<PluginCopy, 'contents'> {
 	readonly scope: PluginScope;
 	readonly digests: PluginDigests;
 }
 
-/** Hashes the snapshot of the copy once, so that no key hashes the files again. */
-export function scopeCopy(copy: PluginCopy, scope: PluginScope) {
-	return {
-		...copy,
-		scope,
-		digests: pluginDigests({ ...copy.contents, scope }),
-	} satisfies ScopedCopy;
+/**
+ * The copy under the scope of each harness by harness ID. It hashes the snapshot of the copy once.
+ * No key hashes the files again. The scoped copies leave the bytes behind.
+ */
+export function scopeCopy(
+	{ contents, ...copy }: PluginCopy,
+	scopes: Iterable<readonly [string, PluginScope]>,
+) {
+	const full = fullDigest(contents);
+	return new Map(
+		Iterator.from(scopes).map(([harness, scope]) => {
+			const digests = pluginDigests({ ...contents, scope }, full);
+			return [harness, { ...copy, scope, digests } satisfies ScopedCopy] as const;
+		}),
+	);
 }
 
 /** A plugin with a marketplace entry, a Claude manifest, a Codex manifest, an Agent Plugins manifest, or several of them. */

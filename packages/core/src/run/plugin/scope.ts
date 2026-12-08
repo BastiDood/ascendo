@@ -93,11 +93,14 @@ export interface PluginDigests {
 	readonly units: ReadonlyMap<UnitId, string>;
 }
 
-/** Every digest of a plugin, computed once so that no key hashes the files again. */
-export function pluginDigests(plugin: ScopedPlugin) {
+/**
+ * Every digest of a plugin under its scope. `full` is the `fullDigest` of its files, which no scope
+ * changes. A copy thus hashes them once for every harness.
+ */
+export function pluginDigests(plugin: ScopedPlugin, full: string) {
 	const { name, scope } = plugin;
 	return {
-		full: fullDigest(plugin),
+		full,
 		surface: surfaceDigest(plugin),
 		scope: scopeDigest(scope),
 		units: new Map(

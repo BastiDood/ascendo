@@ -1,4 +1,4 @@
-import { chmod, constants, copyFile, readFile, stat } from 'node:fs/promises';
+import { chmod, readFile, stat, writeFile } from 'node:fs/promises';
 import { basename, join, relative } from 'node:path';
 
 import type { PluginFiles } from '#adapter/harness.ts';
@@ -9,7 +9,6 @@ import {
 	layOutPlugin,
 	type LoadedPlugin,
 	type LoadedSource,
-	type Placement,
 } from '#run/plugin/layout.ts';
 import { settleAll } from '#run/settle.ts';
 
@@ -19,16 +18,16 @@ import { mergeFiles } from './merge.ts';
 export interface PluginCopy extends LoadedPlugin {
 	/** The POSIX path of the plugin root below the copy of the source, `+plugins/`, such as `plugins/tracker`. */
 	readonly copy: string;
-	/** The listed files of the copy with their bytes, as the `scope` of a harness takes them. */
+	/** The listed files of the copy with their bytes as the `scope` of a harness takes them. */
 	readonly contents: PluginFiles;
 }
 
 /**
  * One read-only copy of the plugin source, which every session of the invocation loads. Each plugin
- * keeps its path below the source so that a harness loads the copy as it would load the source. An
- * edit of a plugin during the invocation thus changes no session, no scope, and no key: each plugin
- * is read once from its copy. `directory` is in the directory of the invocation so that a harness
- * can hard-link the files.
+ * keeps its path below the source. A harness therefore loads the copy as it would load the source.
+ * Each file is read once when it is copied. An edit of a plugin during the invocation therefore
+ * changes no session, no scope, and no key. `directory` is in the directory of the invocation. A
+ * harness can therefore hard-link the files.
  */
 export async function copyPlugins<Loaded extends LoadedPlugin>(
 	{ root, files, plugins }: LoadedSource<Loaded>,
@@ -42,18 +41,29 @@ export async function copyPlugins<Loaded extends LoadedPlugin>(
 			packages,
 		})),
 	]);
-	await layOutPlugin({ root, ...merged }, directory, copyReadOnly);
+	const bytes = new Map<string, Uint8Array>();
+	await layOutPlugin({ root, ...merged }, directory, async ({ from, to }) => {
+		bytes.set(to, await copyReadOnly(from, to));
+	});
 	await settleAll(
 		Array.from(directoriesOf(merged), async path => {
 			await chmod(join(directory, path), 0o555);
 		}),
 	);
 
-	return await settleAll(plugins.map(async plugin => await readCopy(plugin, root, directory)));
+	return plugins.map(plugin => readCopy(plugin, root, directory, bytes));
 }
 
-/** The plugin in the copy of its source, which is at `to` instead of `from`. It includes its bytes. */
-async function readCopy<Loaded extends LoadedPlugin>(plugin: Loaded, from: string, to: string) {
+/**
+ * The plugin in the copy of its source, which is at `to` instead of `from`. Its bytes are those that
+ * the copy wrote, which `bytes` holds by the path of each file of the copy.
+ */
+function readCopy<Loaded extends LoadedPlugin>(
+	plugin: Loaded,
+	from: string,
+	to: string,
+	bytes: ReadonlyMap<string, Uint8Array>,
+) {
 	const copy = toPosix(relative(from, plugin.root));
 	const root = join(to, copy);
 	const { listing } = plugin;
@@ -63,32 +73,37 @@ async function readCopy<Loaded extends LoadedPlugin>(plugin: Loaded, from: strin
 			: { ...plugin, root, listing: { ...listing, root: to } };
 	// A plugin at the root of its marketplace has the copy itself as its root. The name of its
 	// directory comes from the source.
-	const contents = await readPluginFiles(copied, basename(plugin.root));
+	const contents = pluginFilesOf(copied, basename(plugin.root), bytes);
 	return { ...copied, copy, contents } satisfies PluginCopy;
 }
 
-/** The listed files of a plugin with their bytes, sorted by path, as the `scope` of a harness takes them. */
-async function readPluginFiles({ name, root, files, listing }: LoadedPlugin, directory: string) {
-	const contents = await Promise.all(
-		files
-			.toSorted(compareCodeUnits)
-			.values()
-			.map(async file => [file, await readFile(join(root, file))] as const),
-	);
-	const plugin = {
-		name,
-		directory,
-		files: new Map(contents),
-	} satisfies PluginFiles;
+/** The listed files of a plugin with their bytes, sorted by path. The `scope` of a harness takes them in this form. */
+function pluginFilesOf(
+	{ name, root, files, listing }: LoadedPlugin,
+	directory: string,
+	bytes: ReadonlyMap<string, Uint8Array>,
+) {
+	const contents = files.toSorted(compareCodeUnits).map(file => {
+		const content = bytes.get(join(root, file));
+		if (typeof content === 'undefined') {
+			throw new TypeError(`The copy of ${name} has no ${file}.`);
+		}
+		return [file, content] as const;
+	});
+	const plugin = { name, directory, files: new Map(contents) } satisfies PluginFiles;
 	return typeof listing === 'undefined'
 		? plugin
 		: ({ ...plugin, entry: listing.entry } satisfies PluginFiles);
 }
 
-/** A hard link would pass on an edit in place, so the bytes are copied, or cloned where the volume can. */
-async function copyReadOnly({ from, to }: Placement) {
-	await copyFile(from, to, constants.COPYFILE_FICLONE);
-	const { mode } = await stat(to);
+/**
+ * A hard link would pass on an edit in place. The bytes are therefore written anew. Returns them.
+ * Nothing reads the copy again.
+ */
+async function copyReadOnly(from: string, to: string) {
+	const [content, { mode }] = await Promise.all([readFile(from), stat(from)]);
+	await writeFile(to, content);
 	// oxlint-disable-next-line no-bitwise -- clears the write permissions and keeps the others
 	await chmod(to, mode & 0o555);
+	return content;
 }

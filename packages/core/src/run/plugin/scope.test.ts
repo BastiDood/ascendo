@@ -198,8 +198,8 @@ describe(surfaceDigests, () => {
 		const probe = { ...PLUGIN, scope };
 		const hooks = { ...PLUGIN, name: 'hooks', scope: { ...scopeOf([]), executes: true } };
 		const digested = [
-			{ ...probe, digests: pluginDigests(probe) },
-			{ ...hooks, digests: pluginDigests(hooks) },
+			{ ...probe, digests: pluginDigests(probe, fullDigest(probe)) },
+			{ ...hooks, digests: pluginDigests(hooks, fullDigest(hooks)) },
 		];
 
 		const alone = surfaceDigests(digested.slice(0, 1))

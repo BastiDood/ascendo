@@ -1,6 +1,6 @@
 import { basename, join } from 'node:path';
 
-import type { Harness, PluginScope } from '#adapter/harness.ts';
+import type { Harness } from '#adapter/harness.ts';
 import { artifactsDirectory } from '#artifacts.ts';
 import { compareCodeUnits } from '#order.ts';
 
@@ -34,7 +34,13 @@ import {
 	type Attempts,
 	type Chain,
 } from './plan/index.ts';
-import { copyPlugins, loadPlugins, scopeCopy, type PluginCopy } from './plugin/index.ts';
+import {
+	copyPlugins,
+	loadPlugins,
+	scopeCopy,
+	type LoadedSource,
+	type Plugin,
+} from './plugin/index.ts';
 import { createReportId } from './report-id.ts';
 import {
 	buildReport,
@@ -106,10 +112,8 @@ interface SharedRun extends Pick<
 	| 'checkDigests'
 > {
 	readonly mode: Mode;
-	/** The copy of every plugin of the plugin source, by name. */
-	readonly plugins: ReadonlyMap<string, PluginCopy>;
-	/** The plugin scope of every plugin for every harness, by harness ID and then by plugin name. */
-	readonly scopes: ReadonlyMap<string, ReadonlyMap<string, PluginScope>>;
+	/** The copy of every plugin of the plugin source under the scope of each harness by plugin name and then by harness ID. */
+	readonly plugins: ReadonlyMap<string, ReadonlyMap<string, ObservedCopy>>;
 	readonly env: RunOptions['env'];
 	readonly signal: AbortSignal;
 	/** A failure in user code or in Ascendo stops every harness; a rate limit stops only its own. */
@@ -152,17 +156,14 @@ export async function runSuite({
 	});
 	await using temporary = await TemporaryDirectory.create('ascendo-');
 	const { path: directory } = temporary;
-	// No harness ID has a plus sign, so that no directory of a harness has one of these names. The
-	// scopes and the digests read the copy, so that an edit of the source during the invocation
-	// changes neither.
-	const plugins = await copyPlugins(loaded, join(directory, '+plugins'));
+	// No harness ID has a plus sign. No directory of a harness therefore has one of these names.
 	const {
 		config,
 		servers,
 		cases: discovered,
-		scopes,
 		modules,
-	} = await discoverWithImports(suite, plugins);
+		plugins,
+	} = await discoverCopies(suite, loaded, join(directory, '+plugins'));
 	const cases = selectCases(discovered, globs);
 	const starts = await copyStarts(modules, cases, join(directory, '+workspaces'));
 
@@ -182,8 +183,7 @@ export async function runSuite({
 		concurrency: config.concurrency,
 		maxRuns: maxRunsOf(mode, config.maxRuns),
 		scheduler: new Scheduler(config.concurrency),
-		plugins: new Map(plugins.map(plugin => [plugin.name, plugin])),
-		scopes,
+		plugins,
 		servers: new Map(
 			await Promise.all(
 				servers.map(async server => {
@@ -252,7 +252,6 @@ async function startHarness(
 		concurrency,
 		scheduler,
 		plugins: copies,
-		scopes,
 		servers,
 		database,
 		templates,
@@ -280,7 +279,7 @@ async function startHarness(
 	const sessions = harness.start(host);
 	const judges = judgeHarness === harness ? sessions : judgeHarness.start(host);
 
-	const plugins = scopedCopies(copies, scopes, harness.id);
+	const plugins = harnessCopies(copies, harness.id);
 	const homes = join(directory, harness.id);
 	// The memos of the generations and the recordings call back into the invocation that holds them.
 	const invocation: Invocation = {
@@ -320,20 +319,43 @@ async function startHarness(
 type StartedHarness = Awaited<ReturnType<typeof startHarness>>;
 
 /** Every copy with its plugin scope for the harness, which discovery checked for every harness of the suite. */
-function scopedCopies(copies: SharedRun['plugins'], scopes: SharedRun['scopes'], harness: string) {
-	const own = scopes.get(harness);
+function harnessCopies(copies: SharedRun['plugins'], harness: string) {
 	return new Map(
-		copies.entries().map(([name, copy]) => {
-			const scope = own?.get(name);
-			if (typeof scope !== 'undefined') {
-				const observed = { ...scopeCopy(copy, scope), trie: pathTrieOf(copy.files) };
-				return [name, observed satisfies ObservedCopy] as const;
-			}
+		copies.entries().map(([name, byHarness]) => {
+			const copy = byHarness.get(harness);
+			if (typeof copy !== 'undefined') return [name, copy] as const;
 			throw new TypeError(
 				`Discovery gave plugin ${name} no plugin scope for the harness ${harness}.`,
 			);
 		}),
 	);
+}
+
+/**
+ * Copies the plugins and discovers the suite on the copies. The scopes and the digests read the copy.
+ * An edit of the source during the invocation therefore changes neither. Only this call holds the
+ * bytes of the copies. Each copy is hashed once. The copies that it returns keep no bytes.
+ */
+async function discoverCopies(suite: string, loaded: LoadedSource<Plugin>, directory: string) {
+	const copies = await copyPlugins(loaded, directory);
+	const { scopes, ...discovered } = await discoverWithImports(suite, copies);
+	const plugins = new Map(
+		copies.map(copy => {
+			const trie = pathTrieOf(copy.files);
+			const own = scopes.entries().flatMap(([harness, byName]) => {
+				const scope = byName.get(copy.name);
+				return typeof scope === 'undefined' ? [] : [[harness, scope] as const];
+			});
+			const byHarness = scopeCopy(copy, own)
+				.entries()
+				.map(
+					([harness, scoped]) =>
+						[harness, { ...scoped, trie } satisfies ObservedCopy] as const,
+				);
+			return [copy.name, new Map(byHarness)] as const;
+		}),
+	);
+	return { ...discovered, plugins };
 }
 
 /** What a harness reports while its waves run. */

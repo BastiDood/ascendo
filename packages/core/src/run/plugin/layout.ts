@@ -1,7 +1,7 @@
 import { mkdir, symlink } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { ancestorsOf } from '#posix.ts';
+import { ancestorsOf, directoryOf } from '#posix.ts';
 import type { PluginRoot } from '#run/history/index.ts';
 import { settleAll } from '#run/settle.ts';
 
@@ -40,9 +40,17 @@ export async function layOutPlugin(
 	target: string,
 	place: (placement: Placement) => Promise<void>,
 ) {
+	const directories = directoriesOf({ files, packages });
+	// A recursive `mkdir` makes the parents too. Only a directory that is no parent needs one.
+	const parents = new Set(
+		directories
+			.values()
+			.filter(path => path !== '')
+			.map(path => directoryOf(path)),
+	);
 	await settleAll(
 		Array.from(
-			directoriesOf({ files, packages }),
+			directories.difference(parents),
 			async path => await mkdir(join(target, path), { recursive: true }),
 		),
 	);
