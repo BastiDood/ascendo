@@ -28,7 +28,7 @@ import {
 	SYSTEM_PROMPT,
 	type GradedRun,
 } from './grade/index.ts';
-import { locationsOf, type Spell } from './history/index.ts';
+import { scrubbedCalls, sessionLocations, type SessionSpelling } from './history/index.ts';
 import { nameOf, sessionPathsOf, type SessionPaths } from './homes.ts';
 import type { Invocation } from './invocation.ts';
 import {
@@ -267,7 +267,7 @@ async function runAttemptSession(
 			plugins: evalCase.plugins,
 		});
 		return await storeSession(
-			{ staging, spell: invocation.sandbox.sessions.spell, digests: invocation.digests },
+			{ staging, sessions: invocation.sandbox.sessions, digests: invocation.digests },
 			launched,
 		);
 	});
@@ -275,30 +275,31 @@ async function runAttemptSession(
 
 interface SessionTarget {
 	readonly staging: string;
-	readonly spell: Spell;
+	readonly sessions: SessionSpelling;
 	/** The current digest of each observation, which the stored observations carry. */
 	readonly digests: ReadonlyMap<string, string>;
 }
 
 async function storeSession(
-	{ staging, spell, digests }: SessionTarget,
+	{ staging, sessions, digests }: SessionTarget,
 	{ home, cwd, worlds, versions, plugins, agent: { outcome, session, changes, calls } }: Launched,
 ) {
 	const observed = observeSession(plugins, outcome.observed);
+	const locations = sessionLocations({ cwd, home }, plugins, sessions);
 	const stored = {
 		versions,
 		session,
 		triggers: triggersOf(outcome.invoked),
 		changes,
 		observed: digestObserved(observed, digests),
-		pessimized: observed.pessimized,
+		pessimized: scrubbedCalls(observed.pessimized, locations),
 	} satisfies StoredSession;
 	return await writeSession(staging, {
 		messages: outcome.messages,
 		workspace: cwd,
 		worlds,
 		stored,
-		locations: locationsOf({ cwd, home }, plugins, spell),
+		locations,
 		trace: {
 			skills: skillsOf(outcome.invoked),
 			// Graders read the calls as JSON, the same as in a later invocation that reuses them.

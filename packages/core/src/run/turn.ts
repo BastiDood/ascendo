@@ -4,12 +4,11 @@ import type { Condition } from './condition.ts';
 import { turnKey, type Turn } from './discover/index.ts';
 import { chooseGeneration, digestObserved, type Generation } from './generation.ts';
 import {
-	locationsOf,
 	openRecording,
 	replaceRecording,
-	scrub,
+	scrubbedCalls,
+	sessionLocations,
 	writeRecording,
-	type Locations,
 	type RecordedTurn,
 } from './history/index.ts';
 import type { SessionPaths } from './homes.ts';
@@ -23,7 +22,7 @@ import {
 	type Launched,
 	type Start,
 } from './launch.ts';
-import { observeSession, type Pessimization } from './observe/index.ts';
+import { observeSession } from './observe/index.ts';
 import type { TurnJob } from './plan/index.ts';
 import { statusOf } from './session.ts';
 
@@ -153,25 +152,11 @@ function recordedTurn(
 			observed: digestObserved(seen, digests),
 			pessimized: scrubbedCalls(
 				seen.pessimized,
-				locationsOf({ cwd, home }, plugins, sandbox.sessions.spell),
+				sessionLocations({ cwd, home }, plugins, sandbox.sessions),
 			),
 		},
 		recording,
 		workspace: cwd,
 		worlds,
 	} satisfies RecordedTurn;
-}
-
-/** The calls name the paths of the recording session. The store keeps placeholders in their place. */
-function scrubbedCalls(pessimized: readonly Pessimization[], locations: Locations) {
-	const scrubbed: Pessimization[] = [];
-	for (const pessimization of pessimized) {
-		const { call } = pessimization;
-		scrubbed.push(
-			typeof call === 'undefined'
-				? pessimization
-				: { ...pessimization, call: scrub(call, locations) },
-		);
-	}
-	return scrubbed;
 }

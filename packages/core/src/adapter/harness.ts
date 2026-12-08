@@ -2,7 +2,7 @@ import type { StandardJSONSchemaV1, StandardSchemaV1 } from '@standard-schema/sp
 import type { JsonObject } from 'type-fest';
 
 import type { Message, SkillRun } from '#contract/grade.ts';
-import type { Spell } from '#run/history/index.ts';
+import type { SessionSpelling } from '#run/history/index.ts';
 import type { LoadedPlugin } from '#run/plugin/index.ts';
 import type { HarnessDescription, Totals } from '#run/session.ts';
 import type { RateLimit } from '#run/stop.ts';
@@ -131,7 +131,7 @@ export interface JudgeOutcome {
 	readonly result: JudgeOutput | JudgeFailure;
 }
 
-export interface HarnessSessions {
+export interface HarnessSessions extends SessionSpelling {
 	readonly agent: (run: AgentRun) => Promise<AgentOutcome>;
 	readonly judge: (run: JudgeRun) => Promise<JudgeOutcome>;
 	/**
@@ -139,11 +139,6 @@ export interface HarnessSessions {
 	 * redacts everything that it stores of a session, and the harness redacts its raw log.
 	 */
 	readonly credential: string;
-	/**
-	 * The other spellings in which the harness writes a path, so that `scrub` finds the path in each
-	 * one. Every path gets the same kinds on every system, so that a recording restores anywhere.
-	 */
-	readonly spell: Spell;
 }
 
 /** Runs the sessions with its own settings, such as `claude({ model })` from `@ascendo/adapter-claude`, with the tool servers in this process. */

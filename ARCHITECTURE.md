@@ -356,7 +356,7 @@ The Codex harness takes the reads of a session from the logs that Codex writes i
 
 A unit or a plugin of `SessionReads` that the session did not load is a bug of the adapter, and `observeSession` throws.
 
-Core stores what each attempt and each recording observed with the digests of that time (see [Cache](#cache)). The call that made a plugin whole is stored with the attempt like its transcript: core redacts the credential in what the harness reports, and the store replaces the locations of the session by placeholders.
+Core stores what each attempt and each recording observed with the digests of that time (see [Cache](#cache)). The call that made a plugin whole is stored with the attempt like its transcript: core redacts the credential in what the harness reports, and the store replaces the locations of the session by placeholders. The store scrubs each call before it writes the call into JSON. A path that the call escapes itself, such as one in a string of a script, is then still found.
 
 **Roots.** Each plugin has the root of its copy, the marker `+plugins/` with the path of its entry, such as `tracker/`, and the roots of its scope. A marker is the text that every plugin of the place shares, such as `plugins/cache/ascendo/` or `${CLAUDE_PLUGIN_ROOT}`. A root matches every spelling that ends with it: an absolute path, `~/…`, `$HOME/…`, and a relative path such as `../../../+plugins/tracker/`.
 
@@ -1064,7 +1064,7 @@ A later invocation reuses either when its chain key matches and the observations
   - A stop during grading therefore keeps it. The next invocation only grades it again.
   - An attempt whose session ended with an error result is never reused. The next invocation runs it again, because its error can come from the harness, the API, or the network. The new session replaces the attempt, its grades included.
 - `full` after `lite` reuses the first wave and runs only its second wave. `lite` after `full` runs nothing that `full` ran.
-- `session.jsonl` of a recording, `transcript.jsonl`, `session.json`, and `trace.json` have the working directory, the home, and the plugin roots replaced by the placeholders of recordings. Files that the agent wrote into the workspace, rows in the databases, and the rationales in `grade.json` and `judgement.json` keep their paths.
+- `session.jsonl` of a recording, `transcript.jsonl`, `session.json`, and `trace.json` have the working directory, the home, the state directory, and the plugin roots replaced by the placeholders of recordings. A harness that keeps the state of a session outside its home names that directory with `stateDirectory`, such as `CODEX_HOME` of `codex()`. Files that the agent wrote into the workspace, rows in the databases, and the rationales in `grade.json` and `judgement.json` keep their paths.
 - Nothing that Ascendo stores of a session holds the credential of the harness. A session can still find it, so `{{ascendo:credential}}` replaces its exact value.
   - Core replaces it in what the harness reports, in the arguments of each tool call, in the files of the workspace, and in what a judge reports. This happens before the graders run.
   - The harness replaces it in the raw log.

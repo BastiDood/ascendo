@@ -18,7 +18,7 @@ import {
 	type WorldState,
 } from '#run/snapshot.ts';
 
-import type { Aliases, Location, Locations } from './scrub.ts';
+import { scrub, type Aliases, type Location, type Locations } from './scrub.ts';
 
 const Meta = z.strictObject({
 	/** The harness versions that recorded the turn and the turns that it continues. */
@@ -86,6 +86,27 @@ export async function replaceRecording(
 	return await recordingAt(directory, meta);
 }
 
+async function recordingAt(
+	directory: string,
+	{ versions, carried, observed, pessimized }: RecordingMeta,
+) {
+	const [workspace, digest] = await Promise.all([
+		hasWorkspace(directory),
+		digestPaths(directory, [SESSION, ...WORLD_STATE]),
+	]);
+
+	const recording: Writable<Recording> = {
+		directory,
+		digest,
+		versions,
+		carried,
+		observed,
+		pessimized,
+	};
+	if (workspace) recording.workspace = workspaceOf(directory);
+	return recording;
+}
+
 export async function writeRecording(staging: string, { meta, recording, ...state }: RecordedTurn) {
 	await Promise.all([
 		writeFile(join(staging, SESSION), recording),
@@ -118,6 +139,28 @@ interface LocationPaths {
 	readonly session?: string;
 }
 
+/** How a harness writes the directories of its sessions. */
+export interface SessionSpelling {
+	/**
+	 * The other spellings in which the harness writes a path, so that `scrub` finds the path in each
+	 * one. Every path gets the same kinds on every system, so that a recording restores anywhere.
+	 */
+	readonly spell: Spell;
+	/** Where the harness keeps the state of a session outside its home, such as `CODEX_HOME`. Absent when the home holds it. */
+	readonly stateDirectory?: (home: string) => string;
+}
+
+/** The locations of a session of a harness. They include its state directory when it has one. */
+export function sessionLocations(
+	{ cwd, home }: Pick<LocationPaths, 'cwd' | 'home'>,
+	plugins: readonly PluginRoot[],
+	{ spell, stateDirectory }: SessionSpelling,
+) {
+	const paths: Writable<LocationPaths> = { cwd, home };
+	if (typeof stateDirectory !== 'undefined') paths.state = stateDirectory(home);
+	return locationsOf(paths, plugins, spell);
+}
+
 /** The locations with the aliases that `spell` gives each one. */
 export function locationsOf(
 	{ cwd, home, state, session }: LocationPaths,
@@ -138,23 +181,20 @@ function locate(path: string, spell: Spell) {
 	return { path, aliases: spell(path) } satisfies Location;
 }
 
-async function recordingAt(
-	directory: string,
-	{ versions, carried, observed, pessimized }: RecordingMeta,
-) {
-	const [workspace, digest] = await Promise.all([
-		hasWorkspace(directory),
-		digestPaths(directory, [SESSION, ...WORLD_STATE]),
-	]);
-
-	const recording: Writable<Recording> = {
-		directory,
-		digest,
-		versions,
-		carried,
-		observed,
-		pessimized,
-	};
-	if (workspace) recording.workspace = workspaceOf(directory);
-	return recording;
+/**
+ * The pessimizations with each call scrubbed of the locations. A call can hold a path that it escapes
+ * itself, such as one in a string of a script. The scrub of the call text finds that path. The scrub
+ * of the stored JSON misses it, since the JSON escapes it again.
+ */
+export function scrubbedCalls(pessimized: readonly Pessimization[], locations: Locations) {
+	const scrubbed: Pessimization[] = [];
+	for (const pessimization of pessimized) {
+		const { call } = pessimization;
+		scrubbed.push(
+			typeof call === 'undefined'
+				? pessimization
+				: { ...pessimization, call: scrub(call, locations) },
+		);
+	}
+	return scrubbed;
 }
