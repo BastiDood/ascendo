@@ -39,7 +39,7 @@ const signedPercent = new Intl.NumberFormat('en-US', { ...RATE, signDisplay: 'ex
 const LOWEST = 0.01;
 const HIGHEST = 0.99;
 
-// A report starts in UTC, so its date does not depend on the time zone of the reader.
+// A report starts in UTC so that its date does not depend on the time zone of the reader.
 const date = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' });
 
 const count = new Intl.NumberFormat('en-US');
@@ -65,7 +65,7 @@ function progressVerdict(run: RunRecord, paint: Paint) {
 	}
 }
 
-/** What the run reuses and whether it is stale, after its verdict. */
+/** What the run reuses and whether it is stale. The text follows the verdict of the run. */
 function withOrigin(
 	{ reused, stale, graders }: Pick<FinishedRun, 'reused' | 'stale' | 'graders'>,
 	verdict: string,
@@ -134,7 +134,7 @@ export function reportLines(report: Report, paint: Paint) {
 	return lines;
 }
 
-/** `judgeRoles` gives a verdict for each role that has a case, from the targets to the canaries. */
+/** `judgeRoles` gives a verdict for each role that has a case. The verdicts go from the targets to the canaries. */
 function roleSections(report: Report, paint: Paint) {
 	const { cases, verdicts, confidence } = report;
 	return verdicts.map(verdict => {
@@ -144,9 +144,9 @@ function roleSections(report: Report, paint: Paint) {
 }
 
 /**
- * How many runs the waves gave the role and why they stopped, then the effect that its interval
- * detects, at the power and against the target of the waves. A role whose harness stopped before
- * its decision has no runs, and a role without an interval detects nothing yet.
+ * How many runs the waves gave the role and why they stopped. Then the effect that its interval
+ * detects at the power and against the target of the waves. A role whose harness stopped before
+ * its decision has no runs. A role without an interval detects nothing yet.
  */
 function wavesText(
 	{ mode, sizing: { target }, power }: Pick<Report, 'mode' | 'sizing' | 'power'>,
@@ -242,9 +242,9 @@ function noteOf({ flags, triggers, plugin }: CaseSummary) {
 }
 
 /**
- * The runs that failed or missed an expected trigger, with their failing graders. The baseline condition
- * of a target is meant to fail, so only the baseline runs of a canary count. Runs with the same outcome
- * share an entry, such as `#1-3`.
+ * The runs that failed or missed an expected trigger together with their failing graders. The
+ * baseline condition of a target is meant to fail. Only the baseline runs of a canary count. Runs
+ * with the same outcome share an entry, such as `#1-3`.
  */
 function checkLines({ cases, runs }: Report, paint: Paint) {
 	const entries = cases.flatMap(({ id, role, triggers }) => {
@@ -278,19 +278,7 @@ function checkLines({ cases, runs }: Report, paint: Paint) {
 				.toArray();
 		});
 	});
-	if (entries.length === 0) return [];
-
-	const labelWidth = max(entries, ({ label }) => label.length) ?? 0;
-	const scoreWidth = max(entries, ({ score: { text } }) => text.length) ?? 0;
-	const indent = ' '.repeat(INDENT.length + labelWidth + GAP.length + scoreWidth + GAP.length);
-
-	const lines = [paint('bold', 'Runs to Check')];
-	for (const { label, score, details } of entries) {
-		const [first = '', ...rest] = details;
-		const head = `${INDENT}${label.padEnd(labelWidth)}${GAP}${padCell(score, scoreWidth, true, paint)}`;
-		lines.push(`${head}${GAP}${first}`.trimEnd(), ...rest.map(detail => `${indent}${detail}`));
-	}
-	return lines;
+	return entryLines('Runs to Check', entries, paint);
 }
 
 function isClean(run: RunRecord, expected: readonly string[]) {
@@ -339,7 +327,7 @@ function detailLines(run: RunRecord, expected: readonly string[]) {
 	}
 }
 
-/** A judge has one line per vote, so its later lines indent under the first. */
+/** A judge has one line per vote. Its later lines indent under the first. */
 function failingGraderLines(graders: FinishedRun['graders']) {
 	return graders
 		.filter(({ score }) => score < 1)
@@ -375,14 +363,13 @@ function generationLines({ cases }: Report, paint: Paint) {
 		header: ['Case', 'Baseline', 'Plugin', 'Changed'],
 		numeric: [false, false, false, false],
 		rows: cases.map(({ id, generations: { baseline, plugin } }) => {
-			const changed = [baseline, plugin].flatMap(generation =>
-				generation?.reuse.type === 'changed' ? generation.reuse.units : [],
-			);
+			// The baseline condition loads no plugin. No unit of it can change.
+			const changed = plugin?.reuse.type === 'changed' ? plugin.reuse.units : [];
 			return [
 				{ text: id },
 				reuseCell(baseline?.reuse),
 				reuseCell(plugin?.reuse),
-				{ text: [...new Set(changed)].join(', ') },
+				{ text: changed.join(', ') },
 			];
 		}),
 	});
@@ -410,40 +397,45 @@ function reuseCell(reuse: Reuse | undefined) {
 
 /**
  * Each run that observed a plugin whole. A warning line for each pessimization follows the run. The recorded
- * turn of a warning follows it. The call of a warning follows on its own lines. A call can be long.
+ * turn of a warning follows it. The call of a warning follows on its own lines. A call can be long. The
+ * runs of a case and a condition with the same warnings share an entry, such as `#1-3`.
  */
 function pessimizedLines({ runs }: Report, paint: Paint) {
-	const entries = runs.flatMap(run =>
-		run.status === 'interrupted' || run.pessimized.length === 0
-			? []
-			: [{ label: `${run.case} ${run.condition} #${run.attempt}`, run }],
-	);
-	if (entries.length === 0) return [];
+	const groups = new Map<string, { run: FinishedRun; details: string[]; attempts: number[] }>();
+	for (const run of runs) {
+		if (run.status === 'interrupted' || run.pessimized.length === 0) continue;
 
-	const width = max(entries, ({ label }) => label.length) ?? 0;
-	const indent = ' '.repeat(INDENT.length + width + GAP.length);
-	const lines = [paint('bold', 'Pessimized Runs')];
-	for (const { label, run } of entries) {
-		const details: string[] = [];
-		for (const pessimization of run.pessimized) {
-			details.push(paint('yellow', pessimizationText(pessimization)));
-			const { turn, call } = pessimization;
-			if (typeof turn !== 'undefined') details.push(paint('dim', `recorded turn: ${turn}`));
-			if (typeof call === 'undefined') continue;
-			for (const line of `call: ${call.trimEnd()}`.split('\n')) {
-				details.push(paint('dim', line.trimEnd()));
-			}
+		const details = warningLines(run.pessimized, paint);
+		groups
+			.getOrInsertComputed([run.case, run.condition, ...details].join('\n'), () => ({
+				run,
+				details,
+				attempts: [],
+			}))
+			.attempts.push(run.attempt);
+	}
+	const entries = Array.from(groups.values(), ({ run, details, attempts }) => ({
+		label: `${run.case} ${run.condition} ${formatAttempts(attempts)}`,
+		details,
+	}));
+	return entryLines('Pessimized Runs', entries, paint);
+}
+
+function warningLines(pessimized: FinishedRun['pessimized'], paint: Paint) {
+	const lines: string[] = [];
+	for (const pessimization of pessimized) {
+		lines.push(paint('yellow', pessimizationText(pessimization)));
+		const { turn, call } = pessimization;
+		if (typeof turn !== 'undefined') lines.push(paint('dim', `recorded turn: ${turn}`));
+		if (typeof call === 'undefined') continue;
+		for (const line of `call: ${call.trimEnd()}`.split('\n')) {
+			lines.push(paint('dim', line.trimEnd()));
 		}
-		const [first = '', ...rest] = details;
-		lines.push(
-			`${INDENT}${label.padEnd(width)}${GAP}${first}`,
-			...rest.map(detail => `${indent}${detail}`),
-		);
 	}
 	return lines;
 }
 
-/** Consecutive attempts collapse into a range, so that `#1-3` stands for three runs with one outcome. */
+/** Consecutive attempts collapse into a range: `#1-3` stands for three runs with one outcome. */
 export function formatAttempts(attempts: readonly number[]) {
 	const ranges: [number, number][] = [];
 	for (const attempt of attempts) {
@@ -454,6 +446,28 @@ export function formatAttempts(attempts: readonly number[]) {
 	return ranges
 		.map(([first, last]) => (first === last ? `#${first}` : `#${first}-${last}`))
 		.join(', ');
+}
+
+/** A titled section with one row for each entry. Its first detail follows the label. The other details indent under it. */
+function entryLines(title: string, entries: readonly Entry[], paint: Paint) {
+	if (entries.length === 0) return [];
+
+	const labelWidth = max(entries, ({ label }) => label.length) ?? 0;
+	const scoreWidth = max(entries, ({ score }) => score?.text.length ?? 0) ?? 0;
+	const column = scoreWidth === 0 ? 0 : scoreWidth + GAP.length;
+	const indent = ' '.repeat(INDENT.length + labelWidth + GAP.length + column);
+
+	const lines = [paint('bold', title)];
+	for (const { label, score, details } of entries) {
+		const [first = '', ...rest] = details;
+		const cell =
+			typeof score === 'undefined' ? '' : `${padCell(score, scoreWidth, true, paint)}${GAP}`;
+		lines.push(
+			`${INDENT}${label.padEnd(labelWidth)}${GAP}${cell}${first}`.trimEnd(),
+			...rest.map(detail => `${indent}${detail}`),
+		);
+	}
+	return lines;
 }
 
 /**
@@ -511,6 +525,14 @@ interface Listing {
 	readonly items: readonly string[];
 }
 
+/** A run or a group of runs with one outcome. It carries the lines that explain the outcome. */
+interface Entry {
+	readonly label: string;
+	/** Absent for a section without a score column. */
+	readonly score?: Cell;
+	readonly details: readonly string[];
+}
+
 /** Each listing with an item, its items one per line under the first, and every label padded to the longest. */
 function listLines(listings: readonly Listing[]) {
 	const present = listings.filter(({ items }) => items.length > 0);
@@ -561,10 +583,10 @@ function pinRow(
 type KindTotals = Report['cost']['agent'];
 
 /**
- * The tokens of each kind of session that spent any, in one table for each harness that ran it. The
- * judge votes can run on another harness than the agents and the recordings, and the tokens of two
+ * The tokens of each kind of session that spent any. Each harness that ran a kind gets one table. The
+ * judge votes can run on another harness than the agents and the recordings. The tokens of two
  * harnesses do not add up. Each harness therefore has its own total, when it has more than one row.
- * An unknown cost stays blank. The cost keeps four decimals, because tokens are billed per million.
+ * An unknown cost stays blank. The cost keeps four decimals because tokens are billed per million.
  */
 function usageLines({ cost: { agent, judge, recording }, settings }: Report, paint: Paint) {
 	const kinds = [
@@ -621,7 +643,7 @@ function hasSpent({ costUsd, ...tokens }: KindTotals) {
 	return (costUsd ?? 0) > 0 || Object.values(tokens).some(value => value > 0);
 }
 
-/** A kind without a cost leaves the total cost unknown, so that the total never understates it. */
+/** A kind without a cost leaves the total cost unknown so that the total never understates it. */
 function totalOf(kinds: readonly KindTotals[]) {
 	const tokens = {
 		inputTokens: fsum(kinds, ({ inputTokens }) => inputTokens),
@@ -644,7 +666,7 @@ function titleLine(title: string, verdict: RoleVerdict | undefined, paint: Paint
 		: `${bold}${paint('dim', ['', ...thresholdsOf(verdict)].join(' · '))}`;
 }
 
-/** The low must stay above the floor, and above the gain it improves; a non-inferiority test cannot improve. */
+/** The low must stay above the floor and above the gain it improves; a non-inferiority test cannot improve. */
 function thresholdsOf({ test, margin }: RoleVerdict) {
 	const floor = `Floor ${formatDelta(-margin)}`;
 	switch (test) {
@@ -685,7 +707,7 @@ function verdictFormat(verdict: Verdict) {
 	}
 }
 
-/** The reference side of a comparison recedes, so that the subject and the change stand out. */
+/** The reference side of a comparison recedes so that the subject and the change stand out. */
 function reference(rate: number | undefined) {
 	return { text: rateText(rate), format: 'dim' } satisfies Cell;
 }
@@ -707,12 +729,12 @@ function deltaText(delta: number | undefined) {
 	return typeof delta === 'undefined' ? '' : formatDelta(delta);
 }
 
-/** Only 0 prints as 0% and only 1 prints as 100%, so that no rate looks absent or perfect when it is not. */
+/** Only 0 prints as 0% and only 1 prints as 100% so that no rate looks absent or perfect when it is not. */
 export function formatRate(rate: number) {
 	return percent.format(clampEnds(rate));
 }
 
-/** The difference of two rates, with the same ends as `formatRate` and a sign. */
+/** The difference of two rates. It has the same ends as `formatRate` and a sign. */
 export function formatDelta(delta: number) {
 	return signedPercent.format(Math.sign(delta) * clampEnds(Math.abs(delta)));
 }
@@ -739,12 +761,12 @@ interface Cell {
 
 interface Table {
 	readonly header: readonly string[];
-	/** Number columns align right, so that their digits line up. */
+	/** Number columns align right so that their digits line up. */
 	readonly numeric: readonly boolean[];
 	readonly rows: readonly (readonly Cell[])[];
 }
 
-/** A column whose every row is empty adds nothing, so it goes, header and all. */
+/** A column whose every row is empty adds nothing. It goes, header and all. */
 function withoutEmptyColumns({ header, numeric, rows }: Table) {
 	const kept = header.flatMap((_, column) =>
 		rows.some(row => (row[column]?.text ?? '') !== '') ? [column] : [],
@@ -757,7 +779,7 @@ function withoutEmptyColumns({ header, numeric, rows }: Table) {
 }
 
 /**
- * The lines of each table, with the first `leading` columns as wide as the widest of all tables, so
+ * The lines of each table. The first `leading` columns are as wide as the widest of all tables so
  * that those columns line up across them. The widths count the text before it is painted.
  */
 function renderAligned(tables: readonly Table[], leading: number, paint: Paint) {
@@ -786,7 +808,7 @@ function widthsOf({ header, rows }: Table) {
 	);
 }
 
-/** The padding stays outside the style, so that `trimEnd` removes it from the end of a line. */
+/** The padding stays outside the style so that `trimEnd` removes it from the end of a line. */
 function padCell({ text, format }: Cell, width: number, numeric: boolean, paint: Paint) {
 	const padding = ' '.repeat(Math.max(0, width - text.length));
 	const styled = typeof format === 'undefined' ? text : paint(format, text);
