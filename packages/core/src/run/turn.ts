@@ -6,8 +6,8 @@ import { chooseGeneration, digestObserved, type Generation } from './generation.
 import {
 	openRecording,
 	replaceRecording,
+	locationsOf,
 	scrubbedCalls,
-	sessionLocations,
 	writeRecording,
 	type RecordedTurn,
 } from './history/index.ts';
@@ -122,6 +122,7 @@ function recordedTurn(
 	{
 		home,
 		cwd,
+		state,
 		worlds,
 		versions,
 		plugins,
@@ -152,7 +153,7 @@ function recordedTurn(
 			observed: digestObserved(seen, digests),
 			pessimized: scrubbedCalls(
 				seen.pessimized,
-				sessionLocations({ cwd, home }, plugins, sandbox.sessions),
+				locationsOf({ cwd, home, state }, plugins, sandbox.sessions.spell),
 			),
 		},
 		recording,

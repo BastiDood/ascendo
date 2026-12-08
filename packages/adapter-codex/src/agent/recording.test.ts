@@ -1,10 +1,8 @@
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import { restore, scrub } from '@ascendo/core/adapter';
 import { describe, expect, test } from 'vitest';
-
-import { codexHomeOf } from '#session/index.ts';
 
 import { locationsIn } from './recording.ts';
 
@@ -83,7 +81,7 @@ function lineOf({ codexHome, cwd, session }: Machine) {
 function machine({ home, session }: Pick<Machine, 'home' | 'session'>) {
 	return {
 		home,
-		codexHome: codexHomeOf(home),
+		codexHome: join(dirname(home), '+state', basename(home)),
 		cwd: join(home, 'workspace'),
 		session,
 	} satisfies Machine;

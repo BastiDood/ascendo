@@ -28,7 +28,7 @@ import {
 	SYSTEM_PROMPT,
 	type GradedRun,
 } from './grade/index.ts';
-import { scrubbedCalls, sessionLocations, type SessionSpelling } from './history/index.ts';
+import { locationsOf, scrubbedCalls, type Spell } from './history/index.ts';
 import { nameOf, sessionPathsOf, type SessionPaths } from './homes.ts';
 import type { Invocation } from './invocation.ts';
 import {
@@ -267,7 +267,7 @@ async function runAttemptSession(
 			plugins: evalCase.plugins,
 		});
 		return await storeSession(
-			{ staging, sessions: invocation.sandbox.sessions, digests: invocation.digests },
+			{ staging, spell: invocation.sandbox.sessions.spell, digests: invocation.digests },
 			launched,
 		);
 	});
@@ -275,17 +275,25 @@ async function runAttemptSession(
 
 interface SessionTarget {
 	readonly staging: string;
-	readonly sessions: SessionSpelling;
+	readonly spell: Spell;
 	/** The current digest of each observation, which the stored observations carry. */
 	readonly digests: ReadonlyMap<string, string>;
 }
 
 async function storeSession(
-	{ staging, sessions, digests }: SessionTarget,
-	{ home, cwd, worlds, versions, plugins, agent: { outcome, session, changes, calls } }: Launched,
+	{ staging, spell, digests }: SessionTarget,
+	{
+		home,
+		cwd,
+		state,
+		worlds,
+		versions,
+		plugins,
+		agent: { outcome, session, changes, calls },
+	}: Launched,
 ) {
 	const observed = observeSession(plugins, outcome.observed);
-	const locations = sessionLocations({ cwd, home }, plugins, sessions);
+	const locations = locationsOf({ cwd, home, state }, plugins, spell);
 	const stored = {
 		versions,
 		session,

@@ -75,10 +75,10 @@ describe(scrub, () => {
 		const outside = {
 			cwd: { path: '/tmp/agents/0fb5/workspace', aliases: {} },
 			home: { path: '/tmp/agents/0fb5', aliases: {} },
-			state: { path: '/tmp/agents/+codex/0fb5/.codex', aliases: { url: 'file:///tmp/s' } },
+			state: { path: '/tmp/agents/+state/0fb5', aliases: { url: 'file:///tmp/s' } },
 			plugins: {},
 		};
-		const line = '"/tmp/agents/+codex/0fb5/.codex/plugins/a" "file:///tmp/s/sessions"';
+		const line = '"/tmp/agents/+state/0fb5/plugins/a" "file:///tmp/s/sessions"';
 		const scrubbed = scrub(line, outside);
 
 		expect(scrubbed).toBe('"{{ascendo:state}}/plugins/a" "{{ascendo:state:url}}/sessions"');

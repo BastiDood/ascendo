@@ -139,28 +139,6 @@ interface LocationPaths {
 	readonly session?: string;
 }
 
-/** How a harness writes the directories of its sessions. */
-export interface SessionSpelling {
-	/**
-	 * The other spellings in which the harness writes a path, so that `scrub` finds the path in each
-	 * one. Every path gets the same kinds on every system, so that a recording restores anywhere.
-	 */
-	readonly spell: Spell;
-	/** Where the harness keeps the state of a session outside its home, such as `CODEX_HOME`. Absent when the home holds it. */
-	readonly stateDirectory?: (home: string) => string;
-}
-
-/** The locations of a session of a harness. They include its state directory when it has one. */
-export function sessionLocations(
-	{ cwd, home }: Pick<LocationPaths, 'cwd' | 'home'>,
-	plugins: readonly PluginRoot[],
-	{ spell, stateDirectory }: SessionSpelling,
-) {
-	const paths: Writable<LocationPaths> = { cwd, home };
-	if (typeof stateDirectory !== 'undefined') paths.state = stateDirectory(home);
-	return locationsOf(paths, plugins, spell);
-}
-
 /** The locations with the aliases that `spell` gives each one. */
 export function locationsOf(
 	{ cwd, home, state, session }: LocationPaths,

@@ -7,11 +7,10 @@ import { z } from 'zod';
 import { AscendoError } from '#errors.ts';
 import type { Sandbox } from '#run/agent/index.ts';
 import type { Judge } from '#run/discover/index.ts';
-import type { SessionPaths } from '#run/homes.ts';
+import { emptySessionDirectories, type SessionPaths } from '#run/homes.ts';
 import { redactValue } from '#run/redact.ts';
 import { describeSession, type SessionDescription } from '#run/session.ts';
 import { settleAll } from '#run/settle.ts';
-import { TemporaryDirectory } from '#run/temporary.ts';
 
 export const Verdict = z.strictObject({
 	verdict: z.enum(['PASS', 'FAIL']),
@@ -68,8 +67,8 @@ export interface Evidence {
 export class SharedEvidence implements AsyncDisposable {
 	readonly #evidence: Evidence;
 	readonly #target: SessionPaths;
-	#pending: Promise<TemporaryDirectory> | undefined;
-	#directory: TemporaryDirectory | undefined;
+	#pending: Promise<AsyncDisposableStack> | undefined;
+	#directory: AsyncDisposableStack | undefined;
 
 	/** `target` is a home below the directory of the invocation, so that no copy lands elsewhere. */
 	constructor(evidence: Evidence, target: SessionPaths) {
@@ -90,9 +89,9 @@ export class SharedEvidence implements AsyncDisposable {
 	}
 
 	async #copy() {
-		const { home, cwd } = this.#target;
+		const { cwd } = this.#target;
 		await using guard = new AsyncDisposableStack();
-		const directory = guard.use(await TemporaryDirectory.at(home));
+		const directory = guard.use(await emptySessionDirectories(this.#target));
 		await mkdir(cwd);
 
 		const { transcript, workspace } = this.#evidence;

@@ -1,12 +1,19 @@
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
+
+import { TemporaryDirectory } from './temporary.ts';
 
 /** Enough of a session key to keep the directories of one invocation apart. */
 const NAME_LENGTH = 16;
 
-/** The directories of one session: its `HOME`, and its working directory below it. */
+/** The directories of one session: its `HOME`, its working directory below it, and its state directory beside it. */
 export interface SessionPaths {
 	readonly home: string;
 	readonly cwd: string;
+	/**
+	 * Outside `home`, so that a search of the home by the agent never reaches it. A harness that keeps
+	 * the state of a session outside its home keeps it here, such as `CODEX_HOME` of `codex()`.
+	 */
+	readonly state: string;
 }
 
 /**
@@ -43,9 +50,24 @@ export class Homes {
 	}
 }
 
-/** The home and the working directory `cwd` below it. */
+/**
+ * The home, the working directory `cwd` below it, and the state directory `+state/<name of the home>/`
+ * beside it. No two homes of a directory share a name, so no two share a state directory.
+ */
 export function sessionPathsOf(home: string, cwd: string) {
-	return { home, cwd: join(home, cwd) } satisfies SessionPaths;
+	return {
+		home,
+		cwd: join(home, cwd),
+		state: join(dirname(home), '+state', basename(home)),
+	} satisfies SessionPaths;
+}
+
+/** An empty home and an empty state directory, which replace what an earlier session left. Disposal removes both. */
+export async function emptySessionDirectories({ home, state }: SessionPaths) {
+	await using guard = new AsyncDisposableStack();
+	guard.use(await TemporaryDirectory.at(home));
+	guard.use(await TemporaryDirectory.at(state));
+	return guard.move();
 }
 
 /** The name of the directory of a session key, short enough for every path limit. */

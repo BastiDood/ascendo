@@ -4,16 +4,16 @@ import { relative } from 'node:path';
 
 import { toPosix } from '#posix.ts';
 import { listFiles } from '#run/files.ts';
-import type { SessionPaths } from '#run/homes.ts';
-import { TemporaryDirectory } from '#run/temporary.ts';
+import { emptySessionDirectories, type SessionPaths } from '#run/homes.ts';
 
 /**
- * An empty home whose working directory holds a copy of `source`, so that no state of an earlier
- * run reaches the session and `+workspace/` stays the same for every run.
+ * An empty home whose working directory holds a copy of `source`, and an empty state directory. No
+ * state of an earlier run then reaches the session, and `+workspace/` stays the same for every run.
  */
-export async function prepareHome({ home, cwd }: SessionPaths, source: string | undefined) {
+export async function prepareHome(paths: SessionPaths, source: string | undefined) {
+	const { cwd } = paths;
 	await using guard = new AsyncDisposableStack();
-	const directory = guard.use(await TemporaryDirectory.at(home));
+	const directory = guard.use(await emptySessionDirectories(paths));
 	await mkdir(cwd);
 	if (typeof source !== 'undefined') await cp(source, cwd, { recursive: true });
 

@@ -5,7 +5,7 @@ import { InstallManifests } from './agent/plugins/index.ts';
 import { credentialsFrom } from './credentials.ts';
 import { runJudge } from './judge.ts';
 import { scope } from './plugin/scope.ts';
-import { codexHomeOf, hostVariables, UserSkills } from './session/index.ts';
+import { hostVariables, UserSkills } from './session/index.ts';
 import { Overrides, Settings, type CodexSettings } from './settings.ts';
 import { spell } from './spellings.ts';
 
@@ -48,7 +48,6 @@ export function codex({ id = 'codex', judge, ...given }: CodexOptions) {
 				judge: async run => await runJudge(sandbox, run),
 				credential: key,
 				spell,
-				stateDirectory: codexHomeOf,
 			};
 		},
 	} satisfies Harness;

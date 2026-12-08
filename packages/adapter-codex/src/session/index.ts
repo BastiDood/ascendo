@@ -1,7 +1,7 @@
 import { mkdir, open, readdir } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 
-import { ifExists, redact, type Totals } from '@ascendo/core/adapter';
+import { ifExists, redact, type AgentRun, type Totals } from '@ascendo/core/adapter';
 import {
 	Codex,
 	type CodexOptions,
@@ -84,17 +84,20 @@ async function skillFilesBelow(profile: string | undefined) {
 
 /**
  * A Codex process for one session, because the config of a Codex instance applies to all its
- * threads. Codex refuses a `CODEX_HOME` that does not exist.
+ * threads. `CODEX_HOME` is the state directory of the session, which core creates.
  */
-export async function codexFor({ key, host, userSkills }: Sandbox, home: string, config: Config) {
-	const codexHome = codexHomeOf(home);
-	const [hidden] = await Promise.all([userSkills.list(), mkdir(codexHome, { recursive: true })]);
+export async function codexFor(
+	{ key, host, userSkills }: Sandbox,
+	{ home, state }: Pick<AgentRun, 'home' | 'state'>,
+	config: Config,
+) {
+	const hidden = await userSkills.list();
 
 	return new Codex({
 		env: {
 			...host,
 			CODEX_API_KEY: key,
-			CODEX_HOME: codexHome,
+			CODEX_HOME: state,
 			HOME: home,
 			USERPROFILE: home,
 		},
@@ -123,15 +126,6 @@ function isolation(hidden: readonly string[]) {
 	};
 	if (process.platform === 'win32') config.windows = { sandbox: 'mxc' };
 	return config;
-}
-
-/**
- * `CODEX_HOME` of a session: `+codex/<name of the home>/.codex/` beside its home. A command of the
- * agent that searches its home then does not reach the plugins below `CODEX_HOME`. No two homes of a
- * directory share a name, so no two share a `CODEX_HOME`.
- */
-export function codexHomeOf(home: string) {
-	return join(dirname(home), '+codex', basename(home), '.codex');
 }
 
 /** No approvals, no network, and no web search, so that a session depends only on its case. */

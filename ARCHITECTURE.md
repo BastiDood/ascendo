@@ -338,7 +338,7 @@ The Claude harness reads the messages of every thread, subagents included. Each 
 2. A name that only the `init` message of the session lists, outside the namespace of every loaded plugin, belongs to Claude Code or to one of its built-in plugins. It observes nothing. Inside the namespace of a loaded plugin, a name that its scope does not list can still load one of its units, such as a name that two of its units share.
 3. Any other name observes every loaded plugin whole. Claude Code resolves a name that it does not find by its suffix, across plugins.
 
-The Codex harness takes the reads of a session from the logs that Codex writes in its state directory, one for each thread. The stream of the SDK carries only the main thread. The adapter therefore reads every log after the turn and before it removes that directory:
+The Codex harness takes the reads of a session from the logs that Codex writes in its state directory, one for each thread. The stream of the SDK carries only the main thread. The adapter therefore reads every log after the turn, before core removes that directory:
 
 - Each tool call of every thread is a call with its full input. The threads of subagents count too. Each tool output is an output. Codex cannot tell a listing from any other output. Every output therefore counts.
 - In code mode, Codex runs each shell command inside a script. The script, each command that it ran with its working directory, and the full output of that command all count. A command that hides its output from the script therefore still counts.
@@ -516,7 +516,7 @@ A turn is recorded once for each generation of its chain and resumed by every ca
 - `session.jsonl`: the session of the harness, such as the session file of Claude Code or the rollout of Codex.
   - The harness replaces the working directory, the home directory, the root of each loaded plugin, and the session ID by placeholders.
   - The config directory of `claude()` sits in the home. The placeholder of the home therefore covers it.
-  - `CODEX_HOME` of `codex()` sits outside the home. It gets a placeholder of its own, which also covers the plugins that Codex installs below it.
+  - The state directory of the session sits outside the home. It gets a placeholder of its own. `CODEX_HOME` of `codex()` is that directory, so the placeholder also covers the plugins that Codex installs below it.
   - The placeholders make the recording portable. The harness restores them for each session that continues the turn.
   - The harness replaces each path in every spelling that it writes the path in. Each spelling gets a placeholder of its own. The harness restores each spelling as it was.
   - Core reads the forward-slash form of a path as the path itself. That form therefore comes back in the native form. Windows reads both.
@@ -968,12 +968,13 @@ The harness owns the isolation of its sessions. `claude()` isolates them as foll
   - `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` starts every session in the mode `default`, whatever `permissionMode` says. `claude()` therefore calls `setPermissionMode` before it sends the prompt.
   - Auto mode refuses an action that its safety check could not judge, and the session ends with an error. Its run is thus `errored`, so an outage of the check never lowers a score. The errors name each such action with the reason: `no_verdict` when the check gave no verdict, or `no_check_in_session` when the check did not run in the session.
 - Each session key has one home for the invocation. The home is at `<harness>/agents/<first 16 characters of the key>/` in the directory of the invocation. Its working directory is `workspace/` in the home.
+  - Each session also has a state directory, `+state/<name of the home>/` beside its home. A shell command that searches `~` therefore does not reach it. Core empties it with the home before each run and removes both after the run. A harness that keeps state outside the home keeps it there, such as `CODEX_HOME` of `codex()`. `claude()` leaves it empty.
   - The working directory is announced in every conversation. The runs of one case and condition therefore send the same prefix and can share the prompt cache.
   - The runs take turns in the home. Core empties the home before each run and copies the start workspace into `workspace/`. The paths stay the same on every run.
   - The config directory and the home are not part of the cached prefix.
   - Each run has its own databases. Tool modules and graders are shared. They therefore keep no module-level state.
-- The votes of the judges of one attempt share one home. The home is at `<harness>/judges/<first 16 characters of the key>-<attempt>/`. Their working directory is `run/` in the home (see [Graders](#graders)).
-  - Core removes the home when the judging of the attempt ends.
+- The votes of the judges of one attempt share one home and one state directory. The home is at `<harness>/judges/<first 16 characters of the key>-<attempt>/`. Their working directory is `run/` in the home (see [Graders](#graders)).
+  - Core removes the home and the state directory when the judging of the attempt ends.
 - `excludeDynamicSections` of `claude()` stays off. It would make the system prompt the same across paths.
   - But it moves the context of the session into the first user message. The agent would then see its context in another place than in Claude Code.
   - The stable working directory gives the cache hits without it.
@@ -984,10 +985,10 @@ The harness owns the isolation of its sessions. `claude()` isolates them as foll
 - A Codex process serves one session. The config of a Codex process applies to all its threads.
 - The environment of a session is:
   - `CODEX_API_KEY`.
-  - `CODEX_HOME` set to `+codex/<name of the home>/.codex/` beside the home of the session.
-    - A shell command that searches `~` therefore does not reach the installed plugins. The directory keeps the name `.codex`, as on the machine of a user.
+  - `CODEX_HOME` set to the state directory of the session, beside its home.
+    - A shell command that searches `~` therefore does not reach the installed plugins.
     - Codex reads its plugins and writes its rollouts there. Its config needs no file, because `codex()` passes the config as overrides.
-    - An agent session empties the directory at its start and removes it at its end. The votes of the judges of one attempt share one, which the directory of the invocation takes with it.
+    - Core empties the directory before the session and removes it after the run. The votes of the judges of one attempt share one.
   - `HOME` and `USERPROFILE` set to the home of the session.
   - `PATH` of the host. The shell commands of the agent find their programs through it.
   - `SystemDrive` and `LOCALAPPDATA` of the host on Windows. The native sandbox of Windows requires them.
@@ -1064,7 +1065,7 @@ A later invocation reuses either when its chain key matches and the observations
   - A stop during grading therefore keeps it. The next invocation only grades it again.
   - An attempt whose session ended with an error result is never reused. The next invocation runs it again, because its error can come from the harness, the API, or the network. The new session replaces the attempt, its grades included.
 - `full` after `lite` reuses the first wave and runs only its second wave. `lite` after `full` runs nothing that `full` ran.
-- `session.jsonl` of a recording, `transcript.jsonl`, `session.json`, and `trace.json` have the working directory, the home, the state directory, and the plugin roots replaced by the placeholders of recordings. A harness that keeps the state of a session outside its home names that directory with `stateDirectory`, such as `CODEX_HOME` of `codex()`. Files that the agent wrote into the workspace, rows in the databases, and the rationales in `grade.json` and `judgement.json` keep their paths.
+- `session.jsonl` of a recording, `transcript.jsonl`, `session.json`, and `trace.json` have the working directory, the home, the state directory, and the plugin roots replaced by the placeholders of recordings. Files that the agent wrote into the workspace, rows in the databases, and the rationales in `grade.json` and `judgement.json` keep their paths.
 - Nothing that Ascendo stores of a session holds the credential of the harness. A session can still find it, so `{{ascendo:credential}}` replaces its exact value.
   - Core replaces it in what the harness reports, in the arguments of each tool call, in the files of the workspace, and in what a judge reports. This happens before the graders run.
   - The harness replaces it in the raw log.

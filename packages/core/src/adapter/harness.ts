@@ -2,7 +2,7 @@ import type { StandardJSONSchemaV1, StandardSchemaV1 } from '@standard-schema/sp
 import type { JsonObject } from 'type-fest';
 
 import type { Message, SkillRun } from '#contract/grade.ts';
-import type { SessionSpelling } from '#run/history/index.ts';
+import type { Spell } from '#run/history/index.ts';
 import type { LoadedPlugin } from '#run/plugin/index.ts';
 import type { HarnessDescription, Totals } from '#run/session.ts';
 import type { RateLimit } from '#run/stop.ts';
@@ -26,6 +26,11 @@ interface SessionRun {
 	readonly home: string;
 	/** The working directory, below `home`, which the caller prepares. */
 	readonly cwd: string;
+	/**
+	 * An empty directory outside `home` that only this session uses, which the caller deletes. A
+	 * harness that keeps state outside the home keeps it here, such as `CODEX_HOME` of `codex()`.
+	 */
+	readonly state: string;
 	/** The raw log, which the harness writes as the session runs, so that a crash still leaves it. */
 	readonly raw: string;
 	readonly signal: AbortSignal;
@@ -131,7 +136,7 @@ export interface JudgeOutcome {
 	readonly result: JudgeOutput | JudgeFailure;
 }
 
-export interface HarnessSessions extends SessionSpelling {
+export interface HarnessSessions {
 	readonly agent: (run: AgentRun) => Promise<AgentOutcome>;
 	readonly judge: (run: JudgeRun) => Promise<JudgeOutcome>;
 	/**
@@ -139,6 +144,11 @@ export interface HarnessSessions extends SessionSpelling {
 	 * redacts everything that it stores of a session, and the harness redacts its raw log.
 	 */
 	readonly credential: string;
+	/**
+	 * The other spellings in which the harness writes a path, so that `scrub` finds the path in each
+	 * one. Every path gets the same kinds on every system, so that a recording restores anywhere.
+	 */
+	readonly spell: Spell;
 }
 
 /** Runs the sessions with its own settings, such as `claude({ model })` from `@ascendo/adapter-claude`, with the tool servers in this process. */

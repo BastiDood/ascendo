@@ -112,6 +112,7 @@ export interface LaunchedSession extends SessionPaths {
 export class Launched implements LaunchedSession, AsyncDisposable {
 	readonly home: string;
 	readonly cwd: string;
+	readonly state: string;
 	readonly worlds: readonly OpenServer[];
 	readonly versions: readonly [string, ...string[]];
 	readonly plugins: readonly ObservedCopy[];
@@ -119,11 +120,12 @@ export class Launched implements LaunchedSession, AsyncDisposable {
 	readonly #open: AsyncDisposableStack;
 
 	constructor(
-		{ home, cwd, worlds, versions, plugins, agent }: LaunchedSession,
+		{ home, cwd, state, worlds, versions, plugins, agent }: LaunchedSession,
 		open: AsyncDisposableStack,
 	) {
 		this.home = home;
 		this.cwd = cwd;
+		this.state = state;
 		this.worlds = worlds;
 		this.versions = versions;
 		this.plugins = plugins;

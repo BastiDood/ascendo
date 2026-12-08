@@ -1,18 +1,8 @@
-import { mkdir, rm } from 'node:fs/promises';
-import { dirname } from 'node:path';
-
 import type { AgentOutcome, AgentRun } from '@ascendo/core/adapter';
 import type { Codex, ThreadOptions } from '@openai/codex-sdk';
 import type { Writable } from 'type-fest';
 
-import {
-	codexFor,
-	codexHomeOf,
-	runTurn,
-	sessionSettings,
-	threadOptions,
-	type Sandbox,
-} from '#session/index.ts';
+import { codexFor, runTurn, sessionSettings, threadOptions, type Sandbox } from '#session/index.ts';
 
 import { invokedOf } from './invoked.ts';
 import { mentionedSkills } from './mentions.ts';
@@ -30,6 +20,7 @@ export async function runAgent(
 		overrides,
 		home,
 		cwd,
+		state,
 		plugins,
 		servers,
 		continues,
@@ -40,11 +31,15 @@ export async function runAgent(
 	}: AgentRun,
 ) {
 	await using served = await ServedTools.open(servers);
-	await using codexHome = await CodexHome.empty(home);
-	const place = { home, codexHome: codexHome.path, cwd, plugins };
+	// `CODEX_HOME` is the state directory, which core empties before the session and removes after it.
+	const place = { home, codexHome: state, cwd, plugins };
 
-	const { skills, config } = await installPlugins(codexHome.path, plugins, sandbox.manifests);
-	const codex = await codexFor(sandbox, home, { ...config, mcp_servers: served.config });
+	const { skills, config } = await installPlugins(state, plugins, sandbox.manifests);
+	const codex = await codexFor(
+		sandbox,
+		{ home, state },
+		{ ...config, mcp_servers: served.config },
+	);
 
 	const settings = sessionSettings(sandbox, overrides);
 	const options = threadOptions(settings, cwd, 'workspace-write');
@@ -60,7 +55,7 @@ export async function runAgent(
 		onTotals,
 	});
 
-	const rollouts = await readRollouts(codexHome.path);
+	const rollouts = await readRollouts(state);
 	const { skills: mentioned, whole } = mentionedSkills(
 		prompt,
 		skills,
@@ -105,28 +100,4 @@ async function threadFor(
 
 	const { thread, restored } = await restoreRecording(continues, place);
 	return { thread: codex.resumeThread(thread, options), restored };
-}
-
-/**
- * The `CODEX_HOME` of an agent session, empty at its start and removed at its end, as core does with
- * the home. An earlier session of the same home then leaves no plugin and no rollout behind.
- */
-class CodexHome implements AsyncDisposable {
-	readonly path: string;
-
-	private constructor(path: string) {
-		this.path = path;
-	}
-
-	static async empty(home: string) {
-		const codexHome = new CodexHome(codexHomeOf(home));
-		await codexHome[Symbol.asyncDispose]();
-		await mkdir(codexHome.path, { recursive: true });
-		return codexHome;
-	}
-
-	/** Removes `+codex/<name of the home>/` with it. */
-	async [Symbol.asyncDispose]() {
-		await rm(dirname(this.path), { recursive: true, force: true });
-	}
 }
