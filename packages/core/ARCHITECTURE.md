@@ -120,7 +120,7 @@ A Turn is recorded once for each Generation of its Chain. Every Case that contin
 
 The Harness replaces the working directory, the home, the state directory, the root of each loaded Plugin, and the session ID by placeholders. The placeholders make the Recording portable. The Harness restores them for each Session that continues the Turn. It replaces each path in every spelling that it writes the path in. Each spelling gets a placeholder of its own. The Harness restores each spelling as it was. Core reads the forward-slash form of a path as the path itself. That form therefore comes back in the native form. Windows reads both.
 
-`asc run` records a Turn when the Generation that it chooses holds no Recording (see [Cache](#cache)). A Generation of a Turn is valid when its Recording exists and every Unit that the Recording observed has the same digest now. No minimum of Attempts applies. A Recording is a fixed start, like the Workspace of a Case. No tally counts it. A Turn thus records once. It records again only when its own Observation no longer holds.
+`asc run` records a Turn when the Generation that it chooses holds no Recording (see [Cache](#cache)). A Generation of a Turn is valid when its Recording exists and every Unit that the Recording observed has the same digest now. No minimum of Attempts applies. A Recording is a fixed start, like the Workspace of a Case. No tally counts it. A Turn thus records once. It records again only when its own Observation no longer holds or under `--force`.
 
 A Case that continues a Turn therefore measures how the Plugins do after this Recording, not over every way that the Turn could go. A new Recording changes the start digest of every Case that continues it. That starts a new Chain for each. The Chain Key of a Turn covers:
 
@@ -191,7 +191,7 @@ A Run whose Trigger did not fire still counts toward the scores and the Verdict 
 11. Score the Runs. Plan and run the Second Wave of `full` (see [Scoring](./src/run/score/ARCHITECTURE.md)).
 12. Write the report. Delete the temporary directory in all cases, an interrupt included.
 
-`--force` starts a new Generation of every selected Chain and of every Turn that it continues. Every selected Session thus runs again. Every Turn that it continues records again. The Recording of a Turn is part of the Chain Key of every Case that continues it. After `--force` with globs, the Cases outside the subset that continue a Turn that recorded again therefore run again too.
+`--force` replaces the evidence of every selected Chain and of every Turn that it continues (see [Generations](#generations)). Every selected Session thus runs again. Every Turn that it continues records again. The Recording of a Turn is part of the Chain Key of every Case that continues it. After `--force` with globs, the Cases outside the subset that continue a Turn that recorded again therefore run again too.
 
 ## Scheduling
 
@@ -266,11 +266,11 @@ Each stored Attempt records its Observation at the time of the Run: the Plugins 
 
 A Generation is a number below its Chain: `1`, `2`, and so on. Its number says nothing about the state of the Plugins. The directory of a Chain lists its Generations. The Store therefore needs no index.
 
-`--force` starts the Generation after the highest one. Before its first Session runs, it marks that Generation as forced in the directory of the Chain. The highest forced Generation is the **floor** of the Chain. A forced Generation counts even before it holds an Attempt.
+`--force` replaces the evidence of a Chain. Before the first Session of the Chain runs, it deletes every stored Generation of the Chain with the raw logs of its entries. The Chain then starts at Generation 1. No old Generation is left for a later Run to fall back to.
 
 An Invocation chooses one Generation for each Chain. It memoizes the choice by Chain Key. Every Attempt of the Chain uses it, those of the Second Wave included:
 
-1. Read the record of every stored Attempt of every Generation at or above the floor once. Older Generations are no candidates. No later Run thus undoes `--force`. Errored Attempts count too. An errored Attempt runs again. It still ran. It may have read a Unit before it failed. Leaving it out would hide that Runs reach the Unit.
+1. Read the record of every stored Attempt of every Generation once. Errored Attempts count too. An errored Attempt runs again. It still ran. It may have read a Unit before it failed. Leaving it out would hide that Runs reach the Unit.
 2. A Generation is **valid** when every Unit that any of its Attempts observed has the same digest now. An Attempt whose record is unreadable leaves its Generation invalid.
 3. In the Plugin Condition, a valid Generation also needs at least 3 completed Attempts: the First Wave. Errored Attempts do not count toward it.
 4. The valid Generation with the most completed Attempts wins. A tie goes to the lower number.
@@ -278,7 +278,7 @@ An Invocation chooses one Generation for each Chain. It memoizes the choice by C
 
 A joining Attempt of the Second Wave observes the current digests. They equal those of the Generation because the Generation is valid.
 
-The Baseline Condition loads no Plugin. Its Sessions observe nothing. Its Generations need no minimum. Its Chain thus keeps one Generation unless `--force` starts another or an unreadable Attempt record makes that Generation invalid.
+The Baseline Condition loads no Plugin. Its Sessions observe nothing. Its Generations need no minimum. Its Chain thus keeps one Generation unless an unreadable Attempt record makes that Generation invalid.
 
 A Turn chooses the Generation of its Chain the same way, once for each Invocation (see [Conversations](#conversations)).
 
@@ -323,7 +323,7 @@ Each rule below makes more of a Case stale than its reads prove. Each one errs o
 - The call or the line of output of a Pessimization is stored with the Attempt like its transcript. The Store scrubs its text of the locations of the Session before it writes the text as JSON. A path that the text escapes itself, such as one in a string of a script, is then still found.
 - Nothing that Ascendo stores of a Session holds the credential of the Harness. A Session can still find it. `{{ascendo:credential}}` therefore replaces its exact value. Core replaces it in what the Harness reports, in the arguments of each tool call, in the files of the Workspace, and in what a Judge reports. This happens before the Graders run. The Harness replaces it in the raw log. An encoded credential, such as Base64, does not match.
 - The raw SDK stream of each Recording, agent Session, and Vote goes to `.ascendo/local/logs/<harness>/`. Its path there is the path of its entry below `store/<harness>/`: `raw.jsonl` for a Recording or an Attempt and `<vote>.jsonl` for a Vote. Nothing reads the logs back. They record what happened for debugging.
-- An Invocation deletes no entry that it does not replace. An entry of an older Chain Key stays in the Store, where no read finds it until its inputs return, such as after a revert or a switch of branches. Every Generation of a Chain stays too. The lookup finds an old one at or above the floor again when its Observations hold, such as after a revert.
+- An Invocation deletes no entry that it does not replace, except the Generations of a Chain that `--force` replaces. An entry of an older Chain Key stays in the Store, where no read finds it until its inputs return, such as after a revert or a switch of branches. Without `--force`, every Generation of a Chain stays too. The lookup finds an old one again when its Observations hold, such as after a revert.
 
 ## Stops
 

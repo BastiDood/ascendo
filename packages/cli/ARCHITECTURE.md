@@ -12,7 +12,7 @@ This package is the command line of Ascendo. It resolves paths relative to the c
 | `asc sync`                | Writes the generated types of the Fake Servers and `.ascendo/.gitignore`.                                     |
 | `asc clean`               | Deletes the reports, their HTML pages, and the raw logs below `.ascendo/local/`. The Store and the Pins stay. |
 
-Every command passes the current directory to core as the project root. `--suite <dir>` names the Suite and defaults to `./evals`. `asc run` also passes `--marketplace <dir>` as the Plugin Source. It defaults to the current directory. `--force` starts a new Generation of every selected Chain. Ctrl+C aborts the Invocation. A second Ctrl+C ends the process as usual.
+Every command passes the current directory to core as the project root. `--suite <dir>` names the Suite and defaults to `./evals`. `asc run` also passes `--marketplace <dir>` as the Plugin Source. It defaults to the current directory. `--force` deletes the stored Generations of every selected Chain and runs it again from Generation 1. Ctrl+C aborts the Invocation. A second Ctrl+C ends the process as usual.
 
 ## Output
 

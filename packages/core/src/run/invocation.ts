@@ -36,7 +36,7 @@ export interface Invocation {
 	readonly digests: ReadonlyMap<string, string>;
 	/** Every fake server of the suite and its digest by server ID. */
 	readonly servers: ReadonlyMap<string, DigestedServer>;
-	/** Starts a new generation of every chain and every turn, so that everything runs again. */
+	/** Deletes the stored generations of every chain and every turn before it runs, so that everything runs again. */
 	readonly force: boolean;
 	readonly sandbox: Sandbox;
 	/** The schema layer of the fake servers; without one, user code receives the SQLite databases. */

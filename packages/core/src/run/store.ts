@@ -8,10 +8,8 @@ import type { UnitId } from '#adapter/harness.ts';
 import { logsDirectory, storeDirectory } from '#artifacts.ts';
 import type { Message, SkillRun, WorkspaceChange } from '#contract/grade.ts';
 
-import { ifExists, readJson, writeJson } from './files.ts';
+import { ifExists, readJson, removeTree, writeJson } from './files.ts';
 import {
-	forcedMarker,
-	generationsAmong,
 	numbersAmong,
 	ObservedDigests,
 	StoredPessimization,
@@ -149,11 +147,6 @@ export class Store {
 		return join(this.logsOf(entry), 'raw.jsonl');
 	}
 
-	/** The directory of the raw logs of an entry at its path below `local/logs/<harness>/`. */
-	logsOf(entry: string) {
-		return join(this.#logs, relative(this.#store, entry));
-	}
-
 	/** The session of a stored attempt wrote its trace. A missing trace is thus a broken entry. */
 	async readTrace(generation: Generation, attempt: number) {
 		const text = await readFile(
@@ -185,6 +178,10 @@ export class Store {
 	async writePlan(key: string, runs: number) {
 		await mkdir(this.#plans, { recursive: true });
 		await writeJson(this.#planFile(key), { runs });
+	}
+
+	#planFile(key: string) {
+		return join(this.#plans, `${key}.json`);
 	}
 
 	async readMessages(generation: Generation, attempt: number) {
@@ -226,7 +223,7 @@ export class Store {
 	 */
 	async sessionGenerations(chain: string) {
 		const directory = join(this.#sessions, chain);
-		const generations = generationsAmong(await entriesOf(directory));
+		const generations = numbersAmong(await entriesOf(directory));
 		return await Promise.all(
 			generations.map(
 				async number =>
@@ -244,7 +241,7 @@ export class Store {
 	 */
 	async turnGenerations(chain: string) {
 		const directory = join(this.#turns, chain);
-		const generations = generationsAmong(await entriesOf(directory));
+		const generations = numbersAmong(await entriesOf(directory));
 		return await Promise.all(
 			generations.map(async number => {
 				const meta = await readRecordingMeta(join(directory, number.toString()));
@@ -257,21 +254,37 @@ export class Store {
 		);
 	}
 
+	/** Deletes every stored generation of a chain of sessions, so that `--force` replaces its evidence. */
+	async clearSessions(chain: string) {
+		await this.#clear(join(this.#sessions, chain));
+	}
+
+	/** Deletes every stored recording of a chain of turns, so that `--force` records it again. */
+	async clearTurns(chain: string) {
+		await this.#clear(join(this.#turns, chain));
+	}
+
+	/** The directory of the chain stays. Only its generations go. */
+	async #clear(chain: string) {
+		const generations = numbersAmong(await entriesOf(chain));
+		await this.delete(generations.map(number => join(chain, number.toString())));
+	}
+
 	/**
-	 * Marks a generation of a chain of sessions that `--force` starts before its first session
-	 * runs, so that no later run chooses an older one.
+	 * Deletes the entries at the given paths with their raw logs. Every deletion of an entry that
+	 * no new entry replaces passes through here.
 	 */
-	async markForcedSessions(generation: Generation) {
-		await markForced(this.#sessions, generation);
+	async delete(entries: Iterable<string>) {
+		await Promise.all(
+			Iterator.from(entries).map(async entry => {
+				await Promise.all([removeTree(entry), removeTree(this.logsOf(entry))]);
+			}),
+		);
 	}
 
-	/** Marks a turn recording that `--force` starts before it records. */
-	async markForcedTurn(generation: Generation) {
-		await markForced(this.#turns, generation);
-	}
-
-	#planFile(key: string) {
-		return join(this.#plans, `${key}.json`);
+	/** The directory of the raw logs of an entry at its path below `local/logs/<harness>/`. */
+	logsOf(entry: string) {
+		return join(this.#logs, relative(this.#store, entry));
 	}
 }
 
@@ -305,13 +318,6 @@ async function readAttempt(directory: string, attempt: number) {
 	return statusOf(session.session.errors) === 'errored'
 		? ({ attempt, completed: false, observed } satisfies StoredSessionAttempt)
 		: ({ attempt, completed: true, observed, session } satisfies StoredSessionAttempt);
-}
-
-/** The marker sits beside the generation because a recording replaces its directory as a whole. */
-async function markForced(kind: string, { chain, number }: Generation) {
-	const directory = join(kind, chain);
-	await mkdir(directory, { recursive: true });
-	await writeFile(join(directory, forcedMarker(number)), '');
 }
 
 export interface FinishedSession extends WorldState {

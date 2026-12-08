@@ -204,19 +204,18 @@ export interface ChainGeneration {
 
 /**
  * The generation that every attempt of a chain uses in this invocation. It holds the completed
- * sessions of the generation.
- * `--force` marks the generation that it starts before any attempt runs.
+ * sessions of the generation. `--force` deletes every stored generation before any attempt runs.
  */
 async function generationOf(
 	{ store, force, digests }: Invocation,
 	chain: string,
 	{ case: id, condition }: Pick<ChainGeneration, 'case' | 'condition'>,
 ) {
-	const stored = await store.sessionGenerations(chain);
+	if (force) await store.clearSessions(chain);
+	const stored = force ? [] : await store.sessionGenerations(chain);
 	const minimum = minimumAttemptsOf(condition);
 	const { number, reuse } = chooseGeneration(stored, { force, minimum, digests });
 	const generation = { chain, number } satisfies Generation;
-	if (force) await store.markForcedSessions(generation);
 
 	const sessions = new Map<number, StoredSession>();
 	const chosen = stored.find(({ number: own }) => own === number);

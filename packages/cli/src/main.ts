@@ -114,11 +114,7 @@ function modeCommand(mode: Mode, description: string) {
 			'Directory with .claude-plugin/marketplace.json, or one plugin, relative to the current directory.',
 			'.',
 		)
-		.option(
-			'--force',
-			'Run every selected session again instead of reusing earlier runs.',
-			false,
-		)
+		.option('--force', 'Delete the stored runs of every selected case and run it again.', false)
 		.action(async (globs, { suite, marketplace, force }) => {
 			using interrupt = new Interrupt();
 

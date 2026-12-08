@@ -5,8 +5,6 @@ import type { UnitId } from '#adapter/harness.ts';
 import {
 	chooseGeneration,
 	digestObserved,
-	forcedMarker,
-	generationsAmong,
 	numbersAmong,
 	observationDigests,
 	type Entry,
@@ -33,76 +31,6 @@ describe(numbersAmong, () => {
 	});
 });
 
-describe(generationsAmong, () => {
-	test('lists the generations from the highest one that `--force` started, a marker alone included', () => {
-		expect.assertions(1);
-
-		const entries = [
-			directory('1'),
-			directory('2'),
-			file(forcedMarker(2)),
-			directory('3'),
-			file(forcedMarker(3)),
-			file(forcedMarker(4)),
-			directory('5.forced'),
-		];
-
-		expect([...generationsAmong(entries)]).toStrictEqual([4]);
-	});
-
-	test('stays on the generation that `--force` started, even when an older one has more attempts', () => {
-		expect.assertions(1);
-
-		const entries = [directory('1'), directory('2'), file(forcedMarker(2))];
-		const attempts = new Map([
-			[1, [...wave('t1'), attempt({})]],
-			[2, wave('t1')],
-		]);
-
-		expect(lookup(entries, attempts)).toBe(2);
-	});
-
-	test('starts a new generation after an interrupted forced one, instead of falling back', () => {
-		expect.assertions(2);
-
-		const entries = [directory('1'), directory('2'), file(forcedMarker(2))];
-		const interrupted = new Map([
-			[1, wave('t1')],
-			[2, wave('t1').slice(0, 2)],
-		]);
-
-		expect(lookup(entries, interrupted)).toBe(3);
-		expect(lookup([directory('1'), file(forcedMarker(2))], new Map([[1, wave('t1')]]))).toBe(3);
-	});
-
-	test('finds an old generation above the floor again after a revert', () => {
-		expect.assertions(1);
-
-		// `--force` started generation 2 at `t1`, generation 3 ran after an edit to `t2`; the edit is reverted.
-		const entries = [directory('1'), directory('2'), file(forcedMarker(2)), directory('3')];
-		const attempts = new Map([
-			[1, [...wave('t1'), attempt({})]],
-			[2, wave('t1')],
-			[3, wave('t2')],
-		]);
-
-		expect(lookup(entries, attempts)).toBe(2);
-	});
-});
-
-/** The generation that a plain run chooses among the entries of a chain with these attempts. */
-function lookup(
-	entries: readonly Entry[],
-	attempts: ReadonlyMap<number, readonly StoredAttempt[]>,
-) {
-	const generations = Array.from(generationsAmong(entries), number => ({
-		number,
-		attempts: attempts.get(number) ?? [],
-	}));
-	const { number } = chooseGeneration(generations, PLUGIN);
-	return number;
-}
-
 describe(chooseGeneration, () => {
 	test('starts a chain without a generation at 1 with or without `--force`', () => {
 		expect.assertions(2);
@@ -111,15 +39,10 @@ describe(chooseGeneration, () => {
 		expect(chooseGeneration([], { ...PLUGIN, force: true })).toMatchObject({ number: 1 });
 	});
 
-	test('reuses a generation whose observations hold and starts a new one with `--force`', () => {
-		expect.assertions(2);
+	test('reuses a generation whose observations hold', () => {
+		expect.assertions(1);
 
-		const generations = [stored(1, wave('t1'))];
-
-		expect(chooseGeneration(generations, PLUGIN)).toMatchObject({ number: 1 });
-		expect(chooseGeneration(generations, { ...PLUGIN, force: true })).toMatchObject({
-			number: 2,
-		});
+		expect(chooseGeneration([stored(1, wave('t1'))], PLUGIN)).toMatchObject({ number: 1 });
 	});
 
 	test('starts the generation after the highest one when a unit changed, past any gap', () => {
@@ -183,8 +106,8 @@ describe('the reuse of a chosen generation', () => {
 			reuse: { type: 'reused' },
 		});
 		expect(chooseGeneration([], PLUGIN)).toStrictEqual({ number: 1, reuse: { type: 'new' } });
-		expect(chooseGeneration(generations, { ...PLUGIN, force: true })).toStrictEqual({
-			number: 2,
+		expect(chooseGeneration([], { ...PLUGIN, force: true })).toStrictEqual({
+			number: 1,
 			reuse: { type: 'forced' },
 		});
 	});

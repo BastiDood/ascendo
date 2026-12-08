@@ -56,7 +56,7 @@ export interface StoredGeneration {
 
 /** How an invocation chooses the generation of a chain. */
 interface GenerationRule {
-	/** `--force` starts a new generation. */
+	/** `--force` deleted every stored generation, so that the chain starts at generation 1. */
 	readonly force: boolean;
 	/** The completed attempts that a generation needs to be reused. */
 	readonly minimum: number;
@@ -66,9 +66,6 @@ interface GenerationRule {
 
 /** The name of a generation or an attempt. */
 const NUMBER = /^[1-9]\d*$/v;
-
-/** The file beside a generation that `--force` started: `<number>.forced`. */
-const MARKER = '.forced';
 
 /** An entry of a directory as `readdir` lists it with its file types. */
 export interface Entry {
@@ -81,34 +78,6 @@ export function* numbersAmong(entries: Iterable<Entry>) {
 	for (const entry of entries) {
 		if (entry.isDirectory() && NUMBER.test(entry.name)) yield Number(entry.name);
 	}
-}
-
-/**
- * The generations among the entries of the directory of a chain in no order. They start from the
- * highest one that `--force` started on, so that no later run undoes `--force`. A marker without
- * its directory is a forced generation that holds no attempt yet.
- */
-export function generationsAmong(entries: Iterable<Entry>) {
-	const generations = new Set<number>();
-	let floor = 0;
-	for (const entry of entries) {
-		const { name } = entry;
-		if (entry.isDirectory()) {
-			if (NUMBER.test(name)) generations.add(Number(name));
-		} else if (name.endsWith(MARKER)) {
-			const number = name.slice(0, -MARKER.length);
-			if (NUMBER.test(number)) {
-				generations.add(Number(number));
-				floor = Math.max(floor, Number(number));
-			}
-		}
-	}
-	return generations.values().filter(number => number >= floor);
-}
-
-/** The name of the marker beside a generation that `--force` started. */
-export function forcedMarker(number: number) {
-	return `${number.toString()}${MARKER}`;
 }
 
 /** A plugin with its name and its digests under its plugin scope for the harness of the invocation. */
@@ -225,16 +194,17 @@ type CheckedGeneration = ReadableGeneration | UnreadableGeneration;
  * The generation of a chain that an invocation uses. A stored generation is valid when every
  * observation of every attempt, errored attempts included, has the same digest now and when it holds
  * the minimum of completed attempts. The valid generation with the most completed attempts wins, the
- * lower number on a tie. Without one, or with `--force`, the chain starts the generation after the
- * highest one. `reuse` says why the invocation reuses the generation or runs its attempts again.
+ * lower number on a tie. Without one, the chain starts the generation after the highest one.
+ * `--force` starts generation 1 after it deleted every stored generation. `reuse` says why the
+ * invocation reuses the generation or runs its attempts again.
  */
 export function chooseGeneration(
 	stored: readonly StoredGeneration[],
 	{ force, minimum, digests }: GenerationRule,
 ) {
-	const next = Math.max(0, ...stored.values().map(({ number }) => number)) + 1;
-	if (force) return { number: next, reuse: { type: 'forced' } } satisfies ChosenGeneration;
+	if (force) return { number: 1, reuse: { type: 'forced' } } satisfies ChosenGeneration;
 
+	const next = Math.max(0, ...stored.values().map(({ number }) => number)) + 1;
 	const checked = stored.map(({ number, attempts }) =>
 		checkGeneration(number, attempts, digests),
 	);
