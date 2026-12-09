@@ -1,6 +1,6 @@
 # Format
 
-This package turns the numbers of a report into the text that every reporter shows: rates, changes of rates, counts, dollars, and seconds. Each reporter formats a number the same way. It knows nothing of a report. It needs neither Node nor a browser.
+This package turns the numbers of a report into the text that every reporter shows: rates, changes of rates, counts, dollars, and durations. Each reporter formats a number the same way. It knows nothing of a report. It needs neither Node nor a browser.
 
 ## Percentages
 

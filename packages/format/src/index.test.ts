@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { formatChange, formatRate } from './index.ts';
+import { formatChange, formatDuration, formatRate } from './index.ts';
 
 describe('percent format', () => {
 	test('prints a whole percent bare and any other rate with 3 digits', () => {
@@ -36,6 +36,24 @@ describe('percent format', () => {
 			'+42%',
 			'-99.6%',
 			'+100%',
+		]);
+	});
+});
+
+describe('duration format', () => {
+	test('prints a duration in its two largest units', () => {
+		expect.assertions(1);
+
+		const durations = [45, 60, 72, 3599, 3600, 3725, 7260];
+
+		expect(durations.map(seconds => formatDuration(seconds))).toStrictEqual([
+			'45s',
+			'1m',
+			'1m 12s',
+			'59m 59s',
+			'1h',
+			'1h 2m',
+			'2h 1m',
 		]);
 	});
 });

@@ -17,6 +17,7 @@ const dollars = new Intl.NumberFormat('en-US', {
 	currency: 'USD',
 	minimumFractionDigits: 2,
 });
+const duration = new Intl.DurationFormat('en-US', { style: 'narrow' });
 /**
  * Scores repeat across thousands of cells and take only a few distinct values. The strings therefore
  * stay cached for the process; the distinct rates of a few reports bound the cache.
@@ -75,7 +76,17 @@ export function formatDollars(value: number) {
 	return dollars.format(value);
 }
 
-/** A duration in seconds, such as 72 s. */
+/** A duration in seconds, such as 72s. */
 export function formatSeconds(seconds: number) {
-	return `${seconds} s`;
+	return `${seconds}s`;
+}
+
+/**
+ * A duration in its two largest units, such as 45s, 1m 12s, or 1h 2m. A duration of an hour or more
+ * drops its seconds.
+ */
+export function formatDuration(seconds: number) {
+	const hours = Math.floor(seconds / 3600);
+	const minutes = Math.floor((seconds % 3600) / 60);
+	return duration.format(hours > 0 ? { hours, minutes } : { minutes, seconds: seconds % 60 });
 }

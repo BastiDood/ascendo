@@ -5,7 +5,7 @@ import {
 	type RunRecord,
 	type Trigger,
 } from '@ascendo/core';
-import { formatDollars, formatRate, formatSeconds } from '@ascendo/format';
+import { formatDollars, formatDuration, formatRate, formatSeconds } from '@ascendo/format';
 import { FACET_ROW, FacetCell } from '@ascendo/ui/facet.tsx';
 import { Popover } from '@ascendo/ui/popover.tsx';
 import { TONE } from '@ascendo/ui/tone.ts';
@@ -177,10 +177,17 @@ function FinishedCells({ attempt, run, graders, expected }: FinishedCellsProps) 
 				{changes.length}
 			</td>
 			<td class="pr-5 text-right">{turns}</td>
-			<td class="pr-5 text-right">
+			<td
+				class="pr-5 text-right"
+				title={
+					typeof durationMs === 'undefined'
+						? ''
+						: formatSeconds(Math.round(durationMs / 1000))
+				}
+			>
 				{typeof durationMs === 'undefined'
 					? null
-					: formatSeconds(Math.round(durationMs / 1000))}
+					: formatDuration(Math.round(durationMs / 1000))}
 			</td>
 			<td class="text-right" title={typeof costUsd === 'undefined' ? '' : judgeCostText(run)}>
 				{typeof costUsd === 'undefined' ? null : formatDollars(costUsd)}
