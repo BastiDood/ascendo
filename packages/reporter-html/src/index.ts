@@ -1,2 +1,3 @@
 export { buildAssets, type Asset, type ReportAssets } from './assets.ts';
-export { loadDocument, type AssetLinks } from './render.ts';
+export type { AssetLinks } from '#html/index.tsx';
+export { loadDocument } from './render.ts';

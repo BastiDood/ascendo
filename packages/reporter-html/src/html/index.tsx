@@ -2,9 +2,13 @@ import { shortReportId, type Report } from '@ascendo/core';
 import { HydrationScript, renderToString } from '@solidjs/web';
 import { NoHydration } from 'solid-js';
 
-import type { AssetLinks } from '#render.ts';
-
 import { Page } from './client/page.tsx';
+
+/** Where a page finds the shared assets, relative to the page itself. */
+export interface AssetLinks {
+	readonly script: string;
+	readonly stylesheet: string;
+}
 
 /**
  * The document is static except for its islands. The hydration script records the islands before the
