@@ -1,0 +1,39 @@
+name: Release
+
+on:
+  release:
+    types:
+      - published
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish Packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Dependencies
+        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          # Release builds install from scratch so a tampered dependency cache cannot reach a published package.
+          cache: false
+          require-lockfile: true
+
+      # Trusted publishing authenticates through OIDC and attaches provenance on its own. A release checks out a
+      # detached tag, so the branch checks do not apply. Publishing packs each package, which runs its `prepack` build.
+      - name: Publish Packages
+        run: pnpm --recursive publish --no-git-checks

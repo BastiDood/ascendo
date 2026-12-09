@@ -3,6 +3,14 @@
 	"version": "0.0.0",
 	"license": "Apache-2.0",
 	"type": "module",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/BastiDood/ascendo.git",
+		"directory": "packages/ui"
+	},
+	"bugs": {
+		"url": "https://github.com/BastiDood/ascendo/issues"
+	},
 	"exports": {
 		"./*": {
 			"solid": "./src/*",
@@ -14,6 +22,7 @@
 		"src"
 	],
 	"publishConfig": {
+		"access": "public",
 		"exports": {
 			"./*.css": "./src/*.css",
 			"./*.ts": {
