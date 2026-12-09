@@ -310,7 +310,7 @@ Each rule below makes more of a Case stale than its reads prove. Each one errs o
 - A Session that observes a Unit that runs code, such as a skill with an inline shell command, observes every loaded Plugin Whole (`executes`). The code can read every Plugin.
 - A call or an output that names a file that is not inert observes every loaded Plugin Whole (`file`). The file can be a script or data that a script reads.
 - A marker that no path of a Plugin follows and a `..` after the start of a marker observe every loaded Plugin Whole (`unexplained`). Either can reach the Root of any Plugin.
-- A call that names a Plugin through its Root, a directory, a glob, or a variable observes that Plugin Whole (`unexplained`). Ascendo cannot tell which files it reads.
+- A call that names a Plugin through its Root, a directory, a glob, or a variable observes that Plugin Whole (`unexplained`). Ascendo cannot tell which files it reads. A Root without a separator after it also observes each Plugin whose Root extends it Whole, such as `tracker-v2/` for `tracker*`.
 - A Plugin whose loaded content the Harness cannot map to a Unit is Whole (`unmapped`). A name of a skill or an agent that no Plugin Scope explains observes every loaded Plugin Whole (`unmapped`).
 - An opaque Session observes every loaded Plugin Whole (`opaque`). The Harness cannot account for each of its tool calls.
 

@@ -103,18 +103,41 @@ export function* mentionsIn(text: string, markers: Markers) {
 	const climb = text.lastIndexOf('..');
 	for (const [marker, followers] of markers) {
 		for (let at = text.indexOf(marker); at !== -1; at = text.indexOf(marker, at + 1)) {
-			const end = at + marker.length;
-			const candidates = followers.filter(({ path }) => text.startsWith(path, end));
-			if (candidates.length === 0 || climb >= at) {
+			if (climb >= at) {
 				yield UNEXPLAINED;
 				continue;
 			}
+			const end = at + marker.length;
+			const candidates = followers.filter(({ path }) => text.startsWith(path, end));
 			for (const candidate of candidates) {
 				const files = walkFiles(candidate, text, end + candidate.path.length);
 				yield { type: 'named', plugin: candidate.plugin, files } satisfies Named;
 			}
+			if (candidates.length > 0) continue;
+
+			const extended = extendedBy(followers, text, end).toArray();
+			if (extended.length === 0) yield UNEXPLAINED;
+			for (const plugin of extended) {
+				yield { type: 'named', plugin, files: [] } satisfies Named;
+			}
 		}
 	}
+}
+
+/**
+ * Each plugin whose path extends a root that the text spells at `start` without its trailing `/`.
+ * The text after the bare name can only extend the name of the directory, such as `tracker*` or
+ * `tracker-v2`. A `..` after the marker already made every plugin whole.
+ */
+function extendedBy(followers: readonly Follower[], text: string, start: number) {
+	const names = followers.flatMap(({ path }) => {
+		const bare = path.slice(0, -1);
+		return path.endsWith('/') && text.startsWith(bare, start) ? [bare] : [];
+	});
+	return followers
+		.values()
+		.filter(({ path }) => names.some(name => path.startsWith(name)))
+		.map(({ plugin }) => plugin);
 }
 
 /**

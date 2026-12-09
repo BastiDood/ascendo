@@ -230,6 +230,12 @@ describe(observeSession, () => {
 		['a glob before a file name', 'cat /run/+plugins/tracker/skills/*/SKILL.md'],
 		['a variable', 'cat "/run/+plugins/tracker/$SKILL/SKILL.md"'],
 		['the root of the plugin', 'cat /run/+plugins/tracker/'],
+		['the root without a separator', 'ls /run/+plugins/tracker'],
+		[
+			'a glob at the root without a separator',
+			String.raw`Glob {"pattern":"**/skills/triage/*.md","path":"C:\\run\\+plugins\\tracker"}`,
+		],
+		['the Codex install without a separator', `ls ~/${CODEX}tracker/local`],
 	] as const)('observes the plugin whole for a mention that names no file: %s', ([, call]) => {
 		expect.assertions(1);
 
@@ -240,9 +246,22 @@ describe(observeSession, () => {
 		});
 	});
 
+	test('observes every plugin whose root extends a bare root whole', () => {
+		expect.assertions(1);
+
+		const extended = { ...OTHER, name: 'tracker-v2', copy: 'tracker-v2' };
+
+		expect(
+			observe({ calls: ['ls /run/+plugins/tracker*'] }, [TRACKER, OTHER, extended]),
+		).toStrictEqual({
+			whole: ['tracker', 'tracker-v2'],
+			units: [],
+			reasons: ['unexplained'],
+		});
+	});
+
 	test.for([
 		['a root split by a quote', 'cat /run/+plugins/"tracker"/skills/triage/SKILL.md'],
-		['the root without a separator', 'ls /run/+plugins/tracker'],
 		['the marketplace', 'cat /run/+plugins/.claude-plugin/marketplace.json'],
 		[
 			'a .. after a full file name',

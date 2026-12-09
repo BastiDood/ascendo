@@ -47,7 +47,8 @@ Each call, each marker, each path, and each file path pass through one normaliza
 For each occurrence of a marker:
 
 - When a `..` follows the start of the marker anywhere in the call or the line, every loaded Plugin is Whole. A `..` after a Root can climb into the Root of any Plugin, as in `cat .../+plugins/tracker/../other/skills/ping/SKILL.md`. A `..` before the marker only climbs to the directory that holds the Root.
-- When no path of a Plugin follows the marker, every loaded Plugin is Whole. That covers a Root that a quote splits, such as `+plugins/"tracker"/...`, the root of the marketplace, and a Root without a separator after it.
+- When the path of a Plugin follows the marker only without its trailing separator, each Plugin whose path starts with that text is Whole (`unexplained`). The text after it can only extend the name of the directory, such as `tracker*` or `tracker-v2`. A search tool at the Root of a Plugin, such as `Glob` of Claude Code, names its Root this way.
+- When no path of a Plugin follows the marker, even without its separator, every loaded Plugin is Whole. That covers a Root that a quote splits, such as `+plugins/"tracker"/...`, and the root of the marketplace.
 - Otherwise, each Plugin whose path follows the marker is a candidate. A token has an empty path. Every Plugin is then a candidate. From the end of the Root, the walk follows a trie of the normalized paths of the listed files of the candidate along the text. It collects the first file that it reaches and every file whose path extends that file. That covers a glob or a brace expansion after a full file name, such as `.../notes.md*`.
 
 ## Attribution
