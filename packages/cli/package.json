@@ -21,12 +21,12 @@
 		"check": "tsc"
 	},
 	"dependencies": {
-		"@ascendo/reporter-ansi": "catalog:",
+		"@ascendo/reporter-ansi": "workspace:^",
 		"commander": "catalog:"
 	},
 	"peerDependencies": {
-		"@ascendo/core": "catalog:",
-		"@ascendo/reporter-html": "catalog:"
+		"@ascendo/core": "workspace:^",
+		"@ascendo/reporter-html": "workspace:^"
 	},
 	"peerDependenciesMeta": {
 		"@ascendo/reporter-html": {
@@ -34,8 +34,8 @@
 		}
 	},
 	"devDependencies": {
-		"@ascendo/core": "catalog:",
-		"@ascendo/reporter-html": "catalog:",
+		"@ascendo/core": "workspace:^",
+		"@ascendo/reporter-html": "workspace:^",
 		"@bastidood/tsconfig": "catalog:",
 		"@commander-js/extra-typings": "catalog:",
 		"@types/node": "catalog:",

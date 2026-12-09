@@ -187,15 +187,6 @@ settings:
 
 catalogs:
   default:
-    '@ascendo/core':
-      specifier: workspace:^
-      version: workspace:^
-    '@ascendo/reporter-ansi':
-      specifier: workspace:^
-      version: workspace:^
-    '@ascendo/reporter-html':
-      specifier: workspace:^
-      version: workspace:^
     '@bastidood/tsconfig':
       specifier: ^0.1.1
       version: 0.1.1
@@ -305,7 +296,7 @@ importers:
         version: 4.6.7
     devDependencies:
       '@ascendo/core':
-        specifier: 'catalog:'
+        specifier: workspace:^
         version: link:../core
       '@bastidood/tsconfig':
         specifier: 'catalog:'
@@ -339,7 +330,7 @@ importers:
         version: 4.6.7
     devDependencies:
       '@ascendo/core':
-        specifier: 'catalog:'
+        specifier: workspace:^
         version: link:../core
       '@bastidood/tsconfig':
         specifier: 'catalog:'
@@ -357,17 +348,17 @@ importers:
   packages/cli:
     dependencies:
       '@ascendo/reporter-ansi':
-        specifier: 'catalog:'
+        specifier: workspace:^
         version: link:../reporter-ansi
       commander:
         specifier: 'catalog:'
         version: 15.1.0
     devDependencies:
       '@ascendo/core':
-        specifier: 'catalog:'
+        specifier: workspace:^
         version: link:../core
       '@ascendo/reporter-html':
-        specifier: 'catalog:'
+        specifier: workspace:^
         version: link:../reporter-html
       '@bastidood/tsconfig':
         specifier: 'catalog:'
@@ -450,7 +441,7 @@ importers:
         version: 6.0.3
     devDependencies:
       '@ascendo/core':
-        specifier: 'catalog:'
+        specifier: workspace:^
         version: link:../core
       '@bastidood/tsconfig':
         specifier: 'catalog:'
@@ -475,7 +466,7 @@ importers:
         version: 3.2.5
     devDependencies:
       '@ascendo/core':
-        specifier: 'catalog:'
+        specifier: workspace:^
         version: link:../core
       '@bastidood/tsconfig':
         specifier: 'catalog:'
@@ -536,7 +527,7 @@ importers:
         version: 4.6.7
     devDependencies:
       '@ascendo/core':
-        specifier: 'catalog:'
+        specifier: workspace:^
         version: link:../core
       '@bastidood/tsconfig':
         specifier: 'catalog:'

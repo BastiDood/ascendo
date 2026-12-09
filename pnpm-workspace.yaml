@@ -2,9 +2,6 @@ packages:
   - packages/*
 
 catalog:
-  '@ascendo/core': workspace:^
-  '@ascendo/reporter-ansi': workspace:^
-  '@ascendo/reporter-html': workspace:^
   '@bastidood/tsconfig': ^0.1.1
   '@commander-js/extra-typings': ^15.1.0
   '@modelcontextprotocol/sdk': ^1.32.2

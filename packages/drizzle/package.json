@@ -22,11 +22,11 @@
 		"type-fest": "catalog:"
 	},
 	"peerDependencies": {
-		"@ascendo/core": "catalog:",
+		"@ascendo/core": "workspace:^",
 		"drizzle-orm": "catalog:"
 	},
 	"devDependencies": {
-		"@ascendo/core": "catalog:",
+		"@ascendo/core": "workspace:^",
 		"@bastidood/tsconfig": "catalog:",
 		"@types/node": "catalog:",
 		"drizzle-orm": "catalog:",

@@ -28,10 +28,10 @@
 		"zod": "catalog:"
 	},
 	"peerDependencies": {
-		"@ascendo/core": "catalog:"
+		"@ascendo/core": "workspace:^"
 	},
 	"devDependencies": {
-		"@ascendo/core": "catalog:",
+		"@ascendo/core": "workspace:^",
 		"@bastidood/tsconfig": "catalog:",
 		"@types/node": "catalog:",
 		"tsdown": "catalog:",

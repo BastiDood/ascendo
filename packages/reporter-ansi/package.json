@@ -18,10 +18,10 @@
 		"check": "tsc"
 	},
 	"peerDependencies": {
-		"@ascendo/core": "catalog:"
+		"@ascendo/core": "workspace:^"
 	},
 	"devDependencies": {
-		"@ascendo/core": "catalog:",
+		"@ascendo/core": "workspace:^",
 		"@bastidood/tsconfig": "catalog:",
 		"@types/d3-array": "catalog:",
 		"@types/node": "catalog:",
