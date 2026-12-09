@@ -16,6 +16,8 @@ Every command passes the current directory to core as the project root. `--suite
 
 `asc clean --aggressive` keeps only the Generations that the next Invocation reuses and the plans of a `full` Invocation of the whole Suite.
 
+Several commands can run in one checkout (see [Concurrency](../core/ARCHITECTURE.md#concurrency)). `asc run` holds the lock of the checkout through its HTML pages. It waits while `asc clean` runs. `asc clean` fails at once while `asc run` or another `asc clean` runs. `asc pin` and `asc sync` take no lock.
+
 ## Output
 
 `asc run` prints one progress line for each finished Run and the terminal report of each Harness through the ANSI reporter. Its last line of each Harness gives the first 8 characters of the report ID. `asc pin` takes that prefix.

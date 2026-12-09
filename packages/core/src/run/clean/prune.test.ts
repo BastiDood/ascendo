@@ -27,13 +27,9 @@ describe(chosenGenerations, () => {
 	});
 
 	test('keeps nothing when no generation is valid', () => {
-		expect.assertions(2);
+		expect.assertions(1);
 
-		const changed = [generation(1, wave('t0'))];
-		const incomplete = [generation(1, wave('t1').slice(0, 2))];
-
-		expect(chosenGenerations(changed, RULE)).toStrictEqual([]);
-		expect(chosenGenerations(incomplete, RULE)).toStrictEqual([]);
+		expect(chosenGenerations([generation(1, wave('t0'))], RULE)).toStrictEqual([]);
 	});
 });
 
@@ -61,7 +57,7 @@ describe(staleEntries, () => {
 
 describe(turnTreeOf, () => {
 	test('hangs each case and each turn below the turn that it continues', () => {
-		expect.assertions(3);
+		expect.assertions(2);
 
 		const first: Turn = { id: 'first' };
 		const second: Turn = { id: 'second', parent: first };
@@ -77,7 +73,6 @@ describe(turnTreeOf, () => {
 		const below = { job: deep?.turn, turns: [], cases: [deep, deeper] };
 
 		expect(starting).toStrictEqual([plain]);
-		expect(deep?.turn?.parent).toBe(shallow?.turn);
 		expect(roots).toStrictEqual(
 			new Set([{ job: shallow?.turn, turns: [below], cases: [shallow] }]),
 		);

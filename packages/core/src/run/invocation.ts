@@ -5,6 +5,7 @@ import type { ChainGeneration } from './attempt.ts';
 import type { Server, Case, Turn } from './discover/index.ts';
 import type { Recording } from './history/index.ts';
 import type { Homes } from './homes.ts';
+import type { ChainLocks } from './lock/index.ts';
 import type { Memo } from './memo.ts';
 import type { PathTrie } from './observe/mention.ts';
 import type { TurnJob } from './plan/index.ts';
@@ -58,11 +59,11 @@ export interface Invocation {
 	readonly starts: ReadonlyMap<StartOrigin, StartCopy>;
 	readonly graderDigests: Memo<Case, Promise<string>>;
 	/**
-	 * The generation of each chain of sessions by its chain key, which every attempt of the chain
-	 * uses. The chain key covers everything that the lookup depends on. The first lookup thus holds
-	 * for all.
+	 * The lock of each chain of sessions by its chain key with the generation that every attempt of
+	 * the chain uses. The chain key covers everything that the choice depends on. The first choice
+	 * thus holds for all.
 	 */
-	readonly generations: Map<string, Promise<ChainGeneration>>;
+	readonly generations: ChainLocks<ChainGeneration>;
 	/** The digest of a `.ts` grader with `cache` by its file. */
 	readonly checkDigests: Memo<string, Promise<string>>;
 	/** Several cases can continue one turn, which still records once per condition. */

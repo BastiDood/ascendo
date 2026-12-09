@@ -23,6 +23,7 @@ import {
 	type Launched,
 	type Start,
 } from './launch.ts';
+import { lockChain } from './lock/index.ts';
 import { observeSession } from './observe/index.ts';
 import type { TurnJob } from './plan/index.ts';
 import { statusOf } from './session.ts';
@@ -46,6 +47,8 @@ export class TurnRecordingError extends AscendoError {
  * The recording in the generation of the chain of the turn, which the turn records when the
  * generation holds none. `Invocation.recordings` memoizes it. A turn thus chooses its generation
  * once. A recording is a fixed start, which no tally counts. It thus needs no minimum of attempts.
+ * The turn holds the lock of its chain from the read of its generations until its recording is
+ * stored.
  */
 export async function recordTurn(invocation: Invocation, job: TurnJob<Turn>) {
 	const { turn } = job;
@@ -56,6 +59,8 @@ export async function recordTurn(invocation: Invocation, job: TurnJob<Turn>) {
 			: startAfter(job.parent, await invocation.recordings.get(job.parent));
 	const chain = turnChainKey(invocation, job, start);
 
+	// The parent turn released its lock once it recorded. The turn thus holds one lock at a time.
+	using _ = await lockChain(store.turnChain(chain), invocation.signal);
 	if (force) await store.clearTurns(chain);
 	const stored = force ? [] : await store.turnGenerations(chain);
 	const { number } = chooseGeneration(stored, { force, minimum: 0, digests });

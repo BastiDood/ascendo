@@ -13,3 +13,9 @@ Core owns every system that depends on no Harness and no database: discovery of 
 - A key hashes relative paths and contents only. Never put an absolute path, a time, or a machine-local value into a key. Clones on other machines must compute the same keys.
 - Scrub the locations of a Session from a call before you serialize it as JSON. JSON doubles every backslash. The spellings of a Windows path would then no longer match.
 - Redact the credential of the Harness before the Graders run. The stored grades and rationales must never hold it.
+
+## Locks
+
+- Open a lock file only through SQLite. On POSIX, closing any other handle to it drops the locks of the process.
+- Never delete a lock file that someone can still hold. Only `asc clean` deletes the lock files of Chains, under its exclusive lock of the checkout. Nothing deletes the lock file of the checkout.
+- Keep a job from waiting for a lock while it holds a lock or a slot. Take the lock of a Chain only after the Turn that it continues recorded.

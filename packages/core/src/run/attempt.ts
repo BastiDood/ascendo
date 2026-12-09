@@ -3,6 +3,7 @@ import { join, relative } from 'node:path';
 import type { JsonValue } from 'type-fest';
 
 import type { GradeContext } from '#contract/grade.ts';
+import { AscendoError } from '#errors.ts';
 import { toPosix } from '#posix.ts';
 
 import { namedTriggers, skillsOf, triggersOf } from './agent/invoked.ts';
@@ -49,7 +50,13 @@ import { FIRST_WAVE, scoreRun } from './score/index.ts';
 import { statusOf } from './session.ts';
 import { settleAll, settledValue } from './settle.ts';
 import { isStale, sortVersions, type RunVersions } from './stale.ts';
-import { Calls, writeSession, type Entry, type StoredSession } from './store.ts';
+import {
+	Calls,
+	writeSession,
+	type Entry,
+	type StoredSession,
+	type StoredSessionAttempt,
+} from './store.ts';
 import { createTranscript, suiteCalls } from './transcript.ts';
 
 /** What one attempt shares between its grading steps. */
@@ -64,8 +71,19 @@ interface Graded {
 	readonly fresh: boolean;
 }
 
+/**
+ * Holds the lock of the chain of the attempt from the read of its generation until its session and
+ * grades are stored. It takes the lock only after the turn that the attempt continues recorded. It
+ * thus never waits for a lock while it holds one.
+ */
 export async function runAttempt(invocation: Invocation, job: AttemptJob<Case>) {
-	const { start, generation, key, sessions } = await openChain(invocation, job);
+	const { start, chain } = await chainOf(invocation, job);
+	using held = await invocation.generations.hold(
+		chain,
+		async last => await generationOf(invocation, chain, job, last),
+	);
+	const { generation, sessions } = held.value;
+	const key = sessionKey(generation);
 
 	const { store } = invocation;
 	const cachedSession = sessions.get(job.attempt);
@@ -159,22 +177,22 @@ async function seenWithTurns(
 	};
 }
 
-/** The start that the sessions of a chain share, their generation, and its session key. */
-export async function openChain(
-	invocation: Invocation,
-	{ case: evalCase, condition, turn }: Chain<Case>,
-) {
+/** The session key of the generation that the first wave of a chain read. */
+export async function sessionKeyOf(invocation: Invocation, chain: Chain<Case>) {
+	const { chain: key } = await chainOf(invocation, chain);
+	const read = invocation.generations.last(key);
+	if (typeof read === 'undefined') throw new TypeError(`No attempt read chain ${key}.`);
+
+	return sessionKey(read.generation);
+}
+
+/** The start that the sessions of a chain share and the chain key. */
+async function chainOf(invocation: Invocation, { case: evalCase, condition, turn }: Chain<Case>) {
 	const start =
 		typeof turn === 'undefined'
 			? worldStart(invocation.starts, evalCase, evalCase.world)
 			: startAfter(turn, await invocation.recordings.get(turn));
-
-	const chain = caseChainKey(invocation, { case: evalCase, condition }, start);
-	const { generation, sessions } = await invocation.generations.getOrInsertComputed(
-		chain,
-		async () => await generationOf(invocation, chain, { case: evalCase.id, condition }),
-	);
-	return { start, generation, sessions, key: sessionKey(generation) };
+	return { start, chain: caseChainKey(invocation, { case: evalCase, condition }, start) };
 }
 
 /** The chain key of the sessions of a case in a condition from `start`. */
@@ -208,6 +226,11 @@ export interface ChainGeneration {
 	readonly case: string;
 	readonly condition: Condition;
 	readonly generation: Generation;
+	/**
+	 * The random ID of the generation. Another invocation can delete the generation between two
+	 * waves and start one of the same number. Its mark then differs.
+	 */
+	readonly mark: string;
 	/** Why the invocation reused the stored attempts of the generation or ran them again. */
 	readonly reuse: Reuse;
 	readonly sessions: ReadonlyMap<number, StoredSession>;
@@ -215,31 +238,67 @@ export interface ChainGeneration {
 
 /**
  * The generation that every attempt of a chain uses in this invocation. It holds the completed
- * sessions of the generation. `--force` deletes every stored generation before any attempt runs.
+ * sessions of the generation. The first grant of the lock of the chain chooses it. `--force` deletes
+ * every stored generation first. Each later grant reads the other attempts of the same generation.
+ * Another invocation can have completed more of them in between. A completed session that the
+ * invocation knows stays as it is.
  */
 async function generationOf(
 	{ store, force, digests }: Invocation,
 	chain: string,
-	{ case: id, condition }: Pick<ChainGeneration, 'case' | 'condition'>,
+	{ case: { id }, condition }: Pick<Chain<Case>, 'case' | 'condition'>,
+	last: ChainGeneration | undefined,
 ) {
+	if (typeof last !== 'undefined') {
+		const mark = await store.readMark(last.generation);
+		if (mark !== last.mark) throw new ReplacedGenerationError(last);
+
+		const attempts = await store.attemptsOf(last.generation, last.sessions);
+		const sessions = addCompleted(new Map(last.sessions), attempts);
+		return { ...last, sessions } satisfies ChainGeneration;
+	}
+
 	if (force) await store.clearSessions(chain);
 	const stored = force ? [] : await store.sessionGenerations(chain);
 	const minimum = minimumAttemptsOf(condition);
 	const { number, reuse } = chooseGeneration(stored, { force, minimum, digests });
-	const generation = { chain, number } satisfies Generation;
-
-	const sessions = new Map<number, StoredSession>();
 	const chosen = stored.find(({ number: own }) => own === number);
-	for (const { attempt, session } of chosen?.attempts ?? []) {
-		if (typeof session !== 'undefined') sessions.set(attempt, session);
-	}
+	const generation = { chain, number } satisfies Generation;
 	return {
 		case: id,
 		condition,
 		generation,
+		mark: (await store.readMark(generation)) ?? (await store.writeMark(generation)),
 		reuse,
-		sessions,
+		sessions: addCompleted(new Map<number, StoredSession>(), chosen?.attempts ?? []),
 	} satisfies ChainGeneration;
+}
+
+/** Adds the stored session of each completed attempt by its number. */
+function addCompleted(
+	sessions: Map<number, StoredSession>,
+	attempts: Iterable<StoredSessionAttempt>,
+) {
+	for (const { attempt, session } of attempts) {
+		if (typeof session !== 'undefined') sessions.set(attempt, session);
+	}
+	return sessions;
+}
+
+/**
+ * Another invocation deleted the generation that this one uses between two waves, such as with
+ * `--force`. The waves of this invocation would then mix two generations.
+ */
+export class ReplacedGenerationError extends AscendoError {
+	override readonly name = 'ReplacedGenerationError';
+	readonly case: string;
+	readonly condition: Condition;
+
+	constructor({ case: id, condition }: ChainGeneration) {
+		super(`Another invocation replaced the sessions of ${id} (${condition}). Run again.`);
+		this.case = id;
+		this.condition = condition;
+	}
 }
 
 /**

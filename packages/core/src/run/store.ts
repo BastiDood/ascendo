@@ -1,5 +1,5 @@
 import type { Dirent } from 'node:fs';
-import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 
 import type { JsonValue } from 'type-fest';
@@ -30,6 +30,7 @@ const GRADE = 'grade.json';
 const JUDGEMENT = 'judgement.json';
 const TRANSCRIPT = 'transcript.jsonl';
 const PLAN = '.json';
+const MARK = 'mark';
 
 // This module wrote the value as JSON. A read thus needs no walk of each value.
 const StoredJson = z.custom<JsonValue>();
@@ -63,7 +64,7 @@ const StoredSession = z.strictObject({
 export type StoredSession = z.infer<typeof StoredSession>;
 
 /** A stored attempt of a chain of sessions with its session when it completed. */
-interface StoredSessionAttempt extends StoredAttempt {
+export interface StoredSessionAttempt extends StoredAttempt {
 	readonly attempt: number;
 	readonly session?: StoredSession;
 }
@@ -258,14 +259,44 @@ export class Store {
 		const directory = this.sessionChain(chain);
 		const generations = numbersAmong(await entriesOf(directory));
 		return await Promise.all(
-			generations.map(
-				async number =>
-					({
-						number,
-						attempts: await readAttempts(join(directory, number.toString())),
-					}) satisfies StoredGeneration,
-			),
+			generations.map(async number => {
+				const generation = join(directory, number.toString());
+				return {
+					number,
+					attempts: await readAttempts(generation, await entriesOf(generation)),
+				} satisfies StoredGeneration;
+			}),
 		);
+	}
+
+	/** The stored attempts of a generation of sessions, except those whose completed session is known. */
+	async attemptsOf(generation: Generation, known: ReadonlyMap<number, StoredSession>) {
+		const directory = generationDirectory(this.#sessions, generation);
+		const entries = await entriesOf(directory);
+		return await readAttempts(
+			directory,
+			entries.values().filter(({ name }) => !known.has(Number(name))),
+		);
+	}
+
+	/** The mark of a generation of sessions. It is absent until the first grant of the chain writes it. */
+	async readMark(generation: Generation) {
+		const file = join(generationDirectory(this.#sessions, generation), MARK);
+		return await ifExists(async () => await readFile(file, 'utf8'));
+	}
+
+	/** Writes a new random mark into a generation of sessions. A reader never sees half of it. */
+	async writeMark(generation: Generation) {
+		const mark = crypto.randomUUID();
+		const directory = generationDirectory(this.#sessions, generation);
+		const staged = join(this.staging, crypto.randomUUID());
+		await Promise.all([
+			mkdir(directory, { recursive: true }),
+			mkdir(this.staging, { recursive: true }),
+		]);
+		await writeFile(staged, mark);
+		await rename(staged, join(directory, MARK));
+		return mark;
 	}
 
 	/**
@@ -349,8 +380,8 @@ function generationDirectory(kind: string, { chain, number }: Generation) {
 	return join(kind, chain, number.toString());
 }
 
-async function readAttempts(generation: string) {
-	const attempts = numbersAmong(await entriesOf(generation));
+async function readAttempts(generation: string, entries: Iterable<Dirent>) {
+	const attempts = numbersAmong(entries);
 	return await Promise.all(
 		attempts.map(
 			async attempt => await readAttempt(join(generation, attempt.toString()), attempt),

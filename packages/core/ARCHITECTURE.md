@@ -181,7 +181,7 @@ A Run whose Trigger did not fire still counts toward the scores and the Verdict 
 1. Discover the Suite. Copy the Plugin Source and each `+workspace/` that a selected Case starts from. Derive and check the Plugin Scope of every Plugin for every Harness.
 2. For each Fake Server, when a Run first needs it, create a template database once: execute the DDL of the database adapter and `+schema.sql`. Then serialize the database.
 3. Plan the jobs: one Recording in each Condition for each Turn that a Case needs and one Attempt for each Run of the First Wave (see [Scheduling](#scheduling)).
-4. For each Chain, choose a Generation and reuse what the Store holds (see [Cache](#cache)).
+4. For each Chain, take its lock, choose a Generation, and reuse what the Store holds (see [Cache](#cache) and [Concurrency](#concurrency)).
 5. For each Attempt that runs a Session, wait for the home of its Session Key and empty it. Copy the start Workspace into the working directory and record the content hash of each file. Either deserialize a copy of each template and insert the rows of the World or deserialize the databases of the Recording.
 6. Create one tool server for each Fake Server of the Server Set. It answers `tools/list` with the MCP metadata of each Tool and the JSON Schema of `input` and `output`. It records every call. The Harness exposes each tool server itself. The tool names are `mcp__<server>__<tool>`.
 7. Start the Session of the Harness. In the Plugin Condition, it loads the Plugin Copy of each Plugin of the Plugin Set.
@@ -325,6 +325,107 @@ Each rule below makes more of a Case stale than its reads prove. Each one errs o
 - The raw SDK stream of each Recording, agent Session, and Vote goes to `.ascendo/local/logs/<harness>/`. Its path there is the path of its entry below `store/<harness>/`: `raw.jsonl` for a Recording or an Attempt and `<vote>.jsonl` for a Vote. Nothing reads the logs back. They record what happened for debugging.
 - An Invocation deletes no entry that it does not replace, except the Generations of a Chain that `--force` replaces. An entry of an older Chain Key stays in the Store until `asc clean` deletes it (see [Results](#results)). No read finds it until its inputs return, such as after a revert or a switch of branches. Without `--force`, every Generation of a Chain stays too. The lookup finds an old one again when its Observations hold, such as after a revert.
 
+## Concurrency
+
+Several commands can run in one checkout at the same time. Two Invocations of `asc run` share the Store. Each reuses what the other stored. `asc clean` runs alone. File locks of SQLite keep them apart. Only SQLite opens a lock file. A connection holds its lock in an open transaction. Closing the connection or ending the process releases the lock. The journal of each lock stays in memory. Each lock thus stays one file.
+
+| Lock     | File                                        | Holder                                               | Mode      | Held                                                                                        |
+| -------- | ------------------------------------------- | ---------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------- |
+| Checkout | `.ascendo/lock`                             | `asc run`                                            | shared    | from before its first read of the Store until after its last write, its HTML pages included |
+| Checkout | `.ascendo/lock`                             | `asc clean`                                          | exclusive | from before it lists anything until after its last deletion                                 |
+| Chain    | `store/<harness>/turns/<chain-key>/lock`    | the Turn of an Invocation                            | exclusive | from the read of its Generations until its Recording is stored                              |
+| Chain    | `store/<harness>/sessions/<chain-key>/lock` | the Attempts of one Wave of a Chain of an Invocation | exclusive | from the read of its Generation until the Sessions and grades of the Wave are stored        |
+
+- `asc run` waits for the lock of the checkout while `asc clean` holds it. Ctrl+C ends a waiting run as usual. It holds nothing yet.
+- `asc clean` never waits. While `asc run` or another `asc clean` holds the lock of the checkout, it fails at once: "Another Ascendo command is running in this checkout."
+- A lock request of SQLite with a timeout blocks the event loop. Every wait therefore requests its lock with no wait. After each refusal it waits 1 s. On Windows, each refused request itself blocks the event loop for about 31 ms.
+- An Invocation holds one connection for each Chain. The Attempts of the Chain that overlap share it. The last of them releases the lock. The lock is thus free between the Waves.
+- An Invocation reads the Chain right after each grant. The first grant chooses the Generation. `--force` deletes the old Generations inside it. The first grant also writes a random mark into the Generation unless it has one. A later grant, such as that of the Second Wave, reads the Attempts of the same Generation again. It reuses the Attempts that another Invocation stored in between. Another Invocation can delete the Generation in between, such as with `--force`. It can also start a new one of the same number. Either way the mark differs. The Invocation then stops with an error. Its Waves would otherwise mix two Generations.
+- A Case reads the Recording of its Turn after the Turn released its lock. An Invocation with `--force` can record the Turn again meanwhile. It then replaces the Recording under the running Case.
+- Only `asc clean` deletes the lock file of a Chain, under its exclusive lock of the checkout. Nothing holds a lock of a Chain then. Nothing deletes the lock file of the checkout.
+- The locks of SQLite hold on local disks only. `.ascendo/` must not lie on a network file system.
+
+### Order of Operations
+
+Each rule closes one race:
+
+- A run takes the lock of the checkout before its first read of the Store. A run that read first could choose a Generation that a clean then deletes.
+- A run releases the lock of the checkout only after its last write. A run that released it earlier could write into a Chain that a clean is deleting.
+- A clean takes the lock of the checkout before it lists anything. A clean that listed first would delete by a listing that a run has changed since.
+
+```mermaid
+sequenceDiagram
+    participant First as asc run
+    participant Lock as .ascendo/lock
+    participant Clean as asc clean
+    participant Later as later asc run
+    First->>Lock: request shared
+    Lock-->>First: granted
+    Clean->>Lock: request exclusive with no wait
+    Lock-->>Clean: refused
+    Note over Clean: fails with an error
+    First->>Lock: release after the last write
+    Clean->>Lock: request exclusive with no wait
+    Lock-->>Clean: granted
+    Later->>Lock: request shared
+    Lock-->>Later: refused
+    Note over Later: waits 1 s after each refusal
+    Clean->>Lock: release after the last deletion
+    Later->>Lock: request shared
+    Lock-->>Later: granted
+```
+
+Two runs of one Chain take turns. The second reuses what the first stored:
+
+```mermaid
+sequenceDiagram
+    participant A as asc run A
+    participant Lock as sessions/{chain-key}/lock
+    participant Chain as sessions/{chain-key}
+    participant B as asc run B
+    A->>Lock: request exclusive
+    Lock-->>A: granted
+    A->>Chain: read the Generations and choose Generation 1
+    B->>Lock: request exclusive
+    Lock-->>B: refused
+    Note over B: waits 1 s after each refusal
+    A->>Chain: store Attempts 1 to 3 and their grades
+    A->>Lock: release after the First Wave
+    B->>Lock: request exclusive
+    Lock-->>B: granted
+    B->>Chain: read the Generations and choose Generation 1
+    Note over B: reuses Attempts 1 to 3
+    B->>Lock: release after the First Wave
+```
+
+### Deadlocks
+
+- Take the lock of the checkout before any lock of a Chain.
+- A job takes the lock of its Chain before it asks for a slot.
+- A job holds at most one lock of a Chain. It never waits for another lock while it holds one.
+- A Case that continues a Turn waits for the Recording of the Turn. The Turn takes its lock, records, and releases it. Only then does the Case take the lock of its own Chain. A Turn that continues a Turn waits for its parent the same way.
+- A job that holds a slot never waits for a lock.
+
+Every holder of a lock of a Chain thus waits only for slots of its own process. No holder of a slot waits for a lock. No cycle of waits can form.
+
+```mermaid
+sequenceDiagram
+    participant Case as Attempt of a Case
+    participant Turn as Turn
+    participant TurnLock as turns/{chain-key}/lock
+    participant CaseLock as sessions/{chain-key}/lock
+    Case->>Turn: wait for the Recording
+    Turn->>TurnLock: request exclusive
+    TurnLock-->>Turn: granted
+    Note over Turn: reuses or records the Recording in a slot
+    Turn->>TurnLock: release
+    Turn-->>Case: the Recording
+    Case->>CaseLock: request exclusive
+    CaseLock-->>Case: granted
+    Note over Case: runs its Session in a slot, then grades it
+    Case->>CaseLock: release
+```
+
 ## Stops
 
 A stop ends the Invocation early. The report is still written. It lists each Run as `completed`, `errored`, or `interrupted`. Its `stopped` field gives the reason. A Run is `interrupted` when the stop ended its Session or its grading.
@@ -343,11 +444,14 @@ Below each lifecycle of `.ascendo/`, each Harness has a directory of its own nam
 flowchart TB
     root[".ascendo"]
     ignore[".gitignore: ignores everything but the pins"]
+    checkout["lock: the lock of the checkout"]
     pins["pins/{harness}.json: the Pin that asc pin writes and a team commits"]
     store["store/{harness}: the Store"]
     plans["plans/{plan-key}.json: the planned Runs of a Role"]
     turns["turns/{chain-key}/{generation}: the Recording of a Turn"]
     sessions["sessions/{chain-key}/{generation}/{attempt}: an Attempt"]
+    marks["sessions/{chain-key}/{generation}/mark: the random ID of a Generation"]
+    locks["turns/{chain-key}/lock and sessions/{chain-key}/lock: the lock of a Chain"]
     grades["grades/{grade-key}: a stored score"]
     judgements["judges/{judgement-key}: the Votes of a Judge"]
     staging["staging/{uuid}: an entry while it is written"]
@@ -358,12 +462,15 @@ flowchart TB
     assets["html/assets: the shared script and stylesheet"]
     logs["logs/{harness}: the raw SDK streams"]
     root --> ignore
+    root --> checkout
     root --> pins
     root --> store
     root --> local
     store --> plans
     store --> turns
     store --> sessions
+    store --> marks
+    store --> locks
     store --> staging
     sessions --> grades
     sessions --> judgements

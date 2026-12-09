@@ -6,11 +6,13 @@ import { styleText } from 'node:util';
 import {
 	clean,
 	formatError,
+	ownCheckout,
 	PARTS,
 	partLabel,
 	pinConflictText,
 	pinReport,
 	runSuite,
+	shareCheckout,
 	shortReportId,
 	sync,
 	type Mode,
@@ -107,6 +109,7 @@ asc.command('clean')
 	)
 	.action(async ({ suite, marketplace, aggressive }) => {
 		const root = cwd();
+		using _ = await ownCheckout(root);
 		const { sessions, bytes, directories } = await clean({
 			root,
 			suite: resolve(root, suite),
@@ -133,12 +136,14 @@ function modeCommand(mode: Mode, description: string) {
 		.addOption(MARKETPLACE)
 		.option('--force', 'Delete the stored runs of every selected case and run it again.', false)
 		.action(async (globs, { suite, marketplace, force }) => {
+			const root = cwd();
+			// Ctrl+C ends a process that waits here as usual. It holds nothing yet.
+			using _ = await shareCheckout(root);
 			using interrupt = new Interrupt();
 
 			// A broken install of the reporter fails before the suite runs.
 			const html = await importHtmlReporter();
 
-			const root = cwd();
 			const conflicts: PinConflict[] = [];
 			const reports = await runSuite({
 				root,

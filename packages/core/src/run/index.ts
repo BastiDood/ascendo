@@ -3,7 +3,7 @@ import { basename, join } from 'node:path';
 import type { Harness } from '#adapter/harness.ts';
 
 import { listTools } from './agent/index.ts';
-import { openChain, runAttempt, type ChainGeneration } from './attempt.ts';
+import { runAttempt, sessionKeyOf, type ChainGeneration } from './attempt.ts';
 import { CONDITIONS } from './condition.ts';
 import { createTemplate } from './database.ts';
 import { digestWithImports } from './digest/index.ts';
@@ -14,6 +14,7 @@ import { digestGrader } from './grade/index.ts';
 import { Homes } from './homes.ts';
 import type { Invocation, ObservedCopy } from './invocation.ts';
 import { Ledger } from './ledger.ts';
+import { ChainLocks, lockChain } from './lock/index.ts';
 import { Memo } from './memo.ts';
 import { maxRunsOf, type Mode } from './mode.ts';
 import {
@@ -260,6 +261,7 @@ async function startHarness(
 
 	const plugins = harnessCopies(copies, harness.id);
 	const homes = join(directory, harness.id);
+	const store = new Store(root, harness.id);
 	// The memos of the generations and the recordings call back into the invocation that holds them.
 	const invocation: Invocation = {
 		root,
@@ -270,7 +272,7 @@ async function startHarness(
 		force,
 		sandbox: { sessions, judges, ledger: new Ledger() },
 		database,
-		store: new Store(root, harness.id),
+		store,
 		scheduler: scheduler.slotsFor(halt),
 		homes: new Homes(join(homes, 'agents')),
 		judges: join(homes, 'judges'),
@@ -281,7 +283,9 @@ async function startHarness(
 		starts,
 		graderDigests,
 		checkDigests,
-		generations: new Map<string, Promise<ChainGeneration>>(),
+		generations: new ChainLocks<ChainGeneration>(
+			async chain => await lockChain(store.sessionChain(chain), halt),
+		),
 		recordings: new Memo(async job => await recordTurn(invocation, job)),
 	};
 
@@ -325,8 +329,6 @@ async function runHarness(
 	);
 
 	const stopped = stopOf(signal.aborted, AbortSignal.any([failure.signal, stop.signal]));
-	// A lookup that failed has already failed its attempts. That stopped the harness.
-	const lookups = await Promise.allSettled(invocation.generations.values());
 	const report = buildReport({
 		id,
 		suite,
@@ -337,9 +339,7 @@ async function runHarness(
 		versions: invocation.versions,
 		cases,
 		runs,
-		generations: lookups.flatMap(lookup =>
-			lookup.status === 'fulfilled' ? [lookup.value] : [],
-		),
+		generations: invocation.generations.values(),
 		waves,
 		maxRuns,
 		stopped,
@@ -395,10 +395,7 @@ async function planRuns(
 	cases: readonly SizedCase[],
 ) {
 	const keys = await Promise.all(
-		chains.map(async chain => {
-			const { key } = await openChain(invocation, chain);
-			return key;
-		}),
+		chains.map(async chain => await sessionKeyOf(invocation, chain)),
 	);
 	const key = planKey(role, keys, maxRuns);
 

@@ -32,19 +32,6 @@ describe(numbersAmong, () => {
 });
 
 describe(chooseGeneration, () => {
-	test('starts a chain without a generation at 1 with or without `--force`', () => {
-		expect.assertions(2);
-
-		expect(chooseGeneration([], PLUGIN)).toMatchObject({ number: 1 });
-		expect(chooseGeneration([], { ...PLUGIN, force: true })).toMatchObject({ number: 1 });
-	});
-
-	test('reuses a generation whose observations hold', () => {
-		expect.assertions(1);
-
-		expect(chooseGeneration([stored(1, wave('t1'))], PLUGIN)).toMatchObject({ number: 1 });
-	});
-
 	test('starts the generation after the highest one when a unit changed, past any gap', () => {
 		expect.assertions(1);
 
@@ -96,7 +83,7 @@ describe(chooseGeneration, () => {
 
 // Each test also pins the number. The reason never changes it.
 describe('the reuse of a chosen generation', () => {
-	test('tells a reused generation from a new chain and from `--force`', () => {
+	test('tells a reused generation from a new chain and from `--force`, which restarts at 1', () => {
 		expect.assertions(3);
 
 		const generations = [stored(1, wave('t1'))];
@@ -106,7 +93,7 @@ describe('the reuse of a chosen generation', () => {
 			reuse: { type: 'reused' },
 		});
 		expect(chooseGeneration([], PLUGIN)).toStrictEqual({ number: 1, reuse: { type: 'new' } });
-		expect(chooseGeneration([], { ...PLUGIN, force: true })).toStrictEqual({
+		expect(chooseGeneration(generations, { ...PLUGIN, force: true })).toStrictEqual({
 			number: 1,
 			reuse: { type: 'forced' },
 		});
