@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import type { Invoked } from '#adapter/harness.ts';
+import type { AgentPlugin, Invoked } from '#adapter/harness.ts';
 import type { ExpectedTrigger } from '#run/discover/index.ts';
 
 import { namedTriggers, skillsOf, triggersOf } from './invoked.ts';
@@ -28,22 +28,51 @@ describe(namedTriggers, () => {
 		{ plugin: 'probe', name: 'triage-v2', units: new Map([['claude', TRIAGE]]) },
 		{ plugin: 'probe', name: 'triage-issues', units: new Map([['claude', TRIAGE]]) },
 	] satisfies ExpectedTrigger[];
+	const unit = { members: [], includes: [], executes: false };
+	const plugins = new Map([
+		[
+			'probe',
+			{
+				scope: {
+					units: [
+						{
+							...unit,
+							anchor: 'skills/triage.v2/SKILL.md',
+							names: ['triage-v2', 'triage-issues'],
+						},
+						{ ...unit, anchor: 'agents/reviewer.md', names: ['code-reviewer'] },
+						{ ...unit, anchor: 'commands/git/push.md', names: ['git:push'] },
+					],
+					executes: false,
+					roots: [],
+				},
+			},
+		],
+	]) satisfies ReadonlyMap<string, Pick<AgentPlugin, 'scope'>>;
 
 	test('names a fired unit after every expected trigger of the harness that names it', () => {
 		expect.assertions(1);
 
-		expect(namedTriggers([TRIAGE], expected, 'claude')).toStrictEqual([
+		expect(namedTriggers([TRIAGE], expected, 'claude', plugins)).toStrictEqual([
 			{ plugin: 'probe', name: 'triage-issues' },
 			{ plugin: 'probe', name: 'triage-v2' },
 		]);
 	});
 
-	test('names any other fired unit by its anchor', () => {
+	test('names any other fired unit by the first name that its scope gives it', () => {
 		expect.assertions(1);
 
-		expect(namedTriggers([REVIEWER, TRIAGE], expected, 'codex')).toStrictEqual([
-			{ plugin: 'probe', name: 'agents/reviewer.md' },
-			{ plugin: 'probe', name: 'skills/triage.v2/SKILL.md' },
+		expect(
+			namedTriggers(
+				[REVIEWER, TRIAGE, 'probe:commands/git/push.md'],
+				expected,
+				'codex',
+				plugins,
+			),
+		).toStrictEqual([
+			{ plugin: 'probe', name: 'code-reviewer' },
+			{ plugin: 'probe', name: 'git:push' },
+			{ plugin: 'probe', name: 'triage-v2' },
 		]);
 	});
 });

@@ -135,7 +135,12 @@ export async function runAttempt(invocation: Invocation, job: AttemptJob<Case>) 
 		stale: isStale(versions, invocation.versions),
 		score,
 		passed,
-		triggers: namedTriggers(triggers, evalCase.triggers, invocation.settings.run.harness),
+		triggers: namedTriggers(
+			triggers,
+			evalCase.triggers,
+			invocation.settings.run.harness,
+			invocation.plugins,
+		),
 		graders,
 		changes,
 		session,
