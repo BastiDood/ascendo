@@ -1,7 +1,8 @@
 import type { styleText } from 'node:util';
 
 import {
-	roleLabel,
+	conditionLabel,
+	roleTitle,
 	shortReportId,
 	partLabel,
 	pessimizationText,
@@ -16,7 +17,6 @@ import {
 	type Progress,
 	type Report,
 	type Reuse,
-	type Role,
 	type RoleVerdict,
 	type RunRecord,
 	type SettingChange,
@@ -187,7 +187,7 @@ function comparedRoleLines(
 	paint: Paint,
 ) {
 	const cases = withoutEmptyColumns({
-		header: ['Case', 'Baseline', 'Plugin', 'Change', 'Note'],
+		header: ['Case', conditionLabel('baseline'), conditionLabel('plugin'), 'Change', 'Note'],
 		numeric: [false, true, true, true, false],
 		rows: members.map(evalCase => [
 			{ text: evalCase.id },
@@ -200,8 +200,8 @@ function comparedRoleLines(
 	const verdictTable = withoutEmptyColumns({
 		header: [
 			'Verdict',
-			'Baseline',
-			'Plugin',
+			conditionLabel('baseline'),
+			conditionLabel('plugin'),
 			`${formatRate(confidence)} Low`,
 			'Change',
 			`${formatRate(confidence)} High`,
@@ -361,7 +361,7 @@ function generationLines({ cases }: Report, paint: Paint) {
 	if (cases.length === 0) return [];
 
 	const table = withoutEmptyColumns({
-		header: ['Case', 'Baseline', 'Plugin', 'Changed'],
+		header: ['Case', conditionLabel('baseline'), conditionLabel('plugin'), 'Changed'],
 		numeric: [false, false, false, false],
 		rows: cases.map(({ id, generations: { baseline, plugin } }) => {
 			// The baseline condition loads no plugin. No unit of it can change.
@@ -495,8 +495,11 @@ function pinLines(
 		const reference = baseline.find(({ role }) => role === subject.role);
 		const rows =
 			typeof reference === 'undefined'
-				? [pinRow('Plugin', subject)]
-				: [pinRow('Baseline', reference), pinRow('Plugin', subject)];
+				? [pinRow(conditionLabel('plugin'), subject)]
+				: [
+						pinRow(conditionLabel('baseline'), reference),
+						pinRow(conditionLabel('plugin'), subject),
+					];
 		return withoutEmptyColumns({
 			header: [
 				'Condition',
@@ -679,11 +682,6 @@ function thresholdsOf({ test, margin }: RoleVerdict) {
 		case 'non-regression':
 			return [floor, `Gain ${formatDelta(0)}`];
 	}
-}
-
-function roleTitle(role: Role) {
-	const label = roleLabel(role);
-	return `${label.charAt(0).toUpperCase()}${label.slice(1)}`;
 }
 
 function excludedNote(excluded: readonly string[]) {

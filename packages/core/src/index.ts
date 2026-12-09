@@ -52,12 +52,14 @@ export { clean, type CleanOptions } from '#run/clean/index.ts';
 export { ownCheckout, shareCheckout } from '#run/lock/index.ts';
 export { AscendoError, formatError } from '#errors.ts';
 export {
+	conditionLabel,
 	InvalidPinError,
 	pinReport,
 	PinConflictError,
 	pinConflictText,
 	PinSourceError,
 	roleLabel,
+	roleTitle,
 	ROLES,
 	runSuite,
 	shortReportId,

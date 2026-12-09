@@ -538,6 +538,7 @@ export {
 } from './stale.ts';
 export type { Mode } from './mode.ts';
 export type { Role } from './role.ts';
-export { roleLabel, ROLES } from './role.ts';
+export { conditionLabel } from './condition.ts';
+export { roleLabel, roleTitle, ROLES } from './role.ts';
 export type { KindTotals } from './ledger.ts';
 export { shortReportId } from './report-id.ts';

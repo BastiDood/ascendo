@@ -3,6 +3,12 @@ export const ROLES = ['target', 'canary'] as const;
 
 export type Role = (typeof ROLES)[number];
 
+/** A role as a heading names it, such as `Targets`. */
+export function roleTitle(role: Role) {
+	const label = roleLabel(role);
+	return `${label.charAt(0).toUpperCase()}${label.slice(1)}`;
+}
+
 /** The cases of a role as the CLI and the errors of core name them. */
 export function roleLabel(role: Role) {
 	switch (role) {
