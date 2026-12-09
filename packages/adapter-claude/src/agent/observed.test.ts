@@ -128,6 +128,43 @@ describe(observedOf, () => {
 		expect(invoked).toStrictEqual([{ kind: 'skill', name: 'probe:missing' }]);
 		expect(observed.whole).toStrictEqual(['probe', 'other']);
 	});
+
+	test('records no run of a rejected call whose name leads to no unit', () => {
+		expect.assertions(1);
+
+		const session = [
+			toolUse('Skill', { skill: 'triage' }, 'guess'),
+			rejection('guess', 'Unknown skill: triage.'),
+			toolUse('Skill', { skill: 'probe:triage-issues' }, 'retry'),
+		];
+		const { invoked } = observedOf({ messages: session, expansions: [], init }, [PROBE]);
+		expect(invoked).toStrictEqual([
+			{
+				kind: 'skill',
+				plugin: 'probe',
+				name: 'triage-issues',
+				unit: 'probe:skills/triage.v2/SKILL.md',
+			},
+		]);
+	});
+
+	test('records the run of a unit whose call threw', () => {
+		expect.assertions(1);
+
+		const session = [
+			toolUse('Agent', { subagent_type: 'probe:code-reviewer' }, 'review'),
+			rejection('review', 'Error calling tool: aborted'),
+		];
+		const { invoked } = observedOf({ messages: session, expansions: [], init }, [PROBE]);
+		expect(invoked).toStrictEqual([
+			{
+				kind: 'agent',
+				plugin: 'probe',
+				name: 'code-reviewer',
+				unit: 'probe:agents/reviewer.md',
+			},
+		]);
+	});
 });
 
 /**
@@ -136,19 +173,36 @@ describe(observedOf, () => {
  */
 function messagesWith(tool: string) {
 	return [
-		toolUse('Skill', { skill: 'probe:triage-issues' }),
+		toolUse('Skill', { skill: 'probe:triage-issues' }, 'skill'),
 		toolResult('Launching skill: probe:triage-issues'),
-		toolUse(tool, { subagent_type: 'probe:code-reviewer', prompt: 'Say hi.' }),
-		toolUse('Read', { file_path: 'README.md' }),
+		toolUse(tool, { subagent_type: 'probe:code-reviewer', prompt: 'Say hi.' }, 'agent'),
+		toolUse('Read', { file_path: 'README.md' }, 'read'),
 		toolResult([{ type: 'text', text: '# Probe' }]),
 		toolResult([{ type: 'text', text: 'REVIEWED.' }]),
 	];
 }
 
-function toolUse(name: string, input: Record<string, string>) {
+function toolUse(name: string, input: Record<string, string>, id: string) {
 	return {
 		type: 'assistant',
-		message: { content: [{ type: 'tool_use', id: name, name, input }] },
+		message: { content: [{ type: 'tool_use', id, name, input }] },
+	} satisfies Message;
+}
+
+/** The error result that Claude Code gives a call that it rejects or that throws. */
+function rejection(id: string, text: string) {
+	return {
+		type: 'user',
+		message: {
+			content: [
+				{
+					type: 'tool_result',
+					tool_use_id: id,
+					content: `<tool_use_error>${text}</tool_use_error>`,
+					is_error: true,
+				},
+			],
+		},
 	} satisfies Message;
 }
 

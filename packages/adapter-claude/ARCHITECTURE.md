@@ -96,7 +96,9 @@ The Harness reports these records:
 
 A prompt that starts with `/<plugin>:<skill>` runs the skill without a `Skill` tool use. The message stream does not show that expansion. Every Session therefore registers a `UserPromptExpansion` hook. The hook writes the expansion to the raw log and returns nothing. The hooks of the Plugin thus decide as they would without it.
 
-Claude Code names the skill or the agent of a Plugin `<plugin>:<name>`. A command in a subdirectory of `commands/` adds each directory to its name, such as `<plugin>:git:push`. The Harness looks up the whole name among the names of the Plugin Scope. A match gives the record its Plugin and its name within the Plugin. Any other record keeps the whole name.
+Claude Code names the skill or the agent of a Plugin `<plugin>:<name>`. A command in a subdirectory of `commands/` adds each directory to its name, such as `<plugin>:git:push`. The Harness looks up the whole name among the names of the Plugin Scope. A match gives the record its Plugin and its name within the Plugin. Any other record keeps the whole name. A built-in agent such as `general-purpose` or a built-in command such as `compact` thus has no Plugin.
+
+Claude Code answers a tool use that it rejects or that throws with an error result. Such a tool use is no record when its name matches no Unit, such as a skill name without its Plugin. Its name still observes as the Observation describes. A match stays a record. Its call can throw after the subagent has run.
 
 ## Isolation
 
