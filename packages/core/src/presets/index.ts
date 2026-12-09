@@ -36,7 +36,7 @@ type CallOf<
 	Tool extends keyof Servers[Server]['tools'],
 > = ServerCalls<Server>[Tool][number];
 
-export interface CalledOptions<
+export interface ToolCalledOptions<
 	Server extends keyof Servers,
 	Tool extends keyof Servers[Server]['tools'] & string,
 > {
@@ -49,10 +49,10 @@ export interface CalledOptions<
 }
 
 /** Scores 1 when the number of matching calls of a fake tool satisfies `times`. */
-export function called<
+export function toolCalled<
 	Server extends keyof Servers,
 	Tool extends keyof Servers[Server]['tools'] & string,
->({ server, tool, input, result, times }: CalledOptions<Server, Tool>) {
+>({ server, tool, input, result, times }: ToolCalledOptions<Server, Tool>) {
 	return async ({ transcript: { calls } }: GradeContext) => {
 		const candidates = await Promise.all(
 			calls[server][tool].map(async ({ input: given, result: returned }) => {
@@ -91,7 +91,7 @@ export function skillUsed({ plugin, skill, times }: SkillUsedOptions) {
 	};
 }
 
-export interface UsedOptions {
+export interface ToolUsedOptions {
 	/** Name of a harness tool, such as `Bash`. */
 	readonly tool: string;
 	readonly input?: Expected<JsonValue>;
@@ -100,7 +100,7 @@ export interface UsedOptions {
 }
 
 /** Scores 1 when the number of matching uses of a harness tool satisfies `times`. */
-export function used({ tool, input, times }: UsedOptions) {
+export function toolUsed({ tool, input, times }: ToolUsedOptions) {
 	return async ({ transcript: { toolUses } }: GradeContext) => {
 		const candidates = await Promise.all(
 			toolUses.reduce<Promise<readonly string[]>[]>((pending, { name, input: given }) => {
@@ -113,7 +113,7 @@ export function used({ tool, input, times }: UsedOptions) {
 	};
 }
 
-/** A call of a fake tool as one step of `toolsInOrder`. */
+/** A call of a fake tool as one step of `toolsUsedInOrder`. */
 interface ServerStepOf<
 	Server extends keyof Servers,
 	Tool extends keyof Servers[Server]['tools'] & string,
@@ -158,7 +158,7 @@ export interface RuntimeStep extends Readonly<Partial<Record<Runtime, string | R
 
 export type OrderStep = ServerStep | RuntimeStep;
 
-export interface ToolsInOrderOptions {
+export interface ToolsUsedInOrderOptions {
 	readonly steps: readonly OrderStep[];
 }
 
@@ -171,7 +171,7 @@ export interface ToolsInOrderOptions {
  * The order is the order of the transcript. Calls that ran in parallel can appear in either order.
  * The calls of a subagent do not appear.
  */
-export function toolsInOrder({ steps }: ToolsInOrderOptions) {
+export function toolsUsedInOrder({ steps }: ToolsUsedInOrderOptions) {
 	return async ({ runtime, transcript: { toolUses } }: GradeContext) => {
 		const ordered = await Promise.all(
 			steps.map(async step => await orderedStep(step, runtime, toolUses)),
