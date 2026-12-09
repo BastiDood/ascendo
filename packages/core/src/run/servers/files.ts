@@ -3,9 +3,9 @@ import { extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { CONTENT_TAG, ERROR_TAG, STRUCTURED_TAG } from '#contract/tags.ts';
-import type { FileBlock } from '#contract/tool.ts';
+import type { ContentBlock, FileBlock } from '#contract/tool.ts';
 
-import type { ContentBlock, ToolResult } from './parse.ts';
+import type { ToolResult } from './parse.ts';
 
 export type ReadBlock = Exclude<ContentBlock, FileBlock>;
 

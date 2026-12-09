@@ -16,7 +16,7 @@ import type { Fault as FaultContract } from '#contract/world.ts';
 import { AscendoError } from '#errors.ts';
 import { parseScore } from '#run/grade/score.ts';
 import { ROLES } from '#run/role.ts';
-import { parseToolResult } from '#run/servers/parse.ts';
+import { parseToolResult, type ToolResult } from '#run/servers/parse.ts';
 import { DEFAULT_MAX_RUNS, FIRST_WAVE } from '#run/wave.ts';
 import { accepts } from '#schema.ts';
 
@@ -283,10 +283,10 @@ const ToolExport = ToolMetadata.extend({
 	output: Schema.exactOptional(),
 	// Each call returns the result of user code, which the output parses. Ascendo builds the context.
 	// Its schema thus only types it and passes it on as it is. The transform throws the error class
-	// of an invalid result.
+	// of an invalid result. Its type argument names the result for the declaration of this schema.
 	handler: z.function({
 		input: [z.custom<HandlerContext>()],
-		output: z.unknown().transform(parseToolResult),
+		output: z.unknown().transform<ToolResult>(parseToolResult),
 	}),
 });
 export type ToolExport = z.infer<typeof ToolExport>;

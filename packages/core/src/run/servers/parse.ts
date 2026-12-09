@@ -3,7 +3,9 @@ import { z } from 'zod';
 import { CONTENT_TAG, ERROR_TAG, STRUCTURED_TAG } from '#contract/tags.ts';
 import type {
 	Annotations as AnnotationsContract,
-	ToolResult as ToolResultContract,
+	ContentBlock as ContentBlockContract,
+	Structured,
+	ToolError,
 } from '#contract/tool.ts';
 import { AscendoError } from '#errors.ts';
 
@@ -58,11 +60,27 @@ const ContentBlock = z.discriminatedUnion('type', [
 	}),
 	z.strictObject({ ...ContentBase, type: z.literal('file'), url: z.string() }),
 ]);
-export type ContentBlock = z.infer<typeof ContentBlock>;
 
 // MCP sends a structured result as `structuredContent`, which is an object.
 export const JsonObject = z.record(z.string(), z.json());
 export type JsonObject = z.infer<typeof JsonObject>;
+
+/** A structured result. Its value is an object, as `structuredContent` of MCP is. */
+export interface StructuredObject extends Structured {
+	readonly [STRUCTURED_TAG]: JsonObject;
+}
+
+/**
+ * A tool result that parsed. It is declared from the interfaces of the contract. The declarations of
+ * the schemas that parse it can then name it. An inferred type would spell out the tag symbols,
+ * which no declaration outside this file can name.
+ */
+export type ToolResult =
+	| string
+	| ContentBlockContract
+	| ContentBlockContract[]
+	| StructuredObject
+	| ToolError;
 
 const ToolResult = z.union([
 	z.string(),
@@ -70,8 +88,7 @@ const ToolResult = z.union([
 	z.array(ContentBlock),
 	z.strictObject({ [STRUCTURED_TAG]: JsonObject }),
 	z.strictObject({ [ERROR_TAG]: z.string() }),
-]) satisfies z.ZodType<ToolResultContract>;
-export type ToolResult = z.infer<typeof ToolResult>;
+]) satisfies z.ZodType<ToolResult>;
 
 /** What a tool handler returned. The handler is user code. Its type thus guarantees nothing. */
 export function parseToolResult(value: unknown) {
