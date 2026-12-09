@@ -1,6 +1,5 @@
 import { join, resolve } from 'node:path';
 
-import type { JsonObject } from 'type-fest';
 import { z } from 'zod';
 
 import { posixBelow } from '#posix.ts';
@@ -21,15 +20,6 @@ export const Marketplace = z.looseObject({
 	metadata: z.looseObject({ pluginRoot: z.string().exactOptional() }).exactOptional(),
 	plugins: z.array(Entry),
 });
-
-/** How a marketplace lists a plugin. */
-export interface Listing {
-	readonly marketplace: string;
-	/** The directory of the marketplace at or above the plugin. */
-	readonly root: string;
-	/** The entry of the plugin as `marketplace.json` has it. */
-	readonly entry: JsonObject;
-}
 
 /** The directory of a plugin of the marketplace at `root`. An offline run cannot fetch a remote source. */
 export function directoryOfEntry(

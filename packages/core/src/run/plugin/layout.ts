@@ -1,18 +1,9 @@
 import { mkdir, symlink } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import type { ListedFiles, LoadedPlugin } from '#adapter/harness.ts';
 import { ancestorsOf, directoryOf } from '#posix.ts';
-import type { PluginRoot } from '#run/history/index.ts';
 import { settleAll } from '#run/settle.ts';
-
-import type { ListedFiles } from './list/index.ts';
-import type { Listing } from './marketplace.ts';
-
-/** A plugin at its root and what it consists of there. */
-export interface LoadedPlugin extends PluginRoot, ListedFiles {
-	/** Absent for a plugin that no marketplace lists. */
-	readonly listing?: Listing;
-}
 
 /** The plugins of one source. */
 export interface LoadedSource<Loaded extends LoadedPlugin = LoadedPlugin> {

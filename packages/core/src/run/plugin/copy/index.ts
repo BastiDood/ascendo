@@ -1,15 +1,10 @@
 import { chmod, readFile, stat, writeFile } from 'node:fs/promises';
 import { basename, join, relative } from 'node:path';
 
-import type { PluginFiles } from '#adapter/harness.ts';
+import type { LoadedPlugin, PluginFiles } from '#adapter/harness.ts';
 import { compareCodeUnits } from '#order.ts';
 import { toPosix } from '#posix.ts';
-import {
-	directoriesOf,
-	layOutPlugin,
-	type LoadedPlugin,
-	type LoadedSource,
-} from '#run/plugin/layout.ts';
+import { directoriesOf, layOutPlugin, type LoadedSource } from '#run/plugin/layout.ts';
 import { settleAll } from '#run/settle.ts';
 
 import { mergeFiles } from './merge.ts';

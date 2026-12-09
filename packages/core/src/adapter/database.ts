@@ -1,11 +1,14 @@
 import type { DatabaseSync } from 'node:sqlite';
 
-import type { Rows, SchemaModule } from '#run/discover/parse.ts';
-
-export type { SchemaModule } from '#run/discover/parse.ts';
+import { z } from 'zod';
 
 /** A row of a world keyed by the property names of its table, which only the adapter can check. */
-export type Row = Rows[string][number];
+export const Row = z.record(z.string(), z.unknown());
+export type Row = z.infer<typeof Row>;
+
+/** The exports of `+schema.ts`. Any export is allowed because a schema module can also export views, relations, and helpers. */
+export const SchemaModule = z.record(z.string(), z.unknown());
+export type SchemaModule = z.infer<typeof SchemaModule>;
 
 /** A database of one session, which the adapter wraps for user code. */
 export interface OpenDatabase {

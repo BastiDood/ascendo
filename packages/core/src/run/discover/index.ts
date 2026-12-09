@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 import type { JsonObject, Writable } from 'type-fest';
 import { z } from 'zod';
 
-import type { DatabaseAdapter } from '#adapter/database.ts';
+import { SchemaModule, type DatabaseAdapter } from '#adapter/database.ts';
 import type { Harness, PluginFiles } from '#adapter/harness.ts';
 import { AscendoError } from '#errors.ts';
 import { toPosix } from '#posix.ts';
@@ -34,7 +34,6 @@ import {
 	splitOverrides,
 	JudgeFrontMatter,
 	PromptFrontMatter,
-	SchemaModule,
 	ToolModule,
 	TurnFrontMatter,
 	WorldModule,
@@ -229,13 +228,7 @@ export async function discoverSuite(suite: string, plugins: readonly DiscoveredP
 	return { config, servers, cases: linked, scopes };
 }
 
-export type {
-	ConfigExport,
-	GraderExport,
-	JudgeFrontMatter,
-	SchemaModule,
-	ToolExport,
-} from './parse.ts';
+export type { ConfigExport, GraderExport, JudgeFrontMatter, ToolExport } from './parse.ts';
 export { InvalidOverridesError } from './parse.ts';
 export type { FaultedTool, Insert, ServerStart } from './worlds.ts';
 export { graderKindOf } from './cases.ts';

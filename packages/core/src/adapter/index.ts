@@ -5,6 +5,7 @@ export type {
 	AgentOutcome,
 	AgentPlugin,
 	AgentRun,
+	Aliases,
 	Harness,
 	HarnessHost,
 	HarnessSessions,
@@ -13,11 +14,14 @@ export type {
 	JudgeOutcome,
 	JudgeOutput,
 	JudgeRun,
+	LoadedPlugin,
 	Part,
 	PluginFiles,
+	PluginRoot,
 	PluginScope,
 	Root,
 	SessionReads,
+	Spell,
 	Unit,
 	UnitId,
 } from './harness.ts';
@@ -39,16 +43,7 @@ export type { RateLimit } from '#run/stop.ts';
 
 export { AscendoError } from '#errors.ts';
 export { ifExists } from '#run/files.ts';
-export {
-	locationsOf,
-	restore,
-	scrub,
-	type Aliases,
-	type Location,
-	type Locations,
-	type PluginRoot,
-	type Spell,
-} from '#run/history/index.ts';
+export { locationsOf, restore, scrub, type Location, type Locations } from '#run/history/index.ts';
 export { compareCodeUnits } from '#order.ts';
 export { linesOf } from '#lines.ts';
 export { ancestorsOf, directoryOf, isAtOrBelow, normalizePath } from '#posix.ts';
@@ -63,7 +58,6 @@ export {
 	PluginSourceError,
 	splitFrontMatter,
 	stringsIn,
-	type LoadedPlugin,
 } from '#run/plugin/index.ts';
 export { redact } from '#run/redact.ts';
 export { settleAll } from '#run/settle.ts';

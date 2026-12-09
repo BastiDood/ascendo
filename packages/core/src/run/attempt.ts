@@ -2,6 +2,7 @@ import { join, relative } from 'node:path';
 
 import type { JsonValue } from 'type-fest';
 
+import type { Spell } from '#adapter/harness.ts';
 import type { GradeContext } from '#contract/grade.ts';
 import { AscendoError } from '#errors.ts';
 import { toPosix } from '#posix.ts';
@@ -29,7 +30,7 @@ import {
 	SYSTEM_PROMPT,
 	type GradedRun,
 } from './grade/index.ts';
-import { locationsOf, scrubbedCauses, type Spell } from './history/index.ts';
+import { locationsOf, scrubbedCauses } from './history/index.ts';
 import { nameOf, sessionPathsOf, type SessionPaths } from './homes.ts';
 import type { Invocation } from './invocation.ts';
 import {

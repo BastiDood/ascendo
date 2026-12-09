@@ -2,6 +2,7 @@ import type { Dirent } from 'node:fs';
 import { readdir, readFile, realpath, stat } from 'node:fs/promises';
 import { basename, dirname, join, parse, relative } from 'node:path';
 
+import type { ListedFiles } from '#adapter/harness.ts';
 import { posixBelow, toPosix } from '#posix.ts';
 import { ifExists } from '#run/files.ts';
 
@@ -12,14 +13,6 @@ export interface Project {
 	readonly root: string;
 	/** The directories of Ascendo, which are never part of a plugin. */
 	readonly reserved: readonly string[];
-}
-
-/** What a plugin consists of, as POSIX paths below it. */
-export interface ListedFiles {
-	/** The files that change what a session does. */
-	readonly files: readonly string[];
-	/** The ignored directories of installed packages from which the files can import. */
-	readonly packages: readonly string[];
 }
 
 /**

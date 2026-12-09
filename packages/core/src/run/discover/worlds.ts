@@ -1,9 +1,9 @@
-import type { DatabaseAdapter } from '#adapter/database.ts';
+import type { DatabaseAdapter, SchemaModule } from '#adapter/database.ts';
 import type { Fault } from '#contract/world.ts';
 import { AscendoError } from '#errors.ts';
 
 import { MissingAdapterError } from './adapters.ts';
-import type { Rows, SchemaModule, WorldExport } from './parse.ts';
+import type { Rows, WorldExport } from './parse.ts';
 import type { ServerSelection } from './servers.ts';
 
 export interface WorldReference {

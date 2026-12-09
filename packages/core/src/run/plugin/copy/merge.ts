@@ -1,6 +1,6 @@
 import { posix } from 'node:path';
 
-import type { ListedFiles } from '#run/plugin/list/index.ts';
+import type { ListedFiles } from '#adapter/harness.ts';
 
 /** What is at `path`, a POSIX path below the source; empty for the source itself. */
 export interface PlacedFiles extends ListedFiles {

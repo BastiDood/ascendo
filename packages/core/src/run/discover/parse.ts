@@ -2,7 +2,7 @@ import type { StandardJSONSchemaV1, StandardSchemaV1 } from '@standard-schema/sp
 import type { JsonObject, JsonValue } from 'type-fest';
 import { z } from 'zod';
 
-import type { DatabaseAdapter } from '#adapter/database.ts';
+import { Row, type DatabaseAdapter } from '#adapter/database.ts';
 import type { Harness } from '#adapter/harness.ts';
 import type { Config } from '#contract/config.ts';
 import type { Grader, Trigger as TriggerContract } from '#contract/grade.ts';
@@ -289,8 +289,6 @@ const Fault = z.strictObject({
 	error: z.string(),
 }) satisfies z.ZodType<FaultContract>;
 
-const Row = z.record(z.string(), z.unknown());
-
 // Rows use the export name of their table in `+schema.ts`, so that a world names the same identifier as the schema code.
 const Rows = z.record(z.string(), z.array(Row));
 export type Rows = z.infer<typeof Rows>;
@@ -310,10 +308,6 @@ const GraderExport = z.strictObject({
 	check: z.custom<Grader['check']>(value => typeof value === 'function', 'Expected a function.'),
 }) satisfies z.ZodType<Grader>;
 export type GraderExport = z.infer<typeof GraderExport>;
-
-// Any export is allowed because a schema module can also export views, relations, and helpers.
-export const SchemaModule = z.record(z.string(), z.unknown());
-export type SchemaModule = z.infer<typeof SchemaModule>;
 
 export const ConfigModule = z.object({ default: ConfigExport });
 export const ToolModule = z.object({ default: ToolExport });

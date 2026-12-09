@@ -1,9 +1,4 @@
-/**
- * The other spellings in which the programs of a session write a directory keyed by kind, such as
- * the form of a shell. The harness gives every path the same kinds on every system, so that a
- * recording from one system restores on another.
- */
-export type Aliases = Readonly<Record<string, string>>;
+import type { Aliases } from '#adapter/harness.ts';
 
 /** A directory that a stored session names and its aliases. */
 export interface Location {

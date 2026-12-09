@@ -1,12 +1,12 @@
 import { realpath } from 'node:fs/promises';
 import { relative, resolve } from 'node:path';
 
+import type { LoadedPlugin } from '#adapter/harness.ts';
 import { compareCodeUnits } from '#order.ts';
 import { posixBelow, toPosix } from '#posix.ts';
 import type { ModuleGraph } from '#run/digest/index.ts';
 import type { Case } from '#run/discover/index.ts';
 import type { Memo } from '#run/memo.ts';
-import type { LoadedPlugin } from '#run/plugin/index.ts';
 
 /** The plugins by name, the project, and its suite. */
 export interface SharedSources {

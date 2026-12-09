@@ -2,8 +2,6 @@ import type { StandardJSONSchemaV1, StandardSchemaV1 } from '@standard-schema/sp
 import type { JsonObject } from 'type-fest';
 
 import type { Message, SkillRun } from '#contract/grade.ts';
-import type { Spell } from '#run/history/index.ts';
-import type { LoadedPlugin } from '#run/plugin/index.ts';
 import type { HarnessDescription, Totals } from '#run/session.ts';
 import type { RateLimit } from '#run/stop.ts';
 
@@ -55,6 +53,35 @@ export interface AgentRun extends SessionRun {
 	readonly continues?: string;
 	/** A recorded turn keeps its session, which the outcome returns as `recording`. */
 	readonly record: boolean;
+}
+
+/** A loaded plugin, which a stored session names by its directory. */
+export interface PluginRoot {
+	readonly name: string;
+	readonly root: string;
+}
+
+/** What a plugin consists of, as POSIX paths below it. */
+export interface ListedFiles {
+	/** The files that change what a session does. */
+	readonly files: readonly string[];
+	/** The ignored directories of installed packages from which the files can import. */
+	readonly packages: readonly string[];
+}
+
+/** How a marketplace lists a plugin. */
+export interface Listing {
+	readonly marketplace: string;
+	/** The directory of the marketplace at or above the plugin. */
+	readonly root: string;
+	/** The entry of the plugin as `marketplace.json` has it. */
+	readonly entry: JsonObject;
+}
+
+/** A plugin at its root and what it consists of there. */
+export interface LoadedPlugin extends PluginRoot, ListedFiles {
+	/** Absent for a plugin that no marketplace lists. */
+	readonly listing?: Listing;
 }
 
 /** A plugin under test and its scope for the harness of the session. */
@@ -150,6 +177,16 @@ export interface HarnessSessions {
 	 */
 	readonly spell: Spell;
 }
+
+/**
+ * The other spellings in which the programs of a session write a directory keyed by kind, such as
+ * the form of a shell. The harness gives every path the same kinds on every system, so that a
+ * recording from one system restores on another.
+ */
+export type Aliases = Readonly<Record<string, string>>;
+
+/** The other spellings of a path keyed by kind. */
+export type Spell = (path: string) => Aliases;
 
 /** Runs the sessions with the tool servers in this process and with its own settings, such as `claude({ model })` from `@ascendo/adapter-claude`. */
 export interface Harness {

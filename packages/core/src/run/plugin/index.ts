@@ -4,7 +4,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import type { JsonValue } from 'type-fest';
 import { z } from 'zod';
 
-import type { PluginScope } from '#adapter/harness.ts';
+import type { Listing, LoadedPlugin, PluginScope } from '#adapter/harness.ts';
 import { AscendoError } from '#errors.ts';
 import { compareCodeUnits } from '#order.ts';
 import { toPosix } from '#posix.ts';
@@ -19,16 +19,16 @@ import {
 	isAgentManifest,
 	manifestServersOf,
 } from './declarations.ts';
-import type { LoadedPlugin, LoadedSource } from './layout.ts';
+import type { LoadedSource } from './layout.ts';
 import { listPluginFiles, type Project } from './list/index.ts';
-import { directoryOfEntry, Marketplace, type Listing } from './marketplace.ts';
+import { directoryOfEntry, Marketplace } from './marketplace.ts';
 import { fullDigest, pluginDigests, type PluginDigests } from './scope.ts';
 import { parsePluginFile, PluginSourceError } from './source.ts';
 
 export { copyPlugins, type PluginCopy } from './copy/index.ts';
 export { isAgentManifest, UnsupportedMcpError } from './declarations.ts';
 export { parseFrontMatter, splitFrontMatter } from './front.ts';
-export { layOutPlugin, type LoadedPlugin, type LoadedSource } from './layout.ts';
+export { layOutPlugin, type LoadedSource } from './layout.ts';
 export { checkScope, isInert, surfaceDigests, type PluginDigests } from './scope.ts';
 export {
 	parseManifest,

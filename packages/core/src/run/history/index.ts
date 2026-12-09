@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import type { Writable } from 'type-fest';
 import { z } from 'zod';
 
+import type { PluginRoot, Spell } from '#adapter/harness.ts';
 import { digestPaths } from '#run/digest/index.ts';
 import { readJson, replaceDirectory, writeJson } from '#run/files.ts';
 import { ObservedDigests, StoredPessimization } from '#run/generation.ts';
@@ -18,7 +19,7 @@ import {
 	type WorldState,
 } from '#run/snapshot.ts';
 
-import { scrub, type Aliases, type Location, type Locations } from './scrub.ts';
+import { scrub, type Location, type Locations } from './scrub.ts';
 
 const Meta = z.strictObject({
 	/** The harness versions that recorded the turn and the turns that it continues. */
@@ -128,21 +129,12 @@ export async function writeRecording(staging: string, { meta, recording, ...stat
 	]);
 }
 
-/** A loaded plugin, which a stored session names by its directory. */
-export interface PluginRoot {
-	readonly name: string;
-	readonly root: string;
-}
-
 /** The session of a recording, which the harness restores for each session that continues it. */
 export async function readSession(directory: string) {
 	return await readFile(join(directory, SESSION), 'utf8');
 }
 
-export { restore, scrub, type Aliases, type Location, type Locations } from './scrub.ts';
-
-/** The other spellings of a path keyed by kind. */
-export type Spell = (path: string) => Aliases;
+export { restore, scrub, type Location, type Locations } from './scrub.ts';
 
 interface LocationPaths {
 	readonly cwd: string;
