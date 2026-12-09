@@ -29,6 +29,8 @@ export interface DigestedServer {
 export interface Invocation {
 	/** The project directory, which holds `.ascendo/`. */
 	readonly root: string;
+	/** The temporary directory of the invocation, which holds the plugin copy and every home. */
+	readonly directory: string;
 	readonly settings: Settings;
 	/** Every plugin of the plugin source with the scope of this harness by name. A session loads the plugins of its set. */
 	readonly plugins: ReadonlyMap<string, ObservedCopy>;

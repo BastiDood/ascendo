@@ -137,6 +137,8 @@ export async function readSession(directory: string) {
 export { restore, scrub, type Location, type Locations } from './scrub.ts';
 
 interface LocationPaths {
+	/** The temporary directory of the invocation, which holds every other location but the session ID. */
+	readonly invocation: string;
 	readonly cwd: string;
 	readonly home: string;
 	/** Where the harness keeps its state, when that is outside `home`. */
@@ -146,11 +148,12 @@ interface LocationPaths {
 
 /** The locations with the aliases that `spell` gives each one. */
 export function locationsOf(
-	{ cwd, home, state, session }: LocationPaths,
+	{ invocation, cwd, home, state, session }: LocationPaths,
 	plugins: readonly PluginRoot[],
 	spell: Spell,
 ) {
 	const locations: Writable<Locations> = {
+		invocation: locate(invocation, spell),
 		cwd: locate(cwd, spell),
 		home: locate(home, spell),
 		plugins: Object.fromEntries(plugins.map(({ name, root }) => [name, locate(root, spell)])),

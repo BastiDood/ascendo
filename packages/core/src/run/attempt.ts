@@ -328,7 +328,12 @@ async function runAttemptSession(
 			plugins: evalCase.plugins,
 		});
 		return await storeSession(
-			{ staging, spell: invocation.sandbox.sessions.spell, digests: invocation.digests },
+			{
+				staging,
+				invocation: invocation.directory,
+				spell: invocation.sandbox.sessions.spell,
+				digests: invocation.digests,
+			},
 			launched,
 		);
 	});
@@ -336,13 +341,15 @@ async function runAttemptSession(
 
 interface SessionTarget {
 	readonly staging: string;
+	/** The temporary directory of the invocation. */
+	readonly invocation: string;
 	readonly spell: Spell;
 	/** The current digest of each observation, which the stored observations carry. */
 	readonly digests: ReadonlyMap<string, string>;
 }
 
 async function storeSession(
-	{ staging, spell, digests }: SessionTarget,
+	{ staging, invocation, spell, digests }: SessionTarget,
 	{
 		home,
 		cwd,
@@ -354,7 +361,7 @@ async function storeSession(
 	}: Launched,
 ) {
 	const observed = observeSession(plugins, outcome.observed);
-	const locations = locationsOf({ cwd, home, state }, plugins, spell);
+	const locations = locationsOf({ invocation, cwd, home, state }, plugins, spell);
 	const stored = {
 		versions,
 		session,

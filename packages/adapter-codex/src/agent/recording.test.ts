@@ -7,6 +7,7 @@ import { describe, expect, test } from 'vitest';
 import { locationsIn } from './recording.ts';
 
 interface Machine {
+	readonly invocation: string;
 	readonly home: string;
 	readonly codexHome: string;
 	readonly cwd: string;
@@ -18,19 +19,20 @@ const WINDOWS = process.platform === 'win32';
 /** A skill of a plugin as Codex installs it below `CODEX_HOME`. */
 const SKILL = 'plugins/cache/ascendo/probe/local/skills/a/SKILL.md';
 
+const RECORDED = join(
+	WINDOWS ? String.raw`C:\Users\someone\AppData\Local\Temp` : '/home/someone/tmp',
+	'ascendo-a',
+);
 const recorded = machine({
-	home: join(
-		WINDOWS ? String.raw`C:\Users\someone\AppData\Local\Temp` : '/home/someone/tmp',
-		'ascendo-a',
-		'codex',
-		'agents',
-		'0fb5',
-	),
+	invocation: RECORDED,
+	home: join(RECORDED, 'codex', 'agents', '0fb5'),
 	session: '019a-recorded',
 });
 
+const RESUMED = join(WINDOWS ? String.raw`D:\Temp` : '/tmp', 'ascendo-c');
 const resumed = machine({
-	home: join(WINDOWS ? String.raw`D:\Temp` : '/tmp', 'ascendo-c', 'codex', 'agents', '9a1e'),
+	invocation: RESUMED,
+	home: join(RESUMED, 'codex', 'agents', '9a1e'),
 	session: '7f3e-resumed',
 });
 
@@ -86,8 +88,9 @@ function escaped(path: string) {
 	return path.replaceAll('\\', String.raw`\\`);
 }
 
-function machine({ home, session }: Pick<Machine, 'home' | 'session'>) {
+function machine({ invocation, home, session }: Pick<Machine, 'invocation' | 'home' | 'session'>) {
 	return {
+		invocation,
 		home,
 		codexHome: join(dirname(home), '+state', basename(home)),
 		cwd: join(home, 'workspace'),

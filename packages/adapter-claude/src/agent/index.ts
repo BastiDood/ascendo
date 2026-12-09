@@ -20,6 +20,7 @@ export async function runAgent(
 		servers,
 		continues,
 		record,
+		invocation,
 		raw,
 		signal,
 		onTotals,
@@ -35,6 +36,7 @@ export async function runAgent(
 	// Forked, so that the recorded session stays the same.
 	if (typeof continues !== 'undefined') {
 		options.resume = await restoreRecording(continues, {
+			invocation,
 			home,
 			cwd,
 			plugins,
@@ -67,6 +69,7 @@ export async function runAgent(
 	const started = session.init?.session_id;
 	if (record && typeof started !== 'undefined') {
 		outcome.recording = await readRecording({
+			invocation,
 			home,
 			cwd,
 			session: started,

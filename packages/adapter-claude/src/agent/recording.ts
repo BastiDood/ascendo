@@ -7,6 +7,7 @@ import { configOf, PROJECT } from '#session/index.ts';
 
 /** The directories of a session that its session file names. */
 interface SessionPlace {
+	readonly invocation: string;
 	readonly home: string;
 	readonly cwd: string;
 	readonly plugins: readonly PluginRoot[];
@@ -19,9 +20,16 @@ interface RecordingSource extends SessionPlace {
 }
 
 /** The session file without the locations of this machine, so that a recording is portable. */
-export async function readRecording({ home, cwd, session, plugins, spell }: RecordingSource) {
+export async function readRecording({
+	invocation,
+	home,
+	cwd,
+	session,
+	plugins,
+	spell,
+}: RecordingSource) {
 	const text = await readFile(pathOf(home, session), 'utf8');
-	return scrub(text, locationsOf({ cwd, home, session }, plugins, spell));
+	return scrub(text, locationsOf({ invocation, cwd, home, session }, plugins, spell));
 }
 
 /**
@@ -30,12 +38,15 @@ export async function readRecording({ home, cwd, session, plugins, spell }: Reco
  */
 export async function restoreRecording(
 	recording: string,
-	{ home, cwd, plugins, spell }: SessionPlace,
+	{ invocation, home, cwd, plugins, spell }: SessionPlace,
 ) {
 	const session = crypto.randomUUID();
 	const file = pathOf(home, session);
 	await mkdir(dirname(file), { recursive: true });
-	await writeFile(file, restore(recording, locationsOf({ cwd, home, session }, plugins, spell)));
+	await writeFile(
+		file,
+		restore(recording, locationsOf({ invocation, cwd, home, session }, plugins, spell)),
+	);
 
 	return session;
 }

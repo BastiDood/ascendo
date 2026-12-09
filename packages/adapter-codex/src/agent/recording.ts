@@ -9,6 +9,7 @@ import type { Rollout } from './rollouts.ts';
 
 /** The directories of a session that its rollout names. */
 export interface SessionPlace {
+	readonly invocation: string;
 	readonly home: string;
 	/** `CODEX_HOME`, which is outside `home`. */
 	readonly codexHome: string;
@@ -68,6 +69,9 @@ export async function restoreRecording(recording: string, place: SessionPlace) {
 }
 
 /** The locations that a rollout names, `CODEX_HOME` with the plugins that Codex installed below it among them. */
-export function locationsIn({ home, codexHome, cwd, plugins }: SessionPlace, session: string) {
-	return locationsOf({ cwd, home, state: codexHome, session }, plugins, spell);
+export function locationsIn(
+	{ invocation, home, codexHome, cwd, plugins }: SessionPlace,
+	session: string,
+) {
+	return locationsOf({ invocation, cwd, home, state: codexHome, session }, plugins, spell);
 }

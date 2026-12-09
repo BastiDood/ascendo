@@ -153,7 +153,7 @@ function recordedTurn(
 			session: { errors },
 		},
 	}: Launched,
-	{ digests, sandbox }: Pick<Invocation, 'digests' | 'sandbox'>,
+	{ directory, digests, sandbox }: Pick<Invocation, 'directory' | 'digests' | 'sandbox'>,
 ) {
 	if (typeof totals === 'undefined') {
 		throw new TurnRecordingError(job, ['the session ended with no result']);
@@ -175,7 +175,11 @@ function recordedTurn(
 			observed: digestObserved(seen, digests),
 			pessimized: scrubbedCauses(
 				seen.pessimized,
-				locationsOf({ cwd, home, state }, plugins, sandbox.sessions.spell),
+				locationsOf(
+					{ invocation: directory, cwd, home, state },
+					plugins,
+					sandbox.sessions.spell,
+				),
 			),
 		},
 		recording,

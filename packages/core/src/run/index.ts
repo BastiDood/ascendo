@@ -266,6 +266,7 @@ async function startHarness(
 	// The memos of the generations and the recordings call back into the invocation that holds them.
 	const invocation: Invocation = {
 		root,
+		directory,
 		settings: resolveSettings(harness, concurrency),
 		plugins,
 		digests: observationDigests(plugins.values()),

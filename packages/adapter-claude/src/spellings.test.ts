@@ -7,6 +7,7 @@ const TEMP = String.raw`C:\Users\someone\AppData\Local\Temp`;
 
 interface Machine {
 	readonly temp: string;
+	readonly invocation: string;
 	readonly home: string;
 	readonly cwd: string;
 	readonly plugin: string;
@@ -16,6 +17,7 @@ const RECORDED_HOME = `${TEMP}\\ascendo-a\\claude\\agents\\0fb5`;
 
 const recorded = {
 	temp: TEMP,
+	invocation: `${TEMP}\\ascendo-a`,
 	home: RECORDED_HOME,
 	cwd: `${RECORDED_HOME}\\workspace`,
 	plugin: String.raw`X:\projects\plugin`,
@@ -36,12 +38,14 @@ describe('a recording', () => {
 
 		const windows = {
 			temp: String.raw`D:\Temp`,
+			invocation: String.raw`D:\Temp\ascendo-c`,
 			home: String.raw`D:\Temp\ascendo-c\claude\agents\9a1e`,
 			cwd: String.raw`D:\Temp\ascendo-c\claude\agents\9a1e\workspace`,
 			plugin: String.raw`E:\checkout\plugin`,
 		};
 		const linux = {
 			temp: '/tmp',
+			invocation: '/tmp/ascendo-c',
 			home: '/tmp/ascendo-c/claude/agents/9a1e',
 			cwd: '/tmp/ascendo-c/claude/agents/9a1e/workspace',
 			plugin: '/home/ci/plugin',
@@ -90,9 +94,11 @@ function escaped(path: string) {
 	return path.replaceAll('\\', String.raw`\\`);
 }
 
-function locationsIn({ temp, home, cwd, plugin }: Machine, session: string) {
-	return locationsOf({ cwd, home, session }, [{ name: 'triage', root: plugin }], path =>
-		spellIn(temp, path),
+function locationsIn({ temp, invocation, home, cwd, plugin }: Machine, session: string) {
+	return locationsOf(
+		{ invocation, cwd, home, session },
+		[{ name: 'triage', root: plugin }],
+		path => spellIn(temp, path),
 	);
 }
 

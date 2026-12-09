@@ -164,6 +164,7 @@ export async function launch(
 		...run,
 		...opened,
 		...paths,
+		invocation: invocation.directory,
 		overrides: ownOverrides(overrides, settings.run.harness),
 		plugins,
 		sandbox,

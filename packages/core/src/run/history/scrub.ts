@@ -8,6 +8,11 @@ export interface Location {
 
 /** The directories that a stored session names, which differ on every run and every machine. */
 export interface Locations {
+	/**
+	 * The temporary directory of the invocation. A path below it that no other location covers, such
+	 * as the directory that holds the plugin roots, keeps no name of this machine.
+	 */
+	readonly invocation: Location;
 	readonly cwd: Location;
 	/** The home of the session, which also holds the state of the harness unless `state` does. */
 	readonly home: Location;
@@ -105,8 +110,9 @@ function positionOf(text: string, search: string, from: number) {
 }
 
 /** Each spelling of each location with its placeholder. Each plugin has its own placeholder with its name. */
-function entriesOf({ cwd, home, state, plugins, session }: Locations) {
+function entriesOf({ invocation, cwd, home, state, plugins, session }: Locations) {
 	const named: [string, Location][] = [
+		['invocation', invocation],
 		['cwd', cwd],
 		['home', home],
 		...Object.entries(plugins).map(

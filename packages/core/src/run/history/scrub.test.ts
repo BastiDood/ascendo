@@ -2,11 +2,13 @@ import { describe, expect, test } from 'vitest';
 
 import { restore, scrub } from './scrub.ts';
 
-const HOME = String.raw`C:\Temp\ascendo-abc\claude\agents\0fb5`;
+const INVOCATION = String.raw`C:\Temp\ascendo-abc`;
+const HOME = String.raw`${INVOCATION}\claude\agents\0fb5`;
 /** The spelling of `HOME` inside a JSON string. */
 const ESCAPED_HOME = String.raw`C:\\Temp\\ascendo-abc\\claude\\agents\\0fb5`;
 
 const recorded = {
+	invocation: { path: INVOCATION, aliases: { drive: '/c/Temp/ascendo-abc' } },
 	cwd: {
 		path: `${HOME}\\workspace`,
 		aliases: { drive: '/c/Temp/ascendo-abc/claude/agents/0fb5/workspace' },
@@ -27,6 +29,7 @@ describe(scrub, () => {
 			String.raw`${HOME}\workspace\notes.md`,
 			'X:/projects/plugin/skills/hello',
 			String.raw`${ESCAPED_HOME}\\.claude\\projects\\session\\1.jsonl`,
+			String.raw`C:\\Temp\\ascendo-abc\\+plugins\\plugins`,
 		];
 
 		expect(spellings.map(spelling => scrub(spelling, recorded))).toStrictEqual([
@@ -34,6 +37,7 @@ describe(scrub, () => {
 			String.raw`{{ascendo:cwd}}\notes.md`,
 			'{{ascendo:plugin:probe}}/skills/hello',
 			String.raw`{{ascendo:home}}\\.claude\\projects\\session\\1.jsonl`,
+			String.raw`{{ascendo:invocation}}\\+plugins\\plugins`,
 		]);
 	});
 
@@ -49,7 +53,12 @@ describe(scrub, () => {
 		expect.assertions(1);
 
 		const posix = { path: '/tmp/run', aliases: { drive: '/tmp/run' } };
-		const locations = { cwd: posix, home: posix, plugins: {} };
+		const locations = {
+			invocation: { path: '/tmp', aliases: {} },
+			cwd: posix,
+			home: posix,
+			plugins: {},
+		};
 
 		expect(scrub('/tmp/run/a', locations)).toBe('{{ascendo:cwd}}/a');
 	});
@@ -58,6 +67,7 @@ describe(scrub, () => {
 		expect.assertions(2);
 
 		const nested = {
+			invocation: { path: '/tmp', aliases: {} },
 			cwd: { path: '/tmp/home/workspace', aliases: {} },
 			home: { path: '/tmp/home', aliases: {} },
 			plugins: {},
@@ -72,6 +82,7 @@ describe(scrub, () => {
 		expect.assertions(2);
 
 		const outside = {
+			invocation: { path: '/tmp', aliases: {} },
 			cwd: { path: '/tmp/agents/0fb5/workspace', aliases: {} },
 			home: { path: '/tmp/agents/0fb5', aliases: {} },
 			state: { path: '/tmp/agents/+state/0fb5', aliases: { url: 'file:///tmp/s' } },
@@ -98,6 +109,7 @@ describe(restore, () => {
 		expect.assertions(1);
 
 		const current = {
+			invocation: { path: '/home/ci', aliases: {} },
 			cwd: { path: '/home/ci/run/workspace', aliases: { drive: '/home/ci/run/workspace' } },
 			home: { path: '/home/ci/run', aliases: { drive: '/home/ci/run' } },
 			plugins: {},

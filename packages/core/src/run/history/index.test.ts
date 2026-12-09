@@ -2,13 +2,17 @@ import { describe, expect, test } from 'vitest';
 
 import { locationsOf, scrubbedCauses } from './index.ts';
 
-const HOME = String.raw`C:\Temp\ascendo-abc\codex\agents\0fb5`;
-const STATE = String.raw`C:\Temp\ascendo-abc\codex\agents\+state\0fb5`;
+const INVOCATION = String.raw`C:\Temp\ascendo-abc`;
+const HOME = String.raw`${INVOCATION}\codex\agents\0fb5`;
+const STATE = String.raw`${INVOCATION}\codex\agents\+state\0fb5`;
 const PROBE = String.raw`${STATE}\plugins\cache\ascendo\probe`;
 
 const locations = locationsOf(
-	{ cwd: String.raw`${HOME}\workspace`, home: HOME, state: STATE },
-	[{ name: 'probe', root: String.raw`${PROBE}\local` }],
+	{ invocation: INVOCATION, cwd: String.raw`${HOME}\workspace`, home: HOME, state: STATE },
+	[
+		{ name: 'probe', root: String.raw`${PROBE}\local` },
+		{ name: 'oncall', root: String.raw`${INVOCATION}\+plugins\plugins\oncall` },
+	],
 	() => ({}),
 );
 
@@ -37,5 +41,24 @@ describe(scrubbedCauses, () => {
 			},
 			{ plugin: 'probe', reason: 'opaque' },
 		]);
+	});
+
+	test('scrubs a directory below the invocation that holds the plugin roots', () => {
+		expect.assertions(1);
+
+		const call = String.raw`Glob {"path":"C:\\Temp\\ascendo-abc\\+plugins\\plugins"}`;
+		const [scrubbed] = scrubbedCauses(
+			[{ plugin: 'oncall', reason: 'unexplained', cause: { kind: 'call', text: call } }],
+			locations,
+		);
+
+		expect(scrubbed).toStrictEqual({
+			plugin: 'oncall',
+			reason: 'unexplained',
+			cause: {
+				kind: 'call',
+				text: String.raw`Glob {"path":"{{ascendo:invocation}}\\+plugins\\plugins"}`,
+			},
+		});
 	});
 });

@@ -53,6 +53,11 @@ export interface AgentRun extends SessionRun {
 	readonly continues?: string;
 	/** A recorded turn keeps its session, which the outcome returns as `recording`. */
 	readonly record: boolean;
+	/**
+	 * The temporary directory of the invocation, which holds `home`, `state`, and every plugin copy. A
+	 * stored session names it by its own placeholder.
+	 */
+	readonly invocation: string;
 }
 
 /** A loaded plugin, which a stored session names by its directory. */
