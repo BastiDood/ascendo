@@ -42,3 +42,5 @@ After a feature, a fix, a refactor, or any other notable change:
 2. Run the formatter `pnpm fmt:fix`.
 3. Run the type checker `pnpm check`.
 4. Run the tests `pnpm test`.
+
+Put temporary outputs and artifacts of the project (e.g., sample reports) in `.scratchpad/`.

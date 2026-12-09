@@ -1,8 +1,11 @@
-node_modules/
+/.ascendo/
+/.claude/worktrees/
+/.scratchpad/
+
 dist/
+node_modules/
 *.tsbuildinfo
-.ascendo/
-.claude/worktrees/
+
 .env
 .env.*
 !.env.example
