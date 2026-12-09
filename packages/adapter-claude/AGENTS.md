@@ -4,7 +4,6 @@ This package is the Harness of Claude Code. It derives the Plugin Scope of each 
 
 ## Plugin Scope
 
-- The Plugin Scope reproduces the plugin loader and the inline shell scanner of the Claude Code binary that `@anthropic-ai/claude-agent-sdk` bundles. When the lockfile moves that package, check each rule against the new binary. The tests encode the old behavior. They keep passing after the binary drifts.
 - Never fall back to a narrower Unit. A Plugin Scope that is too narrow reuses Verdicts that an edit made stale.
 
 ## Sessions
