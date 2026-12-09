@@ -28,6 +28,7 @@ The "Defined Terms" of the architecture are the required vocabulary of code, com
 - Prefer iterators and generators to arrays that the code walks once. Read each file and directory once per Invocation.
 - Use plain string operations where they do the job. Never use a `RegExp` for them.
 - Write no helper that only wraps one expression.
+- tsdown writes `exports` and `publishConfig.exports` of each package that it builds. Change the entries of its config instead. Then run the `prepack` script of the package.
 - Write ASCII only in code, tests, and docs. Where a font ligature renders a glyph, write its ASCII sequence, such as `->` for an arrow or `...` for an ellipsis. Comments and the text that a reporter shows to users may use other typographic glyphs where they read more clearly. Examples are middle dots, plus-minus signs, and Greek letters.
 - No comment, JSDoc, test name, error message, or document joins two clauses as "X, <preposition> Y", "X, and Y", or "X, because Y". Split the sentence. A serial list keeps its Oxford comma.
 - Tests pass structured data to pure logic. No test holds JSON text or data recorded on a real machine such as a user path or a session ID. Keep the parsing of JSON and JSONL in a thin wrapper around the logic. The wrapper needs no test.
