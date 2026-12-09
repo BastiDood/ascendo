@@ -1,8 +1,7 @@
 import type { JsonObject } from 'type-fest';
 
 import type { Harness } from '#adapter/harness.ts';
-
-import type { ConfigExport } from './discover/index.ts';
+import type { Config } from '#contract/config.ts';
 
 /**
  * A harness by its ID and the settings that its sessions start from. It is a type, so that the keys
@@ -36,7 +35,7 @@ function settingsOf({ id, settings }: Harness) {
 }
 
 /** The harnesses of the suite in the order that `+config.ts` lists them. */
-export function harnessesOf({ harness }: Pick<ConfigExport, 'harness'>) {
+export function harnessesOf({ harness }: Pick<Config, 'harness'>) {
 	return 'start' in harness ? [harness] : harness;
 }
 

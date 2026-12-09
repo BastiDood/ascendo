@@ -1,7 +1,6 @@
 import type { DatabaseAdapter } from '#adapter/database.ts';
 
 import type { Sandbox, ToolListing } from './agent/index.ts';
-import type { ChainGeneration } from './attempt.ts';
 import type { Server, Case, Turn } from './discover/index.ts';
 import type { Recording } from './history/index.ts';
 import type { Homes } from './homes.ts';
@@ -14,7 +13,7 @@ import type { Slots } from './schedule.ts';
 import type { Settings } from './settings.ts';
 import type { HarnessVersions } from './stale.ts';
 import type { StartCopy, StartOrigin } from './starts.ts';
-import type { Store } from './store.ts';
+import type { ChainGeneration, Store } from './store.ts';
 
 /** A copy of a plugin with its plugin scope for the harness. Observation finds its files through the trie. */
 export interface ObservedCopy extends ScopedCopy {

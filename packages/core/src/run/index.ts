@@ -3,7 +3,7 @@ import { basename, join } from 'node:path';
 import type { Harness } from '#adapter/harness.ts';
 
 import { listTools } from './agent/index.ts';
-import { markOf, runAttempt, type ChainGeneration } from './attempt.ts';
+import { markOf, runAttempt } from './attempt.ts';
 import { CONDITIONS } from './condition.ts';
 import { createTemplate } from './database.ts';
 import { digestWithImports } from './digest/index.ts';
@@ -46,14 +46,15 @@ import {
 } from './report.ts';
 import { ROLES, type Role } from './role.ts';
 import { Scheduler } from './schedule.ts';
-import { FIRST_WAVE, plannedRuns, reasonOf, sizedCasesOf, type SizedCase } from './score/index.ts';
+import { plannedRuns, reasonOf, sizedCasesOf, type SizedCase } from './score/index.ts';
 import { selectCases } from './select.ts';
 import { harnessesOf, judgeOf, resolveSettings } from './settings.ts';
 import { copyStarts } from './starts.ts';
 import { RateLimitedError, stopOf, type RateLimit } from './stop.ts';
-import { Store } from './store.ts';
+import { Store, type ChainGeneration } from './store.ts';
 import { TemporaryDirectory } from './temporary.ts';
 import { recordTurn } from './turn.ts';
+import { FIRST_WAVE } from './wave.ts';
 
 export interface RunOptions extends SuiteSource {
 	readonly mode: Mode;

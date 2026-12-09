@@ -16,7 +16,7 @@ import type {
 import type { Fault as FaultContract } from '#contract/world.ts';
 import { AscendoError } from '#errors.ts';
 import { ROLES } from '#run/role.ts';
-import { DEFAULT_MAX_RUNS, FIRST_WAVE } from '#run/score/index.ts';
+import { DEFAULT_MAX_RUNS, FIRST_WAVE } from '#run/wave.ts';
 import { accepts } from '#schema.ts';
 
 export class InvalidSuiteFileError extends AscendoError {

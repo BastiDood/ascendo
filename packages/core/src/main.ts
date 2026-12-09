@@ -14,8 +14,6 @@ import { fsum } from 'd3-array';
 import { CONDITIONS } from '#run/condition.ts';
 import type { Role } from '#run/role.ts';
 import {
-	DEFAULT_MAX_RUNS,
-	FIRST_WAVE,
 	hypothesisOf,
 	judgeRoles,
 	plannedRuns,
@@ -28,6 +26,7 @@ import {
 	type SizingReason,
 	type Verdict,
 } from '#run/score/index.ts';
+import { DEFAULT_MAX_RUNS, FIRST_WAVE } from '#run/wave.ts';
 
 const BOUND = 0.025;
 

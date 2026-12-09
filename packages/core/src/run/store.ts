@@ -9,12 +9,14 @@ import type { UnitId } from '#adapter/harness.ts';
 import { logsDirectory, storeDirectory } from '#artifacts.ts';
 import type { Message, SkillRun, WorkspaceChange } from '#contract/grade.ts';
 
+import type { Condition } from './condition.ts';
 import { ifExists, move, readJson, removeTree, writeJson } from './files.ts';
 import {
 	numbersAmong,
 	ObservedDigests,
 	StoredPessimization,
 	type Generation,
+	type Reuse,
 	type StoredAttempt,
 	type StoredGeneration,
 } from './generation.ts';
@@ -466,4 +468,24 @@ export async function writeSession(
 
 function jsonOf(value: StoredSession | StoredTrace) {
 	return `${JSON.stringify(value, null, '\t')}\n`;
+}
+
+/**
+ * The generation of a chain of sessions that every attempt of the chain uses in an invocation. It
+ * holds the stored session of each attempt that completed, which a later run reuses. An errored
+ * session runs again. Its error can come from the harness, the API, or the network. It thus says
+ * nothing about the case. The run replaces its directory, its grades included.
+ */
+export interface ChainGeneration {
+	readonly case: string;
+	readonly condition: Condition;
+	readonly generation: Generation;
+	/**
+	 * The random ID of the generation. Another invocation can delete the generation between two
+	 * waves and start one of the same number. Its mark then differs.
+	 */
+	readonly mark: string;
+	/** Why the invocation reused the stored attempts of the generation or ran them again. */
+	readonly reuse: Reuse;
+	readonly sessions: ReadonlyMap<number, StoredSession>;
 }

@@ -1,4 +1,4 @@
-import { FIRST_WAVE } from './score/index.ts';
+import { FIRST_WAVE } from './wave.ts';
 
 /** Both modes run both conditions in waves. `lite` stops after the first wave. `full` sizes a second wave to the verdict of each role. */
 export type Mode = 'lite' | 'full';

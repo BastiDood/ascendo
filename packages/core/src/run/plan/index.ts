@@ -4,7 +4,7 @@ import { compareCodeUnits } from '#order.ts';
 import type { Condition } from '#run/condition.ts';
 import { digestValue } from '#run/digest/index.ts';
 import type { Role } from '#run/role.ts';
-import { FIRST_WAVE } from '#run/score/index.ts';
+import { FIRST_WAVE } from '#run/wave.ts';
 
 export interface PlannedTurn {
 	readonly parent?: this;

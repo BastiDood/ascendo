@@ -13,8 +13,6 @@ import { differenceOf } from './verdict.ts';
 
 export { CONFIDENCE, POWER, wilson, type Interval, type Tally } from './statistics.ts';
 export {
-	DEFAULT_MAX_RUNS,
-	FIRST_WAVE,
 	plannedRuns,
 	reasonOf,
 	sizedCasesOf,

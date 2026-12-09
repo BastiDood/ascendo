@@ -18,7 +18,6 @@ import {
 	digestObserved,
 	type Generation,
 	type ObservedDigests,
-	type Reuse,
 } from './generation.ts';
 import {
 	castJudge,
@@ -47,18 +46,20 @@ import { observeSession, type Pessimization } from './observe/index.ts';
 import { unionOf } from './pin/index.ts';
 import type { AttemptJob, Chain, TurnJob } from './plan/index.ts';
 import { pessimizationsOf, type FinishedRun } from './report.ts';
-import { FIRST_WAVE, scoreRun } from './score/index.ts';
+import { scoreRun } from './score/index.ts';
 import { statusOf } from './session.ts';
 import { settleAll, settledValue } from './settle.ts';
 import { isStale, sortVersions, type RunVersions } from './stale.ts';
 import {
 	Calls,
 	writeSession,
+	type ChainGeneration,
 	type Entry,
 	type StoredSession,
 	type StoredSessionAttempt,
 } from './store.ts';
 import { createTranscript, suiteCalls } from './transcript.ts';
+import { FIRST_WAVE } from './wave.ts';
 
 /** What one attempt shares between its grading steps. */
 interface Graded {
@@ -215,26 +216,6 @@ export function caseChainKey(
 			overrides: ownOverrides(overrides, invocation.settings.run.harness),
 		},
 	);
-}
-
-/**
- * The generation of a chain of sessions that every attempt of the chain uses in an invocation. It
- * holds the stored session of each attempt that completed, which a later run reuses. An errored
- * session runs again. Its error can come from the harness, the API, or the network. It thus says
- * nothing about the case. The run replaces its directory, its grades included.
- */
-export interface ChainGeneration {
-	readonly case: string;
-	readonly condition: Condition;
-	readonly generation: Generation;
-	/**
-	 * The random ID of the generation. Another invocation can delete the generation between two
-	 * waves and start one of the same number. Its mark then differs.
-	 */
-	readonly mark: string;
-	/** Why the invocation reused the stored attempts of the generation or ran them again. */
-	readonly reuse: Reuse;
-	readonly sessions: ReadonlyMap<number, StoredSession>;
 }
 
 /**

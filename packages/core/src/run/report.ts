@@ -6,7 +6,6 @@ import type { Writable } from 'type-fest';
 import { reportsDirectory } from '#artifacts.ts';
 import type { WorkspaceChange } from '#contract/grade.ts';
 
-import type { ChainGeneration } from './attempt.ts';
 import { CONDITIONS, type Condition } from './condition.ts';
 import type { ChosenGeneration, ObservedDigests } from './generation.ts';
 import type { GradedRun, JudgeSession } from './grade/index.ts';
@@ -41,7 +40,6 @@ import {
 	type RoleVerdict,
 	type CaseInput,
 	type ComparedCaseSummary,
-	FIRST_WAVE,
 	POWER,
 	TARGET,
 	type SizingReason,
@@ -56,7 +54,9 @@ import {
 	type StaleRuns,
 } from './stale.ts';
 import type { Stop } from './stop.ts';
+import type { ChainGeneration } from './store.ts';
 import { REPORT_VERSION } from './version.ts';
+import { FIRST_WAVE } from './wave.ts';
 
 /**
  * The next invocation repeats only what the stop cut off. A session that had not finished runs again.
