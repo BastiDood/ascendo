@@ -9,7 +9,7 @@ import type { Sandbox } from '#run/agent/index.ts';
 import type { Judge } from '#run/discover/index.ts';
 import { emptySessionDirectories, type SessionPaths } from '#run/homes.ts';
 import { redactValue } from '#run/redact.ts';
-import { describeSession, type SessionDescription } from '#run/session.ts';
+import { describeSession, ownTotals, type SessionDescription, type Totals } from '#run/session.ts';
 import { settleAll } from '#run/settle.ts';
 
 export const Verdict = z.strictObject({
@@ -164,6 +164,9 @@ export function resolveJudge(harness: string, { frontMatter: { votes }, override
 }
 
 async function castVote({ vote, rubric, overrides, paths, raw, sandbox, signal }: BallotOptions) {
+	// Each report of the session is a running total. It adds only what the session spent since the
+	// report before it.
+	let counted: Totals | undefined;
 	const reported = await sandbox.judges.judge({
 		prompt: `<grading_criteria>\n${rubric}\n</grading_criteria>`,
 		instructions: SYSTEM_PROMPT,
@@ -174,7 +177,8 @@ async function castVote({ vote, rubric, overrides, paths, raw, sandbox, signal }
 		signal,
 		// Every vote that ends with a result costs, also one whose verdict is invalid.
 		onTotals(totals) {
-			sandbox.ledger.add('judge', totals);
+			sandbox.ledger.add('judge', ownTotals(totals, counted));
+			counted = totals;
 		},
 	});
 

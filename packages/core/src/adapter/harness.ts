@@ -34,7 +34,8 @@ interface SessionRun {
 	readonly signal: AbortSignal;
 	/**
 	 * Receives what the session reported in total as soon as it reports it, so that its cost counts
-	 * even when the harness fails after the session ends.
+	 * even when the harness fails after the session ends. A session that reports again passes its
+	 * running total, which holds what it reported before.
 	 */
 	readonly onTotals: (totals: Totals) => void;
 }

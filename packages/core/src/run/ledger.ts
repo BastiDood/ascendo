@@ -14,8 +14,8 @@ export interface CostTotals {
 }
 
 /**
- * Every session adds its tokens and its cost when it ends, so that a session whose run is stopped or
- * reused later still counts toward what this invocation spent.
+ * Every session adds its tokens and its cost as it reports them, so that a session whose run is
+ * stopped or reused later still counts toward what this invocation spent.
  */
 export class Ledger {
 	readonly #agent = new Tally();

@@ -70,13 +70,17 @@ export async function runAgent({
 	const before = await hashFiles(run.cwd, async path => await readFile(path));
 
 	const carried = resume?.carried;
+	// Each report of the session is a running total. It adds only what the session spent since the
+	// report before it.
+	let counted = carried;
 	// The first tool failure ends the session. Its error becomes the error of the run.
 	const session: Writable<Omit<HarnessRun, 'servers'>> = {
 		...run,
 		record: kind === 'recording',
 		signal: AbortSignal.any([signal, toolFailure.signal]),
 		onTotals(totals) {
-			ledger.add(kind, ownTotals(totals, carried));
+			ledger.add(kind, ownTotals(totals, counted));
+			counted = totals;
 		},
 	};
 	if (typeof resume !== 'undefined') session.continues = resume.recording;

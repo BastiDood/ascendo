@@ -514,6 +514,7 @@ The suite report of each Harness is a versioned JSON document that core exports 
   - The Votes count toward the report of the Harness whose Runs they grade. They run on the judge Harness. The agent Sessions and the Recordings run on the run Harness.
   - A Harness without a price for a model reports tokens and no dollars. Each kind therefore gives `costUsd` only when every Session of that kind reported a cost. A partial sum would understate it.
   - Every Session that ends with a result adds its own tokens and cost when it reports the result. This also holds for a Session whose Run a stop ends later, whose Vote fails, or whose Harness fails after the Session ends.
+  - A Session can report a result more than once, such as when a background task wakes it after its first result. Each result is a running total. Each result thus adds only what the Session spent since the result before it.
   - A Session that continues a Recording counts only what it spent itself. The Recording is thus not counted twice. The Session details give the same own cost and tokens.
 
 Each Invocation adds a report. Only the clean operation deletes one. It deletes the reports and the raw logs below `.ascendo/local/`. It deletes every leftover below `staging/` of each Store. It keeps the Pins: they are the deliberate reference. `asc pin` reads the reports. After a clean, it therefore needs another `full` Invocation, which reuses the Store. Only the sync operation owns the generated types. The clean operation therefore keeps them.
