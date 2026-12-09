@@ -21,18 +21,19 @@ const decoder = new TextDecoder();
  */
 registerHooks({
 	load(url, context, next) {
+		const jsx = url.endsWith('.tsx');
 		const component = COMPONENTS.some(directory => url.startsWith(directory));
-		if (!component || !/\.tsx?$/v.test(url)) return next(url, context);
+		const compiles = component && (jsx || url.endsWith('.ts'));
+		if (!compiles) return next(url, context);
 
 		const { source } = next(url, { ...context, format: 'module' });
 		const filename = fileURLToPath(url);
 		const text = typeof source === 'string' ? source : decoder.decode(source);
-		const typescript = filename.endsWith('.tsx')
-			? compileSolid({ source: text, filename, generate: 'ssr' })
-			: text;
+		const typescript = jsx ? compileSolid({ source: text, filename, generate: 'ssr' }) : text;
 
 		// The compiled component has no JSX left. It therefore parses as TypeScript.
-		const { code, errors } = transformSync(filename.replace(/\.tsx$/v, '.ts'), typescript);
+		const parsed = jsx ? `${filename.slice(0, -'.tsx'.length)}.ts` : filename;
+		const { code, errors } = transformSync(parsed, typescript);
 		if (errors.length > 0) throw new AggregateError(errors, `Cannot compile ${filename}`);
 
 		return { format: 'module', source: code, shortCircuit: true };

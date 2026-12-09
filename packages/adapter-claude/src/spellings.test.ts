@@ -110,6 +110,6 @@ function driveForm(path: string) {
 
 /** The Git Bash form of a path below the temp folder of the line, written out by hand. */
 function gitBash(path: string) {
-	const [, below = ''] = path.split(/\\Temp\\/v);
+	const [, below = ''] = path.split('\\Temp\\');
 	return `/tmp/${below.replaceAll('\\', '/')}`;
 }

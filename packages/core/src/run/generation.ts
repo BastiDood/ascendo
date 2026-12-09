@@ -64,20 +64,23 @@ interface GenerationRule {
 	readonly digests: ReadonlyMap<string, string>;
 }
 
-/** The name of a generation or an attempt. */
-const NUMBER = /^[1-9]\d*$/v;
-
 /** An entry of a directory as `readdir` lists it with its file types. */
 export interface Entry {
 	readonly name: string;
 	readonly isDirectory: () => boolean;
 }
 
-/** The numbers of the numbered directories among the entries, such as attempts. They come in no order. */
-export function* numbersAmong(entries: Iterable<Entry>) {
-	for (const entry of entries) {
-		if (entry.isDirectory() && NUMBER.test(entry.name)) yield Number(entry.name);
-	}
+/**
+ * The numbers of the numbered directories among the entries, such as attempts. They come in no
+ * order. The store names a generation or an attempt by its number as `String` writes it.
+ */
+export function numbersAmong(entries: Iterable<Entry>) {
+	return Iterator.from(entries).flatMap(entry => {
+		const number = Number(entry.name);
+		const numbered =
+			Number.isSafeInteger(number) && number > 0 && String(number) === entry.name;
+		return entry.isDirectory() && numbered ? [number] : [];
+	});
 }
 
 /** A plugin with its name and its digests under its plugin scope for the harness of the invocation. */

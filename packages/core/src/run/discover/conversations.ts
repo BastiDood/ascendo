@@ -6,7 +6,7 @@ import { AscendoError } from '#errors.ts';
 import { compareCodeUnits } from '#order.ts';
 import { isPublic } from '#suite/names.ts';
 
-import { groupEntries, type EntryFile } from './layout.ts';
+import { groupEntries, type EntryFile, type GroupedFile } from './layout.ts';
 
 export interface TurnFile {
 	readonly id: string;
@@ -67,11 +67,19 @@ export class TurnCycleError extends AscendoError {
 	}
 }
 
-/** The ID of a conversation is one segment because a turn reference is `<conversation>/<turn>`. */
-const CONVERSATION_FILE = /^\+conversations\/(?<id>[^\/]+)\/(?<role>[^\/]+)$/v;
-
 export function groupConversationFiles(paths: readonly string[]) {
-	return groupEntries(paths, CONVERSATION_FILE).map(([id, files]) => toConversation(id, files));
+	return groupEntries(paths, conversationFileOf).map(([id, files]) => toConversation(id, files));
+}
+
+/** The ID of a conversation is one segment because a turn reference is `<conversation>/<turn>`. */
+function conversationFileOf(path: string) {
+	const [root, id, role, ...deeper] = path.split('/');
+	if (root !== '+conversations' || typeof id === 'undefined' || typeof role === 'undefined') {
+		return;
+	}
+	if (deeper.length > 0) return;
+
+	return { id, path, role } satisfies GroupedFile;
 }
 
 function toConversation(id: string, files: readonly EntryFile[]) {

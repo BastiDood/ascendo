@@ -137,11 +137,6 @@ const Trigger = z.string().transform((text, { issues }) => {
 	return { plugin, name } satisfies TriggerContract;
 });
 
-const TURN_REFERENCE = /^[^\/]+\/[^\/]+$/v;
-
-// A turn of a conversation, as `<conversation>/<turn>`, which is also the key of the turn.
-const TurnReference = z.string().regex(TURN_REFERENCE, 'Expected <conversation>/<turn>.');
-
 // Every case states what it measures, so that no verdict rests on a default.
 const CaseRole = z.enum(ROLES);
 
@@ -181,7 +176,8 @@ export const PromptFrontMatter = z.union([
 	}),
 	z.strictObject({
 		...CaseFields,
-		after: TurnReference,
+		// A turn of a conversation, as `<conversation>/<turn>`. That is also the key of the turn.
+		after: z.string(),
 		plugins: InheritedPlugins,
 		servers: InheritedServers,
 	}),

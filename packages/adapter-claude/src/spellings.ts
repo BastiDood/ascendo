@@ -24,11 +24,10 @@ export function shellOf(path: string, temp: string) {
 }
 
 function driveOf(path: string) {
+	// The root of a drive is its letter, a `:`, and a separator. `win32` reads only `A` to `Z` as a letter.
 	const { root } = win32.parse(path);
-	const drive = /^(?<letter>[A-Za-z]):[\\\/]$/v.exec(root);
-	const letter = drive?.groups?.letter;
-	if (typeof letter === 'undefined') return path;
+	if (root.length !== 3 || root.charAt(1) !== ':') return path;
 
-	const segments = path.slice(root.length).split(/[\\\/]/v);
-	return `/${[letter.toLowerCase(), ...segments].join('/')}`;
+	const letter = root.charAt(0).toLowerCase();
+	return `/${letter}/${path.slice(root.length).replaceAll('\\', '/')}`;
 }

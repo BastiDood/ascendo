@@ -6,7 +6,7 @@ import { AscendoError } from '#errors.ts';
 import { compareCodeUnits } from '#order.ts';
 import { isModule, isPublic } from '#suite/names.ts';
 
-import { groupEntries, type EntryFile } from './layout.ts';
+import { groupEntries, type EntryFile, type GroupedFile } from './layout.ts';
 
 export interface GraderFile {
 	/** The name of the file, so that a grader and a judge of one stem differ. */
@@ -46,11 +46,8 @@ export class NestedCaseError extends AscendoError {
 	}
 }
 
-/** The ID of a case is its path below `+cases/`, up to the first `+` name. */
-const CASE_FILE = /^\+cases\/(?<id>.+?)\/(?<role>\+[^\/]+)(?:\/(?<name>[^\/]+))?$/v;
-
 export function groupCaseFiles(paths: readonly string[]) {
-	const cases = groupEntries(paths, CASE_FILE).map(([id, files]) => toCase(id, files));
+	const cases = groupEntries(paths, caseFileOf).map(([id, files]) => toCase(id, files));
 
 	for (const { id } of cases) {
 		const outer = cases.find(({ id: other }) => id.startsWith(`${other}/`));
@@ -58,6 +55,24 @@ export function groupCaseFiles(paths: readonly string[]) {
 	}
 
 	return cases;
+}
+
+/**
+ * The ID of a case is its path below `+cases/` up to the first `+` name. That name is the role. At
+ * most one name follows it, such as the file name of a grader.
+ */
+function caseFileOf(path: string) {
+	const [root, ...segments] = path.split('/');
+	const at = segments.findIndex(segment => segment.startsWith('+'));
+	if (root !== '+cases' || at < 1) return;
+
+	const [role, ...names] = segments.slice(at);
+	if (typeof role === 'undefined' || names.length > 1) return;
+
+	const file: Writable<GroupedFile> = { id: segments.slice(0, at).join('/'), path, role };
+	const [name] = names;
+	if (typeof name !== 'undefined') file.name = name;
+	return file;
 }
 
 function toCase(id: string, files: readonly EntryFile[]) {

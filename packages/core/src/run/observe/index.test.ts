@@ -150,8 +150,8 @@ describe(observeSession, () => {
 	test('rejects a unit or a plugin that the session did not load', () => {
 		expect.assertions(2);
 
-		expect(() => observe({ units: ['tracker:skills/gone/SKILL.md'] })).toThrow(/no unit/u);
-		expect(() => observe({ whole: ['gone'] })).toThrow(/did not load/u);
+		expect(() => observe({ units: ['tracker:skills/gone/SKILL.md'] })).toThrow('no unit');
+		expect(() => observe({ whole: ['gone'] })).toThrow('did not load');
 	});
 
 	test.for([
