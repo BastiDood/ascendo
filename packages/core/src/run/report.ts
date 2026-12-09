@@ -42,7 +42,7 @@ import {
 	type ComparedCaseSummary,
 	POWER,
 	TARGET,
-	type SizingReason,
+	type WaveStop,
 } from './score/index.ts';
 import type { SessionDescription } from './session.ts';
 import type { Settings } from './settings.ts';
@@ -146,13 +146,6 @@ export function pessimizationWarnings(pessimized: readonly RunPessimization[]) {
 		if ('cause' in pessimization) causes.push(pessimization.cause);
 	}
 	return warnings.values();
-}
-
-/** How many runs the waves of a role planned and why they stopped. */
-export interface WaveStop {
-	/** The planned runs of each case in each condition, also the ones that errored. */
-	readonly runs: number;
-	readonly reason: SizingReason;
 }
 
 /** A verdict of `full` and the stop of the waves of its role. */

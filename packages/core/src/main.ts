@@ -17,7 +17,7 @@ import {
 	hypothesisOf,
 	judgeRoles,
 	plannedRuns,
-	reasonOf,
+	waveStopOf,
 	sizedCasesOf,
 	tallyOf,
 	wilson,
@@ -203,7 +203,7 @@ function simulate({ role, cases }: Scenario, random: () => number) {
 	drawWave(runs, cases, random, { first: FIRST_WAVE + 1, last: planned });
 
 	const sized = sizedCasesOf(ids, runs);
-	const reason = reasonOf(sized, { runs: planned, maxRuns: DEFAULT_MAX_RUNS });
+	const { reason } = waveStopOf(sized, { runs: planned, maxRuns: DEFAULT_MAX_RUNS });
 	return { verdict: verdictOf(role, sized), runs: planned, reason } satisfies Outcome;
 }
 

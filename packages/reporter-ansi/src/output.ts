@@ -21,8 +21,8 @@ import {
 	type RunRecord,
 	type SettingChange,
 	type SizedVerdict,
-	type SizingReason,
 	type Verdict,
+	type WaveStop,
 	triggerName,
 } from '@ascendo/core';
 import { fsum, max } from 'd3-array';
@@ -157,24 +157,36 @@ function wavesText(
 	const parts =
 		typeof waves === 'undefined'
 			? []
-			: [`${count.format(waves.runs)} runs per case`, ...reasonParts(mode, waves.reason)];
+			: [`${count.format(waves.runs)} runs per case`, ...reasonParts(mode, waves)];
 	parts.push(
 		typeof detectable === 'undefined' ? goal : `detects ${formatRate(detectable)} ${goal}`,
 	);
 	return parts.join(' · ');
 }
 
-/** The stop reason, then what lets the role reach the target when it did not. `lite` stops at the first wave, which a `full` run continues. */
-function reasonParts(mode: Mode, reason: SizingReason) {
-	switch (reason) {
+/**
+ * The stop reason, then the runs per case that the interval predicts would reach the target, then
+ * what lets the role reach it. `lite` stops at the first wave, which a `full` run continues.
+ */
+function reasonParts(mode: Mode, stop: WaveStop) {
+	switch (stop.reason) {
 		case 'reached':
 			return ['reached'];
 		case 'fell-short':
-			return ['fell-short'];
-		case 'max-runs':
-			return mode === 'lite' ? ['first wave', 'run full'] : ['max-runs', 'raise maxRuns'];
+			return typeof stop.needed === 'undefined'
+				? ['fell-short']
+				: [
+						'fell-short',
+						`about ${count.format(stop.needed)} runs per case reach the target`,
+					];
+		case 'max-runs': {
+			const needed = `about ${count.format(stop.needed)} runs per case reach the target`;
+			return mode === 'lite'
+				? ['first wave', needed, 'run full']
+				: ['max-runs', needed, 'raise maxRuns'];
+		}
 		case 'needs-cases':
-			return ['needs-cases', 'add cases'];
+			return ['needs-cases', 'consider adding more cases over more runs'];
 	}
 }
 

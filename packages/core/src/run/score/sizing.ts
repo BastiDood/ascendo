@@ -16,7 +16,36 @@ import { MARGIN, unionInterval } from './verdict.ts';
 /** A role stops when the effect that it detects with 80% power is at most the margin. */
 export const TARGET = MARGIN;
 
-export type SizingReason = 'reached' | 'fell-short' | 'max-runs' | 'needs-cases';
+/** The runs per case that the waves of a role planned in each condition, also the ones that errored. */
+interface PlannedWaves {
+	readonly runs: number;
+}
+
+interface Reached extends PlannedWaves {
+	readonly reason: 'reached';
+}
+
+/** The planned runs missed the target. `needed` is absent when no number of runs reaches it. */
+interface FellShort extends PlannedWaves {
+	readonly reason: 'fell-short';
+	readonly needed?: number;
+}
+
+/** The role ran `maxRuns`. The interval predicts that `needed` runs per case reach the target. */
+interface MaxRuns extends PlannedWaves {
+	readonly reason: 'max-runs';
+	readonly needed: number;
+}
+
+/** No number of runs reaches the target. Only more cases can. */
+interface NeedsCases extends PlannedWaves {
+	readonly reason: 'needs-cases';
+}
+
+/** How many runs the waves of a role planned and why they stopped. */
+export type WaveStop = Reached | FellShort | MaxRuns | NeedsCases;
+
+export type SizingReason = WaveStop['reason'];
 
 /** The scores of the completed runs of one counted case. */
 export interface SizedCase {
@@ -92,18 +121,47 @@ export function plannedRuns(cases: readonly SizedCase[], { runs, maxRuns }: Budg
 
 /**
  * Why the waves of a role stopped, read after its last wave: it reached the target, the planned runs
- * fell short of it, or it ran `maxRuns` and names what would help.
+ * fell short of it, or it ran `maxRuns` and names what would help. A role that missed the target
+ * names the runs per case that would reach it, when any number of runs would.
  */
-export function reasonOf(cases: readonly SizedCase[], { runs, maxRuns }: Budget): SizingReason {
+export function waveStopOf(cases: readonly SizedCase[], { runs, maxRuns }: Budget): WaveStop {
 	const spread = spreadOf(cases);
-	if (typeof spread === 'undefined') return 'needs-cases';
-	if (detectable(spread.union, spread.estimate) <= TARGET) return 'reached';
-	return runs < maxRuns ? 'fell-short' : limitReasonOf(spread);
+	if (typeof spread === 'undefined') return { runs, reason: 'needs-cases' };
+	if (detectable(spread.union, spread.estimate) <= TARGET) return { runs, reason: 'reached' };
+
+	const needed = neededRuns(spread, runs);
+	if (runs < maxRuns) {
+		return typeof needed === 'undefined'
+			? { runs, reason: 'fell-short' }
+			: { runs, reason: 'fell-short', needed };
+	}
+	return typeof needed === 'undefined'
+		? { runs, reason: 'needs-cases' }
+		: { runs, reason: 'max-runs', needed };
 }
 
-/** At `maxRuns`: more runs would reach the target, or only the spread between the cases is left. */
-function limitReasonOf(spread: Spread) {
-	return detectable(limitUnion(spread), spread.estimate) <= TARGET ? 'max-runs' : 'needs-cases';
+/**
+ * The fewest runs per case above `runs` whose predicted interval detects the target. It is absent
+ * when no safe integer does. The predicted interval only narrows with more runs. The search thus
+ * doubles the runs until they reach the target. It then halves the gap.
+ */
+function neededRuns(spread: Spread, runs: number) {
+	// With endless runs, only the spread between the cases is left.
+	if (detectable(limitUnion(spread), spread.estimate) > TARGET) return;
+
+	let missed = runs;
+	let reached = 2 * runs;
+	while (detectable(predictedUnion(spread, reached), spread.estimate) > TARGET) {
+		if (reached > Number.MAX_SAFE_INTEGER / 2) return;
+		missed = reached;
+		reached *= 2;
+	}
+	while (reached - missed > 1) {
+		const middle = Math.floor((missed + reached) / 2);
+		if (detectable(predictedUnion(spread, middle), spread.estimate) <= TARGET) reached = middle;
+		else missed = middle;
+	}
+	return reached;
 }
 
 /** The paired interval needs two cases. One case thus has no spread. */

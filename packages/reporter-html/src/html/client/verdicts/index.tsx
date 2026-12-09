@@ -5,7 +5,7 @@ import {
 	type Report,
 	type RoleVerdict,
 	type SizedVerdict,
-	type SizingReason,
+	type WaveStop,
 } from '@ascendo/core';
 import { Shift } from '@ascendo/ui/charts.tsx';
 import { formatChange, formatCount, formatRate, TONE } from '@ascendo/ui/format.ts';
@@ -227,7 +227,7 @@ function VerdictCard({
 							<dt class="text-muted-foreground">Runs</dt>
 							<dd>
 								{formatCount(waves.runs)} runs per case.{' '}
-								{stopText(mode, waves.reason)}
+								<WaveStopText mode={mode} stop={waves} />
 							</dd>
 						</>
 					)}
@@ -243,19 +243,33 @@ function VerdictCard({
 	);
 }
 
-/** Why the waves stopped adding runs to the role. `lite` stops at the first wave, which a `full` run continues. */
-function stopText(mode: Mode, reason: SizingReason) {
-	switch (reason) {
+/**
+ * Why the waves stopped adding runs to the role and the runs per case that the interval predicts
+ * would reach the target. `lite` stops at the first wave, which a `full` run continues.
+ */
+function WaveStopText({ mode, stop }: { mode: Mode; stop: WaveStop }) {
+	switch (stop.reason) {
 		case 'reached':
 			return 'Stopped because the role reached the target.';
 		case 'fell-short':
-			return 'Stopped after the planned runs, which fell just short of the target.';
+			return typeof stop.needed === 'undefined'
+				? 'Stopped after the planned runs, which fell just short of the target.'
+				: `Stopped after the planned runs, which fell just short of the target. About ${formatCount(stop.needed)} runs per case would reach it.`;
 		case 'max-runs':
-			return mode === 'lite'
-				? 'Stopped after the first wave. A full run adds the runs that the role needs.'
-				: 'Stopped because the role needs more runs than maxRuns allows.';
+			return mode === 'lite' ? (
+				<>
+					Stopped after the first wave. About {formatCount(stop.needed)} runs per case
+					would reach the target. A <code>full</code> run adds the runs that the role
+					needs.
+				</>
+			) : (
+				<>
+					Stopped because the role needs about {formatCount(stop.needed)} runs per case,
+					more than <code>maxRuns</code> allows.
+				</>
+			);
 		case 'needs-cases':
-			return 'Stopped because more runs cannot reach the target. Add cases.';
+			return 'Stopped because more runs cannot reach the target. Consider adding more cases over more runs.';
 	}
 }
 

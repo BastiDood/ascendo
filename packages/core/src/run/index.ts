@@ -42,11 +42,10 @@ import {
 	type InterruptedRun,
 	type Report,
 	type RunRecord,
-	type WaveStop,
 } from './report.ts';
 import { ROLES, type Role } from './role.ts';
 import { Scheduler } from './schedule.ts';
-import { plannedRuns, reasonOf, sizedCasesOf, type SizedCase } from './score/index.ts';
+import { plannedRuns, sizedCasesOf, waveStopOf, type SizedCase } from './score/index.ts';
 import { selectCases } from './select.ts';
 import { harnessesOf, judgeOf, resolveSettings } from './settings.ts';
 import { copyStarts } from './starts.ts';
@@ -384,8 +383,8 @@ async function runWaves(waves: Waves, role: Role) {
 		if (isHalted(invocation)) return { role, records };
 	}
 
-	const reason = reasonOf(sizedCasesOf(ids, records), { runs, maxRuns: waves.maxRuns });
-	return { role, records, waves: { runs, reason } satisfies WaveStop };
+	const stop = waveStopOf(sizedCasesOf(ids, records), { runs, maxRuns: waves.maxRuns });
+	return { role, records, waves: stop };
 }
 
 /**
@@ -498,7 +497,6 @@ export {
 	type RunRecord,
 	type SizedVerdict,
 	type Sizing,
-	type WaveStop,
 } from './report.ts';
 export type { Cause, Pessimization, PessimizationReason } from './observe/index.ts';
 export type { ChosenGeneration, Reuse } from './generation.ts';
@@ -514,6 +512,7 @@ export type {
 	SizingReason,
 	SuiteSummary,
 	Verdict,
+	WaveStop,
 } from './score/index.ts';
 export {
 	InvalidPinError,

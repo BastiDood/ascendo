@@ -92,6 +92,8 @@ The Waves of a Role stop for one of four reasons:
 | `max-runs`    | The Role reached `maxRuns`. More Runs would meet the target.                                                     | Raise `maxRuns`. After `lite`, run `full`.      |
 | `needs-cases` | The Role has fewer than two counted Cases, or at `maxRuns` the spread between its Cases alone misses the target. | Add Cases to the Role.                          |
 
+A Role that misses the target also names `needed` when the interval with endless Runs reaches the target: the fewest Runs per Case whose prediction reaches it, computed with the spread of every completed Run. `max-runs` always names it. Without it, the Waves of a Role at `maxRuns` stop with `needs-cases`. `needed` only informs the reader. No Wave runs it.
+
 The stop reads only the width of the interval, never the Verdict. The Runs of a Role count planned Attempts, errored ones included. The Second Wave never runs an errored Attempt again. It starts at the next Attempt number.
 
 `pnpm --filter @ascendo/core simulate` runs the Waves and the Verdict of core on synthetic pass and fail Runs. A simulated rate is itself an estimate. The check therefore gives each false-Verdict rate with its 95% interval. It exits with 1 when the whole interval of a rate lies above 2.5%.

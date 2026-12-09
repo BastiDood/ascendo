@@ -14,13 +14,14 @@ import { differenceOf } from './verdict.ts';
 export { CONFIDENCE, POWER, wilson, type Interval, type Tally } from './statistics.ts';
 export {
 	plannedRuns,
-	reasonOf,
+	waveStopOf,
 	sizedCasesOf,
 	tallyOf,
 	TARGET,
 	type SizedCase,
 	type SizedRun,
 	type SizingReason,
+	type WaveStop,
 } from './sizing.ts';
 export {
 	hypothesisOf,

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { plannedRuns, reasonOf, sizedCasesOf } from './sizing.ts';
+import { plannedRuns, sizedCasesOf, waveStopOf } from './sizing.ts';
 
 describe(plannedRuns, () => {
 	// With every run passing, only the Newcombe interval has width: its half-width is
@@ -22,7 +22,10 @@ describe(plannedRuns, () => {
 		expect.assertions(2);
 
 		expect(plannedRuns(same(1, passes(2)), { runs: 2, maxRuns: 10 })).toBe(2);
-		expect(reasonOf(same(1, passes(2)), { runs: 2, maxRuns: 10 })).toBe('needs-cases');
+		expect(waveStopOf(same(1, passes(2)), { runs: 2, maxRuns: 10 })).toStrictEqual({
+			runs: 2,
+			reason: 'needs-cases',
+		});
 	});
 
 	test('a role whose cases disagree beyond the target spends its runs up to the limit', () => {
@@ -58,26 +61,37 @@ describe(plannedRuns, () => {
 	});
 });
 
-describe(reasonOf, () => {
-	// As in the first test of `decide`: 12 canaries that pass every run detect 0.106 at 4 runs and
+describe(waveStopOf, () => {
+	// As in the first test of `plannedRuns`: 12 canaries that pass every run detect 0.106 at 4 runs and
 	// 0.086 at 5 runs, against the target of 0.1.
 	test('a second wave that reaches the target stops as reached', () => {
 		expect.assertions(1);
 
-		expect(reasonOf(same(12, passes(5)), { runs: 5, maxRuns: 10 })).toBe('reached');
+		expect(waveStopOf(same(12, passes(5)), { runs: 5, maxRuns: 10 })).toStrictEqual({
+			runs: 5,
+			reason: 'reached',
+		});
 	});
 
-	test('a second wave below maxRuns that misses the target fell short', () => {
+	test('a second wave below maxRuns that misses the target fell short and names the runs that reach it', () => {
 		expect.assertions(1);
 
-		expect(reasonOf(same(12, passes(4)), { runs: 4, maxRuns: 10 })).toBe('fell-short');
+		expect(waveStopOf(same(12, passes(4)), { runs: 4, maxRuns: 10 })).toStrictEqual({
+			runs: 4,
+			reason: 'fell-short',
+			needed: 5,
+		});
 	});
 
 	test('a second wave at maxRuns names what would reach the target', () => {
 		expect.assertions(2);
 
 		// More runs would narrow the Newcombe interval to the target; the spread of these cases is 0.
-		expect(reasonOf(same(12, passes(4)), { runs: 4, maxRuns: 4 })).toBe('max-runs');
+		expect(waveStopOf(same(12, passes(4)), { runs: 4, maxRuns: 4 })).toStrictEqual({
+			runs: 4,
+			reason: 'max-runs',
+			needed: 5,
+		});
 		// The plugin always wins two cases and always loses two: only the spread between them is left.
 		const cases = [
 			{ baseline: [0, 0, 0], plugin: [1, 1, 1] },
@@ -85,7 +99,23 @@ describe(reasonOf, () => {
 			{ baseline: [0, 0, 0], plugin: [1, 1, 1] },
 			{ baseline: [1, 1, 1], plugin: [0, 0, 0] },
 		];
-		expect(reasonOf(cases, { runs: 3, maxRuns: 3 })).toBe('needs-cases');
+		expect(waveStopOf(cases, { runs: 3, maxRuns: 3 })).toStrictEqual({
+			runs: 3,
+			reason: 'needs-cases',
+		});
+	});
+
+	// As in the test of `plannedRuns` with one run per case: the pooled bound meets the target only
+	// from 42 runs. The search doubles past 42 and then narrows back to it.
+	test('names runs far beyond maxRuns', () => {
+		expect.assertions(1);
+
+		const cases = [...same(6, [1]), ...same(6, [0])];
+		expect(waveStopOf(cases, { runs: 1, maxRuns: 1 })).toStrictEqual({
+			runs: 1,
+			reason: 'max-runs',
+			needed: 42,
+		});
 	});
 });
 
