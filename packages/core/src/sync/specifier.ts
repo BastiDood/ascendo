@@ -91,7 +91,11 @@ interface Match {
 /** The subpath import that covers `file` most specifically, or else a relative path from `from`. */
 export function toSpecifier({ imports, file, from }: SpecifierQuery) {
 	const target = `./${file}`;
-	const matches = imports.flatMap(entry => matchImport(entry, target));
+	const matches = imports.reduce<Match[]>((found, entry) => {
+		const match = matchImport(entry, target);
+		if (typeof match !== 'undefined') found.push(match);
+		return found;
+	}, []);
 	const [best] = matches.sort(({ weight: a }, { weight: b }) => b - a);
 	if (typeof best !== 'undefined') return best.specifier;
 
@@ -99,12 +103,13 @@ export function toSpecifier({ imports, file, from }: SpecifierQuery) {
 	return relative.startsWith('.') ? relative : `./${relative}`;
 }
 
-/** The specifier that `entry` gives `target`: zero or one matches. */
-function matchImport(entry: SubpathImport, target: string): Match[] {
+/** The specifier that `entry` gives `target`. Absent when `entry` does not cover `target`. */
+function matchImport(entry: SubpathImport, target: string) {
 	if (entry.kind === 'exact') {
-		return entry.target === target
-			? [{ specifier: entry.key, weight: Number.POSITIVE_INFINITY }]
-			: [];
+		if (entry.target === target) {
+			return { specifier: entry.key, weight: Number.POSITIVE_INFINITY };
+		}
+		return;
 	}
 
 	const { prefix, suffix } = entry.target;
@@ -112,10 +117,11 @@ function matchImport(entry: SubpathImport, target: string): Match[] {
 		target.length >= prefix.length + suffix.length &&
 		target.startsWith(prefix) &&
 		target.endsWith(suffix);
-	if (!covers) return [];
+	if (!covers) return;
 
 	const captured = target.slice(prefix.length, target.length - suffix.length);
-	return [
-		{ specifier: `${entry.key.prefix}${captured}${entry.key.suffix}`, weight: prefix.length },
-	];
+	return {
+		specifier: `${entry.key.prefix}${captured}${entry.key.suffix}`,
+		weight: prefix.length,
+	};
 }
