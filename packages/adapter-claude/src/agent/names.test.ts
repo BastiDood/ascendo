@@ -7,8 +7,8 @@ const PROBE = {
 	name: 'probe',
 	scope: {
 		units: [
-			unit('skills/triage.v2/SKILL.md', ['probe:triage-v2', 'probe:triage-issues']),
-			unit('commands/sub/hello.md', ['probe:sub:hello', 'probe:greet']),
+			unit('skills/triage.v2/SKILL.md', ['triage-v2', 'triage-issues']),
+			unit('commands/sub/hello.md', ['sub:hello', 'greet']),
 		],
 		executes: false,
 		roots: [],

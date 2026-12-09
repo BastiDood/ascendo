@@ -287,7 +287,7 @@ function* unitsOfSkill(
 				if (!isUtf8(content)) throw new SkillFrontMatterError('encoding');
 				return { ...skillOf(decoded, directory), text: decoded };
 			});
-			names.push(`${plugin}:${name}`);
+			names.push(name);
 			// Codex lists a skill by its front matter in every session. Only a body that holds none of
 			// it enters the context on demand. Core splits the file as Claude Code does. That split can
 			// end the front matter before Codex does at `end`, such as at a `---` inside a value. Such a

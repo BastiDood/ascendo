@@ -170,7 +170,7 @@ The Harness reports each skill and each agent that a Session ran as a record: it
 - The Triggers of the Run are the Units that fired. Each appears once. A Harness can name one Unit in several ways, such as by its directory and by the `name` of its front matter. Every name of a Unit therefore counts as the same Trigger.
 - A Trigger of any loaded Plugin counts.
 
-The front matter writes a Trigger as `<plugin>:<name>`. Discovery resolves it through the names of the Plugin Scope of every Harness that runs the Case. It looks only in the Plugins that the Case loads. A Trigger of a Plugin that the Case does not load fails the Run. So does a Trigger that names no Unit for one of the Harnesses. The error names that Harness.
+The front matter writes a Trigger as `<plugin>:<name>`. The name can hold its own `:`, such as `git:push` for a command in `commands/git/`. The Plugin is the text before the first `:`. A Plugin Scope names each Unit within its Plugin, without the `<plugin>:` prefix. Discovery resolves it through the names of the Plugin Scope of every Harness that runs the Case. It looks only in the Plugins that the Case loads. A Trigger of a Plugin that the Case does not load fails the Run. So does a Trigger that names no Unit for one of the Harnesses. The error names that Harness.
 
 The counts and the `MISSED` flag compare Units. The report shows an expected Trigger as the Case writes it. It shows any other Unit that fired as `<plugin>:<anchor>`. For each Case, the report shows how often each expected Trigger fired in the completed Runs of the Plugin Condition. It also shows which other skills or agents of the Plugin fired. A Case whose expected Trigger did not fire in every completed Run of the Plugin Condition has the flag `MISSED`.
 

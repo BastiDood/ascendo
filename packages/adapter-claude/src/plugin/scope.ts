@@ -380,7 +380,10 @@ function rootSkillRuns({ rooted }: Layout, documents: Plugin['documents']) {
 function mainAgentOf(plugin: string, { agent }: Plugin['settings'], agents: readonly Unit[]) {
 	if (typeof agent === 'undefined') return [];
 	const [main, ...rest] = agents.filter(({ names }) =>
-		names.some(agentName => agentName === agent || agentName.endsWith(`:${agent}`)),
+		names.some(own => {
+			const qualified = `${plugin}:${own}`;
+			return qualified === agent || qualified.endsWith(`:${agent}`);
+		}),
 	);
 	if (typeof main === 'undefined' || rest.length > 0) {
 		throw new PluginFileError(plugin, SETTINGS, 'agent');
@@ -457,11 +460,15 @@ function promptOf({ anchor, place, attributes, body, hooks, extras }: Prompt) {
 	} satisfies Unit;
 }
 
-/** The name of the place and the `name` of the front matter within its namespace. */
+/**
+ * The name of the place and the `name` of the front matter within its namespace. A name of a unit
+ * omits the plugin, which leads the namespace.
+ */
 function namesOf({ namespace, leaf }: Place, { name }: Attributes) {
-	const primary = [...namespace, leaf].join(':');
+	const [, ...within] = namespace;
+	const primary = [...within, leaf].join(':');
 	if (name === '') return [primary];
-	const alias = [...namespace, ownNameOf(namespace, name)].join(':');
+	const alias = [...within, ownNameOf(namespace, name)].join(':');
 	return alias === primary ? [primary] : [primary, alias];
 }
 
@@ -483,18 +490,26 @@ function agentOf(
 	const preloads = skills.flatMap(preload => {
 		const [match, ...rest] =
 			[preload, `${plugin}:${preload}`]
-				.map(qualified => prompts.filter(({ names }) => names.includes(qualified)))
+				.values()
+				.map(qualified =>
+					prompts.filter(({ names }) =>
+						names.some(own => `${plugin}:${own}` === qualified),
+					),
+				)
 				.find(({ length }) => length > 0) ??
-			prompts.filter(({ names }) => names.some(unitName => unitName.endsWith(`:${preload}`)));
+			prompts.filter(({ names }) =>
+				names.some(own => `${plugin}:${own}`.endsWith(`:${preload}`)),
+			);
 		if (typeof match === 'undefined' || rest.length > 0) {
 			throw new PluginFileError(plugin, anchor, 'preload');
 		}
 		return [match];
 	});
 	const leaf = name === '' ? posix.basename(anchor, MARKDOWN) : name;
+	const [, ...within] = namespaceOf(plugin, anchor);
 	return {
 		anchor,
-		names: [[...namespaceOf(plugin, anchor), leaf].join(':')],
+		names: [[...within, leaf].join(':')],
 		members: [{ path: anchor, part: 'body' }],
 		includes: [...new Set(preloads.map(({ anchor: included }) => included))],
 		executes: false,

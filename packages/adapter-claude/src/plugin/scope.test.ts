@@ -56,8 +56,8 @@ describe(scopeOf, () => {
 		);
 
 		expect(byAnchor(units, 'names')).toStrictEqual({
-			'skills/review/SKILL.md': ['probe:review'],
-			'skills/triage.v2/SKILL.md': ['probe:triage-v2', 'probe:triage-issues'],
+			'skills/review/SKILL.md': ['review'],
+			'skills/triage.v2/SKILL.md': ['triage-v2', 'triage-issues'],
 		});
 	});
 
@@ -74,7 +74,7 @@ describe(scopeOf, () => {
 		);
 
 		expect(byAnchor(units, 'names')).toStrictEqual({
-			'skills/SKILL.md': ['probe:Root-Skill', 'probe:Root Skill'],
+			'skills/SKILL.md': ['Root-Skill', 'Root Skill'],
 			'skills/inner/SKILL.md': [],
 		});
 	});
@@ -93,9 +93,9 @@ describe(scopeOf, () => {
 		);
 
 		expect(byAnchor(units, 'names')).toStrictEqual({
-			'agents/lint.v2 x.md': ['probe:lint.v2 x'],
-			'agents/reviewer.md': ['probe:code-reviewer'],
-			'agents/team/helper.md': ['probe:team:helper'],
+			'agents/lint.v2 x.md': ['lint.v2 x'],
+			'agents/reviewer.md': ['code-reviewer'],
+			'agents/team/helper.md': ['team:helper'],
 		});
 	});
 
@@ -113,9 +113,9 @@ describe(scopeOf, () => {
 		);
 
 		expect(byAnchor(units, 'names')).toStrictEqual({
-			'commands/git/commit.md': ['probe:git:commit', 'probe:git:ci'],
-			'commands/git/release.v1/SKILL.md': ['probe:git:release.v1'],
-			'commands/hello.md': ['probe:hello'],
+			'commands/git/commit.md': ['git:commit', 'git:ci'],
+			'commands/git/release.v1/SKILL.md': ['git:release.v1'],
+			'commands/hello.md': ['hello'],
 		});
 	});
 

@@ -20,9 +20,9 @@ const PROBE = {
 	name: 'probe',
 	scope: {
 		units: [
-			unit('skills/triage.v2/SKILL.md', ['probe:triage-v2', 'probe:triage-issues']),
-			unit('agents/reviewer.md', ['probe:code-reviewer']),
-			unit('commands/hello.md', ['probe:hello']),
+			unit('skills/triage.v2/SKILL.md', ['triage-v2', 'triage-issues']),
+			unit('agents/reviewer.md', ['code-reviewer']),
+			unit('commands/hello.md', ['hello']),
 		],
 		executes: false,
 		roots: [],

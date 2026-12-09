@@ -74,7 +74,7 @@ export function skillsIn(
 					skill: {
 						kind: 'skill',
 						plugin,
-						name: name.slice(plugin.length + 1),
+						name,
 						unit: `${plugin}:${anchor}`,
 					},
 				}) satisfies InstalledSkill,

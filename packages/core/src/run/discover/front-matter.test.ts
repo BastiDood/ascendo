@@ -11,6 +11,28 @@ describe('front matter of a case', () => {
 		).toStrictEqual({ role: 'target', triggers: [], plugins: ['reviews'], servers: [] });
 	});
 
+	test('reads a trigger whose name holds its own colon', () => {
+		expect.assertions(1);
+
+		const { triggers } = PromptFrontMatter.parse({
+			role: 'target',
+			triggers: ['probe:git:push'],
+		});
+
+		expect(triggers).toStrictEqual([{ plugin: 'probe', name: 'git:push' }]);
+	});
+
+	test.for(['triage', ':triage', 'probe:'])(
+		'rejects the trigger %s without a plugin and a name',
+		trigger => {
+			expect.assertions(1);
+
+			expect(() => PromptFrontMatter.parse({ role: 'target', triggers: [trigger] })).toThrow(
+				'Expected <plugin>:<name>.',
+			);
+		},
+	);
+
 	test('rejects plugins and servers in a case that continues a turn', () => {
 		expect.assertions(2);
 

@@ -231,7 +231,10 @@ export interface Part {
 export interface Unit {
 	/** The file that names the unit. Its `UnitId` is `${plugin}:${anchor}`. */
 	readonly anchor: string;
-	/** Every name by which the harness invokes the unit in the form `<plugin>:<name>`; empty for a unit that only a path mention observes. */
+	/**
+	 * Every name by which the harness invokes the unit within its plugin. The harness invokes it as
+	 * `<plugin>:<name>`. Empty for a unit that only a path mention observes.
+	 */
 	readonly names: readonly string[];
 	readonly members: readonly Part[];
 	/** The anchors of other units of the plugin that a session observes together with this one, such as the skills that an agent preloads. */

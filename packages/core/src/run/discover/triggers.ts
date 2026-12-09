@@ -69,9 +69,7 @@ export function resolveTriggers(
 		if (!loaded.has(plugin)) throw new UnloadedTriggerError(reference);
 
 		const units = harnesses.map(([harness, scopes]) => {
-			const unit = scopes
-				.get(plugin)
-				?.units.find(({ names }) => names.includes(reference.trigger));
+			const unit = scopes.get(plugin)?.units.find(({ names }) => names.includes(name));
 			if (typeof unit === 'undefined') {
 				throw new UnknownTriggerError({ ...reference, harness });
 			}

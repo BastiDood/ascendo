@@ -18,14 +18,14 @@ const HARNESSES = [
 			[
 				'probe',
 				scope(
-					unit(TRIAGE, ['probe:triage-v2', 'probe:triage-issues']),
-					unit('agents/reviewer.md', ['probe:code-reviewer']),
+					unit(TRIAGE, ['triage-v2', 'triage-issues']),
+					unit('agents/reviewer.md', ['code-reviewer']),
 				),
 			],
 			['other', scope(unit('agents/lint.md', ['other:lint']))],
 		]),
 	],
-	['codex', new Map([['probe', scope(unit(TRIAGE, ['probe:triage-issues']))]])],
+	['codex', new Map([['probe', scope(unit(TRIAGE, ['triage-issues']))]])],
 ] satisfies HarnessScopes[];
 
 function scope(...units: readonly Unit[]) {

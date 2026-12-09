@@ -31,7 +31,7 @@ describe(scopeOf, () => {
 		).toStrictEqual([
 			{
 				anchor: 'skills/triage.v2/SKILL.md',
-				names: ['probe:triage-issues'],
+				names: ['triage-issues'],
 				members: [
 					{ path: 'skills/triage.v2/SKILL.md', part: 'body' },
 					{ path: 'skills/triage.v2/scripts/triage.py', part: 'file' },
@@ -41,7 +41,7 @@ describe(scopeOf, () => {
 			},
 			{
 				anchor: 'skills/triage.v2/nested/SKILL.md',
-				names: ['probe:nested'],
+				names: ['nested'],
 				members: [
 					{ path: 'skills/triage.v2/nested/SKILL.md', part: 'body' },
 					{ path: 'skills/triage.v2/nested/data.json', part: 'file' },
@@ -129,7 +129,7 @@ describe(scopeOf, () => {
 		expect(() => scopeOf(plugin)).toThrow(SkillNameError);
 		expect(() => scopeOf(plugin)).toThrow(
 			expect.objectContaining({
-				skill: 'probe:triage-issues',
+				skill: 'triage-issues',
 				anchors: ['skills/a/SKILL.md', 'skills/b/SKILL.md'],
 			}),
 		);

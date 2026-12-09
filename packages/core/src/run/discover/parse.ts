@@ -122,14 +122,19 @@ const Schema = z.looseObject({ '~standard': StandardProps });
 
 const Count = z.int().min(1);
 
-// A skill or an agent of the plugin under test, written `<plugin>:<name>` and read as its parts.
-const Trigger = z
-	.string()
-	.regex(/^[^:\s]+:[^:\s]+$/v, 'Expected <plugin>:<name>.')
-	.transform(text => {
-		const [plugin = '', name = ''] = text.split(':');
-		return { plugin, name } satisfies TriggerContract;
-	});
+// A skill or an agent of the plugin under test, written `<plugin>:<name>` and read as its parts. The
+// plugin ends at the first `:`. The name can hold its own `:`, such as `git:push` for a command in
+// `commands/git/`.
+const Trigger = z.string().transform((text, { issues }) => {
+	const colon = text.indexOf(':');
+	const plugin = colon === -1 ? '' : text.slice(0, colon);
+	const name = text.slice(colon + 1);
+	if (plugin === '' || name === '') {
+		issues.push({ code: 'custom', message: 'Expected <plugin>:<name>.', input: text });
+		return z.NEVER;
+	}
+	return { plugin, name } satisfies TriggerContract;
+});
 
 const TURN_REFERENCE = /^[^\/]+\/[^\/]+$/v;
 

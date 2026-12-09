@@ -37,7 +37,7 @@ export function resolverOf(
 	const units = new Map<string, UnitId>();
 	for (const { name: plugin, scope } of plugins) {
 		for (const { anchor, names } of scope.units) {
-			for (const name of names) units.set(name, `${plugin}:${anchor}`);
+			for (const name of names) units.set(`${plugin}:${name}`, `${plugin}:${anchor}`);
 		}
 	}
 
