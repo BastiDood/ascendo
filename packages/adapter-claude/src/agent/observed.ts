@@ -9,7 +9,7 @@ import type { AgentPlugin, Invoked, SessionReads, UnitId } from '@ascendo/core/a
 
 import { resolverOf, type Listed } from './names.ts';
 
-type Expansion = Pick<UserPromptExpansionHookInput, 'command_name' | 'command_source'>;
+type Expansion = Pick<UserPromptExpansionHookInput, 'command_name'>;
 
 /** A message of a thread with only the fields that the observation reads. */
 type ThreadMessage = AssistantTurn | UserTurn | OtherMessage;
@@ -63,19 +63,21 @@ export function observedOf(
 	const invoked: Invoked[] = [];
 	const units = new Set<UnitId>();
 	let unknown = false;
-	for (const { run, name } of invocationsOf(messages, expansions)) {
-		const resolution = resolve(name);
+	for (const { kind, name } of invocationsOf(messages, expansions)) {
+		const resolution = resolve(kind, name);
 		switch (resolution.type) {
-			case 'unit':
-				units.add(resolution.unit);
-				invoked.push({ ...run, unit: resolution.unit });
+			case 'unit': {
+				const { plugin, name: own, unit } = resolution;
+				units.add(unit);
+				invoked.push({ kind, plugin, name: own, unit });
 				break;
+			}
 			case 'harness':
-				invoked.push(run);
+				invoked.push({ kind, name });
 				break;
 			case 'unknown':
 				unknown = true;
-				invoked.push(run);
+				invoked.push({ kind, name });
 				break;
 		}
 	}
@@ -128,7 +130,7 @@ function* textsOf(content: ToolResultBlockParam['content']) {
 
 /**
  * Each skill and agent that the session ran with its name as the session gave it. A slash command
- * runs its skill without a `Skill` tool use. Only a plugin command names a plugin.
+ * runs its skill without a `Skill` tool use.
  */
 function* invocationsOf(messages: Iterable<ThreadMessage>, expansions: Iterable<Expansion>) {
 	for (const { name, input } of toolUsesOf(messages)) {
@@ -136,12 +138,8 @@ function* invocationsOf(messages: Iterable<ThreadMessage>, expansions: Iterable<
 		if (typeof invocation !== 'undefined') yield invocation;
 	}
 
-	for (const { command_name: name, command_source: source } of expansions) {
-		const run =
-			source === 'plugin'
-				? partsOf('skill', name)
-				: ({ kind: 'skill', name } satisfies Invoked);
-		yield { run, name };
+	for (const { command_name: name } of expansions) {
+		yield { kind: 'skill', name } satisfies Invoked;
 	}
 }
 
@@ -162,28 +160,16 @@ function invocationByTool(tool: string, input: unknown) {
 	switch (tool) {
 		case 'Skill':
 			if ('skill' in input && typeof input.skill === 'string') {
-				return { run: partsOf('skill', input.skill), name: input.skill };
+				return { kind: 'skill', name: input.skill } satisfies Invoked;
 			}
 			break;
 		case 'Agent':
 		case 'Task':
 			if ('subagent_type' in input && typeof input.subagent_type === 'string') {
-				return { run: partsOf('agent', input.subagent_type), name: input.subagent_type };
+				return { kind: 'agent', name: input.subagent_type } satisfies Invoked;
 			}
 			break;
 		default:
 			break;
 	}
-}
-
-/** Claude Code names the skill or agent of a plugin `<plugin>:<name>`. */
-function partsOf(kind: Invoked['kind'], text: string) {
-	const separator = text.indexOf(':');
-	return separator === -1
-		? ({ kind, name: text } satisfies Invoked)
-		: ({
-				kind,
-				plugin: text.slice(0, separator),
-				name: text.slice(separator + 1),
-			} satisfies Invoked);
 }

@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { Row, type DatabaseAdapter } from '#adapter/database.ts';
 import type { Harness } from '#adapter/harness.ts';
 import type { Config } from '#contract/config.ts';
-import type { GradeContext, Grader, Trigger as TriggerContract } from '#contract/grade.ts';
+import type { GradeContext, Grader } from '#contract/grade.ts';
 import type {
 	Icon as IconContract,
 	ToolAnnotations as ToolAnnotationsContract,
@@ -125,18 +125,13 @@ const Schema = z.looseObject({ '~standard': StandardProps });
 
 const Count = z.int().min(1);
 
-// A skill or an agent of the plugin under test, written `<plugin>:<name>` and read as its parts. The
-// plugin ends at the first `:`. The name can hold its own `:`, such as `git:push` for a command in
-// `commands/git/`.
-const Trigger = z.string().transform((text, { issues }) => {
-	const colon = text.indexOf(':');
-	const plugin = colon === -1 ? '' : text.slice(0, colon);
-	const name = text.slice(colon + 1);
-	if (plugin === '' || name === '') {
-		issues.push({ code: 'custom', message: 'Expected <plugin>:<name>.', input: text });
-		return z.NEVER;
-	}
-	return { plugin, name } satisfies TriggerContract;
+// A skill or an agent of a plugin under test by its plugin and its name within the plugin.
+const ExpectedUnit = z.strictObject({ plugin: z.string().min(1), name: z.string().min(1) });
+
+// The skills and the agents that a case expects to fire. A case without them expects none.
+const Triggers = z.strictObject({
+	skills: z.array(ExpectedUnit).default([]),
+	agents: z.array(ExpectedUnit).default([]),
 });
 
 // Every case states what it measures, so that no verdict rests on a default.
@@ -164,8 +159,7 @@ const InheritedServers = z
 
 const CaseFields = {
 	role: CaseRole,
-	// A case without triggers expects none.
-	triggers: z.array(Trigger).default([]),
+	triggers: Triggers.prefault({}),
 	harness: HarnessSet.exactOptional(),
 };
 

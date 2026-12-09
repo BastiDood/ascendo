@@ -687,7 +687,7 @@ describe(scopeOf, () => {
 		});
 	});
 
-	test('drops a name that two units share and runs code when a unit that runs code loses one', () => {
+	test('drops a name that two units of one kind share and runs code when a unit that runs code loses one', () => {
 		expect.assertions(1);
 
 		const { units, executes } = scopeOf(
@@ -701,7 +701,11 @@ describe(scopeOf, () => {
 		);
 
 		expect({ units: byAnchor(units, 'names'), executes }).toStrictEqual({
-			units: { 'agents/a-b.md': [], 'skills/a-b/SKILL.md': [], 'skills/a.b/SKILL.md': [] },
+			units: {
+				'agents/a-b.md': ['a-b'],
+				'skills/a-b/SKILL.md': [],
+				'skills/a.b/SKILL.md': [],
+			},
 			executes: true,
 		});
 	});

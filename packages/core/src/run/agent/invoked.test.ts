@@ -25,8 +25,13 @@ describe(triggersOf, () => {
 
 describe(namedTriggers, () => {
 	const expected = [
-		{ plugin: 'probe', name: 'triage-v2', units: new Map([['claude', TRIAGE]]) },
-		{ plugin: 'probe', name: 'triage-issues', units: new Map([['claude', TRIAGE]]) },
+		{ plugin: 'probe', kind: 'skill', name: 'triage-v2', units: new Map([['claude', TRIAGE]]) },
+		{
+			plugin: 'probe',
+			kind: 'skill',
+			name: 'triage-issues',
+			units: new Map([['claude', TRIAGE]]),
+		},
 	] satisfies ExpectedTrigger[];
 	const unit = { members: [], includes: [], executes: false };
 	const plugins = new Map([
@@ -38,10 +43,16 @@ describe(namedTriggers, () => {
 						{
 							...unit,
 							anchor: 'skills/triage.v2/SKILL.md',
+							kind: 'skill',
 							names: ['triage-v2', 'triage-issues'],
 						},
-						{ ...unit, anchor: 'agents/reviewer.md', names: ['code-reviewer'] },
-						{ ...unit, anchor: 'commands/git/push.md', names: ['git:push'] },
+						{
+							...unit,
+							anchor: 'agents/reviewer.md',
+							kind: 'agent',
+							names: ['code-reviewer'],
+						},
+						{ ...unit, anchor: 'commands/hello.md', kind: 'skill', names: ['hello'] },
 					],
 					executes: false,
 					roots: [],
@@ -54,25 +65,25 @@ describe(namedTriggers, () => {
 		expect.assertions(1);
 
 		expect(namedTriggers([TRIAGE], expected, 'claude', plugins)).toStrictEqual([
-			{ plugin: 'probe', name: 'triage-issues' },
-			{ plugin: 'probe', name: 'triage-v2' },
+			{ plugin: 'probe', kind: 'skill', name: 'triage-issues' },
+			{ plugin: 'probe', kind: 'skill', name: 'triage-v2' },
 		]);
 	});
 
-	test('names any other fired unit by the first name that its scope gives it', () => {
+	test('names any other fired unit by its kind and the first name that its scope gives it', () => {
 		expect.assertions(1);
 
 		expect(
 			namedTriggers(
-				[REVIEWER, TRIAGE, 'probe:commands/git/push.md'],
+				[REVIEWER, TRIAGE, 'probe:commands/hello.md'],
 				expected,
 				'codex',
 				plugins,
 			),
 		).toStrictEqual([
-			{ plugin: 'probe', name: 'code-reviewer' },
-			{ plugin: 'probe', name: 'git:push' },
-			{ plugin: 'probe', name: 'triage-v2' },
+			{ plugin: 'probe', kind: 'agent', name: 'code-reviewer' },
+			{ plugin: 'probe', kind: 'skill', name: 'hello' },
+			{ plugin: 'probe', kind: 'skill', name: 'triage-v2' },
 		]);
 	});
 });

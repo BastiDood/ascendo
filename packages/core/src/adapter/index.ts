@@ -24,6 +24,7 @@ export type {
 	Spell,
 	Unit,
 	UnitId,
+	UnitKind,
 } from './harness.ts';
 export type {
 	AudioContent,

@@ -84,6 +84,7 @@ const PROBE = {
 function unit(anchor: string, more: Partial<Unit> = {}) {
 	return {
 		anchor,
+		kind: 'skill',
 		names: [],
 		members: [{ path: anchor, part: 'body' }],
 		includes: [],

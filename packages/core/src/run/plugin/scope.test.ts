@@ -270,7 +270,7 @@ describe(scopeDigest, () => {
 	});
 
 	test('changes with the classification of the same files', () => {
-		expect.assertions(3);
+		expect.assertions(4);
 
 		const unit = unitOf('skills/a/SKILL.md', {
 			members: [{ path: 'skills/a/SKILL.md', part: 'body' }],
@@ -278,6 +278,7 @@ describe(scopeDigest, () => {
 		const digest = scopeDigest(scopeOf([unit]));
 
 		expect(scopeDigest(scopeOf([{ ...unit, executes: true }]))).not.toBe(digest);
+		expect(scopeDigest(scopeOf([{ ...unit, kind: 'agent' }]))).not.toBe(digest);
 		expect(
 			scopeDigest(
 				scopeOf([{ ...unit, members: [{ path: 'skills/a/SKILL.md', part: 'file' }] }]),
@@ -290,6 +291,7 @@ describe(scopeDigest, () => {
 function unitOf(anchor: string, unit?: Partial<Unit>) {
 	return {
 		anchor,
+		kind: 'skill',
 		names: [],
 		members: [],
 		includes: [],

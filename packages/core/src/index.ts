@@ -14,6 +14,7 @@ export type {
 	Transcript,
 	TranscriptPart,
 	Trigger,
+	TriggerKind,
 	Workspace,
 	WorkspaceChange,
 } from '#contract/grade.ts';

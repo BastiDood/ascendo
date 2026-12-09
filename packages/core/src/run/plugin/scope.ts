@@ -182,8 +182,9 @@ export function unitDigest(plugin: PluginFiles, { members }: Unit) {
 export function scopeDigest({ units, executes, roots }: PluginScope) {
 	return digestValue({
 		units: units
-			.map(({ anchor, names, members, includes, executes: runs }) => ({
+			.map(({ anchor, kind, names, members, includes, executes: runs }) => ({
 				anchor,
+				kind,
 				names: names.toSorted(compareCodeUnits),
 				members: members.map(({ path, part }) => `${part}:${path}`).sort(compareCodeUnits),
 				includes: includes.toSorted(compareCodeUnits),

@@ -69,7 +69,7 @@ export function called<
 }
 
 export interface SkillUsedOptions {
-	/** The plugin of the skill; absent for a skill that belongs to no plugin. */
+	/** The plugin under test of the skill. Without it, `skill` is the whole name that the harness wrote for any other skill. */
 	readonly plugin?: string;
 	readonly skill: string;
 	/** Defaults to at least once. */

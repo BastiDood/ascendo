@@ -24,9 +24,9 @@ export function triggersOf(invoked: readonly Invoked[]) {
 
 /**
  * The triggers of a run of `harness` as the report shows them. Each one appears once. They come in
- * the order of their names. Each expected trigger whose unit fired keeps the name that the case
- * writes. Each other unit that fired shows by the first name that the plugin scope of `harness`
- * gives it.
+ * the order of `compareTriggers`. Each expected trigger whose unit fired keeps the name that the case
+ * writes. Each other unit that fired shows by the first name that the plugin scope of `harness` gives
+ * it.
  */
 export function namedTriggers(
 	fired: readonly UnitId[],
@@ -37,17 +37,14 @@ export function namedTriggers(
 	const named = new Map<string, Trigger>();
 	for (const unit of fired) {
 		const matches = expected.filter(({ units }) => units.get(harness) === unit);
-		for (const trigger of matches.length > 0 ? matches : [unitTrigger(unit, plugins)]) {
-			const { plugin, name } = trigger;
-			named.set(triggerName(trigger), { plugin, name });
+		for (const { plugin, kind, name } of matches.length > 0
+			? matches
+			: [unitTrigger(unit, plugins)]) {
+			const trigger = { plugin, kind, name } satisfies Trigger;
+			named.set(triggerKey(trigger), trigger);
 		}
 	}
-
-	return named
-		.entries()
-		.toArray()
-		.sort(([a], [b]) => compareCodeUnits(a, b))
-		.map(([, trigger]) => trigger);
+	return named.values().toArray().sort(compareTriggers);
 }
 
 /**
@@ -59,12 +56,29 @@ function unitTrigger(unit: UnitId, plugins: ReadonlyMap<string, Pick<AgentPlugin
 	for (const [plugin, { scope }] of plugins) {
 		const scoped = scope.units.find(({ anchor }) => `${plugin}:${anchor}` === unit);
 		const name = scoped?.names[0];
-		if (typeof name !== 'undefined') return { plugin, name } satisfies Trigger;
+		if (typeof scoped === 'undefined' || typeof name === 'undefined') continue;
+		if (scoped.kind !== 'doc') return { plugin, kind: scoped.kind, name } satisfies Trigger;
 	}
 	throw new TypeError(`No plugin scope names the unit ${unit}.`);
 }
 
-/** `<plugin>:<name>`. This is how `triggers` in `+prompt.md` writes a trigger. */
-export function triggerName({ plugin, name }: Trigger) {
-	return `${plugin}:${name}`;
+/** The order of triggers by plugin, kind, and name. */
+export function compareTriggers(
+	{ plugin: aPlugin, kind: aKind, name: aName }: Trigger,
+	{ plugin: bPlugin, kind: bKind, name: bName }: Trigger,
+) {
+	const byPlugin = compareCodeUnits(aPlugin, bPlugin);
+	if (byPlugin !== 0) return byPlugin;
+	const byKind = compareCodeUnits(aKind, bKind);
+	return byKind === 0 ? compareCodeUnits(aName, bName) : byKind;
+}
+
+/** One key for each trigger. Only a map or a set reads it. */
+export function triggerKey({ plugin, kind, name }: Trigger) {
+	return JSON.stringify([plugin, kind, name]);
+}
+
+/** How a report labels a trigger: `Skill(<plugin>:<name>)` or `Agent(<plugin>:<name>)`. */
+export function triggerName({ plugin, kind, name }: Trigger) {
+	return `${kind === 'skill' ? 'Skill' : 'Agent'}(${plugin}:${name})`;
 }

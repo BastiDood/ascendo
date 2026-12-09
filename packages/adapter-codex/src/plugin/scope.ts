@@ -300,6 +300,7 @@ function* unitsOfSkill(
 			if (isInert(path)) {
 				yield {
 					anchor: path,
+					kind: 'doc',
 					names: [],
 					members: [{ path, part: 'body' }],
 					includes: [],
@@ -310,5 +311,5 @@ function* unitsOfSkill(
 			}
 		}
 	}
-	yield { anchor, names, members, includes: [], executes: false } satisfies Unit;
+	yield { anchor, kind: 'skill', names, members, includes: [], executes: false } satisfies Unit;
 }

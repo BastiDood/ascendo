@@ -131,16 +131,30 @@ describe(summarizeCases, () => {
 		expect.assertions(2);
 
 		const runs = [
-			{ ...run('a', 'plugin', 1), triggers: [{ plugin: 'p', name: 'triage' }] },
-			{ ...run('a', 'plugin', 1), triggers: [{ plugin: 'p', name: 'triage' }] },
+			{
+				...run('a', 'plugin', 1),
+				triggers: [{ plugin: 'p', kind: 'skill', name: 'triage' }],
+			},
+			{
+				...run('a', 'plugin', 1),
+				triggers: [{ plugin: 'p', kind: 'skill', name: 'triage' }],
+			},
 			run('a', 'plugin', 1),
-		];
+		] satisfies ScoredRun[];
 		const [a] = summarizeCases(
-			[{ id: 'a', role: 'target', triggers: [{ plugin: 'p', name: 'triage' }] }],
+			[
+				{
+					id: 'a',
+					role: 'target',
+					triggers: [{ plugin: 'p', kind: 'skill', name: 'triage' }],
+				},
+			],
 			runs,
 		);
 
-		expect(a?.triggers.expected).toStrictEqual([{ plugin: 'p', name: 'triage', fired: 2 }]);
+		expect(a?.triggers.expected).toStrictEqual([
+			{ plugin: 'p', kind: 'skill', name: 'triage', fired: 2 },
+		]);
 		expect(a?.flags).toStrictEqual(['MISSED']);
 	});
 
@@ -148,21 +162,51 @@ describe(summarizeCases, () => {
 		expect.assertions(2);
 
 		const runs = [
-			{ ...run('a', 'plugin', 1), triggers: [{ plugin: 'p', name: 'triage' }] },
-			{ ...run('a', 'plugin', 1), triggers: [{ plugin: 'p', name: 'triage' }] },
+			{
+				...run('a', 'plugin', 1),
+				triggers: [{ plugin: 'p', kind: 'skill', name: 'triage' }],
+			},
+			{
+				...run('a', 'plugin', 1),
+				triggers: [{ plugin: 'p', kind: 'skill', name: 'triage' }],
+			},
 			{
 				...run('a', 'plugin', 0),
 				status: 'errored',
-				triggers: [{ plugin: 'p', name: 'triage' }],
+				triggers: [{ plugin: 'p', kind: 'skill', name: 'triage' }],
 			},
 		] satisfies ScoredRun[];
 		const [a] = summarizeCases(
-			[{ id: 'a', role: 'target', triggers: [{ plugin: 'p', name: 'triage' }] }],
+			[
+				{
+					id: 'a',
+					role: 'target',
+					triggers: [{ plugin: 'p', kind: 'skill', name: 'triage' }],
+				},
+			],
 			runs,
 		);
 
-		expect(a?.triggers.expected).toStrictEqual([{ plugin: 'p', name: 'triage', fired: 2 }]);
+		expect(a?.triggers.expected).toStrictEqual([
+			{ plugin: 'p', kind: 'skill', name: 'triage', fired: 2 },
+		]);
 		expect(a?.flags).toStrictEqual([]);
+	});
+
+	test('counts a skill and an agent of one name apart', () => {
+		expect.assertions(1);
+
+		const skill = { plugin: 'p', kind: 'skill', name: 'review' } as const;
+		const agent = { plugin: 'p', kind: 'agent', name: 'review' } as const;
+		const [a] = summarizeCases(
+			[{ id: 'a', role: 'target', triggers: [skill] }],
+			[{ ...run('a', 'plugin', 1), triggers: [agent] }],
+		);
+
+		expect(a?.triggers).toStrictEqual({
+			expected: [{ ...skill, fired: 0 }],
+			unexpected: [{ ...agent, fired: 1 }],
+		});
 	});
 
 	test('gives the Wilson interval of the pass rate, not of the fractional passes', () => {

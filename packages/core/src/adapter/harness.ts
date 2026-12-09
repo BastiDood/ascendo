@@ -1,7 +1,7 @@
 import type { StandardJSONSchemaV1, StandardSchemaV1 } from '@standard-schema/spec';
 import type { JsonObject } from 'type-fest';
 
-import type { Message, SkillRun } from '#contract/grade.ts';
+import type { Message, SkillRun, TriggerKind } from '#contract/grade.ts';
 import type { Runtime } from '#contract/runtimes.ts';
 import type { HarnessDescription, Totals } from '#run/session.ts';
 import type { RateLimit } from '#run/stop.ts';
@@ -136,10 +136,12 @@ export interface SessionReads {
 	readonly opaque: boolean;
 }
 
-/** A skill or an agent that a session ran. One that belongs to no plugin has no `plugin`. */
+/**
+ * A skill or an agent that a session ran. One that resolves to a unit of a plugin under test has its
+ * `plugin`, its name within the plugin, and its `unit`. Any other has the name as the harness wrote it.
+ */
 export interface Invoked extends SkillRun {
-	readonly kind: 'skill' | 'agent';
-	/** The unit of a plugin under test that the name resolves to; absent for one that belongs to no plugin under test. */
+	readonly kind: TriggerKind;
 	readonly unit?: UnitId;
 }
 
@@ -236,10 +238,14 @@ export interface Part {
 	readonly part: 'file' | 'front' | 'body';
 }
 
+/** A skill or an agent invokes its unit by name. A doc enters only by a path mention. */
+export type UnitKind = TriggerKind | 'doc';
+
 /** A part of a plugin that enters the context of a session only on demand. */
 export interface Unit {
 	/** The file that names the unit. Its `UnitId` is `${plugin}:${anchor}`. */
 	readonly anchor: string;
+	readonly kind: UnitKind;
 	/**
 	 * Every name by which the harness invokes the unit within its plugin. The harness invokes it as
 	 * `<plugin>:<name>`. Empty for a unit that only a path mention observes.

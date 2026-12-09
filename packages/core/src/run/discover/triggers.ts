@@ -2,6 +2,18 @@ import type { PluginScope, UnitId } from '#adapter/harness.ts';
 import type { Trigger } from '#contract/grade.ts';
 import { AscendoError } from '#errors.ts';
 
+/** A skill or an agent by its plugin and its name within the plugin. */
+export interface NamedUnit {
+	readonly plugin: string;
+	readonly name: string;
+}
+
+/** The skills and the agents that `triggers` of a case lists. */
+export interface CaseTriggers {
+	readonly skills: readonly NamedUnit[];
+	readonly agents: readonly NamedUnit[];
+}
+
 /** A trigger as the case writes it and the unit that it names for each harness that runs the case. */
 export interface ExpectedTrigger extends Trigger {
 	/** The unit that the trigger names by harness ID. */
@@ -13,19 +25,19 @@ export type HarnessScopes = readonly [harness: string, scopes: ReadonlyMap<strin
 
 export interface TriggerReference {
 	readonly case: string;
-	/** The trigger as `<plugin>:<name>`. */
-	readonly trigger: string;
+	readonly trigger: Trigger;
 }
 
 /** A trigger names a plugin that the case does not load. Such a trigger could never fire. */
 export class UnloadedTriggerError extends AscendoError implements TriggerReference {
 	override readonly name = 'UnloadedTriggerError';
 	readonly case: string;
-	readonly trigger: string;
+	readonly trigger: Trigger;
 
 	constructor({ case: evalCase, trigger }: TriggerReference) {
+		const { plugin, kind, name } = trigger;
 		super(
-			`Case ${evalCase} expects the trigger ${trigger}. The case does not load its plugin.`,
+			`Case ${evalCase} expects the ${kind} \`${name}\` of the plugin \`${plugin}\`. The case does not load the plugin.`,
 		);
 		this.case = evalCase;
 		this.trigger = trigger;
@@ -40,12 +52,13 @@ export interface UnknownTrigger extends TriggerReference {
 export class UnknownTriggerError extends AscendoError implements UnknownTrigger {
 	override readonly name = 'UnknownTriggerError';
 	readonly case: string;
-	readonly trigger: string;
+	readonly trigger: Trigger;
 	readonly harness: string;
 
 	constructor({ case: evalCase, trigger, harness }: UnknownTrigger) {
+		const { plugin, kind, name } = trigger;
 		super(
-			`Case ${evalCase} expects the trigger ${trigger}. It names no unit of its plugin for the harness \`${harness}\`.`,
+			`Case ${evalCase} expects the ${kind} \`${name}\` of the plugin \`${plugin}\`. The plugin has no ${kind} of that name for the harness \`${harness}\`.`,
 		);
 		this.case = evalCase;
 		this.trigger = trigger;
@@ -54,27 +67,33 @@ export class UnknownTriggerError extends AscendoError implements UnknownTrigger 
 }
 
 /**
- * Resolves each trigger of a case through the names of the plugin scopes of every harness that runs
- * the case. A trigger resolves only within the `plugins` that the case loads.
+ * Resolves each trigger of a case through the names of the units of its kind in the plugin scopes of
+ * every harness that runs the case. A trigger resolves only within the `plugins` that the case loads.
  */
 export function resolveTriggers(
 	evalCase: string,
-	triggers: readonly Trigger[],
+	{ skills, agents }: CaseTriggers,
 	plugins: readonly string[],
 	harnesses: readonly HarnessScopes[],
 ) {
 	const loaded = new Set(plugins);
-	return triggers.map(({ plugin, name }) => {
-		const reference = { case: evalCase, trigger: `${plugin}:${name}` };
-		if (!loaded.has(plugin)) throw new UnloadedTriggerError(reference);
+	const triggers = [
+		...skills.map(({ plugin, name }) => ({ plugin, kind: 'skill', name }) satisfies Trigger),
+		...agents.map(({ plugin, name }) => ({ plugin, kind: 'agent', name }) satisfies Trigger),
+	];
+	return triggers.map(trigger => {
+		const { plugin, kind, name } = trigger;
+		if (!loaded.has(plugin)) throw new UnloadedTriggerError({ case: evalCase, trigger });
 
 		const units = harnesses.map(([harness, scopes]) => {
-			const unit = scopes.get(plugin)?.units.find(({ names }) => names.includes(name));
+			const unit = scopes
+				.get(plugin)
+				?.units.find(scoped => scoped.kind === kind && scoped.names.includes(name));
 			if (typeof unit === 'undefined') {
-				throw new UnknownTriggerError({ ...reference, harness });
+				throw new UnknownTriggerError({ case: evalCase, trigger, harness });
 			}
 			return [harness, `${plugin}:${unit.anchor}` satisfies UnitId] as const;
 		});
-		return { plugin, name, units: new Map(units) } satisfies ExpectedTrigger;
+		return { plugin, kind, name, units: new Map(units) } satisfies ExpectedTrigger;
 	});
 }

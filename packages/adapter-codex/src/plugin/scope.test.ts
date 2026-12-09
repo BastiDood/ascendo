@@ -31,6 +31,7 @@ describe(scopeOf, () => {
 		).toStrictEqual([
 			{
 				anchor: 'skills/triage.v2/SKILL.md',
+				kind: 'skill',
 				names: ['triage-issues'],
 				members: [
 					{ path: 'skills/triage.v2/SKILL.md', part: 'body' },
@@ -41,6 +42,7 @@ describe(scopeOf, () => {
 			},
 			{
 				anchor: 'skills/triage.v2/nested/SKILL.md',
+				kind: 'skill',
 				names: ['nested'],
 				members: [
 					{ path: 'skills/triage.v2/nested/SKILL.md', part: 'body' },
@@ -51,6 +53,7 @@ describe(scopeOf, () => {
 			},
 			{
 				anchor: 'skills/triage.v2/references/labels.md',
+				kind: 'doc',
 				names: [],
 				members: [{ path: 'skills/triage.v2/references/labels.md', part: 'body' }],
 				includes: [],

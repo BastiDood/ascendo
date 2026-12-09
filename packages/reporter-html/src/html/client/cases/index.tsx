@@ -343,7 +343,7 @@ function TriggerCounts({ triggers, total }: { triggers: CaseSummary['triggers'];
 					state={state}
 					title={`\`${triggerName(trigger)}\` fired in ${trigger.fired} of ${total} runs${after}`}
 				>
-					{trigger.name}
+					<code>{triggerName(trigger)}</code>
 					<span class="font-normal">
 						{trigger.fired}/{total}
 					</span>

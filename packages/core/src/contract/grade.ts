@@ -53,15 +53,22 @@ export interface Transcript {
 	readonly skills: readonly SkillRun[];
 }
 
-/** One run of a skill. A skill that belongs to no plugin has no `plugin`. */
+/**
+ * One run of a skill. A skill of a plugin under test has its `plugin` and its name within the
+ * plugin. Any other skill has no `plugin` and the name as the harness wrote it.
+ */
 export interface SkillRun {
 	readonly plugin?: string;
 	readonly name: string;
 }
 
-/** A skill or an agent of a plugin under test, which `triggers` in `+prompt.md` writes as `<plugin>:<name>`. */
+/** Whether a trigger is a skill or an agent. A command is a skill. */
+export type TriggerKind = 'skill' | 'agent';
+
+/** A skill or an agent of a plugin under test, which `triggers` in `+prompt.md` lists under `skills` or `agents`. */
 export interface Trigger {
 	readonly plugin: string;
+	readonly kind: TriggerKind;
 	readonly name: string;
 }
 

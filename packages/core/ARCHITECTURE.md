@@ -92,7 +92,7 @@ A Case or a root Turn lists its Server Set in `servers`, such as `servers: [docs
 - `role` (required): `target` or `canary`
 - `plugins`: the Plugin Set. It defaults to `plugins` of `+config.ts`. A Case that continues a Turn loads the Plugin Set of the Turn. A name that the Plugin Source does not provide fails the Run.
 - `servers`: the Server Set. A Case that continues a Turn gets the Server Set of the Turn.
-- `triggers`: the skills and agents of the Plugins that the Case expects to fire, as `<plugin>:<name>`
+- `triggers`: the skills and agents of the Plugins that the Case expects to fire, in the lists `skills` and `agents`. Each entry is a `plugin` and a `name` (see [Triggers](#triggers)).
 - `after`: a Turn to continue, as `<conversation>/<turn>`
 - `harness`: the IDs of the Harnesses that run the Case. Without it, every Harness runs it. An ID that `+config.ts` does not list fails the Run. A Case that only one Harness can run names it, such as a prompt that starts with a slash command of Claude Code.
 
@@ -167,15 +167,27 @@ A `.md` Grader is a Judge. The body is the rubric. The front matter can set `vot
 
 ### Triggers
 
-The Harness reports each skill and each agent that a Session ran as a record: its kind, its Plugin, its name as the transcript shows it, and the Unit that the name resolves to. A skill or an agent that belongs to no Plugin has no Plugin. One that belongs to no Plugin under test has no Unit.
+```yaml
+triggers:
+  skills:
+    - plugin: probe
+      name: triage
+  agents:
+    - plugin: probe
+      name: code-reviewer
+```
 
-- The skills of the Run are every record of a skill by name.
+Each Unit of a Plugin Scope has a kind: a skill, an agent, or a doc. A command is a skill. A doc has no name. A Plugin Scope names each skill and each agent within its Plugin. A skill and an agent can carry the same name.
+
+The Harness reports each skill and each agent that a Session ran as a record of its kind. A name that resolves to a Unit of a Plugin under test gives the record its Plugin, its name within the Plugin, and its Unit. Any other record keeps the name as the Harness wrote it and has no Plugin.
+
+- The skills of the Run are every record of a skill.
 - The Triggers of the Run are the Units that fired. Each appears once. A Harness can name one Unit in several ways, such as by its directory and by the `name` of its front matter. Every name of a Unit therefore counts as the same Trigger.
 - A Trigger of any loaded Plugin counts.
 
-The front matter writes a Trigger as `<plugin>:<name>`. The name can hold its own `:`, such as `git:push` for a command in `commands/git/`. The Plugin is the text before the first `:`. A Plugin Scope names each Unit within its Plugin, without the `<plugin>:` prefix. Discovery resolves it through the names of the Plugin Scope of every Harness that runs the Case. It looks only in the Plugins that the Case loads. A Trigger of a Plugin that the Case does not load fails the Run. So does a Trigger that names no Unit for one of the Harnesses. The error names that Harness.
+Discovery resolves each entry of `skills` and `agents` among the Units of that kind in the Plugin Scope of every Harness that runs the Case. It looks only in the Plugins that the Case loads. A Trigger of a Plugin that the Case does not load fails the Run. So does a Trigger that names no Unit of its kind for one of the Harnesses. The error names that Harness.
 
-The counts and the `MISSED` flag compare Units. The report shows an expected Trigger as the Case writes it. It shows any other Unit that fired as `<plugin>:<name>` by the first name that the Plugin Scope of the Harness gives it. For each Case, the report shows how often each expected Trigger fired in the completed Runs of the Plugin Condition. It also shows which other skills or agents of the Plugin fired. A Case whose expected Trigger did not fire in every completed Run of the Plugin Condition has the flag `MISSED`.
+The counts and the `MISSED` flag compare Units. Each Trigger in the report has its Plugin, its kind, and its name. The report shows an expected Trigger by the name that the Case writes. It shows any other Unit that fired by the first name that the Plugin Scope of the Harness gives it. For each Case, the report shows how often each expected Trigger fired in the completed Runs of the Plugin Condition. It also shows which other skills or agents of the Plugin fired. A Case whose expected Trigger did not fire in every completed Run of the Plugin Condition has the flag `MISSED`.
 
 A Run whose Trigger did not fire still counts toward the scores and the Verdict (intent-to-treat). The Verdict measures what installing the Plugin does. Leaving those Runs out would bias the Verdict toward the Plugin: the Runs that the Plugin handles badly are the ones that would leave.
 

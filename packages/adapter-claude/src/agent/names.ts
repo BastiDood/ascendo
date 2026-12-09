@@ -1,5 +1,7 @@
 import type { SDKSystemMessage } from '@anthropic-ai/claude-agent-sdk';
-import type { AgentPlugin, UnitId } from '@ascendo/core/adapter';
+import type { AgentPlugin, Invoked, UnitId } from '@ascendo/core/adapter';
+
+type Kind = Invoked['kind'];
 
 /** The names that the `init` message of a session lists. */
 export type Listed = Pick<SDKSystemMessage, 'skills' | 'agents' | 'slash_commands'>;
@@ -10,8 +12,11 @@ export type Listed = Pick<SDKSystemMessage, 'skills' | 'agents' | 'slash_command
  */
 type Resolution = UnitResolution | OtherResolution;
 
+/** A unit of a loaded plugin with its plugin and its name within the plugin. */
 interface UnitResolution {
 	readonly type: 'unit';
+	readonly plugin: string;
+	readonly name: string;
 	readonly unit: UnitId;
 }
 
@@ -20,7 +25,8 @@ interface OtherResolution {
 }
 
 /**
- * Resolves a name in this order:
+ * Resolves the name of a skill or an agent among the names of its kind in this order. A skill and
+ * an agent can carry one name. The `Skill` tool and the `Agent` tool look up their names apart.
  *
  * 1. A name that the scope of a loaded plugin lists leads to that unit. The scope lists names that
  *    `init` does not, such as the `name` of the front matter of a skill.
@@ -34,25 +40,39 @@ export function resolverOf(
 	plugins: readonly Pick<AgentPlugin, 'name' | 'scope'>[],
 	listed: Listed | undefined,
 ) {
-	const units = new Map<string, UnitId>();
+	const units = {
+		skill: new Map<string, UnitResolution>(),
+		agent: new Map<string, UnitResolution>(),
+	} satisfies Record<Kind, Map<string, UnitResolution>>;
 	for (const { name: plugin, scope } of plugins) {
-		for (const { anchor, names } of scope.units) {
-			for (const name of names) units.set(`${plugin}:${name}`, `${plugin}:${anchor}`);
+		for (const { anchor, kind, names } of scope.units) {
+			if (kind === 'doc') continue;
+			for (const name of names) {
+				units[kind].set(`${plugin}:${name}`, {
+					type: 'unit',
+					plugin,
+					name,
+					unit: `${plugin}:${anchor}`,
+				});
+			}
 		}
 	}
 
-	const harness = new Set(
-		[listed?.skills, listed?.agents, listed?.slash_commands]
-			.flat()
-			.filter(name => typeof name === 'string'),
-	);
+	const harness = {
+		skill: namesIn(listed?.skills, listed?.slash_commands),
+		agent: namesIn(listed?.agents),
+	} satisfies Record<Kind, ReadonlySet<string>>;
 	const prefixes = plugins.map(({ name }) => `${name}:`);
 
-	return (name: string): Resolution => {
-		const unit = units.get(name);
-		if (typeof unit !== 'undefined') return { type: 'unit', unit };
-		return harness.has(name) && !prefixes.some(prefix => name.startsWith(prefix))
+	return (kind: Kind, name: string): Resolution => {
+		const unit = units[kind].get(name);
+		if (typeof unit !== 'undefined') return unit;
+		return harness[kind].has(name) && !prefixes.some(prefix => name.startsWith(prefix))
 			? { type: 'harness' }
 			: { type: 'unknown' };
 	};
+}
+
+function namesIn(...lists: readonly (readonly string[] | undefined)[]) {
+	return new Set(lists.flat().filter(name => typeof name === 'string'));
 }

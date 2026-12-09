@@ -1,5 +1,5 @@
 import type { ToolResultBlockParam } from '@anthropic-ai/sdk/resources';
-import type { PluginScope, Unit } from '@ascendo/core/adapter';
+import type { PluginScope, Unit, UnitKind } from '@ascendo/core/adapter';
 import { describe, expect, test } from 'vitest';
 
 import type { Listed } from './names.ts';
@@ -20,18 +20,19 @@ const PROBE = {
 	name: 'probe',
 	scope: {
 		units: [
-			unit('skills/triage.v2/SKILL.md', ['triage-v2', 'triage-issues']),
-			unit('agents/reviewer.md', ['code-reviewer']),
-			unit('commands/hello.md', ['hello']),
+			unit('skills/triage.v2/SKILL.md', 'skill', ['triage-v2', 'triage-issues']),
+			unit('agents/reviewer.md', 'agent', ['code-reviewer']),
+			unit('commands/hello.md', 'skill', ['hello']),
 		],
 		executes: false,
 		roots: [],
 	} satisfies PluginScope,
 };
 
-function unit(anchor: string, names: string[]) {
+function unit(anchor: string, kind: UnitKind, names: string[]) {
 	return {
 		anchor,
+		kind,
 		names,
 		members: [{ path: anchor, part: 'body' }],
 		includes: [],
@@ -100,10 +101,7 @@ describe(observedOf, () => {
 	test('resolves each slash command that Claude Code expanded', () => {
 		expect.assertions(1);
 
-		const expansions = [
-			{ command_name: 'probe:hello', command_source: 'plugin' },
-			{ command_name: 'compact' },
-		];
+		const expansions = [{ command_name: 'probe:hello' }, { command_name: 'compact' }];
 		expect(observedOf({ messages: [], expansions, init }, [PROBE])).toStrictEqual({
 			invoked: [
 				{ kind: 'skill', plugin: 'probe', name: 'hello', unit: 'probe:commands/hello.md' },
@@ -122,12 +120,12 @@ describe(observedOf, () => {
 	test('observes every loaded plugin whole after an unknown name', () => {
 		expect.assertions(2);
 
-		const expansions = [{ command_name: 'probe:missing', command_source: 'plugin' }];
+		const expansions = [{ command_name: 'probe:missing' }];
 		const { invoked, observed } = observedOf({ messages: [], expansions, init }, [
 			PROBE,
 			OTHER,
 		]);
-		expect(invoked).toStrictEqual([{ kind: 'skill', plugin: 'probe', name: 'missing' }]);
+		expect(invoked).toStrictEqual([{ kind: 'skill', name: 'probe:missing' }]);
 		expect(observed.whole).toStrictEqual(['probe', 'other']);
 	});
 });

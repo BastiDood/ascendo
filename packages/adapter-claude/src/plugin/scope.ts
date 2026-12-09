@@ -16,6 +16,7 @@ import {
 	type PluginFiles,
 	type PluginScope,
 	type Unit,
+	type UnitKind,
 } from '@ascendo/core/adapter';
 import type { JsonObject } from 'type-fest';
 import { z } from 'zod';
@@ -249,6 +250,7 @@ export function scopeOf({ name, directory, entry, paths, manifests, settings, do
 		([path]) =>
 			({
 				anchor: path,
+				kind: 'doc',
 				names: [],
 				members: [{ path, part: 'body' }],
 				includes: [],
@@ -271,11 +273,7 @@ export function scopeOf({ name, directory, entry, paths, manifests, settings, do
 			return anchors;
 		}, []),
 	]);
-	const shared = new Set<string>();
-	const seen = new Set<string>();
-	for (const unitName of units.flatMap(({ names }) => names)) {
-		(seen.has(unitName) ? shared : seen).add(unitName);
-	}
+	const shared = sharedNames(units);
 	const declared = declarations
 		.values()
 		.flatMap(declaration => Object.entries(declaration))
@@ -288,9 +286,10 @@ export function scopeOf({ name, directory, entry, paths, manifests, settings, do
 		!declarations.every(declaration => Object.keys(declaration).every(key => isScoped(key)))
 		? ({ units: [], executes: true, roots: ROOTS } satisfies PluginScope)
 		: ({
-				units: units.map(({ anchor, names, members, includes, executes }) => ({
+				units: units.map(({ anchor, kind, names, members, includes, executes }) => ({
 					anchor,
-					names: names.filter(unitName => !shared.has(unitName)),
+					kind,
+					names: names.filter(unitName => !shared[kind].has(unitName)),
 					members: members.filter(
 						({ path, part }) =>
 							(part !== 'body' || !surfaced.has(anchor)) &&
@@ -302,13 +301,36 @@ export function scopeOf({ name, directory, entry, paths, manifests, settings, do
 				executes:
 					rootRuns ||
 					units.some(
-						({ anchor, names, executes }) =>
+						({ anchor, kind, names, executes }) =>
 							executes &&
 							(autoloaded.has(anchor) ||
-								names.some(unitName => shared.has(unitName))),
+								names.some(unitName => shared[kind].has(unitName))),
 					),
 				roots: ROOTS,
 			} satisfies PluginScope);
+}
+
+/**
+ * The names that two units of one kind share by kind. Claude Code loads one of them. A skill and an
+ * agent can carry one name. The `Skill` tool and the `Agent` tool look up their names apart.
+ */
+function sharedNames(units: readonly Unit[]) {
+	const seen = {
+		skill: new Set<string>(),
+		agent: new Set<string>(),
+		doc: new Set<string>(),
+	} satisfies Record<UnitKind, Set<string>>;
+	const shared = {
+		skill: new Set<string>(),
+		agent: new Set<string>(),
+		doc: new Set<string>(),
+	} satisfies Record<UnitKind, Set<string>>;
+	for (const { kind, names } of units) {
+		for (const unitName of names) {
+			(seen[kind].has(unitName) ? shared[kind] : seen[kind]).add(unitName);
+		}
+	}
+	return shared;
 }
 
 /** Where Claude Code loads skills from. Throws for a source that Claude Code reads otherwise than written. */
@@ -467,6 +489,7 @@ function promptOf({ anchor, place, attributes, body, hooks, extras }: Prompt) {
 	const { length } = inlineCommands(body);
 	return {
 		anchor,
+		kind: 'skill',
 		names: namesOf(place, attributes),
 		members: [{ path: anchor, part: 'body' }, ...extras],
 		includes: [],
@@ -523,6 +546,7 @@ function agentOf(
 	const [, ...within] = namespaceOf(plugin, anchor);
 	return {
 		anchor,
+		kind: 'agent',
 		names: [[...within, leaf].join(':')],
 		members: [{ path: anchor, part: 'body' }],
 		includes: [...new Set(preloads.map(({ anchor: included }) => included))],

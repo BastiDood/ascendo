@@ -331,7 +331,7 @@ function TriggerBadges({ run, expected }: { run: FinishedRun; expected: readonly
 					state={state}
 					title={`\`${triggerName(trigger)}\` ${outcomeText(state)}`}
 				>
-					{trigger.name}
+					<code>{triggerName(trigger)}</code>
 				</TriggerBadge>
 			))}
 		</span>
