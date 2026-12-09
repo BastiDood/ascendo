@@ -217,7 +217,6 @@ Each of these designs came up and was rejected. Each entry says why and what wou
 - Pass-through to live MCP servers.
 - MCP resources, including the `ui://` resources of MCP Apps. A Tool can already declare `_meta.ui`. Ascendo advertises it as it is.
 - A cost limit for the Invocation. The Claude Harness limits only single Sessions with `maxBudgetUsd`.
-- Isolation from the built-in plugins and other defaults of the Harness. Ascendo uses the Harness as it is.
 - Read and write scoping of Codex Sessions. A Codex Session can read the Plugin Copy and the directories of other Sessions.
 - Scoping of the shell commands of Claude Code Sessions on native Windows. It waits until Claude Code supports its sandbox on native Windows.
 - Rows and files that more than one Case shares.
@@ -225,10 +224,21 @@ Each of these designs came up and was rejected. Each entry says why and what wou
 - A `bake` cache of the template databases. A template takes milliseconds to create. A copy takes microseconds.
 - Read-only Graders through the Node permission model in a child process.
 - A refresh of the Baseline Condition alone. `--force` runs both Conditions again.
-- Invalidation by Fake Server below `+servers/`. An edit of a Fake Server in the Server Set reruns every Case that gets it.
+- Invalidation by Fake Server or by Tool below `+servers/`. An edit of a Fake Server in the Server Set reruns every Case that gets it, also a Case that never calls the edited Tool.
 - File tracing of child processes, forks of an Attempt at its first changed read, and line ranges as Units.
 - Plugin MCP servers. Claude Code names a server that a Plugin declares `plugin:<plugin>:<server>` with the tools `mcp__plugin_<plugin>_<server>__<tool>`. Ascendo registers each Fake Server as a user server with the tools `mcp__<server>__<tool>`. The tool name is the only thing that tells the model which Plugin a server belongs to. A Session therefore cannot tell a Fake Server of a Plugin server from a user server. A skill, an agent, or a hook matcher that names the plugin form of a tool does not match the Fake Server.
 - A reference condition: a stored version of the Plugin, such as a Git commit, in place of the Baseline Condition. The same Verdicts would then compare two versions of the Plugin.
+- LSP servers of Plugins. Ascendo cannot fake them. No Case therefore measures them. `.lsp.json` stays surface.
+- Audit reruns: a random share of the reusable Cases runs again to measure how often a reuse was stale. They spend real Runs and prevent no stale reuse. They become worth it once a Suite reuses enough Runs to measure.
+- A crawler skill that helps authors split skills into files and reports the branches that no Case reaches. It would never decide reuse.
+
+## Out of Scope
+
+Ascendo excludes these by design. No change is planned.
+
+- The built-in plugins and other defaults of the Harness. Ascendo uses the Harness as it is. Claude Code loads its built-in plugins in every Session. Only a hard-coded list of their keys would turn them off.
+- A Markdown file of a Plugin that a Session runs as a script, as in `bash notes.md`. Every Markdown file is text.
+- A read that names no path of a Plugin, such as a recursive read from an ancestor directory. String matching cannot see it. The [disclosed limits of Observation](./packages/core/src/run/observe/ARCHITECTURE.md#disclosed-limits) list each such read.
 
 ## Sources
 
