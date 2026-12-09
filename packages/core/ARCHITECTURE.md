@@ -544,7 +544,7 @@ An error that a suite author can fix extends the base error of core. Any other e
 - A Tool handler names the server, the Tool, and the call.
 - A Judge names the Judge and the Vote.
 
-- A Tool handler that throws ends the Session. The error stops the Invocation instead of the agent seeing a Tool error.
+- A Tool handler that throws ends the Session. So does one that returns neither a string nor what the context helpers build. The error stops the Invocation instead of the agent seeing a Tool error.
 - A Recording whose Session ended with an error stops the Invocation. Such a Turn cannot be the start of later Turns or Cases.
 - A Plugin Scope that rejects a Plugin rejects it for its Harness only. The error names the Harness and the Plugin. Its cause is the rejection. A Suite without that Harness never sees the rejection.
 - A broken Pin stops the Invocation before any Session. It therefore costs nothing.

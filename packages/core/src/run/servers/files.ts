@@ -3,11 +3,13 @@ import { extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { CONTENT_TAG, ERROR_TAG, STRUCTURED_TAG } from '#contract/tags.ts';
-import type { ContentBlock, FileBlock, Structured, ToolError, ToolResult } from '#contract/tool.ts';
+import type { FileBlock } from '#contract/tool.ts';
+
+import type { ContentBlock, ToolResult } from './parse.ts';
 
 export type ReadBlock = Exclude<ContentBlock, FileBlock>;
 
-export type ReadResult = string | Structured | ToolError | readonly ReadBlock[];
+export type ReadResult = Exclude<ToolResult, ContentBlock | ContentBlock[]> | readonly ReadBlock[];
 
 interface TextFile {
 	readonly type: 'text';
@@ -31,7 +33,7 @@ async function readBlock(block: ContentBlock) {
 	return block.type === 'file' ? await readFileBlock(block.url) : block;
 }
 
-async function readFileBlock(url: FileBlock['url']): Promise<ReadBlock> {
+async function readFileBlock(url: string): Promise<ReadBlock> {
 	const path = fileURLToPath(url);
 	const file = classifyFile(extname(path).toLowerCase());
 	switch (file.type) {

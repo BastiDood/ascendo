@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'vitest';
 
-import { error, structured } from './context.ts';
+import { STRUCTURED_TAG } from '#contract/tags.ts';
+
+import { error } from './context.ts';
 import { convertResult } from './result.ts';
 
 describe('tool result conversion', () => {
@@ -18,7 +20,7 @@ describe('tool result conversion', () => {
 	test('answers a structured result with structured content and its JSON text', () => {
 		expect.assertions(1);
 
-		const converted = convertResult(structured({ id: 4820 }));
+		const converted = convertResult({ [STRUCTURED_TAG]: { id: 4820 } });
 
 		expect(converted).toStrictEqual({
 			response: {

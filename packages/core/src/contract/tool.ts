@@ -7,6 +7,7 @@ import type { CONTENT_TAG, ERROR_TAG, STRUCTURED_TAG } from './tags.ts';
 export interface Annotations {
 	readonly audience?: readonly ('user' | 'assistant')[];
 	readonly priority?: number;
+	/** An ISO 8601 date and time with a `Z` or an offset, such as `2026-12-09T17:20:52Z`. */
 	readonly lastModified?: string;
 }
 
@@ -73,7 +74,7 @@ export interface ToolError {
 	readonly [ERROR_TAG]: string;
 }
 
-/** A string is one text block, never parsed. Objects must come from a context helper or an asset import. */
+/** A string is one text block, never parsed. Objects must come from a context helper. */
 export type ToolResult = string | ContentBlock | readonly ContentBlock[] | Structured | ToolError;
 
 export interface Call {

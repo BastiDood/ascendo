@@ -96,7 +96,8 @@ export interface HandlerContext extends Omit<ToolContext<unknown, JsonValue>, 'd
 
 type ToolHandler = (ctx: HandlerContext) => ToolResult;
 
-// `z.function()` would wrap each function; `z.custom` keeps the original.
+// `z.function()` without schemas would only wrap each function. With schemas it would parse every
+// argument of every call. `z.custom` thus only checks that each one is a function.
 const JsonSchemaConverter = z.looseObject({
 	input: z.custom<StandardJSONSchemaV1.Converter['input']>(
 		value => typeof value === 'function',

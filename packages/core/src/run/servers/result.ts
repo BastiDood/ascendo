@@ -1,20 +1,18 @@
 import type { JsonValue, Writable } from 'type-fest';
-import { z } from 'zod';
 
 import type { LinkContent, ResponseContent, ToolResponse } from '#adapter/tools.ts';
 import { ERROR_TAG, STRUCTURED_TAG } from '#contract/tags.ts';
 import type { CallResult } from '#contract/tool.ts';
 
 import type { ReadBlock, ReadResult } from './files.ts';
-
-const JsonObject = z.record(z.string(), z.json());
+import type { JsonObject } from './parse.ts';
 
 export interface Converted {
 	readonly response: ToolResponse;
 	/** What graders see in `transcript.calls`. */
 	readonly recorded: CallResult<JsonValue>;
 	/** The value of a `structured()` result. The output schema validates it. */
-	readonly structured?: z.infer<typeof JsonObject>;
+	readonly structured?: JsonObject;
 }
 
 export function convertResult(result: ReadResult): Converted {
@@ -32,8 +30,7 @@ function convertText(text: string) {
 	} satisfies Converted;
 }
 
-function convertStructured(value: JsonValue) {
-	const data = JsonObject.parse(value);
+function convertStructured(data: JsonObject) {
 	return {
 		response: {
 			content: [{ type: 'text', text: JSON.stringify(data) }],
