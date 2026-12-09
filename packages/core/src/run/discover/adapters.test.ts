@@ -18,6 +18,7 @@ function config() {
 	return {
 		harness: {
 			id: 'stub',
+			runtime: 'stub',
 			settings: { model: 'haiku' },
 			overrides: {
 				'~standard': { version: 1, vendor: 'stub', validate: () => ({ value: {} }) },

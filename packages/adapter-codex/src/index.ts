@@ -9,6 +9,13 @@ import { hostVariables, UserSkills } from './session/index.ts';
 import { Overrides, Settings, type CodexSettings } from './settings.ts';
 import { spell } from './spellings.ts';
 
+declare module '@ascendo/core' {
+	interface Runtimes {
+		/** Codex, whose built-in tools graders name under `codex`. */
+		readonly codex: true;
+	}
+}
+
 export interface CodexOptions extends CodexSettings {
 	/** Names the directories, the reports, the pin, and the front matter section of this harness. Defaults to `codex`; two harnesses of one suite need two IDs. */
 	readonly id?: string;
@@ -25,6 +32,7 @@ export function codex({ id = 'codex', judge, ...given }: CodexOptions) {
 	const settings = Settings.parse(given);
 	const harness = {
 		id,
+		runtime: 'codex',
 		/** The version of the Codex SDK. It pins the version of Codex with its system prompt and tools. */
 		// The entry is `dist/index.js` of the package.
 		version: async () =>

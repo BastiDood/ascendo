@@ -146,6 +146,7 @@ A `.ts` Grader default-exports a check function and its metadata: `weight` (defa
 
 A Grader receives:
 
+- the Runtime of the Harness that ran the Session.
 - the normalized transcript, the calls of each Fake Tool, every run of a skill, and two indexes of the reply and the tool uses. Ascendo computes each index on first access, freezes it, and shares it with all Graders of the Run.
 - the copy of the final Workspace and the list of changed paths. Ascendo compares content hashes from the start and the end of the Run.
 - `db`: the final database of each Fake Server. `PRAGMA query_only` is on. An accidental write therefore fails.

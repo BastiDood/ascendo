@@ -27,7 +27,8 @@ A capitalized term in this document has the exact meaning assigned in this secti
 | Grader        | One check of a finished Run. It returns a score from 0 to 1.                                                                                                                    |
 | Judge         | A Grader that a model runs against a Markdown rubric. Each of its Votes is a read-only Session.                                                                                 |
 | Vote          | One verdict of a Judge on one Run.                                                                                                                                              |
-| Harness       | The agent runtime that runs Sessions, such as Claude Code through the Claude Agent SDK or Codex through the Codex SDK. An adapter package provides each Harness.                |
+| Harness       | A Runtime with its settings that runs Sessions, such as Claude Code through the Claude Agent SDK or Codex through the Codex SDK. An adapter package provides each Harness.      |
+| Runtime       | The agent program of a Harness. It names the built-in tools. Claude Code has the key `claude`. Codex has the key `codex`. Several Harnesses can share one Runtime.              |
 | Plugin        | A plugin under test: a directory that a Plugin Source provides.                                                                                                                 |
 | Plugin Source | The marketplace directory or the single Plugin that an invocation evaluates.                                                                                                    |
 | Plugin Set    | The Plugins that the Sessions of a Case load together in the Plugin Condition.                                                                                                  |

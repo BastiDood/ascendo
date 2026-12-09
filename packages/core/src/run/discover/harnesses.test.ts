@@ -47,6 +47,7 @@ describe(judgesOf, () => {
 });
 
 const STUB = {
+	runtime: 'stub',
 	settings: {},
 	overrides: { '~standard': { version: 1, vendor: 'stub', validate: () => ({ value: {} }) } },
 	version: async () => await Promise.resolve('1.0.0'),

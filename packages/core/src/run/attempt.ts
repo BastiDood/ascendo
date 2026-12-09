@@ -479,7 +479,7 @@ async function gradeEntry(
 }
 
 async function openContext(
-	{ invocation: { store, database, servers: suite }, job, generation }: Graded,
+	{ invocation: { store, database, servers: suite, runtime }, job, generation }: Graded,
 	changes: StoredSession['changes'],
 	disposables: AsyncDisposableStack,
 ) {
@@ -505,6 +505,7 @@ async function openContext(
 
 	const { workspace } = store.evidence(generation, job.attempt);
 	return {
+		runtime,
 		transcript: createTranscript({
 			messages,
 			calls: suiteCalls(

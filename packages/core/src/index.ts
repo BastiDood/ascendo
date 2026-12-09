@@ -19,6 +19,7 @@ export type {
 } from '#contract/grade.ts';
 export { triggerName } from '#run/agent/invoked.ts';
 export type { Database, Register, Servers } from '#contract/servers.ts';
+export type { Runtime, Runtimes } from '#contract/runtimes.ts';
 export type {
 	Annotations,
 	AudioBlock,

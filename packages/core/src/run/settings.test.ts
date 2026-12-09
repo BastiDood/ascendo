@@ -28,6 +28,7 @@ describe('settings resolution', () => {
 
 const STUB = {
 	id: 'stub',
+	runtime: 'stub',
 	overrides: { '~standard': { version: 1, vendor: 'stub', validate: () => ({ value: {} }) } },
 	version: async () => await Promise.resolve('1.0.0'),
 	scope: () => ({ units: [], executes: false, roots: [] }),

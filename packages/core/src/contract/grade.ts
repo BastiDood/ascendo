@@ -1,5 +1,6 @@
 import type { JsonValue } from 'type-fest';
 
+import type { Runtime } from './runtimes.ts';
 import type { Database, Servers } from './servers.ts';
 import type { CallResult, RecordedCall } from './tool.ts';
 
@@ -77,6 +78,8 @@ export interface Workspace {
 }
 
 export interface GradeContext {
+	/** The Runtime of the harness that ran the session, such as `claude` for Claude Code. */
+	readonly runtime: Runtime;
 	readonly transcript: Transcript;
 	readonly workspace: Workspace;
 	/** Final state of each server's database. */

@@ -2,6 +2,7 @@ import type { StandardJSONSchemaV1, StandardSchemaV1 } from '@standard-schema/sp
 import type { JsonObject } from 'type-fest';
 
 import type { Message, SkillRun } from '#contract/grade.ts';
+import type { Runtime } from '#contract/runtimes.ts';
 import type { HarnessDescription, Totals } from '#run/session.ts';
 import type { RateLimit } from '#run/stop.ts';
 
@@ -198,6 +199,8 @@ export type Spell = (path: string) => Aliases;
 export interface Harness {
 	/** Names the directories of the harness below `.ascendo/` and below the directory of the invocation, such as `claude`. */
 	readonly id: string;
+	/** The Runtime of the sessions, which names their built-in tools. Several harnesses can share one. */
+	readonly runtime: Runtime;
 	/** The version that pins what the harness does. A reused session of another version is stale. */
 	readonly version: () => Promise<string>;
 	/** The JSON settings that every session of the harness starts from, which the keys, the reports, and the pins hold. */

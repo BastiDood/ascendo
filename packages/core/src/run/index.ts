@@ -267,6 +267,7 @@ async function startHarness(
 		root,
 		directory,
 		settings: resolveSettings(harness, concurrency),
+		runtime: harness.runtime,
 		plugins,
 		digests: observationDigests(plugins.values()),
 		servers,

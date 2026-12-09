@@ -9,6 +9,13 @@ import { scope } from './plugin/scope.ts';
 import { Overrides, Settings, type ClaudeSettings } from './settings.ts';
 import { spellIn } from './spellings.ts';
 
+declare module '@ascendo/core' {
+	interface Runtimes {
+		/** Claude Code, whose built-in tools graders name under `claude`. */
+		readonly claude: true;
+	}
+}
+
 export interface ClaudeOptions extends ClaudeSettings {
 	/** Names the directories, the reports, the pin, and the front matter section of this harness. Defaults to `claude`; two harnesses of one suite need two IDs. */
 	readonly id?: string;
@@ -24,6 +31,7 @@ export function claude({ id = 'claude', judge, ...given }: ClaudeOptions) {
 	const settings = Settings.parse(given);
 	const harness = {
 		id,
+		runtime: 'claude',
 		/** The version of the Agent SDK. It pins the version of Claude Code with its system prompt and tools. */
 		version: async () =>
 			await packageVersion(

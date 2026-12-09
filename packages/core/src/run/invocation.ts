@@ -1,4 +1,5 @@
 import type { DatabaseAdapter } from '#adapter/database.ts';
+import type { Runtime } from '#contract/runtimes.ts';
 
 import type { Sandbox, ToolListing } from './agent/index.ts';
 import type { Server, Case, Turn } from './discover/index.ts';
@@ -32,6 +33,8 @@ export interface Invocation {
 	/** The temporary directory of the invocation, which holds the plugin copy and every home. */
 	readonly directory: string;
 	readonly settings: Settings;
+	/** The Runtime of the harness of the agent sessions, which its graders read. */
+	readonly runtime: Runtime;
 	/** Every plugin of the plugin source with the scope of this harness by name. A session loads the plugins of its set. */
 	readonly plugins: ReadonlyMap<string, ObservedCopy>;
 	/** The current digest of each unit and each whole plugin (`<plugin>:*`), which stored observations must match. */
