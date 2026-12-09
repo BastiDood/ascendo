@@ -1,4 +1,7 @@
 import { shortReportId, staleText, type Report } from '@ascendo/core';
+import { Icon } from '@ascendo/ui/icon.tsx';
+import { Pill } from '@ascendo/ui/pill.tsx';
+import { Popover } from '@ascendo/ui/popover.tsx';
 import type { JSX } from '@solidjs/web';
 import { Show } from 'solid-js';
 
@@ -6,9 +9,6 @@ import { CaseLegend, CaseLegendPanel, CaseList } from './cases/index.tsx';
 import { Island } from './island.tsx';
 import { SettingsTable } from './settings/index.tsx';
 import { SummaryStrip } from './summary/index.tsx';
-import { Icon } from './ui/icon.tsx';
-import { Pill } from './ui/pill.tsx';
-import { Popover } from './ui/popover.tsx';
 import { groupsOf, VerdictBadges, VerdictTable } from './verdicts/index.tsx';
 import { PinChangesButton, PinChangesPanel, PinIdentity } from './verdicts/pin.tsx';
 

@@ -13,5 +13,10 @@
 		"allowImportingTsExtensions": true,
 		"erasableSyntaxOnly": true,
 		"incremental": true
-	}
+	},
+	"references": [
+		{
+			"path": "../ui"
+		}
+	]
 }

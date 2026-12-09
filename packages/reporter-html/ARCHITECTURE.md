@@ -9,17 +9,17 @@ The pages of one reporter version share one script and one stylesheet in `.ascen
 - Each name carries the hash of its contents, such as `report-{hash}.js`. A page of another version thus never loads them.
 - Each page links them by a relative path. `.ascendo/local/html/` therefore stays portable as a whole. A single page without the directory does not.
 - The script is a classic script. A page that the browser opens from the file system cannot load a module script.
-- The reporter builds both on each invocation. Rolldown bundles the browser tree with its stylesheet. A Rolldown plugin runs Tailwind on the stylesheet and emits it as an asset. The stylesheet takes its classes from the browser tree alone.
+- The reporter builds both on each invocation. Rolldown bundles the browser tree with its stylesheet. A Rolldown plugin runs Tailwind on the stylesheet and emits it as an asset. The stylesheet takes its classes from the browser tree and from `@ascendo/ui`.
 
 ## Page Structure
 
 The package has two trees. The browser tree holds everything that the browser script bundles and every component whose classes the stylesheet needs. The server entry is the only module outside it. It renders the page component of the browser tree into the document.
 
-Each section of the page owns its folder in the browser tree: the summary strip and its usage, the Verdicts, the Cases, and the settings. The page component composes them. A shared folder holds what several sections use.
+Each section of the page owns its folder in the browser tree: the summary strip and its usage, the Verdicts, the Cases, and the settings. The page component composes them. A shared folder holds the vocabulary of the report that several sections use. The components and their theme come from `@ascendo/ui`.
 
 - The Verdicts are one table with a header for each comparison: the Baseline Condition against the Plugin Condition, then each Condition against the Pin. Each Role has a line under each header.
 - The Cases disclose from the Role down. A Role opens into its pass@k and pass^k and the shift of the score and the cost of each of its Cases, then its Cases. A Case opens into its Attempts. A Grader of an Attempt opens into its Votes or its rationale. A folded Role still shows its pass^k at the deepest k that both Conditions reached.
-- The stylesheet names the class sets that many elements repeat, such as a badge, its tones, and the popover panel. Each element then carries one short class. The tones read theme tokens. Each color thus has one source.
+- The theme of `@ascendo/ui` names the class sets that many elements repeat, such as a badge, its tones, and the popover panel. Each element then carries one short class. The tones read theme tokens. Each color thus has one source.
 
 ## Islands
 
@@ -35,7 +35,7 @@ Each page is static HTML. Its popovers use the `popover` attribute with CSS anch
 
 The reporter compiles its components from their sources on each invocation. It does so in the same way in the workspace and in the published package. A change to a component thus takes effect on the next invocation. No build output goes stale.
 
-- The reporter imports the server entry after it registers a load hook. The hook compiles each component as Node loads it. Solid compiles the JSX for the server. Rolldown strips the types. Node resolves the imports of the components as usual. Nothing reaches the disk.
+- The reporter imports the server entry after it registers a load hook. The hook compiles each component of the package and of `@ascendo/ui` as Node loads it. Solid compiles the JSX for the server. Rolldown strips the types. Node resolves the imports of the components as usual. Nothing reaches the disk.
 - The hook applies to the whole process. Only the first render registers it.
 - The reporter is a composite TypeScript project that emits only declarations. The CLI references it. A consumer thus checks against those declarations and never reaches the components, which need JSX and the DOM.
 - The package ships its component sources beside its build output. Every module reaches the components through a subpath import. That import resolves to the sources in the workspace and in the published package alike. tsdown keeps the subpath out of the bundle.

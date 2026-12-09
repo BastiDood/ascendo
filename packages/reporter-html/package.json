@@ -23,6 +23,7 @@
 		"check": "tsc"
 	},
 	"dependencies": {
+		"@ascendo/ui": "workspace:^",
 		"@iconify-json/lucide": "^1.2.161",
 		"@iconify/tailwind4": "^1.2.3",
 		"@solidjs/compiler": "2.0.4",

@@ -1,11 +1,11 @@
 import type { Interval, Verdict } from '@ascendo/core';
+import { DOT } from '@ascendo/ui/charts.tsx';
+import { formatChange, formatRate } from '@ascendo/ui/format.ts';
+import { Popover } from '@ascendo/ui/popover.tsx';
 import { cn } from 'cn';
 
-import { DOT } from '#html/client/ui/charts.tsx';
-import { formatChange, formatRate, VERDICT_TONE } from '#html/client/ui/format.ts';
-import { Popover } from '#html/client/ui/popover.tsx';
-
 import { positionOf, type Domain } from './domain.ts';
+import { VERDICT_TONE } from './tone.ts';
 
 interface IntervalPlotProps {
 	readonly domain: Domain;

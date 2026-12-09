@@ -1,11 +1,16 @@
-import { partLabel, shortReportId, type PinChange, type PinComparison } from '@ascendo/core';
+import {
+	conditionLabel,
+	partLabel,
+	shortReportId,
+	type PinChange,
+	type PinComparison,
+} from '@ascendo/core';
+import { Pill } from '@ascendo/ui/pill.tsx';
+import { PopoverButton, PopoverPanel } from '@ascendo/ui/popover.tsx';
+import { Value } from '@ascendo/ui/value.tsx';
 import type { JsonValue } from 'type-fest';
 
 import { Island } from '#html/client/island.tsx';
-import { conditionLabel } from '#html/client/ui/format.ts';
-import { Pill } from '#html/client/ui/pill.tsx';
-import { PopoverButton, PopoverPanel } from '#html/client/ui/popover.tsx';
-import { Value } from '#html/client/ui/value.tsx';
 
 /** The pinned report and when it started. */
 export function PinIdentity({ pin }: { pin: PinComparison }) {

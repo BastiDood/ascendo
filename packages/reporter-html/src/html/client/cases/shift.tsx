@@ -1,10 +1,9 @@
+import { axisOf } from '@ascendo/ui/axis.ts';
+import { changeText } from '@ascendo/ui/charts.tsx';
+import { formatChange, formatDollars, formatRate } from '@ascendo/ui/format.ts';
+import { At, Panel } from '@ascendo/ui/plot.tsx';
 import type { JSX } from '@solidjs/web';
 import { max } from 'd3-array';
-
-import { axisOf } from '#html/client/ui/axis.ts';
-import { changeText } from '#html/client/ui/charts.tsx';
-import { formatChange, formatDollars, formatRate } from '#html/client/ui/format.ts';
-import { At, Panel } from '#html/client/ui/plot.tsx';
 
 import { formatDollarChange, meanCostOf } from './cost.ts';
 import type { CaseRow } from './runs.ts';

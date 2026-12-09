@@ -5,8 +5,13 @@ import { transformSync } from 'rolldown/utils';
 
 import { compileSolid } from './compile.ts';
 
-/** The components, which the package ships as sources. Their imports stay below this directory or name a package. */
-const { href: COMPONENTS } = new URL('./', import.meta.resolve('#html/index.tsx'));
+/**
+ * The components of this package and of `@ascendo/ui`, which both ship as sources. Their imports stay
+ * below these directories or name a package.
+ */
+const { href: REPORTER } = new URL('./', import.meta.resolve('#html/index.tsx'));
+const { href: UI } = new URL('./', import.meta.resolve('@ascendo/ui/format.ts'));
+const COMPONENTS = [REPORTER, UI];
 
 const decoder = new TextDecoder();
 
@@ -16,7 +21,8 @@ const decoder = new TextDecoder();
  */
 registerHooks({
 	load(url, context, next) {
-		if (!url.startsWith(COMPONENTS) || !/\.tsx?$/v.test(url)) return next(url, context);
+		const component = COMPONENTS.some(directory => url.startsWith(directory));
+		if (!component || !/\.tsx?$/v.test(url)) return next(url, context);
 
 		const { source } = next(url, { ...context, format: 'module' });
 		const filename = fileURLToPath(url);

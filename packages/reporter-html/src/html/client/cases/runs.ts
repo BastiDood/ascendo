@@ -1,6 +1,4 @@
-import type { Report, ReportedCase, RunRecord } from '@ascendo/core';
-
-import { conditionLabel } from '#html/client/ui/format.ts';
+import { conditionLabel, type Report, type ReportedCase, type RunRecord } from '@ascendo/core';
 
 /** A case with its plugin runs and its baseline. */
 export interface CaseRow {

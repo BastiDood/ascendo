@@ -3,11 +3,12 @@
 	"references": [
 		{ "path": "./tsconfig.root.json" },
 		{ "path": "./packages/core" },
+		{ "path": "./packages/drizzle" },
 		{ "path": "./packages/adapter-claude" },
 		{ "path": "./packages/adapter-codex" },
-		{ "path": "./packages/drizzle" },
 		{ "path": "./packages/reporter-ansi" },
 		{ "path": "./packages/reporter-html" },
+		{ "path": "./packages/ui" },
 		{ "path": "./packages/cli" }
 	]
 }

@@ -1,9 +1,8 @@
 import type { PinInputs, Report } from '@ascendo/core';
+import { formatRate, TONE } from '@ascendo/ui/format.ts';
+import { Pill } from '@ascendo/ui/pill.tsx';
+import { Value } from '@ascendo/ui/value.tsx';
 import { cn } from 'cn';
-
-import { formatRate, TONE } from '#html/client/ui/format.ts';
-import { Pill } from '#html/client/ui/pill.tsx';
-import { Value } from '#html/client/ui/value.tsx';
 
 import { flatten, type Leaf } from './flatten.ts';
 

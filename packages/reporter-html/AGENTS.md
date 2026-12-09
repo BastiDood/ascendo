@@ -10,7 +10,7 @@ This package renders a report as a static HTML page with interactive islands. It
 
 ## Compilation
 
-- Node does not strip types below `node_modules`. The load hook must compile every TypeScript module of the component tree itself.
+- Node does not strip types below `node_modules`. The load hook must compile every TypeScript module of the component tree and of `@ascendo/ui` itself.
 - Node runs the hooks of `registerHooks` synchronously. Keep the load hook synchronous.
 - The compilers are native binaries that work only as installed dependencies. Never let tsdown bundle a dependency. The build fails when it would.
 - The reporter emits only declarations. Import the server entry by its path with its full type.

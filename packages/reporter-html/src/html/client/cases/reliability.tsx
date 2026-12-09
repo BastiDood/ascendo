@@ -1,13 +1,12 @@
-import type { Report, Role, RunRecord } from '@ascendo/core';
+import { conditionLabel, type Report, type Role, type RunRecord } from '@ascendo/core';
+import { axisOf, type Axis } from '@ascendo/ui/axis.ts';
+import { DOT } from '@ascendo/ui/charts.tsx';
+import { formatRate } from '@ascendo/ui/format.ts';
+import { Pill } from '@ascendo/ui/pill.tsx';
+import { At, Lines, Panel, type PlotColumn, type Scales } from '@ascendo/ui/plot.tsx';
 import type { JSX } from '@solidjs/web';
 import { cn } from 'cn';
 import { max, min, range } from 'd3-array';
-
-import { axisOf, type Axis } from '#html/client/ui/axis.ts';
-import { DOT } from '#html/client/ui/charts.tsx';
-import { conditionLabel, formatRate } from '#html/client/ui/format.ts';
-import { Pill } from '#html/client/ui/pill.tsx';
-import { At, Lines, Panel, type PlotColumn, type Scales } from '#html/client/ui/plot.tsx';
 
 /** The rates of one condition of one role for each k from 1 up to the fewest attempts of any of its cases. */
 export interface Curves {
@@ -195,7 +194,7 @@ function conditionDot(condition: RunRecord['condition']) {
 		case 'baseline':
 			return DOT.reference;
 		case 'plugin':
-			return `${DOT.subject} ring-2 ring-card`;
+			return cn(DOT.subject, 'ring-2 ring-card');
 	}
 }
 

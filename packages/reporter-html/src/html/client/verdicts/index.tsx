@@ -1,22 +1,23 @@
-import type { Mode, Report, RoleVerdict, SizedVerdict, SizingReason } from '@ascendo/core';
-import { cn } from 'cn';
-
-import { Shift } from '#html/client/ui/charts.tsx';
 import {
 	conditionLabel,
-	COMPARED,
-	formatChange,
-	formatCount,
-	formatRate,
 	roleTitle,
-	TONE,
-	VERDICT_TONE,
-} from '#html/client/ui/format.ts';
-import { Pill } from '#html/client/ui/pill.tsx';
-import { Popover } from '#html/client/ui/popover.tsx';
+	type Mode,
+	type Report,
+	type RoleVerdict,
+	type SizedVerdict,
+	type SizingReason,
+} from '@ascendo/core';
+import { Shift } from '@ascendo/ui/charts.tsx';
+import { formatChange, formatCount, formatRate, TONE } from '@ascendo/ui/format.ts';
+import { Pill } from '@ascendo/ui/pill.tsx';
+import { Popover } from '@ascendo/ui/popover.tsx';
+import { cn } from 'cn';
+
+import { COMPARED } from '#html/client/ui/labels.ts';
 
 import { domainOf, type Domain } from './domain.ts';
 import { IntervalAxis, IntervalKey, IntervalPlot } from './plot.tsx';
+import { VERDICT_TONE } from './tone.ts';
 
 /** One comparison: what it compares and a verdict for each role. The verdicts go from the targets to the canaries. */
 interface ComparisonGroup {

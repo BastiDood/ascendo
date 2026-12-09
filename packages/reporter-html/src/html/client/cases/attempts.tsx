@@ -1,24 +1,23 @@
-import { triggerName, type FinishedRun, type RunRecord, type Trigger } from '@ascendo/core';
+import {
+	conditionLabel,
+	triggerName,
+	type FinishedRun,
+	type RunRecord,
+	type Trigger,
+} from '@ascendo/core';
+import { FACET_ROW, FacetCell } from '@ascendo/ui/facet.tsx';
+import { formatDollars, formatRate, formatSeconds, TONE } from '@ascendo/ui/format.ts';
+import { Popover } from '@ascendo/ui/popover.tsx';
 import type { JSX } from '@solidjs/web';
 import { cn } from 'cn';
 import { fsum } from 'd3-array';
-
-import { FACET_ROW, FacetCell } from '#html/client/ui/facet.tsx';
-import {
-	conditionLabel,
-	formatDollars,
-	formatRate,
-	formatSeconds,
-	scoreFill,
-	TONE,
-} from '#html/client/ui/format.ts';
-import { Popover } from '#html/client/ui/popover.tsx';
 
 import {
 	CachedIcon,
 	GenerationIcon,
 	Outcome,
 	PessimizedIcon,
+	scoreFill,
 	StaleIcon,
 	TriggerBadge,
 } from './marks.tsx';

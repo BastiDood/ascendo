@@ -1,20 +1,20 @@
-import { ROLES, triggerName, type CaseSummary, type Report, type RunRecord } from '@ascendo/core';
+import {
+	conditionLabel,
+	roleTitle,
+	ROLES,
+	triggerName,
+	type CaseSummary,
+	type Report,
+	type RunRecord,
+} from '@ascendo/core';
+import { changeBadge, DOT, Shift } from '@ascendo/ui/charts.tsx';
+import { formatDollars, formatRate, TONE } from '@ascendo/ui/format.ts';
+import { PopoverButton, PopoverPanel } from '@ascendo/ui/popover.tsx';
 import type { JSX } from '@solidjs/web';
 import { cn } from 'cn';
 
-import { changeBadge, DOT, Shift } from '#html/client/ui/charts.tsx';
-import {
-	conditionLabel,
-	COMPARED,
-	formatDollars,
-	formatRate,
-	roleTitle,
-	SCORE_SCALE,
-	scoreFill,
-	TONE,
-} from '#html/client/ui/format.ts';
+import { COMPARED } from '#html/client/ui/labels.ts';
 import { OUTCOME } from '#html/client/ui/marks.ts';
-import { PopoverButton, PopoverPanel } from '#html/client/ui/popover.tsx';
 
 import { Attempts } from './attempts.tsx';
 import { formatDollarChange, meanCostOf } from './cost.ts';
@@ -28,6 +28,8 @@ import {
 	GenerationIcon,
 	PESSIMIZED,
 	RunCell,
+	SCORE_SCALE,
+	scoreFill,
 	STALE,
 	TriggerBadge,
 } from './marks.tsx';

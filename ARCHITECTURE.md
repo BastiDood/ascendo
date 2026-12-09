@@ -87,6 +87,7 @@ Only plain data crosses a package boundary. A Fake Server crosses as its tool de
 | `@ascendo/adapter-codex`  | The Harness of Codex through the Codex SDK.                                                                                                 | [adapter-codex](./packages/adapter-codex/ARCHITECTURE.md)   |
 | `@ascendo/drizzle`        | The database adapter: the tables of each Fake Server as Drizzle tables.                                                                     | [drizzle](./packages/drizzle/ARCHITECTURE.md)               |
 | `@ascendo/reporter-ansi`  | A report as terminal lines. The CLI requires it.                                                                                            | [reporter-ansi](./packages/reporter-ansi/ARCHITECTURE.md)   |
+| `@ascendo/ui`             | The Solid components and the theme that the pages share. It knows nothing of a report.                                                      | [ui](./packages/ui/ARCHITECTURE.md)                         |
 | `@ascendo/reporter-html`  | A report as a static HTML page with interactive islands. The CLI uses it when the project installs it.                                      | [reporter-html](./packages/reporter-html/ARCHITECTURE.md)   |
 | `@ascendo/cli`            | The `asc` command.                                                                                                                          | [cli](./packages/cli/ARCHITECTURE.md)                       |
 

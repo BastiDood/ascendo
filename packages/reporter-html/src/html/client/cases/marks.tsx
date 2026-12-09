@@ -1,4 +1,5 @@
 import {
+	conditionLabel,
 	pessimizationText,
 	pessimizationWarnings,
 	type Cause,
@@ -7,11 +8,11 @@ import {
 	type FinishedRun,
 	type RunRecord,
 } from '@ascendo/core';
+import { formatRate, TONE } from '@ascendo/ui/format.ts';
+import { Icon } from '@ascendo/ui/icon.tsx';
 import type { JSX } from '@solidjs/web';
 import { cn } from 'cn';
 
-import { conditionLabel, formatRate, scoreFill, TONE } from '#html/client/ui/format.ts';
-import { Icon } from '#html/client/ui/icon.tsx';
 import { OUTCOME } from '#html/client/ui/marks.ts';
 
 import { attemptLabel } from './runs.ts';
@@ -60,6 +61,15 @@ export function FlagIcon({ flag }: { flag: Flag }) {
 	);
 }
 
+/** The steps of the score scale from a pass down to a failure. Each step has its lowest score. */
+export const SCORE_SCALE = [
+	{ min: 1, label: 'Pass', fill: 'bg-score-pass' },
+	{ min: 0.75, label: 'At Least 75%', fill: 'bg-score-high' },
+	{ min: 0.5, label: 'At Least 50%', fill: 'bg-score-mid' },
+	{ min: Number.MIN_VALUE, label: 'Partial', fill: 'bg-score-low' },
+	{ min: 0, label: 'Fail', fill: 'bg-score-fail' },
+] as const;
+
 /** The fills of an attempt without a score. */
 export const CELL = {
 	interrupted:
@@ -74,6 +84,34 @@ export function RunCell({ run }: { run: RunRecord }) {
 
 export function Cell({ fill, title }: { fill: string; title?: string }) {
 	return <span class={cn('block size-3 rounded-xs', fill)} title={title} />;
+}
+
+function cellFill(run: RunRecord) {
+	switch (run.status) {
+		case 'interrupted':
+			return CELL.interrupted;
+		case 'errored':
+			return CELL.errored;
+		case 'completed':
+			return scoreFill(run.score);
+	}
+}
+
+/** The fill of the step of the score scale that holds a score. */
+export function scoreFill(score: number) {
+	const { fill } = SCORE_SCALE.find(({ min }) => score >= min) ?? SCORE_SCALE[4];
+	return fill;
+}
+
+function cellTitle(run: RunRecord) {
+	switch (run.status) {
+		case 'interrupted':
+			return `A stop cut ${attemptLabel(run)} off.`;
+		case 'errored':
+			return `${attemptLabel(run)} errored.`;
+		case 'completed':
+			return `${attemptLabel(run)} scored ${formatRate(run.score)}.`;
+	}
 }
 
 /** What an earlier invocation already did of an attempt. */
@@ -229,27 +267,5 @@ export function Outcome({ run }: { run: RunRecord }) {
 			return (
 				<span class={run.passed ? 'text-gain' : 'text-loss'}>{formatRate(run.score)}</span>
 			);
-	}
-}
-
-function cellFill(run: RunRecord) {
-	switch (run.status) {
-		case 'interrupted':
-			return CELL.interrupted;
-		case 'errored':
-			return CELL.errored;
-		case 'completed':
-			return scoreFill(run.score);
-	}
-}
-
-function cellTitle(run: RunRecord) {
-	switch (run.status) {
-		case 'interrupted':
-			return `A stop cut ${attemptLabel(run)} off.`;
-		case 'errored':
-			return `${attemptLabel(run)} errored.`;
-		case 'completed':
-			return `${attemptLabel(run)} scored ${formatRate(run.score)}.`;
 	}
 }

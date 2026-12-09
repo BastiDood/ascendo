@@ -1,11 +1,11 @@
 import type { Report } from '@ascendo/core';
+import { formatCompact, formatDollars, TONE } from '@ascendo/ui/format.ts';
+import { Icon } from '@ascendo/ui/icon.tsx';
+import { Popover } from '@ascendo/ui/popover.tsx';
 import type { JSX } from '@solidjs/web';
 import { fsum } from 'd3-array';
 
-import { formatCompact, formatDollars, TONE } from '#html/client/ui/format.ts';
-import { Icon } from '#html/client/ui/icon.tsx';
 import { OUTCOME } from '#html/client/ui/marks.ts';
-import { Popover } from '#html/client/ui/popover.tsx';
 
 import { kindsOf, sumOf, Usage } from './usage.tsx';
 

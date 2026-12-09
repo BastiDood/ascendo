@@ -1,9 +1,8 @@
 import type { KindTotals, Report } from '@ascendo/core';
+import { FACET_ROW, FacetCell } from '@ascendo/ui/facet.tsx';
+import { formatCompact, formatDollars, formatRate, TONE } from '@ascendo/ui/format.ts';
 import { cn } from 'cn';
 import { fsum, max } from 'd3-array';
-
-import { FACET_ROW, FacetCell } from '#html/client/ui/facet.tsx';
-import { formatCompact, formatDollars, formatRate, TONE } from '#html/client/ui/format.ts';
 
 const TOKENS = [
 	{ key: 'inputTokens', label: 'Input', fill: 'bg-series-1' },

@@ -486,6 +486,9 @@ importers:
 
   packages/reporter-html:
     dependencies:
+      '@ascendo/ui':
+        specifier: workspace:^
+        version: link:../ui
       '@iconify-json/lucide':
         specifier: ^1.2.161
         version: 1.2.165
@@ -547,6 +550,37 @@ importers:
       type-fest:
         specifier: 'catalog:'
         version: 6.0.3
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+
+  packages/ui:
+    dependencies:
+      '@types/d3-scale':
+        specifier: ^4.0.9
+        version: 4.0.9
+      cn:
+        specifier: ^0.5.2
+        version: 0.5.2
+      d3-scale:
+        specifier: ^4.0.3
+        version: 4.0.3
+      type-fest:
+        specifier: 'catalog:'
+        version: 6.0.3
+    devDependencies:
+      '@bastidood/tsconfig':
+        specifier: 'catalog:'
+        version: 0.1.1
+      '@solidjs/web':
+        specifier: 2.0.5
+        version: 2.0.5(solid-js@2.0.5)
+      solid-js:
+        specifier: 2.0.5
+        version: 2.0.5
+      tailwindcss:
+        specifier: ^4.3.5
+        version: 4.3.5
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
