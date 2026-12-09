@@ -1,3 +1,4 @@
+import type { Except } from 'type-fest';
 import { z } from 'zod';
 
 export type SessionKind = 'agent' | 'judge' | 'recording';
@@ -25,7 +26,7 @@ export const SessionDescription = z.strictObject({
 export type SessionDescription = z.infer<typeof SessionDescription>;
 
 /** What a harness describes; the cost and the tokens follow from the totals that it reports. */
-export type HarnessDescription = Omit<SessionDescription, 'costUsd' | 'usage'>;
+export type HarnessDescription = Except<SessionDescription, 'costUsd' | 'usage'>;
 
 /** An errored session is graded like a completed one. No summary counts it. No later run reuses it. */
 export function statusOf(errors: SessionDescription['errors']) {

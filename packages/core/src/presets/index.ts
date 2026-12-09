@@ -1,4 +1,4 @@
-import type { JsonValue } from 'type-fest';
+import type { JsonValue, ValueOf } from 'type-fest';
 
 import type { GradeContext, ServerCalls, ToolUse } from '#contract/grade.ts';
 import type { Runtime } from '#contract/runtimes.ts';
@@ -131,14 +131,14 @@ interface LooseServerStep {
 /** A step that calls one tool of a fake server. Every Runtime names it alike. */
 export type ServerStep = [keyof Servers] extends [never]
 	? LooseServerStep
-	: {
-			readonly [Server in keyof Servers]: {
+	: ValueOf<{
+			readonly [Server in keyof Servers]: ValueOf<{
 				readonly [Tool in keyof Servers[Server]['tools'] & string]: ServerStepOf<
 					Server,
 					Tool
 				>;
-			}[keyof Servers[Server]['tools'] & string];
-		}[keyof Servers];
+			}>;
+		}>;
 
 /** A built-in tool of one Runtime, such as `Write` of Claude Code. */
 export interface RuntimeTool {

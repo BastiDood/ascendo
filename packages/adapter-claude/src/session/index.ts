@@ -20,7 +20,7 @@ import {
 	type Spell,
 	type Totals,
 } from '@ascendo/core/adapter';
-import type { JsonObject, Writable } from 'type-fest';
+import type { Except, JsonObject, Writable } from 'type-fest';
 
 import { credentialEnvironment, secretOf, type Credentials } from '#credentials.ts';
 import { Overrides, type ClaudeSettings } from '#settings.ts';
@@ -81,7 +81,7 @@ export const PROJECT = 'session';
 
 export interface SessionOptions {
 	readonly prompt: string;
-	readonly options: Omit<Options, Isolation>;
+	readonly options: Except<Options, Isolation>;
 	/** The plugins that the session loads. */
 	readonly plugins: readonly LoadedPlugin[];
 	readonly permissionMode: PermissionMode;

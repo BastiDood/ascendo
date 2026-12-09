@@ -1,6 +1,6 @@
 import { pathToFileURL } from 'node:url';
 
-import type { JsonValue } from 'type-fest';
+import type { Except, JsonValue } from 'type-fest';
 
 import { CONTENT_TAG, ERROR_TAG, STRUCTURED_TAG } from '#contract/tags.ts';
 import type { FileBlock, LinkBlock, Structured, ToolError } from '#contract/tool.ts';
@@ -13,7 +13,7 @@ export function structured(value: JsonValue) {
 	return { [STRUCTURED_TAG]: value } satisfies Structured;
 }
 
-export function link(block: Omit<LinkBlock, typeof CONTENT_TAG | 'type'>) {
+export function link(block: Except<LinkBlock, typeof CONTENT_TAG | 'type'>) {
 	return { ...block, [CONTENT_TAG]: true, type: 'resource_link' } satisfies LinkBlock;
 }
 

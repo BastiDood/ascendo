@@ -1,3 +1,4 @@
+import type { Except } from 'type-fest';
 import { describe, expect, test } from 'vitest';
 
 import type { Harness } from '#adapter/harness.ts';
@@ -35,7 +36,7 @@ const STUB = {
 	start() {
 		throw new TypeError('No session starts in this test.');
 	},
-} satisfies Omit<Harness, 'settings'>;
+} satisfies Except<Harness, 'settings'>;
 
 const HAIKU = { ...STUB, settings: { model: 'haiku' } } satisfies Harness;
 

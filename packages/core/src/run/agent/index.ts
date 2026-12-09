@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 
-import type { Writable } from 'type-fest';
+import type { Except, Writable } from 'type-fest';
 
 import type { AgentRun as HarnessRun, HarnessSessions } from '#adapter/harness.ts';
 import type { Database } from '#run/database.ts';
@@ -30,7 +30,7 @@ export interface Sandbox {
 	readonly ledger: Ledger;
 }
 
-export interface AgentRun extends Omit<
+export interface AgentRun extends Except<
 	HarnessRun,
 	'servers' | 'continues' | 'record' | 'onTotals'
 > {
@@ -74,7 +74,7 @@ export async function runAgent({
 	// report before it.
 	let counted = carried;
 	// The first tool failure ends the session. Its error becomes the error of the run.
-	const session: Writable<Omit<HarnessRun, 'servers'>> = {
+	const session: Writable<Except<HarnessRun, 'servers'>> = {
 		...run,
 		record: kind === 'recording',
 		signal: AbortSignal.any([signal, toolFailure.signal]),

@@ -1,3 +1,4 @@
+import type { Except } from 'type-fest';
 import { describe, expect, test } from 'vitest';
 
 import type { Harness } from '#adapter/harness.ts';
@@ -55,7 +56,7 @@ const STUB = {
 	start() {
 		throw new TypeError('No session starts in this test.');
 	},
-} satisfies Omit<Harness, 'id'>;
+} satisfies Except<Harness, 'id'>;
 
 /** A stub harness is a plain object because `Harness` is plain data that `+config.ts` passes. */
 // oxlint-disable-next-line slopstopper/prefer-class-over-factory

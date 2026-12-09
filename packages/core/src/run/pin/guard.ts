@@ -1,3 +1,5 @@
+import type { Except } from 'type-fest';
+
 import { pinFile } from '#artifacts.ts';
 import { AscendoError } from '#errors.ts';
 import { toPosix } from '#posix.ts';
@@ -81,7 +83,7 @@ export function conflictOf(
 		cases: changedCases,
 		plugins: [...changedPlugins],
 		shared: [...sharedFiles],
-	} satisfies Omit<PinConflict, 'harness' | 'file'>;
+	} satisfies Except<PinConflict, 'harness' | 'file'>;
 }
 
 /**

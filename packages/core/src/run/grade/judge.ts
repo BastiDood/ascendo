@@ -1,7 +1,7 @@
 import { cp, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import type { JsonObject } from 'type-fest';
+import type { Except, JsonObject } from 'type-fest';
 import { z } from 'zod';
 
 import { AscendoError } from '#errors.ts';
@@ -209,7 +209,7 @@ export function tally(verdicts: readonly Verdict[]) {
 	return passes * 2 > verdicts.length ? 1 : 0;
 }
 
-interface BallotOptions extends Omit<JudgeContext, 'evidence' | 'slot'> {
+interface BallotOptions extends Except<JudgeContext, 'evidence' | 'slot'> {
 	readonly vote: Vote;
 	readonly rubric: string;
 	readonly overrides: JsonObject;

@@ -1,7 +1,7 @@
 import { readFile, stat } from 'node:fs/promises';
 import { dirname, join, relative, resolve } from 'node:path';
 
-import type { JsonValue } from 'type-fest';
+import type { Except, JsonValue } from 'type-fest';
 import { z } from 'zod';
 
 import type { Listing, LoadedPlugin, PluginScope } from '#adapter/harness.ts';
@@ -53,7 +53,7 @@ const SERVER_FILES = [
 ] as const;
 
 /** A copy of a plugin with its plugin scope for one harness. Its digests are under that plugin scope. It keeps no bytes. */
-export interface ScopedCopy extends Omit<PluginCopy, 'contents'> {
+export interface ScopedCopy extends Except<PluginCopy, 'contents'> {
 	readonly scope: PluginScope;
 	readonly digests: PluginDigests;
 }

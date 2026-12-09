@@ -1,5 +1,5 @@
 import type { StandardJSONSchemaV1, StandardSchemaV1 } from '@standard-schema/spec';
-import type { JsonObject, JsonValue } from 'type-fest';
+import type { Except, JsonObject, JsonValue } from 'type-fest';
 import { z } from 'zod';
 
 import { Row, type DatabaseAdapter } from '#adapter/database.ts';
@@ -91,7 +91,7 @@ export function parseSuiteFile<Output>(file: string, parse: () => Output) {
 }
 
 /** A tool module is user code. The fake server thus hands it the handle of the database adapter as it is. */
-export interface HandlerContext extends Omit<ToolContext<unknown, JsonValue>, 'db'> {
+export interface HandlerContext extends Except<ToolContext<unknown, JsonValue>, 'db'> {
 	readonly db: unknown;
 }
 
