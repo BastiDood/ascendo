@@ -5,17 +5,18 @@ import { z } from 'zod';
 import { Row, type DatabaseAdapter } from '#adapter/database.ts';
 import type { Harness } from '#adapter/harness.ts';
 import type { Config } from '#contract/config.ts';
-import type { Grader, Trigger as TriggerContract } from '#contract/grade.ts';
+import type { GradeContext, Grader, Trigger as TriggerContract } from '#contract/grade.ts';
 import type {
 	Icon as IconContract,
 	ToolAnnotations as ToolAnnotationsContract,
 	ToolContext,
 	ToolMetadata as ToolMetadataContract,
-	ToolResult,
 } from '#contract/tool.ts';
 import type { Fault as FaultContract } from '#contract/world.ts';
 import { AscendoError } from '#errors.ts';
+import { parseScore } from '#run/grade/score.ts';
 import { ROLES } from '#run/role.ts';
+import { parseToolResult } from '#run/servers/parse.ts';
 import { DEFAULT_MAX_RUNS, FIRST_WAVE } from '#run/wave.ts';
 import { accepts } from '#schema.ts';
 
@@ -94,10 +95,8 @@ export interface HandlerContext extends Omit<ToolContext<unknown, JsonValue>, 'd
 	readonly db: unknown;
 }
 
-type ToolHandler = (ctx: HandlerContext) => ToolResult;
-
-// `z.function()` without schemas would only wrap each function. With schemas it would parse every
-// argument of every call. `z.custom` thus only checks that each one is a function.
+// A Standard Schema comes from a schema library that validates its own results. `z.custom` thus
+// only checks that each of its functions is a function. A `z.function()` would wrap every call.
 const JsonSchemaConverter = z.looseObject({
 	input: z.custom<StandardJSONSchemaV1.Converter['input']>(
 		value => typeof value === 'function',
@@ -282,7 +281,13 @@ const ToolMetadata = z.strictObject({
 const ToolExport = ToolMetadata.extend({
 	input: Schema,
 	output: Schema.exactOptional(),
-	handler: z.custom<ToolHandler>(value => typeof value === 'function', 'Expected a function.'),
+	// Each call returns the result of user code, which the output parses. Ascendo builds the context.
+	// Its schema thus only types it and passes it on as it is. The transform throws the error class
+	// of an invalid result.
+	handler: z.function({
+		input: [z.custom<HandlerContext>()],
+		output: z.unknown().transform(parseToolResult),
+	}),
 });
 export type ToolExport = z.infer<typeof ToolExport>;
 
@@ -307,7 +312,11 @@ const GraderExport = z.strictObject({
 	weight: Weight,
 	required: z.boolean().default(false),
 	cache: z.boolean().default(false),
-	check: z.custom<Grader['check']>(value => typeof value === 'function', 'Expected a function.'),
+	// The same holds for the score of a grader. A score that the grader returns at once parses too.
+	check: z.function({
+		input: [z.custom<GradeContext>()],
+		output: z.promise(z.unknown().transform(parseScore)),
+	}),
 }) satisfies z.ZodType<Grader>;
 export type GraderExport = z.infer<typeof GraderExport>;
 

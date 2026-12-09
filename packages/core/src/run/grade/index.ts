@@ -1,30 +1,16 @@
-import { z } from 'zod';
-
-import type { GradeContext, Score as ScoreContract } from '#contract/grade.ts';
+import type { GradeContext } from '#contract/grade.ts';
 import { AscendoError } from '#errors.ts';
 import type { Condition } from '#run/condition.ts';
 import type { Judge, NamedGrader } from '#run/discover/index.ts';
 import type { CheckGrade, JudgeGrade } from '#run/score/index.ts';
 
 import { judge, tally, type Ballot, type Judged, type JudgeContext } from './judge.ts';
+import type { Score } from './score.ts';
 
 export { digestGrader } from './digest.ts';
 export { resolveJudge, SharedEvidence, SYSTEM_PROMPT, Verdict } from './judge.ts';
 export type { Ballot, JudgeContext, Judged, JudgeSession } from './judge.ts';
-
-export const Score = z.strictObject({
-	score: z.number().min(0).max(1),
-	rationale: z.string().exactOptional(),
-}) satisfies z.ZodType<ScoreContract>;
-export type Score = z.infer<typeof Score>;
-
-export class InvalidScoreError extends AscendoError {
-	override readonly name = 'InvalidScoreError';
-
-	constructor(cause: z.ZodError) {
-		super('The grader returned an invalid score.', { cause });
-	}
-}
+export { Score } from './score.ts';
 
 /** The run that a grader grades, so that a failure names it. */
 export interface GradedRun {
@@ -58,9 +44,7 @@ export class GraderError extends AscendoError implements GraderFailure {
 }
 
 export async function checkGrader({ id, grader }: NamedGrader, ctx: GradeContext, run: GradedRun) {
-	return await withFailure({ ...run, grader: id }, async () =>
-		parseScore(await grader.check(ctx)),
-	);
+	return await withFailure({ ...run, grader: id }, async () => await grader.check(ctx));
 }
 
 /** What a step returned, now or in an earlier invocation. */
@@ -105,13 +89,5 @@ async function withFailure<T>(failure: GraderFailure, task: () => Promise<T>) {
 		return await task();
 	} catch (error) {
 		throw new GraderError(failure, { cause: error });
-	}
-}
-
-function parseScore(value: unknown) {
-	try {
-		return Score.parse(value);
-	} catch (error) {
-		throw error instanceof z.ZodError ? new InvalidScoreError(error) : error;
 	}
 }

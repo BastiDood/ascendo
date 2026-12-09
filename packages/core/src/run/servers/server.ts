@@ -10,7 +10,6 @@ import type { FaultedTool, NamedTool, ToolExport } from '#run/discover/index.ts'
 
 import { error, file, link, structured } from './context.ts';
 import { readFiles } from './files.ts';
-import { parseToolResult } from './parse.ts';
 import { convertError, convertResult } from './result.ts';
 
 export interface ToolServerOptions {
@@ -154,7 +153,7 @@ async function callTool({ tool, attempt, args, db, faults }: Call) {
 
 	const { value: input } = validated;
 	const ctx = { input, db, call: { attempt }, error, structured, file, link };
-	const converted = convertResult(await readFiles(parseToolResult(tool.handler(ctx))));
+	const converted = convertResult(await readFiles(tool.handler(ctx)));
 
 	const { output } = tool;
 	const { structured: value } = converted;
