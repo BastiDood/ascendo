@@ -23,7 +23,7 @@
 	"dependencies": {
 		"@modelcontextprotocol/node": "^2.1.2",
 		"@modelcontextprotocol/server": "^2.4.0",
-		"@openai/codex-sdk": "^0.172.0",
+		"@openai/codex-sdk": "^0.174.0",
 		"type-fest": "catalog:",
 		"zod": "catalog:"
 	},
