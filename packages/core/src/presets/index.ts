@@ -1,6 +1,7 @@
 import type { JsonValue } from 'type-fest';
 
-import type { GradeContext, ServerCalls } from '#contract/grade.ts';
+import type { GradeContext, ServerCalls, ToolUse } from '#contract/grade.ts';
+import type { Runtime } from '#contract/runtimes.ts';
 import type { Servers } from '#contract/servers.ts';
 
 import {
@@ -13,6 +14,7 @@ import {
 	type Path,
 	type Times,
 } from './match.ts';
+import { gradeOrder } from './order.ts';
 
 export type { Expected, Predicate, Range, Times } from './match.ts';
 
@@ -107,6 +109,108 @@ export function used({ tool, input, times }: UsedOptions) {
 
 		return grade(tool, boundsOf(times), candidates);
 	};
+}
+
+/** A call of a fake tool as one step of `toolsInOrder`. */
+interface ServerStepOf<
+	Server extends keyof Servers,
+	Tool extends keyof Servers[Server]['tools'] & string,
+> {
+	readonly server: Server;
+	readonly tool: Tool;
+	readonly input?: Expected<CallOf<Server, Tool>['input']>;
+}
+
+/** A call of any fake tool while `asc sync` has typed no server. */
+interface LooseServerStep {
+	readonly server: string;
+	readonly tool: string;
+	readonly input?: Expected<JsonValue>;
+}
+
+/** A step that calls one tool of a fake server. Every Runtime names it alike. */
+export type ServerStep = [keyof Servers] extends [never]
+	? LooseServerStep
+	: {
+			readonly [Server in keyof Servers]: {
+				readonly [Tool in keyof Servers[Server]['tools'] & string]: ServerStepOf<
+					Server,
+					Tool
+				>;
+			}[keyof Servers[Server]['tools'] & string];
+		}[keyof Servers];
+
+/** A built-in tool of one Runtime, such as `Write` of Claude Code. */
+export interface RuntimeTool {
+	readonly tool: string;
+	readonly input?: Expected<JsonValue>;
+}
+
+/**
+ * A step that uses a built-in tool. Each key names the tool for one Runtime. An example is
+ * `{ claude: 'Edit', codex: 'apply_patch' }`. A Runtime without a key skips the step.
+ */
+export interface RuntimeStep extends Readonly<Partial<Record<Runtime, string | RuntimeTool>>> {
+	readonly server?: never;
+}
+
+export type OrderStep = ServerStep | RuntimeStep;
+
+export interface ToolsInOrderOptions {
+	readonly steps: readonly OrderStep[];
+}
+
+/**
+ * Scores 1 when the tool uses of the main thread follow the order of `steps`. Each step matches the
+ * first use after the use of the step before it. Other uses may come in between. A use of a step
+ * before the use of the step before it fails the order. A use that also matches an earlier step is
+ * exempt. The rationale counts the tool uses from #1.
+ *
+ * The order is the order of the transcript. Calls that ran in parallel can appear in either order.
+ * The calls of a subagent do not appear.
+ */
+export function toolsInOrder({ steps }: ToolsInOrderOptions) {
+	return async ({ runtime, transcript: { toolUses } }: GradeContext) => {
+		const ordered = await Promise.all(
+			steps.map(async step => await orderedStep(step, runtime, toolUses)),
+		);
+		return gradeOrder(ordered, runtime);
+	};
+}
+
+/** The step under the Runtime with a match for each use. A step that the Runtime has no tool for has no matches. */
+async function orderedStep(step: OrderStep, runtime: Runtime, uses: readonly ToolUse[]) {
+	if (typeof step.server !== 'undefined') {
+		const { server, tool, input } = step;
+		// Both adapters name a fake tool as Claude Code does.
+		return {
+			names: [`${server}.${tool}`],
+			matches: await matchesOf(uses, `mcp__${server}__${tool}`, input),
+		};
+	}
+	const entry = step[runtime];
+	if (typeof entry === 'undefined') return { names: namedTools(step) };
+	return typeof entry === 'string'
+		? { names: [entry], matches: await matchesOf(uses, entry) }
+		: { names: [entry.tool], matches: await matchesOf(uses, entry.tool, entry.input) };
+}
+
+/** The tools that a step names for every Runtime, such as `Edit` and `apply_patch`. */
+function namedTools(step: RuntimeStep) {
+	return Object.values(step).flatMap(entry =>
+		typeof entry === 'undefined' ? [] : [typeof entry === 'string' ? entry : entry.tool],
+	);
+}
+
+/** Whether each use names the tool and matches the input. */
+async function matchesOf(uses: readonly ToolUse[], name: string, input?: Expected<JsonValue>) {
+	return await Promise.all(
+		uses.map(async use => {
+			if (use.name !== name) return false;
+			const issues = await issuesOf(use.input, input, ['input']);
+			return issues.length === 0;
+		}),
+	);
 }
 
 /** An absent expectation matches every value. */

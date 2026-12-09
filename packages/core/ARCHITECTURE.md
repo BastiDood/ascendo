@@ -144,6 +144,8 @@ A `.ts` Grader default-exports a check function and its metadata: `weight` (defa
 - A schema matches when it validates the value.
 - A count is exact or a range. It defaults to at least one. On a miss, the rationale names the closest call and its issues.
 
+The order preset checks the tool uses against a list of steps. A step names a Fake Tool or a built-in tool under the key of each Runtime. A Runtime without a key skips the step. Each step matches the first use after the use of the step before it. Other uses may come in between. A use of a step before the use of the step before it fails the order. A use that also matches an earlier step is exempt. The order is the order of the main thread of the transcript. The calls of a subagent are not in it. Calls that ran in parallel can appear in either order.
+
 A Grader receives:
 
 - the Runtime of the Harness that ran the Session.
