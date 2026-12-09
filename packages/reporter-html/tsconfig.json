@@ -11,12 +11,6 @@
 		"emitDeclarationOnly": true,
 		"outDir": "node_modules/.cache/types",
 		"allowImportingTsExtensions": true,
-		"erasableSyntaxOnly": true,
-		"incremental": true
-	},
-	"references": [
-		{
-			"path": "../ui"
-		}
-	]
+		"erasableSyntaxOnly": true
+	}
 }
