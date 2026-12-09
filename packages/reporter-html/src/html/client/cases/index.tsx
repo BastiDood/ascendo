@@ -7,9 +7,10 @@ import {
 	type Report,
 	type RunRecord,
 } from '@ascendo/core';
+import { formatDollars, formatRate } from '@ascendo/format';
 import { changeBadge, DOT, Shift } from '@ascendo/ui/charts.tsx';
-import { formatDollars, formatRate, TONE } from '@ascendo/ui/format.ts';
 import { PopoverButton, PopoverPanel } from '@ascendo/ui/popover.tsx';
+import { TONE } from '@ascendo/ui/tone.ts';
 import type { JSX } from '@solidjs/web';
 import { cn } from 'cn';
 
@@ -150,7 +151,7 @@ function CaseLine({ row, confidence }: { row: CaseRow; confidence: number }) {
 						{baseline.result.summary.runs === 0 ? null : (
 							<span class="text-muted-foreground">
 								{baseline.result.summary.passes}/{baseline.result.summary.runs}{' '}
-								{'->'}
+								{'→'}
 							</span>
 						)}
 						{total === 0 ? null : `${passes}/${total}`}
@@ -310,7 +311,7 @@ function CostShift({ from, to }: { from: number | null; to: number | null }) {
 		<span class="flex items-baseline gap-1.5">
 			{from === null ? null : (
 				<span class="text-muted-foreground">
-					{formatDollars(from)} {'->'}
+					{formatDollars(from)} {'→'}
 				</span>
 			)}
 			{formatDollars(to)}
@@ -390,7 +391,7 @@ function GraderMean({ id, baseline, plugin }: GraderMeanProps) {
 			<span class={cn('size-2.5 shrink-0 rounded-full', scoreFill(plugin))} />
 			{typeof baseline === 'undefined' ? null : (
 				<span class="text-muted-foreground">
-					{formatRate(baseline)} {'->'}
+					{formatRate(baseline)} {'→'}
 				</span>
 			)}
 			{formatRate(plugin)}

@@ -8,8 +8,9 @@ import {
 	type FinishedRun,
 	type RunRecord,
 } from '@ascendo/core';
-import { formatRate, TONE } from '@ascendo/ui/format.ts';
+import { formatRate } from '@ascendo/format';
 import { Icon } from '@ascendo/ui/icon.tsx';
+import { TONE } from '@ascendo/ui/tone.ts';
 import type { JSX } from '@solidjs/web';
 import { cn } from 'cn';
 

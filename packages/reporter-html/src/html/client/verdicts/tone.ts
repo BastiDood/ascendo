@@ -1,5 +1,5 @@
 import type { Verdict } from '@ascendo/core';
-import { TONE } from '@ascendo/ui/format.ts';
+import { TONE } from '@ascendo/ui/tone.ts';
 import { cn } from 'cn';
 
 /** The badge, the emphasized badge, and the fill of each verdict; the fill takes the color of the badge. */

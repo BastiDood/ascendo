@@ -42,6 +42,7 @@
 		"node": "^26.12.1"
 	},
 	"dependencies": {
+		"@ascendo/format": "workspace:^",
 		"d3-array": "catalog:"
 	}
 }

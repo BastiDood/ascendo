@@ -1,7 +1,8 @@
 import type { Report } from '@ascendo/core';
-import { formatCompact, formatDollars, TONE } from '@ascendo/ui/format.ts';
+import { formatCompact, formatDollars } from '@ascendo/format';
 import { Icon } from '@ascendo/ui/icon.tsx';
 import { Popover } from '@ascendo/ui/popover.tsx';
+import { TONE } from '@ascendo/ui/tone.ts';
 import type { JSX } from '@solidjs/web';
 import { fsum } from 'd3-array';
 

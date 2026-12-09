@@ -1,6 +1,6 @@
 import type { Interval, Verdict } from '@ascendo/core';
+import { formatChange, formatRate } from '@ascendo/format';
 import { DOT } from '@ascendo/ui/charts.tsx';
-import { formatChange, formatRate } from '@ascendo/ui/format.ts';
 import { Popover } from '@ascendo/ui/popover.tsx';
 import { cn } from 'cn';
 

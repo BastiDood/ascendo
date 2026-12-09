@@ -5,9 +5,10 @@ import {
 	type RunRecord,
 	type Trigger,
 } from '@ascendo/core';
+import { formatDollars, formatRate, formatSeconds } from '@ascendo/format';
 import { FACET_ROW, FacetCell } from '@ascendo/ui/facet.tsx';
-import { formatDollars, formatRate, formatSeconds, TONE } from '@ascendo/ui/format.ts';
 import { Popover } from '@ascendo/ui/popover.tsx';
+import { TONE } from '@ascendo/ui/tone.ts';
 import type { JSX } from '@solidjs/web';
 import { cn } from 'cn';
 import { fsum } from 'd3-array';

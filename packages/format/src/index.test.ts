@@ -1,0 +1,41 @@
+import { describe, expect, test } from 'vitest';
+
+import { formatChange, formatRate } from './index.ts';
+
+describe('percent format', () => {
+	test('prints a whole percent bare and any other rate with 3 digits', () => {
+		expect.assertions(1);
+
+		const rates = [0, 1e-7, 1 / 3000, 0.0123, 0.09996, 1 / 3, 0.29, 0.5, 0.996, 0.99999, 1];
+
+		expect(rates.map(rate => formatRate(rate))).toStrictEqual([
+			'0%',
+			'0.00%',
+			'0.03%',
+			'1.23%',
+			'10.0%',
+			'33.3%',
+			'29%',
+			'50%',
+			'99.6%',
+			'100.0%',
+			'100%',
+		]);
+	});
+
+	test('signs a difference of rates and leaves a zero unsigned', () => {
+		expect.assertions(1);
+
+		const deltas = [-1 / 3, 0, -0, 0.0004, 0.42, -0.996, 1];
+
+		expect(deltas.map(delta => formatChange(delta))).toStrictEqual([
+			'-33.3%',
+			'0%',
+			'0%',
+			'+0.04%',
+			'+42%',
+			'-99.6%',
+			'+100%',
+		]);
+	});
+});

@@ -6,6 +6,7 @@
 		{ "path": "./packages/drizzle" },
 		{ "path": "./packages/adapter-claude" },
 		{ "path": "./packages/adapter-codex" },
+		{ "path": "./packages/format" },
 		{ "path": "./packages/reporter-ansi" },
 		{ "path": "./packages/reporter-html" },
 		{ "path": "./packages/ui" },

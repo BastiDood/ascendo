@@ -1,6 +1,7 @@
+import { formatChange, formatRate } from '@ascendo/format';
 import { cn } from 'cn';
 
-import { formatChange, formatRate, TONE } from './format.ts';
+import { TONE } from './tone.ts';
 
 interface ShiftProps {
 	/** The reference: the baseline, or the pin; absent without one. */
@@ -30,18 +31,18 @@ export function Shift({ from, to, change }: ShiftProps) {
 				{typeof from === 'undefined' ? null : (
 					<span
 						class={cn('absolute top-1/2 -translate-1/2', DOT.reference)}
-						style={{ left: formatRate(from) }}
+						style={{ left: `${from * 100}%` }}
 					/>
 				)}
 				<span
 					class={cn('absolute top-1/2 -translate-1/2', DOT.subject)}
-					style={{ left: formatRate(to) }}
+					style={{ left: `${to * 100}%` }}
 				/>
 			</div>
 			<span>
 				{typeof from === 'undefined' ? null : (
 					<span class="text-muted-foreground">
-						{formatRate(from)} {'->'}{' '}
+						{formatRate(from)} {'→'}{' '}
 					</span>
 				)}
 				{formatRate(to)}
@@ -80,7 +81,7 @@ function Segment({ from, to }: { from: number; to: number }) {
 				'absolute top-1/2 h-0.5 -translate-y-1/2 rounded-full',
 				to >= from ? 'bg-score-pass' : 'bg-score-fail',
 			)}
-			style={{ left: formatRate(low), width: formatRate(Math.abs(to - from)) }}
+			style={{ left: `${low * 100}%`, width: `${Math.abs(to - from) * 100}%` }}
 		/>
 	);
 }

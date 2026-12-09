@@ -25,20 +25,13 @@ import {
 	type WaveStop,
 	triggerName,
 } from '@ascendo/core';
+import { formatChange, formatRate } from '@ascendo/format';
 import { fsum, max } from 'd3-array';
 
 type Format = Parameters<typeof styleText>[0];
 
 /** Styles a piece of text; `main.ts` passes `styleText` for stdout, which drops the style when stdout has no colors. */
 export type Paint = (format: Format, text: string) => string;
-
-const RATE = { style: 'percent', maximumFractionDigits: 0 } as const;
-const percent = new Intl.NumberFormat('en-US', RATE);
-const signedPercent = new Intl.NumberFormat('en-US', { ...RATE, signDisplay: 'exceptZero' });
-
-// The rates closest to the ends that still print as neither end.
-const LOWEST = 0.01;
-const HIGHEST = 0.99;
 
 // A report starts in UTC, so that its date does not depend on the time zone of the reader.
 const date = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' });
@@ -686,13 +679,13 @@ function titleLine(title: string, verdict: RoleVerdict | undefined, paint: Paint
 
 /** The low must stay above the floor and above the gain it improves; a non-inferiority test cannot improve. */
 function thresholdsOf({ test, margin }: RoleVerdict) {
-	const floor = `Floor ${formatDelta(-margin)}`;
+	const floor = `Floor ${formatChange(-margin)}`;
 	switch (test) {
 		case 'non-inferiority':
 			return [floor];
 		case 'superiority':
 		case 'non-regression':
-			return [floor, `Gain ${formatDelta(0)}`];
+			return [floor, `Gain ${formatChange(0)}`];
 	}
 }
 
@@ -727,7 +720,7 @@ function reference(rate: number | undefined) {
 
 function changeCell(delta: number | undefined) {
 	const text = deltaText(delta);
-	return typeof delta === 'undefined' || text === formatDelta(0)
+	return typeof delta === 'undefined' || text === formatChange(0)
 		? { text }
 		: ({ text, format: delta < 0 ? 'red' : 'green' } satisfies Cell);
 }
@@ -739,31 +732,7 @@ function rateText(rate: number | undefined) {
 
 /** An unknown difference stays blank. */
 function deltaText(delta: number | undefined) {
-	return typeof delta === 'undefined' ? '' : formatDelta(delta);
-}
-
-/** Only 0 prints as 0% and only 1 prints as 100%, so that no rate looks absent or perfect when it is not. */
-export function formatRate(rate: number) {
-	return percent.format(clampEnds(rate));
-}
-
-/** The difference of two rates. It has the same ends as `formatRate` and a sign. */
-export function formatDelta(delta: number) {
-	return signedPercent.format(Math.sign(delta) * clampEnds(Math.abs(delta)));
-}
-
-function clampEnds(rate: number) {
-	return isEnd(rate) ? rate : Math.min(Math.max(rate, LOWEST), HIGHEST);
-}
-
-function isEnd(rate: number) {
-	switch (rate) {
-		case 0:
-		case 1:
-			return true;
-		default:
-			return false;
-	}
+	return typeof delta === 'undefined' ? '' : formatChange(delta);
 }
 
 interface Cell {

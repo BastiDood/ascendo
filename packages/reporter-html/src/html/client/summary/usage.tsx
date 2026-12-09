@@ -1,6 +1,7 @@
 import type { KindTotals, Report } from '@ascendo/core';
+import { formatCompact, formatDollars, formatRate } from '@ascendo/format';
 import { FACET_ROW, FacetCell } from '@ascendo/ui/facet.tsx';
-import { formatCompact, formatDollars, formatRate, TONE } from '@ascendo/ui/format.ts';
+import { TONE } from '@ascendo/ui/tone.ts';
 import { cn } from 'cn';
 import { fsum, max } from 'd3-array';
 

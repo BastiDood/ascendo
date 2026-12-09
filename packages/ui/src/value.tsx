@@ -1,7 +1,7 @@
 import { cn } from 'cn';
 import type { JsonValue } from 'type-fest';
 
-import { TONE } from './format.ts';
+import { TONE } from './tone.ts';
 
 /** A JSON value, styled by its type; an absent or unset one shows nothing. */
 export function Value({ value }: { value: JsonValue | undefined }) {

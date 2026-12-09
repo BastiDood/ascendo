@@ -7,10 +7,11 @@ import {
 	type SizedVerdict,
 	type WaveStop,
 } from '@ascendo/core';
+import { formatChange, formatCount, formatRate } from '@ascendo/format';
 import { Shift } from '@ascendo/ui/charts.tsx';
-import { formatChange, formatCount, formatRate, TONE } from '@ascendo/ui/format.ts';
 import { Pill } from '@ascendo/ui/pill.tsx';
 import { Popover } from '@ascendo/ui/popover.tsx';
+import { TONE } from '@ascendo/ui/tone.ts';
 import { cn } from 'cn';
 
 import { COMPARED } from '#html/client/ui/labels.ts';
@@ -51,14 +52,14 @@ export function groupsOf({ verdicts, pin }: Report) {
 			key: 'pin-baseline',
 			title: 'Drift without the Plugin',
 			scope: conditionLabel('baseline'),
-			compares: 'Pinned -> Current',
+			compares: 'Pinned → Current',
 			verdicts: pin?.baseline ?? [],
 		},
 		{
 			key: 'pin-plugin',
 			title: 'Change with the Plugin',
 			scope: conditionLabel('plugin'),
-			compares: 'Pinned -> Current',
+			compares: 'Pinned → Current',
 			verdicts: pin?.plugin ?? [],
 		},
 	];

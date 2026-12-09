@@ -10,7 +10,7 @@ import { compileSolid } from './compile.ts';
  * below these directories or name a package.
  */
 const { href: REPORTER } = new URL('./', import.meta.resolve('#html/index.tsx'));
-const { href: UI } = new URL('./', import.meta.resolve('@ascendo/ui/format.ts'));
+const { href: UI } = new URL('./', import.meta.resolve('@ascendo/ui/tone.ts'));
 const COMPONENTS = [REPORTER, UI];
 
 const decoder = new TextDecoder();

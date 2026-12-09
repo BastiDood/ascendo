@@ -1,6 +1,6 @@
+import { formatChange, formatDollars, formatRate } from '@ascendo/format';
 import { axisOf } from '@ascendo/ui/axis.ts';
 import { changeText } from '@ascendo/ui/charts.tsx';
-import { formatChange, formatDollars, formatRate } from '@ascendo/ui/format.ts';
 import { At, Panel } from '@ascendo/ui/plot.tsx';
 import type { JSX } from '@solidjs/web';
 import { max } from 'd3-array';
@@ -85,7 +85,7 @@ function ShiftCard({ shift: { id, baseline, plugin } }: { shift: Shift }) {
 			<span class="grid grid-cols-[auto_auto_auto] gap-x-3 gap-y-1">
 				<CardRow
 					term="Mean Score"
-					value={`${formatRate(baseline.score)} -> ${formatRate(plugin.score)}`}
+					value={`${formatRate(baseline.score)} → ${formatRate(plugin.score)}`}
 					change={
 						<span class={changeText(plugin.score - baseline.score)}>
 							{formatChange(plugin.score - baseline.score)}
@@ -94,7 +94,7 @@ function ShiftCard({ shift: { id, baseline, plugin } }: { shift: Shift }) {
 				/>
 				<CardRow
 					term="Cost of an Attempt"
-					value={`${formatDollars(baseline.cost)} -> ${formatDollars(plugin.cost)}`}
+					value={`${formatDollars(baseline.cost)} → ${formatDollars(plugin.cost)}`}
 					change={
 						<span class={changeText(baseline.cost - plugin.cost)}>
 							{formatDollarChange(plugin.cost - baseline.cost)}
