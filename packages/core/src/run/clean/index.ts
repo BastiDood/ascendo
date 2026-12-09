@@ -11,7 +11,7 @@ import { ifExists } from '#run/files.ts';
 import { numbersAmong, observationDigests } from '#run/generation.ts';
 import { openRecording } from '#run/history/index.ts';
 import type { Invocation } from '#run/invocation.ts';
-import { sessionKey, startAfter, worldStart, type Start } from '#run/launch.ts';
+import { startAfter, worldStart, type Start } from '#run/launch.ts';
 import { planChains, planKey, type Chain } from '#run/plan/index.ts';
 import { forEachInPool } from '#run/pool/index.ts';
 import { harnessCopies, prepareSuite, type SuiteSource } from '#run/prepare.ts';
@@ -220,13 +220,13 @@ async function reachSuite(
 		for (const { key } of walk.cases) dropped.set(keying.store.sessionChain(key), []);
 		return { dropped } satisfies Reached;
 	}
-	const sessions = new Map<Chain<Case>, string>();
+	const marks = new Map<Chain<Case>, string | undefined>();
 	await forEachInPool(walk.cases, async reached => {
-		const { directory, generations, session } = await chosenOf(keying, reached);
+		const { directory, generations, mark } = await chosenOf(keying, reached);
 		dropped.set(directory, generations);
-		sessions.set(reached.chain, session);
+		marks.set(reached.chain, mark);
 	});
-	return { dropped, plans: planKeysOf(chains, sessions, maxRuns) } satisfies Reached;
+	return { dropped, plans: planKeysOf(chains, marks, maxRuns) } satisfies Reached;
 }
 
 /** The chain of a turn, then the chains below each recording that it keeps. */
@@ -274,9 +274,9 @@ function reachCase(
 }
 
 /**
- * The generations that a chain of a case drops with `--aggressive`, and the session key of the
- * first wave of the next run. The next run reuses the chosen generation, or else starts the emptied
- * chain at generation 1.
+ * The generations that a chain of a case drops with `--aggressive`, and the mark of the generation
+ * that the next run reuses. Without a chosen generation, the next run starts the emptied chain at
+ * generation 1 with a new mark. No stored plan then has its key.
  */
 async function chosenOf({ store, digests }: Keying, { chain, key }: ReachedCase) {
 	const stored = await store.sessionGenerations(key);
@@ -284,26 +284,25 @@ async function chosenOf({ store, digests }: Keying, { chain, key }: ReachedCase)
 		minimum: minimumAttemptsOf(chain.condition),
 		digests,
 	});
-	return {
-		directory: store.sessionChain(key),
-		generations: stored.flatMap(({ number }) => (number === chosen?.number ? [] : [number])),
-		session: sessionKey({ chain: key, number: chosen?.number ?? 1 }),
-	};
+	const directory = store.sessionChain(key);
+	const generations = stored.flatMap(({ number }) => (number === chosen?.number ? [] : [number]));
+	if (typeof chosen === 'undefined') return { directory, generations };
+
+	const mark = await store.readMark({ chain: key, number: chosen.number });
+	return { directory, generations, mark };
 }
 
 /** The plan key of each role whose every chain the walk reached. */
 function planKeysOf(
 	chains: readonly Chain<Case>[],
-	sessions: ReadonlyMap<Chain<Case>, string>,
+	marks: ReadonlyMap<Chain<Case>, string | undefined>,
 	maxRuns: number,
 ) {
 	const plans = new Set<string>();
 	for (const role of ROLES) {
-		const keys = chains.flatMap(chain =>
-			chain.case.role === role ? [sessions.get(chain)] : [],
-		);
-		if (keys.length > 0 && keys.every(key => typeof key === 'string')) {
-			plans.add(planKey(role, keys, maxRuns));
+		const own = chains.flatMap(chain => (chain.case.role === role ? [marks.get(chain)] : []));
+		if (own.length > 0 && own.every(mark => typeof mark === 'string')) {
+			plans.add(planKey(role, own, maxRuns));
 		}
 	}
 	return plans;

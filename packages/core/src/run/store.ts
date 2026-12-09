@@ -1,5 +1,5 @@
 import type { Dirent } from 'node:fs';
-import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { link, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 
 import type { JsonValue } from 'type-fest';
@@ -9,7 +9,7 @@ import type { UnitId } from '#adapter/harness.ts';
 import { logsDirectory, storeDirectory } from '#artifacts.ts';
 import type { Message, SkillRun, WorkspaceChange } from '#contract/grade.ts';
 
-import { ifExists, readJson, removeTree, writeJson } from './files.ts';
+import { ifExists, move, readJson, removeTree, writeJson } from './files.ts';
 import {
 	numbersAmong,
 	ObservedDigests,
@@ -175,13 +175,39 @@ export class Store {
 		} satisfies Entry<StoredJudgement>;
 	}
 
-	async readPlan(key: string) {
-		return await readJson(this.#planFile(key), StoredPlan);
+	/**
+	 * Stores the plan of `key` unless one is stored. It returns the runs of the stored plan. Nothing
+	 * replaces a stored plan. An invocation reads it without a lock. Its key covers the marks of the
+	 * generations whose first waves it sizes. `--force` thus stores its plan under a new key. Two
+	 * invocations can size the same generations at once. The plan of the first one stays. Both then
+	 * plan its runs. A link publishes the whole file or none.
+	 */
+	async writePlan(key: string, runs: number) {
+		const staged = join(this.staging, crypto.randomUUID());
+		await Promise.all([
+			mkdir(this.#plans, { recursive: true }),
+			mkdir(this.staging, { recursive: true }),
+		]);
+		try {
+			await writeJson(staged, { runs });
+			try {
+				await link(staged, this.#planFile(key));
+			} catch (error) {
+				if (!Error.isError(error) || !('code' in error) || error.code !== 'EEXIST') {
+					throw error;
+				}
+				// A stored plan that fails its schema stays. Each invocation then plans its own runs.
+				const stored = await this.readPlan(key);
+				return stored?.runs ?? runs;
+			}
+			return runs;
+		} finally {
+			await removeTree(staged);
+		}
 	}
 
-	async writePlan(key: string, runs: number) {
-		await mkdir(this.#plans, { recursive: true });
-		await writeJson(this.#planFile(key), { runs });
+	async readPlan(key: string) {
+		return await readJson(this.#planFile(key), StoredPlan);
 	}
 
 	#planFile(key: string) {
@@ -295,7 +321,7 @@ export class Store {
 			mkdir(this.staging, { recursive: true }),
 		]);
 		await writeFile(staged, mark);
-		await rename(staged, join(directory, MARK));
+		await move(staged, join(directory, MARK));
 		return mark;
 	}
 
@@ -341,12 +367,18 @@ export class Store {
 
 	/**
 	 * Deletes the entries at the given paths with their raw logs. Every deletion of an entry that
-	 * no new entry replaces passes through here. It deletes as many entries at once as the machine
-	 * runs in parallel. Thousands of stale entries thus never wait in the libuv threadpool at once.
+	 * no new entry replaces passes through here. Each entry first moves into the staging directory.
+	 * No listing thus sees half of one. Windows refuses to move a directory that holds an open file.
+	 * The caller thus holds a lock that every reader of the entries takes. It deletes as many entries
+	 * at once as the machine runs in parallel. Thousands of stale entries thus never wait in the
+	 * libuv threadpool at once.
 	 */
 	async delete(entries: Iterable<string>) {
+		await mkdir(this.staging, { recursive: true });
 		await forEachInPool(entries, async entry => {
-			await Promise.all([removeTree(entry), removeTree(this.logsOf(entry))]);
+			const deleting = join(this.staging, crypto.randomUUID());
+			await move(entry, deleting);
+			await Promise.all([removeTree(deleting), removeTree(this.logsOf(entry))]);
 		});
 	}
 

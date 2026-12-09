@@ -216,7 +216,7 @@ A stop rejects the waiting Sessions of the Harnesses that it stops. A running Se
 
 Runs must not depend on the machine they run on. They must not see each other. Each Harness isolates its Sessions from the host. Core gives each Session its directories:
 
-- Each Invocation has one temporary directory, `ascendo-XXXXXX` in the temp directory of the OS. It holds the Plugin Copy in `+plugins/`, the Workspace copies in `+workspaces/`, and one directory for each Harness named by its ID. No ID has a plus sign. The directory of a Harness holds the home of every Session in `agents/` and `judges/`.
+- Each Invocation has one temporary directory, `ascendo-XXXXXX` in the temp directory of the OS. It holds the Plugin Copy in `+plugins/`, the Workspace copies in `+workspaces/`, and one directory for each Harness named by its ID. No ID has a plus sign. The directory of a Harness holds the home of every Session in `agents/` and `judges/`. It holds the copy of each Recording that the Invocation resumes in `recordings/`.
 - Each Session has a home of its own. A Session therefore never reads the configuration, the memory, or the sessions of the user or of another Session. Core creates the home and the working directory below it. It passes both to the Harness.
 - Each Session Key has one home for the Invocation at `<harness>/agents/<first 16 characters of the key>/`. Its working directory is `workspace/` in the home. The Runs take turns in the home. Core empties the home before each Run and copies the start Workspace into `workspace/`. The paths stay the same on every Run.
 - The working directory is announced in every conversation. The Runs of one Case and Condition therefore send the same prefix and can share the prompt cache. The config directory and the home are not part of the cached prefix.
@@ -316,7 +316,13 @@ Each rule below makes more of a Case stale than its reads prove. Each one errs o
 
 ### Writes
 
-- An Attempt, a grade, a judgement, and a Recording are written into a directory below `staging/` of the Store and moved into place. An interrupted write is thus never read. No listing of a Chain sees it.
+Every change of the Store becomes visible through one rename on the volume of the Store. A reader thus never sees half of an entry. Windows refuses to rename a directory that holds an open file. It also refuses to rename a file onto one that is open. The rules below keep every rename away from the open files of other processes. A virus scanner can still hold a new file open for a moment. Each move on Windows thus tries again for up to a minute while its destination stays absent. An earlier rule takes precedence over a later one:
+
+1. A new entry is written below `staging/` of the Store. It then moves to a path that does not exist yet. Attempts, grades, judgements, Recordings, marks, and plans are written this way. No reader can hold such a path open.
+2. Nothing replaces an entry that an Invocation reads without a lock. A plan is such an entry. Its key covers the marks of the Generations of its First Wave. `--force` thus stores its plan under a new key. Two Invocations can store one plan at once. The plan of the first one stays.
+3. Only the holder of a lock that every reader of an entry takes replaces or deletes the entry. The old entry first moves below `staging/` and is deleted there. A replacement then moves the new entry into place. A reader sees the old entry, the new one, or none between the two moves.
+4. An interrupted write leaves its entry below `staging/`. No listing of a Chain sees it. `asc clean` deletes it.
+
 - Only finished Sessions and finished grades are stored. A Session is stored as soon as it ends. That is before grading. A stop during grading therefore keeps it. The next Invocation only grades it again.
 - An Attempt whose Session ended with an error result is never reused. The next Invocation runs it again. Its error can come from the Harness, the API, or the network. The new Session replaces the Attempt, its grades included. A Plugin Generation with fewer than 3 completed Attempts is not reused at all. Its Chain starts a new Generation (see [The First Wave as a Minimum](#the-first-wave-as-a-minimum)).
 - The stored Session of a Recording, the normalized transcript, the record, and the trace have the working directory, the home, the state directory, and the Plugin Roots replaced by the placeholders of Recordings. Files that the agent wrote into the Workspace, rows in the databases, and the rationales of grades and judgements keep their paths.
@@ -333,7 +339,7 @@ Several commands can run in one checkout at the same time. Two Invocations of `a
 | -------- | ------------------------------------------- | ---------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------- |
 | Checkout | `.ascendo/lock`                             | `asc run`                                            | shared    | from before its first read of the Store until after its last write, its HTML pages included |
 | Checkout | `.ascendo/lock`                             | `asc clean`                                          | exclusive | from before it lists anything until after its last deletion                                 |
-| Chain    | `store/<harness>/turns/<chain-key>/lock`    | the Turn of an Invocation                            | exclusive | from the read of its Generations until its Recording is stored                              |
+| Chain    | `store/<harness>/turns/<chain-key>/lock`    | the Turn of an Invocation                            | exclusive | from the read of its Generations until it copied its Recording                              |
 | Chain    | `store/<harness>/sessions/<chain-key>/lock` | the Attempts of one Wave of a Chain of an Invocation | exclusive | from the read of its Generation until the Sessions and grades of the Wave are stored        |
 
 - `asc run` waits for the lock of the checkout while `asc clean` holds it. Ctrl+C ends a waiting run as usual. It holds nothing yet.
@@ -341,7 +347,7 @@ Several commands can run in one checkout at the same time. Two Invocations of `a
 - A lock request of SQLite with a timeout blocks the event loop. Every wait therefore requests its lock with no wait. After each refusal it waits 1 s. On Windows, each refused request itself blocks the event loop for about 31 ms.
 - An Invocation holds one connection for each Chain. The Attempts of the Chain that overlap share it. The last of them releases the lock. The lock is thus free between the Waves.
 - An Invocation reads the Chain right after each grant. The first grant chooses the Generation. `--force` deletes the old Generations inside it. The first grant also writes a random mark into the Generation unless it has one. A later grant, such as that of the Second Wave, reads the Attempts of the same Generation again. It reuses the Attempts that another Invocation stored in between. Another Invocation can delete the Generation in between, such as with `--force`. It can also start a new one of the same number. Either way the mark differs. The Invocation then stops with an error. Its Waves would otherwise mix two Generations.
-- A Case reads the Recording of its Turn after the Turn released its lock. An Invocation with `--force` can record the Turn again meanwhile. It then replaces the Recording under the running Case.
+- A Turn copies its Recording into the temporary directory of the Invocation before it releases its lock. The Turns and Cases that continue it resume that copy. They thus read nothing below `turns/` without its lock. An Invocation with `--force` can record the Turn again meanwhile. Its new Recording replaces no file that a running Case reads.
 - Only `asc clean` deletes the lock file of a Chain, under its exclusive lock of the checkout. Nothing holds a lock of a Chain then. Nothing deletes the lock file of the checkout.
 - The locks of SQLite hold on local disks only. `.ascendo/` must not lie on a network file system.
 
@@ -403,7 +409,7 @@ sequenceDiagram
 - Take the lock of the checkout before any lock of a Chain.
 - A job takes the lock of its Chain before it asks for a slot.
 - A job holds at most one lock of a Chain. It never waits for another lock while it holds one.
-- A Case that continues a Turn waits for the Recording of the Turn. The Turn takes its lock, records, and releases it. Only then does the Case take the lock of its own Chain. A Turn that continues a Turn waits for its parent the same way.
+- A Case that continues a Turn waits for the Recording of the Turn. The Turn takes its lock, records, copies its Recording, and releases the lock. Only then does the Case take the lock of its own Chain. A Turn that continues a Turn waits for its parent the same way.
 - A job that holds a slot never waits for a lock.
 
 Every holder of a lock of a Chain thus waits only for slots of its own process. No holder of a slot waits for a lock. No cycle of waits can form.
@@ -417,7 +423,7 @@ sequenceDiagram
     Case->>Turn: wait for the Recording
     Turn->>TurnLock: request exclusive
     TurnLock-->>Turn: granted
-    Note over Turn: reuses or records the Recording in a slot
+    Note over Turn: reuses or records the Recording in a slot, then copies it
     Turn->>TurnLock: release
     Turn-->>Case: the Recording
     Case->>CaseLock: request exclusive
@@ -454,7 +460,7 @@ flowchart TB
     locks["turns/{chain-key}/lock and sessions/{chain-key}/lock: the lock of a Chain"]
     grades["grades/{grade-key}: a stored score"]
     judgements["judges/{judgement-key}: the Votes of a Judge"]
-    staging["staging/{uuid}: an entry while it is written"]
+    staging["staging/{uuid}: an entry while it is written or deleted"]
     local["local: output that is cheap to rebuild"]
     types["types: the generated types"]
     reports["reports/{harness}/{startedAt}-{mode}-{id}.json"]

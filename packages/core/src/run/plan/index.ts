@@ -91,13 +91,14 @@ export function attemptsOf<Case extends PlannedCase>(
 }
 
 /**
- * The key of the stored runs of a role: the role, the session keys of its first wave, the runs of
- * that wave, and `maxRuns`. An invocation that reuses these sessions thus plans the same runs.
+ * The key of the stored runs of a role: the role, the marks of the generations of its first wave,
+ * the runs of that wave, and `maxRuns`. An invocation that reuses these sessions thus plans the
+ * same runs. A new generation has a new mark. Its plan thus has a new key.
  */
-export function planKey(role: Role, sessions: readonly string[], maxRuns: number) {
+export function planKey(role: Role, marks: readonly string[], maxRuns: number) {
 	return digestValue({
 		role,
-		sessions: sessions.toSorted(compareCodeUnits),
+		marks: marks.toSorted(compareCodeUnits),
 		firstWave: FIRST_WAVE,
 		maxRuns,
 	});

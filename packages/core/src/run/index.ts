@@ -3,7 +3,7 @@ import { basename, join } from 'node:path';
 import type { Harness } from '#adapter/harness.ts';
 
 import { listTools } from './agent/index.ts';
-import { runAttempt, sessionKeyOf, type ChainGeneration } from './attempt.ts';
+import { markOf, runAttempt, type ChainGeneration } from './attempt.ts';
 import { CONDITIONS } from './condition.ts';
 import { createTemplate } from './database.ts';
 import { digestWithImports } from './digest/index.ts';
@@ -276,6 +276,7 @@ async function startHarness(
 		scheduler: scheduler.slotsFor(halt),
 		homes: new Homes(join(homes, 'agents')),
 		judges: join(homes, 'judges'),
+		recordingCopies: join(homes, 'recordings'),
 		signal: halt,
 		versions,
 		templates,
@@ -394,18 +395,14 @@ async function planRuns(
 	role: Role,
 	cases: readonly SizedCase[],
 ) {
-	const keys = await Promise.all(
-		chains.map(async chain => await sessionKeyOf(invocation, chain)),
-	);
-	const key = planKey(role, keys, maxRuns);
+	const marks = await Promise.all(chains.map(async chain => await markOf(invocation, chain)));
+	const key = planKey(role, marks, maxRuns);
 
 	const { store, force } = invocation;
 	const stored = await readUnless(force, async () => await store.readPlan(key));
-	if (typeof stored !== 'undefined') return stored.runs;
-
-	const runs = plannedRuns(cases, { runs: FIRST_WAVE, maxRuns });
-	await store.writePlan(key, runs);
-	return runs;
+	return typeof stored === 'undefined'
+		? await store.writePlan(key, plannedRuns(cases, { runs: FIRST_WAVE, maxRuns }))
+		: stored.runs;
 }
 
 /** Read after each wave because a stop can arrive while the sessions of a wave run. */

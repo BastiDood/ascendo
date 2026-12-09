@@ -1,4 +1,4 @@
-import { readFile, writeFile } from 'node:fs/promises';
+import { cp, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import type { Writable } from 'type-fest';
@@ -106,6 +106,18 @@ async function recordingAt(
 	};
 	if (workspace) recording.workspace = workspaceOf(directory);
 	return recording;
+}
+
+/**
+ * Copies a recording to `directory`. The sessions that continue it resume the copy. They thus read
+ * nothing of the store after the turn released its lock. `--force` of another invocation can then
+ * replace the recording.
+ */
+export async function copyRecording(recording: Recording, directory: string) {
+	await cp(recording.directory, directory, { recursive: true });
+	const copy: Writable<Recording> = { ...recording, directory };
+	if (typeof recording.workspace !== 'undefined') copy.workspace = workspaceOf(directory);
+	return copy;
 }
 
 export async function writeRecording(staging: string, { meta, recording, ...state }: RecordedTurn) {

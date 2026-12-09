@@ -49,6 +49,8 @@ export interface Invocation {
 	readonly homes: Homes;
 	/** The directory of the homes of the judges of each attempt. */
 	readonly judges: string;
+	/** The directory of the copy of each recording that later turns and cases resume. */
+	readonly recordingCopies: string;
 	readonly signal: AbortSignal;
 	/** No key covers them, so that an upgrade reuses the store and marks what it reuses as stale. */
 	readonly versions: HarnessVersions;

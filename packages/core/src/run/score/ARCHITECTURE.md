@@ -68,7 +68,7 @@ Variants of one scenario tend to pass or fail together. Cases that continue the 
 3. Otherwise the planner predicts the union interval at more Runs per Case. The Second Wave goes to the fewest Runs whose prediction meets the target, or else to `maxRuns`.
 4. After the Second Wave, the Verdict reads every completed Run. No further Wave follows.
 
-The Store keeps the planned Runs of a Role. The key covers the Role, the Session Keys of its First Wave, the Runs of that Wave, and `maxRuns`. `lite` caps `maxRuns` at the First Wave. An Invocation that reuses these Sessions thus plans the same Runs, also after an edit of a Grader. `--force` plans again. A stopped Harness stores no plan. The reason that the Waves stopped is not stored. It follows from the current scores.
+The Store keeps the planned Runs of a Role. The key covers the Role, the marks of the Generations of its First Wave, the Runs of that Wave, and `maxRuns`. `lite` caps `maxRuns` at the First Wave. An Invocation that reuses these Sessions thus plans the same Runs, also after an edit of a Grader. Two Invocations that plan one key at once both plan the Runs of the first. `--force` starts new Generations with new marks. It thus plans again. A stopped Harness stores no plan. The reason that the Waves stopped is not stored. It follows from the current scores.
 
 This is a two-stage design with an internal pilot: the First Wave sizes the Run count, and the Second Wave completes it. The planner decides only once. Deciding again after every Wave would let the stop follow the estimate. That inflates the false Verdicts. In the simulation, a Canary at the margin got a false `SUSTAINED` in 2.7% of Invocations when the planner decided again after each Wave. It got one in 2.1% with two stages.
 

@@ -1,10 +1,19 @@
-import { chmod, mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
+import { promisify } from 'node:util';
 
+import gracefulFs from 'graceful-fs';
 import type { JsonValue } from 'type-fest';
 import { z } from 'zod';
 
 import { settleAll } from './settle.ts';
+
+/**
+ * Moves `from` to the absent path `to`. On Windows, a virus scanner can still hold a file of a new
+ * entry open. Windows then refuses to move its directory. The move thus tries again for up to a
+ * minute while `to` stays absent. Elsewhere it moves once.
+ */
+export const move = promisify(gracefulFs.rename);
 
 /** `--force` and a fresh session both skip a read, so that the step runs again. */
 export async function readUnless<Value>(skip: boolean, read: () => Promise<Value | undefined>) {
@@ -46,9 +55,12 @@ export async function writeJson(file: string, value: JsonValue) {
 }
 
 /**
- * Fills a new directory below `staging` and moves it to `target`. A reader sees the old directory
- * or the new one, never half of one, also when `fill` is interrupted. `staging` lies on the volume
- * of `target`, so that the move is a rename.
+ * Fills a new directory below `staging` and moves it to `target`. The old directory first moves
+ * aside below `staging`. Neither POSIX nor Windows moves a directory onto one that holds entries. A
+ * reader thus sees the old directory, the new one, or none between the two moves. It never sees
+ * half of one, also when `fill` is interrupted. Windows refuses to move a directory that holds an
+ * open file. The caller thus holds a lock that every reader of `target` takes. `staging` lies on
+ * the volume of `target`. Each move is thus a rename.
  */
 export async function replaceDirectory<T>(
 	staging: string,
@@ -56,18 +68,21 @@ export async function replaceDirectory<T>(
 	fill: (staging: string) => Promise<T>,
 ) {
 	const filling = join(staging, crypto.randomUUID());
+	const replaced = join(staging, crypto.randomUUID());
 	await mkdir(filling, { recursive: true });
 
 	try {
 		const value = await fill(filling);
 
-		await removeTree(target);
 		await mkdir(dirname(target), { recursive: true });
-		await rename(filling, target);
+		await ifExists(async () => {
+			await move(target, replaced);
+		});
+		await move(filling, target);
 
 		return value;
 	} finally {
-		await removeTree(filling);
+		await Promise.all([removeTree(filling), removeTree(replaced)]);
 	}
 }
 

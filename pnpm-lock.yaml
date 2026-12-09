@@ -396,6 +396,9 @@ importers:
       d3-array:
         specifier: 'catalog:'
         version: 3.2.5
+      graceful-fs:
+        specifier: ^4.2.12
+        version: 4.2.12
       ignore:
         specifier: ^7.0.17
         version: 7.0.17
@@ -421,6 +424,9 @@ importers:
       '@types/d3-array':
         specifier: 'catalog:'
         version: 3.2.2
+      '@types/graceful-fs':
+        specifier: ^4.1.9
+        version: 4.1.9
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.11
@@ -2454,6 +2460,9 @@ packages:
 
   '@types/estree@1.0.10':
     resolution: {integrity: sha512-lTyOMnOcmRBzdCv6/4zUZCrEhV0xrqQiUZBZtVcbmLHBXKLnN8q89v/wKRF/Q0HbwVsqbIG3o5HDoFl9sduM+g==}
+
+  '@types/graceful-fs@4.1.9':
+    resolution: {integrity: sha512-olP3sd1qOEe5dXTSaFvQG+02VdRXcdytWLAZsAq1PecU8uqQAhkrnbli7DagjtXKW/Bl7YJbUsa8MPcuc8LHEQ==}
 
   '@types/node@26.6.11':
     resolution: {integrity: sha512-uUyQ2XLEz+EXh34lmS3GhKrkqn/8FU7KUiKRpk347At2bmnMVWss45yz8b4FG/tUtmV1tV/+TVkITItPROyeeQ==}
@@ -5993,6 +6002,10 @@ snapshots:
   '@types/deep-eql@4.0.2': {}
 
   '@types/estree@1.0.10': {}
+
+  '@types/graceful-fs@4.1.9':
+    dependencies:
+      '@types/node': 26.6.11
 
   '@types/node@26.6.11':
     dependencies:

@@ -177,13 +177,13 @@ async function seenWithTurns(
 	};
 }
 
-/** The session key of the generation that the first wave of a chain read. */
-export async function sessionKeyOf(invocation: Invocation, chain: Chain<Case>) {
+/** The mark of the generation that the first wave of a chain read. */
+export async function markOf(invocation: Invocation, chain: Chain<Case>) {
 	const { chain: key } = await chainOf(invocation, chain);
 	const read = invocation.generations.last(key);
 	if (typeof read === 'undefined') throw new TypeError(`No attempt read chain ${key}.`);
 
-	return sessionKey(read.generation);
+	return read.mark;
 }
 
 /** The start that the sessions of a chain share and the chain key. */

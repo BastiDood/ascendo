@@ -9,7 +9,10 @@ Core owns every system that depends on no Harness and no database: discovery of 
 
 ## Store
 
-- Write every entry of the Store into the staging directory of the Store and move it into place. A reader must never see an interrupted write. A listing of a Chain must never see one either.
+- Write every entry of the Store into the staging directory of the Store and move it to a path that does not exist yet. A reader must never see an interrupted write. A listing of a Chain must never see one either.
+- Move an entry of the Store only through the `move` of `#run/files.ts`. It retries through `graceful-fs`. Windows Defender holds new files open for a moment. A plain `rename` of their directory then fails with `EPERM`.
+- Replace or delete an entry only under a lock that every reader of the entry takes. Move the old entry into the staging directory first. Windows refuses to move a directory that holds an open file.
+- Never replace an entry that something reads without a lock, such as a plan. Give the new content a new key instead.
 - A key hashes relative paths and contents only. Never put an absolute path, a time, or a machine-local value into a key. Clones on other machines must compute the same keys.
 - Scrub the locations of a Session from a call before you serialize it as JSON. JSON doubles every backslash. The spellings of a Windows path would then no longer match.
 - Redact the credential of the Harness before the Graders run. The stored grades and rationales must never hold it.

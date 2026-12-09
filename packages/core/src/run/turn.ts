@@ -1,9 +1,12 @@
+import { join } from 'node:path';
+
 import { AscendoError } from '#errors.ts';
 
 import type { Condition } from './condition.ts';
 import { turnKey, type Turn } from './discover/index.ts';
 import { chooseGeneration, digestObserved, type Generation } from './generation.ts';
 import {
+	copyRecording,
 	openRecording,
 	replaceRecording,
 	locationsOf,
@@ -47,8 +50,8 @@ export class TurnRecordingError extends AscendoError {
  * The recording in the generation of the chain of the turn, which the turn records when the
  * generation holds none. `Invocation.recordings` memoizes it. A turn thus chooses its generation
  * once. A recording is a fixed start, which no tally counts. It thus needs no minimum of attempts.
- * The turn holds the lock of its chain from the read of its generations until its recording is
- * stored.
+ * The turn holds the lock of its chain from the read of its generations until it copied its
+ * recording into the directory of the invocation.
  */
 export async function recordTurn(invocation: Invocation, job: TurnJob<Turn>) {
 	const { turn } = job;
@@ -59,7 +62,8 @@ export async function recordTurn(invocation: Invocation, job: TurnJob<Turn>) {
 			: startAfter(job.parent, await invocation.recordings.get(job.parent));
 	const chain = turnChainKey(invocation, job, start);
 
-	// The parent turn released its lock once it recorded. The turn thus holds one lock at a time.
+	// The parent turn released its lock once it copied its recording. The turn thus holds one lock
+	// at a time.
 	using _ = await lockChain(store.turnChain(chain), invocation.signal);
 	if (force) await store.clearTurns(chain);
 	const stored = force ? [] : await store.turnGenerations(chain);
@@ -72,7 +76,7 @@ export async function recordTurn(invocation: Invocation, job: TurnJob<Turn>) {
 	const chosen = stored.find(({ number }) => number === generation.number);
 	const existing = await openRecording(directory, chosen?.meta, servers);
 
-	return (
+	const recording =
 		existing ??
 		(await invocation.homes.run(
 			key,
@@ -81,8 +85,8 @@ export async function recordTurn(invocation: Invocation, job: TurnJob<Turn>) {
 					job.priority,
 					async () => await record(invocation, job, { start, directory, paths }),
 				),
-		))
-	);
+		));
+	return await copyRecording(recording, join(invocation.recordingCopies, crypto.randomUUID()));
 }
 
 /** The chain key of the recordings of a turn in a condition from `start`. */
