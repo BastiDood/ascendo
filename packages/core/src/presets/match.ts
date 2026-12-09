@@ -22,8 +22,8 @@ export type Times = number | Range;
 
 export type Path = readonly PropertyKey[];
 
-// A function in an expected position is a predicate.
-const PredicateShape = z.custom<Predicate<unknown>>(value => typeof value === 'function');
+// A function in an expected position is a predicate. Each call must return a boolean.
+const PredicateShape = z.function({ input: [z.unknown()], output: z.boolean() });
 
 // A value whose `~standard` property can validate is a Standard Schema, also when it is callable as
 // an ArkType type is. Any other object is a subset.
