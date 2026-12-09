@@ -8,6 +8,20 @@ import { defineConfig } from 'oxlint';
 export default defineConfig({
 	extends: [compose(CORE, NODE, VITEST, JSX_A11Y)],
 	options: { respectEslintDisableDirectives: false },
+	rules: {
+		// A refinement checks a value that the schema already parsed. A transform parses it once into what the code needs.
+		'no-restricted-properties': [
+			'error',
+			{
+				property: 'refine',
+				message: 'Parse, do not validate: use a `transform` that reports its issues.',
+			},
+			{
+				property: 'superRefine',
+				message: 'Parse, do not validate: use a `transform` that reports its issues.',
+			},
+		],
+	},
 	overrides: [
 		{
 			// Node runs the hooks of `registerHooks` synchronously. The hook therefore compiles synchronously.

@@ -13,7 +13,7 @@ import {
 } from '#run/score/index.ts';
 import { PARTS, type Part } from '#run/stale.ts';
 
-import { PIN_VERSION, type Pin, type PinInputs } from './file.ts';
+import { PIN_VERSION, type CaseObservations, type Pin, type PinInputs } from './file.ts';
 
 /** A case of a report with its definition and the tallies of both conditions. */
 export interface PinCase {
@@ -24,12 +24,17 @@ export interface PinCase {
 	readonly plugin: Tally;
 }
 
+/** A case of a pinned report with what its runs observed. */
+export interface SourceCase extends PinCase {
+	readonly observed: CaseObservations;
+}
+
 /** A complete `full` report as `asc pin` reads it. */
 export interface PinSource {
 	readonly id: string;
 	readonly startedAt: string;
 	readonly inputs: PinInputs;
-	readonly cases: readonly PinCase[];
+	readonly cases: readonly SourceCase[];
 }
 
 /** A harness version made this part of runs of the condition and of none of its pinned runs. */
@@ -95,7 +100,7 @@ export function casesOf(cases: readonly ReportCase[], definitions: PinInputs['de
 	);
 }
 
-/** `runSuite` and the schema of a report source define every case. A missing one is thus a bug. */
+/** `runSuite` defines every case. A missing one is thus a bug. */
 function definitionOf(definitions: PinInputs['definitions'], id: string) {
 	const definition = definitions[id];
 	if (typeof definition === 'undefined') throw new TypeError(`The report defines no case ${id}.`);
@@ -106,7 +111,7 @@ export function pinOf({
 	id,
 	startedAt,
 	// Each case holds its own definition and observations. The observations hold the digests when its runs ran.
-	inputs: { definitions: _definitions, observed, ...pinned },
+	inputs: { definitions: _definitions, observed: _observed, ...pinned },
 	cases,
 }: PinSource) {
 	return {
@@ -115,23 +120,14 @@ export function pinOf({
 		startedAt,
 		...pinned,
 		// The role is read from the current suite, so that a pin survives a change of role.
-		cases: cases.map(({ id, definition, baseline, plugin }) => ({
+		cases: cases.map(({ id, definition, baseline, plugin, observed }) => ({
 			id,
 			definition,
 			baseline,
 			plugin,
-			observed: observedOf(observed, id),
+			observed,
 		})),
 	} satisfies Pin;
-}
-
-/** `buildReport` and the schema of a report source observe every case. A missing one is thus a bug. */
-function observedOf(observed: PinInputs['observed'], id: string) {
-	const observations = observed[id];
-	if (typeof observations === 'undefined') {
-		throw new TypeError(`The report holds no observations of case ${id}.`);
-	}
-	return observations;
 }
 
 /** Only a case whose definition matches the pin measures the same thing as its pinned runs. */

@@ -12,9 +12,10 @@ export const ClaudeMcpFile = z.union([
 		.looseObject({ mcpServers: ServerEntries })
 		.transform(({ mcpServers }) => Object.keys(mcpServers)),
 	// A file with `mcpServers` that fails the first form is broken, not a server named `mcpServers`.
-	ServerEntries.refine(entries => !Object.hasOwn(entries, 'mcpServers')).transform(entries =>
-		Object.keys(entries),
-	),
+	z
+		.object({ mcpServers: z.never().exactOptional() })
+		.catchall(z.looseObject({}))
+		.transform(entries => Object.keys(entries)),
 ]);
 
 /**
@@ -39,9 +40,13 @@ const AGENT_SCHEMAS = 'https://agent-plugins.org/schemas/';
 /** The `$schema` of Agent Plugins 1.0.0, the only version that Codex loads. */
 const AGENT_SCHEMA = `${AGENT_SCHEMAS}1.0.0/plugin.schema.json`;
 
-const NAME_CHARACTERS = 'abcdefghijklmnopqrstuvwxyz0123456789.-';
 /** The longest `name` of an Agent Plugin that Codex loads. */
 const NAME_LIMIT = 64;
+
+// Lowercase letters, digits, dots, and hyphens with a letter or a digit at each end. No `--` or `..`.
+const AGENT_PLUGIN_NAME = /^(?!.*(?:--|\.\.))[a-z0-9](?:[a-z0-9.\-]*[a-z0-9])?$/v;
+
+const NAME_MESSAGE = `\`name\` is no run of at most ${NAME_LIMIT} lowercase letters, digits, dots, or hyphens that starts and ends with a letter or digit and has no \`--\` or \`..\`.`;
 
 /** A text field that Codex refuses as `null` or any other type. */
 const AgentText = z.string().exactOptional();
@@ -53,12 +58,7 @@ const AgentText = z.string().exactOptional();
  */
 export const AgentManifest = z.looseObject({
 	$schema: z.literal(AGENT_SCHEMA),
-	name: z
-		.string()
-		.refine(
-			isAgentPluginName,
-			`\`name\` is no run of at most ${NAME_LIMIT} lowercase letters, digits, dots, or hyphens that starts and ends with a letter or digit and has no \`--\` or \`..\`.`,
-		),
+	name: z.string().max(NAME_LIMIT, NAME_MESSAGE).regex(AGENT_PLUGIN_NAME, NAME_MESSAGE),
 	version: AgentText,
 	description: AgentText,
 	author: z.strictObject({ name: AgentText, email: AgentText, url: AgentText }).exactOptional(),
@@ -68,17 +68,6 @@ export const AgentManifest = z.looseObject({
 	keywords: z.array(z.string()).exactOptional(),
 	extensions: z.looseObject({ 'com.openai': z.looseObject({}).exactOptional() }).exactOptional(),
 });
-
-/** Whether Codex takes `name` as the name of an Agent Plugin. */
-function isAgentPluginName(name: string) {
-	const edges = [name.at(0), name.at(-1)];
-	return (
-		name.length <= NAME_LIMIT &&
-		name.split('').every(character => NAME_CHARACTERS.includes(character)) &&
-		!['--', '..'].some(run => name.includes(run)) &&
-		!edges.some(edge => typeof edge === 'undefined' || '.-'.includes(edge))
-	);
-}
 
 /** The `$schema` of every version of Agent Plugins. */
 const AgentSchema = z.looseObject({

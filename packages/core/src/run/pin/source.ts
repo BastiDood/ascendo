@@ -12,7 +12,7 @@ import { roleLabel, ROLES } from '#run/role.ts';
 import { VERDICTS } from '#run/score/index.ts';
 import { REPORT_VERSION } from '#run/version.ts';
 
-import { casesOf, type PinSource } from './compare.ts';
+import type { PinSource, SourceCase } from './compare.ts';
 import { PinInputs, PinTally } from './file.ts';
 
 /** How many complete `full` reports a rejection lists to pick from. */
@@ -26,7 +26,10 @@ const REPORT_FILE = /-(?<mode>lite|full)-(?<id>[0-9a-f]{32})\.json$/v;
 // A report summarizes more of each condition than its tally.
 const ReportCondition = z.object({ summary: z.object(PinTally.shape) });
 
-/** The part of a `full` report that a pin reads; the rest of the report stays unparsed. */
+/**
+ * The part of a `full` report that a pin reads; the rest of the report stays unparsed. Each case
+ * carries its definition and its observations.
+ */
 const FullSource = z
 	.object({
 		version: z.literal(REPORT_VERSION),
@@ -46,11 +49,33 @@ const FullSource = z
 		),
 		verdicts: z.array(z.object({ role: z.enum(ROLES), verdict: z.enum(VERDICTS) })),
 	})
-	.refine(
-		({ cases, inputs: { definitions, observed } }) =>
-			cases.every(({ id }) => Object.hasOwn(definitions, id) && Object.hasOwn(observed, id)),
-		'Every case needs a definition and observations.',
-	);
+	.transform(({ cases, ...report }, { issues }) => {
+		const {
+			inputs: { definitions, observed },
+		} = report;
+		const sourced: SourceCase[] = [];
+		for (const { id, role, baseline, plugin } of cases) {
+			const definition = definitions[id];
+			const observations = observed[id];
+			if (typeof definition === 'undefined' || typeof observations === 'undefined') {
+				issues.push({
+					code: 'custom',
+					message: `Case ${id} needs a definition and observations.`,
+					input: id,
+				});
+				return z.NEVER;
+			}
+			sourced.push({
+				id,
+				role,
+				definition: definition.digest,
+				baseline: baseline.summary,
+				plugin: plugin.summary,
+				observed: observations,
+			});
+		}
+		return { ...report, cases: sourced };
+	});
 export type FullSource = z.infer<typeof FullSource>;
 
 /** No report could be pinned. */
@@ -244,5 +269,5 @@ export function pinnableOf(report: FullSource | undefined) {
 }
 
 function sourceOf({ id, startedAt, inputs, cases }: FullSource) {
-	return { id, startedAt, inputs, cases: casesOf(cases, inputs.definitions) } satisfies PinSource;
+	return { id, startedAt, inputs, cases } satisfies PinSource;
 }
