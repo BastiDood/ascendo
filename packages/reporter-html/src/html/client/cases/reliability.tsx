@@ -64,7 +64,10 @@ export function shortfallOf(
 	if (typeof planned === 'undefined' || typeof depth === 'undefined' || depth >= planned) return;
 
 	const members = new Set(
-		cases.flatMap(({ id, role: caseRole }) => (caseRole === role ? [id] : [])),
+		cases.reduce<string[]>((ids, { id, role: caseRole }) => {
+			if (caseRole === role) ids.push(id);
+			return ids;
+		}, []),
 	);
 	const { length: errored } = runs.filter(
 		run => run.status === 'errored' && members.has(run.case),
@@ -139,6 +142,12 @@ function K() {
 	);
 }
 
+/** Where the last rate of a line sits: its k and the top of its label in pixels. */
+interface LineEnd {
+	readonly k: number;
+	readonly top: number;
+}
+
 /**
  * Each line with its dots and its last rate beside its end. Two ends that would overlap move apart,
  * the baseline below the plugin.
@@ -148,9 +157,10 @@ function CurveMarks({ scales, curves }: { scales: Scales; curves: readonly Line[
 		const points = rates.map((rate, index) => ({ k: index + 1, rate }));
 		return { condition, points, end: points.at(-1) };
 	});
-	const ends = plotted.flatMap(({ end }) =>
-		typeof end === 'undefined' ? [] : [{ k: end.k, top: scales.y(end.rate) }],
-	);
+	const ends = plotted.reduce<LineEnd[]>((found, { end }) => {
+		if (typeof end === 'object') found.push({ k: end.k, top: scales.y(end.rate) });
+		return found;
+	}, []);
 	const [first, second] = ends;
 	// Two labels closer than a twentieth of the height would overlap.
 	const crowded =
@@ -213,13 +223,20 @@ function linesOf(curves: readonly Curves[], rate: 'any' | 'every') {
 	return curves.map(curve => ({ condition: curve.condition, rates: curve[rate] }));
 }
 
+/** The rate of one condition at one k. */
+interface ConditionRate {
+	readonly condition: RunRecord['condition'];
+	readonly rate: number;
+}
+
 /** Each value of k that a line reaches together with the card of the rate of every line at it. */
 function columnsOf(curves: readonly Line[]) {
 	return range(1, (max(curves, ({ rates }) => rates.length) ?? 0) + 1).map(k => {
-		const rates = curves.flatMap(({ condition, rates }) => {
+		const rates = curves.reduce<ConditionRate[]>((reached, { condition, rates }) => {
 			const rate = rates[k - 1];
-			return typeof rate === 'undefined' ? [] : [{ condition, rate }];
-		});
+			if (typeof rate === 'number') reached.push({ condition, rate });
+			return reached;
+		}, []);
 		return {
 			x: k,
 			label: `k = ${k}: ${rates.map(({ condition, rate }) => `${conditionLabel(condition)} ${formatRate(rate)}`).join(', ')}.`,
@@ -253,10 +270,11 @@ function columnsOf(curves: readonly Line[]) {
  */
 export function AllPassPreview({ curves }: { curves: readonly Curves[] }) {
 	const k = min(curves, ({ every }) => every.length) ?? 0;
-	const rates = curves.flatMap(({ condition, every }) => {
+	const rates = curves.reduce<ConditionRate[]>((reached, { condition, every }) => {
 		const rate = every[k - 1];
-		return typeof rate === 'undefined' ? [] : [{ condition, rate }];
-	});
+		if (typeof rate === 'number') reached.push({ condition, rate });
+		return reached;
+	}, []);
 	return rates.length === 0 ? null : (
 		<Pill
 			kind={<PassHatK k={<mn>{k}</mn>} />}

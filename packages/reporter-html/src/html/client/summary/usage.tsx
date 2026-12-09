@@ -2,6 +2,7 @@ import type { KindTotals, Report } from '@ascendo/core';
 import { formatCompact, formatDollars, formatRate } from '@ascendo/format';
 import { FACET_ROW, FacetCell } from '@ascendo/ui/facet.tsx';
 import { TONE } from '@ascendo/ui/tone.ts';
+import type { JSX } from '@solidjs/web';
 import { cn } from 'cn';
 import { fsum, max } from 'd3-array';
 
@@ -61,17 +62,21 @@ export function Usage({ report }: { report: Report }) {
 										})}
 										style={{ width: `${(sumOf(totals) / largest) * 100}%` }}
 									>
-										{TOKENS.flatMap(({ key, label, fill }) =>
-											totals[key] > 0
-												? [
+										{TOKENS.reduce<JSX.Element[]>(
+											(segments, { key, label, fill }) => {
+												if (totals[key] > 0) {
+													segments.push(
 														<Segment
 															kind={label}
 															fill={fill}
 															tokens={totals[key]}
 															share={totals[key] / sumOf(totals)}
 														/>,
-													]
-												: [],
+													);
+												}
+												return segments;
+											},
+											[],
 										)}
 									</span>
 								</td>

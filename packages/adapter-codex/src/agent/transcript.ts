@@ -82,8 +82,10 @@ function mcpResultOf({ result, error, status }: McpToolCallItem) {
 	}
 	const text = (result?.content ?? [])
 		.values()
-		.flatMap(block => (block.type === 'text' ? [block.text] : []))
-		.toArray()
+		.reduce<string[]>((texts, block) => {
+			if (block.type === 'text') texts.push(block.text);
+			return texts;
+		}, [])
 		.join('\n');
 	// A tool that answered with an error fails the call without an `error`.
 	return {

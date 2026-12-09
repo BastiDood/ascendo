@@ -200,19 +200,18 @@ export async function chooseReport(directory: string, prefix?: string) {
 
 /** The report files among `names`, newest first. The order holds because each name starts with `startedAt`. */
 export function reportFilesOf(names: readonly string[]) {
-	const files = names.flatMap(name => {
+	const files = names.reduce<ReportFile[]>((found, name) => {
 		const match = REPORT_FILE.exec(name);
 		const groups = match?.groups;
-		if (typeof groups === 'undefined') return [];
+		if (typeof groups === 'undefined') return found;
 
 		const { mode, id } = groups;
-		if (typeof mode === 'undefined' || typeof id === 'undefined') return [];
+		if (typeof mode === 'undefined' || typeof id === 'undefined') return found;
 
 		const fileMode = modeOf(mode);
-		return typeof fileMode === 'undefined'
-			? []
-			: [{ name, mode: fileMode, id } satisfies ReportFile];
-	});
+		if (typeof fileMode !== 'undefined') found.push({ name, mode: fileMode, id });
+		return found;
+	}, []);
 	return files.sort(({ name: a }, { name: b }) => compareCodeUnits(b, a));
 }
 

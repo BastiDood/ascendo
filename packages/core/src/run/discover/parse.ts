@@ -65,7 +65,10 @@ export async function splitOverrides(
 	harnesses: readonly Pick<Harness, 'id' | 'overrides'>[],
 	file: string,
 ) {
-	const named = harnesses.flatMap(harness => (Object.hasOwn(attrs, harness.id) ? [harness] : []));
+	const named = harnesses.reduce<Pick<Harness, 'id' | 'overrides'>[]>((found, harness) => {
+		if (Object.hasOwn(attrs, harness.id)) found.push(harness);
+		return found;
+	}, []);
 	const ids = new Set(named.map(({ id }) => id));
 	const rest = Object.fromEntries(Object.entries(attrs).filter(([key]) => !ids.has(key)));
 	const sections = await Promise.all(

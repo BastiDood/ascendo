@@ -34,9 +34,13 @@ export function parseImports(namespace: unknown) {
 	const field = manifest.imports;
 	return typeof field !== 'object' || field === null
 		? []
-		: Object.entries(field).flatMap(([key, target]) =>
-				typeof target === 'string' ? parseImport({ key, target }) : [],
-			);
+		: Object.entries(field).reduce<SubpathImport[]>((parsed, [key, target]) => {
+				if (typeof target === 'string') {
+					const entry = parseImport({ key, target });
+					if (typeof entry !== 'undefined') parsed.push(entry);
+				}
+				return parsed;
+			}, []);
 }
 
 interface ImportEntry {
@@ -44,20 +48,18 @@ interface ImportEntry {
 	readonly target: string;
 }
 
-/** The parsed form of one entry: zero or one imports. */
-function parseImport({ key, target }: ImportEntry): SubpathImport[] {
+/** The parsed form of one entry. Absent when the wildcards of the key and the target differ or exceed one. */
+function parseImport({ key, target }: ImportEntry): SubpathImport | undefined {
 	const keyWildcards = countWildcards(key);
 	const targetWildcards = countWildcards(target);
 
-	if (keyWildcards !== targetWildcards) return [];
+	if (keyWildcards !== targetWildcards) return;
 
 	switch (keyWildcards) {
 		case 0:
-			return [{ kind: 'exact', key, target }];
+			return { kind: 'exact', key, target };
 		case 1:
-			return [{ kind: 'pattern', key: toAffix(key), target: toAffix(target) }];
-		default:
-			return [];
+			return { kind: 'pattern', key: toAffix(key), target: toAffix(target) };
 	}
 }
 

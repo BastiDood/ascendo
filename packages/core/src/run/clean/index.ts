@@ -242,7 +242,10 @@ async function reachTurn(
 	const own = aggressive ? chosenGenerations(stored, { minimum: 0, digests }) : stored;
 	dropped.set(
 		store.turnChain(key),
-		stored.flatMap(generation => (own.includes(generation) ? [] : [generation.number])),
+		stored.reduce<number[]>((numbers, generation) => {
+			if (!own.includes(generation)) numbers.push(generation.number);
+			return numbers;
+		}, []),
 	);
 
 	const servers = job.turn.world.map(({ server: { id } }) => id);
@@ -285,7 +288,10 @@ async function chosenOf({ store, digests }: Keying, { chain, key }: ReachedCase)
 		digests,
 	});
 	const directory = store.sessionChain(key);
-	const generations = stored.flatMap(({ number }) => (number === chosen?.number ? [] : [number]));
+	const generations = stored.reduce<number[]>((numbers, { number }) => {
+		if (number !== chosen?.number) numbers.push(number);
+		return numbers;
+	}, []);
 	if (typeof chosen === 'undefined') return { directory, generations };
 
 	const mark = await store.readMark({ chain: key, number: chosen.number });
@@ -300,7 +306,10 @@ function planKeysOf(
 ) {
 	const plans = new Set<string>();
 	for (const role of ROLES) {
-		const own = chains.flatMap(chain => (chain.case.role === role ? [marks.get(chain)] : []));
+		const own = chains.reduce<(string | undefined)[]>((found, chain) => {
+			if (chain.case.role === role) found.push(marks.get(chain));
+			return found;
+		}, []);
 		if (own.length > 0 && own.every(mark => typeof mark === 'string')) {
 			plans.add(planKey(role, own, maxRuns));
 		}

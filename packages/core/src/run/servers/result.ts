@@ -52,8 +52,10 @@ function convertBlocks(blocks: readonly ReadBlock[]) {
 	const content = blocks.map(block => toMcpBlock(block));
 	const text = content
 		.values()
-		.flatMap(block => (block.type === 'text' ? [block.text] : []))
-		.toArray()
+		.reduce<string[]>((texts, block) => {
+			if (block.type === 'text') texts.push(block.text);
+			return texts;
+		}, [])
 		.join('\n');
 
 	return { response: { content }, recorded: { type: 'text', text } } satisfies Converted;

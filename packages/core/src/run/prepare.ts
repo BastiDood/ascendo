@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 
+import type { PluginScope } from '#adapter/harness.ts';
 import { artifactsDirectory } from '#artifacts.ts';
 
 import { digestWithImports, ImportRecorder } from './digest/index.ts';
@@ -65,6 +66,9 @@ export function harnessCopies(
 	);
 }
 
+/** The plugin scope of a copy for one harness. */
+type HarnessScope = readonly [harness: string, scope: PluginScope];
+
 /**
  * Copies the plugins and discovers the suite on the copies. The scopes and the digests read the
  * copy, so that an edit of the source during the invocation changes neither. Only this call holds
@@ -76,10 +80,11 @@ async function discoverCopies(suite: string, loaded: LoadedSource<Plugin>, direc
 	const plugins = new Map(
 		copies.values().map(copy => {
 			const trie = pathTrieOf(copy.files);
-			const own = scopes.entries().flatMap(([harness, byName]) => {
+			const own = scopes.entries().reduce<HarnessScope[]>((found, [harness, byName]) => {
 				const scope = byName.get(copy.name);
-				return typeof scope === 'undefined' ? [] : [[harness, scope] as const];
-			});
+				if (typeof scope !== 'undefined') found.push([harness, scope]);
+				return found;
+			}, []);
 			const byHarness = scopeCopy(copy, own)
 				.entries()
 				.map(

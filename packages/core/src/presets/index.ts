@@ -83,9 +83,10 @@ export interface SkillUsedOptions {
 export function skillUsed({ plugin, skill, times }: SkillUsedOptions) {
 	const label = typeof plugin === 'undefined' ? skill : `${plugin}:${skill}`;
 	return ({ transcript: { skills } }: GradeContext) => {
-		const runs = skills.flatMap(run =>
-			run.plugin === plugin && run.name === skill ? [[]] : [],
-		);
+		const runs = skills.reduce<string[][]>((matched, run) => {
+			if (run.plugin === plugin && run.name === skill) matched.push([]);
+			return matched;
+		}, []);
 		return grade(`Skill ${label}`, boundsOf(times), runs);
 	};
 }
@@ -102,9 +103,10 @@ export interface UsedOptions {
 export function used({ tool, input, times }: UsedOptions) {
 	return async ({ transcript: { toolUses } }: GradeContext) => {
 		const candidates = await Promise.all(
-			toolUses.flatMap(({ name, input: given }) =>
-				name === tool ? [issuesOf(given, input, ['input'])] : [],
-			),
+			toolUses.reduce<Promise<readonly string[]>[]>((pending, { name, input: given }) => {
+				if (name === tool) pending.push(issuesOf(given, input, ['input']));
+				return pending;
+			}, []),
 		);
 
 		return grade(tool, boundsOf(times), candidates);
@@ -197,9 +199,12 @@ async function orderedStep(step: OrderStep, runtime: Runtime, uses: readonly Too
 
 /** The tools that a step names for every Runtime, such as `Edit` and `apply_patch`. */
 function namedTools(step: RuntimeStep) {
-	return Object.values(step).flatMap(entry =>
-		typeof entry === 'undefined' ? [] : [typeof entry === 'string' ? entry : entry.tool],
-	);
+	return Object.values(step).reduce<string[]>((names, entry) => {
+		if (typeof entry !== 'undefined') {
+			names.push(typeof entry === 'string' ? entry : entry.tool);
+		}
+		return names;
+	}, []);
 }
 
 /** Whether each use names the tool and matches the input. */
@@ -218,11 +223,18 @@ async function issuesOf<T>(given: T, expected: Expected<NoInfer<T>> | undefined,
 	return typeof expected === 'undefined' ? [] : await match(given, expected, path);
 }
 
+/** A candidate with issues by its index among the candidates. */
+interface Miss {
+	readonly issues: readonly string[];
+	readonly index: number;
+}
+
 /** Scores the number of candidates without issues against `times`; names the closest miss when too few match. */
 function grade(subject: string, bounds: Bounds, candidates: readonly (readonly string[])[]) {
-	const misses = candidates.flatMap((issues, index) =>
-		issues.length === 0 ? [] : [{ issues, index }],
-	);
+	const misses = candidates.reduce<Miss[]>((found, issues, index) => {
+		if (issues.length > 0) found.push({ issues, index });
+		return found;
+	}, []);
 	const matched = candidates.length - misses.length;
 
 	const expectation = `${subject} must match ${describeBounds(bounds)} times; ${matched} of ${candidates.length} matched.`;

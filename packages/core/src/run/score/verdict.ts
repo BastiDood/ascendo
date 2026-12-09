@@ -60,10 +60,11 @@ export function judgeRoles(
 	cases: readonly JudgedCase[],
 	hypothesisFor: (role: Role) => Hypothesis,
 ) {
-	return ROLES.flatMap(role => {
+	return ROLES.reduce<RoleVerdict[]>((verdicts, role) => {
 		const members = cases.filter(({ role: caseRole }) => caseRole === role);
-		return members.length === 0 ? [] : [judgeRole(role, hypothesisFor(role), members)];
-	});
+		if (members.length > 0) verdicts.push(judgeRole(role, hypothesisFor(role), members));
+		return verdicts;
+	}, []);
 }
 
 // The two branches carry different optional fields. The return type thus names the union they share.
@@ -73,7 +74,10 @@ function judgeRole(
 	members: readonly JudgedCase[],
 ): RoleVerdict {
 	const counted = members.filter(member => isCounted(member));
-	const excluded = members.flatMap(member => (isCounted(member) ? [] : [member.id]));
+	const excluded = members.reduce<string[]>((ids, member) => {
+		if (!isCounted(member)) ids.push(member.id);
+		return ids;
+	}, []);
 	if (counted.length === 0) {
 		return {
 			role,

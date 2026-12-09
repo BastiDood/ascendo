@@ -51,19 +51,18 @@ export function staleRunsOf(runs: Iterable<VersionedRun>, current: HarnessVersio
 		}
 	}
 
-	return CONDITIONS.flatMap(condition => {
+	return CONDITIONS.reduce<StaleRuns[]>((found, condition) => {
 		const { finished, stale, versions } = counts[condition];
-		return stale === 0
-			? []
-			: [
-					{
-						condition,
-						stale,
-						finished,
-						versions: othersOf(versions.collect(), current),
-					} satisfies StaleRuns,
-				];
-	});
+		if (stale > 0) {
+			found.push({
+				condition,
+				stale,
+				finished,
+				versions: othersOf(versions.collect(), current),
+			});
+		}
+		return found;
+	}, []);
 }
 
 export function isStale({ run, judge }: RunVersions, current: HarnessVersions) {

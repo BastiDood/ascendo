@@ -10,24 +10,25 @@ import type { CaseRow } from './runs.ts';
 
 /** Each case of a role whose conditions both have a mean score and a mean cost of an attempt. */
 export function shiftsOf(rows: readonly CaseRow[]) {
-	return rows.flatMap(({ summary, runs, baseline }) => {
+	return rows.reduce<Shift[]>((shifts, { summary, runs, baseline }) => {
 		const { mean: pluginScore } = summary.plugin.summary;
 		const { mean: baselineScore } = baseline.result.summary;
 		const pluginCost = meanCostOf(runs);
 		const baselineCost = meanCostOf(baseline.runs);
-		return typeof pluginScore === 'undefined' ||
-			typeof baselineScore === 'undefined' ||
-			pluginCost === null ||
-			baselineCost === null
-			? []
-			: [
-					{
-						id: summary.id,
-						baseline: { score: baselineScore, cost: baselineCost },
-						plugin: { score: pluginScore, cost: pluginCost },
-					} satisfies Shift,
-				];
-	});
+		if (
+			typeof pluginScore === 'number' &&
+			typeof baselineScore === 'number' &&
+			typeof pluginCost === 'number' &&
+			typeof baselineCost === 'number'
+		) {
+			shifts.push({
+				id: summary.id,
+				baseline: { score: baselineScore, cost: baselineCost },
+				plugin: { score: pluginScore, cost: pluginCost },
+			});
+		}
+		return shifts;
+	}, []);
 }
 
 /**

@@ -12,6 +12,9 @@ export interface Entry {
 	readonly hash: string;
 }
 
+/** A key of a JSON object with its value. */
+type JsonField = readonly [key: string, field: JsonValue];
+
 const CR = 0x0d;
 
 // The BOM stays, so that decoding and encoding again returns the same bytes.
@@ -51,7 +54,10 @@ function canonicalize(value: JsonValue): string {
 	if (typeof value !== 'object' || value === null) return JSON.stringify(value);
 
 	const fields = Object.entries(value)
-		.flatMap(([key, field]) => (typeof field === 'undefined' ? [] : [[key, field] as const]))
+		.reduce<JsonField[]>((defined, [key, field]) => {
+			if (typeof field !== 'undefined') defined.push([key, field]);
+			return defined;
+		}, [])
 		.sort(([a], [b]) => compareCodeUnits(a, b))
 		.map(([key, field]) => `${JSON.stringify(key)}:${canonicalize(field)}`);
 

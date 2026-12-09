@@ -129,6 +129,15 @@ interface Prompt extends Document {
 
 type Origin = 'root' | 'child' | 'command';
 
+/** A skill directory that Claude Code scans. It holds the origin and the `SKILL.md` spellings of the directory. */
+interface SkillScan {
+	readonly origin: Origin;
+	readonly skillFiles: readonly string[];
+}
+
+/** A scanned skill directory by its path. */
+type ScannedSkill = [skillDirectory: string, scan: SkillScan];
+
 /** The skill directories that Claude Code loads and the origin of each `SKILL.md`. */
 interface Layout {
 	/** Whether Claude Code loads the root `SKILL.md`: nothing is at `skills`. */
@@ -203,26 +212,23 @@ export function scopeOf({ name, directory, entry, paths, manifests, settings, do
 		paths.filter(path => !documents.has(path)),
 		path => ancestorsOf(path).find(parent => layout.loaded.has(parent)),
 	);
-	const skillPrompts = documents
-		.entries()
-		.flatMap(([anchor, read]) => {
-			const origin = layout.origins.get(anchor);
-			if (typeof origin === 'undefined') return [];
-			const skillDirectory = directoryOf(anchor);
-			const { attributes, body } = read.prompt();
-			const prompt = {
-				anchor,
-				attributes,
-				body,
-				hooks: attributes.hooks,
-				place: skillPlaceOf(name, skillDirectory, origin, attributes),
-				extras: (filesBySkill.get(skillDirectory) ?? []).map(
-					path => ({ path, part: 'file' }) satisfies Part,
-				),
-			};
-			return [prompt];
-		})
-		.toArray();
+	const skillPrompts = documents.entries().reduce<Prompt[]>((skills, [anchor, read]) => {
+		const origin = layout.origins.get(anchor);
+		if (typeof origin === 'undefined') return skills;
+		const skillDirectory = directoryOf(anchor);
+		const { attributes, body } = read.prompt();
+		skills.push({
+			anchor,
+			attributes,
+			body,
+			hooks: attributes.hooks,
+			place: skillPlaceOf(name, skillDirectory, origin, attributes),
+			extras: (filesBySkill.get(skillDirectory) ?? []).map(
+				path => ({ path, part: 'file' }) satisfies Part,
+			),
+		});
+		return skills;
+	}, []);
 	const commandPrompts = command.map(([anchor, read]) => {
 		const { attributes, body } = read.prompt();
 		const namespace = namespaceOf(name, anchor);
@@ -232,9 +238,10 @@ export function scopeOf({ name, directory, entry, paths, manifests, settings, do
 	const sources = [...skillPrompts, ...commandPrompts];
 	const prompts = sources.map(prompt => promptOf(prompt));
 	const invocable = new Set(
-		sources.flatMap(({ anchor, attributes }) =>
-			attributes.invocable && attributes.described ? [anchor] : [],
-		),
+		sources.reduce<string[]>((anchors, { anchor, attributes }) => {
+			if (attributes.invocable && attributes.described) anchors.push(anchor);
+			return anchors;
+		}, []),
 	);
 	const preloadable = prompts.filter(({ anchor }) => invocable.has(anchor));
 	const agents = agent.map(([anchor, read]) => agentOf(name, anchor, read.agent(), preloadable));
@@ -251,12 +258,18 @@ export function scopeOf({ name, directory, entry, paths, manifests, settings, do
 	const units = [...prompts, ...agents, ...docs];
 
 	const autoloaded = new Set([
-		...sources.flatMap(({ anchor, attributes }) => (attributes.paths ? [anchor] : [])),
+		...sources.reduce<string[]>((anchors, { anchor, attributes }) => {
+			if (attributes.paths) anchors.push(anchor);
+			return anchors;
+		}, []),
 		...mainAgentOf(name, settings, agents),
 	]);
 	const surfaced = new Set([
 		...autoloaded,
-		...sources.flatMap(({ anchor, attributes }) => (attributes.described ? [] : [anchor])),
+		...sources.reduce<string[]>((anchors, { anchor, attributes }) => {
+			if (!attributes.described) anchors.push(anchor);
+			return anchors;
+		}, []),
 	]);
 	const shared = new Set<string>();
 	const seen = new Set<string>();
@@ -307,10 +320,11 @@ function layoutOf(plugin: string, paths: readonly string[]) {
 		path => directoryOf(path),
 	);
 	const scanned = new Map(
-		spellings.entries().flatMap(([found, skillFiles]) => {
+		spellings.entries().reduce<ScannedSkill[]>((scans, [found, skillFiles]) => {
 			const origin = originOf(found);
-			return origin === 'none' ? [] : [[found, { origin, skillFiles }] as const];
-		}),
+			if (origin !== 'none') scans.push([found, { origin, skillFiles }]);
+			return scans;
+		}, []),
 	);
 	const loaded = new Map(
 		scanned

@@ -334,12 +334,19 @@ export function compareRoles(cases: readonly ComparedCaseSummary[]) {
 	);
 }
 
+/** The cases of one role. */
+interface RoleMembers<T extends CaseSummary> {
+	readonly role: Role;
+	readonly members: T[];
+}
+
 /** The cases of each role that has one in the order of the roles. */
 function membersOf<T extends CaseSummary>(cases: readonly T[]) {
-	return ROLES.flatMap(role => {
+	return ROLES.reduce<RoleMembers<T>[]>((roles, role) => {
 		const members = cases.filter(({ role: caseRole }) => caseRole === role);
-		return members.length === 0 ? [] : [{ role, members }];
-	});
+		if (members.length > 0) roles.push({ role, members });
+		return roles;
+	}, []);
 }
 
 /** Each case counts equally, whatever its number of runs. */

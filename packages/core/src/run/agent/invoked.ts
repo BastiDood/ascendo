@@ -5,18 +5,20 @@ import type { ExpectedTrigger } from '#run/discover/index.ts';
 
 /** Each run of a skill in the order that the session ran them. */
 export function skillsOf(invoked: readonly Invoked[]) {
-	return invoked.flatMap(({ kind, plugin, name }) =>
-		kind === 'skill'
-			? [typeof plugin === 'undefined' ? { name } : ({ plugin, name } satisfies SkillRun)]
-			: [],
-	);
+	return invoked.reduce<SkillRun[]>((skills, { kind, plugin, name }) => {
+		if (kind === 'skill') {
+			skills.push(typeof plugin === 'undefined' ? { name } : { plugin, name });
+		}
+		return skills;
+	}, []);
 }
 
 /** The units of the plugins under test that fired, each once, sorted. */
 export function triggersOf(invoked: readonly Invoked[]) {
-	const fired = new Set(
-		invoked.values().flatMap(({ unit }) => (typeof unit === 'undefined' ? [] : [unit])),
-	);
+	const fired = invoked.values().reduce((units, { unit }) => {
+		if (typeof unit === 'string') units.add(unit);
+		return units;
+	}, new Set<UnitId>());
 	return [...fired].sort(compareCodeUnits);
 }
 

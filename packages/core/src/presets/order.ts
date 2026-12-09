@@ -6,6 +6,13 @@ export interface OrderedStep {
 	readonly matches?: readonly boolean[];
 }
 
+/** A step that the Runtime has a tool for by its number and its label. */
+interface ResolvedStep {
+	readonly number: number;
+	readonly label: string;
+	readonly matches: readonly boolean[];
+}
+
 interface Placed {
 	readonly number: number;
 	readonly label: string;
@@ -24,14 +31,16 @@ export function gradeOrder(steps: readonly OrderedStep[], runtime: string) {
 		label: names.map(name => `\`${name}\``).join(' or '),
 		matches,
 	}));
-	const resolved = labelled.flatMap(({ number, label, matches }) =>
-		typeof matches === 'undefined' ? [] : [{ number, label, matches }],
-	);
-	const skipped = labelled.flatMap(({ number, label, matches }) =>
-		typeof matches === 'undefined'
-			? [`Step ${number} (${label}) has no tool for \`${runtime}\`.`]
-			: [],
-	);
+	const resolved = labelled.reduce<ResolvedStep[]>((found, { number, label, matches }) => {
+		if (typeof matches !== 'undefined') found.push({ number, label, matches });
+		return found;
+	}, []);
+	const skipped = labelled.reduce<string[]>((notes, { number, label, matches }) => {
+		if (typeof matches === 'undefined') {
+			notes.push(`Step ${number} (${label}) has no tool for \`${runtime}\`.`);
+		}
+		return notes;
+	}, []);
 	const chain = resolved.map(({ label }) => label).join(' -> ');
 
 	let previous: Placed | undefined;

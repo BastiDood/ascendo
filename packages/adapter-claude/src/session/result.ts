@@ -69,8 +69,14 @@ export function errorsOfFailure({
 	result,
 	permission_denials: denials,
 }: Pick<SDKResultSuccess, 'permission_denials' | 'result'>) {
-	const unchecked = denials.flatMap(({ tool_name: tool, auto_mode_unchecked: reason }) =>
-		typeof reason === 'undefined' ? [] : [`Auto mode could not check \`${tool}\` (${reason}).`],
+	const unchecked = denials.reduce<string[]>(
+		(errors, { tool_name: tool, auto_mode_unchecked: reason }) => {
+			if (typeof reason === 'string') {
+				errors.push(`Auto mode could not check \`${tool}\` (${reason}).`);
+			}
+			return errors;
+		},
+		[],
 	);
 	return unchecked.length > 0 ? unchecked : [result];
 }

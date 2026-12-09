@@ -61,8 +61,10 @@ function findReply(messages: readonly Message[]) {
 		? ''
 		: last.parts
 				.values()
-				.flatMap(part => (part.type === 'text' ? [part.text] : []))
-				.toArray()
+				.reduce<string[]>((texts, part) => {
+					if (part.type === 'text') texts.push(part.text);
+					return texts;
+				}, [])
 				.join('\n\n');
 }
 
@@ -70,8 +72,10 @@ function collectToolUses(messages: readonly Message[]) {
 	return messages
 		.values()
 		.flatMap(({ parts }) => parts)
-		.flatMap(part =>
-			part.type === 'tool_use' ? [{ id: part.id, name: part.name, input: part.input }] : [],
-		)
-		.toArray();
+		.reduce<ToolUse[]>((uses, part) => {
+			if (part.type === 'tool_use') {
+				uses.push({ id: part.id, name: part.name, input: part.input });
+			}
+			return uses;
+		}, []);
 }

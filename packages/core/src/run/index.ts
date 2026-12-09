@@ -45,7 +45,13 @@ import {
 } from './report.ts';
 import { ROLES, type Role } from './role.ts';
 import { Scheduler } from './schedule.ts';
-import { plannedRuns, sizedCasesOf, waveStopOf, type SizedCase } from './score/index.ts';
+import {
+	plannedRuns,
+	sizedCasesOf,
+	waveStopOf,
+	type SizedCase,
+	type WaveStop,
+} from './score/index.ts';
 import { selectCases } from './select.ts';
 import { harnessesOf, judgeOf, resolveSettings } from './settings.ts';
 import { copyStarts } from './starts.ts';
@@ -188,12 +194,13 @@ export async function runSuite({
 
 	// Every harness reads its pin before any session runs, so that a broken pin costs nothing.
 	const started = await Promise.all(
-		harnessesOf(config).flatMap(harness => {
+		harnessesOf(config).reduce<Promise<StartedHarness>[]>((starts, harness) => {
 			const own = cases.filter(
 				({ harness: set }) => typeof set === 'undefined' || set.includes(harness.id),
 			);
-			return own.length === 0 ? [] : [startHarness(shared, harness, own)];
-		}),
+			if (own.length > 0) starts.push(startHarness(shared, harness, own));
+			return starts;
+		}, []),
 	);
 	for (const {
 		pinContext: { conflict },
@@ -304,6 +311,9 @@ async function startHarness(
 
 type StartedHarness = Awaited<ReturnType<typeof startHarness>>;
 
+/** A role with the reason that its waves stopped. */
+type RoleWaves = readonly [role: Role, waves: WaveStop];
+
 /** What a harness reports while its waves run. */
 interface HarnessProgress {
 	readonly onPlanned: (count: number) => void;
@@ -317,18 +327,22 @@ async function runHarness(
 	progress: HarnessProgress,
 ) {
 	const roles = await Promise.all(
-		ROLES.flatMap(role => {
+		ROLES.reduce<ReturnType<typeof runWaves>[]>((running, role) => {
 			const own = chains.filter(({ case: { role: caseRole } }) => caseRole === role);
-			return own.length === 0
-				? []
-				: [runWaves({ invocation, failure, maxRuns, chains: own, ...progress }, role)];
-		}),
+			if (own.length > 0) {
+				running.push(
+					runWaves({ invocation, failure, maxRuns, chains: own, ...progress }, role),
+				);
+			}
+			return running;
+		}, []),
 	);
 	const runs = roles.flatMap(({ records }) => records);
 	const waves = new Map(
-		roles.flatMap(({ role, waves: stop }) =>
-			typeof stop === 'undefined' ? [] : [[role, stop] as const],
-		),
+		roles.reduce<RoleWaves[]>((stops, { role, waves: stop }) => {
+			if (typeof stop !== 'undefined') stops.push([role, stop]);
+			return stops;
+		}, []),
 	);
 
 	const stopped = stopOf(signal.aborted, AbortSignal.any([failure.signal, stop.signal]));

@@ -224,6 +224,9 @@ interface ServerDeclaration extends ManifestFile {
 /** What one manifest declares. */
 type Declaration = AgentDeclaration | ServerDeclaration;
 
+/** A manifest that exists by its path below the root of its plugin. */
+type ManifestEntry = readonly [file: string, value: JsonValue];
+
 /** Each manifest that exists as JSON by its path below `root`. A manifest that is no JSON fails the run. */
 async function readManifests(root: string) {
 	const read = await Promise.all(
@@ -232,9 +235,10 @@ async function readManifests(root: string) {
 		),
 	);
 	return new Map(
-		read.flatMap(([file, value]) =>
-			typeof value === 'undefined' ? [] : [[file, value] as const],
-		),
+		read.reduce<ManifestEntry[]>((found, [file, value]) => {
+			if (typeof value !== 'undefined') found.push([file, value]);
+			return found;
+		}, []),
 	);
 }
 
@@ -247,12 +251,13 @@ export function declarationsOf(root: string, manifests: ReadonlyMap<string, Json
 	const agent = agentDeclaration(root, manifests.get(AGENT_FILE));
 	const servers = SERVER_FILES.filter(
 		([format]) => typeof agent === 'undefined' || format !== 'codex',
-	).flatMap(([format, file]) => {
+	).reduce<ServerDeclaration[]>((declared, [format, file]) => {
 		const value = manifests.get(file);
-		return typeof value === 'undefined'
-			? []
-			: [serverDeclaration(format, join(root, file), value)];
-	});
+		if (typeof value !== 'undefined') {
+			declared.push(serverDeclaration(format, join(root, file), value));
+		}
+		return declared;
+	}, []);
 	return typeof agent === 'undefined' ? servers : [agent, ...servers];
 }
 

@@ -8,6 +8,13 @@ import type { CaseObservations, PlannedInputs } from './file.ts';
 /** The digests of each plugin of the plugin source by name. */
 type SourceDigests = PlannedInputs['plugins'];
 
+/** A plugin of a set that the plugin source has. Its digests serve as its scope too. */
+interface PresentPlugin {
+	readonly name: string;
+	readonly scope: SourceDigests[string];
+	readonly digests: SourceDigests[string];
+}
+
 /** A finished run of a case with what it observed. */
 interface ObservingRun {
 	readonly case: string;
@@ -89,10 +96,11 @@ function observationOf(
  * plugin source does not have is absent. Execution spreads over the plugins that it has.
  */
 export function chainOf(set: readonly string[], digests: SourceDigests) {
-	const present = set.flatMap(name => {
+	const present = set.reduce<PresentPlugin[]>((found, name) => {
 		const plugin = digests[name];
-		return typeof plugin === 'undefined' ? [] : [{ name, scope: plugin, digests: plugin }];
-	});
+		if (typeof plugin !== 'undefined') found.push({ name, scope: plugin, digests: plugin });
+		return found;
+	}, []);
 	const links = surfaceDigests(present).toArray();
 	return new Map(present.map(({ name }, index) => [name, links[index]]));
 }

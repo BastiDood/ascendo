@@ -51,6 +51,9 @@ export function describeSession(
 		: ({ ...description, ...ownTotals(reported, carried) } satisfies SessionDescription);
 }
 
+/** The tokens that one model spent in a session. */
+type ModelUsage = readonly [model: string, tokens: TokenUsage];
+
 /**
  * A resumed or forked session continues from the totals that its transcript saved, so that its own
  * spend is the difference. A model that only the transcript used drops out. The own cost is known
@@ -59,9 +62,12 @@ export function describeSession(
 export function ownTotals(reported: Totals, carried: Totals | undefined) {
 	if (typeof carried === 'undefined') return reported;
 
-	const usage = Object.entries(reported.usage).flatMap(([model, tokens]) => {
+	const usage = Object.entries(reported.usage).reduce<ModelUsage[]>((spends, [model, tokens]) => {
 		const before = carried.usage[model];
-		if (typeof before === 'undefined') return [[model, tokens] as const];
+		if (typeof before === 'undefined') {
+			spends.push([model, tokens]);
+			return spends;
+		}
 
 		const spent = {
 			inputTokens: tokens.inputTokens - before.inputTokens,
@@ -70,8 +76,9 @@ export function ownTotals(reported: Totals, carried: Totals | undefined) {
 			cacheCreationInputTokens:
 				tokens.cacheCreationInputTokens - before.cacheCreationInputTokens,
 		};
-		return Object.values(spent).every(count => count === 0) ? [] : [[model, spent] as const];
-	});
+		if (Object.values(spent).some(count => count !== 0)) spends.push([model, spent]);
+		return spends;
+	}, []);
 	const own = Object.fromEntries(usage);
 	return typeof reported.costUsd === 'undefined' || typeof carried.costUsd === 'undefined'
 		? ({ usage: own } satisfies Totals)

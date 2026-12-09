@@ -213,13 +213,16 @@ export function chooseGeneration(
 	);
 	// The most completed attempts win. A tie goes to the lower number.
 	const best = greatest(
-		checked.flatMap(generation =>
-			generation.readable &&
-			generation.changed.length === 0 &&
-			generation.completed >= minimum
-				? [generation]
-				: [],
-		),
+		checked.reduce<ReadableGeneration[]>((valid, generation) => {
+			if (
+				generation.readable &&
+				generation.changed.length === 0 &&
+				generation.completed >= minimum
+			) {
+				valid.push(generation);
+			}
+			return valid;
+		}, []),
 		({ completed: a, number: m }, { completed: b, number: n }) => (a === b ? n - m : a - b),
 	);
 
@@ -264,9 +267,10 @@ function checkGeneration(
  */
 function rerunOf(checked: readonly CheckedGeneration[]) {
 	const closest = least(
-		checked.flatMap(generation =>
-			generation.readable && generation.attempts > 0 ? [generation] : [],
-		),
+		checked.reduce<ReadableGeneration[]>((attempted, generation) => {
+			if (generation.readable && generation.attempts > 0) attempted.push(generation);
+			return attempted;
+		}, []),
 		({ changed: { length: a }, number: m }, { changed: { length: b }, number: n }) =>
 			a === b ? n - m : a - b,
 	);

@@ -198,9 +198,10 @@ function FinishedCells({ attempt, run, graders, expected }: FinishedCellsProps) 
 
 /** What the votes of the judges on an attempt cost besides the attempt; empty unless each has a price. */
 function judgeCostText({ judgeSessions }: FinishedRun) {
-	const costs = judgeSessions.flatMap(({ session }) =>
-		typeof session.costUsd === 'undefined' ? [] : [session.costUsd],
-	);
+	const costs = judgeSessions.reduce<number[]>((priced, { session }) => {
+		if (typeof session.costUsd === 'number') priced.push(session.costUsd);
+		return priced;
+	}, []);
 	if (costs.length === 0 || costs.length < judgeSessions.length) return '';
 
 	const total = formatDollars(fsum(costs));

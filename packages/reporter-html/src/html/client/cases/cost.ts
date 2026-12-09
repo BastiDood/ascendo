@@ -13,11 +13,12 @@ const dollarChange = new Intl.NumberFormat('en-US', {
  * prints, so that equal costs differ by exactly nothing. Null without such an attempt.
  */
 export function meanCostOf(runs: readonly RunRecord[]) {
-	const costs = runs.flatMap(run =>
-		run.status !== 'completed' || typeof run.session.costUsd === 'undefined'
-			? []
-			: [run.session.costUsd],
-	);
+	const costs = runs.reduce<number[]>((priced, run) => {
+		if (run.status === 'completed' && typeof run.session.costUsd === 'number') {
+			priced.push(run.session.costUsd);
+		}
+		return priced;
+	}, []);
 	const average = mean(costs);
 	return typeof average === 'undefined' ? null : Math.round(average * 100) / 100;
 }

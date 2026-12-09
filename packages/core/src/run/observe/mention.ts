@@ -130,10 +130,11 @@ export function* mentionsIn(text: string, markers: Markers) {
  * `tracker-v2`. A `..` after the marker already made every plugin whole.
  */
 function extendedBy(followers: readonly Follower[], text: string, start: number) {
-	const names = followers.flatMap(({ path }) => {
+	const names = followers.reduce<string[]>((bares, { path }) => {
 		const bare = path.slice(0, -1);
-		return path.endsWith('/') && text.startsWith(bare, start) ? [bare] : [];
-	});
+		if (path.endsWith('/') && text.startsWith(bare, start)) bares.push(bare);
+		return bares;
+	}, []);
 	return followers
 		.values()
 		.filter(({ path }) => names.some(name => path.startsWith(name)))

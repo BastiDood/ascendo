@@ -145,7 +145,9 @@ function textOf(content: ToolResultContent) {
 		? content
 		: content
 				.values()
-				.flatMap(block => (block.type === 'text' ? [block.text] : []))
-				.toArray()
+				.reduce<string[]>((texts, block) => {
+					if (block.type === 'text') texts.push(block.text);
+					return texts;
+				}, [])
 				.join('\n');
 }

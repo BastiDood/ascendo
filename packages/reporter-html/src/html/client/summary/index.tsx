@@ -27,9 +27,10 @@ export function SummaryStrip({ report }: { report: Report }) {
 	const interrupted = runs.length - finished.length;
 
 	const kinds = kindsOf(report);
-	const prices = kinds.flatMap(({ totals: { costUsd } }) =>
-		typeof costUsd === 'undefined' ? [] : [costUsd],
-	);
+	const prices = kinds.reduce<number[]>((known, { totals: { costUsd } }) => {
+		if (typeof costUsd === 'number') known.push(costUsd);
+		return known;
+	}, []);
 	const priced = prices.length === kinds.length;
 	const harnesses = new Set(kinds.map(({ harness }) => harness));
 	return (

@@ -8,7 +8,7 @@ import { mergeRunVersions } from '#run/stale.ts';
 
 import { pinOf, type PinSource } from './compare.ts';
 import { readPin, writePin } from './file.ts';
-import { pinConflictOf, PinConflictError } from './guard.ts';
+import { pinConflictOf, PinConflictError, type PinConflict } from './guard.ts';
 import { chooseReport, PinSourceError, type RejectedHarness } from './source.ts';
 
 export { caseDefinition } from './definition.ts';
@@ -72,10 +72,14 @@ async function checkConflicts(root: string, sources: readonly HarnessSource[]) {
 	const pins = await Promise.all(
 		sources.map(async ({ harness }) => await readPin(root, harness)),
 	);
-	const conflicts = sources.flatMap(({ harness, source: { inputs } }, index) => {
-		const conflict = pinConflictOf(harness, pins[index], inputs);
-		return typeof conflict === 'undefined' ? [] : [conflict];
-	});
+	const conflicts = sources.reduce<PinConflict[]>(
+		(found, { harness, source: { inputs } }, index) => {
+			const conflict = pinConflictOf(harness, pins[index], inputs);
+			if (typeof conflict !== 'undefined') found.push(conflict);
+			return found;
+		},
+		[],
+	);
 	if (conflicts.length > 0) throw new PinConflictError(conflicts);
 }
 

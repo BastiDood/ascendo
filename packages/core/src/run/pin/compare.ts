@@ -139,7 +139,10 @@ export function comparePin(pin: Pin, inputs: PinInputs, cases: readonly PinCase[
 		report: pin.report,
 		startedAt: pin.startedAt,
 		changes: changesOf(pin, inputs),
-		changed: cases.flatMap(({ id }) => (counted.has(id) ? [] : [id])),
+		changed: cases.reduce<string[]>((ids, { id }) => {
+			if (!counted.has(id)) ids.push(id);
+			return ids;
+		}, []),
 		baseline: judgeAgainstPin(
 			matched.map(({ entry, reference }) => ({
 				id: entry.id,
@@ -159,14 +162,21 @@ export function comparePin(pin: Pin, inputs: PinInputs, cases: readonly PinCase[
 	} satisfies PinComparison;
 }
 
+/** A case of the report with the pinned case whose definition it matches. */
+interface MatchedCase<Case> {
+	readonly entry: Case;
+	readonly reference: Pin['cases'][number];
+}
+
 function matchedOf<Case extends PinCase>(pinnedCases: Pin['cases'], cases: readonly Case[]) {
 	const pinned = new Map(pinnedCases.map(entry => [entry.id, entry]));
-	return cases.flatMap(entry => {
+	return cases.reduce<MatchedCase<Case>[]>((matched, entry) => {
 		const reference = pinned.get(entry.id);
-		return typeof reference !== 'undefined' && reference.definition === entry.definition
-			? [{ entry, reference }]
-			: [];
-	});
+		if (typeof reference !== 'undefined' && reference.definition === entry.definition) {
+			matched.push({ entry, reference });
+		}
+		return matched;
+	}, []);
 }
 
 function changesOf(

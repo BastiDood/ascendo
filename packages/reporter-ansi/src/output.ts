@@ -665,7 +665,10 @@ function totalOf(kinds: readonly KindTotals[]) {
 			({ cacheCreationInputTokens }) => cacheCreationInputTokens,
 		),
 	};
-	const costs = kinds.flatMap(({ costUsd }) => (typeof costUsd === 'undefined' ? [] : [costUsd]));
+	const costs = kinds.reduce<number[]>((known, { costUsd }) => {
+		if (typeof costUsd === 'number') known.push(costUsd);
+		return known;
+	}, []);
 	return costs.length === kinds.length ? { ...tokens, costUsd: fsum(costs) } : tokens;
 }
 
@@ -750,9 +753,10 @@ interface Table {
 
 /** A column whose every row is empty adds nothing. It goes, header and all. */
 function withoutEmptyColumns({ header, numeric, rows }: Table) {
-	const kept = header.flatMap((_, column) =>
-		rows.some(row => (row[column]?.text ?? '') !== '') ? [column] : [],
-	);
+	const kept = header.reduce<number[]>((filled, _, column) => {
+		if (rows.some(row => (row[column]?.text ?? '') !== '')) filled.push(column);
+		return filled;
+	}, []);
 	return {
 		header: kept.map(column => header[column] ?? ''),
 		numeric: kept.map(column => numeric[column] ?? false),

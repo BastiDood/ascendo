@@ -39,12 +39,16 @@ export interface Sandbox {
  */
 const HOST_VARIABLES = ['PATH', 'SystemDrive', 'LOCALAPPDATA'];
 
+/** A variable of the host that a session gets. */
+type HostVariable = [name: string, value: string];
+
 export function hostVariables(env: Readonly<Record<string, string | undefined>>) {
 	return Object.fromEntries(
-		HOST_VARIABLES.flatMap(name => {
+		HOST_VARIABLES.reduce<HostVariable[]>((variables, name) => {
 			const value = env[name];
-			return typeof value === 'undefined' || value === '' ? [] : [[name, value]];
-		}),
+			if (typeof value === 'string' && value.length > 0) variables.push([name, value]);
+			return variables;
+		}, []),
 	);
 }
 

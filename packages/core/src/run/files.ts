@@ -23,7 +23,10 @@ export async function readUnless<Value>(skip: boolean, read: () => Promise<Value
 
 export async function listFiles(directory: string) {
 	const entries = await readdir(directory, { recursive: true, withFileTypes: true });
-	return entries.flatMap(entry => (entry.isFile() ? [join(entry.parentPath, entry.name)] : []));
+	return entries.reduce<string[]>((files, entry) => {
+		if (entry.isFile()) files.push(join(entry.parentPath, entry.name));
+		return files;
+	}, []);
 }
 
 /**

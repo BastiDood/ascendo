@@ -3,6 +3,11 @@ import { AscendoError, type LoadedPlugin } from '@ascendo/core/adapter';
 
 type ObservedPlugins = Pick<SDKSystemMessage, 'plugins' | 'plugin_errors'>;
 
+/** A plugin that a marketplace lists. It carries the fields of its listing. */
+interface ListedPlugin extends NonNullable<LoadedPlugin['listing']> {
+	readonly name: string;
+}
+
 /** Without the plugin, the session would count as a run of the plugin condition. */
 export class PluginLoadError extends AscendoError {
 	override readonly name = 'PluginLoadError';
@@ -19,9 +24,10 @@ export class PluginLoadError extends AscendoError {
  * the components of its entry.
  */
 export function marketplaceSettings(plugins: readonly LoadedPlugin[]) {
-	const listed = plugins.flatMap(({ name, listing }) =>
-		typeof listing === 'undefined' ? [] : [{ name, ...listing }],
-	);
+	const listed = plugins.reduce<ListedPlugin[]>((found, { name, listing }) => {
+		if (typeof listing === 'object') found.push({ name, ...listing });
+		return found;
+	}, []);
 
 	return {
 		extraKnownMarketplaces: Object.fromEntries(
@@ -38,11 +44,12 @@ export function marketplaceSettings(plugins: readonly LoadedPlugin[]) {
 
 /** The plugins that no marketplace lists. The fakes of the suite replace the MCP servers of each one. */
 export function localPlugins(plugins: readonly LoadedPlugin[]) {
-	return plugins.flatMap(({ root, listing }) =>
-		typeof listing === 'undefined'
-			? [{ type: 'local', path: root, skipMcpDiscovery: true } satisfies SdkPluginConfig]
-			: [],
-	);
+	return plugins.reduce<SdkPluginConfig[]>((configs, { root, listing }) => {
+		if (typeof listing === 'undefined') {
+			configs.push({ type: 'local', path: root, skipMcpDiscovery: true });
+		}
+		return configs;
+	}, []);
 }
 
 /** Claude Code skips a plugin that it cannot load. It gives the session no error. */

@@ -278,6 +278,9 @@ describe(scopeOf, () => {
 	});
 });
 
+/** A manifest by its path. */
+type Manifest = [path: string, manifest: JsonObject];
+
 /** The plugin with each file. A file that is an object is a manifest. The scope reads it parsed. */
 function pluginOf(contents: Record<string, string | JsonObject>) {
 	const sorted = Object.entries(contents).toSorted(([a], [b]) => compareCodeUnits(a, b));
@@ -294,9 +297,10 @@ function pluginOf(contents: Record<string, string | JsonObject>) {
 			),
 		),
 		manifests: new Map(
-			sorted.flatMap(([path, content]) =>
-				typeof content === 'string' ? [] : [[path, content] as const],
-			),
+			sorted.reduce<Manifest[]>((manifests, [path, content]) => {
+				if (typeof content === 'object') manifests.push([path, content]);
+				return manifests;
+			}, []),
 		),
 	} satisfies CodexPlugin;
 }
@@ -304,7 +308,10 @@ function pluginOf(contents: Record<string, string | JsonObject>) {
 /** The anchor of each skill unit. A doc unit names no skill. */
 function skillsOf(plugin: CodexPlugin) {
 	const { units } = scopeOf(plugin);
-	return units.flatMap(({ anchor, names }) => (names.length > 0 ? [anchor] : []));
+	return units.reduce<string[]>((anchors, { anchor, names }) => {
+		if (names.length > 0) anchors.push(anchor);
+		return anchors;
+	}, []);
 }
 
 function executesWith(plugin: CodexPlugin) {
