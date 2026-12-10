@@ -545,9 +545,9 @@ function CaseKey({ confidence }: { confidence: number }) {
 					names the recorded turn and the call when they apply.
 				</KeyMark>
 				<KeyMark mark={<span class={cn(DISCLOSED, 'text-muted-foreground')} />}>
-					The prompt, a tool call, or a tool output named scripts that `unsafeReads`
-					declares. The reuse trusts that the declaration lists every file that they read.
-					A hover names the scripts and each call or output.
+					The prompt, a tool call, or a tool output named scripts that
+					`dangerouslyDeclaredReads` declares. The reuse trusts that the declaration lists
+					every file that they read. A hover names the scripts and each call or output.
 				</KeyMark>
 			</dd>
 		</dl>

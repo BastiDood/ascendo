@@ -1,7 +1,7 @@
 import type { DatabaseAdapter } from '#adapter/database.ts';
 import type { Harness } from '#adapter/harness.ts';
 
-/** One entry of `unsafeReads`: the scripts that it selects and the files that running them can read. */
+/** One entry of `dangerouslyDeclaredReads`: the scripts that it selects and the files that running them can read. */
 export interface ReadsEntry {
 	/** Patterns in the syntax of `.gitignore` relative to the plugin root. */
 	readonly files: readonly string[];
@@ -34,5 +34,5 @@ export interface Config {
 	 * cannot check a declaration. A script that reads more than its entry says makes a reuse stale.
 	 * Every reuse that trusts a declaration shows in the report.
 	 */
-	readonly unsafeReads?: Readonly<Record<string, readonly ReadsEntry[]>>;
+	readonly dangerouslyDeclaredReads?: Readonly<Record<string, readonly ReadsEntry[]>>;
 }

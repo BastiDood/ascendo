@@ -12,7 +12,7 @@ export interface ExcerptIndex {
 	/** The excerpts that the harness loads without a path with how it loads them. */
 	readonly activations: ReadonlyMap<ExcerptId, Activation>;
 	/**
-	 * Each script that `unsafeReads` declares with the excerpts of every file that running it can read.
+	 * Each script that `dangerouslyDeclaredReads` declares with the excerpts of every file that running it can read.
 	 * The scripts that share a closure share its list.
 	 */
 	readonly reads: ReadonlyMap<string, readonly ExcerptId[]>;
@@ -49,7 +49,7 @@ export type Pessimization = UncausedPessimization | CausedPessimization;
 /** Why a session observed a plugin whole. */
 export type PessimizationReason = Pessimization['reason'];
 
-/** A mention of scripts that `unsafeReads` declares. The session observed what they read by the word of the author. */
+/** A mention of scripts that `dangerouslyDeclaredReads` declares. The session observed what they read by the word of the author. */
 export interface Disclosure {
 	readonly plugin: string;
 	/** The declared scripts that the cause names, in the order of the mention. */
@@ -224,7 +224,7 @@ class Tally {
 
 	/**
 	 * An inert file observes its excerpts. A surface file observes nothing. A script that
-	 * `unsafeReads` declares observes what it reads with a disclosure. Any other script can read any
+	 * `dangerouslyDeclaredReads` declares observes what it reads with a disclosure. Any other script can read any
 	 * plugin. A mention that names no file names a directory, a glob, or a variable, whose reads
 	 * observation cannot tell.
 	 */

@@ -11,13 +11,13 @@ import { isInert } from './scope.ts';
  */
 export type DeclaredReads = ReadonlyMap<string, ReadonlySet<string>>;
 
-/** An entry of `unsafeReads` that the plugin cannot satisfy. */
-export class UnsafeReadsError extends AscendoError {
-	override readonly name = 'UnsafeReadsError';
+/** An entry of `dangerouslyDeclaredReads` that the plugin cannot satisfy. */
+export class DeclaredReadsError extends AscendoError {
+	override readonly name = 'DeclaredReadsError';
 	readonly plugin: string;
 
 	constructor(plugin: string, problem: string) {
-		super(`unsafeReads of plugin ${plugin} in +config.ts: ${problem}`);
+		super(`dangerouslyDeclaredReads of plugin ${plugin} in +config.ts: ${problem}`);
 		this.plugin = plugin;
 	}
 }
@@ -47,7 +47,7 @@ export function declaredReadsOf(
 		const selected = new Set(matchesOf(files, 'files'));
 		const markdown = selected.values().find(path => isInert(path));
 		if (typeof markdown !== 'undefined') {
-			throw new UnsafeReadsError(
+			throw new DeclaredReadsError(
 				plugin,
 				`A files pattern selects ${markdown}. A Markdown file is text and runs nothing.`,
 			);
@@ -105,7 +105,7 @@ export function declaredReadsOf(
 			const matcher = ignore({ ignoreCase: false }).add(pattern);
 			const matched = paths.filter(path => matcher.ignores(path));
 			if (matched.length > 0) return matched;
-			throw new UnsafeReadsError(plugin, `The ${key} pattern ${pattern} matches no file.`);
+			throw new DeclaredReadsError(plugin, `The ${key} pattern ${pattern} matches no file.`);
 		});
 	}
 }

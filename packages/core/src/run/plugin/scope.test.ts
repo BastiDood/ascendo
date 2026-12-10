@@ -15,7 +15,7 @@ import {
 
 const encoder = new TextEncoder();
 
-/** No `unsafeReads` entry. */
+/** No `dangerouslyDeclaredReads` entry. */
 const NO_READS = new Map<string, ReadonlySet<string>>();
 
 const SKILL = '---\nname: triage\ndescription: Triage issues.\n---\n\nReply with TRIAGED.\n';

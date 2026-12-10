@@ -41,7 +41,7 @@ The file system defines the Suite. Discovery loads and checks the whole Suite be
 - `concurrency` is the most Sessions that run at the same time: agent Sessions, Votes, and Recordings together. It defaults to 1.
 - `maxRuns` is the most Runs of each Case in each Condition that the Waves of `full` plan for a Role. It defaults to 10. It is at least 3.
 - `plugins` lists the Plugins that every Case loads together. It defaults to every Plugin of the Plugin Source. A name that the Plugin Source does not provide fails the Run.
-- `unsafeReads` declares what the scripts of each Plugin can read. It maps the name of a Plugin to a list of entries `{ files, reads }`. `files` selects scripts. `reads` names the files that running them can read. Ascendo trusts each declaration and shows every reuse that relies on it as a Disclosure. The rules of the entries are in [Declared Reads](./src/run/plugin/ARCHITECTURE.md#declared-reads).
+- `dangerouslyDeclaredReads` declares what the scripts of each Plugin can read. It maps the name of a Plugin to a list of entries `{ files, reads }`. `files` selects scripts. `reads` names the files that running them can read. Ascendo trusts each declaration and shows every reuse that relies on it as a Disclosure. The rules of the entries are in [Declared Reads](./src/run/plugin/ARCHITECTURE.md#declared-reads).
 
 The YAML front matter of `+prompt.md` and of a Turn can override the settings of a Harness in a section named by the Harness ID, such as `claude: { maxTurns: 20 }`. The front matter of a Judge can override the settings of the judge Harness the same way. Discovery takes each section out of the front matter and checks it with the override schema of its Harness. A section that the schema rejects fails the Run. A section for a Harness that the Suite does not run is an unknown key. The strict front matter rejects it.
 
@@ -257,7 +257,7 @@ The Chain Key covers what changes the Session:
 - the overrides of the Harness
 - the start: `+world.ts` and `+workspace/` of the Case, or the Recording of the Turn that the Case continues
 
-The Chain Key leaves out the on-demand Excerpts of the Plugins. The Generations of the Chain check them by the Observations of their Sessions. The scope digest covers the shape of the Plugin Scope and the declared reads of the Plugin: which Excerpts are on demand, the edges between them, which Excerpts run code, and the Roots. An adapter that classifies the same files differently thus starts new Chains. So does an `unsafeReads` entry that reaches other files. No Observation of the old shape is reused.
+The Chain Key leaves out the on-demand Excerpts of the Plugins. The Generations of the Chain check them by the Observations of their Sessions. The scope digest covers the shape of the Plugin Scope and the declared reads of the Plugin: which Excerpts are on demand, the edges between them, which Excerpts run code, and the Roots. An adapter that classifies the same files differently thus starts new Chains. So does an `dangerouslyDeclaredReads` entry that reaches other files. No Observation of the old shape is reused.
 
 The Session Key is the digest of the Chain Key and the Generation. The home of a Session, the grade key, and the judgement key cover it. A reused Generation thus reuses its grades and Votes.
 
@@ -324,13 +324,13 @@ Each rule below makes more of a Case stale than its reads prove. Each one errs o
 - A change of the scope digest starts new Chains for every Case of the Harness that loads the Plugin. The old Observations name Excerpts of the old shape. A reuse by them could miss a change.
 - A Plugin that runs code in every Session, such as through hooks, makes every Plugin of the Plugin Set Surface in full. A process of the Plugin can read the files of every Plugin of the Session. Ascendo cannot see these reads.
 - A Session that loads an Excerpt that runs code, such as a skill with an inline shell command, observes every loaded Plugin Whole (`executes`). The code can read every Plugin.
-- A call or an output that names a file that is not inert observes every loaded Plugin Whole (`file`). The file can be a script or data that a script reads. A script that `unsafeReads` declares is the exception. A mention that names a declared script and a file that no entry declares is still `file`.
+- A call or an output that names a file that is not inert observes every loaded Plugin Whole (`file`). The file can be a script or data that a script reads. A script that `dangerouslyDeclaredReads` declares is the exception. A mention that names a declared script and a file that no entry declares is still `file`.
 - A marker that no path of a Plugin follows and a `..` after the start of a marker observe every loaded Plugin Whole (`unexplained`). Either can reach the Root of any Plugin.
 - A call that names a Plugin through its Root, a directory, a glob, or a variable observes that Plugin Whole (`unexplained`). Ascendo cannot tell which files it reads. A Root without a separator after it also observes each Plugin whose Root extends it Whole, such as `tracker-v2/` for `tracker*`.
 - A Plugin whose loaded content the Harness cannot map to an Excerpt is Whole (`unmapped`). A name of a skill or an agent that no Plugin Scope explains observes every loaded Plugin Whole (`unmapped`).
 - An opaque Session observes every loaded Plugin Whole (`opaque`). The Harness cannot account for each of its tool calls.
 
-Only `unsafeReads` makes less of a Case stale than its reads prove. A Session that names a declared script observes the on-demand Excerpts of every file that the declaration reaches. It records a Disclosure with the call or the line of output (see [Attribution](./src/run/observe/ARCHITECTURE.md#attribution)). The reporters show each Disclosure as a warning of the Run. An edit of a file that the script reads but the declaration misses leaves the Case stale.
+Only `dangerouslyDeclaredReads` makes less of a Case stale than its reads prove. A Session that names a declared script observes the on-demand Excerpts of every file that the declaration reaches. It records a Disclosure with the call or the line of output (see [Attribution](./src/run/observe/ARCHITECTURE.md#attribution)). The reporters show each Disclosure as a warning of the Run. An edit of a file that the script reads but the declaration misses leaves the Case stale.
 
 ### Writes
 

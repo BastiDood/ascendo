@@ -157,7 +157,7 @@ export function pessimizationWarnings(pessimized: readonly RunPessimization[]) {
 	return warnings.values();
 }
 
-/** A warning of a run: a session ran scripts that `unsafeReads` declares. The reuse trusts the declaration. */
+/** A warning of a run: a session named scripts that `dangerouslyDeclaredReads` declares. The reuse trusts the declaration. */
 export interface DisclosureWarning extends Warning {
 	readonly files: readonly string[];
 }
@@ -389,10 +389,10 @@ export function excerptLabel(id: string) {
 
 const AND = new Intl.ListFormat('en', { type: 'conjunction' });
 
-/** Why a run trusted `unsafeReads`. Every reporter shows this text. Each reporter adds the causes themselves. */
+/** Why a run trusted `dangerouslyDeclaredReads`. Every reporter shows this text. Each reporter adds the causes themselves. */
 export function disclosureText({ plugin, files }: DisclosureWarning) {
 	const scripts = files.length === 1 ? 'this script' : 'these scripts';
-	return `The prompt, a tool call, or a tool output named ${AND.format(files.map(file => `\`${file}\``))} of \`${plugin}\`. The reuse of this case trusts that \`unsafeReads\` lists every file that ${scripts} can read. An edit of a file that the declaration misses leaves this case stale.`;
+	return `The prompt, a tool call, or a tool output named ${AND.format(files.map(file => `\`${file}\``))} of \`${plugin}\`. The reuse of this case trusts that \`dangerouslyDeclaredReads\` lists every file that ${scripts} can read. An edit of a file that the declaration misses leaves this case stale.`;
 }
 
 function reasonText(plugin: string, reason: PessimizationReason) {

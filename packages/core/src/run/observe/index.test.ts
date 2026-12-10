@@ -54,7 +54,7 @@ const TRACKER = plugin('tracker', TRACKER_FILES, TRACKER_EXCERPTS, [
 	{ marker: CODEX, path: 'tracker/local/' },
 ]);
 
-/** Scripts of the tracker that `unsafeReads` declares. `sync.py` reads the labels and the surface `README.md`. */
+/** Scripts of the tracker that `dangerouslyDeclaredReads` declares. `sync.py` reads the labels and the surface `README.md`. */
 const READS = new Map([
 	[
 		'skills/triage/scripts/sync.py',

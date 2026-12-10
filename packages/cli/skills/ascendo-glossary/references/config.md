@@ -6,25 +6,25 @@
 
 `evals/+config.ts` default-exports a `Config` from `@ascendo/core`.
 
-| Key           | Value                                                                                                                                                                                                                                                                                                           |
-| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `harness`     | Required. One Agent Runtime or a list. `claude({ ... })` from `@ascendo/adapter-claude` sets up Claude Code. `codex({ ... })` from `@ascendo/adapter-codex` sets up Codex. Each takes its own settings, an optional `id`, and an optional `judge`. See [Claude Code](./claude-code.md) and [Codex](./codex.md). |
-| `database`    | The database adapter for the Fake Servers (e.g., `DRIZZLE` from `@ascendo/state-drizzle`). You need it for a `+schema.ts` or a World with rows.                                                                                                                                                                 |
-| `concurrency` | How many sessions run at once. Runs, Judge votes, and Conversation recordings all count. The Runs of one Case and side run one after another to share the prompt cache. Slots stay empty when fewer Case and side pairs have Runs left. Default: 1.                                                             |
-| `maxRuns`     | The most Runs per Case and side that `asc run full` plans for a Role. Default: 10. Minimum: 3.                                                                                                                                                                                                                  |
-| `plugins`     | The plugins every Case loads. Default: every plugin in the directory.                                                                                                                                                                                                                                           |
-| `unsafeReads` | What the scripts of each plugin read, by plugin name. See [Declared Script Reads](#declared-script-reads). Default: no declarations.                                                                                                                                                                            |
+| Key                        | Value                                                                                                                                                                                                                                                                                                           |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `harness`                  | Required. One Agent Runtime or a list. `claude({ ... })` from `@ascendo/adapter-claude` sets up Claude Code. `codex({ ... })` from `@ascendo/adapter-codex` sets up Codex. Each takes its own settings, an optional `id`, and an optional `judge`. See [Claude Code](./claude-code.md) and [Codex](./codex.md). |
+| `database`                 | The database adapter for the Fake Servers (e.g., `DRIZZLE` from `@ascendo/state-drizzle`). You need it for a `+schema.ts` or a World with rows.                                                                                                                                                                 |
+| `concurrency`              | How many sessions run at once. Runs, Judge votes, and Conversation recordings all count. The Runs of one Case and side run one after another to share the prompt cache. Slots stay empty when fewer Case and side pairs have Runs left. Default: 1.                                                             |
+| `maxRuns`                  | The most Runs per Case and side that `asc run full` plans for a Role. Default: 10. Minimum: 3.                                                                                                                                                                                                                  |
+| `plugins`                  | The plugins every Case loads. Default: every plugin in the directory.                                                                                                                                                                                                                                           |
+| `dangerouslyDeclaredReads` | What the scripts of each plugin read, by plugin name. See [Declared Script Reads](#declared-script-reads). Default: no declarations.                                                                                                                                                                            |
 
 If a Suite has two Agent Runtimes, give them different IDs. The ID names the reports of the Agent Runtime, its Pin, and its front matter key.
 
 ## Declared Script Reads
 
-Ascendo cannot see what a script reads. A Run whose tool call or output names a script of a plugin therefore counts as having read every loaded plugin. `unsafeReads` tells Ascendo what each script reads instead. The Run then counts as having read only the declared files.
+Ascendo cannot see what a script reads. A Run whose tool call or output names a script of a plugin therefore counts as having read every loaded plugin. `dangerouslyDeclaredReads` tells Ascendo what each script reads instead. The Run then counts as having read only the declared files.
 
 ```ts
 export default {
 	harness: claude({ model: 'claude-sonnet-5-5' }),
-	unsafeReads: {
+	dangerouslyDeclaredReads: {
 		tracker: [{ files: ['scripts/*.py'], reads: ['templates/', 'data/schema.json'] }],
 	},
 } satisfies Config;

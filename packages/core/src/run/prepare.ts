@@ -88,7 +88,9 @@ async function discoverCopies(suite: string, loaded: LoadedSource<Plugin>, direc
 			}, []);
 			const declared = reads.get(name);
 			if (typeof declared === 'undefined') {
-				throw new TypeError(`Discovery resolved no unsafeReads of plugin ${name}.`);
+				throw new TypeError(
+					`Discovery resolved no dangerouslyDeclaredReads of plugin ${name}.`,
+				);
 			}
 
 			const trie = pathTrieOf(files);

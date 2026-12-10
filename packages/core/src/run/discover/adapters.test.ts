@@ -31,6 +31,6 @@ function config() {
 		},
 		concurrency: 1,
 		maxRuns: 10,
-		unsafeReads: {},
+		dangerouslyDeclaredReads: {},
 	} satisfies ConfigExport;
 }

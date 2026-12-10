@@ -213,16 +213,16 @@ export async function discoverSuite(suite: string, plugins: readonly DiscoveredP
 
 	const names = plugins.map(({ name }) => name);
 	const known = new Set(names);
-	const { unsafeReads } = config;
-	const unknown = Object.keys(unsafeReads).find(name => !known.has(name));
+	const { dangerouslyDeclaredReads } = config;
+	const unknown = Object.keys(dangerouslyDeclaredReads).find(name => !known.has(name));
 	if (typeof unknown !== 'undefined') {
-		throw new UnknownPluginError('unsafeReads of +config.ts', unknown);
+		throw new UnknownPluginError('dangerouslyDeclaredReads of +config.ts', unknown);
 	}
 
 	const reads = new Map(
 		plugins.map(({ name, contents }) => [
 			name,
-			declaredReadsOf(name, [...contents.files.keys()], unsafeReads[name] ?? []),
+			declaredReadsOf(name, [...contents.files.keys()], dangerouslyDeclaredReads[name] ?? []),
 		]),
 	);
 

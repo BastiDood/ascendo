@@ -100,7 +100,7 @@ A Plugin Scope declares:
 
 A Markdown file is inert. Any other file can be a script or data that a script reads. Its bytes therefore do not decide what enters the context.
 
-The edges between Excerpts take three forms. An include loads one Excerpt with another. An Excerpt that executes runs code that can read every Plugin. A declared read lets a script read the files that `unsafeReads` names (see [Declared Reads](#declared-reads)).
+The edges between Excerpts take three forms. An include loads one Excerpt with another. An Excerpt that executes runs code that can read every Plugin. A declared read lets a script read the files that `dangerouslyDeclaredReads` names (see [Declared Reads](#declared-reads)).
 
 A Plugin Scope that rejects a Plugin rejects it for its Harness only. Discovery also checks each Plugin Scope. A violation is a bug of the adapter:
 
@@ -119,7 +119,7 @@ Core has the one YAML parser of every front matter. Each Harness parses the fron
 
 ## Declared Reads
 
-`unsafeReads` in `+config.ts` maps the name of a Plugin to a list of entries `{ files, reads }`:
+`dangerouslyDeclaredReads` in `+config.ts` maps the name of a Plugin to a list of entries `{ files, reads }`:
 
 - Each pattern has the syntax of `.gitignore`. It is relative to the root of the Plugin. It matches with case on every system.
 - `files` selects scripts. `reads` names the files that running them can read.

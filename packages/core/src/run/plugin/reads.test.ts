@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { declaredReadsOf, UnsafeReadsError } from './reads.ts';
+import { declaredReadsOf, DeclaredReadsError } from './reads.ts';
 
 const PATHS = [
 	'SKILL.md',
@@ -128,9 +128,9 @@ describe(declaredReadsOf, () => {
 	] as const)('rejects %s', ([, entry, problem]) => {
 		expect.assertions(2);
 
-		expect(() => declaredReadsOf('probe', PATHS, [entry])).toThrow(UnsafeReadsError);
+		expect(() => declaredReadsOf('probe', PATHS, [entry])).toThrow(DeclaredReadsError);
 		expect(() => declaredReadsOf('probe', PATHS, [entry])).toThrow(
-			`unsafeReads of plugin probe in +config.ts: ${problem}`,
+			`dangerouslyDeclaredReads of plugin probe in +config.ts: ${problem}`,
 		);
 	});
 });

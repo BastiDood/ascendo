@@ -43,7 +43,7 @@ export const StoredPessimization = z.discriminatedUnion('reason', [
 	}),
 ]) satisfies z.ZodType<Pessimization>;
 
-/** A mention of scripts that `unsafeReads` declares. `session.json` of an attempt and `meta.json` of a recording hold it. */
+/** A mention of scripts that `dangerouslyDeclaredReads` declares. `session.json` of an attempt and `meta.json` of a recording hold it. */
 export const StoredDisclosure = z.strictObject({
 	plugin: z.string(),
 	files: z.array(z.string()).readonly(),

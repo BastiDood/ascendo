@@ -20,7 +20,7 @@ Several commands can run in one checkout. `asc run` holds the lock of the checko
 
 ## Output
 
-`asc run` prints one progress line for each finished Run and the terminal report of each Harness through the ANSI reporter. Its last line of each Harness gives the first 8 characters of the report ID. `asc pin` takes that prefix. The terminal report prints the section "Disclosed Runs" after "Pessimized Runs". Each disclosed Run names the declared scripts of each Plugin with each call and each line of output that named them. Its warning says that the reuse trusts `unsafeReads` to list every file that the scripts can read.
+`asc run` prints one progress line for each finished Run and the terminal report of each Harness through the ANSI reporter. Its last line of each Harness gives the first 8 characters of the report ID. `asc pin` takes that prefix. The terminal report prints the section "Disclosed Runs" after "Pessimized Runs". Each disclosed Run names the declared scripts of each Plugin with each call and each line of output that named them. Its warning says that the reuse trusts `dangerouslyDeclaredReads` to list every file that the scripts can read.
 
 The HTML reporter is an optional peer. When the project installs it, `asc run` also writes a page of each report below `.ascendo/local/html/harnesses/<harness>/` with the name of the JSON report and the extension `.html`. Without it, `asc run` writes no page. A missing module skips the pages. Any other failure to load the reporter fails the Invocation before the Suite runs. The CLI owns the HTML pages. `asc clean` therefore deletes them too. A page marks an Attempt with a Disclosure by a disclosure icon next to the pessimization icon. Its legend explains both icons.
 

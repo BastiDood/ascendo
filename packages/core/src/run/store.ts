@@ -71,7 +71,7 @@ const StoredSession = z.strictObject({
 	observed: ObservedDigests,
 	/** Each plugin that the session observed whole. Each entry gives the reason. A call or a line of an output that caused it is its cause. */
 	pessimized: z.array(StoredPessimization).readonly(),
-	/** Each mention of scripts that `unsafeReads` declares in the session. */
+	/** Each mention of scripts that `dangerouslyDeclaredReads` declares in the session. */
 	disclosed: z.array(StoredDisclosure).readonly(),
 });
 export type StoredSession = z.infer<typeof StoredSession>;

@@ -236,7 +236,7 @@ export function PessimizedIcon({ run: { pessimized } }: { run: FinishedRun }) {
 	);
 }
 
-/** The session or a recorded turn that it continues ran scripts that `unsafeReads` declares. The reuse trusts the declaration. */
+/** The session or a recorded turn that it continues named scripts that `dangerouslyDeclaredReads` declares. The reuse trusts the declaration. */
 export const DISCLOSED = 'icon-[lucide--file-key]';
 
 /**

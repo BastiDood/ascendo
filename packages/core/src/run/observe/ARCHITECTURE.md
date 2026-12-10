@@ -1,6 +1,6 @@
 # Observation
 
-A Session observes an on-demand Excerpt when its context can hold the Excerpt. It observes a Plugin Whole when Ascendo cannot tell which parts of the Plugin it reached. Ascendo never parses a command, a script, or a path. It matches the text of each tool call against strings that it computed itself. It assumes the whole Plugin wherever that match explains nothing. Over-invalidation is acceptable. A stale reuse is a bug. The one exception is a script that `unsafeReads` declares. Its mention observes what the declaration says that it reads. The Session then records a Disclosure.
+A Session observes an on-demand Excerpt when its context can hold the Excerpt. It observes a Plugin Whole when Ascendo cannot tell which parts of the Plugin it reached. Ascendo never parses a command, a script, or a path. It matches the text of each tool call against strings that it computed itself. It assumes the whole Plugin wherever that match explains nothing. Over-invalidation is acceptable. A stale reuse is a bug. The one exception is a script that `dangerouslyDeclaredReads` declares. Its mention observes what the declaration says that it reads. The Session then records a Disclosure.
 
 ## Reads of a Session
 
@@ -56,7 +56,7 @@ For each occurrence of a marker:
 For each candidate:
 
 - An inert file observes its on-demand Excerpts: the whole file, or the body of a file that a name invokes. An inert file of the Surface observes nothing.
-- A file that is not inert and that `unsafeReads` declares observes the on-demand Excerpts of every file in its closure. The Session records a Disclosure: the Plugin, the declared files that the mention names, and the call or the line of output as its cause. When a loaded Plugin runs code in every Session, the Chain Key holds the full digest of every loaded Plugin. A declaration then narrows nothing. The declared file is `file` like any other.
+- A file that is not inert and that `dangerouslyDeclaredReads` declares observes the on-demand Excerpts of every file in its closure. The Session records a Disclosure: the Plugin, the declared files that the mention names, and the call or the line of output as its cause. When a loaded Plugin runs code in every Session, the Chain Key holds the full digest of every loaded Plugin. A declaration then narrows nothing. The declared file is `file` like any other.
 - Any other file that is not inert makes every loaded Plugin Whole (`file`). It can be a script or data that a script reads. Ascendo never analyses scripts. A mention that names declared and undeclared files together is `file`.
 - When nothing is collected, the candidate is Whole (`unexplained`). The text then names its Root, a directory, a glob before a file name, or a variable.
 

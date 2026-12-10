@@ -31,7 +31,7 @@ const Meta = z.strictObject({
 	observed: ObservedDigests,
 	/** Each plugin that the recording session observed whole. Each entry gives the reason. A call or a line of an output that caused it is its cause. */
 	pessimized: z.array(StoredPessimization).readonly(),
-	/** Each mention of scripts that `unsafeReads` declares in the recording session. */
+	/** Each mention of scripts that `dangerouslyDeclaredReads` declares in the recording session. */
 	disclosed: z.array(StoredDisclosure).readonly(),
 });
 type RecordingMeta = z.infer<typeof Meta>;

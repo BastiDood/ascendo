@@ -31,7 +31,7 @@ export { isAgentManifest, UnsupportedMcpError } from './declarations.ts';
 export { parseFrontMatter, splitFrontMatter } from './front.ts';
 export { layOutPlugin, type LoadedSource } from './layout.ts';
 export { checkScope, isInert, surfaceDigests, type PluginDigests } from './scope.ts';
-export { declaredReadsOf, UnsafeReadsError, type DeclaredReads } from './reads.ts';
+export { declaredReadsOf, DeclaredReadsError, type DeclaredReads } from './reads.ts';
 export {
 	parseManifest,
 	parsePluginFile,
