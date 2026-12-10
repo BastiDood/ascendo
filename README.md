@@ -30,7 +30,7 @@ Ascendo requires Node.js 26.12 or later. Run every command from the directory th
 
 ### Install the Packages
 
-Install `@ascendo/cli`, `@ascendo/core`, and one adapter per agent runtime: `@ascendo/adapter-claude` for Claude Code or `@ascendo/adapter-codex` for Codex. Install them with pnpm. Other package managers do not install the [Agent Skills](#agent-skills).
+Install `@ascendo/cli`, `@ascendo/core`, and one adapter per agent runtime: `@ascendo/adapter-claude` for Claude Code or `@ascendo/adapter-codex` for Codex. Install them with `pnpm`; other package managers do not install the [Agent Skills](#agent-skills) _yet._
 
 ```sh
 pnpm add --save-dev @ascendo/cli @ascendo/core @ascendo/adapter-claude
@@ -55,7 +55,7 @@ import type { Config } from '@ascendo/core';
 
 export default {
 	harness: claude({ model: 'claude-sonnet-5-5' }),
-	concurrency: 4,
+	concurrency: 4, // default: 1
 } satisfies Config;
 ```
 
@@ -88,7 +88,7 @@ PASS when the reply names the cause of every failing test. FAIL otherwise.
 pnpm asc run lite
 ```
 
-`asc run lite` runs every case 3 times with your plugin and 3 times without it. It grades every run, then it gives a verdict for each role: whether your plugin improved, sustained, or regressed the score. Fix the cases until their runs pass and fail for the intended reasons. Ascendo stores every run in `.ascendo/store/`. A later `asc run` reuses the runs that your changes did not affect.
+`asc run lite` runs every case 3 times with your plugin + 3 times without it. It grades every run, then it gives a verdict for each role: whether your plugin improved, sustained, or regressed the score. Fix the cases until their runs pass and fail for the intended reasons. Ascendo stores every run in `.ascendo/store/`, so your agent can investigate the transcripts. A later `asc run` reuses the runs that your changes did not affect.
 
 ```sh
 pnpm asc run full
