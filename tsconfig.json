@@ -3,7 +3,7 @@
 	"references": [
 		{ "path": "./tsconfig.root.json" },
 		{ "path": "./packages/core" },
-		{ "path": "./packages/drizzle" },
+		{ "path": "./packages/state-drizzle" },
 		{ "path": "./packages/adapter-claude" },
 		{ "path": "./packages/adapter-codex" },
 		{ "path": "./packages/format" },

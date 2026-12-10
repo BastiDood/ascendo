@@ -8,7 +8,7 @@ export class MissingAdapterError extends AscendoError {
 
 	constructor(need: string) {
 		super(
-			`${need}. +config.ts must therefore set database, such as DRIZZLE from @ascendo/drizzle.`,
+			`${need}. +config.ts must therefore set database, such as DRIZZLE from @ascendo/state-drizzle.`,
 		);
 	}
 }

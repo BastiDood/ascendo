@@ -7,7 +7,7 @@ description: Use when setting up Ascendo in a plugin project and running its fir
 
 Load `Skill(ascendo-glossary)` for the terms and the file contract. Run every command from the directory that holds the plugins.
 
-1. **Install the packages.** Install `@ascendo/cli`, `@ascendo/core`, and one adapter per Agent Runtime: `@ascendo/adapter-claude` for Claude Code or `@ascendo/adapter-codex` for Codex. For typed Fake Server tables, add `@ascendo/drizzle`. For HTML reports, add `@ascendo/reporter-html`.
+1. **Install the packages.** Install `@ascendo/cli`, `@ascendo/core`, and one adapter per Agent Runtime: `@ascendo/adapter-claude` for Claude Code or `@ascendo/adapter-codex` for Codex. For typed Fake Server tables, add `@ascendo/state-drizzle`. For HTML reports, add `@ascendo/reporter-html`.
 2. **Configure `package.json`.** Add the subpath import and the type generation:
    ```json
    {
@@ -20,7 +20,7 @@ Load `Skill(ascendo-glossary)` for the terms and the file contract. Run every co
    ```ts
    import { claude } from '@ascendo/adapter-claude';
    import type { Config } from '@ascendo/core';
-   import { DRIZZLE } from '@ascendo/drizzle';
+   import { DRIZZLE } from '@ascendo/state-drizzle';
 
    export default {
    	harness: claude({ model: 'claude-sonnet-5-5' }),

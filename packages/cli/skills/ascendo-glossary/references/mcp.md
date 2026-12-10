@@ -8,7 +8,7 @@ The agent sees only what a Fake Server advertises and returns. Wherever the mode
 
 Each Fake Server lives in `+servers/<server>/`. The agent sees its Tools as `mcp__<server>__<tool>`.
 
-- `+schema.ts`: the tables, written for the database adapter in `+config.ts` (e.g., `DRIZZLE` from `@ascendo/drizzle`).
+- `+schema.ts`: the tables, written for the database adapter in `+config.ts` (e.g., `DRIZZLE` from `@ascendo/state-drizzle`).
 - `+schema.sql`: optional SQL for what the schema cannot express (e.g., FTS5 or `vec0` virtual tables and triggers). It runs after `+schema.ts`. With `DRIZZLE`, declare each virtual table in `+schema.ts` as a view with `.existing()` to query it. A World cannot fill such a view with rows.
 - `<tool>.ts`: one Tool. The file name without `.ts` is the Tool name.
 

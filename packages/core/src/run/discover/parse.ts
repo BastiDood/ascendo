@@ -235,7 +235,7 @@ const HarnessExport = z.custom<Harness>(
 
 const DatabaseExport = z.custom<DatabaseAdapter>(
 	accepts(DatabaseShape),
-	'Expected a database adapter, such as DRIZZLE from @ascendo/drizzle.',
+	'Expected a database adapter, such as DRIZZLE from @ascendo/state-drizzle.',
 );
 
 const ConfigExport = z.strictObject({

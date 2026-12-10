@@ -19,7 +19,7 @@ export interface OpenDatabase {
 }
 
 /**
- * The schema layer of the fake servers, such as `DRIZZLE` from `@ascendo/drizzle`. Ascendo owns each
+ * The schema layer of the fake servers, such as `DRIZZLE` from `@ascendo/state-drizzle`. Ascendo owns each
  * SQLite database: it creates, seeds, snapshots, and restores it. The adapter only reads
  * `+schema.ts` and wraps the database for user code.
  */

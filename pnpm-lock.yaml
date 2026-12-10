@@ -431,34 +431,6 @@ importers:
         specifier: 'catalog:'
         version: 7.0.2
 
-  packages/drizzle:
-    dependencies:
-      drizzle-kit:
-        specifier: 'catalog:'
-        version: 1.0.0-rc.6(drizzle-orm@1.0.0-rc.6(@opentelemetry/api@1.10.0)(zod@4.6.7))
-      type-fest:
-        specifier: 'catalog:'
-        version: 6.0.3
-    devDependencies:
-      '@ascendo/core':
-        specifier: workspace:^
-        version: link:../core
-      '@bastidood/tsconfig':
-        specifier: 'catalog:'
-        version: 0.1.1
-      '@types/node':
-        specifier: 'catalog:'
-        version: 26.6.11
-      drizzle-orm:
-        specifier: 'catalog:'
-        version: 1.0.0-rc.6(@opentelemetry/api@1.10.0)(zod@4.6.7)
-      tsdown:
-        specifier: 'catalog:'
-        version: 0.23.9(typescript@7.0.2)
-      typescript:
-        specifier: 'catalog:'
-        version: 7.0.2
-
   packages/format:
     devDependencies:
       '@bastidood/tsconfig':
@@ -568,6 +540,34 @@ importers:
       type-fest:
         specifier: 'catalog:'
         version: 6.0.3
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+
+  packages/state-drizzle:
+    dependencies:
+      drizzle-kit:
+        specifier: 'catalog:'
+        version: 1.0.0-rc.6(drizzle-orm@1.0.0-rc.6(@opentelemetry/api@1.10.0)(zod@4.6.7))
+      type-fest:
+        specifier: 'catalog:'
+        version: 6.0.3
+    devDependencies:
+      '@ascendo/core':
+        specifier: workspace:^
+        version: link:../core
+      '@bastidood/tsconfig':
+        specifier: 'catalog:'
+        version: 0.1.1
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.11
+      drizzle-orm:
+        specifier: 'catalog:'
+        version: 1.0.0-rc.6(@opentelemetry/api@1.10.0)(zod@4.6.7)
+      tsdown:
+        specifier: 'catalog:'
+        version: 0.23.9(typescript@7.0.2)
       typescript:
         specifier: 'catalog:'
         version: 7.0.2

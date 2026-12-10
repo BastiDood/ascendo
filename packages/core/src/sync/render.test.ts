@@ -22,7 +22,7 @@ describe('declaration rendering', () => {
 				'\tinterface Servers {',
 				'\t\t"tracker": {',
 				'\t\t\tschema: typeof import("#evals/+servers/tracker/+schema.ts");',
-				'\t\t\trows: import("@ascendo/drizzle").Rows<typeof import("#evals/+servers/tracker/+schema.ts")>;',
+				'\t\t\trows: import("@ascendo/state-drizzle").Rows<typeof import("#evals/+servers/tracker/+schema.ts")>;',
 				'\t\t\ttools: {',
 				'\t\t\t\t"get_issue": typeof import("#evals/+servers/tracker/get_issue.ts").default;',
 				'\t\t\t};',

@@ -1,12 +1,12 @@
 {
-	"name": "@ascendo/drizzle",
+	"name": "@ascendo/state-drizzle",
 	"version": "0.0.0",
 	"license": "Apache-2.0",
 	"type": "module",
 	"repository": {
 		"type": "git",
 		"url": "git+https://github.com/BastiDood/ascendo.git",
-		"directory": "packages/drizzle"
+		"directory": "packages/state-drizzle"
 	},
 	"bugs": {
 		"url": "https://github.com/BastiDood/ascendo/issues"
