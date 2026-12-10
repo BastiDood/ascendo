@@ -6,9 +6,9 @@ Many eval harnesses (such as [`claude plugin eval`](https://code.claude.com/docs
 
 Even a real change in score is hard to attribute. Because these harnesses fold every case into one score, a plugin that improves on its own tasks can quietly break unrelated ones. A naïve total then hides the breakage behind the aggregate score. A fixed threshold also cannot tell a plugin regression from a model update.
 
-All of this is on top of the fact that many eval harnesses are wasteful about their previous runs (for lack of a fine-grained run caching mechanism). Most of these harnesses rerun every case after every edit. Others cache exact model requests or fingerprint the whole working directory. Either way, one edit to the plugin throws away nearly all previous runs.
+All of this is on top of the fact that many eval harnesses are wasteful about their previous runs. Most of these harnesses rerun every case after every edit. Others cache exact model requests or fingerprint the whole working directory. Either way, one edit to the plugin throws away nearly all previous runs.
 
-Some harnesses do rerun selectively. For instance, [`agent-eval`](https://github.com/vercel-labs/agent-eval) skips an eval until its own files or the config change. However, that cache is coarse: one change to the experiment config reruns every eval. Fine-grained caching matters when optimizing the iteration speed of tight feedback loops, where a developer or an agent edits the plugin between runs.
+Some harnesses do rerun selectively. For instance, [`agent-eval`](https://github.com/vercel-labs/agent-eval) skips an eval until its own files or the config change. However, that cache is coarse: one change to the experiment config reruns every eval. Selective reuse matters when optimizing the iteration speed of tight feedback loops, where a developer or an agent edits the plugin between runs.
 
 Ascendo addresses each of the problems above:
 
@@ -16,7 +16,7 @@ Ascendo addresses each of the problems above:
 - **Adaptive Sample Sizes:** `asc run full` plans a second wave of runs. It adds only as many runs as each verdict needs (up to the configured `maxRuns`) for 80% statistical power.
 - **Targets and Canaries:** Targets check that your plugin helps. Canaries check that it breaks nothing that already worked. Each role gets its own verdict.
 - **Pins:** CI compares each `asc run` with a committed pin to catch improvements and regressions. The report also compares the runs without your plugin against the pin. A drop in that baseline points at an update of the agent runtime (e.g., a new model), not a plugin regression.
-- **Fine-Grained Run Caching:** each run records which parts of your plugin it read. A later `asc run` reuses the runs of a case until you change one of those parts or the case itself. Editing a grader rescores the stored runs.
+- **Read-Tracked Run Caching:** each run records which parts of your plugin it read. A later `asc run` reuses the runs of a case until you change one of those parts or the case itself. Editing a grader rescores the stored runs.
 
 > [!IMPORTANT]
 > Currently, only Claude Code (via [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview)) and [Codex SDK](https://learn.chatgpt.com/docs/codex-sdk) are supported.
