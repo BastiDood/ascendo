@@ -88,6 +88,8 @@ export const Pin = PinInputs.omit({ definitions: true, observed: true }).extend(
 	version: z.literal(PIN_VERSION, {
 		error: `This version of Ascendo reads only pin format ${PIN_VERSION}. Delete the pin. Then pin a \`full\` report of this version with \`asc pin\`.`,
 	}),
+	/** The full digest of each plugin of the plugin source by name. */
+	plugins: z.record(z.string(), z.string()),
 	/** The ID of the pinned report. */
 	report: z.string(),
 	/** The start of the pinned invocation. */

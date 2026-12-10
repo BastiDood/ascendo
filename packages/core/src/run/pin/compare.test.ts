@@ -91,7 +91,7 @@ function pinWith(cases: Pin['cases']) {
 		report: 'pinned',
 		startedAt: '2026-11-20T00:00:00Z',
 		versions: INPUTS.versions,
-		plugins: INPUTS.plugins,
+		plugins: { p: PLUGIN.full },
 		run: SETTINGS,
 		cases,
 	} satisfies Pin;

@@ -111,7 +111,7 @@ export function pinOf({
 	id,
 	startedAt,
 	// Each case holds its own definition and observations. The observations hold the digests when its runs ran.
-	inputs: { definitions: _definitions, observed: _observed, ...pinned },
+	inputs: { definitions: _definitions, observed: _observed, plugins, ...pinned },
 	cases,
 }: PinSource) {
 	return {
@@ -119,6 +119,9 @@ export function pinOf({
 		report: id,
 		startedAt,
 		...pinned,
+		plugins: Object.fromEntries(
+			Object.entries(plugins).map(([name, { full }]) => [name, full]),
+		),
 		// The role is read from the current suite, so that a pin survives a change of role.
 		cases: cases.map(({ id, definition, baseline, plugin, observed }) => ({
 			id,
@@ -200,7 +203,7 @@ function changesOf(
 
 	const names = new Set([...Object.keys(pinnedPlugins), ...Object.keys(plugins)]);
 	for (const name of [...names].sort(compareCodeUnits)) {
-		if (pinnedPlugins[name]?.full !== plugins[name]?.full) {
+		if (pinnedPlugins[name] !== plugins[name]?.full) {
 			changes.push({ input: 'plugin', name });
 		}
 	}
