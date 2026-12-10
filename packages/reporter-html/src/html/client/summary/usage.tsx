@@ -54,11 +54,11 @@ export function Usage({ report }: { report: Report }) {
 									</FacetCell>
 								) : null}
 								<td class="pr-6">{label}</td>
-								<td class="w-full min-w-40 pr-3" aria-hidden="true">
+								<td class="relative w-full min-w-40 pr-3" aria-hidden="true">
 									{/* A bar under a twentieth of the longest has no room for the gaps between its segments. */}
 									<span
-										class={cn('flex h-3', {
-											'gap-0.5': sumOf(totals) / largest >= 0.05,
+										class={cn('flex h-3 overflow-hidden rounded-xs', {
+											'gap-px': sumOf(totals) / largest >= 0.05,
 										})}
 										style={{ width: `${(sumOf(totals) / largest) * 100}%` }}
 									>
@@ -114,18 +114,21 @@ export function sumOf(totals: KindTotals) {
 
 /**
  * A kind of token in a bar; a hover shows its tokens and its share. It grows by its tokens from no
- * width, so that the gaps between the segments take nothing from its share.
+ * width, so that the gaps between the segments take nothing from its share. The bar clips its
+ * segments to round its ends. The hover therefore draws its ring inside the segment. Its tooltip
+ * takes the cell as its containing block, so the clip leaves it out. The tooltip keeps its static
+ * position. The segment centers that position on itself.
  */
 function Segment({ kind, fill, tokens, share }: SegmentProps) {
 	return (
 		<span
 			class={cn(
-				'group/segment relative min-w-0 basis-0 first:rounded-l-sm last:rounded-r-sm hover:ring-2 hover:ring-foreground/60',
+				'group/segment flex min-w-0 basis-0 justify-center hover:ring-2 hover:ring-foreground/60 hover:ring-inset',
 				fill,
 			)}
 			style={{ 'flex-grow': String(tokens) }}
 		>
-			<span class="invisible absolute bottom-full left-1/2 z-10 mb-2 flex -translate-x-1/2 items-center gap-2 rounded-md border bg-popover px-2.5 py-1.5 text-xs whitespace-nowrap shadow-md group-hover/segment:visible">
+			<span class="invisible absolute bottom-full z-10 flex items-center gap-2 rounded-md border bg-popover px-2.5 py-1.5 text-xs whitespace-nowrap shadow-md group-hover/segment:visible">
 				<span class={cn('size-2 rounded-sm', fill)} />
 				{kind}
 				<span class="font-medium">{formatCompact(tokens)}</span>
