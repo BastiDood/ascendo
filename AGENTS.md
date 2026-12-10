@@ -18,7 +18,7 @@ The "Defined Terms" of the architecture are the required vocabulary of code, com
 - Keep the product contract in the architecture: the files of a Suite, the front matter and configuration keys, the paths below `.ascendo/`, the commands and flags of `asc`, and the report fields.
 - An `AGENTS.md` opens with the scope of its directory in one or two sentences. It then says when to read the `ARCHITECTURE.md` beside it. Everything else in it is a gotcha that an agent must not fall into. Put each gotcha in the `AGENTS.md` of the directory that it applies to.
 - An `AGENTS.md` repeats nothing of a parent `AGENTS.md` and cites no parent or sibling document. A harness that loads it has already loaded its parents.
-- Describe only the current state. Write no history and no migration notes. Ascendo is unreleased. A change may break the Store, its layout, and every contract.
+- Describe only the current state. Write no history and no migration notes. Ascendo has public `0.x` releases. Until `1.0`, a change may still break the Store, its layout, and every contract.
 
 ## Code
 
