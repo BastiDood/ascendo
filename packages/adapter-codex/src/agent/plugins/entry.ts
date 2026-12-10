@@ -1,7 +1,7 @@
 import { AscendoError } from '@ascendo/core/adapter';
 import type { JsonObject } from 'type-fest';
 
-/** A plugin that `codex plugin add` would not install, so that no session runs without it. */
+/** A plugin that Codex would not load. The install refuses it so that no session runs without it. */
 export class PluginLoadError extends AscendoError {
 	override readonly name = 'PluginLoadError';
 	readonly plugin: string;
@@ -26,7 +26,7 @@ export function checkSource(plugin: string, { source }: JsonObject) {
 }
 
 /**
- * The manifest that `codex plugin add` writes for a plugin without one. It leaves out the MCP
+ * The manifest that the install writes for a plugin without one. It leaves out the MCP
  * servers, which the fakes of the suite replace. An entry that only names and places the plugin
  * gives none.
  */

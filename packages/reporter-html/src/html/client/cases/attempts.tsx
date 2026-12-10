@@ -17,6 +17,7 @@ import {
 	CachedIcon,
 	GenerationIcon,
 	Outcome,
+	DisclosedIcon,
 	PessimizedIcon,
 	scoreFill,
 	StaleIcon,
@@ -125,6 +126,7 @@ function AttemptRow({ id, run, graders, expected, lead }: AttemptRowProps) {
 							<CachedIcon kind="session" reused={run.reused} />
 							<StaleIcon run={run} />
 							<PessimizedIcon run={run} />
+							<DisclosedIcon run={run} />
 						</>
 					)}
 				</span>

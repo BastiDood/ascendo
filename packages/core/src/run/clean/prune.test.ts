@@ -11,7 +11,7 @@ interface Turn extends PlannedTurn {
 	readonly id: string;
 }
 
-const SKILL = 'probe:skills/triage/SKILL.md';
+const SKILL = 'probe:body:skills/triage/SKILL.md';
 
 /** The current digest of the triage skill is `t1`. */
 const RULE = { minimum: 3, digests: new Map([[SKILL, 't1']]) };
@@ -90,7 +90,7 @@ function wave(digest: string) {
 		() =>
 			({
 				completed: true,
-				observed: { whole: [], units: { [SKILL]: digest } },
+				observed: { whole: [], excerpts: { [SKILL]: digest } },
 			}) satisfies StoredAttempt,
 	);
 }

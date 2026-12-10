@@ -61,7 +61,7 @@ export async function runAgent(
 
 	const outcome: Writable<AgentOutcome> = {
 		messages: normalizeMessages(prompt, session.messages),
-		...observedOf(session, plugins),
+		...observedOf({ ...session, prompt }, plugins),
 		session: session.description,
 	};
 	if (typeof session.totals !== 'undefined') outcome.totals = session.totals;

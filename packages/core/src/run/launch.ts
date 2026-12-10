@@ -57,7 +57,7 @@ export function startAfter({ turn }: TurnJob<Turn>, recording: Recording) {
 }
 
 /**
- * The key of a chain: everything that changes what a session does, except the units of its plugins,
+ * The key of a chain: everything that changes what a session does, except the excerpts of its plugins,
  * which the generations of the chain check by what their sessions observed. Each plugin counts with
  * its surface digest in the set and its scope digest, so that no observation of another shape of
  * the scope is reused. Each server of the world counts with its digest. An edit of a server outside

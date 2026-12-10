@@ -14,6 +14,7 @@ import type { Mode } from './mode.ts';
 import type {
 	Cause,
 	CausedPessimization,
+	Disclosure,
 	Pessimization,
 	PessimizationReason,
 	UncausedPessimization,
@@ -83,6 +84,8 @@ export interface FinishedRun extends GradedRun, ScoredRun {
 	readonly observed: ObservedDigests;
 	/** Each plugin that the session or a recorded turn that it continues observed whole. */
 	readonly pessimized: readonly RunPessimization[];
+	/** Each mention of declared scripts in the session or in a recorded turn that it continues. */
+	readonly disclosed: readonly RunDisclosure[];
 	readonly judgeSessions: readonly JudgeSession[];
 	/** The stored attempt, relative to the project root. */
 	readonly directory: string;
@@ -90,47 +93,53 @@ export interface FinishedRun extends GradedRun, ScoredRun {
 
 export type RunRecord = InterruptedRun | FinishedRun;
 
-/** The session of a pessimization of a run. */
-export interface PessimizationTurn {
-	/** The recorded turn whose session observed the plugin whole, as `<conversation>/<turn>`. Absent for the session of the run. */
+/** The session of a pessimization or a disclosure of a run. */
+export interface WarningTurn {
+	/** The recorded turn of the session, as `<conversation>/<turn>`. Absent for the session of the run. */
 	readonly turn?: string;
 }
 
-interface UncausedRunPessimization extends UncausedPessimization, PessimizationTurn {}
+interface UncausedRunPessimization extends UncausedPessimization, WarningTurn {}
 
-interface CausedRunPessimization extends CausedPessimization, PessimizationTurn {}
+interface CausedRunPessimization extends CausedPessimization, WarningTurn {}
 
 export type RunPessimization = UncausedRunPessimization | CausedRunPessimization;
 
-/** The pessimizations of a recorded turn, named by the turn. */
-export interface TurnPessimizations {
+export interface RunDisclosure extends Disclosure, WarningTurn {}
+
+/** The pessimizations or the disclosures of a recorded turn, named by the turn. */
+export interface TurnWarnings<T> {
 	readonly turn: string;
-	readonly pessimized: readonly Pessimization[];
+	readonly warnings: readonly T[];
 }
 
 /**
- * The pessimizations of a run. The turns come nearest first in the order that the walk up the
- * parents of a turn finds them. The run lists them in the order of the conversation. Its own session
- * comes last.
+ * The pessimizations or the disclosures of a run. The turns come nearest first in the order that the
+ * walk up the parents of a turn finds them. The run lists them in the order of the conversation. Its
+ * own session comes last.
  */
-export function pessimizationsOf(
-	own: readonly Pessimization[],
-	turns: readonly TurnPessimizations[],
+export function turnWarningsOf<T extends Pessimization | Disclosure>(
+	own: readonly T[],
+	turns: readonly TurnWarnings<T>[],
 ) {
-	const all: RunPessimization[] = [];
-	for (const { turn, pessimized } of turns.toReversed()) {
-		for (const pessimization of pessimized) all.push({ ...pessimization, turn });
+	const all: (T & WarningTurn)[] = [];
+	for (const { turn, warnings } of turns.toReversed()) {
+		for (const warning of warnings) all.push({ ...warning, turn });
 	}
 	all.push(...own);
 	return all;
 }
 
-/** A warning of a run: a session observed a plugin whole for one reason. */
-export interface PessimizationWarning extends PessimizationTurn {
+/** A warning of one session of a run about one plugin. */
+export interface Warning extends WarningTurn {
 	readonly plugin: string;
-	readonly reason: PessimizationReason;
 	/** Each call and each line of an output that caused it. It is empty for a reason that neither causes. */
 	readonly causes: Cause[];
+}
+
+/** A warning of a run: a session observed a plugin whole for one reason. */
+export interface PessimizationWarning extends Warning {
+	readonly reason: PessimizationReason;
 }
 
 /** One warning for each plugin and reason of each session of a run. Each warning lists its causes in their order. */
@@ -138,12 +147,31 @@ export function pessimizationWarnings(pessimized: readonly RunPessimization[]) {
 	const warnings = new Map<string, PessimizationWarning>();
 	for (const pessimization of pessimized) {
 		const { turn, plugin, reason } = pessimization;
-		const { causes } = warnings.getOrInsertComputed([turn, plugin, reason].join('\n'), () =>
+		const { causes } = warnings.getOrInsertComputed([turn, plugin, reason].join('\0'), () =>
 			typeof turn === 'undefined'
 				? { plugin, reason, causes: [] }
 				: { turn, plugin, reason, causes: [] },
 		);
 		if ('cause' in pessimization) causes.push(pessimization.cause);
+	}
+	return warnings.values();
+}
+
+/** A warning of a run: a session ran scripts that `unsafeReads` declares. The reuse trusts the declaration. */
+export interface DisclosureWarning extends Warning {
+	readonly files: readonly string[];
+}
+
+/** One warning for each plugin and set of scripts of each session of a run. Each warning lists its causes in their order. */
+export function disclosureWarnings(disclosed: readonly RunDisclosure[]) {
+	const warnings = new Map<string, DisclosureWarning>();
+	for (const { turn, plugin, files, cause } of disclosed) {
+		const { causes } = warnings.getOrInsertComputed([turn, plugin, ...files].join('\0'), () =>
+			typeof turn === 'undefined'
+				? { plugin, files, causes: [] }
+				: { turn, plugin, files, causes: [] },
+		);
+		causes.push(cause);
 	}
 	return warnings.values();
 }
@@ -344,16 +372,39 @@ export function pessimizationText({ plugin, reason }: PessimizationWarning) {
 	return `${reasonText(plugin, reason)} Any edit of ${plugin} now invalidates this case.`;
 }
 
+/**
+ * An excerpt as a report shows it: `<plugin>:<path>`. The part of a split file follows in parentheses.
+ * `<plugin>:*` stands for the whole plugin. It stays as it is.
+ */
+export function excerptLabel(id: string) {
+	const plugin = id.slice(0, id.indexOf(':'));
+	const key = id.slice(plugin.length + 1);
+	const end = key.indexOf(':');
+	if (end === -1) return id;
+
+	const part = key.slice(0, end);
+	const path = key.slice(end + 1);
+	return part === 'file' ? `${plugin}:${path}` : `${plugin}:${path} (${part})`;
+}
+
+const AND = new Intl.ListFormat('en', { type: 'conjunction' });
+
+/** Why a run trusted `unsafeReads`. Every reporter shows this text. Each reporter adds the causes themselves. */
+export function disclosureText({ plugin, files }: DisclosureWarning) {
+	const scripts = files.length === 1 ? 'this script' : 'these scripts';
+	return `The prompt, a tool call, or a tool output named ${AND.format(files.map(file => `\`${file}\``))} of \`${plugin}\`. The reuse of this case trusts that \`unsafeReads\` lists every file that ${scripts} can read. An edit of a file that the declaration misses leaves this case stale.`;
+}
+
 function reasonText(plugin: string, reason: PessimizationReason) {
 	switch (reason) {
 		case 'unmapped':
-			return `The harness cannot tell whether the session loaded a unit of ${plugin}.`;
+			return `The harness cannot tell whether the session loaded an excerpt of \`${plugin}\`.`;
 		case 'unexplained':
-			return `The harness cannot tell which files of ${plugin} a tool call or its output names.`;
+			return `The harness cannot tell which files of \`${plugin}\` the prompt, a tool call, or a tool output names.`;
 		case 'file':
-			return `A tool call or its output names a plugin file that is not Markdown. Such a file can run code that reads ${plugin}.`;
+			return `The prompt, a tool call, or a tool output names a plugin file that is not Markdown. Such a file can run code that reads \`${plugin}\`.`;
 		case 'executes':
-			return `The session observed a unit that runs code. That code can read ${plugin}.`;
+			return `The session observed an excerpt that runs code. That code can read \`${plugin}\`.`;
 		case 'opaque':
 			return 'The harness could not account for every tool call of the session.';
 	}

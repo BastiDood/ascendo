@@ -6,7 +6,8 @@ This package is the Harness of Claude Code. It derives the Plugin Scope of each 
 
 ## Plugin Scope
 
-- Never fall back to a narrower Unit. A Plugin Scope that is too narrow reuses Verdicts that an edit made stale.
+- Never fall back to a narrower Excerpt. A Plugin Scope that is too narrow reuses Verdicts that an edit made stale.
+- Recheck the load paths in the binary of Claude Code each time the lockfile moves the Agent SDK. Every path that Claude Code reads on its own must stay Surface. A path that it starts to read while the scope lists it as on demand makes reuses stale.
 
 ## Sessions
 

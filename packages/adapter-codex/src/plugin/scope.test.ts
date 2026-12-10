@@ -10,7 +10,7 @@ const encoder = new TextEncoder();
 const SKILL = '---\nname: triage-issues\ndescription: Triage.\n---\nBody.\n';
 
 describe(scopeOf, () => {
-	test('scopes skills and docs and leaves every other file surface', () => {
+	test('splits each SKILL.md into its body and keeps every other file whole', () => {
 		expect.assertions(1);
 
 		const plugin = pluginOf({
@@ -23,55 +23,56 @@ describe(scopeOf, () => {
 			'skills/triage.v2/nested/SKILL.md': '---\ndescription: Nested.\n---\nBody.\n',
 			'skills/triage.v2/nested/data.json': '{}\n',
 		});
+		const { excerpts } = scopeOf(plugin);
+		const activation = { kind: 'skill', includes: [], executes: false, surface: false };
 
-		const { units } = scopeOf(plugin);
-
-		expect(
-			units.toSorted(({ anchor: a }, { anchor: b }) => compareCodeUnits(a, b)),
-		).toStrictEqual([
+		expect(excerpts).toStrictEqual([
+			{ path: 'agents/reviewer.md', part: 'file' },
 			{
-				anchor: 'skills/triage.v2/SKILL.md',
-				kind: 'skill',
-				names: ['triage-issues'],
-				members: [
-					{ path: 'skills/triage.v2/SKILL.md', part: 'body' },
-					{ path: 'skills/triage.v2/scripts/triage.py', part: 'file' },
-				],
-				includes: [],
-				executes: false,
+				path: 'skills/triage.v2/SKILL.md',
+				part: 'body',
+				activation: { ...activation, names: ['triage-issues'] },
 			},
 			{
-				anchor: 'skills/triage.v2/nested/SKILL.md',
-				kind: 'skill',
-				names: ['nested'],
-				members: [
-					{ path: 'skills/triage.v2/nested/SKILL.md', part: 'body' },
-					{ path: 'skills/triage.v2/nested/data.json', part: 'file' },
-				],
-				includes: [],
-				executes: false,
+				path: 'skills/triage.v2/nested/SKILL.md',
+				part: 'body',
+				activation: { ...activation, names: ['nested'] },
 			},
-			{
-				anchor: 'skills/triage.v2/references/labels.md',
-				kind: 'doc',
-				names: [],
-				members: [{ path: 'skills/triage.v2/references/labels.md', part: 'body' }],
-				includes: [],
-				executes: false,
-			},
+			{ path: 'skills/triage.v2/nested/data.json', part: 'file' },
+			{ path: 'skills/triage.v2/references/labels.md', part: 'file' },
+			{ path: 'skills/triage.v2/scripts/triage.py', part: 'file' },
 		]);
 	});
 
+	test('keeps every file that Codex loads on its own surface', () => {
+		expect.assertions(1);
+
+		const plugin = pluginOf({
+			'.app.json': '{}\n',
+			'.codex-plugin/migrated-command-skills/go/SKILL.md': SKILL,
+			'.mcp.json': '{}\n',
+			'hooks/notes.md': '# Hooks\n',
+			'mcp.json': '{}\n',
+			'scripts/render.py': 'print(1)\n',
+			'skills/a/Agents/OpenAI.yaml': 'policy: {}\n',
+			'skills/a/SKILL.md': SKILL,
+		});
+
+		expect(partsOf(plugin)).toStrictEqual({
+			'scripts/render.py': 'file',
+			'skills/a/SKILL.md': 'body',
+		});
+	});
+
 	test('keeps a SKILL.md surface when Codex reads more front matter than the split', () => {
-		expect.assertions(2);
+		expect.assertions(1);
 
 		const split = '---\nname: triage\ndescription: before --- after\n---\nBody.\n';
 		const agreed = '---  \r\ndescription: Triage.\r\n  ---\r\n\r\nBody.\r\n';
-		const { units: unsplit } = scopeOf(pluginOf({ 'skills/a/SKILL.md': split }));
-		const { units: whole } = scopeOf(pluginOf({ 'skills/a/SKILL.md': agreed }));
 
-		expect(unsplit[0]?.members).toStrictEqual([]);
-		expect(whole[0]?.members).toStrictEqual([{ path: 'skills/a/SKILL.md', part: 'body' }]);
+		expect(
+			[split, agreed].map(skill => partsOf(pluginOf({ 'skills/a/SKILL.md': skill }))),
+		).toStrictEqual([{ 'skills/a/SKILL.md': 'surface body' }, { 'skills/a/SKILL.md': 'body' }]);
 	});
 
 	test('keeps every file that a declaration names outside its skills surface', () => {
@@ -96,32 +97,23 @@ describe(scopeOf, () => {
 			}),
 			entry: { name: 'probe', source: './' },
 		};
-		const { units } = scopeOf(plugin);
 
-		const sorted = units.toSorted(({ anchor: a }, { anchor: b }) => compareCodeUnits(a, b));
-
-		expect(sorted.map(({ anchor, members }) => ({ anchor, members }))).toStrictEqual([
-			{
-				anchor: 'skills/a/SKILL.md',
-				members: [
-					{ path: 'skills/a/SKILL.md', part: 'body' },
-					{ path: 'skills/a/run.py', part: 'file' },
-				],
-			},
-			{ anchor: 'skills/b/SKILL.md', members: [] },
-		]);
+		expect(partsOf(plugin)).toStrictEqual({
+			'skills/a/SKILL.md': 'body',
+			'skills/a/run.py': 'file',
+			'skills/b/SKILL.md': 'surface body',
+		});
 	});
 
-	test('keeps a manifest in a skill directory surface', () => {
+	test('keeps a skill below `.codex-plugin/` surface', () => {
 		expect.assertions(1);
 
 		const plugin = pluginOf({
 			'.codex-plugin/SKILL.md': SKILL,
 			'.codex-plugin/plugin.json': { name: 'probe', skills: './.codex-plugin' },
 		});
-		const { units } = scopeOf(plugin);
 
-		expect(units[0]?.members).toStrictEqual([{ path: '.codex-plugin/SKILL.md', part: 'body' }]);
+		expect(partsOf(plugin)).toStrictEqual({ '.codex-plugin/SKILL.md': 'surface body' });
 	});
 
 	test('rejects two skills with one name', () => {
@@ -308,13 +300,25 @@ function pluginOf(contents: Record<string, string | JsonObject>) {
 	} satisfies CodexPlugin;
 }
 
-/** The anchor of each skill unit. A doc unit names no skill. */
+/** The path of each SKILL.md that names a skill. */
 function skillsOf(plugin: CodexPlugin) {
-	const { units } = scopeOf(plugin);
-	return units.reduce<string[]>((anchors, { anchor, names }) => {
-		if (names.length > 0) anchors.push(anchor);
-		return anchors;
-	}, []);
+	return scopeOf(plugin)
+		.excerpts.values()
+		.filter(({ activation }) => typeof activation !== 'undefined')
+		.map(({ path }) => path)
+		.toArray();
+}
+
+/** The part of each excerpt by its path, marked when it is surface. */
+function partsOf(plugin: CodexPlugin) {
+	return Object.fromEntries(
+		scopeOf(plugin)
+			.excerpts.values()
+			.map(({ path, part, activation }) => [
+				path,
+				activation?.surface === true ? `surface ${part}` : part,
+			]),
+	);
 }
 
 function executesWith(plugin: CodexPlugin) {

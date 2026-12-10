@@ -22,15 +22,18 @@ describe(scrubbedCauses, () => {
 
 		// The command of the call is a JSON string. It escapes each backslash of the path.
 		const call = `exec Get-ChildItem '${PROBE.replaceAll('\\', String.raw`\\`)}'`;
-		const scrubbed = scrubbedCauses(
-			[
-				{ plugin: 'probe', reason: 'unexplained', cause: { kind: 'call', text: call } },
-				{ plugin: 'probe', reason: 'opaque' },
-			],
+		const { pessimized } = scrubbedCauses(
+			{
+				pessimized: [
+					{ plugin: 'probe', reason: 'unexplained', cause: { kind: 'call', text: call } },
+					{ plugin: 'probe', reason: 'opaque' },
+				],
+				disclosed: [],
+			},
 			locations,
 		);
 
-		expect(scrubbed).toStrictEqual([
+		expect(pessimized).toStrictEqual([
 			{
 				plugin: 'probe',
 				reason: 'unexplained',
@@ -47,8 +50,19 @@ describe(scrubbedCauses, () => {
 		expect.assertions(1);
 
 		const call = String.raw`Glob {"path":"C:\\Temp\\ascendo-abc\\+plugins\\plugins"}`;
-		const [scrubbed] = scrubbedCauses(
-			[{ plugin: 'oncall', reason: 'unexplained', cause: { kind: 'call', text: call } }],
+		const {
+			pessimized: [scrubbed],
+		} = scrubbedCauses(
+			{
+				pessimized: [
+					{
+						plugin: 'oncall',
+						reason: 'unexplained',
+						cause: { kind: 'call', text: call },
+					},
+				],
+				disclosed: [],
+			},
 			locations,
 		);
 
@@ -60,5 +74,35 @@ describe(scrubbedCauses, () => {
 				text: String.raw`Glob {"path":"{{ascendo:invocation}}\\+plugins\\plugins"}`,
 			},
 		});
+	});
+
+	test('scrubs the cause of a disclosure', () => {
+		expect.assertions(1);
+
+		const call = String.raw`Bash {"command":"uv run C:\\Temp\\ascendo-abc\\+plugins\\plugins\\oncall\\scripts\\page.py"}`;
+		const { disclosed } = scrubbedCauses(
+			{
+				pessimized: [],
+				disclosed: [
+					{
+						plugin: 'oncall',
+						files: ['scripts/page.py'],
+						cause: { kind: 'call', text: call },
+					},
+				],
+			},
+			locations,
+		);
+
+		expect(disclosed).toStrictEqual([
+			{
+				plugin: 'oncall',
+				files: ['scripts/page.py'],
+				cause: {
+					kind: 'call',
+					text: String.raw`Bash {"command":"uv run {{ascendo:plugin:oncall}}\\scripts\\page.py"}`,
+				},
+			},
+		]);
 	});
 });

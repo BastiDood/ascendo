@@ -2,6 +2,9 @@ import type { styleText } from 'node:util';
 
 import {
 	conditionLabel,
+	disclosureText,
+	disclosureWarnings,
+	excerptLabel,
 	roleTitle,
 	shortReportId,
 	partLabel,
@@ -9,6 +12,7 @@ import {
 	pessimizationWarnings,
 	staleText,
 	type CaseSummary,
+	type Warning,
 	type ComparedCaseSummary,
 	type FinishedRun,
 	type PinChange,
@@ -109,8 +113,11 @@ export function reportLines(report: Report, paint: Paint) {
 	const generations = generationLines(report, paint);
 	if (generations.length > 0) sections.push(generations);
 
-	const pessimized = pessimizedLines(report, paint);
+	const pessimized = warnedRunLines('Pessimized Runs', report, pessimizationLines, paint);
 	if (pessimized.length > 0) sections.push(pessimized);
+
+	const disclosed = warnedRunLines('Disclosed Runs', report, disclosureLines, paint);
+	if (disclosed.length > 0) sections.push(disclosed);
 
 	if (typeof report.pin !== 'undefined') {
 		sections.push(pinLines(report.pin, report.confidence, paint));
@@ -359,7 +366,7 @@ function silentOf(triggers: FinishedRun['triggers'], expected: readonly string[]
 }
 
 /**
- * Whether each case reused the stored attempts of each condition, then the units whose change ran
+ * Whether each case reused the stored attempts of each condition, then the excerpts whose change ran
  * them again. A condition that a stop cut off before its lookup stays blank.
  */
 function generationLines({ cases }: Report, paint: Paint) {
@@ -369,13 +376,13 @@ function generationLines({ cases }: Report, paint: Paint) {
 		header: ['Case', conditionLabel('baseline'), conditionLabel('plugin'), 'Changed'],
 		numeric: [false, false, false, false],
 		rows: cases.map(({ id, generations: { baseline, plugin } }) => {
-			// The baseline condition loads no plugin. No unit of it can change.
-			const changed = plugin?.reuse.type === 'changed' ? plugin.reuse.units : [];
+			// The baseline condition loads no plugin. No excerpt of it can change.
+			const changed = plugin?.reuse.type === 'changed' ? plugin.reuse.excerpts : [];
 			return [
 				{ text: id },
 				reuseCell(baseline?.reuse),
 				reuseCell(plugin?.reuse),
-				{ text: changed.join(', ') },
+				{ text: changed.map(excerpt => excerptLabel(excerpt)).join(', ') },
 			];
 		}),
 	});
@@ -402,17 +409,25 @@ function reuseCell(reuse: Reuse | undefined) {
 }
 
 /**
- * Each run that observed a plugin whole. A warning line for each plugin and reason of each session
- * follows the run. The recorded turn of a warning follows it. Each call and each line of an output
- * that caused the warning follows on lines of its own. A call can be long. The runs of a case and a
- * condition with the same warnings share an entry, such as `#1-3`.
+ * Each run with warnings of one kind: a plugin that it observed whole, or scripts whose reads it
+ * trusted. The warning lines of each session follow the run. The recorded turn of a warning follows
+ * it. Each call and each line of an output that caused the warning follows on lines of its own. A
+ * call can be long. The runs of a case and a condition with the same warnings share an entry, such as
+ * `#1-3`.
  */
-function pessimizedLines({ runs }: Report, paint: Paint) {
+function warnedRunLines(
+	title: string,
+	{ runs }: Report,
+	linesOf: (run: FinishedRun, paint: Paint) => Iterable<string>,
+	paint: Paint,
+) {
 	const groups = new Map<string, { run: FinishedRun; details: string[]; attempts: number[] }>();
 	for (const run of runs) {
-		if (run.status === 'interrupted' || run.pessimized.length === 0) continue;
+		if (run.status === 'interrupted') continue;
 
-		const details = warningLines(run.pessimized, paint);
+		const details = [...linesOf(run, paint)];
+		if (details.length === 0) continue;
+
 		groups
 			.getOrInsertComputed([run.case, run.condition, ...details].join('\n'), () => ({
 				run,
@@ -425,22 +440,31 @@ function pessimizedLines({ runs }: Report, paint: Paint) {
 		label: `${run.case} ${run.condition} ${formatAttempts(attempts)}`,
 		details,
 	}));
-	return entryLines('Pessimized Runs', entries, paint);
+	return entryLines(title, entries, paint);
 }
 
-function warningLines(pessimized: FinishedRun['pessimized'], paint: Paint) {
-	const lines: string[] = [];
+function* pessimizationLines({ pessimized }: FinishedRun, paint: Paint) {
 	for (const warning of pessimizationWarnings(pessimized)) {
-		lines.push(paint('yellow', pessimizationText(warning)));
-		const { turn, causes } = warning;
-		if (typeof turn !== 'undefined') lines.push(paint('dim', `recorded turn: ${turn}`));
-		for (const { kind, text } of causes) {
-			for (const line of `${kind}: ${text.trimEnd()}`.split('\n')) {
-				lines.push(paint('dim', line.trimEnd()));
-			}
+		yield paint('yellow', pessimizationText(warning));
+		yield* causeLines(warning, paint);
+	}
+}
+
+function* disclosureLines({ disclosed }: FinishedRun, paint: Paint) {
+	for (const warning of disclosureWarnings(disclosed)) {
+		yield paint('cyan', disclosureText(warning));
+		yield* causeLines(warning, paint);
+	}
+}
+
+/** The recorded turn of a warning, then each call and each line of an output that caused it. */
+function* causeLines({ turn, causes }: Warning, paint: Paint) {
+	if (typeof turn !== 'undefined') yield paint('dim', `recorded turn: ${turn}`);
+	for (const { kind, text } of causes) {
+		for (const line of `${kind}: ${text.trimEnd()}`.split('\n')) {
+			yield paint('dim', line.trimEnd());
 		}
 	}
-	return lines;
 }
 
 /** Consecutive attempts collapse into a range, so that `#1-3` stands for three runs with one outcome. */

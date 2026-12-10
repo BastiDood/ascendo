@@ -1,6 +1,6 @@
 # Plugins
 
-This subsystem reads the Plugin Source, lists the files of each Plugin, makes the Plugin Copy, and checks the Plugin Scope that each Harness derives. Core never interprets the plugin conventions of a Harness.
+This subsystem reads the Plugin Source, lists the files of each Plugin, makes the Plugin Copy, checks the Plugin Scope that each Harness derives, and resolves the declared reads of each Plugin. Core never interprets the plugin conventions of a Harness.
 
 ## Plugin Source
 
@@ -92,19 +92,23 @@ Each Harness derives the Plugin Scope of each Plugin from its name, the name of 
 
 A Plugin Scope declares:
 
-- The **Units**. The anchor of a Unit is the file that names it. Its members are whole files or the front matter or the body of a Markdown file. The Unit also lists the names by which the Harness invokes it, the Units that a Session observes together with it, and whether observing it runs code of the Plugin.
-- The **Surface**: every part that no Unit claims, plus the marketplace entry. Anything that the adapter places in no Unit therefore stays Surface.
+- The on-demand **Excerpts**. An Excerpt is a whole file or the front matter or the body of a Markdown file. The Harness splits only a file whose body a name invokes: a skill, a command, or an agent. Every other file is one whole Excerpt. An Excerpt enters a Session through a name, an include, a mention, or a declared read.
+- For each Excerpt that a name invokes, its kind (`skill` or `agent`), its names within the Plugin, the Excerpts that the Harness loads together with it, and whether loading it runs code of the Plugin. An agent includes the skills that it preloads.
+- The **Surface**: every Excerpt that the Plugin Scope does not list as on demand, plus the marketplace entry. Anything that the adapter does not list therefore stays Surface. The Plugin Scope can also list a Surface Excerpt for its names alone, such as the body of a skill that the Harness loads by path or describes by its body. The surface digest covers such an Excerpt. A mention of it observes nothing.
 - Whether the Plugin runs code in every Session, such as through hooks. All of such a Plugin is Surface. A process of a Plugin can read the files of every Plugin of the Session. When any Plugin of a Plugin Set runs code, every Plugin of the Plugin Set therefore counts as Surface in full.
 - The **Roots**: the installs of the Harness and the tokens of its environment.
 
 A Markdown file is inert. Any other file can be a script or data that a script reads. Its bytes therefore do not decide what enters the context.
 
+The edges between Excerpts take three forms. An include loads one Excerpt with another. An Excerpt that executes runs code that can read every Plugin. A declared read lets a script read the files that `unsafeReads` names (see [Declared Reads](#declared-reads)).
+
 A Plugin Scope that rejects a Plugin rejects it for its Harness only. Discovery also checks each Plugin Scope. A violation is a bug of the adapter:
 
-- Every anchor and every member is a listed file.
-- No part belongs to two Units.
-- No two Units share an anchor or a name.
-- Every Unit that a Unit includes is a Unit of the Plugin.
+- Every Excerpt is of a listed file.
+- No two Excerpts overlap. A whole file overlaps each of its halves.
+- No two Excerpts of one kind share a name. A skill and an agent can share one.
+- A Surface Excerpt that the Plugin Scope lists carries a kind and its names.
+- Every Excerpt that an Excerpt includes carries a kind and its names.
 - Only a Markdown file is split into front matter and body.
 
 ## Front Matter
@@ -113,11 +117,29 @@ Core turns every CRLF into LF. It then splits a Markdown file as Claude Code doe
 
 Core has the one YAML parser of every front matter. Each Harness parses the front matter of a Plugin with it. So does discovery for a Suite file. It merges `<<` as Claude Code does. It rejects YAML that does not parse, a duplicate key, and a front matter that is no mapping. Each adapter keeps the rules of its Harness on top of it, such as how the Harness finds the front matter.
 
+## Declared Reads
+
+`unsafeReads` in `+config.ts` maps the name of a Plugin to a list of entries `{ files, reads }`:
+
+- Each pattern has the syntax of `.gitignore`. It is relative to the root of the Plugin. It matches with case on every system.
+- `files` selects scripts. `reads` names the files that running them can read.
+- A file that two entries select reads the union of both.
+- The closure crosses entries. A script that reads a file that another entry selects also reads what that entry declares. Scripts that read each other share one closure.
+- A declaration cannot reach another Plugin. Its paths are relative to its own Plugin.
+
+Discovery resolves the entries once for each Plugin against its listed files. Each of these fails the Run:
+
+- a Plugin name that the Plugin Source does not provide
+- a `files` or `reads` pattern that matches no listed file
+- a `files` pattern that selects a Markdown file. A Markdown file is text and runs nothing.
+
+Ascendo cannot check a declaration. It trusts it. A script that reads more than its entry declares makes a reuse stale. Every Session that relies on a declaration records a Disclosure.
+
 ## Digests
 
-- The **unit digest** covers the members of one Unit.
+- The **excerpt digest** covers one Excerpt.
 - The **surface digest** covers the Surface of a Plugin and its marketplace entry.
-- The **scope digest** covers the shape of the Plugin Scope: how it splits the Plugin into Units, which parts run code, and its Roots.
+- The **scope digest** covers the shape of the Plugin Scope and the resolved declaration graph of the Plugin: which Excerpts are on demand, their names and includes, which Excerpts run code, the Roots, and every file that each declared script reads. The declarations of a Plugin that runs code in every Session narrow nothing. They stay out of its scope digest.
 - The **full digest** covers every listed file of a Plugin and its marketplace entry. It stands for a Plugin that a Session observed Whole.
 
-The Chain Key covers the surface digest and the scope digest of each Plugin of the Plugin Set. When any Plugin of the Plugin Set runs code in every Session, the Chain Key takes the full digest of every Plugin of the Plugin Set in place of its surface digest. The Generations check the unit digests and the full digests of what their Sessions observed.
+The Chain Key covers the surface digest and the scope digest of each Plugin of the Plugin Set. When any Plugin of the Plugin Set runs code in every Session, the Chain Key takes the full digest of every Plugin of the Plugin Set in place of its surface digest. The Generations check the excerpt digests and the full digests of what their Sessions observed.

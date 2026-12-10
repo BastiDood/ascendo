@@ -5,7 +5,7 @@ import { join, relative } from 'node:path';
 import type { JsonValue } from 'type-fest';
 import { z } from 'zod';
 
-import type { UnitId } from '#adapter/harness.ts';
+import type { ExcerptId } from '#adapter/harness.ts';
 import { logsDirectory, storeDirectory } from '#artifacts.ts';
 import type { Message, SkillRun, WorkspaceChange } from '#contract/grade.ts';
 
@@ -14,6 +14,7 @@ import { ifExists, move, readJson, removeTree, writeJson } from './files.ts';
 import {
 	numbersAmong,
 	ObservedDigests,
+	StoredDisclosure,
 	StoredPessimization,
 	type Generation,
 	type Reuse,
@@ -55,13 +56,23 @@ const StoredSession = z.strictObject({
 	/** The harness versions that ran the session and recorded the turns that it continues. */
 	versions: z.tuple([z.string()], z.string()).readonly(),
 	session: SessionDescription,
-	/** The units that fired, which the report names after the triggers of the case. */
-	triggers: z.array(z.templateLiteral([z.string(), ':', z.string()]) satisfies z.ZodType<UnitId>),
+	/** The excerpts that fired, which the report names after the triggers of the case. */
+	triggers: z.array(
+		z.templateLiteral([
+			z.string(),
+			':',
+			z.enum(['file', 'front', 'body']),
+			':',
+			z.string(),
+		]) satisfies z.ZodType<ExcerptId>,
+	),
 	changes: z.array(Change),
 	/** What the session observed of its plugins, which the lookup of its generation checks. */
 	observed: ObservedDigests,
 	/** Each plugin that the session observed whole. Each entry gives the reason. A call or a line of an output that caused it is its cause. */
 	pessimized: z.array(StoredPessimization).readonly(),
+	/** Each mention of scripts that `unsafeReads` declares in the session. */
+	disclosed: z.array(StoredDisclosure).readonly(),
 });
 export type StoredSession = z.infer<typeof StoredSession>;
 
@@ -281,7 +292,7 @@ export class Store {
 
 	/**
 	 * The stored generations of a chain of sessions in no order. They hold what each attempt
-	 * observed. An errored attempt counts too: it ran and may have read a unit before it failed.
+	 * observed. An errored attempt counts too: it ran and may have read an excerpt before it failed.
 	 */
 	async sessionGenerations(chain: string) {
 		const directory = this.sessionChain(chain);

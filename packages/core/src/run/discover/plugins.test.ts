@@ -54,7 +54,7 @@ describe(checkFakes, () => {
 
 describe(scopesOf, () => {
 	const FILES = { name: 'probe', directory: 'probe', files: new Map<string, Uint8Array>() };
-	const SURFACE = { units: [], executes: false, roots: [] };
+	const SURFACE = { excerpts: [], executes: false, roots: [] };
 
 	test('names the harness that rejects a plugin and gives its reason as the cause', () => {
 		expect.assertions(2);

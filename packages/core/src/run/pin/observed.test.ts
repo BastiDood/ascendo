@@ -9,14 +9,14 @@ const SOURCE = {
 			surface: 'ps1',
 			scope: 'pm1',
 			executes: false,
-			units: { 'p:skills/a/SKILL.md': 'a1', 'p:skills/b/SKILL.md': 'b1' },
+			excerpts: { 'p:body:skills/a/SKILL.md': 'a1', 'p:body:skills/b/SKILL.md': 'b1' },
 		},
 		q: {
 			full: 'q1',
 			surface: 'qs1',
 			scope: 'qm1',
 			executes: true,
-			units: { 'q:skills/c/SKILL.md': 'c1' },
+			excerpts: { 'q:body:skills/c/SKILL.md': 'c1' },
 		},
 	},
 };
@@ -34,10 +34,10 @@ describe(observationsOf, () => {
 				},
 			},
 			[
-				run('both', { 'p:skills/a/SKILL.md': 'a1' }),
-				run('both', { 'p:skills/b/SKILL.md': 'b0', 'q:*': 'q1' }),
-				run('alone', { 'p:skills/a/SKILL.md': 'a1' }),
-				{ case: 'alone', condition: 'baseline', observed: { whole: [], units: {} } },
+				run('both', { 'p:body:skills/a/SKILL.md': 'a1' }),
+				run('both', { 'p:body:skills/b/SKILL.md': 'b0', 'q:*': 'q1' }),
+				run('alone', { 'p:body:skills/a/SKILL.md': 'a1' }),
+				{ case: 'alone', condition: 'baseline', observed: { whole: [], excerpts: {} } },
 			],
 		);
 
@@ -49,21 +49,28 @@ describe(observationsOf, () => {
 					p: {
 						surface: 'p1',
 						scope: 'pm1',
-						units: { 'p:skills/a/SKILL.md': 'a1', 'p:skills/b/SKILL.md': 'b0' },
+						excerpts: {
+							'p:body:skills/a/SKILL.md': 'a1',
+							'p:body:skills/b/SKILL.md': 'b0',
+						},
 					},
-					q: { surface: 'q1', scope: 'qm1', units: { 'q:*': 'q1' } },
+					q: { surface: 'q1', scope: 'qm1', excerpts: { 'q:*': 'q1' } },
 				},
 			},
 			alone: {
 				baseline: {},
 				plugin: {
-					p: { surface: 'ps1', scope: 'pm1', units: { 'p:skills/a/SKILL.md': 'a1' } },
+					p: {
+						surface: 'ps1',
+						scope: 'pm1',
+						excerpts: { 'p:body:skills/a/SKILL.md': 'a1' },
+					},
 				},
 			},
 		});
 	});
 });
 
-function run(id: string, units: Record<string, string>) {
-	return { case: id, condition: 'plugin', observed: { whole: [], units } } as const;
+function run(id: string, excerpts: Record<string, string>) {
+	return { case: id, condition: 'plugin', observed: { whole: [], excerpts } } as const;
 }

@@ -1,13 +1,27 @@
-import type { PluginScope, SessionReads, Unit, UnitId } from '#adapter/harness.ts';
+import type { ExcerptId, Activation, PluginScope, SessionReads } from '#adapter/harness.ts';
 import { linesOf } from '#lines.ts';
-import { isInert } from '#run/plugin/index.ts';
+import { isInert, type DeclaredReads } from '#run/plugin/index.ts';
 
 import { markersOf, mentionsIn, type Markers, type Mention, type RootedPlugin } from './mention.ts';
 import { decodeEscapes, normalizeText } from './normalize.ts';
 
-/** A plugin that a session loaded. Its scope is that of the harness of the session. */
+/** What observation looks up for one plugin under the scope of one harness. Discovery builds it once. */
+export interface ExcerptIndex {
+	/** The excerpts that the scope lists by the path of their file. A surface file has none. */
+	readonly excerpts: ReadonlyMap<string, readonly ExcerptId[]>;
+	/** The excerpts that the harness loads without a path with how it loads them. */
+	readonly activations: ReadonlyMap<ExcerptId, Activation>;
+	/**
+	 * Each script that `unsafeReads` declares with the excerpts of every file that running it can read.
+	 * The scripts that share a closure share its list.
+	 */
+	readonly reads: ReadonlyMap<string, readonly ExcerptId[]>;
+}
+
+/** A plugin that a session loaded. Its scope and its index are those of the harness of the session. */
 export interface SessionPlugin extends RootedPlugin {
-	readonly scope: PluginScope;
+	readonly scope: Pick<PluginScope, 'roots' | 'executes'>;
+	readonly index: ExcerptIndex;
 }
 
 /** The text that made a plugin whole as the harness gave it: a call or a line of an output. */
@@ -29,60 +43,86 @@ export interface CausedPessimization {
 	readonly cause: Cause;
 }
 
-/** A loss of fine-grained reuse: the session observed the whole plugin. */
+/** A loss of reuse by excerpt: the session observed the whole plugin. */
 export type Pessimization = UncausedPessimization | CausedPessimization;
 
 /** Why a session observed a plugin whole. */
 export type PessimizationReason = Pessimization['reason'];
 
+/** A mention of scripts that `unsafeReads` declares. The session observed what they read by the word of the author. */
+export interface Disclosure {
+	readonly plugin: string;
+	/** The declared scripts that the cause names, in the order of the mention. */
+	readonly files: readonly string[];
+	readonly cause: Cause;
+}
+
 /** What a session observed of its plugins. */
 export interface Observed {
 	/** The plugins that the session observed whole. */
 	readonly whole: ReadonlySet<string>;
-	readonly units: ReadonlySet<UnitId>;
+	readonly excerpts: ReadonlySet<ExcerptId>;
 	readonly pessimized: readonly Pessimization[];
+	readonly disclosed: readonly Disclosure[];
 }
 
-/** A unit of a loaded plugin. */
-interface LoadedUnit {
-	readonly id: UnitId;
-	readonly plugin: string;
-	readonly unit: Unit;
+/** The lookups of observation for one plugin under one scope. */
+export function excerptIndexOf(plugin: string, { excerpts }: PluginScope, reads: DeclaredReads) {
+	const byPath = new Map<string, ExcerptId[]>();
+	const activations = new Map<ExcerptId, Activation>();
+	for (const { path, part, activation } of excerpts) {
+		const id = `${plugin}:${part}:${path}` as const;
+		// The chain key covers a surface excerpt. A mention of it observes nothing.
+		if (activation?.surface !== true) byPath.getOrInsertComputed(path, () => []).push(id);
+		if (typeof activation !== 'undefined') activations.set(id, activation);
+	}
+
+	const closures = new Map<ReadonlySet<string>, readonly ExcerptId[]>();
+	return {
+		excerpts: byPath,
+		activations,
+		reads: new Map(
+			reads.entries().map(([file, reached]) => [
+				file,
+				closures.getOrInsertComputed(reached, () =>
+					reached
+						.values()
+						.flatMap(path => {
+							// A surface file of the closure has no excerpt to observe.
+							const ids = byPath.get(path);
+							return typeof ids === 'undefined' ? [] : ids;
+						})
+						.toArray(),
+				),
+			]),
+		),
+	} satisfies ExcerptIndex;
 }
-
-/** The units of each file by plugin: the unit that the file anchors and each unit that it is a member of. */
-type Owners = ReadonlyMap<string, ReadonlyMap<string, readonly UnitId[]>>;
-
-/** The texts of the causes of a reason by their kind. A reason that no call and no output causes holds none. */
-type CauseTexts = Map<Cause['kind'], Set<string>>;
 
 /**
- * The units and the whole plugins that a session observed: the units that its harness loaded and
- * the files that its calls and its outputs spell after a root of a plugin. Whatever the session
- * reached in a way that names no unit makes a plugin whole.
+ * The excerpts and the whole plugins that a session observed: the excerpts that its harness loaded
+ * and the files that its calls and its outputs spell after a root of a plugin. Whatever the session
+ * reached in a way that names no excerpt makes a plugin whole. A declared script observes what it
+ * reads with a disclosure.
  */
 export function observeSession(
 	plugins: readonly SessionPlugin[],
-	{ units, whole, calls, outputs, opaque }: SessionReads,
+	{ excerpts, whole, calls, outputs, opaque }: SessionReads,
 ) {
-	const tally = new Tally(plugins.map(({ name }) => name));
+	const tally = new Tally(plugins);
 	if (opaque) {
 		tally.pessimizeAll(plugin => ({ plugin, reason: 'opaque' }));
 		return tally.observed();
 	}
 
-	const loaded = loadedUnits(plugins);
+	const indexes = new Map(plugins.map(({ name, index }) => [name, index]));
 	for (const plugin of whole) tally.pessimize({ plugin, reason: 'unmapped' });
-	for (const { id, unit } of closeIncludes(loaded, units)) {
-		tally.units.add(id);
-		if (unit.executes) tally.pessimizeAll(plugin => ({ plugin, reason: 'executes' }));
-	}
+	tally.load(excerpts, indexes);
 
 	const { calls: callMarkers, outputs: outputMarkers } = markersOf(plugins);
-	const owners = ownersOf(loaded.values());
 	for (const { cause, markers } of textsOf(calls, outputs, callMarkers, outputMarkers)) {
 		for (const mention of mentionsOf(cause.text, markers)) {
-			tally.attribute(mention, cause, owners);
+			tally.attribute(mention, cause, indexes);
 		}
 	}
 	return tally.observed();
@@ -143,44 +183,117 @@ function markedLines(normalized: string, markers: Iterable<string>) {
 
 /** What a session observed so far. */
 class Tally {
-	readonly units = new Set<UnitId>();
+	readonly #excerpts = new Set<ExcerptId>();
 	readonly #names: readonly string[];
 	readonly #whole = new Set<string>();
 	readonly #pessimized: Pessimization[] = [];
+	readonly #disclosed: Disclosure[] = [];
 	/** The causes of each reason of each plugin that pessimized it. */
 	readonly #seen = new Map<string, Map<PessimizationReason, CauseTexts>>();
+	/** The scripts of each cause of each plugin that disclosed them, joined by NUL. */
+	readonly #disclosures = new Map<string, Map<Cause['kind'], Map<string, Set<string>>>>();
+	/** The closures that the session observed. Scripts that share a closure share its list. */
+	readonly #closures = new Set<readonly ExcerptId[]>();
+	/**
+	 * Whether a plugin of the session runs code in every session. The chain key then holds the full
+	 * digest of every plugin of the session. A declaration narrows nothing.
+	 */
+	readonly #executes: boolean;
 
-	constructor(names: readonly string[]) {
-		this.#names = names;
+	constructor(plugins: readonly SessionPlugin[]) {
+		this.#names = plugins.map(({ name }) => name);
+		this.#executes = plugins.some(({ scope }) => scope.executes);
 	}
 
+	/**
+	 * The full digest of a whole plugin covers each of its excerpts. Its reuse trusts no declaration.
+	 * Its excerpts and its disclosures are left out.
+	 */
 	observed() {
 		return {
 			whole: this.#whole,
-			units: this.units,
+			excerpts: new Set(
+				this.#excerpts
+					.values()
+					.filter(id => !this.#whole.has(id.slice(0, id.indexOf(':')))),
+			),
 			pessimized: this.#pessimized,
+			disclosed: this.#disclosed.filter(({ plugin }) => !this.#whole.has(plugin)),
 		} satisfies Observed;
 	}
 
 	/**
-	 * An inert file observes its units. A surface file observes nothing. A file that is not inert can be a
-	 * script, which can read any plugin. A mention that names no file names a directory, a glob, or
-	 * a variable, whose reads observation cannot tell.
+	 * An inert file observes its excerpts. A surface file observes nothing. A script that
+	 * `unsafeReads` declares observes what it reads with a disclosure. Any other script can read any
+	 * plugin. A mention that names no file names a directory, a glob, or a variable, whose reads
+	 * observation cannot tell.
 	 */
-	attribute(mention: Mention, cause: Cause, owners: Owners) {
+	attribute(mention: Mention, cause: Cause, indexes: ReadonlyMap<string, ExcerptIndex>) {
 		switch (mention.type) {
 			case 'unexplained':
 				this.pessimizeAll(plugin => ({ plugin, reason: 'unexplained', cause }));
 				return;
 			case 'named': {
 				const { plugin, files } = mention;
-				if (files.length === 0) this.pessimize({ plugin, reason: 'unexplained', cause });
-				if (!files.every(file => isInert(file))) {
-					this.pessimizeAll(name => ({ plugin: name, reason: 'file', cause }));
+				if (files.length === 0) {
+					this.pessimize({ plugin, reason: 'unexplained', cause });
+					return;
 				}
+
+				const index = indexes.get(plugin);
+				if (typeof index === 'undefined') {
+					throw new TypeError(
+						`The session mentioned the plugin ${plugin}, which it did not load.`,
+					);
+				}
+
+				const declared: string[] = [];
+				let undeclared = false;
 				for (const file of files) {
-					for (const id of owners.get(plugin)?.get(file) ?? []) this.units.add(id);
+					if (isInert(file)) {
+						for (const id of index.excerpts.get(file) ?? []) this.#excerpts.add(id);
+						continue;
+					}
+					const reached = index.reads.get(file);
+					if (this.#executes || typeof reached === 'undefined') {
+						undeclared = true;
+						continue;
+					}
+					declared.push(file);
+					if (this.#closures.has(reached)) continue;
+					this.#closures.add(reached);
+					for (const id of reached) this.#excerpts.add(id);
 				}
+
+				if (undeclared) {
+					this.pessimizeAll(name => ({ plugin: name, reason: 'file', cause }));
+				} else if (declared.length > 0) {
+					this.#disclose({ plugin, files: declared, cause });
+				}
+			}
+		}
+	}
+
+	/**
+	 * Observes each excerpt that the harness loaded and every excerpt that one of them includes. An
+	 * agent preloads skills this way. An excerpt that runs code makes every loaded plugin whole. A
+	 * process can read the files of every plugin.
+	 */
+	load(ids: readonly ExcerptId[], indexes: ReadonlyMap<string, ExcerptIndex>) {
+		const pending = [...ids];
+		for (let id = pending.pop(); typeof id !== 'undefined'; id = pending.pop()) {
+			if (this.#excerpts.has(id)) continue;
+
+			const plugin = id.slice(0, id.indexOf(':'));
+			const activation = indexes.get(plugin)?.activations.get(id);
+			if (typeof activation === 'undefined') {
+				throw new TypeError(`The session loaded ${id}, which no loaded plugin invokes.`);
+			}
+
+			this.#excerpts.add(id);
+			pending.push(...activation.includes.map(key => `${plugin}:${key}` as const));
+			if (activation.executes) {
+				this.pessimizeAll(name => ({ plugin: name, reason: 'executes' }));
 			}
 		}
 	}
@@ -197,6 +310,22 @@ class Tally {
 		}
 		this.#whole.add(plugin);
 		if (this.#isNew(pessimization)) this.#pessimized.push(pessimization);
+	}
+
+	#disclose(disclosure: Disclosure) {
+		const {
+			plugin,
+			files,
+			cause: { kind, text },
+		} = disclosure;
+		const scripts = this.#disclosures
+			.getOrInsertComputed(plugin, () => new Map<Cause['kind'], Map<string, Set<string>>>())
+			.getOrInsertComputed(kind, () => new Map<string, Set<string>>())
+			.getOrInsertComputed(text, () => new Set<string>());
+		const key = files.join('\0');
+		if (scripts.has(key)) return;
+		scripts.add(key);
+		this.#disclosed.push(disclosure);
 	}
 
 	/** Whether no pessimization with the same plugin, reason, and cause came before. */
@@ -220,47 +349,8 @@ class Tally {
 	}
 }
 
-function loadedUnits(plugins: readonly SessionPlugin[]) {
-	const loaded = new Map<UnitId, LoadedUnit>();
-	for (const { name: plugin, scope } of plugins) {
-		for (const unit of scope.units) {
-			const id = `${plugin}:${unit.anchor}` as const;
-			loaded.set(id, { id, plugin, unit });
-		}
-	}
-	return loaded;
-}
-
-/** The units that the harness loaded and every unit that one of them includes. An agent preloads skills this way. */
-function closeIncludes(loaded: ReadonlyMap<UnitId, LoadedUnit>, ids: readonly UnitId[]) {
-	const closed = new Map<UnitId, LoadedUnit>();
-	const pending = [...ids];
-	for (let id = pending.pop(); typeof id !== 'undefined'; id = pending.pop()) {
-		if (closed.has(id)) continue;
-		const loadedUnit = loaded.get(id);
-		if (typeof loadedUnit === 'undefined') {
-			throw new TypeError(`The session observed ${id}, which is no unit of a loaded plugin.`);
-		}
-		closed.set(id, loadedUnit);
-		const { plugin, unit } = loadedUnit;
-		pending.push(...unit.includes.map(anchor => `${plugin}:${anchor}` as const));
-	}
-	return closed.values();
-}
-
-function ownersOf(units: Iterable<LoadedUnit>) {
-	const owners = new Map<string, Map<string, UnitId[]>>();
-	for (const { id, plugin, unit } of units) {
-		const files = owners.getOrInsertComputed(plugin, () => new Map<string, UnitId[]>());
-		for (const path of new Set([
-			unit.anchor,
-			...unit.members.map(({ path: member }) => member),
-		])) {
-			files.getOrInsertComputed(path, () => []).push(id);
-		}
-	}
-	return owners satisfies Owners;
-}
+/** The texts of the causes of a reason by their kind. A reason that no call and no output causes holds none. */
+type CauseTexts = Map<Cause['kind'], Set<string>>;
 
 /** The mentions in the text and in a second copy with every `%XX` escape decoded as in a `file:` URL. */
 function* mentionsOf(text: string, markers: Markers) {

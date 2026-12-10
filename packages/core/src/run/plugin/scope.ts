@@ -2,63 +2,72 @@ import { isUtf8 } from 'node:buffer';
 
 import type { JsonObject } from 'type-fest';
 
-import type { Part, PluginFiles, PluginScope, Root, Unit, UnitId } from '#adapter/harness.ts';
+import type {
+	ExcerptId,
+	ExcerptKey,
+	ExcerptPart,
+	PluginFiles,
+	PluginScope,
+	Root,
+} from '#adapter/harness.ts';
+import type { TriggerKind } from '#contract/grade.ts';
 import { compareCodeUnits } from '#order.ts';
 import { digestEntries, digestValue, hashFile } from '#run/digest/index.ts';
 
 import { splitFrontMatter } from './front.ts';
+import type { DeclaredReads } from './reads.ts';
 
 /** A plugin with its plugin scope for one harness. */
 export interface ScopedPlugin extends PluginFiles {
 	readonly scope: PluginScope;
 }
 
-type PartKind = Part['part'];
-
 const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 const encoder = new TextEncoder();
 
 /** The plugin scope that a harness gives a plugin breaks the rules of the contract. Such a scope is a bug of the adapter. */
-export function checkScope(harness: string, { name, files }: PluginFiles, { units }: PluginScope) {
-	const anchors = new Set<string>();
-
-	const names = new Set<string>();
-	const owners = new Map<string, Map<PartKind, string>>();
-	for (const { anchor, names: own, members } of units) {
-		if (!files.has(anchor)) throw fail(`has a unit at ${anchor}, which is no listed file.`);
-		if (anchors.has(anchor)) throw fail(`has two units at ${anchor}.`);
-		anchors.add(anchor);
-
-		for (const unitName of own) {
-			if (names.has(unitName)) throw fail(`gives two units the name ${unitName}.`);
-			names.add(unitName);
+export function checkScope(
+	harness: string,
+	{ name, files }: PluginFiles,
+	{ excerpts }: PluginScope,
+) {
+	const claimed = new Map<string, Set<ExcerptPart>>();
+	// The `Skill` tool and the `Agent` tool look up their names apart. A skill and an agent can share one.
+	const named = new Set<`${TriggerKind}:${string}`>();
+	const invoked = new Set<ExcerptKey>();
+	for (const { path, part, activation } of excerpts) {
+		if (!files.has(path)) throw fail(`has an excerpt of ${path}, which is no listed file.`);
+		if (part !== 'file' && !isInert(path)) {
+			throw fail(`splits ${path}, which is no Markdown file.`);
 		}
 
-		for (const { path, part } of members) {
-			if (!files.has(path)) {
-				throw fail(`has the member ${path} in ${anchor}, which is no listed file.`);
-			}
-			if (part !== 'file' && !isInert(path)) {
-				throw fail(`splits ${path} in ${anchor}, which is no Markdown file.`);
-			}
+		const parts = claimed.getOrInsertComputed(path, () => new Set<ExcerptPart>());
+		const other = parts.values().find(kind => overlaps(kind, part));
+		if (typeof other !== 'undefined') {
+			throw fail(`gives the ${part} of ${path} an excerpt beside its ${other}.`);
+		}
 
-			const claimed = owners.getOrInsertComputed(path, () => new Map<PartKind, string>());
-			const other = claimed
-				.entries()
-				.find(([kind, owner]) => owner !== anchor && overlaps(kind, part));
-			if (typeof other !== 'undefined') {
-				const [kind, owner] = other;
-				throw fail(
-					`gives the ${part} of ${path} to ${anchor}. It gives its ${kind} to ${owner}.`,
-				);
-			}
-			claimed.set(part, anchor);
+		parts.add(part);
+
+		if (typeof activation === 'undefined') continue;
+
+		const { kind, names } = activation;
+		if (names.length === 0) throw fail(`gives the ${part} of ${path} no name.`);
+
+		invoked.add(`${part}:${path}`);
+		for (const own of names) {
+			const key = `${kind}:${own}` as const;
+			if (named.has(key)) throw fail(`gives two ${kind} excerpts the name ${own}.`);
+			named.add(key);
 		}
 	}
-	for (const { anchor, includes } of units) {
-		const unknown = includes.find(include => !anchors.has(include));
+
+	for (const { path, part, activation } of excerpts) {
+		const unknown = activation?.includes.find(key => !invoked.has(key));
 		if (typeof unknown !== 'undefined') {
-			throw fail(`has ${anchor} include ${unknown}, which is no unit.`);
+			throw fail(
+				`has the ${part} of ${path} include ${unknown}, which the harness never loads.`,
+			);
 		}
 	}
 
@@ -78,7 +87,7 @@ export function isInert(path: string) {
 }
 
 /** A whole file overlaps each of its halves. */
-function overlaps(a: PartKind, b: PartKind) {
+function overlaps(a: ExcerptPart, b: ExcerptPart) {
 	return a === b || a === 'file' || b === 'file';
 }
 
@@ -89,24 +98,27 @@ export interface PluginDigests {
 	/** The surface of the plugin alone before execution spreads over its set. */
 	readonly surface: string;
 	readonly scope: string;
-	/** The digest of each unit by its ID, `<plugin>:<anchor>`. */
-	readonly units: ReadonlyMap<UnitId, string>;
+	/** The digest of each excerpt that the scope lists by its ID. */
+	readonly excerpts: ReadonlyMap<ExcerptId, string>;
 }
 
 /**
- * Every digest of a plugin under its scope. `full` is the `fullDigest` of its files, which no scope
- * changes. A copy thus hashes them once for every harness.
+ * Every digest of a plugin under its scope and its declared reads. `full` is the `fullDigest` of its
+ * files, which no scope changes. A copy thus hashes them once for every harness.
  */
-export function pluginDigests(plugin: ScopedPlugin, full: string) {
-	const { name, scope } = plugin;
+export function pluginDigests(plugin: ScopedPlugin, full: string, reads: DeclaredReads) {
+	const { name, files, scope } = plugin;
 	return {
 		full,
 		surface: surfaceDigest(plugin),
-		scope: scopeDigest(scope),
-		units: new Map(
-			scope.units
+		scope: scopeDigest(scope, reads),
+		excerpts: new Map(
+			scope.excerpts
 				.values()
-				.map(unit => [`${name}:${unit.anchor}` as const, unitDigest(plugin, unit)]),
+				.map(({ path, part }) => [
+					`${name}:${part}:${path}` as const,
+					hashPart(files.get(path) ?? new Uint8Array(), part),
+				]),
 		),
 	} satisfies PluginDigests;
 }
@@ -130,23 +142,36 @@ export function surfaceDigests(set: readonly DigestedPlugin[]) {
 	}));
 }
 
-/** The digest of the surface: every part that no unit claims and the entry. */
-export function surfaceDigest(plugin: ScopedPlugin) {
-	const { scope, files, entry } = plugin;
-	const claimed = new Map<string, Set<PartKind>>();
-	for (const { path, part } of scope.units.flatMap(({ members }) => members)) {
-		claimed.getOrInsertComputed(path, () => new Set<PartKind>()).add(part);
+/** The digest of the surface: every excerpt that the scope does not list as on demand and the entry. */
+export function surfaceDigest({ scope, files, entry }: ScopedPlugin) {
+	const claimed = new Map<string, Set<ExcerptPart>>();
+	for (const { path, part, activation } of scope.excerpts) {
+		if (activation?.surface === true) continue;
+		claimed.getOrInsertComputed(path, () => new Set<ExcerptPart>()).add(part);
 	}
 
-	const parts = Array.from(files.keys(), path => {
-		const kinds = surfaceKinds(claimed.get(path) ?? new Set<PartKind>());
-		return [path, kinds] as const;
-	}).filter(([, kinds]) => kinds.length > 0);
-	return digestParts(plugin, parts, entry);
+	const parts = Object.fromEntries(
+		files
+			.entries()
+			.map(
+				([path, content]) =>
+					[
+						path,
+						surfaceKinds(claimed.get(path) ?? new Set<ExcerptPart>()),
+						content,
+					] as const,
+			)
+			.filter(([, kinds]) => kinds.length > 0)
+			.map(([path, kinds, content]) => [
+				path,
+				Object.fromEntries(kinds.map(kind => [kind, hashPart(content, kind)])),
+			]),
+	);
+	return digestValue(typeof entry === 'undefined' ? { parts } : { parts, entry });
 }
 
-/** What the units leave of a file: all of it, the half of a Markdown file that they do not claim, or nothing. */
-function surfaceKinds(claimed: ReadonlySet<PartKind>) {
+/** What the listed excerpts leave of a file: all of it, the half of a Markdown file that they do not list, or nothing. */
+function surfaceKinds(claimed: ReadonlySet<ExcerptPart>) {
 	if (claimed.size === 0) return ['file'] as const;
 	return claimed.has('file')
 		? []
@@ -167,32 +192,46 @@ function withEntry(files: string, entry: JsonObject | undefined) {
 	return typeof entry === 'undefined' ? files : digestValue({ files, entry });
 }
 
-/** The digest of the members of a unit. */
-export function unitDigest(plugin: PluginFiles, { members }: Unit) {
-	const kinds = Map.groupBy(members, ({ path }) => path);
-	const parts = Array.from(kinds, ([path, own]) => [path, own.map(({ part }) => part)] as const);
-	return digestParts(plugin, parts);
-}
-
 /**
- * The digest of the shape of a scope. An adapter that classifies the same files differently changes
- * it so that no observation of the old shape is reused. Sets are sorted so that their order does
- * not matter.
+ * The digest of the shape of a scope and of the declared reads of its plugin. An adapter that
+ * classifies the same files differently changes it. So does a declaration that reaches other files.
+ * No observation of the old shape is then reused. Sets are sorted so that their order does not
+ * matter. The full digest of a plugin that runs code in every session is in the chain key. Its
+ * declarations narrow nothing and stay out.
  */
-export function scopeDigest({ units, executes, roots }: PluginScope) {
+export function scopeDigest({ excerpts, executes, roots }: PluginScope, reads: DeclaredReads) {
+	const closures = new Map<ReadonlySet<string>, string>();
 	return digestValue({
-		units: units
-			.map(({ anchor, kind, names, members, includes, executes: runs }) => ({
-				anchor,
-				kind,
-				names: names.toSorted(compareCodeUnits),
-				members: members.map(({ path, part }) => `${part}:${path}`).sort(compareCodeUnits),
-				includes: includes.toSorted(compareCodeUnits),
-				executes: runs,
+		excerpts: excerpts
+			.map(({ path, part, activation }) => ({
+				key: `${part}:${path}`,
+				activation:
+					typeof activation === 'undefined'
+						? null
+						: {
+								kind: activation.kind,
+								names: activation.names.toSorted(compareCodeUnits),
+								includes: activation.includes.toSorted(compareCodeUnits),
+								executes: activation.executes,
+								surface: activation.surface,
+							},
 			}))
-			.sort(({ anchor: a }, { anchor: b }) => compareCodeUnits(a, b)),
+			.sort(({ key: a }, { key: b }) => compareCodeUnits(a, b)),
 		executes,
 		roots: roots.map(({ marker, path }) => ({ marker, path })).sort(compareRoots),
+		// The files that the same entries select share one closure. Each closure is digested once.
+		reads: executes
+			? []
+			: reads
+					.entries()
+					.map(([file, reached]) => ({
+						file,
+						reached: closures.getOrInsertComputed(reached, () =>
+							digestValue([...reached].sort(compareCodeUnits)),
+						),
+					}))
+					.toArray()
+					.sort(({ file: a }, { file: b }) => compareCodeUnits(a, b)),
 	});
 }
 
@@ -201,23 +240,8 @@ function compareRoots({ marker: a, path: c }: Root, { marker: b, path: d }: Root
 	return byMarker === 0 ? compareCodeUnits(c, d) : byMarker;
 }
 
-/** The hash of each part by path and kind. A missing path counts as empty as in `digestPaths`. */
-function digestParts(
-	{ files }: PluginFiles,
-	parts: readonly (readonly [string, readonly PartKind[]])[],
-	entry?: JsonObject,
-) {
-	const hashes = Object.fromEntries(
-		parts.map(([path, kinds]) => {
-			const content = files.get(path) ?? new Uint8Array();
-			return [path, Object.fromEntries(kinds.map(kind => [kind, hashPart(content, kind)]))];
-		}),
-	);
-	return digestValue(typeof entry === 'undefined' ? { parts: hashes } : { parts: hashes, entry });
-}
-
 /** A Markdown file that is no UTF-8 has no halves. Either half thus hashes as the whole file. */
-function hashPart(content: Uint8Array, kind: PartKind) {
+function hashPart(content: Uint8Array, kind: ExcerptPart) {
 	if (kind === 'file' || !isUtf8(content)) return hashFile(content);
 	const halves = splitFrontMatter(decoder.decode(content));
 	return hashFile(encoder.encode(halves[kind]));

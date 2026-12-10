@@ -117,9 +117,12 @@ interface PluginRowProps {
 /** A digest shows as many characters as a report ID. A hover shows all of it. */
 const DIGEST_LENGTH = 8;
 
-/** The digests of a plugin in one row. The number of its units stands in place of their digests. */
-function PluginRow({ name, digests: { full, surface, scope, executes, units } }: PluginRowProps) {
-	const { length: count } = Object.keys(units);
+/** The digests of a plugin in one row. The number of its excerpts stands in place of their digests. */
+function PluginRow({
+	name,
+	digests: { full, surface, scope, executes, excerpts },
+}: PluginRowProps) {
+	const { length: count } = Object.keys(excerpts);
 	return (
 		<tr>
 			<td class={LABEL}>
@@ -133,7 +136,7 @@ function PluginRow({ name, digests: { full, surface, scope, executes, units } }:
 					<Pill kind={<span class="font-mono">executes</span>} tone="neutral">
 						<span class="font-mono">{String(executes)}</span>
 					</Pill>
-					<Pill kind={<span class="font-mono">units</span>} tone="neutral">
+					<Pill kind={<span class="font-mono">excerpts</span>} tone="neutral">
 						<span class="font-mono">{count}</span>
 					</Pill>
 				</span>

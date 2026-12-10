@@ -5,14 +5,14 @@ import type {
 	UserPromptExpansionHookInput,
 } from '@anthropic-ai/claude-agent-sdk';
 import type { ToolResultBlockParam } from '@anthropic-ai/sdk/resources';
-import type { AgentPlugin, Invoked, SessionReads, UnitId } from '@ascendo/core/adapter';
+import type { AgentPlugin, ExcerptId, Invoked, SessionReads } from '@ascendo/core/adapter';
 
 import { resolverOf, type Listed } from './names.ts';
 
 type Expansion = Pick<UserPromptExpansionHookInput, 'command_name'>;
 
 /** A skill or an agent that the session named and whether Claude Code accepted the call. */
-interface Invocation extends Pick<Invoked, 'kind' | 'name'> {
+interface NameCall extends Pick<Invoked, 'kind' | 'name'> {
 	readonly accepted: boolean;
 }
 
@@ -34,6 +34,8 @@ interface OtherMessage {
 }
 
 interface ObservedSession {
+	/** The prompt that the session sends. Claude Code attaches each file that an `@` names in it without a tool call. */
+	readonly prompt: string;
 	/** The messages of every thread, subagents included. */
 	readonly messages: readonly ThreadMessage[];
 	readonly expansions: readonly Expansion[];
@@ -44,10 +46,10 @@ interface ObservedSession {
  * Each skill and agent that the session ran and what it read of the loaded plugins. A `Skill` or an
  * `Agent` tool use and a slash command name a skill, an agent, or a command, which `resolverOf`
  * resolves. An unknown name observes every loaded plugin whole. A call is the tool name and its
- * input as JSON.
+ * input as JSON. The prompt is a call too.
  *
  * Claude Code answers a call that it rejects or that throws with an error result. Such a call is no
- * run when its name leads to no unit. Its name still observes every loaded plugin whole. A call can
+ * run when its name leads to no excerpt. Its name still observes every loaded plugin whole. A call can
  * throw after its subagent has run.
  *
  * An output is the text of every tool result, verbatim. A list of the tools that print paths would
@@ -57,12 +59,13 @@ interface ObservedSession {
  * A session that uses a tool whose work can reach the model outside the message stream is opaque.
  */
 export function observedOf(
-	{ messages, expansions, init }: ObservedSession,
+	{ prompt, messages, expansions, init }: ObservedSession,
 	plugins: readonly Pick<AgentPlugin, 'name' | 'scope'>[],
 ) {
-	const calls = toolUsesOf(messages)
-		.map(({ name, input }) => `${name} ${JSON.stringify(input)}`)
-		.toArray();
+	const calls = [
+		prompt,
+		...toolUsesOf(messages).map(({ name, input }) => `${name} ${JSON.stringify(input)}`),
+	];
 	const opaque = toolUsesOf(messages).some(({ name }) => isUnseen(name));
 	const outputs = toolResultsOf(messages)
 		.flatMap(({ content }) => textsOf(content))
@@ -75,15 +78,15 @@ export function observedOf(
 	);
 	const resolve = resolverOf(plugins, init);
 	const invoked: Invoked[] = [];
-	const units = new Set<UnitId>();
+	const excerpts = new Set<ExcerptId>();
 	let unknown = false;
-	for (const { kind, name, accepted } of invocationsOf(messages, expansions, rejected)) {
+	for (const { kind, name, accepted } of nameCallsOf(messages, expansions, rejected)) {
 		const resolution = resolve(kind, name);
 		switch (resolution.type) {
-			case 'unit': {
-				const { plugin, name: own, unit } = resolution;
-				units.add(unit);
-				invoked.push({ kind, plugin, name: own, unit });
+			case 'excerpt': {
+				const { plugin, name: own, excerpt } = resolution;
+				excerpts.add(excerpt);
+				invoked.push({ kind, plugin, name: own, excerpt });
 				break;
 			}
 			case 'harness':
@@ -97,7 +100,7 @@ export function observedOf(
 	}
 
 	const observed = {
-		units: [...units],
+		excerpts: [...excerpts],
 		whole: unknown ? plugins.map(({ name }) => name) : [],
 		calls,
 		outputs,
@@ -146,20 +149,20 @@ function* textsOf(content: ToolResultBlockParam['content']) {
  * Each skill and agent that the session named with its name as the session gave it. A slash command
  * runs its skill without a `Skill` tool use.
  */
-function* invocationsOf(
+function* nameCallsOf(
 	messages: Iterable<ThreadMessage>,
 	expansions: Iterable<Expansion>,
 	rejected: ReadonlySet<string>,
 ) {
 	for (const { id, name, input } of toolUsesOf(messages)) {
-		const invocation = invocationByTool(name, input);
-		if (typeof invocation !== 'undefined') {
-			yield { ...invocation, accepted: !rejected.has(id) } satisfies Invocation;
+		const nameCall = nameCallByTool(name, input);
+		if (typeof nameCall !== 'undefined') {
+			yield { ...nameCall, accepted: !rejected.has(id) } satisfies NameCall;
 		}
 	}
 
 	for (const { command_name: name } of expansions) {
-		yield { kind: 'skill', name, accepted: true } satisfies Invocation;
+		yield { kind: 'skill', name, accepted: true } satisfies NameCall;
 	}
 }
 
@@ -174,7 +177,7 @@ function* toolUsesOf(messages: Iterable<ThreadMessage>) {
 }
 
 /** `Task` is an alias of `Agent`. */
-function invocationByTool(tool: string, input: unknown) {
+function nameCallByTool(tool: string, input: unknown) {
 	if (typeof input !== 'object' || input === null) return;
 
 	switch (tool) {

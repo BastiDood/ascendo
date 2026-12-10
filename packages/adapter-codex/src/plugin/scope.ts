@@ -6,7 +6,6 @@ import {
 	ancestorsOf,
 	directoryOf,
 	isAtOrBelow,
-	isInert,
 	normalizePath,
 	parseManifest,
 	parsePluginFile,
@@ -14,14 +13,20 @@ import {
 	PluginSourceError,
 	splitFrontMatter,
 	stringsIn,
-	type Part,
+	type Excerpt,
 	type PluginFiles,
 	type PluginScope,
-	type Unit,
 } from '@ascendo/core/adapter';
 import type { JsonObject, JsonValue } from 'type-fest';
 
-import { AGENT_MANIFEST, CACHE, codexManifestOf, isManifest, VERSION } from './layout.ts';
+import {
+	AGENT_MANIFEST,
+	CACHE,
+	codexManifestOf,
+	isManifest,
+	LOADED_PATHS,
+	VERSION,
+} from './layout.ts';
 import { SKILL, skillDirectoriesOf, SkillFrontMatterError, skillOf } from './skill.ts';
 
 /** The metadata of a skill, which Codex reads when it loads the skill into every session. */
@@ -102,8 +107,10 @@ export function scope(plugin: PluginFiles) {
 
 /**
  * How Codex consumes a plugin. Each directory of a `SKILL.md` below a skill root is a skill. A nested
- * `SKILL.md` starts its own. Any other `SKILL.md` is a plain file. Codex has no plugin agents. Every
- * other file is therefore surface.
+ * `SKILL.md` starts its own. Any other `SKILL.md` is a plain file. Codex has no plugin agents. The
+ * body of each skill is an excerpt that its name invokes. Every other file is a whole excerpt that
+ * only a mention observes. Codex loads the front matter of each skill, its metadata, and every file
+ * of `LOADED_PATHS` or a declaration into every session. These are surface.
  */
 export function scopeOf({ name, files, manifests, entry }: CodexPlugin) {
 	const declarations =
@@ -112,26 +119,36 @@ export function scopeOf({ name, files, manifests, entry }: CodexPlugin) {
 		.values()
 		.flatMap(declaration => declaredPathsOf(declaration))
 		.toArray();
-	const units = skillUnitsOf(
-		name,
-		files,
-		skillFinderOf(name, manifests, entry),
-		path => isManifest(path) || declared.some(other => isAtOrBelow(other, path)),
-	).toArray();
+	const findsSkillIn = skillFinderOf(name, manifests, entry);
+	const directories = new Set(
+		skillDirectoriesOf(files.keys()).filter(directory => findsSkillIn(directory)),
+	);
+	const excerpts = files
+		.entries()
+		.flatMap<Excerpt>(([path, content]) =>
+			excerptsOf(name, path, content, {
+				skill: ancestorsOf(path).find(directory => directories.has(directory)),
+				surface:
+					isManifest(path) ||
+					LOADED_PATHS.some(loaded => isAtOrBelow(loaded, path.toLowerCase())) ||
+					declared.some(other => isAtOrBelow(other, path)),
+			}),
+		)
+		.toArray();
 
 	const anchors = new Map<string, string>();
-	for (const { anchor, names } of units) {
-		for (const skill of names) {
+	for (const { path, activation } of excerpts) {
+		for (const skill of activation?.names ?? []) {
 			const other = anchors.get(skill);
 			if (typeof other !== 'undefined') {
-				throw new SkillNameError(name, skill, [other, anchor]);
+				throw new SkillNameError(name, skill, [other, path]);
 			}
-			anchors.set(skill, anchor);
+			anchors.set(skill, path);
 		}
 	}
 
 	return {
-		units,
+		excerpts,
 		executes:
 			files.has(HOOKS) ||
 			declarations.some(declaration => Object.hasOwn(declaration, 'hooks')),
@@ -238,26 +255,6 @@ function isOutside(path: string) {
 	}
 }
 
-/** The `skill` unit and the `doc` units of each skill directory that Codex finds below a skill root. */
-function* skillUnitsOf(
-	plugin: string,
-	files: ReadonlyMap<string, Uint8Array>,
-	findsSkillIn: (directory: string) => boolean,
-	isSurface: (path: string) => boolean,
-) {
-	const directories = new Set(
-		skillDirectoriesOf(files.keys()).filter(directory => findsSkillIn(directory)),
-	);
-	const owned = Map.groupBy(files, ([path]) =>
-		ancestorsOf(path).find(directory => directories.has(directory)),
-	);
-	for (const [directory, entries] of owned) {
-		if (typeof directory === 'string') {
-			yield* unitsOfSkill(plugin, directory, entries, isSurface);
-		}
-	}
-}
-
 /** Whether `directory` is at or below `root` without a hidden directory below `root`, which Codex skips. */
 function isFoundBelow(root: string, directory: string) {
 	if (!isAtOrBelow(root, directory)) return false;
@@ -266,50 +263,51 @@ function isFoundBelow(root: string, directory: string) {
 	return !below.split('/').some(segment => segment.startsWith('.'));
 }
 
+/** Where a file lies. `skill` is the directory of the skill that Codex finds for it. `surface` says whether Codex loads it into every session. */
+interface Placement {
+	readonly skill: string | undefined;
+	readonly surface: boolean;
+}
+
 /**
- * The `skill` unit holds the body of its `SKILL.md` and every other file of its directory except its
- * metadata. Each other Markdown file is a `doc` unit of its body. A manifest and a file that a
- * declaration names stay surface. Codex can load them into every session.
+ * The excerpts of one file. The `SKILL.md` of a skill is its body, which the name of the skill
+ * invokes. The metadata of a skill, a manifest, and a file that a declaration names are surface. Any
+ * other file is whole.
  */
-function* unitsOfSkill(
+function* excerptsOf(
 	plugin: string,
-	directory: string,
-	entries: Iterable<readonly [string, Uint8Array]>,
-	isSurface: (path: string) => boolean,
+	path: string,
+	content: Uint8Array,
+	{ skill, surface }: Placement,
 ) {
-	const anchor = `${directory}/${SKILL}`;
-	const metadata = `${directory}/${SKILL_METADATA}`;
-	const names: string[] = [];
-	const members: Part[] = [];
-	for (const [path, content] of entries) {
-		if (path === anchor) {
-			const { name, end, text } = parsePluginFile(plugin, path, content, decoded => {
-				if (!isUtf8(content)) throw new SkillFrontMatterError('encoding');
-				return { ...skillOf(decoded, directory), text: decoded };
-			});
-			names.push(name);
-			// Codex lists a skill by its front matter in every session. Only a body that holds none of
-			// it enters the context on demand. Core splits the file as Claude Code does. That split can
-			// end the front matter before Codex does at `end`, such as at a `---` inside a value. Such a
-			// `SKILL.md` stays surface as a whole.
-			if (!isSurface(path)) {
-				const { front } = splitFrontMatter(text);
-				if (front.length >= end) members.push({ path, part: 'body' });
-			}
-		} else if (!isSurface(path) && path !== metadata) {
-			if (isInert(path)) {
-				yield {
-					anchor: path,
-					kind: 'doc',
-					names: [],
-					members: [{ path, part: 'body' }],
-					includes: [],
-					executes: false,
-				} satisfies Unit;
-			} else {
-				members.push({ path, part: 'file' });
-			}
-		}
+	if (typeof skill === 'string' && path === `${skill}/${SKILL}`) {
+		const { name, end, text } = parsePluginFile(plugin, path, content, decoded => {
+			if (!isUtf8(content)) throw new SkillFrontMatterError('encoding');
+			return { ...skillOf(decoded, skill), text: decoded };
+		});
+		// Codex lists a skill by its front matter in every session. Only a body that holds none of it
+		// enters the context on demand. Core splits the file as Claude Code does. That split can end
+		// the front matter before Codex does at `end`, such as at a `---` inside a value. Such a
+		// `SKILL.md` stays surface as a whole.
+		const { front } = splitFrontMatter(text);
+		yield {
+			path,
+			part: 'body',
+			activation: {
+				kind: 'skill',
+				names: [name],
+				includes: [],
+				executes: false,
+				surface: surface || front.length < end,
+			},
+		} satisfies Excerpt;
+		return;
 	}
-	yield { anchor, kind: 'skill', names, members, includes: [], executes: false } satisfies Unit;
+
+	// Codex probes the metadata of a skill in every letter case.
+	const metadata =
+		typeof skill === 'string' && path.slice(skill.length + 1).toLowerCase() === SKILL_METADATA;
+	if (surface || metadata) return;
+
+	yield { path, part: 'file' } satisfies Excerpt;
 }

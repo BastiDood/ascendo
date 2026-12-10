@@ -12,11 +12,10 @@ import {
 	PluginSourceError,
 	splitFrontMatter,
 	stringsIn,
-	type Part,
+	type Excerpt,
+	type Activation,
 	type PluginFiles,
 	type PluginScope,
-	type Unit,
-	type UnitKind,
 } from '@ascendo/core/adapter';
 import type { JsonObject } from 'type-fest';
 import { z } from 'zod';
@@ -27,6 +26,7 @@ import {
 	COMMANDS,
 	isManifest,
 	isScoped,
+	LOADED_PATHS,
 	MANIFEST,
 	MARKDOWN,
 	PRELOAD_LIMIT,
@@ -57,7 +57,15 @@ export class PluginDirectoryError extends PluginSourceError {
 	}
 }
 
-type Problem = 'case' | 'extension' | 'duplicate' | 'inexact' | 'preload' | 'limit' | 'agent';
+type Problem =
+	| 'case'
+	| 'extension'
+	| 'duplicate'
+	| 'inexact'
+	| 'preload'
+	| 'limit'
+	| 'agent'
+	| 'name';
 
 /** A file that Claude Code tolerates but reads otherwise than written. */
 export class PluginFileError extends PluginSourceError {
@@ -88,6 +96,8 @@ function problemOf(problem: Problem) {
 			return `preloads more than ${PRELOAD_LIMIT} distinct names`;
 		case 'agent':
 			return 'sets an `agent` that names no single agent of the plugin';
+		case 'name':
+			return 'carries a name that another file of the plugin carries for the same tool';
 	}
 }
 
@@ -125,7 +135,13 @@ interface Prompt extends Document {
 	/** Whether Claude Code loads its `hooks`. It reads them only from a `SKILL.md`. */
 	readonly hooks: boolean;
 	readonly place: Place;
-	readonly extras: readonly Part[];
+}
+
+/** A file whose body a name invokes: a skill, a command, or an agent. Its front matter is surface. */
+interface Anchor {
+	readonly anchor: string;
+	/** Whether its body is also surface depends on every anchor of the plugin. */
+	readonly activation: Omit<Activation, 'surface'>;
 }
 
 type Origin = 'root' | 'child' | 'command';
@@ -192,7 +208,13 @@ export function scope({ files, ...plugin }: PluginFiles) {
 	});
 }
 
-/** How Claude Code consumes a plugin. Skills, docs, commands, and agents are units. Every other file is surface. */
+/**
+ * How Claude Code consumes a plugin. The body of each skill, command, and agent is an excerpt that
+ * its names invoke. Every other file is a whole excerpt that only a mention observes. Claude Code
+ * loads the front matter of each of them, the bodies that it describes them by, every file of
+ * `LOADED_PATHS`, and the `SKILL.md` at the root of a plugin without `skills/` into every session.
+ * These are surface.
+ */
 export function scopeOf({ name, directory, entry, paths, manifests, settings, documents }: Plugin) {
 	if (typeof entry === 'undefined' && !manifests.has(MANIFEST) && directory !== name) {
 		throw new PluginDirectoryError(name, directory);
@@ -204,29 +226,19 @@ export function scopeOf({ name, directory, entry, paths, manifests, settings, do
 
 	const layout = layoutOf(name, paths);
 	const rootRuns = rootSkillRuns(layout, documents);
-	const {
-		doc = [],
-		command = [],
-		agent = [],
-	} = Object.groupBy(documents.entries(), ([path]) => kindOf(layout, path));
-	const filesBySkill = Map.groupBy(
-		paths.filter(path => !documents.has(path)),
-		path => ancestorsOf(path).find(parent => layout.loaded.has(parent)),
+	const { command = [], agent = [] } = Object.groupBy(documents.entries(), ([path]) =>
+		kindOf(layout, path),
 	);
 	const skillPrompts = documents.entries().reduce<Prompt[]>((skills, [anchor, read]) => {
 		const origin = layout.origins.get(anchor);
 		if (typeof origin === 'undefined') return skills;
-		const skillDirectory = directoryOf(anchor);
 		const { attributes, body } = read.prompt();
 		skills.push({
 			anchor,
 			attributes,
 			body,
 			hooks: attributes.hooks,
-			place: skillPlaceOf(name, skillDirectory, origin, attributes),
-			extras: (filesBySkill.get(skillDirectory) ?? []).map(
-				path => ({ path, part: 'file' }) satisfies Part,
-			),
+			place: skillPlaceOf(name, directoryOf(anchor), origin, attributes),
 		});
 		return skills;
 	}, []);
@@ -234,7 +246,7 @@ export function scopeOf({ name, directory, entry, paths, manifests, settings, do
 		const { attributes, body } = read.prompt();
 		const namespace = namespaceOf(name, anchor);
 		const place = { namespace, leaf: posix.basename(anchor, MARKDOWN) };
-		return { anchor, attributes, body, hooks: false, place, extras: [] };
+		return { anchor, attributes, body, hooks: false, place };
 	});
 	const sources = [...skillPrompts, ...commandPrompts];
 	const prompts = sources.map(prompt => promptOf(prompt));
@@ -246,18 +258,19 @@ export function scopeOf({ name, directory, entry, paths, manifests, settings, do
 	);
 	const preloadable = prompts.filter(({ anchor }) => invocable.has(anchor));
 	const agents = agent.map(([anchor, read]) => agentOf(name, anchor, read.agent(), preloadable));
-	const docs = doc.map(
-		([path]) =>
-			({
-				anchor: path,
-				kind: 'doc',
-				names: [],
-				members: [{ path, part: 'body' }],
-				includes: [],
-				executes: false,
-			}) satisfies Unit,
-	);
-	const units = [...prompts, ...agents, ...docs];
+	const anchors = [...prompts, ...agents];
+	// The `Skill` tool and the `Agent` tool look up their names apart. A skill and an agent can share one.
+	const named = new Set<`${Activation['kind']}:${string}`>();
+	for (const {
+		anchor,
+		activation: { kind, names },
+	} of anchors) {
+		for (const own of names) {
+			const key = `${kind}:${own}` as const;
+			if (named.has(key)) throw new PluginFileError(name, anchor, 'name');
+			named.add(key);
+		}
+	}
 
 	const autoloaded = new Set([
 		...sources.reduce<string[]>((anchors, { anchor, attributes }) => {
@@ -266,14 +279,14 @@ export function scopeOf({ name, directory, entry, paths, manifests, settings, do
 		}, []),
 		...mainAgentOf(name, settings, agents),
 	]);
-	const surfaced = new Set([
-		...autoloaded,
-		...sources.reduce<string[]>((anchors, { anchor, attributes }) => {
-			if (!attributes.described) anchors.push(anchor);
-			return anchors;
-		}, []),
-	]);
-	const shared = sharedNames(units);
+
+	if (
+		paths.some(path => isAtOrBelowAny(PROCESS_PATHS, path)) ||
+		!declarations.every(declaration => Object.keys(declaration).every(key => isScoped(key)))
+	) {
+		return { excerpts: [], executes: true, roots: ROOTS } satisfies PluginScope;
+	}
+
 	const declared = declarations
 		.values()
 		.flatMap(declaration => Object.entries(declaration))
@@ -282,55 +295,41 @@ export function scopeOf({ name, directory, entry, paths, manifests, settings, do
 		.filter(value => value.startsWith(RELATIVE))
 		.map(value => normalizePath(value).toLowerCase())
 		.toArray();
-	return paths.some(path => isAtOrBelowAny(PROCESS_PATHS, path)) ||
-		!declarations.every(declaration => Object.keys(declaration).every(key => isScoped(key)))
-		? ({ units: [], executes: true, roots: ROOTS } satisfies PluginScope)
-		: ({
-				units: units.map(({ anchor, kind, names, members, includes, executes }) => ({
-					anchor,
-					kind,
-					names: names.filter(unitName => !shared[kind].has(unitName)),
-					members: members.filter(
-						({ path, part }) =>
-							(part !== 'body' || !surfaced.has(anchor)) &&
-							!isAtOrBelowAny(declared, path),
-					),
-					includes,
-					executes,
-				})),
-				executes:
-					rootRuns ||
-					units.some(
-						({ anchor, kind, names, executes }) =>
-							executes &&
-							(autoloaded.has(anchor) ||
-								names.some(unitName => shared[kind].has(unitName))),
-					),
-				roots: ROOTS,
-			} satisfies PluginScope);
-}
+	const loaded = [...LOADED_PATHS, ...declared];
+	if (layout.rooted) loaded.push(SKILL_FILE.toLowerCase());
 
-/**
- * The names that two units of one kind share by kind. Claude Code loads one of them. A skill and an
- * agent can carry one name. The `Skill` tool and the `Agent` tool look up their names apart.
- */
-function sharedNames(units: readonly Unit[]) {
-	const seen = {
-		skill: new Set<string>(),
-		agent: new Set<string>(),
-		doc: new Set<string>(),
-	} satisfies Record<UnitKind, Set<string>>;
-	const shared = {
-		skill: new Set<string>(),
-		agent: new Set<string>(),
-		doc: new Set<string>(),
-	} satisfies Record<UnitKind, Set<string>>;
-	for (const { kind, names } of units) {
-		for (const unitName of names) {
-			(seen[kind].has(unitName) ? shared[kind] : seen[kind]).add(unitName);
+	const surfaced = new Set([
+		...autoloaded,
+		...sources.reduce<string[]>((anchors, { anchor, attributes }) => {
+			if (!attributes.described) anchors.push(anchor);
+			return anchors;
+		}, []),
+	]);
+	const excerpts: Excerpt[] = anchors.map(({ anchor, activation }) => ({
+		path: anchor,
+		part: 'body',
+		activation: {
+			...activation,
+			surface: surfaced.has(anchor) || isAtOrBelowAny(loaded, anchor),
+		},
+	}));
+
+	const anchored = new Set(anchors.map(({ anchor }) => anchor));
+	for (const path of paths) {
+		if (!anchored.has(path) && !isAtOrBelowAny(loaded, path)) {
+			excerpts.push({ path, part: 'file' });
 		}
 	}
-	return shared;
+
+	return {
+		excerpts,
+		executes:
+			rootRuns ||
+			anchors.some(
+				({ anchor, activation: { executes } }) => executes && autoloaded.has(anchor),
+			),
+		roots: ROOTS,
+	} satisfies PluginScope;
 }
 
 /** Where Claude Code loads skills from. Throws for a source that Claude Code reads otherwise than written. */
@@ -413,9 +412,9 @@ function rootSkillRuns({ rooted }: Layout, documents: Plugin['documents']) {
 }
 
 /** The agent that the `agent` setting names. Its body is in every session. */
-function mainAgentOf(plugin: string, { agent }: Plugin['settings'], agents: readonly Unit[]) {
+function mainAgentOf(plugin: string, { agent }: Plugin['settings'], agents: readonly Anchor[]) {
 	if (typeof agent === 'undefined') return [];
-	const [main, ...rest] = agents.filter(({ names }) =>
+	const [main, ...rest] = agents.filter(({ activation: { names } }) =>
 		names.some(own => {
 			const qualified = `${plugin}:${own}`;
 			return qualified === agent || qualified.endsWith(`:${agent}`);
@@ -485,21 +484,22 @@ function sanitize(name: string) {
 	return sanitized;
 }
 
-function promptOf({ anchor, place, attributes, body, hooks, extras }: Prompt) {
+function promptOf({ anchor, place, attributes, body, hooks }: Prompt) {
 	const { length } = inlineCommands(body);
 	return {
 		anchor,
-		kind: 'skill',
-		names: namesOf(place, attributes),
-		members: [{ path: anchor, part: 'body' }, ...extras],
-		includes: [],
-		executes: hooks || length > 0,
-	} satisfies Unit;
+		activation: {
+			kind: 'skill',
+			names: namesOf(place, attributes),
+			includes: [],
+			executes: hooks || length > 0,
+		},
+	} satisfies Anchor;
 }
 
 /**
- * The name of the place and the `name` of the front matter within its namespace. A name of a unit
- * omits the plugin, which leads the namespace.
+ * The name of the place and the `name` of the front matter within its namespace. A name of an
+ * anchor omits the plugin, which leads the namespace.
  */
 function namesOf({ namespace, leaf }: Place, { name }: Attributes) {
 	const [, ...within] = namespace;
@@ -515,43 +515,44 @@ function ownNameOf(namespace: readonly string[], name: string) {
 	return name.startsWith(prefix) ? name.slice(prefix.length) : name;
 }
 
-/** An agent by its `name` or its stem. A preload resolves by its name, by `<plugin>:<name>`, or by the suffix `:<name>`. The first that matches must match one unit. */
+/** An agent by its `name` or its stem. A preload resolves by its name, by `<plugin>:<name>`, or by the suffix `:<name>`. The first that matches must match one anchor. */
 function agentOf(
 	plugin: string,
 	anchor: string,
 	{ name, skills }: AgentAttributes,
-	prompts: readonly Unit[],
+	prompts: readonly Anchor[],
 ) {
 	const { size } = new Set(skills);
 	if (size > PRELOAD_LIMIT) throw new PluginFileError(plugin, anchor, 'limit');
-	const preloads = skills.flatMap(preload => {
+	const preloads = skills.map(preload => {
 		const [match, ...rest] =
 			[preload, `${plugin}:${preload}`]
 				.values()
 				.map(qualified =>
-					prompts.filter(({ names }) =>
+					prompts.filter(({ activation: { names } }) =>
 						names.some(own => `${plugin}:${own}` === qualified),
 					),
 				)
 				.find(({ length }) => length > 0) ??
-			prompts.filter(({ names }) =>
+			prompts.filter(({ activation: { names } }) =>
 				names.some(own => `${plugin}:${own}`.endsWith(`:${preload}`)),
 			);
 		if (typeof match === 'undefined' || rest.length > 0) {
 			throw new PluginFileError(plugin, anchor, 'preload');
 		}
-		return [match];
+		return `body:${match.anchor}` as const;
 	});
 	const leaf = name === '' ? posix.basename(anchor, MARKDOWN) : name;
 	const [, ...within] = namespaceOf(plugin, anchor);
 	return {
 		anchor,
-		kind: 'agent',
-		names: [[...within, leaf].join(':')],
-		members: [{ path: anchor, part: 'body' }],
-		includes: [...new Set(preloads.map(({ anchor: included }) => included))],
-		executes: false,
-	} satisfies Unit;
+		activation: {
+			kind: 'agent',
+			names: [[...within, leaf].join(':')],
+			includes: [...new Set(preloads)],
+			executes: false,
+		},
+	} satisfies Anchor;
 }
 
 /**

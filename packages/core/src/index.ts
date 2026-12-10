@@ -1,4 +1,4 @@
-export type { Config } from '#contract/config.ts';
+export type { Config, ReadsEntry } from '#contract/config.ts';
 export type {
 	Grader,
 	GradeContext,
@@ -67,11 +67,17 @@ export {
 	shortReportId,
 	PARTS,
 	partLabel,
+	disclosureText,
+	disclosureWarnings,
+	excerptLabel,
 	pessimizationText,
 	pessimizationWarnings,
 	staleText,
 	type CaseSummary,
 	type Cause,
+	type Disclosure,
+	type DisclosureWarning,
+	type Warning,
 	type ChosenGeneration,
 	type ConditionSummary,
 	type ComparedCaseSummary,

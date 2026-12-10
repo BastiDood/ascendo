@@ -42,8 +42,8 @@ const PluginInputs = z.strictObject({
 	surface: z.string(),
 	scope: z.string(),
 	executes: z.boolean(),
-	/** The digest of each unit by its ID, `<plugin>:<anchor>`. */
-	units: z.record(z.string(), z.string()),
+	/** The digest of each excerpt by its ID, `<plugin>:<part>:<path>`. */
+	excerpts: z.record(z.string(), z.string()),
 });
 
 /** The inputs of a pin that are known before any run. */
@@ -61,8 +61,8 @@ const PluginObservation = z.strictObject({
 	/** Its surface digest in the set after execution spreads over the set. */
 	surface: z.string(),
 	scope: z.string(),
-	/** Each observed unit by its ID and `<plugin>:*` with the full digest when a run observed the plugin whole. */
-	units: z.record(z.string(), z.string()),
+	/** Each observed excerpt by its ID and `<plugin>:*` with the full digest when a run observed the plugin whole. */
+	excerpts: z.record(z.string(), z.string()),
 });
 
 /** The union of what the runs of each condition of a case observed by each plugin of its set. */
@@ -78,7 +78,7 @@ export const PinInputs = PlannedInputs.extend({
 export type PinInputs = z.infer<typeof PinInputs>;
 
 /** The version of the pin format. */
-export const PIN_VERSION = 1;
+export const PIN_VERSION = 2;
 
 /** The completed runs of one condition of one case and the sum of their scores. */
 export const PinTally = z.strictObject({ runs: z.number(), total: z.number() });

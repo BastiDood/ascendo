@@ -1,6 +1,6 @@
 # Codex Harness
 
-This package is the Harness of Codex through the Codex SDK. It derives the Plugin Scope of each Plugin as the skill loader of Codex reads it. It installs the Plugin Set into each Session as `codex plugin add` would. It reports the reads and the Triggers of each Session to core from the rollouts that Codex writes.
+This package is the Harness of Codex through the Codex SDK. It derives the Plugin Scope of each Plugin as the skill loader of Codex reads it. It installs the Plugin Set into the Codex home of each Session in the cache layout that Codex loads plugins from. It reports the reads and the Triggers of each Session to core from the rollouts that Codex writes.
 
 ## Settings
 
@@ -12,13 +12,13 @@ Codex runs as a child process. The Harness therefore serves the Fake Servers of 
 
 ## Plugin Condition
 
-The Plugin Condition installs each Plugin of the Plugin Set into the Codex home of the Session. The install matches `codex plugin add`:
+The Plugin Condition installs each Plugin of the Plugin Set into the Codex home of the Session. The install does not run `codex plugin add`. It writes the files that Codex loads itself:
 
 - Codex loads a Plugin only from `plugins/cache/<marketplace>/<plugin>/<version>/` of its home. It loads no Plugin whose directory there is a symbolic link or a junction. Each Session therefore gets real directories at `plugins/cache/ascendo/<plugin>/local/`. Each file there is a hard link to a read-only file of the Plugin Copy. `node_modules/` is linked as in the Plugin Copy.
 - Codex loads `local` whatever version the manifest names.
 - The Session loads no MCP server of a Plugin. The install leaves out `.mcp.json` and `mcp.json`. It writes each manifest that Codex reads as a new read-only file without `mcpServers`: `plugin.json`, `.codex-plugin/plugin.json`, `.claude-plugin/plugin.json`, and `.cursor-plugin/plugin.json`. Codex therefore starts no server of a Plugin.
-- A Plugin without a manifest that Codex reads gets its marketplace entry as `.codex-plugin/plugin.json` without `source`, `policy`, and `mcpServers`. `codex plugin add` writes the same file. Codex ignores the entry of any other Plugin. An entry cannot become the `plugin.json` of an Agent Plugin. That format has no field for skills.
-- `codex plugin add` installs no Plugin whose source is neither `.` nor starts with `./`. It also installs none whose source contains a `..` segment. That covers every source below `metadata.pluginRoot`. It also installs no Plugin without a manifest whose entry has nothing besides a name, a source, and a `policy`. A Session with such a Plugin fails the Run.
+- A Plugin without a manifest that Codex reads gets its marketplace entry as `.codex-plugin/plugin.json` without `source`, `policy`, and `mcpServers`. Codex ignores the entry of any other Plugin. An entry cannot become the `plugin.json` of an Agent Plugin. That format has no field for skills.
+- The install refuses a Plugin whose source is neither `.` nor starts with `./`. It also refuses one whose source contains a `..` segment. Codex reads no `metadata.pluginRoot`. That covers every source below it. It also refuses a Plugin without a manifest whose entry has nothing besides a name, a source, and a `policy`. Codex would load no such Plugin. A Session with such a Plugin fails the Run.
 - The config enables each Plugin and names no marketplace. Codex loads an enabled Plugin from its cache. `codex exec` refreshes no cache from a local marketplace.
 
 ## Plugin Scope
@@ -29,10 +29,11 @@ The Plugin Scope follows the skill loader of Codex:
 - Codex ignores a `skills` path that does not start with `./`, is `./` alone, starts with `/` after it, or has a `..` segment. It also ignores a value that is no path and no list of paths. Codex on Windows also ignores a path that starts with a drive letter. It splits a path at `\` too. The Run applies both Windows rules on every host. A `skills` value or path that Codex ignores fails the Run.
 - Ascendo does not support the plugin root as a skill root. A path of the plugin root itself, such as `./.`, fails the Run. An Agent Plugin always has `skills`.
 - A **skill directory** is the directory of a `SKILL.md` below a skill root. A nested `SKILL.md` starts its own skill directory. In an Agent Plugin, only a direct child of a skill root is a skill directory. Codex skips a `SKILL.md` below a hidden directory of a skill root. Any other `SKILL.md` is a plain file. The Plugin Scope does not parse it.
-- A `skill` Unit holds the body of its `SKILL.md` plus every non-Markdown file of its skill directory. Its name is `<plugin>:<name>` by the `name` of its front matter, else by its directory. The install reports a Trigger by the same rule. Two skills with one name fail the Run.
-- A `doc` Unit is each other Markdown file of a skill directory, body only. It has no name. Only a path mention observes it.
-- `agents/openai.yaml` of a skill directory is Surface. Codex reads its policy, interface, and dependencies when it loads the skill into every Session.
-- Every file outside the skill directories is Surface, and so is every manifest. Codex has no plugin agents.
+- The body of the `SKILL.md` of each skill directory is an Excerpt that the name of its skill invokes. Its name is `<plugin>:<name>` by the `name` of its front matter, else by its directory. The install reports a Trigger by the same rule. Two skills with one name fail the Run. Its front matter is Surface. Codex lists the skill by it in every Session.
+- `agents/openai.yaml` of a skill directory is Surface in any letter case. Codex probes its case aliases. It reads its policy, interface, and dependencies when it loads the skill into every Session.
+- Every manifest is Surface. So is everything at or below `.codex-plugin/`, `hooks/`, `.mcp.json`, `mcp.json`, and `.app.json` in any letter case. `.codex-plugin/` holds the overlay and `migrated-command-skills/`. Codex reads `hooks/hooks.json` only for a Plugin whose manifest has no `hooks`. The Plugin Scope keeps `hooks/` Surface in every case.
+- Every other file is a whole Excerpt on demand. That holds for the scripts, the data, and the other Markdown files of a skill directory. It holds for the files outside the skill directories too. A mention or a declared read observes such a file.
+- Codex has no plugin agents. It substitutes no `${...}` variable, expands no `@path`, and runs no inline shell command of a skill. A skill body therefore loads no other file and runs no code.
 - A manifest or the marketplace entry can place a component anywhere below the plugin root, such as `apps` or an interface asset. Every path that it names outside `skills` and `source` stays Surface with every file below it. That holds even inside a skill directory. Codex takes such a path only with `./`. The Plugin Scope also takes every text below `extensions` as a path without `./`. That covers `extensions["com.openai"].onboardingSkill`.
 - The Plugin runs code in every Session if it declares hooks in `hooks/hooks.json` or as a `hooks` key of a manifest or of its marketplace entry.
 - A manifest that does not parse as a JSON object fails the Run.
@@ -48,7 +49,7 @@ Codex finds the front matter of a `SKILL.md` by lines. Its first line trims to `
 
 Codex reads any scalar as text. The Plugin Scope still rejects a `name`, a `description`, or a `short-description` that YAML reads as no text, such as `7`. It accepts a `metadata` of `~` or `null`. Codex skips a skill with such a value. It merges `<<`. Codex reads `<<` as a plain key. A `name` or a `description` from a merge key therefore differs from Codex. Codex retries YAML that does not parse with some values quoted. The Plugin Scope rejects that YAML. Its author then quotes the values.
 
-Codex lists a skill by its front matter in every Session. The split of core can end the front matter earlier, such as at a `---` inside a value. Such a `SKILL.md` stays Surface as a whole.
+Codex lists a skill by its front matter in every Session. The split of core can end the front matter earlier, such as at a `---` inside a value. Such a `SKILL.md` stays Surface as a whole. The Plugin Scope still lists its body for the name of its skill.
 
 ## Observation
 
@@ -56,7 +57,7 @@ The Harness takes the reads of a Session from the rollouts that Codex writes in 
 
 - Each tool call of every thread is a call with its full input. The threads of subagents count too. Each tool output is an output. Codex cannot tell a listing from any other output. Every output therefore counts.
 - In code mode, Codex runs each shell command inside a script. The script, each command that it ran with its working directory, and the full output of that command all count. A command that hides its output from the script therefore still counts.
-- A skill that the prompt mentions by its qualified name `$<plugin>:<skill>` is a Unit. Codex injects that skill into the context. A mention by a path observes every loaded Plugin Whole.
+- A skill that the prompt mentions by its qualified name `$<plugin>:<skill>` observes the body of its `SKILL.md`. Codex injects that skill into the context. A mention by a path observes every loaded Plugin Whole.
 - A line of a rollout that does not parse stops the Run with an error that names the rollout and the line. So does a tool item of a known type that does not parse.
 - No Session is opaque. Codex writes a rollout for every thread. Ascendo never turns on the guardian review that encrypts the input of a call.
 - A Session that continues a Turn appends to the restored Recording. Its rollout skips the Recording. The Session that recorded it already observed its calls. A subagent that forks the thread repeats these calls. That only observes more.

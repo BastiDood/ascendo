@@ -6,19 +6,29 @@ import type { InstalledSkill, PluginSkill } from './plugins/index.ts';
 
 const PLUGIN = String.raw`C:\Temp\ascendo-a\codex\agents\+state\0fb5\plugins\cache\ascendo\probe\local`;
 const PROBE = {
-	greet: { kind: 'skill', plugin: 'probe', name: 'greet', unit: 'probe:skills/greet/SKILL.md' },
+	greet: {
+		kind: 'skill',
+		plugin: 'probe',
+		name: 'greet',
+		excerpt: 'probe:body:skills/greet/SKILL.md',
+	},
 	summary: {
 		kind: 'skill',
 		plugin: 'probe',
 		name: 'summary',
-		unit: 'probe:05-business/summary/SKILL.md',
+		excerpt: 'probe:body:05-business/summary/SKILL.md',
 	},
-	survey: { kind: 'skill', plugin: 'probe', name: 'survey', unit: 'probe:survey/SKILL.md' },
+	survey: {
+		kind: 'skill',
+		plugin: 'probe',
+		name: 'survey',
+		excerpt: 'probe:body:survey/SKILL.md',
+	},
 	triage: {
 		kind: 'skill',
 		plugin: 'probe',
 		name: 'triage-issues',
-		unit: 'probe:skills/triage.v2/SKILL.md',
+		excerpt: 'probe:body:skills/triage.v2/SKILL.md',
 	},
 } satisfies Record<string, PluginSkill>;
 const SKILLS = [

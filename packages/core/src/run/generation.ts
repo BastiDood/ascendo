@@ -3,7 +3,7 @@ import { z } from 'zod';
 
 import { compareCodeUnits } from '#order.ts';
 
-import type { Observed, Pessimization } from './observe/index.ts';
+import type { Disclosure, Observed, Pessimization } from './observe/index.ts';
 import type { PluginDigests } from './plugin/index.ts';
 
 /** The sessions of a chain that share one generation. They are in `sessions/<chain>/<number>/` or `turns/<chain>/<number>/`. */
@@ -13,16 +13,22 @@ export interface Generation {
 }
 
 /**
- * What a session observed and the digest of each observation when it ran. It holds each unit by
+ * What a session observed and the digest of each observation when it ran. It holds each excerpt by
  * its ID and each plugin that it observed whole by `<plugin>:*` with its full digest.
  * `session.json` of an attempt and `meta.json` of a recording hold it.
  */
 export const ObservedDigests = z.strictObject({
 	/** The plugins that the session observed whole by name. */
 	whole: z.array(z.string()).readonly(),
-	units: z.record(z.string(), z.string()).readonly(),
+	excerpts: z.record(z.string(), z.string()).readonly(),
 });
 export type ObservedDigests = z.infer<typeof ObservedDigests>;
+
+const StoredCause = z.strictObject({
+	kind: z.enum(['call', 'output']),
+	/** The store scrubs it of the locations of the session. */
+	text: z.string(),
+});
 
 /** Why a session observed a plugin whole. `session.json` of an attempt and `meta.json` of a recording hold it. */
 export const StoredPessimization = z.discriminatedUnion('reason', [
@@ -33,13 +39,16 @@ export const StoredPessimization = z.discriminatedUnion('reason', [
 	z.strictObject({
 		plugin: z.string(),
 		reason: z.enum(['unexplained', 'file']),
-		cause: z.strictObject({
-			kind: z.enum(['call', 'output']),
-			/** The store scrubs it of the locations of the session. */
-			text: z.string(),
-		}),
+		cause: StoredCause,
 	}),
 ]) satisfies z.ZodType<Pessimization>;
+
+/** A mention of scripts that `unsafeReads` declares. `session.json` of an attempt and `meta.json` of a recording hold it. */
+export const StoredDisclosure = z.strictObject({
+	plugin: z.string(),
+	files: z.array(z.string()).readonly(),
+	cause: StoredCause,
+}) satisfies z.ZodType<Disclosure>;
 
 /** A stored attempt of a generation, or the recording of a turn. */
 export interface StoredAttempt {
@@ -86,29 +95,29 @@ export function numbersAmong(entries: Iterable<Entry>) {
 /** A plugin with its name and its digests under its plugin scope for the harness of the invocation. */
 interface DigestedPlugin {
 	readonly name: string;
-	readonly digests: Pick<PluginDigests, 'full' | 'units'>;
+	readonly digests: Pick<PluginDigests, 'full' | 'excerpts'>;
 }
 
-/** The current digest of each observation by its ID: every unit and every plugin as a whole. */
+/** The current digest of each observation by its ID: every excerpt and every plugin as a whole. */
 export function observationDigests(plugins: Iterable<DigestedPlugin>) {
 	const digests = new Map<string, string>();
 	for (const { name, digests: own } of plugins) {
 		digests.set(wholeOf(name), own.full);
-		for (const [id, digest] of own.units) digests.set(id, digest);
+		for (const [id, digest] of own.excerpts) digests.set(id, digest);
 	}
 	return digests;
 }
 
 /** What a session observed and the digests that its plugins have now. The store keeps it in this form. */
 export function digestObserved(
-	{ whole, units }: Pick<Observed, 'whole' | 'units'>,
+	{ whole, excerpts }: Pick<Observed, 'whole' | 'excerpts'>,
 	digests: ReadonlyMap<string, string>,
 ) {
 	// Sorted, so that the same observations store the same record.
-	const ids = [...whole.values().map(plugin => wholeOf(plugin)), ...units];
+	const ids = [...whole.values().map(plugin => wholeOf(plugin)), ...excerpts];
 	return {
 		whole: [...whole].sort(compareCodeUnits),
-		units: Object.fromEntries(
+		excerpts: Object.fromEntries(
 			ids
 				.sort(compareCodeUnits)
 				.values()
@@ -117,7 +126,7 @@ export function digestObserved(
 	} satisfies ObservedDigests;
 }
 
-/** The pseudo unit that stands for a plugin that a session observed whole. */
+/** The ID that stands for a plugin that a session observed whole. */
 function wholeOf(plugin: string) {
 	return `${plugin}:*`;
 }
@@ -158,7 +167,7 @@ interface Incomplete {
 interface Changed {
 	readonly type: 'changed';
 	/** The IDs of the observations of the closest stored generation whose digest changed. `<plugin>:*` stands for a whole plugin. */
-	readonly units: readonly [string, ...string[]];
+	readonly excerpts: readonly [string, ...string[]];
 }
 
 /** No readable stored generation has an attempt. A stored generation has an attempt whose observations the store cannot read. */
@@ -245,7 +254,7 @@ function checkGeneration(
 			return { number, readable: false } satisfies CheckedGeneration;
 		}
 
-		for (const [id, digest] of Object.entries(observed.units)) {
+		for (const [id, digest] of Object.entries(observed.excerpts)) {
 			if (digests.get(id) !== digest) changed.add(id);
 		}
 		++count;
@@ -263,7 +272,7 @@ function checkGeneration(
 /**
  * Why a chain runs its attempts again. The closest stored generation explains it. That is the one
  * with the fewest changed observations. A tie goes to the higher number. The last of a series of
- * edits then names only its own units. A generation without an attempt explains nothing.
+ * edits then names only its own excerpts. A generation without an attempt explains nothing.
  */
 function rerunOf(checked: readonly CheckedGeneration[]) {
 	const closest = least(
@@ -282,5 +291,5 @@ function rerunOf(checked: readonly CheckedGeneration[]) {
 	const [first, ...rest] = closest.changed;
 	return typeof first === 'undefined'
 		? ({ type: 'incomplete', completed: closest.completed } satisfies Reuse)
-		: ({ type: 'changed', units: [first, ...rest] } satisfies Reuse);
+		: ({ type: 'changed', excerpts: [first, ...rest] } satisfies Reuse);
 }

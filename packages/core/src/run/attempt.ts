@@ -42,10 +42,10 @@ import {
 	type Launched,
 	type Start,
 } from './launch.ts';
-import { observeSession, type Pessimization } from './observe/index.ts';
+import { observeSession, type Disclosure, type Pessimization } from './observe/index.ts';
 import { unionOf } from './pin/index.ts';
 import type { AttemptJob, Chain, TurnJob } from './plan/index.ts';
-import { pessimizationsOf, type FinishedRun } from './report.ts';
+import { turnWarningsOf, type FinishedRun } from './report.ts';
 import { scoreRun } from './score/index.ts';
 import { statusOf } from './session.ts';
 import { settleAll, settledValue } from './settle.ts';
@@ -96,6 +96,7 @@ export async function runAttempt(invocation: Invocation, job: AttemptJob<Case>) 
 		changes,
 		observed,
 		pessimized,
+		disclosed,
 	} = cachedSession ??
 	(await invocation.homes.run(
 		key,
@@ -120,10 +121,7 @@ export async function runAttempt(invocation: Invocation, job: AttemptJob<Case>) 
 	const { score, passed } = scoreRun(graders);
 	const status = statusOf(session.errors);
 	const versions = { run: ran, judge: judgeVersions } satisfies RunVersions;
-	const { observed: seen, pessimized: warned } = await seenWithTurns(invocation, job.turn, {
-		observed,
-		pessimized,
-	});
+	const seen = await seenWithTurns(invocation, job.turn, { observed, pessimized, disclosed });
 
 	return {
 		case: evalCase.id,
@@ -144,8 +142,7 @@ export async function runAttempt(invocation: Invocation, job: AttemptJob<Case>) 
 		graders,
 		changes,
 		session,
-		observed: seen,
-		pessimized: warned,
+		...seen,
 		judgeSessions,
 		directory: toPosix(relative(invocation.root, store.attemptDirectory(generation, attempt))),
 	} satisfies FinishedRun;
@@ -155,6 +152,7 @@ export async function runAttempt(invocation: Invocation, job: AttemptJob<Case>) 
 interface Seen {
 	readonly observed: ObservedDigests;
 	readonly pessimized: readonly Pessimization[];
+	readonly disclosed: readonly Disclosure[];
 }
 
 /**
@@ -165,7 +163,7 @@ interface Seen {
 async function seenWithTurns(
 	{ recordings }: Invocation,
 	turn: TurnJob<Turn> | undefined,
-	{ observed, pessimized }: Seen,
+	{ observed, pessimized, disclosed }: Seen,
 ) {
 	const jobs: TurnJob<Turn>[] = [];
 	for (let job = turn; typeof job !== 'undefined'; job = job.parent) jobs.push(job);
@@ -174,11 +172,18 @@ async function seenWithTurns(
 	);
 	return {
 		observed: unionOf([observed, ...recorded.map(({ recording }) => recording.observed)]),
-		pessimized: pessimizationsOf(
+		pessimized: turnWarningsOf(
 			pessimized,
 			recorded.map(({ turn: key, recording }) => ({
 				turn: key,
-				pessimized: recording.pessimized,
+				warnings: recording.pessimized,
+			})),
+		),
+		disclosed: turnWarningsOf(
+			disclosed,
+			recorded.map(({ turn: key, recording }) => ({
+				turn: key,
+				warnings: recording.disclosed,
 			})),
 		),
 	};
@@ -368,7 +373,7 @@ async function storeSession(
 		triggers: triggersOf(outcome.invoked),
 		changes,
 		observed: digestObserved(observed, digests),
-		pessimized: scrubbedCauses(observed.pessimized, locations),
+		...scrubbedCauses(observed, locations),
 	} satisfies StoredSession;
 	return await writeSession(staging, {
 		messages: outcome.messages,

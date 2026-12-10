@@ -32,7 +32,7 @@ const STUB = {
 	runtime: 'stub',
 	overrides: { '~standard': { version: 1, vendor: 'stub', validate: () => ({ value: {} }) } },
 	version: async () => await Promise.resolve('1.0.0'),
-	scope: () => ({ units: [], executes: false, roots: [] }),
+	scope: () => ({ excerpts: [], executes: false, roots: [] }),
 	start() {
 		throw new TypeError('No session starts in this test.');
 	},

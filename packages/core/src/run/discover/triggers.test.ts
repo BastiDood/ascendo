@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import type { PluginScope, Unit, UnitKind } from '#adapter/harness.ts';
+import type { Excerpt, Activation, PluginScope } from '#adapter/harness.ts';
 
 import {
 	resolveTriggers,
@@ -18,27 +18,31 @@ const HARNESSES = [
 			[
 				'probe',
 				scope(
-					unit(TRIAGE, 'skill', ['triage-v2', 'triage-issues']),
-					unit('skills/review/SKILL.md', 'skill', ['review']),
-					unit('agents/review.md', 'agent', ['review']),
+					anchor(TRIAGE, 'skill', ['triage-v2', 'triage-issues']),
+					anchor('skills/review/SKILL.md', 'skill', ['review']),
+					anchor('agents/review.md', 'agent', ['review']),
 				),
 			],
-			['other', scope(unit('agents/lint.md', 'agent', ['lint']))],
+			['other', scope(anchor('agents/lint.md', 'agent', ['lint']))],
 		]),
 	],
-	['codex', new Map([['probe', scope(unit(TRIAGE, 'skill', ['triage-issues']))]])],
+	['codex', new Map([['probe', scope(anchor(TRIAGE, 'skill', ['triage-issues']))]])],
 ] satisfies HarnessScopes[];
 
-function scope(...units: readonly Unit[]) {
-	return { units, executes: false, roots: [] } satisfies PluginScope;
+function scope(...excerpts: readonly Excerpt[]) {
+	return { excerpts, executes: false, roots: [] } satisfies PluginScope;
 }
 
-function unit(anchor: string, kind: UnitKind, names: readonly string[]) {
-	return { anchor, kind, names, members: [], includes: [], executes: false } satisfies Unit;
+function anchor(path: string, kind: Activation['kind'], names: readonly string[]) {
+	return {
+		path,
+		part: 'body',
+		activation: { kind, names, includes: [], executes: false, surface: false },
+	} satisfies Excerpt;
 }
 
 describe(resolveTriggers, () => {
-	test('resolves every name of a unit to its anchor for each harness', () => {
+	test('resolves every name of an excerpt to its ID for each harness', () => {
 		expect.assertions(1);
 
 		const triggers = { skills: [{ plugin: 'probe', name: 'triage-v2' }], agents: [] };
@@ -48,7 +52,7 @@ describe(resolveTriggers, () => {
 				plugin: 'probe',
 				kind: 'skill',
 				name: 'triage-v2',
-				units: new Map([['claude', `probe:${TRIAGE}`]]),
+				excerpts: new Map([['claude', `probe:body:${TRIAGE}`]]),
 			},
 		]);
 	});
@@ -69,9 +73,13 @@ describe(resolveTriggers, () => {
 			{
 				...review,
 				kind: 'skill',
-				units: new Map([['claude', 'probe:skills/review/SKILL.md']]),
+				excerpts: new Map([['claude', 'probe:body:skills/review/SKILL.md']]),
 			},
-			{ ...review, kind: 'agent', units: new Map([['claude', 'probe:agents/review.md']]) },
+			{
+				...review,
+				kind: 'agent',
+				excerpts: new Map([['claude', 'probe:body:agents/review.md']]),
+			},
 		]);
 	});
 
@@ -88,7 +96,7 @@ describe(resolveTriggers, () => {
 		).toThrow(UnknownTriggerError);
 	});
 
-	test('names the harness for which a trigger names no unit', () => {
+	test('names the harness for which a trigger names no excerpt', () => {
 		expect.assertions(1);
 
 		expect(() =>

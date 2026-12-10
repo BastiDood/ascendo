@@ -1,6 +1,14 @@
 import type { DatabaseAdapter } from '#adapter/database.ts';
 import type { Harness } from '#adapter/harness.ts';
 
+/** One entry of `unsafeReads`: the scripts that it selects and the files that running them can read. */
+export interface ReadsEntry {
+	/** Patterns in the syntax of `.gitignore` relative to the plugin root. */
+	readonly files: readonly string[];
+	/** Patterns in the syntax of `.gitignore` relative to the plugin root. */
+	readonly reads: readonly string[];
+}
+
 /** The default export of `evals/+config.ts`. */
 export interface Config {
 	/**
@@ -20,4 +28,11 @@ export interface Config {
 	readonly maxRuns?: number;
 	/** The names of the plugins that every case loads together, unless a case or a turn names its own. Defaults to every plugin of the plugin source. */
 	readonly plugins?: readonly string[];
+	/**
+	 * The files that the scripts of each plugin can read, by plugin name. A session that names a
+	 * selected script observes the files that its entry reads instead of every loaded plugin. Ascendo
+	 * cannot check a declaration. A script that reads more than its entry says makes a reuse stale.
+	 * Every reuse that trusts a declaration shows in the report.
+	 */
+	readonly unsafeReads?: Readonly<Record<string, readonly ReadsEntry[]>>;
 }

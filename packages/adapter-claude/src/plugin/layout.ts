@@ -25,6 +25,23 @@ export const SOURCE = 'source';
  */
 export const PROCESS_PATHS = ['hooks/hooks.json', 'monitors/monitors.json', '.lsp.json', 'bin'];
 
+/**
+ * Files at or below these paths Claude Code reads on its own into every session. `PROCESS_PATHS` and
+ * the components of `skills/`, `commands/`, and `agents/` are not among them. The paths match in
+ * any letter case. Every path that a manifest names joins them.
+ */
+export const LOADED_PATHS = [
+	'.claude-plugin',
+	'plugin.json',
+	SETTINGS,
+	'.mcp.json',
+	'hooks',
+	'monitors',
+	'output-styles',
+	'themes',
+	'workflows',
+];
+
 /** The shell spellings of the plugin root and the skill directory. Claude Code exports neither to the shell of the agent. */
 export const ROOTS = [
 	`\${CLAUDE_PLUGIN_ROOT}`,

@@ -1,7 +1,8 @@
-import type { AgentPlugin, Invoked, UnitId } from '#adapter/harness.ts';
+import type { ExcerptId, Invoked } from '#adapter/harness.ts';
 import type { SkillRun, Trigger } from '#contract/grade.ts';
 import { compareCodeUnits } from '#order.ts';
 import type { ExpectedTrigger } from '#run/discover/index.ts';
+import type { SessionPlugin } from '#run/observe/index.ts';
 
 /** Each run of a skill in the order that the session ran them. */
 export function skillsOf(invoked: readonly Invoked[]) {
@@ -13,33 +14,33 @@ export function skillsOf(invoked: readonly Invoked[]) {
 	}, []);
 }
 
-/** The units of the plugins under test that fired, each once, sorted. */
+/** The excerpts of the plugins under test that fired, each once, sorted. */
 export function triggersOf(invoked: readonly Invoked[]) {
-	const fired = invoked.values().reduce((units, { unit }) => {
-		if (typeof unit === 'string') units.add(unit);
-		return units;
-	}, new Set<UnitId>());
+	const fired = invoked.values().reduce((excerpts, { excerpt }) => {
+		if (typeof excerpt === 'string') excerpts.add(excerpt);
+		return excerpts;
+	}, new Set<ExcerptId>());
 	return [...fired].sort(compareCodeUnits);
 }
 
 /**
  * The triggers of a run of `harness` as the report shows them. Each one appears once. They come in
- * the order of `compareTriggers`. Each expected trigger whose unit fired keeps the name that the case
- * writes. Each other unit that fired shows by the first name that the plugin scope of `harness` gives
- * it.
+ * the order of `compareTriggers`. Each expected trigger whose excerpt fired keeps the name that the
+ * case writes. Each other excerpt that fired shows by the first name that the plugin scope of
+ * `harness` gives it.
  */
 export function namedTriggers(
-	fired: readonly UnitId[],
+	fired: readonly ExcerptId[],
 	expected: readonly ExpectedTrigger[],
 	harness: string,
-	plugins: ReadonlyMap<string, Pick<AgentPlugin, 'scope'>>,
+	plugins: ReadonlyMap<string, Pick<SessionPlugin, 'index'>>,
 ) {
 	const named = new Map<string, Trigger>();
-	for (const unit of fired) {
-		const matches = expected.filter(({ units }) => units.get(harness) === unit);
+	for (const id of fired) {
+		const matches = expected.filter(({ excerpts }) => excerpts.get(harness) === id);
 		for (const { plugin, kind, name } of matches.length > 0
 			? matches
-			: [unitTrigger(unit, plugins)]) {
+			: [excerptTrigger(id, plugins)]) {
 			const trigger = { plugin, kind, name } satisfies Trigger;
 			named.set(triggerKey(trigger), trigger);
 		}
@@ -48,18 +49,19 @@ export function namedTriggers(
 }
 
 /**
- * A unit by its first name in the scope of its plugin. An adapter reports a unit only for a name of
- * the scope. The chain key covers the scope digest. A reused session thus fired only units that the
- * current scope names.
+ * An excerpt by its first name in the scope of its plugin. An adapter reports an excerpt only for a
+ * name of the scope. The chain key covers the scope digest. A reused session thus fired only
+ * excerpts that the current scope names.
  */
-function unitTrigger(unit: UnitId, plugins: ReadonlyMap<string, Pick<AgentPlugin, 'scope'>>) {
-	for (const [plugin, { scope }] of plugins) {
-		const scoped = scope.units.find(({ anchor }) => `${plugin}:${anchor}` === unit);
-		const name = scoped?.names[0];
-		if (typeof scoped === 'undefined' || typeof name === 'undefined') continue;
-		if (scoped.kind !== 'doc') return { plugin, kind: scoped.kind, name } satisfies Trigger;
+function excerptTrigger(id: ExcerptId, plugins: ReadonlyMap<string, Pick<SessionPlugin, 'index'>>) {
+	const plugin = id.slice(0, id.indexOf(':'));
+	const copy = plugins.get(plugin);
+	const activation = copy?.index.activations.get(id);
+	const name = activation?.names[0];
+	if (typeof activation === 'undefined' || typeof name === 'undefined') {
+		throw new TypeError(`No plugin scope names the excerpt ${id}.`);
 	}
-	throw new TypeError(`No plugin scope names the unit ${unit}.`);
+	return { plugin, kind: activation.kind, name } satisfies Trigger;
 }
 
 /** The order of triggers by plugin, kind, and name. */

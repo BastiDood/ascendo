@@ -36,3 +36,10 @@ export function codexManifestOf(manifests: ReadonlyMap<string, JsonObject>) {
 		if (typeof manifest !== 'undefined') return { path, manifest };
 	}
 }
+
+/**
+ * Files at or below these paths Codex reads on its own into every session. The manifests and the
+ * skills are not among them. The overlay and the migrated commands are in `.codex-plugin/`. Codex reads `hooks/` only
+ * for a plugin whose manifest has no `hooks`. The paths match in any letter case.
+ */
+export const LOADED_PATHS = ['.codex-plugin', 'hooks', '.mcp.json', 'mcp.json', '.app.json'];

@@ -1,5 +1,8 @@
 import {
 	conditionLabel,
+	disclosureText,
+	disclosureWarnings,
+	excerptLabel,
 	pessimizationText,
 	pessimizationWarnings,
 	type Cause,
@@ -7,6 +10,7 @@ import {
 	type Flag,
 	type FinishedRun,
 	type RunRecord,
+	type Warning,
 } from '@ascendo/core';
 import { formatRate } from '@ascendo/format';
 import { Icon } from '@ascendo/ui/icon.tsx';
@@ -205,13 +209,13 @@ function generationText(condition: RunRecord['condition'], { number, reuse }: Ch
 			return `${ran} The closest stored generation holds only ${completed} completed ${completed === 1 ? 'attempt' : 'attempts'}.`;
 		}
 		case 'changed':
-			return `${ran} These units changed since the closest stored generation: ${reuse.units.join(', ')}.`;
+			return `${ran} These excerpts changed since the closest stored generation: ${reuse.excerpts.map(excerpt => excerptLabel(excerpt)).join(', ')}.`;
 		case 'unreadable':
 			return `${ran} The store cannot read the observations of its stored attempts.`;
 	}
 }
 
-/** The session or a recorded turn that it continues observed a plugin whole. The case lost its fine-grained reuse. */
+/** The session or a recorded turn that it continues observed a plugin whole. The case lost its reuse by excerpt. */
 export const PESSIMIZED = 'icon-[lucide--unlink]';
 
 /**
@@ -222,19 +226,45 @@ export const PESSIMIZED = 'icon-[lucide--unlink]';
 export function PessimizedIcon({ run: { pessimized } }: { run: FinishedRun }) {
 	if (pessimized.length === 0) return null;
 
-	const label = Array.from(pessimizationWarnings(pessimized), warning => {
-		const { turn, causes } = warning;
-		const head = [pessimizationText(warning)];
-		if (typeof turn !== 'undefined') head.push(`Recorded turn: ${turn}.`);
-		const lines = [head.join(' ')];
-		for (const { kind, text } of causes) lines.push(`${causeLabel(kind)}: ${text.trimEnd()}`);
-		return lines.join('\n');
-	});
+	const label = Array.from(pessimizationWarnings(pessimized), warning =>
+		warningLabel(pessimizationText(warning), warning),
+	);
 	return (
 		<span class="flex text-caution">
 			<Icon class={PESSIMIZED} label={label.join('\n\n')} />
 		</span>
 	);
+}
+
+/** The session or a recorded turn that it continues ran scripts that `unsafeReads` declares. The reuse trusts the declaration. */
+export const DISCLOSED = 'icon-[lucide--file-key]';
+
+/**
+ * Each set of declared scripts that the session or a recorded turn ran. Its label gives one warning
+ * for each plugin and set of scripts of each session with its recorded turn and its causes.
+ */
+export function DisclosedIcon({ run: { disclosed } }: { run: FinishedRun }) {
+	if (disclosed.length === 0) return null;
+
+	const label = Array.from(disclosureWarnings(disclosed), warning =>
+		warningLabel(disclosureText(warning), warning),
+	);
+	return (
+		<span class="flex text-muted-foreground">
+			<Icon class={DISCLOSED} label={label.join('\n\n')} />
+		</span>
+	);
+}
+
+/** The text of a warning, its recorded turn where it applies, then each call and each line of an output that caused it. */
+function warningLabel(text: string, { turn, causes }: Warning) {
+	const head = [text];
+	if (typeof turn !== 'undefined') head.push(`Recorded turn: ${turn}.`);
+	const lines = [head.join(' ')];
+	for (const { kind, text: cause } of causes) {
+		lines.push(`${causeLabel(kind)}: ${cause.trimEnd()}`);
+	}
+	return lines.join('\n');
 }
 
 function causeLabel(kind: Cause['kind']) {

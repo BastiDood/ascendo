@@ -41,6 +41,7 @@ The file system defines the Suite. Discovery loads and checks the whole Suite be
 - `concurrency` is the most Sessions that run at the same time: agent Sessions, Votes, and Recordings together. It defaults to 1.
 - `maxRuns` is the most Runs of each Case in each Condition that the Waves of `full` plan for a Role. It defaults to 10. It is at least 3.
 - `plugins` lists the Plugins that every Case loads together. It defaults to every Plugin of the Plugin Source. A name that the Plugin Source does not provide fails the Run.
+- `unsafeReads` declares what the scripts of each Plugin can read. It maps the name of a Plugin to a list of entries `{ files, reads }`. `files` selects scripts. `reads` names the files that running them can read. Ascendo trusts each declaration and shows every reuse that relies on it as a Disclosure. The rules of the entries are in [Declared Reads](./src/run/plugin/ARCHITECTURE.md#declared-reads).
 
 The YAML front matter of `+prompt.md` and of a Turn can override the settings of a Harness in a section named by the Harness ID, such as `claude: { maxTurns: 20 }`. The front matter of a Judge can override the settings of the judge Harness the same way. Discovery takes each section out of the front matter and checks it with the override schema of its Harness. A section that the schema rejects fails the Run. A section for a Harness that the Suite does not run is an unknown key. The strict front matter rejects it.
 
@@ -114,13 +115,13 @@ A Conversation is a tree of Turns. Each `<turn>.md` holds one user message. Its 
 A Turn is recorded once for each Generation of its Chain. Every Case that continues it resumes that Recording. A Recording holds:
 
 - The Session of the Harness, such as the session file of Claude Code or the rollout of Codex.
-- Its metadata: the Harness versions that recorded the Turn and the Turns that it continues, the recording time, and the cost and the tokens that the recording Session reported. A Session that resumes or forks a transcript reports its totals again. Each Session that continues the Turn therefore subtracts the recorded totals and counts only its own spend. The metadata also holds the Observation and the Pessimizations of the recording Session, as an Attempt does.
+- Its metadata: the Harness versions that recorded the Turn and the Turns that it continues, the recording time, and the cost and the tokens that the recording Session reported. A Session that resumes or forks a transcript reports its totals again. Each Session that continues the Turn therefore subtracts the recorded totals and counts only its own spend. The metadata in `meta.json` also holds the Observation of the recording Session in `observed`, its Pessimizations in `pessimized`, and its Disclosures in `disclosed`. An Attempt holds the same.
 - The Workspace after the Turn.
 - The serialized database of each Fake Server after the Turn.
 
 The Harness replaces the temporary directory of the Invocation, the working directory, the home, the state directory, the root of each loaded Plugin, and the session ID by placeholders. A path holds the placeholder of the longest of these directories that contains it. The directory that holds the Plugin Roots thus becomes `{{ascendo:invocation}}/+plugins/...`. The placeholders make the Recording portable. The Harness restores them for each Session that continues the Turn. It replaces each path in every spelling that it writes the path in. Each spelling gets a placeholder of its own. The Harness restores each spelling as it was. Core reads the forward-slash form of a path as the path itself. That form therefore comes back in the native form. Windows reads both.
 
-`asc run` records a Turn when the Generation that it chooses holds no Recording (see [Cache](#cache)). A Generation of a Turn is valid when its Recording exists and every Unit that the Recording observed has the same digest now. No minimum of Attempts applies. A Recording is a fixed start, like the Workspace of a Case. No tally counts it. A Turn thus records once. It records again only when its own Observation no longer holds or under `--force`.
+`asc run` records a Turn when the Generation that it chooses holds no Recording (see [Cache](#cache)). A Generation of a Turn is valid when its Recording exists and every Excerpt that the Recording observed has the same digest now. No minimum of Attempts applies. A Recording is a fixed start, like the Workspace of a Case. No tally counts it. A Turn thus records once. It records again only when its own Observation no longer holds or under `--force`.
 
 A Case that continues a Turn therefore measures how the Plugins do after this Recording, not over every way that the Turn could go. A new Recording changes the start digest of every Case that continues it. That starts a new Chain for each. The Chain Key of a Turn covers:
 
@@ -177,17 +178,17 @@ triggers:
       name: code-reviewer
 ```
 
-Each Unit of a Plugin Scope has a kind: a skill, an agent, or a doc. A command is a skill. A doc has no name. A Plugin Scope names each skill and each agent within its Plugin. A skill and an agent can carry the same name.
+An Excerpt that a name invokes has a kind: a skill or an agent. A command is a skill. No name invokes any other Excerpt. A Plugin Scope names each skill and each agent within its Plugin. A skill and an agent can carry the same name.
 
-The Harness reports each skill and each agent that a Session ran as a record of its kind. A name that resolves to a Unit of a Plugin under test gives the record its Plugin, its name within the Plugin, and its Unit. Any other record keeps the name as the Harness wrote it and has no Plugin.
+The Harness reports each skill and each agent that a Session ran as a record of its kind. A name that resolves to an Excerpt of a Plugin under test gives the record its Plugin, its name within the Plugin, and its Excerpt. Any other record keeps the name as the Harness wrote it and has no Plugin.
 
 - The skills of the Run are every record of a skill.
-- The Triggers of the Run are the Units that fired. Each appears once. A Harness can name one Unit in several ways, such as by its directory and by the `name` of its front matter. Every name of a Unit therefore counts as the same Trigger.
+- The Triggers of the Run are the Excerpts that fired by their IDs, such as `probe:body:skills/triage/SKILL.md`. Each appears once. A Harness can name one Excerpt in several ways, such as by its directory and by the `name` of its front matter. Every name of an Excerpt therefore counts as the same Trigger.
 - A Trigger of any loaded Plugin counts.
 
-Discovery resolves each entry of `skills` and `agents` among the Units of that kind in the Plugin Scope of every Harness that runs the Case. It looks only in the Plugins that the Case loads. A Trigger of a Plugin that the Case does not load fails the Run. So does a Trigger that names no Unit of its kind for one of the Harnesses. The error names that Harness.
+Discovery resolves each entry of `skills` and `agents` among the Excerpts of that kind in the Plugin Scope of every Harness that runs the Case. It looks only in the Plugins that the Case loads. A Trigger of a Plugin that the Case does not load fails the Run. So does a Trigger that names no Excerpt of its kind for one of the Harnesses. The error names that Harness.
 
-The counts and the `MISSED` flag compare Units. Each Trigger in the report has its Plugin, its kind, and its name. The report shows an expected Trigger by the name that the Case writes. It shows any other Unit that fired by the first name that the Plugin Scope of the Harness gives it. For each Case, the report shows how often each expected Trigger fired in the completed Runs of the Plugin Condition. It also shows which other skills or agents of the Plugin fired. A Case whose expected Trigger did not fire in every completed Run of the Plugin Condition has the flag `MISSED`.
+The counts and the `MISSED` flag compare Excerpts. Each Trigger in the report has its Plugin, its kind, and its name. The report shows an expected Trigger by the name that the Case writes. It shows any other Excerpt that fired by the first name that the Plugin Scope of the Harness gives it. For each Case, the report shows how often each expected Trigger fired in the completed Runs of the Plugin Condition. It also shows which other skills or agents of the Plugin fired. A Case whose expected Trigger did not fire in every completed Run of the Plugin Condition has the flag `MISSED`.
 
 A Run whose Trigger did not fire still counts toward the scores and the Verdict (intent-to-treat). The Verdict measures what installing the Plugin does. Leaving those Runs out would bias the Verdict toward the Plugin: the Runs that the Plugin handles badly are the ones that would leave.
 
@@ -256,7 +257,7 @@ The Chain Key covers what changes the Session:
 - the overrides of the Harness
 - the start: `+world.ts` and `+workspace/` of the Case, or the Recording of the Turn that the Case continues
 
-The Chain Key leaves out the Units of the Plugins. The Generations of the Chain check them by the Observations of their Sessions. The scope digest covers the shape of the Plugin Scope: how it splits the Plugin into Units, which parts run code, and its Roots. An adapter that classifies the same files differently thus starts new Chains. No Observation of the old shape is reused.
+The Chain Key leaves out the on-demand Excerpts of the Plugins. The Generations of the Chain check them by the Observations of their Sessions. The scope digest covers the shape of the Plugin Scope and the declared reads of the Plugin: which Excerpts are on demand, the edges between them, which Excerpts run code, and the Roots. An adapter that classifies the same files differently thus starts new Chains. So does an `unsafeReads` entry that reaches other files. No Observation of the old shape is reused.
 
 The Session Key is the digest of the Chain Key and the Generation. The home of a Session, the grade key, and the judgement key cover it. A reused Generation thus reuses its grades and Votes.
 
@@ -277,7 +278,7 @@ No key covers the version of a Harness or of Ascendo. For the Claude Harness, th
 
 ### Generations
 
-Each stored Attempt records its Observation at the time of the Run: the Plugins that it observed Whole and the digest of each Unit that it observed. A Plugin that it observed Whole counts as one Unit with its full digest. The Attempt also records each Pessimization.
+Each stored Attempt records its Observation at the time of the Run in `observed` of its `session.json`: the Plugins that it observed Whole in `whole` and the digest of each Excerpt that it observed in `excerpts`. A Plugin that it observed Whole counts as the ID `<plugin>:*` with its full digest. The Attempt also records each Pessimization in `pessimized` and each Disclosure in `disclosed`.
 
 A Generation is a number below its Chain: `1`, `2`, and so on. Its number says nothing about the state of the Plugins. The directory of a Chain lists its Generations. The Store therefore needs no index.
 
@@ -285,8 +286,8 @@ A Generation is a number below its Chain: `1`, `2`, and so on. Its number says n
 
 An Invocation chooses one Generation for each Chain. It memoizes the choice by Chain Key. Every Attempt of the Chain uses it, those of the Second Wave included:
 
-1. Read the record of every stored Attempt of every Generation once. Errored Attempts count too. An errored Attempt runs again. It still ran. It may have read a Unit before it failed. Leaving it out would hide that Runs reach the Unit.
-2. A Generation is **valid** when every Unit that any of its Attempts observed has the same digest now. An Attempt whose record is unreadable leaves its Generation invalid.
+1. Read the record of every stored Attempt of every Generation once. Errored Attempts count too. An errored Attempt runs again. It still ran. It may have read an Excerpt before it failed. Leaving it out would hide that Runs reach the Excerpt.
+2. A Generation is **valid** when every Excerpt that any of its Attempts observed has the same digest now. An Attempt whose record is unreadable leaves its Generation invalid.
 3. In the Plugin Condition, a valid Generation also needs at least 3 completed Attempts: the First Wave. Errored Attempts do not count toward it.
 4. The valid Generation with the most completed Attempts wins. A tie goes to the lower number.
 5. Without a valid Generation, the Chain starts the Generation after the highest one. A new Generation starts empty. Sessions of two plugin states thus never mix.
@@ -299,15 +300,15 @@ A Turn chooses the Generation of its Chain the same way, once for each Invocatio
 
 ### Whole-Case Invalidation
 
-When one Attempt of a Case observed a changed Unit, every Attempt of the Case runs again in a new Generation. Rerunning only the affected Attempts would bias the Case toward the old Plugin. Whether a Run reads a file is decided before it sees the file. A fresh rerun of an affected Attempt may therefore skip the file. The edited path then ends up under-represented.
+When one Attempt of a Case observed a changed Excerpt, every Attempt of the Case runs again in a new Generation. Rerunning only the affected Attempts would bias the Case toward the old Plugin. Whether a Run reads a file is decided before it sees the file. A fresh rerun of an affected Attempt may therefore skip the file. The edited path then ends up under-represented.
 
 ### The First Wave as a Minimum
 
-Reuse still depends on the samples that it reuses. Take a Case whose Runs reach a Unit with probability $p$. Take an edit of that Unit. With $N$ stored Attempts, none of them read the Unit with probability $(1 - p)^N$. The Case is then reused. Its samples hold no Run of the edited branch. Over chance, its pass rate is off by
+Reuse still depends on the samples that it reuses. Take a Case whose Runs reach an Excerpt with probability $p$. Take an edit of that Excerpt. With $N$ stored Attempts, none of them read the Excerpt with probability $(1 - p)^N$. The Case is then reused. Its samples hold no Run of the edited branch. Over chance, its pass rate is off by
 
 $$\text{bias} = (1 - p)^N \cdot p \cdot (q_{\text{skip}} - q_{\text{new}})$$
 
-Here $q_{\text{skip}}$ is the pass rate of the Runs that skip the Unit. $q_{\text{new}}$ is that of the Runs that read the edited Unit. The worst case over $p$ is $\frac{1}{N+1} \left(\frac{N}{N+1}\right)^N |q_{\text{skip}} - q_{\text{new}}|$:
+Here $q_{\text{skip}}$ is the pass rate of the Runs that skip the Excerpt. $q_{\text{new}}$ is that of the Runs that read the edited Excerpt. The worst case over $p$ is $\frac{1}{N+1} \left(\frac{N}{N+1}\right)^N |q_{\text{skip}} - q_{\text{new}}|$:
 
 | N Attempts | 1    | 2    | 3     | 4    | 5    | 7    | 10   |
 | ---------- | ---- | ---- | ----- | ---- | ---- | ---- | ---- |
@@ -320,14 +321,16 @@ A Generation of the Plugin Condition is therefore reused only with the 3 complet
 Each rule below makes more of a Case stale than its reads prove. Each one errs on the side of a rerun. The first three change the Chain Key. They show in no warning. The `inputs` of the report hold the current surface digest and scope digest of each Plugin. `generations` gives `new` as the reuse of each Chain that such a change started. Each other rule makes a Plugin Whole. The reporters show it as a Pessimization of the Run with its reason.
 
 - A change of the Surface of a Plugin reruns every Case that loads it. The Surface reaches the context of every Session that loads the Plugin. No Observation can rule it out.
-- A change of the scope digest starts new Chains for every Case of the Harness that loads the Plugin. The old Observations name Units of the old split. A reuse by them could miss a change.
+- A change of the scope digest starts new Chains for every Case of the Harness that loads the Plugin. The old Observations name Excerpts of the old shape. A reuse by them could miss a change.
 - A Plugin that runs code in every Session, such as through hooks, makes every Plugin of the Plugin Set Surface in full. A process of the Plugin can read the files of every Plugin of the Session. Ascendo cannot see these reads.
-- A Session that observes a Unit that runs code, such as a skill with an inline shell command, observes every loaded Plugin Whole (`executes`). The code can read every Plugin.
-- A call or an output that names a file that is not inert observes every loaded Plugin Whole (`file`). The file can be a script or data that a script reads.
+- A Session that loads an Excerpt that runs code, such as a skill with an inline shell command, observes every loaded Plugin Whole (`executes`). The code can read every Plugin.
+- A call or an output that names a file that is not inert observes every loaded Plugin Whole (`file`). The file can be a script or data that a script reads. A script that `unsafeReads` declares is the exception. A mention that names a declared script and a file that no entry declares is still `file`.
 - A marker that no path of a Plugin follows and a `..` after the start of a marker observe every loaded Plugin Whole (`unexplained`). Either can reach the Root of any Plugin.
 - A call that names a Plugin through its Root, a directory, a glob, or a variable observes that Plugin Whole (`unexplained`). Ascendo cannot tell which files it reads. A Root without a separator after it also observes each Plugin whose Root extends it Whole, such as `tracker-v2/` for `tracker*`.
-- A Plugin whose loaded content the Harness cannot map to a Unit is Whole (`unmapped`). A name of a skill or an agent that no Plugin Scope explains observes every loaded Plugin Whole (`unmapped`).
+- A Plugin whose loaded content the Harness cannot map to an Excerpt is Whole (`unmapped`). A name of a skill or an agent that no Plugin Scope explains observes every loaded Plugin Whole (`unmapped`).
 - An opaque Session observes every loaded Plugin Whole (`opaque`). The Harness cannot account for each of its tool calls.
+
+Only `unsafeReads` makes less of a Case stale than its reads prove. A Session that names a declared script observes the on-demand Excerpts of every file that the declaration reaches. It records a Disclosure with the call or the line of output (see [Attribution](./src/run/observe/ARCHITECTURE.md#attribution)). The reporters show each Disclosure as a warning of the Run. An edit of a file that the script reads but the declaration misses leaves the Case stale.
 
 ### Writes
 
@@ -341,7 +344,7 @@ Every change of the Store becomes visible through one rename on the volume of th
 - Only finished Sessions and finished grades are stored. A Session is stored as soon as it ends. That is before grading. A stop during grading therefore keeps it. The next Invocation only grades it again.
 - An Attempt whose Session ended with an error result is never reused. The next Invocation runs it again. Its error can come from the Harness, the API, or the network. The new Session replaces the Attempt, its grades included. A Plugin Generation with fewer than 3 completed Attempts is not reused at all. Its Chain starts a new Generation (see [The First Wave as a Minimum](#the-first-wave-as-a-minimum)).
 - The stored Session of a Recording, the normalized transcript, the record, and the trace have the temporary directory of the Invocation, the working directory, the home, the state directory, and the Plugin Roots replaced by the placeholders of Recordings. A path above the temporary directory of the Invocation, such as the temp directory of the OS, keeps its spelling. Files that the agent wrote into the Workspace, rows in the databases, and the rationales of grades and judgements keep their paths.
-- The call or the line of output of a Pessimization is stored with the Attempt like its transcript. The Store scrubs its text of the locations of the Session before it writes the text as JSON. A path that the text escapes itself, such as one in a string of a script, is then still found.
+- The call or the line of output of a Pessimization or a Disclosure is stored with the Attempt like its transcript. The Store scrubs its text of the locations of the Session before it writes the text as JSON. A path that the text escapes itself, such as one in a string of a script, is then still found.
 - Nothing that Ascendo stores of a Session holds the credential of the Harness. A Session can still find it. `{{ascendo:credential}}` therefore replaces its exact value. Core replaces it in what the Harness reports, in the arguments of each tool call, in the files of the Workspace, and in what a Judge reports. This happens before the Graders run. The Harness replaces it in the raw log. An encoded credential, such as Base64, does not match.
 - The raw SDK stream of each Recording, agent Session, and Vote goes to `.ascendo/local/logs/<harness>/`. Its path there is the path of its entry below `store/<harness>/`: `raw.jsonl` for a Recording or an Attempt and `<vote>.jsonl` for a Vote. Nothing reads the logs back. They record what happened for debugging.
 - An Invocation deletes no entry that it does not replace, except the Generations of a Chain that `--force` replaces. An entry of an older Chain Key stays in the Store until `asc clean` deletes it (see [Results](#results)). No read finds it until its inputs return, such as after a revert or a switch of branches. Without `--force`, every Generation of a Chain stays too. The lookup finds an old one again when its Observations hold, such as after a revert.
@@ -512,8 +515,9 @@ The suite report of each Harness is a versioned JSON document that core exports 
 - `startedAt` is the start of the Invocation.
 - The report holds the Mode and the globs that selected its Cases. The globs are empty for the whole Suite.
 - It holds every Run with every Grader score, rationale, and Vote. It holds the Triggers that fired.
-- `generations` of each Case gives the Generation that each Condition used and `reuse`: the reason that the Invocation reused its stored Attempts or ran them again. A rerun names the changed Units of the closest stored Generation as `<plugin>:<path>`. It names `<plugin>:*` for a Plugin that a Session observed Whole.
+- `generations` of each Case gives the Generation that each Condition used and `reuse`: the reason that the Invocation reused its stored Attempts or ran them again. The reuse `changed` lists in `excerpts` the changed Excerpts of the closest stored Generation as `<plugin>:<part>:<path>`. It names `<plugin>:*` for a Plugin that a Session observed Whole.
 - `pessimized` of each finished Run gives every Pessimization of its Session and of each Recording that it continues: the Plugin and the reason. A Pessimization of the reason `unexplained` or `file` also gives its `cause`: the call or the line of output that caused it. The `kind` of a cause is `call` or `output`. Its `text` is redacted. A Pessimization of a Recording names the Turn as `<conversation>/<turn>`. Its cause is not in the transcript of the Run.
+- `disclosed` of each finished Run gives every Disclosure of its Session and of each Recording that it continues: the Plugin, the declared scripts that the cause names in `files`, and the `cause`. The cause has the form of the cause of a Pessimization. A Disclosure of a Recording names the Turn the same way.
 - `reused` of each finished Run and of each Grader score says whether the Session, the score, or the Votes came from the Store.
 - `versions` of each finished Run gives the Harness versions that ran its Session and those that cast its Votes. `stale` says whether one of them is not the current one.
 - The Session details of the agent and of each Vote give the model, the outcome, the turns, the duration, the errors, the cost, and the input, output, cache-read, and cache-creation tokens of each model. They hold only what every Harness reports. The cost appears only when the Harness prices the Session.
@@ -536,7 +540,7 @@ Each Invocation adds a report. Only the clean operation deletes one. It deletes 
 
 The clean operation also deletes the evidence of the Store that the current Suite no longer uses. A Chain is in use when `asc run full` of the whole current Suite would compute its Chain Key: every Case, both Conditions, and every Harness. The clean operation computes the keys with the planning pass of `asc run`. It discovers the Suite and computes the keys. It runs no Session, writes nothing, and starts no Harness. A Case that continues a Turn gets a Chain Key from each kept Recording of the Turn. By default, every stored Recording is kept. A run computes the Chain Keys below the one Recording that it chooses. A revert can make another one the chosen Recording again. Nothing in the Store of a Harness that the configuration no longer lists is in use, its plans included.
 
-- By default, it keeps every Generation of a Chain in use and every plan of a Harness that the configuration lists. The Chain Key covers everything but the Units of the Plugins. A Generation whose Observations no longer hold thus becomes valid again when its Plugin is reverted. The Store keeps the evidence that such a revert reuses.
+- By default, it keeps every Generation of a Chain in use and every plan of a Harness that the configuration lists. The Chain Key covers everything but the on-demand Excerpts of the Plugins. A Generation whose Observations no longer hold thus becomes valid again when its Plugin is reverted. The Store keeps the evidence that such a revert reuses.
 - With `--aggressive`, it keeps only the Generation of each Chain in use that the next Invocation chooses. It keeps none when no Generation is valid. Only the Chains below the kept Recording of a Turn are in use. It keeps only the plans whose keys come from the chosen Generations: the plan of each Role of the whole Suite. It thus gives up the reuse after a revert to free disk.
 
 It deletes the raw logs of each deleted entry with it.

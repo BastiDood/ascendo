@@ -71,7 +71,7 @@ export async function runAgent(
 		),
 		session: turn.session,
 		observed: {
-			units: mentioned.map(({ unit }) => unit),
+			excerpts: mentioned.map(({ excerpt }) => excerpt),
 			whole,
 			...sessionReads(rollouts, restored),
 		},

@@ -173,8 +173,8 @@ function recordedTurn(
 			recordedAt: Temporal.Now.instant().toString({ smallestUnit: 'second' }),
 			carried: totals,
 			observed: digestObserved(seen, digests),
-			pessimized: scrubbedCauses(
-				seen.pessimized,
+			...scrubbedCauses(
+				seen,
 				locationsOf(
 					{ invocation: directory, cwd, home, state },
 					plugins,

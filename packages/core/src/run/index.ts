@@ -471,7 +471,7 @@ async function pinContextOf(
 					surface: digests.surface,
 					scope: digests.scope,
 					executes: scope.executes,
-					units: Object.fromEntries(digests.units),
+					excerpts: Object.fromEntries(digests.excerpts),
 				},
 			]),
 		),
@@ -504,8 +504,13 @@ async function attemptOrInterrupt(
 }
 
 export {
+	disclosureText,
+	disclosureWarnings,
+	excerptLabel,
 	pessimizationText,
 	pessimizationWarnings,
+	type DisclosureWarning,
+	type Warning,
 	type FinishedRun,
 	type Report,
 	type ReportedCase,
@@ -513,7 +518,7 @@ export {
 	type SizedVerdict,
 	type Sizing,
 } from './report.ts';
-export type { Cause, Pessimization, PessimizationReason } from './observe/index.ts';
+export type { Cause, Disclosure, Pessimization, PessimizationReason } from './observe/index.ts';
 export type { ChosenGeneration, Reuse } from './generation.ts';
 export type {
 	CaseSummary,

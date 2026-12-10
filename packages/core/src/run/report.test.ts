@@ -1,7 +1,13 @@
 import { describe, expect, test } from 'vitest';
 
 import type { Pessimization } from './observe/index.ts';
-import { pessimizationsOf, pessimizationWarnings } from './report.ts';
+import {
+	disclosureWarnings,
+	excerptLabel,
+	pessimizationWarnings,
+	turnWarningsOf,
+	type RunDisclosure,
+} from './report.ts';
 
 const OWN = { plugin: 'probe', reason: 'opaque' } satisfies Pessimization;
 const PARENT = {
@@ -11,17 +17,17 @@ const PARENT = {
 } satisfies Pessimization;
 const ROOT = { plugin: 'other', reason: 'executes' } satisfies Pessimization;
 
-describe(pessimizationsOf, () => {
+describe(turnWarningsOf, () => {
 	test('names the turn of each warning of a recorded turn in the order of the conversation', () => {
 		expect.assertions(1);
 
 		// The walk finds the nearest turn first. Its parent follows.
 		const turns = [
-			{ turn: 'triage/second', pessimized: [PARENT] },
-			{ turn: 'triage/first', pessimized: [ROOT] },
+			{ turn: 'triage/second', warnings: [PARENT] },
+			{ turn: 'triage/first', warnings: [ROOT] },
 		];
 
-		expect(pessimizationsOf([OWN], turns)).toStrictEqual([
+		expect(turnWarningsOf<Pessimization>([OWN], turns)).toStrictEqual([
 			{ ...ROOT, turn: 'triage/first' },
 			{ ...PARENT, turn: 'triage/second' },
 			OWN,
@@ -53,5 +59,44 @@ describe(pessimizationWarnings, () => {
 			{ plugin: 'other', reason: 'unexplained', causes: [exec] },
 			{ plugin: 'pair', reason: 'file', causes: [line] },
 		]);
+	});
+});
+
+describe(disclosureWarnings, () => {
+	test('gives one warning for each session, plugin, and set of scripts', () => {
+		expect.assertions(1);
+
+		const page = {
+			kind: 'call',
+			text: 'Bash uv run {{ascendo:plugin:oncall}}/scripts/page.py',
+		} as const;
+		const line = {
+			kind: 'output',
+			text: 'ran {{ascendo:plugin:oncall}}/scripts/page.py',
+		} as const;
+		const disclosed = [
+			{ plugin: 'oncall', files: ['scripts/page.py'], cause: page, turn: 'triage/first' },
+			{ plugin: 'oncall', files: ['scripts/page.py'], cause: page },
+			{ plugin: 'oncall', files: ['scripts/page.py', 'scripts/ack.py'], cause: page },
+			{ plugin: 'oncall', files: ['scripts/page.py'], cause: line },
+		] satisfies RunDisclosure[];
+
+		expect([...disclosureWarnings(disclosed)]).toStrictEqual([
+			{ plugin: 'oncall', files: ['scripts/page.py'], turn: 'triage/first', causes: [page] },
+			{ plugin: 'oncall', files: ['scripts/page.py'], causes: [page, line] },
+			{ plugin: 'oncall', files: ['scripts/page.py', 'scripts/ack.py'], causes: [page] },
+		]);
+	});
+});
+
+describe(excerptLabel, () => {
+	test.for([
+		['probe:file:scripts/render.py', 'probe:scripts/render.py'],
+		['probe:body:skills/triage/SKILL.md', 'probe:skills/triage/SKILL.md (body)'],
+		['probe:*', 'probe:*'],
+	] as const)('shows %s as %s', ([id, label]) => {
+		expect.assertions(1);
+
+		expect(excerptLabel(id)).toBe(label);
 	});
 });

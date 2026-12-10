@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest';
 
-import type { Root, SessionReads, Unit } from '#adapter/harness.ts';
+import type { Excerpt, Activation, PluginScope, Root, SessionReads } from '#adapter/harness.ts';
 
-import { observeSession, type SessionPlugin } from './index.ts';
+import { excerptIndexOf, observeSession, type SessionPlugin } from './index.ts';
 import { pathTrieOf } from './mention.ts';
 
 const TOKENS = [
@@ -14,89 +14,130 @@ const TOKENS = [
 
 const CODEX = '.codex/plugins/cache/ascendo/';
 
-const TRACKER = {
-	name: 'tracker',
-	copy: 'tracker',
-	trie: pathTrieOf([
-		'.claude-plugin/plugin.json',
-		'README.md',
-		'agents/reviewer.md',
-		'skills/caf\u00E9/SKILL.md',
-		'skills/run/SKILL.md',
-		'skills/triage/SKILL.md',
-		'skills/triage/notes.md',
-		'skills/triage/notes.md.txt',
-		'skills/triage/references/labels.md',
-		'skills/triage/references/labels.md.v2.md',
-		'skills/triage/scripts/label.sh',
-	]),
-	scope: {
-		units: [
-			unit('skills/triage/SKILL.md', {
-				names: ['tracker:triage'],
-				members: [
-					{ path: 'skills/triage/SKILL.md', part: 'body' },
-					{ path: 'skills/triage/notes.md.txt', part: 'file' },
-					{ path: 'skills/triage/scripts/label.sh', part: 'file' },
-				],
-			}),
-			unit('skills/triage/notes.md'),
-			unit('skills/triage/references/labels.md'),
-			unit('skills/triage/references/labels.md.v2.md'),
-			unit('skills/run/SKILL.md', { executes: true }),
-			unit('skills/caf\u00E9/SKILL.md'),
-			unit('agents/reviewer.md', { includes: ['skills/triage/SKILL.md'] }),
-		],
-		executes: false,
-		roots: [...TOKENS, { marker: CODEX, path: 'tracker/local/' }],
-	},
+const TRACKER_FILES = [
+	'.claude-plugin/plugin.json',
+	'README.md',
+	'agents/reviewer.md',
+	'skills/caf\u00E9/SKILL.md',
+	'skills/run/SKILL.md',
+	'skills/triage/SKILL.md',
+	'skills/triage/notes.md',
+	'skills/triage/notes.md.txt',
+	'skills/triage/references/labels.md',
+	'skills/triage/references/labels.md.v2.md',
+	'skills/triage/scripts/label.sh',
+	'skills/triage/scripts/label.sh.orig',
+	'skills/triage/scripts/sync.py',
+];
+
+/** Every file of the tracker but the manifest and `README.md`, which are surface. */
+const TRACKER_EXCERPTS = [
+	body('skills/triage/SKILL.md', { kind: 'skill', names: ['triage'] }),
+	file('skills/triage/notes.md'),
+	file('skills/triage/notes.md.txt'),
+	file('skills/triage/references/labels.md'),
+	file('skills/triage/references/labels.md.v2.md'),
+	file('skills/triage/scripts/label.sh'),
+	file('skills/triage/scripts/label.sh.orig'),
+	file('skills/triage/scripts/sync.py'),
+	body('skills/run/SKILL.md', { kind: 'skill', names: ['run'], executes: true }),
+	body('skills/caf\u00E9/SKILL.md', { kind: 'skill', names: ['caf\u00E9'] }),
+	body('agents/reviewer.md', {
+		kind: 'agent',
+		names: ['reviewer'],
+		includes: ['body:skills/triage/SKILL.md'],
+	}),
+];
+
+const TRACKER = plugin('tracker', TRACKER_FILES, TRACKER_EXCERPTS, [
+	...TOKENS,
+	{ marker: CODEX, path: 'tracker/local/' },
+]);
+
+/** Scripts of the tracker that `unsafeReads` declares. `sync.py` reads the labels and the surface `README.md`. */
+const READS = new Map([
+	[
+		'skills/triage/scripts/sync.py',
+		new Set([
+			'skills/triage/scripts/sync.py',
+			'skills/triage/references/labels.md',
+			'README.md',
+		]),
+	],
+	['skills/triage/scripts/label.sh', new Set(['skills/triage/scripts/label.sh'])],
+]);
+
+const DECLARED = {
+	...TRACKER,
+	index: excerptIndexOf('tracker', TRACKER.scope, READS),
 } satisfies SessionPlugin;
 
-const OTHER = {
-	name: 'other',
-	copy: 'other',
-	trie: pathTrieOf(['.claude-plugin/plugin.json', 'skills/ping/SKILL.md']),
-	scope: {
-		units: [unit('skills/ping/SKILL.md')],
-		executes: false,
-		roots: [...TOKENS, { marker: CODEX, path: 'other/local/' }],
-	},
-} satisfies SessionPlugin;
+const OTHER = plugin(
+	'other',
+	['.claude-plugin/plugin.json', 'skills/auto/SKILL.md', 'skills/ping/SKILL.md'],
+	[
+		body('skills/ping/SKILL.md', { kind: 'skill', names: ['ping'] }),
+		body('skills/auto/SKILL.md', { kind: 'skill', names: ['auto'], surface: true }),
+	],
+	[...TOKENS, { marker: CODEX, path: 'other/local/' }],
+);
 
 /** The probe plugin of the live runs in the form that Codex installs. */
-const PROBE = {
-	name: 'probe',
-	copy: 'probe',
-	trie: pathTrieOf([
+const PROBE = plugin(
+	'probe',
+	[
 		'.claude-plugin/plugin.json',
 		'agents/lint.v2 x.md',
 		'agents/reviewer.md',
 		'commands/hello.md',
 		'skills/triage.v2/SKILL.md',
-	]),
-	scope: {
-		units: [unit('skills/triage.v2/SKILL.md')],
-		executes: false,
-		roots: [{ marker: CODEX, path: 'probe/local/' }],
-	},
-} satisfies SessionPlugin;
+	],
+	[body('skills/triage.v2/SKILL.md', { kind: 'skill', names: ['triage-v2'] })],
+	[{ marker: CODEX, path: 'probe/local/' }],
+);
 
-function unit(anchor: string, more: Partial<Unit> = {}) {
+function plugin(
+	name: string,
+	files: readonly string[],
+	excerpts: readonly Excerpt[],
+	roots: readonly Root[],
+) {
+	const scope = { excerpts, executes: false, roots } satisfies PluginScope;
 	return {
-		anchor,
-		kind: 'skill',
-		names: [],
-		members: [{ path: anchor, part: 'body' }],
-		includes: [],
-		executes: false,
-		...more,
-	} satisfies Unit;
+		name,
+		copy: name,
+		trie: pathTrieOf(files),
+		scope,
+		index: excerptIndexOf(name, scope, new Map<string, ReadonlySet<string>>()),
+	} satisfies SessionPlugin;
 }
 
-const TRIAGE = 'tracker:skills/triage/SKILL.md';
-const LABELS = 'tracker:skills/triage/references/labels.md';
-const LABELS_V2 = 'tracker:skills/triage/references/labels.md.v2.md';
-const PROBE_TRIAGE = 'probe:skills/triage.v2/SKILL.md';
+function body(
+	path: string,
+	{
+		kind,
+		names,
+		includes = [],
+		executes = false,
+		surface = false,
+	}: Pick<Activation, 'kind' | 'names'> & Partial<Activation>,
+) {
+	return {
+		path,
+		part: 'body',
+		activation: { kind, names, includes, executes, surface },
+	} satisfies Excerpt;
+}
+
+function file(path: string) {
+	return { path, part: 'file' } satisfies Excerpt;
+}
+
+const TRIAGE = 'tracker:body:skills/triage/SKILL.md';
+const LABELS = 'tracker:file:skills/triage/references/labels.md';
+const LABELS_V2 = 'tracker:file:skills/triage/references/labels.md.v2.md';
+const SYNC = 'tracker:file:skills/triage/scripts/sync.py';
+const PROBE_TRIAGE = 'probe:body:skills/triage.v2/SKILL.md';
 const BOTH = ['other', 'tracker'];
 
 /** The temporary directory of the live runs that omits the name of the user. */
@@ -112,28 +153,32 @@ describe(observeSession, () => {
 			observe({ opaque: true, calls: ['cat /run/+plugins/tracker/skills/triage/SKILL.md'] }),
 		).toStrictEqual({
 			whole: BOTH,
-			units: [],
+			excerpts: [],
 			reasons: ['opaque'],
 		});
-		expect(observe({ opaque: true }, [])).toStrictEqual({ whole: [], units: [], reasons: [] });
-	});
-
-	test('closes the units that the harness loaded over their includes', () => {
-		expect.assertions(1);
-
-		expect(observe({ units: ['tracker:agents/reviewer.md'] })).toStrictEqual({
+		expect(observe({ opaque: true }, [])).toStrictEqual({
 			whole: [],
-			units: ['tracker:agents/reviewer.md', TRIAGE],
+			excerpts: [],
 			reasons: [],
 		});
 	});
 
-	test('observes every loaded plugin whole for a loaded unit that runs code', () => {
+	test('closes the excerpts that the harness loaded over their includes', () => {
 		expect.assertions(1);
 
-		expect(observe({ units: ['tracker:skills/run/SKILL.md'] })).toStrictEqual({
+		expect(observe({ excerpts: ['tracker:body:agents/reviewer.md'] })).toStrictEqual({
+			whole: [],
+			excerpts: ['tracker:body:agents/reviewer.md', TRIAGE],
+			reasons: [],
+		});
+	});
+
+	test('observes every loaded plugin whole for a loaded excerpt that runs code', () => {
+		expect.assertions(1);
+
+		expect(observe({ excerpts: ['tracker:body:skills/run/SKILL.md'] })).toStrictEqual({
 			whole: BOTH,
-			units: ['tracker:skills/run/SKILL.md'],
+			excerpts: [],
 			reasons: ['executes'],
 		});
 	});
@@ -143,15 +188,17 @@ describe(observeSession, () => {
 
 		expect(observe({ whole: ['other'] })).toStrictEqual({
 			whole: ['other'],
-			units: [],
+			excerpts: [],
 			reasons: ['unmapped'],
 		});
 	});
 
-	test('rejects a unit or a plugin that the session did not load', () => {
+	test('rejects an excerpt or a plugin that the session did not load', () => {
 		expect.assertions(2);
 
-		expect(() => observe({ units: ['tracker:skills/gone/SKILL.md'] })).toThrow('no unit');
+		expect(() => observe({ excerpts: ['tracker:body:skills/gone/SKILL.md'] })).toThrow(
+			'no loaded plugin invokes',
+		);
 		expect(() => observe({ whole: ['gone'] })).toThrow('did not load');
 	});
 
@@ -190,7 +237,7 @@ describe(observeSession, () => {
 		[
 			'NFD',
 			'cat /run/+plugins/tracker/skills/cafe\u0301/SKILL.md',
-			['tracker:skills/caf\u00E9/SKILL.md'],
+			['tracker:body:skills/caf\u00E9/SKILL.md'],
 		],
 		['a file: URL', 'Read file:///C:/run/%2Bplugins/tracker/skills/triage/SKILL.md', [TRIAGE]],
 		['~ and the Codex install', `cat ~/${CODEX}tracker/local/skills/triage/SKILL.md`, [TRIAGE]],
@@ -215,12 +262,13 @@ describe(observeSession, () => {
 			[LABELS, LABELS_V2],
 		],
 		['a surface file', 'cat /run/+plugins/tracker/README.md', []],
-	] as const)('attributes a read to its unit: %s', ([, call, units]) => {
+		['a surface excerpt', 'cat /run/+plugins/other/skills/auto/SKILL.md', []],
+	] as const)('attributes a read to its excerpt: %s', ([, call, excerpts]) => {
 		expect.assertions(1);
 
 		expect(observe({ calls: [call] }, [TRACKER, OTHER, PROBE])).toStrictEqual({
 			whole: [],
-			units,
+			excerpts,
 			reasons: [],
 		});
 	});
@@ -242,7 +290,7 @@ describe(observeSession, () => {
 
 		expect(observe({ calls: [call] })).toStrictEqual({
 			whole: ['tracker'],
-			units: [],
+			excerpts: [],
 			reasons: ['unexplained'],
 		});
 	});
@@ -256,7 +304,7 @@ describe(observeSession, () => {
 			observe({ calls: ['ls /run/+plugins/tracker*'] }, [TRACKER, OTHER, extended]),
 		).toStrictEqual({
 			whole: ['tracker', 'tracker-v2'],
-			units: [],
+			excerpts: [],
 			reasons: ['unexplained'],
 		});
 	});
@@ -281,32 +329,28 @@ describe(observeSession, () => {
 
 			expect(observe({ calls: [call] })).toStrictEqual({
 				whole: BOTH,
-				units: [],
+				excerpts: [],
 				reasons: ['unexplained'],
 			});
 		},
 	);
 
 	test.for([
-		['a script', 'bash /run/+plugins/tracker/skills/triage/scripts/label.sh', [TRIAGE]],
+		['a script', 'bash /run/+plugins/tracker/skills/triage/scripts/label.sh'],
 		[
 			'a glob after a file name that reaches data',
 			'cat /run/+plugins/tracker/skills/triage/notes.md*',
-			[TRIAGE, 'tracker:skills/triage/notes.md'],
 		],
-		['a manifest', 'cat /run/+plugins/other/.claude-plugin/plugin.json', []],
-	] as const)(
-		'observes every plugin whole for a file that is not inert: %s',
-		([, call, units]) => {
-			expect.assertions(1);
+		['a manifest', 'cat /run/+plugins/other/.claude-plugin/plugin.json'],
+	] as const)('observes every plugin whole for a file that is not inert: %s', ([, call]) => {
+		expect.assertions(1);
 
-			expect(observe({ calls: [call] })).toStrictEqual({
-				whole: BOTH,
-				units,
-				reasons: ['file'],
-			});
-		},
-	);
+		expect(observe({ calls: [call] })).toStrictEqual({
+			whole: BOTH,
+			excerpts: [],
+			reasons: ['file'],
+		});
+	});
 
 	test('observes a token for every plugin that has the file and every other plugin whole', () => {
 		expect.assertions(2);
@@ -315,7 +359,7 @@ describe(observeSession, () => {
 			observe({ calls: [`cat \${CLAUDE_PLUGIN_ROOT}/skills/triage/SKILL.md`] }),
 		).toStrictEqual({
 			whole: ['other'],
-			units: [TRIAGE],
+			excerpts: [TRIAGE],
 			reasons: ['unexplained'],
 		});
 		expect(
@@ -324,7 +368,7 @@ describe(observeSession, () => {
 			}),
 		).toStrictEqual({
 			whole: ['tracker'],
-			units: ['other:skills/ping/SKILL.md'],
+			excerpts: ['other:body:skills/ping/SKILL.md'],
 			reasons: ['unexplained'],
 		});
 	});
@@ -341,22 +385,22 @@ describe(observeSession, () => {
 		[
 			'rg -l from an ancestor directory in the live run',
 			'../../../..\\+plugins\\probe\\skills\\triage.v2\\SKILL.md\r\n',
-			{ whole: [], units: [PROBE_TRIAGE], reasons: [] },
+			{ whole: [], excerpts: [PROBE_TRIAGE], reasons: [] },
 		],
 		[
 			'Get-ChildItem -Recurse from an ancestor directory, which names directories',
 			`\r\n    Directory: ${TEMP}\\+plugins\\probe\\skills\\triage.v2\r\n\r\nMode                 LastWriteTime         Length Name\r\n----                 -------------         ------ ----\r\n-a----        12/06/2026     17:21             98 SKILL.md\r\n`,
-			{ whole: ['probe'], units: [], reasons: ['unexplained'] },
+			{ whole: ['probe'], excerpts: [], reasons: ['unexplained'] },
 		],
 		[
 			'a table that cuts a path short in the live run',
 			`\r\nFullName\r\n--------\r\n${CODEX_HOME}\\plugins\\cache\\ascendo\\p...\r\n`,
-			{ whole: ['probe', 'tracker'], units: [], reasons: ['unexplained'] },
+			{ whole: ['probe', 'tracker'], excerpts: [], reasons: ['unexplained'] },
 		],
 		[
 			'a token that only a command spells',
 			`\${CLAUDE_PLUGIN_ROOT}/skills/triage/SKILL.md`,
-			{ whole: [], units: [], reasons: [] },
+			{ whole: [], excerpts: [], reasons: [] },
 		],
 	] as const)('observes the paths of a listing: %s', ([, output, expected]) => {
 		expect.assertions(1);
@@ -371,7 +415,7 @@ describe(observeSession, () => {
 
 		expect(observe({ outputs: [output] }, [PROBE, TRACKER])).toStrictEqual({
 			whole: ['probe', 'tracker'],
-			units: [PROBE_TRIAGE],
+			excerpts: [],
 			reasons: ['file'],
 		});
 	});
@@ -386,12 +430,12 @@ describe(observeSession, () => {
 
 		expect(observe({ outputs: [hits] }, [PROBE, TRACKER])).toStrictEqual({
 			whole: [],
-			units: [PROBE_TRIAGE, TRIAGE],
+			excerpts: [PROBE_TRIAGE, TRIAGE],
 			reasons: [],
 		});
 		expect(observe({ outputs: [`${hits}${climb}`] }, [PROBE, TRACKER])).toStrictEqual({
 			whole: ['probe', 'tracker'],
-			units: [PROBE_TRIAGE, TRIAGE],
+			excerpts: [],
 			reasons: ['unexplained'],
 		});
 	});
@@ -401,7 +445,7 @@ describe(observeSession, () => {
 
 		const call = 'ls /run/+plugins/tracker/skills';
 		const { pessimized } = observeSession([TRACKER, OTHER], {
-			units: [],
+			excerpts: [],
 			whole: [],
 			calls: [call, call],
 			outputs: [],
@@ -412,14 +456,116 @@ describe(observeSession, () => {
 			{ plugin: 'tracker', reason: 'unexplained', cause: { kind: 'call', text: call } },
 		]);
 	});
+
+	test('observes a surface excerpt that a name loads', () => {
+		expect.assertions(1);
+
+		expect(observe({ excerpts: ['other:body:skills/auto/SKILL.md'] })).toStrictEqual({
+			whole: [],
+			excerpts: ['other:body:skills/auto/SKILL.md'],
+			reasons: [],
+		});
+	});
+
+	test.for([
+		['call', 'uv run /run/+plugins/tracker/skills/triage/scripts/sync.py'],
+		['output', '/run/+plugins/tracker/skills/triage/scripts/sync.py: 3 labels'],
+	] as const)(
+		'observes what a declared script reads and discloses it from a %s',
+		([kind, text]) => {
+			expect.assertions(2);
+
+			const reads = { calls: [], outputs: [], [`${kind}s`]: [text, text] };
+			const { whole, excerpts, pessimized, disclosed } = observeSession([DECLARED, OTHER], {
+				excerpts: [],
+				whole: [],
+				opaque: false,
+				...reads,
+			});
+
+			expect({ whole, excerpts, pessimized }).toStrictEqual({
+				whole: new Set<string>(),
+				excerpts: new Set([SYNC, LABELS]),
+				pessimized: [],
+			});
+			expect(disclosed).toStrictEqual([
+				{
+					plugin: 'tracker',
+					files: ['skills/triage/scripts/sync.py'],
+					cause: { kind, text },
+				},
+			]);
+		},
+	);
+
+	test('discloses nothing for a declared script beside a plugin that runs code in every session', () => {
+		expect.assertions(2);
+
+		const call = 'uv run /run/+plugins/tracker/skills/triage/scripts/sync.py';
+		const running = { ...OTHER, scope: { ...OTHER.scope, executes: true } };
+		const { whole, pessimized, disclosed } = observeSession([DECLARED, running], {
+			excerpts: [],
+			whole: [],
+			calls: [call],
+			outputs: [],
+			opaque: false,
+		});
+
+		expect([...whole].sort()).toStrictEqual(BOTH);
+		expect({ reasons: pessimized.map(({ reason }) => reason), disclosed }).toStrictEqual({
+			reasons: ['file', 'file'],
+			disclosed: [],
+		});
+	});
+
+	test('discloses nothing for a declared script of a plugin that a later call makes whole', () => {
+		expect.assertions(2);
+
+		const { whole, pessimized, disclosed } = observeSession([DECLARED, OTHER], {
+			excerpts: [],
+			whole: [],
+			calls: [
+				'uv run /run/+plugins/tracker/skills/triage/scripts/sync.py',
+				'cat /run/+plugins/tracker/skills/triage/scripts/label.sh.orig',
+			],
+			outputs: [],
+			opaque: false,
+		});
+
+		expect([...whole].sort()).toStrictEqual(BOTH);
+		expect({ reasons: pessimized.map(({ reason }) => reason), disclosed }).toStrictEqual({
+			reasons: ['file', 'file'],
+			disclosed: [],
+		});
+	});
+
+	test('observes every plugin whole for a mention of a declared and an undeclared script', () => {
+		expect.assertions(2);
+
+		// The path of the declared `label.sh` also starts the path of `label.sh.orig`.
+		const call = 'bash /run/+plugins/tracker/skills/triage/scripts/label.sh';
+		const { whole, pessimized, disclosed } = observeSession([DECLARED, OTHER], {
+			excerpts: [],
+			whole: [],
+			calls: [call],
+			outputs: [],
+			opaque: false,
+		});
+
+		expect([...whole].sort()).toStrictEqual(BOTH);
+		expect({ reasons: pessimized.map(({ reason }) => reason), disclosed }).toStrictEqual({
+			reasons: ['file', 'file'],
+			disclosed: [],
+		});
+	});
 });
 
 function observe(
 	reads: Partial<SessionReads>,
 	plugins: readonly SessionPlugin[] = [TRACKER, OTHER],
 ) {
-	const { whole, units, pessimized } = observeSession(plugins, {
-		units: [],
+	const { whole, excerpts, pessimized } = observeSession(plugins, {
+		excerpts: [],
 		whole: [],
 		calls: [],
 		outputs: [],
@@ -428,7 +574,7 @@ function observe(
 	});
 	return {
 		whole: [...whole].sort(),
-		units: [...units].sort(),
+		excerpts: [...excerpts].sort(),
 		reasons: [...new Set(pessimized.map(({ reason }) => reason))].sort(),
 	};
 }

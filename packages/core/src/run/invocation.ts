@@ -7,6 +7,7 @@ import type { Recording } from './history/index.ts';
 import type { Homes } from './homes.ts';
 import type { ChainLocks } from './lock/index.ts';
 import type { Memo } from './memo.ts';
+import type { ExcerptIndex } from './observe/index.ts';
 import type { PathTrie } from './observe/mention.ts';
 import type { TurnJob } from './plan/index.ts';
 import type { ScopedCopy } from './plugin/index.ts';
@@ -16,9 +17,10 @@ import type { HarnessVersions } from './stale.ts';
 import type { StartCopy, StartOrigin } from './starts.ts';
 import type { ChainGeneration, Store } from './store.ts';
 
-/** A copy of a plugin with its plugin scope for the harness. Observation finds its files through the trie. */
+/** A copy of a plugin with its plugin scope for the harness. Observation finds its files through the trie and their excerpts through the index. */
 export interface ObservedCopy extends ScopedCopy {
 	readonly trie: PathTrie;
+	readonly index: ExcerptIndex;
 }
 
 /** A fake server with the digest of its directory and of the modules that it imports from elsewhere. */
@@ -37,7 +39,7 @@ export interface Invocation {
 	readonly runtime: Runtime;
 	/** Every plugin of the plugin source with the scope of this harness by name. A session loads the plugins of its set. */
 	readonly plugins: ReadonlyMap<string, ObservedCopy>;
-	/** The current digest of each unit and each whole plugin (`<plugin>:*`), which stored observations must match. */
+	/** The current digest of each excerpt and each whole plugin (`<plugin>:*`), which stored observations must match. */
 	readonly digests: ReadonlyMap<string, string>;
 	/** Every fake server of the suite and its digest by server ID. */
 	readonly servers: ReadonlyMap<string, DigestedServer>;

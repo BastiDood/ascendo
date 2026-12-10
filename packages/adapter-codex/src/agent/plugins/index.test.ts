@@ -35,7 +35,7 @@ describe(skillsIn, () => {
 					kind: 'skill',
 					plugin: 'probe',
 					name: 'triage-issues',
-					unit: 'probe:skills/triage.v2/SKILL.md',
+					excerpt: 'probe:body:skills/triage.v2/SKILL.md',
 				},
 			},
 		]);

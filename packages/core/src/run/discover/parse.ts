@@ -4,7 +4,7 @@ import { z } from 'zod';
 
 import { Row, type DatabaseAdapter } from '#adapter/database.ts';
 import type { Harness } from '#adapter/harness.ts';
-import type { Config } from '#contract/config.ts';
+import type { Config, ReadsEntry } from '#contract/config.ts';
 import type { GradeContext, Grader } from '#contract/grade.ts';
 import type {
 	Icon as IconContract,
@@ -19,6 +19,8 @@ import { ROLES } from '#run/role.ts';
 import { parseToolResult, type ToolResult } from '#run/servers/parse.ts';
 import { DEFAULT_MAX_RUNS, FIRST_WAVE } from '#run/wave.ts';
 import { accepts } from '#schema.ts';
+
+import type { NamedTrigger } from './triggers.ts';
 
 export class InvalidSuiteFileError extends AscendoError {
 	override readonly name = 'InvalidSuiteFileError';
@@ -125,13 +127,15 @@ const Schema = z.looseObject({ '~standard': StandardProps });
 
 const Count = z.int().min(1);
 
-// A skill or an agent of a plugin under test by its plugin and its name within the plugin.
-const ExpectedUnit = z.strictObject({ plugin: z.string().min(1), name: z.string().min(1) });
+const NamedTrigger = z.strictObject({
+	plugin: z.string().min(1),
+	name: z.string().min(1),
+}) satisfies z.ZodType<NamedTrigger>;
 
 // The skills and the agents that a case expects to fire. A case without them expects none.
 const Triggers = z.strictObject({
-	skills: z.array(ExpectedUnit).default([]),
-	agents: z.array(ExpectedUnit).default([]),
+	skills: z.array(NamedTrigger).default([]),
+	agents: z.array(NamedTrigger).default([]),
 });
 
 // Every case states what it measures, so that no verdict rests on a default.
@@ -238,12 +242,21 @@ const DatabaseExport = z.custom<DatabaseAdapter>(
 	'Expected a database adapter, such as DRIZZLE from @ascendo/state-drizzle.',
 );
 
+// The scripts that an entry of `unsafeReads` selects and the files that running them can read.
+const ReadsEntry = z
+	.strictObject({
+		files: z.array(z.string().min(1)).min(1).readonly(),
+		reads: z.array(z.string().min(1)).readonly(),
+	})
+	.readonly() satisfies z.ZodType<ReadsEntry>;
+
 const ConfigExport = z.strictObject({
 	harness: z.union([HarnessExport, z.array(HarnessExport).min(1)]),
 	database: DatabaseExport.exactOptional(),
 	concurrency: Count.default(1),
 	maxRuns: Count.min(FIRST_WAVE).default(DEFAULT_MAX_RUNS),
 	plugins: PluginSet.exactOptional(),
+	unsafeReads: z.record(z.string(), z.array(ReadsEntry).min(1).readonly()).readonly().default({}),
 }) satisfies z.ZodType<Config>;
 export type ConfigExport = z.infer<typeof ConfigExport>;
 

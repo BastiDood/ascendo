@@ -1,33 +1,33 @@
 # Observation
 
-A Session observes a Unit when its context can hold the Unit. It observes a Plugin Whole when Ascendo cannot tell which parts of the Plugin it reached. Ascendo never parses a command, a script, or a path. It matches the text of each tool call against strings that it computed itself. It assumes the whole Plugin wherever that match explains nothing. Over-invalidation is acceptable. A stale reuse is a bug.
+A Session observes an on-demand Excerpt when its context can hold the Excerpt. It observes a Plugin Whole when Ascendo cannot tell which parts of the Plugin it reached. Ascendo never parses a command, a script, or a path. It matches the text of each tool call against strings that it computed itself. It assumes the whole Plugin wherever that match explains nothing. Over-invalidation is acceptable. A stale reuse is a bug. The one exception is a script that `unsafeReads` declares. Its mention observes what the declaration says that it reads. The Session then records a Disclosure.
 
 ## Reads of a Session
 
 The Harness reports what a Session read:
 
-- the Units that the Harness loaded without a path, as `<plugin>:<anchor>`, such as an invoked skill, an agent, or an expanded command
-- the Plugins whose loaded content the adapter could not map to a Unit
-- the calls: the input of each tool call of every thread, subagents included, as text. A call holds the tool name and its full input with the working directory where the Harness records one.
+- the Excerpts that the Harness loaded without a path by their IDs, `<plugin>:<part>:<path>`, such as the body of an invoked skill, an agent, or an expanded command
+- the Plugins whose loaded content the adapter could not map to an Excerpt
+- the calls: the input of each tool call of every thread, subagents included, as text. A call holds the tool name and its full input with the working directory where the Harness records one. A Harness that attaches the files that a typed prompt names also reports each typed prompt as a call.
 - the outputs: the output of each tool call that can name the paths that it touched, such as `rg -l`, `Get-ChildItem -Recurse`, the search tools of Claude Code, and the report of a subagent
 - whether the Session is opaque: the adapter could not account for every tool call of the Session
 
-The Harness also resolves the name of each invoked skill or agent to its Unit.
+The Harness also resolves the name of each invoked skill or agent to its Excerpt.
 
 ## Steps
 
-Observation takes the loaded Plugins with their Plugin Scopes and the reads of a Session. It is pure. It returns the Plugins that the Session observed Whole, the observed Units, and a Pessimization for each Plugin that became Whole:
+Observation takes the loaded Plugins with their Plugin Scopes and the reads of a Session. It is pure. It returns the Plugins that the Session observed Whole, the observed Excerpts, a Pessimization for each Plugin that became Whole, and a Disclosure for each mention of declared scripts:
 
 1. An opaque Session observes every loaded Plugin Whole (`opaque`).
-2. Each Plugin that the adapter could not map is Whole (`unmapped`). The loaded Units are closed over the Units that they include. An agent thus observes the skills that it preloads. When one of them runs code, every loaded Plugin is Whole (`executes`). A process can read the files of every Plugin.
+2. Each Plugin that the adapter could not map is Whole (`unmapped`). The loaded Excerpts are closed over the Excerpts that they include. An agent thus observes the skills that it preloads. When one of them runs code, every loaded Plugin is Whole (`executes`). A process can read the files of every Plugin.
 3. Each call is matched against the Roots of every Plugin (see [Matching](#matching)).
 4. Each line of each output is matched the same way against the Roots with a path only. A token of the environment appears only in a command. A printed path ends at its line. A `..` on one line therefore cannot continue a marker on an earlier one. A call stays one text. A `..` after a `cd` into a Root climbs from that Root.
 
 A Pessimization of the reason `unexplained` or `file` holds the call or the line of an output that caused it. It also records which of the two caused it. No call and no line causes the other reasons.
 
-A Unit or a Plugin in the reads that the Session did not load is a bug of the adapter. Observation then throws.
+An Excerpt or a Plugin in the reads that the Session did not load is a bug of the adapter. Observation then throws.
 
-Core stores the Observation of each Attempt and each Recording with the digests of that time.
+Core stores the Observation, the Pessimizations, and the Disclosures of each Attempt and each Recording with the digests of that time.
 
 ## Roots
 
@@ -55,9 +55,12 @@ For each occurrence of a marker:
 
 For each candidate:
 
-- An inert file observes each Unit that it anchors or is a member of. An inert file of the Surface observes nothing.
-- A file that is not inert makes every loaded Plugin Whole (`file`). It can be a script or data that a script reads. Ascendo never analyses scripts.
+- An inert file observes its on-demand Excerpts: the whole file, or the body of a file that a name invokes. An inert file of the Surface observes nothing.
+- A file that is not inert and that `unsafeReads` declares observes the on-demand Excerpts of every file in its closure. The Session records a Disclosure: the Plugin, the declared files that the mention names, and the call or the line of output as its cause. When a loaded Plugin runs code in every Session, the Chain Key holds the full digest of every loaded Plugin. A declaration then narrows nothing. The declared file is `file` like any other.
+- Any other file that is not inert makes every loaded Plugin Whole (`file`). It can be a script or data that a script reads. Ascendo never analyses scripts. A mention that names declared and undeclared files together is `file`.
 - When nothing is collected, the candidate is Whole (`unexplained`). The text then names its Root, a directory, a glob before a file name, or a variable.
+
+The Disclosures of a Session are unique by Plugin, files, and cause. A Plugin that the Session observed Whole keeps no Excerpt and no Disclosure. Its full digest covers every Excerpt. Its reuse trusts no declaration. Ascendo cannot check a declaration. A declared script that reads a file outside its closure makes a reuse stale. The reporters therefore warn with each Disclosure.
 
 A `cd` into a Plugin, a working directory inside it, and a relative path from there therefore make the Plugin Whole. What a `cd` does is never worked out.
 

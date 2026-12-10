@@ -6,6 +6,7 @@ import { artifactsDirectory } from '#artifacts.ts';
 import { digestWithImports, ImportRecorder } from './digest/index.ts';
 import { discoverSuite, type DiscoveredPlugin } from './discover/index.ts';
 import type { DigestedServer, ObservedCopy } from './invocation.ts';
+import { excerptIndexOf } from './observe/index.ts';
 import { pathTrieOf } from './observe/mention.ts';
 import {
 	copyPlugins,
@@ -76,22 +77,28 @@ type HarnessScope = readonly [harness: string, scope: PluginScope];
  */
 async function discoverCopies(suite: string, loaded: LoadedSource<Plugin>, directory: string) {
 	const copies = await copyPlugins(loaded, directory);
-	const { scopes, ...discovered } = await discoverWithImports(suite, copies);
+	const { scopes, reads, ...discovered } = await discoverWithImports(suite, copies);
 	const plugins = new Map(
 		copies.values().map(copy => {
-			const trie = pathTrieOf(copy.files);
+			const { name, files } = copy;
 			const own = scopes.entries().reduce<HarnessScope[]>((found, [harness, byName]) => {
-				const scope = byName.get(copy.name);
+				const scope = byName.get(name);
 				if (typeof scope !== 'undefined') found.push([harness, scope]);
 				return found;
 			}, []);
-			const byHarness = scopeCopy(copy, own)
+			const declared = reads.get(name);
+			if (typeof declared === 'undefined') {
+				throw new TypeError(`Discovery resolved no unsafeReads of plugin ${name}.`);
+			}
+
+			const trie = pathTrieOf(files);
+			const byHarness = scopeCopy(copy, own, declared)
 				.entries()
-				.map(
-					([harness, scoped]) =>
-						[harness, { ...scoped, trie } satisfies ObservedCopy] as const,
-				);
-			return [copy.name, new Map(byHarness)] as const;
+				.map(([harness, scoped]) => {
+					const index = excerptIndexOf(name, scoped.scope, declared);
+					return [harness, { ...scoped, trie, index } satisfies ObservedCopy] as const;
+				});
+			return [name, new Map(byHarness)] as const;
 		}),
 	);
 	return { ...discovered, plugins };

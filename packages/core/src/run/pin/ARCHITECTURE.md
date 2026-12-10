@@ -63,7 +63,7 @@ The Store keeps `lite` cheap during iteration. A Baseline Session loads no Plugi
 
 A Pin cannot compare a Case whose definition changed. When the pinned Runs of the Case observed a part of a Plugin that changed too, nothing measures what the Plugin change did to the Case. Ascendo treats such a Case as a conflict.
 
-For each Condition of each Case, the Pin holds the union of the Observations of its pinned Runs and of the Recordings that they continue. For each Plugin of the Plugin Set of the Condition, it holds the surface digest and the scope digest of the Plugin in its Plugin Set and the digest of each observed Unit. A Plugin that a Run observed Whole counts as the Unit `<plugin>:*` with its full digest. A pinned Case conflicts when its definition changed and any of these digests differs from the current Plugins. `asc pin` takes the current digests from the `inputs` of the new report.
+For each Condition of each Case, the Pin holds the union of the Observations of its pinned Runs and of the Recordings that they continue. For each Plugin of the Plugin Set of the Condition, it holds the surface digest and the scope digest of the Plugin in its Plugin Set and the digest of each observed Excerpt in `excerpts` by its ID, `<plugin>:<part>:<path>`. A Plugin that a Run observed Whole counts as the ID `<plugin>:*` with its full digest. A pinned Case conflicts when its definition changed and any of these digests differs from the current Plugins. `asc pin` takes the current digests from the `inputs` of the new report.
 
 A conflict has these effects:
 

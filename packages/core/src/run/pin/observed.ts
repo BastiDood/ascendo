@@ -26,9 +26,9 @@ interface ObservingRun {
 export function unionOf(observations: readonly ObservedDigests[]) {
 	return {
 		whole: [...new Set(observations.flatMap(({ whole }) => whole))].sort(compareCodeUnits),
-		units: Object.fromEntries(
+		excerpts: Object.fromEntries(
 			observations
-				.flatMap(({ units }) => Object.entries(units))
+				.flatMap(({ excerpts }) => Object.entries(excerpts))
 				.sort(([a], [b]) => compareCodeUnits(a, b)),
 		),
 	} satisfies ObservedDigests;
@@ -36,7 +36,7 @@ export function unionOf(observations: readonly ObservedDigests[]) {
 
 /**
  * What the runs of each case observed in each condition. Every plugin of the set of the condition
- * counts with its digests in the set, even when no run observed a unit of it.
+ * counts with its digests in the set, even when no run observed an excerpt of it.
  */
 export function observationsOf(
 	{ definitions, plugins: digests }: Pick<PlannedInputs, 'definitions' | 'plugins'>,
@@ -48,7 +48,9 @@ export function observationsOf(
 		if (condition === 'baseline') continue;
 
 		const union = unions.getOrInsertComputed(id, () => new Map<string, string>());
-		for (const [unit, digest] of Object.entries(observed.units)) union.set(unit, digest);
+		for (const [excerpt, digest] of Object.entries(observed.excerpts)) {
+			union.set(excerpt, digest);
+		}
 	}
 
 	return Object.fromEntries(
@@ -78,15 +80,15 @@ function observationOf(
 			}
 
 			const whole = `${name}:*`;
-			const units =
+			const excerpts =
 				typeof union === 'undefined'
 					? []
 					: union
 							.entries()
-							.filter(([id]) => id === whole || Object.hasOwn(plugin.units, id))
+							.filter(([id]) => id === whole || Object.hasOwn(plugin.excerpts, id))
 							.toArray()
 							.sort(([a], [b]) => compareCodeUnits(a, b));
-			return [name, { ...link, units: Object.fromEntries(units) }];
+			return [name, { ...link, excerpts: Object.fromEntries(excerpts) }];
 		}),
 	);
 }

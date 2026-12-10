@@ -88,20 +88,20 @@ export function conflictOf(
 
 /**
  * The plugins whose observation differs from the current digests: the surface digest in the pinned
- * set, the scope digest, or the digest of an observed unit. A plugin that the plugin source no
+ * set, the scope digest, or the digest of an observed excerpt. A plugin that the plugin source no
  * longer has differs.
  */
 function* unheldOf(observed: CaseObservations[Condition], current: PlannedInputs['plugins']) {
 	const chain = chainOf(Object.keys(observed), current);
-	for (const [name, { surface, scope, units }] of Object.entries(observed)) {
+	for (const [name, { surface, scope, excerpts }] of Object.entries(observed)) {
 		const link = chain.get(name);
 		const plugin = current[name];
 		const holds =
 			link?.surface === surface &&
 			link.scope === scope &&
-			Object.entries(units).every(
+			Object.entries(excerpts).every(
 				([id, digest]) =>
-					(id === `${name}:*` ? plugin?.full : plugin?.units[id]) === digest,
+					(id === `${name}:*` ? plugin?.full : plugin?.excerpts[id]) === digest,
 			);
 		if (!holds) yield name;
 	}

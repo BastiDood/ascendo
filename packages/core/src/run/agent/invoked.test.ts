@@ -1,22 +1,23 @@
 import { describe, expect, test } from 'vitest';
 
-import type { AgentPlugin, Invoked } from '#adapter/harness.ts';
+import type { Invoked, PluginScope } from '#adapter/harness.ts';
 import type { ExpectedTrigger } from '#run/discover/index.ts';
+import { excerptIndexOf } from '#run/observe/index.ts';
 
 import { namedTriggers, skillsOf, triggersOf } from './invoked.ts';
 
-const TRIAGE = 'probe:skills/triage.v2/SKILL.md';
-const REVIEWER = 'probe:agents/reviewer.md';
+const TRIAGE = 'probe:body:skills/triage.v2/SKILL.md';
+const REVIEWER = 'probe:body:agents/reviewer.md';
 
 describe(triggersOf, () => {
-	test('keeps each unit once, whatever name fired it', () => {
+	test('keeps each excerpt once, whatever name fired it', () => {
 		expect.assertions(1);
 
 		const invoked = [
-			{ kind: 'skill', plugin: 'probe', name: 'triage-v2', unit: TRIAGE },
-			{ kind: 'agent', plugin: 'probe', name: 'code-reviewer', unit: REVIEWER },
+			{ kind: 'skill', plugin: 'probe', name: 'triage-v2', excerpt: TRIAGE },
+			{ kind: 'agent', plugin: 'probe', name: 'code-reviewer', excerpt: REVIEWER },
 			{ kind: 'skill', name: 'compact' },
-			{ kind: 'skill', plugin: 'probe', name: 'triage-issues', unit: TRIAGE },
+			{ kind: 'skill', plugin: 'probe', name: 'triage-issues', excerpt: TRIAGE },
 		] satisfies Invoked[];
 
 		expect(triggersOf(invoked)).toStrictEqual([REVIEWER, TRIAGE]);
@@ -25,43 +26,49 @@ describe(triggersOf, () => {
 
 describe(namedTriggers, () => {
 	const expected = [
-		{ plugin: 'probe', kind: 'skill', name: 'triage-v2', units: new Map([['claude', TRIAGE]]) },
+		{
+			plugin: 'probe',
+			kind: 'skill',
+			name: 'triage-v2',
+			excerpts: new Map([['claude', TRIAGE]]),
+		},
 		{
 			plugin: 'probe',
 			kind: 'skill',
 			name: 'triage-issues',
-			units: new Map([['claude', TRIAGE]]),
+			excerpts: new Map([['claude', TRIAGE]]),
 		},
 	] satisfies ExpectedTrigger[];
-	const unit = { members: [], includes: [], executes: false };
+	const activation = { includes: [], executes: false, surface: false };
+	const scope = {
+		excerpts: [
+			{
+				path: 'skills/triage.v2/SKILL.md',
+				part: 'body',
+				activation: { ...activation, kind: 'skill', names: ['triage-v2', 'triage-issues'] },
+			},
+			{
+				path: 'agents/reviewer.md',
+				part: 'body',
+				activation: { ...activation, kind: 'agent', names: ['code-reviewer'] },
+			},
+			{
+				path: 'commands/hello.md',
+				part: 'body',
+				activation: { ...activation, kind: 'skill', names: ['hello'] },
+			},
+		],
+		executes: false,
+		roots: [],
+	} satisfies PluginScope;
 	const plugins = new Map([
 		[
 			'probe',
-			{
-				scope: {
-					units: [
-						{
-							...unit,
-							anchor: 'skills/triage.v2/SKILL.md',
-							kind: 'skill',
-							names: ['triage-v2', 'triage-issues'],
-						},
-						{
-							...unit,
-							anchor: 'agents/reviewer.md',
-							kind: 'agent',
-							names: ['code-reviewer'],
-						},
-						{ ...unit, anchor: 'commands/hello.md', kind: 'skill', names: ['hello'] },
-					],
-					executes: false,
-					roots: [],
-				},
-			},
+			{ index: excerptIndexOf('probe', scope, new Map<string, ReadonlySet<string>>()) },
 		],
-	]) satisfies ReadonlyMap<string, Pick<AgentPlugin, 'scope'>>;
+	]);
 
-	test('names a fired unit after every expected trigger of the harness that names it', () => {
+	test('names a fired excerpt after every expected trigger of the harness that names it', () => {
 		expect.assertions(1);
 
 		expect(namedTriggers([TRIAGE], expected, 'claude', plugins)).toStrictEqual([
@@ -70,12 +77,12 @@ describe(namedTriggers, () => {
 		]);
 	});
 
-	test('names any other fired unit by its kind and the first name that its scope gives it', () => {
+	test('names any other fired excerpt by its kind and the first name that its scope gives it', () => {
 		expect.assertions(1);
 
 		expect(
 			namedTriggers(
-				[REVIEWER, TRIAGE, 'probe:commands/hello.md'],
+				[REVIEWER, TRIAGE, 'probe:body:commands/hello.md'],
 				expected,
 				'codex',
 				plugins,

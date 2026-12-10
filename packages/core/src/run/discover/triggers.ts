@@ -1,23 +1,23 @@
-import type { PluginScope, UnitId } from '#adapter/harness.ts';
+import type { ExcerptId, PluginScope } from '#adapter/harness.ts';
 import type { Trigger } from '#contract/grade.ts';
 import { AscendoError } from '#errors.ts';
 
 /** A skill or an agent by its plugin and its name within the plugin. */
-export interface NamedUnit {
+export interface NamedTrigger {
 	readonly plugin: string;
 	readonly name: string;
 }
 
 /** The skills and the agents that `triggers` of a case lists. */
 export interface CaseTriggers {
-	readonly skills: readonly NamedUnit[];
-	readonly agents: readonly NamedUnit[];
+	readonly skills: readonly NamedTrigger[];
+	readonly agents: readonly NamedTrigger[];
 }
 
-/** A trigger as the case writes it and the unit that it names for each harness that runs the case. */
+/** A trigger as the case writes it and the excerpt that it names for each harness that runs the case. */
 export interface ExpectedTrigger extends Trigger {
-	/** The unit that the trigger names by harness ID. */
-	readonly units: ReadonlyMap<string, UnitId>;
+	/** The excerpt that the trigger names by harness ID. */
+	readonly excerpts: ReadonlyMap<string, ExcerptId>;
 }
 
 /** The scope of each plugin for one harness by plugin name. */
@@ -67,7 +67,7 @@ export class UnknownTriggerError extends AscendoError implements UnknownTrigger 
 }
 
 /**
- * Resolves each trigger of a case through the names of the units of its kind in the plugin scopes of
+ * Resolves each trigger of a case through the names of the excerpts of its kind in the plugin scopes of
  * every harness that runs the case. A trigger resolves only within the `plugins` that the case loads.
  */
 export function resolveTriggers(
@@ -85,15 +85,20 @@ export function resolveTriggers(
 		const { plugin, kind, name } = trigger;
 		if (!loaded.has(plugin)) throw new UnloadedTriggerError({ case: evalCase, trigger });
 
-		const units = harnesses.map(([harness, scopes]) => {
-			const unit = scopes
+		const excerpts = harnesses.map(([harness, scopes]) => {
+			const excerpt = scopes
 				.get(plugin)
-				?.units.find(scoped => scoped.kind === kind && scoped.names.includes(name));
-			if (typeof unit === 'undefined') {
+				?.excerpts.find(
+					({ activation }) =>
+						activation?.kind === kind && activation.names.includes(name),
+				);
+			if (typeof excerpt === 'undefined') {
 				throw new UnknownTriggerError({ case: evalCase, trigger, harness });
 			}
-			return [harness, `${plugin}:${unit.anchor}` satisfies UnitId] as const;
+
+			const { part, path } = excerpt;
+			return [harness, `${plugin}:${part}:${path}` satisfies ExcerptId] as const;
 		});
-		return { plugin, kind, name, units: new Map(units) } satisfies ExpectedTrigger;
+		return { plugin, kind, name, excerpts: new Map(excerpts) } satisfies ExpectedTrigger;
 	});
 }

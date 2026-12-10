@@ -8,7 +8,7 @@ import {
 	type AgentPlugin,
 	type Invoked,
 	type LoadedPlugin,
-	type UnitId,
+	type ExcerptId,
 } from '@ascendo/core/adapter';
 
 import { CACHE, codexManifestOf, isManifest, MARKETPLACE, VERSION } from '#plugin/layout.ts';
@@ -20,7 +20,7 @@ export interface PluginSkill extends Invoked {
 	readonly plugin: string;
 	/** The name by which Codex lists the skill. It omits the name of the plugin. */
 	readonly name: string;
-	readonly unit: UnitId;
+	readonly excerpt: ExcerptId;
 }
 
 /** A skill that Codex reads below `plugins/cache/` of `CODEX_HOME`. */
@@ -31,7 +31,7 @@ export interface InstalledSkill {
 }
 
 /**
- * Installs each plugin as `codex plugin add` would. It writes to `plugins/cache/<marketplace>/<plugin>/local/`.
+ * Installs each plugin into `plugins/cache/<marketplace>/<plugin>/local/` without `codex plugin add`.
  * Codex loads a plugin only from its cache. The cache is below `CODEX_HOME`. Codex loads no plugin whose
  * cache directory is a link. The cache therefore holds real directories with a hard link to each
  * read-only file. Both are in the directory of the invocation and on one volume.
@@ -60,22 +60,22 @@ export async function installPlugins(
 
 /**
  * Each skill that the scope of the plugin names. Each has the name by which Codex lists it, the
- * directory of its `SKILL.md` in the install, and its unit.
+ * directory of its `SKILL.md` in the install, and its excerpt.
  */
 export function skillsIn(
 	{ name: plugin, scope }: Pick<AgentPlugin, 'name' | 'scope'>,
 	directory: string,
 ) {
-	return scope.units.flatMap(({ anchor, names }) =>
-		names.map(
+	return scope.excerpts.flatMap(({ path, part, activation }) =>
+		(activation?.names ?? []).map(
 			name =>
 				({
-					directory: join(directory, posix.dirname(anchor)),
+					directory: join(directory, posix.dirname(path)),
 					skill: {
 						kind: 'skill',
 						plugin,
 						name,
-						unit: `${plugin}:${anchor}`,
+						excerpt: `${plugin}:${part}:${path}`,
 					},
 				}) satisfies InstalledSkill,
 		),

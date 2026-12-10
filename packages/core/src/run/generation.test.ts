@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import type { UnitId } from '#adapter/harness.ts';
+import type { ExcerptId } from '#adapter/harness.ts';
 
 import {
 	chooseGeneration,
@@ -15,8 +15,8 @@ import {
 
 /** The current digests: skill `triage` at `t1` and doc `labels` at `l1`. */
 const DIGESTS = new Map([
-	['probe:skills/triage/SKILL.md', 't1'],
-	['probe:skills/triage/labels.md', 'l1'],
+	['probe:body:skills/triage/SKILL.md', 't1'],
+	['probe:file:skills/triage/labels.md', 'l1'],
 ]);
 
 const PLUGIN = { force: false, minimum: 3, digests: DIGESTS };
@@ -32,7 +32,7 @@ describe(numbersAmong, () => {
 });
 
 describe(chooseGeneration, () => {
-	test('starts the generation after the highest one when a unit changed, past any gap', () => {
+	test('starts the generation after the highest one past any gap when an excerpt changed', () => {
 		expect.assertions(1);
 
 		// A count of the generations would pick 3, which the store already holds.
@@ -44,9 +44,9 @@ describe(chooseGeneration, () => {
 	test('invalidates a generation when an observation of any attempt no longer holds', () => {
 		expect.assertions(4);
 
-		const changed = attempt({ 'probe:skills/triage/labels.md': 'l0' });
-		const errored = attempt({ 'probe:skills/triage/labels.md': 'l0' }, false);
-		const gone = attempt({ 'probe:skills/old/SKILL.md': 'o1' });
+		const changed = attempt({ 'probe:file:skills/triage/labels.md': 'l0' });
+		const errored = attempt({ 'probe:file:skills/triage/labels.md': 'l0' }, false);
+		const gone = attempt({ 'probe:body:skills/old/SKILL.md': 'o1' });
 		const unreadable = { completed: false };
 
 		for (const last of [changed, errored, gone, unreadable]) {
@@ -99,7 +99,7 @@ describe('the reuse of a chosen generation', () => {
 		});
 	});
 
-	test('names the changed units of the closest generation, the higher number on a tie', () => {
+	test('names the changed excerpts of the closest generation, the higher number on a tie', () => {
 		expect.assertions(2);
 
 		// Generation 1 ran before an edit of `triage`, generation 2 before an edit of `labels`.
@@ -108,11 +108,11 @@ describe('the reuse of a chosen generation', () => {
 
 		expect(chooseGeneration(linear, PLUGIN)).toStrictEqual({
 			number: 3,
-			reuse: { type: 'changed', units: ['probe:skills/triage/labels.md'] },
+			reuse: { type: 'changed', excerpts: ['probe:file:skills/triage/labels.md'] },
 		});
 		expect(chooseGeneration(tied, PLUGIN)).toStrictEqual({
 			number: 3,
-			reuse: { type: 'changed', units: ['probe:skills/triage/labels.md'] },
+			reuse: { type: 'changed', excerpts: ['probe:file:skills/triage/labels.md'] },
 		});
 	});
 
@@ -155,7 +155,7 @@ describe('the reuse of a chosen generation', () => {
 		});
 		expect(chooseGeneration([stored(1, wave('t0')), unreadable], PLUGIN)).toStrictEqual({
 			number: 3,
-			reuse: { type: 'changed', units: ['probe:skills/triage/SKILL.md'] },
+			reuse: { type: 'changed', excerpts: ['probe:body:skills/triage/SKILL.md'] },
 		});
 	});
 });
@@ -185,21 +185,23 @@ class Listed implements Entry {
 
 /** Three completed attempts that observed the triage skill at `digest`. */
 function wave(digest: string) {
-	return Array.from({ length: 3 }, () => attempt({ 'probe:skills/triage/SKILL.md': digest }));
+	return Array.from({ length: 3 }, () =>
+		attempt({ 'probe:body:skills/triage/SKILL.md': digest }),
+	);
 }
 
 /** Three completed attempts that observed the triage skill and its labels doc at these digests. */
 function labelsWave(triage: string, labels: string) {
 	return Array.from({ length: 3 }, () =>
 		attempt({
-			'probe:skills/triage/SKILL.md': triage,
-			'probe:skills/triage/labels.md': labels,
+			'probe:body:skills/triage/SKILL.md': triage,
+			'probe:file:skills/triage/labels.md': labels,
 		}),
 	);
 }
 
-function attempt(units: Readonly<Record<string, string>>, completed = true) {
-	return { completed, observed: { whole: [], units } } satisfies StoredAttempt;
+function attempt(excerpts: Readonly<Record<string, string>>, completed = true) {
+	return { completed, observed: { whole: [], excerpts } } satisfies StoredAttempt;
 }
 
 describe(digestObserved, () => {
@@ -208,26 +210,26 @@ describe(digestObserved, () => {
 			name: 'probe',
 			digests: {
 				full: 'full1',
-				units: new Map([['probe:skills/triage/SKILL.md', 't1']] as const),
+				excerpts: new Map([['probe:body:skills/triage/SKILL.md', 't1']] as const),
 			},
 		},
-		{ name: 'other', digests: { full: 'full2', units: new Map<UnitId, string>() } },
+		{ name: 'other', digests: { full: 'full2', excerpts: new Map<ExcerptId, string>() } },
 	]);
 
-	test('records each unit with its digest and each whole plugin as `<plugin>:*` with its full digest', () => {
+	test('records each excerpt with its digest and each whole plugin as `<plugin>:*` with its full digest', () => {
 		expect.assertions(1);
 
 		const observed = digestObserved(
 			{
 				whole: new Set(['other']),
-				units: new Set(['probe:skills/triage/SKILL.md'] as const),
+				excerpts: new Set(['probe:body:skills/triage/SKILL.md'] as const),
 			},
 			digests,
 		);
 
 		expect(observed).toStrictEqual({
 			whole: ['other'],
-			units: { 'other:*': 'full2', 'probe:skills/triage/SKILL.md': 't1' },
+			excerpts: { 'other:*': 'full2', 'probe:body:skills/triage/SKILL.md': 't1' },
 		} satisfies ObservedDigests);
 	});
 });

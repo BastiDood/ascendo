@@ -1,4 +1,4 @@
-import type { PluginScope, Unit, UnitKind } from '@ascendo/core/adapter';
+import type { Excerpt, Activation, PluginScope } from '@ascendo/core/adapter';
 import { describe, expect, test } from 'vitest';
 
 import { resolverOf } from './names.ts';
@@ -6,26 +6,23 @@ import { resolverOf } from './names.ts';
 const PROBE = {
 	name: 'probe',
 	scope: {
-		units: [
-			unit('skills/triage.v2/SKILL.md', 'skill', ['triage-v2', 'triage-issues']),
-			unit('commands/sub/hello.md', 'skill', ['sub:hello', 'greet']),
-			unit('skills/review/SKILL.md', 'skill', ['review']),
-			unit('agents/review.md', 'agent', ['review']),
+		excerpts: [
+			anchor('skills/triage.v2/SKILL.md', 'skill', ['triage-v2', 'triage-issues']),
+			anchor('commands/sub/hello.md', 'skill', ['sub:hello', 'greet']),
+			anchor('skills/review/SKILL.md', 'skill', ['review']),
+			anchor('agents/review.md', 'agent', ['review']),
 		],
 		executes: false,
 		roots: [],
 	} satisfies PluginScope,
 };
 
-function unit(anchor: string, kind: UnitKind, names: string[]) {
+function anchor(path: string, kind: Activation['kind'], names: string[]) {
 	return {
-		anchor,
-		kind,
-		names,
-		members: [{ path: anchor, part: 'body' }],
-		includes: [],
-		executes: false,
-	} satisfies Unit;
+		path,
+		part: 'body',
+		activation: { kind, names, includes: [], executes: false, surface: false },
+	} satisfies Excerpt;
 }
 
 /**
@@ -42,19 +39,19 @@ describe(resolverOf, () => {
 	const resolve = resolverOf([PROBE], LISTED);
 
 	test.for([
-		['skill', 'probe:triage-v2', 'triage-v2', 'probe:skills/triage.v2/SKILL.md'],
-		['skill', 'probe:triage-issues', 'triage-issues', 'probe:skills/triage.v2/SKILL.md'],
-		['skill', 'probe:sub:hello', 'sub:hello', 'probe:commands/sub/hello.md'],
-		['skill', 'probe:greet', 'greet', 'probe:commands/sub/hello.md'],
-		['skill', 'probe:review', 'review', 'probe:skills/review/SKILL.md'],
-		['agent', 'probe:review', 'review', 'probe:agents/review.md'],
+		['skill', 'probe:triage-v2', 'triage-v2', 'probe:body:skills/triage.v2/SKILL.md'],
+		['skill', 'probe:triage-issues', 'triage-issues', 'probe:body:skills/triage.v2/SKILL.md'],
+		['skill', 'probe:sub:hello', 'sub:hello', 'probe:body:commands/sub/hello.md'],
+		['skill', 'probe:greet', 'greet', 'probe:body:commands/sub/hello.md'],
+		['skill', 'probe:review', 'review', 'probe:body:skills/review/SKILL.md'],
+		['agent', 'probe:review', 'review', 'probe:body:agents/review.md'],
 	] as const)('resolves the %s %s by the scope', ([kind, name, own, expected]) => {
 		expect.assertions(1);
 		expect(resolve(kind, name)).toStrictEqual({
-			type: 'unit',
+			type: 'excerpt',
 			plugin: 'probe',
 			name: own,
-			unit: expected,
+			excerpt: expected,
 		});
 	});
 
@@ -70,7 +67,7 @@ describe(resolverOf, () => {
 	test.for([
 		// Claude Code falls back to a name in any plugin that ends with `:missing`.
 		['skill', 'probe:missing'],
-		// The scope dropped the name that two of its units share. Claude Code loads one of them.
+		// The scope dropped the name that two of its excerpts share. Claude Code loads one of them.
 		['skill', 'probe:shared'],
 		['skill', 'triage-v2'],
 		['skill', 'other:triage-v2'],

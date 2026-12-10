@@ -109,25 +109,23 @@ export interface AgentOutcome {
 	readonly totals?: Totals;
 	/** The session of a recorded turn without the locations of this machine; absent when it never started. */
 	readonly recording?: string;
-	/** What the session read of the plugins under test. Core derives the units that it observed from it. */
+	/** What the session read of the plugins under test. Core derives the excerpts that it observed from it. */
 	readonly observed: SessionReads;
 }
-
-/** A unit of a plugin in the form `${plugin}:${anchor}`. */
-export type UnitId = `${string}:${string}`;
 
 /**
  * What a session read of the plugins under test as its harness recorded it. Core matches the calls
  * and the outputs against the roots of the plugins; the adapter parses none of them.
  */
 export interface SessionReads {
-	/** The units that the harness loaded without a path: invoked or injected skills, agents, and commands. */
-	readonly units: readonly UnitId[];
-	/** The plugins whose loaded content the adapter could not map to a unit. */
+	/** The excerpts that the harness loaded without a path: invoked or injected skills, agents, and commands. */
+	readonly excerpts: readonly ExcerptId[];
+	/** The plugins whose loaded content the adapter could not map to an excerpt. */
 	readonly whole: readonly string[];
 	/**
 	 * The text of the input of each tool call of every thread, subagents included: the tool name and
-	 * its full input (JSON or raw), working directory included where the harness records one.
+	 * its full input (JSON or raw), working directory included where the harness records one. A
+	 * harness that attaches the files that a typed prompt mentions also gives each typed prompt.
 	 */
 	readonly calls: readonly string[];
 	/** The text of the output of each tool call that can name the paths that it touched, such as a search or a subagent's report. */
@@ -137,12 +135,13 @@ export interface SessionReads {
 }
 
 /**
- * A skill or an agent that a session ran. One that resolves to a unit of a plugin under test has its
- * `plugin`, its name within the plugin, and its `unit`. Any other has the name as the harness wrote it.
+ * A skill or an agent that a session ran. One that resolves to an excerpt of a plugin under test has
+ * its `plugin`, its name within the plugin, and its `excerpt`. Any other has the name as the harness
+ * wrote it.
  */
 export interface Invoked extends SkillRun {
 	readonly kind: TriggerKind;
-	readonly unit?: UnitId;
+	readonly excerpt?: ExcerptId;
 }
 
 export interface JudgeRun extends SessionRun {
@@ -232,35 +231,45 @@ export interface PluginFiles {
 	readonly entry?: JsonObject;
 }
 
-/** A file as a whole, or the front matter or the body of a Markdown file as `splitFrontMatter` splits it. */
-export interface Part {
-	readonly path: string;
-	readonly part: 'file' | 'front' | 'body';
-}
+/** How the harness loads a file that it names: as a whole, or its front matter and its body apart as `splitFrontMatter` splits them. */
+export type ExcerptPart = 'file' | 'front' | 'body';
 
-/** A skill or an agent invokes its unit by name. A doc enters only by a path mention. */
-export type UnitKind = TriggerKind | 'doc';
+/** An excerpt within its plugin, `${part}:${path}`. */
+export type ExcerptKey = `${ExcerptPart}:${string}`;
 
-/** A part of a plugin that enters the context of a session only on demand. */
-export interface Unit {
-	/** The file that names the unit. Its `UnitId` is `${plugin}:${anchor}`. */
-	readonly anchor: string;
-	readonly kind: UnitKind;
+/** An excerpt of a plugin, `${plugin}:${part}:${path}`. A plugin name has no `:`. */
+export type ExcerptId = `${string}:${ExcerptKey}`;
+
+/** How the names of an excerpt make the harness load it without a path. The body of a skill or an agent has one. */
+export interface Activation {
+	readonly kind: TriggerKind;
 	/**
-	 * Every name by which the harness invokes the unit within its plugin. The harness invokes it as
-	 * `<plugin>:<name>`. Empty for a unit that only a path mention observes.
+	 * Every name by which the harness invokes the excerpt within its plugin. The harness invokes it
+	 * as `<plugin>:<name>`. No other excerpt of the plugin carries one of them for the same kind.
 	 */
 	readonly names: readonly string[];
-	readonly members: readonly Part[];
-	/** The anchors of other units of the plugin that a session observes together with this one, such as the skills that an agent preloads. */
-	readonly includes: readonly string[];
-	/** Observing the unit runs code of the plugin, such as an inline shell command of a skill or a hook in its front matter. */
+	/** The excerpts of the plugin that the harness loads together with this one, such as the skills that an agent preloads. */
+	readonly includes: readonly ExcerptKey[];
+	/** Loading the excerpt runs code of the plugin, such as an inline shell command of a skill or a hook in its front matter. */
 	readonly executes: boolean;
+	/**
+	 * The harness also loads the excerpt into every session, such as the body of a skill that it loads
+	 * by path. The surface digest covers it. The scope lists it only for its activation.
+	 */
+	readonly surface: boolean;
 }
 
-/** Every part of a plugin that no unit claims is surface: the harness loads it into every session. */
+/** A whole file, or the front matter or the body of a Markdown file, that enters the context of a session only on demand. */
+export interface Excerpt {
+	readonly path: string;
+	readonly part: ExcerptPart;
+	/** Absent for an excerpt that only a path mention or a declared read observes. */
+	readonly activation?: Activation;
+}
+
+/** The harness loads the surface of a plugin into every session. Every excerpt that the scope does not list is surface. So is every excerpt whose activation is `surface`. */
 export interface PluginScope {
-	readonly units: readonly Unit[];
+	readonly excerpts: readonly Excerpt[];
 	/** The plugin runs code in every session, such as hooks. */
 	readonly executes: boolean;
 	/** The places besides the copy where a session reaches the plugin root: the installs of the harness and the tokens of its environment. */

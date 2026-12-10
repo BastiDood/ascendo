@@ -4,13 +4,13 @@ import { AscendoError } from '@ascendo/core/adapter';
 export interface Attributes {
 	/** `name`. It is empty when missing. */
 	readonly name: string;
-	/** A non-blank `description` or a non-empty `when_to_use`. Without either, Claude Code describes the unit by its body. */
+	/** A non-blank `description` or a non-empty `when_to_use`. Without either, Claude Code describes the skill or the command by its body. */
 	readonly described: boolean;
 	/** A truthy `paths`. The scope takes every such value as a path condition. */
 	readonly paths: boolean;
 	/** A truthy `hooks`. */
 	readonly hooks: boolean;
-	/** No `disable-model-invocation: true`. Only such a unit can be preloaded. */
+	/** No `disable-model-invocation: true`. Only such a skill or command can be preloaded. */
 	readonly invocable: boolean;
 }
 

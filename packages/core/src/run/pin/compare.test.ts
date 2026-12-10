@@ -5,7 +5,13 @@ import { PIN_VERSION, type Pin, type PinInputs } from './file.ts';
 
 const SETTINGS = { harness: 'claude', settings: { model: 'opus' } };
 
-const PLUGIN = { full: 'digest', surface: 'surface', scope: 'scope', executes: false, units: {} };
+const PLUGIN = {
+	full: 'digest',
+	surface: 'surface',
+	scope: 'scope',
+	executes: false,
+	excerpts: {},
+};
 
 const INPUTS = {
 	versions: {

@@ -7,8 +7,8 @@ import { z } from 'zod';
 import type { PluginRoot, Spell } from '#adapter/harness.ts';
 import { digestPaths } from '#run/digest/index.ts';
 import { readJson, replaceDirectory, writeJson } from '#run/files.ts';
-import { ObservedDigests, StoredPessimization } from '#run/generation.ts';
-import type { Pessimization } from '#run/observe/index.ts';
+import { ObservedDigests, StoredDisclosure, StoredPessimization } from '#run/generation.ts';
+import type { Cause, Disclosure, Observed, Pessimization } from '#run/observe/index.ts';
 import { Totals } from '#run/session.ts';
 import {
 	hasDatabases,
@@ -31,6 +31,8 @@ const Meta = z.strictObject({
 	observed: ObservedDigests,
 	/** Each plugin that the recording session observed whole. Each entry gives the reason. A call or a line of an output that caused it is its cause. */
 	pessimized: z.array(StoredPessimization).readonly(),
+	/** Each mention of scripts that `unsafeReads` declares in the recording session. */
+	disclosed: z.array(StoredDisclosure).readonly(),
 });
 type RecordingMeta = z.infer<typeof Meta>;
 
@@ -48,6 +50,8 @@ export interface Recording {
 	readonly observed: ObservedDigests;
 	/** Each plugin that the recording session observed whole. Every session that resumes it warns about them. */
 	readonly pessimized: readonly Pessimization[];
+	/** Each mention of declared scripts in the recording session. Every session that resumes it discloses them. */
+	readonly disclosed: readonly Disclosure[];
 	/** Git keeps no empty directory. A clone therefore has no `workspace/` for a turn that left no files. */
 	readonly workspace?: string;
 }
@@ -90,7 +94,7 @@ export async function replaceRecording(
 
 async function recordingAt(
 	directory: string,
-	{ versions, carried, observed, pessimized }: RecordingMeta,
+	{ versions, carried, observed, pessimized, disclosed }: RecordingMeta,
 ) {
 	const [workspace, digest] = await Promise.all([
 		hasWorkspace(directory),
@@ -104,6 +108,7 @@ async function recordingAt(
 		carried,
 		observed,
 		pessimized,
+		disclosed,
 	};
 	if (workspace) recording.workspace = workspaceOf(directory);
 	return recording;
@@ -168,24 +173,33 @@ function locate(path: string, spell: Spell) {
 }
 
 /**
- * The pessimizations with the text of each cause scrubbed of the locations. A call can hold a path
- * that it escapes itself, such as one in a string of a script. The scrub of the text finds that path.
- * The scrub of the stored JSON misses it. The JSON escapes it again.
+ * The pessimizations and the disclosures with the text of each cause scrubbed of the locations. A
+ * call can hold a path that it escapes itself, such as one in a string of a script. The scrub of the
+ * text finds that path. The scrub of the stored JSON misses it. The JSON escapes it again.
  */
-export function scrubbedCauses(pessimized: readonly Pessimization[], locations: Locations) {
+export function scrubbedCauses(
+	{ pessimized, disclosed }: Pick<Observed, 'pessimized' | 'disclosed'>,
+	locations: Locations,
+) {
 	// A cause that pessimizes every plugin repeats once per plugin. Each distinct text is scrubbed once.
 	const texts = new Map<string, string>();
-	const scrubbed: Pessimization[] = [];
+	const scrubbed = {
+		pessimized: new Array<Pessimization>(),
+		disclosed: new Array<Disclosure>(),
+	};
 	for (const pessimization of pessimized) {
-		if (!('cause' in pessimization)) {
-			scrubbed.push(pessimization);
-			continue;
-		}
-		const { kind, text } = pessimization.cause;
-		scrubbed.push({
-			...pessimization,
-			cause: { kind, text: texts.getOrInsertComputed(text, () => scrub(text, locations)) },
-		});
+		scrubbed.pessimized.push(
+			'cause' in pessimization
+				? { ...pessimization, cause: scrubbedCause(pessimization.cause) }
+				: pessimization,
+		);
+	}
+	for (const disclosure of disclosed) {
+		scrubbed.disclosed.push({ ...disclosure, cause: scrubbedCause(disclosure.cause) });
 	}
 	return scrubbed;
+
+	function scrubbedCause({ kind, text }: Cause) {
+		return { kind, text: texts.getOrInsertComputed(text, () => scrub(text, locations)) };
+	}
 }

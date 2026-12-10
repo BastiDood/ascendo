@@ -27,6 +27,7 @@ import {
 	FlagIcon,
 	GENERATION,
 	GenerationIcon,
+	DISCLOSED,
 	PESSIMIZED,
 	RunCell,
 	SCORE_SCALE,
@@ -542,6 +543,11 @@ function CaseKey({ confidence }: { confidence: number }) {
 					The session or a recorded turn that it continues observed a plugin whole. Any
 					edit of that plugin invalidates the case. A hover names each reason. It also
 					names the recorded turn and the call when they apply.
+				</KeyMark>
+				<KeyMark mark={<span class={cn(DISCLOSED, 'text-muted-foreground')} />}>
+					The prompt, a tool call, or a tool output named scripts that `unsafeReads`
+					declares. The reuse trusts that the declaration lists every file that they read.
+					A hover names the scripts and each call or output.
 				</KeyMark>
 			</dd>
 		</dl>

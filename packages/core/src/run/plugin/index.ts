@@ -22,6 +22,7 @@ import {
 import type { LoadedSource } from './layout.ts';
 import { listPluginFiles, type Project } from './list/index.ts';
 import { directoryOfEntry, Marketplace } from './marketplace.ts';
+import type { DeclaredReads } from './reads.ts';
 import { fullDigest, pluginDigests, type PluginDigests } from './scope.ts';
 import { parsePluginFile, PluginSourceError } from './source.ts';
 
@@ -30,6 +31,7 @@ export { isAgentManifest, UnsupportedMcpError } from './declarations.ts';
 export { parseFrontMatter, splitFrontMatter } from './front.ts';
 export { layOutPlugin, type LoadedSource } from './layout.ts';
 export { checkScope, isInert, surfaceDigests, type PluginDigests } from './scope.ts';
+export { declaredReadsOf, UnsafeReadsError, type DeclaredReads } from './reads.ts';
 export {
 	parseManifest,
 	parsePluginFile,
@@ -65,11 +67,12 @@ export interface ScopedCopy extends Except<PluginCopy, 'contents'> {
 export function scopeCopy(
 	{ contents, ...copy }: PluginCopy,
 	scopes: Iterable<readonly [string, PluginScope]>,
+	reads: DeclaredReads,
 ) {
 	const full = fullDigest(contents);
 	return new Map(
 		Iterator.from(scopes).map(([harness, scope]) => {
-			const digests = pluginDigests({ ...contents, scope }, full);
+			const digests = pluginDigests({ ...contents, scope }, full, reads);
 			return [harness, { ...copy, scope, digests } satisfies ScopedCopy] as const;
 		}),
 	);

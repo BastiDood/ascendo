@@ -9,7 +9,7 @@ import { SchemaModule, type DatabaseAdapter } from '#adapter/database.ts';
 import type { Harness, PluginFiles } from '#adapter/harness.ts';
 import { AscendoError } from '#errors.ts';
 import { toPosix } from '#posix.ts';
-import { parseFrontMatter, splitFrontMatter } from '#run/plugin/index.ts';
+import { declaredReadsOf, parseFrontMatter, splitFrontMatter } from '#run/plugin/index.ts';
 import type { Role } from '#run/role.ts';
 import { harnessesOf } from '#run/settings.ts';
 import { assertSuiteDirectory } from '#suite/directory.ts';
@@ -41,7 +41,13 @@ import {
 	type ToolExport,
 	type WorldExport,
 } from './parse.ts';
-import { checkFakes, scopesOf, pluginSetOf, type DeclaringPlugin } from './plugins.ts';
+import {
+	checkFakes,
+	scopesOf,
+	pluginSetOf,
+	UnknownPluginError,
+	type DeclaringPlugin,
+} from './plugins.ts';
 import { selectServers } from './servers.ts';
 import { resolveTriggers, type ExpectedTrigger, type HarnessScopes } from './triggers.ts';
 import { resolveWorld, type ServerStart } from './worlds.ts';
@@ -207,6 +213,19 @@ export async function discoverSuite(suite: string, plugins: readonly DiscoveredP
 
 	const names = plugins.map(({ name }) => name);
 	const known = new Set(names);
+	const { unsafeReads } = config;
+	const unknown = Object.keys(unsafeReads).find(name => !known.has(name));
+	if (typeof unknown !== 'undefined') {
+		throw new UnknownPluginError('unsafeReads of +config.ts', unknown);
+	}
+
+	const reads = new Map(
+		plugins.map(({ name, contents }) => [
+			name,
+			declaredReadsOf(name, [...contents.files.keys()], unsafeReads[name] ?? []),
+		]),
+	);
+
 	const links = {
 		known,
 		fallback: pluginSetOf('+config.ts', config.plugins, names, known),
@@ -225,7 +244,7 @@ export async function discoverSuite(suite: string, plugins: readonly DiscoveredP
 	const used = new Set([...linked, ...turns.values()].flatMap(({ plugins }) => plugins));
 	checkFakes(plugins, used, new Set(servers.map(({ id }) => id)));
 
-	return { config, servers, cases: linked, scopes };
+	return { config, servers, cases: linked, scopes, reads };
 }
 
 export type { ConfigExport, GraderExport, JudgeFrontMatter, ToolExport } from './parse.ts';
