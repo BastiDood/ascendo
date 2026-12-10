@@ -26,7 +26,7 @@ You may use AI agents to write issues, pull requests, and code. Humans read and 
 
 - Name the exact agent and its version together with the model (e.g., `Claude Code 2.1.12 @ claude-opus-5-5`). A vendor name such as "Claude" or "AI" is not enough.
 - Disclose the prose of an issue, the prose of a pull request, and the code of a commit on their own.
-- End every issue and pull request description that an agent helped write with this banner:
+- End every issue and pull request description with this banner if an agent helped write it:
   ```md
   > [!NOTE]
   > 🤖 This work was assisted in part by Claude Code 2.1.12 (`claude-opus-5-5`).

@@ -1,12 +1,36 @@
 # Ascendo
 
+_Ascendo is a harness-agnostic offline evaluation framework for statistically significant results._
+
+Many eval harnesses (such as [`claude plugin eval`](https://code.claude.com/docs/en/plugin-evals), [Mastra](https://mastra.ai/docs/evals/overview), and [`eve eval`](https://eve.dev/docs/evals)) compare pass counts and mean scores against fixed thresholds. None of them tests whether a change in score indeed exceeds the noise of a nondeterministic agent. Each case also gets a fixed number of runs; nothing checks whether that number is enough. Anecdotally, agents then loop over insignificant feedback that model variance alone explains. In practice, that means spending more time and tokens (money!) looping on nothing-burgers.
+
+Even a real change in score is hard to attribute. Because these harnesses fold every case into one score, a plugin that improves on its own tasks can quietly break unrelated ones. A naïve total then hides the breakage behind the aggregate score. A fixed threshold also cannot tell a plugin regression from a model update.
+
+All of this is on top of the fact that many eval harnesses are wasteful about their previous runs (for lack of a fine-grained run caching mechanism). Most of these harnesses rerun every case after every edit. Others cache exact model requests or fingerprint the whole working directory. Either way, one edit to the plugin throws away nearly all previous runs.
+
+Some harnesses do rerun selectively. For instance, [`agent-eval`](https://github.com/vercel-labs/agent-eval) skips an eval until its own files or the config change. However, that cache is coarse: one change to the experiment config reruns every eval. Fine-grained caching matters when optimizing the iteration speed of tight feedback loops, where a developer or an agent edits the plugin between runs.
+
+Ascendo addresses each of the problems above:
+
+- **Significant Verdicts:** each verdict tests whether a change in score exceeds the noise between runs. Otherwise, the verdict is `INCONCLUSIVE`.
+- **Adaptive Sample Sizes:** `asc run full` plans a second wave of runs. It adds only as many runs as each verdict needs (up to the configured `maxRuns`) for 80% statistical power.
+- **Targets and Canaries:** Targets check that your plugin helps. Canaries check that it breaks nothing that already worked. Each role gets its own verdict.
+- **Pins:** CI compares each `asc run` with a committed pin to catch improvements and regressions. The report also compares the runs without your plugin against the pin. A drop in that baseline points at an update of the agent runtime (e.g., a new model), not a plugin regression.
+- **Fine-Grained Run Caching:** each run records which parts of your plugin it read. A later `asc run` reuses the runs of a case until you change one of those parts or the case itself. Editing a grader rescores the stored runs.
+
+> [!IMPORTANT]
+> Currently, only Claude Code (via [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview)) and [Codex SDK](https://learn.chatgpt.com/docs/codex-sdk) are supported.
+
+[Claude Agent SDK]: https://code.claude.com/docs/en/agent-sdk/overview
+[Codex SDK]: https://learn.chatgpt.com/docs/codex-sdk
+
 ## Quickstart
 
 Ascendo requires Node.js 26.12 or later. Run every command from the directory that holds your plugins.
 
 ### Install the Packages
 
-Install `@ascendo/cli`, `@ascendo/core`, and one adapter per Agent Runtime: `@ascendo/adapter-claude` for Claude Code or `@ascendo/adapter-codex` for Codex. Install them with pnpm. Other package managers do not install the [Agent Skills](#agent-skills).
+Install `@ascendo/cli`, `@ascendo/core`, and one adapter per agent runtime: `@ascendo/adapter-claude` for Claude Code or `@ascendo/adapter-codex` for Codex. Install them with pnpm. Other package managers do not install the [Agent Skills](#agent-skills).
 
 ```sh
 pnpm add --save-dev @ascendo/cli @ascendo/core @ascendo/adapter-claude
@@ -37,7 +61,7 @@ export default {
 
 ### Write the First Case
 
-Each Case is a directory below `evals/+cases/`. Its path there is its ID. Write the first user message in `+prompt.md`:
+Each case is a directory below `evals/+cases/`. Its path there is its ID. Write the first user message in `+prompt.md`:
 
 ```md
 ---
@@ -47,7 +71,7 @@ role: target
 Triage the failing tests in this repository.
 ```
 
-Write a Grader in `+graders/`. A `.md` Grader is a Judge: a model grades the Run against its rubric.
+Write a grader in `+graders/`. A `.md` grader is a judge: a model grades the run against its rubric.
 
 ```md
 PASS when the reply names the cause of every failing test. FAIL otherwise.
@@ -64,20 +88,20 @@ PASS when the reply names the cause of every failing test. FAIL otherwise.
 pnpm asc run lite
 ```
 
-`asc run lite` runs every Case 3 times with your plugin and 3 times without it. It grades every Run, then it gives a Verdict for each Role: whether your plugin improved, sustained, or regressed the score. Fix the Cases until their Runs pass and fail for the intended reasons. Ascendo stores every Run in `.ascendo/store/`. A later `asc run` reuses the Runs that your changes did not affect.
+`asc run lite` runs every case 3 times with your plugin and 3 times without it. It grades every run, then it gives a verdict for each role: whether your plugin improved, sustained, or regressed the score. Fix the cases until their runs pass and fail for the intended reasons. Ascendo stores every run in `.ascendo/store/`. A later `asc run` reuses the runs that your changes did not affect.
 
 ```sh
 pnpm asc run full
 pnpm asc pin
 ```
 
-`asc run full` continues from the stored Runs. It adds a second Wave that sizes each Verdict to its target. `maxRuns` in `+config.ts` caps it at 10 Runs per Case and side by default.
+`asc run full` continues from the stored runs. It adds a second wave that sizes each verdict to its target. `maxRuns` in `+config.ts` caps it at 10 runs per case and side by default.
 
-`asc pin` saves the score tallies of that report in `.ascendo/pins/` as the Pin. Commit the directory. Every later `asc run` compares its results with the Pin. It exits with code 2 when the Plugin Runs of a Role regress against the Pin.
+`asc pin` saves the score tallies of that report in `.ascendo/pins/` as the pin. Commit the directory. Every later `asc run` compares its results with the pin. It exits with code 2 when the runs with your plugin regress against the pin for a role.
 
 ## Agent Skills
 
-Ascendo comes bundled with Agent Skills for writing robust Cases, designing an efficient Suite, interpreting reports/results, and fixing failed commands. There are three supported installation paths: `pnpm`, Claude Code, and Codex.
+Ascendo comes bundled with Agent Skills for writing robust cases, designing an efficient suite, interpreting reports/results, and fixing failed commands. There are three supported installation paths: `pnpm`, Claude Code, and Codex.
 
 ### `pnpm`
 
