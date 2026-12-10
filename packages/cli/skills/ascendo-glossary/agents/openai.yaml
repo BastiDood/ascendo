@@ -1,0 +1,4 @@
+interface:
+  display_name: 'Ascendo Glossary'
+  short_description: 'Look up Ascendo terms, Suite files, and formulas.'
+  default_prompt: 'Use $ascendo:ascendo-glossary to explain an Ascendo term.'

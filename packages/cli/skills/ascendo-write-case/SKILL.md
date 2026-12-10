@@ -1,0 +1,19 @@
+---
+name: ascendo-write-case
+description: Use when adding or changing an Ascendo Case with its prompt, start state, Fake Servers, and Graders.
+---
+
+# Write a Case
+
+Load `Skill(ascendo-glossary)` for the terms and the file contract. Load `Skill(ascendo-eval-suite-designs)` before you choose the Role or write the Graders.
+
+1. **Choose the Role.** Set `role` in the front matter based on what the Case tests. Do this before the first Run.
+2. **Choose the Case ID.** Create `evals/+cases/<group>/<case>/`. Settle the ID before you pin a report. Moving the Case later changes its ID.
+3. **Write the prompt.** Write the first user message in `+prompt.md`. Under `triggers`, list the skills and agents expected to fire.
+4. **Choose the start state.** List the required servers in `servers`. Put the starting files in `+workspace/`. If it continues earlier messages, set `after` instead and skip `servers`, `+workspace/`, and `+world.ts`.
+5. **Fake each missing server.** Each server from your plugin needs `+servers/<server>/`. Follow [the Fake Server procedure](./references/mcp.md) for any that are missing.
+6. **Fill the World.** Write the starting rows and the injected errors in `+world.ts`. Inject errors where the Case tests how your plugin recovers from them.
+7. **Generate the types.** Run `asc sync`. The World and the Graders rely on its generated types.
+8. **Write the Graders.** Put each check of the final state in its own file in `+graders/`.
+9. **Run the Case.** Run `asc run lite '<case ID>'`. Keep the quotes so that the shell does not expand the ID as a glob.
+10. **Check that the Case discriminates.** A Target should score low in the Baseline Runs and high in the Plugin Runs. A Canary should score high in both. If the scores look different, find out why with `Skill(ascendo-triage-report)`.

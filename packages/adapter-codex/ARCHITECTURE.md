@@ -99,7 +99,7 @@ Subagents of Codex stay enabled. Ascendo uses the Harness as it is.
 
 Every thread has `approvalPolicy: "never"`, `networkAccessEnabled: false`, `webSearchMode: "disabled"`, and `skipGitRepoCheck: true`. An agent Session and a Recording run in the `workspace-write` sandbox. A Vote runs in the `read-only` sandbox.
 
-Codex refuses to create its `apply_patch` helper below the temp folder. The agent then writes files through the shell.
+Codex creates no `apply_patch` alias on the shell path when its home lies below the temp folder. It warns and goes on. The `apply_patch` tool applies a patch inside Codex and needs no alias. A file change thus still reaches the transcript as `apply_patch`.
 
 Two writes leave the directory of the invocation:
 

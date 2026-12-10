@@ -136,7 +136,7 @@ Git keeps no empty directory. A Recording without a Workspace therefore starts f
 
 ### Graders
 
-Each `.ts` or `.md` file directly in `+graders/` is one Grader. The file name is the Grader ID. Any other file there belongs to the Graders, such as a fixture or a private helper. The [grader guide](./src/run/grade/README.md) tells authors how to write good Graders.
+Each `.ts` or `.md` file directly in `+graders/` is one Grader. The file name is the Grader ID. Any other file there belongs to the Graders, such as a fixture or a private helper. `Skill(ascendo-eval-suite-designs)` tells authors how to write good Graders.
 
 A `.ts` Grader default-exports a check function and its metadata: `weight` (default 1), `required`, and `cache`. The presets of core build the check function. They check the calls of a Fake Tool, the tool uses of the Harness, the runs of a skill, and the final reply. A preset that checks calls matches the input as the agent sent it. The input schema of the Tool has not transformed it yet. An expectation is a plain value, a Standard Schema, or a predicate:
 

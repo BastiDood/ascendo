@@ -1,0 +1,65 @@
+---
+name: ascendo-glossary
+description: Ascendo terms, Suite files, Verdict statistics, and pointers to the other Ascendo skills. Use when an Ascendo term needs a definition or when looking up a Suite file, a front matter key, a config key, or a formula.
+---
+
+# Ascendo Glossary
+
+Ascendo measures whether your plugin helps an agent. It runs each Case with and without the plugin, grades every Run, and compares the two sides (a.k.a. "ablation"). Fake Servers stand in for the MCP servers the plugin talks to. The other Ascendo skills use the terms below exactly as defined here.
+
+## Terms
+
+- **Suite**: your `evals/` directory with your Cases, Fake Servers, and settings.
+- **Case**: one test. It has a prompt, a Role, a start state, and Graders. Its path below `+cases/` is its ID.
+- **Run**: one attempt by the agent at a Case. Ascendo runs each Case several times with your plugin and several times without it.
+- **Baseline Runs** and **Plugin Runs**: the Runs without your plugin and those with it. The report calls the two sides "conditions".
+- **Agent Runtime**: Claude Code or Codex. `+config.ts` and the report call it `harness`.
+- **Role**: what a Case asks of your plugin. You set it with `role: target` or `role: canary` in `+prompt.md`. Each Role gets its own Verdict.
+- **Target**: a Case where your plugin should help. It should score low without your plugin and high with it.
+- **Canary**: a Case where the agent already passes without your plugin. It checks that the plugin does no harm on tasks outside its purpose.
+- **Grader**: one check of a finished Run. It scores the Run from 0 to 1.
+- **Judge**: a Grader written in Markdown. A model reads your rubric and votes `PASS` or `FAIL` several times. The Judge scores 1 when more than half of the votes are `PASS`.
+- **Run Score**: the weighted mean of the Grader scores of a Run. A Run passes only with a score of 1.
+- **Verdict**: the result for each Role (`IMPROVED`, `SUSTAINED`, `REGRESSED`, or `INCONCLUSIVE`).
+- **Wave**: a batch that gives every Case of a Role the same number of new Runs on both sides. `asc run lite` performs one Wave and `asc run full` can add a second.
+- **Fake Server**: a stand-in for one MCP server. It lives in `+servers/<server>/` and answers from its own SQLite database.
+- **Tool**: one file in a Fake Server. It defines one MCP tool.
+- **World**: the data each Fake Server starts with in a Case, plus any errors you inject.
+- **Workspace**: the files in the working directory of the agent when a Run starts.
+- **Conversation**: earlier user messages for a Case to continue from. Each message is a **Turn**.
+- **Trigger**: a skill or agent of your plugin expected to fire in a Case.
+- **Pin**: a saved report in `.ascendo/pins/`. Every later `asc run` compares its results with the Pin.
+- **Always-Loaded Files**: the parts of your plugin that reach every Run even when no skill fires. These are the descriptions, the manifests, and all files outside the skill directories.
+- **Pessimized Run**: a Run where Ascendo could not tell which files of a plugin the agent read. Ascendo then assumes the agent read all of them.
+
+## Suite Files
+
+Ascendo fixes every name that starts with `+`. You choose all other names. Ascendo ignores files and directories whose names start with `_`. Other files can still import them.
+
+- [Lay out a Case and set its front matter, World, and servers.](./references/cases.md)
+- [Write a code Grader, use a preset, or write a Judge.](./references/graders.md)
+- [Define a Fake Server, its Tools, and its tables.](./references/mcp.md)
+- [Start a Case after earlier messages with a Conversation.](./references/conversations.md)
+- [Set `+config.ts` and the project files around a Suite.](./references/config.md)
+
+## Agent Runtimes
+
+Each Agent Runtime has its own settings, Trigger rules, and gotchas:
+
+- [Claude Code](./references/claude-code.md)
+- [Codex](./references/codex.md)
+
+Read the reference of every Agent Runtime in `+config.ts` before you write prompts, Triggers, or tool Graders.
+
+## Statistics
+
+[The statistics reference](./references/statistics.md) documents every formula: the Verdict test, the interval, `detectable`, the Waves, the Pin comparison, reused Runs, and Judge votes.
+
+## Skills
+
+- Set up Ascendo in a project with `Skill(ascendo-quickstart)`.
+- Add or change one Case with `Skill(ascendo-write-case)`.
+- Read a report and decide the next change with `Skill(ascendo-triage-report)`.
+- Plan or review a Suite for discrimination and power with `Skill(ascendo-eval-suite-designs)`.
+- Structure a plugin so that edits rerun few Cases with `Skill(ascendo-reuse-friendly-plugin-layouts)`.
+- Fix a failing `asc` command with `Skill(ascendo-troubleshooting)`.

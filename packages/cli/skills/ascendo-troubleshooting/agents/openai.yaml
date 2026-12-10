@@ -1,0 +1,4 @@
+interface:
+  display_name: 'Ascendo Troubleshooting'
+  short_description: 'Fix a failing asc command from its error message.'
+  default_prompt: 'Use $ascendo:ascendo-troubleshooting to fix the failing asc command.'

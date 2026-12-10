@@ -1,0 +1,4 @@
+interface:
+  display_name: 'Triage an Ascendo Report'
+  short_description: 'Read the Verdicts and flags to pick the next change.'
+  default_prompt: 'Use $ascendo:ascendo-triage-report to interpret the latest Ascendo report.'

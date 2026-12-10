@@ -1,0 +1,44 @@
+# Claude Code
+
+`claude({ ... })` from `@ascendo/adapter-claude` runs Claude Code through the Claude Agent SDK. Its ID defaults to `claude`.
+
+## Settings
+
+| Setting        | Value                                    |
+| -------------- | ---------------------------------------- |
+| `model`        | Required. A model ID or alias.           |
+| `effort`       | The reasoning effort.                    |
+| `thinking`     | The thinking mode.                       |
+| `maxTurns`     | The most agent turns per Run.            |
+| `maxBudgetUsd` | The most a single Run may spend, in USD. |
+
+A Case can override any of them under `claude` in its front matter. `judge` names the Agent Runtime that casts the Judge votes. Without it, Claude Code judges its own Runs with these settings. A Judge vote can only use `Read`, `Grep`, and `Glob`.
+
+## Triggers
+
+A skill or command fires through a call to the `Skill` tool or a prompt that starts with `/<plugin>:<skill>`. An agent fires through a call to the `Agent` tool. `Skill` calls inside subagents count too.
+
+## Gotchas
+
+- **Plugin MCP tools keep user-server names.** Every Fake Server Tool appears as `mcp__<server>__<tool>`. A skill or hook matcher written for `mcp__plugin_<plugin>_<server>__<tool>` never matches in a Run.
+- **Some skill bodies reach every Run.** These become Always-Loaded Files:
+  - the body of a skill or command without a `description`
+  - the body of a skill or command with matching `paths`
+  - the `SKILL.md` at the plugin root when the plugin has no `skills/` directory
+  - the body of the agent named by `agent` in the plugin settings
+- **Plugin code hides what a Run read.** A Run where plugin code ran counts as having read every loaded plugin in full. Hooks, monitors, language servers, executables on the shell path, and unknown manifest keys run code in every Run. A skill or command with hooks or an inline shell command runs code in each Run that loads it. A fenced code block does not exempt an inline shell command. Escape it as `` \!`command` `` instead.
+- **Some tools hide what a Run read.** A Run that uses `Monitor`, `Workflow`, `RunWorkflow`, `CronCreate`, `ScheduleWakeup`, or `RemoteTrigger` is a Pessimized Run.
+- **Native Windows has no sandbox.** There, the shell commands of the agent can read every file of your user account. Use WSL2 to confine them.
+
+## Load Failures
+
+Ascendo fails the Run where Claude Code would tolerate a plugin but read it differently than written. The error names the plugin and the file. Typical causes:
+
+- a manifest, `settings.json`, or front matter that does not parse
+- a front matter value of the wrong shape
+- a skill directory with two spellings of `SKILL.md`
+- any spelling other than `SKILL.md`
+- a component file whose extension is not exactly `.md`
+- a component directory or `settings.json` in another letter case
+- a preload or an `agent` setting that names no single skill, command, or agent of the plugin
+- a directory name that differs from the plugin name when the plugin has neither `.claude-plugin/plugin.json` nor a marketplace entry

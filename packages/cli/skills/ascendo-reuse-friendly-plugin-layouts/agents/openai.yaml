@@ -1,0 +1,4 @@
+interface:
+  display_name: 'Reuse-Friendly Plugin Layouts'
+  short_description: 'Structure a plugin so that edits rerun few Cases.'
+  default_prompt: 'Use $ascendo:ascendo-reuse-friendly-plugin-layouts to review the layout of this plugin.'

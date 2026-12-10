@@ -1,0 +1,46 @@
+---
+name: ascendo-troubleshooting
+description: Ascendo error messages, credentials, and environment requirements. Use when an `asc` command fails, stops early, or exits with an error before it writes a complete report.
+---
+
+# Troubleshooting
+
+Load `Skill(ascendo-glossary)` for the terms and the file contract.
+
+When `asc` fails, it prints the problem along with its causes and exits with 1. A fixable problem names the file, Case, tool, Grader, or Judge at fault. Ascendo validates the whole Suite before the agent starts. Mistakes caught by that validation cost nothing. Fix what the message names and run again. Finished Runs stay stored. The next run repeats only what the error cut off.
+
+## Credentials
+
+Each Agent Runtime reads its credential from the environment `asc` runs in:
+
+| Agent Runtime | Variable                                                                          |
+| ------------- | --------------------------------------------------------------------------------- |
+| `claude`      | Either `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN` from `claude setup-token` |
+| `codex`       | `CODEX_API_KEY` with an OpenAI API key                                            |
+
+`asc` does not load `.env` files. Most tools that start `asc` accept an `--env-file` flag. Pass it the file with the variable.
+
+## Common Failures
+
+| Symptom                                                                   | Cause and Fix                                                                                                                                                                      |
+| ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Set ANTHROPIC_API_KEY ...` or `Set CODEX_API_KEY ...`                    | The credential is missing from the environment. See [Credentials](#credentials).                                                                                                   |
+| `... is not a directory.`                                                 | Ascendo cannot find the Suite. Run `asc` from the project root. If the Suite is not in `evals/`, pass `--suite <dir>`.                                                             |
+| `No case matches <glob>.`                                                 | The glob matches no Case ID. Put quotes around globs such as `"*/search"` so that the shell does not expand them.                                                                  |
+| `... must therefore set database ...`                                     | A `+schema.ts` or a World with rows needs a database adapter. Set `database` in `+config.ts` (e.g., to `DRIZZLE` from `@ascendo/drizzle`).                                         |
+| `Plugin <plugin> declares the MCP server <server>, which has no fake ...` | Each MCP server in your plugin needs `+servers/<server>/`. Follow `Skill(ascendo-write-case)` to create one.                                                                       |
+| `... names plugin <plugin>, which the plugin source does not provide.`    | `plugins` lists a name that the directory does not contain. Check the spelling. If the plugin lives elsewhere, pass `--marketplace <dir>`.                                         |
+| `The harness <harness> cannot load plugin <plugin>.`                      | That Agent Runtime would interpret one of your plugin files differently than you intended. The cause names it. `Skill(ascendo-glossary)` lists the usual causes per Agent Runtime. |
+| `Claude Code did not load the plugin <plugin>.`                           | Claude Code skipped your plugin. One known cause is a marketplace with a reserved name such as `claude-plugins-official`.                                                          |
+| `Tool <server>.<tool> failed on call <n>.`                                | The Tool handler threw an exception. That stops the whole `asc run`. Return `error(...)` for expected failures instead.                                                            |
+| A Judge error                                                             | A vote crashed or returned no valid verdict. The message names the Judge and the vote. Narrow the rubric or check its settings.                                                    |
+| A type error on `Servers`, `World`, or a preset                           | The generated types are missing or out of date. Run `asc sync`. Check that `tsconfig.json` includes `.ascendo/local/types/**/*.d.ts`.                                              |
+| `Another Ascendo command is running in this checkout.`                    | `asc clean` cannot run next to another command. Wait for the other command to finish.                                                                                              |
+| `The ... usage limit rejected a session.`                                 | A rate limit stopped that Agent Runtime. The other Agent Runtimes kept running. Run again after the reset time shown in the report.                                                |
+| `Another invocation replaced the sessions of ...`                         | Another `asc run --force` replaced the stored Runs of a Case while this one was running. Run again.                                                                                |
+
+## Environment
+
+- Use the Node version listed in the `engines` field of `@ascendo/cli`.
+- Keep `.ascendo/` on a local disk. Its file locks do not work on a network file system.
+- The reference of each Agent Runtime in `Skill(ascendo-glossary)` lists its own requirements (e.g., sandboxing on Windows).

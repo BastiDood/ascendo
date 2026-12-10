@@ -18,7 +18,9 @@
 		"asc": "./src/main.ts"
 	},
 	"files": [
-		"dist"
+		"dist",
+		"skills",
+		"!skills/AGENTS.md"
 	],
 	"publishConfig": {
 		"access": "public",

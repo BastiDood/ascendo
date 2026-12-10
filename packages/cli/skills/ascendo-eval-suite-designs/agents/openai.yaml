@@ -1,0 +1,4 @@
+interface:
+  display_name: 'Eval Suite Designs'
+  short_description: 'Design Cases and Graders that discriminate.'
+  default_prompt: 'Use $ascendo:ascendo-eval-suite-designs to review the Cases and Graders of this Suite.'

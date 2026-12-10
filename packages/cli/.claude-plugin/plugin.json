@@ -1,0 +1,5 @@
+{
+	"name": "ascendo",
+	"description": "Write, run, and interpret Ascendo evaluations of Claude Code and Codex plugins.",
+	"version": "0.0.0"
+}

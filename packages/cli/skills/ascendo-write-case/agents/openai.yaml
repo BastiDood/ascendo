@@ -1,0 +1,4 @@
+interface:
+  display_name: 'Write an Ascendo Case'
+  short_description: 'Add or change a Case with its servers and Graders.'
+  default_prompt: 'Use $ascendo:ascendo-write-case to add a Case for this plugin.'

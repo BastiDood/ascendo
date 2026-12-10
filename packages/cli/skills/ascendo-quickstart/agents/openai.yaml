@@ -1,0 +1,4 @@
+interface:
+  display_name: 'Ascendo Quickstart'
+  short_description: 'Set up Ascendo and run a first evaluation.'
+  default_prompt: 'Use $ascendo:ascendo-quickstart to set up Ascendo in this plugin project.'
