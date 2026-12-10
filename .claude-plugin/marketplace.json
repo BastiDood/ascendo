@@ -1,0 +1,5 @@
+{
+	"name": "ascendo",
+	"owner": { "name": "Ascendo" },
+	"plugins": [{ "name": "ascendo", "source": "./packages/cli", "strict": true }]
+}
