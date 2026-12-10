@@ -46,18 +46,16 @@ Every Verdict with an interval also gives `detectable`: the smallest distance fr
 
 $$\text{detectable} = h \left(1 + \frac{z_{0.8}}{z_{0.975}}\right) \approx 1.43\,h$$
 
-Here $h = \max(\bar d - L, U - \bar d)$ is the longer side of the union before the clip. The Newcombe interval is asymmetric near 0% and 100%. The longer side therefore keeps the value from understating the effect. The ratio $t_{0.8,\,N-1} / t_{0.975,\,N-1}$ grows with the degrees of freedom up to the normal ratio $z_{0.8} / z_{0.975}$. Whichever interval sets the width, the normal ratio therefore never understates the effect. A large value tells the author to add Cases.
+Here $h = \max(\bar d - L, U - \bar d)$ is the longer side of the union before the clip. The Newcombe interval is asymmetric near 0% and 100%. The longer side therefore keeps the value from understating the effect. The ratio $t_{0.8,\,N-1} / t_{0.975,\,N-1}$ grows with the degrees of freedom up to the normal ratio $z_{0.8} / z_{0.975}$. Whichever interval sets the width, the normal ratio therefore never understates the effect.
 
 ## Flags
 
-- `SATURATED`: a Target whose Baseline mean score is at least 0.9. The Baseline Condition already passes it. The Plugin has no room to show a gain there. Its $d_i$ near 0 dilutes the gain of the other Targets. Make the Case harder. Or make it a Canary and add a harder Target in its place. A Role change chosen from the result skews the remaining Targets. The cached Baseline Condition keeps the same data. The gain of the Targets therefore tends to shrink on fresh data.
+- `SATURATED`: a Target whose Baseline mean score is at least 0.9. The Baseline Condition already passes it. The Plugin has no room to show a gain there. Its $d_i$ near 0 dilutes the gain of the other Targets.
 - `MISSED`: an expected Trigger did not fire in every completed Run of the Plugin Condition.
 
 ## Power
 
 The variance of a mean over $N$ Cases with $K$ Runs each is $(\sigma^2_{\text{between}} + \sigma^2_{\text{within}} / K) / N$. More Runs shrink only the second term. More Cases shrink both. A Suite therefore gains more power from distinct Cases than from Runs.
-
-Variants of one scenario tend to pass or fail together. Cases that continue the same Recording share its sample. Both count for less than distinct Cases. Each Role is tested on its own Cases. Graders add no data points: all the Graders of a Run read the same Session.
 
 ## Waves
 
@@ -85,12 +83,12 @@ A First Wave estimates the spread between the Cases too roughly to give up on mo
 
 The Waves of a Role stop for one of four reasons:
 
-| Reason        | Meaning                                                                                                          | Action                                          |
-| ------------- | ---------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
-| `reached`     | The Verdict detects the target with 80% power.                                                                   | None.                                           |
-| `fell-short`  | The Second Wave ran the predicted Runs below `maxRuns`. The Verdict fell just short of the target.               | None. The Verdict stands with its `detectable`. |
-| `max-runs`    | The Role reached `maxRuns`. More Runs would meet the target.                                                     | Raise `maxRuns`. After `lite`, run `full`.      |
-| `needs-cases` | The Role has fewer than two counted Cases, or at `maxRuns` the spread between its Cases alone misses the target. | Add Cases to the Role.                          |
+| Reason        | Meaning                                                                                                          |
+| ------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `reached`     | The Verdict detects the target with 80% power.                                                                   |
+| `fell-short`  | The Second Wave ran the predicted Runs below `maxRuns`. The Verdict fell just short of the target.               |
+| `max-runs`    | The Role reached `maxRuns`. More Runs would meet the target.                                                     |
+| `needs-cases` | The Role has fewer than two counted Cases, or at `maxRuns` the spread between its Cases alone misses the target. |
 
 A Role that misses the target also names `needed` when the interval with endless Runs reaches the target: the fewest Runs per Case whose prediction reaches it, computed with the spread of every completed Run. `max-runs` always names it. Without it, the Waves of a Role at `maxRuns` stop with `needs-cases`. `needed` only informs the reader. No Wave runs it.
 

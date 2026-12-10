@@ -71,7 +71,7 @@ A Tool module default-exports its Tool. Its rules are:
 
 - `input` and `output` implement Standard Schema and Standard JSON Schema. Zod 4.2+ and ArkType implement both. Wrap a Valibot schema with `toStandardJsonSchema`.
 - Ascendo advertises `input` as `inputSchema` and `output` as `outputSchema`. It validates the input of each call and the value of each structured result.
-- The optional fields `title`, `annotations`, `icons`, and `_meta` are the fields of the MCP tool definition. Ascendo advertises them in `tools/list` as they are. Copy the values of the real server. Claude Code reads the hints in `annotations` for concurrency, retries, and auto-mode permissions. It reads the `anthropic/*` keys in `_meta` for tool search and the result size limit.
+- The optional fields `title`, `annotations`, `icons`, and `_meta` are the fields of the MCP tool definition. Ascendo advertises them in `tools/list` as they are. Claude Code reads the hints in `annotations` for concurrency, retries, and auto-mode permissions. It reads the `anthropic/*` keys in `_meta` for tool search and the result size limit.
 - An unknown key in `annotations` or `icons` fails the Run. Each value in `_meta` must be JSON.
 - The Fake Server does not support tasks. A Tool therefore has no `execution` field.
 - A result is a text, a structured value, a Tool error, or a file reference. A returned string is one text block. Ascendo does not parse it. A structured value becomes `structuredContent` and its serialized JSON as a text block. The Fake Server reads a referenced file when it answers. The file extension selects the block type: text, image, audio, or embedded resource. A plain object is no result. This prevents confusion between a content block and a row.
@@ -163,7 +163,7 @@ A `.md` Grader is a Judge. The body is the rubric. The front matter can set `vot
 - The Session returns a structured verdict, `PASS` or `FAIL`, and a rationale.
 - A Session that ends with an error or without a valid verdict stops the Invocation (see [Stops](#stops)).
 
-`triggers` is no Grader. It is an assertion of the Plugin Condition that the report gives beside the score. The Baseline Condition can never fire a Trigger of the Plugin. A Grader that only the Plugin Condition can pass would inflate the difference between the Conditions. A rule that both Conditions can meet, such as "must never invoke X", is a Grader that expects zero runs of the skill.
+`triggers` is no Grader. It is an assertion of the Plugin Condition that the report gives beside the score. The Baseline Condition can never fire a Trigger of the Plugin.
 
 ### Triggers
 
@@ -548,7 +548,7 @@ TypeScript cannot read the file system. The sync operation writes the declaratio
 - The generator does not use the TypeScript API. It lists the server directories and their files. It writes `typeof import(...)` references.
 - The generator uses the subpath imports of `package.json` for the specifiers when an entry covers the file. Otherwise it uses relative paths. The output is inside the project root. TypeScript therefore resolves its subpath imports against the project `package.json`.
 - The project `tsconfig.json` must include `.ascendo/local/types/**/*.d.ts`.
-- The types are not committed. `asc sync` rebuilds them in milliseconds. A project runs `asc sync` in the `prepare` script of its `package.json`. An install and CI thus generate them.
+- The types are not committed. `asc sync` rebuilds them in milliseconds.
 - The sync operation fails when the Suite is not a directory.
 - It also writes `.ascendo/.gitignore`. The file is part of the generated output. Ascendo rewrites it on every sync. The author therefore does not edit it. Only the sync operation generates the types and `.ascendo/.gitignore`. Other commands do not.
 

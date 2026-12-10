@@ -62,13 +62,7 @@ Claude Code runs a shell command that a skill or a command embeds before the mod
 - The inline form is a `!` at the start of a line or after whitespace, followed by a command in backticks. Claude Code first blanks every one-line code span that does not follow `!` or a backtick. The command can span lines.
 - A fenced code block exempts neither form.
 
-A skill that only documents an inline command escapes it as ``\!`...` ``. A `!` after a backslash starts no command.
-
-## Authoring Advice
-
-- Split the branches of a large skill into Markdown files inside its skill directory. Each doc is then a Unit of its own. An edit of one branch reruns only the Cases whose Sessions read it.
-- Keep references outside the skill directories few. Every such file is Surface. An edit of it reruns every Case that loads the Plugin.
-- Avoid hooks and inline shell commands where a skill body does the job. A Plugin that runs code makes every Plugin of the Plugin Set Surface in full.
+A `!` after a backslash starts no command.
 
 ## Observation
 

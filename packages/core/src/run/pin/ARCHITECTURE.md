@@ -20,7 +20,7 @@ Each Harness has its own Pin at `.ascendo/pins/<harness>.json`. `asc pin` reads 
 - When no Harness has one, the error gives the rejection of each Harness.
 - When one Harness has a conflict (see [Conflicts](#conflicts)), no Harness gets a Pin.
 
-Only `asc pin` writes the Pins. A regressed Run therefore never becomes the reference unless the author pins it. To move the reference, run `asc pin` again and commit `.ascendo/pins/`. `git log` on the Pin of a Harness shows each re-pin.
+Only `asc pin` writes the Pins. A regressed Run therefore never becomes the reference unless the author pins it.
 
 ## Contents
 
@@ -74,7 +74,7 @@ A conflict has these effects:
 
 These are no conflict: a change of a Case alone, an edit of a Plugin that its pinned Runs did not observe, a new Case, a removed Case, and a Plugin that the Pin does not hold.
 
-A Suite can import a file that also belongs to a Plugin. Every edit of that file changes both. The message then names the file. A file that only the Suite needs belongs into `.ascignore`. A file that the Plugin needs should not be an import of the Suite. The `inputs` of a report therefore hold the shared files of each Case.
+A Suite can import a file that also belongs to a Plugin. Every edit of that file changes both. The message then names the file. The `inputs` of a report therefore hold the shared files of each Case.
 
 ## Sources
 

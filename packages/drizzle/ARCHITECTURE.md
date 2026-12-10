@@ -13,7 +13,7 @@ This package is the database adapter of the Fake Servers for Drizzle ORM on `nod
 
 ## Virtual Tables
 
-Drizzle has no support for virtual tables. `+schema.sql` holds the statements that Drizzle cannot define, such as FTS5 and `vec0` virtual tables and triggers. Core executes it after the DDL of `+schema.ts`. Declare each virtual table in `+schema.ts` as a view with `.existing()` to query it with Drizzle. A view takes no rows.
+Drizzle has no support for virtual tables. `+schema.sql` holds the statements that Drizzle cannot define, such as FTS5 and `vec0` virtual tables and triggers. Core executes it after the DDL of `+schema.ts`.
 
 ## Sources
 
