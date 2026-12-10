@@ -18,5 +18,5 @@ Load `Skill(ascendo-glossary)` for the terms and the statistics. Start with the 
    - `SATURATED`: a Target already scores 0.9 or more without your plugin. Make the Case harder. Or turn it into a Canary and add a harder Target to replace it.
    - `MISSED`: a Trigger did not fire in every finished Plugin Run. Those Runs still count toward the Verdict. Do not drop them. Fix the skill description or the prompt of the Case instead.
 6. **Read single Runs.** Start with the Cases whose scores surprised you most. Look at what the agent did and which Grader failed. Then decide whether the plugin, the prompt, or the Grader is wrong. `Skill(ascendo-eval-suite-designs)` covers Cases and Graders that do not discriminate.
-7. **Find out why Runs ran again.** If an `asc run` cost more than you expected, read [the rerun reasons](./references/reruns.md).
+7. **Find out why Runs ran again.** If an `asc run` cost more than you expected, read [the rerun reasons](./references/reruns.md). Read them also when the report lists Disclosed Runs.
 8. **Compare with the Pin.** Read [the Pin guide](./references/pins.md) when `asc run` exits with 1 or 2. Read it also before you pin a new report.

@@ -33,10 +33,15 @@ Use these names in `toolUsed` and under `codex` in `toolsUsedInOrder`.
 
 - **Agent Triggers fail.** Codex has no plugin agents. A Case whose `triggers` lists agents fails on Codex. Set `harness` on such a Case to your Claude Code Agent Runtime.
 - **Linked mentions hide what a Run read.** A prompt with a mention such as `[$triage](path/to/SKILL.md)` fires no Trigger. It also turns the Run into a Pessimized Run for every loaded plugin.
-- **More files reach every Run.** Besides the skill front matter, the manifests, and the files outside the skill directories, these become Always-Loaded Files:
+- **Some files reach every Run.** These are Always-Loaded Files:
+  - the front matter of every `SKILL.md`
+  - every manifest
+  - everything in `.codex-plugin/` and `hooks/`
+  - `.mcp.json`, `mcp.json`, and `.app.json`
   - `agents/openai.yaml` in a skill directory
   - every path that a manifest or marketplace entry names outside `skills` and `source` (e.g., `apps` or interface assets). This holds even inside a skill directory.
   - every path below `extensions` in a manifest
+- **Every other file is read on demand.** The body of each `SKILL.md` loads when its skill runs. Every script, data file, and other Markdown file is an Excerpt of its own. It reaches a Run only when a tool call names it.
 - **Hooks hide what a Run read.** A plugin with hooks runs code in every Run. Every Run of such a Case counts as having read every loaded plugin in full.
 - **Secrets stay out of the shell.** The shell commands of the agent get no environment variable whose name contains `KEY`, `SECRET`, or `TOKEN`.
 - **No project instructions.** Codex reads no `AGENTS.md` and no memories in a Run.

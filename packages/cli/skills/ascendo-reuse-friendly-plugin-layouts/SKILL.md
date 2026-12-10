@@ -7,12 +7,12 @@ description: Plugin structure conventions that keep Ascendo reruns few and cheap
 
 Load `Skill(ascendo-glossary)` for the terms.
 
-Ascendo stores every Run. After an edit to your plugin, it reruns only the Cases whose stored Runs opened a changed file. The savings depend on Ascendo seeing which files a Run touched. Where it cannot see that, it assumes the Run loaded the whole plugin. So build the plugin from small, separate files and avoid anything that hides what the agent opened. Each Agent Runtime adds its own Always-Loaded Files and its own ways to run plugin code. The reference of each Agent Runtime in `Skill(ascendo-glossary)` lists them.
+Ascendo stores every Run. After an edit to your plugin, it reruns only the Cases whose stored Runs read a changed Excerpt. The savings depend on Ascendo seeing which files a Run touched. Where it cannot see that, it assumes the Run loaded the whole plugin. So build the plugin from small, separate files and avoid anything that hides what the agent opened. Each Agent Runtime adds its own Always-Loaded Files and its own ways to run plugin code. The reference of each Agent Runtime in `Skill(ascendo-glossary)` lists them.
 
 ## Keep Edits Local
 
 1. **Split the branches of a large skill into Markdown files inside its skill directory.** Ascendo tracks each file separately. When you edit one branch, only the Cases whose Runs read that file run again.
-2. **Keep files outside skills, commands, and agents few.** Every such file is Always Loaded.
+2. **Keep the Always-Loaded Files few.** Manifests, hooks, settings, and the other paths that the Agent Runtime reads on its own reach every Run. An edit to one of them reruns every Case that loads the plugin.
 3. **Expect skill front matter to be always loaded.** Every skill description reaches every Run. Changing one reruns every Case that loads the plugin. Batch such changes.
 4. **Give every skill a description.** Depending on the Agent Runtime, a skill without one either loads in full in every Run or fails to load.
 
@@ -22,10 +22,12 @@ When you edit a plugin, every Case with a Pessimized Run for that plugin runs ag
 
 1. **Avoid hooks.** If a plugin has hooks that run code in every Run, every plugin in the Case becomes Always Loaded in full. Any edit to any of them then reruns every Case that loads them.
 2. **Avoid code that runs when a skill loads.** Some Agent Runtimes run code embedded in a skill before the model sees the text. A Run that loads such a skill counts as having read every loaded plugin.
-3. **Prefer Markdown to scripts and data files.** Ascendo treats only Markdown as plain text. If a tool call or its output names any other file of a plugin, the Run counts as having read every loaded plugin. A script could have read anything.
-4. **Name files by their full path in skill text.** If a tool call reaches a plugin through its root directory, a directory, a glob, or a variable, the Run counts as having read the whole plugin. The same happens after a `cd` into the plugin followed by a relative path.
+3. **Prefer Markdown to scripts and data files.** Ascendo treats only Markdown as plain text. If the prompt, a tool call, or a tool output names any other file of a plugin, the Run counts as having read every loaded plugin. A script could have read anything.
+4. **Declare what each script reads.** `unsafeReads` in `+config.ts` lists the files that each script can read. A Run that names a declared script then counts as having read only those files. Ascendo trusts the declaration and marks each such Run as a Disclosed Run. Follow [the script reads procedure](./references/script-reads.md) to find what a script reads.
+5. **Put a script that several skills share at the plugin root.** A script inside one skill directory looks like part of that skill. At the plugin root, one `unsafeReads` entry covers it for every skill.
+6. **Name files by their full path in skill text.** If a tool call reaches a plugin through its root directory, a directory, a glob, or a variable, the Run counts as having read the whole plugin. The same happens after a `cd` into the plugin followed by a relative path.
 
-For each Pessimized Run, the report shows the reason and the cause. The cause is the tool call or the line of output to avoid.
+For each Pessimized Run, the report shows the reason and the cause. The cause is the tool call or the line of output to avoid. For each Disclosed Run, the report shows the declared scripts and the tool call or line of output that named them.
 
 ## Keep the Plugin Runnable Offline
 

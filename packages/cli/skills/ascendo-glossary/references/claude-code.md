@@ -21,11 +21,17 @@ A skill or command fires through a call to the `Skill` tool or a prompt that sta
 ## Gotchas
 
 - **Plugin MCP tools keep user-server names.** Every Fake Server Tool appears as `mcp__<server>__<tool>`. A skill or hook matcher written for `mcp__plugin_<plugin>_<server>__<tool>` never matches in a Run.
-- **Some skill bodies reach every Run.** These become Always-Loaded Files:
+- **Some files reach every Run.** These are Always-Loaded Files. Each path matches in any letter case:
+  - the front matter of every skill, command, and agent
+  - everything in `.claude-plugin/`, `hooks/`, `monitors/`, `bin/`, `output-styles/`, `themes/`, and `workflows/`
+  - `plugin.json`, `settings.json`, `.mcp.json`, and `.lsp.json` at the plugin root
+  - every path that a manifest or marketplace entry names with `./`, except its `source`
+- **Some skill bodies reach every Run.** These become Always-Loaded Files too:
   - the body of a skill or command without a `description`
-  - the body of a skill or command with matching `paths`
+  - the body of a skill or command with `paths`
   - the `SKILL.md` at the plugin root when the plugin has no `skills/` directory
   - the body of the agent named by `agent` in the plugin settings
+- **Claude Code loads only `SKILL.md` of a skill directory.** Every script, data file, and other Markdown file there is an Excerpt of its own. It reaches a Run only when a tool call or the prompt names it.
 - **Plugin code hides what a Run read.** A Run where plugin code ran counts as having read every loaded plugin in full. Hooks, monitors, language servers, executables on the shell path, and unknown manifest keys run code in every Run. A skill or command with hooks or an inline shell command runs code in each Run that loads it. A fenced code block does not exempt an inline shell command. Escape it as `` \!`command` `` instead.
 - **Some tools hide what a Run read.** A Run that uses `Monitor`, `Workflow`, `RunWorkflow`, `CronCreate`, `ScheduleWakeup`, or `RemoteTrigger` is a Pessimized Run.
 - **Native Windows has no sandbox.** There, Claude Code asks about each file-reading shell command that it recognizes outside the working directory. A program that opens files itself can still read every file of your user account. Use WSL2 to confine it.
@@ -41,4 +47,5 @@ Ascendo fails the Run where Claude Code would tolerate a plugin but read it diff
 - a component file whose extension is not exactly `.md`
 - a component directory or `settings.json` in another letter case
 - a preload or an `agent` setting that names no single skill, command, or agent of the plugin
+- two skills or commands with one name, such as `skills/a.b/` and `skills/a-b/`, or two agents with one name
 - a directory name that differs from the plugin name when the plugin has neither `.claude-plugin/plugin.json` nor a marketplace entry

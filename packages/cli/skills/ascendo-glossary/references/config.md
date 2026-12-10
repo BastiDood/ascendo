@@ -13,8 +13,34 @@
 | `concurrency` | How many sessions run at once. Runs, Judge votes, and Conversation recordings all count. The Runs of one Case and side run one after another to share the prompt cache. Slots stay empty when fewer Case and side pairs have Runs left. Default: 1.                                                             |
 | `maxRuns`     | The most Runs per Case and side that `asc run full` plans for a Role. Default: 10. Minimum: 3.                                                                                                                                                                                                                  |
 | `plugins`     | The plugins every Case loads. Default: every plugin in the directory.                                                                                                                                                                                                                                           |
+| `unsafeReads` | What the scripts of each plugin read, by plugin name. See [Declared Script Reads](#declared-script-reads). Default: no declarations.                                                                                                                                                                            |
 
 If a Suite has two Agent Runtimes, give them different IDs. The ID names the reports of the Agent Runtime, its Pin, and its front matter key.
+
+## Declared Script Reads
+
+Ascendo cannot see what a script reads. A Run whose tool call or output names a script of a plugin therefore counts as having read every loaded plugin. `unsafeReads` tells Ascendo what each script reads instead. The Run then counts as having read only the declared files.
+
+```ts
+export default {
+	harness: claude({ model: 'claude-sonnet-5-5' }),
+	unsafeReads: {
+		tracker: [{ files: ['scripts/*.py'], reads: ['templates/', 'data/schema.json'] }],
+	},
+} satisfies Config;
+```
+
+- Each key is a plugin name. Each entry has `files` and `reads`.
+- `files` selects scripts. `reads` names the files that running them can read. A script always counts as reading itself.
+- Patterns use the syntax of `.gitignore`. They are relative to the plugin root. They match letter case exactly on every system.
+- A script that two entries select reads the files of both.
+- A script that reads a script of another entry also reads what that entry declares. Scripts that read each other share their reads.
+- A declaration covers only its own plugin. A script that reads another plugin cannot declare it.
+- A declaration change that adds or removes a declared file reruns every Case that loads the plugin.
+
+`asc run` fails before any Run when a key names no plugin, when a pattern matches no file, or when a `files` pattern selects a Markdown file.
+
+Ascendo trusts each declaration. It cannot check it. If a script reads a file that its entry misses, an edit to that file leaves the Cases that ran the script stale. Every Run that relied on a declaration is a Disclosed Run. `Skill(ascendo-reuse-friendly-plugin-layouts)` shows how to find what a script reads.
 
 ## Project Files
 
