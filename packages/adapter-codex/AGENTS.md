@@ -2,6 +2,8 @@
 
 This package is the Harness of Codex. It derives the Plugin Scope of each Plugin as Codex reads it. It installs the Plugin Set into each Session as `codex plugin add` would. It reports what each Session read from the rollouts of Codex. Every rule of Codex belongs here, never in core. Read the [package architecture](./ARCHITECTURE.md) before you change how the Harness scopes, installs, isolates, or observes a Plugin.
 
+- Scope the commits of this package as `adapters/codex`.
+
 ## Install
 
 - Install each Plugin as real directories with hard links to the Plugin Copy. Codex loads no Plugin whose cache directory is a symbolic link or a junction.

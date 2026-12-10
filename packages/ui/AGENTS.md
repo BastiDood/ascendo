@@ -2,6 +2,7 @@
 
 This package holds the Solid components that the pages of Ascendo share, together with their theme. Read the [package architecture](./ARCHITECTURE.md) before you change a component, the theme, or how the package ships.
 
+- Scope the commits of this package as `ui`.
 - Import nothing that knows a report, such as `@ascendo/core`. A component that needs the vocabulary of a report belongs to its reporter.
 - Import nothing that needs Node. Every consumer bundles the components for the browser.
 - Never import `tailwindcss` in the theme. The consumer imports it once before the theme. A second import duplicates the base styles and the theme.

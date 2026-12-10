@@ -2,6 +2,8 @@
 
 Core owns every system that depends on no Harness and no database: discovery of the Suite, the Plugin Copy, the Fake Servers, the Store, grading, scoring, the reports, and the Pins. Adapters reach core only through the interfaces that it exports. Read the [package architecture](./ARCHITECTURE.md) before you change one of these systems.
 
+- Scope the commits of this package as `core`.
+
 ## Errors
 
 - An error that a suite author can fix extends the base error of core. Any other error is a bug. Never extend the base error for a bug of Ascendo or of an adapter.

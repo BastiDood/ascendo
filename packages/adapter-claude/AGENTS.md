@@ -2,6 +2,8 @@
 
 This package is the Harness of Claude Code. It derives the Plugin Scope of each Plugin as Claude Code reads it. It runs each Session through the Claude Agent SDK against the Fake Servers and reports what the Session read. Every rule of Claude Code belongs here, never in core. Read the [package architecture](./ARCHITECTURE.md) before you change how the Harness scopes, loads, isolates, or observes a Plugin.
 
+- Scope the commits of this package as `adapters/claude`.
+
 ## Plugin Scope
 
 - Never fall back to a narrower Unit. A Plugin Scope that is too narrow reuses Verdicts that an edit made stale.

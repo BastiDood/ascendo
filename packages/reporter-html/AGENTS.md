@@ -2,6 +2,8 @@
 
 This package renders a report as a static HTML page with interactive islands. It reads only the report. Read the [package architecture](./ARCHITECTURE.md) before you change the page, its islands, or how the reporter compiles them.
 
+- Scope the commits of this package as `reporters/html`.
+
 ## Islands
 
 - An island imports nothing that needs Node, such as `@ascendo/core`. The browser script bundles every island with its imports.

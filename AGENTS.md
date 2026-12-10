@@ -45,3 +45,5 @@ After a feature, a fix, a refactor, or any other notable change:
 4. Run the tests `pnpm test`.
 
 Put temporary outputs and artifacts of the project (e.g., sample reports) in `.scratchpad/`.
+
+Write each commit message as a Conventional Commit.
