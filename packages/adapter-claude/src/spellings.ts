@@ -23,7 +23,8 @@ export function shellOf(path: string, temp: string) {
 	return inside === '' ? '/tmp' : `/tmp/${inside.split(win32.sep).join('/')}`;
 }
 
-function driveOf(path: string) {
+/** The drive form of a path. Claude Code also converts a Windows path to it before it matches a permission rule. */
+export function driveOf(path: string) {
 	// The root of a drive is its letter, a `:`, and a separator. `win32` reads only `A` to `Z` as a letter.
 	const { root } = win32.parse(path);
 	if (root.length !== 3 || root.charAt(1) !== ':') return path;
