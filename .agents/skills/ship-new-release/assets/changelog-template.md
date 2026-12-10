@@ -1,5 +1,3 @@
-# {{TITLE}}
-
 <!-- Summarize the release and its main effect on Users. -->
 
 ## Changes
@@ -13,3 +11,14 @@
 ## Breaking Changes
 
 <!-- Name the affected packages, any new peer minimums, and the steps Users need to upgrade. -->
+
+<details>
+<summary>
+
+## Version Bumps
+
+</summary>
+
+{{VERSIONS}}
+
+</details>
