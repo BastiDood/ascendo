@@ -1,6 +1,6 @@
 # Pins
 
-A Pin is a saved reference report. `asc pin` picks the newest complete `full` report of the whole Suite. `asc pin <id>` picks the one whose ID starts with `<id>`. A `lite` result, one that stopped early, or one covering only some Cases cannot be pinned. Each Agent Runtime has its own Pin in `.ascendo/pins/`. Commit `.ascendo/pins/` after each `asc pin` so that CI compares with the same reference.
+A Pin saves the score tallies of a report as the reference. `asc pin` picks the newest complete `full` report of the whole Suite. `asc pin <id>` picks the one whose ID starts with `<id>`. A `lite` result, one that stopped early, or one covering only some Cases cannot be pinned. Each Agent Runtime has its own Pin in `.ascendo/pins/`. Commit `.ascendo/pins/` after each `asc pin` so that CI compares with the same reference.
 
 ## Comparisons
 
@@ -8,6 +8,7 @@ Every `asc run` compares the Plugin Runs with their pinned counterparts. That co
 
 | Exit Code | Meaning                                                                                      | What to Do                                                      |
 | --------- | -------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `130`     | Ctrl+C interrupted the `asc run`. This code wins over every other code.                      | Run again.                                                      |
 | `2`       | The Plugin Runs of a Role `REGRESSED` against the Pin.                                       | Read the Cases with the largest drop. Revert or fix the plugin. |
 | `1`       | An Agent Runtime stopped early, a command failed, or the `asc run` conflicts with the Pin.   | Read the error or the conflict that `asc run` printed.          |
 | `0`       | Anything else. A Run that fails its Graders is a result. It is not a failure of the command. | Nothing.                                                        |

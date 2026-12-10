@@ -8,7 +8,7 @@ description: Use when interpreting the Verdicts, flags, reruns, and Pin comparis
 Load `Skill(ascendo-glossary)` for the terms and the statistics. Start with the Verdict. Next, look at why it is as precise as it is. Turn to single Runs last. One failed Run is just one sample.
 
 1. **Find the report.** `asc run` prints a terminal summary per Agent Runtime. Its last line shows the first 8 characters of the report ID. The JSON version sits in `.ascendo/local/reports/<harness>/`. With `@ascendo/reporter-html` installed, the HTML page is in `.ascendo/local/html/harnesses/<harness>/`.
-2. **Check what the report covers.** Cases under `excluded` lack a finished Run on one side and are not part of the Verdict. If the run stopped early (`interrupt`, `rate_limit`, or `error`), only completed Runs count and the Verdict can still swing either way. The next `asc run` keeps them and fills in the rest.
+2. **Check what the report covers.** Cases under `excluded` lack a finished Run on one side and are not part of the Verdict. If the run stopped early (`interrupt`, `rate_limit`, or `error`), only completed Runs count and the Verdict can still swing either way. The next `asc run` keeps them and fills in the rest. A Case with fewer than 3 finished Plugin Runs starts its Plugin Runs over instead.
 3. **Read the Verdict of each Role.** `INCONCLUSIVE` means "cannot tell yet". It does not mean your plugin has no effect. `SUSTAINED` rules out only drops larger than its `detectable`. A `lite` report is much less precise than a `full` one.
 4. **Read why the Waves stopped.** The reason tells you what to do next:
    - `reached` or `fell-short`: the Verdict stands as precise as its `detectable` says.

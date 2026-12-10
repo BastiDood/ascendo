@@ -28,8 +28,8 @@ Ascendo measures whether your plugin helps an agent. It runs each Case with and 
 - **Workspace**: the files in the working directory of the agent when a Run starts.
 - **Conversation**: earlier user messages for a Case to continue from. Each message is a **Turn**.
 - **Trigger**: a skill or agent of your plugin expected to fire in a Case.
-- **Pin**: a saved report in `.ascendo/pins/`. Every later `asc run` compares its results with the Pin.
-- **Always-Loaded Files**: the parts of your plugin that reach every Run even when no skill fires. These are the descriptions, the manifests, and all files outside the skill directories.
+- **Pin**: the saved score tallies of a complete `full` report in `.ascendo/pins/`. Every later `asc run` compares its results with the Pin.
+- **Always-Loaded Files**: the parts of your plugin that reach every Run even when no skill fires. These are the descriptions, the manifests, and every file that no skill, command, or agent loads on demand.
 - **Pessimized Run**: a Run where Ascendo could not tell which files of a plugin the agent read. Ascendo then assumes the agent read all of them.
 
 ## Suite Files

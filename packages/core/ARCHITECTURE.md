@@ -98,7 +98,7 @@ A Case or a root Turn lists its Server Set in `servers`, such as `servers: [docs
 
 The front matter of a Case is either a root shape or a continuing shape. The root shape has no `after`. The continuing shape has `after` and rejects `plugins` and `servers`.
 
-`+world.ts` exports the World: the rows of each Fake Server database and the faults of each Tool. A fault replaces the result of a matching call with a Tool error. The counters of the faults restart in each Session.
+`+world.ts` exports the World: the rows of each Fake Server database and the faults of each Tool. A fault replaces the result of a matching call with a Tool error. Its `attempt` names the one call of the Tool that fails. Without `attempt`, every call fails. The counters of the faults restart in each Session.
 
 - A Case has one World. To test a variation, create a separate Case.
 - A World seeds only the Fake Servers that it names. The other Fake Servers of the Server Set start empty.

@@ -12,7 +12,7 @@ Ascendo stores every Run. After an edit to your plugin, it reruns only the Cases
 ## Keep Edits Local
 
 1. **Split the branches of a large skill into Markdown files inside its skill directory.** Ascendo tracks each file separately. When you edit one branch, only the Cases whose Runs read that file run again.
-2. **Keep files outside the skill directories few.** Every such file is Always Loaded.
+2. **Keep files outside skills, commands, and agents few.** Every such file is Always Loaded.
 3. **Expect skill front matter to be always loaded.** Every skill description reaches every Run. Changing one reruns every Case that loads the plugin. Batch such changes.
 4. **Give every skill a description.** Depending on the Agent Runtime, a skill without one either loads in full in every Run or fails to load.
 
