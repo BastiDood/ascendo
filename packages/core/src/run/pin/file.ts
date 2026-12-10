@@ -85,7 +85,9 @@ export const PinTally = z.strictObject({ runs: z.number(), total: z.number() });
 
 /** The deliberate reference that each later invocation compares its plugin condition with and `full` also its baseline condition. */
 export const Pin = PinInputs.omit({ definitions: true, observed: true }).extend({
-	version: z.literal(PIN_VERSION),
+	version: z.literal(PIN_VERSION, {
+		error: `This version of Ascendo reads only pin format ${PIN_VERSION}. Delete the pin. Then pin a \`full\` report of this version with \`asc pin\`.`,
+	}),
 	/** The ID of the pinned report. */
 	report: z.string(),
 	/** The start of the pinned invocation. */
