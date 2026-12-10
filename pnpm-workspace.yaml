@@ -37,6 +37,8 @@ saveTypes: true
 trustPolicy: no-downgrade
 
 permissions:
+  '@ascendo/cli':
+    skills: false
   '@solidjs/web':
     skills: false
   drizzle-kit:
