@@ -28,8 +28,7 @@ import { RoleSection, RunPills, VerdictRows } from './report-specimen.tsx';
 		aria-hidden="true"
 		class="pointer-events-none absolute -inset-y-24 right-0 border-l border-dashed border-foreground/20 mask-[linear-gradient(transparent,black_6rem,black_calc(100%-6rem),transparent)]"
 	></div>
-	<RegistrationMarks />
-	<div class="canvas relative overflow-hidden rounded-xl border bg-background shadow-2xl shadow-series-1/10 ring-1 ring-foreground/5">
+	<div class="canvas relative overflow-hidden border bg-background shadow-2xl shadow-series-1/10 ring-1 ring-foreground/5">
 		<div
 			aria-hidden="true"
 			class="absolute inset-x-0 top-0 h-px bg-linear-to-r from-transparent via-series-1 to-transparent"
@@ -44,6 +43,7 @@ import { RoleSection, RunPills, VerdictRows } from './report-specimen.tsx';
 		<RoleSection role="target" open />
 		<RoleSection role="canary" open={false} />
 	</div>
+	<RegistrationMarks />
 </div>
 
 <style>

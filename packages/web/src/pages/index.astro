@@ -213,38 +213,42 @@ const NEXT = [
 			class="pointer-events-none absolute inset-0 bg-blueprint mask-[radial-gradient(ellipse_at_center,black,transparent_70%)] opacity-70"
 		></div>
 		<div class="page-frame relative py-24">
-			<div class="relative rounded-xl border bg-background/85 p-6 backdrop-blur-sm sm:p-10">
-				<RegistrationMarks />
-				<h2 class="text-3xl font-semibold tracking-tight sm:text-4xl">
-					Find out whether your plugin helps.
-				</h2>
-				<div class="mt-8 flex flex-wrap gap-3">
-					<LinkButton href="/docs/quickstart/" variant="primary">
-						Start the Quickstart
-					</LinkButton>
-					<LinkButton href="/docs/" variant="secondary">
-						Browse the Docs
-					</LinkButton>
+			<div class="relative">
+				<div class="border bg-background/85 p-6 backdrop-blur-sm sm:p-10">
+					<h2 class="text-3xl font-semibold tracking-tight sm:text-4xl">
+						Find out whether your plugin helps.
+					</h2>
+					<div class="mt-8 flex flex-wrap gap-3">
+						<LinkButton href="/docs/quickstart/" variant="primary">
+							Start the Quickstart
+						</LinkButton>
+						<LinkButton href="/docs/" variant="secondary">
+							Browse the Docs
+						</LinkButton>
+					</div>
+					<ul class="mt-10 grid grid-cols-1 gap-px overflow-hidden border bg-border sm:grid-cols-3">
+						{NEXT.map(({ href, icon, title, body }) => (
+							<li class="bg-background">
+								<a
+									href={href}
+									class="group block h-full p-5 text-foreground hover:bg-muted/60 hover:no-underline"
+								>
+									<span class="flex items-center gap-2 font-medium">
+										<span
+											aria-hidden="true"
+											class={`${icon} size-4 text-muted-foreground group-hover:text-foreground`}
+										></span>
+										{title}
+									</span>
+									<span class="mt-2 block text-sm text-muted-foreground">
+										{body}
+									</span>
+								</a>
+							</li>
+						))}
+					</ul>
 				</div>
-				<ul class="mt-10 grid grid-cols-1 gap-px overflow-hidden rounded-lg border bg-border sm:grid-cols-3">
-					{NEXT.map(({ href, icon, title, body }) => (
-						<li class="bg-background">
-							<a
-								href={href}
-								class="group block h-full p-5 text-foreground hover:bg-muted/60 hover:no-underline"
-							>
-								<span class="flex items-center gap-2 font-medium">
-									<span
-										aria-hidden="true"
-										class={`${icon} size-4 text-muted-foreground group-hover:text-foreground`}
-									></span>
-									{title}
-								</span>
-								<span class="mt-2 block text-sm text-muted-foreground">{body}</span>
-							</a>
-						</li>
-					))}
-				</ul>
+				<RegistrationMarks />
 			</div>
 		</div>
 	</section>

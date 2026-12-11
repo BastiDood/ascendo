@@ -1,8 +1,15 @@
 ---
 import { cn } from 'tailwind-variants';
 
-/** Where each crosshair sits: centered on one corner of the positioned parent. */
-const CORNERS = ['-top-2 -left-2', '-top-2 -right-2', '-bottom-2 -left-2', '-right-2 -bottom-2'];
+/**
+ * Where each crosshair sits: centered on one corner of the positioned parent. Each line runs inward from the center. It then covers the border of a frame that fills the parent. The parent must have no border of its own.
+ */
+const CORNERS = [
+	'-top-2 -left-2',
+	'-top-2 -right-2 after:right-1/2 after:left-auto',
+	'-bottom-2 -left-2 before:top-auto before:bottom-1/2',
+	'-right-2 -bottom-2 before:top-auto before:bottom-1/2 after:right-1/2 after:left-auto',
+];
 ---
 
 {CORNERS.map(corner => (
