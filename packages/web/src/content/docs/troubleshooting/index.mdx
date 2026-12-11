@@ -32,63 +32,63 @@ Each failure below starts with what `asc` prints. The fix follows.
 
 - `Set ANTHROPIC_API_KEY ...` or `Set CODEX_API_KEY ...`
 
-    The credential is missing from the environment. See [Credentials](#credentials).
+  The credential is missing from the environment. See [Credentials](#credentials).
 
 - `... is not a directory.`
 
-    Ascendo cannot find the suite. Run `asc` from the project root. If the suite is not in `evals/`, pass `--suite <dir>`.
+  Ascendo cannot find the suite. Run `asc` from the project root. If the suite is not in `evals/`, pass `--suite <dir>`.
 
 - `No case matches <glob>.`
 
-    The glob matches no case ID. Put quotes around globs such as `"*/search"` so that the shell does not expand them.
+  The glob matches no case ID. Put quotes around globs such as `"*/search"` so that the shell does not expand them.
 
 - `... must therefore set database ...`
 
-    A `+schema.ts` or a world with rows needs a database adapter. Set `database` in `+config.ts` (e.g., to `DRIZZLE` from `@ascendo/state-drizzle`).
+  A `+schema.ts` or a world with rows needs a database adapter. Set `database` in `+config.ts` (e.g., to `DRIZZLE` from `@ascendo/state-drizzle`).
 
 - A type error on `Servers`, `World`, or a preset
 
-    The generated types are missing or out of date. Run `asc sync`. Check that `tsconfig.json` includes `.ascendo/local/types/**/*.d.ts`.
+  The generated types are missing or out of date. Run `asc sync`. Check that `tsconfig.json` includes `.ascendo/local/types/**/*.d.ts`.
 
 ### Plugins
 
 - `Plugin <plugin> declares the MCP server <server>, which has no fake ...`
 
-    Each MCP server in your plugin needs `+servers/<server>/`. See [Fake Servers](/docs/fake-servers/) to create one.
+  Each MCP server in your plugin needs `+servers/<server>/`. See [Fake Servers](/docs/fake-servers/) to create one.
 
 - `... names plugin <plugin>, which the plugin source does not provide.`
 
-    `plugins` lists a name that the directory does not contain. Check the spelling. If the plugin lives elsewhere, pass `--marketplace <dir>`.
+  `plugins` lists a name that the directory does not contain. Check the spelling. If the plugin lives elsewhere, pass `--marketplace <dir>`.
 
 - `The harness <harness> cannot load plugin <plugin>.`
 
-    That agent runtime would interpret one of your plugin files differently than you intended. The cause names it. The load failures of [Claude Code](/docs/claude-code/#load-failures) and [Codex](/docs/codex/#load-failures) list the usual causes.
+  That agent runtime would interpret one of your plugin files differently than you intended. The cause names it. The load failures of [Claude Code](/docs/claude-code/#load-failures) and [Codex](/docs/codex/#load-failures) list the usual causes.
 
 - `Claude Code did not load the plugin <plugin>.`
 
-    Claude Code skipped your plugin. One known cause is a marketplace with a reserved name such as `claude-plugins-official`.
+  Claude Code skipped your plugin. One known cause is a marketplace with a reserved name such as `claude-plugins-official`.
 
 ### Runs
 
 - `Tool <server>.<tool> failed on call <n>.`
 
-    The tool handler threw an exception. That stops the whole `asc run`. Return `error(...)` for expected failures instead.
+  The tool handler threw an exception. That stops the whole `asc run`. Return `error(...)` for expected failures instead.
 
 - A judge error
 
-    A vote crashed or returned no valid verdict. The message names the judge and the vote. Narrow the rubric or check its settings.
+  A vote crashed or returned no valid verdict. The message names the judge and the vote. Narrow the rubric or check its settings.
 
 - `The ... usage limit rejected a session.`
 
-    A rate limit stopped that agent runtime. The other agent runtimes kept running. Run again after the reset time shown in the report.
+  A rate limit stopped that agent runtime. The other agent runtimes kept running. Run again after the reset time shown in the report.
 
 - `Another invocation replaced the sessions of ...`
 
-    Another `asc run --force` replaced the stored runs of a case while this one was running. Run again.
+  Another `asc run --force` replaced the stored runs of a case while this one was running. Run again.
 
 - `Another Ascendo command is running in this checkout.`
 
-    `asc clean` cannot run next to another command. Wait for the other command to finish.
+  `asc clean` cannot run next to another command. Wait for the other command to finish.
 
 ## Environment
 

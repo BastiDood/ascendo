@@ -40,11 +40,11 @@ A tool file default-exports a `Tool` from `@ascendo/core`. It has metadata, `inp
 1. **Copy the metadata of the real server.** Copy `description`, `title`, `annotations`, `icons`, and `_meta` exactly. The agent runtime acts on some of these fields. Ascendo rejects unknown keys in `annotations` and `icons`.
 2. **Use schemas that implement Standard Schema and Standard JSON Schema.** Zod 4.2+ and ArkType implement both. For Valibot, wrap it in `toStandardJsonSchema`. Ascendo advertises `input` as the `inputSchema` and `output` as the `outputSchema`. It validates every call and every structured result against them.
 3. **Return results through the handler context.**
-    - A returned string becomes one text block.
-    - `structured(value)` returns `structuredContent` plus its JSON as a text block.
-    - `file(specifier)` returns a file as a content block. The file extension sets the block type.
-    - `error(message)` returns a tool error that the agent sees.
-    - A plain object is not a valid result.
+   - A returned string becomes one text block.
+   - `structured(value)` returns `structuredContent` plus its JSON as a text block.
+   - `file(specifier)` returns a file as a content block. The file extension sets the block type.
+   - `error(message)` returns a tool error that the agent sees.
+   - A plain object is not a valid result.
 4. **Never throw for an expected failure.** If a handler throws, the whole `asc run` stops. Return `error(...)` for a missing row or a rejected request.
 5. **Keep all state in `db`.** Ascendo loads each tool file once. All runs share it, including runs in parallel. A module-level variable therefore leaks from one run into another.
 

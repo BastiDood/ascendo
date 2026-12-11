@@ -105,31 +105,56 @@ $$
 \bar{d} = \frac{1}{N} \sum_{i=1}^{N} d_i
 $$
 
-Let $[L, U]$ be the 95% interval around $\bar{d}$. Let $\delta$ be the margin of the role: $\delta = 0$ for targets and $\delta = 0.1$ for canaries.
+Let $[L, U]$ be the 95% interval around $\bar{d}$. Let $\delta$ be the margin of the role: $\delta = 0$ for targets and $\delta = 0.1$ for canaries. The verdict compares the bounds with the floor $-\delta$:
 
 | Role     | Verdict When the Answer Is Yes |
 | -------- | ------------------------------ |
 | `target` | `IMPROVED` when $L > 0$        |
 | `canary` | `SUSTAINED` when $L > -0.1$    |
 
-The verdict is `REGRESSED` when $U < -\delta$. In every other case it is `INCONCLUSIVE`. A canary can only show that the cost stays below $\delta$.
+The verdict is `REGRESSED` when $U < -\delta$. In every other case it is `INCONCLUSIVE`. The interval then contains the floor. A canary can only show that the cost stays below $\delta$.
 
 ### The Interval
 
-Let $s_d$ be the sample standard deviation of the $d_i$. Let $t_{0.975, N-1}$ be the 0.975 quantile of the t distribution with $N - 1$ degrees of freedom. $[L, U]$ combines two 95% intervals and is clipped to $[-1, 1]$:
+$[L, U]$ combines two 95% intervals. Each one covers a different source of uncertainty. Neither one alone covers both.
 
-- **Paired $t$ interval** over the cases: $\bar{d} \pm t_{0.975, N-1} s_d / \sqrt{N}$. It captures how much the cases differ from each other. It thus requires at least two cases.
-- **Newcombe interval** over all runs of each side pooled together. It captures the random variation from run to run. It stays wide when every run passes or every run fails.
+The **paired $t$ interval** treats the $d_i$ as a sample of cases. Let $s_d$ be the sample standard deviation of the $d_i$:
 
-$[L, U]$ spans both. If every canary passes every run on both sides, the paired interval shrinks to a single point. The Newcombe interval then decides. With 12 such canaries, $L = -0.096$ and the verdict is `SUSTAINED`. With 8, $L = -0.138$ and the verdict is `INCONCLUSIVE`.
+$$
+\bar{d} \pm t_{0.975, N-1} \, \frac{s_d}{\sqrt{N}}
+$$
+
+The interval is paired because each $d_i$ compares the two sides of one case. How hard a case is therefore cancels out of its $d_i$. What remains is how much the effect of your plugin differs from case to case. One case has no spread to measure. The paired interval therefore needs at least two cases. With one case, the Newcombe interval decides alone.
+
+The paired interval sees the noise of the runs only through the spread of the $d_i$. When every $d_i$ is equal, $s_d = 0$ and the interval collapses to a point. A handful of runs that all pass would then look certain.
+
+The **Newcombe interval** covers that noise directly. It ignores the cases. It pools all plugin runs of the role into one group and all baseline runs into another. Each run score counts as a fraction of a pass. A run that scores 0.6 counts as 0.6 of a pass. Each group then has a pass rate. The Wilson score interval bounds each rate. The Newcombe hybrid score interval combines the two Wilson intervals into one interval for the plugin rate minus the baseline rate.
+
+- **Why Wilson?** The textbook interval $p \pm z \sqrt{p (1 - p) / n}$ collapses to a point at 0% and 100%. Run scores pile up there. The Wilson interval keeps its width at both ends. It also stays inside $[0, 1]$.
+- **Why fractions of a pass?** A run score lies in $[0, 1]$. Its variance is therefore at most $\mu (1 - \mu)$ for a mean $\mu$. That is the variance of a plain pass or fail with the same mean. Partial scores thus never make the interval too narrow. At worst, it is wider than it needs to be.
+- **Why Newcombe?** It carries the Wilson bounds of each rate over to their difference. The difference keeps the behavior of Wilson at 0% and 100%. The interval can thus be lopsided near those ends.
+
+$[L, U]$ is the union of both intervals. $L$ is the lower of the two lower bounds. $U$ is the higher of the two upper bounds. A verdict therefore never claims more than either interval supports. Ascendo clips $[L, U]$ to $[-1, 1]$. A difference of scores cannot leave that range.
+
+Suppose every canary passes every run on both sides. Every $d_i$ is 0. The paired interval collapses to 0. The Newcombe interval then decides:
+
+- With 12 such canaries, each side pools 36 runs. $L = -0.096$ and the verdict is `SUSTAINED`.
+- With 8 such canaries, each side pools 24 runs. $L = -0.138$ and the verdict is `INCONCLUSIVE`.
 
 ### Detectable
 
-`detectable` is the smallest true effect past the bound $-\delta$ that the test would catch 80% of the time. Let $h$ be the longer half of the interval. Let $z_p$ be the $p$ quantile of the standard normal distribution:
+`detectable` is the smallest true effect past the floor $-\delta$ that the test would catch with 80% power. Let $h$ be the longer half of the interval. The longer half covers a lopsided Newcombe interval. Let $z_p$ be the $p$ quantile of the standard normal distribution:
 
 $$
 h = \max\left(\bar{d} - L, \; U - \bar{d}\right) \qquad \text{detectable} = h \left(1 + \frac{z_{0.8}}{z_{0.975}}\right) \approx 1.43 \, h
 $$
+
+The factor has two parts:
+
+- **The 1** covers the interval. $L$ lies at most $h$ below $\bar{d}$. $L$ therefore clears the floor once $\bar{d}$ lies $h$ above it.
+- **The ratio** $z_{0.8} / z_{0.975} \approx 0.43$ covers the noise of $\bar{d}$ itself. $\bar{d}$ falls short of the true effect by more than $0.43 \, h$ only 20% of the time.
+
+The paired interval uses $t$ quantiles instead. Their ratio is smaller for few cases. It grows toward the normal ratio as the cases grow. The normal ratio therefore never understates `detectable`.
 
 ### Precision
 
@@ -151,7 +176,7 @@ $$
 
 For $n = 3$ this is $3e^2 - 2e^3$. For $e = 0.1$ it is 0.028 with 3 votes and 0.0086 with 5 votes.
 
-Additional votes reduce only random mistakes. Every ballot from one model on one rubric shares the same bias. No number of extra votes removes it.
+Additional votes reduce only random mistakes. Every ballot from one model on one rubric shares the same bias. These ballots do not err independently. No number of extra votes removes their bias.
 
 ### Pinned Comparisons
 

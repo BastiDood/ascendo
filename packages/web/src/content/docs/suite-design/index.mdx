@@ -70,7 +70,14 @@ $$
 \operatorname{Var}(\bar{d}) = \frac{1}{N} \left(\sigma_b^2 + \frac{\sigma_w^2}{K}\right)
 $$
 
-More runs shrink only the $\sigma_w^2 / K$ term. More cases shrink both terms. Cases whose scores rise and fall together count for less than their number suggests.
+More runs shrink only the $\sigma_w^2 / K$ term. More cases shrink both terms. Compare two ways to triple the number of runs:
+
+- **Triple the cases.** $N$ triples. The variance falls to a third.
+- **Triple the runs per case.** $K$ triples. Only the noise term falls to a third. The variance falls to a third only when $\sigma_b^2 = 0$.
+
+Both cost the same. Extra cases are never worse. They are better whenever the effect of your plugin differs from case to case.
+
+The formula assumes that the cases are independent. Cases whose scores rise and fall together count for less than their number suggests.
 
 [Verdicts](/docs/verdicts/#the-math) has the full statistics: the interval, `detectable`, and the canary example of 12 versus 8 cases.
 
