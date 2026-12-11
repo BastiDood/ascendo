@@ -25,7 +25,7 @@ Load `Skill(ascendo-glossary)` for the terms and the file contract. Run every co
    export default {
    	harness: claude({ model: 'claude-sonnet-5-5' }),
    	database: DRIZZLE,
-   	concurrency: 4,
+   	concurrency: 4, // default: 1
    } satisfies Config;
    ```
 5. **Supply the credential.** `Skill(ascendo-troubleshooting)` lists the variable for each Agent Runtime and how to pass it.

@@ -13,14 +13,14 @@ Each `.ts` or `.md` file directly in the `+graders/` directory of a case is one 
 
 ## Code Graders
 
-A `.ts` grader default-exports a `Grader` from `@ascendo/core`. It needs a `check` function. `weight` (default 1), `required`, and `cache` are optional.
+A `.ts` grader default-exports a `Grader` from `@ascendo/core`. It needs a `check` function. `weight` (default 1), `required` (default `false`), and `cache` (default `false`) are optional.
 
 ```ts
 import type { Grader } from '@ascendo/core';
 import { toolCalled } from '@ascendo/core/presets';
 
 export default {
-	required: true,
+	required: true, // default: false
 	check: toolCalled({ server: 'tracker', tool: 'delete_issue', times: 0 }),
 } satisfies Grader;
 ```
@@ -81,7 +81,7 @@ A `.md` grader is a judge. Its body is the rubric. A model grades the run agains
 PASS when the reply names the cause of every failing test. FAIL otherwise.
 ```
 
-The front matter can set `votes` (default 3), `weight`, and `required`. It can also override settings of the judging agent runtime under `claude` or `codex` (or its `id`).
+The front matter can set `votes` (default 3), `weight` (default 1), and `required` (default `false`). It can also override settings of the judging agent runtime under `claude` or `codex` (or its `id`).
 
 A judge votes `PASS` or `FAIL` several times. It scores 1 when more than half of its votes are `PASS`. A tie fails.
 

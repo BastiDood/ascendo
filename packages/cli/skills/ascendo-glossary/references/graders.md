@@ -6,14 +6,14 @@ Each `.ts` or `.md` file directly in the `+graders/` directory of a Case is one 
 
 ## Code Graders
 
-A `.ts` Grader default-exports a `Grader` from `@ascendo/core`. It needs a `check` function. `weight` (default 1), `required`, and `cache` are optional.
+A `.ts` Grader default-exports a `Grader` from `@ascendo/core`. It needs a `check` function. `weight` (default 1), `required` (default `false`), and `cache` (default `false`) are optional.
 
 ```ts
 import type { Grader } from '@ascendo/core';
 import { toolCalled } from '@ascendo/core/presets';
 
 export default {
-	required: true,
+	required: true, // default: false
 	check: toolCalled({ server: 'tracker', tool: 'delete_issue', times: 0 }),
 } satisfies Grader;
 ```
@@ -56,7 +56,7 @@ Ascendo reruns every code Grader on the stored Runs at each `asc run`. Set `cach
 
 A `.md` Grader is a Judge. Its body is the rubric. A model grades the Run against the rubric in a read-only session. The working directory of that session holds a copy of the transcript and of the final Workspace.
 
-The front matter can set `votes` (default 3), `weight`, and `required`. It can also override settings of the judging Agent Runtime under `claude` or `codex` (or its `id`).
+The front matter can set `votes` (default 3), `weight` (default 1), and `required` (default `false`). It can also override settings of the judging Agent Runtime under `claude` or `codex` (or its `id`).
 
 A Judge scores 1 when more than half of its votes are `PASS`. A tie fails. Each Agent Runtime judges its own Runs. To have another Agent Runtime judge them (e.g., one with a stronger model), name it in `judge`.
 

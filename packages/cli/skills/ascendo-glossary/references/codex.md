@@ -4,10 +4,10 @@
 
 ## Settings
 
-| Setting  | Value                                   |
-| -------- | --------------------------------------- |
-| `model`  | Required. A model of the Codex catalog. |
-| `effort` | The reasoning effort.                   |
+| Setting  | Value                                                        |
+| -------- | ------------------------------------------------------------ |
+| `model`  | Required. A model of the Codex catalog.                      |
+| `effort` | The reasoning effort. Default: the default of the Codex SDK. |
 
 A Case can override either of them under `codex` in its front matter. `judge` names the Agent Runtime that casts the Judge votes. Without it, Codex judges its own Runs with these settings. Codex reports no price. The report shows tokens and no cost for its Runs.
 

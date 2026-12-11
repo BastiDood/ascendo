@@ -4,13 +4,13 @@
 
 ## Settings
 
-| Setting        | Value                                    |
-| -------------- | ---------------------------------------- |
-| `model`        | Required. A model ID or alias.           |
-| `effort`       | The reasoning effort.                    |
-| `thinking`     | The thinking mode.                       |
-| `maxTurns`     | The most agent turns per Run.            |
-| `maxBudgetUsd` | The most a single Run may spend, in USD. |
+| Setting        | Value                                                                                  |
+| -------------- | -------------------------------------------------------------------------------------- |
+| `model`        | Required. A model ID or alias.                                                         |
+| `effort`       | The reasoning effort. Default: the default of the Claude Agent SDK.                    |
+| `thinking`     | The thinking mode. Default: the default of the Claude Agent SDK.                       |
+| `maxTurns`     | The most agent turns per Run. Default: the default of the Claude Agent SDK.            |
+| `maxBudgetUsd` | The most a single Run may spend, in USD. Default: the default of the Claude Agent SDK. |
 
 A Case can override any of them under `claude` in its front matter. `judge` names the Agent Runtime that casts the Judge votes. Without it, Claude Code judges its own Runs with these settings. A Judge vote can only use `Read`, `Grep`, and `Glob`.
 
