@@ -27,7 +27,7 @@ export function replyMatches({ pattern }: ReplyMatchesOptions) {
 	return ({ transcript: { reply } }: GradeContext) => ({
 		// `test` would advance `lastIndex` of a global or sticky pattern across runs.
 		score: Number(reply.search(pattern) !== -1),
-		rationale: `The reply must match ${pattern.source}.`,
+		rationale: `The reply must match /${pattern.source}/${pattern.flags}.`,
 	});
 }
 
