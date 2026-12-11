@@ -1,9 +1,9 @@
 import { formatDollarChange, formatDollars, formatRate } from '@ascendo/format';
 import { axisOf } from '@ascendo/ui/axis.ts';
 import { changeBadge, DOT, Shift } from '@ascendo/ui/charts.tsx';
+import { CurvePlot } from '@ascendo/ui/curve-plot.tsx';
 import { IntervalAxis, IntervalPlot } from '@ascendo/ui/interval.tsx';
 import { Pill } from '@ascendo/ui/pill.tsx';
-import { At, Lines, Panel, type Scales } from '@ascendo/ui/plot.tsx';
 import { Popover } from '@ascendo/ui/popover.tsx';
 import { RoleLabel } from '@ascendo/ui/role.tsx';
 import { Cell, scoreFill } from '@ascendo/ui/score.tsx';
@@ -204,19 +204,16 @@ export function RunPills() {
 
 /** The axis of k up to the runs of each case, as the report draws it. */
 const K = axisOf({ min: 1, max: 10, count: 9, format: String });
-const RATE = axisOf({ min: 0, max: 1, count: 4, format: formatRate });
 
 /** How often every one of k attempts passes, without and with the plugin. */
 export function ReliabilitySpecimen({ role }: { role: Role }) {
-	const curves = ALL_PASS[role];
+	const { baseline, plugin } = ALL_PASS[role];
 	return (
-		<Panel
+		<CurvePlot
 			title="All Pass"
 			label="All pass: the chance that all k attempts pass, without and with the plugin."
 			x={K}
-			y={RATE}
 			xLabel="Attempts"
-			endLabels
 			legend={
 				<span class="flex items-center gap-3 text-muted-foreground">
 					<span class="flex items-center gap-1.5">
@@ -229,48 +226,12 @@ export function ReliabilitySpecimen({ role }: { role: Role }) {
 					</span>
 				</span>
 			}
-			marks={scales => {
-				const baseline = pointsOf(scales, curves.baseline);
-				const plugin = pointsOf(scales, curves.plugin);
-				const [baselineEnd] = baseline.toReversed();
-				const [pluginEnd] = plugin.toReversed();
-				return (
-					<>
-						<Lines
-							lines={[
-								{ points: baseline, class: 'stroke-muted-foreground' },
-								{ points: plugin, class: 'stroke-foreground' },
-							]}
-						/>
-						{baseline.map(([left, top]) => (
-							<At left={left} top={top} class={DOT.reference} />
-						))}
-						{plugin.map(([left, top]) => (
-							<At left={left} top={top} class={DOT.subject} />
-						))}
-						{typeof baselineEnd === 'undefined' ? null : (
-							<At
-								left={baselineEnd[0] + 8}
-								top={baselineEnd[1]}
-								class="text-muted-foreground"
-							>
-								{formatRate(curves.baseline.at(-1) ?? 0)}
-							</At>
-						)}
-						{typeof pluginEnd === 'undefined' ? null : (
-							<At left={pluginEnd[0] + 8} top={pluginEnd[1]} class="font-medium">
-								{formatRate(curves.plugin.at(-1) ?? 0)}
-							</At>
-						)}
-					</>
-				);
-			}}
+			curves={[
+				{ condition: 'baseline', label: 'Baseline', rates: baseline },
+				{ condition: 'plugin', label: 'Plugin', rates: plugin },
+			]}
 		/>
 	);
-}
-
-function pointsOf(scales: Scales, rates: readonly number[]) {
-	return rates.map((rate, index) => [scales.x(index + 1), scales.y(rate)] as const);
 }
 
 function titleOf(role: Role) {
