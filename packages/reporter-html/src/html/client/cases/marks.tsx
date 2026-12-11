@@ -15,7 +15,7 @@ import {
 import { formatRate } from '@ascendo/format';
 import { Icon } from '@ascendo/ui/icon.tsx';
 import { Cell, scoreFill } from '@ascendo/ui/score.tsx';
-import { cn } from 'cn';
+import { cn } from 'tailwind-variants';
 
 import { OUTCOME } from '#html/client/ui/marks.ts';
 

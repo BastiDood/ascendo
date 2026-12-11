@@ -1,0 +1,250 @@
+---
+import { VerdictExplorer } from '#features/demos/verdict-explorer.tsx';
+import LinkButton from '#features/landing/link-button.astro';
+import RegistrationMarks from '#features/landing/registration-marks.astro';
+import ReportCanvas from '#features/landing/report-canvas.astro';
+import { CONFIG, PROMPT } from '#features/landing/samples.ts';
+import TimelineStep from '#features/landing/timeline-step.astro';
+import BaseLayout from '#layout/index.astro';
+
+const NOTES = [
+	{
+		icon: 'icon-[lucide--split]',
+		title: 'Targets and Canaries',
+		body: 'Targets check that your plugin helps. Canaries check that it breaks nothing that already worked. Each role gets its own verdict.',
+	},
+	{
+		icon: 'icon-[lucide--list-checks]',
+		title: 'Every Case on Its Own',
+		body: 'Each case shows its pass rate without your plugin and with it. A total score cannot hide a case that broke.',
+	},
+	{
+		icon: 'icon-[lucide--pin]',
+		title: 'Pins',
+		body: 'CI compares each run with a committed pin. A drop in the baseline runs points at a new model instead of your plugin.',
+	},
+	{
+		icon: 'icon-[lucide--repeat]',
+		title: 'Reliability',
+		body: 'One pass proves little. The report plots the chance that all k attempts pass. It plots both sides.',
+	},
+];
+
+/** The pages to read after the quickstart. */
+const NEXT = [
+	{
+		href: '/docs/cases/',
+		icon: 'icon-[lucide--file-plus]',
+		title: 'Write a Case',
+		body: 'Set up the prompt, the start state, and the graders of one test.',
+	},
+	{
+		href: '/docs/suite-design/',
+		icon: 'icon-[lucide--ruler]',
+		title: 'Design a Suite',
+		body: 'Choose the roles and plan enough cases for a precise verdict.',
+	},
+	{
+		href: '/docs/reports/',
+		icon: 'icon-[lucide--file-search]',
+		title: 'Read a Report',
+		body: 'Start with the verdicts. Then decide on the next change.',
+	},
+];
+---
+
+<BaseLayout
+	title="Ascendo"
+	description="Test whether your skills, hooks, and MCP servers make Claude Code and Codex better. Ascendo is a harness-agnostic offline evaluation framework that runs each case with and without your plugin."
+>
+	<section class="relative overflow-hidden">
+		<div
+			aria-hidden="true"
+			class="pointer-events-none absolute inset-0 bg-blueprint mask-[radial-gradient(ellipse_at_top,black,transparent_70%)] opacity-70"
+		></div>
+		<div class="page-frame relative pt-14 pb-16 sm:pt-20">
+			<div class="text-center">
+				<h1 class="text-4xl font-semibold tracking-tight sm:text-6xl">
+					Prove Statistically Significant Eval Results
+				</h1>
+				<p class="mt-6 text-lg text-balance text-muted-foreground">
+					Test whether your skills, hooks, and MCP servers make Claude Code and Codex
+					better. Ascendo is a harness-agnostic offline evaluation framework that runs
+					each case with and without your plugin.
+				</p>
+				<div class="mt-8 flex flex-wrap justify-center gap-3">
+					<LinkButton href="/docs/quickstart/" variant="primary">
+						Write Your First Suite
+					</LinkButton>
+					<LinkButton href="/docs/verdicts/" variant="secondary">
+						See How Verdicts Work
+					</LinkButton>
+				</div>
+			</div>
+			<div class="mt-12 sm:mt-14">
+				<ReportCanvas />
+				<p class="mt-4 text-center text-sm text-balance text-muted-foreground">
+					A report of <code class="font-mono text-foreground">asc run</code> with sample
+					values.
+				</p>
+			</div>
+			<ul class="mt-16 grid grid-cols-1 gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
+				{NOTES.map(({ icon, title, body }) => (
+					<li>
+						<span
+							aria-hidden="true"
+							class={`${icon} size-5 text-muted-foreground`}
+						></span>
+						<h2 class="mt-3 font-semibold">{title}</h2>
+						<p class="mt-2 text-sm text-muted-foreground">{body}</p>
+					</li>
+				))}
+			</ul>
+		</div>
+	</section>
+
+	<section class="relative overflow-hidden border-t">
+		<div
+			aria-hidden="true"
+			class="pointer-events-none absolute inset-0 bg-blueprint mask-[radial-gradient(ellipse_at_right,black,transparent_60%)] opacity-50"
+		></div>
+		<div class="page-frame relative grid grid-cols-1 gap-12 py-20 lg:grid-cols-[minmax(0,1fr)_minmax(0,30rem)] lg:items-center">
+			<div>
+				<h2 class="text-3xl font-semibold tracking-tight">Watch a Verdict Change</h2>
+				<p class="mt-3 text-muted-foreground">
+					Move the mean difference and the width of the interval. A target improves only
+					when the whole interval lies above zero. A canary holds while the whole interval
+					lies above its floor.
+				</p>
+				<div class="mt-6">
+					<LinkButton href="/docs/verdicts/#the-verdict-rules" variant="secondary">
+						Read the Verdict Rules
+					</LinkButton>
+				</div>
+			</div>
+			<VerdictExplorer client:visible role="target" estimate={0.14} half={0.09} />
+		</div>
+	</section>
+
+	<section class="border-t bg-card/40">
+		<div class="page-frame py-20">
+			<div class="measure">
+				<h2 class="text-3xl font-semibold tracking-tight">Run Your First Evaluation</h2>
+				<p class="mt-3 text-muted-foreground">
+					Run every command from the directory that holds your plugins. Ascendo requires
+					Node.js 26.12 or later.
+				</p>
+				<ol class="mt-10">
+					<TimelineStep
+						index={1}
+						title="Install the Packages"
+						href="/docs/quickstart/#install-the-packages"
+						code={{
+							text: 'pnpm add --save-dev @ascendo/cli @ascendo/core @ascendo/adapter-claude',
+							lang: 'sh',
+						}}
+					>
+						Install the CLI, the core, and one adapter per agent runtime. Use
+						<code>@ascendo/adapter-codex</code> for Codex.
+					</TimelineStep>
+					<TimelineStep
+						index={2}
+						title="Write the Configuration"
+						href="/docs/quickstart/#write-the-configuration"
+						code={{ text: CONFIG, lang: 'ts' }}
+					>
+						<code>evals/+config.ts</code> names the agent runtime and its model.
+						<code>concurrency</code> caps how much work runs at once.
+					</TimelineStep>
+					<TimelineStep
+						index={3}
+						title="Write the First Cases"
+						href="/docs/quickstart/#write-the-first-cases"
+						code={{ text: PROMPT, lang: 'md' }}
+					>
+						Each case is a directory below <code>evals/+cases/</code>. Its
+						<code>+prompt.md</code> holds the first user message. Its <code>role</code>{' '}
+						makes it a target or a canary.
+					</TimelineStep>
+					<TimelineStep
+						index={4}
+						title="Run the First Wave"
+						href="/docs/quickstart/#run-the-first-wave"
+						code={{ text: 'pnpm asc run lite', lang: 'sh' }}
+					>
+						Ascendo runs every case 3 times with your plugin and 3 times without it. Fix
+						the cases until their runs pass and fail for the intended reasons.
+					</TimelineStep>
+					<TimelineStep
+						index={5}
+						title="Run the Full Evaluation"
+						href="/docs/quickstart/#run-the-full-evaluation"
+						code={{ text: 'pnpm asc run full', lang: 'sh' }}
+					>
+						A second wave sizes each verdict to its target. Ascendo reuses the stored
+						runs.
+					</TimelineStep>
+					<TimelineStep
+						index={6}
+						title="Pin the Report"
+						href="/docs/quickstart/#pin-the-report"
+						code={{ text: 'pnpm asc pin', lang: 'sh' }}
+					>
+						Commit <code>.ascendo/pins/</code>. Every later <code>asc run</code>{' '}
+						compares its results with the pin.
+					</TimelineStep>
+					<TimelineStep
+						index={7}
+						title="Triage the Report"
+						href="/docs/reports/#triage-a-report"
+					>
+						Each verdict comes with the reason its waves stopped. The docs on reports
+						say what to do about each one.
+					</TimelineStep>
+				</ol>
+			</div>
+		</div>
+	</section>
+
+	<section class="relative overflow-hidden border-t">
+		<div
+			aria-hidden="true"
+			class="pointer-events-none absolute inset-0 bg-blueprint mask-[radial-gradient(ellipse_at_center,black,transparent_70%)] opacity-70"
+		></div>
+		<div class="page-frame relative py-24">
+			<div class="relative rounded-xl border bg-background/85 p-6 backdrop-blur-sm sm:p-10">
+				<RegistrationMarks />
+				<h2 class="text-3xl font-semibold tracking-tight sm:text-4xl">
+					Find out whether your plugin helps.
+				</h2>
+				<div class="mt-8 flex flex-wrap gap-3">
+					<LinkButton href="/docs/quickstart/" variant="primary">
+						Start the Quickstart
+					</LinkButton>
+					<LinkButton href="/docs/" variant="secondary">
+						Browse the Docs
+					</LinkButton>
+				</div>
+				<ul class="mt-10 grid grid-cols-1 gap-px overflow-hidden rounded-lg border bg-border sm:grid-cols-3">
+					{NEXT.map(({ href, icon, title, body }) => (
+						<li class="bg-background">
+							<a
+								href={href}
+								class="group block h-full p-5 text-foreground hover:bg-muted/60 hover:no-underline"
+							>
+								<span class="flex items-center gap-2 font-medium">
+									<span
+										aria-hidden="true"
+										class={`${icon} size-4 text-muted-foreground group-hover:text-foreground`}
+									></span>
+									{title}
+								</span>
+								<span class="mt-2 block text-sm text-muted-foreground">{body}</span>
+							</a>
+						</li>
+					))}
+				</ul>
+			</div>
+		</div>
+	</section>
+</BaseLayout>

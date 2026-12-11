@@ -1,4 +1,4 @@
-import { cn } from 'cn';
+import { cn } from 'tailwind-variants';
 
 /** The steps of the score scale from a pass down to a failure. Each step has its lowest score. */
 export const SCORE_SCALE = [

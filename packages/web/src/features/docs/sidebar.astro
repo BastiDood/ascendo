@@ -1,0 +1,27 @@
+---
+import { getSections } from './get-sections.ts';
+
+const { pathname } = Astro.url;
+const sections = await getSections();
+---
+
+<nav aria-label="Docs" class="space-y-6 text-sm">
+	{sections.map(({ section, pages }) => (
+		<div>
+			<h2 class="mb-2 text-sm font-semibold">{section}</h2>
+			<ul class="space-y-1 border-l">
+				{pages.map(({ id, data }) => (
+					<li>
+						<a
+							href={`/docs/${id}/`}
+							aria-current={pathname === `/docs/${id}/` ? 'page' : 'false'}
+							class="-ml-px block border-l border-transparent py-0.5 pl-3 text-muted-foreground hover:border-ring hover:text-foreground hover:no-underline aria-[current=page]:border-foreground aria-[current=page]:font-medium aria-[current=page]:text-foreground"
+						>
+							{data.title}
+						</a>
+					</li>
+				))}
+			</ul>
+		</div>
+	))}
+</nav>

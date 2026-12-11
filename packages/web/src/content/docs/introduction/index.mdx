@@ -1,0 +1,47 @@
+---
+title: Introduction
+description: What Ascendo measures, how it compares runs with and without your plugin, and the problems it solves.
+section: Getting Started
+order: 1
+---
+
+## What Ascendo Measures
+
+Ascendo measures whether your plugin helps an agent. It runs each case with and without the plugin. It grades every run. It then compares the two sides. This method is also known as "ablation".
+
+Ascendo is an offline evaluation runner for Claude Code and Codex plugins. Fake servers stand in for the MCP servers that your plugin talks to. Each fake server answers from its own SQLite database. No run reaches a real service.
+
+> [!NOTE] Supported Agent Runtimes
+> Ascendo supports Claude Code through the [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview) and Codex through the [Codex SDK](https://learn.chatgpt.com/docs/codex-sdk). Ascendo calls each of them an agent runtime.
+
+## Why Pass Counts Are Not Enough
+
+Many eval harnesses compare pass counts and mean scores against fixed thresholds. None of them tests whether a change in score exceeds the noise of a nondeterministic agent. Each case also gets a fixed number of runs. Nothing checks whether that number is enough. Agents then loop over feedback that model variance alone explains. That costs time and tokens.
+
+A real change in score is also hard to attribute. Most harnesses fold every case into one score. A plugin that improves its own tasks can break unrelated ones. The total then hides the breakage. A fixed threshold also cannot tell a plugin regression from a model update.
+
+Many harnesses also waste their previous runs. Most rerun every case after every edit. Others cache exact model requests or fingerprint the whole working directory. Either way, one edit to the plugin throws away nearly all previous runs. Selective reuse matters most in tight feedback loops. There, you or an agent edit the plugin between runs.
+
+## How Ascendo Addresses These Problems
+
+- **Significant verdicts:** each verdict tests whether a change in score exceeds the noise between runs. Otherwise, the verdict is `INCONCLUSIVE`. See [Verdicts](/docs/verdicts/).
+- **Adaptive sample sizes:** `asc run full` plans a second wave of runs. It adds only as many runs as each verdict needs for 80% statistical power. `maxRuns` caps the count.
+- **Targets and canaries:** targets check that your plugin helps. Canaries check that it breaks nothing that already worked. Each role gets its own verdict. See [Suite Design](/docs/suite-design/).
+- **Pins:** CI compares each `asc run` with a committed pin to catch improvements and regressions. The report also compares the baseline runs against the pin. A drop there points at an update of the agent runtime (e.g., a new model) rather than a plugin regression. See [Reports](/docs/reports/).
+- **Read-tracked run reuse:** each run records which parts of your plugin it read. A later `asc run` reuses the runs of a case until you change one of those parts or the case itself. Editing a grader rescores the stored runs. See [Plugin Layouts](/docs/plugin-layouts/).
+
+## The Path through These Docs
+
+The pages follow the order in which you use Ascendo:
+
+1. [Quickstart](/docs/quickstart/) sets up a project and runs the first evaluation.
+2. [Cases](/docs/cases/), [Graders](/docs/graders/), [Fake Servers](/docs/fake-servers/), and [Configuration](/docs/configuration/) describe the files of a suite.
+3. [Suite Design](/docs/suite-design/) explains how to write cases and graders that produce a clear verdict.
+4. [Verdicts](/docs/verdicts/) and [Reports](/docs/reports/) explain the results and what to change next.
+5. [Claude Code](/docs/claude-code/), [Codex](/docs/codex/), and [Plugin Layouts](/docs/plugin-layouts/) cover the details of each agent runtime and of your plugin.
+
+The [Glossary](/docs/glossary/) defines every term. [Troubleshooting](/docs/troubleshooting/) explains the error messages of `asc`.
+
+The source code lives in the [GitHub repository](https://github.com/BastiDood/ascendo). The [releases page](https://github.com/BastiDood/ascendo/releases) lists the changes of each version.
+
+Next, [set up Ascendo and run your first evaluation](/docs/quickstart/).

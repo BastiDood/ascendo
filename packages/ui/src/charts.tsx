@@ -1,5 +1,5 @@
 import { formatChange, formatRate } from '@ascendo/format';
-import { cn } from 'cn';
+import { cn } from 'tailwind-variants';
 
 import { TONE } from './tone.ts';
 

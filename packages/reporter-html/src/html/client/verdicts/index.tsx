@@ -15,7 +15,7 @@ import { Popover } from '@ascendo/ui/popover.tsx';
 import { RoleLabel } from '@ascendo/ui/role.tsx';
 import { TONE } from '@ascendo/ui/tone.ts';
 import { VERDICT_TONE } from '@ascendo/ui/verdict.ts';
-import { cn } from 'cn';
+import { cn } from 'tailwind-variants';
 
 import { COMPARED } from '#html/client/ui/labels.ts';
 

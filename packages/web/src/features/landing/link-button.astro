@@ -1,0 +1,25 @@
+---
+import { tv, type VariantProps } from 'tailwind-variants';
+
+/** A filled button for the main action. A muted button with a visible edge for the others. */
+const button = tv({
+	base: 'inline-flex items-center rounded-md px-4 py-2 text-sm font-medium hover:no-underline',
+	variants: {
+		variant: {
+			primary: 'bg-primary text-primary-foreground hover:bg-primary/90',
+			secondary:
+				'border border-foreground/20 bg-muted text-foreground hover:border-foreground/35 hover:bg-border',
+		},
+	},
+});
+
+interface Props extends Required<VariantProps<typeof button>> {
+	href: string;
+}
+
+const { href, variant } = Astro.props;
+---
+
+<a href={href} class={button({ variant })}>
+	<slot />
+</a>

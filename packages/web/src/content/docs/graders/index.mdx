@@ -1,0 +1,95 @@
+---
+title: Graders
+description: Code graders, the presets that build them, and judges that grade a run against a rubric.
+section: Writing Suites
+order: 2
+---
+
+A [case](/docs/cases/) sets up a task. Graders decide how well each run did it. A grader checks one finished run and rates it from 0 to 1. The run score is the weighted mean of those ratings.
+
+A run passes only at a run score of 1. That requires a perfect result from every grader with a positive weight.
+
+Each `.ts` or `.md` file directly in the `+graders/` directory of a case is one grader. Its file name is the grader ID. Other files there are shared fixtures or helpers.
+
+## Code Graders
+
+A `.ts` grader default-exports a `Grader` from `@ascendo/core`. It needs a `check` function. `weight` (default 1), `required`, and `cache` are optional.
+
+```ts
+import type { Grader } from '@ascendo/core';
+import { toolCalled } from '@ascendo/core/presets';
+
+export default {
+	required: true,
+	check: toolCalled({ server: 'tracker', tool: 'delete_issue', times: 0 }),
+} satisfies Grader;
+```
+
+If a required grader scores below 1, the run score floors to 0. `weight` says how much a check matters. [Suite Design](/docs/suite-design/#grade-the-final-state) explains when to use each.
+
+`check` gets what the run left behind:
+
+- `runtime`: the agent runtime that ran the run (`claude` or `codex`).
+- `transcript`: the messages, the final `reply`, the `toolUses` of the agent, the `calls` to each fake server tool, and the `skills` that ran.
+- `workspace`: `root` points to a copy of the final working directory. `changes` lists what changed since the start.
+- `db`: the final database of each fake server. It is read-only.
+
+## Presets
+
+The presets in `@ascendo/core/presets` build a `check` for you:
+
+| Preset             | Scores 1 When                                                     |
+| ------------------ | ----------------------------------------------------------------- |
+| `toolCalled`       | the number of matching calls to one fake server tool fits `times` |
+| `toolUsed`         | the number of matching uses of one built-in tool fits `times`     |
+| `skillUsed`        | the number of times one skill ran fits `times`                    |
+| `replyMatches`     | the final reply matches a pattern                                 |
+| `toolsUsedInOrder` | the agent used tools in the order of `steps`                      |
+
+To select only some calls, give `input` or `result` as a plain value, a Standard Schema, or a predicate. A plain object compares only its own keys. An array must agree in length and order. Any other value is compared with `Object.is`. `toolCalled` checks the input exactly as the agent sent it. The input schema of the tool has not changed it yet.
+
+`times` is an exact count or a `{ min, max }` range. The default is at least once.
+
+`toolUsed` names a built-in tool of one agent runtime as its transcript shows it. Codex reports its tool uses without names. The [Codex page](/docs/codex/#tool-names) lists the names that Ascendo gives them.
+
+> [!WARNING] `skillUsed` Can Only Pass with Your Plugin
+> `skillUsed` on one of your skills with the default `times` can never pass in a baseline run. Such a grader makes the difference look larger than the real effect. To check that a skill fires, list it in [`triggers`](/docs/cases/#triggers) instead. See [Suite Design](/docs/suite-design/#grade-the-final-state).
+
+### Tools in Order
+
+`toolsUsedInOrder` takes a list of `steps`. Each step names one tool in one of two ways:
+
+- A fake server tool: `{ server, tool }`.
+- A built-in tool with one name per agent runtime: `{ claude: 'Edit', codex: 'apply_patch' }`. An agent runtime without a name skips the step.
+
+Add `input` to either kind of step to check the input. For a built-in tool, write `{ claude: { tool: 'Edit', input } }`.
+
+Each step pairs with the first use of its tool after the preceding step. Other tool uses may happen in between. The check fails when the tool of a step shows up before its predecessor matched. A use that also fits an earlier step is exempt. Subagent calls do not count. Only the main thread of the transcript does. Parallel calls can appear in either order.
+
+### Cached Scores
+
+Ascendo reruns every code grader on the stored runs at each `asc run`. Set `cache: true` to reuse the stored score instead.
+
+> [!WARNING]
+> Set `cache: true` only if the grader depends on nothing but its own file, its imports, and the other files in `+graders/`.
+
+## Judges
+
+A `.md` grader is a judge. Its body is the rubric. A model grades the run against the rubric in a read-only session. The working directory of that session holds a copy of the transcript and of the final workspace.
+
+```md
+PASS when the reply names the cause of every failing test. FAIL otherwise.
+```
+
+The front matter can set `votes` (default 3), `weight`, and `required`. It can also override settings of the judging agent runtime under `claude` or `codex` (or its `id`).
+
+A judge votes `PASS` or `FAIL` several times. It scores 1 when more than half of its votes are `PASS`. A tie fails.
+
+Each agent runtime judges its own runs. To have another agent runtime judge them (e.g., one with a stronger model), name it in `judge`. On Claude Code, a judge vote can only use `Read`, `Grep`, and `Glob`.
+
+When you edit a rubric or the settings of a judge, only that judge votes again. Changing `weight` or `required` reuses the stored votes.
+
+> [!NOTE] How Reliable Is a Majority Vote?
+> Extra votes reduce random mistakes. They do not remove the bias that one model brings to every ballot. [Verdicts](/docs/verdicts/#judge-votes) has the numbers.
+
+Next, set up the [Fake Servers](/docs/fake-servers/) that your cases call.

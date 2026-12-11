@@ -1,0 +1,96 @@
+---
+title: Glossary
+description: The definition of every Ascendo term and an overview of the files of a suite.
+section: Reference
+order: 1
+---
+
+import FileTree from '#features/file-tree/file-tree.astro';
+import Entry from '#features/file-tree/entry.astro';
+
+These docs use the terms below exactly as defined here.
+
+## Terms
+
+- **Suite**: your `evals/` directory with your cases, fake servers, and settings.
+- **Case**: one test. It has a prompt, a role, a start state, and graders. Its path below `+cases/` is its ID. See [Cases](/docs/cases/).
+- **Run**: one attempt by the agent at a case. Ascendo runs each case several times with your plugin and several times without it.
+- **Baseline runs** and **plugin runs**: the runs without your plugin and those with it. The report calls the two sides "conditions".
+- **Agent runtime**: Claude Code or Codex. `+config.ts` and the report call it `harness`. See [Claude Code](/docs/claude-code/) and [Codex](/docs/codex/).
+- **Role**: what a case asks of your plugin. You set it with `role: target` or `role: canary` in `+prompt.md`. Each role gets its own verdict.
+- **Target**: a case where your plugin should help. It should score low without your plugin and high with it.
+- **Canary**: a case where the agent already passes without your plugin. It checks that the plugin does no harm on tasks outside its purpose.
+- **Grader**: one check of a finished run. It scores the run from 0 to 1. See [Graders](/docs/graders/).
+- **Judge**: a grader written in Markdown. A model reads your rubric and votes `PASS` or `FAIL` several times. The judge scores 1 when more than half of the votes are `PASS`.
+- **Run score**: the weighted mean of the grader scores of a run. A run passes only with a score of 1.
+- **Verdict**: the result for each role (`IMPROVED`, `SUSTAINED`, `REGRESSED`, or `INCONCLUSIVE`). See [Verdicts](/docs/verdicts/).
+- **Wave**: a batch that gives every case of a role the same number of new runs on both sides. `asc run lite` performs one wave. `asc run full` can add a second.
+- **Fake server**: a stand-in for one MCP server. It lives in `+servers/<server>/`. It answers from its own SQLite database. See [Fake Servers](/docs/fake-servers/).
+- **Tool**: one file in a fake server. It defines one MCP tool.
+- **World**: the data each fake server starts with in a case, plus any errors you inject.
+- **Workspace**: the files in the working directory of the agent when a run starts.
+- **Conversation**: earlier user messages for a case to continue from. Each message is a **turn**.
+- **Trigger**: a skill or agent of your plugin expected to fire in a case.
+- **Pin**: the saved score tallies of a complete `full` report in `.ascendo/pins/`. Every later `asc run` compares its results with the pin. See [Reports](/docs/reports/#pins).
+- **Excerpt**: a piece of your plugin that Ascendo tracks on its own. A `SKILL.md`, a slash command, or a subagent file has two: its front matter and its body. Every other file is one excerpt. An edit to an excerpt reruns only the cases whose runs read it.
+- **Always-loaded files**: the excerpts of your plugin that reach every run even when no skill fires. These are the descriptions, the manifests, and the other files that the agent runtime reads on its own. The page of each agent runtime lists them. Every other file reaches a run only when a name or a tool call loads it.
+- **Pessimized run**: a run where Ascendo could not tell which files of a plugin the agent read. Ascendo then assumes the agent read all of them.
+- **Disclosed run**: a run whose prompt, tool call, or tool output named a script that `dangerouslyDeclaredReads` in `+config.ts` declares. Ascendo trusted the declaration of what the script reads. Each such run carries a **disclosure**: the plugin, the scripts, and the tool call or line of output that named them.
+
+## Suite Files
+
+Ascendo fixes every name that starts with `+`. You choose all other names. Ascendo ignores files and directories whose names start with `_`. Other files can still import them.
+
+Each name links to the page that covers it.
+
+<FileTree>
+	<Entry name="evals/">
+		<Entry
+			name="+config.ts"
+			href="/docs/configuration/"
+			note="The agent runtimes, the database adapter, and other settings."
+		/>
+		<Entry name="+cases/">
+			<Entry name="<group>/">
+				<Entry name="<case>/" href="/docs/cases/" note="One case.">
+					<Entry
+						name="+prompt.md"
+						href="/docs/cases/#front-matter"
+						note="The first user message."
+					/>
+					<Entry
+						name="+world.ts"
+						href="/docs/cases/#worlds"
+						note="The world. Optional."
+					/>
+					<Entry
+						name="+workspace/"
+						href="/docs/cases/#files-of-a-case"
+						note="The workspace."
+					/>
+					<Entry name="+graders/" href="/docs/graders/" note="The graders of the case." />
+				</Entry>
+			</Entry>
+		</Entry>
+		<Entry name="+servers/">
+			<Entry
+				name="<server>/"
+				href="/docs/fake-servers/"
+				note="One fake server with its tables and tools."
+			/>
+		</Entry>
+		<Entry name="+conversations/">
+			<Entry
+				name="<conversation>/"
+				href="/docs/cases/#conversations"
+				note="One conversation with its start state and turns."
+			/>
+		</Entry>
+	</Entry>
+	<Entry name=".ascendo/">
+		<Entry name="pins/" href="/docs/reports/#pins" note="The pins. Commit this directory." />
+		<Entry name="store/" href="/docs/reports/#reruns" note="Every run." />
+	</Entry>
+</FileTree>
+
+The [Verdicts](/docs/verdicts/) page documents every formula: the verdict test, the interval, `detectable`, the waves, the pin comparison, reused runs, and judge votes.

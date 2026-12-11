@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web';
-import { cn } from 'cn';
+import { cn } from 'tailwind-variants';
 
 const PILL_TONE = {
 	neutral: { pill: 'border-border', kind: 'border-border bg-muted text-muted-foreground' },

@@ -1,0 +1,75 @@
+---
+title: Claude Code
+description: The settings, trigger rules, always-loaded files, and load failures of the Claude Code agent runtime.
+section: Plugins
+order: 1
+---
+
+[Reports](/docs/reports/) showed what changed and why runs ran again. Many of those answers depend on how the agent runtime loads your plugin. This page covers Claude Code. Read it before you write prompts, triggers, or tool graders for a suite that runs on Claude Code.
+
+`claude({ ... })` from `@ascendo/adapter-claude` runs Claude Code through the Claude Agent SDK. Its ID defaults to `claude`.
+
+## Settings
+
+| Setting        | Value                                    |
+| -------------- | ---------------------------------------- |
+| `model`        | Required. A model ID or alias.           |
+| `effort`       | The reasoning effort.                    |
+| `thinking`     | The thinking mode.                       |
+| `maxTurns`     | The most agent turns per run.            |
+| `maxBudgetUsd` | The most a single run may spend, in USD. |
+
+A case can override any of them under `claude` in its front matter. `judge` names the agent runtime that casts the [judge](/docs/graders/#judges) votes. Without it, Claude Code judges its own runs with these settings. A judge vote can only use `Read`, `Grep`, and `Glob`.
+
+## Credentials
+
+Claude Code reads either `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN` from `claude setup-token`. See [Troubleshooting](/docs/troubleshooting/#credentials).
+
+## Triggers
+
+A skill or command fires through a call to the `Skill` tool or a prompt that starts with `/<plugin>:<skill>`. An agent fires through a call to the `Agent` tool. `Skill` calls inside subagents count too.
+
+## Always-Loaded Files
+
+Some files reach every run. These are always-loaded files. Each path matches in any letter case:
+
+- the front matter of every skill, command, and agent
+- everything in `.claude-plugin/`, `hooks/`, `monitors/`, `bin/`, `output-styles/`, `themes/`, and `workflows/`
+- `plugin.json`, `settings.json`, `.mcp.json`, and `.lsp.json` at the plugin root
+- every path that a manifest or marketplace entry names with `./`, except its `source`
+
+Some skill bodies reach every run too. These become always-loaded files:
+
+- the body of a skill or command without a `description`
+- the body of a skill or command with `paths`
+- the `SKILL.md` at the plugin root when the plugin has no `skills/` directory
+- the body of the agent named by `agent` in the plugin settings
+
+Claude Code loads only `SKILL.md` of a skill directory. Every script, data file, and other Markdown file there is an excerpt of its own. It reaches a run only when a tool call or the prompt names it.
+
+## Gotchas
+
+> [!WARNING] Plugin MCP Tools Keep User-Server Names
+> Every fake server tool appears as `mcp__<server>__<tool>`. A skill or hook matcher written for `mcp__plugin_<plugin>_<server>__<tool>` never matches in a run.
+
+- **Plugin code hides what a run read.** A run where plugin code ran counts as having read every loaded plugin in full. Hooks, monitors, language servers, executables on the shell path, and unknown manifest keys run code in every run. A skill or command with hooks or an inline shell command runs code in each run that loads it. A fenced code block does not exempt an inline shell command. Escape it as `` \!`command` `` instead.
+- **Some tools hide what a run read.** A run that uses `Monitor`, `Workflow`, `RunWorkflow`, `CronCreate`, `ScheduleWakeup`, or `RemoteTrigger` is a pessimized run.
+
+> [!WARNING] Native Windows Has No Sandbox
+> On native Windows, Claude Code asks about each file-reading shell command that it recognizes outside the working directory. A program that opens files itself can still read every file of your user account. Use WSL2 to confine it.
+
+## Load Failures
+
+Ascendo fails the run where Claude Code would tolerate a plugin but read it differently than written. The error names the plugin and the file. Typical causes:
+
+- a manifest, `settings.json`, or front matter that does not parse
+- a front matter value of the wrong shape
+- a skill directory with two spellings of `SKILL.md`
+- any spelling other than `SKILL.md`
+- a component file whose extension is not exactly `.md`
+- a component directory or `settings.json` in another letter case
+- a preload or an `agent` setting that names no single skill, command, or agent of the plugin
+- two skills or commands with one name, such as `skills/a.b/` and `skills/a-b/`, or two agents with one name
+- a directory name that differs from the plugin name when the plugin has neither `.claude-plugin/plugin.json` nor a marketplace entry
+
+Next, see how the same concepts work on [Codex](/docs/codex/).

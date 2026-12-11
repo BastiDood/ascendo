@@ -3,8 +3,8 @@ import { formatCompact, formatDollars, formatRate } from '@ascendo/format';
 import { FACET_ROW, FacetCell } from '@ascendo/ui/facet.tsx';
 import { TONE } from '@ascendo/ui/tone.ts';
 import type { JSX } from '@solidjs/web';
-import { cn } from 'cn';
 import { fsum, max } from 'd3-array';
+import { cn } from 'tailwind-variants';
 
 const TOKENS = [
 	{ key: 'inputTokens', label: 'Input', fill: 'bg-series-1' },

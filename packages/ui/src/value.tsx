@@ -1,4 +1,4 @@
-import { cn } from 'cn';
+import { cn } from 'tailwind-variants';
 import type { JsonValue } from 'type-fest';
 
 import { TONE } from './tone.ts';

@@ -1,0 +1,88 @@
+---
+import { ClientRouter } from 'astro:transitions';
+
+import ExternalLink from './external-link.astro';
+import Footer from './footer.astro';
+
+import './global.css';
+
+interface Props {
+	/** The title of the document. The page title of the docs appends the site name. */
+	title: string;
+	/** The title that link previews show, without the site name. */
+	openGraphTitle?: string;
+	description: string;
+}
+
+const { title, openGraphTitle = title, description } = Astro.props;
+const canonical = new URL(Astro.url.pathname, Astro.site);
+const inDocs = Astro.url.pathname.startsWith('/docs/');
+---
+
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width" />
+		<meta name="description" content={description} />
+		<meta name="color-scheme" content="light dark" />
+		<link rel="canonical" href={canonical} />
+		<link rel="sitemap" href="/sitemap-index.xml" />
+		<title>{title}</title>
+		<meta property="og:site_name" content="Ascendo" />
+		<meta property="og:locale" content="en_US" />
+		<meta property="og:type" content="website" />
+		<meta property="og:url" content={canonical} />
+		<meta property="og:title" content={openGraphTitle} />
+		<meta property="og:description" content={description} />
+		<meta name="twitter:card" content="summary" />
+		<meta name="twitter:title" content={openGraphTitle} />
+		<meta name="twitter:description" content={description} />
+		<ClientRouter />
+	</head>
+	<body class="min-h-screen text-pretty">
+		<a
+			href="#main-content"
+			class="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:rounded-sm focus:bg-background focus:px-2 focus:py-1"
+		>
+			Skip to Content
+		</a>
+		<header class="sticky top-0 z-30 border-b bg-background/85 backdrop-blur-md">
+			<nav class="page-frame flex h-14 items-center gap-6">
+				<a
+					href="/"
+					class="mr-auto text-title font-semibold text-foreground hover:no-underline"
+				>
+					Ascendo
+				</a>
+				<a
+					href="/docs/"
+					aria-current={inDocs ? 'page' : 'false'}
+					class="text-sm text-muted-foreground hover:text-foreground hover:no-underline aria-[current=page]:text-foreground"
+				>
+					Docs
+				</a>
+				<ExternalLink
+					href="https://github.com/BastiDood/ascendo/releases"
+					class="text-sm text-muted-foreground hover:text-foreground hover:no-underline"
+				>
+					Changelog
+				</ExternalLink>
+				<a
+					href="https://github.com/BastiDood/ascendo"
+					target="_blank"
+					rel="external"
+					class="inline-flex text-muted-foreground hover:text-foreground"
+					title="Ascendo on GitHub"
+				>
+					<span aria-hidden="true" class="icon-[lucide--github] size-5"></span>
+					<span class="sr-only">Ascendo on GitHub</span>
+				</a>
+			</nav>
+		</header>
+		<main id="main-content">
+			<slot />
+		</main>
+		<Footer />
+	</body>
+</html>

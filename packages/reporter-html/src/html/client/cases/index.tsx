@@ -16,7 +16,7 @@ import { ShiftPlot } from '@ascendo/ui/shift-plot.tsx';
 import { TONE } from '@ascendo/ui/tone.ts';
 import { TriggerBadge } from '@ascendo/ui/trigger.tsx';
 import type { JSX } from '@solidjs/web';
-import { cn } from 'cn';
+import { cn } from 'tailwind-variants';
 
 import { COMPARED } from '#html/client/ui/labels.ts';
 import { OUTCOME } from '#html/client/ui/marks.ts';

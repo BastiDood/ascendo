@@ -1,0 +1,18 @@
+---
+import { cn } from 'tailwind-variants';
+
+interface Props {
+	href: string;
+	class?: string;
+}
+
+const { href, class: classes } = Astro.props;
+---
+
+<a href={href} target="_blank" rel="external" class={cn('inline-flex items-center gap-1', classes)}>
+	<slot />
+	<span
+		aria-hidden="true"
+		class="icon-[lucide--external-link] size-3.5 shrink-0 opacity-70"
+	></span>
+</a>

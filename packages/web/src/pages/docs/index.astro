@@ -1,0 +1,29 @@
+---
+import DocsLayout from '#features/docs/docs-layout.astro';
+import { getSections } from '#features/docs/get-sections.ts';
+
+const sections = await getSections();
+---
+
+<DocsLayout
+	title="Docs"
+	description="Write a suite, run it, and read what its verdicts say about your plugin."
+>
+	<h1>Docs</h1>
+	<p class="lead">Write a suite, run it, and read what its verdicts say about your plugin.</p>
+	{sections.map(({ section, pages }) => (
+		<section>
+			<h2>{section}</h2>
+			<dl>
+				{pages.map(({ id, data }) => (
+					<>
+						<dt>
+							<a href={`/docs/${id}/`}>{data.title}</a>
+						</dt>
+						<dd>{data.description}</dd>
+					</>
+				))}
+			</dl>
+		</section>
+	))}
+</DocsLayout>

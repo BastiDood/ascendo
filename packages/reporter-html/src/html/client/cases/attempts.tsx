@@ -12,8 +12,8 @@ import { Popover } from '@ascendo/ui/popover.tsx';
 import { scoreFill } from '@ascendo/ui/score.tsx';
 import { TriggerBadge } from '@ascendo/ui/trigger.tsx';
 import type { JSX } from '@solidjs/web';
-import { cn } from 'cn';
 import { fsum } from 'd3-array';
+import { cn } from 'tailwind-variants';
 
 import {
 	CachedIcon,

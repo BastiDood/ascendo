@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web';
-import { cn } from 'cn';
+import { cn } from 'tailwind-variants';
 
 type Role = 'target' | 'canary';
 

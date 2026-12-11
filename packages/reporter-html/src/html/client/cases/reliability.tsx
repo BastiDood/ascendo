@@ -5,8 +5,8 @@ import { DOT } from '@ascendo/ui/charts.tsx';
 import { Pill } from '@ascendo/ui/pill.tsx';
 import { At, Lines, Panel, type PlotColumn, type Scales } from '@ascendo/ui/plot.tsx';
 import type { JSX } from '@solidjs/web';
-import { cn } from 'cn';
 import { max, min, range } from 'd3-array';
+import { cn } from 'tailwind-variants';
 
 /** The rates of one condition of one role for each k from 1 up to the fewest attempts of any of its cases. */
 export interface Curves {

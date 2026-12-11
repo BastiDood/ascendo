@@ -1,0 +1,67 @@
+---
+title: Configuration
+description: The keys of +config.ts, declared script reads, and the project files around a suite.
+section: Writing Suites
+order: 4
+---
+
+[Cases](/docs/cases/), [Graders](/docs/graders/), and [Fake Servers](/docs/fake-servers/) make up the content of a suite. `+config.ts` says which agent runtimes run it and how.
+
+## Where `asc run` Looks
+
+`asc run` evaluates the plugins in the current directory. That directory holds either a marketplace with `.claude-plugin/marketplace.json` or a single plugin. `--marketplace <dir>` points it elsewhere. The suite lives in `evals/` unless `--suite <dir>` says otherwise.
+
+## `+config.ts`
+
+`evals/+config.ts` default-exports a `Config` from `@ascendo/core`.
+
+| Key                        | Value                                                                                                                                                                                                                                                                                                               |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `harness`                  | Required. One agent runtime or a list. `claude({ ... })` from `@ascendo/adapter-claude` sets up Claude Code. `codex({ ... })` from `@ascendo/adapter-codex` sets up Codex. Each takes its own settings, an optional `id`, and an optional `judge`. See [Claude Code](/docs/claude-code/) and [Codex](/docs/codex/). |
+| `database`                 | The database adapter for the fake servers (e.g., `DRIZZLE` from `@ascendo/state-drizzle`). You need it for a `+schema.ts` or a world with rows.                                                                                                                                                                     |
+| `concurrency`              | How many sessions run at once. Default: 1.                                                                                                                                                                                                                                                                          |
+| `maxRuns`                  | The most runs per case and side that `asc run full` plans for a role. Default: 10. Minimum: 3.                                                                                                                                                                                                                      |
+| `plugins`                  | The plugins every case loads. Default: every plugin in the directory.                                                                                                                                                                                                                                               |
+| `dangerouslyDeclaredReads` | What the scripts of each plugin read, by plugin name. See [Declared Script Reads](#declared-script-reads). Default: no declarations.                                                                                                                                                                                |
+
+`concurrency` counts runs, judge votes, and conversation recordings alike. The runs of one case and side run one after another to share the prompt cache. Slots stay empty when fewer case and side pairs have runs left.
+
+The agent runtime is called `harness` in `+config.ts` and in the report. If a suite has two agent runtimes, give them different IDs. The ID names the reports of the agent runtime, its pin, and its front matter key.
+
+## Declared Script Reads
+
+Ascendo cannot see what a script reads. A run whose tool call or output names a script of a plugin therefore counts as having read every loaded plugin. `dangerouslyDeclaredReads` tells Ascendo what each script reads instead. The run then counts as having read only the declared files.
+
+```ts
+export default {
+	harness: claude({ model: 'claude-sonnet-5-5' }),
+	dangerouslyDeclaredReads: {
+		tracker: [{ files: ['scripts/*.py'], reads: ['templates/', 'data/schema.json'] }],
+	},
+} satisfies Config;
+```
+
+- Each key is a plugin name. Each entry has `files` and `reads`.
+- `files` selects scripts. `reads` names the files that running them can read. A script always counts as reading itself.
+- Patterns use the syntax of `.gitignore`. They are relative to the plugin root. They match letter case exactly on every system.
+- A script that two entries select reads the files of both.
+- A script that reads a script of another entry also reads what that entry declares. Scripts that read each other share their reads.
+- A declaration covers only its own plugin. A script that reads another plugin cannot declare it.
+- A declaration change that adds or removes a declared file reruns every case that loads the plugin.
+
+`asc run` fails before any run when a key names no plugin, when a pattern matches no file, or when a `files` pattern selects a Markdown file.
+
+> [!WARNING] Ascendo Trusts Each Declaration
+> Ascendo cannot check a declaration. If a script reads a file that its entry misses, an edit to that file leaves the cases that ran the script stale. Every run that relied on a declaration is a disclosed run. [Plugin Layouts](/docs/plugin-layouts/#map-what-a-script-reads) shows how to find what a script reads.
+
+## Project Files
+
+- `package.json` maps `"#evals/*": "./evals/*"` in `imports`. The generated types import through this mapping.
+- `asc sync` writes the types of the fake servers to `.ascendo/local/types/`. Add `.ascendo/local/types/**/*.d.ts` to `tsconfig.json`.
+- `asc sync` also writes `.ascendo/.gitignore`. It ignores everything in `.ascendo/` except the pins in `.ascendo/pins/`. Commit the pins.
+- `.ascignore` lists project files to exclude from your plugins. It uses the syntax of `.gitignore`. It applies after every `.gitignore` to the plugins inside the project directory. A negated pattern restores a file that Git ignores (e.g., `!dist/` for build output that a hook loads).
+
+> [!WARNING]
+> Keep `.ascendo/` on a local disk. Its file locks do not work on a network file system.
+
+Next, learn how to [design a suite](/docs/suite-design/) whose verdicts can decide.

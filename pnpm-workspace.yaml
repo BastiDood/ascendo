@@ -14,11 +14,16 @@ catalog:
     d3-array: ^3.2.5
     drizzle-kit: 1.0.0-rc.6
     drizzle-orm: 1.0.0-rc.6
+    tailwind-variants: ^4.1.0
     tsdown: ^0.23.9
     type-fest: ^6.0.3
     typescript: ^7.0.2
     vitest: ^5.1.2
     zod: ^4.6.7
+
+allowBuilds:
+  esbuild: false
+  workerd: false
 
 autoDedupe: true
 
@@ -28,7 +33,9 @@ lockfile:
   includeResolutionSettings: true
 
 minimumReleaseAgeExclude:
+  - '@astrojs/*'
   - '@bastidood/*'
+  - astro
 
 minimumReleaseAgeStrict: true
 

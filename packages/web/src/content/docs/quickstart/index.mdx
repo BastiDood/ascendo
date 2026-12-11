@@ -1,0 +1,150 @@
+---
+title: Quickstart
+description: Set up Ascendo in a plugin project, run the first evaluation, and pin the result.
+section: Getting Started
+order: 2
+---
+
+import FileTree from '#features/file-tree/file-tree.astro';
+import Entry from '#features/file-tree/entry.astro';
+
+The [introduction](/docs/introduction/) explained what Ascendo measures. This page sets it up in your project and takes you from the first wave to the first pin. Run every command from the directory that holds your plugins.
+
+> [!NOTE] Requirements
+> Ascendo requires Node.js 26.12 or later. Use the Node version listed in the `engines` field of `@ascendo/cli`. The [releases page](https://github.com/BastiDood/ascendo/releases) lists the changes of each version.
+
+## Install the Packages
+
+Install `@ascendo/cli`, `@ascendo/core`, and one adapter per agent runtime. Use `@ascendo/adapter-claude` for Claude Code or `@ascendo/adapter-codex` for Codex. For typed fake server tables, add `@ascendo/state-drizzle`. For HTML reports, add `@ascendo/reporter-html`.
+
+```sh
+pnpm add --save-dev @ascendo/cli @ascendo/core @ascendo/adapter-claude
+```
+
+> [!TIP] Agent Skills
+> Ascendo bundles Agent Skills that teach your agent to write cases, design a suite, read reports, and fix failed commands. `pnpm add` installs them together with `@ascendo/cli`. Approve them when `pnpm` asks. Other package managers do not install the skills yet. You can also install them as a plugin from the [GitHub repository](https://github.com/BastiDood/ascendo):
+>
+> ```sh
+> claude plugin marketplace add BastiDood/ascendo
+> claude plugin install ascendo@ascendo
+> ```
+>
+> ```sh
+> codex plugin marketplace add BastiDood/ascendo
+> codex plugin add ascendo@ascendo
+> ```
+
+## Configure the Project
+
+Add the subpath import and the type generation to `package.json`:
+
+```json
+{
+	"imports": { "#evals/*": "./evals/*" },
+	"scripts": { "prepare": "asc sync" }
+}
+```
+
+`asc sync` generates the types of your fake servers. Add `.ascendo/local/types/**/*.d.ts` to `include` in `tsconfig.json` so that TypeScript finds them.
+
+## Write the Configuration
+
+Write `evals/+config.ts`:
+
+```ts
+import { claude } from '@ascendo/adapter-claude';
+import type { Config } from '@ascendo/core';
+import { DRIZZLE } from '@ascendo/state-drizzle';
+
+export default {
+	harness: claude({ model: 'claude-sonnet-5-5' }),
+	database: DRIZZLE,
+	concurrency: 4,
+} satisfies Config;
+```
+
+`concurrency` defaults to 1. [Configuration](/docs/configuration/) lists every key.
+
+## Supply the Credential
+
+Each agent runtime reads its credential from the environment that `asc` runs in:
+
+- Set `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`) for Claude Code.
+- Set `CODEX_API_KEY` for Codex.
+
+`asc` does not load `.env` files on its own. Most tools that start `asc` accept an `--env-file` flag. Pass it the file with the variable. [Troubleshooting](/docs/troubleshooting/#credentials) has the details.
+
+## Keep Project Files out of the Plugins
+
+List in `.ascignore` the files to keep out of your plugins. It uses the syntax of `.gitignore`.
+
+## Write the First Cases
+
+Each case is a directory below `evals/+cases/`. Its path there is its ID. Write the first user message in `+prompt.md`:
+
+```md
+---
+role: target
+---
+
+Triage the failing tests in this repository.
+```
+
+Write a grader in `+graders/`. A `.md` grader is a judge: a model grades the run against its rubric.
+
+```md
+PASS when the reply names the cause of every failing test. FAIL otherwise.
+```
+
+The suite now looks like this:
+
+<FileTree>
+	<Entry name="evals/">
+		<Entry name="+config.ts" />
+		<Entry name="+cases/">
+			<Entry name="tests/">
+				<Entry name="triage/">
+					<Entry name="+prompt.md" />
+					<Entry name="+graders/">
+						<Entry name="names-cause.md" />
+					</Entry>
+				</Entry>
+			</Entry>
+		</Entry>
+	</Entry>
+	<Entry name=".ascignore" note="Optional. The files to keep out of your plugins." />
+	<Entry name="package.json" />
+	<Entry name="tsconfig.json" />
+</FileTree>
+
+Its path below `+cases/` makes `tests/triage` the ID of the case.
+
+Write both targets and canaries. [Cases](/docs/cases/) walks through every file of a case. [Suite Design](/docs/suite-design/) says how many cases each role needs.
+
+## Run the First Wave
+
+```sh
+pnpm asc run lite
+```
+
+`asc run lite` runs every case 3 times with your plugin and 3 times without it. It grades every run. It then gives a verdict for each role: whether your plugin improved, sustained, or regressed the score. Read the report with the help of [Reports](/docs/reports/). Fix the cases until their runs pass and fail for the intended reasons.
+
+Ascendo stores every run in `.ascendo/store/`. Your agent can investigate the transcripts there. A later `asc run` reuses the runs that your changes did not affect.
+
+## Run the Full Evaluation
+
+```sh
+pnpm asc run full
+```
+
+`asc run full` continues from the stored runs. It adds a second wave that sizes each verdict to its target. `maxRuns` in `+config.ts` caps it at 10 runs per case and side by default. Its report is the first one eligible as a pin.
+
+## Pin the Report
+
+```sh
+pnpm asc pin
+```
+
+`asc pin` saves the score tallies of that report in `.ascendo/pins/` as the pin. Commit the directory. Every later `asc run` compares its results with the pin. It exits with code 2 when the plugin runs of a role regress against the pin.
+
+Next, learn what goes into [a case](/docs/cases/).

@@ -1,0 +1,89 @@
+---
+import ExternalLink from './external-link.astro';
+
+const REPOSITORY = 'https://github.com/BastiDood/ascendo';
+---
+
+<footer class="border-t bg-card py-10 text-sm text-muted-foreground">
+	<div class="page-frame">
+		<div class="gap-8 md:flex md:items-start md:justify-between">
+			<a
+				href="/"
+				class="mb-8 block text-2xl font-semibold text-foreground hover:no-underline md:mb-0"
+			>
+				Ascendo
+			</a>
+			<div class="grid grid-cols-2 gap-8 sm:grid-cols-3 sm:gap-12 [&_a]:text-muted-foreground [&_a]:hover:text-foreground">
+				<section>
+					<h2 class="mb-4 text-xs font-semibold tracking-wide text-foreground uppercase">
+						Docs
+					</h2>
+					<ul class="space-y-2">
+						<li>
+							<a href="/docs/introduction/">Introduction</a>
+						</li>
+						<li>
+							<a href="/docs/quickstart/">Quickstart</a>
+						</li>
+						<li>
+							<a href="/docs/verdicts/">Verdicts</a>
+						</li>
+						<li>
+							<a href="/docs/glossary/">Glossary</a>
+						</li>
+					</ul>
+				</section>
+				<section>
+					<h2 class="mb-4 text-xs font-semibold tracking-wide text-foreground uppercase">
+						Code
+					</h2>
+					<ul class="space-y-2">
+						<li>
+							<ExternalLink href={REPOSITORY}>Source</ExternalLink>
+						</li>
+						<li>
+							<ExternalLink href={`${REPOSITORY}/releases`}>Changelog</ExternalLink>
+						</li>
+						<li>
+							<ExternalLink href={`${REPOSITORY}/issues`}>Issues</ExternalLink>
+						</li>
+					</ul>
+				</section>
+				<section>
+					<h2 class="mb-4 text-xs font-semibold tracking-wide text-foreground uppercase">
+						Feeds
+					</h2>
+					<ul class="space-y-2">
+						<li>
+							<ExternalLink href={`${REPOSITORY}/releases.atom`}>
+								Releases
+							</ExternalLink>
+						</li>
+						<li>
+							<a href="/sitemap-index.xml">Sitemap</a>
+						</li>
+					</ul>
+				</section>
+			</div>
+		</div>
+		<hr class="my-8" />
+		<div class="flex flex-wrap justify-between gap-x-6 gap-y-2">
+			<p>
+				Made with{' '}
+				<span role="img" aria-label="love">
+					&#x2764;&#xfe0f;
+				</span>{' '}
+				by
+				<a href="https://bastidood.dev/" target="_blank" rel="external">
+					BastiDood
+				</a>
+			</p>
+			<p>
+				Open-sourced under the
+				<ExternalLink href={`${REPOSITORY}/blob/main/LICENSE.txt`}>
+					Apache License 2.0
+				</ExternalLink>
+			</p>
+		</div>
+	</div>
+</footer>

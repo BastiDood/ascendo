@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web';
-import { cn } from 'cn';
+import { cn } from 'tailwind-variants';
 
 interface PopoverProps extends ButtonProps {
 	/** Spans the viewport below its trigger as a wide table needs. */

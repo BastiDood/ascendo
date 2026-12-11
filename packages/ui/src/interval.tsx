@@ -1,6 +1,6 @@
 import { formatChange, formatRate } from '@ascendo/format';
-import { cn } from 'cn';
 import { scaleLinear } from 'd3-scale';
+import { cn } from 'tailwind-variants';
 
 /** The span of an axis of changes, symmetric around no change. Every interval plot of a table shares it. */
 export interface Domain {

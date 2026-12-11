@@ -44,8 +44,8 @@
 	"dependencies": {
 		"@ascendo/format": "workspace:^",
 		"@types/d3-scale": "^4.0.9",
-		"cn": "^0.5.2",
 		"d3-scale": "^4.0.3",
+		"tailwind-variants": "catalog:",
 		"type-fest": "catalog:"
 	},
 	"peerDependencies": {

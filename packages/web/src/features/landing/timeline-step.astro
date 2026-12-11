@@ -1,0 +1,44 @@
+---
+import type { CodeLanguage } from 'astro';
+import { Code } from 'astro:components';
+
+interface Props {
+	/** The place of the step in the sequence, from 1. */
+	index: number;
+	title: string;
+	/** The section of the docs that covers the step. */
+	href: string;
+	/** The command or the file of the step. The last step has none. */
+	code?: { text: string; lang: CodeLanguage };
+}
+
+const { index, title, href, code } = Astro.props;
+---
+
+<li class="group relative grid grid-cols-[2rem_minmax(0,1fr)] gap-x-4 pb-8 last:pb-0">
+	<span
+		aria-hidden="true"
+		class="absolute top-8 bottom-0 left-4 w-px -translate-x-1/2 bg-border group-last:hidden"
+	></span>
+	<span class="relative z-10 flex size-8 items-center justify-center rounded-full border bg-background text-sm font-medium text-muted-foreground">
+		{index}
+	</span>
+	<div class="min-w-0 rounded-lg border bg-card p-5">
+		<h3 class="font-semibold">
+			<a href={href} class="text-foreground hover:underline">
+				{title}
+			</a>
+		</h3>
+		<div class="mt-2 text-muted-foreground [&_code]:rounded-[3px] [&_code]:border [&_code]:bg-muted [&_code]:px-[0.125em] [&_code]:font-mono [&_code]:text-[0.875em] [&_code]:whitespace-nowrap [&_code]:text-foreground">
+			<slot />
+		</div>
+		{typeof code === 'undefined' ? null : (
+			<Code
+				code={code.text}
+				lang={code.lang}
+				theme="one-dark-pro"
+				class="mt-4 overflow-x-auto rounded-md px-4 py-3 text-sm"
+			/>
+		)}
+	</div>
+</li>

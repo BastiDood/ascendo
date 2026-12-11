@@ -1,0 +1,77 @@
+---
+title: Suite Design
+description: How to choose roles, write prompts and graders that discriminate, and plan enough cases for a precise verdict.
+section: Writing Suites
+order: 5
+---
+
+You now know every file of a suite. This page explains how to fill those files so that the [verdict](/docs/verdicts/) can tell whether your plugin helps.
+
+## Two Roles, Two Questions
+
+For each case, Ascendo subtracts the mean run score without your plugin from the one with it. The verdict of a role rests on the average of these differences across its cases. Every case counts the same. Targets and canaries get separate verdicts. They ask different questions:
+
+- **Targets** show what your plugin adds. They get `IMPROVED` only when the suite shows a higher average score with the plugin.
+- **Canaries** show what your plugin costs. They get `SUSTAINED` when any loss stays below 0.1.
+
+You need both. A plugin can improve every target and still make the agent worse at tasks outside its scope.
+
+A good suite follows two strategies:
+
+1. **Discrimination.** Only what your plugin adds may move the score. A target needs the plugin to pass. A canary passes without it. The sections [Roles and Prompts](#roles-and-prompts) and [Grade the Final State](#grade-the-final-state) cover this.
+2. **Power.** The verdict must be precise enough to decide. More distinct cases make it precise. More runs of the same cases help far less. The section [Plan the Case Count](#plan-the-case-count) covers this.
+
+## Roles and Prompts
+
+1. **Choose the role before the first run.** Decide from what the case is meant to test. Do not switch a role after you see the scores. The note below explains why.
+2. **Leave room for your plugin to help.** Ascendo flags a target `SATURATED` when it already scores 0.9 or more without your plugin. Its difference is near 0. It lowers the target average. So does a target that fails even with the plugin. Write each prompt so that it depends on the knowledge, convention, or procedure you are adding.
+3. **Write prompts as your users would.** A prompt that invokes a skill by name tests the skill. It does not test whether the agent finds the skill on its own. Each agent runtime spells such an invocation differently: `/<plugin>:<skill>` on [Claude Code](/docs/claude-code/#triggers) and `$<plugin>:<skill>` on [Codex](/docs/codex/#triggers). Set `harness` on such a case to the agent runtime whose spelling it uses.
+4. **Write canaries near the scope of your plugin.** A good canary resembles what a skill describes but does not need that skill. Another kind is a task that a hook or an always-loaded file could change. A canary that nothing in your plugin can affect costs runs and tells you nothing.
+
+> [!NOTE] Why Roles Must Not Switch
+> If you switch roles after you see the scores, the targets you keep are partly the ones whose baseline runs scored low by chance. Ascendo reuses those baseline runs. The gain of those targets therefore looks larger than fresh runs would show. If you turn a `SATURATED` target into a canary, add a new target to replace it.
+
+## Grade the Final State
+
+1. **Make every grader passable without your plugin.** Both sides face the same graders. If only plugin runs can pass one, the difference looks larger than the real effect. `skillUsed` on one of your skills with the default `times` is an example. Reserve this preset for rules that baseline runs can also meet (e.g., `times: 0`). To check that a skill or agent fires, list it in [`triggers`](/docs/cases/#triggers) instead. A run where a trigger did not fire still counts toward the verdict.
+2. **Grade the result instead of the route.** Inspect the final rows in `db` and the final files in the workspace. Look at tool calls only when the calls themselves are the requirement (e.g., "never deletes an issue"). Grading the path fails correct runs that got there another way. That noise blurs the verdict.
+3. **Name built-in tools for every agent runtime.** A `toolUsed` grader on `Bash` or `Read` works for only one agent runtime. For fake server calls, use `toolCalled`. For built-in tools, use `toolsUsedInOrder`. Give every step a tool name for both `claude` and `codex` (e.g., `{ claude: 'Edit', codex: 'apply_patch' }`). For anything else, write a rubric about what the agent did rather than which tool it picked.
+4. **Give partial credit.** The verdict compares mean run scores, not pass rates. Use several graders that each check one separate fact. A partly correct run then scores between 0 and 1. That tells you more than a single pass or fail. More graders do not add samples. They all grade the same run. Two graders that check the same fact count it twice.
+5. **Reserve `required` for non-negotiable rules.** If a required grader scores below 1, the run score floors to 0. Use `required` for rules such as safety constraints. Use `weight` to say how much a check matters.
+6. **Prefer code to judges.** Random mistakes by a judge blur the verdict. A bias toward the style of your plugin inflates only the plugin runs. Reserve judges for what code cannot check.
+7. **Ask a judge one narrow question.** Ask one yes-or-no question that the judge can answer from the transcript or the workspace. Use an odd number of votes. Extra votes cancel random mistakes. They do not cancel the bias that one model brings to every ballot. Only a narrower rubric reduces that.
+
+## Plan the Case Count
+
+### Add Cases before Runs
+
+Extra runs only smooth out the noise within each case. The differences between cases shrink only as you add cases. When the report says `needs-cases`, write new cases. Raising `maxRuns` will not help. When it says `max-runs`, `needed` tells you how many runs per case would suffice. [The Math](#the-math) shows why.
+
+### Count Distinct Scenarios
+
+Variants of one scenario tend to pass or fail together. Cases that continue the same turn of a conversation share one recording. Both count for less than distinct cases. Make each variant test a different decision, not just different rows.
+
+> [!TIP]
+> Use a conversation only when the earlier messages matter to the question. A case with its own world is cheaper. It also gives an independent sample.
+
+### Plan Enough Canaries
+
+A canary can only show that your plugin costs less than 0.1 of the score. Suppose every canary passes every run on both sides. Then 12 canaries reach `SUSTAINED` and 8 stay `INCONCLUSIVE`. Every role needs at least two cases.
+
+### Keep Runs from Erroring
+
+A run that ends with an error counts toward no score. A case with no finished run on one side is ignored by the verdict. It shows up under `excluded`.
+
+## The Math
+
+Let $N$ be the number of cases of a role. Let $K$ be the number of runs per case on each side. Let $\sigma_b^2$ be the variance of the true differences across cases. Let $\sigma_w^2$ be the variance that run-to-run noise adds to one difference when $K = 1$. The variance of the mean difference $\bar{d}$ is:
+
+$$
+\operatorname{Var}(\bar{d}) = \frac{1}{N} \left(\sigma_b^2 + \frac{\sigma_w^2}{K}\right)
+$$
+
+More runs shrink only the $\sigma_w^2 / K$ term. More cases shrink both terms. Cases whose scores rise and fall together count for less than their number suggests.
+
+[Verdicts](/docs/verdicts/#the-math) has the full statistics: the interval, `detectable`, and the canary example of 12 versus 8 cases.
+
+Next, learn how Ascendo turns your runs into a [verdict](/docs/verdicts/).

@@ -1,0 +1,109 @@
+@import 'tailwindcss';
+@import '@ascendo/ui/theme.css';
+@import 'satteri-callouts/theme/docusaurus';
+
+@plugin '@iconify/tailwind4';
+@plugin '@tailwindcss/typography';
+
+/* The prose of the docs reads the tokens of the theme. It therefore follows the system theme as the components do. The body sits a step below the headings, the bold text, and the code. */
+.prose {
+	--tw-prose-body: color-mix(in oklab, var(--foreground) 82%, var(--background));
+	--tw-prose-headings: var(--foreground);
+	--tw-prose-lead: var(--muted-foreground);
+	--tw-prose-links: var(--info);
+	--tw-prose-bold: var(--foreground);
+	--tw-prose-counters: var(--muted-foreground);
+	--tw-prose-bullets: var(--ring);
+	--tw-prose-hr: var(--border);
+	--tw-prose-quotes: var(--foreground);
+	--tw-prose-quote-borders: var(--border);
+	--tw-prose-captions: var(--muted-foreground);
+	--tw-prose-kbd: var(--foreground);
+	--tw-prose-code: var(--foreground);
+	--tw-prose-th-borders: var(--border);
+	--tw-prose-td-borders: var(--border);
+}
+
+.prose :where(code):not(:where(pre code, [class~='not-prose'], [class~='not-prose'] *)) {
+	@apply rounded-[3px] border border-border bg-muted px-[0.125em] py-0 font-mono font-normal;
+}
+
+.prose :where(code):not(:where(pre code, [class~='not-prose'], [class~='not-prose'] *))::before,
+.prose :where(code):not(:where(pre code, [class~='not-prose'], [class~='not-prose'] *))::after {
+	content: none;
+}
+
+/* A table scrolls inside its wrapper. Its code keeps a name such as `fell-short` on one line. */
+.prose :where(td, th) code {
+	white-space: nowrap;
+}
+
+/* The two widths of the site. The header, the footer, and every section lay out their content in the page frame. Prose reads at the measure. */
+@utility page-frame {
+	@apply mx-auto w-full max-w-7xl px-4 sm:px-6;
+}
+
+@utility measure {
+	@apply mx-auto w-full max-w-[80ch];
+}
+
+/* Blueprint paper: a major grid every 56px over a minor grid every 14px. */
+@utility bg-blueprint {
+	background-image:
+		linear-gradient(to right, var(--border) 1px, transparent 1px),
+		linear-gradient(to bottom, var(--border) 1px, transparent 1px),
+		linear-gradient(
+			to right,
+			color-mix(in oklab, var(--border) 40%, transparent) 1px,
+			transparent 1px
+		),
+		linear-gradient(
+			to bottom,
+			color-mix(in oklab, var(--border) 40%, transparent) 1px,
+			transparent 1px
+		);
+	background-size:
+		56px 56px,
+		56px 56px,
+		14px 14px,
+		14px 14px;
+}
+
+/* The math font of the system draws the formulas. A display formula stands larger than the text around it. */
+math {
+	font-family: math;
+}
+
+math[display='block'] {
+	margin-block: 1.25em;
+	font-size: 1.2em;
+}
+
+/* The callout theme switches to its dark colors under a `.dark` class. The site follows the system theme instead. */
+@media (prefers-color-scheme: dark) {
+	.callout {
+		background-color: var(--rc-color-dark, rgb(from var(--rc-color-default) r g b / 0.16));
+		color: var(--rc-foreground-color-dark, var(--rc-foreground-color-default));
+	}
+}
+
+@layer base {
+	/* An anchor scrolls its target clear of the sticky header. */
+	html {
+		scroll-padding-top: 4.5rem;
+	}
+
+	/* A heading spans a few lines. Balanced lines suit it. The body wraps its prose as `pretty`. */
+	h1,
+	h2,
+	h3,
+	h4,
+	h5,
+	h6 {
+		@apply text-balance;
+	}
+
+	a {
+		@apply text-info hover:underline;
+	}
+}

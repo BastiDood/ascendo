@@ -1,0 +1,77 @@
+---
+title: Codex
+description: The settings, tool names, trigger rules, always-loaded files, and load failures of the Codex agent runtime.
+section: Plugins
+order: 2
+---
+
+[Claude Code](/docs/claude-code/) is one agent runtime. This page covers the other one. Read it before you write prompts, triggers, or tool graders for a suite that runs on Codex.
+
+`codex({ ... })` from `@ascendo/adapter-codex` runs Codex through the Codex SDK. Its ID defaults to `codex`.
+
+## Settings
+
+| Setting  | Value                                   |
+| -------- | --------------------------------------- |
+| `model`  | Required. A model of the Codex catalog. |
+| `effort` | The reasoning effort.                   |
+
+A case can override either of them under `codex` in its front matter. `judge` names the agent runtime that casts the [judge](/docs/graders/#judges) votes. Without it, Codex judges its own runs with these settings.
+
+> [!NOTE] No Cost for Codex Runs
+> Codex reports no price. The report shows tokens and no cost for its runs.
+
+## Credentials
+
+Codex reads `CODEX_API_KEY` with an OpenAI API key. See [Troubleshooting](/docs/troubleshooting/#credentials).
+
+## Tool Names
+
+Ascendo names each tool use of Codex in the transcript:
+
+| Tool Use         | Name                    | Input                           |
+| ---------------- | ----------------------- | ------------------------------- |
+| Shell Command    | `shell`                 | `{ command }`                   |
+| File Change      | `apply_patch`           | `{ changes: [{ path, kind }] }` |
+| Fake Server Tool | `mcp__<server>__<tool>` | the input as sent               |
+
+Use these names in [`toolUsed`](/docs/graders/#presets) and under `codex` in [`toolsUsedInOrder`](/docs/graders/#tools-in-order).
+
+## Triggers
+
+- A prompt that mentions `$<plugin>:<skill>` fires that skill.
+- Otherwise, a skill fires only when a successful shell command prints its `SKILL.md` with the `name: <skill>` line. A check for the file or a glob does not count.
+- A skill that only a subagent reads does not count. Neither does a skill that the model follows from its description alone.
+
+> [!WARNING] Agent Triggers Fail
+> Codex has no plugin agents. A case whose `triggers` lists agents fails on Codex. Set `harness` on such a case to your Claude Code agent runtime.
+
+## Always-Loaded Files
+
+Some files reach every run. These are always-loaded files:
+
+- the front matter of every `SKILL.md`
+- every manifest
+- everything in `.codex-plugin/` and `hooks/`
+- `.mcp.json`, `mcp.json`, and `.app.json`
+- `agents/openai.yaml` in a skill directory
+- every path that a manifest or marketplace entry names outside `skills` and `source` (e.g., `apps` or interface assets). This holds even inside a skill directory.
+- every path below `extensions` in a manifest
+
+Every other file is read on demand. The body of each `SKILL.md` loads when its skill runs. Every script, data file, and other Markdown file is an excerpt of its own. It reaches a run only when a tool call names it.
+
+## Gotchas
+
+- **Linked mentions hide what a run read.** A prompt with a mention such as `[$triage](path/to/SKILL.md)` fires no trigger. It also turns the run into a pessimized run for every loaded plugin.
+- **Hooks hide what a run read.** A plugin with hooks runs code in every run. Every run of such a case counts as having read every loaded plugin in full.
+- **Secrets stay out of the shell.** The shell commands of the agent get no environment variable whose name contains `KEY`, `SECRET`, or `TOKEN`.
+- **No project instructions.** Codex reads no `AGENTS.md` and no memories in a run.
+
+## Load Failures
+
+Where Codex would silently skip a skill or a `skills` path, Ascendo fails the run instead. The error names the file. Ascendo also rejects two things that Codex accepts:
+
+- a `skills` path that points at the plugin root itself (e.g., `./.`)
+- a `name` or `description` that YAML reads as something other than text (e.g., `7`)
+
+Next, structure your plugin so that [edits rerun few cases](/docs/plugin-layouts/).

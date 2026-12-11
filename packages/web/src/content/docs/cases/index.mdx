@@ -1,0 +1,119 @@
+---
+title: Cases
+description: The files of a case, its front matter, its start state, its triggers, and conversations that it can continue.
+section: Writing Suites
+order: 1
+---
+
+The [quickstart](/docs/quickstart/) ran a first case. This page explains every part of a case. A case is one test. It has a prompt, a role, a start state, and graders.
+
+## Write a Case Step by Step
+
+Read [Suite Design](/docs/suite-design/) before you choose the role or write the graders. Then follow these steps:
+
+1. **Choose the role.** Set `role` in the front matter based on what the case tests. Do this before the first run.
+2. **Choose the case ID.** Create `evals/+cases/<group>/<case>/`. Settle the ID before you pin a report. Moving the case later changes its ID.
+3. **Write the prompt.** Write the first user message in `+prompt.md`. Under `triggers`, list the skills and agents expected to fire.
+4. **Choose the start state.** List the required servers in `servers`. Put the starting files in `+workspace/`. If the case continues earlier messages, set `after` instead. It then has no `servers`, `+workspace/`, or `+world.ts`.
+5. **Fake each missing server.** Each server of your plugin needs `+servers/<server>/`. [Fake Servers](/docs/fake-servers/) shows how to write one.
+6. **Fill the world.** Write the starting rows and the injected errors in `+world.ts`. Inject errors where the case tests how your plugin recovers from them.
+7. **Generate the types.** Run `asc sync`. The world and the graders rely on its generated types.
+8. **Write the graders.** Put each check of the final state in its own file in `+graders/`. [Graders](/docs/graders/) covers them.
+9. **Run the case.** Run `asc run lite '<case ID>'`. Keep the quotes so that the shell does not expand the ID as a glob.
+10. **Check that the case discriminates.** A target should score low in the baseline runs and high in the plugin runs. A canary should score high in both. If the scores look different, [read the report](/docs/reports/) to find out why.
+
+## Files of a Case
+
+Each case is a directory below `+cases/` that holds a `+prompt.md`. Its path there is its ID (e.g., `tracker/search/stale`). Directories above it only serve as groups. They pass nothing down. A directory cannot be both a case and a group.
+
+| File          | Contents                                                                                                   |
+| ------------- | ---------------------------------------------------------------------------------------------------------- |
+| `+prompt.md`  | The first user message. The agent does not see the front matter.                                           |
+| `+world.ts`   | The world. Optional.                                                                                       |
+| `+workspace/` | The workspace. Ascendo copies these files unchanged. A `+prompt.md` in here is just a file.                |
+| `+graders/`   | The graders. Each `.ts` or `.md` file directly inside is one grader. Other files there are shared helpers. |
+
+> [!WARNING] Moving a Case Changes Its ID
+> If you move a case, its ID changes. Ascendo then runs it again. The report lists it under `changed` and does not compare it with the pin.
+
+> [!NOTE] Names That Ascendo Fixes
+> Ascendo fixes every name that starts with `+`. You choose all other names. Ascendo ignores files and directories whose names start with `_`. Other files can still import them.
+
+## Front Matter
+
+`+prompt.md` accepts only these keys:
+
+| Key               | Value                                                                                                                                               |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `role`            | Required. `target` or `canary`.                                                                                                                     |
+| `triggers`        | The skills and agents expected to fire. See [Triggers](#triggers).                                                                                  |
+| `harness`         | IDs of the agent runtimes to run the case. Default: every agent runtime in `+config.ts`.                                                            |
+| `plugins`         | Plugins to load. Default: `plugins` in `+config.ts`.                                                                                                |
+| `servers`         | Fake servers available to the case (e.g., `servers: [docs]` or `servers: []`). Default: every server in `+servers/`.                                |
+| `after`           | The turn to continue, written as `<conversation>/<turn>`.                                                                                           |
+| `claude`, `codex` | Settings for that agent runtime in this case only (e.g., `{ claude: { maxTurns: 20 } }`). If you gave the agent runtime an `id`, use it as the key. |
+
+A case with `after` starts where its turn left off. It uses the `plugins` and `servers` of the turn. It cannot set them itself. It also has no `+world.ts` or `+workspace/`.
+
+## Triggers
+
+`triggers` lists the skills and agents of your plugins that the case expects to fire. Commands count as skills.
+
+```yaml
+triggers:
+    skills:
+        - plugin: probe
+          name: triage
+    agents:
+        - plugin: probe
+          name: code-reviewer
+```
+
+Triggers and graders act at different times:
+
+1. **Before any run:** Ascendo looks up every trigger. `asc run` stops with an error if the plugin of a trigger is not loaded or has no skill or agent by that name.
+2. **During each plugin run:** Ascendo records which skills and agents fired. Baseline runs cannot fire them. They run without your plugin.
+3. **After each run:** the graders score the final state on both sides.
+
+The report shows the trigger counts beside the score. It flags the case `MISSED` when a trigger did not fire in every finished plugin run. Such runs still count toward the verdict.
+
+> [!NOTE] Why `MISSED` Runs Still Count
+> The verdict measures what installing your plugin does. Dropping the runs where the agent ignored your plugin would hide its failures. It would tilt the verdict in favor of the plugin.
+
+What counts as a fired trigger depends on the agent runtime. See the trigger rules of [Claude Code](/docs/claude-code/#triggers) and [Codex](/docs/codex/#triggers).
+
+## Servers
+
+- Give each case no more servers than necessary. Editing a fake server reruns every case that receives it. This holds whether or not the case ever calls the edited tool.
+- If `servers` does not list a server of your plugin, the run behaves as if the user never connected that server.
+- If `servers` does not list a fake server, that server sees no calls. `db` then has no database for it. A grader that expects zero calls to it passes.
+
+## Worlds
+
+`+world.ts` default-exports a `World`. It holds the starting `rows` of each server by table. It also holds the `faults` of each server by tool. A fault is an injected error.
+
+- A case has exactly one world. To test another start state, write another case.
+- Servers absent from the world start empty. The world cannot fill a view or a server outside the `servers` of the case.
+- If the world has rows, `+config.ts` needs a database adapter.
+- A fault turns a tool result into a tool error. With `attempt`, only that numbered call in each run fails. Without it, all of them do.
+- A fault cannot depend on the input of the call.
+
+## Conversations
+
+Use a conversation when a case needs history beyond what a world can set up (e.g., earlier agent replies or files written by the agent). Each user message in it is a turn. The files live in `+conversations/<conversation>/`:
+
+- `+world.ts` and `+workspace/`: the start state for every first turn.
+- `<turn>.md`: one user message. Set `after: <turn>` in its front matter to follow another message. Only turns of the same conversation can be named there. When several turns follow the same message, the conversation branches into separate histories. A first turn can set `plugins` and `servers`. Later ones inherit both from their predecessor.
+
+To continue a turn, set `after: <conversation>/<turn>` in the front matter of a case. The case starts where the turn left off. It has no `+world.ts`, `+workspace/`, `plugins`, or `servers` of its own. Injected errors still come from the world of the conversation.
+
+### What a Continuing Case Measures
+
+Ascendo records each turn once without your plugin and once with it. Every case that continues from there resumes this single recording. The case therefore measures how the plugin performs from that point on. It does not cover the other ways the conversation could have gone.
+
+Editing a turn, its world, or an earlier turn makes Ascendo record it again. It also reruns every case that continues from it.
+
+> [!TIP]
+> Cases that continue the same turn share one recording. They count for less than distinct cases. Use a conversation only when the earlier messages matter to the question. See [Suite Design](/docs/suite-design/#count-distinct-scenarios).
+
+Next, write the [Graders](/docs/graders/) that score each run.

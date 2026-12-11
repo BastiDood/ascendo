@@ -1,0 +1,16 @@
+---
+import { cn } from 'tailwind-variants';
+
+/** Where each crosshair sits: centered on one corner of the positioned parent. */
+const CORNERS = ['-top-2 -left-2', '-top-2 -right-2', '-bottom-2 -left-2', '-right-2 -bottom-2'];
+---
+
+{CORNERS.map(corner => (
+	<span
+		aria-hidden="true"
+		class={cn(
+			'pointer-events-none absolute size-4 before:absolute before:inset-x-0 before:top-1/2 before:h-px before:bg-foreground/50 after:absolute after:inset-y-0 after:left-1/2 after:w-px after:bg-foreground/50',
+			corner,
+		)}
+	/>
+))}
