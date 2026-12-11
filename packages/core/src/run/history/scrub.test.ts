@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { restore, scrub } from './scrub.ts';
+import { replaceLocations, restore, scrubRecording } from './scrub.ts';
 
 const INVOCATION = String.raw`C:\Temp\ascendo-abc`;
 const HOME = String.raw`${INVOCATION}\claude\agents\0fb5`;
@@ -20,7 +20,47 @@ const recorded = {
 	session: '5b3f2c1a-8d4e-4f6b-9a7c-2e1d0f9b8a6c',
 };
 
-describe(scrub, () => {
+describe(replaceLocations, () => {
+	test('keeps literal prefixes readable in stored evidence', () => {
+		expect.assertions(1);
+
+		expect(replaceLocations(`{{ascendo:home}} {{ascendo::cwd}} ${HOME}`, recorded)).toBe(
+			'{{ascendo:home}} {{ascendo::cwd}} {{ascendo:home}}',
+		);
+	});
+});
+
+describe(scrubRecording, () => {
+	test('restores only the locations next to literal placeholders', () => {
+		expect.assertions(2);
+
+		const literal =
+			'{{ascendo:cwd}}{{ascendo:cwd:drive}}{{ascendo:plugin:probe}}{{ascendo:session}}';
+		const current = {
+			...recorded,
+			cwd: { ...recorded.cwd, path: '/work' },
+			session: 'resumed',
+		};
+		const recording = scrubRecording(
+			`${recorded.cwd.path}${literal}${recorded.session}`,
+			recorded,
+		);
+
+		expect(recording).toBe(
+			'{{ascendo:cwd}}{{ascendo::cwd}}{{ascendo::cwd:drive}}{{ascendo::plugin:probe}}{{ascendo::session}}{{ascendo:session}}',
+		);
+		expect(restore(recording, current)).toBe(`/work${literal}resumed`);
+	});
+
+	test('preserves repeated colons and placeholders known only to the resumed session', () => {
+		expect.assertions(1);
+
+		const text = '{{ascendo::cwd}} {{ascendo:::session}} {{ascendo:state}} {{ascendo:';
+		const current = { ...recorded, state: { path: '/state', aliases: {} } };
+
+		expect(restore(scrubRecording(text, recorded), current)).toBe(text);
+	});
+
 	test('replaces escaped, plain, and POSIX spellings of every location', () => {
 		expect.assertions(1);
 
@@ -32,7 +72,7 @@ describe(scrub, () => {
 			String.raw`C:\\Temp\\ascendo-abc\\+plugins\\plugins`,
 		];
 
-		expect(spellings.map(spelling => scrub(spelling, recorded))).toStrictEqual([
+		expect(spellings.map(spelling => scrubRecording(spelling, recorded))).toStrictEqual([
 			'{{ascendo:cwd}}',
 			String.raw`{{ascendo:cwd}}\notes.md`,
 			'{{ascendo:plugin:probe}}/skills/hello',
@@ -44,7 +84,7 @@ describe(scrub, () => {
 	test('replaces each alias with a placeholder of its kind', () => {
 		expect.assertions(1);
 
-		expect(scrub(`cd ${recorded.cwd.aliases.drive}`, recorded)).toBe(
+		expect(scrubRecording(`cd ${recorded.cwd.aliases.drive}`, recorded)).toBe(
 			'cd {{ascendo:cwd:drive}}',
 		);
 	});
@@ -60,7 +100,7 @@ describe(scrub, () => {
 			plugins: {},
 		};
 
-		expect(scrub('/tmp/run/a', locations)).toBe('{{ascendo:cwd}}/a');
+		expect(scrubRecording('/tmp/run/a', locations)).toBe('{{ascendo:cwd}}/a');
 	});
 
 	test('does not split a location that contains another one', () => {
@@ -74,8 +114,8 @@ describe(scrub, () => {
 			session: 's',
 		};
 
-		expect(scrub('/tmp/home/workspace/a', nested)).toBe('{{ascendo:cwd}}/a');
-		expect(scrub('/tmp/home/.claude/a', nested)).toBe('{{ascendo:home}}/.claude/a');
+		expect(scrubRecording('/tmp/home/workspace/a', nested)).toBe('{{ascendo:cwd}}/a');
+		expect(scrubRecording('/tmp/home/.claude/a', nested)).toBe('{{ascendo:home}}/.claude/a');
 	});
 
 	test('replaces the state of the harness outside the home', () => {
@@ -89,7 +129,7 @@ describe(scrub, () => {
 			plugins: {},
 		};
 		const text = '/tmp/agents/+state/0fb5/plugins/a file:///tmp/s/sessions';
-		const scrubbed = scrub(text, outside);
+		const scrubbed = scrubRecording(text, outside);
 
 		expect(scrubbed).toBe('{{ascendo:state}}/plugins/a {{ascendo:state:url}}/sessions');
 		expect(restore(scrubbed, outside)).toBe(text);
@@ -100,7 +140,7 @@ describe(scrub, () => {
 
 		const baseline = { ...recorded, plugins: {} };
 
-		expect(scrub('X:/projects/plugin', baseline)).toBe('X:/projects/plugin');
+		expect(scrubRecording('X:/projects/plugin', baseline)).toBe('X:/projects/plugin');
 	});
 });
 
@@ -115,7 +155,7 @@ describe(restore, () => {
 			plugins: {},
 			session: 'new',
 		};
-		const scrubbed = scrub(String.raw`${ESCAPED_HOME}\\workspace\\notes.md`, recorded);
+		const scrubbed = scrubRecording(String.raw`${ESCAPED_HOME}\\workspace\\notes.md`, recorded);
 
 		expect(restore(scrubbed, current)).toBe(String.raw`/home/ci/run/workspace\\notes.md`);
 	});

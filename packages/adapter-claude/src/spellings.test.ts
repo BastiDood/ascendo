@@ -1,4 +1,4 @@
-import { locationsOf, restore, scrub } from '@ascendo/core/adapter';
+import { locationsOf, restore, scrubRecording } from '@ascendo/core/adapter';
 import { describe, expect, test } from 'vitest';
 
 import { shellOf, spellIn } from './spellings.ts';
@@ -27,7 +27,7 @@ describe('a recording', () => {
 	test('names no path of the machine that recorded it in any spelling', () => {
 		expect.assertions(2);
 
-		const scrubbed = scrub(textOf(recorded), locationsIn(recorded, 'recorded'));
+		const scrubbed = scrubRecording(textOf(recorded), locationsIn(recorded, 'recorded'));
 
 		expect(scrubbed).not.toContain('someone');
 		expect(scrubbed).not.toContain('ascendo-');
@@ -50,7 +50,7 @@ describe('a recording', () => {
 			cwd: '/tmp/ascendo-c/claude/agents/9a1e/workspace',
 			plugin: '/home/ci/plugin',
 		};
-		const scrubbed = scrub(textOf(recorded), locationsIn(recorded, 'recorded'));
+		const scrubbed = scrubRecording(textOf(recorded), locationsIn(recorded, 'recorded'));
 
 		expect(restore(scrubbed, locationsIn(windows, 'resumed'))).toBe(textOf(windows));
 		expect(restore(scrubbed, locationsIn(linux, 'resumed'))).toBe(

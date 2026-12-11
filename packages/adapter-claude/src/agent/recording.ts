@@ -1,7 +1,13 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
-import { locationsOf, restore, scrub, type PluginRoot, type Spell } from '@ascendo/core/adapter';
+import {
+	locationsOf,
+	restore,
+	scrubRecording,
+	type PluginRoot,
+	type Spell,
+} from '@ascendo/core/adapter';
 
 import { configOf, PROJECT } from '#session/index.ts';
 
@@ -29,7 +35,7 @@ export async function readRecording({
 	spell,
 }: RecordingSource) {
 	const text = await readFile(pathOf(home, session), 'utf8');
-	return scrub(text, locationsOf({ invocation, cwd, home, session }, plugins, spell));
+	return scrubRecording(text, locationsOf({ invocation, cwd, home, session }, plugins, spell));
 }
 
 /**

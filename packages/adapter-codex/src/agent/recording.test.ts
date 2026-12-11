@@ -1,7 +1,7 @@
 import { basename, dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { restore, scrub } from '@ascendo/core/adapter';
+import { restore, scrubRecording } from '@ascendo/core/adapter';
 import { describe, expect, test } from 'vitest';
 
 import { locationsIn } from './recording.ts';
@@ -40,7 +40,7 @@ describe('a recording', () => {
 	test('names no path or thread of the machine that recorded it in any spelling', () => {
 		expect.assertions(3);
 
-		const scrubbed = scrub(textOf(recorded), locationsOf(recorded));
+		const scrubbed = scrubRecording(textOf(recorded), locationsOf(recorded));
 
 		expect(scrubbed).not.toContain('someone');
 		expect(scrubbed).not.toContain('ascendo-');
@@ -50,7 +50,7 @@ describe('a recording', () => {
 	test('restores the paths and the thread of the session that resumes it', () => {
 		expect.assertions(1);
 
-		const scrubbed = scrub(textOf(recorded), locationsOf(recorded));
+		const scrubbed = scrubRecording(textOf(recorded), locationsOf(recorded));
 		const { href } = pathToFileURL(resumed.cwd);
 
 		expect(restore(scrubbed, locationsOf(resumed))).toBe(

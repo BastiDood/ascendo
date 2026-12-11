@@ -28,12 +28,24 @@ export interface Locations {
 	readonly session?: string;
 }
 
-/**
- * Replaces each location in a session transcript with its placeholder, so that the recording is
- * portable. One pass replaces every location, so that a placeholder is never scanned again. Where
- * two spellings write the same text, the first one names it, so that the native path wins.
- */
-export function scrub(text: string, locations: Locations) {
+const PREFIX = '{{ascendo:';
+const ESCAPED_PREFIX = `${PREFIX}:`;
+
+/** Stored evidence keeps literal placeholders as written. */
+export function replaceLocations(text: string, locations: Locations) {
+	const placeholders = placeholdersOf(locations);
+	return replaceAll(text, placeholders);
+}
+
+/** Escape literal prefixes in the same pass so the placeholders we insert stay unescaped. */
+export function scrubRecording(text: string, locations: Locations) {
+	const placeholders = placeholdersOf(locations);
+	placeholders.set(PREFIX, ESCAPED_PREFIX);
+	return replaceAll(text, placeholders);
+}
+
+/** The first spelling wins when an alias and a native path coincide. */
+function placeholdersOf(locations: Locations) {
 	const placeholders = new Map<string, string>();
 	for (const [placeholder, path] of entriesOf(locations)) {
 		for (const form of formsOf(path)) {
@@ -41,14 +53,15 @@ export function scrub(text: string, locations: Locations) {
 		}
 	}
 
-	return replaceAll(text, placeholders);
+	return placeholders;
 }
 
 /** Replaces each placeholder with the location of this run. The location keeps the spelling of the placeholder and is escaped for a JSON string. */
 export function restore(text: string, locations: Locations) {
-	const paths = new Map(
-		entriesOf(locations).map(([placeholder, path]) => [placeholder, escapeJson(path)]),
-	);
+	const paths = new Map([[ESCAPED_PREFIX, PREFIX]]);
+	for (const [placeholder, path] of entriesOf(locations)) {
+		paths.set(placeholder, escapeJson(path));
+	}
 	return replaceAll(text, paths);
 }
 
@@ -123,12 +136,12 @@ function entriesOf({ invocation, cwd, home, state, plugins, session }: Locations
 
 	const entries: [string, string][] = [];
 	for (const [name, { path, aliases }] of named) {
-		entries.push([`{{ascendo:${name}}}`, path]);
+		entries.push([`${PREFIX}${name}}}`, path]);
 		for (const [kind, alias] of Object.entries(aliases)) {
-			entries.push([`{{ascendo:${name}:${kind}}}`, alias]);
+			entries.push([`${PREFIX}${name}:${kind}}}`, alias]);
 		}
 	}
-	if (typeof session !== 'undefined') entries.push(['{{ascendo:session}}', session]);
+	if (typeof session !== 'undefined') entries.push([`${PREFIX}session}}`, session]);
 	return entries;
 }
 

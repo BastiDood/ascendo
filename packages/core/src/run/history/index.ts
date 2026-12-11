@@ -19,7 +19,7 @@ import {
 	type WorldState,
 } from '#run/snapshot.ts';
 
-import { scrub, type Location, type Locations } from './scrub.ts';
+import { replaceLocations, type Location, type Locations } from './scrub.ts';
 
 const Meta = z.strictObject({
 	/** The harness versions that recorded the turn and the turns that it continues. */
@@ -139,7 +139,13 @@ export async function readSession(directory: string) {
 	return await readFile(join(directory, SESSION), 'utf8');
 }
 
-export { restore, scrub, type Location, type Locations } from './scrub.ts';
+export {
+	replaceLocations,
+	restore,
+	scrubRecording,
+	type Location,
+	type Locations,
+} from './scrub.ts';
 
 interface LocationPaths {
 	/** The temporary directory of the invocation, which holds every other location but the session ID. */
@@ -200,6 +206,9 @@ export function scrubbedCauses(
 	return scrubbed;
 
 	function scrubbedCause({ kind, text }: Cause) {
-		return { kind, text: texts.getOrInsertComputed(text, () => scrub(text, locations)) };
+		return {
+			kind,
+			text: texts.getOrInsertComputed(text, () => replaceLocations(text, locations)),
+		};
 	}
 }

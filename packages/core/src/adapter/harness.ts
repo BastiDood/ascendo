@@ -180,7 +180,7 @@ export interface HarnessSessions {
 	 */
 	readonly credential: string;
 	/**
-	 * The other spellings in which the harness writes a path, so that `scrub` finds the path in each
+	 * The other spellings in which the harness writes a path, so that `scrubRecording` finds the path in each
 	 * one. Every path gets the same kinds on every system, so that a recording restores anywhere.
 	 */
 	readonly spell: Spell;

@@ -121,10 +121,13 @@ A Turn is recorded once for each Generation of its Chain. Every Case that contin
 
 The Harness replaces the temporary directory of the Invocation, the working directory, the home, the state directory, the root of each loaded Plugin, and the session ID by placeholders. A path holds the placeholder of the longest of these directories that contains it. The directory that holds the Plugin Roots thus becomes `{{ascendo:invocation}}/+plugins/...`. The placeholders make the Recording portable. The Harness restores them for each Session that continues the Turn. It replaces each path in every spelling that it writes the path in. Each spelling gets a placeholder of its own. The Harness restores each spelling as it was. Core reads the forward-slash form of a path as the path itself. That form therefore comes back in the native form. Windows reads both.
 
+Only the stored Session of a Recording escapes literal `{{ascendo:` as `{{ascendo::`. The Harness escapes the prefix in the same pass that replaces locations. It decodes the prefix in the same pass that restores locations. Neither pass scans its replacements.
+
 `asc run` records a Turn when the Generation that it chooses holds no Recording (see [Cache](#cache)). A Generation of a Turn is valid when its Recording exists and every Excerpt that the Recording observed has the same digest now. No minimum of Attempts applies. A Recording is a fixed start, like the Workspace of a Case. No tally counts it. A Turn thus records once. It records again only when its own Observation no longer holds or under `--force`.
 
 A Case that continues a Turn therefore measures how the Plugins do after this Recording, not over every way that the Turn could go. A new Recording changes the start digest of every Case that continues it. That starts a new Chain for each. The Chain Key of a Turn covers:
 
+- the format version of the Recording
 - the IDs of the Conversation and the Turn
 - its prompt
 - its overrides of the Harness

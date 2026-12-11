@@ -22,7 +22,7 @@ import {
 	type StoredGeneration,
 } from './generation.ts';
 import { Score, Verdict, type Judged } from './grade/index.ts';
-import { readRecordingMeta, scrub, type Locations } from './history/index.ts';
+import { readRecordingMeta, replaceLocations, type Locations } from './history/index.ts';
 import { forEachInPool } from './pool/index.ts';
 import { SessionDescription, statusOf } from './session.ts';
 import { readDatabase, workspaceOf, writeWorldState, type WorldState } from './snapshot.ts';
@@ -467,11 +467,11 @@ export async function writeSession(
 	{ messages, stored, trace, locations, ...state }: FinishedSession,
 ) {
 	const transcript = messages.map(message => `${JSON.stringify(message)}\n`).join('');
-	const session = scrub(jsonOf(stored), locations);
+	const session = replaceLocations(jsonOf(stored), locations);
 	await Promise.all([
-		writeFile(join(staging, TRANSCRIPT), scrub(transcript, locations)),
+		writeFile(join(staging, TRANSCRIPT), replaceLocations(transcript, locations)),
 		writeFile(join(staging, SESSION), session),
-		writeFile(join(staging, TRACE), scrub(jsonOf(trace), locations)),
+		writeFile(join(staging, TRACE), replaceLocations(jsonOf(trace), locations)),
 		writeWorldState(staging, state),
 	]);
 	return StoredSession.parse(JSON.parse(session));

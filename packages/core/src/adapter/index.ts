@@ -45,7 +45,13 @@ export type { RateLimit } from '#run/stop.ts';
 
 export { AscendoError } from '#errors.ts';
 export { ifExists } from '#run/files.ts';
-export { locationsOf, restore, scrub, type Location, type Locations } from '#run/history/index.ts';
+export {
+	locationsOf,
+	restore,
+	scrubRecording,
+	type Location,
+	type Locations,
+} from '#run/history/index.ts';
 export { compareCodeUnits } from '#order.ts';
 export { linesOf } from '#lines.ts';
 export { ancestorsOf, directoryOf, isAtOrBelow, normalizePath } from '#posix.ts';

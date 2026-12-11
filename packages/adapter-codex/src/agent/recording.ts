@@ -1,7 +1,13 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { AscendoError, locationsOf, restore, scrub, type PluginRoot } from '@ascendo/core/adapter';
+import {
+	AscendoError,
+	locationsOf,
+	restore,
+	scrubRecording,
+	type PluginRoot,
+} from '@ascendo/core/adapter';
 
 import { spell } from '#spellings.ts';
 
@@ -37,7 +43,7 @@ export function recordingOf(rollouts: readonly Rollout[], { thread, ...place }: 
 	const rollout = rollouts.find(({ name }) => name.endsWith(`-${thread}.jsonl`));
 	if (typeof rollout === 'undefined') throw new MissingRolloutError(thread);
 
-	return scrub(rollout.text, locationsIn(place, thread));
+	return scrubRecording(rollout.text, locationsIn(place, thread));
 }
 
 /**
