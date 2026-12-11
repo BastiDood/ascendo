@@ -10,9 +10,10 @@ on:
 permissions:
   contents: read
 
+# A new commit cancels the stale run of its branch. A run on `main` finishes so that its deployment never stops halfway.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   checks:
@@ -31,6 +32,11 @@ jobs:
           cache: true
           require-lockfile: true
 
+      # The checks and the build of the docs read the generated types. One sync before them keeps them from writing the
+      # same files at once.
+      - name: Generate Astro Types
+        run: pnpm --filter @ascendo/web sync
+
       - parallel:
           - name: Check Formatting
             run: pnpm fmt
@@ -41,8 +47,62 @@ jobs:
           - name: Run Type Checks
             run: pnpm check
 
+          - name: Check Docs
+            run: pnpm --filter @ascendo/web check --noSync
+
           - name: Build Packages
             run: pnpm --recursive --if-present run prepack
 
+          - name: Build Docs
+            run: pnpm --filter @ascendo/web build
+
           - name: Run Unit Tests
             run: pnpm test
+
+      - name: Upload Docs
+        if: github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web-dist
+          path: packages/web/dist
+          if-no-files-found: error
+          retention-days: 1
+
+  deploy:
+    name: Deploy Docs
+    needs: checks
+    # A pull request runs on `refs/pull/*`. Only a push to `main` or a manual dispatch on `main` deploys. The
+    # `production` environment also restricts its secrets to `main`.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: production
+      url: https://ascendo.run/
+    # One deployment runs at a time. A newer one waits for it.
+    concurrency:
+      group: deploy-web
+      cancel-in-progress: false
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Dependencies
+        uses: pnpm/setup@fa36a5ef7dcdefc3a7cb25655c122e00cf6e636e # v3.1.2
+        with:
+          cache: true
+          require-lockfile: true
+
+      - name: Download Docs
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: web-dist
+          path: packages/web/dist
+
+      - name: Deploy to Cloudflare
+        run: pnpm --filter @ascendo/web run deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
