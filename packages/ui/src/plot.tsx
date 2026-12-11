@@ -61,7 +61,8 @@ export interface PlotPoint {
  * its text. The ticks of an axis run evenly across it. Flex rows therefore space their labels and
  * their gridlines. The plot area keeps its aspect ratio and stacks its layers in one cell. Only the
  * marks sit at their values. Each point gets a target over its mark, which opens its card on hover
- * or focus without a script.
+ * or focus without a script. A wider panel draws a flatter plot area. It thus never grows taller than
+ * its reader needs.
  */
 export function Panel({
 	title,
@@ -84,7 +85,7 @@ export function Panel({
 		<figure
 			aria-label={label}
 			class={cn(
-				'grid w-full grid-cols-[auto_auto_minmax(0,1fr)] gap-x-2 gap-y-1.5 text-xs',
+				'@container grid w-full grid-cols-[auto_auto_minmax(0,1fr)] gap-x-2 gap-y-1.5 text-xs',
 				endLabels === true ? 'pr-10' : 'pr-3',
 			)}
 		>
@@ -102,7 +103,7 @@ export function Panel({
 					<span class="flex h-0 items-center whitespace-nowrap">{y.format(tick)}</span>
 				))}
 			</span>
-			<div class="col-start-3 grid aspect-[3/2] *:col-start-1 *:row-start-1">
+			<div class="col-start-3 grid aspect-[3/2] *:col-start-1 *:row-start-1 @sm:aspect-[2/1] @2xl:aspect-[5/2]">
 				<span class="flex flex-col justify-between">
 					{rows.map(tick => (
 						<span class={cn('h-px', lineOf(zero, tick))} />
