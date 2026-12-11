@@ -36,6 +36,7 @@ const { index, title, href, code } = Astro.props;
 			<Code
 				code={code.text}
 				lang={code.lang}
+				embeddedLangs={['yaml']}
 				theme="one-dark-pro"
 				class="mt-4 overflow-x-auto rounded-md px-4 py-3 text-sm"
 			/>

@@ -638,6 +638,9 @@ importers:
       '@iconify/tailwind4':
         specifier: ^1.2.3
         version: 1.2.3(tailwindcss@4.3.5)
+      '@shikijs/langs':
+        specifier: 4.6.1
+        version: 4.6.1
       '@solidjs/web':
         specifier: 2.0.5
         version: 2.0.5(solid-js@2.0.5)

@@ -2,6 +2,11 @@ import { satteri } from '@astrojs/markdown-satteri';
 import mdx from '@astrojs/mdx';
 import sitemap from '@astrojs/sitemap';
 import solid from '@astrojs/solid-js';
+import json from '@shikijs/langs/json';
+import markdown from '@shikijs/langs/markdown';
+import shellscript from '@shikijs/langs/shellscript';
+import typescript from '@shikijs/langs/typescript';
+import yaml from '@shikijs/langs/yaml';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'astro/config';
 import { LatexToMathML } from 'math-core';
@@ -118,7 +123,11 @@ export default defineConfig({
 					}),
 				],
 			}),
-			shikiConfig: { theme: 'one-dark-pro' },
+			// Shiki loads a language that another embeds only on request. The front matter of a Markdown block therefore needs YAML loaded up front. Every language of the docs is loaded so that no block depends on the order of the pages.
+			shikiConfig: {
+				theme: 'one-dark-pro',
+				langs: [...json, ...markdown, ...shellscript, ...typescript, ...yaml],
+			},
 		}),
 		sitemap(),
 	],
