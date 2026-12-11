@@ -30,9 +30,15 @@ Ascendo requires Node.js 26.12 or later. Run every command from the directory th
 
 ### Install the Packages
 
-Install `@ascendo/cli`, `@ascendo/core`, and one adapter per agent runtime: `@ascendo/adapter-claude` for Claude Code or `@ascendo/adapter-codex` for Codex. Install them with `pnpm`; other package managers do not install the [Agent Skills](#agent-skills) _yet._
+- Install the CLI from `@ascendo/cli`.
+- Install `@ascendo/core` for the framework configuration.
+- Install one adapter per agent runtime:
+	- `@ascendo/adapter-claude` for Claude Code
+	- `@ascendo/adapter-codex` for Codex.
+- Install the [Agent Skills](#agent-skills). These are automatically offered by `pnpm`; other package managers don't support it _yet._
 
 ```sh
+# Example: Claude Code
 pnpm add --save-dev @ascendo/cli @ascendo/core @ascendo/adapter-claude
 ```
 
