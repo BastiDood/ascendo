@@ -8,7 +8,7 @@ import shellscript from '@shikijs/langs/shellscript';
 import typescript from '@shikijs/langs/typescript';
 import yaml from '@shikijs/langs/yaml';
 import tailwindcss from '@tailwindcss/vite';
-import { defineConfig } from 'astro/config';
+import { defineConfig, envField } from 'astro/config';
 import { LatexToMathML } from 'math-core';
 import { defineHastPlugin, defineMdastPlugin } from 'satteri';
 import satteriCallouts from 'satteri-callouts';
@@ -22,6 +22,15 @@ export default defineConfig({
 	site: SITE.href,
 	trailingSlash: 'always',
 	compressHTML: true,
+	env: {
+		schema: {
+			POSTHOG_API_KEY: envField.string({
+				context: 'client',
+				access: 'public',
+				optional: true,
+			}),
+		},
+	},
 	prefetch: { prefetchAll: true },
 	integrations: [
 		solid(),

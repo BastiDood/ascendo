@@ -46,7 +46,7 @@ A page renders the components of `@ascendo/ui` on the server. A component withou
 - The Verdict explorer moves the mean difference and the width of an interval. It shows the Verdict of a Target or a Canary and `detectable`.
 - The precision explorer varies the Cases and the Runs per Case. It plots how the interval narrows.
 
-Besides the islands, a page ships only the client router of Astro and its prefetching. Every page links the same stylesheet. A navigation therefore keeps every width.
+Besides the islands, a page ships only the client router of Astro, its prefetching, and PostHog. Every page links the same stylesheet. A navigation therefore keeps every width.
 
 ## Deployment
 
@@ -60,3 +60,9 @@ CI checks and builds the site on every event. Only a run on `main` uploads the b
 | `CLOUDFLARE_ACCOUNT_ID` | The account that holds the Worker and the zone of `ascendo.run`. |
 
 One deployment runs at a time. A run on `main` is never cancelled. Its deployment thus never stops halfway.
+
+## Analytics
+
+A production build with the `POSTHOG_API_KEY` of the project loads PostHog on every page. A build without it ships no analytics. PostHog records a page view on every navigation, client-side ones included. Every visitor stays anonymous. The SDK sends its events through the reverse proxy at `https://x.ascendo.run` to the US cloud of PostHog.
+
+The build of CI reads the key from a repository secret of the same name. The `production` environment does not reach the build. A pull request from a fork thus builds without analytics.

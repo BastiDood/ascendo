@@ -55,6 +55,8 @@ jobs:
 
           - name: Build Docs
             run: pnpm --filter @ascendo/web build
+            env:
+              POSTHOG_API_KEY: ${{ secrets.POSTHOG_API_KEY }}
 
           - name: Run Unit Tests
             run: pnpm test

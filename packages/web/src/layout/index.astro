@@ -101,5 +101,23 @@ const inDocs = Astro.url.pathname.startsWith('/docs/');
 			<slot />
 		</main>
 		<Footer />
+		<script>
+			import { POSTHOG_API_KEY } from 'astro:env/client';
+			import { posthog } from 'posthog-js';
+
+			if (
+				import.meta.env.PROD &&
+				typeof POSTHOG_API_KEY !== 'undefined' &&
+				POSTHOG_API_KEY !== ''
+			) {
+				posthog.init(POSTHOG_API_KEY, {
+					api_host: 'https://x.ascendo.run',
+					ui_host: 'https://us.posthog.com',
+					defaults: '2026-08-30',
+					capture_pageview: 'history_change',
+					person_profiles: 'never',
+				});
+			}
+		</script>
 	</body>
 </html>
