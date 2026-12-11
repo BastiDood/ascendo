@@ -4,7 +4,7 @@ import type { Config } from '@ascendo/core';
 
 export default {
 	harness: claude({ model: 'claude-sonnet-5-5' }),
-	concurrency: 4,
+	concurrency: 4, // default: 1
 } satisfies Config;`;
 
 /** The `+prompt.md` of a first Target. */
