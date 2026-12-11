@@ -20,11 +20,21 @@ The [introduction](/docs/introduction/) explained what Ascendo measures. This pa
 - Install one adapter per agent runtime:
   - `@ascendo/adapter-claude` for Claude Code
   - `@ascendo/adapter-codex` for Codex.
-- Install the [Agent Skills](#agent-skills). These are automatically offered by `pnpm`; other package managers don't support it _yet._
+- <span class="badge tone-neutral">Optional</span> Install `@ascendo/reporter-html` for HTML
+  reports.
+- <span class="badge tone-neutral">Optional</span> Install `@ascendo/state-drizzle` for
+  SQLite-backed persistent state for MCP server mocks.
+- <span class="badge tone-neutral">Optional</span> Install the [Agent Skills](#agent-skills). These
+  are automatically offered by `pnpm`; other package managers don't support it _yet._
 
 ```sh
-# Example: Claude Code
-pnpm add --save-dev @ascendo/cli @ascendo/core @ascendo/adapter-claude
+# Example: Claude Code + Drizzle/SQLite + HTML reports
+pnpm add --save-dev \
+	@ascendo/cli \
+	@ascendo/core \
+	@ascendo/adapter-claude \
+	@ascendo/state-drizzle \
+	@ascendo/reporter-html
 ```
 
 > [!TIP] Agent Skills
