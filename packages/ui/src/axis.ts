@@ -1,8 +1,8 @@
-import { scaleLinear, type ScaleLinear } from 'd3-scale';
+import { scaleLinear } from 'd3-scale';
 
-/** The scale of an axis onto percentages of its length, the ticks that it labels, and how it prints a tick. */
+/** The domain of an axis widened to round ticks, the ticks that it labels, and how it prints a tick. */
 export interface Axis {
-	readonly scale: ScaleLinear<number, number>;
+	readonly domain: readonly [number, number];
 	/** They run evenly from one end of the domain to the other. */
 	readonly ticks: readonly number[];
 	readonly format: (value: number) => string;
@@ -15,8 +15,17 @@ interface AxisRange extends Pick<Axis, 'format'> {
 	readonly count: number;
 }
 
-/** An axis from `min` to `max`, widened to round ticks. An axis of one value spans 1. */
+/**
+ * An axis from `min` to `max`, widened to round ticks. An axis of one value spans 1. The axis holds
+ * plain numbers. A consumer that exports an axis thus never names a type of `d3-scale`.
+ */
 export function axisOf({ min, max, count, format }: AxisRange) {
 	const scale = scaleLinear([min, max > min ? max : min + 1], [0, 100]).nice(count);
-	return { scale, ticks: scale.ticks(count), format } satisfies Axis;
+	const [lower = min, upper = max] = scale.domain();
+	return { domain: [lower, upper], ticks: scale.ticks(count), format } satisfies Axis;
+}
+
+/** Where a value sits on an axis in percentages of its length. */
+export function positionOf({ domain: [lower, upper] }: Axis, value: number) {
+	return ((value - lower) / (upper - lower)) * 100;
 }

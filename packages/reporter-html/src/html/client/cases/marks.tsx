@@ -14,39 +14,12 @@ import {
 } from '@ascendo/core';
 import { formatRate } from '@ascendo/format';
 import { Icon } from '@ascendo/ui/icon.tsx';
-import { TONE } from '@ascendo/ui/tone.ts';
-import type { JSX } from '@solidjs/web';
+import { Cell, scoreFill } from '@ascendo/ui/score.tsx';
 import { cn } from 'cn';
 
 import { OUTCOME } from '#html/client/ui/marks.ts';
 
 import { attemptLabel } from './runs.ts';
-
-/** How a trigger fared as its badge shows it. */
-const TRIGGER = {
-	fired: { tone: TONE.positive, icon: 'icon-[lucide--zap]' },
-	partial: { tone: TONE.caution, icon: 'icon-[lucide--zap]' },
-	silent: { tone: TONE.caution, icon: 'icon-[lucide--zap-off]' },
-	unexpected: { tone: TONE.negative, icon: 'icon-[lucide--triangle-alert]' },
-};
-
-interface TriggerBadgeProps {
-	readonly state: keyof typeof TRIGGER;
-	/** A sentence that explains the badge on hover. */
-	readonly title?: string;
-	readonly children?: JSX.Element;
-}
-
-/** A trigger in the tone and with the icon of how it fared. */
-export function TriggerBadge({ state, title, children }: TriggerBadgeProps) {
-	const { tone, icon } = TRIGGER[state];
-	return (
-		<span class={cn(tone, 'font-mono')} title={title}>
-			<span class={icon} />
-			{children}
-		</span>
-	);
-}
 
 /** The flags that mark a case with an icon; the badge of a missed trigger already shows it. */
 export const FLAG = {
@@ -66,15 +39,6 @@ export function FlagIcon({ flag }: { flag: Flag }) {
 	);
 }
 
-/** The steps of the score scale from a pass down to a failure. Each step has its lowest score. */
-export const SCORE_SCALE = [
-	{ min: 1, label: 'Pass', fill: 'bg-score-pass' },
-	{ min: 0.75, label: 'At Least 75%', fill: 'bg-score-high' },
-	{ min: 0.5, label: 'At Least 50%', fill: 'bg-score-mid' },
-	{ min: Number.MIN_VALUE, label: 'Partial', fill: 'bg-score-low' },
-	{ min: 0, label: 'Fail', fill: 'bg-score-fail' },
-] as const;
-
 /** The fills of an attempt without a score. */
 export const CELL = {
 	interrupted:
@@ -87,10 +51,6 @@ export function RunCell({ run }: { run: RunRecord }) {
 	return <Cell fill={cellFill(run)} title={cellTitle(run)} />;
 }
 
-export function Cell({ fill, title }: { fill: string; title?: string }) {
-	return <span class={cn('block size-3 rounded-xs', fill)} title={title} />;
-}
-
 function cellFill(run: RunRecord) {
 	switch (run.status) {
 		case 'interrupted':
@@ -100,12 +60,6 @@ function cellFill(run: RunRecord) {
 		case 'completed':
 			return scoreFill(run.score);
 	}
-}
-
-/** The fill of the step of the score scale that holds a score. */
-export function scoreFill(score: number) {
-	const { fill } = SCORE_SCALE.find(({ min }) => score >= min) ?? SCORE_SCALE[4];
-	return fill;
 }
 
 function cellTitle(run: RunRecord) {

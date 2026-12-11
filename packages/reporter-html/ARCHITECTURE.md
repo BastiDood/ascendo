@@ -19,7 +19,7 @@ Each section of the page owns its folder in the browser tree: the summary strip 
 
 - The Verdicts are one table with a header for each comparison: the Baseline Condition against the Plugin Condition, then each Condition against the Pin. Each Role has a line under each header.
 - The Cases disclose from the Role down. A Role opens into its pass@k and pass^k and the shift of the score and the cost of each of its Cases, then its Cases. A Case opens into its Attempts. A Grader of an Attempt opens into its Votes or its rationale. A folded Role still shows its pass^k at the deepest k that both Conditions reached.
-- The theme of `@ascendo/ui` names the class sets that many elements repeat, such as a badge, its tones, and the popover panel. Each element then carries one short class. The tones read theme tokens. Each color thus has one source.
+- `@ascendo/ui` names the class sets that many elements repeat, such as a badge, its tones, the tone of each Verdict, and the popover panel. Each element then carries one short class. The tones read theme tokens. Each color thus has one source.
 
 ## Islands
 

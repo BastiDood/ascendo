@@ -500,9 +500,6 @@ importers:
       d3-array:
         specifier: 'catalog:'
         version: 3.2.5
-      d3-scale:
-        specifier: ^4.0.3
-        version: 4.0.3
       postcss:
         specifier: ^8.5.34
         version: 8.5.34
@@ -528,9 +525,6 @@ importers:
       '@types/d3-array':
         specifier: 'catalog:'
         version: 3.2.2
-      '@types/d3-scale':
-        specifier: ^4.0.9
-        version: 4.0.9
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.11

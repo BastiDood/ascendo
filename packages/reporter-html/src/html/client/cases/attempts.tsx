@@ -7,8 +7,10 @@ import {
 } from '@ascendo/core';
 import { formatDollars, formatDuration, formatRate, formatSeconds } from '@ascendo/format';
 import { FACET_ROW, FacetCell } from '@ascendo/ui/facet.tsx';
+import { Votes } from '@ascendo/ui/grader.tsx';
 import { Popover } from '@ascendo/ui/popover.tsx';
-import { TONE } from '@ascendo/ui/tone.ts';
+import { scoreFill } from '@ascendo/ui/score.tsx';
+import { TriggerBadge } from '@ascendo/ui/trigger.tsx';
 import type { JSX } from '@solidjs/web';
 import { cn } from 'cn';
 import { fsum } from 'd3-array';
@@ -19,9 +21,7 @@ import {
 	Outcome,
 	DisclosedIcon,
 	PessimizedIcon,
-	scoreFill,
 	StaleIcon,
-	TriggerBadge,
 } from './marks.tsx';
 import type { CaseRow } from './runs.ts';
 
@@ -282,34 +282,6 @@ function reasonOf({ votes, rationale }: GraderOutcome) {
 	if (typeof votes !== 'undefined') return <Votes votes={votes} />;
 	return typeof rationale === 'undefined' ? null : (
 		<p class="max-w-lg whitespace-pre-line">{rationale}</p>
-	);
-}
-
-/** The votes of a judge, one row each. */
-function Votes({ votes }: { votes: NonNullable<GraderOutcome['votes']> }) {
-	return (
-		<table class="w-lg max-w-full text-sm">
-			<thead class="text-left text-xs text-muted-foreground">
-				<tr class="h-8 border-b">
-					<th class="pr-4 text-right font-medium">Vote</th>
-					<th class="pr-4 font-medium">Verdict</th>
-					<th class="font-medium">Rationale</th>
-				</tr>
-			</thead>
-			<tbody class="divide-y divide-border">
-				{votes.map(({ verdict, rationale }, index) => (
-					<tr class="align-baseline">
-						<td class="py-2 pr-4 text-right">{index + 1}</td>
-						<td class="py-2 pr-4">
-							<span class={verdict === 'PASS' ? TONE.positive : TONE.negative}>
-								{verdict}
-							</span>
-						</td>
-						<td class="w-full py-2 whitespace-pre-line">{rationale}</td>
-					</tr>
-				))}
-			</tbody>
-		</table>
 	);
 }
 

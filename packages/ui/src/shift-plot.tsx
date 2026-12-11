@@ -1,50 +1,27 @@
-import { formatChange, formatDollars, formatRate } from '@ascendo/format';
-import { axisOf } from '@ascendo/ui/axis.ts';
-import { changeText } from '@ascendo/ui/charts.tsx';
-import { At, Panel } from '@ascendo/ui/plot.tsx';
+import { formatChange, formatDollarChange, formatDollars, formatRate } from '@ascendo/format';
 import type { JSX } from '@solidjs/web';
-import { max } from 'd3-array';
 
-import { formatDollarChange, meanCostOf } from './cost.ts';
-import type { CaseRow } from './runs.ts';
+import { axisOf } from './axis.ts';
+import { changeText } from './charts.tsx';
+import { At, Panel } from './plot.tsx';
 
-/** Each case of a role whose conditions both have a mean score and a mean cost of an attempt. */
-export function shiftsOf(rows: readonly CaseRow[]) {
-	return rows.reduce<Shift[]>((shifts, { summary, runs, baseline }) => {
-		const { mean: pluginScore } = summary.plugin.summary;
-		const { mean: baselineScore } = baseline.result.summary;
-		const pluginCost = meanCostOf(runs);
-		const baselineCost = meanCostOf(baseline.runs);
-		if (
-			typeof pluginScore === 'number' &&
-			typeof baselineScore === 'number' &&
-			typeof pluginCost === 'number' &&
-			typeof baselineCost === 'number'
-		) {
-			shifts.push({
-				id: summary.id,
-				baseline: { score: baselineScore, cost: baselineCost },
-				plugin: { score: pluginScore, cost: pluginCost },
-			});
-		}
-		return shifts;
-	}, []);
-}
+/** How far each axis reaches past the largest change on it. */
+const HEADROOM = 1.15;
 
 /**
  * One dot per case of a role: right costs more with the plugin; up scores higher. The corners
  * name what each quadrant means.
  */
-export function ShiftPlot({ shifts }: { shifts: readonly Shift[] }) {
+export function ShiftPlot({ shifts }: { shifts: readonly CaseShift[] }) {
 	const changes = shifts.map(shift => ({
 		shift,
 		score: shift.plugin.score - shift.baseline.score,
 		cost: shift.plugin.cost - shift.baseline.cost,
 	}));
 	// No change sits in the middle. The axes reach at least two cents and ten points, so that
-	// their ticks fall on whole cents.
-	const cost = Math.max(0.02, max(changes, ({ cost }) => Math.abs(cost)) ?? 0);
-	const score = Math.max(0.1, max(changes, ({ score }) => Math.abs(score)) ?? 0);
+	// their ticks fall on whole cents. The headroom keeps the largest change off the frame.
+	const cost = Math.max(0.02, ...changes.map(({ cost }) => Math.abs(cost) * HEADROOM));
+	const score = Math.max(0.1, ...changes.map(({ score }) => Math.abs(score) * HEADROOM));
 	const x = axisOf({ min: -cost, max: cost, count: 4, format: formatDollarChange });
 	const y = axisOf({ min: -score, max: score, count: 4, format: formatChange });
 	return (
@@ -79,7 +56,7 @@ export function ShiftPlot({ shifts }: { shifts: readonly Shift[] }) {
 }
 
 /** A case in its card: both means of each condition and how the plugin changed them. */
-function ShiftCard({ shift: { id, baseline, plugin } }: { shift: Shift }) {
+function ShiftCard({ shift: { id, baseline, plugin } }: { shift: CaseShift }) {
 	return (
 		<span class="flex flex-col gap-1.5">
 			<span class="font-mono font-medium">{id}</span>
@@ -135,7 +112,7 @@ function Corners() {
 }
 
 /** A case by the mean score and the mean cost of an attempt of each condition. */
-export interface Shift {
+export interface CaseShift {
 	readonly id: string;
 	readonly baseline: ConditionMeans;
 	readonly plugin: ConditionMeans;

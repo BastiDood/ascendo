@@ -1,7 +1,7 @@
 import type { JSX } from '@solidjs/web';
 import { cn } from 'cn';
 
-import type { Axis } from './axis.ts';
+import { positionOf, type Axis } from './axis.ts';
 
 /** Where a value of each axis sits in the plot area as a percentage of its width or of its height from the top. */
 export interface Scales {
@@ -79,7 +79,10 @@ export function Panel({
 	columns,
 }: PanelProps) {
 	// The y axis grows upward. A position counts from the top.
-	const scales = { x: x.scale, y: (value: number) => 100 - y.scale(value) } satisfies Scales;
+	const scales = {
+		x: (value: number) => positionOf(x, value),
+		y: (value: number) => 100 - positionOf(y, value),
+	} satisfies Scales;
 	const rows = [...y.ticks].toReversed();
 	return (
 		<figure

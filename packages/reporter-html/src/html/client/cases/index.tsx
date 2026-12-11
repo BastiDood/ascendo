@@ -7,10 +7,14 @@ import {
 	type Report,
 	type RunRecord,
 } from '@ascendo/core';
-import { formatDollars, formatRate } from '@ascendo/format';
+import { formatDollarChange, formatDollars, formatRate } from '@ascendo/format';
 import { changeBadge, DOT, Shift } from '@ascendo/ui/charts.tsx';
 import { PopoverButton, PopoverPanel } from '@ascendo/ui/popover.tsx';
+import { RoleLabel } from '@ascendo/ui/role.tsx';
+import { Cell, SCORE_SCALE, scoreFill } from '@ascendo/ui/score.tsx';
+import { ShiftPlot } from '@ascendo/ui/shift-plot.tsx';
 import { TONE } from '@ascendo/ui/tone.ts';
+import { TriggerBadge } from '@ascendo/ui/trigger.tsx';
 import type { JSX } from '@solidjs/web';
 import { cn } from 'cn';
 
@@ -18,10 +22,9 @@ import { COMPARED } from '#html/client/ui/labels.ts';
 import { OUTCOME } from '#html/client/ui/marks.ts';
 
 import { Attempts } from './attempts.tsx';
-import { formatDollarChange, meanCostOf } from './cost.ts';
+import { meanCostOf } from './cost.ts';
 import {
 	CACHED,
-	Cell,
 	CELL,
 	FLAG,
 	FlagIcon,
@@ -30,10 +33,7 @@ import {
 	DISCLOSED,
 	PESSIMIZED,
 	RunCell,
-	SCORE_SCALE,
-	scoreFill,
 	STALE,
-	TriggerBadge,
 } from './marks.tsx';
 import {
 	AllPassPreview,
@@ -45,7 +45,7 @@ import {
 	type Shortfall,
 } from './reliability.tsx';
 import { rowsOf, type CaseRow } from './runs.ts';
-import { ShiftPlot, shiftsOf } from './shift.tsx';
+import { shiftsOf } from './shift.ts';
 
 const LEGEND = 'legend-cases';
 
@@ -80,7 +80,9 @@ export function CaseList({ report }: { report: Report }) {
 									<span class="icon-[lucide--chevron-right] group-open/role:hidden" />
 									<span class="hidden icon-[lucide--chevron-down] group-open/role:inline-block" />
 								</span>
-								<span class="font-semibold text-foreground">{roleTitle(role)}</span>
+								<span class="font-semibold text-foreground">
+									<RoleLabel role={role}>{roleTitle(role)}</RoleLabel>
+								</span>
 								<span class={TONE.neutral}>
 									{members.length} {members.length === 1 ? 'Case' : 'Cases'}
 								</span>
@@ -453,7 +455,7 @@ const KEY_TEXT = 'col-span-2 text-muted-foreground';
 /** What every mark of the case list means. */
 function CaseKey({ confidence }: { confidence: number }) {
 	return (
-		<dl class="grid w-lg max-w-full grid-cols-[5.5rem_max-content_1fr] gap-x-4 gap-y-3 text-sm whitespace-normal">
+		<dl class="grid w-lg max-w-full grid-cols-[5.5rem_max-content_1fr] gap-x-4 gap-y-3 text-sm">
 			<dt class="font-medium">Runs</dt>
 			<dd class={KEY_LIST}>
 				<p class="col-span-2">Each cell is one attempt in the color of its score.</p>

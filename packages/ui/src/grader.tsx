@@ -1,0 +1,34 @@
+import { TONE } from './tone.ts';
+
+interface Vote {
+	readonly verdict: 'PASS' | 'FAIL';
+	readonly rationale: string;
+}
+
+/** The votes of a judge, one row each. */
+export function Votes({ votes }: { votes: readonly Vote[] }) {
+	return (
+		<table class="w-lg max-w-full text-sm">
+			<thead class="text-left text-xs text-muted-foreground">
+				<tr class="h-8 border-b">
+					<th class="pr-4 text-right font-medium">Vote</th>
+					<th class="pr-4 font-medium">Verdict</th>
+					<th class="font-medium">Rationale</th>
+				</tr>
+			</thead>
+			<tbody class="divide-y divide-border">
+				{votes.map(({ verdict, rationale }, index) => (
+					<tr class="align-baseline">
+						<td class="py-2 pr-4 text-right">{index + 1}</td>
+						<td class="py-2 pr-4">
+							<span class={verdict === 'PASS' ? TONE.positive : TONE.negative}>
+								{verdict}
+							</span>
+						</td>
+						<td class="w-full py-2 whitespace-pre-line">{rationale}</td>
+					</tr>
+				))}
+			</tbody>
+		</table>
+	);
+}

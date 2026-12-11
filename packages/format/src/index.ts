@@ -17,6 +17,12 @@ const dollars = new Intl.NumberFormat('en-US', {
 	currency: 'USD',
 	minimumFractionDigits: 2,
 });
+const dollarChange = new Intl.NumberFormat('en-US', {
+	style: 'currency',
+	currency: 'USD',
+	minimumFractionDigits: 2,
+	signDisplay: 'exceptZero',
+});
 const duration = new Intl.DurationFormat('en-US', { style: 'narrow' });
 /**
  * Scores repeat across thousands of cells and take only a few distinct values. The strings therefore
@@ -74,6 +80,11 @@ export function formatCompact(value: number) {
 
 export function formatDollars(value: number) {
 	return dollars.format(value);
+}
+
+/** A signed difference of two amounts, such as +$0.04. */
+export function formatDollarChange(value: number) {
+	return dollarChange.format(value);
 }
 
 /** A duration in seconds, such as 72s. */

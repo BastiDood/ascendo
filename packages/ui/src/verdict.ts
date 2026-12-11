@@ -1,8 +1,8 @@
-import type { Verdict } from '@ascendo/core';
-import { TONE } from '@ascendo/ui/tone.ts';
 import { cn } from 'cn';
 
-/** The badge, the emphasized badge, and the fill of each verdict; the fill takes the color of the badge. */
+import { TONE } from './tone.ts';
+
+/** The badge, the emphasized badge, and the fill of each verdict. The fill takes the color of the badge. */
 export const VERDICT_TONE = {
 	IMPROVED: { badge: TONE.positive, mark: cn(TONE.positive, 'verdict'), fill: 'bg-gain' },
 	SUSTAINED: { badge: TONE.info, mark: cn(TONE.info, 'verdict'), fill: 'bg-info' },
@@ -12,4 +12,4 @@ export const VERDICT_TONE = {
 		mark: cn(TONE.caution, 'verdict'),
 		fill: 'bg-caution',
 	},
-} satisfies Record<Verdict, { badge: string; mark: string; fill: string }>;
+};

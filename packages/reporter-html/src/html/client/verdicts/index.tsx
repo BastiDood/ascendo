@@ -9,16 +9,18 @@ import {
 } from '@ascendo/core';
 import { formatChange, formatCount, formatRate } from '@ascendo/format';
 import { Shift } from '@ascendo/ui/charts.tsx';
+import { IntervalAxis, IntervalPlot, type Domain } from '@ascendo/ui/interval.tsx';
 import { Pill } from '@ascendo/ui/pill.tsx';
 import { Popover } from '@ascendo/ui/popover.tsx';
+import { RoleLabel } from '@ascendo/ui/role.tsx';
 import { TONE } from '@ascendo/ui/tone.ts';
+import { VERDICT_TONE } from '@ascendo/ui/verdict.ts';
 import { cn } from 'cn';
 
 import { COMPARED } from '#html/client/ui/labels.ts';
 
-import { domainOf, type Domain } from './domain.ts';
-import { IntervalAxis, IntervalKey, IntervalPlot } from './plot.tsx';
-import { VERDICT_TONE } from './tone.ts';
+import { domainOf } from './domain.ts';
+import { IntervalKey } from './key.tsx';
 
 /** One comparison: what it compares and a verdict for each role. The verdicts go from the targets to the canaries. */
 interface ComparisonGroup {
@@ -131,7 +133,11 @@ export function VerdictTable({
 						</tr>
 						{verdicts.map(verdict => (
 							<tr class="h-9 border-b border-border/50 last:border-0">
-								<td class="pr-5 font-medium">{roleTitle(verdict.role)}</td>
+								<td class="pr-5 font-medium">
+									<RoleLabel role={verdict.role}>
+										{roleTitle(verdict.role)}
+									</RoleLabel>
+								</td>
 								<VerdictCells
 									id={`${key}-${verdict.role}`}
 									title={`${roleTitle(verdict.role)}, ${title}`}
@@ -178,10 +184,10 @@ function VerdictCells({ id, title, verdict, domain, mode, power, confidence }: C
 			<td class="px-10">
 				<IntervalPlot
 					domain={domain}
-					margin={margin}
+					floor={-margin}
 					interval={interval}
 					estimate={estimate}
-					verdict={verdict.verdict}
+					fill={VERDICT_TONE[verdict.verdict].fill}
 					confidence={confidence}
 				/>
 			</td>
@@ -206,7 +212,7 @@ function VerdictCard({
 	power,
 }: Pick<CellsProps, 'verdict' | 'mode' | 'power'>) {
 	return (
-		<div class="w-80 max-w-full space-y-3 text-sm whitespace-normal">
+		<div class="w-80 max-w-full space-y-3 text-sm">
 			<div class="flex gap-1.5">
 				<span class={TONE.neutral}>{testName(test)}</span>
 				<span class={TONE.neutral}>Floor {formatChange(-margin)}</span>

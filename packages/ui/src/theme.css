@@ -121,7 +121,7 @@
 }
 
 @utility popover-panel {
-	@apply my-1 rounded-lg border bg-popover p-3 text-left text-sm font-normal text-foreground shadow-lg shadow-black/5 dark:shadow-black/40;
+	@apply my-1 rounded-lg border bg-popover p-3 text-left text-sm font-normal whitespace-normal text-foreground shadow-lg shadow-black/5 dark:shadow-black/40;
 }
 
 /*
