@@ -24,8 +24,8 @@ export const DOT = {
  */
 export function Shift({ from, to, change }: ShiftProps) {
 	return typeof to === 'undefined' ? null : (
-		<div class="flex items-baseline gap-3">
-			<div class="relative h-3 w-28 shrink-0 self-center">
+		<div class="flex items-baseline gap-2">
+			<div class="relative h-3 w-20 shrink-0 self-center">
 				<div class="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-border" />
 				{typeof from === 'undefined' ? null : <Segment from={from} to={to} />}
 				{typeof from === 'undefined' ? null : (
@@ -62,14 +62,20 @@ export function Change({ delta }: { delta: number }) {
  * that a positive value is better, such as the negated change of a cost.
  */
 export function changeBadge(better: number) {
-	if (better > 0) return TONE.positive;
-	return better < 0 ? TONE.negative : TONE.neutral;
+	return cn({
+		[TONE.neutral]: better === 0,
+		[TONE.positive]: better > 0,
+		[TONE.negative]: better < 0,
+	});
 }
 
 /** The color of the text of a change by whether it is better as `changeBadge` takes it. */
 export function changeText(better: number) {
-	if (better > 0) return 'text-gain';
-	return better < 0 ? 'text-loss' : 'text-muted-foreground';
+	return cn({
+		'text-muted-foreground': better === 0,
+		'text-gain': better > 0,
+		'text-loss': better < 0,
+	});
 }
 
 /** The segment between the two dots of a shift, colored by its direction. */
@@ -77,10 +83,9 @@ function Segment({ from, to }: { from: number; to: number }) {
 	const low = Math.min(from, to);
 	return (
 		<div
-			class={cn(
-				'absolute top-1/2 h-0.5 -translate-y-1/2 rounded-full',
-				to >= from ? 'bg-score-pass' : 'bg-score-fail',
-			)}
+			class={cn('absolute top-1/2 h-0.5 -translate-y-1/2 rounded-full', 'bg-score-fail', {
+				'bg-score-pass': to >= from,
+			})}
 			style={{ left: `${low * 100}%`, width: `${Math.abs(to - from) * 100}%` }}
 		/>
 	);

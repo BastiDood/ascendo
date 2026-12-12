@@ -34,7 +34,7 @@ export function SummaryStrip({ report }: { report: Report }) {
 	const priced = prices.length === kinds.length;
 	const harnesses = new Set(kinds.map(({ harness }) => harness));
 	return (
-		<div class="grid grid-cols-3 divide-x overflow-hidden rounded-lg border bg-card whitespace-nowrap lg:auto-cols-fr lg:grid-flow-col">
+		<div class="ml-auto flex flex-wrap items-center divide-x whitespace-nowrap">
 			<Figure label="Cases" value={String(cases)}>
 				{excluded > 0 ? <span class={TONE.caution}>{excluded} Excluded</span> : null}
 			</Figure>
@@ -72,18 +72,18 @@ export function SummaryStrip({ report }: { report: Report }) {
 						id="usage"
 						wide
 						label="Open the usage of each kind of session."
-						class="flex h-12 w-full items-center gap-2.5 rounded-none px-3 text-sm leading-none hover:bg-muted/40"
+						class="flex h-6 items-center gap-1.5 rounded-none px-2 text-xs leading-none hover:bg-muted/40"
 						trigger={
 							<>
 								<span class="text-muted-foreground">
 									{priced ? 'Cost' : 'Usage'}
 								</span>
 								{priced ? (
-									<span class="text-title font-semibold tracking-tight">
+									<span class="text-sm font-semibold">
 										{formatDollars(fsum(prices))}
 									</span>
 								) : null}
-								<span class="ml-auto icon-[lucide--chevron-down] text-muted-foreground" />
+								<span class="icon-[lucide--chevron-down] text-muted-foreground" />
 							</>
 						}
 					>
@@ -111,9 +111,9 @@ function Figure({
 	children?: JSX.Element;
 }) {
 	return (
-		<div class="flex h-12 items-center gap-2.5 px-3 text-sm leading-none">
+		<div class="flex h-6 items-center gap-1.5 px-2 text-xs leading-none">
 			<span class="text-muted-foreground">{label}</span>
-			<span class="text-title font-semibold tracking-tight">{value}</span>
+			<span class="text-sm font-semibold">{value}</span>
 			<span class="ml-auto flex items-center gap-2">{children}</span>
 		</div>
 	);

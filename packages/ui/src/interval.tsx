@@ -39,13 +39,12 @@ export function IntervalPlot({
 }: IntervalPlotProps) {
 	const at = positionOf(domain, floor);
 	return (
-		<div class="relative h-11 w-full min-w-64">
+		<div class="relative h-10 w-full min-w-64">
 			{ticksOf(domain).map(tick => (
 				<div
-					class={cn(
-						'absolute inset-y-0 w-px',
-						tick === 0 ? 'bg-foreground/50' : 'bg-border',
-					)}
+					class={cn('absolute inset-y-0 w-px', 'bg-border', {
+						'bg-foreground/50': tick === 0,
+					})}
 					style={{ left: positionOf(domain, tick) }}
 				/>
 			))}
@@ -77,7 +76,7 @@ export function IntervalPlot({
 				<>
 					<div
 						class={cn(
-							'absolute top-1/2 size-3.5 -translate-1/2 rounded-full ring-2 ring-card',
+							'absolute top-1/2 size-3 -translate-1/2 rounded-full ring-2 ring-card',
 							fill,
 						)}
 						style={{ left: positionOf(domain, estimate) }}

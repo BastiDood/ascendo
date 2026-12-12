@@ -10,7 +10,7 @@ import { FACET_ROW, FacetCell } from '@ascendo/ui/facet.tsx';
 import { Votes } from '@ascendo/ui/grader.tsx';
 import { Popover } from '@ascendo/ui/popover.tsx';
 import { scoreFill } from '@ascendo/ui/score.tsx';
-import { TriggerBadge } from '@ascendo/ui/trigger.tsx';
+import { TriggerButton, TriggerPanel } from '@ascendo/ui/trigger.tsx';
 import type { JSX } from '@solidjs/web';
 import { fsum } from 'd3-array';
 import { cn } from 'tailwind-variants';
@@ -21,6 +21,7 @@ import {
 	Outcome,
 	DisclosedIcon,
 	PessimizedIcon,
+	RunCell,
 	StaleIcon,
 } from './marks.tsx';
 import type { CaseRow } from './runs.ts';
@@ -51,24 +52,24 @@ export function Attempts({ id, row, graders }: AttemptsProps) {
 			.map(outcome => [outcome.id, outcome]),
 	);
 	return (
-		<table class="w-full text-sm whitespace-nowrap">
+		<table class="w-full max-w-5xl text-[0.8125rem] whitespace-nowrap">
 			<thead class="text-left text-xs text-muted-foreground">
-				<tr class="h-9 border-b">
-					<th class="pr-5 font-medium">Condition</th>
-					<th class="pr-5 font-medium">Attempt</th>
-					<th class="pr-5 text-right font-medium">Score</th>
+				<tr class="h-7 border-b">
+					<th class="pr-4 font-medium">Condition</th>
+					<th class="pr-4 font-medium">Attempt</th>
+					<th class="pr-4 text-right font-medium">Score</th>
 					{graders.map(grader => (
 						<th
-							class="pr-5 font-mono font-normal"
+							class="pr-4 font-mono font-normal"
 							title={weightText(outcomes.get(grader))}
 						>
 							{grader}
 						</th>
 					))}
-					<th class="w-full min-w-48 pr-5 font-medium">Triggers</th>
-					<th class="pr-5 text-right font-medium">Files</th>
-					<th class="pr-5 text-right font-medium">Turns</th>
-					<th class="pr-5 text-right font-medium">Time</th>
+					<th class="pr-4 pl-3 font-medium">Triggers</th>
+					<th class="pr-4 text-right font-medium">Files</th>
+					<th class="pr-4 text-right font-medium">Turns</th>
+					<th class="pr-4 text-right font-medium">Time</th>
 					<th class="text-right font-medium">Cost</th>
 				</tr>
 			</thead>
@@ -116,10 +117,11 @@ function weightText(outcome: GraderOutcome | undefined) {
 function AttemptRow({ id, run, graders, expected, lead }: AttemptRowProps) {
 	const attempt = `${id}-${run.condition}-${run.attempt}`;
 	return (
-		<tr class={cn('h-9', FACET_ROW)}>
+		<tr class={FACET_ROW}>
 			{lead}
-			<td class="pr-5" title={run.status === 'interrupted' ? '' : run.directory}>
+			<td class="pr-4" title={run.status === 'interrupted' ? '' : run.directory}>
 				<span class="flex items-center gap-2">
+					<RunCell run={run} />
 					{run.attempt}
 					{run.status === 'interrupted' ? null : (
 						<>
@@ -131,7 +133,7 @@ function AttemptRow({ id, run, graders, expected, lead }: AttemptRowProps) {
 					)}
 				</span>
 			</td>
-			<td class="pr-5 text-right">
+			<td class="pr-4 text-right">
 				<Score attempt={attempt} run={run} graders={graders} />
 			</td>
 			{run.status === 'interrupted' ? (
@@ -162,25 +164,25 @@ function FinishedCells({ attempt, run, graders, expected }: FinishedCellsProps) 
 			{graders.map(grader => {
 				const outcome = outcomes.get(grader);
 				return (
-					<td class="pr-5">
+					<td class="pr-4">
 						{typeof outcome === 'undefined' ? null : (
 							<GraderScore attempt={attempt} outcome={outcome} />
 						)}
 					</td>
 				);
 			})}
-			<td class="pr-5">
-				<TriggerBadges run={run} expected={expected} />
+			<td class="pr-4 pl-3">
+				<AttemptTriggers id={attempt} run={run} expected={expected} />
 			</td>
 			<td
-				class="pr-5 text-right"
+				class="pr-4 text-right"
 				title={changes.map(({ status, path }) => `${status} \`${path}\``).join('\n')}
 			>
 				{changes.length}
 			</td>
-			<td class="pr-5 text-right">{turns}</td>
+			<td class="pr-4 text-right">{turns}</td>
 			<td
-				class="pr-5 text-right"
+				class="pr-4 text-right"
 				title={
 					typeof durationMs === 'undefined'
 						? ''
@@ -285,43 +287,35 @@ function reasonOf({ votes, rationale }: GraderOutcome) {
 	);
 }
 
-/** The triggers of a run: the ones it fired, then the expected ones that stayed silent. */
-function TriggerBadges({ run, expected }: { run: FinishedRun; expected: readonly Trigger[] }) {
+/** A single run contributes one opportunity for each expected trigger. */
+function AttemptTriggers({
+	id,
+	run,
+	expected,
+}: {
+	id: string;
+	run: FinishedRun;
+	expected: readonly Trigger[];
+}) {
 	const fired = new Set(run.triggers.map(trigger => triggerName(trigger)));
-	const wanted = new Set(expected.map(trigger => triggerName(trigger)));
-	const badges = [
-		...run.triggers.map(trigger => ({
-			trigger,
-			state: wanted.has(triggerName(trigger)) ? ('fired' as const) : ('unexpected' as const),
-		})),
-		...expected
-			.filter(trigger => !fired.has(triggerName(trigger)))
-			.map(trigger => ({ trigger, state: 'silent' as const })),
-	];
+	const results = expected.map(trigger => {
+		const name = triggerName(trigger);
+		return { name, fired: Number(fired.delete(name)) };
+	});
+	const props = {
+		id: `attempt-triggers-${id}`,
+		runs: 1,
+		results: [
+			...results,
+			...Array.from(fired, name => ({ name, fired: 1, unexpected: true as const })),
+		],
+	};
 	return (
-		<span class="flex gap-2">
-			{badges.map(({ trigger, state }) => (
-				<TriggerBadge
-					state={state}
-					title={`\`${triggerName(trigger)}\` ${outcomeText(state)}`}
-				>
-					<code>{triggerName(trigger)}</code>
-				</TriggerBadge>
-			))}
-		</span>
+		<>
+			<TriggerButton {...props} />
+			<TriggerPanel {...props} />
+		</>
 	);
-}
-
-/** A sentence after the name of a trigger that says what it did in one run. */
-function outcomeText(state: 'fired' | 'unexpected' | 'silent') {
-	switch (state) {
-		case 'fired':
-			return 'fired.';
-		case 'unexpected':
-			return 'fired without being expected.';
-		case 'silent':
-			return 'was expected but did not fire.';
-	}
 }
 
 interface AttemptRowProps {

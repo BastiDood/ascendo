@@ -89,12 +89,12 @@ export function VerdictTable({
 	const domain = domainOfGroups(groups);
 	return (
 		<div class="overflow-x-auto">
-			<table class="w-full text-sm whitespace-nowrap [&_tr>*:first-child]:pl-3 [&_tr>*:last-child]:pr-3">
-				<caption class="caption-bottom pt-3">
+			<table class="w-full text-xs whitespace-nowrap [&_tr>*:first-child]:pl-3 [&_tr>*:last-child]:pr-3">
+				<caption class="caption-bottom pt-1.5">
 					<IntervalKey confidence={confidence} />
 				</caption>
 				<thead class="text-left text-xs text-muted-foreground">
-					<tr class="h-9 align-bottom">
+					<tr class="align-bottom">
 						<th class={HEAD}>Role</th>
 						<th
 							class={cn(HEAD, 'text-right')}
@@ -103,18 +103,18 @@ export function VerdictTable({
 							Cases
 						</th>
 						<th class={HEAD}>Mean Score</th>
-						<th class="w-full px-10 pb-2 font-normal">
-							<span class="flex flex-col gap-1">
+						<th class="w-full px-10 pb-1 font-normal">
+							<span class="flex flex-col">
 								<span class="text-center font-medium">Change in Mean Score</span>
 								<IntervalAxis domain={domain} />
 							</span>
 						</th>
-						<th class="pb-2 font-medium">Verdict</th>
+						<th class="pb-1 font-medium">Verdict</th>
 					</tr>
 				</thead>
 				{groups.map(({ key, title, scope, compares, verdicts }) => (
 					<tbody>
-						<tr class="h-9 border-y bg-muted/40">
+						<tr class="h-7 border-y bg-muted/40">
 							<th
 								scope="rowgroup"
 								aria-label={`${title}. ${scope}: ${compares}.`}
@@ -122,7 +122,7 @@ export function VerdictTable({
 								class="text-left text-xs font-normal text-muted-foreground"
 							>
 								<span class="flex items-center gap-3">
-									<span class="text-sm font-semibold text-foreground">
+									<span class="text-xs font-semibold text-foreground">
 										{title}
 									</span>
 									<Pill kind={scope} tone="neutral">
@@ -132,8 +132,8 @@ export function VerdictTable({
 							</th>
 						</tr>
 						{verdicts.map(verdict => (
-							<tr class="h-9 border-b border-border/50 last:border-0">
-								<td class="pr-5 font-medium">
+							<tr class="border-b border-border/50 last:border-0">
+								<td class="pr-3 font-medium">
 									<RoleLabel role={verdict.role}>
 										{roleTitle(verdict.role)}
 									</RoleLabel>
@@ -174,11 +174,11 @@ function VerdictCells({ id, title, verdict, domain, mode, power, confidence }: C
 	const { cases, excluded, referenceMean, subjectMean, margin, interval, estimate } = verdict;
 	return (
 		<>
-			<td class="pr-5 text-right">
+			<td class="pr-3 text-right">
 				{cases}
 				<span class="text-muted-foreground">/{cases + excluded.length}</span>
 			</td>
-			<td class="pr-5">
+			<td class="pr-3">
 				<Shift from={referenceMean} to={subjectMean} />
 			</td>
 			<td class="px-10">
@@ -303,7 +303,7 @@ function testText(test: RoleVerdict['test']) {
 	}
 }
 
-const HEAD = 'pr-5 pb-2 font-medium';
+const HEAD = 'pr-3 pb-1 font-medium';
 
 interface CellsProps {
 	/** Unique on the page. */

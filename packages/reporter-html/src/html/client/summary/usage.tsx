@@ -25,16 +25,16 @@ export function Usage({ report }: { report: Report }) {
 	const faceted = harnesses.size > 1;
 	return (
 		<div class="overflow-x-auto">
-			<table class="w-full text-sm whitespace-nowrap">
+			<table class="w-full text-xs whitespace-nowrap">
 				<thead class="text-left text-xs text-muted-foreground">
-					<tr class="h-9 border-b">
-						{faceted ? <th class="pr-6 font-medium">Harness</th> : null}
-						<th class="pr-6 font-medium">Session</th>
-						<th colspan={2} class="pr-6 font-medium">
+					<tr class="h-6 border-b">
+						{faceted ? <th class="pr-3 font-medium">Harness</th> : null}
+						<th class="pr-3 font-medium">Session</th>
+						<th colspan={2} class="pr-3 font-medium">
 							Tokens
 						</th>
 						{TOKENS.map(({ label, fill }) => (
-							<th class="pr-6 text-right font-medium">
+							<th class="pr-3 text-right font-medium">
 								<span class="inline-flex items-center gap-1.5">
 									<span class={cn('size-2 rounded-sm', fill)} />
 									{label}
@@ -47,13 +47,13 @@ export function Usage({ report }: { report: Report }) {
 				{[...harnesses].map(([harness, members]) => (
 					<tbody>
 						{members.map(({ label, totals }, index) => (
-							<tr class={cn('h-10', FACET_ROW)}>
+							<tr class={FACET_ROW}>
 								{faceted && index === 0 ? (
 									<FacetCell span={members.length}>
 										<span class={cn(TONE.neutral, 'font-mono')}>{harness}</span>
 									</FacetCell>
 								) : null}
-								<td class="pr-6">{label}</td>
+								<td class="pr-3">{label}</td>
 								<td class="relative w-full min-w-40 pr-3" aria-hidden="true">
 									{/* A bar under a twentieth of the longest has no room for the gaps between its segments. */}
 									<span
@@ -80,9 +80,9 @@ export function Usage({ report }: { report: Report }) {
 										)}
 									</span>
 								</td>
-								<td class="pr-6 text-right">{formatCompact(sumOf(totals))}</td>
+								<td class="pr-3 text-right">{formatCompact(sumOf(totals))}</td>
 								{TOKENS.map(({ key }) => (
-									<td class="pr-6 text-right">{formatCompact(totals[key])}</td>
+									<td class="pr-3 text-right">{formatCompact(totals[key])}</td>
 								))}
 								<td class="text-right font-medium">
 									{typeof totals.costUsd === 'undefined'

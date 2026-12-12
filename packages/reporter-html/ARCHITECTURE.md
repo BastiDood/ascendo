@@ -15,10 +15,10 @@ The pages of one reporter version share one script and one stylesheet in `.ascen
 
 The package has two trees. The browser tree holds everything that the browser script bundles and every component whose classes the stylesheet needs. The server entry is the only module outside it. It renders the page component of the browser tree into the document.
 
-Each section of the page owns its folder in the browser tree: the summary strip and its usage, the Verdicts, the Cases, and the settings. The page component composes them. A shared folder holds the vocabulary of the report that several sections use. The components and their theme come from `@ascendo/ui`.
+The sticky header keeps the report ID, start time, Harness, and totals in view. It opens the settings and the usage breakdown. The Verdicts and Cases follow it. Each section owns its folder in the browser tree. A shared folder holds the vocabulary of the report that several sections use. The components and their theme come from `@ascendo/ui`.
 
 - The Verdicts are one table with a header for each comparison: the Baseline Condition against the Plugin Condition, then each Condition against the Pin. Each Role has a line under each header.
-- The Cases disclose from the Role down. A Role opens into its pass@k and pass^k and the shift of the score and the cost of each of its Cases, then its Cases. A Case opens into its Attempts. A Grader of an Attempt opens into its Votes or its rationale. A folded Role still shows its pass^k at the deepest k that both Conditions reached.
+- The Cases disclose from the Role down. A Role opens into its pass@k and pass^k and the shift of the score and the cost of each of its Cases, then its Cases. A Case opens into its Attempts. Each Attempt repeats its score cell from the Case. Both levels show the fraction of expected Trigger firings and a separate count of unexpected firings. The counts open the names and results of each Trigger. A Grader of an Attempt opens into its Votes or its rationale. A folded Role still shows its pass^k at the deepest k that both Conditions reached.
 - `@ascendo/ui` names the class sets that many elements repeat, such as a badge, its tones, the tone of each Verdict, and the popover panel. Each element then carries one short class. The tones read theme tokens. Each color thus has one source.
 
 ## Islands

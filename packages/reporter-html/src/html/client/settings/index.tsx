@@ -8,7 +8,7 @@ import { cn } from 'tailwind-variants';
 import { flatten, type Leaf } from './flatten.ts';
 
 /** Every cell keeps the same height and inset. The rows then line up. */
-const CELL = 'h-10 px-3 whitespace-nowrap';
+const CELL = 'h-7 px-2 whitespace-nowrap';
 const LABEL = cn(CELL, 'text-muted-foreground');
 
 interface SettingRow {
@@ -31,7 +31,7 @@ export function SettingsTable({ report }: { report: Report }) {
 		.toSorted()
 		.map(path => ({ path, run: run.get(path), judge: judge.get(path) }) satisfies SettingRow);
 	return (
-		<table class="text-sm">
+		<table class="text-xs">
 			<thead class="text-left text-xs text-muted-foreground">
 				<tr class="border-b">
 					<th class={cn(CELL, 'font-medium')}>Setting</th>

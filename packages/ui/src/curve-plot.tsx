@@ -48,80 +48,67 @@ export function CurvePlot({ title, label, x, xLabel, legend, curves }: CurvePlot
 	);
 }
 
-/** Where the last rate of a line sits: its k and the top of its label in pixels. */
-interface LineEnd {
-	readonly k: number;
-	readonly top: number;
-}
-
 /**
- * Each line with its dots and its last rate beside its end. Two ends that would overlap move apart,
- * the baseline below the plugin.
+ * Each line has its last rate beside its end. Labels that would overlap share the space equally.
+ * A tie puts the plugin above the baseline.
  */
 function CurveMarks({ scales, curves }: { scales: Scales; curves: readonly ConditionCurve[] }) {
 	const plotted = curves.map(({ condition, rates }) => {
 		const points = rates.map((rate, index) => ({ k: index + 1, rate }));
-		return { condition, points, end: points.at(-1) };
+		return { condition, points };
 	});
-	const ends = plotted.reduce<LineEnd[]>((found, { end }) => {
-		if (typeof end === 'object') found.push({ k: end.k, top: scales.y(end.rate) });
-		return found;
-	}, []);
+	const ends = plotted.flatMap(({ condition, points }) => {
+		const end = points.at(-1);
+		return typeof end === 'undefined' ? [] : [{ ...end, condition, top: scales.y(end.rate) }];
+	});
 	const [first, second] = ends;
-	// Two labels closer than a twentieth of the height would overlap.
-	const crowded =
-		typeof first !== 'undefined' &&
-		typeof second !== 'undefined' &&
-		first.k === second.k &&
-		Math.abs(first.top - second.top) < 5;
+	// Reserve half a line on each side of the midpoint at any plot height.
+	let middle: number | undefined;
+	if (typeof first !== 'undefined' && typeof second !== 'undefined' && first.k === second.k) {
+		middle = (first.top + second.top) / 2;
+	}
 	return (
 		<>
 			<Lines
 				lines={plotted.map(({ condition, points }) => ({
 					points: points.map(({ k, rate }) => [scales.x(k), scales.y(rate)] as const),
-					class: condition === 'plugin' ? 'stroke-foreground' : 'stroke-muted-foreground',
+					class: cn('stroke-muted-foreground', {
+						'stroke-foreground': condition === 'plugin',
+					}),
 				}))}
 			/>
 			{plotted.flatMap(({ condition, points }) =>
 				points.map(({ k, rate }) => (
-					<At left={scales.x(k)} top={scales.y(rate)} class={conditionDot(condition)} />
+					<At
+						left={scales.x(k)}
+						top={scales.y(rate)}
+						class={cn({
+							[DOT.reference]: condition === 'baseline',
+							[DOT.subject]: condition === 'plugin',
+							'ring-2 ring-card': condition === 'plugin',
+						})}
+					/>
 				)),
 			)}
-			{plotted.map(({ condition, end }) =>
-				typeof end === 'undefined' ? null : (
+			{ends.map(({ condition, k, rate, top }) => {
+				let position = `${top}%`;
+				if (typeof middle === 'number') {
+					const above = top < middle || (top === middle && condition === 'plugin');
+					position = above
+						? `min(${top}%, ${middle}% - 0.5lh)`
+						: `max(${top}%, ${middle}% + 0.5lh)`;
+				}
+				return (
 					<span
-						class={cn(
-							'absolute ml-2.5 -translate-y-1/2 font-medium',
-							crowded ? nudgeOf(condition) : '',
-						)}
-						style={{ left: `${scales.x(end.k)}%`, top: `${scales.y(end.rate)}%` }}
+						class="absolute ml-2.5 -translate-y-1/2 font-medium"
+						style={{ left: `${scales.x(k)}%`, top: position }}
 					>
-						{formatRate(end.rate)}
+						{formatRate(rate)}
 					</span>
-				),
-			)}
+				);
+			})}
 		</>
 	);
-}
-
-/** The dot of a condition as `DOT` draws it: hollow for the baseline, solid for the plugin. */
-function conditionDot(condition: ConditionCurve['condition']) {
-	switch (condition) {
-		case 'baseline':
-			return DOT.reference;
-		case 'plugin':
-			return cn(DOT.subject, 'ring-2 ring-card');
-	}
-}
-
-/** Where the label of an end moves when it would overlap the other: the baseline goes below. */
-function nudgeOf(condition: ConditionCurve['condition']) {
-	switch (condition) {
-		case 'baseline':
-			return 'mt-2';
-		case 'plugin':
-			return '-mt-2';
-	}
 }
 
 /** The rate of one condition at one k. */
@@ -155,7 +142,10 @@ function columnsOf(curves: readonly ConditionCurve[]) {
 						{rates.map(({ condition, label, rate }) => (
 							<>
 								<span
-									class={condition === 'plugin' ? DOT.subject : DOT.reference}
+									class={cn({
+										[DOT.subject]: condition === 'plugin',
+										[DOT.reference]: condition === 'baseline',
+									})}
 								/>
 								<span>{label}</span>
 								<span class="text-right font-medium">{formatRate(rate)}</span>

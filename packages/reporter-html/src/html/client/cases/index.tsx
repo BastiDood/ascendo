@@ -15,7 +15,7 @@ import { RoleLabel } from '@ascendo/ui/role.tsx';
 import { Cell, SCORE_SCALE, scoreFill } from '@ascendo/ui/score.tsx';
 import { ShiftPlot } from '@ascendo/ui/shift-plot.tsx';
 import { TONE } from '@ascendo/ui/tone.ts';
-import { TriggerBadge } from '@ascendo/ui/trigger.tsx';
+import { TriggerBadge, TriggerButton, TriggerPanel } from '@ascendo/ui/trigger.tsx';
 import type { JSX } from '@solidjs/web';
 import { cn } from 'tailwind-variants';
 
@@ -55,8 +55,11 @@ export function CaseList({ report }: { report: Report }) {
 	const template = 'repeat(7, max-content) minmax(max-content, 1fr)';
 	const curves = curvesOf(report);
 	return (
-		<div class="@container overflow-x-auto text-sm">
-			<div class="grid min-w-max gap-x-6" style={{ 'grid-template-columns': template }}>
+		<div class="@container overflow-x-auto text-xs">
+			<div
+				class="grid min-w-max gap-x-4 @6xl:gap-x-8"
+				style={{ 'grid-template-columns': template }}
+			>
 				{ROLES.map(role => {
 					const members = byRole.get(role) ?? [];
 					const roleCurves = curves.get(role) ?? [];
@@ -68,7 +71,7 @@ export function CaseList({ report }: { report: Report }) {
 							open
 							class="group/role col-span-full grid grid-cols-subgrid details-content:col-span-full details-content:grid details-content:grid-cols-subgrid"
 						>
-							<summary class="col-span-full flex h-9 cursor-pointer list-none items-center gap-2 border-b bg-muted/40 px-4 text-xs text-muted-foreground select-none hover:bg-muted/60">
+							<summary class="col-span-full flex h-8 cursor-pointer list-none items-center gap-2 border-b bg-muted/40 px-2 text-xs text-muted-foreground select-none hover:bg-muted/60">
 								<span class="flex w-4">
 									<span class="icon-[lucide--chevron-right] group-open/role:hidden" />
 									<span class="hidden icon-[lucide--chevron-down] group-open/role:inline-block" />
@@ -112,10 +115,25 @@ function CaseLine({ row, confidence }: { row: CaseRow; confidence: number }) {
 	const { runs: total, passes, interval, mean } = plugin.summary;
 	const baselineMeans = meansOf(baseline.result.graders);
 	const popover = `graders-${summary.id}`;
+	const firing = {
+		id: `case-triggers-${summary.id}`,
+		runs: total,
+		results: [
+			...triggers.expected.map(trigger => ({
+				name: triggerName(trigger),
+				fired: trigger.fired,
+			})),
+			...triggers.unexpected.map(trigger => ({
+				name: triggerName(trigger),
+				fired: trigger.fired,
+				unexpected: true as const,
+			})),
+		],
+	};
 	return (
 		<>
 			<details class="group col-span-full grid grid-cols-subgrid border-b details-content:col-span-full">
-				<summary class="col-span-full grid h-12 cursor-pointer list-none grid-cols-subgrid items-center px-4 whitespace-nowrap hover:bg-muted/40">
+				<summary class="col-span-full grid h-9 cursor-pointer list-none grid-cols-subgrid items-center px-2 whitespace-nowrap hover:bg-muted/40">
 					<span class="flex w-4 text-muted-foreground">
 						<span class="icon-[lucide--chevron-right] group-open:hidden" />
 						<span class="hidden icon-[lucide--chevron-down] group-open:inline-block" />
@@ -153,13 +171,13 @@ function CaseLine({ row, confidence }: { row: CaseRow; confidence: number }) {
 						{total === 0 ? null : `${passes}/${total}`}
 					</span>
 					<GraderDots id={popover} graders={plugin.graders} />
-					{total === 0 ? <span /> : <TriggerCounts triggers={triggers} total={total} />}
+					{total === 0 ? <span /> : <TriggerButton {...firing} />}
 				</summary>
-				<div class="sticky left-0 w-[100cqw] overflow-x-auto border-t bg-muted/20 py-1 pr-4 pl-14">
+				<div class="sticky left-0 w-[100cqw] overflow-x-auto border-t bg-muted/20 pr-2 pl-9">
 					<Attempts id={summary.id} row={row} graders={columnsOf(plugin.graders)} />
 				</div>
 			</details>
-			{/* After the case, so that the panel opens whether the case is folded or not. */}
+			{total === 0 ? null : <TriggerPanel {...firing} />}
 			{plugin.graders.length === 0 ? null : (
 				<PopoverPanel id={popover}>
 					<GraderMeans graders={plugin.graders} baseline={baselineMeans} />
@@ -185,7 +203,8 @@ function GraderDots({ id, graders }: { id: string; graders: CaseSummary['plugin'
 				<span
 					class={cn(
 						'size-2.5 rounded-full',
-						typeof mean === 'undefined' ? 'bg-muted' : scoreFill(mean),
+						'bg-muted',
+						typeof mean === 'number' ? scoreFill(mean) : null,
 					)}
 				/>
 			))}
@@ -216,7 +235,7 @@ function GraderMeans({
 /** The names of the columns of the case lines, right above the lines of each role. */
 function ColumnHeader() {
 	return (
-		<div class="col-span-full grid h-9 grid-cols-subgrid items-center border-b px-4 text-xs whitespace-nowrap text-muted-foreground">
+		<div class="col-span-full grid h-7 grid-cols-subgrid items-center border-b px-2 text-xs whitespace-nowrap text-muted-foreground">
 			<span />
 			<span>Case</span>
 			<span>{COMPARED}</span>
@@ -249,7 +268,7 @@ function RolePanel({ curves, k, shortfall, shifts }: RolePanelProps) {
 	return (
 		<div class="col-span-full border-b">
 			{/* The list scrolls sideways. The panel therefore takes the width of the scroll container, which a container query gives. It also stays in view. */}
-			<div class="sticky left-0 flex w-[100cqw] flex-col items-center gap-3 px-4 py-4">
+			<div class="sticky left-0 flex w-[100cqw] flex-col items-center gap-2 px-3 py-3">
 				{curves.length > 1 ? (
 					<span class="flex items-center gap-3 text-xs text-muted-foreground">
 						<ConditionKey />
@@ -259,7 +278,7 @@ function RolePanel({ curves, k, shortfall, shifts }: RolePanelProps) {
 					</span>
 				) : null}
 				{/* Each panel takes between 18 and 26 rem, as many fit in a row as the width allows, and every row centers, a wrapped one too. */}
-				<div class="flex w-full flex-wrap justify-center gap-x-10 gap-y-6 *:max-w-[26rem] *:flex-[1_1_18rem]">
+				<div class="flex w-full flex-wrap justify-center gap-x-6 gap-y-3 *:max-w-[26rem] *:flex-[1_1_18rem]">
 					{k === null || curves.length === 0 ? null : (
 						<RoleReliability curves={curves} x={k} />
 					)}
@@ -318,43 +337,6 @@ function CostShift({ from, to }: { from: number | null; to: number | null }) {
 	);
 }
 
-/** How often each trigger fired across the completed runs with the plugin. */
-function TriggerCounts({ triggers, total }: { triggers: CaseSummary['triggers']; total: number }) {
-	const badges = [
-		...triggers.expected.map(trigger => ({
-			trigger,
-			state: countState(trigger.fired, total),
-			after: '.',
-		})),
-		...triggers.unexpected.map(trigger => ({
-			trigger,
-			state: 'unexpected' as const,
-			after: ' without being expected.',
-		})),
-	];
-	return (
-		<span class="flex gap-2">
-			{badges.map(({ trigger, state, after }) => (
-				<TriggerBadge
-					state={state}
-					title={`\`${triggerName(trigger)}\` fired in ${trigger.fired} of ${total} runs${after}`}
-				>
-					<code>{triggerName(trigger)}</code>
-					<span class="font-normal">
-						{trigger.fired}/{total}
-					</span>
-				</TriggerBadge>
-			))}
-		</span>
-	);
-}
-
-/** How an expected trigger fared across the runs: in every one, in some, or in none. */
-function countState(fired: number, total: number) {
-	if (fired === total) return 'fired' as const;
-	return fired === 0 ? ('silent' as const) : ('partial' as const);
-}
-
 /** The mean score of each grader by its ID. */
 function meansOf(graders: CaseSummary['plugin']['graders']) {
 	return new Map(graders.map(({ id, summary }) => [id, summary.mean]));
@@ -363,7 +345,7 @@ function meansOf(graders: CaseSummary['plugin']['graders']) {
 /** One cell for each attempt of a condition, colored by its score. */
 function RunStrip({ runs }: { runs: readonly RunRecord[] }) {
 	return (
-		<span class="flex gap-0.5">
+		<span class="flex gap-px">
 			{runs.map(run => (
 				<RunCell run={run} />
 			))}
@@ -407,7 +389,7 @@ function columnsOf(graders: readonly { id: string }[]) {
 /** The colors of the score cells, then the trigger of the legend of every mark of the list. */
 export function CaseLegend() {
 	return (
-		<span class="flex items-center gap-3 text-xs text-muted-foreground">
+		<span class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
 			{SCORE_SCALE.map(({ label, fill }) => (
 				<span class="flex items-center gap-1.5">
 					<span class={cn('size-2.5 rounded-xs', fill)} />
@@ -451,7 +433,9 @@ function CaseKey({ confidence }: { confidence: number }) {
 		<dl class="grid w-lg max-w-full grid-cols-[5.5rem_max-content_1fr] gap-x-4 gap-y-3 text-sm">
 			<dt class="font-medium">Runs</dt>
 			<dd class={KEY_LIST}>
-				<p class="col-span-2">Each cell is one attempt in the color of its score.</p>
+				<p class="col-span-2">
+					Each cell matches the mark beside its attempt in the color of its score.
+				</p>
 				<p class="col-span-2">
 					The upper strip is the baseline. The lower strip is the plugin.
 				</p>
@@ -495,11 +479,15 @@ function CaseKey({ confidence }: { confidence: number }) {
 			</dd>
 			<dt class="font-medium">Triggers</dt>
 			<dd class={KEY_LIST}>
+				<p class="col-span-2">
+					The fraction counts expected firings across all runs. Unexpected firings appear
+					separately. Click to see each trigger.
+				</p>
 				<KeyMark mark={<TriggerBadge state="fired">5/5</TriggerBadge>}>
-					Fired in every run.
+					All expected triggers fired.
 				</KeyMark>
 				<KeyMark mark={<TriggerBadge state="partial">3/5</TriggerBadge>}>
-					Fired in some of the runs.
+					Some expected firings were missed.
 				</KeyMark>
 				<KeyMark mark={<TriggerBadge state="silent" />}>
 					Expected in the run but did not fire.

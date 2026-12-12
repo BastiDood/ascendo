@@ -1,3 +1,5 @@
+import { cn } from 'tailwind-variants';
+
 import { TONE } from './tone.ts';
 
 interface Vote {
@@ -21,7 +23,12 @@ export function Votes({ votes }: { votes: readonly Vote[] }) {
 					<tr class="align-baseline">
 						<td class="py-2 pr-4 text-right">{index + 1}</td>
 						<td class="py-2 pr-4">
-							<span class={verdict === 'PASS' ? TONE.positive : TONE.negative}>
+							<span
+								class={cn({
+									[TONE.positive]: verdict === 'PASS',
+									[TONE.negative]: verdict === 'FAIL',
+								})}
+							>
 								{verdict}
 							</span>
 						</td>

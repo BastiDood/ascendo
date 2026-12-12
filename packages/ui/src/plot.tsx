@@ -59,10 +59,9 @@ export interface PlotPoint {
  * A panel of one plot that fills the width it gets. A grid lays out the label of the y axis, its
  * ticks, the plot area, and the ticks and the label of the x axis, so that each takes the room of
  * its text. The ticks of an axis run evenly across it. Flex rows therefore space their labels and
- * their gridlines. The plot area keeps its aspect ratio and stacks its layers in one cell. Only the
- * marks sit at their values. Each point gets a target over its mark, which opens its card on hover
- * or focus without a script. A wider panel draws a flatter plot area. It thus never grows taller than
- * its reader needs.
+ * their gridlines. The plot area stacks its layers in one cell. Only the marks sit at their values.
+ * Each point gets a target over its mark. The target opens its card on hover
+ * or focus without a script. Wide standalone charts get more height than plots in a row.
  */
 export function Panel({
 	title,
@@ -88,12 +87,13 @@ export function Panel({
 		<figure
 			aria-label={label}
 			class={cn(
-				'@container grid w-full grid-cols-[auto_auto_minmax(0,1fr)] gap-x-2 gap-y-1.5 text-xs',
-				endLabels === true ? 'pr-10' : 'pr-3',
+				'@container grid w-full grid-cols-[auto_auto_minmax(0,1fr)] gap-x-2 gap-y-1 text-xs',
+				'pr-3',
+				{ 'pr-10': endLabels === true },
 			)}
 		>
 			{typeof title === 'undefined' ? null : (
-				<figcaption class="col-start-3 mb-1 flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
+				<figcaption class="col-start-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
 					<h3 class="flex items-baseline gap-2 text-sm font-medium">{title}</h3>
 					{legend}
 				</figcaption>
@@ -106,15 +106,23 @@ export function Panel({
 					<span class="flex h-0 items-center whitespace-nowrap">{y.format(tick)}</span>
 				))}
 			</span>
-			<div class="col-start-3 grid aspect-[3/2] *:col-start-1 *:row-start-1 @sm:aspect-[2/1] @2xl:aspect-[5/2]">
+			<div class="col-start-3 grid h-44 *:col-start-1 *:row-start-1 xl:h-48 @xl:h-56">
 				<span class="flex flex-col justify-between">
 					{rows.map(tick => (
-						<span class={cn('h-px', lineOf(zero, tick))} />
+						<span
+							class={cn('h-px bg-border', {
+								'bg-foreground/50': zero === true && tick === 0,
+							})}
+						/>
 					))}
 				</span>
 				<span class="flex justify-between">
 					{x.ticks.map(tick => (
-						<span class={cn('w-px', lineOf(zero, tick))} />
+						<span
+							class={cn('w-px bg-border', {
+								'bg-foreground/50': zero === true && tick === 0,
+							})}
+						/>
 					))}
 				</span>
 				<span class="relative">
@@ -127,7 +135,7 @@ export function Panel({
 						return (
 							<PointCard
 								at={at}
-								toward={{ right: at.left < 50, down: at.top < 50 }}
+
 								label={label}
 								card={card}
 							/>
@@ -143,11 +151,6 @@ export function Panel({
 			<span class="col-start-3 text-center text-muted-foreground">{xLabel}</span>
 		</figure>
 	);
-}
-
-/** A tick that marks no change on a plot that has it gets a stronger line than the others. */
-function lineOf(zero: true | undefined, tick: number) {
-	return zero === true && tick === 0 ? 'bg-foreground/50' : 'bg-border';
 }
 
 /**
@@ -236,7 +239,7 @@ function ColumnBands({
 				<span
 					class={cn(
 						'invisible absolute top-0 z-20 w-max rounded-md border bg-popover px-2.5 py-2 text-left text-xs shadow-md group-hover/column:visible group-focus-visible/column:visible',
-						left < 50 ? 'left-1/2 ml-2' : 'right-1/2 mr-2',
+						{ 'left-1/2 ml-2': left < 50, 'right-1/2 mr-2': left >= 50 },
 					)}
 				>
 					{card}
@@ -249,32 +252,30 @@ function ColumnBands({
 interface PointCardProps {
 	/** Where the mark sits in percentages of the plot area. */
 	readonly at: { readonly left: number; readonly top: number };
-	/** Which way the card opens: toward the middle of the plot, so that the section does not clip it. */
-	readonly toward: { readonly right: boolean; readonly down: boolean };
 	readonly label: string;
 	readonly card: JSX.Element;
 }
 
-/** The target of a mark, which opens its card on hover or focus. */
-function PointCard({ at: { left, top }, toward, label, card }: PointCardProps) {
-	const across = toward.right ? 'left-0' : 'right-0';
-	const down = toward.down ? 'top-full mt-1' : 'bottom-full mb-1';
+/**
+ * Match the point's fraction across the plot to the same fraction across its card.
+ * The card stays inside the plot even when the point sits at an edge.
+ */
+function PointCard({ at: { left, top }, label, card }: PointCardProps) {
+	const offset = top < 50 ? { top: `${top}%` } : { bottom: `${100 - top}%` };
 	return (
-		<button
-			type="button"
-			aria-label={label}
-			class="group/point absolute size-4 -translate-1/2 cursor-default rounded-full outline-none hover:z-10 hover:ring-2 hover:ring-foreground/60 focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-ring"
-			style={{ left: `${left}%`, top: `${top}%` }}
-		>
+		<span>
+			<button
+				type="button"
+				aria-label={label}
+				class="peer absolute size-4 -translate-1/2 cursor-default rounded-full outline-none hover:z-10 hover:ring-2 hover:ring-foreground/60 focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-ring"
+				style={{ left: `${left}%`, top: `${top}%` }}
+			/>
 			<span
-				class={cn(
-					'invisible absolute z-20 w-max rounded-md border bg-popover px-2.5 py-2 text-left text-xs shadow-md group-hover/point:visible group-focus-visible/point:visible',
-					across,
-					down,
-				)}
+				class="pointer-events-none invisible absolute z-20 my-3 w-max max-w-full rounded-md border bg-popover px-2.5 py-2 text-left text-xs wrap-anywhere shadow-md peer-hover:visible peer-focus-visible:visible"
+				style={{ ...offset, left: `${left}%`, translate: `-${left}%` }}
 			>
 				{card}
 			</span>
-		</button>
+		</span>
 	);
 }

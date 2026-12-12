@@ -17,5 +17,5 @@ export function scoreFill(score: number) {
 
 /** One attempt as a cell in a fill, such as the fill of its score. */
 export function Cell({ fill, title }: { fill: string; title?: string }) {
-	return <span class={cn('block size-3 rounded-xs', fill)} title={title} />;
+	return <span class={cn('block size-2.5 rounded-xs', fill)} title={title} />;
 }

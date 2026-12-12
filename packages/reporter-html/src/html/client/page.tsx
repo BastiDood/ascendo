@@ -4,6 +4,7 @@ import { Pill } from '@ascendo/ui/pill.tsx';
 import { Popover } from '@ascendo/ui/popover.tsx';
 import type { JSX } from '@solidjs/web';
 import { Show } from 'solid-js';
+import { cn } from 'tailwind-variants';
 
 import { CaseLegend, CaseLegendPanel, CaseList } from './cases/index.tsx';
 import { Island } from './island.tsx';
@@ -23,8 +24,7 @@ export function Page({ report }: { report: Report }) {
 	return (
 		<div class="min-h-screen bg-background text-foreground tabular-nums">
 			<Header report={report} />
-			<main class="space-y-3 px-4 py-3">
-				<SummaryStrip report={report} />
+			<main class="space-y-2 px-3 py-2">
 				<Show when={groups.length > 0}>
 					<Section
 						title="Verdicts"
@@ -60,12 +60,12 @@ export function Page({ report }: { report: Report }) {
 	);
 }
 
-/** What the report is: its ID, when it started, and the globs of a subset. The harness opens every setting of the run. */
+/** The identity and totals of the report stay visible as the reader scrolls through cases. */
 function Header({ report }: { report: Report }) {
 	const { id, settings, startedAt, globs, stopped, stale } = report;
 	return (
 		<header class="sticky top-0 z-10 border-b bg-background/85 backdrop-blur">
-			<div class="flex h-14 items-center gap-2 px-4 text-sm">
+			<div class="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2 text-xs">
 				<h1 class="flex">
 					<Pill kind="Report" tone="neutral">
 						<span class="font-mono font-semibold">{shortReportId(id)}</span>
@@ -98,6 +98,7 @@ function Header({ report }: { report: Report }) {
 				>
 					<SettingsTable report={report} />
 				</Popover>
+				<SummaryStrip report={report} />
 			</div>
 			{typeof stopped === 'undefined' ? null : (
 				<Notice
@@ -131,7 +132,7 @@ interface NoticeProps {
 function Notice({ icon, label, title, children }: NoticeProps) {
 	return (
 		<div class="border-t border-caution/30 bg-caution/10 text-caution">
-			<div class="flex items-center gap-2 px-4 py-2 text-sm whitespace-nowrap">
+			<div class="flex items-center gap-2 px-2 py-1 text-xs whitespace-nowrap">
 				<Icon class={icon} label={label} />
 				<span class="truncate" title={title}>
 					{children}
@@ -161,19 +162,19 @@ interface SectionProps {
 function Section({ title, aside, summary, detached, flush, children }: SectionProps) {
 	return (
 		<>
-			<details open class="group/section overflow-hidden rounded-lg border bg-card">
-				<summary class="flex h-12 cursor-pointer list-none items-center gap-3 px-4 text-sm whitespace-nowrap select-none hover:bg-muted/40 group-open/section:border-b">
+			<details open class="group/section overflow-hidden rounded-md border bg-card">
+				<summary class="flex min-h-9 cursor-pointer list-none flex-wrap items-center gap-x-2 gap-y-1 px-2 py-1 text-xs whitespace-nowrap select-none hover:bg-muted/40 group-open/section:border-b">
 					<span class="flex text-muted-foreground">
 						<span class="icon-[lucide--chevron-right] group-open/section:hidden" />
 						<span class="hidden icon-[lucide--chevron-down] group-open/section:inline-block" />
 					</span>
-					<h2 class="text-title font-medium">{title}</h2>
-					<span class="flex min-w-0 items-center gap-3">{aside}</span>
-					<span class="flex min-w-0 items-center gap-3 group-open/section:hidden">
+					<h2 class="text-sm font-medium">{title}</h2>
+					<span class="flex flex-wrap items-center gap-2">{aside}</span>
+					<span class="flex flex-wrap items-center gap-2 group-open/section:hidden">
 						{summary}
 					</span>
 				</summary>
-				<div class={flush === true ? '' : 'p-4'}>{children}</div>
+				<div class={cn({ 'p-2': flush !== true })}>{children}</div>
 			</details>
 			{detached}
 		</>
