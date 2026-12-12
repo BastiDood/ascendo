@@ -10,6 +10,7 @@ import {
 import { formatDollarChange, formatDollars, formatRate } from '@ascendo/format';
 import { changeBadge, DOT, Shift } from '@ascendo/ui/charts.tsx';
 import { PopoverButton, PopoverPanel } from '@ascendo/ui/popover.tsx';
+import { RoleReliability, type Reliability } from '@ascendo/ui/role-reliability.tsx';
 import { RoleLabel } from '@ascendo/ui/role.tsx';
 import { Cell, SCORE_SCALE, scoreFill } from '@ascendo/ui/score.tsx';
 import { ShiftPlot } from '@ascendo/ui/shift-plot.tsx';
@@ -35,15 +36,7 @@ import {
 	RunCell,
 	STALE,
 } from './marks.tsx';
-import {
-	AllPassPreview,
-	curvesOf,
-	kAxisOf,
-	RoleReliability,
-	shortfallOf,
-	type Curves,
-	type Shortfall,
-} from './reliability.tsx';
+import { AllPassPreview, curvesOf, kAxisOf, shortfallOf, type Shortfall } from './reliability.tsx';
 import { rowsOf, type CaseRow } from './runs.ts';
 import { shiftsOf } from './shift.ts';
 
@@ -243,7 +236,7 @@ function ColumnHeader() {
 
 interface RolePanelProps {
 	/** The curves of the conditions of the role; empty without two attempts in every case. */
-	readonly curves: readonly Curves[];
+	readonly curves: readonly Reliability[];
 	/** The axis of k of the role; null without curves. */
 	readonly k: ReturnType<typeof kAxisOf>;
 	/** The errored runs that end the curves before the planned runs; absent when nothing ends them early. */
