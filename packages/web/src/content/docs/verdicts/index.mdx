@@ -1,6 +1,6 @@
 ---
 title: Verdicts
-description: How Ascendo turns the runs of each role into a verdict, what makes a verdict precise, and how many runs it plans.
+description: Read a verdict, see what would change it, and decide whether you need more cases or more runs.
 section: Reading Results
 order: 1
 ---
@@ -8,11 +8,13 @@ order: 1
 import { PrecisionExplorer } from '#features/demos/precision-explorer.tsx';
 import { VerdictExplorer } from '#features/demos/verdict-explorer.tsx';
 
-A [well-designed suite](/docs/suite-design/) gives Ascendo cases that discriminate. This page explains how Ascendo turns their runs into a verdict.
+Start with the verdict for each role. A higher score is encouraging. The interval tells you whether the gain is clear enough to trust.
 
 ## Each Case Is Compared with Itself
 
-Ascendo compares each case with itself. It takes the average run score with your plugin minus the average run score without it. The verdict of a role depends on the mean of these differences across cases. It also depends on a 95% interval around that mean. Targets and canaries get separate verdicts.
+Suppose a case scores 60% on average without your plugin and 80% with it. The gain for that case is 20 percentage points.
+
+Ascendo calculates that difference for every case. It averages the differences within each role. Each case counts equally. The 95% interval around that average shows how much uncertainty remains. Targets and canaries get separate verdicts.
 
 A case lacking a finished run on either side is not counted. It appears under `excluded`.
 
@@ -20,17 +22,17 @@ A case lacking a finished run on either side is not counted. It appears under `e
 
 Each role asks one question. The verdict depends on where the 95% interval lies:
 
-| Role     | Question                                         | Verdict When the Answer Is Yes                        |
-| -------- | ------------------------------------------------ | ----------------------------------------------------- |
-| `target` | Does the plugin help at all?                     | `IMPROVED` when the whole interval lies above 0       |
-| `canary` | Does the plugin cost less than 0.1 of the score? | `SUSTAINED` when the whole interval lies above $-0.1$ |
+| Role     | Question                                          | Verdict When the Answer Is Yes                                       |
+| -------- | ------------------------------------------------- | -------------------------------------------------------------------- |
+| `target` | Does the plugin help at all?                      | `IMPROVED` when the whole interval lies above 0                      |
+| `canary` | Is the score loss less than 10 percentage points? | `SUSTAINED` when the whole interval lies above -10 percentage points |
 
-The verdict is `REGRESSED` when the whole interval lies below the floor of the role. The floor is 0 for targets and $-0.1$ for canaries. In every other case the verdict is `INCONCLUSIVE`.
+The threshold for each role is called its **floor**. If the whole interval falls below the floor, the verdict is `REGRESSED`. If the interval touches or crosses the floor, the verdict is `INCONCLUSIVE`.
 
 - `INCONCLUSIVE` means the suite cannot tell yet. It does not mean your plugin has no effect.
-- A canary can never show that your plugin has no effect. It can only show that the cost stays below 0.1.
+- A canary can never show that your plugin has no effect. It can show that the loss stays below 10 percentage points.
 
-Move the mean difference and the half width of the interval below. Watch how the verdict and `detectable` change. Switch the role to see how the floor moves.
+Leave the mean difference at 8%. Lower the half width from 12% to 6%. The mean stays the same. The interval now clears zero. Switch to Canary to see how the threshold changes.
 
 <VerdictExplorer client:visible role="target" estimate={0.08} half={0.12} />
 
@@ -39,13 +41,13 @@ Move the mean difference and the half width of the interval below. Watch how the
 The interval combines two sources of uncertainty:
 
 - **How much the cases differ from each other.** This part requires at least two cases.
-- **The random variation from run to run.** This part pools all runs of each side. It stays wide when every run passes or every run fails.
+- **The random variation from run to run.** This part pools all runs of each side. It still allows for uncertainty when every run passes or every run fails.
 
-The interval spans both. A verdict therefore never claims more than either one supports. For example, suppose every canary passes every run on both sides. The cases then do not differ at all. The run-to-run part alone decides. With 12 such canaries the verdict is `SUSTAINED`. With 8 it is `INCONCLUSIVE`. [The Math](#the-interval) gives the formulas.
+The interval spans both. A verdict therefore never claims more than either one supports. For example, suppose every canary passes all three runs on each side in the first wave. The cases then do not differ at all. The run-to-run part alone decides. With 12 such canaries the verdict is `SUSTAINED`. With 8 it is `INCONCLUSIVE`. [The Math](#the-interval) gives the formulas.
 
 ## Detectable
 
-`detectable` is the smallest true effect past the floor of the role that the test would catch 80% of the time. It is about 1.43 times the longer half of the interval. A large `detectable` means the role needs more cases.
+`detectable` is the smallest true effect past the floor of the role that the test would catch 80% of the time. It is about 1.43 times the longer half of the interval. If this is larger than the change you care about, check [why the waves stopped](#run-planning) before adding cases or runs.
 
 ## Precision
 
@@ -69,7 +71,7 @@ Each curve falls as the cases grow. Raise the runs per case below and compare ho
 2. Otherwise, Ascendo splits the spread of the differences into the spread between cases and the noise within them. From these, it predicts the interval for more runs per case. The second wave brings each case up to the smallest number of runs that reaches the target. If no number of runs reaches it, each case goes up to `maxRuns`.
 3. There is no third wave. The verdict uses every finished run once.
 
-> [!NOTE] Why There Is No Third Wave
+> [!NOTE] Why is there no third wave?
 > Deciding again after each wave would make false verdicts more likely.
 
 The report says why the waves of each role stopped:
@@ -95,7 +97,7 @@ Ascendo reuses the stored plugin runs of a case only when at least 3 of them fin
 
 ## The Math
 
-This section holds the formulas behind the rules above.
+The derivation covers the estimate, confidence interval, precision, judge votes, and comparisons with a pin.
 
 ### The Estimate
 
@@ -188,5 +190,3 @@ The comparison with the pin works the same way. The only difference is that the 
 - `INCONCLUSIVE` otherwise.
 
 [Reports](/docs/reports/#compare-with-the-pin) explains what to do with each result.
-
-Next, [read a report](/docs/reports/) and decide what to change.

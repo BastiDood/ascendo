@@ -5,7 +5,7 @@ section: Writing Suites
 order: 1
 ---
 
-The [quickstart](/docs/quickstart/) ran a first case. This page explains every part of a case. A case is one test. It has a prompt, a role, a start state, and graders.
+A case is one task for the agent. Its prompt asks for the work. Its role says why the task matters. The start state gives the agent the files and data it needs. Graders check the result.
 
 ## Write a Case Step by Step
 
@@ -115,5 +115,3 @@ Editing a turn, its world, or an earlier turn makes Ascendo record it again. It 
 
 > [!TIP]
 > Cases that continue the same turn share one recording. They count for less than distinct cases. Use a conversation only when the earlier messages matter to the question. See [Suite Design](/docs/suite-design/#count-distinct-scenarios).
-
-Next, write the [Graders](/docs/graders/) that score each run.

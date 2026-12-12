@@ -1,0 +1,72 @@
+---
+import { Code } from 'astro:components';
+import { cn } from 'tailwind-variants';
+
+interface Props {
+	step: 'install' | 'config';
+}
+const { step } = Astro.props;
+const RUNTIMES = [
+	{ label: 'Claude Code', adapter: 'claude', model: 'claude-sonnet-5-5' },
+	{ label: 'Codex', adapter: 'codex', model: 'YOUR_CODEX_MODEL' },
+];
+---
+
+{step === 'install' ? (
+	<fieldset class="not-prose mt-5 flex w-fit rounded-lg border bg-muted/40 p-1 text-sm">
+		<legend class="sr-only">
+			Choose the agent runtime for the install command and configuration
+		</legend>
+		{RUNTIMES.map(({ adapter, label }) => (
+			<label class="cursor-pointer rounded-md px-3 py-1.5 font-medium text-muted-foreground has-checked:bg-background has-checked:text-foreground has-checked:shadow-sm has-checked:ring-1 has-checked:ring-border has-focus-visible:outline-2 has-focus-visible:outline-info">
+				<input
+					class="sr-only"
+					name="runtime"
+					type="radio"
+					value={adapter}
+					checked={adapter === 'claude'}
+				/>
+				{label}
+			</label>
+		))}
+	</fieldset>
+) : null}
+{RUNTIMES.map(({ label, adapter, model }) => {
+	const { caption, lang, code } =
+		step === 'install'
+			? {
+					caption: 'Terminal',
+					lang: 'sh' as const,
+					code: `pnpm add -D @ascendo/cli @ascendo/core @ascendo/adapter-${adapter} \\
+  @ascendo/state-drizzle @ascendo/reporter-html`,
+				}
+			: {
+					caption: 'evals/+config.ts',
+					lang: 'ts' as const,
+					code: `import { ${adapter} } from '@ascendo/adapter-${adapter}';
+import type { Config } from '@ascendo/core';
+import { DRIZZLE } from '@ascendo/state-drizzle';
+
+export default {
+    harness: ${adapter}({ model: '${model}' }),
+    database: DRIZZLE,
+    concurrency: 4,
+} satisfies Config;`,
+				};
+	return (
+		<div
+			class={cn('not-prose my-4 overflow-hidden rounded-lg border text-sm', {
+				'group-has-[[name=runtime][value=codex]:checked]/runtime:hidden':
+					adapter === 'claude',
+				'hidden group-has-[[name=runtime][value=codex]:checked]/runtime:block':
+					adapter === 'codex',
+			})}
+		>
+			<div class="flex justify-between gap-2 bg-muted/40 px-4 py-2 text-xs text-muted-foreground">
+				<code>{caption}</code>
+				<span>{label}</span>
+			</div>
+			<Code class="overflow-x-auto p-4" theme="one-dark-pro" lang={lang} code={code} />
+		</div>
+	);
+})}

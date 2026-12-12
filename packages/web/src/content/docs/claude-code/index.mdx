@@ -5,7 +5,7 @@ section: Plugins
 order: 1
 ---
 
-[Reports](/docs/reports/) showed what changed and why runs ran again. Many of those answers depend on how the agent runtime loads your plugin. This page covers Claude Code. Read it before you write prompts, triggers, or tool graders for a suite that runs on Claude Code.
+Use these settings when you run a suite on Claude Code. Check how Claude Code loads your plugin before you write prompts, triggers, or tool graders.
 
 `claude({ ... })` from `@ascendo/adapter-claude` runs Claude Code through the Claude Agent SDK. Its ID defaults to `claude`.
 
@@ -71,5 +71,3 @@ Ascendo fails the run where Claude Code would tolerate a plugin but read it diff
 - a preload or an `agent` setting that names no single skill, command, or agent of the plugin
 - two skills or commands with one name, such as `skills/a.b/` and `skills/a-b/`, or two agents with one name
 - a directory name that differs from the plugin name when the plugin has neither `.claude-plugin/plugin.json` nor a marketplace entry
-
-Next, see how the same concepts work on [Codex](/docs/codex/).

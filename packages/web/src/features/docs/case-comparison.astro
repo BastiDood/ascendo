@@ -1,0 +1,105 @@
+---
+import { formatRate } from '@ascendo/format';
+import { scoreFill } from '@ascendo/ui/score.tsx';
+import { cn } from 'tailwind-variants';
+
+import RegistrationMarks from '#features/landing/registration-marks.astro';
+import {
+	PARTIAL_ORDER,
+	MISSPELLED_SKU,
+	DISCONTINUED_ITEM,
+} from '#features/landing/sample-suite.ts';
+
+const EXAMPLES = [
+	{
+		sample: PARTIAL_ORDER,
+		label: 'Refund',
+		prompt: 'Refund just the damaged item on order 1042.',
+		result: 'The mean rose from 42.5% to 85%. Seven of ten runs with the plugin passed.',
+	},
+	{
+		sample: MISSPELLED_SKU,
+		label: 'Typo',
+		prompt: 'Find the item even though I mistyped its SKU.',
+		result: 'Both sides averaged 80%. Compare the third and fifth runs to see how a single pair can mislead.',
+	},
+	{
+		sample: DISCONTINUED_ITEM,
+		label: 'Search',
+		prompt: 'Find a replacement for a discontinued item.',
+		result: 'The score fell here. Inspect the failed runs before changing the plugin.',
+	},
+];
+---
+
+<div class="not-prose relative min-w-0">
+	<fieldset class="min-w-0 border bg-card text-sm shadow-lg shadow-series-1/10">
+		<legend class="sr-only">Compare a sample case with and without the plugin</legend>
+		<div class="grid grid-cols-[0.375rem_repeat(3,max-content)_1fr] grid-rows-[auto_auto_auto_auto] before:col-start-1 before:row-start-1">
+			{EXAMPLES.map(({ label, prompt, result, sample }, index) => (
+				<div class="group/example contents">
+					<label class="relative row-start-1 mx-0.5 my-2 cursor-pointer rounded-md border border-transparent px-3 py-1 font-medium text-muted-foreground hover:text-foreground has-checked:border-border has-checked:bg-background has-checked:text-foreground has-checked:shadow-xs has-focus-visible:outline-2 has-focus-visible:outline-info">
+						<input
+							class="sr-only"
+							type="radio"
+							name="example"
+							value={sample.id}
+							checked={index === 0}
+						/>
+						{label}
+					</label>
+					<div class="invisible col-span-full row-span-3 row-start-2 grid grid-rows-subgrid border-t group-has-checked/example:visible">
+						<div class="px-4 pt-4 sm:px-5 sm:pt-5">
+							<code class="text-xs text-muted-foreground">{sample.id}</code>
+							<p class="mt-1 text-base font-medium">{prompt}</p>
+						</div>
+						<div class="grid grid-cols-[auto_1fr_5ch] items-center gap-x-3 gap-y-2 px-4 pt-5 pb-4 tabular-nums sm:px-5 sm:pb-5">
+							<span></span>
+							<span class="text-xs text-muted-foreground">10 runs</span>
+							<span class="text-right text-xs text-muted-foreground">Mean</span>
+							{(['baseline', 'plugin'] as const).map(condition => {
+								const scores = sample[condition].scores;
+								return (
+									<>
+										<span>
+											{condition === 'plugin' ? 'With plugin' : 'Baseline'}
+										</span>
+										<span class="grid h-8 grid-cols-10 items-end gap-0.5 sm:gap-1">
+											{scores.map((score, index) => (
+												<span
+													class="flex h-full items-end rounded-xs bg-muted"
+													title={`Run ${index + 1}: ${formatRate(score)}`}
+												>
+													<span
+														class={cn(
+															'block min-h-1 w-full rounded-xs',
+															scoreFill(score),
+														)}
+														style={{ height: formatRate(score) }}
+													></span>
+													<span class="sr-only">{formatRate(score)}</span>
+												</span>
+											))}
+										</span>
+										<strong class="text-right">
+											{formatRate(
+												scores.reduce<number>(
+													(sum, score) => sum + score,
+													0,
+												) / scores.length,
+											)}
+										</strong>
+									</>
+								);
+							})}
+						</div>
+						<p class="border-t bg-muted/20 px-4 py-3 text-pretty text-muted-foreground sm:px-5">
+							{result}
+						</p>
+					</div>
+				</div>
+			))}
+		</div>
+	</fieldset>
+	<RegistrationMarks />
+</div>

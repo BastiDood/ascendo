@@ -1,0 +1,32 @@
+---
+import { cn } from 'tailwind-variants';
+
+import LinkButton from '#features/landing/link-button.astro';
+
+import type { DocPage } from './get-sections.ts';
+
+interface Props {
+	variant: 'previous' | 'next';
+	page: DocPage;
+}
+
+const { variant, page } = Astro.props;
+const previous = variant === 'previous';
+---
+
+<div class={cn('flex max-sm:flex-auto max-sm:*:w-full', { 'ml-auto': !previous })}>
+	<LinkButton href={page.href} variant="secondary">
+		<span class="flex w-full items-center gap-3">
+			{previous ? (
+				<span aria-hidden="true" class="icon-[lucide--arrow-left] size-4 shrink-0"></span>
+			) : null}
+			<span class={cn('flex flex-1 flex-col', { 'text-right': !previous })}>
+				<span class="text-xs text-muted-foreground">{previous ? 'Previous' : 'Next'}</span>
+				{page.entry.data.title}
+			</span>
+			{previous ? null : (
+				<span aria-hidden="true" class="icon-[lucide--arrow-right] size-4 shrink-0"></span>
+			)}
+		</span>
+	</LinkButton>
+</div>

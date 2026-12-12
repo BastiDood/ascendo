@@ -1,29 +1,70 @@
 ---
-import DocsLayout from '#features/docs/docs-layout.astro';
+import CaseComparison from '#features/docs/case-comparison.astro';
 import { getSections } from '#features/docs/get-sections.ts';
+import LinkButton from '#features/landing/link-button.astro';
+import BaseLayout from '#layout/index.astro';
 
 const sections = await getSections();
 ---
 
-<DocsLayout
-	title="Docs"
-	description="Write a suite, run it, and read what its verdicts say about your plugin."
+<BaseLayout
+	title="Docs | Ascendo"
+	description="Learn how to test a plugin, write your first suite, and read the results."
 >
-	<h1>Docs</h1>
-	<p class="lead">Write a suite, run it, and read what its verdicts say about your plugin.</p>
-	{sections.map(({ section, pages }) => (
-		<section>
-			<h2>{section}</h2>
-			<dl>
-				{pages.map(({ id, data }) => (
-					<>
-						<dt>
-							<a href={`/docs/${id}/`}>{data.title}</a>
-						</dt>
-						<dd>{data.description}</dd>
-					</>
-				))}
-			</dl>
-		</section>
-	))}
-</DocsLayout>
+	<section class="relative overflow-hidden border-b">
+		<div
+			aria-hidden="true"
+			class="pointer-events-none absolute inset-0 bg-blueprint opacity-50 mask-[linear-gradient(to_left,black,transparent)]"
+		></div>
+		<div
+			aria-hidden="true"
+			class="pointer-events-none absolute inset-y-0 right-0 w-2/3 bg-[radial-gradient(ellipse,var(--series-1),transparent_68%)] opacity-15"
+		></div>
+		<div class="page-frame relative grid items-center gap-9 py-12 lg:grid-cols-2 lg:gap-20 lg:py-16">
+			<div>
+				<h1 class="text-4xl font-semibold tracking-tight sm:text-5xl">Test Your Plugin</h1>
+				<p class="mt-4 text-lg leading-relaxed text-muted-foreground">
+					Does your plugin help? Ascendo runs the same task with and without it in Claude
+					Code or Codex. Try the sample cases to see how the scores change.
+				</p>
+				<div class="mt-6 flex flex-wrap gap-3">
+					<LinkButton href="/docs/quickstart/" variant="primary">
+						Run Your First Evaluation
+					</LinkButton>
+					<LinkButton href="/docs/introduction/" variant="secondary">
+						How It Works
+					</LinkButton>
+				</div>
+			</div>
+			<CaseComparison />
+		</div>
+	</section>
+	<nav aria-label="Documentation" class="page-frame divide-y pb-12">
+		{sections.map(({ section, pages }) => (
+			<section class="grid items-start gap-4 py-8 md:grid-cols-[1fr_3fr] md:gap-8">
+				<h2 class="text-xl font-semibold tracking-tight">{section}</h2>
+				<ul class="grid gap-x-6 gap-y-2 sm:grid-cols-2">
+					{pages.map(({ href, entry: { data } }) => (
+						<li>
+							<a
+								href={href}
+								class="group -mx-3 block h-full rounded-lg px-3 py-2 text-foreground hover:bg-muted/50 hover:no-underline"
+							>
+								<span class="flex items-center gap-2 font-medium group-hover:text-info">
+									{data.title}
+									<span
+										aria-hidden="true"
+										class="icon-[lucide--chevron-right] size-4 text-muted-foreground group-hover:text-info"
+									></span>
+								</span>
+								<p class="mt-1 text-sm leading-relaxed text-muted-foreground">
+									{data.description}
+								</p>
+							</a>
+						</li>
+					))}
+				</ul>
+			</section>
+		))}
+	</nav>
+</BaseLayout>

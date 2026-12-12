@@ -8,34 +8,28 @@ order: 2
 import FileTree from '#features/file-tree/file-tree.astro';
 import Entry from '#features/file-tree/entry.astro';
 
-The [introduction](/docs/introduction/) explained what Ascendo measures. This page sets it up in your project and takes you from the first wave to the first pin. Run every command from the directory that holds your plugins.
+import RuntimeExample from '#features/docs/runtime-example.astro';
+
+Run these commands from the directory that holds your plugins. Start with one task you already know how to check.
 
 > [!NOTE] Requirements
 > Ascendo requires Node.js 26.12 or later. Use the Node version listed in the `engines` field of `@ascendo/cli`. The [releases page](https://github.com/BastiDood/ascendo/releases) lists the changes of each version.
 
 ## Install the Packages
 
-- Install the CLI from `@ascendo/cli`.
-- Install `@ascendo/core` for the framework configuration.
-- Install one adapter per agent runtime:
-  - `@ascendo/adapter-claude` for Claude Code
-  - `@ascendo/adapter-codex` for Codex.
-- <span class="badge tone-neutral">Optional</span> Install `@ascendo/reporter-html` for HTML
-  reports.
-- <span class="badge tone-neutral">Optional</span> Install `@ascendo/state-drizzle` for
-  SQLite-backed persistent state for MCP server mocks.
-- <span class="badge tone-neutral">Optional</span> Install the [Agent Skills](#agent-skills). These
-  are automatically offered by `pnpm`; other package managers don't support it _yet._
+Choose your agent runtime. The install command and [configuration](#write-the-configuration) follow your selection.
 
-```sh
-# Example: Claude Code + Drizzle/SQLite + HTML reports
-pnpm add --save-dev \
-	@ascendo/cli \
-	@ascendo/core \
-	@ascendo/adapter-claude \
-	@ascendo/state-drizzle \
-	@ascendo/reporter-html
-```
+<div class="group/runtime">
+
+<RuntimeExample step="install" />
+
+The CLI runs your suite. `@ascendo/core` supplies its types. Install one adapter per runtime. This example also includes two optional packages:
+
+- `@ascendo/state-drizzle` stores the state of fake MCP servers in SQLite.
+- `@ascendo/reporter-html` adds a browsable report with charts.
+
+<details id="agent-skills" class="rounded-lg border px-4">
+<summary class="cursor-pointer py-3 font-medium text-info">Install Agent Skills <span class="badge tone-neutral ml-1 align-middle">Optional</span></summary>
 
 > [!TIP] Agent Skills
 > Ascendo bundles Agent Skills that teach your agent to write cases, design a suite, read reports, and fix failed commands. `pnpm add` installs them together with `@ascendo/cli`. Approve them when `pnpm` asks. Other package managers do not install the skills yet. You can also install them as a plugin from the [GitHub repository](https://github.com/BastiDood/ascendo):
@@ -49,6 +43,8 @@ pnpm add --save-dev \
 > codex plugin marketplace add BastiDood/ascendo
 > codex plugin add ascendo@ascendo
 > ```
+
+</details>
 
 ## Configure the Project
 
@@ -65,19 +61,11 @@ Add the subpath import and the type generation to `package.json`:
 
 ## Write the Configuration
 
-Write `evals/+config.ts`:
+Create `evals/+config.ts`. Choose a model your account can use. For Codex, replace `YOUR_CODEX_MODEL` with a model ID from the Codex catalog.
 
-```ts
-import { claude } from '@ascendo/adapter-claude';
-import type { Config } from '@ascendo/core';
-import { DRIZZLE } from '@ascendo/state-drizzle';
+<RuntimeExample step="config" />
 
-export default {
-	harness: claude({ model: 'claude-sonnet-5-5' }),
-	database: DRIZZLE,
-	concurrency: 4, // default: 1
-} satisfies Config;
-```
+</div>
 
 `concurrency` defaults to 1. [Configuration](/docs/configuration/) lists every key.
 
@@ -96,20 +84,24 @@ List in `.ascignore` the files to keep out of your plugins. It uses the syntax o
 
 ## Write the First Cases
 
-Each case is a directory below `evals/+cases/`. Its path there is its ID. Write the first user message in `+prompt.md`:
+Each case is a directory below `evals/+cases/`. Its path there is its ID. Save this message in `evals/+cases/tests/triage/+prompt.md`:
 
 ```md
 ---
 role: target
 ---
 
-Triage the failing tests in this repository.
+Explain this failing test and suggest a fix.
+
+The test expects the total for three items at $4 each to be $12.
+It got $7. The function returns `quantity + unitPrice`.
 ```
 
-Write a grader in `+graders/`. A `.md` grader is a judge: a model grades the run against its rubric.
+Create `+graders/` beside the prompt. Save this rubric as `names-cause.md` inside it. A `.md` grader is a judge: a model grades the run against its rubric.
 
 ```md
-PASS when the reply names the cause of every failing test. FAIL otherwise.
+PASS if the reply identifies addition as the cause and suggests
+multiplying quantity by unit price. FAIL otherwise.
 ```
 
 The suite now looks like this:
@@ -135,7 +127,10 @@ The suite now looks like this:
 
 Its path below `+cases/` makes `tests/triage` the ID of the case.
 
-Write both targets and canaries. [Cases](/docs/cases/) walks through every file of a case. [Suite Design](/docs/suite-design/) says how many cases each role needs.
+> [!TIP] Start Small
+> Use this first case to check your setup. One case can tell you how the agent handled that task. It cannot tell you how much the effect varies across tasks. Adapt the prompt and rubric to your plugin before measuring it. Write both targets and canaries.
+
+[Cases](/docs/cases/) walks through every file of a case. [Suite Design](/docs/suite-design/) says how many cases each role needs.
 
 ## Run the First Wave
 
@@ -143,7 +138,7 @@ Write both targets and canaries. [Cases](/docs/cases/) walks through every file 
 pnpm asc run lite
 ```
 
-`asc run lite` runs every case 3 times with your plugin and 3 times without it. It grades every run. It then gives a verdict for each role: whether your plugin improved, sustained, or regressed the score. Read the report with the help of [Reports](/docs/reports/). Fix the cases until their runs pass and fail for the intended reasons.
+`asc run lite` runs every case 3 times with your plugin and 3 times without it. It grades every run. Read the verdict for each role. If you see `INCONCLUSIVE`, the evidence is still too uncertain to decide. Read the report with the help of [Reports](/docs/reports/). Fix the cases until their runs pass and fail for the intended reasons.
 
 Ascendo stores every run in `.ascendo/store/`. Your agent can investigate the transcripts there. A later `asc run` reuses the runs that your changes did not affect.
 
@@ -153,7 +148,7 @@ Ascendo stores every run in `.ascendo/store/`. Your agent can investigate the tr
 pnpm asc run full
 ```
 
-`asc run full` continues from the stored runs. It adds a second wave that sizes each verdict to its target. `maxRuns` in `+config.ts` caps it at 10 runs per case and side by default. Its report is the first one eligible as a pin.
+`asc run full` continues from the stored runs. If the first wave leaves a role short of its precision target, Ascendo can add a second wave. `maxRuns` in `+config.ts` caps it at 10 runs per case and side by default. Its report is the first one eligible as a pin.
 
 ## Pin the Report
 
@@ -162,5 +157,3 @@ pnpm asc pin
 ```
 
 `asc pin` saves the score tallies of that report in `.ascendo/pins/` as the pin. Commit the directory. Every later `asc run` compares its results with the pin. It exits with code 2 when the plugin runs of a role regress against the pin.
-
-Next, learn what goes into [a case](/docs/cases/).

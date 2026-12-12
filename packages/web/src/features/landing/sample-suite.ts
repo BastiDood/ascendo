@@ -1,14 +1,30 @@
+export const PARTIAL_ORDER = {
+	id: 'refunds/partial-order',
+	role: 'target',
+	baseline: { scores: [0, 0, 0.25, 0, 0.5, 1, 1, 0.25, 0.75, 0.5], cost: 0.34 },
+	plugin: { scores: [1, 1, 1, 0.5, 1, 0.25, 0.75, 1, 1, 1], cost: 0.28 },
+} as const;
+
+export const MISSPELLED_SKU = {
+	id: 'search/misspelled-sku',
+	role: 'target',
+	baseline: { scores: [1, 0.75, 0.25, 1, 1, 1, 1, 1, 0, 1], cost: 0.19 },
+	plugin: { scores: [1, 1, 1, 0.75, 0.25, 1, 1, 1, 0, 1], cost: 0.24 },
+} as const;
+
+export const DISCONTINUED_ITEM = {
+	id: 'search/discontinued-item',
+	role: 'target',
+	baseline: { scores: [1, 0.25, 0, 0.75, 1, 0.25, 1, 1, 1, 0.75], cost: 0.24 },
+	plugin: { scores: [0.5, 0.5, 0.75, 0.25, 0.75, 0, 1, 0, 0.75, 1], cost: 0.25 },
+} as const;
+
 /**
  * A sample suite for a customer-support plugin: 8 targets and 12 canaries with 10 runs per case. Each case
  * holds the score of each run and the mean cost of an attempt in each condition.
  */
 export const CASES = [
-	{
-		id: 'refunds/partial-order',
-		role: 'target',
-		baseline: { scores: [0, 0, 0.25, 0, 0.5, 1, 1, 0.25, 0.75, 0.5], cost: 0.34 },
-		plugin: { scores: [1, 1, 1, 0.5, 1, 0.25, 0.75, 1, 1, 1], cost: 0.28 },
-	},
+	PARTIAL_ORDER,
 	{
 		id: 'refunds/damaged-item',
 		role: 'target',
@@ -33,18 +49,8 @@ export const CASES = [
 		baseline: { scores: [0.5, 1, 0.25, 0, 0, 1, 1, 1, 1, 1], cost: 0.22 },
 		plugin: { scores: [1, 1, 1, 1, 1, 1, 1, 0, 1, 1], cost: 0.24 },
 	},
-	{
-		id: 'search/misspelled-sku',
-		role: 'target',
-		baseline: { scores: [1, 0.75, 0.25, 1, 1, 1, 1, 1, 0, 1], cost: 0.19 },
-		plugin: { scores: [1, 1, 1, 0.75, 0.25, 1, 1, 1, 0, 1], cost: 0.24 },
-	},
-	{
-		id: 'search/discontinued-item',
-		role: 'target',
-		baseline: { scores: [1, 0.25, 0, 0.75, 1, 0.25, 1, 1, 1, 0.75], cost: 0.24 },
-		plugin: { scores: [0.5, 0.5, 0.75, 0.25, 0.75, 0, 1, 0, 0.75, 1], cost: 0.25 },
-	},
+	MISSPELLED_SKU,
+	DISCONTINUED_ITEM,
 	{
 		id: 'billing/duplicate-charge',
 		role: 'target',

@@ -5,11 +5,14 @@ section: Writing Suites
 order: 2
 ---
 
-A [case](/docs/cases/) sets up a task. Graders decide how well each run did it. A grader checks one finished run and rates it from 0 to 1. The run score is the weighted mean of those ratings.
+A [case](/docs/cases/) sets up a task. Graders decide how well each run did it. A grader checks one finished run and rates it from 0 to 1. Ascendo takes the weighted mean of those ratings. If a required grader falls below 1, the run scores 0.
 
 A run passes only at a run score of 1. That requires a perfect result from every grader with a positive weight.
 
 Each `.ts` or `.md` file directly in the `+graders/` directory of a case is one grader. Its file name is the grader ID. Other files there are shared fixtures or helpers.
+
+> [!TIP] Choose What to Check
+> Use a code grader for facts you can verify, such as the amount refunded. Use a [judge](#judges) for qualities like tone. Try opening the scores in a [sample report](/docs/reports/#read-single-runs).
 
 ## Code Graders
 
@@ -91,5 +94,3 @@ When you edit a rubric or the settings of a judge, only that judge votes again. 
 
 > [!NOTE] How reliable is a majority vote?
 > Extra votes reduce random mistakes. They do not remove the bias that one model brings to every ballot. [Verdicts](/docs/verdicts/#judge-votes) has the numbers.
-
-Next, set up the [Fake Servers](/docs/fake-servers/) that your cases call.

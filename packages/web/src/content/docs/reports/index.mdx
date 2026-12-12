@@ -7,7 +7,7 @@ order: 2
 
 import { GradingSpecimen } from '#features/demos/grading-specimen.tsx';
 
-[Verdicts](/docs/verdicts/) explained how Ascendo decides. This page walks through a report in the order that leads to a decision. Start with the verdict. Next, look at why it is as precise as it is. Turn to single runs last. One failed run is just one sample.
+Start with the verdict for each role. Then look for cases that explain the result. A single failed run is a clue to investigate.
 
 ## Triage a Report
 
@@ -23,7 +23,7 @@ If the run stopped early (`interrupt`, `rate_limit`, or `error`), only completed
 
 ### Read the Verdict of Each Role
 
-`INCONCLUSIVE` means "cannot tell yet". It does not mean your plugin has no effect. `SUSTAINED` rules out only drops larger than its `detectable`. A `lite` report is much less precise than a `full` one.
+`INCONCLUSIVE` means "cannot tell yet". It does not mean your plugin has no effect. For canaries, `SUSTAINED` means the whole interval stays above a loss of 10 percentage points. [Detectable](/docs/verdicts/#detectable) tells you how small an effect the suite can reliably pick up. A full evaluation can narrow the interval.
 
 ### Read Why the Waves Stopped
 
@@ -42,7 +42,7 @@ The [reason](/docs/verdicts/#run-planning) tells you what to do next:
 
 Start with the cases whose scores surprised you most. Look at what the agent did and which grader failed. Then decide whether the plugin, the prompt, or the grader is wrong. [Suite Design](/docs/suite-design/) covers cases and graders that do not discriminate.
 
-In the HTML report, a case opens into its attempts. Each grader gets a column. A score below 100% opens the rationale of a `.ts` grader or the votes of a judge. The triggers column shows whether the skill of your plugin fired. Click the underlined scores of this sample case:
+In the HTML report, a case opens into its attempts. Each square matches an attempt in the runs column. With one grader, use the score itself. With several, each grader has a column. Open an underlined score to read the rationale or votes. Open the trigger count to see which triggers fired or stayed silent. Try both in this sample:
 
 <GradingSpecimen />
 
@@ -55,7 +55,7 @@ If an `asc run` cost more than you expected, read [Reruns](#reruns). Read it als
 
 ### Compare with the Pin
 
-Read [Pins](#pins) when `asc run` exits with 1 or 2. Read it also before you pin a new report.
+An exit code of 2 means a regression against the pin. For exit code 1, check the [failure message](/docs/troubleshooting/) first. Review [Pins](#pins) before you change the reference.
 
 ## Pins
 
@@ -69,13 +69,13 @@ Every `asc run` compares the plugin runs with their pinned counterparts. That co
 
 The comparison uses the same test as the [verdict](/docs/verdicts/#pinned-comparisons). The pinned runs take the place of the baseline runs. Both roles use the floor of a canary:
 
-- `REGRESSED` when the whole interval lies below $-0.1$.
+- `REGRESSED` when the whole interval lies below -10 percentage points.
 - `IMPROVED` when the whole interval lies above 0.
-- `SUSTAINED` when the whole interval lies above $-0.1$.
+- `SUSTAINED` when the interval stays above -10 percentage points but includes zero or lies below it.
 - `INCONCLUSIVE` otherwise.
 
 > [!NOTE] False Alarms
-> Even when your plugin did not get worse, a role shows a false `REGRESSED` in about 2.5% of `asc run` calls. A `SUSTAINED` after `lite` rules out only drops larger than its `detectable`.
+> At the regression threshold, the nominal one-sided false alarm rate is 2.5% for a 95% interval. A short evaluation can still miss smaller changes.
 
 | Exit Code | Meaning                                                                                      | What to Do                                                      |
 | --------- | -------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
@@ -119,5 +119,3 @@ Ascendo stores every run. A later `asc run` reuses the stored runs of a case as 
 `asc clean` deletes the reports, their HTML pages, the raw logs, and the stored runs that the current suite no longer uses. It keeps the pins. Run `asc run full` before your next `asc pin`.
 
 By default, `asc clean` keeps every stored run of the current cases. A revert of a plugin edit thus reuses the runs from before the edit. `asc clean --aggressive` keeps only the runs that the next `asc run` would reuse. It frees more disk. A later revert runs those cases again.
-
-Next, learn how your plugin behaves on [Claude Code](/docs/claude-code/).

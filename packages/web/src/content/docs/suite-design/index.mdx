@@ -1,11 +1,11 @@
 ---
 title: Suite Design
-description: How to choose roles, write prompts and graders that discriminate, and plan enough cases for a precise verdict.
+description: Choose tasks that reveal where your plugin helps and where it might get in the way.
 section: Writing Suites
 order: 5
 ---
 
-You now know every file of a suite. This page explains how to fill those files so that the [verdict](/docs/verdicts/) can tell whether your plugin helps.
+Start with two lists. What should your plugin improve? What should still work just as well after you install it?
 
 ## Two Roles, Two Questions
 
@@ -56,7 +56,7 @@ Variants of one scenario tend to pass or fail together. Cases that continue the 
 
 ### Plan Enough Canaries
 
-A canary can only show that your plugin costs less than 0.1 of the score. Suppose every canary passes every run on both sides. Then 12 canaries reach `SUSTAINED` and 8 stay `INCONCLUSIVE`. Every role needs at least two cases.
+A canary verdict can rule out a drop of 10 percentage points or more. Suppose every canary passes all three runs on each side in the first wave. Then 12 canaries reach `SUSTAINED` and 8 stay `INCONCLUSIVE`. Give each role at least two distinct cases so Ascendo can measure how much the effect varies across tasks.
 
 ### Keep Runs from Erroring
 
@@ -80,5 +80,3 @@ Both cost the same. Extra cases are never worse. They are better whenever the ef
 The formula assumes that the cases are independent. Cases whose scores rise and fall together count for less than their number suggests.
 
 [Verdicts](/docs/verdicts/#the-math) has the full statistics: the interval, `detectable`, and the canary example of 12 versus 8 cases.
-
-Next, learn how Ascendo turns your runs into a [verdict](/docs/verdicts/).

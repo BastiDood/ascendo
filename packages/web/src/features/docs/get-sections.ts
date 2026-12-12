@@ -6,8 +6,15 @@ import { SECTIONS } from '#content.config.ts';
 export async function getSections() {
 	const pages = await getCollection('docs');
 	pages.sort(({ data: a }, { data: b }) => a.order - b.order);
+	const groups = Object.groupBy(pages, ({ data }) => data.section);
 	return SECTIONS.map(section => ({
 		section,
-		pages: pages.filter(({ data }) => data.section === section),
+		pages: (groups[section] ?? []).map(entry => ({
+			entry,
+			href: `/docs/${entry.id}/`,
+		})),
 	}));
 }
+
+export type Sections = Awaited<ReturnType<typeof getSections>>;
+export type DocPage = Sections[number]['pages'][number];

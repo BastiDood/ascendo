@@ -1,0 +1,93 @@
+---
+import type { MarkdownHeading } from 'astro';
+import { cn } from 'tailwind-variants';
+
+import type { DocPage, Sections } from '#features/docs/get-sections.ts';
+import PageButton from '#features/docs/page-button.astro';
+import Sidebar from '#features/docs/sidebar.astro';
+import BaseLayout from '#layout/index.astro';
+
+interface Props {
+	title: string;
+	description: string;
+	headings: readonly MarkdownHeading[];
+	sections: Sections;
+	previous: DocPage | undefined;
+	next: DocPage | undefined;
+}
+
+const { title, description, headings, sections, previous, next } = Astro.props;
+const outline = headings.filter(({ depth }) => depth === 2);
+
+const SIDEBAR =
+	'sticky top-(--header-height) hidden max-h-[calc(100dvh-var(--header-height))] self-start overflow-y-auto pt-9 pb-4';
+---
+
+<BaseLayout title={`${title} | Ascendo`} openGraphTitle={title} description={description}>
+	<div class="page-frame grid grid-cols-1 gap-6 max-lg:pt-5 lg:grid-cols-[12rem_minmax(0,1fr)] lg:gap-10 xl:grid-cols-[12rem_minmax(0,1fr)_12rem]">
+		<details class="rounded-md border lg:hidden">
+			<summary class="flex cursor-pointer items-center justify-between px-3 py-2 text-sm font-medium">
+				Browse Docs
+				<span aria-hidden="true" class="icon-[lucide--chevrons-up-down] size-4"></span>
+			</summary>
+			<div class="border-t p-3">
+				<Sidebar sections={sections} />
+			</div>
+		</details>
+		<aside class={cn(SIDEBAR, 'pr-2 lg:block')}>
+			<Sidebar sections={sections} />
+		</aside>
+		<div class="measure min-w-0 lg:pt-9">
+			<header class="relative mb-7 overflow-hidden border-b pb-6">
+				<div
+					aria-hidden="true"
+					class="pointer-events-none absolute inset-0 bg-blueprint opacity-50 mask-[linear-gradient(to_left,black,transparent_70%)]"
+				></div>
+				<div class="relative">
+					<h1 class="text-4xl font-semibold tracking-tight sm:text-5xl">{title}</h1>
+					<p class="mt-3 text-lg leading-relaxed text-pretty text-muted-foreground">
+						{description}
+					</p>
+				</div>
+			</header>
+			{outline.length > 1 ? (
+				<details class="mb-6 rounded-md border bg-muted/20 p-3 text-sm xl:hidden">
+					<summary class="cursor-pointer font-medium">On This Page</summary>
+					<ul class="mt-2 space-y-2">
+						{outline.map(({ slug, text }) => (
+							<li>
+								<a href={`#${slug}`}>{text}</a>
+							</li>
+						))}
+					</ul>
+				</details>
+			) : null}
+			<article class="prose max-w-none wrap-anywhere prose-headings:font-semibold prose-headings:tracking-tight prose-a:font-normal prose-a:text-info prose-a:no-underline prose-a:hover:underline prose-pre:rounded-lg prose-pre:border prose-pre:whitespace-pre">
+				<slot />
+			</article>
+			<nav aria-label="Adjacent pages" class="mt-10 flex flex-wrap gap-3 border-t pt-5 pb-8">
+				{typeof previous !== 'undefined' ? (
+					<PageButton variant="previous" page={previous} />
+				) : null}
+				{typeof next !== 'undefined' ? <PageButton variant="next" page={next} /> : null}
+			</nav>
+		</div>
+		<aside class={cn(SIDEBAR, 'xl:block')}>
+			<nav aria-label="On this page" class="text-sm">
+				<h2 class="mb-3 font-semibold">On This Page</h2>
+				<ul class="space-y-2.5 border-l pl-4">
+					{outline.map(({ slug, text }) => (
+						<li>
+							<a
+								class="block text-pretty text-muted-foreground hover:text-info"
+								href={`#${slug}`}
+							>
+								{text}
+							</a>
+						</li>
+					))}
+				</ul>
+			</nav>
+		</aside>
+	</div>
+</BaseLayout>

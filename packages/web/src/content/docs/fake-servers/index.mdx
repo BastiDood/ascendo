@@ -5,7 +5,7 @@ section: Writing Suites
 order: 3
 ---
 
-[Graders](/docs/graders/) read the final database of each fake server. This page explains where that database comes from.
+A refund test should leave a row you can check without sending money. Give the agent a fake server that records the refund. A [grader](/docs/graders/) can then read the final database.
 
 Ascendo runs offline. Every MCP server used by your plugin gets a fake server. It answers from its own SQLite database. Both sides of the comparison see the same fake servers. The verdict therefore shows what the plugin adds on top of servers your users already have.
 
@@ -55,5 +55,3 @@ A tool file default-exports a `Tool` from `@ascendo/core`. It has metadata, `inp
 
 - A fake server offers only tools. It has no MCP resources, prompts, or tasks.
 - A handler cannot call a model.
-
-Next, tie the suite together in [`+config.ts`](/docs/configuration/).

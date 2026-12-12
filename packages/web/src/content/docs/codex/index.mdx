@@ -5,7 +5,7 @@ section: Plugins
 order: 2
 ---
 
-[Claude Code](/docs/claude-code/) is one agent runtime. This page covers the other one. Read it before you write prompts, triggers, or tool graders for a suite that runs on Codex.
+Check how Codex names tools and recognizes triggers before you write prompts or tool graders. A suite that also runs on [Claude Code](/docs/claude-code/) may need different names for each runtime.
 
 `codex({ ... })` from `@ascendo/adapter-codex` runs Codex through the Codex SDK. Its ID defaults to `codex`.
 
@@ -73,5 +73,3 @@ Where Codex would silently skip a skill or a `skills` path, Ascendo fails the ru
 
 - a `skills` path that points at the plugin root itself (e.g., `./.`)
 - a `name` or `description` that YAML reads as something other than text (e.g., `7`)
-
-Next, structure your plugin so that [edits rerun few cases](/docs/plugin-layouts/).
