@@ -11,7 +11,7 @@ interface Vote {
 export function Votes({ votes }: { votes: readonly Vote[] }) {
 	return (
 		<table class="w-lg max-w-full text-sm">
-			<thead class="text-left text-xs text-muted-foreground">
+			<thead class="text-left text-xs whitespace-nowrap text-muted-foreground">
 				<tr class="h-8 border-b">
 					<th class="pr-4 text-right font-medium">Vote</th>
 					<th class="pr-4 font-medium">Verdict</th>
@@ -32,7 +32,7 @@ export function Votes({ votes }: { votes: readonly Vote[] }) {
 								{verdict}
 							</span>
 						</td>
-						<td class="w-full py-2 whitespace-pre-line">{rationale}</td>
+						<td class="w-full py-2 whitespace-pre-line wrap-anywhere">{rationale}</td>
 					</tr>
 				))}
 			</tbody>
