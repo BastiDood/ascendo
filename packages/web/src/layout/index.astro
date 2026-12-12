@@ -1,6 +1,8 @@
 ---
 import { ClientRouter } from 'astro:transitions';
 
+import LOGOMARK_DARK from './assets/logomark-dark.svg';
+import LOGOTYPE_DARK from './assets/logotype-dark.svg';
 import OPEN_GRAPH from './assets/open-graph.png';
 import ExternalLink from './external-link.astro';
 import Footer from './footer.astro';
@@ -68,9 +70,16 @@ const inDocs = Astro.url.pathname.startsWith('/docs/');
 			<nav class="page-frame flex h-full items-center gap-6">
 				<a
 					href="/"
-					class="mr-auto text-title font-semibold text-foreground hover:no-underline"
+					class="mr-auto text-title font-semibold text-foreground hover:no-underline shrink-0"
 				>
-					Ascendo
+					<picture>
+						<source media="(min-width: 24rem)" srcset={LOGOTYPE_DARK.src} />
+						<img
+							src={LOGOMARK_DARK.src}
+							alt="Ascendo logo"
+							class="h-8 min-[24rem]:h-4"
+						/>
+					</picture>
 				</a>
 				<a
 					href="/docs/"

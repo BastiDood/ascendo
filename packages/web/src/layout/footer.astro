@@ -1,4 +1,5 @@
 ---
+import LOGOTYPE_DARK from './assets/logotype-dark.svg';
 import PROFILE from './assets/profile.svg';
 import ExternalLink from './external-link.astro';
 
@@ -12,7 +13,7 @@ const REPOSITORY = 'https://github.com/BastiDood/ascendo';
 				href="/"
 				class="mb-8 block text-2xl font-semibold text-foreground hover:no-underline md:mb-0"
 			>
-				Ascendo
+				<img src={LOGOTYPE_DARK.src} alt="Ascendo logo" class="h-10" />
 			</a>
 			<div class="grid grid-cols-2 gap-8 sm:grid-cols-3 sm:gap-12 [&_a]:text-muted-foreground [&_a]:hover:text-foreground">
 				<section>
