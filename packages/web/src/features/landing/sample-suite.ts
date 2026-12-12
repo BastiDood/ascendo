@@ -130,33 +130,53 @@ export const VERDICTS = [
 	{
 		role: 'target',
 		cases: 8,
-		from: 0.591,
-		to: 0.788,
+		from: 0.590625,
+		to: 0.7875,
 		floor: 0,
-		estimate: 0.197,
-		interval: { lower: 0.035, upper: 0.359 },
+		estimate: 0.196875,
+		interval: { lower: 0.034812, upper: 0.358938 },
 		verdict: 'IMPROVED',
 	},
 	{
 		role: 'canary',
 		cases: 12,
-		from: 0.958,
-		to: 0.952,
+		from: 0.958333,
+		to: 0.952083,
 		floor: -0.1,
-		estimate: -0.006,
-		interval: { lower: -0.065, upper: 0.052 },
+		estimate: -0.00625,
+		interval: { lower: -0.065394, upper: 0.052099 },
 		verdict: 'SUSTAINED',
 	},
 ] as const;
 
-/** Pass^k of each role for k from 1 to 10, which the scoring of Ascendo computes from `CASES`. */
-export const ALL_PASS = {
-	target: {
-		baseline: [0.35, 0.15, 0.07, 0.033, 0.014, 0.005, 0.001, 0, 0, 0],
-		plugin: [0.613, 0.397, 0.265, 0.177, 0.117, 0.076, 0.048, 0.028, 0.013, 0],
-	},
-	canary: {
-		baseline: [0.925, 0.856, 0.792, 0.733, 0.681, 0.633, 0.592, 0.556, 0.525, 0.5],
-		plugin: [0.917, 0.846, 0.788, 0.739, 0.699, 0.667, 0.64, 0.619, 0.6, 0.583],
-	},
+/** Pass@k and pass^k for k from 1 to 10 from the scores of the sample cases. */
+export const RELIABILITY = {
+	target: [
+		{
+			condition: 'baseline',
+			label: 'Baseline',
+			any: [0.35, 0.55, 0.67, 0.746, 0.798, 0.833, 0.856, 0.869, 0.875, 0.875],
+			every: [0.35, 0.15, 0.07, 0.033, 0.014, 0.005, 0.001, 0, 0, 0],
+		},
+		{
+			condition: 'plugin',
+			label: 'Plugin',
+			any: [0.6125, 0.828, 0.91, 0.948, 0.969, 0.983, 0.992, 0.997, 1, 1],
+			every: [0.6125, 0.397, 0.265, 0.177, 0.117, 0.076, 0.048, 0.028, 0.013, 0],
+		},
+	],
+	canary: [
+		{
+			condition: 'baseline',
+			label: 'Baseline',
+			any: [0.925, 0.994, 1, 1, 1, 1, 1, 1, 1, 1],
+			every: [0.925, 0.856, 0.792, 0.733, 0.681, 0.633, 0.592, 0.556, 0.525, 0.5],
+		},
+		{
+			condition: 'plugin',
+			label: 'Plugin',
+			any: [0.917, 0.987, 0.999, 1, 1, 1, 1, 1, 1, 1],
+			every: [0.917, 0.846, 0.788, 0.739, 0.699, 0.667, 0.64, 0.619, 0.6, 0.583],
+		},
+	],
 } as const;

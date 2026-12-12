@@ -1,74 +1,202 @@
 import { formatDollarChange, formatDollars, formatRate } from '@ascendo/format';
 import { axisOf } from '@ascendo/ui/axis.ts';
-import { changeBadge, DOT, Shift } from '@ascendo/ui/charts.tsx';
-import { CurvePlot } from '@ascendo/ui/curve-plot.tsx';
+import { Change, changeText, DOT, Shift } from '@ascendo/ui/charts.tsx';
 import { IntervalAxis, IntervalPlot } from '@ascendo/ui/interval.tsx';
 import { Pill } from '@ascendo/ui/pill.tsx';
 import { Popover } from '@ascendo/ui/popover.tsx';
+import { RoleReliability } from '@ascendo/ui/role-reliability.tsx';
 import { RoleLabel } from '@ascendo/ui/role.tsx';
-import { Cell, scoreFill } from '@ascendo/ui/score.tsx';
+import { Cell, SCORE_SCALE, scoreFill } from '@ascendo/ui/score.tsx';
 import { ShiftPlot } from '@ascendo/ui/shift-plot.tsx';
 import { VERDICT_TONE } from '@ascendo/ui/verdict.ts';
+import { cn } from 'tailwind-variants';
 
-import { ALL_PASS, CASES, VERDICTS } from './sample-suite.ts';
+import { CASES, RELIABILITY, VERDICTS } from './sample-suite.ts';
 
-type Role = keyof typeof ALL_PASS;
-
-/** The plot spans this window of changes. */
 const DOMAIN = { extent: 0.5 };
+const K = axisOf({ min: 1, max: 10, count: 9, format: String });
 
-/** A Verdict for each Role on one shared axis, as the report draws them. */
-export function VerdictRows() {
+type Verdict = (typeof VERDICTS)[number];
+
+/** Both roles render on the server. The radio group selects one set of results without a script. */
+export function ReportSpecimen() {
 	return (
-		<table class="w-full text-sm whitespace-nowrap">
-			<thead class="text-left text-xs text-muted-foreground">
-				<tr class="h-9 align-bottom">
-					<th class="pr-5 pb-2 font-medium">Role</th>
-					<th class="pr-5 pb-2 text-right font-medium">Cases</th>
-					<th class="pr-5 pb-2 font-medium">Mean Score</th>
-					<th class="w-full px-10 pb-2 font-normal">
-						<IntervalAxis domain={DOMAIN} />
-					</th>
-					<th class="pb-2 font-medium">Verdict</th>
-				</tr>
-			</thead>
-			<tbody>
-				{VERDICTS.map(({ role, cases, from, to, floor, interval, estimate, verdict }) => (
-					<tr class="h-12 border-t">
-						<td class="pr-5 font-medium">
-							<RoleLabel role={role}>{titleOf(role)}</RoleLabel>
-						</td>
-						<td class="pr-5 text-right">{cases}</td>
-						<td class="pr-5">
-							<Shift from={from} to={to} />
-						</td>
-						<td class="px-10">
-							<IntervalPlot
-								domain={DOMAIN}
-								floor={floor}
-								interval={interval}
-								estimate={estimate}
-								fill={VERDICT_TONE[verdict].fill}
-								confidence={0.95}
+		<div class="group/report tabular-nums">
+			<div class="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-1.5">
+				<fieldset class="flex gap-0.5 rounded-md border bg-muted/60 p-0.5 text-xs">
+					<legend class="sr-only">Show results by role</legend>
+					{VERDICTS.map(({ role, cases }) => (
+						<label class="flex cursor-pointer items-center gap-1.5 rounded-sm px-2 py-1 font-medium text-muted-foreground has-checked:bg-card has-checked:text-foreground has-checked:shadow-sm has-checked:ring-1 has-checked:ring-border has-focus-visible:outline-2 has-focus-visible:outline-info">
+							<input
+								type="radio"
+								name="report-role"
+								value={role}
+								checked={role === 'target'}
+								class="sr-only"
 							/>
-						</td>
-						<td>
-							<span class={VERDICT_TONE[verdict].mark}>{verdict}</span>
-						</td>
-					</tr>
-				))}
-			</tbody>
-		</table>
+							<RoleLabel role={role}>
+								{role === 'target' ? 'Targets' : 'Canaries'}
+							</RoleLabel>
+							<span class="text-xs text-muted-foreground">{cases}</span>
+						</label>
+					))}
+				</fieldset>
+				<span class="hidden text-xs sm:inline-flex">
+					<Pill kind="Harness" tone="neutral">
+						<code class="font-semibold">claude</code>
+					</Pill>
+				</span>
+			</div>
+			{VERDICTS.map(result => (
+				<div
+					class={cn({
+						'group-has-[[value=canary]:checked]/report:hidden':
+							result.role === 'target',
+						'hidden group-has-[[value=canary]:checked]/report:block':
+							result.role === 'canary',
+					})}
+				>
+					<RoleResults result={result} />
+				</div>
+			))}
+		</div>
 	);
 }
 
-/** Each sample case with the mean score and the passes of each condition. */
-const SHIFTS = CASES.map(({ id, role, baseline, plugin }) => ({
-	id,
-	role,
-	baseline: conditionOf(baseline),
-	plugin: conditionOf(plugin),
-}));
+function RoleResults({ result }: { result: Verdict }) {
+	const { role, from, to, floor, interval, estimate, verdict } = result;
+	const { mark, fill } = VERDICT_TONE[verdict];
+	const shifts = CASES.filter(item => item.role === role).map(({ id, baseline, plugin }) => ({
+		id,
+		baseline: conditionOf(baseline),
+		plugin: conditionOf(plugin),
+	}));
+	return (
+		<>
+			<div class="grid grid-cols-1 lg:grid-cols-[2fr_3fr]">
+				<div class="flex min-w-0 flex-col justify-center gap-3 border-b p-3 sm:px-5 lg:border-r lg:border-b-0">
+					<div class="flex items-center justify-between gap-2">
+						<h2 class="text-sm font-medium">Mean Score</h2>
+						<span class={mark}>{verdict}</span>
+					</div>
+					<div class="flex items-center justify-between gap-2">
+						<div>
+							<div class="flex items-center gap-1.5 text-xs text-muted-foreground">
+								<span class={DOT.reference} />
+								Baseline
+							</div>
+							<strong class="text-3xl font-semibold tracking-tight text-muted-foreground">
+								{formatRate(from)}
+							</strong>
+						</div>
+						<span
+							aria-hidden="true"
+							class="mt-4 icon-[lucide--move-right] size-5 text-muted-foreground"
+						/>
+						<div>
+							<div class="flex items-center gap-1.5 text-xs">
+								<span class={DOT.subject} />
+								Plugin
+							</div>
+							<strong class="text-3xl font-semibold tracking-tight">
+								{formatRate(to)}
+							</strong>
+						</div>
+					</div>
+					<div class="space-y-1">
+						<IntervalAxis domain={DOMAIN} />
+						<IntervalPlot
+							domain={DOMAIN}
+							floor={floor}
+							interval={interval}
+							estimate={estimate}
+							fill={fill}
+							confidence={0.95}
+						/>
+					</div>
+					<p class="text-xs leading-5 text-muted-foreground">
+						{role === 'target'
+							? 'The plugin raised the mean score by 19.7 points. The entire 95% confidence interval sits above zero.'
+							: 'The mean score fell by 0.6 points. The 95% confidence interval rules out a drop of 10 points or more.'}
+					</p>
+				</div>
+				<div class="min-w-0 self-center px-3 py-2">
+					<table class="w-full text-left text-xs max-sm:block">
+						<thead class="text-xs text-muted-foreground max-sm:block">
+							<tr class="*:pb-1 *:font-medium max-sm:flex max-sm:justify-between">
+								<th>Case</th>
+								<th class="hidden sm:table-cell">Baseline</th>
+								<th class="hidden sm:table-cell">Plugin</th>
+								<th class="text-right">Score Change</th>
+								<th class="hidden text-right sm:table-cell">Cost Change</th>
+							</tr>
+						</thead>
+						<tbody class="max-sm:block">
+							{shifts.map(({ id, baseline, plugin }) => (
+								<tr class="border-t hover:bg-muted/40 max-sm:grid max-sm:grid-cols-[1fr_auto] max-sm:gap-y-0.5 max-sm:py-1">
+									<th scope="row" class="font-normal sm:py-1">
+										<Popover
+											id={`specimen-${id}`}
+											label={`Show scores and cost for ${id}`}
+											class="inline-flex min-h-6 items-center font-mono underline decoration-muted-foreground decoration-dotted underline-offset-4 hover:text-info"
+											trigger={id}
+										>
+											<p class="mb-2 font-mono">{id}</p>
+											<Shift from={baseline.score} to={plugin.score} />
+											<p class="mt-2 text-muted-foreground">
+												Mean cost per attempt went from{' '}
+												{formatDollars(baseline.cost)} to{' '}
+												{formatDollars(plugin.cost)}.
+											</p>
+											<p>
+												Passes went from {baseline.passes} to{' '}
+												{plugin.passes} out of {plugin.scores.length}.
+											</p>
+										</Popover>
+									</th>
+									<td class="max-sm:col-span-full sm:pr-3">
+										<RunStrip condition="Baseline" scores={baseline.scores} />
+									</td>
+									<td class="max-sm:col-span-full sm:pr-3">
+										<RunStrip condition="Plugin" scores={plugin.scores} />
+									</td>
+									<td class="text-right max-sm:col-start-2 max-sm:row-start-1">
+										<Change delta={plugin.score - baseline.score} />
+									</td>
+									<td class="hidden text-right sm:table-cell">
+										<span class={changeText(baseline.cost - plugin.cost)}>
+											{formatDollarChange(plugin.cost - baseline.cost)}
+										</span>
+									</td>
+								</tr>
+							))}
+						</tbody>
+					</table>
+					<div class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+						<span>Score per Run</span>
+						{SCORE_SCALE.map(({ fill, label }) => (
+							<span class="flex items-center gap-1.5">
+								<Cell fill={fill} />
+								{label}
+							</span>
+						))}
+					</div>
+				</div>
+			</div>
+			<div class="border-t px-3 py-3">
+				<div class="grid grid-cols-1 gap-5 md:grid-cols-2 md:max-lg:[&>figure:last-child]:col-span-2 lg:grid-cols-3">
+					<RoleReliability curves={RELIABILITY[role]} x={K} />
+					<ShiftPlot shifts={shifts} />
+				</div>
+				<p class="mt-2 text-center text-xs text-balance text-muted-foreground">
+					{role === 'target'
+						? 'With the plugin, all eight targets passed at least once in ten attempts. None passed all ten.'
+						: 'With the plugin, every canary passed at least once in ten attempts. Seven passed all ten.'}
+				</p>
+			</div>
+		</>
+	);
+}
 
 function conditionOf({ scores, cost }: { scores: readonly number[]; cost: number }) {
 	const { length: passes } = scores.filter(score => score === 1);
@@ -80,101 +208,10 @@ function conditionOf({ scores, cost }: { scores: readonly number[]; cost: number
 	};
 }
 
-/**
- * A role as the report lists it: how reliably it passes, how each case shifted in score and cost, and
- * then its cases. It folds without a script.
- */
-export function RoleSection({ role, open }: { role: Role; open: boolean }) {
-	const shifts = SHIFTS.filter(shift => shift.role === role);
-	return (
-		<details class="group border-t" open={open}>
-			<summary class="flex h-11 cursor-pointer list-none items-center gap-2 px-5 text-sm font-medium hover:bg-muted/40">
-				<span class="icon-[lucide--chevron-right] text-muted-foreground group-open:hidden" />
-				<span class="hidden icon-[lucide--chevron-down] text-muted-foreground group-open:inline-block" />
-				<RoleLabel role={role}>{titleOf(role)}</RoleLabel>
-				<span class="badge tone-neutral">{shifts.length} Cases</span>
-			</summary>
-			<div class="grid grid-cols-1 border-t md:grid-cols-2 md:divide-x">
-				<div class="min-w-0 px-5 py-4">
-					<ReliabilitySpecimen role={role} />
-				</div>
-				<div class="min-w-0 border-t px-5 py-4 md:border-t-0">
-					<ShiftPlot shifts={shifts} />
-				</div>
-			</div>
-			<div class="overflow-x-auto border-t px-5 py-3">
-				<CaseRows shifts={shifts} />
-			</div>
-		</details>
-	);
-}
-
-/** Each case as the report lists it: its mean score, its cost, the cell of each attempt, and its passes. */
-function CaseRows({ shifts }: { shifts: typeof SHIFTS }) {
-	return (
-		<table class="w-full text-sm whitespace-nowrap">
-			<thead class="text-left text-xs text-muted-foreground">
-				<tr>
-					<th class="pr-5 pb-2 font-medium">Case</th>
-					<th class="pr-5 pb-2 font-medium">Baseline → Plugin</th>
-					<th class="pr-5 pb-2 font-medium">Cost</th>
-					<th class="pr-5 pb-2 font-medium">Runs</th>
-					<th class="pb-2 text-right font-medium">Passed</th>
-				</tr>
-			</thead>
-			<tbody>
-				{shifts.map(({ id, role, baseline, plugin }) => (
-					<tr class="border-t">
-						<th scope="row" aria-label={id} class="py-2 pr-5 text-left font-normal">
-							<Popover
-								id={`specimen-${id}`}
-								label={`Explain the case ${id}.`}
-								class="font-mono underline decoration-muted-foreground decoration-dotted underline-offset-4 hover:text-foreground"
-								trigger={id}
-							>
-								<p class="max-w-64">
-									A {role}. Its mean score went from {formatRate(baseline.score)}{' '}
-									without the plugin to {formatRate(plugin.score)} with it.
-								</p>
-							</Popover>
-						</th>
-						<td class="py-2 pr-5">
-							<Shift from={baseline.score} to={plugin.score} change />
-						</td>
-						<td class="py-2 pr-5">
-							<span class="flex items-baseline gap-1.5">
-								<span class="text-muted-foreground">
-									{formatDollars(baseline.cost)} →
-								</span>
-								{formatDollars(plugin.cost)}
-								<span class={changeBadge(baseline.cost - plugin.cost)}>
-									{formatDollarChange(plugin.cost - baseline.cost)}
-								</span>
-							</span>
-						</td>
-						<td class="py-2 pr-5">
-							<span class="flex flex-col gap-0.5">
-								<RunStrip condition="Baseline" scores={baseline.scores} />
-								<RunStrip condition="Plugin" scores={plugin.scores} />
-							</span>
-						</td>
-						<td class="py-2 text-right">
-							<span class="text-muted-foreground">
-								{baseline.passes}/{baseline.scores.length} →
-							</span>{' '}
-							{plugin.passes}/{plugin.scores.length}
-						</td>
-					</tr>
-				))}
-			</tbody>
-		</table>
-	);
-}
-
-/** One cell for each attempt of a condition in the color of its score. */
 function RunStrip({ condition, scores }: { condition: string; scores: readonly number[] }) {
 	return (
-		<span class="flex gap-0.5">
+		<span class="flex items-center gap-px">
+			<span class="w-14 text-xs text-muted-foreground sm:hidden">{condition}</span>
 			{scores.map((score, index) => (
 				<Cell
 					fill={scoreFill(score)}
@@ -183,62 +220,4 @@ function RunStrip({ condition, scores }: { condition: string; scores: readonly n
 			))}
 		</span>
 	);
-}
-
-/** The settings that every Run of a report shares. */
-export function RunPills() {
-	return (
-		<div class="flex flex-wrap gap-2 text-sm">
-			<Pill kind="Report" tone="neutral">
-				<span class="font-mono font-semibold">7f3fb02</span>
-			</Pill>
-			<Pill kind="Harness" tone="neutral">
-				<span class="font-mono font-semibold">claude</span>
-			</Pill>
-			<Pill kind="Pin" tone="neutral">
-				<span class="font-mono font-semibold">29d3ceb</span>
-			</Pill>
-		</div>
-	);
-}
-
-/** The axis of k up to the runs of each case, as the report draws it. */
-const K = axisOf({ min: 1, max: 10, count: 9, format: String });
-
-/** How often every one of k attempts passes, without and with the plugin. */
-export function ReliabilitySpecimen({ role }: { role: Role }) {
-	const { baseline, plugin } = ALL_PASS[role];
-	return (
-		<CurvePlot
-			title="All Pass"
-			label="All pass: the chance that all k attempts pass, without and with the plugin."
-			x={K}
-			xLabel="Attempts"
-			legend={
-				<span class="flex items-center gap-3 text-muted-foreground">
-					<span class="flex items-center gap-1.5">
-						<span class={DOT.reference} />
-						Baseline
-					</span>
-					<span class="flex items-center gap-1.5">
-						<span class={DOT.subject} />
-						Plugin
-					</span>
-				</span>
-			}
-			curves={[
-				{ condition: 'baseline', label: 'Baseline', rates: baseline },
-				{ condition: 'plugin', label: 'Plugin', rates: plugin },
-			]}
-		/>
-	);
-}
-
-function titleOf(role: Role) {
-	switch (role) {
-		case 'target':
-			return 'Targets';
-		case 'canary':
-			return 'Canaries';
-	}
 }

@@ -31,14 +31,10 @@ interface VerdictExplorerProps {
  * The Verdict of one Role as its interval moves. Sliders set the mean difference and the width of
  * the interval. The plot marks no change and the floor of the Role. The badge shows the Verdict.
  */
-export function VerdictExplorer({
-	role: initialRole,
-	estimate: initialEstimate,
-	half: initialHalf,
-}: VerdictExplorerProps) {
-	const [role, setRole] = createSignal(initialRole);
-	const [estimate, setEstimate] = createSignal(initialEstimate);
-	const [half, setHalf] = createSignal(initialHalf);
+export function VerdictExplorer(props: VerdictExplorerProps) {
+	const [role, setRole] = createSignal(() => props.role);
+	const [estimate, setEstimate] = createSignal(() => props.estimate);
+	const [half, setHalf] = createSignal(() => props.half);
 	const lower = createMemo(() => Math.max(-1, estimate() - half()));
 	const upper = createMemo(() => Math.min(1, estimate() + half()));
 	const verdict = createMemo(() => verdictOf(role(), lower(), upper()));
@@ -72,11 +68,12 @@ export function VerdictExplorer({
 				<span class="font-mono text-foreground">{formatChange(-ROLES[role()].margin)}</span>
 				.
 			</p>
-			<div class="space-y-1 overflow-x-auto px-10">
+			<div class="space-y-1 px-7 sm:px-10 [&>div]:min-w-0">
 				<IntervalAxis domain={DOMAIN} />
 				{() => {
 					// The plot reads its props once. This expression reads the signals and renders it anew.
 					const floor = -ROLES[role()].margin;
+					const mean = estimate();
 					const interval = { lower: lower(), upper: upper() };
 					const { fill } = VERDICT_TONE[verdict()];
 					return (
@@ -84,7 +81,7 @@ export function VerdictExplorer({
 							domain={DOMAIN}
 							floor={floor}
 							interval={interval}
-							estimate={estimate()}
+							estimate={mean}
 							fill={fill}
 							confidence={0.95}
 						/>

@@ -1,6 +1,6 @@
 ---
 import RegistrationMarks from './registration-marks.astro';
-import { RoleSection, RunPills, VerdictRows } from './report-specimen.tsx';
+import { ReportSpecimen } from './report-specimen.tsx';
 ---
 
 <div class="relative">
@@ -14,58 +14,18 @@ import { RoleSection, RunPills, VerdictRows } from './report-specimen.tsx';
 	></div>
 	<div
 		aria-hidden="true"
-		class="pointer-events-none absolute -inset-x-[100vw] top-0 border-t border-dashed border-foreground/20"
+		class="pointer-events-none absolute -inset-x-[100vw] inset-y-0 border-y border-dashed border-foreground/20"
 	></div>
 	<div
 		aria-hidden="true"
-		class="pointer-events-none absolute -inset-x-[100vw] bottom-0 border-t border-dashed border-foreground/20"
+		class="pointer-events-none absolute -inset-y-14 inset-x-0 border-x border-dashed border-foreground/20"
 	></div>
-	<div
-		aria-hidden="true"
-		class="pointer-events-none absolute -inset-y-24 left-0 border-l border-dashed border-foreground/20 mask-[linear-gradient(transparent,black_6rem,black_calc(100%-6rem),transparent)]"
-	></div>
-	<div
-		aria-hidden="true"
-		class="pointer-events-none absolute -inset-y-24 right-0 border-l border-dashed border-foreground/20 mask-[linear-gradient(transparent,black_6rem,black_calc(100%-6rem),transparent)]"
-	></div>
-	<div class="canvas relative overflow-hidden border bg-background shadow-2xl shadow-series-1/10 ring-1 ring-foreground/5">
+	<div class="relative border bg-background shadow-2xl shadow-series-1/10 ring-1 ring-foreground/5">
 		<div
 			aria-hidden="true"
-			class="absolute inset-x-0 top-0 h-px bg-linear-to-r from-transparent via-series-1 to-transparent"
+			class="pointer-events-none absolute inset-x-0 top-0 h-px bg-linear-to-r from-transparent via-series-1 to-transparent"
 		></div>
-		<div class="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-3">
-			<span class="font-semibold">Report</span>
-			<RunPills />
-		</div>
-		<div class="overflow-x-auto px-5 py-4">
-			<VerdictRows />
-		</div>
-		<RoleSection role="target" open />
-		<RoleSection role="canary" open={false} />
+		<ReportSpecimen />
 	</div>
 	<RegistrationMarks />
 </div>
-
-<style>
-	/* The canvas lies tilted under the hero. It straightens into the dashed guides and the corner marks over the first part of the scroll. Without support or with reduced motion, it stays flat. */
-	@media (prefers-reduced-motion: no-preference) {
-		@supports (animation-timeline: scroll()) {
-			.canvas {
-				transform-origin: top center;
-				animation: straighten linear both;
-				animation-timeline: scroll(root);
-				animation-range: 0 50vh;
-			}
-		}
-	}
-
-	@keyframes straighten {
-		from {
-			transform: perspective(1600px) rotateX(28deg) scale(0.92);
-		}
-
-		to {
-			transform: none;
-		}
-	}
-</style>

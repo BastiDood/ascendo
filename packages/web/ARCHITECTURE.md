@@ -4,7 +4,7 @@ This package is the public site of Ascendo at `https://ascendo.run/`. Astro rend
 
 ## Routes
 
-- `/` is the landing page. It shows the components of the report on a sample report. A timeline walks through the steps of the quickstart.
+- `/` is the landing page. A sample report shows the Verdict, Cases, and charts of the selected Role. A file tree and two prompts show how Cases branch from a Turn. A timeline walks through the quickstart.
 - `/docs/` lists every page of the docs by section.
 - `/docs/<slug>/` is one page of the docs. Its slug is the name of its folder.
 - `/sitemap-index.xml` and `/robots.txt` let crawlers find every page.

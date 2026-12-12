@@ -2,8 +2,8 @@ import { formatRate } from '@ascendo/format';
 import { FACET_ROW, FacetCell } from '@ascendo/ui/facet.tsx';
 import { Votes } from '@ascendo/ui/grader.tsx';
 import { Popover } from '@ascendo/ui/popover.tsx';
-import { scoreFill } from '@ascendo/ui/score.tsx';
-import { TriggerBadge } from '@ascendo/ui/trigger.tsx';
+import { Cell, scoreFill } from '@ascendo/ui/score.tsx';
+import { TriggerButton, TriggerPanel } from '@ascendo/ui/trigger.tsx';
 import type { JSX } from '@solidjs/web';
 import { cn } from 'tailwind-variants';
 
@@ -49,16 +49,16 @@ const FACETS = [
 /** Every attempt of the sample case, faceted by condition, as the report lists them. */
 export function GradingSpecimen() {
 	return (
-		<div class="not-prose my-6 overflow-x-auto rounded-lg border p-4">
-			<table class="w-full text-sm whitespace-nowrap">
+		<div class="not-prose my-4 overflow-x-auto rounded-md border p-2">
+			<table class="w-full text-[0.8125rem] whitespace-nowrap">
 				<thead class="text-left text-xs text-muted-foreground">
-					<tr class="h-9 border-b">
-						<th class="pr-5 font-medium">Condition</th>
-						<th class="pr-5 font-medium">Attempt</th>
-						<th class="pr-5 text-right font-medium">Score</th>
-						<th class="pr-5 font-mono font-normal">{REFUND}</th>
-						<th class="pr-5 font-mono font-normal">{TONE}</th>
-						<th class="w-full font-medium">Triggers</th>
+					<tr class="h-7 border-b">
+						<th class="pr-4 font-medium">Condition</th>
+						<th class="pr-4 font-medium">Attempt</th>
+						<th class="pr-4 text-right font-medium">Score</th>
+						<th class="pr-4 font-mono font-normal">{REFUND}</th>
+						<th class="pr-4 font-mono font-normal">{TONE}</th>
+						<th class="font-medium">Triggers</th>
 					</tr>
 				</thead>
 				{FACETS.map(({ condition, attempts }) => (
@@ -70,18 +70,33 @@ export function GradingSpecimen() {
 							);
 							const tone = passes * 2 > attempt.votes.length ? 1 : 0;
 							const score = (attempt.refund.score + tone) / 2;
+							const triggers =
+								'fired' in attempt
+									? {
+											id: `attempt-triggers-${id}`,
+											runs: 1,
+											results: [
+												{ name: TRIGGER, fired: Number(attempt.fired) },
+											],
+										}
+									: null;
 							return (
-								<tr class={cn('h-9', FACET_ROW)}>
+								<tr class={FACET_ROW}>
 									{index === 0 ? (
 										<FacetCell span={attempts.length}>{condition}</FacetCell>
 									) : null}
-									<td class="pr-5">{index + 1}</td>
-									<td class="pr-5 text-right">
-										<span class={score === 1 ? 'text-gain' : 'text-loss'}>
+									<td class="pr-4">
+										<span class="flex items-center gap-2">
+											<Cell fill={scoreFill(score)} />
+											{index + 1}
+										</span>
+									</td>
+									<td class="pr-4 text-right">
+										<span class={cn('text-loss', { 'text-gain': score === 1 })}>
 											{formatRate(score)}
 										</span>
 									</td>
-									<td class="pr-5">
+									<td class="pr-4">
 										<GraderScore
 											id={`${id}-${REFUND}`}
 											grader={REFUND}
@@ -95,7 +110,7 @@ export function GradingSpecimen() {
 											}
 										/>
 									</td>
-									<td class="pr-5">
+									<td class="pr-4">
 										<GraderScore
 											id={`${id}-${TONE}`}
 											grader={TONE}
@@ -111,14 +126,12 @@ export function GradingSpecimen() {
 										/>
 									</td>
 									<td>
-										{'fired' in attempt ? (
-											<TriggerBadge
-												state={attempt.fired ? 'fired' : 'silent'}
-												title={`\`${TRIGGER}\` ${attempt.fired ? 'fired.' : 'was expected but did not fire.'}`}
-											>
-												<code>{TRIGGER}</code>
-											</TriggerBadge>
-										) : null}
+										{triggers === null ? null : (
+											<>
+												<TriggerButton {...triggers} />
+												<TriggerPanel {...triggers} />
+											</>
+										)}
 									</td>
 								</tr>
 							);

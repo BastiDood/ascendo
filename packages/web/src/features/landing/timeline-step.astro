@@ -8,8 +8,8 @@ interface Props {
 	title: string;
 	/** The section of the docs that covers the step. */
 	href: string;
-	/** The command or the file of the step. The last step has none. */
-	code?: { text: string; lang: CodeLanguage };
+	/** The command or the file of the step. */
+	code: { text: string; lang: CodeLanguage };
 }
 
 const { index, title, href, code } = Astro.props;
@@ -32,14 +32,11 @@ const { index, title, href, code } = Astro.props;
 		<div class="mt-2 text-muted-foreground [&_code]:rounded-[3px] [&_code]:border [&_code]:bg-muted [&_code]:px-[0.125em] [&_code]:font-mono [&_code]:text-[0.875em] [&_code]:whitespace-nowrap [&_code]:text-foreground">
 			<slot />
 		</div>
-		{typeof code === 'undefined' ? null : (
-			<Code
-				code={code.text}
-				lang={code.lang}
-				embeddedLangs={['yaml']}
-				theme="one-dark-pro"
-				class="mt-4 overflow-x-auto rounded-md px-4 py-3 text-sm"
-			/>
-		)}
+		<Code
+			code={code.text}
+			lang={code.lang}
+			theme="one-dark-pro"
+			class="mt-4 overflow-x-auto rounded-md px-4 py-3 text-sm"
+		/>
 	</div>
 </li>

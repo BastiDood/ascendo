@@ -7,9 +7,21 @@ export default {
 	concurrency: 4, // default: 1
 } satisfies Config;`;
 
-/** The `+prompt.md` of a first Target. */
-export const PROMPT = `---
+/** Both cases continue the same turn. Only the requested remedy changes. */
+const AFTER_DAMAGE = `---
 role: target
----
+after: order/damaged
+---`;
 
-Triage the failing tests in this repository.`;
+export const BRANCHES = [
+	{
+		id: 'partial-order',
+		action: 'Refund',
+		prompt: `${AFTER_DAMAGE}\n\nRefund just the damaged item on order 1042.`,
+	},
+	{
+		id: 'damaged-item',
+		action: 'Replace',
+		prompt: `${AFTER_DAMAGE}\n\nReplace the damaged item on order 1042.`,
+	},
+];
