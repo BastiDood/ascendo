@@ -7,7 +7,9 @@ order: 3
 
 A refund test should leave a row you can check without sending money. Give the agent a fake server that records the refund. A [grader](/docs/graders/) can then read the final database.
 
-Ascendo runs offline. Every MCP server used by your plugin gets a fake server. It answers from its own SQLite database. Both sides of the comparison see the same fake servers. The verdict therefore shows what the plugin adds on top of servers your users already have.
+A Model Context Protocol (MCP) server gives the agent tools it can call. For each server your plugin declares, you supply a local stand-in. It answers from its own SQLite database. The agent runtime still needs access to its model.
+
+Both [conditions](/docs/glossary/#baseline-runs) get the same fake servers. That way, you can measure what the plugin adds when the agent already has the tools. The [world](/docs/cases/#worlds) sets the starting data for each case.
 
 The agent sees only what a fake server advertises and returns. Wherever the model or the agent runtime reads something, copy the real server exactly. Invent only the data behind it.
 

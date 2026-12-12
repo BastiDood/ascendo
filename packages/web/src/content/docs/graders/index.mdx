@@ -5,7 +5,11 @@ section: Writing Suites
 order: 2
 ---
 
-A [case](/docs/cases/) sets up a task. Graders decide how well each run did it. A grader checks one finished run and rates it from 0 to 1. Ascendo takes the weighted mean of those ratings. If a required grader falls below 1, the run scores 0.
+A [case](/docs/cases/) sets up a task. A grader checks the result of one [run](/docs/glossary/#run) and rates it from 0 to 1. Use a [code grader](#code-graders) for a fact you can check directly. Use a [judge](#judges) when a model needs to interpret the answer.
+
+Ascendo averages the ratings to get the run score. A grader with weight 2 counts twice as much as one with weight 1. If a required grader falls below 1, the run scores 0.
+
+For example, suppose a refund case checks both the item and the amount. With equal weights and no required graders, getting only the item right earns 0.5. Make the amount required and the same result earns 0.
 
 A run passes only at a run score of 1. That requires a perfect result from every grader with a positive weight.
 

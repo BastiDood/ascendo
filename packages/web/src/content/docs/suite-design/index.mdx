@@ -9,12 +9,14 @@ Start with two lists. What should your plugin improve? What should still work ju
 
 ## Two Roles, Two Questions
 
-For each case, Ascendo subtracts the mean run score without your plugin from the one with it. The verdict of a role rests on the average of these differences across its cases. Every case counts the same. Targets and canaries get separate verdicts. They ask different questions:
+Each list corresponds to a [role](/docs/glossary/#role). Assign a case to the list that matches its purpose before you see the scores.
 
-- **Targets** show what your plugin adds. They get `IMPROVED` only when the suite shows a higher average score with the plugin.
-- **Canaries** show what your plugin costs. They get `SUSTAINED` when any loss stays below 0.1.
+- **Targets** ask whether the plugin helps. For a refund plugin, try an order where only one of several items qualifies for a refund.
+- **Canaries** check whether the agent can still do something it already does well. For example, can it explain a function without getting sidetracked by the refund instructions?
 
 You need both. A plugin can improve every target and still make the agent worse at tasks outside its scope.
+
+For each case, Ascendo subtracts the average baseline score from the average plugin score. Each case counts equally toward the average difference for its role. The [verdict rules](/docs/verdicts/#the-verdict-rules) require evidence of a gain for targets or a loss smaller than 10 percentage points for canaries.
 
 A good suite follows two strategies:
 

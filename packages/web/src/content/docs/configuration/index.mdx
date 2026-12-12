@@ -5,7 +5,7 @@ section: Writing Suites
 order: 4
 ---
 
-[Cases](/docs/cases/), [Graders](/docs/graders/), and [Fake Servers](/docs/fake-servers/) make up the content of a suite. `+config.ts` says which agent runtimes run it and how.
+[Cases](/docs/cases/), [Graders](/docs/graders/), and [Fake Servers](/docs/fake-servers/) make up the content of a suite. `+config.ts` says which [agent runtimes](/docs/glossary/#agent-runtime) run it and how. A runtime is the program that receives the prompt and uses the tools. Choose Claude Code or Codex, or run the suite separately on both.
 
 ## Where `asc run` Looks
 
@@ -20,13 +20,13 @@ order: 4
 | `harness`                  | Required. One agent runtime or a list. `claude({ ... })` from `@ascendo/adapter-claude` sets up Claude Code. `codex({ ... })` from `@ascendo/adapter-codex` sets up Codex. Each takes its own settings, an optional `id`, and an optional `judge`. See [Claude Code](/docs/claude-code/) and [Codex](/docs/codex/). |
 | `database`                 | The database adapter for the fake servers (e.g., `DRIZZLE` from `@ascendo/state-drizzle`). You need it for a `+schema.ts` or a world with rows.                                                                                                                                                                     |
 | `concurrency`              | How many sessions run at once. Default: 1.                                                                                                                                                                                                                                                                          |
-| `maxRuns`                  | The most runs per case and side that `asc run full` plans for a role. Default: 10. Minimum: 3.                                                                                                                                                                                                                      |
+| `maxRuns`                  | The most runs per case and side that `asc run full` plans for a [role](/docs/glossary/#role). Default: 10. Minimum: 3.                                                                                                                                                                                              |
 | `plugins`                  | The plugins every case loads. Default: every plugin in the directory.                                                                                                                                                                                                                                               |
 | `dangerouslyDeclaredReads` | What the scripts of each plugin read, by plugin name. See [Declared Script Reads](#declared-script-reads). Default: no declarations.                                                                                                                                                                                |
 
 `concurrency` counts runs, judge votes, and conversation recordings alike. The runs of one case and side run one after another to share the prompt cache. Slots stay empty when fewer case and side pairs have runs left.
 
-The agent runtime is called `harness` in `+config.ts` and in the report. If a suite has two agent runtimes, give them different IDs. The ID names the reports of the agent runtime, its pin, and its front matter key.
+The agent runtime is called `harness` in `+config.ts` and in the report. If a suite has two agent runtimes, give them different IDs. The ID names the reports of the agent runtime, its [pin](/docs/reports/#pins), and its front matter key.
 
 ## Declared Script Reads
 

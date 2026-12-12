@@ -8,34 +8,66 @@ order: 1
 import FileTree from '#features/file-tree/file-tree.astro';
 import Entry from '#features/file-tree/entry.astro';
 
-These docs use the terms below exactly as defined here.
+Start with a [case](#case) to see what you test. Follow a [run](#run) to see what the agent did. Read the [verdict](#verdict) to see what changed across cases.
 
 ## Terms
 
-- **Suite**: your `evals/` directory with your cases, fake servers, and settings.
-- **Case**: one test. It has a prompt, a role, a start state, and graders. Its path below `+cases/` is its ID. See [Cases](/docs/cases/).
-- **Run**: one attempt by the agent at a case. Ascendo runs each case several times with your plugin and several times without it.
-- **Baseline runs** and **plugin runs**: the runs without your plugin and those with it. The report calls the two sides "conditions".
-- **Agent runtime**: Claude Code or Codex. `+config.ts` and the report call it `harness`. See [Claude Code](/docs/claude-code/) and [Codex](/docs/codex/).
-- **Role**: what a case asks of your plugin. You set it with `role: target` or `role: canary` in `+prompt.md`. Each role gets its own verdict.
-- **Target**: a case where your plugin should help. It should score low without your plugin and high with it.
-- **Canary**: a case where the agent already passes without your plugin. It checks that the plugin does no harm on tasks outside its purpose.
-- **Grader**: one check of a finished run. It scores the run from 0 to 1. See [Graders](/docs/graders/).
-- **Judge**: a grader written in Markdown. A model reads your rubric and votes `PASS` or `FAIL` several times. The judge scores 1 when more than half of the votes are `PASS`.
-- **Run score**: the weighted mean of the grader scores of a run. A run passes only with a score of 1.
-- **Verdict**: the result for each role (`IMPROVED`, `SUSTAINED`, `REGRESSED`, or `INCONCLUSIVE`). See [Verdicts](/docs/verdicts/).
-- **Wave**: a batch that gives every case of a role the same number of new runs on both sides. `asc run lite` performs one wave. `asc run full` can add a second.
-- **Fake server**: a stand-in for one MCP server. It lives in `+servers/<server>/`. It answers from its own SQLite database. See [Fake Servers](/docs/fake-servers/).
-- **Tool**: one file in a fake server. It defines one MCP tool.
-- **World**: the data each fake server starts with in a case, plus any errors you inject.
-- **Workspace**: the files in the working directory of the agent when a run starts.
-- **Conversation**: earlier user messages for a case to continue from. Each message is a **turn**.
-- **Trigger**: a skill or agent of your plugin expected to fire in a case.
-- **Pin**: the saved score tallies of a complete `full` report in `.ascendo/pins/`. Every later `asc run` compares its results with the pin. See [Reports](/docs/reports/#pins).
-- **Excerpt**: a piece of your plugin that Ascendo tracks on its own. A `SKILL.md`, a slash command, or a subagent file has two: its front matter and its body. Every other file is one excerpt. An edit to an excerpt reruns only the cases whose runs read it.
-- **Always-loaded files**: the excerpts of your plugin that reach every run even when no skill fires. These are the descriptions, the manifests, and the other files that the agent runtime reads on its own. The page of each agent runtime lists them. Every other file reaches a run only when a name or a tool call loads it.
-- **Pessimized run**: a run where Ascendo could not tell which files of a plugin the agent read. Ascendo then assumes the agent read all of them.
-- **Disclosed run**: a run whose prompt, tool call, or tool output named a script that `dangerouslyDeclaredReads` in `+config.ts` declares. Ascendo trusted the declaration of what the script reads. Each such run carries a **disclosure**: the plugin, the scripts, and the tool call or line of output that named them.
+- <strong id="suite">Suite</strong>: your `evals/` directory with your cases, fake servers, and
+  settings.
+- <strong id="case">Case</strong>: one test. It has a prompt, a role, a start state, and graders.
+  Its path below `+cases/` is its ID. See [Cases](/docs/cases/).
+- <strong id="run">Run</strong>: one graded execution of a case in one condition. Ascendo runs each
+  case several times with your plugin and several times without it.
+- <strong id="attempt">Attempt</strong>: the evidence Ascendo stores for one run. It includes the
+  session, the final files and databases, and a record of what the agent read.
+- <strong id="baseline-runs">Baseline runs</strong> and **plugin runs**: the runs without your
+  plugin and those with it. The report calls the two sides "conditions".
+- <strong id="agent-runtime">Agent runtime</strong>: Claude Code or Codex. `+config.ts` and the
+  report call it `harness`. See [Claude Code](/docs/claude-code/) and [Codex](/docs/codex/).
+- <strong id="role">Role</strong>: the question a case asks. Should the plugin improve this task (a
+  target) or preserve what already works (a canary)? You set it with `role: target` or `role:
+  canary` in `+prompt.md`. Each role gets its own verdict.
+- <strong id="target">Target</strong>: a case where your plugin should help. It should score low
+  without your plugin and high with it.
+- <strong id="canary">Canary</strong>: a case where the agent already passes without your plugin. It
+  checks that the plugin does no harm on tasks outside its purpose.
+- <strong id="grader">Grader</strong>: one check of a finished run. It scores the run from 0 to 1.
+  See [Graders](/docs/graders/).
+- <strong id="judge">Judge</strong>: a grader written in Markdown. A model reads your rubric and
+  votes `PASS` or `FAIL` several times. The judge scores 1 when more than half of the votes are
+  `PASS`.
+- <strong id="run-score">Run score</strong>: the weighted mean of the grader scores. If any required
+  grader scores below 1, the run scores 0. A run passes only with a score of 1.
+- <strong id="verdict">Verdict</strong>: the result for each role (`IMPROVED`, `SUSTAINED`,
+  `REGRESSED`, or `INCONCLUSIVE`). See [Verdicts](/docs/verdicts/).
+- <strong id="wave">Wave</strong>: a batch that gives every case of a role the same number of new
+  runs on both sides. `asc run lite` performs one wave. `asc run full` can add a second.
+- <strong id="fake-server">Fake server</strong>: a stand-in for one MCP server. It lives in `+servers/<server>/`. It answers from its own SQLite database. See [Fake Servers](/docs/fake-servers/).
+- <strong id="tool">Tool</strong>: one file in a fake server. It defines one MCP tool.
+- <strong id="world">World</strong>: the data each fake server starts with in a case, plus any
+  errors you inject.
+- <strong id="workspace">Workspace</strong>: the files in the working directory of the agent when a
+  run starts.
+- <strong id="conversation">Conversation</strong>: earlier user messages for a case to continue
+  from. Each message is a **turn**.
+- <strong id="trigger">Trigger</strong>: a skill or agent that the agent runtime invokes by name. A
+  case can list the ones you expect to fire. See [Triggers](/docs/cases/#triggers).
+- <strong id="pin">Pin</strong>: the saved score tallies of a complete `full` report in
+  `.ascendo/pins/`. Every later `asc run` compares its results with the pin. See
+  [Reports](/docs/reports/#pins).
+- <strong id="excerpt">Excerpt</strong>: a piece of your plugin that Ascendo tracks on its own. A
+  `SKILL.md`, a slash command, or a subagent file has two: its front matter and its body. Every
+  other file is one excerpt. An edit to an excerpt reruns only the cases whose runs read it.
+- <strong id="always-loaded-files">Always-loaded files</strong>: the excerpts of your plugin that
+  reach every run even when no skill fires. These are the descriptions, the manifests, and the other
+  files that the agent runtime reads on its own. The page of each agent runtime lists them. Every
+  other file reaches a run only when a name or a tool call loads it.
+- <strong id="pessimized-run">Pessimized run</strong>: a run where Ascendo could not tell which
+  files of a plugin the agent read. Ascendo then assumes the agent read all of them.
+- <strong id="disclosed-run">Disclosed run</strong>: a run whose prompt, tool call, or tool output
+  named a script that `dangerouslyDeclaredReads` in `+config.ts` declares. Ascendo trusted the
+  declaration of what the script reads. Each such run carries a **disclosure**: the plugin, the
+  scripts, and the tool call or line of output that named them.
 
 ## Suite Files
 

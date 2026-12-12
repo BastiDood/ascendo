@@ -7,7 +7,7 @@ order: 2
 
 import { GradingSpecimen } from '#features/demos/grading-specimen.tsx';
 
-Start with the verdict for each role. Then look for cases that explain the result. A single failed run is a clue to investigate.
+Start with the [verdict](/docs/verdicts/) for each [role](/docs/glossary/#role). Did the plugin help on targets? Did it preserve what already worked on canaries? Then look for cases that explain the result. A single failed run is a clue to investigate.
 
 ## Triage a Report
 
@@ -17,7 +17,7 @@ Start with the verdict for each role. Then look for cases that explain the resul
 
 ### Check What the Report Covers
 
-Cases under `excluded` lack a finished run on one side. They are not part of the verdict.
+The report compares two conditions. Baseline runs leave out your plugin. Plugin runs include it. Cases under `excluded` lack a finished run on one side. They are not part of the verdict.
 
 If the run stopped early (`interrupt`, `rate_limit`, or `error`), only completed runs count. The verdict can still swing either way. The next `asc run` keeps them and fills in the rest. A case with fewer than 3 finished plugin runs starts its plugin runs over instead.
 
@@ -27,7 +27,7 @@ If the run stopped early (`interrupt`, `rate_limit`, or `error`), only completed
 
 ### Read Why the Waves Stopped
 
-The [reason](/docs/verdicts/#run-planning) tells you what to do next:
+A [wave](/docs/glossary/#wave) adds a batch of runs to each case in a role. The [reason](/docs/verdicts/#run-planning) tells you what to do next:
 
 - `reached` or `fell-short`: the verdict stands as precise as its `detectable` says.
 - `max-runs`: raise `maxRuns` to `needed`. If you ran `lite`, run `asc run full` first.
@@ -35,14 +35,14 @@ The [reason](/docs/verdicts/#run-planning) tells you what to do next:
 
 ### Read the Flags
 
-- `SATURATED`: a target already scores 0.9 or more without your plugin. Make the case harder. Or turn it into a canary and add a harder target to replace it.
-- `MISSED`: a trigger did not fire in every finished plugin run. Those runs still count toward the verdict. Do not drop them. Fix the skill description or the prompt of the case instead.
+- `SATURATED`: a target already scores 0.9 or more without your plugin. There is little room for improvement. Design a harder target for the next evaluation. Keep the [original role](/docs/suite-design/#roles-and-prompts) when interpreting this report.
+- `MISSED`: a [trigger](/docs/cases/#triggers) did not fire in every finished plugin run. Those runs still count toward the verdict. Do not drop them. Fix the skill description or the prompt of the case instead.
 
 ### Read Single Runs
 
 Start with the cases whose scores surprised you most. Look at what the agent did and which grader failed. Then decide whether the plugin, the prompt, or the grader is wrong. [Suite Design](/docs/suite-design/) covers cases and graders that do not discriminate.
 
-In the HTML report, a case opens into its attempts. Each square matches an attempt in the runs column. With one grader, use the score itself. With several, each grader has a column. Open an underlined score to read the rationale or votes. Open the trigger count to see which triggers fired or stayed silent. Try both in this sample:
+An [attempt](/docs/glossary/#attempt) is the evidence Ascendo saves for one run. Open a case in the HTML report to inspect its attempts. Each square matches an attempt in the runs column. With one grader, use the score itself. With several, each grader has a column. Open an underlined score to read the rationale or votes. Open the trigger count to see which triggers fired or stayed silent. Try both in this sample:
 
 <GradingSpecimen />
 
@@ -51,11 +51,11 @@ In the HTML report, a case opens into its attempts. Each square matches an attem
 
 ### Find Out Why Runs Ran Again
 
-If an `asc run` cost more than you expected, read [Reruns](#reruns). Read it also when the report lists disclosed runs.
+If an `asc run` cost more than you expected, read [Reruns](#reruns). Read it also when the report lists [disclosed runs](/docs/glossary/#disclosed-run).
 
 ### Compare with the Pin
 
-An exit code of 2 means a regression against the pin. For exit code 1, check the [failure message](/docs/troubleshooting/) first. Review [Pins](#pins) before you change the reference.
+An exit code of 2 means a regression against the [pin](#pins), a saved reference from an earlier report. For exit code 1, check the [failure message](/docs/troubleshooting/) first. Review [Pins](#pins) before you change the reference.
 
 ## Pins
 
@@ -105,7 +105,7 @@ To accept a new reference without a comparison, delete `.ascendo/pins/<harness>.
 
 Ascendo stores every run. A later `asc run` reuses the stored runs of a case as long as none of their dependencies has changed. For each case and side, the report says whether Ascendo reused the stored runs or ran them again. For a rerun, it also says why.
 
-- A rerun lists the changed excerpts as `<plugin>:<path>`. It marks the body of a `SKILL.md`, a slash command, or a subagent file with ` (body)`. `<plugin>:*` means the case had a pessimized run for that plugin. Any edit to that plugin reruns the case.
+- A rerun lists the changed [excerpts](/docs/glossary/#excerpt) as `<plugin>:<path>`. It marks the body of a `SKILL.md`, a slash command, or a subagent file with ` (body)`. `<plugin>:*` means the case had a [pessimized run](/docs/glossary/#pessimized-run) for that plugin. Any edit to that plugin reruns the case.
 - A pessimized run lists the plugin under `pessimized`. Its `cause` shows the tool call or line of output that hid what the run read. [Plugin Layouts](/docs/plugin-layouts/) shows how to avoid it.
 - A pessimized run with the reason `file` named a plugin file that is not Markdown, such as a script or a data file. Remove it in one of two ways. Declare what the script reads in [`dangerouslyDeclaredReads`](/docs/configuration/#declared-script-reads) of `+config.ts`. Or change the skill so that the agent names no such file. A tool call that names a declared script and an undeclared file together still counts as `file`.
 - A disclosed run lists each disclosure under `disclosed`: the plugin, the declared scripts in `files`, and the `cause`. The reuse of its case trusts the files that `dangerouslyDeclaredReads` declares for those scripts. If a script reads a file that the declaration misses, an edit to that file leaves the case stale. Add the missed file to the declaration. A declaration that adds a file reruns every case that loads the plugin.

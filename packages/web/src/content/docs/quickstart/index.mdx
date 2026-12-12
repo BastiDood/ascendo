@@ -10,14 +10,14 @@ import Entry from '#features/file-tree/entry.astro';
 
 import RuntimeExample from '#features/docs/runtime-example.astro';
 
-Run these commands from the directory that holds your plugins. Start with one task you already know how to check.
+Start in the directory that holds your plugin or marketplace. You will build a [suite](/docs/glossary/#suite) in `evals/`, give the agent one task, and compare its answers with and without your plugin.
 
 > [!NOTE] Requirements
 > Ascendo requires Node.js 26.12 or later. Use the Node version listed in the `engines` field of `@ascendo/cli`. The [releases page](https://github.com/BastiDood/ascendo/releases) lists the changes of each version.
 
 ## Install the Packages
 
-Choose your agent runtime. The install command and [configuration](#write-the-configuration) follow your selection.
+Choose the [agent runtime](/docs/glossary/#agent-runtime) that will try the task. The configuration calls it `harness`. The install command and [configuration](#write-the-configuration) follow your selection.
 
 <div class="group/runtime">
 
@@ -84,6 +84,8 @@ List in `.ascignore` the files to keep out of your plugins. It uses the syntax o
 
 ## Write the First Cases
 
+A **case** is one task. Its [role](/docs/glossary/#role) says what you expect from the plugin. Here we want the plugin to help diagnose a failing test. Use `target`. For a task the agent already handles well, use `canary` to check that the plugin preserves that ability.
+
 Each case is a directory below `evals/+cases/`. Its path there is its ID. Save this message in `evals/+cases/tests/triage/+prompt.md`:
 
 ```md
@@ -97,7 +99,9 @@ The test expects the total for three items at $4 each to be $12.
 It got $7. The function returns `quantity + unitPrice`.
 ```
 
-Create `+graders/` beside the prompt. Save this rubric as `names-cause.md` inside it. A `.md` grader is a judge: a model grades the run against its rubric.
+The lines between the two `---` markers are settings called **front matter**. The text below them is the prompt the agent receives.
+
+A [grader](/docs/graders/) checks the result of each try. Create `+graders/` beside the prompt. Save this rubric as `names-cause.md` inside it. A Markdown grader is a [judge](/docs/graders/#judges). A model uses the rubric to decide whether the answer passes.
 
 ```md
 PASS if the reply identifies addition as the cause and suggests
@@ -138,7 +142,9 @@ Its path below `+cases/` makes `tests/triage` the ID of the case.
 pnpm asc run lite
 ```
 
-`asc run lite` runs every case 3 times with your plugin and 3 times without it. It grades every run. Read the verdict for each role. If you see `INCONCLUSIVE`, the evidence is still too uncertain to decide. Read the report with the help of [Reports](/docs/reports/). Fix the cases until their runs pass and fail for the intended reasons.
+One graded try is a [run](/docs/glossary/#run). The first [wave](/docs/glossary/#wave) gives you three runs without the plugin (the baseline) and three with it. For this case, check whether the answers identify the wrong operator. [Inspect the individual runs](/docs/reports/#read-single-runs) to make sure the judge rewards the right answers.
+
+Then read the [verdict](/docs/verdicts/) for your targets. If you see `INCONCLUSIVE`, the evidence is still too uncertain to decide whether the plugin helps.
 
 Ascendo stores every run in `.ascendo/store/`. Your agent can investigate the transcripts there. A later `asc run` reuses the runs that your changes did not affect.
 
@@ -148,7 +154,7 @@ Ascendo stores every run in `.ascendo/store/`. Your agent can investigate the tr
 pnpm asc run full
 ```
 
-`asc run full` continues from the stored runs. If the first wave leaves a role short of its precision target, Ascendo can add a second wave. `maxRuns` in `+config.ts` caps it at 10 runs per case and side by default. Its report is the first one eligible as a pin.
+`asc run full` continues from the stored runs. If the first wave leaves a role short of its [precision target](/docs/verdicts/#run-planning), Ascendo can add a second wave. `maxRuns` in `+config.ts` caps it at 10 runs per case and side by default. You can save the scores from a completed `full` evaluation of the whole suite as a reference for future runs. Ascendo calls that reference a [pin](/docs/reports/#pins).
 
 ## Pin the Report
 

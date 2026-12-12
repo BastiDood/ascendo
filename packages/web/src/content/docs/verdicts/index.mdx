@@ -8,13 +8,13 @@ order: 1
 import { PrecisionExplorer } from '#features/demos/precision-explorer.tsx';
 import { VerdictExplorer } from '#features/demos/verdict-explorer.tsx';
 
-Start with the verdict for each role. A higher score is encouraging. The interval tells you whether the gain is clear enough to trust.
+A score tells you how well the agent did on one run. A **verdict** tells you what the evidence supports across cases with the same [role](/docs/glossary/#role). For targets, look for a gain. For canaries, check that the plugin preserves an existing ability.
 
 ## Each Case Is Compared with Itself
 
 Suppose a case scores 60% on average without your plugin and 80% with it. The gain for that case is 20 percentage points.
 
-Ascendo calculates that difference for every case. It averages the differences within each role. Each case counts equally. The 95% interval around that average shows how much uncertainty remains. Targets and canaries get separate verdicts.
+Ascendo calculates that difference for every case. It averages the differences within each role. Each case counts equally. The report shows a range around that average called a **95% confidence interval**. A wider range means more uncertainty about the size of the change. Targets and canaries get separate verdicts.
 
 A case lacking a finished run on either side is not counted. It appears under `excluded`.
 
@@ -32,7 +32,7 @@ The threshold for each role is called its **floor**. If the whole interval falls
 - `INCONCLUSIVE` means the suite cannot tell yet. It does not mean your plugin has no effect.
 - A canary can never show that your plugin has no effect. It can show that the loss stays below 10 percentage points.
 
-Leave the mean difference at 8%. Lower the half width from 12% to 6%. The mean stays the same. The interval now clears zero. Switch to Canary to see how the threshold changes.
+Try a gain of 8 percentage points below. The **half width** is the distance from the average to either end of this example interval. At 12 points, the range runs from -4 to +20. Lower the half width to 6 points. The range now runs from +2 to +14. The estimated gain stayed the same. The whole interval now clears zero. Switch to Canary to see how the threshold changes.
 
 <VerdictExplorer client:visible role="target" estimate={0.08} half={0.12} />
 
@@ -43,7 +43,7 @@ The interval combines two sources of uncertainty:
 - **How much the cases differ from each other.** This part requires at least two cases.
 - **The random variation from run to run.** This part pools all runs of each side. It still allows for uncertainty when every run passes or every run fails.
 
-The interval spans both. A verdict therefore never claims more than either one supports. For example, suppose every canary passes all three runs on each side in the first wave. The cases then do not differ at all. The run-to-run part alone decides. With 12 such canaries the verdict is `SUSTAINED`. With 8 it is `INCONCLUSIVE`. [The Math](#the-interval) gives the formulas.
+The interval spans both. A verdict therefore never claims more than either one supports. For example, suppose every canary passes all three runs on each side in the first [wave](/docs/glossary/#wave). The cases then do not differ at all. The run-to-run part alone decides. With 12 such canaries the verdict is `SUSTAINED`. With 8 it is `INCONCLUSIVE`. [The Math](#the-interval) gives the formulas.
 
 ## Detectable
 
@@ -51,7 +51,7 @@ The interval spans both. A verdict therefore never claims more than either one s
 
 ## Precision
 
-Two things make the interval narrow: more cases and more runs per case. They do not help equally.
+Precision describes how tightly you can estimate the change in score. You can narrow the interval by adding cases or repeating each case more often. They do not help equally.
 
 - More runs reduce only the noise within each case. More cases reduce both that noise and the spread between cases.
 - Cases whose scores rise and fall together count for less than their number suggests. Variants of one scenario do this. So do cases that continue the same recorded conversation.

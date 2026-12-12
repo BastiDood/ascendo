@@ -10,6 +10,8 @@ import Entry from '#features/file-tree/entry.astro';
 
 [Claude Code](/docs/claude-code/) and [Codex](/docs/codex/) each load your plugin in their own way. This page turns those rules into a layout that keeps reruns few and cheap.
 
+Ascendo tracks the pieces of a plugin that a run can read separately. Each piece is an [excerpt](/docs/glossary/#excerpt). For example, the agent can see a skill description without opening the instructions in its body.
+
 Ascendo stores every run. After an edit to your plugin, it reruns only the cases whose stored runs read a changed excerpt. The savings depend on Ascendo seeing which files a run touched. Where it cannot see that, it assumes the run loaded the whole plugin. So build the plugin from small, separate files. Avoid anything that hides what the agent opened.
 
 Each agent runtime adds its own always-loaded files and its own ways to run plugin code. The pages of [Claude Code](/docs/claude-code/#always-loaded-files) and [Codex](/docs/codex/#always-loaded-files) list them.
