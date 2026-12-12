@@ -90,11 +90,11 @@ import BaseLayout from '#layout/index.astro';
 					Mock MCP Servers with SQLite
 				</h3>
 				<p class="mt-3 leading-relaxed text-muted-foreground">
-					Define each tool once on a local <a href="/docs/fake-servers/">fake server</a>.
-					Seed order 1042 in{' '}
-					<code class="font-mono text-[0.9em] text-foreground">+world.ts</code> so both
-					sides start with the same rows. No refund reaches a real customer. Use joins,
-					FTS5 full-text search, or{' '}
+					Implement your MCP tools on a local{' '}
+					<a href="/docs/fake-servers/">fake server</a>. Set the starting data in{' '}
+					<code class="font-mono text-[0.9em] text-foreground">+world.ts</code>. Every run
+					starts with the same rows, so you can test writes without touching production
+					data. SQLite supports joins, FTS5 full-text search, or{' '}
 					<code class="font-mono text-[0.9em] text-foreground">vec0</code> tables for
 					vector search.
 				</p>
@@ -102,11 +102,10 @@ import BaseLayout from '#layout/index.astro';
 					Fork a Multi-Turn Conversation
 				</h3>
 				<p class="mt-3 leading-relaxed text-muted-foreground">
-					Record the customer reporting a damaged item. Try the refund and replacement
-					prompts below. Their{' '}
-					<code class="font-mono text-[0.9em] text-foreground">after</code> fields{' '}
-					<a href="/docs/cases/#conversations">resume the same turn</a> in each condition.
-					Both cases inherit its files and database state.
+					Test different follow-up prompts without repeating the conversation from
+					scratch. Set <code class="font-mono text-[0.9em] text-foreground">after</code>{' '}
+					in each case to <a href="/docs/cases/#conversations">resume the same turn</a>.
+					Each branch starts with the files and database state from that turn.
 				</p>
 				<div class="group/branch mt-5 overflow-hidden rounded-lg border bg-card text-sm">
 					<fieldset class="flex border-b">
@@ -183,15 +182,12 @@ import BaseLayout from '#layout/index.astro';
 
 	<section class="page-frame grid grid-cols-1 items-center gap-6 py-16 lg:grid-cols-[minmax(0,3fr)_2fr] lg:gap-14 lg:py-24">
 		<div>
-			<h2 class="text-3xl font-semibold tracking-tight sm:text-4xl">
-				Why did the refund fail?
-			</h2>
+			<h2 class="text-3xl font-semibold tracking-tight sm:text-4xl">Why did a run fail?</h2>
 			<p class="mt-3 leading-relaxed text-muted-foreground">
-				A polite reply can hide a full refund. Check the amount in TypeScript. Give a{' '}
-				<a href="/docs/graders/#judges">judge</a> a Markdown rubric for tone. Open an
-				underlined score in this{' '}
-				<code class="font-mono text-[0.9em] text-foreground">lite</code> example to read the
-				reason or the individual votes.
+				Check what the agent did and what it said. Write a TypeScript grader to verify file
+				changes or database rows. Give a <a href="/docs/graders/#judges">judge</a> a
+				Markdown rubric to assess the reply. Open an underlined score in the sample report
+				to see which check failed or how the judge voted.
 			</p>
 			<p class="mt-3 leading-relaxed text-muted-foreground">
 				The optional <a href="/docs/reports/#read-single-runs">HTML report</a> takes you
