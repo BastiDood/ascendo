@@ -1,4 +1,4 @@
-import { posix, relative } from 'node:path';
+import { join, posix, relative } from 'node:path';
 
 import { toPosix } from '#posix.ts';
 import { groupServerFiles } from '#suite/servers.ts';
@@ -13,26 +13,30 @@ const FROM = posix.dirname(OUTPUT);
 
 /**
  * Resolves the schema and tool modules of each server to the specifiers that the declaration file
- * imports. `paths` are the server module paths inside the project `root`.
+ * imports. `paths` are the server module paths relative to the Suite.
  */
 export function planServers(
 	imports: readonly SubpathImport[],
 	root: string,
+	suite: string,
 	paths: readonly string[],
 ) {
-	const files = paths.map(path => toPosix(relative(root, path)));
-
-	return groupServerFiles(files).map(({ id, schema, tools }) => {
-		const modules = tools.map(({ name, file }) => ({
+	return groupServerFiles(paths).map(({ id, schema, tools }) => {
+		const modules = tools.map(({ name, manifest }) => ({
 			name,
-			specifier: toSpecifier({ imports, file, from: FROM }),
+			specifier: specifier(manifest),
 		}));
 
 		const server: ServerModules = { id, tools: modules };
 		if (typeof schema !== 'undefined') {
-			server.schema = toSpecifier({ imports, file: schema, from: FROM });
+			server.schema = specifier(schema);
 		}
 
 		return server;
 	});
+
+	function specifier(path: string) {
+		const file = toPosix(relative(root, join(suite, path)));
+		return toSpecifier({ imports, file, from: FROM });
+	}
 }

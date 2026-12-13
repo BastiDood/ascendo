@@ -3,9 +3,10 @@ import { join } from 'node:path';
 import type { PluginScope } from '#adapter/harness.ts';
 import { artifactsDirectory } from '#artifacts.ts';
 
-import { digestWithImports, ImportRecorder } from './digest/index.ts';
+import { digestValue, digestWithImports, ImportRecorder } from './digest/index.ts';
 import { discoverSuite, type DiscoveredPlugin } from './discover/index.ts';
 import type { DigestedServer, ObservedCopy } from './invocation.ts';
+import { Memo } from './memo.ts';
 import { excerptIndexOf } from './observe/index.ts';
 import { pathTrieOf } from './observe/mention.ts';
 import {
@@ -15,6 +16,7 @@ import {
 	type LoadedSource,
 	type Plugin,
 } from './plugin/index.ts';
+import { listTools, type Server } from './servers/index.ts';
 
 /** Where an invocation finds the suite and the plugins. */
 export interface SuiteSource {
@@ -42,13 +44,17 @@ export async function prepareSuite({ root, suite, source }: SuiteSource, directo
 		loaded,
 		join(directory, '+plugins'),
 	);
+	const listings = new Memo(({ tools }: Server) => listTools(tools));
 	const digested = await Promise.all(
 		servers.values().map(async server => {
-			const digest = await digestWithImports(modules, suite, [`+servers/${server.id}`]);
+			const sources = await digestWithImports(modules, suite, [`+servers/${server.id}`]);
+			// A directory digest alone cannot distinguish two orders of the same catalog.
+			const catalog = JSON.stringify(listings.get(server));
+			const digest = digestValue({ catalog, sources });
 			return [server.id, { server, digest } satisfies DigestedServer] as const;
 		}),
 	);
-	return { ...discovered, loaded, modules, servers: new Map(digested) };
+	return { ...discovered, loaded, modules, listings, servers: new Map(digested) };
 }
 
 /** Every copy with its plugin scope for the harness, which discovery checked for every harness of the suite. */

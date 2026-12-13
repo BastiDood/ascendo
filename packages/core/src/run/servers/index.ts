@@ -18,7 +18,13 @@ import {
 } from './tools/index.ts';
 
 export { ResourcesModule } from './resources/index.ts';
-export { ToolModule, listTools, type FaultedTool, type ToolListing } from './tools/index.ts';
+export {
+	HandlerModule,
+	ToolModule,
+	listTools,
+	type FaultedTool,
+	type ToolListing,
+} from './tools/index.ts';
 
 export interface Server {
 	readonly database: ServerDatabase;

@@ -13,7 +13,7 @@ import { readFiles } from './files.ts';
 import type { ToolExport } from './module.ts';
 import { convertError, convertResult } from './result.ts';
 
-export { ToolModule } from './module.ts';
+export { HandlerModule, ToolModule } from './module.ts';
 
 export interface NamedTool {
 	readonly name: string;

@@ -18,7 +18,7 @@ The file system defines the Suite. Discovery loads and checks the whole Suite be
 - A `+` prefix marks a file or a directory that Ascendo prescribes. Its name and its role are fixed. A `+` name is never an ID.
 - The author creates every other name. Below a `+` directory, such a name is an ID in the context of its directory:
   - A server directory name is the server ID.
-  - A Tool file stem is the Tool name.
+  - A Tool directory name is the Tool name.
   - The path of a Case directory below `+cases/` is the Case ID, such as `tracker/search/stale`.
   - A Grader file name is the Grader ID, such as `cites-issue.ts`.
   - A Conversation directory name is the Conversation ID.
@@ -68,10 +68,10 @@ Each Fake Server has its own in-memory SQLite database on `node:sqlite`. Core cr
 
 `+schema.sql` is optional. It holds the statements that the schema layer cannot define, such as FTS5 virtual tables and triggers. Core executes it after the DDL of `+schema.ts`.
 
-A Tool module default-exports its Tool. Its rules are:
+Each public Tool directory in `+servers/<server>/` holds a manifest in `+tool.ts` and a handler in `+handler.ts`. Discovery imports both before it chooses a Generation. This includes the imports of the handler in the Fake Server digest. Only a call runs the handler.
 
-- `input` and `output` implement Standard Schema and Standard JSON Schema. Zod 4.2+ and ArkType implement both. Wrap a Valibot schema with `toStandardJsonSchema`.
-- Ascendo advertises `input` as `inputSchema` and `output` as `outputSchema`. It validates the input of each call and the value of each structured result.
+- The manifest in `+tool.ts` holds `description`, `input`, and optionally `output`. The directory supplies `name`. Both schemas implement Standard Schema and Standard JSON Schema.
+- Ascendo advertises the input and output as JSON object schemas. A fault takes precedence over input validation. The handler imports the Tool from `+tool.ts`. Its helper infers the parsed input and the structured result. It returns the handler unchanged. The Tool never imports its handler. Ascendo validates each structured result against the optional output schema.
 - The optional fields `title`, `annotations`, `icons`, and `_meta` are the fields of the MCP tool definition. Ascendo advertises them in `tools/list` as they are. Claude Code reads the hints in `annotations` for concurrency, retries, and auto-mode permissions. It reads the `anthropic/*` keys in `_meta` for tool search and the result size limit.
 - An unknown key in `annotations` or `icons` fails the Run. Each value in `_meta` must be JSON.
 - The Fake Server does not support tasks. A Tool therefore has no `execution` field.
@@ -265,7 +265,7 @@ The Chain Key covers what changes the Session:
 - the Condition
 - in the Plugin Condition, the surface digest and the scope digest of each Plugin of the Plugin Set (see [Plugins](./src/run/plugin/ARCHITECTURE.md#digests))
 - the Harness ID and the settings of the Harness
-- the Server Set and the contents of each Fake Server in it. An edit of a server outside the Server Set reuses the Chain. A Turn and a Case that continues it count the Server Set of the root Turn.
+- the Server Set and the ordered Tool catalog and full contents of each Fake Server in it. A Tool counts even if no Session called it. A Turn and a Case that continues it count the Server Set of the root Turn.
 - the Case ID
 - the prompt
 - the overrides of the Harness

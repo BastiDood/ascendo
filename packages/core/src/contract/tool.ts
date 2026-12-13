@@ -123,20 +123,21 @@ export interface ToolMetadata {
 	readonly _meta?: Readonly<Record<string, JsonValue>>;
 }
 
-/**
- * The default export of a `+servers/<server>/<tool>.ts` file; the file stem is the tool name.
- * The MCP tool metadata is advertised in `tools/list` as it is.
- */
-export interface Tool<
-	In extends InputSchema,
-	Out extends InputSchema | undefined = undefined,
-> extends ToolMetadata {
-	readonly input: In;
-	/** Advertised as `outputSchema`; types `structured()` and the value graders see. */
-	readonly output?: Out;
-	readonly handler: (
-		ctx: ToolContext<Infer<In>, Out extends InputSchema ? Infer<Out> : JsonValue>,
-	) => ToolResult;
+/** The MCP metadata and schemas supplied to `defineTool`. */
+export interface Tool extends ToolMetadata {
+	readonly input: InputSchema;
+	readonly output?: InputSchema;
+}
+
+type ToolHandler<T extends Tool> = (ctx: ToolContext<Infer<T['input']>, ValueOf<T>>) => ToolResult;
+
+/** Bind the handler's types to the manifest without registering a handler on the shared module. */
+export function defineTool<T extends Tool>(manifest: T) {
+	return { manifest, handler: handler<T> };
+}
+
+function handler<T extends Tool>(fn: ToolHandler<T>) {
+	return fn;
 }
 
 export interface TextResult {

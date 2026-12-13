@@ -62,17 +62,25 @@ const ToolMetadata = z.strictObject({
 	z.ZodType
 >) satisfies z.ZodType<ToolMetadataContract>;
 
-const ToolExport = ToolMetadata.extend({
+const Manifest = ToolMetadata.extend({
 	input: Schema,
 	output: Schema.exactOptional(),
+});
+
+export const HandlerModule = z.object({
 	// Each call returns the result of user code, which the output parses. Ascendo builds the context.
 	// Its schema thus only types it and passes it on as it is. The transform throws the error class
 	// of an invalid result. Its type argument names the result for the declaration of this schema.
-	handler: z.function({
+	default: z.function({
 		input: [z.custom<HandlerContext>()],
 		output: z.unknown().transform<ToolResult>(parseToolResult),
 	}),
 });
-export type ToolExport = z.infer<typeof ToolExport>;
 
-export const ToolModule = z.object({ default: ToolExport });
+export interface ToolExport extends z.infer<typeof Manifest> {
+	readonly handler: z.infer<typeof HandlerModule>['default'];
+}
+
+export const ToolModule = z.object({
+	default: z.strictObject({ manifest: Manifest, handler: z.function() }),
+});

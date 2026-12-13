@@ -10,7 +10,9 @@ describe('declaration rendering', () => {
 			{
 				id: 'tracker',
 				schema: '#evals/+servers/tracker/+schema.ts',
-				tools: [{ name: 'get_issue', specifier: '#evals/+servers/tracker/get_issue.ts' }],
+				tools: [
+					{ name: 'get_issue', specifier: '#evals/+servers/tracker/get_issue/+tool.ts' },
+				],
 			},
 			{ id: 'clock', tools: [] },
 		]);
@@ -27,7 +29,7 @@ describe('declaration rendering', () => {
 				'\t\t\tschema: typeof import("#evals/+servers/tracker/+schema.ts");',
 				'\t\t\trows: import("@ascendo/state-drizzle").Rows<typeof import("#evals/+servers/tracker/+schema.ts")>;',
 				'\t\t\ttools: {',
-				'\t\t\t\t"get_issue": typeof import("#evals/+servers/tracker/get_issue.ts").default;',
+				'\t\t\t\t"get_issue": typeof import("#evals/+servers/tracker/get_issue/+tool.ts").default.manifest;',
 				'\t\t\t};',
 				'\t\t};',
 				'\t\t"clock": {',

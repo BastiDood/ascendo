@@ -55,6 +55,7 @@ export type {
 	ToolMetadata,
 	ToolResult,
 } from '#contract/tool.ts';
+export { defineTool } from '#contract/tool.ts';
 export type { Fault, Faults, ServerWorld, World } from '#contract/world.ts';
 
 export { localDirectory } from '#artifacts.ts';

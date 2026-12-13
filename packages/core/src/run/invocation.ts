@@ -24,7 +24,7 @@ export interface ObservedCopy extends ScopedCopy {
 	readonly index: ExcerptIndex;
 }
 
-/** A fake server with the digest of its directory and of the modules that it imports from elsewhere. */
+/** A Fake Server with the digest of its ordered Tool catalog, directory, and imports. */
 export interface DigestedServer {
 	readonly server: Server;
 	readonly digest: string;
@@ -60,7 +60,7 @@ export interface Invocation {
 	/** No key covers them, so that an upgrade reuses the store and marks what it reuses as stale. */
 	readonly versions: HarnessVersions;
 	readonly templates: Memo<Server, Promise<Uint8Array>>;
-	/** `tools/list` of the fake server, which converts every schema to JSON Schema. */
+	/** The ordered Tool definitions advertised by each Fake Server. */
 	readonly listings: Memo<Server, ToolListing>;
 	/** The copy of the start of each selected case, or of the conversation that the case continues. */
 	readonly starts: ReadonlyMap<StartOrigin, StartCopy>;

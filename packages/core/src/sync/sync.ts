@@ -7,6 +7,7 @@ import { sum } from 'd3-array';
 import { prepareArtifacts } from '#artifacts.ts';
 import { toPosix } from '#posix.ts';
 import { assertSuiteDirectory } from '#suite/directory.ts';
+import { SERVER_FILES } from '#suite/servers.ts';
 
 import { OUTPUT, planServers } from './plan.ts';
 import { renderServers } from './render.ts';
@@ -19,19 +20,15 @@ export interface SyncOptions {
 	readonly suite: string;
 }
 
-/**
- * Globs `<suite>/+servers/*\/*.ts`, reads the `imports` field of `<root>/package.json`, and writes
- * `<root>/.ascendo/local/types/servers.d.ts`. Fails when `suite` is not a directory, so that a wrong path
- * cannot overwrite the declaration file with no servers.
- */
+/** Generate the registry from paths without executing Suite modules. */
 export async function sync({ root, suite }: SyncOptions) {
 	await assertSuiteDirectory(suite);
 
 	const [paths, imports] = await Promise.all([
-		listServerFiles(suite),
+		Array.fromAsync(glob(SERVER_FILES, { cwd: suite }), toPosix),
 		readImports(join(root, 'package.json')),
 	]);
-	const servers = planServers(imports, root, paths);
+	const servers = planServers(imports, root, suite, paths);
 
 	const config = toSpecifier({
 		imports,
@@ -45,12 +42,6 @@ export async function sync({ root, suite }: SyncOptions) {
 
 	const tools = sum(servers, ({ tools: { length } }) => length);
 	return { output, servers: servers.length, tools };
-}
-
-async function listServerFiles(suite: string) {
-	return await Array.fromAsync(glob('+servers/*/*.ts', { cwd: suite }), path =>
-		join(suite, path),
-	);
 }
 
 async function readImports(manifest: string) {

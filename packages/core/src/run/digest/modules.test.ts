@@ -7,20 +7,21 @@ import { hashFile } from './hash.ts';
 import { ModuleGraph } from './modules.ts';
 
 const SUITE = resolve('evals');
+const HANDLER = '+servers/docs/search/+handler.ts';
+const MANIFEST = '+servers/docs/search/+tool.ts';
 
 describe(ModuleGraph, () => {
 	test('hashes only the loaded view of a source buffer', () => {
 		expect.assertions(1);
 
 		const graph = new ModuleGraph(SUITE);
-		const path = '+servers/docs/search.ts';
 		const buffer = new TextEncoder().encode('xexport default handler;y');
 
-		graph.loaded(urlOf(path), buffer.subarray(1, -1));
+		graph.loaded(urlOf(HANDLER), buffer.subarray(1, -1));
 
 		const { loaded } = graph.dependencies(SUITE, ['+servers/docs']);
 
-		expect(loaded.get(join(SUITE, path))).toBe(
+		expect(loaded.get(join(SUITE, HANDLER))).toBe(
 			hashFile(new TextEncoder().encode('export default handler;')),
 		);
 	});
@@ -49,7 +50,7 @@ describe(ModuleGraph, () => {
 
 		const original = new ModuleGraph(SUITE);
 		const redirected = new ModuleGraph(SUITE);
-		const importer = urlOf('+servers/docs/search.ts');
+		const importer = urlOf(HANDLER);
 		const open = urlOf('_shared/open.ts');
 		const closed = urlOf('_shared/closed.ts');
 
@@ -73,7 +74,7 @@ describe(ModuleGraph, () => {
 		expect.assertions(2);
 
 		const graph = new ModuleGraph(SUITE);
-		const importer = urlOf('+servers/docs/search.ts');
+		const importer = urlOf(HANDLER);
 		const file = urlOf('_shared/data.ts');
 
 		for (const suffix of ['?first', '?second', '?second#section']) {
@@ -104,12 +105,37 @@ describe(ModuleGraph, () => {
 		]);
 	});
 
+	test('follows a handler through its Tool manifest to shared schema dependencies', () => {
+		expect.assertions(3);
+		const graph = new ModuleGraph(SUITE);
+		graph.record({
+			specifier: './+tool.ts',
+			importer: urlOf(HANDLER),
+			imported: urlOf(MANIFEST),
+		});
+		record(graph, MANIFEST, '_shared/schema.ts');
+		record(graph, '_shared/schema.ts', '_shared/constants.ts');
+		record(graph, HANDLER, '_shared/query.ts');
+
+		const { external, resolutions } = graph.dependencies(SUITE, ['+servers/docs']);
+		expect(external).toStrictEqual(
+			['constants', 'query', 'schema'].map(name => join(SUITE, '_shared', `${name}.ts`)),
+		);
+		expect(resolutions).toHaveLength(4);
+
+		const { external: schemas } = graph.dependencies(SUITE, [MANIFEST]);
+		expect(schemas).toStrictEqual([
+			join(SUITE, '_shared/constants.ts'),
+			join(SUITE, '_shared/schema.ts'),
+		]);
+	});
+
 	test('reaches the suite modules that the paths import, apart from the paths', () => {
 		expect.assertions(2);
 
 		const graph = new ModuleGraph(SUITE);
-		record(graph, '+servers/tracker/create.ts', '_shared/dates.ts');
-		record(graph, '+servers/tracker/create.ts', '+servers/tracker/_query.ts');
+		record(graph, '+servers/tracker/create/+tool.ts', '_shared/dates.ts');
+		record(graph, '+servers/tracker/create/+tool.ts', '+servers/tracker/_query.ts');
 		record(graph, '_shared/dates.ts', '_shared/zones.ts');
 		record(graph, '_shared/zones.ts', '_shared/dates.ts');
 		record(graph, '+cases/stale/+world.ts', '_shared/fixtures.ts');
@@ -130,7 +156,7 @@ describe(ModuleGraph, () => {
 		expect.assertions(1);
 
 		const graph = new ModuleGraph(SUITE);
-		record(graph, '+servers/tracker/create.ts', '../src/parse.ts');
+		record(graph, '+servers/tracker/create/+tool.ts', '../src/parse.ts');
 		record(graph, '../src/parse.ts', '_shared/dates.ts');
 
 		const { external } = graph.dependencies(SUITE, ['+servers']);
@@ -145,7 +171,7 @@ describe(ModuleGraph, () => {
 		expect.assertions(1);
 
 		const graph = new ModuleGraph(SUITE);
-		const importer = urlOf('+servers/tracker/create.ts');
+		const importer = urlOf('+servers/tracker/create/+tool.ts');
 
 		graph.record({ specifier: 'node:fs', importer, imported: 'node:fs' });
 		graph.record({

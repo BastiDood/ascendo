@@ -26,7 +26,7 @@ export function renderServers(config: string, servers: readonly ServerModules[])
 				: `import("@ascendo/state-drizzle").Rows<${schemaType}>`;
 		const toolLines = tools.map(
 			({ name, specifier }) =>
-				`\t\t\t\t${quote(name)}: typeof import(${quote(specifier)}).default;`,
+				`\t\t\t\t${quote(name)}: typeof import(${quote(specifier)}).default.manifest;`,
 		);
 
 		return [

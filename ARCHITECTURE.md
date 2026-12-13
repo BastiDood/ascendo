@@ -148,7 +148,7 @@ The file system defines the Suite. A `+` prefix marks a name that Ascendo prescr
 flowchart TB
     evals["evals/"]
     config["+config.ts: the settings and the Harnesses"]
-    servers["+servers/{server}/: +schema.ts, +schema.sql, and one {tool}.ts per Tool"]
+    servers["+servers/{server}/: +schema.ts, +schema.sql, +resources.ts, {tool}/+tool.ts, and {tool}/+handler.ts"]
     conversations["+conversations/{conversation}/: +world.ts, +workspace/, and one {turn}.md per Turn"]
     cases["+cases/{group}/.../{case}/"]
     prompt["+prompt.md: the first user message and the front matter of the Case"]

@@ -7,35 +7,22 @@ import { parseImports } from './specifier.ts';
 
 const ROOT = resolve('/project');
 
+const SUITE = resolve(ROOT, 'evals');
+
 describe('server planning', () => {
-	test('resolves schema and tool modules through subpath imports', () => {
-		expect.assertions(1);
-
+	test('resolves schema and Tool modules through a subpath import or relative to the generated file', () => {
+		expect.assertions(4);
 		const imports = parseImports({ default: { imports: { '#evals/*': './evals/*' } } });
-		const servers = planServers(imports, ROOT, [
-			resolve(ROOT, 'evals/+servers/tracker/get_issue.ts'),
-			resolve(ROOT, 'evals/+servers/tracker/+schema.ts'),
-		]);
-
-		expect(servers).toStrictEqual([
-			{
-				id: 'tracker',
-				schema: '#evals/+servers/tracker/+schema.ts',
-				tools: [{ name: 'get_issue', specifier: '#evals/+servers/tracker/get_issue.ts' }],
-			},
-		]);
-	});
-
-	test('omits the schema of a server without one and falls back to relative paths', () => {
-		expect.assertions(1);
-
-		const servers = planServers([], ROOT, [resolve(ROOT, 'evals/+servers/clock/now.ts')]);
-
-		expect(servers).toStrictEqual([
-			{
-				id: 'clock',
-				tools: [{ name: 'now', specifier: '../../../evals/+servers/clock/now.ts' }],
-			},
-		]);
+		const servers = [
+			'+servers/tracker/+schema.ts',
+			'+servers/tracker/get/+tool.ts',
+			'+servers/tracker/get/+handler.ts',
+		];
+		const [mapped] = planServers(imports, ROOT, SUITE, servers);
+		expect(mapped?.schema).toBe('#evals/+servers/tracker/+schema.ts');
+		expect(mapped?.tools[0]?.specifier).toBe('#evals/+servers/tracker/get/+tool.ts');
+		const [relative] = planServers([], ROOT, SUITE, servers);
+		expect(relative?.tools[0]?.specifier).toBe('../../../evals/+servers/tracker/get/+tool.ts');
+		expect(relative?.schema).toBe('../../../evals/+servers/tracker/+schema.ts');
 	});
 });

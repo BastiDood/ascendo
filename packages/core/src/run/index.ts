@@ -51,7 +51,6 @@ import {
 	type WaveStop,
 } from './score/index.ts';
 import { selectCases } from './select.ts';
-import { listTools } from './servers/index.ts';
 import { harnessesOf, judgeOf, resolveSettings } from './settings.ts';
 import { copyStarts } from './starts.ts';
 import { RateLimitedError, stopOf, type RateLimit } from './stop.ts';
@@ -150,6 +149,7 @@ export async function runSuite({
 		config,
 		servers,
 		cases: discovered,
+		listings,
 		modules,
 		plugins,
 		loaded,
@@ -184,7 +184,7 @@ export async function runSuite({
 		plugins,
 		servers,
 		templates: new Memo(async server => await createTemplate(server, config.database)),
-		listings: new Memo(({ tools }) => listTools(tools)),
+		listings,
 		starts,
 		graderDigests: new Memo(
 			async ({ directory: own }) => await digestWithImports(modules, own, ['+graders']),

@@ -12,10 +12,10 @@ import { toPosix } from '#posix.ts';
 import { ServerDatabase } from '#run/database.ts';
 import { declaredReadsOf, parseFrontMatter, splitFrontMatter } from '#run/plugin/index.ts';
 import type { Role } from '#run/role.ts';
-import { ResourcesModule, ToolModule, type Server } from '#run/servers/index.ts';
+import { HandlerModule, ResourcesModule, ToolModule, type Server } from '#run/servers/index.ts';
 import { harnessesOf } from '#run/settings.ts';
 import { assertSuiteDirectory } from '#suite/directory.ts';
-import { groupServerFiles, type ServerFiles } from '#suite/servers.ts';
+import { groupServerFiles, SERVER_FILES, type ServerFiles } from '#suite/servers.ts';
 
 import { checkAdapters } from './adapters.ts';
 import { groupCaseFiles, type GraderFile, type CaseFiles } from './cases.ts';
@@ -51,8 +51,6 @@ import {
 import { selectServers } from './servers.ts';
 import { resolveTriggers, type ExpectedTrigger, type HarnessScopes } from './triggers.ts';
 import { resolveWorld, type ServerStart } from './worlds.ts';
-
-const SERVER_FILES = ['+servers/*/*.ts', '+servers/*/+schema.sql'];
 
 const CASE_FILES = [
 	'+cases/**/+prompt.md',
@@ -255,9 +253,15 @@ async function loadServer(
 		typeof schema === 'undefined' ? {} : importModule(suite, schema, SchemaModule),
 		typeof sql === 'undefined' ? sql : importText(suite, sql),
 		Promise.all(
-			tools.map(async ({ name, file }) => {
-				const { default: tool } = await importModule(suite, file, ToolModule);
-				return { name, tool };
+			tools.map(async ({ name, manifest, handler }) => {
+				const [definition, implementation] = await Promise.all([
+					importModule(suite, manifest, ToolModule),
+					importModule(suite, handler, HandlerModule),
+				]);
+				return {
+					name,
+					tool: { ...definition.default.manifest, handler: implementation.default },
+				};
 			}),
 		),
 		typeof resources === 'undefined'

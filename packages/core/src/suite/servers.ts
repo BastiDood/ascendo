@@ -2,13 +2,22 @@ import { posix } from 'node:path';
 
 import type { Writable } from 'type-fest';
 
+import { AscendoError } from '#errors.ts';
 import { compareCodeUnits } from '#order.ts';
 
 import { isModule, isPublic, stemOf } from './names.ts';
 
+export const SERVER_FILES = [
+	'+servers/*/*.ts',
+	'+servers/*/+schema.sql',
+	'+servers/*/*/+tool.ts',
+	'+servers/*/*/+handler.ts',
+];
+
 export interface ToolFile {
 	readonly name: string;
-	readonly file: string;
+	readonly manifest: string;
+	readonly handler: string;
 }
 
 export interface ServerFiles {
@@ -19,12 +28,17 @@ export interface ServerFiles {
 	readonly tools: readonly ToolFile[];
 }
 
-/**
- * The paths must be POSIX. The server ID is the name of the parent directory because `sync` passes
- * paths relative to the project root, below any suite directory.
- */
+export class InvalidToolLayoutError extends AscendoError {
+	override readonly name = 'InvalidToolLayoutError';
+}
+
+/** Discovery and sync both pass POSIX paths relative to the suite. */
 export function groupServerFiles(paths: readonly string[]) {
-	return Map.groupBy(paths, file => posix.basename(posix.dirname(file)))
+	return Map.groupBy(paths, file => {
+		const [, id] = file.split('/');
+		if (typeof id === 'undefined') throw new TypeError(`Missing server ID in ${file}.`);
+		return id;
+	})
 		.entries()
 		.filter(([id]) => isPublic(id))
 		.map(([id, files]) => toServer(id, files))
@@ -35,7 +49,14 @@ export function groupServerFiles(paths: readonly string[]) {
 function toServer(id: string, files: readonly string[]) {
 	const tools: ToolFile[] = [];
 	const server: Writable<ServerFiles> = { id, tools };
+	const entries = new Set(files);
+	const directories = new Set<string>();
 	for (const file of files) {
+		const directory = posix.dirname(file);
+		if (directory !== `+servers/${id}`) {
+			if (isPublic(posix.basename(directory))) directories.add(directory);
+			continue;
+		}
 		switch (posix.basename(file)) {
 			case '+schema.sql':
 				server.sql = file;
@@ -47,15 +68,22 @@ function toServer(id: string, files: readonly string[]) {
 				server.resources = file;
 				break;
 			default:
-				addTool(tools, file);
+				if (file.endsWith('.ts') && isModule(stemOf(file))) {
+					throw new InvalidToolLayoutError(
+						`Unexpected Tool file ${file}. Each Tool needs a directory with +tool.ts and +handler.ts.`,
+					);
+				}
 		}
 	}
 
+	for (const directory of directories) {
+		const manifest = `${directory}/+tool.ts`;
+		const handler = `${directory}/+handler.ts`;
+		for (const path of [manifest, handler]) {
+			if (!entries.has(path)) throw new InvalidToolLayoutError(`Missing Tool file ${path}.`);
+		}
+		tools.push({ name: posix.basename(directory), manifest, handler });
+	}
 	tools.sort(({ name: a }, { name: b }) => compareCodeUnits(a, b));
 	return server;
-}
-
-function addTool(tools: ToolFile[], file: string) {
-	const name = stemOf(file);
-	if (file.endsWith('.ts') && isModule(name)) tools.push({ name, file });
 }

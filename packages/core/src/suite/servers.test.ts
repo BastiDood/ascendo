@@ -3,53 +3,64 @@ import { describe, expect, test } from 'vitest';
 import { groupServerFiles } from './servers.ts';
 
 describe('server grouping', () => {
-	test('groups tools, schema files, and a resource catalog by server', () => {
+	test('pairs each manifest with the handler of the same server and tool in name order', () => {
 		expect.assertions(1);
-
-		const servers = groupServerFiles([
-			'evals/+servers/tracker/search_issues.ts',
-			'evals/+servers/github/get_pr.ts',
-			'evals/+servers/tracker/+schema.ts',
-			'evals/+servers/tracker/+schema.sql',
-			'evals/+servers/tracker/+resources.ts',
-			'evals/+servers/tracker/get_issue.ts',
+		const paths = ['tracker/search', 'docs/search', 'tracker/get'].flatMap(path => [
+			`+servers/${path}/+handler.ts`,
+			`+servers/${path}/+tool.ts`,
 		]);
-
+		const servers = groupServerFiles([
+			...paths,
+			'+servers/tracker/+schema.ts',
+			'+servers/tracker/+schema.sql',
+			'+servers/tracker/+resources.ts',
+			'+servers/tracker/types.d.ts',
+			'+servers/tracker/get.test.ts',
+			'+servers/docs/_shared/+handler.ts',
+			'+servers/_private/get/+tool.ts',
+			'+servers/docs/+reserved.ts',
+			'+servers/docs/_helper.ts',
+		]);
 		expect(servers).toStrictEqual([
 			{
-				id: 'github',
-				tools: [{ name: 'get_pr', file: 'evals/+servers/github/get_pr.ts' }],
+				id: 'docs',
+				tools: [
+					{
+						name: 'search',
+						manifest: '+servers/docs/search/+tool.ts',
+						handler: '+servers/docs/search/+handler.ts',
+					},
+				],
 			},
 			{
 				id: 'tracker',
-				schema: 'evals/+servers/tracker/+schema.ts',
-				sql: 'evals/+servers/tracker/+schema.sql',
-				resources: 'evals/+servers/tracker/+resources.ts',
+				schema: '+servers/tracker/+schema.ts',
+				sql: '+servers/tracker/+schema.sql',
+				resources: '+servers/tracker/+resources.ts',
 				tools: [
-					{ name: 'get_issue', file: 'evals/+servers/tracker/get_issue.ts' },
-					{ name: 'search_issues', file: 'evals/+servers/tracker/search_issues.ts' },
+					{
+						name: 'get',
+						manifest: '+servers/tracker/get/+tool.ts',
+						handler: '+servers/tracker/get/+handler.ts',
+					},
+					{
+						name: 'search',
+						manifest: '+servers/tracker/search/+tool.ts',
+						handler: '+servers/tracker/search/+handler.ts',
+					},
 				],
 			},
 		]);
 	});
 
-	test('ignores private files, other framework files, tests, and declarations', () => {
-		expect.assertions(1);
-
-		const servers = groupServerFiles([
-			'evals/+servers/tracker/_helpers.ts',
-			'evals/+servers/tracker/+other.ts',
-			'evals/+servers/tracker/get_issue.test.ts',
-			'evals/+servers/tracker/types.d.ts',
-			'evals/+servers/_shared/util.ts',
-			'evals/+servers/tracker/get_issue.ts',
-		]);
-
-		expect(servers).toStrictEqual([
-			{
-				id: 'tracker',
-				tools: [{ name: 'get_issue', file: 'evals/+servers/tracker/get_issue.ts' }],
-			},
-		]);
+	test('rejects a missing half of a tool and a public module outside a tool directory', () => {
+		expect.assertions(3);
+		expect(() => groupServerFiles(['+servers/docs/search/+tool.ts'])).toThrow(
+			'search/+handler.ts',
+		);
+		expect(() => groupServerFiles(['+servers/docs/search/+handler.ts'])).toThrow(
+			'search/+tool.ts',
+		);
+		expect(() => groupServerFiles(['+servers/docs/search.ts'])).toThrow('search.ts');
 	});
 });
