@@ -32,6 +32,9 @@ export function mcpResourceOf<Value extends ResourceMetadata>({
 	...value
 }: Value) {
 	const fields: ListingFields = {};
+	const { _meta: meta } = value;
+
+	if (typeof meta !== 'undefined') Object.assign(value, { _meta: structuredClone(meta) });
 	if (typeof icons !== 'undefined') {
 		fields.icons = icons.map(icon => copyIcon(icon));
 	}
@@ -40,7 +43,7 @@ export function mcpResourceOf<Value extends ResourceMetadata>({
 		fields.annotations =
 			typeof audience === 'undefined' ? rest : { ...rest, audience: [...audience] };
 	}
-	return Object.assign(structuredClone(value), fields);
+	return Object.assign(value, fields);
 }
 
 function copyIcon({ sizes, ...icon }: Icon) {

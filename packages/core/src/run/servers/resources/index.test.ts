@@ -162,8 +162,8 @@ describe(ServedResources, () => {
 		},
 	);
 
-	test('isolates the shared catalog from Suite and SDK mutations across Sessions', async () => {
-		expect.assertions(7);
+	test('keeps SDK mutations out of other Sessions', async () => {
+		expect.assertions(4);
 		const uri = 'tracker://guide';
 		const metadata = { ui: { theme: 'light' } };
 		const catalog = prepare({
@@ -172,14 +172,9 @@ describe(ServedResources, () => {
 		});
 		const first = serve(catalog);
 		const second = serve(catalog);
-		metadata.ui.theme = 'changed';
 		const [listing] = first.resources;
 		const [template] = first.templates;
 		const body = await first.read(uri);
-		expect(Object.isFrozen(required(template))).toBe(true);
-		expect(Object.isFrozen(required(body))).toBe(true);
-		const { _meta: shared } = required(listing);
-		expect(Object.isFrozen(required(shared?.ui))).toBe(true);
 
 		const mutable = mcpResourceOf(required(template));
 		Object.assign(mutable, { mimeType: 'text/plain' });

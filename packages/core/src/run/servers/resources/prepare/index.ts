@@ -54,23 +54,15 @@ function prepareResources(
 		if (typeof metadata.mimeType !== 'undefined') body.mimeType = metadata.mimeType;
 		const { _meta: meta } = metadata;
 		if (typeof meta !== 'undefined') Object.assign(body, { _meta: meta });
-		bodies.set(uri, Object.freeze(body));
+		bodies.set(uri, body);
 		listings.push({ uri, ...metadata });
 	}
 
-	return Object.freeze({
-		resources: freeze(listings),
-		templates: freeze(templateListings),
+	return {
+		resources: listings,
+		templates: templateListings,
 		bodies,
 		routes: templates,
 		fallback: read,
-	});
-}
-
-/** Only parsed listing data belongs to the catalog. No Suite objects or callbacks are frozen. */
-function freeze<Value>(value: Value): Readonly<Value> {
-	if (typeof value === 'object' && value !== null) {
-		for (const child of Object.values(value)) freeze(child);
-	}
-	return Object.freeze(value);
+	};
 }
