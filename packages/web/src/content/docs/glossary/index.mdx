@@ -44,6 +44,8 @@ Start with a [case](#case) to see what you test. Follow a [run](#run) to see wha
   runs on both sides. `asc run lite` performs one wave. `asc run full` can add a second.
 - <strong id="fake-server">Fake server</strong>: a stand-in for one MCP server. It lives in `+servers/<server>/`. It answers from its own SQLite database. See [Fake Servers](/docs/fake-servers/).
 - <strong id="tool">Tool</strong>: one file in a fake server. It defines one MCP tool.
+- <strong id="resource">Resource</strong>: content that a fake server serves at an MCP URI. It can
+  come from a fixture or depend on the current session.
 - <strong id="world">World</strong>: the data each fake server starts with in a case, plus any
   errors you inject.
 - <strong id="workspace">Workspace</strong>: the files in the working directory of the agent when a
