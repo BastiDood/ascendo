@@ -65,7 +65,7 @@ export interface StoredGeneration {
 
 /** How an invocation chooses the generation of a chain. */
 interface GenerationRule {
-	/** `--force` deleted every stored generation, so that the chain starts at generation 1. */
+	/** `--refresh` deleted every stored generation, so that the chain starts at generation 1. */
 	readonly force: boolean;
 	/** The completed attempts that a generation needs to be reused. */
 	readonly minimum: number;
@@ -146,14 +146,14 @@ interface Reused {
 
 /**
  * The lookup found no stored attempt to compare with. That happens on the first run of a chain. It also
- * happens after a change of what its key covers or after a `--force` run that stopped before it stored
+ * happens after a change of what its key covers or after a `--refresh` run that stopped before it stored
  * an attempt.
  */
 interface NewChain {
 	readonly type: 'new';
 }
 
-/** `--force` started the generation. */
+/** `--refresh` started the generation. */
 interface Forced {
 	readonly type: 'forced';
 }
@@ -207,7 +207,7 @@ type CheckedGeneration = ReadableGeneration | UnreadableGeneration;
  * observation of every attempt, errored attempts included, has the same digest now and when it holds
  * the minimum of completed attempts. The valid generation with the most completed attempts wins, the
  * lower number on a tie. Without one, the chain starts the generation after the highest one.
- * `--force` starts generation 1 after it deleted every stored generation. `reuse` says why the
+ * `--refresh` starts generation 1 after it deleted every stored generation. `reuse` says why the
  * invocation reuses the generation or runs its attempts again.
  */
 export function chooseGeneration(

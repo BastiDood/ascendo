@@ -8,7 +8,6 @@ import { CONDITIONS } from './condition.ts';
 import { createTemplate } from './database.ts';
 import { digestWithImports } from './digest/index.ts';
 import type { Case } from './discover/index.ts';
-import { readUnless } from './files.ts';
 import { observationDigests } from './generation.ts';
 import { digestGrader } from './grade/index.ts';
 import { Homes } from './homes.ts';
@@ -61,14 +60,16 @@ import { TemporaryDirectory } from './temporary.ts';
 import { recordTurn } from './turn.ts';
 import { FIRST_WAVE } from './wave.ts';
 
+export const REFRESH_SCOPES = ['all', ...CONDITIONS] as const;
+
 export interface RunOptions extends SuiteSource {
 	readonly mode: Mode;
 	/** Selects the cases whose ID or group matches one of them; without a glob, every case of the suite runs. */
 	readonly globs: readonly string[];
 	/** The environment of the host. The harness takes its credentials and nothing else from it. */
 	readonly env: Readonly<Record<string, string | undefined>>;
-	/** Replaces selected chains and their recordings in both conditions or in the named condition. */
-	readonly force: Invocation['force'];
+	/** Replaces selected chains and their recordings in all conditions or in the named condition. */
+	readonly refresh?: (typeof REFRESH_SCOPES)[number];
 	/** Finished runs stay in the cache and in the report. */
 	readonly signal: AbortSignal;
 	readonly onRun: (run: RunRecord, progress: Progress) => void;
@@ -97,7 +98,7 @@ export interface HarnessReport {
 interface SharedRun extends Pick<
 	Invocation,
 	| 'root'
-	| 'force'
+	| 'refreshConditions'
 	| 'servers'
 	| 'database'
 	| 'templates'
@@ -139,7 +140,7 @@ export async function runSuite({
 	mode,
 	globs,
 	env,
-	force,
+	refresh,
 	signal,
 	onRun,
 	onPinConflict,
@@ -168,7 +169,9 @@ export async function runSuite({
 		root,
 		mode,
 		env,
-		force,
+		refreshConditions: new Set(
+			CONDITIONS.values().filter(condition => refresh === 'all' || refresh === condition),
+		),
 		signal,
 		failure: new AbortController(),
 		directory,
@@ -232,7 +235,7 @@ async function startHarness(
 	{
 		root,
 		env,
-		force,
+		refreshConditions,
 		signal,
 		failure,
 		directory,
@@ -278,7 +281,7 @@ async function startHarness(
 		plugins,
 		digests: observationDigests(plugins.values()),
 		servers,
-		force,
+		refreshConditions,
 		sandbox: { sessions, judges, ledger: new Ledger() },
 		database,
 		store,
@@ -414,8 +417,8 @@ async function planRuns(
 	const marks = await Promise.all(chains.map(async chain => await markOf(invocation, chain)));
 	const key = planKey(role, marks, maxRuns);
 
-	const { store, force } = invocation;
-	const stored = await readUnless(force !== false, async () => await store.readPlan(key));
+	const { store } = invocation;
+	const stored = await store.readPlan(key);
 	return typeof stored === 'undefined'
 		? await store.writePlan(key, plannedRuns(cases, { runs: FIRST_WAVE, maxRuns }))
 		: stored.runs;

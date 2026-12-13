@@ -116,7 +116,7 @@ async function recordingAt(
 
 /**
  * Copies a recording to `directory`. The sessions that continue it resume the copy. They thus read
- * nothing of the store after the turn released its lock. `--force` of another invocation can then
+ * nothing of the store after the turn released its lock. `--refresh` of another invocation can then
  * replace the recording.
  */
 export async function copyRecording(recording: Recording, directory: string) {

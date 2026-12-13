@@ -83,7 +83,7 @@ describe(chooseGeneration, () => {
 
 // Each test also pins the number. The reason never changes it.
 describe('the reuse of a chosen generation', () => {
-	test('tells a reused generation from a new chain and from `--force`, which restarts at 1', () => {
+	test('distinguishes a reused generation, a new chain, and a refresh that restarts at 1', () => {
 		expect.assertions(3);
 
 		const generations = [stored(1, wave('t1'))];

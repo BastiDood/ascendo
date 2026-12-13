@@ -44,8 +44,8 @@ export interface Invocation {
 	readonly digests: ReadonlyMap<string, string>;
 	/** Every fake server of the suite and its digest by server ID. */
 	readonly servers: ReadonlyMap<string, DigestedServer>;
-	/** Replaces stored generations in both conditions or in the named condition. */
-	readonly force: boolean | Condition;
+	/** The conditions whose selected chains replace their stored generations. */
+	readonly refreshConditions: ReadonlySet<Condition>;
 	readonly sandbox: Sandbox;
 	/** The schema layer of the fake servers; without one, user code receives the SQLite databases. */
 	readonly database: DatabaseAdapter | undefined;

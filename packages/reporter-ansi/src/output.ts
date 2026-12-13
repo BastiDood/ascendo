@@ -96,7 +96,10 @@ export function reportLines(report: Report, paint: Paint) {
 	if (report.stale.length > 0) {
 		sections.push(
 			report.stale.map(runs =>
-				paint('yellow', `${staleText(runs, report)} Run with --force to replace them.`),
+				paint(
+					'yellow',
+					`${staleText(runs, report)} Run with --refresh all to replace them.`,
+				),
 			),
 		);
 	}

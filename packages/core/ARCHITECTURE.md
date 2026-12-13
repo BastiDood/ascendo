@@ -123,7 +123,7 @@ The Harness replaces the temporary directory of the Invocation, the working dire
 
 Only the stored Session of a Recording escapes literal `{{ascendo:` as `{{ascendo::`. The Harness escapes the prefix in the same pass that replaces locations. It decodes the prefix in the same pass that restores locations. Neither pass scans its replacements.
 
-`asc run` records a Turn when the Generation that it chooses holds no Recording (see [Cache](#cache)). A Generation of a Turn is valid when its Recording exists and every Excerpt that the Recording observed has the same digest now. No minimum of Attempts applies. A Recording is a fixed start, like the Workspace of a Case. No tally counts it. A Turn thus records once. It records again only when its own Observation no longer holds or under `--force`.
+`asc run` records a Turn when the Generation that it chooses holds no Recording (see [Cache](#cache)). A Generation of a Turn is valid when its Recording exists and every Excerpt that the Recording observed has the same digest now. No minimum of Attempts applies. A Recording is a fixed start, like the Workspace of a Case. No tally counts it. A Turn thus records once. It records again only when its own Observation no longer holds or under `--refresh`.
 
 A Case that continues a Turn therefore measures how the Plugins do after this Recording, not over every way that the Turn could go. A new Recording changes the start digest of every Case that continues it. That starts a new Chain for each. The Chain Key of a Turn covers:
 
@@ -210,7 +210,7 @@ A Run whose Trigger did not fire still counts toward the scores and the Verdict 
 11. Score the Runs. Plan and run the Second Wave of `full` (see [Scoring](./src/run/score/ARCHITECTURE.md)).
 12. Write the report. Delete the temporary directory in all cases, an interrupt included.
 
-`--force` replaces the evidence of every selected Chain and of every Turn that it continues (see [Generations](#generations)). `--force=baseline` and `--force=plugin` restrict replacement to the named Condition. An affected Session runs again. An affected Turn records again. A change to the digest of its Recording changes the Chain Key of every Case that continues it in that Condition. This also applies to Cases outside the selected globs.
+`--refresh all` replaces the evidence of every selected Chain and of every Turn that it continues (see [Generations](#generations)). `--refresh baseline` and `--refresh plugin` restrict replacement to the named Condition. An affected Session runs again. An affected Turn records again. A change to the digest of its Recording changes the Chain Key of every Case that continues it in that Condition. This also applies to Cases outside the selected globs.
 
 ## Scheduling
 
@@ -269,7 +269,7 @@ The Session Key is the digest of the Chain Key and the Generation. The home of a
 - `role` and `triggers` are no part of any key. They change only the reading of the report.
 - The globs are no part of any key. A subset reuses the Runs of the whole Suite. The whole Suite reuses the Runs of a subset.
 - The keys hash relative paths and contents. They contain no absolute path and no time. Text files hash with LF line endings. Clones on different machines and operating systems therefore compute the same keys and Case definitions. A Pin thus compares in every clone.
-- The digests of each Fake Server, `+world.ts`, and `+graders/` also cover the files that their modules import from elsewhere. An import counts directly or through other modules. Examples are a shared `_shared/dates.ts` and project code outside the Suite. Discovery records these imports while it loads the Suite. The digests do not cover Ascendo, files below `node_modules`, or a file that a module reads without an import. A change there needs `--force`.
+- The digests of each Fake Server, `+world.ts`, and `+graders/` also cover the files that their modules import from elsewhere. An import counts directly or through other modules. Examples are a shared `_shared/dates.ts` and project code outside the Suite. Discovery records these imports while it loads the Suite. The digests do not cover Ascendo, files below `node_modules`, or a file that a module reads without an import. A change there needs `--refresh`.
 - Before any Session, core copies each `+workspace/` that a selected Case starts from to `+workspaces/<index>/` of the temporary directory. It copies each one once per Invocation. The key covers the files of that copy. An edit during an Invocation thus changes neither a Session nor a key. A link is copied as what it points at. No Session thus reaches a file that its key does not cover. The copy keeps the permissions. A Session can thus write to its own copy of it.
 
 No key covers the version of a Harness or of Ascendo. For the Claude Harness, that is the Agent SDK version, which pins Claude Code. An upgrade thus reuses the Store:
@@ -277,7 +277,7 @@ No key covers the version of a Harness or of Ascendo. For the Claude Harness, th
 - Each stored Session and each Recording holds the version that ran it and those of the Turns that it continues. Each judgement holds the version that cast its Votes.
 - A Run is stale when one of these versions is not the current one. An older or a newer version both count.
 - A Plugin edit after an upgrade reruns only the Plugin Condition. The Verdict then compares it with a stale Baseline Condition.
-- Staleness stops no Run and changes no exit code. The reports and the reporters warn about it until every stale Run ran again, such as with `--force`.
+- Staleness stops no Run and changes no exit code. The reports and the reporters warn about it until every stale Run ran again, such as with `--refresh`.
 
 ### Generations
 
@@ -285,7 +285,7 @@ Each stored Attempt records its Observation at the time of the Run in `observed`
 
 A Generation is a number below its Chain: `1`, `2`, and so on. Its number says nothing about the state of the Plugins. The directory of a Chain lists its Generations. The Store therefore needs no index.
 
-`--force` replaces the evidence of a Chain. Before the first Session of the Chain runs, it deletes every stored Generation of the Chain with the raw logs of its entries. The Chain then starts at Generation 1. No old Generation is left for a later Run to fall back to.
+`--refresh` replaces the evidence of a Chain. Before the first Session of the Chain runs, it deletes every stored Generation of the Chain with the raw logs of its entries. The Chain then starts at Generation 1. No old Generation is left for a later Run to fall back to.
 
 An Invocation chooses one Generation for each Chain. It memoizes the choice by Chain Key. Every Attempt of the Chain uses it, those of the Second Wave included:
 
@@ -340,7 +340,7 @@ Only `dangerouslyDeclaredReads` makes less of a Case stale than its reads prove.
 Every change of the Store becomes visible through one rename on the volume of the Store. A reader thus never sees half of an entry. Windows refuses to rename a directory that holds an open file. It also refuses to rename a file onto one that is open. The rules below keep every rename away from the open files of other processes. A virus scanner can still hold a new file open for a moment. Each move on Windows thus tries again for up to a minute while its destination stays absent. An earlier rule takes precedence over a later one:
 
 1. A new entry is written below `staging/` of the Store. It then moves to a path that does not exist yet. Attempts, grades, judgements, Recordings, marks, and plans are written this way. No reader can hold such a path open.
-2. Nothing replaces an entry that an Invocation reads without a lock. A plan is such an entry. Its key covers the marks of the Generations of its First Wave. `--force` thus stores its plan under a new key. Two Invocations can store one plan at once. The plan of the first one stays.
+2. Nothing replaces an entry that an Invocation reads without a lock. A plan is such an entry. Its key covers the marks of the Generations of its First Wave. `--refresh` thus stores its plan under a new key. Two Invocations can store one plan at once. The plan of the first one stays.
 3. Only the holder of a lock that every reader of an entry takes replaces or deletes the entry. The old entry first moves below `staging/` and is deleted there. A replacement then moves the new entry into place. A reader sees the old entry, the new one, or none between the two moves.
 4. An interrupted write leaves its entry below `staging/`. No listing of a Chain sees it. `asc clean` deletes it.
 
@@ -350,7 +350,7 @@ Every change of the Store becomes visible through one rename on the volume of th
 - The call or the line of output of a Pessimization or a Disclosure is stored with the Attempt like its transcript. The Store scrubs its text of the locations of the Session before it writes the text as JSON. A path that the text escapes itself, such as one in a string of a script, is then still found.
 - Nothing that Ascendo stores of a Session holds the credential of the Harness. A Session can still find it. `{{ascendo:credential}}` therefore replaces its exact value. Core replaces it in what the Harness reports, in the arguments of each tool call, in the files of the Workspace, and in what a Judge reports. This happens before the Graders run. The Harness replaces it in the raw log. An encoded credential, such as Base64, does not match.
 - The raw SDK stream of each Recording, agent Session, and Vote goes to `.ascendo/local/logs/<harness>/`. Its path there is the path of its entry below `store/<harness>/`: `raw.jsonl` for a Recording or an Attempt and `<vote>.jsonl` for a Vote. Nothing reads the logs back. They record what happened for debugging.
-- An Invocation deletes no entry that it does not replace, except the Generations of a Chain that `--force` replaces. An entry of an older Chain Key stays in the Store until `asc clean` deletes it (see [Results](#results)). No read finds it until its inputs return, such as after a revert or a switch of branches. Without `--force`, every Generation of a Chain stays too. The lookup finds an old one again when its Observations hold, such as after a revert.
+- An Invocation deletes no entry that it does not replace, except the Generations of a Chain that `--refresh` replaces. An entry of an older Chain Key stays in the Store until `asc clean` deletes it (see [Results](#results)). No read finds it until its inputs return, such as after a revert or a switch of branches. Without `--refresh`, every Generation of a Chain stays too. The lookup finds an old one again when its Observations hold, such as after a revert.
 
 ## Concurrency
 
@@ -367,8 +367,8 @@ Several commands can run in one checkout at the same time. Two Invocations of `a
 - `asc clean` never waits. While `asc run` or another `asc clean` holds the lock of the checkout, it fails at once: "Another Ascendo command is running in this checkout."
 - A lock request of SQLite with a timeout blocks the event loop. Every wait therefore requests its lock with no wait. After each refusal it waits 1 s. On Windows, each refused request itself blocks the event loop for about 31 ms.
 - An Invocation holds one connection for each Chain. The Attempts of the Chain that overlap share it. The last of them releases the lock. The lock is thus free between the Waves.
-- An Invocation reads the Chain right after each grant. The first grant chooses the Generation. `--force` deletes the old Generations inside it. The first grant also writes a random mark into the Generation unless it has one. A later grant, such as that of the Second Wave, reads the Attempts of the same Generation again. It reuses the Attempts that another Invocation stored in between. Another Invocation can delete the Generation in between, such as with `--force`. It can also start a new one of the same number. Either way the mark differs. The Invocation then stops with an error. Its Waves would otherwise mix two Generations.
-- A Turn copies its Recording into the temporary directory of the Invocation before it releases its lock. The Turns and Cases that continue it resume that copy. They thus read nothing below `turns/` without its lock. An Invocation with `--force` can record the Turn again meanwhile. Its new Recording replaces no file that a running Case reads.
+- An Invocation reads the Chain right after each grant. The first grant chooses the Generation. `--refresh` deletes the old Generations inside it. The first grant also writes a random mark into the Generation unless it has one. A later grant, such as that of the Second Wave, reads the Attempts of the same Generation again. It reuses the Attempts that another Invocation stored in between. Another Invocation can delete the Generation in between, such as with `--refresh`. It can also start a new one of the same number. Either way the mark differs. The Invocation then stops with an error. Its Waves would otherwise mix two Generations.
+- A Turn copies its Recording into the temporary directory of the Invocation before it releases its lock. The Turns and Cases that continue it resume that copy. They thus read nothing below `turns/` without its lock. An Invocation with `--refresh` can record the Turn again meanwhile. Its new Recording replaces no file that a running Case reads.
 - Only `asc clean` deletes the lock file of a Chain, under its exclusive lock of the checkout. Nothing holds a lock of a Chain then. Nothing deletes the lock file of the checkout.
 - The locks of SQLite hold on local disks only. `.ascendo/` must not lie on a network file system.
 

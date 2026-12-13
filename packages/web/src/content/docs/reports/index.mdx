@@ -109,10 +109,10 @@ Ascendo stores every run. A later `asc run` reuses the stored runs of a case as 
 - A pessimized run lists the plugin under `pessimized`. Its `cause` shows the tool call or line of output that hid what the run read. [Plugin Layouts](/docs/plugin-layouts/) shows how to avoid it.
 - A pessimized run with the reason `file` named a plugin file that is not Markdown, such as a script or a data file. Remove it in one of two ways. Declare what the script reads in [`dangerouslyDeclaredReads`](/docs/configuration/#declared-script-reads) of `+config.ts`. Or change the skill so that the agent names no such file. A tool call that names a declared script and an undeclared file together still counts as `file`.
 - A disclosed run lists each disclosure under `disclosed`: the plugin, the declared scripts in `files`, and the `cause`. The reuse of its case trusts the files that `dangerouslyDeclaredReads` declares for those scripts. If a script reads a file that the declaration misses, an edit to that file leaves the case stale. Add the missed file to the declaration. A declaration that adds a file reruns every case that loads the plugin.
-- A stale run used a different version of the agent runtime than the current one. Staleness never changes the exit code. To refresh such cases, pass `--force` and their globs to `asc run`.
+- A stale run used a different version of the agent runtime than the current one. Staleness never changes the exit code. Use `asc run full --refresh all` with the case globs to refresh both conditions. Use `--refresh baseline` or `--refresh plugin` to refresh only one condition.
 
 > [!WARNING] Edits That Ascendo Misses
-> Ascendo misses some edits: files read by your suite without an import, packages in `node_modules`, and changes to only the execute permission of a plugin file. After such an edit, pass `--force` and the globs of the affected cases to `asc run`.
+> Ascendo misses some edits: files read by your suite without an import, packages in `node_modules`, and changes to only the execute permission of a plugin file. Use `asc run full --refresh all` with the affected case globs after such an edit.
 
 ## Disk Space
 

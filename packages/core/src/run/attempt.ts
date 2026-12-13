@@ -230,13 +230,13 @@ export function caseChainKey(
 
 /**
  * The generation that every attempt of a chain uses in this invocation. It holds the completed
- * sessions of the generation. The first grant of the lock of the chain chooses it. `--force` deletes
+ * sessions of the generation. The first grant of the lock of the chain chooses it. `--refresh` deletes
  * every stored generation first. Each later grant reads the other attempts of the same generation.
  * Another invocation can have completed more of them in between. A completed session that the
  * invocation knows stays as it is.
  */
 async function generationOf(
-	{ store, force: refresh, digests }: Invocation,
+	{ store, refreshConditions, digests }: Invocation,
 	chain: string,
 	{ case: { id }, condition }: Pick<Chain<Case>, 'case' | 'condition'>,
 	last: ChainGeneration | undefined,
@@ -250,7 +250,7 @@ async function generationOf(
 		return { ...last, sessions } satisfies ChainGeneration;
 	}
 
-	const force = refresh === true || refresh === condition;
+	const force = refreshConditions.has(condition);
 	if (force) await store.clearSessions(chain);
 	const stored = force ? [] : await store.sessionGenerations(chain);
 	const minimum = minimumAttemptsOf(condition);
@@ -280,7 +280,7 @@ function addCompleted(
 
 /**
  * Another invocation deleted the generation that this one uses between two waves, such as with
- * `--force`. The waves of this invocation would then mix two generations.
+ * `--refresh`. The waves of this invocation would then mix two generations.
  */
 export class ReplacedGenerationError extends AscendoError {
 	override readonly name = 'ReplacedGenerationError';

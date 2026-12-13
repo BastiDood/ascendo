@@ -15,7 +15,7 @@ import { settleAll } from './settle.ts';
  */
 export const move = promisify(gracefulFs.rename);
 
-/** `--force` and a fresh session both skip a read, so that the step runs again. */
+/** `--refresh` and a fresh session both skip a read, so that the step runs again. */
 export async function readUnless<Value>(skip: boolean, read: () => Promise<Value | undefined>) {
 	if (skip) return;
 	return await read();

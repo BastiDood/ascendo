@@ -157,7 +157,7 @@ function generationText(condition: RunRecord['condition'], { number, reuse }: Ch
 		case 'new':
 			return `${ran} The lookup found no stored attempt to compare with.`;
 		case 'forced':
-			return `${ran} \`--force\` started it.`;
+			return `${ran} A refresh started it.`;
 		case 'incomplete': {
 			const { completed } = reuse;
 			return `${ran} The closest stored generation holds only ${completed} completed ${completed === 1 ? 'attempt' : 'attempts'}.`;

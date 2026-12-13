@@ -11,6 +11,7 @@ import {
 	partLabel,
 	pinConflictText,
 	pinReport,
+	REFRESH_SCOPES,
 	runSuite,
 	shareCheckout,
 	shortReportId,
@@ -135,21 +136,13 @@ function modeCommand(mode: Mode, description: string) {
 		)
 		.addOption(SUITE)
 		.addOption(MARKETPLACE)
-		.option('--force', 'Replace stored runs in both conditions of the selected cases.', false)
 		.addOption(
 			new Option(
-				'--force=baseline',
-				'Replace stored runs in the baseline condition only.',
-			).conflicts(['force', 'force=plugin']),
+				'--refresh <scope>',
+				'Replace stored runs and their recordings for the selected cases in this scope.',
+			).choices(REFRESH_SCOPES),
 		)
-		.addOption(
-			new Option(
-				'--force=plugin',
-				'Replace stored runs in the plugin condition only.',
-			).conflicts('force'),
-		)
-		.action(async (globs, options) => {
-			const { suite, marketplace, force } = options;
+		.action(async (globs, { suite, marketplace, refresh }) => {
 			const root = cwd();
 			// Ctrl+C ends a process that waits here as usual. It holds nothing yet.
 			using _ = await shareCheckout(root);
@@ -158,19 +151,14 @@ function modeCommand(mode: Mode, description: string) {
 			// A broken install of the reporter fails before the suite runs.
 			const html = await importHtmlReporter();
 
-			let refresh: RunOptions['force'] = force;
-			if (options['force=baseline'] === true) refresh = 'baseline';
-			else if (options['force=plugin'] === true) refresh = 'plugin';
-
 			const conflicts: PinConflict[] = [];
-			const reports = await runSuite({
+			const runOptions = {
 				root,
 				suite: resolve(root, suite),
 				source: resolve(root, marketplace),
 				mode,
 				globs,
 				env,
-				force: refresh,
 				signal: interrupt.signal,
 				onRun(record, progress) {
 					stdout.write(`${progressLine(record, progress, paint)}\n`);
@@ -179,7 +167,10 @@ function modeCommand(mode: Mode, description: string) {
 					conflicts.push(conflict);
 					stderr.write(`${pinConflictText(conflict)}\n\n`);
 				},
-			});
+			} satisfies RunOptions;
+			const reports = await runSuite(
+				typeof refresh === 'undefined' ? runOptions : { ...runOptions, refresh },
+			);
 
 			for (const { harness, file, report } of reports) {
 				stdout.write(

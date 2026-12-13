@@ -111,7 +111,7 @@ function Header({ report }: { report: Report }) {
 			)}
 			{stale.map(runs => (
 				<Notice icon="icon-[lucide--history]" label="Some runs are stale.">
-					{staleText(runs, report)} A run with <code>--force</code> replaces them.
+					{staleText(runs, report)} A run with <code>--refresh all</code> replaces them.
 				</Notice>
 			))}
 		</header>

@@ -60,6 +60,7 @@ export {
 	PinConflictError,
 	pinConflictText,
 	PinSourceError,
+	REFRESH_SCOPES,
 	roleLabel,
 	roleTitle,
 	ROLES,

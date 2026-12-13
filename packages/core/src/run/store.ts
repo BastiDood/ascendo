@@ -191,7 +191,7 @@ export class Store {
 	/**
 	 * Stores the plan of `key` unless one is stored. It returns the runs of the stored plan. Nothing
 	 * replaces a stored plan. An invocation reads it without a lock. Its key covers the marks of the
-	 * generations whose first waves it sizes. `--force` thus stores its plan under a new key. Two
+	 * generations whose first waves it sizes. `--refresh` thus stores its plan under a new key. Two
 	 * invocations can size the same generations at once. The plan of the first one stays. Both then
 	 * plan its runs. A link publishes the whole file or none.
 	 */
@@ -357,7 +357,7 @@ export class Store {
 		);
 	}
 
-	/** Deletes every stored generation of a chain of sessions, so that `--force` replaces its evidence. */
+	/** Deletes every stored generation of a chain of sessions, so that `--refresh` replaces its evidence. */
 	async clearSessions(chain: string) {
 		await this.#clear(this.sessionChain(chain));
 	}
@@ -367,7 +367,7 @@ export class Store {
 		return join(this.#sessions, chain);
 	}
 
-	/** Deletes every stored recording of a chain of turns, so that `--force` records it again. */
+	/** Deletes every stored recording of a chain of turns, so that `--refresh` records it again. */
 	async clearTurns(chain: string) {
 		await this.#clear(this.turnChain(chain));
 	}

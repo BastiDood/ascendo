@@ -78,7 +78,7 @@ Core copies the Plugin Source once for the Invocation, before any Session, to `+
 
 - Sources can overlap, such as `./` and `./plugins/a`. Each file is copied once. It counts for every Plugin that contains it.
 - The Plugin Copy is read-only. A Session that writes to a file of its Plugin fails. A Plugin keeps its state in `CLAUDE_PLUGIN_DATA`, as Claude Code documents.
-- Each file has no write permission. Its execute permission stays. The digest does not cover that permission. A change of it alone needs `--force`.
+- Each file has no write permission. Its execute permission stays. The digest does not cover that permission. A change of it alone needs `--refresh all`.
 - Each directory has no write permission. Windows ignores this permission of a directory. There, a Session can add files to the Plugin Copy or delete files from it.
 - What a Session copies out of its Plugin can take over these permissions. An agent that edits such a file then has to change its permission first.
 - A deletion that a directory without write permission refuses restores the permissions of the tree and runs again. This covers the Plugin Copy, the homes, and what they leave in the Store.

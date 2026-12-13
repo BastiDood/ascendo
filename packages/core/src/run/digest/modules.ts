@@ -17,7 +17,7 @@ export interface Import {
 /**
  * The imports between the modules of a suite and of the project code that they reach. Each module
  * is keyed by its POSIX path relative to the suite. Ascendo, the files below `node_modules`, and the
- * built-ins are not part of it, so that a change there needs `--force`.
+ * built-ins are not part of it, so that a change there needs `--refresh all`.
  */
 export class ModuleGraph {
 	readonly #suite: string;

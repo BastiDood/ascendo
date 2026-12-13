@@ -14,7 +14,7 @@ This package is the command line of Ascendo. It resolves paths relative to the c
 
 Every command passes the current directory to core as the project root. `--suite <dir>` names the Suite and defaults to `./evals`. `asc run` and `asc clean` also pass `--marketplace <dir>` as the Plugin Source. It defaults to the current directory. Ctrl+C aborts the Invocation. A second Ctrl+C ends the process as usual.
 
-`--force` replaces the stored Generations of the selected Chains in both Conditions. `--force=baseline` and `--force=plugin` restrict that replacement to one Condition. A replaced Chain starts at Generation 1. Use one of these flags per Invocation.
+`--refresh <scope>` replaces the stored Generations of the selected Chains. The scopes `baseline` and `plugin` replace Chains in the named Condition. The scope `all` replaces Chains in both Conditions. A replaced Chain starts at Generation 1. Without `--refresh` the Invocation reuses valid Generations.
 
 `asc clean --aggressive` keeps only the Generations that the next Invocation reuses and the plans of a `full` Invocation of the whole Suite.
 
