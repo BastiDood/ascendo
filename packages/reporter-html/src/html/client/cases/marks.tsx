@@ -163,7 +163,7 @@ function generationText(condition: RunRecord['condition'], { number, reuse }: Ch
 			return `${ran} The closest stored generation holds only ${completed} completed ${completed === 1 ? 'attempt' : 'attempts'}.`;
 		}
 		case 'changed':
-			return `${ran} These excerpts changed since the closest stored generation: ${reuse.excerpts.map(excerpt => excerptLabel(excerpt)).join(', ')}.`;
+			return `${ran} These dependencies changed since the closest stored generation: ${reuse.excerpts.map(excerpt => excerptLabel(excerpt)).join(', ')}.`;
 		case 'unreadable':
 			return `${ran} The store cannot read the observations of its stored attempts.`;
 	}

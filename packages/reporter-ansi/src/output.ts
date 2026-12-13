@@ -371,7 +371,7 @@ function silentOf(triggers: FinishedRun['triggers'], expected: readonly string[]
 }
 
 /**
- * Whether each case reused the stored attempts of each condition, then the excerpts whose change ran
+ * Whether each case reused the stored attempts of each condition, then the observations whose change ran
  * them again. A condition that a stop cut off before its lookup stays blank.
  */
 function generationLines({ cases }: Report, paint: Paint) {
@@ -381,13 +381,16 @@ function generationLines({ cases }: Report, paint: Paint) {
 		header: ['Case', conditionLabel('baseline'), conditionLabel('plugin'), 'Changed'],
 		numeric: [false, false, false, false],
 		rows: cases.map(({ id, generations: { baseline, plugin } }) => {
-			// The baseline condition loads no plugin. No excerpt of it can change.
-			const changed = plugin?.reuse.type === 'changed' ? plugin.reuse.excerpts : [];
+			const changed = new Set(
+				[baseline, plugin].flatMap(generation =>
+					generation?.reuse.type === 'changed' ? generation.reuse.excerpts : [],
+				),
+			);
 			return [
 				{ text: `\`${id}\`` },
 				reuseCell(baseline?.reuse),
 				reuseCell(plugin?.reuse),
-				{ text: changed.map(excerpt => `\`${excerptLabel(excerpt)}\``).join(', ') },
+				{ text: Array.from(changed, excerpt => `\`${excerptLabel(excerpt)}\``).join(', ') },
 			];
 		}),
 	});
