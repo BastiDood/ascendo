@@ -1,10 +1,10 @@
 import { readFile, stat } from 'node:fs/promises';
-import { join, relative } from 'node:path';
+import { relative, resolve } from 'node:path';
 
 import { toPosix } from '#posix.ts';
 import { ifExists, listFiles } from '#run/files.ts';
 
-import { digestEntries, hashFile } from './hash.ts';
+import { digestEntries, digestValue, hashFile } from './hash.ts';
 import type { ModuleGraph } from './modules.ts';
 
 export { digestEntries, digestValue, hashFile } from './hash.ts';
@@ -16,17 +16,31 @@ export async function digestWithImports(
 	directory: string,
 	paths: readonly string[],
 ) {
-	return await digestPaths(directory, [...paths, ...modules.importsBeyond(directory, paths)]);
+	const { external, loaded, resolutions } = modules.dependencies(directory, paths);
+	const files = await digestPaths(directory, [...paths, ...external], loaded);
+	return resolutions.length === 0 ? files : digestValue({ files, resolutions });
 }
 
 /** The digest of the files at `paths` below `root`; a missing path counts as empty. */
-export async function digestPaths(root: string, paths: readonly string[]) {
-	const files = await Promise.all(paths.map(async path => await filesAt(join(root, path))));
+export async function digestPaths(
+	root: string,
+	paths: readonly string[],
+	loaded?: ReadonlyMap<string, string>,
+) {
+	const files = new Set(loaded?.keys());
+	const remaining = paths
+		.values()
+		.map(path => resolve(root, path))
+		.filter(path => !files.has(path));
+
+	const found = await Promise.all(remaining.map(async path => await filesAt(path)));
+	for (const group of found) for (const file of group) files.add(file);
+
 	// Each file hashes as soon as it is read, so that only the files in flight hold their bytes.
 	const entries = await Promise.all(
-		files.flat().map(async file => ({
+		files.values().map(async file => ({
 			path: toPosix(relative(root, file)),
-			hash: hashFile(await readFile(file)),
+			hash: loaded?.get(file) ?? hashFile(await readFile(file)),
 		})),
 	);
 

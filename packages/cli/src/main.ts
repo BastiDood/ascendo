@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env -S node --experimental-import-text
 import { resolve } from 'node:path';
 import process, { cwd, env, stderr, stdout } from 'node:process';
 import { styleText } from 'node:util';

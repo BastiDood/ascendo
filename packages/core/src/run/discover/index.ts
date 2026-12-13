@@ -1,4 +1,4 @@
-import { glob, readFile } from 'node:fs/promises';
+import { glob } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -253,7 +253,7 @@ async function loadServer(
 ) {
 	const [exports, statements, loaded, catalog] = await Promise.all([
 		typeof schema === 'undefined' ? {} : importModule(suite, schema, SchemaModule),
-		typeof sql === 'undefined' ? sql : readFile(join(suite, sql), 'utf8'),
+		typeof sql === 'undefined' ? sql : importText(suite, sql),
 		Promise.all(
 			tools.map(async ({ name, file }) => {
 				const { default: tool } = await importModule(suite, file, ToolModule);
@@ -464,7 +464,7 @@ async function loadMarkdown<FrontMatter>(
 	harnesses: readonly Harness[],
 ) {
 	// The split turns CRLF into LF. A CRLF checkout must give the agent, the judges, and the session keys the same text.
-	const { yaml, body } = splitFrontMatter(await readFile(join(suite, file), 'utf8'));
+	const { yaml, body } = splitFrontMatter(await importText(suite, file));
 	const record = parseSuiteFile(file, () =>
 		FrontMatterRecord.parse(Object.fromEntries(parseFrontMatter(yaml))),
 	);
@@ -484,8 +484,22 @@ async function loadWorld(suite: string, file: string | undefined) {
 	return world;
 }
 
-async function importModule<Output>(suite: string, file: string, schema: z.ZodType<Output>) {
+const TextModule = z.object({ default: z.string() });
+
+async function importText(suite: string, file: string) {
+	const { default: text } = await importModule(suite, file, TextModule, {
+		with: { type: 'text' },
+	});
+	return text;
+}
+
+async function importModule<Output>(
+	suite: string,
+	file: string,
+	schema: z.ZodType<Output>,
+	options?: ImportCallOptions,
+) {
 	const { href } = pathToFileURL(join(suite, file));
-	const module: unknown = await import(href);
+	const module: unknown = await import(href, options);
 	return parseSuiteFile(file, () => schema.parse(module));
 }

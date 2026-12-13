@@ -28,10 +28,11 @@ export async function sharedFilesOf(
 ) {
 	const start = continues?.conversation.directory ?? directory;
 	const imports = [
-		...world.flatMap(({ server: { id } }) => importsOf(modules, suite, `+servers/${id}`)),
-		...importsOf(modules, start, '+world.ts'),
-		...importsOf(modules, directory, '+graders'),
+		...world.flatMap(({ server: { id } }) => modules.importsBeyond(suite, `+servers/${id}`)),
+		...modules.importsBeyond(start, '+world.ts'),
+		...modules.importsBeyond(directory, '+graders'),
 	];
+
 	// A suite without project imports, the common case, reads no directory.
 	if (imports.every(file => typeof posixBelow(suite, file) !== 'undefined')) return [];
 
@@ -43,10 +44,6 @@ export async function sharedFilesOf(
 	);
 	const shared = new Set(imports.filter(file => owned.some(own => own.has(file))));
 	return Array.from(shared, file => toPosix(relative(root, file))).sort(compareCodeUnits);
-}
-
-function importsOf(modules: ModuleGraph, directory: string, path: string) {
-	return modules.importsBeyond(directory, [path]).map(file => resolve(directory, file));
 }
 
 /** The module loader resolves links. The files thus take the real path of the plugin. */

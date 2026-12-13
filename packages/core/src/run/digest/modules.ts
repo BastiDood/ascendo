@@ -1,9 +1,11 @@
-import { registerHooks, type ModuleHooks } from 'node:module';
-import { join, relative } from 'node:path';
+import { registerHooks, type ModuleHooks, type ModuleSource } from 'node:module';
+import { isAbsolute, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { compareCodeUnits } from '#order.ts';
-import { isAtOrBelow, toPosix } from '#posix.ts';
+import { ancestorsOf, isAtOrBelow, toPosix } from '#posix.ts';
+
+import { hashFile } from './hash.ts';
 
 /** A resolved import. */
 export interface Import {
@@ -14,6 +16,12 @@ export interface Import {
 	readonly imported: string;
 }
 
+class Source {
+	hash?: string;
+	target?: string;
+	readonly imports = new Map<string, string>();
+}
+
 /**
  * The imports between the modules of a suite and of the project code that they reach. Each module
  * is keyed by its POSIX path relative to the suite. Ascendo, the files below `node_modules`, and the
@@ -21,56 +29,57 @@ export interface Import {
  */
 export class ModuleGraph {
 	readonly #suite: string;
-	readonly #imports = new Map<string, Set<string>>();
+	readonly #sources = new Map<string, Source>();
+	readonly #directories = new Map<string, string[]>();
+	readonly #external = new Map<string, readonly string[]>();
 
 	constructor(suite: string) {
 		this.#suite = suite;
+	}
+
+	/** Hash the source that discovery used before another edit can replace it. */
+	loaded(url: string, source: ModuleSource | null | undefined) {
+		if (source === null || typeof source === 'undefined') return;
+
+		const path = this.#pathOf(url);
+		if (typeof path === 'undefined') return;
+
+		let bytes: Uint8Array;
+		if (typeof source === 'string') {
+			bytes = Buffer.from(source);
+		} else if (ArrayBuffer.isView(source)) {
+			bytes = new Uint8Array(source.buffer, source.byteOffset, source.byteLength);
+		} else {
+			bytes = new Uint8Array(source);
+		}
+
+		const entry = this.#source(path);
+		entry.hash = hashFile(bytes);
 	}
 
 	record({ specifier, importer, imported }: Import) {
 		// A linked package of Ascendo is outside `node_modules`.
 		if (specifier.startsWith('@ascendo/')) return;
 
-		const from = this.#pathOf(importer);
 		const to = this.#pathOf(imported);
-		if (typeof from === 'undefined' || typeof to === 'undefined') return;
+		if (typeof to === 'undefined') return;
 
-		const known = this.#imports.get(from);
-		if (typeof known === 'undefined') {
-			this.#imports.set(from, new Set([to]));
-			return;
-		}
-		known.add(to);
-	}
-
-	/**
-	 * The modules that the modules at `paths` below `directory` import, directly or not, apart from
-	 * those at `paths`, as POSIX paths relative to `directory`.
-	 */
-	importsBeyond(directory: string, paths: readonly string[]) {
-		const base = relative(this.#suite, directory);
-		const roots = paths.map(path => toPosix(join(base, path)));
-
-		const reached = new Set<string>();
-		const pending = this.#imports
-			.keys()
-			.filter(file => roots.some(root => isAtOrBelow(root, file)))
-			.toArray();
-		for (let file = pending.pop(); typeof file !== 'undefined'; file = pending.pop()) {
-			// A module without a record imports nothing that counts.
-			for (const imported of this.#imports.get(file) ?? []) {
-				if (reached.has(imported)) continue;
-				reached.add(imported);
-				pending.push(imported);
-			}
+		// Discovery imports a file URL. A link can resolve outside the directory being hashed.
+		const entry = this.#pathOf(specifier);
+		if (typeof entry !== 'undefined' && entry !== to) {
+			const link = this.#source(entry);
+			link.target = to;
+			link.imports.set(JSON.stringify([entry, entry, to]), to);
 		}
 
-		return reached
-			.values()
-			.filter(file => !roots.some(root => isAtOrBelow(root, file)))
-			.map(file => toPosix(relative(directory, join(this.#suite, file))))
-			.toArray()
-			.toSorted(compareCodeUnits);
+		const from = this.#pathOf(importer);
+		if (typeof from === 'undefined') return;
+
+		// A subpath import can resolve to another file without changing the set of files.
+		const request = specifier.startsWith('file:') || isAbsolute(specifier) ? to : specifier;
+		const { imports } = this.#source(from);
+		const edge = [from, suffixOf(importer), request, to, suffixOf(imported)];
+		imports.set(JSON.stringify(edge), to);
 	}
 
 	#pathOf(url: string | undefined) {
@@ -79,6 +88,82 @@ export class ModuleGraph {
 		const path = toPosix(relative(this.#suite, fileURLToPath(url)));
 		if (!path.split('/').includes('node_modules')) return path;
 	}
+
+	#source(path: string) {
+		this.#external.clear();
+		return this.#sources.getOrInsertComputed(path, () => {
+			for (const directory of ancestorsOf(path)) {
+				const files = this.#directories.getOrInsertComputed(directory, () => []);
+				files.push(path);
+			}
+			return new Source();
+		});
+	}
+
+	/** A Pin reuses the external files of a digest across every Case with the same root. */
+	importsBeyond(directory: string, path: string) {
+		const known = this.#external.get(join(directory, path));
+		if (typeof known !== 'undefined') return known;
+
+		const { external } = this.dependencies(directory, [path]);
+		return external;
+	}
+
+	/**
+	 * Every reachable import resolution and the files outside the roots that it reaches.
+	 * Only those external files need to be added to the directory digest.
+	 */
+	dependencies(directory: string, paths: readonly string[]) {
+		const base = relative(this.#suite, directory);
+		const roots = paths.map(path => toPosix(join(base, path)));
+
+		const reached = new Set<string>();
+		for (const root of roots) {
+			if (this.#sources.has(root)) reached.add(root);
+			for (const file of this.#directories.get(root) ?? []) reached.add(file);
+		}
+
+		const resolutions = new Set<string>();
+		const loaded = new Map<string, string>();
+
+		// Set iteration visits each newly reached file once, even in a cycle.
+		for (const file of reached) {
+			const source = this.#sources.get(file);
+			if (typeof source === 'undefined') continue;
+
+			const { target, imports } = source;
+			const resolved = typeof target === 'undefined' ? source : this.#sources.get(target);
+			const hash = resolved?.hash;
+			if (typeof hash !== 'undefined') loaded.set(join(this.#suite, file), hash);
+
+			for (const [edge, imported] of imports) {
+				resolutions.add(edge);
+				reached.add(imported);
+			}
+		}
+
+		const external = reached
+			.values()
+			.filter(file => !roots.some(root => isAtOrBelow(root, file)))
+			.map(file => join(this.#suite, file))
+			.toArray()
+			.sort(compareCodeUnits);
+
+		const [path] = paths;
+		if (paths.length === 1 && typeof path !== 'undefined') {
+			this.#external.set(join(directory, path), external);
+		}
+
+		return { external, loaded, resolutions: [...resolutions].sort(compareCodeUnits) };
+	}
+}
+
+// Node distinguishes module URLs even when they refer to the same file.
+function suffixOf(url: string | undefined) {
+	if (typeof url === 'undefined' || (!url.includes('?') && !url.includes('#'))) return '';
+
+	const { search, hash } = new URL(url);
+	return search + hash;
 }
 
 /**
@@ -92,7 +177,13 @@ export class ImportRecorder implements Disposable {
 	constructor(suite: string) {
 		const graph = new ModuleGraph(suite);
 		this.graph = graph;
+
 		this.#hooks = registerHooks({
+			load(url, context, next) {
+				const loaded = next(url, context);
+				graph.loaded(url, loaded.source);
+				return loaded;
+			},
 			resolve(specifier, context, next) {
 				const resolved = next(specifier, context);
 				graph.record({
