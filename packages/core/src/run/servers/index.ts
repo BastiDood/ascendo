@@ -54,10 +54,14 @@ export function bindServer(
 	credential: string,
 	onFailure: OnFailure,
 ) {
-	const { call, calls } = bindTools({ id, tools, db: database.handle }, credential, onFailure);
+	const { call, calls, executed } = bindTools(
+		{ id, tools, db: database.handle },
+		credential,
+		onFailure,
+	);
 	const server: Writable<ToolServer> = { id, tools: listing, call };
 	if (typeof resources !== 'undefined') {
 		server.resources = new ServedResources(id, resources, database, onFailure);
 	}
-	return { server, calls };
+	return { server, calls, executed };
 }

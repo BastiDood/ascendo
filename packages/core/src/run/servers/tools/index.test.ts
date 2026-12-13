@@ -71,6 +71,20 @@ describe('tool manifests', () => {
 	});
 });
 
+test('only handler execution counts even when every call returns a Tool error', async () => {
+	expect.assertions(2);
+	const { server, executed } = searchServer(
+		({ error }) => error('missing'),
+		[{ attempt: 1, error: 'busy' }],
+	);
+	await server.call('search', { query: 'a' });
+	await server.call('search', {});
+	expect(executed.size).toBe(0);
+
+	await server.call('search', { query: 'b' });
+	expect([...executed]).toStrictEqual(['+servers/docs/search/+handler.ts']);
+});
+
 test('numbers overlapping calls in dispatch order and faults the second before validation', async () => {
 	expect.assertions(1);
 	const { server, calls } = searchServer(
@@ -94,13 +108,18 @@ function searchServer(
 	const { default: checked } = parseSuiteFile('+servers/docs/search/+handler.ts', () =>
 		HandlerModule.parse({ default: handler }),
 	);
-	const tool = { name: 'search', tool: { ...manifest, handler: checked } };
-	const { call, calls } = bindTools(
+	const tool = {
+		name: 'search',
+		manifest: MANIFEST,
+		handler: '+servers/docs/search/+handler.ts',
+		tool: { ...manifest, handler: checked },
+	};
+	const { call, calls, executed } = bindTools(
 		{ id: 'docs', tools: [{ tool, faults }], db: {} },
 		'credential',
 		failure => {
 			throw failure;
 		},
 	);
-	return { server: { call, tools: listTools([tool]) }, calls };
+	return { server: { call, tools: listTools([tool]) }, calls, executed };
 }

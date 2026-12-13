@@ -260,6 +260,8 @@ async function loadServer(
 				]);
 				return {
 					name,
+					manifest,
+					handler,
 					tool: { ...definition.default.manifest, handler: implementation.default },
 				};
 			}),

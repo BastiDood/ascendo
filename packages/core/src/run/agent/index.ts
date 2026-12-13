@@ -82,6 +82,10 @@ export async function runAgent({
 		outcome,
 		session: describeSession(outcome.session, outcome.totals, carried),
 		changes: diffHashes(before, after),
+		handlers: fakes
+			.values()
+			.flatMap(({ executed }) => executed)
+			.toArray(),
 		calls: Object.fromEntries(
 			fakes.map(({ server: { id }, calls }) => [id, Object.fromEntries(calls)]),
 		),

@@ -7,6 +7,7 @@ import type { CallResult } from '#contract/tool.ts';
 import type { Fault } from '#contract/world.ts';
 import { AscendoError } from '#errors.ts';
 import { redactValue } from '#run/redact.ts';
+import type { ToolFile } from '#suite/servers.ts';
 
 import { error, file, link, structured } from './context.ts';
 import { readFiles } from './files.ts';
@@ -15,8 +16,7 @@ import { convertError, convertResult } from './result.ts';
 
 export { HandlerModule, ToolModule } from './module.ts';
 
-export interface NamedTool {
-	readonly name: string;
+export interface NamedTool extends ToolFile {
 	readonly tool: ToolExport;
 }
 
@@ -61,14 +61,15 @@ export interface Recorded {
 	readonly result: CallResult<JsonValue>;
 }
 
-interface Registered {
-	readonly tool: ToolExport;
+interface Registered extends NamedTool {
 	readonly faults: readonly Fault[];
 	readonly recorded: Recorded[];
 	attempts: number;
 }
 
 interface Call {
+	readonly executed: Set<string>;
+	readonly handlerPath: string;
 	readonly tool: ToolExport;
 	readonly attempt: number;
 	readonly args: unknown;
@@ -95,14 +96,16 @@ export function bindTools(
 	onFailure: OnFailure,
 ) {
 	const byName = new Map<string, Registered>(
-		tools.map(({ tool: { name, tool }, faults }) => [
-			name,
-			{ tool, faults, recorded: [], attempts: 0 },
+		tools.map(({ tool, faults }) => [
+			tool.name,
+			{ ...tool, faults, recorded: [], attempts: 0 },
 		]),
 	);
 	const calls = new Map(byName.entries().map(([name, { recorded }]) => [name, recorded]));
 
-	return { call, calls };
+	const executed = new Set<string>();
+
+	return { call, calls, executed };
 
 	async function call(name: string, input: unknown) {
 		const registered = byName.get(name);
@@ -115,9 +118,9 @@ export function bindTools(
 		const args = redactValue(input, credential);
 		// Another call can advance the counter while this one awaits its result.
 		const index = registered.attempts++;
-		const { tool, faults, recorded, attempts: attempt } = registered;
+		const { tool, faults, recorded, attempts: attempt, handler: handlerPath } = registered;
 		const { recorded: result, response } = await callOrReport(
-			{ tool, attempt, args, db, faults },
+			{ tool, attempt, args, db, faults, executed, handlerPath },
 			{ server: id, tool: name, attempt },
 			onFailure,
 		);
@@ -154,7 +157,7 @@ async function callOrReport(call: Call, failure: ToolFailure, onFailure: OnFailu
 	}
 }
 
-async function callTool({ tool, attempt, args, db, faults }: Call) {
+async function callTool({ tool, attempt, args, db, faults, executed, handlerPath }: Call) {
 	const fault = faults.find(
 		({ attempt: target }) => typeof target === 'undefined' || target === attempt,
 	);
@@ -168,6 +171,8 @@ async function callTool({ tool, attempt, args, db, faults }: Call) {
 
 	const { value: input } = validated;
 	const ctx = { input, db, call: { attempt }, error, structured, file, link };
+	// Faults and invalid arguments skip the handler.
+	executed.add(handlerPath);
 	const converted = convertResult(await readFiles(tool.handler(ctx)));
 
 	const { output } = tool;
