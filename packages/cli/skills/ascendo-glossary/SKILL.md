@@ -24,6 +24,7 @@ Ascendo measures whether your plugin helps an agent. It runs each Case with and 
 - **Wave**: a batch that gives every Case of a Role the same number of new Runs on both sides. `asc run lite` performs one Wave and `asc run full` can add a second.
 - **Fake Server**: a stand-in for one MCP server. It lives in `+servers/<server>/` and answers from its own SQLite database.
 - **Tool**: one file in a Fake Server. It defines one MCP tool.
+- **Resource**: content that a Fake Server serves at an MCP URI. It can come from a fixture or depend on the current Session.
 - **World**: the data each Fake Server starts with in a Case, plus any errors you inject.
 - **Workspace**: the files in the working directory of the agent when a Run starts.
 - **Conversation**: earlier user messages for a Case to continue from. Each message is a **Turn**.
@@ -40,7 +41,7 @@ Ascendo fixes every name that starts with `+`. You choose all other names. Ascen
 
 - [Lay out a Case and set its front matter, World, and servers.](./references/cases.md)
 - [Write a code Grader, use a preset, or write a Judge.](./references/graders.md)
-- [Define a Fake Server, its Tools, and its tables.](./references/mcp.md)
+- [Define a Fake Server and its database, Tools, and Resources.](./references/mcp.md)
 - [Start a Case after earlier messages with a Conversation.](./references/conversations.md)
 - [Set `+config.ts` and the project files around a Suite.](./references/config.md)
 
