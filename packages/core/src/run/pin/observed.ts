@@ -42,7 +42,7 @@ export function observationsOf(
 	{ definitions, plugins: digests }: Pick<PlannedInputs, 'definitions' | 'plugins'>,
 	runs: Iterable<ObservingRun>,
 ) {
-	// The baseline condition loads no plugin, so that its runs observe nothing.
+	// The Baseline Condition loads no Plugin. The Case definition already covers every handler.
 	const unions = new Map<string, Map<string, string>>();
 	for (const { case: id, condition, observed } of runs) {
 		if (condition === 'baseline') continue;

@@ -67,7 +67,7 @@ const StoredSession = z.strictObject({
 		]) satisfies z.ZodType<ExcerptId>,
 	),
 	changes: z.array(Change),
-	/** What the session observed of its plugins, which the lookup of its generation checks. */
+	/** The Plugin and handler dependencies checked at Generation lookup. */
 	observed: ObservedDigests,
 	/** Each plugin that the session observed whole. Each entry gives the reason. A call or a line of an output that caused it is its cause. */
 	pessimized: z.array(StoredPessimization).readonly(),

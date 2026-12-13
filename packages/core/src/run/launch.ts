@@ -66,7 +66,7 @@ export function chainKey(
 		condition,
 		plugins: [...surfaceDigests(loadedPlugins(copies, condition, plugins))],
 		run: settings.run,
-		servers: serverDigests(servers, world),
+		servers: serverDigests(servers, world, 'digest'),
 		start: digest,
 		subject,
 	});
@@ -83,13 +83,17 @@ interface KeyedStart extends Pick<Start, 'digest' | 'world'> {
 }
 
 /** The ID and the digest of each server of `world` in the order of `world`. */
-export function serverDigests(servers: Invocation['servers'], world: Start['world']) {
+export function serverDigests(
+	servers: Invocation['servers'],
+	world: Start['world'],
+	field: 'digest' | 'full',
+) {
 	return world.map(({ server: { id } }) => {
 		const digested = servers.get(id);
 		if (typeof digested === 'undefined') {
 			throw new TypeError(`The suite has no digest of server ${id}.`);
 		}
-		return [id, digested.digest] as const;
+		return [id, digested[field]] as const;
 	});
 }
 

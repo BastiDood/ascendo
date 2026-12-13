@@ -68,7 +68,7 @@ Each Fake Server has its own in-memory SQLite database on `node:sqlite`. Core cr
 
 `+schema.sql` is optional. It holds the statements that the schema layer cannot define, such as FTS5 virtual tables and triggers. Core executes it after the DDL of `+schema.ts`.
 
-Each public Tool directory in `+servers/<server>/` holds a manifest in `+tool.ts` and a handler in `+handler.ts`. Discovery imports both before it chooses a Generation. This includes the imports of the handler in the Fake Server digest. Only a call runs the handler.
+Each public Tool directory in `+servers/<server>/` holds a manifest in `+tool.ts` and a handler in `+handler.ts`. Discovery imports both before it chooses a Generation. Discovery follows static imports from both files. Only a call runs the handler.
 
 - The manifest in `+tool.ts` holds `description`, `input`, and optionally `output`. The directory supplies `name`. Both schemas implement Standard Schema and Standard JSON Schema.
 - Ascendo advertises the input and output as JSON object schemas. A fault takes precedence over input validation. The handler imports the Tool from `+tool.ts`. Its helper infers the parsed input and the structured result. It returns the handler unchanged. The Tool never imports its handler. Ascendo validates each structured result against the optional output schema.
@@ -138,7 +138,7 @@ The Harness replaces the temporary directory of the Invocation, the working dire
 
 Only the stored Session of a Recording escapes literal `{{ascendo:` as `{{ascendo::`. The Harness escapes the prefix in the same pass that replaces locations. It decodes the prefix in the same pass that restores locations. Neither pass scans its replacements.
 
-`asc run` records a Turn when the Generation that it chooses holds no Recording (see [Cache](#cache)). A Generation of a Turn is valid when its Recording exists and every Excerpt that the Recording observed has the same digest now. No minimum of Attempts applies. A Recording is a fixed start, like the Workspace of a Case. No tally counts it. A Turn thus records once. It records again only when its own Observation no longer holds or under `--refresh`.
+`asc run` records a Turn when the Generation that it chooses holds no Recording (see [Cache](#cache)). A Generation of a Turn is valid when its Recording exists and every observed Excerpt and every handler that ran during the Recording still has the same digest. No minimum of Attempts applies. A Recording is a fixed start, like the Workspace of a Case. No tally counts it. A Turn thus records once. It records again only when its own Observation no longer holds or under `--refresh`.
 
 A Case that continues a Turn therefore measures how the Plugins do after this Recording, not over every way that the Turn could go. A new Recording changes the start digest of every Case that continues it. That starts a new Chain for each. The Chain Key of a Turn covers:
 
@@ -269,13 +269,17 @@ The Chain Key covers what changes the Session:
 - the Condition
 - in the Plugin Condition, the surface digest and the scope digest of each Plugin of the Plugin Set (see [Plugins](./src/run/plugin/ARCHITECTURE.md#digests))
 - the Harness ID and the settings of the Harness
-- the Server Set and the ordered Tool catalog and full contents of each Fake Server in it. A Tool counts even if no Session called it. A Turn and a Case that continues it count the Server Set of the root Turn.
+- the Server Set and the ordered Tool catalog of each Fake Server in it. Each manifest counts even if no Session called its Tool. A Turn and a Case that continues it count the Server Set of the root Turn.
 - the Case ID
 - the prompt
 - the overrides of the Harness
 - the start: `+world.ts` and `+workspace/` of the Case, or the Recording of the Turn that the Case continues
 
-The Chain Key leaves out the on-demand Excerpts of the Plugins. The Generations of the Chain check them by the Observations of their Sessions. The scope digest covers the shape of the Plugin Scope and the declared reads of the Plugin: which Excerpts are on demand, the edges between them, which Excerpts run code, and the Roots. An adapter that classifies the same files differently thus starts new Chains. So does an `dangerouslyDeclaredReads` entry that reaches other files. No Observation of the old shape is reused.
+The Chain Key covers every `+tool.ts` and the files outside Tool directories and `_shared/` in each Fake Server. It covers their transitive imports and resolutions. This includes the database schema and all inputs of `+resources.ts`. Even a file inside a Tool directory counts when a manifest or Resource imports it. A new Tool, a removed Tool, or a catalog change therefore affects both Conditions.
+
+Each Tool has a separate digest of the other files in its directory and their transitive imports and resolutions. A shared file that only handlers import counts for each of those handlers. This applies to `_shared/` at both the Fake Server and Suite levels and to other project imports. A Pin still includes the full Fake Server in the Case definition.
+
+The Chain Key leaves out private Tool implementations and the on-demand Excerpts of the Plugins. The Generations of the Chain check them by the Observations of their Sessions. The scope digest covers the shape of the Plugin Scope and the declared reads of the Plugin: which Excerpts are on demand, the edges between them, which Excerpts run code, and the Roots. An adapter that classifies the same files differently thus starts new Chains. So does a `dangerouslyDeclaredReads` entry that reaches other files. No Observation of the old shape is reused.
 
 The Session Key is the digest of the Chain Key and the Generation. The home of a Session, the grade key, and the judgement key cover it. A reused Generation thus reuses its grades and Votes.
 
@@ -296,7 +300,7 @@ No key covers the version of a Harness or of Ascendo. For the Claude Harness, th
 
 ### Generations
 
-Each stored Attempt records its Observation at the time of the Run in `observed` of its `session.json`: the Plugins that it observed Whole in `whole` and the digest of each Excerpt that it observed in `excerpts`. A Plugin that it observed Whole counts as the ID `<plugin>:*` with its full digest. The Attempt also records each Pessimization in `pessimized` and each Disclosure in `disclosed`.
+Each stored Attempt records its Observation at the time of the Run in `observed` of its `session.json`: the Plugins that it observed Whole in `whole` and the digest of each Excerpt that it observed in `excerpts`. The same map holds the digest of each executed handler by its Suite path `+servers/<server>/<tool>/+handler.ts`. A fault or invalid input skips the handler. A handler that returns a Tool error still counts. A Recording stores the same evidence in `meta.json`. A Plugin that it observed Whole counts as the ID `<plugin>:*` with its full digest. The Attempt also records each Pessimization in `pessimized` and each Disclosure in `disclosed`.
 
 A Generation is a number below its Chain: `1`, `2`, and so on. Its number says nothing about the state of the Plugins. The directory of a Chain lists its Generations. The Store therefore needs no index.
 
@@ -305,20 +309,20 @@ A Generation is a number below its Chain: `1`, `2`, and so on. Its number says n
 An Invocation chooses one Generation for each Chain. It memoizes the choice by Chain Key. Every Attempt of the Chain uses it, those of the Second Wave included:
 
 1. Read the record of every stored Attempt of every Generation once. Errored Attempts count too. An errored Attempt runs again. It still ran. It may have read an Excerpt before it failed. Leaving it out would hide that Runs reach the Excerpt.
-2. A Generation is **valid** when every Excerpt that any of its Attempts observed has the same digest now. An Attempt whose record is unreadable leaves its Generation invalid.
+2. A Generation is **valid** when every observed Excerpt and every handler that ran in any of its Attempts still has the same digest. An Attempt whose record is unreadable leaves its Generation invalid.
 3. In the Plugin Condition, a valid Generation also needs at least 3 completed Attempts: the First Wave. Errored Attempts do not count toward it.
 4. The valid Generation with the most completed Attempts wins. A tie goes to the lower number.
 5. Without a valid Generation, the Chain starts the Generation after the highest one. A new Generation starts empty. Sessions of two plugin states thus never mix.
 
 A joining Attempt of the Second Wave observes the current digests. They equal those of the Generation because the Generation is valid.
 
-The Baseline Condition loads no Plugin. Its Sessions observe nothing. Its Generations need no minimum. Its Chain thus keeps one Generation unless an unreadable Attempt record makes that Generation invalid.
+The Baseline Condition loads no Plugin. Its Sessions still record executed handlers. Its Generations need no minimum of completed Attempts.
 
 A Turn chooses the Generation of its Chain the same way, once for each Invocation (see [Conversations](#conversations)).
 
 ### Whole-Case Invalidation
 
-When one Attempt of a Case observed a changed Excerpt, every Attempt of the Case runs again in a new Generation. Rerunning only the affected Attempts would bias the Case toward the old Plugin. Whether a Run reads a file is decided before it sees the file. A fresh rerun of an affected Attempt may therefore skip the file. The edited path then ends up under-represented.
+An edit to an observed Excerpt or an executed handler invalidates the entire Generation of that Condition. If no other Generation matches, the Condition starts a new one. Rerunning only the affected Attempts would bias the Case toward the old Plugin. Whether a Run reads a file is decided before it sees the file. A fresh rerun of an affected Attempt may therefore skip the file. The edited path then ends up under-represented.
 
 ### The First Wave as a Minimum
 
@@ -533,7 +537,7 @@ The suite report of each Harness is a versioned JSON document that core exports 
 - `startedAt` is the start of the Invocation.
 - The report holds the Mode and the globs that selected its Cases. The globs are empty for the whole Suite.
 - It holds every Run with every Grader score, rationale, and Vote. It holds the Triggers that fired.
-- `generations` of each Case gives the Generation that each Condition used and `reuse`: the reason that the Invocation reused its stored Attempts or ran them again. The reuse `changed` lists in `excerpts` the changed Excerpts of the closest stored Generation as `<plugin>:<part>:<path>`. It names `<plugin>:*` for a Plugin that a Session observed Whole.
+- `generations` of each Case gives the Generation that each Condition used and `reuse`: the reason that the Invocation reused its stored Attempts or ran them again. The reuse `changed` lists in `excerpts` the changed Excerpts of the closest stored Generation as `<plugin>:<part>:<path>`. It names `<plugin>:*` for a Plugin that a Session observed Whole. A changed handler or one of its dependencies appears as `+servers/<server>/<tool>/+handler.ts`.
 - `pessimized` of each finished Run gives every Pessimization of its Session and of each Recording that it continues: the Plugin and the reason. A Pessimization of the reason `unexplained` or `file` also gives its `cause`: the call or the line of output that caused it. The `kind` of a cause is `call` or `output`. Its `text` is redacted. A Pessimization of a Recording names the Turn as `<conversation>/<turn>`. Its cause is not in the transcript of the Run.
 - `disclosed` of each finished Run gives every Disclosure of its Session and of each Recording that it continues: the Plugin, the declared scripts that the cause names in `files`, and the `cause`. The cause has the form of the cause of a Pessimization. A Disclosure of a Recording names the Turn the same way.
 - `reused` of each finished Run and of each Grader score says whether the Session, the score, or the Votes came from the Store.
@@ -558,7 +562,7 @@ Each Invocation adds a report. Only the clean operation deletes one. It deletes 
 
 The clean operation also deletes the evidence of the Store that the current Suite no longer uses. A Chain is in use when `asc run full` of the whole current Suite would compute its Chain Key: every Case, both Conditions, and every Harness. The clean operation computes the keys with the planning pass of `asc run`. It discovers the Suite and computes the keys. It runs no Session, writes nothing, and starts no Harness. A Case that continues a Turn gets a Chain Key from each kept Recording of the Turn. By default, every stored Recording is kept. A run computes the Chain Keys below the one Recording that it chooses. A revert can make another one the chosen Recording again. Nothing in the Store of a Harness that the configuration no longer lists is in use, its plans included.
 
-- By default, it keeps every Generation of a Chain in use and every plan of a Harness that the configuration lists. The Chain Key covers everything but the on-demand Excerpts of the Plugins. A Generation whose Observations no longer hold thus becomes valid again when its Plugin is reverted. The Store keeps the evidence that such a revert reuses.
+- By default, it keeps every Generation of a Chain in use and every plan of a Harness that the configuration lists. The Chain Key covers everything but private Tool implementations and on-demand Excerpts. A Generation whose Observations no longer hold thus becomes valid again when its Plugin is reverted. The Store keeps the evidence that such a revert reuses.
 - With `--aggressive`, it keeps only the Generation of each Chain in use that the next Invocation chooses. It keeps none when no Generation is valid. Only the Chains below the kept Recording of a Turn are in use. It keeps only the plans whose keys come from the chosen Generations: the plan of each Role of the whole Suite. It thus gives up the reuse after a revert to free disk.
 
 It deletes the raw logs of each deleted entry with it.

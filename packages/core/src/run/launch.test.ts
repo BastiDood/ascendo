@@ -34,8 +34,19 @@ function keyOf(
 	}: { readonly docs: string; readonly tracker: string },
 ) {
 	const servers = new Map([
-		['docs', { server: docs, digest: docsDigest }],
-		['tracker', { server: tracker, digest: trackerDigest }],
+		[
+			'docs',
+			{ server: docs, digest: docsDigest, full: 'full', handlers: new Map<string, string>() },
+		],
+		[
+			'tracker',
+			{
+				server: tracker,
+				digest: trackerDigest,
+				full: 'full',
+				handlers: new Map<string, string>(),
+			},
+		],
 	]);
 	return chainKey(
 		{ settings: SETTINGS, servers, plugins: new Map<string, ObservedCopy>() },

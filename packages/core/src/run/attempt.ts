@@ -298,8 +298,8 @@ export class ReplacedGenerationError extends AscendoError {
 
 /**
  * A generation of the plugin condition needs the first wave to be reused, so that a reused case
- * carries at most the reuse bias of the first wave. A baseline session loads no plugin and observes
- * nothing. It therefore needs none.
+ * carries at most the reuse bias of the first wave. The Baseline Condition
+ * retains its partial Generations when all executed handlers still match.
  */
 export function minimumAttemptsOf(condition: Condition) {
 	switch (condition) {
@@ -365,7 +365,7 @@ async function storeSession(
 		worlds,
 		versions,
 		plugins,
-		agent: { outcome, session, changes, calls },
+		agent: { outcome, session, changes, calls, handlers },
 	}: Launched,
 ) {
 	const observed = observeSession(plugins, outcome.observed);
@@ -375,7 +375,7 @@ async function storeSession(
 		session,
 		triggers: triggersOf(outcome.invoked),
 		changes,
-		observed: digestObserved(observed, digests),
+		observed: digestObserved(observed, handlers, digests),
 		...scrubbedCauses(observed, locations),
 	} satisfies StoredSession;
 	return await writeSession(staging, {

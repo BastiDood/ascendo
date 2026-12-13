@@ -73,7 +73,7 @@ export async function clean({ aggressive, ...source }: CleanOptions) {
 				settings: resolveSettings(harness, config.concurrency),
 				servers,
 				plugins: own,
-				digests: observationDigests(own.values()),
+				digests: observationDigests(own.values(), servers.values()),
 				starts,
 				store,
 			} satisfies Keying;

@@ -24,10 +24,12 @@ export interface ObservedCopy extends ScopedCopy {
 	readonly index: ExcerptIndex;
 }
 
-/** A Fake Server with the digest of its ordered Tool catalog, directory, and imports. */
+/** The Chain Key uses the common digest. The Pin uses the full digest. Each Session checks the handlers it ran. */
 export interface DigestedServer {
 	readonly server: Server;
 	readonly digest: string;
+	readonly full: string;
+	readonly handlers: ReadonlyMap<string, string>;
 }
 
 export interface Invocation {
@@ -40,7 +42,7 @@ export interface Invocation {
 	readonly runtime: Runtime;
 	/** Every plugin of the plugin source with the scope of this harness by name. A session loads the plugins of its set. */
 	readonly plugins: ReadonlyMap<string, ObservedCopy>;
-	/** The current digest of each excerpt and each whole plugin (`<plugin>:*`), which stored observations must match. */
+	/** The current digest of each Excerpt, whole Plugin, and Tool handler. */
 	readonly digests: ReadonlyMap<string, string>;
 	/** Every fake server of the suite and its digest by server ID. */
 	readonly servers: ReadonlyMap<string, DigestedServer>;

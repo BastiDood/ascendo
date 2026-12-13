@@ -27,7 +27,7 @@ const Meta = z.strictObject({
 	recordedAt: z.string(),
 	/** What the recorded session reported, which every session that resumes the recording reports again. */
 	carried: Totals,
-	/** What the recording session observed of its plugins, which the lookup of its generation checks. */
+	/** The Plugin and handler dependencies checked at Generation lookup. */
 	observed: ObservedDigests,
 	/** Each plugin that the recording session observed whole. Each entry gives the reason. A call or a line of an output that caused it is its cause. */
 	pessimized: z.array(StoredPessimization).readonly(),
@@ -46,7 +46,7 @@ export interface Recording {
 	readonly versions: readonly [string, ...string[]];
 	/** The totals that a session resuming the recording starts from. */
 	readonly carried: Totals;
-	/** What the recording session observed of its plugins, which every session that resumes it also depends on. */
+	/** The Plugin and handler dependencies of the recorded Session. */
 	readonly observed: ObservedDigests;
 	/** Each plugin that the recording session observed whole. Every session that resumes it warns about them. */
 	readonly pessimized: readonly Pessimization[];

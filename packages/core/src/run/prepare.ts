@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import type { PluginScope } from '#adapter/harness.ts';
 import { artifactsDirectory } from '#artifacts.ts';
 
-import { digestValue, digestWithImports, ImportRecorder } from './digest/index.ts';
+import { digestServer, ImportRecorder } from './digest/index.ts';
 import { discoverSuite, type DiscoveredPlugin } from './discover/index.ts';
 import type { DigestedServer, ObservedCopy } from './invocation.ts';
 import { Memo } from './memo.ts';
@@ -47,11 +47,8 @@ export async function prepareSuite({ root, suite, source }: SuiteSource, directo
 	const listings = new Memo(({ tools }: Server) => listTools(tools));
 	const digested = await Promise.all(
 		servers.values().map(async server => {
-			const sources = await digestWithImports(modules, suite, [`+servers/${server.id}`]);
-			// A directory digest alone cannot distinguish two orders of the same catalog.
-			const catalog = JSON.stringify(listings.get(server));
-			const digest = digestValue({ catalog, sources });
-			return [server.id, { server, digest } satisfies DigestedServer] as const;
+			const digests = await digestServer(modules, suite, server, listings.get(server));
+			return [server.id, { server, ...digests } satisfies DigestedServer] as const;
 		}),
 	);
 	return { ...discovered, loaded, modules, listings, servers: new Map(digested) };

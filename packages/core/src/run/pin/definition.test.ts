@@ -56,8 +56,24 @@ async function definitionOf(
 		{
 			settings: SETTINGS,
 			servers: new Map([
-				['docs', { server: docs, digest: docsDigest }],
-				['tracker', { server: tracker, digest: trackerDigest }],
+				[
+					'docs',
+					{
+						server: docs,
+						digest: 'catalog',
+						full: docsDigest,
+						handlers: new Map<string, string>(),
+					},
+				],
+				[
+					'tracker',
+					{
+						server: tracker,
+						digest: 'catalog',
+						full: trackerDigest,
+						handlers: new Map<string, string>(),
+					},
+				],
 			]),
 			graderDigests: new Memo(async () => await Promise.resolve('graders')),
 			starts: new Map([[evalCase, { digest: 'start' }]]),

@@ -276,7 +276,7 @@ async function startHarness(
 		settings: resolveSettings(harness, concurrency),
 		runtime: harness.runtime,
 		plugins,
-		digests: observationDigests(plugins.values()),
+		digests: observationDigests(plugins.values(), servers.values()),
 		servers,
 		refreshConditions,
 		sandbox: { sessions, judges, ledger: new Ledger() },

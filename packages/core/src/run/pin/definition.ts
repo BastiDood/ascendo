@@ -24,7 +24,7 @@ export async function caseDefinition(
 		overrides: ownOverrides(evalCase.overrides, settings.run.harness),
 		plugins: evalCase.plugins,
 		start: startDefinition(starts, evalCase, settings.run.harness),
-		servers: serverDigests(servers, evalCase.world),
+		servers: serverDigests(servers, evalCase.world, 'full'),
 		graders: await graderDigests.get(evalCase),
 		judges: evalCase.judges.map(judge => {
 			const { overrides, votes } = resolveJudge(settings.judge.harness, judge);

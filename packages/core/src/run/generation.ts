@@ -14,7 +14,7 @@ export interface Generation {
 
 /**
  * What a session observed and the digest of each observation when it ran. It holds each excerpt by
- * its ID and each plugin that it observed whole by `<plugin>:*` with its full digest.
+ * its ID, each whole Plugin by `<plugin>:*`, and each executed Tool handler by its Suite path.
  * `session.json` of an attempt and `meta.json` of a recording hold it.
  */
 export const ObservedDigests = z.strictObject({
@@ -98,23 +98,30 @@ interface DigestedPlugin {
 	readonly digests: Pick<PluginDigests, 'full' | 'excerpts'>;
 }
 
-/** The current digest of each observation by its ID: every excerpt and every plugin as a whole. */
-export function observationDigests(plugins: Iterable<DigestedPlugin>) {
+/** Both Conditions can execute handlers. Only the Plugin Condition observes Plugins. */
+export function observationDigests(
+	plugins: Iterable<DigestedPlugin>,
+	servers: Iterable<{ readonly handlers: ReadonlyMap<string, string> }>,
+) {
 	const digests = new Map<string, string>();
 	for (const { name, digests: own } of plugins) {
 		digests.set(wholeOf(name), own.full);
 		for (const [id, digest] of own.excerpts) digests.set(id, digest);
 	}
+	for (const { handlers } of servers) {
+		for (const [id, digest] of handlers) digests.set(id, digest);
+	}
 	return digests;
 }
 
-/** What a session observed and the digests that its plugins have now. The store keeps it in this form. */
+/** The Store checks all Session dependencies together when choosing a Generation. */
 export function digestObserved(
 	{ whole, excerpts }: Pick<Observed, 'whole' | 'excerpts'>,
+	handlers: readonly string[],
 	digests: ReadonlyMap<string, string>,
 ) {
 	// Sorted, so that the same observations store the same record.
-	const ids = [...whole.values().map(plugin => wholeOf(plugin)), ...excerpts];
+	const ids = [...whole.values().map(plugin => wholeOf(plugin)), ...excerpts, ...handlers];
 	return {
 		whole: [...whole].sort(compareCodeUnits),
 		excerpts: Object.fromEntries(
@@ -134,7 +141,7 @@ function wholeOf(plugin: string) {
 function digestOf(digests: ReadonlyMap<string, string>, id: string) {
 	const digest = digests.get(id);
 	if (typeof digest === 'undefined') {
-		throw new TypeError(`The session observed ${id}, which no loaded plugin has.`);
+		throw new TypeError(`The session observed ${id}, which has no current digest.`);
 	}
 	return digest;
 }

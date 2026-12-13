@@ -31,6 +31,14 @@ describe(numbersAmong, () => {
 	});
 });
 
+function directory(name: string) {
+	return new Listed(name, true);
+}
+
+function file(name: string) {
+	return new Listed(name, false);
+}
+
 describe(chooseGeneration, () => {
 	test('starts the generation after the highest one past any gap when an excerpt changed', () => {
 		expect.assertions(1);
@@ -160,29 +168,6 @@ describe('the reuse of a chosen generation', () => {
 	});
 });
 
-function stored(number: number, attempts: readonly StoredAttempt[]) {
-	return { number, attempts } satisfies StoredGeneration;
-}
-
-function directory(name: string) {
-	return new Listed(name, true);
-}
-
-function file(name: string) {
-	return new Listed(name, false);
-}
-
-/** An entry as `readdir` lists it. */
-class Listed implements Entry {
-	readonly name: string;
-	readonly isDirectory: () => boolean;
-
-	constructor(name: string, directory: boolean) {
-		this.name = name;
-		this.isDirectory = () => directory;
-	}
-}
-
 /** Three completed attempts that observed the triage skill at `digest`. */
 function wave(digest: string) {
 	return Array.from({ length: 3 }, () =>
@@ -204,17 +189,59 @@ function attempt(excerpts: Readonly<Record<string, string>>, completed = true) {
 	return { completed, observed: { whole: [], excerpts } } satisfies StoredAttempt;
 }
 
+/** An entry as `readdir` lists it. */
+class Listed implements Entry {
+	readonly name: string;
+	readonly isDirectory: () => boolean;
+
+	constructor(name: string, directory: boolean) {
+		this.name = name;
+		this.isDirectory = () => directory;
+	}
+}
+
+test('a handler edit invalidates the entire Generation only where it ran', () => {
+	expect.assertions(3);
+	const path = '+servers/docs/search/+handler.ts';
+	const before = observationDigests([], [{ handlers: new Map([[path, 'old']]) }]);
+	const after = observationDigests([], [{ handlers: new Map([[path, 'new']]) }]);
+	const reads = { whole: new Set<string>(), excerpts: new Set<ExcerptId>() };
+	const skipped = { completed: true, observed: digestObserved(reads, [], before) };
+	const used = { completed: true, observed: digestObserved(reads, [path], before) };
+	const rule = { force: false, minimum: 0, digests: after };
+
+	expect(chooseGeneration([stored(1, [skipped])], rule)).toMatchObject({
+		reuse: { type: 'reused' },
+	});
+	const plugin = { ...rule, minimum: 3 };
+	expect(chooseGeneration([stored(1, [skipped, used])], plugin)).toStrictEqual({
+		number: 2,
+		reuse: { type: 'changed', excerpts: [path] },
+	});
+	expect(chooseGeneration([stored(1, [skipped, skipped, used])], plugin)).toStrictEqual({
+		number: 2,
+		reuse: { type: 'changed', excerpts: [path] },
+	});
+});
+
+function stored(number: number, attempts: readonly StoredAttempt[]) {
+	return { number, attempts } satisfies StoredGeneration;
+}
+
 describe(digestObserved, () => {
-	const digests = observationDigests([
-		{
-			name: 'probe',
-			digests: {
-				full: 'full1',
-				excerpts: new Map([['probe:body:skills/triage/SKILL.md', 't1']] as const),
+	const digests = observationDigests(
+		[
+			{
+				name: 'probe',
+				digests: {
+					full: 'full1',
+					excerpts: new Map([['probe:body:skills/triage/SKILL.md', 't1']] as const),
+				},
 			},
-		},
-		{ name: 'other', digests: { full: 'full2', excerpts: new Map<ExcerptId, string>() } },
-	]);
+			{ name: 'other', digests: { full: 'full2', excerpts: new Map<ExcerptId, string>() } },
+		],
+		[],
+	);
 
 	test('records each excerpt with its digest and each whole plugin as `<plugin>:*` with its full digest', () => {
 		expect.assertions(1);
@@ -224,6 +251,7 @@ describe(digestObserved, () => {
 				whole: new Set(['other']),
 				excerpts: new Set(['probe:body:skills/triage/SKILL.md'] as const),
 			},
+			[],
 			digests,
 		);
 

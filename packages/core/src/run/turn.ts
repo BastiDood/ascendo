@@ -152,6 +152,7 @@ function recordedTurn(
 		plugins,
 		agent: {
 			outcome: { totals, recording, observed },
+			handlers,
 			session: { errors },
 		},
 	}: Launched,
@@ -174,7 +175,7 @@ function recordedTurn(
 			versions,
 			recordedAt: Temporal.Now.instant().toString({ smallestUnit: 'second' }),
 			carried: totals,
-			observed: digestObserved(seen, digests),
+			observed: digestObserved(seen, handlers, digests),
 			...scrubbedCauses(
 				seen,
 				locationsOf(
