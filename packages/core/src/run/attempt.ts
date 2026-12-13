@@ -236,7 +236,7 @@ export function caseChainKey(
  * invocation knows stays as it is.
  */
 async function generationOf(
-	{ store, force, digests }: Invocation,
+	{ store, force: refresh, digests }: Invocation,
 	chain: string,
 	{ case: { id }, condition }: Pick<Chain<Case>, 'case' | 'condition'>,
 	last: ChainGeneration | undefined,
@@ -250,6 +250,7 @@ async function generationOf(
 		return { ...last, sessions } satisfies ChainGeneration;
 	}
 
+	const force = refresh === true || refresh === condition;
 	if (force) await store.clearSessions(chain);
 	const stored = force ? [] : await store.sessionGenerations(chain);
 	const minimum = minimumAttemptsOf(condition);

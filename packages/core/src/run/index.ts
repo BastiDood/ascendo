@@ -67,8 +67,8 @@ export interface RunOptions extends SuiteSource {
 	readonly globs: readonly string[];
 	/** The environment of the host. The harness takes its credentials and nothing else from it. */
 	readonly env: Readonly<Record<string, string | undefined>>;
-	/** Runs every selected session again instead of reusing the cache. It also records every turn that it continues again. */
-	readonly force: boolean;
+	/** Replaces selected chains and their recordings in both conditions or in the named condition. */
+	readonly force: Invocation['force'];
 	/** Finished runs stay in the cache and in the report. */
 	readonly signal: AbortSignal;
 	readonly onRun: (run: RunRecord, progress: Progress) => void;
@@ -415,7 +415,7 @@ async function planRuns(
 	const key = planKey(role, marks, maxRuns);
 
 	const { store, force } = invocation;
-	const stored = await readUnless(force, async () => await store.readPlan(key));
+	const stored = await readUnless(force !== false, async () => await store.readPlan(key));
 	return typeof stored === 'undefined'
 		? await store.writePlan(key, plannedRuns(cases, { runs: FIRST_WAVE, maxRuns }))
 		: stored.runs;

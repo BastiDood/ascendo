@@ -55,7 +55,8 @@ export class TurnRecordingError extends AscendoError {
  */
 export async function recordTurn(invocation: Invocation, job: TurnJob<Turn>) {
 	const { turn } = job;
-	const { store, force, digests } = invocation;
+	const { store, force: refresh, digests } = invocation;
+	const force = refresh === true || refresh === job.condition;
 	const start =
 		typeof job.parent === 'undefined'
 			? worldStart(invocation.starts, turn.conversation, turn.world)

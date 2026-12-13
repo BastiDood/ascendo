@@ -210,7 +210,7 @@ A Run whose Trigger did not fire still counts toward the scores and the Verdict 
 11. Score the Runs. Plan and run the Second Wave of `full` (see [Scoring](./src/run/score/ARCHITECTURE.md)).
 12. Write the report. Delete the temporary directory in all cases, an interrupt included.
 
-`--force` replaces the evidence of every selected Chain and of every Turn that it continues (see [Generations](#generations)). Every selected Session thus runs again. Every Turn that it continues records again. The Recording of a Turn is part of the Chain Key of every Case that continues it. After `--force` with globs, the Cases outside the subset that continue a Turn that recorded again therefore run again too.
+`--force` replaces the evidence of every selected Chain and of every Turn that it continues (see [Generations](#generations)). `--force=baseline` and `--force=plugin` restrict replacement to the named Condition. An affected Session runs again. An affected Turn records again. A change to the digest of its Recording changes the Chain Key of every Case that continues it in that Condition. This also applies to Cases outside the selected globs.
 
 ## Scheduling
 

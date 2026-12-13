@@ -235,7 +235,6 @@ Each of these designs came up and was rejected. Each entry says why and what wou
 - Pass-through of `ANTHROPIC_BASE_URL`, proxy, and certificate variables for gateways and corporate networks.
 - A `bake` cache of the template databases. A template takes milliseconds to create. A copy takes microseconds.
 - Read-only Graders through the Node permission model in a child process.
-- A refresh of the Baseline Condition alone. `--force` runs both Conditions again.
 - Invalidation by Fake Server or by Tool below `+servers/`. An edit of a Fake Server in the Server Set reruns every Case that gets it, also a Case that never calls the edited Tool.
 - Plugin MCP servers. Claude Code names a server that a Plugin declares `plugin:<plugin>:<server>` with the tools `mcp__plugin_<plugin>_<server>__<tool>`. Ascendo registers each Fake Server as a user server with the tools `mcp__<server>__<tool>`. The tool name is the only thing that tells the model which Plugin a server belongs to. A Session therefore cannot tell a Fake Server of a Plugin server from a user server. A skill, an agent, or a hook matcher that names the plugin form of a tool does not match the Fake Server.
 - LSP servers of Plugins. Ascendo cannot fake them. No Case therefore measures them. `.lsp.json` stays surface.

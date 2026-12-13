@@ -2,6 +2,7 @@ import type { DatabaseAdapter } from '#adapter/database.ts';
 import type { Runtime } from '#contract/runtimes.ts';
 
 import type { Sandbox, ToolListing } from './agent/index.ts';
+import type { Condition } from './condition.ts';
 import type { Server, Case, Turn } from './discover/index.ts';
 import type { Recording } from './history/index.ts';
 import type { Homes } from './homes.ts';
@@ -43,8 +44,8 @@ export interface Invocation {
 	readonly digests: ReadonlyMap<string, string>;
 	/** Every fake server of the suite and its digest by server ID. */
 	readonly servers: ReadonlyMap<string, DigestedServer>;
-	/** Deletes the stored generations of every chain and every turn before it runs, so that everything runs again. */
-	readonly force: boolean;
+	/** Replaces stored generations in both conditions or in the named condition. */
+	readonly force: boolean | Condition;
 	readonly sandbox: Sandbox;
 	/** The schema layer of the fake servers; without one, user code receives the SQLite databases. */
 	readonly database: DatabaseAdapter | undefined;

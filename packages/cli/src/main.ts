@@ -18,6 +18,7 @@ import {
 	type Mode,
 	type PinConflict,
 	type Report,
+	type RunOptions,
 } from '@ascendo/core';
 import { progressLine, reportLines, type Paint } from '@ascendo/reporter-ansi';
 import { Command, Option } from 'commander';
@@ -134,8 +135,21 @@ function modeCommand(mode: Mode, description: string) {
 		)
 		.addOption(SUITE)
 		.addOption(MARKETPLACE)
-		.option('--force', 'Delete the stored runs of every selected case and run it again.', false)
-		.action(async (globs, { suite, marketplace, force }) => {
+		.option('--force', 'Replace stored runs in both conditions of the selected cases.', false)
+		.addOption(
+			new Option(
+				'--force=baseline',
+				'Replace stored runs in the baseline condition only.',
+			).conflicts(['force', 'force=plugin']),
+		)
+		.addOption(
+			new Option(
+				'--force=plugin',
+				'Replace stored runs in the plugin condition only.',
+			).conflicts('force'),
+		)
+		.action(async (globs, options) => {
+			const { suite, marketplace, force } = options;
 			const root = cwd();
 			// Ctrl+C ends a process that waits here as usual. It holds nothing yet.
 			using _ = await shareCheckout(root);
@@ -143,6 +157,10 @@ function modeCommand(mode: Mode, description: string) {
 
 			// A broken install of the reporter fails before the suite runs.
 			const html = await importHtmlReporter();
+
+			let refresh: RunOptions['force'] = force;
+			if (options['force=baseline'] === true) refresh = 'baseline';
+			else if (options['force=plugin'] === true) refresh = 'plugin';
 
 			const conflicts: PinConflict[] = [];
 			const reports = await runSuite({
@@ -152,7 +170,7 @@ function modeCommand(mode: Mode, description: string) {
 				mode,
 				globs,
 				env,
-				force,
+				force: refresh,
 				signal: interrupt.signal,
 				onRun(record, progress) {
 					stdout.write(`${progressLine(record, progress, paint)}\n`);
