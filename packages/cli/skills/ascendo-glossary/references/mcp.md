@@ -16,6 +16,8 @@ Each Fake Server lives in `+servers/<server>/`. The agent sees its Tools as `mcp
 
 Each MCP server declared by your plugin needs a Fake Server of the same name. That includes remote ones. Run `asc sync` after adding, removing, or renaming a Tool or Fake Server. It generates types for `+world.ts`, Graders, and presets.
 
+`asc sync` also infers `db` for Tool handlers, Resource readers, and Graders from `+config.ts`. Use `satisfies Config` to preserve the adapter type. Omitting `database` selects raw SQLite.
+
 ## Tools
 
 Define the Tool in `+servers/docs/search/+tool.ts`.
@@ -57,8 +59,6 @@ export default tool.handler(({ input, structured }) => {
 
 Add `+resources.ts` to advertise resources from a Fake Server. Default-export an object that satisfies `Resources` from `@ascendo/core`.
 
-Run `asc sync` to infer `db` for Tool handlers, Resource readers, and Graders from `+config.ts`. Use `satisfies Config` to preserve the adapter type. Omitting `database` selects raw SQLite.
-
 1. **Fixed resources.** Give each entry in `resources` its exact URI as the key. Supply its metadata and either `text` or a base64 `blob`.
 2. **Templates.** Use `resourceTemplate()` from `@ascendo/core`. Set `baseUri` to the scheme and authority. For `template` syntax, see the [Route0 README](https://raw.githubusercontent.com/1gr14/route0/main/README.md). Start with `/` and URL-encode literal segments. Ascendo requires named path parameters and rejects optional segments, wildcards, and the query name `__proto__`. The first matching template in declaration order receives the inferred `params` and `search`.
 3. **Raw reads.** Add a top-level `read({ uri, db })` if you need to handle other URIs. Ascendo passes the original URI. If a declared path rejects the query and no later template accepts it, the read reports a missing resource.
@@ -98,13 +98,13 @@ For an MCP App, advertise its `ui://` resource and point the Tool's `_meta.ui.re
 
 ## Text Fixtures
 
-A Tool or resource catalog can import a text fixture as a string. Ascendo tracks the imported file in the Fake Server digest.
+A Tool or Resource catalog can import a text fixture as a string. Ascendo tracks the imported file in the Fake Server digest.
 
 ```ts
 import fixture from './fixture.txt' with { type: 'text' };
 ```
 
-Include `--experimental-import-text` in `NODE_OPTIONS` when you run Ascendo.
+The `asc` launcher enables `--experimental-import-text` automatically. If you call `@ascendo/core` directly, pass the flag to Node.js. If an older launcher omits the flag, add it to `NODE_OPTIONS` for that command.
 
 ## Limits
 
