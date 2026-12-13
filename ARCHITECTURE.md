@@ -225,9 +225,8 @@ Each of these designs came up and was rejected. Each entry says why and what wou
 - LLM-backed Tool handlers.
 - A per-Case limit that fails a Run when the agent exceeds its allotted model and Tool iterations. The Claude Agent SDK can stop its agent loop at `maxTurns`. A Codex SDK turn covers the full processing of one prompt. Its stream has no equivalent iteration count or cap. A limit on calls to Fake Servers would measure a different quantity.
 - Faults that match on call input.
-- A search helper that escapes FTS5 queries.
 - Pass-through to live MCP servers.
-- MCP resources, including the `ui://` resources of MCP Apps. A Tool can already declare `_meta.ui`. Ascendo advertises it as it is.
+- Listing and reading MCP resources from Fake Servers. This includes static resources such as the `ui://` resources of MCP Apps and resources that the author generates from Session state. A Tool can already declare `_meta.ui`. Ascendo advertises it as it is.
 - A cost limit for the Invocation. The Claude Harness limits only single Sessions with `maxBudgetUsd`.
 - Read and write scoping of Codex Sessions. A Codex Session can read the Plugin Copy and the directories of other Sessions.
 - Scoping of the shell commands of Claude Code Sessions on native Windows. It waits until Claude Code supports its sandbox on native Windows.
@@ -246,6 +245,7 @@ Each of these designs came up and was rejected. Each entry says why and what wou
 Ascendo excludes these by design. No change is planned.
 
 - A reference Condition that replaces the Baseline Condition with a stored Plugin version such as a Git commit. Ascendo evaluates the supplied Plugin Source. The author manages Plugin versions outside Ascendo.
+- FTS5 query escaping. The author decides how a Tool interprets its search input.
 - Rendering MCP Apps and driving their interactive UI. The MCP client owns those behaviors.
 - The built-in plugins and other defaults of the Harness. Ascendo uses the Harness as it is. Claude Code loads its built-in plugins in every Session. Only a hard-coded list of their keys would turn them off.
 - A Markdown file of a Plugin that a Session runs as a script, as in `bash notes.md`. Every Markdown file is text.
