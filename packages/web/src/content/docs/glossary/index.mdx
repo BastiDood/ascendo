@@ -43,7 +43,8 @@ Start with a [case](#case) to see what you test. Follow a [run](#run) to see wha
 - <strong id="wave">Wave</strong>: a batch that gives every case of a role the same number of new
   runs on both sides. `asc run lite` performs one wave. `asc run full` can add a second.
 - <strong id="fake-server">Fake server</strong>: a stand-in for one MCP server. It lives in `+servers/<server>/`. It answers from its own SQLite database. See [Fake Servers](/docs/fake-servers/).
-- <strong id="tool">Tool</strong>: one file in a fake server. It defines one MCP tool.
+- <strong id="tool">Tool</strong>: one MCP tool in a fake server. Its directory holds a manifest and
+  a handler.
 - <strong id="resource">Resource</strong>: content that a fake server serves at an MCP URI. It can
   come from a fixture or depend on the current session.
 - <strong id="world">World</strong>: the data each fake server starts with in a case, plus any

@@ -18,9 +18,9 @@ The agent sees only what a fake server advertises and returns. Wherever the mode
 1. **Name the server.** Create `evals/+servers/<server>/`. Name it exactly as your plugin does.
 2. **Collect the real tool definitions.** Get the `tools/list` result of the real server. Fake every tool callable in your cases.
 3. **Define the tables.** Write `+schema.ts` for the database adapter in `+config.ts`. Put virtual tables and triggers in `+schema.sql`.
-4. **Write one file per tool.** Name it `<tool>.ts`. Copy `description`, `title`, `annotations`, `icons`, and `_meta` from the real definition. Write `input` and `output` to match its schemas.
-5. **Write each handler against `db`.** For a missing row or a rejected request, return `error(...)`. Keep no state outside `db`.
-6. **Generate the types.** Run `asc sync`.
+4. **Create one directory per tool.** Use the tool name. Use `defineTool` in `+tool.ts` to supply the MCP metadata and schemas. Omit `name`.
+5. **Default-export the handler from `+handler.ts`.** Use `db` for state. For a missing row or a rejected request, return `error(...)`.
+6. **Generate the types.** Run `asc sync` after adding, removing, or renaming a tool or fake server.
 
 ## Layout
 
@@ -28,20 +28,42 @@ Each fake server lives in `+servers/<server>/`. The agent sees its tools as `mcp
 
 - `+schema.ts`: the tables, written for the database adapter in `+config.ts` (e.g., `DRIZZLE` from `@ascendo/state-drizzle`).
 - `+schema.sql`: optional SQL for what the schema cannot express (e.g., FTS5 or `vec0` virtual tables and triggers). It runs after `+schema.ts`. With `DRIZZLE`, declare each virtual table in `+schema.ts` as a view with `.existing()` to query it. A world cannot fill such a view with rows.
-- `<tool>.ts`: one tool. The file name without `.ts` is the tool name.
+- `<tool>/+tool.ts` holds the advertised definition. The directory supplies the tool name.
+- `<tool>/+handler.ts` default-exports the handler.
 - `+resources.ts`: an optional catalog of MCP resources and their read callback.
 
-Each MCP server declared by your plugin needs a fake server of the same name. That includes remote ones. After you add a server or a tool, run `asc sync`. It writes the types that `+world.ts`, the graders, and the presets use.
+Each MCP server declared by your plugin needs a fake server of the same name. That includes remote ones. Run `asc sync` after adding, removing, or renaming a tool or server. It generates types for `+world.ts`, graders, and presets.
 
 > [!WARNING] Tool Names in Your Plugin
 > Ascendo registers each declared MCP server of your plugin as a user server. Its tools are named `mcp__<server>__<tool>` on every agent runtime. A skill or hook matcher that expects any other form never matches them. See [Plugin Layouts](/docs/plugin-layouts/#keep-the-plugin-runnable-offline).
 
 ## Tools
 
-A tool file default-exports a `Tool` from `@ascendo/core`. It has metadata, `input`, an optional `output`, and a `handler`.
+This example uses Zod. Define the tool in `+servers/docs/search/+tool.ts`.
+
+```ts
+import { defineTool } from '@ascendo/core';
+import { z } from 'zod';
+
+export default defineTool({
+	description: 'Look up a document by title.',
+	input: z.object({ title: z.string().trim() }),
+	output: z.object({ found: z.boolean() }),
+});
+```
+
+In `search/+handler.ts`, import the tool from `./+tool.ts`. The handler gets the parsed input and a typed `structured` helper even before you run `asc sync`.
+
+```ts
+import tool from './+tool.ts';
+
+export default tool.handler(({ input, structured }) => {
+	return structured({ found: input.title === 'Getting Started' });
+});
+```
 
 1. **Copy the metadata of the real server.** Copy `description`, `title`, `annotations`, `icons`, and `_meta` exactly. The agent runtime acts on some of these fields. Ascendo rejects unknown keys in `annotations` and `icons`.
-2. **Use schemas that implement Standard Schema and Standard JSON Schema.** Zod 4.2+ and ArkType implement both. For Valibot, wrap it in `toStandardJsonSchema`. Ascendo advertises `input` as the `inputSchema` and `output` as the `outputSchema`. It validates every call and every structured result against them.
+2. **Use schemas that implement Standard Schema and Standard JSON Schema.** Ascendo advertises `input` as `inputSchema` and the optional `output` as `outputSchema`. Both must produce JSON object schemas. Ascendo validates arguments before calling the handler and checks structured results before it sends them.
 3. **Return results through the handler context.**
    - A returned string becomes one text block.
    - `structured(value)` returns `structuredContent` plus its JSON as a text block.
@@ -49,7 +71,8 @@ A tool file default-exports a `Tool` from `@ascendo/core`. It has metadata, `inp
    - `error(message)` returns a tool error that the agent sees.
    - A plain object is not a valid result.
 4. **Never throw for an expected failure.** If a handler throws, the whole `asc run` stops. Return `error(...)` for a missing row or a rejected request.
-5. **Keep all state in `db`.** Ascendo loads each tool file once. All runs share it, including runs in parallel. A module-level variable therefore leaks from one run into another.
+5. **Keep all state in `db`.** Ascendo imports both modules during discovery. Every run shares the same modules. Avoid side effects at import time.
+6. **Keep private helpers and fixtures in the tool directory.** Never import another tool's private files. Put code shared within a fake server in `+servers/<server>/_shared/`. Use `evals/_shared/` for code shared across servers. Use static imports so discovery can follow them. A change to any file in a fake server or any project file it imports during discovery invalidates both conditions of each case or turn that uses that server. For external files read only at call time, run `asc run full --refresh all` after an edit.
 
 > [!TIP]
 > To test how your plugin recovers from a failing tool, inject a fault in the [world](/docs/cases/#worlds) of a case. A fault turns a tool result into a tool error.

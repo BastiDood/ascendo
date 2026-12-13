@@ -152,8 +152,14 @@ import BaseLayout from '#layout/index.astro';
 						<Entry name="+config.ts" href="/docs/configuration/" />
 						<Entry name="+servers/refunds/" href="/docs/fake-servers/">
 							<Entry name="+schema.ts" />
-							<Entry name="issue.ts" />
-							<Entry name="replace.ts" />
+							<Entry name="issue/">
+								<Entry name="+tool.ts" />
+								<Entry name="+handler.ts" />
+							</Entry>
+							<Entry name="replace/">
+								<Entry name="+tool.ts" />
+								<Entry name="+handler.ts" />
+							</Entry>
 						</Entry>
 						<Entry name="+conversations/order/" href="/docs/cases/#conversations">
 							<Entry name="+world.ts" />
