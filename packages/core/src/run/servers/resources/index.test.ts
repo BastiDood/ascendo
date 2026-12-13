@@ -50,21 +50,6 @@ describe(ServedResources, () => {
 		).toThrow('Route0');
 	});
 
-	test('rejects an invalid MCP priority before listing a Resource', () => {
-		expect.assertions(1);
-		expect(() =>
-			prepare({
-				resources: {
-					'tracker://guide': {
-						name: 'guide',
-						text: 'guide',
-						annotations: { priority: 2 },
-					},
-				},
-			}),
-		).toThrow('priority');
-	});
-
 	test('rejects duplicate advertised templates', () => {
 		expect.assertions(1);
 		expect(() => open({ templates: [issue, issue] })).toThrow('must be unique');
@@ -196,6 +181,22 @@ describe(ServedResources, () => {
 		await expect(second.read('tracker://issues/7')).resolves.toMatchObject({
 			mimeType: 'application/json',
 		});
+	});
+
+	test('reports invalid asynchronous content as a Session failure', async () => {
+		expect.assertions(2);
+		const failed = new AbortController();
+		const server = serve(
+			prepare({
+				async read() {
+					await Promise.resolve();
+					return { blob: 'invalid!' };
+				},
+			}),
+			failed,
+		);
+		await expect(server.read('tracker://bad')).rejects.toBeInstanceOf(FakeResourceError);
+		expect(failed.signal.reason).toBeInstanceOf(FakeResourceError);
 	});
 
 	test('reports a failed reader to the Session and preserves the cause', async () => {

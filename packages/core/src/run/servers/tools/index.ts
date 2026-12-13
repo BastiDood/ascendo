@@ -187,7 +187,7 @@ async function callTool({ tool, attempt, args, db, faults }: Call) {
 function describeIssues(summary: string, issues: readonly StandardSchemaV1.Issue[]) {
 	const lines = issues.map(({ message, path = [] }) => {
 		const where = path
-			.map(segment => (typeof segment === 'object' ? segment.key : segment))
+			.map(segment => (typeof segment === 'object' ? String(segment.key) : String(segment)))
 			.join('.');
 		return where === '' ? `- ${message}` : `- ${where}: ${message}`;
 	});

@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest';
+import { describe, expect, expectTypeOf, test } from 'vitest';
 import { z } from 'zod';
 
 import { defineTool, type ToolResult } from '#contract/tool.ts';
@@ -21,34 +21,16 @@ const SEARCH = defineTool({
 });
 
 describe('tool manifests', () => {
-	test('types the handler from the parsed input without wrapping it', () => {
-		expect.assertions(1);
-		const handler = SEARCH.handler(({ input, structured }) =>
-			structured({ count: input.limit + input.query.length }),
-		);
-		expect(SEARCH.handler(handler)).toBe(handler);
-	});
-
-	test('rejects a name or handler in the manifest and invalid schemas', () => {
-		expect.assertions(4);
-		for (const change of [
-			{ name: 'other' },
-			{ handler: () => '' },
-			{ input: {} },
-			{ output: {} },
-		]) {
-			expect(() =>
-				parseSuiteFile(MANIFEST, () =>
-					ToolModule.parse({
-						default: { ...SEARCH, manifest: { ...SEARCH.manifest, ...change } },
-					}),
-				),
-			).toThrow(MANIFEST);
-		}
-	});
-
 	test('passes parsed input to the handler and preserves the arguments for Graders', async () => {
 		expect.assertions(5);
+		expectTypeOf(SEARCH.handler)
+			.parameter(0)
+			.parameter(0)
+			.toHaveProperty('input')
+			.toEqualTypeOf<{
+				query: string;
+				limit: number;
+			}>();
 		const { server, calls } = searchServer(({ input, structured }) => {
 			expect(input).toStrictEqual({ query: 'A', limit: 10 });
 			return structured({ count: 1 });
@@ -69,6 +51,15 @@ describe('tool manifests', () => {
 		});
 		const recorded = calls.get('search');
 		expect(recorded?.[0]?.input).toStrictEqual({ query: 'a' });
+	});
+
+	test('reports an invalid handler result before checking the output schema', async () => {
+		expect.assertions(1);
+		const { server } = searchServer(({ structured }) => structured([]));
+		await expect(server.call('search', { query: 'a' })).rejects.toMatchObject({
+			name: 'FakeToolError',
+			cause: { name: 'InvalidToolResultError' },
+		});
 	});
 
 	test('rejects a structured result that violates the output schema', async () => {

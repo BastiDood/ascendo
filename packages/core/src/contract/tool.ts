@@ -75,9 +75,11 @@ export interface Call {
 	readonly attempt: number;
 }
 
+interface SchemaProps<Input, Output>
+	extends StandardSchemaV1.Props<Input, Output>, StandardJSONSchemaV1.Props<Input, Output> {}
+
 export interface InputSchema<Input = unknown, Output = Input> {
-	readonly '~standard': StandardSchemaV1.Props<Input, Output> &
-		StandardJSONSchemaV1.Props<Input, Output>;
+	readonly '~standard': SchemaProps<Input, Output>;
 }
 
 interface HasInput<Schema> {

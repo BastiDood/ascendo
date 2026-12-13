@@ -5,10 +5,11 @@ import { AscendoError } from '#errors.ts';
 
 import { Content, Metadata } from './data.ts';
 
-const TemplateReader = z.function({
-	input: [z.custom<TemplateArguments>()],
-	output: z.promise(Content),
-});
+const TemplateReader: z.ZodType<(context: TemplateArguments) => Promise<z.infer<typeof Content>>> =
+	z.function({
+		input: [z.unknown()],
+		output: z.promise(Content),
+	});
 
 export interface TemplateArguments {
 	readonly params: unknown;
