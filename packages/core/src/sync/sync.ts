@@ -1,15 +1,16 @@
 import { glob, mkdir, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import { sum } from 'd3-array';
 
 import { prepareArtifacts } from '#artifacts.ts';
+import { toPosix } from '#posix.ts';
 import { assertSuiteDirectory } from '#suite/directory.ts';
 
 import { OUTPUT, planServers } from './plan.ts';
 import { renderServers } from './render.ts';
-import { parseImports } from './specifier.ts';
+import { parseImports, toSpecifier } from './specifier.ts';
 
 export interface SyncOptions {
 	/** Project directory, which contains `package.json`. */
@@ -32,10 +33,15 @@ export async function sync({ root, suite }: SyncOptions) {
 	]);
 	const servers = planServers(imports, root, paths);
 
+	const config = toSpecifier({
+		imports,
+		file: toPosix(relative(root, join(suite, '+config.ts'))),
+		from: toPosix(dirname(OUTPUT)),
+	});
 	const output = join(root, OUTPUT);
 	await prepareArtifacts(root);
 	await mkdir(dirname(output), { recursive: true });
-	await writeFile(output, renderServers(servers));
+	await writeFile(output, renderServers(config, servers));
 
 	const tools = sum(servers, ({ tools: { length } }) => length);
 	return { output, servers: servers.length, tools };

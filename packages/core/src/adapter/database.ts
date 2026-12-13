@@ -11,9 +11,9 @@ export const SchemaModule = z.record(z.string(), z.unknown());
 export type SchemaModule = z.infer<typeof SchemaModule>;
 
 /** A database of one session, which the adapter wraps for user code. */
-export interface OpenDatabase {
-	/** What tool handlers and graders receive as `db`. Ascendo only passes it to user code. */
-	readonly handle: unknown;
+export interface OpenDatabase<Handle = unknown> {
+	/** The `db` that Tools and Graders receive. */
+	readonly handle: Handle;
 	/** Inserts the rows of a world into the table that `+schema.ts` exports as `table`. */
 	readonly insert: (table: string, rows: readonly Row[]) => void;
 }
@@ -23,10 +23,10 @@ export interface OpenDatabase {
  * SQLite database: it creates, seeds, snapshots, and restores it. The adapter only reads
  * `+schema.ts` and wraps the database for user code.
  */
-export interface DatabaseAdapter {
+export interface DatabaseAdapter<Handle = unknown> {
 	/** The statements that create the tables of `+schema.ts`, which run before `+schema.sql`. */
 	readonly ddl: (schema: SchemaModule) => Promise<readonly string[]>;
 	/** A world can seed only a table, not a view or another export. */
 	readonly isTable: (value: unknown) => boolean;
-	readonly open: (client: DatabaseSync, schema: SchemaModule) => OpenDatabase;
+	readonly open: (client: DatabaseSync, schema: SchemaModule) => OpenDatabase<Handle>;
 }
