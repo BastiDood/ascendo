@@ -2,25 +2,37 @@ import type { StandardSchemaV1 } from '@standard-schema/spec';
 import type { JsonValue } from 'type-fest';
 import { z } from 'zod';
 
-import type { ToolDefinition, ToolServer } from '#adapter/tools.ts';
+import type { ToolDefinition } from '#adapter/tools.ts';
 import type { CallResult } from '#contract/tool.ts';
 import type { Fault } from '#contract/world.ts';
 import { AscendoError } from '#errors.ts';
-import type { FaultedTool, NamedTool, ToolExport } from '#run/discover/index.ts';
+import { redactValue } from '#run/redact.ts';
 
 import { error, file, link, structured } from './context.ts';
 import { readFiles } from './files.ts';
+import type { ToolExport } from './module.ts';
 import { convertError, convertResult } from './result.ts';
 
-export interface ToolServerOptions {
+export { ToolModule } from './module.ts';
+
+export interface NamedTool {
+	readonly name: string;
+	readonly tool: ToolExport;
+}
+
+/** A tool with the faults that the world gives it, so that no call looks its faults up. */
+export interface FaultedTool<Tool> {
+	readonly tool: Tool;
+	readonly faults: readonly Fault[];
+}
+
+interface SessionTools {
 	readonly id: string;
 	readonly tools: readonly FaultedTool<NamedTool>[];
-	readonly listing: ToolListing;
-	/** What every handler receives as `db`. */
 	readonly db: unknown;
-	/** Receives an unexpected failure of a tool, which would otherwise reach the agent instead of the run. */
-	readonly onFailure: (error: FakeToolError) => void;
 }
+
+type OnFailure = (error: FakeToolError) => void;
 
 interface ToolFailure {
 	readonly server: string;
@@ -75,37 +87,39 @@ export function listTools(tools: readonly NamedTool[]) {
 
 export type ToolListing = ReturnType<typeof listTools>;
 
-/** The calls of each tool by tool name, so that graders see every call in order. */
-export function createToolServer({ id, tools, listing, db, onFailure }: ToolServerOptions) {
+/** Collect the call record for the Tools of one Session. */
+export function bindTools(
+	{ id, tools, db }: SessionTools,
+	credential: string,
+	onFailure: OnFailure,
+) {
 	const byName = new Map<string, Registered>(
 		tools.map(({ tool: { name, tool }, faults }) => [name, { tool, faults, recorded: [] }]),
 	);
 	const calls = new Map(byName.entries().map(([name, { recorded }]) => [name, recorded]));
 
-	const server = {
-		id,
-		tools: listing,
-		async call(name, args) {
-			const registered = byName.get(name);
-			if (typeof registered === 'undefined') {
-				const { response } = convertError(`Unknown tool ${name}.`);
-				return response;
-			}
+	return { call, calls };
 
-			const { tool, faults, recorded } = registered;
-			const attempt = recorded.length + 1;
-			const { recorded: result, response } = await callOrReport(
-				{ tool, attempt, args, db, faults },
-				{ server: id, tool: name, attempt },
-				onFailure,
-			);
-			recorded.push({ attempt, input: args, result });
-
+	async function call(name: string, input: unknown) {
+		const registered = byName.get(name);
+		if (typeof registered === 'undefined') {
+			const { response } = convertError(`Unknown tool ${name}.`);
 			return response;
-		},
-	} satisfies ToolServer;
+		}
 
-	return { server, calls };
+		// A Tool can store its arguments in the database.
+		const args = redactValue(input, credential);
+		const { tool, faults, recorded } = registered;
+		const attempt = recorded.length + 1;
+		const { recorded: result, response } = await callOrReport(
+			{ tool, attempt, args, db, faults },
+			{ server: id, tool: name, attempt },
+			onFailure,
+		);
+		recorded.push({ attempt, input: args, result });
+
+		return response;
+	}
 }
 
 function describeTool(name: string, { input, output, handler: _, ...metadata }: ToolExport) {
@@ -125,11 +139,7 @@ function describeTool(name: string, { input, output, handler: _, ...metadata }: 
 			} satisfies ToolDefinition);
 }
 
-async function callOrReport(
-	call: Call,
-	failure: ToolFailure,
-	onFailure: ToolServerOptions['onFailure'],
-) {
+async function callOrReport(call: Call, failure: ToolFailure, onFailure: OnFailure) {
 	try {
 		return await callTool(call);
 	} catch (error) {

@@ -2,15 +2,33 @@ import { once } from 'node:events';
 import { createServer, type Server as HttpServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
-import { mcpResultOf, mcpToolOf, type ToolServer } from '@ascendo/core/adapter';
+import {
+	mcpContentOf,
+	mcpResourceOf,
+	mcpResultOf,
+	mcpToolOf,
+	type ToolServer,
+} from '@ascendo/core/adapter';
 import { toNodeHandler } from '@modelcontextprotocol/node';
 import {
 	createMcpHandler,
 	McpServer,
+	ProtocolError,
+	ProtocolErrorCode,
 	type CallToolResult,
 	type McpHttpHandler,
 	type Tool,
 } from '@modelcontextprotocol/server';
+
+class ResourceNotFoundError extends ProtocolError {
+	override readonly name = 'ResourceNotFoundError';
+	readonly uri: string;
+
+	constructor(uri: string) {
+		super(ProtocolErrorCode.InvalidParams, `Resource \`${uri}\` not found.`, { uri });
+		this.uri = uri;
+	}
+}
 
 /** A tool server of a session on a loopback port of its own. */
 interface Listening {
@@ -87,14 +105,29 @@ function portOf(listener: HttpServer) {
  * The handlers of the underlying server. Each tool server already gives the JSON Schemas of its
  * tools, which `registerTool` would validate again.
  */
-function mcpServerOf({ id, tools, call }: ToolServer) {
+function mcpServerOf({ id, tools, call, resources }: ToolServer) {
 	const listing = tools.map(tool => mcpToolOf(tool) satisfies Tool);
-	const mcp = new McpServer({ name: id, version: '0.0.0' }, { capabilities: { tools: {} } });
+	const capabilities =
+		typeof resources === 'undefined' ? { tools: {} } : { tools: {}, resources: {} };
+	const mcp = new McpServer({ name: id, version: '0.0.0' }, { capabilities });
 	mcp.server.setRequestHandler('tools/list', () => ({ tools: listing }));
 	mcp.server.setRequestHandler(
 		'tools/call',
 		async ({ params }) =>
 			mcpResultOf(await call(params.name, params.arguments ?? {})) satisfies CallToolResult,
 	);
+	if (typeof resources !== 'undefined') {
+		mcp.server.setRequestHandler('resources/list', () => ({
+			resources: resources.resources.map(mcpResourceOf),
+		}));
+		mcp.server.setRequestHandler('resources/templates/list', () => ({
+			resourceTemplates: resources.templates.map(mcpResourceOf),
+		}));
+		mcp.server.setRequestHandler('resources/read', async ({ params: { uri } }) => {
+			const content = await resources.read(uri);
+			if (typeof content === 'undefined') throw new ResourceNotFoundError(uri);
+			return { contents: [mcpContentOf(content)] };
+		});
+	}
 	return mcp;
 }

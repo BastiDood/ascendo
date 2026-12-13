@@ -78,6 +78,17 @@ A Tool module default-exports its Tool. Its rules are:
 - A result is a text, a structured value, a Tool error, or a file reference. A returned string is one text block. Ascendo does not parse it. A structured value becomes `structuredContent` and its serialized JSON as a text block. The Fake Server reads a referenced file when it answers. The file extension selects the block type: text, image, audio, or embedded resource. A plain object is no result. This prevents confusion between a content block and a row.
 - A Tool module keeps no module-level mutable state. Ascendo imports each module once. Concurrent Runs share it. All state of a Run lives in `db`.
 
+Discovery binds each Fake Server to the database adapter selected in `+config.ts` or to raw SQLite. Resource readers receive a read-only snapshot through that same provider.
+
+An optional `+resources.ts` default-exports the Resource catalog of the Fake Server. The Harness advertises `resources/list`, `resources/templates/list`, and `resources/read` for this server.
+
+- The `resources` map keys each fixed Resource by its exact URI. The entry holds metadata and a `text` or base64 `blob` payload. An exact URI takes precedence over every template.
+- Each entry of `templates` declares its `baseUri`, literal `template`, metadata, and read callback. The base holds the scheme and authority. The template starts with a slash and accepts required named path arguments and declared query parameters. Literal path segments must be URL-encoded. The query name `__proto__` is reserved. Ascendo derives the advertised URI template and the types of `params` and `search` from it. The advertised template strings must be unique.
+- Ascendo tries templates in their declaration order. The first template with valid path and query arguments handles the read. If a template matches the path but rejects the query, Ascendo tries the next template. An undeclared query name invalidates the query even if the decoder drops the name. If no template accepts a claimed path, the Resource is missing. The optional catalog-level `read` receives the original `uri` only when no fixed Resource or template claims it.
+- A reader can run synchronously or asynchronously. It returns `{ text }`, `{ blob }` with base64 data, or `undefined` for a missing Resource. It can carry `mimeType` and `_meta`. A missing result from a selected reader is final. A template reader uses its advertised MIME type if the result omits one. A thrown error or an invalid result ends the Session.
+- Accessing `db` opens a read-only snapshot of the Session's Fake Server database. It sees changes by Tools and begins from the restored database when the Session continues a Recording. Each read reuses its snapshot until the reader settles. A reader can return an imported fixture without opening a snapshot.
+- Discovery validates `+resources.ts` and compiles its templates once. Sessions share immutable listings and fixed Resource bodies. Each Harness gives its SDK independent copies of the listings and read results. The Fake Server digest covers its source and static imports, which can include text and binary fixtures. Resource results computed during the Session have no separate digest. Reuse depends on the same Chain Key and Recording as the rest of the Session.
+
 A Case or a root Turn lists its Server Set in `servers`, such as `servers: [docs]` or `servers: []`. Without the key, the Server Set is every server of `+servers/`.
 
 - An ID that `+servers/` does not have fails the Run.
@@ -202,7 +213,7 @@ A Run whose Trigger did not fire still counts toward the scores and the Verdict 
 3. Plan the jobs: one Recording in each Condition for each Turn that a Case needs and one Attempt for each Run of the First Wave (see [Scheduling](#scheduling)).
 4. For each Chain, take its lock, choose a Generation, and reuse what the Store holds (see [Cache](#cache) and [Concurrency](#concurrency)).
 5. For each Attempt that runs a Session, wait for the home of its Session Key and empty it. Copy the start Workspace into the working directory and record the content hash of each file. Either deserialize a copy of each template and insert the rows of the World or deserialize the databases of the Recording.
-6. Create one tool server for each Fake Server of the Server Set. It answers `tools/list` with the MCP metadata of each Tool and the JSON Schema of `input` and `output`. It records every call. The Harness exposes each tool server itself. The tool names are `mcp__<server>__<tool>`.
+6. Expose one MCP server for each Fake Server of the Server Set. It answers `tools/list` with the metadata of each Tool and the JSON Schema of `input` and `output`. It records every Tool call. It serves Resources if it has a catalog. The tool names are `mcp__<server>__<tool>`.
 7. Start the Session of the Harness. In the Plugin Condition, it loads the Plugin Copy of each Plugin of the Plugin Set.
 8. The Harness writes each message or event of the Session to the raw log as the Session runs. A Session that crashes thus still leaves its messages. A rerun of the Attempt replaces them. The raw log is the complete record. It names local paths, local settings, and the usage of the account. It therefore stays on this machine.
 9. After the Session, turn its reads into its Observation (see [Observation](./src/run/observe/ARCHITECTURE.md)). Compute the Workspace changes. Store the Attempt: the normalized transcript, the record that every reuse reads, the trace of the calls and the skill runs that only grading reads, the final Workspace, and the serialized databases. The normalized transcript keeps the text, thinking, tool use, and text tool results of the main thread. A Session that ends with an error result is still graded. Its Run is errored. No summary counts it. No later Invocation reuses it.
@@ -240,7 +251,7 @@ Runs must not depend on the machine they run on. They must not see each other. E
 - Each Session Key has one home for the Invocation at `<harness>/agents/<first 16 characters of the key>/`. Its working directory is `workspace/` in the home. The Runs take turns in the home. Core empties the home before each Run and copies the start Workspace into `workspace/`. The paths stay the same on every Run.
 - The working directory is announced in every conversation. The Runs of one Case and Condition therefore send the same prefix and can share the prompt cache. The config directory and the home are not part of the cached prefix.
 - Each Session also has a state directory, `+state/<name of the home>/` beside its home. A shell command that searches `~` therefore does not reach it. Core empties it with the home before each Run. It removes both after the Run. A Harness that keeps state outside the home keeps it there.
-- Each Run has its own databases. Tool modules and Graders are shared. They therefore keep no module-level state.
+- Each Run has its own databases. Tool modules, Resource modules, and Graders are shared. They therefore keep no module-level state.
 - The Votes of the Judges of one Attempt share one home and one state directory at `<harness>/judges/<first 16 characters of the key>-<attempt>/`. Their working directory is `run/` in the home. Core removes both when the judging of the Attempt ends.
 
 ## Cache
@@ -550,7 +561,7 @@ It deletes the raw logs of each deleted entry with it.
 
 ## Generated Types
 
-TypeScript cannot read the file system. The sync operation writes the declaration of the Fake Servers to `.ascendo/local/types/`. It augments the registry of servers of core with the schema module and the Tool modules of each Fake Server. The World, the Grader context, and the presets get their types from it. The declaration also references the default export of `+config.ts`. Its `database` determines the type of `db` for Tool handlers and Graders. Omitting the adapter selects raw SQLite. A change to the adapter needs no new sync.
+TypeScript cannot read the file system. The sync operation writes the declaration of the Fake Servers to `.ascendo/local/types/`. It augments the registry of servers of core with the schema module and the Tool modules of each Fake Server. The World, the Grader context, and the presets get their types from it. The declaration also references the default export of `+config.ts`. Its `database` determines the type of `db` for Tool handlers, Resource readers, and Graders. Omitting the adapter selects raw SQLite. A change to the adapter needs no new sync.
 
 - The generator does not use the TypeScript API. It lists the server directories and their files. It writes `typeof import(...)` references.
 - The generator uses the subpath imports of `package.json` for the specifiers when an entry covers the file. Otherwise it uses relative paths. The output is inside the project root. TypeScript therefore resolves its subpath imports against the project `package.json`.

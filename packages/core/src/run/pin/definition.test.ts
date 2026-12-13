@@ -1,7 +1,9 @@
 import { describe, expect, test } from 'vitest';
 
-import type { Case, Server } from '#run/discover/index.ts';
+import { ServerDatabase } from '#run/database.ts';
+import type { Case } from '#run/discover/index.ts';
 import { Memo } from '#run/memo.ts';
+import type { Server } from '#run/servers/index.ts';
 
 import { caseDefinition } from './definition.ts';
 
@@ -65,5 +67,11 @@ async function definitionOf(
 }
 
 function serverOf(id: string) {
-	return { id, schema: {}, stateful: false, tools: [] } satisfies Server;
+	return {
+		id,
+		schema: {},
+		stateful: false,
+		tools: [],
+		database: new ServerDatabase({}),
+	} satisfies Server;
 }

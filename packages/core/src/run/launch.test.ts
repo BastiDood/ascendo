@@ -1,8 +1,9 @@
 import { describe, expect, test } from 'vitest';
 
-import type { Server } from './discover/index.ts';
+import { ServerDatabase } from './database.ts';
 import type { ObservedCopy } from './invocation.ts';
 import { chainKey } from './launch.ts';
+import type { Server } from './servers/index.ts';
 
 const docs = serverOf('docs');
 const tracker = serverOf('tracker');
@@ -49,5 +50,11 @@ function keyOf(
 }
 
 function serverOf(id: string) {
-	return { id, schema: {}, stateful: false, tools: [] } satisfies Server;
+	return {
+		id,
+		schema: {},
+		stateful: false,
+		tools: [],
+		database: new ServerDatabase({}),
+	} satisfies Server;
 }

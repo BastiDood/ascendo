@@ -19,10 +19,19 @@ export type {
 	WorkspaceChange,
 } from '#contract/grade.ts';
 export { triggerName } from '#run/agent/invoked.ts';
+export type { Annotations, Icon } from '#contract/mcp.ts';
+export {
+	resourceTemplate,
+	type ResourceTemplate,
+	type Resource,
+	type ResourceContext,
+	type ResourceData,
+	type Resources,
+	type StaticResource,
+} from '#contract/resources.ts';
 export type { Database, Register, Servers } from '#contract/servers.ts';
 export type { Runtime, Runtimes } from '#contract/runtimes.ts';
 export type {
-	Annotations,
 	AudioBlock,
 	BlobResource,
 	Call,
@@ -30,7 +39,6 @@ export type {
 	ContentBlock,
 	ErrorResult,
 	FileBlock,
-	Icon,
 	ImageBlock,
 	InputSchema,
 	LinkBlock,

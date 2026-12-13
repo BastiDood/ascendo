@@ -1,22 +1,15 @@
-import type { StandardJSONSchemaV1, StandardSchemaV1 } from '@standard-schema/spec';
-import type { Except, JsonObject, JsonValue } from 'type-fest';
+import type { StandardSchemaV1 } from '@standard-schema/spec';
+import type { JsonObject } from 'type-fest';
 import { z } from 'zod';
 
 import { Row, type DatabaseAdapter } from '#adapter/database.ts';
 import type { Harness } from '#adapter/harness.ts';
 import type { Config, ReadsEntry } from '#contract/config.ts';
 import type { GradeContext, Grader } from '#contract/grade.ts';
-import type {
-	Icon as IconContract,
-	ToolAnnotations as ToolAnnotationsContract,
-	ToolContext,
-	ToolMetadata as ToolMetadataContract,
-} from '#contract/tool.ts';
 import type { Fault as FaultContract } from '#contract/world.ts';
 import { AscendoError } from '#errors.ts';
 import { parseScore } from '#run/grade/score.ts';
 import { ROLES } from '#run/role.ts';
-import { parseToolResult, type ToolResult } from '#run/servers/parse.ts';
 import { DEFAULT_MAX_RUNS, FIRST_WAVE } from '#run/wave.ts';
 import { accepts } from '#schema.ts';
 
@@ -94,36 +87,6 @@ export function parseSuiteFile<Output>(file: string, parse: () => Output) {
 		throw new InvalidSuiteFileError(file, error);
 	}
 }
-
-/** A tool module is user code. The fake server thus hands it the handle of the database adapter as it is. */
-export interface HandlerContext extends Except<ToolContext<unknown, JsonValue>, 'db'> {
-	readonly db: unknown;
-}
-
-// A Standard Schema comes from a schema library that validates its own results. `z.custom` thus
-// only checks that each of its functions is a function. A `z.function()` would wrap every call.
-const JsonSchemaConverter = z.looseObject({
-	input: z.custom<StandardJSONSchemaV1.Converter['input']>(
-		value => typeof value === 'function',
-		'Expected a function.',
-	),
-	output: z.custom<StandardJSONSchemaV1.Converter['output']>(
-		value => typeof value === 'function',
-		'Expected a function.',
-	),
-});
-
-const StandardProps = z.looseObject({
-	version: z.literal(1),
-	vendor: z.string(),
-	validate: z.custom<StandardSchemaV1.Props['validate']>(
-		value => typeof value === 'function',
-		'Expected a function.',
-	),
-	jsonSchema: JsonSchemaConverter,
-});
-
-const Schema = z.looseObject({ '~standard': StandardProps });
 
 const Count = z.int().min(1);
 
@@ -263,47 +226,6 @@ const ConfigExport = z.strictObject({
 }) satisfies z.ZodType<Config>;
 export type ConfigExport = z.infer<typeof ConfigExport>;
 
-// The MCP tool metadata. These copies reject the unknown keys that MCP would strip. Each `satisfies` turns a key that the contract adds or removes into a build error.
-const ToolAnnotations = z.strictObject({
-	title: z.string().exactOptional(),
-	readOnlyHint: z.boolean().exactOptional(),
-	destructiveHint: z.boolean().exactOptional(),
-	idempotentHint: z.boolean().exactOptional(),
-	openWorldHint: z.boolean().exactOptional(),
-} satisfies Record<keyof ToolAnnotationsContract, z.ZodType>);
-
-const Icon = z.strictObject({
-	src: z.string(),
-	mimeType: z.string().exactOptional(),
-	sizes: z.array(z.string()).exactOptional(),
-	theme: z.enum(['light', 'dark']).exactOptional(),
-} satisfies Record<keyof IconContract, z.ZodType>);
-
-// Ascendo computes `name`, `inputSchema`, and `outputSchema`. The fake server does not support the tasks of `execution`.
-const ToolMetadata = z.strictObject({
-	title: z.string().exactOptional(),
-	description: z.string(),
-	annotations: ToolAnnotations.exactOptional(),
-	icons: z.array(Icon).exactOptional(),
-	_meta: z.record(z.string(), z.json()).exactOptional(),
-} satisfies Record<
-	keyof ToolMetadataContract,
-	z.ZodType
->) satisfies z.ZodType<ToolMetadataContract>;
-
-const ToolExport = ToolMetadata.extend({
-	input: Schema,
-	output: Schema.exactOptional(),
-	// Each call returns the result of user code, which the output parses. Ascendo builds the context.
-	// Its schema thus only types it and passes it on as it is. The transform throws the error class
-	// of an invalid result. Its type argument names the result for the declaration of this schema.
-	handler: z.function({
-		input: [z.custom<HandlerContext>()],
-		output: z.unknown().transform<ToolResult>(parseToolResult),
-	}),
-});
-export type ToolExport = z.infer<typeof ToolExport>;
-
 const Fault = z.strictObject({
 	attempt: Count.exactOptional(),
 	error: z.string(),
@@ -311,7 +233,6 @@ const Fault = z.strictObject({
 
 // Rows use the export name of their table in `+schema.ts`, so that a world names the same identifier as the schema code.
 const Rows = z.record(z.string(), z.array(Row));
-export type Rows = z.infer<typeof Rows>;
 
 const ServerWorld = z.strictObject({
 	rows: Rows.exactOptional(),
@@ -334,6 +255,5 @@ const GraderExport = z.strictObject({
 export type GraderExport = z.infer<typeof GraderExport>;
 
 export const ConfigModule = z.object({ default: ConfigExport });
-export const ToolModule = z.object({ default: ToolExport });
 export const WorldModule = z.object({ default: WorldExport });
 export const GraderModule = z.object({ default: GraderExport });

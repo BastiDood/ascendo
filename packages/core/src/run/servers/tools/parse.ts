@@ -2,12 +2,12 @@ import { z } from 'zod';
 
 import { CONTENT_TAG, ERROR_TAG, STRUCTURED_TAG } from '#contract/tags.ts';
 import type {
-	Annotations as AnnotationsContract,
 	ContentBlock as ContentBlockContract,
 	Structured,
 	ToolError,
 } from '#contract/tool.ts';
 import { AscendoError } from '#errors.ts';
+import { Annotations, JsonObject } from '#run/servers/metadata.ts';
 
 /** A tool handler returned a value that is no tool result. */
 export class InvalidToolResultError extends AscendoError {
@@ -17,13 +17,6 @@ export class InvalidToolResultError extends AscendoError {
 		super('The tool handler returned an invalid result.', { cause });
 	}
 }
-
-const Annotations = z.strictObject({
-	audience: z.array(z.enum(['user', 'assistant'])).exactOptional(),
-	priority: z.number().exactOptional(),
-	// MCP requires an ISO 8601 date and time with a `Z` or an offset.
-	lastModified: z.iso.datetime({ offset: true }).exactOptional(),
-} satisfies Record<keyof AnnotationsContract, z.ZodType>);
 
 // Only a context helper sets the tag. A plain object thus never parses as a block.
 const ContentBase = {
@@ -60,10 +53,6 @@ const ContentBlock = z.discriminatedUnion('type', [
 	}),
 	z.strictObject({ ...ContentBase, type: z.literal('file'), url: z.string() }),
 ]);
-
-// MCP sends a structured result as `structuredContent`, which is an object.
-export const JsonObject = z.record(z.string(), z.json());
-export type JsonObject = z.infer<typeof JsonObject>;
 
 /** A structured result. Its value is an object, as `structuredContent` of MCP is. */
 export interface StructuredObject extends Structured {

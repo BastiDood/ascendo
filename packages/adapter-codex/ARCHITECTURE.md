@@ -8,7 +8,7 @@ The Harness takes `model` and `effort`. Its `id` defaults to `codex`. A Suite th
 
 ## Fake Servers
 
-Codex runs as a child process. The Harness therefore serves the Fake Servers of a Session over Streamable HTTP. Each Fake Server listens on a loopback port of its own. The config of the Session names one URL for each server and approves every call of it. A user approves a server that they installed in the same way. The transcript names each call `mcp__<server>__<tool>`.
+Codex runs as a child process. The Harness therefore serves the Fake Servers of a Session over Streamable HTTP. Each Fake Server listens on a loopback port of its own. The config of the Session names one URL for each server and approves every call of it. A user approves a server that they installed in the same way. The transcript names each call `mcp__<server>__<tool>`. If the Fake Server has a Resource catalog, the same endpoint lists and reads its Resources.
 
 ## Plugin Condition
 

@@ -8,7 +8,7 @@ The Harness takes `model`, `effort`, `thinking`, `maxTurns`, and `maxBudgetUsd`.
 
 ## Fake Servers
 
-The Harness runs the Fake Servers in its own process. It registers each one as an in-process MCP server under its server ID. Its tools are therefore `mcp__<server>__<tool>`. The Harness converts the schemas of each Tool itself.
+The Harness runs the Fake Servers in its own process. It registers each one as an in-process MCP server under its server ID. Its tools are therefore `mcp__<server>__<tool>`. The Harness converts the schemas of each Tool itself. If the Fake Server has a Resource catalog, the same server lists and reads its Resources.
 
 ## Plugin Condition
 

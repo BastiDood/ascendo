@@ -1,15 +1,9 @@
 import type { StandardJSONSchemaV1, StandardSchemaV1 } from '@standard-schema/spec';
 import type { Except, JsonValue } from 'type-fest';
 
+import type { Annotations, Icon } from './mcp.ts';
 import type { Database } from './servers.ts';
 import type { CONTENT_TAG, ERROR_TAG, STRUCTURED_TAG } from './tags.ts';
-
-export interface Annotations {
-	readonly audience?: readonly ('user' | 'assistant')[];
-	readonly priority?: number;
-	/** An ISO 8601 date and time with a `Z` or an offset, such as `2026-12-09T17:20:52Z`. */
-	readonly lastModified?: string;
-}
 
 interface ContentBase {
 	readonly [CONTENT_TAG]: true;
@@ -118,13 +112,6 @@ export interface ToolAnnotations {
 	readonly destructiveHint?: boolean;
 	readonly idempotentHint?: boolean;
 	readonly openWorldHint?: boolean;
-}
-
-export interface Icon {
-	readonly src: string;
-	readonly mimeType?: string;
-	readonly sizes?: readonly string[];
-	readonly theme?: 'light' | 'dark';
 }
 
 /** The fields of the MCP `Tool` definition that a tool file copies from the real server. */

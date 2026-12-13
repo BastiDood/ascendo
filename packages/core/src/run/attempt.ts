@@ -9,7 +9,6 @@ import { toPosix } from '#posix.ts';
 
 import { namedTriggers, skillsOf, triggersOf } from './agent/invoked.ts';
 import type { Condition } from './condition.ts';
-import { restoreDatabase } from './database.ts';
 import { digestValue } from './digest/index.ts';
 import { turnKey, type Judge, type Case, type NamedGrader, type Turn } from './discover/index.ts';
 import { readJson, readUnless, replaceDirectory, writeJson } from './files.ts';
@@ -386,7 +385,7 @@ async function storeSession(
 			skills: skillsOf(outcome.invoked),
 			// Graders read the calls as JSON, the same as in a later invocation that reuses them.
 			calls: Calls.parse(calls),
-			servers: worlds.map(({ id }) => id),
+			servers: worlds.map(({ server: { id } }) => id),
 		},
 	});
 }
@@ -485,7 +484,7 @@ async function gradeEntry(
 }
 
 async function openContext(
-	{ invocation: { store, database, servers: suite, runtime }, job, generation }: Graded,
+	{ invocation: { store, servers: suite, runtime }, job, generation }: Graded,
 	changes: StoredSession['changes'],
 	disposables: AsyncDisposableStack,
 ) {
@@ -501,11 +500,7 @@ async function openContext(
 			throw new TypeError(`The trace names unknown server ${id}.`);
 		}
 
-		const { client, handle } = disposables.use(
-			restoreDatabase(snapshot, digested.server, database),
-		);
-		// A write would change what the next grader sees.
-		client.exec('PRAGMA query_only = ON');
+		const { handle } = disposables.use(digested.server.database.open(snapshot, 'read-only'));
 		return [id, handle] as const;
 	});
 

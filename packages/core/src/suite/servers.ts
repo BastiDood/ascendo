@@ -15,6 +15,7 @@ export interface ServerFiles {
 	readonly id: string;
 	readonly schema?: string;
 	readonly sql?: string;
+	readonly resources?: string;
 	readonly tools: readonly ToolFile[];
 }
 
@@ -41,6 +42,9 @@ function toServer(id: string, files: readonly string[]) {
 				break;
 			case '+schema.ts':
 				server.schema = file;
+				break;
+			case '+resources.ts':
+				server.resources = file;
 				break;
 			default:
 				addTool(tools, file);

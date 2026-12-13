@@ -1,9 +1,10 @@
 import type { DatabaseAdapter, SchemaModule } from '#adapter/database.ts';
-import type { Fault } from '#contract/world.ts';
 import { AscendoError } from '#errors.ts';
+import type { Insert } from '#run/database.ts';
+import type { FaultedTool } from '#run/servers/index.ts';
 
 import { MissingAdapterError } from './adapters.ts';
-import type { Rows, WorldExport } from './parse.ts';
+import type { WorldExport } from './parse.ts';
 import type { ServerSelection } from './servers.ts';
 
 export interface WorldReference {
@@ -75,18 +76,6 @@ export interface WorldServer {
 	readonly id: string;
 	readonly schema: SchemaModule;
 	readonly tools: readonly WorldTool[];
-}
-
-/** A tool with the faults that the world gives it, so that no call looks its faults up. */
-export interface FaultedTool<Tool> {
-	readonly tool: Tool;
-	readonly faults: readonly Fault[];
-}
-
-export interface Insert {
-	/** The export name of the table in `+schema.ts`. */
-	readonly table: string;
-	readonly rows: Rows[string];
 }
 
 type ServerWorld = WorldExport[string];

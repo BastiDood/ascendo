@@ -1,23 +1,16 @@
 import type { JsonObject } from 'type-fest';
 
-import {
-	prepareHome,
-	runAgent,
-	type AgentResult,
-	type AgentRun,
-	type OpenServer,
-	type ToolListing,
-} from './agent/index.ts';
+import { prepareHome, runAgent, type AgentResult, type AgentRun } from './agent/index.ts';
 import type { Condition } from './condition.ts';
-import { openDatabase, restoreDatabase, type Database } from './database.ts';
 import { digestValue } from './digest/index.ts';
-import type { Overrides, Server, ServerStart, Turn } from './discover/index.ts';
+import type { Overrides, ServerStart, Turn } from './discover/index.ts';
 import type { Generation } from './generation.ts';
 import { readSession, type Recording } from './history/index.ts';
 import type { SessionPaths } from './homes.ts';
 import type { Invocation, ObservedCopy } from './invocation.ts';
 import type { TurnJob } from './plan/index.ts';
 import { surfaceDigests } from './plugin/index.ts';
+import type { OpenServer, Server } from './servers/index.ts';
 import type { SessionKind } from './session.ts';
 import { readDatabase } from './snapshot.ts';
 import { startCopyOf, type StartCopy, type StartOrigin } from './starts.ts';
@@ -221,7 +214,7 @@ function loadedPlugins(
 }
 
 async function openStart(
-	{ templates, listings, database }: Invocation,
+	{ templates, listings }: Invocation,
 	{ start, paths }: Opening,
 	disposables: AsyncDisposableStack,
 ) {
@@ -229,10 +222,10 @@ async function openStart(
 		case 'world': {
 			disposables.use(await prepareHome(paths, start.workspace));
 			const worlds = await Promise.all(
-				start.world.map(async server => {
-					const template = await templates.get(server.server);
-					const opened = openDatabase(template, server.server, server.inserts, database);
-					return openServer(disposables, server, opened, listings.get(server.server));
+				start.world.map(async ({ server, tools, inserts }) => {
+					const template = await templates.get(server);
+					const database = disposables.use(server.database.open(template, inserts));
+					return { server, tools, database, listing: listings.get(server) };
 				}),
 			);
 
@@ -244,16 +237,11 @@ async function openStart(
 			const [session, worlds] = await Promise.all([
 				readSession(recording.directory),
 				Promise.all(
-					start.world.map(async server => {
-						// `openRecording` checked that the recording holds a database for every server.
-						const snapshot = await readDatabase(recording.directory, server.server.id);
-						const restored = restoreDatabase(snapshot, server.server, database);
-						return openServer(
-							disposables,
-							server,
-							restored,
-							listings.get(server.server),
-						);
+					start.world.map(async ({ server, tools }) => {
+						// The Recording holds a database for every Fake Server.
+						const snapshot = await readDatabase(recording.directory, server.id);
+						const database = disposables.use(server.database.open(snapshot));
+						return { server, tools, database, listing: listings.get(server) };
 					}),
 				),
 			]);
@@ -261,16 +249,6 @@ async function openStart(
 			return { worlds, resume: { recording: session, carried: recording.carried } };
 		}
 	}
-}
-
-function openServer(
-	disposables: AsyncDisposableStack,
-	{ server: { id }, tools }: ServerStart<Server>,
-	database: Database,
-	listing: ToolListing,
-) {
-	disposables.use(database);
-	return { id, tools, listing, database } satisfies OpenServer;
 }
 
 /** Where a session opens: its start and its home. */

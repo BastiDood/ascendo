@@ -1,27 +1,21 @@
 import { DatabaseSync } from 'node:sqlite';
 
-import type { DatabaseAdapter, OpenDatabase } from '#adapter/database.ts';
+import type { DatabaseAdapter, Row, SchemaModule } from '#adapter/database.ts';
 
-import type { Insert, Server } from './discover/index.ts';
-
-/** The database of one server in one session: the SQLite database and what user code receives as `db`. */
-export class Database implements Disposable {
-	readonly client: DatabaseSync;
-	readonly handle: unknown;
-
-	constructor(client: DatabaseSync, handle: unknown) {
-		this.client = client;
-		this.handle = handle;
-	}
-
-	[Symbol.dispose]() {
-		this.client.close();
-	}
+export interface Insert {
+	readonly table: string;
+	readonly rows: readonly Row[];
 }
 
-/** Each run deserializes a copy of this template, so that the DDL runs once per server, not once per run. */
+interface Schema {
+	readonly schema: SchemaModule;
+	readonly stateful: boolean;
+	readonly sql?: string;
+}
+
+/** Each Session deserializes a copy. The DDL runs once per Fake Server. */
 export async function createTemplate(
-	{ schema, stateful, sql }: Pick<Server, 'schema' | 'stateful' | 'sql'>,
+	{ schema, stateful, sql }: Schema,
 	adapter: DatabaseAdapter | undefined,
 ) {
 	// Discovery checked that a server with `+schema.ts` has an adapter.
@@ -34,58 +28,65 @@ export async function createTemplate(
 	return database.serialize();
 }
 
-/** A copy of `template` with the rows of the world, which discovery resolved against the adapter. */
-export function openDatabase(
-	template: Uint8Array,
-	server: Pick<Server, 'schema'>,
-	inserts: readonly Insert[],
-	adapter: DatabaseAdapter | undefined,
-) {
-	using guard = new DisposableStack();
-	const client = guard.use(deserialize(template));
-	const opened = openWith(client, server, adapter);
-	for (const { table, rows } of inserts) {
-		// An insert without values fails in a schema layer such as Drizzle.
-		if (rows.length > 0) opened.insert(table, rows);
+/** A Fake Server uses the same schema and adapter for its World, Recordings, and read-only copies. */
+export class ServerDatabase {
+	readonly #adapter: DatabaseAdapter | undefined;
+	readonly #schema: SchemaModule;
+
+	constructor(schema: SchemaModule, adapter?: DatabaseAdapter) {
+		this.#adapter = adapter;
+		this.#schema = schema;
 	}
 
-	guard.move();
-	return new Database(client, opened.handle);
+	open(bytes: Uint8Array, start: readonly Insert[] | 'read-only' = []) {
+		using guard = new DisposableStack();
+		const client = guard.use(new DatabaseSync(':memory:'));
+		client.deserialize(bytes);
+		const opened = this.#adapter?.open(client, this.#schema);
+
+		if (start === 'read-only') {
+			client.exec('PRAGMA query_only = ON');
+		} else if (typeof opened !== 'undefined') {
+			for (const { table, rows } of start) {
+				if (rows.length > 0) opened.insert(table, rows);
+			}
+		}
+
+		guard.move();
+		return new Database(client, typeof opened === 'undefined' ? client : opened.handle, this);
+	}
 }
 
-export function restoreDatabase(
-	snapshot: Uint8Array,
-	server: Pick<Server, 'schema'>,
-	adapter: DatabaseAdapter | undefined,
-) {
-	using guard = new DisposableStack();
-	const client = guard.use(deserialize(snapshot));
-	const { handle } = openWith(client, server, adapter);
+/** The live database of a Fake Server in one Session. */
+export class Database implements Disposable {
+	readonly client: DatabaseSync;
+	readonly handle: unknown;
+	readonly #source: ServerDatabase;
 
-	guard.move();
-	return new Database(client, handle);
-}
+	constructor(client: DatabaseSync, handle: unknown, source: ServerDatabase) {
+		this.client = client;
+		this.handle = handle;
+		this.#source = source;
+	}
 
-function deserialize(bytes: Uint8Array) {
-	const client = new DatabaseSync(':memory:');
-	client.deserialize(bytes);
-	return client;
-}
+	/** A reader that never accesses `db` pays for no copy. The copy lives until the reader settles. */
+	async withSnapshot<Result>(
+		read: (snapshot: { readonly db: unknown }) => Result | Promise<Result>,
+	) {
+		using scope = new DisposableStack();
+		const source = this.#source;
+		const { client } = this;
+		let copy: Database | undefined;
+		return await read({
+			get db() {
+				if (scope.disposed) throw new ReferenceError('The Resource read has ended.');
+				copy ??= scope.use(source.open(client.serialize(), 'read-only'));
+				return copy.handle;
+			},
+		});
+	}
 
-/** Without an adapter, user code receives the SQLite database itself. Discovery allowed no rows. */
-function openWith(
-	client: DatabaseSync,
-	{ schema }: Pick<Server, 'schema'>,
-	adapter: DatabaseAdapter | undefined,
-) {
-	return typeof adapter === 'undefined'
-		? ({
-				handle: client,
-				insert(table) {
-					throw new TypeError(
-						`Table ${table} has rows. The suite has no database adapter.`,
-					);
-				},
-			} satisfies OpenDatabase)
-		: adapter.open(client, schema);
+	[Symbol.dispose]() {
+		this.client.close();
+	}
 }

@@ -12,7 +12,7 @@ export type SchemaModule = z.infer<typeof SchemaModule>;
 
 /** A database of one session, which the adapter wraps for user code. */
 export interface OpenDatabase<Handle = unknown> {
-	/** The `db` that Tools and Graders receive. */
+	/** The `db` that Tools, Resource readers, and Graders receive. */
 	readonly handle: Handle;
 	/** Inserts the rows of a world into the table that `+schema.ts` exports as `table`. */
 	readonly insert: (table: string, rows: readonly Row[]) => void;

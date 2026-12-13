@@ -9,8 +9,10 @@ import { SchemaModule, type DatabaseAdapter } from '#adapter/database.ts';
 import type { Harness, PluginFiles } from '#adapter/harness.ts';
 import { AscendoError } from '#errors.ts';
 import { toPosix } from '#posix.ts';
+import { ServerDatabase } from '#run/database.ts';
 import { declaredReadsOf, parseFrontMatter, splitFrontMatter } from '#run/plugin/index.ts';
 import type { Role } from '#run/role.ts';
+import { ResourcesModule, ToolModule, type Server } from '#run/servers/index.ts';
 import { harnessesOf } from '#run/settings.ts';
 import { assertSuiteDirectory } from '#suite/directory.ts';
 import { groupServerFiles, type ServerFiles } from '#suite/servers.ts';
@@ -34,11 +36,9 @@ import {
 	splitOverrides,
 	JudgeFrontMatter,
 	PromptFrontMatter,
-	ToolModule,
 	TurnFrontMatter,
 	WorldModule,
 	type GraderExport,
-	type ToolExport,
 	type WorldExport,
 } from './parse.ts';
 import {
@@ -80,22 +80,6 @@ export class CaseStartStateError extends AscendoError {
 		super(`Case ${evalCase} continues a turn. It cannot have a +world.ts or a +workspace/.`);
 		this.case = evalCase;
 	}
-}
-
-export interface NamedTool {
-	readonly name: string;
-	readonly tool: ToolExport;
-}
-
-export interface Server {
-	/** The MCP server name, which a plugin that declares the server names too. */
-	readonly id: string;
-	readonly schema: SchemaModule;
-	/** The server has a `+schema.ts`, which only a database adapter reads. */
-	readonly stateful: boolean;
-	/** `+schema.sql`, the statements that Drizzle cannot define, such as virtual tables and triggers. */
-	readonly sql?: string;
-	readonly tools: readonly NamedTool[];
 }
 
 /** The overrides that a front matter gives each harness by harness ID. A harness without a section has none. */
@@ -183,7 +167,9 @@ export async function discoverSuite(suite: string, plugins: readonly DiscoveredP
 
 	const [servers, cases, conversations] = await Promise.all([
 		Promise.all(
-			groupServerFiles(serverPaths).map(async files => await loadServer(suite, files)),
+			groupServerFiles(serverPaths).map(
+				async files => await loadServer(suite, files, config.database),
+			),
 		),
 		Promise.all(
 			groupCaseFiles(casePaths).map(
@@ -247,9 +233,9 @@ export async function discoverSuite(suite: string, plugins: readonly DiscoveredP
 	return { config, servers, cases: linked, scopes, reads };
 }
 
-export type { ConfigExport, GraderExport, JudgeFrontMatter, ToolExport } from './parse.ts';
+export type { ConfigExport, GraderExport, JudgeFrontMatter } from './parse.ts';
 export { InvalidOverridesError } from './parse.ts';
-export type { FaultedTool, Insert, ServerStart } from './worlds.ts';
+export type { ServerStart } from './worlds.ts';
 export { graderKindOf } from './cases.ts';
 export { turnKey } from './conversations.ts';
 export type { ExpectedTrigger } from './triggers.ts';
@@ -260,9 +246,13 @@ async function globSuite(suite: string, patterns: readonly string[]) {
 	);
 }
 
-async function loadServer(suite: string, { id, schema, sql, tools }: ServerFiles) {
-	const [exports, statements, loaded] = await Promise.all([
-		loadSchema(suite, schema),
+async function loadServer(
+	suite: string,
+	{ id, schema, sql, tools, resources }: ServerFiles,
+	adapter: DatabaseAdapter | undefined,
+) {
+	const [exports, statements, loaded, catalog] = await Promise.all([
+		typeof schema === 'undefined' ? {} : importModule(suite, schema, SchemaModule),
 		typeof sql === 'undefined' ? sql : readFile(join(suite, sql), 'utf8'),
 		Promise.all(
 			tools.map(async ({ name, file }) => {
@@ -270,22 +260,22 @@ async function loadServer(suite: string, { id, schema, sql, tools }: ServerFiles
 				return { name, tool };
 			}),
 		),
+		typeof resources === 'undefined'
+			? resources
+			: importModule(suite, resources, ResourcesModule),
 	]);
 
 	const server: Writable<Server> = {
+		database: new ServerDatabase(exports, adapter),
 		id,
 		schema: exports,
 		stateful: typeof schema !== 'undefined',
 		tools: loaded,
 	};
 	if (typeof statements !== 'undefined') server.sql = statements;
+	if (typeof catalog !== 'undefined') server.resources = catalog.default;
 
 	return server;
-}
-
-async function loadSchema(suite: string, file: string | undefined) {
-	const empty: SchemaModule = {};
-	return typeof file === 'undefined' ? empty : await importModule(suite, file, SchemaModule);
 }
 
 async function loadCase(

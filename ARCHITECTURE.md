@@ -21,9 +21,10 @@ A capitalized term in this document has the exact meaning assigned in this secti
 | Conversation  | A tree of Turns that shares one World and one Workspace. A Case can continue a Turn instead of starting from a World.                                                                                                                 |
 | Turn          | One user message of a Conversation. Ascendo records it once for each Generation of its Chain. Every Case that continues it resumes its Recording.                                                                                     |
 | Recording     | The stored Session of a Turn together with its Workspace and databases after the Turn. It is the fixed start of each Turn and Case that continues it.                                                                                 |
-| Fake Server   | A stand-in for an MCP server that the user installed: an optional schema and one Tool per module. It answers from its own database.                                                                                                   |
+| Fake Server   | A stand-in for an MCP server that the user installed. It has its own database and can expose Tools and Resources.                                                                                                                     |
 | Server Set    | The Fake Servers that the Sessions of a Case or a Turn get. Both Conditions get the same Server Set.                                                                                                                                  |
 | Tool          | One tool of a Fake Server: its schemas, its MCP metadata, and its handler.                                                                                                                                                            |
+| Resource      | Content that a Fake Server can serve at an MCP URI. It can come from a fixture or be computed from Session state.                                                                                                                     |
 | Grader        | One check of a finished Run. It returns a score from 0 to 1.                                                                                                                                                                          |
 | Judge         | A Grader that a model runs against a Markdown rubric. Each of its Votes is a read-only Session.                                                                                                                                       |
 | Vote          | One verdict of a Judge on one Run.                                                                                                                                                                                                    |
@@ -80,7 +81,7 @@ Core holds no adapter. An adapter exists only where another implementation can t
 
 Each adapter owns the third-party packages that it calls. A Suite therefore installs only what it uses. A package that the files of the Suite import is a peer, such as core of every other package.
 
-Only plain data crosses a package boundary. A Fake Server crosses as its tool definitions and a call function in MCP wire shapes. No package hands an SDK object to another.
+Only plain data crosses a package boundary. A Fake Server crosses as its Tool definitions, its optional Resource catalog, and functions that answer calls and reads in MCP wire shapes. No package hands an SDK object to another.
 
 | Package                   | Role                                                                                                                                        | Architecture                                                |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
@@ -225,7 +226,6 @@ Each of these designs came up and was rejected. Each entry says why and what wou
 - A per-Case limit that fails a Run when the agent exceeds its allotted model and Tool iterations. The Claude Agent SDK can stop its agent loop at `maxTurns`. A Codex SDK turn covers the full processing of one prompt. Its stream has no equivalent iteration count or cap. A limit on calls to Fake Servers would measure a different quantity.
 - Faults that match on call input.
 - Pass-through to live MCP servers.
-- Listing and reading MCP resources from Fake Servers. This includes static resources such as the `ui://` resources of MCP Apps and resources that the author generates from Session state. A Tool can already declare `_meta.ui`. Ascendo advertises it as it is.
 - A cost limit for the Invocation. The Claude Harness limits only single Sessions with `maxBudgetUsd`.
 - Read and write scoping of Codex Sessions. A Codex Session can read the Plugin Copy and the directories of other Sessions.
 - Scoping of the shell commands of Claude Code Sessions on native Windows. It waits for native MXC support in Claude Code.
@@ -233,6 +233,7 @@ Each of these designs came up and was rejected. Each entry says why and what wou
 - A `bake` cache of the template databases. A template takes milliseconds to create. A copy takes microseconds.
 - Read-only execution of `.ts` Graders in a child process under the Node permission model. SQLite rejects accidental writes to the grading databases. Suite authors are responsible for keeping Graders free of file writes.
 - Invalidation by Fake Server or by Tool below `+servers/`. An edit of a Fake Server in the Server Set reruns every Case that gets it, also a Case that never calls the edited Tool.
+- Selective Resource invalidation. Ascendo handles Resource list and read requests directly. To reuse after an edit, a Generation or Recording would need evidence for the catalog and the Resource inputs its Sessions observed. A URI alone identifies no private inputs of the reader. Ascendo would need to track those inputs or keep shared and untracked inputs in the Fake Server digest.
 - Plugin MCP servers. Claude Code names a server that a Plugin declares `plugin:<plugin>:<server>` with the tools `mcp__plugin_<plugin>_<server>__<tool>`. Ascendo registers each Fake Server as a user server with the tools `mcp__<server>__<tool>`. The tool name is the only thing that tells the model which Plugin a server belongs to. A Session therefore cannot tell a Fake Server of a Plugin server from a user server. A skill, an agent, or a hook matcher that names the plugin form of a tool does not match the Fake Server.
 - LSP servers of Plugins. Ascendo cannot fake them. No Case therefore measures them. `.lsp.json` stays surface.
 - Audit reruns: a random share of the reusable Cases runs again to measure how often a reuse was stale. They spend real Runs and prevent no stale reuse. They become worth it once a Suite reuses enough Runs to measure.

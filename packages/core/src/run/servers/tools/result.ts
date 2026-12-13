@@ -3,9 +3,9 @@ import type { JsonValue, Writable } from 'type-fest';
 import type { LinkContent, ResponseContent, ToolResponse } from '#adapter/tools.ts';
 import { ERROR_TAG, STRUCTURED_TAG } from '#contract/tags.ts';
 import type { CallResult } from '#contract/tool.ts';
+import type { JsonObject } from '#run/servers/metadata.ts';
 
 import type { ReadBlock, ReadResult } from './files.ts';
-import type { JsonObject } from './parse.ts';
 
 export interface Converted {
 	readonly response: ToolResponse;

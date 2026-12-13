@@ -8,7 +8,7 @@ This package is the database adapter of the Fake Servers for Drizzle ORM on `nod
 - The adapter gives core the DDL of `+schema.ts`. It takes the DDL from the migration generator of `drizzle-kit` for an empty schema and the current one. Core executes it once per Fake Server to build the template database.
 - The adapter tells core which exports of `+schema.ts` are tables. Discovery checks the table names of each World against it.
 - The adapter inserts the rows of a World into a database of core.
-- `db` in a Tool handler or Grader is a Drizzle database. Tool handlers use the live Session database. Graders use read-only copies. The generated Suite types infer the Drizzle database from `+config.ts`.
+- `db` in a Tool handler, Resource reader, or Grader is a Drizzle database. Tool handlers use the live Session database. Resource readers and Graders use read-only copies. The generated Suite types infer the Drizzle database from `+config.ts`.
 - `asc sync` types the rows of each World from the tables.
 
 ## Virtual Tables

@@ -384,6 +384,12 @@ importers:
 
   packages/core:
     dependencies:
+      '@1gr14/flat':
+        specifier: ^0.1.4
+        version: 0.1.4
+      '@1gr14/route0':
+        specifier: ^0.4.1
+        version: 0.4.1(@1gr14/flat@0.1.4)(@standard-schema/spec@1.1.0)
       '@standard-schema/spec':
         specifier: 'catalog:'
         version: 1.1.0
@@ -685,6 +691,20 @@ importers:
         version: 4.173.1(@types/node@26.6.12)(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)))
 
 packages:
+
+  '@1gr14/flat@0.1.4':
+    resolution: {integrity: sha512-M5QU8ShQojb/bI6I/otPOmENWLtp07fmE9jusKaLjmc9LUj9Owbrwk3JhbK47sMD10RrIkiJ+tuv3cW4Nh3SkQ==}
+    engines: {bun: '>=1.0.0', node: '>=20.0.0'}
+
+  '@1gr14/route0@0.4.1':
+    resolution: {integrity: sha512-BZ5gPsaR+0P75/JEvi842u6q4zSnPf7TQP06zcql4J9AQTu6fRQ8KlofF9oBti9m6thBtolxs9B55t4n8jKF2g==}
+    engines: {bun: '>=1.0.0', node: '>=20.0.0'}
+    peerDependencies:
+      '@1gr14/flat': ^0.1.0
+      '@standard-schema/spec': ^1.0.0
+    peerDependenciesMeta:
+      '@standard-schema/spec':
+        optional: true
 
   '@alloc/quick-lru@5.3.0':
     resolution: {integrity: sha512-U4+70Pc5ZS9osnCBCE5Jha/ciHM+Yp+CNMNC/7HvYbNRk1Ldd+f7qO65W5qfhu/TCv+/ozljlXXe9Nj8419DMA==}
@@ -6034,6 +6054,14 @@ packages:
     resolution: {integrity: sha512-bXE4cR/kVZhKZX/RjPEflHaKVhUVl85noU3v6b8apfQEc1x4A+zBxjZ4lN8LqGd6WZ3dl98pY4o717VFmoPp+A==}
 
 snapshots:
+
+  '@1gr14/flat@0.1.4': {}
+
+  '@1gr14/route0@0.4.1(@1gr14/flat@0.1.4)(@standard-schema/spec@1.1.0)':
+    dependencies:
+      '@1gr14/flat': 0.1.4
+    optionalDependencies:
+      '@standard-schema/spec': 1.1.0
 
   '@alloc/quick-lru@5.3.0': {}
 

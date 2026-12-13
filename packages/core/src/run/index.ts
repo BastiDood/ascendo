@@ -2,7 +2,6 @@ import { basename, join } from 'node:path';
 
 import type { Harness } from '#adapter/harness.ts';
 
-import { listTools } from './agent/index.ts';
 import { markOf, runAttempt } from './attempt.ts';
 import { CONDITIONS } from './condition.ts';
 import { createTemplate } from './database.ts';
@@ -52,6 +51,7 @@ import {
 	type WaveStop,
 } from './score/index.ts';
 import { selectCases } from './select.ts';
+import { listTools } from './servers/index.ts';
 import { harnessesOf, judgeOf, resolveSettings } from './settings.ts';
 import { copyStarts } from './starts.ts';
 import { RateLimitedError, stopOf, type RateLimit } from './stop.ts';
@@ -100,7 +100,6 @@ interface SharedRun extends Pick<
 	| 'root'
 	| 'refreshConditions'
 	| 'servers'
-	| 'database'
 	| 'templates'
 	| 'listings'
 	| 'starts'
@@ -184,7 +183,6 @@ export async function runSuite({
 		scheduler: new Scheduler(config.concurrency),
 		plugins,
 		servers,
-		database: config.database,
 		templates: new Memo(async server => await createTemplate(server, config.database)),
 		listings: new Memo(({ tools }) => listTools(tools)),
 		starts,
@@ -243,7 +241,6 @@ async function startHarness(
 		scheduler,
 		plugins: copies,
 		servers,
-		database,
 		templates,
 		listings,
 		starts,
@@ -283,7 +280,6 @@ async function startHarness(
 		servers,
 		refreshConditions,
 		sandbox: { sessions, judges, ledger: new Ledger() },
-		database,
 		store,
 		scheduler: scheduler.slotsFor(halt),
 		homes: new Homes(join(homes, 'agents')),

@@ -1,9 +1,8 @@
-import type { DatabaseAdapter } from '#adapter/database.ts';
 import type { Runtime } from '#contract/runtimes.ts';
 
-import type { Sandbox, ToolListing } from './agent/index.ts';
+import type { Sandbox } from './agent/index.ts';
 import type { Condition } from './condition.ts';
-import type { Server, Case, Turn } from './discover/index.ts';
+import type { Case, Turn } from './discover/index.ts';
 import type { Recording } from './history/index.ts';
 import type { Homes } from './homes.ts';
 import type { ChainLocks } from './lock/index.ts';
@@ -13,6 +12,7 @@ import type { PathTrie } from './observe/mention.ts';
 import type { TurnJob } from './plan/index.ts';
 import type { ScopedCopy } from './plugin/index.ts';
 import type { Slots } from './schedule.ts';
+import type { Server, ToolListing } from './servers/index.ts';
 import type { Settings } from './settings.ts';
 import type { HarnessVersions } from './stale.ts';
 import type { StartCopy, StartOrigin } from './starts.ts';
@@ -47,8 +47,6 @@ export interface Invocation {
 	/** The conditions whose selected chains replace their stored generations. */
 	readonly refreshConditions: ReadonlySet<Condition>;
 	readonly sandbox: Sandbox;
-	/** The schema layer of the fake servers; without one, user code receives the SQLite databases. */
-	readonly database: DatabaseAdapter | undefined;
 	readonly store: Store;
 	/** The slots of the one scheduler of the invocation as this harness sees them. */
 	readonly scheduler: Slots;

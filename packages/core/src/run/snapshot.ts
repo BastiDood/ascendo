@@ -1,7 +1,7 @@
 import { cp, mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import type { OpenServer } from './agent/index.ts';
+import type { Database } from './database.ts';
 import { ifExists } from './files.ts';
 
 const WORKSPACE = 'workspace';
@@ -14,7 +14,10 @@ export const WORLD_STATE = [WORKSPACE, DATABASES];
 export interface WorldState {
 	/** The working directory at the end of the session. */
 	readonly workspace: string;
-	readonly worlds: readonly Pick<OpenServer, 'id' | 'database'>[];
+	readonly worlds: readonly {
+		readonly server: { readonly id: string };
+		readonly database: Database;
+	}[];
 }
 
 export async function writeWorldState(directory: string, { workspace, worlds }: WorldState) {
@@ -22,7 +25,7 @@ export async function writeWorldState(directory: string, { workspace, worlds }: 
 	await Promise.all([
 		cp(workspace, workspaceOf(directory), { recursive: true }),
 		...worlds.map(
-			async ({ id, database }) =>
+			async ({ server: { id }, database }) =>
 				await writeFile(databaseOf(directory, id), database.client.serialize()),
 		),
 	]);

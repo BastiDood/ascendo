@@ -1,3 +1,8 @@
+import type { WritableDeep } from 'type-fest';
+
+import type { Annotations, Icon } from '#contract/mcp.ts';
+import type { ReadResourceContent, ResourceMetadata } from '#contract/resources.ts';
+
 import type { ToolDefinition, ToolResponse } from './tools.ts';
 
 /**
@@ -7,17 +12,45 @@ import type { ToolDefinition, ToolResponse } from './tools.ts';
 export function mcpToolOf({ icons, ...tool }: ToolDefinition) {
 	return typeof icons === 'undefined'
 		? tool
-		: {
-				...tool,
-				icons: icons.map(({ sizes, ...icon }) =>
-					typeof sizes === 'undefined'
-						? icon
-						: Object.assign(icon, { sizes: [...sizes] }),
-				),
-			};
+		: { ...tool, icons: icons.map(icon => copyIcon(icon)) };
 }
 
 /** A copy of a tool response with a mutable `content` as the MCP SDKs type it. */
 export function mcpResultOf({ content, ...response }: ToolResponse) {
 	return { ...response, content: [...content] };
+}
+
+interface ListingFields {
+	icons?: WritableDeep<Icon>[];
+	annotations?: WritableDeep<Annotations>;
+}
+
+/** Copy nested JSON and give the SDK mutable arrays for the fields that it declares. */
+export function mcpResourceOf<Value extends ResourceMetadata>({
+	icons,
+	annotations,
+	...value
+}: Value) {
+	const fields: ListingFields = {};
+	if (typeof icons !== 'undefined') {
+		fields.icons = icons.map(icon => copyIcon(icon));
+	}
+	if (typeof annotations !== 'undefined') {
+		const { audience, ...rest } = annotations;
+		fields.annotations =
+			typeof audience === 'undefined' ? rest : { ...rest, audience: [...audience] };
+	}
+	return Object.assign(structuredClone(value), fields);
+}
+
+function copyIcon({ sizes, ...icon }: Icon) {
+	return typeof sizes === 'undefined' ? icon : { ...icon, sizes: [...sizes] };
+}
+
+/** Text and base64 are immutable. Only nested metadata needs a deep copy. */
+export function mcpContentOf(content: ReadResourceContent) {
+	const { _meta: meta } = content;
+	return typeof meta === 'undefined'
+		? { ...content }
+		: { ...content, _meta: structuredClone(meta) };
 }

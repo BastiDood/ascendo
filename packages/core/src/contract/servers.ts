@@ -25,6 +25,6 @@ type ConfiguredDatabase<Config> =
 			? unknown
 			: DatabaseSync;
 
-/** The Suite database shared by Tool handlers and Graders. */
+/** The Suite database shared by Tool handlers, Resource readers, and Graders. */
 export type Database =
 	Register extends SuiteRegistration<infer Config> ? ConfiguredDatabase<Config> : DatabaseSync;

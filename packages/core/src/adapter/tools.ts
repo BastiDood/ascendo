@@ -2,6 +2,8 @@ import type { JsonValue } from 'type-fest';
 
 import type { ToolMetadata } from '#contract/tool.ts';
 
+import type { ResourceServer } from './resources.ts';
+
 /** A JSON Schema of a tool input or output; MCP requires an object schema. */
 export interface ObjectSchema {
 	readonly type: 'object';
@@ -70,6 +72,7 @@ export interface ToolResponse {
 export interface ToolServer {
 	readonly id: string;
 	readonly tools: readonly ToolDefinition[];
+	readonly resources?: ResourceServer;
 	/** The arguments come from the agent as they are. The tool validates them. */
 	readonly call: (tool: string, args: unknown) => Promise<ToolResponse>;
 }
