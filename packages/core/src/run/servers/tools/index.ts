@@ -65,6 +65,7 @@ interface Registered {
 	readonly tool: ToolExport;
 	readonly faults: readonly Fault[];
 	readonly recorded: Recorded[];
+	attempts: number;
 }
 
 interface Call {
@@ -94,7 +95,10 @@ export function bindTools(
 	onFailure: OnFailure,
 ) {
 	const byName = new Map<string, Registered>(
-		tools.map(({ tool: { name, tool }, faults }) => [name, { tool, faults, recorded: [] }]),
+		tools.map(({ tool: { name, tool }, faults }) => [
+			name,
+			{ tool, faults, recorded: [], attempts: 0 },
+		]),
 	);
 	const calls = new Map(byName.entries().map(([name, { recorded }]) => [name, recorded]));
 
@@ -109,14 +113,15 @@ export function bindTools(
 
 		// A Tool can store its arguments in the database.
 		const args = redactValue(input, credential);
-		const { tool, faults, recorded } = registered;
-		const attempt = recorded.length + 1;
+		// Another call can advance the counter while this one awaits its result.
+		const index = registered.attempts++;
+		const { tool, faults, recorded, attempts: attempt } = registered;
 		const { recorded: result, response } = await callOrReport(
 			{ tool, attempt, args, db, faults },
 			{ server: id, tool: name, attempt },
 			onFailure,
 		);
-		recorded.push({ attempt, input: args, result });
+		recorded[index] = { attempt, input: args, result };
 
 		return response;
 	}
