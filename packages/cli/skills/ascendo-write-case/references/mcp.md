@@ -6,5 +6,9 @@ The agent sees only what a Fake Server advertises and returns. Copy everything t
 2. **Collect the real tool definitions.** Get the `tools/list` result of the real server. Fake every tool callable in your Cases.
 3. **Define the tables.** Write `+schema.ts` for the database adapter in `+config.ts`. Put virtual tables and triggers in `+schema.sql`.
 4. **Create one directory per Tool.** Use the Tool name. In `+tool.ts`, default-export `defineTool({ description, input, output })` from `@ascendo/core`. The output schema is optional. Omit `name`.
-5. **Implement `+handler.ts`.** Import `tool` from `./+tool.ts`. Default-export `tool.handler(...)`. Use `db` for state. Keep helpers private to the Tool. Put shared code in `_shared/` under the server or the Suite. Import it statically. For a missing row or a rejected request, return `error(...)`.
+5. **Write stateless handlers in `+handler.ts`.**
+   - Import `tool` from `./+tool.ts`. Default-export `tool.handler(...)`.
+   - Make results and database changes deterministic for the arguments and starting database state. Keep all shared state in `db`. Never use mutable globals or imported mutable state. Keep module initialization free of side effects.
+   - Keep helpers private to the Tool. Put shared code in `_shared/` under the server or the Suite. Import it statically.
+   - For a missing row or a rejected request, return `error(...)`.
 6. **Generate the types.** Run `asc sync` after adding, removing, or renaming a Tool or Fake Server.

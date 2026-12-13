@@ -4,6 +4,10 @@ Core owns every system that depends on no Harness and no database: discovery of 
 
 - Scope the commits of this package as `core`.
 
+## Fake Servers
+
+- Trust the stateless handler and Resource reader contract. Do not freeze shared catalogs or copy them for each Session. Suite code keeps shared mutable state in the Session database. Validate Suite results and give each SDK its own copies of Resource listings and read results.
+
 ## Errors
 
 - An error that a suite author can fix extends the base error of core. Any other error is a bug. Never extend the base error for a bug of Ascendo or of an adapter.

@@ -76,7 +76,10 @@ Each public Tool directory in `+servers/<server>/` holds a manifest in `+tool.ts
 - An unknown key in `annotations` or `icons` fails the Run. Each value in `_meta` must be JSON.
 - The Fake Server does not support tasks. A Tool therefore has no `execution` field.
 - A result is a text, a structured value, a Tool error, or a file reference. A returned string is one text block. Ascendo does not parse it. A structured value becomes `structuredContent` and its serialized JSON as a text block. The Fake Server reads a referenced file when it answers. The file extension selects the block type: text, image, audio, or embedded resource. A plain object is no result. This prevents confusion between a content block and a row.
-- A Tool module keeps no module-level mutable state. Ascendo imports each module once. Concurrent Runs share it. All state of a Run lives in `db`.
+- Ascendo assumes stateless handlers. Violations have undefined behavior.
+  - The same arguments and starting database state must produce the same result and database changes.
+  - The only shared mutable state a handler may read or write is the Session database through `db`. This restriction applies to imported helpers too.
+  - Tool modules and their imports must have no side effects at import time.
 
 Discovery binds each Fake Server to the database adapter selected in `+config.ts` or to raw SQLite. Resource readers receive a read-only snapshot through that same provider.
 
@@ -85,9 +88,10 @@ An optional `+resources.ts` default-exports the Resource catalog of the Fake Ser
 - The `resources` map keys each fixed Resource by its exact URI. The entry holds metadata and a `text` or base64 `blob` payload. An exact URI takes precedence over every template.
 - Each entry of `templates` declares its `baseUri`, literal `template`, metadata, and read callback. The base holds the scheme and authority. The template starts with a slash and accepts required named path arguments and declared query parameters. Literal path segments must be URL-encoded. The query name `__proto__` is reserved. Ascendo derives the advertised URI template and the types of `params` and `search` from it. The advertised template strings must be unique.
 - Ascendo tries templates in their declaration order. The first template with valid path and query arguments handles the read. If a template matches the path but rejects the query, Ascendo tries the next template. An undeclared query name invalidates the query even if the decoder drops the name. If no template accepts a claimed path, the Resource is missing. The optional catalog-level `read` receives the original `uri` only when no fixed Resource or template claims it.
+- Resource readers and their imports must be stateless. The same arguments and database snapshot must produce the same content. Loading the catalog must have no side effects.
 - A reader can run synchronously or asynchronously. It returns `{ text }`, `{ blob }` with base64 data, or `undefined` for a missing Resource. It can carry `mimeType` and `_meta`. A missing result from a selected reader is final. A template reader uses its advertised MIME type if the result omits one. A thrown error or an invalid result ends the Session.
 - Accessing `db` opens a read-only snapshot of the Session's Fake Server database. It sees changes by Tools and begins from the restored database when the Session continues a Recording. Each read reuses its snapshot until the reader settles. A reader can return an imported fixture without opening a snapshot.
-- Discovery validates `+resources.ts` and compiles its templates once. Sessions share immutable listings and fixed Resource bodies. Each Harness gives its SDK independent copies of the listings and read results. The Fake Server digest covers its source and static imports, which can include text and binary fixtures. Resource results computed during the Session have no separate digest. Reuse depends on the same Chain Key and Recording as the rest of the Session.
+- Discovery validates `+resources.ts` and compiles its templates once. Sessions treat shared listings and fixed Resource bodies as read-only. Each Harness gives its SDK independent copies of the listings and read results. The Fake Server digest covers its source and static imports, which can include text and binary fixtures. Resource results computed during the Session have no separate digest. Reuse depends on the same Chain Key and Recording as the rest of the Session.
 
 A Case or a root Turn lists its Server Set in `servers`, such as `servers: [docs]` or `servers: []`. Without the key, the Server Set is every server of `+servers/`.
 
@@ -251,7 +255,7 @@ Runs must not depend on the machine they run on. They must not see each other. E
 - Each Session Key has one home for the Invocation at `<harness>/agents/<first 16 characters of the key>/`. Its working directory is `workspace/` in the home. The Runs take turns in the home. Core empties the home before each Run and copies the start Workspace into `workspace/`. The paths stay the same on every Run.
 - The working directory is announced in every conversation. The Runs of one Case and Condition therefore send the same prefix and can share the prompt cache. The config directory and the home are not part of the cached prefix.
 - Each Session also has a state directory, `+state/<name of the home>/` beside its home. A shell command that searches `~` therefore does not reach it. Core empties it with the home before each Run. It removes both after the Run. A Harness that keeps state outside the home keeps it there.
-- Each Run has its own databases. Tool modules, Resource modules, and Graders are shared. They therefore keep no module-level state.
+- Each Run has its own databases. Tool modules, Resource modules, and Graders are shared. They therefore keep no mutable module-level state.
 - The Votes of the Judges of one Attempt share one home and one state directory at `<harness>/judges/<first 16 characters of the key>-<attempt>/`. Their working directory is `run/` in the home. Core removes both when the judging of the Attempt ends.
 
 ## Cache

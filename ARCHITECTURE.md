@@ -74,6 +74,7 @@ A capitalized term in this document has the exact meaning assigned in this secti
 3. **Whole-case invalidation.** When any Attempt of a Case observed a changed Excerpt, every Attempt of the Case runs again. Rerunning only some of them would bias the Case toward the old Plugin. See [Whole-Case Invalidation](./packages/core/ARCHITECTURE.md#whole-case-invalidation).
 4. **Harness specifics live in the adapter.** Core sees only the Harness contract. Each adapter decides how its Harness consumes a Plugin.
 5. **Strict where the Harness differs.** A Plugin Source fails the Run when it does not parse. It also fails when the Harness would read it differently than Ascendo does. Ascendo ignores an unknown field as the Harness does. Strictness never mirrors the leniency of the Harness at the cost of undue complexity.
+6. **Stateless handlers and Resource readers.** Sessions share Fake Server modules. The same arguments and starting database state must give the same results and database changes. A Recording restores the Session databases. It cannot restore mutable state in a module.
 
 ## Packages
 
