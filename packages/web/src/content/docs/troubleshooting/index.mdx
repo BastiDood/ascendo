@@ -199,8 +199,8 @@ Each agent runtime reads its credential from the environment that `asc` runs in:
 
 ## Environment
 
-| Check         | Requirement                                                                                                                                                             |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Node.js       | Use the version listed in the `engines` field of `@ascendo/cli`.                                                                                                        |
-| Storage       | Keep `.ascendo/` on a local disk. Its file locks do not work on a network file system.                                                                                  |
-| Agent runtime | Check the requirements for [Claude Code](/docs/claude-code/#gotchas) or [Codex](/docs/codex/#gotchas). Claude Code has specific sandbox requirements on native Windows. |
+| Check         | Requirement                                                                                                                                                                          |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Node.js       | Use Node.js 26.5.0 or later in the 26.x line. The CLI enables `--experimental-import-text` for SQL and Markdown. Tracking imports also requires `Map.prototype.getOrInsertComputed`. |
+| Storage       | Keep `.ascendo/` on a local disk. Its file locks do not work on a network file system.                                                                                               |
+| Agent runtime | Check the requirements for [Claude Code](/docs/claude-code/#gotchas) or [Codex](/docs/codex/#gotchas). Claude Code has specific sandbox requirements on native Windows.              |

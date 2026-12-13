@@ -41,6 +41,6 @@ Each Agent Runtime reads its credential from the environment `asc` runs in:
 
 ## Environment
 
-- Use the Node version listed in the `engines` field of `@ascendo/cli`.
+- Use Node.js 26.5.0 or later in the 26.x line. The CLI enables `--experimental-import-text` for SQL and Markdown. Tracking imports also requires `Map.prototype.getOrInsertComputed`.
 - Keep `.ascendo/` on a local disk. Its file locks do not work on a network file system.
 - The reference of each Agent Runtime in `Skill(ascendo-glossary)` lists its own requirements (e.g., sandboxing on Windows).

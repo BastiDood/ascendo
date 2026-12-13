@@ -26,7 +26,7 @@ Ascendo addresses each of the problems above:
 
 ## Quickstart
 
-Ascendo requires Node.js 26.12 or later. Run every command from the directory that holds your plugins.
+Use Node.js 26.5.0 or later in the 26.x line. Ascendo uses experimental text imports to load SQL and Markdown. It uses `Map.prototype.getOrInsertComputed` to track module dependencies. Run every command from the directory that holds your plugins.
 
 ### Install the Packages
 
