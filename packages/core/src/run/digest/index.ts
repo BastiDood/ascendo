@@ -3,9 +3,11 @@ import { relative, resolve } from 'node:path';
 
 import { toPosix } from '#posix.ts';
 import { ifExists, listFiles } from '#run/files.ts';
+import type { ServerFiles } from '#suite/servers.ts';
 
-import { digestEntries, digestValue, hashFile } from './hash.ts';
+import { digestEntries, digestSources, digestValue, hashFile } from './hash.ts';
 import type { ModuleGraph } from './modules.ts';
+import { serverDigests } from './server.ts';
 
 export { digestEntries, digestValue, hashFile } from './hash.ts';
 export { ImportRecorder, type ModuleGraph } from './modules.ts';
@@ -17,12 +19,34 @@ export async function digestWithImports(
 	paths: readonly string[],
 ) {
 	const { external, loaded, resolutions } = modules.dependencies(directory, paths);
-	const files = await digestPaths(directory, [...paths, ...external], loaded);
-	return resolutions.length === 0 ? files : digestValue({ files, resolutions });
+	const entries = await entriesAt(directory, [...paths, ...external], loaded);
+	return digestSources(entries, resolutions);
 }
 
 /** The digest of the files at `paths` below `root`; a missing path counts as empty. */
-export async function digestPaths(
+export async function digestPaths(root: string, paths: readonly string[]) {
+	return digestEntries(await entriesAt(root, paths));
+}
+
+/** Read one snapshot for both the full Pin definition and selective Session reuse. */
+export async function digestServer(
+	modules: ModuleGraph,
+	suite: string,
+	{ id, tools }: Pick<ServerFiles, 'id' | 'tools'>,
+	catalog: readonly unknown[],
+) {
+	const root = `+servers/${id}`;
+	const { external, loaded, resolutions } = modules.dependencies(suite, [root]);
+	const entries = await entriesAt(suite, [root, ...external], loaded);
+	const sources = digestSources(entries, resolutions);
+	// JSON preserves the order of advertised fields and Tools.
+	const listing = JSON.stringify(catalog);
+	const full = digestValue({ catalog: listing, sources });
+	const { common, handlers } = serverDigests(modules, root, tools, entries);
+	return { full, handlers, digest: digestValue({ catalog: listing, common }) };
+}
+
+async function entriesAt(
 	root: string,
 	paths: readonly string[],
 	loaded?: ReadonlyMap<string, string>,
@@ -44,7 +68,7 @@ export async function digestPaths(
 		})),
 	);
 
-	return digestEntries(entries);
+	return entries;
 }
 
 async function filesAt(path: string) {

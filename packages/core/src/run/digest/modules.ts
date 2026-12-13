@@ -123,23 +123,14 @@ export class ModuleGraph {
 			for (const file of this.#directories.get(root) ?? []) reached.add(file);
 		}
 
-		const resolutions = new Set<string>();
+		const resolutions = this.trace(reached);
 		const loaded = new Map<string, string>();
-
-		// Set iteration visits each newly reached file once, even in a cycle.
 		for (const file of reached) {
 			const source = this.#sources.get(file);
-			if (typeof source === 'undefined') continue;
-
-			const { target, imports } = source;
+			const target = source?.target;
 			const resolved = typeof target === 'undefined' ? source : this.#sources.get(target);
 			const hash = resolved?.hash;
 			if (typeof hash !== 'undefined') loaded.set(join(this.#suite, file), hash);
-
-			for (const [edge, imported] of imports) {
-				resolutions.add(edge);
-				reached.add(imported);
-			}
 		}
 
 		const external = reached
@@ -154,7 +145,21 @@ export class ModuleGraph {
 			this.#external.set(join(directory, path), external);
 		}
 
-		return { external, loaded, resolutions: [...resolutions].sort(compareCodeUnits) };
+		return { external, loaded, resolutions };
+	}
+
+	/** Expand Suite-relative roots in place. Keep edges into the Chain Key without tracing it again. */
+	trace(reached: Set<string>, covered?: ReadonlySet<string>) {
+		const resolutions = new Set<string>();
+		for (const file of reached) {
+			const source = this.#sources.get(file);
+			if (typeof source === 'undefined') continue;
+			for (const [edge, imported] of source.imports) {
+				resolutions.add(edge);
+				if (typeof covered === 'undefined' || !covered.has(imported)) reached.add(imported);
+			}
+		}
+		return [...resolutions].sort(compareCodeUnits);
 	}
 }
 
