@@ -13,6 +13,7 @@ import { digestValue } from './digest/index.ts';
 import { turnKey, type Judge, type Case, type NamedGrader, type Turn } from './discover/index.ts';
 import { readJson, readUnless, replaceDirectory, writeJson } from './files.ts';
 import {
+	checkGeneration,
 	chooseGeneration,
 	digestObserved,
 	type Generation,
@@ -245,6 +246,9 @@ async function generationOf(
 		if (mark !== last.mark) throw new ReplacedGenerationError(last);
 
 		const attempts = await store.attemptsOf(last.generation, last.sessions);
+		// Another Invocation can extend the same Generation with different handler or Plugin sources.
+		const { readable, changed } = checkGeneration(last.generation.number, attempts, digests);
+		if (!readable || changed.length > 0) throw new ReplacedGenerationError(last);
 		const sessions = addCompleted(new Map(last.sessions), attempts);
 		return { ...last, sessions } satisfies ChainGeneration;
 	}
@@ -278,8 +282,7 @@ function addCompleted(
 }
 
 /**
- * Another invocation deleted the generation that this one uses between two waves, such as with
- * `--refresh`. The waves of this invocation would then mix two generations.
+ * Another Invocation replaced the Generation or added incompatible Attempts between Waves.
  */
 export class ReplacedGenerationError extends AscendoError {
 	override readonly name = 'ReplacedGenerationError';
@@ -287,7 +290,7 @@ export class ReplacedGenerationError extends AscendoError {
 	readonly condition: Condition;
 
 	constructor({ case: id, condition }: ChainGeneration) {
-		super(`Another invocation replaced the sessions of ${id} (${condition}). Run again.`);
+		super(`Another invocation changed the stored sessions of ${id} (${condition}). Run again.`);
 		this.case = id;
 		this.condition = condition;
 	}

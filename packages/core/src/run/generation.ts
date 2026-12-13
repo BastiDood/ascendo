@@ -241,7 +241,7 @@ export function chooseGeneration(
 		: ({ number: best?.number ?? next, reuse: rerunOf(checked) } satisfies ChosenGeneration);
 }
 
-function checkGeneration(
+export function checkGeneration(
 	number: number,
 	attempts: Iterable<StoredAttempt>,
 	digests: ReadonlyMap<string, string>,
