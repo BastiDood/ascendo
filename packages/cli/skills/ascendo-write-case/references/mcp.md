@@ -5,6 +5,6 @@ The agent sees only what a Fake Server advertises and returns. Copy everything t
 1. **Name the server.** Create `evals/+servers/<server>/`. Name it exactly as your plugin does.
 2. **Collect the real tool definitions.** Get the `tools/list` result of the real server. Fake every tool callable in your Cases.
 3. **Define the tables.** Write `+schema.ts` for the database adapter in `+config.ts`. Put virtual tables and triggers in `+schema.sql`.
-4. **Write one file per Tool.** Name it `<tool>.ts`. Copy `description`, `title`, `annotations`, `icons`, and `_meta` from the real definition. Write `input` and `output` to match its schemas.
-5. **Write each handler against `db`.** For a missing row or a rejected request, return `error(...)`. Keep no state outside `db`.
-6. **Generate the types.** Run `asc sync`.
+4. **Create one directory per Tool.** Use the Tool name. In `+tool.ts`, default-export `defineTool({ description, input, output })` from `@ascendo/core`. The output schema is optional. Omit `name`.
+5. **Implement `+handler.ts`.** Import `tool` from `./+tool.ts`. Default-export `tool.handler(...)`. Use `db` for state. Keep helpers private to the Tool. Put shared code in `_shared/` under the server or the Suite. Import it statically. For a missing row or a rejected request, return `error(...)`.
+6. **Generate the types.** Run `asc sync` after adding, removing, or renaming a Tool or Fake Server.

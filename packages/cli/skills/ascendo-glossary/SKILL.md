@@ -23,7 +23,7 @@ Ascendo measures whether your plugin helps an agent. It runs each Case with and 
 - **Verdict**: the result for each Role (`IMPROVED`, `SUSTAINED`, `REGRESSED`, or `INCONCLUSIVE`).
 - **Wave**: a batch that gives every Case of a Role the same number of new Runs on both sides. `asc run lite` performs one Wave and `asc run full` can add a second.
 - **Fake Server**: a stand-in for one MCP server. It lives in `+servers/<server>/` and answers from its own SQLite database.
-- **Tool**: one file in a Fake Server. It defines one MCP tool.
+- **Tool**: one MCP tool in a Fake Server. Its directory holds a manifest and a handler.
 - **Resource**: content that a Fake Server serves at an MCP URI. It can come from a fixture or depend on the current Session.
 - **World**: the data each Fake Server starts with in a Case, plus any errors you inject.
 - **Workspace**: the files in the working directory of the agent when a Run starts.

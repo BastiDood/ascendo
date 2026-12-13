@@ -10,17 +10,39 @@ Each Fake Server lives in `+servers/<server>/`. The agent sees its Tools as `mcp
 
 - `+schema.ts`: the tables, written for the database adapter in `+config.ts` (e.g., `DRIZZLE` from `@ascendo/state-drizzle`).
 - `+schema.sql`: optional SQL for what the schema cannot express (e.g., FTS5 or `vec0` virtual tables and triggers). It runs after `+schema.ts`. With `DRIZZLE`, declare each virtual table in `+schema.ts` as a view with `.existing()` to query it. A World cannot fill such a view with rows.
-- `<tool>.ts`: one Tool. The file name without `.ts` is the Tool name.
+- `<tool>/+tool.ts` holds the advertised definition. The directory supplies the Tool name.
+- `<tool>/+handler.ts` default-exports the handler.
 - `+resources.ts`: an optional catalog of MCP resources and their read callback.
 
-Each MCP server declared by your plugin needs a Fake Server of the same name. That includes remote ones. After you add a server or a Tool, run `asc sync`. It writes the types that `+world.ts`, the Graders, and the presets use.
+Each MCP server declared by your plugin needs a Fake Server of the same name. That includes remote ones. Run `asc sync` after adding, removing, or renaming a Tool or Fake Server. It generates types for `+world.ts`, Graders, and presets.
 
 ## Tools
 
-A Tool file default-exports a `Tool` from `@ascendo/core`. It has metadata, `input`, an optional `output`, and a `handler`.
+Define the Tool in `+servers/docs/search/+tool.ts`.
+
+```ts
+import { defineTool } from '@ascendo/core';
+import { z } from 'zod';
+
+export default defineTool({
+	description: 'Look up a document by title.',
+	input: z.object({ title: z.string().trim() }),
+	output: z.object({ found: z.boolean() }),
+});
+```
+
+In `search/+handler.ts`, import the Tool from `./+tool.ts`. The handler gets the parsed input and a typed `structured` helper even before you run `asc sync`.
+
+```ts
+import tool from './+tool.ts';
+
+export default tool.handler(({ input, structured }) => {
+	return structured({ found: input.title === 'Getting Started' });
+});
+```
 
 1. **Copy the metadata of the real server.** Copy `description`, `title`, `annotations`, `icons`, and `_meta` exactly. The Agent Runtime acts on some of these fields. Ascendo rejects unknown keys in `annotations` and `icons`.
-2. **Use schemas that implement Standard Schema and Standard JSON Schema.** Zod 4.2+ and ArkType implement both. For Valibot, wrap it in `toStandardJsonSchema`. Ascendo advertises `input` as the `inputSchema` and `output` as the `outputSchema`. It validates every call and every structured result against them.
+2. **Use schemas that implement Standard Schema and Standard JSON Schema.** Ascendo advertises `input` as `inputSchema` and the optional `output` as `outputSchema`. Both must produce JSON object schemas. Ascendo validates arguments before calling the handler and checks structured results before it sends them.
 3. **Return results through the handler context.**
    - A returned string becomes one text block.
    - `structured(value)` returns `structuredContent` plus its JSON as a text block.
@@ -28,7 +50,8 @@ A Tool file default-exports a `Tool` from `@ascendo/core`. It has metadata, `inp
    - `error(message)` returns a Tool error that the agent sees.
    - A plain object is not a valid result.
 4. **Never throw for an expected failure.** If a handler throws, the whole `asc run` stops. Return `error(...)` for a missing row or a rejected request.
-5. **Keep all state in `db`.** Ascendo loads each Tool file once. All Runs share it, including Runs in parallel. A module-level variable therefore leaks from one Run into another.
+5. **Keep all state in `db`.** Ascendo imports both modules during discovery. Every Run shares the same modules. Avoid side effects at import time.
+6. **Keep private helpers and fixtures in the Tool directory.** Never import another Tool's private files. Put code shared within a Fake Server in `+servers/<server>/_shared/`. Use `evals/_shared/` for code shared across servers. Use static imports so discovery can follow them. A change to any file in a Fake Server or any project file it imports during discovery invalidates both Conditions of each Case or Turn that uses that server. For external files read only at call time, run `asc run full --refresh all` after an edit.
 
 ## Resources
 
