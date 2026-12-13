@@ -220,7 +220,6 @@ Each of these designs came up and was rejected. Each entry says why and what wou
 
 ## Not in Scope Yet
 
-- A read-only `node:vfs` mount of the final Workspace.
 - Codex sign-in with a ChatGPT plan. The Codex Harness takes an API key only. Each Session would need a copy of the ChatGPT login in its Codex home. The token would have to stay out of the Recordings and the logs.
 - LLM-backed Tool handlers.
 - A per-Case limit that fails a Run when the agent exceeds its allotted model and Tool iterations. The Claude Agent SDK can stop its agent loop at `maxTurns`. A Codex SDK turn covers the full processing of one prompt. Its stream has no equivalent iteration count or cap. A limit on calls to Fake Servers would measure a different quantity.
@@ -229,11 +228,10 @@ Each of these designs came up and was rejected. Each entry says why and what wou
 - Listing and reading MCP resources from Fake Servers. This includes static resources such as the `ui://` resources of MCP Apps and resources that the author generates from Session state. A Tool can already declare `_meta.ui`. Ascendo advertises it as it is.
 - A cost limit for the Invocation. The Claude Harness limits only single Sessions with `maxBudgetUsd`.
 - Read and write scoping of Codex Sessions. A Codex Session can read the Plugin Copy and the directories of other Sessions.
-- Scoping of the shell commands of Claude Code Sessions on native Windows. It waits until Claude Code supports its sandbox on native Windows.
-- Rows and files that more than one Case shares.
+- Scoping of the shell commands of Claude Code Sessions on native Windows. It waits for native MXC support in Claude Code.
 - Pass-through of `ANTHROPIC_BASE_URL`, proxy, and certificate variables for gateways and corporate networks.
 - A `bake` cache of the template databases. A template takes milliseconds to create. A copy takes microseconds.
-- Read-only Graders through the Node permission model in a child process.
+- Read-only execution of `.ts` Graders in a child process under the Node permission model. SQLite rejects accidental writes to the grading databases. Suite authors are responsible for keeping Graders free of file writes.
 - Invalidation by Fake Server or by Tool below `+servers/`. An edit of a Fake Server in the Server Set reruns every Case that gets it, also a Case that never calls the edited Tool.
 - Plugin MCP servers. Claude Code names a server that a Plugin declares `plugin:<plugin>:<server>` with the tools `mcp__plugin_<plugin>_<server>__<tool>`. Ascendo registers each Fake Server as a user server with the tools `mcp__<server>__<tool>`. The tool name is the only thing that tells the model which Plugin a server belongs to. A Session therefore cannot tell a Fake Server of a Plugin server from a user server. A skill, an agent, or a hook matcher that names the plugin form of a tool does not match the Fake Server.
 - LSP servers of Plugins. Ascendo cannot fake them. No Case therefore measures them. `.lsp.json` stays surface.
@@ -247,6 +245,7 @@ Ascendo excludes these by design. No change is planned.
 - A reference Condition that replaces the Baseline Condition with a stored Plugin version such as a Git commit. Ascendo evaluates the supplied Plugin Source. The author manages Plugin versions outside Ascendo.
 - FTS5 query escaping. The author decides how a Tool interprets its search input.
 - Rendering MCP Apps and driving their interactive UI. The MCP client owns those behaviors.
+- Exposing the final Workspace to a Harness through a read-only `node:vfs` mount. The mount belongs to its Node process. Harness Sessions use a real directory.
 - The built-in plugins and other defaults of the Harness. Ascendo uses the Harness as it is. Claude Code loads its built-in plugins in every Session. Only a hard-coded list of their keys would turn them off.
 - A Markdown file of a Plugin that a Session runs as a script, as in `bash notes.md`. Every Markdown file is text.
 - A read that names no path of a Plugin, such as a recursive read from an ancestor directory. String matching cannot see it. The [disclosed limits of Observation](./packages/core/src/run/observe/ARCHITECTURE.md#disclosed-limits) list each such read.
