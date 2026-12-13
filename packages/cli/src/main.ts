@@ -174,16 +174,16 @@ function modeCommand(mode: Mode, description: string) {
 
 			for (const { harness, file, report } of reports) {
 				stdout.write(
-					`\n${paint('bold', harness)}\n\n${reportLines(report, paint).join('\n')}\n`,
+					`\n${paint('bold', `\`${harness}\``)}\n\n${reportLines(report, paint).join('\n')}\n`,
 				);
 				stdout.write(
-					`Report ${paint('bold', shortReportId(report.id))} of ${harness}: ${file}\n`,
+					`Report ${paint('bold', `\`${shortReportId(report.id)}\``)} of \`${harness}\`: \`${file}\`\n`,
 				);
 			}
 
 			if (typeof html !== 'undefined') {
 				for (const { harness, page } of await writeHtmlReports(html, root, reports)) {
-					stdout.write(`HTML report of ${harness}: ${page}\n`);
+					stdout.write(`HTML report of \`${harness}\`: \`${page}\`\n`);
 				}
 			}
 
@@ -247,7 +247,7 @@ function stopMessage(stopped: NonNullable<Report['stopped']>, harness: string) {
 		case 'rate_limit': {
 			const resets =
 				typeof stopped.resetsAt === 'undefined' ? '' : `; it resets at ${stopped.resetsAt}`;
-			return `Stopped ${harness} at the usage limit${resets}. Run again to finish the suite.`;
+			return `Stopped \`${harness}\` at the usage limit${resets}. Run again to finish the suite.`;
 		}
 		case 'error':
 			return stopped.message;

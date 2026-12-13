@@ -369,7 +369,7 @@ function byConditionAndAttempt(
 
 /** Why a run observed a plugin whole. Every reporter shows this text. Each reporter adds the causes themselves. */
 export function pessimizationText({ plugin, reason }: PessimizationWarning) {
-	return `${reasonText(plugin, reason)} Any edit of ${plugin} now invalidates this case.`;
+	return `${reasonText(plugin, reason)} Any edit of \`${plugin}\` now invalidates this case.`;
 }
 
 /**

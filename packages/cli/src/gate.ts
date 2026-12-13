@@ -12,5 +12,5 @@ export function regressionOf({ stopped, pin }: Pick<Report, 'stopped' | 'pin'>) 
 	if (regressed.length === 0) return;
 
 	const roles = regressed.map(({ role }) => roleLabel(role)).join(' and ');
-	return `The plugin REGRESSED against pin ${shortReportId(pin.report)} (${formatDate(pin.startedAt)}) on the ${roles}.`;
+	return `The plugin REGRESSED against pin \`${shortReportId(pin.report)}\` (${formatDate(pin.startedAt)}) on the ${roles}.`;
 }

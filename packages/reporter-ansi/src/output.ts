@@ -49,7 +49,7 @@ const INDENT = '  ';
 export function progressLine(run: RunRecord, { finished, total, harness }: Progress, paint: Paint) {
 	const { length: digits } = String(total);
 	const counter = paint('dim', `[${String(finished).padStart(digits)}/${total}]`);
-	return `${counter} ${harness} ${run.case} ${run.condition} #${run.attempt}: ${progressVerdict(run, paint)}`;
+	return `${counter} \`${harness}\` \`${run.case}\` ${run.condition} #${run.attempt}: ${progressVerdict(run, paint)}`;
 }
 
 function progressVerdict(run: RunRecord, paint: Paint) {
@@ -98,14 +98,15 @@ export function reportLines(report: Report, paint: Paint) {
 			report.stale.map(runs =>
 				paint(
 					'yellow',
-					`${staleText(runs, report)} Run with --refresh all to replace them.`,
+					`${staleText(runs, report)} Run with \`--refresh all\` to replace them.`,
 				),
 			),
 		);
 	}
 
 	if (report.globs.length > 0) {
-		sections.push([paint('yellow', `Only the cases that match ${report.globs.join(', ')}`)]);
+		const globs = report.globs.map(glob => `\`${glob}\``).join(', ');
+		sections.push([paint('yellow', `Only the cases that match ${globs}`)]);
 	}
 
 	sections.push(...roleSections(report, paint));
@@ -185,8 +186,8 @@ function reasonParts(mode: Mode, stop: WaveStop) {
 		case 'max-runs': {
 			const needed = `about ${count.format(stop.needed)} runs per case reach the target`;
 			return mode === 'lite'
-				? ['first wave', needed, 'run full']
-				: ['max-runs', needed, 'raise maxRuns'];
+				? ['first wave', needed, 'use `asc run full`']
+				: ['max-runs', needed, 'raise `maxRuns`'];
 		}
 		case 'needs-cases':
 			return ['needs-cases', 'consider adding more cases over more runs'];
@@ -205,7 +206,7 @@ function comparedRoleLines(
 		header: ['Case', conditionLabel('baseline'), conditionLabel('plugin'), 'Change', 'Note'],
 		numeric: [false, true, true, true, false],
 		rows: members.map(evalCase => [
-			{ text: evalCase.id },
+			{ text: `\`${evalCase.id}\`` },
 			reference(evalCase.baseline.summary.mean),
 			{ text: rateText(evalCase.plugin.summary.mean) },
 			changeCell(evalCase.difference),
@@ -250,7 +251,7 @@ function noteOf({ flags, triggers, plugin }: CaseSummary) {
 	const notes: string[] = [...flags];
 	if (triggers.unexpected.length > 0) {
 		const fired = triggers.unexpected.map(
-			count => `${triggerName(count)} ${count.fired}/${plugin.summary.runs}`,
+			count => `\`${triggerName(count)}\` ${count.fired}/${plugin.summary.runs}`,
 		);
 		notes.push(`Unexpected ${fired.join(', ')}`);
 	}
@@ -287,7 +288,7 @@ function checkLines({ cases, runs }: Report, paint: Paint) {
 			return outcomes
 				.values()
 				.map(({ run, attempts }) => ({
-					label: `${id} ${condition} ${formatAttempts(attempts)}`,
+					label: `\`${id}\` ${condition} ${formatAttempts(attempts)}`,
 					score: scoreCell(run),
 					details: detailLines(run, wanted),
 				}))
@@ -338,7 +339,7 @@ function detailLines(run: RunRecord, expected: readonly string[]) {
 		case 'completed':
 			return [
 				...failingGraderLines(run.graders),
-				...silentOf(run.triggers, expected).map(name => `${name}: did not fire`),
+				...silentOf(run.triggers, expected).map(name => `\`${name}\`: did not fire`),
 			];
 	}
 }
@@ -348,9 +349,10 @@ function failingGraderLines(graders: FinishedRun['graders']) {
 	return graders
 		.filter(({ score }) => score < 1)
 		.flatMap(outcome => {
-			const indent = ' '.repeat(outcome.id.length + 2);
+			const label = `\`${outcome.id}\`: `;
+			const indent = ' '.repeat(label.length);
 			return reasonLines(outcome).map((line, index) =>
-				index === 0 ? `${outcome.id}: ${line}` : `${indent}${line}`,
+				index === 0 ? `${label}${line}` : `${indent}${line}`,
 			);
 		});
 }
@@ -382,10 +384,10 @@ function generationLines({ cases }: Report, paint: Paint) {
 			// The baseline condition loads no plugin. No excerpt of it can change.
 			const changed = plugin?.reuse.type === 'changed' ? plugin.reuse.excerpts : [];
 			return [
-				{ text: id },
+				{ text: `\`${id}\`` },
 				reuseCell(baseline?.reuse),
 				reuseCell(plugin?.reuse),
-				{ text: changed.map(excerpt => excerptLabel(excerpt)).join(', ') },
+				{ text: changed.map(excerpt => `\`${excerptLabel(excerpt)}\``).join(', ') },
 			];
 		}),
 	});
@@ -440,7 +442,7 @@ function warnedRunLines(
 			.attempts.push(run.attempt);
 	}
 	const entries = Array.from(groups.values(), ({ run, details, attempts }) => ({
-		label: `${run.case} ${run.condition} ${formatAttempts(attempts)}`,
+		label: `\`${run.case}\` ${run.condition} ${formatAttempts(attempts)}`,
 		details,
 	}));
 	return entryLines(title, entries, paint);
@@ -462,7 +464,7 @@ function* disclosureLines({ disclosed }: FinishedRun, paint: Paint) {
 
 /** The recorded turn of a warning, then each call and each line of an output that caused it. */
 function* causeLines({ turn, causes }: Warning, paint: Paint) {
-	if (typeof turn !== 'undefined') yield paint('dim', `recorded turn: ${turn}`);
+	if (typeof turn !== 'undefined') yield paint('dim', `recorded turn: \`${turn}\``);
 	for (const { kind, text } of causes) {
 		for (const line of `${kind}: ${text.trimEnd()}`.split('\n')) {
 			yield paint('dim', line.trimEnd());
@@ -514,12 +516,15 @@ function pinLines(
 	confidence: number,
 	paint: Paint,
 ) {
-	const title = `Against Pin ${shortReportId(report)} (${formatDate(startedAt)})`;
+	const title = `Against Pin \`${shortReportId(report)}\` (${formatDate(startedAt)})`;
 	const lines = [
 		titleLine(title, plugin[0], paint),
 		...listLines([
 			{ label: 'Changed:', items: changes.map(change => changeText(change)) },
-			{ label: 'Excluded:', items: changed.length === 0 ? [] : [changed.join(', ')] },
+			{
+				label: 'Excluded:',
+				items: changed.length === 0 ? [] : [changed.map(id => `\`${id}\``).join(', ')],
+			},
 		]),
 	];
 
@@ -584,13 +589,16 @@ function listLines(listings: readonly Listing[]) {
 
 function changeText(change: PinChange) {
 	switch (change.input) {
-		case 'versions':
-			return `${change.condition} ${partLabel(change.part)} ${change.from.join(', ')} -> ${change.to.join(', ')}`;
+		case 'versions': {
+			const from = change.from.map(version => `\`${version}\``).join(', ');
+			const to = change.to.map(version => `\`${version}\``).join(', ');
+			return `${change.condition} ${partLabel(change.part)} ${from} -> ${to}`;
+		}
 		case 'plugin':
-			return `plugin ${change.name}`;
+			return `plugin \`${change.name}\``;
 		case 'setting': {
 			const { key, from, to } = change;
-			return `run.${key} ${settingText(from)} -> ${settingText(to)}`;
+			return `\`run.${key}\` ${settingText(from)} -> ${settingText(to)}`;
 		}
 	}
 }
@@ -598,7 +606,8 @@ function changeText(change: PinChange) {
 /** An unset setting falls back to the default of the harness. */
 function settingText(value: SettingChange['from']) {
 	if (value === null) return 'default';
-	return typeof value === 'string' ? value : JSON.stringify(value);
+	const text = typeof value === 'string' ? value : JSON.stringify(value);
+	return `\`${text}\``;
 }
 
 function pinRow(
@@ -655,7 +664,7 @@ function usageLines({ cost: { agent, judge, recording }, settings }: Report, pai
 	const lines: string[] = [];
 	for (const [index, { harness }] of facets.entries()) {
 		if (lines.length > 0) lines.push('');
-		lines.push(`${paint('bold', 'Usage')}${paint('dim', ` · ${harness}`)}`);
+		lines.push(`${paint('bold', 'Usage')}${paint('dim', ` · \`${harness}\``)}`);
 		const table = rendered[index];
 		if (typeof table !== 'undefined') lines.push(...table);
 	}
@@ -720,7 +729,7 @@ function thresholdsOf({ test, margin }: RoleVerdict) {
 }
 
 function excludedNote(excluded: readonly string[]) {
-	return excluded.length === 0 ? '' : `Excluded ${excluded.join(', ')}`;
+	return excluded.length === 0 ? '' : `Excluded ${excluded.map(id => `\`${id}\``).join(', ')}`;
 }
 
 export function formatDate(startedAt: string) {

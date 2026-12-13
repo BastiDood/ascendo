@@ -27,7 +27,7 @@ export function replyMatches({ pattern }: ReplyMatchesOptions) {
 	return ({ transcript: { reply } }: GradeContext) => ({
 		// `test` would advance `lastIndex` of a global or sticky pattern across runs.
 		score: Number(reply.search(pattern) !== -1),
-		rationale: `The reply must match /${pattern.source}/${pattern.flags}.`,
+		rationale: `The reply must match \`/${pattern.source}/${pattern.flags}\`.`,
 	});
 }
 
@@ -64,7 +64,7 @@ export function toolCalled<
 			}),
 		);
 
-		return grade(`${String(server)}.${tool}`, boundsOf(times), candidates);
+		return grade(`\`${String(server)}.${tool}\``, boundsOf(times), candidates);
 	};
 }
 
@@ -87,7 +87,7 @@ export function skillUsed({ plugin, skill, times }: SkillUsedOptions) {
 			if (run.plugin === plugin && run.name === skill) matched.push([]);
 			return matched;
 		}, []);
-		return grade(`Skill ${label}`, boundsOf(times), runs);
+		return grade(`Skill \`${label}\``, boundsOf(times), runs);
 	};
 }
 
@@ -109,7 +109,7 @@ export function toolUsed({ tool, input, times }: ToolUsedOptions) {
 			}, []),
 		);
 
-		return grade(tool, boundsOf(times), candidates);
+		return grade(`\`${tool}\``, boundsOf(times), candidates);
 	};
 }
 

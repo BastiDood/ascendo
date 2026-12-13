@@ -66,6 +66,8 @@ describe(staleText, () => {
 			},
 		);
 
-		expect(text).toBe('3 of 5 baseline runs are stale (sessions of claude 0, 1, now 2).');
+		expect(text).toBe(
+			'3 of 5 baseline runs are stale (sessions of `claude` `0`, `1`, now `2`).',
+		);
 	});
 });

@@ -119,8 +119,9 @@ export function staleText(
 		const others = versions[part];
 		if (others.length > 0) {
 			const { harness } = settings[part];
+			const versions = others.map(version => `\`${version}\``).join(', ');
 			parts.push(
-				`${partLabel(part)} of ${harness} ${others.join(', ')}, now ${current[part]}`,
+				`${partLabel(part)} of \`${harness}\` ${versions}, now \`${current[part]}\``,
 			);
 		}
 	}
