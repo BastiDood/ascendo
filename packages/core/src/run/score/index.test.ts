@@ -42,6 +42,13 @@ describe('run scoring', () => {
 });
 
 describe('pass rates', () => {
+	test('uses the exact observed pass rate for both measures at k = 1', () => {
+		expect.assertions(1);
+
+		const { passAtK, passHatK } = summarize([1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+		expect([passAtK[0], passHatK[0]]).toStrictEqual([5 / 16, 5 / 16]);
+	});
+
 	test('summarizes the scores of all runs of a case with pass@k and pass^k for each k', () => {
 		expect.assertions(4);
 

@@ -1,3 +1,4 @@
+import hypergeometric from '@stdlib/stats-base-dists-hypergeometric-pmf';
 import { fsum, mean, min } from 'd3-array';
 import type { Writable } from 'type-fest';
 
@@ -283,18 +284,20 @@ export function summarize(scores: readonly number[]) {
 	const { length: passes } = scores.filter(score => score >= THRESHOLD);
 	const total = fsum(scores);
 
-	const summary: Writable<Summary> = {
-		runs,
-		passes,
-		total,
-		passAtK: Array.from({ length: runs }, (_, index) =>
-			passAtK({ runs, passes, k: index + 1 }),
-		),
-		passHatK: Array.from({ length: runs }, (_, index) =>
-			passHatK({ runs, passes, k: index + 1 }),
-		),
-	};
-	if (runs > 0) summary.mean = total / runs;
+	const passAtK: number[] = [];
+	const passHatK: number[] = [];
+	const summary: Writable<Summary> = { runs, passes, total, passAtK, passHatK };
+	if (runs === 0) return summary;
+
+	summary.mean = total / runs;
+	const rate = passes / runs;
+	passAtK.push(rate);
+	passHatK.push(rate);
+	// Draw k Runs without replacement. At least one passes unless all k fail.
+	for (let k = 2; k <= runs; ++k) {
+		passAtK.push(1 - hypergeometric(k, runs, runs - passes, k));
+		passHatK.push(hypergeometric(k, runs, passes, k));
+	}
 	return summary;
 }
 
@@ -372,43 +375,18 @@ export function summarizeSuite(conditions: readonly SuiteCondition[]) {
 	const suite: Writable<SuiteSummary> = {
 		cases: cases.length,
 		excluded,
-		passAtK: ratesUpTo(cases, depth, passAtK),
-		passHatK: ratesUpTo(cases, depth, passHatK),
+		passAtK: ratesUpTo(cases, depth, 'passAtK'),
+		passHatK: ratesUpTo(cases, depth, 'passHatK'),
 	};
 	const average = mean(means);
 	if (typeof average !== 'undefined') suite.mean = average;
 	return suite;
 }
 
-/** The mean rate over the cases for each k up to `depth`, the fewest runs of any case, so that `cases` is never empty. */
-function ratesUpTo(cases: readonly Summary[], depth: number, rate: typeof passAtK) {
+/** Average the Case rates already computed up to the shortest completed series. */
+function ratesUpTo(cases: readonly Summary[], depth: number, key: 'passAtK' | 'passHatK') {
 	return Array.from(
 		{ length: depth },
-		(_, index) =>
-			fsum(cases, ({ runs, passes }) => rate({ runs, passes, k: index + 1 })) / cases.length,
+		(_, index) => fsum(cases, entry => entry[key][index]) / cases.length,
 	);
-}
-
-/** The unbiased estimator of Chen et al. (2021). It is computed as a product so that no binomial coefficient overflows. */
-function passAtK({ runs, passes, k }: PassSample) {
-	if (runs - passes < k) return 1;
-
-	let fail = 1;
-	for (let i = runs - passes + 1; i <= runs; ++i) fail *= 1 - k / i;
-	return 1 - fail;
-}
-
-/** C(passes, k) / C(runs, k). It is computed as a product so that no binomial coefficient overflows. */
-function passHatK({ runs, passes, k }: PassSample) {
-	if (passes < k) return 0;
-
-	let pass = 1;
-	for (let i = 0; i < k; ++i) pass *= (passes - i) / (runs - i);
-	return pass;
-}
-
-interface PassSample {
-	readonly runs: number;
-	readonly passes: number;
-	readonly k: number;
 }

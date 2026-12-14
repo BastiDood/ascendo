@@ -41,6 +41,7 @@
 		"@1gr14/flat": "^0.1.4",
 		"@1gr14/route0": "^0.4.1",
 		"@standard-schema/spec": "catalog:",
+		"@stdlib/stats-base-dists-hypergeometric-pmf": "^0.3.1",
 		"@stdlib/stats-base-dists-t-quantile": "^0.2.3",
 		"d3-array": "catalog:",
 		"graceful-fs": "^4.2.12",
