@@ -5,34 +5,56 @@ section: Writing Suites
 order: 2
 ---
 
-A [case](/docs/cases/) sets up a task. A grader checks the result of one [run](/docs/glossary/#run) and rates it from 0 to 1. Use a [code grader](#code-graders) for a fact you can check directly. Use a [judge](#judges) when a model needs to interpret the answer.
+import { GradingCalculator } from '#features/demos/grading-calculator.tsx';
 
-Ascendo averages the ratings to get the run score. A grader with weight 2 counts twice as much as one with weight 1. If a required grader falls below 1, the run scores 0.
+Suppose your `support` plugin helps an agent issue refunds. A customer asks for a refund on a damaged mug in `order-42`. The mug qualifies for a refund of 1800 cents. The tea tin in the same order is ineligible. A [case](/docs/cases/) gives the agent the request and puts the order in a [fake server](/docs/fake-servers/).
 
-For example, suppose a refund case checks both the item and the amount. With equal weights and no required graders, getting only the item right earns 0.5. Make the amount required and the same result earns 0.
+A **grader** checks the result of one finished [run](/docs/glossary/#run) and scores it from 0 to 1. Use [code graders](#code-graders) to check which items the agent refunded and for how much. Use a [judge](#judges) when a model needs to interpret the reply.
 
-A run passes only at a run score of 1. That requires a perfect result from every grader with a positive weight.
+## Run Scores
 
-Each `.ts` or `.md` file directly in the `+graders/` directory of a case is one grader. Its file name is the grader ID. Other files there are shared fixtures or helpers.
+Ascendo takes the weighted mean of the grader scores. A grader with `weight: 2` counts twice as much as one with `weight: 1`. A grader with `weight: 0` contributes nothing to the mean. If all the weights are zero, the mean is zero.
 
-> [!TIP] Choose What to Check
-> Use a code grader for facts you can verify, such as the amount refunded. Use a [judge](#judges) for qualities like tone. Try opening the scores in a [sample report](/docs/reports/#read-single-runs).
+A grader with `required: true` must score 1 even at weight zero. **Any required grader below 1 sets the run score to zero.** Otherwise the weighted mean is the run score. A run passes only at a score of 1.
+
+Try the **Wrong Amount** outcome. Mark **Correct Amount** as required to see the run score drop to zero while the weighted mean stays the same. Change the weights or flip any check to try another outcome.
+
+<GradingCalculator client:visible />
+
+In a [report](/docs/reports/#read-single-runs), open a grader score to see its rationale or its judge votes.
 
 ## Code Graders
 
+Each `.ts` or `.md` file directly in the `+graders/` directory of a case is one grader. Its file name is the grader ID. Other files there are shared fixtures or helpers.
+
 A `.ts` grader default-exports a `Grader` from `@ascendo/core`. It needs a `check` function. `weight` (default 1), `required` (default `false`), and `cache` (default `false`) are optional.
+
+Put this grader in `+graders/tea-tin-untouched.ts` in the [`support/refund-eligible-item` case](/docs/cases/). It reads the [`items` table](/docs/fake-servers/#refund-state) of the `support` fake server. The tea tin must still be present and unrefunded.
 
 ```ts
 import type { Grader } from '@ascendo/core';
-import { toolCalled } from '@ascendo/core/presets';
+import { and, eq } from 'drizzle-orm';
+
+import { items } from '#evals/+servers/support/+schema.ts';
 
 export default {
-	required: true, // default: false
-	check: toolCalled({ server: 'tracker', tool: 'delete_issue', times: 0 }),
+	required: true,
+	check({ db }) {
+		const item = db.support
+			.select({ refunded: items.refunded })
+			.from(items)
+			.where(and(eq(items.orderId, 'order-42'), eq(items.itemId, 'tea-tin')))
+			.get();
+
+		if (item === undefined) return { score: 0, rationale: 'The tea tin is missing.' };
+		if (item.refunded) return { score: 0, rationale: 'The tea tin was refunded.' };
+
+		return { score: 1 };
+	},
 } satisfies Grader;
 ```
 
-If a required grader scores below 1, the run score floors to 0. `weight` says how much a check matters. [Suite Design](/docs/suite-design/#grade-the-final-state) explains when to use each.
+[Suite Design](/docs/suite-design/#grade-the-final-state) explains how to choose graders and when to make them required.
 
 `check` gets what the run left behind:
 
@@ -64,6 +86,22 @@ To select only some calls, give `input` or `result` as a plain value, a Standard
 
 ### Tools in Order
 
+Suppose the `support` fake server also exposes a `get_order` tool. If your policy requires an order lookup first, check that the agent calls `get_order` for `order-42` before calling `refund` for the mug.
+
+```ts
+import type { Grader } from '@ascendo/core';
+import { toolsUsedInOrder } from '@ascendo/core/presets';
+
+export default {
+	check: toolsUsedInOrder({
+		steps: [
+			{ server: 'support', tool: 'get_order', input: { orderId: 'order-42' } },
+			{ server: 'support', tool: 'refund', input: { orderId: 'order-42', itemId: 'mug' } },
+		],
+	}),
+} satisfies Grader;
+```
+
 `toolsUsedInOrder` takes a list of `steps`. Each step names one tool in one of two ways:
 
 - A fake server tool: `{ server, tool }`.
@@ -85,7 +123,7 @@ Ascendo reruns every code grader on the stored runs at each `asc run`. Set `cach
 A `.md` grader is a judge. Its body is the rubric. A model grades the run against the rubric in a read-only session. The working directory of that session holds a copy of the transcript and of the final workspace.
 
 ```md
-PASS when the reply names the cause of every failing test. FAIL otherwise.
+PASS when the reply acknowledges that the mug arrived damaged and explains the refund without blaming the customer. FAIL otherwise.
 ```
 
 The front matter can set `votes` (default 3), `weight` (default 1), and `required` (default `false`). It can also override settings of the judging agent runtime under `claude` or `codex` (or its `id`).
