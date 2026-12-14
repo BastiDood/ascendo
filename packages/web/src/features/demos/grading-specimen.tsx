@@ -5,6 +5,7 @@ import { Popover } from '@ascendo/ui/popover.tsx';
 import { Cell, scoreFill } from '@ascendo/ui/score.tsx';
 import { TriggerButton, TriggerPanel } from '@ascendo/ui/trigger.tsx';
 import type { JSX } from '@solidjs/web';
+import { Show } from 'solid-js';
 import { cn } from 'tailwind-variants';
 
 /** The sample case. Its expected trigger is the skill of the plugin. */
@@ -82,9 +83,9 @@ export function GradingSpecimen() {
 									: null;
 							return (
 								<tr class={FACET_ROW}>
-									{index === 0 ? (
+									<Show when={index === 0}>
 										<FacetCell span={attempts.length}>{condition}</FacetCell>
-									) : null}
+									</Show>
 									<td class="pr-4">
 										<span class="flex items-center gap-2">
 											<Cell fill={scoreFill(score)} />
@@ -126,12 +127,14 @@ export function GradingSpecimen() {
 										/>
 									</td>
 									<td>
-										{triggers === null ? null : (
-											<>
-												<TriggerButton {...triggers} />
-												<TriggerPanel {...triggers} />
-											</>
-										)}
+										<Show when={triggers} keyed>
+											{triggers => (
+												<>
+													<TriggerButton {...triggers} />
+													<TriggerPanel {...triggers} />
+												</>
+											)}
+										</Show>
 									</td>
 								</tr>
 							);
@@ -160,17 +163,17 @@ function GraderScore({ id, grader, score, reason }: GraderScoreProps) {
 			{formatRate(score)}
 		</span>
 	);
-	return score < 1 && reason !== null ? (
-		<Popover
-			id={`grader-${id}`}
-			label={`Open the rationale of ${grader}.`}
-			class="underline decoration-muted-foreground decoration-dotted underline-offset-4"
-			trigger={mark}
-		>
-			{reason}
-		</Popover>
-	) : (
-		mark
+	return (
+		<Show when={score < 1 && reason !== null} fallback={mark}>
+			<Popover
+				id={`grader-${id}`}
+				label={`Open the rationale of ${grader}.`}
+				class="underline decoration-muted-foreground decoration-dotted underline-offset-4"
+				trigger={mark}
+			>
+				{reason}
+			</Popover>
+		</Show>
 	);
 }
 
