@@ -15,5 +15,5 @@ The package ships its sources and no compiled script. Each consumer compiles the
 
 - Every subpath carries the `solid` condition. Solid's Vite plugin recognizes a Solid library by that condition. It then compiles the library with the settings of the app instead of pre-bundling it.
 - The `default` condition names the same sources. A consumer without Vite compiles them itself. The HTML reporter does so with its load hook and its browser build.
-- The published package adds a `types` condition that names emitted declarations. A consumer thus type-checks against the declarations and never against the sources under its own settings. In the workspace, each consumer reaches the sources through a TypeScript project reference.
+- The published package adds a `types` condition that names emitted declarations. A consumer thus type-checks against the declarations and never against the sources under its own settings. In the workspace, the exports have no `types` condition. Each consumer there type-checks the sources under its own settings.
 - Solid and Tailwind are peers. The consumer and the package thus share one runtime and one stylesheet.

@@ -43,7 +43,6 @@
 	},
 	"dependencies": {
 		"@ascendo/format": "workspace:^",
-		"@types/d3-scale": "^4.0.9",
 		"d3-scale": "^4.0.3",
 		"tailwind-variants": "catalog:",
 		"type-fest": "catalog:"
@@ -56,6 +55,7 @@
 	"devDependencies": {
 		"@bastidood/tsconfig": "catalog:",
 		"@solidjs/web": "2.0.5",
+		"@types/d3-scale": "^4.0.9",
 		"solid-js": "2.0.5",
 		"tailwindcss": "^4.3.5",
 		"typescript": "catalog:"
