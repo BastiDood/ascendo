@@ -2,6 +2,7 @@
 
 Ascendo stores every Run. A later `asc run` reuses the stored Runs of a Case as long as none of their dependencies has changed. For each Case and side, the report says whether Ascendo reused the stored Runs or ran them again. For a rerun, it also says why.
 
+- A changed handler or private dependency appears as `+servers/<server>/<tool>/+handler.ts`. Check both Conditions. If any Attempt used the handler, the entire Generation is invalid.
 - A rerun lists the changed Excerpts as `<plugin>:<path>`. It marks the body of a `SKILL.md`, a slash command, or a subagent file with ` (body)`. `<plugin>:*` means the Case had a Pessimized Run for that plugin. Any edit to it reruns the Case.
 - A Pessimized Run lists the plugin under `pessimized`. Its `cause` shows the tool call or line of output that hid what the Run read. `Skill(ascendo-reuse-friendly-plugin-layouts)` shows how to avoid it.
 - A Pessimized Run with the reason `file` named a plugin file that is not Markdown, such as a script or a data file. Remove it in one of two ways. Declare what the script reads in `dangerouslyDeclaredReads` of `+config.ts`. Or change the skill so that the agent names no such file. A tool call that names a declared script and an undeclared file together still counts as `file`.

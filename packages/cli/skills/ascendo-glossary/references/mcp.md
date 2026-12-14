@@ -58,7 +58,11 @@ export default tool.handler(({ input, structured }) => {
    - Never read or write mutable globals in the handler or its imports. Keep module initialization free of side effects. Concurrent Sessions share modules. A Recording restores the database but cannot restore a global variable.
    - Use `call.attempt` for the call number. Store any other counters in `db`. Do not depend on the system clock or random values.
    - Ascendo assumes this contract holds. Violations have undefined behavior and can cause a Run to fail or reuse stale results.
-6. **Keep private helpers and fixtures in the Tool directory.** Never import another Tool's private files. Put code shared within a Fake Server in `+servers/<server>/_shared/`. Use `evals/_shared/` for code shared across servers. Use static imports so discovery can follow them. A change to any file in a Fake Server or any project file it imports during discovery invalidates both Conditions of each Case or Turn that uses that server. For external files read only at call time, run `asc run full --refresh all` after an edit.
+6. **Keep private helpers and fixtures in the Tool directory.** Never import another Tool's private files. Put code shared within a Fake Server in `+servers/<server>/_shared/`. Use `evals/_shared/` for code shared across servers. Use static imports so discovery can follow them.
+   - Editing `+handler.ts` or a private dependency invalidates the entire Generation of each Condition that ran that handler. An injected fault or rejected input skips the handler. A Tool error returned by the handler still counts.
+   - A change to the Tool catalog, a manifest, the database schema, or a Resource affects both Conditions of every Case or Turn that receives the Fake Server. This includes their transitive imports. A file in either `_shared/` directory that only handlers import counts for each of those handlers.
+   - A Turn checks the handlers used in its Recording. A Case that continues it starts from the selected Recording. A Pin compares the full Fake Server.
+   - For dependencies first loaded at call time or read without an import, run `asc run full --refresh all` after an edit.
 
 ## Resources
 
