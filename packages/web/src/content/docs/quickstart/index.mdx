@@ -7,6 +7,7 @@ order: 2
 
 import FileTree from '#features/file-tree/file-tree.astro';
 import Entry from '#features/file-tree/entry.astro';
+import OptionalBadge from '#features/docs/optional-badge.astro';
 
 import RuntimeExample from './runtime-example.astro';
 
@@ -25,13 +26,12 @@ Choose the [agent runtime](/docs/glossary/#agent-runtime) that will try the task
 
 The CLI runs your suite. `@ascendo/core` supplies its types. Install one adapter per runtime. This example also includes two optional packages:
 
-- `@ascendo/state-drizzle` stores the state of fake MCP servers in SQLite.
-- `@ascendo/reporter-html` adds a browsable report with charts.
+- `@ascendo/state-drizzle` <OptionalBadge />\
+  Stores the state of fake MCP servers in SQLite.
+- `@ascendo/reporter-html` <OptionalBadge />\
+  Adds a browsable report with charts.
 
-<details id="agent-skills" class="rounded-lg border px-4">
-<summary class="cursor-pointer py-3 font-medium text-info">Install Agent Skills <span class="badge tone-neutral ml-1 align-middle">Optional</span></summary>
-
-> [!TIP] Agent Skills
+> [!TIP] Agent Skills <OptionalBadge />
 > Ascendo bundles Agent Skills that teach your agent to write cases, design a suite, read reports, and fix failed commands. `pnpm add` installs them together with `@ascendo/cli`. Approve them when `pnpm` asks. Other package managers do not install the skills yet. You can also install them as a plugin from the [GitHub repository](https://github.com/BastiDood/ascendo):
 >
 > ```sh
@@ -43,8 +43,6 @@ The CLI runs your suite. `@ascendo/core` supplies its types. Install one adapter
 > codex plugin marketplace add BastiDood/ascendo
 > codex plugin add ascendo@ascendo
 > ```
-
-</details>
 
 ## Configure the Project
 
@@ -124,7 +122,7 @@ The suite now looks like this:
 			</Entry>
 		</Entry>
 	</Entry>
-	<Entry name=".ascignore" note="Optional. The files to keep out of your plugins." />
+	<Entry name=".ascignore" optional note="The files to keep out of your plugins." />
 	<Entry name="package.json" />
 	<Entry name="tsconfig.json" />
 </FileTree>

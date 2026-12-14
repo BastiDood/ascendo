@@ -1,6 +1,8 @@
 ---
 import { cn } from 'tailwind-variants';
 
+import OptionalBadge from '#features/docs/optional-badge.astro';
+
 import { iconOf } from './icon-of.ts';
 
 interface Props {
@@ -10,9 +12,11 @@ interface Props {
 	href?: string;
 	/** What the entry holds. */
 	note?: string;
+	/** Whether a suite may leave the entry out. */
+	optional?: boolean;
 }
 
-const { name, href, note } = Astro.props;
+const { name, href, note, optional = false } = Astro.props;
 const open = Astro.slots.has('default');
 const label = cn('font-mono', { 'text-muted-foreground italic': name.startsWith('<') });
 ---
@@ -30,6 +34,7 @@ const label = cn('font-mono', { 'text-muted-foreground italic': name.startsWith(
 				{name}
 			</a>
 		)}
+		{optional ? <OptionalBadge /> : null}
 		{typeof note === 'undefined' ? null : (
 			<span class="basis-full pl-6 text-muted-foreground">{note}</span>
 		)}
