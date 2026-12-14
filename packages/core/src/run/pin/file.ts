@@ -83,6 +83,26 @@ export const PIN_VERSION = 2;
 /** The completed runs of one condition of one case and the sum of their scores. */
 export const PinTally = z.strictObject({ runs: z.number(), total: z.number() });
 
+const TriggerCounts = z
+	.array(
+		z.strictObject({
+			plugin: z.string(),
+			kind: z.enum(['skill', 'agent']),
+			name: z.string(),
+			fired: z.int().nonnegative(),
+			firedMean: z.number().exactOptional(),
+			skippedMean: z.number().exactOptional(),
+		}),
+	)
+	.readonly();
+
+/** A Pin can compare mean scores even when it lacks the counts behind the diagnostics. */
+export const PluginDetails = z.strictObject({
+	passes: z.int().nonnegative(),
+	finished: z.int().nonnegative(),
+	triggers: z.strictObject({ expected: TriggerCounts, unexpected: TriggerCounts }),
+});
+
 /** The deliberate reference that each later invocation compares its plugin condition with and `full` also its baseline condition. */
 export const Pin = PinInputs.omit({ definitions: true, observed: true }).extend({
 	version: z.literal(PIN_VERSION, {
@@ -99,7 +119,7 @@ export const Pin = PinInputs.omit({ definitions: true, observed: true }).extend(
 			id: z.string(),
 			definition: z.string(),
 			baseline: PinTally,
-			plugin: PinTally,
+			plugin: PinTally.extend({ details: PluginDetails.exactOptional() }),
 			observed: CaseObservations,
 		}),
 	),

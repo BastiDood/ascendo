@@ -3,6 +3,7 @@ import type { JsonValue } from 'type-fest';
 import { compareCodeUnits } from '#order.ts';
 import { CONDITIONS, type Condition } from '#run/condition.ts';
 import { digestValue } from '#run/digest/index.ts';
+import type { PlannedTurn } from '#run/plan/index.ts';
 import type { Role } from '#run/role.ts';
 import {
 	judgeRoles,
@@ -26,6 +27,7 @@ export interface PinCase {
 
 /** A case of a pinned report with what its runs observed. */
 export interface SourceCase extends PinCase {
+	readonly plugin: Pin['cases'][number]['plugin'];
 	readonly observed: CaseObservations;
 }
 
@@ -72,6 +74,8 @@ export interface PinComparison {
 	readonly changes: readonly PinChange[];
 	/** The cases that the pin does not hold or whose definition changed, which no verdict counts. */
 	readonly changed: readonly string[];
+	/** Pinned Plugin Runs of matching Cases only. */
+	readonly cases: Readonly<Record<string, Pin['cases'][number]['plugin']>>;
 	/** The baseline condition against the pinned baseline condition: what changed without the plugin. */
 	readonly baseline: readonly RoleVerdict[];
 	/** The plugin condition against the pinned plugin condition, which decides the exit code. */
@@ -134,7 +138,12 @@ export function pinOf({
 }
 
 /** Only a case whose definition matches the pin measures the same thing as its pinned runs. */
-export function comparePin(pin: Pin, inputs: PinInputs, cases: readonly PinCase[]) {
+export function comparePin(
+	pin: Pin,
+	inputs: PinInputs,
+	cases: readonly PinCase[],
+	roots?: ReadonlyMap<string, PlannedTurn>,
+) {
 	const matched = matchedOf(pin.cases, cases);
 	const counted = new Set(matched.map(({ entry: { id } }) => id));
 
@@ -142,26 +151,13 @@ export function comparePin(pin: Pin, inputs: PinInputs, cases: readonly PinCase[
 		report: pin.report,
 		startedAt: pin.startedAt,
 		changes: changesOf(pin, inputs),
+		cases: Object.fromEntries(matched.map(({ reference }) => [reference.id, reference.plugin])),
 		changed: cases.reduce<string[]>((ids, { id }) => {
 			if (!counted.has(id)) ids.push(id);
 			return ids;
 		}, []),
-		baseline: judgeAgainstPin(
-			matched.map(({ entry, reference }) => ({
-				id: entry.id,
-				role: entry.role,
-				subject: entry.baseline,
-				reference: reference.baseline,
-			})),
-		),
-		plugin: judgeAgainstPin(
-			matched.map(({ entry, reference }) => ({
-				id: entry.id,
-				role: entry.role,
-				subject: entry.plugin,
-				reference: reference.plugin,
-			})),
-		),
+		baseline: judgeAgainstPin(matched, 'baseline', roots),
+		plugin: judgeAgainstPin(matched, 'plugin', roots),
 	} satisfies PinComparison;
 }
 
@@ -220,6 +216,19 @@ function changesOf(
 	return changes;
 }
 
-function judgeAgainstPin(cases: readonly JudgedCase[]) {
-	return judgeRoles(cases, () => NON_REGRESSION);
+function judgeAgainstPin(
+	matched: readonly MatchedCase<PinCase>[],
+	condition: Condition,
+	roots: ReadonlyMap<string, PlannedTurn> | undefined,
+) {
+	const cases = matched.map(
+		({ entry, reference }) =>
+			({
+				id: entry.id,
+				role: entry.role,
+				subject: entry[condition],
+				reference: reference[condition],
+			}) satisfies JudgedCase,
+	);
+	return judgeRoles(cases, () => NON_REGRESSION, roots);
 }

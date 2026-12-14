@@ -28,6 +28,7 @@ import {
 	type PinInputs,
 	type PlannedInputs,
 } from './pin/index.ts';
+import type { PlannedTurn } from './plan/index.ts';
 import type { Role } from './role.ts';
 import {
 	compareCases,
@@ -232,6 +233,10 @@ export interface Report {
 	readonly pin?: PinComparison;
 }
 
+interface ReportCaseInput extends CaseInput {
+	readonly continues?: PlannedTurn;
+}
+
 export interface ReportInput {
 	readonly id: string;
 	readonly suite: string;
@@ -240,7 +245,7 @@ export interface ReportInput {
 	readonly mode: Mode;
 	readonly settings: Settings;
 	readonly versions: HarnessVersions;
-	readonly cases: readonly CaseInput[];
+	readonly cases: readonly ReportCaseInput[];
 	readonly runs: readonly RunRecord[];
 	/** The generation of each chain that the invocation looked up. */
 	readonly generations: Iterable<ChainGeneration>;
@@ -283,6 +288,7 @@ export function buildReport({
 
 	const finished = sorted.filter(run => run.status !== 'interrupted');
 	const compared = compareCases(summarizeCases(cases, finished), finished);
+	const roots = recordingRoots(cases);
 	const inputs = {
 		...shared,
 		versions: versionsOf(finished),
@@ -313,15 +319,28 @@ export function buildReport({
 				reference: baseline.summary,
 			})),
 			hypothesisOf,
+			roots,
 		).map(verdict => withWaves(verdict, waves)),
 		sizing: { firstWave: FIRST_WAVE, maxRuns, target: TARGET },
 		inputs,
 	};
 	if (typeof stopped !== 'undefined') report.stopped = stopped;
 	if (typeof pinned !== 'undefined') {
-		report.pin = comparePin(pinned, inputs, casesOf(compared, inputs.definitions));
+		report.pin = comparePin(pinned, inputs, casesOf(compared, inputs.definitions), roots);
 	}
 	return report;
+}
+
+/** Discovery links each Turn once. Even different branches resume the same first Recording per Condition. */
+export function recordingRoots(cases: Iterable<Pick<ReportCaseInput, 'id' | 'continues'>>) {
+	const roots = new Map<string, PlannedTurn>();
+	for (const { id, continues } of cases) {
+		if (typeof continues === 'undefined') continue;
+		let root = continues;
+		while (typeof root.parent !== 'undefined') root = root.parent;
+		roots.set(id, root);
+	}
+	return roots;
 }
 
 /** The harness versions behind the completed runs of each condition, which a pin holds. */

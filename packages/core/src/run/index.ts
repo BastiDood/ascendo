@@ -520,6 +520,7 @@ export {
 } from './report.ts';
 export type { Cause, Disclosure, Pessimization, PessimizationReason } from './observe/index.ts';
 export type { ChosenGeneration, Reuse } from './generation.ts';
+export { passDrops, pluginReadings, type PluginReading, type PassDrop } from './diagnostics.ts';
 export type {
 	CaseSummary,
 	ConditionSummary,

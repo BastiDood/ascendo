@@ -1,5 +1,7 @@
 import { fsum } from 'd3-array';
+import type { Writable } from 'type-fest';
 
+import type { PlannedTurn } from '#run/plan/index.ts';
 import { ROLES, type Role } from '#run/role.ts';
 
 import {
@@ -29,6 +31,8 @@ export interface RoleVerdict extends Hypothesis {
 	readonly role: Role;
 	/** The cases with a completed run on both sides, which the verdict counts. */
 	readonly cases: number;
+	/** Counted Cases that continue a Turn and their distinct first Recordings per Condition. */
+	readonly recordings?: { readonly cases: number; readonly roots: number };
 	/** The cases of the role without a completed run on both sides. */
 	readonly excluded: readonly string[];
 	/** The mean score of the subject over the counted cases; absent without one. */
@@ -59,11 +63,12 @@ export interface JudgedCase {
 export function judgeRoles(
 	cases: readonly JudgedCase[],
 	hypothesisFor: (role: Role) => Hypothesis,
+	roots?: ReadonlyMap<string, PlannedTurn>,
 ) {
 	return ROLES.reduce<RoleVerdict[]>((verdicts, role) => {
 		const members = cases.filter(({ role: caseRole }) => caseRole === role);
 		if (members.length > 0) {
-			const { verdict } = judgeRole(role, hypothesisFor(role), members);
+			const { verdict } = judgeRole(role, hypothesisFor(role), members, roots);
 			verdicts.push(verdict);
 		}
 		return verdicts;
@@ -75,6 +80,7 @@ export function judgeRole(
 	role: Role,
 	hypothesis: Hypothesis,
 	members: readonly JudgedCase[],
+	roots?: ReadonlyMap<string, PlannedTurn>,
 ) {
 	const counted: JudgedCase[] = [];
 	const excluded: string[] = [];
@@ -103,7 +109,7 @@ export function judgeRole(
 		lower: Math.max(-1, union.lower),
 		upper: Math.min(1, union.upper),
 	} satisfies Interval;
-	const verdict: RoleVerdict = {
+	const verdict: Writable<RoleVerdict> = {
 		role,
 		...hypothesis,
 		cases: counted.length,
@@ -115,6 +121,17 @@ export function judgeRole(
 		verdict: verdictOf(hypothesis, interval),
 		detectable: detectable(union, estimate),
 	};
+	if (typeof roots !== 'undefined' && roots.size > 0) {
+		const first = new Set<PlannedTurn>();
+		let cases = 0;
+		for (const { id } of counted) {
+			const root = roots.get(id);
+			if (typeof root === 'undefined') continue;
+			first.add(root);
+			++cases;
+		}
+		if (cases > 0) verdict.recordings = { cases, roots: first.size };
+	}
 	return { verdict, counted, evidence };
 }
 

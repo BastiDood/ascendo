@@ -13,7 +13,7 @@ import { VERDICTS } from '#run/score/index.ts';
 import { REPORT_VERSION } from '#run/version.ts';
 
 import type { PinSource, SourceCase } from './compare.ts';
-import { PinInputs, PinTally } from './file.ts';
+import { PinInputs, PinTally, PluginDetails } from './file.ts';
 
 /** How many complete `full` reports a rejection lists to pick from. */
 const RECENT = 5;
@@ -44,7 +44,14 @@ const FullSource = z
 				id: z.string(),
 				role: z.enum(ROLES),
 				baseline: ReportCondition,
-				plugin: ReportCondition,
+				plugin: z.object({
+					summary: z.object({
+						...PinTally.shape,
+						passes: PluginDetails.shape.passes,
+						finished: PluginDetails.shape.finished,
+					}),
+				}),
+				triggers: PluginDetails.shape.triggers,
 			}),
 		),
 		verdicts: z.array(z.object({ role: z.enum(ROLES), verdict: z.enum(VERDICTS) })),
@@ -54,7 +61,7 @@ const FullSource = z
 			inputs: { definitions, observed },
 		} = report;
 		const sourced: SourceCase[] = [];
-		for (const { id, role, baseline, plugin } of cases) {
+		for (const { id, role, baseline, plugin, triggers } of cases) {
 			const definition = definitions[id];
 			const observations = observed[id];
 			if (typeof definition === 'undefined' || typeof observations === 'undefined') {
@@ -65,12 +72,13 @@ const FullSource = z
 				});
 				return z.NEVER;
 			}
+			const { runs, total, passes, finished } = plugin.summary;
 			sourced.push({
 				id,
 				role,
 				definition: definition.digest,
 				baseline: baseline.summary,
-				plugin: plugin.summary,
+				plugin: { runs, total, details: { passes, finished, triggers } },
 				observed: observations,
 			});
 		}

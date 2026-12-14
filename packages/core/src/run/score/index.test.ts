@@ -134,6 +134,18 @@ describe(compareRoles, () => {
 });
 
 describe(summarizeCases, () => {
+	test('repeating an expected Trigger preserves each firing without a false MISSED flag', () => {
+		expect.assertions(2);
+		const skill = { plugin: 'p', kind: 'skill', name: 'review' } as const;
+		const [entry] = summarizeCases(
+			[{ id: 'a', role: 'target', triggers: [skill, skill] }],
+			[{ ...run('a', 'plugin', 0.75), triggers: [skill] }],
+		);
+		const fired = { ...skill, fired: 1, firedMean: 0.75 };
+		expect(entry?.triggers).toStrictEqual({ expected: [fired, fired], unexpected: [] });
+		expect(entry?.flags).toStrictEqual([]);
+	});
+
 	test('flags a trigger that missed a completed plugin run', () => {
 		expect.assertions(2);
 
@@ -146,7 +158,7 @@ describe(summarizeCases, () => {
 				...run('a', 'plugin', 1),
 				triggers: [{ plugin: 'p', kind: 'skill', name: 'triage' }],
 			},
-			run('a', 'plugin', 1),
+			run('a', 'plugin', 0.25),
 		] satisfies ScoredRun[];
 		const [a] = summarizeCases(
 			[
@@ -160,7 +172,14 @@ describe(summarizeCases, () => {
 		);
 
 		expect(a?.triggers.expected).toStrictEqual([
-			{ plugin: 'p', kind: 'skill', name: 'triage', fired: 2 },
+			{
+				plugin: 'p',
+				kind: 'skill',
+				name: 'triage',
+				fired: 2,
+				firedMean: 1,
+				skippedMean: 0.25,
+			},
 		]);
 		expect(a?.flags).toStrictEqual(['MISSED']);
 	});
@@ -195,7 +214,7 @@ describe(summarizeCases, () => {
 		);
 
 		expect(a?.triggers.expected).toStrictEqual([
-			{ plugin: 'p', kind: 'skill', name: 'triage', fired: 2 },
+			{ plugin: 'p', kind: 'skill', name: 'triage', fired: 2, firedMean: 1 },
 		]);
 		expect(a?.flags).toStrictEqual([]);
 	});
@@ -211,8 +230,8 @@ describe(summarizeCases, () => {
 		);
 
 		expect(a?.triggers).toStrictEqual({
-			expected: [{ ...skill, fired: 0 }],
-			unexpected: [{ ...agent, fired: 1 }],
+			expected: [{ ...skill, fired: 0, skippedMean: 1 }],
+			unexpected: [{ ...agent, fired: 1, firedMean: 1 }],
 		});
 	});
 

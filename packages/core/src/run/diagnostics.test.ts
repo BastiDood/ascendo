@@ -1,0 +1,96 @@
+import { describe, expect, test } from 'vitest';
+
+import { passDrops, pluginReadings } from './diagnostics.ts';
+import { compareCases, summarizeCases, type ScoredRun } from './score/index.ts';
+
+const skill = { plugin: 'p', kind: 'skill', name: 'triage' } as const;
+const details = { passes: 3, finished: 6, triggers: { expected: [], unexpected: [] } };
+
+describe(passDrops, () => {
+	test('puts a lost majority first even when the larger drop still has a majority', () => {
+		expect.assertions(1);
+		const cases = [summary('smaller', [1, 0], [1, 0.9]), summary('larger', [1, 1], [1, 1, 0])];
+		const pin = {
+			cases: {
+				smaller: { runs: 5, total: 4, details },
+				larger: { runs: 3, total: 3 },
+			},
+		};
+
+		expect(passDrops({ cases, pin })).toMatchObject([
+			{
+				id: 'smaller',
+				reference: 'Pin',
+				from: { passes: 3, runs: 5 },
+				to: { passes: 1, runs: 2 },
+				lostMajority: true,
+			},
+			{ id: 'larger', reference: 'Baseline', lostMajority: false },
+		]);
+	});
+
+	test('ignores missing evidence on either side and equal pass rates at different depths', () => {
+		expect.assertions(1);
+		const cases = [
+			summary('missing', [1], []),
+			summary('empty', [], [0]),
+			summary('equal', [1, 0], [1, 1, 0, 0]),
+		];
+		expect(passDrops({ cases })).toStrictEqual([]);
+	});
+});
+
+describe(pluginReadings, () => {
+	test('keeps Pin errors and unexpected firings separate from the current expectations', () => {
+		expect.assertions(1);
+		const pin = {
+			cases: {
+				a: {
+					runs: 5,
+					total: 3,
+					details: {
+						...details,
+						triggers: {
+							expected: [],
+							unexpected: [{ ...skill, fired: 3, firedMean: 1, skippedMean: 0 }],
+						},
+					},
+				},
+			},
+		};
+		expect(pluginReadings(summary('a', [], [0.5]), pin)).toMatchObject([
+			{
+				source: 'Current',
+				errors: 0,
+				runs: 1,
+				triggers: [{ fired: 0, unexpected: false, skippedMean: 0.5 }],
+			},
+			{
+				source: 'Pin',
+				errors: 1,
+				runs: 5,
+				triggers: [{ fired: 3, unexpected: true, skippedMean: 0 }],
+			},
+		]);
+	});
+});
+
+function summary(id: string, baseline: number[], plugin: number[]) {
+	const runs: ScoredRun[] = [];
+	for (const condition of ['baseline', 'plugin'] as const) {
+		for (const score of condition === 'baseline' ? baseline : plugin) {
+			runs.push({
+				case: id,
+				condition,
+				status: 'completed',
+				score,
+				graders: [],
+				triggers: [],
+			});
+		}
+	}
+	const cases = summarizeCases([{ id, role: 'target', triggers: [skill] }], runs);
+	const [entry] = compareCases(cases, runs);
+	if (typeof entry === 'undefined') throw new TypeError('Missing Case.');
+	return entry;
+}

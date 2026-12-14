@@ -1,13 +1,47 @@
 import { describe, expect, test } from 'vitest';
 
 import type { Pessimization } from './observe/index.ts';
+import type { PlannedTurn } from './plan/index.ts';
 import {
 	disclosureWarnings,
 	excerptLabel,
 	pessimizationWarnings,
+	recordingRoots,
 	turnWarningsOf,
 	type RunDisclosure,
 } from './report.ts';
+import { hypothesisOf, judgeRoles } from './score/index.ts';
+
+test('counts the first Recording once across branches of each Role', () => {
+	expect.assertions(2);
+	const root: PlannedTurn = {};
+	const roots = recordingRoots([
+		{ id: 'a', continues: root },
+		{ id: 'b', continues: { parent: { parent: root } } },
+		{ id: 'c', continues: { parent: root } },
+		{ id: 'other', continues: {} },
+		{ id: 'empty', continues: {} },
+		{ id: 'direct' },
+		{ id: 'canary', continues: root },
+	]);
+	const tally = { total: 1, runs: 1 };
+	const [targets, canaries] = judgeRoles(
+		[
+			...['a', 'b', 'c', 'other', 'direct'].map(id => ({
+				id,
+				role: 'target' as const,
+				subject: tally,
+				reference: tally,
+			})),
+			{ id: 'empty', role: 'target', subject: tally, reference: { total: 0, runs: 0 } },
+			{ id: 'canary', role: 'canary', subject: tally, reference: tally },
+		],
+		hypothesisOf,
+		roots,
+	);
+	expect(targets).toMatchObject({ cases: 5, recordings: { cases: 4, roots: 2 } });
+	expect(canaries?.recordings).toStrictEqual({ cases: 1, roots: 1 });
+});
 
 const OWN = { plugin: 'probe', reason: 'opaque' } satisfies Pessimization;
 const PARENT = {

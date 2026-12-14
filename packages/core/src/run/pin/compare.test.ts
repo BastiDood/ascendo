@@ -29,20 +29,43 @@ const TALLY = { runs: 3, total: 3 };
 const NOTHING = { baseline: {}, plugin: {} };
 
 describe(comparePin, () => {
-	test('judges only the cases whose definition matches the pin', () => {
+	test('counts only matched Recordings with completed Runs on both sides of each comparison', () => {
 		expect.assertions(2);
+		const empty = { total: 0, runs: 0 };
+		const pin = pinWith([
+			{ id: 'a', definition: 'a', plugin: empty, baseline: TALLY, observed: NOTHING },
+			{ id: 'b', definition: 'b', plugin: TALLY, baseline: TALLY, observed: NOTHING },
+			{ id: 'c', definition: 'old', plugin: TALLY, baseline: TALLY, observed: NOTHING },
+		]);
+		const { baseline, plugin } = comparePin(
+			pin,
+			INPUTS,
+			[current('a', 'a'), current('b', 'b'), current('c', 'new')],
+			new Map([
+				['a', {}],
+				['b', {}],
+				['c', {}],
+			]),
+		);
+		expect(baseline[0]?.recordings).toStrictEqual({ cases: 2, roots: 2 });
+		expect(plugin[0]?.recordings).toStrictEqual({ cases: 1, roots: 1 });
+	});
+
+	test('judges only the cases whose definition matches the pin', () => {
+		expect.assertions(3);
 
 		const pin = pinWith([
 			{ id: 'same', definition: 'a', plugin: TALLY, baseline: TALLY, observed: NOTHING },
 			{ id: 'edited', definition: 'b', plugin: TALLY, baseline: TALLY, observed: NOTHING },
 		]);
-		const { changed, plugin } = comparePin(pin, INPUTS, [
+		const { changed, plugin, cases } = comparePin(pin, INPUTS, [
 			current('same', 'a'),
 			current('edited', 'b2'),
 			current('new', 'c'),
 		]);
 
 		expect(changed).toStrictEqual(['edited', 'new']);
+		expect(cases).toStrictEqual({ same: TALLY });
 		expect(plugin.map(({ cases }) => cases)).toStrictEqual([1]);
 	});
 

@@ -141,6 +141,9 @@ export interface ConditionResult {
 
 export interface TriggerCount extends Trigger {
 	readonly fired: number;
+	/** Each mean is absent when its group of completed Plugin Runs is empty. */
+	readonly firedMean?: number;
+	readonly skippedMean?: number;
 }
 
 /** The counts of the completed runs of the plugin condition, out of `plugin.summary.runs`. */
@@ -193,7 +196,7 @@ export function summarizeCases(cases: readonly CaseInput[], runs: Iterable<Score
 	return cases.map(({ id, role, triggers }) => {
 		const pluginRuns = byCase.get(id) ?? [];
 		const plugin = summarizeRuns(pluginRuns);
-		const reading = readTriggers(pluginRuns, triggers);
+		const reading = readTriggers(pluginRuns, triggers, plugin.summary);
 		return {
 			id,
 			role,
@@ -204,37 +207,54 @@ export function summarizeCases(cases: readonly CaseInput[], runs: Iterable<Score
 	});
 }
 
-function readTriggers(runs: readonly ScoredRun[], expected: readonly Trigger[]) {
-	const counts = new Map<string, TriggerCount>();
-	for (const { status, triggers } of runs) {
+/** A completed Run lists each Trigger once. Accumulate only the scores where it fired. */
+function readTriggers(
+	runs: readonly ScoredRun[],
+	expected: readonly Trigger[],
+	{ runs: completed, total }: Summary,
+) {
+	const seen = new Map<string, { trigger: Trigger; scores: number[] }>();
+	for (const { status, triggers, score } of runs) {
 		if (!isCompleted(status)) continue;
-
-		for (const { plugin, kind, name } of triggers) {
-			const key = triggerKey({ plugin, kind, name });
-			const counted = counts.get(key);
-			const fired = typeof counted === 'undefined' ? 1 : counted.fired + 1;
-			counts.set(key, { plugin, kind, name, fired });
+		for (const trigger of triggers) {
+			seen.getOrInsertComputed(triggerKey(trigger), () => ({
+				trigger,
+				scores: [],
+			})).scores.push(score);
 		}
 	}
 
-	const listed = new Set(expected.map(trigger => triggerKey(trigger)));
+	const listed = new Set<string>();
+	const wanted = expected.map(trigger => {
+		const key = triggerKey(trigger);
+		listed.add(key);
+		const entry = seen.get(key);
+		return triggerCount(trigger, entry?.scores ?? [], completed, total);
+	});
+
 	return {
-		expected: expected.map(({ plugin, kind, name }) => {
-			const counted = counts.get(triggerKey({ plugin, kind, name }));
-			return {
-				plugin,
-				kind,
-				name,
-				fired: typeof counted === 'undefined' ? 0 : counted.fired,
-			};
-		}),
-		unexpected: counts
+		expected: wanted,
+		unexpected: seen
 			.entries()
 			.filter(([key]) => !listed.has(key))
-			.map(([, count]) => count)
+			.map(([, { trigger, scores }]) => triggerCount(trigger, scores, completed, total))
 			.toArray()
 			.sort(compareTriggers),
 	} satisfies TriggerReading;
+}
+
+function triggerCount(
+	{ plugin, kind, name }: Trigger,
+	scores: readonly number[],
+	completed: number,
+	total: number,
+) {
+	const fired = scores.length;
+	const sum = fsum(scores);
+	const result: Writable<TriggerCount> = { plugin, kind, name, fired };
+	if (fired > 0) result.firedMean = sum / fired;
+	if (fired < completed) result.skippedMean = (total - sum) / (completed - fired);
+	return result;
 }
 
 function missed(expected: TriggerReading['expected'], completed: number) {
