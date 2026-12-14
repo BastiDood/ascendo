@@ -5,9 +5,7 @@ section: Plugins
 order: 1
 ---
 
-Use these settings when you run a suite on Claude Code. Check how Claude Code loads your plugin before you write prompts, [triggers](/docs/cases/#triggers), or [tool graders](/docs/graders/#presets).
-
-`claude({ ... })` from `@ascendo/adapter-claude` runs Claude Code through the Claude Agent SDK. Its ID defaults to `claude`.
+`claude({ ... })` from `@ascendo/adapter-claude` runs your suite on Claude Code through the Claude Agent SDK. Its ID defaults to `claude`. The settings apply to every case that uses this agent runtime unless the case overrides them.
 
 ## Settings
 
@@ -27,11 +25,13 @@ Claude Code reads either `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN` from `
 
 ## Triggers
 
-A skill or command fires through a call to the `Skill` tool or a prompt that starts with `/<plugin>:<skill>`. An agent fires through a call to the `Agent` tool. `Skill` calls inside subagents count too.
+Suppose your `support` plugin has a `refund-policy` skill. To find out whether Claude Code chooses it, try a prompt like "Refund the damaged mug in order-42." Add the skill as a [trigger](/docs/cases/#triggers). Ascendo counts a call to the `Skill` tool even when a subagent makes it.
+
+A prompt that starts with `/support:refund-policy` invokes the skill directly. This tests what happens once the skill runs. The trigger fires even without a `Skill` call. The same rules apply to commands. An agent trigger fires on a call to the `Agent` tool.
 
 ## Always-Loaded Files
 
-Some files reach every run. These are always-loaded files. Each path matches in any letter case:
+An edit to a skill description can change which skill Claude Code chooses. Ascendo therefore repeats the plugin runs even for cases that never invoked that skill. The same [reuse rule](/docs/plugin-layouts/#keep-edits-local) applies to all of the following files. Paths match in any letter case.
 
 - the front matter of every skill, command, and agent
 - everything in `.claude-plugin/`, `hooks/`, `monitors/`, `bin/`, `output-styles/`, `themes/`, and `workflows/`

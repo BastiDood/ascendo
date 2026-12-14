@@ -13,7 +13,7 @@ import RuntimeExample from './runtime-example.astro';
 Start in the directory that holds your plugin or marketplace. You will build a [suite](/docs/glossary/#suite) in `evals/`, give the agent one task, and compare its answers with and without your plugin.
 
 > [!NOTE] Requirements
-> Use Node.js 26.5.0 or later in the 26.x line. Ascendo uses experimental text imports to load SQL and Markdown. It uses `Map.prototype.getOrInsertComputed` to track module dependencies. The [releases page](https://github.com/BastiDood/ascendo/releases) lists the changes of each version.
+> Use Node.js 26.5.0 or later in the 26.x line. The [releases page](https://github.com/BastiDood/ascendo/releases) lists the changes in each version.
 
 ## Install the Packages
 
@@ -80,7 +80,7 @@ Each agent runtime reads its credential from the environment that `asc` runs in:
 
 ## Keep Project Files out of the Plugins
 
-List in `.ascignore` the files to keep out of your plugins. It uses the syntax of `.gitignore`.
+Ascendo leaves the suite and `.ascendo/` out of the copy of the plugin that the agent receives. Use [`.ascignore`](/docs/configuration/#project-files) for other project files. For example, if your plugin directory also holds a `design-notes/` folder that the agent should never see in the plugin, add `design-notes/` to `.ascignore`. It uses the syntax of `.gitignore`.
 
 ## Write the First Cases
 

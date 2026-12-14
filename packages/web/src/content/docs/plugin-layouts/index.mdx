@@ -1,6 +1,6 @@
 ---
 title: Plugin Layouts
-description: How to structure a plugin so that an edit reruns few cases, and how to declare what its scripts read.
+description: How the files you edit determine which cases run again and when Ascendo can reuse earlier results.
 section: Plugins
 order: 3
 ---
@@ -8,52 +8,43 @@ order: 3
 import FileTree from '#features/file-tree/file-tree.astro';
 import Entry from '#features/file-tree/entry.astro';
 
-[Claude Code](/docs/claude-code/) and [Codex](/docs/codex/) each load your plugin in their own way. This page turns those rules into a layout that keeps reruns few and cheap.
+Suppose your support plugin handles refunds and replacements. You correct the instructions for refunding one item in a larger order. Should the agent have to repeat the replacement cases too?
 
-Ascendo tracks the pieces of a plugin that a run can read separately. Each piece is an [excerpt](/docs/glossary/#excerpt). For example, the agent can see a skill description without opening the instructions in its body.
-
-Ascendo stores every run. After an edit to your plugin, it reruns only the cases whose stored runs read a changed excerpt. The savings depend on Ascendo seeing which files a run touched. Where it cannot see that, it assumes the run loaded the whole plugin. So build the plugin from small, separate files. Avoid anything that hides what the agent opened.
-
-Each agent runtime adds its own always-loaded files and its own ways to run plugin code. The pages of [Claude Code](/docs/claude-code/#always-loaded-files) and [Codex](/docs/codex/#always-loaded-files) list them.
+That depends on **where you put the instructions**. Ascendo tracks the parts of a plugin that a run can read separately. Each part is an [excerpt](/docs/glossary/#excerpt). A skill description can influence the agent's choice on every task. A separate guide to partial refunds may reach only the runs that need it.
 
 ## An Example Layout
 
-The rules below lead to a layout like this one. It shows a Claude Code plugin with one skill.
+In this Claude Code plugin, one skill directs the agent to a separate guide for each task. The notes show which plugin runs an edit can affect when Ascendo can track every file the agent reads.
 
 <FileTree>
-	<Entry name="my-plugin/">
+	<Entry name="support/">
 		<Entry name=".claude-plugin/">
-			<Entry
-				name="plugin.json"
-				note="Always loaded. An edit reruns every case that loads the plugin."
-			/>
+			<Entry name="plugin.json" note="Every case that loads the plugin." />
 		</Entry>
 		<Entry name="skills/">
-			<Entry name="triage/">
+			<Entry name="returns/">
 				<Entry
 					name="SKILL.md"
-					note="Its front matter reaches every run. Its text names each branch by its full path."
+					note="Every case for a description edit. Cases that loaded the skill for an edit to its instructions."
 				/>
-				<Entry
-					name="flaky-tests.md"
-					note="One branch. An edit reruns only the cases whose runs read it."
-				/>
-				<Entry name="timeouts.md" note="Another branch." />
+				<Entry name="refunds.md" note="Cases where a run read the refund guide." />
+				<Entry name="replacements.md" note="Cases where a run read the replacement guide." />
 			</Entry>
 		</Entry>
 		<Entry
-			name="parse-junit.py"
-			note="A script that several skills share. Declare what it reads."
+			name="refund.py"
+			note="A shared script. Its dependencies determine what else a run might have read."
 		/>
 	</Entry>
 </FileTree>
 
 ## Keep Edits Local
 
-1. **Split the branches of a large skill into Markdown files inside its skill directory.** Ascendo tracks each file separately. When you edit one branch, only the cases whose runs read that file run again.
-2. **Keep the always-loaded files few.** Manifests, hooks, settings, and the other paths that the agent runtime reads on its own reach every run. An edit to one of them reruns every case that loads the plugin.
-3. **Expect skill front matter to be always loaded.** Every skill description reaches every run. Changing one reruns every case that loads the plugin. Batch such changes.
-4. **Give every skill a description.** Depending on the agent runtime, a skill without one either loads in full in every run or fails to load.
+If both procedures live in the body of `SKILL.md`, a run that opens the skill reads both. Moving each procedure into its own Markdown file lets Ascendo [reuse](/docs/cache-reuse/) the replacement runs after an edit to `refunds.md`. Give the agent the full path to each guide so that its tool calls identify the exact file.
+
+The front matter reaches every run that loads the plugin. Batch edits to descriptions when you can. Omitting a description can make the whole skill load on every run or prevent it from loading at all.
+
+Manifests, hooks, and settings can also reach every run. Keep these files small and check which ones [Claude Code](/docs/claude-code/#always-loaded-files) and [Codex](/docs/codex/#always-loaded-files) always load.
 
 ## Check Skill Edits Beyond the Cases You Tuned
 
@@ -63,16 +54,11 @@ If you need fresh plugin runs for selected cases that Ascendo would otherwise re
 
 ## Keep What a Run Read Visible
 
-When you edit a plugin, every case with a pessimized run for that plugin runs again.
+A run that opens `refunds.md` by its full path leaves evidence of exactly what it read. A tool call that names a directory, a glob, or a variable can hide the file name. So can changing into the plugin directory before using a relative path. Ascendo treats the run as having read the whole plugin. Any edit to that plugin repeats the case. The [report](/docs/reports/#reruns) shows the reason for each such **pessimized run** and the tool call or output that led to it.
 
-1. **Avoid hooks.** If a plugin has hooks that run code in every run, every plugin in the case becomes always loaded in full. Any edit to any of them then reruns every case that loads them.
-2. **Avoid code that runs when a skill loads.** Some agent runtimes run code embedded in a skill before the model sees the text. A run that loads such a skill counts as having read every loaded plugin.
-3. **Prefer Markdown to scripts and data files.** Ascendo treats only Markdown as plain text. If the prompt, a tool call, or a tool output names any other file of a plugin, the run counts as having read every loaded plugin. A script could have read anything.
-4. **Declare what each script reads.** [`dangerouslyDeclaredReads`](/docs/configuration/#declared-script-reads) in `+config.ts` lists the files that each script can read. A run that names a declared script then counts as having read only those files. Ascendo trusts the declaration. It marks each such run as a disclosed run. [Map What a Script Reads](#map-what-a-script-reads) shows how to find those files.
-5. **Put a script that several skills share at the plugin root.** A script inside one skill directory looks like part of that skill. At the plugin root, one `dangerouslyDeclaredReads` entry covers it for every skill.
-6. **Name files by their full path in skill text.** If a tool call reaches a plugin through its root directory, a directory, a glob, or a variable, the run counts as having read the whole plugin. The same happens after a `cd` into the plugin followed by a relative path.
+Code can hide reads across plugins. A hook that runs on every task makes every loaded plugin count as read in full. Code that runs when a skill loads has the same effect on runs that load the skill. Keep instructions in Markdown where possible. Even naming a non-Markdown file in a prompt, tool call, or tool output can make a run count as having read every loaded plugin.
 
-For each pessimized run, the report shows the reason and the cause. The cause is the tool call or the line of output to avoid. For each disclosed run, the report shows the declared scripts and the tool call or line of output that named them. [Reports](/docs/reports/#reruns) explains these fields.
+If several skills use the same script, put it at the plugin root. A single [declaration](#map-what-a-script-reads) can describe its dependencies for all of them. The report marks a run that relies on this declaration as a **disclosed run**. It shows the script and the tool call or output that named it.
 
 ## Keep the Plugin Runnable Offline
 
@@ -82,21 +68,25 @@ For each pessimized run, the report shows the reason and the cause. The cause is
 
 ## Map What a Script Reads
 
-`dangerouslyDeclaredReads` tells Ascendo which files each script of a plugin can read. Ascendo trusts it and cannot check it. A file that the declaration misses leaves cases stale after an edit to it.
+Suppose `refund.py` imports `policy.py`. The helper chooses a file in `policies/` based on the region of the order. If you trace a single refund, you might see only `policies/us.json`. A different order could take a different path. **The declaration must cover every path the script can take**, including branches your suite has never reached.
 
-> [!TIP] Declare Too Much rather than Too Little
-> An extra file only costs a rerun. A missed file leaves cases stale.
+In [`dangerouslyDeclaredReads`](/docs/configuration/#declared-script-reads), list `policy.py` under the reads of `refund.py`. Give `policy.py` its own entry for `policies/`. Ascendo follows these dependencies through imports and calls to other scripts that you declare. An extra file can cost a rerun. A missing file can leave a stale result after a policy change.
 
-1. **List the scripts.** List every file of the plugin that is not Markdown. Each one that the agent runs is a script. Each one that a script opens is data.
-2. **Map the reads of each script from its source.** Find every import, every file that it opens, every directory that it lists, and every program that it runs. Parse a Python script with the `ast` module. Query a JavaScript or TypeScript script with `ast-grep`. Search a shell script with `rg` for `source`, redirects, `cat`, and each path that it builds. A script that runs another script also reads what that one reads. Map that script too.
-3. **Resolve each path from the plugin root.** A script often builds a path from its own location, such as `__file__`, `import.meta.dirname`, or `$(dirname "$0")`. Rewrite each one relative to the plugin root. `dangerouslyDeclaredReads` patterns are relative to it.
-4. **Widen each computed path.** A path that an argument, a variable, or a loop builds can name any file of its directory. Declare the directory, such as `templates/`, or a glob, such as `data/**/*.json`.
-5. **Check the imports.** Declare each local module that a script imports in its `reads`. Give a module that reads files its own entry. Its reads then join the reads of every script that declares the module. Ascendo does not track a package in `node_modules/` or an installed Python package. After an edit there, run `asc run full --refresh all` with the globs of the affected cases.
-6. **Confirm the reads at run time.** Run each script on representative inputs under a tracer. Add an audit hook for `open` events to a Python script. Preload a module into a Node script with `node --import`. Let it log each `fs` call that reads a file or lists a directory. Compare what the script opened with the map of step 2. A run covers only the code paths that its inputs reach. It confirms the map. It never replaces it.
-7. **Declare the union.** Declare every file that any code path of the script can read. Include the files of branches that no case reaches yet. [Configuration](/docs/configuration/#declared-script-reads) shows the form of an entry and every rule of `dangerouslyDeclaredReads`.
-8. **Check the next report.** Run `asc run lite`. Each disclosed run names the declared scripts. A pessimized run with the reason `file` names a file that no entry declares. Declare that file too or remove its mention from the skill.
+<details class="rounded-lg border px-4">
+<summary class="cursor-pointer py-3 font-medium text-info">How to Check a Script's Dependencies</summary>
 
-> [!WARNING] Keep the Tracer outside the Plugin
-> A file inside the plugin is part of it.
+Start with the non-Markdown files in the plugin. Identify which ones the agent runs and which ones those programs use as data. Follow imports, file opens, directory listings, and calls to other programs through every local module.
 
-When an `asc` command fails along the way, see [Troubleshooting](/docs/troubleshooting/).
+- For Python, inspect imports and calls with the `ast` module.
+- For JavaScript or TypeScript, query the source with `ast-grep`.
+- For shell scripts, use `rg` to look for `source`, redirects, `cat`, and paths the script builds.
+
+Resolve paths based on `__file__`, `import.meta.dirname`, or `$(dirname "$0")` relative to the plugin root. For paths built from arguments, variables, or loops, use a directory or a glob such as `data/**/*.json` that covers every possible match.
+
+Check your list against representative inputs. A Python audit hook can log `open` events. For Node.js, preload a module with `node --import` to log calls to `fs` that read files or list directories. Keep the tracer outside the plugin so it does not become part of the plugin itself.
+
+Ascendo cannot track installed Python packages or packages in `node_modules/`. After changing one, use `asc run full --refresh all` with the affected case globs.
+
+</details>
+
+Run `asc run lite` and check the [report](/docs/reports/#reruns) for disclosed runs that name the script. A pessimized run with the reason `file` points to a file outside the declaration. Check whether the declaration needs another entry or the skill can avoid naming that file. If the command fails, see [Troubleshooting](/docs/troubleshooting/).

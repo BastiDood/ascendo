@@ -30,16 +30,23 @@ The agent runtime is called `harness` in `+config.ts` and in the report. If a su
 
 ## Declared Script Reads
 
-Ascendo cannot see what a script reads. A run whose tool call or output names a script of a plugin therefore counts as having read every loaded plugin. `dangerouslyDeclaredReads` tells Ascendo what each script reads instead. The run then counts as having read only the declared files.
+Suppose a `support` plugin uses `refund.py` to calculate a refund. It imports `policy.py` to look up the rules for the customer's region. That module opens a file in `policies/`. An edit to a regional policy can change the refund even though the agent only asked to run `refund.py`.
+
+Ascendo sees the script name in a tool call or its output. It cannot see the files the script opens. By default, it treats that run as having read every loaded plugin. If you know all the files the script can read, you can describe them in `+config.ts`.
 
 ```ts
 export default {
 	harness: claude({ model: 'claude-sonnet-5-5' }),
 	dangerouslyDeclaredReads: {
-		tracker: [{ files: ['scripts/*.py'], reads: ['templates/', 'data/schema.json'] }],
+		support: [
+			{ files: ['refund.py'], reads: ['policy.py'] },
+			{ files: ['policy.py'], reads: ['policies/'] },
+		],
 	},
 } satisfies Config;
 ```
+
+Ascendo follows both entries. A run that names `refund.py` now depends on both Python files and every file in `policies/`. An edit to an unrelated script no longer forces a rerun on account of that call.
 
 - Each key is a plugin name. Each entry has `files` and `reads`.
 - `files` selects scripts. `reads` names the files that running them can read. A script always counts as reading itself.

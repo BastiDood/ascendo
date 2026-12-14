@@ -5,9 +5,7 @@ section: Plugins
 order: 2
 ---
 
-Check how Codex names tools and recognizes [triggers](/docs/cases/#triggers) before you write prompts or [tool graders](/docs/graders/#presets). A suite that also runs on [Claude Code](/docs/claude-code/) may need different names for each runtime.
-
-`codex({ ... })` from `@ascendo/adapter-codex` runs Codex through the Codex SDK. Its ID defaults to `codex`.
+`codex({ ... })` from `@ascendo/adapter-codex` runs your suite on Codex through the Codex SDK. Its ID defaults to `codex`. If you also run the suite on [Claude Code](/docs/claude-code/), the same action can appear under a different tool name in each transcript. Use the names below when writing [tool graders](/docs/graders/#presets) for Codex.
 
 ## Settings
 
@@ -18,8 +16,8 @@ Check how Codex names tools and recognizes [triggers](/docs/cases/#triggers) bef
 
 A case can override either of them under `codex` in its front matter. `judge` names the agent runtime that casts the [judge](/docs/graders/#judges) votes. Without it, Codex judges its own runs with these settings.
 
-> [!NOTE] No Cost for Codex Runs
-> Codex reports no price. The report shows tokens and no cost for its runs.
+> [!NOTE] Unavailable Cost Estimates
+> Codex reports token counts without a price. A missing cost in the report does not mean the run was free.
 
 ## Credentials
 
@@ -39,9 +37,11 @@ Use these names in [`toolUsed`](/docs/graders/#presets) and under `codex` in [`t
 
 ## Triggers
 
-- A prompt that mentions `$<plugin>:<skill>` fires that skill.
-- Otherwise, a skill fires only when a successful shell command prints its `SKILL.md` with the `name: <skill>` line. A check for the file or a glob does not count.
-- A skill that only a subagent reads does not count. Neither does a skill that the model follows from its description alone.
+Suppose your `support` plugin has a `refund-policy` skill. A prompt like "Refund the damaged mug in order-42" leaves the choice of skill to Codex. If you list the skill as a [trigger](/docs/cases/#triggers), Ascendo looks for a successful shell command that prints its `SKILL.md` with the `name: refund-policy` line.
+
+A glob or a check for the file tells you only that the skill exists. Neither fires the trigger. A skill that only a subagent reads also goes uncounted. The model can even solve the task from the description alone without firing the trigger.
+
+To test the skill directly, mention `$support:refund-policy` in the prompt. A mention of the form `$<plugin>:<skill>` fires the trigger without a shell command.
 
 > [!NOTE] Skill Descriptions Differ from the Codex Default
 > By default, Codex lists each skill to the model by its name and path only. The model then picks a skill by its name. Ascendo turns this off. The model sees each `description`, as it does on Claude Code. A trigger rate on Codex can therefore differ from what a Codex user with the default settings gets.
@@ -51,7 +51,7 @@ Use these names in [`toolUsed`](/docs/graders/#presets) and under `codex` in [`t
 
 ## Always-Loaded Files
 
-Some files reach every run. These are always-loaded files:
+Changing a skill description can affect which skill Codex chooses on any task. Ascendo repeats the plugin runs for every case that loads the plugin when you edit any of these always-loaded files.
 
 - the front matter of every `SKILL.md`
 - every manifest
