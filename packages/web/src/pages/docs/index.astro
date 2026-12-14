@@ -2,6 +2,7 @@
 import CaseComparison from '#features/docs/case-comparison.astro';
 import { getSections } from '#features/docs/get-sections.ts';
 import LinkButton from '#features/link-button.astro';
+import RegistrationMarks from '#features/registration-marks.astro';
 import BaseLayout from '#layout/index.astro';
 
 const sections = await getSections();
@@ -36,7 +37,10 @@ const sections = await getSections();
 					</LinkButton>
 				</div>
 			</div>
-			<CaseComparison />
+			<div class="relative min-w-0 shadow-lg shadow-series-1/10 [&>fieldset]:my-0 [&>fieldset]:rounded-none">
+				<CaseComparison />
+				<RegistrationMarks />
+			</div>
 		</div>
 	</section>
 	<nav aria-label="Documentation" class="page-frame divide-y pb-12">
