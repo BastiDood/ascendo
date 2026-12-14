@@ -2,5 +2,5 @@
 export function waveNotice(previous: number, total: number) {
 	if (previous === 0 || total === previous) return;
 
-	return `Second Wave: added ${total - previous} Runs for precision. Planned total: ${previous} -> ${total}.`;
+	return `Second Wave: updated to ${total} Runs (+${total - previous}) for precision.`;
 }

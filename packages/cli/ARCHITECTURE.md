@@ -24,7 +24,7 @@ Several commands can run in one checkout. `asc run` holds the lock of the checko
 
 ## Output
 
-When a Second Wave increases the planned total, `asc run full` announces the additional Runs and the change in total on standard error before the next progress line. The notice uses yellow when standard error supports color. The total spans all Roles and Harnesses.
+When a Second Wave increases the planned total, `asc run full` announces the new total and the additional Runs on standard error before the next progress line. The notice uses yellow when standard error supports color. The total spans all Roles and Harnesses.
 
 `asc run` prints one progress line for each finished Run and the terminal report of each Harness through the ANSI reporter. Its last line of each Harness gives the first 8 characters of the report ID. `asc pin` takes that prefix. The terminal report prints the section "Disclosed Runs" after "Pessimized Runs". Each disclosed Run names the declared scripts of each Plugin with each call and each line of output that named them. Its warning says that the reuse trusts `dangerouslyDeclaredReads` to list every file that the scripts can read.
 
