@@ -1,0 +1,106 @@
+---
+title: Cache Reuse
+description: How Ascendo determines which sessions, grader scores, and judge votes remain valid after an edit.
+section: Reading Results
+order: 3
+---
+
+import CacheHierarchy from './hierarchy/index.astro';
+import InvalidationByEdit from './invalidation-by-edit.astro';
+import GenerationHistory from './generation-history.astro';
+
+Repeating an agent [session](/docs/glossary/#session) costs tokens and can produce a different answer. When you revise a rubric, grading the original answers isolates the effect of the new criteria from variation between [runs](/docs/glossary/#run).
+
+Ascendo checks agent sessions, [grader](/docs/glossary/#grader) scores, and [judge](/docs/glossary/#judge) votes independently. **Reusing unchanged work saves time and tokens on every iteration.** If you edit one rubric, only that judge needs to vote again. The original sessions, cached scores, and other judges' votes remain valid.
+
+## Cache Structure
+
+Ascendo maintains a separate [store](/docs/glossary/#store) for each [agent runtime](/docs/glossary/#agent-runtime) under `.ascendo/store/`. Each [case](/docs/glossary/#case) and [turn](/docs/glossary/#conversation) has independent [chains](/docs/glossary/#chain) for the [baseline and plugin conditions](/docs/glossary/#baseline-runs).
+
+<CacheHierarchy />
+
+## Invalidation by Edit
+
+Ascendo checks each condition independently. An edit to a [tool](/docs/glossary/#tool) description can affect the agent's choice of tools in any session where the description was visible, even if the agent never called that tool. An edit to a case prompt affects the case but leaves the [recording](/docs/glossary/#recording) of the preceding turn valid.
+
+Each tab shows the effect of a single edit on the same completed evaluation. The case resumes a recorded turn and runs three times without the plugin (**Baseline**) and three times with it (**With Plugin**). A code grader caches its scores (`cache: true`). A judge evaluates each reply.
+
+<InvalidationByEdit />
+
+### Recordings
+
+Cases that continue the same [conversation](/docs/cases/#conversations) share one recording per turn and condition. A change to the recorded session, [workspace](/docs/glossary/#workspace), or databases changes the starting state of every continuation in that condition. Replacing a recording with identical contents preserves reuse downstream.
+
+### Agent Sessions
+
+An [attempt](/docs/glossary/#attempt) stores the transcript, final files, and databases of one run. Ascendo validates all attempts in a [generation](/docs/glossary/#generation) together.
+
+Rerunning only the attempts that called an edited tool would bias the sample. Suppose one of three runs called the tool. If Ascendo repeated only that run, the two runs that skipped the tool would stay fixed. The replacement run could skip it too. Rerunning the entire generation gives all three runs the same opportunity to call the tool.
+
+### Grader Scores and Judge Votes
+
+Each [grader](/docs/graders/) evaluates a stored attempt independently. A new agent session requires new grades and votes.
+
+- **Code graders** run again by default. With `cache: true`, reuse depends on the grader, its imports, shared files in `+graders/`, and the tool names in the transcript across all [fake servers](/docs/glossary/#fake-server).
+- **Judges** store votes and rationales. Changes to a rubric, vote count, or judge settings invalidate the affected judges' votes. Changes to a judge's `weight` or `required` apply to the stored votes.
+
+Ascendo recomputes the report on each invocation. Changes to a [role](/docs/glossary/#role) or expected [trigger](/docs/glossary/#trigger) leave stored sessions valid.
+
+## How Ascendo Finds a Match
+
+### Chain Keys
+
+A **chain key** identifies the inputs common to a group of attempts or recordings. For a case, these include:
+
+- The case ID, condition, prompt, agent runtime settings, and overrides.
+- The initial [world](/docs/glossary/#world) and workspace or the recording the case resumes.
+- The selected fake servers, ordered tool catalog, manifests, database schemas, [resources](/docs/glossary/#resource), and their transitive imports. A tool description can influence the agent even if it never calls the tool.
+- For the plugin condition, the selected plugins, their [always-loaded files](/docs/glossary/#always-loaded-files), and the rules for tracking their dependencies.
+
+A change to these inputs selects a different chain. Ascendo can reuse an existing chain when its inputs match again, including after a branch switch.
+
+### Generations and Observations
+
+A **generation** groups attempts within a chain. Each attempt records **observations** as digests of the on-demand plugin [excerpts](/docs/glossary/#excerpt) it may have read and the tool handlers it executed.
+
+- **Plugin files.** An edit to an on-demand skill body affects generations that observed it. If Ascendo cannot determine which files a run read, it [assumes the whole plugin](/docs/glossary/#pessimized-run).
+- **Tool handlers.** Injected faults and rejected inputs skip the handler. A handler that returns a tool error still counts. Ascendo follows static imports through both levels of `_shared/`. Dependencies also imported by a manifest, schema, or resource count toward the chain key. See [Fake Servers](/docs/fake-servers/).
+
+A digest mismatch in any attempt invalidates the generation for that condition. Errored attempts count toward this check. Ascendo selects the valid generation with the most completed attempts. Ties favor the lowest generation number. If none qualifies, Ascendo starts a new generation. A turn uses the same validation rules for its recording.
+
+A private handler edit leaves the chain key unchanged. Reverting the edit can restore an earlier generation within that chain.
+
+<GenerationHistory />
+
+> [!NOTE] Reuse and Pins
+> A [pin](/docs/glossary/#pin) compares the full fake server as part of the case definition. An unused handler edit can leave all sessions reusable while the report lists the case as `changed` against the pin.
+
+## Resume an Evaluation
+
+`asc run full` can reuse attempts from `asc run lite` or an interrupted evaluation. Case selection globs do not affect the chain key.
+
+- The baseline condition can resume a partial first [wave](/docs/glossary/#wave). The plugin condition requires [at least three completed attempts](/docs/verdicts/#reused-runs) in a matching generation. Turn recordings have no minimum.
+- Missing and errored attempts run again.
+- Ascendo stores the [wave plan](/docs/verdicts/#run-planning) for each role. The same first-wave generations and run limit retain the planned run count across grader edits. Raising the limit can add runs without repeating the first wave.
+
+## Investigate a Rerun
+
+The [report](/docs/reports/#reruns) lists a reuse reason under `generations` for each case and condition. A reused generation can still require additional runs.
+
+| Reuse Reason | What Happened                                                                                            |
+| ------------ | -------------------------------------------------------------------------------------------------------- |
+| `reused`     | Ascendo found matching completed attempts.                                                               |
+| `new`        | Ascendo found no attempts for this chain. Check the prompt, starting state, and other chain inputs.      |
+| `changed`    | The closest stored generation used a dependency that changed. Look for the plugin path or `+handler.ts`. |
+| `incomplete` | The closest match had too few completed attempts.                                                        |
+| `unreadable` | Ascendo could not read enough stored evidence to reuse a generation.                                     |
+| `forced`     | The command requested a refresh for this condition.                                                      |
+
+## Refresh or Clean?
+
+- `asc run full --refresh plugin` replaces the selected plugin chains and the turns they continue. Use `--refresh baseline` for the other side or `--refresh all` for both. Refresh removes the old generations of those chains. A changed recording can affect cases outside your selection.
+- `asc clean` removes unused chains, reports, and raw logs. It keeps pins and all generations of chains still in use.
+- `asc clean --aggressive` keeps only the generations the next evaluation would choose. A later revert may require new sessions.
+
+> [!WARNING] Changes Outside the Store's Checks
+> A runtime upgrade can leave reused runs marked stale. Ascendo also cannot track every change to installed packages, dependencies first loaded during a call, files read without an import, or executable permissions. Run `asc run full --refresh all` for the affected cases when those changes matter.

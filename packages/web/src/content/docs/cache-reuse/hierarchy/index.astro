@@ -1,0 +1,69 @@
+---
+import HierarchyItem from './item.astro';
+---
+
+<figure class="not-prose my-6 rounded-lg border bg-card p-4 text-sm text-foreground sm:p-5">
+	<figcaption class="flex items-center gap-2 font-semibold">
+		<span aria-hidden="true" class="icon-[lucide--database] size-4 text-info"></span>
+		Store for One Agent Runtime
+	</figcaption>
+	<ul class="ml-2">
+		<HierarchyItem
+			title="Turn Chain"
+			href="#recordings"
+			description="One turn in one condition."
+		>
+			<ul class="ml-2">
+				<HierarchyItem
+					title="Generation"
+					description="Validity depends on the observations of the recorded turn."
+				>
+					<ul class="ml-2">
+						<HierarchyItem
+							title="Recording"
+							description="The starting point for later turns and cases."
+						/>
+					</ul>
+				</HierarchyItem>
+			</ul>
+		</HierarchyItem>
+		<HierarchyItem
+			title="Case Chain"
+			href="#how-ascendo-finds-a-match"
+			description="One case in one condition with the same starting inputs."
+		>
+			<ul class="ml-2">
+				<HierarchyItem
+					title="Generation"
+					description="All attempts must match their recorded dependencies."
+				>
+					<ul class="ml-2">
+						<HierarchyItem
+							title="Attempt"
+							href="#agent-sessions"
+							description="One session, its transcript, files, and databases."
+						>
+							<ul class="ml-2">
+								<HierarchyItem
+									title="Grader Scores"
+									href="#grader-scores-and-judge-votes"
+									description="One score per code grader that opts into caching."
+								/>
+								<HierarchyItem
+									title="Judge Votes"
+									href="#grader-scores-and-judge-votes"
+									description="Each judge keeps its own votes and rationales."
+								/>
+							</ul>
+						</HierarchyItem>
+					</ul>
+				</HierarchyItem>
+			</ul>
+		</HierarchyItem>
+		<HierarchyItem
+			title="Wave Plans"
+			href="#resume-an-evaluation"
+			description="Planned run count for each role."
+		/>
+	</ul>
+</figure>

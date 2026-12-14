@@ -111,7 +111,7 @@ To continue a turn, set `after: <conversation>/<turn>` in the front matter of a 
 
 Ascendo records each turn once without your plugin and once with it. Every case that continues from there resumes this single recording. The case therefore measures how the plugin performs from that point on. It does not cover the other ways the conversation could have gone.
 
-Editing a turn, its world, or an earlier turn makes Ascendo record it again. It also reruns every case that continues from it.
+Editing a turn or its world can make Ascendo record it again. If the [recording changes](/docs/cache-reuse/#recordings), every case that continues from it gets a different starting point for that condition.
 
 > [!TIP]
 > Cases that continue the same turn share one recording. They count for less than distinct cases. Use a conversation only when the earlier messages matter to the question. See [Suite Design](/docs/suite-design/#count-distinct-scenarios).

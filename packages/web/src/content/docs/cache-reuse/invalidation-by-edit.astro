@@ -1,0 +1,183 @@
+---
+import { cn, tv } from 'tailwind-variants';
+
+import { TabButton } from '#features/tab-button.tsx';
+
+const CONDITIONS = [
+	{ label: 'Baseline', plugin: false },
+	{ label: 'With Plugin', plugin: true },
+];
+
+const result = tv({
+	slots: {
+		card: 'rounded border',
+		attempt: 'flex flex-1 items-center justify-center gap-1 rounded-sm py-1 font-mono text-xs',
+		icon: 'size-3',
+	},
+	variants: {
+		fresh: {
+			true: {
+				card: 'border-series-1/50 bg-series-1/10 text-info',
+				attempt: 'bg-series-1/15',
+				icon: 'icon-[lucide--rotate-cw] motion-safe:animate-spin',
+			},
+			false: {
+				card: 'bg-muted/40',
+				attempt: 'bg-muted text-muted-foreground',
+				icon: 'icon-[lucide--check]',
+			},
+		},
+	},
+});
+const RERUN_ICON =
+	'icon-[lucide--rotate-cw] absolute inset-y-0 left-1 my-auto size-3 @max-[18rem]:hidden @md:left-2';
+
+const EDITS = [
+	{
+		label: 'Tool Description',
+		rerun: 'catalog',
+		why: 'The tool description contributes to the chain keys of both the turn and the case in each condition.',
+	},
+	{
+		label: 'Case Prompt',
+		rerun: 'case',
+		why: 'The new prompt changes both case chains. Each condition reuses its existing turn recording.',
+	},
+	{
+		label: 'Used Handler',
+		rerun: 'plugin',
+		why: 'Only one run with the plugin executed this handler. Ascendo repeats all three runs in that condition. The baseline and both recordings remain valid.',
+	},
+	{
+		label: 'Code Grader',
+		rerun: 'grader',
+		why: 'The code grader recomputes its six scores from stored attempts. The judge votes remain valid.',
+	},
+	{
+		label: 'Judge Rubric',
+		rerun: 'judge',
+		why: 'The judge casts new votes on the six stored attempts. The cached code grader scores remain valid.',
+	},
+	{
+		label: 'Unused Handler',
+		rerun: 'none',
+		why: 'Neither condition executed the handler. Its implementation changed without affecting the advertised catalog.',
+	},
+];
+---
+
+<fieldset class="not-prose @container my-6 min-w-0 overflow-hidden rounded-lg border bg-card text-sm text-foreground">
+	<legend class="sr-only">Choose an Edit</legend>
+	<div class="grid grid-cols-1 gap-1 px-2 pt-2 @md:grid-cols-2 @xl:grid-cols-3">
+		{EDITS.map(({ label, rerun, why }, index) => (
+			<div class="group/edit contents">
+				<TabButton
+					class="relative rounded-md border border-transparent px-1 py-1.5 text-center font-medium has-checked:border-border has-checked:bg-background has-checked:shadow-xs"
+					name="edit"
+					value={rerun}
+					checked={index === 0}
+					aria-describedby={`effect-${rerun}`}
+				>
+					{label}
+				</TabButton>
+				<div class="invisible col-span-full row-start-7 -mx-2 mt-1 grid grid-rows-[auto_1fr] border-t group-has-checked/edit:visible @md:row-start-4 @xl:row-start-3">
+					<div class="grid grid-cols-2 gap-3 p-3 text-center @xl:gap-6 @xl:p-5">
+						{CONDITIONS.map(({ label: condition, plugin }) => {
+							const record = rerun === 'catalog';
+							const run =
+								record || rerun === 'case' || (plugin && rerun === 'plugin');
+							const sessions = result({ fresh: run });
+							return (
+								<div class="min-w-0">
+									<strong class="block font-semibold">{condition}</strong>
+									<div class="mt-2 grid justify-items-center">
+										<div
+											class={result({ fresh: record }).card({
+												class: 'w-full py-1.5',
+											})}
+										>
+											<span class="relative block">
+												{record && (
+													<span
+														aria-hidden="true"
+														class={RERUN_ICON}
+													></span>
+												)}
+												{record ? 'Record Turn' : 'Reuse Recording'}
+											</span>
+										</div>
+										<span
+											aria-hidden="true"
+											class="icon-[lucide--arrow-down] size-5 text-muted-foreground"
+										></span>
+										<div class={sessions.card({ class: 'w-full p-2' })}>
+											<div class="flex gap-1" aria-hidden="true">
+												{Array.from({ length: 3 }, (_, attempt) => (
+													<span class={sessions.attempt()}>
+														<span class={sessions.icon()}></span>
+														{attempt + 1}
+													</span>
+												))}
+											</div>
+											<p class="mt-1.5 font-medium">
+												{run ? 'Run' : 'Reuse'} 3 Sessions
+											</p>
+										</div>
+										<div
+											aria-hidden="true"
+											class="h-2 border-l border-ring"
+										></div>
+										<div
+											aria-hidden="true"
+											class="h-2 w-1/2 border-x border-t border-ring"
+										></div>
+										<div class="grid w-full grid-cols-2 gap-1.5 text-xs @xl:text-sm">
+											{[
+												{
+													name: 'Scores',
+													action: 'Compute',
+													fresh: run || rerun === 'grader',
+												},
+												{
+													name: 'Votes',
+													action: 'Cast',
+													fresh: run || rerun === 'judge',
+												},
+											].map(({ name, action, fresh }) => (
+												<div
+													class={result({ fresh }).card({
+														class: 'relative py-1.5',
+													})}
+												>
+													<span class="block">
+														{fresh && (
+															<span
+																aria-hidden="true"
+																class={cn(
+																	RERUN_ICON,
+																	'@max-xl:hidden',
+																)}
+															></span>
+														)}
+														{fresh ? action : 'Reuse'}
+													</span>
+													<span class="block font-medium">{name}</span>
+												</div>
+											))}
+										</div>
+									</div>
+								</div>
+							);
+						})}
+					</div>
+					<p
+						id={`effect-${rerun}`}
+						class="border-t bg-muted/20 px-4 py-3 text-pretty text-muted-foreground @xl:px-5"
+					>
+						{why}
+					</p>
+				</div>
+			</div>
+		))}
+	</div>
+</fieldset>

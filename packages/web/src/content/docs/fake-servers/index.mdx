@@ -80,7 +80,7 @@ export default tool.handler(({ input, structured }) => {
    - Use `call.attempt` for the call number. Store any other counters in `db`. Do not depend on the system clock or random values.
    - Ascendo assumes this contract holds. Violations have undefined behavior and can cause a run to fail or reuse stale results.
 6. **Keep private helpers and fixtures in the tool directory.** Never import another tool's private files. Put code shared within a fake server in `+servers/<server>/_shared/`. Use `evals/_shared/` for code shared across servers. Use static imports so discovery can follow them.
-   - Editing `+handler.ts` or a private dependency invalidates the entire generation of each condition that ran that handler. An injected fault or rejected input skips the handler. A tool error returned by the handler still counts.
+   - Editing `+handler.ts` or a private dependency invalidates the [entire generation](/docs/cache-reuse/#how-ascendo-finds-a-match) of each condition that ran that handler. An injected fault or rejected input skips the handler. A tool error returned by the handler still counts.
    - A change to the tool catalog, a manifest, the database schema, or a resource affects both conditions of every case or turn that receives the fake server. This includes their transitive imports. A file in either `_shared/` directory that only handlers import counts for each of those handlers.
    - A turn checks the handlers used in its recording. A case that continues it starts from the selected recording. A pin compares the full fake server.
    - For dependencies first loaded at call time or read without an import, run `asc run full --refresh all` after an edit.

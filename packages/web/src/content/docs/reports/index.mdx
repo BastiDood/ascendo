@@ -103,7 +103,7 @@ To accept a new reference without a comparison, delete `.ascendo/pins/<harness>.
 
 ## Reruns
 
-Ascendo stores every run. A later `asc run` reuses the stored runs of a case as long as none of their dependencies has changed. For each case and side, the report says whether Ascendo reused the stored runs or ran them again. For a rerun, it also says why.
+For each case and condition, the report explains whether Ascendo reused stored attempts. [Cache Reuse](/docs/cache-reuse/) shows which edits repeat agent sessions and which only repeat grading.
 
 - A changed handler or private dependency appears as `+servers/<server>/<tool>/+handler.ts`. Check both conditions. If any attempt used the handler, the entire generation is invalid.
 - A rerun lists the changed [excerpts](/docs/glossary/#excerpt) as `<plugin>:<path>`. It marks the body of a `SKILL.md`, a slash command, or a subagent file with ` (body)`. `<plugin>:*` means the case had a [pessimized run](/docs/glossary/#pessimized-run) for that plugin. Any edit to that plugin reruns the case.
@@ -119,4 +119,4 @@ Ascendo stores every run. A later `asc run` reuses the stored runs of a case as 
 
 `asc clean` deletes the reports, their HTML pages, the raw logs, and the stored runs that the current suite no longer uses. It keeps the pins. Run `asc run full` before your next `asc pin`.
 
-By default, `asc clean` keeps every stored run of the current cases. A revert of a plugin edit thus reuses the runs from before the edit. `asc clean --aggressive` keeps only the runs that the next `asc run` would reuse. It frees more disk. A later revert runs those cases again.
+By default, `asc clean` keeps every generation of each chain still in use. [Compare cleanup options](/docs/cache-reuse/#refresh-or-clean) before using `asc clean --aggressive` if you plan to revert an edit.

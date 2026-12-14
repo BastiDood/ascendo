@@ -18,8 +18,19 @@ Start with a [case](#case) to see what you test. Follow a [run](#run) to see wha
   Its path below `+cases/` is its ID. See [Cases](/docs/cases/).
 - <strong id="run">Run</strong>: one graded execution of a case in one condition. Ascendo runs each
   case several times with your plugin and several times without it.
+- <strong id="session">Session</strong>: one execution of the agent runtime for a case, a turn, or a
+  judge vote.
 - <strong id="attempt">Attempt</strong>: the evidence Ascendo stores for one run. It includes the
   session, the final files and databases, and a record of what the agent read.
+- <strong id="store">Store</strong>: the evidence Ascendo saves in `.ascendo/store/` for reuse
+  across evaluations.
+- <strong id="recording">Recording</strong>: the saved session, workspace, and databases of a turn
+  that later turns and cases can resume.
+- <strong id="chain">Chain</strong>: the attempts of one case and condition with the same starting
+  inputs, or the recordings of one turn and condition with those inputs.
+- <strong id="generation">Generation</strong>: a group of attempts or a recording in a chain.
+  Ascendo checks the dependencies of the whole group before it [reuses any
+  attempt](/docs/cache-reuse/#how-ascendo-finds-a-match).
 - <strong id="baseline-runs">Baseline runs</strong> and **plugin runs**: the runs without your
   plugin and those with it. The report calls the two sides "conditions".
 - <strong id="agent-runtime">Agent runtime</strong>: Claude Code or Codex. `+config.ts` and the
@@ -116,7 +127,7 @@ Each name links to the page that covers it.
 	</Entry>
 	<Entry name=".ascendo/">
 		<Entry name="pins/" href="/docs/reports/#pins" note="The pins. Commit this directory." />
-		<Entry name="store/" href="/docs/reports/#reruns" note="Every run." />
+		<Entry name="store/" href="/docs/cache-reuse/" note="Stored attempts and recordings." />
 	</Entry>
 </FileTree>
 

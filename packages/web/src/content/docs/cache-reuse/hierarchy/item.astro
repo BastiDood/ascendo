@@ -1,0 +1,21 @@
+---
+interface Props {
+	readonly title: string;
+	readonly description: string;
+	readonly href?: string;
+}
+
+const { title, description, href } = Astro.props;
+---
+
+<li class="relative pt-3.5 pl-5 before:absolute before:top-0 before:left-0 before:h-6 before:w-3.5 before:rounded-bl-sm before:border-b before:border-l before:border-ring not-last:after:absolute not-last:after:inset-y-0 not-last:after:left-0 not-last:after:border-l not-last:after:border-ring">
+	{href ? (
+		<a class="font-semibold" href={href}>
+			{title}
+		</a>
+	) : (
+		<strong class="font-semibold">{title}</strong>
+	)}
+	<span class="block text-muted-foreground">{description}</span>
+	<slot />
+</li>
