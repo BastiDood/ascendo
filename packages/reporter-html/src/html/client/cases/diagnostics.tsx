@@ -34,6 +34,7 @@ export function CaseDiagnostics({ summary, pin, drops }: CaseDiagnosticsProps) {
 				class={hasTriggers && errors === 0 ? 'hidden group-open/diagnostics:flex' : 'flex'}
 			>
 				<Pill
+					compact
 					kind={source === 'Pin' ? 'Pin Errors' : 'Plugin Errors'}
 					tone={errors > 0 ? 'caution' : 'neutral'}
 				>
@@ -137,7 +138,7 @@ function PassCounts({ summary, pin, drops }: CaseDiagnosticsProps) {
 
 function PassCount({ label, passes, runs, drop }: PassCountProps) {
 	return (
-		<Pill kind={label} tone="neutral">
+		<Pill compact kind={label} tone="neutral">
 			<span class="font-mono font-semibold">
 				{passes}/{runs}
 			</span>

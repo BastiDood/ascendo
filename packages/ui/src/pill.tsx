@@ -7,6 +7,7 @@ const PILL_TONE = {
 };
 
 interface PillProps {
+	readonly compact?: boolean;
 	readonly kind: JSX.Element;
 	readonly tone: keyof typeof PILL_TONE;
 	/** A sentence that explains the badge on hover. */
@@ -15,18 +16,19 @@ interface PillProps {
 }
 
 /** A badge in two segments: its kind on a shaded segment, then its value after a divider. */
-export function Pill({ kind, tone, title, children }: PillProps) {
+export function Pill({ kind, tone, compact = false, title, children }: PillProps) {
 	const { pill, kind: shade } = PILL_TONE[tone];
 	return (
 		<span
 			class={cn(
-				'inline-flex h-6 items-stretch overflow-hidden rounded-md border whitespace-nowrap',
+				'inline-flex items-stretch overflow-hidden border whitespace-nowrap',
+				compact ? 'h-4 rounded-sm text-xs leading-none *:px-1.5' : 'h-6 rounded-md *:px-2',
 				pill,
 			)}
 			title={title}
 		>
-			<span class={cn('flex items-center border-r px-2', shade)}>{kind}</span>
-			<span class="flex items-center gap-1.5 px-2">{children}</span>
+			<span class={cn('flex items-center border-r', shade)}>{kind}</span>
+			<span class="flex items-center gap-1.5">{children}</span>
 		</span>
 	);
 }
