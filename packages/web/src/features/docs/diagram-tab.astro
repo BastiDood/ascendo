@@ -1,0 +1,41 @@
+---
+import { TabButton } from '#features/tab-button.tsx';
+
+interface Props {
+	name: string;
+	value: string;
+	label: string;
+	checked: boolean;
+	description: string;
+	class: string;
+}
+
+const { name, value, label, checked, description, class: row } = Astro.props;
+const id = `${name}-${value}-description`;
+---
+
+<div class="group/diagram contents">
+	<TabButton
+		class="relative grid place-items-center rounded-md border border-transparent px-1 py-1.5 text-center font-medium has-checked:border-border has-checked:bg-background has-checked:shadow-xs"
+		name={name}
+		value={value}
+		checked={checked}
+		aria-describedby={id}
+	>
+		{label}
+	</TabButton>
+	<div
+		class:list={[
+			'invisible col-span-full row-span-2 -mx-2 mt-1 grid grid-rows-subgrid gap-0 border-t group-has-checked/diagram:visible',
+			row,
+		]}
+	>
+		<slot />
+		<p
+			id={id}
+			class="border-t bg-muted/20 px-4 py-3 text-pretty text-muted-foreground @xl:px-5"
+		>
+			{description}
+		</p>
+	</div>
+</div>

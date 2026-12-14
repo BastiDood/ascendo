@@ -6,7 +6,7 @@ This package is the public site of Ascendo at `https://ascendo.run/`. Astro rend
 
 - `/` is the landing page. A sample report shows the Verdict, Cases, and charts of the selected Role. A file tree and two prompts show how Cases branch from a Turn. A timeline walks through the quickstart.
 - `/docs/` compares the runs of a sample Case with and without the plugin. It lists every page by section.
-- `/docs/<slug>/` is one page of the docs. Its slug is the name of its folder. Headings supply the page outline. Adjacent pages follow the order of the sidebar. The docs grid sits between the site header and the full-width footer. The Quickstart selects the install command and configuration together. Cache Reuse shows how the Store groups evidence by agent runtime, Chain, Generation, and Attempt. It lets the reader choose an edit to compare Recordings, Sessions, grades, and Votes across both Conditions. A timeline shows how reverting an edit can recover a Generation. Suite Design and Verdicts end with their derivations.
+- `/docs/<slug>/` is one page of the docs. Its slug is the name of its folder. Headings supply the page outline. Adjacent pages follow the order of the sidebar. The docs grid sits between the site header and the full-width footer. The Quickstart selects the install command and configuration together. Suite Design and Verdicts end with their derivations.
 - `/sitemap-index.xml` and `/robots.txt` let crawlers find every page.
 
 Every route ends in a slash. The site navigates between pages on the client. Each page also loads on its own. The header stays at the top of the viewport. A link to another origin opens in a new tab.
@@ -38,6 +38,12 @@ Satteri compiles each page. Its plugins extend Markdown:
 A page draws a layout of files as a file tree. An entry whose name ends with `/` is a directory. Any other entry is a file. A directory shows every entry that it holds. Nothing collapses. An entry may link to the page that covers it and carry a note.
 
 The typography plugin of Tailwind styles the prose. Its colors read the tokens of the theme of `@ascendo/ui`. The prose therefore follows the system theme as the components do. Inline code shows as a bordered box without backticks.
+
+## Diagrams
+
+The guides introduce their examples independently. Radio controls and CSS switch between related diagrams without a client script.
+
+- Cache Reuse shows how the Store groups evidence by agent runtime, Chain, Generation, and Attempt. It lets the reader choose an edit to compare Recordings, Sessions, grades, and Votes across both Conditions. A timeline shows how reverting an edit can recover a Generation.
 
 ## Islands
 

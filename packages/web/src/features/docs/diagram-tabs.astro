@@ -1,0 +1,15 @@
+---
+interface Props {
+	legend: string;
+	class: string;
+}
+
+const { legend, class: columns } = Astro.props;
+---
+
+<fieldset class="not-prose @container my-6 min-w-0 overflow-hidden rounded-lg border bg-card text-sm text-foreground">
+	<legend class="sr-only">{legend}</legend>
+	<div class:list={['grid gap-1 px-2 pt-2', columns]}>
+		<slot />
+	</div>
+</fieldset>
