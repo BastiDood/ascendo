@@ -27,7 +27,7 @@ If the run stopped early (`interrupt`, `rate_limit`, or `error`), only completed
 
 ### Root Recordings
 
-Open the branch icon beside the case count in the HTML report. The terminal shows the same count under Root Recordings. It appears only when a counted case continues a turn.
+Open the branch icon in the **Roots** column of the HTML report. The terminal shows the same count under **Root Recordings**. Both appear only when a counted case continues a turn.
 
 If six cases branch from two first turns, the report shows two root recordings per condition. Later turns on those branches share the same earlier history. Cases that start from their own world add no recording. Each comparison with the pin counts only the cases it can compare.
 
@@ -48,11 +48,11 @@ A [wave](/docs/glossary/#wave) adds a batch of runs to each case in a role. The 
 
 ### Check Pass Rates and Trigger Breakdowns
 
-The HTML report lists cases marked **Lost Majority** first in each role. These cases went from more than half passing to half or fewer. Other cases marked **Pass Rate Drop** come next. Cases within each group appear in ID order. Expand a case to see the counts. The terminal lists drops under **Pass Rate Drops**.
+The HTML report puts **Lost Majority** cases first in each role. A red triangle marks a case that went from more than half passing to half or fewer. An amber downward trend marks any other **Pass Rate Drop**. These cases come next. Cases within each group appear in ID order. Expand a case to see the pass counts. The icon beside a count tells you which comparison showed a drop. The terminal lists drops under **Pass Rate Drops**.
 
 A pass rate is the share of completed runs that scored 1. The report compares the plugin rate with the baseline and the matched plugin rate from the pin when available. Even a favorable verdict can hide a drop in one case. Read errors separately. They count against all runs that completed or errored.
 
-For each trigger, the reports show how many completed plugin runs fired it and the mean run score when it fired and when it was skipped. Expand the case in the HTML report to see the scores. An empty group has no mean. Compare with the matched pin when it has those details. The agent can choose to fire a trigger on different kinds of inputs or situations. A gap in scores alone cannot show what firing the trigger caused.
+Open **Trigger Details** inside a case to compare the current plugin runs with the pin when available. Error counts above zero stay visible when you close the details. For each trigger, the reports show how many completed plugin runs fired it and the mean run score when it fired and when it was skipped. An empty group has no mean. The agent can choose to fire a trigger on different kinds of inputs or situations. A gap in scores alone cannot show what firing the trigger caused.
 
 Use these diagnostics to decide what to inspect. They leave the verdict and exit code unchanged.
 
