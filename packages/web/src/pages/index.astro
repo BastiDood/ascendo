@@ -10,6 +10,7 @@ import LinkButton from '#features/landing/link-button.astro';
 import ReportCanvas from '#features/landing/report-canvas.astro';
 import { BRANCHES, CONFIG } from '#features/landing/samples.ts';
 import TimelineStep from '#features/landing/timeline-step.astro';
+import { TabButton } from '#features/tab-button.tsx';
 import BaseLayout from '#layout/index.astro';
 ---
 
@@ -111,16 +112,14 @@ import BaseLayout from '#layout/index.astro';
 					<fieldset class="flex border-b">
 						<legend class="sr-only">Choose a follow-up prompt</legend>
 						{BRANCHES.map(({ id, action }) => (
-							<label class="flex-1 cursor-pointer border-b-2 border-transparent px-3 py-3 text-center font-medium text-muted-foreground hover:bg-muted has-checked:border-foreground has-checked:text-foreground has-focus-visible:outline-2 has-focus-visible:-outline-offset-4 has-focus-visible:outline-info">
-								<input
-									class="sr-only"
-									type="radio"
-									name="follow-up"
-									value={id}
-									checked={id === 'partial-order'}
-								/>
+							<TabButton
+								class="flex-1 border-b-2 border-transparent px-3 py-3 text-center font-medium has-checked:border-foreground has-focus-visible:-outline-offset-4"
+								name="follow-up"
+								value={id}
+								checked={id === 'partial-order'}
+							>
 								{action}
-							</label>
+							</TabButton>
 						))}
 					</fieldset>
 					{BRANCHES.map(({ id, prompt }) => (

@@ -73,7 +73,7 @@ const inDocs = Astro.url.pathname.startsWith('/docs/');
 			<nav class="page-frame flex h-full items-center gap-6">
 				<a
 					href="/"
-					class="mr-auto text-title font-semibold text-foreground hover:no-underline shrink-0"
+					class="mr-auto text-title font-semibold text-foreground motion-safe:transition-opacity hover:no-underline hover:opacity-75 shrink-0"
 				>
 					<picture>
 						<source media="(min-width: 24rem)" srcset={LOGOTYPE_DARK.src} />
@@ -87,13 +87,13 @@ const inDocs = Astro.url.pathname.startsWith('/docs/');
 				<a
 					href="/docs/"
 					aria-current={inDocs ? 'page' : 'false'}
-					class="text-sm text-muted-foreground hover:text-foreground hover:no-underline aria-[current=page]:text-foreground"
+					class="-mx-2 rounded-md px-2 py-1 text-sm text-muted-foreground motion-safe:transition-colors hover:bg-info/10 hover:text-info hover:no-underline aria-[current=page]:text-foreground aria-[current=page]:hover:text-info"
 				>
 					Docs
 				</a>
 				<ExternalLink
 					href="https://github.com/BastiDood/ascendo/releases"
-					class="text-sm text-muted-foreground hover:text-foreground hover:no-underline"
+					class="text-sm text-muted-foreground motion-safe:transition-colors hover:text-info hover:no-underline"
 				>
 					Changelog
 				</ExternalLink>
@@ -101,7 +101,7 @@ const inDocs = Astro.url.pathname.startsWith('/docs/');
 					href="https://github.com/BastiDood/ascendo"
 					target="_blank"
 					rel="external"
-					class="inline-flex text-muted-foreground hover:text-foreground"
+					class="inline-flex text-muted-foreground motion-safe:transition-colors hover:text-info"
 					title="Ascendo on GitHub"
 				>
 					<span aria-hidden="true" class="icon-[lucide--github] size-5"></span>

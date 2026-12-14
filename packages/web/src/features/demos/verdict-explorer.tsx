@@ -5,6 +5,8 @@ import { VERDICT_TONE } from '@ascendo/ui/verdict.ts';
 import { createMemo, createSignal } from 'solid-js';
 import { cn } from 'tailwind-variants';
 
+import { TabButton } from '#features/tab-button.tsx';
+
 /** The margin of each Role, the Verdict that it earns when its question has the answer yes, and what that Verdict says. */
 const ROLES = {
 	target: { margin: 0, pass: 'IMPROVED', means: 'improves' },
@@ -44,21 +46,19 @@ export function VerdictExplorer(props: VerdictExplorerProps) {
 				<fieldset class="flex gap-1 rounded-md border p-0.5">
 					<legend class="sr-only">Role</legend>
 					{(['target', 'canary'] as const).map(value => (
-						<label class="cursor-pointer rounded-sm px-2.5 py-1 text-muted-foreground has-checked:bg-muted has-checked:text-foreground has-focus-visible:outline-2 has-focus-visible:outline-ring">
-							<input
-								type="radio"
-								name="role"
-								value={value}
-								checked={role() === value}
-								onChange={() => {
-									setRole(value);
-								}}
-								class="sr-only"
-							/>
+						<TabButton
+							class="rounded-sm px-2.5 py-1 has-checked:bg-muted"
+							name="role"
+							value={value}
+							checked={role() === value}
+							onChange={() => {
+								setRole(value);
+							}}
+						>
 							<RoleLabel role={value}>
 								{value === 'target' ? 'Target' : 'Canary'}
 							</RoleLabel>
-						</label>
+						</TabButton>
 					))}
 				</fieldset>
 				<span class={cn(VERDICT_TONE[verdict()].mark, 'text-sm')}>{verdict()}</span>

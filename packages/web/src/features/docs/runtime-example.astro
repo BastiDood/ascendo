@@ -2,6 +2,8 @@
 import { Code } from 'astro:components';
 import { cn } from 'tailwind-variants';
 
+import { TabButton } from '#features/tab-button.tsx';
+
 interface Props {
 	step: 'install' | 'config';
 }
@@ -18,16 +20,14 @@ const RUNTIMES = [
 			Choose the agent runtime for the install command and configuration
 		</legend>
 		{RUNTIMES.map(({ adapter, label }) => (
-			<label class="cursor-pointer rounded-md px-3 py-1.5 font-medium text-muted-foreground has-checked:bg-background has-checked:text-foreground has-checked:shadow-sm has-checked:ring-1 has-checked:ring-border has-focus-visible:outline-2 has-focus-visible:outline-info">
-				<input
-					class="sr-only"
-					name="runtime"
-					type="radio"
-					value={adapter}
-					checked={adapter === 'claude'}
-				/>
+			<TabButton
+				class="rounded-md px-3 py-1.5 font-medium has-checked:bg-background has-checked:shadow-sm has-checked:ring-1 has-checked:ring-border"
+				name="runtime"
+				value={adapter}
+				checked={adapter === 'claude'}
+			>
 				{label}
-			</label>
+			</TabButton>
 		))}
 	</fieldset>
 ) : null}

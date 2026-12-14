@@ -11,6 +11,8 @@ import { ShiftPlot } from '@ascendo/ui/shift-plot.tsx';
 import { VERDICT_TONE } from '@ascendo/ui/verdict.ts';
 import { cn } from 'tailwind-variants';
 
+import { TabButton } from '#features/tab-button.tsx';
+
 import { CASES, RELIABILITY, VERDICTS } from './sample-suite.ts';
 
 const DOMAIN = { extent: 0.5 };
@@ -26,19 +28,17 @@ export function ReportSpecimen() {
 				<fieldset class="flex gap-0.5 rounded-md border bg-muted/60 p-0.5 text-xs">
 					<legend class="sr-only">Show results by role</legend>
 					{VERDICTS.map(({ role, cases }) => (
-						<label class="flex cursor-pointer items-center gap-1.5 rounded-sm px-2 py-1 font-medium text-muted-foreground has-checked:bg-card has-checked:text-foreground has-checked:shadow-sm has-checked:ring-1 has-checked:ring-border has-focus-visible:outline-2 has-focus-visible:outline-info">
-							<input
-								type="radio"
-								name="report-role"
-								value={role}
-								checked={role === 'target'}
-								class="sr-only"
-							/>
+						<TabButton
+							class="flex items-center gap-1.5 rounded-sm px-2 py-1 font-medium has-checked:bg-card has-checked:shadow-sm has-checked:ring-1 has-checked:ring-border"
+							name="report-role"
+							value={role}
+							checked={role === 'target'}
+						>
 							<RoleLabel role={role}>
 								{role === 'target' ? 'Targets' : 'Canaries'}
 							</RoleLabel>
 							<span class="text-xs text-muted-foreground">{cases}</span>
-						</label>
+						</TabButton>
 					))}
 				</fieldset>
 				<span class="hidden text-xs sm:inline-flex">

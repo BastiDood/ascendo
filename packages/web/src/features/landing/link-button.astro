@@ -3,12 +3,12 @@ import { tv, type VariantProps } from 'tailwind-variants';
 
 /** A filled button for the main action. A muted button with a visible edge for the others. */
 const button = tv({
-	base: 'inline-flex items-center rounded-md px-3 py-2 text-sm font-medium hover:no-underline sm:px-4',
+	base: 'inline-flex items-center rounded-md px-3 py-2 text-sm font-medium motion-safe:transition-colors hover:no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-info sm:px-4',
 	variants: {
 		variant: {
-			primary: 'bg-primary text-primary-foreground hover:bg-primary/90',
+			primary: 'bg-primary text-primary-foreground hover:bg-primary/80',
 			secondary:
-				'border border-foreground/20 bg-muted text-foreground hover:border-foreground/35 hover:bg-border',
+				'border border-foreground/20 bg-muted text-foreground hover:border-info/50 hover:bg-info/10 hover:text-info',
 		},
 	},
 });
