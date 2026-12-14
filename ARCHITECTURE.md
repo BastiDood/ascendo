@@ -194,7 +194,10 @@ A reporter renders a report and does nothing else. Each reporter is a package of
 
 - How the Waves sized each Role: the Runs per Case, the reason that its Waves stopped, and the `detectable` effect at 80% power against the target. After `lite`, a Role that needs more Runs points to `full` instead of `maxRuns`.
 - The confidence of each interval.
-- The Cases of a Role by ID. The Cases of a Group thus stay together. A report of a subset names its globs.
+- The Cases of each Role. The HTML report orders them by severity then ID. The terminal lists drops before the Roles and keeps each Role in ID order. A report of a subset names its globs.
+- How many counted Cases continue a Turn and how many distinct first Recordings they use per Condition. Shared starts can make the interval look too narrow for new Conversations.
+- Each Case whose pass rate in the Plugin Condition fell below the Baseline Condition or the matched Plugin Condition of the Pin. A loss of a passing majority comes first. These observations leave the Verdicts and exit code unchanged.
+- The number of firings of each Trigger and the mean Run scores when it fired and when it did not. The report separates errored Runs from completed Runs. It shows the same details of the Pin when available.
 - What came from the Store: the Session of a Run and each grade.
 - Whether each Case reused the stored Attempts of each Condition. A rerun shows its reason and the changed Excerpts as `<plugin>:<path>`. A split file adds ` (front)` or ` (body)`. A changed Tool implementation appears as `+servers/<server>/<tool>/+handler.ts`.
 - Each pessimized Run with one warning for each Plugin and reason of each of its Sessions. A warning names its recorded Turn where it applies. Each call and each line of output that caused it follows it with a label that says which of the two it is. The warning says that any edit of the Plugin now invalidates the Case.

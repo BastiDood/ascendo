@@ -38,15 +38,15 @@ The interval is the union of two 95% intervals clipped to $[-1, 1]$:
 
 $$\bar d \pm t_{0.975,\,N-1} \cdot \frac{s_d}{\sqrt N}$$
 
-- The Newcombe interval over the pooled Runs measures the sampling of the Runs. The pooled Runs of a Condition are its Runs across the Cases of a Role, taken as one sample. The interval takes the sum of the Run scores of each Condition as a count of fractional passes. It combines the Wilson interval of each Condition. A Run score lies in $[0, 1]$. Its variance is therefore at most $\mu(1 - \mu)$, the variance of a pass with the same mean. The interval is thus conservative.
+- The Newcombe interval combines the Wilson intervals of the two Conditions. It treats the sum of the Run scores of each Condition across Cases as a count of fractional passes. A Run score lies in $[0, 1]$. Its variance is at most $\mu(1 - \mu)$ for mean $\mu$. This motivates the approximation. The bound alone gives no coverage guarantee for fractional scores. Unequal completion counts can also make the pooled difference differ from the equally weighted estimate.
 
 The paired interval collapses to a point when every $d_i$ is equal. This happens when every Canary passes every Run in both Conditions. The paired interval also needs at least two Cases. The Newcombe interval stays wide at 0% and 100%. The union keeps a Verdict from claiming more than either source supports. For example, 12 Canaries that pass every Run in both Conditions give $L = -0.096$ and `SUSTAINED`. 8 such Canaries give $L = -0.138$ and `INCONCLUSIVE`.
 
-Every Verdict with an interval also gives `detectable`: the smallest distance from the null bound that a test of this width detects with 80% power. The null bound is $0$ for a Target and $-\delta$ for a Canary. A Canary is `SUSTAINED` with at least 80% power when $\mu_d \ge -\delta + \text{detectable}$. A Canary is `REGRESSED` with at least 80% power when $\mu_d \le -\delta - \text{detectable}$.
+Every Verdict with an interval also gives `detectable`. It estimates the smallest distance from the null bound that a test of this width detects with 80% power. The null bound is $0$ for a Target and $-\delta$ for a Canary.
 
 $$\text{detectable} = h \left(1 + \frac{z_{0.8}}{z_{0.975}}\right) \approx 1.43\,h$$
 
-Here $h = \max(\bar d - L, U - \bar d)$ is the longer side of the union before the clip. The Newcombe interval is asymmetric near 0% and 100%. The longer side therefore keeps the value from understating the effect. The ratio $t_{0.8,\,N-1} / t_{0.975,\,N-1}$ grows with the degrees of freedom up to the normal ratio $z_{0.8} / z_{0.975}$. Whichever interval sets the width, the normal ratio therefore never understates the effect.
+Here $h = \max(\bar d - L, U - \bar d)$ is the longer side of the union before the clip. The Newcombe interval is asymmetric near 0% and 100%. The normal approximation is a planning estimate. Actual power also depends on the distribution of scores and the sampling of the Runs. The paired interval treats Cases as independent. Several Cases that share a Recording can overstate the evidence for a gain across Conversations.
 
 ## Flags
 
@@ -62,7 +62,7 @@ The variance of a mean over $N$ Cases with $K$ Runs each is $(\sigma^2_{\text{be
 `full` runs each Role in at most two Waves. `lite` runs only the First Wave. The Roles of a Harness run their Waves side by side on the shared scheduler.
 
 1. The First Wave plans 3 Runs per Case, the usual trial count of skill benchmarks such as [SkillsBench](https://arxiv.org/abs/2602.12670). Three Runs estimate the Run noise of a Case well enough to size the Second Wave.
-2. The planner then reads the completed Runs of the Role once. The Role stops when the union interval of its Verdict already detects an effect of $\delta = 0.1$ with 80% power. That holds when `detectable` is at most $\delta$.
+2. The planner then reads the completed Runs of the Role once. The Role stops when `detectable` against the Baseline Condition is at most $\delta = 0.1$.
 3. Otherwise the planner predicts the union interval at more Runs per Case. The Second Wave goes to the fewest Runs whose prediction meets the target, or else to `maxRuns`.
 4. After the Second Wave, the Verdict reads every completed Run. No further Wave follows.
 
@@ -85,7 +85,7 @@ The Waves of a Role stop for one of four reasons:
 
 | Reason        | Meaning                                                                                                          |
 | ------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `reached`     | The Verdict detects the target with 80% power.                                                                   |
+| `reached`     | The estimated detectable effect is at most the target.                                                           |
 | `fell-short`  | The Second Wave ran the predicted Runs below `maxRuns`. The Verdict fell just short of the target.               |
 | `max-runs`    | The Role reached `maxRuns`. More Runs would meet the target.                                                     |
 | `needs-cases` | The Role has fewer than two counted Cases, or at `maxRuns` the spread between its Cases alone misses the target. |
@@ -94,13 +94,17 @@ A Role that misses the target also names `needed` when the interval with endless
 
 The stop reads only the width of the interval, never the Verdict. The Runs of a Role count planned Attempts, errored ones included. The Second Wave never runs an errored Attempt again. It starts at the next Attempt number.
 
-`pnpm --filter @ascendo/core simulate` runs the Waves and the Verdict of core on synthetic pass and fail Runs. A simulated rate is itself an estimate. The check therefore gives each false-Verdict rate with its 95% interval. It exits with 1 when the whole interval of a rate lies above 2.5%.
+`pnpm --filter @ascendo/core simulate` runs the Waves and Verdicts of core on synthetic Suites at zero Run cost. `--replications` sets the number of Suites per scenario with random outcomes. A scenario with fixed outcomes runs once. The samples use a fixed seed. Calibration checks report the 95% interval of each false-Verdict rate. The command exits with 1 when the whole interval of a calibration rate lies above 2.5%.
+
+The scenarios cover fractional Grader scores, required Graders, errored Runs, and comparisons against a Pin with a different number of Runs. Diagnostics show how sparse regressions, rare Triggers, Store reuse across successive skill body edits, shared Recordings, and selection among edits affect Verdicts. The Store comparison uses the same Pin for reuse and fresh Plugin Runs. It reports the simulated cost as new Runs. The shared Recording scenario also groups the same Runs by Recording for a second estimate of uncertainty. Only the simulator groups Cases this way. Only calibration results determine the exit code.
+
+The Recording diagnostics compare a Target Verdict with a grouped interval on the same Runs. Each Case keeps its weight. The Newcombe interval and Waves stay fixed. The simulator groups the centered Case differences by first Turn. For $G$ groups of $N$ Cases in total, let $u_g$ be the sum of differences from the overall mean in group $g$. The squared standard error is $G \sum_g u_g^2 / ((G-1)N^2)$. The paired interval uses $G-1$ degrees of freedom. One group gives no estimate of variation across Recordings. The diagnostics also test unequal group sizes, unequal completion counts, and grouping by immediate Turn when branches share a first Turn. One large group can still inflate false gains.
 
 ## Sources
 
 - [Adding Error Bars to Evals](https://arxiv.org/abs/2411.00640) (Miller, 2024): paired differences over the Cases, their standard error, and the power analysis.
 - [Probable Inference, the Law of Succession, and Statistical Inference](https://doi.org/10.1080/01621459.1927.10502953) (Wilson, 1927): the Wilson interval.
 - [Interval Estimation for the Difference Between Independent Proportions](<https://doi.org/10.1002/(SICI)1097-0258(19980430)17:8%3C873::AID-SIM779%3E3.0.CO;2-I>) (Newcombe, 1998): the Newcombe interval of a difference of rates.
-- [A Better Bound on the Variance](https://doi.org/10.1080/00029890.2000.12005203) (Bhatia and Davis, 2000): the variance bound that makes fractional passes conservative.
+- [A Better Bound on the Variance](https://doi.org/10.1080/00029890.2000.12005203) (Bhatia and Davis, 2000): the variance bound for fractional scores.
 - [Non-Inferiority Clinical Trials](https://www.fda.gov/regulatory-information/search-fda-guidance-documents/non-inferiority-clinical-trials) (FDA): the non-inferiority margin.
 - [Counterfactual Trace Auditing of LLM Agent Skills](https://arxiv.org/abs/2605.11946): the ceiling of the Baseline pass rate. Above it, a task shows no gain.

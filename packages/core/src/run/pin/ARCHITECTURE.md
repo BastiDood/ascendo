@@ -37,6 +37,8 @@ A Harness that judges its own Runs judges with its own settings. A change of tho
 
 ## Comparisons
 
+The Plugin tally can also hold the counts of passed and finished Runs and the breakdown by Trigger. These support Case diagnostics. A tally without them still contributes to the Verdict.
+
 For each Role, the comparison uses the same differences, union interval, clip, and `detectable` as the Verdicts. The pinned tally takes the place of the Baseline Condition. The comparisons are:
 
 - **The Plugin Condition against the pinned Plugin Condition.** This is the gate.
@@ -53,9 +55,9 @@ Both comparisons use the `non-regression` test with $\delta = 0.1$ for both Role
 
 The `non-regression` test is a non-inferiority test that also reports superiority when the interval lies above 0. Both read the same interval. This is a closed test procedure. Neither therefore needs a correction for multiplicity. A Plugin change should make no Role worse. The Role therefore does not change the rule.
 
-In both Modes, an Invocation whose Plugin Condition is `REGRESSED` against the Pin in any Role exits with 2. A Role that holds shows a false `REGRESSED` in at most about 2.5% of Invocations. This is the one-sided error of the 95% interval.
+In both Modes, an Invocation whose Plugin Condition is `REGRESSED` against the Pin in any Role exits with 2. The nominal one-sided error at the margin is 2.5% per Role. Actual error rates can differ when Runs share evidence.
 
-`lite` compares the First Wave of each Condition with the pinned Runs. Its intervals are wider than those of `full`, whose Second Wave sizes each Verdict to the target. Each comparison therefore reports its `detectable`: the drop that it detects with 80% power. A `SUSTAINED` of `lite` rules out only drops larger than that.
+`lite` compares the First Wave of each Condition with the pinned Runs. The Second Wave of `full` sizes the comparison against the Baseline Condition. Each Pin comparison gives its own estimate of `detectable`. The interval alone decides whether the Role sustained its score within the margin.
 
 The Store keeps `lite` cheap during iteration. A Baseline Session loads no Plugin. A Plugin edit therefore never invalidates it. The first `lite` of a Suite pays for the Baseline Condition once. When the Plugin is unchanged, `lite` reuses the First Wave of both Conditions from the Store and costs nothing.
 
