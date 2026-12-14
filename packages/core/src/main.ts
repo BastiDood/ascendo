@@ -1,155 +1,87 @@
-/**
- * Simulates the waves of `full` on synthetic pass/fail runs and checks that the adaptive procedure
- * keeps the rate of false verdicts at or below 2.5%. It runs the real planner and the real verdict.
- * A simulated rate is itself an estimate. The check therefore fails only when the whole interval of
- * the rate lies above the bound.
- * Run it with `pnpm --filter @ascendo/core simulate`. It exits with 1 when a false-verdict rate is
- * above the bound.
- */
+/** Runs the planner and Verdicts without a Harness or paid Runs. */
 import { stdout } from 'node:process';
 
 import { Command, InvalidArgumentError } from '@commander-js/extra-typings';
-import { fsum } from 'd3-array';
 
-import { CONDITIONS } from '#run/condition.ts';
-import type { Role } from '#run/role.ts';
-import {
-	hypothesisOf,
-	judgeRoles,
-	plannedRuns,
-	waveStopOf,
-	sizedCasesOf,
-	tallyOf,
-	wilson,
-	type SizedCase,
-	type SizedRun,
-	type SizingReason,
-	type Verdict,
-} from '#run/score/index.ts';
-import { DEFAULT_MAX_RUNS, FIRST_WAVE } from '#run/wave.ts';
+import { VERDICTS, wilson, type Verdict } from '#run/score/index.ts';
+
+import type { Outcome } from './simulate/index.ts';
+import { SCENARIOS } from './simulate/scenarios.ts';
 
 const BOUND = 0.025;
+/** Keep only the running totals for a series. Memory stays constant as replications increase. */
+class Series {
+	readonly verdicts = new Map<Verdict, number>();
+	readonly stops = new Map<Outcome['reason'], number>();
+	length = 0;
+	finished = 0;
+	errors = 0;
+	estimates = 0;
+	total = 0;
+	excluded = 0;
+	runs = 0;
+	paid = 0;
+	withoutTrigger?: number;
 
-/** The true pass rates of one case in the baseline and with the plugin. */
-interface Rates {
-	readonly baseline: number;
-	readonly plugin: number;
+	add({ verdict, reason, finished, completed, runs, paid, triggered }: Outcome) {
+		++this.length;
+		this.verdicts.set(verdict.verdict, (this.verdicts.get(verdict.verdict) ?? 0) + 1);
+		this.stops.set(reason, (this.stops.get(reason) ?? 0) + 1);
+		this.finished += finished;
+		this.errors += finished - completed;
+		this.excluded += verdict.excluded.length;
+		this.runs += runs;
+		this.paid += paid;
+		if (typeof verdict.estimate !== 'undefined') {
+			this.total += verdict.estimate;
+			++this.estimates;
+		}
+		if (typeof triggered !== 'undefined') {
+			this.withoutTrigger = (this.withoutTrigger ?? 0) + Number(triggered === 0);
+		}
+	}
 }
-
-interface Scenario {
-	readonly name: string;
-	readonly role: Role;
-	readonly cases: readonly Rates[];
-	/** The verdict that would be false here. */
-	readonly falseVerdict?: Verdict;
-	/** The verdict that is correct here. */
-	readonly correctVerdict?: Verdict;
-}
-
-interface Outcome {
-	readonly verdict: Verdict;
-	readonly runs: number;
-	readonly reason: SizingReason;
-}
-
-const SCENARIOS: readonly Scenario[] = [
-	{
-		name: 'canary: plugin 0.90 against baseline 1.00, at the margin',
-		role: 'canary',
-		cases: twelve({ baseline: 1, plugin: 0.9 }),
-		falseVerdict: 'SUSTAINED',
-	},
-	{
-		name: 'canary: plugin 0.85 against baseline 1.00',
-		role: 'canary',
-		cases: twelve({ baseline: 1, plugin: 0.85 }),
-		falseVerdict: 'SUSTAINED',
-		correctVerdict: 'REGRESSED',
-	},
-	{
-		name: 'canary: the plugin breaks 2 of 12 cases, at the margin',
-		role: 'canary',
-		cases: [
-			...twelve({ baseline: 1, plugin: 1 }).slice(2),
-			{ baseline: 1, plugin: 0.4 },
-			{ baseline: 1, plugin: 0.4 },
-		],
-		falseVerdict: 'SUSTAINED',
-	},
-	{
-		name: 'canary: both conditions 1.00',
-		role: 'canary',
-		cases: twelve({ baseline: 1, plugin: 1 }),
-		correctVerdict: 'SUSTAINED',
-	},
-	{
-		name: 'canary: both conditions 0.97',
-		role: 'canary',
-		cases: twelve({ baseline: 0.97, plugin: 0.97 }),
-		correctVerdict: 'SUSTAINED',
-	},
-	{
-		name: 'target: no effect on cases from 0.2 to 0.8',
-		role: 'target',
-		cases: spread({ low: 0.2, width: 0.6, gain: 0 }),
-		falseVerdict: 'IMPROVED',
-	},
-	{
-		name: 'target: a gain of 0.20 on cases from 0.2 to 0.6',
-		role: 'target',
-		cases: spread({ low: 0.2, width: 0.4, gain: 0.2 }),
-		correctVerdict: 'IMPROVED',
-	},
-];
 
 new Command('simulate')
 	.description(
-		'Run the waves and the verdict of core on synthetic suites, and exit with 1 when a false-verdict rate is significantly above 2.5%.',
+		'Run the planner and Verdicts on synthetic Suites. Exit with 1 when a calibration scenario exceeds the 2.5% false-Verdict bound.',
 	)
 	.option(
 		'--replications <count>',
-		'The synthetic suites for each scenario.',
+		'The synthetic Suites for each scenario with random outcomes.',
 		parseCount,
-		// At 2.5%, this many suites measure a rate to about ±0.2 points.
+		// At 2.5%, this many Suites measure a rate to about 0.2 percentage points.
 		20_000,
 	)
 	.action(({ replications }) => {
 		const random = generator(20_261_202);
 		let failed = false;
-		for (const scenario of SCENARIOS) {
-			const outcomes = Array.from({ length: replications }, () => simulate(scenario, random));
-
-			const { name, falseVerdict, correctVerdict } = scenario;
-			const lines = [name];
-			if (typeof falseVerdict !== 'undefined') {
-				const { lower, upper } = wilson({
-					successes: countOf(outcomes, falseVerdict),
-					runs: replications,
-				});
-				const over = lower > BOUND;
-				failed ||= over;
-				lines.push(
-					`  false ${falseVerdict}: ${percent(countOf(outcomes, falseVerdict) / replications)} (${percent(lower)} to ${percent(upper)})${over ? ', above 2.5%' : ''}`,
-				);
+		for (const { name, falseVerdict, sample, deterministic } of SCENARIOS) {
+			const series = new Map<string, Series>();
+			const trials = deterministic ? 1 : replications;
+			for (let replication = 0; replication < trials; ++replication) {
+				for (const [label, outcome] of Object.entries(sample(random))) {
+					series.getOrInsertComputed(label, () => new Series()).add(outcome);
+				}
 			}
 
-			if (typeof correctVerdict !== 'undefined') {
-				lines.push(
-					`  correct ${correctVerdict}: ${percent(countOf(outcomes, correctVerdict) / replications)}`,
-				);
+			const lines = [
+				`${name} [${typeof falseVerdict === 'undefined' ? 'diagnostic' : 'calibration'}]`,
+			];
+			for (const [label, outcomes] of series) {
+				if (label !== 'full') lines.push(`  ${label}`);
+				if (typeof falseVerdict !== 'undefined') {
+					const successes = outcomes.verdicts.get(falseVerdict) ?? 0;
+					const { lower, upper } = wilson({ successes, runs: outcomes.length });
+					const over = lower > BOUND;
+					failed ||= over;
+					lines.push(
+						`    false ${falseVerdict}: ${percent(successes / outcomes.length)} (95% CI ${percent(lower)} to ${percent(upper)})${over ? ', above 2.5%' : ''}`,
+					);
+				}
+				lines.push(...summaryOf(outcomes));
 			}
-
-			const meanRuns = fsum(outcomes, ({ runs }) => runs) / outcomes.length;
-			const reasons = Object.entries(Object.groupBy(outcomes, ({ reason }) => reason)).map(
-				([reason, group]) => `${reason} ${percent(group.length / outcomes.length)}`,
-			);
-			lines.push(
-				`  mean runs per case: ${meanRuns.toFixed(2)}`,
-				`  stops: ${reasons.join(', ')}`,
-				'',
-			);
-
-			stdout.write(`${lines.join('\n')}\n`);
+			stdout.write(`${lines.join('\n')}\n\n`);
 		}
 		if (failed) process.exitCode = 1;
 	})
@@ -161,25 +93,7 @@ function parseCount(text: string) {
 	throw new InvalidArgumentError('It must be a positive integer.');
 }
 
-function twelve(rates: Rates) {
-	return Array.from({ length: 12 }, () => rates);
-}
-
-interface Spread {
-	readonly low: number;
-	readonly width: number;
-	readonly gain: number;
-}
-
-/** 12 cases whose baseline rates run evenly from `low` to `low + width`. Each plugin rate is `gain` above its baseline. */
-function spread({ low, width, gain }: Spread) {
-	return Array.from({ length: 12 }, (_, index) => {
-		const baseline = low + (width * index) / 11;
-		return { baseline, plugin: baseline + gain } satisfies Rates;
-	});
-}
-
-/** The minimal standard generator of Park and Miller, seeded so that every run draws the same runs. */
+/** The minimal standard generator of Park and Miller. */
 function generator(seed: number) {
 	let state = seed;
 	return () => {
@@ -188,60 +102,36 @@ function generator(seed: number) {
 	};
 }
 
-/**
- * Runs the two waves of one synthetic role the way `runWaves` does, then takes its verdict. Every
- * run completes. The runs reach the planner through `sizedCasesOf`.
- */
-function simulate({ role, cases }: Scenario, random: () => number) {
-	const ids = cases.map((_, index) => String(index));
-	const runs: SizedRun[] = [];
-	drawWave(runs, cases, random, { first: 1, last: FIRST_WAVE });
-	const planned = plannedRuns(sizedCasesOf(ids, runs), {
-		runs: FIRST_WAVE,
-		maxRuns: DEFAULT_MAX_RUNS,
-	});
-	drawWave(runs, cases, random, { first: FIRST_WAVE + 1, last: planned });
-
-	const sized = sizedCasesOf(ids, runs);
-	const { reason } = waveStopOf(sized, { runs: planned, maxRuns: DEFAULT_MAX_RUNS });
-	return { verdict: verdictOf(role, sized), runs: planned, reason } satisfies Outcome;
-}
-
-/** Draws the attempts `first` to `last` of every case in each condition into `runs`. */
-function drawWave(
-	runs: SizedRun[],
-	cases: readonly Rates[],
-	random: () => number,
-	{ first, last }: { readonly first: number; readonly last: number },
-) {
-	for (const [index, rates] of cases.entries()) {
-		for (const condition of CONDITIONS) {
-			for (let attempt = first; attempt <= last; ++attempt) {
-				const score = random() < rates[condition] ? 1 : 0;
-				runs.push({ case: String(index), condition, status: 'completed', score });
-			}
-		}
-	}
-}
-
-function verdictOf(role: Role, cases: readonly SizedCase[]) {
-	const [verdict] = judgeRoles(
-		cases.map(({ baseline, plugin }, index) => ({
-			id: String(index),
-			role,
-			subject: tallyOf(plugin),
-			reference: tallyOf(baseline),
-		})),
-		hypothesisOf,
+function summaryOf({
+	length,
+	verdicts,
+	stops,
+	estimates,
+	total,
+	excluded,
+	runs,
+	paid,
+	errors,
+	finished,
+	withoutTrigger,
+}: Series) {
+	const rates = VERDICTS.map(
+		verdict => `${verdict} ${percent((verdicts.get(verdict) ?? 0) / length)}`,
 	);
-	// A role with a case always has a verdict. A missing one is therefore a broken invariant, not an outcome.
-	if (typeof verdict === 'undefined') throw new TypeError(`The ${role} role has no verdict.`);
-	return verdict.verdict;
-}
-
-function countOf(outcomes: readonly Outcome[], verdict: Verdict) {
-	const { length } = outcomes.filter(outcome => outcome.verdict === verdict);
-	return length;
+	const reasons = Array.from(stops, ([reason, count]) => `${reason} ${percent(count / length)}`);
+	const estimate = estimates > 0 ? (total / estimates).toFixed(3) : 'unavailable';
+	const lines = [
+		`    Verdicts: ${rates.join(', ')}`,
+		`    Mean score difference: ${estimate}, mean excluded Cases: ${(excluded / length).toFixed(2)}`,
+		`    Mean planned Runs per Case per Condition: ${(runs / length).toFixed(2)}, mean new Runs per Suite: ${(paid / length).toFixed(2)}, errored Runs: ${percent(errors / finished)}`,
+		`    Stops: ${reasons.join(', ')}`,
+	];
+	if (typeof withoutTrigger !== 'undefined') {
+		lines.push(
+			`    Suites with no completed Run that reached the Trigger: ${percent(withoutTrigger / length)}`,
+		);
+	}
+	return lines;
 }
 
 function percent(value: number) {

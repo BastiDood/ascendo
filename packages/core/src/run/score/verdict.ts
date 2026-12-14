@@ -62,51 +62,60 @@ export function judgeRoles(
 ) {
 	return ROLES.reduce<RoleVerdict[]>((verdicts, role) => {
 		const members = cases.filter(({ role: caseRole }) => caseRole === role);
-		if (members.length > 0) verdicts.push(judgeRole(role, hypothesisFor(role), members));
+		if (members.length > 0) {
+			const { verdict } = judgeRole(role, hypothesisFor(role), members);
+			verdicts.push(verdict);
+		}
 		return verdicts;
 	}, []);
 }
 
-// The two branches carry different optional fields. The return type thus names the union they share.
-function judgeRole(
+/** The simulator can compare several intervals on the same counted Cases. */
+export function judgeRole(
 	role: Role,
 	hypothesis: Hypothesis,
 	members: readonly JudgedCase[],
-): RoleVerdict {
-	const counted = members.filter(member => isCounted(member));
-	const excluded = members.reduce<string[]>((ids, member) => {
-		if (!isCounted(member)) ids.push(member.id);
-		return ids;
-	}, []);
+) {
+	const counted: JudgedCase[] = [];
+	const excluded: string[] = [];
+	for (const member of members) {
+		if (!isCounted(member)) {
+			excluded.push(member.id);
+			continue;
+		}
+		counted.push(member);
+	}
 	if (counted.length === 0) {
-		return {
+		const verdict: RoleVerdict = {
 			role,
 			...hypothesis,
 			cases: 0,
 			excluded,
 			verdict: 'INCONCLUSIVE',
-		} satisfies RoleVerdict;
+		};
+		return { verdict, counted };
 	}
 
-	const { differences, estimate, union } = unionInterval(counted);
+	const evidence = unionInterval(counted);
+	const { estimate, union } = evidence;
 	// A difference of scores lies in [-1, 1]. The reported interval thus does too.
 	const interval = {
 		lower: Math.max(-1, union.lower),
 		upper: Math.min(1, union.upper),
 	} satisfies Interval;
-	const verdict = verdictOf(hypothesis, interval);
-	return {
+	const verdict: RoleVerdict = {
 		role,
 		...hypothesis,
-		cases: differences.length,
+		cases: counted.length,
 		excluded,
 		subjectMean: fsum(counted, ({ subject }) => rateOf(subject)) / counted.length,
 		referenceMean: fsum(counted, ({ reference }) => rateOf(reference)) / counted.length,
 		estimate,
 		interval,
-		verdict,
+		verdict: verdictOf(hypothesis, interval),
 		detectable: detectable(union, estimate),
-	} satisfies RoleVerdict;
+	};
+	return { verdict, counted, evidence };
 }
 
 export type Evidence = ReturnType<typeof unionInterval>;
