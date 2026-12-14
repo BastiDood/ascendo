@@ -2,6 +2,9 @@
 
 _Ascendo is a harness-agnostic offline evaluation framework for statistically significant results._
 
+> [!CAUTION]
+> **Ascendo is still highly experimental.** Minor releases in the `0.x` series can introduce breaking changes to the layout and contents of `.ascendo/` directories, CLI flags, configuration keys + values, report formats, and harness adapter defaults.
+
 Many eval harnesses (such as [`claude plugin eval`](https://code.claude.com/docs/en/plugin-evals), [Mastra](https://mastra.ai/docs/evals/overview), and [`eve eval`](https://eve.dev/docs/evals)) compare pass counts and mean scores against fixed thresholds. None of them tests whether a change in score indeed exceeds the noise of a nondeterministic agent. Each case also gets a fixed number of runs; nothing checks whether that number is enough. Anecdotally, agents then loop over insignificant feedback that model variance alone explains. In practice, that means spending more time and tokens (money!) looping on nothing-burgers.
 
 Even a real change in score is hard to attribute. Because these harnesses fold every case into one score, a plugin that improves on its own tasks can quietly break unrelated ones. A naïve total then hides the breakage behind the aggregate score. A fixed threshold also cannot tell a plugin regression from a model update.
