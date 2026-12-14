@@ -44,7 +44,7 @@ The typography plugin of Tailwind styles the prose. Its colors read the tokens o
 The guides introduce their examples independently. Radio controls and CSS switch between related diagrams without a client script.
 
 - Cases compares independent starting states with shared and nested Turns. Fake Servers follows a Tool call through success, a Tool error, and a handler exception.
-- Verdicts shows how the paired and Newcombe intervals contribute to the final interval.
+- Verdicts shows how the paired and Newcombe intervals contribute to the final interval. Reports compares distributions of Cases across root Recordings and shows how each Condition compares with the Pin.
 - Cache Reuse shows how the Store groups evidence by agent runtime, Chain, Generation, and Attempt. It lets the reader choose an edit to compare Recordings, Sessions, grades, and Votes across both Conditions. A timeline shows how reverting an edit can recover a Generation.
 
 ## Islands

@@ -1,0 +1,84 @@
+---
+import { Pill } from '@ascendo/ui/pill.tsx';
+
+import DiagramTab from '#features/docs/diagram-tab.astro';
+import DiagramTabs from '#features/docs/diagram-tabs.astro';
+
+const LAYOUTS = [
+	{
+		label: 'Evenly Split',
+		value: 'even',
+		sizes: [2, 2, 2, 2, 2, 2, 2, 2, 2],
+		description:
+			'Each lookup leads to two cases. If the agent selects the wrong order at root A, only 2 of the 18 cases inherit that mistake.',
+	},
+	{
+		label: 'Concentrated',
+		value: 'concentrated',
+		sizes: [10, 1, 1, 1, 1, 1, 1, 1, 1],
+		description:
+			'Ten cases resume the lookup at root A. The same mistake now affects the starting state of more than half the cases in the verdict.',
+	},
+];
+---
+
+<DiagramTabs legend="Compare Root Recordings" class="grid-cols-2">
+	{LAYOUTS.map(({ label, value, sizes, description }, index) => {
+		const total = sizes.reduce((sum, size) => sum + size, 0);
+		const largest = Math.max(...sizes);
+
+		return (
+			<DiagramTab
+				name="roots"
+				value={value}
+				checked={index === 0}
+				label={label}
+				description={description}
+				class="row-start-2"
+			>
+				<div class="min-w-0 px-4 py-5 @xl:px-5">
+					<div class="flex flex-wrap justify-center gap-2 text-xs tabular-nums">
+						<Pill kind="Root Recordings" tone="neutral">
+							{sizes.length}
+						</Pill>
+						<Pill kind="Largest Root" tone="caution">
+							{largest}/{total}
+						</Pill>
+					</div>
+					<div
+						class="mt-5 grid gap-x-0.5 @md:gap-x-1"
+						style={{ gridTemplateColumns: `repeat(${total}, minmax(0, 1fr))` }}
+					>
+						{sizes.map((size, root) => (
+							<div
+								class="grid grid-cols-subgrid"
+								style={{ gridColumn: `span ${size}` }}
+							>
+								{Array.from({ length: size }, () => (
+									<span
+										aria-hidden="true"
+										class:list={[
+											'h-7 rounded-sm',
+											size === largest ? 'bg-series-1' : 'bg-series-1/35',
+										]}
+									></span>
+								))}
+								<span
+									aria-hidden="true"
+									class="col-span-full mt-1 h-2 rounded-b-sm border-x border-b border-muted-foreground"
+								></span>
+								<span class="col-span-full mt-1 text-center font-mono text-xs text-muted-foreground">
+									<span class="sr-only">Root </span>
+									{String.fromCharCode(65 + root)}
+									<span class="sr-only">
+										, {size} {size === 1 ? 'case' : 'cases'}
+									</span>
+								</span>
+							</div>
+						))}
+					</div>
+				</div>
+			</DiagramTab>
+		);
+	})}
+</DiagramTabs>

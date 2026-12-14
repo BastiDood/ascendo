@@ -5,9 +5,11 @@ section: Reading Results
 order: 2
 ---
 
+import PinComparison from './pin-comparison.astro';
+import RootRecordings from './root-recordings.astro';
 import { GradingSpecimen } from '#features/demos/grading-specimen.tsx';
 
-Start with the [verdict](/docs/verdicts/) for each [role](/docs/glossary/#role). Did the plugin help on targets? Did it preserve what already worked on canaries? Then look for cases that explain the result. A single failed run is a clue to investigate.
+A change to a skill can improve the average score while breaking a workflow that used to pass. Start with the [verdict](/docs/verdicts/) for each [role](/docs/glossary/#role) to see whether the plugin helped on targets and preserved existing behavior on canaries. Then compare individual [cases](/docs/glossary/#case) to find which workflows changed.
 
 ## Triage a Report
 
@@ -17,21 +19,32 @@ Start with the [verdict](/docs/verdicts/) for each [role](/docs/glossary/#role).
 
 ### Check What the Report Covers
 
-The report compares two conditions. Baseline runs leave out your plugin. Plugin runs include it. Cases under `excluded` lack a finished run on one side. They are not part of the verdict.
+Ascendo runs each case without your plugin (**Baseline**) and with it (**Plugin**). A case needs at least one completed run in each condition to count toward the verdict. The report lists the remaining cases under `excluded`.
 
-If the run stopped early (`interrupt`, `rate_limit`, or `error`), only completed runs count. The verdict can still swing either way. The next `asc run` keeps them and fills in the rest. A case with fewer than 3 finished plugin runs starts its plugin runs over instead.
+If the run stopped early (`interrupt`, `rate_limit`, or `error`), only completed runs count. The verdict may change as more runs finish. The next `asc run` reuses completed runs and schedules the rest. A case with fewer than 3 finished plugin runs starts its plugin runs over instead.
 
 ### Read the Verdict of Each Role
 
-`INCONCLUSIVE` means "cannot tell yet". For canaries, `SUSTAINED` means the whole interval stays above a loss of 10 percentage points. A full evaluation can narrow the interval. Use `detectable` as a planning estimate of precision. [Detectable](/docs/verdicts/#detectable) explains the estimate.
+Ascendo weights all cases in a verdict equally. When you compare an edit with a [pin](/docs/glossary/#pin), only matching cases with completed runs on both sides contribute to that comparison.
+
+For canaries, `SUSTAINED` means the entire confidence interval lies above the allowed loss of 10 percentage points. If the interval includes that threshold, the verdict is `INCONCLUSIVE`. A full evaluation can narrow the interval. Use [`detectable`](/docs/verdicts/#detectable) to estimate how large a change the evaluation can distinguish.
 
 ### Root Recordings
 
-Open the branch icon in the **Roots** column of the HTML report. The terminal shows the same count under **Root Recordings**. Both appear only when a counted case continues a turn.
+Suppose a support agent looks up an order in the first turn of a [conversation](/docs/cases/#conversations). Several cases continue that conversation to test refunds, replacements, and cancellations. If the agent selects the wrong order, every case that resumes the same [recording](/docs/glossary/#recording) inherits that mistake.
 
-If six cases branch from two first turns, the report shows two root recordings per condition. Later turns on those branches share the same earlier history. Cases that start from their own world add no recording. Each comparison with the pin counts only the cases it can compare.
+**Cases that share a starting point can succeed or fail together.** The confidence interval treats cases as independent. When several cases share the same history, the interval can be too narrow to describe performance on new conversations.
 
-Shared history can make several cases succeed or fail together. The interval treats cases as independent. It can look too narrow for new conversations. Even distinct recordings can cover similar prompts. Use the count to [plan more varied starts](/docs/suite-design/#count-distinct-scenarios).
+When a case in the verdict continues a turn, select the branch icon in the **Roots** column of the HTML report. The terminal shows the same figures under **Root Recordings**.
+
+- **Root Recordings** counts distinct first turns per condition. Branches that share a first turn count once, even if they resume different turns later in the conversation.
+- **Largest Root** shows how many cases descend from the most common first turn out of all cases in the verdict. Cases that start from their own world contribute to the total but share no recording.
+
+Both suites below have 18 cases and nine root recordings per condition. Each block represents a case. Each bracket groups the cases that share a first turn. Switch tabs to see how many cases depend on the lookup at root A.
+
+<RootRecordings />
+
+More runs help estimate how reliably the agent handles the orders in your suite. To test whether the skill works across different orders, [vary the starting points](/docs/suite-design/#count-distinct-scenarios). For example, include a partially shipped order and an order with several similar items. Separate recordings of the same lookup can still leave both situations untested.
 
 ### Read Why the Waves Stopped
 
@@ -83,14 +96,18 @@ Each agent runtime has its own pin in `.ascendo/pins/`. Commit `.ascendo/pins/` 
 
 ### Comparisons
 
-Every `asc run` compares the plugin runs with their pinned counterparts. That comparison decides the exit code. The baseline runs get the same treatment. Their comparison shows what an update of the agent runtime changed on its own. It does not affect the exit code.
+Suppose you pinned a full evaluation of a support plugin. You then edited its refund skill to handle orders with several items. Did the agent get better at refunding just the eligible item? The plugin comparison measures how scores changed since the pin **with the plugin loaded**. The baseline comparison measures the change **without the plugin**. If both scores fell, look for changes that could affect both conditions, such as an update to the agent runtime.
 
-The comparison uses the same test as the [verdict](/docs/verdicts/#pinned-comparisons). The pinned runs take the place of the baseline runs. Both roles use the floor of a canary:
+For each condition, Ascendo subtracts the pinned score from the current score on each matching case. It applies the [verdict test](/docs/verdicts/#pinned-comparisons) to those differences. Both roles use the floor of a canary.
 
 - `REGRESSED` when the whole interval lies below -10 percentage points.
 - `IMPROVED` when the whole interval lies above 0.
 - `SUSTAINED` when the interval stays above -10 percentage points but includes zero or lies below it.
 - `INCONCLUSIVE` otherwise.
+
+Compare four possible reports for the refund targets. Each dot shows the mean change in percentage points. The bar spans its 95% confidence interval. The dashed line marks the floor at -10 points. These examples assume the evaluation finished without conflicts or errors and no other role regressed.
+
+<PinComparison />
 
 > [!NOTE] False Alarms
 > At the regression threshold, the nominal one-sided false alarm rate is 2.5% for a 95% interval. A short evaluation can still miss smaller changes.

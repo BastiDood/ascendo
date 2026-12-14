@@ -1,0 +1,85 @@
+---
+import { IntervalAxis, IntervalPlot } from '@ascendo/ui/interval.tsx';
+import { VERDICT_TONE } from '@ascendo/ui/verdict.ts';
+
+import DiagramTab from '#features/docs/diagram-tab.astro';
+import DiagramTabs from '#features/docs/diagram-tabs.astro';
+
+const DOMAIN = { extent: 0.5 };
+
+const STEADY = { lower: -0.06, estimate: 0, upper: 0.06, verdict: 'SUSTAINED' } as const;
+const DROP = { lower: -0.3, estimate: -0.22, upper: -0.14, verdict: 'REGRESSED' } as const;
+
+const EXAMPLES = [
+	{
+		label: 'Plugin Gain',
+		value: 'gain',
+		baseline: STEADY,
+		plugin: { lower: 0.04, estimate: 0.12, upper: 0.2, verdict: 'IMPROVED' },
+		description:
+			'With the plugin, the mean score rose by 12 points. The whole interval is above zero. Check which refund cases account for the gain.',
+	},
+	{
+		label: 'Plugin Loss',
+		value: 'loss',
+		baseline: STEADY,
+		plugin: DROP,
+		description:
+			'Even the upper bound of the plugin interval is below the floor. Start with the cases that used the edited skill.',
+	},
+	{
+		label: 'Baseline Loss',
+		value: 'baseline',
+		baseline: DROP,
+		plugin: STEADY,
+		description:
+			'The agent did worse without the plugin. Check whether the agent runtime changed since the pin. A baseline regression alone leaves the exit code at 0.',
+	},
+	{
+		label: 'Uncertain Loss',
+		value: 'uncertain',
+		baseline: STEADY,
+		plugin: { lower: -0.24, estimate: -0.12, upper: 0, verdict: 'INCONCLUSIVE' },
+		description:
+			'The estimated loss exceeds 10 points. The interval still includes smaller losses, so the report cannot establish a regression.',
+	},
+] as const;
+---
+
+<DiagramTabs legend="Compare Each Condition with the Pin" class="grid-cols-2 @xl:grid-cols-4">
+	{EXAMPLES.map(({ label, value, baseline, plugin, description }, index) => (
+		<DiagramTab
+			name="pin"
+			value={value}
+			checked={index === 0}
+			label={label}
+			description={description}
+			class="row-start-3 @xl:row-start-2"
+		>
+			<div class="grid gap-3 p-4 tabular-nums @xl:p-5">
+				{[baseline, plugin].map(({ verdict, estimate, lower, upper }, row) => (
+					<div>
+						<div class="mb-2 flex flex-wrap items-center justify-between gap-1">
+							<strong>{row === 0 ? 'Baseline' : 'Plugin'} vs. Pin</strong>
+							<span class={VERDICT_TONE[verdict].mark}>{verdict}</span>
+						</div>
+						<div class="px-5 [&>div]:min-w-0">
+							<IntervalPlot
+								domain={DOMAIN}
+								floor={-0.1}
+								interval={{ lower, upper }}
+								estimate={estimate}
+								fill={VERDICT_TONE[verdict].fill}
+								confidence={0.95}
+							/>
+							<IntervalAxis domain={DOMAIN} />
+						</div>
+					</div>
+				))}
+				<span class="justify-self-end font-mono text-xs">
+					Exit Code {plugin.verdict === 'REGRESSED' ? 2 : 0}
+				</span>
+			</div>
+		</DiagramTab>
+	))}
+</DiagramTabs>
