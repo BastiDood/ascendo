@@ -30,16 +30,24 @@ Use Node.js 26.5.0 or later in the 26.x line. Ascendo uses experimental text imp
 
 ### Install the Packages
 
-- Install the CLI from `@ascendo/cli`.
-- Install `@ascendo/core` for the framework configuration.
+- Install the CLI from [`@ascendo/cli`](./packages/cli).
+- Install [`@ascendo/core`](./packages/core) for the framework configuration.
 - Install one adapter per agent runtime:
-  - `@ascendo/adapter-claude` for Claude Code
-  - `@ascendo/adapter-codex` for Codex.
+  - [`@ascendo/adapter-claude`](./packages/adapter-claude) for Claude Code
+  - [`@ascendo/adapter-codex`](./packages/adapter-codex) for Codex.
+- The example includes two optional packages.
+  - [`@ascendo/state-drizzle`](./packages/state-drizzle) stores fake server state in SQLite.
+  - [`@ascendo/reporter-html`](./packages/reporter-html) adds a browsable report with charts. The CLI loads it automatically.
 - Install the [Agent Skills](#agent-skills). These are automatically offered by `pnpm`; other package managers don't support it _yet._
 
 ```sh
 # Example: Claude Code
-pnpm add --save-dev @ascendo/cli @ascendo/core @ascendo/adapter-claude
+pnpm add --save-dev \
+  @ascendo/cli \
+  @ascendo/core \
+  @ascendo/adapter-claude \
+  @ascendo/state-drizzle \
+  @ascendo/reporter-html
 ```
 
 ### Configure the Project
@@ -58,12 +66,16 @@ Add `.ascendo/local/types/**/*.d.ts` to `include` in `tsconfig.json`. Then write
 ```ts
 import { claude } from '@ascendo/adapter-claude';
 import type { Config } from '@ascendo/core';
+import { DRIZZLE } from '@ascendo/state-drizzle';
 
 export default {
 	harness: claude({ model: 'claude-sonnet-5-5' }),
+	database: DRIZZLE,
 	concurrency: 4, // default: 1
 } satisfies Config;
 ```
+
+If you skip `@ascendo/state-drizzle`, omit the `DRIZZLE` import and the `database` setting. The [Quickstart](https://ascendo.run/docs/quickstart/) also shows the Codex configuration.
 
 ### Write the First Case
 
@@ -74,13 +86,17 @@ Each case is a directory below `evals/+cases/`. Its path there is its ID. Write 
 role: target
 ---
 
-Triage the failing tests in this repository.
+Explain this failing test and suggest a fix.
+
+The test expects the total for three items at $4 each to be $12.
+It got $7. The function returns `quantity + unitPrice`.
 ```
 
 Write a grader in `+graders/`. A `.md` grader is a judge: a model grades the run against its rubric.
 
 ```md
-PASS when the reply names the cause of every failing test. FAIL otherwise.
+PASS if the reply identifies addition as the cause and suggests
+multiplying quantity by unit price. FAIL otherwise.
 ```
 
 ### Run the Evaluation
