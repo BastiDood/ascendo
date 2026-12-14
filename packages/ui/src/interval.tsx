@@ -40,7 +40,7 @@ export function IntervalPlot({
 }: IntervalPlotProps) {
 	const at = positionOf(domain, floor);
 	return (
-		<div class="relative h-10 w-full min-w-64">
+		<div class="relative h-10 w-full min-w-64 whitespace-nowrap">
 			{ticksOf(domain).map(tick => (
 				<div
 					class={cn('absolute inset-y-0 w-px', 'bg-border', {
