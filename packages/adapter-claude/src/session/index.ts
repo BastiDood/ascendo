@@ -169,6 +169,8 @@ export async function runSession({
 				disableBundledSkills: true,
 			},
 			settingSources: [],
+			// Over stdin, so that the settings stay off the command line. The first request waits for them.
+			settingsDelivery: 'initialize',
 			persistSession: persist,
 			strictMcpConfig: true,
 		},
