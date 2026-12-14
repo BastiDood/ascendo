@@ -7,6 +7,8 @@ import PageButton from '#features/docs/page-button.astro';
 import Sidebar from '#features/docs/sidebar.astro';
 import BaseLayout from '#layout/index.astro';
 
+import PageOutline from './page-outline.astro';
+
 interface Props {
 	title: string;
 	description: string;
@@ -53,13 +55,7 @@ const SIDEBAR =
 			{outline.length > 1 ? (
 				<details class="mb-6 rounded-md border bg-muted/20 p-3 text-sm xl:hidden">
 					<summary class="cursor-pointer font-medium">On This Page</summary>
-					<ul class="mt-2 space-y-2">
-						{outline.map(({ slug, text }) => (
-							<li>
-								<a href={`#${slug}`}>{text}</a>
-							</li>
-						))}
-					</ul>
+					<PageOutline headings={outline} variant="compact" />
 				</details>
 			) : null}
 			<article class="prose max-w-none wrap-anywhere prose-th:wrap-normal prose-headings:font-semibold prose-headings:tracking-tight prose-a:font-normal prose-a:text-info prose-a:no-underline prose-a:hover:underline prose-pre:rounded-lg prose-pre:border prose-pre:whitespace-pre">
@@ -75,18 +71,7 @@ const SIDEBAR =
 		<aside class={cn(SIDEBAR, 'xl:block')}>
 			<nav aria-label="On this page" class="text-sm">
 				<h2 class="mb-3 font-semibold">On This Page</h2>
-				<ul class="space-y-2.5 border-l pl-4">
-					{outline.map(({ slug, text }) => (
-						<li>
-							<a
-								class="block text-pretty text-muted-foreground hover:text-info"
-								href={`#${slug}`}
-							>
-								{text}
-							</a>
-						</li>
-					))}
-				</ul>
+				<PageOutline headings={outline} variant="sidebar" />
 			</nav>
 		</aside>
 	</div>

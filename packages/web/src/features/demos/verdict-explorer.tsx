@@ -7,6 +7,8 @@ import { cn } from 'tailwind-variants';
 
 import { TabButton } from '#features/tab-button.tsx';
 
+import { RangeField } from './range-field.tsx';
+
 /** The margin of each Role, the Verdict that it earns when its question has the answer yes, and what that Verdict says. */
 const ROLES = {
 	target: { margin: 0, pass: 'IMPROVED', means: 'improves' },
@@ -89,38 +91,24 @@ export function VerdictExplorer(props: VerdictExplorerProps) {
 				}}
 			</div>
 			<div class="grid gap-3 sm:grid-cols-2">
-				<label class="grid gap-1">
-					<span class="flex justify-between">
-						Mean Difference <span class="font-mono">{formatChange(estimate())}</span>
-					</span>
-					<input
-						type="range"
-						min="-0.4"
-						max="0.4"
-						step="0.01"
-						value={estimate()}
-						onInput={({ currentTarget }) => {
-							setEstimate(currentTarget.valueAsNumber);
-						}}
-						class="accent-foreground"
-					/>
-				</label>
-				<label class="grid gap-1">
-					<span class="flex justify-between">
-						Half Width <span class="font-mono">{formatRate(half())}</span>
-					</span>
-					<input
-						type="range"
-						min="0.02"
-						max="0.4"
-						step="0.01"
-						value={half()}
-						onInput={({ currentTarget }) => {
-							setHalf(currentTarget.valueAsNumber);
-						}}
-						class="accent-foreground"
-					/>
-				</label>
+				<RangeField
+					label="Mean Difference"
+					min={-0.4}
+					max={0.4}
+					step={0.01}
+					value={estimate}
+					format={formatChange}
+					setValue={setEstimate}
+				/>
+				<RangeField
+					label="Half Width"
+					min={0.02}
+					max={0.4}
+					step={0.01}
+					value={half}
+					format={formatRate}
+					setValue={setHalf}
+				/>
 			</div>
 			<p class="text-muted-foreground">
 				The interval runs from{' '}

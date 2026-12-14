@@ -3,6 +3,8 @@ import { axisOf } from '@ascendo/ui/axis.ts';
 import { Lines, Panel, type Scales } from '@ascendo/ui/plot.tsx';
 import { createSignal } from 'solid-js';
 
+import { RangeField } from './range-field.tsx';
+
 /** The spread of the true differences across Cases. */
 const SIGMA_B = 0.15;
 /** The Run-to-Run noise of one difference with one Run per side. */
@@ -37,22 +39,15 @@ export function PrecisionExplorer() {
 					{runs()} Runs per Case
 				</span>
 			</div>
-			<label class="grid gap-1">
-				<span class="flex justify-between">
-					Runs per Case <span class="font-mono">{runs()}</span>
-				</span>
-				<input
-					type="range"
-					min="1"
-					max="10"
-					step="1"
-					value={runs()}
-					onInput={({ currentTarget }) => {
-						setRuns(currentTarget.valueAsNumber);
-					}}
-					class="accent-foreground"
-				/>
-			</label>
+			<RangeField
+				label="Runs per Case"
+				min={1}
+				max={10}
+				step={1}
+				value={runs}
+				format={String}
+				setValue={setRuns}
+			/>
 			<p class="text-muted-foreground">
 				Runs shrink only the noise of each case. Cases shrink both terms.
 			</p>

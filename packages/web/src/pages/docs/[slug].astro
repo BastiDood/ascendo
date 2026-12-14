@@ -3,7 +3,7 @@ import type { InferGetStaticPropsType } from 'astro';
 import { render } from 'astro:content';
 
 import { getSections } from '#features/docs/get-sections.ts';
-import DocsLayout from '#layout/docs.astro';
+import DocsLayout from '#layout/docs/index.astro';
 
 export async function getStaticPaths() {
 	const sections = await getSections();

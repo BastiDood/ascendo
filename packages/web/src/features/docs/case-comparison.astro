@@ -3,12 +3,8 @@ import { formatRate } from '@ascendo/format';
 import { scoreFill } from '@ascendo/ui/score.tsx';
 import { cn } from 'tailwind-variants';
 
-import RegistrationMarks from '#features/landing/registration-marks.astro';
-import {
-	PARTIAL_ORDER,
-	MISSPELLED_SKU,
-	DISCONTINUED_ITEM,
-} from '#features/landing/sample-suite.ts';
+import RegistrationMarks from '#features/registration-marks.astro';
+import { PARTIAL_ORDER, MISSPELLED_SKU, DISCONTINUED_ITEM } from '#features/sample-suite.ts';
 import { TabButton } from '#features/tab-button.tsx';
 
 const EXAMPLES = [

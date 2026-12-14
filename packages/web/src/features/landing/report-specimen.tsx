@@ -11,9 +11,8 @@ import { ShiftPlot } from '@ascendo/ui/shift-plot.tsx';
 import { VERDICT_TONE } from '@ascendo/ui/verdict.ts';
 import { cn } from 'tailwind-variants';
 
+import { CASES, RELIABILITY, VERDICTS } from '#features/sample-suite.ts';
 import { TabButton } from '#features/tab-button.tsx';
-
-import { CASES, RELIABILITY, VERDICTS } from './sample-suite.ts';
 
 const DOMAIN = { extent: 0.5 };
 const K = axisOf({ min: 1, max: 10, count: 9, format: String });
