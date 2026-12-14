@@ -4,7 +4,7 @@ import { DEFAULT_MAX_RUNS } from '#run/wave.ts';
 
 import { selectedEdit, successiveEdits } from './edits.ts';
 import { runTrial, type Random, type Scenario } from './index.ts';
-import { recordingScenarios } from './recordings.ts';
+import { groupedTrial, recordingScenarios } from './recordings.ts';
 
 interface Rates {
 	readonly baseline: number;
@@ -24,6 +24,26 @@ function partialScore(required: number, optional: number) {
 	]);
 	return score;
 }
+
+const COVERAGE = [
+	{
+		name: 'Asymmetric Target gain (mean zero)',
+		role: 'target',
+		// A complete loss on one tenth of roots offsets a gain of 1/9 on the rest.
+		rates: (random: Random) =>
+			random() < 0.1 ? { baseline: 1, plugin: 0 } : { baseline: 0, plugin: 1 / 9 },
+	},
+	{
+		name: 'Catastrophic Canary loss (mean 0.15)',
+		role: 'canary',
+		rates: (random: Random) => ({ baseline: 1, plugin: random() < 0.15 ? 0 : 1 }),
+	},
+	{
+		name: 'Independent Target Runs (gain 0.15)',
+		role: 'target',
+		rates: () => ({ baseline: 0.5, plugin: 0.65 }),
+	},
+] as const;
 
 export const SCENARIOS: readonly Scenario[] = [
 	{
@@ -155,7 +175,32 @@ export const SCENARIOS: readonly Scenario[] = [
 		name: 'Edit selection (no Target effect, 8 edits evaluated on the same Suite)',
 		sample: selectedEdit,
 	},
+	...coverageScenarios(),
 ];
+
+/** Keep the Case count and the number of first Turns fixed as the largest branch grows. */
+function* coverageScenarios() {
+	for (const sizes of [
+		[2, 2, 2, 2, 2, 2, 2, 2, 2],
+		[10, 1, 1, 1, 1, 1, 1, 1, 1],
+	]) {
+		const roots = sizes.flatMap((size, root) => Array.from({ length: size }, () => root));
+		const layout = `18 Cases, 9 roots, largest ${Math.max(...sizes)}`;
+		for (const { name, role, rates } of COVERAGE) {
+			yield {
+				name: `${name} (${layout})`,
+				sample(random) {
+					const cases = sizes.flatMap(size => {
+						const rate = rates(random);
+						return Array.from({ length: size }, () => rate);
+					});
+					const { full } = bernoulli(role, cases)(random);
+					return { 'by Case': full, 'same Runs by root Turn': groupedTrial(full, roots) };
+				},
+			} satisfies Scenario;
+		}
+	}
+}
 
 function bernoulli(role: Role, rates: readonly Rates[]) {
 	return (random: Random) => ({
