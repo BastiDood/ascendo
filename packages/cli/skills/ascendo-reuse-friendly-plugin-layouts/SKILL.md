@@ -16,6 +16,12 @@ Ascendo stores every Run. After an edit to your plugin, it reruns only the Cases
 3. **Expect skill front matter to be always loaded.** Every skill description reaches every Run. Changing one reruns every Case that loads the plugin. Batch such changes.
 4. **Give every skill a description.** Depending on the Agent Runtime, a skill without one either loads in full in every Run or fails to load.
 
+## Check Skill Edits Beyond the Cases You Tuned
+
+Repeated edits can overfit a skill to familiar Cases. Its scores can rise while it gets worse on other inputs. Edit the general rule the skill should follow. Check it occasionally on a prompt or World you did not use to guide the edit. A quick manual check can be enough.
+
+If you need fresh Plugin Runs for selected Cases that Ascendo would otherwise reuse, use `asc run lite --refresh plugin` with their Case globs. Refresh can replace the Recordings of the Turns those Cases continue. Other Cases that share a Recording can then rerun later.
+
 ## Keep What a Run Read Visible
 
 When you edit a plugin, every Case with a Pessimized Run for that plugin runs again.

@@ -4,7 +4,7 @@ A Pin saves the score tallies of a report as the reference. `asc pin` picks the 
 
 ## Comparisons
 
-Every `asc run` compares the Plugin Runs with their pinned counterparts. That comparison decides the exit code. The Baseline Runs get the same treatment. Their comparison shows what an update of the Agent Runtime changed on its own and does not affect the exit code.
+If the JSON report has a `pin` object, check `pin.report` for the reference ID and `pin.changes` for input changes. Match `pin.plugin[]` and `pin.baseline[]` by `role`. Only the Plugin comparison can trigger exit code 2. Use the Baseline comparison to check for changes without the plugin.
 
 | Exit Code | Meaning                                                                                      | What to Do                                                      |
 | --------- | -------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
@@ -13,7 +13,9 @@ Every `asc run` compares the Plugin Runs with their pinned counterparts. That co
 | `1`       | An Agent Runtime stopped early, a command failed, or the `asc run` conflicts with the Pin.   | Read the error or the conflict that `asc run` printed.          |
 | `0`       | Anything else. A Run that fails its Graders is a result. It is not a failure of the command. | Nothing.                                                        |
 
-If a Case was redefined since the Pin, Ascendo skips the comparison for it and lists it under `changed`. The definition of a Case covers its prompt and settings, its start state, its plugins, its Fake Servers, its `+graders/`, and the settings of each Judge.
+Skip Case IDs in `pin.changed`. They are new or their definitions changed. The definition of a Case covers its prompt and settings, its start state, its plugins, its Fake Servers, its `+graders/`, and the settings of each Judge.
+
+For each matched `cases[]` entry, look up `pin.cases[id]` by its full Case ID. With positive `runs`, use `total / runs` for the pinned mean and `details.passes / runs` for the pass rate when available. If `details` exists, count errors as `details.finished - runs`. Match `details.triggers` to the current Triggers by `plugin`, `kind`, and `name`. A missing `details` leaves only the score tally. Never infer pass counts from fractional scores.
 
 ## Conflicts
 

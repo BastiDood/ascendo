@@ -21,3 +21,5 @@ You need both. A plugin can improve every Target and still make the agent worse 
    - [Grade the final state with checks that both sides can pass.](./references/grading.md)
 2. **Power.** The Verdict must be precise enough to decide. More distinct Cases make it precise. More Runs of the same Cases help far less.
    - [Count distinct Cases, plan enough Canaries, and keep Runs from erroring.](./references/case-count.md)
+
+If you are tuning a skill against the same Cases, use `Skill(ascendo-reuse-friendly-plugin-layouts)` to check whether the edit works on an unseen variant.

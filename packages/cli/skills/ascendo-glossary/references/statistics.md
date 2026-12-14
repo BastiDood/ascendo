@@ -29,7 +29,7 @@ Let $s_d$ be the sample standard deviation of the $d_i$. Let $t_{0.975, N-1}$ be
 
 $[L, U]$ spans both. A Verdict therefore never claims more than either one supports. For example, if every Canary passes every Run on both sides, the paired interval shrinks to a single point. The Newcombe interval then decides. With 12 such Canaries, $L = -0.096$ and the Verdict is `SUSTAINED`. With 8, $L = -0.138$ and the Verdict is `INCONCLUSIVE`.
 
-`detectable` is the smallest true effect past the bound $-\delta$ that the test would catch 80% of the time. Let $h$ be the longer half of the interval. Let $z_p$ be the $p$ quantile of the standard normal distribution:
+`detectable` is a planning estimate of the smallest true effect past the bound $-\delta$ that the test would catch 80% of the time. It uses a normal approximation. Let $h$ be the longer half of the interval. Let $z_p$ be the $p$ quantile of the standard normal distribution:
 
 $$
 h = \max\left(\bar{d} - L, \; U - \bar{d}\right) \qquad \text{detectable} = h \left(1 + \frac{z_{0.8}}{z_{0.975}}\right) \approx 1.43 \, h
@@ -51,22 +51,22 @@ $$
 
 ## Run Planning
 
-`asc run lite` runs one Wave: 3 Runs per Case on each side. `asc run full` can add one more Wave per Role:
+`asc run lite` runs one Wave with 3 Runs per Case on each side. `asc run full` can add one more Wave per Role. Wave planning uses the comparison of Plugin Runs with Baseline Runs. The Pin comparison uses the Runs that this plan produces.
 
 1. After the first Wave, Ascendo checks each Role once. If `detectable` is 0.1 or less, the Role is done.
 2. Otherwise, Ascendo splits the spread of the $d_i$ into $\sigma_b^2$ and $\sigma_w^2$. From these, it predicts the interval for a larger $K$. The second Wave brings each Case up to the smallest number of Runs that reaches the target. If no number of Runs reaches it, each Case goes up to `maxRuns`.
 3. There is no third Wave. The Verdict uses every finished Run once. Deciding again after each Wave would make false Verdicts more likely.
 
-The report says why the Waves of each Role stopped:
+Read `verdicts[].waves.reason` in the JSON report for each Role that reached a planning decision.
 
 | Reason        | Meaning                                                                                                  |
 | ------------- | -------------------------------------------------------------------------------------------------------- |
-| `reached`     | The Verdict can catch an effect of 0.1 with 80% power.                                                   |
+| `reached`     | The estimated detectable effect is 0.1 or smaller.                                                       |
 | `fell-short`  | The second Wave ran its predicted Runs below `maxRuns`. The Verdict still fell just short of the target. |
 | `max-runs`    | The Role hit `maxRuns`. More Runs would reach the target.                                                |
 | `needs-cases` | Either the Role has fewer than two Cases or the differences between its Cases alone miss the target.     |
 
-When a Role misses its target, its `waves` field can show `needed`: the smallest number of Runs per Case predicted to get there. `max-runs` always includes it. `fell-short` includes it when such a number exists. The reporters print it next to the reason. `needed` is only a prediction from the spread of all finished Runs. Ascendo does not run it for you.
+Use `waves.needed` to estimate the smallest number of Runs per Case that would reach the target. `max-runs` always includes it. `fell-short` includes it when such a number exists. This prediction uses the spread of completed Runs. Ascendo does not schedule those Runs automatically.
 
 ## Pinned Comparisons
 
@@ -77,7 +77,7 @@ The comparison with the Pin works the same way. The only difference is that the 
 - `SUSTAINED` when $L > -0.1$.
 - `INCONCLUSIVE` otherwise.
 
-Even when your plugin did not get worse, a Role shows a false `REGRESSED` in about 2.5% of `asc run` calls. A `SUSTAINED` after `lite` rules out only drops larger than its `detectable`.
+At the regression threshold the nominal one-sided false alarm rate is 2.5% per Role. Shared Recordings and reused Runs can change that rate. Read the interval to see which drops the evidence rules out. Use `detectable` for planning.
 
 ## Reused Runs
 
