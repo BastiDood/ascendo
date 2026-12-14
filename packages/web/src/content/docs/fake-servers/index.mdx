@@ -5,26 +5,19 @@ section: Writing Suites
 order: 3
 ---
 
-A refund test should leave a row you can check without sending money. Give the agent a fake server that records the refund. A [grader](/docs/graders/) can then read the final database.
+import RefundOutcomes from './refund-outcomes.astro';
 
-A Model Context Protocol (MCP) server gives the agent tools it can call. For each server your plugin declares, you supply a local stand-in. It answers from its own SQLite database. The agent runtime still needs access to its model.
+Suppose your `support` plugin helps a support agent refund damaged items. The customer wants a refund for the mug in `order-42`. Your case needs to verify that the agent refunded the mug for 1800 cents and left the tea tin untouched. A **fake server** lets its `refund` tool update a local SQLite database without issuing a real payment. A [grader](/docs/graders/) can read the final rows.
 
-Both [conditions](/docs/glossary/#baseline-runs) get the same fake servers. That way, you can measure what the plugin adds when the agent already has the tools. The [world](/docs/cases/#worlds) sets the starting data for each case.
+A Model Context Protocol (MCP) server gives the agent tools it can call. Supply a local stand-in for each server your plugin declares. Both [conditions](/docs/glossary/#baseline-runs) get the same fake servers. That way you can measure what the plugin adds when the agent already has the tools. The [world](/docs/cases/#worlds) sets up the starting data. The agent runtime still needs access to its model.
 
 The agent sees only what a fake server advertises and returns. Wherever the model or the agent runtime reads something, copy the real server exactly. Invent only the data behind it.
 
 ## Fake a Server Step by Step
 
-1. **Name the server.** Create `evals/+servers/<server>/`. Name it exactly as your plugin does.
-2. **Collect the real tool definitions.** Get the `tools/list` result of the real server. Fake every tool callable in your cases.
-3. **Define the tables.** Write `+schema.ts` for the database adapter in `+config.ts`. Put virtual tables and triggers in `+schema.sql`.
-4. **Create one directory per tool.** Use the tool name. Use `defineTool` in `+tool.ts` to supply the MCP metadata and schemas. Omit `name`.
-5. **Default-export the handler from `+handler.ts`.** Use `db` for state. For a missing row or a rejected request, return `error(...)`.
-6. **Generate the types.** Run `asc sync` after adding, removing, or renaming a tool or fake server.
+Create `evals/+servers/support/` to match the MCP server named `support` in the plugin. Get the `tools/list` result of the real server and define each tool the agent can call in your cases. Here `refund/` holds the refund tool. The agent sees it as `mcp__support__refund`.
 
-## Layout
-
-Each fake server lives in `+servers/<server>/`. The agent sees its tools as `mcp__<server>__<tool>`.
+### Layout
 
 - `+schema.ts`: the tables, written for the database adapter in `+config.ts` (e.g., `DRIZZLE` from `@ascendo/state-drizzle`).
 - `+schema.sql`: optional SQL for what the schema cannot express (e.g., FTS5 or `vec0` virtual tables and triggers). It runs after `+schema.ts`. With `DRIZZLE`, declare each virtual table in `+schema.ts` as a view with `.existing()` to query it. A world cannot fill such a view with rows.
@@ -39,30 +32,90 @@ Each MCP server declared by your plugin needs a fake server of the same name. Th
 > [!WARNING] Tool Names in Your Plugin
 > Ascendo registers each declared MCP server of your plugin as a user server. Its tools are named `mcp__<server>__<tool>` on every agent runtime. A skill or hook matcher that expects any other form never matches them. See [Plugin Layouts](/docs/plugin-layouts/#keep-the-plugin-runnable-offline).
 
-## Tools
+### Refund State
 
-This example uses Zod. Define the tool in `+servers/docs/search/+tool.ts`.
+With `database: DRIZZLE` in `+config.ts`, put the following table in `+servers/support/+schema.ts`. Each row stores an order item, its amount in cents, and whether it is eligible for a refund. Marking the row refunded gives the grader a durable record to inspect.
+
+```ts
+import { integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+
+export const items = sqliteTable(
+	'items',
+	{
+		orderId: text('order_id').notNull(),
+		itemId: text('item_id').notNull(),
+		amountCents: integer('amount_cents').notNull(),
+		eligible: integer({ mode: 'boolean' }).notNull(),
+		refunded: integer({ mode: 'boolean' }).notNull().default(false),
+	},
+	item => [primaryKey({ columns: [item.orderId, item.itemId] })],
+);
+```
+
+After `asc sync`, seed the mug and tea tin in the case's `+world.ts`.
+
+```ts
+import type { World } from '@ascendo/core';
+
+export default {
+	support: {
+		rows: {
+			items: [
+				{ orderId: 'order-42', itemId: 'mug', amountCents: 1800, eligible: true },
+				{ orderId: 'order-42', itemId: 'tea-tin', amountCents: 900, eligible: false },
+			],
+		},
+	},
+} satisfies World;
+```
+
+### Tools
+
+`+servers/support/refund/+tool.ts` describes the tool as the agent sees it. The directory supplies the name. The example uses Zod to describe the two IDs the tool accepts and the amount it returns.
 
 ```ts
 import { defineTool } from '@ascendo/core';
 import { z } from 'zod';
 
 export default defineTool({
-	description: 'Look up a document by title.',
-	input: z.object({ title: z.string().trim() }),
-	output: z.object({ found: z.boolean() }),
+	description: 'Refund one item in an order.',
+	input: z.object({ orderId: z.string(), itemId: z.string() }),
+	output: z.object({ amountCents: z.int() }),
 });
 ```
 
-In `search/+handler.ts`, import the tool from `./+tool.ts`. The handler gets the parsed input and a typed `structured` helper even before you run `asc sync`.
+In `refund/+handler.ts`, the handler gets the parsed input and a typed `structured` helper even before you run `asc sync`. It updates the matching row only if the item is eligible and still awaiting a refund. That check also prevents a retry from refunding the same item twice.
 
 ```ts
+import { and, eq } from 'drizzle-orm';
+
+import { items } from '../+schema.ts';
 import tool from './+tool.ts';
 
-export default tool.handler(({ input, structured }) => {
-	return structured({ found: input.title === 'Getting Started' });
+export default tool.handler(({ input, db, structured, error }) => {
+	const refund = db
+		.update(items)
+		.set({ refunded: true })
+		.where(
+			and(
+				eq(items.orderId, input.orderId),
+				eq(items.itemId, input.itemId),
+				eq(items.eligible, true),
+				eq(items.refunded, false),
+			),
+		)
+		.returning({ amountCents: items.amountCents })
+		.get();
+
+	if (refund === undefined) return error('No refundable item with those IDs.');
+
+	return structured(refund);
 });
 ```
+
+The tea tin is a valid input that the handler should reject. Returning `error(...)` lets the agent respond to that rejection. If the handler throws because its database table is missing, Ascendo ends the invocation. An exception signals a problem in the fake server that the suite author needs to fix.
+
+<RefundOutcomes />
 
 1. **Copy the metadata of the real server.** Copy `description`, `title`, `annotations`, `icons`, and `_meta` exactly. The agent runtime acts on some of these fields. Ascendo rejects unknown keys in `annotations` and `icons`.
 2. **Use schemas that implement Standard Schema and Standard JSON Schema.** Ascendo advertises `input` as `inputSchema` and the optional `output` as `outputSchema`. Both must produce JSON object schemas. Ascendo validates arguments before calling the handler and checks structured results before it sends them.
@@ -100,26 +153,36 @@ A reader returns `{ text }`, `{ blob }` with base64 data, or `undefined` for a m
 
 Read `db` to generate content from the current session. Ascendo opens a read-only snapshot when the callback first accesses `db`. It reflects tool writes and the database restored from any recording that the session continues. Keep readers and their imports stateless. The same arguments and database snapshot must produce the same content.
 
-The same catalog can serve an imported fixture and generate JSON from the database. This example uses raw SQLite with an `issues` table defined by `+schema.sql`.
+The `support` server can serve a refund policy from `policy.md` and expose an order's items from the current database. This example reads the same `items` table as the refund handler.
 
 ```ts
 import { resourceTemplate, type Resources } from '@ascendo/core';
-import guide from './guide.md' with { type: 'text' };
+import { eq } from 'drizzle-orm';
+
+import { items } from './+schema.ts';
+import policy from './policy.md' with { type: 'text' };
 
 export default {
 	resources: {
-		'tracker://guide': { name: 'Guide', mimeType: 'text/markdown', text: guide },
+		'support://policy': { name: 'Refund Policy', mimeType: 'text/markdown', text: policy },
 	},
 	templates: [
 		resourceTemplate({
-			baseUri: 'tracker://issues',
-			template: '/:id[int]&view(summary|full)=full',
-			name: 'Issue',
+			baseUri: 'support://orders',
+			template: '/:id',
+			name: 'Order Items',
 			mimeType: 'application/json',
-			read({ params: { id }, search: { view }, db }) {
-				const issue = db.prepare('SELECT * FROM issues WHERE id = ?').get(id);
-				if (issue === undefined) return;
-				return { text: JSON.stringify(view === 'summary' ? { id, title: issue.title } : issue) };
+			read({ params: { id }, db }) {
+				const order = db
+					.select()
+					.from(items)
+					.where(eq(items.orderId, id))
+					.orderBy(items.itemId)
+					.all();
+
+				if (order.length === 0) return;
+
+				return { text: JSON.stringify(order) };
 			},
 		}),
 	],

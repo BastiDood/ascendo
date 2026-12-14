@@ -1,0 +1,67 @@
+---
+import DiagramTab from '#features/docs/diagram-tab.astro';
+import DiagramTabs from '#features/docs/diagram-tabs.astro';
+
+const OUTCOMES = [
+	{
+		value: 'success',
+		label: 'Successful Refund',
+		input: 'refund(order-42, mug)',
+		action: 'Mark the mug refunded',
+		result: 'Report a refund of 1800 cents',
+		tone: 'tone-positive',
+		description:
+			'The agent can confirm the refund. A grader can verify the amount and check that the tea tin stayed untouched.',
+	},
+	{
+		value: 'tool-error',
+		label: 'Tool Error',
+		input: 'refund(order-42, tea-tin)',
+		action: 'Reject the ineligible item',
+		result: 'Return a tool error to the agent',
+		tone: 'tone-caution',
+		description:
+			'The database stays unchanged. The agent can explain the rejection or choose a different action.',
+	},
+	{
+		value: 'exception',
+		label: 'Handler Exception',
+		input: 'refund(order-42, mug)',
+		action: 'SQLite throws because the table is missing',
+		result: 'Ascendo stops the invocation',
+		tone: 'tone-negative',
+		description: 'The suite author fixes the fake server before evaluating the agent again.',
+	},
+];
+---
+
+<DiagramTabs legend="Compare Refund Outcomes" class="grid-cols-1 @sm:grid-cols-3">
+	{OUTCOMES.map(({ value, label, input, action, result, tone, description }, index) => (
+		<DiagramTab
+			name="refund-outcome"
+			value={value}
+			label={label}
+			checked={index === 0}
+			description={description}
+			class="row-start-4 @sm:row-start-2"
+		>
+			<div class="grid justify-items-center p-3 text-center @xl:p-5">
+				<code class="rounded border bg-muted/40 px-2 py-1.5 font-mono text-xs">
+					{input}
+				</code>
+				<span
+					aria-hidden="true"
+					class="icon-[lucide--arrow-down] size-5 text-muted-foreground"
+				></span>
+				<p class="text-pretty px-1">{action}</p>
+				<span
+					aria-hidden="true"
+					class="icon-[lucide--arrow-down] size-5 text-muted-foreground"
+				></span>
+				<strong class:list={['rounded border px-2 py-1.5 font-medium', tone]}>
+					{result}
+				</strong>
+			</div>
+		</DiagramTab>
+	))}
+</DiagramTabs>

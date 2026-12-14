@@ -1,0 +1,90 @@
+---
+import DiagramTab from '#features/docs/diagram-tab.astro';
+import DiagramTabs from '#features/docs/diagram-tabs.astro';
+
+const CONDITIONS = ['Baseline', 'With Plugin'];
+const CASES = ['Issue Refund', 'Explain Eligibility'];
+
+const STARTS = [
+	{
+		value: 'independent',
+		label: 'Independent Cases',
+		recordings: [],
+		description: 'Each run starts with its own copy of the world and workspace of its case.',
+	},
+	{
+		value: 'shared',
+		label: 'Shared History',
+		recordings: ['Find Order'],
+		description: 'All six runs in each condition resume the same order lookup recording.',
+	},
+	{
+		value: 'nested',
+		label: 'Nested Turns',
+		recordings: ['Find Order', 'Review Items'],
+		description:
+			'The item review resumes the order lookup. The cases resume the item review, which already includes the lookup history.',
+	},
+];
+---
+
+<DiagramTabs legend="Compare Case Starting Points" class="grid-cols-1 @sm:grid-cols-3">
+	{STARTS.map(({ value, label, recordings, description }, index) => (
+		<DiagramTab
+			name="case-start"
+			value={value}
+			label={label}
+			checked={index === 0}
+			description={description}
+			class="row-start-4 @sm:row-start-2"
+		>
+			<div class="grid items-center gap-4 p-3 text-center @lg:grid-cols-2 @xl:gap-6 @xl:p-5">
+				{CONDITIONS.map(condition => (
+					<div class="min-w-0">
+						<strong class="block font-semibold">{condition}</strong>
+						<div class="mt-2">
+							{recordings.map(turn => (
+								<div>
+									<div class="mx-auto w-3/4 rounded border border-series-1/50 bg-series-1/10 px-1 py-1.5 text-info">
+										<span class="font-medium">{turn}</span>
+										<span class="block text-xs">1 recording</span>
+									</div>
+									<div aria-hidden="true" class="mx-auto h-2 w-px bg-ring"></div>
+								</div>
+							))}
+							{recordings.length > 0 && (
+								<div
+									aria-hidden="true"
+									class="mx-auto h-2 w-1/2 border-x border-t border-ring"
+								></div>
+							)}
+							<div class="grid grid-cols-2 gap-1.5">
+								{CASES.map(title => (
+									<div class="grid justify-items-center">
+										{recordings.length === 0 && (
+											<>
+												<span class="w-full rounded border px-1 py-1.5 text-xs text-muted-foreground">
+													Case World and Workspace
+												</span>
+												<span
+													aria-hidden="true"
+													class="icon-[lucide--arrow-down] size-5 text-muted-foreground"
+												></span>
+											</>
+										)}
+										<div class="w-full rounded border bg-muted/40 px-1 py-1.5">
+											<span class="block font-medium">{title}</span>
+											<span class="block text-xs text-muted-foreground">
+												3 graded runs
+											</span>
+										</div>
+									</div>
+								))}
+							</div>
+						</div>
+					</div>
+				))}
+			</div>
+		</DiagramTab>
+	))}
+</DiagramTabs>
