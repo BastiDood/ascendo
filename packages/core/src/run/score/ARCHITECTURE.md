@@ -21,6 +21,8 @@ For Case $i$ of a Role, let $\bar s^{\text{plugin}}_i$ and $\bar s^{\text{baseli
 
 $$d_i = \bar s^{\text{plugin}}_i - \bar s^{\text{baseline}}_i$$
 
+A Verdict describes the counted Cases of the Suite. Repeating Runs can reduce uncertainty about those Cases. It cannot reveal failures on starting points that the Suite omits. Recording counts describe shared history. They change neither the interval nor the Verdict.
+
 The estimate of the Verdict is the mean $\bar d$ over the $N$ counted Cases. Each Case counts equally. The Verdict tests a null hypothesis about the true mean difference $\mu_d$:
 
 | Role     | Test            | Null hypothesis $H_0$                                   | Verdict when the interval rejects $H_0$ |

@@ -210,9 +210,7 @@ function VerdictCells({
 								label={`Explain the ${recordings.roots} root recordings for the ${title.toLowerCase()}.`}
 								class={cn(
 									'w-full justify-center align-middle tabular-nums',
-									recordings.roots < recordings.cases
-										? TONE.caution
-										: TONE.neutral,
+									recordings.largest > 1 ? TONE.caution : TONE.neutral,
 								)}
 								trigger={
 									<>
@@ -222,14 +220,22 @@ function VerdictCells({
 								}
 							>
 								<div class="w-72 max-w-full space-y-2 text-sm">
-									<Pill kind="Root Recordings" tone="neutral">
-										{recordings.roots}
-									</Pill>
+									<div class="flex flex-wrap gap-2">
+										<Pill kind="Root Recordings" tone="neutral">
+											{recordings.roots}
+										</Pill>
+										<Pill
+											kind="Largest Root"
+											tone={recordings.largest > 1 ? 'caution' : 'neutral'}
+										>
+											{recordings.largest}/{cases}
+										</Pill>
+									</div>
 									<p>
 										{recordings.cases} of {cases} counted cases{' '}
 										{recordings.cases === 1 ? 'continues' : 'continue'} a turn.
-										Each first turn counts once per condition across all its
-										branches.
+										Largest Root counts the most Cases that share one first Turn
+										out of all counted Cases.
 									</p>
 									<p class="text-muted-foreground">
 										Cases that share a start can succeed or fail together. The

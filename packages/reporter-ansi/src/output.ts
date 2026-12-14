@@ -1,4 +1,4 @@
-import type { styleText } from 'node:util';
+import { isDeepStrictEqual, type styleText } from 'node:util';
 
 import {
 	conditionLabel,
@@ -578,15 +578,20 @@ function pinLines(
 		lines.push('', paint('bold', roleTitle(subject.role)));
 		const table = rendered[index];
 		if (typeof table !== 'undefined') lines.push(...table);
-		const same =
-			reference?.recordings?.cases === subject.recordings?.cases &&
-			reference?.recordings?.roots === subject.recordings?.roots;
-		if (!same && typeof reference !== 'undefined') {
-			lines.push(...recordingLines(reference, 'Baseline · ').map(line => paint('dim', line)));
+		let label = 'Plugin · ';
+		if (typeof reference !== 'undefined') {
+			if (
+				reference.cases === subject.cases &&
+				isDeepStrictEqual(reference.recordings, subject.recordings)
+			) {
+				label = '';
+			} else {
+				lines.push(
+					...recordingLines(reference, 'Baseline · ').map(line => paint('dim', line)),
+				);
+			}
 		}
-		lines.push(
-			...recordingLines(subject, same ? '' : 'Plugin · ').map(line => paint('dim', line)),
-		);
+		lines.push(...recordingLines(subject, label).map(line => paint('dim', line)));
 	}
 	return lines;
 }
@@ -709,11 +714,16 @@ function excludedNote(excluded: readonly string[]) {
 }
 
 /** Only Cases that continue a Turn contribute to this count. */
-function recordingLines({ recordings }: RoleVerdict, label: string) {
+function recordingLines({ recordings, cases: total }: RoleVerdict, label: string) {
 	if (typeof recordings === 'undefined') return [];
-	const { roots, cases } = recordings;
-	const lines = [`${label}Root Recordings ${roots} per condition · Continued Cases ${cases}`];
-	if (roots < cases) lines.push('  Cases share a first turn. The interval may look too narrow.');
+	const { roots, cases, largest } = recordings;
+	const lines = [
+		`${label}Root Recordings ${roots} per condition · Continued Cases ${cases}`,
+		`  Largest Root: ${largest} of ${total} counted Cases`,
+	];
+	if (largest > 1) {
+		lines.push('  Shared history can make the interval look too narrow for new Conversations.');
+	}
 	return lines;
 }
 

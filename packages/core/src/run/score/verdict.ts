@@ -32,7 +32,11 @@ export interface RoleVerdict extends Hypothesis {
 	/** The cases with a completed run on both sides, which the verdict counts. */
 	readonly cases: number;
 	/** Counted Cases that continue a Turn and their distinct first Recordings per Condition. */
-	readonly recordings?: { readonly cases: number; readonly roots: number };
+	readonly recordings?: {
+		readonly cases: number;
+		readonly roots: number;
+		readonly largest: number;
+	};
 	/** The cases of the role without a completed run on both sides. */
 	readonly excluded: readonly string[];
 	/** The mean score of the subject over the counted cases; absent without one. */
@@ -122,15 +126,18 @@ export function judgeRole(
 		detectable: detectable(union, estimate),
 	};
 	if (typeof roots !== 'undefined' && roots.size > 0) {
-		const first = new Set<PlannedTurn>();
+		const first = new Map<PlannedTurn, number>();
+		let largest = 0;
 		let cases = 0;
 		for (const { id } of counted) {
 			const root = roots.get(id);
 			if (typeof root === 'undefined') continue;
-			first.add(root);
+			const count = (first.get(root) ?? 0) + 1;
+			first.set(root, count);
+			largest = Math.max(largest, count);
 			++cases;
 		}
-		if (cases > 0) verdict.recordings = { cases, roots: first.size };
+		if (cases > 0) verdict.recordings = { cases, roots: first.size, largest };
 	}
 	return { verdict, counted, evidence };
 }

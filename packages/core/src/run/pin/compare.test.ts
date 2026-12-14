@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
+import type { PlannedTurn } from '#run/plan/index.ts';
+
 import { comparePin, type PinCase } from './compare.ts';
 import { PIN_VERSION, type Pin, type PinInputs } from './file.ts';
 
@@ -32,6 +34,7 @@ describe(comparePin, () => {
 	test('counts only matched Recordings with completed Runs on both sides of each comparison', () => {
 		expect.assertions(2);
 		const empty = { total: 0, runs: 0 };
+		const root: PlannedTurn = {};
 		const pin = pinWith([
 			{ id: 'a', definition: 'a', plugin: empty, baseline: TALLY, observed: NOTHING },
 			{ id: 'b', definition: 'b', plugin: TALLY, baseline: TALLY, observed: NOTHING },
@@ -42,13 +45,13 @@ describe(comparePin, () => {
 			INPUTS,
 			[current('a', 'a'), current('b', 'b'), current('c', 'new')],
 			new Map([
-				['a', {}],
-				['b', {}],
-				['c', {}],
+				['a', root],
+				['b', root],
+				['c', root],
 			]),
 		);
-		expect(baseline[0]?.recordings).toStrictEqual({ cases: 2, roots: 2 });
-		expect(plugin[0]?.recordings).toStrictEqual({ cases: 1, roots: 1 });
+		expect(baseline[0]?.recordings).toStrictEqual({ cases: 2, roots: 1, largest: 2 });
+		expect(plugin[0]?.recordings).toStrictEqual({ cases: 1, roots: 1, largest: 1 });
 	});
 
 	test('judges only the cases whose definition matches the pin', () => {

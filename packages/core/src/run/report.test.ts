@@ -20,7 +20,7 @@ test('counts the first Recording once across branches of each Role', () => {
 		{ id: 'b', continues: { parent: { parent: root } } },
 		{ id: 'c', continues: { parent: root } },
 		{ id: 'other', continues: {} },
-		{ id: 'empty', continues: {} },
+		{ id: 'empty', continues: root },
 		{ id: 'direct' },
 		{ id: 'canary', continues: root },
 	]);
@@ -39,8 +39,8 @@ test('counts the first Recording once across branches of each Role', () => {
 		hypothesisOf,
 		roots,
 	);
-	expect(targets).toMatchObject({ cases: 5, recordings: { cases: 4, roots: 2 } });
-	expect(canaries?.recordings).toStrictEqual({ cases: 1, roots: 1 });
+	expect(targets).toMatchObject({ cases: 5, recordings: { cases: 4, roots: 2, largest: 3 } });
+	expect(canaries?.recordings).toStrictEqual({ cases: 1, roots: 1, largest: 1 });
 });
 
 const OWN = { plugin: 'probe', reason: 'opaque' } satisfies Pessimization;

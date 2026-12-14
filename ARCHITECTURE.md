@@ -195,7 +195,7 @@ A reporter renders a report and does nothing else. Each reporter is a package of
 - How the Waves sized each Role: the Runs per Case, the reason that its Waves stopped, and the `detectable` effect at 80% power against the target. After `lite`, a Role that needs more Runs points to `full` instead of `maxRuns`.
 - The confidence of each interval.
 - The Cases of each Role. The HTML report orders them by severity then ID. The terminal lists drops before the Roles and keeps each Role in ID order. A report of a subset names its globs.
-- How many counted Cases continue a Turn and how many distinct first Recordings they use per Condition. Shared starts can make the interval look too narrow for new Conversations.
+- How many counted Cases continue a Turn, how many distinct first Recordings they use per Condition, and how many descend from the most common first Turn. Shared starts can make the interval look too narrow for new Conversations.
 - Each Case whose pass rate in the Plugin Condition fell below the Baseline Condition or the matched Plugin Condition of the Pin. A loss of a passing majority comes first. These observations leave the Verdicts and exit code unchanged.
 - The number of firings of each Trigger and the mean Run scores when it fired and when it did not. The report separates errored Runs from completed Runs. It shows the same details of the Pin when available.
 - What came from the Store: the Session of a Run and each grade.

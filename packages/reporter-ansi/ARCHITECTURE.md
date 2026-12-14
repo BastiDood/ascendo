@@ -6,6 +6,6 @@ The caller passes the styling. The CLI styles only an output stream that takes c
 
 Pass Rate Drops precedes the Roles when any Case lost ground. Each Role separates its estimated detectable effect from the Run count and guidance. The JSON report keeps the Wave stop codes. Plugin Runs groups Trigger diagnostics and errors by Case and source.
 
-Root Recordings gives the count of distinct first Recordings per Condition and the number of counted Cases that continue a Turn. Shared starts prompt a caution about precision.
+Root Recordings gives the count of distinct first Recordings per Condition and the number of counted Cases that continue a Turn. Largest Root gives the largest number of Cases under one first Turn out of all counted Cases. Shared starts prompt a caution about precision.
 
 Literal backticks delimit commands, flags, settings, globs, paths, and identifiers in the rendered lines. Raw calls, Tool outputs, Session errors, and Grader rationales keep the text they carry.
