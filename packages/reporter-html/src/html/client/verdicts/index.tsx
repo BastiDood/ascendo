@@ -171,12 +171,48 @@ function domainOfGroups(groups: readonly ComparisonGroup[]) {
 
 /** The cells of a line after the ones that name it. */
 function VerdictCells({ id, title, verdict, domain, mode, power, confidence }: CellsProps) {
-	const { cases, excluded, referenceMean, subjectMean, margin, interval, estimate } = verdict;
+	const { cases, excluded, recordings, referenceMean, subjectMean, margin, interval, estimate } =
+		verdict;
 	return (
 		<>
 			<td class="pr-3 text-right">
-				{cases}
-				<span class="text-muted-foreground">/{cases + excluded.length}</span>
+				<div class="flex items-center justify-end gap-2">
+					{typeof recordings === 'undefined' ? null : (
+						<Popover
+							id={`recordings-${id}`}
+							label={`Explain the ${recordings.roots} root recordings for the ${title.toLowerCase()}.`}
+							class={
+								recordings.roots < recordings.cases ? TONE.caution : TONE.neutral
+							}
+							trigger={
+								<>
+									<span class="icon-[lucide--git-fork]" />
+									{recordings.roots}
+								</>
+							}
+						>
+							<div class="w-72 max-w-full space-y-2 text-sm">
+								<Pill kind="Root Recordings" tone="neutral">
+									{recordings.roots}
+								</Pill>
+								<p>
+									{recordings.cases} of {cases} counted cases{' '}
+									{recordings.cases === 1 ? 'continues' : 'continue'} a turn. Each
+									first turn counts once per condition across all its branches.
+								</p>
+								<p class="text-muted-foreground">
+									Cases that share a start can succeed or fail together. The
+									interval treats them as independent. It can look too narrow for
+									new conversations.
+								</p>
+							</div>
+						</Popover>
+					)}
+					<span>
+						{cases}
+						<span class="text-muted-foreground">/{cases + excluded.length}</span>
+					</span>
+				</div>
 			</td>
 			<td class="pr-3">
 				<Shift from={referenceMean} to={subjectMean} />
@@ -222,7 +258,7 @@ function VerdictCard({
 				<dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
 					{typeof detectable === 'undefined' ? null : (
 						<>
-							<dt class="text-muted-foreground">Detectable</dt>
+							<dt class="text-muted-foreground">Estimated Detectable Effect</dt>
 							<dd>
 								{formatChange(detectable)} from the floor at {formatRate(power)}{' '}
 								power

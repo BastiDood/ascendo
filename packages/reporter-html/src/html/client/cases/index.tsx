@@ -1,9 +1,12 @@
 import {
 	conditionLabel,
+	passDrops,
+	pluginReadings,
 	roleTitle,
 	ROLES,
 	triggerName,
 	type CaseSummary,
+	type PassDrop,
 	type Report,
 	type RunRecord,
 } from '@ascendo/core';
@@ -24,6 +27,7 @@ import { OUTCOME } from '#html/client/ui/marks.ts';
 
 import { Attempts } from './attempts.tsx';
 import { meanCostOf } from './cost.ts';
+import { PassCounts, PassWarning, PluginReadings } from './diagnostics.tsx';
 import {
 	CACHED,
 	CELL,
@@ -42,6 +46,9 @@ import { shiftsOf } from './shift.ts';
 
 const LEGEND = 'legend-cases';
 
+const SEVERITY = { lostMajority: 0, passRateDrop: 1, none: 2 } as const;
+type Severity = (typeof SEVERITY)[keyof typeof SEVERITY];
+
 /**
  * Every case of the report, grouped by role, one line each. A role opens into its reliability and
  * the shift of each of its cases, then its cases. A line opens into the attempts of the case. The
@@ -51,6 +58,7 @@ const LEGEND = 'legend-cases';
 export function CaseList({ report }: { report: Report }) {
 	const rows = rowsOf(report);
 	const byRole = Map.groupBy(rows, ({ summary }) => summary.role);
+	const dropsByCase = Map.groupBy(passDrops(report), ({ id }) => id);
 	// Graders belong to their case. The list therefore gives them one cell rather than a column each.
 	const template = 'repeat(7, max-content) minmax(max-content, 1fr)';
 	const curves = curvesOf(report);
@@ -66,6 +74,18 @@ export function CaseList({ report }: { report: Report }) {
 					const k = kAxisOf(roleCurves);
 					const shortfall = shortfallOf(report, role, roleCurves);
 					const shifts = shiftsOf(members);
+					const ordered = members
+						.map(row => {
+							const drops = dropsByCase.get(row.summary.id) ?? [];
+							return { row, drops, severity: severityOf(drops) };
+						})
+						.sort((a, b) => {
+							if (a.severity !== b.severity) return a.severity - b.severity;
+							const first = a.row.summary.id;
+							const second = b.row.summary.id;
+							if (first === second) return 0;
+							return first < second ? -1 : 1;
+						});
 					return members.length === 0 ? null : (
 						<details
 							open
@@ -98,8 +118,13 @@ export function CaseList({ report }: { report: Report }) {
 								/>
 							)}
 							<ColumnHeader />
-							{members.map(row => (
-								<CaseLine row={row} confidence={report.confidence} />
+							{ordered.map(({ row, drops, severity }) => (
+								<CaseLine
+									row={row}
+									report={report}
+									drops={drops}
+									severity={severity}
+								/>
 							))}
 						</details>
 					);
@@ -109,7 +134,20 @@ export function CaseList({ report }: { report: Report }) {
 	);
 }
 
-function CaseLine({ row, confidence }: { row: CaseRow; confidence: number }) {
+function severityOf(drops: readonly PassDrop[]) {
+	if (drops.some(({ lostMajority }) => lostMajority)) return SEVERITY.lostMajority;
+	return drops.length > 0 ? SEVERITY.passRateDrop : SEVERITY.none;
+}
+
+interface CaseLineProps {
+	readonly row: CaseRow;
+	readonly report: Report;
+	readonly drops: readonly PassDrop[];
+	readonly severity: Severity;
+}
+
+function CaseLine({ row, report, drops, severity }: CaseLineProps) {
+	const { confidence, pin } = report;
 	const { summary, baseline, runs } = row;
 	const { plugin, flags, triggers } = summary;
 	const { runs: total, passes, interval, mean } = plugin.summary;
@@ -132,7 +170,10 @@ function CaseLine({ row, confidence }: { row: CaseRow; confidence: number }) {
 	};
 	return (
 		<>
-			<details class="group col-span-full grid grid-cols-subgrid border-b details-content:col-span-full">
+			<details
+				id={`case-${summary.id}`}
+				class="group col-span-full grid scroll-mt-24 grid-cols-subgrid border-b target:bg-muted/50 details-content:col-span-full"
+			>
 				<summary class="col-span-full grid h-9 cursor-pointer list-none grid-cols-subgrid items-center px-2 whitespace-nowrap hover:bg-muted/40">
 					<span class="flex w-4 text-muted-foreground">
 						<span class="icon-[lucide--chevron-right] group-open:hidden" />
@@ -140,6 +181,9 @@ function CaseLine({ row, confidence }: { row: CaseRow; confidence: number }) {
 					</span>
 					<span class="flex items-center gap-2">
 						<span class="font-mono">{summary.id}</span>
+						{severity === SEVERITY.none ? null : (
+							<PassWarning lostMajority={severity === SEVERITY.lostMajority} />
+						)}
 						{flags.map(flag => (
 							<FlagIcon flag={flag} />
 						))}
@@ -174,6 +218,10 @@ function CaseLine({ row, confidence }: { row: CaseRow; confidence: number }) {
 					{total === 0 ? <span /> : <TriggerButton {...firing} />}
 				</summary>
 				<div class="sticky left-0 w-[100cqw] overflow-x-auto border-t bg-muted/20 pr-2 pl-9">
+					{drops.length === 0 ? null : (
+						<PassCounts summary={summary} pin={pin} drops={drops} />
+					)}
+					<PluginReadings rows={pluginReadings(summary, pin)} />
 					<Attempts id={summary.id} row={row} graders={columnsOf(plugin.graders)} />
 				</div>
 			</details>
@@ -278,7 +326,7 @@ function RolePanel({ curves, k, shortfall, shifts }: RolePanelProps) {
 					</span>
 				) : null}
 				{/* Each panel takes between 18 and 26 rem, as many fit in a row as the width allows, and every row centers, a wrapped one too. */}
-				<div class="flex w-full flex-wrap justify-center gap-x-6 gap-y-3 *:max-w-[26rem] *:flex-[1_1_18rem]">
+				<div class="flex w-full flex-wrap justify-center gap-x-6 gap-y-3 *:max-w-104 *:flex-[1_1_18rem]">
 					{k === null || curves.length === 0 ? null : (
 						<RoleReliability curves={curves} x={k} />
 					)}
@@ -472,6 +520,21 @@ function CaseKey({ confidence }: { confidence: number }) {
 			<dd class={KEY_TEXT}>
 				{`The completed attempts that scored 100%, out of all completed attempts: the baseline, then the plugin. A hover shows the ${formatRate(confidence)} interval of the pass rate of the plugin.`}
 			</dd>
+			<dt class="font-medium">Pass Drops</dt>
+			<dd class={KEY_LIST}>
+				<KeyMark mark={<PassWarning lostMajority />}>
+					The reference passed more than half of its completed Runs. The Plugin passed
+					half or fewer.
+				</KeyMark>
+				<KeyMark mark={<PassWarning lostMajority={false} />}>
+					The Plugin passed a smaller share of completed Runs.
+				</KeyMark>
+				<p class="col-span-2">
+					Open the Case to see the counts and which comparisons fell. Pin means the
+					matched Plugin Condition in the pinned report. These warnings describe observed
+					rates.
+				</p>
+			</dd>
 			<dt class="font-medium">Graders</dt>
 			<dd class={KEY_TEXT}>
 				One dot for each grader of the case in the color of its mean score with the plugin.
@@ -495,6 +558,11 @@ function CaseKey({ confidence }: { confidence: number }) {
 				<KeyMark mark={<TriggerBadge state="unexpected" />}>
 					Fired without being expected.
 				</KeyMark>
+				<p class="col-span-2">
+					Open the Case for mean scores when each Trigger fired or was skipped. Errors are
+					counted out of all finished Plugin Runs. Trigger fractions count completed
+					Plugin Runs.
+				</p>
 			</dd>
 			<dt class="font-medium">Flags</dt>
 			<dd class={KEY_LIST}>
