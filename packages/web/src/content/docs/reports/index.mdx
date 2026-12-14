@@ -23,20 +23,38 @@ If the run stopped early (`interrupt`, `rate_limit`, or `error`), only completed
 
 ### Read the Verdict of Each Role
 
-`INCONCLUSIVE` means "cannot tell yet". It does not mean your plugin has no effect. For canaries, `SUSTAINED` means the whole interval stays above a loss of 10 percentage points. [Detectable](/docs/verdicts/#detectable) tells you how small an effect the suite can reliably pick up. A full evaluation can narrow the interval.
+`INCONCLUSIVE` means "cannot tell yet". For canaries, `SUSTAINED` means the whole interval stays above a loss of 10 percentage points. A full evaluation can narrow the interval. Use `detectable` as a planning estimate of precision. [Detectable](/docs/verdicts/#detectable) explains the estimate.
+
+### Root Recordings
+
+Open the branch icon beside the case count in the HTML report. The terminal shows the same count under Root Recordings. It appears only when a counted case continues a turn.
+
+If six cases branch from two first turns, the report shows two root recordings per condition. Later turns on those branches share the same earlier history. Cases that start from their own world add no recording. Each comparison with the pin counts only the cases it can compare.
+
+Shared history can make several cases succeed or fail together. The interval treats cases as independent. It can look too narrow for new conversations. Even distinct recordings can cover similar prompts. Use the count to [plan more varied starts](/docs/suite-design/#count-distinct-scenarios).
 
 ### Read Why the Waves Stopped
 
-A [wave](/docs/glossary/#wave) adds a batch of runs to each case in a role. The [reason](/docs/verdicts/#run-planning) tells you what to do next:
+A [wave](/docs/glossary/#wave) adds a batch of runs to each case in a role. The terminal shows the next step. The JSON report gives the [reason](/docs/verdicts/#run-planning).
 
-- `reached` or `fell-short`: the verdict stands as precise as its `detectable` says.
+- `reached` or `fell-short`: check whether `detectable` is small enough for the change you care about.
 - `max-runs`: raise `maxRuns` to `needed`. If you ran `lite`, run `asc run full` first.
 - `needs-cases`: [add cases](/docs/cases/). More runs will not help.
 
 ### Read the Flags
 
 - `SATURATED`: a target already scores 0.9 or more without your plugin. There is little room for improvement. Design a harder target for the next evaluation. Keep the [original role](/docs/suite-design/#roles-and-prompts) when interpreting this report.
-- `MISSED`: a [trigger](/docs/cases/#triggers) did not fire in every finished plugin run. Those runs still count toward the verdict. Do not drop them. Fix the skill description or the prompt of the case instead.
+- `MISSED`: a trigger did not fire in every finished plugin run. Those runs still count toward the verdict. See [Triggers](/docs/cases/#triggers).
+
+### Check Pass Rates and Trigger Breakdowns
+
+The HTML report lists cases marked **Lost Majority** first in each role. These cases went from more than half passing to half or fewer. Other cases marked **Pass Rate Drop** come next. Cases within each group appear in ID order. Expand a case to see the counts. The terminal lists drops under **Pass Rate Drops**.
+
+A pass rate is the share of completed runs that scored 1. The report compares the plugin rate with the baseline and the matched plugin rate from the pin when available. Even a favorable verdict can hide a drop in one case. Read errors separately. They count against all runs that completed or errored.
+
+For each trigger, the reports show how many completed plugin runs fired it and the mean run score when it fired and when it was skipped. Expand the case in the HTML report to see the scores. An empty group has no mean. Compare with the matched pin when it has those details. The agent can choose to fire a trigger on different kinds of inputs or situations. A gap in scores alone cannot show what firing the trigger caused.
+
+Use these diagnostics to decide what to inspect. They leave the verdict and exit code unchanged.
 
 ### Read Single Runs
 
@@ -85,6 +103,8 @@ The comparison uses the same test as the [verdict](/docs/verdicts/#pinned-compar
 | `0`       | Anything else. A run that fails its graders is a result. It is not a failure of the command. | Nothing.                                                        |
 
 If a case was redefined since the pin, Ascendo skips the comparison for it. It lists the case under `changed`. The definition of a case covers its prompt and settings, its start state, its plugins, its fake servers, its `+graders/`, and the settings of each judge.
+
+A pin with only score tallies still supports the mean-score comparison. The pass-rate and trigger diagnostics use the corresponding details when the pin has them.
 
 ### Conflicts
 

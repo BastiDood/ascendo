@@ -47,7 +47,7 @@ The interval spans both. A verdict therefore never claims more than either one s
 
 ## Detectable
 
-`detectable` is the smallest true effect past the floor of the role that the test would catch 80% of the time. It is about 1.43 times the longer half of the interval. If this is larger than the change you care about, check [why the waves stopped](#run-planning) before adding cases or runs.
+`detectable` estimates the smallest true effect past the floor of the role that the test would catch 80% of the time. Use it to plan cases and runs. It is about 1.43 times the longer half of the interval. If this is larger than the change you care about, check [why the waves stopped](#run-planning) before adding cases or runs.
 
 ## Precision
 
@@ -65,7 +65,7 @@ Each curve falls as the cases grow. Raise the runs per case below and compare ho
 
 ## Run Planning
 
-`asc run lite` runs one wave: 3 runs per case on each side. `asc run full` can add one more wave per role:
+`asc run lite` runs one wave with 3 runs per case on each side. `asc run full` can add one more wave per role. Wave planning uses the comparison of plugin runs with baseline runs. The pin comparison uses the runs that this plan produces.
 
 1. After the first wave, Ascendo checks each role once. If `detectable` is 0.1 or less, the role is done.
 2. Otherwise, Ascendo splits the spread of the differences into the spread between cases and the noise within them. From these, it predicts the interval for more runs per case. The second wave brings each case up to the smallest number of runs that reaches the target. If no number of runs reaches it, each case goes up to `maxRuns`.
@@ -78,7 +78,7 @@ The report says why the waves of each role stopped:
 
 | Reason        | Meaning                                                                                                  |
 | ------------- | -------------------------------------------------------------------------------------------------------- |
-| `reached`     | The verdict can catch an effect of 0.1 with 80% power.                                                   |
+| `reached`     | The estimated detectable effect is 0.1 or smaller.                                                       |
 | `fell-short`  | The second wave ran its predicted runs below `maxRuns`. The verdict still fell just short of the target. |
 | `max-runs`    | The role hit `maxRuns`. More runs would reach the target.                                                |
 | `needs-cases` | Either the role has fewer than two cases or the differences between its cases alone miss the target.     |
@@ -145,7 +145,7 @@ Suppose every canary passes every run on both sides. Every $d_i$ is 0. The paire
 
 ### Detectable
 
-`detectable` is the smallest true effect past the floor $-\delta$ that the test would catch with 80% power. Let $h$ be the longer half of the interval. The longer half covers a lopsided Newcombe interval. Let $z_p$ be the $p$ quantile of the standard normal distribution:
+`detectable` estimates the smallest true effect past the floor $-\delta$ that the test would catch with 80% power. It uses a normal approximation. Let $h$ be the longer half of the interval. The longer half covers a lopsided Newcombe interval. Let $z_p$ be the $p$ quantile of the standard normal distribution:
 
 $$
 h = \max\left(\bar{d} - L, \; U - \bar{d}\right) \qquad \text{detectable} = h \left(1 + \frac{z_{0.8}}{z_{0.975}}\right) \approx 1.43 \, h
@@ -156,7 +156,7 @@ The factor has two parts:
 - **The 1** covers the interval. $L$ lies at most $h$ below $\bar{d}$. $L$ therefore clears the floor once $\bar{d}$ lies $h$ above it.
 - **The ratio** $z_{0.8} / z_{0.975} \approx 0.43$ covers the noise of $\bar{d}$ itself. $\bar{d}$ falls short of the true effect by more than $0.43 \, h$ only 20% of the time.
 
-The paired interval uses $t$ quantiles instead. Their ratio is smaller for few cases. It grows toward the normal ratio as the cases grow. The normal ratio therefore never understates `detectable`.
+The paired interval uses $t$ quantiles. The normal approximation gives a planning estimate. Actual power depends on how scores vary across cases and runs. Shared recordings and reused runs can change how often the test detects a difference.
 
 ### Precision
 

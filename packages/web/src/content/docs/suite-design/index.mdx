@@ -33,6 +33,8 @@ A good suite follows two strategies:
 > [!NOTE] Why Roles Must Not Switch
 > If you switch roles after you see the scores, the targets you keep are partly the ones whose baseline runs scored low by chance. Ascendo reuses those baseline runs. The gain of those targets therefore looks larger than fresh runs would show. If you turn a `SATURATED` target into a canary, add a new target to replace it.
 
+If you are tuning a skill against the same cases, try an unseen variant when the edit could affect other inputs. See [Check Skill Edits Beyond the Cases You Tuned](/docs/plugin-layouts/#check-skill-edits-beyond-the-cases-you-tuned).
+
 ## Grade the Final State
 
 1. **Make every grader passable without your plugin.** Both sides face the same graders. If only plugin runs can pass one, the difference looks larger than the real effect. `skillUsed` on one of your skills with the default `times` is an example. Reserve this preset for rules that baseline runs can also meet (e.g., `times: 0`). To check that a skill or agent fires, list it in [`triggers`](/docs/cases/#triggers) instead. A run where a trigger did not fire still counts toward the verdict.
@@ -51,10 +53,10 @@ Extra runs only smooth out the noise within each case. The differences between c
 
 ### Count Distinct Scenarios
 
-Variants of one scenario tend to pass or fail together. Cases that continue the same turn of a conversation share one recording. Both count for less than distinct cases. Make each variant test a different decision, not just different rows.
+Cases that branch from the same first turn share its recording. A mistake in that turn can make every branch fail. For example, 18 cases across nine starts with two cases each cover more histories than three starts with six cases each. More starts can cost more recording sessions.
 
 > [!TIP]
-> Use a conversation only when the earlier messages matter to the question. A case with its own world is cheaper. It also gives an independent sample.
+> Keep branches when you want to compare decisions after the same history. Make each variant test a different decision. When the earlier messages do not matter, give the case its own world to save the cost of a recording.
 
 ### Plan Enough Canaries
 
