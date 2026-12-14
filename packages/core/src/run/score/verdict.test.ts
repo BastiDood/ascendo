@@ -40,6 +40,23 @@ describe(verdictOf, () => {
 });
 
 describe(judgeRoles, () => {
+	test('keeps a fractional Canary at the numerical boundary of the margin inconclusive', () => {
+		expect.assertions(1);
+
+		const [result] = judgeRoles(
+			[
+				{
+					id: 'a',
+					role: 'canary',
+					subject: { runs: 1, total: 0.8699517011148258 },
+					reference: { runs: 2, total: 0 },
+				},
+			],
+			hypothesisOf,
+		);
+		expect(result?.verdict).toBe('INCONCLUSIVE');
+	});
+
 	test('takes the Newcombe bound when the paired interval collapses and still gives the detectable effect when it improves', () => {
 		expect.assertions(3);
 

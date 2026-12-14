@@ -5,13 +5,12 @@ import type { Condition } from '#run/condition.ts';
 import {
 	detectable,
 	newcombe,
-	pairedHalfWidth,
 	unionOf,
 	type Interval,
 	type Pooled,
 	type Tally,
 } from './statistics.ts';
-import { MARGIN, unionInterval } from './verdict.ts';
+import { MARGIN, unionInterval, type Evidence } from './verdict.ts';
 
 /** A role stops when the effect that it detects with 80% power is at most the margin. */
 export const TARGET = MARGIN;
@@ -75,13 +74,14 @@ interface Budget {
 /** The variance of the differences, split into the spread between the cases and the noise of one run. */
 interface Spread {
 	readonly cases: number;
+	readonly critical: number;
 	readonly estimate: number;
 	/** The union interval of the verdict on the same cases. */
 	readonly union: Interval;
 	readonly between: number;
 	readonly perRun: number;
-	readonly plugin: Pooled;
-	readonly baseline: Pooled;
+	readonly plugin: number;
+	readonly baseline: number;
 }
 
 /** The cases among `ids` with a completed run in each condition, the same cases that a verdict counts. */
@@ -92,8 +92,13 @@ export function sizedCasesOf(ids: Iterable<string>, runs: Iterable<SizedRun | In
 		if (run.status === 'completed') scores.get(run.case)?.[run.condition].push(run.score);
 	}
 
+	return countedCases(scores.values());
+}
+
+/** Each Case needs completed Runs on both sides before the planner can use its variance. */
+export function countedCases(scores: Iterable<SizedCase>) {
 	const cases: SizedCase[] = [];
-	for (const sized of scores.values()) {
+	for (const sized of scores) {
 		if (sized.baseline.length > 0 && sized.plugin.length > 0) cases.push(sized);
 	}
 	return cases;
@@ -124,8 +129,12 @@ export function plannedRuns(cases: readonly SizedCase[], { runs, maxRuns }: Budg
  * fell short of it, or it ran `maxRuns` and names what would help. A role that missed the target
  * names the runs per case that would reach it, when any number of runs would.
  */
-export function waveStopOf(cases: readonly SizedCase[], { runs, maxRuns }: Budget): WaveStop {
-	const spread = spreadOf(cases);
+export function waveStopOf(
+	cases: readonly SizedCase[],
+	{ runs, maxRuns }: Budget,
+	evidence?: Evidence,
+): WaveStop {
+	const spread = spreadOf(cases, evidence);
 	if (typeof spread === 'undefined') return { runs, reason: 'needs-cases' };
 	if (detectable(spread.union, spread.estimate) <= TARGET) return { runs, reason: 'reached' };
 
@@ -165,20 +174,22 @@ function neededRuns(spread: Spread, runs: number) {
 }
 
 /** The paired interval needs two cases. One case thus has no spread. */
-function spreadOf(cases: readonly SizedCase[]) {
-	const counted = cases.map(({ baseline, plugin }) => ({
-		subject: tallyOf(plugin),
-		reference: tallyOf(baseline),
-	}));
+function spreadOf(cases: readonly SizedCase[], evidence?: Evidence) {
+	if (cases.length < 2) return;
 	const {
-		differences,
+		sample,
 		estimate,
 		union,
 		subject: plugin,
 		reference: baseline,
-	} = unionInterval(counted);
-	const observed = variance(differences);
-	if (typeof observed === 'undefined') return;
+	} = evidence ??
+	unionInterval(
+		cases.map(({ baseline, plugin }) => ({
+			subject: tallyOf(plugin),
+			reference: tallyOf(baseline),
+		})),
+	);
+	if (typeof sample === 'undefined') throw new TypeError('Missing spread for two or more Cases.');
 
 	const pluginRun = perRunOf(cases, 'plugin', plugin);
 	const baselineRun = perRunOf(cases, 'baseline', baseline);
@@ -193,10 +204,11 @@ function spreadOf(cases: readonly SizedCase[]) {
 		cases: cases.length,
 		estimate,
 		union,
-		between: Math.max(0, observed - noise / cases.length),
+		critical: sample.critical,
+		between: Math.max(0, sample.spread - noise / cases.length),
 		perRun: pluginRun + baselineRun,
-		plugin,
-		baseline,
+		plugin: plugin.successes / plugin.runs,
+		baseline: baseline.successes / baseline.runs,
 	} satisfies Spread;
 }
 
@@ -217,25 +229,25 @@ function perRunOf(cases: Iterable<SizedCase>, condition: Condition, { successes,
 
 /** The interval at `runs` per case with the rate of each condition and the spread held. */
 function predictedUnion(
-	{ cases, estimate, between, perRun, plugin, baseline }: Spread,
+	{ cases, critical, estimate, between, perRun, plugin, baseline }: Spread,
 	runs: number,
 ) {
+	const total = cases * runs;
 	return unionOf(
-		newcombe(scaled(plugin, cases * runs), scaled(baseline, cases * runs)),
-		around(estimate, pairedHalfWidth(between + perRun / runs, cases)),
+		newcombe(
+			{ successes: plugin * total, runs: total },
+			{ successes: baseline * total, runs: total },
+		),
+		around(estimate, critical * Math.sqrt((between + perRun / runs) / cases)),
 	);
 }
 
-function scaled({ successes, runs }: Pooled, to: number) {
-	return { successes: (successes / runs) * to, runs: to } satisfies Pooled;
-}
-
 /** The interval with endless runs: only the spread between the cases is left. */
-function limitUnion({ cases, estimate, between, plugin, baseline }: Spread) {
-	const difference = plugin.successes / plugin.runs - baseline.successes / baseline.runs;
+function limitUnion({ cases, critical, estimate, between, plugin, baseline }: Spread) {
+	const difference = plugin - baseline;
 	return unionOf(
 		{ lower: difference, upper: difference },
-		around(estimate, pairedHalfWidth(between, cases)),
+		around(estimate, critical * Math.sqrt(between / cases)),
 	);
 }
 

@@ -391,13 +391,14 @@ async function runWaves(waves: Waves, role: Role) {
 	const records = await runWave(waves, { first: 1, last: FIRST_WAVE });
 	if (isHalted(invocation)) return { role, records };
 
-	const runs = await planRuns(waves, role, sizedCasesOf(ids, records));
+	let sized = sizedCasesOf(ids, records);
+	const runs = await planRuns(waves, role, sized);
 	if (runs > FIRST_WAVE) {
 		records.push(...(await runWave(waves, { first: FIRST_WAVE + 1, last: runs })));
 		if (isHalted(invocation)) return { role, records };
+		sized = sizedCasesOf(ids, records);
 	}
-
-	const stop = waveStopOf(sizedCasesOf(ids, records), { runs, maxRuns: waves.maxRuns });
+	const stop = waveStopOf(sized, { runs, maxRuns: waves.maxRuns });
 	return { role, records, waves: stop };
 }
 

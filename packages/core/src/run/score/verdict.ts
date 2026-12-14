@@ -109,23 +109,26 @@ function judgeRole(
 	} satisfies RoleVerdict;
 }
 
-/**
- * The union interval of a verdict before the clip. It comes with the difference of each case, their
- * mean, and the pooled runs of each side. The planner reads the same interval. A role thus stops
- * exactly when its verdict detects the target.
- */
+export type Evidence = ReturnType<typeof unionInterval>;
+
+/** The planner reuses the observed spread and critical value across predictions. */
 export function unionInterval(counted: readonly CountedCase[]) {
 	const differences = counted.map(
 		({ subject, reference }) => rateOf(subject) - rateOf(reference),
 	);
 	const subject = pooledOf(counted, ({ subject: tally }) => tally);
 	const reference = pooledOf(counted, ({ reference: tally }) => tally);
+	const estimate = fsum(differences) / differences.length;
+	const sample = paired(differences, estimate);
+	const pooled = newcombe(subject, reference);
 	return {
+		sample,
 		differences,
-		estimate: fsum(differences) / differences.length,
+		pooled,
+		estimate,
 		subject,
 		reference,
-		union: unionOf(newcombe(subject, reference), paired(differences)),
+		union: unionOf(pooled, sample?.interval),
 	};
 }
 

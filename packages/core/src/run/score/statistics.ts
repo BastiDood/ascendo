@@ -1,17 +1,19 @@
-import quantile from '@stdlib/stats-base-dists-t-quantile';
-import { Adder, mean, variance } from 'd3-array';
+import tQuantile from '@stdlib/stats-base-dists-t-quantile';
+import { Adder, variance } from 'd3-array';
 
 /** The confidence of every interval of the report. */
 export const CONFIDENCE = 0.95;
 
-/** The two-sided `CONFIDENCE` quantile of the standard normal distribution. */
+const UPPER = 1 - (1 - CONFIDENCE) / 2;
+/** The standard normal quantile at UPPER. The last digit matters at the Canary margin. */
 const Z = 1.959963984540054;
 
 /** The power at which a verdict reports its detectable effect and at which a role of `full` detects its target. */
 export const POWER = 0.8;
 
-/** The `POWER` quantile of the standard normal distribution. */
+/** The standard normal quantile at POWER. */
 const Z_POWER = 0.8416212335729143;
+const DETECTABLE_FACTOR = 1 + Z_POWER / Z;
 
 export interface Interval {
 	readonly lower: number;
@@ -47,7 +49,7 @@ export function pooledOf<Case>(cases: Iterable<Case>, sideOf: (entry: Case) => T
 /**
  * The Newcombe hybrid score interval of `plugin` minus `baseline`. It comes from the Wilson interval
  * of each condition. A run score is in [0, 1]. Its variance is thus at most mu(1 - mu) for the mean
- * mu. The interval of fractional passes is therefore conservative.
+ * mu. This motivates the approximation for fractional passes.
  */
 export function newcombe(plugin: Pooled, baseline: Pooled) {
 	const p = plugin.successes / plugin.runs;
@@ -78,19 +80,30 @@ export function wilson({ successes, runs }: Pooled) {
 }
 
 /** The paired t-interval of the mean difference over the cases; one case has no spread to measure. */
-export function paired(differences: readonly number[]) {
-	const center = mean(differences);
+export function paired(differences: readonly number[], center: number) {
 	// The sample variance needs two values. It is thus absent for one case.
 	const spread = variance(differences);
-	if (typeof center === 'undefined' || typeof spread === 'undefined') return;
+	if (typeof spread === 'undefined') return;
 
-	const half = pairedHalfWidth(spread, differences.length);
-	return { lower: center - half, upper: center + half } satisfies Interval;
+	const critical = criticalValue(differences.length);
+	const half = critical * Math.sqrt(spread / differences.length);
+	return { spread, critical, interval: { lower: center - half, upper: center + half } };
 }
 
 /** The half-width of the paired t-interval over `cases` differences with the sample variance `spread`. */
 export function pairedHalfWidth(spread: number, cases: number) {
-	return quantile(1 - (1 - CONFIDENCE) / 2, cases - 1) * Math.sqrt(spread / cases);
+	return criticalValue(cases) * Math.sqrt(spread / cases);
+}
+
+// The simulator repeatedly uses the same small Case counts. Bound storage for long-lived callers.
+const criticalValues = new Map<number, number>();
+
+function criticalValue(cases: number) {
+	const known = criticalValues.get(cases);
+	if (typeof known !== 'undefined') return known;
+	const value = tQuantile(UPPER, cases - 1);
+	if (cases <= 128) criticalValues.set(cases, value);
+	return value;
 }
 
 /**
@@ -108,12 +121,9 @@ export function unionOf(pooled: Interval, spread?: Interval) {
 }
 
 /**
- * The smallest mean difference that a test at the width of `interval` around `estimate` detects
- * with 80% power. The half-width is the two-sided `CONFIDENCE` quantile times the standard error.
- * The power adds the 0.8 quantile. The longer side stands for the half-width because the Newcombe
- * interval is asymmetric near 0% and 100%. The ratio of the two quantiles grows with the degrees of
- * freedom up to the normal ratio. The normal ratio thus never understates the effect.
+ * A normal approximation to the detectable effect at 80% power. Use the longer side of
+ * `interval` around `estimate` because the Newcombe interval is asymmetric near 0% and 100%.
  */
 export function detectable({ lower, upper }: Interval, estimate: number) {
-	return Math.max(estimate - lower, upper - estimate) * (1 + Z_POWER / Z);
+	return Math.max(estimate - lower, upper - estimate) * DETECTABLE_FACTOR;
 }
