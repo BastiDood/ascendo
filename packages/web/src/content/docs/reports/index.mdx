@@ -105,6 +105,7 @@ To accept a new reference without a comparison, delete `.ascendo/pins/<harness>.
 
 Ascendo stores every run. A later `asc run` reuses the stored runs of a case as long as none of their dependencies has changed. For each case and side, the report says whether Ascendo reused the stored runs or ran them again. For a rerun, it also says why.
 
+- A changed handler or private dependency appears as `+servers/<server>/<tool>/+handler.ts`. Check both conditions. If any attempt used the handler, the entire generation is invalid.
 - A rerun lists the changed [excerpts](/docs/glossary/#excerpt) as `<plugin>:<path>`. It marks the body of a `SKILL.md`, a slash command, or a subagent file with ` (body)`. `<plugin>:*` means the case had a [pessimized run](/docs/glossary/#pessimized-run) for that plugin. Any edit to that plugin reruns the case.
 - A pessimized run lists the plugin under `pessimized`. Its `cause` shows the tool call or line of output that hid what the run read. [Plugin Layouts](/docs/plugin-layouts/) shows how to avoid it.
 - A pessimized run with the reason `file` named a plugin file that is not Markdown, such as a script or a data file. Remove it in one of two ways. Declare what the script reads in [`dangerouslyDeclaredReads`](/docs/configuration/#declared-script-reads) of `+config.ts`. Or change the skill so that the agent names no such file. A tool call that names a declared script and an undeclared file together still counts as `file`.

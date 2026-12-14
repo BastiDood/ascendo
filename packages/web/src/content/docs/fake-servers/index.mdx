@@ -79,7 +79,11 @@ export default tool.handler(({ input, structured }) => {
    - Never read or write mutable globals in the handler or its imports. Keep module initialization free of side effects. Concurrent sessions share modules. A recording restores the database but cannot restore a global variable.
    - Use `call.attempt` for the call number. Store any other counters in `db`. Do not depend on the system clock or random values.
    - Ascendo assumes this contract holds. Violations have undefined behavior and can cause a run to fail or reuse stale results.
-6. **Keep private helpers and fixtures in the tool directory.** Never import another tool's private files. Put code shared within a fake server in `+servers/<server>/_shared/`. Use `evals/_shared/` for code shared across servers. Use static imports so discovery can follow them. A change to any file in a fake server or any project file it imports during discovery invalidates both conditions of each case or turn that uses that server. For external files read only at call time, run `asc run full --refresh all` after an edit.
+6. **Keep private helpers and fixtures in the tool directory.** Never import another tool's private files. Put code shared within a fake server in `+servers/<server>/_shared/`. Use `evals/_shared/` for code shared across servers. Use static imports so discovery can follow them.
+   - Editing `+handler.ts` or a private dependency invalidates the entire generation of each condition that ran that handler. An injected fault or rejected input skips the handler. A tool error returned by the handler still counts.
+   - A change to the tool catalog, a manifest, the database schema, or a resource affects both conditions of every case or turn that receives the fake server. This includes their transitive imports. A file in either `_shared/` directory that only handlers import counts for each of those handlers.
+   - A turn checks the handlers used in its recording. A case that continues it starts from the selected recording. A pin compares the full fake server.
+   - For dependencies first loaded at call time or read without an import, run `asc run full --refresh all` after an edit.
 
 > [!TIP]
 > To test how your plugin recovers from a failing tool, inject a fault in the [world](/docs/cases/#worlds) of a case. A fault turns a tool result into a tool error.
