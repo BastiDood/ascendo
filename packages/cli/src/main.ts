@@ -26,6 +26,7 @@ import { Command, Option } from 'commander';
 
 import { regressionOf } from './gate.ts';
 import { cleanHtmlReports, importHtmlReporter, writeHtmlReports } from './html.ts';
+import { waveNotice } from './progress.ts';
 import { sizeText } from './size.ts';
 
 // The exit code of a process that SIGINT ends.
@@ -152,6 +153,8 @@ function modeCommand(mode: Mode, description: string) {
 			const html = await importHtmlReporter();
 
 			const conflicts: PinConflict[] = [];
+			let previousTotal = 0;
+
 			const runOptions = {
 				root,
 				suite: resolve(root, suite),
@@ -161,6 +164,13 @@ function modeCommand(mode: Mode, description: string) {
 				env,
 				signal: interrupt.signal,
 				onRun(record, progress) {
+					const notice = waveNotice(previousTotal, progress.total);
+					previousTotal = progress.total;
+
+					if (typeof notice !== 'undefined') {
+						stderr.write(`${styleText('yellow', notice, { stream: stderr })}\n`);
+					}
+
 					stdout.write(`${progressLine(record, progress, paint)}\n`);
 				},
 				onPinConflict(conflict) {
