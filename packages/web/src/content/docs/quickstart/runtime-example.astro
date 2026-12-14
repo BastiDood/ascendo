@@ -37,8 +37,12 @@ const RUNTIMES = [
 			? {
 					caption: 'Terminal',
 					lang: 'sh' as const,
-					code: `pnpm add -D @ascendo/cli @ascendo/core @ascendo/adapter-${adapter} \\
-  @ascendo/state-drizzle @ascendo/reporter-html`,
+					code: `pnpm add -D \\
+  @ascendo/cli \\
+  @ascendo/core \\
+  @ascendo/adapter-${adapter} \\
+  @ascendo/state-drizzle \\
+  @ascendo/reporter-html`,
 				}
 			: {
 					caption: 'evals/+config.ts',
@@ -50,7 +54,7 @@ import { DRIZZLE } from '@ascendo/state-drizzle';
 export default {
     harness: ${adapter}({ model: '${model}' }),
     database: DRIZZLE,
-    concurrency: 4,
+    concurrency: 4, // default: 1
 } satisfies Config;`,
 				};
 	return (
