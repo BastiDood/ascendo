@@ -44,6 +44,7 @@ The typography plugin of Tailwind styles the prose. Its colors read the tokens o
 The guides introduce their examples independently. Radio controls and CSS switch between related diagrams without a client script.
 
 - Cases compares independent starting states with shared and nested Turns. Fake Servers follows a Tool call through success, a Tool error, and a handler exception.
+- Verdicts shows how the paired and Newcombe intervals contribute to the final interval.
 - Cache Reuse shows how the Store groups evidence by agent runtime, Chain, Generation, and Attempt. It lets the reader choose an edit to compare Recordings, Sessions, grades, and Votes across both Conditions. A timeline shows how reverting an edit can recover a Generation.
 
 ## Islands
@@ -52,6 +53,7 @@ A page renders the components of `@ascendo/ui` on the server. A component withou
 
 - The Verdict explorer moves the mean difference and the width of an interval. It shows the Verdict of a Target or a Canary and `detectable`.
 - The precision explorer varies the Cases and the Runs per Case. It plots how the interval narrows.
+- The budget explorer compares ways to distribute a fixed number of Runs across Cases as the variation between and within Cases changes.
 - The grading calculator shows how Grader weights and required checks affect a Run score and whether it passes.
 
 Besides the islands, a page ships only the client router of Astro, its prefetching, and PostHog. Every page links the same stylesheet. A navigation therefore keeps every width.

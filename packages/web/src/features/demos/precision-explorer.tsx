@@ -3,19 +3,18 @@ import { axisOf } from '@ascendo/ui/axis.ts';
 import { Lines, Panel, type Scales } from '@ascendo/ui/plot.tsx';
 import { createSignal } from 'solid-js';
 
+import { DEFAULT_SPREAD, halfWidthOf } from './budget-precision.ts';
 import { RangeField } from './range-field.tsx';
-
-/** The spread of the true differences across Cases. */
-const SIGMA_B = 0.15;
-/** The Run-to-Run noise of one difference with one Run per side. */
-const SIGMA_W = 0.4;
-/** The 0.975 quantile of the standard normal distribution. */
-const Z = 1.959963984540054;
 
 const CASES = { min: 2, max: 60 };
 
 const X = axisOf({ ...CASES, count: 6, format: String });
-const Y = axisOf({ min: 0, max: halfWidthOf(CASES.min, 1), count: 4, format: formatRate });
+const Y = axisOf({
+	min: 0,
+	max: halfWidthOf(DEFAULT_SPREAD, CASES.min, 1),
+	count: 4,
+	format: formatRate,
+});
 
 /**
  * How the interval of a Verdict narrows with more Cases and more Runs. The chart draws the half width
@@ -30,6 +29,7 @@ export function PrecisionExplorer() {
 				const perCase = runs();
 				return <PrecisionPanel runs={perCase} />;
 			}}
+
 			<div class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
 				<span class="flex items-center gap-1.5">
 					<span class="h-0.5 w-4 bg-muted-foreground" />1 Run per Case
@@ -39,6 +39,7 @@ export function PrecisionExplorer() {
 					{runs()} Runs per Case
 				</span>
 			</div>
+
 			<RangeField
 				label="Runs per Case"
 				min={1}
@@ -79,13 +80,10 @@ function PrecisionPanel({ runs }: { runs: number }) {
 /** The half width against every number of Cases of the axis, as points in percentages of the plot area. */
 function curveOf(scales: Scales, runs: number) {
 	const points: [number, number][] = [];
-	for (let cases = CASES.min; cases <= CASES.max; ++cases) {
-		points.push([scales.x(cases), scales.y(halfWidthOf(cases, runs))]);
-	}
-	return points;
-}
 
-/** About half the width of the 95% interval of the mean difference over `cases` Cases with `runs` Runs per Case. */
-function halfWidthOf(cases: number, runs: number) {
-	return Z * Math.sqrt((SIGMA_B ** 2 + SIGMA_W ** 2 / runs) / cases);
+	for (let cases = CASES.min; cases <= CASES.max; ++cases) {
+		points.push([scales.x(cases), scales.y(halfWidthOf(DEFAULT_SPREAD, cases, runs))]);
+	}
+
+	return points;
 }

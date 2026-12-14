@@ -1,0 +1,95 @@
+---
+import { IntervalAxis, IntervalPlot } from '@ascendo/ui/interval.tsx';
+import { VERDICT_TONE } from '@ascendo/ui/verdict.ts';
+
+import DiagramTab from '#features/docs/diagram-tab.astro';
+import DiagramTabs from '#features/docs/diagram-tabs.astro';
+
+const DOMAIN = { extent: 0.5 };
+const FLOOR = -0.1;
+const CONFIDENCE = 0.95;
+
+// These bounds come from the paired and pooled intervals for the tallies described below.
+const EXAMPLES = [
+	{
+		id: 'all-pass',
+		label: 'All Pass',
+		description:
+			'All 12 canaries pass all 3 runs on each side. The paired interval shrinks to a point. The Newcombe interval still clears the floor with 36 runs per side.',
+		pairedHalf: 0,
+		newcombeHalf: 0.0964186285944637,
+		verdict: 'SUSTAINED',
+	},
+	{
+		id: 'mixed',
+		label: 'Mixed Cases',
+		description:
+			'Six canaries pass 3 baseline runs and 1 plugin run each. The other six pass 1 baseline run and 3 plugin runs each. The gains and losses cancel in the average. The paired interval captures that spread.',
+		pairedHalf: 0.44241466334328955,
+		newcombeHalf: 0.20948907855857615,
+		verdict: 'INCONCLUSIVE',
+	},
+	{
+		id: 'fewer',
+		label: 'Fewer Runs',
+		description:
+			'All 8 canaries pass all 3 runs on each side. The paired interval again shrinks to a point. With 24 runs per side the Newcombe interval crosses the floor.',
+		pairedHalf: 0,
+		newcombeHalf: 0.13797620467498017,
+		verdict: 'INCONCLUSIVE',
+	},
+] as const;
+---
+
+<DiagramTabs legend="Compare Interval Examples" class="grid-cols-3">
+	{EXAMPLES.map(({ id, label, description, pairedHalf, newcombeHalf, verdict }, index) => {
+		const tone = VERDICT_TONE[verdict];
+		const rows = [
+			{ label: 'Paired', half: pairedHalf, fill: 'bg-series-1' },
+			{ label: 'Newcombe', half: newcombeHalf, fill: 'bg-series-2' },
+			{ label: 'Combined', half: Math.max(pairedHalf, newcombeHalf), fill: tone.fill },
+		];
+
+		return (
+			<DiagramTab
+				name="interval-example"
+				value={id}
+				checked={index === 0}
+				label={label}
+				description={description}
+				class="row-start-2"
+			>
+				<div class="min-w-0 space-y-3 p-4 @xl:p-5">
+					<div class="flex flex-wrap items-center justify-between gap-2">
+						<p class="text-xs text-muted-foreground">
+							Canary floor at -10 percentage points
+						</p>
+						<span class={tone.mark}>{verdict}</span>
+					</div>
+					<div class="grid grid-cols-1 @md:grid-cols-[5rem_minmax(0,1fr)]">
+						<div class="px-5 @md:col-start-2 [&>div]:min-w-0">
+							<IntervalAxis domain={DOMAIN} />
+						</div>
+						{rows.map(({ label, half, fill }) => (
+							<div class="contents">
+								<span class="self-center font-medium">{label}</span>
+								<div class="px-5 [&>div]:min-w-0">
+									<IntervalPlot
+										domain={DOMAIN}
+										floor={FLOOR}
+										interval={
+											half === 0 ? undefined : { lower: -half, upper: half }
+										}
+										estimate={0}
+										fill={fill}
+										confidence={CONFIDENCE}
+									/>
+								</div>
+							</div>
+						))}
+					</div>
+				</div>
+			</DiagramTab>
+		);
+	})}
+</DiagramTabs>

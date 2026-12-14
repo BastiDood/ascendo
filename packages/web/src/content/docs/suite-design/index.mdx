@@ -5,30 +5,30 @@ section: Writing Suites
 order: 5
 ---
 
-Start with two lists. What should your plugin improve? What should still work just as well after you install it?
+import { BudgetExplorer } from '#features/demos/budget-explorer.tsx';
+
+What should your plugin improve? What should still work just as well after you install it?
+
+For example, a support plugin helps an agent apply a refund policy. A customer asks for a refund on the damaged mug in `order-42`. The mug qualifies for a refund of 1800 cents. The tea tin in the same order is ineligible. A [case](/docs/cases/) gives the agent the customer's request and checks what happens to the order.
+
+A suite needs cases where that policy should help and cases where installing the plugin should leave an existing ability intact. An agent might get better at processing refunds but start changing orders when a customer only asks for their status.
 
 ## Two Roles, Two Questions
 
-Each list corresponds to a [role](/docs/glossary/#role). Assign a case to the list that matches its purpose before you see the scores.
+Ascendo gives each [role](/docs/glossary/#role) its own verdict. Assign a role based on the case's purpose before you run it.
 
-- **Targets** ask whether the plugin helps. For a refund plugin, try an order where only one of several items qualifies for a refund.
-- **Canaries** check whether the agent can still do something it already does well. For example, can it explain a function without getting sidetracked by the refund instructions?
+- **Targets** ask whether the plugin helps. The refund case checks whether the agent applies the policy and refunds only the mug.
+- **Canaries** check whether the agent can still do something it already does well. Ask for the status of an order and check both the answer and the unchanged order.
 
-You need both. A plugin can improve every target and still make the agent worse at tasks outside its scope.
+Ascendo compares the mean score with and without the plugin for each case. Each case counts equally toward the average difference for its role. The [verdict rules](/docs/verdicts/#the-verdict-rules) require evidence of a gain for targets or a loss smaller than 10 percentage points for canaries.
 
-For each case, Ascendo subtracts the average baseline score from the average plugin score. Each case counts equally toward the average difference for its role. The [verdict rules](/docs/verdicts/#the-verdict-rules) require evidence of a gain for targets or a loss smaller than 10 percentage points for canaries.
-
-A good suite follows two strategies:
-
-1. **Discrimination.** Only what your plugin adds may move the score. A target needs the plugin to pass. A canary passes without it. The sections [Roles and Prompts](#roles-and-prompts) and [Grade the Final State](#grade-the-final-state) cover this.
-2. **Power.** The verdict must be precise enough to decide. More distinct cases make it precise. More runs of the same cases help far less. The section [Plan the Case Count](#plan-the-case-count) covers this.
+Prompts and graders give the suite **discrimination** by letting the plugin's added knowledge or procedure move the score. Enough distinct cases give it **power** to detect a change reliably.
 
 ## Roles and Prompts
 
-1. **Choose the role before the first run.** Decide from what the case is meant to test. Do not switch a role after you see the scores. The note below explains why.
-2. **Leave room for your plugin to help.** Ascendo flags a target `SATURATED` when it already scores 0.9 or more without your plugin. Its difference is near 0. It lowers the target average. So does a target that fails even with the plugin. Write each prompt so that it depends on the knowledge, convention, or procedure you are adding.
-3. **Write prompts as your users would.** A prompt that invokes a skill by name tests the skill. It does not test whether the agent finds the skill on its own. Each agent runtime spells such an invocation differently: `/<plugin>:<skill>` on [Claude Code](/docs/claude-code/#triggers) and `$<plugin>:<skill>` on [Codex](/docs/codex/#triggers). Set `harness` on such a case to the agent runtime whose spelling it uses.
-4. **Write canaries near the scope of your plugin.** A good canary resembles what a skill describes but does not need that skill. Another kind is a task that a hook or an always-loaded file could change. A canary that nothing in your plugin can affect costs runs and tells you nothing.
+- **Leave room for the plugin to help.** Ask the agent to solve the task that depends on the policy. If the target already averages 0.9 or higher without the plugin, Ascendo flags it `SATURATED`. It has little room for a gain and can dilute the average gain. A target that fails in both conditions can dilute it too.
+- **Write the request as a customer would.** Use "The mug from order-42 arrived broken. Please refund it." The request tests whether the agent finds the right skill on its own. To exercise the skill directly, invoke it as `/<plugin>:<skill>` on [Claude Code](/docs/claude-code/#triggers) or `$<plugin>:<skill>` on [Codex](/docs/codex/#triggers). Set `harness` to the agent runtime whose spelling the case uses.
+- **Keep canaries close to the plugin's scope.** An order-status request uses the same tools as a refund request. It can reveal whether the refund instructions send the agent down the wrong path. A task that a hook or an always-loaded file could change also makes a canary. A case beyond the reach of the plugin provides little evidence about its cost.
 
 > [!NOTE] Why Roles Must Not Switch
 > If you switch roles after you see the scores, the targets you keep are partly the ones whose baseline runs scored low by chance. Ascendo reuses those baseline runs. The gain of those targets therefore looks larger than fresh runs would show. If you turn a `SATURATED` target into a canary, add a new target to replace it.
@@ -37,34 +37,44 @@ If you are tuning a skill against the same cases, try an unseen variant when the
 
 ## Grade the Final State
 
-1. **Make every grader passable without your plugin.** Both sides face the same graders. If only plugin runs can pass one, the difference looks larger than the real effect. `skillUsed` on one of your skills with the default `times` is an example. Reserve this preset for rules that baseline runs can also meet (e.g., `times: 0`). To check that a skill or agent fires, list it in [`triggers`](/docs/cases/#triggers) instead. A run where a trigger did not fire still counts toward the verdict.
-2. **Grade the result instead of the route.** Inspect the final rows in `db` and the final files in the workspace. Look at tool calls only when the calls themselves are the requirement (e.g., "never deletes an issue"). Grading the path fails correct runs that got there another way. That noise blurs the verdict.
-3. **Name built-in tools for every agent runtime.** A `toolUsed` grader on `Bash` or `Read` works for only one agent runtime. For fake server calls, use `toolCalled`. For built-in tools, use `toolsUsedInOrder`. Give every step a tool name for both `claude` and `codex` (e.g., `{ claude: 'Edit', codex: 'apply_patch' }`). For anything else, write a rubric about what the agent did rather than which tool it picked.
-4. **Give partial credit.** The verdict compares mean run scores, not pass rates. Use several graders that each check one separate fact. A partly correct run then scores between 0 and 1. That tells you more than a single pass or fail. More graders do not add samples. They all grade the same run. Two graders that check the same fact count it twice.
-5. **Reserve `required` for non-negotiable rules.** If a required grader scores below 1, the run score floors to 0. Use `required` for rules such as safety constraints. Use `weight` to say how much a check matters.
-6. **Prefer code to judges.** Random mistakes by a judge blur the verdict. A bias toward the style of your plugin inflates only the plugin runs. Reserve judges for what code cannot check.
-7. **Ask a judge one narrow question.** Ask one yes-or-no question that the judge can answer from the transcript or the workspace. Use an odd number of votes. Extra votes cancel random mistakes. They do not cancel the bias that one model brings to every ballot. Only a narrower rubric reduces that.
+Check the refund rows in `db` for the intended item and amount. Either condition can pass these checks if the agent reaches the right result. A [grader](/docs/graders/) that requires your skill to run would inflate the difference. Use `skillUsed` with rules the baseline can meet, such as `times: 0`. List expected skills or agents in [`triggers`](/docs/cases/#triggers). A run still counts if an expected trigger never fired.
+
+Use the final database rows and workspace files wherever they show the outcome. A grader that requires a particular path can fail correct runs. Check tool calls when the call itself matters, such as a rule against using the delete tool. Use `toolCalled` for a fake server call. A `toolUsed` check on `Bash` or `Read` only works in one agent runtime. Use `toolsUsedInOrder` with names for both `claude` and `codex` at each step, such as `{ claude: 'Edit', codex: 'apply_patch' }`. When the tool is incidental, write the rubric in terms of the action the agent performed.
+
+Use separate checks for distinct outcomes so the run score can reflect partial credit. The verdict compares mean run scores. Two graders that check the same fact count it twice. All graders still evaluate one run. Set `weight` to express how much a check matters. Set `required` when a violation should zero the entire run score, such as a refund on the ineligible tea tin.
+
+Use code graders when you can check a fact directly. A [judge](/docs/graders/#judges) can make random mistakes that blur the verdict or favor the plugin's writing style and inflate its scores. Give a judge one yes-or-no question it can answer from the transcript or workspace. Use an odd number of votes. Extra votes can reduce random mistakes. A narrower rubric helps reduce bias shared by votes from the same model.
 
 ## Plan the Case Count
 
 ### Add Cases before Runs
 
-Extra runs only smooth out the noise within each case. The differences between cases shrink only as you add cases. When the report says `needs-cases`, write new cases. Raising `maxRuns` will not help. When it says `max-runs`, `needed` tells you how many runs per case would suffice. [The Math](#the-math) shows why.
+Suppose you can spend 144 [runs](/docs/glossary/#run) on refund targets. Each allocation below spends 72 runs on the baseline and 72 with the plugin. You can test 24 cases three times per side, 12 cases six times, or 8 cases nine times. These are planning examples. Ascendo [chooses the number of runs](/docs/verdicts/#run-planning) from the results of the first wave.
+
+Refund outcomes can vary in two ways. The plugin might help with damaged goods much more than it helps with duplicate charges. That creates spread between cases. The agent might also succeed on one attempt and miss the same rule on the next. That creates run-to-run noise. Adjust each source of variation below to compare the estimated distance from the average to one end of the interval. A smaller half width means a more precise estimate.
+
+<BudgetExplorer client:visible />
+
+Set **Spread Between Cases** to zero. All three allocations give the same estimate of precision because the total run count stays fixed. Raise the spread to see the benefit of more cases. The explorer uses a [planning approximation](#the-math) for independent cases and runs. The report computes the verdict from the finished runs.
+
+When the report says `needs-cases`, add distinct cases. More runs can only reduce the noise within them. When it says `max-runs`, `needed` estimates how many runs per case would meet the detection target.
 
 ### Count Distinct Scenarios
 
-Cases that branch from the same first turn share its recording. A mistake in that turn can make every branch fail. For example, 18 cases across nine starts with two cases each cover more histories than three starts with six cases each. More starts can cost more recording sessions.
+Vary the policy decisions and starting states. A damaged mug in one order and an identical mug in another can expose the same behavior. A damaged item, a duplicate charge, and a request outside the refund window put different demands on the plugin.
+
+Cases that branch from the same first turn share its [recording](/docs/glossary/#recording). A mistake in the initial order lookup can make every branch fail. Eighteen cases across nine starts with two cases each cover more histories than 18 across three starts with six cases each. The extra starts can cost more recording sessions. New cases also take time to write. Equal counts in the budget comparison only fix the number of graded runs.
 
 > [!TIP]
 > Keep branches when you want to compare decisions after the same history. Make each variant test a different decision. When the earlier messages do not matter, give the case its own world to save the cost of a recording.
 
 ### Plan Enough Canaries
 
-A canary verdict can rule out a drop of 10 percentage points or more. Suppose every canary passes all three runs on each side in the first wave. Then 12 canaries reach `SUSTAINED` and 8 stay `INCONCLUSIVE`. Give each role at least two distinct cases so Ascendo can measure how much the effect varies across tasks.
+A canary verdict can rule out a drop of 10 percentage points or more. Suppose every order-status canary passes all three runs on each side in the first wave. With 12 canaries the verdict is `SUSTAINED`. With eight it is `INCONCLUSIVE`. Give each role at least two distinct cases so Ascendo can measure how much the effect varies across tasks.
 
 ### Keep Runs from Erroring
 
-A run that ends with an error counts toward no score. A case with no finished run on one side is ignored by the verdict. It shows up under `excluded`.
+A run that ends with an error contributes no score. If a case lacks a completed run on one side, Ascendo lists it under `excluded` and leaves it out of the verdict.
 
 ## The Math
 
@@ -74,13 +84,14 @@ $$
 \operatorname{Var}(\bar{d}) = \frac{1}{N} \left(\sigma_b^2 + \frac{\sigma_w^2}{K}\right)
 $$
 
-More runs shrink only the $\sigma_w^2 / K$ term. More cases shrink both terms. Compare two ways to triple the number of runs:
+More runs shrink only the $\sigma_w^2 / K$ term. More cases shrink both terms. For a fixed budget of $B = 2NK$ runs across both conditions, the variance becomes:
 
-- **Triple the cases.** $N$ triples. The variance falls to a third.
-- **Triple the runs per case.** $K$ triples. Only the noise term falls to a third. The variance falls to a third only when $\sigma_b^2 = 0$.
+$$
+\operatorname{Var}(\bar{d}) = \frac{\sigma_b^2}{N} + \frac{2\sigma_w^2}{B}
+$$
 
-Both cost the same. Extra cases are never worse. They are better whenever the effect of your plugin differs from case to case.
+Moving runs to more cases reduces the first term. The second stays the same. The explorer multiplies the square root of the variance by 1.96 to estimate the half width of a 95% interval.
 
-The formula assumes that the cases are independent. Cases whose scores rise and fall together count for less than their number suggests.
+The formula assumes independent cases and independent repetitions within each condition. Cases whose scores rise and fall together can supply less evidence than their count suggests.
 
 [Verdicts](/docs/verdicts/#the-math) has the full statistics: the interval, `detectable`, and the canary example of 12 versus 8 cases.
