@@ -1,4 +1,5 @@
 import type { JSX } from '@solidjs/web';
+import { Show } from 'solid-js';
 import { cn } from 'tailwind-variants';
 
 import { PopoverButton, PopoverPanel } from './popover.tsx';
@@ -56,14 +57,14 @@ export function TriggerButton({ id, results, runs }: TriggerProps) {
 			class="-mx-1.5 flex h-7 items-center gap-1 justify-self-start px-1.5 hover:bg-muted"
 			trigger={
 				<>
-					{expected === 0 ? null : (
+					<Show when={expected !== 0}>
 						<TriggerBadge state={firingState(fired, expected)}>
 							{fired}/{expected}
 						</TriggerBadge>
-					)}
-					{unexpected === 0 ? null : (
+					</Show>
+					<Show when={unexpected !== 0}>
 						<TriggerBadge state="unexpected">{unexpected}</TriggerBadge>
-					)}
+					</Show>
 					<span class="icon-[lucide--chevron-down] text-muted-foreground" />
 				</>
 			}
@@ -73,26 +74,28 @@ export function TriggerButton({ id, results, runs }: TriggerProps) {
 
 /** The panel sits outside the summary so a click in it leaves the case open or folded. */
 export function TriggerPanel({ id, results, runs }: TriggerProps) {
-	return results.length === 0 ? null : (
-		<PopoverPanel id={id}>
-			<div class="grid max-w-lg grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2">
-				{results.map(({ name, fired, unexpected }) => {
-					const state = unexpected === true ? 'unexpected' : firingState(fired, runs);
-					const label = fired === 0 && runs === 1 ? 'Missed' : 'Fired';
-					return (
-						<>
-							<code class="text-xs wrap-anywhere">{name}</code>
-							<span class="justify-self-end">
-								<TriggerBadge state={state}>
-									{unexpected === true ? 'Unexpected' : label}
-									{runs > 1 ? ` ${fired}/${runs}` : null}
-								</TriggerBadge>
-							</span>
-						</>
-					);
-				})}
-			</div>
-		</PopoverPanel>
+	return (
+		<Show when={results.length > 0}>
+			<PopoverPanel id={id}>
+				<div class="grid max-w-lg grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2">
+					{results.map(({ name, fired, unexpected }) => {
+						const state = unexpected === true ? 'unexpected' : firingState(fired, runs);
+						const label = fired === 0 && runs === 1 ? 'Missed' : 'Fired';
+						return (
+							<>
+								<code class="text-xs wrap-anywhere">{name}</code>
+								<span class="justify-self-end">
+									<TriggerBadge state={state}>
+										{unexpected === true ? 'Unexpected' : label}
+										{runs > 1 ? ` ${fired}/${runs}` : null}
+									</TriggerBadge>
+								</span>
+							</>
+						);
+					})}
+				</div>
+			</PopoverPanel>
+		</Show>
 	);
 }
 

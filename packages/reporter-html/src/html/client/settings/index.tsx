@@ -3,6 +3,7 @@ import { formatRate } from '@ascendo/format';
 import { Pill } from '@ascendo/ui/pill.tsx';
 import { TONE } from '@ascendo/ui/tone.ts';
 import { Value } from '@ascendo/ui/value.tsx';
+import { Show } from 'solid-js';
 import { cn } from 'tailwind-variants';
 
 import { flatten, type Leaf } from './flatten.ts';
@@ -39,11 +40,11 @@ export function SettingsTable({ report }: { report: Report }) {
 					<th class={cn(CELL, 'font-medium')}>
 						<span class="flex items-center gap-2">
 							Judge
-							{settings.judge.harness === settings.run.harness ? null : (
+							<Show when={settings.judge.harness !== settings.run.harness}>
 								<span class={cn(TONE.neutral, 'font-mono font-normal')}>
 									{settings.judge.harness}
 								</span>
-							)}
+							</Show>
 						</span>
 					</th>
 				</tr>

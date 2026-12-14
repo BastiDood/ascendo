@@ -8,6 +8,7 @@ import {
 import { Pill } from '@ascendo/ui/pill.tsx';
 import { PopoverButton, PopoverPanel } from '@ascendo/ui/popover.tsx';
 import { Value } from '@ascendo/ui/value.tsx';
+import { Show } from 'solid-js';
 import type { JsonValue } from 'type-fest';
 
 import { Island } from '#html/client/island.tsx';
@@ -29,18 +30,20 @@ const CHANGES = 'pin-changes';
 /** How many inputs and cases changed since the pin; it opens the panel that lists them. */
 export function PinChangesButton({ pin }: { pin: PinComparison }) {
 	const count = pin.changes.length + pin.changed.length;
-	return count === 0 ? null : (
-		<PopoverButton
-			id={CHANGES}
-			label="Open what changed since the pin."
-			class="flex h-6 items-center gap-1.5 rounded-md border px-2 text-xs hover:bg-muted"
-			trigger={
-				<>
-					{count} {count === 1 ? 'Change' : 'Changes'}
-					<span class="icon-[lucide--chevron-down] text-muted-foreground" />
-				</>
-			}
-		/>
+	return (
+		<Show when={count > 0}>
+			<PopoverButton
+				id={CHANGES}
+				label="Open what changed since the pin."
+				class="flex h-6 items-center gap-1.5 rounded-md border px-2 text-xs hover:bg-muted"
+				trigger={
+					<>
+						{count} {count === 1 ? 'Change' : 'Changes'}
+						<span class="icon-[lucide--chevron-down] text-muted-foreground" />
+					</>
+				}
+			/>
+		</Show>
 	);
 }
 
@@ -49,23 +52,25 @@ export function PinChangesButton({ pin }: { pin: PinComparison }) {
  * each case that no verdict counts. It sits outside the summary line of its section.
  */
 export function PinChangesPanel({ pin }: { pin: PinComparison }) {
-	return pin.changes.length + pin.changed.length === 0 ? null : (
-		<PopoverPanel id={CHANGES}>
-			<div class="flex max-w-xl flex-wrap items-center gap-2 text-xs">
-				{pin.changes.map(change => (
-					<ChangeChip change={change} />
-				))}
-				{pin.changed.map(id => (
-					<Pill
-						kind="Excluded"
-						tone="caution"
-						title="The pin does not hold this case or its definition changed. No verdict counts it."
-					>
-						<span class="font-mono font-semibold">{id}</span>
-					</Pill>
-				))}
-			</div>
-		</PopoverPanel>
+	return (
+		<Show when={pin.changes.length + pin.changed.length > 0}>
+			<PopoverPanel id={CHANGES}>
+				<div class="flex max-w-xl flex-wrap items-center gap-2 text-xs">
+					{pin.changes.map(change => (
+						<ChangeChip change={change} />
+					))}
+					{pin.changed.map(id => (
+						<Pill
+							kind="Excluded"
+							tone="caution"
+							title="The pin does not hold this case or its definition changed. No verdict counts it."
+						>
+							<span class="font-mono font-semibold">{id}</span>
+						</Pill>
+					))}
+				</div>
+			</PopoverPanel>
+		</Show>
 	);
 }
 

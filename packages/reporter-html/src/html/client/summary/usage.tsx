@@ -4,6 +4,7 @@ import { FACET_ROW, FacetCell } from '@ascendo/ui/facet.tsx';
 import { TONE } from '@ascendo/ui/tone.ts';
 import type { JSX } from '@solidjs/web';
 import { fsum, max } from 'd3-array';
+import { Show } from 'solid-js';
 import { cn } from 'tailwind-variants';
 
 const TOKENS = [
@@ -28,7 +29,9 @@ export function Usage({ report }: { report: Report }) {
 			<table class="w-full text-xs whitespace-nowrap">
 				<thead class="text-left text-xs text-muted-foreground">
 					<tr class="h-6 border-b">
-						{faceted ? <th class="pr-3 font-medium">Harness</th> : null}
+						<Show when={faceted}>
+							<th class="pr-3 font-medium">Harness</th>
+						</Show>
 						<th class="pr-3 font-medium">Session</th>
 						<th colspan={2} class="pr-3 font-medium">
 							Tokens
@@ -48,11 +51,11 @@ export function Usage({ report }: { report: Report }) {
 					<tbody>
 						{members.map(({ label, totals }, index) => (
 							<tr class={FACET_ROW}>
-								{faceted && index === 0 ? (
+								<Show when={faceted && index === 0}>
 									<FacetCell span={members.length}>
 										<span class={cn(TONE.neutral, 'font-mono')}>{harness}</span>
 									</FacetCell>
-								) : null}
+								</Show>
 								<td class="pr-3">{label}</td>
 								<td class="relative w-full min-w-40 pr-3" aria-hidden="true">
 									{/* A bar under a twentieth of the longest has no room for the gaps between its segments. */}

@@ -15,6 +15,7 @@ import { Popover } from '@ascendo/ui/popover.tsx';
 import { RoleLabel } from '@ascendo/ui/role.tsx';
 import { TONE } from '@ascendo/ui/tone.ts';
 import { VERDICT_TONE } from '@ascendo/ui/verdict.ts';
+import { Show } from 'solid-js';
 import { cn } from 'tailwind-variants';
 
 import { COMPARED } from '#html/client/ui/labels.ts';
@@ -87,6 +88,9 @@ export function VerdictTable({
 	confidence: number;
 }) {
 	const domain = domainOfGroups(groups);
+	const showRoots = groups.some(({ verdicts }) =>
+		verdicts.some(({ recordings }) => typeof recordings !== 'undefined'),
+	);
 	return (
 		<div class="overflow-x-auto">
 			<table class="w-full text-xs whitespace-nowrap [&_tr>*:first-child]:pl-3 [&_tr>*:last-child]:pr-3">
@@ -102,6 +106,14 @@ export function VerdictTable({
 						>
 							Cases
 						</th>
+						<Show when={showRoots}>
+							<th
+								class={cn(HEAD, 'text-center')}
+								title="Distinct first Recordings per Condition"
+							>
+								Roots
+							</th>
+						</Show>
 						<th class={HEAD}>Mean Score</th>
 						<th class="w-full px-10 pb-1 font-normal">
 							<span class="flex flex-col">
@@ -118,7 +130,7 @@ export function VerdictTable({
 							<th
 								scope="rowgroup"
 								aria-label={`${title}. ${scope}: ${compares}.`}
-								colspan={5}
+								colspan={showRoots ? 6 : 5}
 								class="text-left text-xs font-normal text-muted-foreground"
 							>
 								<span class="flex items-center gap-3">
@@ -133,7 +145,7 @@ export function VerdictTable({
 						</tr>
 						{verdicts.map(verdict => (
 							<tr class="border-b border-border/50 last:border-0">
-								<td class="pr-3 font-medium">
+								<td class="pr-3 font-medium *:align-middle">
 									<RoleLabel role={verdict.role}>
 										{roleTitle(verdict.role)}
 									</RoleLabel>
@@ -142,6 +154,7 @@ export function VerdictTable({
 									id={`${key}-${verdict.role}`}
 									title={`${roleTitle(verdict.role)}, ${title}`}
 									verdict={verdict}
+									showRoots={showRoots}
 									domain={domain}
 									mode={mode}
 									power={power}
@@ -170,50 +183,65 @@ function domainOfGroups(groups: readonly ComparisonGroup[]) {
 }
 
 /** The cells of a line after the ones that name it. */
-function VerdictCells({ id, title, verdict, domain, mode, power, confidence }: CellsProps) {
+function VerdictCells({
+	id,
+	title,
+	verdict,
+	showRoots,
+	domain,
+	mode,
+	power,
+	confidence,
+}: CellsProps) {
 	const { cases, excluded, recordings, referenceMean, subjectMean, margin, interval, estimate } =
 		verdict;
 	return (
 		<>
-			<td class="pr-3 text-right">
-				<div class="flex items-center justify-end gap-2">
-					{typeof recordings === 'undefined' ? null : (
-						<Popover
-							id={`recordings-${id}`}
-							label={`Explain the ${recordings.roots} root recordings for the ${title.toLowerCase()}.`}
-							class={
-								recordings.roots < recordings.cases ? TONE.caution : TONE.neutral
-							}
-							trigger={
-								<>
-									<span class="icon-[lucide--git-fork]" />
-									{recordings.roots}
-								</>
-							}
-						>
-							<div class="w-72 max-w-full space-y-2 text-sm">
-								<Pill kind="Root Recordings" tone="neutral">
-									{recordings.roots}
-								</Pill>
-								<p>
-									{recordings.cases} of {cases} counted cases{' '}
-									{recordings.cases === 1 ? 'continues' : 'continue'} a turn. Each
-									first turn counts once per condition across all its branches.
-								</p>
-								<p class="text-muted-foreground">
-									Cases that share a start can succeed or fail together. The
-									interval treats them as independent. It can look too narrow for
-									new conversations.
-								</p>
-							</div>
-						</Popover>
-					)}
-					<span>
-						{cases}
-						<span class="text-muted-foreground">/{cases + excluded.length}</span>
-					</span>
-				</div>
+			<td class="pr-3 text-right tabular-nums">
+				{cases}
+				<span class="text-muted-foreground">/{cases + excluded.length}</span>
 			</td>
+			<Show when={showRoots}>
+				<td class="pr-3 text-center">
+					<Show when={recordings} keyed>
+						{recordings => (
+							<Popover
+								id={`recordings-${id}`}
+								label={`Explain the ${recordings.roots} root recordings for the ${title.toLowerCase()}.`}
+								class={cn(
+									'w-full justify-center align-middle tabular-nums',
+									recordings.roots < recordings.cases
+										? TONE.caution
+										: TONE.neutral,
+								)}
+								trigger={
+									<>
+										<span class="icon-[lucide--git-fork]" />
+										{recordings.roots}
+									</>
+								}
+							>
+								<div class="w-72 max-w-full space-y-2 text-sm">
+									<Pill kind="Root Recordings" tone="neutral">
+										{recordings.roots}
+									</Pill>
+									<p>
+										{recordings.cases} of {cases} counted cases{' '}
+										{recordings.cases === 1 ? 'continues' : 'continue'} a turn.
+										Each first turn counts once per condition across all its
+										branches.
+									</p>
+									<p class="text-muted-foreground">
+										Cases that share a start can succeed or fail together. The
+										interval treats them as independent. It can look too narrow
+										for new conversations.
+									</p>
+								</div>
+							</Popover>
+						)}
+					</Show>
+				</td>
+			</Show>
 			<td class="pr-3">
 				<Shift from={referenceMean} to={subjectMean} />
 			</td>
@@ -254,7 +282,7 @@ function VerdictCard({
 				<span class={TONE.neutral}>Floor {formatChange(-margin)}</span>
 			</div>
 			<p class="text-muted-foreground">{testText(test)}</p>
-			{typeof detectable === 'undefined' && typeof waves === 'undefined' ? null : (
+			<Show when={typeof detectable !== 'undefined' || typeof waves !== 'undefined'}>
 				<dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
 					{typeof detectable === 'undefined' ? null : (
 						<>
@@ -265,23 +293,25 @@ function VerdictCard({
 							</dd>
 						</>
 					)}
-					{typeof waves === 'undefined' ? null : (
-						<>
-							<dt class="text-muted-foreground">Runs</dt>
-							<dd>
-								{formatCount(waves.runs)} runs per case.{' '}
-								<WaveStopText mode={mode} stop={waves} />
-							</dd>
-						</>
-					)}
+					<Show when={waves} keyed>
+						{waves => (
+							<>
+								<dt class="text-muted-foreground">Runs</dt>
+								<dd>
+									{formatCount(waves.runs)} runs per case.{' '}
+									<WaveStopText mode={mode} stop={waves} />
+								</dd>
+							</>
+						)}
+					</Show>
 				</dl>
-			)}
-			{excluded.length > 0 ? (
+			</Show>
+			<Show when={excluded.length > 0}>
 				<p class="text-muted-foreground">
 					Excluded without a completed run on both sides:{' '}
 					<span class="font-mono">{excluded.join(', ')}</span>
 				</p>
-			) : null}
+			</Show>
 		</div>
 	);
 }
@@ -299,17 +329,20 @@ function WaveStopText({ mode, stop }: { mode: Mode; stop: WaveStop }) {
 				? 'Stopped after the planned runs, which fell just short of the target.'
 				: `Stopped after the planned runs, which fell just short of the target. About ${formatCount(stop.needed)} runs per case would reach it.`;
 		case 'max-runs':
-			return mode === 'lite' ? (
-				<>
+			return (
+				<Show
+					when={mode === 'lite'}
+					fallback={
+						<>
+							Stopped because the role needs about {formatCount(stop.needed)} runs per
+							case, more than <code>maxRuns</code> allows.
+						</>
+					}
+				>
 					Stopped after the first wave. About {formatCount(stop.needed)} runs per case
 					would reach the target. A <code>full</code> run adds the runs that the role
 					needs.
-				</>
-			) : (
-				<>
-					Stopped because the role needs about {formatCount(stop.needed)} runs per case,
-					more than <code>maxRuns</code> allows.
-				</>
+				</Show>
 			);
 		case 'needs-cases':
 			return 'Stopped because more runs cannot reach the target. Consider adding more cases over more runs.';
@@ -342,6 +375,7 @@ function testText(test: RoleVerdict['test']) {
 const HEAD = 'pr-3 pb-1 font-medium';
 
 interface CellsProps {
+	readonly showRoots: boolean;
 	/** Unique on the page. */
 	readonly id: string;
 	/** What the line compares, such as `Baseline Targets`. */

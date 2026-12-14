@@ -1,27 +1,127 @@
-import type { PassDrop, PluginReading, Report, ReportedCase } from '@ascendo/core';
+import {
+	pluginReadings,
+	type PassDrop,
+	type PluginReading,
+	type Report,
+	type ReportedCase,
+} from '@ascendo/core';
 import { formatRate } from '@ascendo/format';
+import { FACET_ROW, FacetCell } from '@ascendo/ui/facet.tsx';
+import { Icon } from '@ascendo/ui/icon.tsx';
 import { Pill } from '@ascendo/ui/pill.tsx';
-import { TONE } from '@ascendo/ui/tone.ts';
 import { TriggerBadge } from '@ascendo/ui/trigger.tsx';
+import { Show } from 'solid-js';
+import { cn } from 'tailwind-variants';
 
-interface PassCountsProps {
+interface CaseDiagnosticsProps {
 	readonly summary: ReportedCase;
 	readonly pin: Report['pin'];
 	readonly drops: readonly PassDrop[];
 }
 
+/** Keep drops and errors visible above the Attempts. Disclose the Trigger means on demand. */
+export function CaseDiagnostics({ summary, pin, drops }: CaseDiagnosticsProps) {
+	const rows = pluginReadings(summary, pin);
+	const hasTriggers = rows.some(({ triggers }) => triggers.length > 0);
+	const passes = (
+		<Show when={drops.length > 0}>
+			<PassCounts summary={summary} pin={pin} drops={drops} />
+		</Show>
+	);
+	const errorCounts = rows.map(({ source, errors, finished }) => (
+		<Show when={finished > 0}>
+			<span
+				class={hasTriggers && errors === 0 ? 'hidden group-open/diagnostics:flex' : 'flex'}
+			>
+				<Pill
+					kind={source === 'Pin' ? 'Pin Errors' : 'Plugin Errors'}
+					tone={errors > 0 ? 'caution' : 'neutral'}
+				>
+					<span class="font-mono font-semibold">
+						{errors}/{finished}
+					</span>
+				</Pill>
+			</span>
+		</Show>
+	));
+	const strip = 'flex flex-wrap items-center gap-x-2 gap-y-1 py-2';
+	return (
+		<Show
+			when={hasTriggers}
+			fallback={
+				<div class={cn(strip, 'border-b empty:hidden')}>
+					{passes}
+					{errorCounts}
+				</div>
+			}
+		>
+			<details class="group/diagnostics border-b">
+				<summary class={cn(strip, 'cursor-pointer list-none hover:bg-muted/40')}>
+					{passes}
+					<span class="flex items-center gap-1 font-medium">
+						<span
+							aria-hidden="true"
+							class="icon-[lucide--chevron-right] group-open/diagnostics:rotate-90"
+						/>
+						Trigger Details
+					</span>
+					{errorCounts}
+				</summary>
+				<div class="overflow-x-auto pb-2">
+					<table class="text-right whitespace-nowrap">
+						<caption class="sr-only">Trigger Details for {summary.id}</caption>
+						<thead class="text-muted-foreground">
+							<tr class="h-7 *:font-medium">
+								<th scope="col" class="pr-4 text-left">
+									Source
+								</th>
+								<th scope="col" class="text-left">
+									Trigger
+								</th>
+								<th scope="col" class="pl-4">
+									Fired
+								</th>
+								<th scope="col" class="pl-4">
+									Mean When Fired
+								</th>
+								<th scope="col" class="pl-4">
+									Mean When Skipped
+								</th>
+							</tr>
+						</thead>
+						{rows.map(({ source, triggers, runs }) => (
+							<tbody class="empty:hidden">
+								{triggers.map((trigger, index) => (
+									<tr class={FACET_ROW}>
+										<Show when={index === 0}>
+											<FacetCell span={triggers.length}>
+												{source === 'Pin' ? 'Pin' : 'Current Plugin'}
+											</FacetCell>
+										</Show>
+										<TriggerCells trigger={trigger} runs={runs} />
+									</tr>
+								))}
+							</tbody>
+						))}
+					</table>
+				</div>
+			</details>
+		</Show>
+	);
+}
+
 /** Each available comparison count and the observed drop against that reference. */
-export function PassCounts({ summary, pin, drops }: PassCountsProps) {
+function PassCounts({ summary, pin, drops }: CaseDiagnosticsProps) {
 	const { baseline, plugin } = summary;
 	const pinned = pin?.cases[summary.id];
 	const baselineDrop = drops.find(({ reference }) => reference === 'Baseline');
 	const pinDrop = drops.find(({ reference }) => reference === 'Pin');
 	return (
-		<div class="flex flex-wrap items-center gap-x-2 gap-y-1 border-b py-2">
+		<>
 			<span class="font-medium">Passed</span>
-			{baseline.summary.runs === 0 ? null : (
+			<Show when={baseline.summary.runs !== 0}>
 				<PassCount label="Baseline" {...baseline.summary} drop={baselineDrop} />
-			)}
+			</Show>
 			{typeof pinned?.details === 'undefined' || pinned.runs === 0 ? null : (
 				<PassCount
 					label="Pin"
@@ -31,7 +131,7 @@ export function PassCounts({ summary, pin, drops }: PassCountsProps) {
 				/>
 			)}
 			<PassCount label="Plugin" {...plugin.summary} />
-		</div>
+		</>
 	);
 }
 
@@ -41,23 +141,24 @@ function PassCount({ label, passes, runs, drop }: PassCountProps) {
 			<span class="font-mono font-semibold">
 				{passes}/{runs}
 			</span>
-			{typeof drop === 'undefined' ? null : <PassWarning lostMajority={drop.lostMajority} />}
+			<Show when={drop} keyed>
+				{({ lostMajority }) => <PassWarning lostMajority={lostMajority} />}
+			</Show>
 		</Pill>
 	);
 }
 
-/** The strongest observed pass-rate drop on a folded Case. */
+/** The icon carries the same label in a Case summary, a pass count, and the legend. */
 export function PassWarning({ lostMajority }: { lostMajority: boolean }) {
 	return (
-		<span class={lostMajority ? TONE.negative : TONE.caution}>
-			<span
-				aria-hidden="true"
-				class={
-					lostMajority ? 'icon-[lucide--triangle-alert]' : 'icon-[lucide--trending-down]'
-				}
-			/>
-			{lostMajority ? 'Lost Majority' : 'Pass Rate Drop'}
-		</span>
+		<Show
+			when={lostMajority}
+			fallback={
+				<Icon class="icon-[lucide--trending-down] text-caution" label="Pass Rate Drop" />
+			}
+		>
+			<Icon class="icon-[lucide--triangle-alert] text-loss" label="Lost Majority" />
+		</Show>
 	);
 }
 
@@ -68,62 +169,7 @@ interface PassCountProps {
 	readonly drop?: PassDrop | undefined;
 }
 
-/** Diagnostics for the current and pinned Plugin Runs. */
-export function PluginReadings({ rows }: { rows: readonly PluginReading[] }) {
-	return rows.length === 0 ? null : (
-		<div class="flex flex-wrap gap-x-8 gap-y-3 border-b py-2">
-			{rows.map(reading => (
-				<TriggerReadings {...reading} />
-			))}
-		</div>
-	);
-}
-
-function TriggerReadings({ source, runs, errors, finished, triggers }: PluginReading) {
-	const label = source === 'Pin' ? 'Pin' : 'Current Plugin';
-	return (
-		<section aria-label={`${label} diagnostics`} class="max-w-full space-y-1">
-			<div class="flex items-center gap-2">
-				<span class="font-medium">{label}</span>
-				{finished === 0 ? null : (
-					<Pill kind="Errors" tone={errors > 0 ? 'caution' : 'neutral'}>
-						{errors > 0 ? (
-							<span
-								aria-hidden="true"
-								class="icon-[lucide--circle-alert] text-loss"
-							/>
-						) : null}
-						<span class="font-mono font-semibold">
-							{errors}/{finished}
-						</span>
-					</Pill>
-				)}
-			</div>
-			{triggers.length === 0 ? null : (
-				<table class="text-right whitespace-nowrap">
-					<caption class="sr-only">{label} Trigger diagnostics</caption>
-					<thead class="border-b text-muted-foreground">
-						<tr class="h-6 *:font-medium *:not-first:pl-4">
-							<th scope="col" class="text-left">
-								Trigger
-							</th>
-							<th scope="col">Fired</th>
-							<th scope="col">Mean When Fired</th>
-							<th scope="col">Mean When Skipped</th>
-						</tr>
-					</thead>
-					<tbody>
-						{triggers.map(trigger => (
-							<TriggerRow trigger={trigger} runs={runs} />
-						))}
-					</tbody>
-				</table>
-			)}
-		</section>
-	);
-}
-
-function TriggerRow({
+function TriggerCells({
 	trigger,
 	runs,
 }: {
@@ -135,23 +181,22 @@ function TriggerRow({
 	if (unexpected) state = 'unexpected';
 	else if (fired === 0) state = 'silent';
 	else if (fired === runs) state = 'fired';
+	const count = (
+		<Show when={runs > 0} fallback="-">
+			<TriggerBadge state={state}>
+				{unexpected ? 'Unexpected ' : null}
+				{fired}/{runs}
+			</TriggerBadge>
+		</Show>
+	);
 	return (
-		<tr class="h-7 border-b last:border-b-0 *:not-first:pl-4">
+		<>
 			<th scope="row" class="max-w-80 text-left font-normal whitespace-normal">
 				<code class="wrap-anywhere">{label}</code>
 			</th>
-			<td>
-				{runs === 0 ? (
-					'-'
-				) : (
-					<TriggerBadge state={state}>
-						{unexpected ? 'Unexpected ' : null}
-						{fired}/{runs}
-					</TriggerBadge>
-				)}
-			</td>
-			<td>{typeof firedMean === 'number' ? formatRate(firedMean) : '-'}</td>
-			<td>{typeof skippedMean === 'number' ? formatRate(skippedMean) : '-'}</td>
-		</tr>
+			<td class="pl-4">{count}</td>
+			<td class="pl-4">{typeof firedMean === 'number' ? formatRate(firedMean) : '-'}</td>
+			<td class="pl-4">{typeof skippedMean === 'number' ? formatRate(skippedMean) : '-'}</td>
+		</>
 	);
 }

@@ -1,4 +1,5 @@
 import type { JSX } from '@solidjs/web';
+import { Show } from 'solid-js';
 import { cn } from 'tailwind-variants';
 
 import { positionOf, type Axis } from './axis.ts';
@@ -92,12 +93,12 @@ export function Panel({
 				{ 'pr-10': endLabels === true },
 			)}
 		>
-			{typeof title === 'undefined' ? null : (
+			<Show when={typeof title !== 'undefined'}>
 				<figcaption class="col-start-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
 					<h3 class="flex items-baseline gap-2 text-sm font-medium">{title}</h3>
 					{legend}
 				</figcaption>
-			)}
+			</Show>
 			<span class="col-start-1 flex rotate-180 items-center justify-center text-muted-foreground [writing-mode:vertical-rl]">
 				{yLabel}
 			</span>
@@ -126,9 +127,9 @@ export function Panel({
 					))}
 				</span>
 				<span class="relative">
-					{typeof columns === 'undefined' ? null : (
-						<ColumnBands columns={columns} position={scales.x} />
-					)}
+					<Show when={columns} keyed>
+						{columns => <ColumnBands columns={columns} position={scales.x} />}
+					</Show>
 					{marks(scales)}
 					{points?.map(({ x, y, label, card }) => {
 						const at = { left: scales.x(x), top: scales.y(y) };

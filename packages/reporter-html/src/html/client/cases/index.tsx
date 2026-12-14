@@ -1,7 +1,6 @@
 import {
 	conditionLabel,
 	passDrops,
-	pluginReadings,
 	roleTitle,
 	ROLES,
 	triggerName,
@@ -20,6 +19,7 @@ import { ShiftPlot } from '@ascendo/ui/shift-plot.tsx';
 import { TONE } from '@ascendo/ui/tone.ts';
 import { TriggerBadge, TriggerButton, TriggerPanel } from '@ascendo/ui/trigger.tsx';
 import type { JSX } from '@solidjs/web';
+import { Show } from 'solid-js';
 import { cn } from 'tailwind-variants';
 
 import { COMPARED } from '#html/client/ui/labels.ts';
@@ -27,7 +27,7 @@ import { OUTCOME } from '#html/client/ui/marks.ts';
 
 import { Attempts } from './attempts.tsx';
 import { meanCostOf } from './cost.ts';
-import { PassCounts, PassWarning, PluginReadings } from './diagnostics.tsx';
+import { CaseDiagnostics, PassWarning } from './diagnostics.tsx';
 import {
 	CACHED,
 	CELL,
@@ -86,47 +86,46 @@ export function CaseList({ report }: { report: Report }) {
 							if (first === second) return 0;
 							return first < second ? -1 : 1;
 						});
-					return members.length === 0 ? null : (
-						<details
-							open
-							class="group/role col-span-full grid grid-cols-subgrid details-content:col-span-full details-content:grid details-content:grid-cols-subgrid"
-						>
-							<summary class="col-span-full flex h-8 cursor-pointer list-none items-center gap-2 border-b bg-muted/40 px-2 text-xs text-muted-foreground select-none hover:bg-muted/60">
-								<span class="flex w-4">
-									<span class="icon-[lucide--chevron-right] group-open/role:hidden" />
-									<span class="hidden icon-[lucide--chevron-down] group-open/role:inline-block" />
-								</span>
-								<span class="font-semibold text-foreground">
-									<RoleLabel role={role}>{roleTitle(role)}</RoleLabel>
-								</span>
-								<span class={TONE.neutral}>
-									{members.length} {members.length === 1 ? 'Case' : 'Cases'}
-								</span>
-								{roleCurves.length === 0 ? null : (
-									<span class="ml-4">
+					return (
+						<Show when={members.length > 0}>
+							<details
+								open
+								class="group/role col-span-full grid grid-cols-subgrid details-content:col-span-full details-content:grid details-content:grid-cols-subgrid"
+							>
+								<summary class="col-span-full flex h-8 cursor-pointer list-none items-center gap-2 border-b bg-muted/40 px-2 text-xs text-muted-foreground select-none hover:bg-muted/60">
+									<span class="flex w-4">
+										<span class="icon-[lucide--chevron-right] group-open/role:hidden" />
+										<span class="hidden icon-[lucide--chevron-down] group-open/role:inline-block" />
+									</span>
+									<span class="font-semibold text-foreground">
+										<RoleLabel role={role}>{roleTitle(role)}</RoleLabel>
+									</span>
+									<span class={TONE.neutral}>
+										{members.length} {members.length === 1 ? 'Case' : 'Cases'}
+									</span>
+									<span class="ml-4 empty:hidden">
 										<AllPassPreview curves={roleCurves} />
 									</span>
-								)}
-							</summary>
-							{(k === null || roleCurves.length === 0) &&
-							shifts.length === 0 ? null : (
-								<RolePanel
-									curves={k === null ? [] : roleCurves}
-									k={k}
-									shortfall={shortfall}
-									shifts={shifts}
-								/>
-							)}
-							<ColumnHeader />
-							{ordered.map(({ row, drops, severity }) => (
-								<CaseLine
-									row={row}
-									report={report}
-									drops={drops}
-									severity={severity}
-								/>
-							))}
-						</details>
+								</summary>
+								<Show when={k !== null || shifts.length > 0}>
+									<RolePanel
+										curves={roleCurves}
+										k={k}
+										shortfall={shortfall}
+										shifts={shifts}
+									/>
+								</Show>
+								<ColumnHeader />
+								{ordered.map(({ row, drops, severity }) => (
+									<CaseLine
+										row={row}
+										report={report}
+										drops={drops}
+										severity={severity}
+									/>
+								))}
+							</details>
+						</Show>
 					);
 				})}
 			</div>
@@ -174,23 +173,35 @@ function CaseLine({ row, report, drops, severity }: CaseLineProps) {
 				id={`case-${summary.id}`}
 				class="group col-span-full grid scroll-mt-24 grid-cols-subgrid border-b target:bg-muted/50 details-content:col-span-full"
 			>
-				<summary class="col-span-full grid h-9 cursor-pointer list-none grid-cols-subgrid items-center px-2 whitespace-nowrap hover:bg-muted/40">
+				<summary class="col-span-full grid h-9 cursor-pointer list-none grid-cols-subgrid items-center px-2 whitespace-nowrap group-open:bg-muted/20 hover:bg-muted/40">
 					<span class="flex w-4 text-muted-foreground">
-						<span class="icon-[lucide--chevron-right] group-open:hidden" />
-						<span class="hidden icon-[lucide--chevron-down] group-open:inline-block" />
+						<Show
+							when={severity === SEVERITY.none}
+							fallback={
+								<PassWarning lostMajority={severity === SEVERITY.lostMajority} />
+							}
+						>
+							<span class="icon-[lucide--chevron-right] group-open:rotate-90" />
+						</Show>
 					</span>
 					<span class="flex items-center gap-2">
-						<span class="font-mono">{summary.id}</span>
-						{severity === SEVERITY.none ? null : (
-							<PassWarning lostMajority={severity === SEVERITY.lostMajority} />
-						)}
-						{flags.map(flag => (
-							<FlagIcon flag={flag} />
-						))}
-						<GenerationIcon
-							condition="plugin"
-							generation={summary.generations.plugin}
-						/>
+						<span
+							class={cn('font-mono', {
+								'text-loss': severity === SEVERITY.lostMajority,
+								'text-caution': severity === SEVERITY.passRateDrop,
+							})}
+						>
+							{summary.id}
+						</span>
+						<span class="ml-auto flex items-center gap-2 pl-1 empty:hidden">
+							{flags.map(flag => (
+								<FlagIcon flag={flag} />
+							))}
+							<GenerationIcon
+								condition="plugin"
+								generation={summary.generations.plugin}
+							/>
+						</span>
 					</span>
 					<Shift from={baseline.result.summary.mean} to={mean} change />
 					<CostShift from={meanCostOf(baseline.runs)} to={meanCostOf(runs)} />
@@ -206,31 +217,32 @@ function CaseLine({ row, report, drops, severity }: CaseLineProps) {
 								: `The pass rate of the plugin lies between ${formatRate(interval.lower)} and ${formatRate(interval.upper)} with ${formatRate(confidence)} confidence.`
 						}
 					>
-						{baseline.result.summary.runs === 0 ? null : (
+						<Show when={baseline.result.summary.runs !== 0}>
 							<span class="text-muted-foreground">
 								{baseline.result.summary.passes}/{baseline.result.summary.runs}{' '}
 								{'→'}
 							</span>
-						)}
+						</Show>
 						{total === 0 ? null : `${passes}/${total}`}
 					</span>
 					<GraderDots id={popover} graders={plugin.graders} />
-					{total === 0 ? <span /> : <TriggerButton {...firing} />}
+					<Show when={total > 0} fallback={<span />}>
+						<TriggerButton {...firing} />
+					</Show>
 				</summary>
 				<div class="sticky left-0 w-[100cqw] overflow-x-auto border-t bg-muted/20 pr-2 pl-9">
-					{drops.length === 0 ? null : (
-						<PassCounts summary={summary} pin={pin} drops={drops} />
-					)}
-					<PluginReadings rows={pluginReadings(summary, pin)} />
+					<CaseDiagnostics summary={summary} pin={pin} drops={drops} />
 					<Attempts id={summary.id} row={row} graders={columnsOf(plugin.graders)} />
 				</div>
 			</details>
-			{total === 0 ? null : <TriggerPanel {...firing} />}
-			{plugin.graders.length === 0 ? null : (
+			<Show when={total > 0}>
+				<TriggerPanel {...firing} />
+			</Show>
+			<Show when={plugin.graders.length > 0}>
 				<PopoverPanel id={popover}>
 					<GraderMeans graders={plugin.graders} baseline={baselineMeans} />
 				</PopoverPanel>
-			)}
+			</Show>
 		</>
 	);
 }
@@ -240,23 +252,23 @@ function CaseLine({ row, report, drops, severity }: CaseLineProps) {
  * the panel of their names and means. The cell keeps one width whatever the graders of the suite.
  */
 function GraderDots({ id, graders }: { id: string; graders: CaseSummary['plugin']['graders'] }) {
-	return graders.length === 0 ? (
-		<span />
-	) : (
-		<PopoverButton
-			id={id}
-			label={`Open the mean scores of the ${graders.length === 1 ? 'grader' : `${graders.length} graders`}.`}
-			class="flex h-6 items-center gap-1 rounded-md border px-1.5 hover:bg-muted"
-			trigger={graders.map(({ summary: { mean } }) => (
-				<span
-					class={cn(
-						'size-2.5 rounded-full',
-						'bg-muted',
-						typeof mean === 'number' ? scoreFill(mean) : null,
-					)}
-				/>
-			))}
-		/>
+	return (
+		<Show when={graders.length > 0} fallback={<span />}>
+			<PopoverButton
+				id={id}
+				label={`Open the mean scores of the ${graders.length === 1 ? 'grader' : `${graders.length} graders`}.`}
+				class="flex h-6 items-center gap-1 rounded-md border px-1.5 hover:bg-muted"
+				trigger={graders.map(({ summary: { mean } }) => (
+					<span
+						class={cn(
+							'size-2.5 rounded-full',
+							'bg-muted',
+							typeof mean === 'number' ? scoreFill(mean) : null,
+						)}
+					/>
+				))}
+			/>
+		</Show>
 	);
 }
 
@@ -317,20 +329,22 @@ function RolePanel({ curves, k, shortfall, shifts }: RolePanelProps) {
 		<div class="col-span-full border-b">
 			{/* The list scrolls sideways. The panel therefore takes the width of the scroll container, which a container query gives. It also stays in view. */}
 			<div class="sticky left-0 flex w-[100cqw] flex-col items-center gap-2 px-3 py-3">
-				{curves.length > 1 ? (
+				<Show when={curves.length > 1}>
 					<span class="flex items-center gap-3 text-xs text-muted-foreground">
 						<ConditionKey />
-						{typeof shortfall === 'undefined' ? null : (
-							<ErroredKey shortfall={shortfall} />
-						)}
+						<Show when={shortfall} keyed>
+							{shortfall => <ErroredKey shortfall={shortfall} />}
+						</Show>
 					</span>
-				) : null}
+				</Show>
 				{/* Each panel takes between 18 and 26 rem, as many fit in a row as the width allows, and every row centers, a wrapped one too. */}
 				<div class="flex w-full flex-wrap justify-center gap-x-6 gap-y-3 *:max-w-104 *:flex-[1_1_18rem]">
-					{k === null || curves.length === 0 ? null : (
-						<RoleReliability curves={curves} x={k} />
-					)}
-					{shifts.length === 0 ? null : <ShiftPlot shifts={shifts} />}
+					<Show when={k} keyed>
+						{k => <RoleReliability curves={curves} x={k} />}
+					</Show>
+					<Show when={shifts.length > 0}>
+						<ShiftPlot shifts={shifts} />
+					</Show>
 				</div>
 			</div>
 		</div>
@@ -523,11 +537,12 @@ function CaseKey({ confidence }: { confidence: number }) {
 			<dt class="font-medium">Pass Drops</dt>
 			<dd class={KEY_LIST}>
 				<KeyMark mark={<PassWarning lostMajority />}>
-					The reference passed more than half of its completed Runs. The Plugin passed
-					half or fewer.
+					<strong>Lost Majority.</strong> The reference passed more than half of its
+					completed Runs. The Plugin passed half or fewer.
 				</KeyMark>
 				<KeyMark mark={<PassWarning lostMajority={false} />}>
-					The Plugin passed a smaller share of completed Runs.
+					<strong>Pass Rate Drop.</strong> The Plugin passed a smaller share of completed
+					Runs.
 				</KeyMark>
 				<p class="col-span-2">
 					Open the Case to see the counts and which comparisons fell. Pin means the
@@ -559,9 +574,9 @@ function CaseKey({ confidence }: { confidence: number }) {
 					Fired without being expected.
 				</KeyMark>
 				<p class="col-span-2">
-					Open the Case for mean scores when each Trigger fired or was skipped. Errors are
-					counted out of all finished Plugin Runs. Trigger fractions count completed
-					Plugin Runs.
+					Open Trigger Details in the Case for mean scores when each Trigger fired or was
+					skipped. Errors are counted out of all finished Plugin Runs. Trigger fractions
+					count completed Plugin Runs.
 				</p>
 			</dd>
 			<dt class="font-medium">Flags</dt>

@@ -13,6 +13,7 @@ import { scoreFill } from '@ascendo/ui/score.tsx';
 import { TriggerButton, TriggerPanel } from '@ascendo/ui/trigger.tsx';
 import type { JSX } from '@solidjs/web';
 import { fsum } from 'd3-array';
+import { Show } from 'solid-js';
 import { cn } from 'tailwind-variants';
 
 import {
@@ -73,35 +74,33 @@ export function Attempts({ id, row, graders }: AttemptsProps) {
 					<th class="text-right font-medium">Cost</th>
 				</tr>
 			</thead>
-			{facets.map(facet =>
-				facet.runs.length === 0 ? null : (
-					<tbody>
-						{facet.runs.map((run, index) => (
-							<AttemptRow
-								id={id}
-								run={run}
-								graders={graders}
-								expected={facet.expected}
-								lead={
-									index === 0 ? (
-										<FacetCell span={facet.runs.length}>
-											<span class="flex items-center gap-2">
-												{conditionLabel(facet.condition)}
-												<GenerationIcon
-													condition={facet.condition}
-													generation={
-														row.summary.generations[facet.condition]
-													}
-												/>
-											</span>
-										</FacetCell>
-									) : null
-								}
-							/>
-						))}
-					</tbody>
-				),
-			)}
+			{facets.map(facet => (
+				<tbody class="empty:hidden">
+					{facet.runs.map((run, index) => (
+						<AttemptRow
+							id={id}
+							run={run}
+							graders={graders}
+							expected={facet.expected}
+							lead={
+								<Show when={index === 0}>
+									<FacetCell span={facet.runs.length}>
+										<span class="flex items-center gap-2">
+											{conditionLabel(facet.condition)}
+											<GenerationIcon
+												condition={facet.condition}
+												generation={
+													row.summary.generations[facet.condition]
+												}
+											/>
+										</span>
+									</FacetCell>
+								</Show>
+							}
+						/>
+					))}
+				</tbody>
+			))}
 		</table>
 	);
 }
@@ -115,6 +114,7 @@ function weightText(outcome: GraderOutcome | undefined) {
 }
 
 function AttemptRow({ id, run, graders, expected, lead }: AttemptRowProps) {
+	const finished = run.status === 'interrupted' ? null : run;
 	const attempt = `${id}-${run.condition}-${run.attempt}`;
 	return (
 		<tr class={FACET_ROW}>
@@ -123,24 +123,35 @@ function AttemptRow({ id, run, graders, expected, lead }: AttemptRowProps) {
 				<span class="flex items-center gap-2">
 					<RunCell run={run} />
 					{run.attempt}
-					{run.status === 'interrupted' ? null : (
-						<>
-							<CachedIcon kind="session" reused={run.reused} />
-							<StaleIcon run={run} />
-							<PessimizedIcon run={run} />
-							<DisclosedIcon run={run} />
-						</>
-					)}
+					<Show when={finished} keyed>
+						{run => (
+							<>
+								<CachedIcon kind="session" reused={run.reused} />
+								<StaleIcon run={run} />
+								<PessimizedIcon run={run} />
+								<DisclosedIcon run={run} />
+							</>
+						)}
+					</Show>
 				</span>
 			</td>
 			<td class="pr-4 text-right">
 				<Score attempt={attempt} run={run} graders={graders} />
 			</td>
-			{run.status === 'interrupted' ? (
-				<td aria-hidden="true" colspan={graders.length + 5} />
-			) : (
-				<FinishedCells attempt={attempt} run={run} graders={graders} expected={expected} />
-			)}
+			<Show
+				when={finished}
+				keyed
+				fallback={<td aria-hidden="true" colspan={graders.length + 5} />}
+			>
+				{run => (
+					<FinishedCells
+						attempt={attempt}
+						run={run}
+						graders={graders}
+						expected={expected}
+					/>
+				)}
+			</Show>
 		</tr>
 	);
 }
@@ -165,9 +176,9 @@ function FinishedCells({ attempt, run, graders, expected }: FinishedCellsProps) 
 				const outcome = outcomes.get(grader);
 				return (
 					<td class="pr-4">
-						{typeof outcome === 'undefined' ? null : (
-							<GraderScore attempt={attempt} outcome={outcome} />
-						)}
+						<Show when={outcome} keyed>
+							{outcome => <GraderScore attempt={attempt} outcome={outcome} />}
+						</Show>
 					</td>
 				);
 			})}
@@ -226,16 +237,21 @@ interface ScoreProps {
  * votes or the rationale of that grader.
  */
 function Score({ attempt, run, graders }: ScoreProps) {
-	const [sole, ...others] = run.status === 'interrupted' ? [] : run.graders;
-	return graders.length === 0 && typeof sole !== 'undefined' && others.length === 0 ? (
-		<span class="flex items-center justify-end gap-1.5">
-			<CachedIcon kind="grade" reused={sole.reused} />
-			<Explained attempt={attempt} outcome={sole}>
-				<Outcome run={run} />
-			</Explained>
-		</span>
-	) : (
-		<Outcome run={run} />
+	const sole =
+		run.status !== 'interrupted' && graders.length === 0 && run.graders.length === 1
+			? run.graders[0]
+			: null;
+	return (
+		<Show when={sole} keyed fallback={<Outcome run={run} />}>
+			{sole => (
+				<span class="flex items-center justify-end gap-1.5">
+					<CachedIcon kind="grade" reused={sole.reused} />
+					<Explained attempt={attempt} outcome={sole}>
+						<Outcome run={run} />
+					</Explained>
+				</span>
+			)}
+		</Show>
 	);
 }
 
@@ -265,17 +281,17 @@ interface ExplainedProps {
 /** A mark of a grader that did not pass opens its votes or its rationale; any other stays as it is. */
 function Explained({ attempt, outcome, children }: ExplainedProps) {
 	const reason = outcome.score < 1 ? reasonOf(outcome) : null;
-	return reason === null ? (
-		children
-	) : (
-		<Popover
-			id={`grader-${attempt}-${outcome.id}`}
-			label={`Open the rationale of ${outcome.id}.`}
-			class="underline decoration-muted-foreground decoration-dotted underline-offset-4"
-			trigger={children}
-		>
-			{reason}
-		</Popover>
+	return (
+		<Show when={reason !== null} fallback={children}>
+			<Popover
+				id={`grader-${attempt}-${outcome.id}`}
+				label={`Open the rationale of ${outcome.id}.`}
+				class="underline decoration-muted-foreground decoration-dotted underline-offset-4"
+				trigger={children}
+			>
+				{reason}
+			</Popover>
+		</Show>
 	);
 }
 

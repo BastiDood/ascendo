@@ -1,5 +1,6 @@
 import { formatChange, formatRate } from '@ascendo/format';
 import { scaleLinear } from 'd3-scale';
+import { Show } from 'solid-js';
 import { cn } from 'tailwind-variants';
 
 /** The span of an axis of changes, symmetric around no change. Every interval plot of a table shares it. */
@@ -54,24 +55,26 @@ export function IntervalPlot({
 				style={{ left: at }}
 				title={`The floor is ${formatChange(floor)}. The whole interval must lie above it.`}
 			/>
-			{typeof interval === 'undefined' ? null : (
-				<div
-					class="absolute inset-y-0"
-					style={{
-						left: positionOf(domain, interval.lower),
-						width: `calc(${positionOf(domain, interval.upper)} - ${positionOf(domain, interval.lower)})`,
-					}}
-					title={`The change lies between ${formatChange(interval.lower)} and ${formatChange(interval.upper)} with ${formatRate(confidence)} confidence.`}
-				>
-					<IntervalBar fill={fill} />
-					<span class="absolute top-1/2 right-full mr-1 -translate-y-1/2 rounded-sm bg-card px-0.5 py-px text-xs leading-none text-muted-foreground">
-						{formatChange(interval.lower)}
-					</span>
-					<span class="absolute top-1/2 left-full ml-1 -translate-y-1/2 rounded-sm bg-card px-0.5 py-px text-xs leading-none text-muted-foreground">
-						{formatChange(interval.upper)}
-					</span>
-				</div>
-			)}
+			<Show when={interval} keyed>
+				{({ lower, upper }) => (
+					<div
+						class="absolute inset-y-0"
+						style={{
+							left: positionOf(domain, lower),
+							width: `calc(${positionOf(domain, upper)} - ${positionOf(domain, lower)})`,
+						}}
+						title={`The change lies between ${formatChange(lower)} and ${formatChange(upper)} with ${formatRate(confidence)} confidence.`}
+					>
+						<IntervalBar fill={fill} />
+						<span class="absolute top-1/2 right-full mr-1 -translate-y-1/2 rounded-sm bg-card px-0.5 py-px text-xs leading-none text-muted-foreground">
+							{formatChange(lower)}
+						</span>
+						<span class="absolute top-1/2 left-full ml-1 -translate-y-1/2 rounded-sm bg-card px-0.5 py-px text-xs leading-none text-muted-foreground">
+							{formatChange(upper)}
+						</span>
+					</div>
+				)}
+			</Show>
 			{typeof estimate === 'undefined' ? null : (
 				<>
 					<div

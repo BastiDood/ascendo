@@ -29,15 +29,21 @@ export function Page({ report }: { report: Report }) {
 					<Section
 						title="Verdicts"
 						aside={
-							typeof pin === 'undefined' ? null : (
-								<>
-									<PinIdentity pin={pin} />
-									<PinChangesButton pin={pin} />
-								</>
-							)
+							<Show when={pin} keyed>
+								{pin => (
+									<>
+										<PinIdentity pin={pin} />
+										<PinChangesButton pin={pin} />
+									</>
+								)}
+							</Show>
 						}
 						summary={<VerdictBadges verdicts={report.verdicts} />}
-						detached={typeof pin === 'undefined' ? null : <PinChangesPanel pin={pin} />}
+						detached={
+							<Show when={pin} keyed>
+								{pin => <PinChangesPanel pin={pin} />}
+							</Show>
+						}
 					>
 						<VerdictTable
 							groups={groups}
@@ -74,7 +80,7 @@ function Header({ report }: { report: Report }) {
 				<Pill kind="Started" tone="neutral">
 					<Island name="dateTime" props={{ value: startedAt }} />
 				</Pill>
-				{globs.length === 0 ? null : (
+				<Show when={globs.length > 0}>
 					<Pill
 						kind="Globs"
 						tone="caution"
@@ -84,7 +90,7 @@ function Header({ report }: { report: Report }) {
 							{globs.join(', ')}
 						</span>
 					</Pill>
-				)}
+				</Show>
 				<Popover
 					id="settings"
 					label="Open the settings of the run."
@@ -100,15 +106,18 @@ function Header({ report }: { report: Report }) {
 				</Popover>
 				<SummaryStrip report={report} />
 			</div>
-			{typeof stopped === 'undefined' ? null : (
-				<Notice
-					icon="icon-[lucide--octagon-pause]"
-					label="The invocation stopped early."
-					title={stopped.reason === 'error' ? stopped.message : ''}
-				>
-					<StopText stop={stopped} /> Only the runs that finished before the stop count.
-				</Notice>
-			)}
+			<Show when={stopped} keyed>
+				{stopped => (
+					<Notice
+						icon="icon-[lucide--octagon-pause]"
+						label="The invocation stopped early."
+						title={stopped.reason === 'error' ? stopped.message : ''}
+					>
+						<StopText stop={stopped} /> Only the runs that finished before the stop
+						count.
+					</Notice>
+				)}
+			</Show>
 			{stale.map(runs => (
 				<Notice icon="icon-[lucide--history]" label="Some runs are stale.">
 					{staleText(runs, report)} A run with <code>--refresh all</code> replaces them.

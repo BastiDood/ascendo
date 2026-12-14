@@ -15,6 +15,7 @@ import {
 import { formatRate } from '@ascendo/format';
 import { Icon } from '@ascendo/ui/icon.tsx';
 import { Cell, scoreFill } from '@ascendo/ui/score.tsx';
+import { Show } from 'solid-js';
 import { cn } from 'tailwind-variants';
 
 import { OUTCOME } from '#html/client/ui/marks.ts';
@@ -32,10 +33,14 @@ export const FLAG = {
 
 export function FlagIcon({ flag }: { flag: Flag }) {
 	const mark = FLAG[flag];
-	return mark === null ? null : (
-		<span class="text-caution">
-			<Icon class={mark.icon} label={mark.label} />
-		</span>
+	return (
+		<Show when={mark} keyed>
+			{({ icon, label }) => (
+				<span class="text-caution">
+					<Icon class={icon} label={label} />
+				</span>
+			)}
+		</Show>
 	);
 }
 
@@ -92,11 +97,13 @@ interface CachedIconProps {
 
 export function CachedIcon({ kind, reused }: CachedIconProps) {
 	const { icon, label } = CACHED[kind];
-	return reused ? (
-		<span class="flex text-muted-foreground">
-			<Icon class={icon} label={label} />
-		</span>
-	) : null;
+	return (
+		<Show when={reused}>
+			<span class="flex text-muted-foreground">
+				<Icon class={icon} label={label} />
+			</span>
+		</Show>
+	);
 }
 
 /** Another harness version made a part of the attempt. */

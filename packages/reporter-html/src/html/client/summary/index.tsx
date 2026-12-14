@@ -5,6 +5,7 @@ import { Popover } from '@ascendo/ui/popover.tsx';
 import { TONE } from '@ascendo/ui/tone.ts';
 import type { JSX } from '@solidjs/web';
 import { fsum } from 'd3-array';
+import { Show } from 'solid-js';
 
 import { OUTCOME } from '#html/client/ui/marks.ts';
 
@@ -36,11 +37,13 @@ export function SummaryStrip({ report }: { report: Report }) {
 	return (
 		<div class="ml-auto flex flex-wrap items-center divide-x whitespace-nowrap">
 			<Figure label="Cases" value={String(cases)}>
-				{excluded > 0 ? <span class={TONE.caution}>{excluded} Excluded</span> : null}
+				<Show when={excluded > 0}>
+					<span class={TONE.caution}>{excluded} Excluded</span>
+				</Show>
 			</Figure>
 			<Figure label="Runs" value={String(finished.length)}>
 				<span class="flex gap-1.5">
-					{errored > 0 ? (
+					<Show when={errored > 0}>
 						<span class={TONE.negative}>
 							<Icon
 								class={OUTCOME.errored.icon}
@@ -50,8 +53,8 @@ export function SummaryStrip({ report }: { report: Report }) {
 							/>
 							{errored}
 						</span>
-					) : null}
-					{interrupted > 0 ? (
+					</Show>
+					<Show when={interrupted > 0}>
 						<span class={TONE.caution}>
 							<Icon
 								class={OUTCOME.interrupted.icon}
@@ -63,10 +66,10 @@ export function SummaryStrip({ report }: { report: Report }) {
 							/>
 							{interrupted}
 						</span>
-					) : null}
+					</Show>
 				</span>
 			</Figure>
-			{kinds.length === 0 ? null : (
+			<Show when={kinds.length > 0}>
 				<div>
 					<Popover
 						id="usage"
@@ -78,11 +81,11 @@ export function SummaryStrip({ report }: { report: Report }) {
 								<span class="text-muted-foreground">
 									{priced ? 'Cost' : 'Usage'}
 								</span>
-								{priced ? (
+								<Show when={priced}>
 									<span class="text-sm font-semibold">
 										{formatDollars(fsum(prices))}
 									</span>
-								) : null}
+								</Show>
 								<span class="icon-[lucide--chevron-down] text-muted-foreground" />
 							</>
 						}
@@ -90,13 +93,13 @@ export function SummaryStrip({ report }: { report: Report }) {
 						<Usage report={report} />
 					</Popover>
 				</div>
-			)}
-			{harnesses.size === 1 ? (
+			</Show>
+			<Show when={harnesses.size === 1}>
 				<Figure
 					label="Tokens"
 					value={formatCompact(fsum(kinds, ({ totals }) => sumOf(totals)))}
 				/>
-			) : null}
+			</Show>
 		</div>
 	);
 }

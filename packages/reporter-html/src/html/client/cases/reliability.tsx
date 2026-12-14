@@ -4,6 +4,7 @@ import { axisOf } from '@ascendo/ui/axis.ts';
 import { Pill } from '@ascendo/ui/pill.tsx';
 import { PassHatK, type Reliability } from '@ascendo/ui/role-reliability.tsx';
 import { max, min } from 'd3-array';
+import { Show } from 'solid-js';
 import { cn } from 'tailwind-variants';
 
 /**
@@ -96,24 +97,28 @@ export function AllPassPreview({ curves }: { curves: readonly Reliability[] }) {
 		if (typeof rate === 'number') reached.push({ condition, rate });
 		return reached;
 	}, []);
-	return rates.length === 0 ? null : (
-		<Pill
-			kind={<PassHatK k={<mn>{k}</mn>} />}
-			tone="neutral"
-			title={`The chance that all ${k} attempts pass.`}
-		>
-			{rates.map(({ condition, rate }, index) => (
-				<>
-					{index === 0 ? null : <span class="text-muted-foreground">{'→'}</span>}
-					<span
-						class={cn('text-muted-foreground', {
-							'font-semibold text-foreground': condition === 'plugin',
-						})}
-					>
-						{formatRate(rate)}
-					</span>
-				</>
-			))}
-		</Pill>
+	return (
+		<Show when={rates.length > 0}>
+			<Pill
+				kind={<PassHatK k={<mn>{k}</mn>} />}
+				tone="neutral"
+				title={`The chance that all ${k} attempts pass.`}
+			>
+				{rates.map(({ condition, rate }, index) => (
+					<>
+						<Show when={index !== 0}>
+							<span class="text-muted-foreground">{'→'}</span>
+						</Show>
+						<span
+							class={cn('text-muted-foreground', {
+								'font-semibold text-foreground': condition === 'plugin',
+							})}
+						>
+							{formatRate(rate)}
+						</span>
+					</>
+				))}
+			</Pill>
+		</Show>
 	);
 }
