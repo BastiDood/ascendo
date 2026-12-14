@@ -115,10 +115,12 @@ export async function codexFor(
  * is the root of the project. No config or skill of a parent directory therefore reaches the session.
  * The shell commands of the agent get no variable whose name looks like a secret, such as the
  * credential of the session. The other settings keep the project instructions, the memories, the
- * bundled skills of Codex, and the `hidden` skills of the user out of the session.
+ * bundled skills of Codex, and the `hidden` skills of the user out of the session. The skill list
+ * keeps the description of each skill. Codex omits it by default. The model of Claude Code sees it.
  */
 function isolation(hidden: readonly string[]) {
 	const config: Config = {
+		features: { omit_skill_descriptions: false },
 		project_root_markers: [],
 		project_doc_max_bytes: 0,
 		shell_environment_policy: { ignore_default_excludes: false },

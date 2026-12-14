@@ -94,6 +94,7 @@ The config of every Session sets:
 - `memories.use_memories = false` and `memories.generate_memories = false`.
 - `shell_environment_policy.ignore_default_excludes = false`. The shell commands of the agent then get no variable whose name holds `KEY`, `SECRET`, or `TOKEN`, such as `CODEX_API_KEY`. The default of Codex passes them on.
 - `skills.bundled.enabled = false`. Codex then lists none of its bundled skills.
+- `features.omit_skill_descriptions = false`. Codex then lists the `description` of each skill beside its name and path. The default of Codex lists only the name and path. Its model then picks a skill by its name. The model of Claude Code sees each `description`. Both Agent Runtimes thus pick skills from the same text.
 - On Windows only, a `skills.config` rule with `enabled = false` for each `SKILL.md` below `.agents/skills/` of the profile of the user. On Windows, Codex finds `~/.agents/skills` through the profile folder of the account. `HOME` and `USERPROFILE` do not change it. No setting removes that root. The Harness lists the files once per invocation. It reads no file. A root without an enabled skill does not appear in the prompt. The prompt and the Recording thus name no path of the user. On Linux and macOS, Codex finds the root through `HOME`. The root is then in the home of the Session.
 
 Subagents of Codex stay enabled. Ascendo uses the Harness as it is.

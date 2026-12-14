@@ -43,6 +43,9 @@ Use these names in [`toolUsed`](/docs/graders/#presets) and under `codex` in [`t
 - Otherwise, a skill fires only when a successful shell command prints its `SKILL.md` with the `name: <skill>` line. A check for the file or a glob does not count.
 - A skill that only a subagent reads does not count. Neither does a skill that the model follows from its description alone.
 
+> [!NOTE] Skill Descriptions Differ from the Codex Default
+> By default, Codex lists each skill to the model by its name and path only. The model then picks a skill by its name. Ascendo turns this off. The model sees each `description`, as it does on Claude Code. A trigger rate on Codex can therefore differ from what a Codex user with the default settings gets.
+
 > [!WARNING] Agent Triggers Fail
 > Codex has no plugin agents. A case whose `triggers` lists agents fails on Codex. Set `harness` on such a case to your Claude Code agent runtime.
 

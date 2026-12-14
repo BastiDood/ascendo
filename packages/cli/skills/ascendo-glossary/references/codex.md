@@ -31,6 +31,7 @@ Use these names in `toolUsed` and under `codex` in `toolsUsedInOrder`.
 
 ## Gotchas
 
+- **Skill descriptions differ from the Codex default.** By default, Codex lists each skill to the model by its name and path only. The model then picks a skill by its name. Ascendo turns this off. The model sees each `description`, as it does on Claude Code. A Trigger rate on Codex can therefore differ from what a Codex user with the default settings gets.
 - **Agent Triggers fail.** Codex has no plugin agents. A Case whose `triggers` lists agents fails on Codex. Set `harness` on such a Case to your Claude Code Agent Runtime.
 - **Linked mentions hide what a Run read.** A prompt with a mention such as `[$triage](path/to/SKILL.md)` fires no Trigger. It also turns the Run into a Pessimized Run for every loaded plugin.
 - **Some files reach every Run.** These are Always-Loaded Files:
