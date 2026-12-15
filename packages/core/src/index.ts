@@ -18,6 +18,7 @@ export type {
 	Workspace,
 	WorkspaceChange,
 } from '#contract/grade.ts';
+export type { NativeEntry, NativeEvidence, NativeSources, NativeTranscript } from '#contract/trace.ts';
 export { triggerName } from '#run/invoked.ts';
 export type { Annotations, Icon } from '#contract/mcp.ts';
 export {

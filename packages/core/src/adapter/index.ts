@@ -1,3 +1,5 @@
+export { metadata, nativeDecoder } from './evidence.ts';
+
 export type { DatabaseAdapter, OpenDatabase, Row, SchemaModule } from './database.ts';
 export type { ResourceServer } from './resources.ts';
 export { mcpContentOf, mcpResourceOf, mcpResultOf, mcpToolOf } from './mcp.ts';
