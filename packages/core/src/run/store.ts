@@ -2,7 +2,6 @@ import type { Dirent } from 'node:fs';
 import { link, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 
-import type { JsonValue } from 'type-fest';
 import { z } from 'zod';
 
 import type { ExcerptId } from '#adapter/harness.ts';
@@ -35,8 +34,7 @@ const TRANSCRIPT = 'transcript.jsonl';
 const PLAN = '.json';
 const MARK = 'mark';
 
-// This module wrote the value as JSON. A read thus needs no walk of each value.
-const StoredJson = z.custom<JsonValue>();
+const StoredJson = z.json();
 
 /** `calls[server][tool]`; a fresh run holds whatever the tools returned, which graders must see as JSON. */
 export const Calls = z.record(z.string(), z.record(z.string(), z.array(z.json())));
