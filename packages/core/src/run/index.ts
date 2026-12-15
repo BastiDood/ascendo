@@ -120,6 +120,7 @@ interface SharedRun extends Pick<
 	readonly globs: readonly string[];
 	readonly startedAt: string;
 	readonly concurrency: number;
+	readonly votes: number;
 	/** The most runs of each case in each condition that the waves of a role plan, which the mode caps. */
 	readonly maxRuns: number;
 	readonly scheduler: Scheduler;
@@ -179,6 +180,7 @@ export async function runSuite({
 		globs,
 		startedAt: Temporal.Now.instant().toString({ smallestUnit: 'second' }),
 		concurrency: config.concurrency,
+		votes: config.votes,
 		maxRuns: maxRunsOf(mode, config.maxRuns),
 		scheduler: new Scheduler(config.concurrency),
 		plugins,
@@ -236,6 +238,7 @@ async function startHarness(
 		failure,
 		directory,
 		concurrency,
+		votes,
 		scheduler,
 		plugins: copies,
 		servers,
@@ -271,7 +274,7 @@ async function startHarness(
 	const invocation: Invocation = {
 		root,
 		directory,
-		settings: resolveSettings(harness, concurrency),
+		settings: resolveSettings(harness, { concurrency, votes }),
 		runtime: harness.runtime,
 		plugins,
 		digests: observationDigests(plugins.values(), servers.values()),

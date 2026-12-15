@@ -30,6 +30,7 @@ function config() {
 			},
 		},
 		concurrency: 1,
+		votes: 5,
 		maxRuns: 10,
 		dangerouslyDeclaredReads: {},
 	} satisfies ConfigExport;

@@ -3,6 +3,12 @@ import { describe, expect, test } from 'vitest';
 import { resolveJudge, tally } from './judge.ts';
 
 describe('judge votes', () => {
+	test('uses the sole Vote as the score', () => {
+		expect.assertions(2);
+		expect(tally([{ verdict: 'PASS', rationale: 'Names the issue.' }])).toBe(1);
+		expect(tally([{ verdict: 'FAIL', rationale: 'Omits the issue.' }])).toBe(0);
+	});
+
 	test('passes on a strict majority of PASS votes', () => {
 		expect.assertions(1);
 

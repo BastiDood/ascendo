@@ -10,7 +10,7 @@ import {
 	judgesOf,
 	UnknownHarnessError,
 } from './harnesses.ts';
-import { ConfigModule } from './parse.ts';
+import { ConfigModule, judgeSchema } from './parse.ts';
 
 describe('suite defaults', () => {
 	const harness = harnessOf('stub');
@@ -22,6 +22,36 @@ describe('suite defaults', () => {
 
 		expect(all.servers).toBeUndefined();
 		expect(none.servers).toStrictEqual([]);
+	});
+
+	test('preserves three Votes when neither the Suite nor the Judge sets a count', () => {
+		expect.assertions(1);
+		const { default: config } = ConfigModule.parse({ default: { harness } });
+		const schema = judgeSchema(config.votes);
+		const { votes } = schema.parse({});
+
+		expect(votes).toBe(3);
+	});
+
+	test('applies the Suite count only to Judges without an explicit count', () => {
+		expect.assertions(2);
+		const { default: config } = ConfigModule.parse({
+			default: { harness, votes: 1 },
+		});
+		const schema = judgeSchema(config.votes);
+		const { votes: inherited } = schema.parse({});
+		const { votes: explicit } = schema.parse({ votes: 2 });
+
+		expect(inherited).toBe(1);
+		expect(explicit).toBe(2);
+	});
+
+	test.for([0, -1, 1.5, '1', null])('rejects %j as a Vote count at either boundary', votes => {
+		expect.assertions(2);
+		const schema = judgeSchema(1);
+
+		expect(() => ConfigModule.parse({ default: { harness, votes } })).toThrow('votes');
+		expect(() => schema.parse({ votes })).toThrow('votes');
 	});
 });
 

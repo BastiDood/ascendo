@@ -9,10 +9,11 @@ describe('settings resolution', () => {
 	test('lets a harness without a judge judge its own runs', () => {
 		expect.assertions(1);
 
-		const settings = resolveSettings(HAIKU, 1);
+		const settings = resolveSettings(HAIKU, { concurrency: 1, votes: 5 });
 
 		expect(settings).toStrictEqual({
 			concurrency: 1,
+			votes: 5,
 			run: { harness: 'stub', settings: { model: 'haiku' } },
 			judge: { harness: 'stub', settings: { model: 'haiku' } },
 		});
@@ -21,7 +22,7 @@ describe('settings resolution', () => {
 	test('gives the judge the settings of its own harness', () => {
 		expect.assertions(1);
 
-		const { judge } = resolveSettings({ ...HAIKU, judge: OPUS }, 1);
+		const { judge } = resolveSettings({ ...HAIKU, judge: OPUS }, { concurrency: 1, votes: 5 });
 
 		expect(judge).toStrictEqual({ harness: 'stub', settings: { model: 'opus' } });
 	});

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
 import { ServerDatabase } from '#run/database.ts';
-import type { Case } from '#run/discover/index.ts';
+import type { Case, Judge } from '#run/discover/index.ts';
 import { Memo } from '#run/memo.ts';
 import type { Server } from '#run/servers/index.ts';
 
@@ -12,11 +12,31 @@ const tracker = serverOf('tracker');
 
 const SETTINGS = {
 	concurrency: 1,
+	votes: 5,
 	run: { harness: 'stub', settings: {} },
 	judge: { harness: 'stub', settings: {} },
 };
 
 describe(caseDefinition, () => {
+	test('covers the effective Votes of each Judge independently of the Suite default', async () => {
+		expect.assertions(2);
+		const digests = { docs: '1', tracker: '1' };
+		const judge = {
+			id: 'answer.md',
+			frontMatter: { votes: 1, weight: 1, required: false },
+			overrides: new Map([['stub', {}]]),
+			rubric: 'Does the answer cite the docs?',
+		} satisfies Judge;
+		const other = { ...judge, frontMatter: { ...judge.frontMatter, votes: 5 } };
+		const [original, same, changed] = await Promise.all([
+			definitionOf([docs], digests, { judges: [judge], votes: 1 }),
+			definitionOf([docs], digests, { judges: [judge], votes: 5 }),
+			definitionOf([docs], digests, { judges: [other], votes: 5 }),
+		]);
+		expect(same).toBe(original);
+		expect(changed).not.toBe(original);
+	});
+
 	test('changes with the set of servers and the servers in it only', async () => {
 		expect.assertions(3);
 
@@ -39,6 +59,10 @@ async function definitionOf(
 		docs: docsDigest,
 		tracker: trackerDigest,
 	}: { readonly docs: string; readonly tracker: string },
+	{
+		judges = [],
+		votes = SETTINGS.votes,
+	}: { readonly judges?: readonly Judge[]; readonly votes?: number } = {},
 ) {
 	const evalCase = {
 		id: 'a',
@@ -50,12 +74,12 @@ async function definitionOf(
 		triggers: [],
 		world: set.map(server => ({ server, inserts: [], tools: [] })),
 		graders: [],
-		judges: [],
+		judges,
 		plugins: [],
 	} satisfies Case;
 	return await caseDefinition(
 		{
-			settings: SETTINGS,
+			settings: { ...SETTINGS, votes },
 			servers: new Map([
 				[
 					'docs',

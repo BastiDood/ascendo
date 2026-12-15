@@ -10,6 +10,7 @@ const tracker = serverOf('tracker');
 
 const SETTINGS = {
 	concurrency: 1,
+	votes: 5,
 	run: { harness: 'stub', settings: {} },
 	judge: { harness: 'stub', settings: {} },
 };

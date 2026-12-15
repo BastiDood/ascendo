@@ -1,6 +1,6 @@
 # HTML Reporter
 
-This package renders a report as a static HTML page with interactive islands. It shows every fact that each reporter must show. It also lists the power, the First Wave, `maxRuns`, and the target in its settings. It shows each entry of the Plugins of the report inputs as one row of its digests. The CLI uses it when the project installs it.
+This package renders a report as a static HTML page with interactive islands. It shows every fact that each reporter must show. It also lists the default number of Votes per Judge, the power, the First Wave, `maxRuns`, and the target in its settings. It shows each entry of the Plugins of the report inputs as one row of its digests. The CLI uses it when the project installs it.
 
 ## Assets
 

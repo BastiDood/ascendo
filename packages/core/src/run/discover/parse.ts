@@ -152,14 +152,17 @@ export const TurnFrontMatter = z.union([
 	z.strictObject({ after: z.string(), plugins: InheritedPlugins, servers: InheritedServers }),
 ]);
 
-const Weight = z.number().min(0).default(1);
-
-export const JudgeFrontMatter = z.strictObject({
-	votes: Count.default(3),
-	weight: Weight,
+const GraderFields = {
+	weight: z.number().min(0).default(1),
 	required: z.boolean().default(false),
-});
-export type JudgeFrontMatter = z.infer<typeof JudgeFrontMatter>;
+};
+
+/** Build once for the Suite. Every discovered Judge has a concrete Vote count. */
+export function judgeSchema(defaultVotes: number) {
+	const votes = Count.default(defaultVotes);
+	return z.strictObject({ ...GraderFields, votes });
+}
+export type JudgeFrontMatter = z.infer<ReturnType<typeof judgeSchema>>;
 
 // An adapter is a plain object of functions, which `z.custom` keeps as it is.
 const AdapterFunction = z.custom(value => typeof value === 'function', 'Expected a function.');
@@ -214,6 +217,7 @@ const ConfigExport = z.strictObject({
 	harness: z.union([HarnessExport, z.array(HarnessExport).min(1)]),
 	database: DatabaseExport.exactOptional(),
 	concurrency: Count.default(1),
+	votes: Count.default(3),
 	servers: ServerSet.exactOptional(),
 	maxRuns: Count.min(FIRST_WAVE).default(DEFAULT_MAX_RUNS),
 	plugins: PluginSet.exactOptional(),
@@ -241,8 +245,7 @@ const WorldExport = z.record(z.string(), ServerWorld);
 export type WorldExport = z.infer<typeof WorldExport>;
 
 const GraderExport = z.strictObject({
-	weight: Weight,
-	required: z.boolean().default(false),
+	...GraderFields,
 	cache: z.boolean().default(false),
 	// The same holds for the score of a grader. A score that the grader returns at once parses too.
 	check: z.function({

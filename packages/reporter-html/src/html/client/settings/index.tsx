@@ -83,6 +83,12 @@ export function SettingsTable({ report }: { report: Report }) {
 					</td>
 				</tr>
 				<tr>
+					<td class={LABEL}>Default Judge Votes</td>
+					<td class={CELL} colspan={2}>
+						<Value value={settings.votes} />
+					</td>
+				</tr>
+				<tr>
 					<td class={LABEL}>Power</td>
 					<td class={CELL} colspan={2}>
 						{formatRate(report.power)}

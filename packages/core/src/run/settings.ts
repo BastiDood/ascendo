@@ -16,15 +16,21 @@ export type HarnessSettings = {
 /** What the report gives of the settings of an invocation. */
 export interface Settings {
 	readonly concurrency: number;
+	/** Default Vote count before individual Judges override it. */
+	readonly votes: number;
 	/** The harness of the agent sessions and the turn recordings. */
 	readonly run: HarnessSettings;
 	/** The harness of the judge votes. */
 	readonly judge: HarnessSettings;
 }
 
-export function resolveSettings(harness: Harness, concurrency: number) {
+export function resolveSettings(
+	harness: Harness,
+	{ concurrency, votes }: Pick<Settings, 'concurrency' | 'votes'>,
+) {
 	return {
 		concurrency,
+		votes,
 		run: settingsOf(harness),
 		judge: settingsOf(judgeOf(harness)),
 	} satisfies Settings;
