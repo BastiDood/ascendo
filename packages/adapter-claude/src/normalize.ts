@@ -211,9 +211,11 @@ class ThreadIndex {
 			thread,
 			metadata({ agent: value.subagent_type, parentId: value.parent_task_id }),
 		);
-		if (typeof launch?.tool_use_id === 'string') thread.parentToolUseId = launch.tool_use_id;
-		else if (typeof value.tool_use_id === 'string')
+		if (typeof launch?.tool_use_id === 'string') {
+			thread.parentToolUseId = launch.tool_use_id;
+		} else if (typeof value.tool_use_id === 'string') {
 			thread.parentToolUseId ??= value.tool_use_id;
+		}
 
 		return {
 			position: at,
@@ -233,8 +235,9 @@ class ThreadIndex {
 	finish(events: readonly TraceEvent[], transcripts: Iterable<string>) {
 		const children = new Map<string, Writable<Thread>>();
 		for (const thread of this.#threads.values()) {
-			if (typeof thread.parentToolUseId === 'string')
+			if (typeof thread.parentToolUseId === 'string') {
 				children.set(thread.parentToolUseId, thread);
+			}
 		}
 
 		for (const request of events) {
