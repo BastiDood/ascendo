@@ -9,12 +9,20 @@ order: 2
 
 ## Settings
 
-| Setting  | Value                                                        |
-| -------- | ------------------------------------------------------------ |
-| `model`  | Required. A model of the Codex catalog.                      |
-| `effort` | The reasoning effort. Default: the default of the Codex SDK. |
+| Setting         | Value                                                 |
+| --------------- | ----------------------------------------------------- |
+| `model`         | Required. A model of the Codex catalog.               |
+| `effort`        | The reasoning effort.                                 |
+| `webSearchMode` | `disabled` (default), `cached`, `indexed`, or `live`. |
+| `shellTool`     | Boolean. Controls the native shell tools.             |
+| `viewImage`     | Boolean. Controls the local image viewer.             |
+| `updatePlan`    | Boolean. Controls the plan update tool.               |
 
-A case can override either of them under `codex` in its front matter. `judge` names the agent runtime that casts the [judge](/docs/graders/#judges) votes. Without it, Codex judges its own runs with these settings.
+Omitted settings use the Codex defaults except for `webSearchMode`. Enabling search leaves shell network access disabled. Ascendo cannot verify which tools Codex exposes. There is no general allowlist or separate fetch switch.
+
+A judge runs read-only with search disabled. Its front matter accepts only `model` and `effort` as Codex overrides.
+
+See [web search modes](https://learn.chatgpt.com/docs/config-file/config-basic#web-search-mode) and the [Codex configuration reference](https://learn.chatgpt.com/docs/config-file/config-reference).
 
 > [!NOTE] Unavailable Cost Estimates
 > Codex reports token counts without a price. A missing cost in the report does not mean the run was free.
@@ -31,9 +39,12 @@ Ascendo names each tool use of Codex in the transcript:
 | ---------------- | ----------------------- | ------------------------------- |
 | Shell Command    | `shell`                 | `{ command }`                   |
 | File Change      | `apply_patch`           | `{ changes: [{ path, kind }] }` |
+| Web Action       | `web_search`            | `{ query, action }`             |
 | Fake Server Tool | `mcp__<server>__<tool>` | the input as sent               |
 
 Use these names in [`toolUsed`](/docs/graders/#presets) and under `codex` in [`toolsUsedInOrder`](/docs/graders/#tools-in-order).
+
+Each completed `web_search` item on the main thread counts once. `action.type` distinguishes `search`, `open_page`, and `find_in_page`. One search can include several queries in `action.queries`.
 
 ## Triggers
 

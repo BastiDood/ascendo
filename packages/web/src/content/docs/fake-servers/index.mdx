@@ -11,7 +11,10 @@ Suppose your `support` plugin helps a support agent refund damaged items. The cu
 
 A Model Context Protocol (MCP) server gives the agent tools it can call. Supply a local stand-in for each server your plugin declares. Both [conditions](/docs/glossary/#baseline-runs) get the same fake servers. That way you can measure what the plugin adds when the agent already has the tools. The [world](/docs/cases/#worlds) sets up the starting data. The agent runtime still needs access to its model.
 
-The agent sees only what a fake server advertises and returns. Wherever the model or the agent runtime reads something, copy the real server exactly. Invent only the data behind it.
+For each MCP server the agent sees only what its fake server advertises and returns. Copy what the model or agent runtime reads exactly. Invent only the data behind it.
+
+> [!WARNING] Use Synthetic Data
+> Built-in web tools bypass fake servers and can send data outside the run. See the settings for [Claude Code](/docs/claude-code/#settings) and [Codex](/docs/codex/#settings).
 
 ## Fake a Server Step by Step
 

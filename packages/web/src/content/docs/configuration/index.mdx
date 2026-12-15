@@ -30,6 +30,8 @@ order: 4
 
 The agent runtime is called `harness` in `+config.ts` and in the report. If a suite has two agent runtimes, give them different IDs. The ID names the reports of the agent runtime, its [pin](/docs/reports/#pins), and its front matter key.
 
+Set defaults for each agent runtime in `+config.ts`. A case or turn overrides individual settings under the agent runtime ID in its front matter. Both plugin runs and baseline runs use the override for that case or turn only.
+
 ## Declared Script Reads
 
 Suppose a `support` plugin uses `refund.py` to calculate a refund. It imports `policy.py` to look up the rules for the customer's region. That module opens a file in `policies/`. An edit to a regional policy can change the refund even though the agent only asked to run `refund.py`.

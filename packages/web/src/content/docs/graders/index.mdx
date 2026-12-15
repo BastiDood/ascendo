@@ -79,7 +79,7 @@ To select only some calls, give `input` or `result` as a plain value, a Standard
 
 `times` is an exact count or a `{ min, max }` range. The default is at least once.
 
-`toolUsed` names a built-in tool of one agent runtime as its transcript shows it. Codex reports its tool uses without names. The [Codex page](/docs/codex/#tool-names) lists the names that Ascendo gives them.
+`toolUsed` names a built-in tool of one agent runtime as its transcript shows it. The [Codex page](/docs/codex/#tool-names) lists its transcript names.
 
 > [!WARNING] `skillUsed` Can Only Pass with Your Plugin
 > `skillUsed` on one of your skills with the default `times` can never pass in a baseline run. Such a grader makes the difference look larger than the real effect. To check that a skill fires, list it in [`triggers`](/docs/cases/#triggers) instead. See [Suite Design](/docs/suite-design/#grade-the-final-state).

@@ -5,19 +5,24 @@ section: Plugins
 order: 1
 ---
 
-`claude({ ... })` from `@ascendo/adapter-claude` runs your suite on Claude Code through the Claude Agent SDK. Its ID defaults to `claude`. The settings apply to every case that uses this agent runtime unless the case overrides them.
+`claude({ ... })` from `@ascendo/adapter-claude` runs your suite on Claude Code through the Claude Agent SDK. Its ID defaults to `claude`.
 
 ## Settings
 
-| Setting        | Value                                                                                  |
-| -------------- | -------------------------------------------------------------------------------------- |
-| `model`        | Required. A model ID or alias.                                                         |
-| `effort`       | The reasoning effort. Default: the default of the Claude Agent SDK.                    |
-| `thinking`     | The thinking mode. Default: the default of the Claude Agent SDK.                       |
-| `maxTurns`     | The most agent turns per run. Default: the default of the Claude Agent SDK.            |
-| `maxBudgetUsd` | The most a single run may spend, in USD. Default: the default of the Claude Agent SDK. |
+| Setting        | Value                                                   |
+| -------------- | ------------------------------------------------------- |
+| `model`        | Required. A model ID or alias.                          |
+| `effort`       | The reasoning effort.                                   |
+| `thinking`     | The thinking mode.                                      |
+| `maxTurns`     | The most agent turns per run.                           |
+| `maxBudgetUsd` | The most a single run may spend, in USD.                |
+| `tools`        | A list of built-ins, `default`, or `{ except: [...] }`. |
 
-A case can override any of them under `claude` in its front matter. `judge` names the agent runtime that casts the [judge](/docs/graders/#judges) votes. Without it, Claude Code judges its own runs with these settings. A judge vote can only use `Read`, `Grep`, and `Glob`.
+Omitted settings use the Claude Agent SDK defaults. A judge can use only `Read`, `Grep`, and `Glob`. Its front matter rejects `tools`.
+
+`tools` replaces the entire selection. Use `default` to restore the usual tools or `{ except: [...] }` to exclude specific ones. Ascendo accepts only built-in names and stops the run if Claude Code exposes a different selection. Selecting a tool grants no pre-approval.
+
+See [Claude Code tools](https://code.claude.com/docs/en/tools-reference) and [tool access](https://code.claude.com/docs/en/agent-sdk/custom-tools#control-tool-access).
 
 ## Credentials
 
