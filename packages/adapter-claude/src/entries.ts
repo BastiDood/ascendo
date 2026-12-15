@@ -63,7 +63,27 @@ export function decode(value: JsonValue) {
 
 	return parsed.type === 'system'
 		? { kind: 'task' as const, taskId: parsed.task_id, origin: parsed, value }
-		: { kind: parsed.type, message: parsed.message, origin: parsed, value };
+		: {
+				kind: parsed.type,
+				message: parsed.message,
+				nativeResult: unambiguousResult(parsed),
+				origin: parsed,
+				value,
+			};
+}
+
+/** The SDK supplies one structured output per message without a Tool ID. */
+function unambiguousResult({
+	message: { content },
+	tool_use_result,
+}: Exclude<Entry, { type: 'system' }>) {
+	if (typeof tool_use_result === 'undefined' || typeof content === 'string') return;
+
+	const first = content.findIndex(block => block.type === 'tool_result');
+	if (first === -1) return;
+
+	const last = content.findLastIndex(block => block.type === 'tool_result');
+	if (first === last) return tool_use_result;
 }
 
 export type ClaudeEntry = ReturnType<typeof decode>;
