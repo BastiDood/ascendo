@@ -21,7 +21,7 @@ If you move a Case, its ID changes. Ascendo then runs it again. The report lists
 | `triggers`        | The skills and agents expected to fire. See [Triggers](#triggers).                                                                                  |
 | `harness`         | IDs of the Agent Runtimes to run the Case. Default: every Agent Runtime in `+config.ts`.                                                            |
 | `plugins`         | Plugins to load. Default: `plugins` in `+config.ts`.                                                                                                |
-| `servers`         | Fake Servers available to the Case (e.g., `servers: [docs]` or `servers: []`). Default: every server in `+servers/`.                                |
+| `servers`         | Replaces the `servers` list from `+config.ts`.                                                                                                      |
 | `after`           | The Turn to continue, written as `<conversation>/<turn>`.                                                                                           |
 | `claude`, `codex` | Settings for that Agent Runtime in this Case only (e.g., `{ claude: { maxTurns: 20 } }`). If you gave the Agent Runtime an `id`, use it as the key. |
 

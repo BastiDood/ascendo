@@ -18,7 +18,7 @@ Ascendo measures whether your plugin helps an agent. It runs each Case with and 
 - **Target**: a Case where your plugin should help. It should score low without your plugin and high with it.
 - **Canary**: a Case where the agent already passes without your plugin. It checks that the plugin does no harm on tasks outside its purpose.
 - **Grader**: one check of a finished Run. It scores the Run from 0 to 1.
-- **Judge**: a Grader written in Markdown. A model reads your rubric and votes `PASS` or `FAIL` several times. The Judge scores 1 when more than half of the votes are `PASS`.
+- **Judge**: a Markdown Grader that scores 1 when a majority of model votes are `PASS`.
 - **Run Score**: the weighted mean of the Grader scores of a Run. A Run passes only with a score of 1.
 - **Verdict**: the result for each Role (`IMPROVED`, `SUSTAINED`, `REGRESSED`, or `INCONCLUSIVE`).
 - **Wave**: a batch that gives every Case of a Role the same number of new Runs on both sides. `asc run lite` performs one Wave and `asc run full` can add a second.
