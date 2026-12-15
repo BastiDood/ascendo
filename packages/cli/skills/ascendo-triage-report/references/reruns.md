@@ -8,10 +8,12 @@ Read `cases[].generations.baseline.reuse` and `cases[].generations.plugin.reuse`
 - A Pessimized Run with the reason `file` named a plugin file that is not Markdown, such as a script or a data file. Remove it in one of two ways. Declare what the script reads in `dangerouslyDeclaredReads` of `+config.ts`. Or change the skill so that the agent names no such file. A tool call that names a declared script and an undeclared file together still counts as `file`.
 - A Disclosed Run lists each Disclosure under `disclosed`: the plugin, the declared scripts in `files`, and the `cause`. The reuse of its Case trusts the files that `dangerouslyDeclaredReads` declares for those scripts. If a script reads a file that the declaration misses, an edit to that file leaves the Case stale. Add the missed file to the declaration. A declaration that adds a file reruns every Case that loads the plugin.
 - A stale Run used a different version of the Agent Runtime than the current one. Staleness never changes the exit code. Use `asc run full --refresh all` with the Case globs to refresh both Conditions. Use `--refresh baseline` or `--refresh plugin` to refresh only one Condition.
-- Ascendo misses some edits: files read by your Suite without an import, packages in `node_modules`, and changes to only the execute permission of a plugin file. Use `asc run full --refresh all` with the affected Case globs after such an edit.
+- Ascendo misses some edits: files read by the Suite without an import, packages in `node_modules`, and changes to only the execute permission of a plugin file. Use `asc run full --refresh all` with the affected Case globs after such an edit.
+
+A refresh also replaces the Recordings that the selected Cases continue in the refreshed Conditions. If a Recording changes, even branches outside the globs can start from different history on their next Run. Identify those branches and recheck their premises before interpreting their next results.
 
 ## Disk Space
 
-`asc clean` deletes the reports, their HTML pages, the raw logs, and the stored Runs that the current Suite no longer uses. It keeps the Pins. Run `asc run full` before your next `asc pin`.
+`asc clean` deletes the reports, their HTML pages, the raw logs, and the stored Runs that the current Suite no longer uses. It keeps the Pins. Before pinning after cleanup, obtain a new whole-Suite `full` report for review.
 
 By default, `asc clean` keeps every stored Run of the current Cases. A revert of a plugin edit thus reuses the Runs from before the edit. `asc clean --aggressive` keeps only the Runs that the next `asc run` would reuse. It frees more disk. A later revert runs those Cases again.

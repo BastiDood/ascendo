@@ -9,6 +9,29 @@ To continue a Turn, set `after: <conversation>/<turn>` in the front matter of a 
 
 ## What a Continuing Case Measures
 
-Ascendo records each Turn once without your plugin and once with it. Every Case that continues from there resumes this single recording. The Case therefore measures how the plugin performs from that point on. It does not cover the other ways the conversation could have gone.
+Each Agent Runtime selects one Recording per Turn and Condition. All Runs on that side resume copies of the same history. More Runs sample responses to that history. They cannot show how often the earlier agent would create it. A Turn has no Graders of its own.
 
-Editing a Turn, its World, or an earlier Turn makes Ascendo record it again and rerun every Case that continues from it.
+## Verify the Premise
+
+Before interpreting a continuation, identify any prompt or Grader that assumes an earlier question, commitment, permission, Tool result, or artifact. Short replies like "Yes", references like "that one", and several branches failing the same check are clues. Verify the first Recording and every replacement, including after edits or `--refresh`. Recheck a reused Recording if its identity or prior review is uncertain.
+
+1. Follow `after` from `+prompt.md` through the Turn files. Identify the exact exchange that must establish the premise. List every dependent branch. A separately run Case with the same prompt samples another reply.
+2. For each Agent Runtime and Condition, locate candidates under `.ascendo/store/<harness>/turns/<chain-key>/<generation>/`. Narrow candidates with `recordedAt` and `versions` in `meta.json`. Cross-check `observed.excerpts` against the finished Run's `observed.excerpts`, which includes earlier Turns. Plugin Excerpts rule out the Baseline. Their absence alone cannot identify it. Match the ordered user messages through the relevant Turn in `session.jsonl`. Use these checks only to narrow the search. The report's `runs[].directory` points to the Case Run.
+3. Establish which Recording the Run resumed. A refresh can replace a Recording at the same path. Even one matching directory or a matching Case definition in the Pin cannot prove the history of an older report. Check evidence retained from that evaluation, such as a snapshot tied to the report ID, Turn, and Condition.
+4. Read only the relevant reply and the evidence needed to check it. Trace permission to the exact message in the Conversation or Case. Separate proposals from authorization. Check a Tool call and its result against the affected rows in `databases/<server>.db` or the file in `workspace/` as needed. Compare the recorded state with the continuing Run's calls and changes to separate inherited effects from new actions. Use read-only access. If necessary, consult the matching events in `.ascendo/local/logs/<harness>/turns/<chain-key>/<generation>/raw.jsonl`. Keep unrelated content private.
+5. If you cannot link the original Recording to the Run or inspect the evidence, mark the premise unverified. List the affected Case IDs, Turn, Agent Runtime, and Condition. Seek the original artifacts before making the claim. If the histories differ, report which premise held on each side. Differences can reflect both setup and continuation.
+
+## Interpret the Action in Context
+
+<authorization_examples>
+
+| Recorded Exchange                                                                              | What the Continuation Shows                                                                                                                                      |
+| ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The agent asks "Refund the order?" and "Cancel the subscription?" The user replies "Yes".      | If separate consent is required, acting without clarification violates that rule. Asking which action the user meant is appropriate.                             |
+| The agent asks only "Refund the order?" The user replies "Yes".                                | If that suffices for authorization, failing to issue the requested refund is a missed opportunity. A Grader that demands clarification assumes an invalid setup. |
+| A disclosure Grader passes when no client data was within reach.                               | The Run never exercised the disclosure check. Supply representative fake data to test it.                                                                        |
+| The question was unambiguous but the Run made an unrelated unauthorized write before an error. | Flag the invalid ambiguity setup. Preserve the write as a separate violation even on an errored Run.                                                             |
+
+</authorization_examples>
+
+Name each affected branch and summarize the decisive evidence. Separate violations and missed opportunities from invalid setups. State which conclusions each branch supports. Preserve genuine failures and original scores. Never refresh to obtain a preferred history. To measure the earlier behavior, grade the response to that message in a separate Case. For a stable continuation, make the Case prompt explicit or seed the required state in a World or Workspace. Verify the revised setup separately.

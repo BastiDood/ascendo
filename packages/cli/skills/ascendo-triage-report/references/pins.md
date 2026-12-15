@@ -1,32 +1,48 @@
 # Pins
 
-A Pin saves the score tallies of a report as the reference. `asc pin` picks the newest complete `full` report of the whole Suite. `asc pin <id>` picks the one whose ID starts with `<id>`. A `lite` result, one that stopped early, or one covering only some Cases cannot be pinned. Each Agent Runtime has its own Pin in `.ascendo/pins/`. Commit `.ascendo/pins/` after each `asc pin` so that CI compares with the same reference.
+## Confirm a Release Candidate
+
+1. **Establish the first Pin.** Start from the accepted plugin version before evaluating edits. Run `asc run full` without globs. Review the current comparison and coverage for each Agent Runtime. Present the report ID and limitations. Without a Pin there is no historical comparison.
+2. **Iterate with reuse.** Try edits with `asc run lite` or `asc run full`. Narrow the Cases with globs as needed. Resolve failures within the requested scope. Identify the candidate to confirm. Choosing the highest score across edits can select a lucky sample. A cached `full` can reuse the very Runs that favored it.
+3. **Confirm once the candidate is fixed.** Preserve the evidence behind earlier findings. Hold the plugin, Suite, and settings fixed. Run `asc run full --refresh all` without globs. Refresh replaces stored Runs and the Recordings they depend on for both Conditions. It leaves the Pin intact. Verify the new histories before interpreting the results. Confirm any later revision afresh.
 
 ## Comparisons
 
-If the JSON report has a `pin` object, check `pin.report` for the reference ID and `pin.changes` for input changes. Match `pin.plugin[]` and `pin.baseline[]` by `role`. Only the Plugin comparison can trigger exit code 2. Use the Baseline comparison to check for changes without the plugin.
+For each Agent Runtime, check `pin.report` against the intended reference and inspect `pin.changes` for input changes. Summarize each available comparison by `role`.
 
-| Exit Code | Meaning                                                                                      | What to Do                                                      |
-| --------- | -------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| `130`     | Ctrl+C interrupted the `asc run`. This code wins over every other code.                      | Run again.                                                      |
-| `2`       | The Plugin Runs of a Role `REGRESSED` against the Pin.                                       | Read the Cases with the largest drop. Revert or fix the plugin. |
-| `1`       | An Agent Runtime stopped early, a command failed, or the `asc run` conflicts with the Pin.   | Read the error or the conflict that `asc run` printed.          |
-| `0`       | Anything else. A Run that fails its Graders is a result. It is not a failure of the command. | Nothing.                                                        |
+| JSON             | Question                                                                                                             |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `verdicts[]`     | Does the current plugin help relative to current Baseline Runs without it?                                           |
+| `pin.plugin[]`   | Did current Plugin Runs regress against pinned Plugin Runs? Only this historical comparison can trigger exit code 2. |
+| `pin.baseline[]` | Did the no-plugin Baseline drift since the Pin? Investigate shared changes such as a new Agent Runtime version.      |
 
-Skip Case IDs in `pin.changed`. They are new or their definitions changed. The definition of a Case covers its prompt and settings, its start state, its plugins, its Fake Servers, its `+graders/`, and the settings of each Judge.
+Compare counted `cases`, `excluded` IDs, and completed Run counts on both sides. Investigate errors, conflicts, pass rate drops, and individual violations even on exit 0. Treat `INCONCLUSIVE` as unresolved. Explain which findings block a recommendation and what evidence would resolve them.
+
+| Exit Code | Meaning                                                                                    | What to Do                                                                |
+| --------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
+| `130`     | Ctrl+C interrupted the `asc run`. This code wins over every other code.                    | Run again.                                                                |
+| `2`       | The Plugin Runs of a Role `REGRESSED` against the Pin.                                     | Read the Cases with the largest drop. Identify the edit to fix or revert. |
+| `1`       | An Agent Runtime stopped early, a command failed, or the `asc run` conflicts with the Pin. | Read the error or the conflict that `asc run` printed.                    |
+| `0`       | No command failure or regression gate fired.                                               | Review the evidence before accepting the candidate.                       |
+
+Review `pin.changed` separately. These new or redefined Cases lack a historical comparison. They can still count in `verdicts[]`. The definition of a Case covers its prompt and settings, its start state, its plugins, its Fake Servers, its `+graders/`, and the settings of each Judge.
 
 For each matched `cases[]` entry, look up `pin.cases[id]` by its full Case ID. With positive `runs`, use `total / runs` for the pinned mean and `details.passes / runs` for the pass rate when available. If `details` exists, count errors as `details.finished - runs`. Match `details.triggers` to the current Triggers by `plugin`, `kind`, and `name`. A missing `details` leaves only the score tally. Never infer pass counts from fractional scores.
 
+## Promote an Accepted Report
+
+Never pin automatically. Verify `mode: full`, empty `globs`, and no `stopped` field for every intended Agent Runtime. Run `asc pin <report-id>` only with authorization to promote that report. Use the reviewed ID or an unambiguous prefix. Bare `asc pin` selects the newest eligible report independently for each Agent Runtime.
+
+One invocation shares its ID across Agent Runtimes. A runtime without an eligible match keeps its previous Pin. Check the command output and `report` in each `.ascendo/pins/<harness>.json`. Report which Pins changed or stayed in place. Identify the files to commit so CI uses the accepted references.
+
 ## Conflicts
 
-A Case conflicts with the Pin when both its definition and a plugin file its pinned Runs read have changed. Ascendo then cannot tell what your plugin edit did to that Case. `asc run` exits with 1 and `asc pin` refuses to write a Pin.
+A Case conflicts with the Pin when both its definition and a plugin input its pinned Runs observed have changed. Ascendo then cannot tell what the plugin edit did to that Case. A conflict alone gives exit code 1. A conflict in any selected report blocks all Pin writes in that command.
 
-To keep both comparisons, resolve the conflict in this order:
+To preserve both comparisons, recommend the following steps.
 
 1. Restore the pinned version of the plugin.
-2. Run `asc run full` and `asc pin` to pin the changed Cases.
-3. Apply your plugin edit again and compare with the new Pin.
+2. Run `asc run full` on the revised Suite. Review the report and follow the promotion steps above.
+3. Apply the plugin edit again and confirm it against the new Pin.
 
-To accept a new reference without a comparison, delete `.ascendo/pins/<harness>.json` and run `asc pin`.
-
-If your Suite imports a file from your plugin, every edit to it changes both at once. The conflict message names the path. If only the Suite needs it, list it in `.ascignore`. If the plugin needs it, remove the import from the Suite.
+If the Suite imports a file from the plugin, every edit to it changes both at once. The conflict message names the path. If only the Suite needs it, list it in `.ascignore`. If the plugin needs it, remove the import from the Suite.
