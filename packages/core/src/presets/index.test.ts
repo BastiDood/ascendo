@@ -5,11 +5,11 @@ import { createTrace } from '#run/trace.ts';
 
 import {
 	agentUsed,
-	toolsUsedInOrder,
-	toolsCalledInOrder,
-	toolUsed,
-	toolExecuted,
-	toolsExecutedInOrder,
+	agentRequestedToolsInOrder,
+	serverReceivedToolCallsInOrder,
+	agentRequestedTool,
+	toolExecutionCompleted,
+	toolExecutionsCompletedInOrder,
 } from './index.ts';
 
 const READ = {
@@ -66,12 +66,12 @@ test('checks one delegated execution sequence without inferring requests from co
 		position: QUERY.position,
 	} satisfies TraceEvent;
 
-	const strict = toolsExecutedInOrder({
+	const strict = toolExecutionsCompletedInOrder({
 		within: DELEGATED,
 		steps: EXECUTIONS,
 		order: 'completion-before-start',
 	});
-	const completed = toolsExecutedInOrder({ within: DELEGATED, steps: EXECUTIONS });
+	const completed = toolExecutionsCompletedInOrder({ within: DELEGATED, steps: EXECUTIONS });
 	const ctx = context([read, query]);
 
 	expect(ctx.trace.toolUses.size).toBe(0);
@@ -113,7 +113,7 @@ test('requires the read result before the next request when there is no executio
 	const done = { ...result, toolUseId: 'q', position: { ...READ.position, line: 5 } };
 	const after = { ...QUERY, position: { ...QUERY.position, line: 4 } };
 
-	const strict = toolsExecutedInOrder({
+	const strict = toolExecutionsCompletedInOrder({
 		within: DELEGATED,
 		steps: EXECUTIONS,
 		order: 'completion-before-start',
@@ -177,10 +177,12 @@ test('counts unnamed agents and one execution per operation despite a separate o
 	expect(agentUsed({ within: 'main', times: 1 })({ trace })).toMatchObject({ score: 1 });
 	expect(agentUsed({ times: 2 })({ trace })).toMatchObject({ score: 1 });
 	await expect(
-		toolExecuted({ tool: 'Read', within: DELEGATED, times: 1, input: READ.input })({ trace }),
+		toolExecutionCompleted({ tool: 'Read', within: DELEGATED, times: 1, input: READ.input })({
+			trace,
+		}),
 	).resolves.toMatchObject({ score: 1 });
 	await expect(
-		toolExecuted({ tool: 'Read', times: 0, success: false })({ trace }),
+		toolExecutionCompleted({ tool: 'Read', times: 0, success: false })({ trace }),
 	).resolves.toMatchObject({ score: 0 });
 });
 
@@ -189,9 +191,11 @@ test('requires one delegated instance to supply both steps', async () => {
 
 	const second = { ...QUERY, threadId: 'second' };
 	const ctx = context([READ, second]);
-	const grade = toolsUsedInOrder({ steps: STEPS, within: WITHIN });
+	const grade = agentRequestedToolsInOrder({ steps: STEPS, within: WITHIN });
 
-	await expect(toolsUsedInOrder({ steps: STEPS })(ctx)).resolves.toMatchObject({ score: 1 });
+	await expect(agentRequestedToolsInOrder({ steps: STEPS })(ctx)).resolves.toMatchObject({
+		score: 1,
+	});
 	const failed = await grade(ctx);
 	expect(failed).toStrictEqual(await grade(context([READ])));
 	expect(failed.score).toBe(0);
@@ -215,7 +219,7 @@ test('distinguishes request order from a successful return before the next reque
 		success: true,
 	} satisfies TraceEvent;
 
-	const strict = toolsUsedInOrder({
+	const strict = agentRequestedToolsInOrder({
 		steps: STEPS,
 		within: WITHIN,
 		order: 'completion-before-request',
@@ -256,17 +260,33 @@ test('cannot establish a global order by concatenating rollouts', async () => {
 			threadId: 'second',
 		},
 	]);
-	await expect(toolsUsedInOrder({ steps: [{ tool: 'Read' }] })(repeated)).resolves.toMatchObject({
+	await expect(
+		agentRequestedToolsInOrder({ steps: [{ tool: 'Read' }] })(repeated),
+	).resolves.toMatchObject({
 		score: 1,
 	});
-	await expect(toolsUsedInOrder({ steps: STEPS })(ctx)).resolves.toMatchObject({
+	await expect(agentRequestedToolsInOrder({ steps: STEPS })(ctx)).resolves.toMatchObject({
 		score: 0,
 		rationale: 'Order is unknown across independent native histories.',
 	});
 });
 
-test('distinguishes server acceptance from calls that overlap across servers', async () => {
+test('matches requests by resolved server identity independently of the native name', async () => {
 	expect.assertions(2);
+
+	const ctx = context([QUERY]);
+	await expect(
+		agentRequestedTool({ server: 'data', tool: 'query', times: 1 })(ctx),
+	).resolves.toMatchObject({ score: 1 });
+	await expect(
+		agentRequestedTool({ server: 'other', tool: 'query' })(ctx),
+	).resolves.toMatchObject({
+		score: 0,
+	});
+});
+
+test('distinguishes server acceptance from calls that overlap across servers', async () => {
+	expect.assertions(3);
 
 	const first = {
 		server: 'a',
@@ -279,23 +299,30 @@ test('distinguishes server acceptance from calls that overlap across servers', a
 	};
 	const second = { ...first, server: 'b', dispatch: 2, returned: 3 };
 	const ctx = context([], [second, first]);
+	await expect(agentRequestedTool({ server: 'a', tool: 'search' })(ctx)).resolves.toMatchObject({
+		score: 0,
+	});
 	const sequence = [
 		{ server: 'a', tool: 'search' },
 		{ server: 'b', tool: 'search' },
 	];
-	await expect(toolsCalledInOrder({ steps: sequence })(ctx)).resolves.toMatchObject({ score: 1 });
+	await expect(serverReceivedToolCallsInOrder({ steps: sequence })(ctx)).resolves.toMatchObject({
+		score: 1,
+	});
 	await expect(
-		toolsCalledInOrder({ steps: sequence, order: 'return-before-dispatch' })(ctx),
+		serverReceivedToolCallsInOrder({ steps: sequence, order: 'return-before-dispatch' })(ctx),
 	).resolves.toMatchObject({ score: 0 });
 });
 
 test('cannot establish absence with a missing thread or an unknown result', async () => {
 	expect.assertions(2);
 	await expect(
-		toolUsed({ tool: 'Read', success: true, times: 0 })(context([READ])),
+		agentRequestedTool({ tool: 'Read', success: true, times: 0 })(context([READ])),
 	).resolves.toMatchObject({ score: 0 });
 	await expect(
-		toolUsed({ tool: 'Read', times: 0, within: { threadId: 'missing' } })(context([])),
+		agentRequestedTool({ tool: 'Read', times: 0, within: { threadId: 'missing' } })(
+			context([]),
+		),
 	).resolves.toMatchObject({ score: 0 });
 });
 
@@ -331,7 +358,7 @@ test('a missing main ID cannot establish that the main thread made no requests',
 
 	expect(trace).not.toHaveProperty('main');
 	await expect(
-		toolUsed({ within: 'main', tool: 'Read', times: 0 })({ trace }),
+		agentRequestedTool({ within: 'main', tool: 'Read', times: 0 })({ trace }),
 	).resolves.toMatchObject({ score: 0 });
 });
 
@@ -356,14 +383,16 @@ test('a missing child transcript only blocks absence checks in affected scopes',
 	});
 
 	await expect(
-		toolUsed({ within: 'main', tool: 'Read', times: 0 })({ trace }),
+		agentRequestedTool({ within: 'main', tool: 'Read', times: 0 })({ trace }),
 	).resolves.toMatchObject({ score: 1 });
-	await expect(toolUsed({ tool: 'Write', times: 0 })({ trace })).resolves.toMatchObject({
-		score: 0,
-	});
+	await expect(agentRequestedTool({ tool: 'Write', times: 0 })({ trace })).resolves.toMatchObject(
+		{
+			score: 0,
+		},
+	);
 	const { score } = agentUsed({ agent: 'reader', within: 'main', times: 0 })({ trace });
 	expect(score).toBe(0);
 	await expect(
-		toolsUsedInOrder({ steps: STEPS, within: WITHIN })({ trace, runtime: 'claude' }),
+		agentRequestedToolsInOrder({ steps: STEPS, within: WITHIN })({ trace, runtime: 'claude' }),
 	).resolves.toMatchObject({ score: 1 });
 });

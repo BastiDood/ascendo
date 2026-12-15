@@ -38,7 +38,7 @@ type CallOf<
 	Tool extends keyof Servers[Server]['tools'],
 > = ServerCalls<Server>[Tool][number];
 
-export interface ToolCalledOptions<
+export interface ServerReceivedToolCallOptions<
 	Server extends keyof Servers,
 	Tool extends keyof Servers[Server]['tools'] & string,
 > {
@@ -51,10 +51,10 @@ export interface ToolCalledOptions<
 }
 
 /** Scores 1 when the number of matching calls of a fake tool satisfies `times`. */
-export function toolCalled<
+export function serverReceivedToolCall<
 	Server extends keyof Servers,
 	Tool extends keyof Servers[Server]['tools'] & string,
->({ server, tool, input, result, times }: ToolCalledOptions<Server, Tool>) {
+>({ server, tool, input, result, times }: ServerReceivedToolCallOptions<Server, Tool>) {
 	return async ({ trace: { calls } }: GradeContext) => {
 		const candidates = await Promise.all(
 			calls[server][tool].map(async ({ input: given, result: returned }) => {
@@ -181,25 +181,21 @@ export function skillUsed({ plugin, skill, times, within = 'all' }: SkillUsedOpt
 	};
 }
 
-export interface ToolUsedOptions {
-	readonly within?: ThreadSelector;
-	readonly success?: boolean;
-	/** Name of a harness tool, such as `Bash`. */
-	readonly tool: string;
-	readonly input?: Expected<JsonValue>;
-	/** Defaults to at least once. */
-	readonly times?: Times;
-}
+type ToolTarget = RuntimeTool | ServerStep;
+export type AgentRequestedToolOptions = CountOptions<ToolTarget>;
 
-/** Scores 1 when the number of matching uses of a harness tool satisfies `times`. */
-export function toolUsed({ tool, input, times, within = 'all', success }: ToolUsedOptions) {
+/** Scores 1 when the number of matching requests for a harness tool satisfies `times`. */
+export function agentRequestedTool(options: AgentRequestedToolOptions) {
+	const { input, times, within = 'all', success } = options;
+	const { label, accepts } = new ToolSelector(options);
+
 	return async ({ trace }: Pick<GradeContext, 'trace'>) => {
 		const includes = selected(trace, within);
 		if (typeof includes === 'undefined') return missing(trace);
 
 		const uses = trace.toolUses
 			.values()
-			.filter(({ request }) => request.name === tool && includes(request.threadId));
+			.filter(use => includes(use.request.threadId) && accepts(use));
 
 		const candidates = await Promise.all(
 			uses.map(async ({ request, completions }) => {
@@ -218,11 +214,11 @@ export function toolUsed({ tool, input, times, within = 'all', success }: ToolUs
 
 		const { max } = boundsOf(times);
 		return Number.isFinite(max) && candidates.some(issues => typeof issues === 'undefined')
-			? { score: 0, rationale: `Unknown completion status for ${tool}.` }
+			? { score: 0, rationale: `Unknown completion status for ${label}.` }
 			: countObserved(
 					trace,
 					within,
-					`\`${tool}\``,
+					`\`${label}\``,
 					times,
 					candidates.map(issues => issues ?? ['Unknown completion status.']),
 				);
@@ -234,7 +230,7 @@ async function issuesOf<T>(given: T, expected: Expected<NoInfer<T>> | undefined,
 	return typeof expected === 'undefined' ? [] : await match(given, expected, path);
 }
 
-/** A call of a fake tool as one step of `toolsUsedInOrder`. */
+/** A request for a fake tool as one step of `agentRequestedToolsInOrder`. */
 interface ServerStepOf<
 	Server extends keyof Servers,
 	Tool extends keyof Servers[Server]['tools'] & string,
@@ -279,9 +275,9 @@ export interface RuntimeStep extends Readonly<Partial<Record<Runtime, string | R
 	readonly server?: never;
 }
 
-export type OrderStep = ServerStep | RuntimeStep | RuntimeTool;
+export type OrderStep = ToolTarget | RuntimeStep;
 
-export interface ToolsUsedInOrderOptions {
+export interface AgentRequestedToolsInOrderOptions {
 	readonly steps: readonly OrderStep[];
 	readonly within?: ThreadSelector;
 	/** Require evidence of a successful completion before the next request. */
@@ -289,11 +285,11 @@ export interface ToolsUsedInOrderOptions {
 }
 
 /** An Agent selector must satisfy the entire sequence in one instance. */
-export function toolsUsedInOrder({
+export function agentRequestedToolsInOrder({
 	steps,
 	within = 'all',
 	order = 'request',
-}: ToolsUsedInOrderOptions) {
+}: AgentRequestedToolsInOrderOptions) {
 	return async ({ runtime, trace }: Pick<GradeContext, 'runtime' | 'trace'>) =>
 		await gradeWithin(
 			trace,
@@ -307,7 +303,7 @@ async function gradeUses(
 	trace: Trace,
 	runtime: Runtime,
 	steps: readonly OrderStep[],
-	order: NonNullable<ToolsUsedInOrderOptions['order']>,
+	order: NonNullable<AgentRequestedToolsInOrderOptions['order']>,
 	uses: Sequence<ToolActivity>,
 ) {
 	const ordered = await Promise.all(
@@ -331,19 +327,7 @@ async function gradeUses(
 }
 
 async function orderedStep(step: OrderStep, runtime: Runtime, uses: Iterable<ToolActivity>) {
-	if (typeof step.server !== 'undefined') {
-		const { server, tool, input } = step;
-		return {
-			names: [`${server}.${tool}`],
-			matches: await matching(
-				uses,
-				({ mcp }) => mcp?.server === server && mcp.tool === tool,
-				input,
-			),
-		};
-	}
-
-	let entry: string | RuntimeTool;
+	let entry: string | ToolTarget;
 	if (typeof step.tool === 'string') {
 		entry = step;
 	} else {
@@ -352,10 +336,11 @@ async function orderedStep(step: OrderStep, runtime: Runtime, uses: Iterable<Too
 		entry = mapped;
 	}
 
-	const { tool, input }: RuntimeTool = typeof entry === 'string' ? { tool: entry } : entry;
+	const target = typeof entry === 'string' ? { tool: entry } : entry;
+	const { label, accepts } = new ToolSelector(target);
 	return {
-		names: [tool],
-		matches: await matching(uses, ({ request }) => request.name === tool, input),
+		names: [label],
+		matches: await matching(uses, accepts, target.input),
 	};
 }
 
@@ -384,21 +369,22 @@ interface ReadStep {
 	readonly input?: never;
 }
 
-interface ExecutionFilter {
+interface ToolFilter {
 	readonly success?: boolean;
 }
 
-interface ExecutionCount extends ExecutionFilter {
+interface ToolCount extends ToolFilter {
 	readonly within?: ThreadSelector;
 	readonly times?: Times;
 }
 
-type ExecutionTarget<Options> = (ReadStep | RuntimeTool | ServerStep) & Options;
-export type ExecutionStep = ExecutionTarget<ExecutionFilter>;
-export type ToolExecutedOptions = ExecutionTarget<ExecutionCount>;
+type CountOptions<T> = T & ToolCount;
 
+type ExecutionTarget<Options> = (ReadStep | ToolTarget) & Options;
+export type ExecutionStep = ExecutionTarget<ToolFilter>;
+export type ToolExecutionCompletedOptions = ExecutionTarget<ToolCount>;
 /** Count completed operations. One command can report several actions but counts only once. */
-export function toolExecuted(options: ToolExecutedOptions) {
+export function toolExecutionCompleted(options: ToolExecutionCompletedOptions) {
 	const { within = 'all', times, success } = options;
 	return async ({ trace }: Pick<GradeContext, 'trace'>) => {
 		const includes = selected(trace, within);
@@ -459,7 +445,7 @@ function grade(subject: string, bounds: Bounds, candidates: readonly (readonly s
 	};
 }
 
-export interface ToolsExecutedInOrderOptions {
+export interface ToolExecutionsCompletedInOrderOptions {
 	readonly steps: readonly ExecutionStep[];
 	readonly within?: ThreadSelector;
 	/** Strict order needs a successful result before the next start or its request. */
@@ -467,11 +453,11 @@ export interface ToolsExecutedInOrderOptions {
 }
 
 /** Compare completions within one source. A strict edge needs a successful earlier result. */
-export function toolsExecutedInOrder({
+export function toolExecutionsCompletedInOrder({
 	steps,
 	within = 'all',
 	order = 'completion',
-}: ToolsExecutedInOrderOptions) {
+}: ToolExecutionsCompletedInOrderOptions) {
 	return async ({ runtime, trace }: Pick<GradeContext, 'runtime' | 'trace'>) =>
 		await gradeWithin(
 			trace,
@@ -479,36 +465,6 @@ export function toolsExecutedInOrder({
 			trace.executions,
 			async items => await gradeExecutions(trace, runtime, steps, order, items),
 		);
-}
-
-async function gradeExecutions(
-	trace: Trace,
-	runtime: Runtime,
-	steps: readonly ExecutionStep[],
-	order: NonNullable<ToolsExecutedInOrderOptions['order']>,
-	items: Sequence<ToolExecution>,
-) {
-	const ordered = await Promise.all(
-		steps.map(async step => {
-			const { label, matches } = await executionMatches(step, items.values());
-			return {
-				names: [label],
-				matches:
-					typeof step.success === 'undefined'
-						? matches
-						: matches.filter(({ value }) => value.success === step.success),
-			};
-		}),
-	);
-
-	return independentSources(ordered)
-		? UNKNOWN_ORDER
-		: gradeOrder(ordered, runtime, (previous, next) => {
-				if (order === 'completion') return;
-				if (previous.success !== true || !completedBeforeStart(trace, previous, next)) {
-					return `No successful completion of ${previous.name} established before the start of ${next.name}.`;
-				}
-			});
 }
 
 async function gradeWithin<T extends ToolActivity | ToolExecution>(
@@ -617,33 +573,68 @@ function describeGap(gap: EvidenceGap) {
 	}
 }
 
+async function gradeExecutions(
+	trace: Trace,
+	runtime: Runtime,
+	steps: readonly ExecutionStep[],
+	order: NonNullable<ToolExecutionsCompletedInOrderOptions['order']>,
+	items: Sequence<ToolExecution>,
+) {
+	const ordered = await Promise.all(
+		steps.map(async step => {
+			const { label, matches } = await executionMatches(step, items.values());
+			return {
+				names: [label],
+				matches:
+					typeof step.success === 'undefined'
+						? matches
+						: matches.filter(({ value }) => value.success === step.success),
+			};
+		}),
+	);
+
+	return independentSources(ordered)
+		? UNKNOWN_ORDER
+		: gradeOrder(ordered, runtime, (previous, next) => {
+				if (order === 'completion') return;
+				if (previous.success !== true || !completedBeforeStart(trace, previous, next)) {
+					return `No successful completion of ${previous.name} established before the start of ${next.name}.`;
+				}
+			});
+}
+
 async function executionMatches(step: ExecutionStep, items: Iterable<ToolExecution>) {
-	if ('action' in step) {
-		return {
-			label: typeof step.path === 'undefined' ? step.action : `${step.action} ${step.path}`,
-			matches: await matching(
-				items,
-				({ actions }) =>
-					actions?.some(
-						({ path }) => typeof step.path === 'undefined' || path === step.path,
-					) === true,
-			),
-		};
+	if (!('action' in step)) {
+		const { label, accepts } = new ToolSelector(step);
+		return { label, matches: await matching(items, accepts, step.input) };
 	}
 
-	return typeof step.server === 'string'
-		? {
-				label: `${step.server}.${step.tool}`,
-				matches: await matching(
-					items,
-					({ mcp }) => mcp?.server === step.server && mcp.tool === step.tool,
-					step.input,
-				),
-			}
-		: {
-				label: step.tool,
-				matches: await matching(items, ({ name }) => name === step.tool, step.input),
-			};
+	return {
+		label: typeof step.path === 'undefined' ? step.action : `${step.action} ${step.path}`,
+		matches: await matching(
+			items,
+			({ actions }) =>
+				actions?.some(
+					({ path }) => typeof step.path === 'undefined' || path === step.path,
+				) === true,
+		),
+	};
+}
+
+class ToolSelector {
+	readonly label: string;
+	readonly accepts: (value: ToolActivity | ToolExecution) => boolean;
+
+	constructor({ server, tool }: ToolTarget) {
+		if (typeof server === 'string') {
+			this.label = `${server}.${tool}`;
+			this.accepts = ({ mcp }) => mcp?.server === server && mcp.tool === tool;
+		} else {
+			this.label = tool;
+			this.accepts = value =>
+				('completions' in value ? value.request.name : value.name) === tool;
+		}
+	}
 }
 
 function independentSources(steps: readonly OrderedStep<ToolActivity | ToolExecution>[]) {
@@ -669,13 +660,16 @@ function completedBeforeStart(trace: Trace, previous: ToolExecution, next: ToolE
 		: typeof next.request !== 'undefined' && trace.compare(previous, next.request) === 'before';
 }
 
-export interface ToolsCalledInOrderOptions {
+export interface ServerReceivedToolCallsInOrderOptions {
 	readonly steps: readonly ServerStep[];
 	readonly order?: 'dispatch' | 'return-before-dispatch';
 }
 
 /** Compares acceptance at the Fake Servers across the entire Session. */
-export function toolsCalledInOrder({ steps, order = 'dispatch' }: ToolsCalledInOrderOptions) {
+export function serverReceivedToolCallsInOrder({
+	steps,
+	order = 'dispatch',
+}: ServerReceivedToolCallsInOrderOptions) {
 	return async ({ runtime, trace: { dispatches } }: Pick<GradeContext, 'runtime' | 'trace'>) => {
 		const ordered = await Promise.all(
 			steps.map(async ({ server, tool, input }) => ({
