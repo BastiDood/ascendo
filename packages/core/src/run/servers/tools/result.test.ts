@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest';
 
-import { STRUCTURED_TAG } from '#contract/tags.ts';
+import { CONTENT_TAG, STRUCTURED_TAG } from '#contract/tags.ts';
 
-import { error } from './context.ts';
+import { error, link } from './context.ts';
 import { convertResult } from './result.ts';
 
 describe('tool result conversion', () => {
@@ -14,6 +14,29 @@ describe('tool result conversion', () => {
 		expect(converted).toStrictEqual({
 			response: { content: [{ type: 'text', text: 'Issue 4820' }] },
 			recorded: { type: 'text', text: 'Issue 4820' },
+		});
+	});
+
+	test('preserves a single text block as a block list', () => {
+		expect.assertions(1);
+
+		const { recorded } = convertResult([{ [CONTENT_TAG]: true, type: 'text', text: 'Issue' }]);
+
+		expect(recorded).toStrictEqual({
+			type: 'blocks',
+			content: [{ type: 'text', text: 'Issue' }],
+		});
+	});
+
+	test('keeps a resource link distinct from an empty text answer', () => {
+		expect.assertions(1);
+
+		const block = { uri: 'docs://item', name: 'item' };
+		const { recorded } = convertResult([link(block)]);
+
+		expect(recorded).toStrictEqual({
+			type: 'blocks',
+			content: [{ type: 'resource_link', ...block }],
 		});
 	});
 

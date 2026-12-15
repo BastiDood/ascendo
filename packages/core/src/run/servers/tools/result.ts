@@ -50,15 +50,11 @@ export function convertError(message: string) {
 
 function convertBlocks(blocks: readonly ReadBlock[]) {
 	const content = blocks.map(block => toMcpBlock(block));
-	const text = content
-		.values()
-		.reduce<string[]>((texts, block) => {
-			if (block.type === 'text') texts.push(block.text);
-			return texts;
-		}, [])
-		.join('\n');
 
-	return { response: { content }, recorded: { type: 'text', text } } satisfies Converted;
+	return {
+		response: { content },
+		recorded: { type: 'blocks', content },
+	} satisfies Converted;
 }
 
 function toMcpBlock(block: ReadBlock): ResponseContent {

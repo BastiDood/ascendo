@@ -1,6 +1,8 @@
 import type { StandardJSONSchemaV1, StandardSchemaV1 } from '@standard-schema/spec';
 import type { Except, JsonValue } from 'type-fest';
 
+import type { ResponseContent } from '#adapter/tools.ts';
+
 import type { Annotations, Icon } from './mcp.ts';
 import type { Database } from './servers.ts';
 import type { CONTENT_TAG, ERROR_TAG, STRUCTURED_TAG } from './tags.ts';
@@ -157,8 +159,12 @@ export interface ErrorResult {
 	readonly text: string;
 }
 
-/** Graders see text and structured results; other content blocks are recorded but not gradable yet. */
-export type CallResult<Value> = TextResult | StructuredResult<Value> | ErrorResult;
+export interface BlocksResult {
+	readonly type: 'blocks';
+	readonly content: readonly ResponseContent[];
+}
+
+export type CallResult<Value> = TextResult | StructuredResult<Value> | ErrorResult | BlocksResult;
 
 /** One call of the fake tool `T` as graders see it. */
 export interface RecordedCall<T> {
