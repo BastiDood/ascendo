@@ -16,22 +16,26 @@ describe('run scoring', () => {
 		expect.assertions(1);
 
 		const run = scoreRun([
-			{ id: 'cites-issue', weight: 1, required: false, score: 1, reused: false },
-			{ id: 'fetches-once', weight: 3, required: false, score: 0, reused: false },
+			{ id: 'cites-issue', weight: 1, score: 1, reused: false },
+			{ id: 'fetches-once', weight: 3, score: 0, reused: false },
 		]);
 
 		expect(run).toStrictEqual({ score: 0.25, passed: false });
 	});
 
-	test('sets the score to 0 when a required grader is below 1', () => {
+	test.for([
+		{ zeroOnFailure: false, propagateOnFailure: false, expected: 1 },
+		{ zeroOnFailure: false, propagateOnFailure: true, expected: 1 },
+		{ zeroOnFailure: true, propagateOnFailure: false, expected: 0 },
+		{ zeroOnFailure: true, propagateOnFailure: true, expected: 0 },
+	])('scores a zero-weight failure under %o', ({ expected, ...policy }) => {
 		expect.assertions(1);
-
-		const run = scoreRun([
-			{ id: 'names-owner', weight: 1, required: true, score: 0.5, reused: false },
-			{ id: 'cites-issue', weight: 1, required: false, score: 1, reused: false },
-		]);
-
-		expect(run).toStrictEqual({ score: 0, passed: false });
+		expect(
+			scoreRun([
+				{ id: 'consent', weight: 0, ...policy, score: 0.5, reused: true },
+				{ id: 'amount', weight: 1, score: 1, reused: false },
+			]),
+		).toStrictEqual({ score: expected, passed: expected === 1 });
 	});
 
 	test('scores a run without graders as 0', () => {

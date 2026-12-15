@@ -97,7 +97,7 @@ export interface Entry<Value> {
 	readonly schema: z.ZodType<Value>;
 }
 
-/** The votes of one judge before the vote rule, its weight, and `required` apply. */
+/** The votes of one judge before the vote rule, its weight, and failure settings apply. */
 const StoredJudgement = z.strictObject({
 	/** The version of the judge harness that cast the votes. */
 	version: z.string(),
@@ -173,7 +173,7 @@ export class Store {
 		return StoredTrace.parse(JSON.parse(text));
 	}
 
-	/** The score of one `.ts` grader with `cache` before its weight and `required` apply. */
+	/** The score of one `.ts` grader with `cache` before its weight and failure settings apply. */
 	grade(generation: Generation, attempt: number, grade: string) {
 		const directory = join(this.attemptDirectory(generation, attempt), 'grades', grade);
 		return { directory, file: GRADE, schema: Score } satisfies Entry<Score>;

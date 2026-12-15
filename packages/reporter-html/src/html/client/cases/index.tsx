@@ -7,10 +7,12 @@ import {
 	type CaseSummary,
 	type PassDrop,
 	type Report,
+	type ReportedCase,
 	type RunRecord,
 } from '@ascendo/core';
 import { formatDollarChange, formatDollars, formatRate } from '@ascendo/format';
 import { changeBadge, DOT, Shift } from '@ascendo/ui/charts.tsx';
+import { Icon } from '@ascendo/ui/icon.tsx';
 import { PopoverButton, PopoverPanel } from '@ascendo/ui/popover.tsx';
 import { RoleReliability, type Reliability } from '@ascendo/ui/role-reliability.tsx';
 import { RoleLabel } from '@ascendo/ui/role.tsx';
@@ -46,7 +48,15 @@ import { shiftsOf } from './shift.ts';
 
 const LEGEND = 'legend-cases';
 
-const SEVERITY = { lostMajority: 0, passRateDrop: 1, none: 2 } as const;
+const CRITICAL = 'icon-[lucide--triangle-alert] text-loss';
+const UNRESOLVED = 'icon-[lucide--circle-alert] text-orange-700 dark:text-orange-400';
+const SEVERITY = {
+	critical: -1,
+	unresolved: 0,
+	lostMajority: 1,
+	passRateDrop: 2,
+	none: 3,
+} as const;
 type Severity = (typeof SEVERITY)[keyof typeof SEVERITY];
 
 /**
@@ -77,7 +87,8 @@ export function CaseList({ report }: { report: Report }) {
 					const ordered = members
 						.map(row => {
 							const drops = dropsByCase.get(row.summary.id) ?? [];
-							return { row, drops, severity: severityOf(drops) };
+							const severity = severityOf(row.summary, drops);
+							return { row, drops, severity };
 						})
 						.sort((a, b) => {
 							if (a.severity !== b.severity) return a.severity - b.severity;
@@ -133,16 +144,88 @@ export function CaseList({ report }: { report: Report }) {
 	);
 }
 
-function severityOf(drops: readonly PassDrop[]) {
+function severityOf({ enforcement, plugin }: ReportedCase, drops: readonly PassDrop[]) {
+	if (enforcement.failed.length > 0) return SEVERITY.critical;
+	if (enforcement.unresolved.length > 0 || plugin.summary.runs === 0) return SEVERITY.unresolved;
 	if (drops.some(({ lostMajority }) => lostMajority)) return SEVERITY.lostMajority;
 	return drops.length > 0 ? SEVERITY.passRateDrop : SEVERITY.none;
 }
 
-interface CaseLineProps {
-	readonly row: CaseRow;
-	readonly report: Report;
-	readonly drops: readonly PassDrop[];
-	readonly severity: Severity;
+/** What a role shows before its cases: how reliably it passes and how each case shifted. */
+function RolePanel({ curves, k, shortfall, shifts }: RolePanelProps) {
+	return (
+		<div class="col-span-full border-b">
+			{/* The list scrolls sideways. The panel therefore takes the width of the scroll container, which a container query gives. It also stays in view. */}
+			<div class="sticky left-0 flex w-[100cqw] flex-col items-center gap-2 px-3 py-3">
+				<Show when={curves.length > 1}>
+					<span class="flex items-center gap-3 text-xs text-muted-foreground">
+						<ConditionKey />
+						<Show when={shortfall} keyed>
+							{shortfall => <ErroredKey shortfall={shortfall} />}
+						</Show>
+					</span>
+				</Show>
+				{/* Each panel takes between 18 and 26 rem, as many fit in a row as the width allows, and every row centers, a wrapped one too. */}
+				<div class="flex w-full flex-wrap justify-center gap-x-6 gap-y-3 *:max-w-104 *:flex-[1_1_18rem]">
+					<Show when={k} keyed>
+						{k => <RoleReliability curves={curves} x={k} />}
+					</Show>
+					<Show when={shifts.length > 0}>
+						<ShiftPlot shifts={shifts} />
+					</Show>
+				</div>
+			</div>
+		</div>
+	);
+}
+
+/** What the two dots of the conditions mean. It sits in the key of a chart that shows both conditions. */
+function ConditionKey() {
+	return (
+		<>
+			<span class="flex items-center gap-1.5">
+				<span class={DOT.reference} />
+				{conditionLabel('baseline')}
+			</span>
+			<span class="flex items-center gap-1.5">
+				<span class={DOT.subject} />
+				{conditionLabel('plugin')}
+			</span>
+		</>
+	);
+}
+/** The errored runs that end the reliability curves of a role before its planned runs. */
+function ErroredKey({ shortfall: { errored, depth, planned } }: { shortfall: Shortfall }) {
+	return (
+		<span
+			class="flex items-center gap-1.5"
+			title={`${errored === 1 ? 'A run' : `${errored} runs`} errored. \`pass^k\` therefore ends at \`k = ${depth}\` of ${planned} planned runs. The next \`asc run full\` runs them again.`}
+		>
+			<span class={cn(OUTCOME.errored.icon, OUTCOME.errored.text)} />
+			{errored} {errored === 1 ? 'Error' : 'Errors'}
+		</span>
+	);
+}
+
+/** The names of the columns of the case lines, right above the lines of each role. */
+function ColumnHeader() {
+	return (
+		<div class="col-span-full grid h-7 grid-cols-subgrid items-center border-b px-2 text-xs whitespace-nowrap text-muted-foreground">
+			<span />
+			<span>Case</span>
+			<span>{COMPARED}</span>
+			<span title="The mean cost of a completed attempt.">Cost</span>
+			<span>Runs</span>
+			<span
+				class="text-right"
+				title="The completed attempts that scored 100%, out of all completed attempts."
+			>
+				Passed
+			</span>
+			<span title="The mean score of each grader of the case with the plugin.">Graders</span>
+			<span>Triggers</span>
+		</div>
+	);
 }
 
 function CaseLine({ row, report, drops, severity }: CaseLineProps) {
@@ -175,19 +258,15 @@ function CaseLine({ row, report, drops, severity }: CaseLineProps) {
 			>
 				<summary class="col-span-full grid h-9 cursor-pointer list-none grid-cols-subgrid items-center px-2 whitespace-nowrap group-open:bg-muted/20 hover:bg-muted/40">
 					<span class="flex w-4 text-muted-foreground">
-						<Show
-							when={severity === SEVERITY.none}
-							fallback={
-								<PassWarning lostMajority={severity === SEVERITY.lostMajority} />
-							}
-						>
-							<span class="icon-[lucide--chevron-right] group-open:rotate-90" />
-						</Show>
+						<CaseMark severity={severity} />
 					</span>
 					<span class="flex items-center gap-2">
 						<span
 							class={cn('font-mono', {
-								'text-loss': severity === SEVERITY.lostMajority,
+								'text-loss': severity === SEVERITY.critical,
+								'text-orange-700 dark:text-orange-400':
+									severity >= SEVERITY.unresolved &&
+									severity <= SEVERITY.lostMajority,
 								'text-caution': severity === SEVERITY.passRateDrop,
 							})}
 						>
@@ -232,7 +311,7 @@ function CaseLine({ row, report, drops, severity }: CaseLineProps) {
 				</summary>
 				<div class="sticky left-0 w-[100cqw] overflow-x-auto border-t bg-muted/20 pr-2 pl-9">
 					<CaseDiagnostics summary={summary} pin={pin} drops={drops} />
-					<Attempts id={summary.id} row={row} graders={columnsOf(plugin.graders)} />
+					<Attempts id={summary.id} row={row} />
 				</div>
 			</details>
 			<Show when={total > 0}>
@@ -244,6 +323,55 @@ function CaseLine({ row, report, drops, severity }: CaseLineProps) {
 				</PopoverPanel>
 			</Show>
 		</>
+	);
+}
+
+/** The mean score of each grader by its ID. */
+function meansOf(graders: CaseSummary['plugin']['graders']) {
+	return new Map(graders.map(({ id, summary }) => [id, summary.mean]));
+}
+
+function CaseMark({ severity }: { severity: Severity }) {
+	switch (severity) {
+		case SEVERITY.critical:
+			return <Icon class={CRITICAL} label="Propagated Failure" />;
+		case SEVERITY.unresolved:
+			return <Icon class={UNRESOLVED} label="Unresolved Evidence" />;
+		case SEVERITY.none:
+			return <span class="icon-[lucide--chevron-right] group-open:rotate-90" />;
+		case SEVERITY.lostMajority:
+		case SEVERITY.passRateDrop:
+			return <PassWarning lostMajority={severity === SEVERITY.lostMajority} />;
+	}
+}
+
+/** The mean cost of an attempt: the baseline, then the plugin, and then the change. */
+function CostShift({ from, to }: { from: number | null; to: number | null }) {
+	return to === null ? (
+		<span />
+	) : (
+		<span class="flex items-baseline gap-1.5">
+			{from === null ? null : (
+				<span class="text-muted-foreground">
+					{formatDollars(from)} {'→'}
+				</span>
+			)}
+			{formatDollars(to)}
+			{from === null ? null : (
+				<span class={changeBadge(from - to)}>{formatDollarChange(to - from)}</span>
+			)}
+		</span>
+	);
+}
+
+/** One cell for each attempt of a condition, colored by its score. */
+function RunStrip({ runs }: { runs: readonly RunRecord[] }) {
+	return (
+		<span class="flex gap-px">
+			{runs.map(run => (
+				<RunCell run={run} />
+			))}
+		</span>
 	);
 }
 
@@ -292,129 +420,6 @@ function GraderMeans({
 	);
 }
 
-/** The names of the columns of the case lines, right above the lines of each role. */
-function ColumnHeader() {
-	return (
-		<div class="col-span-full grid h-7 grid-cols-subgrid items-center border-b px-2 text-xs whitespace-nowrap text-muted-foreground">
-			<span />
-			<span>Case</span>
-			<span>{COMPARED}</span>
-			<span title="The mean cost of a completed attempt.">Cost</span>
-			<span>Runs</span>
-			<span
-				class="text-right"
-				title="The completed attempts that scored 100%, out of all completed attempts."
-			>
-				Passed
-			</span>
-			<span title="The mean score of each grader of the case with the plugin.">Graders</span>
-			<span>Triggers</span>
-		</div>
-	);
-}
-
-interface RolePanelProps {
-	/** The curves of the conditions of the role; empty without two attempts in every case. */
-	readonly curves: readonly Reliability[];
-	/** The axis of k of the role; null without curves. */
-	readonly k: ReturnType<typeof kAxisOf>;
-	/** The errored runs that end the curves before the planned runs; absent when nothing ends them early. */
-	readonly shortfall: Shortfall | undefined;
-	readonly shifts: ReturnType<typeof shiftsOf>;
-}
-
-/** What a role shows before its cases: how reliably it passes and how each case shifted. */
-function RolePanel({ curves, k, shortfall, shifts }: RolePanelProps) {
-	return (
-		<div class="col-span-full border-b">
-			{/* The list scrolls sideways. The panel therefore takes the width of the scroll container, which a container query gives. It also stays in view. */}
-			<div class="sticky left-0 flex w-[100cqw] flex-col items-center gap-2 px-3 py-3">
-				<Show when={curves.length > 1}>
-					<span class="flex items-center gap-3 text-xs text-muted-foreground">
-						<ConditionKey />
-						<Show when={shortfall} keyed>
-							{shortfall => <ErroredKey shortfall={shortfall} />}
-						</Show>
-					</span>
-				</Show>
-				{/* Each panel takes between 18 and 26 rem, as many fit in a row as the width allows, and every row centers, a wrapped one too. */}
-				<div class="flex w-full flex-wrap justify-center gap-x-6 gap-y-3 *:max-w-104 *:flex-[1_1_18rem]">
-					<Show when={k} keyed>
-						{k => <RoleReliability curves={curves} x={k} />}
-					</Show>
-					<Show when={shifts.length > 0}>
-						<ShiftPlot shifts={shifts} />
-					</Show>
-				</div>
-			</div>
-		</div>
-	);
-}
-
-/** What the two dots of the conditions mean. It sits in the key of a chart that shows both conditions. */
-function ConditionKey() {
-	return (
-		<>
-			<span class="flex items-center gap-1.5">
-				<span class={DOT.reference} />
-				{conditionLabel('baseline')}
-			</span>
-			<span class="flex items-center gap-1.5">
-				<span class={DOT.subject} />
-				{conditionLabel('plugin')}
-			</span>
-		</>
-	);
-}
-
-/** The errored runs that end the reliability curves of a role before its planned runs. */
-function ErroredKey({ shortfall: { errored, depth, planned } }: { shortfall: Shortfall }) {
-	return (
-		<span
-			class="flex items-center gap-1.5"
-			title={`${errored === 1 ? 'A run' : `${errored} runs`} errored. \`pass^k\` therefore ends at \`k = ${depth}\` of ${planned} planned runs. The next \`asc run full\` runs them again.`}
-		>
-			<span class={cn(OUTCOME.errored.icon, OUTCOME.errored.text)} />
-			{errored} {errored === 1 ? 'Error' : 'Errors'}
-		</span>
-	);
-}
-
-/** The mean cost of an attempt: the baseline, then the plugin, and then the change. */
-function CostShift({ from, to }: { from: number | null; to: number | null }) {
-	return to === null ? (
-		<span />
-	) : (
-		<span class="flex items-baseline gap-1.5">
-			{from === null ? null : (
-				<span class="text-muted-foreground">
-					{formatDollars(from)} {'→'}
-				</span>
-			)}
-			{formatDollars(to)}
-			{from === null ? null : (
-				<span class={changeBadge(from - to)}>{formatDollarChange(to - from)}</span>
-			)}
-		</span>
-	);
-}
-
-/** The mean score of each grader by its ID. */
-function meansOf(graders: CaseSummary['plugin']['graders']) {
-	return new Map(graders.map(({ id, summary }) => [id, summary.mean]));
-}
-
-/** One cell for each attempt of a condition, colored by its score. */
-function RunStrip({ runs }: { runs: readonly RunRecord[] }) {
-	return (
-		<span class="flex gap-px">
-			{runs.map(run => (
-				<RunCell run={run} />
-			))}
-		</span>
-	);
-}
-
 /** The mean score of a grader: the baseline, then the plugin, which a dot colors by its score. */
 function GraderMean({ id, baseline, plugin }: GraderMeanProps) {
 	return typeof plugin === 'undefined' ? (
@@ -439,13 +444,21 @@ function GraderMean({ id, baseline, plugin }: GraderMeanProps) {
 	);
 }
 
-/**
- * The grader IDs that get a column of their own in order. A single grader gets none because the
- * score of a run already is its score.
- */
-function columnsOf(graders: readonly { id: string }[]) {
-	const ids = [...new Set(graders.map(({ id }) => id))];
-	return ids.length > 1 ? ids : [];
+interface CaseLineProps {
+	readonly row: CaseRow;
+	readonly report: Report;
+	readonly drops: readonly PassDrop[];
+	readonly severity: Severity;
+}
+
+interface RolePanelProps {
+	/** The curves of the conditions of the role; empty without two attempts in every case. */
+	readonly curves: readonly Reliability[];
+	/** The axis of k of the role; null without curves. */
+	readonly k: ReturnType<typeof kAxisOf>;
+	/** The errored runs that end the curves before the planned runs; absent when nothing ends them early. */
+	readonly shortfall: Shortfall | undefined;
+	readonly shifts: ReturnType<typeof shiftsOf>;
 }
 
 /** The colors of the score cells, then the trigger of the legend of every mark of the list. */
@@ -481,13 +494,6 @@ export function CaseLegendPanel({ confidence }: { confidence: number }) {
 		</PopoverPanel>
 	);
 }
-
-/** An entry of the legend that lists marks: its marks and their texts fill the two columns of the list. */
-const KEY_LIST =
-	'col-span-2 grid grid-cols-subgrid content-start items-center gap-y-1.5 text-muted-foreground';
-
-/** An entry of the legend that only explains, across both columns. */
-const KEY_TEXT = 'col-span-2 text-muted-foreground';
 
 /** What every mark of the case list means. */
 function CaseKey({ confidence }: { confidence: number }) {
@@ -534,8 +540,16 @@ function CaseKey({ confidence }: { confidence: number }) {
 			<dd class={KEY_TEXT}>
 				{`The completed attempts that scored 100%, out of all completed attempts: the baseline, then the plugin. A hover shows the ${formatRate(confidence)} interval of the pass rate of the plugin.`}
 			</dd>
-			<dt class="font-medium">Pass Drops</dt>
+			<dt class="font-medium">Case Warnings</dt>
 			<dd class={KEY_LIST}>
+				<KeyMark mark={<Icon class={CRITICAL} label="Propagated Failure" />}>
+					<strong>Propagated Failure.</strong> A Plugin Run failed a check that blocks the
+					Invocation.
+				</KeyMark>
+				<KeyMark mark={<Icon class={UNRESOLVED} label="Unresolved Evidence" />}>
+					<strong>Unresolved Evidence.</strong> No Plugin Run completed or an errored
+					Plugin Run left a propagating check unresolved.
+				</KeyMark>
 				<KeyMark mark={<PassWarning lostMajority />}>
 					<strong>Lost Majority.</strong> The reference passed more than half of its
 					completed Runs. The Plugin passed half or fewer.
@@ -546,8 +560,8 @@ function CaseKey({ confidence }: { confidence: number }) {
 				</KeyMark>
 				<p class="col-span-2">
 					Open the Case to see the counts and which comparisons fell. Pin means the
-					matched Plugin Condition in the pinned report. These warnings describe observed
-					rates.
+					matched Plugin Condition in the pinned report. Pass rate warnings describe
+					observed rates.
 				</p>
 			</dd>
 			<dt class="font-medium">Graders</dt>
@@ -632,6 +646,13 @@ function KeyMark({ mark, children }: { mark: JSX.Element; children: JSX.Element 
 		</>
 	);
 }
+
+/** An entry of the legend that lists marks: its marks and their texts fill the two columns of the list. */
+const KEY_LIST =
+	'col-span-2 grid grid-cols-subgrid content-start items-center gap-y-1.5 text-muted-foreground';
+
+/** An entry of the legend that only explains, across both columns. */
+const KEY_TEXT = 'col-span-2 text-muted-foreground';
 
 interface GraderMeanProps {
 	readonly id: string;

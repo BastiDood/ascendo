@@ -2,7 +2,7 @@ import hypergeometric from '@stdlib/stats-base-dists-hypergeometric-pmf';
 import { fsum, mean, min } from 'd3-array';
 import type { Writable } from 'type-fest';
 
-import type { Trigger } from '#contract/grade.ts';
+import type { Grader, Trigger } from '#contract/grade.ts';
 import { compareTriggers, triggerKey } from '#run/agent/invoked.ts';
 import type { Condition } from '#run/condition.ts';
 import type { Verdict as JudgeVerdict } from '#run/grade/judge.ts';
@@ -45,11 +45,10 @@ export {
 	VERDICTS,
 } from './verdict.ts';
 
-interface Graded {
+interface Graded extends Pick<Grader, 'zeroOnFailure' | 'propagateOnFailure'> {
 	/** The file name of the grader. */
 	readonly id: string;
 	readonly weight: number;
-	readonly required: boolean;
 	readonly score: number;
 	/** The score or the votes came from the store. */
 	readonly reused: boolean;
@@ -77,8 +76,10 @@ const THRESHOLD = 1;
 const CEILING = 0.9;
 
 export function scoreRun(outcomes: readonly GraderOutcome[]) {
-	const failsRequirement = outcomes.some(({ required, score }) => required && score < 1);
-	const score = failsRequirement ? 0 : weightedMean(outcomes);
+	const zeroed = outcomes.some(
+		({ zeroOnFailure, score }) => zeroOnFailure === true && score < THRESHOLD,
+	);
+	const score = zeroed ? 0 : weightedMean(outcomes);
 	return { score, passed: score >= THRESHOLD };
 }
 

@@ -2,6 +2,7 @@ import { isDeepStrictEqual, type styleText } from 'node:util';
 
 import {
 	conditionLabel,
+	enforcementFindings,
 	disclosureText,
 	disclosureWarnings,
 	excerptLabel,
@@ -107,12 +108,32 @@ export function reportLines(report: Report, paint: Paint) {
 		sections.push([paint('yellow', `Only the cases that match ${globs}`)]);
 	}
 
+	const findings = enforcementFindings(report.cases);
+	for (const kind of ['failed', 'unresolved'] as const) {
+		const issues = findings[kind];
+		if (issues.length === 0) continue;
+		const heading =
+			kind === 'failed'
+				? paint(['bold', 'red'], '⚠ Propagated Failures')
+				: paint('yellow', 'Unresolved Evidence');
+		sections.push([
+			heading,
+			...issues.map(issue =>
+				'attempt' in issue
+					? `  \`${issue.case}\`  Plugin #${issue.attempt}  \`${issue.grader}\``
+					: `  \`${issue.case}\`  No completed Plugin Run`,
+			),
+		]);
+	}
+
 	const drops = passDrops(report);
 	if (drops.length > 0) {
 		const lines = drops.map(({ id, reference, from, to, lostMajority }) => {
 			const change = `${reference} ${from.passes}/${from.runs} -> Plugin ${to.passes}/${to.runs}`;
-			const note = lostMajority ? paint(['bold', 'red'], 'Lost Majority') : '';
-			return `  \`${id}\`  ${change}  ${note}`.trimEnd();
+			const mark = lostMajority
+				? paint(['bold', 'yellow'], '↘ Lost Majority')
+				: paint('yellow', '↓');
+			return `  \`${id}\`  ${change}  ${mark}`;
 		});
 		sections.push([paint('bold', 'Pass Rate Drops'), ...lines]);
 	}
@@ -271,13 +292,14 @@ function readingLines({ cases, pin }: Report, paint: Paint) {
 }
 
 /**
- * The runs that failed or missed an expected trigger together with their failing graders. The
+ * The Runs that failed, propagated a failure, or missed an expected Trigger together with their failing graders. The
  * baseline condition of a target is meant to fail. Only the baseline runs of a canary count. Runs
  * with the same outcome share an entry, such as `#1-3`.
  */
 function checkLines({ cases, runs }: Report, paint: Paint) {
 	const byCase = Map.groupBy(runs, ({ case: id }) => id);
-	const entries = cases.flatMap(({ id, role, triggers }) => {
+	const entries = cases.flatMap(({ id, role, triggers, enforcement }) => {
+		const flagged = new Set(enforcement.failed.map(({ attempt }) => attempt));
 		const expected = triggers.expected.map(trigger => triggerName(trigger));
 		const conditions: RunRecord['condition'][] =
 			role === 'canary' ? ['baseline', 'plugin'] : ['plugin'];
@@ -286,7 +308,8 @@ function checkLines({ cases, runs }: Report, paint: Paint) {
 			const wanted = condition === 'plugin' ? expected : [];
 			const outcomes = new Map<string, { run: RunRecord; attempts: number[] }>();
 			for (const run of byCase.get(id) ?? []) {
-				if (run.condition !== condition || isClean(run, wanted)) {
+				const propagated = condition === 'plugin' && flagged.has(run.attempt);
+				if (run.condition !== condition || (!propagated && isClean(run, wanted))) {
 					continue;
 				}
 
@@ -348,7 +371,10 @@ function detailLines(run: RunRecord, expected: readonly string[]) {
 		case 'interrupted':
 			return [];
 		case 'errored':
-			return run.session.errors.map(error => `session error: ${error}`);
+			return [
+				...run.session.errors.map(error => `session error: ${error}`),
+				...failingGraderLines(run.graders),
+			];
 		case 'completed':
 			return [
 				...failingGraderLines(run.graders),
@@ -362,18 +388,18 @@ function failingGraderLines(graders: FinishedRun['graders']) {
 	return graders
 		.filter(({ score }) => score < 1)
 		.flatMap(outcome => {
-			const label = `\`${outcome.id}\`: `;
+			const label = `\`${outcome.id}\` ${formatRate(outcome.score)}  `;
 			const indent = ' '.repeat(label.length);
 			return reasonLines(outcome).map((line, index) =>
-				index === 0 ? `${label}${line}` : `${indent}${line}`,
+				index === 0 ? `${label}${line}`.trimEnd() : `${indent}${line}`,
 			);
 		});
 }
 
 /** The lines that explain a score: one or more for each vote of a judge, or those of a rationale. */
-function reasonLines({ score, rationale, votes }: FinishedRun['graders'][number]) {
+function reasonLines({ rationale, votes }: FinishedRun['graders'][number]) {
 	return typeof votes === 'undefined'
-		? (rationale ?? formatRate(score)).split('\n')
+		? (rationale ?? '').split('\n')
 		: votes.flatMap(({ verdict, rationale }) => `${verdict}: ${rationale}`.split('\n'));
 }
 

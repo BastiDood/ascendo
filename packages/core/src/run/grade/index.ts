@@ -53,12 +53,19 @@ interface Filled<Value> {
 	readonly cached: boolean;
 }
 
-/** The weight and `required` apply to the stored score, so that changing them runs no grader. */
+/** The weight and failure settings apply to the stored score, so that changing them runs no grader. */
 export function checkOutcome(
-	{ id, grader: { weight, required } }: NamedGrader,
+	{ id, grader: { weight, zeroOnFailure, propagateOnFailure } }: NamedGrader,
 	{ value, cached }: Filled<Score>,
 ) {
-	return { id, weight, required, ...value, reused: cached } satisfies CheckGrade;
+	return {
+		id,
+		weight,
+		zeroOnFailure,
+		propagateOnFailure,
+		...value,
+		reused: cached,
+	} satisfies CheckGrade;
 }
 
 /** The first vote of a judge runs alone. The others follow it, each as soon as a slot is free. */
@@ -67,17 +74,18 @@ export async function castJudge(id: string, ballot: Ballot, run: GradedRun, judg
 }
 
 /**
- * The vote rule, the weight, and `required` apply to the stored verdicts, so that changing them
+ * The vote rule, the weight, and failure settings apply to the stored verdicts, so that changing them
  * votes no more. The outcome keeps each vote with its reason in place of a rationale.
  */
 export function judgeOutcome(
-	{ id, frontMatter: { weight, required } }: Judge,
+	{ id, frontMatter: { weight, zeroOnFailure, propagateOnFailure } }: Judge,
 	{ value: { verdicts }, cached }: Filled<Pick<Judged, 'verdicts'>>,
 ) {
 	return {
+		zeroOnFailure,
+		propagateOnFailure,
 		id,
 		weight,
-		required,
 		score: tally(verdicts),
 		votes: verdicts,
 		reused: cached,

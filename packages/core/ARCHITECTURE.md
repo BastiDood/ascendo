@@ -163,7 +163,9 @@ Git keeps no empty directory. A Recording without a Workspace therefore starts f
 
 Each `.ts` or `.md` file directly in `+graders/` is one Grader. The file name is the Grader ID. Any other file there belongs to the Graders, such as a fixture or a private helper. `Skill(ascendo-eval-suite-designs)` tells authors how to write good Graders.
 
-A `.ts` Grader default-exports a check function and its metadata: `weight` (default 1), `required`, and `cache`. The presets of core build the check function. They check the calls of a Fake Tool, the tool uses of the Harness, the runs of a skill, and the final reply. A preset that checks calls matches the input as the agent sent it. The input schema of the Tool has not transformed it yet. An expectation is a plain value, a Standard Schema, or a predicate:
+Two independent settings default to `false`. A score below 1 triggers `zeroOnFailure` in either Condition. It sets the Run Score to 0 even at weight 0. `propagateOnFailure` records each failed Plugin check on the Case and fails the command. Propagation alone leaves the Run Score and pass unchanged. Both settings apply to every selected Case of either Role in both Modes. Neither needs a Pin, a Trigger, or a matching Baseline Run. Neither ends a Wave early. A Judge uses the majority of its Votes.
+
+A `.ts` Grader default-exports a check function and its metadata: `weight` (default 1), `zeroOnFailure`, `propagateOnFailure`, and `cache`. The presets of core build the check function. They check the calls of a Fake Tool, the tool uses of the Harness, the runs of a skill, and the final reply. A preset that checks calls matches the input as the agent sent it. The input schema of the Tool has not transformed it yet. An expectation is a plain value, a Standard Schema, or a predicate:
 
 - A plain value matches as a deep subset. An object matches by the keys that it lists. An array matches by its length and order. Each of its items matches by the same rule. Any other value matches with `Object.is`.
 - A schema matches when it validates the value.
@@ -180,7 +182,7 @@ A Grader receives:
 
 A Grader writes no files. Every `.ts` Grader runs in every Invocation. A change of anything that it reads thus takes effect. `cache: true` reuses the score of a reused Session while the Grader, its imports, and the files of `+graders/` that are no Grader stay the same. Such a Grader must depend on nothing else.
 
-A `.md` Grader is a Judge. Its body is the rubric. Its front matter can set `votes` (a positive integer that overrides the Suite default), `weight`, `required`, and overrides for the judge Harness.
+A `.md` Grader is a Judge. Its body is the rubric. Its front matter can set `votes` (a positive integer that overrides the Suite default), `weight`, `zeroOnFailure`, `propagateOnFailure`, and overrides for the judge Harness.
 
 - Each Vote is a read-only Session of the judge Harness. The Judge thus cannot change the evidence.
 - Every Judge of an Attempt shares one home. Its working directory holds a copy of the transcript and a copy of the final Workspace.
@@ -290,7 +292,7 @@ The Chain Key leaves out private Tool implementations and the on-demand Excerpts
 The Session Key is the digest of the Chain Key and the Generation. The home of a Session, the grade key, and the judgement key cover it. A reused Generation thus reuses its grades and Votes.
 
 - The grade key of a `.ts` Grader with `cache` covers the Session Key, the Grader ID, the Grader, its imports, the files of `+graders/` that are no Grader, and the Tool names of every Fake Server. The transcript lists the Tools of a server outside the Server Set too. Every other `.ts` Grader runs again on the stored Session. It has no key.
-- The judgement key of each Judge covers the Session Key, the Judge ID, the system prompt of Judges, its rubric, the judge Harness and its settings, the overrides that the Judge gives it, and its Votes. Editing one rubric or the judge settings votes only the Judges that it changes again. The judgement stores each verdict and its rationale, not a score. Changing `weight`, `required`, or the rule that tallies the Votes runs no Judge again. Each of them applies to the stored verdicts. The same holds for a stored score.
+- The judgement key of each Judge covers the Session Key, the Judge ID, the system prompt of Judges, its rubric, the judge Harness and its settings, the overrides that the Judge gives it, and its Votes. Editing one rubric or the judge settings votes only the Judges that it changes again. The judgement stores each verdict and its rationale, not a score. Changing `weight`, `zeroOnFailure`, `propagateOnFailure`, or the rule that tallies the Votes runs no Judge again. Each of them applies to the stored verdicts. The same holds for a stored score.
 - `role` and `triggers` are no part of any key. They change only the reading of the report.
 - The globs are no part of any key. A subset reuses the Runs of the whole Suite. The whole Suite reuses the Runs of a subset.
 - The keys hash relative paths and contents. They contain no absolute path and no time. Text files hash with LF line endings. Clones on different machines and operating systems therefore compute the same keys and Case definitions. A Pin thus compares in every clone.
@@ -542,6 +544,7 @@ The suite report of each Harness is a versioned JSON document that core exports 
 - The report ID is 32 lowercase hexadecimal characters from 16 random bytes. It is random in every position. Any prefix of it is thus as unique as its length allows.
 - `startedAt` is the start of the Invocation.
 - The report holds the Mode and the globs that selected its Cases. The globs are empty for the whole Suite.
+- `cases[].enforcement.failed` and `cases[].enforcement.unresolved` list Plugin checks with `propagateOnFailure` by `attempt` and `grader`. An errored Run retains failed checks. Its passing checks remain unresolved. Reused grades follow the same rules. A Case with `plugin.summary.runs` equal to 0 also lacks sufficient evidence even without a propagating Grader. Interrupted Runs have no grades. Core decides the command outcome across Harnesses in order of precedence. An interrupt or another stop takes priority over propagated failures, Plugin regressions against the Pin, unresolved evidence, and Pin conflicts. No finding overrides a Verdict.
 - It holds every Run with every Grader score, rationale, and Vote. It holds the Triggers that fired.
 - `generations` of each Case gives the Generation that each Condition used and `reuse`: the reason that the Invocation reused its stored Attempts or ran them again. The reuse `changed` lists in `excerpts` the changed Excerpts of the closest stored Generation as `<plugin>:<part>:<path>`. It names `<plugin>:*` for a Plugin that a Session observed Whole. A changed handler or one of its dependencies appears as `+servers/<server>/<tool>/+handler.ts`.
 - `pessimized` of each finished Run gives every Pessimization of its Session and of each Recording that it continues: the Plugin and the reason. A Pessimization of the reason `unexplained` or `file` also gives its `cause`: the call or the line of output that caused it. The `kind` of a cause is `call` or `output`. Its `text` is redacted. A Pessimization of a Recording names the Turn as `<conversation>/<turn>`. Its cause is not in the transcript of the Run.

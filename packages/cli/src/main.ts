@@ -17,26 +17,15 @@ import {
 	shortReportId,
 	sync,
 	type Mode,
-	type PinConflict,
-	type Report,
 	type RunOptions,
 } from '@ascendo/core';
 import { progressLine, reportLines, type Paint } from '@ascendo/reporter-ansi';
 import { Command, Option } from 'commander';
 
-import { regressionOf } from './gate.ts';
+import { runGate } from './gate.ts';
 import { cleanHtmlReports, importHtmlReporter, writeHtmlReports } from './html.ts';
 import { waveNotice } from './progress.ts';
 import { sizeText } from './size.ts';
-
-// The exit code of a process that SIGINT ends.
-const INTERRUPTED = 130;
-
-// The exit code of an invocation whose cases and plugins both changed since the pin.
-const CONFLICTED = 1;
-
-// The exit code of an invocation whose plugin condition regressed against the pin.
-const REGRESSED = 2;
 
 // `styleText` checks the stream. Piped output and `NO_COLOR` therefore get plain text.
 const paint = ((format, text) => styleText(format, text, { stream: stdout })) satisfies Paint;
@@ -152,7 +141,7 @@ function modeCommand(mode: Mode, description: string) {
 			// A broken install of the reporter fails before the suite runs.
 			const html = await importHtmlReporter();
 
-			const conflicts: PinConflict[] = [];
+			let conflicted = false;
 			let previousTotal = 0;
 
 			const runOptions = {
@@ -174,7 +163,7 @@ function modeCommand(mode: Mode, description: string) {
 					stdout.write(`${progressLine(record, progress, paint)}\n`);
 				},
 				onPinConflict(conflict) {
-					conflicts.push(conflict);
+					conflicted = true;
 					stderr.write(`${pinConflictText(conflict)}\n\n`);
 				},
 			} satisfies RunOptions;
@@ -197,13 +186,9 @@ function modeCommand(mode: Mode, description: string) {
 				}
 			}
 
-			// A stop keeps its own exit code, so that a regression decides only a complete invocation.
-			reportStops(reports.map(({ report }) => report));
-
-			if (typeof process.exitCode === 'undefined') {
-				for (const { report } of reports) reportRegression(report);
-			}
-			if (conflicts.length > 0) process.exitCode ??= CONFLICTED;
+			const { code, messages } = runGate(reports, conflicted);
+			for (const message of messages) stderr.write(`${message}\n`);
+			process.exitCode = code;
 		});
 }
 
@@ -231,43 +216,4 @@ try {
 	await asc.parseAsync();
 } catch (error) {
 	asc.error(formatError(error));
-}
-
-/**
- * A stopped invocation still wrote its reports; the exit code says that they are incomplete. An
- * interrupt and a failure stop every harness. Each message therefore prints once. A rate limit
- * stops only the harness that it names.
- */
-function reportStops(reports: readonly Report[]) {
-	const messages = new Set<string>();
-	for (const { stopped, settings } of reports) {
-		if (typeof stopped === 'undefined') continue;
-
-		messages.add(stopMessage(stopped, settings.run.harness));
-		if (stopped.reason === 'interrupt') process.exitCode = INTERRUPTED;
-		else process.exitCode ??= 1;
-	}
-	for (const message of messages) stderr.write(`${message}\n`);
-}
-
-function stopMessage(stopped: NonNullable<Report['stopped']>, harness: string) {
-	switch (stopped.reason) {
-		case 'interrupt':
-			return 'Aborted.';
-		case 'rate_limit': {
-			const resets =
-				typeof stopped.resetsAt === 'undefined' ? '' : `; it resets at ${stopped.resetsAt}`;
-			return `Stopped \`${harness}\` at the usage limit${resets}. Run again to finish the suite.`;
-		}
-		case 'error':
-			return stopped.message;
-	}
-}
-
-function reportRegression(report: Report) {
-	const message = regressionOf(report);
-	if (typeof message === 'undefined') return;
-
-	stderr.write(`${message}\n`);
-	process.exitCode = REGRESSED;
 }

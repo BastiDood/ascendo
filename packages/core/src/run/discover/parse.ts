@@ -154,7 +154,8 @@ export const TurnFrontMatter = z.union([
 
 const GraderFields = {
 	weight: z.number().min(0).default(1),
-	required: z.boolean().default(false),
+	zeroOnFailure: z.boolean().default(false),
+	propagateOnFailure: z.boolean().default(false),
 };
 
 /** Build once for the Suite. Every discovered Judge has a concrete Vote count. */

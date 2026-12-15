@@ -23,7 +23,7 @@ describe(caseDefinition, () => {
 		const digests = { docs: '1', tracker: '1' };
 		const judge = {
 			id: 'answer.md',
-			frontMatter: { votes: 1, weight: 1, required: false },
+			frontMatter: { zeroOnFailure: false, propagateOnFailure: false, votes: 1, weight: 1 },
 			overrides: new Map([['stub', {}]]),
 			rubric: 'Does the answer cite the docs?',
 		} satisfies Judge;

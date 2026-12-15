@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { z } from 'zod';
 
 import type { Harness } from '#adapter/harness.ts';
+import { skillUsed } from '#presets/index.ts';
 
 import {
 	checkHarnessIds,
@@ -11,8 +12,42 @@ import {
 	judgesOf,
 	UnknownHarnessError,
 } from './harnesses.ts';
-import { ConfigModule, InvalidOverridesError, judgeSchema, splitOverrides } from './parse.ts';
+import {
+	ConfigModule,
+	GraderModule,
+	InvalidOverridesError,
+	judgeSchema,
+	splitOverrides,
+} from './parse.ts';
 
+describe('grader requirements', () => {
+	const check = skillUsed({ skill: 'refund', times: 0 });
+	const judge = judgeSchema(3);
+
+	test.for([
+		{},
+		{ zeroOnFailure: true },
+		{ propagateOnFailure: true },
+		{ zeroOnFailure: true, propagateOnFailure: true },
+	])('shares the failure settings %o across Graders', settings => {
+		expect.assertions(2);
+		const expected = { zeroOnFailure: false, propagateOnFailure: false, ...settings };
+		const { default: grader } = GraderModule.parse({ default: { ...settings, check } });
+		expect(grader).toMatchObject(expected);
+		expect(judge.parse(settings)).toMatchObject(expected);
+	});
+
+	test.for([
+		{ required: true },
+		{ required: 'run' },
+		{ zeroOnFailure: 1 },
+		{ propagateOnFailure: 'true' },
+	])('rejects invalid settings %o', settings => {
+		expect.assertions(2);
+		expect(() => GraderModule.parse({ default: { ...settings, check } })).toThrow(z.ZodError);
+		expect(() => judge.parse(settings)).toThrow(z.ZodError);
+	});
+});
 describe('suite defaults', () => {
 	const harness = harnessOf('stub');
 
@@ -60,7 +95,9 @@ describe(checkHarnessIds, () => {
 	test('rejects two harnesses with one ID', () => {
 		expect.assertions(2);
 
-		expect(() => checkHarnessIds([harnessOf('claude'), harnessOf('codex')])).not.toThrow();
+		expect(() => checkHarnessIds([harnessOf('claude'), harnessOf('codex')])).not.toThrow(
+			z.ZodError,
+		);
 		expect(() => checkHarnessIds([harnessOf('claude'), harnessOf('claude')])).toThrow(
 			DuplicateHarnessError,
 		);

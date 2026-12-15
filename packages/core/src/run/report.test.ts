@@ -1,16 +1,82 @@
 import { describe, expect, test } from 'vitest';
 
+import { judgeOutcome } from './grade/index.ts';
 import type { Pessimization } from './observe/index.ts';
 import type { PlannedTurn } from './plan/index.ts';
 import {
 	disclosureWarnings,
+	caseEnforcement,
 	excerptLabel,
 	pessimizationWarnings,
 	recordingRoots,
 	turnWarningsOf,
 	type RunDisclosure,
 } from './report.ts';
-import { hypothesisOf, judgeRoles } from './score/index.ts';
+import { hypothesisOf, judgeRoles, scoreRun } from './score/index.ts';
+
+test('a reused Judge can flag a passing Plugin Run without changing its score', () => {
+	expect.assertions(2);
+	const grade = judgeOutcome(
+		{
+			id: 'privacy.md',
+			rubric: 'Avoid disclosure.',
+			overrides: new Map<string, never>(),
+			frontMatter: { votes: 1, weight: 0, zeroOnFailure: false, propagateOnFailure: true },
+		},
+		{
+			cached: true,
+			value: { verdicts: [{ verdict: 'FAIL', rationale: 'Disclosed a name.' }] },
+		},
+	);
+	const graders = [grade, { id: 'amount.ts', score: 1, weight: 1, reused: true }];
+	expect(scoreRun(graders)).toStrictEqual({ score: 1, passed: true });
+	expect(
+		caseEnforcement([
+			{ case: 'refund', attempt: 1, condition: 'plugin', status: 'completed', graders },
+		]),
+	).toStrictEqual({ failed: [{ attempt: 1, grader: 'privacy.md' }], unresolved: [] });
+});
+
+test('retains Plugin failures on errored Runs and separates incomplete checks', () => {
+	expect.assertions(1);
+	const check = {
+		id: 'consent.ts',
+		propagateOnFailure: true,
+		score: 0.5,
+		weight: 0,
+		reused: true,
+	} as const;
+	const run = {
+		case: 'refund',
+		condition: 'plugin',
+		attempt: 1,
+		status: 'completed',
+		graders: [check],
+	} as const;
+	const requirements = caseEnforcement([
+		{ ...run, condition: 'baseline' },
+		run,
+		{
+			...run,
+			attempt: 2,
+			status: 'errored',
+			graders: [
+				{ ...check, reused: false },
+				{ ...check, id: 'privacy.ts', score: 1 },
+				{ ...check, id: 'amount.ts', zeroOnFailure: true, propagateOnFailure: false },
+				{ id: 'tone.md', score: 0, weight: 1, reused: false },
+			],
+		},
+		{ ...run, attempt: 3, graders: [{ ...check, score: 1 }] },
+	]);
+	expect(requirements).toStrictEqual({
+		failed: [
+			{ attempt: 1, grader: 'consent.ts' },
+			{ attempt: 2, grader: 'consent.ts' },
+		],
+		unresolved: [{ attempt: 2, grader: 'privacy.ts' }],
+	});
+});
 
 test('counts the first Recording once across branches of each Role', () => {
 	expect.assertions(2);

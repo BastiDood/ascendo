@@ -16,11 +16,11 @@ const PARTIAL = {
 	pass: [partialScore(1, 0.5), partialScore(1, 1)],
 } as const;
 
-/** The required Grader gates every score. Only four pairs can occur. */
+/** The Grader with zeroOnFailure gates every score. Only four pairs can occur. */
 function partialScore(required: number, optional: number) {
 	const { score } = scoreRun([
-		{ id: 'required', required: true, score: required, weight: 1, reused: false },
-		{ id: 'optional', required: false, score: optional, weight: 1, reused: false },
+		{ id: 'required', zeroOnFailure: true, score: required, weight: 1, reused: false },
+		{ id: 'optional', score: optional, weight: 1, reused: false },
 	]);
 	return score;
 }
@@ -127,7 +127,7 @@ export const SCENARIOS: readonly Scenario[] = [
 	},
 	...recordingScenarios(),
 	{
-		name: 'Partial credit with a required Grader (mean scores 0.875 and 0.775 at the Canary margin)',
+		name: 'Partial credit with a Grader with zeroOnFailure (mean scores 0.875 and 0.775 at the Canary margin)',
 		falseVerdict: 'SUSTAINED',
 		sample: random => ({
 			full: runTrial({

@@ -103,8 +103,10 @@ export interface Score {
 export interface Grader {
 	/** Relative weight in the run score. Defaults to 1. */
 	readonly weight?: number;
-	/** A required grader scoring below 1 sets the run score to 0. */
-	readonly required?: boolean;
+	/** Zero the Run Score when this Grader scores below 1 in either Condition. */
+	readonly zeroOnFailure?: boolean;
+	/** A score below 1 on a Plugin Run flags the Case and fails the command. */
+	readonly propagateOnFailure?: boolean;
 	/**
 	 * Reuses the score of a reused session while the grader, its imports, and the other files of
 	 * `+graders/` that are no grader stay the same. Set it only when the score depends on nothing else.

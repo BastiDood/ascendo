@@ -6,7 +6,7 @@ This subsystem turns the Grader scores of the Runs into scores, Verdicts, and th
 
 - A Grader score is a number from 0 to 1. Presets and Judges return 0 or 1. A Judge returns 1 when more than half of its Votes are `PASS`. A tie therefore fails.
 - The Run score is the weighted mean of the Grader scores.
-- A required Grader with a score below 1 sets the Run score to 0.
+- A Grader with `zeroOnFailure: true` sets the Run Score to 0 if it scores below 1. `propagateOnFailure` alone leaves the weighted mean and pass unchanged. A zero-weight check can therefore flag a Case whose Runs all passed.
 - A Grader passes in a Run when its score is at or above the threshold of 1. A Run passes when its score is at or above the threshold.
 - A Run counts when its Session completed without errors. The summaries count only completed Runs. An errored Run is graded and reported. No summary counts it.
 - The report gives the mean score, pass@k, and pass^k of each Grader, each Case, and each Role. pass^k measures reliability: the chance that $k$ Runs all pass.
@@ -15,7 +15,7 @@ This subsystem turns the Grader scores of the Runs into scores, Verdicts, and th
 
 ## Verdicts
 
-The report of either Mode gives one Verdict for each Role that has a Case. The Verdict compares the mean Run scores of the Conditions, not the pass rates. A Run score keeps partial credit. It carries more information than a pass. `weight` and `required` decide how much each Grader counts.
+The report of either Mode gives one Verdict for each Role that has a Case. The Verdict compares the mean Run scores of the Conditions, not the pass rates. A Run score keeps partial credit. It carries more information than a pass. `weight` and `zeroOnFailure` decide how much each Grader counts.
 
 For Case $i$ of a Role, let $\bar s^{\text{plugin}}_i$ and $\bar s^{\text{baseline}}_i$ be the mean scores of its completed Runs in each Condition. A Case without a completed Run in each Condition leaves the Verdict. The report lists it in `excluded`. The difference of Case $i$ is:
 
@@ -98,7 +98,7 @@ The stop reads only the width of the interval, never the Verdict. The Runs of a 
 
 `pnpm --filter @ascendo/core simulate` runs the Waves and Verdicts of core on synthetic Suites at zero Run cost. `--replications` sets the number of Suites per scenario with random outcomes. A scenario with fixed outcomes runs once. The samples use a fixed seed. Calibration checks report the 95% interval of each false-Verdict rate. The command exits with 1 when the whole interval of a calibration rate lies above 2.5%.
 
-The scenarios cover fractional Grader scores, required Graders, errored Runs, and comparisons against a Pin with a different number of Runs. Diagnostics show how sparse regressions, rare Triggers, Store reuse across successive skill body edits, shared Recordings, and selection among edits affect Verdicts. The Store comparison uses the same Pin for reuse and fresh Plugin Runs. It reports the simulated cost as new Runs. The shared Recording scenario also groups the same Runs by Recording for a second estimate of uncertainty. Only the simulator groups Cases this way. Only calibration results determine the exit code.
+The scenarios cover fractional Grader scores, Graders with `zeroOnFailure`, errored Runs, and comparisons against a Pin with a different number of Runs. Diagnostics show how sparse regressions, rare Triggers, Store reuse across successive skill body edits, shared Recordings, and selection among edits affect Verdicts. The Store comparison uses the same Pin for reuse and fresh Plugin Runs. It reports the simulated cost as new Runs. The shared Recording scenario also groups the same Runs by Recording for a second estimate of uncertainty. Only the simulator groups Cases this way. Only calibration results determine the exit code.
 
 The Recording diagnostics compare a Role Verdict with a grouped interval on the same Runs. Each Case keeps its weight. The Newcombe interval and Waves stay fixed. The simulator groups the centered Case differences by first Turn. For $G$ groups of $N$ Cases in total, let $u_g$ be the sum of differences from the overall mean in group $g$. The squared standard error is $G \sum_g u_g^2 / ((G-1)N^2)$. The paired interval uses $G-1$ degrees of freedom. One group gives no estimate of variation across Recordings. The diagnostics also test unequal group sizes, unequal completion counts, and grouping by immediate Turn when branches share a first Turn. One large group can still inflate false gains. Coverage diagnostics hold 18 Cases and nine roots fixed. The largest root has either two or ten Cases. They compare asymmetric Target effects that cancel in expectation, complete Canary failures on 15% of starts, and independent Target Runs despite shared history.
 

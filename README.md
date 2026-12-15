@@ -122,7 +122,7 @@ pnpm asc pin
 
 `asc run full` continues from the stored runs. It adds a second wave that sizes each verdict to its target. `maxRuns` in `+config.ts` caps it at 10 runs per case and side by default.
 
-`asc pin` saves the score tallies of that report in `.ascendo/pins/` as the pin. Commit the directory. Every later `asc run` compares its results with the pin. It exits with code 2 when the runs with your plugin regress against the pin for a role.
+`asc pin` saves the score tallies of that report in `.ascendo/pins/` as the pin. Commit the directory. Every later `asc run` compares its results with the pin. A regression against the pin gives exit code 2. A single failed `propagateOnFailure: true` check in a plugin run gives exit code 3 even without a pin. It takes precedence over a regression. A stop takes precedence over both.
 
 ## Agent Skills
 

@@ -38,11 +38,16 @@ An error that ends a command prints as the formatted chain of its causes. The co
 
 ## Exit Codes
 
-| Code  | Meaning                                                                                                                      |
-| ----- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `130` | Ctrl+C interrupted the Invocation. It wins over every other code.                                                            |
-| `1`   | A stop ended a Harness, a command failed, or a complete Invocation conflicts with the Pin without a regression.              |
-| `2`   | A complete Invocation has a Role of the Plugin Condition of any Harness that is `REGRESSED` against the Pin of that Harness. |
-| `0`   | Anything else. A Run that fails its Graders is a result, not a failure.                                                      |
+The first matching row across all Harnesses decides the exit code. The report keeps every finding.
 
-A stop keeps its own exit code. A regression therefore decides only a complete Invocation.
+| Code  | Meaning                                                                                |
+| ----- | -------------------------------------------------------------------------------------- |
+| `130` | Ctrl+C interrupted the Invocation.                                                     |
+| `1`   | A command failed or a stop ended a Harness.                                            |
+| `3`   | A Plugin check propagated a failure to a Case.                                         |
+| `2`   | A Role of the Plugin Condition is `REGRESSED` against the Pin.                         |
+| `4`   | A propagating check remains unresolved or a selected Case has no completed Plugin Run. |
+| `5`   | A Pin conflict remains.                                                                |
+| `0`   | None of the above.                                                                     |
+
+The checks apply to both Modes and to subsets. A failed Baseline check alone never blocks an Invocation.

@@ -41,7 +41,7 @@ The Plugin tally can also hold the counts of passed and finished Runs and the br
 
 For each Role, the comparison uses the same differences, union interval, clip, and `detectable` as the Verdicts. The pinned tally takes the place of the Baseline Condition. The comparisons are:
 
-- **The Plugin Condition against the pinned Plugin Condition.** This is the gate.
+- **The Plugin Condition against the pinned Plugin Condition.** This comparison detects regressions.
 - **The Baseline Condition against the pinned Baseline Condition.** This shows what an upgrade did without the Plugin once the Baseline Runs ran again on the new version. It does not affect the exit code.
 
 Both comparisons use the `non-regression` test with $\delta = 0.1$ for both Roles:
@@ -55,7 +55,7 @@ Both comparisons use the `non-regression` test with $\delta = 0.1$ for both Role
 
 The `non-regression` test is a non-inferiority test that also reports superiority when the interval lies above 0. Both read the same interval. This is a closed test procedure. Neither therefore needs a correction for multiplicity. A Plugin change should make no Role worse. The Role therefore does not change the rule.
 
-In both Modes, an Invocation whose Plugin Condition is `REGRESSED` against the Pin in any Role exits with 2. The nominal one-sided error at the margin is 2.5% per Role. Actual error rates can differ when Runs share evidence.
+In either Mode a Plugin Condition that is `REGRESSED` against the Pin in any Role gives exit code 2 unless a stop or a propagated failure takes precedence. Pinning a report never waives a propagated failure. The nominal one-sided error at the margin is 2.5% per Role. Actual error rates can differ when Runs share evidence.
 
 `lite` compares the First Wave of each Condition with the pinned Runs. The Second Wave of `full` sizes the comparison against the Baseline Condition. Each Pin comparison gives its own estimate of `detectable`. The interval alone decides whether the Role sustained its score within the margin.
 
@@ -69,7 +69,7 @@ For each Condition of each Case, the Pin holds the union of the Observations of 
 
 A conflict has these effects:
 
-- `asc run` prints it before any Session. A complete Invocation then exits with 1. A regressed Plugin Condition exits with 2 instead.
+- `asc run` prints it before any Session. A Pin conflict alone gives exit code 5. Stops, propagated failures, regressions, and unresolved evidence take precedence.
 - `asc pin` fails and writes no Pin.
 - The message gives the order that keeps every comparison: restore the pinned Plugin, run and pin the changed Cases, and then reapply the Plugin change.
 - To accept a new reference without a comparison, the author deletes the Pin of the Harness and runs `asc pin`. A Pin that Ascendo cannot read has to be restored or deleted too. `asc pin` does not replace it either.

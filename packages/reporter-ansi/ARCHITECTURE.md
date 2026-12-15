@@ -4,6 +4,8 @@ This package renders a report as terminal lines and renders the progress line of
 
 The caller passes the styling. The CLI styles only an output stream that takes color. A pipe and `NO_COLOR` therefore get plain text.
 
+Propagated Failures and Unresolved Evidence list the Case ID, Plugin Attempt number, and Grader ID before any drops. Empty lists stay hidden. A red warning triangle marks propagated failures. A bold yellow arrow and the Lost Majority label distinguish those drops from ordinary yellow arrows.
+
 Pass Rate Drops precedes the Roles when any Case lost ground. Each Role separates its estimated detectable effect from the Run count and guidance. The JSON report keeps the Wave stop codes. Plugin Runs groups Trigger diagnostics and errors by Case and source.
 
 Root Recordings gives the count of distinct first Recordings per Condition and the number of counted Cases that continue a Turn. Largest Root gives the largest number of Cases under one first Turn out of all counted Cases. Shared starts prompt a caution about precision.

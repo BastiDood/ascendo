@@ -39,7 +39,7 @@ describe('judge settings resolution', () => {
 
 		const judge = {
 			id: 'fruits',
-			frontMatter: { votes: 3, weight: 2, required: false },
+			frontMatter: { zeroOnFailure: false, propagateOnFailure: false, votes: 3, weight: 2 },
 			overrides: new Map([
 				['claude', { effort: 'high' }],
 				['codex', {}],

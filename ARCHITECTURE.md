@@ -192,6 +192,7 @@ A new file goes to `.ascendo/store/` only when rebuilding it costs money. Every 
 
 A reporter renders a report and does nothing else. Each reporter is a package of its own. Another frontend therefore picks what it renders. Every reporter shows the same facts:
 
+- Propagated failures and unresolved Plugin evidence for every selected Case in either Mode. Both reporters identify affected Cases before the Verdicts. A failed check names its Attempt and Grader. Enforcement needs no Pin.
 - How the Waves sized each Role: the Runs per Case, the reason that its Waves stopped, and the `detectable` effect at 80% power against the target. After `lite`, a Role that needs more Runs points to `full` instead of `maxRuns`.
 - The confidence of each interval.
 - The Cases of each Role. The HTML report orders them by severity then ID. The terminal lists drops before the Roles and keeps each Role in ID order. A report of a subset names its globs.

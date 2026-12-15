@@ -130,3 +130,5 @@ export {
 	type WaveStop,
 } from '#run/index.ts';
 export { sync, type SyncOptions } from '#sync/sync.ts';
+
+export { commandOutcome, enforcementFindings } from '#run/enforcement.ts';

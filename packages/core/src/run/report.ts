@@ -193,8 +193,17 @@ export interface Sizing {
 }
 
 export interface ReportedCase extends ComparedCaseSummary {
+	readonly enforcement: {
+		readonly failed: readonly Finding[];
+		readonly unresolved: readonly Finding[];
+	};
 	/** The generation of each condition; absent for a condition that a stop cut off before its lookup. */
 	readonly generations: Partial<Record<Condition, ChosenGeneration>>;
+}
+
+export interface Finding {
+	readonly attempt: number;
+	readonly grader: string;
 }
 
 export interface Report {
@@ -309,7 +318,7 @@ export function buildReport({
 		power: POWER,
 		runs: sorted,
 		cost,
-		cases: withGenerations(compared, generations),
+		cases: reportedCases(compared, generations, byCase),
 		roles: compareRoles(compared),
 		verdicts: judgeRoles(
 			compared.map(({ id: caseId, role, plugin, baseline }) => ({
@@ -329,6 +338,14 @@ export function buildReport({
 		report.pin = comparePin(pinned, inputs, casesOf(compared, inputs.definitions), roots);
 	}
 	return report;
+}
+
+function byConditionAndAttempt(
+	{ condition: first, attempt: firstAttempt }: RunRecord,
+	{ condition: second, attempt: secondAttempt }: RunRecord,
+) {
+	const byCondition = CONDITIONS.indexOf(first) - CONDITIONS.indexOf(second);
+	return byCondition === 0 ? firstAttempt - secondAttempt : byCondition;
 }
 
 /** Discovery links each Turn once. Even different branches resume the same first Recording per Condition. */
@@ -355,20 +372,46 @@ function versionsOf(runs: Iterable<FinishedRun>) {
 	};
 }
 
-function withGenerations(
+function reportedCases(
 	cases: readonly ComparedCaseSummary[],
 	generations: Iterable<ChainGeneration>,
+	runs: ReadonlyMap<string, readonly RunRecord[]>,
 ) {
 	const byCase = Map.groupBy(generations, ({ case: id }) => id);
-	return cases.map(summary => withGeneration(summary, byCase.get(summary.id) ?? []));
+	const results: ReportedCase[] = [];
+	for (const summary of cases) {
+		const own = (byCase.get(summary.id) ?? []).map(
+			({ condition, generation, reuse }) =>
+				[
+					condition,
+					{ number: generation.number, reuse } satisfies ChosenGeneration,
+				] as const,
+		);
+		results.push({
+			...summary,
+			enforcement: caseEnforcement(runs.get(summary.id) ?? []),
+			generations: Object.fromEntries(own),
+		});
+	}
+	return results;
 }
 
-function withGeneration(summary: ComparedCaseSummary, generations: readonly ChainGeneration[]) {
-	const own = generations.map(
-		({ condition, generation, reuse }) =>
-			[condition, { number: generation.number, reuse } satisfies ChosenGeneration] as const,
-	);
-	return { ...summary, generations: Object.fromEntries(own) } satisfies ReportedCase;
+/** A known failure survives a Session error. A passing check on partial evidence is unresolved. */
+export function caseEnforcement(
+	runs: Iterable<InterruptedRun | (GradedRun & Pick<ScoredRun, 'status' | 'graders'>)>,
+) {
+	const failed: Finding[] = [];
+	const unresolved: Finding[] = [];
+	for (const run of runs) {
+		if (run.condition !== 'plugin' || run.status === 'interrupted') continue;
+		const { attempt, status, graders } = run;
+		for (const { id, propagateOnFailure, score } of graders) {
+			if (propagateOnFailure !== true) continue;
+			if (score < 1) failed.push({ attempt, grader: id });
+			else if (status === 'errored') unresolved.push({ attempt, grader: id });
+		}
+	}
+	return { failed, unresolved };
 }
 
 function withWaves(verdict: RoleVerdict, waves: ReadonlyMap<Role, WaveStop>) {
@@ -378,17 +421,24 @@ function withWaves(verdict: RoleVerdict, waves: ReadonlyMap<Role, WaveStop>) {
 		: ({ ...verdict, waves: stop } satisfies SizedVerdict);
 }
 
-function byConditionAndAttempt(
-	{ condition: first, attempt: firstAttempt }: RunRecord,
-	{ condition: second, attempt: secondAttempt }: RunRecord,
-) {
-	const byCondition = CONDITIONS.indexOf(first) - CONDITIONS.indexOf(second);
-	return byCondition === 0 ? firstAttempt - secondAttempt : byCondition;
-}
-
 /** Why a run observed a plugin whole. Every reporter shows this text. Each reporter adds the causes themselves. */
 export function pessimizationText({ plugin, reason }: PessimizationWarning) {
 	return `${reasonText(plugin, reason)} Any edit of \`${plugin}\` now invalidates this case.`;
+}
+
+function reasonText(plugin: string, reason: PessimizationReason) {
+	switch (reason) {
+		case 'unmapped':
+			return `The harness cannot tell whether the session loaded an excerpt of \`${plugin}\`.`;
+		case 'unexplained':
+			return `The harness cannot tell which files of \`${plugin}\` the prompt, a tool call, or a tool output names.`;
+		case 'file':
+			return `The prompt, a tool call, or a tool output names a plugin file that is not Markdown. Such a file can run code that reads \`${plugin}\`.`;
+		case 'executes':
+			return `The session observed an excerpt that runs code. That code can read \`${plugin}\`.`;
+		case 'opaque':
+			return 'The harness could not account for every tool call of the session.';
+	}
 }
 
 /**
@@ -412,21 +462,6 @@ const AND = new Intl.ListFormat('en', { type: 'conjunction' });
 export function disclosureText({ plugin, files }: DisclosureWarning) {
 	const scripts = files.length === 1 ? 'this script' : 'these scripts';
 	return `The prompt, a tool call, or a tool output named ${AND.format(files.map(file => `\`${file}\``))} of \`${plugin}\`. The reuse of this case trusts that \`dangerouslyDeclaredReads\` lists every file that ${scripts} can read. An edit of a file that the declaration misses leaves this case stale.`;
-}
-
-function reasonText(plugin: string, reason: PessimizationReason) {
-	switch (reason) {
-		case 'unmapped':
-			return `The harness cannot tell whether the session loaded an excerpt of \`${plugin}\`.`;
-		case 'unexplained':
-			return `The harness cannot tell which files of \`${plugin}\` the prompt, a tool call, or a tool output names.`;
-		case 'file':
-			return `The prompt, a tool call, or a tool output names a plugin file that is not Markdown. Such a file can run code that reads \`${plugin}\`.`;
-		case 'executes':
-			return `The session observed an excerpt that runs code. That code can read \`${plugin}\`.`;
-		case 'opaque':
-			return 'The harness could not account for every tool call of the session.';
-	}
 }
 
 /** The ID keeps two invocations that start in the same second apart. The mode lets `asc pin` skip `lite` reports unread. */

@@ -155,10 +155,13 @@ export function PassWarning({ lostMajority }: { lostMajority: boolean }) {
 		<Show
 			when={lostMajority}
 			fallback={
-				<Icon class="icon-[lucide--trending-down] text-caution" label="Pass Rate Drop" />
+				<Icon class="icon-[lucide--arrow-down-right] text-caution" label="Pass Rate Drop" />
 			}
 		>
-			<Icon class="icon-[lucide--triangle-alert] text-loss" label="Lost Majority" />
+			<Icon
+				class="icon-[lucide--trending-down] text-orange-700 dark:text-orange-400"
+				label="Lost Majority"
+			/>
 		</Show>
 	);
 }

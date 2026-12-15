@@ -33,25 +33,33 @@ interface AttemptsProps {
 	/** The case, which makes the IDs of the popovers unique. */
 	readonly id: string;
 	readonly row: CaseRow;
-	/** The graders of the case, one column each; empty when the score already shows the only grader. */
-	readonly graders: readonly string[];
 }
 
 /**
  * Every attempt of a case, faceted by condition: the baseline first, then the plugin. The mark of a
  * grader that did not pass opens its votes or its rationale.
  */
-export function Attempts({ id, row, graders }: AttemptsProps) {
+export function Attempts({ id, row }: AttemptsProps) {
 	const facets = [
 		{ condition: 'baseline', runs: row.baseline.runs, expected: [] },
 		{ condition: 'plugin', runs: row.runs, expected: row.summary.triggers.expected },
 	] as const;
+	const runs = facets.flatMap(({ runs: own }) => own);
 	const outcomes = new Map(
-		facets
-			.flatMap(({ runs }) => runs)
+		runs
 			.flatMap(run => (run.status === 'interrupted' ? [] : run.graders))
 			.map(outcome => [outcome.id, outcome]),
 	);
+	// Keep the original grade visible even if there is no completed Plugin Run.
+	const graders =
+		outcomes.size === 1 &&
+		runs.every(
+			run =>
+				run.status !== 'errored' &&
+				(run.status === 'interrupted' || run.graders[0]?.score === run.score),
+		)
+			? []
+			: [...outcomes.keys()];
 	return (
 		<table class="w-full max-w-5xl text-[0.8125rem] whitespace-nowrap">
 			<thead class="text-left text-xs text-muted-foreground">
@@ -109,8 +117,13 @@ export function Attempts({ id, row, graders }: AttemptsProps) {
 function weightText(outcome: GraderOutcome | undefined) {
 	if (typeof outcome === 'undefined') return '';
 
-	const { weight, required } = outcome;
-	return required ? `It weighs ${weight} and must pass.` : `It weighs ${weight}.`;
+	const { weight, zeroOnFailure, propagateOnFailure } = outcome;
+	const notes = [`Weight ${weight}.`];
+	if (zeroOnFailure === true) notes.push('A failure zeros the Run Score.');
+	if (propagateOnFailure === true) {
+		notes.push('A Plugin failure flags the Case and fails the command.');
+	}
+	return notes.join(' ');
 }
 
 function AttemptRow({ id, run, graders, expected, lead }: AttemptRowProps) {
@@ -228,12 +241,12 @@ function judgeCostText({ judgeSessions }: FinishedRun) {
 interface ScoreProps {
 	readonly attempt: string;
 	readonly run: RunRecord;
-	/** The grader columns of the case; empty when the case has one grader. */
+	/** The grader columns of the case; empty when the Run Score already shows the only grade. */
 	readonly graders: readonly string[];
 }
 
 /**
- * The score of an attempt. A case with one grader has no column for it. The score therefore opens the
+ * The score of an attempt. When the only grade shares this column, the score opens the
  * votes or the rationale of that grader.
  */
 function Score({ attempt, run, graders }: ScoreProps) {

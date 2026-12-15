@@ -78,7 +78,7 @@ export interface PinComparison {
 	readonly cases: Readonly<Record<string, Pin['cases'][number]['plugin']>>;
 	/** The baseline condition against the pinned baseline condition: what changed without the plugin. */
 	readonly baseline: readonly RoleVerdict[];
-	/** The plugin condition against the pinned plugin condition, which decides the exit code. */
+	/** A regression of the plugin condition against the pinned plugin condition can give exit code 2. */
 	readonly plugin: readonly RoleVerdict[];
 }
 
