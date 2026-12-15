@@ -1,8 +1,8 @@
 import type { JsonValue } from 'type-fest';
 
-import type { Runtime } from './runtimes.ts';
 import type { Database, Servers } from './servers.ts';
 import type { RecordedCall } from './tool.ts';
+import type { Trace, NativeEvidence } from './trace.ts';
 
 /** A tool that the agent used under its harness name, including built-ins such as `Skill` and `Write`. */
 export interface ToolUse {
@@ -49,17 +49,6 @@ export type ServerCalls<S extends keyof Servers> = {
 	readonly [T in keyof Servers[S]['tools']]: readonly RecordedCall<Servers[S]['tools'][T]>[];
 };
 
-/** Harness-agnostic transcript; the raw transcript is stored separately. */
-export interface Transcript {
-	readonly messages: readonly Message[];
-	/** Indexes below are computed on first access, frozen, and shared by every grader in the run. */
-	readonly reply: string;
-	readonly toolUses: readonly ToolUse[];
-	readonly calls: { readonly [S in keyof Servers]: ServerCalls<S> };
-	/** One entry for each run of a skill on any thread of the session, subagents included. */
-	readonly skills: readonly SkillRun[];
-}
-
 /**
  * One run of a skill. A skill of a plugin under test has its `plugin` and its name within the
  * plugin. Any other skill has no `plugin` and the name as the harness wrote it.
@@ -94,8 +83,9 @@ export interface Workspace {
 
 export interface GradeContext {
 	/** The Runtime of the harness that ran the session, such as `claude` for Claude Code. */
-	readonly runtime: Runtime;
-	readonly transcript: Transcript;
+	readonly runtime: NativeEvidence['runtime'];
+	readonly trace: Trace;
+	readonly native: NativeEvidence;
 	readonly workspace: Workspace;
 	/** Final state of each server's database. */
 	readonly db: { readonly [S in keyof Servers]: Database };

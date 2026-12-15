@@ -23,11 +23,20 @@ export type Times = number | Range;
 export type Path = readonly PropertyKey[];
 
 // A function in an expected position is a predicate. Each call must return a boolean.
-const PredicateShape = z.function({ input: [z.unknown()], output: z.boolean() });
+const PREDICATE = z.function({ input: [z.unknown()], output: z.boolean() });
 
-// A value whose `~standard` property can validate is a Standard Schema, also when it is callable as
-// an ArkType type is. Any other object is a subset.
-const SchemaShape = z.custom<StandardSchemaV1>(isStandardSchema);
+type Validator = Pick<StandardSchemaV1.Props, 'validate'>;
+
+// Keep the vendor's receiver when calling validate.
+const VALIDATOR = z.transform((standard: Validator | null | undefined) => {
+	if (
+		typeof standard === 'object' &&
+		standard !== null &&
+		typeof standard.validate === 'function'
+	) {
+		return standard;
+	}
+});
 
 export interface Bounds {
 	readonly min: number;
@@ -64,11 +73,12 @@ export async function match(
 	expected: unknown,
 	path: Path,
 ): Promise<readonly string[]> {
-	const schema = shaped(SchemaShape, expected);
-	if (typeof schema !== 'undefined') return await matchSchema(path, value, schema['~standard']);
+	// Callable schemas such as ArkType types take precedence over predicates.
+	const standard = validatorOf(expected);
+	if (typeof standard !== 'undefined') return await matchSchema(path, value, standard);
 
-	const predicate = shaped(PredicateShape, expected);
-	if (typeof predicate !== 'undefined') {
+	if (typeof expected === 'function') {
+		const predicate = parseExpectation(PREDICATE, expected);
 		return predicate(value) ? [] : [issue(path, `${show(value)} fails the predicate`)];
 	}
 
@@ -82,7 +92,7 @@ export async function match(
 		: [issue(path, `expected ${show(expected)}, got ${show(value)}`)];
 }
 
-async function matchSchema(path: Path, value: unknown, standard: StandardSchemaV1.Props) {
+async function matchSchema(path: Path, value: unknown, standard: Validator) {
 	const { issues = [] } = await standard.validate(value);
 	return issues.map(({ message, path: inner = [] }) =>
 		issue(
@@ -140,25 +150,15 @@ function show(value: unknown) {
 	return inspect(value, { depth: 2, breakLength: Number.POSITIVE_INFINITY });
 }
 
-function isStandardSchema(value: unknown) {
-	if ((typeof value !== 'object' && typeof value !== 'function') || value === null) return false;
-	if (!('~standard' in value)) return false;
-
-	const { '~standard': standard } = value;
-	return (
-		typeof standard === 'object' &&
-		standard !== null &&
-		'validate' in standard &&
-		typeof standard.validate === 'function'
-	);
+function validatorOf(value: unknown) {
+	if ((typeof value !== 'object' && typeof value !== 'function') || value === null) return;
+	if ('~standard' in value) return parseExpectation(VALIDATOR, value['~standard']);
 }
 
-/** The value as the shape types it. Absent for a value without the shape. */
-function shaped<T>(shape: z.ZodType<T>, value: unknown) {
+function parseExpectation<T>(shape: z.ZodType<T>, value: unknown) {
 	try {
 		return shape.parse(value);
 	} catch (error) {
-		if (error instanceof z.ZodError) return;
-		throw error;
+		throw new TypeError('Invalid expectation.', { cause: error });
 	}
 }

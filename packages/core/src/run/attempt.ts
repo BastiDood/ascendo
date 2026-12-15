@@ -17,6 +17,7 @@ import {
 	type NamedGrader,
 	type Turn,
 } from './discover/index.ts';
+import { readEvidence, writeEvidence } from './evidence.ts';
 import { readJson, readUnless, replaceDirectory, writeJson } from './files.ts';
 import {
 	checkGeneration,
@@ -38,7 +39,7 @@ import {
 import { locationsOf, scrubbedCauses } from './history/index.ts';
 import { nameOf, sessionPathsOf, type SessionPaths } from './homes.ts';
 import type { Invocation } from './invocation.ts';
-import { namedTriggers, skillsOf, triggersOf } from './invoked.ts';
+import { namedTriggers, triggersOf } from './invoked.ts';
 import {
 	chainKey,
 	launch,
@@ -57,14 +58,13 @@ import { statusOf } from './session.ts';
 import { settleAll, settledValue } from './settle.ts';
 import { isStale, sortVersions, type RunVersions } from './stale.ts';
 import {
-	Calls,
 	writeSession,
 	type ChainGeneration,
 	type Entry,
 	type StoredSession,
 	type StoredSessionAttempt,
 } from './store.ts';
-import { createTranscript, suiteCalls } from './transcript.ts';
+import { createTrace, suiteCalls, NORMALIZATION_VERSION } from './trace.ts';
 import { FIRST_WAVE } from './wave.ts';
 
 /** What one attempt shares between its grading steps. */
@@ -364,16 +364,9 @@ interface SessionTarget {
 
 async function storeSession(
 	{ staging, invocation, spell, digests }: SessionTarget,
-	{
-		home,
-		cwd,
-		state,
-		worlds,
-		versions,
-		plugins,
-		agent: { outcome, session, changes, calls, handlers },
-	}: Launched,
+	{ home, cwd, state, worlds, versions, plugins, agent }: Launched,
 ) {
+	const { outcome, session, changes, handlers } = agent;
 	const observed = observeSession(plugins, outcome.observed);
 	const locations = locationsOf({ invocation, cwd, home, state }, plugins, spell);
 	const stored = {
@@ -384,19 +377,18 @@ async function storeSession(
 		observed: digestObserved(observed, handlers, digests),
 		...scrubbedCauses(observed, locations),
 	} satisfies StoredSession;
-	return await writeSession(staging, {
-		messages: outcome.messages,
-		workspace: cwd,
-		worlds,
-		stored,
-		locations,
-		trace: {
-			skills: skillsOf(outcome.invoked),
-			// Graders read the calls as JSON, the same as in a later invocation that reuses them.
-			calls: Calls.parse(calls),
-			servers: worlds.map(({ server: { id } }) => id),
-		},
-	});
+	const [sessionWrite, evidenceWrite] = await Promise.allSettled([
+		writeSession(staging, {
+			messages: outcome.messages,
+			workspace: cwd,
+			worlds,
+			stored,
+			locations,
+		}),
+		writeEvidence(staging, agent, locations),
+	]);
+	settledValue(evidenceWrite);
+	return settledValue(sessionWrite);
 }
 
 /**
@@ -480,10 +472,11 @@ async function gradeEntry(
 ) {
 	const file = join(job.case.directory, '+graders', id);
 	const gradeKey = digestValue({
+		normalization: NORMALIZATION_VERSION,
 		session: key,
 		grader: id,
 		files: await checkDigests.get(file),
-		// The transcript lists the tools of every server. The session key leaves out the servers outside the set.
+		// The trace lists the tools of every server. The session key leaves out the servers outside the set.
 		tools: servers
 			.values()
 			.map(({ server }) => [server.id, server.tools.map(({ name }) => name)] as const)
@@ -493,15 +486,19 @@ async function gradeEntry(
 }
 
 async function openContext(
-	{ invocation: { store, servers: suite, runtime }, job, generation }: Graded,
+	{ invocation: { store, servers: suite, sandbox }, job, generation }: Graded,
 	changes: StoredSession['changes'],
 	disposables: AsyncDisposableStack,
 ) {
-	const [messages, { servers, calls, skills }] = await Promise.all([
+	const [messages, { open, calls, skills, tools, dispatches }] = await Promise.all([
 		store.readMessages(generation, job.attempt),
-		store.readTrace(generation, job.attempt),
+		readEvidence(store.attemptDirectory(generation, job.attempt)),
 	]);
-	const snapshots = await store.readDatabases(generation, job.attempt, servers);
+	const servers = Object.keys(calls);
+	const [{ native, activity }, snapshots] = await Promise.all([
+		sandbox.sessions.evidence(open, tools),
+		store.readDatabases(generation, job.attempt, servers),
+	]);
 
 	const databases = snapshots.map(([id, snapshot]) => {
 		const digested = suite.get(id);
@@ -515,8 +512,12 @@ async function openContext(
 
 	const { workspace } = store.evidence(generation, job.attempt);
 	return {
-		runtime,
-		transcript: createTranscript({
+		runtime: native.runtime,
+		native,
+		trace: createTrace({
+			activity,
+			main: native.main,
+			dispatches,
 			messages,
 			calls: suiteCalls(
 				suite.values().map(({ server }) => server),
@@ -535,6 +536,7 @@ async function judgeAttempt(graded: Graded, judge: Judge, evidence: SharedEviden
 	const { overrides, votes } = resolveJudge(settings.judge.harness, judge);
 
 	const judgementKey = digestValue({
+		rendering: 1,
 		session: key,
 		judge: judge.id,
 		instructions: SYSTEM_PROMPT,

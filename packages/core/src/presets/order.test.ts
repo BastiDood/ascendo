@@ -58,33 +58,11 @@ describe(gradeOrder, () => {
 		});
 	});
 
-	test('skips a step that the Runtime has no tool for and keeps its number', () => {
-		expect.assertions(2);
-
-		const uses = ['search', 'apply_patch'];
-		const steps = [stepOf('search', uses), { names: ['Write'] }, stepOf('apply_patch', uses)];
-
-		expect(gradeOrder(steps, 'codex')).toStrictEqual({
-			score: 1,
-			rationale:
-				'The tool uses follow `search` -> `apply_patch`. Step 2 (`Write`) has no tool for `codex`.',
-		});
-		expect(
-			gradeOrder([stepOf('apply_patch', ['search']), { names: ['Write'] }], 'codex'),
-		).toStrictEqual({
-			score: 0,
-			rationale:
-				'The tool uses must follow `apply_patch`. Step 1 (`apply_patch`) has no use.',
-		});
-	});
-
-	test('names every tool of a skipped step', () => {
+	test('fails when a missing Runtime mapping would leave only one step', () => {
 		expect.assertions(1);
-
-		expect(gradeOrder([{ names: ['Edit', 'apply_patch'] }], 'other')).toStrictEqual({
-			score: 1,
-			rationale: 'Step 1 (`Edit` or `apply_patch`) has no tool for `other`.',
-		});
+		expect(
+			gradeOrder([{ names: ['Read'] }, stepOf('search', ['search'])], 'codex'),
+		).toStrictEqual({ score: 0, rationale: 'Step 1 (`Read`) has no tool for `codex`.' });
 	});
 });
 
@@ -94,5 +72,8 @@ function stepsOf(names: readonly string[], uses: readonly string[]) {
 
 /** A step that matches every use of the tool `name` in `uses`. */
 function stepOf(name: string, uses: readonly string[]) {
-	return { names: [name], matches: uses.map(used => used === name) };
+	return {
+		names: [name],
+		matches: uses.flatMap((value, index) => (value === name ? [{ value, index }] : [])),
+	};
 }

@@ -11,7 +11,6 @@ export type {
 	ToolUse,
 	ToolUsePart,
 	SkillRun,
-	Transcript,
 	TranscriptPart,
 	Trigger,
 	TriggerKind,
@@ -56,6 +55,7 @@ export type { Database, Register, Servers } from '#contract/servers.ts';
 export type { Runtime, Runtimes } from '#contract/runtimes.ts';
 export type {
 	AudioBlock,
+	BlocksResult,
 	BlobResource,
 	Call,
 	CallResult,

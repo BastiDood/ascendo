@@ -6,7 +6,7 @@ import { z } from 'zod';
 
 import type { ExcerptId } from '#adapter/harness.ts';
 import { logsDirectory, storeDirectory } from '#artifacts.ts';
-import type { Message, SkillRun, WorkspaceChange } from '#contract/grade.ts';
+import type { Message, WorkspaceChange } from '#contract/grade.ts';
 
 import type { Condition } from './condition.ts';
 import { ifExists, move, readJson, removeTree, writeJson } from './files.ts';
@@ -24,30 +24,22 @@ import { Score, Verdict, type Judged } from './grade/index.ts';
 import { readRecordingMeta, replaceLocations, type Locations } from './history/index.ts';
 import { forEachInPool } from './pool/index.ts';
 import { SessionDescription, statusOf } from './session.ts';
+import { settleAll } from './settle.ts';
 import { readDatabase, workspaceOf, writeWorldState, type WorldState } from './snapshot.ts';
 
 const SESSION = 'session.json';
-const TRACE = 'trace.json';
 const GRADE = 'grade.json';
 const JUDGEMENT = 'judgement.json';
-const TRANSCRIPT = 'transcript.jsonl';
+const TRANSCRIPT = 'messages.jsonl';
 const PLAN = '.json';
 const MARK = 'mark';
 
 const StoredJson = z.json();
 
-/** `calls[server][tool]`; a fresh run holds whatever the tools returned, which graders must see as JSON. */
-export const Calls = z.record(z.string(), z.record(z.string(), z.array(z.json())));
-
 const Change = z.strictObject({
 	path: z.string(),
 	status: z.enum(['created', 'modified', 'deleted']),
 }) satisfies z.ZodType<WorkspaceChange>;
-
-const StoredSkillRun = z.strictObject({
-	plugin: z.string().exactOptional(),
-	name: z.string(),
-}) satisfies z.ZodType<SkillRun>;
 
 /** What every reuse reads, so that a cached rerun parses no tool call. */
 const StoredSession = z.strictObject({
@@ -79,14 +71,6 @@ export interface StoredSessionAttempt extends StoredAttempt {
 	readonly attempt: number;
 	readonly session?: StoredSession;
 }
-
-/** What only a `.ts` grader that runs reads. */
-const StoredTrace = z.strictObject({
-	skills: z.array(StoredSkillRun),
-	calls: z.record(z.string(), z.record(z.string(), z.array(StoredJson))),
-	servers: z.array(z.string()),
-});
-export type StoredTrace = z.infer<typeof StoredTrace>;
 
 /** A cache entry that a step reads, or fills in a staging directory that replaces `directory`. */
 export interface Entry<Value> {
@@ -165,15 +149,6 @@ export class Store {
 	 */
 	rawLogOf(entry: string) {
 		return join(this.logsOf(entry), 'raw.jsonl');
-	}
-
-	/** The session of a stored attempt wrote its trace. A missing trace is thus a broken entry. */
-	async readTrace(generation: Generation, attempt: number) {
-		const text = await readFile(
-			join(this.attemptDirectory(generation, attempt), TRACE),
-			'utf8',
-		);
-		return StoredTrace.parse(JSON.parse(text));
 	}
 
 	/** The score of one `.ts` grader with `cache` before its weight and failure settings apply. */
@@ -459,7 +434,6 @@ async function readAttempt(directory: string, attempt: number) {
 export interface FinishedSession extends WorldState {
 	readonly messages: readonly Message[];
 	readonly stored: StoredSession;
-	readonly trace: StoredTrace;
 	/** Every stored file of the attempt is scrubbed of them, so that it names no path of the session. */
 	readonly locations: Locations;
 }
@@ -467,20 +441,19 @@ export interface FinishedSession extends WorldState {
 /** The stored session as a later invocation reads it back. A fresh run then reports the same data as its reuse. */
 export async function writeSession(
 	staging: string,
-	{ messages, stored, trace, locations, ...state }: FinishedSession,
+	{ messages, stored, locations, ...state }: FinishedSession,
 ) {
 	const transcript = messages.map(message => `${JSON.stringify(message)}\n`).join('');
 	const session = replaceLocations(jsonOf(stored), locations);
-	await Promise.all([
+	await settleAll([
 		writeFile(join(staging, TRANSCRIPT), replaceLocations(transcript, locations)),
 		writeFile(join(staging, SESSION), session),
-		writeFile(join(staging, TRACE), replaceLocations(jsonOf(trace), locations)),
 		writeWorldState(staging, state),
 	]);
 	return StoredSession.parse(JSON.parse(session));
 }
 
-function jsonOf(value: StoredSession | StoredTrace) {
+function jsonOf(value: StoredSession) {
 	return `${JSON.stringify(value, null, '\t')}\n`;
 }
 

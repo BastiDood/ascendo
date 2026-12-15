@@ -9,7 +9,7 @@ import type { ReadBlock, ReadResult } from './files.ts';
 
 export interface Converted {
 	readonly response: ToolResponse;
-	/** What graders see in `transcript.calls`. */
+	/** What graders see in `trace.calls`. */
 	readonly recorded: CallResult<JsonValue>;
 	/** The value of a `structured()` result. The output schema validates it. */
 	readonly structured?: JsonObject;
