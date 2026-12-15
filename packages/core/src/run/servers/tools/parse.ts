@@ -24,33 +24,30 @@ const ContentBase = {
 	annotations: Annotations.exactOptional(),
 };
 
+const Text = z.strictObject({ type: z.literal('text'), text: z.string() });
+const Media = { data: z.string(), mimeType: z.string() };
+const Image = z.strictObject({ type: z.literal('image'), ...Media });
+const Audio = z.strictObject({ type: z.literal('audio'), ...Media });
+const Resource = z.strictObject({
+	type: z.literal('resource'),
+	resource: z.strictObject({ uri: z.string(), mimeType: z.string(), blob: z.string() }),
+});
+const Link = z.strictObject({
+	type: z.literal('resource_link'),
+	uri: z.string(),
+	name: z.string(),
+	mimeType: z.string().exactOptional(),
+	description: z.string().exactOptional(),
+});
+
+export const ResponseBlock = z.discriminatedUnion('type', [Text, Image, Audio, Resource, Link]);
+
 const ContentBlock = z.discriminatedUnion('type', [
-	z.strictObject({ ...ContentBase, type: z.literal('text'), text: z.string() }),
-	z.strictObject({
-		...ContentBase,
-		type: z.literal('image'),
-		data: z.string(),
-		mimeType: z.string(),
-	}),
-	z.strictObject({
-		...ContentBase,
-		type: z.literal('audio'),
-		data: z.string(),
-		mimeType: z.string(),
-	}),
-	z.strictObject({
-		...ContentBase,
-		type: z.literal('resource'),
-		resource: z.strictObject({ uri: z.string(), mimeType: z.string(), blob: z.string() }),
-	}),
-	z.strictObject({
-		...ContentBase,
-		type: z.literal('resource_link'),
-		uri: z.string(),
-		name: z.string(),
-		mimeType: z.string().exactOptional(),
-		description: z.string().exactOptional(),
-	}),
+	Text.extend(ContentBase),
+	Image.extend(ContentBase),
+	Audio.extend(ContentBase),
+	Resource.extend(ContentBase),
+	Link.extend(ContentBase),
 	z.strictObject({ ...ContentBase, type: z.literal('file'), url: z.string() }),
 ]);
 
