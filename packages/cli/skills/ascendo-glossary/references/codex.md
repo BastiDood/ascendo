@@ -21,24 +21,17 @@ See [web search modes](https://learn.chatgpt.com/docs/config-file/config-basic.m
 
 ## Tool Names
 
-Ascendo names each tool use of Codex in the transcript:
+Use the request names in `trace.toolUses`. A Codex rollout is the persisted history of one thread. A request retains its native name and optional namespace. Custom tools such as `apply_patch` can take an opaque string. A completed command can appear without a corresponding request. Inspect `trace.events` for such completions. Ascendo does not infer file reads from shell commands.
 
-| Tool Use         | Name                    | Input                           |
-| ---------------- | ----------------------- | ------------------------------- |
-| Shell Command    | `shell`                 | `{ command }`                   |
-| File Change      | `apply_patch`           | `{ changes: [{ path, kind }] }` |
-| Web Action       | `web_search`            | `{ query, action }`             |
-| Fake Server Tool | `mcp__<server>__<tool>` | the input as sent               |
+Use `{ server, tool }` to name a Fake Server Tool. Use `toolsCalledInOrder` when acceptance at the servers matters. Separate rollouts do not give a reliable order between threads.
 
-Use these names in `toolUsed` and under `codex` in `toolsUsedInOrder`.
-
-Each completed `web_search` item on the main thread counts once. `action.type` distinguishes `search`, `open_page`, and `find_in_page`. One search can include several queries in `action.queries`.
+Each completed `web_search` item appears once in the main conversation with `{ query, action }` when an action is available. A completion alone does not establish a request. `action.type` distinguishes `search`, `open_page`, and `find_in_page`. One search can include several queries in `action.queries`.
 
 ## Triggers
 
 - A prompt that mentions `$<plugin>:<skill>` fires that skill.
 - Otherwise, a skill fires only when a successful shell command prints its `SKILL.md` with the `name: <skill>` line. A check for the file or a glob does not count.
-- A skill that only a subagent reads does not count. Neither does a skill that the model follows from its description alone.
+- A subagent's successful read counts when its own history shows the skill name. Each skill counts once per thread. Following the description alone does not count.
 
 ## Gotchas
 
