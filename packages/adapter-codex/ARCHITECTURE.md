@@ -121,6 +121,8 @@ A Vote runs in the `read-only` sandbox of Codex. The Harness passes the system p
 
 ## Session Evidence
 
+The Harness uses the file reads that Codex identifies in a completed command. It resolves relative paths against the command directory. It never parses shell text. A command can describe several reads. The status and timing apply to the whole command. The original item retains every classification.
+
 A rollout is the native JSONL history of one thread. The Harness retains each rollout. It keeps the SDK stream separately. SDK display IDs do not identify model calls. The trace reads requests and outputs by native call ID within a rollout. Completed items give additional command, patch, MCP, and subagent evidence. A completed command need not have a separate model request. The Harness infers no request from such a completion. The main conversation marks operations derived from completed SDK items. The trace keeps the original function argument string even when Codex rejects the request before dispatch. It also retains available reasoning text, agent interactions, and interruptions.
 
 The main thread excludes the restored Recording from grading. A delegated thread excludes the prefix before its first owned ordinal. A fork without a known boundary contributes no requests and leaves a gap. Spawn records link parent Tool IDs to child threads. Separate histories establish no shared order. Observation can conservatively include inherited reads.

@@ -173,6 +173,10 @@ A `.ts` Grader default-exports a check function and its metadata: `weight` (defa
 
 The request order preset checks the first matching use of each step. Intervening uses may occur. A later step that occurs too early fails unless the use also matches an earlier step. A missing Runtime mapping fails. A sequence can span one SDK stream or one native thread history. A selector for an agent requires the entire sequence within one instance. The stricter order requires a successful completion before the next request. The separate Fake Server order preset compares acceptance across all threads. It can also require a return before the next dispatch.
 
+An execution represents a named operation or a Tool result with a known status and an unambiguous request. A model-facing output alone can describe a rejection. It contributes no execution. The trace indexes executions by completion event in source order. An execution can have several Harness-reported actions. A matching execution counts once. The strict execution order requires each preceding operation to succeed before the next starts. It compares the reported end and start times within one source. Without both times it requires a result before the next request.
+
+A delegated thread selector includes every observed subagent at any depth. An ordered check must match in one instance. Counts span the selected threads. The agent count checks the parent against the selector and counts each distinct child once. An omitted agent name includes unnamed children.
+
 Only a final assistant message can supply the reply. An error, a partial answer, or a message that requests a Tool supplies no reply. A trailing Tool result never promotes earlier progress text to a reply.
 
 Each event has an identity separate from its native Tool ID. A missing native thread ID stays absent. A parent Tool ID alone does not identify a thread. The trace keeps source order within a log or transcript. It establishes no order between independent histories from their timestamps. A Fake Server call can link to a request only through an unambiguous native ID. The Harness resolves server and Tool names. Scripts stay opaque. An input keeps its JSON text only where the Harness supplies it.
@@ -180,7 +184,7 @@ Each event has an identity separate from its native Tool ID. A missing native th
 A Grader receives:
 
 - the Runtime of the Harness that ran the Session.
-- the normalized trace with the main conversation, optional reply, observed events, threads, agents, Tool requests, skill runs, Fake Server calls, and known gaps in the evidence.
+- the normalized trace with the main conversation, optional reply, observed events, threads, agents, Tool requests, executions, skill runs, Fake Server calls, and known gaps in the evidence.
 - the native log and transcripts. Core opens each source on demand. It decodes the complete source once through the Harness. Normalization and all Graders of the Run share the pending read and the decoded entries. Each entry retains its redacted JSON value.
 - the copy of the final Workspace and the list of changed paths. Ascendo compares content hashes from the start and the end of the Run.
 - `db`: the final database of each Fake Server. `PRAGMA query_only` is on. An accidental write therefore fails.

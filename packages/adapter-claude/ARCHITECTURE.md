@@ -165,6 +165,8 @@ A Vote has no MCP servers, its own system prompt, and the permission mode `dontA
 
 ## Session Evidence
 
+A Read request identifies the file by its input path. The matching Tool result supplies the execution and its status. A successful result before the next request establishes strict execution order in the SDK stream. A resumed agent keeps its thread identity.
+
 The SDK forwards subagent text and thinking alongside Tool requests and results. The log preserves the order of these emissions across threads. A shared response ID groups blocks from the same response. A Tool result can arrive after a later request. A background launch result does not end the subagent.
 
 The main conversation omits blocks that Claude Code explicitly replaces. An interrupted response remains visible as a partial answer. A later response has its own blocks. The log retains the original emissions.
