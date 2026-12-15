@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { AscendoError } from '#errors.ts';
 
 import type { Condition } from './condition.ts';
-import { turnKey, type Turn } from './discover/index.ts';
+import { ownOverrides, turnKey, type Turn } from './discover/index.ts';
 import { chooseGeneration, digestObserved, type Generation } from './generation.ts';
 import {
 	copyRecording,
@@ -19,7 +19,6 @@ import type { Invocation } from './invocation.ts';
 import {
 	chainKey,
 	launch,
-	ownOverrides,
 	sessionKey,
 	startAfter,
 	worldStart,

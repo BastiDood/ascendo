@@ -52,22 +52,19 @@ export type FrontMatterRecord = z.infer<typeof FrontMatterRecord>;
 
 /**
  * Takes the section of each harness out of the front matter `attrs`, so that the rest parses
- * strictly. Each section must pass the `overrides` of its harness. A harness without a section
- * gets none.
+ * strictly. Each section must pass the `overrides` of its harness. A Harness without a section
+ * gets an empty object.
  */
 export async function splitOverrides(
 	attrs: FrontMatterRecord,
 	harnesses: readonly Pick<Harness, 'id' | 'overrides'>[],
 	file: string,
 ) {
-	const named = harnesses.reduce<Pick<Harness, 'id' | 'overrides'>[]>((found, harness) => {
-		if (Object.hasOwn(attrs, harness.id)) found.push(harness);
-		return found;
-	}, []);
-	const ids = new Set(named.map(({ id }) => id));
+	const ids = new Set(harnesses.map(({ id }) => id));
 	const rest = Object.fromEntries(Object.entries(attrs).filter(([key]) => !ids.has(key)));
 	const sections = await Promise.all(
-		named.map(async ({ id, overrides }) => {
+		harnesses.map(async ({ id, overrides }) => {
+			if (!Object.hasOwn(attrs, id)) return [id, {}] satisfies [string, JsonObject];
 			const result = await overrides['~standard'].validate(attrs[id]);
 			if (typeof result.issues !== 'undefined') {
 				throw new InvalidOverridesError(file, id, result.issues);
@@ -76,7 +73,7 @@ export async function splitOverrides(
 		}),
 	);
 
-	return { rest, overrides: Object.fromEntries(sections) };
+	return { rest, overrides: new Map(sections) };
 }
 
 /** Every suite file is parsed here once, so that nothing downstream handles unparsed values. */

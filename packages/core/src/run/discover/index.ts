@@ -27,7 +27,7 @@ import {
 	type ConversationFiles,
 	type TurnFile,
 } from './conversations.ts';
-import { checkHarnessIds, checkHarnessSet, judgesOf } from './harnesses.ts';
+import { checkHarnessIds, selectHarnesses, judgesOf } from './harnesses.ts';
 import {
 	ConfigModule,
 	GraderModule,
@@ -80,8 +80,16 @@ export class CaseStartStateError extends AscendoError {
 	}
 }
 
-/** The overrides that a front matter gives each harness by harness ID. A harness without a section has none. */
-export type Overrides = Readonly<Record<string, JsonObject>>;
+/** Discovery supplies one section for each applicable Harness. */
+export type Overrides = ReadonlyMap<string, JsonObject>;
+
+export function ownOverrides(overrides: Overrides, harness: string) {
+	const section = overrides.get(harness);
+	if (typeof section === 'undefined') {
+		throw new TypeError(`Discovery resolved no overrides for ${harness}.`);
+	}
+	return section;
+}
 
 export interface Judge {
 	readonly id: string;
@@ -136,8 +144,8 @@ export interface Case {
 	readonly continues?: Turn;
 	/** The plugins that the plugin condition loads, sorted; a continued case loads the plugins of its turn. */
 	readonly plugins: readonly string[];
-	/** The IDs of the harnesses that run the case; absent when every harness runs it. */
-	readonly harness?: readonly string[];
+	/** The IDs of the Harnesses that run this Case. */
+	readonly harness: ReadonlySet<string>;
 }
 
 /** A plugin of the source with the one snapshot of its bytes that the scope of every harness reads. */
@@ -160,7 +168,7 @@ export async function discoverSuite(suite: string, plugins: readonly DiscoveredP
 	]);
 
 	const harnesses = harnessesOf(config);
-	checkHarnessIds(harnesses);
+	const ids = checkHarnessIds(harnesses);
 	const judges = judgesOf(harnesses);
 
 	const [servers, cases, conversations] = await Promise.all([
@@ -185,14 +193,6 @@ export async function discoverSuite(suite: string, plugins: readonly DiscoveredP
 		plugins.map(({ contents }) => contents),
 	);
 
-	const ids = new Set(harnesses.map(({ id }) => id));
-	for (const {
-		id,
-		frontMatter: { harness },
-	} of cases) {
-		if (typeof harness !== 'undefined') checkHarnessSet(`Case ${id}`, harness, ids);
-	}
-
 	checkAdapters(config, servers);
 
 	const names = plugins.map(({ name }) => name);
@@ -214,6 +214,7 @@ export async function discoverSuite(suite: string, plugins: readonly DiscoveredP
 		known,
 		fallback: pluginSetOf('+config.ts', config.plugins, names, known),
 		servers,
+		harnesses: ids,
 		database: config.database,
 		scopes: [...scopes],
 	};
@@ -366,6 +367,7 @@ interface Links {
 	readonly known: ReadonlySet<string>;
 	readonly fallback: readonly string[];
 	readonly servers: readonly Server[];
+	readonly harnesses: ReadonlySet<string>;
 	readonly database: DatabaseAdapter | undefined;
 	readonly scopes: readonly HarnessScopes[];
 }
@@ -410,15 +412,17 @@ function linkConversation(
 function linkCase(
 	{ frontMatter, world, workspace, ...evalCase }: LoadedCase,
 	turns: ReadonlyMap<string, Turn>,
-	{ known, fallback, servers, database, scopes }: Links,
+	{ known, fallback, servers, database, scopes, harnesses }: Links,
 ) {
-	const { role, triggers, harness } = frontMatter;
+	const { role, triggers } = frontMatter;
 	const owner = `Case ${evalCase.id}`;
-	const ownScopes = scopes.filter(([id]) => harness?.includes(id) ?? true);
+	const harness = selectHarnesses(owner, frontMatter.harness, harnesses);
+	const ownScopes = scopes.filter(([id]) => harness.has(id));
 	if (typeof frontMatter.after === 'undefined') {
 		const set = pluginSetOf(owner, frontMatter.plugins, fallback, known);
 		const linked: Writable<Case> = {
 			...evalCase,
+			harness,
 			role,
 			plugins: set,
 			triggers: resolveTriggers(evalCase.id, triggers, set, ownScopes),
@@ -430,13 +434,13 @@ function linkCase(
 			),
 		};
 		if (typeof workspace !== 'undefined') linked.workspace = workspace;
-		if (typeof harness !== 'undefined') linked.harness = harness;
 		return linked;
 	}
 
 	const continues = continuedTurn(owner, turns, frontMatter.after);
-	const continued: Writable<Case> = {
+	return {
 		...evalCase,
+		harness,
 		role,
 		plugins: continues.plugins,
 		triggers: resolveTriggers(evalCase.id, triggers, continues.plugins, ownScopes),
@@ -447,9 +451,7 @@ function linkCase(
 			database,
 		),
 		continues,
-	};
-	if (typeof harness !== 'undefined') continued.harness = harness;
-	return continued;
+	} satisfies Case;
 }
 
 async function loadJudge(suite: string, { id, file }: GraderFile, judges: readonly Harness[]) {

@@ -10,7 +10,14 @@ import { toPosix } from '#posix.ts';
 import { namedTriggers, skillsOf, triggersOf } from './agent/invoked.ts';
 import type { Condition } from './condition.ts';
 import { digestValue } from './digest/index.ts';
-import { turnKey, type Judge, type Case, type NamedGrader, type Turn } from './discover/index.ts';
+import {
+	ownOverrides,
+	turnKey,
+	type Judge,
+	type Case,
+	type NamedGrader,
+	type Turn,
+} from './discover/index.ts';
 import { readJson, readUnless, replaceDirectory, writeJson } from './files.ts';
 import {
 	checkGeneration,
@@ -35,7 +42,6 @@ import type { Invocation } from './invocation.ts';
 import {
 	chainKey,
 	launch,
-	ownOverrides,
 	sessionKey,
 	startAfter,
 	worldStart,

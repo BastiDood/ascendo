@@ -196,9 +196,7 @@ export async function runSuite({
 	// Every harness reads its pin before any session runs, so that a broken pin costs nothing.
 	const started = await Promise.all(
 		harnessesOf(config).reduce<Promise<StartedHarness>[]>((starts, harness) => {
-			const own = cases.filter(
-				({ harness: set }) => typeof set === 'undefined' || set.includes(harness.id),
-			);
+			const own = cases.filter(({ harness: set }) => set.has(harness.id));
 			if (own.length > 0) starts.push(startHarness(shared, harness, own));
 			return starts;
 		}, []),

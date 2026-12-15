@@ -45,10 +45,17 @@ export function checkHarnessIds(harnesses: readonly Harness[]) {
 		if (seen.has(id)) throw new DuplicateHarnessError(id);
 		seen.add(id);
 	}
+	return seen;
 }
 
-/** The harnesses that a case names must be harnesses of the suite. */
-export function checkHarnessSet(owner: string, set: readonly string[], ids: ReadonlySet<string>) {
+/** A Case runs on every configured Harness unless it selects a subset. */
+export function selectHarnesses(
+	owner: string,
+	set: readonly string[] | undefined,
+	ids: ReadonlySet<string>,
+) {
+	if (typeof set === 'undefined') return ids;
 	const unknown = set.find(id => !ids.has(id));
 	if (typeof unknown !== 'undefined') throw new UnknownHarnessError(owner, unknown);
+	return new Set(set);
 }

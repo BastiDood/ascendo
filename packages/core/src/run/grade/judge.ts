@@ -6,7 +6,7 @@ import { z } from 'zod';
 
 import { AscendoError } from '#errors.ts';
 import type { Sandbox } from '#run/agent/index.ts';
-import type { Judge } from '#run/discover/index.ts';
+import { ownOverrides, type Judge } from '#run/discover/index.ts';
 import { emptySessionDirectories, type SessionPaths } from '#run/homes.ts';
 import { redactValue } from '#run/redact.ts';
 import { describeSession, ownTotals, type SessionDescription, type Totals } from '#run/session.ts';
@@ -160,7 +160,7 @@ async function castInSlot(
 
 /** The overrides that a judge gives the judge harness `harness` and its votes. */
 export function resolveJudge(harness: string, { frontMatter: { votes }, overrides }: Judge) {
-	return { overrides: overrides[harness] ?? {}, votes };
+	return { overrides: ownOverrides(overrides, harness), votes };
 }
 
 async function castVote({ vote, rubric, overrides, paths, raw, sandbox, signal }: BallotOptions) {

@@ -34,7 +34,10 @@ describe('judge settings resolution', () => {
 		const judge = {
 			id: 'fruits',
 			frontMatter: { votes: 3, weight: 2, required: false },
-			overrides: { claude: { effort: 'high' } },
+			overrides: new Map([
+				['claude', { effort: 'high' }],
+				['codex', {}],
+			]),
 			rubric: 'Is it ripe?',
 		};
 

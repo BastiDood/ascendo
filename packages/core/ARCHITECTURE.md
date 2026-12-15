@@ -35,6 +35,8 @@ The file system defines the Suite. Discovery loads and checks the whole Suite be
 
 `+config.ts` exports the configuration of the Suite. The Harness is mandatory. It carries its own settings.
 
+Each default has one owner. Discovery resolves inherited settings before it returns the Suite. Downstream systems use the resolved values.
+
 - `harness` is one Harness or a list of them (see [Harnesses](#harnesses)). Core holds no setting of a model. Each Harness defines its own settings and checks them.
 - `judge` is an optional field of a Harness. It names the Harness whose Sessions cast the Votes. It can be the same adapter with other settings or another adapter. Without it, the Harness judges its own Runs with its own settings.
 - `database` is the optional database adapter of the Fake Servers (see [Fake Servers](#fake-servers)).

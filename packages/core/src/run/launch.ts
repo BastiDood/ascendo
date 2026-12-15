@@ -3,7 +3,7 @@ import type { JsonObject } from 'type-fest';
 import { prepareHome, runAgent, type AgentResult, type AgentRun } from './agent/index.ts';
 import type { Condition } from './condition.ts';
 import { digestValue } from './digest/index.ts';
-import type { Overrides, ServerStart, Turn } from './discover/index.ts';
+import { ownOverrides, type Overrides, type ServerStart, type Turn } from './discover/index.ts';
 import type { Generation } from './generation.ts';
 import { readSession, type Recording } from './history/index.ts';
 import type { SessionPaths } from './homes.ts';
@@ -187,11 +187,6 @@ function versionsOf(start: Start, version: string): readonly [string, ...string[
 		case 'recording':
 			return [version, ...start.recording.versions.filter(own => own !== version)];
 	}
-}
-
-/** The section of `harness` in the overrides of a front matter; none without one. */
-export function ownOverrides(overrides: Overrides, harness: string) {
-	return overrides[harness] ?? {};
 }
 
 /**

@@ -1,8 +1,8 @@
 import { digestValue } from '#run/digest/index.ts';
-import type { Case, Turn } from '#run/discover/index.ts';
+import { ownOverrides, type Case, type Turn } from '#run/discover/index.ts';
 import { resolveJudge } from '#run/grade/index.ts';
 import type { Invocation } from '#run/invocation.ts';
-import { ownOverrides, serverDigests } from '#run/launch.ts';
+import { serverDigests } from '#run/launch.ts';
 import { startCopyOf } from '#run/starts.ts';
 
 /**

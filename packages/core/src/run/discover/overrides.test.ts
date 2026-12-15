@@ -18,7 +18,10 @@ describe(splitOverrides, () => {
 
 		expect(split).toStrictEqual({
 			rest: { role: 'target' },
-			overrides: { claude: { effort: 'high' } },
+			overrides: new Map([
+				['claude', { effort: 'high' }],
+				['codex', {}],
+			]),
 		});
 	});
 
@@ -27,7 +30,16 @@ describe(splitOverrides, () => {
 
 		const split = await splitOverrides({ codex: { effort: 'high' } }, [CLAUDE], 'a.md');
 
-		expect(split).toStrictEqual({ rest: { codex: { effort: 'high' } }, overrides: {} });
+		expect(split).toStrictEqual({
+			rest: { codex: { effort: 'high' } },
+			overrides: new Map([['claude', {}]]),
+		});
+	});
+
+	test('gives an omitted constructor section empty overrides', async () => {
+		expect.assertions(1);
+		const { overrides } = await splitOverrides({}, [{ ...CLAUDE, id: 'constructor' }], 'a.md');
+		expect(overrides.get('constructor')).toStrictEqual({});
 	});
 
 	test('rejects a section that the harness does not accept', async () => {

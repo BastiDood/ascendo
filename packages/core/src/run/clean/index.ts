@@ -80,9 +80,7 @@ export async function clean({ aggressive, ...source }: CleanOptions) {
 			const [reached, listed] = await Promise.all([
 				reachSuite(
 					keying,
-					cases.filter(
-						({ harness: set }) => typeof set === 'undefined' || set.includes(id),
-					),
+					cases.filter(({ harness: set }) => set.has(id)),
 					{ aggressive, maxRuns: config.maxRuns },
 				),
 				listStore(store),

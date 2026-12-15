@@ -5,7 +5,7 @@ import type { Harness } from '#adapter/harness.ts';
 
 import {
 	checkHarnessIds,
-	checkHarnessSet,
+	selectHarnesses,
 	DuplicateHarnessError,
 	judgesOf,
 	UnknownHarnessError,
@@ -22,11 +22,18 @@ describe(checkHarnessIds, () => {
 	});
 });
 
-describe(checkHarnessSet, () => {
+describe(selectHarnesses, () => {
+	test('selects every configured Harness unless the Case restricts the list', () => {
+		expect.assertions(2);
+		const ids = new Set(['claude', 'codex']);
+		expect([...selectHarnesses('Case a', void 0, ids)]).toStrictEqual(['claude', 'codex']);
+		expect([...selectHarnesses('Case a', ['codex'], ids)]).toStrictEqual(['codex']);
+	});
+
 	test('rejects a harness that the suite does not run', () => {
 		expect.assertions(1);
 
-		expect(() => checkHarnessSet('Case a', ['codex'], new Set(['claude']))).toThrow(
+		expect(() => selectHarnesses('Case a', ['codex'], new Set(['claude']))).toThrow(
 			UnknownHarnessError,
 		);
 	});
