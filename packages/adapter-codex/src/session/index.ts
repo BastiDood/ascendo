@@ -129,7 +129,8 @@ export async function codexFor(
 export function isolation(
 	hidden: readonly string[],
 	{ shellTool, viewImage, updatePlan }: ToolFeatures,
-) {
+	// oxlint-disable-next-line slopstopper/no-inferrable-return-type -- Declaration emit cannot name the SDK's private CodexConfigObject (TS4058).
+): Config {
 	const features: Features = { omit_skill_descriptions: false };
 	if (typeof shellTool !== 'undefined') features.shell_tool = shellTool;
 	if (typeof viewImage !== 'undefined') features.view_image = viewImage;
