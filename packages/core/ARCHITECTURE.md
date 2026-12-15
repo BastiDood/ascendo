@@ -103,7 +103,7 @@ A Case or Turn without `after` can set `servers` to replace the Suite Server Set
 
 - An ID that `+servers/` does not have fails the Run.
 - A Case that continues a Turn and a child Turn get the Server Set of the Turn. Their front matter rejects `servers` with an error that says the key is inherited from the Turn.
-- A Fake Server outside the Server Set is absent from the Session and records no calls. In the transcript, each of its Tools has an empty list of calls. A Grader that expects none of its calls therefore passes. `db` has no database of it.
+- A Fake Server outside the Server Set is absent from the Session and records no calls. In the trace, each of its Tools has an empty list of calls. A Grader that expects none of its calls therefore passes. `db` has no database of it.
 - A Case may leave out a server that one of its Plugins declares. Its Sessions then model a user who has not signed in to the server of the Plugin.
 
 ### Cases
@@ -120,7 +120,7 @@ A Case or Turn without `after` can set `servers` to replace the Suite Server Set
 
 The front matter of a Case is either a root shape or a continuing shape. The root shape has no `after`. The continuing shape has `after` and rejects `plugins` and `servers`.
 
-`+world.ts` exports the World: the rows of each Fake Server database and the faults of each Tool. A fault replaces the result of a matching call with a Tool error. Its `attempt` names the one call of the Tool that fails. Without `attempt`, every call fails. Each Session numbers the calls of each Tool from 1 in dispatch order. Graders see the calls in that order even when a later call finishes first.
+`+world.ts` exports the World: the rows of each Fake Server database and the faults of each Tool. A fault replaces the result of a matching call with a Tool error. Its `attempt` names the one call of the Tool that fails. Without `attempt`, every call fails. Each Session numbers the calls of each Tool from 1 in dispatch order. Graders see the calls in that order even when a later call finishes first. Each call keeps the arguments as dispatched before validation. Grader evidence preserves the order of every block list, including a single text block. A returned string stays text.
 
 - A Case has one World. To test a variation, create a separate Case.
 - A World seeds only the Fake Servers that it names. The other Fake Servers of the Server Set start empty.
@@ -165,27 +165,34 @@ Each `.ts` or `.md` file directly in `+graders/` is one Grader. The file name is
 
 Two independent settings default to `false`. A score below 1 triggers `zeroOnFailure` in either Condition. It sets the Run Score to 0 even at weight 0. `propagateOnFailure` records each failed Plugin check on the Case and fails the command. Propagation alone leaves the Run Score and pass unchanged. Both settings apply to every selected Case of either Role in both Modes. Neither needs a Pin, a Trigger, or a matching Baseline Run. Neither ends a Wave early. A Judge uses the majority of its Votes.
 
-A `.ts` Grader default-exports a check function and its metadata: `weight` (default 1), `zeroOnFailure`, `propagateOnFailure`, and `cache`. The presets of core build the check function. They check the calls of a Fake Tool, the tool uses of the Harness, the runs of a skill, and the final reply. A preset that checks calls matches the input as the agent sent it. The input schema of the Tool has not transformed it yet. An expectation is a plain value, a Standard Schema, or a predicate:
+A `.ts` Grader default-exports a check function and its metadata: `weight` (default 1), `zeroOnFailure`, `propagateOnFailure`, and `cache`. The presets of core build the check function. They check the calls of a Fake Tool, the tool uses of the Harness, the runs of a skill, and the final reply. A missing reply fails a reply check. An explicit empty text block counts as a reply. Tool results in the main conversation retain their status even when they contain no text. A preset that checks calls matches the input as the agent sent it. The input schema of the Tool has not transformed it yet. An expectation is a plain value, a Standard Schema, or a predicate:
 
 - A plain value matches as a deep subset. An object matches by the keys that it lists. An array matches by its length and order. Each of its items matches by the same rule. Any other value matches with `Object.is`.
 - A schema matches when it validates the value.
 - A count is exact or a range. It defaults to at least one. On a miss, the rationale names the closest call and its issues.
 
-The order preset checks the tool uses against a list of steps. A step names a Fake Tool or a built-in tool under the key of each Runtime. A Runtime without a key skips the step. Each step matches the first use after the use of the step before it. Other uses may come in between. A use of a step before the use of the step before it fails the order. A use that also matches an earlier step is exempt. The order is the order of the main thread of the transcript. The calls of a subagent are not in it. Calls that ran in parallel can appear in either order.
+The request order preset checks the first matching use of each step. Intervening uses may occur. A later step that occurs too early fails unless the use also matches an earlier step. A missing Runtime mapping fails. A sequence can span one SDK stream or one native thread history. A selector for an agent requires the entire sequence within one instance. The stricter order requires a successful completion before the next request. The separate Fake Server order preset compares acceptance across all threads. It can also require a return before the next dispatch.
+
+Only a final assistant message can supply the reply. An error, a partial answer, or a message that requests a Tool supplies no reply. A trailing Tool result never promotes earlier progress text to a reply.
+
+Each event has an identity separate from its native Tool ID. A missing native thread ID stays absent. A parent Tool ID alone does not identify a thread. The trace keeps source order within a log or transcript. It establishes no order between independent histories from their timestamps. A Fake Server call can link to a request only through an unambiguous native ID. The Harness resolves server and Tool names. Scripts stay opaque. An input keeps its JSON text only where the Harness supplies it.
 
 A Grader receives:
 
 - the Runtime of the Harness that ran the Session.
-- the normalized transcript, the calls of each Fake Tool, every run of a skill, and two indexes of the reply and the tool uses. Ascendo computes each index on first access, freezes it, and shares it with all Graders of the Run.
+- the normalized trace with the main conversation, optional reply, observed events, threads, agents, Tool requests, skill runs, Fake Server calls, and known gaps in the evidence.
+- the native log and transcripts. Core opens each source on demand. It decodes the complete source once through the Harness. Normalization and all Graders of the Run share the pending read and the decoded entries. Each entry retains its redacted JSON value.
 - the copy of the final Workspace and the list of changed paths. Ascendo compares content hashes from the start and the end of the Run.
 - `db`: the final database of each Fake Server. `PRAGMA query_only` is on. An accidental write therefore fails.
+
+Each normalized event locates its redacted source entry. The trace keeps all linked completion observations and Fake Server dispatches. Ambiguous identifiers do not establish a link. A gap identifies the affected thread or dispatch when known. A bounded count requires complete evidence in its scope.
 
 A Grader writes no files. Every `.ts` Grader runs in every Invocation. A change of anything that it reads thus takes effect. `cache: true` reuses the score of a reused Session while the Grader, its imports, and the files of `+graders/` that are no Grader stay the same. Such a Grader must depend on nothing else.
 
 A `.md` Grader is a Judge. Its body is the rubric. Its front matter can set `votes` (a positive integer that overrides the Suite default), `weight`, `zeroOnFailure`, `propagateOnFailure`, and overrides for the judge Harness.
 
 - Each Vote is a read-only Session of the judge Harness. The Judge thus cannot change the evidence.
-- Every Judge of an Attempt shares one home. Its working directory holds a copy of the transcript and a copy of the final Workspace.
+- Every Judge of an Attempt shares one home. Its working directory holds a normalized copy of the main conversation and a copy of the final Workspace.
 - The prompt holds only the rubric inside a `<grading_criteria>` tag. The system prompt tells the Judge that the first message of the transcript is the task of the agent.
 - The Session returns a structured verdict, `PASS` or `FAIL`, and a rationale.
 - A Session that ends with an error or without a valid verdict stops the Invocation (see [Stops](#stops)).
@@ -225,10 +232,10 @@ A Run whose Trigger did not fire still counts toward the scores and the Verdict 
 3. Plan the jobs: one Recording in each Condition for each Turn that a Case needs and one Attempt for each Run of the First Wave (see [Scheduling](#scheduling)).
 4. For each Chain, take its lock, choose a Generation, and reuse what the Store holds (see [Cache](#cache) and [Concurrency](#concurrency)).
 5. For each Attempt that runs a Session, wait for the home of its Session Key and empty it. Copy the start Workspace into the working directory and record the content hash of each file. Either deserialize a copy of each template and insert the rows of the World or deserialize the databases of the Recording.
-6. Expose one MCP server for each Fake Server of the Server Set. It answers `tools/list` with the metadata of each Tool and the JSON Schema of `input` and `output`. It records every Tool call. It serves Resources if it has a catalog. The tool names are `mcp__<server>__<tool>`.
+6. Expose one MCP server for each Fake Server of the Server Set. It answers `tools/list` with the metadata of each Tool and the JSON Schema of `input` and `output`. It records every Tool call. It serves Resources if it has a catalog. The Harness maps native names to the Fake Server and Tool.
 7. Start the Session of the Harness. In the Plugin Condition, it loads the Plugin Copy of each Plugin of the Plugin Set.
-8. The Harness writes each message or event of the Session to the raw log as the Session runs. A Session that crashes thus still leaves its messages. A rerun of the Attempt replaces them. The raw log is the complete record. It names local paths, local settings, and the usage of the account. It therefore stays on this machine.
-9. After the Session, turn its reads into its Observation (see [Observation](./src/run/observe/ARCHITECTURE.md)). Compute the Workspace changes. Store the Attempt: the normalized transcript, the record that every reuse reads, the trace of the calls and the skill runs that only grading reads, the final Workspace, and the serialized databases. The normalized transcript keeps the text, thinking, tool use, and text tool results of the main thread. A Session that ends with an error result is still graded. Its Run is errored. No summary counts it. No later Invocation reuses it.
+8. The Harness writes each message or event of the Session to the raw log as the Session runs. A Session that crashes thus still leaves its messages. A rerun of the Attempt replaces them. The raw log covers the SDK stream. It can name local paths, local settings, and the usage of the account. The original stays on this machine.
+9. After the Session, turn its reads into its Observation (see [Observation](./src/run/observe/ARCHITECTURE.md)). Compute the Workspace changes. Store the Attempt: the native evidence, the normalized main conversation, the record that every reuse reads, the final Workspace, and the serialized databases. The normalized main conversation keeps the text, thinking, tool use, and text tool results of the main thread. A Session that ends with an error result is still graded. Its Run is errored. No summary counts it. No later Invocation reuses it.
 10. Grade the stored Attempt: the `.ts` Graders and the Votes of every Judge. The grading is the same whether the Session ran now or in an earlier Invocation. The databases close when the `.ts` Graders settle. The copy of the evidence for the Judges is made when the first Vote gets a slot.
 11. Score the Runs. Plan and run the Second Wave of `full` (see [Scoring](./src/run/score/ARCHITECTURE.md)).
 12. Write the report. Delete the temporary directory in all cases, an interrupt included.
@@ -274,6 +281,7 @@ Ascendo resumes by default. A Recording is stored in `.ascendo/store/<harness>/t
 
 The Chain Key covers what changes the Session:
 
+- the evidence capture version and the Observation version
 - the Condition
 - in the Plugin Condition, the surface digest and the scope digest of each Plugin of the Plugin Set (see [Plugins](./src/run/plugin/ARCHITECTURE.md#digests))
 - the Harness ID and the settings of the Harness
@@ -291,8 +299,8 @@ The Chain Key leaves out private Tool implementations and the on-demand Excerpts
 
 The Session Key is the digest of the Chain Key and the Generation. The home of a Session, the grade key, and the judgement key cover it. A reused Generation thus reuses its grades and Votes.
 
-- The grade key of a `.ts` Grader with `cache` covers the Session Key, the Grader ID, the Grader, its imports, the files of `+graders/` that are no Grader, and the Tool names of every Fake Server. The transcript lists the Tools of a server outside the Server Set too. Every other `.ts` Grader runs again on the stored Session. It has no key.
-- The judgement key of each Judge covers the Session Key, the Judge ID, the system prompt of Judges, its rubric, the judge Harness and its settings, the overrides that the Judge gives it, and its Votes. Editing one rubric or the judge settings votes only the Judges that it changes again. The judgement stores each verdict and its rationale, not a score. Changing `weight`, `zeroOnFailure`, `propagateOnFailure`, or the rule that tallies the Votes runs no Judge again. Each of them applies to the stored verdicts. The same holds for a stored score.
+- The grade key of a `.ts` Grader with `cache` covers the normalization version, the Session Key, the Grader ID, the Grader, its imports, the files of `+graders/` that are no Grader, and the Tool names of every Fake Server. The trace lists the Tools of a server outside the Server Set too. Every other `.ts` Grader runs again on the stored Session. It has no key.
+- The judgement key of each Judge covers the rendering version, the Session Key, the Judge ID, the system prompt of Judges, its rubric, the judge Harness and its settings, the overrides that the Judge gives it, and its Votes. Editing one rubric or the judge settings votes only the Judges that it changes again. The judgement stores each verdict and its rationale, not a score. Changing `weight`, `zeroOnFailure`, `propagateOnFailure`, or the rule that tallies the Votes runs no Judge again. Each of them applies to the stored verdicts. The same holds for a stored score.
 - `role` and `triggers` are no part of any key. They change only the reading of the report.
 - The globs are no part of any key. A subset reuses the Runs of the whole Suite. The whole Suite reuses the Runs of a subset.
 - The keys hash relative paths and contents. They contain no absolute path and no time. Text files hash with LF line endings. Clones on different machines and operating systems therefore compute the same keys and Case definitions. A Pin thus compares in every clone.
@@ -373,10 +381,10 @@ Every change of the Store becomes visible through one rename on the volume of th
 
 - Only finished Sessions and finished grades are stored. A Session is stored as soon as it ends. That is before grading. A stop during grading therefore keeps it. The next Invocation only grades it again.
 - An Attempt whose Session ended with an error result is never reused. The next Invocation runs it again. Its error can come from the Harness, the API, or the network. The new Session replaces the Attempt, its grades included. A Plugin Generation with fewer than 3 completed Attempts is not reused at all. Its Chain starts a new Generation (see [The First Wave as a Minimum](#the-first-wave-as-a-minimum)).
-- The stored Session of a Recording, the normalized transcript, the record, and the trace have the temporary directory of the Invocation, the working directory, the home, the state directory, and the Plugin Roots replaced by the placeholders of Recordings. A path above the temporary directory of the Invocation, such as the temp directory of the OS, keeps its spelling. Files that the agent wrote into the Workspace, rows in the databases, and the rationales of grades and judgements keep their paths.
+- The stored Session of a Recording, the native evidence, the main conversation, and the record have the temporary directory of the Invocation, the working directory, the home, the state directory, and the Plugin Roots replaced by the placeholders of Recordings. A path above the temporary directory of the Invocation, such as the temp directory of the OS, keeps its spelling. Files that the agent wrote into the Workspace, rows in the databases, and the rationales of grades and judgements keep their paths.
 - The call or the line of output of a Pessimization or a Disclosure is stored with the Attempt like its transcript. The Store scrubs its text of the locations of the Session before it writes the text as JSON. A path that the text escapes itself, such as one in a string of a script, is then still found.
 - Nothing that Ascendo stores of a Session holds the credential of the Harness. A Session can still find it. `{{ascendo:credential}}` therefore replaces its exact value. Core replaces it in what the Harness reports, in the arguments of each tool call, in the files of the Workspace, and in what a Judge reports. This happens before the Graders run. The Harness replaces it in the raw log. An encoded credential, such as Base64, does not match.
-- The raw SDK stream of each Recording, agent Session, and Vote goes to `.ascendo/local/logs/<harness>/`. Its path there is the path of its entry below `store/<harness>/`: `raw.jsonl` for a Recording or an Attempt and `<vote>.jsonl` for a Vote. Nothing reads the logs back. They record what happened for debugging.
+- The raw SDK stream of each Recording, agent Session, and Vote goes to `.ascendo/local/logs/<harness>/`. Its path there is the path of its entry below `store/<harness>/`: `raw.jsonl` for a Recording or an Attempt and `<vote>.jsonl` for a Vote. The local logs remain available for debugging. Each Attempt and Recording stores a scrubbed copy of its stream in `log.jsonl`. Its `evidence.json` maps thread IDs to numbered files in `transcripts/` by array position. It also holds the skill runs and Fake Server calls. An Attempt stores its main conversation in `messages.jsonl`. A Recording keeps a separate portable `session.jsonl` for resumption. A code Grader derives the trace in memory from the stored evidence.
 - An Invocation deletes no entry that it does not replace, except the Generations of a Chain that `--refresh` replaces. An entry of an older Chain Key stays in the Store until `asc clean` deletes it (see [Results](#results)). No read finds it until its inputs return, such as after a revert or a switch of branches. Without `--refresh`, every Generation of a Chain stays too. The lookup finds an old one again when its Observations hold, such as after a revert.
 
 ## Concurrency

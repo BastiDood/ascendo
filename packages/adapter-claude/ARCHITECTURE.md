@@ -137,7 +137,7 @@ A Session receives no other variable from the host. The host variables of a desk
 - `CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1`: no small-model request names the Session. This saves its cost in every Run.
 - `CLAUDE_CODE_SYNC_PLUGIN_INSTALL=1`: the first turn waits for the Plugins of the marketplace. Otherwise, Claude Code can install them after the Session starts.
 
-Every Session has `settingSources: []`, `strictMcpConfig: true`, and `persistSession` only for a Recording. Its `settings` set `autoMemoryEnabled: false`, `disableBundledSkills: true`, and the marketplace of its Plugins. The Harness keeps nothing in the state directory of the Session.
+Every Session has `settingSources: []`, `strictMcpConfig: true`, and `persistSession` for agent Sessions and Recordings. Its `settings` set `autoMemoryEnabled: false`, `disableBundledSkills: true`, and the marketplace of its Plugins. The Harness keeps nothing in the state directory of the Session.
 
 These settings keep the tools of each Session out of the Plugin Copy and the directories of other Sessions:
 
@@ -162,6 +162,16 @@ Auto mode refuses an action that its safety check could not judge. The Session t
 ## Judges
 
 A Vote has no MCP servers, its own system prompt, and the permission mode `dontAsk`. It gets only the `Read`, `Grep`, and `Glob` tools. The Judge thus cannot change the evidence.
+
+## Session Evidence
+
+The SDK forwards subagent text and thinking alongside Tool requests and results. The log preserves the order of these emissions across threads. A shared response ID groups blocks from the same response. A Tool result can arrive after a later request. A background launch result does not end the subagent.
+
+The main conversation omits blocks that Claude Code explicitly replaces. An interrupted response remains visible as a partial answer. A later response has its own blocks. The log retains the original emissions.
+
+Run IDs order the starts of one task even when an earlier start arrives late. A distinct dispatch identifies a resume when run IDs are unavailable. The original launch determines the parent thread unless Claude Code supplies the parent directly. Each event keeps its own Tool ID.
+
+The Harness retains the main session file and available agent files. The trace uses the stream for the current Session so a resumed conversation does not count earlier work twice. Task IDs identify subagents across resumes. Task starts and notifications retain their run IDs separately. A result keeps both its model-facing content and any native detail that the SDK supplies for that single result. An agent message keeps the parent Tool ID that Claude Code reported. The loaded Tool catalog resolves an MCP name only when the name identifies one Tool.
 
 ## Recordings
 

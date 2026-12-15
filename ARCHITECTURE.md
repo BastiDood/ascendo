@@ -1,6 +1,6 @@
 # Ascendo Architecture
 
-Ascendo evaluates Claude Code and Codex plugins. It replaces each MCP server of the Plugins under test with an offline Fake Server that keeps its state in a SQLite database. It runs each Case through a Harness, records the transcript, and grades the result.
+Ascendo evaluates Claude Code and Codex plugins. It replaces each MCP server of the Plugins under test with an offline Fake Server that keeps its state in a SQLite database. It runs each Case through a Harness, retains native evidence, and grades a normalized view of the result.
 
 This document gives the overview of the system and its data flow. Each package documents its own contract and invariants in an `ARCHITECTURE.md` of its own (see [Packages](#packages)). Keep every document current. Change it when a decision changes. Remove text that is no longer true.
 
@@ -57,6 +57,10 @@ A capitalized term in this document has the exact meaning assigned in this secti
 | Session Key   | The digest of a Chain Key and a Generation. It keys the home, the grades, and the Votes of a Session.                                                                                                                                 |
 | Store         | The paid evidence below `.ascendo/store/`: Recordings, Attempts, grades, Votes, and planned Waves. Later invocations reuse it.                                                                                                        |
 | Invocation    | One command of `asc` from its start to its report.                                                                                                                                                                                    |
+
+## Session Evidence
+
+The SDK log records the stream that a Harness receives. A native transcript holds the conversation that the Harness persisted for one thread. Both can contain evidence absent from the other. Each Harness interprets its own formats. Core combines the resulting events with the calls accepted by the Fake Servers into a normalized trace. Code Graders share that trace. Judges read the normalized main conversation and final Workspace.
 
 ## Scope
 

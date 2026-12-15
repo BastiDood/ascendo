@@ -15,7 +15,7 @@ Codex has no general built-in allowlist or separate fetch switch. The model and 
 
 ## Fake Servers
 
-Codex runs as a child process. The Harness therefore serves the Fake Servers of a Session over Streamable HTTP. Each Fake Server listens on a loopback port of its own. The config of the Session names one URL for each server and approves every call of it. A user approves a server that they installed in the same way. The transcript names each call `mcp__<server>__<tool>`. If the Fake Server has a Resource catalog, the same endpoint lists and reads its Resources.
+Codex runs as a child process. The Harness therefore serves the Fake Servers of a Session over Streamable HTTP. Each Fake Server listens on a loopback port of its own. The config of the Session names one URL for each server and approves every call of it. A user approves a server that they installed in the same way. The trace keeps the server and Tool names separately. If the Fake Server has a Resource catalog, the same endpoint lists and reads its Resources.
 
 ## Plugin Condition
 
@@ -78,7 +78,7 @@ The Harness reports each skill that the prompt mentions. It also reports a skill
 - A skill counts only when the output of the command holds the line `name: <skill>` of its front matter. A command that only tests for the file does not count. A glob names no skill. A `SKILL.md` outside the Plugins names its skill by its directory.
 - The full path of the `SKILL.md` of a skill directory of an installed Plugin names that Plugin. Any other `SKILL.md` names a skill without a Plugin.
 - Codex has no plugin agents. The Harness therefore reports no agents.
-- The stream of a thread holds no item of a subagent of Codex. A skill that only a subagent runs therefore does not count. Nor does a skill that the model applies from its description without reading its `SKILL.md`.
+- The SDK stream covers the main thread. For subagents the Harness reads successful command completions in each rollout after its inherited prefix. Each skill counts once per thread. Applying a description alone fires no Trigger.
 - Codex injects a skill that the prompt names as `$<plugin>:<skill>` into the context. The Harness reports that skill as invoked. A mention by a path is no Trigger. Its path depends on where the install lives on the machine.
 
 ## Isolation
@@ -118,6 +118,12 @@ Two writes leave the directory of the invocation:
 ## Judges
 
 A Vote runs in the `read-only` sandbox of Codex. The Harness passes the system prompt of the Judge as the developer instructions of the Session. An output schema constrains the final message. The verdict is the JSON of that message.
+
+## Session Evidence
+
+A rollout is the native JSONL history of one thread. The Harness retains each rollout. It keeps the SDK stream separately. SDK display IDs do not identify model calls. The trace reads requests and outputs by native call ID within a rollout. Completed items give additional command, patch, MCP, and subagent evidence. A completed command need not have a separate model request. The Harness infers no request from such a completion. The main conversation marks operations derived from completed SDK items. The trace keeps the original function argument string even when Codex rejects the request before dispatch. It also retains available reasoning text, agent interactions, and interruptions.
+
+The main thread excludes the restored Recording from grading. A delegated thread excludes the prefix before its first owned ordinal. A fork without a known boundary contributes no requests and leaves a gap. Spawn records link parent Tool IDs to child threads. Separate histories establish no shared order. Observation can conservatively include inherited reads.
 
 ## Recordings
 
