@@ -15,13 +15,13 @@ A change to a skill can improve the average score while breaking a workflow that
 
 ### Find the Report
 
-`asc run` prints a terminal summary per agent runtime. Its last line shows the first 8 characters of the report ID. The JSON version sits in `.ascendo/local/reports/<harness>/`. With `@ascendo/reporter-html` installed, the HTML page is in `.ascendo/local/html/harnesses/<harness>/`.
+`asc run` prints a summary and the first eight characters of the report ID for each agent runtime. Keep the ID for later comparisons. If you installed `@ascendo/reporter-html`, open the HTML page at the path printed in the terminal.
 
 ### Check What the Report Covers
 
-Ascendo runs each case without your plugin (**Baseline**) and with it (**Plugin**). A case needs at least one completed run in each condition to count toward the verdict. The report lists the remaining cases under `excluded`.
+Ascendo runs each case without your plugin (**Baseline**) and with it (**Plugin**). A case needs at least one completed run in each condition to count toward the verdict. Look for **Excluded** in the verdict table to see which cases fell short.
 
-If the run stopped early (`interrupt`, `rate_limit`, or `error`), only completed runs count. The verdict may change as more runs finish. The next `asc run` reuses completed runs and schedules the rest. A case with fewer than 3 finished plugin runs starts its plugin runs over instead.
+If an interruption, rate limit, or error stopped the evaluation, only completed runs count. The next `asc run` reuses completed runs and schedules the rest. A case with fewer than three completed plugin runs starts its plugin runs over.
 
 ### Read the Verdict of Each Role
 
@@ -48,11 +48,11 @@ More runs help estimate how reliably the agent handles the orders in your suite.
 
 ### Read Why the Waves Stopped
 
-A [wave](/docs/glossary/#wave) adds a batch of runs to each case in a role. The terminal shows the next step. The JSON report gives the [reason](/docs/verdicts/#run-planning).
+A [wave](/docs/glossary/#wave) adds a batch of runs to each case in a role. Use the terminal's recommendation to decide [what to try next](/docs/verdicts/#run-planning).
 
-- `reached` or `fell-short`: check whether `detectable` is small enough for the change you care about.
-- `max-runs`: raise `maxRuns` to `needed`. If you ran `lite`, run `asc run full` first.
-- `needs-cases`: [add cases](/docs/cases/). More runs will not help.
+- Compare **Detectable** with the smallest change you care about.
+- If you reached the run limit in `lite`, try `asc run full`. If a full evaluation reaches the limit, consider raising `maxRuns` to the suggested count.
+- If the report calls for more cases, [add cases](/docs/cases/). More runs of the same cases will not help.
 
 ### Read the Flags
 
@@ -71,14 +71,13 @@ Use these diagnostics to decide what to inspect. They leave the verdict and exit
 
 ### Read Single Runs
 
-Start with the cases whose scores surprised you most. Look at what the agent did and which grader failed. Then decide whether the plugin, the prompt, or the grader is wrong. [Suite Design](/docs/suite-design/) covers cases and graders that do not discriminate.
+Investigate possible violations and questionable setups even when the verdict is favorable. Errored runs can reveal violations even though they do not count toward the verdict. Look at what the agent did and which grader failed. Then decide whether the plugin, the prompt, or the grader is wrong. [Suite Design](/docs/suite-design/) covers cases and graders that do not discriminate.
 
 An [attempt](/docs/glossary/#attempt) is the evidence Ascendo saves for one run. Open a case in the HTML report to inspect its attempts. Each square matches an attempt in the runs column. With one grader, use the score itself. With several, each grader has a column. Open an underlined score to read the rationale or votes. Open the trigger count to see which triggers fired or stayed silent. Try both in this sample:
 
 <GradingSpecimen />
 
-> [!TIP]
-> Ascendo stores every run in `.ascendo/store/`. Your agent can investigate the transcripts there.
+If a required grader scores below 1, the run scores zero. Check the rationale or votes against what the agent actually did. Pass rate warnings can miss individual violations. For a continuation that depends on earlier behavior, [verify the premise](/docs/cases/#verify-the-premise) even when the run passed.
 
 ### Find Out Why Runs Ran Again
 
@@ -90,11 +89,23 @@ An exit code of 2 means a regression against the [pin](#pins), a saved reference
 
 ## Pins
 
-A pin saves the score tallies of a report as the reference. `asc pin` picks the newest complete `full` report of the whole suite. `asc pin <id>` picks the one whose ID starts with `<id>`. A `lite` result, one that stopped early, or one covering only some cases cannot be pinned.
+### Confirm a Release Candidate
 
-Each agent runtime has its own pin in `.ascendo/pins/`. Commit `.ascendo/pins/` after each `asc pin` so that CI compares with the same reference.
+1. Establish your first pin on the accepted version before editing it. Run `asc run full` without globs. Review coverage and the current comparison for each agent runtime before [saving the reference](#promote-an-accepted-report). Historical comparisons start after that first pin.
+2. Iterate with `asc run lite` or `asc run full`. Use globs to focus on affected cases. Both commands reuse stored runs. Picking the best score across several edits can favor a lucky sample. A cached full evaluation can reuse that sample.
+3. Fix the failures and settle on one candidate. Preserve the evidence for earlier findings. Hold the plugin, suite, and settings fixed. Run `asc run full --refresh all` without globs. This replaces the stored runs and their recordings on both sides. The pin stays intact. [Verify the new histories](/docs/cases/#verify-the-premise). Further edits need fresh confirmation.
 
 ### Comparisons
+
+Read the verdict for each role first. If you have a pin, look for **Against Pin** in the terminal. Check the reference ID and date for each agent runtime. Review **Changed** for differences in plugins, settings, or runtime versions.
+
+| Where to Look                     | What to Ask                                                                                      |
+| --------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Current verdict                   | Does installing the plugin help compared with running without it today?                          |
+| **Against Pin**, **Plugin** row   | Did the plugin regress since the accepted version? Only this comparison can trigger exit code 2. |
+| **Against Pin**, **Baseline** row | Did performance change even without the plugin? Look for drift that could affect both sides.     |
+
+Compare the number of cases and completed runs behind each result. Review exclusions, errors, conflicts, pass rate drops, and individual violations even on exit 0. Treat `INCONCLUSIVE` as unresolved.
 
 Suppose you pinned a full evaluation of a support plugin. You then edited its refund skill to handle orders with several items. Did the agent get better at refunding just the eligible item? The plugin comparison measures how scores changed since the pin **with the plugin loaded**. The baseline comparison measures the change **without the plugin**. If both scores fell, look for changes that could affect both conditions, such as an update to the agent runtime.
 
@@ -112,28 +123,34 @@ Compare four possible reports for the refund targets. Each dot shows the mean ch
 > [!NOTE] False Alarms
 > At the regression threshold, the nominal one-sided false alarm rate is 2.5% for a 95% interval. A short evaluation can still miss smaller changes.
 
-| Exit Code | Meaning                                                                                      | What to Do                                                      |
-| --------- | -------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| `130`     | Ctrl+C interrupted the `asc run`. This code wins over every other code.                      | Run again.                                                      |
-| `2`       | The plugin runs of a role `REGRESSED` against the pin.                                       | Read the cases with the largest drop. Revert or fix the plugin. |
-| `1`       | An agent runtime stopped early, a command failed, or the `asc run` conflicts with the pin.   | Read the error or the conflict that `asc run` printed.          |
-| `0`       | Anything else. A run that fails its graders is a result. It is not a failure of the command. | Nothing.                                                        |
+| Exit Code | Meaning                                                                                    | What to Do                                                      |
+| --------- | ------------------------------------------------------------------------------------------ | --------------------------------------------------------------- |
+| `130`     | Ctrl+C interrupted the `asc run`. This code wins over every other code.                    | Run again.                                                      |
+| `2`       | The plugin runs of a role `REGRESSED` against the pin.                                     | Read the cases with the largest drop. Revert or fix the plugin. |
+| `1`       | An agent runtime stopped early, a command failed, or the `asc run` conflicts with the pin. | Read the error or the conflict that `asc run` printed.          |
+| `0`       | No command failure or regression gate fired.                                               | Review the evidence before accepting the candidate.             |
 
-If a case was redefined since the pin, Ascendo skips the comparison for it. It lists the case under `changed`. The definition of a case covers its prompt and settings, its start state, its plugins, its fake servers, its `+graders/`, and the settings of each judge.
+**Excluded** under **Against Pin** lists new or redefined cases. They can count toward the current verdict but lack a historical comparison. Changes to a prompt, settings, start state, plugin selection, fake servers, graders, or judge settings can change what a case measures.
 
 A pin with only score tallies still supports the mean-score comparison. The pass-rate and trigger diagnostics use the corresponding details when the pin has them.
 
+### Promote an Accepted Report
+
+Ascendo never pins automatically. Choose a completed `asc run full` that covered the whole suite without case filters. A `lite` evaluation or one that stopped early cannot become a pin.
+
+Run `asc pin <report-id>` with the ID printed for the report you reviewed. An unambiguous prefix works. Bare `asc pin` picks the newest eligible report separately for each agent runtime.
+
+All agent runtimes in one evaluation share a report ID. Check that the command confirms the expected ID for every agent runtime you meant to pin. A runtime without an eligible match keeps its previous pin. Commit the accepted pins in `.ascendo/pins/` so CI uses the same references.
+
 ### Conflicts
 
-A case conflicts with the pin when both its definition and a plugin file that its pinned runs read have changed. Ascendo then cannot tell what your plugin edit did to that case. `asc run` exits with 1. `asc pin` refuses to write a pin.
+A case conflicts with the pin when both its definition and a plugin input that its pinned runs observed have changed. Ascendo then cannot tell what your plugin edit did to that case. A conflict alone gives exit code 1. A conflict in any selected report blocks all pin writes in that command.
 
 To keep both comparisons, resolve the conflict in this order:
 
 1. Restore the pinned version of the plugin.
-2. Run `asc run full` and `asc pin` to pin the changed cases.
-3. Apply your plugin edit again and compare with the new pin.
-
-To accept a new reference without a comparison, delete `.ascendo/pins/<harness>.json` and run `asc pin`.
+2. Run `asc run full` on the revised suite. Review and promote the accepted report.
+3. Apply your plugin edit again and confirm it against the new pin.
 
 > [!WARNING] Suites That Import Plugin Files
 > If your suite imports a file from your plugin, every edit to it changes both at once. The conflict message names the path. If only the suite needs it, list it in `.ascignore`. If the plugin needs it, remove the import from the suite.
@@ -144,9 +161,9 @@ For each case and condition, the report explains whether Ascendo reused stored a
 
 - A changed handler or private dependency appears as `+servers/<server>/<tool>/+handler.ts`. Check both conditions. If any attempt used the handler, the entire generation is invalid.
 - A rerun lists the changed [excerpts](/docs/glossary/#excerpt) as `<plugin>:<path>`. It marks the body of a `SKILL.md`, a slash command, or a subagent file with ` (body)`. `<plugin>:*` means the case had a [pessimized run](/docs/glossary/#pessimized-run) for that plugin. Any edit to that plugin reruns the case.
-- A pessimized run lists the plugin under `pessimized`. Its `cause` shows the tool call or line of output that hid what the run read. [Plugin Layouts](/docs/plugin-layouts/) shows how to avoid it.
+- For a pessimized run, check the warning for the plugin and any tool call or output that obscured what the agent read. [Plugin Layouts](/docs/plugin-layouts/) shows how to avoid it.
 - A pessimized run with the reason `file` named a plugin file that is not Markdown, such as a script or a data file. Remove it in one of two ways. Declare what the script reads in [`dangerouslyDeclaredReads`](/docs/configuration/#declared-script-reads) of `+config.ts`. Or change the skill so that the agent names no such file. A tool call that names a declared script and an undeclared file together still counts as `file`.
-- A disclosed run lists each disclosure under `disclosed`: the plugin, the declared scripts in `files`, and the `cause`. The reuse of its case trusts the files that `dangerouslyDeclaredReads` declares for those scripts. If a script reads a file that the declaration misses, an edit to that file leaves the case stale. Add the missed file to the declaration. A declaration that adds a file reruns every case that loads the plugin.
+- For a disclosed run, check which scripts the warning names and what triggered it. If a script reads a file missing from `dangerouslyDeclaredReads`, an edit to that file leaves the case stale. Add the missed file to the declaration. Adding a file reruns every case that loads the plugin.
 - A stale run used a different version of the agent runtime than the current one. Staleness never changes the exit code. Use `asc run full --refresh all` with the case globs to refresh both conditions. Use `--refresh baseline` or `--refresh plugin` to refresh only one condition.
 
 > [!WARNING] Edits That Ascendo Misses

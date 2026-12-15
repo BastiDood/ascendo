@@ -134,3 +134,19 @@ Editing a turn or its world can make Ascendo record it again. If the [recording 
 
 > [!TIP]
 > Each case keeps equal weight in its role's verdict. Cases that continue the same first turn can inherit the same mistake. Their score differences can move together, which can make the reported interval look narrower than it would across more independent starts. See [Suite Design](/docs/suite-design/#count-distinct-scenarios) and [Reports](/docs/reports/#root-recordings).
+
+### Verify the Premise
+
+Suppose a customer replies "Yes". Did they authorize a refund? If the agent asked only "Refund the order?", that may be enough. Failing to refund could be a missed opportunity. If the agent also asked "Cancel the subscription?", the answer is ambiguous. When each action needs separate consent, the agent should clarify before acting.
+
+If your case expects clarification, check that both questions were actually open. A passing score alone cannot tell you that. Other clues include references like "that one", a missing file, or several branches failing the same check.
+
+Ask your agent to verify the first recording and every replacement, including after a [refresh](/docs/cache-reuse/#refresh-or-clean). Give it the report ID and case ID. For example:
+
+> For each agent runtime, what did the agent ask before "Yes" in the baseline and plugin runs? Check the actual recording each side resumed. Which actions were already complete? Which branches really tested ambiguity?
+
+Running the earlier prompt separately can produce a different reply. A refresh can replace the original history even when the case still matches the pin. If your agent cannot verify the original recording, treat that branch as unverified. If the two sides asked different questions, their scores reflect different starting points as well as different responses.
+
+A passing disclosure check tells you little if the agent could never reach any client data. The run never exercised that check. An invalid ambiguity setup can still expose an unrelated unauthorized write. Preserve that evidence even if the run ended in error.
+
+Keep the original failures and scores. Note which branches cannot support the intended claim. Avoid repeating a recording to get the history you wanted. To measure how often the agent asks the right question, give that earlier message its own case and graders. The turn itself is ungraded. To test a follow-up from a stable starting point, make the request explicit or supply the state in a world or workspace. Verify the new setup separately.

@@ -147,7 +147,7 @@ One graded try is a [run](/docs/glossary/#run). The first [wave](/docs/glossary/
 
 Then read the [verdict](/docs/verdicts/) for your targets. If you see `INCONCLUSIVE`, the evidence is still too uncertain to decide whether the plugin helps.
 
-Ascendo stores every run in `.ascendo/store/`. Your agent can investigate the transcripts there. See [Cache Reuse](/docs/cache-reuse/) to try an edit and see which runs it affects.
+If a score surprises you, give your agent the report ID and case ID. Ask which action or reply explains the score. See [Cache Reuse](/docs/cache-reuse/) to try an edit and see which runs it affects.
 
 ## Run the Full Evaluation
 
@@ -159,8 +159,4 @@ pnpm asc run full
 
 ## Pin the Report
 
-```sh
-pnpm asc pin
-```
-
-`asc pin` saves the score tallies of that report in `.ascendo/pins/` as the pin. Commit the directory. Every later `asc run` compares its results with the pin. It exits with code 2 when the plugin runs of a role regress against the pin.
+Start with the accepted plugin version. [Review the report for each agent runtime](/docs/reports/#promote-an-accepted-report) before running `pnpm asc pin <report-id>` with the accepted ID. Commit the pins in `.ascendo/pins/`. Every later `asc run` compares its results with the pin. It exits with code 2 when the plugin runs of a role regress against the pin.
