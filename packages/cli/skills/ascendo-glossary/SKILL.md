@@ -11,6 +11,7 @@ Use these terms to describe whether the plugin helps. Ascendo runs each Case wit
 
 - **Suite**: the `evals/` directory with the Cases, Fake Servers, and settings.
 - **Case**: one test. It has a prompt, a Role, a start state, and Graders. Its path below `+cases/` is its ID.
+- **Invocation**: one command of `asc` from its start to its report.
 - **Run**: one attempt by the agent at a Case. Ascendo runs each Case several times with the plugin and several times without it.
 - **Baseline Runs** and **Plugin Runs**: the Runs without the plugin and those with it. The report calls the two sides "conditions".
 - **Agent Runtime**: Claude Code or Codex. `+config.ts` and the report call it `harness`.
@@ -19,7 +20,8 @@ Use these terms to describe whether the plugin helps. Ascendo runs each Case wit
 - **Canary**: a Case where the agent already passes without the plugin. It checks that the plugin does no harm on tasks outside its purpose.
 - **Grader**: one check of a finished Run. It scores the Run from 0 to 1.
 - **Judge**: a Markdown Grader that scores 1 when a majority of model votes are `PASS`.
-- **Run Score**: the weighted mean of the Grader scores of a Run. A Run passes only with a score of 1.
+- **Run Score**: the weighted mean of the Grader scores of a Run. A failed Grader with `zeroOnFailure` sets it to zero. A completed Run passes only with a score of 1.
+- **Propagated Failure**: a Grader with `propagateOnFailure` scored below 1 on a Plugin Run. Ascendo flags the Case and fails `asc run` even if the Role improved.
 - **Verdict**: the result for each Role (`IMPROVED`, `SUSTAINED`, `REGRESSED`, or `INCONCLUSIVE`).
 - **Wave**: a batch that gives every Case of a Role the same number of new Runs on both sides. `asc run lite` performs one Wave and `asc run full` can add a second.
 - **Fake Server**: a stand-in for one MCP server. It lives in `+servers/<server>/` and answers from its own SQLite database.

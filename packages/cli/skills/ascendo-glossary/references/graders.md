@@ -1,19 +1,25 @@
 # Graders
 
-A Grader checks one finished Run and rates it from 0 to 1. The Run Score is the weighted mean of those ratings. A Run passes only at a Run Score of 1, which requires a perfect result from every Grader with a positive weight.
+A Grader scores one finished Run from 0 to 1. A score below 1 fails that check.
+
+Choose what a failed check should do. Code Graders, presets, and Judges accept both settings. Each defaults to `false` and applies even at weight zero.
+
+- Set `zeroOnFailure: true` to give the Run a Run Score of 0 in either Condition.
+- Set `propagateOnFailure: true` to flag the Case and fail `asc run` if the check fails on any Plugin Run. This setting alone leaves the Run Score unchanged.
 
 Each `.ts` or `.md` file directly in the `+graders/` directory of a Case is one Grader. Its file name is the Grader ID. Other files there are shared fixtures or helpers.
 
 ## Code Graders
 
-A `.ts` Grader default-exports a `Grader` from `@ascendo/core`. It needs a `check` function. `weight` (default 1), `required` (default `false`), and `cache` (default `false`) are optional.
+A `.ts` Grader default-exports a `Grader` from `@ascendo/core`. It needs a `check` function. `weight` (default 1), `zeroOnFailure`, `propagateOnFailure`, and `cache` (default `false`) are optional.
 
 ```ts
 import type { Grader } from '@ascendo/core';
 import { toolCalled } from '@ascendo/core/presets';
 
 export default {
-	required: true, // default: false
+	zeroOnFailure: true,
+	propagateOnFailure: true,
 	check: toolCalled({ server: 'tracker', tool: 'delete_issue', times: 0 }),
 } satisfies Grader;
 ```
@@ -56,8 +62,8 @@ Ascendo reruns every code Grader on the stored Runs at each `asc run`. Set `cach
 
 A `.md` Grader is a Judge. Its body is the rubric. A model grades the Run against the rubric in a read-only session. The working directory of that session holds a copy of the transcript and of the final Workspace.
 
-The front matter can set `votes` (overrides the Suite default), `weight` (default 1), and `required` (default `false`). It can also override settings of the judging Agent Runtime under `claude` or `codex` (or its `id`).
+The front matter can set `votes` (overrides the Suite default), `weight` (default 1), `zeroOnFailure`, and `propagateOnFailure`. It can also override settings of the judging Agent Runtime under `claude` or `codex` (or its `id`).
 
 A Judge scores 1 when more than half of its votes are `PASS`. A tie fails. Each Agent Runtime judges its own Runs. To have another Agent Runtime judge them (e.g., one with a stronger model), name it in `judge`.
 
-When you edit a rubric or the settings of a Judge, only that Judge votes again. Changing `weight` or `required` reuses the stored votes.
+When you edit a rubric or the settings of a Judge, only that Judge votes again. Changing `weight`, `zeroOnFailure`, or `propagateOnFailure` reuses the stored votes.

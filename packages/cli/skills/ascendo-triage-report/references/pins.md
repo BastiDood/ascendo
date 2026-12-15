@@ -18,12 +18,17 @@ For each Agent Runtime, check `pin.report` against the intended reference and in
 
 Compare counted `cases`, `excluded` IDs, and completed Run counts on both sides. Investigate errors, conflicts, pass rate drops, and individual violations even on exit 0. Treat `INCONCLUSIVE` as unresolved. Explain which findings block a recommendation and what evidence would resolve them.
 
-| Exit Code | Meaning                                                                                    | What to Do                                                                |
-| --------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
-| `130`     | Ctrl+C interrupted the `asc run`. This code wins over every other code.                    | Run again.                                                                |
-| `2`       | The Plugin Runs of a Role `REGRESSED` against the Pin.                                     | Read the Cases with the largest drop. Identify the edit to fix or revert. |
-| `1`       | An Agent Runtime stopped early, a command failed, or the `asc run` conflicts with the Pin. | Read the error or the conflict that `asc run` printed.                    |
-| `0`       | No command failure or regression gate fired.                                               | Review the evidence before accepting the candidate.                       |
+| Exit Code | Meaning                                                                 | What to Do                                                                 |
+| --------- | ----------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `130`     | Ctrl+C interrupted the `asc run`. This code wins over every other code. | Run again.                                                                 |
+| `3`       | A Plugin Run propagated a failure.                                      | Check the reported Grader and evidence even if the Verdict is `SUSTAINED`. |
+| `2`       | The Plugin Runs of a Role `REGRESSED` against the Pin.                  | Read the Cases with the largest drop. Identify the edit to fix or revert.  |
+| `4`       | Unresolved Plugin evidence.                                             | Check errored Runs and Cases without a completed Plugin Run.               |
+| `5`       | A Pin conflict remains.                                                 | Separate Case edits from plugin edits.                                     |
+| `1`       | Command failure or stop.                                                | Read the error and stop reason.                                            |
+| `0`       | No check blocked the Invocation.                                        | Review the evidence before accepting the candidate.                        |
+
+A stop takes precedence. For complete Invocations the order is 3, 2, 4, 5, then 0 across all Agent Runtimes. A Pin cannot waive a propagated failure.
 
 Review `pin.changed` separately. These new or redefined Cases lack a historical comparison. They can still count in `verdicts[]`. The definition of a Case covers its prompt and settings, its start state, its plugins, its Fake Servers, its `+graders/`, and the settings of each Judge.
 
@@ -37,7 +42,7 @@ One invocation shares its ID across Agent Runtimes. A runtime without an eligibl
 
 ## Conflicts
 
-A Case conflicts with the Pin when both its definition and a plugin input its pinned Runs observed have changed. Ascendo then cannot tell what the plugin edit did to that Case. A conflict alone gives exit code 1. A conflict in any selected report blocks all Pin writes in that command.
+A Case conflicts with the Pin when both its definition and a plugin input its pinned Runs observed have changed. Ascendo then cannot tell what the plugin edit did to that Case. A conflict alone gives exit code 5 for `asc run`. A conflict in any selected report blocks all Pin writes in that command.
 
 To preserve both comparisons, recommend the following steps.
 
