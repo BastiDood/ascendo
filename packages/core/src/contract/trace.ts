@@ -5,24 +5,18 @@ import type { Runtime, Runtimes } from './runtimes.ts';
 import type { Servers, Register } from './servers.ts';
 import type { CallRecord } from './tool.ts';
 
-/** One redacted line. Only its text preserves JSON number spelling. */
-export interface NativeEntry {
-	readonly text: string;
-	readonly value: JsonValue;
-}
-
-export interface NativeTranscript {
+export interface NativeTranscript<Entry> {
 	readonly id: string;
 	/** Omitted when the transcript itself gives no reliable inherited boundary. */
 	readonly inherited?: number;
-	readonly read: () => Promise<readonly NativeEntry[]>;
+	readonly read: () => Promise<readonly Entry[]>;
 }
 
-export interface NativeSources {
-	readonly read: (position: SourcePosition) => Promise<NativeEntry>;
+export interface NativeSources<Entry> {
+	readonly read: (position: SourcePosition) => Promise<Entry>;
 	readonly main?: string;
-	readonly log: () => Promise<readonly NativeEntry[]>;
-	readonly transcripts: ReadonlyMap<string, NativeTranscript>;
+	readonly log: () => Promise<readonly Entry[]>;
+	readonly transcripts: ReadonlyMap<string, NativeTranscript<Entry>>;
 }
 
 interface NamedRuntime<R extends Runtime> {
@@ -40,9 +34,8 @@ type RuntimeOf<H> = H extends readonly (infer Item)[]
 		: Runtime;
 type Selected = Register extends SuiteHarness<infer H> ? RuntimeOf<H> : Runtime;
 
-interface NativeFor<R extends Runtime> extends NativeSources, NamedRuntime<R> {
-	readonly decode: (entry: NativeEntry) => R extends keyof Runtimes ? Runtimes[R] : JsonValue;
-}
+interface NativeFor<R extends Runtime>
+	extends NativeSources<R extends keyof Runtimes ? Runtimes[R] : JsonValue>, NamedRuntime<R> {}
 
 export type NativeEvidence = NativeEvidenceFor<Selected>;
 export type NativeEvidenceFor<Selection extends Runtime> = {

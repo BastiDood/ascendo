@@ -29,7 +29,6 @@ export type {
 	ContentEvent,
 	Dispatch,
 	EventId,
-	NativeEntry,
 	NativeEvidence,
 	NativeSources,
 	NativeTranscript,

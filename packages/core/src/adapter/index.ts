@@ -1,4 +1,4 @@
-export { metadata, nativeDecoder } from './evidence.ts';
+export { metadata } from './evidence.ts';
 
 export type { DatabaseAdapter, OpenDatabase, Row, SchemaModule } from './database.ts';
 export type { ResourceServer } from './resources.ts';

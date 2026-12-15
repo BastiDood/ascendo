@@ -1,4 +1,3 @@
-import { nativeDecoder } from '@ascendo/core/adapter';
 import type { JsonValue } from 'type-fest';
 import { z } from 'zod';
 
@@ -53,7 +52,7 @@ const Entry = z.discriminatedUnion('type', [
 ]);
 type Entry = z.infer<typeof Entry>;
 
-export const decode = nativeDecoder(value => {
+export function decode(value: JsonValue) {
 	let parsed: Entry;
 	try {
 		parsed = Entry.parse(value);
@@ -65,6 +64,6 @@ export const decode = nativeDecoder(value => {
 	return parsed.type === 'system'
 		? { kind: 'task' as const, taskId: parsed.task_id, origin: parsed, value }
 		: { kind: parsed.type, message: parsed.message, origin: parsed, value };
-});
+}
 
 export type ClaudeEntry = ReturnType<typeof decode>;
