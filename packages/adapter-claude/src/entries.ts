@@ -1,4 +1,3 @@
-import type { JsonValue } from 'type-fest';
 import { z } from 'zod';
 
 const Value = z.json();
@@ -51,7 +50,7 @@ const Entry = z.discriminatedUnion('type', [
 ]);
 type Entry = z.infer<typeof Entry>;
 
-export function decode(value: JsonValue) {
+export function decode(value: unknown) {
 	let parsed: Entry;
 	try {
 		parsed = Entry.parse(value);

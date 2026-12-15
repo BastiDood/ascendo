@@ -1,4 +1,3 @@
-import type { JsonValue } from 'type-fest';
 import { z } from 'zod';
 
 const Value = z.json();
@@ -131,7 +130,7 @@ const Envelope = z.looseObject({
 	item: Value.exactOptional(),
 });
 
-export function decode(value: JsonValue) {
+export function decode(value: unknown) {
 	try {
 		const { type, timestamp, payload, item } = Envelope.parse(value);
 		switch (type) {

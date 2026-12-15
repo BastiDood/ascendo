@@ -1,5 +1,5 @@
 import type { StandardJSONSchemaV1, StandardSchemaV1 } from '@standard-schema/spec';
-import type { JsonObject, JsonValue } from 'type-fest';
+import type { JsonObject } from 'type-fest';
 
 import type { Message, SkillRun, TriggerKind } from '#contract/grade.ts';
 import type { Runtime } from '#contract/runtimes.ts';
@@ -187,7 +187,7 @@ interface SessionEvidence {
 
 export interface HarnessSessions {
 	readonly evidence: (
-		open: <Entry>(decode: (value: JsonValue) => Entry) => NativeSources<Entry>,
+		open: <Entry>(decode: (value: unknown) => Entry) => NativeSources<Entry>,
 		tools: readonly ServerTool[],
 	) => Promise<SessionEvidence>;
 	readonly agent: (run: AgentRun) => Promise<AgentOutcome>;

@@ -4,6 +4,7 @@ import { AscendoError } from '#errors.ts';
 
 import type { Condition } from './condition.ts';
 import { ownOverrides, turnKey, type Turn } from './discover/index.ts';
+import { writeEvidence } from './evidence.ts';
 import { chooseGeneration, digestObserved, type Generation } from './generation.ts';
 import {
 	copyRecording,
@@ -13,6 +14,7 @@ import {
 	scrubbedCauses,
 	writeRecording,
 	type RecordedTurn,
+	type Locations,
 } from './history/index.ts';
 import type { SessionPaths } from './homes.ts';
 import type { Invocation } from './invocation.ts';
@@ -29,6 +31,7 @@ import { lockChain } from './lock/index.ts';
 import { observeSession } from './observe/index.ts';
 import type { TurnJob } from './plan/index.ts';
 import { statusOf } from './session.ts';
+import { settleAll } from './settle.ts';
 
 /** Later turns and cases resume a recording. A recording must thus end without an error. */
 export class TurnRecordingError extends AscendoError {
@@ -100,7 +103,7 @@ export function turnChainKey(
 		condition,
 		{ digest, world, plugins: turn.plugins },
 		{
-			recordingFormat: 2,
+			recordingFormat: 3,
 			conversation: turn.conversation.id,
 			turn: turn.id,
 			prompt: turn.prompt,
@@ -134,8 +137,14 @@ async function record(
 			plugins: job.turn.plugins,
 		});
 
-		const turn = recordedTurn(job, launched, invocation);
-		await writeRecording(staging, turn);
+		const { cwd, home, state, plugins, agent } = launched;
+		const locations = locationsOf(
+			{ invocation: invocation.directory, cwd, home, state },
+			plugins,
+			invocation.sandbox.sessions.spell,
+		);
+		const turn = recordedTurn(job, launched, invocation.digests, locations);
+		await settleAll([writeRecording(staging, turn), writeEvidence(staging, agent, locations)]);
 		return turn.meta;
 	});
 }
@@ -143,9 +152,7 @@ async function record(
 function recordedTurn(
 	job: TurnJob<Turn>,
 	{
-		home,
 		cwd,
-		state,
 		worlds,
 		versions,
 		plugins,
@@ -155,7 +162,8 @@ function recordedTurn(
 			session: { errors },
 		},
 	}: Launched,
-	{ directory, digests, sandbox }: Pick<Invocation, 'directory' | 'digests' | 'sandbox'>,
+	digests: Invocation['digests'],
+	locations: Locations,
 ) {
 	if (typeof totals === 'undefined') {
 		throw new TurnRecordingError(job, ['the session ended with no result']);
@@ -175,14 +183,7 @@ function recordedTurn(
 			recordedAt: Temporal.Now.instant().toString({ smallestUnit: 'second' }),
 			carried: totals,
 			observed: digestObserved(seen, handlers, digests),
-			...scrubbedCauses(
-				seen,
-				locationsOf(
-					{ invocation: directory, cwd, home, state },
-					plugins,
-					sandbox.sessions.spell,
-				),
-			),
+			...scrubbedCauses(seen, locations),
 		},
 		recording,
 		workspace: cwd,

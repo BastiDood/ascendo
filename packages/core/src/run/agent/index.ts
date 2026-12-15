@@ -2,9 +2,9 @@ import { readFile } from 'node:fs/promises';
 
 import type { Except, Writable } from 'type-fest';
 
-import type { AgentRun as HarnessRun, HarnessSessions } from '#adapter/harness.ts';
+import type { AgentRun as HarnessRun, HarnessSessions, History } from '#adapter/harness.ts';
 import type { Ledger } from '#run/ledger.ts';
-import { redactFile, redactValue } from '#run/redact.ts';
+import { redact, redactFile, redactValue } from '#run/redact.ts';
 import { bindServer, type OpenServer } from '#run/servers/index.ts';
 import { describeSession, ownTotals, type SessionKind, type Totals } from '#run/session.ts';
 
@@ -82,10 +82,22 @@ export async function runAgent({
 	});
 	serverFailure.signal.throwIfAborted();
 
-	const outcome = redactValue(reported, credential);
+	const { histories, recording, ...details } = reported;
+	const redacted: History[] = [];
+	for (const history of histories) {
+		const text = redact(history.text, credential);
+		redacted.push(text === history.text ? history : { ...history, text });
+	}
+
+	const outcome: Writable<typeof reported> = {
+		...redactValue(details, credential),
+		histories: redacted,
+	};
+	if (typeof recording === 'string') outcome.recording = redact(recording, credential);
 	const after = await hashFiles(run.cwd, async path => await redactFile(path, credential));
 
 	return {
+		raw: run.raw,
 		outcome,
 		session: describeSession(outcome.session, outcome.totals, carried),
 		changes: diffHashes(before, after),

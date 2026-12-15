@@ -1,5 +1,5 @@
 import { cp, readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 
 import type { Writable } from 'type-fest';
 import { z } from 'zod';
@@ -38,6 +38,7 @@ const Meta = z.strictObject({
 type RecordingMeta = z.infer<typeof Meta>;
 
 const SESSION = 'session.jsonl';
+const RESUME_FILES = [SESSION, ...WORLD_STATE];
 
 export interface Recording {
 	readonly directory: string;
@@ -99,7 +100,7 @@ async function recordingAt(
 ) {
 	const [workspace, digest] = await Promise.all([
 		hasWorkspace(directory),
-		digestPaths(directory, [SESSION, ...WORLD_STATE]),
+		digestPaths(directory, RESUME_FILES),
 	]);
 
 	const recording: Writable<Recording> = {
@@ -121,7 +122,12 @@ async function recordingAt(
  * replace the recording.
  */
 export async function copyRecording(recording: Recording, directory: string) {
-	await cp(recording.directory, directory, { recursive: true });
+	// The additional evidence remains in the Store. Only the digested state can enter a continuation.
+	await cp(recording.directory, directory, {
+		recursive: true,
+		filter: path =>
+			dirname(path) !== recording.directory || RESUME_FILES.includes(basename(path)),
+	});
 	const copy: Writable<Recording> = { ...recording, directory };
 	if (typeof recording.workspace !== 'undefined') copy.workspace = workspaceOf(directory);
 	return copy;
@@ -181,8 +187,8 @@ function locate(path: string, spell: Spell) {
 
 /**
  * The pessimizations and the disclosures with the text of each cause scrubbed of the locations. A
- * call can hold a path that it escapes itself, such as one in a string of a script. The scrub of the
- * text finds that path. The scrub of the stored JSON misses it. The JSON escapes it again.
+ * call can hold a path that it escapes itself, such as one in a string of a script. Scrub each
+ * distinct cause before serializing the metadata.
  */
 export function scrubbedCauses(
 	{ pessimized, disclosed }: Pick<Observed, 'pessimized' | 'disclosed'>,
