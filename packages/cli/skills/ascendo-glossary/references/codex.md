@@ -21,7 +21,7 @@ See [web search modes](https://learn.chatgpt.com/docs/config-file/config-basic.m
 
 ## Tool Names
 
-Use the request names in `trace.toolUses`. A Codex rollout is the persisted history of one thread. A request retains its native name and optional namespace. Custom tools such as `apply_patch` can take an opaque string. A completed command can appear without a corresponding request. Inspect `trace.events` for such completions. Ascendo does not infer file reads from shell commands.
+Use the request names in `trace.toolUses`. A Codex rollout is the persisted history of one thread. A request retains its native name and optional namespace. Custom tools such as `apply_patch` can take an opaque string. A completed command can appear without a corresponding request. Use `toolExecuted` to check those completions. A read action requires a `read` entry with a path in `parsed_cmd`. Inspect `trace.executions` for the command and its actions. Ascendo does not parse shell commands.
 
 Use `{ server, tool }` to name a Fake Server Tool. Use `toolsCalledInOrder` when acceptance at the servers matters. Separate rollouts do not give a reliable order between threads.
 
