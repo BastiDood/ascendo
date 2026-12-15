@@ -1,7 +1,14 @@
 import type { JsonObject } from 'type-fest';
 import { describe, expect, test } from 'vitest';
 
-import { RolloutLineError, rolloutReads, type RolloutLine } from './observed.ts';
+import {
+	recordedPrefix,
+	historyBoundary,
+	RolloutLineError,
+	rolloutReads,
+	type RolloutLine,
+	type RolloutLog,
+} from './observed.ts';
 
 const SPAWN = 'read the triage skill';
 const SCRIPT = { command: ['sh', '-c', 'cat SKILL.md'], cwd: 'file:///w' };
@@ -9,7 +16,7 @@ const SILENT = { command: ['true'], cwd: 'file:///w' };
 const LISTING = { type: 'exec', command: ['ls'] };
 
 /** A main thread that spawned a subagent. The subagent ran a shell command in code mode. */
-const MAIN = log('main', [
+const MAIN = log({ id: 'main', inherited: 0 }, [
 	item({
 		type: 'function_call',
 		name: 'spawn_agent',
@@ -19,11 +26,22 @@ const MAIN = log('main', [
 	completed('main', { type: 'SubAgentActivity', agent_thread_id: 'child' }),
 	item({ type: 'function_call_output', call_id: 'a', output: 'spawned' }),
 ]);
-const CHILD = log('child', [
-	{ type: 'session_meta', payload: { id: 'child', parent_thread_id: 'main' } },
+const CHILD = log({ id: 'child', inherited: 0 }, [
 	item({ type: 'custom_tool_call', name: 'exec', input: 'text(1)', call_id: 'b' }),
-	completed('child', { type: 'CommandExecution', ...SCRIPT, aggregated_output: '---\n' }),
-	completed('child', { type: 'CommandExecution', ...SILENT, aggregated_output: null }),
+	completed('child', {
+		type: 'CommandExecution',
+		status: 'completed',
+		exit_code: 0,
+		...SCRIPT,
+		aggregated_output: '---\n',
+	}),
+	completed('child', {
+		type: 'CommandExecution',
+		status: 'completed',
+		exit_code: 0,
+		...SILENT,
+		aggregated_output: null,
+	}),
 	item({
 		type: 'custom_tool_call_output',
 		call_id: 'b',
@@ -41,11 +59,12 @@ describe(rolloutReads, () => {
 		expect.assertions(1);
 
 		const action = { type: 'search', queries: ['one', 'two'] };
-		const child = log('child', [
+		const child = log({ id: 'child', inherited: 0 }, [
 			item({ type: 'web_search_call', action }),
 			completed('child', { type: 'WebSearch', query: 'one', action }),
 		]);
-		expect(rolloutReads([child], [])).toStrictEqual({
+		const { reads } = rolloutReads(child, 'main');
+		expect(reads).toStrictEqual({
 			calls: [
 				{ type: 'value', name: 'web_search', value: action },
 				{ type: 'value', name: 'web_search', value: { query: 'one', action } },
@@ -57,7 +76,16 @@ describe(rolloutReads, () => {
 	test('reads the calls and the outputs of every thread, the subagent included', () => {
 		expect.assertions(1);
 
-		expect(rolloutReads([MAIN, CHILD], [])).toStrictEqual({
+		const {
+			reads: { calls: mainCalls, outputs: mainOutputs },
+		} = rolloutReads(MAIN, 'main');
+		const {
+			reads: { calls: childCalls, outputs: childOutputs },
+		} = rolloutReads(CHILD, 'main');
+		expect({
+			calls: [...mainCalls, ...childCalls],
+			outputs: [...mainOutputs, ...childOutputs],
+		}).toStrictEqual({
 			calls: [
 				{ type: 'text', name: 'spawn_agent', text: SPAWN },
 				{ type: 'text', name: 'exec', text: 'text(1)' },
@@ -69,30 +97,44 @@ describe(rolloutReads, () => {
 		});
 	});
 
-	test('skips the calls of a restored recording', () => {
-		expect.assertions(1);
+	test('checks the restored file before skipping its complete lines', () => {
+		expect.assertions(3);
 
-		const continued = log('next', [
-			...MAIN.lines,
-			item({ type: 'custom_tool_call', name: 'exec', input: 'text(2)', call_id: 'd' }),
-		]);
-		expect(rolloutReads([continued], MAIN.lines)).toStrictEqual({
-			calls: [{ type: 'text', name: 'exec', text: 'text(2)' }],
-			outputs: [],
+		const restored = { name: 'main', text: 'first\nsecond\nthi' };
+		const continued = { name: 'main', text: 'first\nsecond\nthird\n' };
+
+		expect(recordedPrefix(continued, restored)).toStrictEqual({
+			count: 2,
+			offset: continued.text.indexOf('third'),
 		});
+		expect(recordedPrefix({ name: 'child', text: 'other\n' }, restored)).toStrictEqual({
+			count: 0,
+			offset: 0,
+		});
+		expect(() => recordedPrefix(restored, continued)).toThrow('lost its recorded prefix');
 	});
 
-	test('counts the calls of a rollout that holds only a part of the restored recording', () => {
-		expect.assertions(1);
-
-		const forked = log('fork', [
-			...MAIN.lines.slice(0, 2),
-			item({ type: 'function_call_output', output: 'x' }),
+	test('observes inherited child commands without counting them as skill runs', () => {
+		expect.assertions(2);
+		const fork = log({ id: 'fork', inherited: 2 }, [
+			completed('fork', {
+				type: 'CommandExecution',
+				status: 'completed',
+				exit_code: 0,
+				...SCRIPT,
+				aggregated_output: 'old',
+			}),
+			completed('fork', {
+				type: 'CommandExecution',
+				status: 'completed',
+				exit_code: 0,
+				...SCRIPT,
+				aggregated_output: 'new',
+			}),
 		]);
-		expect(rolloutReads([forked], MAIN.lines)).toStrictEqual({
-			calls: [{ type: 'text', name: 'spawn_agent', text: SPAWN }],
-			outputs: ['x'],
-		});
+		const { reads, commands } = rolloutReads(fork, 'main');
+		expect(reads.outputs).toStrictEqual(['old', 'new']);
+		expect(commands).toMatchObject([{ aggregated_output: 'new' }]);
 	});
 
 	test.for([
@@ -104,9 +146,9 @@ describe(rolloutReads, () => {
 	] as const)('names the rollout and the line of a tool item that %s', ([, line]) => {
 		expect.assertions(2);
 
-		const logs = [log('a', [item({ type: 'message' }), line])];
-		expect(() => rolloutReads(logs, [])).toThrow(RolloutLineError);
-		expect(() => rolloutReads(logs, [])).toThrow(
+		const invalid = log({ id: 'a', inherited: 0 }, [line]);
+		expect(() => rolloutReads(invalid, 'a')).toThrow(RolloutLineError);
+		expect(() => rolloutReads(invalid, 'a')).toThrow(
 			'Line 2 of the Codex rollout rollout-2026-01-01T00-00-00-a.jsonl does not parse.',
 		);
 	});
@@ -114,24 +156,28 @@ describe(rolloutReads, () => {
 	test('skips the lines and the items of unknown types', () => {
 		expect.assertions(1);
 
-		const lines = [
+		const unknown = log({ id: 'a', inherited: 0 }, [
 			{ type: 'later_line', payload: [1] },
 			item({ type: 'later_call', arguments: 'cat x' }),
-		];
-		expect(rolloutReads([log('a', lines)], [])).toStrictEqual({
+		]);
+		const { reads } = rolloutReads(unknown, 'a');
+		expect(reads).toStrictEqual({
 			calls: [],
 			outputs: [],
 		});
 	});
 });
 
-/** The lines of the rollout of `thread` under the name that Codex gives it. */
-function log(thread: string, lines: readonly RolloutLine[]) {
-	return { name: `rollout-2026-01-01T00-00-00-${thread}.jsonl`, lines };
-}
-
-function item(payload: JsonObject) {
-	return { type: 'response_item', payload } satisfies RolloutLine;
+/** The body starts at ordinal one after the metadata. */
+function log(boundary: RolloutLog['boundary'], lines: readonly RolloutLine[]) {
+	return {
+		name: `rollout-2026-01-01T00-00-00-${boundary.id}.jsonl`,
+		boundary,
+		entries: lines
+			.values()
+			.map((line, index) => [index + 1, line] as const)
+			.toArray(),
+	};
 }
 
 /** The event of a step of a turn of `thread` that completed. */
@@ -140,4 +186,27 @@ function completed(thread: string, step: JsonObject) {
 		type: 'event_msg',
 		payload: { type: 'item_completed', thread_id: thread, item: step },
 	} satisfies RolloutLine;
+}
+
+test('separates a restored prefix from the ordinal of a fork', () => {
+	expect.assertions(3);
+	const main = { type: 'session_meta', payload: { id: 'root' } };
+	const child = {
+		type: 'session_meta',
+		payload: { id: 'child', forked_from_id: 'root', subagent_history_start_ordinal: 2 },
+	};
+	expect(historyBoundary(main, 'root', 1)).toStrictEqual({
+		id: 'root',
+		inherited: 1,
+	});
+	expect(historyBoundary(child, 'root', 1)).toStrictEqual({
+		id: 'child',
+		inherited: 2,
+	});
+	const fork = { type: 'session_meta', payload: { id: 'child', forked_from_id: 'root' } };
+	expect(historyBoundary(fork, 'root', 1)).toStrictEqual({ id: 'child' });
+});
+
+function item(payload: JsonObject) {
+	return { type: 'response_item', payload } satisfies RolloutLine;
 }

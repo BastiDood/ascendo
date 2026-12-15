@@ -1,10 +1,11 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
 import {
+	ifExists,
+	type History,
 	locationsOf,
 	restore,
-	scrubRecording,
 	type PluginRoot,
 	type Spell,
 } from '@ascendo/core/adapter';
@@ -20,22 +21,31 @@ interface SessionPlace {
 	readonly spell: Spell;
 }
 
-/** The session whose transcript Claude Code stored below the config directory of its home. */
-interface RecordingSource extends SessionPlace {
-	readonly session: string;
-}
+/** Claude stores one file for the session and a tree of agent files under its ID. */
+export async function readHistories(home: string, session: string, record: boolean) {
+	const file = pathOf(home, session);
+	const directory = join(dirname(file), session, 'subagents');
+	const entries = await ifExists(
+		async () => await readdir(directory, { recursive: true, withFileTypes: true }),
+	);
 
-/** The session file without the locations of this machine, so that a recording is portable. */
-export async function readRecording({
-	invocation,
-	home,
-	cwd,
-	session,
-	plugins,
-	spell,
-}: RecordingSource) {
-	const text = await readFile(pathOf(home, session), 'utf8');
-	return scrubRecording(text, locationsOf({ invocation, cwd, home, session }, plugins, spell));
+	const histories: History[] = [];
+	const text = record
+		? await readFile(file, 'utf8')
+		: await ifExists(async () => await readFile(file, 'utf8'));
+	if (typeof text !== 'undefined') histories.push({ id: session, text });
+
+	const children = (entries ?? []).filter(
+		entry => entry.isFile() && entry.name.startsWith('agent-') && entry.name.endsWith('.jsonl'),
+	);
+	const files = await Promise.all(
+		children.map(async ({ name, parentPath }) => ({
+			id: name.slice('agent-'.length, -'.jsonl'.length),
+			text: await readFile(join(parentPath, name), 'utf8'),
+		})),
+	);
+
+	return [...histories, ...files];
 }
 
 /**

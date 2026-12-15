@@ -14,6 +14,7 @@ export type {
 	ExcerptKey,
 	ExcerptPart,
 	Harness,
+	History,
 	HarnessHost,
 	HarnessSessions,
 	Activation,

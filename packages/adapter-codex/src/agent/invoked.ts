@@ -1,9 +1,15 @@
 import type { Invoked } from '@ascendo/core/adapter';
-import type { CommandExecutionItem, ThreadItem } from '@openai/codex-sdk';
 
 import { SKILL } from '#plugin/skill.ts';
 
 import type { InstalledSkill, PluginSkill } from './plugins/index.ts';
+
+export interface SkillCommand {
+	readonly command: string;
+	readonly status: string;
+	readonly exit_code?: number | null | undefined;
+	readonly aggregated_output: string;
+}
 
 /** The front matter line that names a skill. */
 const NAME = 'name:';
@@ -24,12 +30,12 @@ export interface SkillPlaces {
 export function invokedOf(
 	places: SkillPlaces,
 	mentioned: readonly Invoked[],
-	items: readonly ThreadItem[],
+	items: Iterable<SkillCommand>,
 ) {
 	const installed = skillsByDirectory(places);
 	const invoked = new Map(mentioned.map(skill => [`${skill.plugin ?? ''}:${skill.name}`, skill]));
 	for (const item of items) {
-		if (item.type !== 'command_execution' || !succeeded(item)) continue;
+		if (item.status !== 'completed' || item.exit_code !== 0) continue;
 
 		let printed: ReadonlySet<string> | undefined;
 		for (const { name, end } of skillNamesIn(item.command)) {
@@ -56,10 +62,6 @@ function skillAtEnd(installed: ReadonlyMap<string, PluginSkill>, text: string) {
 	for (const [directory, skill] of installed) {
 		if (text.endsWith(directory)) return skill;
 	}
-}
-
-function succeeded({ status, exit_code: code }: CommandExecutionItem) {
-	return status === 'completed' && code === 0;
 }
 
 /** Each name that a front matter line of the output gives a skill, quoted or not. */

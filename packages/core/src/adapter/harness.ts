@@ -97,7 +97,15 @@ export interface AgentPlugin extends LoadedPlugin {
 	readonly scope: PluginScope;
 }
 
+export interface History {
+	readonly id: string;
+	readonly text: string;
+	readonly inherited?: number;
+}
+
 export interface AgentOutcome {
+	readonly main?: string;
+	readonly histories: readonly History[];
 	/** The main thread, starting with the prompt. */
 	readonly messages: readonly Message[];
 	/**

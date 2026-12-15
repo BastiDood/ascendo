@@ -90,7 +90,7 @@ export interface SessionOptions {
 	readonly home: string;
 	/** The state directory of the session, outside `home`, which the session may read. */
 	readonly state: string;
-	/** Only a recorded turn keeps its session file, which later runs resume. */
+	/** Agent Sessions and Recordings retain their native histories. */
 	readonly persist: boolean;
 	/**
 	 * Receives the totals of the result as it arrives and before anything after the session can

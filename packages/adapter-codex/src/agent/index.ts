@@ -1,4 +1,4 @@
-import type { AgentOutcome, AgentRun } from '@ascendo/core/adapter';
+import type { AgentOutcome, AgentRun, Invoked } from '@ascendo/core/adapter';
 import type { Codex, ThreadOptions } from '@openai/codex-sdk';
 import type { Writable } from 'type-fest';
 
@@ -63,20 +63,36 @@ export async function runAgent(
 		skills,
 		plugins.map(({ name }) => name),
 	);
+
+	const main = turn.threadId;
+	const { histories, children, observed } = sessionReads(rollouts, main, restored);
+	const places = { skills, ignoreCase: process.platform === 'win32' };
+	const invoked: Invoked[] = [];
+	for (const skill of invokedOf(
+		places,
+		mentioned,
+		turn.items.values().filter(item => item.type === 'command_execution'),
+	)) {
+		invoked.push(typeof main === 'undefined' ? skill : { ...skill, threadId: main });
+	}
+
+	for (const [threadId, commands] of children) {
+		for (const skill of invokedOf(places, [], commands)) invoked.push({ ...skill, threadId });
+	}
+
 	const outcome: Writable<AgentOutcome> = {
+		histories,
+		invoked,
 		messages: normalizeItems(prompt, turn.items),
-		invoked: invokedOf(
-			{ skills, ignoreCase: process.platform === 'win32' },
-			mentioned,
-			turn.items,
-		),
+
 		session: turn.session,
 		observed: {
 			excerpts: mentioned.map(({ excerpt }) => excerpt),
 			whole,
-			...sessionReads(rollouts, restored),
+			...observed,
 		},
 	};
+	if (typeof main === 'string') outcome.main = main;
 	if (typeof turn.totals === 'undefined') return outcome;
 	outcome.totals = turn.totals;
 

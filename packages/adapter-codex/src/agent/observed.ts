@@ -1,21 +1,28 @@
-import { isDeepStrictEqual } from 'node:util';
-
-import { linesOf } from '@ascendo/core/adapter';
+import { linesOf, type History } from '@ascendo/core/adapter';
 import type { JsonValue } from 'type-fest';
 import { z } from 'zod';
 
+import {
+	MissingItemTypeError,
+	Line,
+	Meta,
+	entryOrigin,
+	rolloutItem,
+	type RolloutLine,
+	type Response,
+	type Operation,
+} from '#entries.ts';
+
+import type { SkillCommand } from './invoked.ts';
 import type { Rollout } from './rollouts.ts';
 
-/** A line of a rollout. Codex adds types of lines and of payloads. Only the known ones are read. */
-export interface RolloutLine {
-	readonly type: string;
-	readonly payload: unknown;
-}
+export type { RolloutLine } from '#entries.ts';
 
-/** The lines of the rollout of a thread. */
+/** The history boundary and the remaining entries at their original ordinals. */
 export interface RolloutLog {
 	readonly name: string;
-	readonly lines: Iterable<RolloutLine>;
+	readonly boundary: Pick<History, 'id' | 'inherited'>;
+	readonly entries: Iterable<readonly [ordinal: number, entry: RolloutLine]>;
 }
 
 /** A tool call whose input is text, such as the arguments of a function call. */
@@ -43,168 +50,141 @@ export class RolloutLineError extends Error {
 	}
 }
 
-/** A line of a rollout. Only the payload of a known type is read. Its parse validates only what it reads. */
-const Line = z.object({ type: z.string(), payload: z.unknown() });
-
-/** An item of the history of a thread, or a payload of a line. */
-const Item = z.object({ type: z.string() });
-
-/** The payload of an `item_completed` event. Its item is a step of a turn. */
-const CompletedItem = z.object({ item: z.unknown() });
-
-/** The output of a tool call: the text itself or its content items. */
-const Output = z.union([
-	z.string(),
-	z.array(
-		z.discriminatedUnion('type', [
-			z.object({ type: z.literal('input_text'), text: z.string() }),
-			z.object({ type: z.enum(['input_image', 'input_audio']) }),
-		]),
-	),
-]);
-
-/**
- * An item that holds a tool call or its output. A `response_item` line holds an item of the history.
- * An `item_completed` event holds a step of a turn. Code mode runs each shell command inside the
- * `exec` tool. Only the `CommandExecution` step of that command records the command, its working
- * directory, and its full output.
- */
-const ToolItem = z.discriminatedUnion('type', [
-	z.object({ type: z.literal('function_call'), name: z.string(), arguments: z.string() }),
-	z.object({ type: z.literal('custom_tool_call'), name: z.string(), input: z.string() }),
-	z.object({ type: z.literal('local_shell_call'), action: z.json() }),
-	z.object({ type: z.literal('web_search_call'), action: z.json().exactOptional() }),
-	z.object({
-		type: z.literal('WebSearch'),
-		query: z.string(),
-		action: z.json(),
-		results: z.array(z.json()).exactOptional(),
-	}),
-	z.object({ type: z.literal('function_call_output'), output: Output }),
-	z.object({ type: z.literal('custom_tool_call_output'), output: Output }),
-	z.object({
-		type: z.literal('CommandExecution'),
-		command: z.array(z.string()),
-		cwd: z.string(),
-		aggregated_output: z.string().nullable(),
-	}),
-]);
-
 /** The reads of the session from its rollouts and from the rollout of the `restored` recording. */
-export function sessionReads(rollouts: readonly Rollout[], restored?: Rollout) {
-	const logs = rollouts
-		.values()
-		.map(rollout => ({ name: rollout.name, lines: parsedLines(rollout) }));
-	const recording = typeof restored === 'undefined' ? [] : [...parsedLines(restored)];
-	const { calls, outputs } = rolloutReads(logs, recording);
-	return {
-		calls: calls.map(call =>
-			call.type === 'text'
-				? `${call.name} ${call.text}`
-				: `${call.name} ${JSON.stringify(call.value)}`,
-		),
-		outputs,
-		opaque: false,
-	};
+export function sessionReads(
+	rollouts: readonly Rollout[],
+	main: string | undefined,
+	restored?: Rollout,
+) {
+	const histories: History[] = [];
+	const children = new Map<string, SkillCommand[]>();
+	const calls: RolloutCall[] = [];
+	const outputs: string[] = [];
+	for (const rollout of rollouts) {
+		const log = openRollout(rollout, main, restored);
+		const { commands, reads } = rolloutReads(log, main);
+		const { id } = log.boundary;
+		histories.push({ ...log.boundary, text: rollout.text });
+		if (typeof main === 'string' && id !== main) children.set(id, commands);
+		calls.push(...reads.calls);
+		outputs.push(...reads.outputs);
+	}
+
+	return { histories, children, observed: readsOf(calls, outputs) };
+}
+
+function openRollout(rollout: Rollout, main: string | undefined, restored?: Rollout) {
+	const { name, text } = rollout;
+	const prefix = recordedPrefix(rollout, restored);
+	const end = text.indexOf('\n');
+	if (end === -1) throw new TypeError('A Codex rollout has no session metadata.');
+
+	const header = parseLine(name, 1, text.slice(0, end));
+	const boundary = historyBoundary(header, main, prefix.count);
+
+	// Skip the header even in a fresh rollout. A fork still contributes inherited reads.
+	const { count, offset } = prefix.count === 0 ? { count: 1, offset: end + 1 } : prefix;
+	const entries = parsedLines(name, text.slice(offset), count);
+	return { name, boundary, entries } satisfies RolloutLog;
+}
+
+/** Codex appends to the restored file. Count only complete lines before the new turn. */
+export function recordedPrefix(rollout: Rollout, restored?: Rollout) {
+	if (rollout.name !== restored?.name) return { count: 0, offset: 0 };
+	if (!rollout.text.startsWith(restored.text)) {
+		throw new TypeError('The resumed Codex rollout lost its recorded prefix.');
+	}
+
+	let count = 0;
+	let offset = 0;
+	for (const { end } of linesOf(restored.text)) {
+		if (end === restored.text.length) break;
+		++count;
+		offset = end + 1;
+	}
+	return { count, offset };
+}
+
+/** Ordinal zero is session_meta. The first owned item follows the inherited prefix. */
+export function historyBoundary(first: RolloutLine, main: string | undefined, recorded: number) {
+	if (first.type !== 'session_meta') {
+		throw new TypeError('A Codex rollout has no session metadata.');
+	}
+
+	const meta = Meta.parse(first.payload);
+	if (meta.id === main) return { id: main, inherited: recorded };
+
+	const ordinal = meta.subagent_history_start_ordinal;
+	return typeof ordinal === 'undefined' && typeof meta.forked_from_id === 'string'
+		? { id: meta.id }
+		: { id: meta.id, inherited: ordinal ?? 0 };
 }
 
 /** Each line of a rollout, parsed as the reader walks it. Codex ends each line with `\n`. */
-function* parsedLines({ name, text }: Rollout) {
-	let number = 0;
+function* parsedLines(name: string, text: string, firstOrdinal: number) {
+	let ordinal = firstOrdinal;
 	for (const { line, end } of linesOf(text)) {
 		// The text after the last `\n` is no line.
 		if (end === text.length) return;
-		++number;
-		try {
-			yield Line.parse(JSON.parse(line));
-		} catch (error) {
-			throw error instanceof SyntaxError || error instanceof z.ZodError
-				? new RolloutLineError(name, number, { cause: error })
-				: error;
-		}
+
+		yield [ordinal, parseLine(name, ordinal + 1, line)] as const;
+		++ordinal;
 	}
 }
 
-/** The reads of a line that holds no tool call and no output. */
-const NO_READS = { calls: [], outputs: [] };
-
-/**
- * The tool calls and the outputs that the rollouts of the session hold for every thread. A rollout
- * that starts with every line of the `restored` recording continues it. Its calls skip the recording.
- * A subagent that forks the thread repeats the calls of the recording with other timestamps. Those
- * calls count again.
- */
-export function rolloutReads(logs: Iterable<RolloutLog>, restored: readonly RolloutLine[]) {
-	const calls: RolloutCall[] = [];
-	const outputs: string[] = [];
-	for (const { name, lines } of logs) {
-		for (const [number, line] of countedLines(lines, restored)) {
-			const { calls: own, outputs: printed } = lineReads(name, number, line);
-			calls.push(...own);
-			outputs.push(...printed);
-		}
-	}
-	return { calls, outputs };
-}
-
-/** Each line of a rollout that counts with its number. A rollout that holds every line of the recording skips them. */
-function* countedLines(lines: Iterable<RolloutLine>, restored: readonly RolloutLine[]) {
-	// The lines that match the recording so far. They count unless the rollout holds all of it.
-	const pending: RolloutLine[] = [];
-	let prefix = true;
-	let number = 0;
-	for (const line of lines) {
-		++number;
-		if (prefix && number <= restored.length && isDeepStrictEqual(line, restored[number - 1])) {
-			pending.push(line);
-			continue;
-		}
-		if (prefix && pending.length < restored.length) {
-			yield* pending.entries().map(([index, earlier]) => [index + 1, earlier] as const);
-		}
-		prefix = false;
-		yield [number, line] as const;
-	}
-	if (prefix && pending.length < restored.length) {
-		yield* pending.entries().map(([index, earlier]) => [index + 1, earlier] as const);
-	}
-}
-
-/** The tool calls and the outputs that the line `number` of the rollout `name` holds. */
-function lineReads(name: string, number: number, { type, payload }: RolloutLine) {
+function parseLine(name: string, number: number, line: string) {
 	try {
-		return payloadReads(type, payload);
+		return Line.parse(JSON.parse(line));
 	} catch (error) {
-		throw error instanceof z.ZodError
+		throw error instanceof SyntaxError || error instanceof z.ZodError
 			? new RolloutLineError(name, number, { cause: error })
 			: error;
 	}
 }
 
-/** The tool calls and the outputs that the payload of a line holds. */
-function payloadReads(type: string, payload: unknown) {
-	switch (type) {
-		case 'response_item':
-			return itemReads(payload);
-		case 'event_msg': {
-			const { type: event } = Item.parse(payload);
-			if (event !== 'item_completed') return NO_READS;
-			const { item } = CompletedItem.parse(payload);
-			return itemReads(item);
+/** Observation counts inherited child reads conservatively. Only owned commands can invoke a skill. */
+export function rolloutReads({ name, boundary, entries }: RolloutLog, main: string | undefined) {
+	const { id, inherited } = boundary;
+	const calls: RolloutCall[] = [];
+	const outputs: string[] = [];
+	const commands: SkillCommand[] = [];
+	for (const [ordinal, line] of entries) {
+		const result = lineReads(name, ordinal + 1, line);
+		calls.push(...result.calls);
+		outputs.push(...result.outputs);
+
+		if (id === main || entryOrigin(ordinal, inherited) !== 'owned' || !('command' in result)) {
+			continue;
 		}
-		default:
-			return NO_READS;
+
+		const { command, aggregated_output: output, status, exit_code } = result.command;
+		if (typeof output !== 'string') continue;
+		commands.push({
+			command: command.join(' '),
+			aggregated_output: output,
+			status,
+			exit_code,
+		});
 	}
+
+	return { commands, reads: { calls, outputs } };
 }
 
-/** The tool calls and the outputs that an item holds. An item of an unknown type holds none. */
-function itemReads(item: unknown) {
-	const { type } = Item.parse(item);
-	const known = ToolItem.options.some(({ shape }) => shape.type.value === type);
-	return known ? toolReads(ToolItem.parse(item)) : NO_READS;
+/** The tool calls and the outputs that the line `number` of the rollout `name` holds. */
+function lineReads(name: string, number: number, { type, payload }: RolloutLine) {
+	let row: ReturnType<typeof rolloutItem>;
+	try {
+		row = rolloutItem(type, payload);
+	} catch (error) {
+		throw error instanceof z.ZodError || error instanceof MissingItemTypeError
+			? new RolloutLineError(name, number, { cause: error })
+			: error;
+	}
+
+	return typeof row === 'undefined' ? NO_READS : toolReads(row.item);
 }
 
-function toolReads(item: z.infer<typeof ToolItem>) {
+function toolReads(item: Operation | Response) {
 	switch (item.type) {
 		case 'function_call':
 			return {
@@ -274,8 +254,31 @@ function toolReads(item: z.infer<typeof ToolItem>) {
 						value: { command, cwd },
 					} satisfies ValueCall,
 				],
-				outputs: output === null ? [] : [output],
+				outputs: typeof output === 'string' ? [output] : [],
+				command: item,
 			};
 		}
+		case 'message':
+		case 'reasoning':
+		case 'FileChange':
+		case 'McpToolCall':
+		case 'CollabAgentToolCall':
+		case 'SubAgentActivity':
+			return NO_READS;
 	}
 }
+
+function readsOf(calls: RolloutCall[], outputs: string[]) {
+	return {
+		calls: calls.map(call =>
+			call.type === 'text'
+				? `${call.name} ${call.text}`
+				: `${call.name} ${JSON.stringify(call.value)}`,
+		),
+		outputs,
+		opaque: false,
+	};
+}
+
+/** The reads of a line that holds no tool call and no output. */
+const NO_READS = { calls: [], outputs: [] };
