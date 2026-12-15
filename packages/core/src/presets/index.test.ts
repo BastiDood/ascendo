@@ -3,7 +3,14 @@ import { expect, test } from 'vitest';
 import type { TraceEvent, ToolRequest, Dispatch } from '#contract/trace.ts';
 import { createTrace } from '#run/trace.ts';
 
-import { agentUsed, toolsUsedInOrder, toolsCalledInOrder, toolUsed } from './index.ts';
+import {
+	agentUsed,
+	toolsUsedInOrder,
+	toolsCalledInOrder,
+	toolUsed,
+	toolExecuted,
+	toolsExecutedInOrder,
+} from './index.ts';
 
 const READ = {
 	kind: 'request',
@@ -30,6 +37,95 @@ const STEPS = [
 ];
 const WITHIN = { agent: 'extract' };
 
+const DELEGATED = { delegated: true } as const;
+const EXECUTIONS = [
+	{ action: 'read', path: 'provider.md' },
+	{ server: 'data', tool: 'query', success: true },
+] as const;
+
+test('checks one delegated execution sequence without inferring requests from completions', async () => {
+	expect.assertions(7);
+
+	const read = {
+		kind: 'completion',
+		name: 'CommandExecution',
+		toolUseId: 'command',
+		threadId: 'first',
+		actions: [{ type: 'read', path: 'provider.md' }],
+		success: true,
+		completedAtMs: 10,
+		position: READ.position,
+	} satisfies TraceEvent;
+	const query = {
+		kind: 'completion',
+		name: 'McpToolCall',
+		toolUseId: 'call',
+		threadId: 'first',
+		mcp: QUERY.mcp,
+		success: true,
+		position: QUERY.position,
+	} satisfies TraceEvent;
+
+	const strict = toolsExecutedInOrder({
+		within: DELEGATED,
+		steps: EXECUTIONS,
+		order: 'completion-before-start',
+	});
+	const completed = toolsExecutedInOrder({ within: DELEGATED, steps: EXECUTIONS });
+	const ctx = context([read, query]);
+
+	expect(ctx.trace.toolUses.size).toBe(0);
+	await expect(completed(ctx)).resolves.toMatchObject({ score: 1 });
+	await expect(strict(ctx)).resolves.toMatchObject({ score: 0 });
+	await expect(strict(context([read, { ...query, startedAtMs: 10 }]))).resolves.toMatchObject({
+		score: 0,
+	});
+	await expect(strict(context([read, { ...query, startedAtMs: 11 }]))).resolves.toMatchObject({
+		score: 1,
+	});
+	await expect(
+		completed(context([read, { ...query, threadId: 'second' }])),
+	).resolves.toMatchObject({ score: 0 });
+	await expect(
+		completed(
+			context([
+				{ ...read, threadId: 'root' },
+				{ ...query, threadId: 'root' },
+			]),
+		),
+	).resolves.toMatchObject({ score: 0 });
+});
+
+test('requires the read result before the next request when there is no execution clock', async () => {
+	expect.assertions(3);
+
+	const read = {
+		...READ,
+		actions: [{ type: 'read', path: 'provider.md' }],
+	} satisfies ToolRequest;
+	const result = {
+		kind: 'completion',
+		threadId: 'first',
+		toolUseId: 'r',
+		success: true,
+		position: { ...READ.position, line: 3 },
+	} satisfies TraceEvent;
+	const done = { ...result, toolUseId: 'q', position: { ...READ.position, line: 5 } };
+	const after = { ...QUERY, position: { ...QUERY.position, line: 4 } };
+
+	const strict = toolsExecutedInOrder({
+		within: DELEGATED,
+		steps: EXECUTIONS,
+		order: 'completion-before-start',
+	});
+
+	await expect(strict(context([read, QUERY, result, done]))).resolves.toMatchObject({ score: 0 });
+	await expect(strict(context([read, result, after, done]))).resolves.toMatchObject({ score: 1 });
+	await expect(
+		strict(context([read, { ...result, success: false }, after, done])),
+	).resolves.toMatchObject({ score: 0 });
+});
+
 test('a model-facing output alone does not establish an execution', () => {
 	expect.assertions(2);
 
@@ -46,6 +142,46 @@ test('a model-facing output alone does not establish an execution', () => {
 
 	expect(trace.toolUses.size).toBe(1);
 	expect(trace.executions.size).toBe(0);
+});
+
+test('counts unnamed agents and one execution per operation despite a separate output', async () => {
+	expect.assertions(4);
+
+	const result = {
+		kind: 'completion',
+		threadId: 'first',
+		toolUseId: 'r',
+		position: QUERY.position,
+	} satisfies TraceEvent;
+	const trace = createTrace({
+		main: 'root',
+		messages: [],
+		skills: [],
+		dispatches: [],
+		calls: {},
+		activity: {
+			threads: [
+				{ id: 'root' },
+				{ id: 'first', parentId: 'root' },
+				{ id: 'second', parentId: 'first' },
+			],
+			events: [
+				READ,
+				{ ...result, name: 'Read' },
+				{ ...result, position: { ...result.position, line: 3 } },
+			],
+			gaps: [],
+		},
+	});
+
+	expect(agentUsed({ within: 'main', times: 1 })({ trace })).toMatchObject({ score: 1 });
+	expect(agentUsed({ times: 2 })({ trace })).toMatchObject({ score: 1 });
+	await expect(
+		toolExecuted({ tool: 'Read', within: DELEGATED, times: 1, input: READ.input })({ trace }),
+	).resolves.toMatchObject({ score: 1 });
+	await expect(
+		toolExecuted({ tool: 'Read', times: 0, success: false })({ trace }),
+	).resolves.toMatchObject({ score: 0 });
 });
 
 test('requires one delegated instance to supply both steps', async () => {

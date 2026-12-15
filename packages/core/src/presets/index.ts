@@ -1,10 +1,10 @@
 import { greatest, least } from 'd3-array';
 import type { JsonValue, ValueOf } from 'type-fest';
 
-import type { GradeContext, ServerCalls, WorkspaceChange } from '#contract/grade.ts';
+import type { GradeContext, Score, ServerCalls, WorkspaceChange } from '#contract/grade.ts';
 import type { Runtime } from '#contract/runtimes.ts';
 import type { Servers } from '#contract/servers.ts';
-import type { Dispatch, Trace, ToolActivity, EvidenceGap } from '#contract/trace.ts';
+import type { Dispatch, Trace, ToolActivity, ToolExecution, EvidenceGap } from '#contract/trace.ts';
 
 import {
 	boundsOf,
@@ -16,7 +16,7 @@ import {
 	type Path,
 	type Times,
 } from './match.ts';
-import { gradeOrder, type Match } from './order.ts';
+import { gradeOrder, type Match, type OrderedStep } from './order.ts';
 
 export type { Expected, Predicate, Range, Times } from './match.ts';
 
@@ -78,16 +78,23 @@ interface ByAgent {
 	readonly agent: string;
 }
 
-export type ThreadSelector = 'all' | 'main' | ById | ByAgent;
+interface Delegated {
+	/** Any subagent at any depth. An ordered check stays in one thread. */
+	readonly delegated: true;
+}
+
+export type ThreadSelector = 'all' | 'main' | ById | ByAgent | Delegated;
 
 export interface AgentUsedOptions {
-	readonly agent: string;
+	/** Omit to count every delegated thread, including those without a reported name. */
+	readonly agent?: string;
 	readonly times?: Times;
+	/** Select the parent threads whose direct children count. */
 	readonly within?: ThreadSelector;
 }
 
 /** Counts distinct delegated threads. Resuming a thread does not spawn another one. */
-export function agentUsed({ agent, times, within = 'all' }: AgentUsedOptions) {
+export function agentUsed({ agent, times, within = 'all' }: AgentUsedOptions = {}) {
 	return ({ trace }: Pick<GradeContext, 'trace'>) => {
 		const includes = selected(trace, within);
 		if (typeof includes === 'undefined') return missing(trace);
@@ -109,12 +116,16 @@ export function agentUsed({ agent, times, within = 'all' }: AgentUsedOptions) {
 
 		const agents = trace.agents
 			.values()
-			.filter(thread => thread.agent === agent && includes(thread.parentId));
+			.filter(
+				thread =>
+					(typeof agent === 'undefined' || thread.agent === agent) &&
+					includes(thread.parentId),
+			);
 
 		return countObserved(
 			trace,
 			within,
-			`Agent \`${agent}\``,
+			typeof agent === 'undefined' ? 'Delegated thread' : `Agent \`${agent}\``,
 			times,
 			agents.reduce(count => count + 1, 0),
 		);
@@ -218,42 +229,9 @@ export function toolUsed({ tool, input, times, within = 'all', success }: ToolUs
 	};
 }
 
-function countObserved(
-	trace: Trace,
-	within: ThreadSelector,
-	label: string,
-	times: Times | undefined,
-	candidates: number | readonly (readonly string[])[],
-) {
-	const bounds = boundsOf(times);
-	if (Number.isFinite(bounds.max) && hasGap(trace, within)) return missing(trace);
-	return typeof candidates === 'number'
-		? {
-				score: Number(withinBounds(candidates, bounds)),
-				rationale: `${label} must match ${describeBounds(bounds)} times. Observed ${candidates}.`,
-			}
-		: grade(label, bounds, candidates);
-}
-
-/** Scores the number of candidates without issues against `times`; names the closest miss when too few match. */
-function grade(subject: string, bounds: Bounds, candidates: readonly (readonly string[])[]) {
-	const misses = candidates.reduce<Miss[]>((found, issues, index) => {
-		if (issues.length > 0) found.push({ issues, index });
-		return found;
-	}, []);
-
-	const matched = candidates.length - misses.length;
-
-	const expectation = `${subject} must match ${describeBounds(bounds)} times; ${matched} of ${candidates.length} matched.`;
-	const closest = least(misses, ({ issues }) => issues.length);
-	const explain = matched < bounds.min && typeof closest !== 'undefined';
-
-	return {
-		score: Number(withinBounds(matched, bounds)),
-		rationale: explain
-			? `${expectation} Closest is #${closest.index + 1}: ${closest.issues.join('; ')}.`
-			: expectation,
-	};
+/** An absent expectation matches every value. */
+async function issuesOf<T>(given: T, expected: Expected<NoInfer<T>> | undefined, path: Path) {
+	return typeof expected === 'undefined' ? [] : await match(given, expected, path);
 }
 
 /** A call of a fake tool as one step of `toolsUsedInOrder`. */
@@ -316,38 +294,13 @@ export function toolsUsedInOrder({
 	within = 'all',
 	order = 'request',
 }: ToolsUsedInOrderOptions) {
-	return async ({ runtime, trace }: Pick<GradeContext, 'runtime' | 'trace'>) => {
-		const includes = selected(trace, within);
-		if (typeof includes === 'undefined' || (within === 'all' && hasGap(trace, within))) {
-			return missing(trace);
-		}
-
-		if (within === 'all') {
-			return await gradeUses(trace, runtime, steps, order, trace.toolUses);
-		}
-
-		const selectedUses = trace.toolUses
-			.values()
-			.filter(({ request }) => includes(request.threadId));
-
-		const groups = Map.groupBy(selectedUses, ({ request }) => request.threadId);
-		const results = await Promise.all(
-			groups
-				.entries()
-				.map(async ([threadId, uses]) =>
-					typeof threadId === 'string' && hasGap(trace, { threadId })
-						? missing(trace)
-						: await gradeUses(trace, runtime, steps, order, uses),
-				),
+	return async ({ runtime, trace }: Pick<GradeContext, 'runtime' | 'trace'>) =>
+		await gradeWithin(
+			trace,
+			within,
+			trace.toolUses,
+			async uses => await gradeUses(trace, runtime, steps, order, uses),
 		);
-
-		return (
-			greatest(results, ({ score }) => score) ?? {
-				score: 0,
-				rationale: 'No requests in the selected threads.',
-			}
-		);
-	};
 }
 
 async function gradeUses(
@@ -355,105 +308,26 @@ async function gradeUses(
 	runtime: Runtime,
 	steps: readonly OrderStep[],
 	order: NonNullable<ToolsUsedInOrderOptions['order']>,
-	uses: Trace['toolUses'] | readonly ToolActivity[],
+	uses: Sequence<ToolActivity>,
 ) {
 	const ordered = await Promise.all(
 		steps.map(async step => await orderedStep(step, runtime, uses.values())),
 	);
 
-	if (steps.length > 1) {
-		const sources = new Set<string | null>();
-		for (const { matches } of ordered) {
-			if (typeof matches === 'undefined') continue;
+	return independentSources(ordered)
+		? UNKNOWN_ORDER
+		: gradeOrder(ordered, runtime, ({ request, completions }, { request: next }) => {
+				if (order === 'request') return;
 
-			for (const { value } of matches) {
-				const { source } = value.request.position;
-				sources.add(source.kind === 'log' ? null : source.id);
-				if (sources.size > 1) {
-					return {
-						score: 0,
-						rationale: 'Order is unknown across independent native histories.',
-					};
+				if (
+					completions.some(item => item.success === false) ||
+					!completions.some(
+						item => item.success === true && trace.compare(item, next) === 'before',
+					)
+				) {
+					return `No successful completion of ${request.name} established before ${next.name}.`;
 				}
-			}
-		}
-	}
-
-	return gradeOrder(ordered, runtime, ({ request, completions }, { request: next }) => {
-		if (order === 'request') return;
-
-		if (
-			completions.some(item => item.success === false) ||
-			!completions.some(
-				item => item.success === true && trace.compare(item, next) === 'before',
-			)
-		) {
-			return `No successful completion of ${request.name} established before ${next.name}.`;
-		}
-	});
-}
-
-function selected({ threads, agents, main }: Trace, within: ThreadSelector) {
-	if (threads.size === 0) return;
-	if (within === 'all') return () => true;
-
-	if (within === 'main' || !('agent' in within)) {
-		const id = within === 'main' ? main : within.threadId;
-		if (typeof id === 'undefined' || !threads.has(id)) return;
-		return (candidate?: string) => candidate === id;
-	}
-
-	const ids = new Set(
-		agents
-			.values()
-			.filter(thread => thread.agent === within.agent)
-			.map(({ id }) => id),
-	);
-	if (ids.size === 0) return;
-	return (id?: string) => typeof id === 'string' && ids.has(id);
-}
-
-function hasGap(trace: Trace, within: ThreadSelector) {
-	if (within === 'all') return trace.gaps.length > 0;
-	if (typeof within === 'object' && 'agent' in within) {
-		return trace.gaps.some(gap => {
-			if (!('threadId' in gap)) return true;
-			const thread = trace.threads.get(gap.threadId);
-			const name = thread?.agent;
-			return typeof name === 'undefined' || name === within.agent;
-		});
-	}
-	const id = within === 'main' ? trace.main : within.threadId;
-	return trace.gaps.some(gap =>
-		'threadId' in gap
-			? gap.threadId === id
-			: gap.kind === 'unknown-thread' && id !== trace.main,
-	);
-}
-
-function missing({ gaps }: Trace) {
-	return {
-		score: 0,
-		rationale:
-			gaps.length > 0
-				? gaps.map(gap => describeGap(gap)).join(' ')
-				: 'No matching thread was observed.',
-	};
-}
-
-function describeGap(gap: EvidenceGap) {
-	switch (gap.kind) {
-		case 'missing-main-thread':
-			return 'No main thread ID.';
-		case 'unknown-thread':
-			return `No thread ID for dispatch ${gap.toolUseId}.`;
-		case 'missing-transcript':
-			return `Missing transcript for ${gap.threadId}.`;
-		case 'unknown-history-boundary':
-			return `No inherited boundary for ${gap.threadId}.`;
-		case 'unlinked-transcript':
-			return `No stream identity for transcript ${gap.threadId}.`;
-	}
+			});
 }
 
 async function orderedStep(step: OrderStep, runtime: Runtime, uses: Iterable<ToolActivity>) {
@@ -495,6 +369,306 @@ function namedTools(step: RuntimeStep) {
 	}, []);
 }
 
+type Sequence<T> = ReadonlyMap<string, T> | readonly T[];
+
+const UNKNOWN_ORDER = Object.freeze({
+	score: 0,
+	rationale: 'Order is unknown across independent native histories.',
+});
+
+interface ReadStep {
+	readonly action: 'read';
+	readonly path?: string;
+	readonly tool?: never;
+	readonly server?: never;
+	readonly input?: never;
+}
+
+interface ExecutionFilter {
+	readonly success?: boolean;
+}
+
+interface ExecutionCount extends ExecutionFilter {
+	readonly within?: ThreadSelector;
+	readonly times?: Times;
+}
+
+type ExecutionTarget<Options> = (ReadStep | RuntimeTool | ServerStep) & Options;
+export type ExecutionStep = ExecutionTarget<ExecutionFilter>;
+export type ToolExecutedOptions = ExecutionTarget<ExecutionCount>;
+
+/** Count completed operations. One command can report several actions but counts only once. */
+export function toolExecuted(options: ToolExecutedOptions) {
+	const { within = 'all', times, success } = options;
+	return async ({ trace }: Pick<GradeContext, 'trace'>) => {
+		const includes = selected(trace, within);
+		if (typeof includes === 'undefined') return missing(trace);
+
+		const items = trace.executions.values().filter(({ threadId }) => includes(threadId));
+		const { label, matches } = await executionMatches(options, items);
+		let count = 0;
+		const { max } = boundsOf(times);
+		const bounded = Number.isFinite(max);
+		for (const { value } of matches) {
+			if (typeof success === 'undefined' || value.success === success) {
+				++count;
+			} else if (bounded && typeof value.success === 'undefined') {
+				return { score: 0, rationale: `Unknown completion status for ${label}.` };
+			}
+		}
+
+		return countObserved(trace, within, label, times, count);
+	};
+}
+
+function countObserved(
+	trace: Trace,
+	within: ThreadSelector,
+	label: string,
+	times: Times | undefined,
+	candidates: number | readonly (readonly string[])[],
+) {
+	const bounds = boundsOf(times);
+	if (Number.isFinite(bounds.max) && hasGap(trace, within)) return missing(trace);
+	return typeof candidates === 'number'
+		? {
+				score: Number(withinBounds(candidates, bounds)),
+				rationale: `${label} must match ${describeBounds(bounds)} times. Observed ${candidates}.`,
+			}
+		: grade(label, bounds, candidates);
+}
+
+/** Scores the number of candidates without issues against `times`; names the closest miss when too few match. */
+function grade(subject: string, bounds: Bounds, candidates: readonly (readonly string[])[]) {
+	const misses = candidates.reduce<Miss[]>((found, issues, index) => {
+		if (issues.length > 0) found.push({ issues, index });
+		return found;
+	}, []);
+
+	const matched = candidates.length - misses.length;
+
+	const expectation = `${subject} must match ${describeBounds(bounds)} times; ${matched} of ${candidates.length} matched.`;
+	const closest = least(misses, ({ issues }) => issues.length);
+	const explain = matched < bounds.min && typeof closest !== 'undefined';
+
+	return {
+		score: Number(withinBounds(matched, bounds)),
+		rationale: explain
+			? `${expectation} Closest is #${closest.index + 1}: ${closest.issues.join('; ')}.`
+			: expectation,
+	};
+}
+
+export interface ToolsExecutedInOrderOptions {
+	readonly steps: readonly ExecutionStep[];
+	readonly within?: ThreadSelector;
+	/** Strict order needs a successful result before the next start or its request. */
+	readonly order?: 'completion' | 'completion-before-start';
+}
+
+/** Compare completions within one source. A strict edge needs a successful earlier result. */
+export function toolsExecutedInOrder({
+	steps,
+	within = 'all',
+	order = 'completion',
+}: ToolsExecutedInOrderOptions) {
+	return async ({ runtime, trace }: Pick<GradeContext, 'runtime' | 'trace'>) =>
+		await gradeWithin(
+			trace,
+			within,
+			trace.executions,
+			async items => await gradeExecutions(trace, runtime, steps, order, items),
+		);
+}
+
+async function gradeExecutions(
+	trace: Trace,
+	runtime: Runtime,
+	steps: readonly ExecutionStep[],
+	order: NonNullable<ToolsExecutedInOrderOptions['order']>,
+	items: Sequence<ToolExecution>,
+) {
+	const ordered = await Promise.all(
+		steps.map(async step => {
+			const { label, matches } = await executionMatches(step, items.values());
+			return {
+				names: [label],
+				matches:
+					typeof step.success === 'undefined'
+						? matches
+						: matches.filter(({ value }) => value.success === step.success),
+			};
+		}),
+	);
+
+	return independentSources(ordered)
+		? UNKNOWN_ORDER
+		: gradeOrder(ordered, runtime, (previous, next) => {
+				if (order === 'completion') return;
+				if (previous.success !== true || !completedBeforeStart(trace, previous, next)) {
+					return `No successful completion of ${previous.name} established before the start of ${next.name}.`;
+				}
+			});
+}
+
+async function gradeWithin<T extends ToolActivity | ToolExecution>(
+	trace: Trace,
+	within: ThreadSelector,
+	items: ReadonlyMap<string, T>,
+	evaluate: (group: Sequence<T>) => Promise<Score>,
+) {
+	const includes = selected(trace, within);
+	if (typeof includes === 'undefined' || (within === 'all' && hasGap(trace, within))) {
+		return missing(trace);
+	}
+	if (within === 'all') return await evaluate(items);
+
+	const groups = new Map<string, T[]>();
+	for (const item of items.values()) {
+		const { threadId } = 'completions' in item ? item.request : item;
+		if (typeof threadId === 'string' && includes(threadId)) {
+			groups.getOrInsertComputed(threadId, () => []).push(item);
+		}
+	}
+
+	const results = await Promise.all(
+		groups
+			.entries()
+			.map(async ([threadId, group]) =>
+				hasGap(trace, { threadId }) ? missing(trace) : await evaluate(group),
+			),
+	);
+	return (
+		greatest(results, ({ score }) => score) ?? {
+			score: 0,
+			rationale: 'No matching activity in the selected threads.',
+		}
+	);
+}
+
+function selected({ threads, agents, main }: Trace, within: ThreadSelector) {
+	if (threads.size === 0) return;
+	if (within === 'all') return () => true;
+
+	if (within === 'main' || 'threadId' in within) {
+		const id = within === 'main' ? main : within.threadId;
+		if (typeof id === 'undefined' || !threads.has(id)) return;
+		return (candidate?: string) => candidate === id;
+	}
+
+	if ('delegated' in within) {
+		if (agents.size === 0) return;
+		return (id?: string) => typeof id === 'string' && agents.has(id);
+	}
+
+	const ids = new Set(
+		agents
+			.values()
+			.filter(thread => thread.agent === within.agent)
+			.map(({ id }) => id),
+	);
+	if (ids.size === 0) return;
+	return (id?: string) => typeof id === 'string' && ids.has(id);
+}
+
+function hasGap(trace: Trace, within: ThreadSelector) {
+	if (within === 'all') return trace.gaps.length > 0;
+	if (typeof within === 'object' && 'delegated' in within) {
+		return trace.gaps.some(gap => !('threadId' in gap) || gap.threadId !== trace.main);
+	}
+	if (typeof within === 'object' && 'agent' in within) {
+		return trace.gaps.some(gap => {
+			if (!('threadId' in gap)) return true;
+			const thread = trace.threads.get(gap.threadId);
+			const name = thread?.agent;
+			return typeof name === 'undefined' || name === within.agent;
+		});
+	}
+	const id = within === 'main' ? trace.main : within.threadId;
+	return trace.gaps.some(gap =>
+		'threadId' in gap
+			? gap.threadId === id
+			: gap.kind === 'unknown-thread' && id !== trace.main,
+	);
+}
+
+function missing({ gaps }: Trace) {
+	return {
+		score: 0,
+		rationale:
+			gaps.length > 0
+				? gaps.map(gap => describeGap(gap)).join(' ')
+				: 'No matching thread was observed.',
+	};
+}
+
+function describeGap(gap: EvidenceGap) {
+	switch (gap.kind) {
+		case 'missing-main-thread':
+			return 'No main thread ID.';
+		case 'unknown-thread':
+			return `No thread ID for dispatch ${gap.toolUseId}.`;
+		case 'missing-transcript':
+			return `Missing transcript for ${gap.threadId}.`;
+		case 'unknown-history-boundary':
+			return `No inherited boundary for ${gap.threadId}.`;
+		case 'unlinked-transcript':
+			return `No stream identity for transcript ${gap.threadId}.`;
+	}
+}
+
+async function executionMatches(step: ExecutionStep, items: Iterable<ToolExecution>) {
+	if ('action' in step) {
+		return {
+			label: typeof step.path === 'undefined' ? step.action : `${step.action} ${step.path}`,
+			matches: await matching(
+				items,
+				({ actions }) =>
+					actions?.some(
+						({ path }) => typeof step.path === 'undefined' || path === step.path,
+					) === true,
+			),
+		};
+	}
+
+	return typeof step.server === 'string'
+		? {
+				label: `${step.server}.${step.tool}`,
+				matches: await matching(
+					items,
+					({ mcp }) => mcp?.server === step.server && mcp.tool === step.tool,
+					step.input,
+				),
+			}
+		: {
+				label: step.tool,
+				matches: await matching(items, ({ name }) => name === step.tool, step.input),
+			};
+}
+
+function independentSources(steps: readonly OrderedStep<ToolActivity | ToolExecution>[]) {
+	if (steps.length < 2) return false;
+
+	const sources = new Set<string | null>();
+	for (const { matches } of steps) {
+		if (typeof matches === 'undefined') continue;
+
+		for (const { value } of matches) {
+			const { source } = 'completions' in value ? value.request.position : value.position;
+			sources.add(source.kind === 'log' ? null : source.id);
+			if (sources.size > 1) return true;
+		}
+	}
+
+	return false;
+}
+
+function completedBeforeStart(trace: Trace, previous: ToolExecution, next: ToolExecution) {
+	return typeof previous.completedAtMs === 'number' && typeof next.startedAtMs === 'number'
+		? trace.compare(previous, next) === 'before' && previous.completedAtMs < next.startedAtMs
+		: typeof next.request !== 'undefined' && trace.compare(previous, next.request) === 'before';
+}
+
 export interface ToolsCalledInOrderOptions {
 	readonly steps: readonly ServerStep[];
 	readonly order?: 'dispatch' | 'return-before-dispatch';
@@ -522,7 +696,7 @@ export function toolsCalledInOrder({ steps, order = 'dispatch' }: ToolsCalledInO
 	};
 }
 
-async function matching<T extends ToolActivity | Dispatch>(
+async function matching<T extends ToolActivity | ToolExecution | Dispatch>(
 	values: Iterable<T>,
 	accepts: (value: T) => boolean,
 	expected?: Expected<JsonValue>,
@@ -539,18 +713,14 @@ async function matching<T extends ToolActivity | Dispatch>(
 	const matches = await Promise.all(
 		candidates.map(async candidate => {
 			const { value } = candidate;
-			const { input } = 'request' in value ? value.request : value;
+			const { input } = 'completions' in value ? value.request : value;
+			if (typeof input === 'undefined') return;
 			const issues = await match(input, expected, ['input']);
 			if (issues.length === 0) return candidate;
 		}),
 	);
 
 	return matches.filter(candidate => typeof candidate !== 'undefined');
-}
-
-/** An absent expectation matches every value. */
-async function issuesOf<T>(given: T, expected: Expected<NoInfer<T>> | undefined, path: Path) {
-	return typeof expected === 'undefined' ? [] : await match(given, expected, path);
 }
 
 /** A candidate with issues by its index among the candidates. */
