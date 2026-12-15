@@ -35,15 +35,15 @@ The file system defines the Suite. Discovery loads and checks the whole Suite be
 
 `+config.ts` exports the configuration of the Suite. The Harness is mandatory. It carries its own settings.
 
-Each default has one owner. Discovery resolves inherited settings before it returns the Suite. Downstream systems use the resolved values. A Judge that inherits its Vote count has the same judgement key as one that sets the same count explicitly. The Case definition also covers the contents of `+graders/`.
+Discovery resolves each default once. The judgement key uses the effective Vote count regardless of its source. The Case definition also covers the contents of `+graders/`.
 
 - `harness` is one Harness or a list of them (see [Harnesses](#harnesses)). Core holds no setting of a model. Each Harness defines its own settings and checks them.
 - `judge` is an optional field of a Harness. It names the Harness whose Sessions cast the Votes. It can be the same adapter with other settings or another adapter. Without it, the Harness judges its own Runs with its own settings.
 - `database` is the optional database adapter of the Fake Servers (see [Fake Servers](#fake-servers)).
 - `concurrency` is the most Sessions that run at the same time: agent Sessions, Votes, and Recordings together. It defaults to 1.
 - `maxRuns` is the most Runs of each Case in each Condition that the Waves of `full` plan for a Role. It defaults to 10. It is at least 3.
-- `votes` sets the number of Votes per Judge per Run. It is a positive integer and defaults to 3. A Judge can override the Suite default.
-- `servers` selects the default Server Set for Cases and Turns that start from a World. It defaults to all Fake Servers. An empty list selects none.
+- `votes` sets the Votes per Judge per Run. It defaults to 3 and must be a positive integer.
+- `servers` sets the default Server Set. Omit it for all Fake Servers or use `[]` for none.
 - `plugins` lists the Plugins that every Case loads together. It defaults to every Plugin of the Plugin Source. A name that the Plugin Source does not provide fails the Run.
 - `dangerouslyDeclaredReads` declares what the scripts of each Plugin can read. It maps the name of a Plugin to a list of entries `{ files, reads }`. `files` selects scripts. `reads` names the files that running them can read. Ascendo trusts each declaration and shows every reuse that relies on it as a Disclosure. The rules of the entries are in [Declared Reads](./src/run/plugin/ARCHITECTURE.md#declared-reads).
 
@@ -97,7 +97,7 @@ An optional `+resources.ts` default-exports the Resource catalog of the Fake Ser
 - Accessing `db` opens a read-only snapshot of the Session's Fake Server database. It sees changes by Tools and begins from the restored database when the Session continues a Recording. Each read reuses its snapshot until the reader settles. A reader can return an imported fixture without opening a snapshot.
 - Discovery validates `+resources.ts` and compiles its templates once. Sessions treat shared listings and fixed Resource bodies as read-only. Each Harness gives its SDK independent copies of the listings and read results. The Fake Server digest covers its source and static imports, which can include text and binary fixtures. Resource results computed during the Session have no separate digest. Reuse depends on the same Chain Key and Recording as the rest of the Session.
 
-A Case or a root Turn lists its Server Set in `servers`, such as `servers: [docs]` or `servers: []`. An explicit list replaces the Server Set of `+config.ts`. It can name any Fake Server of the Suite. Without the key, the Server Set comes from `+config.ts`.
+A Case or Turn without `after` can set `servers` to replace the Suite Server Set.
 
 - An ID that `+servers/` does not have fails the Run.
 - A Case that continues a Turn and a child Turn get the Server Set of the Turn. Their front matter rejects `servers` with an error that says the key is inherited from the Turn.
@@ -178,7 +178,7 @@ A Grader receives:
 
 A Grader writes no files. Every `.ts` Grader runs in every Invocation. A change of anything that it reads thus takes effect. `cache: true` reuses the score of a reused Session while the Grader, its imports, and the files of `+graders/` that are no Grader stay the same. Such a Grader must depend on nothing else.
 
-A `.md` Grader is a Judge. The body is the rubric. The front matter can set `votes` (a positive integer that defaults to `votes` of `+config.ts`), `weight`, `required`, and a section of the judge Harness that overrides its settings for this Judge.
+A `.md` Grader is a Judge. Its body is the rubric. Its front matter can set `votes` (a positive integer that overrides the Suite default), `weight`, `required`, and overrides for the judge Harness.
 
 - Each Vote is a read-only Session of the judge Harness. The Judge thus cannot change the evidence.
 - Every Judge of an Attempt shares one home. Its working directory holds a copy of the transcript and a copy of the final Workspace.
