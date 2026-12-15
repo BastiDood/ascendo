@@ -44,9 +44,8 @@ Start with a [case](#case) to see what you test. Follow a [run](#run) to see wha
   checks that the plugin does no harm on tasks outside its purpose.
 - <strong id="grader">Grader</strong>: one check of a finished run. It scores the run from 0 to 1.
   See [Graders](/docs/graders/).
-- <strong id="judge">Judge</strong>: a grader written in Markdown. A model reads your rubric and
-  votes `PASS` or `FAIL` several times. The judge scores 1 when more than half of the votes are
-  `PASS`.
+- <strong id="judge">Judge</strong>: a Markdown grader that scores 1 when a majority of model votes
+  are `PASS`.
 - <strong id="run-score">Run score</strong>: the weighted mean of the grader scores. If any required
   grader scores below 1, the run scores 0. A run passes only with a score of 1.
 - <strong id="verdict">Verdict</strong>: the result for each role (`IMPROVED`, `SUSTAINED`,
