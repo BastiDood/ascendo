@@ -5,37 +5,35 @@ import { invokedOf } from './invoked.ts';
 import type { InstalledSkill, PluginSkill } from './plugins/index.ts';
 
 const PLUGIN = String.raw`C:\Temp\ascendo-a\codex\agents\+state\0fb5\plugins\cache\ascendo\probe\local`;
-const PROBE = {
-	greet: {
-		kind: 'skill',
-		plugin: 'probe',
-		name: 'greet',
-		excerpt: 'probe:body:skills/greet/SKILL.md',
-	},
-	summary: {
-		kind: 'skill',
-		plugin: 'probe',
-		name: 'summary',
-		excerpt: 'probe:body:05-business/summary/SKILL.md',
-	},
-	survey: {
-		kind: 'skill',
-		plugin: 'probe',
-		name: 'survey',
-		excerpt: 'probe:body:survey/SKILL.md',
-	},
-	triage: {
-		kind: 'skill',
-		plugin: 'probe',
-		name: 'triage-issues',
-		excerpt: 'probe:body:skills/triage.v2/SKILL.md',
-	},
-} satisfies Record<string, PluginSkill>;
+const PROBE_GREET = {
+	kind: 'skill',
+	plugin: 'probe',
+	name: 'greet',
+	excerpt: 'probe:body:skills/greet/SKILL.md',
+} satisfies PluginSkill;
+const PROBE_SUMMARY = {
+	kind: 'skill',
+	plugin: 'probe',
+	name: 'summary',
+	excerpt: 'probe:body:05-business/summary/SKILL.md',
+} satisfies PluginSkill;
+const PROBE_SURVEY = {
+	kind: 'skill',
+	plugin: 'probe',
+	name: 'survey',
+	excerpt: 'probe:body:survey/SKILL.md',
+} satisfies PluginSkill;
+const PROBE_TRIAGE = {
+	kind: 'skill',
+	plugin: 'probe',
+	name: 'triage-issues',
+	excerpt: 'probe:body:skills/triage.v2/SKILL.md',
+} satisfies PluginSkill;
 const SKILLS = [
-	{ directory: String.raw`${PLUGIN}\skills\greet`, skill: PROBE.greet },
-	{ directory: String.raw`${PLUGIN}\05-business\summary`, skill: PROBE.summary },
-	{ directory: String.raw`${PLUGIN}\survey`, skill: PROBE.survey },
-	{ directory: String.raw`${PLUGIN}\skills\triage.v2`, skill: PROBE.triage },
+	{ directory: String.raw`${PLUGIN}\skills\greet`, skill: PROBE_GREET },
+	{ directory: String.raw`${PLUGIN}\05-business\summary`, skill: PROBE_SUMMARY },
+	{ directory: String.raw`${PLUGIN}\survey`, skill: PROBE_SURVEY },
+	{ directory: String.raw`${PLUGIN}\skills\triage.v2`, skill: PROBE_TRIAGE },
 ] satisfies InstalledSkill[];
 const GREET =
 	'C:/Temp/ascendo-a/codex/agents/+state/0fb5/plugins/cache/ascendo/probe/local/skills/greet/SKILL.md';
@@ -51,7 +49,7 @@ describe(invokedOf, () => {
 		];
 
 		expect(invokedOf({ skills: SKILLS, ignoreCase: false }, [], items)).toStrictEqual([
-			PROBE.greet,
+			PROBE_GREET,
 			{ kind: 'skill', name: 'local' },
 		]);
 	});
@@ -64,8 +62,8 @@ describe(invokedOf, () => {
 		const items = [read(`cat ${elsewhere}`, 'summary'), read(`cat ${atRoot}`, 'survey')];
 
 		expect(invokedOf({ skills: SKILLS, ignoreCase: false }, [], items)).toStrictEqual([
-			PROBE.summary,
-			PROBE.survey,
+			PROBE_SUMMARY,
+			PROBE_SURVEY,
 		]);
 	});
 
@@ -76,14 +74,14 @@ describe(invokedOf, () => {
 		const items = [read(`cat ${triage}`, 'triage.v2'), read(`cat ${triage}`, 'triage-issues')];
 
 		expect(invokedOf({ skills: SKILLS, ignoreCase: false }, [], items)).toStrictEqual([
-			PROBE.triage,
+			PROBE_TRIAGE,
 		]);
 	});
 
 	test('counts each skill that the prompt mentioned once, even when the model also read it', () => {
 		expect.assertions(1);
 
-		const mentioned = [PROBE.greet];
+		const mentioned = [PROBE_GREET];
 		const items = [read(`cat ${GREET}`, 'greet')];
 
 		expect(invokedOf({ skills: SKILLS, ignoreCase: false }, mentioned, items)).toStrictEqual(
@@ -101,7 +99,7 @@ describe(invokedOf, () => {
 		expect(invokedOf({ skills: SKILLS, ignoreCase: false }, [], items)).toStrictEqual([
 			{ kind: 'skill', name: 'local' },
 			{ kind: 'skill', name: 'other' },
-			PROBE.greet,
+			PROBE_GREET,
 		]);
 	});
 
@@ -115,7 +113,7 @@ describe(invokedOf, () => {
 		];
 
 		expect(invokedOf({ skills: SKILLS, ignoreCase: false }, [], items)).toStrictEqual([
-			PROBE.greet,
+			PROBE_GREET,
 		]);
 	});
 
@@ -126,7 +124,7 @@ describe(invokedOf, () => {
 		const items = [read(`cat ${lower}`, 'greet')];
 
 		expect(invokedOf({ skills: SKILLS, ignoreCase: true }, [], items)).toStrictEqual([
-			PROBE.greet,
+			PROBE_GREET,
 		]);
 		expect(invokedOf({ skills: SKILLS, ignoreCase: false }, [], items)).toStrictEqual([
 			{ kind: 'skill', name: 'greet' },
@@ -144,7 +142,7 @@ describe(invokedOf, () => {
 		];
 
 		expect(invokedOf({ skills: SKILLS, ignoreCase: false }, [], items)).toStrictEqual([
-			PROBE.greet,
+			PROBE_GREET,
 		]);
 	});
 });

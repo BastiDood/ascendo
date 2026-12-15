@@ -1,7 +1,7 @@
 import type { KindTotals, Report } from '@ascendo/core';
 import { formatCompact, formatDollars, formatRate } from '@ascendo/format';
 import { FACET_ROW, FacetCell } from '@ascendo/ui/facet.tsx';
-import { TONE } from '@ascendo/ui/tone.ts';
+import { TONE_NEUTRAL } from '@ascendo/ui/tone.ts';
 import type { JSX } from '@solidjs/web';
 import { fsum, max } from 'd3-array';
 import { Show } from 'solid-js';
@@ -53,7 +53,7 @@ export function Usage({ report }: { report: Report }) {
 							<tr class={FACET_ROW}>
 								<Show when={faceted && index === 0}>
 									<FacetCell span={members.length}>
-										<span class={cn(TONE.neutral, 'font-mono')}>{harness}</span>
+										<span class={cn(TONE_NEUTRAL, 'font-mono')}>{harness}</span>
 									</FacetCell>
 								</Show>
 								<td class="pr-3">{label}</td>

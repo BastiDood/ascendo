@@ -3,7 +3,7 @@ import type { JSX } from '@solidjs/web';
 import { cn } from 'tailwind-variants';
 
 import { axisOf, type Axis } from './axis.ts';
-import { DOT } from './charts.tsx';
+import { DOT_REFERENCE, DOT_SUBJECT } from './charts.tsx';
 import { At, Lines, Panel, type PlotColumn, type Scales } from './plot.tsx';
 
 /** The rates of one condition for each k from 1 up. */
@@ -83,8 +83,8 @@ function CurveMarks({ scales, curves }: { scales: Scales; curves: readonly Condi
 						left={scales.x(k)}
 						top={scales.y(rate)}
 						class={cn({
-							[DOT.reference]: condition === 'baseline',
-							[DOT.subject]: condition === 'plugin',
+							[DOT_REFERENCE]: condition === 'baseline',
+							[DOT_SUBJECT]: condition === 'plugin',
 							'ring-2 ring-card': condition === 'plugin',
 						})}
 					/>
@@ -143,8 +143,8 @@ function columnsOf(curves: readonly ConditionCurve[]) {
 							<>
 								<span
 									class={cn({
-										[DOT.subject]: condition === 'plugin',
-										[DOT.reference]: condition === 'baseline',
+										[DOT_SUBJECT]: condition === 'plugin',
+										[DOT_REFERENCE]: condition === 'baseline',
 									})}
 								/>
 								<span>{label}</span>

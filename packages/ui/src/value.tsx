@@ -1,7 +1,7 @@
 import { cn } from 'tailwind-variants';
 import type { JsonValue } from 'type-fest';
 
-import { TONE } from './tone.ts';
+import { TONE_NEUTRAL } from './tone.ts';
 
 /** A JSON value, styled by its type; an absent or unset one shows nothing. */
 export function Value({ value }: { value: JsonValue | undefined }) {
@@ -11,7 +11,7 @@ export function Value({ value }: { value: JsonValue | undefined }) {
 		return <span class="font-mono">{value}</span>;
 	}
 	if (typeof value === 'boolean') {
-		return <span class={cn('font-mono', TONE.neutral)}>{String(value)}</span>;
+		return <span class={cn('font-mono', TONE_NEUTRAL)}>{String(value)}</span>;
 	}
 	return Array.isArray(value) ? (
 		<span class="inline-flex flex-wrap gap-1">

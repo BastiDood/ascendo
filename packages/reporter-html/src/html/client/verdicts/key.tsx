@@ -1,5 +1,5 @@
 import { formatRate } from '@ascendo/format';
-import { DOT } from '@ascendo/ui/charts.tsx';
+import { DOT_REFERENCE, DOT_SUBJECT } from '@ascendo/ui/charts.tsx';
 import { IntervalBar } from '@ascendo/ui/interval.tsx';
 import { Popover } from '@ascendo/ui/popover.tsx';
 
@@ -8,11 +8,11 @@ export function IntervalKey({ confidence }: { confidence: number }) {
 	return (
 		<span class="flex items-center gap-4 text-xs text-muted-foreground">
 			<span class="flex items-center gap-1.5">
-				<span class={DOT.reference} />
+				<span class={DOT_REFERENCE} />
 				From
 			</span>
 			<span class="flex items-center gap-1.5">
-				<span class={DOT.subject} />
+				<span class={DOT_SUBJECT} />
 				To
 			</span>
 			<span class="flex items-center gap-1.5">

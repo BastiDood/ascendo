@@ -2,12 +2,12 @@ import type { Report } from '@ascendo/core';
 import { formatCompact, formatDollars } from '@ascendo/format';
 import { Icon } from '@ascendo/ui/icon.tsx';
 import { Popover } from '@ascendo/ui/popover.tsx';
-import { TONE } from '@ascendo/ui/tone.ts';
+import { TONE_CAUTION, TONE_NEGATIVE } from '@ascendo/ui/tone.ts';
 import type { JSX } from '@solidjs/web';
 import { fsum } from 'd3-array';
 import { Show } from 'solid-js';
 
-import { OUTCOME } from '#html/client/ui/marks.ts';
+import { OUTCOME_ERRORED_ICON, OUTCOME_INTERRUPTED_ICON } from '#html/client/ui/marks.ts';
 
 import { kindsOf, sumOf, Usage } from './usage.tsx';
 
@@ -38,15 +38,15 @@ export function SummaryStrip({ report }: { report: Report }) {
 		<div class="ml-auto flex flex-wrap items-center divide-x whitespace-nowrap">
 			<Figure label="Cases" value={String(cases)}>
 				<Show when={excluded > 0}>
-					<span class={TONE.caution}>{excluded} Excluded</span>
+					<span class={TONE_CAUTION}>{excluded} Excluded</span>
 				</Show>
 			</Figure>
 			<Figure label="Runs" value={String(finished.length)}>
 				<span class="flex gap-1.5">
 					<Show when={errored > 0}>
-						<span class={TONE.negative}>
+						<span class={TONE_NEGATIVE}>
 							<Icon
-								class={OUTCOME.errored.icon}
+								class={OUTCOME_ERRORED_ICON}
 								label={
 									errored === 1 ? 'One run errored.' : `${errored} runs errored.`
 								}
@@ -55,9 +55,9 @@ export function SummaryStrip({ report }: { report: Report }) {
 						</span>
 					</Show>
 					<Show when={interrupted > 0}>
-						<span class={TONE.caution}>
+						<span class={TONE_CAUTION}>
 							<Icon
-								class={OUTCOME.interrupted.icon}
+								class={OUTCOME_INTERRUPTED_ICON}
 								label={
 									interrupted === 1
 										? 'A stop cut one run off.'

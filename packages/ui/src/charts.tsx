@@ -1,7 +1,7 @@
 import { formatChange, formatRate } from '@ascendo/format';
 import { cn } from 'tailwind-variants';
 
-import { TONE } from './tone.ts';
+import { TONE_NEUTRAL, TONE_POSITIVE, TONE_NEGATIVE } from './tone.ts';
 
 interface ShiftProps {
 	/** The reference: the baseline, or the pin; absent without one. */
@@ -13,10 +13,8 @@ interface ShiftProps {
 }
 
 /** The dots of a shift: hollow for the reference, solid for the subject. Legends reuse them. */
-export const DOT = {
-	reference: 'size-2.5 rounded-full border-2 border-muted-foreground bg-card',
-	subject: 'size-2.5 rounded-full bg-foreground',
-};
+export const DOT_REFERENCE = 'size-2.5 rounded-full border-2 border-muted-foreground bg-card';
+export const DOT_SUBJECT = 'size-2.5 rounded-full bg-foreground';
 
 /**
  * Both conditions on one track from 0% to 100%: a hollow dot for the reference, a solid dot for the subject,
@@ -30,12 +28,12 @@ export function Shift({ from, to, change }: ShiftProps) {
 				{typeof from === 'undefined' ? null : <Segment from={from} to={to} />}
 				{typeof from === 'undefined' ? null : (
 					<span
-						class={cn('absolute top-1/2 -translate-1/2', DOT.reference)}
+						class={cn('absolute top-1/2 -translate-1/2', DOT_REFERENCE)}
 						style={{ left: `${from * 100}%` }}
 					/>
 				)}
 				<span
-					class={cn('absolute top-1/2 -translate-1/2', DOT.subject)}
+					class={cn('absolute top-1/2 -translate-1/2', DOT_SUBJECT)}
 					style={{ left: `${to * 100}%` }}
 				/>
 			</div>
@@ -63,9 +61,9 @@ export function Change({ delta }: { delta: number }) {
  */
 export function changeBadge(better: number) {
 	return cn({
-		[TONE.neutral]: better === 0,
-		[TONE.positive]: better > 0,
-		[TONE.negative]: better < 0,
+		[TONE_NEUTRAL]: better === 0,
+		[TONE_POSITIVE]: better > 0,
+		[TONE_NEGATIVE]: better < 0,
 	});
 }
 

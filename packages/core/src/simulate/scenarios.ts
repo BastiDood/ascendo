@@ -11,10 +11,8 @@ interface Rates {
 	readonly plugin: number;
 }
 
-const PARTIAL = {
-	fail: [partialScore(0.5, 0.5), partialScore(0.5, 1)],
-	pass: [partialScore(1, 0.5), partialScore(1, 1)],
-} as const;
+const PARTIAL_FAIL = [partialScore(0.5, 0.5), partialScore(0.5, 1)] as const;
+const PARTIAL_PASS = [partialScore(1, 0.5), partialScore(1, 1)] as const;
 
 /** The Grader with zeroOnFailure gates every score. Only four pairs can occur. */
 function partialScore(required: number, optional: number) {
@@ -136,8 +134,8 @@ export const SCENARIOS: readonly Scenario[] = [
 				draw(_, condition) {
 					const pair =
 						condition === 'plugin' && random() < 0.1 / 0.875
-							? PARTIAL.fail
-							: PARTIAL.pass;
+							? PARTIAL_FAIL
+							: PARTIAL_PASS;
 					const score = pair[random() < 0.5 ? 0 : 1];
 					return { status: 'completed', score };
 				},

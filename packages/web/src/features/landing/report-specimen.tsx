@@ -1,6 +1,6 @@
 import { formatDollarChange, formatDollars, formatRate } from '@ascendo/format';
 import { axisOf } from '@ascendo/ui/axis.ts';
-import { Change, changeText, DOT, Shift } from '@ascendo/ui/charts.tsx';
+import { Change, changeText, DOT_REFERENCE, DOT_SUBJECT, Shift } from '@ascendo/ui/charts.tsx';
 import { IntervalAxis, IntervalPlot } from '@ascendo/ui/interval.tsx';
 import { Pill } from '@ascendo/ui/pill.tsx';
 import { Popover } from '@ascendo/ui/popover.tsx';
@@ -81,7 +81,7 @@ function RoleResults({ result }: { result: Verdict }) {
 					<div class="flex items-center justify-between gap-2">
 						<div>
 							<div class="flex items-center gap-1.5 text-xs text-muted-foreground">
-								<span class={DOT.reference} />
+								<span class={DOT_REFERENCE} />
 								Baseline
 							</div>
 							<strong class="text-3xl font-semibold tracking-tight text-muted-foreground">
@@ -94,7 +94,7 @@ function RoleResults({ result }: { result: Verdict }) {
 						/>
 						<div>
 							<div class="flex items-center gap-1.5 text-xs">
-								<span class={DOT.subject} />
+								<span class={DOT_SUBJECT} />
 								Plugin
 							</div>
 							<strong class="text-3xl font-semibold tracking-tight">

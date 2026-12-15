@@ -6,12 +6,13 @@ import { createSignal } from 'solid-js';
 import { DEFAULT_SPREAD, halfWidthOf } from './budget-precision.ts';
 import { RangeField } from './range-field.tsx';
 
-const CASES = { min: 2, max: 60 };
+const CASES_MIN = 2;
+const CASES_MAX = 60;
 
-const X = axisOf({ ...CASES, count: 6, format: String });
+const X = axisOf({ min: CASES_MIN, max: CASES_MAX, count: 6, format: String });
 const Y = axisOf({
 	min: 0,
-	max: halfWidthOf(DEFAULT_SPREAD, CASES.min, 1),
+	max: halfWidthOf(DEFAULT_SPREAD, CASES_MIN, 1),
 	count: 4,
 	format: formatRate,
 });
@@ -81,7 +82,7 @@ function PrecisionPanel({ runs }: { runs: number }) {
 function curveOf(scales: Scales, runs: number) {
 	const points: [number, number][] = [];
 
-	for (let cases = CASES.min; cases <= CASES.max; ++cases) {
+	for (let cases = CASES_MIN; cases <= CASES_MAX; ++cases) {
 		points.push([scales.x(cases), scales.y(halfWidthOf(DEFAULT_SPREAD, cases, runs))]);
 	}
 

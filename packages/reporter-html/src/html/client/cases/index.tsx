@@ -11,28 +11,34 @@ import {
 	type RunRecord,
 } from '@ascendo/core';
 import { formatDollarChange, formatDollars, formatRate } from '@ascendo/format';
-import { changeBadge, DOT, Shift } from '@ascendo/ui/charts.tsx';
+import { changeBadge, DOT_REFERENCE, DOT_SUBJECT, Shift } from '@ascendo/ui/charts.tsx';
 import { Icon } from '@ascendo/ui/icon.tsx';
 import { PopoverButton, PopoverPanel } from '@ascendo/ui/popover.tsx';
 import { RoleReliability, type Reliability } from '@ascendo/ui/role-reliability.tsx';
 import { RoleLabel } from '@ascendo/ui/role.tsx';
 import { Cell, SCORE_SCALE, scoreFill } from '@ascendo/ui/score.tsx';
 import { ShiftPlot } from '@ascendo/ui/shift-plot.tsx';
-import { TONE } from '@ascendo/ui/tone.ts';
+import { TONE_NEUTRAL } from '@ascendo/ui/tone.ts';
 import { TriggerBadge, TriggerButton, TriggerPanel } from '@ascendo/ui/trigger.tsx';
 import type { JSX } from '@solidjs/web';
 import { Show } from 'solid-js';
 import { cn } from 'tailwind-variants';
 
 import { COMPARED } from '#html/client/ui/labels.ts';
-import { OUTCOME } from '#html/client/ui/marks.ts';
+import {
+	OUTCOME_ERRORED_ICON,
+	OUTCOME_ERRORED_TEXT,
+	OUTCOME_INTERRUPTED_ICON,
+	OUTCOME_INTERRUPTED_TEXT,
+} from '#html/client/ui/marks.ts';
 
 import { Attempts } from './attempts.tsx';
 import { meanCostOf } from './cost.ts';
 import { CaseDiagnostics, PassWarning } from './diagnostics.tsx';
 import {
 	CACHED,
-	CELL,
+	CELL_INTERRUPTED,
+	CELL_ERRORED,
 	FLAG,
 	FlagIcon,
 	GENERATION,
@@ -40,7 +46,8 @@ import {
 	DISCLOSED,
 	PESSIMIZED,
 	RunCell,
-	STALE,
+	STALE_ICON,
+	STALE_LABEL,
 } from './marks.tsx';
 import { AllPassPreview, curvesOf, kAxisOf, shortfallOf, type Shortfall } from './reliability.tsx';
 import { rowsOf, type CaseRow } from './runs.ts';
@@ -50,14 +57,12 @@ const LEGEND = 'legend-cases';
 
 const CRITICAL = 'icon-[lucide--triangle-alert] text-loss';
 const UNRESOLVED = 'icon-[lucide--circle-alert] text-orange-700 dark:text-orange-400';
-const SEVERITY = {
-	critical: -1,
-	unresolved: 0,
-	lostMajority: 1,
-	passRateDrop: 2,
-	none: 3,
-} as const;
-type Severity = (typeof SEVERITY)[keyof typeof SEVERITY];
+const SEVERITY_CRITICAL = -1;
+const SEVERITY_UNRESOLVED = 0;
+const SEVERITY_LOST_MAJORITY = 1;
+const SEVERITY_PASS_RATE_DROP = 2;
+const SEVERITY_NONE = 3;
+type Severity = ReturnType<typeof severityOf>;
 
 /**
  * Every case of the report, grouped by role, one line each. A role opens into its reliability and
@@ -88,7 +93,7 @@ export function CaseList({ report }: { report: Report }) {
 						.map(row => {
 							const drops = dropsByCase.get(row.summary.id) ?? [];
 							const severity = severityOf(row.summary, drops);
-							return { row, drops, severity };
+							return { row, drops, severity } as const;
 						})
 						.sort((a, b) => {
 							if (a.severity !== b.severity) return a.severity - b.severity;
@@ -111,7 +116,7 @@ export function CaseList({ report }: { report: Report }) {
 									<span class="font-semibold text-foreground">
 										<RoleLabel role={role}>{roleTitle(role)}</RoleLabel>
 									</span>
-									<span class={TONE.neutral}>
+									<span class={TONE_NEUTRAL}>
 										{members.length} {members.length === 1 ? 'Case' : 'Cases'}
 									</span>
 									<span class="ml-4 empty:hidden">
@@ -145,10 +150,10 @@ export function CaseList({ report }: { report: Report }) {
 }
 
 function severityOf({ enforcement, plugin }: ReportedCase, drops: readonly PassDrop[]) {
-	if (enforcement.failed.length > 0) return SEVERITY.critical;
-	if (enforcement.unresolved.length > 0 || plugin.summary.runs === 0) return SEVERITY.unresolved;
-	if (drops.some(({ lostMajority }) => lostMajority)) return SEVERITY.lostMajority;
-	return drops.length > 0 ? SEVERITY.passRateDrop : SEVERITY.none;
+	if (enforcement.failed.length > 0) return SEVERITY_CRITICAL;
+	if (enforcement.unresolved.length > 0 || plugin.summary.runs === 0) return SEVERITY_UNRESOLVED;
+	if (drops.some(({ lostMajority }) => lostMajority)) return SEVERITY_LOST_MAJORITY;
+	return drops.length > 0 ? SEVERITY_PASS_RATE_DROP : SEVERITY_NONE;
 }
 
 /** What a role shows before its cases: how reliably it passes and how each case shifted. */
@@ -184,11 +189,11 @@ function ConditionKey() {
 	return (
 		<>
 			<span class="flex items-center gap-1.5">
-				<span class={DOT.reference} />
+				<span class={DOT_REFERENCE} />
 				{conditionLabel('baseline')}
 			</span>
 			<span class="flex items-center gap-1.5">
-				<span class={DOT.subject} />
+				<span class={DOT_SUBJECT} />
 				{conditionLabel('plugin')}
 			</span>
 		</>
@@ -201,7 +206,7 @@ function ErroredKey({ shortfall: { errored, depth, planned } }: { shortfall: Sho
 			class="flex items-center gap-1.5"
 			title={`${errored === 1 ? 'A run' : `${errored} runs`} errored. \`pass^k\` therefore ends at \`k = ${depth}\` of ${planned} planned runs. The next \`asc run full\` runs them again.`}
 		>
-			<span class={cn(OUTCOME.errored.icon, OUTCOME.errored.text)} />
+			<span class={cn(OUTCOME_ERRORED_ICON, OUTCOME_ERRORED_TEXT)} />
 			{errored} {errored === 1 ? 'Error' : 'Errors'}
 		</span>
 	);
@@ -263,11 +268,11 @@ function CaseLine({ row, report, drops, severity }: CaseLineProps) {
 					<span class="flex items-center gap-2">
 						<span
 							class={cn('font-mono', {
-								'text-loss': severity === SEVERITY.critical,
+								'text-loss': severity === SEVERITY_CRITICAL,
 								'text-orange-700 dark:text-orange-400':
-									severity >= SEVERITY.unresolved &&
-									severity <= SEVERITY.lostMajority,
-								'text-caution': severity === SEVERITY.passRateDrop,
+									severity >= SEVERITY_UNRESOLVED &&
+									severity <= SEVERITY_LOST_MAJORITY,
+								'text-caution': severity === SEVERITY_PASS_RATE_DROP,
 							})}
 						>
 							{summary.id}
@@ -333,15 +338,15 @@ function meansOf(graders: CaseSummary['plugin']['graders']) {
 
 function CaseMark({ severity }: { severity: Severity }) {
 	switch (severity) {
-		case SEVERITY.critical:
+		case SEVERITY_CRITICAL:
 			return <Icon class={CRITICAL} label="Propagated Failure" />;
-		case SEVERITY.unresolved:
+		case SEVERITY_UNRESOLVED:
 			return <Icon class={UNRESOLVED} label="Unresolved Evidence" />;
-		case SEVERITY.none:
+		case SEVERITY_NONE:
 			return <span class="icon-[lucide--chevron-right] group-open:rotate-90" />;
-		case SEVERITY.lostMajority:
-		case SEVERITY.passRateDrop:
-			return <PassWarning lostMajority={severity === SEVERITY.lostMajority} />;
+		case SEVERITY_LOST_MAJORITY:
+		case SEVERITY_PASS_RATE_DROP:
+			return <PassWarning lostMajority={severity === SEVERITY_LOST_MAJORITY} />;
 	}
 }
 
@@ -507,26 +512,26 @@ function CaseKey({ confidence }: { confidence: number }) {
 				<p class="col-span-2">
 					The upper strip is the baseline. The lower strip is the plugin.
 				</p>
-				<KeyMark mark={<Cell fill={CELL.interrupted} />}>
+				<KeyMark mark={<Cell fill={CELL_INTERRUPTED} />}>
 					A stop cut the attempt off.
 				</KeyMark>
-				<KeyMark mark={<Cell fill={CELL.errored} />}>The session errored.</KeyMark>
+				<KeyMark mark={<Cell fill={CELL_ERRORED} />}>The session errored.</KeyMark>
 			</dd>
 			<dt class="font-medium">Score</dt>
 			<dd class={KEY_LIST}>
 				<KeyMark
-					mark={<span class={cn(OUTCOME.interrupted.icon, OUTCOME.interrupted.text)} />}
+					mark={<span class={cn(OUTCOME_INTERRUPTED_ICON, OUTCOME_INTERRUPTED_TEXT)} />}
 				>
 					A stop cut the attempt off.
 				</KeyMark>
-				<KeyMark mark={<span class={cn(OUTCOME.errored.icon, OUTCOME.errored.text)} />}>
+				<KeyMark mark={<span class={cn(OUTCOME_ERRORED_ICON, OUTCOME_ERRORED_TEXT)} />}>
 					The session errored.
 				</KeyMark>
 			</dd>
 			<dt class="font-medium">Means</dt>
 			<dd class={KEY_LIST}>
-				<KeyMark mark={<span class={DOT.reference} />}>The mean of the baseline.</KeyMark>
-				<KeyMark mark={<span class={DOT.subject} />}>The mean of the plugin.</KeyMark>
+				<KeyMark mark={<span class={DOT_REFERENCE} />}>The mean of the baseline.</KeyMark>
+				<KeyMark mark={<span class={DOT_SUBJECT} />}>The mean of the plugin.</KeyMark>
 				<p class="col-span-2">
 					The line between them is green for a gain and red for a loss.
 				</p>
@@ -616,8 +621,8 @@ function CaseKey({ confidence }: { confidence: number }) {
 				<KeyMark mark={<span class={CACHED.grade.icon} />}>
 					The grade came from an earlier invocation.
 				</KeyMark>
-				<KeyMark mark={<span class={cn(STALE.icon, 'text-caution')} />}>
-					{STALE.label}
+				<KeyMark mark={<span class={cn(STALE_ICON, 'text-caution')} />}>
+					{STALE_LABEL}
 				</KeyMark>
 				<KeyMark mark={<span class={cn(PESSIMIZED, 'text-caution')} />}>
 					The session or a recorded turn that it continues observed a plugin whole. Any

@@ -3,14 +3,14 @@ import { Show } from 'solid-js';
 import { cn } from 'tailwind-variants';
 
 import { PopoverButton, PopoverPanel } from './popover.tsx';
-import { TONE } from './tone.ts';
+import { TONE_POSITIVE, TONE_CAUTION, TONE_NEGATIVE } from './tone.ts';
 
 /** How a trigger fared as its badge shows it. */
 const TRIGGER = {
-	fired: { tone: TONE.positive, icon: 'icon-[lucide--zap]' },
-	partial: { tone: TONE.caution, icon: 'icon-[lucide--zap]' },
-	silent: { tone: TONE.caution, icon: 'icon-[lucide--zap-off]' },
-	unexpected: { tone: TONE.negative, icon: 'icon-[lucide--triangle-alert]' },
+	fired: { tone: TONE_POSITIVE, icon: 'icon-[lucide--zap]' },
+	partial: { tone: TONE_CAUTION, icon: 'icon-[lucide--zap]' },
+	silent: { tone: TONE_CAUTION, icon: 'icon-[lucide--zap-off]' },
+	unexpected: { tone: TONE_NEGATIVE, icon: 'icon-[lucide--triangle-alert]' },
 };
 
 interface TriggerBadgeProps {

@@ -13,7 +13,7 @@ import { IntervalAxis, IntervalPlot, type Domain } from '@ascendo/ui/interval.ts
 import { Pill } from '@ascendo/ui/pill.tsx';
 import { Popover } from '@ascendo/ui/popover.tsx';
 import { RoleLabel } from '@ascendo/ui/role.tsx';
-import { TONE } from '@ascendo/ui/tone.ts';
+import { TONE_CAUTION, TONE_NEUTRAL } from '@ascendo/ui/tone.ts';
 import { VERDICT_TONE } from '@ascendo/ui/verdict.ts';
 import { Show } from 'solid-js';
 import { cn } from 'tailwind-variants';
@@ -210,7 +210,7 @@ function VerdictCells({
 								label={`Explain the ${recordings.roots} root recordings for the ${title.toLowerCase()}.`}
 								class={cn(
 									'w-full justify-center align-middle tabular-nums',
-									recordings.largest > 1 ? TONE.caution : TONE.neutral,
+									recordings.largest > 1 ? TONE_CAUTION : TONE_NEUTRAL,
 								)}
 								trigger={
 									<>
@@ -284,8 +284,8 @@ function VerdictCard({
 	return (
 		<div class="w-80 max-w-full space-y-3 text-sm">
 			<div class="flex gap-1.5">
-				<span class={TONE.neutral}>{testName(test)}</span>
-				<span class={TONE.neutral}>Floor {formatChange(-margin)}</span>
+				<span class={TONE_NEUTRAL}>{testName(test)}</span>
+				<span class={TONE_NEUTRAL}>Floor {formatChange(-margin)}</span>
 			</div>
 			<p class="text-muted-foreground">{testText(test)}</p>
 			<Show when={typeof detectable !== 'undefined' || typeof waves !== 'undefined'}>

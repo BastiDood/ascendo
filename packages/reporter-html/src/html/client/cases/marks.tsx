@@ -18,7 +18,12 @@ import { Cell, scoreFill } from '@ascendo/ui/score.tsx';
 import { Show } from 'solid-js';
 import { cn } from 'tailwind-variants';
 
-import { OUTCOME } from '#html/client/ui/marks.ts';
+import {
+	OUTCOME_INTERRUPTED_TEXT,
+	OUTCOME_INTERRUPTED_ICON,
+	OUTCOME_ERRORED_TEXT,
+	OUTCOME_ERRORED_ICON,
+} from '#html/client/ui/marks.ts';
 
 import { attemptLabel } from './runs.ts';
 
@@ -45,11 +50,9 @@ export function FlagIcon({ flag }: { flag: Flag }) {
 }
 
 /** The fills of an attempt without a score. */
-export const CELL = {
-	interrupted:
-		'bg-[repeating-linear-gradient(45deg,var(--color-muted-foreground)_0_2px,transparent_2px_4px)]',
-	errored: 'bg-muted ring-2 ring-score-fail ring-inset',
-};
+export const CELL_INTERRUPTED =
+	'bg-[repeating-linear-gradient(45deg,var(--color-muted-foreground)_0_2px,transparent_2px_4px)]';
+export const CELL_ERRORED = 'bg-muted ring-2 ring-score-fail ring-inset';
 
 /** One attempt as a cell in the color of its score. */
 export function RunCell({ run }: { run: RunRecord }) {
@@ -59,9 +62,9 @@ export function RunCell({ run }: { run: RunRecord }) {
 function cellFill(run: RunRecord) {
 	switch (run.status) {
 		case 'interrupted':
-			return CELL.interrupted;
+			return CELL_INTERRUPTED;
 		case 'errored':
-			return CELL.errored;
+			return CELL_ERRORED;
 		case 'completed':
 			return scoreFill(run.score);
 	}
@@ -107,10 +110,8 @@ export function CachedIcon({ kind, reused }: CachedIconProps) {
 }
 
 /** Another harness version made a part of the attempt. */
-export const STALE = {
-	icon: 'icon-[lucide--history]',
-	label: 'Another harness version made this run.',
-};
+export const STALE_ICON = 'icon-[lucide--history]';
+export const STALE_LABEL = 'Another harness version made this run.';
 
 export function StaleIcon({
 	run: {
@@ -122,11 +123,11 @@ export function StaleIcon({
 }) {
 	if (!stale) return null;
 
-	const label = [STALE.label, `Sessions: ${run.join(', ')}.`];
+	const label = [STALE_LABEL, `Sessions: ${run.join(', ')}.`];
 	if (judge.length > 0) label.push(`Votes: ${judge.join(', ')}.`);
 	return (
 		<span class="flex text-caution">
-			<Icon class={STALE.icon} label={label.join(' ')} />
+			<Icon class={STALE_ICON} label={label.join(' ')} />
 		</span>
 	);
 }
@@ -242,15 +243,15 @@ export function Outcome({ run }: { run: RunRecord }) {
 	switch (run.status) {
 		case 'interrupted':
 			return (
-				<span class={cn('inline-flex', OUTCOME.interrupted.text)}>
-					<Icon class={OUTCOME.interrupted.icon} label="A stop cut this attempt off." />
+				<span class={cn('inline-flex', OUTCOME_INTERRUPTED_TEXT)}>
+					<Icon class={OUTCOME_INTERRUPTED_ICON} label="A stop cut this attempt off." />
 				</span>
 			);
 		case 'errored':
 			return (
-				<span class={cn('inline-flex', OUTCOME.errored.text)}>
+				<span class={cn('inline-flex', OUTCOME_ERRORED_TEXT)}>
 					<Icon
-						class={OUTCOME.errored.icon}
+						class={OUTCOME_ERRORED_ICON}
 						label={['The session errored.', ...run.session.errors].join(' ')}
 					/>
 				</span>
