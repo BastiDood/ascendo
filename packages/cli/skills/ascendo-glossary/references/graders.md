@@ -15,12 +15,12 @@ A `.ts` Grader default-exports a `Grader` from `@ascendo/core`. It needs a `chec
 
 ```ts
 import type { Grader } from '@ascendo/core';
-import { toolCalled } from '@ascendo/core/presets';
+import { serverReceivedToolCall } from '@ascendo/core/presets';
 
 export default {
 	zeroOnFailure: true,
 	propagateOnFailure: true,
-	check: toolCalled({ server: 'tracker', tool: 'delete_issue', times: 0 }),
+	check: serverReceivedToolCall({ server: 'tracker', tool: 'delete_issue', times: 0 }),
 } satisfies Grader;
 ```
 
@@ -34,30 +34,40 @@ export default {
 
 The presets in `@ascendo/core/presets` build a `check` for you:
 
-| Preset                 | Scores 1 When                                                                              |
-| ---------------------- | ------------------------------------------------------------------------------------------ |
-| `toolCalled`           | the number of matching calls to one Fake Server Tool fits `times`                          |
-| `toolUsed`             | the number of matching requests for a native tool fits `times`                             |
-| `toolExecuted`         | the count of matching completed operations fits `times`                                    |
-| `skillUsed`            | the number of times one skill ran fits `times`                                             |
-| `replyMatches`         | the final reply matches a pattern                                                          |
-| `toolsUsedInOrder`     | the requests match `steps` in order                                                        |
-| `toolsExecutedInOrder` | the completed operations match `steps` in order                                            |
-| `toolsCalledInOrder`   | the servers accepted the calls in the specified order                                      |
-| `agentUsed`            | the count of distinct delegated threads fits `times` and the optional `agent` filter       |
-| `fileChanged`          | the final `path` changed with the optional `status` of `created`, `modified`, or `deleted` |
+| Preset                           | Scores 1 When                                                                              |
+| -------------------------------- | ------------------------------------------------------------------------------------------ |
+| `serverReceivedToolCall`         | the number of matching calls to one Fake Server Tool fits `times`                          |
+| `agentRequestedTool`             | the number of matching requests for a native tool fits `times`                             |
+| `toolExecutionCompleted`         | the count of matching completed operations fits `times`                                    |
+| `skillUsed`                      | the number of times one skill ran fits `times`                                             |
+| `replyMatches`                   | the final reply matches a pattern                                                          |
+| `agentRequestedToolsInOrder`     | the requests match `steps` in order                                                        |
+| `toolExecutionsCompletedInOrder` | the completed operations match `steps` in order                                            |
+| `serverReceivedToolCallsInOrder` | the servers accepted the calls in the specified order                                      |
+| `agentUsed`                      | the count of distinct delegated threads fits `times` and the optional `agent` filter       |
+| `fileChanged`                    | the final `path` changed with the optional `status` of `created`, `modified`, or `deleted` |
 
-To select only some calls, give `input` or `result` as a plain value, a Standard Schema, or a predicate. A plain object compares only its own keys. An array must agree in length and order. Any other value is compared with `Object.is`. `toolCalled` checks the input exactly as the agent sent it. The input schema of the Tool has not changed it yet.
+To select only some calls, give `input` or `result` as a plain value, a Standard Schema, or a predicate. A plain object compares only its own keys. An array must agree in length and order. Any other value is compared with `Object.is`. `serverReceivedToolCall` checks the input exactly as the agent sent it. The input schema of the Tool has not changed it yet.
 
 `times` is an exact count or a `{ min, max }` range. The default is at least once.
 
-Use the native request name in `toolUsed`. Set `success: true` to require a successful completion. Ascendo keeps scripts and patches as text. It parses JSON arguments only where the format specifies JSON. Codex rollout function calls retain their redacted argument string in `inputText`. A blank or malformed argument string stays as text with `format: 'invalid-json'`. Free-form arguments use `format: 'text'`. Parsed inputs use `format: 'json'`. An SDK log serializes already-parsed values. Claude Tool inputs in that log cannot distinguish `1` from `1.0`.
+### Choosing the Right Evidence
+
+For an MCP lookup, the agent first requests `get_order`. If the Harness forwards the request, the Fake Server receives it. The server returns a result. The Harness can then report completion. Each preset checks one point in that sequence.
+
+- Use `agentRequestedTool` to check what the agent asked for. A rejected request can still count.
+- Use `toolExecutionCompleted` to check what finished. Codex can report a completion without a separate request. Set `success: true` on either preset to require a successful completion.
+- Use `serverReceivedToolCall` to check what reached a Fake Server. A server call alone cannot satisfy a request check.
+
+Both `agentRequestedTool` and `toolExecutionCompleted` accept a native name such as `{ tool: 'Read' }` or an MCP identity such as `{ server: 'support', tool: 'get_order' }`. Use the MCP identity across Agent Runtimes.
+
+Ascendo keeps scripts and patches as text. It parses JSON arguments only where the format specifies JSON. Codex rollout function calls retain their redacted argument string in `inputText`. A blank or malformed argument string stays as text with `format: 'invalid-json'`. Free-form arguments use `format: 'text'`. Parsed inputs use `format: 'json'`. An SDK log serializes already-parsed values. Claude Tool inputs in that log cannot distinguish `1` from `1.0`.
 
 In the main conversation, `observedAt: 'completion'` marks operations reported on completion. Use the trace events to check request order. Fake Tool strings use `type: 'text'`. Block results use `type: 'blocks'` and keep their order in `result.content`, even for a single text block.
 
 Use `trace.events.values()` to inspect events in source order. Each `event.position` identifies the log or a transcript, a one-based line, and a zero-based block. Use `await native.read(event.position)` to read the redacted entry. Each Tool activity keeps all linked `completions` and `dispatches`. Reasoning summaries are distinct from thinking. Unrecognized content blocks retain their native value. `threadId` and `trace.main` are absent when the Harness supplies no corresponding ID. An unattributed child keeps its parent Tool ID. `trace.compare(a, b)` returns `unknown` across independent histories. `trace.gaps` lists known omissions. Each gap identifies its kind and any affected thread or dispatch. Gaps block global request ordering and bounded counts in affected scopes. A request without a known completion status cannot prove that a matching success or failure never occurred.
 
-Use `toolsUsedInOrder` to check observed requests. Each step names a tool in one of three ways.
+Use `agentRequestedToolsInOrder` to check observed requests. Each step names a tool in one of three ways.
 
 - A Fake Server Tool: `{ server, tool }`.
 - A native request for one runtime, such as `{ tool: 'Read' }`.
@@ -67,16 +77,16 @@ Add `input` to any step to check the input. For a built-in tool, write `{ claude
 
 Each step pairs with the first use of its tool after the preceding step. Other tool uses may happen in between. The check fails when the tool of a step shows up before its predecessor matched. A use that also fits an earlier step is exempt. The default covers all observed threads. A request can precede another request even when the two tools run in parallel. Separate Codex histories cannot establish a global request order.
 
-Set `order: 'completion-before-request'` to require a successful result before the next request. Use `toolsCalledInOrder` to compare actual calls across servers or threads. Set `order: 'return-before-dispatch'` to reject overlapping calls.
+Set `order: 'completion-before-request'` to require a successful result before the next request. Use `serverReceivedToolCallsInOrder` to compare actual calls across servers or threads. Set `order: 'return-before-dispatch'` to reject overlapping calls.
 
 ### Checking Executions
 
-Use `toolExecuted` when the Harness can report a completed operation without a request. Match a native `tool`, a `server` and `tool` pair, or a read action. Set `success: true` to require success. Each operation counts once even if it contains several matching reads. `trace.executions` uses completion event IDs as keys. An execution keeps its `request` when the link is unambiguous.
+Use `toolExecutionCompleted` when the Harness can report a completed operation without a request. Match a native `tool`, a `server` and `tool` pair, or a read action. Set `success: true` to require success. Each operation counts once even if it contains several matching reads. `trace.executions` uses completion event IDs as keys. An execution keeps its `request` when the link is unambiguous.
 
 For example, require one subagent to read `provider.md` before it looks up the order.
 
 ```ts
-toolsExecutedInOrder({
+toolExecutionsCompletedInOrder({
 	within: { delegated: true },
 	order: 'completion-before-start',
 	steps: [
@@ -88,7 +98,7 @@ toolsExecutedInOrder({
 
 `within: { delegated: true }` selects subagents at any depth on both Claude Code and Codex. One thread must supply every step. A read by one sibling and a lookup by another fail the check. A resumed Claude Code subagent keeps its thread. You can also select `'main'`, `{ threadId }`, or `{ agent: 'support:lookup' }`.
 
-By default, `toolsExecutedInOrder` compares the order of reported completions. The stricter check above requires the read to succeed before the lookup starts. Codex can supply both times in one thread. Equal times do not establish order. Without both times Ascendo requires the earlier result before the next request. Claude Code supplies that evidence in its stream.
+By default, `toolExecutionsCompletedInOrder` compares the order of reported completions. The stricter check above requires the read to succeed before the lookup starts. Codex can supply both times in one thread. Equal times do not establish order. Without both times Ascendo requires the earlier result before the next request. Claude Code supplies that evidence in its stream.
 
 Use paths relative to the Workspace with `/` separators. Claude Code identifies a read through `Read`. Codex must classify a command as a read. Success applies to the whole command. Neither Harness proves that the agent used the file contents.
 
