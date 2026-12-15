@@ -30,6 +30,24 @@ const STEPS = [
 ];
 const WITHIN = { agent: 'extract' };
 
+test('a model-facing output alone does not establish an execution', () => {
+	expect.assertions(2);
+
+	const { trace } = context([
+		QUERY,
+		{
+			kind: 'completion',
+			threadId: QUERY.threadId,
+			toolUseId: QUERY.toolUseId,
+			output: 'Invalid arguments',
+			position: { ...QUERY.position, line: 3 },
+		},
+	]);
+
+	expect(trace.toolUses.size).toBe(1);
+	expect(trace.executions.size).toBe(0);
+});
+
 test('requires one delegated instance to supply both steps', async () => {
 	expect.assertions(4);
 

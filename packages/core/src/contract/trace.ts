@@ -105,11 +105,18 @@ interface InvalidJsonInput {
 
 export type ToolInput = JsonInput | TextInput | InvalidJsonInput;
 
+/** A file read identified by the Harness. Workspace paths use relative POSIX spelling. */
+export interface ToolAction {
+	readonly type: 'read';
+	readonly path: string;
+}
+
 interface RequestIdentity extends Observation {
 	readonly kind: 'request';
 	readonly toolUseId: string;
 	readonly name: string;
 	readonly namespace?: string;
+	readonly actions?: readonly ToolAction[];
 	readonly mcp?: ServerTool;
 }
 
@@ -121,6 +128,7 @@ export type ToolRequest = JsonRequest | TextRequest | InvalidJsonRequest;
 
 export interface ToolCompletion extends Observation {
 	readonly kind: 'completion';
+	readonly actions?: readonly ToolAction[];
 	readonly toolUseId: string;
 	readonly output?: JsonValue;
 	/** The native result when supplied separately from the model-facing output. */
@@ -133,6 +141,12 @@ export interface ToolCompletion extends Observation {
 	readonly name?: string;
 	readonly input?: JsonValue;
 	readonly mcp?: ServerTool;
+}
+
+/** A named completion enriched by its request only when the native identity is unambiguous. */
+export interface ToolExecution extends ToolCompletion {
+	readonly name: string;
+	readonly request?: ToolRequest;
 }
 
 export interface AgentEvent extends Observation {
@@ -212,6 +226,8 @@ export interface Trace {
 	readonly events: ReadonlyMap<EventId, TraceEvent>;
 	readonly threads: ReadonlyMap<string, Thread>;
 	readonly toolUses: ReadonlyMap<EventId, ToolActivity>;
+	/** Keyed by completion event ID in observed completion order. */
+	readonly executions: ReadonlyMap<EventId, ToolExecution>;
 	readonly agents: ReadonlyMap<string, Thread>;
 	readonly skills: readonly SkillRun[];
 	readonly calls: { readonly [S in keyof Servers]: ServerCalls<S> };

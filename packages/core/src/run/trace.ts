@@ -8,10 +8,11 @@ import type {
 	Trace,
 	TraceEvent,
 	ToolCompletion,
+	ToolExecution,
 	Thread,
 } from '#contract/trace.ts';
 
-export const NORMALIZATION_VERSION = 3;
+export const NORMALIZATION_VERSION = 4;
 
 interface TraceInput extends Pick<Trace, 'messages' | 'skills' | 'calls' | 'dispatches'> {
 	readonly main?: string | undefined;
@@ -28,6 +29,7 @@ export function createTrace({ activity, main, messages, skills, calls, dispatche
 		agents,
 		events,
 		toolUses,
+		executions: indexExecutions(events, toolUses),
 		calls,
 		skills,
 		gaps: activity.gaps,
@@ -103,6 +105,38 @@ function correlate(records: Activity['events'], dispatches: Trace['dispatches'])
 	}
 
 	return { events, toolUses };
+}
+
+/** A model-facing output alone can report a rejected request. Require a named operation or a result status. */
+function indexExecutions(events: Trace['events'], uses: Trace['toolUses']) {
+	const linked = new Map<ToolCompletion, ToolActivity>();
+	for (const use of uses.values()) {
+		for (const result of use.completions) linked.set(result, use);
+	}
+
+	const executions = new Map<string, ToolExecution>();
+	for (const [id, result] of events) {
+		if (result.kind !== 'completion') continue;
+		if (typeof result.name === 'undefined' && typeof result.success === 'undefined') continue;
+
+		const use = linked.get(result);
+		const name = result.name ?? use?.request.name;
+		if (typeof name === 'undefined') continue;
+
+		const execution: Writable<ToolExecution> = { ...result, name };
+		if (typeof use !== 'undefined') {
+			execution.request = use.request;
+			if (typeof result.input === 'undefined') execution.input = use.request.input;
+			if (typeof use.mcp !== 'undefined') execution.mcp ??= use.mcp;
+			if (typeof use.request.actions !== 'undefined') {
+				execution.actions ??= use.request.actions;
+			}
+		}
+
+		executions.set(id, execution);
+	}
+
+	return executions;
 }
 
 /** A conflict rules out the dispatch link. The request still owns its explicit identity. */
