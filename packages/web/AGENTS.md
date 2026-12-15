@@ -10,7 +10,7 @@ This package is the Astro site at `https://ascendo.run/`: a landing page and the
 
 ## Docs
 
-- The docs adapt the Agent Skills for humans. Keep every fact of a skill. Rewrite its steering of an agent as an explanation for the User. Link a page instead of naming a skill.
+- Write for the User. Explain how to use the CLI, terminal output, and HTML reports to make decisions. Preserve the practical guidance and limitations of the Agent Skills. Leave JSON fields and stored evidence inspection to the Agent Skills. Link a page instead of naming a skill.
 - Write in the style of the skills. Use the terms of the glossary skill exactly. Write them in lowercase in prose. Only headings, page titles, buttons, and labels use Title Case.
 - Keep the practical rules in words. Put the formulas in the section on the math at the end of the page.
 - Use a callout for an aside: `NOTE` for background, `TIP` for advice, and `WARNING` for a gotcha that breaks a Suite.
