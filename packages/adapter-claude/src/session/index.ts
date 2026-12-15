@@ -23,7 +23,7 @@ import {
 import type { Except, JsonObject, Writable } from 'type-fest';
 
 import { credentialEnvironment, secretOf, type Credentials } from '#credentials.ts';
-import { Overrides, type ClaudeSettings } from '#settings.ts';
+import { checkTools, Overrides, type ClaudeSettings } from '#settings.ts';
 
 import { isolationOf, type Machine } from './isolation.ts';
 import { checkLoaded, localPlugins, marketplaceSettings } from './plugins.ts';
@@ -69,7 +69,7 @@ export interface Sandbox {
 }
 
 /** The settings of one session: the settings of the harness, then the overrides that `Overrides` checked. */
-export function sessionSettings({ settings }: Sandbox, overrides: JsonObject) {
+export function sessionSettings({ settings }: Pick<Sandbox, 'settings'>, overrides: JsonObject) {
 	return { ...settings, ...Overrides.parse(overrides) };
 }
 
@@ -190,6 +190,7 @@ export async function runSession({
 
 			if (message.type === 'system' && message.subtype === 'init') {
 				checkLoaded(plugins, message);
+				if (permissionMode === 'auto') checkTools(options, message.tools);
 				init = message;
 			}
 

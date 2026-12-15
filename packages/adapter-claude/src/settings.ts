@@ -1,3 +1,5 @@
+import { BUILTIN_TOOL_NAMES, type Options } from '@anthropic-ai/claude-agent-sdk';
+import { AscendoError } from '@ascendo/core/adapter';
 import { z } from 'zod';
 
 const Count = z.int().min(1);
@@ -10,8 +12,8 @@ const Thinking = z.discriminatedUnion('type', [
 
 const Effort = z.enum(['low', 'medium', 'high', 'xhigh', 'max']);
 
-/** What the `claude:` section of a front matter can set; each key applies on top of the settings of the harness. */
-export const Overrides = z.strictObject({
+/** Votes share the model and budget settings only. */
+export const VoteOverrides = z.strictObject({
 	/** Model ID or alias. */
 	model: z.string().exactOptional(),
 	effort: Effort.exactOptional(),
@@ -20,7 +22,45 @@ export const Overrides = z.strictObject({
 	maxBudgetUsd: z.number().positive().exactOptional(),
 });
 
-/** The settings that every session of the harness starts from. */
+const Builtins = z.array(z.enum(BUILTIN_TOOL_NAMES));
+
+/** One override replaces the whole selection. Only bare built-in names can reach the SDK. */
+export const Overrides = VoteOverrides.extend({
+	/** Select built-ins without pre-approving calls. An empty list removes all built-ins. */
+	tools: z
+		.union([Builtins, z.literal('default'), z.strictObject({ except: Builtins })])
+		.exactOptional(),
+});
+
 export const Settings = Overrides.extend({ model: z.string() });
 
 export type ClaudeSettings = z.infer<typeof Settings>;
+
+/** Leave the SDK defaults intact unless the session selects or excludes built-ins. */
+export function agentOptions({ tools, ...options }: ClaudeSettings) {
+	if (typeof tools === 'undefined' || tools === 'default') return options;
+	return Array.isArray(tools)
+		? ({ ...options, tools } satisfies Options)
+		: ({ ...options, disallowedTools: tools.except } satisfies Options);
+}
+
+/** A listed name can still be unavailable on this platform or model. */
+export function checkTools(
+	{ tools, disallowedTools }: Pick<Options, 'tools' | 'disallowedTools'>,
+	available: readonly string[],
+) {
+	if (Array.isArray(tools)) {
+		const missing = tools.find(name => !available.includes(name));
+		if (typeof missing !== 'undefined') {
+			throw new AscendoError(`Claude Code did not expose the requested tool ${missing}.`);
+		}
+		const extra = available.find(name => !name.startsWith('mcp__') && !tools.includes(name));
+		if (typeof extra !== 'undefined') {
+			throw new AscendoError(`Claude Code exposed the unlisted tool ${extra}.`);
+		}
+	}
+	const unexpected = disallowedTools?.find(name => available.includes(name));
+	if (typeof unexpected !== 'undefined') {
+		throw new AscendoError(`Claude Code exposed the excluded tool ${unexpected}.`);
+	}
+}

@@ -6,7 +6,7 @@ import { runAgent } from './agent/index.ts';
 import { credentialsFrom, secretOf } from './credentials.ts';
 import { runJudge } from './judge.ts';
 import { scope } from './plugin/scope.ts';
-import { Overrides, Settings, type ClaudeSettings } from './settings.ts';
+import { Overrides, Settings, VoteOverrides, type ClaudeSettings } from './settings.ts';
 import { spellIn } from './spellings.ts';
 
 declare module '@ascendo/core' {
@@ -24,11 +24,12 @@ export interface ClaudeOptions extends ClaudeSettings {
 }
 
 /**
- * Claude Code through the Claude Agent SDK with the fake servers in this process. Every session
- * starts from `settings`. The `claude:` section of a front matter overrides them.
+ * Claude Code through the Claude Agent SDK with the fake servers in this process.
+ * A case or turn overrides the defaults under the harness ID. Votes have fixed tools.
  */
 export function claude({ id = 'claude', judge, ...given }: ClaudeOptions) {
 	const settings = Settings.parse(given);
+	const { tools: _, ...voting } = settings;
 	const harness = {
 		id,
 		runtime: 'claude',
@@ -39,6 +40,7 @@ export function claude({ id = 'claude', judge, ...given }: ClaudeOptions) {
 			),
 		settings,
 		overrides: Overrides,
+		voting: { settings: voting, overrides: VoteOverrides },
 		scope,
 		start({ env, onRateLimit }) {
 			// The temp folder is read once, when the invocation starts.
@@ -47,9 +49,10 @@ export function claude({ id = 'claude', judge, ...given }: ClaudeOptions) {
 			const credentials = credentialsFrom(env);
 			const machine = { platform: process.platform, temp };
 			const sandbox = { credentials, onRateLimit, settings, spell, machine };
+			const judgeSandbox = { ...sandbox, settings: voting };
 			return {
 				agent: async run => await runAgent(sandbox, run),
-				judge: async run => await runJudge(sandbox, run),
+				judge: async run => await runJudge(judgeSandbox, run),
 				credential: secretOf(credentials),
 				spell,
 			};

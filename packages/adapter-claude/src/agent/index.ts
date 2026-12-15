@@ -2,6 +2,7 @@ import type { AgentOutcome, AgentRun } from '@ascendo/core/adapter';
 import type { Writable } from 'type-fest';
 
 import { runSession, sessionSettings, type Sandbox, type SessionOptions } from '#session/index.ts';
+import { agentOptions } from '#settings.ts';
 
 import { observedOf } from './observed.ts';
 import { readRecording, restoreRecording } from './recording.ts';
@@ -28,7 +29,7 @@ export async function runAgent(
 ) {
 	await using exposed = new ExposedServers(servers);
 	const options: Writable<SessionOptions['options']> = {
-		...sessionSettings(sandbox, overrides),
+		...agentOptions(sessionSettings(sandbox, overrides)),
 		cwd,
 		mcpServers: exposed.configs,
 		systemPrompt: { type: 'preset', preset: 'claude_code' },

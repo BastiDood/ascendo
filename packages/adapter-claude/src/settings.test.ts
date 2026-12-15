@@ -1,0 +1,58 @@
+import { describe, expect, test } from 'vitest';
+
+import { claude } from './index.ts';
+import { sessionSettings } from './session/index.ts';
+import { agentOptions, checkTools } from './settings.ts';
+
+describe('built-ins of Claude Code', () => {
+	test('replaces the exclusions of the harness without pre-approving a call', () => {
+		expect.assertions(4);
+
+		const harness = claude({ model: 'sonnet', tools: { except: ['WebSearch', 'WebFetch'] } });
+		const tools = ['Skill', 'Read', 'WebSearch'];
+		expect(agentOptions(sessionSettings(harness, { tools }))).toStrictEqual({
+			model: 'sonnet',
+			tools,
+		});
+		expect(agentOptions(sessionSettings(harness, {}))).toStrictEqual({
+			model: 'sonnet',
+			disallowedTools: ['WebSearch', 'WebFetch'],
+		});
+		expect(harness.voting.settings).toStrictEqual({ model: 'sonnet' });
+		expect(() => harness.voting.overrides.parse({ tools })).toThrow('tools');
+	});
+
+	test('distinguishes no built-ins from the default set', () => {
+		expect.assertions(3);
+
+		const harness = claude({ model: 'sonnet', tools: ['WebSearch'] });
+		expect(agentOptions(sessionSettings(harness, { tools: [] }))).toStrictEqual({
+			model: 'sonnet',
+			tools: [],
+		});
+		expect(agentOptions(sessionSettings(harness, { tools: 'default' }))).toStrictEqual({
+			model: 'sonnet',
+		});
+		expect(agentOptions({ model: 'sonnet' })).toStrictEqual({ model: 'sonnet' });
+	});
+
+	test('accepts only built-in names and no permission rules', () => {
+		expect.assertions(4);
+
+		const harness = claude({ model: 'sonnet' });
+		expect(() => sessionSettings(harness, { tools: ['mcp__docs__get'] })).toThrow('tools');
+		expect(() => sessionSettings(harness, { tools: ['Websearch'] })).toThrow('tools');
+		expect(() => sessionSettings(harness, { tools: { except: ['Bash(*)'] } })).toThrow('tools');
+		expect(() => sessionSettings(harness, { allowedTools: ['Bash'] })).toThrow('allowedTools');
+	});
+
+	test('checks the actual selection separately from the fake servers', () => {
+		expect.assertions(4);
+
+		const available = ['Read', 'mcp__docs__get'];
+		expect(() => checkTools({ tools: ['Read'] }, available)).not.toThrow();
+		expect(() => checkTools({ tools: ['WebSearch'] }, available)).toThrow('WebSearch');
+		expect(() => checkTools({ tools: [] }, available)).toThrow('Read');
+		expect(() => checkTools({ disallowedTools: ['Read'] }, available)).toThrow('Read');
+	});
+});
