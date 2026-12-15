@@ -150,7 +150,7 @@ export interface JudgeRun extends SessionRun {
 	readonly instructions: string;
 	/** The verdict that the session must return. */
 	readonly output: StandardJSONSchemaV1;
-	/** The overrides that the judge gives this harness, which `Harness.overrides` checked. */
+	/** The overrides that the harness accepts for a vote. */
 	readonly overrides: JsonObject;
 }
 
@@ -204,10 +204,12 @@ export interface Harness {
 	readonly runtime: Runtime;
 	/** The version that pins what the harness does. A reused session of another version is stale. */
 	readonly version: () => Promise<string>;
-	/** The JSON settings that every session of the harness starts from, which the keys, the reports, and the pins hold. */
+	/** The defaults for cases and turns. The keys, reports, and pins hold these settings. */
 	readonly settings: JsonObject;
-	/** Checks the section of this harness in the front matter of a case, a turn, or a judge. It returns the overrides of that section. */
+	/** Checks the section of this harness in the front matter of a case or turn. */
 	readonly overrides: StandardSchemaV1<unknown, JsonObject>;
+	/** Defaults and accepted overrides for votes when they differ from those of agent sessions. */
+	readonly voting?: Pick<Harness, 'settings' | 'overrides'>;
 	/** The harness whose sessions vote for the judges; absent when the harness judges its own runs. */
 	readonly judge?: Harness;
 	/** Throws when the host lacks the credentials of the harness. */

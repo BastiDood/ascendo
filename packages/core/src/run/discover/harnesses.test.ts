@@ -1,5 +1,6 @@
 import type { Except } from 'type-fest';
 import { describe, expect, test } from 'vitest';
+import { z } from 'zod';
 
 import type { Harness } from '#adapter/harness.ts';
 
@@ -10,7 +11,7 @@ import {
 	judgesOf,
 	UnknownHarnessError,
 } from './harnesses.ts';
-import { ConfigModule, judgeSchema } from './parse.ts';
+import { ConfigModule, InvalidOverridesError, judgeSchema, splitOverrides } from './parse.ts';
 
 describe('suite defaults', () => {
 	const harness = harnessOf('stub');
@@ -84,6 +85,19 @@ describe(selectHarnesses, () => {
 });
 
 describe(judgesOf, () => {
+	test('rejects an agent setting in the front matter of a judge', async () => {
+		expect.assertions(1);
+
+		const judge = {
+			...harnessOf('judge'),
+			voting: { settings: {}, overrides: z.strictObject({}) },
+		};
+		const harness = { ...harnessOf('agent'), judge };
+		await expect(
+			splitOverrides({ judge: { tools: [] } }, judgesOf([harness]), 'vote.md'),
+		).rejects.toThrow(InvalidOverridesError);
+	});
+
 	test('gives each judge harness once, the harness itself where it names none', () => {
 		expect.assertions(1);
 

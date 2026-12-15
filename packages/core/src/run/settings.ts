@@ -28,16 +28,13 @@ export function resolveSettings(
 	harness: Harness,
 	{ concurrency, votes }: Pick<Settings, 'concurrency' | 'votes'>,
 ) {
+	const { id, settings, voting } = judgeOf(harness);
 	return {
 		concurrency,
 		votes,
-		run: settingsOf(harness),
-		judge: settingsOf(judgeOf(harness)),
+		run: { harness: harness.id, settings: harness.settings },
+		judge: { harness: id, settings: voting?.settings ?? settings },
 	} satisfies Settings;
-}
-
-function settingsOf({ id, settings }: Harness) {
-	return { harness: id, settings } satisfies HarnessSettings;
 }
 
 /** The harnesses of the suite in the order that `+config.ts` lists them. */

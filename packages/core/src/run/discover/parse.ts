@@ -175,12 +175,17 @@ const OverridesShape = z.looseObject({
 	'~standard': z.looseObject({ version: z.literal(1), validate: AdapterFunction }),
 });
 
+const SessionFields = {
+	settings: z.record(z.string(), z.json()),
+	overrides: OverridesShape,
+};
+
 const HarnessFields = {
 	id: HarnessId,
 	version: AdapterFunction,
 	start: AdapterFunction,
-	settings: z.record(z.string(), z.json()),
-	overrides: OverridesShape,
+	...SessionFields,
+	voting: z.looseObject(SessionFields).exactOptional(),
 };
 
 /** A judge harness has the fields of a harness; its own `judge` plays no part. */

@@ -6,6 +6,19 @@ import type { Harness } from '#adapter/harness.ts';
 import { resolveSettings } from './settings.ts';
 
 describe('settings resolution', () => {
+	test('keeps agent tools in the chain and out of the judge settings of a pin', () => {
+		expect.assertions(2);
+
+		const harness = {
+			...HAIKU,
+			settings: { model: 'haiku', tools: ['WebSearch'] },
+			voting: { settings: HAIKU.settings, overrides: HAIKU.overrides },
+		};
+		const { run, judge } = resolveSettings(harness, { concurrency: 1, votes: 5 });
+		expect(run.settings).toStrictEqual({ model: 'haiku', tools: ['WebSearch'] });
+		expect(judge.settings).toStrictEqual({ model: 'haiku' });
+	});
+
 	test('lets a harness without a judge judge its own runs', () => {
 		expect.assertions(1);
 
