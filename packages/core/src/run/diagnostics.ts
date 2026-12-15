@@ -1,4 +1,4 @@
-import { triggerName } from './agent/invoked.ts';
+import { triggerName } from './invoked.ts';
 import type { PinComparison } from './pin/index.ts';
 import type { ComparedCaseSummary, TriggerCount, TriggerReading } from './score/index.ts';
 

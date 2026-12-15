@@ -3,9 +3,9 @@ import { fsum, mean, min } from 'd3-array';
 import type { Writable } from 'type-fest';
 
 import type { Grader, Trigger } from '#contract/grade.ts';
-import { compareTriggers, triggerKey } from '#run/agent/invoked.ts';
 import type { Condition } from '#run/condition.ts';
 import type { Verdict as JudgeVerdict } from '#run/grade/judge.ts';
+import { compareTriggers, triggerKey } from '#run/invoked.ts';
 import { ROLES, type Role } from '#run/role.ts';
 
 import { wilson, type Interval } from './statistics.ts';

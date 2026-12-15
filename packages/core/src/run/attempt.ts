@@ -7,7 +7,6 @@ import type { GradeContext } from '#contract/grade.ts';
 import { AscendoError } from '#errors.ts';
 import { toPosix } from '#posix.ts';
 
-import { namedTriggers, skillsOf, triggersOf } from './agent/invoked.ts';
 import type { Condition } from './condition.ts';
 import { digestValue } from './digest/index.ts';
 import {
@@ -39,6 +38,7 @@ import {
 import { locationsOf, scrubbedCauses } from './history/index.ts';
 import { nameOf, sessionPathsOf, type SessionPaths } from './homes.ts';
 import type { Invocation } from './invocation.ts';
+import { namedTriggers, skillsOf, triggersOf } from './invoked.ts';
 import {
 	chainKey,
 	launch,

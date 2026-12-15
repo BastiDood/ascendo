@@ -18,7 +18,7 @@ export type {
 	Workspace,
 	WorkspaceChange,
 } from '#contract/grade.ts';
-export { triggerName } from '#run/agent/invoked.ts';
+export { triggerName } from '#run/invoked.ts';
 export type { Annotations, Icon } from '#contract/mcp.ts';
 export {
 	resourceTemplate,
