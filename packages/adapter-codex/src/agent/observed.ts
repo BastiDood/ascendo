@@ -73,6 +73,13 @@ const ToolItem = z.discriminatedUnion('type', [
 	z.object({ type: z.literal('function_call'), name: z.string(), arguments: z.string() }),
 	z.object({ type: z.literal('custom_tool_call'), name: z.string(), input: z.string() }),
 	z.object({ type: z.literal('local_shell_call'), action: z.json() }),
+	z.object({ type: z.literal('web_search_call'), action: z.json().exactOptional() }),
+	z.object({
+		type: z.literal('WebSearch'),
+		query: z.string(),
+		action: z.json(),
+		results: z.array(z.json()).exactOptional(),
+	}),
 	z.object({ type: z.literal('function_call_output'), output: Output }),
 	z.object({ type: z.literal('custom_tool_call_output'), output: Output }),
 	z.object({
@@ -209,6 +216,32 @@ function toolReads(item: z.infer<typeof ToolItem>) {
 				calls: [{ type: 'text', name: item.name, text: item.input } satisfies TextCall],
 				outputs: [],
 			};
+		case 'web_search_call':
+			return typeof item.action === 'undefined'
+				? NO_READS
+				: {
+						calls: [
+							{
+								type: 'value',
+								name: 'web_search',
+								value: item.action,
+							} satisfies ValueCall,
+						],
+						outputs: [],
+					};
+		case 'WebSearch': {
+			const { query, action, results } = item;
+			return {
+				calls: [
+					{
+						type: 'value',
+						name: 'web_search',
+						value: { query, action },
+					} satisfies ValueCall,
+				],
+				outputs: results?.map(result => JSON.stringify(result)) ?? [],
+			};
+		}
 		case 'local_shell_call':
 			return {
 				calls: [

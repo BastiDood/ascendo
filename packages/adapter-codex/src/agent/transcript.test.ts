@@ -3,6 +3,58 @@ import { describe, expect, test } from 'vitest';
 import { normalizeItems } from './transcript.ts';
 
 describe(normalizeItems, () => {
+	test('keeps every query in one web action and invents no result', () => {
+		expect.assertions(1);
+
+		const action = { type: 'search', queries: ['public', 'private'] };
+		const search = {
+			id: 'a',
+			type: 'web_search',
+			call_id: 'b',
+			query: 'public',
+			action,
+		} as const;
+		expect(normalizeItems('Search.', [search]).slice(1)).toStrictEqual([
+			{
+				role: 'assistant',
+				parts: [
+					{
+						type: 'tool_use',
+						id: 'b',
+						name: 'web_search',
+						input: { query: 'public', action },
+					},
+				],
+			},
+		]);
+	});
+
+	test('keeps page actions separate from the structured results', () => {
+		expect.assertions(1);
+
+		const action = { type: 'open_page', url: 'https://example.org' };
+		const results = [{ title: 'Example' }];
+		const page = { id: 'a', type: 'web_search', query: '', action, results } as const;
+		expect(normalizeItems('Open.', [page]).slice(1)).toStrictEqual([
+			{
+				role: 'assistant',
+				parts: [
+					{ type: 'tool_use', id: 'a', name: 'web_search', input: { query: '', action } },
+				],
+			},
+			{
+				role: 'user',
+				parts: [
+					{
+						type: 'tool_result',
+						toolUseId: 'a',
+						result: { type: 'structured', value: results },
+					},
+				],
+			},
+		]);
+	});
+
 	test('turns each item into the parts of its role, merged by role', () => {
 		expect.assertions(1);
 

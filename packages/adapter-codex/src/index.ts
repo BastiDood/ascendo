@@ -6,7 +6,7 @@ import { credentialsFrom } from './credentials.ts';
 import { runJudge } from './judge.ts';
 import { scope } from './plugin/scope.ts';
 import { hostVariables, UserSkills } from './session/index.ts';
-import { Overrides, Settings, type CodexSettings } from './settings.ts';
+import { Overrides, Settings, VoteOverrides, type CodexSettings } from './settings.ts';
 import { spell } from './spellings.ts';
 
 declare module '@ascendo/core' {
@@ -24,12 +24,13 @@ export interface CodexOptions extends CodexSettings {
 }
 
 /**
- * Codex through the Codex SDK with the fake servers in this process. Every session starts from
- * `settings`. The `codex:` section of a front matter overrides them. Its sessions have no cost
- * because Codex reports tokens but no price.
+ * Codex through the Codex SDK with the fake servers in this process. A case or turn overrides
+ * the defaults under the harness ID. Votes have fixed tools. Codex reports tokens but no price.
  */
 export function codex({ id = 'codex', judge, ...given }: CodexOptions) {
 	const settings = Settings.parse(given);
+	const voting: Pick<CodexSettings, 'model' | 'effort'> = { model: settings.model };
+	if (typeof settings.effort !== 'undefined') voting.effort = settings.effort;
 	const harness = {
 		id,
 		runtime: 'codex',
@@ -41,6 +42,7 @@ export function codex({ id = 'codex', judge, ...given }: CodexOptions) {
 			),
 		settings,
 		overrides: Overrides,
+		voting: { settings: voting, overrides: VoteOverrides },
 		scope,
 		start({ env }) {
 			const key = credentialsFrom(env);
@@ -51,9 +53,10 @@ export function codex({ id = 'codex', judge, ...given }: CodexOptions) {
 				manifests: new InstallManifests(),
 				settings,
 			};
+			const judgeSandbox = { ...sandbox, settings: voting };
 			return {
 				agent: async run => await runAgent(sandbox, run),
-				judge: async run => await runJudge(sandbox, run),
+				judge: async run => await runJudge(judgeSandbox, run),
 				credential: key,
 				spell,
 			};

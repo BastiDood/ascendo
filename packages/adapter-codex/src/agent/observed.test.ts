@@ -37,6 +37,23 @@ const CHILD = log('child', [
 ]);
 
 describe(rolloutReads, () => {
+	test('includes web actions of subagents in the observation', () => {
+		expect.assertions(1);
+
+		const action = { type: 'search', queries: ['one', 'two'] };
+		const child = log('child', [
+			item({ type: 'web_search_call', action }),
+			completed('child', { type: 'WebSearch', query: 'one', action }),
+		]);
+		expect(rolloutReads([child], [])).toStrictEqual({
+			calls: [
+				{ type: 'value', name: 'web_search', value: action },
+				{ type: 'value', name: 'web_search', value: { query: 'one', action } },
+			],
+			outputs: [],
+		});
+	});
+
 	test('reads the calls and the outputs of every thread, the subagent included', () => {
 		expect.assertions(1);
 

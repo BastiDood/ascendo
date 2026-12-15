@@ -5,6 +5,13 @@ import { z } from 'zod';
 
 const Json = z.json();
 
+/** The SDK passes through the action and results of codex exec without typing them. */
+const WebSearch = z.object({
+	query: z.string(),
+	action: Json.exactOptional(),
+	results: z.array(Json).exactOptional(),
+});
+
 /**
  * Each item that a turn completed as the messages of its thread. The messages keep the order of the
  * items. A command, a patch, and an MCP call each become a tool use with its result. An MCP tool
@@ -60,18 +67,33 @@ function toMessages(item: ThreadItem): Message[] {
 				Json.parse(item.arguments ?? {}),
 				mcpResultOf(item),
 			);
-		case 'web_search':
+		case 'web_search': {
+			let search: z.infer<typeof WebSearch>;
+			try {
+				search = WebSearch.parse(item);
+			} catch (error) {
+				throw new TypeError('Invalid Codex web search item.', { cause: error });
+			}
+			const { results, ...input } = search;
+			const id = item.call_id ?? item.id;
+			return typeof results === 'undefined'
+				? toolCall(id, item.type, input)
+				: toolCall(id, item.type, input, { type: 'structured', value: results });
+		}
 		case 'todo_list':
 		case 'error':
 			return [];
 	}
 }
 
-function toolCall(id: string, name: string, input: JsonValue, result: ToolResultPart['result']) {
-	return [
+function toolCall(id: string, name: string, input: JsonValue, result?: ToolResultPart['result']) {
+	const messages: Message[] = [
 		{ role: 'assistant', parts: [{ type: 'tool_use', id, name, input }] },
-		{ role: 'user', parts: [{ type: 'tool_result', toolUseId: id, result }] },
-	] satisfies Message[];
+	];
+	if (typeof result !== 'undefined') {
+		messages.push({ role: 'user', parts: [{ type: 'tool_result', toolUseId: id, result }] });
+	}
+	return messages;
 }
 
 /** Codex sends `null` for the absent `error` and `result` that the SDK types as optional. */

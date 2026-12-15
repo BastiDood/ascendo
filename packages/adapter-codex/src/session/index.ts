@@ -18,6 +18,13 @@ import { Overrides, type CodexSettings } from '#settings.ts';
 import { TurnRecord } from './turn.ts';
 
 type Config = NonNullable<CodexOptions['config']>;
+type ToolFeatures = Pick<CodexSettings, 'shellTool' | 'viewImage' | 'updatePlan'>;
+
+interface Features extends Record<string, boolean> {
+	omit_skill_descriptions: false;
+	shell_tool?: boolean;
+	view_image?: boolean;
+}
 
 /** What every session of the invocation shares. */
 export interface Sandbox {
@@ -53,7 +60,7 @@ export function hostVariables(env: Readonly<Record<string, string | undefined>>)
 }
 
 /** The settings of one session: the settings of the harness, then the overrides that `Overrides` checked. */
-export function sessionSettings({ settings }: Sandbox, overrides: JsonObject) {
+export function sessionSettings({ settings }: Pick<Sandbox, 'settings'>, overrides: JsonObject) {
 	return { ...settings, ...Overrides.parse(overrides) };
 }
 
@@ -94,6 +101,7 @@ export async function codexFor(
 	{ key, host, userSkills }: Sandbox,
 	{ home, state }: Pick<AgentRun, 'home' | 'state'>,
 	config: Config,
+	tools: ToolFeatures = {},
 ) {
 	const hidden = await userSkills.list();
 
@@ -105,7 +113,7 @@ export async function codexFor(
 			HOME: home,
 			USERPROFILE: home,
 		},
-		config: { ...isolation(hidden), ...config },
+		config: { ...config, ...isolation(hidden, tools) },
 	});
 }
 
@@ -118,9 +126,15 @@ export async function codexFor(
  * bundled skills of Codex, and the `hidden` skills of the user out of the session. The skill list
  * keeps the description of each skill. Codex omits it by default. The model of Claude Code sees it.
  */
-function isolation(hidden: readonly string[]) {
+export function isolation(
+	hidden: readonly string[],
+	{ shellTool, viewImage, updatePlan }: ToolFeatures,
+) {
+	const features: Features = { omit_skill_descriptions: false };
+	if (typeof shellTool !== 'undefined') features.shell_tool = shellTool;
+	if (typeof viewImage !== 'undefined') features.view_image = viewImage;
 	const config: Config = {
-		features: { omit_skill_descriptions: false },
+		features,
 		project_root_markers: [],
 		project_doc_max_bytes: 0,
 		shell_environment_policy: { ignore_default_excludes: false },
@@ -130,15 +144,16 @@ function isolation(hidden: readonly string[]) {
 			config: hidden.map(path => ({ path, enabled: false })),
 		},
 	};
+	if (typeof updatePlan !== 'undefined') config.tools = { update_plan: { enabled: updatePlan } };
 	if (process.platform === 'win32') config.windows = { sandbox: 'mxc' };
 	return config;
 }
 
-/** No approvals, no network, and no web search, so that a session depends only on its case. */
+/** Hosted search is independent of shell network access. Votes always run without search. */
 export function threadOptions(
-	{ model, effort }: CodexSettings,
+	{ model, effort, webSearchMode = 'disabled' }: CodexSettings,
 	cwd: string,
-	sandboxMode: SandboxMode,
+	sandboxMode: Extract<SandboxMode, 'workspace-write' | 'read-only'>,
 ) {
 	const options: ThreadOptions = {
 		model,
@@ -147,7 +162,7 @@ export function threadOptions(
 		sandboxMode,
 		approvalPolicy: 'never',
 		networkAccessEnabled: false,
-		webSearchMode: 'disabled',
+		webSearchMode: sandboxMode === 'read-only' ? 'disabled' : webSearchMode,
 	};
 	if (typeof effort !== 'undefined') options.modelReasoningEffort = effort;
 	return options;
