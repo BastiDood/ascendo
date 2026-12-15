@@ -33,24 +33,17 @@ Codex reads `CODEX_API_KEY` with an OpenAI API key. See [Troubleshooting](/docs/
 
 ## Tool Names
 
-Ascendo names each tool use of Codex in the transcript:
+Use the request names in `trace.toolUses`. A Codex rollout is the persisted history of one thread. A request retains its native name and optional namespace. Custom tools such as `apply_patch` can take an opaque string. A completed command can appear without a corresponding request. Inspect `trace.events` for such completions. Ascendo does not infer file reads from shell commands.
 
-| Tool Use         | Name                    | Input                           |
-| ---------------- | ----------------------- | ------------------------------- |
-| Shell Command    | `shell`                 | `{ command }`                   |
-| File Change      | `apply_patch`           | `{ changes: [{ path, kind }] }` |
-| Web Action       | `web_search`            | `{ query, action }`             |
-| Fake Server Tool | `mcp__<server>__<tool>` | the input as sent               |
+Use `{ server, tool }` to name a fake server tool. Use `toolsCalledInOrder` when acceptance at the servers matters. Separate rollouts do not give a reliable order between threads.
 
-Use these names in [`toolUsed`](/docs/graders/#presets) and under `codex` in [`toolsUsedInOrder`](/docs/graders/#tools-in-order).
-
-Each completed `web_search` item on the main thread counts once. `action.type` distinguishes `search`, `open_page`, and `find_in_page`. One search can include several queries in `action.queries`.
+Each completed `web_search` item appears once in the main conversation with `{ query, action }` when an action is available. A completion alone does not establish a request. `action.type` distinguishes `search`, `open_page`, and `find_in_page`. One search can include several queries in `action.queries`.
 
 ## Triggers
 
 Suppose your `support` plugin has a `refund-policy` skill. A prompt like "Refund the damaged mug in order-42" leaves the choice of skill to Codex. If you list the skill as a [trigger](/docs/cases/#triggers), Ascendo looks for a successful shell command that prints its `SKILL.md` with the `name: refund-policy` line.
 
-A glob or a check for the file tells you only that the skill exists. Neither fires the trigger. A skill that only a subagent reads also goes uncounted. The model can even solve the task from the description alone without firing the trigger.
+A glob or a check for the file tells you only that the skill exists. Neither fires the trigger. A subagent's successful read counts when its own history shows the skill name. Each skill counts once per thread. The model can even solve the task from the description alone without firing the trigger.
 
 To test the skill directly, mention `$support:refund-policy` in the prompt. A mention of the form `$<plugin>:<skill>` fires the trigger without a shell command.
 

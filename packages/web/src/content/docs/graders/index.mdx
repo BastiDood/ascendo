@@ -65,7 +65,8 @@ export default {
 `check` gets what the run left behind:
 
 - `runtime`: the agent runtime that ran the run (`claude` or `codex`).
-- `transcript`: the messages, the final `reply`, the `toolUses` of the agent, the `calls` to each fake server tool, and the `skills` that ran.
+- `trace` holds normalized evidence. `messages` and `reply` cover the main conversation. `events`, `threads`, `agents`, `toolUses`, and `skills` include observed subagents. `calls` groups actual calls by server and tool. `dispatches` lists them in acceptance order.
+- `native` provides the redacted SDK log through `await native.log()`. Each entry of `native.transcripts` holds a thread ID and a `read()` method for its persisted history. Check `native.runtime` before reading a source to narrow the returned entries to the Harness. Each source is decoded on first read. All Graders share its entries. Each entry retains its redacted JSON in `value`. This includes unfamiliar entries. Histories can include earlier turns.
 - `workspace`: `root` points to a copy of the final working directory. `changes` lists what changed since the start.
 - `db`: the final database of each fake server. It is read-only.
 
@@ -73,19 +74,26 @@ export default {
 
 The presets in `@ascendo/core/presets` build a `check` for you:
 
-| Preset             | Scores 1 When                                                     |
-| ------------------ | ----------------------------------------------------------------- |
-| `toolCalled`       | the number of matching calls to one fake server tool fits `times` |
-| `toolUsed`         | the number of matching uses of one built-in tool fits `times`     |
-| `skillUsed`        | the number of times one skill ran fits `times`                    |
-| `replyMatches`     | the final reply matches a pattern                                 |
-| `toolsUsedInOrder` | the agent used tools in the order of `steps`                      |
+| Preset               | Scores 1 When                                                                              |
+| -------------------- | ------------------------------------------------------------------------------------------ |
+| `toolCalled`         | the number of matching calls to one fake server tool fits `times`                          |
+| `toolUsed`           | the number of matching requests for a native tool fits `times`                             |
+| `skillUsed`          | the number of times one skill ran fits `times`                                             |
+| `replyMatches`       | the final reply matches a pattern                                                          |
+| `toolsUsedInOrder`   | the agent used tools in the order of `steps`                                               |
+| `toolsCalledInOrder` | the servers accepted the calls in the specified order                                      |
+| `agentUsed`          | the count of distinct delegated threads named by `agent` fits `times`                      |
+| `fileChanged`        | the final `path` changed with the optional `status` of `created`, `modified`, or `deleted` |
 
 To select only some calls, give `input` or `result` as a plain value, a Standard Schema, or a predicate. A plain object compares only its own keys. An array must agree in length and order. Any other value is compared with `Object.is`. `toolCalled` checks the input exactly as the agent sent it. The input schema of the tool has not changed it yet.
 
 `times` is an exact count or a `{ min, max }` range. The default is at least once.
 
-`toolUsed` names a built-in tool of one agent runtime as its transcript shows it. The [Codex page](/docs/codex/#tool-names) lists its transcript names.
+Use the native request name in `toolUsed`. Set `success: true` to require a successful completion. Ascendo keeps scripts and patches as text. It parses JSON arguments only where the format specifies JSON. Codex rollout function calls retain their redacted argument string in `inputText`. A blank or malformed argument string stays as text with `format: 'invalid-json'`. Free-form arguments use `format: 'text'`. Parsed inputs use `format: 'json'`. An SDK log serializes already-parsed values. Claude Tool inputs in that log cannot distinguish `1` from `1.0`.
+
+In the main conversation, `observedAt: 'completion'` marks operations reported on completion. Use the trace events to check request order. Fake Tool strings use `type: 'text'`. Block results use `type: 'blocks'` and keep their order in `result.content`, even for a single text block.
+
+Use `trace.events.values()` to inspect events in source order. Each `event.position` identifies the log or a transcript, a one-based line, and a zero-based block. Use `await native.read(event.position)` to read the redacted entry. Each Tool activity keeps all linked `completions` and `dispatches`. Reasoning summaries are distinct from thinking. Unrecognized content blocks retain their native value. `threadId` and `trace.main` are absent when the Harness supplies no corresponding ID. An unattributed child keeps its parent Tool ID. `trace.compare(a, b)` returns `unknown` across independent histories. `trace.gaps` lists known omissions. Each gap identifies its kind and any affected thread or dispatch. Gaps block global request ordering and bounded counts in affected scopes. A request without a known completion status cannot prove that a matching success or failure never occurred.
 
 > [!WARNING] `skillUsed` Can Only Pass with Your Plugin
 > `skillUsed` on one of your skills with the default `times` can never pass in a baseline run. Such a grader makes the difference look larger than the real effect. To check that a skill fires, list it in [`triggers`](/docs/cases/#triggers) instead. See [Suite Design](/docs/suite-design/#grade-the-final-state).
@@ -96,10 +104,10 @@ Suppose the `support` fake server also exposes a `get_order` tool. If your polic
 
 ```ts
 import type { Grader } from '@ascendo/core';
-import { toolsUsedInOrder } from '@ascendo/core/presets';
+import { toolsCalledInOrder } from '@ascendo/core/presets';
 
 export default {
-	check: toolsUsedInOrder({
+	check: toolsCalledInOrder({
 		steps: [
 			{ server: 'support', tool: 'get_order', input: { orderId: 'order-42' } },
 			{ server: 'support', tool: 'refund', input: { orderId: 'order-42', itemId: 'mug' } },
@@ -108,14 +116,30 @@ export default {
 } satisfies Grader;
 ```
 
-`toolsUsedInOrder` takes a list of `steps`. Each step names one tool in one of two ways:
+Use `toolsUsedInOrder` to check observed requests. Each step names a tool in one of three ways.
 
 - A fake server tool: `{ server, tool }`.
-- A built-in tool with one name per agent runtime: `{ claude: 'Edit', codex: 'apply_patch' }`. An agent runtime without a name skips the step.
+- A native request for one runtime, such as `{ tool: 'Read' }`.
+- A mapping such as `{ claude: 'Edit', codex: 'apply_patch' }`. A missing mapping fails the check.
 
-Add `input` to either kind of step to check the input. For a built-in tool, write `{ claude: { tool: 'Edit', input } }`.
+Add `input` to any step to check the input. For a built-in tool, write `{ claude: { tool: 'Edit', input } }`.
 
-Each step pairs with the first use of its tool after the preceding step. Other tool uses may happen in between. The check fails when the tool of a step shows up before its predecessor matched. A use that also fits an earlier step is exempt. Subagent calls do not count. Only the main thread of the transcript does. Parallel calls can appear in either order.
+Each step pairs with the first use of its tool after the preceding step. Other tool uses may happen in between. The check fails when the tool of a step shows up before its predecessor matched. A use that also fits an earlier step is exempt. The default covers all observed threads. A request can precede another request even when the two tools run in parallel. Separate Codex histories cannot establish a global request order.
+
+Use `within: 'main'`, `within: { threadId }`, or `within: { agent: 'support:lookup' }` to select threads. A sequence must match in one selected instance. The count presets for requests, agents, and skills count across the selected threads. A missing thread cannot prove a count of zero.
+
+```ts
+toolsUsedInOrder({
+	within: { agent: 'support:lookup' },
+	order: 'completion-before-request',
+	steps: [
+		{ tool: 'Read', input: { file_path: 'provider.md' } },
+		{ server: 'support', tool: 'get_order' },
+	],
+});
+```
+
+This requires a successful read result before the lookup request. It cannot establish that the agent used the file contents. To compare calls across servers or threads, use `toolsCalledInOrder` with `{ server, tool }` steps. Set `order: 'return-before-dispatch'` to reject overlapping calls.
 
 ### Cached Scores
 
@@ -126,7 +150,7 @@ Ascendo reruns every code grader on the stored runs at each `asc run`. Set `cach
 
 ## Judges
 
-A `.md` grader is a judge. Its body is the rubric. A model grades the run against the rubric in a read-only session. The working directory of that session holds a copy of the transcript and of the final workspace.
+A `.md` grader is a judge. Its body is the rubric. A model grades the run against the rubric in a read-only session. The working directory of that session holds the normalized main conversation and a copy of the final workspace.
 
 ```md
 PASS when the reply acknowledges that the mug arrived damaged and explains the refund without blaming the customer. FAIL otherwise.
