@@ -6,9 +6,9 @@ import type { SessionPlugin } from '#run/observe/index.ts';
 
 /** Each run of a skill in the order that the session ran them. */
 export function skillsOf(invoked: readonly Invoked[]) {
-	return invoked.reduce<SkillRun[]>((skills, { kind, plugin, name }) => {
+	return invoked.reduce<SkillRun[]>((skills, { kind, excerpt: _, ...skill }) => {
 		if (kind === 'skill') {
-			skills.push(typeof plugin === 'undefined' ? { name } : { plugin, name });
+			skills.push(skill);
 		}
 		return skills;
 	}, []);

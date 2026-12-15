@@ -58,6 +58,7 @@ export interface Transcript {
  * plugin. Any other skill has no `plugin` and the name as the harness wrote it.
  */
 export interface SkillRun {
+	readonly threadId?: string;
 	readonly plugin?: string;
 	readonly name: string;
 }

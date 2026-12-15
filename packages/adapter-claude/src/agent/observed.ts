@@ -7,12 +7,17 @@ import type {
 import type { ToolResultBlockParam } from '@anthropic-ai/sdk/resources';
 import type { AgentPlugin, ExcerptId, Invoked, SessionReads } from '@ascendo/core/adapter';
 
+import { agentsByDispatch, threadOf, nameCallByTool } from '#threads.ts';
+
 import { resolverOf, type Listed } from './names.ts';
 
-type Expansion = Pick<UserPromptExpansionHookInput, 'command_name'>;
+interface Expansion extends Pick<UserPromptExpansionHookInput, 'command_name'> {
+	readonly session_id?: string;
+	readonly agent_id?: string;
+}
 
 /** A skill or an agent that the session named and whether Claude Code accepted the call. */
-interface NameCall extends Pick<Invoked, 'kind' | 'name'> {
+interface NameCall extends Pick<Invoked, 'kind' | 'name' | 'threadId'> {
 	readonly accepted: boolean;
 }
 
@@ -20,6 +25,9 @@ interface NameCall extends Pick<Invoked, 'kind' | 'name'> {
 type ThreadMessage = AssistantTurn | UserTurn | OtherMessage;
 
 interface AssistantTurn {
+	readonly parent_tool_use_id?: string | null;
+	readonly agent_id?: string;
+	readonly session_id?: string;
 	readonly type: 'assistant';
 	readonly message: Pick<SDKAssistantMessage['message'], 'content'>;
 }
@@ -80,21 +88,21 @@ export function observedOf(
 	const invoked: Invoked[] = [];
 	const excerpts = new Set<ExcerptId>();
 	let unknown = false;
-	for (const { kind, name, accepted } of nameCallsOf(messages, expansions, rejected)) {
+	for (const { kind, name, accepted, ...origin } of nameCallsOf(messages, expansions, rejected)) {
 		const resolution = resolve(kind, name);
 		switch (resolution.type) {
 			case 'excerpt': {
 				const { plugin, name: own, excerpt } = resolution;
 				excerpts.add(excerpt);
-				invoked.push({ kind, plugin, name: own, excerpt });
+				invoked.push({ ...origin, kind, plugin, name: own, excerpt });
 				break;
 			}
 			case 'harness':
-				if (accepted) invoked.push({ kind, name });
+				if (accepted) invoked.push({ ...origin, kind, name });
 				break;
 			case 'unknown':
 				unknown = true;
-				if (accepted) invoked.push({ kind, name });
+				if (accepted) invoked.push({ ...origin, kind, name });
 				break;
 		}
 	}
@@ -150,19 +158,24 @@ function* textsOf(content: ToolResultBlockParam['content']) {
  * runs its skill without a `Skill` tool use.
  */
 function* nameCallsOf(
-	messages: Iterable<ThreadMessage>,
+	messages: readonly ThreadMessage[],
 	expansions: Iterable<Expansion>,
 	rejected: ReadonlySet<string>,
 ) {
-	for (const { id, name, input } of toolUsesOf(messages)) {
+	const agents = agentsByDispatch(messages);
+	for (const { id, name, input, message } of toolUsesOf(messages)) {
 		const nameCall = nameCallByTool(name, input);
 		if (typeof nameCall !== 'undefined') {
-			yield { ...nameCall, accepted: !rejected.has(id) } satisfies NameCall;
+			const threadId = threadOf(message, agents, message.session_id);
+			const call = { ...nameCall, accepted: !rejected.has(id) };
+			yield typeof threadId === 'undefined' ? call : { ...call, threadId };
 		}
 	}
 
-	for (const { command_name: name } of expansions) {
-		yield { kind: 'skill', name, accepted: true } satisfies NameCall;
+	for (const { command_name: name, agent_id: agent, session_id: session } of expansions) {
+		const threadId = agent ?? session;
+		const run = { kind: 'skill', name, accepted: true } satisfies NameCall;
+		yield typeof threadId === 'undefined' ? run : { ...run, threadId };
 	}
 }
 
@@ -171,28 +184,9 @@ function* toolUsesOf(messages: Iterable<ThreadMessage>) {
 	for (const message of messages) {
 		if (message.type !== 'assistant') continue;
 		for (const block of message.message.content) {
-			if (block.type === 'tool_use') yield block;
+			if (block.type === 'tool_use') {
+				yield { ...block, message };
+			}
 		}
-	}
-}
-
-/** `Task` is an alias of `Agent`. */
-function nameCallByTool(tool: string, input: unknown) {
-	if (typeof input !== 'object' || input === null) return;
-
-	switch (tool) {
-		case 'Skill':
-			if ('skill' in input && typeof input.skill === 'string') {
-				return { kind: 'skill', name: input.skill } satisfies Invoked;
-			}
-			break;
-		case 'Agent':
-		case 'Task':
-			if ('subagent_type' in input && typeof input.subagent_type === 'string') {
-				return { kind: 'agent', name: input.subagent_type } satisfies Invoked;
-			}
-			break;
-		default:
-			break;
 	}
 }
