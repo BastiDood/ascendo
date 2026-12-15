@@ -51,6 +51,8 @@ The YAML front matter of `+prompt.md` and of a Turn can override the settings of
 
 ### Harnesses
 
+The Harness can restrict its settings and accepted overrides for Votes. Built-in tool selection applies to agent Sessions and Recordings in both Conditions. It changes no Server Set. A Judge cannot override it. The settings of the run Harness enter the Chain Key. Only the settings that apply to Votes enter the Judge settings of a Pin and the judgement key.
+
 Each Harness runs every Case that does not restrict itself with `harness` in its front matter. A Harness that runs no selected Case does not start and writes no report. The Harnesses run side by side on one scheduler. `concurrency` caps the Sessions of every Harness together.
 
 Each Harness has an ID. The ID names the directories of the Harness below `.ascendo/` and below the directory of the Invocation. Discovery accepts only lowercase letters, digits, and inner hyphens. Two Harnesses with one ID fail the Run.

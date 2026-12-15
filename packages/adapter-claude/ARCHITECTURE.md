@@ -4,7 +4,15 @@ This package is the Harness of Claude Code through the Claude Agent SDK. It deri
 
 ## Settings
 
-The Harness takes `model`, `effort`, `thinking`, `maxTurns`, and `maxBudgetUsd`. Its `id` defaults to `claude`. A Suite that runs two Claude Harnesses gives each its own `id`. `judge` names the Harness whose Sessions cast the Votes. Without it, the Harness judges its own Runs with its own settings.
+The Harness takes `model`, `effort`, `thinking`, `maxTurns`, `maxBudgetUsd`, and `tools`. Its `id` defaults to `claude`. A Suite that runs two Claude Harnesses gives each its own `id`. `judge` names the Harness whose Sessions cast the Votes. Without it, the Harness judges its own Runs. Votes keep their fixed tools.
+
+An agent Session or a Recording gets the `tools` of its Case or Turn in place of the selection of the Harness. Both Conditions use the same selection.
+
+- Omission on the Harness or an explicit `default` leaves the Claude Code defaults in place.
+- A list selects exactly those built-ins. An empty list removes them all. `{ except: [WebSearch, WebFetch] }` removes the named tools from the defaults.
+- Only canonical built-in names from the Agent SDK catalog are accepted. Discovery rejects MCP names, wildcards, and permission rules. The Harness checks the selection against the tools in the initialization message. A mismatch fails the Run.
+
+Selection leaves the Server Set and the permission mode unchanged. It grants no approval. A `WebSearch` or `WebFetch` call can send data outside the Session. The network restrictions on shell commands do not confine these tools. The transcript records main thread tool uses even when the call fails.
 
 ## Fake Servers
 
@@ -174,6 +182,8 @@ A Session that continues a Turn gets the Recording as a copy in the config direc
 A `rate_limit_event` whose status is `rejected` stops the Sessions of this Harness.
 
 ## Sources
+
+- [Control tool access](https://code.claude.com/docs/en/agent-sdk/custom-tools#control-tool-access) and [Tools reference](https://code.claude.com/docs/en/tools-reference): built-in selection, permissions, and web access.
 
 - [Agent SDK: TypeScript](https://code.claude.com/docs/en/agent-sdk/typescript.md) and [Modifying system prompts](https://code.claude.com/docs/en/agent-sdk/modifying-system-prompts.md): the Session options and the default system prompt.
 - [Work with sessions](https://code.claude.com/docs/en/agent-sdk/sessions.md): `resume`, `forkSession`, and moving session files.

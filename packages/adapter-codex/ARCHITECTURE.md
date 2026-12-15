@@ -4,7 +4,14 @@ This package is the Harness of Codex through the Codex SDK. It derives the Plugi
 
 ## Settings
 
-The Harness takes `model` and `effort`. Its `id` defaults to `codex`. A Suite that runs two Codex Harnesses gives each its own `id`. `judge` names the Harness whose Sessions cast the Votes. Without it, the Harness judges its own Runs with its own settings. The Harness prices no Session. Its reports give tokens and no cost.
+The Harness takes `model`, `effort`, and the built-in tool settings below. Its `id` defaults to `codex`. A Suite that runs two Codex Harnesses gives each its own `id`. `judge` names the Harness whose Sessions cast the Votes. Without it, the Harness judges its own Runs. The Harness prices no Session. Its reports give tokens and no cost.
+
+A Case or Turn overrides each of these settings independently for both Conditions. Votes accept none of them.
+
+- `webSearchMode` defaults to `disabled`. The other [web search modes](https://learn.chatgpt.com/docs/config-file/config-basic#web-search-mode) are `cached`, `indexed`, and `live`. The provider can receive queries even in `cached` mode.
+- `shellTool` and `viewImage` control the native shell tools and local image viewer. `updatePlan` controls the plan tool. Each takes a boolean. Omission preserves the Runtime defaults.
+
+Codex has no general built-in allowlist or separate fetch switch. The model and provider determine which requested tools are available. The SDK supplies no inventory to check. The transcript records each completed main thread `web_search` item once. It keeps the query and the action. An action can hold multiple queries, a page open, or a find on a page. Only a reported result becomes a tool result.
 
 ## Fake Servers
 
@@ -99,7 +106,7 @@ The config of every Session sets:
 
 Subagents of Codex stay enabled. Ascendo uses the Harness as it is.
 
-Every thread has `approvalPolicy: "never"`, `networkAccessEnabled: false`, `webSearchMode: "disabled"`, and `skipGitRepoCheck: true`. An agent Session and a Recording run in the `workspace-write` sandbox. A Vote runs in the `read-only` sandbox.
+Every thread has `approvalPolicy: "never"`, `networkAccessEnabled: false`, and `skipGitRepoCheck: true`. An agent Session and a Recording run in the `workspace-write` sandbox. A Vote runs in the `read-only` sandbox with web search disabled.
 
 Codex creates no `apply_patch` alias on the shell path when its home lies below the temp folder. It warns and goes on. The `apply_patch` tool applies a patch inside Codex and needs no alias. A file change thus still reaches the transcript as `apply_patch`.
 
@@ -132,4 +139,5 @@ The Harness never stops for a rate limit. `codex exec` reports a failed request 
 
 ## Sources
 
+- [Configuration reference](https://developers.openai.com/codex/config-reference/) and [Codex tool registration](https://github.com/openai/codex/tree/rust-v0.177.4/codex-rs/core/src/tools): native tool switches and hosted search.
 - [Codex SDK](https://github.com/openai/codex/tree/main/sdk/typescript), [Codex configuration](https://github.com/openai/codex/blob/main/docs/config.md), and [Codex sandbox](https://github.com/openai/codex/blob/main/docs/sandbox.md): threads, the config of a Codex process, plugins, and the sandbox modes.

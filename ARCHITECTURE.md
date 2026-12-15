@@ -1,6 +1,6 @@
 # Ascendo Architecture
 
-Ascendo runs offline evaluations of Claude Code and Codex plugins. It replaces each MCP server of the Plugins under test with a Fake Server that keeps its state in a SQLite database. It runs each Case through a Harness, records the transcript, and grades the result.
+Ascendo evaluates Claude Code and Codex plugins. It replaces each MCP server of the Plugins under test with an offline Fake Server that keeps its state in a SQLite database. It runs each Case through a Harness, records the transcript, and grades the result.
 
 This document gives the overview of the system and its data flow. Each package documents its own contract and invariants in an `ARCHITECTURE.md` of its own (see [Packages](#packages)). Keep every document current. Change it when a decision changes. Remove text that is no longer true.
 
@@ -61,7 +61,7 @@ A capitalized term in this document has the exact meaning assigned in this secti
 ## Scope
 
 - Ascendo is a library, its adapters, its reporters, and a CLI (`asc`) for developers on their local machines.
-- Evaluations are offline. Only the Fake Servers are available to the agent.
+- Every MCP server of a Session is a Fake Server. A Harness can also expose built-in tools. Web tools can send data outside the Session. Their answers can change independently of the Suite.
 - The CLI resolves paths relative to the current directory, parses arguments, and renders the report through the reporters. It does nothing else. Another frontend, such as a web UI, uses the same core API.
 - The CLI passes the base directories and the environment of the host to core as explicit options. Core assumes no base directory. It owns the layout below them.
 - Core owns the domain defaults, the Conditions of each Mode, the rule that sizes the Waves, the pass threshold of 1, and the parameters of the Verdicts.

@@ -33,7 +33,7 @@ The Pin holds the ID and `startedAt` of its report, the inputs that may change, 
 
 The Harness versions of a Condition differ when the Invocation has one that the Pin lacks for that Condition. The versions of the Sessions and those of the Votes are compared on their own. A Pin without Votes has none to compare. Fewer versions are no difference: `lite` reads only the First Wave of the pinned Runs.
 
-A Harness that judges its own Runs judges with its own settings. A change of those settings then also changes how its Cases are graded. They therefore show as `changed`.
+A Harness that judges its own Runs shares its model settings with its Votes. A change to those settings leaves Cases with Judges out as `changed`. Built-in tool selection in the Harness settings applies only to the agent. The Pin reports a settings difference. A selection in a Case or a Turn is an override. Editing it changes the definition of that Case or of each Case that continues the Turn.
 
 ## Comparisons
 
