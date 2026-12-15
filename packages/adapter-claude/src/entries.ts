@@ -1,8 +1,7 @@
 import type { JsonValue } from 'type-fest';
 import { z } from 'zod';
 
-// The Store has already parsed JSON. Only the fields used by this adapter need a schema.
-const Value = z.custom<JsonValue>(value => typeof value !== 'undefined');
+const Value = z.json();
 const Block = z.discriminatedUnion('type', [
 	z.looseObject({ type: z.literal('tool_use'), id: z.string(), name: z.string(), input: Value }),
 	z.looseObject({
