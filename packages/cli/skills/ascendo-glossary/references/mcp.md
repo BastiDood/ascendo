@@ -1,8 +1,10 @@
 # Fake Servers
 
-Ascendo runs offline. Every MCP server used by your plugin gets a Fake Server that answers from its own SQLite database. Both sides of the comparison see the same Fake Servers. The Verdict therefore shows what the plugin adds on top of servers your users already have.
+Every MCP server used by your plugin gets an offline Fake Server that answers from its own SQLite database. Both sides of the comparison see the same Fake Servers.
 
-The agent sees only what a Fake Server advertises and returns. Wherever the model or the Agent Runtime reads something, copy the real server exactly.
+Use synthetic data. Built-in web tools bypass Fake Servers and can send data outside the Run. See the settings for [Claude Code](./claude-code.md#settings) and [Codex](./codex.md#settings).
+
+For each MCP server the agent sees only what its Fake Server advertises and returns. Wherever the model or the Agent Runtime reads something, copy the real server exactly.
 
 ## Layout
 

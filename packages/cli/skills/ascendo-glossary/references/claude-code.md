@@ -4,15 +4,20 @@
 
 ## Settings
 
-| Setting        | Value                                                                                  |
-| -------------- | -------------------------------------------------------------------------------------- |
-| `model`        | Required. A model ID or alias.                                                         |
-| `effort`       | The reasoning effort. Default: the default of the Claude Agent SDK.                    |
-| `thinking`     | The thinking mode. Default: the default of the Claude Agent SDK.                       |
-| `maxTurns`     | The most agent turns per Run. Default: the default of the Claude Agent SDK.            |
-| `maxBudgetUsd` | The most a single Run may spend, in USD. Default: the default of the Claude Agent SDK. |
+| Setting        | Value                                                   |
+| -------------- | ------------------------------------------------------- |
+| `model`        | Required. A model ID or alias.                          |
+| `effort`       | The reasoning effort.                                   |
+| `thinking`     | The thinking mode.                                      |
+| `maxTurns`     | The most agent turns per Run.                           |
+| `maxBudgetUsd` | The most a single Run may spend, in USD.                |
+| `tools`        | A list of built-ins, `default`, or `{ except: [...] }`. |
 
-A Case can override any of them under `claude` in its front matter. `judge` names the Agent Runtime that casts the Judge votes. Without it, Claude Code judges its own Runs with these settings. A Judge vote can only use `Read`, `Grep`, and `Glob`.
+Omitted settings use the Claude Agent SDK defaults. A Judge can use only `Read`, `Grep`, and `Glob`. Its front matter rejects `tools`.
+
+`tools` replaces the entire selection. Use `default` to restore the usual tools or `{ except: [...] }` to exclude specific ones. Ascendo accepts only built-in names and stops the Run if Claude Code exposes a different selection. Selecting a tool grants no pre-approval.
+
+See [Claude Code tools](https://code.claude.com/docs/en/tools-reference.md) and [tool access](https://code.claude.com/docs/en/agent-sdk/custom-tools.md#control-tool-access).
 
 ## Triggers
 

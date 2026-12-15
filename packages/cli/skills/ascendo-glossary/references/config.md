@@ -19,6 +19,8 @@
 
 If a Suite has two Agent Runtimes, give them different IDs. The ID names the reports of the Agent Runtime, its Pin, and its front matter key.
 
+Set defaults for each Agent Runtime in `+config.ts`. A Case or Turn overrides individual settings under the Agent Runtime ID in its front matter. Both Plugin Runs and Baseline Runs use the override for that Case or Turn only.
+
 ## Declared Script Reads
 
 Ascendo cannot see what a script reads. A Run whose tool call or output names a script of a plugin therefore counts as having read every loaded plugin. `dangerouslyDeclaredReads` tells Ascendo what each script reads instead. The Run then counts as having read only the declared files.

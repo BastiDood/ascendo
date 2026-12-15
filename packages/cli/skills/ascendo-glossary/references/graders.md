@@ -39,7 +39,7 @@ To select only some calls, give `input` or `result` as a plain value, a Standard
 
 `times` is an exact count or a `{ min, max }` range. The default is at least once.
 
-`toolUsed` names a built-in tool of one Agent Runtime as its transcript shows it. Codex reports its tool uses without names. [Codex](./codex.md) lists the names that Ascendo gives them.
+`toolUsed` names a built-in tool of one Agent Runtime as its transcript shows it. [Codex](./codex.md#tool-names) lists its transcript names.
 
 `toolsUsedInOrder` takes a list of `steps`. Each step names one tool in one of two ways:
 
