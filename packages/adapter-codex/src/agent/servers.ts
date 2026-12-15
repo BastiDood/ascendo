@@ -111,11 +111,17 @@ function mcpServerOf({ id, tools, call, resources }: ToolServer) {
 		typeof resources === 'undefined' ? { tools: {} } : { tools: {}, resources: {} };
 	const mcp = new McpServer({ name: id, version: '0.0.0' }, { capabilities });
 	mcp.server.setRequestHandler('tools/list', () => ({ tools: listing }));
-	mcp.server.setRequestHandler(
-		'tools/call',
-		async ({ params }) =>
-			mcpResultOf(await call(params.name, params.arguments ?? {})) satisfies CallToolResult,
-	);
+	mcp.server.setRequestHandler('tools/call', async ({ params }) => {
+		const { _meta: meta } = params;
+		const id = meta?.callId;
+		const thread = meta?.threadId;
+		const args = params.arguments ?? {};
+		const response =
+			typeof id === 'string' && typeof thread === 'string'
+				? await call(params.name, args, { toolUseId: id, threadId: thread })
+				: await call(params.name, args);
+		return mcpResultOf(response) satisfies CallToolResult;
+	});
 	if (typeof resources !== 'undefined') {
 		mcp.server.setRequestHandler('resources/list', () => ({
 			resources: resources.resources.map(mcpResourceOf),

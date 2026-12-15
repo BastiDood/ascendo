@@ -57,11 +57,16 @@ function exposeServer({ id, tools, call, resources }: ToolServer) {
 		typeof resources === 'undefined' ? { tools: {} } : { tools: {}, resources: {} };
 	const mcp = new McpServer({ name: id, version: '0.0.0' }, { capabilities });
 	mcp.server.setRequestHandler(ListToolsRequestSchema, () => ({ tools: listing }));
-	mcp.server.setRequestHandler(
-		CallToolRequestSchema,
-		async ({ params }) =>
-			mcpResultOf(await call(params.name, params.arguments ?? {})) satisfies CallToolResult,
-	);
+	mcp.server.setRequestHandler(CallToolRequestSchema, async ({ params }) => {
+		const { _meta: meta } = params;
+		const id = meta?.['claudecode/toolUseId'];
+		const args = params.arguments ?? {};
+		const response =
+			typeof id === 'string'
+				? await call(params.name, args, { toolUseId: id })
+				: await call(params.name, args);
+		return mcpResultOf(response) satisfies CallToolResult;
+	});
 	if (typeof resources !== 'undefined') {
 		mcp.server.setRequestHandler(ListResourcesRequestSchema, () => ({
 			resources: resources.resources.map(mcpResourceOf),

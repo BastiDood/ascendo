@@ -74,5 +74,9 @@ export interface ToolServer {
 	readonly tools: readonly ToolDefinition[];
 	readonly resources?: ResourceServer;
 	/** The arguments come from the agent as they are. The tool validates them. */
-	readonly call: (tool: string, args: unknown) => Promise<ToolResponse>;
+	readonly call: (
+		tool: string,
+		args: unknown,
+		origin?: { readonly toolUseId: string; readonly threadId?: string },
+	) => Promise<ToolResponse>;
 }
