@@ -3,6 +3,7 @@ import { join } from 'node:path';
 
 import type { Database } from './database.ts';
 import { ifExists } from './files.ts';
+import { settleAll } from './settle.ts';
 
 const WORKSPACE = 'workspace';
 const DATABASES = 'databases';
@@ -22,7 +23,7 @@ export interface WorldState {
 
 export async function writeWorldState(directory: string, { workspace, worlds }: WorldState) {
 	await mkdir(join(directory, DATABASES));
-	await Promise.all([
+	await settleAll([
 		cp(workspace, workspaceOf(directory), { recursive: true }),
 		...worlds.map(
 			async ({ server: { id }, database }) =>

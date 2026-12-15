@@ -10,6 +10,7 @@ import { readJson, replaceDirectory, writeJson } from '#run/files.ts';
 import { ObservedDigests, StoredDisclosure, StoredPessimization } from '#run/generation.ts';
 import type { Cause, Disclosure, Observed, Pessimization } from '#run/observe/index.ts';
 import { Totals } from '#run/session.ts';
+import { settleAll } from '#run/settle.ts';
 import {
 	hasDatabases,
 	hasWorkspace,
@@ -127,7 +128,7 @@ export async function copyRecording(recording: Recording, directory: string) {
 }
 
 export async function writeRecording(staging: string, { meta, recording, ...state }: RecordedTurn) {
-	await Promise.all([
+	await settleAll([
 		writeFile(join(staging, SESSION), recording),
 		writeJson(join(staging, 'meta.json'), meta),
 		writeWorldState(staging, state),
