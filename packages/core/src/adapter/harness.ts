@@ -1,8 +1,9 @@
 import type { StandardJSONSchemaV1, StandardSchemaV1 } from '@standard-schema/spec';
-import type { JsonObject } from 'type-fest';
+import type { JsonObject, JsonValue } from 'type-fest';
 
 import type { Message, SkillRun, TriggerKind } from '#contract/grade.ts';
 import type { Runtime } from '#contract/runtimes.ts';
+import type { Activity, NativeEvidenceFor, NativeSources, ServerTool } from '#contract/trace.ts';
 import type { HarnessDescription, Totals } from '#run/session.ts';
 import type { RateLimit } from '#run/stop.ts';
 
@@ -171,7 +172,16 @@ export interface JudgeOutcome {
 	readonly result: JudgeOutput | JudgeFailure;
 }
 
+interface SessionEvidence {
+	readonly native: NativeEvidenceFor<Runtime>;
+	readonly activity: Activity;
+}
+
 export interface HarnessSessions {
+	readonly evidence: (
+		open: <Entry>(decode: (value: JsonValue) => Entry) => NativeSources<Entry>,
+		tools: readonly ServerTool[],
+	) => Promise<SessionEvidence>;
 	readonly agent: (run: AgentRun) => Promise<AgentOutcome>;
 	readonly judge: (run: JudgeRun) => Promise<JudgeOutcome>;
 	/**

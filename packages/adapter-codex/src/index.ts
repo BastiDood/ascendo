@@ -3,7 +3,9 @@ import { packageVersion, type Harness } from '@ascendo/core/adapter';
 import { runAgent } from './agent/index.ts';
 import { InstallManifests } from './agent/plugins/index.ts';
 import { credentialsFrom } from './credentials.ts';
+import { decode, type CodexEntry } from './entries.ts';
 import { runJudge } from './judge.ts';
+import { normalize } from './normalize.ts';
 import { scope } from './plugin/scope.ts';
 import { hostVariables, UserSkills } from './session/index.ts';
 import { Overrides, Settings, VoteOverrides, type CodexSettings } from './settings.ts';
@@ -12,7 +14,7 @@ import { spell } from './spellings.ts';
 declare module '@ascendo/core' {
 	interface Runtimes {
 		/** Codex, whose built-in tools graders name under `codex`. */
-		readonly codex: true;
+		readonly codex: CodexEntry;
 	}
 }
 
@@ -55,6 +57,11 @@ export function codex({ id = 'codex', judge, ...given }: CodexOptions) {
 			};
 			const judgeSandbox = { ...sandbox, settings: voting };
 			return {
+				async evidence(open) {
+					const native = { ...open(decode), runtime: 'codex' as const };
+					const activity = await normalize(native);
+					return { native, activity };
+				},
 				agent: async run => await runAgent(sandbox, run),
 				judge: async run => await runJudge(judgeSandbox, run),
 				credential: key,

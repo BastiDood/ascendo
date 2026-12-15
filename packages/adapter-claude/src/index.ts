@@ -4,7 +4,9 @@ import { packageVersion, type Harness } from '@ascendo/core/adapter';
 
 import { runAgent } from './agent/index.ts';
 import { credentialsFrom, secretOf } from './credentials.ts';
+import { decode, type ClaudeEntry } from './entries.ts';
 import { runJudge } from './judge.ts';
+import { normalize } from './normalize.ts';
 import { scope } from './plugin/scope.ts';
 import { Overrides, Settings, VoteOverrides, type ClaudeSettings } from './settings.ts';
 import { spellIn } from './spellings.ts';
@@ -12,7 +14,7 @@ import { spellIn } from './spellings.ts';
 declare module '@ascendo/core' {
 	interface Runtimes {
 		/** Claude Code, whose built-in tools graders name under `claude`. */
-		readonly claude: true;
+		readonly claude: ClaudeEntry;
 	}
 }
 
@@ -51,6 +53,11 @@ export function claude({ id = 'claude', judge, ...given }: ClaudeOptions) {
 			const sandbox = { credentials, onRateLimit, settings, spell, machine };
 			const judgeSandbox = { ...sandbox, settings: voting };
 			return {
+				async evidence(open, tools) {
+					const native = { ...open(decode), runtime: 'claude' as const };
+					const activity = await normalize(native, tools);
+					return { native, activity };
+				},
 				agent: async run => await runAgent(sandbox, run),
 				judge: async run => await runJudge(judgeSandbox, run),
 				credential: secretOf(credentials),
