@@ -10,6 +10,20 @@ import {
 	judgesOf,
 	UnknownHarnessError,
 } from './harnesses.ts';
+import { ConfigModule } from './parse.ts';
+
+describe('suite defaults', () => {
+	const harness = harnessOf('stub');
+
+	test('distinguishes an empty Server Set from an omitted selection', () => {
+		expect.assertions(2);
+		const { default: all } = ConfigModule.parse({ default: { harness } });
+		const { default: none } = ConfigModule.parse({ default: { harness, servers: [] } });
+
+		expect(all.servers).toBeUndefined();
+		expect(none.servers).toStrictEqual([]);
+	});
+});
 
 describe(checkHarnessIds, () => {
 	test('rejects two harnesses with one ID', () => {

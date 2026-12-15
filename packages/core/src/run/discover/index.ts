@@ -48,7 +48,7 @@ import {
 	UnknownPluginError,
 	type DeclaringPlugin,
 } from './plugins.ts';
-import { selectServers } from './servers.ts';
+import { selectServers, type ServerSelection } from './servers.ts';
 import { resolveTriggers, type ExpectedTrigger, type HarnessScopes } from './triggers.ts';
 import { resolveWorld, type ServerStart } from './worlds.ts';
 
@@ -213,7 +213,7 @@ export async function discoverSuite(suite: string, plugins: readonly DiscoveredP
 	const links = {
 		known,
 		fallback: pluginSetOf('+config.ts', config.plugins, names, known),
-		servers,
+		servers: selectServers('+config.ts', config.servers, { suite: servers, set: servers }),
 		harnesses: ids,
 		database: config.database,
 		scopes: [...scopes],
@@ -366,7 +366,7 @@ type LoadedTurn = Awaited<ReturnType<typeof loadTurn>>;
 interface Links {
 	readonly known: ReadonlySet<string>;
 	readonly fallback: readonly string[];
-	readonly servers: readonly Server[];
+	readonly servers: ServerSelection<Server>;
 	readonly harnesses: ReadonlySet<string>;
 	readonly database: DatabaseAdapter | undefined;
 	readonly scopes: readonly HarnessScopes[];
@@ -447,7 +447,7 @@ function linkCase(
 		world: resolveWorld(
 			owner,
 			world,
-			{ suite: servers, set: continues.world.map(({ server }) => server) },
+			{ suite: servers.suite, set: continues.world.map(({ server }) => server) },
 			database,
 		),
 		continues,

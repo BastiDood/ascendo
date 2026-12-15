@@ -26,6 +26,8 @@ export interface Config {
 	 * limit. At least 3, the first wave; defaults to 10.
 	 */
 	readonly maxRuns?: number;
+	/** Fake Servers for root Cases and root Turns unless they select their own. Defaults to all. */
+	readonly servers?: readonly string[];
 	/** The names of the plugins that every case loads together, unless a case or a turn names its own. Defaults to every plugin of the plugin source. */
 	readonly plugins?: readonly string[];
 	/**

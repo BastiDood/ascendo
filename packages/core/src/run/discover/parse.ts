@@ -214,6 +214,7 @@ const ConfigExport = z.strictObject({
 	harness: z.union([HarnessExport, z.array(HarnessExport).min(1)]),
 	database: DatabaseExport.exactOptional(),
 	concurrency: Count.default(1),
+	servers: ServerSet.exactOptional(),
 	maxRuns: Count.min(FIRST_WAVE).default(DEFAULT_MAX_RUNS),
 	plugins: PluginSet.exactOptional(),
 	dangerouslyDeclaredReads: z

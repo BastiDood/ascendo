@@ -42,6 +42,7 @@ Each default has one owner. Discovery resolves inherited settings before it retu
 - `database` is the optional database adapter of the Fake Servers (see [Fake Servers](#fake-servers)).
 - `concurrency` is the most Sessions that run at the same time: agent Sessions, Votes, and Recordings together. It defaults to 1.
 - `maxRuns` is the most Runs of each Case in each Condition that the Waves of `full` plan for a Role. It defaults to 10. It is at least 3.
+- `servers` selects the default Server Set for Cases and Turns that start from a World. It defaults to all Fake Servers. An empty list selects none.
 - `plugins` lists the Plugins that every Case loads together. It defaults to every Plugin of the Plugin Source. A name that the Plugin Source does not provide fails the Run.
 - `dangerouslyDeclaredReads` declares what the scripts of each Plugin can read. It maps the name of a Plugin to a list of entries `{ files, reads }`. `files` selects scripts. `reads` names the files that running them can read. Ascendo trusts each declaration and shows every reuse that relies on it as a Disclosure. The rules of the entries are in [Declared Reads](./src/run/plugin/ARCHITECTURE.md#declared-reads).
 
@@ -95,7 +96,7 @@ An optional `+resources.ts` default-exports the Resource catalog of the Fake Ser
 - Accessing `db` opens a read-only snapshot of the Session's Fake Server database. It sees changes by Tools and begins from the restored database when the Session continues a Recording. Each read reuses its snapshot until the reader settles. A reader can return an imported fixture without opening a snapshot.
 - Discovery validates `+resources.ts` and compiles its templates once. Sessions treat shared listings and fixed Resource bodies as read-only. Each Harness gives its SDK independent copies of the listings and read results. The Fake Server digest covers its source and static imports, which can include text and binary fixtures. Resource results computed during the Session have no separate digest. Reuse depends on the same Chain Key and Recording as the rest of the Session.
 
-A Case or a root Turn lists its Server Set in `servers`, such as `servers: [docs]` or `servers: []`. Without the key, the Server Set is every server of `+servers/`.
+A Case or a root Turn lists its Server Set in `servers`, such as `servers: [docs]` or `servers: []`. An explicit list replaces the Server Set of `+config.ts`. It can name any Fake Server of the Suite. Without the key, the Server Set comes from `+config.ts`.
 
 - An ID that `+servers/` does not have fails the Run.
 - A Case that continues a Turn and a child Turn get the Server Set of the Turn. Their front matter rejects `servers` with an error that says the key is inherited from the Turn.

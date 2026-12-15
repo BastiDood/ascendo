@@ -23,15 +23,14 @@ export interface ServerSelection<Server extends IdentifiedServer> {
 	readonly set: readonly Server[];
 }
 
-/** The servers that the sessions of `owner` get; every server of the suite when it declares none. */
+/** A declaration replaces the inherited Server Set. It can select any Fake Server of the Suite. */
 export function selectServers<Server extends IdentifiedServer>(
 	owner: string,
 	declared: readonly string[] | undefined,
-	suite: readonly Server[],
+	inherited: ServerSelection<Server>,
 ) {
-	if (typeof declared === 'undefined') {
-		return { suite, set: suite } satisfies ServerSelection<Server>;
-	}
+	if (typeof declared === 'undefined') return inherited;
+	const { suite } = inherited;
 
 	const known = new Set(suite.map(({ id }) => id));
 	const unknown = declared.find(id => !known.has(id));
