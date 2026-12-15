@@ -28,26 +28,43 @@ export function GradingCalculator() {
 	const graders = GRADERS.map(({ id, label }) => {
 		const [passed, setPassed] = createSignal(id !== WRONG_AMOUNT.failed);
 		const [weight, setWeight] = createSignal(1);
-		const [required, setRequired] = createSignal(false);
+		const [zero, setZero] = createSignal(false);
+		const [propagate, setPropagate] = createSignal(false);
 
-		return { id, label, passed, setPassed, weight, setWeight, required, setRequired };
+		return {
+			id,
+			label,
+			passed,
+			setPassed,
+			weight,
+			setWeight,
+			zero,
+			setZero,
+			propagate,
+			setPropagate,
+		};
 	});
 
 	const result = createMemo(() => {
 		let totalWeight = 0;
 		let weightedTotal = 0;
-		let failedRequired = false;
+		let zeroed = false;
+		let blocked = false;
 
-		for (const { passed, weight, required } of graders) {
+		for (const { passed, weight, zero, propagate } of graders) {
 			const value = weight();
 			totalWeight += value;
 
-			if (passed()) weightedTotal += value;
-			else if (required()) failedRequired = true;
+			if (passed()) {
+				weightedTotal += value;
+			} else {
+				if (zero()) zeroed = true;
+				if (propagate()) blocked = true;
+			}
 		}
 
 		const mean = totalWeight === 0 ? 0 : weightedTotal / totalWeight;
-		const score = failedRequired ? 0 : mean;
+		const score = zeroed ? 0 : mean;
 
 		return (
 			<div class="space-y-2">
@@ -69,9 +86,12 @@ export function GradingCalculator() {
 					</div>
 				</dl>
 
-				<Show when={failedRequired}>
-					<p class="text-muted-foreground">
-						A required grader failed. The run score is zero.
+				<Show when={zeroed}>
+					<p class="text-muted-foreground">A failed check sets the run score to zero.</p>
+				</Show>
+				<Show when={blocked}>
+					<p class="text-loss">
+						A failed plugin check flags the case and blocks the command.
 					</p>
 				</Show>
 			</div>
@@ -104,7 +124,17 @@ export function GradingCalculator() {
 
 			<div class="space-y-3">
 				{graders.map(
-					({ label, passed, setPassed, weight, setWeight, required, setRequired }) => (
+					({
+						label,
+						passed,
+						setPassed,
+						weight,
+						setWeight,
+						zero,
+						setZero,
+						propagate,
+						setPropagate,
+					}) => (
 						<fieldset class="min-w-0 border-t pt-3">
 							<legend class="sr-only">{label}</legend>
 							<div class="grid gap-2 @lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] @lg:items-center @lg:gap-4">
@@ -124,16 +154,27 @@ export function GradingCalculator() {
 											/>
 											Passed
 										</label>
-										<label class="flex cursor-pointer items-center gap-1.5">
+										<label class="flex items-center gap-1.5">
 											<input
 												type="checkbox"
 												class="accent-foreground"
-												checked={required()}
+												checked={zero()}
 												onChange={({ currentTarget }) => {
-													setRequired(currentTarget.checked);
+													setZero(currentTarget.checked);
 												}}
-											/>
-											Required
+											/>{' '}
+											Zero on Failure
+										</label>
+										<label class="flex items-center gap-1.5">
+											<input
+												type="checkbox"
+												class="accent-foreground"
+												checked={propagate()}
+												onChange={({ currentTarget }) => {
+													setPropagate(currentTarget.checked);
+												}}
+											/>{' '}
+											Propagate Failure
 										</label>
 									</div>
 									<div class="min-w-0 [&_input]:w-full">

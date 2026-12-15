@@ -31,7 +31,7 @@ A plugin can use the Model Context Protocol (MCP) to call tools on a server. Asc
 
 ## Why Pass Counts Are Not Enough
 
-Suppose you check the refund amount and the item separately. With two equally weighted checks and neither marked required, getting one right earns 50%. Getting both wrong earns 0%. Both runs fail. The scores tell you how close the agent came.
+Suppose you check the refund amount and the item separately. With two equally weighted checks and the default failure settings, getting one right earns 50%. Getting both wrong earns 0%. Both runs fail. The scores tell you how close the agent came.
 
 Even with the same prompt, the agent can take different actions. Try **Typo** above. The agent scored higher with the plugin on the third run. On the fifth run it scored lower. Across ten runs the two means match. A single run can make either side look better.
 

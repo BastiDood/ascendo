@@ -42,7 +42,7 @@ Rerunning only the attempts that called an edited tool would bias the sample. Su
 Each [grader](/docs/graders/) evaluates a stored attempt independently. A new agent session requires new grades and votes.
 
 - **Code graders** run again by default. With `cache: true`, reuse depends on the grader, its imports, shared files in `+graders/`, and the tool names in the transcript across all [fake servers](/docs/glossary/#fake-server).
-- **Judges** store votes and rationales. Changes to a rubric, vote count, or judge settings invalidate the affected judges' votes. Changes to a judge's `weight` or `required` apply to the stored votes.
+- **Judges** store votes and rationales. Changes to a rubric, vote count, or judge settings invalidate the affected judges' votes. Changes to a judge's `weight`, `zeroOnFailure`, or `propagateOnFailure` apply to the stored votes.
 
 Ascendo recomputes the report on each invocation. Changes to a [role](/docs/glossary/#role) or expected [trigger](/docs/glossary/#trigger) leave stored sessions valid.
 

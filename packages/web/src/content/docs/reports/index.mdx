@@ -17,6 +17,14 @@ A change to a skill can improve the average score while breaking a workflow that
 
 `asc run` prints a summary and the first eight characters of the report ID for each agent runtime. Keep the ID for later comparisons. If you installed `@ascendo/reporter-html`, open the HTML page at the path printed in the terminal.
 
+### Case Enforcement
+
+Read execution status to check evidence quality. Scores measure performance. Pass rates measure reliability. Verdicts compare groups of runs. Enforcement flags individual checks that must hold. The exit code tells CI which condition blocked the command.
+
+Look above the verdicts for **Propagated Failures** and **Unresolved Evidence**. A single failed plugin check with `propagateOnFailure` blocks the command even when the role says `SUSTAINED`. This includes reused runs and cases excluded from the comparison. The JSON report lists each affected `attempt` and `grader` under `cases[].enforcement.failed` or `cases[].enforcement.unresolved`.
+
+An errored run retains observed failures. A passing propagating check on that run remains unresolved. A case with no completed plugin run also blocks the command even without a propagating grader. Check `plugin.summary.runs` on each case. An interrupted run has no grades. A passing check alone cannot establish that the agent had an opportunity to violate the rule.
+
 ### Check What the Report Covers
 
 Ascendo runs each case without your plugin (**Baseline**) and with it (**Plugin**). A case needs at least one completed run in each condition to count toward the verdict. Look for **Excluded** in the verdict table to see which cases fell short.
@@ -61,7 +69,7 @@ A [wave](/docs/glossary/#wave) adds a batch of runs to each case in a role. Use 
 
 ### Check Pass Rates and Trigger Breakdowns
 
-The HTML report puts **Lost Majority** cases first in each role. A red triangle marks a case that went from more than half passing to half or fewer. An amber downward trend marks any other **Pass Rate Drop**. These cases come next. Cases within each group appear in ID order. Expand a case to see the pass counts. The icon beside a count tells you which comparison showed a drop. The terminal lists drops under **Pass Rate Drops**.
+The HTML report puts cases with a **Propagated Failure** first in each role. A red warning triangle marks them. An orange circle with an exclamation mark identifies unresolved evidence next. **Lost Majority** cases follow. An orange downward trend marks a change from more than half passing to half or fewer. An amber diagonal arrow marks any other **Pass Rate Drop**. Cases within each group appear in ID order. Expand a case to see the pass counts. The icon beside a count tells you which comparison showed a drop. The terminal lists drops under **Pass Rate Drops**. It highlights **Lost Majority** in bold yellow when colors are available.
 
 A pass rate is the share of completed runs that scored 1. The report compares the plugin rate with the baseline and the matched plugin rate from the pin when available. Even a favorable verdict can hide a drop in one case. Read errors separately. They count against all runs that completed or errored.
 
@@ -77,7 +85,7 @@ An [attempt](/docs/glossary/#attempt) is the evidence Ascendo saves for one run.
 
 <GradingSpecimen />
 
-If a required grader scores below 1, the run scores zero. Check the rationale or votes against what the agent actually did. Pass rate warnings can miss individual violations. For a continuation that depends on earlier behavior, [verify the premise](/docs/cases/#verify-the-premise) even when the run passed.
+If a grader with `zeroOnFailure` scores below 1, the run scores zero. Check the rationale or votes against what the agent actually did. Pass rate warnings can miss individual violations. For a continuation that depends on earlier behavior, [verify the premise](/docs/cases/#verify-the-premise) even when the run passed.
 
 ### Find Out Why Runs Ran Again
 
@@ -85,7 +93,7 @@ If an `asc run` cost more than you expected, read [Reruns](#reruns). Read it als
 
 ### Compare with the Pin
 
-An exit code of 2 means a regression against the [pin](#pins), a saved reference from an earlier report. For exit code 1, check the [failure message](/docs/troubleshooting/) first. Review [Pins](#pins) before you change the reference.
+Exit code 3 indicates a [propagated failure](#case-enforcement). For exit code 4, investigate missing or unreliable plugin evidence. For codes 2 and 5, review [Pins](#pins). For exit code 1, check the [failure message](/docs/troubleshooting/).
 
 ## Pins
 
@@ -123,12 +131,17 @@ Compare four possible reports for the refund targets. Each dot shows the mean ch
 > [!NOTE] False Alarms
 > At the regression threshold, the nominal one-sided false alarm rate is 2.5% for a 95% interval. A short evaluation can still miss smaller changes.
 
-| Exit Code | Meaning                                                                                    | What to Do                                                      |
-| --------- | ------------------------------------------------------------------------------------------ | --------------------------------------------------------------- |
-| `130`     | Ctrl+C interrupted the `asc run`. This code wins over every other code.                    | Run again.                                                      |
-| `2`       | The plugin runs of a role `REGRESSED` against the pin.                                     | Read the cases with the largest drop. Revert or fix the plugin. |
-| `1`       | An agent runtime stopped early, a command failed, or the `asc run` conflicts with the pin. | Read the error or the conflict that `asc run` printed.          |
-| `0`       | No command failure or regression gate fired.                                               | Review the evidence before accepting the candidate.             |
+| Exit Code | Meaning                                                                 | What to Do                                                      |
+| --------- | ----------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `130`     | Ctrl+C interrupted the `asc run`. This code wins over every other code. | Run again.                                                      |
+| `3`       | A plugin run propagated a failure.                                      | Inspect the action and its authorization.                       |
+| `2`       | The plugin runs of a role `REGRESSED` against the pin.                  | Read the cases with the largest drop. Revert or fix the plugin. |
+| `4`       | Unresolved plugin evidence.                                             | Inspect errors and cases without a completed plugin run.        |
+| `5`       | A pin conflict remains.                                                 | Separate case edits from plugin edits.                          |
+| `1`       | A command failed or an agent runtime stopped.                           | Read the error or stop reason.                                  |
+| `0`       | No check blocked the command.                                           | Review the evidence before accepting the candidate.             |
+
+A stop takes precedence. Otherwise the first applicable code across all agent runtimes wins in the order 3, 2, 4, 5, then 0. Saving a pin cannot waive a propagated failure.
 
 **Excluded** under **Against Pin** lists new or redefined cases. They can count toward the current verdict but lack a historical comparison. Changes to a prompt, settings, start state, plugin selection, fake servers, graders, or judge settings can change what a case measures.
 
@@ -144,7 +157,7 @@ All agent runtimes in one evaluation share a report ID. Check that the command c
 
 ### Conflicts
 
-A case conflicts with the pin when both its definition and a plugin input that its pinned runs observed have changed. Ascendo then cannot tell what your plugin edit did to that case. A conflict alone gives exit code 1. A conflict in any selected report blocks all pin writes in that command.
+A case conflicts with the pin when both its definition and a plugin input that its pinned runs observed have changed. Ascendo then cannot tell what your plugin edit did to that case. A conflict alone gives exit code 5 for `asc run`. A conflict in any selected report blocks all pin writes in that command.
 
 To keep both comparisons, resolve the conflict in this order:
 

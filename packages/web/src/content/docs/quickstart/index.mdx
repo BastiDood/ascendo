@@ -159,4 +159,4 @@ pnpm asc run full
 
 ## Pin the Report
 
-Start with the accepted plugin version. [Review the report for each agent runtime](/docs/reports/#promote-an-accepted-report) before running `pnpm asc pin <report-id>` with the accepted ID. Commit the pins in `.ascendo/pins/`. Every later `asc run` compares its results with the pin. It exits with code 2 when the plugin runs of a role regress against the pin.
+Start with the accepted plugin version. [Review the report for each agent runtime](/docs/reports/#promote-an-accepted-report) before running `pnpm asc pin <report-id>` with the accepted ID. Commit the pins in `.ascendo/pins/`. Every later `asc run` compares its results with the pin. A regression against the pin gives exit code 2 unless a stop or [propagated failure](/docs/reports/#case-enforcement) takes precedence.

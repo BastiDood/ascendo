@@ -46,8 +46,9 @@ Start with a [case](#case) to see what you test. Follow a [run](#run) to see wha
   See [Graders](/docs/graders/).
 - <strong id="judge">Judge</strong>: a Markdown grader that scores 1 when a majority of model votes
   are `PASS`.
-- <strong id="run-score">Run score</strong>: the weighted mean of the grader scores. If any required
-  grader scores below 1, the run scores 0. A run passes only with a score of 1.
+- <strong id="run-score">Run score</strong>: the weighted mean of the grader scores. If any grader
+  with `zeroOnFailure` scores below 1, the run scores 0. A completed run passes only with a score of
+  1.
 - <strong id="verdict">Verdict</strong>: the result for each role (`IMPROVED`, `SUSTAINED`,
   `REGRESSED`, or `INCONCLUSIVE`). See [Verdicts](/docs/verdicts/).
 - <strong id="wave">Wave</strong>: a batch that gives every case of a role the same number of new
