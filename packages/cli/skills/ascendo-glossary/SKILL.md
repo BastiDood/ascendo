@@ -5,18 +5,18 @@ description: Ascendo terms, Suite files, Verdict statistics, and pointers to the
 
 # Ascendo Glossary
 
-Ascendo measures whether your plugin helps an agent. It runs each Case with and without the plugin, grades every Run, and compares the two sides (a.k.a. "ablation"). Fake Servers stand in for the MCP servers the plugin talks to. The other Ascendo skills use the terms below exactly as defined here.
+Use these terms to describe whether the plugin helps. Ascendo runs each Case with and without the plugin, grades every Run, and compares the two sides (a.k.a. "ablation"). Fake Servers stand in for the MCP servers the plugin talks to. The other Ascendo skills use the terms below exactly as defined here.
 
 ## Terms
 
-- **Suite**: your `evals/` directory with your Cases, Fake Servers, and settings.
+- **Suite**: the `evals/` directory with the Cases, Fake Servers, and settings.
 - **Case**: one test. It has a prompt, a Role, a start state, and Graders. Its path below `+cases/` is its ID.
-- **Run**: one attempt by the agent at a Case. Ascendo runs each Case several times with your plugin and several times without it.
-- **Baseline Runs** and **Plugin Runs**: the Runs without your plugin and those with it. The report calls the two sides "conditions".
+- **Run**: one attempt by the agent at a Case. Ascendo runs each Case several times with the plugin and several times without it.
+- **Baseline Runs** and **Plugin Runs**: the Runs without the plugin and those with it. The report calls the two sides "conditions".
 - **Agent Runtime**: Claude Code or Codex. `+config.ts` and the report call it `harness`.
-- **Role**: what a Case asks of your plugin. You set it with `role: target` or `role: canary` in `+prompt.md`. Each Role gets its own Verdict.
-- **Target**: a Case where your plugin should help. It should score low without your plugin and high with it.
-- **Canary**: a Case where the agent already passes without your plugin. It checks that the plugin does no harm on tasks outside its purpose.
+- **Role**: what a Case asks of the plugin. Set it with `role: target` or `role: canary` in `+prompt.md`. Each Role gets its own Verdict.
+- **Target**: a Case where the plugin should help. It should score low without the plugin and high with it.
+- **Canary**: a Case where the agent already passes without the plugin. It checks that the plugin does no harm on tasks outside its purpose.
 - **Grader**: one check of a finished Run. It scores the Run from 0 to 1.
 - **Judge**: a Markdown Grader that scores 1 when a majority of model votes are `PASS`.
 - **Run Score**: the weighted mean of the Grader scores of a Run. A Run passes only with a score of 1.
@@ -25,13 +25,14 @@ Ascendo measures whether your plugin helps an agent. It runs each Case with and 
 - **Fake Server**: a stand-in for one MCP server. It lives in `+servers/<server>/` and answers from its own SQLite database.
 - **Tool**: one MCP tool in a Fake Server. Its directory holds a manifest and a handler.
 - **Resource**: content that a Fake Server serves at an MCP URI. It can come from a fixture or depend on the current Session.
-- **World**: the data each Fake Server starts with in a Case, plus any errors you inject.
+- **World**: the data each Fake Server starts with in a Case, plus any injected errors.
 - **Workspace**: the files in the working directory of the agent when a Run starts.
 - **Conversation**: earlier user messages for a Case to continue from. Each message is a **Turn**.
-- **Trigger**: a skill or agent of your plugin expected to fire in a Case.
+- **Recording**: the history, Workspace, and Fake Server databases a Turn leaves for its continuations. Each Agent Runtime records the Baseline and Plugin Conditions separately.
+- **Trigger**: a skill or agent of the plugin expected to fire in a Case.
 - **Pin**: the saved score tallies of a complete `full` report in `.ascendo/pins/`. Every later `asc run` compares its results with the Pin.
-- **Excerpt**: a piece of your plugin that Ascendo tracks on its own. A `SKILL.md`, a slash command, or a subagent file has two: its front matter and its body. Every other file is one Excerpt. An edit to an Excerpt reruns only the Cases whose Runs read it.
-- **Always-Loaded Files**: the Excerpts of your plugin that reach every Run even when no skill fires. These are the descriptions, the manifests, and the other files that the Agent Runtime reads on its own. The reference of each Agent Runtime lists them. Every other file reaches a Run only when a name or a tool call loads it.
+- **Excerpt**: a piece of the plugin that Ascendo tracks on its own. A `SKILL.md`, a slash command, or a subagent file has two: its front matter and its body. Every other file is one Excerpt. An edit to an Excerpt reruns only the Cases whose Runs read it.
+- **Always-Loaded Files**: the Excerpts of the plugin that reach every Run even when no skill fires. These are the descriptions, the manifests, and the other files that the Agent Runtime reads on its own. The reference of each Agent Runtime lists them. Every other file reaches a Run only when a name or a tool call loads it.
 - **Pessimized Run**: a Run where Ascendo could not tell which files of a plugin the agent read. Ascendo then assumes the agent read all of them.
 - **Disclosed Run**: a Run whose prompt, tool call, or tool output named a script that `dangerouslyDeclaredReads` in `+config.ts` declares. Ascendo trusted the declaration of what the script reads. Each such Run carries a **Disclosure**: the plugin, the scripts, and the tool call or line of output that named them.
 
@@ -42,7 +43,7 @@ Ascendo fixes every name that starts with `+`. You choose all other names. Ascen
 - [Lay out a Case and set its front matter, World, and servers.](./references/cases.md)
 - [Write a code Grader, use a preset, or write a Judge.](./references/graders.md)
 - [Define a Fake Server and its database, Tools, and Resources.](./references/mcp.md)
-- [Start a Case after earlier messages with a Conversation.](./references/conversations.md)
+- [Set up a Conversation and verify the recorded history before interpreting a continuation.](./references/conversations.md)
 - [Set `+config.ts` and the project files around a Suite.](./references/config.md)
 
 ## Agent Runtimes

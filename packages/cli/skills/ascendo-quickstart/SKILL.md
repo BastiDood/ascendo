@@ -29,8 +29,7 @@ Load `Skill(ascendo-glossary)` for the terms and the file contract. Run every co
    } satisfies Config;
    ```
 5. **Supply the credential.** `Skill(ascendo-troubleshooting)` lists the variable for each Agent Runtime and how to pass it.
-6. **Keep project files out of the plugins.** List in `.ascignore` the files to keep out of your plugins.
+6. **Keep project files out of the plugins.** List in `.ascignore` the files to keep out of the plugins.
 7. **Write the first Cases.** Write Targets and Canaries with `Skill(ascendo-write-case)`. `Skill(ascendo-eval-suite-designs)` says how many each Role needs.
-8. **Run the first Wave.** Run `asc run lite` and read the report with `Skill(ascendo-triage-report)`. Fix the Cases until their Runs pass and fail for the intended reasons.
-9. **Run the full evaluation.** Run `asc run full`. Its report is the first one eligible as a Pin.
-10. **Pin the report.** Run `asc pin` and commit `.ascendo/pins/`. Every later `asc run` compares with this Pin.
+8. **Run the first Wave.** Run `asc run lite` and read the report with `Skill(ascendo-triage-report)`. Identify invalid setups and Grader errors. Preserve genuine plugin failures.
+9. **Recommend a reference.** Use the [Pin guide](../ascendo-triage-report/references/pins.md) to evaluate the accepted version with `asc run full` and present the report for review.
