@@ -3,6 +3,53 @@ import { expect, test } from 'vitest';
 import { decode } from './entries.ts';
 import { codexActivity } from './normalize.ts';
 
+test('uses only Codex read classifications and preserves the native command', () => {
+	expect.assertions(2);
+
+	const unfamiliar = { type: 'other', cmd: 'opaque', path: 'ignored.md' };
+	const item = {
+		type: 'CommandExecution',
+		id: 'command',
+		status: 'completed',
+		command: ['shell', 'opaque'],
+		cwd: '{{ascendo:cwd:url}}/docs',
+		parsed_cmd: [
+			{ type: 'unknown', cmd: 'cat ignored.md' },
+			{ type: 'list_files', cmd: 'ls', path: null },
+			{ type: 'search', cmd: 'rg code', query: 'code', path: null },
+			unfamiliar,
+			{
+				type: 'read',
+				cmd: 'cat ./provider.md',
+				name: 'provider.md',
+				path: './provider.md',
+				extra: true,
+			},
+		],
+	};
+	const entry = decode({ type: 'event_msg', payload: { type: 'item_completed', item } });
+	const { events } = codexActivity('root', [{ id: 'root', inherited: 0, entries: [entry] }]);
+
+	expect(entry).toMatchObject({
+		item: {
+			parsed_cmd: [
+				{ type: 'unknown' },
+				{ type: 'list_files', path: null },
+				{ type: 'search', path: null },
+				{ type: 'native', value: unfamiliar },
+				{ type: 'read', extra: true },
+			],
+		},
+	});
+	expect(events).toMatchObject([
+		{
+			kind: 'completion',
+			output: item,
+			actions: [{ type: 'read', path: 'docs/provider.md' }],
+		},
+	]);
+});
+
 test('excludes inherited requests and links a child in either rollout order', () => {
 	expect.assertions(4);
 
@@ -41,7 +88,8 @@ test('excludes inherited requests and links a child in either rollout order', ()
 							server: 's',
 							tool: 'query',
 							id: 'call',
-							arguments: { limit: 3 },
+							arguments: { filter: { limit: 3 } },
+							extra: { count: 2 },
 							status: 'failed',
 						},
 					},
@@ -87,6 +135,8 @@ test('excludes inherited requests and links a child in either rollout order', ()
 			position: { line: 3 },
 			success: false,
 			mcp: { server: 's', tool: 'query' },
+			input: { filter: { limit: 3 } },
+			output: { extra: { count: 2 } },
 		},
 		{
 			kind: 'request',

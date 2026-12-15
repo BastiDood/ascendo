@@ -9,7 +9,7 @@ import type {
 	ToolCompletion,
 	TraceEvent,
 } from '@ascendo/core';
-import { metadata } from '@ascendo/core/adapter';
+import { metadata, readAction } from '@ascendo/core/adapter';
 import type { JsonValue, Writable } from 'type-fest';
 
 import { entryOrigin, type Operation, type Response, type CodexEntry } from './entries.ts';
@@ -186,6 +186,15 @@ function* operationEvents(position: Observation, row: Extract<CodexEntry, Comple
 			if (item.type === 'CommandExecution') {
 				if (typeof item.exit_code === 'number') completion.exitCode = item.exit_code;
 				completion.input = { command: item.command, cwd: item.cwd };
+
+				if (typeof item.parsed_cmd !== 'undefined' && item.parsed_cmd !== null) {
+					const actions = item.parsed_cmd
+						.values()
+						.filter(command => command.type === 'read')
+						.map(({ path }) => readAction(path, item.cwd))
+						.toArray();
+					if (actions.length > 0) completion.actions = actions;
+				}
 			}
 			if (item.type === 'FileChange' && typeof item.changes !== 'undefined') {
 				completion.input = item.changes;

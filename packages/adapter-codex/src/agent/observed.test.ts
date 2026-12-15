@@ -138,6 +138,7 @@ describe(rolloutReads, () => {
 	});
 
 	test.for([
+		['lacks a type', item({ name: 'exec_command' })],
 		['lacks the arguments of a call', item({ type: 'function_call', name: 'exec_command' })],
 		[
 			'lacks the command that code mode ran',

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 const Value = z.json();
+const Tagged = z.object({ type: z.string() });
 const Id = z.string().nullish();
 const NativePart = Value.transform(value => ({ type: 'native' as const, value }));
 const TextPart = z.looseObject({ type: z.enum(['input_text', 'output_text']), text: z.string() });
@@ -63,6 +64,18 @@ const Response = z.discriminatedUnion('type', [
 export type Response = z.infer<typeof Response>;
 const responseTypes = new Set<string>(Response.options.map(({ shape }) => shape.type.value));
 
+const Command = z.looseObject({ cmd: z.string() });
+const ParsedCommand = z.discriminatedUnion('type', [
+	Command.extend({ type: z.literal('read'), name: z.string(), path: z.string() }),
+	Command.extend({ type: z.literal('list_files'), path: z.string().nullish() }),
+	Command.extend({
+		type: z.literal('search'),
+		query: z.string().nullish(),
+		path: z.string().nullish(),
+	}),
+	Command.extend({ type: z.literal('unknown') }),
+]);
+
 const Operation = z.discriminatedUnion('type', [
 	z.looseObject({
 		type: z.literal('WebSearch'),
@@ -77,17 +90,17 @@ const Operation = z.discriminatedUnion('type', [
 		status: z.string(),
 		exit_code: z.number().nullish(),
 		command: z.array(z.string()),
+		parsed_cmd: z.array(z.union([ParsedCommand, NativePart])).nullish(),
 		cwd: z.string(),
 		aggregated_output: z.string().nullish(),
 	}),
 
-	z.looseObject({
+	z.object({
 		type: z.literal('McpToolCall'),
 		id: Id,
 		status: Id,
 		server: Id,
 		tool: Id,
-		arguments: Value.exactOptional(),
 	}),
 	z.looseObject({
 		type: z.literal('FileChange'),
@@ -108,13 +121,13 @@ export type Operation = z.infer<typeof Operation>;
 const operationTypes = new Set<string>(Operation.options.map(({ shape }) => shape.type.value));
 
 const Completed = z.looseObject({
-	item: Value,
+	item: Tagged.extend({ arguments: Value.exactOptional() }).catchall(Value),
 	turn_id: Id,
 	started_at_ms: z.number().nullish(),
 	completed_at_ms: z.number().nullish(),
 });
 
-export const Line = z.object({ type: z.string(), payload: z.unknown() });
+export const Line = Tagged.extend({ payload: z.unknown() });
 export type RolloutLine = z.infer<typeof Line>;
 
 /** Only the part of a rollout at or after its first owned ordinal can establish new activity. */
@@ -147,46 +160,34 @@ export function decode(value: unknown) {
 			}
 		}
 	} catch (error) {
-		if (!(error instanceof z.ZodError || error instanceof MissingItemTypeError)) throw error;
+		if (!(error instanceof z.ZodError)) throw error;
 	}
 	return { kind: 'unknown' as const, value };
 }
 
+/** A new item is opaque. A malformed known Tool must still fail Observation. */
 export function rolloutItem(type: string, payload: unknown) {
 	switch (type) {
-		case 'response_item':
-			if (responseTypes.has(itemType(payload))) {
-				return { kind: type, item: Response.parse(payload) } as const;
-			}
-			break;
+		case 'response_item': {
+			const { type: tag } = Tagged.parse(payload);
+			if (!responseTypes.has(tag)) return;
+			return { kind: type, item: Response.parse(payload) } as const;
+		}
 		case 'event_msg': {
-			if (itemType(payload) !== 'item_completed') return;
+			const { type: tag } = Tagged.parse(payload);
+			if (tag !== 'item_completed') return;
+
 			const event = Completed.parse(payload);
-			if (operationTypes.has(itemType(event.item))) {
-				return { kind: type, event, item: Operation.parse(event.item) } as const;
-			}
-			break;
+			if (!operationTypes.has(event.item.type)) return;
+
+			// MCP arguments already passed JSON validation. Keep them and any extra fields by reference.
+			const fields = Operation.parse(event.item);
+			const item = fields.type === 'McpToolCall' ? { ...event.item, ...fields } : fields;
+			return { kind: type, event, item } as const;
 		}
 		default:
 			break;
 	}
-}
-
-export class MissingItemTypeError extends TypeError {
-	override readonly name = 'MissingItemTypeError';
-}
-
-/** A new item is opaque. A malformed known Tool must still fail Observation. */
-function itemType(value: unknown) {
-	if (
-		typeof value !== 'object' ||
-		value === null ||
-		!('type' in value) ||
-		typeof value.type !== 'string'
-	) {
-		throw new MissingItemTypeError('Missing Codex item type.');
-	}
-	return value.type;
 }
 
 export type CodexEntry = ReturnType<typeof decode>;

@@ -3,7 +3,6 @@ import type { JsonValue } from 'type-fest';
 import { z } from 'zod';
 
 import {
-	MissingItemTypeError,
 	Line,
 	Meta,
 	entryOrigin,
@@ -176,7 +175,7 @@ function lineReads(name: string, number: number, { type, payload }: RolloutLine)
 	try {
 		row = rolloutItem(type, payload);
 	} catch (error) {
-		throw error instanceof z.ZodError || error instanceof MissingItemTypeError
+		throw error instanceof z.ZodError
 			? new RolloutLineError(name, number, { cause: error })
 			: error;
 	}
