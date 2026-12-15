@@ -3,10 +3,10 @@ import type { JsonValue } from 'type-fest';
 import { z } from 'zod';
 
 import type { ToolDefinition } from '#adapter/tools.ts';
-import type { CallResult } from '#contract/tool.ts';
+import type { CallRecord } from '#contract/tool.ts';
 import type { Fault } from '#contract/world.ts';
 import { AscendoError } from '#errors.ts';
-import { redactValue } from '#run/redact.ts';
+import { redactValue, redact } from '#run/redact.ts';
 import type { ToolFile } from '#suite/servers.ts';
 
 import { error, file, link, structured } from './context.ts';
@@ -27,6 +27,7 @@ export interface FaultedTool<Tool> {
 }
 
 interface SessionTools {
+	readonly nextSequence: () => number;
 	readonly id: string;
 	readonly tools: readonly FaultedTool<NamedTool>[];
 	readonly db: unknown;
@@ -54,12 +55,7 @@ export class FakeToolError extends AscendoError implements ToolFailure {
 	}
 }
 
-export interface Recorded {
-	readonly attempt: number;
-	/** The arguments as the agent sent them, so that graders match what the agent wrote. */
-	readonly input: unknown;
-	readonly result: CallResult<JsonValue>;
-}
+type Recorded = CallRecord<JsonValue, JsonValue>;
 
 interface Registered extends NamedTool {
 	readonly faults: readonly Fault[];
@@ -91,7 +87,7 @@ export type ToolListing = ReturnType<typeof listTools>;
 
 /** Collect the call record for the Tools of one Session. */
 export function bindTools(
-	{ id, tools, db }: SessionTools,
+	{ id, tools, db, nextSequence }: SessionTools,
 	credential: string,
 	onFailure: OnFailure,
 ) {
@@ -107,16 +103,25 @@ export function bindTools(
 
 	return { call, calls, executed };
 
-	async function call(name: string, input: unknown) {
+	async function call(
+		name: string,
+		input: unknown,
+		origin?: { readonly toolUseId: string; readonly threadId?: string },
+	) {
 		const registered = byName.get(name);
 		if (typeof registered === 'undefined') {
 			const { response } = convertError(`Unknown tool ${name}.`);
 			return response;
 		}
 
-		// A Tool can store its arguments in the database.
-		const args = redactValue(input, credential);
+		// Snapshot the wire arguments before validation or a handler can change them.
+		const wire = JSON.stringify(input);
+		const scrubbed = redact(wire, credential);
+		// oxlint-disable-next-line typescript/no-unsafe-assignment -- MCP arguments came over JSON
+		const original: JsonValue = JSON.parse(scrubbed);
+		const args = scrubbed === wire ? input : structuredClone(original);
 		// Another call can advance the counter while this one awaits its result.
+		const dispatch = nextSequence();
 		const index = registered.attempts++;
 		const { tool, faults, recorded, attempts: attempt, handler: handlerPath } = registered;
 		const { recorded: result, response } = await callOrReport(
@@ -124,7 +129,14 @@ export function bindTools(
 			{ server: id, tool: name, attempt },
 			onFailure,
 		);
-		recorded[index] = { attempt, input: args, result };
+		recorded[index] = {
+			...origin,
+			dispatch,
+			returned: nextSequence(),
+			attempt,
+			input: original,
+			result: redactValue(result, credential),
+		};
 
 		return response;
 	}

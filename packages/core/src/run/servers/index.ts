@@ -53,9 +53,10 @@ export function bindServer(
 	{ server: { id, resources }, tools, listing, database }: OpenServer,
 	credential: string,
 	onFailure: OnFailure,
+	nextSequence: () => number,
 ) {
 	const { call, calls, executed } = bindTools(
-		{ id, tools, db: database.handle },
+		{ id, tools, db: database.handle, nextSequence },
 		credential,
 		onFailure,
 	);

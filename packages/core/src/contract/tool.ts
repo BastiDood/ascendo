@@ -167,8 +167,14 @@ export interface BlocksResult {
 export type CallResult<Value> = TextResult | StructuredResult<Value> | ErrorResult | BlocksResult;
 
 /** One call of the fake tool `T` as graders see it. */
-export interface RecordedCall<T> {
+export type RecordedCall<T> = CallRecord<InputOf<T>, ValueOf<T>>;
+
+export interface CallRecord<Input, Value> {
+	readonly dispatch: number;
+	readonly returned: number;
+	readonly threadId?: string;
+	readonly toolUseId?: string;
 	readonly attempt: number;
-	readonly input: InputOf<T>;
-	readonly result: CallResult<ValueOf<T>>;
+	readonly input: Input;
+	readonly result: CallResult<Value>;
 }

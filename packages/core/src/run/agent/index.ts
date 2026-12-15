@@ -46,9 +46,16 @@ export async function runAgent({
 }: AgentRun) {
 	const serverFailure = new AbortController();
 	const { credential } = sessions;
-	const fakes = worlds.map(world => bindServer(world, credential, onFailure));
+
+	let sequence = 0;
+	const fakes = worlds.map(world => bindServer(world, credential, onFailure, nextSequence));
+
 	function onFailure(error: Error) {
 		serverFailure.abort(error);
+	}
+
+	function nextSequence() {
+		return ++sequence;
 	}
 
 	const before = await hashFiles(run.cwd, async path => await readFile(path));

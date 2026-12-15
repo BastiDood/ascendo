@@ -71,6 +71,18 @@ describe('tool manifests', () => {
 	});
 });
 
+test('keeps the dispatched arguments when a caller reuses its object', async () => {
+	expect.assertions(1);
+	const { server, calls } = searchServer(() => 'credential');
+	const args = { query: 'original' };
+	const pending = server.call('search', args);
+	args.query = 'changed';
+	await pending;
+	expect(calls.get('search')).toMatchObject([
+		{ input: { query: 'original' }, result: { type: 'text', text: '{{ascendo:credential}}' } },
+	]);
+});
+
 test('only handler execution counts even when every call returns a Tool error', async () => {
 	expect.assertions(2);
 	const { server, executed } = searchServer(
@@ -93,8 +105,20 @@ test('numbers overlapping calls in dispatch order and faults the second before v
 	);
 	await Promise.all([server.call('search', { query: 'a' }), server.call('search', {})]);
 	expect(calls.get('search')).toStrictEqual([
-		{ attempt: 1, input: { query: 'a' }, result: { type: 'text', text: '1' } },
-		{ attempt: 2, input: {}, result: { type: 'error', text: 'busy' } },
+		{
+			dispatch: 1,
+			returned: 4,
+			attempt: 1,
+			input: { query: 'a' },
+			result: { type: 'text', text: '1' },
+		},
+		{
+			dispatch: 2,
+			returned: 3,
+			attempt: 2,
+			input: {},
+			result: { type: 'error', text: 'busy' },
+		},
 	]);
 });
 
@@ -114,8 +138,10 @@ function searchServer(
 		handler: '+servers/docs/search/+handler.ts',
 		tool: { ...manifest, handler: checked },
 	};
+
+	let sequence = 0;
 	const { call, calls, executed } = bindTools(
-		{ id: 'docs', tools: [{ tool, faults }], db: {} },
+		{ id: 'docs', nextSequence: () => ++sequence, tools: [{ tool, faults }], db: {} },
 		'credential',
 		failure => {
 			throw failure;
