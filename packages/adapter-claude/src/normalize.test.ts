@@ -62,7 +62,12 @@ test('keeps nested activity in stream order across an Agent resume', () => {
 						type: 'tool_use',
 						name: 'Read',
 						id: 'read',
-						input: { file_path: 'provider.md' },
+						input: {
+							file_path: 'provider.md',
+							offset: 0,
+							limit: 5,
+							extra: { detail: true },
+						},
 					},
 					{
 						type: 'tool_use',
@@ -113,6 +118,8 @@ test('keeps nested activity in stream order across an Agent resume', () => {
 			messageId: 'batch',
 			position: { block: 0 },
 			toolUseId: 'read',
+			input: { file_path: 'provider.md', offset: 0, limit: 5, extra: { detail: true } },
+			actions: [{ type: 'read', path: 'provider.md' }],
 		},
 		{
 			kind: 'request',
@@ -174,10 +181,10 @@ test('keeps emission order when the original launch arrives after a resume', () 
 });
 
 test('keeps unfamiliar blocks without shifting recognized requests', () => {
-	expect.assertions(2);
+	expect.assertions(3);
 
 	const extra = { type: 'new_block', details: { count: 3 } };
-	const request = { type: 'tool_use', id: 'r', name: 'Read', input: { path: 'guide' } };
+	const request = { type: 'tool_use', id: 'r', name: 'Read', input: { file_path: '' } };
 	const value = { type: 'assistant', message: { content: [extra, request] } };
 
 	const decoded = decode(value);
@@ -186,8 +193,9 @@ test('keeps unfamiliar blocks without shifting recognized requests', () => {
 	expect(decoded.value).toBe(value);
 	expect(events).toMatchObject([
 		{ kind: 'content', content: { type: 'native', value: extra } },
-		{ kind: 'request', position: { block: 1 }, toolUseId: 'r' },
+		{ kind: 'request', position: { block: 1 }, toolUseId: 'r', input: { file_path: '' } },
 	]);
+	expect(events.at(-1)).not.toHaveProperty('actions');
 });
 
 test('keeps the native result separate from what the model saw', () => {

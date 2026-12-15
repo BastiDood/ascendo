@@ -1,5 +1,3 @@
-import type { Invoked } from '@ascendo/core/adapter';
-
 /** Fields shared by SDK messages and the stored log. */
 interface Origin {
 	readonly type: string;
@@ -41,25 +39,4 @@ export function threadOf(
 ) {
 	if (typeof id === 'string') return id;
 	return typeof parent === 'string' ? agents.get(parent) : main;
-}
-
-/** Task is an alias for Agent. A resume can omit the agent name. */
-export function nameCallByTool(tool: string, input: unknown) {
-	if (typeof input !== 'object' || input === null) return;
-
-	switch (tool) {
-		case 'Skill':
-			if ('skill' in input && typeof input.skill === 'string') {
-				return { kind: 'skill', name: input.skill } satisfies Invoked;
-			}
-			break;
-		case 'Agent':
-		case 'Task':
-			if ('subagent_type' in input && typeof input.subagent_type === 'string') {
-				return { kind: 'agent', name: input.subagent_type } satisfies Invoked;
-			}
-			break;
-		default:
-			break;
-	}
 }

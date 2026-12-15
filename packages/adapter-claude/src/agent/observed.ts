@@ -7,7 +7,8 @@ import type {
 import type { ToolResultBlockParam } from '@anthropic-ai/sdk/resources';
 import type { AgentPlugin, ExcerptId, Invoked, SessionReads } from '@ascendo/core/adapter';
 
-import { agentsByDispatch, threadOf, nameCallByTool } from '#threads.ts';
+import { nameCallByTool } from '#inputs.ts';
+import { agentsByDispatch, threadOf } from '#threads.ts';
 
 import { resolverOf, type Listed } from './names.ts';
 

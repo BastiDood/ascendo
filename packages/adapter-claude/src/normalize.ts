@@ -10,11 +10,12 @@ import type {
 	ToolCompletion,
 	TraceEvent,
 } from '@ascendo/core';
-import { metadata } from '@ascendo/core/adapter';
+import { metadata, readAction } from '@ascendo/core/adapter';
 import type { Writable } from 'type-fest';
 
 import type { ClaudeEntry } from './entries.ts';
-import { agentsByDispatch, threadOf, nameCallByTool } from './threads.ts';
+import { nameCallByTool, readPathOf } from './inputs.ts';
+import { agentsByDispatch, threadOf } from './threads.ts';
 
 interface TaskKind {
 	readonly kind: 'task';
@@ -94,6 +95,10 @@ function* messageEvents(
 				};
 				const mcp = names.get(part.name);
 				if (typeof mcp !== 'undefined' && mcp !== null) request.mcp = mcp;
+
+				const path = readPathOf(part.name, part.input);
+				if (typeof path === 'string') request.actions = [readAction(path)];
+
 				yield request;
 				break;
 			}
