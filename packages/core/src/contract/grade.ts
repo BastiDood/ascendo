@@ -2,7 +2,7 @@ import type { JsonValue } from 'type-fest';
 
 import type { Runtime } from './runtimes.ts';
 import type { Database, Servers } from './servers.ts';
-import type { CallResult, RecordedCall } from './tool.ts';
+import type { RecordedCall } from './tool.ts';
 
 /** A tool that the agent used under its harness name, including built-ins such as `Skill` and `Write`. */
 export interface ToolUse {
@@ -23,17 +23,24 @@ export interface ThinkingPart {
 
 export interface ToolUsePart extends ToolUse {
 	readonly type: 'tool_use';
+	/** The Harness reported the completed operation without a separate request in the SDK stream. */
+	readonly observedAt?: 'completion';
 }
 
 export interface ToolResultPart {
 	readonly type: 'tool_result';
 	readonly toolUseId: string;
-	readonly result: CallResult<JsonValue>;
+	readonly result:
+		| { readonly type: 'success' | 'error'; readonly text?: string }
+		| { readonly type: 'structured'; readonly value: JsonValue };
 }
 
 export type TranscriptPart = TextPart | ThinkingPart | ToolUsePart | ToolResultPart;
 
 export interface Message {
+	/** The Harness marked this message as an error. */
+	readonly error?: string;
+	readonly phase?: 'commentary' | 'partial_answer' | 'final_answer';
 	readonly role: 'user' | 'assistant';
 	readonly parts: readonly TranscriptPart[];
 }

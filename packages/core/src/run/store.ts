@@ -110,9 +110,11 @@ export type StoredJudgement = z.infer<typeof StoredJudgement>;
 const StoredPlan = z.strictObject({ runs: z.int().positive() });
 
 const Result = z.discriminatedUnion('type', [
-	z.strictObject({ type: z.literal('text'), text: z.string() }),
+	z.strictObject({
+		type: z.enum(['success', 'error']),
+		text: z.string().exactOptional(),
+	}),
 	z.strictObject({ type: z.literal('structured'), value: StoredJson }),
-	z.strictObject({ type: z.literal('error'), text: z.string() }),
 ]);
 
 const Part = z.discriminatedUnion('type', [
@@ -120,6 +122,7 @@ const Part = z.discriminatedUnion('type', [
 	z.strictObject({ type: z.literal('thinking'), text: z.string() }),
 	z.strictObject({
 		type: z.literal('tool_use'),
+		observedAt: z.literal('completion').exactOptional(),
 		id: z.string(),
 		name: z.string(),
 		input: StoredJson,
@@ -128,6 +131,8 @@ const Part = z.discriminatedUnion('type', [
 ]);
 
 const StoredMessage = z.strictObject({
+	error: z.string().exactOptional(),
+	phase: z.enum(['commentary', 'partial_answer', 'final_answer']).exactOptional(),
 	role: z.enum(['user', 'assistant']),
 	parts: z.array(Part),
 }) satisfies z.ZodType<Message>;

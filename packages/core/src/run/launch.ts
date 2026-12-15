@@ -49,6 +49,10 @@ export function startAfter({ turn }: TurnJob<Turn>, recording: Recording) {
 	} satisfies Start;
 }
 
+/** A capture or Observation change can invalidate paid evidence. A projection change cannot. */
+const CAPTURE_VERSION = 1;
+const OBSERVATION_VERSION = 1;
+
 /**
  * The key of a chain: everything that changes what a session does, except the excerpts of its plugins,
  * which the generations of the chain check by what their sessions observed. Each plugin counts with
@@ -63,6 +67,8 @@ export function chainKey(
 	subject: JsonObject,
 ) {
 	return digestValue({
+		capture: CAPTURE_VERSION,
+		observation: OBSERVATION_VERSION,
 		condition,
 		plugins: [...surfaceDigests(loadedPlugins(copies, condition, plugins))],
 		run: settings.run,

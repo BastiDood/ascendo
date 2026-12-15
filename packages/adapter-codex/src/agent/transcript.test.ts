@@ -20,6 +20,7 @@ describe(normalizeItems, () => {
 				parts: [
 					{
 						type: 'tool_use',
+						observedAt: 'completion',
 						id: 'b',
 						name: 'web_search',
 						input: { query: 'public', action },
@@ -39,7 +40,13 @@ describe(normalizeItems, () => {
 			{
 				role: 'assistant',
 				parts: [
-					{ type: 'tool_use', id: 'a', name: 'web_search', input: { query: '', action } },
+					{
+						type: 'tool_use',
+						observedAt: 'completion',
+						id: 'a',
+						name: 'web_search',
+						input: { query: '', action },
+					},
 				],
 			},
 			{
@@ -55,7 +62,7 @@ describe(normalizeItems, () => {
 		]);
 	});
 
-	test('turns each item into the parts of its role, merged by role', () => {
+	test('preserves item boundaries in the main conversation', () => {
 		expect.assertions(1);
 
 		const messages = normalizeItems('Greet me.', [
@@ -91,10 +98,14 @@ describe(normalizeItems, () => {
 			{ role: 'user', parts: [{ type: 'text', text: 'Greet me.' }] },
 			{
 				role: 'assistant',
+				parts: [{ type: 'thinking', text: 'A greeting.' }],
+			},
+			{
+				role: 'assistant',
 				parts: [
-					{ type: 'thinking', text: 'A greeting.' },
 					{
 						type: 'tool_use',
+						observedAt: 'completion',
 						id: 'c',
 						name: 'shell',
 						input: { command: 'cat SKILL.md' },
@@ -107,23 +118,7 @@ describe(normalizeItems, () => {
 					{
 						type: 'tool_result',
 						toolUseId: 'c',
-						result: { type: 'text', text: 'name: greet' },
-					},
-				],
-			},
-			{
-				role: 'assistant',
-				parts: [
-					{ type: 'tool_use', id: 'm', name: 'mcp__crm__find', input: { name: 'Ada' } },
-				],
-			},
-			{
-				role: 'user',
-				parts: [
-					{
-						type: 'tool_result',
-						toolUseId: 'm',
-						result: { type: 'text', text: 'found' },
+						result: { type: 'success', text: 'name: greet' },
 					},
 				],
 			},
@@ -132,6 +127,29 @@ describe(normalizeItems, () => {
 				parts: [
 					{
 						type: 'tool_use',
+						observedAt: 'completion',
+						id: 'm',
+						name: 'mcp__crm__find',
+						input: { name: 'Ada' },
+					},
+				],
+			},
+			{
+				role: 'user',
+				parts: [
+					{
+						type: 'tool_result',
+						toolUseId: 'm',
+						result: { type: 'success', text: 'found' },
+					},
+				],
+			},
+			{
+				role: 'assistant',
+				parts: [
+					{
+						type: 'tool_use',
+						observedAt: 'completion',
 						id: 'f',
 						name: 'apply_patch',
 						input: { changes: [{ path: 'a.txt', kind: 'add' }] },
@@ -149,6 +167,25 @@ describe(normalizeItems, () => {
 				],
 			},
 			{ role: 'assistant', parts: [{ type: 'text', text: 'Hello.' }] },
+		]);
+	});
+
+	test('omits text for a structured-only result', () => {
+		expect.assertions(1);
+		const messages = normalizeItems('Look up.', [
+			{
+				id: 'm',
+				type: 'mcp_tool_call',
+				server: 'crm',
+				tool: 'find',
+				arguments: {},
+				result: { content: [], structured_content: { count: 1 } },
+				status: 'completed',
+			},
+		]);
+		const last = messages.at(-1);
+		expect(last?.parts).toStrictEqual([
+			{ type: 'tool_result', toolUseId: 'm', result: { type: 'success' } },
 		]);
 	});
 
@@ -172,4 +209,18 @@ describe(normalizeItems, () => {
 			{ type: 'tool_result', toolUseId: 'c', result: { type: 'error', text: 'boom' } },
 		]);
 	});
+});
+
+test('keeps commentary separate from the final answer', () => {
+	expect.assertions(1);
+
+	const messages = normalizeItems('Check.', [
+		{ id: 'a', type: 'agent_message', phase: 'commentary', text: 'Checking.' },
+		{ id: 'b', type: 'agent_message', phase: 'final_answer', text: 'Done.' },
+	]);
+
+	expect(messages.slice(1)).toMatchObject([
+		{ phase: 'commentary', parts: [{ text: 'Checking.' }] },
+		{ phase: 'final_answer', parts: [{ text: 'Done.' }] },
+	]);
 });

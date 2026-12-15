@@ -1,6 +1,6 @@
 import type { Message, ToolResultPart } from '@ascendo/core';
 import type { McpToolCallItem, ThreadItem } from '@openai/codex-sdk';
-import type { JsonValue } from 'type-fest';
+import type { JsonValue, Writable } from 'type-fest';
 import { z } from 'zod';
 
 const Json = z.json();
@@ -11,35 +11,29 @@ const WebSearch = z.object({
 	action: Json.exactOptional(),
 	results: z.array(Json).exactOptional(),
 });
+type WebSearch = z.infer<typeof WebSearch>;
 
 /**
- * Each item that a turn completed as the messages of its thread. The messages keep the order of the
- * items. A command, a patch, and an MCP call each become a tool use with its result. An MCP tool
- * gets the name `mcp__<server>__<tool>` that Claude Code gives it, so that one grader reads both
- * harnesses.
+ * The main conversation for the Judge. Each operation comes from a completed SDK item.
+ * Only the native rollout can establish the position of its request.
  */
 export function normalizeItems(prompt: string, items: readonly ThreadItem[]) {
-	const normalized: Message[] = [{ role: 'user', parts: [{ type: 'text', text: prompt }] }];
-
-	for (const next of items.flatMap(item => toMessages(item))) {
-		const last = normalized.at(-1);
-		if (last?.role === next.role) {
-			normalized[normalized.length - 1] = {
-				role: last.role,
-				parts: [...last.parts, ...next.parts],
-			};
-		} else {
-			normalized.push(next);
-		}
-	}
-
-	return normalized;
+	return [
+		{ role: 'user', parts: [{ type: 'text', text: prompt }] } satisfies Message,
+		...items.flatMap(item => toMessages(item)),
+	];
 }
 
 function toMessages(item: ThreadItem): Message[] {
 	switch (item.type) {
-		case 'agent_message':
-			return [{ role: 'assistant', parts: [{ type: 'text', text: item.text }] }];
+		case 'agent_message': {
+			const message: Writable<Message> = {
+				role: 'assistant',
+				parts: [{ type: 'text', text: item.text }],
+			};
+			if (typeof item.phase === 'string') message.phase = item.phase;
+			return [message];
+		}
 		case 'reasoning':
 			return [{ role: 'assistant', parts: [{ type: 'thinking', text: item.text }] }];
 		case 'command_execution': {
@@ -49,14 +43,14 @@ function toMessages(item: ThreadItem): Message[] {
 				id,
 				'shell',
 				{ command },
-				{ type: failed ? 'error' : 'text', text: output },
+				{ type: failed ? 'error' : 'success', text: output },
 			);
 		}
 		case 'file_change': {
 			const { id, changes, status } = item;
 			const input = { changes: changes.map(({ path, kind }) => ({ path, kind })) };
 			return toolCall(id, 'apply_patch', input, {
-				type: status === 'completed' ? 'text' : 'error',
+				type: status === 'completed' ? 'success' : 'error',
 				text: status,
 			});
 		}
@@ -68,7 +62,7 @@ function toMessages(item: ThreadItem): Message[] {
 				mcpResultOf(item),
 			);
 		case 'web_search': {
-			let search: z.infer<typeof WebSearch>;
+			let search: WebSearch;
 			try {
 				search = WebSearch.parse(item);
 			} catch (error) {
@@ -88,7 +82,10 @@ function toMessages(item: ThreadItem): Message[] {
 
 function toolCall(id: string, name: string, input: JsonValue, result?: ToolResultPart['result']) {
 	const messages: Message[] = [
-		{ role: 'assistant', parts: [{ type: 'tool_use', id, name, input }] },
+		{
+			role: 'assistant',
+			parts: [{ type: 'tool_use', observedAt: 'completion', id, name, input }],
+		},
 	];
 	if (typeof result !== 'undefined') {
 		messages.push({ role: 'user', parts: [{ type: 'tool_result', toolUseId: id, result }] });
@@ -97,21 +94,20 @@ function toolCall(id: string, name: string, input: JsonValue, result?: ToolResul
 }
 
 /** Codex sends `null` for the absent `error` and `result` that the SDK types as optional. */
-function mcpResultOf({ result, error, status }: McpToolCallItem) {
+function mcpResultOf({ result, error, status }: McpToolCallItem): ToolResultPart['result'] {
 	const message = error?.message;
 	if (typeof message !== 'undefined') {
 		return { type: 'error', text: message } satisfies ToolResultPart['result'];
 	}
-	const text = (result?.content ?? [])
-		.values()
-		.reduce<string[]>((texts, block) => {
-			if (block.type === 'text') texts.push(block.text);
-			return texts;
-		}, [])
-		.join('\n');
-	// A tool that answered with an error fails the call without an `error`.
-	return {
-		type: status === 'completed' ? 'text' : 'error',
-		text,
-	} satisfies ToolResultPart['result'];
+
+	const type = status === 'completed' ? 'success' : 'error';
+	const content = result?.content;
+	if (typeof content === 'undefined') return { type };
+
+	const texts: string[] = [];
+	for (const block of content) {
+		if (block.type === 'text') texts.push(block.text);
+	}
+
+	return texts.length === 0 ? { type } : { type, text: texts.join('\n') };
 }

@@ -4,6 +4,7 @@ import type {
 	SDKUserMessage,
 } from '@anthropic-ai/claude-agent-sdk';
 import type { Message, TranscriptPart } from '@ascendo/core';
+import type { Writable } from 'type-fest';
 import { z } from 'zod';
 
 type AssistantBlock = SDKAssistantMessage['message']['content'][number];
@@ -18,56 +19,130 @@ type ToolResultContent = Extract<UserBlock, ToolResultType>['content'];
 
 const Json = z.json();
 
-/**
- * Consecutive messages of one role merge because the SDK emits each content block of a turn as its
- * own message. Subagent messages are left out because graders judge the main thread.
- */
-export function normalizeMessages(prompt: string, messages: readonly SDKMessage[]) {
-	const normalized: Message[] = [{ role: 'user', parts: [{ type: 'text', text: prompt }] }];
+interface AssistantFrame extends Pick<
+	SDKAssistantMessage,
+	'type' | 'uuid' | 'parent_tool_use_id' | 'aborted' | 'supersedes' | 'error'
+> {
+	readonly message: Pick<SDKAssistantMessage['message'], 'id' | 'content'>;
+}
 
-	for (const next of messages.flatMap(message => toMessage(message))) {
-		const last = normalized.at(-1);
-		if (last?.role === next.role) {
-			normalized[normalized.length - 1] = {
-				role: last.role,
-				parts: [...last.parts, ...next.parts],
-			};
-		} else {
-			normalized.push(next);
+type Frame = AssistantFrame | Exclude<SDKMessage, SDKAssistantMessage>;
+
+interface PendingMessage extends Writable<Message> {
+	parts: TranscriptPart[];
+}
+
+/** Claude emits each block separately. Only blocks of the same response share a reply. */
+export function normalizeMessages(prompt: string, messages: readonly Frame[]) {
+	let current: PendingMessage = { role: 'user', parts: [{ type: 'text', text: prompt }] };
+	const normalized: Message[] = [current];
+	let responseId: string | undefined;
+
+	for (const frame of mainFrames(messages)) {
+		if (frame.type === 'user') {
+			if (current.role !== 'user') {
+				current = { role: 'user', parts: [] };
+				normalized.push(current);
+			}
+			for (const part of toUserParts(frame.message.content)) current.parts.push(part);
+			continue;
 		}
+
+		const { id, content } = frame.message;
+		if (current.role !== 'assistant' || responseId !== id) {
+			responseId = id;
+			current = { role: 'assistant', parts: [] };
+			normalized.push(current);
+		}
+		if (typeof frame.error === 'string') current.error = frame.error;
+		if (frame.aborted === true) current.phase = 'partial_answer';
+		for (const block of content) current.parts.push(...toAssistantPart(block));
 	}
 
 	return normalized;
 }
 
-function toMessage(message: SDKMessage): Message[] {
-	switch (message.type) {
-		case 'assistant': {
-			const { message: inner, parent_tool_use_id: parent } = message;
-			return parent === null
-				? [
-						{
-							role: 'assistant',
-							parts: inner.content.flatMap(block => toAssistantPart(block)),
-						},
-					]
-				: [];
+/** A replacement can withdraw individual assistant blocks and the Tool results they produced. */
+function* mainFrames(messages: readonly Frame[]) {
+	const replaced = new Set<string>();
+	for (const frame of messages) {
+		if (frame.type !== 'assistant' || frame.parent_tool_use_id !== null) continue;
+		if (typeof frame.supersedes === 'undefined') continue;
+
+		for (const id of frame.supersedes) replaced.add(id);
+	}
+
+	for (const frame of messages) {
+		switch (frame.type) {
+			case 'assistant':
+			case 'user':
+				if (frame.parent_tool_use_id !== null) continue;
+				if (typeof frame.uuid === 'string' && replaced.has(frame.uuid)) continue;
+				yield frame;
+				break;
+			case 'auth_status':
+			case 'conversation_reset':
+			case 'prompt_suggestion':
+			case 'rate_limit_event':
+			case 'result':
+			case 'stream_event':
+			case 'system':
+			case 'tool_progress':
+			case 'tool_use_summary':
+				break;
 		}
-		case 'user': {
-			const { message: inner, parent_tool_use_id: parent } = message;
-			return parent === null ? [{ role: 'user', parts: toUserParts(inner.content) }] : [];
+	}
+}
+
+function toUserParts(content: UserContent) {
+	return typeof content === 'string'
+		? [{ type: 'text', text: content } satisfies TranscriptPart]
+		: content.flatMap(block => toUserPart(block));
+}
+
+function toUserPart(block: UserBlock): TranscriptPart[] {
+	switch (block.type) {
+		case 'text':
+			return [{ type: 'text', text: block.text }];
+		case 'tool_result': {
+			const { tool_use_id: toolUseId, content, is_error: isError } = block;
+			const text = textOf(content);
+			const type = isError === true ? 'error' : 'success';
+
+			return [
+				{
+					type: 'tool_result',
+					toolUseId,
+					result: typeof text === 'undefined' ? { type } : { type, text },
+				},
+			];
 		}
-		case 'auth_status':
-		case 'conversation_reset':
-		case 'prompt_suggestion':
-		case 'rate_limit_event':
-		case 'result':
-		case 'stream_event':
-		case 'system':
-		case 'tool_progress':
-		case 'tool_use_summary':
+		case 'bash_code_execution_tool_result':
+		case 'code_execution_tool_result':
+		case 'container_upload':
+		case 'document':
+		case 'image':
+		case 'redacted_thinking':
+		case 'search_result':
+		case 'server_tool_use':
+		case 'text_editor_code_execution_tool_result':
+		case 'thinking':
+		case 'tool_search_tool_result':
+		case 'tool_use':
+		case 'web_fetch_tool_result':
+		case 'web_search_tool_result':
 			return [];
 	}
+}
+
+function textOf(content: ToolResultContent) {
+	if (typeof content === 'undefined' || typeof content === 'string') return content;
+
+	const texts: string[] = [];
+	for (const block of content) {
+		if (block.type === 'text') texts.push(block.text);
+	}
+	if (texts.length > 0) return texts.join('\n');
 }
 
 function toAssistantPart(block: AssistantBlock): TranscriptPart[] {
@@ -102,52 +177,4 @@ function toAssistantPart(block: AssistantBlock): TranscriptPart[] {
 		case 'web_search_tool_result':
 			return [];
 	}
-}
-
-function toUserParts(content: UserContent) {
-	return typeof content === 'string'
-		? [{ type: 'text', text: content } satisfies TranscriptPart]
-		: content.flatMap(block => toUserPart(block));
-}
-
-function toUserPart(block: UserBlock): TranscriptPart[] {
-	switch (block.type) {
-		case 'text':
-			return [{ type: 'text', text: block.text }];
-		case 'tool_result': {
-			const { tool_use_id: toolUseId, content, is_error: isError } = block;
-			const text = textOf(content);
-			const type = isError === true ? 'error' : 'text';
-
-			return [{ type: 'tool_result', toolUseId, result: { type, text } }];
-		}
-		case 'bash_code_execution_tool_result':
-		case 'code_execution_tool_result':
-		case 'container_upload':
-		case 'document':
-		case 'image':
-		case 'redacted_thinking':
-		case 'search_result':
-		case 'server_tool_use':
-		case 'text_editor_code_execution_tool_result':
-		case 'thinking':
-		case 'tool_search_tool_result':
-		case 'tool_use':
-		case 'web_fetch_tool_result':
-		case 'web_search_tool_result':
-			return [];
-	}
-}
-
-function textOf(content: ToolResultContent) {
-	if (typeof content === 'undefined') return '';
-	return typeof content === 'string'
-		? content
-		: content
-				.values()
-				.reduce<string[]>((texts, block) => {
-					if (block.type === 'text') texts.push(block.text);
-					return texts;
-				}, [])
-				.join('\n');
 }
