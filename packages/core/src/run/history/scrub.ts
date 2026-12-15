@@ -34,6 +34,10 @@ const ESCAPED_PREFIX = `${PREFIX}:`;
 /** Stored evidence keeps literal placeholders as written. */
 export function replaceLocations(text: string, locations: Locations) {
 	const placeholders = placeholdersOf(locations);
+	// A function call can carry JSON argument text inside a JSONL entry.
+	for (const [placeholder, path] of entriesOf(locations)) {
+		placeholders.getOrInsert(escapeJson(escapeJson(path)), placeholder);
+	}
 	return replaceAll(text, placeholders);
 }
 

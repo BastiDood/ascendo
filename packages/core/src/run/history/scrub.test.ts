@@ -21,6 +21,12 @@ const recorded = {
 };
 
 describe(replaceLocations, () => {
+	test('scrubs a Windows location inside serialized function arguments', () => {
+		expect.assertions(1);
+		const nested = ESCAPED_HOME.replaceAll('\\', String.raw`\\`);
+		expect(replaceLocations(nested, recorded)).toBe('{{ascendo:home}}');
+	});
+
 	test('keeps literal prefixes readable in stored evidence', () => {
 		expect.assertions(1);
 
