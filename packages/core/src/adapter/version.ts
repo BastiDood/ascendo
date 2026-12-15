@@ -1,13 +1,13 @@
-import { readFile } from 'node:fs/promises';
-
 import { z } from 'zod';
 
 // An installed package has a version, or the installation is broken.
-const PackageManifest = z.object({ version: z.string() });
+const PackageModule = z.object({ default: z.object({ version: z.string() }) });
 
-/** The `version` of the `package.json` at `manifest`, such as the SDK that pins a harness. */
-export async function packageVersion(manifest: URL) {
-	const text = await readFile(manifest, 'utf8');
-	const { version } = PackageManifest.parse(JSON.parse(text));
+/** The installed version of a package such as the SDK that pins a Harness. */
+export async function packageVersion({ href }: URL) {
+	const namespace: unknown = await import(href, { with: { type: 'json' } });
+	const {
+		default: { version },
+	} = PackageModule.parse(namespace);
 	return version;
 }
