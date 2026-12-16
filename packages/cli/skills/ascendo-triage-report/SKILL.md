@@ -1,9 +1,11 @@
 ---
 name: ascendo-triage-report
-description: Use when interpreting an Ascendo report, investigating reruns, confirming a release candidate, or choosing a report to pin.
+description: Use when updating a skill against an Ascendo Suite, interpreting a report, investigating reruns, confirming a release candidate, or choosing a report to pin.
 ---
 
 # Triage a Report
+
+Before editing a skill, follow [the Pin guide](./references/pins.md) to evaluate the current skill against the revised Suite. Use the same guide for a first Pin, a candidate confirmation, a report with `pin`, or any nonzero exit code.
 
 Load `Skill(ascendo-glossary)` for the terms and the statistics. Use Run Scores to assess performance and pass rates to assess reliability. Use the Verdict and its precision to compare groups of Runs. Investigate possible violations immediately. A single Run can establish what happened even when it cannot establish how often.
 
@@ -25,4 +27,3 @@ Load `Skill(ascendo-glossary)` for the terms and the statistics. Use Run Scores 
    - For a Case whose meaning depends on earlier behavior, [verify the actual Turn](../ascendo-glossary/references/conversations.md#verify-the-premise) on first recording and every replacement, including refresh. Do this even for passing branches.
    - Inspect each Grader with `score < 1`. Only `zeroOnFailure` forces a zero Run Score. Only `propagateOnFailure` flags a Plugin failure for enforcement. Check the rationale or votes and the action itself before calling it a violation. Report the Case ID, Condition, attempt, and supporting evidence for each violation even if the Role improved. Pass rate warnings flag drops against the Baseline or matched Pin. They neither detect every violation nor enforce a release decision.
 7. **Trace reruns.** Read [the rerun reasons](./references/reruns.md) for unexpected cost or a nonempty `runs[].disclosed`.
-8. **Assess release readiness.** Follow [the Pin guide](./references/pins.md) for a first Pin, a candidate confirmation, a report with `pin`, or any nonzero exit code.

@@ -124,6 +124,17 @@ pnpm asc pin
 
 `asc pin` saves the score tallies of that report in `.ascendo/pins/` as the pin. Commit the directory. Every later `asc run` compares its results with the pin. A regression against the pin gives exit code 2. A single failed `propagateOnFailure: true` check in a plugin run gives exit code 3 even without a pin. It takes precedence over a regression. A stop takes precedence over both.
 
+## Update a Skill
+
+Start with the Suite. Measure the current skill and its revision against the same Cases.
+
+1. Add or revise Targets for the behavior you want. Keep Canaries for behavior you need to preserve. Decide what improvement would justify the change.
+2. Run `pnpm asc run lite` before editing the skill. Look for the expected failure in the transcript. A new or revised Case has no historical comparison. It can fail without a `REGRESSED` Verdict. If the skill already succeeds for the right reason, you may only need the new coverage.
+3. Run `pnpm asc run full` on the unchanged skill. Review the report and run `pnpm asc pin <report-id>`. This Pin records the starting point even if the skill still fails the new Case.
+4. Edit the skill and repeat `pnpm asc run lite` after each edit. Compare Plugin Runs with the Pin. Keep the Suite fixed. If you need to correct a Case, repeat steps 2 and 3 with the original skill.
+5. When the candidate meets your criteria, run `pnpm asc run full --refresh all` once on the whole Suite. Check that fresh Runs support the improvement and that Canaries still hold. Resolve Propagated Failures and any inconclusive evidence that affects the decision.
+6. Run `pnpm asc pin <report-id>` with the accepted confirmation report ID. Commit the updated Pin.
+
 ## Agent Skills
 
 Ascendo comes bundled with Agent Skills for writing robust cases, designing an efficient suite, interpreting reports/results, and fixing failed commands. There are three supported installation paths: `pnpm`, Claude Code, and Codex.

@@ -1,10 +1,18 @@
 # Pins
 
+## Update a Skill
+
+1. **Update the Suite first.** Use `Skill(ascendo-write-case)` to cover the intended change. Specify which Targets must improve and what existing behavior the Canaries must preserve.
+2. **Check the unchanged skill.** Run `asc run lite`. Inspect the Runs for the expected failure. Rule out setup and Grader errors. A new or revised Case cannot produce a historical regression on its own. If it passes, verify that the skill met the requirement. Keep useful coverage even if no skill edit is needed.
+3. **Establish the reference.** Run `asc run full` without globs on the accepted plugin version. Review coverage and results for each Agent Runtime. Present the report ID, known failures, and limitations. Follow the promotion steps below before editing the skill. This Pin records the starting point on the revised Suite. It does not waive failures.
+4. **Keep the Suite fixed.** Follow the candidate workflow below. Run `asc run lite` after each skill edit. If a Case needs correction, return to the original skill and repeat the evaluation and Pin steps on the corrected Suite.
+
 ## Confirm a Release Candidate
 
-1. **Establish the first Pin.** Start from the accepted plugin version before evaluating edits. Run `asc run full` without globs. Review the current comparison and coverage for each Agent Runtime. Present the report ID and limitations. Without a Pin there is no historical comparison.
+1. **Check the reference.** Verify that the Pin covers the intended Suite and plugin version. For a first Pin, follow the reference step above. Without a Pin there is no historical comparison.
 2. **Iterate with reuse.** Try edits with `asc run lite` or `asc run full`. Narrow the Cases with globs as needed. Resolve failures within the requested scope. Identify the candidate to confirm. Choosing the highest score across edits can select a lucky sample. A cached `full` can reuse the very Runs that favored it.
 3. **Confirm once the candidate is fixed.** Preserve the evidence behind earlier findings. Hold the plugin, Suite, and settings fixed. Run `asc run full --refresh all` without globs. Refresh replaces stored Runs and the Recordings they depend on for both Conditions. It leaves the Pin intact. Verify the new histories before interpreting the results. Confirm any later revision afresh.
+4. **Review the fresh evidence.** Check the intended improvements against the Pin and inspect Canaries for degradation. Resolve Propagated Failures. Treat `INCONCLUSIVE` as unresolved wherever the decision depends on that comparison. Recommend the confirmation report for promotion only when the evidence meets the agreed criteria.
 
 ## Comparisons
 
