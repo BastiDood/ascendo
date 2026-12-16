@@ -10,7 +10,8 @@ description: Use when preparing and shipping an Ascendo release, including packa
 3. Order the bumped packages by depth, deepest first. The depth of a package is the length of its longest chain of `@ascendo/*` entries in `dependencies` and `peerDependencies` across the whole workspace. Break ties by name. This order puts `@ascendo/cli` first. Derive the release names:
    - The versions list each `name@version` in this order, such as `@ascendo/cli@1.0.0` and `@ascendo/core@0.2.0`.
    - The tag drops the `@ascendo/` scope and the `@` of each version. It joins the versions with `+`, such as `cli1.0.0+core0.2.0`.
-   - The title is a witty name for the main change of the release. Prefix it with `Ascendo`, a space, the version of `@ascendo/cli`, and a colon.
+   - Use `Ascendo <cli-version>: <summary>` for the title. Use the version of `@ascendo/cli` for `<cli-version>`. Describe the main change in plain language so Users can tell what changed from the title alone.
+   - Use `chore: bump versions for <core-version> release` for the version bump commit. Replace `<core-version>` with the version of `@ascendo/core` after the bumps.
 4. Fill the [changelog template](./assets/changelog-template.md) from the same diff. Replace `{{VERSIONS}}` with a bulleted list of the versions in the same order. Wrap each entry in backticks. Save the draft in `.scratchpad/tags/` under the tag, such as `.scratchpad/tags/cli1.0.0+core0.2.0.md`. Remove unused sections and template comments. In the final message, share the version diff, the draft, and the tag. Propose the title in the same message. Ask for approval of all four.
 5. Once the bumps are committed and release approval is given, set `$TAG` to the approved tag and `$TITLE` to the approved title. Run the commands below in order. Stop on failure. Add `--draft` to `gh release create` if requested. Then share the release URL.
 
