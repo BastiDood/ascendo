@@ -140,7 +140,7 @@ Its path below `+cases/` makes `tests/triage` the ID of the case.
 ## Run the First Wave
 
 ```sh
-pnpm asc run lite
+asc run lite
 ```
 
 One graded try is a [run](/docs/glossary/#run). The first [wave](/docs/glossary/#wave) gives you three runs without the plugin (the baseline) and three with it. For this case, check whether the answers identify the wrong operator. [Inspect the individual runs](/docs/reports/#read-single-runs) to make sure the judge rewards the right answers.
@@ -152,11 +152,11 @@ If a score surprises you, give your agent the report ID and case ID. Ask which a
 ## Run the Full Evaluation
 
 ```sh
-pnpm asc run full
+asc run full
 ```
 
 `asc run full` continues from the stored runs. If the first wave leaves a role short of its [precision target](/docs/verdicts/#run-planning), Ascendo can add a second wave. `maxRuns` in `+config.ts` caps it at 10 runs per case and side by default. You can save the scores from a completed `full` evaluation of the whole suite as a reference for future runs. Ascendo calls that reference a [pin](/docs/reports/#pins).
 
 ## Pin the Report
 
-Start with the accepted plugin version. [Review the report for each agent runtime](/docs/reports/#promote-an-accepted-report) before running `pnpm asc pin <report-id>` with the accepted ID. Commit the pins in `.ascendo/pins/`. Every later `asc run` compares its results with the pin. A regression against the pin gives exit code 2 unless a stop or [propagated failure](/docs/reports/#case-enforcement) takes precedence.
+Start with the accepted plugin version. [Review the report for each agent runtime](/docs/reports/#promote-an-accepted-report) before running `asc pin <report-id>` with the accepted ID. Commit the pins in `.ascendo/pins/`. Every later `asc run` compares its results with the pin. A regression against the pin gives exit code 2 unless a stop or [propagated failure](/docs/reports/#case-enforcement) takes precedence.

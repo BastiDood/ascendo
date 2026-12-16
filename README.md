@@ -110,14 +110,14 @@ multiplying quantity by unit price. FAIL otherwise.
 - Set `CODEX_API_KEY` for Codex.
 
 ```sh
-pnpm asc run lite
+asc run lite
 ```
 
 `asc run lite` runs every case 3 times with your plugin + 3 times without it. It grades every run, then it gives a verdict for each role: whether your plugin improved, sustained, or regressed the score. Fix the cases until their runs pass and fail for the intended reasons. Ascendo stores every run in `.ascendo/store/`, so your agent can investigate the transcripts. A later `asc run` reuses the runs that your changes did not affect.
 
 ```sh
-pnpm asc run full
-pnpm asc pin
+asc run full
+asc pin
 ```
 
 `asc run full` continues from the stored runs. It adds a second wave that sizes each verdict to its target. `maxRuns` in `+config.ts` caps it at 10 runs per case and side by default.
@@ -129,11 +129,11 @@ pnpm asc pin
 Start with the Suite. Measure the current skill and its revision against the same Cases.
 
 1. Add or revise Targets for the behavior you want. Keep Canaries for behavior you need to preserve. Decide what improvement would justify the change.
-2. Run `pnpm asc run lite` before editing the skill. Look for the expected failure in the transcript. A new or revised Case has no historical comparison. It can fail without a `REGRESSED` Verdict. If the skill already succeeds for the right reason, you may only need the new coverage.
-3. Run `pnpm asc run full` on the unchanged skill. Review the report and run `pnpm asc pin <report-id>`. This Pin records the starting point even if the skill still fails the new Case.
-4. Edit the skill and repeat `pnpm asc run lite` after each edit. Compare Plugin Runs with the Pin. Keep the Suite fixed. If you need to correct a Case, repeat steps 2 and 3 with the original skill.
-5. When the candidate meets your criteria, run `pnpm asc run full --refresh all` once on the whole Suite. Check that fresh Runs support the improvement and that Canaries still hold. Resolve Propagated Failures and any inconclusive evidence that affects the decision.
-6. Run `pnpm asc pin <report-id>` with the accepted confirmation report ID. Commit the updated Pin.
+2. Run `asc run lite` before editing the skill. Look for the expected failure in the transcript. A new or revised Case has no historical comparison. It can fail without a `REGRESSED` Verdict. If the skill already succeeds for the right reason, you may only need the new coverage.
+3. Run `asc run full` on the unchanged skill. Review the report and run `asc pin <report-id>`. This Pin records the starting point even if the skill still fails the new Case.
+4. Edit the skill and repeat `asc run lite` after each edit. Compare Plugin Runs with the Pin. Keep the Suite fixed. If you need to correct a Case, repeat steps 2 and 3 with the original skill.
+5. When the candidate meets your criteria, run `asc run full --refresh all` once on the whole Suite. Check that fresh Runs support the improvement and that Canaries still hold. Resolve Propagated Failures and any inconclusive evidence that affects the decision.
+6. Run `asc pin <report-id>` with the accepted confirmation report ID. Commit the updated Pin.
 
 ## Agent Skills
 
