@@ -41,8 +41,8 @@ Discovery resolves each default once. The judgement key uses the effective Vote 
 - `judge` is an optional field of a Harness. It names the Harness whose Sessions cast the Votes. It can be the same adapter with other settings or another adapter. Without it, the Harness judges its own Runs with its own settings.
 - `database` is the optional database adapter of the Fake Servers (see [Fake Servers](#fake-servers)).
 - `concurrency` is the most Sessions that run at the same time: agent Sessions, Votes, and Recordings together. It defaults to 1.
-- `maxRuns` is the most Runs of each Case in each Condition that the Waves of `full` plan for a Role. It defaults to 10. It is at least 3.
-- `votes` sets the Votes per Judge per Run. It defaults to 3 and must be a positive integer.
+- `maxRuns` is the most Runs of each Case in each Condition that the Waves of `full` plan for a Role. It defaults to 5. It is at least 3.
+- `votes` sets the default number of Votes per Judge per Run. It defaults to 3 and must be a positive integer.
 - `servers` sets the default Server Set. Omit it for all Fake Servers or use `[]` for none.
 - `plugins` lists the Plugins that every Case loads together. It defaults to every Plugin of the Plugin Source. A name that the Plugin Source does not provide fails the Run.
 - `dangerouslyDeclaredReads` declares what the scripts of each Plugin can read. It maps the name of a Plugin to a list of entries `{ files, reads }`. `files` selects scripts. `reads` names the files that running them can read. Ascendo trusts each declaration and shows every reuse that relies on it as a Disclosure. The rules of the entries are in [Declared Reads](./src/run/plugin/ARCHITECTURE.md#declared-reads).
@@ -112,6 +112,7 @@ A Case or Turn without `after` can set `servers` to replace the Suite Server Set
 
 - the section of each Harness, which overrides its settings
 - `role` (required): `target` or `canary`
+- `votes` sets a positive integer default for the Judges of this Case. It overrides the Suite default even when the Case continues a Turn.
 - `plugins`: the Plugin Set. It defaults to `plugins` of `+config.ts`. A Case that continues a Turn loads the Plugin Set of the Turn. A name that the Plugin Source does not provide fails the Run.
 - `servers`: the Server Set. A Case that continues a Turn gets the Server Set of the Turn.
 - `triggers`: the skills and agents of the Plugins that the Case expects to fire, in the lists `skills` and `agents`. Each entry is a `plugin` and a `name` (see [Triggers](#triggers)).
@@ -193,7 +194,7 @@ Each normalized event locates its redacted source entry. The trace keeps all lin
 
 A Grader writes no files. Every `.ts` Grader runs in every Invocation. A change of anything that it reads thus takes effect. `cache: true` reuses the score of a reused Session while the Grader, its imports, and the files of `+graders/` that are no Grader stay the same. Such a Grader must depend on nothing else.
 
-A `.md` Grader is a Judge. Its body is the rubric. Its front matter can set `votes` (a positive integer that overrides the Suite default), `weight`, `zeroOnFailure`, `propagateOnFailure`, and overrides for the judge Harness.
+A `.md` Grader is a Judge. Its body is the rubric. Its front matter can set `votes` (a positive integer that overrides the Case and Suite defaults), `weight`, `zeroOnFailure`, `propagateOnFailure`, and overrides for the judge Harness.
 
 - Each Vote is a read-only Session of the judge Harness. The Judge thus cannot change the evidence.
 - Every Judge of an Attempt shares one home. Its working directory holds a normalized copy of the main conversation and a copy of the final Workspace.
