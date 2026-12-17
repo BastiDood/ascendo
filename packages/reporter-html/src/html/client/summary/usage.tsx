@@ -21,6 +21,7 @@ const TOKENS = [
  */
 export function Usage({ report }: { report: Report }) {
 	const kinds = kindsOf(report);
+	const showCost = kinds.some(({ totals }) => typeof totals.costUsd === 'number');
 	const largest = max(kinds, ({ totals }) => sumOf(totals)) ?? 0;
 	const harnesses = Map.groupBy(kinds, ({ harness }) => harness);
 	const faceted = harnesses.size > 1;
@@ -44,7 +45,9 @@ export function Usage({ report }: { report: Report }) {
 								</span>
 							</th>
 						))}
-						<th class="text-right font-medium">Cost</th>
+						<Show when={showCost}>
+							<th class="text-right font-medium">Cost</th>
+						</Show>
 					</tr>
 				</thead>
 				{[...harnesses].map(([harness, members]) => (
@@ -87,11 +90,13 @@ export function Usage({ report }: { report: Report }) {
 								{TOKENS.map(({ key }) => (
 									<td class="pr-3 text-right">{formatCompact(totals[key])}</td>
 								))}
-								<td class="text-right font-medium">
-									{typeof totals.costUsd === 'undefined'
-										? null
-										: formatDollars(totals.costUsd)}
-								</td>
+								<Show when={showCost}>
+									<td class="text-right font-medium">
+										{typeof totals.costUsd === 'undefined'
+											? null
+											: formatDollars(totals.costUsd)}
+									</td>
+								</Show>
 							</tr>
 						))}
 					</tbody>
