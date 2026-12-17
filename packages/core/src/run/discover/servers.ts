@@ -1,6 +1,6 @@
 import { AscendoError } from '#errors.ts';
 
-/** A case or a root turn names a server in `servers` that `+servers/` does not have. */
+/** A Suite, Case, or Turn names a server in `session.servers` that `+servers/` does not have. */
 export class UnknownServerError extends AscendoError {
 	override readonly name = 'UnknownServerError';
 	readonly owner: string;

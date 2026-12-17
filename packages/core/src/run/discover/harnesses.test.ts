@@ -19,7 +19,8 @@ import {
 	JudgeFields,
 	PromptFrontMatter,
 	inheritFailures,
-	inheritGrading,
+	caseGrading,
+	inheritJudge,
 	resolveHarnesses,
 } from './parse.ts';
 
@@ -29,31 +30,37 @@ describe('grader requirements', () => {
 
 	test.for([
 		{ suite: {}, prompt: {}, own: {}, zero: false, propagate: false },
-		{ suite: { zeroOnFailure: true }, prompt: {}, own: {}, zero: true, propagate: false },
 		{
-			suite: { propagateOnFailure: true },
-			prompt: { after: 'intake/greet', zeroOnFailure: true },
+			suite: { grader: { zeroOnFailure: true } },
+			prompt: {},
+			own: {},
+			zero: true,
+			propagate: false,
+		},
+		{
+			suite: { grader: { propagateOnFailure: true } },
+			prompt: { after: 'intake/greet', grader: { zeroOnFailure: true } },
 			own: {},
 			zero: true,
 			propagate: true,
 		},
 		{
-			suite: { zeroOnFailure: true, propagateOnFailure: true },
-			prompt: { zeroOnFailure: false },
+			suite: { grader: { zeroOnFailure: true, propagateOnFailure: true } },
+			prompt: { grader: { zeroOnFailure: false } },
 			own: { propagateOnFailure: false },
 			zero: false,
 			propagate: false,
 		},
 		{
-			suite: { propagateOnFailure: true },
-			prompt: { propagateOnFailure: false, zeroOnFailure: true },
+			suite: { grader: { propagateOnFailure: true } },
+			prompt: { grader: { propagateOnFailure: false, zeroOnFailure: true } },
 			own: { zeroOnFailure: false, propagateOnFailure: true },
 			zero: false,
 			propagate: true,
 		},
 		{
 			suite: {},
-			prompt: { propagateOnFailure: true },
+			prompt: { grader: { propagateOnFailure: true } },
 			own: { zeroOnFailure: true },
 			zero: true,
 			propagate: true,
@@ -64,11 +71,11 @@ describe('grader requirements', () => {
 			expect.assertions(2);
 			const { default: config } = ConfigModule.parse({ default: { harness, ...suite } });
 			const fields = PromptFrontMatter.parse({ role: 'target', ...prompt });
-			const frontMatter = inheritGrading(config, fields);
+			const frontMatter = caseGrading(config, fields);
 			const { default: grader } = GraderModule.parse({ default: { ...own, check } });
 			const expected = { zeroOnFailure: zero, propagateOnFailure: propagate };
 			expect(inheritFailures(frontMatter, grader)).toMatchObject(expected);
-			expect(inheritGrading(frontMatter, JudgeFields.parse(own))).toMatchObject(expected);
+			expect(inheritJudge(frontMatter, JudgeFields.parse(own))).toMatchObject(expected);
 		},
 	);
 
@@ -79,8 +86,12 @@ describe('grader requirements', () => {
 		{ propagateOnFailure: 'true' },
 	])('rejects invalid settings %o', settings => {
 		expect.assertions(4);
-		expect(() => ConfigModule.parse({ default: { harness, ...settings } })).toThrow(z.ZodError);
-		expect(() => PromptFrontMatter.parse({ role: 'target', ...settings })).toThrow(z.ZodError);
+		expect(() => ConfigModule.parse({ default: { harness, grader: settings } })).toThrow(
+			z.ZodError,
+		);
+		expect(() => PromptFrontMatter.parse({ role: 'target', grader: settings })).toThrow(
+			z.ZodError,
+		);
 		expect(() => GraderModule.parse({ default: { ...settings, check } })).toThrow(z.ZodError);
 		expect(() => JudgeFields.parse(settings)).toThrow(z.ZodError);
 	});
@@ -88,13 +99,30 @@ describe('grader requirements', () => {
 describe('suite defaults', () => {
 	const harness = harnessOf('stub');
 
+	test.for([
+		{ votes: 5 },
+		{ plugins: [] },
+		{ servers: [] },
+		{ zeroOnFailure: true },
+		{ propagateOnFailure: true },
+		{ grader: { votes: 5 } },
+		{ judge: { zeroOnFailure: true } },
+		{ session: { maxRuns: 10 } },
+	])('rejects misplaced settings %o', fields => {
+		expect.assertions(2);
+		expect(() => ConfigModule.parse({ default: { harness, ...fields } })).toThrow(z.ZodError);
+		expect(() => PromptFrontMatter.parse({ role: 'target', ...fields })).toThrow(z.ZodError);
+	});
+
 	test('distinguishes an empty Server Set from an omitted selection', () => {
 		expect.assertions(2);
 		const { default: all } = ConfigModule.parse({ default: { harness } });
-		const { default: none } = ConfigModule.parse({ default: { harness, servers: [] } });
+		const { default: none } = ConfigModule.parse({
+			default: { harness, session: { servers: [] } },
+		});
 
-		expect(all.servers).toBeUndefined();
-		expect(none.servers).toStrictEqual([]);
+		expect(all.session.servers).toBeUndefined();
+		expect(none.session.servers).toStrictEqual([]);
 	});
 
 	test('caps full at five Runs per Condition unless the Suite sets its own limit', () => {
@@ -108,23 +136,28 @@ describe('suite defaults', () => {
 
 	test.for([
 		{ suite: {}, prompt: {}, judge: {}, expected: 3 },
-		{ suite: { votes: 1 }, prompt: {}, judge: {}, expected: 1 },
-		{ suite: { votes: 1 }, prompt: { votes: 5 }, judge: {}, expected: 5 },
+		{ suite: { judge: { votes: 1 } }, prompt: {}, judge: {}, expected: 1 },
+		{ suite: { judge: { votes: 1 } }, prompt: { judge: { votes: 5 } }, judge: {}, expected: 5 },
 		{
-			suite: { votes: 1 },
-			prompt: { votes: 5, after: 'intake/greet' },
+			suite: { judge: { votes: 1 } },
+			prompt: { judge: { votes: 5 }, after: 'intake/greet' },
 			judge: {},
 			expected: 5,
 		},
-		{ suite: { votes: 1 }, prompt: { votes: 5 }, judge: { votes: 2 }, expected: 2 },
+		{
+			suite: { judge: { votes: 1 } },
+			prompt: { judge: { votes: 5 } },
+			judge: { votes: 2 },
+			expected: 2,
+		},
 	])(
 		'resolves the Vote count from the nearest setting %o',
 		({ suite, prompt, judge, expected }) => {
 			expect.assertions(1);
 			const { default: config } = ConfigModule.parse({ default: { harness, ...suite } });
 			const fields = PromptFrontMatter.parse({ role: 'target', ...prompt });
-			const frontMatter = inheritGrading(config, fields);
-			const { votes } = inheritGrading(frontMatter, JudgeFields.parse(judge));
+			const frontMatter = caseGrading(config, fields);
+			const { votes } = inheritJudge(frontMatter, JudgeFields.parse(judge));
 
 			expect(votes).toBe(expected);
 		},
@@ -133,8 +166,12 @@ describe('suite defaults', () => {
 	test.for([0, -1, 1.5, '1', null])('rejects %j as a Vote count at every level', votes => {
 		expect.assertions(3);
 
-		expect(() => ConfigModule.parse({ default: { harness, votes } })).toThrow('votes');
-		expect(() => PromptFrontMatter.parse({ role: 'target', votes })).toThrow('votes');
+		expect(() => ConfigModule.parse({ default: { harness, judge: { votes } } })).toThrow(
+			'votes',
+		);
+		expect(() => PromptFrontMatter.parse({ role: 'target', judge: { votes } })).toThrow(
+			'votes',
+		);
 		expect(() => JudgeFields.parse({ votes })).toThrow('votes');
 	});
 });

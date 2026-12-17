@@ -36,7 +36,8 @@ import {
 	resolveHarnesses,
 	JudgeFields,
 	inheritFailures,
-	inheritGrading,
+	caseGrading,
+	inheritJudge,
 	type GradingDefaults,
 	type JudgeFrontMatter,
 	PromptFrontMatter,
@@ -218,8 +219,11 @@ export async function discoverSuite(suite: string, plugins: readonly DiscoveredP
 
 	const links = {
 		known,
-		fallback: pluginSetOf('+config.ts', config.plugins, names, known),
-		servers: selectServers('+config.ts', config.servers, { suite: servers, set: servers }),
+		fallback: pluginSetOf('+config.ts', config.session.plugins, names, known),
+		servers: selectServers('+config.ts', config.session.servers, {
+			suite: servers,
+			set: servers,
+		}),
 		database: config.database,
 		scopes: [...scopes],
 	};
@@ -301,24 +305,20 @@ async function loadCase(
 	{ id, prompt, world, workspace, graders, judges }: CaseFiles,
 	{ harnesses, judgeHarnesses, grading }: CaseDefaults,
 ) {
-	const [
-		{ frontMatter: promptFields, overrides, body, selected },
-		loadedWorld,
-		loadedGraders,
-		loadedJudges,
-	] = await Promise.all([
-		loadMarkdown(suite, prompt, PromptFrontMatter, harnesses),
-		loadWorld(suite, world),
-		Promise.all(
-			graders.map(async ({ id, file }) => {
-				const { default: grader } = await importModule(suite, file, GraderModule);
-				return { id, grader };
-			}),
-		),
-		Promise.all(judges.map(async judge => await loadJudge(suite, judge, judgeHarnesses))),
-	]);
+	const [{ frontMatter, overrides, body, selected }, loadedWorld, loadedGraders, loadedJudges] =
+		await Promise.all([
+			loadMarkdown(suite, prompt, PromptFrontMatter, harnesses),
+			loadWorld(suite, world),
+			Promise.all(
+				graders.map(async ({ id, file }) => {
+					const { default: grader } = await importModule(suite, file, GraderModule);
+					return { id, grader };
+				}),
+			),
+			Promise.all(judges.map(async judge => await loadJudge(suite, judge, judgeHarnesses))),
+		]);
 
-	const frontMatter = inheritGrading(grading, promptFields);
+	const effective = caseGrading(grading, frontMatter);
 	const hasStartState = typeof world !== 'undefined' || typeof workspace !== 'undefined';
 	if (typeof frontMatter.after !== 'undefined' && hasStartState) {
 		throw new CaseStartStateError(id);
@@ -335,11 +335,11 @@ async function loadCase(
 		workspace: typeof workspace === 'undefined' ? workspace : join(suite, workspace),
 		graders: loadedGraders.map(({ id, grader }) => ({
 			id,
-			grader: inheritFailures(frontMatter, grader),
+			grader: inheritFailures(effective, grader),
 		})),
 		judges: loadedJudges.map(({ id, frontMatter: fields, overrides, rubric }) => ({
 			id,
-			frontMatter: inheritGrading(frontMatter, fields),
+			frontMatter: inheritJudge(effective, fields),
 			overrides,
 			rubric,
 		})),
@@ -421,11 +421,11 @@ function linkConversation(
 			prompt,
 			overrides,
 			conversation,
-			plugins: pluginSetOf(owner, turn.plugins, fallback, known),
+			plugins: pluginSetOf(owner, turn.session?.plugins, fallback, known),
 			world: resolveWorld(
 				owner,
 				world,
-				selectServers(owner, turn.servers, servers),
+				selectServers(owner, turn.session?.servers, servers),
 				database,
 			),
 		} satisfies Turn;
@@ -442,7 +442,7 @@ function linkCase(
 	const { harness } = evalCase;
 	const ownScopes = scopes.filter(([id]) => harness.has(id));
 	if (typeof frontMatter.after === 'undefined') {
-		const set = pluginSetOf(owner, frontMatter.plugins, fallback, known);
+		const set = pluginSetOf(owner, frontMatter.session?.plugins, fallback, known);
 		const linked: Writable<Case> = {
 			...evalCase,
 			role,
@@ -451,7 +451,7 @@ function linkCase(
 			world: resolveWorld(
 				owner,
 				world,
-				selectServers(owner, frontMatter.servers, servers),
+				selectServers(owner, frontMatter.session?.servers, servers),
 				database,
 			),
 		};

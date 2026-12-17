@@ -180,7 +180,7 @@ export async function runSuite({
 		globs,
 		startedAt: Temporal.Now.instant().toString({ smallestUnit: 'second' }),
 		concurrency: config.concurrency,
-		votes: config.votes,
+		votes: config.judge.votes,
 		maxRuns: maxRunsOf(mode, config.maxRuns),
 		scheduler: new Scheduler(config.concurrency),
 		plugins,

@@ -132,16 +132,22 @@ const PluginSet = z.array(z.string().min(1)).min(1);
 // The IDs of the fake servers that a session gets. An empty set gives it none.
 const ServerSet = z.array(z.string().min(1));
 
-// A root session continues no turn.
-const NoTurn = z.never().exactOptional();
+const Session = z.strictObject({
+	plugins: PluginSet.exactOptional(),
+	servers: ServerSet.exactOptional(),
+});
 
-// A session that continues a turn takes these keys from the turn.
-const InheritedPlugins = z
-	.never({ error: 'A session that continues a turn inherits plugins from the turn.' })
-	.exactOptional();
-const InheritedServers = z
-	.never({ error: 'A session that continues a turn inherits servers from the turn.' })
-	.exactOptional();
+const Root = {
+	after: z.never().exactOptional(),
+	session: Session.prefault({}),
+};
+
+const Continued = {
+	after: z.string(),
+	session: z
+		.never({ error: 'A continuation inherits its session from the Turn.' })
+		.exactOptional(),
+};
 
 const FailureOverrides = {
 	zeroOnFailure: z.boolean().exactOptional(),
@@ -149,42 +155,21 @@ const FailureOverrides = {
 };
 
 const CaseFields = {
-	...FailureOverrides,
 	role: CaseRole,
-	votes: Count.exactOptional(),
+	grader: z.strictObject(FailureOverrides).prefault({}),
+	judge: z.strictObject({ votes: Count.exactOptional() }).prefault({}),
 	triggers: Triggers.prefault({}),
 	harness: HarnessSelection.exactOptional(),
 };
 
 export const PromptFrontMatter = z.union([
-	z.strictObject({
-		...CaseFields,
-		after: NoTurn,
-		plugins: PluginSet.exactOptional(),
-		servers: ServerSet.exactOptional(),
-	}),
-	z.strictObject({
-		...CaseFields,
-		// A turn of a conversation, as `<conversation>/<turn>`. That is also the key of the turn.
-		after: z.string(),
-		plugins: InheritedPlugins,
-		servers: InheritedServers,
-	}),
+	z.strictObject({ ...CaseFields, ...Root }),
+	z.strictObject({ ...CaseFields, ...Continued }),
 ]);
 
 export const TurnFrontMatter = z.union([
-	z.strictObject({
-		after: NoTurn,
-		harness: HarnessOverrides.exactOptional(),
-		plugins: PluginSet.exactOptional(),
-		servers: ServerSet.exactOptional(),
-	}),
-	z.strictObject({
-		harness: HarnessOverrides.exactOptional(),
-		after: z.string(),
-		plugins: InheritedPlugins,
-		servers: InheritedServers,
-	}),
+	z.strictObject({ ...Root, harness: HarnessOverrides.exactOptional() }),
+	z.strictObject({ ...Continued, harness: HarnessOverrides.exactOptional() }),
 ]);
 
 const GraderFields = {
@@ -198,16 +183,22 @@ export const JudgeFields = z.strictObject({
 	harness: HarnessOverrides.exactOptional(),
 });
 
-export interface GradingDefaults extends FailureSettings {
-	readonly votes: number;
-}
+export type GradingDefaults = Pick<ConfigExport, 'grader' | 'judge'>;
 
 export type JudgeFrontMatter = Required<Omit<z.infer<typeof JudgeFields>, 'harness'>>;
 
-/** Cases and Judges also inherit a Vote count. Code Graders never vote. */
-export function inheritGrading<Fields extends Partial<GradingDefaults>>(
-	parent: GradingDefaults,
-	fields: Fields,
+/** Only the effective Case settings reach the individual Graders. */
+export function caseGrading(
+	{ grader: failures, judge: defaults }: GradingDefaults,
+	{ grader, judge }: Pick<z.infer<typeof PromptFrontMatter>, 'grader' | 'judge'>,
+) {
+	const votes = judge.votes ?? defaults.votes;
+	return { ...inheritFailures(failures, grader), votes };
+}
+
+export function inheritJudge(
+	parent: ReturnType<typeof caseGrading>,
+	fields: z.infer<typeof JudgeFields>,
 ) {
 	const votes = fields.votes ?? parent.votes;
 	return { ...inheritFailures(parent, fields), votes };
@@ -279,12 +270,15 @@ const ConfigExport = z.strictObject({
 	harness: z.union([HarnessExport, z.array(HarnessExport).min(1)]),
 	database: DatabaseExport.exactOptional(),
 	concurrency: Count.default(1),
-	votes: Count.default(3),
-	zeroOnFailure: z.boolean().default(false),
-	propagateOnFailure: z.boolean().default(false),
-	servers: ServerSet.exactOptional(),
+	judge: z.strictObject({ votes: Count.default(3) }).prefault({}),
+	grader: z
+		.strictObject({
+			zeroOnFailure: z.boolean().default(false),
+			propagateOnFailure: z.boolean().default(false),
+		})
+		.prefault({}),
+	session: Session.prefault({}),
 	maxRuns: Count.min(FIRST_WAVE).default(DEFAULT_MAX_RUNS),
-	plugins: PluginSet.exactOptional(),
 	dangerouslyDeclaredReads: z
 		.record(z.string(), z.array(ReadsEntry).min(1).readonly())
 		.readonly()

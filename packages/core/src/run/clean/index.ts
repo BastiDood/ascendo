@@ -70,7 +70,10 @@ export async function clean({ aggressive, ...source }: CleanOptions) {
 
 			const own = harnessCopies(plugins, id);
 			const keying = {
-				settings: resolveSettings(harness, config),
+				settings: resolveSettings(harness, {
+					concurrency: config.concurrency,
+					votes: config.judge.votes,
+				}),
 				servers,
 				plugins: own,
 				digests: observationDigests(own.values(), servers.values()),

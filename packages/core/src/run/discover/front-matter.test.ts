@@ -7,12 +7,16 @@ describe('front matter of a case', () => {
 		expect.assertions(1);
 
 		expect(
-			PromptFrontMatter.parse({ role: 'target', plugins: ['reviews'], servers: [] }),
+			PromptFrontMatter.parse({
+				role: 'target',
+				session: { plugins: ['reviews'], servers: [] },
+			}),
 		).toStrictEqual({
 			role: 'target',
 			triggers: { skills: [], agents: [] },
-			plugins: ['reviews'],
-			servers: [],
+			grader: {},
+			judge: {},
+			session: { plugins: ['reviews'], servers: [] },
 		});
 	});
 
@@ -21,11 +25,11 @@ describe('front matter of a case', () => {
 
 		const continued = { role: 'target', after: 'intake/greet' };
 
-		expect(() => PromptFrontMatter.parse({ ...continued, plugins: ['reviews'] })).toThrow(
-			'A session that continues a turn inherits plugins from the turn.',
-		);
-		expect(() => PromptFrontMatter.parse({ ...continued, servers: [] })).toThrow(
-			'A session that continues a turn inherits servers from the turn.',
+		expect(() =>
+			PromptFrontMatter.parse({ ...continued, session: { plugins: ['reviews'] } }),
+		).toThrow('A continuation inherits its session from the Turn.');
+		expect(() => PromptFrontMatter.parse({ ...continued, session: { servers: [] } })).toThrow(
+			'A continuation inherits its session from the Turn.',
 		);
 	});
 });
@@ -34,12 +38,14 @@ describe('front matter of a turn', () => {
 	test('rejects plugins and servers in a child turn', () => {
 		expect.assertions(3);
 
-		expect(TurnFrontMatter.parse({ servers: ['docs'] })).toStrictEqual({ servers: ['docs'] });
-		expect(() => TurnFrontMatter.parse({ after: 'greet', plugins: ['reviews'] })).toThrow(
-			'A session that continues a turn inherits plugins from the turn.',
-		);
-		expect(() => TurnFrontMatter.parse({ after: 'greet', servers: ['docs'] })).toThrow(
-			'A session that continues a turn inherits servers from the turn.',
-		);
+		expect(TurnFrontMatter.parse({ session: { servers: ['docs'] } })).toStrictEqual({
+			session: { servers: ['docs'] },
+		});
+		expect(() =>
+			TurnFrontMatter.parse({ after: 'greet', session: { plugins: ['reviews'] } }),
+		).toThrow('A continuation inherits its session from the Turn.');
+		expect(() =>
+			TurnFrontMatter.parse({ after: 'greet', session: { servers: ['docs'] } }),
+		).toThrow('A continuation inherits its session from the Turn.');
 	});
 });

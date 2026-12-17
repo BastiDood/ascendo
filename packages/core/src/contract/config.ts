@@ -11,8 +11,8 @@ export interface ReadsEntry {
 	readonly reads: readonly string[];
 }
 
-/** The default export of `evals/+config.ts`. Both failure settings default to false. */
-export interface Config extends Partial<FailureSettings> {
+/** The default export of `evals/+config.ts`. */
+export interface Config {
 	/**
 	 * Runs the sessions with its own settings, such as `claude({ model })` from `@ascendo/adapter-claude`.
 	 * Several harnesses run the suite side by side on one scheduler, each with its own reports.
@@ -28,12 +28,19 @@ export interface Config extends Partial<FailureSettings> {
 	 * limit. The First Wave sets the minimum of 3. Defaults to 5.
 	 */
 	readonly maxRuns?: number;
-	/** Votes per Judge unless the Case or the Judge sets `votes`. Defaults to 3. */
-	readonly votes?: number;
-	/** Fake Servers for root Cases and root Turns unless they select their own. Defaults to all. */
-	readonly servers?: readonly string[];
-	/** The names of the plugins that every case loads together, unless a case or a turn names its own. Defaults to every plugin of the plugin source. */
-	readonly plugins?: readonly string[];
+	/** Defaults for root Cases and root Turns. Each selection defaults to all. */
+	readonly session?: {
+		/** Fake Server IDs. An empty list selects none. */
+		readonly servers?: readonly string[];
+		/** Names of Plugins from the Plugin Source. */
+		readonly plugins?: readonly string[];
+	};
+	/** Failure settings for all Graders. Both default to false. */
+	readonly grader?: Partial<FailureSettings>;
+	readonly judge?: {
+		/** Votes per Judge unless the Case or the Judge overrides the count. Defaults to 3. */
+		readonly votes?: number;
+	};
 	/**
 	 * The files that the scripts of each plugin can read, by plugin name. A session that names a
 	 * selected script observes the files that its entry reads instead of every loaded plugin. Ascendo

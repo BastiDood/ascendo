@@ -41,12 +41,13 @@ describe(resolveHarnesses, () => {
 		'isolates the Harness ID %s from Case keys',
 		async id => {
 			expect.assertions(2);
-			const { harness, role } = PromptFrontMatter.parse({
+			const { harness, judge } = PromptFrontMatter.parse({
 				role: 'target',
+				judge: { votes: 5 },
 				harness: { [id]: { effort: 'high' } },
 			});
 			const { overrides } = await resolveHarnesses(harness, [{ ...CLAUDE, id }], 'a.md');
-			expect(role).toBe('target');
+			expect(judge.votes).toBe(5);
 			expect(overrides.get(id)).toStrictEqual({ effort: 'high' });
 		},
 	);
