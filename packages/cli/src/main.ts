@@ -10,7 +10,9 @@ import {
 	PARTS,
 	partLabel,
 	pinConflictText,
+	listPins,
 	pinReport,
+	selectPin,
 	REFRESH_SCOPES,
 	runSuite,
 	shareCheckout,
@@ -58,35 +60,64 @@ asc.command('run')
 	.addCommand(
 		modeCommand(
 			'lite',
-			'Run the first wave of full: each case with and without the plugin, 3 times each. Give a verdict for each role, and compare both conditions with the pin. A later full reuses these runs and adds only its second wave. Exit with 2 when the plugin regressed against the pin, and with 1 when a pinned case changed together with a plugin that it loads.',
+			'Run the first wave of full: each case with and without the plugin, 3 times each. Give a verdict for each role, and compare both conditions with the pin. A later full reuses these runs and adds only its second wave. Exit with 2 when the plugin regressed against the pin, and with 5 when a pinned case changed together with a plugin that it loads.',
 		),
 	)
 	.addCommand(
 		modeCommand(
 			'full',
-			'Run each case with and without the plugin in waves until each role has a verdict of enough power, give a verdict for each role, and compare both conditions with the pin. Only a full report can be pinned. Exit with 2 when the plugin regressed against the pin, and with 1 when a pinned case changed together with a plugin that it loads.',
+			'Run each case with and without the plugin in waves until each role has a verdict of enough power, give a verdict for each role, and compare both conditions with the pin. Only a full report can be pinned. Exit with 2 when the plugin regressed against the pin, and with 5 when a pinned case changed together with a plugin that it loads.',
 		),
 	);
 
-asc.command('pin')
-	.description(
-		'Pin a complete full report of the whole suite as the reference that later runs compare with: the newest one, or the one whose ID starts with the given prefix.',
-	)
-	.argument('[id]', 'Report ID or a unique prefix of it, as asc run prints it.')
-	.action(async id => {
-		for (const { harness, file, pin, versions } of await pinReport(cwd(), id)) {
-			stdout.write(
-				`Pinned report ${shortReportId(pin.report)} (${pin.startedAt}) of ${harness} to ${file}.\n`,
-			);
-			for (const part of PARTS) {
-				if (versions[part].length > 1) {
-					stderr.write(
-						`The pin of ${harness} mixes ${partLabel(part)} of the harness versions ${versions[part].join(', ')}.\n`,
-					);
-				}
-			}
+const pin = asc
+	.command('pin')
+	.description('Retain and select a complete full report of the whole suite for one Harness.')
+	.argument('<harness>', 'Harness ID.')
+	.argument('<id>', 'Report ID or unique prefix.')
+	.action(pinAction(pinReport));
+
+pin.command('add')
+	.description('Retain and select a report even when the Harness ID is a pin command.')
+	.argument('<harness>', 'Harness ID.')
+	.argument('<id>', 'Report ID or unique prefix.')
+	.action(pinAction(pinReport));
+
+pin.command('select')
+	.description('Restore a retained Pin without reading local reports or running the suite.')
+	.argument('<harness>', 'Harness ID.')
+	.argument('<id>', 'Retained report ID or unique prefix.')
+	.action(pinAction(selectPin));
+
+pin.command('list')
+	.description('List retained Pins by evaluation time and mark the current Pin.')
+	.argument('<harness>', 'Harness ID.')
+	.action(async (harness: string) => {
+		const entries = await listPins(cwd(), harness);
+		if (entries.length === 0) stdout.write(`No Pins for ${harness}.\n`);
+
+		for (const { report, startedAt, current } of entries) {
+			stdout.write(`${startedAt}  ${report}${current ? '  (current)' : ''}\n`);
 		}
 	});
+
+function pinAction(operation: typeof pinReport) {
+	return async (harness: string, prefix: string) => {
+		const { file, pin: selected, versions } = await operation({ root: cwd(), harness, prefix });
+
+		stdout.write(
+			`Selected report ${shortReportId(selected.report)} (${selected.startedAt}) of ${harness} at ${file}.\n`,
+		);
+
+		for (const part of PARTS) {
+			if (versions[part].length > 1) {
+				stderr.write(
+					`The pin of ${harness} mixes ${partLabel(part)} of the harness versions ${versions[part].join(', ')}.\n`,
+				);
+			}
+		}
+	};
+}
 
 asc.command('clean')
 	.description(

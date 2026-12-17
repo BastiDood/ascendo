@@ -1,6 +1,6 @@
 import type { Except } from 'type-fest';
 
-import { pinFile } from '#artifacts.ts';
+import { currentPinFile } from '#artifacts.ts';
 import { AscendoError } from '#errors.ts';
 import { toPosix } from '#posix.ts';
 import { CONDITIONS, type Condition } from '#run/condition.ts';
@@ -26,14 +26,13 @@ export interface PinConflict {
 	readonly shared: readonly string[];
 }
 
-/** The pins that a command must not replace. */
+/** The selected Pin that a command must not replace. */
 export class PinConflictError extends AscendoError {
 	override readonly name = 'PinConflictError';
-	readonly conflicts: readonly PinConflict[];
-
-	constructor(conflicts: readonly PinConflict[]) {
-		super(conflicts.map(conflict => pinConflictText(conflict)).join('\n\n'));
-		this.conflicts = conflicts;
+	readonly conflict: PinConflict;
+	constructor(conflict: PinConflict) {
+		super(pinConflictText(conflict));
+		this.conflict = conflict;
 	}
 }
 
@@ -47,7 +46,7 @@ export function pinConflictOf(harness: string, pin: Pin | undefined, inputs: Pla
 	return {
 		...conflict,
 		harness,
-		file: toPosix(pinFile('.', harness)),
+		file: toPosix(currentPinFile('.', harness)),
 	} satisfies PinConflict;
 }
 
@@ -127,10 +126,10 @@ export function pinConflictText({ harness, report, file, cases, plugins, shared 
 		'',
 		'Update cases before plugins:',
 		`  1. Restore the pinned version of ${names}.`,
-		'  2. Run `asc run full`, then `asc pin`.',
+		`  2. Run \`asc run full\` then \`asc pin add ${harness} <report-id>\`.`,
 		'  3. Reapply the plugin changes and run `asc run full` again.',
 		'',
-		`To accept a new reference, delete \`${file}\` and run \`asc pin\`.`,
+		`To accept a new reference, remove \`${file}\` and run \`asc pin add ${harness} <report-id>\`.`,
 	);
 	return lines.join('\n');
 }

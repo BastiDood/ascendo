@@ -4,23 +4,13 @@ A Pin is a deliberate reference: the score tallies of a complete `full` report o
 
 ## Selection
 
-`asc pin` selects a report by these rules:
+Each Harness has a directory at `.ascendo/pins/<harness>/`. Each immutable Pin takes the filename `<startedAt>-<report-id>.json`. The UTC timestamp omits colons. The full report ID distinguishes Invocations in the same second. The file `current` contains the exact filename and a newline. Its absence leaves the Harness without a comparison. A malformed selection, missing target, or mismatch of Harness ID, timestamp, or report ID stops the Invocation. Neither Mode scans history.
 
-- `asc pin` pins the newest complete `full` report of the whole Suite.
-- `asc pin <id>` pins the report whose ID starts with `<id>`. Git takes a commit the same way. `asc run` prints the first 8 characters of the ID in its last line.
-- A prefix that more than one report shares is rejected with the full IDs of the matches.
-- A `lite` report, a stopped report, and a report of a subset cannot become the Pin. A `lite` report stops before its Verdicts reach the target. A Pin of a subset would drop the tallies of every other Case.
-- An unknown or unpinnable ID is rejected with the five newest complete `full` reports of the whole Suite. The message gives the ID, `startedAt`, and the Plugin Verdicts of each. The author picks one from the message.
+- `asc pin <harness> <id>` retains a complete `full` report of the whole Suite and selects it. A stopped report, a subset, or a `lite` report cannot become a Pin. Rejection can list up to five recent eligible reports.
+- `asc pin list <harness>` lists retained Pins by evaluation time and marks the current one.
+- `asc pin select <harness> <id>` selects an existing Pin. It needs no local report or Store. The next Invocation checks the selected Pin against the Suite and Plugin Source.
 
-`asc pin` skips `lite` reports by their file name. It reads the `full` reports one at a time, newest first, and stops at the first one that it needs.
-
-Each Harness has its own Pin at `.ascendo/pins/<harness>.json`. `asc pin` reads the reports of each Harness and pins each Harness that has a report to pin:
-
-- A Harness without one keeps its Pin.
-- When no Harness has one, the error gives the rejection of each Harness.
-- When one Harness has a conflict (see [Conflicts](#conflicts)), no Harness gets a Pin.
-
-Only `asc pin` writes the Pins. A regressed Run therefore never becomes the reference unless the author pins it.
+Each report ID accepts an unambiguous hexadecimal prefix within the named Harness and source. A writer holds the exclusive checkout lock. It stages writes in `.ascendo/local/pin-staging/`. It publishes the complete snapshot through a hard link before atomically replacing `current`. The staging directory and the Pin directory must share a filesystem that supports hard links. Retaining the same content again leaves the snapshot intact. Git can merge changes to separate Harnesses independently. Competing selections for one Harness require a choice.
 
 ## Contents
 
@@ -38,6 +28,8 @@ The Harness versions of a Condition differ when the Invocation has one that the 
 A Harness that judges its own Runs shares its model settings with its Votes. A change to those settings leaves Cases with Judges out as `changed`. Built-in tool selection in the Harness settings applies only to the agent. The Pin reports a settings difference. A selection in a Case or a Turn is an override. Editing it changes the definition of that Case or of each Case that continues the Turn.
 
 ## Comparisons
+
+The Pin keeps each available Grader's completed Run count, pass count, and score total per Condition. A matching Case definition and Grader ID allow the report to compare Plugin Effects. Change since Pin subtracts the pinned Plugin Effect from the current one. It affects no Verdict or exit code. Missing tallies leave the comparison unavailable.
 
 The Plugin tally can also hold the counts of passed and finished Runs and the breakdown by Trigger. These support Case diagnostics. A tally without them still contributes to the Verdict.
 
@@ -74,7 +66,7 @@ A conflict has these effects:
 - `asc run` prints it before any Session. A Pin conflict alone gives exit code 5. Stops, propagated failures, regressions, and unresolved evidence take precedence.
 - `asc pin` fails and writes no Pin.
 - The message gives the order that keeps every comparison: restore the pinned Plugin, run and pin the changed Cases, and then reapply the Plugin change.
-- To accept a new reference without a comparison, the author deletes the Pin of the Harness and runs `asc pin`. A Pin that Ascendo cannot read has to be restored or deleted too. `asc pin` does not replace it either.
+- To accept a new reference without a comparison, the author removes only `current` before pinning the accepted report. The previous snapshots remain available.
 
 These are no conflict: a change of a Case alone, an edit of a Plugin that its pinned Runs did not observe, a new Case, a removed Case, and a Plugin that the Pin does not hold.
 

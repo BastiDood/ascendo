@@ -65,7 +65,7 @@ Each Harness keeps its own:
 - ledger: each report gives the tokens of its own Harness. It gives the cost only when the Harness prices its Sessions.
 - stop for a rate limit (see [Stops](#stops))
 
-The Harnesses share the discovered Suite, the template databases, the digests of the Suite, and one report ID. `asc pin <id>` therefore pins the reports of every Harness of one Invocation together.
+The Harnesses share the discovered Suite, the template databases, the digests of the Suite, and one report ID. `asc pin <harness> <id>` selects one Harness of that Invocation.
 
 The reports of two Harnesses are not compared with each other. The Harnesses detect Triggers differently and can grade with different Judges. Each report therefore compares its own Conditions and its own Pin.
 
@@ -397,17 +397,19 @@ Every change of the Store becomes visible through one rename on the volume of th
 
 ## Concurrency
 
-Several commands can run in one checkout at the same time. Two Invocations of `asc run` share the Store. Each reuses what the other stored. `asc clean` runs alone. File locks of SQLite keep them apart. Only SQLite opens a lock file. A connection holds its lock in an open transaction. Closing the connection or ending the process releases the lock. The journal of each lock stays in memory. Each lock thus stays one file.
+Several commands can run in one checkout at the same time. Two Invocations of `asc run` share the Store. Each reuses what the other stored. `asc clean` and each change of Pin selection run alone. File locks of SQLite keep them apart. Only SQLite opens a lock file. A connection holds its lock in an open transaction. Closing the connection or ending the process releases the lock. The journal of each lock stays in memory. Each lock thus stays one file.
 
 | Lock     | File                                        | Holder                                               | Mode      | Held                                                                                        |
 | -------- | ------------------------------------------- | ---------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------- |
 | Checkout | `.ascendo/lock`                             | `asc run`                                            | shared    | from before its first read of the Store until after its last write, its HTML pages included |
+| Checkout | `.ascendo/lock`                             | `asc pin list`                                       | shared    | through the listing                                                                         |
+| Checkout | `.ascendo/lock`                             | Pin writers                                          | exclusive | through validation and publication of the selection                                         |
 | Checkout | `.ascendo/lock`                             | `asc clean`                                          | exclusive | from before it lists anything until after its last deletion                                 |
 | Chain    | `store/<harness>/turns/<chain-key>/lock`    | the Turn of an Invocation                            | exclusive | from the read of its Generations until it copied its Recording                              |
 | Chain    | `store/<harness>/sessions/<chain-key>/lock` | the Attempts of one Wave of a Chain of an Invocation | exclusive | from the read of its Generation until the Sessions and grades of the Wave are stored        |
 
-- `asc run` waits for the lock of the checkout while `asc clean` holds it. Ctrl+C ends a waiting run as usual. It holds nothing yet.
-- `asc clean` never waits. While `asc run` or another `asc clean` holds the lock of the checkout, it fails at once: "Another Ascendo command is running in this checkout."
+- `asc run` and `asc pin list` wait for an exclusive holder to release the checkout.
+- `asc clean` and Pin writers fail at once if another command holds the checkout.
 - A lock request of SQLite with a timeout blocks the event loop. Every wait therefore requests its lock with no wait. After each refusal it waits 1 s. On Windows, each refused request itself blocks the event loop for about 31 ms.
 - An Invocation holds one connection for each Chain. The Attempts of the Chain that overlap share it. The last of them releases the lock. The lock is thus free between the Waves.
 - An Invocation reads the Chain right after each grant. The first grant chooses the Generation. `--refresh` deletes the old Generations inside it. The first grant also writes a random mark into the Generation unless it has one. A later grant, such as that of the Second Wave, reads the Attempts of the same Generation again. It checks the Observations of all newly stored Attempts before it reuses them. An unreadable or changed Observation stops the Invocation to prevent a mix of incompatible Attempts. Another Invocation can delete the Generation in between, such as with `--refresh`. It can also start a new one of the same number. Either way the mark differs. The Invocation then stops with an error. Its Waves would otherwise mix two Generations.
@@ -515,7 +517,7 @@ flowchart TB
     root[".ascendo"]
     ignore[".gitignore: ignores everything but the pins"]
     checkout["lock: the lock of the checkout"]
-    pins["pins/{harness}.json: the Pin that asc pin writes and a team commits"]
+    pins["pins/{harness}/: immutable Pins and current"]
     store["store/{harness}: the Store"]
     plans["plans/{plan-key}.json: the planned Runs of a Role"]
     turns["turns/{chain-key}/{generation}: the Recording of a Turn"]
@@ -578,6 +580,7 @@ The suite report of each Harness is a versioned JSON document that core exports 
 - `confidence` is the confidence of each interval. `power` is the power at which each `detectable` is computed. `sizing` is the rule of the Waves: the First Wave, `maxRuns`, and the target. `maxRuns` is the First Wave in `lite`.
 - `inputs` holds the Harness versions that ran the completed Sessions of each Condition and those that cast their Votes, the digests of each Plugin of the Plugin Source, the run settings, and the definition, the Plugin Set, and the shared files of each Case. A Pin of the report holds them. Of each Plugin, the Pin keeps only the full digest.
 - With a Pin, `pin` gives the ID and `startedAt` of the pinned report, the inputs that changed, the `changed` Cases, and the Verdicts of each Condition against the Pin.
+- `pin.graders` holds the available Grader tallies of matching Cases by ID. Each Condition lists the Grader ID, completed Runs, passes, and score total. Change since Pin compares each Condition when both evaluations have completed Runs for it. Comparing Plugin Effects requires completed Runs for both Conditions in both evaluations.
 - `pin.cases` holds the Plugin tally for each matching Case by ID. Its optional `details` holds `passes`, `finished`, and `triggers`. Both reporters compare pass rates only with completed Runs on both sides. A passing majority is lost when more than half passed before and at most half pass now.
 - `cost` is what this Invocation spent on agent Sessions, Votes, and Recordings. Each of the three kinds gives its input, output, cache-read, and cache-creation tokens.
   - The Votes count toward the report of the Harness whose Runs they grade. They run on the judge Harness. The agent Sessions and the Recordings run on the run Harness.
@@ -586,7 +589,7 @@ The suite report of each Harness is a versioned JSON document that core exports 
   - A Session can report a result more than once, such as when a background task wakes it after its first result. Each result is a running total. Each result thus adds only what the Session spent since the result before it.
   - A Session that continues a Recording counts only what it spent itself. The Recording is thus not counted twice. The Session details give the same own cost and tokens.
 
-Each Invocation adds a report. Only the clean operation deletes one. It deletes the reports and the raw logs below `.ascendo/local/`. It deletes every leftover below `staging/` of each Store. It keeps the Pins: they are the deliberate reference. `asc pin` reads the reports. After a clean, it therefore needs another `full` Invocation, which reuses the Store. Only the sync operation owns the generated types. The clean operation therefore keeps them.
+Each Invocation adds a report. Only the clean operation deletes one. It deletes reports, raw logs, and leftover Pin writes below `.ascendo/local/`. It deletes every leftover below `staging/` of each Store. It keeps the Pins: they are the deliberate reference. Retaining a new Pin needs a local report. Listing and selecting retained Pins need neither reports nor the Store. Only the sync operation owns the generated types. The clean operation therefore keeps them.
 
 The clean operation also deletes the evidence of the Store that the current Suite no longer uses. A Chain is in use when `asc run full` of the whole current Suite would compute its Chain Key: every Case, both Conditions, and every Harness. The clean operation computes the keys with the planning pass of `asc run`. It discovers the Suite and computes the keys. It runs no Session, writes nothing, and starts no Harness. A Case that continues a Turn gets a Chain Key from each kept Recording of the Turn. By default, every stored Recording is kept. A run computes the Chain Keys below the one Recording that it chooses. A revert can make another one the chosen Recording again. Nothing in the Store of a Harness that the configuration no longer lists is in use, its plans included.
 

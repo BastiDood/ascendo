@@ -3,7 +3,12 @@ import { join } from 'node:path';
 
 import { fsum } from 'd3-array';
 
-import { logsDirectory, reportsDirectory, storesDirectory } from '#artifacts.ts';
+import {
+	pinStagingDirectory,
+	logsDirectory,
+	reportsDirectory,
+	storesDirectory,
+} from '#artifacts.ts';
 import { caseChainKey, minimumAttemptsOf } from '#run/attempt.ts';
 import { CONDITIONS } from '#run/condition.ts';
 import type { Case } from '#run/discover/index.ts';
@@ -99,7 +104,7 @@ export async function clean({ aggressive, ...source }: CleanOptions) {
 			await store.delete(entries);
 		}),
 	);
-	const directories = [reportsDirectory(root), logsDirectory(root)];
+	const directories = [reportsDirectory(root), logsDirectory(root), pinStagingDirectory(root)];
 	await Promise.all(
 		directories.values().map(async local => {
 			await rm(local, { recursive: true, force: true });

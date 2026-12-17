@@ -6,13 +6,15 @@ Node.js 26.5.0 is the first release with both text imports and the Map methods u
 
 ## Commands
 
-| Command                   | Effect                                                                                                                                                                        |
-| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `asc run lite [globs...]` | Runs the First Wave of the selected Cases.                                                                                                                                    |
-| `asc run full [globs...]` | Runs both Waves of the selected Cases.                                                                                                                                        |
-| `asc pin [id]`            | Pins the newest complete `full` report of the whole Suite, or the report whose ID starts with `id`.                                                                           |
-| `asc sync`                | Writes the generated types of the Fake Servers and `.ascendo/.gitignore`.                                                                                                     |
-| `asc clean`               | Deletes the reports, their HTML pages, the raw logs, the leftovers of interrupted writes, and the evidence of the Store that the current Suite no longer uses. The Pins stay. |
+| Command                         | Effect                                                                                                                                                                        |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `asc run lite [globs...]`       | Runs the First Wave of the selected Cases.                                                                                                                                    |
+| `asc run full [globs...]`       | Runs both Waves of the selected Cases.                                                                                                                                        |
+| `asc pin <harness> <id>`        | Retains and selects one eligible report by ID or unique prefix. Use `asc pin add <harness> <id>` for a Harness named `list`, `add`, `select`, or `help`.                      |
+| `asc pin list <harness>`        | Lists evaluation times and full report IDs in chronological order. Marks the current Pin.                                                                                     |
+| `asc pin select <harness> <id>` | Selects a retained Pin by ID or unique prefix.                                                                                                                                |
+| `asc sync`                      | Writes the generated types of the Fake Servers and `.ascendo/.gitignore`.                                                                                                     |
+| `asc clean`                     | Deletes the reports, their HTML pages, the raw logs, the leftovers of interrupted writes, and the evidence of the Store that the current Suite no longer uses. The Pins stay. |
 
 Every command passes the current directory to core as the project root. `--suite <dir>` names the Suite and defaults to `./evals`. `asc run` and `asc clean` also pass `--marketplace <dir>` as the Plugin Source. It defaults to the current directory. Ctrl+C aborts the Invocation. A second Ctrl+C ends the process as usual.
 
@@ -20,7 +22,7 @@ Every command passes the current directory to core as the project root. `--suite
 
 `asc clean --aggressive` keeps only the Generations that the next Invocation reuses and the plans of a `full` Invocation of the whole Suite.
 
-Several commands can run in one checkout. `asc run` holds the lock of the checkout through its HTML pages. It waits while `asc clean` runs. `asc clean` fails at once while `asc run` or another `asc clean` runs. `asc pin` and `asc sync` take no lock.
+The checkout lock is shared by `asc run` through its HTML pages and by `asc pin list` through its listing. Both wait for exclusive writers. Changes of selection and `asc clean` require exclusive access and fail immediately if busy. `asc sync` takes no lock.
 
 ## Output
 

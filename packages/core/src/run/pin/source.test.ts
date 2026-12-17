@@ -26,13 +26,13 @@ const FILES = reportFilesOf([
 ]);
 
 describe(reportFilesOf, () => {
-	test('keeps only report files, newest first', () => {
+	test('keeps report files in directory order', () => {
 		expect.assertions(1);
 
 		expect(FILES.map(({ mode, id }) => [mode, id])).toStrictEqual([
-			['full', NEW],
-			['lite', LITE],
 			['full', OLD],
+			['lite', LITE],
+			['full', NEW],
 		]);
 	});
 });
@@ -41,7 +41,7 @@ describe(pickFile, () => {
 	test('matches a unique prefix without regard to case', () => {
 		expect.assertions(1);
 
-		expect(pickFile(FILES, 'AB')).toStrictEqual(FILES[0]);
+		expect(pickFile(FILES, 'AB')).toStrictEqual(FILES[2]);
 	});
 
 	test('rejects an unknown prefix, an ambiguous one, and a lite report unread', () => {
@@ -51,7 +51,7 @@ describe(pickFile, () => {
 		expect(pickFile(FILES, 'a')).toStrictEqual({
 			reason: 'ambiguous',
 			prefix: 'a',
-			matches: [NEW, OLD],
+			matches: [OLD, NEW],
 		});
 		expect(pickFile(FILES, 'b1')).toStrictEqual({ reason: 'lite', prefix: 'b1' });
 	});
@@ -62,7 +62,13 @@ describe(pinnableReports, () => {
 		expect.assertions(2);
 
 		const files = ['c', 'b', 'a', 'z'].map(
-			id => ({ name: id, mode: 'full', id }) satisfies ReportFile,
+			id =>
+				({
+					name: id,
+					mode: 'full',
+					id,
+					timestampEnd: 0,
+				}) satisfies ReportFile,
 		);
 		// `b` is unreadable. The reader thus gives none for it.
 		const reports = new Map<string, FullSource>([
@@ -72,7 +78,7 @@ describe(pinnableReports, () => {
 		]);
 		const read: string[] = [];
 
-		const found = await pinnableReports(files, 1, async name => {
+		const found = await pinnableReports(files, 1, async ({ name }) => {
 			read.push(name);
 			return await Promise.resolve(reports.get(name));
 		});
@@ -96,16 +102,11 @@ describe(pinnableOf, () => {
 });
 
 describe(PinSourceError, () => {
-	test('gives the rejection of each harness and the short IDs of its reports that could be pinned', () => {
+	test('names the Harness and lists eligible report IDs after a rejection', () => {
 		expect.assertions(1);
 
-		const { message } = new PinSourceError([
-			{
-				harness: 'claude',
-				rejection: { reason: 'unknown', prefix: 'ff' },
-				recent: [fullReport(NEW)],
-			},
-			{ harness: 'codex', rejection: { reason: 'lite', prefix: 'ff' }, recent: [] },
+		const { message } = new PinSourceError('claude', { reason: 'unknown', prefix: 'ff' }, [
+			fullReport(NEW),
 		]);
 
 		expect(message).toBe(
@@ -113,7 +114,6 @@ describe(PinSourceError, () => {
 				'claude: No report ID starts with ff.',
 				'The newest complete full reports of the whole suite:',
 				'  ab000000  2026-11-29T00:00:00Z  targets IMPROVED',
-				'codex: Report ff is a lite report, which runs only the first wave. Only a full report can be pinned.',
 			].join('\n'),
 		);
 	});

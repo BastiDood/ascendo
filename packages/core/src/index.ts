@@ -90,7 +90,9 @@ export { AscendoError, formatError } from '#errors.ts';
 export {
 	conditionLabel,
 	InvalidPinError,
+	listPins,
 	pinReport,
+	selectPin,
 	PinConflictError,
 	pinConflictText,
 	PinSourceError,

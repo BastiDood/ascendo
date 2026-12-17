@@ -114,7 +114,7 @@ interface SharedRun extends Pick<
 	readonly failure: AbortController;
 	/** The one directory of the invocation, which holds a directory for each harness. */
 	readonly directory: string;
-	/** One report ID for the reports of every harness, so that `asc pin <id>` pins them together. */
+	/** One report ID for the reports of every harness, each of which may be pinned independently. */
 	readonly id: string;
 	readonly suite: string;
 	readonly globs: readonly string[];
@@ -547,7 +547,9 @@ export {
 	InvalidPinError,
 	PinConflictError,
 	pinConflictText,
+	listPins,
 	pinReport,
+	selectPin,
 	PinSourceError,
 	type PinConflict,
 	type Pin,

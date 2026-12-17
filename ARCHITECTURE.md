@@ -41,7 +41,7 @@ A capitalized term in this document has the exact meaning assigned in this secti
 | Attempt       | The stored evidence of one Run: its Session, its Workspace and databases after the Session, and its Observation.                                                                                                                      |
 | Wave          | A batch that gives every Case of a Role the same number of new Runs in each Condition. The First Wave plans 3 Runs. The Second Wave sizes each Verdict to its target.                                                                 |
 | Verdict       | The statistical answer for one Role: whether the Plugin Condition improved, sustained, or regressed its score against a reference.                                                                                                    |
-| Pin           | The deliberate reference of a Harness: the tallies and Observations of a complete `full` report that the author chose. Later invocations compare both Conditions with it.                                                             |
+| Pin           | An immutable snapshot of the tallies and Observations of a complete `full` report of the whole Suite. Later Invocations compare both Conditions with the current Pin of each Harness.                                                 |
 | Trigger       | An Excerpt of a Plugin that a name invoked in a Run, such as the body of a skill or an agent that the Session ran.                                                                                                                    |
 | Plugin Scope  | How the Sessions of one Harness consume one Plugin: its Excerpts, its Surface, the edges between its Excerpts, whether it runs code, and its Roots. Each Harness derives it from the files of the Plugin.                             |
 | Excerpt       | A whole file of a Plugin or the front matter or the body of one of its Markdown files. Only a file whose body a name invokes, such as a skill, is split. Its ID is `<plugin>:<part>:<path>` with the part `file`, `front`, or `body`. |
@@ -187,7 +187,7 @@ Ascendo never writes into the Suite. It keeps its results in `.ascendo/` in the 
 | -------------------------------- | ----------------- | --------- | --------------------------------------------------------------------------------------------------------- |
 | Authored Suite and settings      | `evals/`          | Yes       | Written by hand. Ascendo only reads it.                                                                   |
 | Paid evidence                    | `.ascendo/store/` | Never     | Costs money to rebuild. Later invocations in this checkout reuse it.                                      |
-| Deliberate reference             | `.ascendo/pins/`  | Yes       | Changes only when the author runs `asc pin`. CI then compares with the same reference.                    |
+| Deliberate reference             | `.ascendo/pins/`  | Yes       | Each Harness has its own history and current selection. CI reads the selected Pin.                        |
 | Derived and machine-local output | `.ascendo/local/` | Never     | Cheap to rebuild, only for debugging, or names local paths, local settings, and the usage of the account. |
 
 A new file goes to `.ascendo/store/` only when rebuilding it costs money. Every other file goes to `.ascendo/local/`. Below each lifecycle, each Harness has a directory of its own, named by its ID. The layout of each directory is in [the core architecture](./packages/core/ARCHITECTURE.md#results).

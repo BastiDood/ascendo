@@ -3,7 +3,17 @@ import { describe, expect, test } from 'vitest';
 import type { PlannedTurn } from '#run/plan/index.ts';
 
 import { comparePin, type PinCase } from './compare.ts';
-import { PIN_VERSION, type Pin, type PinInputs } from './file.ts';
+import { ConditionGraders, PIN_VERSION, Pin, type PinInputs } from './file.ts';
+
+test('rejects a duplicate Grader ID within a Condition', () => {
+	expect.assertions(1);
+
+	const sample = { id: 'check', runs: 1, passes: 1, total: 1 };
+
+	expect(() => ConditionGraders.parse([sample, { ...sample, passes: 0 }])).toThrow(
+		'Duplicate Grader ID: check.',
+	);
+});
 
 const SETTINGS = { harness: 'claude', settings: { model: 'opus' } };
 
@@ -30,7 +40,70 @@ const TALLY = { runs: 3, total: 3 };
 
 const NOTHING = { baseline: {}, plugin: {} };
 
+test.for(['baseline', 'plugin'] as const)('bounds the %s tally by completed Runs', condition => {
+	expect.assertions(5);
+
+	const entry = {
+		id: 'checkout',
+		definition: 'same',
+		baseline: TALLY,
+		plugin: TALLY,
+		observed: NOTHING,
+	};
+
+	for (const tally of [
+		{ runs: 3, total: 6 },
+		{ runs: 1.5, total: 1 },
+		{ runs: -1, total: 0 },
+		{ runs: 1, total: -1 },
+	]) {
+		const pin = pinWith([{ ...entry, [condition]: tally }]);
+		expect(() => Pin.parse(pin)).toThrow(condition);
+	}
+
+	const empty = pinWith([{ ...entry, [condition]: { runs: 0, total: 0 } }]);
+	expect(Pin.parse(empty)).toStrictEqual(empty);
+});
+
+test('rejects conflicting copies of a Case in a Pin', () => {
+	expect.assertions(1);
+
+	const entry = {
+		id: 'checkout',
+		definition: 'original',
+		baseline: TALLY,
+		plugin: TALLY,
+		observed: NOTHING,
+	};
+	const pin = pinWith([entry, { ...entry, definition: 'edited' }]);
+
+	expect(() => Pin.parse(pin)).toThrow('Duplicate Case ID: checkout.');
+});
+
 describe(comparePin, () => {
+	test('exposes Grader tallies only for matching Case definitions', () => {
+		expect.assertions(1);
+
+		const graders = { baseline: [], plugin: [{ id: 'check', runs: 3, total: 2, passes: 2 }] };
+		const pin = pinWith(
+			['same', 'edited'].map(id => ({
+				id,
+				definition: 'old',
+				plugin: TALLY,
+				baseline: TALLY,
+				observed: NOTHING,
+				graders,
+			})),
+		);
+
+		const { graders: matched } = comparePin(pin, INPUTS, [
+			current('same', 'old'),
+			current('edited', 'new'),
+		]);
+
+		expect(matched).toStrictEqual({ same: graders });
+	});
+
 	test('counts only matched Recordings with completed Runs on both sides of each comparison', () => {
 		expect.assertions(2);
 		const empty = { total: 0, runs: 0 };

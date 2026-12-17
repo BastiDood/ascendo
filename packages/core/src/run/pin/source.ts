@@ -12,8 +12,16 @@ import { roleLabel, ROLES } from '#run/role.ts';
 import { VERDICTS } from '#run/score/index.ts';
 import { REPORT_VERSION } from '#run/version.ts';
 
-import type { PinSource, SourceCase } from './compare.ts';
-import { PinInputs, PinTally, PluginDetails } from './file.ts';
+import type { SourceCase } from './compare.ts';
+import {
+	checkTally,
+	uniqueIds,
+	ConditionGraders,
+	PinInputs,
+	PinTally,
+	PluginDetails,
+} from './file.ts';
+import { parseTimestamp } from './history.ts';
 
 /** How many complete `full` reports a rejection lists to pick from. */
 const RECENT = 5;
@@ -24,7 +32,21 @@ const RECENT = 5;
 const REPORT_FILE = /-(?<mode>lite|full)-(?<id>[0-9a-f]{32})\.json$/v;
 
 // A report summarizes more of each condition than its tally.
-const ReportCondition = z.object({ summary: z.object(PinTally.shape) });
+const ReportGraders = z
+	.array(
+		z
+			.object({
+				id: z.string(),
+				summary: z.object({ ...PinTally.shape, passes: z.number() }),
+			})
+			.transform(({ id, summary }) => ({ id, ...summary })),
+	)
+	.pipe(ConditionGraders);
+
+const ReportCondition = z.object({
+	summary: z.object(PinTally.shape).check(checkTally),
+	graders: ReportGraders.exactOptional(),
+});
 
 /**
  * The part of a `full` report that a pin reads; the rest of the report stays unparsed. Each case
@@ -39,21 +61,26 @@ const FullSource = z
 		globs: z.array(z.string()),
 		stopped: z.object({ reason: z.string() }).exactOptional(),
 		inputs: PinInputs,
-		cases: z.array(
-			z.object({
-				id: z.string(),
-				role: z.enum(ROLES),
-				baseline: ReportCondition,
-				plugin: z.object({
-					summary: z.object({
-						...PinTally.shape,
-						passes: PluginDetails.shape.passes,
-						finished: PluginDetails.shape.finished,
+		cases: z
+			.array(
+				z.object({
+					id: z.string(),
+					role: z.enum(ROLES),
+					baseline: ReportCondition,
+					plugin: z.object({
+						graders: ReportGraders.exactOptional(),
+						summary: z
+							.object({
+								...PinTally.shape,
+								passes: PluginDetails.shape.passes,
+								finished: PluginDetails.shape.finished,
+							})
+							.check(checkTally),
 					}),
+					triggers: PluginDetails.shape.triggers,
 				}),
-				triggers: PluginDetails.shape.triggers,
-			}),
-		),
+			)
+			.check(uniqueIds('Case')),
 		verdicts: z.array(z.object({ role: z.enum(ROLES), verdict: z.enum(VERDICTS) })),
 	})
 	.transform(({ cases, ...report }, { issues }) => {
@@ -61,6 +88,7 @@ const FullSource = z
 			inputs: { definitions, observed },
 		} = report;
 		const sourced: SourceCase[] = [];
+
 		for (const { id, role, baseline, plugin, triggers } of cases) {
 			const definition = definitions[id];
 			const observations = observed[id];
@@ -72,24 +100,31 @@ const FullSource = z
 				});
 				return z.NEVER;
 			}
+
 			const { runs, total, passes, finished } = plugin.summary;
-			sourced.push({
+			const entry: SourceCase = {
 				id,
 				role,
 				definition: definition.digest,
 				baseline: baseline.summary,
 				plugin: { runs, total, details: { passes, finished, triggers } },
 				observed: observations,
+			};
+
+			if (typeof baseline.graders === 'undefined' || typeof plugin.graders === 'undefined') {
+				sourced.push(entry);
+				continue;
+			}
+
+			sourced.push({
+				...entry,
+				graders: { baseline: baseline.graders, plugin: plugin.graders },
 			});
 		}
+
 		return { ...report, cases: sourced };
 	});
 export type FullSource = z.infer<typeof FullSource>;
-
-/** No report could be pinned. */
-interface NoReport {
-	readonly reason: 'none';
-}
 
 /** The report that `prefix` names cannot be pinned. */
 interface RefusedReport {
@@ -104,41 +139,21 @@ interface AmbiguousPrefix {
 	readonly matches: readonly string[];
 }
 
-export type Rejection = NoReport | RefusedReport | AmbiguousPrefix;
+export type Rejection = RefusedReport | AmbiguousPrefix;
 
-/** Why a harness has no report to pin and its newest reports that could be pinned. */
-interface Rejected {
-	readonly rejection: Rejection;
-	readonly recent: readonly FullSource[];
-}
-
-export interface RejectedHarness extends Rejected {
-	readonly harness: string;
-}
-
-/** No harness has a report to pin. */
 export class PinSourceError extends AscendoError {
 	override readonly name = 'PinSourceError';
-	readonly rejections: readonly Pick<RejectedHarness, 'harness' | 'rejection'>[];
-
-	constructor(rejected: readonly RejectedHarness[]) {
-		super(
-			rejected.length === 0
-				? reasonText({ reason: 'none' })
-				: rejected.map(entry => rejectedText(entry)).join('\n'),
-		);
-		this.rejections = rejected.map(({ harness, rejection }) => ({ harness, rejection }));
+	readonly harness: string;
+	readonly rejection: Rejection;
+	constructor(harness: string, rejection: Rejection, recent: readonly FullSource[]) {
+		super([`${harness}: ${reasonText(rejection)}`, ...recentLines(recent)].join('\n'));
+		this.harness = harness;
+		this.rejection = rejection;
 	}
-}
-
-function rejectedText({ harness, rejection, recent }: RejectedHarness) {
-	return [`${harness}: ${reasonText(rejection)}`, ...recentLines(recent)].join('\n');
 }
 
 function reasonText(rejection: Rejection) {
 	switch (rejection.reason) {
-		case 'none':
-			return 'No complete full report of the whole suite to pin. Run asc run full without globs first.';
 		case 'unknown':
 			return `No report ID starts with ${rejection.prefix}.`;
 		case 'ambiguous':
@@ -169,58 +184,63 @@ function recentLines(recent: readonly FullSource[]) {
 /** A report file, named by the mode and the ID of its report. */
 export interface ReportFile {
 	readonly name: string;
+	readonly timestampEnd: number;
 	readonly mode: Mode;
 	readonly id: string;
 }
 
-/**
- * The report to pin: the one whose ID starts with `prefix`, or else the newest complete `full`
- * report of the whole suite. The files are read one at a time, newest first, so that the common case reads one file;
- * only a rejection reads on to list the reports that could be pinned.
- */
-export async function chooseReport(directory: string, prefix?: string) {
-	const files = reportFilesOf((await ifExists(async () => await readdir(directory))) ?? []);
-	const full = files.filter(({ mode }) => mode === 'full');
+/** Read only the named report unless a rejection needs recent alternatives. */
+export async function chooseReport(directory: string, prefix: string) {
+	const names = await ifExists(async () => await readdir(directory));
+	const files = typeof names === 'undefined' ? [] : reportFilesOf(names);
 	const read = readerOf(directory);
-	if (typeof prefix === 'undefined') {
-		const [newest] = await pinnableReports(full, 1, read);
-		return typeof newest === 'undefined'
-			? ({ rejection: { reason: 'none' }, recent: [] } satisfies Rejected)
-			: sourceOf(newest);
-	}
 
 	const named = pickFile(files, prefix);
-	const others = full.filter(file => file !== named);
+	let rejection: Rejection;
 	if ('reason' in named) {
-		const recent =
-			named.reason === 'ambiguous' ? [] : await pinnableReports(others, RECENT, read);
-		return { rejection: named, recent } satisfies Rejected;
+		rejection = named;
+	} else {
+		const picked = pinnableOf(await read(named));
+		if (typeof picked !== 'string') {
+			const { timestamp, id, startedAt } = picked;
+			const snapshot = { name: `${timestamp}-${id}.json`, report: id, startedAt };
+			return { source: picked, snapshot };
+		}
+
+		rejection = { reason: picked, prefix };
 	}
 
-	const picked = pinnableOf(await read(named.name));
-	return typeof picked === 'string'
-		? ({
-				rejection: { reason: picked, prefix },
-				recent: await pinnableReports(others, RECENT, read),
-			} satisfies Rejected)
-		: sourceOf(picked);
+	return {
+		rejection,
+		async recent() {
+			if (rejection.reason === 'ambiguous') return [];
+
+			const others = files.filter(file => file.mode === 'full' && file !== named);
+			others.sort(({ name: a }, { name: b }) => compareCodeUnits(b, a));
+			return await pinnableReports(others, RECENT, read);
+		},
+	};
 }
 
-/** The report files among `names`, newest first. The order holds because each name starts with `startedAt`. */
+/** Defer timestamp parsing until a report is read. */
 export function reportFilesOf(names: readonly string[]) {
-	const files = names.reduce<ReportFile[]>((found, name) => {
+	return names.reduce<ReportFile[]>((found, name) => {
 		const match = REPORT_FILE.exec(name);
-		const groups = match?.groups;
+		if (match === null) return found;
+
+		const { groups, index } = match;
 		if (typeof groups === 'undefined') return found;
 
 		const { mode, id } = groups;
 		if (typeof mode === 'undefined' || typeof id === 'undefined') return found;
 
 		const fileMode = modeOf(mode);
-		if (typeof fileMode !== 'undefined') found.push({ name, mode: fileMode, id });
+		if (typeof fileMode !== 'undefined') {
+			found.push({ name, mode: fileMode, id, timestampEnd: index });
+		}
+
 		return found;
 	}, []);
-	return files.sort(({ name: a }, { name: b }) => compareCodeUnits(b, a));
 }
 
 /** `REPORT_FILE` matches only the modes. This thus only narrows the type. */
@@ -236,45 +256,56 @@ function modeOf(value: string) {
 
 /** The file whose ID starts with `prefix`, ignoring case, or why none can be pinned unread. */
 export function pickFile(files: readonly ReportFile[], prefix: string) {
-	const named = files.filter(({ id }) => id.startsWith(prefix.toLowerCase()));
-	const [only, ...others] = named;
+	const key = prefix.toLowerCase();
+	const named = files.filter(({ id }) => id.startsWith(key));
+
+	const [only] = named;
 	if (typeof only === 'undefined') return { reason: 'unknown', prefix } satisfies Rejection;
-	if (others.length > 0) {
+	if (named.length > 1) {
 		const matches = named.map(({ id }) => id);
 		return { reason: 'ambiguous', prefix, matches } satisfies Rejection;
 	}
+
 	return only.mode === 'lite' ? ({ reason: 'lite', prefix } satisfies Rejection) : only;
 }
 
 /** Up to `count` reports that can be pinned, newest first; `read` gives the report of a file name. */
 export async function pinnableReports(
-	files: readonly ReportFile[],
+	files: Iterable<ReportFile>,
 	count: number,
-	read: (name: string) => Promise<FullSource | undefined>,
+	read: (file: ReportFile) => Promise<FullSource | undefined>,
 ) {
 	const found: FullSource[] = [];
 	for (const file of files) {
 		if (found.length === count) break;
 
 		// oxlint-disable-next-line no-await-in-loop -- one at a time, so that the scan stops at the first reports it needs
-		const picked = pinnableOf(await read(file.name));
+		const picked = pinnableOf(await read(file));
 		if (typeof picked !== 'string') found.push(picked);
 	}
+
 	return found;
 }
 
 /** Reads the reports of `directory`; another version of Ascendo or a broken file gives none. */
 function readerOf(directory: string) {
-	return async (name: string) => await readJson(join(directory, name), FullSource);
+	return async ({ name, id, timestampEnd }: ReportFile) => {
+		const timestamp = name.slice(0, timestampEnd);
+		const startedAt = parseTimestamp(timestamp);
+		if (typeof startedAt === 'undefined') return;
+
+		const report = await readJson(join(directory, name), FullSource);
+		if (typeof report === 'undefined') return;
+
+		if (report.id === id && report.startedAt === startedAt) {
+			return { ...report, timestamp };
+		}
+	};
 }
 
 /** A report that another version of Ascendo wrote, or a broken one, fails the schema. */
-export function pinnableOf(report: FullSource | undefined) {
+export function pinnableOf<T extends FullSource>(report: T | undefined) {
 	if (typeof report === 'undefined') return 'unreadable';
 	if (typeof report.stopped !== 'undefined') return 'stopped';
 	return report.globs.length === 0 ? report : 'subset';
-}
-
-function sourceOf({ id, startedAt, inputs, cases }: FullSource) {
-	return { id, startedAt, inputs, cases } satisfies PinSource;
 }

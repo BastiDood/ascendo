@@ -1,13 +1,8 @@
-import { mkdir, readFile } from 'node:fs/promises';
-import { dirname } from 'node:path';
-
 import type { JsonObject } from 'type-fest';
 import { z } from 'zod';
 
-import { pinFile } from '#artifacts.ts';
 import { AscendoError } from '#errors.ts';
 import { CONDITIONS } from '#run/condition.ts';
-import { ifExists, writeJson } from '#run/files.ts';
 import type { RunVersions } from '#run/stale.ts';
 
 /** Ascendo wrote the settings as JSON. A read thus needs no walk of each value. */
@@ -82,7 +77,9 @@ export type PinInputs = z.infer<typeof PinInputs>;
 export const PIN_VERSION = 2;
 
 /** The completed runs of one condition of one case and the sum of their scores. */
-export const PinTally = z.strictObject({ runs: z.number(), total: z.number() });
+export const PinTally = z
+	.strictObject({ runs: z.int().nonnegative(), total: z.number().nonnegative() })
+	.check(checkTally);
 
 const TriggerCounts = z
 	.array(
@@ -104,13 +101,33 @@ export const PluginDetails = z.strictObject({
 	triggers: z.strictObject({ expected: TriggerCounts, unexpected: TriggerCounts }),
 });
 
+const GraderTally = z
+	.strictObject({
+		id: z.string(),
+		runs: z.int().positive(),
+		total: z.number().nonnegative(),
+		passes: z.int().nonnegative(),
+	})
+	.transform((tally, { issues }) => {
+		if (tally.passes <= tally.total && tally.total <= tally.runs) return tally;
+		issues.push({ code: 'custom', message: 'Invalid Grader tally.', input: tally });
+		return z.NEVER;
+	});
+
+export const ConditionGraders = z.array(GraderTally).check(uniqueIds('Grader'));
+
+const GraderTallies = z.strictObject({
+	baseline: ConditionGraders,
+	plugin: ConditionGraders,
+});
+
 const { shape: SharedInputs } = PinInputs.omit({ definitions: true, observed: true });
 
-/** The deliberate reference that each later invocation compares its plugin condition with and `full` also its baseline condition. */
+/** The reference for both Conditions in either Mode. */
 export const Pin = z.strictObject({
 	...SharedInputs,
 	version: z.literal(PIN_VERSION, {
-		error: `This version of Ascendo reads only pin format ${PIN_VERSION}. Delete the pin. Then pin a \`full\` report of this version with \`asc pin\`.`,
+		error: `This version of Ascendo reads only pin format ${PIN_VERSION}. Restore a supported Pin.`,
 	}),
 	/** The full digest of each plugin of the plugin source by name. */
 	plugins: z.record(z.string(), z.string()),
@@ -118,59 +135,93 @@ export const Pin = z.strictObject({
 	report: z.string(),
 	/** The start of the pinned invocation. */
 	startedAt: z.string(),
-	cases: z.array(
-		z.strictObject({
-			id: z.string(),
-			definition: z.string(),
-			baseline: PinTally,
-			plugin: z.strictObject({ ...PinTally.shape, details: PluginDetails.exactOptional() }),
-			observed: CaseObservations,
-		}),
-	),
+	cases: z
+		.array(
+			z.strictObject({
+				id: z.string(),
+				definition: z.string(),
+				baseline: PinTally,
+				plugin: z
+					.strictObject({
+						...PinTally.shape,
+						details: PluginDetails.exactOptional(),
+					})
+					.check(checkTally),
+				observed: CaseObservations,
+				graders: GraderTallies.exactOptional(),
+			}),
+		)
+		.check(uniqueIds('Case')),
 });
+
+export function checkTally({
+	value,
+	issues,
+}: z.core.ParsePayload<{ runs: number; total: number }>) {
+	if (value.total > value.runs) {
+		issues.push({
+			code: 'custom',
+			path: ['total'],
+			message: 'Total score exceeds completed Runs.',
+			input: value.total,
+		});
+	}
+}
+
+/** A lookup by ID must select the same entry regardless of file order. */
+export function uniqueIds(kind: 'Case' | 'Grader') {
+	return ({ value, issues }: z.core.ParsePayload<readonly { id: string }[]>) => {
+		const seen = new Set<string>();
+
+		for (const [index, { id }] of value.entries()) {
+			if (seen.has(id)) {
+				issues.push({
+					code: 'custom',
+					path: [index, 'id'],
+					message: `Duplicate ${kind} ID: ${id}.`,
+					input: id,
+				});
+				return;
+			}
+
+			seen.add(id);
+		}
+	};
+}
+
 export type Pin = z.infer<typeof Pin>;
 
-/** Only `asc pin` writes the pin. A broken one is thus a hand edit or a merge conflict. */
+type Problem = 'selection' | 'missing' | 'mismatch' | 'immutable' | 'syntax' | 'schema';
+
+/** The selection or snapshot that prevented a Pin from being read or retained. */
 export class InvalidPinError extends AscendoError {
 	override readonly name = 'InvalidPinError';
 	readonly file: string;
+	readonly problem: Problem;
 
-	/** `problem` says what is wrong in one sentence; a schema failure adds its issues as the cause. */
-	constructor(file: string, problem: string, options?: ErrorOptions) {
+	constructor(file: string, problem: Problem, options?: ErrorOptions) {
 		super(
-			`${file} is not a valid pin: ${problem} Restore it, or delete it and run \`asc pin\`.`,
+			`${file} is not a valid Pin. ${messageOf(problem)} Restore it or select a valid Pin.`,
 			options,
 		);
 		this.file = file;
+		this.problem = problem;
 	}
 }
 
-/** Absent without a pin of `harness`, which leaves the comparison out. */
-export async function readPin(root: string, harness: string) {
-	const file = pinFile(root, harness);
-	const text = await ifExists(async () => await readFile(file, 'utf8'));
-	if (typeof text === 'undefined') return;
-
-	let value: unknown;
-	try {
-		value = JSON.parse(text);
-	} catch (error) {
-		// The stack of a JSON syntax error says nothing to the author.
-		throw error instanceof SyntaxError ? new InvalidPinError(file, `${error.message}.`) : error;
+function messageOf(problem: Problem) {
+	switch (problem) {
+		case 'selection':
+			return 'Expected a single Pin filename.';
+		case 'missing':
+			return 'Missing snapshot.';
+		case 'mismatch':
+			return 'The Harness, report ID, or timestamp does not match the path.';
+		case 'immutable':
+			return 'Cannot overwrite an immutable Pin.';
+		case 'syntax':
+			return 'The snapshot is not valid JSON.';
+		case 'schema':
+			return 'The snapshot does not match the Pin format.';
 	}
-
-	try {
-		return Pin.parse(value);
-	} catch (error) {
-		throw error instanceof z.ZodError
-			? new InvalidPinError(file, 'It does not match the pin format.', { cause: error })
-			: error;
-	}
-}
-
-export async function writePin(root: string, harness: string, pin: Pin) {
-	const file = pinFile(root, harness);
-	await mkdir(dirname(file), { recursive: true });
-	await writeJson(file, pin);
-	return file;
 }

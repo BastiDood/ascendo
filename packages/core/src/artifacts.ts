@@ -29,9 +29,14 @@ export async function prepareArtifacts(root: string) {
 	await writeFile(join(directory, '.gitignore'), IGNORE);
 }
 
-/** The deliberate reference of one harness, which a team commits; only `asc pin` writes it. */
-export function pinFile(root: string, harness: string) {
-	return join(artifactsDirectory(root), 'pins', `${harness}.json`);
+/** The file that selects one immutable Pin of the Harness. */
+export function currentPinFile(root: string, harness: string) {
+	return join(artifactsDirectory(root), 'pins', harness, 'current');
+}
+
+/** Interrupted Pin writes leave only temporary files here for `asc clean`. */
+export function pinStagingDirectory(root: string) {
+	return join(localDirectory(root), 'pin-staging');
 }
 
 /** The raw session logs in one directory for each harness, which `Store` lays out like its entries. */

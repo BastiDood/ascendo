@@ -1,15 +1,28 @@
-import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { reportsDirectory } from '#artifacts.ts';
+import { AscendoError } from '#errors.ts';
 import { compareCodeUnits } from '#order.ts';
-import { ifExists } from '#run/files.ts';
+import { HarnessId } from '#run/harness-id.ts';
+import { ownCheckout, shareCheckout } from '#run/lock/index.ts';
 import { mergeRunVersions } from '#run/stale.ts';
+import { accepts } from '#schema.ts';
 
-import { pinOf, type PinSource } from './compare.ts';
-import { readPin, writePin } from './file.ts';
-import { pinConflictOf, PinConflictError, type PinConflict } from './guard.ts';
-import { chooseReport, PinSourceError, type RejectedHarness } from './source.ts';
+import { pinOf } from './compare.ts';
+import type { Pin } from './file.ts';
+import { pinConflictOf, PinConflictError } from './guard.ts';
+import {
+	loadSnapshot,
+	readPin,
+	resolveSnapshot,
+	retain,
+	selection,
+	selectSnapshot,
+	snapshotNames,
+	snapshotEntries,
+	type Snapshot,
+} from './history.ts';
+import { chooseReport, PinSourceError } from './source.ts';
 
 export { caseDefinition } from './definition.ts';
 export { pinConflictOf, pinConflictText, PinConflictError, type PinConflict } from './guard.ts';
@@ -22,72 +35,89 @@ export {
 	type PinComparison,
 	type SettingChange,
 } from './compare.ts';
-export { InvalidPinError, readPin, type Pin, type PinInputs, type PlannedInputs } from './file.ts';
+export { readPin } from './history.ts';
+export { InvalidPinError, type Pin, type PinInputs, type PlannedInputs } from './file.ts';
 export { PinSourceError, type Rejection } from './source.ts';
 
-interface HarnessSource {
+interface PinSelection {
+	readonly root: string;
 	readonly harness: string;
-	readonly source: PinSource;
+	readonly prefix: string;
 }
 
-/**
- * For each harness, pins the report whose ID starts with `prefix`, or else its newest complete
- * `full` report of the whole suite, so that the author chooses the reference. A harness without
- * such a report keeps its pin. When no harness has one, the error says why for each.
- */
-export async function pinReport(root: string, prefix?: string) {
-	const directory = reportsDirectory(root);
-	const harnesses = await harnessesIn(directory);
-	const choices = await Promise.all(
-		harnesses.map(async harness => ({
-			harness,
-			choice: await chooseReport(join(directory, harness), prefix),
-		})),
-	);
+const validHarness = accepts(HarnessId);
 
-	const rejected: RejectedHarness[] = [];
-	const sources: HarnessSource[] = [];
-	for (const { harness, choice } of choices) {
-		if ('rejection' in choice) rejected.push({ harness, ...choice });
-		else sources.push({ harness, source: choice });
+/** Only a local report supplies the complete inputs for the conflict check. */
+export async function pinReport(selection: PinSelection) {
+	const { root, harness, prefix } = selection;
+	checkSelection(harness, prefix);
+
+	const result = await promote(selection);
+	if ('pin' in result) return result;
+
+	// Suggestions read only reports that existed before the exclusive lock was released.
+	using _ = await shareCheckout(root);
+	throw new PinSourceError(harness, result.rejection, await result.recent());
+}
+
+async function promote({ root, harness, prefix }: PinSelection) {
+	using _ = await ownCheckout(root);
+
+	const choice = await chooseReport(join(reportsDirectory(root), harness), prefix);
+	if (typeof choice.snapshot === 'undefined') return choice;
+
+	const { source, snapshot } = choice;
+	if (source.inputs.run.harness !== harness) {
+		throw new AscendoError('The report belongs to a different Harness.');
 	}
-	if (sources.length === 0) throw new PinSourceError(rejected);
 
-	await checkConflicts(root, sources);
+	const current = await readPin(root, harness, snapshot);
+	const conflict = pinConflictOf(harness, current, source.inputs);
+	if (typeof conflict !== 'undefined') throw new PinConflictError(conflict);
 
-	return await Promise.all(
-		sources.map(async ({ harness, source }) => {
-			const pin = pinOf(source);
-			const file = await writePin(root, harness, pin);
-
-			const { baseline, plugin } = pin.versions;
-			const versions = mergeRunVersions(baseline, plugin);
-			return { harness, file, pin, versions };
-		}),
-	);
+	const pin = pinOf(source);
+	await retain(root, pin, current, snapshot);
+	return await activate(root, pin, snapshot);
 }
 
-/** Reads every pin before any is written, so that a conflict of one harness keeps the pins of all. */
-async function checkConflicts(root: string, sources: readonly HarnessSource[]) {
-	const pins = await Promise.all(
-		sources.map(async ({ harness }) => await readPin(root, harness)),
-	);
-	const conflicts = sources.reduce<PinConflict[]>(
-		(found, { harness, source: { inputs } }, index) => {
-			const conflict = pinConflictOf(harness, pins[index], inputs);
-			if (typeof conflict !== 'undefined') found.push(conflict);
-			return found;
-		},
-		[],
-	);
-	if (conflicts.length > 0) throw new PinConflictError(conflicts);
+/** List by evaluation time. Selection never depends on that order. */
+export async function listPins(root: string, harness: string) {
+	checkSelection(harness);
+	using _ = await shareCheckout(root);
+
+	const current = await selection(root, harness);
+	if (typeof current !== 'undefined') await loadSnapshot(root, harness, current);
+
+	const history = snapshotEntries(await snapshotNames(root, harness), '', current);
+	const entries = history.toArray().sort(({ name: a }, { name: b }) => compareCodeUnits(a, b));
+
+	return entries.map(entry => ({
+		report: entry.report,
+		startedAt: entry.startedAt,
+		current: entry.name === current?.name,
+	}));
 }
 
-/** The harnesses that wrote reports in code unit order. */
-async function harnessesIn(directory: string) {
-	const entries = await ifExists(async () => await readdir(directory, { withFileTypes: true }));
-	return (entries ?? [])
-		.filter(entry => entry.isDirectory())
-		.map(({ name }) => name)
-		.sort(compareCodeUnits);
+/** Restore a committed Pin without consulting reports or the Store. */
+export async function selectPin({ root, harness, prefix }: PinSelection) {
+	checkSelection(harness, prefix);
+	using _ = await ownCheckout(root);
+
+	const entry = resolveSnapshot(await snapshotNames(root, harness), prefix);
+	const pin = await loadSnapshot(root, harness, entry);
+
+	return await activate(root, pin, entry);
+}
+
+function checkSelection(harness: string, prefix?: string) {
+	if (!validHarness(harness)) throw new AscendoError(`Invalid Harness ID: ${harness}.`);
+	if (typeof prefix !== 'undefined' && !/^[0-9a-fA-F]{1,32}$/v.test(prefix)) {
+		throw new AscendoError('Give a report ID or its hexadecimal prefix.');
+	}
+}
+
+async function activate(root: string, pin: Pin, entry: Snapshot) {
+	const file = await selectSnapshot(root, pin.run.harness, entry);
+	const { baseline, plugin } = pin.versions;
+	return { file, pin, versions: mergeRunVersions(baseline, plugin) };
 }

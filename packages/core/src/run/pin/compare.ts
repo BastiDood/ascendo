@@ -25,8 +25,11 @@ export interface PinCase {
 	readonly plugin: Tally;
 }
 
+type PinnedGraders = NonNullable<Pin['cases'][number]['graders']>;
+
 /** A case of a pinned report with what its runs observed. */
 export interface SourceCase extends PinCase {
+	readonly graders?: PinnedGraders;
 	readonly plugin: Pin['cases'][number]['plugin'];
 	readonly observed: CaseObservations;
 }
@@ -74,6 +77,8 @@ export interface PinComparison {
 	readonly changes: readonly PinChange[];
 	/** The cases that the pin does not hold or whose definition changed, which no verdict counts. */
 	readonly changed: readonly string[];
+	/** Grader tallies of both Conditions for matching Cases only. */
+	readonly graders?: Readonly<Record<string, PinnedGraders>>;
 	/** Pinned Plugin Runs of matching Cases only. */
 	readonly cases: Readonly<Record<string, Pin['cases'][number]['plugin']>>;
 	/** The baseline condition against the pinned baseline condition: what changed without the plugin. */
@@ -127,13 +132,7 @@ export function pinOf({
 			Object.entries(plugins).map(([name, { full }]) => [name, full]),
 		),
 		// The role is read from the current suite, so that a pin survives a change of role.
-		cases: cases.map(({ id, definition, baseline, plugin, observed }) => ({
-			id,
-			definition,
-			baseline,
-			plugin,
-			observed,
-		})),
+		cases: cases.map(({ role: _role, ...entry }) => entry),
 	} satisfies Pin;
 }
 
@@ -145,13 +144,16 @@ export function comparePin(
 	roots?: ReadonlyMap<string, PlannedTurn>,
 ) {
 	const matched = matchedOf(pin.cases, cases);
-	const counted = new Set(matched.map(({ entry: { id } }) => id));
+	const counted = new Set(matched.values().map(({ entry: { id } }) => id));
 
 	return {
 		report: pin.report,
 		startedAt: pin.startedAt,
 		changes: changesOf(pin, inputs),
-		cases: Object.fromEntries(matched.map(({ reference }) => [reference.id, reference.plugin])),
+		graders: Object.fromEntries(graderEntries(matched)),
+		cases: Object.fromEntries(
+			matched.values().map(({ reference }) => [reference.id, reference.plugin]),
+		),
 		changed: cases.reduce<string[]>((ids, { id }) => {
 			if (!counted.has(id)) ids.push(id);
 			return ids;
@@ -167,13 +169,23 @@ interface MatchedCase<Case> {
 	readonly reference: Pin['cases'][number];
 }
 
+function* graderEntries(matched: readonly MatchedCase<PinCase>[]) {
+	for (const {
+		reference: { id, graders },
+	} of matched) {
+		if (typeof graders !== 'undefined') yield [id, graders] as const;
+	}
+}
+
 function matchedOf<Case extends PinCase>(pinnedCases: Pin['cases'], cases: readonly Case[]) {
-	const pinned = new Map(pinnedCases.map(entry => [entry.id, entry]));
+	const pinned = new Map(pinnedCases.values().map(entry => [entry.id, entry]));
+
 	return cases.reduce<MatchedCase<Case>[]>((matched, entry) => {
 		const reference = pinned.get(entry.id);
 		if (typeof reference !== 'undefined' && reference.definition === entry.definition) {
 			matched.push({ entry, reference });
 		}
+
 		return matched;
 	}, []);
 }
