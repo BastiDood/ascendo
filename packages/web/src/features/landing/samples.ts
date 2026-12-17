@@ -24,4 +24,4 @@ export const BRANCHES = [
 		action: 'Replace',
 		prompt: `${AFTER_DAMAGE}\n\nReplace the damaged item on order 1042.`,
 	},
-];
+] as const;

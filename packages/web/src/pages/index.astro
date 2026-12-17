@@ -1,6 +1,6 @@
 ---
 import { Code } from 'astro:components';
-import { cn } from 'tailwind-variants';
+import { tv } from 'tailwind-variants';
 
 import { GradingSpecimen } from '#features/demos/grading-specimen.tsx';
 import { VerdictExplorer } from '#features/demos/verdict-explorer.tsx';
@@ -13,6 +13,16 @@ import LinkButton from '#features/link-button.astro';
 import { TabButton } from '#features/tab-button.tsx';
 import { PAGE_FRAME } from '#layout/frame.ts';
 import BaseLayout from '#layout/index.astro';
+
+const branch = tv({
+	base: 'hidden',
+	variants: {
+		id: {
+			'partial-order': 'group-has-[[value=partial-order]:checked]/branch:block',
+			'damaged-item': 'group-has-[[value=damaged-item]:checked]/branch:block',
+		},
+	},
+});
 ---
 
 <BaseLayout
@@ -25,9 +35,9 @@ import BaseLayout from '#layout/index.astro';
 			aria-hidden="true"
 			class="pointer-events-none absolute inset-0 bg-blueprint mask-[linear-gradient(to_bottom,transparent,black_24rem,black_65%,transparent)] opacity-65"
 		></div>
-		<div class:list={[PAGE_FRAME, 'relative pt-9 pb-14 sm:pt-12 sm:pb-20']}>
+		<div class:list={[PAGE_FRAME, '@container relative pt-9 sm:pt-12']}>
 			<div class="grid grid-cols-12 text-center">
-				<h1 class="col-span-full text-4xl leading-[1.06] font-semibold tracking-[-0.045em] sm:text-[clamp(2.5rem,5.4vw,4.125rem)]">
+				<h1 class="col-span-full text-4xl leading-[1.06] font-semibold tracking-[-0.045em] @2xl:text-5xl @4xl:text-6xl">
 					Prove Statistically Significant Eval Results
 				</h1>
 				<p class="col-span-full mt-4 text-base leading-relaxed text-muted-foreground max-sm:text-balance sm:text-lg xl:col-span-10 xl:col-start-2">
@@ -44,7 +54,9 @@ import BaseLayout from '#layout/index.astro';
 					</LinkButton>
 				</div>
 			</div>
-			<div class="mt-9 sm:mt-10">
+		</div>
+		<div class="relative mt-10 mb-14 border-y border-dashed border-foreground/20 sm:mb-20">
+			<div class={PAGE_FRAME}>
 				<ReportCanvas />
 			</div>
 		</div>
@@ -134,14 +146,7 @@ import BaseLayout from '#layout/index.astro';
 						))}
 					</fieldset>
 					{BRANCHES.map(({ id, prompt }) => (
-						<figure
-							class={cn({
-								'group-has-[[value=damaged-item]:checked]/branch:hidden':
-									id === 'partial-order',
-								'hidden group-has-[[value=damaged-item]:checked]/branch:block':
-									id === 'damaged-item',
-							})}
-						>
+						<figure class={branch({ id })}>
 							<figcaption class="px-4 py-2 font-mono text-xs break-all">
 								+cases/refunds/{id}/+prompt.md
 							</figcaption>

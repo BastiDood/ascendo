@@ -1,6 +1,6 @@
 ---
 import { Code } from 'astro:components';
-import { cn } from 'tailwind-variants';
+import { tv } from 'tailwind-variants';
 
 import { TabButton } from '#features/tab-button.tsx';
 
@@ -11,7 +11,17 @@ const { step } = Astro.props;
 const RUNTIMES = [
 	{ label: 'Claude Code', adapter: 'claude', model: 'claude-sonnet-5-5' },
 	{ label: 'Codex', adapter: 'codex', model: 'YOUR_CODEX_MODEL' },
-];
+] as const;
+
+const example = tv({
+	base: 'not-prose my-4 hidden overflow-hidden rounded-lg border text-sm',
+	variants: {
+		adapter: {
+			claude: 'group-has-[[name=runtime][value=claude]:checked]/runtime:block',
+			codex: 'group-has-[[name=runtime][value=codex]:checked]/runtime:block',
+		},
+	},
+});
 ---
 
 {step === 'install' ? (
@@ -58,14 +68,7 @@ export default {
 } satisfies Config;`,
 				};
 	return (
-		<div
-			class={cn('not-prose my-4 overflow-hidden rounded-lg border text-sm', {
-				'group-has-[[name=runtime][value=codex]:checked]/runtime:hidden':
-					adapter === 'claude',
-				'hidden group-has-[[name=runtime][value=codex]:checked]/runtime:block':
-					adapter === 'codex',
-			})}
-		>
+		<div class={example({ adapter })}>
 			<div class="flex justify-between gap-2 bg-muted/40 px-4 py-2 text-xs text-muted-foreground">
 				<code>{caption}</code>
 				<span>{label}</span>
