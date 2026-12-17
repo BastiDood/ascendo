@@ -2,12 +2,13 @@
 import LOGOTYPE_DARK from './assets/logotype-dark.svg';
 import PROFILE from './assets/profile.svg';
 import ExternalLink from './external-link.astro';
+import { PAGE_FRAME } from './frame.ts';
 
 const REPOSITORY = 'https://github.com/BastiDood/ascendo';
 ---
 
 <footer class="border-t bg-card py-10 text-sm text-muted-foreground">
-	<div class="page-frame">
+	<div class={PAGE_FRAME}>
 		<div class="gap-8 md:flex md:items-start md:justify-between">
 			<a
 				href="/"

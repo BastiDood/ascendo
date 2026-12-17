@@ -3,6 +3,7 @@ import CaseComparison from '#features/docs/case-comparison.astro';
 import { getSections } from '#features/docs/get-sections.ts';
 import LinkButton from '#features/link-button.astro';
 import RegistrationMarks from '#features/registration-marks.astro';
+import { PAGE_FRAME } from '#layout/frame.ts';
 import BaseLayout from '#layout/index.astro';
 
 const sections = await getSections();
@@ -21,7 +22,12 @@ const sections = await getSections();
 			aria-hidden="true"
 			class="pointer-events-none absolute inset-y-0 right-0 w-2/3 bg-[radial-gradient(ellipse,var(--series-1),transparent_68%)] opacity-15"
 		></div>
-		<div class="page-frame relative grid items-center gap-9 py-12 lg:grid-cols-2 lg:gap-20 lg:py-16">
+		<div
+			class:list={[
+				PAGE_FRAME,
+				'relative grid items-center gap-9 py-12 lg:grid-cols-2 lg:gap-20 lg:py-16',
+			]}
+		>
 			<div>
 				<h1 class="text-4xl font-semibold tracking-tight sm:text-5xl">Test Your Plugin</h1>
 				<p class="mt-4 text-lg leading-relaxed text-muted-foreground">
@@ -43,7 +49,7 @@ const sections = await getSections();
 			</div>
 		</div>
 	</section>
-	<nav aria-label="Documentation" class="page-frame divide-y pb-12">
+	<nav aria-label="Documentation" class:list={[PAGE_FRAME, 'divide-y pb-12']}>
 		{sections.map(({ section, pages }) => (
 			<section class="grid items-start gap-4 py-8 md:grid-cols-[1fr_3fr] md:gap-8">
 				<h2 class="text-xl font-semibold tracking-tight">{section}</h2>

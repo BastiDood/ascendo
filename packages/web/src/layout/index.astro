@@ -6,6 +6,7 @@ import LOGOTYPE_DARK from './assets/logotype-dark.svg';
 import OPEN_GRAPH from './assets/open-graph.png';
 import ExternalLink from './external-link.astro';
 import Footer from './footer.astro';
+import { PAGE_FRAME } from './frame.ts';
 
 import './global.css';
 
@@ -70,7 +71,7 @@ const inDocs = Astro.url.pathname.startsWith('/docs/');
 			Skip to Content
 		</a>
 		<header class="sticky top-0 z-30 h-(--header-height) border-b bg-background/85 backdrop-blur-md">
-			<nav class="page-frame flex h-full items-center gap-6">
+			<nav class:list={[PAGE_FRAME, 'flex h-full items-center gap-6']}>
 				<a
 					href="/"
 					class="mr-auto text-title font-semibold text-foreground motion-safe:transition-opacity hover:no-underline hover:opacity-75 shrink-0"

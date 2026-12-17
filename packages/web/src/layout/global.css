@@ -38,15 +38,6 @@
 	white-space: nowrap;
 }
 
-/* The two widths of the site. The header, the footer, and every section lay out their content in the page frame. Prose reads at the measure. */
-@utility page-frame {
-	@apply mx-auto w-full max-w-7xl px-4 sm:px-6;
-}
-
-@utility measure {
-	@apply mx-auto w-full max-w-[80ch];
-}
-
 /* Blueprint paper: a major grid every 56px over a minor grid every 14px. */
 @utility bg-blueprint {
 	background-image:

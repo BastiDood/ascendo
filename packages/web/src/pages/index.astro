@@ -11,6 +11,7 @@ import { BRANCHES, CONFIG } from '#features/landing/samples.ts';
 import TimelineStep from '#features/landing/timeline-step.astro';
 import LinkButton from '#features/link-button.astro';
 import { TabButton } from '#features/tab-button.tsx';
+import { PAGE_FRAME } from '#layout/frame.ts';
 import BaseLayout from '#layout/index.astro';
 ---
 
@@ -24,7 +25,7 @@ import BaseLayout from '#layout/index.astro';
 			aria-hidden="true"
 			class="pointer-events-none absolute inset-0 bg-blueprint mask-[linear-gradient(to_bottom,transparent,black_24rem,black_65%,transparent)] opacity-65"
 		></div>
-		<div class="page-frame relative pt-9 pb-14 sm:pt-12 sm:pb-20">
+		<div class:list={[PAGE_FRAME, 'relative pt-9 pb-14 sm:pt-12 sm:pb-20']}>
 			<div class="grid grid-cols-12 text-center">
 				<h1 class="col-span-full text-4xl leading-[1.06] font-semibold tracking-[-0.045em] sm:text-[clamp(2.5rem,5.4vw,4.125rem)]">
 					Prove Statistically Significant Eval Results
@@ -49,7 +50,12 @@ import BaseLayout from '#layout/index.astro';
 		</div>
 	</section>
 
-	<section class="page-frame grid grid-cols-1 items-center gap-8 pb-16 lg:grid-cols-2 lg:gap-20 lg:pb-24">
+	<section
+		class:list={[
+			PAGE_FRAME,
+			'grid grid-cols-1 items-center gap-8 pb-16 lg:grid-cols-2 lg:gap-20 lg:pb-24',
+		]}
+	>
 		<div>
 			<h2 class="text-3xl font-semibold tracking-tight sm:text-4xl">
 				How much of the gain is noise?
@@ -75,7 +81,12 @@ import BaseLayout from '#layout/index.astro';
 	</section>
 
 	<section class="border-y bg-muted/25">
-		<div class="page-frame grid grid-cols-1 items-center gap-6 py-16 lg:grid-cols-[5fr_6fr] lg:gap-20 lg:py-24">
+		<div
+			class:list={[
+				PAGE_FRAME,
+				'grid grid-cols-1 items-center gap-6 py-16 lg:grid-cols-[5fr_6fr] lg:gap-20 lg:py-24',
+			]}
+		>
 			<div>
 				<h2 class="text-3xl font-semibold tracking-tight sm:text-4xl">
 					File-Based Routing for Evals
@@ -185,7 +196,12 @@ import BaseLayout from '#layout/index.astro';
 		</div>
 	</section>
 
-	<section class="page-frame grid grid-cols-1 items-center gap-6 py-16 lg:grid-cols-[minmax(0,3fr)_2fr] lg:gap-14 lg:py-24">
+	<section
+		class:list={[
+			PAGE_FRAME,
+			'grid grid-cols-1 items-center gap-6 py-16 lg:grid-cols-[minmax(0,3fr)_2fr] lg:gap-14 lg:py-24',
+		]}
+	>
 		<div>
 			<h2 class="text-3xl font-semibold tracking-tight sm:text-4xl">Why did a run fail?</h2>
 			<p class="mt-3 leading-relaxed text-muted-foreground">
@@ -211,7 +227,12 @@ import BaseLayout from '#layout/index.astro';
 			aria-hidden="true"
 			class="pointer-events-none absolute inset-0 bg-blueprint opacity-55 mask-[linear-gradient(to_right,transparent_30%,black)]"
 		></div>
-		<div class="page-frame relative grid grid-cols-1 items-start gap-10 py-16 lg:grid-cols-[2fr_minmax(0,3fr)] lg:gap-16 lg:py-24">
+		<div
+			class:list={[
+				PAGE_FRAME,
+				'relative grid grid-cols-1 items-start gap-10 py-16 lg:grid-cols-[2fr_minmax(0,3fr)] lg:gap-16 lg:py-24',
+			]}
+		>
 			<div>
 				<h2 class="text-3xl font-semibold tracking-tight sm:text-4xl">
 					Run Your First Evaluation
