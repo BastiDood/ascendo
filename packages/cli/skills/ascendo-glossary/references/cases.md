@@ -15,20 +15,33 @@ If you move a Case, its ID changes. Ascendo then runs it again. The report lists
 
 `+prompt.md` accepts only these keys:
 
-| Key                  | Value                                                                                                                                               |
-| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `role`               | Required. `target` or `canary`.                                                                                                                     |
-| `votes`              | Default Votes per Judge for this Case. Use a positive integer. Overrides `votes` in `+config.ts`.                                                   |
-| `zeroOnFailure`      | Override the Suite default for zeroing the Run Score on failure.                                                                                    |
-| `propagateOnFailure` | Override the Suite default for failing `asc run` on a failed Plugin check.                                                                          |
-| `triggers`           | The skills and agents expected to fire. See [Triggers](#triggers).                                                                                  |
-| `harness`            | IDs of the Agent Runtimes to run the Case. Default: every Agent Runtime in `+config.ts`.                                                            |
-| `plugins`            | Plugins to load. Default: `plugins` in `+config.ts`.                                                                                                |
-| `servers`            | Replaces the `servers` list from `+config.ts`.                                                                                                      |
-| `after`              | The Turn to continue, written as `<conversation>/<turn>`.                                                                                           |
-| `claude`, `codex`    | Settings for that Agent Runtime in this Case only (e.g., `{ claude: { maxTurns: 20 } }`). If you gave the Agent Runtime an `id`, use it as the key. |
+| Key                         | Value                                                                                                               |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `role`                      | Required. `target` or `canary`.                                                                                     |
+| `judge.votes`               | Default Votes per Judge for this Case. Use a positive integer. Overrides `judge.votes` in `+config.ts`.             |
+| `grader.zeroOnFailure`      | Override the Suite default for zeroing the Run Score on failure.                                                    |
+| `grader.propagateOnFailure` | Override the Suite default for failing `asc run` on a failed Plugin check.                                          |
+| `triggers`                  | The skills and agents expected to fire. See [Triggers](#triggers).                                                  |
+| `harness`                   | A nonempty list of Agent Runtime IDs or a map from IDs to overrides. Omit it to run every configured Agent Runtime. |
+| `session.plugins`           | Plugins to load. Default: `session.plugins` in `+config.ts`.                                                        |
+| `session.servers`           | Replaces the `session.servers` list from `+config.ts`.                                                              |
+| `after`                     | The Turn to continue, written as `<conversation>/<turn>`.                                                           |
 
-A Case with `after` starts where its Turn left off. It uses the `plugins` and `servers` of the Turn and cannot set them itself. It also has no `+world.ts` or `+workspace/`.
+Both `harness: [claude]` and `harness: { claude: { maxTurns: 20 } }` run only Claude Code. To include Codex with its defaults, give it an empty mapping. Use the IDs from `+config.ts`. Unknown IDs fail discovery.
+
+```yaml
+role: target
+harness:
+  claude:
+    maxTurns: 20
+  codex: {}
+judge:
+  votes: 5
+grader:
+  propagateOnFailure: true
+```
+
+A Case with `after` starts where its Turn left off. It uses the `session.plugins` and `session.servers` of the Turn and cannot set them itself. It also has no `+world.ts` or `+workspace/`.
 
 ## Triggers
 
@@ -55,15 +68,15 @@ The report shows the Trigger counts beside the score. It flags the Case `MISSED`
 ## Servers
 
 - Give each Case no more servers than necessary. An edit to the catalog affects every Case that receives the Fake Server. A private handler edit affects only Generations and Recordings that ran it.
-- If `servers` does not list a server of your plugin, the Run behaves as if the user never connected that server.
-- If `servers` does not list a Fake Server, that server sees no calls and `db` has no database for it. A Grader that expects zero calls to it passes.
+- If `session.servers` does not list a server of your plugin, the Run behaves as if the user never connected that server.
+- If `session.servers` does not list a Fake Server, that server sees no calls and `db` has no database for it. A Grader that expects zero calls to it passes.
 
 ## Worlds
 
 `+world.ts` default-exports a `World`. It holds the starting `rows` of each server by table and the `faults` of each server by Tool. A fault is an injected error.
 
 - A Case has exactly one World. To test another start state, write another Case.
-- Servers absent from the World start empty. The World cannot fill a view or a server outside the `servers` of the Case.
+- Servers absent from the World start empty. The World cannot fill a view or a server outside the `session.servers` of the Case.
 - If the World has rows, `+config.ts` needs a database adapter.
 - A fault turns a Tool result into a Tool error. With `attempt`, only that numbered call in each Run fails. Without it, all of them do.
 - A fault cannot depend on the input of the call.

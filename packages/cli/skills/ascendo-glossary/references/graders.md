@@ -7,7 +7,7 @@ Choose what a failed check should do. Code Graders, presets, and Judges accept b
 - Set `zeroOnFailure: true` to give the Run a Run Score of 0 in either Condition.
 - Set `propagateOnFailure: true` to flag the Case and fail `asc run` if the check fails on any Plugin Run. This setting alone leaves the Run Score unchanged.
 
-Set either flag in `+config.ts` for the Suite or in the front matter of `+prompt.md` for one Case. Each Grader inherits each flag independently. Override either flag in the code Grader's export or the Judge's front matter. Use `false` to disable an inherited `true`.
+Set either flag under `grader` in `+config.ts` for the Suite or under `grader` in the front matter of `+prompt.md` for one Case. Each Grader inherits each flag independently. Override either flag in the code Grader's export or the Judge's front matter. Use `false` to disable an inherited `true`.
 
 Changing only a Suite or Case default preserves cached scores and Votes. Check the Pin comparison for Cases where a Grader's effective setting changed.
 
@@ -114,9 +114,9 @@ Ascendo reruns every code Grader on the stored Runs at each `asc run`. Set `cach
 
 A `.md` Grader is a Judge. Its body is the rubric. A model grades the Run against the rubric in a read-only session. The working directory of that session holds the normalized main conversation and a copy of the final Workspace.
 
-Each Judge inherits `votes` from `+prompt.md` or else from `+config.ts`. For example, set `votes: 5` in one Case and `votes: 1` in one of its Judges. That Judge casts one Vote per Run. The other Judges in the Case inherit five.
+Each Judge inherits `judge.votes` from `+prompt.md` or else from `+config.ts`. For example, set `judge: { votes: 5 }` in one Case and `votes: 1` in one of its Judges. That Judge casts one Vote per Run. The other Judges in the Case inherit five.
 
-The Judge's front matter can set `votes` (a positive integer), `weight` (default 1), `zeroOnFailure`, and `propagateOnFailure`. It can also override settings of the judging Agent Runtime under `claude` or `codex` (or its `id`).
+The Judge's front matter can set `votes` (a positive integer), `weight` (default 1), `zeroOnFailure`, and `propagateOnFailure`. It can also override settings of the judging Agent Runtime under `harness.<id>`. Use the ID of the Agent Runtime that casts the Votes. The map only supplies overrides.
 
 A Judge scores 1 when more than half of its votes are `PASS`. A tie fails. Each Agent Runtime judges its own Runs. To have another Agent Runtime judge them (e.g., one with a stronger model), name it in `judge`.
 

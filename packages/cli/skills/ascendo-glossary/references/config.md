@@ -6,22 +6,34 @@
 
 `evals/+config.ts` default-exports a `Config` from `@ascendo/core`.
 
-| Key                        | Value                                                                                                                                                                                                                                                                                                           |
-| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `harness`                  | Required. One Agent Runtime or a list. `claude({ ... })` from `@ascendo/adapter-claude` sets up Claude Code. `codex({ ... })` from `@ascendo/adapter-codex` sets up Codex. Each takes its own settings, an optional `id`, and an optional `judge`. See [Claude Code](./claude-code.md) and [Codex](./codex.md). |
-| `database`                 | The database adapter for the Fake Servers (e.g., `DRIZZLE` from `@ascendo/state-drizzle`). You need it for a `+schema.ts` or a World with rows.                                                                                                                                                                 |
-| `concurrency`              | How many sessions run at once. Runs, Judge votes, and Conversation recordings all count. The Runs of one Case and side run one after another to share the prompt cache. Slots stay empty when fewer Case and side pairs have Runs left. Default: 1.                                                             |
-| `maxRuns`                  | The most Runs per Case and side that `asc run full` plans for a Role. Defaults to 5. Minimum 3.                                                                                                                                                                                                                 |
-| `votes`                    | Default Votes per Judge. Use a positive integer. Defaults to 3. Each Case or Judge can override it.                                                                                                                                                                                                             |
-| `zeroOnFailure`            | Set the Run Score to zero when a Grader fails in either Condition. Defaults to `false`.                                                                                                                                                                                                                         |
-| `propagateOnFailure`       | Fail `asc run` when a Grader fails on a Plugin Run. Defaults to `false`.                                                                                                                                                                                                                                        |
-| `servers`                  | Fake Servers for Cases and first Turns. Defaults to all. Use `[]` for none.                                                                                                                                                                                                                                     |
-| `plugins`                  | The plugins every Case loads. Default: every plugin in the directory.                                                                                                                                                                                                                                           |
-| `dangerouslyDeclaredReads` | What the scripts of each plugin read, by plugin name. See [Declared Script Reads](#declared-script-reads). Default: no declarations.                                                                                                                                                                            |
+| Key                         | Value                                                                                                                                                                                                                                                                                                           |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `harness`                   | Required. One Agent Runtime or a list. `claude({ ... })` from `@ascendo/adapter-claude` sets up Claude Code. `codex({ ... })` from `@ascendo/adapter-codex` sets up Codex. Each takes its own settings, an optional `id`, and an optional `judge`. See [Claude Code](./claude-code.md) and [Codex](./codex.md). |
+| `database`                  | The database adapter for the Fake Servers (e.g., `DRIZZLE` from `@ascendo/state-drizzle`). You need it for a `+schema.ts` or a World with rows.                                                                                                                                                                 |
+| `concurrency`               | How many sessions run at once. Runs, Judge votes, and Conversation recordings all count. The Runs of one Case and side run one after another to share the prompt cache. Slots stay empty when fewer Case and side pairs have Runs left. Default: 1.                                                             |
+| `maxRuns`                   | The most Runs per Case and side that `asc run full` plans for a Role. Defaults to 5. Minimum 3.                                                                                                                                                                                                                 |
+| `judge.votes`               | Default Votes per Judge. Use a positive integer. Defaults to 3. Each Case or Judge can override it.                                                                                                                                                                                                             |
+| `grader.zeroOnFailure`      | Set the Run Score to zero when a Grader fails in either Condition. Defaults to `false`.                                                                                                                                                                                                                         |
+| `grader.propagateOnFailure` | Fail `asc run` when a Grader fails on a Plugin Run. Defaults to `false`.                                                                                                                                                                                                                                        |
+| `session.servers`           | Fake Servers for Cases and first Turns. Defaults to all. Use `[]` for none.                                                                                                                                                                                                                                     |
+| `session.plugins`           | The plugins every Case loads. Default: every plugin in the directory.                                                                                                                                                                                                                                           |
+| `dangerouslyDeclaredReads`  | What the scripts of each plugin read, by plugin name. See [Declared Script Reads](#declared-script-reads). Default: no declarations.                                                                                                                                                                            |
 
-If a Suite has two Agent Runtimes, give them different IDs. The ID names the reports of the Agent Runtime, its Pin, and its front matter key.
+If a Suite has two Agent Runtimes, give them different IDs. The ID names the reports of the Agent Runtime, its Pin, and its key under `harness` in front matter.
 
-Set defaults for each Agent Runtime in `+config.ts`. A Case or Turn overrides individual settings under the Agent Runtime ID in its front matter. Both Plugin Runs and Baseline Runs use the override for that Case or Turn only.
+Set defaults for each Agent Runtime in `+config.ts`. A Case or Turn overrides settings under `harness.<id>` for both Conditions. A Case runs only on the IDs it lists. An unknown ID fails discovery.
+
+Use nested objects for the defaults that a Case can override. The Suite's `judge.votes` sets the number of Votes. The `judge` option of an Agent Runtime chooses which Agent Runtime casts them.
+
+```ts
+export default {
+	harness: claude({ model: 'claude-sonnet-5-5' }),
+	maxRuns: 5,
+	session: { plugins: ['support'], servers: ['orders'] },
+	judge: { votes: 3 },
+	grader: { zeroOnFailure: true },
+} satisfies Config;
+```
 
 ## Declared Script Reads
 

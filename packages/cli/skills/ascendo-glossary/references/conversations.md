@@ -3,9 +3,9 @@
 Use a Conversation when a Case needs history beyond what a World can set up (e.g., earlier agent replies or files written by the agent). Each user message in it is a **Turn**. The files live in `+conversations/<conversation>/`:
 
 - `+world.ts` and `+workspace/`: the start state for every first Turn.
-- `<turn>.md`: one user message. Set `after: <turn>` in its front matter to follow another message. Only Turns of the same Conversation can be named there. When several Turns follow the same message, the Conversation branches into separate histories. A first Turn can set `plugins` and `servers`. Later ones inherit both from their predecessor.
+- `<turn>.md`: one user message. Set `after: <turn>` in its front matter to follow another message. Only Turns of the same Conversation can be named there. When several Turns follow the same message, the Conversation branches into separate histories. A first Turn can set `session.plugins` and `session.servers`. Later ones inherit both from their predecessor. A Turn can use a `harness` map for overrides without selecting which Agent Runtimes run the Case.
 
-To continue a Turn, set `after: <conversation>/<turn>` in the front matter of a Case. The Case starts where the Turn left off. It has no `+world.ts`, `+workspace/`, `plugins`, or `servers` of its own. Injected errors still come from the World of the Conversation.
+To continue a Turn, set `after: <conversation>/<turn>` in the front matter of a Case. The Case starts where the Turn left off. It has no `+world.ts`, `+workspace/`, or `session` of its own. Injected errors still come from the World of the Conversation.
 
 ## What a Continuing Case Measures
 
