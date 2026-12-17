@@ -122,7 +122,9 @@ asc pin codex a41c52e3  # Replace both IDs with those from your report.
 
 `asc run full` continues from the stored runs. It adds a second wave that sizes each verdict to its target. `maxRuns` in `+config.ts` caps the total at 5 runs per case and side by default.
 
-`asc pin` retains the reviewed report as an immutable pin. Commit `.ascendo/pins/` to share the snapshots and current selection. Use `asc pin list codex` to see the history and `asc pin select codex <report-id>` to restore an earlier reference. Every later `asc run` compares its results with the pin. A regression against the pin gives exit code 2. Exceeding a grader's `maxFailureRate` gives exit code 3 even without a pin. It takes precedence over a regression. A stop takes precedence over both.
+`asc pin` retains the reviewed report as an immutable pin. Commit `.ascendo/pins/` to share the snapshots and current selection. Use `asc pin list codex` to see the history and `asc pin select codex <report-id>` to restore an earlier reference. Every later `asc run` compares its results with the pin.
+
+A failed grader requirement gives exit code 3. It takes precedence over a plugin regression against the pin (exit code 2). A stop takes precedence over both. A grader can exceed `enforcement.maxFailureRate` even without a pin. If a requirement needs a missing pin, the evidence is unresolved (exit code 4) unless a higher-priority outcome applies.
 
 ## Update a Skill
 
@@ -132,7 +134,7 @@ Start with the Suite. Measure the current skill and its revision against the sam
 2. Run `asc run lite` before editing the skill. Look for the expected failure in the transcript. A new or revised Case has no historical comparison. It can fail without a `REGRESSED` Verdict. If the skill already succeeds for the right reason, you may only need the new coverage.
 3. Run `asc run full` on the unchanged skill. If you chose Roles based on earlier scores, use `asc run full --refresh all` on the whole Suite. Review the report and run `asc pin <harness-id> <report-id>`. This Pin records the starting point even if the skill still fails the new Case.
 4. Edit the skill and repeat `asc run lite` after each edit. Compare Plugin Runs with the Pin. Keep the Suite fixed. If you need to correct a Case, repeat steps 2 and 3 with the original skill.
-5. When the candidate meets your criteria, run `asc run full --refresh all` once on the whole Suite. Check that fresh Runs support the improvement and that Canaries still hold. Resolve failure limit breaches and any inconclusive evidence that affects the decision.
+5. When the candidate meets your criteria, run `asc run full --refresh all` once on the whole Suite. Check that fresh Runs support the improvement and that Canaries still hold. Resolve failed Grader requirements and any inconclusive evidence that affects the decision.
 6. Run `asc pin <harness-id> <report-id>` with the accepted confirmation report ID. Commit the updated Pin.
 
 ## Agent Skills

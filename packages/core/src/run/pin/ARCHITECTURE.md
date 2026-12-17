@@ -23,7 +23,7 @@ The Pin holds the ID and `startedAt` of its report, the inputs that may change, 
 
 The Pin stores a digest for each Case definition. If a Pin uses a different definition of the inputs, the digest cannot establish equivalence. The report lists that Case under `changed`. The Pin and its selection stay intact.
 
-The Case definition uses the same Judge digests as the judgement keys. When every Code Grader has `cache: true` it also uses the Code Grader digests from the grade keys. It covers the ID, effective weight, and effective `zeroOnFailure` of each Grader. The scope that supplies a default and the enforcement setting play no part in scoring.
+The Case definition uses the same Judge digests as the judgement keys. When every Code Grader has `cache: true` it also uses the Code Grader digests from the grade keys. It covers the ID, effective weight, and effective `zeroOnFailure` of each Grader. Enforcement settings play no part in scoring or Case matching. A change to a requirement can therefore reuse cached evidence. Regrading the cached evidence or collecting a fresh, independent validation may be needed to calibrate a threshold.
 
 - Each Judge contributes the inputs to its Votes. These include the rubric, the system prompt, the rendering version, the judge Harness and its settings, the overrides for that Harness, and the effective Vote count. Moving a default or changing only enforcement in front matter preserves the comparison unless the file itself is also an input to code.
 - Each Code Grader contributes its source, its imports and their resolutions, and the shared files of `+graders/`. Its trace depends on the normalization version and the Tool names of every Fake Server even outside the Server Set. A Code Grader without `cache: true` can read every file in `+graders/`. Its Case therefore covers that whole directory including the original Judge files. An edit to executable source always counts even if it only changes a setting.
@@ -34,7 +34,7 @@ A Harness that judges its own Runs shares its model settings with its Votes. A c
 
 ## Comparisons
 
-The Pin keeps each available Grader's completed Run count, pass count, and score total per Condition. A matching Case definition and Grader ID allow the report to compare Plugin Effects. Change since Pin subtracts the pinned Plugin Effect from the current one. It affects no Verdict or exit code. Missing tallies leave the comparison unavailable.
+The Pin keeps each available Grader's completed Run count, pass count, and score total per Condition. A matching Case definition and Grader ID allow the report to compare Plugin Effects. Each value in Changes Since Pin subtracts the pinned Plugin Effect from the current one. This comparison affects no Verdict. It can block the command when a Grader requirement limits the Drop. Missing tallies leave descriptive comparisons unavailable. Enforcement against a Pin requires a matched Case and the required completed Grader tallies in the selected Pin. A missing reference or tally is unresolved evidence.
 
 The Plugin tally can also hold the counts of passed and finished Runs and the breakdown by Trigger. These support Case diagnostics. A tally without them still contributes to the Verdict.
 
@@ -54,7 +54,7 @@ Both comparisons use the `non-regression` test with $\delta = 0.1$ for both Role
 
 The `non-regression` test is a non-inferiority test that also reports superiority when the interval lies above 0. Both read the same interval. This is a closed test procedure. Neither therefore needs a correction for multiplicity. A Plugin change should make no Role worse. The Role therefore does not change the rule.
 
-In either Mode, a Plugin Condition that is `REGRESSED` against the Pin in any Role gives exit code 2 unless a stop or a failure limit breach takes precedence. Pinning a report never waives a failure limit breach. The nominal one-sided error at the margin is 2.5% per Role. Actual error rates can differ when Runs share evidence.
+In either Mode, a Plugin Condition that is `REGRESSED` against the Pin in any Role gives exit code 2 unless a stop or a failed Grader requirement takes precedence. Pinning a report never waives a failed Grader requirement. The nominal one-sided error at the margin is 2.5% per Role. Actual error rates can differ when Runs share evidence.
 
 `lite` compares the First Wave of each Condition with the pinned Runs. The Second Wave of `full` sizes the comparison against the Baseline Condition. Each Pin comparison gives its own estimate of `detectable`. The interval alone decides whether the Role sustained its score within the margin.
 
@@ -68,7 +68,7 @@ For each Condition of each Case, the Pin holds the union of the Observations of 
 
 A conflict has these effects:
 
-- `asc run` prints it before any Session. A Pin conflict alone gives exit code 5. Stops, failure limit breaches, regressions, and unresolved evidence take precedence.
+- `asc run` prints it before any Session. A Pin conflict alone gives exit code 5. Stops, failed Grader requirements, regressions, and unresolved evidence take precedence.
 - `asc pin` fails and writes no Pin.
 - The message gives the order that keeps every comparison: restore the pinned Plugin, run and pin the changed Cases, and then reapply the Plugin change.
 - To accept a new reference without a comparison, the author removes only `current` before pinning the accepted report. The previous snapshots remain available.

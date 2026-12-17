@@ -33,7 +33,7 @@ The checkout lock is shared by `asc run` through its HTML pages and by `asc pin 
 
 When a Second Wave increases the planned total, `asc run full` announces the new total and the additional Runs on standard error before the next progress line. The notice uses yellow when standard error supports color. The total spans all Roles and Harnesses.
 
-`asc run` prints one progress line for each finished Run and the terminal report of each Harness through the ANSI reporter. Its last line of each Harness gives the first 8 characters of the report ID. `asc pin` takes that prefix. The terminal report prints the section "Disclosed Runs" after "Pessimized Runs". Each disclosed Run names the declared scripts of each Plugin with each call and each line of output that named them. Its warning says that the reuse trusts `dangerouslyDeclaredReads` to list every file that the scripts can read.
+`asc run` prints one progress line for each finished Run and the terminal report of each Harness through the ANSI reporter. Its last line of each Harness gives the first 8 characters of the report ID. `asc pin` takes that prefix. The terminal report uses the sections "Grader Requirements Failed", "Unresolved Evidence", and "Grader Comparisons" for enforcement findings. It prints "Disclosed Runs" after "Pessimized Runs". Each disclosed Run names the declared scripts of each Plugin with each call and each line of output that named them. Its warning says that the reuse trusts `dangerouslyDeclaredReads` to list every file that the scripts can read.
 
 The HTML reporter is an optional peer. When the project installs it, `asc run` also writes a page of each report below `.ascendo/local/html/harnesses/<harness>/` with the name of the JSON report and the extension `.html`. Without it, `asc run` writes no page. A missing module skips the pages. Any other failure to load the reporter fails the Invocation before the Suite runs. The CLI owns the HTML pages. `asc clean` therefore deletes them too. A page marks an Attempt with a Disclosure by a disclosure icon next to the pessimization icon. Its legend explains both icons.
 
@@ -47,14 +47,14 @@ An error that ends a command prints as the formatted chain of its causes. The co
 
 The first matching row across all Harnesses decides the exit code. The report keeps every finding.
 
-| Code  | Meaning                                                                            |
-| ----- | ---------------------------------------------------------------------------------- |
-| `130` | Ctrl+C interrupted the Invocation.                                                 |
-| `1`   | A command failed or a stop ended a Harness.                                        |
-| `3`   | A Grader exceeded its Plugin failure limit.                                        |
-| `2`   | A Role of the Plugin Condition is `REGRESSED` against the Pin.                     |
-| `4`   | A failure limit remains unresolved or a selected Case has no completed Plugin Run. |
-| `5`   | A Pin conflict remains.                                                            |
-| `0`   | None of the above.                                                                 |
+| Code  | Meaning                                                                                |
+| ----- | -------------------------------------------------------------------------------------- |
+| `130` | Ctrl+C interrupted the Invocation.                                                     |
+| `1`   | A command failed or a stop ended a Harness.                                            |
+| `3`   | A Grader requirement failed, including an absolute Plugin failure limit.               |
+| `2`   | A Role of the Plugin Condition is `REGRESSED` against the Pin.                         |
+| `4`   | Required Grader evidence is unresolved or a selected Case has no completed Plugin Run. |
+| `5`   | A Pin conflict remains.                                                                |
+| `0`   | None of the above.                                                                     |
 
 The checks apply to both Modes and to subsets. A failed Baseline check alone never blocks an Invocation.
