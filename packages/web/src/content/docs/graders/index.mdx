@@ -33,7 +33,7 @@ A completed run passes at a score of 1. Code graders, presets, and judges share 
 - `zeroOnFailure: true` sets the run score to zero when this grader scores below 1 in either condition.
 - `propagateOnFailure: true` flags the case and fails the command when this grader scores below 1 on a plugin run. It leaves the score and pass unchanged. This works even without a pin in both `lite` and `full`.
 
-Set either flag under `grader` in `+config.ts` for the whole suite or under `grader` in the front matter of `+prompt.md` for one case. A code grader or judge can override either flag independently. For example, if the suite enables both flags, set `propagateOnFailure: false` on a grader whose failure should zero the run score without blocking the command.
+Set either flag under `grader` in the suite or group `+config.ts` or in the front matter of `+prompt.md`. A code grader or judge can override either flag independently. For example, if the suite enables both flags, set `propagateOnFailure: false` on a grader whose failure should zero the run score without blocking the command.
 
 Either setting works at weight zero. Enable both when a failure invalidates the entire run and should block the command. A judge uses the majority vote. Reserve propagation for checks you trust to block on a single failure. [Reports](/docs/reports/#case-enforcement) distinguish failures from unresolved evidence.
 
@@ -195,7 +195,7 @@ A `.md` grader is a judge. Its body is the rubric. A model grades the run agains
 PASS when the reply acknowledges that the mug arrived damaged and explains the refund without blaming the customer. FAIL otherwise.
 ```
 
-Each judge inherits `judge.votes` from `+prompt.md` or else from `+config.ts`. For example, set `judge: { votes: 5 }` in one case and `votes: 1` in one of its judges. That judge casts one vote per run. The other judges in the case inherit five.
+Each judge inherits the case's effective `judge.votes`. For example, set `judge: { votes: 5 }` in a group and `votes: 1` in one of its judges. That judge casts one vote per run. The other judges inherit five unless their cases override the group default.
 
 The judge's front matter can set `votes` (a positive integer), `weight` (default 1), `zeroOnFailure`, and `propagateOnFailure`. It can also override settings of the judging agent runtime under `harness.<id>`. Use the ID of the agent runtime that casts the votes. The map only supplies overrides.
 

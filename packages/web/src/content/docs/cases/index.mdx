@@ -36,7 +36,7 @@ The block between `---` markers is the [front matter](#front-matter). The agent 
 
 ## Files of a Case
 
-Each case is a directory below `+cases/` that holds a `+prompt.md`. Its path there is its ID, such as `support/refund-eligible-item`. Directories above it only serve as groups. They pass nothing down. A directory cannot be both a case and a group.
+Each case is a directory below `+cases/` that holds a `+prompt.md`. Its path there is its ID, such as `support/refund-eligible-item`. The directories that contain cases are groups. A directory cannot be both a case and a group.
 
 | File          | Contents                                                                                                   |
 | ------------- | ---------------------------------------------------------------------------------------------------------- |
@@ -51,6 +51,18 @@ Each case is a directory below `+cases/` that holds a `+prompt.md`. Its path the
 > [!NOTE] Names That Ascendo Fixes
 > Ascendo fixes every name that starts with `+`. You choose all other names. Ascendo ignores files and directories whose names start with `_`. Other files can still import them.
 
+## Group Defaults
+
+Put `+config.ts` in a group directory to set defaults for its cases and nested groups. The group must contain at least one public case at any depth. Default-export an object with `grader` for failure settings and `judge` for the vote count. For example, put this in `evals/+cases/support/+config.ts` to give each judge in `support` five votes per run.
+
+```ts
+import type { GroupConfig } from '@ascendo/core';
+
+export default { judge: { votes: 5 } } satisfies GroupConfig;
+```
+
+Each omitted key inherits from the immediate parent. Top-level groups and cases inherit from the suite. Set a key in case front matter to override the inherited default. This also applies to cases that continue a turn. For failure settings, use `false` to override an inherited `true`.
+
 ## Front Matter
 
 `+prompt.md` accepts only these keys:
@@ -58,9 +70,9 @@ Each case is a directory below `+cases/` that holds a `+prompt.md`. Its path the
 | Key                         | Value                                                                                                               |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | `role`                      | Required. `target` or `canary`.                                                                                     |
-| `judge.votes`               | Default votes per judge for this case. Use a positive integer. Overrides `judge.votes` in `+config.ts`.             |
-| `grader.zeroOnFailure`      | Override the suite default for zeroing the run score on failure.                                                    |
-| `grader.propagateOnFailure` | Override the suite default for failing `asc run` on a failed plugin check.                                          |
+| `judge.votes`               | Override the inherited number of votes per judge. Use a positive integer.                                           |
+| `grader.zeroOnFailure`      | Override the inherited setting for zeroing the run score on failure.                                                |
+| `grader.propagateOnFailure` | Override the inherited setting for failing `asc run` on a failed plugin check.                                      |
 | `triggers`                  | The skills and agents expected to fire. See [Triggers](#triggers).                                                  |
 | `harness`                   | A nonempty list of agent runtime IDs or a map from IDs to overrides. Omit it to run every configured agent runtime. |
 | `session.plugins`           | Plugins to load. Default: `session.plugins` in `+config.ts`.                                                        |

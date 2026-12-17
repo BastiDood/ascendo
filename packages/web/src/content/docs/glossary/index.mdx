@@ -16,6 +16,8 @@ Start with a [case](#case) to see what you test. Follow a [run](#run) to see wha
   settings.
 - <strong id="case">Case</strong>: one test. It has a prompt, a role, a start state, and graders.
   Its path below `+cases/` is its ID. See [Cases](/docs/cases/).
+- <strong id="group">Group</strong>: a directory below `+cases/` that can hold cases and other
+  groups. It can set [grader and judge defaults](/docs/cases/#group-defaults) for them.
 - <strong id="pending-case">Pending Case</strong>: a case that needs a new agent session in either
   condition. See [List Pending Cases](/docs/configuration/#list-pending-cases).
 - <strong id="version-mismatch">Version Mismatch</strong>: a session, continued turn, or vote used a
@@ -107,6 +109,11 @@ Each name links to the page that covers it.
 		/>
 		<Entry name="+cases/">
 			<Entry name="<group>/">
+				<Entry
+					name="+config.ts"
+					href="/docs/cases/#group-defaults"
+					note="Grader and judge defaults. Optional."
+				/>
 				<Entry name="<case>/" href="/docs/cases/" note="One case.">
 					<Entry
 						name="+prompt.md"
