@@ -15,14 +15,16 @@ export class DuplicateHarnessError extends AscendoError {
 	}
 }
 
-/** A case names a harness in `harness` that `+config.ts` does not list. */
+/** A front matter names an ID outside the applicable set of Harnesses. */
 export class UnknownHarnessError extends AscendoError {
 	override readonly name = 'UnknownHarnessError';
 	readonly owner: string;
 	readonly harness: string;
 
-	constructor(owner: string, harness: string) {
-		super(`${owner} names the harness ${harness}, which +config.ts does not list.`);
+	constructor(owner: string, harness: string, ids: ReadonlySet<string>) {
+		super(
+			`${owner} names an unknown Harness ID "${harness}" under harness. Use a configured ID from +config.ts: ${[...ids].join(', ')}.`,
+		);
 		this.owner = owner;
 		this.harness = harness;
 	}
@@ -45,17 +47,19 @@ export function checkHarnessIds(harnesses: readonly Harness[]) {
 		if (seen.has(id)) throw new DuplicateHarnessError(id);
 		seen.add(id);
 	}
-	return seen;
 }
 
 /** A Case runs on every configured Harness unless it selects a subset. */
 export function selectHarnesses(
 	owner: string,
-	set: readonly string[] | undefined,
+	selection: Iterable<string> | undefined,
 	ids: ReadonlySet<string>,
 ) {
-	if (typeof set === 'undefined') return ids;
-	const unknown = set.find(id => !ids.has(id));
-	if (typeof unknown !== 'undefined') throw new UnknownHarnessError(owner, unknown);
-	return new Set(set);
+	if (typeof selection === 'undefined') return ids;
+	const selected = new Set<string>();
+	for (const id of selection) {
+		if (!ids.has(id)) throw new UnknownHarnessError(owner, id, ids);
+		selected.add(id);
+	}
+	return selected;
 }

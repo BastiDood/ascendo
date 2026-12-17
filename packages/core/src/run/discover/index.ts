@@ -27,13 +27,13 @@ import {
 	type ConversationFiles,
 	type TurnFile,
 } from './conversations.ts';
-import { checkHarnessIds, selectHarnesses, judgesOf } from './harnesses.ts';
+import { checkHarnessIds, judgesOf } from './harnesses.ts';
 import {
 	ConfigModule,
 	GraderModule,
-	FrontMatterRecord,
+	type HarnessSelection,
 	parseSuiteFile,
-	splitOverrides,
+	resolveHarnesses,
 	JudgeFields,
 	inheritFailures,
 	inheritGrading,
@@ -172,8 +172,12 @@ export async function discoverSuite(suite: string, plugins: readonly DiscoveredP
 	]);
 
 	const harnesses = harnessesOf(config);
-	const ids = checkHarnessIds(harnesses);
-	const defaults = { harnesses, judgeHarnesses: judgesOf(harnesses), grading: config };
+	checkHarnessIds(harnesses);
+	const defaults = {
+		harnesses,
+		judgeHarnesses: judgesOf(harnesses),
+		grading: config,
+	};
 
 	const [servers, cases, conversations] = await Promise.all([
 		Promise.all(
@@ -216,7 +220,6 @@ export async function discoverSuite(suite: string, plugins: readonly DiscoveredP
 		known,
 		fallback: pluginSetOf('+config.ts', config.plugins, names, known),
 		servers: selectServers('+config.ts', config.servers, { suite: servers, set: servers }),
-		harnesses: ids,
 		database: config.database,
 		scopes: [...scopes],
 	};
@@ -299,7 +302,7 @@ async function loadCase(
 	{ harnesses, judgeHarnesses, grading }: CaseDefaults,
 ) {
 	const [
-		{ frontMatter: promptFields, overrides, body },
+		{ frontMatter: promptFields, overrides, body, selected },
 		loadedWorld,
 		loadedGraders,
 		loadedJudges,
@@ -324,6 +327,7 @@ async function loadCase(
 	return {
 		id,
 		directory: join(suite, '+cases', id),
+		harness: selected,
 		prompt: body,
 		overrides,
 		frontMatter,
@@ -387,7 +391,6 @@ interface Links {
 	readonly known: ReadonlySet<string>;
 	readonly fallback: readonly string[];
 	readonly servers: ServerSelection<Server>;
-	readonly harnesses: ReadonlySet<string>;
 	readonly database: DatabaseAdapter | undefined;
 	readonly scopes: readonly HarnessScopes[];
 }
@@ -432,17 +435,16 @@ function linkConversation(
 function linkCase(
 	{ frontMatter, world, workspace, ...evalCase }: LoadedCase,
 	turns: ReadonlyMap<string, Turn>,
-	{ known, fallback, servers, database, scopes, harnesses }: Links,
+	{ known, fallback, servers, database, scopes }: Links,
 ) {
 	const { role, triggers } = frontMatter;
 	const owner = `Case ${evalCase.id}`;
-	const harness = selectHarnesses(owner, frontMatter.harness, harnesses);
+	const { harness } = evalCase;
 	const ownScopes = scopes.filter(([id]) => harness.has(id));
 	if (typeof frontMatter.after === 'undefined') {
 		const set = pluginSetOf(owner, frontMatter.plugins, fallback, known);
 		const linked: Writable<Case> = {
 			...evalCase,
-			harness,
 			role,
 			plugins: set,
 			triggers: resolveTriggers(evalCase.id, triggers, set, ownScopes),
@@ -460,7 +462,6 @@ function linkCase(
 	const continues = continuedTurn(owner, turns, frontMatter.after);
 	return {
 		...evalCase,
-		harness,
 		role,
 		plugins: continues.plugins,
 		triggers: resolveTriggers(evalCase.id, triggers, continues.plugins, ownScopes),
@@ -484,8 +485,8 @@ async function loadJudge(suite: string, { id, file }: GraderFile, harnesses: rea
 	return { id, frontMatter, overrides, rubric: body };
 }
 
-/** The section of each harness of `harnesses` is taken out of the front matter before it parses strictly. */
-async function loadMarkdown<FrontMatter>(
+/** Validate file fields before checking each named Harness against its own override schema. */
+async function loadMarkdown<FrontMatter extends { harness?: HarnessSelection }>(
 	suite: string,
 	file: string,
 	schema: z.ZodType<FrontMatter>,
@@ -493,15 +494,10 @@ async function loadMarkdown<FrontMatter>(
 ) {
 	// The split turns CRLF into LF. A CRLF checkout must give the agent, the judges, and the session keys the same text.
 	const { yaml, body } = splitFrontMatter(await importText(suite, file));
-	const record = parseSuiteFile(file, () =>
-		FrontMatterRecord.parse(Object.fromEntries(parseFrontMatter(yaml))),
-	);
-	const { rest, overrides } = await splitOverrides(record, harnesses, file);
-	return {
-		frontMatter: parseSuiteFile(file, () => schema.parse(rest)),
-		overrides,
-		body: body.trim(),
-	};
+	const attrs = parseSuiteFile(file, () => Object.fromEntries(parseFrontMatter(yaml)));
+	const { harness, ...frontMatter } = parseSuiteFile(file, () => schema.parse(attrs));
+	const { selected, overrides } = await resolveHarnesses(harness, harnesses, file);
+	return { frontMatter, selected, overrides, body: body.trim() };
 }
 
 async function loadWorld(suite: string, file: string | undefined) {

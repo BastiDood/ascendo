@@ -20,7 +20,7 @@ import {
 	PromptFrontMatter,
 	inheritFailures,
 	inheritGrading,
-	splitOverrides,
+	resolveHarnesses,
 } from './parse.ts';
 
 describe('grader requirements', () => {
@@ -179,7 +179,7 @@ describe(judgesOf, () => {
 		};
 		const harness = { ...harnessOf('agent'), judge };
 		await expect(
-			splitOverrides({ judge: { tools: [] } }, judgesOf([harness]), 'vote.md'),
+			resolveHarnesses(new Map([['judge', { tools: [] }]]), judgesOf([harness]), 'vote.md'),
 		).rejects.toThrow(InvalidOverridesError);
 	});
 

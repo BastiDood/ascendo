@@ -13,6 +13,7 @@ import { ROLES } from '#run/role.ts';
 import { DEFAULT_MAX_RUNS, FIRST_WAVE } from '#run/wave.ts';
 import { accepts } from '#schema.ts';
 
+import { selectHarnesses } from './harnesses.ts';
 import type { NamedTrigger } from './triggers.ts';
 
 export class InvalidSuiteFileError extends AscendoError {
@@ -38,7 +39,9 @@ export class InvalidOverridesError extends AscendoError {
 					typeof segment === 'object' ? String(segment.key) : String(segment),
 				)
 				.join('.');
-			return where === '' ? `- ${harness}: ${message}` : `- ${harness}.${where}: ${message}`;
+			return where === ''
+				? `- harness.${harness}: ${message}`
+				: `- harness.${harness}.${where}: ${message}`;
 		});
 		super([`${file} has invalid settings for ${harness}:`, ...lines].join('\n'));
 		this.file = file;
@@ -46,34 +49,31 @@ export class InvalidOverridesError extends AscendoError {
 	}
 }
 
-/** A front matter as YAML gives it before its schema parses it. */
-export const FrontMatterRecord = z.record(z.string(), z.json());
-export type FrontMatterRecord = z.infer<typeof FrontMatterRecord>;
-
-/**
- * Takes the section of each harness out of the front matter `attrs`, so that the rest parses
- * strictly. Each section must pass the `overrides` of its harness. A Harness without a section
- * gets an empty object.
- */
-export async function splitOverrides(
-	attrs: FrontMatterRecord,
+/** A Case selects Harnesses by list or map. Only a map supplies overrides. */
+export async function resolveHarnesses(
+	selection: HarnessSelection | undefined,
 	harnesses: readonly Pick<Harness, 'id' | 'overrides'>[],
 	file: string,
 ) {
 	const ids = new Set(harnesses.map(({ id }) => id));
-	const rest = Object.fromEntries(Object.entries(attrs).filter(([key]) => !ids.has(key)));
-	const sections = await Promise.all(
+	const selected = selectHarnesses(
+		file,
+		selection instanceof Map ? selection.keys() : selection,
+		ids,
+	);
+	const entries = await Promise.all(
 		harnesses.map(async ({ id, overrides }) => {
-			if (!Object.hasOwn(attrs, id)) return [id, {}] satisfies [string, JsonObject];
-			const result = await overrides['~standard'].validate(attrs[id]);
+			if (!(selection instanceof Map) || !selection.has(id)) {
+				return [id, {}] satisfies [string, JsonObject];
+			}
+			const result = await overrides['~standard'].validate(selection.get(id));
 			if (typeof result.issues !== 'undefined') {
 				throw new InvalidOverridesError(file, id, result.issues);
 			}
 			return [id, result.value] satisfies [string, JsonObject];
 		}),
 	);
-
-	return { rest, overrides: new Map(sections) };
+	return { selected, overrides: new Map(entries) };
 }
 
 /** Every suite file is parsed here once, so that nothing downstream handles unparsed values. */
@@ -101,8 +101,30 @@ const Triggers = z.strictObject({
 // Every case states what it measures, so that no verdict rests on a default.
 const CaseRole = z.enum(ROLES);
 
-// The harnesses that run a case by their IDs. A case without them runs on every harness.
-const HarnessSet = z.array(z.string().min(1)).min(1);
+/** The ID names directories. It must thus be a plain name on every file system. */
+const HarnessId = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/v);
+// Keep every authored ID for lookup. A Zod record silently drops `__proto__`.
+const HarnessOverrides = z.preprocess(
+	value => {
+		return typeof value !== 'object' || value === null || Array.isArray(value)
+			? value
+			: new Map(Object.entries(value));
+	},
+	z.map(z.string(), z.record(z.string(), z.json())),
+);
+const HarnessSelection = z.union([
+	z.array(z.string().min(1)).min(1),
+	HarnessOverrides.transform((sections, { issues }) => {
+		if (sections.size > 0) return sections;
+		issues.push({
+			code: 'custom',
+			input: sections,
+			message: 'Select at least one Harness or omit harness to run all.',
+		});
+		return z.NEVER;
+	}),
+]);
+export type HarnessSelection = z.infer<typeof HarnessSelection>;
 
 // The plugins that a session loads together by the names of the plugin source.
 const PluginSet = z.array(z.string().min(1)).min(1);
@@ -131,7 +153,7 @@ const CaseFields = {
 	role: CaseRole,
 	votes: Count.exactOptional(),
 	triggers: Triggers.prefault({}),
-	harness: HarnessSet.exactOptional(),
+	harness: HarnessSelection.exactOptional(),
 };
 
 export const PromptFrontMatter = z.union([
@@ -153,10 +175,16 @@ export const PromptFrontMatter = z.union([
 export const TurnFrontMatter = z.union([
 	z.strictObject({
 		after: NoTurn,
+		harness: HarnessOverrides.exactOptional(),
 		plugins: PluginSet.exactOptional(),
 		servers: ServerSet.exactOptional(),
 	}),
-	z.strictObject({ after: z.string(), plugins: InheritedPlugins, servers: InheritedServers }),
+	z.strictObject({
+		harness: HarnessOverrides.exactOptional(),
+		after: z.string(),
+		plugins: InheritedPlugins,
+		servers: InheritedServers,
+	}),
 ]);
 
 const GraderFields = {
@@ -164,13 +192,17 @@ const GraderFields = {
 	weight: z.number().min(0).default(1),
 };
 
-export const JudgeFields = z.strictObject({ ...GraderFields, votes: Count.exactOptional() });
+export const JudgeFields = z.strictObject({
+	...GraderFields,
+	votes: Count.exactOptional(),
+	harness: HarnessOverrides.exactOptional(),
+});
 
 export interface GradingDefaults extends FailureSettings {
 	readonly votes: number;
 }
 
-export type JudgeFrontMatter = Required<z.infer<typeof JudgeFields>>;
+export type JudgeFrontMatter = Required<Omit<z.infer<typeof JudgeFields>, 'harness'>>;
 
 /** Cases and Judges also inherit a Vote count. Code Graders never vote. */
 export function inheritGrading<Fields extends Partial<GradingDefaults>>(
@@ -194,9 +226,6 @@ export function inheritFailures<Fields extends Partial<FailureSettings>>(
 
 // An adapter is a plain object of functions, which `z.custom` keeps as it is.
 const AdapterFunction = z.custom(value => typeof value === 'function', 'Expected a function.');
-
-/** The ID names directories. It must thus be a plain name on every file system. */
-const HarnessId = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/v);
 
 // `overrides` only needs to validate. It need not convert to JSON Schema.
 const OverridesShape = z.looseObject({

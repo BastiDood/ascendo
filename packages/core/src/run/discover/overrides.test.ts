@@ -1,52 +1,107 @@
 import { describe, expect, test } from 'vitest';
 import { z } from 'zod';
 
-import { InvalidOverridesError, splitOverrides } from './parse.ts';
+import { UnknownHarnessError } from './harnesses.ts';
+import {
+	InvalidOverridesError,
+	JudgeFields,
+	PromptFrontMatter,
+	resolveHarnesses,
+	TurnFrontMatter,
+} from './parse.ts';
 
 const CLAUDE = { id: 'claude', overrides: z.strictObject({ effort: z.string().exactOptional() }) };
-const CODEX = { id: 'codex', overrides: z.strictObject({ effort: z.string().exactOptional() }) };
+const CODEX = { ...CLAUDE, id: 'codex' };
+const harnesses = [CLAUDE, CODEX];
 
-describe(splitOverrides, () => {
-	test('takes the section of each harness out of the front matter', async () => {
-		expect.assertions(1);
-
-		const split = await splitOverrides(
-			{ role: 'target', claude: { effort: 'high' } },
-			[CLAUDE, CODEX],
-			'+cases/a/+prompt.md',
-		);
-
-		expect(split).toStrictEqual({
-			rest: { role: 'target' },
-			overrides: new Map([
-				['claude', { effort: 'high' }],
-				['codex', {}],
-			]),
-		});
+describe(resolveHarnesses, () => {
+	test.for([
+		{ fields: {}, ids: ['claude', 'codex'], expected: {} },
+		{ fields: { harness: ['claude'] }, ids: ['claude'], expected: {} },
+		{
+			fields: { harness: { claude: { effort: 'high' } } },
+			ids: ['claude'],
+			expected: { effort: 'high' },
+		},
+		{
+			fields: { harness: { claude: { effort: 'high' }, codex: {} } },
+			ids: ['claude', 'codex'],
+			expected: { effort: 'high' },
+		},
+	])('selects Case Harnesses and resolves overrides %o', async ({ fields, ids, expected }) => {
+		expect.assertions(3);
+		const { harness } = PromptFrontMatter.parse({ role: 'target', ...fields });
+		const { selected, overrides } = await resolveHarnesses(harness, harnesses, 'a.md');
+		expect([...selected]).toStrictEqual(ids);
+		expect(overrides.get('claude')).toStrictEqual(expected);
+		expect(overrides.get('codex')).toStrictEqual({});
 	});
 
-	test('leaves the section of a harness that the suite does not run', async () => {
-		expect.assertions(1);
-
-		const split = await splitOverrides({ codex: { effort: 'high' } }, [CLAUDE], 'a.md');
-
-		expect(split).toStrictEqual({
-			rest: { codex: { effort: 'high' } },
-			overrides: new Map([['claude', {}]]),
-		});
-	});
+	test.for(['judge', 'grader', 'session', 'harness', 'role', 'constructor'])(
+		'isolates the Harness ID %s from Case keys',
+		async id => {
+			expect.assertions(2);
+			const { harness, role } = PromptFrontMatter.parse({
+				role: 'target',
+				harness: { [id]: { effort: 'high' } },
+			});
+			const { overrides } = await resolveHarnesses(harness, [{ ...CLAUDE, id }], 'a.md');
+			expect(role).toBe('target');
+			expect(overrides.get(id)).toStrictEqual({ effort: 'high' });
+		},
+	);
 
 	test('gives an omitted constructor section empty overrides', async () => {
 		expect.assertions(1);
-		const { overrides } = await splitOverrides({}, [{ ...CLAUDE, id: 'constructor' }], 'a.md');
+		const { overrides } = await resolveHarnesses(
+			new Map([['claude', {}]]),
+			[CLAUDE, { ...CODEX, id: 'constructor' }],
+			'a.md',
+		);
 		expect(overrides.get('constructor')).toStrictEqual({});
 	});
 
-	test('rejects a section that the harness does not accept', async () => {
-		expect.assertions(1);
+	test.for(['typo', '__proto__'])(
+		'rejects unknown ID %s in each kind of front matter',
+		async id => {
+			expect.assertions(3);
+			const fields = { harness: { claude: {}, [id]: {} } };
+			const parsed = [
+				PromptFrontMatter.parse({ role: 'target', ...fields }),
+				TurnFrontMatter.parse(fields),
+				JudgeFields.parse(fields),
+			];
+			await Promise.all(
+				parsed.map(async ({ harness }) => {
+					await expect(resolveHarnesses(harness, harnesses, 'a.md')).rejects.toThrow(
+						UnknownHarnessError,
+					);
+				}),
+			);
+		},
+	);
 
+	test.for([{ harness: [] }, { harness: {} }, { harness: { claude: null } }, { claude: {} }])(
+		'rejects invalid Case settings %o',
+		fields => {
+			expect.assertions(1);
+			expect(() => PromptFrontMatter.parse({ role: 'target', ...fields })).toThrow(
+				z.ZodError,
+			);
+		},
+	);
+
+	test('allows only maps of overrides on Turns and Judges', () => {
+		expect.assertions(2);
+		const fields = { harness: ['claude'] };
+		expect(() => TurnFrontMatter.parse(fields)).toThrow(z.ZodError);
+		expect(() => JudgeFields.parse(fields)).toThrow(z.ZodError);
+	});
+
+	test('rejects a section that the Harness does not accept', async () => {
+		expect.assertions(1);
 		await expect(
-			splitOverrides({ claude: { budget: 5 } }, [CLAUDE], '+cases/a/+prompt.md'),
+			resolveHarnesses(new Map([['claude', { budget: 5 }]]), [CLAUDE], '+cases/a/+prompt.md'),
 		).rejects.toThrow(InvalidOverridesError);
 	});
 });
