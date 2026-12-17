@@ -1,5 +1,6 @@
 export type { Config, GroupConfig, ReadsEntry } from '#contract/config.ts';
 export type {
+	FailureRate,
 	Grader,
 	GradeContext,
 	Message,

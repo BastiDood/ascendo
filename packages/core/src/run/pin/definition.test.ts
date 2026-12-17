@@ -18,7 +18,7 @@ const SETTINGS = {
 	run: { harness: 'stub', settings: {} },
 	judge: { harness: 'stub', settings: {} },
 };
-const scoring = { weight: 1, zeroOnFailure: false, propagateOnFailure: false };
+const scoring = { weight: 1, zeroOnFailure: false, maxFailureRate: null, limitSource: null };
 const check = {
 	id: 'answer.ts',
 	grader: { ...scoring, cache: true, check: async () => await Promise.resolve({ score: 1 }) },
@@ -40,7 +40,11 @@ describe(caseDefinition, () => {
 			judges: [
 				{
 					...judge,
-					frontMatter: { ...judge.frontMatter, propagateOnFailure: true },
+					frontMatter: {
+						...judge.frontMatter,
+						maxFailureRate: { failures: 1, per: 3 },
+						limitSource: '+config.ts',
+					},
 					overrides: new Map([
 						['stub', {}],
 						['other', { effort: 'high' }],
@@ -101,7 +105,17 @@ describe(caseDefinition, () => {
 		const original = await definitionOf(mixed);
 		const edited = await definitionOf({
 			...mixed,
-			graders: [{ ...check, grader: { ...check.grader, propagateOnFailure: true } }, other],
+			graders: [
+				{
+					...check,
+					grader: {
+						...check.grader,
+						maxFailureRate: { failures: 1, per: 3 },
+						limitSource: '+config.ts',
+					},
+				},
+				other,
+			],
 			files: 'equivalent Judge front matter',
 		});
 		const changed = await definitionOf({ ...mixed, otherSource: 'changed import' });

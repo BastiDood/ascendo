@@ -9,6 +9,7 @@ import { fsum } from 'd3-array';
 import { Show } from 'solid-js';
 import { cn } from 'tailwind-variants';
 
+import { AttemptPills } from '#html/client/ui/attempts.tsx';
 import { PILL_BUTTON, CRITICAL, ELEVATED_BADGE, UNRESOLVED } from '#html/client/ui/marks.ts';
 
 import { kindsOf, sumOf, Usage } from './usage.tsx';
@@ -21,7 +22,16 @@ import { kindsOf, sumOf, Usage } from './usage.tsx';
  */
 export function SummaryStrip({ report }: { report: Report }) {
 	const { roles } = report;
-	const findings = enforcementFindings(report.cases);
+
+	const { failed, unresolved } = enforcementFindings(report.cases);
+	const casesWithGaps = new Set(
+		unresolved.filter(issue => 'grader' in issue).map(({ case: id }) => id),
+	);
+	const findings = {
+		failed,
+		unresolved: unresolved.filter(issue => 'grader' in issue || !casesWithGaps.has(issue.case)),
+	};
+
 	const cases = fsum(roles, ({ plugin }) => plugin.cases);
 	const excluded = fsum(roles, ({ plugin }) => plugin.excluded.length);
 
@@ -171,12 +181,13 @@ export function SummaryStrip({ report }: { report: Report }) {
 				{(['failed', 'unresolved'] as const).map(kind => {
 					const issues = findings[kind];
 					if (issues.length === 0) return null;
+
 					const failed = kind === 'failed';
 					let label: string;
 					let tone: string;
 					let icon: string;
 					if (failed) {
-						label = 'Propagated Failures';
+						label = 'Failure Limits Exceeded';
 						tone = TONE_NEGATIVE;
 						icon = CRITICAL;
 					} else {
@@ -197,52 +208,39 @@ export function SummaryStrip({ report }: { report: Report }) {
 								</span>
 							}
 						>
-							{failed ? (
-								<Breakdown
-									title={label}
-									headings={['Case', 'Grader', 'Plugin Attempt']}
-								>
-									{findings.failed.map(({ case: id, grader, attempt }) => (
-										<tr>
-											<td>
-												<code>{id}</code>
-											</td>
-											<td>
-												<code>{grader}</code>
-											</td>
-											<td>
-												<span class={TONE_NEGATIVE}>#{attempt}</span>
-											</td>
-										</tr>
-									))}
-								</Breakdown>
-							) : (
-								<Breakdown title={label} headings={['Case', 'Missing Evidence']}>
-									{findings.unresolved.map(issue => (
-										<tr>
-											<td>
-												<code>{issue.case}</code>
-											</td>
-											<td>
-												{'attempt' in issue ? (
-													<>
-														Plugin Attempt #{issue.attempt} errored. The
-														result for <code>{issue.grader}</code> is
-														incomplete.
-													</>
-												) : (
-													'No Plugin Run completed.'
-												)}
-											</td>
-										</tr>
-									))}
-								</Breakdown>
-							)}
-							<Show when={failed}>
-								<p class="mt-2 max-w-60 text-xs text-muted-foreground">
-									These checks can fail the command even when the Run passes.
-								</p>
-							</Show>
+							<Breakdown
+								title={label}
+								headings={[
+									'Case',
+									'Grader',
+									failed ? 'Plugin Misses' : 'Incomplete Plugin Attempts',
+								]}
+							>
+								{issues.map(issue => (
+									<tr>
+										<td>
+											<code>{issue.case}</code>
+										</td>
+										{'grader' in issue ? (
+											<>
+												<td>
+													<code>{issue.grader}</code>
+												</td>
+												<td>
+													<AttemptPills
+														kind={failed ? 'Missed' : 'Incomplete'}
+														attempts={
+															failed ? issue.misses : issue.incomplete
+														}
+													/>
+												</td>
+											</>
+										) : (
+											<td colspan={2}>No Plugin Run completed.</td>
+										)}
+									</tr>
+								))}
+							</Breakdown>
 						</Popover>
 					);
 				})}

@@ -11,7 +11,7 @@ import {
 	type ScoredRun,
 } from './index.ts';
 
-const GRADER_DEFAULTS = { zeroOnFailure: false, propagateOnFailure: false, reused: false };
+const GRADER_DEFAULTS = { zeroOnFailure: false, reused: false };
 
 describe('run scoring', () => {
 	test('takes the weighted mean of the grader scores', () => {
@@ -26,10 +26,8 @@ describe('run scoring', () => {
 	});
 
 	test.for([
-		{ zeroOnFailure: false, propagateOnFailure: false, expected: 1 },
-		{ zeroOnFailure: false, propagateOnFailure: true, expected: 1 },
-		{ zeroOnFailure: true, propagateOnFailure: false, expected: 0 },
-		{ zeroOnFailure: true, propagateOnFailure: true, expected: 0 },
+		{ zeroOnFailure: false, expected: 1 },
+		{ zeroOnFailure: true, expected: 0 },
 	])('scores a zero-weight failure under %o', ({ expected, ...policy }) => {
 		expect.assertions(1);
 		expect(

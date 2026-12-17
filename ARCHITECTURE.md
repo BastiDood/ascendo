@@ -190,12 +190,12 @@ The Mode is the subcommand of `asc run`. It chooses what to run and overrides no
 
 A Suite author chooses what evidence would show that a requirement failed. A single Grader can answer more than one question. A Verdict describes a Role. It cannot establish that each Grader met its requirement.
 
-| Requirement | Question                                                               | Evidence and enforcement                                                                                                                                                                      |
-| ----------- | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Absolute    | Did the agent ever write before approval?                              | One observed violation in a Plugin Run suffices. A Grader with `propagateOnFailure: true` blocks the command even if the Run errored.                                                         |
-| Tolerance   | Did the agent miss the required behavior more than once in three Runs? | Check the Grader's pass count over the specified number of completed Plugin Runs. Fewer completed Runs leave the question open. Ascendo reports the counts. It enforces no failure allowance. |
-| Comparative | Does the agent perform worse with the Plugin Set than without it?      | Compare the Grader in both Conditions of the same Case. Include completed Runs even when an expected Trigger did not fire. Plugin Effect is descriptive. It cannot block the command.         |
-| Historical  | Did the agent lose behavior that the accepted Plugin Set provided?     | Compare the current Plugin Condition against the matched Plugin Condition of the Pin. A `REGRESSED` Role can block the command. The Pin also stores Grader tallies for diagnostics.           |
+| Requirement | Question                                                           | Evidence and enforcement                                                                                                                                                              |
+| ----------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Absolute    | Did the agent ever write before approval?                          | One observed violation in a Plugin Run suffices. A Grader with `maxFailureRate: { failures: 0, per: 1 }` blocks the command even if the Run errored.                                  |
+| Tolerance   | Did the agent miss the required behavior too often?                | `maxFailureRate: { failures: 1, per: 3 }` allows up to one third of the final Plugin Attempts to fail. Each Grader of each Case stands alone.                                         |
+| Comparative | Does the agent perform worse with the Plugin Set than without it?  | Compare the Grader in both Conditions of the same Case. Include completed Runs even when an expected Trigger did not fire. Plugin Effect is descriptive. It cannot block the command. |
+| Historical  | Did the agent lose behavior that the accepted Plugin Set provided? | Compare the current Plugin Condition against the matched Plugin Condition of the Pin. A `REGRESSED` Role can block the command. The Pin also stores Grader tallies for diagnostics.   |
 
 For example, a Grader that passes 0/3 Runs in both Conditions has zero Plugin Effect. It fails an allowance of one miss in three. Only earlier evidence can show whether this behavior was lost.
 
@@ -216,7 +216,7 @@ A new file goes to `.ascendo/store/` only when rebuilding it costs money. Every 
 
 A reporter renders a report and does nothing else. Each reporter is a package of its own. Another frontend therefore picks what it renders. Every reporter shows the same facts:
 
-- Propagated failures and unresolved Plugin evidence for every selected Case in either Mode. Both reporters identify affected Cases before the Verdicts. A failed check names its Attempt and Grader. Enforcement needs no Pin.
+- Failure limits and unresolved Plugin evidence apply to every selected Case in either Mode. Both reporters identify affected Cases before the Verdicts. Each finding names the Grader and the affected Attempts. Enforcement needs no Pin.
 - How the Waves sized each Role: the Runs per Case, the reason that its Waves stopped, and the `detectable` effect at 80% power against the target. After `lite`, a Role that needs more Runs points to `full` instead of `maxRuns`.
 - The confidence of each interval.
 - The Cases of each Role. The HTML report orders them by severity then ID. The terminal lists drops before the Roles and keeps each Role in ID order. A report of a subset names its globs.

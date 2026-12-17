@@ -43,7 +43,7 @@ The Suite and Case use the same nested `session`, `judge`, and `grader` sections
 - `concurrency` is the most Sessions that run at the same time: agent Sessions, Votes, and Recordings together. It defaults to 1.
 - `maxRuns` is the most Runs of each Case in each Condition that the Waves of `full` plan for a Role. It defaults to 5. It is at least 3.
 - `judge.votes` sets the default number of Votes per Judge per Run. It defaults to 3 and must be a positive integer.
-- `grader.zeroOnFailure` and `grader.propagateOnFailure` set independent defaults for all Graders. Both default to `false`.
+- `grader.zeroOnFailure` defaults to `false`. `grader.maxFailureRate` defaults to `null`. Each Grader inherits the two settings independently.
 - `session.servers` sets the default Server Set. Omit it for all Fake Servers or use `[]` for none.
 - `session.plugins` lists the Plugins that every Case loads together. It defaults to every Plugin of the Plugin Source. A name that the Plugin Source does not provide fails the Run.
 - `dangerouslyDeclaredReads` declares what the scripts of each Plugin can read. It maps the name of a Plugin to a list of entries `{ files, reads }`. `files` selects scripts. `reads` names the files that running them can read. Ascendo trusts each declaration and shows every reuse that relies on it as a Disclosure. The rules of the entries are in [Declared Reads](./src/run/plugin/ARCHITECTURE.md#declared-reads).
@@ -52,9 +52,9 @@ The `harness` map in YAML front matter keys overrides by Harness ID. Cases and T
 
 ### Group Configuration
 
-A public Group below `+cases/` can default-export overrides in `+config.ts`. Each configured Group must contain at least one public Case at any depth. Discovery validates every public Group configuration. The only sections allowed are `grader` for the failure settings and `judge` for `votes`. The Suite's `+config.ts` provides the defaults for top-level Groups and Cases.
+A public Group below `+cases/` can default-export overrides in `+config.ts`. Discovery validates every public Group configuration. Each configured Group must contain at least one public Case at any depth. The only sections allowed are `grader` for the failure settings and `judge` for `votes`. The Suite's `+config.ts` provides the defaults for top-level Groups and Cases.
 
-Each Group inherits the effective settings of its immediate parent. Each authored key replaces that key independently, including `false`. An omitted key inherits. A Group without a configuration passes its parent's settings through. A Case uses its parent Group's settings and can override them in its front matter. Each Grader or Judge can then override its own settings. A continuation gets the same grading defaults as any other Case in its Group.
+Each Group inherits the effective settings of its immediate parent. Each authored key replaces that key independently. Both `false` and `null` are explicit values. An omitted key inherits. A Group without a configuration passes its parent's settings through. A Case uses its parent Group's settings and can override them in its front matter. Each Grader or Judge can then override its own settings. A continuation gets the same grading defaults as any other Case in its Group.
 
 ### Harnesses
 
@@ -119,7 +119,7 @@ A Case or Turn without `after` can set `session.servers` to replace the Suite Se
 
 - `role` (required): `target` or `canary`
 - `judge.votes` sets a positive integer default for the Judges of this Case. It overrides the inherited default even when the Case continues a Turn.
-- `grader.zeroOnFailure` and `grader.propagateOnFailure` override the inherited settings for the Graders of this Case. A Case that continues a Turn follows the same inheritance rules.
+- `grader.zeroOnFailure` and `grader.maxFailureRate` override the inherited defaults for each Grader in this Case.
 - `session.plugins`: the Plugin Set. It defaults to `session.plugins` of `+config.ts`. A Case that continues a Turn loads the Plugin Set of the Turn. A name that the Plugin Source does not provide fails the Run.
 - `session.servers`: the Server Set. A Case that continues a Turn gets the Server Set of the Turn.
 - `triggers`: the skills and agents of the Plugins that the Case expects to fire, in the lists `skills` and `agents`. Each entry is a `plugin` and a `name` (see [Triggers](#triggers)).
@@ -171,11 +171,15 @@ Git keeps no empty directory. A Recording without a Workspace therefore starts f
 
 Each `.ts` or `.md` file directly in `+graders/` is one Grader. The file name is the Grader ID. Any other file there belongs to the Graders, such as a fixture or a private helper. `Skill(ascendo-eval-suite-designs)` tells authors how to write good Graders.
 
-Each Grader inherits `zeroOnFailure` and `propagateOnFailure` independently from its Case. An explicit `false` disables an inherited `true`. The Case definition covers the effective weight and `zeroOnFailure` of each Grader. Enforcement alone leaves the comparison unchanged. Changing only an inherited setting preserves stored grades and Votes.
+Each Grader inherits `zeroOnFailure` and `maxFailureRate` independently from its Case. Use `false` to disable inherited zeroing. Use `null` to clear an inherited limit. A ratio replaces the whole enclosing ratio. Its `failures` and `per` must be safe integers with `per` positive and `failures` between zero and `per` inclusive. Discovery reduces each ratio to lowest terms. The Case definition covers the effective weight and `zeroOnFailure` of each Grader. Changing inherited enforcement alone preserves the Pin comparison, stored grades, and Votes.
 
-A score below 1 triggers `zeroOnFailure` in either Condition. It sets the Run Score to 0 even at weight 0. `propagateOnFailure` records each failed Plugin check on the Case and fails the command. Propagation alone leaves the Run Score and pass unchanged. Both settings apply to every selected Case of either Role in both Modes. Neither needs a Pin, a Trigger, or a matching Baseline Run. Neither ends a Wave early. A Judge uses the majority of its Votes.
+A score below 1 triggers `zeroOnFailure` in either Condition. It sets the Run Score to 0 even at weight 0. `maxFailureRate` independently limits Plugin misses. It leaves Run Scores, passes, and Wave planning unchanged. Each selected Case in either Role and either Mode stands alone for each Harness.
 
-A `.ts` Grader default-exports a check function and its metadata: `weight` (default 1), `zeroOnFailure`, `propagateOnFailure`, and `cache`. The presets of core build the check function. They check the calls of a Fake Tool, the tool uses of the Harness, the runs of a skill, and the final reply. A missing reply fails a reply check. An explicit empty text block counts as a reply. Tool results in the main conversation retain their status even when they contain no text. A preset that checks calls matches the input as the agent sent it. The input schema of the Tool has not transformed it yet. An expectation is a plain value, a Standard Schema, or a predicate:
+After the final Wave each Grader with a limit counts one opportunity per planned Plugin Attempt. A score below 1 is a miss even on an errored Run. A passing check on an errored Run and an interrupted Attempt leave incomplete evidence. Reuse, Trigger status, and the number of Votes do not change the count. The majority decision of a Judge counts once. Neither a Pin nor a Baseline Run is required.
+
+A Grader exceeds its limit when its misses times `per` exceed its planned Plugin Attempts times `failures`. Both products are exact. A breach stands even if some evidence is incomplete. Otherwise any gap leaves the decision unresolved. Only complete evidence within the limit passes. For example, `{ failures: 1, per: 3 }` allows one miss among five Runs and two among six. This checks the observed sample. It makes no claim about the underlying failure probability.
+
+A `.ts` Grader default-exports a check function and its metadata: `weight` (default 1), `zeroOnFailure`, `maxFailureRate`, and `cache`. The presets of core build the check function. They check the calls of a Fake Tool, the tool uses of the Harness, the runs of a skill, and the final reply. A missing reply fails a reply check. An explicit empty text block counts as a reply. Tool results in the main conversation retain their status even when they contain no text. A preset that checks calls matches the input as the agent sent it. The input schema of the Tool has not transformed it yet. An expectation is a plain value, a Standard Schema, or a predicate:
 
 - A plain value matches as a deep subset. An object matches by the keys that it lists. An array matches by its length and order. Each of its items matches by the same rule. Any other value matches with `Object.is`.
 - A schema matches when it validates the value.
@@ -203,7 +207,7 @@ Each normalized event locates its redacted source entry. The trace keeps all lin
 
 A Grader writes no files. Every `.ts` Grader runs in every Invocation. A change of anything that it reads thus takes effect. `cache: true` reuses the score of a reused Session while the Grader, its imports, and the files of `+graders/` that are no Grader stay the same. Such a Grader must depend on nothing else.
 
-A `.md` Grader is a Judge. Its body is the rubric. Its front matter can set `votes` (a positive integer that overrides the inherited count), `weight`, `zeroOnFailure`, `propagateOnFailure`, and a `harness` map of overrides for the judge Harness.
+A `.md` Grader is a Judge. Its body is the rubric. Its front matter can set `votes` (a positive integer that overrides the inherited count), `weight`, `zeroOnFailure`, `maxFailureRate`, and a `harness` map of overrides for the judge Harness.
 
 - Each Vote is a read-only Session of the judge Harness. The Judge thus cannot change the evidence.
 - Every Judge of an Attempt shares one home. Its working directory holds a normalized copy of the main conversation and a copy of the final Workspace.
@@ -314,7 +318,7 @@ The Chain Key leaves out private Tool implementations and the on-demand Excerpts
 The Session Key is the digest of the Chain Key and the Generation. It selects the home of a Session. Each grade key or judgement key combines the Session Key with the digest of one Grader. Attempts in the same Generation share these keys. The Store keeps each Attempt's results in its own directory.
 
 - Code Graders share a digest of the normalization version and the ordered Tool names of every Fake Server. The trace lists the Tools of a server outside the Server Set too. Each Code Grader with `cache` combines this digest with its ID and the digest of its source, imports, and shared files in `+graders/`. Every other Code Grader runs again on the stored Session. It has no key.
-- Judges on the same Harness share a digest of the rendering version, system prompt, judge Harness, and its settings. Each Judge combines this digest with its ID, rubric, overrides for that Harness, and effective Vote count. Editing one rubric invalidates only its own Votes. The judgement stores each verdict and its rationale. Changing `weight`, `zeroOnFailure`, `propagateOnFailure`, or the rule that tallies the Votes runs no Judge again. Each of them applies to the stored verdicts. The same holds for a stored score.
+- Judges on the same Harness share a digest of the rendering version, system prompt, judge Harness, and its settings. Each Judge combines this digest with its ID, rubric, overrides for that Harness, and effective Vote count. Editing one rubric invalidates only its own Votes. The judgement stores each verdict and its rationale. Changing `weight`, `zeroOnFailure`, `maxFailureRate`, or the rule that tallies the Votes runs no Judge again. Each of them applies to the stored verdicts. The same holds for a stored score.
 - `role` and `triggers` are no part of any key. They change only the reading of the report.
 - The globs are no part of any key. A subset reuses the Runs of the whole Suite. The whole Suite reuses the Runs of a subset.
 - The keys hash relative paths and contents. They contain no absolute path and no time. Text files hash with LF line endings. Clones on different machines and operating systems therefore compute the same keys and Case definitions. A Pin thus compares in every clone.
@@ -575,7 +579,7 @@ The suite report of each Harness is a versioned JSON document that core exports 
 - The report ID is 32 lowercase hexadecimal characters from 16 random bytes. It is random in every position. Any prefix of it is thus as unique as its length allows.
 - `startedAt` is the start of the Invocation.
 - The report holds the Mode and the globs that selected its Cases. The globs are empty for the whole Suite.
-- `cases[].enforcement.failed` and `cases[].enforcement.unresolved` list Plugin checks with `propagateOnFailure` by `attempt` and `grader`. An errored Run retains failed checks. Its passing checks remain unresolved. Reused grades follow the same rules. A Case with `plugin.summary.runs` equal to 0 also lacks sufficient evidence even without a propagating Grader. Interrupted Runs have no grades. Core decides the command outcome across Harnesses in order of precedence. An interrupt or another stop takes priority over propagated failures, Plugin regressions against the Pin, unresolved evidence, and Pin conflicts. No finding overrides a Verdict.
+- `cases[].enforcement` lists each evaluated Grader under `passed`, `failed`, or `unresolved`. Each entry records `grader`, the Suite-relative path `source`, the effective `maxFailureRate`, the planned Plugin count `runs`, and the Attempt numbers in `misses` and `incomplete`. An explicit `null` appears under `cleared` with its Grader ID and source. Discovery supplies the limits even if a stop interrupts every Attempt. A Case with `plugin.summary.runs` equal to 0 also lacks sufficient evidence even without a limit. Across Harnesses a stop takes priority over exceeded limits, Plugin regressions against the Pin, unresolved evidence, and Pin conflicts in that order. No finding overrides a Verdict.
 - It holds every Run with every Grader score, rationale, and Vote. It holds the Triggers that fired.
 - `generations` of each Case gives the Generation that each Condition used and `reuse`: the reason that the Invocation reused its stored Attempts or ran them again. The reuse `changed` lists in `excerpts` the changed Excerpts of the closest stored Generation as `<plugin>:<part>:<path>`. It names `<plugin>:*` for a Plugin that a Session observed Whole. A changed handler or one of its dependencies appears as `+servers/<server>/<tool>/+handler.ts`.
 - `pessimized` of each finished Run gives every Pessimization of its Session and of each Recording that it continues: the Plugin and the reason. A Pessimization of the reason `unexplained` or `file` also gives its `cause`: the call or the line of output that caused it. The `kind` of a cause is `call` or `output`. Its `text` is redacted. A Pessimization of a Recording names the Turn as `<conversation>/<turn>`. Its cause is not in the transcript of the Run.

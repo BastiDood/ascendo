@@ -21,6 +21,8 @@ The Pin holds the ID and `startedAt` of its report, the inputs that may change, 
 | **Case definition** | Must match. Otherwise the Case is left out as `changed`. | The prompt and its overrides, the start (`+world.ts` and `+workspace/` or the Conversation and the Turns that the Case continues), the Plugin Set, the Server Set and each Fake Server in it, and the Graders described below. |
 | **May change**      | May differ. The report names each one that differs.      | The contents of each Plugin, the Harness versions that ran the completed Sessions of each Condition and cast their Votes, and the settings of the Harness.                                                                     |
 
+The Pin stores a digest for each Case definition. If a Pin uses a different definition of the inputs, the digest cannot establish equivalence. The report lists that Case under `changed`. The Pin and its selection stay intact.
+
 The Case definition uses the same Judge digests as the judgement keys. When every Code Grader has `cache: true` it also uses the Code Grader digests from the grade keys. It covers the ID, effective weight, and effective `zeroOnFailure` of each Grader. The scope that supplies a default and the enforcement setting play no part in scoring.
 
 - Each Judge contributes the inputs to its Votes. These include the rubric, the system prompt, the rendering version, the judge Harness and its settings, the overrides for that Harness, and the effective Vote count. Moving a default or changing only enforcement in front matter preserves the comparison unless the file itself is also an input to code.
@@ -52,7 +54,7 @@ Both comparisons use the `non-regression` test with $\delta = 0.1$ for both Role
 
 The `non-regression` test is a non-inferiority test that also reports superiority when the interval lies above 0. Both read the same interval. This is a closed test procedure. Neither therefore needs a correction for multiplicity. A Plugin change should make no Role worse. The Role therefore does not change the rule.
 
-In either Mode a Plugin Condition that is `REGRESSED` against the Pin in any Role gives exit code 2 unless a stop or a propagated failure takes precedence. Pinning a report never waives a propagated failure. The nominal one-sided error at the margin is 2.5% per Role. Actual error rates can differ when Runs share evidence.
+In either Mode a Plugin Condition that is `REGRESSED` against the Pin in any Role gives exit code 2 unless a stop or a failure limit breach takes precedence. Pinning a report never waives a failure limit breach. The nominal one-sided error at the margin is 2.5% per Role. Actual error rates can differ when Runs share evidence.
 
 `lite` compares the First Wave of each Condition with the pinned Runs. The Second Wave of `full` sizes the comparison against the Baseline Condition. Each Pin comparison gives its own estimate of `detectable`. The interval alone decides whether the Role sustained its score within the margin.
 
@@ -66,7 +68,7 @@ For each Condition of each Case, the Pin holds the union of the Observations of 
 
 A conflict has these effects:
 
-- `asc run` prints it before any Session. A Pin conflict alone gives exit code 5. Stops, propagated failures, regressions, and unresolved evidence take precedence.
+- `asc run` prints it before any Session. A Pin conflict alone gives exit code 5. Stops, failure limit breaches, regressions, and unresolved evidence take precedence.
 - `asc pin` fails and writes no Pin.
 - The message gives the order that keeps every comparison: restore the pinned Plugin, run and pin the changed Cases, and then reapply the Plugin change.
 - To accept a new reference without a comparison, the author removes only `current` before pinning the accepted report. The previous snapshots remain available.

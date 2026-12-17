@@ -97,12 +97,18 @@ export interface Score {
 	readonly rationale?: string;
 }
 
-/** Each setting inherits independently from the Case or Suite. */
+/** Exact upper bound on the share of Plugin Runs that can fail a Grader. */
+export interface FailureRate {
+	readonly failures: number;
+	readonly per: number;
+}
+
+/** Each setting inherits independently from the enclosing scope. */
 export interface FailureSettings {
 	/** Zero the Run Score when this Grader scores below 1 in either Condition. */
 	readonly zeroOnFailure: boolean;
-	/** A score below 1 on a Plugin Run flags the Case and fails the command. */
-	readonly propagateOnFailure: boolean;
+	/** A score below 1 counts as one miss. Null clears an inherited limit. */
+	readonly maxFailureRate: FailureRate | null;
 }
 
 /** The default export of a `+graders/*.ts` file. The file name is its ID. */
@@ -115,5 +121,6 @@ export interface Grader extends Partial<FailureSettings> {
 	 * Defaults to false, so that the grader always runs.
 	 */
 	readonly cache?: boolean;
-	readonly check: (ctx: GradeContext) => Score | Promise<Score>;
+	/** Receives only the Run context. The Grader settings apply after the check. */
+	readonly check: (this: undefined, ctx: GradeContext) => Score | Promise<Score>;
 }

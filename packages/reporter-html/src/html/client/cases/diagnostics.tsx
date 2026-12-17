@@ -2,13 +2,14 @@ import { triggerName, type PluginReading, type PassDrop, type ReportedCase } fro
 import { formatRate } from '@ascendo/format';
 import { FACET_ROW, FacetCell } from '@ascendo/ui/facet.tsx';
 import { Icon } from '@ascendo/ui/icon.tsx';
-import { Popover, POPOVER_HEADING } from '@ascendo/ui/popover.tsx';
+import { Popover, POPOVER_HEADING, POPOVER_TITLE } from '@ascendo/ui/popover.tsx';
 import { TONE_NEGATIVE, TONE_CAUTION } from '@ascendo/ui/tone.ts';
 import { UNEXPECTED_TRIGGER_ICON, firingState, TriggerBadge } from '@ascendo/ui/trigger.tsx';
 import type { JSX } from '@solidjs/web';
 import { Show } from 'solid-js';
 import { cn, tv } from 'tailwind-variants';
 
+import { AttemptPills } from '#html/client/ui/attempts.tsx';
 import {
 	PILL_BUTTON,
 	CRITICAL,
@@ -41,58 +42,97 @@ export interface Finding {
 	readonly severity: typeof CRITICAL_RANK | typeof ELEVATED_RANK | typeof WARNING_RANK;
 	readonly label: string;
 	readonly mark: JSX.Element;
-	readonly children: JSX.Element;
+	readonly headings?: readonly string[];
+	readonly children?: JSX.Element;
 }
 
 /** The first pill sets the Case order and the color of its ID. */
 export function diagnosticsOf(
-	{ enforcement, triggers, plugin, baseline }: ReportedCase,
+	{
+		enforcement,
+		triggers,
+		plugin: {
+			summary: { runs },
+		},
+		baseline: {
+			summary: { finished, runs: completed },
+		},
+	}: Pick<ReportedCase, 'enforcement' | 'triggers' | 'plugin' | 'baseline'>,
 	readings: readonly PluginReading[],
 	drops?: readonly PassDrop[],
 ) {
 	const findings: Finding[] = [];
-	const { runs } = plugin.summary;
 
-	if (enforcement.failed.length > 0) {
+	for (const decision of ['failed', 'unresolved'] as const) {
+		const rows = enforcement[decision];
+		if (rows.length === 0) continue;
+
+		const failed = decision === 'failed';
+		const label = failed ? 'Failure Limit Exceeded' : 'Unresolved Evidence';
+		const missed = rows.some(({ misses }) => misses.length > 0);
+		const incomplete = rows.some(({ incomplete: gaps }) => gaps.length > 0);
+		const headings = ['Grader', 'Plugin Misses', 'Limit'];
+		if (missed) headings.push('Missed Attempts');
+		if (incomplete) headings.push('Incomplete Attempts');
+
 		findings.push({
-			severity: CRITICAL_RANK,
-			label: 'Propagated Failure',
-			mark: <Icon class={CRITICAL} label="Propagated Failure" />,
-			children: (
-				<>
-					{enforcement.failed.map(({ grader, attempt }) => (
-						<tr>
-							<td>
-								<code>{grader}</code>
+			severity: failed ? CRITICAL_RANK : ELEVATED_RANK,
+			label,
+			mark: <Icon class={failed ? CRITICAL : UNRESOLVED} label={label} />,
+			headings,
+			children: rows.map(
+				({
+					grader,
+					source,
+					runs: planned,
+					misses,
+					maxFailureRate: { failures, per },
+					incomplete: gaps,
+				}) => (
+					<tr class={FACET_ROW}>
+						<th scope="row" class="text-left font-normal whitespace-normal">
+							<code class="wrap-anywhere" title={source}>
+								{grader}
+							</code>
+						</th>
+						<td class="pl-4" data-label="Plugin Misses">
+							{misses.length}/{planned}
+						</td>
+						<td class="pl-4" data-label="Limit">
+							{failures}/{per}
+						</td>
+						<Show when={missed}>
+							<td class="pl-4" data-label="Missed Attempts">
+								<Show when={misses.length > 0}>
+									<AttemptPills kind="Missed" attempts={misses} />
+								</Show>
 							</td>
-							<td>Plugin #{attempt}</td>
-						</tr>
-					))}
-				</>
+						</Show>
+						<Show when={incomplete}>
+							<td class="pl-4" data-label="Incomplete Attempts">
+								<Show when={gaps.length > 0}>
+									<AttemptPills kind="Incomplete" attempts={gaps} />
+								</Show>
+							</td>
+						</Show>
+					</tr>
+				),
 			),
 		});
 	}
 
-	const { finished, runs: completed } = baseline.summary;
 	for (const { source, errors, finished: total } of [
 		{ source: 'Baseline', errors: finished - completed, finished },
 		...readings,
 	]) {
 		if (errors === 0) continue;
 
-		let label: string;
-		let prefix: string;
-		if (source === 'Current') {
-			label = 'Plugin Errors';
-			prefix = '';
-		} else {
-			prefix = `${source} `;
-			label = `${prefix}Errors`;
-		}
+		const condition = source === 'Current' ? 'Plugin' : source;
+		const prefix = source === 'Current' ? '' : `${source} `;
 
 		findings.push({
 			severity: CRITICAL_RANK,
-			label,
+			label: `${condition} Errors: ${errors} of ${total} finished ${total === 1 ? 'Run' : 'Runs'} errored.`,
 			mark: (
 				<>
 					<span class={OUTCOME_ERRORED_ICON} />
@@ -100,42 +140,18 @@ export function diagnosticsOf(
 					{errors}/{total}
 				</>
 			),
-			children: (
-				<>
-					<tr>
-						<td>Errored Runs</td>
-						<td>{errors}</td>
-					</tr>
-					<tr>
-						<td>Completed Runs</td>
-						<td>{total - errors}</td>
-					</tr>
-				</>
-			),
 		});
 	}
 
-	if (enforcement.unresolved.length > 0 || runs === 0) {
+	if (runs === 0 && enforcement.unresolved.length === 0) {
 		findings.push({
 			severity: ELEVATED_RANK,
 			label: 'Unresolved Evidence',
 			mark: <Icon class={UNRESOLVED} label="Unresolved Evidence" />,
 			children: (
-				<>
-					{enforcement.unresolved.map(({ grader, attempt }) => (
-						<tr>
-							<td>
-								<code>{grader}</code>
-							</td>
-							<td>Plugin #{attempt}</td>
-						</tr>
-					))}
-					<Show when={runs === 0}>
-						<tr>
-							<td colspan={2}>No Completed Plugin Runs</td>
-						</tr>
-					</Show>
-				</>
+				<tr>
+					<td>No Completed Plugin Runs</td>
+				</tr>
 			),
 		});
 	}
@@ -215,24 +231,57 @@ export function diagnosticsOf(
 
 export function Diagnostic({
 	id,
-	finding: { label, severity, mark, children },
+	finding: { label, severity, mark, headings, children },
 }: {
 	id: string;
 	finding: Finding;
 }) {
-	return (
+	const badge = diagnostic.badge({ severity });
+	return typeof children === 'undefined' ? (
+		<span class={badge} title={label}>
+			<span class="sr-only">{label}</span>
+			<span aria-hidden="true" class="contents">
+				{mark}
+			</span>
+		</span>
+	) : (
 		<Popover
 			id={`diagnostic-${label}-${id}`}
 			label={`${label} for ${id}`}
 			class={cn(PILL_BUTTON, 'min-h-7')}
 			trigger={
-				<span class={diagnostic.badge({ severity })} title={label}>
+				<span class={badge} title={label}>
 					{mark}
 				</span>
 			}
 		>
-			<table class="findings -m-3 text-right text-xs wrap-anywhere [&_td]:px-3 [&_td]:py-2 [&_td:first-child]:text-left [&_td:first-child]:text-muted-foreground [&_td+td]:pl-1">
-				<caption class={POPOVER_HEADING}>{label}</caption>
+			<Show when={headings}>
+				<div class={POPOVER_TITLE}>{label}</div>
+			</Show>
+			<table
+				class={cn(
+					'findings text-right text-xs wrap-anywhere',
+					typeof headings === 'undefined'
+						? '-m-3 [&_td]:px-3 [&_td]:py-2 [&_td:first-child]:text-left [&_td:first-child]:text-muted-foreground [&_td+td]:pl-1'
+						: DETAIL_TABLE,
+				)}
+			>
+				<caption class={typeof headings === 'undefined' ? POPOVER_HEADING : 'sr-only'}>
+					{label}
+				</caption>
+				<Show when={headings} keyed>
+					{columns => (
+						<thead class="border-b">
+							<tr class="h-7 *:font-semibold">
+								{columns.map((heading, index) => (
+									<th scope="col" class={index === 0 ? 'text-left' : 'pl-4'}>
+										{heading}
+									</th>
+								))}
+							</tr>
+						</thead>
+					)}
+				</Show>
 				<tbody class="divide-y">{children}</tbody>
 			</table>
 		</Popover>
@@ -287,14 +336,22 @@ export function TriggerDetails({
 			</thead>
 			{rows.map(({ source, triggers, runs }) => (
 				<tbody class="empty:hidden">
-					{triggers.map((trigger, index) => (
+					{triggers.map(({ fired, unexpected, label, firedMean, skippedMean }, index) => (
 						<tr class={FACET_ROW}>
 							<Show when={index === 0}>
 								<FacetCell span={triggers.length}>
 									{source === 'Pin' ? 'Pin' : 'Current Plugin'}
 								</FacetCell>
 							</Show>
-							<TriggerCells means={means} trigger={trigger} runs={runs} />
+							<TriggerCells
+								means={means}
+								fired={fired}
+								unexpected={unexpected}
+								label={label}
+								firedMean={firedMean}
+								skippedMean={skippedMean}
+								runs={runs}
+							/>
 						</tr>
 					))}
 				</tbody>
@@ -322,14 +379,21 @@ export function PassWarning({ lostMajority }: { lostMajority: boolean }) {
 
 function TriggerCells({
 	means,
-	trigger,
+	fired,
+	unexpected,
+	label,
+	firedMean,
+	skippedMean,
 	runs,
 }: {
 	readonly means: { readonly fired: boolean; readonly skipped: boolean };
-	readonly trigger: PluginReading['triggers'][number];
+	readonly fired: number;
+	readonly unexpected: boolean;
+	readonly label: string;
+	readonly firedMean: number | undefined;
+	readonly skippedMean: number | undefined;
 	readonly runs: number;
 }) {
-	const { fired, unexpected, label, firedMean, skippedMean } = trigger;
 	let firedRate: string | undefined;
 	let skippedRate: string | undefined;
 	if (typeof firedMean === 'number') firedRate = formatRate(firedMean);

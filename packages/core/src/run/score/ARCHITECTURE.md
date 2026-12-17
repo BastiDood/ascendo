@@ -6,7 +6,7 @@ This subsystem turns the Grader scores of the Runs into scores, Verdicts, and th
 
 - A Grader score is a number from 0 to 1. Presets and Judges return 0 or 1. A Judge returns 1 when more than half of its Votes are `PASS`. A tie therefore fails.
 - The Run score is the weighted mean of the Grader scores.
-- A Grader with `zeroOnFailure: true` sets the Run Score to 0 if it scores below 1. `propagateOnFailure` alone leaves the weighted mean and pass unchanged. A zero-weight check can therefore flag a Case whose Runs all passed.
+- A Grader with `zeroOnFailure: true` sets the Run Score to 0 if it scores below 1. `maxFailureRate` alone leaves the weighted mean and pass unchanged. A zero-weight check can therefore flag a Case whose Runs all passed.
 - A Grader passes in a Run when its score is at or above the threshold of 1. A Run passes when its score is at or above the threshold.
 - A Run counts when its Session completed without errors. The summaries count only completed Runs. An errored Run is graded and reported. No summary counts it.
 - The report gives the mean score, pass@k, and pass^k of each Grader, each Case, and each Role. pass^k measures reliability: the chance that $k$ Runs all pass.

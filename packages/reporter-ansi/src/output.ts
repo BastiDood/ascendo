@@ -17,6 +17,7 @@ import {
 	staleText,
 	type Warning,
 	type ComparedCaseSummary,
+	type GraderComparison,
 	type FinishedRun,
 	type PinChange,
 	type PinComparison,
@@ -77,15 +78,16 @@ export function reportLines(report: Report, paint: Paint) {
 	for (const kind of ['failed', 'unresolved'] as const) {
 		const issues = findings[kind];
 		if (issues.length === 0) continue;
+
 		const heading =
 			kind === 'failed'
-				? paint(['bold', 'red'], '⚠ Propagated Failures')
+				? paint(['bold', 'red'], '⚠ Failure Limits Exceeded')
 				: paint('yellow', 'Unresolved Evidence');
 		sections.push([
 			heading,
 			...issues.map(issue =>
-				'attempt' in issue
-					? `  \`${issue.case}\`  Plugin #${issue.attempt}  \`${issue.grader}\``
+				'grader' in issue
+					? `  \`${issue.case}\`  Plugin ${formatAttempts(kind === 'failed' ? issue.misses : issue.incomplete)}  \`${issue.grader}\``
 					: `  \`${issue.case}\`  No completed Plugin Run`,
 			),
 		]);
@@ -246,6 +248,7 @@ function graderLines({ cases, pin }: Report, paint: Paint) {
 			passRateChange,
 			pinned,
 			effectChange,
+			allowance,
 		} of graderComparisons(entry, pin)) {
 			if (typeof pinned !== 'undefined') {
 				rows.push([
@@ -254,6 +257,7 @@ function graderLines({ cases, pin }: Report, paint: Paint) {
 					{ text: formatPassCount(pinned.baseline), format: 'dim' },
 					{ text: formatPassCount(pinned.plugin), format: 'dim' },
 					changeCell(pinned.passRateChange, formatGain),
+					{ text: '' },
 					{ text: '' },
 				]);
 			}
@@ -265,6 +269,7 @@ function graderLines({ cases, pin }: Report, paint: Paint) {
 				{ text: formatPassCount(plugin) },
 				changeCell(passRateChange, formatGain),
 				changeCell(effectChange?.passRateChange, formatGain),
+				{ text: allowanceText(allowance) },
 			]);
 		}
 	}
@@ -279,8 +284,9 @@ function graderLines({ cases, pin }: Report, paint: Paint) {
 			conditionLabel('plugin'),
 			'Plugin Effect',
 			'Change since Pin',
+			'Plugin Misses',
 		],
-		numeric: [false, false, true, true, true, true],
+		numeric: [false, false, true, true, true, true, false],
 		rows,
 	});
 
@@ -292,6 +298,23 @@ function graderLines({ cases, pin }: Report, paint: Paint) {
 	}
 
 	return [...heading, ...lines];
+}
+
+function allowanceText(allowance: GraderComparison['allowance']) {
+	if (typeof allowance === 'undefined') return '';
+	if (allowance.decision === 'cleared') return `cleared by ${allowance.source}`;
+
+	const {
+		decision,
+		runs,
+		misses,
+		maxFailureRate: { failures, per },
+		incomplete,
+		source,
+	} = allowance;
+
+	const gaps = incomplete.length === 0 ? '' : ` (incomplete ${formatAttempts(incomplete)})`;
+	return `${misses.length}/${runs} (max ${failures}/${per}) ${decision}${gaps} · ${source}`;
 }
 
 /** Group readings by Case so long names do not widen every row. */
@@ -319,14 +342,14 @@ function readingLines({ cases, pin }: Report, paint: Paint) {
 }
 
 /**
- * The Runs that failed, propagated a failure, or missed an expected Trigger together with their failing graders. The
+ * The Runs that failed, exceeded a failure limit, or missed an expected Trigger together with their failing graders. The
  * baseline condition of a target is meant to fail. Only the baseline runs of a canary count. Runs
  * with the same outcome share an entry, such as `#1-3`.
  */
 function checkLines({ cases, runs }: Report, paint: Paint) {
 	const byCase = Map.groupBy(runs, ({ case: id }) => id);
 	const entries = cases.flatMap(({ id, role, triggers, enforcement }) => {
-		const flagged = new Set(enforcement.failed.map(({ attempt }) => attempt));
+		const flagged = new Set(enforcement.failed.flatMap(({ misses }) => misses));
 		const expected = triggers.expected.map(trigger => triggerName(trigger));
 		const conditions: RunRecord['condition'][] =
 			role === 'canary' ? ['baseline', 'plugin'] : ['plugin'];
@@ -335,8 +358,8 @@ function checkLines({ cases, runs }: Report, paint: Paint) {
 			const wanted = condition === 'plugin' ? expected : [];
 			const outcomes = new Map<string, { run: RunRecord; attempts: number[] }>();
 			for (const run of byCase.get(id) ?? []) {
-				const propagated = condition === 'plugin' && flagged.has(run.attempt);
-				if (run.condition !== condition || (!propagated && isClean(run, wanted))) {
+				const blocked = condition === 'plugin' && flagged.has(run.attempt);
+				if (run.condition !== condition || (!blocked && isClean(run, wanted))) {
 					continue;
 				}
 
@@ -527,7 +550,7 @@ export function formatAttempts(attempts: readonly number[]) {
 	}
 	return ranges
 		.map(([first, last]) => (first === last ? `#${first}` : `#${first}-${last}`))
-		.join(', ');
+		.join(' ');
 }
 
 /** A titled section with one row for each entry. Its first detail follows the label. The other details indent under it. */

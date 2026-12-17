@@ -4,9 +4,10 @@ import { join } from 'node:path';
 import type { Writable } from 'type-fest';
 
 import { reportsDirectory } from '#artifacts.ts';
-import type { WorkspaceChange } from '#contract/grade.ts';
+import type { FailureRate, WorkspaceChange } from '#contract/grade.ts';
 
 import { CONDITIONS, type Condition } from './condition.ts';
+import type { Case } from './discover/index.ts';
 import type { ChosenGeneration, ObservedDigests } from './generation.ts';
 import type { GradedRun, JudgeSession } from './grade/index.ts';
 import type { CostTotals } from './ledger.ts';
@@ -192,18 +193,31 @@ export interface Sizing {
 	readonly target: number;
 }
 
+export const DECISIONS = ['passed', 'failed', 'unresolved'] as const;
+export type Decision = (typeof DECISIONS)[number];
+
+interface Declaration {
+	readonly grader: string;
+	readonly source: string;
+}
+
+interface Limit extends Declaration {
+	readonly maxFailureRate: FailureRate | null;
+}
+
 export interface ReportedCase extends ComparedCaseSummary {
-	readonly enforcement: {
-		readonly failed: readonly Finding[];
-		readonly unresolved: readonly Finding[];
+	readonly enforcement: Readonly<Record<Decision, readonly Finding[]>> & {
+		readonly cleared: readonly Declaration[];
 	};
 	/** The generation of each condition; absent for a condition that a stop cut off before its lookup. */
 	readonly generations: Partial<Record<Condition, ChosenGeneration>>;
 }
 
-export interface Finding {
-	readonly attempt: number;
-	readonly grader: string;
+export interface Finding extends Declaration {
+	readonly runs: number;
+	readonly maxFailureRate: FailureRate;
+	readonly misses: readonly number[];
+	readonly incomplete: readonly number[];
 }
 
 export interface Report {
@@ -242,7 +256,7 @@ export interface Report {
 	readonly pin?: PinComparison;
 }
 
-interface ReportCaseInput extends CaseInput {
+interface ReportCaseInput extends CaseInput, Pick<Case, 'graders' | 'judges'> {
 	readonly continues?: PlannedTurn;
 }
 
@@ -318,7 +332,7 @@ export function buildReport({
 		power: POWER,
 		runs: sorted,
 		cost,
-		cases: reportedCases(compared, generations, byCase),
+		cases: reportedCases(compared, generations, byCase, cases),
 		roles: compareRoles(compared),
 		verdicts: judgeRoles(
 			compared.map(({ id: caseId, role, plugin, baseline }) => ({
@@ -376,10 +390,18 @@ function reportedCases(
 	cases: readonly ComparedCaseSummary[],
 	generations: Iterable<ChainGeneration>,
 	runs: ReadonlyMap<string, readonly RunRecord[]>,
+	definitions: readonly ReportCaseInput[],
 ) {
+	const byId = new Map(definitions.values().map(entry => [entry.id, entry]));
 	const byCase = Map.groupBy(generations, ({ case: id }) => id);
 	const results: ReportedCase[] = [];
+
 	for (const summary of cases) {
+		const definition = byId.get(summary.id);
+		if (typeof definition === 'undefined') {
+			throw new TypeError(`Missing Case definition for ${summary.id}.`);
+		}
+
 		const own = (byCase.get(summary.id) ?? []).map(
 			({ condition, generation, reuse }) =>
 				[
@@ -387,31 +409,93 @@ function reportedCases(
 					{ number: generation.number, reuse } satisfies ChosenGeneration,
 				] as const,
 		);
+
 		results.push({
 			...summary,
-			enforcement: caseEnforcement(runs.get(summary.id) ?? []),
+			enforcement: caseEnforcement(limitsOf(definition), runs.get(summary.id) ?? []),
 			generations: Object.fromEntries(own),
 		});
 	}
+
 	return results;
 }
 
-/** A known failure survives a Session error. A passing check on partial evidence is unresolved. */
+/** Keep the declaration even if a stop interrupts every Plugin Attempt. */
+function* limitsOf({ graders, judges }: ReportCaseInput) {
+	for (const {
+		id: grader,
+		grader: { limitSource: source, maxFailureRate },
+	} of graders) {
+		if (source !== null) yield { grader, source, maxFailureRate };
+	}
+
+	for (const {
+		id: grader,
+		frontMatter: { limitSource: source, maxFailureRate },
+	} of judges) {
+		if (source !== null) yield { grader, source, maxFailureRate };
+	}
+}
+
+/** Judge each allowance once after the last Wave. Every planned Plugin Attempt has one slot. */
 export function caseEnforcement(
+	limits: Iterable<Limit>,
 	runs: Iterable<InterruptedRun | (GradedRun & Pick<ScoredRun, 'status' | 'graders'>)>,
 ) {
-	const failed: Finding[] = [];
-	const unresolved: Finding[] = [];
+	const cleared: Declaration[] = [];
+	const samples = new Map<
+		string,
+		{ source: string; maxFailureRate: FailureRate; misses: number[]; incomplete: number[] }
+	>();
+
+	for (const { grader, source, maxFailureRate } of limits) {
+		if (maxFailureRate === null) cleared.push({ grader, source });
+		else samples.set(grader, { source, maxFailureRate, misses: [], incomplete: [] });
+	}
+
+	if (samples.size === 0) return { passed: [], failed: [], unresolved: [], cleared };
+
+	let planned = 0;
 	for (const run of runs) {
-		if (run.condition !== 'plugin' || run.status === 'interrupted') continue;
-		const { attempt, status, graders } = run;
-		for (const { id, propagateOnFailure, score } of graders) {
-			if (!propagateOnFailure) continue;
-			if (score < 1) failed.push({ attempt, grader: id });
-			else if (status === 'errored') unresolved.push({ attempt, grader: id });
+		if (run.condition !== 'plugin') continue;
+		++planned;
+
+		const { attempt, status } = run;
+		if (status === 'interrupted') {
+			for (const { incomplete } of samples.values()) incomplete.push(attempt);
+			continue;
+		}
+
+		for (const { id, score } of run.graders) {
+			const sample = samples.get(id);
+			if (typeof sample === 'undefined') continue;
+
+			if (score < 1) sample.misses.push(attempt);
+			else if (status === 'errored') sample.incomplete.push(attempt);
 		}
 	}
-	return { failed, unresolved };
+
+	if (planned === 0) throw new TypeError('Missing First Wave Plugin Attempts.');
+
+	const passed: Finding[] = [];
+	const failed: Finding[] = [];
+	const unresolved: Finding[] = [];
+
+	for (const [grader, { source, maxFailureRate, misses, incomplete }] of samples) {
+		const { failures, per } = maxFailureRate;
+		const result = { grader, source, maxFailureRate, runs: planned, misses, incomplete };
+
+		// Even if every unknown outcome passes, a known excess still blocks.
+		if (BigInt(misses.length) * BigInt(per) > BigInt(planned) * BigInt(failures)) {
+			failed.push(result);
+		} else if (incomplete.length > 0) {
+			unresolved.push(result);
+		} else {
+			passed.push(result);
+		}
+	}
+
+	return { passed, failed, unresolved, cleared };
 }
 
 function withWaves(verdict: RoleVerdict, waves: ReadonlyMap<Role, WaveStop>) {

@@ -8,7 +8,7 @@ import {
 } from './cases.ts';
 import { parentGradingOf } from './groups.ts';
 import {
-	caseGrading,
+	inheritGrading,
 	GroupConfigModule,
 	inheritFailures,
 	inheritJudge,
@@ -33,7 +33,7 @@ describe('group layout', () => {
 		]);
 
 		expect(cases.map(({ id }) => id)).toStrictEqual(['tracker-x/open', 'tracker/search/stale']);
-		expect([...groups]).toStrictEqual([
+		expect(groups.entries().toArray()).toStrictEqual([
 			['tracker', '+cases/tracker/+config.ts'],
 			['tracker/search', '+cases/tracker/search/+config.ts'],
 		]);
@@ -78,9 +78,15 @@ describe('group configuration', () => {
 	test('inherits each setting through nested Groups and applies local Case and Grader overrides', () => {
 		expect.assertions(5);
 		const parentGrading = parentGradingOf(
-			{ grader: { zeroOnFailure: true, propagateOnFailure: false }, judge: { votes: 3 } },
+			{
+				grader: { zeroOnFailure: true, maxFailureRate: null, limitSource: null },
+				judge: { votes: 3 },
+			},
 			new Map([
-				['tracker', { grader: { propagateOnFailure: true }, judge: { votes: 5 } }],
+				[
+					'tracker',
+					{ grader: { maxFailureRate: { failures: 1, per: 3 } }, judge: { votes: 5 } },
+				],
 				['tracker/search', { grader: { zeroOnFailure: false } }],
 			]),
 		);
@@ -88,35 +94,49 @@ describe('group configuration', () => {
 		const resumed = PromptFrontMatter.parse({
 			role: 'target',
 			after: 'intake/greet',
-			grader: { propagateOnFailure: false },
+			grader: { maxFailureRate: null },
 		});
-		const grading = caseGrading(parentGrading('tracker/search/issues/stale'), resumed);
+		const file = '+cases/tracker/search/issues/stale/+prompt.md';
+		const grading = inheritGrading(parentGrading('tracker/search/issues/stale'), resumed, file);
+
 		expect(grading).toStrictEqual({
-			zeroOnFailure: false,
-			propagateOnFailure: false,
-			votes: 5,
+			grader: { zeroOnFailure: false, maxFailureRate: null, limitSource: file },
+			judge: { votes: 5 },
 		});
-		expect(inheritFailures(grading, { zeroOnFailure: true })).toStrictEqual({
+
+		expect(inheritFailures(grading.grader, { zeroOnFailure: true }, 'check.ts')).toStrictEqual({
 			zeroOnFailure: true,
-			propagateOnFailure: false,
+			maxFailureRate: null,
+			limitSource: file,
 		});
-		expect(inheritJudge(grading, JudgeFields.parse({ votes: 1 }))).toStrictEqual({
+
+		expect(
+			inheritJudge(
+				grading,
+				JudgeFields.parse({ votes: 1, maxFailureRate: { failures: 0, per: 3 } }),
+				'reply.md',
+			),
+		).toStrictEqual({
 			weight: 1,
 			zeroOnFailure: false,
-			propagateOnFailure: false,
+			maxFailureRate: { failures: 0, per: 1 },
+			limitSource: 'reply.md',
 			votes: 1,
 		});
 
 		const prompt = PromptFrontMatter.parse({ role: 'target', judge: { votes: 2 } });
-		expect(caseGrading(parentGrading('tracker/open'), prompt)).toStrictEqual({
-			zeroOnFailure: true,
-			propagateOnFailure: true,
-			votes: 2,
+		expect(inheritGrading(parentGrading('tracker/open'), prompt, 'open.md')).toStrictEqual({
+			grader: {
+				zeroOnFailure: true,
+				maxFailureRate: { failures: 1, per: 3 },
+				limitSource: '+cases/tracker/+config.ts',
+			},
+			judge: { votes: 2 },
 		});
-		expect(caseGrading(parentGrading('tracker-x/open'), prompt)).toStrictEqual({
-			zeroOnFailure: true,
-			propagateOnFailure: false,
-			votes: 2,
+
+		expect(inheritGrading(parentGrading('tracker-x/open'), prompt, 'open.md')).toStrictEqual({
+			grader: { zeroOnFailure: true, maxFailureRate: null, limitSource: null },
+			judge: { votes: 2 },
 		});
 	});
 
@@ -129,7 +149,7 @@ describe('group configuration', () => {
 		{ judge: { weight: 2 } },
 		{ grader: { zeroOnFailure: 'false' } },
 		// oxlint-disable-next-line no-restricted-globals -- Explicit undefined must fail validation.
-		{ grader: { propagateOnFailure: undefined } },
+		{ grader: { maxFailureRate: undefined } },
 		// oxlint-disable-next-line no-restricted-globals -- Explicit undefined must fail validation.
 		{ grader: undefined },
 	])('rejects unsupported or invalid Group settings %o', fields => {

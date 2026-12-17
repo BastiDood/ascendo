@@ -4,7 +4,7 @@ This package renders a report as terminal lines and renders the progress line of
 
 The caller passes the styling. The CLI styles only an output stream that takes color. A pipe and `NO_COLOR` therefore get plain text.
 
-Propagated Failures and Unresolved Evidence list the Case ID, Plugin Attempt number, and Grader ID before any drops. Empty lists stay hidden. A red warning triangle marks propagated failures. A bold yellow arrow and the Lost Majority label distinguish those drops from ordinary yellow arrows.
+Failure Limits Exceeded and Unresolved Evidence list the Case ID, Grader ID, and affected Plugin Attempts before any drops. Empty lists stay hidden. A red warning triangle marks exceeded limits. The Plugin Misses column shows the count, limit, decision, and incomplete Attempts. It names the file that sets or clears each limit. A bold yellow arrow and the Lost Majority label distinguish those drops from ordinary yellow arrows.
 
 Pass Rate Drops precedes the Roles when any Case lost ground. Each Role separates its estimated detectable effect from the Run count and guidance. The JSON report keeps the Wave stop codes. Plugin Runs groups Trigger diagnostics and errors by Case and source.
 

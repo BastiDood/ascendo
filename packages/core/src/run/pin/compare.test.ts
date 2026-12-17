@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'vitest';
 
+import { commandOutcome } from '#run/enforcement.ts';
 import type { PlannedTurn } from '#run/plan/index.ts';
+import { caseEnforcement } from '#run/report.ts';
 
 import { comparePin, type PinCase } from './compare.ts';
 import { ConditionGraders, PIN_VERSION, Pin, type PinInputs } from './file.ts';
@@ -81,6 +83,66 @@ test('rejects conflicting copies of a Case in a Pin', () => {
 });
 
 describe(comparePin, () => {
+	test('blocks 17 breaches among 529 Cases even when the Role sustains its Pin', () => {
+		expect.assertions(3);
+		const scores = [
+			...Array.from({ length: 17 }, () => 0),
+			...Array.from({ length: 512 }, () => 1),
+		];
+		const pinned = scores.map((_, index) => ({
+			id: String(index),
+			definition: 'same',
+			baseline: TALLY,
+			plugin: TALLY,
+			observed: NOTHING,
+		}));
+
+		const maxFailureRate = { failures: 1, per: 3 };
+		const cases = scores.map((score, index) => {
+			const id = String(index);
+			const runs = [1, 2, 3].map(attempt => ({
+				case: id,
+				condition: 'plugin' as const,
+				attempt,
+				status: 'completed' as const,
+				graders: [
+					{
+						id: 'check.ts',
+						zeroOnFailure: false,
+						weight: 1,
+						score,
+						reused: true,
+					},
+				],
+			}));
+			return {
+				id,
+				role: 'target' as const,
+				definition: 'same',
+				baseline: TALLY,
+				plugin: {
+					total: score * runs.length,
+					runs: runs.length,
+					summary: { runs: runs.length },
+				},
+				enforcement: caseEnforcement(
+					[{ grader: 'check.ts', source: '+config.ts', maxFailureRate }],
+					runs,
+				),
+			};
+		});
+
+		const pin = comparePin(pinWith(pinned), INPUTS, cases);
+		expect(pin.plugin).toMatchObject([{ cases: 529, verdict: 'SUSTAINED' }]);
+
+		const { reason, details } = commandOutcome(
+			[{ harness: 'test', report: { cases, pin } }],
+			false,
+		);
+		expect(reason).toBe('failed');
+		expect(details[0]?.failed).toBe(17);
+	});
+
 	test('exposes Grader tallies only for matching Case definitions', () => {
 		expect.assertions(1);
 

@@ -3,6 +3,7 @@ import type { Writable } from 'type-fest';
 import { type Condition, CONDITIONS } from './condition.ts';
 import { triggerName } from './invoked.ts';
 import type { PinComparison } from './pin/index.ts';
+import { DECISIONS, type Decision, type Finding, type ReportedCase } from './report.ts';
 import type {
 	ComparedCaseSummary,
 	MeasuredSummary,
@@ -29,8 +30,13 @@ interface GraderMetrics extends Partial<GraderChange> {
 	readonly plugin?: GraderSample;
 }
 
+interface Allowance extends Finding {
+	readonly decision: Decision;
+}
+
 export interface GraderComparison extends GraderMetrics {
 	readonly id: string;
+	readonly allowance?: Allowance | { readonly decision: 'cleared'; readonly source: string };
 	readonly baseline?: MeasuredSummary;
 	readonly plugin?: MeasuredSummary;
 	readonly pinned?: GraderMetrics;
@@ -40,7 +46,7 @@ export interface GraderComparison extends GraderMetrics {
 
 /** Match Graders within one Case. Either Condition can lack completed Runs. */
 export function graderComparisons(
-	entry: ComparedCaseSummary,
+	entry: Pick<ReportedCase, 'id' | 'baseline' | 'plugin' | 'enforcement'>,
 	pin?: Pick<PinComparison, 'graders'>,
 ) {
 	const rows = new Map<string, Writable<GraderComparison>>();
@@ -49,6 +55,20 @@ export function graderComparisons(
 			const row = rows.getOrInsertComputed(id, () => ({ id }));
 			row[condition] = summary;
 		}
+	}
+
+	for (const decision of DECISIONS) {
+		for (const finding of entry.enforcement[decision]) {
+			const row = rows.getOrInsertComputed(finding.grader, () => ({
+				id: finding.grader,
+			}));
+			row.allowance = { ...finding, decision };
+		}
+	}
+
+	for (const { grader: id, source } of entry.enforcement.cleared) {
+		const row = rows.getOrInsertComputed(id, () => ({ id }));
+		row.allowance = { decision: 'cleared', source };
 	}
 
 	const history = pin?.graders;

@@ -4,20 +4,49 @@ import { describe, expect, test } from 'vitest';
 import { runGate } from './gate.ts';
 
 describe(runGate, () => {
-	const issue = { attempt: 2, grader: 'consent.ts' };
+	const issue = {
+		grader: 'consent.ts',
+		source: '+config.ts',
+		runs: 2,
+		misses: [2],
+		incomplete: [],
+		maxFailureRate: { failures: 0, per: 1 },
+	};
 	const evidence = {
 		id: 'refund',
 		plugin: { summary: { runs: 1 } },
-		enforcement: { failed: [], unresolved: [] },
+		enforcement: { cleared: [], passed: [], failed: [], unresolved: [] },
 	};
+
 	const failed = {
 		harness: 'a',
-		report: { cases: [{ ...evidence, enforcement: { failed: [issue], unresolved: [] } }] },
+		report: {
+			cases: [
+				{
+					...evidence,
+					enforcement: { cleared: [], passed: [], failed: [issue], unresolved: [] },
+				},
+			],
+		},
 	};
+
 	const unresolved = {
 		harness: 'b',
-		report: { cases: [{ ...evidence, enforcement: { failed: [], unresolved: [issue] } }] },
+		report: {
+			cases: [
+				{
+					...evidence,
+					enforcement: {
+						cleared: [],
+						passed: [],
+						failed: [],
+						unresolved: [{ ...issue, misses: [], incomplete: [2] }],
+					},
+				},
+			],
+		},
 	};
+
 	const clean = { harness: 'c', report: { cases: [evidence] } };
 	const regression = {
 		harness: 'd',
@@ -56,7 +85,7 @@ test('distinguishes missing Plugin Runs from a Pin conflict', () => {
 			{
 				id: 'missing',
 				plugin: { summary: { runs: 0 } },
-				enforcement: { failed: [], unresolved: [] },
+				enforcement: { cleared: [], passed: [], failed: [], unresolved: [] },
 			},
 		],
 	};

@@ -1,9 +1,11 @@
-import { digestValue } from '#run/digest/index.ts';
+import { digestEntries, digestValue } from '#run/digest/index.ts';
 import { ownOverrides, type Case, type Turn } from '#run/discover/index.ts';
 import type { CodeDigests } from '#run/grade/index.ts';
 import type { Invocation } from '#run/invocation.ts';
 import { serverDigests } from '#run/launch.ts';
 import { startCopyOf } from '#run/starts.ts';
+
+const EMPTY_GRADERS = digestEntries([]);
 
 type DefinitionInputs = Pick<
 	Invocation,
@@ -34,7 +36,7 @@ export async function caseDefinition(inputs: DefinitionInputs, evalCase: Case) {
  */
 async function codeDefinition({ all, checks }: CodeDigests, evalCase: Case) {
 	const { graders } = evalCase;
-	if (graders.length === 0) return null;
+	if (graders.length === 0) return EMPTY_GRADERS;
 
 	const scoring = Object.fromEntries(
 		graders

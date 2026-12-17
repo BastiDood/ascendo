@@ -8,7 +8,7 @@ export function runGate(...args: Parameters<typeof commandOutcome>) {
 		if (typeof stopped !== 'undefined') messages.add(stopMessage(stopped, harness));
 		if (failed > 0) {
 			messages.add(
-				`Propagated failures for \`${harness}\`. See the Plugin Runs in the report.`,
+				`Grader failure limits exceeded for \`${harness}\`. See the Plugin Runs in the report.`,
 			);
 		}
 		if (unresolved > 0) {

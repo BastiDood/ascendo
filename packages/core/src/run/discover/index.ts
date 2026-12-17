@@ -38,7 +38,7 @@ import {
 	resolveHarnesses,
 	JudgeFields,
 	inheritFailures,
-	caseGrading,
+	inheritGrading,
 	inheritJudge,
 	type GradingDefaults,
 	type JudgeFrontMatter,
@@ -316,16 +316,18 @@ async function loadCases(suite: string, paths: readonly string[], defaults: Case
 			}),
 		),
 	]);
+
 	const parentGrading = parentGradingOf(defaults.grading, new Map(overrides));
-	return loaded.map(({ graders, judges, ...evalCase }) => {
-		const effective = caseGrading(parentGrading(evalCase.id), evalCase.frontMatter);
-		return Object.assign(evalCase, {
-			graders: graders.map(({ id, grader }) => ({
+	return loaded.map(({ graders, judges, promptFile, ...entry }) => {
+		const effective = inheritGrading(parentGrading(entry.id), entry.frontMatter, promptFile);
+
+		return Object.assign(entry, {
+			graders: graders.map(({ id, grader, file }) => ({
 				id,
-				grader: inheritFailures(effective, grader),
+				grader: inheritFailures(effective.grader, grader, file),
 			})),
-			judges: judges.map(({ frontMatter, ...judge }) =>
-				Object.assign(judge, { frontMatter: inheritJudge(effective, frontMatter) }),
+			judges: judges.map(({ file, frontMatter, ...judge }) =>
+				Object.assign(judge, { frontMatter: inheritJudge(effective, frontMatter, file) }),
 			),
 		});
 	});
@@ -343,7 +345,7 @@ async function loadCase(
 			Promise.all(
 				graders.map(async ({ id, file }) => {
 					const { default: grader } = await importModule(suite, file, GraderModule);
-					return { id, grader };
+					return { id, grader, file };
 				}),
 			),
 			Promise.all(judges.map(async judge => await loadJudge(suite, judge, judgeHarnesses))),
@@ -363,6 +365,7 @@ async function loadCase(
 		frontMatter,
 		world: loadedWorld,
 		workspace: typeof workspace === 'undefined' ? workspace : join(suite, workspace),
+		promptFile: prompt,
 		graders: loadedGraders,
 		judges: loadedJudges,
 	};
@@ -504,7 +507,7 @@ async function loadJudge(suite: string, { id, file }: GraderFile, harnesses: rea
 		JudgeFields,
 		harnesses,
 	);
-	return { id, frontMatter, overrides, rubric: body };
+	return { id, frontMatter, overrides, rubric: body, file };
 }
 
 /** Validate file fields before checking each named Harness against its own override schema. */

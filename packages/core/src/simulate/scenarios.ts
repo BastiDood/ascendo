@@ -19,7 +19,7 @@ function partialScore(required: number, optional: number) {
 		{
 			id: 'required',
 			zeroOnFailure: true,
-			propagateOnFailure: false,
+
 			score: required,
 			weight: 1,
 			reused: false,
@@ -27,7 +27,7 @@ function partialScore(required: number, optional: number) {
 		{
 			id: 'optional',
 			zeroOnFailure: false,
-			propagateOnFailure: false,
+
 			score: optional,
 			weight: 1,
 			reused: false,

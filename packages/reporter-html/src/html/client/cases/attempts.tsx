@@ -2,6 +2,8 @@ import {
 	conditionLabel,
 	triggerName,
 	type FinishedRun,
+	type GraderComparison,
+	type FailureRate,
 	type RunRecord,
 	type Trigger,
 } from '@ascendo/core';
@@ -37,13 +39,20 @@ interface AttemptsProps {
 	/** The case, which makes the IDs of the popovers unique. */
 	readonly id: string;
 	readonly row: CaseRow;
+	readonly graders: readonly GraderComparison[];
 }
 
 /**
  * Every attempt of a case, faceted by condition: the baseline first, then the plugin. The mark of a
  * grader that did not pass opens its votes or its rationale.
  */
-export function Attempts({ id, row }: AttemptsProps) {
+export function Attempts({ id, row, graders }: AttemptsProps) {
+	const limits = new Map<string, FailureRate>();
+	for (const { id: grader, allowance } of graders) {
+		if (typeof allowance === 'undefined' || allowance.decision === 'cleared') continue;
+		limits.set(grader, allowance.maxFailureRate);
+	}
+
 	const facets = [
 		{ condition: 'baseline', runs: row.baseline.runs, expected: [] },
 		{ condition: 'plugin', runs: row.runs, expected: row.summary.triggers.expected },
@@ -121,7 +130,7 @@ export function Attempts({ id, row }: AttemptsProps) {
 				))}
 			</table>
 			{facets.map(({ condition, runs }) => (
-				<Grades id={id} condition={condition} runs={runs} />
+				<Grades id={id} condition={condition} runs={runs} limits={limits} />
 			))}
 		</div>
 	);
@@ -129,6 +138,7 @@ export function Attempts({ id, row }: AttemptsProps) {
 
 /** A grade from an errored Attempt remains inspectable but contributes to neither aggregate. */
 function Grades({
+	limits,
 	id,
 	condition,
 	runs,
@@ -136,6 +146,7 @@ function Grades({
 	id: string;
 	condition: RunRecord['condition'];
 	runs: readonly RunRecord[];
+	limits: ReadonlyMap<string, FailureRate>;
 }) {
 	const grades = new Map<
 		string,
@@ -147,7 +158,7 @@ function Grades({
 		for (const outcome of run.graders) {
 			grades
 				.getOrInsertComputed(outcome.id, () => ({
-					settings: weightText(outcome),
+					settings: weightText(outcome, limits.get(outcome.id)),
 					samples: [],
 				}))
 				.samples.push({ run, outcome });
@@ -374,13 +385,18 @@ function GraderScore({ attempt, outcome }: { attempt: string; outcome: GraderOut
 }
 
 /** A sentence that gives the weight of a grader and whether it must pass. */
-function weightText(outcome: GraderOutcome) {
-	const { weight, zeroOnFailure, propagateOnFailure } = outcome;
+function weightText(
+	{ weight, zeroOnFailure }: GraderOutcome,
+	maxFailureRate: FailureRate | undefined,
+) {
 	const notes = [`Weight ${weight}.`];
 	if (zeroOnFailure) notes.push('A failure zeros the Run Score.');
-	if (propagateOnFailure) {
-		notes.push('A Plugin failure flags the Case and fails the command.');
+	if (typeof maxFailureRate !== 'undefined') {
+		notes.push(
+			`Maximum Plugin failure rate: ${maxFailureRate.failures}/${maxFailureRate.per}.`,
+		);
 	}
+
 	return notes.join(' ');
 }
 

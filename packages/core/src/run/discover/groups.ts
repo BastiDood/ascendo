@@ -16,6 +16,8 @@ export function parentGradingOf(
 
 		const parent = effective.get(directoryOf(id));
 		const own = groups.get(id);
-		return typeof own === 'undefined' ? parent : inheritGrading(parent, own);
+		return typeof own === 'undefined'
+			? parent
+			: inheritGrading(parent, own, `+cases/${id}/+config.ts`);
 	}
 }

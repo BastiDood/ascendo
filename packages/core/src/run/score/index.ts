@@ -2,7 +2,7 @@ import hypergeometric from '@stdlib/stats-base-dists-hypergeometric-pmf';
 import { fsum, mean, min } from 'd3-array';
 import type { Writable } from 'type-fest';
 
-import type { FailureSettings, Trigger } from '#contract/grade.ts';
+import type { Trigger } from '#contract/grade.ts';
 import type { Condition } from '#run/condition.ts';
 import type { Verdict as JudgeVerdict } from '#run/grade/judge.ts';
 import { compareTriggers, triggerKey } from '#run/invoked.ts';
@@ -45,7 +45,8 @@ export {
 	VERDICTS,
 } from './verdict.ts';
 
-interface Graded extends FailureSettings {
+interface Graded {
+	readonly zeroOnFailure: boolean;
 	/** The file name of the grader. */
 	readonly id: string;
 	readonly weight: number;

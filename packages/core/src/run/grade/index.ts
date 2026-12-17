@@ -43,8 +43,12 @@ export class GraderError extends AscendoError implements GraderFailure {
 	}
 }
 
-export async function checkGrader({ id, grader }: NamedGrader, ctx: GradeContext, run: GradedRun) {
-	return await withFailure({ ...run, grader: id }, async () => await grader.check(ctx));
+export async function checkGrader(
+	{ id, grader: { check } }: NamedGrader,
+	ctx: GradeContext,
+	run: GradedRun,
+) {
+	return await withFailure({ ...run, grader: id }, async () => await check(ctx));
 }
 
 /** What a step returned, now or in an earlier invocation. */
@@ -53,16 +57,15 @@ interface Filled<Value> {
 	readonly cached: boolean;
 }
 
-/** The weight and failure settings apply to the stored score, so that changing them runs no grader. */
+/** The weight and scoring settings apply to the stored score, so that changing them runs no grader. */
 export function checkOutcome(
-	{ id, grader: { weight, zeroOnFailure, propagateOnFailure } }: NamedGrader,
+	{ id, grader: { weight, zeroOnFailure } }: NamedGrader,
 	{ value, cached }: Filled<Score>,
 ) {
 	return {
 		id,
 		weight,
 		zeroOnFailure,
-		propagateOnFailure,
 		...value,
 		reused: cached,
 	} satisfies CheckGrade;
@@ -74,16 +77,15 @@ export async function castJudge(id: string, ballot: Ballot, run: GradedRun, judg
 }
 
 /**
- * The vote rule, the weight, and failure settings apply to the stored verdicts, so that changing them
+ * The vote rule, the weight, and scoring settings apply to the stored verdicts, so that changing them
  * votes no more. The outcome keeps each vote with its reason in place of a rationale.
  */
 export function judgeOutcome(
-	{ id, frontMatter: { weight, zeroOnFailure, propagateOnFailure } }: Judge,
+	{ id, frontMatter: { weight, zeroOnFailure } }: Judge,
 	{ value: { verdicts }, cached }: Filled<Pick<Judged, 'verdicts'>>,
 ) {
 	return {
 		zeroOnFailure,
-		propagateOnFailure,
 		id,
 		weight,
 		score: tally(verdicts),

@@ -47,14 +47,14 @@ An error that ends a command prints as the formatted chain of its causes. The co
 
 The first matching row across all Harnesses decides the exit code. The report keeps every finding.
 
-| Code  | Meaning                                                                                |
-| ----- | -------------------------------------------------------------------------------------- |
-| `130` | Ctrl+C interrupted the Invocation.                                                     |
-| `1`   | A command failed or a stop ended a Harness.                                            |
-| `3`   | A Plugin check propagated a failure to a Case.                                         |
-| `2`   | A Role of the Plugin Condition is `REGRESSED` against the Pin.                         |
-| `4`   | A propagating check remains unresolved or a selected Case has no completed Plugin Run. |
-| `5`   | A Pin conflict remains.                                                                |
-| `0`   | None of the above.                                                                     |
+| Code  | Meaning                                                                            |
+| ----- | ---------------------------------------------------------------------------------- |
+| `130` | Ctrl+C interrupted the Invocation.                                                 |
+| `1`   | A command failed or a stop ended a Harness.                                        |
+| `3`   | A Grader exceeded its Plugin failure limit.                                        |
+| `2`   | A Role of the Plugin Condition is `REGRESSED` against the Pin.                     |
+| `4`   | A failure limit remains unresolved or a selected Case has no completed Plugin Run. |
+| `5`   | A Pin conflict remains.                                                            |
+| `0`   | None of the above.                                                                 |
 
 The checks apply to both Modes and to subsets. A failed Baseline check alone never blocks an Invocation.

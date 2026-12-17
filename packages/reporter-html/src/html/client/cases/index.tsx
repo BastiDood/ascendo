@@ -393,7 +393,7 @@ function CaseLine({ row, report, columns, graders, triggerRows, findings }: Case
 								</span>
 							}
 						>
-							<Attempts id={summary.id} row={row} />
+							<Attempts id={summary.id} row={row} graders={graders} />
 						</Facet>
 					</Show>
 					<Show when={columns.has('graders')}>
@@ -646,13 +646,13 @@ function CaseKey({ confidence }: { confidence: number }) {
 			</dd>
 			<dt class="font-medium">Diagnostics</dt>
 			<dd class={KEY_LIST}>
-				<KeyMark mark={<Icon class={CRITICAL} label="Propagated Failure" />}>
-					<strong>Propagated Failure.</strong> A Plugin Run failed a check that blocks the
-					Invocation.
+				<KeyMark mark={<Icon class={CRITICAL} label="Failure Limit Exceeded" />}>
+					<strong>Failure Limit Exceeded.</strong> A Grader exceeded its allowed failure
+					rate across Plugin Runs.
 				</KeyMark>
 				<KeyMark mark={<Icon class={UNRESOLVED} label="Unresolved Evidence" />}>
 					<strong>Unresolved Evidence.</strong> No Plugin Run completed or an errored
-					Plugin Run left a propagating check unresolved.
+					Plugin Run left a failure limit unresolved.
 				</KeyMark>
 				<KeyMark mark={<PassWarning lostMajority />}>
 					<strong>Lost Majority.</strong> The reference passed more than half of its
@@ -667,8 +667,10 @@ function CaseKey({ confidence }: { confidence: number }) {
 					not expect.
 				</KeyMark>
 				<p class="col-span-2">
-					Select a diagnostic for its evidence. Pin means the matched Plugin Condition in
-					the pinned report. Pass rate warnings describe observed rates.
+					Red fractions show errored Runs over finished Runs. An unlabeled fraction refers
+					to the current Plugin. Pin means the matched Plugin Condition in the pinned
+					report. Select any other diagnostic for its evidence. Pass rate warnings
+					describe observed rates.
 				</p>
 			</dd>
 			<dt class="font-medium">Graders</dt>

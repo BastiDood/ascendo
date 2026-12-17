@@ -39,7 +39,13 @@ describe('judge settings resolution', () => {
 
 		const judge = {
 			id: 'fruits',
-			frontMatter: { zeroOnFailure: false, propagateOnFailure: false, votes: 3, weight: 2 },
+			frontMatter: {
+				zeroOnFailure: false,
+				maxFailureRate: null,
+				limitSource: null,
+				votes: 3,
+				weight: 2,
+			},
 			overrides: new Map([
 				['claude', { effort: 'high' }],
 				['codex', {}],
@@ -66,7 +72,8 @@ describe('judge settings resolution', () => {
 				...judge.frontMatter,
 				weight: 0,
 				zeroOnFailure: true,
-				propagateOnFailure: true,
+				maxFailureRate: { failures: 1, per: 3 },
+				limitSource: '+config.ts',
 			},
 		});
 		expect(rescored.get('session')).toBe(keys.get('session'));
@@ -77,7 +84,13 @@ describe('judge settings resolution', () => {
 		const judges = judgeDigests({ harness: 'stub', settings: {} });
 		const judge = {
 			id: 'answer.md',
-			frontMatter: { zeroOnFailure: false, propagateOnFailure: false, votes: 1, weight: 1 },
+			frontMatter: {
+				zeroOnFailure: false,
+				maxFailureRate: null,
+				limitSource: null,
+				votes: 1,
+				weight: 1,
+			},
 			overrides: new Map([['stub', {}]]),
 			rubric: 'Is the answer complete?',
 		};

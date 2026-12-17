@@ -35,7 +35,7 @@ export interface Config {
 		/** Names of Plugins from the Plugin Source. */
 		readonly plugins?: readonly string[];
 	};
-	/** Failure settings for all Graders. Both default to false. */
+	/** Failure settings for all Graders. Both are disabled by default. */
 	readonly grader?: Partial<FailureSettings>;
 	readonly judge?: {
 		/** Votes per Judge unless a Group, Case, or Judge overrides the count. Defaults to 3. */

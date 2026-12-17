@@ -19,7 +19,7 @@ import {
 	JudgeFields,
 	PromptFrontMatter,
 	inheritFailures,
-	caseGrading,
+	inheritGrading,
 	inheritJudge,
 	resolveHarnesses,
 } from './parse.ts';
@@ -29,61 +29,73 @@ describe('grader requirements', () => {
 	const harness = harnessOf('stub');
 
 	test.for([
-		{ suite: {}, prompt: {}, own: {}, zero: false, propagate: false },
+		{ suite: {}, prompt: {}, own: {}, zero: false, limit: null },
+		{
+			suite: { grader: { maxFailureRate: { failures: 1, per: 2 } } },
+			prompt: { grader: { maxFailureRate: { failures: 2, per: 6 } } },
+			own: {},
+			zero: false,
+			limit: { failures: 1, per: 3 },
+		},
 		{
 			suite: { grader: { zeroOnFailure: true } },
 			prompt: {},
 			own: {},
 			zero: true,
-			propagate: false,
+			limit: null,
 		},
 		{
-			suite: { grader: { propagateOnFailure: true } },
+			suite: { grader: { maxFailureRate: { failures: 0, per: 1 } } },
 			prompt: { after: 'intake/greet', grader: { zeroOnFailure: true } },
 			own: {},
 			zero: true,
-			propagate: true,
+			limit: { failures: 0, per: 1 },
 		},
 		{
-			suite: { grader: { zeroOnFailure: true, propagateOnFailure: true } },
+			suite: { grader: { zeroOnFailure: true, maxFailureRate: { failures: 0, per: 1 } } },
 			prompt: { grader: { zeroOnFailure: false } },
-			own: { propagateOnFailure: false },
+			own: { maxFailureRate: null },
 			zero: false,
-			propagate: false,
+			limit: null,
 		},
 		{
-			suite: { grader: { propagateOnFailure: true } },
-			prompt: { grader: { propagateOnFailure: false, zeroOnFailure: true } },
-			own: { zeroOnFailure: false, propagateOnFailure: true },
+			suite: { grader: { maxFailureRate: { failures: 0, per: 1 } } },
+			prompt: { grader: { maxFailureRate: null, zeroOnFailure: true } },
+			own: { zeroOnFailure: false, maxFailureRate: { failures: 0, per: 1 } },
 			zero: false,
-			propagate: true,
+			limit: { failures: 0, per: 1 },
 		},
 		{
 			suite: {},
-			prompt: { grader: { propagateOnFailure: true } },
+			prompt: { grader: { maxFailureRate: { failures: 0, per: 1 } } },
 			own: { zeroOnFailure: true },
 			zero: true,
-			propagate: true,
+			limit: { failures: 0, per: 1 },
 		},
-	])(
-		'inherits each failure setting independently %o',
-		({ suite, prompt, own, zero, propagate }) => {
-			expect.assertions(2);
-			const { default: config } = ConfigModule.parse({ default: { harness, ...suite } });
-			const fields = PromptFrontMatter.parse({ role: 'target', ...prompt });
-			const frontMatter = caseGrading(config, fields);
-			const { default: grader } = GraderModule.parse({ default: { ...own, check } });
-			const expected = { zeroOnFailure: zero, propagateOnFailure: propagate };
-			expect(inheritFailures(frontMatter, grader)).toMatchObject(expected);
-			expect(inheritJudge(frontMatter, JudgeFields.parse(own))).toMatchObject(expected);
-		},
-	);
+	])('inherits each failure setting independently %o', ({ suite, prompt, own, zero, limit }) => {
+		expect.assertions(2);
+		const { default: config } = ConfigModule.parse({ default: { harness, ...suite } });
+		const fields = PromptFrontMatter.parse({ role: 'target', ...prompt });
+		const frontMatter = inheritGrading(config, fields, '+prompt.md');
+		const { default: grader } = GraderModule.parse({ default: { ...own, check } });
+		const expected = { zeroOnFailure: zero, maxFailureRate: limit };
+		expect(inheritFailures(frontMatter.grader, grader, 'check.ts')).toMatchObject(expected);
+		expect(inheritJudge(frontMatter, JudgeFields.parse(own), 'reply.md')).toMatchObject(
+			expected,
+		);
+	});
 
 	test.for([
 		{ required: true },
 		{ required: 'run' },
 		{ zeroOnFailure: 1 },
-		{ propagateOnFailure: 'true' },
+		{ propagateOnFailure: true },
+		{ maxFailureRate: false },
+		{ maxFailureRate: { failures: 1, per: 0 } },
+		{ maxFailureRate: { failures: 2, per: 1 } },
+		{ maxFailureRate: { failures: -1, per: 3 } },
+		{ maxFailureRate: { failures: 0.5, per: 3 } },
+		{ maxFailureRate: { failures: 1, per: 3, extra: 1 } },
 	])('rejects invalid settings %o', settings => {
 		expect.assertions(4);
 		expect(() => ConfigModule.parse({ default: { harness, grader: settings } })).toThrow(
@@ -104,7 +116,7 @@ describe('suite defaults', () => {
 		{ plugins: [] },
 		{ servers: [] },
 		{ zeroOnFailure: true },
-		{ propagateOnFailure: true },
+		{ maxFailureRate: { failures: 0, per: 1 } },
 		{ grader: { votes: 5 } },
 		{ judge: { zeroOnFailure: true } },
 		{ session: { maxRuns: 10 } },
@@ -156,8 +168,8 @@ describe('suite defaults', () => {
 			expect.assertions(1);
 			const { default: config } = ConfigModule.parse({ default: { harness, ...suite } });
 			const fields = PromptFrontMatter.parse({ role: 'target', ...prompt });
-			const frontMatter = caseGrading(config, fields);
-			const { votes } = inheritJudge(frontMatter, JudgeFields.parse(judge));
+			const frontMatter = inheritGrading(config, fields, '+prompt.md');
+			const { votes } = inheritJudge(frontMatter, JudgeFields.parse(judge), 'reply.md');
 
 			expect(votes).toBe(expected);
 		},

@@ -74,6 +74,23 @@ describe(graderComparisons, () => {
 		]);
 	});
 
+	test('shows enforced misses without inventing a completed sample', () => {
+		expect.assertions(1);
+		const entry = summary('refund', [], []);
+		const finding = {
+			grader: 'approval.ts',
+			source: '+config.ts',
+			runs: 3,
+			maxFailureRate: { failures: 0, per: 1 },
+			misses: [1],
+			incomplete: [2, 3],
+		};
+		const enforcement = { cleared: [], passed: [], failed: [finding], unresolved: [] };
+		expect(graderComparisons({ ...entry, enforcement })).toStrictEqual([
+			{ id: 'approval.ts', allowance: { ...finding, decision: 'failed' } },
+		]);
+	});
+
 	test('keeps a one-sided result distinct from an observed tie', () => {
 		expect.assertions(3);
 		const entry = summary('refund', [0], [0]);
@@ -181,5 +198,5 @@ function summary(id: string, baseline: number[], plugin: number[]) {
 	const cases = summarizeCases([{ id, role: 'target', triggers: [skill] }], runs);
 	const [entry] = compareCases(cases, runs);
 	if (typeof entry === 'undefined') throw new TypeError('Missing Case.');
-	return entry;
+	return { ...entry, enforcement: { cleared: [], passed: [], failed: [], unresolved: [] } };
 }
