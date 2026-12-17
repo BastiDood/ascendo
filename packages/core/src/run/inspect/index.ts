@@ -20,13 +20,15 @@ import { startAfter, worldStart, type Start } from '#run/launch.ts';
 import { planChains, planKey, type Chain } from '#run/plan/index.ts';
 import { forEachInPool } from '#run/pool/index.ts';
 import { harnessCopies, prepareSuite, type SuiteSource } from '#run/prepare.ts';
-import { ROLES } from '#run/role.ts';
+import { ROLES, type Role } from '#run/role.ts';
+import { selectCases } from '#run/select.ts';
 import { harnessesOf, resolveSettings } from '#run/settings.ts';
 import { copyStarts } from '#run/starts.ts';
 import { Store } from '#run/store.ts';
 import { TemporaryDirectory } from '#run/temporary.ts';
 import { turnChainKey } from '#run/turn.ts';
 
+import { needsSession } from './pending.ts';
 import {
 	chosenGenerations,
 	staleEntries,
@@ -34,6 +36,41 @@ import {
 	type StaleEntry,
 	type TurnNode,
 } from './prune.ts';
+
+export interface ListOptions extends SuiteSource {
+	readonly globs: readonly string[];
+}
+
+/** The exclusive checkout lock keeps every Generation stable throughout the listing. */
+export async function listCases({ globs, ...source }: ListOptions) {
+	await using temporary = await TemporaryDirectory.create('ascendo-');
+	const { cases, configured, maxRuns } = await inspect(source, temporary.path, globs);
+	const pending = new Set<string>();
+	await Promise.all(
+		configured.values().map(async ({ keying, cases: own }) => {
+			const { chains, plans, completed } = await reachSuite(keying, own, {
+				aggressive: true,
+				maxRuns,
+			});
+			const counts = new Map<Role, number>();
+			await Promise.all(
+				plans.entries().map(async ([role, key]) => {
+					const plan = await keying.store.readPlan(key);
+					if (typeof plan !== 'undefined') counts.set(role, plan.runs);
+				}),
+			);
+			for (const chain of chains) {
+				if (needsSession(completed.get(chain), counts.get(chain.case.role))) {
+					pending.add(chain.case.id);
+				}
+			}
+		}),
+	);
+	return cases
+		.values()
+		.filter(({ id }) => pending.has(id))
+		.map(({ id }) => id);
+}
 
 export interface CleanOptions extends SuiteSource {
 	/**
@@ -54,46 +91,30 @@ export async function clean({ aggressive, ...source }: CleanOptions) {
 	const { root } = source;
 	await using temporary = await TemporaryDirectory.create('ascendo-');
 	const { path: directory } = temporary;
-	const { config, cases, modules, plugins, servers } = await prepareSuite(source, directory);
-	const starts = await copyStarts(modules, cases, join(directory, '+workspaces'));
-
-	const configured = new Map(
-		harnessesOf(config)
-			.values()
-			.map(harness => [harness.id, harness]),
-	);
+	const { configured, maxRuns } = await inspect(source, directory, []);
 	const ids = new Set(configured.keys());
 	for (const id of await listedHarnesses(root)) ids.add(id);
 	const stores = await Promise.all(
 		ids.values().map(async id => {
-			const store = new Store(root, id);
 			const harness = configured.get(id);
 			if (typeof harness === 'undefined') {
+				const store = new Store(root, id);
 				const reached = { dropped: new Map<string, number[]>(), plans: new Set<string>() };
 				return await staleOf(store, reached, await listStore(store));
 			}
 
-			const own = harnessCopies(plugins, id);
-			const keying = {
-				settings: resolveSettings(harness, {
-					concurrency: config.concurrency,
-					votes: config.judge.votes,
-				}),
-				servers,
-				plugins: own,
-				digests: observationDigests(own.values(), servers.values()),
-				starts,
-				store,
-			} satisfies Keying;
+			const { keying, cases } = harness;
+			const { store } = keying;
 			const [reached, listed] = await Promise.all([
-				reachSuite(
-					keying,
-					cases.filter(({ harness: set }) => set.has(id)),
-					{ aggressive, maxRuns: config.maxRuns },
-				),
+				reachSuite(keying, cases, { aggressive, maxRuns }),
 				listStore(store),
 			]);
-			return await staleOf(store, reached, listed);
+			const { dropped, plans } = reached;
+			return await staleOf(
+				store,
+				aggressive ? { dropped, plans: new Set(plans.values()) } : { dropped },
+				listed,
+			);
 		}),
 	);
 
@@ -113,6 +134,46 @@ export async function clean({ aggressive, ...source }: CleanOptions) {
 	return { sessions, bytes, directories };
 }
 
+/** Resolve the inputs of a Run without starting a Harness. */
+async function inspect(source: SuiteSource, directory: string, globs: readonly string[]) {
+	const {
+		config,
+		cases: discovered,
+		modules,
+		plugins,
+		servers,
+	} = await prepareSuite(source, directory);
+	const cases = selectCases(discovered, globs);
+	const starts = await copyStarts(modules, cases, join(directory, '+workspaces'));
+
+	const configured = new Map(
+		harnessesOf(config)
+			.values()
+			.map(harness => {
+				const { id } = harness;
+				const store = new Store(source.root, id);
+				const own = harnessCopies(plugins, id);
+				const keying = {
+					settings: resolveSettings(harness, {
+						concurrency: config.concurrency,
+						votes: config.judge.votes,
+					}),
+					servers,
+					plugins: own,
+					digests: observationDigests(own.values(), servers.values()),
+					starts,
+					store,
+				} satisfies Keying;
+
+				return [
+					id,
+					{ keying, cases: cases.filter(({ harness: set }) => set.has(id)) },
+				] as const;
+			}),
+	);
+	return { cases, configured, maxRuns: config.maxRuns };
+}
+
 /** The harnesses with a store, which can include a harness that `+config.ts` no longer lists. */
 async function listedHarnesses(root: string) {
 	const entries = await ifExists(
@@ -124,12 +185,6 @@ async function listedHarnesses(root: string) {
 				.values()
 				.filter(entry => entry.isDirectory())
 				.map(({ name }) => name);
-}
-
-/** The chains and the leftovers of the staging directory of one store. */
-async function listStore(store: Store) {
-	const [chains, staging] = await Promise.all([store.listChains(), store.listStaging()]);
-	return { chains, staging };
 }
 
 /**
@@ -191,6 +246,12 @@ async function measure({ kind, entry, whole }: StaleEntry) {
 	return { sessions, bytes };
 }
 
+/** The chains and the leftovers of the staging directory of one store. */
+async function listStore(store: Store) {
+	const [chains, staging] = await Promise.all([store.listChains(), store.listStaging()]);
+	return { chains, staging };
+}
+
 /**
  * Computes the key of every chain that `asc run full` of the whole suite would compute, with no
  * session. A chain that continues a turn has a key for each kept recording of the turn. By default,
@@ -222,17 +283,30 @@ async function reachSuite(
 	);
 
 	const { dropped } = walk;
+	const completed = new Map<Chain<Case>, ReadonlySet<number>>();
 	if (!aggressive) {
 		for (const { key } of walk.cases) dropped.set(keying.store.sessionChain(key), []);
-		return { dropped } satisfies Reached;
+		return { chains, dropped, completed, plans: new Map<Role, string>() };
 	}
+
 	const marks = new Map<Chain<Case>, string | undefined>();
 	await forEachInPool(walk.cases, async reached => {
-		const { directory, generations, mark } = await chosenOf(keying, reached);
+		const { directory, generations, mark, attempts } = await chosenOf(keying, reached);
 		dropped.set(directory, generations);
 		marks.set(reached.chain, mark);
+		if (typeof attempts !== 'undefined') {
+			completed.set(
+				reached.chain,
+				new Set(
+					attempts
+						.values()
+						.filter(({ completed: done }) => done)
+						.map(({ attempt }) => attempt),
+				),
+			);
+		}
 	});
-	return { dropped, plans: planKeysOf(chains, marks, maxRuns) } satisfies Reached;
+	return { chains, dropped, completed, plans: planKeysOf(chains, marks, maxRuns) };
 }
 
 /** The chain of a turn, then the chains below each recording that it keeps. */
@@ -301,7 +375,7 @@ async function chosenOf({ store, digests }: Keying, { chain, key }: ReachedCase)
 	if (typeof chosen === 'undefined') return { directory, generations };
 
 	const mark = await store.readMark({ chain: key, number: chosen.number });
-	return { directory, generations, mark };
+	return { directory, generations, mark, attempts: chosen.attempts };
 }
 
 /** The plan key of each role whose every chain the walk reached. */
@@ -310,14 +384,14 @@ function planKeysOf(
 	marks: ReadonlyMap<Chain<Case>, string | undefined>,
 	maxRuns: number,
 ) {
-	const plans = new Set<string>();
+	const plans = new Map<Role, string>();
 	for (const role of ROLES) {
 		const own = chains.reduce<(string | undefined)[]>((found, chain) => {
 			if (chain.case.role === role) found.push(marks.get(chain));
 			return found;
 		}, []);
 		if (own.length > 0 && own.every(mark => typeof mark === 'string')) {
-			plans.add(planKey(role, own, maxRuns));
+			plans.set(role, planKey(role, own, maxRuns));
 		}
 	}
 	return plans;
