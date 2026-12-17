@@ -58,6 +58,8 @@ A capitalized term in this document has the exact meaning assigned in this secti
 | Store         | The paid evidence below `.ascendo/store/`: Recordings, Attempts, grades, Votes, and planned Waves. Later invocations reuse it.                                                                                                        |
 | Invocation    | One command of `asc` from its start to its report.                                                                                                                                                                                    |
 
+**Selective Confirmation** means collecting extra Runs for Cases chosen by their earlier results to check a suspected failure. Pooling those Runs with the original Runs can bias the estimated gain. Ascendo sizes Waves by Role and does not perform Selective Confirmation.
+
 ## Session Evidence
 
 The SDK log records the stream that a Harness receives. A native transcript holds the conversation that the Harness persisted for one thread. Both can contain evidence absent from the other. Each Harness interprets its own formats. Core combines the resulting events with the calls accepted by the Fake Servers into a normalized trace. Code Graders share that trace. Judges read the normalized main conversation and final Workspace.
@@ -178,6 +180,19 @@ The Mode is the subcommand of `asc run`. It chooses what to run and overrides no
 - The Baseline Condition omits the Plugins entirely: their skills, agents, commands, hooks, output styles, and settings. It omits no Fake Server. Both Conditions get the same Server Set. The no-plugin baseline of `claude plugin eval` does the same. The Verdict therefore measures what the Plugins add to servers that the user already installed.
 - Ascendo does not ablate by skill. The `skills` option of the Agent SDK cannot ablate a skill that a prompt invokes by slash command.
 - Both Modes take globs that select a subset of the Cases, such as `asc run full tracker "*/search"`. Without a glob, every Case runs. A glob that matches no Case fails the Run. A subset reuses the Runs of the whole Suite. Its report cannot become the Pin.
+
+## Behavioral Requirements
+
+A Suite author chooses what evidence would show that a requirement failed. A single Grader can answer more than one question. A Verdict describes a Role. It cannot establish that each Grader met its requirement.
+
+| Requirement | Question                                                               | Evidence and enforcement                                                                                                                                                                      |
+| ----------- | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Absolute    | Did the agent ever write before approval?                              | One observed violation in a Plugin Run suffices. A Grader with `propagateOnFailure: true` blocks the command even if the Run errored.                                                         |
+| Tolerance   | Did the agent miss the required behavior more than once in three Runs? | Check the Grader's pass count over the specified number of completed Plugin Runs. Fewer completed Runs leave the question open. Ascendo reports the counts. It enforces no failure allowance. |
+| Comparative | Does the agent perform worse with the Plugin Set than without it?      | Compare the Grader in both Conditions of the same Case. Include completed Runs even when an expected Trigger did not fire. Plugin Effect is descriptive. It cannot block the command.         |
+| Historical  | Did the agent lose behavior that the accepted Plugin Set provided?     | Compare the current Plugin Condition against the matched Plugin Condition of the Pin. A `REGRESSED` Role can block the command. The Pin also stores Grader tallies for diagnostics.           |
+
+For example, a Grader that passes 0/3 Runs in both Conditions has zero Plugin Effect. It fails an allowance of one miss in three. Only earlier evidence can show whether this behavior was lost.
 
 ## Results
 
