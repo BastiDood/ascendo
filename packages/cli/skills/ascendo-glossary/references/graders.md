@@ -9,7 +9,7 @@ Choose what a failed check should do. Code Graders, presets, and Judges accept b
 
 Set either flag under `grader` in `+config.ts` for the Suite or under `grader` in the front matter of `+prompt.md` for one Case. Each Grader inherits each flag independently. Override either flag in the code Grader's export or the Judge's front matter. Use `false` to disable an inherited `true`.
 
-Changing only a Suite or Case default preserves cached scores and Votes. Check the Pin comparison for Cases where a Grader's effective setting changed.
+Changing only a Grader failure default preserves cached scores and Votes. A change to effective `zeroOnFailure` changes the Case definition for the Pin. Enforcement alone preserves the comparison. An edit to Code Grader source still counts. A Code Grader without `cache: true` also makes every Judge file in `+graders/` count as source.
 
 Each `.ts` or `.md` file directly in the `+graders/` directory of a Case is one Grader. Its file name is the Grader ID. Other files there are shared fixtures or helpers.
 
@@ -108,7 +108,7 @@ Use paths relative to the Workspace with `/` separators. Claude Code identifies 
 
 Count presets pool matches across selected threads. A missing thread cannot prove a count of zero. For `agentUsed` the selector applies to the parent. Use `agentUsed({ within: 'main', times: 1 })` to require exactly one direct child even if the Harness omitted its name.
 
-Ascendo reruns every code Grader on the stored Runs at each `asc run`. Set `cache: true` to reuse the stored score instead. Do this only if the Grader depends on nothing but its own file, its imports, and the other files in `+graders/`.
+Ascendo reruns every Code Grader on the stored Runs at each `asc run`. Set `cache: true` to reuse the stored score only if the check depends on the Run, its own source, its imports, and shared files in `+graders/`. Other Graders and Judges count only when imported. Leave caching off for a check that reads a sibling Judge file directly.
 
 ## Judges
 

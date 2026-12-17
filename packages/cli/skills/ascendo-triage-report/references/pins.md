@@ -38,7 +38,7 @@ Compare counted `cases`, `excluded` IDs, and completed Run counts on both sides.
 
 A stop takes precedence. For complete Invocations the order is 3, 2, 4, 5, then 0 across all Agent Runtimes. A Pin cannot waive a propagated failure.
 
-Review `pin.changed` separately. These new or redefined Cases lack a historical comparison. They can still count in `verdicts[]`. The definition of a Case covers its prompt and settings, its start state, its plugins, its Fake Servers, its `+graders/`, and the settings of each Judge. Check the effective `zeroOnFailure` and `propagateOnFailure` of each Grader even when only `+config.ts` changed.
+Review `pin.changed` separately. These new or redefined Cases lack a historical comparison. They can still count in `verdicts[]`. Check the prompt and overrides, start state, Plugin Set, Server Set, Fake Servers, and Graders. Compare each Grader's effective weight and `zeroOnFailure`. Check each Judge's rubric, effective Vote count, and active judge Harness settings and overrides. Enforcement alone preserves the comparison. Check source edits separately. An uncached Code Grader makes every file in `+graders/` count including Judge front matter.
 
 For each matched `cases[]` entry, look up `pin.cases[id]` by its full Case ID. With positive `runs`, use `total / runs` for the pinned mean and `details.passes / runs` for the pass rate when available. If `details` exists, count errors as `details.finished - runs`. Match `details.triggers` to the current Triggers by `plugin`, `kind`, and `name`. A missing `details` leaves only the score tally. Never infer pass counts from fractional scores.
 
