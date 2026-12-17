@@ -30,10 +30,18 @@ Prompts and graders give the suite **discrimination** by letting the plugin's ad
 - **Write the request as a customer would.** Use "The mug from order-42 arrived broken. Please refund it." The request tests whether the agent finds the right skill on its own. To exercise the skill directly, invoke it as `/<plugin>:<skill>` on [Claude Code](/docs/claude-code/#triggers) or `$<plugin>:<skill>` on [Codex](/docs/codex/#triggers). Set `harness` to the agent runtime whose spelling the case uses.
 - **Keep canaries close to the plugin's scope.** An order-status request uses the same tools as a refund request. It can reveal whether the refund instructions send the agent down the wrong path. A task that a hook or an always-loaded file could change also makes a canary. A case beyond the reach of the plugin provides little evidence about its cost.
 
-> [!NOTE] Why Roles Must Not Switch
-> If you switch roles after you see the scores, the targets you keep are partly the ones whose baseline runs scored low by chance. Ascendo reuses those baseline runs. The gain of those targets therefore looks larger than fresh runs would show. If you turn a `SATURATED` target into a canary, add a new target to replace it.
-
 If you are tuning a skill against the same cases, try an unseen variant when the edit could affect other inputs. See [Check Skill Edits Beyond the Cases You Tuned](/docs/plugin-layouts/#check-skill-edits-beyond-the-cases-you-tuned).
+
+### When a Target Is Saturated
+
+Keep the original roles when you interpret the report. A `SATURATED` target can become a canary for the next evaluation.
+
+1. Check whether the baseline average stays at or above 0.9 on fresh runs. Run `asc run full --refresh baseline` with the case glob to check again.
+2. If the agent reliably handles the task without your plugin and you want to preserve that behavior, set `role: canary` in the original `+prompt.md`. Add a harder target. For example, keep the simple refund as a canary and ask the new target to apply a policy exception.
+3. Once you have chosen the roles, run `asc run full --refresh all` on the whole revised suite. Use this report to judge the plugin.
+
+> [!NOTE] Why Refresh the Whole Suite?
+> Changing a role [leaves stored sessions valid](/docs/cache-reuse/). Some targets may have stayed in the group because their baseline scores were low by chance. Reusing those runs can make the plugin's gain look larger than it is.
 
 ## Grade the Final State
 

@@ -64,7 +64,7 @@ A [wave](/docs/glossary/#wave) adds a batch of runs to each case in a role. Use 
 
 ### Read the Flags
 
-- `SATURATED`: a target already scores 0.9 or more without your plugin. There is little room for improvement. Design a harder target for the next evaluation. Keep the [original role](/docs/suite-design/#roles-and-prompts) when interpreting this report.
+- `SATURATED`: a target averages at least 0.9 without your plugin. Keep its original role for this report. For the next evaluation, [check whether to make it a canary](/docs/suite-design/#when-a-target-is-saturated).
 - `MISSED`: a trigger did not fire in every finished plugin run. Those runs still count toward the verdict. See [Triggers](/docs/cases/#triggers).
 
 ### Check Pass Rates and Trigger Breakdowns

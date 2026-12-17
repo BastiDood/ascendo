@@ -40,8 +40,8 @@ Start with a [case](#case) to see what you test. Follow a [run](#run) to see wha
   canary` in `+prompt.md`. Each role gets its own verdict.
 - <strong id="target">Target</strong>: a case where your plugin should help. It should score low
   without your plugin and high with it.
-- <strong id="canary">Canary</strong>: a case where the agent already passes without your plugin. It
-  checks that the plugin does no harm on tasks outside its purpose.
+- <strong id="canary">Canary</strong>: a case the agent reliably passes without your plugin. It
+  checks that the plugin preserves that behavior.
 - <strong id="grader">Grader</strong>: one check of a finished run. It scores the run from 0 to 1.
   See [Graders](/docs/graders/).
 - <strong id="judge">Judge</strong>: a Markdown grader that scores 1 when a majority of model votes
