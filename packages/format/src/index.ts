@@ -4,12 +4,23 @@ const PERCENT_RATE_FORMAT = percentFormats('auto');
 /** The signed percents of the differences of rates by fraction digits. */
 const PERCENT_CHANGE_FORMAT = percentFormats('exceptZero');
 
+function percentFormats(signDisplay: 'auto' | 'exceptZero') {
+	return { whole: format(0), tenths: format(1), hundredths: format(2) };
+	function format(digits: number) {
+		return new Intl.NumberFormat('en-US', {
+			style: 'percent',
+			minimumFractionDigits: digits,
+			maximumFractionDigits: digits,
+			signDisplay,
+		});
+	}
+}
+
 /** How far a percent may lie from a whole number and still count as exact. */
 const EXACT = 1e-9;
 
 /** The smallest percent that rounds to 10.00 at two fraction digits and thus needs only one. */
 const TENS = 9.995;
-
 const count = new Intl.NumberFormat('en-US');
 const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
 const dollars = new Intl.NumberFormat('en-US', {
@@ -24,6 +35,7 @@ const dollarChange = new Intl.NumberFormat('en-US', {
 	signDisplay: 'exceptZero',
 });
 const duration = new Intl.DurationFormat('en-US', { style: 'narrow' });
+
 /**
  * Scores repeat across thousands of cells and take only a few distinct values. The strings therefore
  * stay cached for the process; the distinct rates of a few reports bound the cache.
@@ -43,9 +55,11 @@ export function formatRate(rate: number) {
 	return text;
 }
 
-/** Plugin Effect keeps two decimal places for every Grader in a column. */
-export function formatGain(gain?: number) {
-	return typeof gain === 'undefined' ? '-' : PERCENT_CHANGE_FORMAT.hundredths.format(gain);
+export { formatPassRateChange as formatGain };
+
+/** Signed pass rate changes keep two decimal places throughout a Grader column. */
+export function formatPassRateChange(change?: number) {
+	return typeof change === 'undefined' ? '-' : PERCENT_CHANGE_FORMAT.hundredths.format(change);
 }
 
 /** Both percentage formats round a change below half a hundredth of a percent to zero. */
@@ -59,23 +73,6 @@ export function formatChange(delta: number) {
 	return percentText(delta, PERCENT_CHANGE_FORMAT);
 }
 
-/** A missing sample has no pass rate. */
-export function formatPassCount(count?: { readonly passes: number; readonly runs: number }) {
-	return typeof count === 'undefined' || count.runs === 0 ? '-' : `${count.passes}/${count.runs}`;
-}
-
-function percentFormats(signDisplay: 'auto' | 'exceptZero') {
-	return { whole: format(0), tenths: format(1), hundredths: format(2) };
-	function format(digits: number) {
-		return new Intl.NumberFormat('en-US', {
-			style: 'percent',
-			minimumFractionDigits: digits,
-			maximumFractionDigits: digits,
-			signDisplay,
-		});
-	}
-}
-
 function percentText(
 	value: number,
 	{ whole, tenths, hundredths }: ReturnType<typeof percentFormats>,
@@ -84,6 +81,11 @@ function percentText(
 	return Math.abs(percent - Math.round(percent)) < EXACT
 		? whole.format(value)
 		: (Math.abs(percent) < TENS ? hundredths : tenths).format(value);
+}
+
+/** A missing sample has no pass rate. */
+export function formatPassCount(count?: { readonly passes: number; readonly runs: number }) {
+	return typeof count === 'undefined' || count.runs === 0 ? '-' : `${count.passes}/${count.runs}`;
 }
 
 export function formatCount(value: number) {

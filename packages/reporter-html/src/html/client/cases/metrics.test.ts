@@ -16,17 +16,23 @@ describe('case comparisons', () => {
 		);
 	});
 
-	test('keeps both sources in the description of a plain zero', () => {
-		expect.hasAssertions();
+	test('keeps both observations for a change from zero to full credit', () => {
+		expect.assertions(2);
 		expect(
 			comparisonOf({ from: scoreSample(0), to: scoreSample(1), historical: true }),
-		).toStrictEqual({ text: '0', title: 'Pinned 0%, Current 100%' });
+		).toStrictEqual({
+			from: { text: '0%', value: 0 },
+			to: { text: '100%', value: 1 },
+		});
 		expect(
 			comparisonOf({
 				from: passSample({ passes: 0, runs: 3 }),
 				to: passSample({ passes: 3, runs: 3 }),
 			}),
-		).toStrictEqual({ text: '0', title: 'Baseline 0/3, Plugin 3/3' });
+		).toStrictEqual({
+			from: { text: '0/3', value: 0 },
+			to: { text: '3/3', value: 1 },
+		});
 	});
 
 	test('preserves partial credit, equal observations, and drops to zero', () => {

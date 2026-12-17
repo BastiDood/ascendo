@@ -3,8 +3,8 @@ import { describe, expect, test } from 'vitest';
 import {
 	formatChange,
 	formatDuration,
-	formatGain,
 	formatPassCount,
+	formatPassRateChange,
 	formatRate,
 	percentChangeSign,
 } from './index.ts';
@@ -14,7 +14,7 @@ describe('percent format', () => {
 		expect.assertions(1);
 		expect(
 			[-0.00005, -0.00001, 0, 0.00001, 0.00005].map(delta => [
-				formatGain(delta),
+				formatPassRateChange(delta),
 				percentChangeSign(delta),
 			]),
 		).toStrictEqual([
@@ -26,10 +26,10 @@ describe('percent format', () => {
 		]);
 	});
 
-	test('shows signed gains to two decimal places and preserves a measured zero', () => {
+	test('shows signed pass rate changes to two decimal places and preserves a measured zero', () => {
 		expect.assertions(4);
-		expect(formatGain()).toBe('-');
-		expect([0.01, 1 / 3, -0.25, 0].map(delta => formatGain(delta))).toStrictEqual([
+		expect(formatPassRateChange()).toBe('-');
+		expect([0.01, 1 / 3, -0.25, 0].map(change => formatPassRateChange(change))).toStrictEqual([
 			'+1.00%',
 			'+33.33%',
 			'-25.00%',

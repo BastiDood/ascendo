@@ -34,8 +34,8 @@ import {
 } from '@ascendo/core';
 import {
 	formatChange,
-	formatGain,
 	formatPassCount,
+	formatPassRateChange,
 	formatRate,
 	percentChangeSign,
 } from '@ascendo/format';
@@ -256,7 +256,7 @@ function graderLines({ cases, pin }: Report, paint: Paint) {
 					{ text: `\`${id}\` (Pin)` },
 					{ text: formatPassCount(pinned.baseline), format: 'dim' },
 					{ text: formatPassCount(pinned.plugin), format: 'dim' },
-					changeCell(pinned.passRateChange, formatGain),
+					changeCell(pinned.passRateChange, formatPassRateChange),
 					{ text: '' },
 					{ text: '' },
 				]);
@@ -267,8 +267,8 @@ function graderLines({ cases, pin }: Report, paint: Paint) {
 				{ text: `\`${id}\`` },
 				{ text: formatPassCount(baseline), format: 'dim' },
 				{ text: formatPassCount(plugin) },
-				changeCell(passRateChange, formatGain),
-				changeCell(effectChange?.passRateChange, formatGain),
+				changeCell(passRateChange, formatPassRateChange),
+				changeCell(effectChange?.passRateChange, formatPassRateChange),
 				{ text: allowanceText(allowance) },
 			]);
 		}
@@ -686,7 +686,7 @@ function titleLine(title: string, paint: Paint, verdict?: RoleVerdict) {
 		: `${bold}${paint('dim', ['', ...thresholdsOf(verdict)].join(' · '))}`;
 }
 
-/** The low must stay above the floor and above the gain it improves; a non-inferiority test cannot improve. */
+/** A Pin comparison needs a positive lower bound for an IMPROVED Verdict. */
 function thresholdsOf({ test, margin }: RoleVerdict) {
 	const floor = `Floor ${formatChange(-margin)}`;
 	switch (test) {
@@ -694,7 +694,7 @@ function thresholdsOf({ test, margin }: RoleVerdict) {
 		case 'superiority':
 			return [floor];
 		case 'non-regression':
-			return [floor, `Gain ${formatChange(0)}`];
+			return [floor, `IMPROVED when Low > ${formatChange(0)}`];
 	}
 }
 

@@ -25,24 +25,14 @@ export interface ComparisonProps {
 	readonly historical?: boolean;
 }
 
-/** Keep the source and both observations available when a cell shows only one value. */
+/** Identify a lone observation. Keep both values for every complete comparison. */
 export function comparisonOf({ from, to, historical = false }: ComparisonProps) {
-	let left: string;
-	let right: string;
-	if (historical) {
-		left = 'Pinned';
-		right = 'Current';
-	} else {
-		left = 'Baseline';
-		right = 'Plugin';
-	}
-
 	if (from === null) {
-		return to === null ? null : { text: to.text, title: `${right} ${to.text}` };
+		return to === null
+			? null
+			: { text: to.text, title: `${historical ? 'Current' : 'Plugin'} ${to.text}` };
 	}
-	if (to === null) return { text: from.text, title: `${left} ${from.text}` };
-
-	return from.value === 0 && to.value === 1
-		? { text: '0', title: `${left} ${from.text}, ${right} ${to.text}` }
+	return to === null
+		? { text: from.text, title: `${historical ? 'Pinned' : 'Baseline'} ${from.text}` }
 		: { from, to };
 }

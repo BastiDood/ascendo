@@ -54,7 +54,7 @@ export function groupsOf({ verdicts, pin }: Report) {
 		},
 		{
 			key: 'pin-baseline',
-			title: 'Drift without the Plugin',
+			title: 'Change without the Plugin',
 			scope: conditionLabel('baseline'),
 			compares: PINNED_TO_CURRENT,
 			verdicts: pin?.baseline ?? [],
