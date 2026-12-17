@@ -1,11 +1,12 @@
 import { formatChange, formatRate, percentChangeSign } from '@ascendo/format';
-import { cn } from 'tailwind-variants';
+import { cn, tv } from 'tailwind-variants';
 
 import { TONE_NEUTRAL, TONE_POSITIVE, TONE_NEGATIVE } from './tone.ts';
 
 export const SHIFT_GRID =
-	'grid grid-cols-[5.375rem_5.5ch_0.875em_5.5ch_1fr] items-baseline gap-x-0.75 @max-[52rem]:w-61 @max-[38rem]:w-39 @max-[38rem]:grid-cols-[5.5ch_0.875em_5.5ch_1fr] @max-[38rem]:[&>div]:hidden';
+	'grid grid-cols-[5.375rem_5.5ch_0.875em_5.5ch_1fr] items-baseline gap-x-0.75 @max-[52rem]:w-61 @max-[38rem]:w-39 @max-[38rem]:grid-cols-[5.5ch_0.875em_5.5ch_1fr] @max-[38rem]:[&>:first-child]:hidden';
 export const RATE_GRID = 'inline-grid grid-cols-[5.5ch_0.875em_5.5ch] items-baseline gap-x-0.75';
+
 interface ShiftProps {
 	/** The reference: the baseline, or the pin; absent without one. */
 	readonly from: number | undefined;
@@ -24,23 +25,49 @@ export const DOT_SUBJECT = 'size-2.5 rounded-full bg-foreground';
  * and a segment between them that is green for a gain and red for a loss.
  */
 export function Shift({ from, to, change }: ShiftProps) {
-	return typeof to === 'undefined' ? null : (
-		<div class={change === true ? SHIFT_GRID : 'flex items-baseline gap-2'}>
-			<div class="relative h-3 w-20 shrink-0 self-center">
-				<div class="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-border" />
-				{typeof from === 'undefined' ? null : <Segment from={from} to={to} />}
-				{typeof from === 'undefined' ? null : (
-					<span
-						class={cn('absolute top-1/2 -translate-1/2', DOT_REFERENCE)}
-						style={{ left: `${from * 100}%` }}
-					/>
+	if (typeof to === 'undefined') return null;
+
+	let layout: string;
+	let values: string;
+	if (change === true) {
+		layout = SHIFT_GRID;
+		values = 'contents';
+	} else {
+		layout = 'flex items-baseline gap-2';
+		values = RATE_GRID;
+	}
+
+	const start = typeof from === 'number' ? from * 80 : null;
+	const end = to * 80;
+	return (
+		<div class={layout}>
+			<svg
+				aria-hidden="true"
+				viewBox="0 0 80 12"
+				class="h-3 w-20 shrink-0 self-center overflow-visible"
+			>
+				<line x2="80" y1="6" y2="6" class="stroke-border" />
+				{start === null ? null : (
+					<>
+						<line
+							x1={start}
+							x2={end}
+							y1="6"
+							y2="6"
+							stroke-width="2"
+							class={end >= start ? 'stroke-score-pass' : 'stroke-score-fail'}
+						/>
+						<circle
+							cx={start}
+							cy="6"
+							r="4"
+							class="fill-card stroke-muted-foreground stroke-2"
+						/>
+					</>
 				)}
-				<span
-					class={cn('absolute top-1/2 -translate-1/2', DOT_SUBJECT)}
-					style={{ left: `${to * 100}%` }}
-				/>
-			</div>
-			<span class={cn('shift-values', change === true ? 'contents' : RATE_GRID)}>
+				<circle cx={end} cy="6" r="5" class="fill-foreground" />
+			</svg>
+			<span class={cn('shift-values', values)}>
 				{typeof from === 'undefined' ? null : (
 					<>
 						<span class="justify-self-end text-muted-foreground">
@@ -67,39 +94,36 @@ export function Change({
 	return <span class={changeBadge(percentChangeSign(delta))}>{format(delta)}</span>;
 }
 
+const deltaStyle = tv({
+	slots: {
+		badge: 'ms-1.25 justify-self-stretch justify-center rounded-md px-1 [corner-shape:squircle]',
+		text: '',
+	},
+	variants: {
+		direction: {
+			neutral: { badge: TONE_NEUTRAL, text: 'text-muted-foreground' },
+			gain: { badge: TONE_POSITIVE, text: 'text-gain' },
+			loss: { badge: TONE_NEGATIVE, text: 'text-loss' },
+		},
+	},
+})();
+
 /**
  * The badge of a change by whether it is better: green, red, or neutral for none. Pass the change so
  * that a positive value is better, such as the negated change of a cost.
  */
-export function changeBadge(better: number) {
-	return cn(
-		{
-			[TONE_NEUTRAL]: better === 0,
-			[TONE_POSITIVE]: better > 0,
-			[TONE_NEGATIVE]: better < 0,
-		},
-		'ms-1.25 justify-self-stretch justify-center rounded-md px-1 [corner-shape:squircle]',
-	);
-}
+export const changeBadge = byChange(deltaStyle.badge);
 
 /** The color of the text of a change by whether it is better as `changeBadge` takes it. */
-export function changeText(better: number) {
-	return cn({
-		'text-muted-foreground': better === 0,
-		'text-gain': better > 0,
-		'text-loss': better < 0,
-	});
-}
+export const changeText = byChange(deltaStyle.text);
 
-/** The segment between the two dots of a shift, colored by its direction. */
-function Segment({ from, to }: { from: number; to: number }) {
-	const low = Math.min(from, to);
-	return (
-		<div
-			class={cn('absolute top-1/2 h-0.5 -translate-y-1/2 rounded-full', 'bg-score-fail', {
-				'bg-score-pass': to >= from,
-			})}
-			style={{ left: `${low * 100}%`, width: `${Math.abs(to - from) * 100}%` }}
-		/>
-	);
+function byChange(style: typeof deltaStyle.text) {
+	const neutral = style({ direction: 'neutral' });
+	const gain = style({ direction: 'gain' });
+	const loss = style({ direction: 'loss' });
+
+	return (better: number) => {
+		if (better === 0) return neutral;
+		return better > 0 ? gain : loss;
+	};
 }

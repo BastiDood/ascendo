@@ -1,10 +1,9 @@
 import { formatRate } from '@ascendo/format';
 import type { JSX } from '@solidjs/web';
-import { cn } from 'tailwind-variants';
 
 import { axisOf, type Axis } from './axis.ts';
 import { DOT_REFERENCE, DOT_SUBJECT } from './charts.tsx';
-import { At, Lines, Panel, type PlotColumn, type Scales } from './plot.tsx';
+import { Lines, Panel, type PlotColumn, type Scales } from './plot.tsx';
 
 /** The rates of one condition for each k from 1 up. */
 export interface ConditionCurve {
@@ -48,65 +47,78 @@ export function CurvePlot({ title, label, x, xLabel, legend, curves }: CurvePlot
 	);
 }
 
+interface Endpoint {
+	readonly plugin: boolean;
+	readonly x: number;
+	readonly y: number;
+	readonly rate: number;
+}
+
 /**
  * Each line has its last rate beside its end. Labels that would overlap share the space equally.
  * A tie puts the plugin above the baseline.
  */
 function CurveMarks({ scales, curves }: { scales: Scales; curves: readonly ConditionCurve[] }) {
-	const plotted = curves.map(({ condition, rates }) => {
-		const points = rates.map((rate, index) => ({ k: index + 1, rate }));
-		return { condition, points };
-	});
-	const ends = plotted.flatMap(({ condition, points }) => {
+	const ends: Endpoint[] = [];
+	const lines = curves.map(({ condition, rates }) => {
+		const plugin = condition === 'plugin';
+		const points = rates.map((rate, index) => [scales.x(index + 1), scales.y(rate)] as const);
 		const end = points.at(-1);
-		return typeof end === 'undefined' ? [] : [{ ...end, condition, top: scales.y(end.rate) }];
+		const rate = rates.at(-1);
+
+		if (typeof end !== 'undefined' && typeof rate === 'number') {
+			ends.push({ plugin, x: end[0], y: end[1], rate });
+		}
+
+		return { points, plugin, class: plugin ? 'stroke-foreground' : 'stroke-muted-foreground' };
 	});
+
 	const [first, second] = ends;
-	// Reserve half a line on each side of the midpoint at any plot height.
 	let middle: number | undefined;
-	if (typeof first !== 'undefined' && typeof second !== 'undefined' && first.k === second.k) {
-		middle = (first.top + second.top) / 2;
+	if (typeof first !== 'undefined' && typeof second !== 'undefined' && first.x === second.x) {
+		middle = (first.y + second.y) / 2;
 	}
 	return (
 		<>
-			<Lines
-				lines={plotted.map(({ condition, points }) => ({
-					points: points.map(({ k, rate }) => [scales.x(k), scales.y(rate)] as const),
-					class: cn('stroke-muted-foreground', {
-						'stroke-foreground': condition === 'plugin',
-					}),
-				}))}
-			/>
-			{plotted.flatMap(({ condition, points }) =>
-				points.map(({ k, rate }) => (
-					<At
-						left={scales.x(k)}
-						top={scales.y(rate)}
-						class={cn({
-							[DOT_REFERENCE]: condition === 'baseline',
-							[DOT_SUBJECT]: condition === 'plugin',
-							'ring-2 ring-card': condition === 'plugin',
-						})}
-					/>
-				)),
-			)}
-			{ends.map(({ condition, k, rate, top }) => {
-				let position = `${top}%`;
-				if (typeof middle === 'number') {
-					const above = top < middle || (top === middle && condition === 'plugin');
-					position = above
-						? `min(${top}%, ${middle}% - 0.5lh)`
-						: `max(${top}%, ${middle}% + 0.5lh)`;
-				}
-				return (
-					<span
-						class="absolute ml-2.5 -translate-y-1/2 font-medium"
-						style={{ left: `${scales.x(k)}%`, top: position }}
+			<Lines lines={lines} />
+			<svg class="size-full overflow-visible">
+				{lines.map(({ points, plugin }) => (
+					<g
+						class={
+							plugin
+								? 'fill-foreground stroke-card'
+								: 'fill-card stroke-muted-foreground'
+						}
+						stroke-width="2"
 					>
-						{formatRate(rate)}
-					</span>
-				);
-			})}
+						{points.map(([x, y]) => (
+							<circle cx={`${x}%`} cy={`${y}%`} r={plugin ? 6 : 4} />
+						))}
+					</g>
+				))}
+				{ends.map(({ plugin, x, y, rate }) => {
+					let position = `${y}%`;
+					if (typeof middle === 'number') {
+						const above = y < middle || (y === middle && plugin);
+						position = above
+							? `min(${y}%, ${middle}% - 0.5lh)`
+							: `max(${y}%, ${middle}% + 0.5lh)`;
+					}
+					return (
+						<foreignObject
+							x={`${x}%`}
+							y={position}
+							width="1"
+							height="1"
+							class="overflow-visible"
+						>
+							<span class="ml-2.5 block w-max -translate-y-1/2 font-medium">
+								{formatRate(rate)}
+							</span>
+						</foreignObject>
+					);
+				})}
+			</svg>
 		</>
 	);
 }
@@ -142,10 +154,7 @@ function columnsOf(curves: readonly ConditionCurve[]) {
 						{rates.map(({ condition, label, rate }) => (
 							<>
 								<span
-									class={cn({
-										[DOT_SUBJECT]: condition === 'plugin',
-										[DOT_REFERENCE]: condition === 'baseline',
-									})}
+									class={condition === 'plugin' ? DOT_SUBJECT : DOT_REFERENCE}
 								/>
 								<span>{label}</span>
 								<span class="text-right font-medium">{formatRate(rate)}</span>

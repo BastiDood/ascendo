@@ -3,7 +3,7 @@ import type { JSX } from '@solidjs/web';
 
 import { axisOf } from './axis.ts';
 import { changeText } from './charts.tsx';
-import { At, Panel } from './plot.tsx';
+import { Panel } from './plot.tsx';
 
 /** How far each axis reaches past the largest change on it. */
 const HEADROOM = 1.15;
@@ -33,18 +33,7 @@ export function ShiftPlot({ shifts }: { shifts: readonly CaseShift[] }) {
 			xLabel="Change in Cost of an Attempt"
 			yLabel="Change in Mean Score"
 			zero
-			marks={scales => (
-				<>
-					<Corners />
-					{changes.map(({ score, cost }) => (
-						<At
-							left={scales.x(cost)}
-							top={scales.y(score)}
-							class="size-2.5 rounded-full bg-foreground ring-2 ring-card"
-						/>
-					))}
-				</>
-			)}
+			marks={Corners}
 			points={changes.map(({ shift, score, cost }) => ({
 				x: cost,
 				y: score,
@@ -116,7 +105,7 @@ function CardRow({
  */
 function Corners() {
 	return (
-		<span class="absolute inset-0 grid grid-cols-2 grid-rows-2 text-muted-foreground/70 *:p-1.5">
+		<span class="grid grid-cols-2 grid-rows-2 text-muted-foreground/70 *:p-1.5">
 			<span class="bg-gain/15 text-gain">Better &amp; Cheaper</span>
 			<span class="bg-gain/5 text-right">Better &amp; Pricier</span>
 			<span class="flex items-end bg-loss/5">Worse &amp; Cheaper</span>

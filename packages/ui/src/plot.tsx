@@ -48,12 +48,8 @@ export interface PlotColumn {
 }
 
 /** A mark that opens a card on hover or focus. */
-export interface PlotPoint {
-	readonly x: number;
+export interface PlotPoint extends PlotColumn {
 	readonly y: number;
-	/** What the card says as a sentence for assistive technology. */
-	readonly label: string;
-	readonly card: JSX.Element;
 }
 
 /**
@@ -89,8 +85,7 @@ export function Panel({
 			aria-label={label}
 			class={cn(
 				'@container grid w-full grid-cols-[auto_auto_minmax(0,1fr)] gap-x-2 gap-y-1 text-xs',
-				'pr-3',
-				{ 'pr-10': endLabels === true },
+				endLabels === true ? 'pr-10' : 'pr-3',
 			)}
 		>
 			<Show when={typeof title !== 'undefined'}>
@@ -107,46 +102,40 @@ export function Panel({
 					<span class="flex h-0 items-center whitespace-nowrap">{y.format(tick)}</span>
 				))}
 			</span>
-			<div class="col-start-3 grid h-44 *:col-start-1 *:row-start-1 xl:h-48 @xl:h-56">
+			<div class="col-start-3 grid h-44 grid-cols-1 grid-rows-1 *:col-start-1 *:row-start-1 @md:h-48 @xl:h-56">
 				<span class="flex flex-col justify-between">
 					{rows.map(tick => (
 						<span
-							class={cn('h-px bg-border', {
-								'bg-foreground/50': zero === true && tick === 0,
-							})}
+							class={cn(
+								'h-px',
+								zero === true && tick === 0 ? 'bg-foreground/50' : 'bg-border',
+							)}
 						/>
 					))}
 				</span>
 				<span class="flex justify-between">
 					{x.ticks.map(tick => (
 						<span
-							class={cn('w-px bg-border', {
-								'bg-foreground/50': zero === true && tick === 0,
-							})}
+							class={cn(
+								'w-px',
+								zero === true && tick === 0 ? 'bg-foreground/50' : 'bg-border',
+							)}
 						/>
 					))}
 				</span>
-				<span class="relative">
-					<Show when={columns} keyed>
-						{columns => <ColumnBands columns={columns} position={scales.x} />}
-					</Show>
-					{marks(scales)}
-					{points?.map(({ x, y, label, card }) => {
-						const at = { left: scales.x(x), top: scales.y(y) };
-						return (
-							<PointCard
-								at={at}
-
-								label={label}
-								card={card}
-							/>
-						);
-					})}
-				</span>
+				{marks(scales)}
+				<Show when={columns} keyed>
+					{columns => <ColumnBands columns={columns} position={scales.x} />}
+				</Show>
+				{points?.map(({ x, y, label, card }) => (
+					<PointCard left={scales.x(x)} top={scales.y(y)} label={label} card={card} />
+				))}
 			</div>
 			<span class="col-start-3 flex justify-between text-muted-foreground">
 				{x.ticks.map(tick => (
-					<span class="flex w-0 justify-center whitespace-nowrap">{x.format(tick)}</span>
+					<span class="flex w-0 justify-center whitespace-nowrap last:translate-x-3 last:justify-end">
+						<span class="min-w-6 shrink-0 text-center">{x.format(tick)}</span>
+					</span>
 				))}
 			</span>
 			<span class="col-start-3 text-center text-muted-foreground">{xLabel}</span>
@@ -164,7 +153,7 @@ export function Lines({ lines }: { lines: readonly PlotLine[] }) {
 			viewBox="0 0 100 100"
 			preserveAspectRatio="none"
 			aria-hidden="true"
-			class="absolute inset-0 size-full overflow-visible"
+			class="size-full overflow-visible"
 		>
 			{lines.map(({ points, class: classes }) => (
 				<polyline
@@ -187,28 +176,6 @@ export interface PlotLine {
 	readonly class: string;
 }
 
-/** A mark or a label centered on its point. Its position is in percentages of the plot area. */
-export function At({
-	left,
-	top,
-	class: classes,
-	children,
-}: {
-	left: number;
-	top: number;
-	class: string;
-	children?: JSX.Element;
-}) {
-	return (
-		<span
-			class={cn('absolute -translate-1/2', classes)}
-			style={{ left: `${left}%`, top: `${top}%` }}
-		>
-			{children}
-		</span>
-	);
-}
-
 /**
  * A band around each value of x that is as wide as the step between two values. The band shows a
  * guide through the value and its card while a pointer is over it or it has the focus. The card
@@ -227,56 +194,83 @@ function ColumnBands({
 		typeof first === 'undefined' || typeof second === 'undefined'
 			? 100
 			: position(second.x) - position(first.x);
+
 	return columns.map(({ x, label, card }) => {
 		const left = position(x);
+		const at = `${left}%`;
+		const start = Math.max(0, left - step / 2);
+		const end = Math.min(100, left + step / 2);
 		return (
-			<button
-				type="button"
-				aria-label={label}
-				class="group/column absolute inset-y-0 z-10 -translate-x-1/2 cursor-default outline-none"
-				style={{ left: `${left}%`, width: `${step}%` }}
-			>
-				<span class="invisible absolute inset-y-0 left-1/2 w-px bg-foreground/40 group-hover/column:visible group-focus-visible/column:visible" />
-				<span
-					class={cn(
-						'invisible absolute top-0 z-20 w-max rounded-md border bg-popover px-2.5 py-2 text-left text-xs shadow-md group-hover/column:visible group-focus-visible/column:visible',
-						{ 'left-1/2 ml-2': left < 50, 'right-1/2 mr-2': left >= 50 },
-					)}
-				>
-					{card}
-				</span>
-			</button>
+			<svg class={TARGET_LAYER}>
+				<rect
+					tabindex="0"
+					aria-label={label}
+					x={`${start}%`}
+					width={`${end - start}%`}
+					height="100%"
+					class="peer pointer-events-auto fill-transparent outline-none"
+				/>
+				<line
+					x1={at}
+					x2={at}
+					y2="100%"
+					class="invisible stroke-foreground/40 peer-hover:visible peer-focus-visible:visible"
+				/>
+				<foreignObject x={at} width="100%" height="100%" class={CARD_LAYER}>
+					<span class={cn(CARD, left < 50 ? 'translate-x-2' : '-translate-x-full -ml-2')}>
+						{card}
+					</span>
+				</foreignObject>
+			</svg>
 		);
 	});
 }
 
-interface PointCardProps {
-	/** Where the mark sits in percentages of the plot area. */
-	readonly at: { readonly left: number; readonly top: number };
-	readonly label: string;
-	readonly card: JSX.Element;
+const TARGET_LAYER = 'pointer-events-none size-full overflow-visible hover:z-10 focus-within:z-10';
+const CARD_LAYER = 'invisible overflow-visible peer-hover:visible peer-focus-visible:visible';
+const CARD =
+	'block w-max max-w-full rounded-md border bg-popover px-2.5 py-2 text-left text-xs wrap-anywhere shadow-md';
+
+interface PointCardProps extends Pick<PlotPoint, 'label' | 'card'> {
+	readonly left: number;
+	readonly top: number;
 }
 
-/**
- * Match the point's fraction across the plot to the same fraction across its card.
- * The card stays inside the plot even when the point sits at an edge.
- */
-function PointCard({ at: { left, top }, label, card }: PointCardProps) {
-	const offset = top < 50 ? { top: `${top}%` } : { bottom: `${100 - top}%` };
+/** Match the fraction across the card to the point on the plot. Without typed attr() the card centers. */
+function PointCard({ left, top, label, card }: PointCardProps) {
+	const x = `${left}%`;
+	const y = `${top}%`;
 	return (
-		<span>
-			<button
-				type="button"
+		<svg class={TARGET_LAYER}>
+			<circle cx={x} cy={y} r="6" class="fill-foreground stroke-card stroke-2" />
+			<circle
+				tabindex="0"
 				aria-label={label}
-				class="peer absolute size-4 -translate-1/2 cursor-default rounded-full outline-none hover:z-10 hover:ring-2 hover:ring-foreground/60 focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-ring"
-				style={{ left: `${left}%`, top: `${top}%` }}
+				cx={x}
+				cy={y}
+				r="8"
+				class="peer pointer-events-auto fill-transparent stroke-2 outline-none hover:stroke-foreground/60 focus-visible:stroke-ring"
 			/>
-			<span
-				class="pointer-events-none invisible absolute z-20 my-3 w-max max-w-full rounded-md border bg-popover px-2.5 py-2 text-left text-xs wrap-anywhere shadow-md peer-hover:visible peer-focus-visible:visible"
-				style={{ ...offset, left: `${left}%`, translate: `-${left}%` }}
+			<foreignObject
+				x={x}
+				y={y}
+				width="100%"
+				height="100%"
+				class={cn(
+					CARD_LAYER,
+					'[--point:attr(x_type(<percentage>))] not-supports-[x:attr(x_type(<percentage>))]:[x:50%]',
+				)}
 			>
-				{card}
-			</span>
-		</span>
+				<span
+					class={cn(
+						CARD,
+						'-translate-x-[var(--point,50%)]',
+						top < 50 ? 'translate-y-3' : '-mt-3 -translate-y-full',
+					)}
+				>
+					{card}
+				</span>
+			</foreignObject>
+		</svg>
 	);
 }

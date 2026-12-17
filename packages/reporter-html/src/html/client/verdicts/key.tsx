@@ -25,9 +25,9 @@ export function IntervalKey({ confidence }: { confidence: number }) {
 				class="flex items-center gap-1.5 underline decoration-muted-foreground decoration-dotted underline-offset-4 hover:text-foreground"
 				trigger={
 					<>
-						<span class="relative h-3 w-6">
-							<IntervalBar fill="bg-muted-foreground" />
-						</span>
+						<svg aria-hidden="true" class="h-3 w-6 overflow-visible">
+							<IntervalBar fill="text-muted-foreground" />
+						</svg>
 						{formatRate(confidence)} Confidence Interval
 					</>
 				}

@@ -1,7 +1,6 @@
 import { formatChange, formatRate } from '@ascendo/format';
 import { scaleLinear } from 'd3-scale';
 import { Show } from 'solid-js';
-import { cn } from 'tailwind-variants';
 
 /** The span of an axis of changes, symmetric around no change. Every interval plot of a table shares it. */
 export interface Domain {
@@ -20,7 +19,7 @@ interface IntervalPlotProps {
 	readonly floor: number;
 	readonly interval: Interval | undefined;
 	readonly estimate: number | undefined;
-	/** The background class of the bar and the dot, such as `bg-gain`. */
+	/** The color of the bar and the dot, such as `text-gain`. */
 	readonly fill: string;
 	readonly confidence: number;
 }
@@ -28,7 +27,7 @@ interface IntervalPlotProps {
 /**
  * A forest plot row. Gridlines continue the ticks of the axis through the row. A stronger line marks
  * no change. A dashed line marks the floor. A capped bar spans the confidence interval of the change.
- * A dot marks its estimate. The estimate labels its dot. Each bound labels its cap.
+ * A collapsed interval shows only the estimate and its dot.
  */
 export function IntervalPlot({
 	domain,
@@ -38,107 +37,142 @@ export function IntervalPlot({
 	fill,
 	confidence,
 }: IntervalPlotProps) {
-	const at = positionOf(domain, floor);
+	const { position, ticks } = axisOf(domain);
+	const at = position(floor);
+	const point =
+		typeof estimate === 'number'
+			? { x: position(estimate), label: formatChange(estimate) }
+			: null;
 	return (
-		<div class="relative h-10 w-full min-w-64 whitespace-nowrap">
-			{ticksOf(domain).map(tick => (
-				<div
-					class={cn('absolute inset-y-0 w-px', 'bg-border', {
-						'bg-foreground/50': tick === 0,
-					})}
-					style={{ left: positionOf(domain, tick) }}
-				/>
-			))}
-			<div class="absolute inset-y-0 left-0 bg-loss/5" style={{ width: at }} />
-			<div
-				class="absolute inset-y-1.5 border-l-2 border-dashed border-loss"
-				style={{ left: at }}
-				title={`The floor is ${formatChange(floor)}. The whole interval must lie above it.`}
-			/>
-			<Show when={interval} keyed>
-				{({ lower, upper }) => (
-					<div
-						class="absolute inset-y-0"
-						style={{
-							left: positionOf(domain, lower),
-							width: `calc(${positionOf(domain, upper)} - ${positionOf(domain, lower)})`,
-						}}
-						title={`The change lies between ${formatChange(lower)} and ${formatChange(upper)} with ${formatRate(confidence)} confidence.`}
-					>
-						<IntervalBar fill={fill} />
-						<span class="absolute top-1/2 right-full mr-1 -translate-y-1/2 rounded-sm bg-card px-0.5 py-px text-xs leading-none text-muted-foreground">
-							{formatChange(lower)}
-						</span>
-						<span class="absolute top-1/2 left-full ml-1 -translate-y-1/2 rounded-sm bg-card px-0.5 py-px text-xs leading-none text-muted-foreground">
-							{formatChange(upper)}
-						</span>
-					</div>
-				)}
-			</Show>
-			{typeof estimate === 'undefined' ? null : (
-				<>
-					<div
-						class={cn(
-							'absolute top-1/2 size-3 -translate-1/2 rounded-full ring-2 ring-card',
-							fill,
-						)}
-						style={{ left: positionOf(domain, estimate) }}
-						title={`The estimated change is ${formatChange(estimate)}.`}
-					/>
-					<span
-						class="absolute top-0 -translate-x-1/2 rounded-sm bg-card px-0.5 py-px text-xs leading-none font-semibold"
-						style={{ left: positionOf(domain, estimate) }}
-					>
-						{formatChange(estimate)}
-					</span>
-				</>
-			)}
+		<div class="h-10 w-full min-w-64 text-xs">
+			<svg class="size-full overflow-visible" dominant-baseline="central">
+				{ticks.map(tick => {
+					const x = position(tick);
+					return (
+						<line
+							x1={x}
+							x2={x}
+							y2="100%"
+							class={tick === 0 ? 'stroke-foreground/50' : 'stroke-border'}
+						/>
+					);
+				})}
+				<rect width={at} height="100%" class="fill-loss/5" />
+				<line
+					x1={at}
+					x2={at}
+					y1="15%"
+					y2="85%"
+					stroke-dasharray="6 4"
+					class="stroke-loss stroke-2"
+				>
+					<title>
+						The floor is {formatChange(floor)}. The whole interval must lie above it.
+					</title>
+				</line>
+				<Show when={interval} keyed>
+					{({ lower, upper }) => {
+						if (lower === upper) return null;
+
+						const start = position(lower);
+						const end = position(upper);
+						const low = formatChange(lower);
+						const high = formatChange(upper);
+						return (
+							<g>
+								<title>
+									The change lies between {low} and {high} with{' '}
+									{formatRate(confidence)} confidence.
+								</title>
+								<IntervalBar fill={fill} start={start} end={end} />
+								<g class="fill-muted-foreground stroke-card stroke-4 [paint-order:stroke]">
+									<text x={start} y="50%" dx="-9" text-anchor="end">
+										{low}
+									</text>
+									<text x={end} y="50%" dx="9">
+										{high}
+									</text>
+								</g>
+							</g>
+						);
+					}}
+				</Show>
+				<Show when={point} keyed>
+					{({ x, label }) => (
+						<g class={fill}>
+							<title>The estimated change is {label}.</title>
+							<circle
+								cx={x}
+								cy="50%"
+								r="7"
+								class="fill-current stroke-card stroke-2"
+							/>
+							<text
+								x={x}
+								y="17.5%"
+								text-anchor="middle"
+								class="fill-foreground stroke-card stroke-4 font-semibold [paint-order:stroke]"
+							>
+								{label}
+							</text>
+						</g>
+					)}
+				</Show>
+			</svg>
 		</div>
 	);
 }
 
-/** A capped bar across its box as the interval plots and their keys draw it. */
-export function IntervalBar({ fill }: { fill: string }) {
+/** The interval and its caps share a color. The key spans its entire drawing. */
+export function IntervalBar({
+	fill,
+	start = '0%',
+	end = '100%',
+}: {
+	readonly fill: string;
+	readonly start?: string;
+	readonly end?: string;
+}) {
 	return (
-		<>
-			<span
-				class={cn('absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full', fill)}
-			/>
-			<span class={cn('absolute top-1/2 left-0 h-3 w-0.5 -translate-y-1/2', fill)} />
-			<span class={cn('absolute top-1/2 right-0 h-3 w-0.5 -translate-y-1/2', fill)} />
-		</>
+		<g class={fill} fill="currentColor">
+			<line x1={start} x2={end} y1="50%" y2="50%" stroke="currentColor" stroke-width="6" />
+			<rect x={start} y="50%" width="2" height="12" transform="translate(-1 -6)" />
+			<rect x={end} y="50%" width="2" height="12" transform="translate(-1 -6)" />
+		</g>
 	);
 }
 
 /** The tick labels over the interval plots of a table. */
 export function IntervalAxis({ domain }: { domain: Domain }) {
+	const { position, ticks } = axisOf(domain);
 	return (
-		<div class="relative h-4 w-full min-w-64 text-xs text-muted-foreground">
-			{ticksOf(domain).map(tick => (
-				<span
-					class={cn('absolute whitespace-nowrap', anchorOf(domain, tick))}
-					style={{ left: positionOf(domain, tick) }}
-				>
-					{formatChange(tick)}
-				</span>
-			))}
+		<div class="h-4 w-full min-w-64 text-xs text-muted-foreground">
+			<svg
+				class="size-full overflow-visible fill-current"
+				dominant-baseline="central"
+				text-anchor="middle"
+			>
+				{ticks.map(tick => (
+					<text
+						x={position(tick)}
+						y="50%"
+						class="first:[text-anchor:start] last:[text-anchor:end]"
+					>
+						{formatChange(tick)}
+					</text>
+				))}
+			</svg>
 		</div>
 	);
 }
 
 /** The ticks of the axis: every 25 points, or every 50 on a wide axis. */
-function ticksOf({ extent }: Domain) {
+function axisOf({ extent }: Domain) {
 	const step = extent > 1 ? 0.5 : 0.25;
-	return Array.from({ length: (2 * extent) / step + 1 }, (_, index) => index * step - extent);
-}
-
-/** Where a tick label sits on its tick. The labels at the ends stay inside the axis. */
-function anchorOf({ extent }: Domain, tick: number) {
-	if (tick === -extent) return '';
-	return tick === extent ? '-translate-x-full' : '-translate-x-1/2';
-}
-
-/** Where a change sits on the axis as a percentage of its width. A change beyond the axis sits at its end. */
-function positionOf({ extent }: Domain, value: number) {
-	return `${scaleLinear([-extent, extent], [0, 100]).clamp(true)(value)}%`;
+	const ticks = Array.from(
+		{ length: (2 * extent) / step + 1 },
+		(_, index) => index * step - extent,
+	);
+	const position = scaleLinear([-extent, extent], ['0%', '100%']).clamp(true);
+	return { ticks, position };
 }

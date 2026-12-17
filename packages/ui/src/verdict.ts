@@ -7,21 +7,21 @@ export const VERDICT_TONE = {
 	IMPROVED: {
 		badge: TONE_POSITIVE,
 		mark: cn(TONE_POSITIVE, 'font-semibold tracking-wide'),
-		fill: 'bg-gain',
+		fill: 'text-gain',
 	},
 	SUSTAINED: {
 		badge: TONE_INFO,
 		mark: cn(TONE_INFO, 'font-semibold tracking-wide'),
-		fill: 'bg-info',
+		fill: 'text-info',
 	},
 	REGRESSED: {
 		badge: TONE_NEGATIVE,
 		mark: cn(TONE_NEGATIVE, 'font-semibold tracking-wide'),
-		fill: 'bg-loss',
+		fill: 'text-loss',
 	},
 	INCONCLUSIVE: {
 		badge: TONE_CAUTION,
 		mark: cn(TONE_CAUTION, 'font-semibold tracking-wide'),
-		fill: 'bg-caution',
+		fill: 'text-caution',
 	},
 };
