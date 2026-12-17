@@ -97,6 +97,7 @@ export interface Score {
 	readonly rationale?: string;
 }
 
+/** Each setting inherits independently from the Case or Suite. */
 export interface FailureSettings {
 	/** Zero the Run Score when this Grader scores below 1 in either Condition. */
 	readonly zeroOnFailure: boolean;

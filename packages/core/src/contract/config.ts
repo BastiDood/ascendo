@@ -1,6 +1,8 @@
 import type { DatabaseAdapter } from '#adapter/database.ts';
 import type { Harness } from '#adapter/harness.ts';
 
+import type { FailureSettings } from './grade.ts';
+
 /** One entry of `dangerouslyDeclaredReads`: the scripts that it selects and the files that running them can read. */
 export interface ReadsEntry {
 	/** Patterns in the syntax of `.gitignore` relative to the plugin root. */
@@ -9,8 +11,8 @@ export interface ReadsEntry {
 	readonly reads: readonly string[];
 }
 
-/** The default export of `evals/+config.ts`. */
-export interface Config {
+/** The default export of `evals/+config.ts`. Both failure settings default to false. */
+export interface Config extends Partial<FailureSettings> {
 	/**
 	 * Runs the sessions with its own settings, such as `claude({ model })` from `@ascendo/adapter-claude`.
 	 * Several harnesses run the suite side by side on one scheduler, each with its own reports.

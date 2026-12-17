@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { Row, type DatabaseAdapter } from '#adapter/database.ts';
 import type { Harness } from '#adapter/harness.ts';
 import type { Config, ReadsEntry } from '#contract/config.ts';
-import type { GradeContext, Grader } from '#contract/grade.ts';
+import type { FailureSettings, GradeContext, Grader } from '#contract/grade.ts';
 import type { Fault as FaultContract } from '#contract/world.ts';
 import { AscendoError } from '#errors.ts';
 import { parseScore } from '#run/grade/score.ts';
@@ -121,7 +121,13 @@ const InheritedServers = z
 	.never({ error: 'A session that continues a turn inherits servers from the turn.' })
 	.exactOptional();
 
+const FailureOverrides = {
+	zeroOnFailure: z.boolean().exactOptional(),
+	propagateOnFailure: z.boolean().exactOptional(),
+};
+
 const CaseFields = {
+	...FailureOverrides,
 	role: CaseRole,
 	votes: Count.exactOptional(),
 	triggers: Triggers.prefault({}),
@@ -154,23 +160,36 @@ export const TurnFrontMatter = z.union([
 ]);
 
 const GraderFields = {
+	...FailureOverrides,
 	weight: z.number().min(0).default(1),
-	zeroOnFailure: z.boolean().default(false),
-	propagateOnFailure: z.boolean().default(false),
 };
 
 export const JudgeFields = z.strictObject({ ...GraderFields, votes: Count.exactOptional() });
 
-type VoteCount = Pick<ConfigExport, 'votes'>;
+export interface GradingDefaults extends FailureSettings {
+	readonly votes: number;
+}
+
 export type JudgeFrontMatter = Required<z.infer<typeof JudgeFields>>;
 
-/** A Case inherits from its Suite. A Judge inherits from its Case. */
-export function inheritVotes<Fields extends Partial<VoteCount>>(
-	{ votes: inherited }: VoteCount,
+/** Cases and Judges also inherit a Vote count. Code Graders never vote. */
+export function inheritGrading<Fields extends Partial<GradingDefaults>>(
+	parent: GradingDefaults,
 	fields: Fields,
 ) {
-	const votes = fields.votes ?? inherited;
-	return { ...fields, votes };
+	const votes = fields.votes ?? parent.votes;
+	return { ...inheritFailures(parent, fields), votes };
+}
+
+export function inheritFailures<Fields extends Partial<FailureSettings>>(
+	{ zeroOnFailure, propagateOnFailure }: FailureSettings,
+	fields: Fields,
+) {
+	return {
+		...fields,
+		zeroOnFailure: fields.zeroOnFailure ?? zeroOnFailure,
+		propagateOnFailure: fields.propagateOnFailure ?? propagateOnFailure,
+	};
 }
 
 // An adapter is a plain object of functions, which `z.custom` keeps as it is.
@@ -232,6 +251,8 @@ const ConfigExport = z.strictObject({
 	database: DatabaseExport.exactOptional(),
 	concurrency: Count.default(1),
 	votes: Count.default(3),
+	zeroOnFailure: z.boolean().default(false),
+	propagateOnFailure: z.boolean().default(false),
 	servers: ServerSet.exactOptional(),
 	maxRuns: Count.min(FIRST_WAVE).default(DEFAULT_MAX_RUNS),
 	plugins: PluginSet.exactOptional(),
@@ -267,7 +288,7 @@ const GraderExport = z.strictObject({
 		output: z.promise(z.unknown().transform(parseScore)),
 	}),
 }) satisfies z.ZodType<Grader>;
-export type GraderExport = z.infer<typeof GraderExport>;
+export type GraderExport = Required<z.infer<typeof GraderExport>>;
 
 export const ConfigModule = z.object({ default: ConfigExport });
 export const WorldModule = z.object({ default: WorldExport });

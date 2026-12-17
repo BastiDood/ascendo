@@ -43,6 +43,7 @@ Discovery resolves each default once. The judgement key uses the effective Vote 
 - `concurrency` is the most Sessions that run at the same time: agent Sessions, Votes, and Recordings together. It defaults to 1.
 - `maxRuns` is the most Runs of each Case in each Condition that the Waves of `full` plan for a Role. It defaults to 5. It is at least 3.
 - `votes` sets the default number of Votes per Judge per Run. It defaults to 3 and must be a positive integer.
+- `zeroOnFailure` and `propagateOnFailure` set independent defaults for all Graders. Both default to `false`.
 - `servers` sets the default Server Set. Omit it for all Fake Servers or use `[]` for none.
 - `plugins` lists the Plugins that every Case loads together. It defaults to every Plugin of the Plugin Source. A name that the Plugin Source does not provide fails the Run.
 - `dangerouslyDeclaredReads` declares what the scripts of each Plugin can read. It maps the name of a Plugin to a list of entries `{ files, reads }`. `files` selects scripts. `reads` names the files that running them can read. Ascendo trusts each declaration and shows every reuse that relies on it as a Disclosure. The rules of the entries are in [Declared Reads](./src/run/plugin/ARCHITECTURE.md#declared-reads).
@@ -113,6 +114,7 @@ A Case or Turn without `after` can set `servers` to replace the Suite Server Set
 - the section of each Harness, which overrides its settings
 - `role` (required): `target` or `canary`
 - `votes` sets a positive integer default for the Judges of this Case. It overrides the Suite default even when the Case continues a Turn.
+- `zeroOnFailure` and `propagateOnFailure` override the Suite defaults for the Graders of this Case. A Case that continues a Turn inherits these settings from the Suite.
 - `plugins`: the Plugin Set. It defaults to `plugins` of `+config.ts`. A Case that continues a Turn loads the Plugin Set of the Turn. A name that the Plugin Source does not provide fails the Run.
 - `servers`: the Server Set. A Case that continues a Turn gets the Server Set of the Turn.
 - `triggers`: the skills and agents of the Plugins that the Case expects to fire, in the lists `skills` and `agents`. Each entry is a `plugin` and a `name` (see [Triggers](#triggers)).
@@ -164,7 +166,9 @@ Git keeps no empty directory. A Recording without a Workspace therefore starts f
 
 Each `.ts` or `.md` file directly in `+graders/` is one Grader. The file name is the Grader ID. Any other file there belongs to the Graders, such as a fixture or a private helper. `Skill(ascendo-eval-suite-designs)` tells authors how to write good Graders.
 
-Two independent settings default to `false`. A score below 1 triggers `zeroOnFailure` in either Condition. It sets the Run Score to 0 even at weight 0. `propagateOnFailure` records each failed Plugin check on the Case and fails the command. Propagation alone leaves the Run Score and pass unchanged. Both settings apply to every selected Case of either Role in both Modes. Neither needs a Pin, a Trigger, or a matching Baseline Run. Neither ends a Wave early. A Judge uses the majority of its Votes.
+Each Grader inherits `zeroOnFailure` and `propagateOnFailure` independently from its Case. An explicit `false` disables an inherited `true`. The effective settings of each Grader enter the Case definition. Changing only an inherited setting preserves stored grades and Votes.
+
+A score below 1 triggers `zeroOnFailure` in either Condition. It sets the Run Score to 0 even at weight 0. `propagateOnFailure` records each failed Plugin check on the Case and fails the command. Propagation alone leaves the Run Score and pass unchanged. Both settings apply to every selected Case of either Role in both Modes. Neither needs a Pin, a Trigger, or a matching Baseline Run. Neither ends a Wave early. A Judge uses the majority of its Votes.
 
 A `.ts` Grader default-exports a check function and its metadata: `weight` (default 1), `zeroOnFailure`, `propagateOnFailure`, and `cache`. The presets of core build the check function. They check the calls of a Fake Tool, the tool uses of the Harness, the runs of a skill, and the final reply. A missing reply fails a reply check. An explicit empty text block counts as a reply. Tool results in the main conversation retain their status even when they contain no text. A preset that checks calls matches the input as the agent sent it. The input schema of the Tool has not transformed it yet. An expectation is a plain value, a Standard Schema, or a predicate:
 

@@ -18,25 +18,59 @@ import {
 	InvalidOverridesError,
 	JudgeFields,
 	PromptFrontMatter,
-	inheritVotes,
+	inheritFailures,
+	inheritGrading,
 	splitOverrides,
 } from './parse.ts';
 
 describe('grader requirements', () => {
 	const check = skillUsed({ skill: 'refund', times: 0 });
+	const harness = harnessOf('stub');
 
 	test.for([
-		{},
-		{ zeroOnFailure: true },
-		{ propagateOnFailure: true },
-		{ zeroOnFailure: true, propagateOnFailure: true },
-	])('shares the failure settings %o across Graders', settings => {
-		expect.assertions(2);
-		const expected = { zeroOnFailure: false, propagateOnFailure: false, ...settings };
-		const { default: grader } = GraderModule.parse({ default: { ...settings, check } });
-		expect(grader).toMatchObject(expected);
-		expect(JudgeFields.parse(settings)).toMatchObject(expected);
-	});
+		{ suite: {}, prompt: {}, own: {}, zero: false, propagate: false },
+		{ suite: { zeroOnFailure: true }, prompt: {}, own: {}, zero: true, propagate: false },
+		{
+			suite: { propagateOnFailure: true },
+			prompt: { after: 'intake/greet', zeroOnFailure: true },
+			own: {},
+			zero: true,
+			propagate: true,
+		},
+		{
+			suite: { zeroOnFailure: true, propagateOnFailure: true },
+			prompt: { zeroOnFailure: false },
+			own: { propagateOnFailure: false },
+			zero: false,
+			propagate: false,
+		},
+		{
+			suite: { propagateOnFailure: true },
+			prompt: { propagateOnFailure: false, zeroOnFailure: true },
+			own: { zeroOnFailure: false, propagateOnFailure: true },
+			zero: false,
+			propagate: true,
+		},
+		{
+			suite: {},
+			prompt: { propagateOnFailure: true },
+			own: { zeroOnFailure: true },
+			zero: true,
+			propagate: true,
+		},
+	])(
+		'inherits each failure setting independently %o',
+		({ suite, prompt, own, zero, propagate }) => {
+			expect.assertions(2);
+			const { default: config } = ConfigModule.parse({ default: { harness, ...suite } });
+			const fields = PromptFrontMatter.parse({ role: 'target', ...prompt });
+			const frontMatter = inheritGrading(config, fields);
+			const { default: grader } = GraderModule.parse({ default: { ...own, check } });
+			const expected = { zeroOnFailure: zero, propagateOnFailure: propagate };
+			expect(inheritFailures(frontMatter, grader)).toMatchObject(expected);
+			expect(inheritGrading(frontMatter, JudgeFields.parse(own))).toMatchObject(expected);
+		},
+	);
 
 	test.for([
 		{ required: true },
@@ -44,7 +78,9 @@ describe('grader requirements', () => {
 		{ zeroOnFailure: 1 },
 		{ propagateOnFailure: 'true' },
 	])('rejects invalid settings %o', settings => {
-		expect.assertions(2);
+		expect.assertions(4);
+		expect(() => ConfigModule.parse({ default: { harness, ...settings } })).toThrow(z.ZodError);
+		expect(() => PromptFrontMatter.parse({ role: 'target', ...settings })).toThrow(z.ZodError);
 		expect(() => GraderModule.parse({ default: { ...settings, check } })).toThrow(z.ZodError);
 		expect(() => JudgeFields.parse(settings)).toThrow(z.ZodError);
 	});
@@ -87,8 +123,8 @@ describe('suite defaults', () => {
 			expect.assertions(1);
 			const { default: config } = ConfigModule.parse({ default: { harness, ...suite } });
 			const fields = PromptFrontMatter.parse({ role: 'target', ...prompt });
-			const frontMatter = inheritVotes(config, fields);
-			const { votes } = inheritVotes(frontMatter, JudgeFields.parse(judge));
+			const frontMatter = inheritGrading(config, fields);
+			const { votes } = inheritGrading(frontMatter, JudgeFields.parse(judge));
 
 			expect(votes).toBe(expected);
 		},

@@ -35,7 +35,9 @@ import {
 	parseSuiteFile,
 	splitOverrides,
 	JudgeFields,
-	inheritVotes,
+	inheritFailures,
+	inheritGrading,
+	type GradingDefaults,
 	type JudgeFrontMatter,
 	PromptFrontMatter,
 	TurnFrontMatter,
@@ -171,7 +173,7 @@ export async function discoverSuite(suite: string, plugins: readonly DiscoveredP
 
 	const harnesses = harnessesOf(config);
 	const ids = checkHarnessIds(harnesses);
-	const judges = { harnesses: judgesOf(harnesses), votes: config.votes };
+	const defaults = { harnesses, judgeHarnesses: judgesOf(harnesses), grading: config };
 
 	const [servers, cases, conversations] = await Promise.all([
 		Promise.all(
@@ -180,9 +182,7 @@ export async function discoverSuite(suite: string, plugins: readonly DiscoveredP
 			),
 		),
 		Promise.all(
-			groupCaseFiles(casePaths).map(
-				async files => await loadCase(suite, files, harnesses, judges),
-			),
+			groupCaseFiles(casePaths).map(async files => await loadCase(suite, files, defaults)),
 		),
 		Promise.all(
 			groupConversationFiles(conversationPaths).map(
@@ -287,16 +287,16 @@ async function loadServer(
 	return server;
 }
 
-interface JudgeDefaults {
+interface CaseDefaults {
 	readonly harnesses: readonly Harness[];
-	readonly votes: number;
+	readonly judgeHarnesses: readonly Harness[];
+	readonly grading: GradingDefaults;
 }
 
 async function loadCase(
 	suite: string,
 	{ id, prompt, world, workspace, graders, judges }: CaseFiles,
-	harnesses: readonly Harness[],
-	judgeDefaults: JudgeDefaults,
+	{ harnesses, judgeHarnesses, grading }: CaseDefaults,
 ) {
 	const [
 		{ frontMatter: promptFields, overrides, body },
@@ -312,12 +312,10 @@ async function loadCase(
 				return { id, grader };
 			}),
 		),
-		Promise.all(
-			judges.map(async judge => await loadJudge(suite, judge, judgeDefaults.harnesses)),
-		),
+		Promise.all(judges.map(async judge => await loadJudge(suite, judge, judgeHarnesses))),
 	]);
 
-	const frontMatter = inheritVotes(judgeDefaults, promptFields);
+	const frontMatter = inheritGrading(grading, promptFields);
 	const hasStartState = typeof world !== 'undefined' || typeof workspace !== 'undefined';
 	if (typeof frontMatter.after !== 'undefined' && hasStartState) {
 		throw new CaseStartStateError(id);
@@ -331,10 +329,13 @@ async function loadCase(
 		frontMatter,
 		world: loadedWorld,
 		workspace: typeof workspace === 'undefined' ? workspace : join(suite, workspace),
-		graders: loadedGraders,
+		graders: loadedGraders.map(({ id, grader }) => ({
+			id,
+			grader: inheritFailures(frontMatter, grader),
+		})),
 		judges: loadedJudges.map(({ id, frontMatter: fields, overrides, rubric }) => ({
 			id,
-			frontMatter: inheritVotes(frontMatter, fields),
+			frontMatter: inheritGrading(frontMatter, fields),
 			overrides,
 			rubric,
 		})),
