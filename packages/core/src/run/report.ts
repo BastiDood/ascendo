@@ -219,7 +219,7 @@ export interface Report {
 	readonly settings: Settings;
 	/** The current harness versions. */
 	readonly versions: HarnessVersions;
-	/** The conditions with stale runs; empty when the current versions made every run. */
+	/** The conditions with Version Mismatches; empty when the current versions made every run. */
 	readonly stale: readonly StaleRuns[];
 	/** The confidence of every interval of the report. */
 	readonly confidence: number;
@@ -461,7 +461,7 @@ const AND = new Intl.ListFormat('en', { type: 'conjunction' });
 /** Why a run trusted `dangerouslyDeclaredReads`. Every reporter shows this text. Each reporter adds the causes themselves. */
 export function disclosureText({ plugin, files }: DisclosureWarning) {
 	const scripts = files.length === 1 ? 'this script' : 'these scripts';
-	return `The prompt, a tool call, or a tool output named ${AND.format(files.map(file => `\`${file}\``))} of \`${plugin}\`. The reuse of this case trusts that \`dangerouslyDeclaredReads\` lists every file that ${scripts} can read. An edit of a file that the declaration misses leaves this case stale.`;
+	return `The prompt, a tool call, or a tool output named ${AND.format(files.map(file => `\`${file}\``))} of \`${plugin}\`. The reuse of this case trusts that \`dangerouslyDeclaredReads\` lists every file that ${scripts} can read. An edit of a file that the declaration misses can cause Ascendo to reuse outdated evidence.`;
 }
 
 /** The ID keeps two invocations that start in the same second apart. The mode lets `asc pin` skip `lite` reports unread. */

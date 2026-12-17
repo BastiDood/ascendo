@@ -91,7 +91,7 @@ export function CachedIcon({ kind, reused }: { kind: 'session' | 'grade'; reused
 
 /** Another harness version made a part of the attempt. */
 export const STALE_ICON = 'icon-[lucide--history]';
-export const STALE_LABEL = 'Another harness version made this run.';
+export const STALE_LABEL = 'Version Mismatch';
 
 export function StaleIcon({
 	run: {

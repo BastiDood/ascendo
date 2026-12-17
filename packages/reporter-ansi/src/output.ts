@@ -72,14 +72,14 @@ function progressVerdict(run: RunRecord, paint: Paint) {
 	}
 }
 
-/** What the run reuses and whether it is stale. The text follows the verdict of the run. */
+/** What the run reuses and whether it has a Version Mismatch. The text follows the verdict of the run. */
 function withOrigin(
 	{ reused, stale, graders }: Pick<FinishedRun, 'reused' | 'stale' | 'graders'>,
 	verdict: string,
 	paint: Paint,
 ) {
 	const reuse = reused ? `${verdict}${paint('dim', `, reused ${reuseText(graders)}`)}` : verdict;
-	return stale ? `${reuse}${paint('yellow', ', stale')}` : reuse;
+	return stale ? `${reuse}${paint('yellow', ', Version Mismatch')}` : reuse;
 }
 
 /** Only a reused session has reused grades. */
@@ -100,14 +100,15 @@ function scoredVerdict({ passed, score }: Pick<FinishedRun, 'passed' | 'score'>,
 export function reportLines(report: Report, paint: Paint) {
 	const sections: string[][] = [];
 	if (report.stale.length > 0) {
-		sections.push(
-			report.stale.map(runs =>
+		sections.push([
+			paint('yellow', 'Harness Version Mismatches'),
+			...report.stale.map(runs =>
 				paint(
 					'yellow',
 					`${staleText(runs, report)} Run with \`--refresh all\` to replace them.`,
 				),
 			),
-		);
+		]);
 	}
 
 	if (report.globs.length > 0) {

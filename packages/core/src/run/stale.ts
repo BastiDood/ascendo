@@ -21,22 +21,22 @@ export interface RunVersions {
 	readonly judge: readonly string[];
 }
 
-/** The stale runs of one condition. A run is stale when another harness version made a part of it. */
+/** The Version Mismatches of one condition. A Run has a Version Mismatch when another harness version made a part of it. */
 export interface StaleRuns {
 	readonly condition: Condition;
 	readonly stale: number;
 	readonly finished: number;
-	/** The versions of the stale runs that are not the current ones. */
+	/** The versions of the affected runs that are not the current ones. */
 	readonly versions: RunVersions;
 }
 
-/** What staleness needs from a finished run. */
+/** The versions checked for a Version Mismatch. */
 interface VersionedRun {
 	readonly condition: Condition;
 	readonly versions: RunVersions;
 }
 
-/** One entry for each condition that has a stale run. */
+/** One entry for each condition that has a Version Mismatch. */
 export function staleRunsOf(runs: Iterable<VersionedRun>, current: HarnessVersions) {
 	const counts = {
 		baseline: { finished: 0, stale: 0, versions: new VersionCollector() },
@@ -109,7 +109,7 @@ export function sortVersions(versions: ReadonlySet<string>) {
 	return [...versions].sort(compareCodeUnits);
 }
 
-/** The sentence of a warning about stale runs as every reporter shows it. */
+/** The sentence of a warning about affected runs as every reporter shows it. */
 export function staleText(
 	{ condition, stale, finished, versions }: StaleRuns,
 	{ settings, versions: current }: Staleness,
@@ -125,7 +125,7 @@ export function staleText(
 			);
 		}
 	}
-	return `${stale} of ${finished} ${condition} runs are stale (${parts.join('; ')}).`;
+	return `${stale} of ${finished} ${condition} runs have a Version Mismatch (${parts.join('; ')}).`;
 }
 
 export function partLabel(part: Part) {

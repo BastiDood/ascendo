@@ -5,7 +5,7 @@ import { isStale, staleRunsOf, staleText } from './stale.ts';
 const CURRENT = { run: '2', judge: '5' };
 
 describe(isStale, () => {
-	test('a session, a turn that it continues, or a vote of another version makes a run stale', () => {
+	test('a session, a turn that it continues, or a vote of another version causes a Version Mismatch', () => {
 		expect.assertions(4);
 
 		expect(isStale({ run: ['2'], judge: ['5'] }, CURRENT)).toBe(false);
@@ -14,7 +14,7 @@ describe(isStale, () => {
 		expect(isStale({ run: ['2'], judge: ['4'] }, CURRENT)).toBe(true);
 	});
 
-	test('a downgrade makes a run stale too', () => {
+	test('a downgrade causes a Version Mismatch too', () => {
 		expect.assertions(1);
 
 		expect(isStale({ run: ['3'], judge: ['5'] }, CURRENT)).toBe(true);
@@ -22,7 +22,7 @@ describe(isStale, () => {
 });
 
 describe(staleRunsOf, () => {
-	test('counts the stale runs of each condition with the versions that are not current', () => {
+	test('counts the affected runs of each condition with the versions that are not current', () => {
 		expect.assertions(1);
 
 		expect(
@@ -67,7 +67,7 @@ describe(staleText, () => {
 		);
 
 		expect(text).toBe(
-			'3 of 5 baseline runs are stale (sessions of `claude` `0`, `1`, now `2`).',
+			'3 of 5 baseline runs have a Version Mismatch (sessions of `claude` `0`, `1`, now `2`).',
 		);
 	});
 });
