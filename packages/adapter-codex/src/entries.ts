@@ -7,10 +7,20 @@ const NativePart = Value.transform(value => ({ type: 'native' as const, value })
 const TextPart = z.looseObject({ type: z.enum(['input_text', 'output_text']), text: z.string() });
 const MessageParts = z.array(z.union([TextPart, NativePart])).nullish();
 const SummaryParts = z
-	.array(z.union([TextPart.extend({ type: z.literal('summary_text') }), NativePart]))
+	.array(
+		z.union([
+			z.looseObject({ ...TextPart.shape, type: z.literal('summary_text') }),
+			NativePart,
+		]),
+	)
 	.nullish();
 const ReasoningParts = z
-	.array(z.union([TextPart.extend({ type: z.enum(['reasoning_text', 'text']) }), NativePart]))
+	.array(
+		z.union([
+			z.looseObject({ ...TextPart.shape, type: z.enum(['reasoning_text', 'text']) }),
+			NativePart,
+		]),
+	)
 	.nullish();
 
 export const Meta = z.looseObject({
@@ -64,16 +74,17 @@ const Response = z.discriminatedUnion('type', [
 export type Response = z.infer<typeof Response>;
 const responseTypes = new Set<string>(Response.options.map(({ shape }) => shape.type.value));
 
-const Command = z.looseObject({ cmd: z.string() });
+const Command = { cmd: z.string() };
 const ParsedCommand = z.discriminatedUnion('type', [
-	Command.extend({ type: z.literal('read'), name: z.string(), path: z.string() }),
-	Command.extend({ type: z.literal('list_files'), path: z.string().nullish() }),
-	Command.extend({
+	z.looseObject({ ...Command, type: z.literal('read'), name: z.string(), path: z.string() }),
+	z.looseObject({ ...Command, type: z.literal('list_files'), path: z.string().nullish() }),
+	z.looseObject({
+		...Command,
 		type: z.literal('search'),
 		query: z.string().nullish(),
 		path: z.string().nullish(),
 	}),
-	Command.extend({ type: z.literal('unknown') }),
+	z.looseObject({ ...Command, type: z.literal('unknown') }),
 ]);
 
 const Operation = z.discriminatedUnion('type', [
@@ -121,13 +132,13 @@ export type Operation = z.infer<typeof Operation>;
 const operationTypes = new Set<string>(Operation.options.map(({ shape }) => shape.type.value));
 
 const Completed = z.looseObject({
-	item: Tagged.extend({ arguments: Value.exactOptional() }).catchall(Value),
+	item: z.object({ ...Tagged.shape, arguments: Value.exactOptional() }).catchall(Value),
 	turn_id: Id,
 	started_at_ms: z.number().nullish(),
 	completed_at_ms: z.number().nullish(),
 });
 
-export const Line = Tagged.extend({ payload: z.unknown() });
+export const Line = z.object({ ...Tagged.shape, payload: z.unknown() });
 export type RolloutLine = z.infer<typeof Line>;
 
 /** Only the part of a rollout at or after its first owned ordinal can establish new activity. */

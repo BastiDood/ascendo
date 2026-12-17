@@ -10,7 +10,8 @@ export const VoteOverrides = z.strictObject({
 	effort: Effort.exactOptional(),
 });
 
-export const Overrides = VoteOverrides.extend({
+export const Overrides = z.strictObject({
+	...VoteOverrides.shape,
 	/** Hosted web access. This never grants shell network access. */
 	webSearchMode: z.enum(['disabled', 'cached', 'indexed', 'live']).exactOptional(),
 	/** Expose the native shell tools when supported by the model. */
@@ -21,6 +22,6 @@ export const Overrides = VoteOverrides.extend({
 	updatePlan: z.boolean().exactOptional(),
 });
 
-export const Settings = Overrides.extend({ model: z.string() });
+export const Settings = z.strictObject({ ...Overrides.shape, model: z.string() });
 
 export type CodexSettings = z.infer<typeof Settings>;
