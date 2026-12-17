@@ -53,12 +53,7 @@ export function Page({ report }: { report: Report }) {
 						/>
 					</Section>
 				</Show>
-				<Section
-					title="Cases"
-					flush
-					aside={<CaseLegend />}
-					detached={<CaseLegendPanel confidence={report.confidence} />}
-				>
+				<Section title="Cases" flush aside={<CaseLegend />} detached={<CaseLegendPanel />}>
 					<CaseList report={report} />
 				</Section>
 			</main>

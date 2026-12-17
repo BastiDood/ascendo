@@ -12,53 +12,37 @@ import {
 } from '@ascendo/core';
 import { formatDollarChange, formatDollars, formatRate } from '@ascendo/format';
 import { changeBadge, DOT_REFERENCE, DOT_SUBJECT } from '@ascendo/ui/charts.tsx';
-import { Icon } from '@ascendo/ui/icon.tsx';
 import { Popover, PopoverButton, PopoverPanel } from '@ascendo/ui/popover.tsx';
 import { RoleReliability, type Reliability } from '@ascendo/ui/role-reliability.tsx';
 import { RoleLabel } from '@ascendo/ui/role.tsx';
 import { Cell, SCORE_SCALE } from '@ascendo/ui/score.tsx';
 import { ShiftPlot } from '@ascendo/ui/shift-plot.tsx';
 import { TONE_NEUTRAL } from '@ascendo/ui/tone.ts';
-import { TriggerBadge, TriggerSummary, triggerTotals } from '@ascendo/ui/trigger.tsx';
+import { TriggerSummary, triggerTotals } from '@ascendo/ui/trigger.tsx';
 import type { JSX } from '@solidjs/web';
 import { Show } from 'solid-js';
 import { cn } from 'tailwind-variants';
 
 import { COMPARED } from '#html/client/ui/labels.ts';
-import {
-	PILL_BUTTON,
-	CRITICAL,
-	UNRESOLVED,
-	OUTCOME_ERRORED_ICON,
-	OUTCOME_ERRORED_TEXT,
-	OUTCOME_INTERRUPTED_ICON,
-	OUTCOME_INTERRUPTED_TEXT,
-} from '#html/client/ui/marks.ts';
+import { PILL_BUTTON, OUTCOME_ERRORED_ICON, OUTCOME_ERRORED_TEXT } from '#html/client/ui/marks.ts';
 
 import { Attempts } from './attempts.tsx';
 import {
 	TriggerDetails,
-	PassWarning,
+	diagnosticKey,
+	UNFLAGGED_RANK,
 	Diagnostic,
 	diagnosticsOf,
 	type Finding,
 	diagnostic,
-	UNEXPECTED,
 } from './diagnostics.tsx';
 import { GraderDots, GraderTable, Metric } from './graders.tsx';
 import {
-	CachedIcon,
 	CELL_INTERRUPTED,
 	CELL_ERRORED,
-	SATURATED_LABEL,
-	FlagIcon,
 	GenerationBadge,
 	GenerationIcon,
-	DISCLOSED,
-	PESSIMIZED,
 	RunCell,
-	STALE_ICON,
-	STALE_LABEL,
 } from './marks.tsx';
 import { passSample, scoreSample } from './metrics.ts';
 import { AllPassPreview, curvesOf, kAxisOf, shortfallOf, type Shortfall } from './reliability.tsx';
@@ -97,7 +81,7 @@ export function CaseList({ report }: { report: Report }) {
 			const drops = dropsByCase.get(summary.id);
 			const readings = pluginReadings(summary, report.pin);
 			const findings = diagnosticsOf(summary, readings, drops);
-			const severity = findings[0]?.severity ?? Number.POSITIVE_INFINITY;
+			const severity = findings[0]?.severity ?? UNFLAGGED_RANK;
 
 			const triggerRows = readings.filter(
 				({ runs, triggers }) => runs > 0 && triggers.length > 0,
@@ -309,7 +293,7 @@ function ColumnHeader({ columns }: { columns: CaseColumns }) {
 
 function CaseLine({ row, report, columns, graders, triggerRows, findings }: CaseLineProps) {
 	const { summary, baseline, runs } = row;
-	const { plugin, flags } = summary;
+	const { plugin } = summary;
 	const current = plugin.summary;
 	const reference = baseline.result.summary;
 	const { interval } = current;
@@ -329,11 +313,8 @@ function CaseLine({ row, report, columns, graders, triggerRows, findings }: Case
 					))}
 				</div>
 			</Show>
-			<span class="case-name col-start-2 row-start-1 whitespace-normal wrap-anywhere flex items-center gap-2">
+			<span class="case-name col-start-2 row-start-1 whitespace-normal wrap-anywhere">
 				<code class={diagnostic.caseId({ severity })}>{summary.id}</code>
-				{flags.map(flag => (
-					<FlagIcon flag={flag} />
-				))}
 			</span>
 			<Show when={columns.has('measured')}>
 				<div class={cn('case-score', SCORE, MOBILE_METRIC)}>
@@ -563,7 +544,7 @@ interface RolePanelProps {
 	readonly shifts: ReturnType<typeof shiftsOf>;
 }
 
-/** The colors of the score cells, then the trigger of the legend of every mark of the list. */
+/** The score scale and the key to the symbols in the Case rows. */
 export function CaseLegend() {
 	return (
 		<span class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
@@ -588,177 +569,43 @@ export function CaseLegend() {
 	);
 }
 
-/** The panel of the legend, which sits outside the summary line of its section. */
-export function CaseLegendPanel({ confidence }: { confidence: number }) {
+/** Keep the panel outside the summary so a click inside it leaves the section open. */
+export function CaseLegendPanel() {
 	return (
 		<PopoverPanel id={LEGEND}>
-			<CaseKey confidence={confidence} />
+			<dl class="grid max-w-[min(24rem,calc(100vw-3rem))] grid-cols-[auto_auto_minmax(0,1fr)] gap-x-3 gap-y-3 text-sm">
+				<dt class="font-medium">Runs</dt>
+				<dd class={KEY_LIST}>
+					<KeyMark mark={<span class={DOT_REFERENCE} />}>Baseline on top</KeyMark>
+					<KeyMark mark={<span class={DOT_SUBJECT} />}>Plugin below</KeyMark>
+					<KeyMark mark={<Cell fill={CELL_INTERRUPTED} />}>Interrupted</KeyMark>
+					<KeyMark mark={<Cell fill={CELL_ERRORED} />}>Errored</KeyMark>
+				</dd>
+				<dt class="font-medium">Diagnostics</dt>
+				<dd class={KEY_LIST}>
+					{diagnosticKey.map(({ icon, label }) => (
+						<KeyMark mark={<span class={icon} />}>{label}</KeyMark>
+					))}
+				</dd>
+				<dt class="font-medium">Cache</dt>
+				<dd class={KEY_LIST}>
+					<KeyMark mark={<GenerationBadge reused label="Reused" />}>Reused</KeyMark>
+					<KeyMark mark={<GenerationBadge reused={false} label="Rerun" />}>Rerun</KeyMark>
+				</dd>
+			</dl>
 		</PopoverPanel>
 	);
 }
 
-/** What every mark of the case list means. */
-function CaseKey({ confidence }: { confidence: number }) {
-	return (
-		<dl class="grid grid-cols-[5.5rem_max-content_minmax(0,1fr)] gap-x-4 gap-y-3 text-sm">
-			<dt class="font-medium">Runs</dt>
-			<dd class={KEY_LIST}>
-				<p class="col-span-2">
-					Each cell matches the mark beside its attempt in the color of its score.
-				</p>
-				<p class="col-span-2">
-					The upper strip shows Baseline Attempts. The lower strip shows Plugin Attempts.
-					Select either strip for scores by Attempt and Grader.
-				</p>
-				<KeyMark mark={<Cell fill={CELL_INTERRUPTED} />}>
-					A stop cut the attempt off.
-				</KeyMark>
-				<KeyMark mark={<Cell fill={CELL_ERRORED} />}>The session errored.</KeyMark>
-			</dd>
-			<dt class="font-medium">Score</dt>
-			<dd class={KEY_LIST}>
-				<KeyMark
-					mark={<span class={cn(OUTCOME_INTERRUPTED_ICON, OUTCOME_INTERRUPTED_TEXT)} />}
-				>
-					A stop cut the attempt off.
-				</KeyMark>
-				<KeyMark mark={<span class={cn(OUTCOME_ERRORED_ICON, OUTCOME_ERRORED_TEXT)} />}>
-					The session errored.
-				</KeyMark>
-			</dd>
-			<dt class="font-medium">Means</dt>
-			<dd class={KEY_LIST}>
-				<KeyMark mark={<span class={DOT_REFERENCE} />}>The mean of the baseline.</KeyMark>
-				<KeyMark mark={<span class={DOT_SUBJECT} />}>The mean of the plugin.</KeyMark>
-				<p class="col-span-2">
-					The line between them is green for a gain and red for a loss. Hover over a gray
-					value to see its source. A plain gray 0 stands for 0% to 100%.
-				</p>
-			</dd>
-			<dt class="font-medium">Cost</dt>
-			<dd class={KEY_TEXT}>
-				Mean cost compares Baseline to Plugin. The change is green when the plugin costs
-				less and red when it costs more.
-			</dd>
-			<dt class="font-medium">Passed</dt>
-			<dd class={KEY_TEXT}>
-				{`The completed attempts that scored 100%, out of all completed attempts: the baseline, then the plugin. A hover shows the ${formatRate(confidence)} interval of the pass rate of the plugin.`}
-			</dd>
-			<dt class="font-medium">Diagnostics</dt>
-			<dd class={KEY_LIST}>
-				<KeyMark mark={<Icon class={CRITICAL} label="Failure Limit Exceeded" />}>
-					<strong>Failure Limit Exceeded.</strong> A Grader exceeded its allowed failure
-					rate across Plugin Runs.
-				</KeyMark>
-				<KeyMark mark={<Icon class={UNRESOLVED} label="Unresolved Evidence" />}>
-					<strong>Unresolved Evidence.</strong> No Plugin Run completed or an errored
-					Plugin Run left a failure limit unresolved.
-				</KeyMark>
-				<KeyMark mark={<PassWarning lostMajority />}>
-					<strong>Lost Majority.</strong> The reference passed more than half of its
-					completed Runs. The Plugin passed half or fewer.
-				</KeyMark>
-				<KeyMark mark={<PassWarning lostMajority={false} />}>
-					<strong>Pass Rate Drop.</strong> The Plugin passed a smaller share of completed
-					Runs.
-				</KeyMark>
-				<KeyMark mark={<Icon class={UNEXPECTED} label="Unexpected Trigger" />}>
-					<strong>Unexpected Trigger.</strong> A Plugin Run fired a Trigger the Case did
-					not expect.
-				</KeyMark>
-				<p class="col-span-2">
-					Red fractions show errored Runs over finished Runs. An unlabeled fraction refers
-					to the current Plugin. Pin means the matched Plugin Condition in the pinned
-					report. Select any other diagnostic for its evidence. Pass rate warnings
-					describe observed rates.
-				</p>
-			</dd>
-			<dt class="font-medium">Graders</dt>
-			<dd class={KEY_TEXT}>
-				Dots show the Plugin mean score of each Grader. An outline means no Plugin Runs
-				completed. Each row shows Mean Score and Pass Rate. Only full credit counts as a
-				pass. Plugin Effect shows the Plugin value minus the Baseline value. Change since
-				Pin compares Baseline, Plugin, and Plugin Effect from the Pin to this Run.
-			</dd>
-			<dt class="font-medium">Triggers</dt>
-			<dd class={KEY_LIST}>
-				<p class="col-span-2">
-					The fraction counts expected firings across all runs. Unexpected firings appear
-					separately. Select either count for its Triggers.
-				</p>
-				<KeyMark mark={<TriggerBadge state="fired">5/5</TriggerBadge>}>
-					All expected triggers fired.
-				</KeyMark>
-				<KeyMark mark={<TriggerBadge state="partial">3/5</TriggerBadge>}>
-					Some expected firings were missed.
-				</KeyMark>
-				<KeyMark mark={<TriggerBadge state="silent" />}>
-					Expected in the run but did not fire.
-				</KeyMark>
-				<KeyMark mark={<TriggerBadge state="unexpected" />}>
-					Fired without being expected.
-				</KeyMark>
-				<p class="col-span-2">
-					Open Triggers for mean scores when each Trigger fired or was skipped. Errors are
-					counted out of all finished Plugin Runs. Trigger fractions count completed
-					Plugin Runs.
-				</p>
-			</dd>
-			<dt class="font-medium">Flags</dt>
-			<dd class={KEY_LIST}>
-				<KeyMark mark={<FlagIcon flag="SATURATED" />}>{SATURATED_LABEL}</KeyMark>
-			</dd>
-			<dt class="font-medium">Cache</dt>
-			<dd class={KEY_LIST}>
-				<KeyMark mark={<GenerationBadge reused label="Reused" />}>
-					The condition reused its stored attempts.
-				</KeyMark>
-				<KeyMark mark={<GenerationBadge reused={false} label="Rerun" />}>
-					The condition ran its attempts again. A hover says why.
-				</KeyMark>
-			</dd>
-			<dt class="font-medium">Cached</dt>
-			<dd class={KEY_LIST}>
-				<KeyMark mark={<CachedIcon kind="session" reused />}>
-					The session came from an earlier invocation.
-				</KeyMark>
-				<KeyMark mark={<CachedIcon kind="grade" reused />}>
-					The grade came from an earlier invocation.
-				</KeyMark>
-				<KeyMark mark={<span class={cn(STALE_ICON, 'text-caution')} />}>
-					{STALE_LABEL}
-				</KeyMark>
-				<KeyMark mark={<span class={cn(PESSIMIZED, 'text-caution')} />}>
-					The session or a recorded turn that it continues observed a plugin whole. Any
-					edit of that plugin invalidates the case. A hover names each reason. It also
-					names the recorded turn and the call when they apply.
-				</KeyMark>
-				<KeyMark mark={<span class={cn(DISCLOSED, 'text-muted-foreground')} />}>
-					The prompt, a tool call, or a tool output named scripts that
-					`dangerouslyDeclaredReads` declares. The reuse trusts that the declaration lists
-					every file that they read. A hover names the scripts and each call or output.
-				</KeyMark>
-			</dd>
-		</dl>
-	);
-}
+const KEY_LIST = 'col-span-2 grid grid-cols-subgrid items-center gap-y-1.5 text-muted-foreground';
 
-/**
- * A mark of the legend, then what it means. The marks of every entry share one column. It is as wide
- * as the widest mark, so that no mark runs into its text and every text starts at the same edge.
- */
-function KeyMark({ mark, children }: { mark: JSX.Element; children: JSX.Element }) {
+function KeyMark({ mark, children }: { mark: JSX.Element; children: string }) {
 	return (
 		<>
-			<span class="flex items-center">{mark}</span>
+			<span aria-hidden="true" class="flex items-center justify-center">
+				{mark}
+			</span>
 			<span>{children}</span>
 		</>
 	);
 }
-
-/** An entry of the legend that lists marks: its marks and their texts fill the two columns of the list. */
-const KEY_LIST =
-	'col-span-2 grid grid-cols-subgrid content-start items-center gap-y-1.5 text-muted-foreground';
-
-/** An entry of the legend that only explains, across both columns. */
-const KEY_TEXT = 'col-span-2 text-muted-foreground';

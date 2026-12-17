@@ -7,7 +7,6 @@ import {
 	pessimizationWarnings,
 	type Cause,
 	type ChosenGeneration,
-	type Flag,
 	type FinishedRun,
 	type RunRecord,
 	type Warning,
@@ -27,18 +26,6 @@ import {
 } from '#html/client/ui/marks.ts';
 
 import { attemptLabel } from './runs.ts';
-
-/** The flags that mark a case with an icon; the badge of a missed trigger already shows it. */
-export const SATURATED_LABEL =
-	'The baseline already scores at least 90%. The plugin has little room to gain.';
-
-export function FlagIcon({ flag }: { flag: Flag }) {
-	return (
-		<Show when={flag === 'SATURATED'}>
-			<Icon class="icon-[lucide--gauge] text-caution" label={SATURATED_LABEL} />
-		</Show>
-	);
-}
 
 /** The fills of an attempt without a score. */
 export const CELL_INTERRUPTED =
@@ -90,8 +77,8 @@ export function CachedIcon({ kind, reused }: { kind: 'session' | 'grade'; reused
 }
 
 /** Another harness version made a part of the attempt. */
-export const STALE_ICON = 'icon-[lucide--history]';
-export const STALE_LABEL = 'Version Mismatch';
+const STALE_ICON = 'icon-[lucide--history]';
+const STALE_LABEL = 'Version Mismatch';
 
 export function StaleIcon({
 	run: {
@@ -177,7 +164,7 @@ function generationText(condition: RunRecord['condition'], { number, reuse }: Ch
 }
 
 /** The session or a recorded turn that it continues observed a plugin whole. The case lost its reuse by excerpt. */
-export const PESSIMIZED = 'icon-[lucide--unlink]';
+const PESSIMIZED = 'icon-[lucide--unlink]';
 
 /**
  * Each plugin that the session or a recorded turn observed whole. Its label gives one warning for each
@@ -198,7 +185,7 @@ export function PessimizedIcon({ run: { pessimized } }: { run: FinishedRun }) {
 }
 
 /** The session or a recorded turn that it continues named scripts that `dangerouslyDeclaredReads` declares. The reuse trusts the declaration. */
-export const DISCLOSED = 'icon-[lucide--file-key]';
+const DISCLOSED = 'icon-[lucide--file-key]';
 
 /**
  * Each set of declared scripts that the session or a recorded turn ran. Its label gives one warning

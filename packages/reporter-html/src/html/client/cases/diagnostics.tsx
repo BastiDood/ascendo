@@ -1,9 +1,8 @@
 import { triggerName, type PluginReading, type PassDrop, type ReportedCase } from '@ascendo/core';
 import { formatRate } from '@ascendo/format';
 import { FACET_ROW, FacetCell } from '@ascendo/ui/facet.tsx';
-import { Icon } from '@ascendo/ui/icon.tsx';
 import { Popover, POPOVER_HEADING, POPOVER_TITLE } from '@ascendo/ui/popover.tsx';
-import { TONE_NEGATIVE, TONE_CAUTION } from '@ascendo/ui/tone.ts';
+import { TONE_NEGATIVE, TONE_CAUTION, TONE_NEUTRAL } from '@ascendo/ui/tone.ts';
 import { UNEXPECTED_TRIGGER_ICON, firingState, TriggerBadge } from '@ascendo/ui/trigger.tsx';
 import type { JSX } from '@solidjs/web';
 import { Show } from 'solid-js';
@@ -17,15 +16,49 @@ import {
 	ELEVATED_BADGE,
 	UNRESOLVED,
 	OUTCOME_ERRORED_ICON,
+	OUTCOME_ERRORED_TEXT,
 } from '#html/client/ui/marks.ts';
 
 import { Metric } from './graders.tsx';
 import { passSample } from './metrics.ts';
 
-export const UNEXPECTED = cn(UNEXPECTED_TRIGGER_ICON, 'text-caution');
 const CRITICAL_RANK = 0;
 const ELEVATED_RANK = 1;
 const WARNING_RANK = 2;
+export const UNFLAGGED_RANK = 3;
+const INFO_RANK = 4;
+
+const kinds = {
+	failed: { severity: CRITICAL_RANK, label: 'Failure Limit Exceeded', icon: CRITICAL },
+	errors: {
+		severity: CRITICAL_RANK,
+		label: 'Errored / Finished Runs',
+		icon: cn(OUTCOME_ERRORED_ICON, OUTCOME_ERRORED_TEXT),
+	},
+	unresolved: { severity: ELEVATED_RANK, label: 'Unresolved Evidence', icon: UNRESOLVED },
+	majority: {
+		severity: ELEVATED_RANK,
+		label: 'Lost Majority',
+		icon: cn('icon-[lucide--trending-down]', ELEVATED_CAUTION),
+	},
+	drop: {
+		severity: WARNING_RANK,
+		label: 'Pass Rate Drop',
+		icon: 'icon-[lucide--arrow-down-right] text-caution',
+	},
+	unexpected: {
+		severity: WARNING_RANK,
+		label: 'Unexpected Trigger',
+		icon: cn(UNEXPECTED_TRIGGER_ICON, 'text-caution'),
+	},
+	saturated: {
+		severity: INFO_RANK,
+		label: 'Saturated Target',
+		icon: 'icon-[lucide--gauge] text-muted-foreground',
+	},
+} as const;
+
+export const diagnosticKey = Object.values(kinds).sort(bySeverity);
 
 export const diagnostic = tv({
 	slots: { badge: '', caseId: '' },
@@ -34,14 +67,16 @@ export const diagnostic = tv({
 			[CRITICAL_RANK]: { badge: TONE_NEGATIVE, caseId: 'text-loss' },
 			[ELEVATED_RANK]: { badge: ELEVATED_BADGE, caseId: ELEVATED_CAUTION },
 			[WARNING_RANK]: { badge: TONE_CAUTION, caseId: 'text-caution' },
+			[INFO_RANK]: { badge: TONE_NEUTRAL, caseId: 'text-muted-foreground' },
 		},
 	},
 })();
 
 export interface Finding {
-	readonly severity: typeof CRITICAL_RANK | typeof ELEVATED_RANK | typeof WARNING_RANK;
+	readonly severity: (typeof kinds)[keyof typeof kinds]['severity'];
 	readonly label: string;
-	readonly mark: JSX.Element;
+	readonly icon: string;
+	readonly count?: string | number;
 	readonly headings?: readonly string[];
 	readonly children?: JSX.Element;
 }
@@ -50,14 +85,15 @@ export interface Finding {
 export function diagnosticsOf(
 	{
 		enforcement,
+		flags,
 		triggers,
 		plugin: {
 			summary: { runs },
 		},
 		baseline: {
-			summary: { finished, runs: completed },
+			summary: { finished, runs: completed, mean },
 		},
-	}: Pick<ReportedCase, 'enforcement' | 'triggers' | 'plugin' | 'baseline'>,
+	}: Pick<ReportedCase, 'enforcement' | 'flags' | 'triggers' | 'plugin' | 'baseline'>,
 	readings: readonly PluginReading[],
 	drops?: readonly PassDrop[],
 ) {
@@ -67,8 +103,6 @@ export function diagnosticsOf(
 		const rows = enforcement[decision];
 		if (rows.length === 0) continue;
 
-		const failed = decision === 'failed';
-		const label = failed ? 'Failure Limit Exceeded' : 'Unresolved Evidence';
 		const missed = rows.some(({ misses }) => misses.length > 0);
 		const incomplete = rows.some(({ incomplete: gaps }) => gaps.length > 0);
 		const headings = ['Grader', 'Plugin Misses', 'Limit'];
@@ -76,9 +110,7 @@ export function diagnosticsOf(
 		if (incomplete) headings.push('Incomplete Attempts');
 
 		findings.push({
-			severity: failed ? CRITICAL_RANK : ELEVATED_RANK,
-			label,
-			mark: <Icon class={failed ? CRITICAL : UNRESOLVED} label={label} />,
+			...kinds[decision],
 			headings,
 			children: rows.map(
 				({
@@ -131,23 +163,15 @@ export function diagnosticsOf(
 		const prefix = source === 'Current' ? '' : `${source} `;
 
 		findings.push({
-			severity: CRITICAL_RANK,
+			...kinds.errors,
 			label: `${condition} Errors: ${errors} of ${total} finished ${total === 1 ? 'Run' : 'Runs'} errored.`,
-			mark: (
-				<>
-					<span class={OUTCOME_ERRORED_ICON} />
-					{prefix}
-					{errors}/{total}
-				</>
-			),
+			count: `${prefix}${errors}/${total}`,
 		});
 	}
 
 	if (runs === 0 && enforcement.unresolved.length === 0) {
 		findings.push({
-			severity: ELEVATED_RANK,
-			label: 'Unresolved Evidence',
-			mark: <Icon class={UNRESOLVED} label="Unresolved Evidence" />,
+			...kinds.unresolved,
 			children: (
 				<tr>
 					<td>No Completed Plugin Runs</td>
@@ -161,25 +185,9 @@ export function diagnosticsOf(
 			drops,
 			({ lostMajority }) => lostMajority,
 		)) {
-			let severity: Finding['severity'];
-			let label: string;
-			if (lostMajority) {
-				severity = ELEVATED_RANK;
-				label = 'Lost Majority';
-			} else {
-				severity = WARNING_RANK;
-				label = 'Pass Rate Drop';
-			}
-
 			findings.push({
-				severity,
-				label,
-				mark: (
-					<>
-						<PassWarning lostMajority={lostMajority} />
-						<Show when={group.length > 1}>{group.length}</Show>
-					</>
-				),
+				...(lostMajority ? kinds.majority : kinds.drop),
+				count: group.length,
 				children: group.map(({ reference, from, to, change }) => {
 					const source = reference === 'Pin' ? 'Pinned Plugin' : 'Baseline';
 					return (
@@ -204,9 +212,7 @@ export function diagnosticsOf(
 
 	if (triggers.unexpected.length > 0) {
 		findings.push({
-			severity: WARNING_RANK,
-			label: 'Unexpected Trigger',
-			mark: <Icon class={UNEXPECTED} label="Unexpected Trigger" />,
+			...kinds.unexpected,
 			children: (
 				<>
 					{triggers.unexpected.map(trigger => (
@@ -226,17 +232,34 @@ export function diagnosticsOf(
 		});
 	}
 
-	return findings.sort(({ severity: a }, { severity: b }) => a - b);
+	if (flags.includes('SATURATED') && typeof mean !== 'undefined') {
+		findings.push({
+			...kinds.saturated,
+			label: `${kinds.saturated.label}: Baseline Mean Score ${formatRate(mean)}. The Plugin has little room to improve.`,
+		});
+	}
+
+	return findings.sort(bySeverity);
+}
+
+function bySeverity({ severity: a }: Finding, { severity: b }: Finding) {
+	return a - b;
 }
 
 export function Diagnostic({
 	id,
-	finding: { label, severity, mark, headings, children },
+	finding: { label, severity, icon, count, headings, children },
 }: {
 	id: string;
 	finding: Finding;
 }) {
 	const badge = diagnostic.badge({ severity });
+	const mark = (
+		<>
+			<span class={icon} />
+			{count === 1 ? null : count}
+		</>
+	);
 	return typeof children === 'undefined' ? (
 		<span class={badge} title={label}>
 			<span class="sr-only">{label}</span>
@@ -357,23 +380,6 @@ export function TriggerDetails({
 				</tbody>
 			))}
 		</table>
-	);
-}
-
-/** The icon carries the same label in a Case summary, a pass count, and the legend. */
-export function PassWarning({ lostMajority }: { lostMajority: boolean }) {
-	return (
-		<Show
-			when={lostMajority}
-			fallback={
-				<Icon class="icon-[lucide--arrow-down-right] text-caution" label="Pass Rate Drop" />
-			}
-		>
-			<Icon
-				class={cn('icon-[lucide--trending-down]', ELEVATED_CAUTION)}
-				label="Lost Majority"
-			/>
-		</Show>
 	);
 }
 
