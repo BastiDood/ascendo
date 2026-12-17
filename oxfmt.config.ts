@@ -13,7 +13,6 @@ export default defineConfig(
 			'node_modules',
 			'pnpm-lock.yaml',
 		],
-		overrides: [{ files: ['**/*.mdx'], options: { tabWidth: 2 } }],
 		sortPackageJson: false,
 	}),
 );
