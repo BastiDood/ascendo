@@ -69,7 +69,7 @@ export function SummaryStrip({ report }: { report: Report }) {
 						<tr>
 							<td>{roleTitle(role)}</td>
 							<td>{plugin.cases}</td>
-							{hasExcluded ? (
+							<Show when={hasExcluded}>
 								<td>
 									<span class="flex flex-wrap justify-end gap-1">
 										{plugin.excluded.map(id => (
@@ -84,7 +84,7 @@ export function SummaryStrip({ report }: { report: Report }) {
 										))}
 									</span>
 								</td>
-							) : null}
+							</Show>
 						</tr>
 					))}
 				</Breakdown>
@@ -238,11 +238,11 @@ export function SummaryStrip({ report }: { report: Report }) {
 									))}
 								</Breakdown>
 							)}
-							{failed ? (
+							<Show when={failed}>
 								<p class="mt-2 max-w-60 text-xs text-muted-foreground">
 									These checks can fail the command even when the Run passes.
 								</p>
-							) : null}
+							</Show>
 						</Popover>
 					);
 				})}

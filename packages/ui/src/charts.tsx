@@ -1,4 +1,6 @@
 import { formatChange, formatRate, percentChangeSign } from '@ascendo/format';
+import type { JSX } from '@solidjs/web';
+import { Show } from 'solid-js';
 import { cn, tv } from 'tailwind-variants';
 
 import { TONE_NEUTRAL, TONE_POSITIVE, TONE_NEGATIVE } from './tone.ts';
@@ -37,8 +39,18 @@ export function Shift({ from, to, change }: ShiftProps) {
 		values = RATE_GRID;
 	}
 
-	const start = typeof from === 'number' ? from * 80 : null;
 	const end = to * 80;
+	let start: number | undefined;
+	let stroke: string | undefined;
+	let label: string | undefined;
+	let badge: JSX.Element;
+	if (typeof from === 'number') {
+		start = from * 80;
+		stroke = end >= start ? 'stroke-score-pass' : 'stroke-score-fail';
+		label = formatRate(from);
+		if (change === true) badge = <Change delta={to - from} />;
+	}
+
 	return (
 		<div class={layout}>
 			<svg
@@ -47,38 +59,25 @@ export function Shift({ from, to, change }: ShiftProps) {
 				class="h-3 w-20 shrink-0 self-center overflow-visible"
 			>
 				<line x2="80" y1="6" y2="6" class="stroke-border" />
-				{start === null ? null : (
-					<>
-						<line
-							x1={start}
-							x2={end}
-							y1="6"
-							y2="6"
-							stroke-width="2"
-							class={end >= start ? 'stroke-score-pass' : 'stroke-score-fail'}
-						/>
-						<circle
-							cx={start}
-							cy="6"
-							r="4"
-							class="fill-card stroke-muted-foreground stroke-2"
-						/>
-					</>
-				)}
+				<Show when={typeof start === 'number'}>
+					<line x1={start} x2={end} y1="6" y2="6" stroke-width="2" class={stroke} />
+					<circle
+						cx={start}
+						cy="6"
+						r="4"
+						class="fill-card stroke-muted-foreground stroke-2"
+					/>
+				</Show>
 				<circle cx={end} cy="6" r="5" class="fill-foreground" />
 			</svg>
 			<span class={cn('shift-values', values)}>
-				{typeof from === 'undefined' ? null : (
-					<>
-						<span class="justify-self-end text-muted-foreground">
-							{formatRate(from)}
-						</span>{' '}
-						<span class="justify-self-center text-muted-foreground">{'→'}</span>{' '}
-					</>
-				)}
+				<Show when={typeof label === 'string'}>
+					<span class="justify-self-end text-muted-foreground">{label}</span>{' '}
+					<span class="justify-self-center text-muted-foreground">{'→'}</span>{' '}
+				</Show>
 				<span class="justify-self-start only:col-start-3">{formatRate(to)}</span>
 			</span>
-			{change === true && typeof from !== 'undefined' ? <Change delta={to - from} /> : null}
+			{badge}
 		</div>
 	);
 }

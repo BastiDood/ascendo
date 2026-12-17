@@ -284,6 +284,9 @@ function VerdictCard({
 	mode,
 	power,
 }: Pick<CellsProps, 'verdict' | 'mode' | 'power'>) {
+	let effect: string | undefined;
+	if (typeof detectable === 'number') effect = formatChange(detectable);
+
 	return (
 		<div class="max-w-80 space-y-3 text-sm">
 			<div class="flex flex-wrap gap-1.5">
@@ -291,17 +294,14 @@ function VerdictCard({
 				<span class={TONE_NEUTRAL}>Floor {formatChange(-margin)}</span>
 			</div>
 			<p class="text-muted-foreground">{testText(test)}</p>
-			<Show when={typeof detectable !== 'undefined' || typeof waves !== 'undefined'}>
+			<Show when={typeof effect !== 'undefined' || typeof waves !== 'undefined'}>
 				<dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
-					{typeof detectable === 'undefined' ? null : (
-						<>
-							<dt class="text-muted-foreground">Estimated Detectable Effect</dt>
-							<dd>
-								{formatChange(detectable)} from the floor at {formatRate(power)}{' '}
-								power
-							</dd>
-						</>
-					)}
+					<Show when={typeof effect !== 'undefined'}>
+						<dt class="text-muted-foreground">Estimated Detectable Effect</dt>
+						<dd>
+							{effect} from the floor at {formatRate(power)} power
+						</dd>
+					</Show>
 					<Show when={waves} keyed>
 						{waves => (
 							<>

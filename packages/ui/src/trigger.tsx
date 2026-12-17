@@ -112,7 +112,7 @@ export function TriggerPanel({ id, results, runs }: TriggerProps) {
 								<span class="justify-self-end">
 									<TriggerBadge state={state}>
 										{label}
-										{runs > 1 ? ` ${fired}/${runs}` : null}
+										<Show when={runs > 1}>{` ${fired}/${runs}`}</Show>
 									</TriggerBadge>
 								</span>
 							</>

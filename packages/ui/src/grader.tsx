@@ -1,3 +1,5 @@
+import { Show } from 'solid-js';
+
 import { TONE_POSITIVE, TONE_NEGATIVE } from './tone.ts';
 
 interface Vote {
@@ -14,7 +16,9 @@ export function Votes({ votes }: { votes: readonly Vote[] }) {
 				<tr class="h-8 border-b">
 					<th class="pr-4 text-right font-semibold">Vote</th>
 					<th class="pr-4 font-semibold">Verdict</th>
-					{showRationale ? <th class="font-semibold">Rationale</th> : null}
+					<Show when={showRationale}>
+						<th class="font-semibold">Rationale</th>
+					</Show>
 				</tr>
 			</thead>
 			<tbody class="divide-y divide-border">
@@ -26,9 +30,9 @@ export function Votes({ votes }: { votes: readonly Vote[] }) {
 								{verdict}
 							</span>
 						</td>
-						{showRationale ? (
+						<Show when={showRationale}>
 							<td class="py-2 whitespace-pre-line wrap-anywhere">{rationale}</td>
-						) : null}
+						</Show>
 					</tr>
 				))}
 			</tbody>

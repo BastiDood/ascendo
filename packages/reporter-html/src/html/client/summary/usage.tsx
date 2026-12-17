@@ -52,53 +52,60 @@ export function Usage({ report }: { report: Report }) {
 				</thead>
 				{[...harnesses].map(([harness, members]) => (
 					<tbody>
-						{members.map(({ label, totals }, index) => (
-							<tr class={FACET_ROW}>
-								<Show when={faceted && index === 0}>
-									<FacetCell span={members.length}>
-										<span class={cn(TONE_NEUTRAL, 'font-mono')}>{harness}</span>
-									</FacetCell>
-								</Show>
-								<td class="pr-3">{label}</td>
-								<td class="relative w-full min-w-40 pr-3" aria-hidden="true">
-									{/* A bar under a twentieth of the longest has no room for the gaps between its segments. */}
-									<span
-										class={cn('flex h-3 overflow-hidden rounded-xs', {
-											'gap-px': sumOf(totals) / largest >= 0.05,
-										})}
-										style={{ width: `${(sumOf(totals) / largest) * 100}%` }}
-									>
-										{TOKENS.reduce<JSX.Element[]>(
-											(segments, { key, label, fill }) => {
-												if (totals[key] > 0) {
-													segments.push(
-														<Segment
-															kind={label}
-															fill={fill}
-															tokens={totals[key]}
-															share={totals[key] / sumOf(totals)}
-														/>,
-													);
-												}
-												return segments;
-											},
-											[],
-										)}
-									</span>
-								</td>
-								<td class="pr-3 text-right">{formatCompact(sumOf(totals))}</td>
-								{TOKENS.map(({ key }) => (
-									<td class="pr-3 text-right">{formatCompact(totals[key])}</td>
-								))}
-								<Show when={showCost}>
-									<td class="text-right font-medium">
-										{typeof totals.costUsd === 'undefined'
-											? null
-											: formatDollars(totals.costUsd)}
+						{members.map(({ label, totals }, index) => {
+							let cost: string | undefined;
+							if (typeof totals.costUsd === 'number') {
+								cost = formatDollars(totals.costUsd);
+							}
+
+							return (
+								<tr class={FACET_ROW}>
+									<Show when={faceted && index === 0}>
+										<FacetCell span={members.length}>
+											<span class={cn(TONE_NEUTRAL, 'font-mono')}>
+												{harness}
+											</span>
+										</FacetCell>
+									</Show>
+									<td class="pr-3">{label}</td>
+									<td class="relative w-full min-w-40 pr-3" aria-hidden="true">
+										{/* A bar under a twentieth of the longest has no room for the gaps between its segments. */}
+										<span
+											class={cn('flex h-3 overflow-hidden rounded-xs', {
+												'gap-px': sumOf(totals) / largest >= 0.05,
+											})}
+											style={{ width: `${(sumOf(totals) / largest) * 100}%` }}
+										>
+											{TOKENS.reduce<JSX.Element[]>(
+												(segments, { key, label, fill }) => {
+													if (totals[key] > 0) {
+														segments.push(
+															<Segment
+																kind={label}
+																fill={fill}
+																tokens={totals[key]}
+																share={totals[key] / sumOf(totals)}
+															/>,
+														);
+													}
+													return segments;
+												},
+												[],
+											)}
+										</span>
 									</td>
-								</Show>
-							</tr>
-						))}
+									<td class="pr-3 text-right">{formatCompact(sumOf(totals))}</td>
+									{TOKENS.map(({ key }) => (
+										<td class="pr-3 text-right">
+											{formatCompact(totals[key])}
+										</td>
+									))}
+									<Show when={showCost}>
+										<td class="text-right font-medium">{cost}</td>
+									</Show>
+								</tr>
+							);
+						})}
 					</tbody>
 				))}
 			</table>

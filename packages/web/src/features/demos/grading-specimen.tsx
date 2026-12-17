@@ -4,7 +4,6 @@ import { Votes } from '@ascendo/ui/grader.tsx';
 import { Popover } from '@ascendo/ui/popover.tsx';
 import { Cell, scoreFill } from '@ascendo/ui/score.tsx';
 import { TriggerButton, TriggerPanel } from '@ascendo/ui/trigger.tsx';
-import type { JSX } from '@solidjs/web';
 import { Show } from 'solid-js';
 import { cn } from 'tailwind-variants';
 
@@ -102,13 +101,7 @@ export function GradingSpecimen() {
 											id={`${id}-${REFUND}`}
 											grader={REFUND}
 											score={attempt.refund.score}
-											reason={
-												'rationale' in attempt.refund ? (
-													<p class="max-w-lg whitespace-pre-line">
-														{attempt.refund.rationale}
-													</p>
-												) : null
-											}
+											reason={attempt.refund}
 										/>
 									</td>
 									<td class="pr-4">
@@ -116,14 +109,7 @@ export function GradingSpecimen() {
 											id={`${id}-${TONE}`}
 											grader={TONE}
 											score={tone}
-											reason={
-												<Votes
-													votes={attempt.votes.map(verdict => ({
-														verdict,
-														rationale: rationaleOf(verdict),
-													}))}
-												/>
-											}
+											reason={attempt}
 										/>
 									</td>
 									<td>
@@ -152,7 +138,9 @@ interface GraderScoreProps {
 	readonly grader: string;
 	readonly score: number;
 	/** The rationale or the votes that a score below 1 opens. */
-	readonly reason: JSX.Element;
+	readonly reason:
+		| { readonly score: number; readonly rationale?: string }
+		| { readonly votes: readonly ('PASS' | 'FAIL')[] };
 }
 
 /** A grader score with the dot of its color. A score below 1 opens its reason. */
@@ -164,14 +152,26 @@ function GraderScore({ id, grader, score, reason }: GraderScoreProps) {
 		</span>
 	);
 	return (
-		<Show when={score < 1 && reason !== null} fallback={mark}>
+		<Show
+			when={score < 1 && ('votes' in reason || typeof reason.rationale !== 'undefined')}
+			fallback={mark}
+		>
 			<Popover
 				id={`grader-${id}`}
 				label={`Open the rationale of ${grader}.`}
 				class="underline decoration-muted-foreground decoration-dotted underline-offset-4"
 				trigger={mark}
 			>
-				{reason}
+				{'votes' in reason ? (
+					<Votes
+						votes={reason.votes.map(verdict => ({
+							verdict,
+							rationale: rationaleOf(verdict),
+						}))}
+					/>
+				) : (
+					<p class="max-w-lg whitespace-pre-line">{reason.rationale}</p>
+				)}
 			</Popover>
 		</Show>
 	);
