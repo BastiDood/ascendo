@@ -156,17 +156,12 @@ export function GraderTable({ id, graders }: GraderProps) {
 						>
 							{heading}
 						</div>
-						<div class="overflow-auto overscroll-contain scrollbar-none">
-							<table class="[&_td]:grid [&_td]:col-span-4 [&_td]:pl-2 [&_td]:grid-cols-subgrid [&_td]:items-center max-sm:[&_td]:col-span-3 max-sm:[&_td]:gap-y-0.5 max-sm:[&_td]:py-1 max-sm:[&_.badge]:col-span-full max-sm:[&_.badge]:justify-self-end grid w-full grid-cols-[minmax(0,1fr)_repeat(2,max-content_1em_max-content_max-content)] gap-x-0.75 text-right whitespace-nowrap tabular-nums max-sm:grid-cols-[minmax(0,1fr)_repeat(2,max-content_1em_max-content)] max-[25rem]:text-[11px]">
+						<div class="overflow-auto overscroll-contain">
+							<table class="[&_td]:grid [&_td]:col-span-4 [&_td]:pl-2 [&_td]:grid-cols-subgrid [&_td]:items-center max-sm:[&_td]:col-span-3 max-sm:[&_td]:gap-y-0.5 max-sm:[&_td]:py-1 max-sm:[&_.badge]:col-span-full max-sm:[&_.badge]:justify-self-end grid w-full min-w-min grid-cols-[minmax(6rem,1fr)_repeat(2,max-content_1em_max-content_max-content)] gap-x-0.75 text-right whitespace-nowrap tabular-nums max-sm:grid-cols-[minmax(6rem,1fr)_repeat(2,max-content_1em_max-content)] max-[25rem]:text-[11px]">
 								<caption class="sr-only">
 									{view} Grader mean scores and pass rates
 								</caption>
-								<thead
-									class={cn(
-										SUBGRID,
-										'sticky top-0 bg-popover text-muted-foreground',
-									)}
-								>
+								<thead class={cn(SUBGRID, 'text-muted-foreground')}>
 									<tr class={cn(SUBGRID, 'min-h-8 items-center *:font-medium')}>
 										<th scope="col" class="text-left">
 											Grader

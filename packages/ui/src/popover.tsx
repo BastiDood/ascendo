@@ -54,13 +54,14 @@ interface PanelProps {
 /**
  * The panel of a popover. Inside a `<summary>`, a click on the panel would fold its section. A
  * trigger there therefore needs its panel outside the summary.
+ * The leading spacer scrolls away. Top padding would leave rows visible above a sticky header.
  */
 export function PopoverPanel({ id, children }: PanelProps) {
 	return (
 		<div
 			id={encodeURIComponent(id)}
 			popover="auto"
-			class="inset-auto m-1 w-max flex-col overflow-auto overscroll-contain rounded-lg border bg-popover p-3 text-left text-sm font-normal whitespace-normal text-foreground shadow-lg shadow-black/5 [position-area:bottom_span-right] [position-try-fallbacks:flip-block,flip-inline,flip-block_flip-inline,--popover-across,--popover-centered] open:flex dark:shadow-black/40"
+			class="inset-auto m-1 w-max flex-col overflow-auto overscroll-contain rounded-lg border bg-popover px-3 pb-3 text-left text-sm font-normal whitespace-normal text-foreground shadow-lg shadow-black/5 before:h-3 before:shrink-0 [position-area:bottom_span-right] [position-try-fallbacks:flip-block,flip-inline,flip-block_flip-inline,--popover-across,--popover-centered] open:flex dark:shadow-black/40"
 		>
 			{children}
 		</div>

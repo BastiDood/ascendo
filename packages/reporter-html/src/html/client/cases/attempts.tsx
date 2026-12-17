@@ -168,7 +168,7 @@ function Grades({
 	return (
 		<Show when={grades.size > 0}>
 			<table class="mt-3 w-full text-xs tabular-nums">
-				<thead class="sticky top-0 border-b bg-popover text-left">
+				<thead class="border-b text-left">
 					<tr class="h-7 *:font-semibold">
 						<th scope="col" class="pr-4">
 							{conditionLabel(condition)} Graders
