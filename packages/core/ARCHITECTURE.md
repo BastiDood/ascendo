@@ -35,20 +35,20 @@ The file system defines the Suite. Discovery loads and checks the whole Suite be
 
 `+config.ts` exports the configuration of the Suite. The Harness is mandatory. It carries its own settings.
 
-Discovery resolves each default once. The judgement key uses the effective Vote count regardless of its source. The Case definition also covers the contents of `+graders/`.
+The Suite and Case use the same nested `session`, `judge`, and `grader` sections. Each key inherits independently. Discovery resolves each default once. The judgement key uses the effective Vote count regardless of its source. The Case definition also covers the contents of `+graders/`.
 
 - `harness` is one Harness or a list of them (see [Harnesses](#harnesses)). Core holds no setting of a model. Each Harness defines its own settings and checks them.
-- `judge` is an optional field of a Harness. It names the Harness whose Sessions cast the Votes. It can be the same adapter with other settings or another adapter. Without it, the Harness judges its own Runs with its own settings.
+- `harness.judge` is an optional field of a Harness. It names the Harness whose Sessions cast the Votes. It can be the same adapter with other settings or another adapter. Without it, the Harness judges its own Runs with its own settings.
 - `database` is the optional database adapter of the Fake Servers (see [Fake Servers](#fake-servers)).
 - `concurrency` is the most Sessions that run at the same time: agent Sessions, Votes, and Recordings together. It defaults to 1.
 - `maxRuns` is the most Runs of each Case in each Condition that the Waves of `full` plan for a Role. It defaults to 5. It is at least 3.
-- `votes` sets the default number of Votes per Judge per Run. It defaults to 3 and must be a positive integer.
-- `zeroOnFailure` and `propagateOnFailure` set independent defaults for all Graders. Both default to `false`.
-- `servers` sets the default Server Set. Omit it for all Fake Servers or use `[]` for none.
-- `plugins` lists the Plugins that every Case loads together. It defaults to every Plugin of the Plugin Source. A name that the Plugin Source does not provide fails the Run.
+- `judge.votes` sets the default number of Votes per Judge per Run. It defaults to 3 and must be a positive integer.
+- `grader.zeroOnFailure` and `grader.propagateOnFailure` set independent defaults for all Graders. Both default to `false`.
+- `session.servers` sets the default Server Set. Omit it for all Fake Servers or use `[]` for none.
+- `session.plugins` lists the Plugins that every Case loads together. It defaults to every Plugin of the Plugin Source. A name that the Plugin Source does not provide fails the Run.
 - `dangerouslyDeclaredReads` declares what the scripts of each Plugin can read. It maps the name of a Plugin to a list of entries `{ files, reads }`. `files` selects scripts. `reads` names the files that running them can read. Ascendo trusts each declaration and shows every reuse that relies on it as a Disclosure. The rules of the entries are in [Declared Reads](./src/run/plugin/ARCHITECTURE.md#declared-reads).
 
-The YAML front matter of `+prompt.md` and of a Turn can override the settings of a Harness in a section named by the Harness ID, such as `claude: { maxTurns: 20 }`. The front matter of a Judge can override the settings of the judge Harness the same way. Discovery takes each section out of the front matter and checks it with the override schema of its Harness. A section that the schema rejects fails the Run. A section for a Harness that the Suite does not run is an unknown key. The strict front matter rejects it.
+The `harness` map in YAML front matter keys overrides by Harness ID. Cases and Turns use the IDs of the configured Harnesses. Judges use the IDs of the Harnesses that cast Votes. Discovery rejects unknown IDs and checks each entry with the corresponding override schema. Only the Case selects which Harnesses run. A Turn or Judge can override individual Harnesses without restricting the others.
 
 ### Harnesses
 
@@ -100,10 +100,10 @@ An optional `+resources.ts` default-exports the Resource catalog of the Fake Ser
 - Accessing `db` opens a read-only snapshot of the Session's Fake Server database. It sees changes by Tools and begins from the restored database when the Session continues a Recording. Each read reuses its snapshot until the reader settles. A reader can return an imported fixture without opening a snapshot.
 - Discovery validates `+resources.ts` and compiles its templates once. Sessions treat shared listings and fixed Resource bodies as read-only. Each Harness gives its SDK independent copies of the listings and read results. The Fake Server digest covers its source and static imports, which can include text and binary fixtures. Resource results computed during the Session have no separate digest. Reuse depends on the same Chain Key and Recording as the rest of the Session.
 
-A Case or Turn without `after` can set `servers` to replace the Suite Server Set.
+A Case or Turn without `after` can set `session.servers` to replace the Suite Server Set.
 
 - An ID that `+servers/` does not have fails the Run.
-- A Case that continues a Turn and a child Turn get the Server Set of the Turn. Their front matter rejects `servers` with an error that says the key is inherited from the Turn.
+- A Case that continues a Turn and a child Turn get the Server Set of the Turn. Their front matter rejects the entire `session` section.
 - A Fake Server outside the Server Set is absent from the Session and records no calls. In the trace, each of its Tools has an empty list of calls. A Grader that expects none of its calls therefore passes. `db` has no database of it.
 - A Case may leave out a server that one of its Plugins declares. Its Sessions then model a user who has not signed in to the server of the Plugin.
 
@@ -111,17 +111,16 @@ A Case or Turn without `after` can set `servers` to replace the Suite Server Set
 
 `+prompt.md` holds the first user message. The front matter is not part of the message. It holds only these keys:
 
-- the section of each Harness, which overrides its settings
 - `role` (required): `target` or `canary`
-- `votes` sets a positive integer default for the Judges of this Case. It overrides the Suite default even when the Case continues a Turn.
-- `zeroOnFailure` and `propagateOnFailure` override the Suite defaults for the Graders of this Case. A Case that continues a Turn inherits these settings from the Suite.
-- `plugins`: the Plugin Set. It defaults to `plugins` of `+config.ts`. A Case that continues a Turn loads the Plugin Set of the Turn. A name that the Plugin Source does not provide fails the Run.
-- `servers`: the Server Set. A Case that continues a Turn gets the Server Set of the Turn.
+- `judge.votes` sets a positive integer default for the Judges of this Case. It overrides the Suite default even when the Case continues a Turn.
+- `grader.zeroOnFailure` and `grader.propagateOnFailure` override the Suite defaults for the Graders of this Case. A Case that continues a Turn inherits these settings from the Suite.
+- `session.plugins`: the Plugin Set. It defaults to `session.plugins` of `+config.ts`. A Case that continues a Turn loads the Plugin Set of the Turn. A name that the Plugin Source does not provide fails the Run.
+- `session.servers`: the Server Set. A Case that continues a Turn gets the Server Set of the Turn.
 - `triggers`: the skills and agents of the Plugins that the Case expects to fire, in the lists `skills` and `agents`. Each entry is a `plugin` and a `name` (see [Triggers](#triggers)).
 - `after`: a Turn to continue, as `<conversation>/<turn>`
-- `harness`: the IDs of the Harnesses that run the Case. Without it, every Harness runs it. An ID that `+config.ts` does not list fails the Run. A Case that only one Harness can run names it, such as a prompt that starts with a slash command of Claude Code.
+- `harness` selects the Harnesses that run the Case. Omit it for all. A nonempty list selects IDs with their defaults. A nonempty map selects exactly its keys. For example, `harness: { claude: { maxTurns: 20 }, codex: {} }` runs both Harnesses and overrides only Claude Code.
 
-The front matter of a Case is either a root shape or a continuing shape. The root shape has no `after`. The continuing shape has `after` and rejects `plugins` and `servers`.
+The front matter of a Case is either a root shape or a continuing shape. The root shape has no `after`. The continuing shape has `after` and rejects `session`.
 
 `+world.ts` exports the World: the rows of each Fake Server database and the faults of each Tool. A fault replaces the result of a matching call with a Tool error. Its `attempt` names the one call of the Tool that fails. Without `attempt`, every call fails. Each Session numbers the calls of each Tool from 1 in dispatch order. Graders see the calls in that order even when a later call finishes first. Each call keeps the arguments as dispatched before validation. Grader evidence preserves the order of every block list, including a single text block. A returned string stays text.
 
@@ -132,7 +131,7 @@ The front matter of a Case is either a root shape or a continuing shape. The roo
 
 ### Conversations
 
-A Conversation is a tree of Turns. Each `<turn>.md` holds one user message. Its front matter can set `after: <turn>` to continue another Turn of the same Conversation. It can also set the overrides of a Harness. A root Turn can set `plugins` and `servers`. A child Turn loads the Plugin Set and gets the Server Set of its parent.
+A Conversation is a tree of Turns. Each `<turn>.md` holds one user message. Its front matter can set `after: <turn>` to continue another Turn of the same Conversation. It can also set the overrides of a Harness. A root Turn can set `session.plugins` and `session.servers`. A child Turn loads the Plugin Set and gets the Server Set of its parent.
 
 `+world.ts` and `+workspace/` of the Conversation are the start state of each root Turn. The World must seed only servers of the Server Set of each root Turn. Discovery rejects a reference to an unknown Turn and a cycle.
 
@@ -198,7 +197,7 @@ Each normalized event locates its redacted source entry. The trace keeps all lin
 
 A Grader writes no files. Every `.ts` Grader runs in every Invocation. A change of anything that it reads thus takes effect. `cache: true` reuses the score of a reused Session while the Grader, its imports, and the files of `+graders/` that are no Grader stay the same. Such a Grader must depend on nothing else.
 
-A `.md` Grader is a Judge. Its body is the rubric. Its front matter can set `votes` (a positive integer that overrides the Case and Suite defaults), `weight`, `zeroOnFailure`, `propagateOnFailure`, and overrides for the judge Harness.
+A `.md` Grader is a Judge. Its body is the rubric. Its front matter can set `votes` (a positive integer that overrides the Case and Suite defaults), `weight`, `zeroOnFailure`, `propagateOnFailure`, and a `harness` map of overrides for the judge Harness.
 
 - Each Vote is a read-only Session of the judge Harness. The Judge thus cannot change the evidence.
 - Every Judge of an Attempt shares one home. Its working directory holds a normalized copy of the main conversation and a copy of the final Workspace.
