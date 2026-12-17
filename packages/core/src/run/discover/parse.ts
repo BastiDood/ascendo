@@ -9,6 +9,7 @@ import type { FailureSettings, GradeContext, Grader } from '#contract/grade.ts';
 import type { Fault as FaultContract } from '#contract/world.ts';
 import { AscendoError } from '#errors.ts';
 import { parseScore } from '#run/grade/score.ts';
+import { HarnessId } from '#run/harness-id.ts';
 import { ROLES } from '#run/role.ts';
 import { DEFAULT_MAX_RUNS, FIRST_WAVE } from '#run/wave.ts';
 import { accepts } from '#schema.ts';
@@ -101,15 +102,12 @@ const Triggers = z.strictObject({
 // Every case states what it measures, so that no verdict rests on a default.
 const CaseRole = z.enum(ROLES);
 
-/** The ID names directories. It must thus be a plain name on every file system. */
-const HarnessId = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/v);
 // Keep every authored ID for lookup. A Zod record silently drops `__proto__`.
 const HarnessOverrides = z.preprocess(
-	value => {
-		return typeof value !== 'object' || value === null || Array.isArray(value)
+	value =>
+		typeof value !== 'object' || value === null || Array.isArray(value)
 			? value
-			: new Map(Object.entries(value));
-	},
+			: new Map(Object.entries(value)),
 	z.map(z.string(), z.record(z.string(), z.json())),
 );
 const HarnessSelection = z.union([
