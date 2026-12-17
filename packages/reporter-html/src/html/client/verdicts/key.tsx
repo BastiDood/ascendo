@@ -1,7 +1,7 @@
 import { formatRate } from '@ascendo/format';
 import { DOT_REFERENCE, DOT_SUBJECT } from '@ascendo/ui/charts.tsx';
 import { IntervalBar } from '@ascendo/ui/interval.tsx';
-import { Popover } from '@ascendo/ui/popover.tsx';
+import { Popover, POPOVER_TITLE } from '@ascendo/ui/popover.tsx';
 
 /** What each mark of the interval plots means. It sits under their table. */
 export function IntervalKey({ confidence }: { confidence: number }) {
@@ -49,8 +49,8 @@ export function IntervalKey({ confidence }: { confidence: number }) {
 /** How the report builds the interval of a change: the union of two intervals at the confidence of the report. */
 function IntervalMethod({ confidence }: { confidence: number }) {
 	return (
-		<div class="w-104 max-w-full space-y-3 text-sm">
-			<p class="font-semibold">{formatRate(confidence)} Confidence Interval</p>
+		<div class="max-w-104 space-y-3 text-sm">
+			<p class={POPOVER_TITLE}>{formatRate(confidence)} Confidence Interval</p>
 			<p class="text-muted-foreground">
 				The bar spans the union of two {formatRate(confidence)} intervals of the change. The
 				report clips it to ±100%.

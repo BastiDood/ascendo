@@ -1,5 +1,3 @@
-import { cn } from 'tailwind-variants';
-
 import { TONE_POSITIVE, TONE_NEGATIVE } from './tone.ts';
 
 interface Vote {
@@ -11,12 +9,12 @@ interface Vote {
 export function Votes({ votes }: { votes: readonly Vote[] }) {
 	const showRationale = votes.some(({ rationale }) => rationale.trim() !== '');
 	return (
-		<table class={cn('max-w-full text-sm', { 'w-lg': showRationale })}>
-			<thead class="text-left text-xs whitespace-nowrap text-muted-foreground">
+		<table class="max-w-lg text-sm">
+			<thead class="text-left text-xs whitespace-nowrap">
 				<tr class="h-8 border-b">
-					<th class="pr-4 text-right font-medium">Vote</th>
-					<th class="pr-4 font-medium">Verdict</th>
-					{showRationale ? <th class="font-medium">Rationale</th> : null}
+					<th class="pr-4 text-right font-semibold">Vote</th>
+					<th class="pr-4 font-semibold">Verdict</th>
+					{showRationale ? <th class="font-semibold">Rationale</th> : null}
 				</tr>
 			</thead>
 			<tbody class="divide-y divide-border">
@@ -24,19 +22,12 @@ export function Votes({ votes }: { votes: readonly Vote[] }) {
 					<tr class="align-baseline">
 						<td class="py-2 pr-4 text-right">{index + 1}</td>
 						<td class="py-2 pr-4">
-							<span
-								class={cn({
-									[TONE_POSITIVE]: verdict === 'PASS',
-									[TONE_NEGATIVE]: verdict === 'FAIL',
-								})}
-							>
+							<span class={verdict === 'PASS' ? TONE_POSITIVE : TONE_NEGATIVE}>
 								{verdict}
 							</span>
 						</td>
 						{showRationale ? (
-							<td class="w-full py-2 whitespace-pre-line wrap-anywhere">
-								{rationale}
-							</td>
+							<td class="py-2 whitespace-pre-line wrap-anywhere">{rationale}</td>
 						) : null}
 					</tr>
 				))}

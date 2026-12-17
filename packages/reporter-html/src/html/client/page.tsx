@@ -1,7 +1,7 @@
 import { shortReportId, staleText, type Report } from '@ascendo/core';
 import { Icon } from '@ascendo/ui/icon.tsx';
 import { Pill } from '@ascendo/ui/pill.tsx';
-import { Popover } from '@ascendo/ui/popover.tsx';
+import { Popover, POPOVER_TITLE } from '@ascendo/ui/popover.tsx';
 import type { JSX } from '@solidjs/web';
 import { Show } from 'solid-js';
 import { cn } from 'tailwind-variants';
@@ -70,8 +70,8 @@ export function Page({ report }: { report: Report }) {
 function Header({ report }: { report: Report }) {
 	const { id, settings, startedAt, globs, stopped, stale } = report;
 	return (
-		<header class="sticky top-0 z-10 border-b bg-background/85 backdrop-blur">
-			<div class="flex flex-wrap items-center gap-1 px-3 py-2 text-xs sm:gap-x-2">
+		<header class="@container/header sticky top-0 z-10 border-b bg-background/85 backdrop-blur">
+			<div class="flex flex-wrap items-center gap-1 px-3 py-2 text-xs @2xl/header:gap-x-2">
 				<h1 class="flex">
 					<Pill kind="Report" tone="neutral">
 						<span class="font-mono font-semibold">{shortReportId(id)}</span>
@@ -101,7 +101,7 @@ function Header({ report }: { report: Report }) {
 						</Pill>
 					}
 				>
-					<div class="mb-2 flex flex-wrap gap-2 text-xs">
+					<div class={cn(POPOVER_TITLE, 'flex flex-wrap gap-2')}>
 						<span class="text-muted-foreground">Started</span>
 						<Island name="dateTime" props={{ value: startedAt }} />
 					</div>
@@ -144,9 +144,9 @@ interface NoticeProps {
 function Notice({ icon, label, title, children }: NoticeProps) {
 	return (
 		<div class="border-t border-caution/30 bg-caution/10 text-caution">
-			<div class="flex flex-wrap items-center gap-2 px-2 py-1 text-xs sm:flex-nowrap sm:whitespace-nowrap">
+			<div class="flex flex-wrap items-center gap-2 px-2 py-1 text-xs @2xl/header:flex-nowrap @2xl/header:whitespace-nowrap">
 				<Icon class={icon} label={label} />
-				<span class="min-w-0 flex-1 wrap-anywhere sm:truncate" title={title}>
+				<span class="min-w-0 flex-1 wrap-anywhere @2xl/header:truncate" title={title}>
 					{children}
 				</span>
 			</div>

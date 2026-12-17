@@ -2,7 +2,7 @@ import { conditionLabel, enforcementFindings, roleTitle, type Report } from '@as
 import { formatCompact, formatDollars } from '@ascendo/format';
 import { Icon } from '@ascendo/ui/icon.tsx';
 import { Pill } from '@ascendo/ui/pill.tsx';
-import { Popover } from '@ascendo/ui/popover.tsx';
+import { Popover, POPOVER_TITLE } from '@ascendo/ui/popover.tsx';
 import { TONE_CAUTION, TONE_NEGATIVE } from '@ascendo/ui/tone.ts';
 import type { JSX } from '@solidjs/web';
 import { fsum } from 'd3-array';
@@ -24,6 +24,8 @@ export function SummaryStrip({ report }: { report: Report }) {
 	const findings = enforcementFindings(report.cases);
 	const cases = fsum(roles, ({ plugin }) => plugin.cases);
 	const excluded = fsum(roles, ({ plugin }) => plugin.excluded.length);
+
+	const hasExcluded = excluded > 0;
 
 	const { runs } = report;
 	const conditions = Array.from(
@@ -57,19 +59,19 @@ export function SummaryStrip({ report }: { report: Report }) {
 	const harnesses = new Set(kinds.map(({ harness }) => harness));
 
 	return (
-		<div class="contents sm:ml-auto sm:flex sm:flex-wrap sm:items-center sm:justify-end sm:gap-1.5">
+		<div class="contents @2xl/header:ml-auto @2xl/header:flex @2xl/header:flex-wrap @2xl/header:items-center @2xl/header:justify-end @2xl/header:gap-1.5">
 			<Figure label="Cases" value={cases} count={excluded} id="summary-case-totals">
 				<Breakdown
 					title="Plugin Cases"
-					headings={excluded > 0 ? ['Role', 'Counted', 'Excluded'] : ['Role', 'Counted']}
+					headings={hasExcluded ? ['Role', 'Counted', 'Excluded'] : ['Role', 'Counted']}
 				>
 					{roles.map(({ role, plugin }) => (
 						<tr>
 							<td>{roleTitle(role)}</td>
 							<td>{plugin.cases}</td>
-							{excluded > 0 ? (
+							{hasExcluded ? (
 								<td>
-									<span class="flex max-w-40 flex-wrap justify-end gap-1">
+									<span class="flex flex-wrap justify-end gap-1">
 										{plugin.excluded.map(id => (
 											<code
 												class={cn(
@@ -103,9 +105,21 @@ export function SummaryStrip({ report }: { report: Report }) {
 					statuses.map(status => {
 						if (status === 'completed') return null;
 						const entries = groups.get(status);
-						return typeof entries === 'undefined' ? null : (
+						if (typeof entries === 'undefined') return null;
+
+						let outcome: string;
+						let tone: string;
+						if (status === 'errored') {
+							outcome = 'Errored';
+							tone = TONE_NEGATIVE;
+						} else {
+							outcome = 'Interrupted';
+							tone = TONE_CAUTION;
+						}
+
+						return (
 							<Breakdown
-								title={`${status === 'errored' ? 'Errored' : 'Interrupted'} ${conditionLabel(condition)} Runs`}
+								title={`${outcome} ${conditionLabel(condition)} Runs`}
 								headings={['Case', 'Attempts']}
 							>
 								{Array.from(
@@ -116,17 +130,9 @@ export function SummaryStrip({ report }: { report: Report }) {
 												<code>{id}</code>
 											</td>
 											<td>
-												<span class="flex max-w-40 flex-wrap justify-end gap-1">
+												<span class="flex flex-wrap justify-end gap-1">
 													{attempts.map(({ attempt }) => (
-														<span
-															class={
-																status === 'errored'
-																	? TONE_NEGATIVE
-																	: TONE_CAUTION
-															}
-														>
-															#{attempt}
-														</span>
+														<span class={tone}>#{attempt}</span>
 													))}
 												</span>
 											</td>
@@ -141,7 +147,6 @@ export function SummaryStrip({ report }: { report: Report }) {
 			<Show when={kinds.length > 0}>
 				<Popover
 					id="usage"
-					wide
 					label="Open the usage of each kind of session."
 					class="flex hover:bg-muted"
 					trigger={
@@ -154,7 +159,7 @@ export function SummaryStrip({ report }: { report: Report }) {
 					}
 				>
 					<Show when={harnesses.size === 1}>
-						<div class="mb-2 text-xs font-medium">
+						<div class={POPOVER_TITLE}>
 							Tokens {formatCompact(fsum(kinds, ({ totals }) => sumOf(totals)))}
 						</div>
 					</Show>
@@ -167,15 +172,27 @@ export function SummaryStrip({ report }: { report: Report }) {
 					const issues = findings[kind];
 					if (issues.length === 0) return null;
 					const failed = kind === 'failed';
-					const label = failed ? 'Propagated Failures' : 'Unresolved Evidence';
+					let label: string;
+					let tone: string;
+					let icon: string;
+					if (failed) {
+						label = 'Propagated Failures';
+						tone = TONE_NEGATIVE;
+						icon = CRITICAL;
+					} else {
+						label = 'Unresolved Evidence';
+						tone = ELEVATED_BADGE;
+						icon = UNRESOLVED;
+					}
+
 					return (
 						<Popover
 							id={`summary-${kind}`}
 							label={`${label}: ${issues.length}`}
 							class={cn(PILL_BUTTON, 'h-6')}
 							trigger={
-								<span class={failed ? TONE_NEGATIVE : ELEVATED_BADGE} title={label}>
-									<Icon class={failed ? CRITICAL : UNRESOLVED} label={label} />
+								<span class={tone} title={label}>
+									<Icon class={icon} label={label} />
 									{issues.length}
 								</span>
 							}
@@ -247,7 +264,16 @@ function Figure({
 	id: string;
 	children: JSX.Element;
 }) {
-	const detail = `${count} ${label === 'Cases' ? 'Excluded' : 'Errored'}`;
+	let detail: string;
+	let tone: string;
+	if (label === 'Cases') {
+		detail = `${count} Excluded`;
+		tone = 'text-caution';
+	} else {
+		detail = `${count} Errored`;
+		tone = 'text-loss';
+	}
+
 	return (
 		<Popover
 			id={id}
@@ -257,14 +283,7 @@ function Figure({
 				<Pill kind={label} tone="neutral">
 					<span class="font-semibold">{value}</span>
 					<Show when={count > 0}>
-						<span
-							class={cn(
-								'border-l pl-1.5 font-medium',
-								label === 'Cases' ? 'text-caution' : 'text-loss',
-							)}
-						>
-							{detail}
-						</span>
+						<span class={cn('border-l pl-1.5 font-medium', tone)}>{detail}</span>
 					</Show>
 					<span class="icon-[lucide--chevron-down] text-muted-foreground" />
 				</Pill>
@@ -285,8 +304,8 @@ function Breakdown({
 	children: JSX.Element;
 }) {
 	return (
-		<table class="w-full text-right text-xs wrap-anywhere not-first:mt-3 [&_tr>:first-child]:text-left [&_tr>:not(:first-child)]:pl-4">
-			<caption class="pb-2 text-left font-semibold">{title}</caption>
+		<table class="w-full text-right text-xs wrap-anywhere not-first:mt-5 [&_tr>:first-child]:text-left [&_tr>:not(:first-child)]:pl-4">
+			<caption class={POPOVER_TITLE}>{title}</caption>
 			<thead>
 				<tr>
 					{headings.map(heading => (

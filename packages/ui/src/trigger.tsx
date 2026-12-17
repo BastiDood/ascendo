@@ -94,16 +94,24 @@ export function TriggerPanel({ id, results, runs }: TriggerProps) {
 	return (
 		<Show when={results.length > 0}>
 			<PopoverPanel id={id}>
-				<div class="grid max-w-lg grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2">
+				<div class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2">
 					{results.map(({ name, fired, unexpected }) => {
-						const state = unexpected === true ? 'unexpected' : firingState(fired, runs);
-						const label = fired === 0 && runs === 1 ? 'Missed' : 'Fired';
+						let state: TriggerBadgeProps['state'];
+						let label: string;
+						if (unexpected === true) {
+							state = 'unexpected';
+							label = 'Unexpected';
+						} else {
+							state = firingState(fired, runs);
+							label = fired === 0 && runs === 1 ? 'Missed' : 'Fired';
+						}
+
 						return (
 							<>
 								<code class="text-xs wrap-anywhere">{name}</code>
 								<span class="justify-self-end">
 									<TriggerBadge state={state}>
-										{unexpected === true ? 'Unexpected' : label}
+										{label}
 										{runs > 1 ? ` ${fired}/${runs}` : null}
 									</TriggerBadge>
 								</span>
