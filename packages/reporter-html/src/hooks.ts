@@ -29,10 +29,17 @@ registerHooks({
 		const { source } = next(url, { ...context, format: 'module' });
 		const filename = fileURLToPath(url);
 		const text = typeof source === 'string' ? source : decoder.decode(source);
-		const typescript = jsx ? compileSolid({ source: text, filename, generate: 'ssr' }) : text;
+		let typescript: string;
+		let parsed: string;
+		if (jsx) {
+			typescript = compileSolid({ source: text, filename, generate: 'ssr' });
+			// The compiled component has no JSX left. It therefore parses as TypeScript.
+			parsed = filename.slice(0, -1);
+		} else {
+			typescript = text;
+			parsed = filename;
+		}
 
-		// The compiled component has no JSX left. It therefore parses as TypeScript.
-		const parsed = jsx ? `${filename.slice(0, -'.tsx'.length)}.ts` : filename;
 		const { code, errors } = transformSync(parsed, typescript);
 		if (errors.length > 0) throw new AggregateError(errors, `Cannot compile ${filename}`);
 
