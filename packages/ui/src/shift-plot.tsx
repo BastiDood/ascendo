@@ -60,10 +60,11 @@ function ShiftCard({ shift: { id, baseline, plugin } }: { shift: CaseShift }) {
 	return (
 		<span class="flex flex-col gap-1.5">
 			<span class="font-mono font-medium">{id}</span>
-			<span class="grid grid-cols-[auto_auto_auto] gap-x-3 gap-y-1">
+			<span class="grid grid-cols-[repeat(4,max-content)] @sm:grid-cols-[repeat(5,max-content)] gap-x-1 gap-y-1">
 				<CardRow
 					term="Mean Score"
-					value={`${formatRate(baseline.score)} → ${formatRate(plugin.score)}`}
+					from={formatRate(baseline.score)}
+					to={formatRate(plugin.score)}
 					change={
 						<span class={changeText(plugin.score - baseline.score)}>
 							{formatChange(plugin.score - baseline.score)}
@@ -72,7 +73,8 @@ function ShiftCard({ shift: { id, baseline, plugin } }: { shift: CaseShift }) {
 				/>
 				<CardRow
 					term="Cost of an Attempt"
-					value={`${formatDollars(baseline.cost)} → ${formatDollars(plugin.cost)}`}
+					from={formatDollars(baseline.cost)}
+					to={formatDollars(plugin.cost)}
 					change={
 						<span class={changeText(baseline.cost - plugin.cost)}>
 							{formatDollarChange(plugin.cost - baseline.cost)}
@@ -84,12 +86,24 @@ function ShiftCard({ shift: { id, baseline, plugin } }: { shift: CaseShift }) {
 	);
 }
 
-function CardRow({ term, value, change }: { term: string; value: string; change: JSX.Element }) {
+function CardRow({
+	term,
+	from,
+	to,
+	change,
+}: {
+	term: string;
+	from: string;
+	to: string;
+	change: JSX.Element;
+}) {
 	return (
 		<>
-			<span class="text-muted-foreground">{term}</span>
-			<span class="font-medium">{value}</span>
-			<span class="font-medium">{change}</span>
+			<span class="col-span-full pr-2 text-muted-foreground @sm:col-span-1">{term}</span>
+			<span class="text-right font-medium">{from}</span>
+			<span class="text-muted-foreground">{'\u2192'}</span>
+			<span class="text-left font-medium">{to}</span>
+			<span class="pl-2 font-medium">{change}</span>
 		</>
 	);
 }

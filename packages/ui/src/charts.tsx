@@ -3,6 +3,9 @@ import { cn } from 'tailwind-variants';
 
 import { TONE_NEUTRAL, TONE_POSITIVE, TONE_NEGATIVE } from './tone.ts';
 
+export const SHIFT_GRID =
+	'grid grid-cols-[5.375rem_5.5ch_0.875em_5.5ch_1fr] items-baseline gap-x-0.75 @max-[52rem]:w-61 @max-[38rem]:w-39 @max-[38rem]:grid-cols-[5.5ch_0.875em_5.5ch_1fr] @max-[38rem]:[&>div]:hidden';
+export const RATE_GRID = 'inline-grid grid-cols-[5.5ch_0.875em_5.5ch] items-baseline gap-x-0.75';
 interface ShiftProps {
 	/** The reference: the baseline, or the pin; absent without one. */
 	readonly from: number | undefined;
@@ -22,7 +25,7 @@ export const DOT_SUBJECT = 'size-2.5 rounded-full bg-foreground';
  */
 export function Shift({ from, to, change }: ShiftProps) {
 	return typeof to === 'undefined' ? null : (
-		<div class="flex items-baseline gap-2">
+		<div class={change === true ? SHIFT_GRID : 'flex items-baseline gap-2'}>
 			<div class="relative h-3 w-20 shrink-0 self-center">
 				<div class="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-border" />
 				{typeof from === 'undefined' ? null : <Segment from={from} to={to} />}
@@ -37,13 +40,16 @@ export function Shift({ from, to, change }: ShiftProps) {
 					style={{ left: `${to * 100}%` }}
 				/>
 			</div>
-			<span>
+			<span class={cn('shift-values', change === true ? 'contents' : RATE_GRID)}>
 				{typeof from === 'undefined' ? null : (
-					<span class="text-muted-foreground">
-						{formatRate(from)} {'→'}{' '}
-					</span>
+					<>
+						<span class="justify-self-end text-muted-foreground">
+							{formatRate(from)}
+						</span>{' '}
+						<span class="justify-self-center text-muted-foreground">{'→'}</span>{' '}
+					</>
 				)}
-				{formatRate(to)}
+				<span class="justify-self-start only:col-start-3">{formatRate(to)}</span>
 			</span>
 			{change === true && typeof from !== 'undefined' ? <Change delta={to - from} /> : null}
 		</div>
@@ -66,11 +72,14 @@ export function Change({
  * that a positive value is better, such as the negated change of a cost.
  */
 export function changeBadge(better: number) {
-	return cn({
-		[TONE_NEUTRAL]: better === 0,
-		[TONE_POSITIVE]: better > 0,
-		[TONE_NEGATIVE]: better < 0,
-	});
+	return cn(
+		{
+			[TONE_NEUTRAL]: better === 0,
+			[TONE_POSITIVE]: better > 0,
+			[TONE_NEGATIVE]: better < 0,
+		},
+		'ms-1.25 justify-self-stretch justify-center rounded-md px-1 [corner-shape:squircle]',
+	);
 }
 
 /** The color of the text of a change by whether it is better as `changeBadge` takes it. */
