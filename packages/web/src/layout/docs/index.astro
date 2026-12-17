@@ -5,7 +5,6 @@ import { cn } from 'tailwind-variants';
 import type { DocPage, Sections } from '#features/docs/get-sections.ts';
 import PageButton from '#features/docs/page-button.astro';
 import Sidebar from '#features/docs/sidebar.astro';
-import { PAGE_FRAME } from '#layout/frame.ts';
 import BaseLayout from '#layout/index.astro';
 
 import PageOutline from './page-outline.astro';
@@ -27,12 +26,7 @@ const SIDEBAR =
 ---
 
 <BaseLayout title={`${title} | Ascendo`} openGraphTitle={title} description={description}>
-	<div
-		class:list={[
-			PAGE_FRAME,
-			'grid grid-cols-1 gap-6 max-lg:pt-5 lg:grid-cols-[12rem_minmax(0,1fr)] lg:gap-10 xl:grid-cols-[12rem_minmax(0,1fr)_12rem]',
-		]}
-	>
+	<div class="grid grid-cols-1 gap-6 max-lg:pt-5 lg:grid-cols-[12rem_minmax(0,1fr)] lg:gap-10 xl:grid-cols-[12rem_minmax(0,1fr)_12rem]">
 		<details class="rounded-md border lg:hidden">
 			<summary class="flex cursor-pointer items-center justify-between px-3 py-2 text-sm font-medium">
 				Browse Docs

@@ -11,7 +11,6 @@ import { BRANCHES, CONFIG } from '#features/landing/samples.ts';
 import TimelineStep from '#features/landing/timeline-step.astro';
 import LinkButton from '#features/link-button.astro';
 import { TabButton } from '#features/tab-button.tsx';
-import { PAGE_FRAME } from '#layout/frame.ts';
 import BaseLayout from '#layout/index.astro';
 
 const branch = tv({
@@ -30,12 +29,12 @@ const branch = tv({
 	description="Test whether your skills, hooks, and MCP servers make Claude Code and Codex better. Ascendo is a harness-agnostic offline evaluation framework that runs each case with and without your plugin."
 	openGraphDescription="A harness-agnostic offline evaluation framework that runs each case with and without your plugin."
 >
-	<section class="relative overflow-hidden">
+	<section class="relative col-span-full grid grid-cols-subgrid overflow-hidden">
 		<div
 			aria-hidden="true"
 			class="pointer-events-none absolute inset-0 bg-blueprint mask-[linear-gradient(to_bottom,transparent,black_24rem,black_65%,transparent)] opacity-65"
 		></div>
-		<div class:list={[PAGE_FRAME, '@container relative pt-9 sm:pt-12']}>
+		<div class="@container relative col-start-2 pt-9 sm:pt-12">
 			<div class="grid grid-cols-12 text-center">
 				<h1 class="col-span-full text-4xl leading-[1.06] font-semibold tracking-[-0.045em] @2xl:text-5xl @4xl:text-6xl">
 					Prove Statistically Significant Eval Results
@@ -55,19 +54,12 @@ const branch = tv({
 				</div>
 			</div>
 		</div>
-		<div class="relative mt-10 mb-14 border-y border-dashed border-foreground/20 sm:mb-20">
-			<div class={PAGE_FRAME}>
-				<ReportCanvas />
-			</div>
+		<div class="relative col-span-full mt-10 mb-14 grid grid-cols-subgrid border-y border-dashed border-foreground/20 sm:mb-20">
+			<ReportCanvas />
 		</div>
 	</section>
 
-	<section
-		class:list={[
-			PAGE_FRAME,
-			'grid grid-cols-1 items-center gap-8 pb-16 lg:grid-cols-2 lg:gap-20 lg:pb-24',
-		]}
-	>
+	<section class="grid grid-cols-1 items-center gap-8 pb-16 lg:grid-cols-2 lg:gap-20 lg:pb-24">
 		<div>
 			<h2 class="text-3xl font-semibold tracking-tight sm:text-4xl">
 				How much of the gain is noise?
@@ -92,13 +84,8 @@ const branch = tv({
 		<VerdictExplorer client:visible role="target" estimate={0.2} half={0.16} />
 	</section>
 
-	<section class="border-y bg-muted/25">
-		<div
-			class:list={[
-				PAGE_FRAME,
-				'grid grid-cols-1 items-center gap-6 py-16 lg:grid-cols-[5fr_6fr] lg:gap-20 lg:py-24',
-			]}
-		>
+	<section class="col-span-full grid grid-cols-subgrid border-y bg-muted/25">
+		<div class="col-start-2 grid grid-cols-1 items-center gap-6 py-16 lg:grid-cols-[5fr_6fr] lg:gap-20 lg:py-24">
 			<div>
 				<h2 class="text-3xl font-semibold tracking-tight sm:text-4xl">
 					File-Based Routing for Evals
@@ -201,12 +188,7 @@ const branch = tv({
 		</div>
 	</section>
 
-	<section
-		class:list={[
-			PAGE_FRAME,
-			'grid grid-cols-1 items-center gap-6 py-16 lg:grid-cols-[minmax(0,3fr)_2fr] lg:gap-14 lg:py-24',
-		]}
-	>
+	<section class="grid grid-cols-1 items-center gap-6 py-16 lg:grid-cols-[minmax(0,3fr)_2fr] lg:gap-14 lg:py-24">
 		<div>
 			<h2 class="text-3xl font-semibold tracking-tight sm:text-4xl">Why did a run fail?</h2>
 			<p class="mt-3 leading-relaxed text-muted-foreground">
@@ -227,17 +209,12 @@ const branch = tv({
 		</div>
 	</section>
 
-	<section class="relative overflow-hidden border-t">
+	<section class="relative col-span-full grid grid-cols-subgrid overflow-hidden border-t">
 		<div
 			aria-hidden="true"
 			class="pointer-events-none absolute inset-0 bg-blueprint opacity-55 mask-[linear-gradient(to_right,transparent_30%,black)]"
 		></div>
-		<div
-			class:list={[
-				PAGE_FRAME,
-				'relative grid grid-cols-1 items-start gap-10 py-16 lg:grid-cols-[2fr_minmax(0,3fr)] lg:gap-16 lg:py-24',
-			]}
-		>
+		<div class="relative col-start-2 grid grid-cols-1 items-start gap-10 py-16 lg:grid-cols-[2fr_minmax(0,3fr)] lg:gap-16 lg:py-24">
 			<div>
 				<h2 class="text-3xl font-semibold tracking-tight sm:text-4xl">
 					Run Your First Evaluation
