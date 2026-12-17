@@ -105,4 +105,4 @@ The [report](/docs/reports/#reruns) lists a reuse reason under `generations` for
 - `asc clean --aggressive` keeps only the generations the next evaluation would choose. A later revert may require new sessions.
 
 > [!WARNING] Changes Outside the Store's Checks
-> A runtime upgrade can leave reused runs marked stale. Ascendo also cannot track every change to installed packages, dependencies first loaded during a call, files read without an import, or executable permissions. Run `asc run full --refresh all` for the affected cases when those changes matter.
+> A runtime upgrade can cause a version mismatch on reused runs. Ascendo also cannot track every change to installed packages, dependencies first loaded during a call, files read without an import, or executable permissions. Run `asc run full --refresh all` for the affected cases when those changes matter.

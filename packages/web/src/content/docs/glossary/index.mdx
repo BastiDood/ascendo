@@ -16,6 +16,10 @@ Start with a [case](#case) to see what you test. Follow a [run](#run) to see wha
   settings.
 - <strong id="case">Case</strong>: one test. It has a prompt, a role, a start state, and graders.
   Its path below `+cases/` is its ID. See [Cases](/docs/cases/).
+- <strong id="pending-case">Pending Case</strong>: a case that needs a new agent session in either
+  condition. See [List Pending Cases](/docs/configuration/#list-pending-cases).
+- <strong id="version-mismatch">Version Mismatch</strong>: a session, continued turn, or vote used a
+  different agent runtime version. Ascendo can still reuse it.
 - <strong id="run">Run</strong>: one graded execution of a case in one condition. Ascendo runs each
   case several times with your plugin and several times without it.
 - <strong id="session">Session</strong>: one execution of the agent runtime for a case, a turn, or a
@@ -28,6 +32,8 @@ Start with a [case](#case) to see what you test. Follow a [run](#run) to see wha
   that later turns and cases can resume.
 - <strong id="chain">Chain</strong>: the attempts of one case and condition with the same starting
   inputs, or the recordings of one turn and condition with those inputs.
+- <strong id="invalid-generation">Invalid Generation</strong>: a generation that fails the rules for
+  reuse. Ascendo can still reuse another generation.
 - <strong id="generation">Generation</strong>: a group of attempts or a recording in a chain.
   Ascendo checks the dependencies of the whole group before it [reuses any
   attempt](/docs/cache-reuse/#how-ascendo-finds-a-match).
