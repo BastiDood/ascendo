@@ -3,23 +3,30 @@ import type { CaseShift } from '@ascendo/ui/shift-plot.tsx';
 import type { CaseRow } from './runs.ts';
 
 /** Each case of a role whose conditions both have a mean score and a mean cost of an attempt. */
-export function shiftsOf(rows: readonly { readonly row: CaseRow }[]) {
-	return rows.reduce<CaseShift[]>((shifts, { row: { summary, costs, baseline } }) => {
-		const { mean: pluginScore } = summary.plugin.summary;
-		const { mean: baselineScore } = baseline.result.summary;
-		const { from: baselineCost, to: pluginCost } = costs;
+export function shiftsOf(rows: Iterable<Pick<CaseRow, 'summary' | 'costs'>>) {
+	const shifts: CaseShift[] = [];
+
+	for (const {
+		summary: { id, baseline, plugin },
+		costs: { from, to },
+	} of rows) {
+		const baselineScore = baseline.summary.mean;
+		const pluginScore = plugin.summary.mean;
 		if (
-			typeof pluginScore === 'number' &&
-			typeof baselineScore === 'number' &&
-			typeof pluginCost === 'number' &&
-			typeof baselineCost === 'number'
+			typeof baselineScore !== 'number' ||
+			typeof pluginScore !== 'number' ||
+			from === null ||
+			to === null
 		) {
-			shifts.push({
-				id: summary.id,
-				baseline: { score: baselineScore, cost: baselineCost },
-				plugin: { score: pluginScore, cost: pluginCost },
-			});
+			continue;
 		}
-		return shifts;
-	}, []);
+
+		shifts.push({
+			id,
+			baseline: { score: baselineScore, cost: from },
+			plugin: { score: pluginScore, cost: to },
+		});
+	}
+
+	return shifts;
 }

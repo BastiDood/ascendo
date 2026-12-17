@@ -53,12 +53,12 @@ export function claudeActivity({ main, log, tools, transcripts = [] }: ClaudeLog
 
 		const at: SourcePosition = { source: { kind: 'log' }, line: offset + 1, block: 0 };
 		if (row.kind === 'task') {
-			const task = index.recordTask(row, at);
+			const task = index.recordTask(row.origin, row.taskId, at);
 			if (typeof task !== 'undefined') events.push(task);
 			continue;
 		}
 
-		const observation = index.recordMessage(row, at);
+		const observation = index.recordMessage(row.origin, row.message.id, at);
 		for (const event of messageEvents(row, observation, names)) events.push(event);
 	}
 
@@ -171,8 +171,11 @@ class ThreadIndex {
 		);
 	}
 
-	recordMessage(row: MessageEntry, at: SourcePosition) {
-		const { origin: value } = row;
+	recordMessage(
+		value: MessageEntry['origin'],
+		messageId: MessageEntry['message']['id'],
+		at: SourcePosition,
+	) {
 		const parent = value.parent_tool_use_id;
 		const threadId = threadOf(value, this.#agents, this.#main);
 		const position: Observation = {
@@ -180,7 +183,7 @@ class ThreadIndex {
 			...metadata({
 				threadId,
 				parentToolUseId: parent,
-				messageId: row.message.id,
+				messageId,
 				timestamp: value.timestamp,
 			}),
 		};
@@ -196,8 +199,7 @@ class ThreadIndex {
 		return position;
 	}
 
-	recordTask(row: TaskEntry, at: SourcePosition) {
-		const { origin: value, taskId: id } = row;
+	recordTask(value: TaskEntry['origin'], id: TaskEntry['taskId'], at: SourcePosition) {
 		if (
 			!this.#threads.has(id) &&
 			value.task_type !== 'local_agent' &&

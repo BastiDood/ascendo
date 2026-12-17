@@ -369,11 +369,16 @@ function judgeCostText({ judgeSessions }: FinishedRun) {
 		: `Its ${costs.length} judge votes cost ${total} more.`;
 }
 
-function GraderScore({ attempt, outcome }: { attempt: string; outcome: GraderOutcome }) {
-	const { score, reused } = outcome;
+function GraderScore({
+	attempt,
+	outcome: { score, reused, id, votes, rationale },
+}: {
+	attempt: string;
+	outcome: GraderOutcome;
+}) {
 	return (
 		<span class="flex items-center gap-1.5">
-			<Explained attempt={attempt} outcome={outcome}>
+			<Explained attempt={attempt} id={id} score={score} votes={votes} rationale={rationale}>
 				<span class="flex items-center gap-1.5">
 					<span class={cn('size-2.5 rounded-full', scoreFill(score))} />
 					{formatRate(score)}
@@ -401,15 +406,14 @@ function weightText(
 }
 
 /** A mark of a grader that did not pass opens its votes or its rationale; any other stays as it is. */
-function Explained({ attempt, outcome, children }: ExplainedProps) {
-	const { score, votes, rationale } = outcome;
+function Explained({ attempt, id, score, votes, rationale, children }: ExplainedProps) {
 	const explained =
 		score < 1 && (typeof votes !== 'undefined' || typeof rationale !== 'undefined');
 	return (
 		<Show when={explained} fallback={children}>
 			<Popover
-				id={`grader-${attempt}-${outcome.id}`}
-				label={`Open the rationale of ${outcome.id}.`}
+				id={`grader-${attempt}-${id}`}
+				label={`Open the rationale of ${id}.`}
 				class="underline decoration-muted-foreground decoration-dotted underline-offset-4"
 				trigger={children}
 			>
@@ -438,7 +442,10 @@ interface FinishedCellsProps {
 interface ExplainedProps {
 	/** The attempt of the grader, which makes the ID of the popover unique. */
 	readonly attempt: string;
-	readonly outcome: GraderOutcome;
+	readonly id: string;
+	readonly score: number;
+	readonly votes: GraderOutcome['votes'];
+	readonly rationale: GraderOutcome['rationale'];
 	readonly children: JSX.Element;
 }
 

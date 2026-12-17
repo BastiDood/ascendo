@@ -24,8 +24,16 @@ interface SettingRow {
  * concurrency, the sizing of the waves, and the digests of each plugin close the table. The section
  * on the pin shows what changed since it.
  */
-export function SettingsTable({ report }: { report: Report }) {
-	const { settings, versions } = report;
+export function SettingsTable({
+	settings,
+	versions,
+	mode,
+	power,
+	sizing,
+	plugins,
+}: Pick<Report, 'settings' | 'versions' | 'mode' | 'power' | 'sizing'> & {
+	readonly plugins: PinInputs['plugins'];
+}) {
 	const run = flatten(settings.run.settings);
 	const judge = flatten(settings.judge.settings);
 	const rows = [...new Set([...run.keys(), ...judge.keys()])]
@@ -73,7 +81,7 @@ export function SettingsTable({ report }: { report: Report }) {
 				<tr>
 					<td class={LABEL}>Mode</td>
 					<td class={CELL} colspan={2}>
-						{report.mode === 'full' ? 'Full' : 'Lite'}
+						{mode === 'full' ? 'Full' : 'Lite'}
 					</td>
 				</tr>
 				<tr>
@@ -91,24 +99,24 @@ export function SettingsTable({ report }: { report: Report }) {
 				<tr>
 					<td class={LABEL}>Power</td>
 					<td class={CELL} colspan={2}>
-						{formatRate(report.power)}
+						{formatRate(power)}
 					</td>
 				</tr>
 				<tr>
 					<td class={LABEL}>Runs per Case</td>
 					<td class={CELL} colspan={2}>
-						{report.sizing.firstWave === report.sizing.maxRuns
-							? report.sizing.firstWave
-							: `${report.sizing.firstWave} to ${report.sizing.maxRuns}`}
+						{sizing.firstWave === sizing.maxRuns
+							? sizing.firstWave
+							: `${sizing.firstWave} to ${sizing.maxRuns}`}
 					</td>
 				</tr>
 				<tr>
 					<td class={LABEL}>Detectable Target</td>
 					<td class={CELL} colspan={2}>
-						{formatRate(report.sizing.target)}
+						{formatRate(sizing.target)}
 					</td>
 				</tr>
-				{Object.entries(report.inputs.plugins).map(([name, digests]) => (
+				{Object.entries(plugins).map(([name, digests]) => (
 					<PluginRow name={name} digests={digests} />
 				))}
 			</tbody>

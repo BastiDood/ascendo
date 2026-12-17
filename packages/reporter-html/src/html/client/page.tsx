@@ -105,7 +105,14 @@ function Header({ report }: { report: Report }) {
 						<span class="text-muted-foreground">Started</span>
 						<Island name="dateTime" props={{ value: startedAt }} />
 					</div>
-					<SettingsTable report={report} />
+					<SettingsTable
+						settings={settings}
+						versions={report.versions}
+						mode={report.mode}
+						power={report.power}
+						sizing={report.sizing}
+						plugins={report.inputs.plugins}
+					/>
 				</Popover>
 				<SummaryStrip report={report} />
 			</div>

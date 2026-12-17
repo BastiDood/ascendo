@@ -121,22 +121,31 @@ function* rolloutEvents(id: string, entries: RolloutEntries['entries'], inherite
 			continue;
 		}
 
-		yield* operationEvents(source, row);
+		yield* operationEvents(source, row.event, row.item);
 	}
 }
 
-interface CompletedEntry {
+interface CompletedKind {
 	readonly kind: 'event_msg';
 }
+type CompletedEntry = Extract<CodexEntry, CompletedKind>;
 
-function* operationEvents(position: Observation, row: Extract<CodexEntry, CompletedEntry>) {
-	const { event, item } = row;
+function* operationEvents(
+	position: Observation,
+	{
+		turn_id: turnId,
+		started_at_ms: startedAtMs,
+		completed_at_ms: completedAtMs,
+		item: output,
+	}: CompletedEntry['event'],
+	item: CompletedEntry['item'],
+) {
 	const source = {
 		...position,
 		...metadata({
-			turnId: event.turn_id,
-			startedAtMs: event.started_at_ms,
-			completedAtMs: event.completed_at_ms,
+			turnId,
+			startedAtMs,
+			completedAtMs,
 		}),
 	};
 
@@ -149,7 +158,7 @@ function* operationEvents(position: Observation, row: Extract<CodexEntry, Comple
 				toolUseId: item.id,
 				name: item.type,
 				input: { query: item.query, action: item.action },
-				output: event.item,
+				output,
 			} satisfies TraceEvent;
 			return;
 		case 'SubAgentActivity':
@@ -164,7 +173,7 @@ function* operationEvents(position: Observation, row: Extract<CodexEntry, Comple
 				kind: 'completion',
 				toolUseId: item.id,
 				name: item.type,
-				output: event.item,
+				output,
 			};
 			if (typeof item.status === 'string') {
 				completion.status = item.status;

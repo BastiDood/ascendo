@@ -427,47 +427,49 @@ function linkConversation(
 	const conversation: Writable<Conversation> = { id, directory };
 	if (typeof workspace !== 'undefined') conversation.workspace = workspace;
 
-	return linkTurns<LoadedTurn, Turn>(id, turns, (turn, parent) => {
-		const { prompt, overrides } = turn;
-		if (typeof parent !== 'undefined') {
+	return linkTurns<LoadedTurn, Turn>(
+		id,
+		turns,
+		({ id: turnId, prompt, overrides, session }, parent) => {
+			if (typeof parent !== 'undefined') {
+				return {
+					id: turnId,
+					prompt,
+					overrides,
+					conversation,
+					parent,
+					plugins: parent.plugins,
+					world: parent.world,
+				} satisfies Turn;
+			}
+			const owner = `Turn ${id}/${turnId}`;
 			return {
-				id: turn.id,
+				id: turnId,
 				prompt,
 				overrides,
 				conversation,
-				parent,
-				plugins: parent.plugins,
-				world: parent.world,
+				plugins: pluginSetOf(owner, fallback, known, session?.plugins),
+				world: resolveWorld(
+					owner,
+					world,
+					selectServers(owner, servers, session?.servers),
+					database,
+				),
 			} satisfies Turn;
-		}
-		const owner = `Turn ${id}/${turn.id}`;
-		return {
-			id: turn.id,
-			prompt,
-			overrides,
-			conversation,
-			plugins: pluginSetOf(owner, fallback, known, turn.session?.plugins),
-			world: resolveWorld(
-				owner,
-				world,
-				selectServers(owner, servers, turn.session?.servers),
-				database,
-			),
-		} satisfies Turn;
-	});
+		},
+	);
 }
 
 function linkCase(
-	{ frontMatter, world, workspace, ...evalCase }: LoadedCase,
+	{ frontMatter: { role, triggers, after, session }, world, workspace, ...evalCase }: LoadedCase,
 	turns: ReadonlyMap<string, Turn>,
 	{ known, fallback, servers, database, scopes }: Links,
 ) {
-	const { role, triggers } = frontMatter;
 	const owner = `Case ${evalCase.id}`;
 	const { harness } = evalCase;
 	const ownScopes = scopes.filter(([id]) => harness.has(id));
-	if (typeof frontMatter.after === 'undefined') {
-		const set = pluginSetOf(owner, fallback, known, frontMatter.session?.plugins);
+	if (typeof after === 'undefined') {
+		const set = pluginSetOf(owner, fallback, known, session?.plugins);
 		const linked: Writable<Case> = {
 			...evalCase,
 			role,
@@ -476,7 +478,7 @@ function linkCase(
 			world: resolveWorld(
 				owner,
 				world,
-				selectServers(owner, servers, frontMatter.session?.servers),
+				selectServers(owner, servers, session?.servers),
 				database,
 			),
 		};
@@ -484,7 +486,7 @@ function linkCase(
 		return linked;
 	}
 
-	const continues = continuedTurn(owner, turns, frontMatter.after);
+	const continues = continuedTurn(owner, turns, after);
 	return {
 		...evalCase,
 		role,

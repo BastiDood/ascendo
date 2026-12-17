@@ -142,8 +142,10 @@ function parseLine(name: string, number: number, line: string) {
 }
 
 /** Observation counts inherited child reads conservatively. Only owned commands can invoke a skill. */
-export function rolloutReads({ name, boundary, entries }: RolloutLog, main: string | undefined) {
-	const { id, inherited } = boundary;
+export function rolloutReads(
+	{ name, boundary: { id, inherited }, entries }: RolloutLog,
+	main: string | undefined,
+) {
 	const calls: RolloutCall[] = [];
 	const outputs: string[] = [];
 	const commands: SkillCommand[] = [];

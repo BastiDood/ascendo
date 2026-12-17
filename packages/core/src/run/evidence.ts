@@ -54,12 +54,15 @@ const Manifest = z.strictObject({
 });
 
 /** Write the same portable evidence for an Attempt and a Recording. The resume file has its own escaping rules. */
-export async function writeEvidence(staging: string, agent: AgentResult, locations: Locations) {
-	const {
+export async function writeEvidence(
+	staging: string,
+	{
 		raw,
 		outcome: { main, histories, invoked },
 		calls,
-	} = agent;
+	}: Pick<AgentResult, 'raw' | 'outcome' | 'calls'>,
+	locations: Locations,
+) {
 	const directory = join(staging, TRANSCRIPTS);
 	const [read, created] = await Promise.allSettled([readFile(raw, 'utf8'), mkdir(directory)]);
 	settledValue(created);

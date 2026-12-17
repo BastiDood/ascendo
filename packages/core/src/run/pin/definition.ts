@@ -13,8 +13,10 @@ type DefinitionInputs = Pick<
 >;
 
 /** A Pin compares what the Case measures. Enforcement applies to the results of each Invocation. */
-export async function caseDefinition(inputs: DefinitionInputs, evalCase: Case) {
-	const { settings, servers, starts, codeDigests, judgeDigests } = inputs;
+export async function caseDefinition(
+	{ settings, servers, starts, codeDigests, judgeDigests }: DefinitionInputs,
+	evalCase: Case,
+) {
 	return digestValue({
 		prompt: evalCase.prompt,
 		overrides: ownOverrides(evalCase.overrides, settings.run.harness),

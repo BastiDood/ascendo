@@ -139,7 +139,7 @@ export function CaseList({ report }: { report: Report }) {
 					const roleCurves = curves.get(role) ?? [];
 					const k = kAxisOf(roleCurves);
 					const shortfall = shortfallOf(report, role, roleCurves);
-					const shifts = shiftsOf(members);
+					const shifts = shiftsOf(members.values().map(({ row }) => row));
 
 					const ordered = members.sort((a, b) => {
 						if (a.severity !== b.severity) return a.severity - b.severity;

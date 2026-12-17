@@ -126,8 +126,7 @@ async function installWithoutServers(
  * The text of each manifest of the plugin without its MCP servers is keyed by file. The text of the
  * manifest that Codex takes from the marketplace is given separately.
  */
-async function manifestsOf(plugin: LoadedPlugin) {
-	const { name, root, files, listing } = plugin;
+async function manifestsOf({ name, root, files, listing }: LoadedPlugin) {
 	if (typeof listing !== 'undefined') checkSource(name, listing.entry);
 
 	const parsed = new Map(

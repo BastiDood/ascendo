@@ -56,17 +56,32 @@ export function ReportSpecimen() {
 					</Pill>
 				</span>
 			</div>
-			{VERDICTS.map(result => (
-				<div class={results({ role: result.role })}>
-					<RoleResults result={result} />
+			{VERDICTS.map(({ role, from, to, floor, interval, estimate, verdict }) => (
+				<div class={results({ role })}>
+					<RoleResults
+						role={role}
+						from={from}
+						to={to}
+						floor={floor}
+						interval={interval}
+						estimate={estimate}
+						verdict={verdict}
+					/>
 				</div>
 			))}
 		</div>
 	);
 }
 
-function RoleResults({ result }: { result: Verdict }) {
-	const { role, from, to, floor, interval, estimate, verdict } = result;
+function RoleResults({
+	role,
+	from,
+	to,
+	floor,
+	interval,
+	estimate,
+	verdict,
+}: Pick<Verdict, 'role' | 'from' | 'to' | 'floor' | 'interval' | 'estimate' | 'verdict'>) {
 	const { mark, fill } = VERDICT_TONE[verdict];
 	let scoreNote: string;
 	let reliabilityNote: string;

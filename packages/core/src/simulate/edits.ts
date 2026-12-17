@@ -142,7 +142,10 @@ export function selectedEdit(random: Random) {
 	if (typeof first === 'undefined') throw new TypeError('No candidate edit.');
 	// Every Run completes, so each candidate has an interval.
 	const best = candidates.reduce(
-		(best, candidate) => (lowerBound(candidate) > lowerBound(best) ? candidate : best),
+		(best, candidate) =>
+			lowerBound(candidate.verdict.interval) > lowerBound(best.verdict.interval)
+				? candidate
+				: best,
 		first,
 	);
 	return {
@@ -156,8 +159,7 @@ export function selectedEdit(random: Random) {
 	};
 }
 
-function lowerBound({ verdict }: Outcome) {
-	const { interval } = verdict;
+function lowerBound(interval: Outcome['verdict']['interval']) {
 	if (typeof interval === 'undefined') throw new TypeError('No interval for the candidate edit.');
 	return interval.lower;
 }
