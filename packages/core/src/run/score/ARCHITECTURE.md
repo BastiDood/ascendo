@@ -21,7 +21,7 @@ For Case $i$ of a Role, let $\bar s^{\text{plugin}}_i$ and $\bar s^{\text{baseli
 
 $$d_i = \bar s^{\text{plugin}}_i - \bar s^{\text{baseline}}_i$$
 
-A Verdict describes the counted Cases of the Suite. Repeating Runs can reduce uncertainty about those Cases. It cannot reveal failures on starting points that the Suite omits. Recording counts describe shared history. They change neither the interval nor the Verdict.
+A Verdict describes the counted Cases of the Suite. Repeating Runs can reduce uncertainty about those Cases. It cannot reveal failures on starting points that the Suite omits. Cases with a common ancestor Turn can succeed or fail together. Their shared Recording limits precision.
 
 The estimate of the Verdict is the mean $\bar d$ over the $N$ counted Cases. Each Case counts equally. The Verdict tests a null hypothesis about the true mean difference $\mu_d$:
 
@@ -34,7 +34,7 @@ $L$ and $U$ are the bounds of the 95% interval of $\mu_d$. The margin is $\delta
 
 A Role is `REGRESSED` when $U < -\delta$. Here $\delta = 0$ for a Target. A Role is `INCONCLUSIVE` when the interval decides neither way. `INCONCLUSIVE` means that the Suite cannot tell. It is no evidence that the Plugin has no effect.
 
-The interval is the union of two 95% intervals clipped to $[-1, 1]$:
+The interval spans the following bounds and is clipped to $[-1, 1]$.
 
 - The paired interval over the Cases measures the spread between the Cases. With $s_d$ as the standard deviation of the $d_i$, it is:
 
@@ -42,13 +42,35 @@ $$\bar d \pm t_{0.975,\,N-1} \cdot \frac{s_d}{\sqrt N}$$
 
 - The Newcombe interval combines the Wilson intervals of the two Conditions. It treats the sum of the Run scores of each Condition across Cases as a count of fractional passes. A Run score lies in $[0, 1]$. Its variance is at most $\mu(1 - \mu)$ for mean $\mu$. This motivates the approximation. The bound alone gives no coverage guarantee for fractional scores. Unequal completion counts can also make the pooled difference differ from the equally weighted estimate.
 
-The paired interval collapses to a point when every $d_i$ is equal. This happens when every Canary passes every Run in both Conditions. The paired interval also needs at least two Cases. The Newcombe interval stays wide at 0% and 100%. The union keeps a Verdict from claiming more than either source supports. For example, 12 Canaries that pass every Run in both Conditions give $L = -0.096$ and `SUSTAINED`. 8 such Canaries give $L = -0.138$ and `INCONCLUSIVE`.
+- When two or more counted Cases share a first Turn, the [bound across starts](#shared-recordings) also contributes to the interval.
+
+The paired interval collapses to a point when every $d_i$ is equal. This happens when every Canary passes every Run in both Conditions. The paired interval also needs at least two Cases. The Newcombe interval stays wide at 0% and 100%. The union keeps a Verdict from claiming more than either source supports. For example, 12 independent Canaries that pass every Run in both Conditions give $L = -0.096$ and `SUSTAINED`. 8 such Canaries give $L = -0.138$ and `INCONCLUSIVE`.
 
 Every Verdict with an interval also gives `detectable`. It estimates the smallest distance from the null bound that a test of this width detects with 80% power. The null bound is $0$ for a Target and $-\delta$ for a Canary.
 
 $$\text{detectable} = h \left(1 + \frac{z_{0.8}}{z_{0.975}}\right) \approx 1.43\,h$$
 
-Here $h = \max(\bar d - L, U - \bar d)$ is the longer side of the union before the clip. The Newcombe interval is asymmetric near 0% and 100%. The normal approximation is a planning estimate. Actual power also depends on the distribution of scores and the sampling of the Runs. The paired interval treats Cases as independent. Several Cases that share a Recording can overstate the evidence for a gain across Conversations.
+Here $h = \max(\bar d - L, U - \bar d)$ is the longer side of the union before the clip. The Newcombe interval is asymmetric near 0% and 100%. The normal approximation is a planning estimate. Actual power also depends on the distribution of scores and the sampling of the Runs. The paired interval alone treats Cases as independent. The bound across starts accounts for the uncertainty from shared Recordings. The normal approximation does not guarantee 80% power for that bound.
+
+## Shared Recordings
+
+Suppose several Cases continue one order lookup. A wrong order can affect every branch. Count each Case equally in the estimate. For uncertainty, group Cases by the first Turn of the Conversation. A standalone Case forms its own group. Group only the completed pairs of the current Role and comparison. For a Pin, use the matched Cases and take their pinned scores as the fixed reference.
+
+When Cases share a first Turn, use a bound that allows arbitrary dependence within a start at a fixed Run count. One shared start gives $[-1,1]$ and an `INCONCLUSIVE` Verdict. For $G$ independent starts, let $S_g = \sum_{i\in g} d_i$ and let $M$ be the largest group size. Then $|S_g|\le M$ and $\sum_g E[S_g]=N\mu_d$. Using sums preserves the weight of each Case even when group sizes differ.
+
+For any fixed $c\ge M$, the factors $1+S_g/c$ are nonnegative. Independence between starts and the arithmetic-geometric mean inequality give
+
+$$E\left[\prod_g(1+S_g/c)\right] = \prod_g(1+E[S_g]/c) \le \left(1+\frac{N\mu_d}{Gc}\right)^G.$$
+
+By Markov's inequality, the observed product exceeds this upper bound divided by $a$ with probability at most $a$. Solving for $\mu_d$ gives a lower bound. Negating the differences gives the upper bound.
+
+$$B_c(S,a)=\frac{Gc}{N}\left[\left(a\prod_g(1+S_g/c)\right)^{1/G}-1\right],\qquad [B_c(S,a),-B_c(-S,a)].$$
+
+Small scales favor consistent gains. At $c=M$, one complete loss in a largest group can make the product zero. Larger scales keep evidence from the other starts. Use $c_j=M2^j$ for $j=0,\ldots,\lceil\log_2(\sqrt G)\rceil$. This spans the largest possible group contribution through the scale of the sum of independent fluctuations. Intersect the bounds at these prespecified scales. Each tail spends $a_j=0.025/((j+1)(j+2))$. The sum telescopes to at most 0.025. The final Verdict interval spans this intersection, the paired interval, and the Newcombe interval. The extra bound can only widen it.
+
+The fixed-sample bound needs independent starts and fixed group membership. It does not require equally distributed starts. With complete Runs and exchangeable Attempt vectors within each start, the same bound applies across both Waves. At each Run index, collect all Case differences for a start into one vector. Given the unordered sample of $k$ vectors, exchangeability makes the last vector uniform among them. Its removal leaves a mean whose conditional expectation equals the current mean. Across independent starts the conditional expectation of the product also stays fixed. The products therefore form a nonnegative reverse martingale. The reverse Ville inequality thus bounds the maximum product over the possible Run counts. This argument also applies to independent exchangeable streams of completed Runs with fixed, noninformative completion patterns and unchanged membership. It gives no guarantee for changing membership, informative errors, selection among edits, or dependence across starts. A selected Pin can also bias comparisons. Reusing a Recording supplies no new start.
+
+Few starts can leave even a large observed gain inconclusive. For example, suppose a start yields a gain of 0.15 with probability $1/1.15$ and a loss of 1 otherwise. The expected gain is zero. Nine independent starts all gain 0.15 with probability $(1/1.15)^9$, well above 0.025. More Runs on those same starts cannot rule out that distribution.
 
 ## Flags
 
@@ -57,14 +79,14 @@ Here $h = \max(\bar d - L, U - \bar d)$ is the longer side of the union before t
 
 ## Power
 
-The variance of a mean over $N$ Cases with $K$ Runs each is $(\sigma^2_{\text{between}} + \sigma^2_{\text{within}} / K) / N$. More Runs shrink only the second term. More Cases shrink both. A Suite therefore gains more power from distinct Cases than from Runs.
+For independent Cases, the variance of a mean over $N$ Cases with $K$ Runs each is $(\sigma^2_{\text{between}} + \sigma^2_{\text{within}} / K) / N$. More Runs shrink only the second term. More Cases shrink both. A Suite therefore gains more power from distinct Cases than from Runs.
 
 ## Waves
 
 `full` runs each Role in at most two Waves. `lite` runs only the First Wave. The Roles of a Harness run their Waves side by side on the shared scheduler.
 
 1. The First Wave plans 3 Runs per Case, the usual trial count of skill benchmarks such as [SkillsBench](https://arxiv.org/abs/2602.12670). Three Runs estimate the Run noise of a Case well enough to size the Second Wave.
-2. The planner then reads the completed Runs of the Role once. The Role stops when `detectable` against the Baseline Condition is at most $\delta = 0.1$.
+2. The planner then reads the completed Runs of the Role once. A new plan stops if fewer than two Cases count, if the shared starts rule out the target, or if `detectable` against the Baseline Condition is at most $\delta = 0.1$.
 3. Otherwise the planner predicts the union interval at more Runs per Case. The Second Wave goes to the fewest Runs whose prediction meets the target, or else to `maxRuns`.
 4. After the Second Wave, the Verdict reads every completed Run. No further Wave follows.
 
@@ -81,16 +103,26 @@ $$\hat\sigma^2_{\text{between}} = \max\left(0,\ s_d^2 - \frac{1}{N} \sum_i \left
 
 At $K$ Runs per Case, the paired part has the variance $\hat\sigma^2_{\text{between}} + (v^{\text{plugin}} + v^{\text{baseline}}) / K$. The Newcombe part keeps the pooled rate of each Condition over $N \cdot K$ Runs. The prediction combines both parts with the same union and `detectable` as the Verdict.
 
-A First Wave estimates the spread between the Cases too roughly to give up on more Runs. A Role whose prediction misses the target at every Run count therefore runs its Second Wave to `maxRuns`. Each Run only narrows the interval.
+When Cases share a first Turn, their group sizes alone can rule out the precision target. For $\bar d\ge 0$, apply the arithmetic-geometric mean inequality to the observed factors at each scale. The distance to the lower bound satisfies
+
+$$\bar d - B_{c_j}(S,a_j) \ge \left(\frac{Gc_j}{N}+\bar d\right)(1-a_j^{1/G}) \ge \frac{GM}{N}(1-0.0125^{1/G}).$$
+
+For $\bar d<0$, apply the same argument to the upper bound. Clipping that side to the score range leaves a distance of at least 1 if the clip applies. Thus the longer side has a lower bound even if all Run noise disappears.
+
+$$h \ge \min\left(1,\frac{GM}{N}(1-0.0125^{1/G})\right)$$
+
+For planning, replace $N$ in the denominator with the number of selected Cases in the Role. An excluded Case can still complete a pair in the Second Wave. Recovery cannot decrease $M$ or $G(1-0.0125^{1/G})$. If this lower bound times the detectable effect factor exceeds the target, stop after the First Wave.
+
+Otherwise, the planner holds the observed bound across starts fixed in every prediction. If every prediction misses the target, the Role goes to `maxRuns`. The First Wave can overestimate the observed spread. Recompute the interval from all completed pairs after the last Wave. A plan stored for the same Generations still takes precedence.
 
 The Waves of a Role stop for one of four reasons:
 
-| Reason        | Meaning                                                                                                          |
-| ------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `reached`     | The estimated detectable effect is at most the target.                                                           |
-| `fell-short`  | The Second Wave ran the predicted Runs below `maxRuns`. The Verdict fell just short of the target.               |
-| `max-runs`    | The Role reached `maxRuns`. More Runs would meet the target.                                                     |
-| `needs-cases` | The Role has fewer than two counted Cases, or at `maxRuns` the spread between its Cases alone misses the target. |
+| Reason        | Meaning                                                                                                     |
+| ------------- | ----------------------------------------------------------------------------------------------------------- |
+| `reached`     | The estimated detectable effect is at most the target.                                                      |
+| `fell-short`  | The Second Wave ran the predicted Runs below `maxRuns`. The Verdict fell just short of the target.          |
+| `max-runs`    | The Role reached `maxRuns`. More Runs would meet the target.                                                |
+| `needs-cases` | Too few Cases count, shared starts rule out the target, or the Role hit `maxRuns` with no viable Run count. |
 
 A Role that misses the target also names `needed` when the interval with endless Runs reaches the target: the fewest Runs per Case whose prediction reaches it, computed with the spread of every completed Run. `max-runs` always names it. Without it, the Waves of a Role at `maxRuns` stop with `needs-cases`. `needed` only informs the reader. No Wave runs it.
 
@@ -98,12 +130,11 @@ The stop reads only the width of the interval, never the Verdict. The Runs of a 
 
 `pnpm --filter @ascendo/core simulate` runs the Waves and Verdicts of core on synthetic Suites at zero Run cost. `--replications` sets the number of Suites per scenario with random outcomes. A scenario with fixed outcomes runs once. The samples use a fixed seed. Calibration checks report the 95% interval of each false-Verdict rate. The command exits with 1 when the whole interval of a calibration rate lies above 2.5%.
 
-The scenarios cover fractional Grader scores, Graders with `zeroOnFailure`, errored Runs, and comparisons against a Pin with a different number of Runs. Diagnostics show how sparse regressions, rare Triggers, Store reuse across successive skill body edits, shared Recordings, and selection among edits affect Verdicts. The Store comparison uses the same Pin for reuse and fresh Plugin Runs. It reports the simulated cost as new Runs. The shared Recording scenario also groups the same Runs by Recording for a second estimate of uncertainty. Only the simulator groups Cases this way. Only calibration results determine the exit code.
-
-The Recording diagnostics compare a Role Verdict with a grouped interval on the same Runs. Each Case keeps its weight. The Newcombe interval and Waves stay fixed. The simulator groups the centered Case differences by first Turn. For $G$ groups of $N$ Cases in total, let $u_g$ be the sum of differences from the overall mean in group $g$. The squared standard error is $G \sum_g u_g^2 / ((G-1)N^2)$. The paired interval uses $G-1$ degrees of freedom. One group gives no estimate of variation across Recordings. The diagnostics also test unequal group sizes, unequal completion counts, and grouping by immediate Turn when branches share a first Turn. One large group can still inflate false gains. Coverage diagnostics hold 18 Cases and nine roots fixed. The largest root has either two or ten Cases. They compare asymmetric Target effects that cancel in expectation, complete Canary failures on 15% of starts, and independent Target Runs despite shared history.
+Calibration checks include shared first Turns, unequal group sizes, independent Run errors, branches below a shared first Turn, asymmetric gains with zero mean, and catastrophic Canary losses. They run the same planner and Verdict as a Suite. Diagnostics with real gains measure the cost in detection power. Other scenarios cover fractional scores, Pins, sparse regressions, rare Triggers, reuse, and selection among edits.
 
 ## Sources
 
+- [A Unified Recipe for Deriving (Time-Uniform) PAC-Bayes Bounds](https://www.jmlr.org/papers/v24/23-0401.html) (Chugg, Wang, and Ramdas, 2023), Lemma 2 on the reverse Ville inequality.
 - [Adding Error Bars to Evals](https://arxiv.org/abs/2411.00640) (Miller, 2024): paired differences over the Cases, their standard error, and the power analysis.
 - [Probable Inference, the Law of Succession, and Statistical Inference](https://doi.org/10.1080/01621459.1927.10502953) (Wilson, 1927): the Wilson interval.
 - [Interval Estimation for the Difference Between Independent Proportions](<https://doi.org/10.1002/(SICI)1097-0258(19980430)17:8%3C873::AID-SIM779%3E3.0.CO;2-I>) (Newcombe, 1998): the Newcombe interval of a difference of rates.
