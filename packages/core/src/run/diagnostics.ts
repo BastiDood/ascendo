@@ -168,15 +168,17 @@ export function passDrops({
 	);
 }
 
+interface LabeledTrigger extends TriggerCount {
+	readonly label: string;
+	readonly unexpected: boolean;
+}
+
 export interface PluginReading {
 	readonly source: 'Pin' | 'Current';
 	readonly runs: number;
 	readonly finished: number;
 	readonly errors: number;
-	readonly triggers: readonly (TriggerCount & {
-		readonly label: string;
-		readonly unexpected: boolean;
-	})[];
+	readonly triggers: readonly LabeledTrigger[];
 }
 
 /** A Case can change its expected Triggers between the Pin and this Invocation. */

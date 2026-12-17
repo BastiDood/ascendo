@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest';
+import { assert, describe, expect, test } from 'vitest';
 
 import { MissingAdapterError } from './adapters.ts';
 import { ExcludedServerError, resolveWorld, ViewRowsError, WorldReferenceError } from './worlds.ts';
@@ -25,11 +25,16 @@ describe(resolveWorld, () => {
 			database,
 		);
 
-		expect(trackerStart?.inserts).toStrictEqual([
+		assert(typeof trackerStart !== 'undefined');
+
+		expect(trackerStart.inserts).toStrictEqual([
 			{ table: 'issues', rows: [{ id: 1, title: 'Crash' }] },
 		]);
-		expect(mailStart?.server).toBe(mail);
-		expect(mailStart?.inserts).toStrictEqual([]);
+
+		assert(typeof mailStart !== 'undefined');
+
+		expect(mailStart.server).toBe(mail);
+		expect(mailStart.inserts).toStrictEqual([]);
 	});
 
 	test('starts only the servers of the set', () => {

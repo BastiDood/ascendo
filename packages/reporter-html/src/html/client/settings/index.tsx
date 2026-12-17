@@ -19,21 +19,17 @@ interface SettingRow {
 	readonly judge: Leaf | undefined;
 }
 
+interface SettingsProps
+	extends
+		Pick<Report, 'settings' | 'versions' | 'mode' | 'power' | 'sizing'>,
+		Pick<PinInputs, 'plugins'> {}
+
 /**
  * Every setting of the run and of the judge, one row each. The harness versions, the mode, the
  * concurrency, the sizing of the waves, and the digests of each plugin close the table. The section
  * on the pin shows what changed since it.
  */
-export function SettingsTable({
-	settings,
-	versions,
-	mode,
-	power,
-	sizing,
-	plugins,
-}: Pick<Report, 'settings' | 'versions' | 'mode' | 'power' | 'sizing'> & {
-	readonly plugins: PinInputs['plugins'];
-}) {
+export function SettingsTable({ settings, versions, mode, power, sizing, plugins }: SettingsProps) {
 	const run = flatten(settings.run.settings);
 	const judge = flatten(settings.judge.settings);
 	const rows = [...new Set([...run.keys(), ...judge.keys()])]

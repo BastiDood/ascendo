@@ -33,7 +33,7 @@ function withOrigin(
 
 /** Only a reused session has reused grades. */
 function reuseText(graders: FinishedRun['graders']) {
-	const reused = graders.filter(({ reused: own }) => own);
+	const reused = graders.filter(({ reused }) => reused);
 	if (reused.length === 0) return 'session';
 	return reused.length === graders.length
 		? 'session and grades'

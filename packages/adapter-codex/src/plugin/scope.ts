@@ -79,10 +79,8 @@ export class SkillNameError extends PluginSourceError {
 	readonly anchors: readonly [string, string];
 
 	constructor(plugin: string, skill: string, anchors: readonly [string, string]) {
-		super(
-			plugin,
-			`gives the name \`${skill}\` to both \`${anchors[0]}\` and \`${anchors[1]}\`.`,
-		);
+		const [first, second] = anchors;
+		super(plugin, `gives the name \`${skill}\` to both \`${first}\` and \`${second}\`.`);
 		this.skill = skill;
 		this.anchors = anchors;
 	}

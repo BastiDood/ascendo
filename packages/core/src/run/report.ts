@@ -205,10 +205,12 @@ interface Limit extends Declaration {
 	readonly maxFailureRate: FailureRate | null;
 }
 
+interface Enforcement extends Readonly<Record<Decision, readonly Finding[]>> {
+	readonly cleared: readonly Declaration[];
+}
+
 export interface ReportedCase extends ComparedCaseSummary {
-	readonly enforcement: Readonly<Record<Decision, readonly Finding[]>> & {
-		readonly cleared: readonly Declaration[];
-	};
+	readonly enforcement: Enforcement;
 	/** The generation of each condition; absent for a condition that a stop cut off before its lookup. */
 	readonly generations: Partial<Record<Condition, ChosenGeneration>>;
 }
@@ -437,10 +439,12 @@ function* limitsOf({ graders, judges }: ReportCaseInput) {
 	}
 }
 
+interface EnforcementRun extends GradedRun, Pick<ScoredRun, 'status' | 'graders'> {}
+
 /** Judge each allowance once after the last Wave. Every planned Plugin Attempt has one slot. */
 export function caseEnforcement(
 	limits: Iterable<Limit>,
-	runs: Iterable<InterruptedRun | (GradedRun & Pick<ScoredRun, 'status' | 'graders'>)>,
+	runs: Iterable<InterruptedRun | EnforcementRun>,
 ) {
 	const cleared: Declaration[] = [];
 	const samples = new Map<

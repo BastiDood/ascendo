@@ -104,7 +104,7 @@ export function diagnosticsOf(
 		if (rows.length === 0) continue;
 
 		const missed = rows.some(({ misses }) => misses.length > 0);
-		const incomplete = rows.some(({ incomplete: gaps }) => gaps.length > 0);
+		const incomplete = rows.some(({ incomplete }) => incomplete.length > 0);
 		const headings = ['Grader', 'Plugin Misses', 'Limit'];
 		if (missed) headings.push('Missed Attempts');
 		if (incomplete) headings.push('Incomplete Attempts');

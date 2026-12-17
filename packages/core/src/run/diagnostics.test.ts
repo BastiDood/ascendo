@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest';
+import { assert, describe, expect, test } from 'vitest';
 
 import { graderComparisons, passDrops, pluginReadings } from './diagnostics.ts';
 import { compareCases, summarize, summarizeCases, type ScoredRun } from './score/index.ts';
@@ -39,7 +39,9 @@ describe(graderComparisons, () => {
 			graders: { refund: { ...previous, baseline: [] } },
 		});
 
-		expect(row?.sincePin).toStrictEqual({
+		assert(typeof row !== 'undefined');
+
+		expect(row.sincePin).toStrictEqual({
 			plugin: { meanChange: 0, passRateChange: 0 },
 		});
 		expect(row).not.toHaveProperty('effectChange');

@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest';
+import { assert, describe, expect, test } from 'vitest';
 
 import { REPORT_VERSION } from '#run/version.ts';
 
@@ -41,7 +41,11 @@ describe(pickFile, () => {
 	test('matches a unique prefix without regard to case', () => {
 		expect.assertions(1);
 
-		expect(pickFile(FILES, 'AB')).toStrictEqual(FILES[2]);
+		const latest = FILES.find(({ id }) => id === NEW);
+
+		assert(typeof latest !== 'undefined');
+
+		expect(pickFile(FILES, 'AB')).toStrictEqual(latest);
 	});
 
 	test('rejects an unknown prefix, an ambiguous one, and a lite report unread', () => {

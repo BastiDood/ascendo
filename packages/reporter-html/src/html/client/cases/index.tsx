@@ -81,7 +81,8 @@ export function CaseList({ report }: { report: Report }) {
 			const drops = dropsByCase.get(summary.id);
 			const readings = pluginReadings(summary, report.pin);
 			const findings = diagnosticsOf(summary, readings, drops);
-			const severity = findings[0]?.severity ?? UNFLAGGED_RANK;
+			const [primary] = findings;
+			const severity = primary?.severity ?? UNFLAGGED_RANK;
 
 			const triggerRows = readings.filter(
 				({ runs, triggers }) => runs > 0 && triggers.length > 0,
@@ -299,7 +300,8 @@ function CaseLine({ row, report, columns, graders, triggerRows, findings }: Case
 	const { interval } = current;
 
 	const name = `case-${summary.id}`;
-	const severity = findings[0]?.severity;
+	const [primary] = findings;
+	const severity = primary?.severity;
 
 	return (
 		<section

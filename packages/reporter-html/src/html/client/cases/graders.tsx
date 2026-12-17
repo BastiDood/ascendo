@@ -44,14 +44,16 @@ const GRADER_ROW = cn(SUBGRID, 'min-h-8 items-center border-t');
 const HEADING = 'col-span-4 pl-2 max-sm:col-span-3';
 
 const COMPARISONS = ['Plugin Effect', 'Baseline', 'Plugin'] as const;
-const VIEWS = ['This Run', 'Change since Pin'] as const;
+const CURRENT = ['This Run'] as const;
+const VIEWS = [...CURRENT, 'Change since Pin'] as const;
 
 /** Native radio groups keep each Case independent in the static report. */
 export function GraderTable({ id, graders }: GraderProps) {
 	const comparable = graders.some(({ meanChange }) => typeof meanChange === 'number');
 	const history = graders.filter(({ effectChange }) => typeof effectChange !== 'undefined');
 	const hasHistory = history.length > 0;
-	const views = hasHistory ? VIEWS : [VIEWS[0]];
+	const views = hasHistory ? VIEWS : CURRENT;
+	const [first] = graders;
 
 	return (
 		<div class="grid min-h-0 grid-cols-1 has-[>fieldset]:grid-rows-[auto_minmax(0,1fr)] text-xs">
@@ -118,9 +120,7 @@ export function GraderTable({ id, graders }: GraderProps) {
 							when={comparable}
 							fallback={
 								<span>
-									{typeof graders[0]?.baseline === 'undefined'
-										? 'Plugin'
-										: 'Baseline'}
+									{typeof first?.baseline === 'undefined' ? 'Plugin' : 'Baseline'}
 								</span>
 							}
 						>

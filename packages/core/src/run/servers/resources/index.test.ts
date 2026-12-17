@@ -1,4 +1,4 @@
-import { describe, expect, expectTypeOf, test } from 'vitest';
+import { assert, describe, expect, expectTypeOf, test } from 'vitest';
 import type { z } from 'zod';
 
 import { mcpContentOf, mcpResourceOf } from '#adapter/mcp.ts';
@@ -165,8 +165,12 @@ describe(ServedResources, () => {
 		Object.assign(mutable, { mimeType: 'text/plain' });
 		const { _meta: listed } = mcpResourceOf(required(listing));
 		const { _meta: returned } = mcpContentOf(required(body));
-		const ui = required(listed?.ui);
-		const data = required(returned?.ui);
+
+		assert(typeof listed !== 'undefined');
+		assert(typeof returned !== 'undefined');
+
+		const ui = required(listed.ui);
+		const data = required(returned.ui);
 		expect(ui).not.toBe(data);
 		changeTheme(ui);
 		changeTheme(data);

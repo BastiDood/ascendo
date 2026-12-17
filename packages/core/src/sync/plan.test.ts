@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
 
-import { describe, expect, test } from 'vitest';
+import { assert, describe, expect, test } from 'vitest';
 
 import { planServers } from './plan.ts';
 import { parseImports } from './specifier.ts';
@@ -19,10 +19,23 @@ describe('server planning', () => {
 			'+servers/tracker/get/+handler.ts',
 		];
 		const [mapped] = planServers(imports, ROOT, SUITE, servers);
-		expect(mapped?.schema).toBe('#evals/+servers/tracker/+schema.ts');
-		expect(mapped?.tools[0]?.specifier).toBe('#evals/+servers/tracker/get/+tool.ts');
+
+		assert(typeof mapped !== 'undefined');
+
+		const [mappedTool] = mapped.tools;
+		assert(typeof mappedTool !== 'undefined');
+
+		expect(mapped.schema).toBe('#evals/+servers/tracker/+schema.ts');
+		expect(mappedTool.specifier).toBe('#evals/+servers/tracker/get/+tool.ts');
+
 		const [relative] = planServers([], ROOT, SUITE, servers);
-		expect(relative?.tools[0]?.specifier).toBe('../../../evals/+servers/tracker/get/+tool.ts');
-		expect(relative?.schema).toBe('../../../evals/+servers/tracker/+schema.ts');
+
+		assert(typeof relative !== 'undefined');
+
+		const [relativeTool] = relative.tools;
+		assert(typeof relativeTool !== 'undefined');
+
+		expect(relativeTool.specifier).toBe('../../../evals/+servers/tracker/get/+tool.ts');
+		expect(relative.schema).toBe('../../../evals/+servers/tracker/+schema.ts');
 	});
 });

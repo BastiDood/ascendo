@@ -57,7 +57,7 @@ class ThreadIndex {
 	constructor(rollouts: readonly RolloutEntries[], main?: string) {
 		for (const { id, entries, inherited } of rollouts) {
 			const thread: Writable<Thread> = { id };
-			const header = entries.at(0);
+			const [header] = entries;
 			if (header?.kind === 'session_meta') {
 				const { payload } = header;
 				Object.assign(

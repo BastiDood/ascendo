@@ -67,7 +67,8 @@ function CurveMarks({ scales, curves }: { scales: Scales; curves: readonly Condi
 		const rate = rates.at(-1);
 
 		if (typeof end !== 'undefined' && typeof rate === 'number') {
-			ends.push({ plugin, x: end[0], y: end[1], rate });
+			const [x, y] = end;
+			ends.push({ plugin, x, y, rate });
 		}
 
 		return { points, plugin, class: plugin ? 'stroke-foreground' : 'stroke-muted-foreground' };

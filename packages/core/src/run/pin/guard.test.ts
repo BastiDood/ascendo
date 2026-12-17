@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest';
+import { assert, describe, expect, test } from 'vitest';
 
 import type { CaseObservations } from './file.ts';
 import { conflictOf } from './guard.ts';
@@ -109,7 +109,9 @@ describe(conflictOf, () => {
 				definitions: { a: { digest: 'a2', plugins: ['p', 'q'], shared: [] } },
 			});
 
-			expect(conflict?.plugins).toStrictEqual(plugins);
+			assert(typeof conflict !== 'undefined');
+
+			expect(conflict.plugins).toStrictEqual(plugins);
 		},
 	);
 
@@ -128,7 +130,9 @@ describe(conflictOf, () => {
 			definitions: { c: { digest: 'c2', plugins: ['p'], shared: [] } },
 		});
 
-		expect(conflict?.cases).toStrictEqual(['c']);
+		assert(typeof conflict !== 'undefined');
+
+		expect(conflict.cases).toStrictEqual(['c']);
 	});
 
 	test('ignores new cases, removed cases, and plugins that no pinned run loaded', () => {

@@ -300,7 +300,7 @@ async function reachSuite(
 				new Set(
 					attempts
 						.values()
-						.filter(({ completed: done }) => done)
+						.filter(({ completed }) => completed)
 						.map(({ attempt }) => attempt),
 				),
 			);

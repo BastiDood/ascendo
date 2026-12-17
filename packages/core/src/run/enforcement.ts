@@ -5,9 +5,13 @@ interface Evidence extends Pick<ReportedCase, 'id' | 'enforcement'> {
 	readonly plugin: { readonly summary: { readonly runs: number } };
 }
 
+interface GateReport extends Pick<Report, 'stopped' | 'pin'> {
+	readonly cases: readonly Evidence[];
+}
+
 interface GateInput {
 	readonly harness: string;
-	readonly report: Pick<Report, 'stopped' | 'pin'> & { readonly cases: readonly Evidence[] };
+	readonly report: GateReport;
 }
 
 interface Detail {

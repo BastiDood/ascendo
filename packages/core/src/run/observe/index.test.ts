@@ -112,15 +112,14 @@ function plugin(
 	} satisfies SessionPlugin;
 }
 
+interface BodyActivation extends Partial<Activation> {
+	readonly kind: Activation['kind'];
+	readonly names: Activation['names'];
+}
+
 function body(
 	path: string,
-	{
-		kind,
-		names,
-		includes = [],
-		executes = false,
-		surface = false,
-	}: Pick<Activation, 'kind' | 'names'> & Partial<Activation>,
+	{ kind, names, includes = [], executes = false, surface = false }: BodyActivation,
 ) {
 	return {
 		path,

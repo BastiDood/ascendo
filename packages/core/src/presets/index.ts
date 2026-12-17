@@ -33,6 +33,8 @@ export function replyMatches({ pattern }: ReplyMatchesOptions) {
 	});
 }
 
+type ToolName<Server extends keyof Servers> = Extract<keyof Servers[Server]['tools'], string>;
+
 type CallOf<
 	Server extends keyof Servers,
 	Tool extends keyof Servers[Server]['tools'],
@@ -40,7 +42,7 @@ type CallOf<
 
 export interface ServerReceivedToolCallOptions<
 	Server extends keyof Servers,
-	Tool extends keyof Servers[Server]['tools'] & string,
+	Tool extends ToolName<Server>,
 > {
 	readonly server: Server;
 	readonly tool: Tool;
@@ -53,7 +55,7 @@ export interface ServerReceivedToolCallOptions<
 /** Scores 1 when the number of matching calls of a fake tool satisfies `times`. */
 export function serverReceivedToolCall<
 	Server extends keyof Servers,
-	Tool extends keyof Servers[Server]['tools'] & string,
+	Tool extends ToolName<Server>,
 >({ server, tool, input, result, times }: ServerReceivedToolCallOptions<Server, Tool>) {
 	return async ({ trace: { calls } }: GradeContext) => {
 		const candidates = await Promise.all(
@@ -204,7 +206,7 @@ export function agentRequestedTool(options: AgentRequestedToolOptions) {
 				const known = new Set(
 					completions
 						.values()
-						.map(({ success: status }) => status)
+						.map(({ success }) => success)
 						.filter(status => typeof status !== 'undefined'),
 				);
 				if (known.size !== 1) return;
@@ -231,10 +233,7 @@ async function issuesOf<T>(given: T, path: Path, expected?: Expected<NoInfer<T>>
 }
 
 /** A request for a fake tool as one step of `agentRequestedToolsInOrder`. */
-interface ServerStepOf<
-	Server extends keyof Servers,
-	Tool extends keyof Servers[Server]['tools'] & string,
-> {
+interface ServerStepOf<Server extends keyof Servers, Tool extends ToolName<Server>> {
 	readonly server: Server;
 	readonly tool: Tool;
 	readonly input?: Expected<CallOf<Server, Tool>['input']>;
@@ -252,10 +251,7 @@ export type ServerStep = [keyof Servers] extends [never]
 	? LooseServerStep
 	: ValueOf<{
 			readonly [Server in keyof Servers]: ValueOf<{
-				readonly [Tool in keyof Servers[Server]['tools'] & string]: ServerStepOf<
-					Server,
-					Tool
-				>;
+				readonly [Tool in ToolName<Server>]: ServerStepOf<Server, Tool>;
 			}>;
 		}>;
 

@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest';
+import { assert, describe, expect, test } from 'vitest';
 
 import {
 	compareCases,
@@ -49,8 +49,12 @@ describe('pass rates', () => {
 	test('uses the exact observed pass rate for both measures at k = 1', () => {
 		expect.assertions(1);
 
-		const { passAtK, passHatK } = summarize([1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
-		expect([passAtK[0], passHatK[0]]).toStrictEqual([5 / 16, 5 / 16]);
+		const {
+			passAtK: [passAtOne],
+			passHatK: [passHatOne],
+		} = summarize([1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+
+		expect([passAtOne, passHatOne]).toStrictEqual([5 / 16, 5 / 16]);
 	});
 
 	test('summarizes the scores of all runs of a case with pass@k and pass^k for each k', () => {
@@ -148,8 +152,11 @@ describe(summarizeCases, () => {
 				{ ...run('a', 'plugin', 0), graders },
 			],
 		);
-		expect(entry?.baseline.graders).toStrictEqual([]);
-		expect(entry?.plugin.graders).toMatchObject([
+
+		assert(typeof entry !== 'undefined');
+
+		expect(entry.baseline.graders).toStrictEqual([]);
+		expect(entry.plugin.graders).toMatchObject([
 			{ id: 'amount.ts', summary: { runs: 1, mean: 0 } },
 		]);
 	});
@@ -162,8 +169,11 @@ describe(summarizeCases, () => {
 			[{ ...run('a', 'plugin', 0.75), triggers: [skill] }],
 		);
 		const fired = { ...skill, fired: 1, firedMean: 0.75 };
-		expect(entry?.triggers).toStrictEqual({ expected: [fired, fired], unexpected: [] });
-		expect(entry?.flags).toStrictEqual([]);
+
+		assert(typeof entry !== 'undefined');
+
+		expect(entry.triggers).toStrictEqual({ expected: [fired, fired], unexpected: [] });
+		expect(entry.flags).toStrictEqual([]);
 	});
 
 	test('flags a trigger that missed a completed plugin run', () => {
@@ -191,7 +201,9 @@ describe(summarizeCases, () => {
 			runs,
 		);
 
-		expect(a?.triggers.expected).toStrictEqual([
+		assert(typeof a !== 'undefined');
+
+		expect(a.triggers.expected).toStrictEqual([
 			{
 				plugin: 'p',
 				kind: 'skill',
@@ -201,7 +213,7 @@ describe(summarizeCases, () => {
 				skippedMean: 0.25,
 			},
 		]);
-		expect(a?.flags).toStrictEqual(['MISSED']);
+		expect(a.flags).toStrictEqual(['MISSED']);
 	});
 
 	test('counts the triggers of the completed runs only', () => {
@@ -233,10 +245,12 @@ describe(summarizeCases, () => {
 			runs,
 		);
 
-		expect(a?.triggers.expected).toStrictEqual([
+		assert(typeof a !== 'undefined');
+
+		expect(a.triggers.expected).toStrictEqual([
 			{ plugin: 'p', kind: 'skill', name: 'triage', fired: 2, firedMean: 1 },
 		]);
-		expect(a?.flags).toStrictEqual([]);
+		expect(a.flags).toStrictEqual([]);
 	});
 
 	test('counts a skill and an agent of one name apart', () => {
@@ -249,7 +263,9 @@ describe(summarizeCases, () => {
 			[{ ...run('a', 'plugin', 1), triggers: [agent] }],
 		);
 
-		expect(a?.triggers).toStrictEqual({
+		assert(typeof a !== 'undefined');
+
+		expect(a.triggers).toStrictEqual({
 			expected: [{ ...skill, fired: 0, skippedMean: 1 }],
 			unexpected: [{ ...agent, fired: 1, firedMean: 1 }],
 		});
@@ -264,8 +280,11 @@ describe(summarizeCases, () => {
 		);
 
 		// 2 passes of 3, though the scores sum to 2.5.
-		expect(a?.plugin.summary.interval?.lower).toBeCloseTo(0.2077, 4);
-		expect(a?.plugin.summary.interval?.upper).toBeCloseTo(0.9385, 4);
+
+		assert(typeof a?.plugin.summary.interval !== 'undefined');
+
+		expect(a.plugin.summary.interval.lower).toBeCloseTo(0.2077, 4);
+		expect(a.plugin.summary.interval.upper).toBeCloseTo(0.9385, 4);
 	});
 });
 
@@ -276,8 +295,10 @@ describe(compareCases, () => {
 		const runs = [...runsIn('a', 'plugin', [1, 1, 1]), ...runsIn('a', 'baseline', [0, 0, 1])];
 		const [a] = compared([{ id: 'a', role: 'target', triggers: [] }], runs);
 
-		expect(a?.difference).toBeCloseTo(2 / 3);
-		expect(a?.flags).toStrictEqual([]);
+		assert(typeof a !== 'undefined');
+
+		expect(a.difference).toBeCloseTo(2 / 3);
+		expect(a.flags).toStrictEqual([]);
 	});
 
 	test('flags only a target whose baseline mean reaches 0.9', () => {
@@ -297,8 +318,11 @@ describe(compareCases, () => {
 			runs,
 		);
 
-		expect(target?.flags).toStrictEqual(['SATURATED']);
-		expect(canary?.flags).toStrictEqual([]);
+		assert(typeof target !== 'undefined');
+		assert(typeof canary !== 'undefined');
+
+		expect(target.flags).toStrictEqual(['SATURATED']);
+		expect(canary.flags).toStrictEqual([]);
 	});
 
 	test('counts only completed runs and leaves the difference out without one in each condition', () => {
@@ -310,9 +334,11 @@ describe(compareCases, () => {
 		] satisfies ScoredRun[];
 		const [a] = compared([{ id: 'a', role: 'canary', triggers: [] }], runs);
 
-		expect(a?.baseline.summary).toMatchObject({ runs: 0, finished: 1 });
-		expect(a?.baseline.summary.interval).toBeUndefined();
-		expect(a?.difference).toBeUndefined();
+		assert(typeof a !== 'undefined');
+
+		expect(a.baseline.summary).toMatchObject({ runs: 0, finished: 1 });
+		expect(a.baseline.summary.interval).toBeUndefined();
+		expect(a.difference).toBeUndefined();
 	});
 });
 

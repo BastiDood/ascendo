@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 
-import { describe, expect, test } from 'vitest';
+import { assert, describe, expect, test } from 'vitest';
 
 import type { StoredAttempt } from '#run/generation.ts';
 import { planChains, type PlannedCase, type PlannedTurn } from '#run/plan/index.ts';
@@ -70,11 +70,15 @@ describe(turnTreeOf, () => {
 		const chains = planChains({ cases, conditions: ['plugin'] });
 		const [plain, deep, deeper, shallow] = chains;
 		const { roots, starting } = turnTreeOf(chains);
-		const below = { job: deep?.turn, turns: [], cases: [deep, deeper] };
+
+		assert(typeof deep?.turn !== 'undefined');
+		assert(typeof shallow?.turn !== 'undefined');
+
+		const below = { job: deep.turn, turns: [], cases: [deep, deeper] };
 
 		expect(starting).toStrictEqual([plain]);
 		expect(roots).toStrictEqual(
-			new Set([{ job: shallow?.turn, turns: [below], cases: [shallow] }]),
+			new Set([{ job: shallow.turn, turns: [below], cases: [shallow] }]),
 		);
 	});
 });

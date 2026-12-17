@@ -1,4 +1,4 @@
-import { describe, expect, expectTypeOf, test } from 'vitest';
+import { assert, describe, expect, expectTypeOf, test } from 'vitest';
 import { z } from 'zod';
 
 import { defineTool, type ToolResult } from '#contract/tool.ts';
@@ -49,8 +49,15 @@ describe('tool manifests', () => {
 		await expect(server.call('search', { query: 'a', limit: '2' })).resolves.toMatchObject({
 			isError: true,
 		});
-		const recorded = calls.get('search');
-		expect(recorded?.[0]?.input).toStrictEqual({ query: 'a' });
+
+		const searches = calls.get('search');
+		assert(typeof searches !== 'undefined');
+
+		const [recorded] = searches;
+
+		assert(typeof recorded !== 'undefined');
+
+		expect(recorded.input).toStrictEqual({ query: 'a' });
 	});
 
 	test('reports an invalid handler result before checking the output schema', async () => {

@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest';
+import { assert, describe, expect, test } from 'vitest';
 
 import type { Condition } from '#run/condition.ts';
 
@@ -32,12 +32,16 @@ describe(attemptsOf, () => {
 			cases: [{ id: 'a', judges: [], continues: upload }],
 			conditions: ['plugin'],
 		});
-		const first = attemptsOf(chains, { first: 1, last: 2 });
+		const [first] = attemptsOf(chains, { first: 1, last: 2 });
 		const later = attemptsOf(chains, { first: 3, last: 5 });
+		const [next] = later;
+
+		assert(typeof next?.turn !== 'undefined');
+		assert(typeof first?.turn !== 'undefined');
 
 		expect(later.map(({ attempt }) => attempt)).toStrictEqual([3, 4, 5]);
 		// The recordings are memoized by the turn job. A new job would thus record the turn again.
-		expect(later[0]?.turn).toBe(first[0]?.turn);
+		expect(next.turn).toBe(first.turn);
 	});
 });
 
@@ -54,10 +58,13 @@ describe(planChains, () => {
 			1,
 		);
 
-		expect(first?.turn).toBe(second?.turn);
-		expect(first?.turn?.turn).toBe(upload);
-		expect(first?.turn?.parent?.turn).toBe(greet);
-		expect([first?.turn?.depth, first?.turn?.parent?.depth]).toStrictEqual([2, 1]);
+		assert(typeof first?.turn?.parent !== 'undefined');
+		assert(typeof second?.turn !== 'undefined');
+
+		expect(first.turn).toBe(second.turn);
+		expect(first.turn.turn).toBe(upload);
+		expect(first.turn.parent.turn).toBe(greet);
+		expect([first.turn.depth, first.turn.parent.depth]).toStrictEqual([2, 1]);
 	});
 
 	test('each condition has its own turn jobs', () => {
@@ -69,7 +76,10 @@ describe(planChains, () => {
 			1,
 		);
 
-		expect(baseline?.turn).not.toBe(plugin?.turn);
+		assert(typeof baseline?.turn !== 'undefined');
+		assert(typeof plugin?.turn !== 'undefined');
+
+		expect(baseline.turn).not.toBe(plugin.turn);
 	});
 
 	test('the longest chain starts first and the deeper session wins a tie', () => {
@@ -84,15 +94,18 @@ describe(planChains, () => {
 			1,
 		);
 
+		assert(typeof flat !== 'undefined');
+		assert(typeof deep?.turn?.parent !== 'undefined');
+
 		const order = [
-			{ id: 'greet', priority: deep?.turn?.parent?.priority },
-			{ id: 'upload', priority: deep?.turn?.priority },
-			{ id: 'deep', priority: deep?.priority },
-			{ id: 'deep vote', priority: deep?.votePriority },
-			{ id: 'flat', priority: flat?.priority },
-			{ id: 'flat vote', priority: flat?.votePriority },
+			{ id: 'greet', priority: deep.turn.parent.priority },
+			{ id: 'upload', priority: deep.turn.priority },
+			{ id: 'deep', priority: deep.priority },
+			{ id: 'deep vote', priority: deep.votePriority },
+			{ id: 'flat', priority: flat.priority },
+			{ id: 'flat vote', priority: flat.votePriority },
 		]
-			.toSorted(({ priority: a = 0 }, { priority: b = 0 }) => b - a)
+			.toSorted(({ priority: a }, { priority: b }) => b - a)
 			.map(({ id }) => id);
 
 		expect(order).toStrictEqual(['deep vote', 'deep', 'upload', 'greet', 'flat vote', 'flat']);

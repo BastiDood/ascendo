@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest';
+import { assert, describe, expect, test } from 'vitest';
 
 import { normalizeItems } from './transcript.ts';
 
@@ -184,7 +184,10 @@ describe(normalizeItems, () => {
 			},
 		]);
 		const last = messages.at(-1);
-		expect(last?.parts).toStrictEqual([
+
+		assert(typeof last !== 'undefined');
+
+		expect(last.parts).toStrictEqual([
 			{ type: 'tool_result', toolUseId: 'm', result: { type: 'success' } },
 		]);
 	});
@@ -205,7 +208,9 @@ describe(normalizeItems, () => {
 
 		const result = messages.at(2);
 
-		expect(result?.parts).toStrictEqual([
+		assert(typeof result !== 'undefined');
+
+		expect(result.parts).toStrictEqual([
 			{ type: 'tool_result', toolUseId: 'c', result: { type: 'error', text: 'boom' } },
 		]);
 	});

@@ -18,8 +18,8 @@ export function mergeFiles(parts: readonly PlacedFiles[]) {
 		packages: packages.map(directory => posix.join(path, directory)),
 	}));
 
-	const files = new Set(placed.flatMap(({ files: own }) => own));
-	const packages = new Set(placed.flatMap(({ packages: own }) => own));
+	const files = new Set(placed.flatMap(({ files }) => files));
+	const packages = new Set(placed.flatMap(({ packages }) => packages));
 	const paths = [...files, ...packages];
 
 	return {
