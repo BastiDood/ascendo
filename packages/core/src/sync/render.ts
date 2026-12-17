@@ -16,14 +16,16 @@ export interface ServerModules {
  */
 export function renderServers(config: string, servers: readonly ServerModules[]) {
 	const entries = servers.map(({ id, schema, tools }) => {
-		const schemaType =
-			typeof schema === 'undefined'
-				? 'Record<never, never>'
-				: `typeof import(${quote(schema)})`;
-		const rowsType =
-			typeof schema === 'undefined'
-				? 'Record<never, never>'
-				: `import("@ascendo/state-drizzle").Rows<${schemaType}>`;
+		let schemaType: string;
+		let rowsType: string;
+		if (typeof schema === 'undefined') {
+			schemaType = 'Record<never, never>';
+			rowsType = schemaType;
+		} else {
+			schemaType = `typeof import(${quote(schema)})`;
+			rowsType = `import("@ascendo/state-drizzle").Rows<${schemaType}>`;
+		}
+
 		const toolLines = tools.map(
 			({ name, specifier }) =>
 				`\t\t\t\t${quote(name)}: typeof import(${quote(specifier)}).default.manifest;`,
