@@ -7,9 +7,9 @@ import type { CheckGrade, JudgeGrade } from '#run/score/index.ts';
 import { judge, tally, type Ballot, type Judged, type JudgeContext } from './judge.ts';
 import type { Score } from './score.ts';
 
-export { graderDigests, traceInputs } from './digest.ts';
-export { judgeInputs, SharedEvidence, Verdict } from './judge.ts';
-export type { Ballot, JudgeContext, Judged, JudgeSession } from './judge.ts';
+export { codeDigests, graderSources, type CodeDigests } from './digest.ts';
+export { judgeDigests, SharedEvidence, Verdict } from './judge.ts';
+export type { Ballot, JudgeContext, Judged, JudgeDigests, JudgeSession } from './judge.ts';
 export { Score } from './score.ts';
 
 /** The run that a grader grades, so that a failure names it. */

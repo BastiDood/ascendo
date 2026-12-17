@@ -7,7 +7,7 @@ import { CONDITIONS } from './condition.ts';
 import { createTemplate } from './database.ts';
 import type { Case } from './discover/index.ts';
 import { observationDigests } from './generation.ts';
-import { graderDigests } from './grade/index.ts';
+import { codeDigests, graderSources, judgeDigests } from './grade/index.ts';
 import { Homes } from './homes.ts';
 import type { Invocation, ObservedCopy } from './invocation.ts';
 import { Ledger } from './ledger.ts';
@@ -95,14 +95,7 @@ export interface HarnessReport {
 /** What every harness of the invocation shares: the suite, the scheduler, and the stop for a failure. */
 interface SharedRun extends Pick<
 	Invocation,
-	| 'root'
-	| 'refreshConditions'
-	| 'servers'
-	| 'templates'
-	| 'listings'
-	| 'starts'
-	| 'graderDigests'
-	| 'checkDigests'
+	'root' | 'refreshConditions' | 'servers' | 'templates' | 'listings' | 'starts' | 'codeDigests'
 > {
 	readonly mode: Mode;
 	/** The copy of every plugin of the plugin source under the scope of each harness by plugin name and then by harness ID. */
@@ -187,7 +180,7 @@ export async function runSuite({
 		templates: new Memo(async server => await createTemplate(server, config.database)),
 		listings,
 		starts,
-		...graderDigests(modules),
+		codeDigests: codeDigests(servers, graderSources(modules)),
 		sharedFiles: new Memo(async evalCase => await sharedFilesOf(sources, evalCase)),
 	};
 
@@ -241,8 +234,7 @@ async function startHarness(
 		templates,
 		listings,
 		starts,
-		graderDigests,
-		checkDigests,
+		codeDigests,
 		sharedFiles,
 	}: SharedRun,
 	harness: Harness,
@@ -266,11 +258,12 @@ async function startHarness(
 	const plugins = harnessCopies(copies, harness.id);
 	const homes = join(directory, harness.id);
 	const store = new Store(root, harness.id);
+	const settings = resolveSettings(harness, { concurrency, votes });
 	// The memos of the generations and the recordings call back into the invocation that holds them.
 	const invocation: Invocation = {
 		root,
 		directory,
-		settings: resolveSettings(harness, { concurrency, votes }),
+		settings,
 		runtime: harness.runtime,
 		plugins,
 		digests: observationDigests(plugins.values(), servers.values()),
@@ -287,8 +280,8 @@ async function startHarness(
 		templates,
 		listings,
 		starts,
-		graderDigests,
-		checkDigests,
+		codeDigests,
+		judgeDigests: judgeDigests(settings.judge),
 		generations: new ChainLocks<ChainGeneration>(
 			async chain => await lockChain(store.sessionChain(chain), halt),
 		),

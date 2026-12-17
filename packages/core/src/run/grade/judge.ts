@@ -6,12 +6,16 @@ import { z } from 'zod';
 
 import { AscendoError } from '#errors.ts';
 import type { Sandbox } from '#run/agent/index.ts';
+import { digestValue } from '#run/digest/index.ts';
 import { ownOverrides, type Judge } from '#run/discover/index.ts';
 import { emptySessionDirectories, type SessionPaths } from '#run/homes.ts';
+import { Memo } from '#run/memo.ts';
 import { redactValue } from '#run/redact.ts';
 import { describeSession, ownTotals, type SessionDescription, type Totals } from '#run/session.ts';
 import type { HarnessSettings } from '#run/settings.ts';
 import { settleAll } from '#run/settle.ts';
+
+import { graderDigest } from './digest.ts';
 
 export const Verdict = z.strictObject({
 	verdict: z.enum(['PASS', 'FAIL']),
@@ -161,21 +165,20 @@ async function castInSlot(
 	);
 }
 
-/** The Pin and the judgement key cover the same inputs to the Votes. */
-export function judgeInputs(
-	harness: HarnessSettings,
-	{ id, rubric, frontMatter, overrides }: Judge,
-) {
-	return {
-		rendering: 1,
-		judge: id,
-		instructions: SYSTEM_PROMPT,
-		rubric,
-		harness,
-		overrides: ownOverrides(overrides, harness.harness),
-		votes: frontMatter.votes,
-	};
+/** Each Harness resolves the same Judge independently for both the Pin and its Votes. */
+export function judgeDigests(harness: HarnessSettings) {
+	const context = digestValue({ rendering: 1, instructions: SYSTEM_PROMPT, harness });
+	return new Memo(({ id, rubric, frontMatter, overrides }: Judge) => {
+		const ballot = {
+			rubric,
+			overrides: ownOverrides(overrides, harness.harness),
+			votes: frontMatter.votes,
+		};
+		return { ballot, ...graderDigest({ context, id, ...ballot }) };
+	});
 }
+
+export type JudgeDigests = ReturnType<typeof judgeDigests>;
 
 async function castVote({ vote, rubric, overrides, paths, raw, sandbox, signal }: BallotOptions) {
 	// Each report of the session is a running total. It adds only what the session spent since the

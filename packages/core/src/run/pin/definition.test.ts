@@ -3,7 +3,7 @@ import { z } from 'zod';
 
 import { ServerDatabase } from '#run/database.ts';
 import type { Case, Judge, NamedGrader } from '#run/discover/index.ts';
-import { Memo } from '#run/memo.ts';
+import { codeDigests, judgeDigests } from '#run/grade/index.ts';
 import type { Server } from '#run/servers/index.ts';
 import type { Settings } from '#run/settings.ts';
 
@@ -190,29 +190,26 @@ async function definitionOf({
 			],
 		},
 	];
+	const servers = new Map(
+		suite.map(server => [
+			server.id,
+			{
+				server,
+				digest: 'catalog',
+				full: server === docs ? docsDigest : trackerDigest,
+				handlers: new Map<string, string>(),
+			},
+		]),
+	);
 	return await caseDefinition(
 		{
 			settings,
-			servers: new Map(
-				suite.map(server => [
-					server.id,
-					{
-						server,
-						digest: 'catalog',
-						full: server === docs ? docsDigest : trackerDigest,
-						handlers: new Map<string, string>(),
-					},
-				]),
-			),
-			graderDigests: new Memo(async () => await Promise.resolve(files)),
-			checkDigests: new Memo(
-				() =>
-					new Memo(
-						async id =>
-							await Promise.resolve(
-								id === 'other.ts' ? otherSource : 'answer source',
-							),
-					),
+			servers,
+			judgeDigests: judgeDigests(settings.judge),
+			codeDigests: codeDigests(servers, async (_, id) =>
+				typeof id === 'undefined'
+					? await Promise.resolve(files)
+					: await Promise.resolve(id === 'other.ts' ? otherSource : 'answer source'),
 			),
 			starts: new Map([[evalCase, { digest: 'start' }]]),
 		},

@@ -1,28 +1,29 @@
 import { digestValue } from '#run/digest/index.ts';
 import { ownOverrides, type Case, type Turn } from '#run/discover/index.ts';
-import { judgeInputs, traceInputs } from '#run/grade/index.ts';
+import type { CodeDigests } from '#run/grade/index.ts';
 import type { Invocation } from '#run/invocation.ts';
 import { serverDigests } from '#run/launch.ts';
 import { startCopyOf } from '#run/starts.ts';
 
 type DefinitionInputs = Pick<
 	Invocation,
-	'settings' | 'servers' | 'graderDigests' | 'checkDigests' | 'starts'
+	'settings' | 'servers' | 'codeDigests' | 'judgeDigests' | 'starts'
 >;
 
 /** A Pin compares what the Case measures. Enforcement applies to the results of each Invocation. */
 export async function caseDefinition(inputs: DefinitionInputs, evalCase: Case) {
-	const { settings, servers, starts } = inputs;
+	const { settings, servers, starts, codeDigests, judgeDigests } = inputs;
 	return digestValue({
 		prompt: evalCase.prompt,
 		overrides: ownOverrides(evalCase.overrides, settings.run.harness),
 		plugins: evalCase.plugins,
 		start: startDefinition(starts, evalCase, settings.run.harness),
 		servers: serverDigests(servers, evalCase.world, 'full'),
-		graders: await codeDefinition(inputs, evalCase),
+		graders: await codeDefinition(codeDigests, evalCase),
 		judges: evalCase.judges.map(judge => {
 			const { weight, zeroOnFailure } = judge.frontMatter;
-			return { inputs: judgeInputs(settings.judge, judge), weight, zeroOnFailure };
+			const { digest } = judgeDigests.get(judge);
+			return { digest, weight, zeroOnFailure };
 		}),
 	});
 }
@@ -31,10 +32,7 @@ export async function caseDefinition(inputs: DefinitionInputs, evalCase: Case) {
  * An uncached Code Grader can read any file in `+graders/` including Judge front matter.
  * Cached checks commit to the narrower set of inputs covered by their grade keys.
  */
-async function codeDefinition(
-	{ servers, graderDigests, checkDigests }: DefinitionInputs,
-	evalCase: Case,
-) {
+async function codeDefinition({ all, checks }: CodeDigests, evalCase: Case) {
 	const { graders } = evalCase;
 	if (graders.length === 0) return null;
 
@@ -43,16 +41,18 @@ async function codeDefinition(
 			.values()
 			.map(({ id, grader: { weight, zeroOnFailure } }) => [id, { weight, zeroOnFailure }]),
 	);
-	const trace = traceInputs(servers);
 	if (!graders.every(({ grader }) => grader.cache)) {
-		return { scoring, trace, files: await graderDigests.get(evalCase) };
+		return { scoring, digest: await all.get(evalCase) };
 	}
 
-	const checks = checkDigests.get(evalCase);
-	const sources = await Promise.all(
-		graders.map(async ({ id }) => [id, await checks.get(id)] as const),
+	const byId = checks.get(evalCase);
+	const digests = await Promise.all(
+		graders.map(async ({ id }) => {
+			const { digest } = await byId.get(id);
+			return [id, digest] as const;
+		}),
 	);
-	return { scoring, trace, files: Object.fromEntries(sources) };
+	return { scoring, checks: Object.fromEntries(digests) };
 }
 
 /** A continued case starts from its conversation and the turns before it, not from their recordings. */

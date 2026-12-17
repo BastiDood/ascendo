@@ -2,7 +2,8 @@ import type { Runtime } from '#contract/runtimes.ts';
 
 import type { Sandbox } from './agent/index.ts';
 import type { Condition } from './condition.ts';
-import type { Case, Turn } from './discover/index.ts';
+import type { Turn } from './discover/index.ts';
+import type { CodeDigests, JudgeDigests } from './grade/index.ts';
 import type { Recording } from './history/index.ts';
 import type { Homes } from './homes.ts';
 import type { ChainLocks } from './lock/index.ts';
@@ -66,15 +67,16 @@ export interface Invocation {
 	readonly listings: Memo<Server, ToolListing>;
 	/** The copy of the start of each selected case, or of the conversation that the case continues. */
 	readonly starts: ReadonlyMap<StartOrigin, StartCopy>;
-	readonly graderDigests: Memo<Case, Promise<string>>;
+	/** All Harnesses share the same Code Grader sources and trace. */
+	readonly codeDigests: CodeDigests;
+	/** Only the active judge Harness contributes its settings and overrides. */
+	readonly judgeDigests: JudgeDigests;
 	/**
 	 * The lock of each chain of sessions by its chain key with the generation that every attempt of
 	 * the chain uses. The chain key covers everything that the choice depends on. The first choice
 	 * thus holds for all.
 	 */
 	readonly generations: ChainLocks<ChainGeneration>;
-	/** The source digest of a cached Code Grader by Case and Grader ID. */
-	readonly checkDigests: Memo<Case, Memo<string, Promise<string>>>;
 	/** Several cases can continue one turn, which still records once per condition. */
 	readonly recordings: Memo<TurnJob<Turn>, Promise<Recording>>;
 }

@@ -8,7 +8,6 @@ import { AscendoError } from '#errors.ts';
 import { toPosix } from '#posix.ts';
 
 import type { Condition } from './condition.ts';
-import { digestValue } from './digest/index.ts';
 import {
 	ownOverrides,
 	turnKey,
@@ -30,10 +29,8 @@ import {
 	castJudge,
 	checkGrader,
 	checkOutcome,
-	judgeInputs,
 	judgeOutcome,
 	SharedEvidence,
-	traceInputs,
 	type GradedRun,
 } from './grade/index.ts';
 import { locationsOf, scrubbedCauses } from './history/index.ts';
@@ -467,16 +464,11 @@ class SharedContext implements AsyncDisposable {
 }
 
 async function gradeEntry(
-	{ invocation: { store, checkDigests, servers }, job, generation, key }: Graded,
+	{ invocation: { store, codeDigests }, job, generation, key }: Graded,
 	{ id }: NamedGrader,
 ) {
-	const gradeKey = digestValue({
-		...traceInputs(servers),
-		session: key,
-		grader: id,
-		files: await checkDigests.get(job.case).get(id),
-	});
-	return store.grade(generation, job.attempt, gradeKey);
+	const { keys } = await codeDigests.checks.get(job.case).get(id);
+	return store.grade(generation, job.attempt, keys.get(key));
 }
 
 async function openContext(
@@ -526,21 +518,15 @@ async function openContext(
 
 async function judgeAttempt(graded: Graded, judge: Judge, evidence: SharedEvidence) {
 	const { invocation, job, generation, key } = graded;
-	const { store, settings } = invocation;
-	const inputs = judgeInputs(settings.judge, judge);
-	const judgementKey = digestValue({ session: key, ...inputs });
-	const entry = store.judgement(generation, job.attempt, judgementKey);
+	const { store, judgeDigests } = invocation;
+	const { ballot, keys } = judgeDigests.get(judge);
+	const entry = store.judgement(generation, job.attempt, keys.get(key));
 
 	const judgement = await readOrFill(graded, entry, async () => {
 		const { scheduler, versions, sandbox, signal } = invocation;
 		const { verdicts, sessions } = await castJudge(
 			judge.id,
-			{
-				rubric: inputs.rubric,
-				overrides: inputs.overrides,
-				votes: inputs.votes,
-				logs: store.logsOf(entry.directory),
-			},
+			{ ...ballot, logs: store.logsOf(entry.directory) },
 			graded.run,
 			{
 				slot: async vote => await scheduler.run(job.votePriority, vote),

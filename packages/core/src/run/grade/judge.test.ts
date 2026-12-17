@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { judgeInputs, tally } from './judge.ts';
+import { judgeDigests, tally } from './judge.ts';
 
 describe('judge votes', () => {
 	test('uses the sole Vote as the score', () => {
@@ -35,7 +35,7 @@ describe('judge votes', () => {
 
 describe('judge settings resolution', () => {
 	test('selects the active Harness overrides and omits scoring and enforcement from Votes', () => {
-		expect.assertions(3);
+		expect.assertions(4);
 
 		const judge = {
 			id: 'fruits',
@@ -47,26 +47,45 @@ describe('judge settings resolution', () => {
 			rubric: 'Is it ripe?',
 		};
 
-		const claude = { harness: 'claude', settings: {} };
-		const inputs = judgeInputs(claude, judge);
-		expect(inputs).toMatchObject({
+		const claude = judgeDigests({ harness: 'claude', settings: {} });
+		const codex = judgeDigests({ harness: 'codex', settings: {} });
+		const { ballot, keys } = claude.get(judge);
+		const { ballot: other, keys: otherKeys } = codex.get(judge);
+		expect(ballot).toMatchObject({
 			overrides: { effort: 'high' },
 			votes: 3,
 		});
-		expect(judgeInputs({ harness: 'codex', settings: {} }, judge)).toMatchObject({
+		expect(other).toMatchObject({
 			overrides: {},
 			votes: 3,
 		});
-		expect(
-			judgeInputs(claude, {
-				...judge,
-				frontMatter: {
-					...judge.frontMatter,
-					weight: 0,
-					zeroOnFailure: true,
-					propagateOnFailure: true,
-				},
-			}),
-		).toStrictEqual(inputs);
+		expect(otherKeys.get('session')).not.toBe(keys.get('session'));
+		const { keys: rescored } = claude.get({
+			...judge,
+			frontMatter: {
+				...judge.frontMatter,
+				weight: 0,
+				zeroOnFailure: true,
+				propagateOnFailure: true,
+			},
+		});
+		expect(rescored.get('session')).toBe(keys.get('session'));
+	});
+
+	test('shares the Judge digest across Attempts and separates Session Keys', () => {
+		expect.assertions(4);
+		const judges = judgeDigests({ harness: 'stub', settings: {} });
+		const judge = {
+			id: 'answer.md',
+			frontMatter: { zeroOnFailure: false, propagateOnFailure: false, votes: 1, weight: 1 },
+			overrides: new Map([['stub', {}]]),
+			rubric: 'Is the answer complete?',
+		};
+		const original = judges.get(judge);
+		const { digest, keys } = judges.get({ ...judge, rubric: 'Is the answer correct?' });
+		expect(judges.get(judge)).toBe(original);
+		expect(original.keys.get('first')).not.toBe(original.keys.get('second'));
+		expect(digest).not.toBe(original.digest);
+		expect(keys.get('first')).not.toBe(original.keys.get('first'));
 	});
 });
