@@ -54,7 +54,8 @@ A page renders the components of `@ascendo/ui` on the server. A component withou
 - The Verdict explorer moves the mean difference and the width of an interval. It shows the Verdict of a Target or a Canary and `detectable`.
 - The precision explorer varies the Cases and the Runs per Case. It plots how the interval narrows.
 - The budget explorer compares ways to distribute a fixed number of Runs across Cases as the variation between and within Cases changes.
-- The grading calculator shows how weights and `zeroOnFailure` affect the Run Score. Zero Tolerance demonstrates `maxFailureRate: { failures: 0, per: 1 }` on one Plugin Run.
+- The grading calculator shows how weights and `zeroOnFailure` affect the Run Score. Zero Tolerance demonstrates `enforcement.maxFailureRate` on one Plugin Run.
+- The comparison of Grader pass rates varies the current Baseline and Plugin pass counts against a fixed Pin. It shows which requirements fail as the Plugin Effect changes.
 
 Besides the islands, a page ships only the client router of Astro, its prefetching, and PostHog. Every page links the same stylesheet. A navigation therefore keeps every width.
 

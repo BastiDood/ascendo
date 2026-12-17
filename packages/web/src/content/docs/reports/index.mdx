@@ -22,9 +22,21 @@ A change to a skill can improve the average score while breaking a workflow that
 
 Read execution status to check evidence quality. Scores measure performance. Pass rates measure reliability. Verdicts compare groups of runs. Enforcement flags individual checks that must hold. The exit code tells CI which condition blocked the command.
 
-Look above the verdicts for **Failure Limits Exceeded** and **Unresolved Evidence**. A [failure limit](/docs/graders/#failure-tolerance-recipes) can block the command even when the role says `SUSTAINED`. This includes reused runs and cases excluded from the comparison. Open either diagnostic in a case to compare plugin misses and limits by grader. Hover over the grader name to see where you set the limit. The terminal also shows which file set or cleared each limit. Incomplete attempt numbers remain visible even when known misses already exceed the limit.
+Look above the verdicts for **Grader Requirements Failed** and **Unresolved Evidence**. A [grader requirement](/docs/graders/#enforcement-recipes) can block the command even when the role says `SUSTAINED`. This includes reused runs and cases excluded from the verdict.
 
-An errored run retains observed misses. A passing check on that run leaves incomplete evidence. An interrupted run has no grades. If the known misses alone exceed the limit, the grader fails. Otherwise, incomplete evidence leaves it unresolved. A case with no completed plugin run also blocks the command even without a limit. The score summaries count completed runs only.
+For a failure limit, compare plugin misses with the allowance. An errored run retains observed misses. A passing check on that run leaves incomplete evidence. An interrupted run has no grades. If known misses alone exceed the limit, the grader fails. Otherwise, incomplete evidence leaves it unresolved. A case with no completed plugin run also blocks the command even without a limit.
+
+In **Grader Comparisons**, read the comparison from left to right. The badge beside the two values shows the change in percentage points. **Observed Change** must be at least **Required Change**. For example, allowing a drop of 10 points sets the minimum to **-10%**. A change of **-5%** passes. A change of **-20%** fails.
+
+Hover over the required change for the rule and its exact fraction. Ascendo checks the exact values before rounding them for display. Hover over the grader name for the file that set or cleared the rule. The terminal lists the source directly.
+
+The red **Unattainable** badge means the requirement failed. Even a perfect plugin pass rate cannot reach the required plugin effect at the observed baseline. Hover over the badge to see the best possible result.
+
+- A comparison against the baseline needs complete current evidence in both conditions.
+- A plugin pass rate comparison with the pin needs complete current plugin evidence and a pinned plugin pass rate.
+- A plugin effect comparison needs both current conditions complete and both pinned pass rates.
+
+If a required current run did not complete, inspect the error and run again. Pin comparisons use completed runs in the selected pin for this agent runtime. A missing pin, a changed or new case, or missing grader tallies leave the affected rule unresolved. Check the selected pin and the case definition before [promoting a report](#promote-an-accepted-report).
 
 ### Check What the Report Covers
 
@@ -73,19 +85,19 @@ A [wave](/docs/glossary/#wave) adds a batch of runs to each case in a role. Use 
 
 ### Check Pass Rates and Trigger Breakdowns
 
-Within each role, the HTML report sorts cases by their most severe diagnostic. The case ID matches the color of the first pill. Red marks a **Failure Limit Exceeded** finding or errored runs in the current report or pin. Orange marks **Unresolved Evidence** or **Lost Majority**. Amber marks a **Pass Rate Drop** or **Unexpected Trigger**. A gray gauge marks a **Saturated Target**. Hover over it to see the baseline mean score. The pills and the legend follow the same severity order. Cases of equal severity appear in ID order. Cases without findings appear after warnings. A saturated target appears last only if it has no other findings. Both an unexpected trigger and a pass rate drop are warnings. Neither changes a verdict or the exit code. Red fractions show errored runs over finished runs. An unlabeled fraction refers to the current plugin. Select a failure limit, unresolved evidence, pass rate, or trigger pill to inspect its evidence. A pass rate drop shows the pass counts for each affected comparison. The terminal lists drops under **Pass Rate Drops**. It highlights **Lost Majority** in bold yellow when colors are available.
+Within each role, the HTML report sorts cases by their most severe diagnostic. The case ID matches the color of the first pill. Red marks a failed grader requirement or errored runs in the current report or pin. Orange marks **Unresolved Evidence** or **Lost Majority**. Amber marks a **Pass Rate Drop** or **Unexpected Trigger**. A gray gauge marks a **Saturated Target**. Hover over it to see the baseline mean score. The pills and the legend follow the same severity order. Cases of equal severity appear in ID order. Cases without findings appear after warnings. A saturated target appears last only if it has no other findings. Both an unexpected trigger and a pass rate drop are warnings. Neither changes a verdict or the exit code. Red fractions show errored runs over finished runs. An unlabeled fraction refers to the current plugin. Select a failed requirement, unresolved evidence, pass rate, or trigger pill to inspect its evidence. A pass rate drop shows the pass counts for each affected comparison. The terminal lists drops under **Pass Rate Drops**. It highlights **Lost Majority** in bold yellow when colors are available.
 
 A pass rate is the share of completed runs that scored 1. The report compares the plugin rate with the baseline and the matched plugin rate from the pin when available. Even a favorable verdict can hide a drop in one case. Read errors separately. They count against all runs that completed or errored.
 
 Select a summary under **Graders**, **Runs**, or **Triggers** to open its popover. Dots show plugin mean scores for individual graders. The upper strip shows baseline attempts. The lower strip shows plugin attempts. An outlined dot means no plugin runs completed.
 
-Open **Graders** to compare **Mean Score** and **Pass Rate** for each grader. Read each row from left to right. The badge shows the [change](/docs/glossary/#change) in percentage points. In **This Run**, **Plugin Effect** compares baseline to plugin. **Change since Pin** compares pinned to current values. It appears only for graders with both conditions in both reports. Hover over a lone gray value to identify its source.
+Open **Graders** to compare **Mean Score** and **Pass Rate** for each grader. Read each row from left to right. The badge shows the [change](/docs/glossary/#change) in percentage points. In **This Run**, **Plugin Effect** compares baseline to plugin. The **Changes Since Pin** view compares pinned to current values. It appears only for graders with both conditions in both reports. Hover over a lone gray value to identify its source.
 
 The terminal lists pass counts and signed changes under **Grader Pass Rates**. Square brackets mark changes. The terminal marks missing values with a dash. The HTML report leaves cells empty. A change of **0%** means the difference is zero or rounds to zero. Check the [requirement for that grader](/docs/graders/#decide-what-must-hold) before accepting a tie. Both conditions can fail every run.
 
 Select the expected or unexpected count under **Triggers** to compare those firings with the pin when available. For each trigger, the reports show how many completed plugin runs fired it and the mean run score when it fired and when it was skipped. An empty group has no mean. The agent can choose to fire a trigger on different kinds of inputs or situations. A gap in scores alone cannot show what firing the trigger caused.
 
-Use these diagnostics to decide what to inspect. They leave the verdict and exit code unchanged.
+A change alone leaves the verdict and exit code unchanged. A configured grader requirement can block the command.
 
 ### How can the mean rise while the pass rate falls?
 
@@ -113,7 +125,7 @@ If an `asc run` cost more than you expected, read [Reruns](#reruns). Read it als
 
 ### Compare with the Pin
 
-Exit code 3 indicates a [failure limit breach](#case-enforcement). For exit code 4, investigate missing or unreliable plugin evidence. For codes 2 and 5, review [Pins](#pins). For exit code 1, check the [failure message](/docs/troubleshooting/).
+Exit code 3 indicates a [failed grader requirement](#case-enforcement). For exit code 4, check incomplete runs and missing references. For codes 2 and 5, review [Pins](#pins). For exit code 1, check the [failure message](/docs/troubleshooting/).
 
 ## Pins
 
@@ -154,14 +166,14 @@ Compare four possible reports for the refund targets. Each dot shows the mean ch
 | Exit Code | Meaning                                                                 | What to Do                                                      |
 | --------- | ----------------------------------------------------------------------- | --------------------------------------------------------------- |
 | `130`     | Ctrl+C interrupted the `asc run`. This code wins over every other code. | Run again.                                                      |
-| `3`       | A grader exceeded its plugin failure limit.                             | Inspect the action and its authorization.                       |
+| `3`       | A grader requirement failed.                                            | Check the rule and the observed grades.                         |
 | `2`       | The plugin runs of a role `REGRESSED` against the pin.                  | Read the cases with the largest drop. Revert or fix the plugin. |
-| `4`       | Unresolved plugin evidence.                                             | Inspect errors and cases without a completed plugin run.        |
+| `4`       | Unresolved evidence.                                                    | Check incomplete runs and missing references.                   |
 | `5`       | A pin conflict remains.                                                 | Separate case edits from plugin edits.                          |
 | `1`       | A command failed or an agent runtime stopped.                           | Read the error or stop reason.                                  |
 | `0`       | No check blocked the command.                                           | Review the evidence before accepting the candidate.             |
 
-A stop takes precedence. Otherwise, the first applicable code across all agent runtimes wins in the order 3, 2, 4, 5, then 0. Saving a pin cannot waive a failure limit breach.
+A stop takes precedence. Otherwise, the first applicable code across all agent runtimes wins in the order 3, 2, 4, 5, then 0. Review every failure before updating the pin.
 
 **Excluded** under **Against Pin** lists new or redefined cases. They can count toward the current verdict but lack a historical comparison. Changes to a prompt, settings, start state, plugin selection, fake servers, graders, or judge settings can change what a case measures.
 
@@ -185,11 +197,13 @@ To keep a pin from the old layout, create `.ascendo/pins/<harness-id>/`. Move `.
 
 ### Why did the plugin effect shrink?
 
-Open **Change since Pin** in the grader table. By default, it compares the pinned **Plugin Effect** with the current one. Select **Baseline** or **Plugin** to see which condition changed. Missing counts leave the comparison unavailable. These observations leave the verdict and exit code unchanged.
+Open **Changes Since Pin** in the grader table. By default, it compares the pinned **Plugin Effect** with the current one. Select **Baseline** or **Plugin** to see which condition changed. Missing counts leave the comparison unavailable. If a rule needs that comparison, it remains unresolved.
 
 Suppose the refund grader still passes 9 of 10 plugin runs. The baseline now passes 8 instead of 6. The plugin effect shrinks from **+30%** to **+10%**. That change of **-20%** is a [drop](/docs/glossary/#drop) of 20 percentage points.
 
-Lower the baseline to 6 passes to restore the pinned result. Then lower the plugin to 7 passes. The same drop now comes entirely from the plugin.
+The refund grader has [three requirements](/docs/graders/#enforcement-recipes). It must gain at least 10 points over the baseline, match or beat the pinned plugin pass rate, and lose at most 10 points of plugin effect. Only the effect fails at first.
+
+Lower the baseline to 6 passes to restore the pinned result. Then lower the plugin to 7 passes. The same drop now comes entirely from the plugin. Which requirements fail? Finally, raise the baseline to 9 passes. Even a perfect plugin could gain only 10 points. Preserving 20 points of the pinned effect is now unattainable. At 10 baseline passes, the minimum gain also becomes unattainable.
 
 <EffectSincePin client:visible />
 
