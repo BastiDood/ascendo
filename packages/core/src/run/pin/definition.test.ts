@@ -18,6 +18,49 @@ const SETTINGS = {
 };
 
 describe(caseDefinition, () => {
+	test('distinguishes each failure setting on each Grader with unchanged source files', async () => {
+		expect.assertions(1);
+		const digests = { docs: '1', tracker: '1' };
+		const disabled = { zeroOnFailure: false, propagateOnFailure: false };
+		const zero = { ...disabled, zeroOnFailure: true };
+		const propagate = { ...disabled, propagateOnFailure: true };
+		const policies = [
+			[disabled, disabled],
+			[zero, disabled],
+			[propagate, disabled],
+			[disabled, zero],
+			[disabled, propagate],
+		] as const;
+		const definitions = await Promise.all(
+			policies.map(
+				async ([code, judge]) =>
+					await definitionOf([docs], digests, {
+						graders: [
+							{
+								id: 'answer.ts',
+								grader: {
+									...code,
+									weight: 1,
+									cache: true,
+									check: async () => await Promise.resolve({ score: 1 }),
+								},
+							},
+						],
+						judges: [
+							{
+								id: 'answer.md',
+								frontMatter: { ...judge, votes: 1, weight: 1 },
+								overrides: new Map([['stub', {}]]),
+								rubric: 'Does the answer cite the docs?',
+							},
+						],
+					}),
+			),
+		);
+		const { size } = new Set(definitions);
+		expect(size).toBe(policies.length);
+	});
+
 	test('covers the effective Votes of each Judge independently of the Suite default', async () => {
 		expect.assertions(2);
 		const digests = { docs: '1', tracker: '1' };
@@ -60,9 +103,14 @@ async function definitionOf(
 		tracker: trackerDigest,
 	}: { readonly docs: string; readonly tracker: string },
 	{
+		graders = [],
 		judges = [],
 		votes = SETTINGS.votes,
-	}: { readonly judges?: readonly Judge[]; readonly votes?: number } = {},
+	}: {
+		readonly graders?: Case['graders'];
+		readonly judges?: readonly Judge[];
+		readonly votes?: number;
+	} = {},
 ) {
 	const evalCase = {
 		id: 'a',
@@ -73,7 +121,7 @@ async function definitionOf(
 		role: 'target',
 		triggers: [],
 		world: set.map(server => ({ server, inserts: [], tools: [] })),
-		graders: [],
+		graders,
 		judges,
 		plugins: [],
 	} satisfies Case;
