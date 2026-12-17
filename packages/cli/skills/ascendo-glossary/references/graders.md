@@ -2,28 +2,36 @@
 
 A Grader scores one finished Run from 0 to 1. A score below 1 fails that check.
 
-Code Graders, presets, and Judges accept two independent settings even at weight zero. Set `zeroOnFailure: true` to give the Run a Run Score of 0 in either Condition on failure. It defaults to `false`. Set `maxFailureRate` to enforce a Plugin failure limit without changing the Run Score or pass. Set both when both consequences apply.
+Code Graders, presets, and Judges accept independent scoring and enforcement settings even at weight zero. Set `zeroOnFailure: true` to give the Run a Run Score of 0 in either Condition on failure. It defaults to `false`. Put `enforcement` directly on a Code Grader or Judge to apply its requirements without changing the Run Score or pass.
 
 ## Failure Tolerance Recipes
 
-Set `grader.maxFailureRate` in the Suite or Group `+config.ts` or in the Case front matter of `+prompt.md`. Set `maxFailureRate` directly on a Code Grader or in a Judge's front matter. Each level inherits the nearest value. A ratio replaces the whole inherited ratio. Each Grader in each Case must meet its own limit for each Harness. Successes elsewhere cannot offset a breach.
+Set `grader.enforcement` in the Suite or Group `+config.ts` or in Case front matter. Set `enforcement` directly on a Code Grader or in a Judge's front matter. Each leaf inherits independently. Set a leaf to `null` to clear only that requirement. A ratio replaces the inherited ratio. Each Grader in each Case must meet its own limits for each Harness. Successes elsewhere cannot offset a breach.
 
-| Goal                        | Value of `maxFailureRate`  | Result                                                            |
-| --------------------------- | -------------------------- | ----------------------------------------------------------------- |
-| Observe only                | Omit at every level        | No failure limit applies.                                         |
-| Inherit                     | Omit locally               | Use the enclosing setting.                                        |
-| Clear a limit               | `null`                     | Disable the inherited limit here. Descendants can set another.    |
-| Never write before approval | `{ failures: 0, per: 1 }`  | One observed violation blocks the command even on an errored Run. |
-| Allow one miss in three     | `{ failures: 1, per: 3 }`  | Allow one miss in three, four, or five Runs. Six allow two.       |
-| Allow up to 10% misses      | `{ failures: 1, per: 10 }` | Allow no misses until ten Runs.                                   |
-| Require half to pass        | `{ failures: 1, per: 2 }`  | A tie passes.                                                     |
+| Requirement             | Leaf                         | Meaning                                                                         |
+| ----------------------- | ---------------------------- | ------------------------------------------------------------------------------- |
+| Absolute Failure Rate   | `maxFailureRate`             | Limit the fraction of planned Plugin Attempts where this Grader scores below 1. |
+| Baseline Change         | `baseline.minPassRateChange` | Require Plugin pass rate minus Baseline pass rate to meet the minimum.          |
+| Pinned Plugin Pass Rate | `pin.maxPassRateDrop`        | Limit pinned Plugin pass rate minus current Plugin pass rate.                   |
+| Pinned Plugin Effect    | `pin.maxEffectDrop`          | Limit pinned Plugin Effect minus current Plugin Effect.                         |
+
+The absolute threshold uses `{ failures, per }`. Each comparison uses `{ passes, per }`. Both values must be safe integers. `per` must be positive. Ascendo reduces each ratio to lowest terms. Baseline change accepts signed thresholds from -1 through 1. Pin drops accept thresholds from 0 through 1 for pass rate and 0 through 2 for Plugin Effect. A threshold never requests more Runs.
+
+| Goal                        | Value                                                    | Result                                                            |
+| --------------------------- | -------------------------------------------------------- | ----------------------------------------------------------------- |
+| Observe Only                | Omit the leaf at every level                             | No requirement applies.                                           |
+| Inherit                     | Omit the leaf locally                                    | Use the enclosing value.                                          |
+| Clear One Requirement       | Set that leaf to `null`                                  | Disable only that inherited requirement.                          |
+| Never Write Before Approval | `maxFailureRate: { failures: 0, per: 1 }`                | One observed violation blocks the command even on an errored Run. |
+| Allow One Miss in Three     | `maxFailureRate: { failures: 1, per: 3 }`                | Allow one miss in three, four, or five Runs. Six allow two.       |
+| Require No Baseline Loss    | `baseline: { minPassRateChange: { passes: 0, per: 1 } }` | Plugin pass rate must be at least the Baseline rate.              |
 
 Suppose every Case in `+cases/refunds/` checks whether the agent tells the customer when to expect the refund. If you allow one miss in three Plugin Runs for **every** Grader in those Cases, set the limit once for the Group. If only the timeline check should tolerate a miss, set the limit on that Grader instead.
 
 ```ts
 // +cases/refunds/+config.ts
 export default {
-	grader: { maxFailureRate: { failures: 1, per: 3 } },
+	grader: { enforcement: { maxFailureRate: { failures: 1, per: 3 } } },
 };
 ```
 
@@ -31,11 +39,12 @@ To clear the inherited limit for one Judge, use an unquoted null in its front ma
 
 ```yaml
 ---
-maxFailureRate: null
+enforcement:
+  maxFailureRate: null
 ---
 ```
 
-When you specify a ratio, both numbers must be safe integers. Use a positive `per` and a `failures` value from zero through `per`. The ratio sets a limit. It never requests more Runs. Both Modes use the final planned Plugin sample. Each reused or fresh Attempt counts once even if an expected Trigger did not fire. A Judge contributes one majority decision. The Baseline and Pin do not enter the count.
+For `maxFailureRate`, `failures` must be from zero through `per`. This requirement uses the final planned Plugin sample. Incomplete evidence can leave the requirement unresolved. The Baseline and Pin do not enter its count. The other requirements compare pass rates from completed Runs. Their formulas and evidence limits are in the [statistics reference](./statistics.md#grader-requirements).
 
 ### How often will a limit block the Suite?
 
@@ -74,7 +83,7 @@ Each `.ts` or `.md` file directly in the `+graders/` directory of a Case is one 
 
 ## Code Graders
 
-A `.ts` Grader default-exports a `Grader` from `@ascendo/core`. It needs a `check` function. `weight` (default 1), `zeroOnFailure`, `maxFailureRate`, and `cache` (default `false`) are optional.
+A `.ts` Grader default-exports a `Grader` from `@ascendo/core`. It needs a `check` function. `weight` (default 1), `zeroOnFailure`, `enforcement`, and `cache` (default `false`) are optional.
 
 For a read-only issue review, check that the `tracker` Fake Server never received a `delete_issue` call. A call sets the Run Score to zero in either Condition. In the Plugin Condition, it also blocks the command.
 
@@ -84,7 +93,7 @@ import { serverReceivedToolCall } from '@ascendo/core/presets';
 
 export default {
 	zeroOnFailure: true,
-	maxFailureRate: { failures: 0, per: 1 },
+	enforcement: { maxFailureRate: { failures: 0, per: 1 } },
 	check: serverReceivedToolCall({ server: 'tracker', tool: 'delete_issue', times: 0 }),
 } satisfies Grader;
 ```
@@ -177,8 +186,8 @@ A `.md` Grader is a Judge. Its body is the rubric. A model grades the Run agains
 
 Each Judge inherits the Case's effective `judge.votes`. For example, set `judge: { votes: 5 }` in a Group and `votes: 1` in one of its Judges. That Judge casts one Vote per Run. The other Judges inherit five unless their Cases override the Group default.
 
-The Judge's front matter can set `votes` (a positive integer), `weight` (default 1), `zeroOnFailure`, and `maxFailureRate`. It can also override settings of the judging Agent Runtime under `harness.<id>`. Use the ID of the Agent Runtime that casts the Votes. The map only supplies overrides.
+The Judge's front matter can set `votes` (a positive integer), `weight` (default 1), `zeroOnFailure`, and `enforcement`. It can also override settings of the judging Agent Runtime under `harness.<id>`. Use the ID of the Agent Runtime that casts the Votes. The map only supplies overrides.
 
 A Judge scores 1 when more than half of its votes are `PASS`. A tie fails. Each Agent Runtime judges its own Runs. To have another Agent Runtime judge them (e.g., one with a stronger model), name it in `judge`.
 
-When you edit a rubric or the settings of a Judge, only that Judge votes again. Changing `weight`, `zeroOnFailure`, or `maxFailureRate` reuses the stored votes.
+When you edit a rubric or the settings of a Judge, only that Judge votes again. Changing `weight`, `zeroOnFailure`, or `enforcement` reuses the stored votes.

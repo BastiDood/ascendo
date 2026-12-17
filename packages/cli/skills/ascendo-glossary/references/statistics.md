@@ -1,5 +1,20 @@
 # Verdict Statistics
 
+## Grader Requirements
+
+Comparisons use completed Grader tallies for each Case. Let $P$ be the Plugin pass rate and $B$ the Baseline pass rate. Let $P_0$ and $B_0$ be the rates from the matched Pin. The Plugin Effect is $P-B$.
+
+- `enforcement.maxFailureRate: { failures, per }` allows at most `failures / per` of the final planned Plugin Attempts to fail. A Grader fails an Attempt when its score is below 1. This check uses the planned Plugin sample, including incomplete Attempts as evidence still needed.
+- `enforcement.baseline.minPassRateChange: { passes, per }` passes when $P-B \ge \text{passes}/\text{per}$. If $B+\text{passes}/\text{per}>1$, the requirement is unattainable for the observed Baseline rate.
+- `enforcement.pin.maxPassRateDrop: { passes, per }` passes when $P_0-P \le \text{passes}/\text{per}$.
+- `enforcement.pin.maxEffectDrop: { passes, per }` passes when $(P_0-B_0)-(P-B) \le \text{passes}/\text{per}$. If $1-B$ is below the pinned Plugin Effect minus the allowed Drop, even a perfect Plugin cannot pass.
+
+Each ratio uses safe integer fields and a positive `per`. The first comparison accepts a signed threshold from -1 through 1. The Pin thresholds range from 0 through 1 for pass rate and from 0 through 2 for Plugin Effect. The ratios normalize to fractions.
+
+These comparisons are per Grader and Case. They do not weight or pool results across Cases. A Pin comparison uses only the current Pin and a matched Case definition. It uses completed tallies from both sides of the comparison. A missing reference, an unmatched Case, or an incomplete required current tally is unresolved. A requirement never changes scoring, Verdicts, caching, or Waves.
+
+Changing only an enforcement value can reuse cached Grader evidence. Regrade cached evidence when the Grader logic or relevant inputs changed. A fresh independent validation may be needed to calibrate a threshold. Reused Runs are not independent evidence.
+
 Ascendo compares each Case with itself: it takes the score with your plugin minus the score without it. The Verdict of a Role depends on the mean of these differences and on a 95% interval around that mean. Targets and Canaries get separate Verdicts.
 
 ## The Verdict
@@ -84,7 +99,7 @@ The factors are nonnegative. Independence and the arithmetic-geometric mean ineq
 
 The comparison with the Pin works the same way. The only difference is that the pinned Runs take the place of the Baseline Runs. Both Roles use one test with $\delta = 0.1$:
 
-- `REGRESSED` when $U < -0.1$. A Plugin regression against the Pin gives exit code 2 unless a stop or a failure limit breach takes precedence.
+- `REGRESSED` when $U < -0.1$. A Plugin regression against the Pin gives exit code 2 unless a stop or a failed Grader requirement takes precedence.
 - `IMPROVED` when $L > 0$.
 - `SUSTAINED` when $L > -0.1$.
 - `INCONCLUSIVE` otherwise.
