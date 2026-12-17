@@ -41,7 +41,7 @@ Rerunning only the attempts that called an edited tool would bias the sample. Su
 
 Each [grader](/docs/graders/) evaluates a stored attempt independently. A new agent session requires new grades and votes.
 
-Changing only the suite or case defaults for `zeroOnFailure` or `propagateOnFailure` keeps cached scores and votes reusable. Ascendo applies the new settings to those results. A case drops out of the [pin comparison](/docs/reports/#pins) if either setting changes for any of its graders.
+Changing only the suite or case defaults for `grader.zeroOnFailure` or `grader.propagateOnFailure` keeps cached scores and votes reusable. Ascendo applies the new settings to those results. A case drops out of the [pin comparison](/docs/reports/#pins) if either setting changes for any of its graders.
 
 - **Code graders** run again by default. With `cache: true`, reuse depends on the normalization version, the grader, its imports, shared files in `+graders/`, and the tool names across all [fake servers](/docs/glossary/#fake-server).
 - **Judges** store votes and rationales. Changes to a rubric, vote count, or judge settings invalidate the affected judges' votes. Changes to a judge's `weight`, `zeroOnFailure`, or `propagateOnFailure` apply to the stored votes.
