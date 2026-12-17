@@ -3,27 +3,26 @@ import { Show } from 'solid-js';
 import { cn } from 'tailwind-variants';
 
 import { PopoverButton, PopoverPanel } from './popover.tsx';
-import { TONE_POSITIVE, TONE_CAUTION, TONE_NEGATIVE } from './tone.ts';
+import { TONE_POSITIVE, TONE_CAUTION } from './tone.ts';
+
+export const UNEXPECTED_TRIGGER_ICON = 'icon-[lucide--badge-alert]';
 
 /** How a trigger fared as its badge shows it. */
-const TRIGGER = {
-	fired: { tone: TONE_POSITIVE, icon: 'icon-[lucide--zap]' },
-	partial: { tone: TONE_CAUTION, icon: 'icon-[lucide--zap]' },
-	silent: { tone: TONE_CAUTION, icon: 'icon-[lucide--zap-off]' },
-	unexpected: { tone: TONE_NEGATIVE, icon: 'icon-[lucide--triangle-alert]' },
-};
 
 interface TriggerBadgeProps {
-	readonly state: keyof typeof TRIGGER;
+	readonly state: 'fired' | 'partial' | 'silent' | 'unexpected';
 	/** A sentence that explains the badge on hover. */
 	readonly title?: string;
 	readonly children?: JSX.Element;
 }
 
-interface TriggerResult {
-	readonly name: string;
+interface Firing {
 	readonly fired: number;
-	readonly unexpected?: true;
+	readonly unexpected?: boolean;
+}
+
+interface TriggerResult extends Firing {
+	readonly name: string;
 }
 
 interface TriggerProps {
@@ -33,13 +32,34 @@ interface TriggerProps {
 	readonly runs: number;
 }
 
-/** The share of expected firings across runs. Unexpected firings never offset a miss. */
 export function TriggerButton({ id, results, runs }: TriggerProps) {
 	if (results.length === 0) return <span />;
+	const totals = triggerTotals(results, runs);
+	const { expected, fired, unexpected } = totals;
+	const label = [`Open triggers. ${fired} of ${expected} expected firings.`];
+	if (unexpected > 0) label.push(`${unexpected} unexpected.`);
 
+	return (
+		<PopoverButton
+			id={id}
+			label={label.join(' ')}
+			class="-mx-1.5 flex h-7 items-center gap-1 justify-self-start px-1.5 hover:bg-muted"
+			trigger={
+				<>
+					<TriggerSummary {...totals} />
+					<span class="icon-[lucide--chevron-down] text-muted-foreground" />
+				</>
+			}
+		/>
+	);
+}
+
+/** Unexpected firings never offset a miss. */
+export function triggerTotals(results: readonly Firing[], runs: number) {
 	let expected = 0;
 	let fired = 0;
 	let unexpected = 0;
+
 	for (const result of results) {
 		if (result.unexpected === true) {
 			unexpected += result.fired;
@@ -48,27 +68,24 @@ export function TriggerButton({ id, results, runs }: TriggerProps) {
 			fired += result.fired;
 		}
 	}
-	const label = [`Open triggers. ${fired} of ${expected} expected firings.`];
-	if (unexpected > 0) label.push(`${unexpected} unexpected.`);
+
+	return { expected, fired, unexpected };
+}
+
+export function TriggerSummary({ expected, fired, unexpected }: ReturnType<typeof triggerTotals>) {
 	return (
-		<PopoverButton
-			id={id}
-			label={label.join(' ')}
-			class="-mx-1.5 flex h-7 items-center gap-1 justify-self-start px-1.5 hover:bg-muted"
-			trigger={
-				<>
-					<Show when={expected !== 0}>
-						<TriggerBadge state={firingState(fired, expected)}>
-							{fired}/{expected}
-						</TriggerBadge>
-					</Show>
-					<Show when={unexpected !== 0}>
-						<TriggerBadge state="unexpected">{unexpected}</TriggerBadge>
-					</Show>
-					<span class="icon-[lucide--chevron-down] text-muted-foreground" />
-				</>
-			}
-		/>
+		<>
+			<Show when={expected > 0}>
+				<TriggerBadge state={firingState(fired, expected)}>
+					{fired}/{expected}
+				</TriggerBadge>
+			</Show>
+			<Show when={unexpected > 0}>
+				<TriggerBadge state="unexpected" title="Unexpected Trigger">
+					{unexpected}
+				</TriggerBadge>
+			</Show>
+		</>
 	);
 }
 
@@ -99,9 +116,15 @@ export function TriggerPanel({ id, results, runs }: TriggerProps) {
 	);
 }
 
+export function firingState(fired: number, expected: number) {
+	if (fired === expected) return 'fired';
+	return fired === 0 ? 'silent' : 'partial';
+}
+
 /** A trigger in the tone and with the icon of how it fared. */
 export function TriggerBadge({ state, title, children }: TriggerBadgeProps) {
-	const { tone, icon } = TRIGGER[state];
+	const tone = state === 'fired' ? TONE_POSITIVE : TONE_CAUTION;
+	const icon = triggerIcon(state);
 	return (
 		<span class={cn(tone, 'font-mono')} title={title}>
 			<span class={icon} />
@@ -109,8 +132,14 @@ export function TriggerBadge({ state, title, children }: TriggerBadgeProps) {
 		</span>
 	);
 }
-
-function firingState(fired: number, expected: number) {
-	if (fired === expected) return 'fired';
-	return fired === 0 ? 'silent' : 'partial';
+function triggerIcon(state: TriggerBadgeProps['state']) {
+	switch (state) {
+		case 'fired':
+		case 'partial':
+			return 'icon-[lucide--zap]';
+		case 'silent':
+			return 'icon-[lucide--zap-off]';
+		case 'unexpected':
+			return UNEXPECTED_TRIGGER_ICON;
+	}
 }
