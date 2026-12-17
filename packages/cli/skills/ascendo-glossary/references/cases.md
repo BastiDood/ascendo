@@ -15,16 +15,18 @@ If you move a Case, its ID changes. Ascendo then runs it again. The report lists
 
 `+prompt.md` accepts only these keys:
 
-| Key               | Value                                                                                                                                               |
-| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `role`            | Required. `target` or `canary`.                                                                                                                     |
-| `votes`           | Default Votes per Judge for this Case. Use a positive integer. Overrides `votes` in `+config.ts`.                                                   |
-| `triggers`        | The skills and agents expected to fire. See [Triggers](#triggers).                                                                                  |
-| `harness`         | IDs of the Agent Runtimes to run the Case. Default: every Agent Runtime in `+config.ts`.                                                            |
-| `plugins`         | Plugins to load. Default: `plugins` in `+config.ts`.                                                                                                |
-| `servers`         | Replaces the `servers` list from `+config.ts`.                                                                                                      |
-| `after`           | The Turn to continue, written as `<conversation>/<turn>`.                                                                                           |
-| `claude`, `codex` | Settings for that Agent Runtime in this Case only (e.g., `{ claude: { maxTurns: 20 } }`). If you gave the Agent Runtime an `id`, use it as the key. |
+| Key                  | Value                                                                                                                                               |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `role`               | Required. `target` or `canary`.                                                                                                                     |
+| `votes`              | Default Votes per Judge for this Case. Use a positive integer. Overrides `votes` in `+config.ts`.                                                   |
+| `zeroOnFailure`      | Override the Suite default for zeroing the Run Score on failure.                                                                                    |
+| `propagateOnFailure` | Override the Suite default for failing `asc run` on a failed Plugin check.                                                                          |
+| `triggers`           | The skills and agents expected to fire. See [Triggers](#triggers).                                                                                  |
+| `harness`            | IDs of the Agent Runtimes to run the Case. Default: every Agent Runtime in `+config.ts`.                                                            |
+| `plugins`            | Plugins to load. Default: `plugins` in `+config.ts`.                                                                                                |
+| `servers`            | Replaces the `servers` list from `+config.ts`.                                                                                                      |
+| `after`              | The Turn to continue, written as `<conversation>/<turn>`.                                                                                           |
+| `claude`, `codex`    | Settings for that Agent Runtime in this Case only (e.g., `{ claude: { maxTurns: 20 } }`). If you gave the Agent Runtime an `id`, use it as the key. |
 
 A Case with `after` starts where its Turn left off. It uses the `plugins` and `servers` of the Turn and cannot set them itself. It also has no `+world.ts` or `+workspace/`.
 

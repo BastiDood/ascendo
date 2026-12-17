@@ -7,6 +7,10 @@ Choose what a failed check should do. Code Graders, presets, and Judges accept b
 - Set `zeroOnFailure: true` to give the Run a Run Score of 0 in either Condition.
 - Set `propagateOnFailure: true` to flag the Case and fail `asc run` if the check fails on any Plugin Run. This setting alone leaves the Run Score unchanged.
 
+Set either flag in `+config.ts` for the Suite or in the front matter of `+prompt.md` for one Case. Each Grader inherits each flag independently. Override either flag in the code Grader's export or the Judge's front matter. Use `false` to disable an inherited `true`.
+
+Changing only a Suite or Case default preserves cached scores and Votes. Check the Pin comparison for Cases where a Grader's effective setting changed.
+
 Each `.ts` or `.md` file directly in the `+graders/` directory of a Case is one Grader. Its file name is the Grader ID. Other files there are shared fixtures or helpers.
 
 ## Code Graders
