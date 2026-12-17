@@ -97,14 +97,17 @@ export interface Score {
 	readonly rationale?: string;
 }
 
-/** The default export of a `+graders/*.ts` file; the file name is its ID. */
-export interface Grader {
+export interface FailureSettings {
+	/** Zero the Run Score when this Grader scores below 1 in either Condition. */
+	readonly zeroOnFailure: boolean;
+	/** A score below 1 on a Plugin Run flags the Case and fails the command. */
+	readonly propagateOnFailure: boolean;
+}
+
+/** The default export of a `+graders/*.ts` file. The file name is its ID. */
+export interface Grader extends Partial<FailureSettings> {
 	/** Relative weight in the run score. Defaults to 1. */
 	readonly weight?: number;
-	/** Zero the Run Score when this Grader scores below 1 in either Condition. */
-	readonly zeroOnFailure?: boolean;
-	/** A score below 1 on a Plugin Run flags the Case and fails the command. */
-	readonly propagateOnFailure?: boolean;
 	/**
 	 * Reuses the score of a reused session while the grader, its imports, and the other files of
 	 * `+graders/` that are no grader stay the same. Set it only when the score depends on nothing else.

@@ -16,8 +16,22 @@ const PARTIAL_PASS = [partialScore(1, 0.5), partialScore(1, 1)] as const;
 /** The Grader with zeroOnFailure gates every score. Only four pairs can occur. */
 function partialScore(required: number, optional: number) {
 	const { score } = scoreRun([
-		{ id: 'required', zeroOnFailure: true, score: required, weight: 1, reused: false },
-		{ id: 'optional', score: optional, weight: 1, reused: false },
+		{
+			id: 'required',
+			zeroOnFailure: true,
+			propagateOnFailure: false,
+			score: required,
+			weight: 1,
+			reused: false,
+		},
+		{
+			id: 'optional',
+			zeroOnFailure: false,
+			propagateOnFailure: false,
+			score: optional,
+			weight: 1,
+			reused: false,
+		},
 	]);
 	return score;
 }

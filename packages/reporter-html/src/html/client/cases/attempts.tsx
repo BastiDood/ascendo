@@ -119,8 +119,8 @@ function weightText(outcome: GraderOutcome | undefined) {
 
 	const { weight, zeroOnFailure, propagateOnFailure } = outcome;
 	const notes = [`Weight ${weight}.`];
-	if (zeroOnFailure === true) notes.push('A failure zeros the Run Score.');
-	if (propagateOnFailure === true) {
+	if (zeroOnFailure) notes.push('A failure zeros the Run Score.');
+	if (propagateOnFailure) {
 		notes.push('A Plugin failure flags the Case and fails the command.');
 	}
 	return notes.join(' ');

@@ -12,12 +12,14 @@ import {
 } from './index.ts';
 
 describe('run scoring', () => {
+	const defaults = { zeroOnFailure: false, propagateOnFailure: false, reused: false };
+
 	test('takes the weighted mean of the grader scores', () => {
 		expect.assertions(1);
 
 		const run = scoreRun([
-			{ id: 'cites-issue', weight: 1, score: 1, reused: false },
-			{ id: 'fetches-once', weight: 3, score: 0, reused: false },
+			{ ...defaults, id: 'cites-issue', weight: 1, score: 1 },
+			{ ...defaults, id: 'fetches-once', weight: 3, score: 0 },
 		]);
 
 		expect(run).toStrictEqual({ score: 0.25, passed: false });
@@ -33,7 +35,7 @@ describe('run scoring', () => {
 		expect(
 			scoreRun([
 				{ id: 'consent', weight: 0, ...policy, score: 0.5, reused: true },
-				{ id: 'amount', weight: 1, score: 1, reused: false },
+				{ ...defaults, id: 'amount', weight: 1, score: 1 },
 			]),
 		).toStrictEqual({ score: expected, passed: expected === 1 });
 	});

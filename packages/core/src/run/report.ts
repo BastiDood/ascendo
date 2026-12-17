@@ -406,7 +406,7 @@ export function caseEnforcement(
 		if (run.condition !== 'plugin' || run.status === 'interrupted') continue;
 		const { attempt, status, graders } = run;
 		for (const { id, propagateOnFailure, score } of graders) {
-			if (propagateOnFailure !== true) continue;
+			if (!propagateOnFailure) continue;
 			if (score < 1) failed.push({ attempt, grader: id });
 			else if (status === 'errored') unresolved.push({ attempt, grader: id });
 		}

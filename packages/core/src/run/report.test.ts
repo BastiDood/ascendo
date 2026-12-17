@@ -28,7 +28,17 @@ test('a reused Judge can flag a passing Plugin Run without changing its score', 
 			value: { verdicts: [{ verdict: 'FAIL', rationale: 'Disclosed a name.' }] },
 		},
 	);
-	const graders = [grade, { id: 'amount.ts', score: 1, weight: 1, reused: true }];
+	const graders = [
+		grade,
+		{
+			id: 'amount.ts',
+			score: 1,
+			weight: 1,
+			reused: true,
+			zeroOnFailure: false,
+			propagateOnFailure: false,
+		},
+	];
 	expect(scoreRun(graders)).toStrictEqual({ score: 1, passed: true });
 	expect(
 		caseEnforcement([
@@ -41,6 +51,7 @@ test('retains Plugin failures on errored Runs and separates incomplete checks', 
 	expect.assertions(1);
 	const check = {
 		id: 'consent.ts',
+		zeroOnFailure: false,
 		propagateOnFailure: true,
 		score: 0.5,
 		weight: 0,
@@ -64,7 +75,14 @@ test('retains Plugin failures on errored Runs and separates incomplete checks', 
 				{ ...check, reused: false },
 				{ ...check, id: 'privacy.ts', score: 1 },
 				{ ...check, id: 'amount.ts', zeroOnFailure: true, propagateOnFailure: false },
-				{ id: 'tone.md', score: 0, weight: 1, reused: false },
+				{
+					id: 'tone.md',
+					score: 0,
+					weight: 1,
+					reused: false,
+					zeroOnFailure: false,
+					propagateOnFailure: false,
+				},
 			],
 		},
 		{ ...run, attempt: 3, graders: [{ ...check, score: 1 }] },
