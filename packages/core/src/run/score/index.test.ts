@@ -138,6 +138,22 @@ describe(compareRoles, () => {
 });
 
 describe(summarizeCases, () => {
+	test('includes a Grader mean of zero and omits Graders with only errored Runs', () => {
+		expect.assertions(2);
+		const graders = [{ id: 'amount.ts', weight: 1, score: 0, reused: false }];
+		const [entry] = compared(
+			[{ id: 'a', role: 'target', triggers: [] }],
+			[
+				{ ...run('a', 'baseline', 0), graders, status: 'errored' },
+				{ ...run('a', 'plugin', 0), graders },
+			],
+		);
+		expect(entry?.baseline.graders).toStrictEqual([]);
+		expect(entry?.plugin.graders).toMatchObject([
+			{ id: 'amount.ts', summary: { runs: 1, mean: 0 } },
+		]);
+	});
+
 	test('repeating an expected Trigger preserves each firing without a false MISSED flag', () => {
 		expect.assertions(2);
 		const skill = { plugin: 'p', kind: 'skill', name: 'review' } as const;

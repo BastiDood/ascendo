@@ -1,8 +1,44 @@
 import { describe, expect, test } from 'vitest';
 
-import { formatChange, formatDuration, formatRate } from './index.ts';
+import {
+	formatChange,
+	formatDuration,
+	formatGain,
+	formatPassCount,
+	formatRate,
+	percentChangeSign,
+} from './index.ts';
 
 describe('percent format', () => {
+	test('keeps the sign of a change consistent with the displayed precision', () => {
+		expect.assertions(1);
+		expect(
+			[-0.00005, -0.00001, 0, 0.00001, 0.00005].map(delta => [
+				formatGain(delta),
+				percentChangeSign(delta),
+			]),
+		).toStrictEqual([
+			['-0.01%', -1],
+			['0.00%', 0],
+			['0.00%', 0],
+			['0.00%', 0],
+			['+0.01%', 1],
+		]);
+	});
+
+	test('shows signed gains to two decimal places and preserves a measured zero', () => {
+		expect.assertions(4);
+		expect(formatGain()).toBe('-');
+		expect([0.01, 1 / 3, -0.25, 0].map(delta => formatGain(delta))).toStrictEqual([
+			'+1.00%',
+			'+33.33%',
+			'-25.00%',
+			'0.00%',
+		]);
+		expect(formatPassCount({ passes: 0, runs: 3 })).toBe('0/3');
+		expect(formatPassCount()).toBe('-');
+	});
+
 	test('prints a whole percent bare and any other rate with 3 digits', () => {
 		expect.assertions(1);
 

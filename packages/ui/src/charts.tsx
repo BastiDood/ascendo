@@ -1,4 +1,4 @@
-import { formatChange, formatRate } from '@ascendo/format';
+import { formatChange, formatRate, percentChangeSign } from '@ascendo/format';
 import { cn } from 'tailwind-variants';
 
 import { TONE_NEUTRAL, TONE_POSITIVE, TONE_NEGATIVE } from './tone.ts';
@@ -51,8 +51,14 @@ export function Shift({ from, to, change }: ShiftProps) {
 }
 
 /** A difference of two rates as a badge: green for a gain, red for a loss, and neutral for none. */
-export function Change({ delta }: { delta: number }) {
-	return <span class={changeBadge(delta)}>{formatChange(delta)}</span>;
+export function Change({
+	delta,
+	format = formatChange,
+}: {
+	delta: number;
+	format?: typeof formatChange;
+}) {
+	return <span class={changeBadge(percentChangeSign(delta))}>{format(delta)}</span>;
 }
 
 /**

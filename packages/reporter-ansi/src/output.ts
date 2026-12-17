@@ -6,6 +6,7 @@ import {
 	disclosureText,
 	disclosureWarnings,
 	excerptLabel,
+	graderComparisons,
 	passDrops,
 	pluginReadings,
 	roleTitle,
@@ -31,7 +32,13 @@ import {
 	type WaveStop,
 	triggerName,
 } from '@ascendo/core';
-import { formatChange, formatRate } from '@ascendo/format';
+import {
+	formatChange,
+	formatGain,
+	formatPassCount,
+	formatRate,
+	percentChangeSign,
+} from '@ascendo/format';
 import { fsum, max } from 'd3-array';
 
 type Format = Parameters<typeof styleText>[0];
@@ -139,6 +146,9 @@ export function reportLines(report: Report, paint: Paint) {
 	}
 
 	sections.push(...roleSections(report, paint));
+
+	const graders = graderLines(report.cases, paint);
+	if (graders.length > 0) sections.push(graders);
 
 	const readings = readingLines(report, paint);
 	if (readings.length > 0) sections.push(readings);
@@ -265,6 +275,36 @@ function waveGuidance(mode: Mode, stop: WaveStop) {
 		case 'needs-cases':
 			return 'Add distinct cases to reach the target.';
 	}
+}
+
+/** Keep Grader pass rates separate from the mean scores of the Cases. */
+function graderLines(cases: readonly ComparedCaseSummary[], paint: Paint) {
+	const rows: Cell[][] = [];
+	for (const entry of cases) {
+		for (const { id, baseline, plugin, passRateChange } of graderComparisons(entry)) {
+			rows.push([
+				{ text: `\`${entry.id}\`` },
+				{ text: `\`${id}\`` },
+				{ text: formatPassCount(baseline), format: 'dim' },
+				{ text: formatPassCount(plugin) },
+				changeCell(passRateChange, formatGain),
+			]);
+		}
+	}
+	if (rows.length === 0) return [];
+	const table = {
+		header: [
+			'Case',
+			'Grader',
+			conditionLabel('baseline'),
+			conditionLabel('plugin'),
+			'Observed Gain',
+		],
+		numeric: [false, false, true, true, true],
+		rows,
+	};
+	const [lines = []] = renderAligned([table], 0, paint);
+	return [paint('bold', 'Grader Pass Rates'), ...lines];
 }
 
 /** Group readings by Case so long names do not widen every row. */
@@ -707,11 +747,14 @@ function rateText(rate: number | undefined, absent = '') {
 	return typeof rate === 'undefined' ? absent : formatRate(rate);
 }
 
-function changeCell(delta: number | undefined) {
-	const text = deltaText(delta);
-	return typeof delta === 'undefined' || text === formatChange(0)
-		? { text }
-		: ({ text, format: delta < 0 ? 'red' : 'green' } satisfies Cell);
+function changeCell(delta: number | undefined, format = deltaText) {
+	const text = format(delta);
+	if (typeof delta === 'undefined') return { text };
+	const badge = `[${text}]`;
+	const sign = percentChangeSign(delta);
+	return sign === 0
+		? { text: badge }
+		: ({ text: badge, format: sign < 0 ? 'red' : 'green' } satisfies Cell);
 }
 
 /** An unknown difference stays blank. */

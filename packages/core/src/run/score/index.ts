@@ -130,9 +130,14 @@ export interface ConditionSummary extends Summary {
 	readonly interval?: Interval;
 }
 
+/** A Grader enters the summary only after a completed Run supplies its first score. */
+export interface MeasuredSummary extends Summary {
+	readonly mean: number;
+}
+
 export interface GraderSummary {
 	readonly id: string;
-	readonly summary: Summary;
+	readonly summary: MeasuredSummary;
 }
 
 export interface ConditionResult {
@@ -284,13 +289,15 @@ export function compareCases(cases: readonly CaseSummary[], runs: Iterable<Score
 /** Summarizes the completed runs of one condition of one case; `finished` counts the errored runs too. */
 function summarizeRuns(finished: readonly ScoredRun[]) {
 	const scores: number[] = [];
-	const graderScores = new Map<string, number[]>();
+	const graderScores = new Map<string, [number, ...number[]]>();
 	for (const { status, score, graders } of finished) {
 		if (!isCompleted(status)) continue;
 
 		scores.push(score);
 		for (const { id, score: own } of graders) {
-			graderScores.getOrInsertComputed(id, () => []).push(own);
+			const previous = graderScores.get(id);
+			if (typeof previous === 'undefined') graderScores.set(id, [own]);
+			else previous.push(own);
 		}
 	}
 
@@ -303,7 +310,10 @@ function summarizeRuns(finished: readonly ScoredRun[]) {
 	}
 	return {
 		summary,
-		graders: Array.from(graderScores, ([id, own]) => ({ id, summary: summarize(own) })),
+		graders: graderScores
+			.entries()
+			.map(([id, own]) => ({ id, summary: summarize(own) }))
+			.toArray(),
 	} satisfies ConditionResult;
 }
 
@@ -312,6 +322,8 @@ function isCompleted(status: ScoredRun['status']) {
 	return status === 'completed';
 }
 
+export function summarize(scores: readonly [number, ...number[]]): MeasuredSummary;
+export function summarize(scores: readonly number[]): Summary;
 export function summarize(scores: readonly number[]) {
 	const runs = scores.length;
 	const { length: passes } = scores.filter(score => score >= THRESHOLD);

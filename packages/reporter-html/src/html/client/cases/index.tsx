@@ -1,17 +1,24 @@
 import {
 	conditionLabel,
+	graderComparisons,
 	passDrops,
 	roleTitle,
 	ROLES,
 	triggerName,
-	type CaseSummary,
+	type GraderComparison,
 	type PassDrop,
 	type Report,
 	type ReportedCase,
 	type RunRecord,
 } from '@ascendo/core';
-import { formatDollarChange, formatDollars, formatRate } from '@ascendo/format';
-import { changeBadge, DOT_REFERENCE, DOT_SUBJECT, Shift } from '@ascendo/ui/charts.tsx';
+import {
+	formatDollarChange,
+	formatDollars,
+	formatGain,
+	formatPassCount,
+	formatRate,
+} from '@ascendo/format';
+import { Change, changeBadge, DOT_REFERENCE, DOT_SUBJECT, Shift } from '@ascendo/ui/charts.tsx';
 import { Icon } from '@ascendo/ui/icon.tsx';
 import { PopoverButton, PopoverPanel } from '@ascendo/ui/popover.tsx';
 import { RoleReliability, type Reliability } from '@ascendo/ui/role-reliability.tsx';
@@ -238,7 +245,7 @@ function CaseLine({ row, report, drops, severity }: CaseLineProps) {
 	const { summary, baseline, runs } = row;
 	const { plugin, flags, triggers } = summary;
 	const { runs: total, passes, interval, mean } = plugin.summary;
-	const baselineMeans = meansOf(baseline.result.graders);
+	const graders = graderComparisons(summary);
 	const popover = `graders-${summary.id}`;
 	const firing = {
 		id: `case-triggers-${summary.id}`,
@@ -309,7 +316,7 @@ function CaseLine({ row, report, drops, severity }: CaseLineProps) {
 						</Show>
 						{total === 0 ? null : `${passes}/${total}`}
 					</span>
-					<GraderDots id={popover} graders={plugin.graders} />
+					<GraderDots id={popover} graders={graders} />
 					<Show when={total > 0} fallback={<span />}>
 						<TriggerButton {...firing} />
 					</Show>
@@ -322,18 +329,13 @@ function CaseLine({ row, report, drops, severity }: CaseLineProps) {
 			<Show when={total > 0}>
 				<TriggerPanel {...firing} />
 			</Show>
-			<Show when={plugin.graders.length > 0}>
+			<Show when={graders.length > 0}>
 				<PopoverPanel id={popover}>
-					<GraderMeans graders={plugin.graders} baseline={baselineMeans} />
+					<GraderTable graders={graders} />
 				</PopoverPanel>
 			</Show>
 		</>
 	);
-}
-
-/** The mean score of each grader by its ID. */
-function meansOf(graders: CaseSummary['plugin']['graders']) {
-	return new Map(graders.map(({ id, summary }) => [id, summary.mean]));
 }
 
 function CaseMark({ severity }: { severity: Severity }) {
@@ -380,72 +382,87 @@ function RunStrip({ runs }: { runs: readonly RunRecord[] }) {
 	);
 }
 
-/**
- * One dot for each grader of a case in the color of its mean score with the plugin. A click opens
- * the panel of their names and means. The cell keeps one width whatever the graders of the suite.
- */
-function GraderDots({ id, graders }: { id: string; graders: CaseSummary['plugin']['graders'] }) {
+/** A missing Plugin mean leaves the dot neutral. The Baseline still opens. */
+function GraderDots({ id, graders }: { id: string; graders: readonly GraderComparison[] }) {
 	return (
 		<Show when={graders.length > 0} fallback={<span />}>
 			<PopoverButton
 				id={id}
-				label={`Open the mean scores of the ${graders.length === 1 ? 'grader' : `${graders.length} graders`}.`}
+				label="Compare Grader mean scores and pass rates"
 				class="flex h-6 items-center gap-1 rounded-md border px-1.5 hover:bg-muted"
-				trigger={graders.map(({ summary: { mean } }) => (
-					<span
-						class={cn(
-							'size-2.5 rounded-full',
-							'bg-muted',
-							typeof mean === 'number' ? scoreFill(mean) : null,
-						)}
-					/>
+				trigger={graders.map(({ plugin }) => (
+					<GraderDot mean={plugin?.mean} />
 				))}
 			/>
 		</Show>
 	);
 }
 
-/** The name of each grader of a case and its mean score without and then with the plugin. */
-function GraderMeans({
-	graders,
-	baseline,
-}: {
-	graders: CaseSummary['plugin']['graders'];
-	baseline: ReadonlyMap<string, number | undefined>;
-}) {
+/** Each Grader can gain partial credit while passing fewer Runs. */
+function GraderTable({ graders }: { graders: readonly GraderComparison[] }) {
 	return (
-		<span class="grid grid-cols-[auto_auto] items-center gap-x-6 gap-y-1.5 text-sm whitespace-nowrap">
-			{graders.map(({ id, summary }) => (
-				<>
-					<span class="font-mono">{id}</span>
-					<GraderMean id={id} baseline={baseline.get(id)} plugin={summary.mean} />
-				</>
+		<table class="text-right text-xs whitespace-nowrap tabular-nums">
+			<caption class="sr-only">Grader mean scores and pass rates</caption>
+			<thead class="text-muted-foreground">
+				<tr class="*:pb-2 *:font-medium">
+					<th scope="col" class="text-left">
+						Grader
+					</th>
+					<th scope="col" class="pl-3">
+						Baseline
+					</th>
+					<th scope="col" class="pl-3">
+						Plugin
+					</th>
+					<th scope="col" class="pl-3" title="Plugin minus Baseline">
+						Observed Gain
+					</th>
+				</tr>
+			</thead>
+			{graders.map(({ id, baseline, plugin, meanChange, passRateChange }) => (
+				<tbody class="border-t">
+					<tr>
+						<th scope="rowgroup" colspan={4} class="pt-2 pb-1 text-left font-medium">
+							<span class="flex items-center gap-1.5">
+								<GraderDot mean={plugin?.mean} />
+								<code class="max-w-64 wrap-anywhere whitespace-normal">{id}</code>
+							</span>
+						</th>
+					</tr>
+					<tr class="h-6">
+						<th scope="row" class="text-left font-normal">
+							Mean Score
+						</th>
+						<td class="text-muted-foreground">
+							{typeof baseline === 'undefined' ? '-' : formatRate(baseline.mean)}
+						</td>
+						<td>{typeof plugin === 'undefined' ? '-' : formatRate(plugin.mean)}</td>
+						<GainCell delta={meanChange} />
+					</tr>
+					<tr class="h-6 *:pb-2">
+						<th scope="row" class="text-left font-normal">
+							Pass Rate
+						</th>
+						<td class="text-muted-foreground">{formatPassCount(baseline)}</td>
+						<td>{formatPassCount(plugin)}</td>
+						<GainCell delta={passRateChange} />
+					</tr>
+				</tbody>
 			))}
-		</span>
+		</table>
 	);
 }
 
-/** The mean score of a grader: the baseline, then the plugin, which a dot colors by its score. */
-function GraderMean({ id, baseline, plugin }: GraderMeanProps) {
-	return typeof plugin === 'undefined' ? (
-		<span />
-	) : (
-		<span
-			class="flex items-center gap-1.5"
-			title={
-				typeof baseline === 'undefined'
-					? `The grader \`${id}\` scores the plugin ${formatRate(plugin)}.`
-					: `The grader \`${id}\` scores the baseline ${formatRate(baseline)} and the plugin ${formatRate(plugin)}.`
-			}
-		>
-			<span class={cn('size-2.5 shrink-0 rounded-full', scoreFill(plugin))} />
-			{typeof baseline === 'undefined' ? null : (
-				<span class="text-muted-foreground">
-					{formatRate(baseline)} {'→'}
-				</span>
-			)}
-			{formatRate(plugin)}
-		</span>
+function GraderDot({ mean }: { mean: number | undefined }) {
+	const fill = typeof mean === 'undefined' ? 'bg-muted' : scoreFill(mean);
+	return <span class={cn('size-2.5 shrink-0 rounded-full', fill)} />;
+}
+
+function GainCell({ delta }: { delta: number | undefined }) {
+	return (
+		<td class="pl-3">
+			{typeof delta === 'undefined' ? '-' : <Change delta={delta} format={formatGain} />}
+		</td>
 	);
 }
 
@@ -572,7 +589,8 @@ function CaseKey({ confidence }: { confidence: number }) {
 			<dt class="font-medium">Graders</dt>
 			<dd class={KEY_TEXT}>
 				One dot for each grader of the case in the color of its mean score with the plugin.
-				A click lists each grader with its mean score without and then with the plugin.
+				Click to compare mean scores and pass rates. Only full credit counts as a pass. Each
+				badge shows the Plugin value minus the Baseline value.
 			</dd>
 			<dt class="font-medium">Triggers</dt>
 			<dd class={KEY_LIST}>
@@ -658,10 +676,3 @@ const KEY_LIST =
 
 /** An entry of the legend that only explains, across both columns. */
 const KEY_TEXT = 'col-span-2 text-muted-foreground';
-
-interface GraderMeanProps {
-	readonly id: string;
-	/** The mean of the baseline condition; absent without one. */
-	readonly baseline: number | undefined;
-	readonly plugin: number | undefined;
-}

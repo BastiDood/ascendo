@@ -1,10 +1,44 @@
+import type { Writable } from 'type-fest';
+
+import { CONDITIONS } from './condition.ts';
 import { triggerName } from './invoked.ts';
 import type { PinComparison } from './pin/index.ts';
-import type { ComparedCaseSummary, TriggerCount, TriggerReading } from './score/index.ts';
+import type {
+	ComparedCaseSummary,
+	MeasuredSummary,
+	TriggerCount,
+	TriggerReading,
+} from './score/index.ts';
 
 interface PassCount {
 	readonly passes: number;
 	readonly runs: number;
+}
+
+export interface GraderComparison {
+	readonly id: string;
+	readonly baseline?: MeasuredSummary;
+	readonly plugin?: MeasuredSummary;
+	readonly passRateChange?: number;
+	readonly meanChange?: number;
+}
+
+/** Match Graders within one Case. Either Condition can lack completed Runs. */
+export function graderComparisons(entry: ComparedCaseSummary) {
+	const rows = new Map<string, Writable<GraderComparison>>();
+	for (const condition of CONDITIONS) {
+		for (const { id, summary } of entry[condition].graders) {
+			const row = rows.getOrInsertComputed(id, () => ({ id }));
+			row[condition] = summary;
+		}
+	}
+	for (const row of rows.values()) {
+		const { baseline, plugin } = row;
+		if (typeof baseline === 'undefined' || typeof plugin === 'undefined') continue;
+		row.meanChange = plugin.mean - baseline.mean;
+		row.passRateChange = plugin.passes / plugin.runs - baseline.passes / baseline.runs;
+	}
+	return rows.values().toArray();
 }
 
 export interface PassDrop {

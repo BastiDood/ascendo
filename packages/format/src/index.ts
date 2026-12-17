@@ -43,9 +43,25 @@ export function formatRate(rate: number) {
 	return text;
 }
 
+/** Observed Gain keeps two decimal places for every Grader in a column. */
+export function formatGain(gain?: number) {
+	return typeof gain === 'undefined' ? '-' : PERCENT_CHANGE_FORMAT.hundredths.format(gain);
+}
+
+/** Both percentage formats round a change below half a hundredth of a percent to zero. */
+export function percentChangeSign(delta: number) {
+	const percent = delta * 100;
+	return Math.abs(percent) < 0.005 ? 0 : Math.sign(percent);
+}
+
 /** The signed difference of two rates, such as +24% or -1.25%. It rounds as `formatRate` does. */
 export function formatChange(delta: number) {
 	return percentText(delta, PERCENT_CHANGE_FORMAT);
+}
+
+/** A missing sample has no pass rate. */
+export function formatPassCount(count?: { readonly passes: number; readonly runs: number }) {
+	return typeof count === 'undefined' || count.runs === 0 ? '-' : `${count.passes}/${count.runs}`;
 }
 
 function percentFormats(signDisplay: 'auto' | 'exceptZero') {
