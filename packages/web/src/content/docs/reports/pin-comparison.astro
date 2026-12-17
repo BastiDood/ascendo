@@ -1,4 +1,5 @@
 ---
+import { formatChange } from '@ascendo/format';
 import { IntervalAxis, IntervalPlot } from '@ascendo/ui/interval.tsx';
 import { VERDICT_TONE } from '@ascendo/ui/verdict.ts';
 
@@ -12,23 +13,23 @@ const DROP = { lower: -0.3, estimate: -0.22, upper: -0.14, verdict: 'REGRESSED' 
 
 const EXAMPLES = [
 	{
-		label: 'Plugin Gain',
-		value: 'gain',
+		condition: 'Plugin',
+		value: 'improved',
 		baseline: STEADY,
 		plugin: { lower: 0.04, estimate: 0.12, upper: 0.2, verdict: 'IMPROVED' },
 		description:
 			'With the plugin, the mean score rose by 12 points. The whole interval is above zero. Check which refund cases account for the gain.',
 	},
 	{
-		label: 'Plugin Loss',
-		value: 'loss',
+		condition: 'Plugin',
+		value: 'regressed',
 		baseline: STEADY,
 		plugin: DROP,
 		description:
 			'Even the upper bound of the plugin interval is below the floor. Start with the cases that used the edited skill.',
 	},
 	{
-		label: 'Baseline Loss',
+		condition: 'Baseline',
 		value: 'baseline',
 		baseline: DROP,
 		plugin: STEADY,
@@ -36,7 +37,7 @@ const EXAMPLES = [
 			'The agent did worse without the plugin. Check whether the agent runtime changed since the pin. A baseline regression alone leaves the exit code at 0.',
 	},
 	{
-		label: 'Uncertain Loss',
+		condition: 'Plugin',
 		value: 'uncertain',
 		baseline: STEADY,
 		plugin: { lower: -0.24, estimate: -0.12, upper: 0, verdict: 'INCONCLUSIVE' },
@@ -47,12 +48,12 @@ const EXAMPLES = [
 ---
 
 <DiagramTabs legend="Compare Each Condition with the Pin" class="grid-cols-2 @xl:grid-cols-4">
-	{EXAMPLES.map(({ label, value, baseline, plugin, description }, index) => (
+	{EXAMPLES.map(({ condition, value, baseline, plugin, description }, index) => (
 		<DiagramTab
 			name="pin"
 			value={value}
 			checked={index === 0}
-			label={label}
+			label={`${condition} ${formatChange(condition === 'Plugin' ? plugin.estimate : baseline.estimate)}`}
 			description={description}
 			class="row-start-3 @xl:row-start-2"
 		>
