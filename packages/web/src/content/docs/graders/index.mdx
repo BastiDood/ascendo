@@ -37,7 +37,13 @@ Code graders, presets, and judges accept two independent settings even at weight
 
 Set both when a failure should invalidate the run and count against a limit. Override each setting independently. [Reports](/docs/reports/#case-enforcement) distinguish breaches from unresolved evidence.
 
-Try **Wrong Amount**. Set the weight of **Correct Amount** to zero and select **Propagate Failure**. The plugin run passes while the check blocks the command. Select **Zero on Failure** too. The run now scores zero.
+How can a passing run still block the command? Return to the damaged mug in `order-42`. The agent refunds the mug and leaves the tea tin untouched. The server returns 1800 cents, but the agent tells the customer the refund was 1200 cents. Only **Correct Amount** fails because it checks the reply against the server result. With equal weights, the two passing graders give the run a score of 66.7%.
+
+In the calculator, change only the **Correct Amount** row. Watch the **Run Score** and **Failure Limit** as you go.
+
+1. Set **Weight** to zero. The other two graders now determine the score. The run passes at 100%.
+2. Select **Zero Tolerance**. The incorrect amount blocks the command even though the run still passes.
+3. Also select **Zero on Failure**. The weighted mean stays at 100%. The run score drops to 0%, so the run fails.
 
 <GradingCalculator client:visible />
 
