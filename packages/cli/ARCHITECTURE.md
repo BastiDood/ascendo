@@ -8,6 +8,7 @@ Node.js 26.5.0 is the first release with both text imports and the Map methods u
 
 | Command                         | Effect                                                                                                                                                                        |
 | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `asc list [globs...]`           | Lists each Pending Case in the selection.                                                                                                                                     |
 | `asc run lite [globs...]`       | Runs the First Wave of the selected Cases.                                                                                                                                    |
 | `asc run full [globs...]`       | Runs both Waves of the selected Cases.                                                                                                                                        |
 | `asc pin <harness> <id>`        | Retains and selects one eligible report by ID or unique prefix. Use `asc pin add <harness> <id>` for a Harness named `list`, `add`, `select`, or `help`.                      |
@@ -16,15 +17,19 @@ Node.js 26.5.0 is the first release with both text imports and the Map methods u
 | `asc sync`                      | Writes the generated types of the Fake Servers and `.ascendo/.gitignore`.                                                                                                     |
 | `asc clean`                     | Deletes the reports, their HTML pages, the raw logs, the leftovers of interrupted writes, and the evidence of the Store that the current Suite no longer uses. The Pins stay. |
 
-Every command passes the current directory to core as the project root. `--suite <dir>` names the Suite and defaults to `./evals`. `asc run` and `asc clean` also pass `--marketplace <dir>` as the Plugin Source. It defaults to the current directory. Ctrl+C aborts the Invocation. A second Ctrl+C ends the process as usual.
+Every command passes the current directory to core as the project root. Global options must precede the command. For example, `asc --suite checks --marketplace plugins run lite --refresh plugin tracker` selects the Group `tracker`. Command options follow the complete command path. Ctrl+C aborts the Invocation. A second Ctrl+C ends the process as usual.
+
+`--suite <dir>` names the Suite and defaults to `./evals`. `--marketplace <dir>` names the Plugin Source and defaults to the current directory. Both apply to `run`, `list`, and `clean`. Only `--suite` applies to `sync`. No global path option applies to `pin`. A command rejects an explicit option that does not apply to it.
 
 `--refresh <scope>` replaces the stored Generations of the selected Chains. The scopes `baseline` and `plugin` replace Chains in the named Condition. The scope `all` replaces Chains in both Conditions. A replaced Chain starts at Generation 1. Without `--refresh` the Invocation reuses valid Generations.
 
 `asc clean --aggressive` keeps only the Generations that the next Invocation reuses and the plans of a `full` Invocation of the whole Suite.
 
-The checkout lock is shared by `asc run` through its HTML pages and by `asc pin list` through its listing. Both wait for exclusive writers. Changes of selection and `asc clean` require exclusive access and fail immediately if busy. `asc sync` takes no lock.
+The checkout lock is shared by `asc run` through its HTML pages and by `asc pin list` through its listing. Both wait for exclusive holders. Changes of selection, `asc list`, and `asc clean` require exclusive access and fail immediately if busy. `asc sync` takes no lock.
 
 ## Output
+
+`asc list` prints each matching Case ID once on standard output in Suite order. Each line ends with a newline. An empty list prints nothing and exits with 0.
 
 When a Second Wave increases the planned total, `asc run full` announces the new total and the additional Runs on standard error before the next progress line. The notice uses yellow when standard error supports color. The total spans all Roles and Harnesses.
 

@@ -318,9 +318,9 @@ The Session Key is the digest of the Chain Key and the Generation. The home of a
 No key covers the version of a Harness or of Ascendo. For the Claude Harness, that is the Agent SDK version, which pins Claude Code. An upgrade thus reuses the Store:
 
 - Each stored Session and each Recording holds the version that ran it and those of the Turns that it continues. Each judgement holds the version that cast its Votes.
-- A Run is stale when one of these versions is not the current one. An older or a newer version both count.
-- A Plugin edit after an upgrade reruns only the Plugin Condition. The Verdict then compares it with a stale Baseline Condition.
-- Staleness stops no Run and changes no exit code. The reports and the reporters warn about it until every stale Run ran again, such as with `--refresh`.
+- A Run has a Version Mismatch when one of these versions is not the current one. An older or a newer version both count.
+- A Plugin edit after an upgrade reruns only the Plugin Condition. The Verdict then compares it with a Baseline Condition with a Version Mismatch.
+- A Version Mismatch changes no exit code and permits reuse. The warning remains until the affected Runs run again.
 
 ### Generations
 
@@ -376,7 +376,7 @@ Each rule below makes more of a Case stale than its reads prove. Each one errs o
 - A Plugin whose loaded content the Harness cannot map to an Excerpt is Whole (`unmapped`). A name of a skill or an agent that no Plugin Scope explains observes every loaded Plugin Whole (`unmapped`).
 - An opaque Session observes every loaded Plugin Whole (`opaque`). The Harness cannot account for each of its tool calls.
 
-Only `dangerouslyDeclaredReads` makes less of a Case stale than its reads prove. A Session that names a declared script observes the on-demand Excerpts of every file that the declaration reaches. It records a Disclosure with the call or the line of output (see [Attribution](./src/run/observe/ARCHITECTURE.md#attribution)). The reporters show each Disclosure as a warning of the Run. An edit of a file that the script reads but the declaration misses leaves the Case stale.
+Only `dangerouslyDeclaredReads` makes less of a Case stale than its reads prove. A Session that names a declared script observes the on-demand Excerpts of every file that the declaration reaches. It records a Disclosure with the call or the line of output (see [Attribution](./src/run/observe/ARCHITECTURE.md#attribution)). The reporters show each Disclosure as a warning of the Run. An edit of a file that the script reads but the declaration misses can cause Ascendo to reuse outdated evidence.
 
 ### Writes
 
@@ -395,6 +395,12 @@ Every change of the Store becomes visible through one rename on the volume of th
 - The raw SDK stream of each Recording, agent Session, and Vote goes to `.ascendo/local/logs/<harness>/`. Its path there is the path of its entry below `store/<harness>/`: `raw.jsonl` for a Recording or an Attempt and `<vote>.jsonl` for a Vote. The local logs remain available for debugging. Each Attempt and Recording stores a scrubbed copy of its stream in `log.jsonl`. Its `evidence.json` maps thread IDs to numbered files in `transcripts/` by array position. It also holds the skill runs and Fake Server calls. An Attempt stores its main conversation in `messages.jsonl`. A Recording keeps a separate portable `session.jsonl` for resumption. A code Grader derives the trace in memory from the stored evidence.
 - An Invocation deletes no entry that it does not replace, except the Generations of a Chain that `--refresh` replaces. An entry of an older Chain Key stays in the Store until `asc clean` deletes it (see [Results](#results)). No read finds it until its inputs return, such as after a revert or a switch of branches. Without `--refresh`, every Generation of a Chain stays too. The lookup finds an old one again when its Observations hold, such as after a revert.
 
+## Listing Pending Cases
+
+`asc list [globs...]` lists each Pending Case once. A Case is pending when a Harness needs a new agent Session in either Condition. This includes Cases that have never run. A Version Mismatch or regrading alone does not require a new agent Session.
+
+The command applies the selection and Generation rules of `asc run full` without starting Sessions, grading, or writing evidence. A missing Recording makes every selected Case that continues it pending. The chosen Generation must hold a completed Attempt at each position of the First Wave and any stored Second Wave plan for the selection. The listing cannot predict a new Second Wave.
+
 ## Concurrency
 
 Several commands can run in one checkout at the same time. Two Invocations of `asc run` share the Store. Each reuses what the other stored. `asc clean` and each change of Pin selection run alone. File locks of SQLite keep them apart. Only SQLite opens a lock file. A connection holds its lock in an open transaction. Closing the connection or ending the process releases the lock. The journal of each lock stays in memory. Each lock thus stays one file.
@@ -403,13 +409,14 @@ Several commands can run in one checkout at the same time. Two Invocations of `a
 | -------- | ------------------------------------------- | ---------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------- |
 | Checkout | `.ascendo/lock`                             | `asc run`                                            | shared    | from before its first read of the Store until after its last write, its HTML pages included |
 | Checkout | `.ascendo/lock`                             | `asc pin list`                                       | shared    | through the listing                                                                         |
+| Checkout | `.ascendo/lock`                             | `asc list`                                           | exclusive | through the inspection of all Chains                                                        |
 | Checkout | `.ascendo/lock`                             | Pin writers                                          | exclusive | through validation and publication of the selection                                         |
 | Checkout | `.ascendo/lock`                             | `asc clean`                                          | exclusive | from before it lists anything until after its last deletion                                 |
 | Chain    | `store/<harness>/turns/<chain-key>/lock`    | the Turn of an Invocation                            | exclusive | from the read of its Generations until it copied its Recording                              |
 | Chain    | `store/<harness>/sessions/<chain-key>/lock` | the Attempts of one Wave of a Chain of an Invocation | exclusive | from the read of its Generation until the Sessions and grades of the Wave are stored        |
 
 - `asc run` and `asc pin list` wait for an exclusive holder to release the checkout.
-- `asc clean` and Pin writers fail at once if another command holds the checkout.
+- `asc list`, `asc clean`, and Pin writers fail at once if another command holds the checkout.
 - A lock request of SQLite with a timeout blocks the event loop. Every wait therefore requests its lock with no wait. After each refusal it waits 1 s. On Windows, each refused request itself blocks the event loop for about 31 ms.
 - An Invocation holds one connection for each Chain. The Attempts of the Chain that overlap share it. The last of them releases the lock. The lock is thus free between the Waves.
 - An Invocation reads the Chain right after each grant. The first grant chooses the Generation. `--refresh` deletes the old Generations inside it. The first grant also writes a random mark into the Generation unless it has one. A later grant, such as that of the Second Wave, reads the Attempts of the same Generation again. It checks the Observations of all newly stored Attempts before it reuses them. An unreadable or changed Observation stops the Invocation to prevent a mix of incompatible Attempts. Another Invocation can delete the Generation in between, such as with `--refresh`. It can also start a new one of the same number. Either way the mark differs. The Invocation then stops with an error. Its Waves would otherwise mix two Generations.
@@ -568,10 +575,10 @@ The suite report of each Harness is a versioned JSON document that core exports 
 - `pessimized` of each finished Run gives every Pessimization of its Session and of each Recording that it continues: the Plugin and the reason. A Pessimization of the reason `unexplained` or `file` also gives its `cause`: the call or the line of output that caused it. The `kind` of a cause is `call` or `output`. Its `text` is redacted. A Pessimization of a Recording names the Turn as `<conversation>/<turn>`. Its cause is not in the transcript of the Run.
 - `disclosed` of each finished Run gives every Disclosure of its Session and of each Recording that it continues: the Plugin, the declared scripts that the cause names in `files`, and the `cause`. The cause has the form of the cause of a Pessimization. A Disclosure of a Recording names the Turn the same way.
 - `reused` of each finished Run and of each Grader score says whether the Session, the score, or the Votes came from the Store.
-- `versions` of each finished Run gives the Harness versions that ran its Session and those that cast its Votes. `stale` says whether one of them is not the current one.
+- `versions` of each finished Run gives the Harness versions that ran its Session and those that cast its Votes. `stale` indicates a Version Mismatch.
 - The Session details of the agent and of each Vote give the model, the outcome, the turns, the duration, the errors, the cost, and the input, output, cache-read, and cache-creation tokens of each model. They hold only what every Harness reports. The cost appears only when the Harness prices the Session.
 - The report holds the settings of each model. `settings.votes` gives the Suite default. The length of `votes` on each finished Judge grade gives the effective count.
-- `versions` of the report gives the current versions of the run Harness and of the judge Harness. `stale` gives each Condition with a stale Run: the stale Runs, the finished Runs, and the versions of the stale Runs that are not current.
+- `versions` of the report gives the current versions of the run Harness and of the judge Harness. `stale` lists each Condition with a Version Mismatch. It gives the affected Run count, the finished Run count, and the other Harness versions.
 - Each Case has its Role, its flags, its Trigger counts, its Baseline aggregates, and its difference.
 - A Verdict that counts any Cases that continue a Turn gives their count in `recordings.cases`. Its `recordings.roots` counts distinct first Turns among those Cases. Each has one Recording per Condition. `recordings.largest` counts the most Cases that descend from any one first Turn. Its share of the Verdict uses all counted Cases as the denominator. Branches of the same first Turn share its Recording. Each comparison with a Pin counts only its own matched Cases with completed Runs on both sides.
 - Each expected or unexpected Trigger gives `fired` over completed Plugin Runs. The mean scores `firedMean` and `skippedMean` each appear only when their group has a completed Run. The difference between these means can reflect which Runs fired the Trigger. Every completed Run still counts toward the score of the Case.
