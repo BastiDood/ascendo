@@ -11,15 +11,15 @@ import {
 	type ScoredRun,
 } from './index.ts';
 
-describe('run scoring', () => {
-	const defaults = { zeroOnFailure: false, propagateOnFailure: false, reused: false };
+const GRADER_DEFAULTS = { zeroOnFailure: false, propagateOnFailure: false, reused: false };
 
+describe('run scoring', () => {
 	test('takes the weighted mean of the grader scores', () => {
 		expect.assertions(1);
 
 		const run = scoreRun([
-			{ ...defaults, id: 'cites-issue', weight: 1, score: 1 },
-			{ ...defaults, id: 'fetches-once', weight: 3, score: 0 },
+			{ ...GRADER_DEFAULTS, id: 'cites-issue', weight: 1, score: 1 },
+			{ ...GRADER_DEFAULTS, id: 'fetches-once', weight: 3, score: 0 },
 		]);
 
 		expect(run).toStrictEqual({ score: 0.25, passed: false });
@@ -35,7 +35,7 @@ describe('run scoring', () => {
 		expect(
 			scoreRun([
 				{ id: 'consent', weight: 0, ...policy, score: 0.5, reused: true },
-				{ ...defaults, id: 'amount', weight: 1, score: 1 },
+				{ ...GRADER_DEFAULTS, id: 'amount', weight: 1, score: 1 },
 			]),
 		).toStrictEqual({ score: expected, passed: expected === 1 });
 	});
@@ -142,7 +142,7 @@ describe(compareRoles, () => {
 describe(summarizeCases, () => {
 	test('includes a Grader mean of zero and omits Graders with only errored Runs', () => {
 		expect.assertions(2);
-		const graders = [{ id: 'amount.ts', weight: 1, score: 0, reused: false }];
+		const graders = [{ ...GRADER_DEFAULTS, id: 'amount.ts', weight: 1, score: 0 }];
 		const [entry] = compared(
 			[{ id: 'a', role: 'target', triggers: [] }],
 			[
