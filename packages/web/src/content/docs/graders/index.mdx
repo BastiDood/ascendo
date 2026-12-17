@@ -11,6 +11,19 @@ Suppose your `support` plugin helps an agent issue refunds. A customer asks for 
 
 A **grader** checks the result of one finished [run](/docs/glossary/#run) and scores it from 0 to 1. Use [code graders](#code-graders) to check which items the agent refunded and for how much. Use a [judge](#judges) when a model needs to interpret the reply.
 
+## Decide What Must Hold
+
+Before you write a grader, decide what would make you reject a change. A favorable [verdict](/docs/verdicts/) for the whole role can hide a failure on one order.
+
+| Requirement     | Refund example                                                                | How to check it                                                                                                                                                                                                                                            |
+| --------------- | ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Absolute**    | Never refund the ineligible tea tin.                                          | Set `propagateOnFailure: true` on a grader that checks for the forbidden refund. One observed violation in a plugin run blocks the command.                                                                                                                |
+| **Tolerance**   | The reply may omit the refund timeline once in three runs.                    | Choose the allowance before running the case. In `lite`, look for at least 2/3 passes on this grader in the plugin condition. If fewer than three runs completed, you lack the full sample. Ascendo reports the counts but does not enforce the allowance. |
+| **Comparative** | Does the plugin make the agent more likely to refund the correct amount?      | Click the grader dots in the HTML report or read **Grader Pass Rates** in the terminal. Compare the plugin with the baseline. An observed drop alone does not block the command.                                                                           |
+| **Historical**  | Can the agent still refund the mug as reliably as it did at the last release? | [Compare with the pin](/docs/reports/#compare-with-the-pin) for the accepted release. A regression can block the command at the role level. Select **Plugin** in **Change since Pin** to compare this grader.                                              |
+
+Suppose the agent mentions the timeline in 0/3 runs with the plugin and 0/3 without it. The **Plugin Effect** is 0%. The reply still misses the timeline too often. If the same grader passed 3/3 plugin runs in the pin, you also have evidence of a historical drop.
+
 ## Run Scores
 
 Ascendo takes the weighted mean of the grader scores. A grader with `weight: 2` counts twice as much as one with `weight: 1`. A grader with `weight: 0` contributes nothing to the mean. If all the weights are zero, the mean is zero.

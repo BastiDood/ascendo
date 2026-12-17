@@ -53,6 +53,9 @@ Start with a [case](#case) to see what you test. Follow a [run](#run) to see wha
   `REGRESSED`, or `INCONCLUSIVE`). See [Verdicts](/docs/verdicts/).
 - <strong id="wave">Wave</strong>: a batch that gives every case of a role the same number of new
   runs on both sides. `asc run lite` performs one wave. `asc run full` can add a second.
+- <strong id="selective-confirmation">Selective confirmation</strong> means collecting extra runs
+  only for cases whose earlier results suggest a failure. Ascendo sizes waves by role. If you repeat
+  only the cases that got worse, combining both sets of results can overstate the gain.
 - <strong id="fake-server">Fake server</strong>: a stand-in for one MCP server. It lives in `+servers/<server>/`. It answers from its own SQLite database. See [Fake Servers](/docs/fake-servers/).
 - <strong id="tool">Tool</strong>: one MCP tool in a fake server. Its directory holds a manifest and
   a handler.
