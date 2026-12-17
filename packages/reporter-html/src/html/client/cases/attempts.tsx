@@ -148,20 +148,18 @@ function Grades({
 	runs: readonly RunRecord[];
 	limits: ReadonlyMap<string, FailureRate>;
 }) {
-	const grades = new Map<
-		string,
-		{ settings: string; samples: { run: FinishedRun; outcome: GraderOutcome }[] }
-	>();
+	const grades = new Map<string, { settings: string; samples: Map<number, GraderOutcome> }>();
+	const attempts: FinishedRun[] = [];
 	for (const run of runs) {
-		if (run.status === 'interrupted') continue;
-
+		if (run.status === 'interrupted' || run.graders.length === 0) continue;
+		attempts.push(run);
 		for (const outcome of run.graders) {
 			grades
 				.getOrInsertComputed(outcome.id, () => ({
 					settings: weightText(outcome, limits.get(outcome.id)),
-					samples: [],
+					samples: new Map<number, GraderOutcome>(),
 				}))
-				.samples.push({ run, outcome });
+				.samples.set(run.attempt, outcome);
 		}
 	}
 
@@ -173,42 +171,49 @@ function Grades({
 						<th scope="col" class="pr-4">
 							{conditionLabel(condition)} Graders
 						</th>
-						<th scope="col">Scores by Attempt</th>
+						<th scope="colgroup" colspan={attempts.length}>
+							Scores by Attempt
+						</th>
 					</tr>
 				</thead>
 				<tbody>
 					{Array.from(grades, ([grader, { samples, settings }]) => (
 						<tr class={FACET_ROW}>
-							<th scope="row" class="pr-4 text-left font-normal wrap-anywhere">
+							<th
+								scope="row"
+								class="min-w-28 pr-4 text-left font-normal wrap-anywhere"
+							>
 								<code title={settings}>{grader}</code>
 							</th>
-							<td>
-								<div class="flex flex-wrap gap-x-3 gap-y-1 py-1">
-									{samples.map(({ run, outcome }) => (
-										<span
-											class="flex items-center gap-1.5"
-											aria-label={`${conditionLabel(condition)} Attempt ${run.attempt}`}
-										>
-											<span class="text-muted-foreground">
-												#{run.attempt}
-											</span>
-											<Show when={run.status === 'errored'}>
-												<Icon
-													class={cn(
-														OUTCOME_ERRORED_ICON,
-														OUTCOME_ERRORED_TEXT,
-													)}
-													label="Errored Attempt"
+							{attempts.map(run => (
+								<td class="whitespace-nowrap not-last:border-r not-last:border-border/60 not-last:pr-2 not-first-of-type:pl-2">
+									<Show when={samples.get(run.attempt)} keyed>
+										{outcome => (
+											<span
+												class="flex items-center gap-1.5"
+												aria-label={`${conditionLabel(condition)} Attempt ${run.attempt}`}
+											>
+												<span class="text-muted-foreground">
+													#{run.attempt}
+												</span>
+												<Show when={run.status === 'errored'}>
+													<Icon
+														class={cn(
+															OUTCOME_ERRORED_ICON,
+															OUTCOME_ERRORED_TEXT,
+														)}
+														label="Errored Attempt"
+													/>
+												</Show>
+												<GraderScore
+													attempt={`${id}-${condition}-${run.attempt}`}
+													outcome={outcome}
 												/>
-											</Show>
-											<GraderScore
-												attempt={`${id}-${condition}-${run.attempt}`}
-												outcome={outcome}
-											/>
-										</span>
-									))}
-								</div>
-							</td>
+											</span>
+										)}
+									</Show>
+								</td>
+							))}
 						</tr>
 					))}
 				</tbody>

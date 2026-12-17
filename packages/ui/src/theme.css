@@ -91,19 +91,15 @@
 	--color-series-4: var(--series-4);
 }
 
-/* Each fallback holds the panel and its `mx-1` margins inside its area, which leaves out a scrollbar. */
 @position-try --popover-across {
 	position-area: bottom span-all;
 	justify-self: center;
-	max-width: calc(100% - --spacing(2));
 }
 
 @position-try --popover-centered {
 	position-area: none;
 	inset: 0;
 	margin: auto;
-	max-width: calc(100% - --spacing(2));
-	max-height: calc(100% - --spacing(2));
 }
 
 @layer base {
@@ -116,6 +112,11 @@
 		color: var(--foreground);
 		-webkit-font-smoothing: antialiased;
 		font-feature-settings: 'cv11', 'ss01';
+	}
+
+	[popover] {
+		max-width: 90dvw;
+		max-height: 80dvh;
 	}
 
 	[popover] thead {
