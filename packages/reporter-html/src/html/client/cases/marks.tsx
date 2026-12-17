@@ -15,6 +15,7 @@ import {
 import { formatRate } from '@ascendo/format';
 import { Icon } from '@ascendo/ui/icon.tsx';
 import { Cell, scoreFill } from '@ascendo/ui/score.tsx';
+import { badge, TONE_INFO } from '@ascendo/ui/tone.ts';
 import { Show } from 'solid-js';
 import { cn } from 'tailwind-variants';
 
@@ -28,23 +29,13 @@ import {
 import { attemptLabel } from './runs.ts';
 
 /** The flags that mark a case with an icon; the badge of a missed trigger already shows it. */
-export const FLAG = {
-	SATURATED: {
-		icon: 'icon-[lucide--gauge]',
-		label: 'The baseline already scores at least 90%. The plugin has little room to gain.',
-	},
-	MISSED: null,
-} satisfies Record<Flag, { icon: string; label: string } | null>;
+export const SATURATED_LABEL =
+	'The baseline already scores at least 90%. The plugin has little room to gain.';
 
 export function FlagIcon({ flag }: { flag: Flag }) {
-	const mark = FLAG[flag];
 	return (
-		<Show when={mark} keyed>
-			{({ icon, label }) => (
-				<span class="text-caution">
-					<Icon class={icon} label={label} />
-				</span>
-			)}
+		<Show when={flag === 'SATURATED'}>
+			<Icon class="icon-[lucide--gauge] text-caution" label={SATURATED_LABEL} />
 		</Show>
 	);
 }
@@ -82,29 +73,18 @@ function cellTitle(run: RunRecord) {
 }
 
 /** What an earlier invocation already did of an attempt. */
-export const CACHED = {
-	session: {
-		icon: 'icon-[lucide--database]',
-		label: 'This invocation took the session from the store of an earlier invocation.',
-	},
-	grade: {
-		icon: 'icon-[lucide--clipboard-check]',
-		label: 'This invocation took the grade from the store of an earlier invocation.',
-	},
-};
-
-interface CachedIconProps {
-	readonly kind: keyof typeof CACHED;
-	readonly reused: boolean;
-}
-
-export function CachedIcon({ kind, reused }: CachedIconProps) {
-	const { icon, label } = CACHED[kind];
+export function CachedIcon({ kind, reused }: { kind: 'session' | 'grade'; reused: boolean }) {
 	return (
 		<Show when={reused}>
-			<span class="flex text-muted-foreground">
-				<Icon class={icon} label={label} />
-			</span>
+			<Icon
+				class={cn(
+					'text-muted-foreground',
+					kind === 'session'
+						? 'icon-[lucide--database]'
+						: 'icon-[lucide--clipboard-check]',
+				)}
+				label={`This invocation took the ${kind} from the store of an earlier invocation.`}
+			/>
 		</Show>
 	);
 }
@@ -132,12 +112,6 @@ export function StaleIcon({
 	);
 }
 
-/** Whether a condition of a case reused its stored attempts or ran them again. */
-export const GENERATION = {
-	reused: { icon: 'icon-[lucide--recycle]', tone: 'text-muted-foreground' },
-	rerun: { icon: 'icon-[lucide--refresh-cw]', tone: 'text-caution' },
-};
-
 interface GenerationIconProps {
 	readonly condition: RunRecord['condition'];
 	/** Absent when a stop cut the condition off before its lookup. */
@@ -146,12 +120,37 @@ interface GenerationIconProps {
 
 /** The generation of a condition. Its label says why the condition reused its attempts or ran them again. */
 export function GenerationIcon({ condition, generation }: GenerationIconProps) {
-	if (typeof generation === 'undefined') return null;
-
-	const { icon, tone } = GENERATION[generation.reuse.type === 'reused' ? 'reused' : 'rerun'];
 	return (
-		<span class={cn('flex', tone)}>
-			<Icon class={icon} label={generationText(condition, generation)} />
+		<Show when={generation} keyed>
+			{generation => (
+				<GenerationBadge
+					reused={generation.reuse.type === 'reused'}
+					label={generationText(condition, generation)}
+				/>
+			)}
+		</Show>
+	);
+}
+
+const RERUN = badge({
+	class: 'border-current/40 bg-current/10 text-violet-700 dark:bg-current/15 dark:text-violet-300',
+});
+
+/** Whether a condition of a case reused its stored attempts or ran them again. */
+export function GenerationBadge({ reused, label }: { reused: boolean; label: string }) {
+	let tone: string;
+	let icon: string;
+	if (reused) {
+		tone = TONE_INFO;
+		icon = 'icon-[lucide--recycle]';
+	} else {
+		tone = RERUN;
+		icon = 'icon-[lucide--refresh-cw]';
+	}
+
+	return (
+		<span class={tone}>
+			<Icon class={icon} label={label} />
 		</span>
 	);
 }
@@ -258,9 +257,7 @@ export function Outcome({ run }: { run: RunRecord }) {
 			);
 		case 'completed':
 			return (
-				<span class={cn('text-loss', { 'text-gain': run.passed })}>
-					{formatRate(run.score)}
-				</span>
+				<span class={run.passed ? 'text-gain' : 'text-loss'}>{formatRate(run.score)}</span>
 			);
 	}
 }

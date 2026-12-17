@@ -1,6 +1,7 @@
 import { conditionLabel, type Report, type Role, type RunRecord } from '@ascendo/core';
 import { formatRate } from '@ascendo/format';
 import { axisOf } from '@ascendo/ui/axis.ts';
+import { RATE_GRID } from '@ascendo/ui/charts.tsx';
 import { Pill } from '@ascendo/ui/pill.tsx';
 import { PassHatK, type Reliability } from '@ascendo/ui/role-reliability.tsx';
 import { max, min } from 'd3-array';
@@ -104,20 +105,24 @@ export function AllPassPreview({ curves }: { curves: readonly Reliability[] }) {
 				tone="neutral"
 				title={`The chance that all ${k} attempts pass.`}
 			>
-				{rates.map(({ condition, rate }, index) => (
-					<>
-						<Show when={index !== 0}>
-							<span class="text-muted-foreground">{'→'}</span>
-						</Show>
-						<span
-							class={cn('text-muted-foreground', {
-								'font-semibold text-foreground': condition === 'plugin',
-							})}
-						>
-							{formatRate(rate)}
-						</span>
-					</>
-				))}
+				<span class={cn('comparison-values', RATE_GRID)}>
+					{rates.map(({ condition, rate }, index) => (
+						<>
+							<Show when={index !== 0}>
+								<span class="justify-self-center text-muted-foreground">{'→'}</span>
+							</Show>
+							<span
+								class={
+									condition === 'plugin'
+										? 'justify-self-start font-semibold text-foreground only:col-start-3'
+										: 'justify-self-end text-muted-foreground'
+								}
+							>
+								{formatRate(rate)}
+							</span>
+						</>
+					))}
+				</span>
 			</Pill>
 		</Show>
 	);

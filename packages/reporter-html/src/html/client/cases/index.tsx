@@ -2,37 +2,33 @@ import {
 	conditionLabel,
 	graderComparisons,
 	passDrops,
+	pluginReadings,
 	roleTitle,
 	ROLES,
-	triggerName,
 	type GraderComparison,
-	type PassDrop,
+	type PluginReading,
 	type Report,
-	type ReportedCase,
 	type RunRecord,
 } from '@ascendo/core';
-import {
-	formatDollarChange,
-	formatDollars,
-	formatGain,
-	formatPassCount,
-	formatRate,
-} from '@ascendo/format';
-import { Change, changeBadge, DOT_REFERENCE, DOT_SUBJECT, Shift } from '@ascendo/ui/charts.tsx';
+import { formatDollarChange, formatDollars, formatRate } from '@ascendo/format';
+import { changeBadge, DOT_REFERENCE, DOT_SUBJECT } from '@ascendo/ui/charts.tsx';
 import { Icon } from '@ascendo/ui/icon.tsx';
-import { PopoverButton, PopoverPanel } from '@ascendo/ui/popover.tsx';
+import { Popover, PopoverButton, PopoverPanel } from '@ascendo/ui/popover.tsx';
 import { RoleReliability, type Reliability } from '@ascendo/ui/role-reliability.tsx';
 import { RoleLabel } from '@ascendo/ui/role.tsx';
-import { Cell, SCORE_SCALE, scoreFill } from '@ascendo/ui/score.tsx';
+import { Cell, SCORE_SCALE } from '@ascendo/ui/score.tsx';
 import { ShiftPlot } from '@ascendo/ui/shift-plot.tsx';
 import { TONE_NEUTRAL } from '@ascendo/ui/tone.ts';
-import { TriggerBadge, TriggerButton, TriggerPanel } from '@ascendo/ui/trigger.tsx';
+import { TriggerBadge, TriggerSummary, triggerTotals } from '@ascendo/ui/trigger.tsx';
 import type { JSX } from '@solidjs/web';
 import { Show } from 'solid-js';
 import { cn } from 'tailwind-variants';
 
 import { COMPARED } from '#html/client/ui/labels.ts';
 import {
+	PILL_BUTTON,
+	CRITICAL,
+	UNRESOLVED,
 	OUTCOME_ERRORED_ICON,
 	OUTCOME_ERRORED_TEXT,
 	OUTCOME_INTERRUPTED_ICON,
@@ -40,15 +36,23 @@ import {
 } from '#html/client/ui/marks.ts';
 
 import { Attempts } from './attempts.tsx';
-import { meanCostOf } from './cost.ts';
-import { CaseDiagnostics, PassWarning } from './diagnostics.tsx';
 import {
-	CACHED,
+	TriggerDetails,
+	PassWarning,
+	Diagnostic,
+	diagnosticsOf,
+	type Finding,
+	diagnostic,
+	UNEXPECTED,
+} from './diagnostics.tsx';
+import { GraderDots, GraderTable, Metric } from './graders.tsx';
+import {
+	CachedIcon,
 	CELL_INTERRUPTED,
 	CELL_ERRORED,
-	FLAG,
+	SATURATED_LABEL,
 	FlagIcon,
-	GENERATION,
+	GenerationBadge,
 	GenerationIcon,
 	DISCLOSED,
 	PESSIMIZED,
@@ -56,99 +60,136 @@ import {
 	STALE_ICON,
 	STALE_LABEL,
 } from './marks.tsx';
+import { passSample, scoreSample } from './metrics.ts';
 import { AllPassPreview, curvesOf, kAxisOf, shortfallOf, type Shortfall } from './reliability.tsx';
 import { rowsOf, type CaseRow } from './runs.ts';
 import { shiftsOf } from './shift.ts';
 
 const LEGEND = 'legend-cases';
 
-const CRITICAL = 'icon-[lucide--triangle-alert] text-loss';
-const UNRESOLVED = 'icon-[lucide--circle-alert] text-orange-700 dark:text-orange-400';
-const SEVERITY_CRITICAL = -1;
-const SEVERITY_UNRESOLVED = 0;
-const SEVERITY_LOST_MAJORITY = 1;
-const SEVERITY_PASS_RATE_DROP = 2;
-const SEVERITY_NONE = 3;
-type Severity = ReturnType<typeof severityOf>;
+const DIAGNOSTICS =
+	'case-diagnostics col-start-1 flex min-h-5 max-w-36 flex-wrap items-center gap-1 pe-2 @max-[52rem]:max-w-26';
+const SCORE = '@min-[52rem]:col-start-3 @min-[52rem]:ms-3 @6xl:ms-6';
+const COST = '@min-[52rem]:col-span-4 @min-[52rem]:col-start-4 @min-[52rem]:ms-3 @6xl:ms-6';
+const PASSED = 'col-span-3 col-start-9 row-start-1 ms-2 @6xl:ms-6';
+const RUNS = '@min-[68rem]:col-start-8 @min-[68rem]:ms-6';
+const GRADERS = '@min-[68rem]:col-start-12 @min-[68rem]:ms-6';
+const TRIGGERS = '@min-[68rem]:col-start-13 @min-[68rem]:ms-6';
+const CACHE = '@min-[68rem]:col-start-14 @min-[68rem]:ms-6';
+const MOBILE_METRIC =
+	'@max-[52rem]:col-span-full @max-[52rem]:flex @max-[52rem]:flex-wrap @max-[52rem]:items-center @max-[52rem]:justify-between @max-[52rem]:gap-1 @max-[52rem]:has-[>:only-child]:hidden';
+const LABEL = 'hidden text-[11px] text-muted-foreground @max-[52rem]:block';
+const COST_VALUES =
+	'contents @max-[52rem]:grid @max-[52rem]:min-w-36 @max-[52rem]:grid-cols-[minmax(4.5ch,max-content)_0.875em_minmax(4.5ch,max-content)_1fr] @max-[52rem]:items-baseline @max-[52rem]:gap-x-0.75';
 
 /**
  * Every case of the report, grouped by role, one line each. A role opens into its reliability and
- * the shift of each of its cases, then its cases. A line opens into the attempts of the case. The
- * header and every line are subgrids of one grid, so that each column fits its widest cell and the
- * triggers take the rest of the width.
+ * the shift of each of its cases, then its cases. Each summary opens a popover. The
+ * header and every line are subgrids of one grid. Corresponding columns stay aligned across Roles.
  */
 export function CaseList({ report }: { report: Report }) {
 	const rows = rowsOf(report);
-	const byRole = Map.groupBy(rows, ({ summary }) => summary.role);
 	const dropsByCase = Map.groupBy(passDrops(report), ({ id }) => id);
-	// Graders belong to their case. The list therefore gives them one cell rather than a column each.
-	const template = 'repeat(7, max-content) minmax(max-content, 1fr)';
+
+	const lines = rows
+		.map(row => {
+			const { summary } = row;
+			const drops = dropsByCase.get(summary.id);
+			const readings = pluginReadings(summary, report.pin);
+			const findings = diagnosticsOf(summary, readings, drops);
+			const severity = findings[0]?.severity ?? Number.POSITIVE_INFINITY;
+
+			const triggerRows = readings.filter(
+				({ runs, triggers }) => runs > 0 && triggers.length > 0,
+			);
+			const graders = graderComparisons(summary, report.pin);
+
+			return { row, triggerRows, graders, findings, severity };
+		})
+		.toArray();
+
+	const columns = new Set<CaseColumn>();
+	for (const {
+		row: { summary, costs, runs, baseline },
+		findings,
+		graders,
+		triggerRows,
+	} of lines) {
+		if (findings.length > 0) columns.add('diagnostics');
+		if (summary.plugin.summary.runs > 0 || summary.baseline.summary.runs > 0) {
+			columns.add('measured');
+		}
+		if (costs.from !== null || costs.to !== null) columns.add('cost');
+		if (runs.length + baseline.runs.length > 0) columns.add('runs');
+		if (graders.length > 0) columns.add('graders');
+		if (triggerRows.length > 0) columns.add('triggers');
+		if (typeof summary.generations.plugin !== 'undefined') columns.add('cache');
+	}
+
+	const byRole = Map.groupBy(lines, ({ row }) => row.summary.role);
 	const curves = curvesOf(report);
+
 	return (
 		<div class="@container overflow-x-auto text-xs">
-			<div
-				class="grid min-w-max gap-x-4 @6xl:gap-x-8"
-				style={{ 'grid-template-columns': template }}
-			>
+			<div class="case-grid grid min-w-0 grid-cols-[max-content_minmax(0,1fr)_repeat(12,max-content)]">
 				{ROLES.map(role => {
-					const members = byRole.get(role) ?? [];
+					const members = byRole.get(role);
+					if (typeof members === 'undefined') return null;
+
 					const roleCurves = curves.get(role) ?? [];
 					const k = kAxisOf(roleCurves);
 					const shortfall = shortfallOf(report, role, roleCurves);
 					const shifts = shiftsOf(members);
-					const ordered = members
-						.map(row => {
-							const drops = dropsByCase.get(row.summary.id) ?? [];
-							const severity = severityOf(row.summary, drops);
-							return { row, drops, severity } as const;
-						})
-						.sort((a, b) => {
-							if (a.severity !== b.severity) return a.severity - b.severity;
-							const first = a.row.summary.id;
-							const second = b.row.summary.id;
-							if (first === second) return 0;
-							return first < second ? -1 : 1;
-						});
+
+					const ordered = members.sort((a, b) => {
+						if (a.severity !== b.severity) return a.severity - b.severity;
+
+						const first = a.row.summary.id;
+						const second = b.row.summary.id;
+						if (first === second) return 0;
+						return first < second ? -1 : 1;
+					});
+
 					return (
-						<Show when={members.length > 0}>
-							<details
-								open
-								class="group/role col-span-full grid grid-cols-subgrid details-content:col-span-full details-content:grid details-content:grid-cols-subgrid"
-							>
-								<summary class="col-span-full flex h-8 cursor-pointer list-none items-center gap-2 border-b bg-muted/40 px-2 text-xs text-muted-foreground select-none hover:bg-muted/60">
-									<span class="flex w-4">
-										<span class="icon-[lucide--chevron-right] group-open/role:hidden" />
-										<span class="hidden icon-[lucide--chevron-down] group-open/role:inline-block" />
-									</span>
-									<span class="font-semibold text-foreground">
-										<RoleLabel role={role}>{roleTitle(role)}</RoleLabel>
-									</span>
-									<span class={TONE_NEUTRAL}>
-										{members.length} {members.length === 1 ? 'Case' : 'Cases'}
-									</span>
-									<span class="ml-4 empty:hidden">
-										<AllPassPreview curves={roleCurves} />
-									</span>
-								</summary>
-								<Show when={k !== null || shifts.length > 0}>
-									<RolePanel
-										curves={roleCurves}
-										k={k}
-										shortfall={shortfall}
-										shifts={shifts}
-									/>
-								</Show>
-								<ColumnHeader />
-								{ordered.map(({ row, drops, severity }) => (
-									<CaseLine
-										row={row}
-										report={report}
-										drops={drops}
-										severity={severity}
-									/>
-								))}
-							</details>
-						</Show>
+						<details
+							open
+							class="group/role col-span-full grid grid-cols-subgrid details-content:col-span-full details-content:grid details-content:grid-cols-subgrid"
+						>
+							<summary class="col-span-full flex min-h-8 cursor-pointer list-none flex-wrap items-center gap-2 border-b bg-muted/40 px-2 text-xs text-muted-foreground select-none hover:bg-muted/60">
+								<span class="flex w-4">
+									<span class="icon-[lucide--chevron-right] group-open/role:hidden" />
+									<span class="hidden icon-[lucide--chevron-down] group-open/role:inline-block" />
+								</span>
+								<span class="font-semibold text-foreground">
+									<RoleLabel role={role}>{roleTitle(role)}</RoleLabel>
+								</span>
+								<span class={TONE_NEUTRAL}>
+									{members.length} {members.length === 1 ? 'Case' : 'Cases'}
+								</span>
+								<span class="ml-auto empty:hidden">
+									<AllPassPreview curves={roleCurves} />
+								</span>
+							</summary>
+							<Show when={k !== null || shifts.length > 0}>
+								<RolePanel
+									curves={roleCurves}
+									k={k}
+									shortfall={shortfall}
+									shifts={shifts}
+								/>
+							</Show>
+							<ColumnHeader columns={columns} />
+							{ordered.map(({ row, triggerRows, graders, findings }) => (
+								<CaseLine
+									row={row}
+									report={report}
+									columns={columns}
+									triggerRows={triggerRows}
+									graders={graders}
+									findings={findings}
+								/>
+							))}
+						</details>
 					);
 				})}
 			</div>
@@ -156,17 +197,10 @@ export function CaseList({ report }: { report: Report }) {
 	);
 }
 
-function severityOf({ enforcement, plugin }: ReportedCase, drops: readonly PassDrop[]) {
-	if (enforcement.failed.length > 0) return SEVERITY_CRITICAL;
-	if (enforcement.unresolved.length > 0 || plugin.summary.runs === 0) return SEVERITY_UNRESOLVED;
-	if (drops.some(({ lostMajority }) => lostMajority)) return SEVERITY_LOST_MAJORITY;
-	return drops.length > 0 ? SEVERITY_PASS_RATE_DROP : SEVERITY_NONE;
-}
-
 /** What a role shows before its cases: how reliably it passes and how each case shifted. */
 function RolePanel({ curves, k, shortfall, shifts }: RolePanelProps) {
 	return (
-		<div class="col-span-full border-b">
+		<div class="col-span-full overflow-clip border-b">
 			{/* The list scrolls sideways. The panel therefore takes the width of the scroll container, which a container query gives. It also stays in view. */}
 			<div class="sticky left-0 flex w-[100cqw] flex-col items-center gap-2 px-3 py-3">
 				<Show when={curves.length > 1}>
@@ -208,165 +242,293 @@ function ConditionKey() {
 }
 /** The errored runs that end the reliability curves of a role before its planned runs. */
 function ErroredKey({ shortfall: { errored, depth, planned } }: { shortfall: Shortfall }) {
+	let subject: string;
+	let label: string;
+	if (errored === 1) {
+		subject = 'A run';
+		label = 'Error';
+	} else {
+		subject = `${errored} runs`;
+		label = 'Errors';
+	}
+
 	return (
 		<span
 			class="flex items-center gap-1.5"
-			title={`${errored === 1 ? 'A run' : `${errored} runs`} errored. \`pass^k\` therefore ends at \`k = ${depth}\` of ${planned} planned runs. The next \`asc run full\` runs them again.`}
+			title={`${subject} errored. \`pass^k\` therefore ends at \`k = ${depth}\` of ${planned} planned runs. The next \`asc run full\` runs them again.`}
 		>
 			<span class={cn(OUTCOME_ERRORED_ICON, OUTCOME_ERRORED_TEXT)} />
-			{errored} {errored === 1 ? 'Error' : 'Errors'}
+			{errored} {label}
 		</span>
 	);
 }
 
-/** The names of the columns of the case lines, right above the lines of each role. */
-function ColumnHeader() {
+/** All Roles share one set of columns to keep their Case rows aligned. */
+type CaseColumn = 'diagnostics' | 'cost' | 'runs' | 'measured' | 'graders' | 'triggers' | 'cache';
+type CaseColumns = ReadonlySet<CaseColumn>;
+
+function ColumnHeader({ columns }: { columns: CaseColumns }) {
 	return (
-		<div class="col-span-full grid h-7 grid-cols-subgrid items-center border-b px-2 text-xs whitespace-nowrap text-muted-foreground">
-			<span />
-			<span>Case</span>
-			<span>{COMPARED}</span>
-			<span title="The mean cost of a completed attempt.">Cost</span>
-			<span>Runs</span>
-			<span
-				class="text-right"
-				title="The completed attempts that scored 100%, out of all completed attempts."
-			>
-				Passed
-			</span>
-			<span title="The mean score of each grader of the case with the plugin.">Graders</span>
-			<span>Triggers</span>
+		<div class="case-head @max-[68rem]:hidden col-span-full grid h-7 grid-cols-subgrid items-center border-b px-2 text-xs whitespace-nowrap text-muted-foreground">
+			<Show when={columns.has('diagnostics')}>
+				<span class={DIAGNOSTICS}>Diagnostics</span>
+			</Show>
+			<span class="col-start-2">Case</span>
+			<Show when={columns.has('measured')}>
+				<span class={SCORE}>{COMPARED}</span>
+			</Show>
+			<Show when={columns.has('cost')}>
+				<span class={COST} title="Mean cost per completed Attempt">
+					Cost
+				</span>
+			</Show>
+			<Show when={columns.has('runs')}>
+				<span class={RUNS}>Runs</span>
+			</Show>
+			<Show when={columns.has('measured')}>
+				<span title="Completed Runs with full credit" class={cn(PASSED, 'text-right')}>
+					Passed
+				</span>
+			</Show>
+			<Show when={columns.has('graders')}>
+				<span class={GRADERS} title="Mean Score of each Grader with the Plugin">
+					Graders
+				</span>
+			</Show>
+			<Show when={columns.has('triggers')}>
+				<span class={TRIGGERS}>Triggers</span>
+			</Show>
+			<Show when={columns.has('cache')}>
+				<span class={CACHE} title="Plugin Attempt reuse">
+					Cache
+				</span>
+			</Show>
 		</div>
 	);
 }
 
-function CaseLine({ row, report, drops, severity }: CaseLineProps) {
-	const { confidence, pin } = report;
+function CaseLine({ row, report, columns, graders, triggerRows, findings }: CaseLineProps) {
 	const { summary, baseline, runs } = row;
-	const { plugin, flags, triggers } = summary;
-	const { runs: total, passes, interval, mean } = plugin.summary;
-	const graders = graderComparisons(summary);
-	const popover = `graders-${summary.id}`;
-	const firing = {
-		id: `case-triggers-${summary.id}`,
-		runs: total,
-		results: [
-			...triggers.expected.map(trigger => ({
-				name: triggerName(trigger),
-				fired: trigger.fired,
-			})),
-			...triggers.unexpected.map(trigger => ({
-				name: triggerName(trigger),
-				fired: trigger.fired,
-				unexpected: true as const,
-			})),
-		],
-	};
+	const { plugin, flags } = summary;
+	const current = plugin.summary;
+	const reference = baseline.result.summary;
+	const { interval } = current;
+
+	const name = `case-${summary.id}`;
+	const severity = findings[0]?.severity;
+
 	return (
-		<>
-			<details
-				id={`case-${summary.id}`}
-				class="group col-span-full grid scroll-mt-24 grid-cols-subgrid border-b target:bg-muted/50 details-content:col-span-full"
+		<section
+			id={name}
+			class="case-line @max-[68rem]:gap-y-1 col-span-full grid min-h-9 grid-cols-subgrid items-center border-b px-2 py-1 text-xs whitespace-nowrap target:bg-muted/50"
+		>
+			<Show when={columns.has('diagnostics')}>
+				<div class={DIAGNOSTICS}>
+					{findings.map(finding => (
+						<Diagnostic id={summary.id} finding={finding} />
+					))}
+				</div>
+			</Show>
+			<span class="case-name col-start-2 row-start-1 whitespace-normal wrap-anywhere flex items-center gap-2">
+				<code class={diagnostic.caseId({ severity })}>{summary.id}</code>
+				{flags.map(flag => (
+					<FlagIcon flag={flag} />
+				))}
+			</span>
+			<Show when={columns.has('measured')}>
+				<div class={cn('case-score', SCORE, MOBILE_METRIC)}>
+					<span class={LABEL}>{COMPARED}</span>
+					<Metric
+						track
+						from={scoreSample(reference.mean)}
+						to={scoreSample(current.mean)}
+					/>
+				</div>
+			</Show>
+			<Show when={columns.has('cost')}>
+				<div
+					class={cn(
+						'case-cost grid grid-cols-subgrid items-center gap-x-0.75',
+						COST,
+						MOBILE_METRIC,
+					)}
+				>
+					<span class={LABEL}>Cost</span>
+					<CostShift {...row.costs} />
+				</div>
+			</Show>
+			<Show when={columns.has('measured')}>
+				<span
+					class={cn(
+						'case-passed grid grid-cols-subgrid items-center gap-x-0.75 @max-[38rem]:text-[11px]',
+						PASSED,
+					)}
+					title={
+						typeof interval === 'undefined'
+							? ''
+							: `The pass rate of the Plugin lies between ${formatRate(interval.lower)} and ${formatRate(interval.upper)} with ${formatRate(report.confidence)} confidence.`
+					}
+				>
+					<Metric from={passSample(reference)} to={passSample(current)} />
+				</span>
+			</Show>
+			<Show
+				when={
+					columns.has('runs') ||
+					columns.has('graders') ||
+					columns.has('triggers') ||
+					columns.has('cache')
+				}
 			>
-				<summary class="col-span-full grid h-9 cursor-pointer list-none grid-cols-subgrid items-center px-2 whitespace-nowrap group-open:bg-muted/20 hover:bg-muted/40">
-					<span class="flex w-4 text-muted-foreground">
-						<CaseMark severity={severity} />
-					</span>
-					<span class="flex items-center gap-2">
-						<span
-							class={cn('font-mono', {
-								'text-loss': severity === SEVERITY_CRITICAL,
-								'text-orange-700 dark:text-orange-400':
-									severity >= SEVERITY_UNRESOLVED &&
-									severity <= SEVERITY_LOST_MAJORITY,
-								'text-caution': severity === SEVERITY_PASS_RATE_DROP,
-							})}
+				<div class="case-facets contents @max-[68rem]:col-span-full @max-[68rem]:grid @max-[68rem]:grid-flow-col @max-[68rem]:auto-cols-fr @max-[68rem]:items-center @max-[68rem]:gap-2">
+					<Show when={columns.has('runs')}>
+						<Facet
+							name={name}
+							title="Attempts"
+							available={runs.length + baseline.runs.length > 0}
+							preview={
+								<span class="flex flex-col gap-0.5">
+									<RunStrip runs={baseline.runs} />
+									<RunStrip runs={runs} />
+								</span>
+							}
 						>
-							{summary.id}
-						</span>
-						<span class="ml-auto flex items-center gap-2 pl-1 empty:hidden">
-							{flags.map(flag => (
-								<FlagIcon flag={flag} />
-							))}
+							<Attempts id={summary.id} row={row} />
+						</Facet>
+					</Show>
+					<Show when={columns.has('graders')}>
+						<Facet
+							name={name}
+							title="Graders"
+							available={graders.length > 0}
+							preview={<GraderDots graders={graders} />}
+						>
+							<GraderTable id={name} graders={graders} />
+						</Facet>
+					</Show>
+					<Show when={columns.has('triggers')}>
+						<div
+							class={cn(
+								TRIGGERS,
+								'case-triggers flex flex-wrap items-center gap-1 @min-[52rem]:max-w-36 @max-[52rem]:justify-center',
+							)}
+						>
+							{[false, true].map(unexpected => {
+								const rows = triggerRows
+									.map(({ source, runs, triggers }) => ({
+										source,
+										runs,
+										triggers: triggers.filter(
+											trigger => trigger.unexpected === unexpected,
+										),
+									}))
+									.filter(({ triggers }) => triggers.length > 0);
+								const [first] = rows;
+								if (typeof first === 'undefined') return null;
+								const label = unexpected
+									? 'Unexpected Triggers'
+									: 'Expected Triggers';
+								return (
+									<Popover
+										id={`${label}-${name}`}
+										label={label}
+										class={cn(PILL_BUTTON, 'min-h-7 gap-1')}
+										trigger={
+											<>
+												<Show when={first.source === 'Pin'}>Pin</Show>
+												<TriggerSummary
+													{...triggerTotals(first.triggers, first.runs)}
+												/>
+											</>
+										}
+									>
+										<TriggerDetails rows={rows} caseId={summary.id} />
+									</Popover>
+								);
+							})}
+						</div>
+					</Show>
+					<Show when={columns.has('cache')}>
+						<span class={cn(CACHE, 'case-cache flex justify-center')}>
 							<GenerationIcon
 								condition="plugin"
 								generation={summary.generations.plugin}
 							/>
 						</span>
-					</span>
-					<Shift from={baseline.result.summary.mean} to={mean} change />
-					<CostShift from={meanCostOf(baseline.runs)} to={meanCostOf(runs)} />
-					<span class="flex flex-col gap-0.5">
-						<RunStrip runs={baseline.runs} />
-						<RunStrip runs={runs} />
-					</span>
-					<span
-						class="flex justify-end gap-1.5"
-						title={
-							typeof interval === 'undefined'
-								? ''
-								: `The pass rate of the plugin lies between ${formatRate(interval.lower)} and ${formatRate(interval.upper)} with ${formatRate(confidence)} confidence.`
-						}
-					>
-						<Show when={baseline.result.summary.runs !== 0}>
-							<span class="text-muted-foreground">
-								{baseline.result.summary.passes}/{baseline.result.summary.runs}{' '}
-								{'→'}
-							</span>
-						</Show>
-						{total === 0 ? null : `${passes}/${total}`}
-					</span>
-					<GraderDots id={popover} graders={graders} />
-					<Show when={total > 0} fallback={<span />}>
-						<TriggerButton {...firing} />
 					</Show>
-				</summary>
-				<div class="sticky left-0 w-[100cqw] overflow-x-auto border-t bg-muted/20 pr-2 pl-9">
-					<CaseDiagnostics summary={summary} pin={pin} drops={drops} />
-					<Attempts id={summary.id} row={row} />
 				</div>
-			</details>
-			<Show when={total > 0}>
-				<TriggerPanel {...firing} />
 			</Show>
-			<Show when={graders.length > 0}>
-				<PopoverPanel id={popover}>
-					<GraderTable graders={graders} />
-				</PopoverPanel>
-			</Show>
-		</>
+		</section>
 	);
 }
 
-function CaseMark({ severity }: { severity: Severity }) {
-	switch (severity) {
-		case SEVERITY_CRITICAL:
-			return <Icon class={CRITICAL} label="Propagated Failure" />;
-		case SEVERITY_UNRESOLVED:
-			return <Icon class={UNRESOLVED} label="Unresolved Evidence" />;
-		case SEVERITY_NONE:
-			return <span class="icon-[lucide--chevron-right] group-open:rotate-90" />;
-		case SEVERITY_LOST_MAJORITY:
-		case SEVERITY_PASS_RATE_DROP:
-			return <PassWarning lostMajority={severity === SEVERITY_LOST_MAJORITY} />;
-	}
+interface FacetProps {
+	readonly name: string;
+	readonly title: string;
+	readonly available: boolean;
+	readonly preview: JSX.Element;
+	readonly children: JSX.Element;
+}
+
+/** Keep the Case and its neighbors in place while the User inspects the evidence. */
+function Facet({ name, title, available, preview, children }: FacetProps) {
+	const slot = title === 'Attempts' ? RUNS : GRADERS;
+	return (
+		<Show when={available} fallback={<span class={slot} />}>
+			<Popover
+				id={`${title}-${name}`}
+				label={title}
+				class={cn(
+					slot,
+					'case-facet flex min-h-7 w-fit max-w-full items-center gap-1 rounded-md border px-1.5 py-0.5 hover:bg-muted @max-[52rem]:w-full @max-[52rem]:flex-wrap @max-[52rem]:justify-center @max-[38rem]:self-stretch',
+				)}
+				trigger={
+					<>
+						<span class="hidden text-[11px] text-muted-foreground @min-[38rem]:@max-[68rem]:block">
+							{title}
+						</span>
+						<span class="flex max-w-full flex-wrap items-center justify-center gap-1 *:max-w-full">
+							{preview}
+						</span>
+					</>
+				}
+			>
+				{children}
+			</Popover>
+		</Show>
+	);
 }
 
 /** The mean cost of an attempt: the baseline, then the plugin, and then the change. */
 function CostShift({ from, to }: { from: number | null; to: number | null }) {
-	return to === null ? (
-		<span />
-	) : (
-		<span class="flex items-baseline gap-1.5">
-			{from === null ? null : (
-				<span class="text-muted-foreground">
-					{formatDollars(from)} {'→'}
-				</span>
-			)}
-			{formatDollars(to)}
-			{from === null ? null : (
-				<span class={changeBadge(from - to)}>{formatDollarChange(to - from)}</span>
-			)}
+	if (from !== null && to !== null) {
+		const delta = to - from;
+		return (
+			<span class={COST_VALUES}>
+				<span class="justify-self-end text-muted-foreground">{formatDollars(from)}</span>
+				<span class="justify-self-center text-muted-foreground">{'\u2192'}</span>
+				<span class="justify-self-start">{formatDollars(to)}</span>
+				<span class={changeBadge(-delta)}>{formatDollarChange(delta)}</span>
+			</span>
+		);
+	}
+	let title: string;
+	let alignment: string;
+	let value: number;
+	if (from === null) {
+		if (to === null) return null;
+		title = 'Plugin';
+		alignment = 'col-start-3 justify-self-start';
+		value = to;
+	} else {
+		title = 'Baseline';
+		alignment = 'justify-self-end';
+		value = from;
+	}
+
+	return (
+		<span class={cn(COST_VALUES, 'text-muted-foreground')} title={title}>
+			<span class={alignment}>{formatDollars(value)}</span>
 		</span>
 	);
 }
@@ -374,7 +536,7 @@ function CostShift({ from, to }: { from: number | null; to: number | null }) {
 /** One cell for each attempt of a condition, colored by its score. */
 function RunStrip({ runs }: { runs: readonly RunRecord[] }) {
 	return (
-		<span class="flex gap-px">
+		<span class="flex min-h-2.5 max-w-42 flex-wrap gap-0.5">
 			{runs.map(run => (
 				<RunCell run={run} />
 			))}
@@ -382,95 +544,13 @@ function RunStrip({ runs }: { runs: readonly RunRecord[] }) {
 	);
 }
 
-/** A missing Plugin mean leaves the dot neutral. The Baseline still opens. */
-function GraderDots({ id, graders }: { id: string; graders: readonly GraderComparison[] }) {
-	return (
-		<Show when={graders.length > 0} fallback={<span />}>
-			<PopoverButton
-				id={id}
-				label="Compare Grader mean scores and pass rates"
-				class="flex h-6 items-center gap-1 rounded-md border px-1.5 hover:bg-muted"
-				trigger={graders.map(({ plugin }) => (
-					<GraderDot mean={plugin?.mean} />
-				))}
-			/>
-		</Show>
-	);
-}
-
-/** Each Grader can gain partial credit while passing fewer Runs. */
-function GraderTable({ graders }: { graders: readonly GraderComparison[] }) {
-	return (
-		<table class="text-right text-xs whitespace-nowrap tabular-nums">
-			<caption class="sr-only">Grader mean scores and pass rates</caption>
-			<thead class="text-muted-foreground">
-				<tr class="*:pb-2 *:font-medium">
-					<th scope="col" class="text-left">
-						Grader
-					</th>
-					<th scope="col" class="pl-3">
-						Baseline
-					</th>
-					<th scope="col" class="pl-3">
-						Plugin
-					</th>
-					<th scope="col" class="pl-3" title="Plugin minus Baseline">
-						Observed Gain
-					</th>
-				</tr>
-			</thead>
-			{graders.map(({ id, baseline, plugin, meanChange, passRateChange }) => (
-				<tbody class="border-t">
-					<tr>
-						<th scope="rowgroup" colspan={4} class="pt-2 pb-1 text-left font-medium">
-							<span class="flex items-center gap-1.5">
-								<GraderDot mean={plugin?.mean} />
-								<code class="max-w-64 wrap-anywhere whitespace-normal">{id}</code>
-							</span>
-						</th>
-					</tr>
-					<tr class="h-6">
-						<th scope="row" class="text-left font-normal">
-							Mean Score
-						</th>
-						<td class="text-muted-foreground">
-							{typeof baseline === 'undefined' ? '-' : formatRate(baseline.mean)}
-						</td>
-						<td>{typeof plugin === 'undefined' ? '-' : formatRate(plugin.mean)}</td>
-						<GainCell delta={meanChange} />
-					</tr>
-					<tr class="h-6 *:pb-2">
-						<th scope="row" class="text-left font-normal">
-							Pass Rate
-						</th>
-						<td class="text-muted-foreground">{formatPassCount(baseline)}</td>
-						<td>{formatPassCount(plugin)}</td>
-						<GainCell delta={passRateChange} />
-					</tr>
-				</tbody>
-			))}
-		</table>
-	);
-}
-
-function GraderDot({ mean }: { mean: number | undefined }) {
-	const fill = typeof mean === 'undefined' ? 'bg-muted' : scoreFill(mean);
-	return <span class={cn('size-2.5 shrink-0 rounded-full', fill)} />;
-}
-
-function GainCell({ delta }: { delta: number | undefined }) {
-	return (
-		<td class="pl-3">
-			{typeof delta === 'undefined' ? '-' : <Change delta={delta} format={formatGain} />}
-		</td>
-	);
-}
-
 interface CaseLineProps {
 	readonly row: CaseRow;
 	readonly report: Report;
-	readonly drops: readonly PassDrop[];
-	readonly severity: Severity;
+	readonly columns: CaseColumns;
+	readonly graders: readonly GraderComparison[];
+	readonly triggerRows: readonly PluginReading[];
+	readonly findings: readonly Finding[];
 }
 
 interface RolePanelProps {
@@ -520,14 +600,15 @@ export function CaseLegendPanel({ confidence }: { confidence: number }) {
 /** What every mark of the case list means. */
 function CaseKey({ confidence }: { confidence: number }) {
 	return (
-		<dl class="grid w-lg max-w-full grid-cols-[5.5rem_max-content_1fr] gap-x-4 gap-y-3 text-sm">
+		<dl class="grid grid-cols-[5.5rem_max-content_minmax(0,1fr)] gap-x-4 gap-y-3 text-sm">
 			<dt class="font-medium">Runs</dt>
 			<dd class={KEY_LIST}>
 				<p class="col-span-2">
 					Each cell matches the mark beside its attempt in the color of its score.
 				</p>
 				<p class="col-span-2">
-					The upper strip is the baseline. The lower strip is the plugin.
+					The upper strip shows Baseline Attempts. The lower strip shows Plugin Attempts.
+					Select either strip for scores by Attempt and Grader.
 				</p>
 				<KeyMark mark={<Cell fill={CELL_INTERRUPTED} />}>
 					A stop cut the attempt off.
@@ -550,19 +631,20 @@ function CaseKey({ confidence }: { confidence: number }) {
 				<KeyMark mark={<span class={DOT_REFERENCE} />}>The mean of the baseline.</KeyMark>
 				<KeyMark mark={<span class={DOT_SUBJECT} />}>The mean of the plugin.</KeyMark>
 				<p class="col-span-2">
-					The line between them is green for a gain and red for a loss.
+					The line between them is green for a gain and red for a loss. Hover over a gray
+					value to see its source. A plain gray 0 stands for 0% to 100%.
 				</p>
 			</dd>
 			<dt class="font-medium">Cost</dt>
 			<dd class={KEY_TEXT}>
-				The mean cost of a completed attempt of the baseline, then of the plugin. The change
-				is green when the plugin costs less and red when it costs more.
+				Mean cost compares Baseline to Plugin. The change is green when the plugin costs
+				less and red when it costs more.
 			</dd>
 			<dt class="font-medium">Passed</dt>
 			<dd class={KEY_TEXT}>
 				{`The completed attempts that scored 100%, out of all completed attempts: the baseline, then the plugin. A hover shows the ${formatRate(confidence)} interval of the pass rate of the plugin.`}
 			</dd>
-			<dt class="font-medium">Case Warnings</dt>
+			<dt class="font-medium">Diagnostics</dt>
 			<dd class={KEY_LIST}>
 				<KeyMark mark={<Icon class={CRITICAL} label="Propagated Failure" />}>
 					<strong>Propagated Failure.</strong> A Plugin Run failed a check that blocks the
@@ -580,23 +662,27 @@ function CaseKey({ confidence }: { confidence: number }) {
 					<strong>Pass Rate Drop.</strong> The Plugin passed a smaller share of completed
 					Runs.
 				</KeyMark>
+				<KeyMark mark={<Icon class={UNEXPECTED} label="Unexpected Trigger" />}>
+					<strong>Unexpected Trigger.</strong> A Plugin Run fired a Trigger the Case did
+					not expect.
+				</KeyMark>
 				<p class="col-span-2">
-					Open the Case to see the counts and which comparisons fell. Pin means the
-					matched Plugin Condition in the pinned report. Pass rate warnings describe
-					observed rates.
+					Select a diagnostic for its evidence. Pin means the matched Plugin Condition in
+					the pinned report. Pass rate warnings describe observed rates.
 				</p>
 			</dd>
 			<dt class="font-medium">Graders</dt>
 			<dd class={KEY_TEXT}>
-				One dot for each grader of the case in the color of its mean score with the plugin.
-				Click to compare mean scores and pass rates. Only full credit counts as a pass. Each
-				badge shows the Plugin value minus the Baseline value.
+				Dots show the Plugin mean score of each Grader. An outline means no Plugin Runs
+				completed. Each row shows Mean Score and Pass Rate. Only full credit counts as a
+				pass. Plugin Effect shows the Plugin value minus the Baseline value. Change since
+				Pin compares Baseline, Plugin, and Plugin Effect from the Pin to this Run.
 			</dd>
 			<dt class="font-medium">Triggers</dt>
 			<dd class={KEY_LIST}>
 				<p class="col-span-2">
 					The fraction counts expected firings across all runs. Unexpected firings appear
-					separately. Click to see each trigger.
+					separately. Select either count for its Triggers.
 				</p>
 				<KeyMark mark={<TriggerBadge state="fired">5/5</TriggerBadge>}>
 					All expected triggers fired.
@@ -611,32 +697,30 @@ function CaseKey({ confidence }: { confidence: number }) {
 					Fired without being expected.
 				</KeyMark>
 				<p class="col-span-2">
-					Open Trigger Details in the Case for mean scores when each Trigger fired or was
-					skipped. Errors are counted out of all finished Plugin Runs. Trigger fractions
-					count completed Plugin Runs.
+					Open Triggers for mean scores when each Trigger fired or was skipped. Errors are
+					counted out of all finished Plugin Runs. Trigger fractions count completed
+					Plugin Runs.
 				</p>
 			</dd>
 			<dt class="font-medium">Flags</dt>
 			<dd class={KEY_LIST}>
-				<KeyMark mark={<span class={cn(FLAG.SATURATED.icon, 'text-caution')} />}>
-					{FLAG.SATURATED.label}
-				</KeyMark>
+				<KeyMark mark={<FlagIcon flag="SATURATED" />}>{SATURATED_LABEL}</KeyMark>
 			</dd>
-			<dt class="font-medium">Generation</dt>
+			<dt class="font-medium">Cache</dt>
 			<dd class={KEY_LIST}>
-				<KeyMark mark={<span class={cn(GENERATION.reused.icon, GENERATION.reused.tone)} />}>
+				<KeyMark mark={<GenerationBadge reused label="Reused" />}>
 					The condition reused its stored attempts.
 				</KeyMark>
-				<KeyMark mark={<span class={cn(GENERATION.rerun.icon, GENERATION.rerun.tone)} />}>
+				<KeyMark mark={<GenerationBadge reused={false} label="Rerun" />}>
 					The condition ran its attempts again. A hover says why.
 				</KeyMark>
 			</dd>
 			<dt class="font-medium">Cached</dt>
 			<dd class={KEY_LIST}>
-				<KeyMark mark={<span class={CACHED.session.icon} />}>
+				<KeyMark mark={<CachedIcon kind="session" reused />}>
 					The session came from an earlier invocation.
 				</KeyMark>
-				<KeyMark mark={<span class={CACHED.grade.icon} />}>
+				<KeyMark mark={<CachedIcon kind="grade" reused />}>
 					The grade came from an earlier invocation.
 				</KeyMark>
 				<KeyMark mark={<span class={cn(STALE_ICON, 'text-caution')} />}>

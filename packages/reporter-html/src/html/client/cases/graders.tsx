@@ -1,6 +1,7 @@
 import type { GraderComparison } from '@ascendo/core';
 import { formatRate } from '@ascendo/format';
 import { Change, Shift, SHIFT_GRID } from '@ascendo/ui/charts.tsx';
+import { POPOVER_HEADING } from '@ascendo/ui/popover.tsx';
 import { scoreFill } from '@ascendo/ui/score.tsx';
 import type { JSX } from '@solidjs/web';
 import { Show } from 'solid-js';
@@ -40,7 +41,7 @@ const HISTORY = cn(
 	'group-has-[input[value="Plugin_Effect"]:checked]/history:[&_td:not([data-comparison="Plugin_Effect"])]:hidden',
 );
 const GRADER_ROW = cn(SUBGRID, 'min-h-8 items-center border-t');
-const HEADING = 'col-span-4 pl-2 @max-lg:col-span-3';
+const HEADING = 'col-span-4 pl-2 max-sm:col-span-3';
 
 const COMPARISONS = ['Plugin Effect', 'Baseline', 'Plugin'] as const;
 const VIEWS = ['This Run', 'Change since Pin'] as const;
@@ -53,11 +54,11 @@ export function GraderTable({ id, graders }: GraderProps) {
 	const views = hasHistory ? VIEWS : [VIEWS[0]];
 
 	return (
-		<div class="@container grid min-h-0 w-152 max-w-full grid-cols-1 has-[>fieldset]:grid-rows-[auto_minmax(0,1fr)] text-xs">
+		<div class="grid min-h-0 grid-cols-1 has-[>fieldset]:grid-rows-[auto_minmax(0,1fr)] text-xs">
 			<Show when={hasHistory}>
 				<fieldset
 					aria-label="Grader comparison"
-					class="peer mb-3 flex gap-0.5 rounded-md bg-muted p-0.5"
+					class="peer mb-2 flex gap-0.5 rounded-md bg-muted p-0.5"
 				>
 					{views.map(view => (
 						<label class="relative flex-1 self-center cursor-pointer rounded-sm px-2 py-1.5 text-center text-muted-foreground has-checked:bg-popover has-checked:font-semibold has-checked:text-foreground has-checked:shadow-sm has-focus-visible:ring-2">
@@ -84,10 +85,10 @@ export function GraderTable({ id, graders }: GraderProps) {
 					rows = history;
 					heading = (
 						<div class="flex flex-wrap items-center justify-between gap-1">
-							<span class="font-semibold">{PINNED_TO_CURRENT}</span>
+							<span>{PINNED_TO_CURRENT}</span>
 							<fieldset
 								aria-label="Compare with Pin"
-								class="flex gap-0.5 rounded-md bg-muted p-0.5"
+								class="flex gap-0.5 rounded-md bg-background p-0.5 text-xs font-normal"
 							>
 								{COMPARISONS.map(comparison => (
 									<label class="relative cursor-pointer rounded-sm px-2 py-1 text-center text-muted-foreground has-checked:bg-popover has-checked:font-semibold has-checked:text-foreground has-checked:shadow-sm has-focus-visible:ring-2">
@@ -116,7 +117,7 @@ export function GraderTable({ id, graders }: GraderProps) {
 						<Show
 							when={comparable}
 							fallback={
-								<span class="font-semibold">
+								<span>
 									{typeof graders[0]?.baseline === 'undefined'
 										? 'Plugin'
 										: 'Baseline'}
@@ -141,14 +142,22 @@ export function GraderTable({ id, graders }: GraderProps) {
 					<section
 						data-view={view}
 						class={cn(
-							'group/history flex min-h-0 flex-col @max-lg:[&>span]:flex-wrap @max-lg:[&>span]:gap-1',
+							'group/history flex min-h-0 flex-col',
 							{ 'col-start-1 row-start-2': hasHistory },
 							visibility,
 						)}
 					>
-						{heading}
-						<div class="@container mt-2 overflow-auto overscroll-contain scrollbar-none">
-							<table class="[&_td]:grid [&_td]:col-span-4 [&_td]:pl-2 [&_td]:grid-cols-subgrid [&_td]:items-center @max-lg:[&_td]:col-span-3 @max-lg:[&_td]:gap-y-0.5 @max-lg:[&_td]:py-1 @max-lg:[&_.badge]:col-span-full @max-lg:[&_.badge]:justify-self-end grid w-full grid-cols-[minmax(0,1fr)_repeat(2,max-content_1em_max-content_max-content)] gap-x-0.75 text-right whitespace-nowrap tabular-nums @max-lg:grid-cols-[minmax(0,1fr)_repeat(2,max-content_1em_max-content)] @max-[23rem]:text-[11px]">
+						<div
+							class={cn(
+								POPOVER_HEADING,
+								'-mx-3 max-sm:[&>span]:flex-wrap max-sm:[&>span]:gap-1',
+								{ '-mt-3': !hasHistory },
+							)}
+						>
+							{heading}
+						</div>
+						<div class="overflow-auto overscroll-contain scrollbar-none">
+							<table class="[&_td]:grid [&_td]:col-span-4 [&_td]:pl-2 [&_td]:grid-cols-subgrid [&_td]:items-center max-sm:[&_td]:col-span-3 max-sm:[&_td]:gap-y-0.5 max-sm:[&_td]:py-1 max-sm:[&_.badge]:col-span-full max-sm:[&_.badge]:justify-self-end grid w-full grid-cols-[minmax(0,1fr)_repeat(2,max-content_1em_max-content_max-content)] gap-x-0.75 text-right whitespace-nowrap tabular-nums max-sm:grid-cols-[minmax(0,1fr)_repeat(2,max-content_1em_max-content)] max-[25rem]:text-[11px]">
 								<caption class="sr-only">
 									{view} Grader mean scores and pass rates
 								</caption>
@@ -286,32 +295,38 @@ export function Metric({ delta, track, ...props }: MetricProps) {
 		if (track !== true) return null;
 	} else if (!('text' in pair)) {
 		const { from, to } = pair;
-		return track === true ? (
-			<Shift from={from.value} to={to.value} change />
-		) : (
+		if (track === true) return <Shift from={from.value} to={to.value} change />;
+
+		let badge: JSX.Element;
+		if (typeof delta === 'number') badge = <Change delta={delta} />;
+
+		return (
 			<span class="metric contents">
 				<span class="justify-self-end text-muted-foreground">{from.text}</span>
 				<span class="justify-self-center text-muted-foreground">{'\u2192'}</span>
 				<span class="justify-self-start">{to.text}</span>
-				{typeof delta === 'number' ? <Change delta={delta} /> : null}
+				{badge}
 			</span>
 		);
 	}
 	const onlyTo = props.from === null;
-	const value =
-		pair === null ? null : (
-			<span
-				class={cn(
-					'text-muted-foreground',
-					onlyTo ? 'col-start-3 justify-self-start' : 'justify-self-end',
-					{ '@min-[38rem]:col-start-4': onlyTo && track === true },
-				)}
-				title={pair.title}
-			>
-				<span aria-hidden="true">{pair.text}</span>
-				<span class="sr-only">{pair.title}</span>
-			</span>
-		);
+	const value = (
+		<Show when={pair} keyed>
+			{({ text, title }) => (
+				<span
+					class={cn(
+						'text-muted-foreground',
+						onlyTo ? 'col-start-3 justify-self-start' : 'justify-self-end',
+						{ '@min-[38rem]:col-start-4': onlyTo && track === true },
+					)}
+					title={title}
+				>
+					<span aria-hidden="true">{text}</span>
+					<span class="sr-only">{title}</span>
+				</span>
+			)}
+		</Show>
+	);
 	return track === true ? (
 		<div class={SHIFT_GRID}>
 			<div aria-hidden="true" class="h-px w-20 shrink-0 self-center bg-border" />

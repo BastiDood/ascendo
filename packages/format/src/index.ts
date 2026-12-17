@@ -43,7 +43,7 @@ export function formatRate(rate: number) {
 	return text;
 }
 
-/** Observed Gain keeps two decimal places for every Grader in a column. */
+/** Plugin Effect keeps two decimal places for every Grader in a column. */
 export function formatGain(gain?: number) {
 	return typeof gain === 'undefined' ? '-' : PERCENT_CHANGE_FORMAT.hundredths.format(gain);
 }

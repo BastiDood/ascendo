@@ -1,7 +1,10 @@
 import { conditionLabel, type Report, type ReportedCase, type RunRecord } from '@ascendo/core';
 
+import { meanCostOf } from './cost.ts';
+
 /** A case with its plugin runs and its baseline. */
 export interface CaseRow {
+	readonly costs: { readonly from: number | null; readonly to: number | null };
 	readonly summary: ReportedCase;
 	readonly runs: readonly RunRecord[];
 	readonly baseline: {
@@ -12,20 +15,22 @@ export interface CaseRow {
 
 /** Every case of the report with its runs in the order of the report. */
 export function rowsOf({ runs, cases }: Report) {
-	const byCase = Map.groupBy(runs, ({ case: id }) => id);
-	return cases.map<CaseRow>(summary => {
-		const conditions = conditionsOf(byCase.get(summary.id) ?? []);
-		return {
-			summary,
-			runs: conditions.get('plugin') ?? [],
-			baseline: { result: summary.baseline, runs: conditions.get('baseline') ?? [] },
-		};
-	});
-}
+	const byCase = new Map<
+		string,
+		{ summary: ReportedCase; baseline: RunRecord[]; plugin: RunRecord[] }
+	>();
 
-/** The runs of a case by their condition. */
-function conditionsOf(runs: readonly RunRecord[]) {
-	return Map.groupBy(runs, ({ condition }) => condition);
+	for (const summary of cases) byCase.set(summary.id, { summary, baseline: [], plugin: [] });
+	for (const run of runs) {
+		byCase.get(run.case)?.[run.condition].push(run);
+	}
+
+	return byCase.values().map<CaseRow>(({ summary, plugin, baseline }) => ({
+		summary,
+		costs: { from: meanCostOf(baseline), to: meanCostOf(plugin) },
+		runs: plugin,
+		baseline: { result: summary.baseline, runs: baseline },
+	}));
 }
 
 /** An attempt by its condition and its number, such as `Plugin 2`. */

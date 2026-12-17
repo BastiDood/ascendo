@@ -1,151 +1,305 @@
-import {
-	pluginReadings,
-	type PassDrop,
-	type PluginReading,
-	type Report,
-	type ReportedCase,
-} from '@ascendo/core';
+import { triggerName, type PluginReading, type PassDrop, type ReportedCase } from '@ascendo/core';
 import { formatRate } from '@ascendo/format';
 import { FACET_ROW, FacetCell } from '@ascendo/ui/facet.tsx';
 import { Icon } from '@ascendo/ui/icon.tsx';
-import { Pill } from '@ascendo/ui/pill.tsx';
-import { TriggerBadge } from '@ascendo/ui/trigger.tsx';
+import { Popover, POPOVER_HEADING } from '@ascendo/ui/popover.tsx';
+import { TONE_NEGATIVE, TONE_CAUTION } from '@ascendo/ui/tone.ts';
+import { UNEXPECTED_TRIGGER_ICON, firingState, TriggerBadge } from '@ascendo/ui/trigger.tsx';
+import type { JSX } from '@solidjs/web';
 import { Show } from 'solid-js';
-import { cn } from 'tailwind-variants';
+import { cn, tv } from 'tailwind-variants';
 
-interface CaseDiagnosticsProps {
-	readonly summary: ReportedCase;
-	readonly pin: Report['pin'];
-	readonly drops: readonly PassDrop[];
+import {
+	PILL_BUTTON,
+	CRITICAL,
+	ELEVATED_CAUTION,
+	ELEVATED_BADGE,
+	UNRESOLVED,
+	OUTCOME_ERRORED_ICON,
+} from '#html/client/ui/marks.ts';
+
+import { Metric } from './graders.tsx';
+import { passSample } from './metrics.ts';
+
+export const UNEXPECTED = cn(UNEXPECTED_TRIGGER_ICON, 'text-caution');
+const CRITICAL_RANK = 0;
+const ELEVATED_RANK = 1;
+const WARNING_RANK = 2;
+
+export const diagnostic = tv({
+	slots: { badge: '', caseId: '' },
+	variants: {
+		severity: {
+			[CRITICAL_RANK]: { badge: TONE_NEGATIVE, caseId: 'text-loss' },
+			[ELEVATED_RANK]: { badge: ELEVATED_BADGE, caseId: ELEVATED_CAUTION },
+			[WARNING_RANK]: { badge: TONE_CAUTION, caseId: 'text-caution' },
+		},
+	},
+})();
+
+export interface Finding {
+	readonly severity: typeof CRITICAL_RANK | typeof ELEVATED_RANK | typeof WARNING_RANK;
+	readonly label: string;
+	readonly mark: JSX.Element;
+	readonly children: JSX.Element;
 }
 
-/** Keep drops and errors visible above the Attempts. Disclose the Trigger means on demand. */
-export function CaseDiagnostics({ summary, pin, drops }: CaseDiagnosticsProps) {
-	const rows = pluginReadings(summary, pin);
-	const hasTriggers = rows.some(({ triggers }) => triggers.length > 0);
-	const passes = (
-		<Show when={drops.length > 0}>
-			<PassCounts summary={summary} pin={pin} drops={drops} />
-		</Show>
-	);
-	const errorCounts = rows.map(({ source, errors, finished }) => (
-		<Show when={finished > 0}>
-			<span
-				class={hasTriggers && errors === 0 ? 'hidden group-open/diagnostics:flex' : 'flex'}
-			>
-				<Pill
-					compact
-					kind={source === 'Pin' ? 'Pin Errors' : 'Plugin Errors'}
-					tone={errors > 0 ? 'caution' : 'neutral'}
-				>
-					<span class="font-mono font-semibold">
-						{errors}/{finished}
-					</span>
-				</Pill>
-			</span>
-		</Show>
-	));
-	const strip = 'flex flex-wrap items-center gap-x-2 gap-y-1 py-2';
+/** The first pill sets the Case order and the color of its ID. */
+export function diagnosticsOf(
+	{ enforcement, triggers, plugin, baseline }: ReportedCase,
+	readings: readonly PluginReading[],
+	drops?: readonly PassDrop[],
+) {
+	const findings: Finding[] = [];
+	const { runs } = plugin.summary;
+
+	if (enforcement.failed.length > 0) {
+		findings.push({
+			severity: CRITICAL_RANK,
+			label: 'Propagated Failure',
+			mark: <Icon class={CRITICAL} label="Propagated Failure" />,
+			children: (
+				<>
+					{enforcement.failed.map(({ grader, attempt }) => (
+						<tr>
+							<td>
+								<code>{grader}</code>
+							</td>
+							<td>Plugin #{attempt}</td>
+						</tr>
+					))}
+				</>
+			),
+		});
+	}
+
+	const { finished, runs: completed } = baseline.summary;
+	for (const { source, errors, finished: total } of [
+		{ source: 'Baseline', errors: finished - completed, finished },
+		...readings,
+	]) {
+		if (errors === 0) continue;
+
+		let label: string;
+		let prefix: string;
+		if (source === 'Current') {
+			label = 'Plugin Errors';
+			prefix = '';
+		} else {
+			prefix = `${source} `;
+			label = `${prefix}Errors`;
+		}
+
+		findings.push({
+			severity: CRITICAL_RANK,
+			label,
+			mark: (
+				<>
+					<span class={OUTCOME_ERRORED_ICON} />
+					{prefix}
+					{errors}/{total}
+				</>
+			),
+			children: (
+				<>
+					<tr>
+						<td>Errored Runs</td>
+						<td>{errors}</td>
+					</tr>
+					<tr>
+						<td>Completed Runs</td>
+						<td>{total - errors}</td>
+					</tr>
+				</>
+			),
+		});
+	}
+
+	if (enforcement.unresolved.length > 0 || runs === 0) {
+		findings.push({
+			severity: ELEVATED_RANK,
+			label: 'Unresolved Evidence',
+			mark: <Icon class={UNRESOLVED} label="Unresolved Evidence" />,
+			children: (
+				<>
+					{enforcement.unresolved.map(({ grader, attempt }) => (
+						<tr>
+							<td>
+								<code>{grader}</code>
+							</td>
+							<td>Plugin #{attempt}</td>
+						</tr>
+					))}
+					<Show when={runs === 0}>
+						<tr>
+							<td colspan={2}>No Completed Plugin Runs</td>
+						</tr>
+					</Show>
+				</>
+			),
+		});
+	}
+
+	if (typeof drops !== 'undefined') {
+		for (const [lostMajority, group] of Map.groupBy(
+			drops,
+			({ lostMajority }) => lostMajority,
+		)) {
+			let severity: Finding['severity'];
+			let label: string;
+			if (lostMajority) {
+				severity = ELEVATED_RANK;
+				label = 'Lost Majority';
+			} else {
+				severity = WARNING_RANK;
+				label = 'Pass Rate Drop';
+			}
+
+			findings.push({
+				severity,
+				label,
+				mark: (
+					<>
+						<PassWarning lostMajority={lostMajority} />
+						<Show when={group.length > 1}>{group.length}</Show>
+					</>
+				),
+				children: group.map(({ reference, from, to, change }) => {
+					const source = reference === 'Pin' ? 'Pinned Plugin' : 'Baseline';
+					return (
+						<tr>
+							<td>{source}</td>
+							<td
+								class="pass-drop [&>.metric]:grid [&>.metric]:grid-cols-[1fr_0.875em_max-content_8.5ch] [&>.metric]:items-center [&>.metric]:gap-x-0.75 [&>.metric]:whitespace-nowrap"
+								title={`Pass Rate: ${source} → Current Plugin`}
+							>
+								<Metric
+									from={passSample(from)}
+									to={passSample(to)}
+									delta={change}
+								/>
+							</td>
+						</tr>
+					);
+				}),
+			});
+		}
+	}
+
+	if (triggers.unexpected.length > 0) {
+		findings.push({
+			severity: WARNING_RANK,
+			label: 'Unexpected Trigger',
+			mark: <Icon class={UNEXPECTED} label="Unexpected Trigger" />,
+			children: (
+				<>
+					{triggers.unexpected.map(trigger => (
+						<tr>
+							<td>
+								<code>{triggerName(trigger)}</code>
+							</td>
+							<td>
+								<TriggerBadge state="unexpected">
+									{trigger.fired}/{runs}
+								</TriggerBadge>
+							</td>
+						</tr>
+					))}
+				</>
+			),
+		});
+	}
+
+	return findings.sort(({ severity: a }, { severity: b }) => a - b);
+}
+
+export function Diagnostic({
+	id,
+	finding: { label, severity, mark, children },
+}: {
+	id: string;
+	finding: Finding;
+}) {
 	return (
-		<Show
-			when={hasTriggers}
-			fallback={
-				<div class={cn(strip, 'border-b empty:hidden')}>
-					{passes}
-					{errorCounts}
-				</div>
+		<Popover
+			id={`diagnostic-${label}-${id}`}
+			label={`${label} for ${id}`}
+			class={cn(PILL_BUTTON, 'min-h-7')}
+			trigger={
+				<span class={diagnostic.badge({ severity })} title={label}>
+					{mark}
+				</span>
 			}
 		>
-			<details class="group/diagnostics border-b">
-				<summary class={cn(strip, 'cursor-pointer list-none hover:bg-muted/40')}>
-					{passes}
-					<span class="flex items-center gap-1 font-medium">
-						<span
-							aria-hidden="true"
-							class="icon-[lucide--chevron-right] group-open/diagnostics:rotate-90"
-						/>
-						Trigger Details
-					</span>
-					{errorCounts}
-				</summary>
-				<div class="overflow-x-auto pb-2">
-					<table class="text-right whitespace-nowrap">
-						<caption class="sr-only">Trigger Details for {summary.id}</caption>
-						<thead class="text-muted-foreground">
-							<tr class="h-7 *:font-medium">
-								<th scope="col" class="pr-4 text-left">
-									Source
-								</th>
-								<th scope="col" class="text-left">
-									Trigger
-								</th>
-								<th scope="col" class="pl-4">
-									Fired
-								</th>
-								<th scope="col" class="pl-4">
-									Mean When Fired
-								</th>
-								<th scope="col" class="pl-4">
-									Mean When Skipped
-								</th>
-							</tr>
-						</thead>
-						{rows.map(({ source, triggers, runs }) => (
-							<tbody class="empty:hidden">
-								{triggers.map((trigger, index) => (
-									<tr class={FACET_ROW}>
-										<Show when={index === 0}>
-											<FacetCell span={triggers.length}>
-												{source === 'Pin' ? 'Pin' : 'Current Plugin'}
-											</FacetCell>
-										</Show>
-										<TriggerCells trigger={trigger} runs={runs} />
-									</tr>
-								))}
-							</tbody>
-						))}
-					</table>
-				</div>
-			</details>
-		</Show>
+			<table class="findings -m-3 text-right text-xs wrap-anywhere [&_td]:px-3 [&_td]:py-2 [&_td:first-child]:text-left [&_td:first-child]:text-muted-foreground [&_td+td]:pl-1">
+				<caption class={POPOVER_HEADING}>{label}</caption>
+				<tbody class="divide-y">{children}</tbody>
+			</table>
+		</Popover>
 	);
 }
 
-/** Each available comparison count and the observed drop against that reference. */
-function PassCounts({ summary, pin, drops }: CaseDiagnosticsProps) {
-	const { baseline, plugin } = summary;
-	const pinned = pin?.cases[summary.id];
-	const baselineDrop = drops.find(({ reference }) => reference === 'Baseline');
-	const pinDrop = drops.find(({ reference }) => reference === 'Pin');
+export const DETAIL_TABLE = cn(
+	'sm:whitespace-nowrap max-sm:block max-sm:[&_thead]:sr-only max-sm:[&_tbody]:block',
+	'max-sm:[&_tr]:grid max-sm:[&_tr]:h-auto max-sm:[&_tr]:items-center max-sm:[&_tr]:gap-x-3 max-sm:[&_tr]:gap-y-1 max-sm:[&_tr]:py-1.5 max-sm:[&_th]:col-span-full max-sm:[&_th]:p-0 max-sm:[&_td]:p-0 max-sm:[&_td:empty]:hidden',
+	'max-sm:[&_td[data-label]:not(:empty)]:flex max-sm:[&_td]:items-center max-sm:[&_td]:justify-between max-sm:[&_td]:gap-1 max-sm:[&_td[data-label]]:before:text-muted-foreground max-sm:[&_td[data-label]]:before:text-[11px] max-sm:[&_td[data-label]]:before:content-[attr(data-label)]',
+);
+export function TriggerDetails({
+	rows,
+	caseId,
+}: {
+	readonly rows: readonly Pick<PluginReading, 'source' | 'runs' | 'triggers'>[];
+	readonly caseId: string;
+}) {
+	const means = {
+		fired: rows.some(({ triggers }) =>
+			triggers.some(({ firedMean }) => typeof firedMean === 'number'),
+		),
+		skipped: rows.some(({ triggers }) =>
+			triggers.some(({ skippedMean }) => typeof skippedMean === 'number'),
+		),
+	};
 	return (
-		<>
-			<span class="font-medium">Passed</span>
-			<Show when={baseline.summary.runs !== 0}>
-				<PassCount label="Baseline" {...baseline.summary} drop={baselineDrop} />
-			</Show>
-			{typeof pinned?.details === 'undefined' || pinned.runs === 0 ? null : (
-				<PassCount
-					label="Pin"
-					passes={pinned.details.passes}
-					runs={pinned.runs}
-					drop={pinDrop}
-				/>
-			)}
-			<PassCount label="Plugin" {...plugin.summary} />
-		</>
-	);
-}
-
-function PassCount({ label, passes, runs, drop }: PassCountProps) {
-	return (
-		<Pill compact kind={label} tone="neutral">
-			<span class="font-mono font-semibold">
-				{passes}/{runs}
-			</span>
-			<Show when={drop} keyed>
-				{({ lostMajority }) => <PassWarning lostMajority={lostMajority} />}
-			</Show>
-		</Pill>
+		<table class={cn(DETAIL_TABLE, 'trigger-details text-right text-xs')}>
+			<caption class="sr-only">Trigger Details for {caseId}</caption>
+			<thead class="border-b">
+				<tr class="h-7 *:font-semibold">
+					<th scope="col" class="pr-4 text-left">
+						Source
+					</th>
+					<th scope="col" class="text-left">
+						Trigger
+					</th>
+					<th scope="col" class="pl-4">
+						Fired
+					</th>
+					<Show when={means.fired}>
+						<th scope="col" class="pl-4">
+							Mean When Fired
+						</th>
+					</Show>
+					<Show when={means.skipped}>
+						<th scope="col" class="pl-4">
+							Mean When Skipped
+						</th>
+					</Show>
+				</tr>
+			</thead>
+			{rows.map(({ source, triggers, runs }) => (
+				<tbody class="empty:hidden">
+					{triggers.map((trigger, index) => (
+						<tr class={FACET_ROW}>
+							<Show when={index === 0}>
+								<FacetCell span={triggers.length}>
+									{source === 'Pin' ? 'Pin' : 'Current Plugin'}
+								</FacetCell>
+							</Show>
+							<TriggerCells means={means} trigger={trigger} runs={runs} />
+						</tr>
+					))}
+				</tbody>
+			))}
+		</table>
 	);
 }
 
@@ -159,48 +313,56 @@ export function PassWarning({ lostMajority }: { lostMajority: boolean }) {
 			}
 		>
 			<Icon
-				class="icon-[lucide--trending-down] text-orange-700 dark:text-orange-400"
+				class={cn('icon-[lucide--trending-down]', ELEVATED_CAUTION)}
 				label="Lost Majority"
 			/>
 		</Show>
 	);
 }
 
-interface PassCountProps {
-	readonly label: string;
-	readonly passes: number;
-	readonly runs: number;
-	readonly drop?: PassDrop | undefined;
-}
-
 function TriggerCells({
+	means,
 	trigger,
 	runs,
 }: {
+	readonly means: { readonly fired: boolean; readonly skipped: boolean };
 	readonly trigger: PluginReading['triggers'][number];
 	readonly runs: number;
 }) {
 	const { fired, unexpected, label, firedMean, skippedMean } = trigger;
-	let state: 'unexpected' | 'silent' | 'fired' | 'partial' = 'partial';
-	if (unexpected) state = 'unexpected';
-	else if (fired === 0) state = 'silent';
-	else if (fired === runs) state = 'fired';
-	const count = (
-		<Show when={runs > 0} fallback="-">
-			<TriggerBadge state={state}>
-				{unexpected ? 'Unexpected ' : null}
-				{fired}/{runs}
-			</TriggerBadge>
-		</Show>
+	let firedRate: string | undefined;
+	let skippedRate: string | undefined;
+	if (typeof firedMean === 'number') firedRate = formatRate(firedMean);
+	if (typeof skippedMean === 'number') skippedRate = formatRate(skippedMean);
+
+	const count = unexpected ? (
+		<TriggerBadge state="unexpected">
+			Unexpected {fired}/{runs}
+		</TriggerBadge>
+	) : (
+		<TriggerBadge state={firingState(fired, runs)}>
+			{fired}/{runs}
+		</TriggerBadge>
 	);
+
 	return (
 		<>
-			<th scope="row" class="max-w-80 text-left font-normal whitespace-normal">
+			<th scope="row" class="text-left font-normal whitespace-normal">
 				<code class="wrap-anywhere">{label}</code>
 			</th>
-			<td class="pl-4">{count}</td>
-			<td class="pl-4">{typeof firedMean === 'number' ? formatRate(firedMean) : '-'}</td>
-			<td class="pl-4">{typeof skippedMean === 'number' ? formatRate(skippedMean) : '-'}</td>
+			<td class="pl-4" data-label="Fired">
+				{count}
+			</td>
+			<Show when={means.fired}>
+				<td class="pl-4" data-label="Mean When Fired">
+					{firedRate}
+				</td>
+			</Show>
+			<Show when={means.skipped}>
+				<td class="pl-4" data-label="Mean When Skipped">
+					{skippedRate}
+				</td>
+			</Show>
 		</>
 	);
 }

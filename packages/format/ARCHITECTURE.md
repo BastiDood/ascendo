@@ -9,7 +9,7 @@ A rate and a change of rates print as percentages by one rule:
 - A whole percent prints bare, such as `0%`, `50%`, or `100%`. A percent within floating-point error of a whole number counts as whole.
 - Any other percent prints rounded to 3 digits. Below 10%, it keeps two fraction digits, such as `1.23%` or `0.00%`. From 10%, it keeps one, such as `12.3%` or `100.0%`. A rounded percent thus never looks exact.
 - A change carries a sign, such as `+42.9%` or `-2%`. A change of exactly zero prints `0%`.
-- Observed Gain always uses two decimal places such as `+1.00%` or `0.00%`. A gain that rounds to zero has neutral styling. A pass count shows passes over Runs such as `0/3`. A missing sample shows `-`.
+- The HTML reporter uses the same rule for Plugin Effect. The ANSI reporter shows Plugin Effect with two decimal places such as `+1.00%` or `0.00%`. A gain that rounds to zero has neutral styling. A pass count shows passes over Runs such as `0/3`. The ANSI reporter marks a missing sample with `-`.
 
 ## Shipping
 
