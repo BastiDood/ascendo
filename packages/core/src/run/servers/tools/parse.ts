@@ -43,11 +43,11 @@ const Link = z.strictObject({
 export const ResponseBlock = z.discriminatedUnion('type', [Text, Image, Audio, Resource, Link]);
 
 const ContentBlock = z.discriminatedUnion('type', [
-	Text.extend(ContentBase),
-	Image.extend(ContentBase),
-	Audio.extend(ContentBase),
-	Resource.extend(ContentBase),
-	Link.extend(ContentBase),
+	z.strictObject({ ...Text.shape, ...ContentBase }),
+	z.strictObject({ ...Image.shape, ...ContentBase }),
+	z.strictObject({ ...Audio.shape, ...ContentBase }),
+	z.strictObject({ ...Resource.shape, ...ContentBase }),
+	z.strictObject({ ...Link.shape, ...ContentBase }),
 	z.strictObject({ ...ContentBase, type: z.literal('file'), url: z.string() }),
 ]);
 

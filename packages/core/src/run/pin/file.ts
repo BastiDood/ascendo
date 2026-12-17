@@ -70,7 +70,8 @@ const CaseObservations = z.record(z.enum(CONDITIONS), z.record(z.string(), Plugi
 export type CaseObservations = z.infer<typeof CaseObservations>;
 
 /** What a pin compares besides the scores; every complete `full` report carries it. */
-export const PinInputs = PlannedInputs.extend({
+export const PinInputs = z.strictObject({
+	...PlannedInputs.shape,
 	versions: z.strictObject({ baseline: ConditionVersions, plugin: ConditionVersions }),
 	/** The observations of each case by case ID. They cover its completed and errored runs. */
 	observed: z.record(z.string(), CaseObservations),
@@ -103,8 +104,11 @@ export const PluginDetails = z.strictObject({
 	triggers: z.strictObject({ expected: TriggerCounts, unexpected: TriggerCounts }),
 });
 
+const { shape: SharedInputs } = PinInputs.omit({ definitions: true, observed: true });
+
 /** The deliberate reference that each later invocation compares its plugin condition with and `full` also its baseline condition. */
-export const Pin = PinInputs.omit({ definitions: true, observed: true }).extend({
+export const Pin = z.strictObject({
+	...SharedInputs,
 	version: z.literal(PIN_VERSION, {
 		error: `This version of Ascendo reads only pin format ${PIN_VERSION}. Delete the pin. Then pin a \`full\` report of this version with \`asc pin\`.`,
 	}),
@@ -119,7 +123,7 @@ export const Pin = PinInputs.omit({ definitions: true, observed: true }).extend(
 			id: z.string(),
 			definition: z.string(),
 			baseline: PinTally,
-			plugin: PinTally.extend({ details: PluginDetails.exactOptional() }),
+			plugin: z.strictObject({ ...PinTally.shape, details: PluginDetails.exactOptional() }),
 			observed: CaseObservations,
 		}),
 	),

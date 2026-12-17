@@ -63,7 +63,8 @@ class ReservedResourceQueryError extends AscendoError {
 	}
 }
 
-const Options = Metadata.extend({
+const Options = z.strictObject({
+	...Metadata.shape,
 	baseUri: z.string().transform(parseBaseUri),
 	template: z.string(),
 	read: TemplateReader,

@@ -49,7 +49,7 @@ const ToolAnnotations = z.strictObject({
 } satisfies Record<keyof ToolAnnotationsContract, z.ZodType>);
 
 // Ascendo computes `name`, `inputSchema`, and `outputSchema`. The fake server does not support the tasks of `execution`.
-const ToolMetadata = z.strictObject({
+const { shape: ToolMetadata } = z.strictObject({
 	title: z.string().exactOptional(),
 	description: z.string(),
 	annotations: ToolAnnotations.exactOptional(),
@@ -60,10 +60,7 @@ const ToolMetadata = z.strictObject({
 	z.ZodType
 >) satisfies z.ZodType<ToolMetadataContract>;
 
-const Manifest = ToolMetadata.extend({
-	input: Schema,
-	output: Schema.exactOptional(),
-});
+const Manifest = z.strictObject({ ...ToolMetadata, input: Schema, output: Schema.exactOptional() });
 
 const Handler: z.ZodType<(context: HandlerContext) => ToolResult> = z.function({
 	input: [z.unknown()],

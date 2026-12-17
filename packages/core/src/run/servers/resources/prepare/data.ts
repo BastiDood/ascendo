@@ -18,17 +18,20 @@ export const Metadata = z.strictObject({
 	_meta: JsonObject.exactOptional(),
 } satisfies Record<keyof ResourceMetadata, z.ZodType>);
 
-const Concrete = Metadata.extend({ size: z.int().nonnegative().exactOptional() });
+const Concrete = { ...Metadata.shape, size: z.int().nonnegative().exactOptional() };
 const Text = { text: z.string(), blob: z.never().exactOptional() };
 const Blob = { blob: z.base64(), text: z.never().exactOptional() };
 export const Static = z.union([
-	Concrete.extend(Text),
-	Concrete.extend(Blob),
+	z.strictObject({ ...Concrete, ...Text }),
+	z.strictObject({ ...Concrete, ...Blob }),
 ]) satisfies z.ZodType<StaticResource>;
 
-const ContentMetadata = Metadata.pick({ mimeType: true, _meta: true });
+const { shape: ContentMetadata } = Metadata.pick({ mimeType: true, _meta: true });
 export const Content = z
-	.union([ContentMetadata.extend(Text), ContentMetadata.extend(Blob)])
+	.union([
+		z.strictObject({ ...ContentMetadata, ...Text }),
+		z.strictObject({ ...ContentMetadata, ...Blob }),
+	])
 	.optional() satisfies z.ZodType<ResourceData | undefined>;
 
 // Core supplies the context. Pass it through without opening the lazy database snapshot.
