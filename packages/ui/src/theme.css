@@ -1,5 +1,5 @@
 /*
- * The tokens, the utilities, and the base styles of the components. A consumer imports this file after
+ * The tokens, the popover fallbacks, and the base styles of the components. A consumer imports this file after
  * `tailwindcss`. The source below lets Tailwind find the classes of the components wherever the package
  * sits, even below `node_modules`.
  */
@@ -91,23 +91,6 @@
 	--color-series-4: var(--series-4);
 }
 
-/*
- * Below the trigger, or above it or to its other side when the viewport has no room. Without room on
- * either side, it centers across the viewport below the trigger. Without room there either, it centers
- * in the viewport and scrolls. Chromium tries no more than five fallbacks, which is the least that the
- * specification allows.
- */
-@utility popover-anchored {
-	inset: auto;
-	position-area: bottom span-right;
-	position-try-fallbacks:
-		flip-block,
-		flip-inline,
-		flip-block flip-inline,
-		--popover-across,
-		--popover-centered;
-}
-
 /* Each fallback holds the panel and its `mx-1` margins inside its area, which leaves out a scrollbar. */
 @position-try --popover-across {
 	position-area: bottom span-all;
@@ -121,18 +104,6 @@
 	margin: auto;
 	max-width: calc(100% - --spacing(2));
 	max-height: calc(100% - --spacing(2));
-}
-
-/*
- * Below the trigger across the whole width of the page inside its margins. A popover is as wide as its
- * content by default, and a spanning area centers it on its anchor, so the panel stretches instead.
- */
-@utility popover-wide {
-	inset: auto 0;
-	width: auto;
-	justify-self: stretch;
-	position-area: bottom span-all;
-	position-try-fallbacks: flip-block;
 }
 
 @layer base {

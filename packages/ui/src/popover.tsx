@@ -66,7 +66,9 @@ export function PopoverPanel({ id, wide, children }: PanelProps) {
 			popover="auto"
 			class={cn(
 				'my-1 flex-col overflow-auto overscroll-contain rounded-lg border bg-popover p-3 text-left text-sm font-normal whitespace-normal text-foreground shadow-lg shadow-black/5 open:flex dark:shadow-black/40',
-				wide === true ? 'popover-wide mx-4' : 'popover-anchored mx-1 w-max',
+				wide === true
+					? 'inset-x-0 inset-y-auto mx-4 w-auto justify-self-stretch [position-area:bottom_span-all] [position-try-fallbacks:flip-block]'
+					: 'inset-auto mx-1 w-max [position-area:bottom_span-right] [position-try-fallbacks:flip-block,flip-inline,flip-block_flip-inline,--popover-across,--popover-centered]',
 			)}
 			style={{ 'position-anchor': `--${name}` }}
 		>
