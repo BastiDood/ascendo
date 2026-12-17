@@ -1,4 +1,4 @@
-import { enforcementFindings, shortReportId, staleText, type Report } from '@ascendo/core';
+import { shortReportId, staleText, type Report } from '@ascendo/core';
 import { Icon } from '@ascendo/ui/icon.tsx';
 import { Pill } from '@ascendo/ui/pill.tsx';
 import { Popover } from '@ascendo/ui/popover.tsx';
@@ -20,37 +20,11 @@ import { PinChangesButton, PinChangesPanel, PinIdentity } from './verdicts/pin.t
  */
 export function Page({ report }: { report: Report }) {
 	const groups = groupsOf(report);
-	const findings = enforcementFindings(report.cases);
 	const { pin } = report;
 	return (
 		<div class="min-h-screen bg-background text-foreground tabular-nums">
 			<Header report={report} />
 			<main class="space-y-2 px-3 py-2">
-				{(['failed', 'unresolved'] as const).map(kind => {
-					const issues = findings[kind];
-					if (issues.length === 0) return null;
-					const failed = kind === 'failed';
-					return (
-						<Section title={failed ? 'Propagated Failures' : 'Unresolved Evidence'}>
-							<ul class="space-y-1 text-sm wrap-anywhere">
-								{issues.map(issue =>
-									'attempt' in issue ? (
-										<li>
-											<strong class={failed ? 'text-loss' : 'text-caution'}>
-												Plugin #{issue.attempt}
-											</strong>{' '}
-											<code>{issue.case}</code> / <code>{issue.grader}</code>
-										</li>
-									) : (
-										<li>
-											<code>{issue.case}</code> No completed Plugin Run
-										</li>
-									),
-								)}
-							</ul>
-						</Section>
-					);
-				})}
 				<Show when={groups.length > 0}>
 					<Section
 						title="Verdicts"
@@ -97,15 +71,12 @@ function Header({ report }: { report: Report }) {
 	const { id, settings, startedAt, globs, stopped, stale } = report;
 	return (
 		<header class="sticky top-0 z-10 border-b bg-background/85 backdrop-blur">
-			<div class="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2 text-xs">
+			<div class="flex flex-wrap items-center gap-1 px-3 py-2 text-xs sm:gap-x-2">
 				<h1 class="flex">
 					<Pill kind="Report" tone="neutral">
 						<span class="font-mono font-semibold">{shortReportId(id)}</span>
 					</Pill>
 				</h1>
-				<Pill kind="Started" tone="neutral">
-					<Island name="dateTime" props={{ value: startedAt }} />
-				</Pill>
 				<Show when={globs.length > 0}>
 					<Pill
 						kind="Globs"
@@ -120,14 +91,20 @@ function Header({ report }: { report: Report }) {
 				<Popover
 					id="settings"
 					label="Open the settings of the run."
-					class="flex hover:bg-muted"
+					class="flex max-w-full hover:bg-muted"
 					trigger={
 						<Pill kind="Harness" tone="neutral">
-							<span class="font-mono font-semibold">{settings.run.harness}</span>
+							<span class="truncate font-mono font-semibold">
+								{settings.run.harness}
+							</span>
 							<span class="icon-[lucide--chevron-down] text-muted-foreground" />
 						</Pill>
 					}
 				>
+					<div class="mb-2 flex flex-wrap gap-2 text-xs">
+						<span class="text-muted-foreground">Started</span>
+						<Island name="dateTime" props={{ value: startedAt }} />
+					</div>
 					<SettingsTable report={report} />
 				</Popover>
 				<SummaryStrip report={report} />
@@ -167,9 +144,9 @@ interface NoticeProps {
 function Notice({ icon, label, title, children }: NoticeProps) {
 	return (
 		<div class="border-t border-caution/30 bg-caution/10 text-caution">
-			<div class="flex items-center gap-2 px-2 py-1 text-xs whitespace-nowrap">
+			<div class="flex flex-wrap items-center gap-2 px-2 py-1 text-xs sm:flex-nowrap sm:whitespace-nowrap">
 				<Icon class={icon} label={label} />
-				<span class="truncate" title={title}>
+				<span class="min-w-0 flex-1 wrap-anywhere sm:truncate" title={title}>
 					{children}
 				</span>
 			</div>

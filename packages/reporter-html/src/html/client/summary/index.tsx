@@ -1,13 +1,15 @@
-import type { Report } from '@ascendo/core';
+import { conditionLabel, enforcementFindings, roleTitle, type Report } from '@ascendo/core';
 import { formatCompact, formatDollars } from '@ascendo/format';
 import { Icon } from '@ascendo/ui/icon.tsx';
+import { Pill } from '@ascendo/ui/pill.tsx';
 import { Popover } from '@ascendo/ui/popover.tsx';
 import { TONE_CAUTION, TONE_NEGATIVE } from '@ascendo/ui/tone.ts';
 import type { JSX } from '@solidjs/web';
 import { fsum } from 'd3-array';
 import { Show } from 'solid-js';
+import { cn } from 'tailwind-variants';
 
-import { OUTCOME_ERRORED_ICON, OUTCOME_INTERRUPTED_ICON } from '#html/client/ui/marks.ts';
+import { PILL_BUTTON, CRITICAL, ELEVATED_BADGE, UNRESOLVED } from '#html/client/ui/marks.ts';
 
 import { kindsOf, sumOf, Usage } from './usage.tsx';
 
@@ -19,13 +21,32 @@ import { kindsOf, sumOf, Usage } from './usage.tsx';
  */
 export function SummaryStrip({ report }: { report: Report }) {
 	const { roles } = report;
+	const findings = enforcementFindings(report.cases);
 	const cases = fsum(roles, ({ plugin }) => plugin.cases);
-	const { length: excluded } = roles.flatMap(({ plugin }) => plugin.excluded);
+	const excluded = fsum(roles, ({ plugin }) => plugin.excluded.length);
 
 	const { runs } = report;
-	const finished = runs.filter(({ status }) => status !== 'interrupted');
-	const { length: errored } = finished.filter(({ status }) => status === 'errored');
-	const interrupted = runs.length - finished.length;
+	const conditions = Array.from(
+		Map.groupBy(runs, ({ condition }) => condition),
+		([condition, members]) => ({
+			condition,
+			groups: Map.groupBy(members, ({ status }) => status),
+		}),
+	);
+
+	let errored = 0;
+	let completed = 0;
+	for (const { groups } of conditions) {
+		const errors = groups.get('errored');
+		const completedRuns = groups.get('completed');
+		errored += errors?.length ?? 0;
+		completed += completedRuns?.length ?? 0;
+	}
+
+	const finished = completed + errored;
+	const statuses = (['completed', 'errored', 'interrupted'] as const).filter(status =>
+		conditions.some(({ groups }) => groups.has(status)),
+	);
 
 	const kinds = kindsOf(report);
 	const prices = kinds.reduce<number[]>((known, { totals: { costUsd } }) => {
@@ -34,90 +55,248 @@ export function SummaryStrip({ report }: { report: Report }) {
 	}, []);
 	const priced = prices.length === kinds.length;
 	const harnesses = new Set(kinds.map(({ harness }) => harness));
+
 	return (
-		<div class="ml-auto flex flex-wrap items-center divide-x whitespace-nowrap">
-			<Figure label="Cases" value={String(cases)}>
-				<Show when={excluded > 0}>
-					<span class={TONE_CAUTION}>{excluded} Excluded</span>
-				</Show>
+		<div class="contents sm:ml-auto sm:flex sm:flex-wrap sm:items-center sm:justify-end sm:gap-1.5">
+			<Figure label="Cases" value={cases} count={excluded} id="summary-case-totals">
+				<Breakdown
+					title="Plugin Cases"
+					headings={excluded > 0 ? ['Role', 'Counted', 'Excluded'] : ['Role', 'Counted']}
+				>
+					{roles.map(({ role, plugin }) => (
+						<tr>
+							<td>{roleTitle(role)}</td>
+							<td>{plugin.cases}</td>
+							{excluded > 0 ? (
+								<td>
+									<span class="flex max-w-40 flex-wrap justify-end gap-1">
+										{plugin.excluded.map(id => (
+											<code
+												class={cn(
+													TONE_CAUTION,
+													'max-w-full whitespace-normal wrap-anywhere',
+												)}
+											>
+												{id}
+											</code>
+										))}
+									</span>
+								</td>
+							) : null}
+						</tr>
+					))}
+				</Breakdown>
 			</Figure>
-			<Figure label="Runs" value={String(finished.length)}>
-				<span class="flex gap-1.5">
-					<Show when={errored > 0}>
-						<span class={TONE_NEGATIVE}>
-							<Icon
-								class={OUTCOME_ERRORED_ICON}
-								label={
-									errored === 1 ? 'One run errored.' : `${errored} runs errored.`
-								}
-							/>
-							{errored}
-						</span>
-					</Show>
-					<Show when={interrupted > 0}>
-						<span class={TONE_CAUTION}>
-							<Icon
-								class={OUTCOME_INTERRUPTED_ICON}
-								label={
-									interrupted === 1
-										? 'A stop cut one run off.'
-										: `A stop cut ${interrupted} runs off.`
-								}
-							/>
-							{interrupted}
-						</span>
-					</Show>
-				</span>
+			<Figure label="Runs" value={finished} count={errored} id="run-totals">
+				<Breakdown title="Runs by Condition" headings={['Condition', ...statuses]}>
+					{conditions.map(({ condition, groups }) => (
+						<tr>
+							<td>{conditionLabel(condition)}</td>
+							{statuses.map(status => {
+								const entries = groups.get(status);
+								return <td>{entries?.length ?? 0}</td>;
+							})}
+						</tr>
+					))}
+				</Breakdown>
+				{conditions.map(({ condition, groups }) =>
+					statuses.map(status => {
+						if (status === 'completed') return null;
+						const entries = groups.get(status);
+						return typeof entries === 'undefined' ? null : (
+							<Breakdown
+								title={`${status === 'errored' ? 'Errored' : 'Interrupted'} ${conditionLabel(condition)} Runs`}
+								headings={['Case', 'Attempts']}
+							>
+								{Array.from(
+									Map.groupBy(entries, ({ case: id }) => id),
+									([id, attempts]) => (
+										<tr>
+											<td>
+												<code>{id}</code>
+											</td>
+											<td>
+												<span class="flex max-w-40 flex-wrap justify-end gap-1">
+													{attempts.map(({ attempt }) => (
+														<span
+															class={
+																status === 'errored'
+																	? TONE_NEGATIVE
+																	: TONE_CAUTION
+															}
+														>
+															#{attempt}
+														</span>
+													))}
+												</span>
+											</td>
+										</tr>
+									),
+								)}
+							</Breakdown>
+						);
+					}),
+				)}
 			</Figure>
 			<Show when={kinds.length > 0}>
-				<div>
-					<Popover
-						id="usage"
-						wide
-						label="Open the usage of each kind of session."
-						class="flex h-6 items-center gap-1.5 rounded-none px-2 text-xs leading-none hover:bg-muted/40"
-						trigger={
-							<>
-								<span class="text-muted-foreground">
-									{priced ? 'Cost' : 'Usage'}
+				<Popover
+					id="usage"
+					wide
+					label="Open the usage of each kind of session."
+					class="flex hover:bg-muted"
+					trigger={
+						<Pill kind={priced ? 'Cost' : 'Usage'} tone="neutral">
+							<Show when={priced}>
+								<span class="font-semibold">{formatDollars(fsum(prices))}</span>
+							</Show>
+							<span class="icon-[lucide--chevron-down] text-muted-foreground" />
+						</Pill>
+					}
+				>
+					<Show when={harnesses.size === 1}>
+						<div class="mb-2 text-xs font-medium">
+							Tokens {formatCompact(fsum(kinds, ({ totals }) => sumOf(totals)))}
+						</div>
+					</Show>
+					<Usage report={report} />
+				</Popover>
+			</Show>
+
+			<div class="flex flex-wrap gap-1 empty:hidden">
+				{(['failed', 'unresolved'] as const).map(kind => {
+					const issues = findings[kind];
+					if (issues.length === 0) return null;
+					const failed = kind === 'failed';
+					const label = failed ? 'Propagated Failures' : 'Unresolved Evidence';
+					return (
+						<Popover
+							id={`summary-${kind}`}
+							label={`${label}: ${issues.length}`}
+							class={cn(PILL_BUTTON, 'h-6')}
+							trigger={
+								<span class={failed ? TONE_NEGATIVE : ELEVATED_BADGE} title={label}>
+									<Icon class={failed ? CRITICAL : UNRESOLVED} label={label} />
+									{issues.length}
 								</span>
-								<Show when={priced}>
-									<span class="text-sm font-semibold">
-										{formatDollars(fsum(prices))}
-									</span>
-								</Show>
-								<span class="icon-[lucide--chevron-down] text-muted-foreground" />
-							</>
-						}
-					>
-						<Usage report={report} />
-					</Popover>
-				</div>
-			</Show>
-			<Show when={harnesses.size === 1}>
-				<Figure
-					label="Tokens"
-					value={formatCompact(fsum(kinds, ({ totals }) => sumOf(totals)))}
-				/>
-			</Show>
+							}
+						>
+							{failed ? (
+								<Breakdown
+									title={label}
+									headings={['Case', 'Grader', 'Plugin Attempt']}
+								>
+									{findings.failed.map(({ case: id, grader, attempt }) => (
+										<tr>
+											<td>
+												<code>{id}</code>
+											</td>
+											<td>
+												<code>{grader}</code>
+											</td>
+											<td>
+												<span class={TONE_NEGATIVE}>#{attempt}</span>
+											</td>
+										</tr>
+									))}
+								</Breakdown>
+							) : (
+								<Breakdown title={label} headings={['Case', 'Missing Evidence']}>
+									{findings.unresolved.map(issue => (
+										<tr>
+											<td>
+												<code>{issue.case}</code>
+											</td>
+											<td>
+												{'attempt' in issue ? (
+													<>
+														Plugin Attempt #{issue.attempt} errored. The
+														result for <code>{issue.grader}</code> is
+														incomplete.
+													</>
+												) : (
+													'No Plugin Run completed.'
+												)}
+											</td>
+										</tr>
+									))}
+								</Breakdown>
+							)}
+							{failed ? (
+								<p class="mt-2 max-w-60 text-xs text-muted-foreground">
+									These checks can fail the command even when the Run passes.
+								</p>
+							) : null}
+						</Popover>
+					);
+				})}
+			</div>
 		</div>
 	);
 }
 
 function Figure({
 	label,
+	count,
 	value,
+	id,
 	children,
 }: {
-	label: string;
-	value: string;
-	children?: JSX.Element;
+	label: 'Cases' | 'Runs';
+	count: number;
+	value: number;
+	id: string;
+	children: JSX.Element;
+}) {
+	const detail = `${count} ${label === 'Cases' ? 'Excluded' : 'Errored'}`;
+	return (
+		<Popover
+			id={id}
+			label={count > 0 ? `${label}: ${value}, ${detail}` : `${label}: ${value}`}
+			class="flex hover:bg-muted"
+			trigger={
+				<Pill kind={label} tone="neutral">
+					<span class="font-semibold">{value}</span>
+					<Show when={count > 0}>
+						<span
+							class={cn(
+								'border-l pl-1.5 font-medium',
+								label === 'Cases' ? 'text-caution' : 'text-loss',
+							)}
+						>
+							{detail}
+						</span>
+					</Show>
+					<span class="icon-[lucide--chevron-down] text-muted-foreground" />
+				</Pill>
+			}
+		>
+			{children}
+		</Popover>
+	);
+}
+
+function Breakdown({
+	title,
+	headings,
+	children,
+}: {
+	title: string;
+	headings: readonly string[];
+	children: JSX.Element;
 }) {
 	return (
-		<div class="flex h-6 items-center gap-1.5 px-2 text-xs leading-none">
-			<span class="text-muted-foreground">{label}</span>
-			<span class="text-sm font-semibold">{value}</span>
-			<span class="ml-auto flex items-center gap-2">{children}</span>
-		</div>
+		<table class="w-full text-right text-xs wrap-anywhere not-first:mt-3 [&_tr>:first-child]:text-left [&_tr>:not(:first-child)]:pl-4">
+			<caption class="pb-2 text-left font-semibold">{title}</caption>
+			<thead>
+				<tr>
+					{headings.map(heading => (
+						<th scope="col" class="pb-1.5 font-medium text-muted-foreground capitalize">
+							{heading}
+						</th>
+					))}
+				</tr>
+			</thead>
+			<tbody class="[&_td]:border-t [&_td]:py-1.5">{children}</tbody>
+		</table>
 	);
 }
