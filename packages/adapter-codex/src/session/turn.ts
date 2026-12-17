@@ -28,9 +28,7 @@ export class TurnRecord {
 	observe(event: ThreadEvent) {
 		switch (event.type) {
 			case 'item.completed':
-				// Codex also sends items that the SDK does not type, such as the call that spawns a
-				// subagent. The raw log keeps them.
-				if (isTyped(event.item.type)) this.#items.push(event.item);
+				this.#items.push(event.item);
 				break;
 			case 'turn.completed': {
 				const totals = totalsOf(this.#model, event.usage);
@@ -80,23 +78,6 @@ export class TurnRecord {
 		return this.#errors.length > 0
 			? [...this.#errors]
 			: ['The session ended without a result.'];
-	}
-}
-
-/** An item type that the SDK types, checked at runtime because Codex sends others. */
-function isTyped(type: string) {
-	switch (type) {
-		case 'agent_message':
-		case 'reasoning':
-		case 'command_execution':
-		case 'file_change':
-		case 'mcp_tool_call':
-		case 'web_search':
-		case 'todo_list':
-		case 'error':
-			return true;
-		default:
-			return false;
 	}
 }
 

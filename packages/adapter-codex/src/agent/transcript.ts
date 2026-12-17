@@ -74,6 +74,11 @@ function toMessages(item: ThreadItem): Message[] {
 				? toolCall(id, item.type, input)
 				: toolCall(id, item.type, input, { type: 'structured', value: results });
 		}
+		case 'tool_call':
+		case 'collab_tool_call':
+		case 'function_call_output':
+		case 'hook_prompt':
+		case 'sub_agent_activity':
 		case 'todo_list':
 		case 'error':
 			return [];

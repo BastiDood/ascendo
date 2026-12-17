@@ -3,6 +3,28 @@ import { assert, describe, expect, test } from 'vitest';
 import { normalizeItems } from './transcript.ts';
 
 describe(normalizeItems, () => {
+	test('omits hook prompts, generic tool events, and subagent activity from the Judge transcript', () => {
+		expect.assertions(1);
+
+		const messages = normalizeItems('Run.', [
+			{ id: 'a', type: 'hook_prompt' },
+			{ id: 'b', type: 'tool_call', tool: 'inspect' },
+			{ id: 'c', type: 'function_call_output', name: 'inspect' },
+			{
+				id: 'spawn',
+				type: 'collab_tool_call',
+				tool: 'spawn_agent',
+				sender_thread_id: 'parent',
+				receiver_thread_ids: ['child'],
+				prompt: 'Inspect.',
+				agents_states: { child: { status: 'running', message: null } },
+				status: 'completed',
+			},
+			{ id: 'd', type: 'sub_agent_activity', kind: 'completed' },
+		]);
+		expect(messages).toStrictEqual([{ role: 'user', parts: [{ type: 'text', text: 'Run.' }] }]);
+	});
+
 	test('keeps every query in one web action and invents no result', () => {
 		expect.assertions(1);
 
