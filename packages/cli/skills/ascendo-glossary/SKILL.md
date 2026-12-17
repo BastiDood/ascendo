@@ -24,6 +24,7 @@ Use these terms to describe whether the plugin helps. Ascendo runs each Case wit
 - **Propagated Failure**: a Grader with `propagateOnFailure` scored below 1 on a Plugin Run. Ascendo flags the Case and fails `asc run` even if the Role improved.
 - **Verdict**: the result for each Role (`IMPROVED`, `SUSTAINED`, `REGRESSED`, or `INCONCLUSIVE`).
 - **Wave**: a batch that gives every Case of a Role the same number of new Runs on both sides. `asc run lite` performs one Wave and `asc run full` can add a second.
+- **Selective Confirmation** means collecting extra Runs only for Cases whose earlier results suggest a failure. Ascendo sizes Waves by Role. If you investigate a suspected failure separately, keep those results out of the original estimate of the gain.
 - **Fake Server**: a stand-in for one MCP server. It lives in `+servers/<server>/` and answers from its own SQLite database.
 - **Tool**: one MCP tool in a Fake Server. Its directory holds a manifest and a handler.
 - **Resource**: content that a Fake Server serves at an MCP URI. It can come from a fixture or depend on the current Session.
