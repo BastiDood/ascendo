@@ -1,7 +1,25 @@
 import { formatRate } from '@ascendo/format';
 import { scoreFill } from '@ascendo/ui/score.tsx';
 import { createMemo, createSignal } from 'solid-js';
-import { cn } from 'tailwind-variants';
+import { cn, tv } from 'tailwind-variants';
+
+const grade = tv({
+	slots: {
+		button: 'inline-flex w-16 cursor-pointer items-center justify-center gap-1 rounded-md border py-1 text-xs font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-info',
+		icon: 'size-3.5',
+	},
+	variants: {
+		passed: {
+			true: { button: 'text-gain', icon: 'icon-[lucide--check]' },
+			false: { button: 'text-loss', icon: 'icon-[lucide--x]' },
+		},
+	},
+})();
+
+const limitStyle = tv({
+	base: 'font-medium',
+	variants: { blocked: { true: 'text-loss' } },
+});
 
 const GRADERS = [
 	{ id: 'mug', label: 'Mug Refunded' },
@@ -73,7 +91,7 @@ export function GradingCalculator() {
 				</div>
 				<div>
 					<dt class="text-xs text-muted-foreground">Failure Limit</dt>
-					<dd class={blocked ? 'font-medium text-loss' : 'font-medium'}>{limit}</dd>
+					<dd class={limitStyle({ blocked })}>{limit}</dd>
 				</div>
 			</dl>
 		);
@@ -118,10 +136,7 @@ export function GradingCalculator() {
 									<td class="text-right @xl:px-4">
 										<button
 											type="button"
-											class={cn(
-												'inline-flex w-16 cursor-pointer items-center justify-center gap-1 rounded-md border py-1 text-xs font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-info',
-												passed() ? 'text-gain' : 'text-loss',
-											)}
+											class={grade.button({ passed: passed() })}
 											aria-label={
 												passed()
 													? `${label}: Pass. Mark as failed.`
@@ -133,11 +148,7 @@ export function GradingCalculator() {
 										>
 											<span
 												aria-hidden="true"
-												class={
-													passed()
-														? 'icon-[lucide--check] size-3.5'
-														: 'icon-[lucide--x] size-3.5'
-												}
+												class={grade.icon({ passed: passed() })}
 											/>
 											{passed() ? 'Pass' : 'Fail'}
 										</button>
