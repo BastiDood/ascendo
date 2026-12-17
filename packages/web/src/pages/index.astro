@@ -116,7 +116,9 @@ const branch = tv({
 					Test different follow-up prompts without repeating the conversation from
 					scratch. Set <code class="font-mono text-[0.9em] text-foreground">after</code>{' '}
 					in each case to <a href="/docs/cases/#conversations">resume the same turn</a>.
-					Each branch starts with the files and database state from that turn.
+					Suppose the customer already reported a damaged item in order 1042. Both
+					branches start with the same files and database state. Only the requested remedy
+					changes.
 				</p>
 				<div class="group/branch mt-5 overflow-hidden rounded-lg border bg-card text-sm">
 					<fieldset class="flex border-b">
@@ -194,8 +196,12 @@ const branch = tv({
 			<p class="mt-3 leading-relaxed text-muted-foreground">
 				Check what the agent did and what it said. Write a TypeScript grader to verify file
 				changes or database rows. Give a <a href="/docs/graders/#judges">judge</a> a
-				Markdown rubric to assess the reply. Open an underlined score in the sample report
-				to see which check failed or how the judge voted.
+				Markdown rubric to assess the reply.
+			</p>
+			<p class="mt-3 leading-relaxed text-muted-foreground">
+				In the sample report, the customer wanted a refund for just the damaged item. The
+				third plugin attempt passed the tone check but scored only 50%. Open the failed
+				refund score to see what the agent did.
 			</p>
 			<p class="mt-3 leading-relaxed text-muted-foreground">
 				The optional <a href="/docs/reports/#read-single-runs">HTML report</a> takes you

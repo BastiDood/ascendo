@@ -139,6 +139,8 @@ Its path below `+cases/` makes `tests/triage` the ID of the case.
 
 ## Run the First Wave
 
+Start with a few runs to check whether the judge rewards a correct diagnosis of the failing test.
+
 ```sh
 asc run lite
 ```
@@ -150,6 +152,8 @@ Then read the [verdict](/docs/verdicts/) for your targets. If you see `INCONCLUS
 If a score surprises you, give your agent the report ID and case ID. Ask which action or reply explains the score. See [Cache Reuse](/docs/cache-reuse/) to try an edit and see which runs it affects.
 
 ## Run the Full Evaluation
+
+Once the judge rewards the right answers, continue the evaluation to see whether the plugin improves the diagnosis across your cases.
 
 ```sh
 asc run full

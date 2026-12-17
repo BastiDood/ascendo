@@ -18,7 +18,7 @@ Set `grader.maxFailureRate` in the Suite or Group `+config.ts` or in the Case fr
 | Allow up to 10% misses      | `{ failures: 1, per: 10 }` | Allow no misses until ten Runs.                                   |
 | Require half to pass        | `{ failures: 1, per: 2 }`  | A tie passes.                                                     |
 
-For example, allow one missed timeline in three Plugin Runs across each Case in `+cases/refunds/`.
+Suppose every Case in `+cases/refunds/` checks whether the agent tells the customer when to expect the refund. If you allow one miss in three Plugin Runs for **every** Grader in those Cases, set the limit once for the Group. If only the timeline check should tolerate a miss, set the limit on that Grader instead.
 
 ```ts
 // +cases/refunds/+config.ts
@@ -35,9 +35,38 @@ maxFailureRate: null
 ---
 ```
 
-Both numbers must be safe integers. Use a positive `per` and a `failures` value from zero through `per`. The ratio sets a limit. It never requests more Runs. Both Modes use the final planned Plugin sample. Each reused or fresh Attempt counts once even if an expected Trigger did not fire. A Judge contributes one majority decision. The Baseline and Pin do not enter the count.
+When you specify a ratio, both numbers must be safe integers. Use a positive `per` and a `failures` value from zero through `per`. The ratio sets a limit. It never requests more Runs. Both Modes use the final planned Plugin sample. Each reused or fresh Attempt counts once even if an expected Trigger did not fire. A Judge contributes one majority decision. The Baseline and Pin do not enter the count.
 
-Choose a limit before inspecting results. This rule checks the observed sample. It cannot establish a population failure rate. Suppose an agent gets a refund amount right on 95% of independent Runs. An exact Code Grader sees two or more misses in three Runs with probability 0.725%. Across 529 independent Cases the chance of at least one such breach is about 98%. Shared Recordings can change that probability. Apply broad defaults only when every affected check should block the command.
+### How often will a limit block the Suite?
+
+Before applying one limit to a whole Suite, consider how often a single breach could stop the command. Even a rare breach has many chances to occur.
+
+Suppose 100 independent Cases each have one Code Grader that checks the refund amount exactly. Each Case allows one miss in three independent Plugin Runs. The agent gets the amount right 95% of the time. Its chance of a miss on each Run is $1 - 0.95 = 0.05$.
+
+**One Case:** two or three misses breach the limit. With exactly two misses, the one correct refund can occur on any of the three Runs. That gives three possible orders. With three misses, there is only one order.
+
+$$
+\begin{aligned}
+P(\text{exactly two misses}) &= 3(0.05)^2(0.95) = 0.007125 \\
+P(\text{three misses}) &= (0.05)^3 = 0.000125
+\end{aligned}
+$$
+
+These outcomes cannot occur together. Add their probabilities to get the chance of a breach in one Case.
+
+$$
+p = 0.007125 + 0.000125 = 0.00725 = 0.725\%
+$$
+
+**The whole Suite:** one Case stays within the limit with probability $1 - p = 0.99275$. For all 100 independent Cases to stay within the limit, multiply that probability by itself 100 times. Subtract the result from 1 to count every outcome with at least one breach.
+
+$$
+P(\text{at least one breach}) = 1 - (0.99275)^{100} \approx 51.7\%
+$$
+
+A single breach blocks the command. Apply a broad default only if every affected Grader should have that effect. Shared Recordings can make Cases dependent, so the calculation may no longer apply.
+
+Choose the limit before inspecting results. The limit checks the observed sample. It cannot establish the agent's underlying failure rate.
 
 Changing only a Grader failure default preserves cached scores and Votes. A change to effective `zeroOnFailure` changes the Case definition for the Pin. Enforcement alone preserves the comparison. An edit to Code Grader source still counts. A Code Grader without `cache: true` also makes every Judge file in `+graders/` count as source.
 
@@ -46,6 +75,8 @@ Each `.ts` or `.md` file directly in the `+graders/` directory of a Case is one 
 ## Code Graders
 
 A `.ts` Grader default-exports a `Grader` from `@ascendo/core`. It needs a `check` function. `weight` (default 1), `zeroOnFailure`, `maxFailureRate`, and `cache` (default `false`) are optional.
+
+For a read-only issue review, check that the `tracker` Fake Server never received a `delete_issue` call. A call sets the Run Score to zero in either Condition. In the Plugin Condition, it also blocks the command.
 
 ```ts
 import type { Grader } from '@ascendo/core';

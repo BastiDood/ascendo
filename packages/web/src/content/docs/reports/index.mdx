@@ -85,7 +85,9 @@ Use these diagnostics to decide what to inspect. They leave the verdict and exit
 
 Investigate possible violations and questionable setups even when the verdict is favorable. Errored runs can reveal violations even though they do not count toward the verdict. Look at what the agent did and which grader failed. Then decide whether the plugin, the prompt, or the grader is wrong. [Suite Design](/docs/suite-design/) covers cases and graders that do not discriminate.
 
-An [attempt](/docs/glossary/#attempt) is the evidence Ascendo saves for one run. Select the squares under **Runs** to compare costs and inspect both conditions. Below the attempt table, compare each grader across attempts. An error icon marks grades excluded from the means and pass rates. Open an underlined score to read the rationale or votes. Open the trigger count to see which triggers fired or stayed silent. Try both in this sample:
+An [attempt](/docs/glossary/#attempt) is the evidence Ascendo saves for one run. Select the squares under **Runs** to compare costs and inspect both conditions. Below the attempt table, compare each grader across attempts. An error icon marks grades excluded from the means and pass rates. Open an underlined score to read the rationale or votes. Open the trigger count to see which triggers fired or stayed silent.
+
+In the sample report, the customer asked for a partial refund on order 1042. Two equally weighted graders check the refund and the tone of the reply. Why did the third plugin attempt score only 50% even though all three judge votes passed? Open the failed `refund-issued` score to see how much the agent refunded. Then check whether the partial refund skill fired.
 
 <GradingSpecimen />
 
@@ -145,7 +147,7 @@ Compare four possible reports for the refund targets. Each dot shows the mean ch
 | `1`       | A command failed or an agent runtime stopped.                           | Read the error or stop reason.                                  |
 | `0`       | No check blocked the command.                                           | Review the evidence before accepting the candidate.             |
 
-A stop takes precedence. Otherwise the first applicable code across all agent runtimes wins in the order 3, 2, 4, 5, then 0. Saving a pin cannot waive a propagated failure.
+A stop takes precedence. Otherwise, the first applicable code across all agent runtimes wins in the order 3, 2, 4, 5, then 0. Saving a pin cannot waive a propagated failure.
 
 **Excluded** under **Against Pin** lists new or redefined cases. They can count toward the current verdict but lack a historical comparison. Changes to a prompt, settings, start state, plugin selection, fake servers, graders, or judge settings can change what a case measures.
 

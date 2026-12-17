@@ -72,7 +72,7 @@ A **generation** groups attempts within a chain. Each attempt records **observat
 
 A digest mismatch in any attempt invalidates the generation for that condition. Errored attempts count toward this check. Ascendo selects the valid generation with the most completed attempts. Ties favor the lowest generation number. If none qualifies, Ascendo starts a new generation. A turn uses the same validation rules for its recording.
 
-A private handler edit leaves the chain key unchanged. Reverting the edit can restore an earlier generation within that chain.
+What happens if you undo a handler edit? Suppose three sessions used the original handler. Editing its private implementation keeps the chain key but invalidates that generation. The next evaluation runs three new sessions. If you revert the edit, Ascendo can reuse the original three.
 
 <GenerationHistory />
 
@@ -100,7 +100,7 @@ The [report](/docs/reports/#reruns) lists a reuse reason under `generations` for
 | `unreadable` | Ascendo could not read enough stored evidence to reuse a generation.                                     |
 | `forced`     | The command requested a refresh for this condition.                                                      |
 
-## Refresh or Clean?
+## Refresh or clean?
 
 - `asc run full --refresh plugin` replaces the selected plugin chains and the turns they continue. Use `--refresh baseline` for the other side or `--refresh all` for both. Refresh removes the old generations of those chains. A changed recording can affect cases outside your selection.
 - `asc clean` removes unused chains, reports, and raw logs. It keeps pins and all generations of chains still in use.

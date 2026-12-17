@@ -54,7 +54,7 @@ Both comparisons use the `non-regression` test with $\delta = 0.1$ for both Role
 
 The `non-regression` test is a non-inferiority test that also reports superiority when the interval lies above 0. Both read the same interval. This is a closed test procedure. Neither therefore needs a correction for multiplicity. A Plugin change should make no Role worse. The Role therefore does not change the rule.
 
-In either Mode a Plugin Condition that is `REGRESSED` against the Pin in any Role gives exit code 2 unless a stop or a failure limit breach takes precedence. Pinning a report never waives a failure limit breach. The nominal one-sided error at the margin is 2.5% per Role. Actual error rates can differ when Runs share evidence.
+In either Mode, a Plugin Condition that is `REGRESSED` against the Pin in any Role gives exit code 2 unless a stop or a failure limit breach takes precedence. Pinning a report never waives a failure limit breach. The nominal one-sided error at the margin is 2.5% per Role. Actual error rates can differ when Runs share evidence.
 
 `lite` compares the First Wave of each Condition with the pinned Runs. The Second Wave of `full` sizes the comparison against the Baseline Condition. Each Pin comparison gives its own estimate of `detectable`. The interval alone decides whether the Role sustained its score within the margin.
 

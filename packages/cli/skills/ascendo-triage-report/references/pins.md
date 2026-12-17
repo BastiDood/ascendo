@@ -36,7 +36,7 @@ Compare counted `cases`, `excluded` IDs, and completed Run counts on both sides.
 | `1`       | Command failure or stop.                                                | Read the error and stop reason.                                            |
 | `0`       | No check blocked the Invocation.                                        | Review the evidence before accepting the candidate.                        |
 
-A stop takes precedence. For complete Invocations the order is 3, 2, 4, 5, then 0 across all Agent Runtimes. A Pin cannot waive a failure limit breach.
+A stop takes precedence. For complete Invocations, the order is 3, 2, 4, 5, then 0 across all Agent Runtimes. A Pin cannot waive a failure limit breach.
 
 Review `pin.changed` separately. These new or redefined Cases lack a historical comparison. They can still count in `verdicts[]`. Check the prompt and overrides, start state, Plugin Set, Server Set, Fake Servers, and Graders. Compare each Grader's effective weight and `zeroOnFailure`. Check each Judge's rubric, effective Vote count, and active judge Harness settings and overrides. Enforcement alone preserves the comparison. Check source edits separately. An uncached Code Grader makes every file in `+graders/` count including Judge front matter.
 

@@ -35,6 +35,8 @@ Set defaults for each Agent Runtime in `+config.ts`. A Case or Turn overrides se
 
 Use nested objects for the defaults that a Case can override. The Suite's `judge.votes` sets the number of Votes. The `judge` option of an Agent Runtime chooses which Agent Runtime casts them.
 
+For a support plugin that uses the orders server, you might want three Votes per Judge and a score of zero whenever any check fails. Set both defaults in the Suite configuration.
+
 ```ts
 export default {
 	harness: claude({ model: 'claude-sonnet-5-5' }),
@@ -48,6 +50,8 @@ export default {
 ## Declared Script Reads
 
 Ascendo cannot see what a script reads. A Run whose tool call or output names a script of a plugin therefore counts as having read every loaded plugin. `dangerouslyDeclaredReads` tells Ascendo what each script reads instead. The Run then counts as having read only the declared files.
+
+For example, suppose you verified that the Python scripts in the `tracker` plugin read only templates and a shared schema. Declare both dependencies so an edit to either invalidates the affected Runs.
 
 ```ts
 export default {

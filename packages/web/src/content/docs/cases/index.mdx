@@ -13,10 +13,12 @@ The prompt gives the agent the customer's message. The [world](#worlds) puts the
 
 ## Write a Case Step by Step
 
-1. **Set the task and role.** Create `evals/+cases/support/refund-eligible-item/+prompt.md` with the message below. Choose `target` before the first run. A case about a task the agent already handles would use `canary`. See [Suite Design](/docs/suite-design/) for choosing roles and graders.
+1. **Set the task and role.** Create `evals/+cases/support/refund-eligible-item/+prompt.md` with the customer's request. Choose `target` before the first run. A case about a task the agent already handles would use `canary`. See [Suite Design](/docs/suite-design/) for choosing roles and graders.
 2. **Set up the order.** Give the case the `support` fake server. Create `evals/+servers/support/` if the suite lacks it. In `+world.ts`, seed `order-42` with a refundable mug worth 1800 cents and an ineligible tea tin. If the agent needs files, put them in `+workspace/`. Try a separate case with an injected tool error to check recovery. If the task needs earlier messages, start from a [recorded turn](#conversations).
 3. **Generate types and grade the result.** Run `asc sync`. Give each check its own file in `+graders/`. For example, check that the mug was refunded for 1800 cents and that the tea tin stayed untouched. See [Fake Servers](/docs/fake-servers/) for the database and [Graders](/docs/graders/) for the checks.
 4. **Run both conditions.** Run `asc run lite 'support/refund-eligible-item'`. Keep the quotes so the shell passes the case glob to Ascendo. A target should score low in baseline runs and high in plugin runs. A canary should score high in both. If the scores differ from those expectations, inspect the individual runs in the [report](/docs/reports/).
+
+Here is the complete `+prompt.md` from step 1. It gives the agent access to the support server and tells Ascendo to track whether the refund policy skill fired.
 
 ```md
 ---
@@ -81,6 +83,8 @@ Each omitted key inherits from the immediate parent. Top-level groups and cases 
 
 Both `harness: [claude]` and `harness: { claude: { maxTurns: 20 } }` run only Claude Code. To include Codex with its defaults, give it an empty mapping. Use the IDs from `+config.ts`. Unknown IDs fail discovery.
 
+For example, run the same target on both agent runtimes but cap only Claude Code at 20 turns. The case also requests five votes per judge and allows no grader misses on plugin runs.
+
 ```yaml
 role: target
 harness:
@@ -98,6 +102,8 @@ A case with `after` starts where its turn left off. It uses the `session.plugins
 ## Triggers
 
 `triggers` lists the skills and agents of your plugins that the case expects to fire. Commands count as skills.
+
+Suppose the refund policy requires a second review. In the refund case, name both the skill that supplies the policy and the agent that reviews the order.
 
 ```yaml
 triggers:

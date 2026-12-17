@@ -35,6 +35,8 @@ Each omitted key inherits from the immediate parent. Top-level Groups and Cases 
 
 Both `harness: [claude]` and `harness: { claude: { maxTurns: 20 } }` run only Claude Code. To include Codex with its defaults, give it an empty mapping. Use the IDs from `+config.ts`. Unknown IDs fail discovery.
 
+For example, run the same target on both Agent Runtimes but cap only Claude Code at 20 turns. The Case also requests five Votes per Judge and allows no Grader misses on Plugin Runs.
+
 ```yaml
 role: target
 harness:
@@ -54,6 +56,8 @@ A Case with `after` starts where its Turn left off. It uses the `session.plugins
 ## Triggers
 
 `triggers` lists the skills and agents of your plugins that the Case expects to fire. Commands count as skills.
+
+Suppose a review Case expects the `probe` plugin to triage an issue and delegate the review. Declare both the skill and the agent in the Case front matter.
 
 ```yaml
 triggers:

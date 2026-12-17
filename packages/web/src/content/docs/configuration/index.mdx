@@ -51,6 +51,8 @@ Set defaults for each agent runtime in `+config.ts`. A case or turn overrides se
 
 Use nested objects for the defaults that a case can override. The suite's `judge.votes` sets the number of votes. The `judge` option of an agent runtime chooses which agent runtime casts them.
 
+For a support plugin that uses the orders server, you might want three votes per judge and a score of zero whenever any check fails. Set both defaults in the suite configuration.
+
 ```ts
 export default {
 	harness: claude({ model: 'claude-sonnet-5-5' }),

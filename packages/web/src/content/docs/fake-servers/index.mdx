@@ -118,7 +118,11 @@ export default tool.handler(({ input, db, structured, error }) => {
 
 The tea tin is a valid input that the handler should reject. Returning `error(...)` lets the agent respond to that rejection. If the handler throws because its database table is missing, Ascendo ends the invocation. An exception signals a problem in the fake server that the suite author needs to fix.
 
+Compare the same refund tool in three situations. The first two tabs change which item the agent requests. The last shows what happens when the server itself cannot process the request.
+
 <RefundOutcomes />
+
+When you adapt this handler to your own server, preserve the contract the agent sees.
 
 1. **Copy the metadata of the real server.** Copy `description`, `title`, `annotations`, `icons`, and `_meta` exactly. The agent runtime acts on some of these fields. Ascendo rejects unknown keys in `annotations` and `icons`.
 2. **Use schemas that implement Standard Schema and Standard JSON Schema.** Ascendo advertises `input` as `inputSchema` and the optional `output` as `outputSchema`. Both must produce JSON object schemas. Ascendo validates arguments before calling the handler and checks structured results before it sends them.
