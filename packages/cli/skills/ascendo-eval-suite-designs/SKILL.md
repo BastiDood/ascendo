@@ -17,7 +17,7 @@ You need both. A plugin can improve every Target and still make the agent worse 
 ## Strategies
 
 1. **Discrimination.** Only what your plugin adds may move the score. A Target needs the plugin to pass. A Canary passes without it.
-   - [Choose each Role before its first Run and write each prompt so that it needs what your plugin adds.](./references/roles.md)
+   - [Choose Roles, write prompts, and decide when to move a saturated Target to the Canaries.](./references/roles.md)
    - [Grade the final state with checks that both sides can pass.](./references/grading.md)
 2. **Power.** The Verdict must be precise enough to decide. More distinct Cases make it precise. More Runs of the same Cases help far less.
    - [Count distinct Cases, plan enough Canaries, and keep Runs from erroring.](./references/case-count.md)

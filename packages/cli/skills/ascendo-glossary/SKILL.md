@@ -17,7 +17,7 @@ Use these terms to describe whether the plugin helps. Ascendo runs each Case wit
 - **Agent Runtime**: Claude Code or Codex. `+config.ts` and the report call it `harness`.
 - **Role**: what a Case asks of the plugin. Set it with `role: target` or `role: canary` in `+prompt.md`. Each Role gets its own Verdict.
 - **Target**: a Case where the plugin should help. It should score low without the plugin and high with it.
-- **Canary**: a Case where the agent already passes without the plugin. It checks that the plugin does no harm on tasks outside its purpose.
+- **Canary**: a Case the agent reliably passes without the plugin. It checks that the plugin preserves that behavior.
 - **Grader**: one check of a finished Run. It scores the Run from 0 to 1.
 - **Judge**: a Markdown Grader that scores 1 when a majority of model votes are `PASS`.
 - **Run Score**: the weighted mean of the Grader scores of a Run. A failed Grader with `zeroOnFailure` sets it to zero. A completed Run passes only with a score of 1.
