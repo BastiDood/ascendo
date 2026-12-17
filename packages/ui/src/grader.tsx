@@ -9,13 +9,14 @@ interface Vote {
 
 /** The votes of a judge, one row each. */
 export function Votes({ votes }: { votes: readonly Vote[] }) {
+	const showRationale = votes.some(({ rationale }) => rationale.trim() !== '');
 	return (
-		<table class="w-lg max-w-full text-sm">
+		<table class={cn('max-w-full text-sm', { 'w-lg': showRationale })}>
 			<thead class="text-left text-xs whitespace-nowrap text-muted-foreground">
 				<tr class="h-8 border-b">
 					<th class="pr-4 text-right font-medium">Vote</th>
 					<th class="pr-4 font-medium">Verdict</th>
-					<th class="font-medium">Rationale</th>
+					{showRationale ? <th class="font-medium">Rationale</th> : null}
 				</tr>
 			</thead>
 			<tbody class="divide-y divide-border">
@@ -32,7 +33,11 @@ export function Votes({ votes }: { votes: readonly Vote[] }) {
 								{verdict}
 							</span>
 						</td>
-						<td class="w-full py-2 whitespace-pre-line wrap-anywhere">{rationale}</td>
+						{showRationale ? (
+							<td class="w-full py-2 whitespace-pre-line wrap-anywhere">
+								{rationale}
+							</td>
+						) : null}
 					</tr>
 				))}
 			</tbody>
