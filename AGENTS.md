@@ -25,6 +25,7 @@ The "Defined Terms" of the architecture are the required vocabulary of code, com
 - Verify every claim about a Harness in its source or its binary before code depends on it. Never assume a format detail such as a separator.
 - Handle no case that the Harness cannot produce under the configuration of Ascendo.
 - Call `parse` in a `try`/`catch` that wraps only the call. Never use `safeParse`.
+- Prefer spreading Zod shapes over chaining `.extend()` to reduce TypeScript checking costs. Preserve the unknown-key policy and any object-level validation.
 - Prefer iterators and generators to arrays that the code walks once. Read each file and directory once per Invocation.
 - Use plain string operations where they do the job. Never use a `RegExp` for them.
 - Write no helper that only wraps one expression.
