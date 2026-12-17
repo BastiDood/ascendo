@@ -120,10 +120,6 @@
 	@apply font-semibold tracking-wide;
 }
 
-@utility popover-panel {
-	@apply my-1 rounded-lg border bg-popover p-3 text-left text-sm font-normal whitespace-normal text-foreground shadow-lg shadow-black/5 dark:shadow-black/40;
-}
-
 /*
  * Below the trigger, or above it or to its other side when the viewport has no room. Without room on
  * either side, it centers across the viewport below the trigger. Without room there either, it centers

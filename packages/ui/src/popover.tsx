@@ -64,10 +64,10 @@ export function PopoverPanel({ id, wide, children }: PanelProps) {
 		<div
 			id={name}
 			popover="auto"
-			class={cn('popover-panel', {
-				'popover-wide mx-4': wide === true,
-				'popover-anchored mx-1 w-max': wide !== true,
-			})}
+			class={cn(
+				'my-1 flex-col overflow-auto overscroll-contain rounded-lg border bg-popover p-3 text-left text-sm font-normal whitespace-normal text-foreground shadow-lg shadow-black/5 open:flex dark:shadow-black/40',
+				wide === true ? 'popover-wide mx-4' : 'popover-anchored mx-1 w-max',
+			)}
 			style={{ 'position-anchor': `--${name}` }}
 		>
 			{children}
