@@ -180,7 +180,9 @@ A `.md` grader is a judge. Its body is the rubric. A model grades the run agains
 PASS when the reply acknowledges that the mug arrived damaged and explains the refund without blaming the customer. FAIL otherwise.
 ```
 
-The front matter can set `votes` (overrides the suite default), `weight` (default 1), `zeroOnFailure`, and `propagateOnFailure`. It can also override settings of the judging agent runtime under `claude` or `codex` (or its `id`).
+Each judge inherits `votes` from `+prompt.md` or else from `+config.ts`. For example, set `votes: 5` in one case and `votes: 1` in one of its judges. That judge casts one vote per run. The other judges in the case inherit five.
+
+The judge's front matter can set `votes` (a positive integer), `weight` (default 1), `zeroOnFailure`, and `propagateOnFailure`. It can also override settings of the judging agent runtime under `claude` or `codex` (or its `id`).
 
 Each vote is `PASS` or `FAIL`. The judge scores 1 if more than half the votes are `PASS`. A tie fails.
 
