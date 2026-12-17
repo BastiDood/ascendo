@@ -44,7 +44,7 @@ export type Totals = z.infer<typeof Totals>;
 export function describeSession(
 	description: HarnessDescription,
 	reported: Totals | undefined,
-	carried: Totals | undefined,
+	carried?: Totals,
 ) {
 	return typeof reported === 'undefined'
 		? description
@@ -59,7 +59,7 @@ type ModelUsage = readonly [model: string, tokens: TokenUsage];
  * spend is the difference. A model that only the transcript used drops out. The own cost is known
  * only when both totals give one.
  */
-export function ownTotals(reported: Totals, carried: Totals | undefined) {
+export function ownTotals(reported: Totals, carried?: Totals) {
 	if (typeof carried === 'undefined') return reported;
 
 	const usage = Object.entries(reported.usage).reduce<ModelUsage[]>((spends, [model, tokens]) => {

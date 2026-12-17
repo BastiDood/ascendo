@@ -23,15 +23,15 @@ describe(pluginSetOf, () => {
 		const known = new Set(['reviews', 'workflows']);
 
 		expect(
-			pluginSetOf('Case a', ['workflows', 'reviews', 'workflows'], [], known),
+			pluginSetOf('Case a', [], known, ['workflows', 'reviews', 'workflows']),
 		).toStrictEqual(['reviews', 'workflows']);
-		expect(pluginSetOf('Case a', void 0, ['reviews'], known)).toStrictEqual(['reviews']);
+		expect(pluginSetOf('Case a', ['reviews'], known)).toStrictEqual(['reviews']);
 	});
 
 	test('rejects a plugin that the source does not provide', () => {
 		expect.assertions(1);
 
-		expect(() => pluginSetOf('Case a', ['nope'], [], new Set(['reviews']))).toThrow(
+		expect(() => pluginSetOf('Case a', [], new Set(['reviews']), ['nope'])).toThrow(
 			UnknownPluginError,
 		);
 	});

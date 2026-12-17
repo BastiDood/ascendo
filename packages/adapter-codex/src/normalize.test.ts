@@ -28,7 +28,7 @@ test('uses only Codex read classifications and preserves the native command', ()
 		],
 	};
 	const entry = decode({ type: 'event_msg', payload: { type: 'item_completed', item } });
-	const { events } = codexActivity('root', [{ id: 'root', inherited: 0, entries: [entry] }]);
+	const { events } = codexActivity([{ id: 'root', inherited: 0, entries: [entry] }], 'root');
 
 	expect(entry).toMatchObject({
 		item: {
@@ -117,8 +117,8 @@ test('excludes inherited requests and links a child in either rollout order', ()
 		},
 	];
 
-	const { threads, events, gaps } = codexActivity('root', rollouts);
-	const { threads: reversed, gaps: reversedGaps } = codexActivity('root', rollouts.toReversed());
+	const { threads, events, gaps } = codexActivity(rollouts, 'root');
+	const { threads: reversed, gaps: reversedGaps } = codexActivity(rollouts.toReversed(), 'root');
 	expect(reversed).toStrictEqual(threads.toReversed());
 	expect([...gaps, ...reversedGaps]).toStrictEqual([]);
 
@@ -160,14 +160,17 @@ test('keeps each receiver of a spawn at its own block and reports missing rollou
 		receiver_thread_ids: ['reader', 'missing'],
 	};
 
-	const { gaps, events } = codexActivity('root', [
-		{
-			id: 'root',
-			inherited: 0,
-			entries: [decode({ type: 'event_msg', payload: { type: 'item_completed', item } })],
-		},
-		{ id: 'reader', inherited: 0, entries: [] },
-	]);
+	const { gaps, events } = codexActivity(
+		[
+			{
+				id: 'root',
+				inherited: 0,
+				entries: [decode({ type: 'event_msg', payload: { type: 'item_completed', item } })],
+			},
+			{ id: 'reader', inherited: 0, entries: [] },
+		],
+		'root',
+	);
 
 	expect(events).toMatchObject([
 		{ agentId: 'reader', position: { block: 0 }, toolUseId: 'spawn' },
@@ -208,7 +211,7 @@ test('keeps a rejected request and subsequent interaction without changing the s
 		),
 	];
 
-	const { events, threads } = codexActivity('root', [{ id: 'root', inherited: 0, entries }]);
+	const { events, threads } = codexActivity([{ id: 'root', inherited: 0, entries }], 'root');
 	expect(events).toMatchObject([
 		{ kind: 'content', content: { type: 'native', value: extra } },
 		{ kind: 'request', inputText: '', format: 'invalid-json' },
@@ -231,7 +234,7 @@ test('keeps native completion fields and zero timestamps through decoding', () =
 	const value = { type: 'event_msg', payload };
 
 	const decoded = decode(value);
-	const { events } = codexActivity('root', [{ id: 'root', inherited: 0, entries: [decoded] }]);
+	const { events } = codexActivity([{ id: 'root', inherited: 0, entries: [decoded] }], 'root');
 
 	expect(events).toMatchObject([{ kind: 'completion', startedAtMs: 0, output: item }]);
 	const [completion] = events;
@@ -248,7 +251,7 @@ test('keeps a child web search as a completion without inventing a request or su
 		decode({ type: 'event_msg', payload: { type: 'item_completed', item } }),
 	];
 
-	const { events } = codexActivity('root', [{ id: 'child', inherited: 0, entries }]);
+	const { events } = codexActivity([{ id: 'child', inherited: 0, entries }], 'root');
 
 	expect(events).toMatchObject([
 		{

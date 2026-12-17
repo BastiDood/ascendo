@@ -94,7 +94,7 @@ describe(resolveWorld, () => {
 		expect.assertions(1);
 
 		expect(() =>
-			resolveWorld('Case a', { tracker: { rows: { issues: [{ id: 1 }] } } }, TRACKER, void 0),
+			resolveWorld('Case a', { tracker: { rows: { issues: [{ id: 1 }] } } }, TRACKER),
 		).toThrow(MissingAdapterError);
 	});
 });

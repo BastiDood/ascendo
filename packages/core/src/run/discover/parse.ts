@@ -52,15 +52,15 @@ export class InvalidOverridesError extends AscendoError {
 
 /** A Case selects Harnesses by list or map. Only a map supplies overrides. */
 export async function resolveHarnesses(
-	selection: HarnessSelection | undefined,
-	harnesses: readonly Pick<Harness, 'id' | 'overrides'>[],
 	file: string,
+	harnesses: readonly Pick<Harness, 'id' | 'overrides'>[],
+	selection?: HarnessSelection,
 ) {
 	const ids = new Set(harnesses.map(({ id }) => id));
 	const selected = selectHarnesses(
 		file,
-		selection instanceof Map ? selection.keys() : selection,
 		ids,
+		selection instanceof Map ? selection.keys() : selection,
 	);
 	const entries = await Promise.all(
 		harnesses.map(async ({ id, overrides }) => {

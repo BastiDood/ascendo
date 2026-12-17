@@ -219,11 +219,15 @@ export async function discoverSuite(suite: string, plugins: readonly DiscoveredP
 
 	const links = {
 		known,
-		fallback: pluginSetOf('+config.ts', config.session.plugins, names, known),
-		servers: selectServers('+config.ts', config.session.servers, {
-			suite: servers,
-			set: servers,
-		}),
+		fallback: pluginSetOf('+config.ts', names, known, config.session.plugins),
+		servers: selectServers(
+			'+config.ts',
+			{
+				suite: servers,
+				set: servers,
+			},
+			config.session.servers,
+		),
 		database: config.database,
 		scopes: [...scopes],
 	};
@@ -421,11 +425,11 @@ function linkConversation(
 			prompt,
 			overrides,
 			conversation,
-			plugins: pluginSetOf(owner, turn.session?.plugins, fallback, known),
+			plugins: pluginSetOf(owner, fallback, known, turn.session?.plugins),
 			world: resolveWorld(
 				owner,
 				world,
-				selectServers(owner, turn.session?.servers, servers),
+				selectServers(owner, servers, turn.session?.servers),
 				database,
 			),
 		} satisfies Turn;
@@ -442,7 +446,7 @@ function linkCase(
 	const { harness } = evalCase;
 	const ownScopes = scopes.filter(([id]) => harness.has(id));
 	if (typeof frontMatter.after === 'undefined') {
-		const set = pluginSetOf(owner, frontMatter.session?.plugins, fallback, known);
+		const set = pluginSetOf(owner, fallback, known, frontMatter.session?.plugins);
 		const linked: Writable<Case> = {
 			...evalCase,
 			role,
@@ -451,7 +455,7 @@ function linkCase(
 			world: resolveWorld(
 				owner,
 				world,
-				selectServers(owner, frontMatter.session?.servers, servers),
+				selectServers(owner, servers, frontMatter.session?.servers),
 				database,
 			),
 		};
@@ -496,7 +500,7 @@ async function loadMarkdown<FrontMatter extends { harness?: HarnessSelection }>(
 	const { yaml, body } = splitFrontMatter(await importText(suite, file));
 	const attrs = parseSuiteFile(file, () => Object.fromEntries(parseFrontMatter(yaml)));
 	const { harness, ...frontMatter } = parseSuiteFile(file, () => schema.parse(attrs));
-	const { selected, overrides } = await resolveHarnesses(harness, harnesses, file);
+	const { selected, overrides } = await resolveHarnesses(file, harnesses, harness);
 	return { frontMatter, selected, overrides, body: body.trim() };
 }
 

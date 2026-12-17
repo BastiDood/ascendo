@@ -28,11 +28,11 @@ export async function normalize({ main, transcripts }: NativeSources<CodexEntry>
 			.map(async ({ id, inherited, read }) => ({ id, inherited, entries: await read() })),
 	);
 
-	return codexActivity(main, rollouts);
+	return codexActivity(rollouts, main);
 }
 
-export function codexActivity(main: string | undefined, rollouts: readonly RolloutEntries[]) {
-	const index = new ThreadIndex(main, rollouts);
+export function codexActivity(rollouts: readonly RolloutEntries[], main?: string) {
+	const index = new ThreadIndex(rollouts, main);
 	const events: TraceEvent[] = [];
 
 	for (const { id, inherited, entries } of rollouts) {
@@ -54,7 +54,7 @@ class ThreadIndex {
 	readonly threads = new Map<string, Writable<Thread>>();
 	readonly gaps: EvidenceGap[] = [];
 
-	constructor(main: string | undefined, rollouts: readonly RolloutEntries[]) {
+	constructor(rollouts: readonly RolloutEntries[], main?: string) {
 		for (const { id, entries, inherited } of rollouts) {
 			const thread: Writable<Thread> = { id };
 			const header = entries.at(0);

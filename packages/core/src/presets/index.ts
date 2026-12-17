@@ -59,8 +59,8 @@ export function serverReceivedToolCall<
 		const candidates = await Promise.all(
 			calls[server][tool].map(async ({ input: given, result: returned }) => {
 				const issues = await Promise.all([
-					issuesOf(given, input, ['input']),
-					issuesOf(returned, result, ['result']),
+					issuesOf(given, ['input'], input),
+					issuesOf(returned, ['result'], result),
 				]);
 				return issues.flat();
 			}),
@@ -126,8 +126,8 @@ export function agentUsed({ agent, times, within = 'all' }: AgentUsedOptions = {
 			trace,
 			within,
 			typeof agent === 'undefined' ? 'Delegated thread' : `Agent \`${agent}\``,
-			times,
 			agents.reduce(count => count + 1, 0),
+			times,
 		);
 	};
 }
@@ -177,7 +177,7 @@ export function skillUsed({ plugin, skill, times, within = 'all' }: SkillUsedOpt
 			0,
 		);
 
-		return countObserved(trace, within, `Skill \`${label}\``, times, runs);
+		return countObserved(trace, within, `Skill \`${label}\``, runs, times);
 	};
 }
 
@@ -199,7 +199,7 @@ export function agentRequestedTool(options: AgentRequestedToolOptions) {
 
 		const candidates = await Promise.all(
 			uses.map(async ({ request, completions }) => {
-				const issues = await issuesOf(request.input, input, ['input']);
+				const issues = await issuesOf(request.input, ['input'], input);
 				if (issues.length > 0 || typeof success === 'undefined') return issues;
 				const known = new Set(
 					completions
@@ -219,14 +219,14 @@ export function agentRequestedTool(options: AgentRequestedToolOptions) {
 					trace,
 					within,
 					`\`${label}\``,
-					times,
 					candidates.map(issues => issues ?? ['Unknown completion status.']),
+					times,
 				);
 	};
 }
 
 /** An absent expectation matches every value. */
-async function issuesOf<T>(given: T, expected: Expected<NoInfer<T>> | undefined, path: Path) {
+async function issuesOf<T>(given: T, path: Path, expected?: Expected<NoInfer<T>>) {
 	return typeof expected === 'undefined' ? [] : await match(given, expected, path);
 }
 
@@ -403,7 +403,7 @@ export function toolExecutionCompleted(options: ToolExecutionCompletedOptions) {
 			}
 		}
 
-		return countObserved(trace, within, label, times, count);
+		return countObserved(trace, within, label, count, times);
 	};
 }
 
@@ -411,8 +411,8 @@ function countObserved(
 	trace: Trace,
 	within: ThreadSelector,
 	label: string,
-	times: Times | undefined,
 	candidates: number | readonly (readonly string[])[],
+	times?: Times,
 ) {
 	const bounds = boundsOf(times);
 	if (Number.isFinite(bounds.max) && hasGap(trace, within)) return missing(trace);

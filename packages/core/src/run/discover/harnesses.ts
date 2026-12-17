@@ -52,8 +52,8 @@ export function checkHarnessIds(harnesses: readonly Harness[]) {
 /** A Case runs on every configured Harness unless it selects a subset. */
 export function selectHarnesses(
 	owner: string,
-	selection: Iterable<string> | undefined,
 	ids: ReadonlySet<string>,
+	selection?: Iterable<string>,
 ) {
 	if (typeof selection === 'undefined') return ids;
 	const selected = new Set<string>();

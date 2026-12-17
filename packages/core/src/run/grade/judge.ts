@@ -200,7 +200,7 @@ async function castVote({ vote, rubric, overrides, paths, raw, sandbox, signal }
 		verdict,
 		session: {
 			...vote,
-			session: describeSession(session, totals, void 0),
+			session: describeSession(session, totals),
 		} satisfies JudgeSession,
 	};
 }

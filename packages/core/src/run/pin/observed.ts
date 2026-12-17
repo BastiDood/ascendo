@@ -58,7 +58,7 @@ export function observationsOf(
 			id,
 			{
 				baseline: {},
-				plugin: observationOf(plugins, unions.get(id), digests),
+				plugin: observationOf(plugins, digests, unions.get(id)),
 			} satisfies CaseObservations,
 		]),
 	);
@@ -66,8 +66,8 @@ export function observationsOf(
 
 function observationOf(
 	set: readonly string[],
-	union: ReadonlyMap<string, string> | undefined,
 	digests: SourceDigests,
+	union?: ReadonlyMap<string, string>,
 ) {
 	const chain = chainOf(set, digests);
 	return Object.fromEntries(

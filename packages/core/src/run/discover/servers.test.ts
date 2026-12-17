@@ -12,17 +12,17 @@ describe(selectServers, () => {
 	test('gives every server of the suite to a session that declares none', () => {
 		expect.assertions(1);
 
-		const { set } = selectServers('Case a', void 0, ALL);
+		const { set } = selectServers('Case a', ALL);
 
 		expect(set).toStrictEqual(SUITE);
 	});
 
 	test('inherits a restricted Server Set and lets a root replace or clear it', () => {
 		expect.assertions(3);
-		const defaults = selectServers('+config.ts', ['mail'], ALL);
-		const { set: inherited } = selectServers('Case a', void 0, defaults);
-		const { set: replaced } = selectServers('Turn b', ['docs'], defaults);
-		const { set: cleared } = selectServers('Case c', [], defaults);
+		const defaults = selectServers('+config.ts', ALL, ['mail']);
+		const { set: inherited } = selectServers('Case a', defaults);
+		const { set: replaced } = selectServers('Turn b', defaults, ['docs']);
+		const { set: cleared } = selectServers('Case c', defaults, []);
 
 		expect(inherited).toStrictEqual([mail]);
 		expect(replaced).toStrictEqual([docs]);
@@ -32,8 +32,8 @@ describe(selectServers, () => {
 	test('gives the declared servers in suite order and none for an empty set', () => {
 		expect.assertions(2);
 
-		const { set: declared } = selectServers('Case a', ['tracker', 'docs', 'tracker'], ALL);
-		const { set: empty } = selectServers('Case a', [], ALL);
+		const { set: declared } = selectServers('Case a', ALL, ['tracker', 'docs', 'tracker']);
+		const { set: empty } = selectServers('Case a', ALL, []);
 
 		expect(declared).toStrictEqual([docs, tracker]);
 		expect(empty).toStrictEqual([]);
@@ -42,7 +42,7 @@ describe(selectServers, () => {
 	test('rejects a server that the suite does not have', () => {
 		expect.assertions(1);
 
-		expect(() => selectServers('Case a', ['calendar'], ALL)).toThrow(
+		expect(() => selectServers('Case a', ALL, ['calendar'])).toThrow(
 			new UnknownServerError('Case a', 'calendar'),
 		);
 	});

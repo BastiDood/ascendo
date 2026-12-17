@@ -479,7 +479,7 @@ async function pinContextOf(
 		run,
 		definitions: Object.fromEntries(definitions),
 	} satisfies PlannedInputs;
-	return { inputs, pinned, conflict: pinConflictOf(run.harness, pinned, inputs) };
+	return { inputs, pinned, conflict: pinConflictOf(run.harness, inputs, pinned) };
 }
 
 /** The other attempts still report. One failure thus costs only its own run. */

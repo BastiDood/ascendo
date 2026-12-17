@@ -53,9 +53,9 @@ export class MissingFakeServerError extends AscendoError {
 /** The plugins that the sessions of `owner` load, sorted by name; `fallback` applies when it declares none. */
 export function pluginSetOf(
 	owner: string,
-	declared: readonly string[] | undefined,
 	fallback: readonly string[],
 	known: ReadonlySet<string>,
+	declared?: readonly string[],
 ) {
 	const set = [...new Set(declared ?? fallback)].sort(compareCodeUnits);
 	for (const plugin of set) {

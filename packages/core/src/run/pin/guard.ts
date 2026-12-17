@@ -37,7 +37,7 @@ export class PinConflictError extends AscendoError {
 }
 
 /** Absent without a pin, or when no pinned case changed together with what its pinned runs observed. */
-export function pinConflictOf(harness: string, pin: Pin | undefined, inputs: PlannedInputs) {
+export function pinConflictOf(harness: string, inputs: PlannedInputs, pin?: Pin) {
 	if (typeof pin === 'undefined') return;
 
 	const conflict = conflictOf(pin, inputs);

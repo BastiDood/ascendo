@@ -53,8 +53,8 @@ export async function snapshotNames(root: string, harness: string) {
 	return await ifExists(async () => await readdir(directory));
 }
 
-export function resolveSnapshot(names: readonly string[] | undefined, prefix: string) {
-	const matches = snapshotEntries(names, prefix.toLowerCase()).toArray();
+export function resolveSnapshot(prefix: string, names?: readonly string[]) {
+	const matches = snapshotEntries(prefix.toLowerCase(), names).toArray();
 
 	const [entry] = matches;
 	if (typeof entry === 'undefined') throw new AscendoError(`No retained Pin matches ${prefix}.`);
@@ -66,8 +66,8 @@ export function resolveSnapshot(names: readonly string[] | undefined, prefix: st
 }
 
 export function* snapshotEntries(
-	names: readonly string[] | undefined,
 	prefix: string,
+	names: readonly string[] | undefined,
 	current?: Snapshot,
 ) {
 	if (typeof names === 'undefined') return;
@@ -109,7 +109,7 @@ export function parseTimestamp(timestamp: string) {
 }
 
 /** Publish by hard link. Even an interrupted writer cannot replace a snapshot or expose a partial one. */
-export async function retain(root: string, pin: Pin, current: Pin | undefined, { name }: Snapshot) {
+export async function retain(root: string, pin: Pin, { name }: Snapshot, current?: Pin) {
 	const { harness } = pin.run;
 	const directory = dirname(currentPinFile(root, harness));
 	const file = join(directory, name);

@@ -127,7 +127,7 @@ export async function runAttempt(invocation: Invocation, job: AttemptJob<Case>) 
 	const { score, passed } = scoreRun(graders);
 	const status = statusOf(session.errors);
 	const versions = { run: ran, judge: judgeVersions } satisfies RunVersions;
-	const seen = await seenWithTurns(invocation, job.turn, { observed, pessimized, disclosed });
+	const seen = await seenWithTurns(invocation, { observed, pessimized, disclosed }, job.turn);
 
 	return {
 		case: evalCase.id,
@@ -168,8 +168,8 @@ interface Seen {
  */
 async function seenWithTurns(
 	{ recordings }: Invocation,
-	turn: TurnJob<Turn> | undefined,
 	{ observed, pessimized, disclosed }: Seen,
+	turn?: TurnJob<Turn>,
 ) {
 	const jobs: TurnJob<Turn>[] = [];
 	for (let job = turn; typeof job !== 'undefined'; job = job.parent) jobs.push(job);

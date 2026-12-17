@@ -304,7 +304,7 @@ function readerOf(directory: string) {
 }
 
 /** A report that another version of Ascendo wrote, or a broken one, fails the schema. */
-export function pinnableOf<T extends FullSource>(report: T | undefined) {
+export function pinnableOf<T extends FullSource>(report?: T) {
 	if (typeof report === 'undefined') return 'unreadable';
 	if (typeof report.stopped !== 'undefined') return 'stopped';
 	return report.globs.length === 0 ? report : 'subset';

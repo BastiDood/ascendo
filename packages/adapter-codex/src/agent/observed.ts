@@ -79,7 +79,7 @@ function openRollout(rollout: Rollout, main: string | undefined, restored?: Roll
 	if (end === -1) throw new TypeError('A Codex rollout has no session metadata.');
 
 	const header = parseLine(name, 1, text.slice(0, end));
-	const boundary = historyBoundary(header, main, prefix.count);
+	const boundary = historyBoundary(header, prefix.count, main);
 
 	// Skip the header even in a fresh rollout. A fork still contributes inherited reads.
 	const { count, offset } = prefix.count === 0 ? { count: 1, offset: end + 1 } : prefix;
@@ -105,7 +105,7 @@ export function recordedPrefix(rollout: Rollout, restored?: Rollout) {
 }
 
 /** Ordinal zero is session_meta. The first owned item follows the inherited prefix. */
-export function historyBoundary(first: RolloutLine, main: string | undefined, recorded: number) {
+export function historyBoundary(first: RolloutLine, recorded: number, main?: string) {
 	if (first.type !== 'session_meta') {
 		throw new TypeError('A Codex rollout has no session metadata.');
 	}

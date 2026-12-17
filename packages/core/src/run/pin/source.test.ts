@@ -97,7 +97,7 @@ describe(pinnableOf, () => {
 		expect(pinnableOf(full)).toBe(full);
 		expect(pinnableOf({ ...full, stopped: { reason: 'interrupt' } })).toBe('stopped');
 		expect(pinnableOf({ ...full, globs: ['tracker'] })).toBe('subset');
-		expect(pinnableOf(void 0)).toBe('unreadable');
+		expect(pinnableOf()).toBe('unreadable');
 	});
 });
 

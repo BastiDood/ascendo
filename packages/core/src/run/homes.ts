@@ -35,17 +35,13 @@ export class Homes {
 	 * here before it asks the scheduler for a slot, so that a waiting run holds none.
 	 */
 	async run<T>(key: string, task: (paths: SessionPaths) => Promise<T>) {
-		const current = this.#after(this.#turns.get(key), key, task);
+		const current = this.#after(key, task);
 		this.#turns.set(key, Promise.allSettled([current]));
 		return await current;
 	}
 
-	async #after<T>(
-		previous: Promise<unknown> | undefined,
-		key: string,
-		task: (paths: SessionPaths) => Promise<T>,
-	) {
-		await previous;
+	async #after<T>(key: string, task: (paths: SessionPaths) => Promise<T>) {
+		await this.#turns.get(key);
 		return await task(sessionPathsOf(join(this.#root, nameOf(key)), 'workspace'));
 	}
 }

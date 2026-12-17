@@ -196,16 +196,16 @@ test('separates a restored prefix from the ordinal of a fork', () => {
 		type: 'session_meta',
 		payload: { id: 'child', forked_from_id: 'root', subagent_history_start_ordinal: 2 },
 	};
-	expect(historyBoundary(main, 'root', 1)).toStrictEqual({
+	expect(historyBoundary(main, 1, 'root')).toStrictEqual({
 		id: 'root',
 		inherited: 1,
 	});
-	expect(historyBoundary(child, 'root', 1)).toStrictEqual({
+	expect(historyBoundary(child, 1, 'root')).toStrictEqual({
 		id: 'child',
 		inherited: 2,
 	});
 	const fork = { type: 'session_meta', payload: { id: 'child', forked_from_id: 'root' } };
-	expect(historyBoundary(fork, 'root', 1)).toStrictEqual({ id: 'child' });
+	expect(historyBoundary(fork, 1, 'root')).toStrictEqual({ id: 'child' });
 });
 
 function item(payload: JsonObject) {

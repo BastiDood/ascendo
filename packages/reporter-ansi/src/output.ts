@@ -234,7 +234,7 @@ function comparedRoleLines(
 	});
 	const [caseLines = [], verdictLines = []] = renderAligned([cases, verdictTable], 3, paint);
 	return [
-		titleLine(roleTitle(verdict.role), verdict, paint),
+		titleLine(roleTitle(verdict.role), paint, verdict),
 		...[...waves, ...recordingLines(verdict, '')].map(line => paint('dim', line)),
 		...caseLines,
 		'',
@@ -629,7 +629,7 @@ function pinLines(
 ) {
 	const title = `Against Pin \`${shortReportId(report)}\` (${formatDate(startedAt)})`;
 	const lines = [
-		titleLine(title, plugin[0], paint),
+		titleLine(title, paint, plugin[0]),
 		...listLines([
 			{ label: 'Changed:', items: changes.map(change => changeText(change)) },
 			{
@@ -696,7 +696,7 @@ export function formatDate(startedAt: string) {
 }
 
 /** A title, then the thresholds that decide the verdicts below it. */
-function titleLine(title: string, verdict: RoleVerdict | undefined, paint: Paint) {
+function titleLine(title: string, paint: Paint, verdict?: RoleVerdict) {
 	const bold = paint('bold', title);
 	return typeof verdict === 'undefined'
 		? bold

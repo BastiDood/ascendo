@@ -31,7 +31,7 @@ describe(resolveHarnesses, () => {
 	])('selects Case Harnesses and resolves overrides %o', async ({ fields, ids, expected }) => {
 		expect.assertions(3);
 		const { harness } = PromptFrontMatter.parse({ role: 'target', ...fields });
-		const { selected, overrides } = await resolveHarnesses(harness, harnesses, 'a.md');
+		const { selected, overrides } = await resolveHarnesses('a.md', harnesses, harness);
 		expect([...selected]).toStrictEqual(ids);
 		expect(overrides.get('claude')).toStrictEqual(expected);
 		expect(overrides.get('codex')).toStrictEqual({});
@@ -46,7 +46,7 @@ describe(resolveHarnesses, () => {
 				judge: { votes: 5 },
 				harness: { [id]: { effort: 'high' } },
 			});
-			const { overrides } = await resolveHarnesses(harness, [{ ...CLAUDE, id }], 'a.md');
+			const { overrides } = await resolveHarnesses('a.md', [{ ...CLAUDE, id }], harness);
 			expect(judge.votes).toBe(5);
 			expect(overrides.get(id)).toStrictEqual({ effort: 'high' });
 		},
@@ -55,9 +55,9 @@ describe(resolveHarnesses, () => {
 	test('gives an omitted constructor section empty overrides', async () => {
 		expect.assertions(1);
 		const { overrides } = await resolveHarnesses(
-			new Map([['claude', {}]]),
-			[CLAUDE, { ...CODEX, id: 'constructor' }],
 			'a.md',
+			[CLAUDE, { ...CODEX, id: 'constructor' }],
+			new Map([['claude', {}]]),
 		);
 		expect(overrides.get('constructor')).toStrictEqual({});
 	});
@@ -74,7 +74,7 @@ describe(resolveHarnesses, () => {
 			];
 			await Promise.all(
 				parsed.map(async ({ harness }) => {
-					await expect(resolveHarnesses(harness, harnesses, 'a.md')).rejects.toThrow(
+					await expect(resolveHarnesses('a.md', harnesses, harness)).rejects.toThrow(
 						UnknownHarnessError,
 					);
 				}),
@@ -102,7 +102,7 @@ describe(resolveHarnesses, () => {
 	test('rejects a section that the Harness does not accept', async () => {
 		expect.assertions(1);
 		await expect(
-			resolveHarnesses(new Map([['claude', { budget: 5 }]]), [CLAUDE], '+cases/a/+prompt.md'),
+			resolveHarnesses('+cases/a/+prompt.md', [CLAUDE], new Map([['claude', { budget: 5 }]])),
 		).rejects.toThrow(InvalidOverridesError);
 	});
 });

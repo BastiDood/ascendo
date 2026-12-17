@@ -56,8 +56,8 @@ describe(resolveSnapshot, () => {
 
 		const entries = [name, next, name.replace('01-12', '02-30')];
 
-		expect(resolveSnapshot(entries, 'AB')).toMatchObject(earlier);
-		expect(() => resolveSnapshot(entries, 'a')).toThrow('Ambiguous Pin ID');
-		expect(() => resolveSnapshot(entries, 'b')).toThrow('No retained Pin');
+		expect(resolveSnapshot('AB', entries)).toMatchObject(earlier);
+		expect(() => resolveSnapshot('a', entries)).toThrow('Ambiguous Pin ID');
+		expect(() => resolveSnapshot('b', entries)).toThrow('No retained Pin');
 	});
 });

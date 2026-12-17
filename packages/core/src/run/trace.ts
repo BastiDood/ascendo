@@ -100,7 +100,7 @@ function correlate(records: Activity['events'], dispatches: Trace['dispatches'])
 				? requests.get(request.toolUseId) === 1
 				: unique && call.threadId === request.threadId,
 		);
-		const identity = resolveTool(request.mcp, results, linked);
+		const identity = resolveTool(results, linked, request.mcp);
 		toolUses.set(id, { request, completions: results, ...identity });
 	}
 
@@ -141,9 +141,9 @@ function indexExecutions(events: Trace['events'], uses: Trace['toolUses']) {
 
 /** A conflict rules out the dispatch link. The request still owns its explicit identity. */
 function resolveTool(
-	declared: ServerTool | undefined,
 	completions: readonly ToolCompletion[],
 	dispatches: Trace['dispatches'],
+	declared?: ServerTool,
 ) {
 	let mcp = declared;
 	for (const { server, tool } of toolIdentities(completions, dispatches)) {

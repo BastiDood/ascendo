@@ -259,7 +259,7 @@ async function reachTurn(
 		own.values().map(async ({ number, meta }) => {
 			const directory = store.turnDirectory({ chain: key, number });
 			// A stale recording records again. What continues it then gets new keys.
-			const recording = await openRecording(directory, meta, servers);
+			const recording = await openRecording(directory, servers, meta);
 			if (typeof recording === 'undefined') return;
 
 			const next = startAfter(job, recording);

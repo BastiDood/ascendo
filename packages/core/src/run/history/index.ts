@@ -70,8 +70,8 @@ export async function readRecordingMeta(directory: string) {
  */
 export async function openRecording(
 	directory: string,
-	meta: RecordingMeta | undefined,
 	servers: readonly string[],
+	meta?: RecordingMeta,
 ) {
 	if (typeof meta === 'undefined') return;
 

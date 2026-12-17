@@ -72,11 +72,11 @@ async function promote({ root, harness, prefix }: PinSelection) {
 	}
 
 	const current = await readPin(root, harness, snapshot);
-	const conflict = pinConflictOf(harness, current, source.inputs);
+	const conflict = pinConflictOf(harness, source.inputs, current);
 	if (typeof conflict !== 'undefined') throw new PinConflictError(conflict);
 
 	const pin = pinOf(source);
-	await retain(root, pin, current, snapshot);
+	await retain(root, pin, snapshot, current);
 	return await activate(root, pin, snapshot);
 }
 
@@ -88,7 +88,7 @@ export async function listPins(root: string, harness: string) {
 	const current = await selection(root, harness);
 	if (typeof current !== 'undefined') await loadSnapshot(root, harness, current);
 
-	const history = snapshotEntries(await snapshotNames(root, harness), '', current);
+	const history = snapshotEntries('', await snapshotNames(root, harness), current);
 	const entries = history.toArray().sort(({ name: a }, { name: b }) => compareCodeUnits(a, b));
 
 	return entries.map(entry => ({
@@ -103,7 +103,7 @@ export async function selectPin({ root, harness, prefix }: PinSelection) {
 	checkSelection(harness, prefix);
 	using _ = await ownCheckout(root);
 
-	const entry = resolveSnapshot(await snapshotNames(root, harness), prefix);
+	const entry = resolveSnapshot(prefix, await snapshotNames(root, harness));
 	const pin = await loadSnapshot(root, harness, entry);
 
 	return await activate(root, pin, entry);

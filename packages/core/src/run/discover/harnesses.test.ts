@@ -193,14 +193,14 @@ describe(selectHarnesses, () => {
 	test('selects every configured Harness unless the Case restricts the list', () => {
 		expect.assertions(2);
 		const ids = new Set(['claude', 'codex']);
-		expect([...selectHarnesses('Case a', void 0, ids)]).toStrictEqual(['claude', 'codex']);
-		expect([...selectHarnesses('Case a', ['codex'], ids)]).toStrictEqual(['codex']);
+		expect([...selectHarnesses('Case a', ids)]).toStrictEqual(['claude', 'codex']);
+		expect([...selectHarnesses('Case a', ids, ['codex'])]).toStrictEqual(['codex']);
 	});
 
 	test('rejects a harness that the suite does not run', () => {
 		expect.assertions(1);
 
-		expect(() => selectHarnesses('Case a', ['codex'], new Set(['claude']))).toThrow(
+		expect(() => selectHarnesses('Case a', new Set(['claude']), ['codex'])).toThrow(
 			UnknownHarnessError,
 		);
 	});
@@ -216,7 +216,7 @@ describe(judgesOf, () => {
 		};
 		const harness = { ...harnessOf('agent'), judge };
 		await expect(
-			resolveHarnesses(new Map([['judge', { tools: [] }]]), judgesOf([harness]), 'vote.md'),
+			resolveHarnesses('vote.md', judgesOf([harness]), new Map([['judge', { tools: [] }]])),
 		).rejects.toThrow(InvalidOverridesError);
 	});
 

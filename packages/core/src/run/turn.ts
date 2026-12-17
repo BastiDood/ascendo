@@ -77,7 +77,7 @@ export async function recordTurn(invocation: Invocation, job: TurnJob<Turn>) {
 	const directory = store.turnDirectory(generation);
 	const servers = turn.world.map(({ server: { id } }) => id);
 	const chosen = stored.find(({ number }) => number === generation.number);
-	const existing = await openRecording(directory, chosen?.meta, servers);
+	const existing = await openRecording(directory, servers, chosen?.meta);
 
 	const recording =
 		existing ??

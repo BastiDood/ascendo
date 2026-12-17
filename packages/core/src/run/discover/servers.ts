@@ -26,8 +26,8 @@ export interface ServerSelection<Server extends IdentifiedServer> {
 /** A declaration replaces the inherited Server Set. It can select any Fake Server of the Suite. */
 export function selectServers<Server extends IdentifiedServer>(
 	owner: string,
-	declared: readonly string[] | undefined,
 	inherited: ServerSelection<Server>,
+	declared?: readonly string[],
 ) {
 	if (typeof declared === 'undefined') return inherited;
 	const { suite } = inherited;
