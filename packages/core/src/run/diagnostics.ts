@@ -1,6 +1,6 @@
 import type { Writable } from 'type-fest';
 
-import { CONDITIONS } from './condition.ts';
+import { type Condition, CONDITIONS } from './condition.ts';
 import { triggerName } from './invoked.ts';
 import type { PinComparison } from './pin/index.ts';
 import type {
@@ -15,16 +15,34 @@ interface PassCount {
 	readonly runs: number;
 }
 
-export interface GraderComparison {
+interface GraderSample extends PassCount {
+	readonly mean: number;
+}
+
+interface GraderChange {
+	readonly meanChange: number;
+	readonly passRateChange: number;
+}
+
+interface GraderMetrics extends Partial<GraderChange> {
+	readonly baseline?: GraderSample;
+	readonly plugin?: GraderSample;
+}
+
+export interface GraderComparison extends GraderMetrics {
 	readonly id: string;
 	readonly baseline?: MeasuredSummary;
 	readonly plugin?: MeasuredSummary;
-	readonly passRateChange?: number;
-	readonly meanChange?: number;
+	readonly pinned?: GraderMetrics;
+	readonly sincePin?: Partial<Readonly<Record<Condition, GraderChange>>>;
+	readonly effectChange?: GraderChange;
 }
 
 /** Match Graders within one Case. Either Condition can lack completed Runs. */
-export function graderComparisons(entry: ComparedCaseSummary) {
+export function graderComparisons(
+	entry: ComparedCaseSummary,
+	pin?: Pick<PinComparison, 'graders'>,
+) {
 	const rows = new Map<string, Writable<GraderComparison>>();
 	for (const condition of CONDITIONS) {
 		for (const { id, summary } of entry[condition].graders) {
@@ -32,13 +50,56 @@ export function graderComparisons(entry: ComparedCaseSummary) {
 			row[condition] = summary;
 		}
 	}
-	for (const row of rows.values()) {
-		const { baseline, plugin } = row;
-		if (typeof baseline === 'undefined' || typeof plugin === 'undefined') continue;
-		row.meanChange = plugin.mean - baseline.mean;
-		row.passRateChange = plugin.passes / plugin.runs - baseline.passes / baseline.runs;
+
+	const history = pin?.graders;
+	const pinned = history?.[entry.id];
+	if (
+		typeof history !== 'undefined' &&
+		Object.hasOwn(history, entry.id) &&
+		typeof pinned !== 'undefined'
+	) {
+		for (const condition of CONDITIONS) {
+			for (const { id, passes, total, runs } of pinned[condition]) {
+				const row = rows.get(id);
+				if (typeof row === 'undefined') continue;
+
+				const sample = { passes, runs, mean: total / runs };
+				row.pinned = { ...row.pinned, [condition]: sample };
+
+				const change = graderChange(sample, row[condition]);
+				if (typeof change !== 'undefined') {
+					row.sincePin = { ...row.sincePin, [condition]: change };
+				}
+			}
+		}
 	}
+
+	for (const row of rows.values()) {
+		const current = graderChange(row.baseline, row.plugin);
+		if (typeof current !== 'undefined') Object.assign(row, current);
+
+		if (typeof row.pinned === 'undefined') continue;
+		const previous = graderChange(row.pinned.baseline, row.pinned.plugin);
+		if (typeof previous === 'undefined') continue;
+		row.pinned = { ...row.pinned, ...previous };
+
+		if (typeof current === 'undefined') continue;
+		row.effectChange = {
+			passRateChange: current.passRateChange - previous.passRateChange,
+			meanChange: current.meanChange - previous.meanChange,
+		};
+	}
+
 	return rows.values().toArray();
+}
+
+function graderChange(from: GraderSample | undefined, to: GraderSample | undefined) {
+	if (typeof from === 'undefined' || typeof to === 'undefined') return;
+
+	return {
+		meanChange: to.mean - from.mean,
+		passRateChange: to.passes / to.runs - from.passes / from.runs,
+	};
 }
 
 export interface PassDrop {

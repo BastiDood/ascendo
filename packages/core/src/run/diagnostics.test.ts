@@ -7,6 +7,44 @@ const skill = { plugin: 'p', kind: 'skill', name: 'triage' } as const;
 const details = { passes: 3, finished: 6, triggers: { expected: [], unexpected: [] } };
 
 describe(graderComparisons, () => {
+	test('compares gains across different Run counts and keeps partial credit distinct', () => {
+		expect.assertions(3);
+
+		const entry = summary('refund', [0, 1], [1, 1]);
+		const baseline = {
+			...entry.baseline,
+			graders: [{ id: 'amount', summary: summarize([0, 1]) }],
+		};
+		const plugin = { ...entry.plugin, graders: [{ id: 'amount', summary: summarize([1, 1]) }] };
+
+		const previous = {
+			baseline: [{ id: 'amount', runs: 4, passes: 1, total: 2 }],
+			plugin: [{ id: 'amount', runs: 4, passes: 4, total: 4 }],
+		};
+		const current = { ...entry, baseline, plugin };
+
+		expect(graderComparisons(current, { graders: { refund: previous } })).toMatchObject([
+			{
+				id: 'amount',
+				sincePin: {
+					baseline: { meanChange: 0, passRateChange: 0.25 },
+					plugin: { meanChange: 0, passRateChange: 0 },
+				},
+				effectChange: { passRateChange: -0.25, meanChange: 0 },
+				pinned: { passRateChange: 0.75, meanChange: 0.5 },
+			},
+		]);
+
+		const [row] = graderComparisons(current, {
+			graders: { refund: { ...previous, baseline: [] } },
+		});
+
+		expect(row?.sincePin).toStrictEqual({
+			plugin: { meanChange: 0, passRateChange: 0 },
+		});
+		expect(row).not.toHaveProperty('effectChange');
+	});
+
 	test('matches Graders by ID when mean scores rise and pass rates fall', () => {
 		expect.assertions(1);
 		const entry = summary('refund', [1, 0], [1, 1, 1, 0]);
