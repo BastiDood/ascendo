@@ -13,7 +13,7 @@ A capitalized term in this document has the exact meaning assigned in this secti
 | Defined Term       | Definition                                                                                                                                                                                                                            |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Suite              | The Cases, Conversations, Fake Servers, and settings of one directory. The author writes it. Ascendo only reads it.                                                                                                                   |
-| Group              | A directory of Cases and other Groups. It only names them. Its Cases inherit nothing from it.                                                                                                                                         |
+| Group              | A directory below `+cases/` that can hold Cases and other Groups. It can set Grader and Judge defaults for them.                                                                                                                      |
 | Case               | One evaluation: a prompt, a Role, a start state, and Graders.                                                                                                                                                                         |
 | Pending Case       | A Case that needs a new agent Session in at least one Condition for a selected Harness.                                                                                                                                               |
 | Invalid Generation | A Generation that fails the reuse rules of its Chain.                                                                                                                                                                                 |
@@ -172,6 +172,8 @@ flowchart TB
     cases --> world
     cases --> graders
 ```
+
+A Group directory with a public descendant Case can hold an optional `+config.ts` for [inherited Grader and Judge settings](./packages/core/ARCHITECTURE.md#group-configuration).
 
 ## Modes
 

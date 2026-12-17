@@ -25,7 +25,7 @@ The file system defines the Suite. Discovery loads and checks the whole Suite be
   - A Turn file stem is the Turn ID.
 - `+prompt.md` makes a directory below `+cases/` a Case. Any directory between `+cases/` and a Case is a Group. Groups nest to any depth.
 - A directory is a Case or a Group, never both. A Case inside another Case fails the Run.
-- A Group has no `+` file of its own. Its Cases therefore inherit nothing from it. A `+` file or directory of a Case in a directory without `+prompt.md` fails the Run.
+- A Group may hold a `+config.ts`. Discovery rejects a Group configuration next to a Case prompt or in a Group inside a Case. A `+` file or directory of a Case in a directory without `+prompt.md` fails the Run.
 - Moving a Case changes its ID. Its Sessions then run again. A Pin leaves the Case out as `changed`.
 - A `_` prefix marks a private file or directory. Ascendo ignores it. Other files can import it. A private Group hides every Case below it.
 - The contents of `+workspace/` are data. Ascendo copies them and does not interpret them. A `+prompt.md` in a Workspace is therefore no Case.
@@ -49,6 +49,12 @@ The Suite and Case use the same nested `session`, `judge`, and `grader` sections
 - `dangerouslyDeclaredReads` declares what the scripts of each Plugin can read. It maps the name of a Plugin to a list of entries `{ files, reads }`. `files` selects scripts. `reads` names the files that running them can read. Ascendo trusts each declaration and shows every reuse that relies on it as a Disclosure. The rules of the entries are in [Declared Reads](./src/run/plugin/ARCHITECTURE.md#declared-reads).
 
 The `harness` map in YAML front matter keys overrides by Harness ID. Cases and Turns use the IDs of the configured Harnesses. Judges use the IDs of the Harnesses that cast Votes. Discovery rejects unknown IDs and checks each entry with the corresponding override schema. Only the Case selects which Harnesses run. A Turn or Judge can override individual Harnesses without restricting the others.
+
+### Group Configuration
+
+A public Group below `+cases/` can default-export overrides in `+config.ts`. Each configured Group must contain at least one public Case at any depth. Discovery validates every public Group configuration. The only sections allowed are `grader` for the failure settings and `judge` for `votes`. The Suite's `+config.ts` provides the defaults for top-level Groups and Cases.
+
+Each Group inherits the effective settings of its immediate parent. Each authored key replaces that key independently, including `false`. An omitted key inherits. A Group without a configuration passes its parent's settings through. A Case uses its parent Group's settings and can override them in its front matter. Each Grader or Judge can then override its own settings. A continuation gets the same grading defaults as any other Case in its Group.
 
 ### Harnesses
 
@@ -112,8 +118,8 @@ A Case or Turn without `after` can set `session.servers` to replace the Suite Se
 `+prompt.md` holds the first user message. The front matter is not part of the message. It holds only these keys:
 
 - `role` (required): `target` or `canary`
-- `judge.votes` sets a positive integer default for the Judges of this Case. It overrides the Suite default even when the Case continues a Turn.
-- `grader.zeroOnFailure` and `grader.propagateOnFailure` override the Suite defaults for the Graders of this Case. A Case that continues a Turn inherits these settings from the Suite.
+- `judge.votes` sets a positive integer default for the Judges of this Case. It overrides the inherited default even when the Case continues a Turn.
+- `grader.zeroOnFailure` and `grader.propagateOnFailure` override the inherited settings for the Graders of this Case. A Case that continues a Turn follows the same inheritance rules.
 - `session.plugins`: the Plugin Set. It defaults to `session.plugins` of `+config.ts`. A Case that continues a Turn loads the Plugin Set of the Turn. A name that the Plugin Source does not provide fails the Run.
 - `session.servers`: the Server Set. A Case that continues a Turn gets the Server Set of the Turn.
 - `triggers`: the skills and agents of the Plugins that the Case expects to fire, in the lists `skills` and `agents`. Each entry is a `plugin` and a `name` (see [Triggers](#triggers)).
@@ -197,7 +203,7 @@ Each normalized event locates its redacted source entry. The trace keeps all lin
 
 A Grader writes no files. Every `.ts` Grader runs in every Invocation. A change of anything that it reads thus takes effect. `cache: true` reuses the score of a reused Session while the Grader, its imports, and the files of `+graders/` that are no Grader stay the same. Such a Grader must depend on nothing else.
 
-A `.md` Grader is a Judge. Its body is the rubric. Its front matter can set `votes` (a positive integer that overrides the Case and Suite defaults), `weight`, `zeroOnFailure`, `propagateOnFailure`, and a `harness` map of overrides for the judge Harness.
+A `.md` Grader is a Judge. Its body is the rubric. Its front matter can set `votes` (a positive integer that overrides the inherited count), `weight`, `zeroOnFailure`, `propagateOnFailure`, and a `harness` map of overrides for the judge Harness.
 
 - Each Vote is a read-only Session of the judge Harness. The Judge thus cannot change the evidence.
 - Every Judge of an Attempt shares one home. Its working directory holds a normalized copy of the main conversation and a copy of the final Workspace.
