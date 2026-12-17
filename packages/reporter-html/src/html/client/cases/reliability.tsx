@@ -6,7 +6,16 @@ import { Pill } from '@ascendo/ui/pill.tsx';
 import { PassHatK, type Reliability } from '@ascendo/ui/role-reliability.tsx';
 import { max, min } from 'd3-array';
 import { Show } from 'solid-js';
-import { cn } from 'tailwind-variants';
+import { cn, tv } from 'tailwind-variants';
+
+const rateStyle = tv({
+	variants: {
+		condition: {
+			baseline: 'justify-self-end text-muted-foreground',
+			plugin: 'justify-self-start font-semibold text-foreground only:col-start-3',
+		},
+	},
+});
 
 /**
  * The curves of each role by the role, which never mix: a target must gain and a canary must hold. A
@@ -111,15 +120,7 @@ export function AllPassPreview({ curves }: { curves: readonly Reliability[] }) {
 							<Show when={index !== 0}>
 								<span class="justify-self-center text-muted-foreground">{'→'}</span>
 							</Show>
-							<span
-								class={
-									condition === 'plugin'
-										? 'justify-self-start font-semibold text-foreground only:col-start-3'
-										: 'justify-self-end text-muted-foreground'
-								}
-							>
-								{formatRate(rate)}
-							</span>
+							<span class={rateStyle({ condition })}>{formatRate(rate)}</span>
 						</>
 					))}
 				</span>

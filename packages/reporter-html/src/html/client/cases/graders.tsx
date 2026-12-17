@@ -5,7 +5,7 @@ import { POPOVER_HEADING } from '@ascendo/ui/popover.tsx';
 import { scoreFill } from '@ascendo/ui/score.tsx';
 import type { JSX } from '@solidjs/web';
 import { Show } from 'solid-js';
-import { cn } from 'tailwind-variants';
+import { cn, tv } from 'tailwind-variants';
 
 import { ComparisonLabel } from '#html/client/ui/comparison.tsx';
 import { COMPARED, PINNED_TO_CURRENT } from '#html/client/ui/labels.ts';
@@ -34,6 +34,24 @@ export function GraderDots({ graders }: Pick<GraderProps, 'graders'>) {
 }
 
 const SUBGRID = 'col-span-full grid grid-cols-subgrid';
+const historyPanel = tv({
+	base: 'group/history min-h-0',
+	variants: {
+		hasHistory: {
+			true: 'col-start-1 row-start-2 row-end-4 grid grid-rows-subgrid',
+			false: 'flex flex-col',
+		},
+	},
+});
+
+const singleValue = tv({
+	base: 'text-muted-foreground',
+	variants: {
+		onlyTo: { true: 'col-start-3 justify-self-start', false: 'justify-self-end' },
+		track: { true: '@min-[38rem]:col-start-4' },
+	},
+});
+
 const HISTORY = cn(
 	SUBGRID,
 	'group-has-[input[value=Baseline]:checked]/history:[&_td:not([data-comparison=Baseline])]:hidden',
@@ -142,13 +160,7 @@ export function GraderTable({ id, graders }: GraderProps) {
 				return (
 					<section
 						data-view={view}
-						class={cn(
-							'group/history min-h-0',
-							hasHistory
-								? 'col-start-1 row-start-2 row-end-4 grid grid-rows-subgrid'
-								: 'flex flex-col',
-							visibility,
-						)}
+						class={historyPanel({ hasHistory, class: visibility })}
 					>
 						<div
 							class={cn(
@@ -312,11 +324,7 @@ export function Metric({ delta, track, format = formatChange, ...props }: Metric
 		<Show when={pair} keyed>
 			{({ text, title }) => (
 				<span
-					class={cn(
-						'text-muted-foreground',
-						onlyTo ? 'col-start-3 justify-self-start' : 'justify-self-end',
-						{ '@min-[38rem]:col-start-4': onlyTo && track === true },
-					)}
+					class={singleValue({ onlyTo, track: onlyTo && track === true })}
 					title={title}
 				>
 					<span aria-hidden="true">{text}</span>

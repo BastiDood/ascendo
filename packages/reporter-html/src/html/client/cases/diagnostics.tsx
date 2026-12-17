@@ -489,28 +489,18 @@ function FindingTable({
 	children: JSX.Element;
 	embedded?: boolean;
 }) {
+	const hasHeadings = typeof headings !== 'undefined';
+	const { table, caption } = findingStyle({ hasHeadings, showCaption: !hasHeadings || embedded });
+
 	return (
-		<table
-			class={cn(
-				'findings text-right text-xs wrap-anywhere',
-				typeof headings === 'undefined'
-					? '-m-3 [&_td]:px-3 [&_td]:py-2 [&_td:first-child]:text-left [&_td:first-child]:text-muted-foreground [&_td+td]:pl-1'
-					: DETAIL_TABLE,
-			)}
-		>
-			<caption
-				class={typeof headings === 'undefined' || embedded ? POPOVER_HEADING : 'sr-only'}
-			>
-				{label}
-			</caption>
+		<table class={table()}>
+			<caption class={caption()}>{label}</caption>
 			<Show when={headings} keyed>
 				{columns => (
 					<thead class="border-b">
-						<tr class="h-7 *:font-semibold">
-							{columns.map((heading, index) => (
-								<th scope="col" class={index === 0 ? 'text-left' : 'pl-4'}>
-									{heading}
-								</th>
+						<tr class="h-7 *:font-semibold [&>th:first-child]:text-left [&>th+th]:pl-4">
+							{columns.map(heading => (
+								<th scope="col">{heading}</th>
 							))}
 						</tr>
 					</thead>
@@ -599,6 +589,19 @@ export const DETAIL_TABLE = cn(
 	'max-sm:[&_tr]:grid max-sm:[&_tr]:h-auto max-sm:[&_tr]:items-center max-sm:[&_tr]:gap-x-3 max-sm:[&_tr]:gap-y-1 max-sm:[&_tr]:py-1.5 max-sm:[&_th]:col-span-full max-sm:[&_th]:p-0 max-sm:[&_td]:p-0 max-sm:[&_td:empty]:hidden',
 	'max-sm:[&_td[data-label]:not(:empty)]:flex max-sm:[&_td]:items-center max-sm:[&_td]:justify-between max-sm:[&_td]:gap-1 max-sm:[&_td[data-label]]:before:text-muted-foreground max-sm:[&_td[data-label]]:before:text-[11px] max-sm:[&_td[data-label]]:before:content-[attr(data-label)]',
 );
+
+const findingStyle = tv({
+	slots: { table: 'findings text-right text-xs wrap-anywhere', caption: '' },
+	variants: {
+		hasHeadings: {
+			true: { table: DETAIL_TABLE },
+			false: {
+				table: '-m-3 [&_td]:px-3 [&_td]:py-2 [&_td:first-child]:text-left [&_td:first-child]:text-muted-foreground [&_td+td]:pl-1',
+			},
+		},
+		showCaption: { true: { caption: POPOVER_HEADING }, false: { caption: 'sr-only' } },
+	},
+});
 
 export function TriggerDetails({
 	rows,
