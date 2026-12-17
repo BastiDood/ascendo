@@ -48,7 +48,7 @@ Never pin automatically. Verify `mode: full`, empty `globs`, and no `stopped` fi
 
 Inspect `asc pin list <harness-id>` to verify the selection. Commit the new snapshot and `current` under `.ascendo/pins/<harness-id>/`. Review Agent Runtime settings and relative paths before sharing. To restore a retained Pin with authorization, run `asc pin select <harness-id> <report-id>`. It works after `asc clean`.
 
-Match `pin.graders[caseId]` by Condition and Grader ID. In the HTML report, select This Run or Change since Pin above the Grader table. Read Mean Score and Pass Rate side by side for each Grader. Only full credit counts as a pass. Read Plugin Effect from Baseline to Plugin in This Run. In Change since Pin, compare the pinned and current values for Baseline, Plugin, and Plugin Effect. Check completed Run counts on both sides. A shift can come from the Baseline alone. Never treat a missing comparison as zero or a change in gain as a Verdict.
+Match `pin.graders[caseId]` by Condition and Grader ID. Check completed Run counts on both sides. Report the Change since Pin separately for the Baseline, the Plugin, and the Plugin Effect. A stronger Baseline alone can reduce the Plugin Effect. Check both mean score and pass rate. Only full credit counts as a pass. Leave missing comparisons unavailable. A Grader's Change does not establish a Role Verdict.
 
 ## Conflicts
 
