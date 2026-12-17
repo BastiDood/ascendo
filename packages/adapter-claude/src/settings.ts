@@ -25,14 +25,15 @@ export const VoteOverrides = z.strictObject({
 const Builtins = z.array(z.enum(BUILTIN_TOOL_NAMES));
 
 /** One override replaces the whole selection. Only bare built-in names can reach the SDK. */
-export const Overrides = VoteOverrides.extend({
+export const Overrides = z.strictObject({
+	...VoteOverrides.shape,
 	/** Select built-ins without pre-approving calls. An empty list removes all built-ins. */
 	tools: z
 		.union([Builtins, z.literal('default'), z.strictObject({ except: Builtins })])
 		.exactOptional(),
 });
 
-export const Settings = Overrides.extend({ model: z.string() });
+export const Settings = z.strictObject({ ...Overrides.shape, model: z.string() });
 
 export type ClaudeSettings = z.infer<typeof Settings>;
 
