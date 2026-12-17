@@ -147,7 +147,7 @@ export function reportLines(report: Report, paint: Paint) {
 
 	sections.push(...roleSections(report, paint));
 
-	const graders = graderLines(report.cases, paint);
+	const graders = graderLines(report, paint);
 	if (graders.length > 0) sections.push(graders);
 
 	const readings = readingLines(report, paint);
@@ -278,33 +278,62 @@ function waveGuidance(mode: Mode, stop: WaveStop) {
 }
 
 /** Keep Grader pass rates separate from the mean scores of the Cases. */
-function graderLines(cases: readonly ComparedCaseSummary[], paint: Paint) {
+function graderLines({ cases, pin }: Report, paint: Paint) {
 	const rows: Cell[][] = [];
 	for (const entry of cases) {
-		for (const { id, baseline, plugin, passRateChange } of graderComparisons(entry)) {
+		for (const {
+			id,
+			baseline,
+			plugin,
+			passRateChange,
+			pinned,
+			effectChange,
+		} of graderComparisons(entry, pin)) {
+			if (typeof pinned !== 'undefined') {
+				rows.push([
+					{ text: `\`${entry.id}\`` },
+					{ text: `\`${id}\` (Pin)` },
+					{ text: formatPassCount(pinned.baseline), format: 'dim' },
+					{ text: formatPassCount(pinned.plugin), format: 'dim' },
+					changeCell(pinned.passRateChange, formatGain),
+					{ text: '' },
+				]);
+			}
+
 			rows.push([
 				{ text: `\`${entry.id}\`` },
 				{ text: `\`${id}\`` },
 				{ text: formatPassCount(baseline), format: 'dim' },
 				{ text: formatPassCount(plugin) },
 				changeCell(passRateChange, formatGain),
+				changeCell(effectChange?.passRateChange, formatGain),
 			]);
 		}
 	}
+
 	if (rows.length === 0) return [];
-	const table = {
+
+	const table = withoutEmptyColumns({
 		header: [
 			'Case',
 			'Grader',
 			conditionLabel('baseline'),
 			conditionLabel('plugin'),
-			'Observed Gain',
+			'Plugin Effect',
+			'Change since Pin',
 		],
-		numeric: [false, false, true, true, true],
+		numeric: [false, false, true, true, true, true],
 		rows,
-	};
+	});
+
 	const [lines = []] = renderAligned([table], 0, paint);
-	return [paint('bold', 'Grader Pass Rates'), ...lines];
+	const heading = [paint('bold', 'Grader Pass Rates')];
+	if (table.header.includes('Plugin Effect')) heading.push('Plugin Effect = Plugin - Baseline');
+	if (table.header.includes('Change since Pin')) {
+		heading.push('Change since Pin = current Plugin Effect - pinned Plugin Effect');
+	}
+
+	return [...heading, ...lines];
 }
 
 /** Group readings by Case so long names do not widen every row. */
@@ -878,7 +907,14 @@ function totalOf(kinds: readonly KindTotals[]) {
 /** A column whose every row is empty adds nothing. It goes, header and all. */
 function withoutEmptyColumns({ header, numeric, rows }: Table) {
 	const kept = header.reduce<number[]>((filled, _, column) => {
-		if (rows.some(row => (row[column]?.text ?? '') !== '')) filled.push(column);
+		if (
+			rows.some(row => {
+				const text = row[column]?.text ?? '';
+				return text.length > 0 && text !== '-';
+			})
+		) {
+			filled.push(column);
+		}
 		return filled;
 	}, []);
 	return {
