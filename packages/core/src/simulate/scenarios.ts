@@ -1,9 +1,10 @@
+import type { PlannedTurn } from '#run/plan/index.ts';
 import type { Role } from '#run/role.ts';
 import { scoreRun } from '#run/score/index.ts';
 
 import { selectedEdit, successiveEdits } from './edits.ts';
 import { runTrial, type Random, type Scenario } from './index.ts';
-import { groupedTrial, recordingScenarios } from './recordings.ts';
+import { recordingScenarios, simulatedRoots } from './recordings.ts';
 
 interface Rates {
 	readonly baseline: number;
@@ -40,6 +41,7 @@ const COVERAGE = [
 	{
 		name: 'Asymmetric Target gain (mean zero)',
 		role: 'target',
+		falseVerdict: 'IMPROVED',
 		// A complete loss on one tenth of roots offsets a gain of 1/9 on the rest.
 		rates: (random: Random) =>
 			random() < 0.1 ? { baseline: 1, plugin: 0 } : { baseline: 0, plugin: 1 / 9 },
@@ -47,6 +49,7 @@ const COVERAGE = [
 	{
 		name: 'Catastrophic Canary loss (mean 0.15)',
 		role: 'canary',
+		falseVerdict: 'SUSTAINED',
 		rates: (random: Random) => ({ baseline: 1, plugin: random() < 0.15 ? 0 : 1 }),
 	},
 	{
@@ -195,29 +198,30 @@ function* coverageScenarios() {
 		[2, 2, 2, 2, 2, 2, 2, 2, 2],
 		[10, 1, 1, 1, 1, 1, 1, 1, 1],
 	]) {
-		const roots = sizes.flatMap((size, root) => Array.from({ length: size }, () => root));
+		const roots = simulatedRoots(sizes);
 		const layout = `18 Cases, 9 roots, largest ${Math.max(...sizes)}`;
-		for (const { name, role, rates } of COVERAGE) {
+		for (const { name, role, rates, ...calibration } of COVERAGE) {
 			yield {
 				name: `${name} (${layout})`,
+				...calibration,
 				sample(random) {
 					const cases = sizes.flatMap(size => {
 						const rate = rates(random);
 						return Array.from({ length: size }, () => rate);
 					});
-					const { full } = bernoulli(role, cases)(random);
-					return { 'by Case': full, 'same Runs by root Turn': groupedTrial(full, roots) };
+					return bernoulli(role, cases, roots)(random);
 				},
 			} satisfies Scenario;
 		}
 	}
 }
 
-function bernoulli(role: Role, rates: readonly Rates[]) {
+function bernoulli(role: Role, rates: readonly Rates[], roots?: ReadonlyMap<string, PlannedTurn>) {
 	return (random: Random) => ({
 		full: runTrial({
 			role,
 			cases: rates.length,
+			roots,
 			draw(index, condition) {
 				const own = rates[index];
 				if (typeof own === 'undefined') throw new TypeError(`No rates for Case ${index}.`);

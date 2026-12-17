@@ -4,7 +4,9 @@ import { Adder, variance } from 'd3-array';
 /** The confidence of every interval of the report. */
 export const CONFIDENCE = 0.95;
 
-const UPPER = 1 - (1 - CONFIDENCE) / 2;
+const TAIL = (1 - CONFIDENCE) / 2;
+const UPPER = 1 - TAIL;
+
 /** The standard normal quantile at UPPER. The last digit matters at the Canary margin. */
 const Z = 1.959963984540054;
 
@@ -90,34 +92,86 @@ export function paired(differences: readonly number[], center: number) {
 	return { spread, critical, interval: { lower: center - half, upper: center + half } };
 }
 
-/** The half-width of the paired t-interval over `cases` differences with the sample variance `spread`. */
-export function pairedHalfWidth(spread: number, cases: number) {
-	return criticalValue(cases) * Math.sqrt(spread / cases);
+/**
+ * An independent start contributes the sum of its Case differences. For either sign the
+ * factors 1 +/- sum / scale are nonnegative. Independence, AM-GM and Markov bound their
+ * product even when starts have different sizes and expected gains. See the scoring
+ * architecture for the inversion. Split each tail across scales before looking at the scores.
+ */
+export function startInterval(sums: readonly number[], largest: number, cases: number) {
+	const groups = sums.length;
+	if (groups === 1) return { lower: -1, upper: 1 };
+
+	// The first scale is tight for consistent gains. Larger scales tolerate opposing gains.
+	const scales = 1 + Math.ceil(Math.log2(groups) / 2);
+	let lower = -1;
+	let upper = 1;
+
+	for (let index = 0; index < scales; ++index) {
+		const scale = largest * 2 ** index;
+
+		// The shares 1/2, 1/6, 1/12, ... telescope to one.
+		const logRisk = Math.log(TAIL / ((index + 1) * (index + 2)));
+		let positive = logRisk;
+		let negative = logRisk;
+
+		for (const sum of sums) {
+			const ratio = sum / scale;
+			positive += Math.log1p(ratio);
+			negative += Math.log1p(-ratio);
+		}
+
+		const factor = (groups * scale) / cases;
+		lower = Math.max(lower, factor * Math.expm1(positive / groups));
+		upper = Math.min(upper, -factor * Math.expm1(negative / groups));
+	}
+
+	return { lower, upper };
+}
+
+/**
+ * A lower bound on the detectable effect when Cases share a start. Equal scores attain
+ * the smallest radius at the first scale. Extra completed pairs can only increase the
+ * numerator, so use all selected Cases in the denominator to allow for recovery.
+ */
+export function startFloor({
+	groups,
+	largest,
+	selected,
+}: {
+	groups: number;
+	largest: number;
+	selected: number;
+}) {
+	const radius = -Math.expm1(Math.log(TAIL / 2) / groups);
+	return Math.min(1, (groups * largest * radius) / selected) * DETECTABLE_FACTOR;
 }
 
 // The simulator repeatedly uses the same small Case counts. Bound storage for long-lived callers.
 const criticalValues = new Map<number, number>();
 
 function criticalValue(cases: number) {
-	const known = criticalValues.get(cases);
-	if (typeof known !== 'undefined') return known;
-	const value = tQuantile(UPPER, cases - 1);
-	if (cases <= 128) criticalValues.set(cases, value);
-	return value;
+	return cases > 128
+		? tQuantile(UPPER, cases - 1)
+		: criticalValues.getOrInsertComputed(cases, count => tQuantile(UPPER, count - 1));
 }
 
-/**
- * The union of the Newcombe interval over the pooled runs and the paired t-interval over the
- * cases, so that a verdict holds under the sampling of the runs and under the spread between the
- * cases. The paired interval collapses when every difference is equal. One case has none.
- */
-export function unionOf(pooled: Interval, spread?: Interval) {
-	return typeof spread === 'undefined'
-		? pooled
-		: ({
-				lower: Math.min(pooled.lower, spread.lower),
-				upper: Math.max(pooled.upper, spread.upper),
-			} satisfies Interval);
+/** The Verdict and every Wave prediction must cover all applicable bounds. */
+export function unionOf(
+	pooled: Interval,
+	paired: Interval | undefined,
+	shared: Interval | undefined,
+) {
+	let { lower, upper } = pooled;
+	if (typeof paired !== 'undefined') {
+		lower = Math.min(lower, paired.lower);
+		upper = Math.max(upper, paired.upper);
+	}
+	if (typeof shared !== 'undefined') {
+		lower = Math.min(lower, shared.lower);
+		upper = Math.max(upper, shared.upper);
+	}
+	return { lower, upper };
 }
 
 /**

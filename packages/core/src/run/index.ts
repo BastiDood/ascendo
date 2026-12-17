@@ -30,11 +30,13 @@ import {
 	type AttemptJob,
 	type Attempts,
 	type Chain,
+	type PlannedTurn,
 } from './plan/index.ts';
 import { harnessCopies, prepareSuite, type SuiteSource } from './prepare.ts';
 import { createReportId } from './report-id.ts';
 import {
 	buildReport,
+	recordingRoots,
 	writeReport,
 	type InterruptedRun,
 	type Report,
@@ -315,12 +317,17 @@ async function runHarness(
 	{ harness, invocation, stop, cases, chains, pinContext }: StartedHarness,
 	progress: HarnessProgress,
 ) {
+	const roots = recordingRoots(cases);
+
 	const roles = await Promise.all(
 		ROLES.reduce<ReturnType<typeof runWaves>[]>((running, role) => {
 			const own = chains.filter(({ case: { role: caseRole } }) => caseRole === role);
 			if (own.length > 0) {
 				running.push(
-					runWaves({ invocation, failure, maxRuns, chains: own, ...progress }, role),
+					runWaves(
+						{ invocation, failure, maxRuns, chains: own, roots, ...progress },
+						role,
+					),
 				);
 			}
 			return running;
@@ -360,6 +367,8 @@ async function runHarness(
 
 /** What the waves of one role run with. */
 interface Waves extends HarnessProgress {
+	readonly roots: ReadonlyMap<string, PlannedTurn>;
+
 	readonly invocation: Invocation;
 	readonly failure: AbortController;
 	readonly maxRuns: number;
@@ -374,20 +383,21 @@ interface Waves extends HarnessProgress {
  * wave. A stopped harness runs no further wave.
  */
 async function runWaves(waves: Waves, role: Role) {
-	const ids = new Set<string>();
-	for (const { case: evalCase } of waves.chains) ids.add(evalCase.id);
+	const { invocation, roots, chains } = waves;
+	const ids = new Set(chains.values().map(({ case: { id } }) => id));
 
-	const { invocation } = waves;
 	const records = await runWave(waves, { first: 1, last: FIRST_WAVE });
 	if (isHalted(invocation)) return { role, records };
 
-	let sized = sizedCasesOf(ids, records);
-	const runs = await planRuns(waves, role, sized);
+	let sized = sizedCasesOf(ids, records, roots);
+	const runs = await planRuns(waves, role, sized, ids.size);
+
 	if (runs > FIRST_WAVE) {
 		records.push(...(await runWave(waves, { first: FIRST_WAVE + 1, last: runs })));
 		if (isHalted(invocation)) return { role, records };
-		sized = sizedCasesOf(ids, records);
+		sized = sizedCasesOf(ids, records, roots);
 	}
+
 	const stop = waveStopOf(sized, { runs, maxRuns: waves.maxRuns });
 	return { role, records, waves: stop };
 }
@@ -400,6 +410,7 @@ async function planRuns(
 	{ invocation, maxRuns, chains }: Waves,
 	role: Role,
 	cases: readonly SizedCase[],
+	selected: number,
 ) {
 	const marks = await Promise.all(chains.map(async chain => await markOf(invocation, chain)));
 	const key = planKey(role, marks, maxRuns);
@@ -407,7 +418,7 @@ async function planRuns(
 	const { store } = invocation;
 	const stored = await store.readPlan(key);
 	return typeof stored === 'undefined'
-		? await store.writePlan(key, plannedRuns(cases, { runs: FIRST_WAVE, maxRuns }))
+		? await store.writePlan(key, plannedRuns(cases, { runs: FIRST_WAVE, maxRuns }, selected))
 		: stored.runs;
 }
 

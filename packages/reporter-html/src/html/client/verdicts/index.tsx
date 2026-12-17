@@ -68,7 +68,7 @@ export function groupsOf({ verdicts, pin }: Report) {
 		},
 	];
 	// Each list of verdicts already runs from the targets to the canaries.
-	return groups.filter(({ verdicts: own }) => own.length > 0);
+	return groups.filter(({ verdicts }) => verdicts.length > 0);
 }
 
 /**
@@ -205,44 +205,41 @@ function VerdictCells({
 			<Show when={showRoots}>
 				<td class="pr-3 text-center">
 					<Show when={recordings} keyed>
-						{recordings => (
+						{({ roots, largest, cases: continued }) => (
 							<Popover
 								id={`recordings-${id}`}
-								label={`Explain the ${recordings.roots} root recordings for the ${title.toLowerCase()}.`}
+								label={`Explain the ${roots} root recordings for the ${title.toLowerCase()}.`}
 								class={cn(
 									'w-full justify-center align-middle tabular-nums',
-									recordings.largest > 1 ? TONE_CAUTION : TONE_NEUTRAL,
+									largest > 1 ? TONE_CAUTION : TONE_NEUTRAL,
 								)}
 								trigger={
 									<>
 										<span class="icon-[lucide--git-fork]" />
-										{recordings.roots}
+										{roots}
 									</>
 								}
 							>
-								<div class="max-w-72 space-y-2 text-sm">
-									<div class="flex flex-wrap gap-2">
-										<Pill kind="Root Recordings" tone="neutral">
-											{recordings.roots}
+								<div class="flex max-w-80 flex-wrap gap-1.5">
+									<Pill kind="Continued Cases" tone="neutral">
+										{continued}/{cases}
+									</Pill>
+									<Show when={largest > 1}>
+										<Pill
+											kind="Distinct Starts"
+											tone="neutral"
+											title="Each first Turn and each standalone Case counts once."
+										>
+											{cases - continued + roots}
 										</Pill>
 										<Pill
-											kind="Largest Root"
-											tone={recordings.largest > 1 ? 'caution' : 'neutral'}
+											kind="Most Cases Sharing a Turn"
+											tone="caution"
+											title={`${largest} of ${cases} Cases share a common ancestor Turn.`}
 										>
-											{recordings.largest}/{cases}
+											{largest}/{cases}
 										</Pill>
-									</div>
-									<p>
-										{recordings.cases} of {cases} counted cases{' '}
-										{recordings.cases === 1 ? 'continues' : 'continue'} a turn.
-										Largest Root counts the most Cases that share one first Turn
-										out of all counted Cases.
-									</p>
-									<p class="text-muted-foreground">
-										Cases that share a start can succeed or fail together. The
-										interval treats them as independent. It can look too narrow
-										for new conversations.
-									</p>
+									</Show>
 								</div>
 							</Popover>
 						)}
@@ -337,8 +334,8 @@ function WaveStopText({ mode, stop }: { mode: Mode; stop: WaveStop }) {
 			return 'Stopped because the role reached the target.';
 		case 'fell-short':
 			return typeof stop.needed === 'undefined'
-				? 'Stopped after the planned runs, which fell just short of the target.'
-				: `Stopped after the planned runs, which fell just short of the target. About ${formatCount(stop.needed)} runs per case would reach it.`;
+				? 'The planned runs missed the precision target. Add Cases with distinct starting points.'
+				: `The planned runs missed the precision target. About ${formatCount(stop.needed)} runs per case would reach it.`;
 		case 'max-runs':
 			return (
 				<Show
@@ -356,7 +353,7 @@ function WaveStopText({ mode, stop }: { mode: Mode; stop: WaveStop }) {
 				</Show>
 			);
 		case 'needs-cases':
-			return 'Stopped because more runs cannot reach the target. Consider adding more cases over more runs.';
+			return 'Stopped because more runs cannot reach the target. Add Cases with distinct starting points.';
 	}
 }
 

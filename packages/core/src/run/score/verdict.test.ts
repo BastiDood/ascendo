@@ -1,4 +1,6 @@
-import { describe, expect, test } from 'vitest';
+import { assert, describe, expect, test } from 'vitest';
+
+import type { PlannedTurn } from '#run/plan/index.ts';
 
 import { hypothesisOf, judgeRoles, NON_REGRESSION, verdictOf, type JudgedCase } from './verdict.ts';
 
@@ -54,7 +56,10 @@ describe(judgeRoles, () => {
 			],
 			hypothesisOf,
 		);
-		expect(result?.verdict).toBe('INCONCLUSIVE');
+
+		assert(typeof result !== 'undefined');
+
+		expect(result.verdict).toBe('INCONCLUSIVE');
 	});
 
 	test('takes the Newcombe bound when the paired interval collapses and still gives the detectable effect when it improves', () => {
@@ -66,10 +71,12 @@ describe(judgeRoles, () => {
 			hypothesisOf,
 		);
 
-		expect(targets?.interval?.lower).toBeCloseTo(0.7513, 4);
-		expect(targets?.verdict).toBe('IMPROVED');
+		assert(typeof targets?.interval !== 'undefined');
+
+		expect(targets.interval.lower).toBeCloseTo(0.7513, 4);
+		expect(targets.verdict).toBe('IMPROVED');
 		// The longer side is 1 - 0.7513 because the upper bound stays at 1.
-		expect(targets?.detectable).toBeCloseTo((1 - 0.7513) * (1 + 0.8416 / 1.96), 3);
+		expect(targets.detectable).toBeCloseTo((1 - 0.7513) * (1 + 0.8416 / 1.96), 3);
 	});
 
 	test('judges one case on the Newcombe interval of its fractional passes', () => {
@@ -78,8 +85,10 @@ describe(judgeRoles, () => {
 		// 2.5 fractional passes of 3 against 0 of 3.
 		const [targets] = judgeRoles([judged('a', 'target', 2.5, 0)], hypothesisOf);
 
-		expect(targets?.interval?.lower).toBeCloseTo(0.0658, 4);
-		expect(targets?.interval?.upper).toBeCloseTo(0.9823, 4);
+		assert(typeof targets?.interval !== 'undefined');
+
+		expect(targets.interval.lower).toBeCloseTo(0.0658, 4);
+		expect(targets.interval.upper).toBeCloseTo(0.9823, 4);
 	});
 
 	test('takes the detectable effect from the longer side of an asymmetric interval', () => {
@@ -88,7 +97,9 @@ describe(judgeRoles, () => {
 		// 3/3 against 1.5/3 gives [-0.1751, 0.8747] around 0.5; the lower side is the longer one.
 		const [targets] = judgeRoles([judged('a', 'target', 3, 1.5)], hypothesisOf);
 
-		expect(targets?.detectable).toBeCloseTo(0.6751 * (1 + 0.8416 / 1.96), 3);
+		assert(typeof targets !== 'undefined');
+
+		expect(targets.detectable).toBeCloseTo(0.6751 * (1 + 0.8416 / 1.96), 3);
 	});
 
 	test('widens the interval to the paired spread, clips it to 1, and gives the detectable effect', () => {
@@ -100,13 +111,15 @@ describe(judgeRoles, () => {
 			hypothesisOf,
 		);
 
-		expect(targets?.subjectMean).toBe(1);
-		expect(targets?.referenceMean).toBeCloseTo(1 / 3);
-		expect(targets?.estimate).toBeCloseTo(2 / 3);
-		expect(targets?.interval?.lower).toBeCloseTo(2 / 3 - 4.3027 / 3, 3);
-		expect(targets?.interval?.upper).toBe(1);
+		assert(typeof targets?.interval !== 'undefined');
+
+		expect(targets.subjectMean).toBe(1);
+		expect(targets.referenceMean).toBeCloseTo(1 / 3);
+		expect(targets.estimate).toBeCloseTo(2 / 3);
+		expect(targets.interval.lower).toBeCloseTo(2 / 3 - 4.3027 / 3, 3);
+		expect(targets.interval.upper).toBe(1);
 		// The half-width of the unclipped interval, times 1 + z(0.8) / z(0.975).
-		expect(targets?.detectable).toBeCloseTo((4.3027 / 3) * (1 + 0.8416 / 1.96), 3);
+		expect(targets.detectable).toBeCloseTo((4.3027 / 3) * (1 + 0.8416 / 1.96), 3);
 	});
 
 	test('names the cases without a completed run on both sides', () => {
@@ -158,9 +171,66 @@ describe(judgeRoles, () => {
 		const [eight] = judgeRoles(canaries(8), hypothesisOf);
 
 		// 36/36 against 36/36 keeps the Newcombe interval wide where the paired one collapses.
-		expect(twelve?.interval?.lower).toBeCloseTo(-0.0964, 4);
-		expect(twelve?.verdict).toBe('SUSTAINED');
-		expect(eight?.verdict).toBe('INCONCLUSIVE');
+
+		assert(typeof twelve?.interval !== 'undefined');
+
+		expect(twelve.interval.lower).toBeCloseTo(-0.0964, 4);
+		expect(twelve.verdict).toBe('SUSTAINED');
+
+		assert(typeof eight !== 'undefined');
+
+		expect(eight.verdict).toBe('INCONCLUSIVE');
+	});
+});
+
+describe('shared Recordings', () => {
+	test('keeps Case weights when all gains come from a single start', () => {
+		expect.assertions(4);
+
+		const root: PlannedTurn = {};
+		const shared = Array.from({ length: 6 }, (_, i) => judged(`shared-${i}`, 'target', 3, 0));
+		const standalone = Array.from({ length: 6 }, (_, i) =>
+			judged(`alone-${i}`, 'target', 3, 3),
+		);
+		const cases = [...shared, ...standalone];
+		const roots = new Map(shared.map(({ id }) => [id, root] as const));
+		const [ordinary] = judgeRoles(cases, hypothesisOf);
+		const [withRoots] = judgeRoles(cases, hypothesisOf, roots);
+
+		assert(typeof ordinary !== 'undefined');
+		assert(typeof withRoots !== 'undefined');
+
+		expect(ordinary.verdict).toBe('IMPROVED');
+		expect(withRoots.estimate).toBe(ordinary.estimate);
+		expect(withRoots.interval).toStrictEqual({ lower: -1, upper: 1 });
+		expect(withRoots.verdict).toBe('INCONCLUSIVE');
+	});
+
+	test('requires distinct starts to sustain a Canary', () => {
+		expect.assertions(4);
+
+		const cases = canaries(12);
+		const root: PlannedTurn = {};
+		const shared = new Map(cases.map(({ id }) => [id, root] as const));
+		const distinct = new Map(cases.map(({ id }) => [id, {}] as const));
+		const [one] = judgeRoles(cases, hypothesisOf, shared);
+		const [many] = judgeRoles(cases, hypothesisOf, distinct);
+
+		assert(typeof one !== 'undefined');
+		assert(typeof many !== 'undefined');
+
+		expect(one.verdict).toBe('INCONCLUSIVE');
+		expect(many.verdict).toBe('SUSTAINED');
+		expect(one.recordings).toStrictEqual({
+			cases: 12,
+			roots: 1,
+			largest: 12,
+		});
+		expect(many.recordings).toStrictEqual({
+			cases: 12,
+			roots: 12,
+			largest: 1,
+		});
 	});
 });
 

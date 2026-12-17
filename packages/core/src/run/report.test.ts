@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest';
+import { assert, describe, expect, test } from 'vitest';
 
 import { judgeOutcome } from './grade/index.ts';
 import type { Pessimization } from './observe/index.ts';
@@ -146,7 +146,8 @@ test('retains Plugin failures on errored Runs and separates incomplete checks', 
 
 describe('plugin failure allowances', () => {
 	const limit = { failures: 1, per: 3 };
-	const limits = [{ grader: 'timeline.ts', source: '+config.ts', maxFailureRate: limit }];
+	const timeline = { grader: 'timeline.ts', source: '+config.ts', maxFailureRate: limit };
+	const limits = [timeline];
 
 	test('retains limits and explicit clears when every Attempt was interrupted', () => {
 		expect.assertions(2);
@@ -156,7 +157,7 @@ describe('plugin failure allowances', () => {
 			[{ case: 'refund', condition: 'plugin', attempt: 1, status: 'interrupted' }],
 		);
 
-		expect(unresolved).toStrictEqual([{ ...limits[0], runs: 1, misses: [], incomplete: [1] }]);
+		expect(unresolved).toStrictEqual([{ ...timeline, runs: 1, misses: [], incomplete: [1] }]);
 		expect(cleared).toStrictEqual([{ grader: 'reply.md', source: 'reply.md' }]);
 	});
 
@@ -228,7 +229,7 @@ function sample(scores: readonly number[]) {
 }
 
 test('counts the first Recording once across branches of each Role', () => {
-	expect.assertions(2);
+	expect.assertions(3);
 
 	const root: PlannedTurn = {};
 	const roots = recordingRoots([
@@ -255,8 +256,13 @@ test('counts the first Recording once across branches of each Role', () => {
 		hypothesisOf,
 		roots,
 	);
+
+	assert(typeof targets !== 'undefined');
+	assert(typeof canaries !== 'undefined');
+
 	expect(targets).toMatchObject({ cases: 5, recordings: { cases: 4, roots: 2, largest: 3 } });
-	expect(canaries?.recordings).toStrictEqual({ cases: 1, roots: 1, largest: 1 });
+	expect(targets.interval).toStrictEqual({ lower: -1, upper: 1 });
+	expect(canaries.recordings).toStrictEqual({ cases: 1, roots: 1, largest: 1 });
 });
 
 const OWN = { plugin: 'probe', reason: 'opaque' } satisfies Pessimization;

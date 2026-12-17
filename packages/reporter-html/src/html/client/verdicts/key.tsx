@@ -46,14 +46,13 @@ export function IntervalKey({ confidence }: { confidence: number }) {
 	);
 }
 
-/** How the report builds the interval of a change: the union of two intervals at the confidence of the report. */
+/** How the report builds the interval of a change: one range spanning every applicable bound. */
 function IntervalMethod({ confidence }: { confidence: number }) {
 	return (
 		<div class="max-w-104 space-y-3 text-sm">
 			<p class={POPOVER_TITLE}>{formatRate(confidence)} Confidence Interval</p>
 			<p class="text-muted-foreground">
-				The bar spans the union of two {formatRate(confidence)} intervals of the change. The
-				report clips it to ±100%.
+				The bar spans all applicable bounds on the change in Mean Score.
 			</p>
 			<dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
 				<dt class="font-medium">
@@ -67,10 +66,12 @@ function IntervalMethod({ confidence }: { confidence: number }) {
 					Over the pooled runs of each condition. It measures the sampling of the runs. It
 					stays wide at 0% and 100%.
 				</dd>
+				<dt class="font-medium">Shared Recordings</dt>
+				<dd class="text-muted-foreground">
+					Cases with a common ancestor Turn can succeed or fail together. They count as
+					one start when estimating uncertainty.
+				</dd>
 			</dl>
-			<p class="text-muted-foreground">
-				The union keeps a verdict from claiming more than either interval supports.
-			</p>
 		</div>
 	);
 }

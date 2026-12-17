@@ -1,4 +1,5 @@
 import { CONDITIONS, type Condition } from '#run/condition.ts';
+import type { PlannedTurn } from '#run/plan/index.ts';
 import type { Role } from '#run/role.ts';
 import {
 	hypothesisOf,
@@ -25,12 +26,17 @@ interface Trial {
 	readonly cases: number;
 	/** Use the same pinned Plugin tally for every Case in this synthetic Suite. */
 	readonly pin?: Tally;
+	readonly roots?: ReadonlyMap<string, PlannedTurn> | undefined;
 	/** The Case and Attempt indexes start at zero. */
 	readonly draw: (index: number, condition: Condition, attempt: number) => Draw;
 }
 
+interface Scores extends Record<Condition, number[]> {
+	readonly root: PlannedTurn | undefined;
+}
+
 interface Sample {
-	readonly scores: Record<Condition, number[]>[];
+	readonly scores: Scores[];
 	runs: number;
 	paid: number;
 	completed: number;
@@ -38,18 +44,26 @@ interface Sample {
 }
 
 /** Plan once against the Baseline Condition. Judge against the Pin when there is one. */
-export function runTrial({ role, cases, pin, draw }: Trial) {
+export function runTrial({ role, cases, pin, roots, draw }: Trial) {
 	const sample: Sample = {
-		scores: Array.from({ length: cases }, () => ({ baseline: [], plugin: [] })),
+		scores: Array.from({ length: cases }, (_, index) => ({
+			baseline: [],
+			plugin: [],
+			root: roots?.get(String(index)),
+		})),
 		runs: 0,
 		paid: 0,
 		completed: 0,
 	};
 	const first = drawWave(sample, draw, FIRST_WAVE);
-	const runs = plannedRuns(first, {
-		runs: FIRST_WAVE,
-		maxRuns: DEFAULT_MAX_RUNS,
-	});
+	const runs = plannedRuns(
+		first,
+		{
+			runs: FIRST_WAVE,
+			maxRuns: DEFAULT_MAX_RUNS,
+		},
+		cases,
+	);
 	const final = runs === FIRST_WAVE ? first : drawWave(sample, draw, runs);
 
 	const { scores, ...counts } = sample;
@@ -66,6 +80,7 @@ export function runTrial({ role, cases, pin, draw }: Trial) {
 		role,
 		typeof pin === 'undefined' ? hypothesisOf(role) : NON_REGRESSION,
 		judged,
+		roots,
 	);
 	// A Pin changes the reference for the Verdict. The Waves always compare against Baseline.
 	const budget = { runs, maxRuns: DEFAULT_MAX_RUNS };

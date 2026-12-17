@@ -11,16 +11,7 @@ import { ROLES, type Role } from '#run/role.ts';
 import { wilson, type Interval } from './statistics.ts';
 import { differenceOf } from './verdict.ts';
 
-export {
-	CONFIDENCE,
-	POWER,
-	detectable,
-	pairedHalfWidth,
-	unionOf,
-	wilson,
-	type Interval,
-	type Tally,
-} from './statistics.ts';
+export { CONFIDENCE, POWER, wilson, type Interval, type Tally } from './statistics.ts';
 export {
 	plannedRuns,
 	countedCases,
@@ -37,7 +28,6 @@ export {
 	hypothesisOf,
 	judgeRoles,
 	judgeRole,
-	verdictOf,
 	NON_REGRESSION,
 	type JudgedCase,
 	type RoleVerdict,

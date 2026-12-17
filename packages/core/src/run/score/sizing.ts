@@ -1,10 +1,12 @@
 import { fsum, mean, variance } from 'd3-array';
 
 import type { Condition } from '#run/condition.ts';
+import type { PlannedTurn } from '#run/plan/index.ts';
 
 import {
 	detectable,
 	newcombe,
+	startFloor,
 	unionOf,
 	type Interval,
 	type Pooled,
@@ -48,6 +50,7 @@ export type SizingReason = WaveStop['reason'];
 
 /** The scores of the completed runs of one counted case. */
 export interface SizedCase {
+	readonly root?: PlannedTurn | undefined;
 	readonly baseline: readonly number[];
 	readonly plugin: readonly number[];
 }
@@ -78,6 +81,7 @@ interface Spread {
 	readonly estimate: number;
 	/** The union interval of the verdict on the same cases. */
 	readonly union: Interval;
+	readonly shared: Interval | undefined;
 	readonly between: number;
 	readonly perRun: number;
 	readonly plugin: number;
@@ -85,9 +89,23 @@ interface Spread {
 }
 
 /** The cases among `ids` with a completed run in each condition, the same cases that a verdict counts. */
-export function sizedCasesOf(ids: Iterable<string>, runs: Iterable<SizedRun | InterruptedRun>) {
-	const scores = new Map<string, Record<Condition, number[]>>();
-	for (const id of ids) scores.set(id, { baseline: [], plugin: [] });
+export function sizedCasesOf(
+	ids: Iterable<string>,
+	runs: Iterable<SizedRun | InterruptedRun>,
+	roots?: ReadonlyMap<string, PlannedTurn>,
+) {
+	interface Scores extends Record<Condition, number[]> {
+		root?: PlannedTurn;
+	}
+
+	const scores = new Map<string, Scores>();
+	for (const id of ids) {
+		const entry: Scores = { baseline: [], plugin: [] };
+		const root = roots?.get(id);
+		if (typeof root !== 'undefined') entry.root = root;
+		scores.set(id, entry);
+	}
+
 	for (const run of runs) {
 		if (run.status === 'completed') scores.get(run.case)?.[run.condition].push(run.score);
 	}
@@ -111,8 +129,12 @@ export function countedCases(scores: Iterable<SizedCase>) {
  * decision is made once and reads the width of the interval, never the verdict: deciding again after
  * every wave would let the stop follow the estimate and inflate the false verdicts.
  */
-export function plannedRuns(cases: readonly SizedCase[], { runs, maxRuns }: Budget) {
-	const spread = spreadOf(cases);
+export function plannedRuns(
+	cases: readonly SizedCase[],
+	{ runs, maxRuns }: Budget,
+	selected = cases.length,
+) {
+	const spread = spreadOf(cases, selected);
 	if (typeof spread === 'undefined') return runs;
 	if (detectable(spread.union, spread.estimate) <= TARGET) return runs;
 
@@ -120,7 +142,7 @@ export function plannedRuns(cases: readonly SizedCase[], { runs, maxRuns }: Budg
 		if (detectable(predictedUnion(spread, next), spread.estimate) <= TARGET) return next;
 	}
 	// A first wave estimates the spread between the cases too roughly to give up on more runs. A role
-	// that misses the target thus spends its runs up to the limit, which only narrows the interval.
+	// that misses the target thus spends its runs up to the limit. The observed interval can still widen.
 	return Math.max(runs, maxRuns);
 }
 
@@ -134,7 +156,7 @@ export function waveStopOf(
 	{ runs, maxRuns }: Budget,
 	evidence?: Evidence,
 ): WaveStop {
-	const spread = spreadOf(cases, evidence);
+	const spread = spreadOf(cases, cases.length, evidence);
 	if (typeof spread === 'undefined') return { runs, reason: 'needs-cases' };
 	if (detectable(spread.union, spread.estimate) <= TARGET) return { runs, reason: 'reached' };
 
@@ -173,26 +195,37 @@ function neededRuns(spread: Spread, runs: number) {
 	return reached;
 }
 
-/** The paired interval needs two cases. One case thus has no spread. */
-function spreadOf(cases: readonly SizedCase[], evidence?: Evidence) {
+/** Only predict more Runs when the starting points permit the target. */
+function spreadOf(cases: readonly SizedCase[], selected: number, evidence?: Evidence) {
 	if (cases.length < 2) return;
+
 	const {
 		sample,
+		shared,
+		recordings,
 		estimate,
 		union,
 		subject: plugin,
 		reference: baseline,
 	} = evidence ??
 	unionInterval(
-		cases.map(({ baseline, plugin }) => ({
+		cases.map(({ baseline, plugin, root }) => ({
+			root,
 			subject: tallyOf(plugin),
 			reference: tallyOf(baseline),
 		})),
 	);
+
+	if (typeof recordings !== 'undefined' && recordings.largest > 1) {
+		const starts = cases.length - recordings.cases + recordings.roots;
+		if (startFloor({ groups: starts, largest: recordings.largest, selected }) > TARGET) return;
+	}
+
 	if (typeof sample === 'undefined') throw new TypeError('Missing spread for two or more Cases.');
 
 	const pluginRun = perRunOf(cases, 'plugin', plugin);
 	const baselineRun = perRunOf(cases, 'baseline', baseline);
+
 	// The noise that the runs of each case add to its difference at the runs that it completed.
 	const noise = fsum(
 		cases,
@@ -204,6 +237,7 @@ function spreadOf(cases: readonly SizedCase[], evidence?: Evidence) {
 		cases: cases.length,
 		estimate,
 		union,
+		shared,
 		critical: sample.critical,
 		between: Math.max(0, sample.spread - noise / cases.length),
 		perRun: pluginRun + baselineRun,
@@ -229,7 +263,7 @@ function perRunOf(cases: Iterable<SizedCase>, condition: Condition, { successes,
 
 /** The interval at `runs` per case with the rate of each condition and the spread held. */
 function predictedUnion(
-	{ cases, critical, estimate, between, perRun, plugin, baseline }: Spread,
+	{ cases, critical, estimate, between, perRun, plugin, baseline, shared }: Spread,
 	runs: number,
 ) {
 	const total = cases * runs;
@@ -239,15 +273,17 @@ function predictedUnion(
 			{ successes: baseline * total, runs: total },
 		),
 		around(estimate, critical * Math.sqrt((between + perRun / runs) / cases)),
+		shared,
 	);
 }
 
 /** The interval with endless runs: only the spread between the cases is left. */
-function limitUnion({ cases, critical, estimate, between, plugin, baseline }: Spread) {
+function limitUnion({ cases, critical, estimate, between, plugin, baseline, shared }: Spread) {
 	const difference = plugin - baseline;
 	return unionOf(
 		{ lower: difference, upper: difference },
 		around(estimate, critical * Math.sqrt(between / cases)),
+		shared,
 	);
 }
 

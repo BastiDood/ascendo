@@ -364,12 +364,11 @@ function checkLines({ cases, runs }: Report, paint: Paint) {
 				}
 
 				const key = outcomeKey(run, wanted);
-				const outcome = outcomes.get(key);
-				if (typeof outcome === 'undefined') {
-					outcomes.set(key, { run, attempts: [run.attempt] });
-				} else {
-					outcome.attempts.push(run.attempt);
-				}
+				const { attempts } = outcomes.getOrInsertComputed(key, () => ({
+					run,
+					attempts: [],
+				}));
+				attempts.push(run.attempt);
 			}
 			return outcomes
 				.values()
@@ -542,14 +541,16 @@ function warnedRunLines(
 
 /** Consecutive attempts collapse into a range, so that `#1-3` stands for three runs with one outcome. */
 export function formatAttempts(attempts: readonly number[]) {
-	const ranges: [number, number][] = [];
+	const ranges: { first: number; last: number }[] = [];
+
 	for (const attempt of attempts) {
-		const last = ranges.at(-1);
-		if (last?.[1] === attempt - 1) last[1] = attempt;
-		else ranges.push([attempt, attempt]);
+		const range = ranges.at(-1);
+		if (range?.last === attempt - 1) range.last = attempt;
+		else ranges.push({ first: attempt, last: attempt });
 	}
+
 	return ranges
-		.map(([first, last]) => (first === last ? `#${first}` : `#${first}-${last}`))
+		.map(({ first, last }) => (first === last ? `#${first}` : `#${first}-${last}`))
 		.join(' ');
 }
 
@@ -608,9 +609,10 @@ function pinLines(
 	confidence: number,
 	paint: Paint,
 ) {
+	const [first] = plugin;
 	const title = `Against Pin \`${shortReportId(report)}\` (${formatDate(startedAt)})`;
 	const lines = [
-		titleLine(title, paint, plugin[0]),
+		titleLine(title, paint, first),
 		...listLines([
 			{ label: 'Changed:', items: changes.map(change => changeText(change)) },
 			{
@@ -796,13 +798,12 @@ function excludedNote(excluded: readonly string[]) {
 function recordingLines({ recordings, cases: total }: RoleVerdict, label: string) {
 	if (typeof recordings === 'undefined') return [];
 	const { roots, cases, largest } = recordings;
-	const lines = [
-		`${label}Root Recordings ${roots} per condition · Continued Cases ${cases}`,
-		`  Largest Root: ${largest} of ${total} counted Cases`,
-	];
-	if (largest > 1) {
-		lines.push('  Shared history can make the interval look too narrow for new Conversations.');
-	}
+	const lines = [`${label}Root Recordings ${roots} per condition · Continued Cases ${cases}`];
+	if (largest === 1) return lines;
+	lines.push(
+		`  Distinct Starts ${total - cases + roots}`,
+		`  Largest group: ${largest} of ${total} Cases share a common ancestor Turn.`,
+	);
 	return lines;
 }
 

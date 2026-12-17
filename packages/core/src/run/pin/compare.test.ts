@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest';
+import { assert, describe, expect, test } from 'vitest';
 
 import { commandOutcome } from '#run/enforcement.ts';
 import type { PlannedTurn } from '#run/plan/index.ts';
@@ -135,12 +135,16 @@ describe(comparePin, () => {
 		const pin = comparePin(pinWith(pinned), INPUTS, cases);
 		expect(pin.plugin).toMatchObject([{ cases: 529, verdict: 'SUSTAINED' }]);
 
-		const { reason, details } = commandOutcome(
-			[{ harness: 'test', report: { cases, pin } }],
-			false,
-		);
+		const {
+			reason,
+			details: [detail],
+		} = commandOutcome([{ harness: 'test', report: { cases, pin } }], false);
+
+		assert(typeof detail !== 'undefined');
+
 		expect(reason).toBe('failed');
-		expect(details[0]?.failed).toBe(17);
+
+		expect(detail.failed).toBe(17);
 	});
 
 	test('exposes Grader tallies only for matching Case definitions', () => {
@@ -175,7 +179,10 @@ describe(comparePin, () => {
 			{ id: 'b', definition: 'b', plugin: TALLY, baseline: TALLY, observed: NOTHING },
 			{ id: 'c', definition: 'old', plugin: TALLY, baseline: TALLY, observed: NOTHING },
 		]);
-		const { baseline, plugin } = comparePin(
+		const {
+			baseline: [baseline],
+			plugin: [plugin],
+		} = comparePin(
 			pin,
 			INPUTS,
 			[current('a', 'a'), current('b', 'b'), current('c', 'new')],
@@ -185,8 +192,53 @@ describe(comparePin, () => {
 				['c', root],
 			]),
 		);
-		expect(baseline[0]?.recordings).toStrictEqual({ cases: 2, roots: 1, largest: 2 });
-		expect(plugin[0]?.recordings).toStrictEqual({ cases: 1, roots: 1, largest: 1 });
+
+		assert(typeof baseline !== 'undefined');
+		assert(typeof plugin !== 'undefined');
+
+		expect(baseline.recordings).toStrictEqual({ cases: 2, roots: 1, largest: 2 });
+		expect(plugin.recordings).toStrictEqual({ cases: 1, roots: 1, largest: 1 });
+	});
+
+	test('groups each Pin comparison using its own completed pairs', () => {
+		expect.assertions(3);
+		const root: PlannedTurn = {};
+		const cases = ['a', 'b', 'c'].map(id => current(id, id));
+		const pin = pinWith([
+			{ id: 'a', definition: 'a', baseline: TALLY, plugin: TALLY, observed: NOTHING },
+			{ id: 'b', definition: 'b', baseline: TALLY, plugin: TALLY, observed: NOTHING },
+			{
+				id: 'c',
+				definition: 'c',
+				baseline: TALLY,
+				plugin: { total: 0, runs: 0 },
+				observed: NOTHING,
+			},
+		]);
+		const {
+			baseline: [baseline],
+			plugin: [plugin],
+		} = comparePin(
+			pin,
+			INPUTS,
+			cases,
+			new Map([
+				['a', root],
+				['b', root],
+			]),
+		);
+
+		assert(typeof baseline !== 'undefined');
+		assert(typeof plugin !== 'undefined');
+
+		expect(baseline.recordings).toStrictEqual({ cases: 2, roots: 1, largest: 2 });
+		expect(plugin).toMatchObject({
+			cases: 2,
+			excluded: ['c'],
+			verdict: 'INCONCLUSIVE',
+			interval: { lower: -1, upper: 1 },
+		});
+		expect(plugin.recordings).toStrictEqual({ cases: 2, roots: 1, largest: 2 });
 	});
 
 	test('judges only the cases whose definition matches the pin', () => {

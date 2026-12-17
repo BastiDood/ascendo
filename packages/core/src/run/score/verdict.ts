@@ -9,6 +9,7 @@ import {
 	newcombe,
 	paired,
 	pooledOf,
+	startInterval,
 	unionOf,
 	type Interval,
 	type Tally,
@@ -79,21 +80,25 @@ export function judgeRoles(
 	}, []);
 }
 
-/** The simulator can compare several intervals on the same counted Cases. */
+/** The planner and the Verdict share the same evidence in each simulated Role. */
 export function judgeRole(
 	role: Role,
 	hypothesis: Hypothesis,
 	members: readonly JudgedCase[],
 	roots?: ReadonlyMap<string, PlannedTurn>,
 ) {
-	const counted: JudgedCase[] = [];
+	const counted: CountedCase[] = [];
 	const excluded: string[] = [];
 	for (const member of members) {
 		if (!isCounted(member)) {
 			excluded.push(member.id);
 			continue;
 		}
-		counted.push(member);
+		counted.push({
+			subject: member.subject,
+			reference: member.reference,
+			root: roots?.get(member.id),
+		});
 	}
 	if (counted.length === 0) {
 		const verdict: RoleVerdict = {
@@ -103,7 +108,7 @@ export function judgeRole(
 			excluded,
 			verdict: 'INCONCLUSIVE',
 		};
-		return { verdict, counted };
+		return { verdict };
 	}
 
 	const evidence = unionInterval(counted);
@@ -125,48 +130,62 @@ export function judgeRole(
 		verdict: verdictOf(hypothesis, interval),
 		detectable: detectable(union, estimate),
 	};
-	if (typeof roots !== 'undefined' && roots.size > 0) {
-		const first = new Map<PlannedTurn, number>();
-		let largest = 0;
-		let cases = 0;
-		for (const { id } of counted) {
-			const root = roots.get(id);
-			if (typeof root === 'undefined') continue;
-			const count = (first.get(root) ?? 0) + 1;
-			first.set(root, count);
-			largest = Math.max(largest, count);
-			++cases;
-		}
-		if (cases > 0) verdict.recordings = { cases, roots: first.size, largest };
-	}
-	return { verdict, counted, evidence };
+	if (typeof evidence.recordings !== 'undefined') verdict.recordings = evidence.recordings;
+	return { verdict, evidence };
 }
 
 export type Evidence = ReturnType<typeof unionInterval>;
 
 /** The planner reuses the observed spread and critical value across predictions. */
 export function unionInterval(counted: readonly CountedCase[]) {
-	const differences = counted.map(
-		({ subject, reference }) => rateOf(subject) - rateOf(reference),
-	);
-	const subject = pooledOf(counted, ({ subject: tally }) => tally);
-	const reference = pooledOf(counted, ({ reference: tally }) => tally);
+	const starts = new Map<PlannedTurn, number[]>();
+	const sums: number[] = [];
+	let largest = 0;
+
+	const differences = counted.map(({ subject, reference, root }) => {
+		const difference = rateOf(subject) - rateOf(reference);
+
+		if (typeof root === 'undefined') {
+			sums.push(difference);
+		} else {
+			const group = starts.getOrInsertComputed(root, () => []);
+			group.push(difference);
+			largest = Math.max(largest, group.length);
+		}
+
+		return difference;
+	});
+
+	let recordings: RoleVerdict['recordings'];
+	if (starts.size > 0) {
+		recordings = { cases: counted.length - sums.length, roots: starts.size, largest };
+	}
+
+	let shared: Interval | undefined;
+	if (largest > 1) {
+		for (const group of starts.values()) sums.push(fsum(group));
+		shared = startInterval(sums, largest, counted.length);
+	}
+
+	const subject = pooledOf(counted, ({ subject }) => subject);
+	const reference = pooledOf(counted, ({ reference }) => reference);
 	const estimate = fsum(differences) / differences.length;
 	const sample = paired(differences, estimate);
 	const pooled = newcombe(subject, reference);
+
 	return {
 		sample,
-		differences,
-		pooled,
+		recordings,
+		shared,
 		estimate,
 		subject,
 		reference,
-		union: unionOf(pooled, sample?.interval),
+		union: unionOf(pooled, sample?.interval, shared),
 	};
 }
 
 /** The interval of the subject minus the reference decides; an interval across `-margin` decides nothing. */
-export function verdictOf({ test, margin }: Hypothesis, { lower, upper }: Interval) {
+export function verdictOf({ test, margin }: Hypothesis, { lower, upper }: Interval): Verdict {
 	if (upper < -margin) return 'REGRESSED';
 	if (lower <= -margin) return 'INCONCLUSIVE';
 
@@ -182,6 +201,7 @@ export function verdictOf({ test, margin }: Hypothesis, { lower, upper }: Interv
 
 /** The tallies of one counted case: a completed run on both sides. */
 export interface CountedCase {
+	readonly root?: PlannedTurn | undefined;
 	readonly subject: Tally;
 	readonly reference: Tally;
 }
