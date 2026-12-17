@@ -11,7 +11,7 @@ import GenerationHistory from './generation-history.astro';
 
 Repeating an agent [session](/docs/glossary/#session) costs tokens and can produce a different answer. When you revise a rubric, grading the original answers isolates the effect of the new criteria from variation between [runs](/docs/glossary/#run).
 
-Ascendo checks agent sessions, [grader](/docs/glossary/#grader) scores, and [judge](/docs/glossary/#judge) votes independently. **Reusing unchanged work saves time and tokens on every iteration.** If you edit one rubric, only that judge needs to vote again. The original sessions, cached scores, and other judges' votes remain valid.
+Ascendo checks agent sessions, [grader](/docs/glossary/#grader) scores, and [judge](/docs/glossary/#judge) votes independently. **Reusing unchanged work saves time and tokens on every iteration.** If you edit one rubric, only that judge needs to vote again. The original sessions and other judges' votes remain valid. A cached check that imports the rubric runs again.
 
 ## Cache Structure
 
@@ -41,7 +41,9 @@ Rerunning only the attempts that called an edited tool would bias the sample. Su
 
 Each [grader](/docs/graders/) evaluates a stored attempt independently. A new agent session requires new grades and votes.
 
-Changing only the suite or case defaults for `grader.zeroOnFailure` or `grader.propagateOnFailure` keeps cached scores and votes reusable. Ascendo applies the new settings to those results. A case drops out of the [pin comparison](/docs/reports/#pins) if either setting changes for any of its graders.
+Changing only the suite or case defaults for `grader.zeroOnFailure` or `grader.propagateOnFailure` keeps cached scores and votes reusable. Ascendo applies the new settings to those results. A change to any grader's effective weight or `zeroOnFailure` removes the case from the [pin comparison](/docs/reports/#pins). Enforcement alone preserves the comparison.
+
+Moving a vote count from a judge to the case preserves the comparison if every judge still casts the same number of votes. Source edits count separately. An uncached code grader can read every file in `+graders/`. In that case even an equivalent edit to judge front matter changes the case definition.
 
 - **Code graders** run again by default. With `cache: true`, reuse depends on the normalization version, the grader, its imports, shared files in `+graders/`, and the tool names across all [fake servers](/docs/glossary/#fake-server).
 - **Judges** store votes and rationales. Changes to a rubric, vote count, or judge settings invalidate the affected judges' votes. Changes to a judge's `weight`, `zeroOnFailure`, or `propagateOnFailure` apply to the stored votes.

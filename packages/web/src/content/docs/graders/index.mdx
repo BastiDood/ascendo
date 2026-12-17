@@ -185,7 +185,7 @@ Count presets pool matches across selected threads. A missing thread cannot prov
 Ascendo reruns every code grader on the stored runs at each `asc run`. Set `cache: true` to [reuse the stored score](/docs/cache-reuse/#grader-scores-and-judge-votes) instead.
 
 > [!WARNING]
-> Set `cache: true` only if the grader depends on nothing but its own file, its imports, and the other files in `+graders/`.
+> Set `cache: true` only if the check depends on the run, its own source, its imports, and shared files in `+graders/`. Other graders and judges count only when imported. Leave caching off for a check that reads a sibling judge file directly.
 
 ## Judges
 
