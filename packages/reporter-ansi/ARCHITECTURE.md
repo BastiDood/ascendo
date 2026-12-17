@@ -8,6 +8,8 @@ Propagated Failures and Unresolved Evidence list the Case ID, Plugin Attempt num
 
 Pass Rate Drops precedes the Roles when any Case lost ground. Each Role separates its estimated detectable effect from the Run count and guidance. The JSON report keeps the Wave stop codes. Plugin Runs groups Trigger diagnostics and errors by Case and source.
 
+Grader Pass Rates follows the Roles. Each row names the Case and Grader. It shows the Baseline and Plugin pass counts and the observed gain as a signed percentage. A dash marks an unavailable count or gain. Square brackets distinguish the Change and Observed Gain cells from absolute values even without color.
+
 Root Recordings gives the count of distinct first Recordings per Condition and the number of counted Cases that continue a Turn. Largest Root gives the largest number of Cases under one first Turn out of all counted Cases. Shared starts prompt a caution about precision.
 
 Literal backticks delimit commands, flags, settings, globs, paths, and identifiers in the rendered lines. Raw calls, Tool outputs, Session errors, and Grader rationales keep the text they carry.
