@@ -4,6 +4,7 @@ import type { Writable } from 'type-fest';
 
 import { AscendoError } from '#errors.ts';
 import { compareCodeUnits } from '#order.ts';
+import { ancestorsOf } from '#posix.ts';
 import { isModule, isPublic } from '#suite/names.ts';
 
 import { groupEntries, type EntryFile, type GroupedFile } from './layout.ts';
@@ -46,22 +47,68 @@ export class NestedCaseError extends AscendoError {
 	}
 }
 
-export function groupCaseFiles(paths: readonly string[]) {
-	const cases = groupEntries(paths, caseFileOf).map(([id, files]) => toCase(id, files));
+/** A Group configuration belongs only in a Group directory. */
+export class GroupConfigPlacementError extends AscendoError {
+	override readonly name = 'GroupConfigPlacementError';
+	readonly file: string;
+	readonly case: string;
 
-	for (const { id } of cases) {
-		const outer = cases.find(({ id: other }) => id.startsWith(`${other}/`));
-		if (typeof outer !== 'undefined') throw new NestedCaseError(id, outer.id);
+	constructor(file: string, evalCase: string) {
+		super(`${file} belongs to Case ${evalCase}. Only a Group can have this configuration.`);
+		this.file = file;
+		this.case = evalCase;
+	}
+}
+
+export class EmptyGroupError extends AscendoError {
+	override readonly name = 'EmptyGroupError';
+	readonly file: string;
+
+	constructor(file: string) {
+		super(`${file} configures a Group with no public descendant Case.`);
+		this.file = file;
+	}
+}
+
+export function groupCaseFiles(paths: readonly string[]) {
+	const cases: CaseFiles[] = [];
+	const groups = new Map<string, string>();
+	for (const [id, files] of groupEntries(paths, caseTreeFileOf)) {
+		const entries: EntryFile[] = [];
+		for (const file of files) {
+			if (file.role === '+config.ts' && typeof file.name === 'undefined') {
+				groups.set(id, file.path);
+			} else {
+				entries.push(file);
+			}
+		}
+		if (entries.length > 0) cases.push(toCase(id, entries));
 	}
 
-	return cases;
+	const ids = new Set(cases.map(({ id }) => id));
+	const groupsWithCases = new Set<string>();
+	for (const { id } of cases) {
+		let outer: string | undefined;
+		for (const parent of ancestorsOf(id)) {
+			if (ids.has(parent)) outer = parent;
+			if (groups.has(parent)) groupsWithCases.add(parent);
+		}
+		if (typeof outer !== 'undefined') throw new NestedCaseError(id, outer);
+	}
+	for (const [id, file] of groups) {
+		const outer = ids.has(id) ? id : ancestorsOf(id).find(parent => ids.has(parent));
+		if (typeof outer !== 'undefined') throw new GroupConfigPlacementError(file, outer);
+		if (!groupsWithCases.has(id)) throw new EmptyGroupError(file);
+	}
+
+	return { cases, groups };
 }
 
 /**
  * The ID of a case is its path below `+cases/` up to the first `+` name. That name is the role. At
  * most one name follows it, such as the file name of a grader.
  */
-function caseFileOf(path: string) {
+function caseTreeFileOf(path: string) {
 	const [root, ...segments] = path.split('/');
 	const at = segments.findIndex(segment => segment.startsWith('+'));
 	if (root !== '+cases' || at < 1) return;
@@ -69,8 +116,10 @@ function caseFileOf(path: string) {
 	const [role, ...names] = segments.slice(at);
 	if (typeof role === 'undefined' || names.length > 1) return;
 
-	const file: Writable<GroupedFile> = { id: segments.slice(0, at).join('/'), path, role };
 	const [name] = names;
+	// Only a direct Group configuration or a path from the Case file patterns belongs here.
+	if (name === '+config.ts' && role !== '+graders') return;
+	const file: Writable<GroupedFile> = { id: segments.slice(0, at).join('/'), path, role };
 	if (typeof name !== 'undefined') file.name = name;
 	return file;
 }

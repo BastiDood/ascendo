@@ -6,7 +6,7 @@ describe('case grouping', () => {
 	test('groups the prompt, the world, the workspace, the graders, and the judges by case', () => {
 		expect.assertions(1);
 
-		const cases = groupCaseFiles([
+		const { cases } = groupCaseFiles([
 			'+cases/triage/+graders/writes-summary.ts',
 			'+cases/triage/+prompt.md',
 			'+cases/triage/+workspace',
@@ -42,7 +42,7 @@ describe('case grouping', () => {
 	test('ignores private cases and private graders', () => {
 		expect.assertions(1);
 
-		const cases = groupCaseFiles([
+		const { cases } = groupCaseFiles([
 			'+cases/_draft/+prompt.md',
 			'+cases/triage/+prompt.md',
 			'+cases/triage/+graders/_helpers.ts',
@@ -58,7 +58,7 @@ describe('case grouping', () => {
 	test('takes the path below the cases as the ID, whatever the depth of its groups', () => {
 		expect.assertions(1);
 
-		const cases = groupCaseFiles([
+		const { cases } = groupCaseFiles([
 			'+cases/tracker/search/stale/+prompt.md',
 			'+cases/tracker/search/stale/+workspace',
 			'+cases/tracker/search/stale/+graders/cites-issue.ts',
@@ -104,10 +104,11 @@ describe('case grouping', () => {
 	test('ignores every case below a private group', () => {
 		expect.assertions(1);
 
-		expect(groupCaseFiles(['+cases/tracker/_wip/search/+prompt.md'])).toStrictEqual([]);
+		const { cases } = groupCaseFiles(['+cases/tracker/_wip/search/+prompt.md']);
+		expect(cases).toStrictEqual([]);
 	});
 
-	test('rejects a group with files of its own as a case without a prompt', () => {
+	test('rejects Case files in a Group as a Case without a prompt', () => {
 		expect.assertions(1);
 
 		expect(() =>

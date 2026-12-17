@@ -38,7 +38,7 @@ export interface Config {
 	/** Failure settings for all Graders. Both default to false. */
 	readonly grader?: Partial<FailureSettings>;
 	readonly judge?: {
-		/** Votes per Judge unless the Case or the Judge overrides the count. Defaults to 3. */
+		/** Votes per Judge unless a Group, Case, or Judge overrides the count. Defaults to 3. */
 		readonly votes?: number;
 	};
 	/**
@@ -49,3 +49,6 @@ export interface Config {
 	 */
 	readonly dangerouslyDeclaredReads?: Readonly<Record<string, readonly ReadsEntry[]>>;
 }
+
+/** The default export of a Group's `+config.ts`. Omitted settings inherit from its parent. */
+export type GroupConfig = Pick<Config, 'grader' | 'judge'>;

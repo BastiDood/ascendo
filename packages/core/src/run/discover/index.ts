@@ -27,10 +27,12 @@ import {
 	type ConversationFiles,
 	type TurnFile,
 } from './conversations.ts';
+import { parentGradingOf } from './groups.ts';
 import { checkHarnessIds, judgesOf } from './harnesses.ts';
 import {
 	ConfigModule,
 	GraderModule,
+	GroupConfigModule,
 	type HarnessSelection,
 	parseSuiteFile,
 	resolveHarnesses,
@@ -59,6 +61,7 @@ import { resolveWorld, type ServerStart } from './worlds.ts';
 
 const CASE_FILES = [
 	'+cases/**/+prompt.md',
+	'+cases/**/+config.ts',
 	'+cases/**/+world.ts',
 	'+cases/**/+workspace',
 	'+cases/**/+graders/*.ts',
@@ -178,7 +181,7 @@ export async function discoverSuite(suite: string, plugins: readonly DiscoveredP
 	const defaults = {
 		harnesses,
 		judgeHarnesses: judgesOf(harnesses),
-		grading: config,
+		grading: { grader: config.grader, judge: config.judge },
 	};
 
 	const [servers, cases, conversations] = await Promise.all([
@@ -187,9 +190,7 @@ export async function discoverSuite(suite: string, plugins: readonly DiscoveredP
 				async files => await loadServer(suite, files, config.database),
 			),
 		),
-		Promise.all(
-			groupCaseFiles(casePaths).map(async files => await loadCase(suite, files, defaults)),
-		),
+		loadCases(suite, casePaths, defaults),
 		Promise.all(
 			groupConversationFiles(conversationPaths).map(
 				async files => await loadConversation(suite, files, harnesses),
@@ -304,10 +305,36 @@ interface CaseDefaults {
 	readonly grading: GradingDefaults;
 }
 
+async function loadCases(suite: string, paths: readonly string[], defaults: CaseDefaults) {
+	const { cases, groups } = groupCaseFiles(paths);
+	const [loaded, overrides] = await Promise.all([
+		Promise.all(cases.map(async files => await loadCase(suite, files, defaults))),
+		Promise.all(
+			groups.entries().map(async ([id, file]) => {
+				const { default: config } = await importModule(suite, file, GroupConfigModule);
+				return [id, config] as const;
+			}),
+		),
+	]);
+	const parentGrading = parentGradingOf(defaults.grading, new Map(overrides));
+	return loaded.map(({ graders, judges, ...evalCase }) => {
+		const effective = caseGrading(parentGrading(evalCase.id), evalCase.frontMatter);
+		return Object.assign(evalCase, {
+			graders: graders.map(({ id, grader }) => ({
+				id,
+				grader: inheritFailures(effective, grader),
+			})),
+			judges: judges.map(({ frontMatter, ...judge }) =>
+				Object.assign(judge, { frontMatter: inheritJudge(effective, frontMatter) }),
+			),
+		});
+	});
+}
+
 async function loadCase(
 	suite: string,
 	{ id, prompt, world, workspace, graders, judges }: CaseFiles,
-	{ harnesses, judgeHarnesses, grading }: CaseDefaults,
+	{ harnesses, judgeHarnesses }: Pick<CaseDefaults, 'harnesses' | 'judgeHarnesses'>,
 ) {
 	const [{ frontMatter, overrides, body, selected }, loadedWorld, loadedGraders, loadedJudges] =
 		await Promise.all([
@@ -322,7 +349,6 @@ async function loadCase(
 			Promise.all(judges.map(async judge => await loadJudge(suite, judge, judgeHarnesses))),
 		]);
 
-	const effective = caseGrading(grading, frontMatter);
 	const hasStartState = typeof world !== 'undefined' || typeof workspace !== 'undefined';
 	if (typeof frontMatter.after !== 'undefined' && hasStartState) {
 		throw new CaseStartStateError(id);
@@ -337,20 +363,12 @@ async function loadCase(
 		frontMatter,
 		world: loadedWorld,
 		workspace: typeof workspace === 'undefined' ? workspace : join(suite, workspace),
-		graders: loadedGraders.map(({ id, grader }) => ({
-			id,
-			grader: inheritFailures(effective, grader),
-		})),
-		judges: loadedJudges.map(({ id, frontMatter: fields, overrides, rubric }) => ({
-			id,
-			frontMatter: inheritJudge(effective, fields),
-			overrides,
-			rubric,
-		})),
+		graders: loadedGraders,
+		judges: loadedJudges,
 	};
 }
 
-type LoadedCase = Awaited<ReturnType<typeof loadCase>>;
+type LoadedCase = Awaited<ReturnType<typeof loadCases>>[number];
 
 async function loadConversation(
 	suite: string,

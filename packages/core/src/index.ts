@@ -1,4 +1,4 @@
-export type { Config, ReadsEntry } from '#contract/config.ts';
+export type { Config, GroupConfig, ReadsEntry } from '#contract/config.ts';
 export type {
 	Grader,
 	GradeContext,

@@ -4,7 +4,7 @@ import { z } from 'zod';
 
 import { Row, type DatabaseAdapter } from '#adapter/database.ts';
 import type { Harness } from '#adapter/harness.ts';
-import type { Config, ReadsEntry } from '#contract/config.ts';
+import type { Config, GroupConfig, ReadsEntry } from '#contract/config.ts';
 import type { FailureSettings, GradeContext, Grader } from '#contract/grade.ts';
 import type { Fault as FaultContract } from '#contract/world.ts';
 import { AscendoError } from '#errors.ts';
@@ -152,10 +152,20 @@ const FailureOverrides = {
 	propagateOnFailure: z.boolean().exactOptional(),
 };
 
+const GraderOverrides = z.strictObject(FailureOverrides);
+const JudgeOverrides = z.strictObject({ votes: Count.exactOptional() });
+
+const GroupConfigExport = z.strictObject({
+	grader: GraderOverrides.exactOptional(),
+	judge: JudgeOverrides.exactOptional(),
+}) satisfies z.ZodType<GroupConfig>;
+
+export type GradingOverrides = z.infer<typeof GroupConfigExport>;
+
 const CaseFields = {
 	role: CaseRole,
-	grader: z.strictObject(FailureOverrides).prefault({}),
-	judge: z.strictObject({ votes: Count.exactOptional() }).prefault({}),
+	grader: GraderOverrides.prefault({}),
+	judge: JudgeOverrides.prefault({}),
 	triggers: Triggers.prefault({}),
 	harness: HarnessSelection.exactOptional(),
 };
@@ -186,12 +196,19 @@ export type GradingDefaults = Pick<ConfigExport, 'grader' | 'judge'>;
 export type JudgeFrontMatter = Required<Omit<z.infer<typeof JudgeFields>, 'harness'>>;
 
 /** Only the effective Case settings reach the individual Graders. */
-export function caseGrading(
+export function caseGrading(parent: GradingDefaults, fields: GradingOverrides) {
+	const { grader, judge } = inheritGrading(parent, fields);
+	return { ...grader, votes: judge.votes };
+}
+
+export function inheritGrading(
 	{ grader: failures, judge: defaults }: GradingDefaults,
-	{ grader, judge }: Pick<z.infer<typeof PromptFrontMatter>, 'grader' | 'judge'>,
+	{ grader = {}, judge }: GradingOverrides,
 ) {
-	const votes = judge.votes ?? defaults.votes;
-	return { ...inheritFailures(failures, grader), votes };
+	return {
+		grader: inheritFailures(failures, grader),
+		judge: { votes: judge?.votes ?? defaults.votes },
+	};
 }
 
 export function inheritJudge(
@@ -312,5 +329,6 @@ const GraderExport = z.strictObject({
 export type GraderExport = Required<z.infer<typeof GraderExport>>;
 
 export const ConfigModule = z.object({ default: ConfigExport });
+export const GroupConfigModule = z.object({ default: GroupConfigExport });
 export const WorldModule = z.object({ default: WorldExport });
 export const GraderModule = z.object({ default: GraderExport });
