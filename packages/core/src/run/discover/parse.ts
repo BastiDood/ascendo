@@ -262,7 +262,7 @@ export const JudgeFields = z.strictObject({
 
 export type GradingDefaults = Pick<ConfigExport, 'grader' | 'judge'>;
 
-interface ComparisonLimit {
+export interface ComparisonLimit {
 	readonly source: string;
 	readonly limit: PassRate | null;
 }
