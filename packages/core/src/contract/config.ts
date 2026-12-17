@@ -23,7 +23,7 @@ export interface Config {
 	/**
 	 * The most runs of each case in each condition that `full` plans for a role. A first wave of 3 runs
 	 * sizes a second wave, so that the verdict detects an effect of 10 points with 80% power, up to this
-	 * limit. At least 3, the first wave; defaults to 10.
+	 * limit. The First Wave sets the minimum of 3. Defaults to 5.
 	 */
 	readonly maxRuns?: number;
 	/** Votes per Judge unless its front matter sets `votes`. Defaults to 3. */

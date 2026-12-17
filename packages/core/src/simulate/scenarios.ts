@@ -1,6 +1,5 @@
 import type { Role } from '#run/role.ts';
 import { scoreRun } from '#run/score/index.ts';
-import { DEFAULT_MAX_RUNS } from '#run/wave.ts';
 
 import { selectedEdit, successiveEdits } from './edits.ts';
 import { runTrial, type Random, type Scenario } from './index.ts';
@@ -115,7 +114,7 @@ export const SCENARIOS: readonly Scenario[] = [
 			full: runTrial({
 				role: 'canary',
 				cases: 18,
-				pin: { total: DEFAULT_MAX_RUNS, runs: DEFAULT_MAX_RUNS },
+				pin: { total: 10, runs: 10 },
 				draw: (_, condition) => ({
 					status: 'completed',
 					score: condition === 'baseline' || random() < 0.9 ? 1 : 0,

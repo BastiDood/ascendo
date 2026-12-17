@@ -60,6 +60,15 @@ describe('suite defaults', () => {
 		expect(none.servers).toStrictEqual([]);
 	});
 
+	test('caps full at five Runs per Condition unless the Suite sets its own limit', () => {
+		expect.assertions(2);
+		const { default: config } = ConfigModule.parse({ default: { harness } });
+		const { default: custom } = ConfigModule.parse({ default: { harness, maxRuns: 10 } });
+
+		expect(config.maxRuns).toBe(5);
+		expect(custom.maxRuns).toBe(10);
+	});
+
 	test('preserves three Votes when neither the Suite nor the Judge sets a count', () => {
 		expect.assertions(1);
 		const { default: config } = ConfigModule.parse({ default: { harness } });

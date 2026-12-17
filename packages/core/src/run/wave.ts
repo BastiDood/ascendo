@@ -2,4 +2,4 @@
 export const FIRST_WAVE = 3;
 
 /** The most runs of each case in each condition that the waves of a role plan, unless `+config.ts` sets `maxRuns`. */
-export const DEFAULT_MAX_RUNS = 10;
+export const DEFAULT_MAX_RUNS = 5;
