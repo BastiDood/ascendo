@@ -29,26 +29,25 @@ export async function listFiles(directory: string) {
 	}, []);
 }
 
-/**
- * Absent when the file is missing, is not JSON, or fails the schema, so that the caller treats it
- * as stale.
- */
-export async function readJson<Value>(file: string, schema: z.ZodType<Value>) {
+/** Missing files are absent. Invalid files are stale unless the caller reports the error. */
+export async function readJson<Value>(
+	file: string,
+	schema: z.ZodType<Value>,
+	invalid?: (error: SyntaxError | z.ZodError) => never,
+) {
 	const text = await ifExists(async () => await readFile(file, 'utf8'));
 	if (typeof text === 'undefined') return;
-
 	let value: unknown;
 	try {
 		value = JSON.parse(text);
 	} catch (error) {
-		if (error instanceof SyntaxError) return;
+		if (error instanceof SyntaxError) return invalid?.(error);
 		throw error;
 	}
-
 	try {
 		return schema.parse(value);
 	} catch (error) {
-		if (error instanceof z.ZodError) return;
+		if (error instanceof z.ZodError) return invalid?.(error);
 		throw error;
 	}
 }
