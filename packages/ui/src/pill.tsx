@@ -28,7 +28,7 @@ export function Pill({ kind, tone, compact = false, title, children }: PillProps
 			title={title}
 		>
 			<span class={cn('flex items-center border-r', shade)}>{kind}</span>
-			<span class="flex items-center gap-1.5">{children}</span>
+			<span class="flex min-w-0 items-center gap-1.5">{children}</span>
 		</span>
 	);
 }
