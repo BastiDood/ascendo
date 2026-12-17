@@ -20,6 +20,8 @@ A completed run passes at a score of 1. Code graders, presets, and judges share 
 - `zeroOnFailure: true` sets the run score to zero when this grader scores below 1 in either condition.
 - `propagateOnFailure: true` flags the case and fails the command when this grader scores below 1 on a plugin run. It leaves the score and pass unchanged. This works even without a pin in both `lite` and `full`.
 
+Set either flag in `+config.ts` for the whole suite or in the front matter of `+prompt.md` for one case. A code grader or judge can override either flag independently. For example, if the suite enables both flags, set `propagateOnFailure: false` on a grader whose failure should zero the run score without blocking the command.
+
 Either setting works at weight zero. Enable both when a failure invalidates the entire run and should block the command. A judge uses the majority vote. Reserve propagation for checks you trust to block on a single failure. [Reports](/docs/reports/#case-enforcement) distinguish failures from unresolved evidence.
 
 Try **Wrong Amount**. Set the weight of **Correct Amount** to zero and select **Propagate Failure**. The plugin run passes while the check blocks the command. Select **Zero on Failure** too. The run now scores zero.
