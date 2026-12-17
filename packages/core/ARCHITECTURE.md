@@ -35,7 +35,7 @@ The file system defines the Suite. Discovery loads and checks the whole Suite be
 
 `+config.ts` exports the configuration of the Suite. The Harness is mandatory. It carries its own settings.
 
-The Suite and Case use the same nested `session`, `judge`, and `grader` sections. Each key inherits independently. Discovery resolves each default once. The judgement key uses the effective Vote count regardless of its source. The Case definition also covers the contents of `+graders/`.
+The Suite and Case use the same nested `session`, `judge`, and `grader` sections. Each key inherits independently. Discovery resolves each default once. The judgement key and the [Case definition](./src/run/pin/ARCHITECTURE.md#contents) use the effective Vote count regardless of its source.
 
 - `harness` is one Harness or a list of them (see [Harnesses](#harnesses)). Core holds no setting of a model. Each Harness defines its own settings and checks them.
 - `harness.judge` is an optional field of a Harness. It names the Harness whose Sessions cast the Votes. It can be the same adapter with other settings or another adapter. Without it, the Harness judges its own Runs with its own settings.
@@ -165,7 +165,7 @@ Git keeps no empty directory. A Recording without a Workspace therefore starts f
 
 Each `.ts` or `.md` file directly in `+graders/` is one Grader. The file name is the Grader ID. Any other file there belongs to the Graders, such as a fixture or a private helper. `Skill(ascendo-eval-suite-designs)` tells authors how to write good Graders.
 
-Each Grader inherits `zeroOnFailure` and `propagateOnFailure` independently from its Case. An explicit `false` disables an inherited `true`. The effective settings of each Grader enter the Case definition. Changing only an inherited setting preserves stored grades and Votes.
+Each Grader inherits `zeroOnFailure` and `propagateOnFailure` independently from its Case. An explicit `false` disables an inherited `true`. The Case definition covers the effective weight and `zeroOnFailure` of each Grader. Enforcement alone leaves the comparison unchanged. Changing only an inherited setting preserves stored grades and Votes.
 
 A score below 1 triggers `zeroOnFailure` in either Condition. It sets the Run Score to 0 even at weight 0. `propagateOnFailure` records each failed Plugin check on the Case and fails the command. Propagation alone leaves the Run Score and pass unchanged. Both settings apply to every selected Case of either Role in both Modes. Neither needs a Pin, a Trigger, or a matching Baseline Run. Neither ends a Wave early. A Judge uses the majority of its Votes.
 
