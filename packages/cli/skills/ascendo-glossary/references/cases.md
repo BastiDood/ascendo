@@ -1,6 +1,6 @@
 # Cases
 
-Each Case is a directory below `+cases/` holding a `+prompt.md`. Its path there is its ID (e.g., `tracker/search/stale`). Directories above it only serve as groups and pass nothing down. A directory cannot be both a Case and a group.
+Each Case is a directory below `+cases/` holding a `+prompt.md`. Its path there is its ID (e.g., `tracker/search/stale`). The directories that contain Cases are Groups. A directory cannot be both a Case and a Group.
 
 If you move a Case, its ID changes. Ascendo then runs it again. The report lists it under `changed` and does not compare it with the Pin.
 
@@ -11,6 +11,12 @@ If you move a Case, its ID changes. Ascendo then runs it again. The report lists
 | `+workspace/` | The Workspace. Ascendo copies these files unchanged. A `+prompt.md` in here is just a file.                |
 | `+graders/`   | The Graders. Each `.ts` or `.md` file directly inside is one Grader. Other files there are shared helpers. |
 
+## Group Defaults
+
+Put `+config.ts` in a Group directory to set defaults for its Cases and nested Groups. The Group must contain at least one public Case at any depth. Default-export an object with `grader` for failure settings and `judge` for the Vote count. For example, `evals/+cases/tracker/+config.ts` can set `export default { judge: { votes: 5 } };`.
+
+Each omitted key inherits from the immediate parent. Top-level Groups and Cases inherit from the Suite. Set a key in Case front matter to override the inherited default. This also applies to Cases that continue a Turn. For failure settings, use `false` to override an inherited `true`.
+
 ## Front Matter
 
 `+prompt.md` accepts only these keys:
@@ -18,9 +24,9 @@ If you move a Case, its ID changes. Ascendo then runs it again. The report lists
 | Key                         | Value                                                                                                               |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | `role`                      | Required. `target` or `canary`.                                                                                     |
-| `judge.votes`               | Default Votes per Judge for this Case. Use a positive integer. Overrides `judge.votes` in `+config.ts`.             |
-| `grader.zeroOnFailure`      | Override the Suite default for zeroing the Run Score on failure.                                                    |
-| `grader.propagateOnFailure` | Override the Suite default for failing `asc run` on a failed Plugin check.                                          |
+| `judge.votes`               | Override the inherited number of Votes per Judge. Use a positive integer.                                           |
+| `grader.zeroOnFailure`      | Override the inherited setting for zeroing the Run Score on failure.                                                |
+| `grader.propagateOnFailure` | Override the inherited setting for failing `asc run` on a failed Plugin check.                                      |
 | `triggers`                  | The skills and agents expected to fire. See [Triggers](#triggers).                                                  |
 | `harness`                   | A nonempty list of Agent Runtime IDs or a map from IDs to overrides. Omit it to run every configured Agent Runtime. |
 | `session.plugins`           | Plugins to load. Default: `session.plugins` in `+config.ts`.                                                        |

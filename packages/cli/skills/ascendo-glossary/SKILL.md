@@ -14,6 +14,7 @@ Use these terms to describe whether the plugin helps. Ascendo runs each Case wit
 - **Invalid Generation**: a group of stored Attempts or a Recording that no longer meets the rules for reuse. Ascendo can still reuse another Generation.
 - **Version Mismatch**: a Session, continued Turn, or Vote used a different Agent Runtime version. Ascendo can still reuse it.
 - **Case**: one test. It has a prompt, a Role, a start state, and Graders. Its path below `+cases/` is its ID.
+- **Group**: a directory below `+cases/` that can hold Cases and other Groups. It can set Grader and Judge defaults for them.
 - **Invocation**: one command of `asc` from its start to its report.
 - **Run**: one attempt by the agent at a Case. Ascendo runs each Case several times with the plugin and several times without it.
 - **Baseline Runs** and **Plugin Runs**: the Runs without the plugin and those with it. The report calls the two sides "conditions".
