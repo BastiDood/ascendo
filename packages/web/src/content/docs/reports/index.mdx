@@ -69,15 +69,15 @@ A [wave](/docs/glossary/#wave) adds a batch of runs to each case in a role. Use 
 
 ### Check Pass Rates and Trigger Breakdowns
 
-The HTML report puts cases with a **Propagated Failure** first in each role. A red warning triangle marks them. An orange circle with an exclamation mark identifies unresolved evidence next. **Lost Majority** cases follow. An orange downward trend marks a change from more than half passing to half or fewer. An amber diagonal arrow marks any other **Pass Rate Drop**. Cases within each group appear in ID order. Expand a case to see the pass counts. The icon beside a count tells you which comparison showed a drop. The terminal lists drops under **Pass Rate Drops**. It highlights **Lost Majority** in bold yellow when colors are available.
+Within each role, the HTML report sorts cases by their most severe diagnostic. The case ID matches the color of the first pill. Red marks a **Propagated Failure** or errored runs in the current report or pin. Orange marks **Unresolved Evidence** or **Lost Majority**. Amber marks a **Pass Rate Drop** or **Unexpected Trigger**. Pills follow the same order. Cases of equal severity appear in ID order. Cases without findings come last. Both an unexpected trigger and a pass rate drop are warnings. Neither changes a verdict or the exit code. Select a pill under **Diagnostics** to inspect that finding. A pass rate drop shows the pass counts for each affected comparison. The terminal lists drops under **Pass Rate Drops**. It highlights **Lost Majority** in bold yellow when colors are available.
 
 A pass rate is the share of completed runs that scored 1. The report compares the plugin rate with the baseline and the matched plugin rate from the pin when available. Even a favorable verdict can hide a drop in one case. Read errors separately. They count against all runs that completed or errored.
 
-Click the grader dots in the HTML report to compare **Mean Score** and **Pass Rate**. Each **Observed Gain** badge shows the plugin value minus the baseline value. A grader can earn more partial credit but pass fewer runs. For example, scores of 1, 1, and 0 give a mean of 66.7% and 2/3 passes. Scores of 1, 0.75, and 0.75 raise the mean to 83.3% but give only 1/3 passes. The badges show **+16.67%** for the mean and **-33.33%** for the pass rate.
+Select a summary under **Graders**, **Runs**, or **Triggers** to open its popover. Dots show plugin mean scores for individual graders. The upper strip shows baseline attempts. The lower strip shows plugin attempts. An outlined dot means no plugin runs completed. Open **Graders** to inspect each grader. In **This Run**, each grader has one row with **Mean Score** and **Pass Rate** side by side. Read each comparison from left to right. A lone gray value identifies its source on hover. A plain gray `0` represents 0% to 100%. Hover to inspect both values. Partial credit contributes to the mean. Only full credit counts as a pass. **Change since Pin** appears only for graders with both conditions in both reports. **Plugin Effect** reads from baseline to plugin. The signed badge shows the value on the right minus the value on the left. A grader can earn more partial credit but pass fewer runs. For example, scores of 1, 1, and 0 give a mean of 66.7% and 2/3 passes. Scores of 1, 0.75, and 0.75 raise the mean to 83.3% but give only 1/3 passes. The badges show **+16.7%** for the mean and **-33.3%** for the pass rate.
 
-The terminal lists pass counts and the change in pass rate under **Grader Pass Rates**. Square brackets mark changes. A dash in either report means a value is missing. A gain of **0.00%** means the difference is zero or rounds to zero.
+The terminal lists pass counts and the change in pass rate under **Grader Pass Rates**. Square brackets mark changes. The terminal marks missing values with a dash. The HTML report leaves cells empty. A gain of **0%** means the difference is zero or rounds to zero.
 
-Open **Trigger Details** inside a case to compare the current plugin runs with the pin when available. Error counts above zero stay visible when you close the details. For each trigger, the reports show how many completed plugin runs fired it and the mean run score when it fired and when it was skipped. An empty group has no mean. The agent can choose to fire a trigger on different kinds of inputs or situations. A gap in scores alone cannot show what firing the trigger caused.
+Select the expected or unexpected count under **Triggers** to compare those firings with the pin when available. Red counts under **Diagnostics** show errored runs. For each trigger, the reports show how many completed plugin runs fired it and the mean run score when it fired and when it was skipped. An empty group has no mean. The agent can choose to fire a trigger on different kinds of inputs or situations. A gap in scores alone cannot show what firing the trigger caused.
 
 Use these diagnostics to decide what to inspect. They leave the verdict and exit code unchanged.
 
@@ -85,7 +85,7 @@ Use these diagnostics to decide what to inspect. They leave the verdict and exit
 
 Investigate possible violations and questionable setups even when the verdict is favorable. Errored runs can reveal violations even though they do not count toward the verdict. Look at what the agent did and which grader failed. Then decide whether the plugin, the prompt, or the grader is wrong. [Suite Design](/docs/suite-design/) covers cases and graders that do not discriminate.
 
-An [attempt](/docs/glossary/#attempt) is the evidence Ascendo saves for one run. Open a case in the HTML report to inspect its attempts. Each square matches an attempt in the runs column. With one grader, use the score itself. With several, each grader has a column. Open an underlined score to read the rationale or votes. Open the trigger count to see which triggers fired or stayed silent. Try both in this sample:
+An [attempt](/docs/glossary/#attempt) is the evidence Ascendo saves for one run. Select the squares under **Runs** to compare costs and inspect both conditions. Below the attempt table, compare each grader across attempts. An error icon marks grades excluded from the means and pass rates. Open an underlined score to read the rationale or votes. Open the trigger count to see which triggers fired or stayed silent. Try both in this sample:
 
 <GradingSpecimen />
 
@@ -155,13 +155,23 @@ A pin with only score tallies still supports the mean-score comparison. The pass
 
 Ascendo never pins automatically. Choose a completed `asc run full` that covered the whole suite without case filters. A `lite` evaluation or one that stopped early cannot become a pin.
 
-Run `asc pin <report-id>` with the ID printed for the report you reviewed. An unambiguous prefix works. Bare `asc pin` picks the newest eligible report separately for each agent runtime.
+Run `asc pin <harness-id> <report-id>` with the agent runtime ID and the report ID you reviewed. A unique report ID prefix works. All agent runtimes in one evaluation share a report ID. Pin each separately. Use `asc pin add <harness-id> <report-id>` if your agent runtime ID is `list`, `select`, `add`, or `help`.
 
-All agent runtimes in one evaluation share a report ID. Check that the command confirms the expected ID for every agent runtime you meant to pin. A runtime without an eligible match keeps its previous pin. Commit the accepted pins in `.ascendo/pins/` so CI uses the same references.
+```sh
+asc pin codex <report-id>
+asc pin list codex
+asc pin select codex <earlier-report-id>
+```
+
+The list shows evaluation times and marks the current pin. Select an earlier pin to restore it without rerunning the suite. Commit the snapshots and the `current` file in `.ascendo/pins/` so CI uses the same reference. Review settings, names, and relative paths before sharing.
+
+To keep a pin from the old layout, create `.ascendo/pins/<harness-id>/`. Move `.ascendo/pins/<harness-id>.json` into it. Name the file `<startedAt>-<report>.json` using its own fields. Remove the colons from the UTC timestamp. Run `asc pin select <harness-id> <report-id>` to write `current`. Older pins without grader tallies still support case comparisons.
+
+**Change since Pin** shows one row per grader. It compares the pinned **Plugin Effect** with the current one. Select **Baseline** or **Plugin** to compare that condition across all graders. If the plugin still passes 9 of 10 runs while the baseline rises from 6 to 8 passes, the plugin effect falls from 30 to 10 percentage points. The change is -20 percentage points. Check both conditions before attributing the change to the plugin. Missing counts leave the comparison unavailable. It changes no verdict or exit code.
 
 ### Conflicts
 
-A case conflicts with the pin when both its definition and a plugin input that its pinned runs observed have changed. Ascendo then cannot tell what your plugin edit did to that case. A conflict alone gives exit code 5 for `asc run`. A conflict in any selected report blocks all pin writes in that command.
+A case conflicts with the pin when both its definition and a plugin input that its pinned runs observed have changed. Ascendo then cannot tell what your plugin edit did to that case. A conflict alone gives exit code 5 for `asc run`. A conflict blocks promotion for that agent runtime.
 
 To keep both comparisons, resolve the conflict in this order:
 
@@ -188,6 +198,6 @@ For each case and condition, the report explains whether Ascendo reused stored a
 
 ## Disk Space
 
-`asc clean` deletes the reports, their HTML pages, the raw logs, and the stored runs that the current suite no longer uses. It keeps the pins. Run `asc run full` before your next `asc pin`.
+`asc clean` deletes the reports, their HTML pages, the raw logs, and the stored runs that the current suite no longer uses. It keeps the pins. You can still list and select retained pins. Run `asc run full` to produce a new report to pin.
 
 By default, `asc clean` keeps every generation of each chain still in use. [Compare cleanup options](/docs/cache-reuse/#refresh-or-clean) before using `asc clean --aggressive` if you plan to revert an edit.

@@ -67,8 +67,8 @@ Start with a [case](#case) to see what you test. Follow a [run](#run) to see wha
 - <strong id="trigger">Trigger</strong>: a skill or agent that the agent runtime invokes by name. A
   case can list the ones you expect to fire. See [Triggers](/docs/cases/#triggers).
 - <strong id="pin">Pin</strong>: the saved score tallies of a complete `full` report in
-  `.ascendo/pins/`. Every later `asc run` compares its results with the pin. See
-  [Reports](/docs/reports/#pins).
+  `.ascendo/pins/`. Every later `asc run` compares its results with the current pin of that agent
+  runtime. See [Reports](/docs/reports/#pins).
 - <strong id="excerpt">Excerpt</strong>: a piece of your plugin that Ascendo tracks on its own. A
   `SKILL.md`, a slash command, or a subagent file has two: its front matter and its body. Every
   other file is one excerpt. An edit to an excerpt reruns only the cases whose runs read it.
