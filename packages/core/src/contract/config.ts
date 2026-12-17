@@ -26,7 +26,7 @@ export interface Config {
 	 * limit. The First Wave sets the minimum of 3. Defaults to 5.
 	 */
 	readonly maxRuns?: number;
-	/** Votes per Judge unless its front matter sets `votes`. Defaults to 3. */
+	/** Votes per Judge unless the Case or the Judge sets `votes`. Defaults to 3. */
 	readonly votes?: number;
 	/** Fake Servers for root Cases and root Turns unless they select their own. Defaults to all. */
 	readonly servers?: readonly string[];

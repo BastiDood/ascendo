@@ -123,6 +123,7 @@ const InheritedServers = z
 
 const CaseFields = {
 	role: CaseRole,
+	votes: Count.exactOptional(),
 	triggers: Triggers.prefault({}),
 	harness: HarnessSet.exactOptional(),
 };
@@ -158,12 +159,19 @@ const GraderFields = {
 	propagateOnFailure: z.boolean().default(false),
 };
 
-/** Build once for the Suite. Every discovered Judge has a concrete Vote count. */
-export function judgeSchema(defaultVotes: number) {
-	const votes = Count.default(defaultVotes);
-	return z.strictObject({ ...GraderFields, votes });
+export const JudgeFields = z.strictObject({ ...GraderFields, votes: Count.exactOptional() });
+
+type VoteCount = Pick<ConfigExport, 'votes'>;
+export type JudgeFrontMatter = Required<z.infer<typeof JudgeFields>>;
+
+/** A Case inherits from its Suite. A Judge inherits from its Case. */
+export function inheritVotes<Fields extends Partial<VoteCount>>(
+	{ votes: inherited }: VoteCount,
+	fields: Fields,
+) {
+	const votes = fields.votes ?? inherited;
+	return { ...fields, votes };
 }
-export type JudgeFrontMatter = z.infer<ReturnType<typeof judgeSchema>>;
 
 // An adapter is a plain object of functions, which `z.custom` keeps as it is.
 const AdapterFunction = z.custom(value => typeof value === 'function', 'Expected a function.');

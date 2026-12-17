@@ -34,7 +34,8 @@ import {
 	FrontMatterRecord,
 	parseSuiteFile,
 	splitOverrides,
-	judgeSchema,
+	JudgeFields,
+	inheritVotes,
 	type JudgeFrontMatter,
 	PromptFrontMatter,
 	TurnFrontMatter,
@@ -170,7 +171,7 @@ export async function discoverSuite(suite: string, plugins: readonly DiscoveredP
 
 	const harnesses = harnessesOf(config);
 	const ids = checkHarnessIds(harnesses);
-	const judges = { harnesses: judgesOf(harnesses), schema: judgeSchema(config.votes) };
+	const judges = { harnesses: judgesOf(harnesses), votes: config.votes };
 
 	const [servers, cases, conversations] = await Promise.all([
 		Promise.all(
@@ -288,7 +289,7 @@ async function loadServer(
 
 interface JudgeDefaults {
 	readonly harnesses: readonly Harness[];
-	readonly schema: z.ZodType<JudgeFrontMatter>;
+	readonly votes: number;
 }
 
 async function loadCase(
@@ -297,19 +298,26 @@ async function loadCase(
 	harnesses: readonly Harness[],
 	judgeDefaults: JudgeDefaults,
 ) {
-	const [{ frontMatter, overrides, body }, loadedWorld, loadedGraders, loadedJudges] =
-		await Promise.all([
-			loadMarkdown(suite, prompt, PromptFrontMatter, harnesses),
-			loadWorld(suite, world),
-			Promise.all(
-				graders.map(async ({ id, file }) => {
-					const { default: grader } = await importModule(suite, file, GraderModule);
-					return { id, grader };
-				}),
-			),
-			Promise.all(judges.map(async judge => await loadJudge(suite, judge, judgeDefaults))),
-		]);
+	const [
+		{ frontMatter: promptFields, overrides, body },
+		loadedWorld,
+		loadedGraders,
+		loadedJudges,
+	] = await Promise.all([
+		loadMarkdown(suite, prompt, PromptFrontMatter, harnesses),
+		loadWorld(suite, world),
+		Promise.all(
+			graders.map(async ({ id, file }) => {
+				const { default: grader } = await importModule(suite, file, GraderModule);
+				return { id, grader };
+			}),
+		),
+		Promise.all(
+			judges.map(async judge => await loadJudge(suite, judge, judgeDefaults.harnesses)),
+		),
+	]);
 
+	const frontMatter = inheritVotes(judgeDefaults, promptFields);
 	const hasStartState = typeof world !== 'undefined' || typeof workspace !== 'undefined';
 	if (typeof frontMatter.after !== 'undefined' && hasStartState) {
 		throw new CaseStartStateError(id);
@@ -324,7 +332,12 @@ async function loadCase(
 		world: loadedWorld,
 		workspace: typeof workspace === 'undefined' ? workspace : join(suite, workspace),
 		graders: loadedGraders,
-		judges: loadedJudges,
+		judges: loadedJudges.map(({ id, frontMatter: fields, overrides, rubric }) => ({
+			id,
+			frontMatter: inheritVotes(frontMatter, fields),
+			overrides,
+			rubric,
+		})),
 	};
 }
 
@@ -460,12 +473,13 @@ function linkCase(
 	} satisfies Case;
 }
 
-async function loadJudge(
-	suite: string,
-	{ id, file }: GraderFile,
-	{ schema, harnesses }: JudgeDefaults,
-) {
-	const { frontMatter, overrides, body } = await loadMarkdown(suite, file, schema, harnesses);
+async function loadJudge(suite: string, { id, file }: GraderFile, harnesses: readonly Harness[]) {
+	const { frontMatter, overrides, body } = await loadMarkdown(
+		suite,
+		file,
+		JudgeFields,
+		harnesses,
+	);
 	return { id, frontMatter, overrides, rubric: body };
 }
 

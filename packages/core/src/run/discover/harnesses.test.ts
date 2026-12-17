@@ -16,13 +16,14 @@ import {
 	ConfigModule,
 	GraderModule,
 	InvalidOverridesError,
-	judgeSchema,
+	JudgeFields,
+	PromptFrontMatter,
+	inheritVotes,
 	splitOverrides,
 } from './parse.ts';
 
 describe('grader requirements', () => {
 	const check = skillUsed({ skill: 'refund', times: 0 });
-	const judge = judgeSchema(3);
 
 	test.for([
 		{},
@@ -34,7 +35,7 @@ describe('grader requirements', () => {
 		const expected = { zeroOnFailure: false, propagateOnFailure: false, ...settings };
 		const { default: grader } = GraderModule.parse({ default: { ...settings, check } });
 		expect(grader).toMatchObject(expected);
-		expect(judge.parse(settings)).toMatchObject(expected);
+		expect(JudgeFields.parse(settings)).toMatchObject(expected);
 	});
 
 	test.for([
@@ -45,7 +46,7 @@ describe('grader requirements', () => {
 	])('rejects invalid settings %o', settings => {
 		expect.assertions(2);
 		expect(() => GraderModule.parse({ default: { ...settings, check } })).toThrow(z.ZodError);
-		expect(() => judge.parse(settings)).toThrow(z.ZodError);
+		expect(() => JudgeFields.parse(settings)).toThrow(z.ZodError);
 	});
 });
 describe('suite defaults', () => {
@@ -69,34 +70,36 @@ describe('suite defaults', () => {
 		expect(custom.maxRuns).toBe(10);
 	});
 
-	test('preserves three Votes when neither the Suite nor the Judge sets a count', () => {
-		expect.assertions(1);
-		const { default: config } = ConfigModule.parse({ default: { harness } });
-		const schema = judgeSchema(config.votes);
-		const { votes } = schema.parse({});
+	test.for([
+		{ suite: {}, prompt: {}, judge: {}, expected: 3 },
+		{ suite: { votes: 1 }, prompt: {}, judge: {}, expected: 1 },
+		{ suite: { votes: 1 }, prompt: { votes: 5 }, judge: {}, expected: 5 },
+		{
+			suite: { votes: 1 },
+			prompt: { votes: 5, after: 'intake/greet' },
+			judge: {},
+			expected: 5,
+		},
+		{ suite: { votes: 1 }, prompt: { votes: 5 }, judge: { votes: 2 }, expected: 2 },
+	])(
+		'resolves the Vote count from the nearest setting %o',
+		({ suite, prompt, judge, expected }) => {
+			expect.assertions(1);
+			const { default: config } = ConfigModule.parse({ default: { harness, ...suite } });
+			const fields = PromptFrontMatter.parse({ role: 'target', ...prompt });
+			const frontMatter = inheritVotes(config, fields);
+			const { votes } = inheritVotes(frontMatter, JudgeFields.parse(judge));
 
-		expect(votes).toBe(3);
-	});
+			expect(votes).toBe(expected);
+		},
+	);
 
-	test('applies the Suite count only to Judges without an explicit count', () => {
-		expect.assertions(2);
-		const { default: config } = ConfigModule.parse({
-			default: { harness, votes: 1 },
-		});
-		const schema = judgeSchema(config.votes);
-		const { votes: inherited } = schema.parse({});
-		const { votes: explicit } = schema.parse({ votes: 2 });
-
-		expect(inherited).toBe(1);
-		expect(explicit).toBe(2);
-	});
-
-	test.for([0, -1, 1.5, '1', null])('rejects %j as a Vote count at either boundary', votes => {
-		expect.assertions(2);
-		const schema = judgeSchema(1);
+	test.for([0, -1, 1.5, '1', null])('rejects %j as a Vote count at every level', votes => {
+		expect.assertions(3);
 
 		expect(() => ConfigModule.parse({ default: { harness, votes } })).toThrow('votes');
-		expect(() => schema.parse({ votes })).toThrow('votes');
+		expect(() => PromptFrontMatter.parse({ role: 'target', votes })).toThrow('votes');
+		expect(() => JudgeFields.parse({ votes })).toThrow('votes');
 	});
 });
 
