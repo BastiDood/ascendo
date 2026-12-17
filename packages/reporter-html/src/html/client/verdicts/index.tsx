@@ -220,7 +220,7 @@ function VerdictCells({
 									</>
 								}
 							>
-								<div class="w-72 max-w-full space-y-2 text-sm">
+								<div class="max-w-72 space-y-2 text-sm">
 									<div class="flex flex-wrap gap-2">
 										<Pill kind="Root Recordings" tone="neutral">
 											{recordings.roots}
@@ -285,8 +285,8 @@ function VerdictCard({
 	power,
 }: Pick<CellsProps, 'verdict' | 'mode' | 'power'>) {
 	return (
-		<div class="w-80 max-w-full space-y-3 text-sm">
-			<div class="flex gap-1.5">
+		<div class="max-w-80 space-y-3 text-sm">
+			<div class="flex flex-wrap gap-1.5">
 				<span class={TONE_NEUTRAL}>{testName(test)}</span>
 				<span class={TONE_NEUTRAL}>Floor {formatChange(-margin)}</span>
 			</div>

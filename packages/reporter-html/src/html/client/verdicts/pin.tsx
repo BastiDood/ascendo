@@ -55,7 +55,7 @@ export function PinChangesPanel({ pin }: { pin: PinComparison }) {
 	return (
 		<Show when={pin.changes.length + pin.changed.length > 0}>
 			<PopoverPanel id={CHANGES}>
-				<div class="flex max-w-xl flex-wrap items-center gap-2 text-xs">
+				<div class="flex flex-wrap items-center gap-2 text-xs">
 					{pin.changes.map(change => (
 						<ChangeChip change={change} />
 					))}
