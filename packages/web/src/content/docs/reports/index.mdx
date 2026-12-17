@@ -41,16 +41,19 @@ For canaries, `SUSTAINED` means the entire confidence interval lies above the al
 
 Suppose a support agent looks up an order in the first turn of a [conversation](/docs/cases/#conversations). Several cases continue that conversation to test refunds, replacements, and cancellations. If the agent selects the wrong order, every case that resumes the same [recording](/docs/glossary/#recording) inherits that mistake.
 
-**Cases that share a starting point can succeed or fail together.** The confidence interval treats cases as independent. When several cases share the same history, the interval can be too narrow to describe performance on new conversations.
+**Cases that share a starting point can succeed or fail together.** Ascendo counts all of them in the mean score. The [confidence interval](/docs/verdicts/#shared-recordings) accounts for their common starting point.
 
 When a case in the verdict continues a turn, select the branch icon in the **Roots** column of the HTML report. The terminal shows the same figures under **Root Recordings**.
 
 - **Root Recordings** counts distinct first turns per condition. Branches that share a first turn count once, even if they resume different turns later in the conversation.
-- **Largest Root** shows how many cases descend from the most common first turn out of all cases in the verdict. Cases that start from their own world contribute to the total but share no recording.
+- **Distinct Starts** counts each first turn once and each standalone case once. For example, six cases that branch from one lookup and six standalone cases give seven starts.
+- **Most Cases Sharing a Turn** shows the largest number of counted cases with a common ancestor turn. Cases that start from their own world contribute to the total but share no recording.
 
 Both suites below have 18 cases and nine root recordings per condition. Each block represents a case. Each bracket groups the cases that share a first turn. Switch tabs to see how many cases depend on the lookup at root A.
 
 <RootRecordings />
+
+A single lookup affects more than half the cases in the concentrated suite. Even a large gain can leave the verdict `INCONCLUSIVE` if most of the evidence comes from one lookup. If two or more cases count and all branch from one lookup, the report shows the full range from -100% to +100%.
 
 More runs help estimate how reliably the agent handles the orders in your suite. To test whether the skill works across different orders, [vary the starting points](/docs/suite-design/#count-distinct-scenarios). For example, include a partially shipped order and an order with several similar items. Separate recordings of the same lookup can still leave both situations untested.
 

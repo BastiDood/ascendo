@@ -40,16 +40,17 @@ Suppose the refund targets gain 8 percentage points on average. At a **half widt
 
 ## What the Interval Captures
 
-Ascendo combines two intervals. Each captures a different source of uncertainty.
+Ascendo reports one interval for each comparison. It accounts for differences between cases, variation between runs, and shared starting points.
 
 - **Paired** compares how much the case differences vary. For example, the plugin can help the agent look up recent orders and hurt its ability to look up old ones. That spread can matter even when the gains and losses cancel in the average. Ascendo needs at least two cases to estimate it.
 - **Newcombe** pools the runs of each condition. It accounts for uncertainty when a small number of runs all pass or all fail.
+- **Shared recordings** can make several cases succeed or fail together. When cases share a first turn, Ascendo also checks how much evidence the distinct starts supply. Each case still counts equally in the mean.
 
-The reported interval spans the lowest and highest bounds from both. Each tab below shows a first [wave](/docs/glossary/#wave) of order-status canaries. Each case completes three runs per condition. The average difference stays at zero. The dashed line marks the canary floor of -10 percentage points.
+The interval spans all applicable bounds. The example below uses independent cases. Each tab shows a first [wave](/docs/glossary/#wave) of order-status canaries. Each case completes three runs per condition. The average difference stays at zero. The dashed line marks the canary floor of -10 percentage points.
 
 <IntervalDecomposition />
 
-When every run passes, 12 canaries provide enough evidence for `SUSTAINED`. Eight canaries return `INCONCLUSIVE`. Mixed results across cases can also leave the verdict inconclusive even with 12 canaries. [The Math](#the-interval) shows how Ascendo calculates each interval.
+When every run passes, 12 independent canaries provide enough evidence for `SUSTAINED`. Eight canaries return `INCONCLUSIVE`. Mixed results across cases can also leave the verdict inconclusive even with 12 canaries. [The Math](#the-interval) shows how Ascendo calculates each interval.
 
 ## Detectable
 
@@ -73,11 +74,11 @@ Each curve shows approximate half widths as the case count rises. Raise the runs
 
 `asc run lite` runs one wave with 3 runs per case on each side. `asc run full` can add one more wave per role. Wave planning uses the comparison of plugin runs with baseline runs. The pin comparison uses the runs that this plan produces.
 
-1. After the first wave, Ascendo checks each role once. If `detectable` is 0.1 or less, the role is done.
-2. Otherwise, Ascendo splits the spread of the differences into the spread between cases and the noise within them. From these, it predicts the interval for more runs per case. The second wave brings each case up to the smallest number of runs that reaches the target. If no number of runs reaches it, each case goes up to `maxRuns`.
+1. After the first wave, Ascendo checks each role once. A new plan stops if fewer than two cases count, if shared starts make the target impossible, or if `detectable` is 0.1 or less.
+2. Otherwise, Ascendo splits the spread of the differences into the spread between cases and the noise within them. It predicts the interval for more runs per case. It holds the observed bound for shared recordings fixed. The second wave brings each case up to the smallest number of runs that reaches the target. If the observed spread rules out every prediction, Ascendo still goes to `maxRuns`. The first wave can overestimate that spread.
 3. There is no third wave. The verdict uses every finished run once.
 
-> [!NOTE] Why Is There No Third Wave?
+> [!NOTE] Why is there no third wave?
 > Deciding again after each wave would make false verdicts more likely.
 
 The report says why the waves of each role stopped:
@@ -87,7 +88,7 @@ The report says why the waves of each role stopped:
 | `reached`     | The estimated detectable effect is 0.1 or smaller.                                                       |
 | `fell-short`  | The second wave ran its predicted runs below `maxRuns`. The verdict still fell just short of the target. |
 | `max-runs`    | The role hit `maxRuns`. More runs would reach the target.                                                |
-| `needs-cases` | Either the role has fewer than two cases or the differences between its cases alone miss the target.     |
+| `needs-cases` | The role needs cases with distinct starts to reach the target.                                           |
 
 When a role misses its target, its `waves` field can show `needed`. That is the smallest number of runs per case predicted to get there. `max-runs` always includes it. `fell-short` includes it when such a number exists. The reporters print it next to the reason.
 
@@ -124,7 +125,7 @@ The verdict is `REGRESSED` when $U < -\delta$. In every other case it is `INCONC
 
 ### The Interval
 
-$[L, U]$ combines two 95% intervals. Each one covers a different source of uncertainty. Neither one alone covers both.
+For independent cases, $[L, U]$ combines two 95% intervals. Cases that share a first turn also contribute a [bound across starts](#shared-recordings).
 
 The **paired $t$ interval** treats the $d_i$ as a sample of cases. Let $s_d$ be the sample standard deviation of the $d_i$:
 
@@ -142,12 +143,35 @@ The **Newcombe interval** covers that noise directly. It ignores the cases. It p
 - **Why fractions of a pass?** A run score lies in $[0, 1]$. Its variance is therefore at most $\mu (1 - \mu)$ for a mean $\mu$. That is the variance of a plain pass or fail with the same mean. This bound motivates the approximation. Coverage can vary for fractional scores. Unequal counts of completed runs can also shift the pooled estimate away from the equal-weight case estimate.
 - **Why Newcombe?** It carries the Wilson bounds of each rate over to their difference. The difference keeps the behavior of Wilson at 0% and 100%. The interval can thus be lopsided near those ends.
 
-$[L, U]$ is the union of both intervals. $L$ is the lower of the two lower bounds. $U$ is the higher of the two upper bounds. A verdict therefore never claims more than either interval supports. Ascendo clips $[L, U]$ to $[-1, 1]$. A difference of scores cannot leave that range.
+$[L, U]$ spans all applicable intervals. $L$ is the lowest lower bound. $U$ is the highest upper bound. Ascendo clips $[L, U]$ to $[-1, 1]$. A difference of scores cannot leave that range.
 
 In the [example above](#what-the-interval-captures) where every canary passes, every $d_i$ is 0. The paired interval collapses to 0. The Newcombe interval decides:
 
 - With 12 such canaries, each side pools 36 runs. $L = -0.096$ and the verdict is `SUSTAINED`.
 - With 8 such canaries, each side pools 24 runs. $L = -0.138$ and the verdict is `INCONCLUSIVE`.
+
+### Shared Recordings
+
+Suppose six cases branch from one lookup. Another six cases start independently. All twelve differences contribute to the mean. To bound the uncertainty from shared history, Ascendo groups the differences into seven sums. The first contains six terms. Each other sum contains one.
+
+Let $S_g$ be the sum for start $g$, $G$ the number of starts, $M$ the largest group size, and $N$ the number of cases. Since $|S_g|\le M$, the factors $1+S_g/c$ are nonnegative whenever $c\ge M$. For independent starts, the arithmetic-geometric mean inequality bounds their expected product in terms of the true mean change $\mu$.
+
+$$
+E\left[\prod_g (1+S_g/c)\right]
+\le \left(1+\frac{N\mu}{Gc}\right)^G
+$$
+
+Markov's inequality gives a lower bound with error probability at most $a$. Apply it to the negative sums to get the upper bound.
+
+$$
+B_c(S,a)=\frac{Gc}{N}\left[\left(a\prod_g (1+S_g/c)\right)^{1/G}-1\right]
+$$
+
+Ascendo intersects the ranges $[B_c(S,a),-B_c(-S,a)]$ over scales $c=M2^j$ from $j=0$ through $\lceil\log_2(\sqrt G)\rceil$. Larger scales keep one complete loss from erasing all evidence for a gain. Each scale uses $a=0.025/((j+1)(j+2))$. These allowances sum to at most 2.5% per side.
+
+The verdict interval expands to include this range. One shared start leaves the full range $[-1,1]$. The calculation assumes independent starts. Selective errors, changes to which cases count, or choosing a plugin after seeing the results can undermine the confidence level.
+
+Few starts can leave a real gain undetected. Suppose each start gives a gain of 0.15 with probability $1/1.15$. Otherwise it gives a loss of 1. The expected change is zero. Yet nine independent starts would all show the gain about 28% of the time. This is why repeated gains on a few starts can leave the verdict `INCONCLUSIVE`.
 
 ### Detectable
 
@@ -163,6 +187,16 @@ The factor has two parts:
 - **The ratio** $z_{0.8} / z_{0.975} \approx 0.43$ covers the noise of $\bar{d}$ itself. $\bar{d}$ falls short of the true effect by more than $0.43 \, h$ only 20% of the time.
 
 The paired interval uses $t$ quantiles. The normal approximation gives a planning estimate. Actual power depends on how scores vary across cases and runs. Shared recordings and reused runs can change how often the test detects a difference.
+
+### When can Ascendo skip the second wave?
+
+Suppose 60 starting points each supply two cases. Even if every case shows zero difference, the shared recordings put a lower bound on $h$. The first scale uses $a = 0.0125$. For $G$ equally sized groups of at least two cases each, $GM/N=1$. The smallest possible detectable effect is bounded below by
+
+$$
+\left(1+\frac{z_{0.8}}{z_{0.975}}\right) (1-0.0125^{1/G}).
+$$
+
+At 60 starts, the bound exceeds 0.1. Ascendo reports `needs-cases` after three runs. At 61 starts, the bound falls below 0.1. The observed scores now determine whether more runs are needed. Uneven groups can raise the bound. If errors exclude cases, the planner allows for those cases to contribute in the second wave.
 
 ### Precision
 
