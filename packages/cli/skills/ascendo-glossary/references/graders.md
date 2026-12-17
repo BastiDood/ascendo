@@ -110,7 +110,9 @@ Ascendo reruns every code Grader on the stored Runs at each `asc run`. Set `cach
 
 A `.md` Grader is a Judge. Its body is the rubric. A model grades the Run against the rubric in a read-only session. The working directory of that session holds the normalized main conversation and a copy of the final Workspace.
 
-The front matter can set `votes` (overrides the Suite default), `weight` (default 1), `zeroOnFailure`, and `propagateOnFailure`. It can also override settings of the judging Agent Runtime under `claude` or `codex` (or its `id`).
+Each Judge inherits `votes` from `+prompt.md` or else from `+config.ts`. For example, set `votes: 5` in one Case and `votes: 1` in one of its Judges. That Judge casts one Vote per Run. The other Judges in the Case inherit five.
+
+The Judge's front matter can set `votes` (a positive integer), `weight` (default 1), `zeroOnFailure`, and `propagateOnFailure`. It can also override settings of the judging Agent Runtime under `claude` or `codex` (or its `id`).
 
 A Judge scores 1 when more than half of its votes are `PASS`. A tie fails. Each Agent Runtime judges its own Runs. To have another Agent Runtime judge them (e.g., one with a stronger model), name it in `judge`.
 

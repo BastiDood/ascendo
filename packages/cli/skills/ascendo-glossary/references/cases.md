@@ -18,6 +18,7 @@ If you move a Case, its ID changes. Ascendo then runs it again. The report lists
 | Key               | Value                                                                                                                                               |
 | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `role`            | Required. `target` or `canary`.                                                                                                                     |
+| `votes`           | Default Votes per Judge for this Case. Use a positive integer. Overrides `votes` in `+config.ts`.                                                   |
 | `triggers`        | The skills and agents expected to fire. See [Triggers](#triggers).                                                                                  |
 | `harness`         | IDs of the Agent Runtimes to run the Case. Default: every Agent Runtime in `+config.ts`.                                                            |
 | `plugins`         | Plugins to load. Default: `plugins` in `+config.ts`.                                                                                                |
