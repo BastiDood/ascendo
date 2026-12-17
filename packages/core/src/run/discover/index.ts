@@ -195,7 +195,7 @@ export async function discoverSuite(suite: string, plugins: readonly DiscoveredP
 		plugins.map(({ contents }) => contents),
 	);
 
-	checkAdapters(config, servers);
+	checkAdapters(servers, config.database);
 
 	const names = plugins.map(({ name }) => name);
 	const known = new Set(names);
