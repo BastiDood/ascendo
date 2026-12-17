@@ -32,7 +32,7 @@ Use these terms to describe whether the plugin helps. Ascendo runs each Case wit
 - **Conversation**: earlier user messages for a Case to continue from. Each message is a **Turn**.
 - **Recording**: the history, Workspace, and Fake Server databases a Turn leaves for its continuations. Each Agent Runtime records the Baseline and Plugin Conditions separately.
 - **Trigger**: a skill or agent of the plugin expected to fire in a Case.
-- **Pin**: the saved score tallies of a complete `full` report in `.ascendo/pins/`. Every later `asc run` compares its results with the Pin.
+- **Pin**: the saved score tallies of a complete `full` report in `.ascendo/pins/`. Every later `asc run` compares its results with the current Pin of each Agent Runtime.
 - **Excerpt**: a piece of the plugin that Ascendo tracks on its own. A `SKILL.md`, a slash command, or a subagent file has two: its front matter and its body. Every other file is one Excerpt. An edit to an Excerpt reruns only the Cases whose Runs read it.
 - **Always-Loaded Files**: the Excerpts of the plugin that reach every Run even when no skill fires. These are the descriptions, the manifests, and the other files that the Agent Runtime reads on its own. The reference of each Agent Runtime lists them. Every other file reaches a Run only when a name or a tool call loads it.
 - **Pessimized Run**: a Run where Ascendo could not tell which files of a plugin the agent read. Ascendo then assumes the agent read all of them.

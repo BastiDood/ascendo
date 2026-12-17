@@ -44,13 +44,15 @@ For each matched `cases[]` entry, look up `pin.cases[id]` by its full Case ID. W
 
 ## Promote an Accepted Report
 
-Never pin automatically. Verify `mode: full`, empty `globs`, and no `stopped` field for every intended Agent Runtime. Run `asc pin <report-id>` only with authorization to promote that report. Use the reviewed ID or an unambiguous prefix. Bare `asc pin` selects the newest eligible report independently for each Agent Runtime.
+Never pin automatically. Verify `mode: full`, empty `globs`, and no `stopped` field for every intended Agent Runtime. Run `asc pin <harness-id> <report-id>` only with authorization to promote that report. Use the configured Agent Runtime ID and an unambiguous report ID prefix. One invocation shares its ID across Agent Runtimes. Promote each separately.
 
-One invocation shares its ID across Agent Runtimes. A runtime without an eligible match keeps its previous Pin. Check the command output and `report` in each `.ascendo/pins/<harness>.json`. Report which Pins changed or stayed in place. Identify the files to commit so CI uses the accepted references.
+Inspect `asc pin list <harness-id>` to verify the selection. Commit the new snapshot and `current` under `.ascendo/pins/<harness-id>/`. Review Agent Runtime settings and relative paths before sharing. To restore a retained Pin with authorization, run `asc pin select <harness-id> <report-id>`. It works after `asc clean`.
+
+Match `pin.graders[caseId]` by Condition and Grader ID. In the HTML report, select This Run or Change since Pin above the Grader table. Read Mean Score and Pass Rate side by side for each Grader. Only full credit counts as a pass. Read Plugin Effect from Baseline to Plugin in This Run. In Change since Pin, compare the pinned and current values for Baseline, Plugin, and Plugin Effect. Check completed Run counts on both sides. A shift can come from the Baseline alone. Never treat a missing comparison as zero or a change in gain as a Verdict.
 
 ## Conflicts
 
-A Case conflicts with the Pin when both its definition and a plugin input its pinned Runs observed have changed. Ascendo then cannot tell what the plugin edit did to that Case. A conflict alone gives exit code 5 for `asc run`. A conflict in any selected report blocks all Pin writes in that command.
+A Case conflicts with the Pin when both its definition and a plugin input its pinned Runs observed have changed. Ascendo then cannot tell what the plugin edit did to that Case. A conflict alone gives exit code 5 for `asc run`. A conflict blocks promotion for that Agent Runtime.
 
 To preserve both comparisons, recommend the following steps.
 
