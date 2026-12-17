@@ -76,7 +76,6 @@ function parseBaseUri(baseUri: string) {
 	if (
 		base === null ||
 		!baseUri.toLowerCase().startsWith(`${base.protocol}//`) ||
-		(base.pathname.length > 0 && base.pathname !== '/') ||
 		base.username !== '' ||
 		base.password !== '' ||
 		baseUri.includes('?') ||
@@ -84,7 +83,14 @@ function parseBaseUri(baseUri: string) {
 	) {
 		throw new InvalidResourceBaseUriError(baseUri);
 	}
-	return base;
+
+	switch (base.pathname) {
+		case '':
+		case '/':
+			return base;
+		default:
+			throw new InvalidResourceBaseUriError(baseUri);
+	}
 }
 
 function compileTemplate({

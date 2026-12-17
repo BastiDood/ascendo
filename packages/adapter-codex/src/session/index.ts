@@ -53,7 +53,7 @@ export function hostVariables(env: Readonly<Record<string, string | undefined>>)
 	return Object.fromEntries(
 		HOST_VARIABLES.reduce<HostVariable[]>((variables, name) => {
 			const value = env[name];
-			if (typeof value === 'string' && value.length > 0) variables.push([name, value]);
+			if (typeof value === 'string' && value !== '') variables.push([name, value]);
 			return variables;
 		}, []),
 	);
