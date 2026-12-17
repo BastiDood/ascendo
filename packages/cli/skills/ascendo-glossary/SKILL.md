@@ -10,6 +10,9 @@ Use these terms to describe whether the plugin helps. Ascendo runs each Case wit
 ## Terms
 
 - **Suite**: the `evals/` directory with the Cases, Fake Servers, and settings.
+- **Pending Case**: a Case that needs a new agent Session in either Condition. Use `asc list` to find Pending Cases.
+- **Invalid Generation**: a group of stored Attempts or a Recording that no longer meets the rules for reuse. Ascendo can still reuse another Generation.
+- **Version Mismatch**: a Session, continued Turn, or Vote used a different Agent Runtime version. Ascendo can still reuse it.
 - **Case**: one test. It has a prompt, a Role, a start state, and Graders. Its path below `+cases/` is its ID.
 - **Invocation**: one command of `asc` from its start to its report.
 - **Run**: one attempt by the agent at a Case. Ascendo runs each Case several times with the plugin and several times without it.

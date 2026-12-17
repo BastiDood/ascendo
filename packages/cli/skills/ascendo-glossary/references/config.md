@@ -2,6 +2,16 @@
 
 `asc run` evaluates the plugins in the current directory, which holds either a marketplace with `.claude-plugin/marketplace.json` or a single plugin. `--marketplace <dir>` points it elsewhere. The Suite lives in `evals/` unless `--suite <dir>` says otherwise.
 
+Put global options before the command. Use both with `list`, `run`, and `clean`. Only `--suite` applies to `sync`. Neither applies to `pin`. Put command options after the command and its Mode. For example, use `asc --suite checks --marketplace plugins run lite --refresh plugin tracker`.
+
+## List Pending Cases
+
+Run `asc --suite checks --marketplace plugins list tracker` to list Pending Cases in the `tracker` Group. Omit the globs to inspect the whole Suite. Each Case ID appears once on its own line. An empty list prints nothing. Run it while the checkout is idle.
+
+A Pending Case needs a new agent Session in either Condition on at least one selected Agent Runtime. This includes Cases that have never run. A Version Mismatch or regrading alone does not put a Case on the list.
+
+The list covers the First Wave and any stored Second Wave plan for the selection. It cannot predict a new Second Wave.
+
 ## `+config.ts`
 
 `evals/+config.ts` default-exports a `Config` from `@ascendo/core`.
@@ -58,7 +68,7 @@ export default {
 
 `asc run` fails before any Run when a key names no plugin, when a pattern matches no file, or when a `files` pattern selects a Markdown file.
 
-Ascendo trusts each declaration. It cannot check it. If a script reads a file that its entry misses, an edit to that file leaves the Cases that ran the script stale. Every Run that relied on a declaration is a Disclosed Run. `Skill(ascendo-reuse-friendly-plugin-layouts)` shows how to find what a script reads.
+Ascendo trusts each declaration. It cannot check it. If a script reads a file that its entry misses, an edit to that file can cause Ascendo to reuse outdated evidence. Every Run that relied on a declaration is a Disclosed Run. `Skill(ascendo-reuse-friendly-plugin-layouts)` shows how to find what a script reads.
 
 ## Project Files
 
