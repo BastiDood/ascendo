@@ -44,6 +44,16 @@ function entry(path: string, text: string) {
 }
 
 describe(digestValue, () => {
+	test('store digests preserve lexical key order and JSON escaping', () => {
+		expect.assertions(1);
+
+		const value = { 2: true, 10: false, nested: [null, { z: '\uD800', a: '"\n' }] };
+
+		expect(digestValue(value)).toBe(
+			'9638e76dd316ae783f13399e4ab92f7df7739314cf578d2cbfe96ef81b0d2e28',
+		);
+	});
+
 	test('the order of object keys does not matter', () => {
 		expect.assertions(1);
 
