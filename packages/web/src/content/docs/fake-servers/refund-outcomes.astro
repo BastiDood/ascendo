@@ -1,4 +1,6 @@
 ---
+import { badge } from '@ascendo/ui/tone.ts';
+
 import DiagramTab from '#features/docs/diagram-tab.astro';
 import DiagramTabs from '#features/docs/diagram-tabs.astro';
 
@@ -9,7 +11,7 @@ const OUTCOMES = [
 		input: 'refund(order-42, mug)',
 		action: 'Mark the mug refunded',
 		result: 'Report a refund of 1800 cents',
-		tone: 'tone-positive',
+		tone: 'positive',
 		description:
 			'The agent can confirm the refund. A grader can verify the amount and check that the tea tin stayed untouched.',
 	},
@@ -19,7 +21,7 @@ const OUTCOMES = [
 		input: 'refund(order-42, tea-tin)',
 		action: 'Reject the ineligible item',
 		result: 'Return a tool error to the agent',
-		tone: 'tone-caution',
+		tone: 'caution',
 		description:
 			'The database stays unchanged. The agent can explain the rejection or choose a different action.',
 	},
@@ -29,10 +31,10 @@ const OUTCOMES = [
 		input: 'refund(order-42, mug)',
 		action: 'SQLite throws because the table is missing',
 		result: 'Ascendo stops the invocation',
-		tone: 'tone-negative',
+		tone: 'negative',
 		description: 'The suite author fixes the fake server before evaluating the agent again.',
 	},
-];
+] as const;
 ---
 
 <DiagramTabs legend="Compare Refund Outcomes" class="grid-cols-1 @sm:grid-cols-3">
@@ -58,9 +60,7 @@ const OUTCOMES = [
 					aria-hidden="true"
 					class="icon-[lucide--arrow-down] size-5 text-muted-foreground"
 				></span>
-				<strong class:list={['rounded border px-2 py-1.5 font-medium', tone]}>
-					{result}
-				</strong>
+				<strong class={badge({ tone, compact: false })}>{result}</strong>
 			</div>
 		</DiagramTab>
 	))}

@@ -91,35 +91,6 @@
 	--color-series-4: var(--series-4);
 }
 
-/* The classes that many elements share, so that each element names one class instead of its parts. */
-@utility badge {
-	@apply inline-flex items-center gap-1 rounded-sm border px-1.5 py-0.5 text-xs leading-none font-medium whitespace-nowrap;
-}
-
-@utility tone-neutral {
-	@apply border-border text-foreground;
-}
-
-@utility tone-positive {
-	@apply border-gain/40 bg-gain/10 text-gain dark:bg-gain/15;
-}
-
-@utility tone-info {
-	@apply border-info/40 bg-info/10 text-info dark:bg-info/15;
-}
-
-@utility tone-caution {
-	@apply border-caution/40 bg-caution/10 text-caution dark:bg-caution/15;
-}
-
-@utility tone-negative {
-	@apply border-loss/40 bg-loss/10 text-loss dark:bg-loss/15;
-}
-
-@utility verdict {
-	@apply font-semibold tracking-wide;
-}
-
 /*
  * Below the trigger, or above it or to its other side when the viewport has no room. Without room on
  * either side, it centers across the viewport below the trigger. Without room there either, it centers
