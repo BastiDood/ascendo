@@ -103,16 +103,36 @@ export interface FailureRate {
 	readonly per: number;
 }
 
-/** Each setting inherits independently from the enclosing scope. */
-export interface FailureSettings {
+/** Exact pass-rate change or drop expressed as a fraction. */
+export interface PassRate {
+	readonly passes: number;
+	readonly per: number;
+}
+
+/** Each limit inherits independently. Null clears that limit. */
+export interface GraderEnforcement {
+	/** The largest allowed share of Plugin Runs with a Grader score below 1. */
+	readonly maxFailureRate?: FailureRate | null;
+	readonly baseline?: {
+		/** The smallest allowed Plugin pass rate minus Baseline pass rate. */
+		readonly minPassRateChange?: PassRate | null;
+	};
+	readonly pin?: {
+		/** The largest allowed drop in Plugin pass rate from the Pin. */
+		readonly maxPassRateDrop?: PassRate | null;
+		/** The largest allowed drop in the Plugin minus Baseline pass-rate change from the Pin. */
+		readonly maxEffectDrop?: PassRate | null;
+	};
+}
+
+export interface GraderSettings {
 	/** Zero the Run Score when this Grader scores below 1 in either Condition. */
-	readonly zeroOnFailure: boolean;
-	/** A score below 1 counts as one miss. Null clears an inherited limit. */
-	readonly maxFailureRate: FailureRate | null;
+	readonly zeroOnFailure?: boolean;
+	readonly enforcement?: GraderEnforcement;
 }
 
 /** The default export of a `+graders/*.ts` file. The file name is its ID. */
-export interface Grader extends Partial<FailureSettings> {
+export interface Grader extends GraderSettings {
 	/** Relative weight in the run score. Defaults to 1. */
 	readonly weight?: number;
 	/**

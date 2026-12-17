@@ -9,8 +9,9 @@ import {
 import { parentGradingOf } from './groups.ts';
 import {
 	inheritGrading,
+	GraderModule,
 	GroupConfigModule,
-	inheritFailures,
+	inheritGrader,
 	inheritJudge,
 	InvalidSuiteFileError,
 	JudgeFields,
@@ -77,16 +78,35 @@ describe('group layout', () => {
 describe('group configuration', () => {
 	test('inherits each setting through nested Groups and applies local Case and Grader overrides', () => {
 		expect.assertions(5);
+		const defaults = {
+			minPassRateChange: { source: '+config.ts', limit: { passes: 1, per: 4 } },
+			maxPassRateDrop: { source: '+config.ts', limit: { passes: 1, per: 3 } },
+			maxEffectDrop: null,
+		};
+		const tracker = '+cases/tracker/+config.ts';
+		const { default: group } = GroupConfigModule.parse({
+			default: {
+				grader: {
+					enforcement: {
+						maxFailureRate: { failures: 1, per: 3 },
+						pin: { maxEffectDrop: { passes: 6, per: 4 } },
+					},
+				},
+				judge: { votes: 5 },
+			},
+		});
 		const parentGrading = parentGradingOf(
 			{
-				grader: { zeroOnFailure: true, maxFailureRate: null, limitSource: null },
+				grader: {
+					zeroOnFailure: true,
+					maxFailureRate: null,
+					limitSource: null,
+					comparisons: defaults,
+				},
 				judge: { votes: 3 },
 			},
 			new Map([
-				[
-					'tracker',
-					{ grader: { maxFailureRate: { failures: 1, per: 3 } }, judge: { votes: 5 } },
-				],
+				['tracker', group],
 				['tracker/search', { grader: { zeroOnFailure: false } }],
 			]),
 		);
@@ -94,33 +114,71 @@ describe('group configuration', () => {
 		const resumed = PromptFrontMatter.parse({
 			role: 'target',
 			after: 'intake/greet',
-			grader: { maxFailureRate: null },
+			grader: { enforcement: { maxFailureRate: null, pin: { maxPassRateDrop: null } } },
 		});
 		const file = '+cases/tracker/search/issues/stale/+prompt.md';
 		const grading = inheritGrading(parentGrading('tracker/search/issues/stale'), resumed, file);
+		const groupComparisons = {
+			...defaults,
+			maxEffectDrop: { source: tracker, limit: { passes: 3, per: 2 } },
+		};
+		const caseComparisons = {
+			...groupComparisons,
+			maxPassRateDrop: { source: file, limit: null },
+		};
 
 		expect(grading).toStrictEqual({
-			grader: { zeroOnFailure: false, maxFailureRate: null, limitSource: file },
+			grader: {
+				zeroOnFailure: false,
+				maxFailureRate: null,
+				limitSource: file,
+				comparisons: caseComparisons,
+			},
 			judge: { votes: 5 },
 		});
 
-		expect(inheritFailures(grading.grader, { zeroOnFailure: true }, 'check.ts')).toStrictEqual({
+		const check = '+cases/tracker/search/issues/stale/+graders/check.ts';
+		const { default: grader } = GraderModule.parse({
+			default: {
+				check: () => ({ score: 1 }),
+				zeroOnFailure: true,
+				enforcement: { pin: { maxEffectDrop: null } },
+			},
+		});
+		expect(inheritGrader(grading.grader, grader, check)).toStrictEqual({
+			check: grader.check,
+			cache: false,
+			weight: 1,
 			zeroOnFailure: true,
 			maxFailureRate: null,
 			limitSource: file,
+			comparisons: { ...caseComparisons, maxEffectDrop: { source: check, limit: null } },
 		});
 
+		const judge = '+cases/tracker/search/issues/stale/+graders/reply.md';
 		expect(
 			inheritJudge(
 				grading,
-				JudgeFields.parse({ votes: 1, maxFailureRate: { failures: 0, per: 3 } }),
-				'reply.md',
+				JudgeFields.parse({
+					votes: 1,
+					enforcement: {
+						maxFailureRate: { failures: 0, per: 3 },
+						baseline: { minPassRateChange: { passes: -3, per: 9 } },
+						pin: { maxPassRateDrop: { passes: 0, per: 5 } },
+					},
+				}),
+				judge,
 			),
 		).toStrictEqual({
 			weight: 1,
 			zeroOnFailure: false,
 			maxFailureRate: { failures: 0, per: 1 },
-			limitSource: 'reply.md',
+			limitSource: judge,
+			comparisons: {
+				...caseComparisons,
+				minPassRateChange: { source: judge, limit: { passes: -1, per: 3 } },
+				maxPassRateDrop: { source: judge, limit: { passes: 0, per: 1 } },
+			},
 			votes: 1,
 		});
 
@@ -129,13 +187,19 @@ describe('group configuration', () => {
 			grader: {
 				zeroOnFailure: true,
 				maxFailureRate: { failures: 1, per: 3 },
-				limitSource: '+cases/tracker/+config.ts',
+				limitSource: tracker,
+				comparisons: groupComparisons,
 			},
 			judge: { votes: 2 },
 		});
 
 		expect(inheritGrading(parentGrading('tracker-x/open'), prompt, 'open.md')).toStrictEqual({
-			grader: { zeroOnFailure: true, maxFailureRate: null, limitSource: null },
+			grader: {
+				zeroOnFailure: true,
+				maxFailureRate: null,
+				limitSource: null,
+				comparisons: defaults,
+			},
 			judge: { votes: 2 },
 		});
 	});
@@ -149,7 +213,9 @@ describe('group configuration', () => {
 		{ judge: { weight: 2 } },
 		{ grader: { zeroOnFailure: 'false' } },
 		// oxlint-disable-next-line no-restricted-globals -- Explicit undefined must fail validation.
-		{ grader: { maxFailureRate: undefined } },
+		{ grader: { enforcement: { maxFailureRate: undefined } } },
+		// oxlint-disable-next-line no-restricted-globals -- Explicit undefined must fail validation.
+		{ grader: { enforcement: { pin: { maxEffectDrop: undefined } } } },
 		// oxlint-disable-next-line no-restricted-globals -- Explicit undefined must fail validation.
 		{ grader: undefined },
 	])('rejects unsupported or invalid Group settings %o', fields => {

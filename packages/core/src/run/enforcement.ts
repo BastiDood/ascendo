@@ -1,3 +1,4 @@
+import type { ComparisonDecision } from './comparisons.ts';
 import type { Finding, Report, ReportedCase } from './report.ts';
 import type { Role } from './role.ts';
 
@@ -25,6 +26,13 @@ interface Detail {
 
 interface LocatedFinding extends Finding {
 	readonly case: string;
+}
+
+interface LocatedComparison {
+	readonly case: string;
+	readonly grader: string;
+	readonly policy: ComparisonDecision['policy'];
+	readonly reason: ComparisonDecision['reason'];
 }
 
 const PRIORITY = ['interrupt', 'stopped', 'failed', 'regressed', 'unresolved', 'conflict'] as const;
@@ -70,12 +78,29 @@ export function commandOutcome(reports: Iterable<GateInput>, conflicted: boolean
 
 /** Include Cases omitted from comparisons. No completed Plugin Run leaves the Case unresolved even without a Grader. */
 export function enforcementFindings(cases: Iterable<Evidence>) {
-	const failed: LocatedFinding[] = [];
-	const unresolved: (LocatedFinding | { readonly case: string })[] = [];
+	const failed: (LocatedFinding | LocatedComparison)[] = [];
+	const unresolved: (LocatedFinding | LocatedComparison | { readonly case: string })[] = [];
 	for (const { id, enforcement, plugin } of cases) {
 		for (const finding of enforcement.failed) failed.push({ case: id, ...finding });
 		for (const finding of enforcement.unresolved) unresolved.push({ case: id, ...finding });
 		if (plugin.summary.runs === 0) unresolved.push({ case: id });
+
+		const { comparisons } = enforcement;
+		if (typeof comparisons === 'undefined') continue;
+
+		for (const { grader, decision, policy, reason } of comparisons) {
+			switch (decision) {
+				case 'passed':
+				case 'cleared':
+					break;
+				case 'failed':
+					failed.push({ case: id, grader, policy, reason });
+					break;
+				case 'unresolved':
+					unresolved.push({ case: id, grader, policy, reason });
+					break;
+			}
+		}
 	}
 	return { failed, unresolved };
 }

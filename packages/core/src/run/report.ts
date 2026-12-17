@@ -6,6 +6,12 @@ import type { Writable } from 'type-fest';
 import { reportsDirectory } from '#artifacts.ts';
 import type { FailureRate, WorkspaceChange } from '#contract/grade.ts';
 
+import {
+	POLICIES,
+	compareRequirements,
+	type ComparisonDecision,
+	type Requirement,
+} from './comparisons.ts';
 import { CONDITIONS, type Condition } from './condition.ts';
 import type { Case } from './discover/index.ts';
 import type { ChosenGeneration, ObservedDigests } from './generation.ts';
@@ -207,6 +213,7 @@ interface Limit extends Declaration {
 
 interface Enforcement extends Readonly<Record<Decision, readonly Finding[]>> {
 	readonly cleared: readonly Declaration[];
+	readonly comparisons?: readonly ComparisonDecision[];
 }
 
 export interface ReportedCase extends ComparedCaseSummary {
@@ -320,6 +327,11 @@ export function buildReport({
 		observed: observationsOf(shared, finished),
 	} satisfies PinInputs;
 
+	let pin: PinComparison | undefined;
+	if (typeof pinned !== 'undefined') {
+		pin = comparePin(pinned, inputs, casesOf(compared, inputs.definitions), roots);
+	}
+
 	const report: Writable<Report> = {
 		version: REPORT_VERSION,
 		mode,
@@ -334,7 +346,7 @@ export function buildReport({
 		power: POWER,
 		runs: sorted,
 		cost,
-		cases: reportedCases(compared, generations, byCase, cases),
+		cases: reportedCases(compared, generations, byCase, cases, pin),
 		roles: compareRoles(compared),
 		verdicts: judgeRoles(
 			compared.map(({ id: caseId, role, plugin, baseline }) => ({
@@ -350,9 +362,7 @@ export function buildReport({
 		inputs,
 	};
 	if (typeof stopped !== 'undefined') report.stopped = stopped;
-	if (typeof pinned !== 'undefined') {
-		report.pin = comparePin(pinned, inputs, casesOf(compared, inputs.definitions), roots);
-	}
+	if (typeof pin !== 'undefined') report.pin = pin;
 	return report;
 }
 
@@ -393,6 +403,7 @@ function reportedCases(
 	generations: Iterable<ChainGeneration>,
 	runs: ReadonlyMap<string, readonly RunRecord[]>,
 	definitions: readonly ReportCaseInput[],
+	pin: PinComparison | undefined,
 ) {
 	const byId = new Map(definitions.values().map(entry => [entry.id, entry]));
 	const byCase = Map.groupBy(generations, ({ case: id }) => id);
@@ -412,9 +423,16 @@ function reportedCases(
 				] as const,
 		);
 
+		const attempts = runs.get(summary.id) ?? [];
+		const { limits, requirements } = requirementsOf(definition);
+		const enforcement: Writable<Enforcement> = caseEnforcement(limits, attempts);
+		if (requirements.length > 0) {
+			enforcement.comparisons = compareRequirements(requirements, summary, attempts, pin);
+		}
+
 		results.push({
 			...summary,
-			enforcement: caseEnforcement(limitsOf(definition), runs.get(summary.id) ?? []),
+			enforcement,
 			generations: Object.fromEntries(own),
 		});
 	}
@@ -422,24 +440,30 @@ function reportedCases(
 	return results;
 }
 
-/** Keep the declaration even if a stop interrupts every Plugin Attempt. */
-function* limitsOf({ graders, judges }: ReportCaseInput) {
-	for (const {
-		id: grader,
-		grader: { limitSource: source, maxFailureRate },
-	} of graders) {
-		if (source !== null) yield { grader, source, maxFailureRate };
-	}
+function requirementsOf(definition: ReportCaseInput) {
+	const limits: Limit[] = [];
+	const requirements: Requirement[] = [];
 
 	for (const {
 		id: grader,
-		frontMatter: { limitSource: source, maxFailureRate },
-	} of judges) {
-		if (source !== null) yield { grader, source, maxFailureRate };
+		settings: { limitSource, maxFailureRate, comparisons },
+	} of declarations(definition)) {
+		if (limitSource !== null) limits.push({ grader, source: limitSource, maxFailureRate });
+
+		for (const policy of POLICIES) {
+			const declaration = comparisons[policy];
+			if (declaration !== null) requirements.push({ grader, policy, ...declaration });
+		}
 	}
+
+	return { limits, requirements };
 }
 
-interface EnforcementRun extends GradedRun, Pick<ScoredRun, 'status' | 'graders'> {}
+/** Keep the declaration even if a stop interrupts every Plugin Attempt. */
+function* declarations({ graders, judges }: ReportCaseInput) {
+	for (const { id, grader } of graders) yield { id, settings: grader };
+	for (const { id, frontMatter } of judges) yield { id, settings: frontMatter };
+}
 
 /** Judge each allowance once after the last Wave. Every planned Plugin Attempt has one slot. */
 export function caseEnforcement(
@@ -508,6 +532,8 @@ function withWaves(verdict: RoleVerdict, waves: ReadonlyMap<Role, WaveStop>) {
 		? verdict
 		: ({ ...verdict, waves: stop } satisfies SizedVerdict);
 }
+
+interface EnforcementRun extends GradedRun, Pick<ScoredRun, 'status' | 'graders'> {}
 
 /** Why a run observed a plugin whole. Every reporter shows this text. Each reporter adds the causes themselves. */
 export function pessimizationText({ plugin, reason }: PessimizationWarning) {

@@ -5,9 +5,17 @@ import { z } from 'zod';
 import { Row, type DatabaseAdapter } from '#adapter/database.ts';
 import type { Harness } from '#adapter/harness.ts';
 import type { Config, GroupConfig, ReadsEntry } from '#contract/config.ts';
-import type { FailureSettings, GradeContext, Grader } from '#contract/grade.ts';
+import type {
+	FailureRate,
+	GradeContext,
+	Grader,
+	GraderEnforcement,
+	GraderSettings,
+	PassRate,
+} from '#contract/grade.ts';
 import type { Fault as FaultContract } from '#contract/world.ts';
 import { AscendoError } from '#errors.ts';
+import type { Policy } from '#run/comparisons.ts';
 import { parseScore } from '#run/grade/score.ts';
 import { HarnessId } from '#run/harness-id.ts';
 import { ROLES } from '#run/role.ts';
@@ -151,11 +159,8 @@ const MaxFailureRate = z
 	.strictObject({ failures: z.int().min(0), per: Count })
 	.transform(({ failures, per }, { issues }) => {
 		if (failures <= per) {
-			// Equivalent allowances have one representation in reports.
-			let divisor = per;
-			let remainder = failures;
-			while (remainder !== 0) [divisor, remainder] = [remainder, divisor % remainder];
-			return { failures: failures / divisor, per: per / divisor };
+			const { numerator, per: denominator } = reduceRatio(failures, per);
+			return { failures: numerator, per: denominator };
 		}
 
 		issues.push({
@@ -168,12 +173,55 @@ const MaxFailureRate = z
 	})
 	.nullable();
 
-const FailureOverrides = {
-	zeroOnFailure: z.boolean().exactOptional(),
+const Enforcement = z.strictObject({
 	maxFailureRate: MaxFailureRate.exactOptional(),
+	baseline: z
+		.strictObject({ minPassRateChange: passRate(-1, 1).exactOptional() })
+		.exactOptional(),
+	pin: z
+		.strictObject({
+			maxPassRateDrop: passRate(0, 1).exactOptional(),
+			maxEffectDrop: passRate(0, 2).exactOptional(),
+		})
+		.exactOptional(),
+}) satisfies z.ZodType<GraderEnforcement>;
+
+function passRate(min: number, max: number) {
+	return z
+		.strictObject({ passes: z.int(), per: Count })
+		.transform(({ passes, per }, { issues }) => {
+			if (passes >= min * per && passes <= max * per) {
+				const { numerator, per: denominator } = reduceRatio(passes, per);
+				return { passes: numerator, per: denominator };
+			}
+
+			issues.push({
+				code: 'custom',
+				input: passes,
+				path: ['passes'],
+				message: `The pass-rate ratio must be between ${min} and ${max}.`,
+			});
+			return z.NEVER;
+		})
+		.nullable();
+}
+
+/** Equivalent ratios have one representation in reports. */
+function reduceRatio(numerator: number, per: number) {
+	if (numerator === 0) return { numerator: 0, per: 1 };
+
+	let divisor = per;
+	let remainder = Math.abs(numerator);
+	while (remainder !== 0) [divisor, remainder] = [remainder, divisor % remainder];
+	return { numerator: numerator / divisor, per: per / divisor };
+}
+
+const GraderSettingsFields = {
+	zeroOnFailure: z.boolean().exactOptional(),
+	enforcement: Enforcement.exactOptional(),
 };
 
-const GraderOverrides = z.strictObject(FailureOverrides);
+const GraderOverrides = z.strictObject(GraderSettingsFields);
 const JudgeOverrides = z.strictObject({ votes: Count.exactOptional() });
 
 const GroupConfigExport = z.strictObject({
@@ -202,7 +250,7 @@ export const TurnFrontMatter = z.union([
 ]);
 
 const GraderFields = {
-	...FailureOverrides,
+	...GraderSettingsFields,
 	weight: z.number().min(0).default(1),
 };
 
@@ -214,24 +262,33 @@ export const JudgeFields = z.strictObject({
 
 export type GradingDefaults = Pick<ConfigExport, 'grader' | 'judge'>;
 
-interface ResolvedFailures extends FailureSettings {
+interface ComparisonLimit {
+	readonly source: string;
+	readonly limit: PassRate | null;
+}
+
+interface ResolvedGrading {
+	readonly zeroOnFailure: boolean;
+	readonly maxFailureRate: FailureRate | null;
 	/** Suite-relative path of the declaration, including an explicit null. */
 	readonly limitSource: string | null;
+	/** A null entry means the limit has never been declared. */
+	readonly comparisons: Readonly<Record<Policy, ComparisonLimit | null>>;
 }
 
 export interface JudgeFrontMatter
 	extends
-		Required<Omit<z.infer<typeof JudgeFields>, 'harness' | keyof FailureSettings>>,
-		ResolvedFailures {}
+		Required<Omit<z.infer<typeof JudgeFields>, 'harness' | keyof GraderSettings>>,
+		ResolvedGrading {}
 
 export function inheritGrading(
-	{ grader: failures, judge: defaults }: GradingDefaults,
+	{ grader: defaults, judge: { votes } }: GradingDefaults,
 	{ grader = {}, judge }: GradingOverrides,
 	file: string,
 ) {
 	return {
-		grader: inheritFailures(failures, grader, file),
-		judge: { votes: judge?.votes ?? defaults.votes },
+		grader: inheritGrader(defaults, grader, file),
+		judge: { votes: judge?.votes ?? votes },
 	};
 }
 
@@ -241,7 +298,7 @@ export function inheritJudge(
 	file: string,
 ) {
 	const votes = fields.votes ?? judge.votes;
-	return { ...inheritFailures(grader, fields, file), votes };
+	return { ...inheritGrader(grader, fields, file), votes };
 }
 
 // An adapter is a plain object of functions, which `z.custom` keeps as it is.
@@ -301,8 +358,17 @@ const ConfigExport = z.strictObject({
 	concurrency: Count.default(1),
 	judge: z.strictObject({ votes: Count.default(3) }).prefault({}),
 	grader: GraderOverrides.prefault({}).transform(fields =>
-		inheritFailures(
-			{ zeroOnFailure: false, maxFailureRate: null, limitSource: null },
+		inheritGrader(
+			{
+				zeroOnFailure: false,
+				maxFailureRate: null,
+				limitSource: null,
+				comparisons: {
+					minPassRateChange: null,
+					maxPassRateDrop: null,
+					maxEffectDrop: null,
+				},
+			},
 			fields,
 			'+config.ts',
 		),
@@ -315,17 +381,37 @@ const ConfigExport = z.strictObject({
 		.default({}),
 }) satisfies z.ZodType<Config>;
 
-export function inheritFailures<Fields extends Partial<FailureSettings>>(
-	{ zeroOnFailure, maxFailureRate, limitSource }: ResolvedFailures,
-	fields: Fields,
+export function inheritGrader<Fields extends GraderSettings>(
+	{ zeroOnFailure, maxFailureRate, limitSource, comparisons }: ResolvedGrading,
+	{
+		zeroOnFailure: zero,
+		enforcement: { maxFailureRate: failure, baseline, pin } = {},
+		...fields
+	}: Fields,
 	file: string,
 ) {
-	const inherited = typeof fields.maxFailureRate === 'undefined';
+	const inherited = typeof failure === 'undefined';
+	const minPassRateChange = baseline?.minPassRateChange;
+	const { maxPassRateDrop, maxEffectDrop } = pin ?? {};
 	return {
 		...fields,
-		zeroOnFailure: fields.zeroOnFailure ?? zeroOnFailure,
-		maxFailureRate: inherited ? maxFailureRate : fields.maxFailureRate,
+		zeroOnFailure: zero ?? zeroOnFailure,
+		maxFailureRate: inherited ? maxFailureRate : failure,
 		limitSource: inherited ? limitSource : file,
+		comparisons: {
+			minPassRateChange:
+				typeof minPassRateChange === 'undefined'
+					? comparisons.minPassRateChange
+					: { source: file, limit: minPassRateChange },
+			maxPassRateDrop:
+				typeof maxPassRateDrop === 'undefined'
+					? comparisons.maxPassRateDrop
+					: { source: file, limit: maxPassRateDrop },
+			maxEffectDrop:
+				typeof maxEffectDrop === 'undefined'
+					? comparisons.maxEffectDrop
+					: { source: file, limit: maxEffectDrop },
+		},
 	};
 }
 
@@ -358,7 +444,7 @@ const GraderExport = z.strictObject({
 }) satisfies z.ZodType<Grader>;
 
 export interface GraderExport
-	extends Omit<z.infer<typeof GraderExport>, keyof FailureSettings>, ResolvedFailures {}
+	extends Omit<z.infer<typeof GraderExport>, keyof GraderSettings>, ResolvedGrading {}
 
 export const ConfigModule = z.object({ default: ConfigExport });
 export const GroupConfigModule = z.object({ default: GroupConfigExport });

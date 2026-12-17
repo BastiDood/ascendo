@@ -29,6 +29,7 @@ import { PILL_BUTTON, OUTCOME_ERRORED_ICON, OUTCOME_ERRORED_TEXT } from '#html/c
 import { Attempts } from './attempts.tsx';
 import {
 	TriggerDetails,
+	ComparisonTable,
 	diagnosticKey,
 	UNFLAGGED_RANK,
 	Diagnostic,
@@ -294,7 +295,10 @@ function ColumnHeader({ columns }: { columns: CaseColumns }) {
 
 function CaseLine({ row, report, columns, graders, triggerRows, findings }: CaseLineProps) {
 	const { summary, baseline, runs } = row;
-	const { plugin } = summary;
+	const {
+		plugin,
+		enforcement: { comparisons },
+	} = summary;
 	const current = plugin.summary;
 	const reference = baseline.result.summary;
 	const { interval } = current;
@@ -386,7 +390,16 @@ function CaseLine({ row, report, columns, graders, triggerRows, findings }: Case
 							available={graders.length > 0}
 							preview={<GraderDots graders={graders} />}
 						>
-							<GraderTable id={name} graders={graders} />
+							<div
+								class={typeof comparisons === 'undefined' ? 'contents' : 'shrink-0'}
+							>
+								<GraderTable id={name} graders={graders} />
+								<ComparisonTable
+									rows={comparisons}
+									graders={graders}
+									findings={findings}
+								/>
+							</div>
 						</Facet>
 					</Show>
 					<Show when={columns.has('triggers')}>

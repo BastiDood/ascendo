@@ -1,6 +1,9 @@
 export type { Config, GroupConfig, ReadsEntry } from '#contract/config.ts';
 export type {
 	FailureRate,
+	PassRate,
+	GraderSettings,
+	GraderEnforcement,
 	Grader,
 	GradeContext,
 	Message,
@@ -161,4 +164,5 @@ export {
 } from '#run/index.ts';
 export { sync, type SyncOptions } from '#sync/sync.ts';
 
+export { COMPARISON_REASONS, POLICY_LABELS, type ComparisonDecision } from '#run/comparisons.ts';
 export { commandOutcome, enforcementFindings } from '#run/enforcement.ts';

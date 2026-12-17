@@ -7,12 +7,10 @@ export function runGate(...args: Parameters<typeof commandOutcome>) {
 	for (const { harness, stopped, failed, unresolved, regressions, pin } of details) {
 		if (typeof stopped !== 'undefined') messages.add(stopMessage(stopped, harness));
 		if (failed > 0) {
-			messages.add(
-				`Grader failure limits exceeded for \`${harness}\`. See the Plugin Runs in the report.`,
-			);
+			messages.add(`Grader requirements failed for \`${harness}\`. See the report.`);
 		}
 		if (unresolved > 0) {
-			messages.add(`Unresolved Plugin evidence for \`${harness}\`. See the report.`);
+			messages.add(`Unresolved evidence for \`${harness}\`. See the report.`);
 		}
 		if (typeof pin !== 'undefined' && regressions.length > 0) {
 			const roles = regressions.map(role => roleLabel(role)).join(' and ');

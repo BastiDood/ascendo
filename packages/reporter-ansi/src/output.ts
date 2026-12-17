@@ -1,6 +1,8 @@
 import { isDeepStrictEqual } from 'node:util';
 
 import {
+	COMPARISON_REASONS,
+	POLICY_LABELS,
 	conditionLabel,
 	enforcementFindings,
 	disclosureText,
@@ -86,15 +88,21 @@ export function reportLines(report: Report, paint: Paint) {
 
 		const heading =
 			kind === 'failed'
-				? paint(['bold', 'red'], '⚠ Failure Limits Exceeded')
+				? paint(['bold', 'red'], '⚠ Grader Requirements Failed')
 				: paint('yellow', 'Unresolved Evidence');
 		sections.push([
 			heading,
-			...issues.map(issue =>
-				'grader' in issue
-					? `  \`${issue.case}\`  Plugin ${formatAttempts(kind === 'failed' ? issue.misses : issue.incomplete)}  \`${issue.grader}\``
-					: `  \`${issue.case}\`  No completed Plugin Run`,
-			),
+			...issues.map(issue => {
+				if (!('grader' in issue)) return `  \`${issue.case}\`  No completed Plugin Run`;
+				const name = `  \`${issue.case}\`  \`${issue.grader}\``;
+				if (!('policy' in issue)) {
+					return `${name}  Plugin ${formatAttempts(kind === 'failed' ? issue.misses : issue.incomplete)}`;
+				}
+				const { policy, reason } = issue;
+				const note =
+					typeof reason === 'undefined' ? '' : ` · ${COMPARISON_REASONS[reason]}`;
+				return `${name}  ${POLICY_LABELS[policy]}${note}`;
+			}),
 		]);
 	}
 
@@ -114,6 +122,9 @@ export function reportLines(report: Report, paint: Paint) {
 
 	const graders = graderLines(report, paint);
 	if (graders.length > 0) sections.push(graders);
+
+	const comparisons = comparisonLines(report.cases, paint);
+	if (comparisons.length > 0) sections.push(comparisons);
 
 	const readings = readingLines(report, paint);
 	if (readings.length > 0) sections.push(readings);
@@ -288,7 +299,7 @@ function graderLines({ cases, pin }: Report, paint: Paint) {
 			conditionLabel('baseline'),
 			conditionLabel('plugin'),
 			'Plugin Effect',
-			'Change since Pin',
+			'Changes Since Pin',
 			'Plugin Misses',
 		],
 		numeric: [false, false, true, true, true, true, false],
@@ -298,11 +309,61 @@ function graderLines({ cases, pin }: Report, paint: Paint) {
 	const [lines = []] = renderAligned([table], 0, paint);
 	const heading = [paint('bold', 'Grader Pass Rates')];
 	if (table.header.includes('Plugin Effect')) heading.push('Plugin Effect = Plugin - Baseline');
-	if (table.header.includes('Change since Pin')) {
-		heading.push('Change since Pin = current Plugin Effect - pinned Plugin Effect');
+	if (table.header.includes('Changes Since Pin')) {
+		heading.push('Changes Since Pin = current Plugin Effect - pinned Plugin Effect');
 	}
 
 	return [...heading, ...lines];
+}
+
+function comparisonLines(cases: Report['cases'], paint: Paint) {
+	const rows: Cell[][] = [];
+	for (const {
+		id,
+		enforcement: { comparisons },
+	} of cases) {
+		if (typeof comparisons === 'undefined') continue;
+
+		for (const {
+			grader,
+			policy,
+			source,
+			limit,
+			decision,
+			change,
+			reason,
+			...detail
+		} of comparisons) {
+			let note = '';
+			if ('ceiling' in detail) {
+				note = `Unattainable · Maximum ${formatChange(detail.ceiling)}`;
+			} else if (typeof reason !== 'undefined') {
+				note = COMPARISON_REASONS[reason];
+			}
+
+			rows.push([
+				{ text: `\`${id}\`` },
+				{ text: `\`${grader}\`` },
+				{ text: POLICY_LABELS[policy] },
+				{ text: limit === null ? '-' : `${limit.passes}/${limit.per}` },
+				typeof change === 'undefined'
+					? { text: '-' }
+					: changeCell(change, formatPassRateChange),
+				{ text: decision },
+				{ text: note },
+				{ text: `\`${source}\`` },
+			]);
+		}
+	}
+	if (rows.length === 0) return [];
+
+	const table = withoutEmptyColumns({
+		header: ['Case', 'Grader', 'Requirement', 'Limit', 'Change', 'Result', 'Reason', 'Source'],
+		numeric: [false, false, false, true, true, false, false, false],
+		rows,
+	});
+	const [lines = []] = renderAligned([table], 0, paint);
+	return [paint('bold', 'Grader Comparisons'), ...lines];
 }
 
 function allowanceText(allowance: GraderComparison['allowance']) {
@@ -354,6 +415,9 @@ function readingLines({ cases, pin }: Report, paint: Paint) {
 function checkLines({ cases, runs }: Report, paint: Paint) {
 	const byCase = Map.groupBy(runs, ({ case: id }) => id);
 	const entries = cases.flatMap(({ id, role, triggers, enforcement }) => {
+		const caseRuns = byCase.get(id);
+		if (typeof caseRuns === 'undefined') return [];
+
 		const flagged = new Set(enforcement.failed.flatMap(({ misses }) => misses));
 		const expected = triggers.expected.map(trigger => triggerName(trigger));
 		const conditions: RunRecord['condition'][] =
@@ -362,7 +426,7 @@ function checkLines({ cases, runs }: Report, paint: Paint) {
 			// Only the plugin condition can fire a trigger of the plugin.
 			const wanted = condition === 'plugin' ? expected : [];
 			const outcomes = new Map<string, { run: RunRecord; attempts: number[] }>();
-			for (const run of byCase.get(id) ?? []) {
+			for (const run of caseRuns) {
 				const blocked = condition === 'plugin' && flagged.has(run.attempt);
 				if (run.condition !== condition || (!blocked && isClean(run, wanted))) {
 					continue;

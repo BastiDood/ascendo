@@ -15,10 +15,11 @@ import {
 import {
 	ConfigModule,
 	GraderModule,
+	GroupConfigModule,
 	InvalidOverridesError,
 	JudgeFields,
 	PromptFrontMatter,
-	inheritFailures,
+	inheritGrader,
 	inheritGrading,
 	inheritJudge,
 	resolveHarnesses,
@@ -31,8 +32,8 @@ describe('grader requirements', () => {
 	test.for([
 		{ suite: {}, prompt: {}, own: {}, zero: false, limit: null },
 		{
-			suite: { grader: { maxFailureRate: { failures: 1, per: 2 } } },
-			prompt: { grader: { maxFailureRate: { failures: 2, per: 6 } } },
+			suite: { grader: { enforcement: { maxFailureRate: { failures: 1, per: 2 } } } },
+			prompt: { grader: { enforcement: { maxFailureRate: { failures: 2, per: 6 } } } },
 			own: {},
 			zero: false,
 			limit: { failures: 1, per: 3 },
@@ -45,29 +46,34 @@ describe('grader requirements', () => {
 			limit: null,
 		},
 		{
-			suite: { grader: { maxFailureRate: { failures: 0, per: 1 } } },
+			suite: { grader: { enforcement: { maxFailureRate: { failures: 0, per: 1 } } } },
 			prompt: { after: 'intake/greet', grader: { zeroOnFailure: true } },
 			own: {},
 			zero: true,
 			limit: { failures: 0, per: 1 },
 		},
 		{
-			suite: { grader: { zeroOnFailure: true, maxFailureRate: { failures: 0, per: 1 } } },
+			suite: {
+				grader: {
+					zeroOnFailure: true,
+					enforcement: { maxFailureRate: { failures: 0, per: 1 } },
+				},
+			},
 			prompt: { grader: { zeroOnFailure: false } },
-			own: { maxFailureRate: null },
+			own: { enforcement: { maxFailureRate: null } },
 			zero: false,
 			limit: null,
 		},
 		{
-			suite: { grader: { maxFailureRate: { failures: 0, per: 1 } } },
-			prompt: { grader: { maxFailureRate: null, zeroOnFailure: true } },
-			own: { zeroOnFailure: false, maxFailureRate: { failures: 0, per: 1 } },
+			suite: { grader: { enforcement: { maxFailureRate: { failures: 0, per: 1 } } } },
+			prompt: { grader: { enforcement: { maxFailureRate: null }, zeroOnFailure: true } },
+			own: { zeroOnFailure: false, enforcement: { maxFailureRate: { failures: 0, per: 1 } } },
 			zero: false,
 			limit: { failures: 0, per: 1 },
 		},
 		{
 			suite: {},
-			prompt: { grader: { maxFailureRate: { failures: 0, per: 1 } } },
+			prompt: { grader: { enforcement: { maxFailureRate: { failures: 0, per: 1 } } } },
 			own: { zeroOnFailure: true },
 			zero: true,
 			limit: { failures: 0, per: 1 },
@@ -79,7 +85,7 @@ describe('grader requirements', () => {
 		const frontMatter = inheritGrading(config, fields, '+prompt.md');
 		const { default: grader } = GraderModule.parse({ default: { ...own, check } });
 		const expected = { zeroOnFailure: zero, maxFailureRate: limit };
-		expect(inheritFailures(frontMatter.grader, grader, 'check.ts')).toMatchObject(expected);
+		expect(inheritGrader(frontMatter.grader, grader, 'check.ts')).toMatchObject(expected);
 		expect(inheritJudge(frontMatter, JudgeFields.parse(own), 'reply.md')).toMatchObject(
 			expected,
 		);
@@ -90,15 +96,38 @@ describe('grader requirements', () => {
 		{ required: 'run' },
 		{ zeroOnFailure: 1 },
 		{ propagateOnFailure: true },
-		{ maxFailureRate: false },
-		{ maxFailureRate: { failures: 1, per: 0 } },
-		{ maxFailureRate: { failures: 2, per: 1 } },
-		{ maxFailureRate: { failures: -1, per: 3 } },
-		{ maxFailureRate: { failures: 0.5, per: 3 } },
-		{ maxFailureRate: { failures: 1, per: 3, extra: 1 } },
+		{ maxFailureRate: { failures: 0, per: 1 } },
+		{ enforcement: null },
+		{ enforcement: { maxFailureRate: false } },
+		{ enforcement: { maxFailureRate: { failures: 1, per: 0 } } },
+		{ enforcement: { maxFailureRate: { failures: 2, per: 1 } } },
+		{ enforcement: { maxFailureRate: { failures: -1, per: 3 } } },
+		{ enforcement: { maxFailureRate: { failures: 0.5, per: 3 } } },
+		{ enforcement: { maxFailureRate: { failures: 1, per: 3, extra: 1 } } },
+		{ enforcement: { baseline: null } },
+		{ enforcement: { baseline: { maxPassRateDrop: { passes: 1, per: 2 } } } },
+		{ enforcement: { baseline: { minPassRateChange: { passes: -3, per: 2 } } } },
+		{ enforcement: { baseline: { minPassRateChange: { passes: 3, per: 2 } } } },
+		{ enforcement: { pin: null } },
+		{ enforcement: { pin: { maxPassRateDrop: { passes: -1, per: 2 } } } },
+		{ enforcement: { pin: { maxPassRateDrop: { passes: 3, per: 2 } } } },
+		{ enforcement: { pin: { maxEffectDrop: { passes: 3, per: 1 } } } },
+		{ enforcement: { pin: { maxEffectDrop: { passes: -1, per: 1 } } } },
+		{ enforcement: { pin: { maxEffectDrop: { passes: 1, per: 0 } } } },
+		{ enforcement: { pin: { maxEffectDrop: { passes: 0, per: 9_007_199_254_740_992 } } } },
+		{
+			enforcement: {
+				pin: {
+					maxEffectDrop: { passes: 9_007_199_254_740_992, per: 5_000_000_000_000_000 },
+				},
+			},
+		},
 	])('rejects invalid settings %o', settings => {
-		expect.assertions(4);
+		expect.assertions(5);
 		expect(() => ConfigModule.parse({ default: { harness, grader: settings } })).toThrow(
+			z.ZodError,
+		);
+		expect(() => GroupConfigModule.parse({ default: { grader: settings } })).toThrow(
 			z.ZodError,
 		);
 		expect(() => PromptFrontMatter.parse({ role: 'target', grader: settings })).toThrow(
@@ -106,6 +135,30 @@ describe('grader requirements', () => {
 		);
 		expect(() => GraderModule.parse({ default: { ...settings, check } })).toThrow(z.ZodError);
 		expect(() => JudgeFields.parse(settings)).toThrow(z.ZodError);
+	});
+
+	test('normalizes comparison boundaries and preserves declaration paths', () => {
+		expect.assertions(1);
+		const { default: config } = ConfigModule.parse({
+			default: {
+				harness,
+				grader: {
+					enforcement: {
+						baseline: { minPassRateChange: { passes: -9, per: 9 } },
+						pin: {
+							maxPassRateDrop: { passes: 4, per: 4 },
+							maxEffectDrop: { passes: 6, per: 3 },
+						},
+					},
+				},
+			},
+		});
+
+		expect(config.grader.comparisons).toStrictEqual({
+			minPassRateChange: { source: '+config.ts', limit: { passes: -1, per: 1 } },
+			maxPassRateDrop: { source: '+config.ts', limit: { passes: 1, per: 1 } },
+			maxEffectDrop: { source: '+config.ts', limit: { passes: 2, per: 1 } },
+		});
 	});
 });
 describe('suite defaults', () => {

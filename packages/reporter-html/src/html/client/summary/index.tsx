@@ -1,4 +1,11 @@
-import { conditionLabel, enforcementFindings, roleTitle, type Report } from '@ascendo/core';
+import {
+	POLICY_LABELS,
+	COMPARISON_REASONS,
+	conditionLabel,
+	enforcementFindings,
+	roleTitle,
+	type Report,
+} from '@ascendo/core';
 import { formatCompact, formatDollars } from '@ascendo/format';
 import { Icon } from '@ascendo/ui/icon.tsx';
 import { Pill } from '@ascendo/ui/pill.tsx';
@@ -183,11 +190,13 @@ export function SummaryStrip({ report }: { report: Report }) {
 					if (issues.length === 0) return null;
 
 					const failed = kind === 'failed';
+					const attempts = failed ? 'Plugin Misses' : 'Incomplete Plugin Attempts';
+					const mixed = issues.some(issue => 'policy' in issue);
 					let label: string;
 					let tone: string;
 					let icon: string;
 					if (failed) {
-						label = 'Failure Limits Exceeded';
+						label = 'Grader Requirements Failed';
 						tone = TONE_NEGATIVE;
 						icon = CRITICAL;
 					} else {
@@ -210,35 +219,14 @@ export function SummaryStrip({ report }: { report: Report }) {
 						>
 							<Breakdown
 								title={label}
-								headings={[
-									'Case',
-									'Grader',
-									failed ? 'Plugin Misses' : 'Incomplete Plugin Attempts',
-								]}
+								headings={['Case', 'Grader', mixed ? 'Evidence' : attempts]}
 							>
 								{issues.map(issue => (
-									<tr>
-										<td>
-											<code>{issue.case}</code>
-										</td>
-										{'grader' in issue ? (
-											<>
-												<td>
-													<code>{issue.grader}</code>
-												</td>
-												<td>
-													<AttemptPills
-														kind={failed ? 'Missed' : 'Incomplete'}
-														attempts={
-															failed ? issue.misses : issue.incomplete
-														}
-													/>
-												</td>
-											</>
-										) : (
-											<td colspan={2}>No Plugin Run completed.</td>
-										)}
-									</tr>
+									<IssueRow
+										issue={issue}
+										failed={failed}
+										attemptLabel={mixed ? attempts : ''}
+									/>
 								))}
 							</Breakdown>
 						</Popover>
@@ -246,6 +234,65 @@ export function SummaryStrip({ report }: { report: Report }) {
 				})}
 			</div>
 		</div>
+	);
+}
+
+function IssueRow({
+	issue,
+	failed,
+	attemptLabel,
+}: {
+	issue: ReturnType<typeof enforcementFindings>['failed' | 'unresolved'][number];
+	failed: boolean;
+	attemptLabel: string;
+}) {
+	const name = (
+		<td>
+			<code>{issue.case}</code>
+		</td>
+	);
+	if (!('grader' in issue)) {
+		return (
+			<tr>
+				{name}
+				<td colspan={2}>No Plugin Run completed.</td>
+			</tr>
+		);
+	}
+
+	let evidence: JSX.Element;
+	if ('policy' in issue) {
+		const { policy, reason } = issue;
+		evidence = (
+			<>
+				{POLICY_LABELS[policy]}
+				{typeof reason === 'undefined' ? null : (
+					<div class="text-muted-foreground">{COMPARISON_REASONS[reason]}</div>
+				)}
+			</>
+		);
+	} else {
+		evidence = (
+			<>
+				<Show when={attemptLabel}>
+					<span class="mr-1">{attemptLabel}</span>
+				</Show>
+				<AttemptPills
+					kind={failed ? 'Missed' : 'Incomplete'}
+					attempts={failed ? issue.misses : issue.incomplete}
+				/>
+			</>
+		);
+	}
+
+	return (
+		<tr>
+			{name}
+			<td>
+				<code>{issue.grader}</code>
+			</td>
+			<td>{evidence}</td>
+		</tr>
 	);
 }
 

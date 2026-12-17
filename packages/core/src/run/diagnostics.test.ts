@@ -7,6 +7,42 @@ const skill = { plugin: 'p', kind: 'skill', name: 'triage' } as const;
 const details = { passes: 3, finished: 6, triggers: { expected: [], unexpected: [] } };
 
 describe(graderComparisons, () => {
+	test('rounds each value in Changes Since Pin once after subtracting the exact effects', () => {
+		expect.assertions(1);
+		const entry = summary('refund', [], []);
+		const id = 'amount.ts';
+		const baseline = {
+			...entry.baseline,
+			graders: [{ id, summary: summarize([0, 0, 0, 0, 0]) }],
+		};
+		const plugin = { ...entry.plugin, graders: [{ id, summary: summarize([1, 0, 0, 0, 0]) }] };
+		const refund = {
+			baseline: [{ id, passes: 0, total: 0, runs: 32 }],
+			plugin: [{ id, passes: 7, total: 7, runs: 32 }],
+		};
+
+		expect(
+			graderComparisons({ ...entry, baseline, plugin }, { graders: { refund } }),
+		).toMatchObject([{ effectChange: { passRateChange: -3 / 160 } }]);
+	});
+
+	test('keeps cleared comparisons visible without a completed Run', () => {
+		expect.assertions(1);
+		const entry = summary('refund', [], []);
+		const comparisons = [
+			{
+				grader: 'refund.ts',
+				source: '+config.ts',
+				policy: 'maxEffectDrop',
+				limit: null,
+				decision: 'cleared',
+			},
+		] as const;
+		const enforcement = { ...entry.enforcement, comparisons };
+
+		expect(graderComparisons({ ...entry, enforcement })).toStrictEqual([{ id: 'refund.ts' }]);
+	});
+
 	test('compares gains across different Run counts and keeps partial credit distinct', () => {
 		expect.assertions(3);
 

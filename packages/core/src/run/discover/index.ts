@@ -37,7 +37,7 @@ import {
 	parseSuiteFile,
 	resolveHarnesses,
 	JudgeFields,
-	inheritFailures,
+	inheritGrader,
 	inheritGrading,
 	inheritJudge,
 	type GradingDefaults,
@@ -324,7 +324,7 @@ async function loadCases(suite: string, paths: readonly string[], defaults: Case
 		return Object.assign(entry, {
 			graders: graders.map(({ id, grader, file }) => ({
 				id,
-				grader: inheritFailures(effective.grader, grader, file),
+				grader: inheritGrader(effective.grader, grader, file),
 			})),
 			judges: judges.map(({ file, frontMatter, ...judge }) =>
 				Object.assign(judge, { frontMatter: inheritJudge(effective, frontMatter, file) }),

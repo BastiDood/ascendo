@@ -1,14 +1,24 @@
-import { triggerName, type PluginReading, type PassDrop, type ReportedCase } from '@ascendo/core';
-import { formatRate } from '@ascendo/format';
+import {
+	POLICY_LABELS,
+	COMPARISON_REASONS,
+	type ComparisonDecision,
+	type GraderComparison,
+	triggerName,
+	type PluginReading,
+	type PassDrop,
+	type ReportedCase,
+} from '@ascendo/core';
+import { formatChange, formatPassRateChange, formatRate } from '@ascendo/format';
 import { FACET_ROW, FacetCell } from '@ascendo/ui/facet.tsx';
-import { Popover, POPOVER_HEADING, POPOVER_TITLE } from '@ascendo/ui/popover.tsx';
-import { TONE_NEGATIVE, TONE_CAUTION, TONE_NEUTRAL } from '@ascendo/ui/tone.ts';
+import { Popover, PopoverButton, POPOVER_HEADING, POPOVER_TITLE } from '@ascendo/ui/popover.tsx';
+import { TONE_NEGATIVE, TONE_POSITIVE, TONE_CAUTION, TONE_NEUTRAL } from '@ascendo/ui/tone.ts';
 import { UNEXPECTED_TRIGGER_ICON, firingState, TriggerBadge } from '@ascendo/ui/trigger.tsx';
 import type { JSX } from '@solidjs/web';
 import { Show } from 'solid-js';
 import { cn, tv } from 'tailwind-variants';
 
 import { AttemptPills } from '#html/client/ui/attempts.tsx';
+import { COMPARED, PINNED_TO_CURRENT } from '#html/client/ui/labels.ts';
 import {
 	PILL_BUTTON,
 	CRITICAL,
@@ -20,7 +30,7 @@ import {
 } from '#html/client/ui/marks.ts';
 
 import { Metric } from './graders.tsx';
-import { passSample } from './metrics.ts';
+import { changeSample, passSample } from './metrics.ts';
 
 const CRITICAL_RANK = 0;
 const ELEVATED_RANK = 1;
@@ -29,7 +39,7 @@ export const UNFLAGGED_RANK = 3;
 const INFO_RANK = 4;
 
 const kinds = {
-	failed: { severity: CRITICAL_RANK, label: 'Failure Limit Exceeded', icon: CRITICAL },
+	failed: { severity: CRITICAL_RANK, label: 'Grader Requirements Failed', icon: CRITICAL },
 	errors: {
 		severity: CRITICAL_RANK,
 		label: 'Errored / Finished Runs',
@@ -78,6 +88,7 @@ export interface Finding {
 	readonly icon: string;
 	readonly count?: string | number;
 	readonly headings?: readonly string[];
+	readonly graderPanel?: boolean;
 	readonly children?: JSX.Element;
 }
 
@@ -101,7 +112,12 @@ export function diagnosticsOf(
 
 	for (const decision of ['failed', 'unresolved'] as const) {
 		const rows = enforcement[decision];
-		if (rows.length === 0) continue;
+		const graderPanel =
+			enforcement.comparisons?.some(result => result.decision === decision) === true;
+		if (rows.length === 0) {
+			if (graderPanel) findings.push({ ...kinds[decision], graderPanel });
+			continue;
+		}
 
 		const missed = rows.some(({ misses }) => misses.length > 0);
 		const incomplete = rows.some(({ incomplete }) => incomplete.length > 0);
@@ -112,6 +128,7 @@ export function diagnosticsOf(
 		findings.push({
 			...kinds[decision],
 			headings,
+			graderPanel,
 			children: rows.map(
 				({
 					grader,
@@ -169,7 +186,11 @@ export function diagnosticsOf(
 		});
 	}
 
-	if (runs === 0 && enforcement.unresolved.length === 0) {
+	if (
+		runs === 0 &&
+		enforcement.unresolved.length === 0 &&
+		enforcement.comparisons?.some(({ decision }) => decision === 'unresolved') !== true
+	) {
 		findings.push({
 			...kinds.unresolved,
 			children: (
@@ -248,7 +269,7 @@ function bySeverity({ severity: a }: Finding, { severity: b }: Finding) {
 
 export function Diagnostic({
 	id,
-	finding: { label, severity, icon, count, headings, children },
+	finding: { label, severity, icon, count, headings, children, graderPanel },
 }: {
 	id: string;
 	finding: Finding;
@@ -260,6 +281,21 @@ export function Diagnostic({
 			{count === 1 ? null : count}
 		</>
 	);
+	if (graderPanel === true) {
+		return (
+			<PopoverButton
+				id={`Graders-case-${id}`}
+				label={`${label} for ${id}`}
+				class={cn(PILL_BUTTON, 'min-h-7')}
+				trigger={
+					<span class={badge} title={label}>
+						{mark}
+					</span>
+				}
+			/>
+		);
+	}
+
 	return typeof children === 'undefined' ? (
 		<span class={badge} title={label}>
 			<span class="sr-only">{label}</span>
@@ -281,34 +317,281 @@ export function Diagnostic({
 			<Show when={headings}>
 				<div class={POPOVER_TITLE}>{label}</div>
 			</Show>
-			<table
-				class={cn(
-					'findings text-right text-xs wrap-anywhere',
-					typeof headings === 'undefined'
-						? '-m-3 [&_td]:px-3 [&_td]:py-2 [&_td:first-child]:text-left [&_td:first-child]:text-muted-foreground [&_td+td]:pl-1'
-						: DETAIL_TABLE,
-				)}
-			>
-				<caption class={typeof headings === 'undefined' ? POPOVER_HEADING : 'sr-only'}>
-					{label}
-				</caption>
-				<Show when={headings} keyed>
-					{columns => (
-						<thead class="border-b">
-							<tr class="h-7 *:font-semibold">
-								{columns.map((heading, index) => (
-									<th scope="col" class={index === 0 ? 'text-left' : 'pl-4'}>
-										{heading}
-									</th>
-								))}
-							</tr>
-						</thead>
-					)}
-				</Show>
-				<tbody class="divide-y">{children}</tbody>
-			</table>
+			<FindingTable label={label} headings={headings}>
+				{children}
+			</FindingTable>
 		</Popover>
 	);
+}
+
+const COMPARISON_GRID = cn(
+	'sm:grid sm:grid-cols-[minmax(4rem,1fr)_max-content_max-content_max-content_1em_max-content_max-content_max-content_max-content] sm:gap-x-0.75',
+	'sm:[&_:is(thead,tbody,tr)]:col-span-full sm:[&_:is(thead,tbody,tr)]:grid sm:[&_:is(thead,tbody,tr)]:grid-cols-subgrid sm:[&_tr]:items-center',
+);
+
+export function ComparisonTable({
+	rows,
+	graders,
+	findings,
+}: {
+	rows: readonly ComparisonDecision[] | undefined;
+	graders: readonly GraderComparison[];
+	findings: readonly Finding[];
+}) {
+	if (typeof rows === 'undefined' || rows.length === 0) return null;
+
+	const samples = new Map(graders.map(grader => [grader.id, grader]));
+	return (
+		<div class="mt-2">
+			{findings.map(({ graderPanel, label, headings, children }) =>
+				graderPanel === true && typeof headings !== 'undefined' ? (
+					<FindingTable label={label} headings={headings} embedded>
+						{children}
+					</FindingTable>
+				) : null,
+			)}
+			<div class={cn(POPOVER_HEADING, '-mx-3 my-2')} aria-hidden="true">
+				Grader Comparisons
+			</div>
+			<table
+				class={cn(DETAIL_TABLE, COMPARISON_GRID, 'w-full text-right text-xs tabular-nums')}
+			>
+				<caption class="sr-only">Grader Comparisons</caption>
+				<thead class="border-b">
+					<tr class="h-7 text-muted-foreground *:font-medium">
+						<th scope="col" class="text-left">
+							Grader
+						</th>
+						<th scope="col" class="pl-4 text-left">
+							Metric
+						</th>
+						<th scope="col" class="pl-4 text-left">
+							Comparison
+						</th>
+						<th scope="col" class="pl-4 sm:col-span-4">
+							Observed Change
+						</th>
+						<th scope="col" class="pl-4">
+							Required Change
+						</th>
+						<th scope="col" class="pl-4">
+							Result
+						</th>
+					</tr>
+				</thead>
+				<tbody class="divide-y">
+					{rows.map(
+						({
+							grader,
+							policy,
+							limit,
+							decision,
+							source,
+							reason,
+							change,
+							...detail
+						}) => {
+							const historical = policy !== 'minPassRateChange';
+							const { tone, icon } = decisionStyle(decision);
+							let explanation: string | undefined;
+							if ('ceiling' in detail) {
+								const maximum = formatChange(detail.ceiling);
+								explanation =
+									policy === 'minPassRateChange'
+										? `Failed. Even if every Plugin Run passed, the Plugin Effect could reach only ${maximum}.`
+										: `Failed. Even if every Plugin Run passed, the best possible Change in Plugin Effect since the Pin would be ${maximum}.`;
+							}
+
+							return (
+								<tr class={cn(FACET_ROW, 'sm:h-auto sm:min-h-8')}>
+									<th scope="row" class="text-left font-normal whitespace-normal">
+										<code class="wrap-anywhere" title={source}>
+											{grader}
+										</code>
+									</th>
+									<td class="pl-4 text-left" data-label="Metric">
+										{metricLabel(policy)}
+									</td>
+									<td
+										class="pl-4 text-left"
+										data-label="Comparison"
+										aria-label={historical ? PINNED_TO_CURRENT : COMPARED}
+									>
+										<span class={cn(TONE_NEUTRAL, 'bg-muted')}>
+											{historical ? PINNED_TO_CURRENT : COMPARED}
+										</span>
+									</td>
+									<td
+										class="pl-4 sm:col-span-4 sm:grid sm:grid-cols-subgrid"
+										data-label="Observed Change"
+									>
+										{decision === 'unresolved' ? (
+											<span class="col-span-full text-muted-foreground whitespace-normal">
+												{COMPARISON_REASONS[reason]}
+											</span>
+										) : null}
+										{typeof change === 'undefined' ? null : (
+											<Observed
+												policy={policy}
+												change={change}
+												sample={samples.get(grader)}
+											/>
+										)}
+									</td>
+									<td class="pl-4" data-label="Required Change">
+										{limit === null ? null : (
+											<span
+												class={TONE_NEUTRAL}
+												title={`${POLICY_LABELS[policy]}: ${limit.passes}/${limit.per}`}
+											>
+												<span class="text-muted-foreground">
+													{'\u2265'}
+												</span>
+												<span>
+													{formatPassRateChange(
+														(historical
+															? -limit.passes
+															: limit.passes) / limit.per,
+													)}
+												</span>
+											</span>
+										)}
+									</td>
+									<td class="pl-4" data-label="Result">
+										<span class={cn(tone, 'capitalize')} title={explanation}>
+											<span class={icon} aria-hidden="true" />
+											{reason === 'unattainable'
+												? COMPARISON_REASONS[reason]
+												: decision}
+											<Show when={explanation}>
+												<span class="sr-only">{explanation}</span>
+											</Show>
+										</span>
+									</td>
+								</tr>
+							);
+						},
+					)}
+				</tbody>
+			</table>
+		</div>
+	);
+}
+
+function FindingTable({
+	label,
+	headings,
+	children,
+	embedded = false,
+}: {
+	label: string;
+	headings: Finding['headings'];
+	children: JSX.Element;
+	embedded?: boolean;
+}) {
+	return (
+		<table
+			class={cn(
+				'findings text-right text-xs wrap-anywhere',
+				typeof headings === 'undefined'
+					? '-m-3 [&_td]:px-3 [&_td]:py-2 [&_td:first-child]:text-left [&_td:first-child]:text-muted-foreground [&_td+td]:pl-1'
+					: DETAIL_TABLE,
+			)}
+		>
+			<caption
+				class={typeof headings === 'undefined' || embedded ? POPOVER_HEADING : 'sr-only'}
+			>
+				{label}
+			</caption>
+			<Show when={headings} keyed>
+				{columns => (
+					<thead class="border-b">
+						<tr class="h-7 *:font-semibold">
+							{columns.map((heading, index) => (
+								<th scope="col" class={index === 0 ? 'text-left' : 'pl-4'}>
+									{heading}
+								</th>
+							))}
+						</tr>
+					</thead>
+				)}
+			</Show>
+			<tbody class="divide-y">{children}</tbody>
+		</table>
+	);
+}
+
+function metricLabel(policy: ComparisonDecision['policy']) {
+	switch (policy) {
+		case 'minPassRateChange':
+			return 'Pass Rate';
+		case 'maxPassRateDrop':
+			return 'Plugin Pass Rate';
+		case 'maxEffectDrop':
+			return 'Plugin Effect';
+	}
+}
+
+function Observed({
+	policy,
+	change,
+	sample,
+}: {
+	policy: ComparisonDecision['policy'];
+	change: number;
+	sample: GraderComparison | undefined;
+}) {
+	if (typeof sample === 'undefined') return null;
+	const { baseline, plugin, pinned, passRateChange } = sample;
+
+	let from: ReturnType<typeof passSample>;
+	let to: ReturnType<typeof passSample>;
+	let title: string;
+	switch (policy) {
+		case 'minPassRateChange':
+			from = passSample(baseline);
+			to = passSample(plugin);
+			title = 'Baseline → Plugin';
+			break;
+		case 'maxPassRateDrop':
+			from = passSample(pinned?.plugin);
+			to = passSample(plugin);
+			title = 'Pinned Plugin → Current Plugin';
+			break;
+		case 'maxEffectDrop':
+			from = changeSample(pinned?.passRateChange);
+			to = changeSample(passRateChange);
+			title = 'Pinned Plugin Effect → Current Plugin Effect';
+			break;
+	}
+
+	return (
+		<span
+			class="grid grid-cols-[max-content_1em_max-content_max-content] items-center justify-end gap-0.75 whitespace-nowrap sm:col-span-full sm:grid-cols-subgrid"
+			title={title}
+		>
+			<Metric
+				from={from}
+				to={to}
+				delta={change}
+				format={formatPassRateChange}
+				historical={policy !== 'minPassRateChange'}
+			/>
+		</span>
+	);
+}
+
+function decisionStyle(decision: ComparisonDecision['decision']) {
+	switch (decision) {
+		case 'passed':
+			return { tone: TONE_POSITIVE, icon: 'icon-[lucide--check]' };
+		case 'failed':
+			return { tone: TONE_NEGATIVE, icon: OUTCOME_ERRORED_ICON };
+		case 'unresolved':
+			return { tone: ELEVATED_BADGE, icon: UNRESOLVED };
+		case 'cleared':
+			return { tone: TONE_NEUTRAL, icon: 'icon-[lucide--minus]' };
+	}
 }
 
 export const DETAIL_TABLE = cn(
@@ -316,6 +599,7 @@ export const DETAIL_TABLE = cn(
 	'max-sm:[&_tr]:grid max-sm:[&_tr]:h-auto max-sm:[&_tr]:items-center max-sm:[&_tr]:gap-x-3 max-sm:[&_tr]:gap-y-1 max-sm:[&_tr]:py-1.5 max-sm:[&_th]:col-span-full max-sm:[&_th]:p-0 max-sm:[&_td]:p-0 max-sm:[&_td:empty]:hidden',
 	'max-sm:[&_td[data-label]:not(:empty)]:flex max-sm:[&_td]:items-center max-sm:[&_td]:justify-between max-sm:[&_td]:gap-1 max-sm:[&_td[data-label]]:before:text-muted-foreground max-sm:[&_td[data-label]]:before:text-[11px] max-sm:[&_td[data-label]]:before:content-[attr(data-label)]',
 );
+
 export function TriggerDetails({
 	rows,
 	caseId,

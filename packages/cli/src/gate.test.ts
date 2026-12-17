@@ -76,6 +76,42 @@ describe(runGate, () => {
 		expect(runGate([failed, limited], false)).toMatchObject({ code: 1 });
 		expect(runGate([limited, interrupted, failed], false)).toMatchObject({ code: 130 });
 	});
+
+	test('blocks a failed comparison and keeps unresolved Pin evidence visible', () => {
+		expect.assertions(3);
+		const requirement = {
+			grader: 'amount.ts',
+			source: '+config.ts',
+			limit: { passes: 0, per: 1 },
+		};
+		const gap = {
+			...requirement,
+			policy: 'maxPassRateDrop',
+			decision: 'unresolved',
+			reason: 'missing-pin',
+		} as const;
+		const breach = {
+			...requirement,
+			policy: 'minPassRateChange',
+			decision: 'failed',
+			change: -1,
+		} as const;
+		const missing = {
+			...evidence,
+			enforcement: { ...evidence.enforcement, comparisons: [gap] },
+		};
+		const both = {
+			...evidence,
+			enforcement: { ...evidence.enforcement, comparisons: [gap, breach] },
+		};
+
+		expect(runGate([{ harness: 'a', report: { cases: [missing] } }], false)).toMatchObject({
+			code: 4,
+		});
+		const { code, messages } = runGate([{ harness: 'a', report: { cases: [both] } }], false);
+		expect(code).toBe(3);
+		expect(messages.size).toBe(2);
+	});
 });
 
 test('distinguishes missing Plugin Runs from a Pin conflict', () => {

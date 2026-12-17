@@ -1,7 +1,7 @@
 import type { DatabaseAdapter } from '#adapter/database.ts';
 import type { Harness } from '#adapter/harness.ts';
 
-import type { FailureSettings } from './grade.ts';
+import type { GraderSettings } from './grade.ts';
 
 /** One entry of `dangerouslyDeclaredReads`: the scripts that it selects and the files that running them can read. */
 export interface ReadsEntry {
@@ -35,8 +35,8 @@ export interface Config {
 		/** Names of Plugins from the Plugin Source. */
 		readonly plugins?: readonly string[];
 	};
-	/** Failure settings for all Graders. Both are disabled by default. */
-	readonly grader?: Partial<FailureSettings>;
+	/** Defaults for all Graders. No enforcement is enabled by default. */
+	readonly grader?: GraderSettings;
 	readonly judge?: {
 		/** Votes per Judge unless a Group, Case, or Judge overrides the count. Defaults to 3. */
 		readonly votes?: number;

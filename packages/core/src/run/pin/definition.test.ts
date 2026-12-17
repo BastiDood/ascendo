@@ -18,7 +18,13 @@ const SETTINGS = {
 	run: { harness: 'stub', settings: {} },
 	judge: { harness: 'stub', settings: {} },
 };
-const scoring = { weight: 1, zeroOnFailure: false, maxFailureRate: null, limitSource: null };
+const scoring = {
+	weight: 1,
+	zeroOnFailure: false,
+	maxFailureRate: null,
+	limitSource: null,
+	comparisons: { minPassRateChange: null, maxPassRateDrop: null, maxEffectDrop: null },
+};
 const check = {
 	id: 'answer.ts',
 	grader: { ...scoring, cache: true, check: async () => await Promise.resolve({ score: 1 }) },
@@ -44,6 +50,10 @@ describe(caseDefinition, () => {
 						...judge.frontMatter,
 						maxFailureRate: { failures: 1, per: 3 },
 						limitSource: '+config.ts',
+						comparisons: {
+							...scoring.comparisons,
+							maxPassRateDrop: { source: '+config.ts', limit: { passes: 1, per: 7 } },
+						},
 					},
 					overrides: new Map([
 						['stub', {}],
@@ -112,6 +122,10 @@ describe(caseDefinition, () => {
 						...check.grader,
 						maxFailureRate: { failures: 1, per: 3 },
 						limitSource: '+config.ts',
+						comparisons: {
+							...scoring.comparisons,
+							maxEffectDrop: { source: '+config.ts', limit: { passes: 5, per: 4 } },
+						},
 					},
 				},
 				other,

@@ -43,6 +43,11 @@ describe('judge settings resolution', () => {
 				zeroOnFailure: false,
 				maxFailureRate: null,
 				limitSource: null,
+				comparisons: {
+					minPassRateChange: null,
+					maxPassRateDrop: null,
+					maxEffectDrop: null,
+				},
 				votes: 3,
 				weight: 2,
 			},
@@ -74,6 +79,10 @@ describe('judge settings resolution', () => {
 				zeroOnFailure: true,
 				maxFailureRate: { failures: 1, per: 3 },
 				limitSource: '+config.ts',
+				comparisons: {
+					...judge.frontMatter.comparisons,
+					minPassRateChange: { source: '+config.ts', limit: { passes: 1, per: 7 } },
+				},
 			},
 		});
 		expect(rescored.get('session')).toBe(keys.get('session'));
@@ -88,6 +97,11 @@ describe('judge settings resolution', () => {
 				zeroOnFailure: false,
 				maxFailureRate: null,
 				limitSource: null,
+				comparisons: {
+					minPassRateChange: null,
+					maxPassRateDrop: null,
+					maxEffectDrop: null,
+				},
 				votes: 1,
 				weight: 1,
 			},

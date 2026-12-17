@@ -24,6 +24,11 @@ test('a reused Judge can flag a passing Plugin Run without changing its score', 
 			overrides: new Map<string, never>(),
 			frontMatter: {
 				limitSource: '+config.ts',
+				comparisons: {
+					minPassRateChange: null,
+					maxPassRateDrop: null,
+					maxEffectDrop: null,
+				},
 				votes: 1,
 				weight: 0,
 				zeroOnFailure: false,

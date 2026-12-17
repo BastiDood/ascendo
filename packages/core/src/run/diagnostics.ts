@@ -1,5 +1,6 @@
 import type { Writable } from 'type-fest';
 
+import { difference, rate, type PassCount } from './comparisons.ts';
 import { type Condition, CONDITIONS } from './condition.ts';
 import { triggerName } from './invoked.ts';
 import type { PinComparison } from './pin/index.ts';
@@ -10,11 +11,6 @@ import type {
 	TriggerCount,
 	TriggerReading,
 } from './score/index.ts';
-
-interface PassCount {
-	readonly passes: number;
-	readonly runs: number;
-}
 
 interface GraderSample extends PassCount {
 	readonly mean: number;
@@ -71,6 +67,11 @@ export function graderComparisons(
 		row.allowance = { decision: 'cleared', source };
 	}
 
+	const { comparisons } = entry.enforcement;
+	if (typeof comparisons !== 'undefined') {
+		for (const { grader: id } of comparisons) rows.getOrInsertComputed(id, () => ({ id }));
+	}
+
 	const history = pin?.graders;
 	const pinned = history?.[entry.id];
 	if (
@@ -88,7 +89,7 @@ export function graderComparisons(
 
 				const change = graderChange(sample, row[condition]);
 				if (typeof change !== 'undefined') {
-					row.sincePin = { ...row.sincePin, [condition]: change };
+					row.sincePin = { ...row.sincePin, [condition]: change.metrics };
 				}
 			}
 		}
@@ -96,17 +97,18 @@ export function graderComparisons(
 
 	for (const row of rows.values()) {
 		const current = graderChange(row.baseline, row.plugin);
-		if (typeof current !== 'undefined') Object.assign(row, current);
+		if (typeof current !== 'undefined') Object.assign(row, current.metrics);
 
 		if (typeof row.pinned === 'undefined') continue;
 		const previous = graderChange(row.pinned.baseline, row.pinned.plugin);
 		if (typeof previous === 'undefined') continue;
-		row.pinned = { ...row.pinned, ...previous };
+		row.pinned = { ...row.pinned, ...previous.metrics };
 
 		if (typeof current === 'undefined') continue;
+		const { value: passRateChange } = difference(current.exact, previous.exact);
 		row.effectChange = {
-			passRateChange: current.passRateChange - previous.passRateChange,
-			meanChange: current.meanChange - previous.meanChange,
+			passRateChange,
+			meanChange: current.metrics.meanChange - previous.metrics.meanChange,
 		};
 	}
 
@@ -116,9 +118,14 @@ export function graderComparisons(
 function graderChange(from: GraderSample | undefined, to: GraderSample | undefined) {
 	if (typeof from === 'undefined' || typeof to === 'undefined') return;
 
+	const before = rate(from);
+	const after = rate(to);
+	if (typeof before === 'undefined' || typeof after === 'undefined') return;
+
+	const exact = difference(after, before);
 	return {
-		meanChange: to.mean - from.mean,
-		passRateChange: to.passes / to.runs - from.passes / from.runs,
+		exact,
+		metrics: { meanChange: to.mean - from.mean, passRateChange: exact.value },
 	};
 }
 

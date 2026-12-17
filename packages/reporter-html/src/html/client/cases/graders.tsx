@@ -1,5 +1,5 @@
 import type { GraderComparison } from '@ascendo/core';
-import { formatRate } from '@ascendo/format';
+import { formatChange, formatRate } from '@ascendo/format';
 import { Change, Shift, SHIFT_GRID } from '@ascendo/ui/charts.tsx';
 import { POPOVER_HEADING } from '@ascendo/ui/popover.tsx';
 import { scoreFill } from '@ascendo/ui/score.tsx';
@@ -45,7 +45,7 @@ const HEADING = 'col-span-4 pl-2 max-sm:col-span-3';
 
 const COMPARISONS = ['Plugin Effect', 'Baseline', 'Plugin'] as const;
 const CURRENT = ['This Run'] as const;
-const VIEWS = [...CURRENT, 'Change since Pin'] as const;
+const VIEWS = [...CURRENT, 'Changes Since Pin'] as const;
 
 /** Native radio groups keep each Case independent in the static report. */
 export function GraderTable({ id, graders }: GraderProps) {
@@ -56,7 +56,7 @@ export function GraderTable({ id, graders }: GraderProps) {
 	const [first] = graders;
 
 	return (
-		<div class="grid min-h-0 grid-cols-1 has-[>fieldset]:grid-rows-[auto_minmax(0,1fr)] text-xs">
+		<div class="grid min-h-0 grid-cols-1 has-[>fieldset]:grid-rows-[auto_auto_minmax(0,1fr)] text-xs">
 			<Show when={hasHistory}>
 				<fieldset
 					aria-label="Grader comparison"
@@ -83,7 +83,7 @@ export function GraderTable({ id, graders }: GraderProps) {
 				let heading: JSX.Element;
 				let cells: (grader: GraderComparison) => JSX.Element;
 
-				if (view === 'Change since Pin') {
+				if (view === 'Changes Since Pin') {
 					rows = history;
 					heading = (
 						<div class="flex flex-wrap items-center justify-between gap-1">
@@ -93,7 +93,7 @@ export function GraderTable({ id, graders }: GraderProps) {
 								class="flex gap-0.5 rounded-md bg-background p-0.5 text-xs font-normal"
 							>
 								{COMPARISONS.map(comparison => (
-									<label class="relative cursor-pointer rounded-sm px-2 py-1 text-center text-muted-foreground has-checked:bg-popover has-checked:font-semibold has-checked:text-foreground has-checked:shadow-sm has-focus-visible:ring-2">
+									<label class="relative cursor-pointer rounded-sm px-1.5 py-0.5 text-center font-medium text-muted-foreground has-checked:bg-popover has-checked:text-foreground has-checked:shadow-sm has-focus-visible:ring-2">
 										<input
 											type="radio"
 											name={`history:${id}`}
@@ -125,6 +125,7 @@ export function GraderTable({ id, graders }: GraderProps) {
 							}
 						>
 							<ComparisonLabel
+								compact
 								title="Plugin Effect"
 								scope={view}
 								compares={COMPARED}
@@ -142,15 +143,17 @@ export function GraderTable({ id, graders }: GraderProps) {
 					<section
 						data-view={view}
 						class={cn(
-							'group/history flex min-h-0 flex-col',
-							{ 'col-start-1 row-start-2': hasHistory },
+							'group/history min-h-0',
+							hasHistory
+								? 'col-start-1 row-start-2 row-end-4 grid grid-rows-subgrid'
+								: 'flex flex-col',
 							visibility,
 						)}
 					>
 						<div
 							class={cn(
 								POPOVER_HEADING,
-								'-mx-3 max-sm:[&>span]:flex-wrap max-sm:[&>span]:gap-1',
+								'-mx-3 grid items-center max-sm:[&>span]:flex-wrap max-sm:[&>span]:gap-1',
 								{ '-mt-3': !hasHistory },
 							)}
 						>
@@ -284,7 +287,7 @@ function SampleCells({ from, to, change, comparison }: SampleCellsProps) {
 	);
 }
 
-export function Metric({ delta, track, ...props }: MetricProps) {
+export function Metric({ delta, track, format = formatChange, ...props }: MetricProps) {
 	const pair = comparisonOf(props);
 	if (pair === null) {
 		if (track !== true) return null;
@@ -293,7 +296,7 @@ export function Metric({ delta, track, ...props }: MetricProps) {
 		if (track === true) return <Shift from={from.value} to={to.value} change />;
 
 		let badge: JSX.Element;
-		if (typeof delta === 'number') badge = <Change delta={delta} />;
+		if (typeof delta === 'number') badge = <Change delta={delta} format={format} />;
 
 		return (
 			<span class="metric contents">
@@ -340,6 +343,7 @@ interface SampleCellsProps {
 }
 
 interface MetricProps extends ComparisonProps {
+	readonly format?: typeof formatChange;
 	readonly delta?: number | undefined;
 	readonly track?: boolean;
 }
