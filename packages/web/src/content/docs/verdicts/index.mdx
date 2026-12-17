@@ -190,7 +190,7 @@ Additional votes reduce only random mistakes. Every ballot from one model on one
 
 The comparison with the pin works the same way. The only difference is that the pinned runs take the place of the baseline runs. Both roles use one test with $\delta = 0.1$:
 
-- `REGRESSED` when $U < -0.1$. A plugin regression against the pin gives exit code 2 unless a stop or [propagated failure](/docs/reports/#case-enforcement) takes precedence.
+- `REGRESSED` when $U < -0.1$. A plugin regression against the pin gives exit code 2 unless a stop or [failure limit breach](/docs/reports/#case-enforcement) takes precedence.
 - `IMPROVED` when $L > 0$.
 - `SUSTAINED` when $L > -0.1$.
 - `INCONCLUSIVE` otherwise.

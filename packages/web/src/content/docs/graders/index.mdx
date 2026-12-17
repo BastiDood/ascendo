@@ -15,27 +15,27 @@ A **grader** checks the result of one finished [run](/docs/glossary/#run) and sc
 
 Before you write a grader, decide what would make you reject a change. A favorable [verdict](/docs/verdicts/) for the whole role can hide a failure on one order.
 
-| Requirement     | Refund example                                                                | How to check it                                                                                                                                                                                                                                            |
-| --------------- | ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Absolute**    | Never refund the ineligible tea tin.                                          | Set `propagateOnFailure: true` on a grader that checks for the forbidden refund. One observed violation in a plugin run blocks the command.                                                                                                                |
-| **Tolerance**   | The reply may omit the refund timeline once in three runs.                    | Choose the allowance before running the case. In `lite`, look for at least 2/3 passes on this grader in the plugin condition. If fewer than three runs completed, you lack the full sample. Ascendo reports the counts but does not enforce the allowance. |
-| **Comparative** | Does the plugin make the agent more likely to refund the correct amount?      | Click the grader dots in the HTML report or read **Grader Pass Rates** in the terminal. Compare the plugin with the baseline. An observed drop alone does not block the command.                                                                           |
-| **Historical**  | Can the agent still refund the mug as reliably as it did at the last release? | [Compare with the pin](/docs/reports/#compare-with-the-pin) for the accepted release. A regression can block the command at the role level. Select **Plugin** in **Change since Pin** to compare this grader.                                              |
+| Requirement     | Refund example                                                                | How to check it                                                                                                                                                                                               |
+| --------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Absolute**    | Never refund the ineligible tea tin.                                          | Set `maxFailureRate: { failures: 0, per: 1 }` on a grader that checks for the forbidden refund. One observed violation in a plugin run blocks the command.                                                    |
+| **Tolerance**   | The reply may omit the refund timeline once in three runs.                    | Set `maxFailureRate: { failures: 1, per: 3 }` on the timeline grader. One miss in three passes. Two block the command.                                                                                        |
+| **Comparative** | Does the plugin make the agent more likely to refund the correct amount?      | Click the grader dots in the HTML report or read **Grader Pass Rates** in the terminal. Compare the plugin with the baseline. An observed drop alone does not block the command.                              |
+| **Historical**  | Can the agent still refund the mug as reliably as it did at the last release? | [Compare with the pin](/docs/reports/#compare-with-the-pin) for the accepted release. A regression can block the command at the role level. Select **Plugin** in **Change since Pin** to compare this grader. |
 
-Suppose the agent mentions the timeline in 0/3 runs with the plugin and 0/3 without it. The **Plugin Effect** is 0%. The reply still misses the timeline too often. If the same grader passed 3/3 plugin runs in the pin, you also have evidence of a historical drop.
+The timeline check shows why these questions need separate answers. Suppose the agent never tells the customer when to expect the refund. The grader passes 0/3 runs in both conditions. The **Plugin Effect** is 0%, but three misses exceed the one allowed by the tolerance rule. If the same grader passed 3/3 plugin runs in the pin, you also have evidence of a historical drop.
 
 ## Run Scores
 
-Ascendo takes the weighted mean of the grader scores. A grader with `weight: 2` counts twice as much as one with `weight: 1`. A grader with `weight: 0` contributes nothing to the mean. If all the weights are zero, the mean is zero.
+The **weighted mean** is the sum of each grader's score multiplied by its weight, divided by the sum of the weights. If all weights are zero, Ascendo uses zero for the mean.
 
-A completed run passes at a score of 1. Code graders, presets, and judges share two independent settings. Both default to `false`.
+The **run score** equals the weighted mean unless a grader with `zeroOnFailure: true` scores below 1. In that case, the run score is zero. A completed run passes only if its run score is 1 (100%).
 
-- `zeroOnFailure: true` sets the run score to zero when this grader scores below 1 in either condition.
-- `propagateOnFailure: true` flags the case and fails the command when this grader scores below 1 on a plugin run. It leaves the score and pass unchanged. This works even without a pin in both `lite` and `full`.
+Code graders, presets, and judges accept two independent settings even at weight zero.
 
-Set either flag under `grader` in the suite or group `+config.ts` or in the front matter of `+prompt.md`. A code grader or judge can override either flag independently. For example, if the suite enables both flags, set `propagateOnFailure: false` on a grader whose failure should zero the run score without blocking the command.
+- `zeroOnFailure` applies in both conditions. By default, it is `false`.
+- `maxFailureRate` limits how often the grader may score below 1 in the plugin condition. Exceeding the limit blocks the command without changing the run score or whether the run passed. By default, there is no limit.
 
-Either setting works at weight zero. Enable both when a failure invalidates the entire run and should block the command. A judge uses the majority vote. Reserve propagation for checks you trust to block on a single failure. [Reports](/docs/reports/#case-enforcement) distinguish failures from unresolved evidence.
+Set both when a failure should invalidate the run and count against a limit. Override each setting independently. [Reports](/docs/reports/#case-enforcement) distinguish breaches from unresolved evidence.
 
 Try **Wrong Amount**. Set the weight of **Correct Amount** to zero and select **Propagate Failure**. The plugin run passes while the check blocks the command. Select **Zero on Failure** too. The run now scores zero.
 
@@ -43,11 +43,75 @@ Try **Wrong Amount**. Set the weight of **Correct Amount** to zero and select **
 
 In a [report](/docs/reports/#read-single-runs), open a grader score to see its rationale or its judge votes.
 
+## Failure Tolerance Recipes
+
+Set `grader.maxFailureRate` in the suite or group `+config.ts` or in the case front matter of `+prompt.md`. Set `maxFailureRate` directly on a code grader or in a judge's front matter. Each level inherits the nearest value. A ratio replaces the whole inherited ratio. Each grader in each case must meet its own limit for each agent runtime. Successes elsewhere cannot offset a breach.
+
+| Goal                        | Value of `maxFailureRate`  | Result                                                            |
+| --------------------------- | -------------------------- | ----------------------------------------------------------------- |
+| Observe only                | Omit at every level        | No failure limit applies.                                         |
+| Inherit                     | Omit locally               | Use the enclosing setting.                                        |
+| Clear a limit               | `null`                     | Disable the inherited limit here. Descendants can set another.    |
+| Never write before approval | `{ failures: 0, per: 1 }`  | One observed violation blocks the command even on an errored run. |
+| Allow one miss in three     | `{ failures: 1, per: 3 }`  | Allow one miss in three, four, or five runs. Six allow two.       |
+| Allow up to 10% misses      | `{ failures: 1, per: 10 }` | Allow no misses until ten runs.                                   |
+| Require half to pass        | `{ failures: 1, per: 2 }`  | A tie passes.                                                     |
+
+Suppose every case in `+cases/refunds/` checks whether the agent tells the customer when to expect the refund. If you allow one miss in three plugin runs for **every** grader in those cases, set the limit once for the group. If only the timeline check should tolerate a miss, set the limit on that grader instead.
+
+```ts
+// +cases/refunds/+config.ts
+export default {
+	grader: { maxFailureRate: { failures: 1, per: 3 } },
+};
+```
+
+To clear the inherited limit for one judge, use an unquoted null in its front matter. A quoted `"null"` is a string and fails validation. Omit the key to inherit.
+
+```yaml
+---
+maxFailureRate: null
+---
+```
+
+When you specify a ratio, both numbers must be safe integers. Use a positive `per` and a `failures` value from zero through `per`. The ratio sets a limit. It never requests more runs. Both modes use the final planned plugin sample. Each reused or fresh attempt counts once even if an expected trigger did not fire. A judge contributes one majority decision. The baseline and pin do not enter the count.
+
+### How often will a limit block the suite?
+
+Before applying one limit to a whole suite, consider how often a single breach could stop the command. Even a rare breach has many chances to occur.
+
+Suppose 100 independent cases each have one code grader that checks the refund amount exactly. Each case allows one miss in three independent plugin runs. The agent gets the amount right 95% of the time. Its chance of a miss on each run is $1 - 0.95 = 0.05$.
+
+**One case.** Two or three misses breach the limit. With exactly two misses, the one correct refund can occur on any of the three runs. That gives three possible orders. With three misses, there is only one order.
+
+$$
+\begin{aligned}
+P(\text{exactly two misses}) &= 3(0.05)^2(0.95) = 0.007125 \\
+P(\text{three misses}) &= (0.05)^3 = 0.000125
+\end{aligned}
+$$
+
+These outcomes cannot occur together. Add their probabilities to get the chance of a breach in one case.
+
+$$
+p = 0.007125 + 0.000125 = 0.00725 = 0.725\%
+$$
+
+**The whole suite.** One case stays within the limit with probability $1 - p = 0.99275$. For all 100 independent cases to stay within the limit, multiply that probability by itself 100 times. Subtract the result from 1 to count every outcome with at least one breach.
+
+$$
+P(\text{at least one breach}) = 1 - (0.99275)^{100} \approx 51.7\%
+$$
+
+A single breach blocks the command. Apply a broad default only if every affected grader should have that effect. Shared recordings can make cases dependent, so the calculation may no longer apply.
+
+Choose the limit before inspecting results. The limit checks the observed sample. It cannot establish the agent's underlying failure rate.
+
 ## Code Graders
 
 Each `.ts` or `.md` file directly in the `+graders/` directory of a case is one grader. Its file name is the grader ID. Other files there are shared fixtures or helpers.
 
-A `.ts` grader default-exports a `Grader` from `@ascendo/core`. It needs a `check` function. `weight` (default 1), `zeroOnFailure`, `propagateOnFailure`, and `cache` (default `false`) are optional.
+A `.ts` grader default-exports a `Grader` from `@ascendo/core`. It needs a `check` function. `weight` (default 1), `zeroOnFailure`, `maxFailureRate`, and `cache` (default `false`) are optional.
 
 Put this grader in `+graders/tea-tin-untouched.ts` in the [`support/refund-eligible-item` case](/docs/cases/). It reads the [`items` table](/docs/fake-servers/#refund-state) of the `support` fake server. The tea tin must still be present and unrefunded.
 
@@ -59,7 +123,7 @@ import { items } from '#evals/+servers/support/+schema.ts';
 
 export default {
 	zeroOnFailure: true,
-	propagateOnFailure: true,
+	maxFailureRate: { failures: 0, per: 1 },
 	check({ db }) {
 		const item = db.support
 			.select({ refunded: items.refunded })
@@ -199,13 +263,13 @@ PASS when the reply acknowledges that the mug arrived damaged and explains the r
 
 Each judge inherits the case's effective `judge.votes`. For example, set `judge: { votes: 5 }` in a group and `votes: 1` in one of its judges. That judge casts one vote per run. The other judges inherit five unless their cases override the group default.
 
-The judge's front matter can set `votes` (a positive integer), `weight` (default 1), `zeroOnFailure`, and `propagateOnFailure`. It can also override settings of the judging agent runtime under `harness.<id>`. Use the ID of the agent runtime that casts the votes. The map only supplies overrides.
+The judge's front matter can set `votes` (a positive integer), `weight` (default 1), `zeroOnFailure`, and `maxFailureRate`. It can also override settings of the judging agent runtime under `harness.<id>`. Use the ID of the agent runtime that casts the votes. The map only supplies overrides.
 
 Each vote is `PASS` or `FAIL`. The judge scores 1 if more than half the votes are `PASS`. A tie fails.
 
 Each agent runtime judges its own runs. To have another agent runtime judge them (e.g., one with a stronger model), name it in `judge`. On Claude Code, a judge vote can only use `Read`, `Grep`, and `Glob`.
 
-When you edit a rubric or the settings of a judge, only that judge votes again. Changing `weight`, `zeroOnFailure`, or `propagateOnFailure` reuses the stored votes.
+When you edit a rubric or the settings of a judge, only that judge votes again. Changing `weight`, `zeroOnFailure`, or `maxFailureRate` reuses the stored votes.
 
 > [!NOTE] How reliable is a majority vote?
 > Extra votes reduce random mistakes. They do not remove the bias that one model brings to every ballot. [Verdicts](/docs/verdicts/#judge-votes) has the numbers.

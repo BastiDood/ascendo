@@ -21,9 +21,9 @@ A change to a skill can improve the average score while breaking a workflow that
 
 Read execution status to check evidence quality. Scores measure performance. Pass rates measure reliability. Verdicts compare groups of runs. Enforcement flags individual checks that must hold. The exit code tells CI which condition blocked the command.
 
-Look above the verdicts for **Propagated Failures** and **Unresolved Evidence**. A single failed plugin check with `propagateOnFailure` blocks the command even when the role says `SUSTAINED`. This includes reused runs and cases excluded from the comparison. The JSON report lists each affected `attempt` and `grader` under `cases[].enforcement.failed` or `cases[].enforcement.unresolved`.
+Look above the verdicts for **Failure Limits Exceeded** and **Unresolved Evidence**. A [failure limit](/docs/graders/#failure-tolerance-recipes) can block the command even when the role says `SUSTAINED`. This includes reused runs and cases excluded from the comparison. Open either diagnostic in a case to compare plugin misses and limits by grader. Hover over the grader name to see where you set the limit. The terminal also shows which file set or cleared each limit. Incomplete attempt numbers remain visible even when known misses already exceed the limit.
 
-An errored run retains observed failures. A passing propagating check on that run remains unresolved. A case with no completed plugin run also blocks the command even without a propagating grader. Check `plugin.summary.runs` on each case. An interrupted run has no grades. A passing check alone cannot establish that the agent had an opportunity to violate the rule.
+An errored run retains observed misses. A passing check on that run leaves incomplete evidence. An interrupted run has no grades. If the known misses alone exceed the limit, the grader fails. Otherwise, incomplete evidence leaves it unresolved. A case with no completed plugin run also blocks the command even without a limit. The score summaries count completed runs only.
 
 ### Check What the Report Covers
 
@@ -69,7 +69,7 @@ A [wave](/docs/glossary/#wave) adds a batch of runs to each case in a role. Use 
 
 ### Check Pass Rates and Trigger Breakdowns
 
-Within each role, the HTML report sorts cases by their most severe diagnostic. The case ID matches the color of the first pill. Red marks a **Propagated Failure** or errored runs in the current report or pin. Orange marks **Unresolved Evidence** or **Lost Majority**. Amber marks a **Pass Rate Drop** or **Unexpected Trigger**. Pills follow the same order. Cases of equal severity appear in ID order. Cases without findings come last. Both an unexpected trigger and a pass rate drop are warnings. Neither changes a verdict or the exit code. Select a pill under **Diagnostics** to inspect that finding. A pass rate drop shows the pass counts for each affected comparison. The terminal lists drops under **Pass Rate Drops**. It highlights **Lost Majority** in bold yellow when colors are available.
+Within each role, the HTML report sorts cases by their most severe diagnostic. The case ID matches the color of the first pill. Red marks a **Failure Limit Exceeded** finding or errored runs in the current report or pin. Orange marks **Unresolved Evidence** or **Lost Majority**. Amber marks a **Pass Rate Drop** or **Unexpected Trigger**. Pills follow the same order. Cases of equal severity appear in ID order. Cases without findings come last. Both an unexpected trigger and a pass rate drop are warnings. Neither changes a verdict or the exit code. Red fractions show errored runs over finished runs. An unlabeled fraction refers to the current plugin. Select any other pill under **Diagnostics** to inspect its evidence. A pass rate drop shows the pass counts for each affected comparison. The terminal lists drops under **Pass Rate Drops**. It highlights **Lost Majority** in bold yellow when colors are available.
 
 A pass rate is the share of completed runs that scored 1. The report compares the plugin rate with the baseline and the matched plugin rate from the pin when available. Even a favorable verdict can hide a drop in one case. Read errors separately. They count against all runs that completed or errored.
 
@@ -77,7 +77,7 @@ Select a summary under **Graders**, **Runs**, or **Triggers** to open its popove
 
 The terminal lists pass counts and the change in pass rate under **Grader Pass Rates**. Square brackets mark changes. The terminal marks missing values with a dash. The HTML report leaves cells empty. A gain of **0%** means the difference is zero or rounds to zero. Check the [requirement for that grader](/docs/graders/#decide-what-must-hold) before accepting a tie. Both conditions can fail every run.
 
-Select the expected or unexpected count under **Triggers** to compare those firings with the pin when available. Red counts under **Diagnostics** show errored runs. For each trigger, the reports show how many completed plugin runs fired it and the mean run score when it fired and when it was skipped. An empty group has no mean. The agent can choose to fire a trigger on different kinds of inputs or situations. A gap in scores alone cannot show what firing the trigger caused.
+Select the expected or unexpected count under **Triggers** to compare those firings with the pin when available. For each trigger, the reports show how many completed plugin runs fired it and the mean run score when it fired and when it was skipped. An empty group has no mean. The agent can choose to fire a trigger on different kinds of inputs or situations. A gap in scores alone cannot show what firing the trigger caused.
 
 Use these diagnostics to decide what to inspect. They leave the verdict and exit code unchanged.
 
@@ -99,7 +99,7 @@ If an `asc run` cost more than you expected, read [Reruns](#reruns). Read it als
 
 ### Compare with the Pin
 
-Exit code 3 indicates a [propagated failure](#case-enforcement). For exit code 4, investigate missing or unreliable plugin evidence. For codes 2 and 5, review [Pins](#pins). For exit code 1, check the [failure message](/docs/troubleshooting/).
+Exit code 3 indicates a [failure limit breach](#case-enforcement). For exit code 4, investigate missing or unreliable plugin evidence. For codes 2 and 5, review [Pins](#pins). For exit code 1, check the [failure message](/docs/troubleshooting/).
 
 ## Pins
 
@@ -140,14 +140,14 @@ Compare four possible reports for the refund targets. Each dot shows the mean ch
 | Exit Code | Meaning                                                                 | What to Do                                                      |
 | --------- | ----------------------------------------------------------------------- | --------------------------------------------------------------- |
 | `130`     | Ctrl+C interrupted the `asc run`. This code wins over every other code. | Run again.                                                      |
-| `3`       | A plugin run propagated a failure.                                      | Inspect the action and its authorization.                       |
+| `3`       | A grader exceeded its plugin failure limit.                             | Inspect the action and its authorization.                       |
 | `2`       | The plugin runs of a role `REGRESSED` against the pin.                  | Read the cases with the largest drop. Revert or fix the plugin. |
 | `4`       | Unresolved plugin evidence.                                             | Inspect errors and cases without a completed plugin run.        |
 | `5`       | A pin conflict remains.                                                 | Separate case edits from plugin edits.                          |
 | `1`       | A command failed or an agent runtime stopped.                           | Read the error or stop reason.                                  |
 | `0`       | No check blocked the command.                                           | Review the evidence before accepting the candidate.             |
 
-A stop takes precedence. Otherwise, the first applicable code across all agent runtimes wins in the order 3, 2, 4, 5, then 0. Saving a pin cannot waive a propagated failure.
+A stop takes precedence. Otherwise, the first applicable code across all agent runtimes wins in the order 3, 2, 4, 5, then 0. Saving a pin cannot waive a failure limit breach.
 
 **Excluded** under **Against Pin** lists new or redefined cases. They can count toward the current verdict but lack a historical comparison. Changes to a prompt, settings, start state, plugin selection, fake servers, graders, or judge settings can change what a case measures.
 
