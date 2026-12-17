@@ -18,7 +18,8 @@ import { VERDICT_TONE } from '@ascendo/ui/verdict.ts';
 import { Show } from 'solid-js';
 import { cn } from 'tailwind-variants';
 
-import { COMPARED } from '#html/client/ui/labels.ts';
+import { ComparisonLabel } from '#html/client/ui/comparison.tsx';
+import { COMPARED, PINNED_TO_CURRENT } from '#html/client/ui/labels.ts';
 
 import { domainOf } from './domain.ts';
 import { IntervalKey } from './key.tsx';
@@ -55,14 +56,14 @@ export function groupsOf({ verdicts, pin }: Report) {
 			key: 'pin-baseline',
 			title: 'Drift without the Plugin',
 			scope: conditionLabel('baseline'),
-			compares: 'Pinned → Current',
+			compares: PINNED_TO_CURRENT,
 			verdicts: pin?.baseline ?? [],
 		},
 		{
 			key: 'pin-plugin',
 			title: 'Change with the Plugin',
 			scope: conditionLabel('plugin'),
-			compares: 'Pinned → Current',
+			compares: PINNED_TO_CURRENT,
 			verdicts: pin?.plugin ?? [],
 		},
 	];
@@ -88,6 +89,9 @@ export function VerdictTable({
 	confidence: number;
 }) {
 	const domain = domainOfGroups(groups);
+	const showMean = groups.some(({ verdicts }) =>
+		verdicts.some(({ subjectMean }) => typeof subjectMean === 'number'),
+	);
 	const showRoots = groups.some(({ verdicts }) =>
 		verdicts.some(({ recordings }) => typeof recordings !== 'undefined'),
 	);
@@ -114,7 +118,9 @@ export function VerdictTable({
 								Roots
 							</th>
 						</Show>
-						<th class={HEAD}>Mean Score</th>
+						<Show when={showMean}>
+							<th class={HEAD}>Mean Score</th>
+						</Show>
 						<th class="w-full px-10 pb-1 font-normal">
 							<span class="flex flex-col">
 								<span class="text-center font-medium">Change in Mean Score</span>
@@ -130,17 +136,10 @@ export function VerdictTable({
 							<th
 								scope="rowgroup"
 								aria-label={`${title}. ${scope}: ${compares}.`}
-								colspan={showRoots ? 6 : 5}
+								colspan={4 + Number(showRoots) + Number(showMean)}
 								class="text-left text-xs font-normal text-muted-foreground"
 							>
-								<span class="flex items-center gap-3">
-									<span class="text-xs font-semibold text-foreground">
-										{title}
-									</span>
-									<Pill kind={scope} tone="neutral">
-										<span class="font-medium text-foreground">{compares}</span>
-									</Pill>
-								</span>
+								<ComparisonLabel title={title} scope={scope} compares={compares} />
 							</th>
 						</tr>
 						{verdicts.map(verdict => (
@@ -155,6 +154,7 @@ export function VerdictTable({
 									title={`${roleTitle(verdict.role)}, ${title}`}
 									verdict={verdict}
 									showRoots={showRoots}
+									showMean={showMean}
 									domain={domain}
 									mode={mode}
 									power={power}
@@ -188,6 +188,7 @@ function VerdictCells({
 	title,
 	verdict,
 	showRoots,
+	showMean,
 	domain,
 	mode,
 	power,
@@ -248,9 +249,11 @@ function VerdictCells({
 					</Show>
 				</td>
 			</Show>
-			<td class="pr-3">
-				<Shift from={referenceMean} to={subjectMean} />
-			</td>
+			<Show when={showMean}>
+				<td class="pr-3">
+					<Shift from={referenceMean} to={subjectMean} />
+				</td>
+			</Show>
 			<td class="px-10">
 				<IntervalPlot
 					domain={domain}
@@ -313,9 +316,11 @@ function VerdictCard({
 				</dl>
 			</Show>
 			<Show when={excluded.length > 0}>
-				<p class="text-muted-foreground">
-					Excluded without a completed run on both sides:{' '}
-					<span class="font-mono">{excluded.join(', ')}</span>
+				<p class="flex flex-wrap items-center gap-1 text-muted-foreground">
+					Excluded without a completed run on both sides
+					{excluded.map(id => (
+						<code class={TONE_CAUTION}>{id}</code>
+					))}
 				</p>
 			</Show>
 		</div>
@@ -381,6 +386,7 @@ function testText(test: RoleVerdict['test']) {
 const HEAD = 'pr-3 pb-1 font-medium';
 
 interface CellsProps {
+	readonly showMean: boolean;
 	readonly showRoots: boolean;
 	/** Unique on the page. */
 	readonly id: string;
