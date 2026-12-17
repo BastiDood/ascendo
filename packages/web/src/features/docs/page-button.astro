@@ -14,7 +14,7 @@ const { variant, page } = Astro.props;
 const previous = variant === 'previous';
 ---
 
-<div class={cn('flex max-sm:flex-auto max-sm:*:w-full', { 'ml-auto': !previous })}>
+<div class={cn('flex @max-lg:flex-auto @max-lg:*:w-full', { 'ml-auto': !previous })}>
 	<LinkButton href={page.href} variant="secondary">
 		<span class="flex w-full items-center gap-3">
 			{previous ? (

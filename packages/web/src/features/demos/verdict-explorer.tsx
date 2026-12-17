@@ -43,7 +43,7 @@ export function VerdictExplorer(props: VerdictExplorerProps) {
 	const upper = createMemo(() => Math.min(1, estimate() + half()));
 	const verdict = createMemo(() => verdictOf(role(), lower(), upper()));
 	return (
-		<div class="not-prose space-y-4 rounded-lg border bg-card p-4 text-sm">
+		<div class="not-prose @container space-y-4 rounded-lg border bg-card p-4 text-sm">
 			<div class="flex flex-wrap items-center justify-between gap-3">
 				<fieldset class="flex gap-1 rounded-md border p-0.5">
 					<legend class="sr-only">Role</legend>
@@ -70,7 +70,7 @@ export function VerdictExplorer(props: VerdictExplorerProps) {
 				<span class="font-mono text-foreground">{formatChange(-ROLES[role()].margin)}</span>
 				.
 			</p>
-			<div class="space-y-1 px-7 sm:px-10 [&>div]:min-w-0">
+			<div class="space-y-1 px-7 @lg:px-10 [&>div]:min-w-0">
 				<IntervalAxis domain={DOMAIN} />
 				{() => {
 					// The plot reads its props once. This expression reads the signals and renders it anew.
@@ -90,7 +90,7 @@ export function VerdictExplorer(props: VerdictExplorerProps) {
 					);
 				}}
 			</div>
-			<div class="grid gap-3 sm:grid-cols-2">
+			<div class="grid gap-3 @lg:grid-cols-2">
 				<RangeField
 					label="Mean Difference"
 					min={-0.4}

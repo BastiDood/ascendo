@@ -15,8 +15,8 @@ export function BudgetExplorer() {
 	const [within, setWithin] = createSignal(100 * DEFAULT_SPREAD.within);
 
 	return (
-		<div class="not-prose space-y-4 rounded-lg border bg-card p-4 text-sm">
-			<div class="grid gap-3 sm:grid-cols-2">
+		<div class="not-prose @container space-y-4 rounded-lg border bg-card p-4 text-sm">
+			<div class="grid gap-3 @lg:grid-cols-2">
 				<RangeField
 					label="Spread Between Cases (Points)"
 					min={0}
@@ -48,13 +48,13 @@ export function BudgetExplorer() {
 						});
 
 						return (
-							<li class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 sm:grid-cols-[minmax(10rem,auto)_minmax(0,1fr)_6ch]">
+							<li class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 @lg:grid-cols-[minmax(10rem,auto)_minmax(0,1fr)_6ch]">
 								<span>
 									{cases} cases, {runs} runs per side
 								</span>
 								<div
 									aria-hidden="true"
-									class="col-span-full row-start-2 h-2 overflow-hidden rounded-sm bg-muted sm:col-span-1 sm:row-auto"
+									class="col-span-full row-start-2 h-2 overflow-hidden rounded-sm bg-muted @lg:col-span-1 @lg:row-auto"
 								>
 									<div
 										class="h-full rounded-sm bg-series-1"

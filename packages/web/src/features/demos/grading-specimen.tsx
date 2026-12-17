@@ -93,7 +93,7 @@ export function GradingSpecimen() {
 										</span>
 									</td>
 									<td class="pr-4 text-right">
-										<span class={cn('text-loss', { 'text-gain': score === 1 })}>
+										<span class={score === 1 ? 'text-gain' : 'text-loss'}>
 											{formatRate(score)}
 										</span>
 									</td>
