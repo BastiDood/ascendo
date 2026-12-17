@@ -1,15 +1,33 @@
 import type { JSX } from '@solidjs/web';
-import { cn } from 'tailwind-variants';
+import { tv } from 'tailwind-variants';
 
-const PILL_TONE = {
-	neutral: { pill: 'border-border', kind: 'border-border bg-muted text-muted-foreground' },
-	caution: { pill: 'border-caution/40', kind: 'border-caution/40 bg-caution/10 text-caution' },
-};
+const pillStyle = tv({
+	slots: {
+		pill: 'inline-flex items-stretch overflow-hidden border whitespace-nowrap',
+		shade: 'flex items-center border-r',
+	},
+	variants: {
+		tone: {
+			neutral: {
+				pill: 'border-border',
+				shade: 'border-border bg-muted text-muted-foreground',
+			},
+			caution: {
+				pill: 'border-caution/40',
+				shade: 'border-caution/40 bg-caution/10 text-caution',
+			},
+		},
+		compact: {
+			true: { pill: 'h-4 rounded-sm text-xs leading-none *:px-1.5' },
+			false: { pill: 'h-6 rounded-md *:px-2' },
+		},
+	},
+});
 
 interface PillProps {
 	readonly compact?: boolean;
 	readonly kind: JSX.Element;
-	readonly tone: keyof typeof PILL_TONE;
+	readonly tone: keyof typeof pillStyle.variants.tone;
 	/** A sentence that explains the badge on hover. */
 	readonly title?: string;
 	readonly children: JSX.Element;
@@ -17,17 +35,11 @@ interface PillProps {
 
 /** A badge in two segments: its kind on a shaded segment, then its value after a divider. */
 export function Pill({ kind, tone, compact = false, title, children }: PillProps) {
-	const { pill, kind: shade } = PILL_TONE[tone];
+	const { pill, shade } = pillStyle({ tone, compact });
+
 	return (
-		<span
-			class={cn(
-				'inline-flex items-stretch overflow-hidden border whitespace-nowrap',
-				compact ? 'h-4 rounded-sm text-xs leading-none *:px-1.5' : 'h-6 rounded-md *:px-2',
-				pill,
-			)}
-			title={title}
-		>
-			<span class={cn('flex items-center border-r', shade)}>{kind}</span>
+		<span class={pill()} title={title}>
+			<span class={shade()}>{kind}</span>
 			<span class="flex min-w-0 items-center gap-1.5">{children}</span>
 		</span>
 	);

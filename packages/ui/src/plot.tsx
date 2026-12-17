@@ -1,6 +1,6 @@
 import type { JSX } from '@solidjs/web';
 import { Show } from 'solid-js';
-import { cn } from 'tailwind-variants';
+import { cn, tv } from 'tailwind-variants';
 
 import { positionOf, type Axis } from './axis.ts';
 
@@ -9,6 +9,18 @@ export interface Scales {
 	readonly x: (value: number) => number;
 	readonly y: (value: number) => number;
 }
+
+const panelStyle = tv({
+	base: '@container grid w-full grid-cols-[auto_auto_minmax(0,1fr)] gap-x-2 gap-y-1 text-xs',
+	variants: { endLabels: { true: 'pr-10', false: 'pr-3' } },
+});
+
+const gridLine = tv({
+	variants: {
+		axis: { x: 'w-px', y: 'h-px' },
+		highlight: { true: 'bg-foreground/50', false: 'bg-border' },
+	},
+});
 
 interface PanelProps {
 	/** Absent where a grid of panels titles its columns instead. */
@@ -81,13 +93,7 @@ export function Panel({
 	} satisfies Scales;
 	const rows = [...y.ticks].toReversed();
 	return (
-		<figure
-			aria-label={label}
-			class={cn(
-				'@container grid w-full grid-cols-[auto_auto_minmax(0,1fr)] gap-x-2 gap-y-1 text-xs',
-				endLabels === true ? 'pr-10' : 'pr-3',
-			)}
-		>
+		<figure aria-label={label} class={panelStyle({ endLabels: endLabels === true })}>
 			<Show when={typeof title !== 'undefined'}>
 				<figcaption class="col-start-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
 					<h3 class="flex items-baseline gap-2 text-sm font-medium">{title}</h3>
@@ -106,20 +112,14 @@ export function Panel({
 				<span class="flex flex-col justify-between">
 					{rows.map(tick => (
 						<span
-							class={cn(
-								'h-px',
-								zero === true && tick === 0 ? 'bg-foreground/50' : 'bg-border',
-							)}
+							class={gridLine({ axis: 'y', highlight: zero === true && tick === 0 })}
 						/>
 					))}
 				</span>
 				<span class="flex justify-between">
 					{x.ticks.map(tick => (
 						<span
-							class={cn(
-								'w-px',
-								zero === true && tick === 0 ? 'bg-foreground/50' : 'bg-border',
-							)}
+							class={gridLine({ axis: 'x', highlight: zero === true && tick === 0 })}
 						/>
 					))}
 				</span>
@@ -217,9 +217,7 @@ function ColumnBands({
 					class="invisible stroke-foreground/40 peer-hover:visible peer-focus-visible:visible"
 				/>
 				<foreignObject x={at} width="100%" height="100%" class={CARD_LAYER}>
-					<span class={cn(CARD, left < 50 ? 'translate-x-2' : '-translate-x-full -ml-2')}>
-						{card}
-					</span>
+					<span class={cardStyle({ side: left < 50 ? 'right' : 'left' })}>{card}</span>
 				</foreignObject>
 			</svg>
 		);
@@ -228,8 +226,17 @@ function ColumnBands({
 
 const TARGET_LAYER = 'pointer-events-none size-full overflow-visible hover:z-10 focus-within:z-10';
 const CARD_LAYER = 'invisible overflow-visible peer-hover:visible peer-focus-visible:visible';
-const CARD =
-	'block w-max max-w-full rounded-md border bg-popover px-2.5 py-2 text-left text-xs wrap-anywhere shadow-md';
+const cardStyle = tv({
+	base: 'block w-max max-w-full rounded-md border bg-popover px-2.5 py-2 text-left text-xs wrap-anywhere shadow-md',
+	variants: {
+		side: {
+			left: '-translate-x-full -ml-2',
+			right: 'translate-x-2',
+			above: '-translate-x-[var(--point,50%)] -mt-3 -translate-y-full',
+			below: '-translate-x-[var(--point,50%)] translate-y-3',
+		},
+	},
+});
 
 interface PointCardProps extends Pick<PlotPoint, 'label' | 'card'> {
 	readonly left: number;
@@ -261,15 +268,7 @@ function PointCard({ left, top, label, card }: PointCardProps) {
 					'[--point:attr(x_type(<percentage>))] not-supports-[x:attr(x_type(<percentage>))]:[x:50%]',
 				)}
 			>
-				<span
-					class={cn(
-						CARD,
-						'-translate-x-[var(--point,50%)]',
-						top < 50 ? 'translate-y-3' : '-mt-3 -translate-y-full',
-					)}
-				>
-					{card}
-				</span>
+				<span class={cardStyle({ side: top < 50 ? 'below' : 'above' })}>{card}</span>
 			</foreignObject>
 		</svg>
 	);

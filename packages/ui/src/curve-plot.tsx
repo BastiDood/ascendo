@@ -1,5 +1,6 @@
 import { formatRate } from '@ascendo/format';
 import type { JSX } from '@solidjs/web';
+import { tv } from 'tailwind-variants';
 
 import { axisOf, type Axis } from './axis.ts';
 import { DOT_REFERENCE, DOT_SUBJECT } from './charts.tsx';
@@ -26,6 +27,24 @@ interface CurvePlotProps {
 }
 
 const RATE = axisOf({ min: 0, max: 1, count: 4, format: formatRate });
+
+const curve = tv({
+	slots: { line: '', points: '', dot: '' },
+	variants: {
+		condition: {
+			baseline: {
+				line: 'stroke-muted-foreground',
+				points: 'fill-card stroke-muted-foreground',
+				dot: DOT_REFERENCE,
+			},
+			plugin: {
+				line: 'stroke-foreground',
+				points: 'fill-foreground stroke-card',
+				dot: DOT_SUBJECT,
+			},
+		},
+	},
+})();
 
 /**
  * A rate of each condition by k in one panel. Each line has its dots and its last rate beside its end.
@@ -71,7 +90,7 @@ function CurveMarks({ scales, curves }: { scales: Scales; curves: readonly Condi
 			ends.push({ plugin, x, y, rate });
 		}
 
-		return { points, plugin, class: plugin ? 'stroke-foreground' : 'stroke-muted-foreground' };
+		return { points, condition, class: curve.line({ condition }) };
 	});
 
 	const [first, second] = ends;
@@ -83,17 +102,10 @@ function CurveMarks({ scales, curves }: { scales: Scales; curves: readonly Condi
 		<>
 			<Lines lines={lines} />
 			<svg class="size-full overflow-visible">
-				{lines.map(({ points, plugin }) => (
-					<g
-						class={
-							plugin
-								? 'fill-foreground stroke-card'
-								: 'fill-card stroke-muted-foreground'
-						}
-						stroke-width="2"
-					>
+				{lines.map(({ points, condition }) => (
+					<g class={curve.points({ condition })} stroke-width="2">
 						{points.map(([x, y]) => (
-							<circle cx={`${x}%`} cy={`${y}%`} r={plugin ? 6 : 4} />
+							<circle cx={`${x}%`} cy={`${y}%`} r={condition === 'plugin' ? 6 : 4} />
 						))}
 					</g>
 				))}
@@ -154,9 +166,7 @@ function columnsOf(curves: readonly ConditionCurve[]) {
 					<span class="grid grid-cols-[auto_auto_auto] items-center gap-x-2 gap-y-1">
 						{rates.map(({ condition, label, rate }) => (
 							<>
-								<span
-									class={condition === 'plugin' ? DOT_SUBJECT : DOT_REFERENCE}
-								/>
+								<span class={curve.dot({ condition })} />
 								<span>{label}</span>
 								<span class="text-right font-medium">{formatRate(rate)}</span>
 							</>
