@@ -6,7 +6,6 @@ This package is the Astro site at `https://ascendo.run/`: a landing page and the
 - Run the scripts of this package from the root with `pnpm --filter @ascendo/web <script>`. The root `pnpm check` skips this package. Run its own `check` as well.
 - Keep `typescript` on the alias of TypeScript 6. `astro check` needs the compiler API that TypeScript 7 lacks.
 - Write every class as one whole literal. Tailwind finds a class only in the text of a source.
-- Lay out each page column with the `page-frame` and `measure` utilities of `global.css`. Write no other width for a column. A page that sets its own width jumps against the others.
 
 ## Docs
 
