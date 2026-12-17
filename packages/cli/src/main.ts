@@ -10,6 +10,7 @@ import {
 	PARTS,
 	partLabel,
 	pinConflictText,
+	listCases,
 	listPins,
 	pinReport,
 	selectPin,
@@ -42,12 +43,24 @@ const MARKETPLACE = new Option(
 	'Directory with .claude-plugin/marketplace.json, or one plugin, relative to the current directory.',
 ).default('.');
 
-const asc = new Command('asc');
+const asc = new Command('asc').enablePositionalOptions().addOption(SUITE).addOption(MARKETPLACE);
+
+asc.command('list')
+	.description('List pending cases. Print one case ID per line.')
+	.argument('[globs...]', 'Select cases by ID or group.')
+	.action(async globs => {
+		const source = suiteSource();
+		using _ = await ownCheckout(source.root);
+		for (const id of await listCases({ ...source, globs })) stdout.write(`${id}\n`);
+	});
 
 asc.command('sync')
 	.description('Generate the server types in .ascendo/local/types/servers.d.ts.')
-	.addOption(SUITE)
-	.action(async ({ suite }) => {
+	.action(async () => {
+		if (asc.getOptionValueSource('marketplace') === 'cli') {
+			asc.error('--marketplace does not apply to sync.');
+		}
+		const { suite } = asc.opts();
 		const root = cwd();
 		const { output, servers, tools } = await sync({ root, suite: resolve(root, suite) });
 		stdout.write(`Wrote ${output} (${servers} servers, ${tools} tools).\n`);
@@ -70,84 +83,6 @@ asc.command('run')
 		),
 	);
 
-const pin = asc
-	.command('pin')
-	.description('Retain and select a complete full report of the whole suite for one Harness.')
-	.argument('<harness>', 'Harness ID.')
-	.argument('<id>', 'Report ID or unique prefix.')
-	.action(pinAction(pinReport));
-
-pin.command('add')
-	.description('Retain and select a report even when the Harness ID is a pin command.')
-	.argument('<harness>', 'Harness ID.')
-	.argument('<id>', 'Report ID or unique prefix.')
-	.action(pinAction(pinReport));
-
-pin.command('select')
-	.description('Restore a retained Pin without reading local reports or running the suite.')
-	.argument('<harness>', 'Harness ID.')
-	.argument('<id>', 'Retained report ID or unique prefix.')
-	.action(pinAction(selectPin));
-
-pin.command('list')
-	.description('List retained Pins by evaluation time and mark the current Pin.')
-	.argument('<harness>', 'Harness ID.')
-	.action(async (harness: string) => {
-		const entries = await listPins(cwd(), harness);
-		if (entries.length === 0) stdout.write(`No Pins for ${harness}.\n`);
-
-		for (const { report, startedAt, current } of entries) {
-			stdout.write(`${startedAt}  ${report}${current ? '  (current)' : ''}\n`);
-		}
-	});
-
-function pinAction(operation: typeof pinReport) {
-	return async (harness: string, prefix: string) => {
-		const { file, pin: selected, versions } = await operation({ root: cwd(), harness, prefix });
-
-		stdout.write(
-			`Selected report ${shortReportId(selected.report)} (${selected.startedAt}) of ${harness} at ${file}.\n`,
-		);
-
-		for (const part of PARTS) {
-			if (versions[part].length > 1) {
-				stderr.write(
-					`The pin of ${harness} mixes ${partLabel(part)} of the harness versions ${versions[part].join(', ')}.\n`,
-				);
-			}
-		}
-	};
-}
-
-asc.command('clean')
-	.description(
-		'Delete the reports, their HTML pages, the raw session logs, the leftovers of interrupted writes, and the stored sessions that the current suite no longer uses. The pins stay.',
-	)
-	.addOption(SUITE)
-	.addOption(MARKETPLACE)
-	.option(
-		'--aggressive',
-		'Keep only the stored sessions that the next run reuses and the plans of a full run of the whole suite. A revert of a plugin then runs its sessions again.',
-		false,
-	)
-	.action(async ({ suite, marketplace, aggressive }) => {
-		const root = cwd();
-		using _ = await ownCheckout(root);
-		const { sessions, bytes, directories } = await clean({
-			root,
-			suite: resolve(root, suite),
-			source: resolve(root, marketplace),
-			aggressive,
-		});
-		directories.push(await cleanHtmlReports(root));
-		if (sessions > 0) {
-			stdout.write(`Deleted ${sessions.toString()} sessions (${sizeText(bytes)}).\n`);
-		}
-		for (const directory of directories) {
-			stdout.write(`Deleted ${directory}.\n`);
-		}
-	});
-
 function modeCommand(mode: Mode, description: string) {
 	return new Command(mode)
 		.description(description)
@@ -155,16 +90,15 @@ function modeCommand(mode: Mode, description: string) {
 			'[globs...]',
 			'Run only the cases whose ID or group matches a glob, such as tracker or "*/search".',
 		)
-		.addOption(SUITE)
-		.addOption(MARKETPLACE)
 		.addOption(
 			new Option(
 				'--refresh <scope>',
 				'Replace stored runs and their recordings for the selected cases in this scope.',
 			).choices(REFRESH_SCOPES),
 		)
-		.action(async (globs, { suite, marketplace, refresh }) => {
-			const root = cwd();
+		.action(async (globs, { refresh }) => {
+			const source = suiteSource();
+			const { root } = source;
 			// Ctrl+C ends a process that waits here as usual. It holds nothing yet.
 			using _ = await shareCheckout(root);
 			using interrupt = new Interrupt();
@@ -176,9 +110,7 @@ function modeCommand(mode: Mode, description: string) {
 			let previousTotal = 0;
 
 			const runOptions = {
-				root,
-				suite: resolve(root, suite),
-				source: resolve(root, marketplace),
+				...source,
 				mode,
 				globs,
 				env,
@@ -221,6 +153,94 @@ function modeCommand(mode: Mode, description: string) {
 			for (const message of messages) stderr.write(`${message}\n`);
 			process.exitCode = code;
 		});
+}
+
+const pin = asc
+	.command('pin')
+	.hook('preAction', () => {
+		for (const name of ['suite', 'marketplace']) {
+			if (asc.getOptionValueSource(name) === 'cli') {
+				asc.error(`--${name} does not apply to pin.`);
+			}
+		}
+	})
+	.description('Retain and select a complete full report of the whole suite for one Harness.')
+	.argument('<harness>', 'Harness ID.')
+	.argument('<id>', 'Report ID or unique prefix.')
+	.action(pinAction(pinReport));
+
+pin.command('add')
+	.description('Retain and select a report even when the Harness ID is a pin command.')
+	.argument('<harness>', 'Harness ID.')
+	.argument('<id>', 'Report ID or unique prefix.')
+	.action(pinAction(pinReport));
+
+pin.command('select')
+	.description('Restore a retained Pin without reading local reports or running the suite.')
+	.argument('<harness>', 'Harness ID.')
+	.argument('<id>', 'Retained report ID or unique prefix.')
+	.action(pinAction(selectPin));
+
+function pinAction(operation: typeof pinReport) {
+	return async (harness: string, prefix: string) => {
+		const { file, pin: selected, versions } = await operation({ root: cwd(), harness, prefix });
+
+		stdout.write(
+			`Selected report ${shortReportId(selected.report)} (${selected.startedAt}) of ${harness} at ${file}.\n`,
+		);
+
+		for (const part of PARTS) {
+			if (versions[part].length > 1) {
+				stderr.write(
+					`The pin of ${harness} mixes ${partLabel(part)} of the harness versions ${versions[part].join(', ')}.\n`,
+				);
+			}
+		}
+	};
+}
+
+pin.command('list')
+	.description('List retained Pins by evaluation time and mark the current Pin.')
+	.argument('<harness>', 'Harness ID.')
+	.action(async (harness: string) => {
+		const entries = await listPins(cwd(), harness);
+		if (entries.length === 0) stdout.write(`No Pins for ${harness}.\n`);
+
+		for (const { report, startedAt, current } of entries) {
+			stdout.write(`${startedAt}  ${report}${current ? '  (current)' : ''}\n`);
+		}
+	});
+
+asc.command('clean')
+	.description(
+		'Delete the reports, their HTML pages, the raw session logs, the leftovers of interrupted writes, and the stored sessions that the current suite no longer uses. The pins stay.',
+	)
+	.option(
+		'--aggressive',
+		'Keep only the stored sessions that the next run reuses and the plans of a full run of the whole suite. A revert of a plugin then runs its sessions again.',
+		false,
+	)
+	.action(async ({ aggressive }) => {
+		const source = suiteSource();
+		const { root } = source;
+		using _ = await ownCheckout(root);
+		const { sessions, bytes, directories } = await clean({
+			...source,
+			aggressive,
+		});
+		directories.push(await cleanHtmlReports(root));
+		if (sessions > 0) {
+			stdout.write(`Deleted ${sessions.toString()} sessions (${sizeText(bytes)}).\n`);
+		}
+		for (const directory of directories) {
+			stdout.write(`Deleted ${directory}.\n`);
+		}
+	});
+
+function suiteSource() {
+	const root = cwd();
+	const { suite, marketplace } = asc.opts();
+	return { root, suite: resolve(root, suite), source: resolve(root, marketplace) };
 }
 
 /** Ctrl+C aborts the invocation until disposal, so that a later Ctrl+C ends the process as usual. */
