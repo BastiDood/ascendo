@@ -2,12 +2,42 @@
 
 A Grader scores one finished Run from 0 to 1. A score below 1 fails that check.
 
-Choose what a failed check should do. Code Graders, presets, and Judges accept both settings. Each defaults to `false` and applies even at weight zero.
+Code Graders, presets, and Judges accept two independent settings even at weight zero. Set `zeroOnFailure: true` to give the Run a Run Score of 0 in either Condition on failure. It defaults to `false`. Set `maxFailureRate` to enforce a Plugin failure limit without changing the Run Score or pass. Set both when both consequences apply.
 
-- Set `zeroOnFailure: true` to give the Run a Run Score of 0 in either Condition.
-- Set `propagateOnFailure: true` to flag the Case and fail `asc run` if the check fails on any Plugin Run. This setting alone leaves the Run Score unchanged.
+## Failure Tolerance Recipes
 
-Set either flag under `grader` in the Suite or Group `+config.ts` or in the front matter of `+prompt.md`. Each Grader inherits each flag independently. Override either flag in the code Grader's export or the Judge's front matter. Use `false` to disable an inherited `true`.
+Set `grader.maxFailureRate` in the Suite or Group `+config.ts` or in the Case front matter of `+prompt.md`. Set `maxFailureRate` directly on a Code Grader or in a Judge's front matter. Each level inherits the nearest value. A ratio replaces the whole inherited ratio. Each Grader in each Case must meet its own limit for each Harness. Successes elsewhere cannot offset a breach.
+
+| Goal                        | Value of `maxFailureRate`  | Result                                                            |
+| --------------------------- | -------------------------- | ----------------------------------------------------------------- |
+| Observe only                | Omit at every level        | No failure limit applies.                                         |
+| Inherit                     | Omit locally               | Use the enclosing setting.                                        |
+| Clear a limit               | `null`                     | Disable the inherited limit here. Descendants can set another.    |
+| Never write before approval | `{ failures: 0, per: 1 }`  | One observed violation blocks the command even on an errored Run. |
+| Allow one miss in three     | `{ failures: 1, per: 3 }`  | Allow one miss in three, four, or five Runs. Six allow two.       |
+| Allow up to 10% misses      | `{ failures: 1, per: 10 }` | Allow no misses until ten Runs.                                   |
+| Require half to pass        | `{ failures: 1, per: 2 }`  | A tie passes.                                                     |
+
+For example, allow one missed timeline in three Plugin Runs across each Case in `+cases/refunds/`.
+
+```ts
+// +cases/refunds/+config.ts
+export default {
+	grader: { maxFailureRate: { failures: 1, per: 3 } },
+};
+```
+
+To clear the inherited limit for one Judge, use an unquoted null in its front matter. A quoted `"null"` is a string and fails validation. Omit the key to inherit.
+
+```yaml
+---
+maxFailureRate: null
+---
+```
+
+Both numbers must be safe integers. Use a positive `per` and a `failures` value from zero through `per`. The ratio sets a limit. It never requests more Runs. Both Modes use the final planned Plugin sample. Each reused or fresh Attempt counts once even if an expected Trigger did not fire. A Judge contributes one majority decision. The Baseline and Pin do not enter the count.
+
+Choose a limit before inspecting results. This rule checks the observed sample. It cannot establish a population failure rate. Suppose an agent gets a refund amount right on 95% of independent Runs. An exact Code Grader sees two or more misses in three Runs with probability 0.725%. Across 529 independent Cases the chance of at least one such breach is about 98%. Shared Recordings can change that probability. Apply broad defaults only when every affected check should block the command.
 
 Changing only a Grader failure default preserves cached scores and Votes. A change to effective `zeroOnFailure` changes the Case definition for the Pin. Enforcement alone preserves the comparison. An edit to Code Grader source still counts. A Code Grader without `cache: true` also makes every Judge file in `+graders/` count as source.
 
@@ -15,7 +45,7 @@ Each `.ts` or `.md` file directly in the `+graders/` directory of a Case is one 
 
 ## Code Graders
 
-A `.ts` Grader default-exports a `Grader` from `@ascendo/core`. It needs a `check` function. `weight` (default 1), `zeroOnFailure`, `propagateOnFailure`, and `cache` (default `false`) are optional.
+A `.ts` Grader default-exports a `Grader` from `@ascendo/core`. It needs a `check` function. `weight` (default 1), `zeroOnFailure`, `maxFailureRate`, and `cache` (default `false`) are optional.
 
 ```ts
 import type { Grader } from '@ascendo/core';
@@ -23,7 +53,7 @@ import { serverReceivedToolCall } from '@ascendo/core/presets';
 
 export default {
 	zeroOnFailure: true,
-	propagateOnFailure: true,
+	maxFailureRate: { failures: 0, per: 1 },
 	check: serverReceivedToolCall({ server: 'tracker', tool: 'delete_issue', times: 0 }),
 } satisfies Grader;
 ```
@@ -116,8 +146,8 @@ A `.md` Grader is a Judge. Its body is the rubric. A model grades the Run agains
 
 Each Judge inherits the Case's effective `judge.votes`. For example, set `judge: { votes: 5 }` in a Group and `votes: 1` in one of its Judges. That Judge casts one Vote per Run. The other Judges inherit five unless their Cases override the Group default.
 
-The Judge's front matter can set `votes` (a positive integer), `weight` (default 1), `zeroOnFailure`, and `propagateOnFailure`. It can also override settings of the judging Agent Runtime under `harness.<id>`. Use the ID of the Agent Runtime that casts the Votes. The map only supplies overrides.
+The Judge's front matter can set `votes` (a positive integer), `weight` (default 1), `zeroOnFailure`, and `maxFailureRate`. It can also override settings of the judging Agent Runtime under `harness.<id>`. Use the ID of the Agent Runtime that casts the Votes. The map only supplies overrides.
 
 A Judge scores 1 when more than half of its votes are `PASS`. A tie fails. Each Agent Runtime judges its own Runs. To have another Agent Runtime judge them (e.g., one with a stronger model), name it in `judge`.
 
-When you edit a rubric or the settings of a Judge, only that Judge votes again. Changing `weight`, `zeroOnFailure`, or `propagateOnFailure` reuses the stored votes.
+When you edit a rubric or the settings of a Judge, only that Judge votes again. Changing `weight`, `zeroOnFailure`, or `maxFailureRate` reuses the stored votes.

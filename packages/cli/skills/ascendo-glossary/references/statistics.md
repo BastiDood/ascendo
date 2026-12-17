@@ -72,7 +72,7 @@ Use `waves.needed` to estimate the smallest number of Runs per Case that would r
 
 The comparison with the Pin works the same way. The only difference is that the pinned Runs take the place of the Baseline Runs. Both Roles use one test with $\delta = 0.1$:
 
-- `REGRESSED` when $U < -0.1$. A Plugin regression against the Pin gives exit code 2 unless a stop or a propagated failure takes precedence.
+- `REGRESSED` when $U < -0.1$. A Plugin regression against the Pin gives exit code 2 unless a stop or a failure limit breach takes precedence.
 - `IMPROVED` when $L > 0$.
 - `SUSTAINED` when $L > -0.1$.
 - `INCONCLUSIVE` otherwise.

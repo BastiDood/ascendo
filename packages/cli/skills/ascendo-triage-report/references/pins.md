@@ -12,7 +12,7 @@
 1. **Check the reference.** Verify that the Pin covers the intended Suite and plugin version. For a first Pin, follow the reference step above. Without a Pin there is no historical comparison.
 2. **Iterate with reuse.** Try edits with `asc run lite` or `asc run full`. Narrow the Cases with globs as needed. Resolve failures within the requested scope. Identify the candidate to confirm. Choosing the highest score across edits can select a lucky sample. A cached `full` can reuse the very Runs that favored it.
 3. **Confirm once the candidate is fixed.** Preserve the evidence behind earlier findings. Hold the plugin, Suite, and settings fixed. Run `asc run full --refresh all` without globs. Refresh replaces stored Runs and the Recordings they depend on for both Conditions. It leaves the Pin intact. Verify the new histories before interpreting the results. Confirm any later revision afresh.
-4. **Review the fresh evidence.** Check the intended improvements against the Pin and inspect Canaries for degradation. Resolve Propagated Failures. Treat `INCONCLUSIVE` as unresolved wherever the decision depends on that comparison. Recommend the confirmation report for promotion only when the evidence meets the agreed criteria.
+4. **Review the fresh evidence.** Check the intended improvements against the Pin and inspect Canaries for degradation. Resolve failure limit breaches. Treat `INCONCLUSIVE` as unresolved wherever the decision depends on that comparison. Recommend the confirmation report for promotion only when the evidence meets the agreed criteria.
 
 ## Comparisons
 
@@ -29,14 +29,14 @@ Compare counted `cases`, `excluded` IDs, and completed Run counts on both sides.
 | Exit Code | Meaning                                                                 | What to Do                                                                 |
 | --------- | ----------------------------------------------------------------------- | -------------------------------------------------------------------------- |
 | `130`     | Ctrl+C interrupted the `asc run`. This code wins over every other code. | Run again.                                                                 |
-| `3`       | A Plugin Run propagated a failure.                                      | Check the reported Grader and evidence even if the Verdict is `SUSTAINED`. |
+| `3`       | A Grader exceeded its Plugin failure limit.                             | Check the reported Grader and evidence even if the Verdict is `SUSTAINED`. |
 | `2`       | The Plugin Runs of a Role `REGRESSED` against the Pin.                  | Read the Cases with the largest drop. Identify the edit to fix or revert.  |
 | `4`       | Unresolved Plugin evidence.                                             | Check errored Runs and Cases without a completed Plugin Run.               |
 | `5`       | A Pin conflict remains.                                                 | Separate Case edits from plugin edits.                                     |
 | `1`       | Command failure or stop.                                                | Read the error and stop reason.                                            |
 | `0`       | No check blocked the Invocation.                                        | Review the evidence before accepting the candidate.                        |
 
-A stop takes precedence. For complete Invocations the order is 3, 2, 4, 5, then 0 across all Agent Runtimes. A Pin cannot waive a propagated failure.
+A stop takes precedence. For complete Invocations the order is 3, 2, 4, 5, then 0 across all Agent Runtimes. A Pin cannot waive a failure limit breach.
 
 Review `pin.changed` separately. These new or redefined Cases lack a historical comparison. They can still count in `verdicts[]`. Check the prompt and overrides, start state, Plugin Set, Server Set, Fake Servers, and Graders. Compare each Grader's effective weight and `zeroOnFailure`. Check each Judge's rubric, effective Vote count, and active judge Harness settings and overrides. Enforcement alone preserves the comparison. Check source edits separately. An uncached Code Grader makes every file in `+graders/` count including Judge front matter.
 

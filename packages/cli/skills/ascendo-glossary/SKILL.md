@@ -25,7 +25,7 @@ Use these terms to describe whether the plugin helps. Ascendo runs each Case wit
 - **Grader**: one check of a finished Run. It scores the Run from 0 to 1.
 - **Judge**: a Markdown Grader that scores 1 when a majority of model votes are `PASS`.
 - **Run Score**: the weighted mean of the Grader scores of a Run. A failed Grader with `zeroOnFailure` sets it to zero. A completed Run passes only with a score of 1.
-- **Propagated Failure**: a Grader with `propagateOnFailure` scored below 1 on a Plugin Run. Ascendo flags the Case and fails `asc run` even if the Role improved.
+- **Failure Limit**: `maxFailureRate` sets the largest allowed fraction of Plugin Attempts on which one Grader can score below 1 in one Case. Exceeding it fails `asc run` even if the Role improved.
 - **Verdict**: the result for each Role (`IMPROVED`, `SUSTAINED`, `REGRESSED`, or `INCONCLUSIVE`).
 - **Wave**: a batch that gives every Case of a Role the same number of new Runs on both sides. `asc run lite` performs one Wave and `asc run full` can add a second.
 - **Selective Confirmation** means collecting extra Runs only for Cases whose earlier results suggest a failure. Ascendo sizes Waves by Role. If you investigate a suspected failure separately, keep those results out of the original estimate of the gain.

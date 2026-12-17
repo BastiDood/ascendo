@@ -15,23 +15,23 @@ If you move a Case, its ID changes. Ascendo then runs it again. The report lists
 
 Put `+config.ts` in a Group directory to set defaults for its Cases and nested Groups. The Group must contain at least one public Case at any depth. Default-export an object with `grader` for failure settings and `judge` for the Vote count. For example, `evals/+cases/tracker/+config.ts` can set `export default { judge: { votes: 5 } };`.
 
-Each omitted key inherits from the immediate parent. Top-level Groups and Cases inherit from the Suite. Set a key in Case front matter to override the inherited default. This also applies to Cases that continue a Turn. For failure settings, use `false` to override an inherited `true`.
+Each omitted key inherits from the immediate parent. Top-level Groups and Cases inherit from the Suite. Set a key in Case front matter to override the inherited default. This also applies to Cases that continue a Turn. Use `zeroOnFailure: false` to disable zeroing. Use `maxFailureRate: null` to clear an inherited limit.
 
 ## Front Matter
 
 `+prompt.md` accepts only these keys:
 
-| Key                         | Value                                                                                                               |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `role`                      | Required. `target` or `canary`.                                                                                     |
-| `judge.votes`               | Override the inherited number of Votes per Judge. Use a positive integer.                                           |
-| `grader.zeroOnFailure`      | Override the inherited setting for zeroing the Run Score on failure.                                                |
-| `grader.propagateOnFailure` | Override the inherited setting for failing `asc run` on a failed Plugin check.                                      |
-| `triggers`                  | The skills and agents expected to fire. See [Triggers](#triggers).                                                  |
-| `harness`                   | A nonempty list of Agent Runtime IDs or a map from IDs to overrides. Omit it to run every configured Agent Runtime. |
-| `session.plugins`           | Plugins to load. Default: `session.plugins` in `+config.ts`.                                                        |
-| `session.servers`           | Replaces the `session.servers` list from `+config.ts`.                                                              |
-| `after`                     | The Turn to continue, written as `<conversation>/<turn>`.                                                           |
+| Key                     | Value                                                                                                               |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `role`                  | Required. `target` or `canary`.                                                                                     |
+| `judge.votes`           | Override the inherited number of Votes per Judge. Use a positive integer.                                           |
+| `grader.zeroOnFailure`  | Override the inherited setting for zeroing the Run Score on failure.                                                |
+| `grader.maxFailureRate` | Set a failure limit for each Grader in this Case. Use `null` to clear the inherited limit.                          |
+| `triggers`              | The skills and agents expected to fire. See [Triggers](#triggers).                                                  |
+| `harness`               | A nonempty list of Agent Runtime IDs or a map from IDs to overrides. Omit it to run every configured Agent Runtime. |
+| `session.plugins`       | Plugins to load. Default: `session.plugins` in `+config.ts`.                                                        |
+| `session.servers`       | Replaces the `session.servers` list from `+config.ts`.                                                              |
+| `after`                 | The Turn to continue, written as `<conversation>/<turn>`.                                                           |
 
 Both `harness: [claude]` and `harness: { claude: { maxTurns: 20 } }` run only Claude Code. To include Codex with its defaults, give it an empty mapping. Use the IDs from `+config.ts`. Unknown IDs fail discovery.
 
@@ -44,7 +44,9 @@ harness:
 judge:
   votes: 5
 grader:
-  propagateOnFailure: true
+  maxFailureRate:
+    failures: 0
+    per: 1
 ```
 
 A Case with `after` starts where its Turn left off. It uses the `session.plugins` and `session.servers` of the Turn and cannot set them itself. It also has no `+world.ts` or `+workspace/`.
