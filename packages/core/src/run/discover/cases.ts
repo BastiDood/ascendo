@@ -117,7 +117,7 @@ function addGrader(graders: GraderFile[], judges: GraderFile[], id: string, file
 }
 
 /** What a file directly in `+graders/` is. */
-export function graderKindOf(name: string) {
+function graderKindOf(name: string) {
 	const extension = posix.extname(name);
 	const stem = posix.basename(name, extension);
 	switch (extension) {

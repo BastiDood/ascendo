@@ -145,6 +145,7 @@ export interface Case {
 	readonly world: readonly ServerStart<Server>[];
 	readonly workspace?: string;
 	readonly graders: readonly NamedGrader[];
+	/** In Grader ID order for the Case definition. */
 	readonly judges: readonly Judge[];
 	readonly continues?: Turn;
 	/** The plugins that the plugin condition loads, sorted; a continued case loads the plugins of its turn. */
@@ -248,7 +249,6 @@ export async function discoverSuite(suite: string, plugins: readonly DiscoveredP
 export type { ConfigExport, GraderExport, JudgeFrontMatter } from './parse.ts';
 export { InvalidOverridesError } from './parse.ts';
 export type { ServerStart } from './worlds.ts';
-export { graderKindOf } from './cases.ts';
 export { turnKey } from './conversations.ts';
 export type { ExpectedTrigger } from './triggers.ts';
 

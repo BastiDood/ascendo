@@ -10,6 +10,7 @@ describe('case grouping', () => {
 			'+cases/triage/+graders/writes-summary.ts',
 			'+cases/triage/+prompt.md',
 			'+cases/triage/+workspace',
+			'+cases/triage/+graders/complete.md',
 			'+cases/triage/+graders/answers-directly.md',
 			'+cases/triage/+world.ts',
 			'+cases/triage/+graders/cites-issue.ts',
@@ -32,6 +33,7 @@ describe('case grouping', () => {
 						id: 'answers-directly.md',
 						file: '+cases/triage/+graders/answers-directly.md',
 					},
+					{ id: 'complete.md', file: '+cases/triage/+graders/complete.md' },
 				],
 			},
 		]);

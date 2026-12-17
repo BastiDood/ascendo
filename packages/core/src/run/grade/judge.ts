@@ -10,6 +10,7 @@ import { ownOverrides, type Judge } from '#run/discover/index.ts';
 import { emptySessionDirectories, type SessionPaths } from '#run/homes.ts';
 import { redactValue } from '#run/redact.ts';
 import { describeSession, ownTotals, type SessionDescription, type Totals } from '#run/session.ts';
+import type { HarnessSettings } from '#run/settings.ts';
 import { settleAll } from '#run/settle.ts';
 
 export const Verdict = z.strictObject({
@@ -18,7 +19,7 @@ export const Verdict = z.strictObject({
 });
 export type Verdict = z.infer<typeof Verdict>;
 
-export const SYSTEM_PROMPT = [
+const SYSTEM_PROMPT = [
 	'You grade one run of an AI agent.',
 	'`<grading_criteria>` holds the only criteria that the run must meet.',
 	'The working directory holds `transcript.jsonl`, the normalized main conversation of the run with one JSON message per line, and `workspace/`, the files at the end of the run.',
@@ -160,9 +161,20 @@ async function castInSlot(
 	);
 }
 
-/** The overrides that a judge gives the judge harness `harness` and its votes. */
-export function resolveJudge(harness: string, { frontMatter: { votes }, overrides }: Judge) {
-	return { overrides: ownOverrides(overrides, harness), votes };
+/** The Pin and the judgement key cover the same inputs to the Votes. */
+export function judgeInputs(
+	harness: HarnessSettings,
+	{ id, rubric, frontMatter, overrides }: Judge,
+) {
+	return {
+		rendering: 1,
+		judge: id,
+		instructions: SYSTEM_PROMPT,
+		rubric,
+		harness,
+		overrides: ownOverrides(overrides, harness.harness),
+		votes: frontMatter.votes,
+	};
 }
 
 async function castVote({ vote, rubric, overrides, paths, raw, sandbox, signal }: BallotOptions) {

@@ -73,8 +73,8 @@ export interface Invocation {
 	 * thus holds for all.
 	 */
 	readonly generations: ChainLocks<ChainGeneration>;
-	/** The digest of a `.ts` grader with `cache` by its file. */
-	readonly checkDigests: Memo<string, Promise<string>>;
+	/** The source digest of a cached Code Grader by Case and Grader ID. */
+	readonly checkDigests: Memo<Case, Memo<string, Promise<string>>>;
 	/** Several cases can continue one turn, which still records once per condition. */
 	readonly recordings: Memo<TurnJob<Turn>, Promise<Recording>>;
 }

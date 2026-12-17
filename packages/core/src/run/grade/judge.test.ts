@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { resolveJudge, tally } from './judge.ts';
+import { judgeInputs, tally } from './judge.ts';
 
 describe('judge votes', () => {
 	test('uses the sole Vote as the score', () => {
@@ -34,8 +34,8 @@ describe('judge votes', () => {
 });
 
 describe('judge settings resolution', () => {
-	test('takes the section of the judge harness from the front matter of a judge', () => {
-		expect.assertions(2);
+	test('selects the active Harness overrides and omits scoring and enforcement from Votes', () => {
+		expect.assertions(3);
 
 		const judge = {
 			id: 'fruits',
@@ -47,10 +47,26 @@ describe('judge settings resolution', () => {
 			rubric: 'Is it ripe?',
 		};
 
-		expect(resolveJudge('claude', judge)).toStrictEqual({
+		const claude = { harness: 'claude', settings: {} };
+		const inputs = judgeInputs(claude, judge);
+		expect(inputs).toMatchObject({
 			overrides: { effort: 'high' },
 			votes: 3,
 		});
-		expect(resolveJudge('codex', judge)).toStrictEqual({ overrides: {}, votes: 3 });
+		expect(judgeInputs({ harness: 'codex', settings: {} }, judge)).toMatchObject({
+			overrides: {},
+			votes: 3,
+		});
+		expect(
+			judgeInputs(claude, {
+				...judge,
+				frontMatter: {
+					...judge.frontMatter,
+					weight: 0,
+					zeroOnFailure: true,
+					propagateOnFailure: true,
+				},
+			}),
+		).toStrictEqual(inputs);
 	});
 });

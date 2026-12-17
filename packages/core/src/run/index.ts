@@ -5,10 +5,9 @@ import type { Harness } from '#adapter/harness.ts';
 import { markOf, runAttempt } from './attempt.ts';
 import { CONDITIONS } from './condition.ts';
 import { createTemplate } from './database.ts';
-import { digestWithImports } from './digest/index.ts';
 import type { Case } from './discover/index.ts';
 import { observationDigests } from './generation.ts';
-import { digestGrader } from './grade/index.ts';
+import { graderDigests } from './grade/index.ts';
 import { Homes } from './homes.ts';
 import type { Invocation, ObservedCopy } from './invocation.ts';
 import { Ledger } from './ledger.ts';
@@ -188,10 +187,7 @@ export async function runSuite({
 		templates: new Memo(async server => await createTemplate(server, config.database)),
 		listings,
 		starts,
-		graderDigests: new Memo(
-			async ({ directory: own }) => await digestWithImports(modules, own, ['+graders']),
-		),
-		checkDigests: new Memo(async file => await digestGrader(modules, file)),
+		...graderDigests(modules),
 		sharedFiles: new Memo(async evalCase => await sharedFilesOf(sources, evalCase)),
 	};
 

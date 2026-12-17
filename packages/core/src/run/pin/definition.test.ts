@@ -1,9 +1,11 @@
 import { describe, expect, test } from 'vitest';
+import { z } from 'zod';
 
 import { ServerDatabase } from '#run/database.ts';
-import type { Case, Judge } from '#run/discover/index.ts';
+import type { Case, Judge, NamedGrader } from '#run/discover/index.ts';
 import { Memo } from '#run/memo.ts';
 import type { Server } from '#run/servers/index.ts';
+import type { Settings } from '#run/settings.ts';
 
 import { caseDefinition } from './definition.ts';
 
@@ -16,102 +18,147 @@ const SETTINGS = {
 	run: { harness: 'stub', settings: {} },
 	judge: { harness: 'stub', settings: {} },
 };
+const scoring = { weight: 1, zeroOnFailure: false, propagateOnFailure: false };
+const check = {
+	id: 'answer.ts',
+	grader: { ...scoring, cache: true, check: async () => await Promise.resolve({ score: 1 }) },
+} satisfies NamedGrader;
+const judge = {
+	id: 'answer.md',
+	frontMatter: { ...scoring, votes: 3 },
+	overrides: new Map([['stub', {}]]),
+	rubric: 'Does the answer cite the docs?',
+} satisfies Judge;
 
 describe(caseDefinition, () => {
-	test('distinguishes each failure setting on each Grader with unchanged source files', async () => {
+	test('ignores Judge file edits that preserve the effective Vote and scoring inputs', async () => {
 		expect.assertions(1);
-		const digests = { docs: '1', tracker: '1' };
-		const disabled = { zeroOnFailure: false, propagateOnFailure: false };
-		const zero = { ...disabled, zeroOnFailure: true };
-		const propagate = { ...disabled, propagateOnFailure: true };
-		const policies = [
-			[disabled, disabled],
-			[zero, disabled],
-			[propagate, disabled],
-			[disabled, zero],
-			[disabled, propagate],
-		] as const;
-		const definitions = await Promise.all(
-			policies.map(
-				async ([code, judge]) =>
-					await definitionOf([docs], digests, {
-						graders: [
-							{
-								id: 'answer.ts',
-								grader: {
-									...code,
-									weight: 1,
-									cache: true,
-									check: async () => await Promise.resolve({ score: 1 }),
-								},
-							},
-						],
-						judges: [
-							{
-								id: 'answer.md',
-								frontMatter: { ...judge, votes: 1, weight: 1 },
-								overrides: new Map([['stub', {}]]),
-								rubric: 'Does the answer cite the docs?',
-							},
-						],
-					}),
-			),
-		);
-		const { size } = new Set(definitions);
-		expect(size).toBe(policies.length);
+		const original = await definitionOf({ judges: [judge] });
+		const edited = await definitionOf({
+			files: 'different front matter',
+			settings: { ...SETTINGS, votes: 3 },
+			judges: [
+				{
+					...judge,
+					frontMatter: { ...judge.frontMatter, propagateOnFailure: true },
+					overrides: new Map([
+						['stub', {}],
+						['other', { effort: 'high' }],
+					]),
+				},
+			],
+		});
+		expect(edited).toBe(original);
 	});
 
-	test('covers the effective Votes of each Judge independently of the Suite default', async () => {
-		expect.assertions(2);
-		const digests = { docs: '1', tracker: '1' };
-		const judge = {
-			id: 'answer.md',
-			frontMatter: { zeroOnFailure: false, propagateOnFailure: false, votes: 1, weight: 1 },
-			overrides: new Map([['stub', {}]]),
-			rubric: 'Does the answer cite the docs?',
-		} satisfies Judge;
-		const other = { ...judge, frontMatter: { ...judge.frontMatter, votes: 5 } };
-		const [original, same, changed] = await Promise.all([
-			definitionOf([docs], digests, { judges: [judge], votes: 1 }),
-			definitionOf([docs], digests, { judges: [judge], votes: 5 }),
-			definitionOf([docs], digests, { judges: [other], votes: 5 }),
+	test('distinguishes the inputs to each Judge and the active judge Harness', async () => {
+		expect.assertions(1);
+		const judges = [
+			judge,
+			{ ...judge, id: 'renamed.md' },
+			{ ...judge, rubric: 'Does the answer link the docs?' },
+			{ ...judge, frontMatter: { ...judge.frontMatter, votes: 5 } },
+			{ ...judge, overrides: new Map([['stub', { effort: 'high' }]]) },
+		];
+		const definitions = await Promise.all([
+			...judges.map(async item => await definitionOf({ judges: [item] })),
+			definitionOf({
+				judges: [judge],
+				settings: { ...SETTINGS, judge: { harness: 'stub', settings: { model: 'other' } } },
+			}),
+			definitionOf({
+				judges: [{ ...judge, overrides: new Map([['other', {}]]) }],
+				settings: { ...SETTINGS, judge: { harness: 'other', settings: {} } },
+			}),
 		]);
-		expect(same).toBe(original);
+		const { size } = new Set(definitions);
+		expect(size).toBe(definitions.length);
+	});
+
+	test('covers weight and zeroOnFailure separately for each Grader', async () => {
+		expect.assertions(1);
+		const definitions = await Promise.all([
+			definitionOf({ graders: [check], judges: [judge] }),
+			...[{ weight: 0 }, { zeroOnFailure: true }].flatMap(change => [
+				definitionOf({
+					graders: [{ ...check, grader: { ...check.grader, ...change } }],
+					judges: [judge],
+				}),
+				definitionOf({
+					graders: [check],
+					judges: [{ ...judge, frontMatter: { ...judge.frontMatter, ...change } }],
+				}),
+			]),
+		]);
+		const { size } = new Set(definitions);
+		expect(size).toBe(definitions.length);
+	});
+
+	test('ignores enforcement while retaining each cached check dependency', async () => {
+		expect.assertions(2);
+		const other = { ...check, id: 'other.ts' };
+		const mixed = { graders: [check, other], judges: [judge] };
+		const original = await definitionOf(mixed);
+		const edited = await definitionOf({
+			...mixed,
+			graders: [{ ...check, grader: { ...check.grader, propagateOnFailure: true } }, other],
+			files: 'equivalent Judge front matter',
+		});
+		const changed = await definitionOf({ ...mixed, otherSource: 'changed import' });
+		expect(edited).toBe(original);
 		expect(changed).not.toBe(original);
 	});
 
-	test('changes with the set of servers and the servers in it only', async () => {
-		expect.assertions(3);
+	test('keeps raw Judge files when any Code Grader can read them', async () => {
+		expect.assertions(1);
+		const uncached = { id: 'read.ts', grader: { ...check.grader, cache: false } };
+		const mixed = { graders: [check, uncached], judges: [judge] };
+		const original = await definitionOf(mixed);
+		const changed = await definitionOf({ ...mixed, files: 'different front matter' });
+		expect(changed).not.toBe(original);
+	});
 
-		const [key, outside, inside, wider] = await Promise.all([
-			definitionOf([docs], { docs: '1', tracker: '1' }),
-			definitionOf([docs], { docs: '1', tracker: '2' }),
-			definitionOf([docs], { docs: '2', tracker: '1' }),
-			definitionOf([docs, tracker], { docs: '1', tracker: '1' }),
+	test('covers the full Server Set and only the trace outside it', async () => {
+		expect.assertions(5);
+		const withCode = { graders: [check] };
+		const [original, same, code, trace, outside, inside, wider] = await Promise.all([
+			definitionOf({ judges: [judge] }),
+			definitionOf({ judges: [judge], trackerTool: 'lookup' }),
+			definitionOf(withCode),
+			definitionOf({ ...withCode, trackerTool: 'lookup' }),
+			definitionOf({ ...withCode, trackerDigest: '2' }),
+			definitionOf({ ...withCode, docsDigest: '2' }),
+			definitionOf({ ...withCode, set: [docs, tracker] }),
 		]);
-
-		expect(outside).toBe(key);
-		expect(inside).not.toBe(key);
-		expect(wider).not.toBe(key);
+		expect(same).toBe(original);
+		expect(trace).not.toBe(code);
+		expect(outside).toBe(code);
+		expect(inside).not.toBe(code);
+		expect(wider).not.toBe(code);
 	});
 });
 
-async function definitionOf(
-	set: readonly Server[],
-	{
-		docs: docsDigest,
-		tracker: trackerDigest,
-	}: { readonly docs: string; readonly tracker: string },
-	{
-		graders = [],
-		judges = [],
-		votes = SETTINGS.votes,
-	}: {
-		readonly graders?: Case['graders'];
-		readonly judges?: readonly Judge[];
-		readonly votes?: number;
-	} = {},
-) {
+interface Inputs extends Partial<Pick<Case, 'graders' | 'judges'>> {
+	readonly settings?: Settings;
+	readonly set?: readonly Server[];
+	readonly docsDigest?: string;
+	readonly trackerDigest?: string;
+	readonly trackerTool?: string;
+	readonly files?: string;
+	readonly otherSource?: string;
+}
+
+async function definitionOf({
+	graders = [],
+	judges = [],
+	settings = SETTINGS,
+	set = [docs],
+	docsDigest = '1',
+	trackerDigest = '1',
+	trackerTool = 'search',
+	files = 'graders',
+	otherSource = 'other check and dependencies',
+}: Inputs) {
 	const evalCase = {
 		id: 'a',
 		directory: '+cases/a',
@@ -125,30 +172,48 @@ async function definitionOf(
 		judges,
 		plugins: [],
 	} satisfies Case;
+	const suite = [
+		docs,
+		{
+			...tracker,
+			tools: [
+				{
+					name: trackerTool,
+					manifest: '+tool.ts',
+					handler: '+handler.ts',
+					tool: {
+						description: 'Find issues',
+						input: z.object({}),
+						handler: () => 'None',
+					},
+				},
+			],
+		},
+	];
 	return await caseDefinition(
 		{
-			settings: { ...SETTINGS, votes },
-			servers: new Map([
-				[
-					'docs',
+			settings,
+			servers: new Map(
+				suite.map(server => [
+					server.id,
 					{
-						server: docs,
+						server,
 						digest: 'catalog',
-						full: docsDigest,
+						full: server === docs ? docsDigest : trackerDigest,
 						handlers: new Map<string, string>(),
 					},
-				],
-				[
-					'tracker',
-					{
-						server: tracker,
-						digest: 'catalog',
-						full: trackerDigest,
-						handlers: new Map<string, string>(),
-					},
-				],
-			]),
-			graderDigests: new Memo(async () => await Promise.resolve('graders')),
+				]),
+			),
+			graderDigests: new Memo(async () => await Promise.resolve(files)),
+			checkDigests: new Memo(
+				() =>
+					new Memo(
+						async id =>
+							await Promise.resolve(
+								id === 'other.ts' ? otherSource : 'answer source',
+							),
+					),
+			),
 			starts: new Map([[evalCase, { digest: 'start' }]]),
 		},
 		evalCase,

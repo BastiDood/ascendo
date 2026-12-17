@@ -30,10 +30,10 @@ import {
 	castJudge,
 	checkGrader,
 	checkOutcome,
+	judgeInputs,
 	judgeOutcome,
-	resolveJudge,
 	SharedEvidence,
-	SYSTEM_PROMPT,
+	traceInputs,
 	type GradedRun,
 } from './grade/index.ts';
 import { locationsOf, scrubbedCauses } from './history/index.ts';
@@ -64,7 +64,7 @@ import {
 	type StoredSession,
 	type StoredSessionAttempt,
 } from './store.ts';
-import { createTrace, suiteCalls, NORMALIZATION_VERSION } from './trace.ts';
+import { createTrace, suiteCalls } from './trace.ts';
 import { FIRST_WAVE } from './wave.ts';
 
 /** What one attempt shares between its grading steps. */
@@ -470,17 +470,11 @@ async function gradeEntry(
 	{ invocation: { store, checkDigests, servers }, job, generation, key }: Graded,
 	{ id }: NamedGrader,
 ) {
-	const file = join(job.case.directory, '+graders', id);
 	const gradeKey = digestValue({
-		normalization: NORMALIZATION_VERSION,
+		...traceInputs(servers),
 		session: key,
 		grader: id,
-		files: await checkDigests.get(file),
-		// The trace lists the tools of every server. The session key leaves out the servers outside the set.
-		tools: servers
-			.values()
-			.map(({ server }) => [server.id, server.tools.map(({ name }) => name)] as const)
-			.toArray(),
+		files: await checkDigests.get(job.case).get(id),
 	});
 	return store.grade(generation, job.attempt, gradeKey);
 }
@@ -533,18 +527,8 @@ async function openContext(
 async function judgeAttempt(graded: Graded, judge: Judge, evidence: SharedEvidence) {
 	const { invocation, job, generation, key } = graded;
 	const { store, settings } = invocation;
-	const { overrides, votes } = resolveJudge(settings.judge.harness, judge);
-
-	const judgementKey = digestValue({
-		rendering: 1,
-		session: key,
-		judge: judge.id,
-		instructions: SYSTEM_PROMPT,
-		rubric: judge.rubric,
-		harness: settings.judge,
-		overrides,
-		votes,
-	});
+	const inputs = judgeInputs(settings.judge, judge);
+	const judgementKey = digestValue({ session: key, ...inputs });
 	const entry = store.judgement(generation, job.attempt, judgementKey);
 
 	const judgement = await readOrFill(graded, entry, async () => {
@@ -552,9 +536,9 @@ async function judgeAttempt(graded: Graded, judge: Judge, evidence: SharedEviden
 		const { verdicts, sessions } = await castJudge(
 			judge.id,
 			{
-				rubric: judge.rubric,
-				overrides,
-				votes,
+				rubric: inputs.rubric,
+				overrides: inputs.overrides,
+				votes: inputs.votes,
 				logs: store.logsOf(entry.directory),
 			},
 			graded.run,
