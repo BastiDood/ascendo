@@ -170,8 +170,17 @@ Compare two cases that ask the agent to issue the refund or explain which item q
 
 Editing a turn or its world can make Ascendo record it again. If the [recording changes](/docs/cache-reuse/#recordings), every case that continues from it gets a different starting point for that condition.
 
+### Represent Dependent Cases
+
+Use a common ancestor turn to tell Ascendo that cases can succeed or fail together. Ascendo follows every `after` link back to the first turn. A case after `order-support/find-order` and a case after `order-support/review-items` share a start even though the second case resumes a later turn. The same rule applies at every depth. Two separate first turns in one conversation count as two starts.
+
+If the cases have no natural opening exchange, you can add a short setup turn such as "Acknowledge this request and wait for the order details." Point each branch at that turn. This adds a real message and a recording in each condition. Check that it leaves the task intact. There is no separate setting to group cases for scoring.
+
+> [!WARNING] The First Message Is Part of the Test
+> Suppose you want to know whether the plugin fires on the first message of a new session. A setup turn turns that message into a follow-up. Keep the original prompt first. If those cases depend on one another, Ascendo cannot represent that dependence without changing the test. Inspect the individual results and use a separate analysis for the combined effect.
+
 > [!TIP]
-> Each case keeps equal weight in its role's verdict. Cases that continue the same first turn can inherit the same mistake. Their score differences can move together, which can make the reported interval look narrower than it would across more independent starts. See [Suite Design](/docs/suite-design/#count-distinct-scenarios) and [Reports](/docs/reports/#root-recordings).
+> Compare the number of cases with the number of distinct starts in [Reports](/docs/reports/#root-recordings). Check the [assumptions](/docs/verdicts/#assumptions) before interpreting the verdict.
 
 ### Verify the Premise
 

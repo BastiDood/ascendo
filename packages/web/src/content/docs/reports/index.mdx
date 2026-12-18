@@ -66,7 +66,7 @@ Both suites below have 18 cases and nine root recordings per condition. Each blo
 
 <RootRecordings />
 
-A single lookup affects more than half the cases in the concentrated suite. Even a large gain can leave the verdict `INCONCLUSIVE` if most of the evidence comes from one lookup. If two or more cases count and all branch from one lookup, the report shows the full range from -100% to +100%.
+A single lookup affects more than half the cases in the concentrated suite. Even a large gain can leave the verdict `INCONCLUSIVE` if most of the evidence comes from one lookup. If two or more cases count and all branch from one lookup, the report shows the full range from -100% to +100%. For a [pin comparison](#pins), extra starts help only if their cases also match the pin.
 
 More runs help estimate how reliably the agent handles the orders in your suite. To test whether the skill works across different orders, [vary the starting points](/docs/suite-design/#count-distinct-scenarios). For example, include a partially shipped order and an order with several similar items. Separate recordings of the same lookup can still leave both situations untested.
 
@@ -74,9 +74,9 @@ More runs help estimate how reliably the agent handles the orders in your suite.
 
 A [wave](/docs/glossary/#wave) adds a batch of runs to each case in a role. Use the terminal's recommendation to decide [what to try next](/docs/verdicts/#run-planning).
 
-- Compare **Detectable** with the smallest change you care about.
+- Compare **Estimated Detectable Effect** with the smallest change you care about. When cases share a start, the [wave planner](/docs/verdicts/#run-planning) also checks how much the individual cases disagree. Its estimate can exceed the target even when the verdict interval is narrow.
 - If you reached the run limit in `lite`, try `asc run full`. If a full evaluation reaches the limit, consider raising `maxRuns` to the suggested count.
-- If the report calls for more cases, [add cases](/docs/cases/). More runs of the same cases will not help.
+- If the report calls for more cases, [add independent starts](/docs/suite-design/#count-distinct-scenarios). More branches under the same opening reuse its recording.
 
 ### Read the Flags
 

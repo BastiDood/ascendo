@@ -55,6 +55,11 @@ Use code graders when you can check a fact directly. A [judge](/docs/graders/#ju
 
 ## Plan the Case Count
 
+Check the [assumptions behind a verdict](/docs/verdicts/#assumptions) before spending the run budget.
+
+> [!WARNING] A Moving Test Set
+> Suppose you write a harder case after every success and stop at the first failure. That is useful for finding bugs. The fraction of failures on that path cannot estimate how often users will see the bug. For that question, set aside a representative suite before tuning the plugin. If the test must adapt to each response, use an evaluation designed for adaptive sampling.
+
 ### Add Cases before Runs
 
 Suppose you can spend 144 [runs](/docs/glossary/#run) on refund targets. Each allocation below spends 72 runs on the baseline and 72 with the plugin. You can test 24 cases three times per side, 12 cases six times, or 8 cases nine times. These are planning examples. Ascendo [chooses the number of runs](/docs/verdicts/#run-planning) from the results of the first wave.
@@ -63,7 +68,7 @@ Refund outcomes can vary in two ways. The plugin might help with damaged goods m
 
 <BudgetExplorer client:visible />
 
-Set **Spread Between Cases** to zero. All three allocations give the same estimate of precision because the total run count stays fixed. Raise the spread to see the benefit of more cases. The explorer uses a [planning approximation](#the-math) for independent cases and runs. The report computes the verdict from the finished runs.
+Set **Spread Between Cases** to zero. All three allocations give the same estimate of precision because the total run count stays fixed. Raise the spread to see the benefit of more cases. The explorer uses a [planning approximation](#the-math) for independent cases and runs. The report computes the verdict from the completed runs of counted cases.
 
 When the report says `needs-cases`, add distinct cases. More runs can only reduce the noise within them. When it says `max-runs`, `needed` estimates how many runs per case would meet the detection target.
 
@@ -74,11 +79,37 @@ Vary the policy decisions and starting states. A damaged mug in one order and an
 Cases that branch from the same first turn share its [recording](/docs/glossary/#recording). A mistake in the initial order lookup can make every branch fail. Eighteen cases across nine starts with two cases each cover more histories than 18 across three starts with six cases each. The extra starts can cost more recording sessions. New cases also take time to write. Equal counts in the budget comparison only fix the number of graded runs.
 
 > [!TIP]
-> Keep branches when you want to compare decisions after the same history. Make each variant test a different decision. When the earlier messages do not matter, give the case its own world to save the cost of a recording.
+> Keep branches when you want to compare decisions after the same history. Use a [common first turn](/docs/cases/#represent-dependent-cases) to express dependence. Give independent cases their own worlds when the earlier messages do not matter.
+
+### A Branching Onboarding Skill
+
+Suppose `/onboarding` asks for a team, a template, and a region. The user picks one option at each step. A mistaken team selection can put every later choice in the wrong account. Test the final configuration on each path you select. Give the team question its own case if you also need to measure how often the agent asks it correctly. A setup turn has no graders.
+
+> [!WARNING] Branch Coverage and Independent Starts
+> Two teams, three templates, and two regions give 12 paths. Choose the combinations you care about before the evaluation. Even if you cover all 12, a single shared first turn gives you only one opening per condition. If those paths are the only cases in the role, the verdict stays `INCONCLUSIVE` when they all count. You can still inspect the scores and [enforce requirements](/docs/graders/#enforcement-recipes) on each path. To measure improvement across histories, include independent starts.
+
+> [!WARNING] The Menu Can Change
+> "The second one" might select a different template in the two conditions. Name the template if the goal is to test that choice. If the position itself matters, check what each recording actually offered. A fixed tree cannot choose the next user message dynamically from the menu the agent produced. Use an interactive evaluation if you need that behavior.
+
+Consider 512 cases that each follow ten recorded turns. Each row divides the cases evenly among independent starts. The paths under each start share as many turns as possible before they split into pairs at each remaining step. Each percentage shows how often a target verdict was `IMPROVED` in 2,000 simulated suites for that setting.
+
+| Starts | Paths per start | No gain | Better opening | Better final reply |
+| -----: | --------------: | ------: | -------------: | -----------------: |
+|      1 |             512 |      0% |             0% |                 0% |
+|      8 |              64 |      0% |             0% |                 0% |
+|     64 |               8 |    0.1% |          17.8% |               4.2% |
+|    128 |               4 |      0% |          34.1% |              17.0% |
+
+Both improvements raised the expected score by about 11.7 percentage points. A better final reply still depends on everything that went before it. In this example, an early mistake spoils every later reply. Repeating only that reply cannot undo the mistake.
+
+> [!NOTE] Why Keep the Shared History?
+> With one start and no gain, treating the 512 paths as independent would have produced a false `IMPROVED` in 32.6% of suites. Grouping them correctly left every verdict `INCONCLUSIVE`. Use the branches to locate failures. To test whether an improvement carries across users, add genuinely different starts such as teams with different permissions. Copying the same opening into more files adds no new scenario.
+
+See [the simulation assumptions](#onboarding-simulation) before applying these numbers to your suite.
 
 ### Plan Enough Canaries
 
-A canary verdict can rule out a drop of 10 percentage points or more. Suppose every order-status canary passes all three runs on each side in the first wave. With 12 canaries the verdict is `SUSTAINED`. With eight it is `INCONCLUSIVE`. Give each role at least two distinct cases so Ascendo can measure how much the effect varies across tasks.
+A canary verdict can rule out a drop of 10 percentage points or more. Suppose every independent order-status canary passes all three runs on each side in the first wave. With 12 canaries the verdict is `SUSTAINED`. With eight it is `INCONCLUSIVE`. If all 12 branch from one lookup, the scores stay the same but the interval spans the full range. Give each role distinct starts.
 
 ### Keep Runs from Erroring
 
@@ -102,4 +133,14 @@ Moving runs to more cases reduces the first term. The second stays the same. The
 
 The formula assumes independent cases and independent repetitions within each condition. Cases whose scores rise and fall together can supply less evidence than their count suggests.
 
-[Verdicts](/docs/verdicts/#the-math) has the full statistics: the interval, `detectable`, and the canary example of 12 versus 8 cases.
+[Verdicts](/docs/verdicts/#the-math) explains the interval, `detectable`, and the canary example of 12 versus 8 cases.
+
+### Onboarding Simulation
+
+The [onboarding example](#a-branching-onboarding-skill) uses synthetic scores. The opening succeeds 80% of the time. Each of the next nine turns succeeds 99% of the time if its parent succeeded. A failed turn makes every descendant fail. A graded reply after a successful history passes 80% of the time. The plugin raises either the opening or the final probability to 96%. Both gains equal $(0.96-0.80) \times 0.99^9 \times 0.80$.
+
+Each condition draws its own history. Each turn draws once for all its descendants. The graded replies draw independently given that history. The paths split into two at each of the last few choices. For example, eight paths share seven turns before three choices split them. All runs finish. The planner can schedule three to five runs per case on each side. The comparison that ignores ancestry uses the same completed runs.
+
+Moving the three choices to the beginning after the first turn changes how many later mistakes the eight paths share. At 64 starts the detection rate for a better final reply rose from about 4% to 9%. That layout also needed three times as many recorded turns. These figures illustrate one model of mistakes. They give no minimum number of starts for a real skill.
+
+To reproduce the layouts from an Ascendo checkout, run `pnpm --filter @ascendo/core simulate:branching`.
