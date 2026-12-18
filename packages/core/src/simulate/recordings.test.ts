@@ -48,6 +48,26 @@ test('consistent gains and losses across distinct starts still decide the Verdic
 	expect(loss.verdict).toBe('REGRESSED');
 });
 
+test('opposing branches can establish a gain while the planner still budgets for their spread', () => {
+	expect.assertions(5);
+
+	// Each pair gains 1 and loses 0.86. The mean gain of 0.07 clears the shared and pooled
+	// bounds. The paired half-width exceeds 0.11 even with no noise between Runs.
+	const roots = simulatedRoots(Array.from({ length: 120 }, () => 2));
+	const { verdict, runs, reason } = runTrial({
+		role: 'target',
+		cases: roots.size,
+		roots,
+		draw: opposingDraw,
+	});
+
+	expect(verdict.estimate).toBeCloseTo(0.07);
+	expect(verdict.verdict).toBe('IMPROVED');
+	expect(verdict.detectable).toBeLessThan(0.1);
+	expect(runs).toBe(5);
+	expect(reason).toBe('needs-cases');
+});
+
 test('the planner cannot replace distinct starts with more Runs', () => {
 	expect.assertions(5);
 	const {
@@ -95,6 +115,11 @@ test('excluded Cases can recover in the Second Wave and bring the target within 
 	expect(reason).toBe('reached');
 	expect(verdict.cases).toBe(122);
 });
+
+function opposingDraw(index: number, condition: Condition) {
+	const scores = index % 2 === 0 ? { plugin: 1, baseline: 0 } : { plugin: 0, baseline: 0.86 };
+	return { status: 'completed', score: scores[condition] } satisfies Draw;
+}
 
 function recoveringDraw(index: number, condition: Condition, attempt: number) {
 	const error = index < 2 && condition === 'plugin' && attempt < 3;

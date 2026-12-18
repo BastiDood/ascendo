@@ -3,8 +3,10 @@ import { fsum, mean, variance } from 'd3-array';
 import type { Condition } from '#run/condition.ts';
 import type { PlannedTurn } from '#run/plan/index.ts';
 
+import { Evidence } from './evidence.ts';
 import {
 	detectable,
+	MARGIN,
 	newcombe,
 	startFloor,
 	unionOf,
@@ -12,7 +14,6 @@ import {
 	type Pooled,
 	type Tally,
 } from './statistics.ts';
-import { MARGIN, unionInterval, type Evidence } from './verdict.ts';
 
 /** A role stops when the effect that it detects with 80% power is at most the margin. */
 export const TARGET = MARGIN;
@@ -79,7 +80,7 @@ interface Spread {
 	readonly cases: number;
 	readonly critical: number;
 	readonly estimate: number;
-	/** The union interval of the verdict on the same cases. */
+	/** The planner keeps the paired spread even when sibling changes cancel within a start. */
 	readonly union: Interval;
 	readonly shared: Interval | undefined;
 	readonly between: number;
@@ -124,7 +125,7 @@ export function countedCases(scores: Iterable<SizedCase>) {
 
 /**
  * The runs per case that a role plans after its first wave of `runs`. The role needs no second wave
- * when the union interval of its verdict already detects the target with 80% power. Otherwise the
+ * when the planning interval already detects the target with 80% power. Otherwise the
  * second wave goes to the fewest runs whose predicted interval does, or else to `maxRuns`. The
  * decision is made once and reads the width of the interval, never the verdict: deciding again after
  * every wave would let the stop follow the estimate and inflate the false verdicts.
@@ -196,31 +197,26 @@ function neededRuns(spread: Spread, runs: number) {
 }
 
 /** Only predict more Runs when the starting points permit the target. */
-function spreadOf(cases: readonly SizedCase[], selected: number, evidence?: Evidence) {
+function spreadOf(cases: readonly SizedCase[], selected: number, known?: Evidence) {
 	if (cases.length < 2) return;
 
-	const {
-		sample,
-		shared,
-		recordings,
-		estimate,
-		union,
-		subject: plugin,
-		reference: baseline,
-	} = evidence ??
-	unionInterval(
-		cases.map(({ baseline, plugin, root }) => ({
-			root,
-			subject: tallyOf(plugin),
-			reference: tallyOf(baseline),
-		})),
-	);
+	const evidence =
+		known ??
+		new Evidence(
+			cases.map(({ baseline, plugin, root }) => ({
+				root,
+				subject: tallyOf(plugin),
+				reference: tallyOf(baseline),
+			})),
+		);
 
+	const { recordings } = evidence;
 	if (typeof recordings !== 'undefined' && recordings.largest > 1) {
 		const starts = cases.length - recordings.cases + recordings.roots;
 		if (startFloor({ groups: starts, largest: recordings.largest, selected }) > TARGET) return;
 	}
 
+	const { sample, shared, estimate, pooled, subject: plugin, reference: baseline } = evidence;
 	if (typeof sample === 'undefined') throw new TypeError('Missing spread for two or more Cases.');
 
 	const pluginRun = perRunOf(cases, 'plugin', plugin);
@@ -236,7 +232,7 @@ function spreadOf(cases: readonly SizedCase[], selected: number, evidence?: Evid
 	return {
 		cases: cases.length,
 		estimate,
-		union,
+		union: unionOf(pooled, sample.interval, shared),
 		shared,
 		critical: sample.critical,
 		between: Math.max(0, sample.spread - noise / cases.length),

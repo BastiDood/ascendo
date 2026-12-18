@@ -4,23 +4,12 @@ import type { Writable } from 'type-fest';
 import type { PlannedTurn } from '#run/plan/index.ts';
 import { ROLES, type Role } from '#run/role.ts';
 
-import {
-	detectable,
-	newcombe,
-	paired,
-	pooledOf,
-	startInterval,
-	unionOf,
-	type Interval,
-	type Tally,
-} from './statistics.ts';
+import { Evidence, isCounted, rateOf, type CountedCase, type RecordingCounts } from './evidence.ts';
+import { detectable, MARGIN, unionOf, type Interval, type Tally } from './statistics.ts';
 
 export const VERDICTS = ['IMPROVED', 'SUSTAINED', 'REGRESSED', 'INCONCLUSIVE'] as const;
 
 export type Verdict = (typeof VERDICTS)[number];
-
-/** How much lower than its reference the mean score of a canary, or of any role against the pin, may be while it holds. */
-export const MARGIN = 0.1;
 
 export interface Hypothesis {
 	readonly test: 'superiority' | 'non-inferiority' | 'non-regression';
@@ -33,11 +22,7 @@ export interface RoleVerdict extends Hypothesis {
 	/** The cases with a completed run on both sides, which the verdict counts. */
 	readonly cases: number;
 	/** Counted Cases that continue a Turn and their distinct first Recordings per Condition. */
-	readonly recordings?: {
-		readonly cases: number;
-		readonly roots: number;
-		readonly largest: number;
-	};
+	readonly recordings?: RecordingCounts;
 	/** The cases of the role without a completed run on both sides. */
 	readonly excluded: readonly string[];
 	/** The mean score of the subject over the counted cases; absent without one. */
@@ -89,17 +74,20 @@ export function judgeRole(
 ) {
 	const counted: CountedCase[] = [];
 	const excluded: string[] = [];
+
 	for (const member of members) {
 		if (!isCounted(member)) {
 			excluded.push(member.id);
 			continue;
 		}
+
 		counted.push({
 			subject: member.subject,
 			reference: member.reference,
 			root: roots?.get(member.id),
 		});
 	}
+
 	if (counted.length === 0) {
 		const verdict: RoleVerdict = {
 			role,
@@ -111,13 +99,18 @@ export function judgeRole(
 		return { verdict };
 	}
 
-	const evidence = unionInterval(counted);
-	const { estimate, union } = evidence;
+	const evidence = new Evidence(counted);
+	const { estimate, pooled, shared } = evidence;
+
+	// The paired interval assumes independent Cases. Shared branches contribute one sum per start.
+	const union = unionOf(pooled, shared ?? evidence.sample?.interval);
+
 	// A difference of scores lies in [-1, 1]. The reported interval thus does too.
 	const interval = {
 		lower: Math.max(-1, union.lower),
 		upper: Math.min(1, union.upper),
 	} satisfies Interval;
+
 	const verdict: Writable<RoleVerdict> = {
 		role,
 		...hypothesis,
@@ -131,57 +124,8 @@ export function judgeRole(
 		detectable: detectable(union, estimate),
 	};
 	if (typeof evidence.recordings !== 'undefined') verdict.recordings = evidence.recordings;
+
 	return { verdict, evidence };
-}
-
-export type Evidence = ReturnType<typeof unionInterval>;
-
-/** The planner reuses the observed spread and critical value across predictions. */
-export function unionInterval(counted: readonly CountedCase[]) {
-	const starts = new Map<PlannedTurn, number[]>();
-	const sums: number[] = [];
-	let largest = 0;
-
-	const differences = counted.map(({ subject, reference, root }) => {
-		const difference = rateOf(subject) - rateOf(reference);
-
-		if (typeof root === 'undefined') {
-			sums.push(difference);
-		} else {
-			const group = starts.getOrInsertComputed(root, () => []);
-			group.push(difference);
-			largest = Math.max(largest, group.length);
-		}
-
-		return difference;
-	});
-
-	let recordings: RoleVerdict['recordings'];
-	if (starts.size > 0) {
-		recordings = { cases: counted.length - sums.length, roots: starts.size, largest };
-	}
-
-	let shared: Interval | undefined;
-	if (largest > 1) {
-		for (const group of starts.values()) sums.push(fsum(group));
-		shared = startInterval(sums, largest, counted.length);
-	}
-
-	const subject = pooledOf(counted, ({ subject }) => subject);
-	const reference = pooledOf(counted, ({ reference }) => reference);
-	const estimate = fsum(differences) / differences.length;
-	const sample = paired(differences, estimate);
-	const pooled = newcombe(subject, reference);
-
-	return {
-		sample,
-		recordings,
-		shared,
-		estimate,
-		subject,
-		reference,
-		union: unionOf(pooled, sample?.interval, shared),
-	};
 }
 
 /** The interval of the subject minus the reference decides; an interval across `-margin` decides nothing. */
@@ -197,13 +141,6 @@ export function verdictOf({ test, margin }: Hypothesis, { lower, upper }: Interv
 		case 'non-regression':
 			return lower > 0 ? 'IMPROVED' : 'SUSTAINED';
 	}
-}
-
-/** The tallies of one counted case: a completed run on both sides. */
-export interface CountedCase {
-	readonly root?: PlannedTurn | undefined;
-	readonly subject: Tally;
-	readonly reference: Tally;
 }
 
 /** A target must beat the baseline; a canary must not fall behind it by the margin or more. */
@@ -222,20 +159,3 @@ export function hypothesisOf(role: Role) {
  * multiplicity.
  */
 export const NON_REGRESSION = { test: 'non-regression', margin: MARGIN } satisfies Hypothesis;
-
-/** The mean score of the subject minus that of the reference; absent unless both completed a run. */
-export function differenceOf(subject: Tally, reference: Tally) {
-	if (!isCounted({ subject, reference })) return;
-
-	return rateOf(subject) - rateOf(reference);
-}
-
-/** A case counts when both sides completed a run. */
-function isCounted({ subject, reference }: CountedCase) {
-	return subject.runs > 0 && reference.runs > 0;
-}
-
-/** The mean score of the completed runs of a tally; it needs a completed run. */
-function rateOf({ total, runs }: Tally) {
-	return total / runs;
-}

@@ -184,6 +184,28 @@ describe(judgeRoles, () => {
 });
 
 describe('shared Recordings', () => {
+	test('keeps Newcombe when the bound across starts alone would report a gain against the Pin', () => {
+		expect.assertions(2);
+
+		// Each pair gains 0.05 in total. The shared lower bound is
+		// 1.025 * (1/80)^(1/200) - 1 > 0. The pooled rates are too close to establish a gain.
+		const roots = new Map<string, PlannedTurn>();
+		const cases: JudgedCase[] = [];
+
+		for (let i = 0; i < 200; ++i) {
+			const root: PlannedTurn = {};
+			roots.set(`gain-${i}`, root);
+			roots.set(`loss-${i}`, root);
+			cases.push(judged(`gain-${i}`, 'target', 3, 0), judged(`loss-${i}`, 'target', 0, 2.85));
+		}
+
+		const [result] = judgeRoles(cases, () => NON_REGRESSION, roots);
+
+		assert(typeof result?.interval !== 'undefined');
+		expect(result.interval.lower).toBeCloseTo(-0.015, 3);
+		expect(result.verdict).toBe('SUSTAINED');
+	});
+
 	test('keeps Case weights when all gains come from a single start', () => {
 		expect.assertions(4);
 

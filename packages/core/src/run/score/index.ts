@@ -8,8 +8,8 @@ import type { Verdict as JudgeVerdict } from '#run/grade/judge.ts';
 import { compareTriggers, triggerKey } from '#run/invoked.ts';
 import { ROLES, type Role } from '#run/role.ts';
 
+import { differenceOf } from './evidence.ts';
 import { wilson, type Interval } from './statistics.ts';
-import { differenceOf } from './verdict.ts';
 
 export { CONFIDENCE, POWER, wilson, type Interval, type Tally } from './statistics.ts';
 export {

@@ -1,6 +1,9 @@
 import tQuantile from '@stdlib/stats-base-dists-t-quantile';
 import { Adder, variance } from 'd3-array';
 
+/** How much lower than its reference the mean score of a canary, or of any role against the pin, may be while it holds. */
+export const MARGIN = 0.1;
+
 /** The confidence of every interval of the report. */
 export const CONFIDENCE = 0.95;
 
@@ -82,6 +85,8 @@ export function wilson({ successes, runs }: Pooled) {
 	} satisfies Interval;
 }
 
+export type PairedSample = ReturnType<typeof paired>;
+
 /** The paired t-interval of the mean difference over the cases; one case has no spread to measure. */
 export function paired(differences: readonly number[], center: number) {
 	// The sample variance needs two values. It is thus absent for one case.
@@ -157,16 +162,12 @@ function criticalValue(cases: number) {
 		: criticalValues.getOrInsertComputed(cases, count => tQuantile(UPPER, count - 1));
 }
 
-/** The Verdict and every Wave prediction must cover all applicable bounds. */
-export function unionOf(
-	pooled: Interval,
-	paired: Interval | undefined,
-	shared: Interval | undefined,
-) {
+/** Span the applicable bounds. Only Wave planning can require all three. */
+export function unionOf(pooled: Interval, other: Interval | undefined, shared?: Interval) {
 	let { lower, upper } = pooled;
-	if (typeof paired !== 'undefined') {
-		lower = Math.min(lower, paired.lower);
-		upper = Math.max(upper, paired.upper);
+	if (typeof other !== 'undefined') {
+		lower = Math.min(lower, other.lower);
+		upper = Math.max(upper, other.upper);
 	}
 	if (typeof shared !== 'undefined') {
 		lower = Math.min(lower, shared.lower);
