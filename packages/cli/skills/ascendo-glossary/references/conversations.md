@@ -7,9 +7,17 @@ Use a Conversation when a Case needs history beyond what a World can set up (e.g
 
 To continue a Turn, set `after: <conversation>/<turn>` in the front matter of a Case. The Case starts where the Turn left off. It has no `+world.ts`, `+workspace/`, or `session` of its own. Injected errors still come from the World of the Conversation.
 
+## Represent Dependent Cases
+
+Give dependent Cases a common ancestor Turn. Follow each chain of `after` links back to its first Turn. Check that all intended branches reach the same Turn even across several levels. A common Group, World, or Conversation directory alone has no effect on the Verdict interval.
+
+If the branches have no natural opening exchange, add a minimal setup Turn only when the task permits it. For example, ask the agent to acknowledge the request and wait for details. This creates a real Recording in each Condition. Verify that the message preserves the premise on both sides. Report any dependence you cannot represent without changing the task.
+
 ## What a Continuing Case Measures
 
 Each Agent Runtime selects one Recording per Turn and Condition. All Runs on that side resume copies of the same history. More Runs sample responses to that history. They cannot show how often the earlier agent would create it. A Turn has no Graders of its own.
+
+Grade the intended outcome of each branch. To measure how reliably the agent performs an earlier step, give that step its own Case. Flag tasks that require the next user message to adapt to the agent's reply. A fixed Conversation cannot supply that behavior.
 
 ## Verify the Premise
 

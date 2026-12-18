@@ -42,19 +42,19 @@ Let $s_d$ be the sample standard deviation of the $d_i$. Let $t_{0.975, N-1}$ be
 - **Paired $t$ interval** over the Cases: $\bar{d} \pm t_{0.975, N-1} s_d / \sqrt{N}$. It captures how much the Cases differ from each other and thus requires at least two Cases.
 - **Newcombe interval** over all Runs of each side pooled together. It captures the random variation from Run to Run. It stays wide when every Run passes or every Run fails.
 
-$[L, U]$ spans both. A Verdict therefore never claims more than either one supports. For example, if every Canary passes every Run on both sides, the paired interval shrinks to a single point. The Newcombe interval then decides. With 12 such independent Canaries, $L = -0.096$ and the Verdict is `SUSTAINED`. With 8, $L = -0.138$ and the Verdict is `INCONCLUSIVE`.
+With independent Cases, span both intervals when available. With one Case use Newcombe alone. If any counted Cases share a first Turn, replace the paired interval with the [bound across starts](#shared-recordings) for the whole comparison. For example, if every Canary passes every Run on both sides, the paired interval shrinks to a single point. The Newcombe interval then decides. After the First Wave of three Runs per Condition for 12 such independent Canaries, $L = -0.096$ and the Verdict is `SUSTAINED`. With 8, $L = -0.138$ and the Verdict is `INCONCLUSIVE`.
 
-`detectable` is a planning estimate of the smallest true effect past the bound $-\delta$ that the test would catch 80% of the time. It uses a normal approximation. Let $h$ be the longer half of the interval. Let $z_p$ be the $p$ quantile of the standard normal distribution:
+`detectable` is the Verdict estimate of the smallest true effect past the bound $-\delta$ that the test would catch 80% of the time. It uses a normal approximation. Let $h$ be the longer side of the Verdict interval before clipping. Let $z_p$ be the $p$ quantile of the standard normal distribution:
 
 $$
 h = \max\left(\bar{d} - L, \; U - \bar{d}\right) \qquad \text{detectable} = h \left(1 + \frac{z_{0.8}}{z_{0.975}}\right) \approx 1.43 \, h
 $$
 
-A large `detectable` means the Role needs more Cases.
+Compare `detectable` with the change that matters to the User. Check the Wave stop reason before recommending more Runs or Cases.
 
 ## Precision
 
-Let $K$ be the number of Runs per Case on each side. Let $\sigma_b^2$ be the variance of the true $d_i$ across Cases. Let $\sigma_w^2$ be the variance that Run-to-Run noise adds to one $d_i$ when $K = 1$. The variance of $\bar{d}$ is:
+Assume independent Cases and independent repetitions within each Condition for this planning approximation. Let $K$ be the number of Runs per Case on each side. Let $\sigma_b^2$ be the variance of the true $d_i$ across Cases. Let $\sigma_w^2$ be the variance that Run-to-Run noise adds to one $d_i$ when $K = 1$. The variance of $\bar{d}$ is:
 
 $$
 \operatorname{Var}(\bar{d}) = \frac{1}{N} \left(\sigma_b^2 + \frac{\sigma_w^2}{K}\right)
@@ -68,32 +68,38 @@ $$
 
 `asc run lite` runs one Wave with 3 Runs per Case on each side. `asc run full` can add one more Wave per Role. Wave planning uses the comparison of Plugin Runs with Baseline Runs. The Pin comparison uses the Runs that this plan produces.
 
-1. After the first Wave, Ascendo checks each Role once. A new plan stops if fewer than two Cases count, if shared starts make the target impossible, or if `detectable` is 0.1 or less.
+1. After the First Wave, Ascendo checks each Role once. The planning interval spans Newcombe, the paired interval, and any bound across starts. Apply the detectable effect formula to this interval. A new plan stops if fewer than two Cases count, if shared starts make the target impossible, or if this planning estimate is 0.1 or less.
 2. Otherwise, Ascendo splits the spread of the $d_i$ into $\sigma_b^2$ and $\sigma_w^2$. It predicts the interval for a larger $K$ while holding any bound across starts fixed. The second Wave brings each Case up to the smallest number of Runs that reaches the target. If every prediction misses the target, the Role still goes to `maxRuns`. The First Wave can overestimate the spread.
 3. There is no third Wave. The Verdict uses every finished Run once. Deciding again after each Wave would make false Verdicts more likely.
 
 Read `verdicts[].waves.reason` in the JSON report for each Role that reached a planning decision.
 
-| Reason        | Meaning                                                                                                  |
-| ------------- | -------------------------------------------------------------------------------------------------------- |
-| `reached`     | The estimated detectable effect is 0.1 or smaller.                                                       |
-| `fell-short`  | The second Wave ran its predicted Runs below `maxRuns`. The Verdict still fell just short of the target. |
-| `max-runs`    | The Role hit `maxRuns`. More Runs would reach the target.                                                |
-| `needs-cases` | The Role needs Cases with distinct starts to reach the target.                                           |
+| Reason        | Meaning                                                                        |
+| ------------- | ------------------------------------------------------------------------------ |
+| `reached`     | The planning estimate is 0.1 or smaller.                                       |
+| `fell-short`  | The plan ended below `maxRuns`. The final planning estimate still exceeds 0.1. |
+| `max-runs`    | The Role hit `maxRuns`. More Runs would reach the target.                      |
+| `needs-cases` | The Role needs Cases with distinct starts to reach the target.                 |
 
 Use `waves.needed` to estimate the smallest number of Runs per Case that would reach the target. `max-runs` always includes it. `fell-short` includes it when such a number exists. This prediction uses the spread of completed Runs. Ascendo does not schedule those Runs automatically.
 
 ## Shared Recordings
 
-When Cases share a first Turn, the Verdict interval also covers uncertainty across distinct starts. A standalone Case counts as one start. A shared first Turn counts as one start across all its branches. One shared start leaves the full interval $[-1,1]$. Every Case keeps its weight in the estimate.
+Group counted Cases by first Turn separately for each Role and each comparison. Count each standalone Case as one start. When multiple Cases all share one start, the full interval $[-1,1]$ leaves the Verdict `INCONCLUSIVE`. Every Case keeps its weight in the estimate.
 
-Let $\mu_d$ be the expected mean change. For $G$ independent starts and $N$ Cases, let $S_g$ sum the differences under start $g$. Let $M$ be the largest group size. For $j=0,\ldots,\lceil\log_2(\sqrt G)\rceil$, set $c=M2^j$ and $a=0.025/((j+1)(j+2))$. The bound across starts intersects the intervals $[B_c(S,a),-B_c(-S,a)]$ from these scales.
+A mistake in the opening can affect every descendant. Sum the Case differences under each start to preserve equal Case weights. Averaging the starts would underweight a large group. Let $S_g$ be each total, $G$ the number of independent starts, $N$ the counted Cases, and $M$ the largest group size.
+
+Each factor $1+S_g/c$ equals one at zero change. Since $|S_g|\le M$, choosing $c\ge M$ keeps every factor nonnegative. A complete loss at scale $M$ can erase evidence for a gain. Larger scales soften both gains and losses. Independent variances add and each is at most $M^2$. Doubling reaches the resulting standard deviation bound $M\sqrt G$ in few steps. Index these scales from $j=0$.
+
+Allocate half of 5% to each direction. Favor the first scale while reserving half, then a third, then a quarter of the original tail budget for later scales. The consecutive differences $1/(j+1)-1/(j+2)$ sum to at most one. The union bound protects all scales together. Intersect them to retain the tightest endpoints. Span the intersection and Newcombe to retain protection for few Runs without tightening the shared bound. The scale grid and budget split are design choices.
+
+Set $c=M2^j$ for $j=0,\ldots,\lceil\log_2\sqrt G\rceil$ and $a=0.025/((j+1)(j+2))$. For expected mean change $\mu_d$, independence and the arithmetic-geometric mean inequality bound the expected product by $(1+N\mu_d/(Gc))^G$. Markov's inequality limits the chance that $a$ times the product exceeds this bound to $a$. Solve for $\mu_d$ and reflect the result for the opposite direction.
 
 $$
-B_c(S,a)=\frac{Gc}{N}\left[\left(a\prod_g(1+S_g/c)\right)^{1/G}-1\right]
+B_c(S,a)=\frac{Gc}{N}\left[\left(a\prod_g(1+S_g/c)\right)^{1/G}-1\right],\qquad [B_c(S,a),-B_c(-S,a)].
 $$
 
-The factors are nonnegative. Independence and the arithmetic-geometric mean inequality bound the expected product by $(1+N\mu_d/(Gc))^G$. Markov's inequality gives the bound above. The error allowances sum to at most 2.5% per tail. Dependence across starts and selective errors can undermine coverage.
+Check that starts are independent and membership stays fixed. Across Waves the argument assumes exchangeable repetitions within each start. Selective errors and selection among edits can undermine coverage. Limit the conclusion to the counted Cases. The Verdict supplies no separate inference conditional on one history.
 
 ## Pinned Comparisons
 
