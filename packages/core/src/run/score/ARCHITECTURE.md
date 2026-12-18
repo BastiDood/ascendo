@@ -50,7 +50,7 @@ Every Verdict with an interval also gives `detectable`. It estimates the smalles
 
 $$\text{detectable} = h \left(1 + \frac{z_{0.8}}{z_{0.975}}\right) \approx 1.43\,h$$
 
-Here $h = \max(\bar d - L, U - \bar d)$ is the longer side of the union before the clip. The Newcombe interval is asymmetric near 0% and 100%. The normal approximation is a planning estimate. Actual power also depends on the distribution of scores and the sampling of the Runs. The paired interval alone treats Cases as independent. The bound across starts accounts for the uncertainty from shared Recordings. The normal approximation does not guarantee 80% power for that bound.
+Here $h = \max(\bar d - L, U - \bar d)$ is the longer side of the union before the clip. The Newcombe interval is asymmetric near 0% and 100%. Compute the standard normal quantiles $z_p = \sqrt{2}\operatorname{erf}^{-1}(2p-1)$ at the exact decimal probabilities $p=0.975$ and $p=0.8$. Round each result once to the nearest binary64 value. Rounding the probabilities first can move a fractional Canary across its margin or change the Wave plan at the precision target. The normal approximation is a planning estimate. Actual power also depends on the distribution of scores and the sampling of the Runs. The paired interval alone treats Cases as independent. The bound across starts accounts for the uncertainty from shared Recordings. The normal approximation does not guarantee 80% power for that bound.
 
 ## Shared Recordings
 

@@ -3,6 +3,22 @@ import { describe, expect, test } from 'vitest';
 import { plannedRuns, sizedCasesOf, waveStopOf } from './sizing.ts';
 
 describe(plannedRuns, () => {
+	test('a fractional score at the precision target needs no Second Wave', () => {
+		expect.assertions(1);
+
+		// Opposite changes give a paired half-width of 0.06995910643261477.
+		// At 80% power the detectable effect lands exactly on the target of 0.1.
+		const score = 0.27787215486032696;
+		const gain = [score, score, score];
+		const zero = [0, 0, 0];
+		const cases = Array.from({ length: 32 }, () => [
+			{ plugin: gain, baseline: zero },
+			{ plugin: zero, baseline: gain },
+		]).flat();
+
+		expect(plannedRuns(cases, { runs: 3, maxRuns: 5 })).toBe(3);
+	});
+
 	// With every run passing, only the Newcombe interval has width: its half-width is
 	// 3.84 / (n + 3.84) over n = 12 × runs pooled runs, times 1.43 for 80% power. At 4 runs that is
 	// 0.106, above the target; at 5 runs it is 0.086.

@@ -7,14 +7,15 @@ export const CONFIDENCE = 0.95;
 const TAIL = (1 - CONFIDENCE) / 2;
 const UPPER = 1 - TAIL;
 
-/** The standard normal quantile at UPPER. The last digit matters at the Canary margin. */
-const Z = 1.959963984540054;
+// Evaluate sqrt(2) * erfinv(CONFIDENCE) at exactly 0.95 before rounding to binary64.
+const Z = 1.9599639845400543;
 
 /** The power at which a verdict reports its detectable effect and at which a role of `full` detects its target. */
 export const POWER = 0.8;
 
-/** The standard normal quantile at POWER. */
-const Z_POWER = 0.8416212335729143;
+// Evaluate sqrt(2) * erfinv(2 * POWER - 1) at exactly 0.80 before rounding to binary64.
+const Z_POWER = 0.8416212335729142;
+
 const DETECTABLE_FACTOR = 1 + Z_POWER / Z;
 
 export interface Interval {
