@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { gradeOrder } from './order.ts';
+import { gradeOrder, type Match } from './order.ts';
 
 describe(gradeOrder, () => {
 	test('passes with other uses in between and with later repeats', () => {
@@ -72,8 +72,12 @@ function stepsOf(names: readonly string[], uses: readonly string[]) {
 
 /** A step that matches every use of the tool `name` in `uses`. */
 function stepOf(name: string, uses: readonly string[]) {
+	const matches: Match<string>[] = [];
+	for (const [index, value] of uses.entries()) {
+		if (value === name) matches.push({ value, index });
+	}
 	return {
 		names: [name],
-		matches: uses.flatMap((value, index) => (value === name ? [{ value, index }] : [])),
+		matches,
 	};
 }

@@ -95,12 +95,14 @@ function correlate(records: Activity['events'], dispatches: Trace['dispatches'])
 		const key = JSON.stringify([request.threadId, request.toolUseId]);
 		const unique = scoped.get(key) === 1;
 		const results = unique ? (completions.get(key) ?? []) : [];
-		const linked = (byId.get(request.toolUseId) ?? []).filter(call =>
-			typeof call.threadId === 'undefined'
-				? requests.get(request.toolUseId) === 1
-				: unique && call.threadId === request.threadId,
-		);
-		const identity = resolveTool(results, linked, request.mcp);
+		const linked = byId
+			.get(request.toolUseId)
+			?.filter(call =>
+				typeof call.threadId === 'undefined'
+					? requests.get(request.toolUseId) === 1
+					: unique && call.threadId === request.threadId,
+			);
+		const identity = resolveTool(results, linked ?? [], request.mcp);
 		toolUses.set(id, { request, completions: results, ...identity });
 	}
 

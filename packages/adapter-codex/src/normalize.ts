@@ -184,29 +184,31 @@ function* operationEvents(
 						item.exit_code === 0);
 			}
 
-			if (
-				item.type === 'McpToolCall' &&
-				typeof item.server === 'string' &&
-				typeof item.tool === 'string'
-			) {
-				completion.mcp = { server: item.server, tool: item.tool };
-				if (typeof item.arguments !== 'undefined') completion.input = item.arguments;
-			}
-			if (item.type === 'CommandExecution') {
-				if (typeof item.exit_code === 'number') completion.exitCode = item.exit_code;
-				completion.input = { command: item.command, cwd: item.cwd };
+			switch (item.type) {
+				case 'McpToolCall':
+					if (typeof item.server === 'string' && typeof item.tool === 'string') {
+						completion.mcp = { server: item.server, tool: item.tool };
+						if (typeof item.arguments !== 'undefined') {
+							completion.input = item.arguments;
+						}
+					}
+					break;
+				case 'CommandExecution':
+					if (typeof item.exit_code === 'number') completion.exitCode = item.exit_code;
+					completion.input = { command: item.command, cwd: item.cwd };
 
-				if (typeof item.parsed_cmd !== 'undefined' && item.parsed_cmd !== null) {
-					const actions = item.parsed_cmd
-						.values()
-						.filter(command => command.type === 'read')
-						.map(({ path }) => readAction(path, item.cwd))
-						.toArray();
-					if (actions.length > 0) completion.actions = actions;
-				}
-			}
-			if (item.type === 'FileChange' && typeof item.changes !== 'undefined') {
-				completion.input = item.changes;
+					if (typeof item.parsed_cmd !== 'undefined' && item.parsed_cmd !== null) {
+						const actions = item.parsed_cmd
+							.values()
+							.filter(command => command.type === 'read')
+							.map(({ path }) => readAction(path, item.cwd))
+							.toArray();
+						if (actions.length > 0) completion.actions = actions;
+					}
+					break;
+				case 'FileChange':
+					if (typeof item.changes !== 'undefined') completion.input = item.changes;
+					break;
 			}
 
 			yield completion;

@@ -415,13 +415,13 @@ function reportedCases(
 			throw new TypeError(`Missing Case definition for ${summary.id}.`);
 		}
 
-		const own = (byCase.get(summary.id) ?? []).map(
-			({ condition, generation, reuse }) =>
-				[
-					condition,
-					{ number: generation.number, reuse } satisfies ChosenGeneration,
-				] as const,
-		);
+		const chosen: ReportedCase['generations'] = {};
+		const own = byCase.get(summary.id);
+		if (typeof own !== 'undefined') {
+			for (const { condition, generation, reuse } of own) {
+				chosen[condition] = { number: generation.number, reuse };
+			}
+		}
 
 		const attempts = runs.get(summary.id) ?? [];
 		const { limits, requirements } = requirementsOf(definition);
@@ -433,7 +433,7 @@ function reportedCases(
 		results.push({
 			...summary,
 			enforcement,
-			generations: Object.fromEntries(own),
+			generations: chosen,
 		});
 	}
 

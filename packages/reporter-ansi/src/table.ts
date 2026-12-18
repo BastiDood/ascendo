@@ -58,7 +58,7 @@ export function renderAligned(tables: readonly Table[], leading: number, paint: 
 		(_, column) => max(own, widths => widths[column]) ?? 0,
 	);
 	return tables.map(({ header, numeric, rows }, index) => {
-		const widths = (own[index] ?? []).map((width, column) => shared[column] ?? width);
+		const widths = own[index]?.map((width, column) => shared[column] ?? width) ?? [];
 		const heading = header.map(text => ({ text, format: 'dim' }) satisfies Cell);
 		return [heading, ...rows].map(row =>
 			row

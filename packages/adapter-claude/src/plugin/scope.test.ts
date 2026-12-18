@@ -749,11 +749,10 @@ function partsOf(excerpts: readonly Excerpt[]) {
 /** One field of the activation of each excerpt that has one by its path. */
 function activationsOf<Key extends keyof Activation>(excerpts: readonly Excerpt[], key: Key) {
 	return Object.fromEntries(
-		excerpts
-			.values()
-			.flatMap(({ path, activation }) =>
-				typeof activation === 'undefined' ? [] : [[path, activation[key]] as const],
-			),
+		excerpts.reduce<[string, Activation[Key]][]>((entries, { path, activation }) => {
+			if (typeof activation !== 'undefined') entries.push([path, activation[key]]);
+			return entries;
+		}, []),
 	);
 }
 

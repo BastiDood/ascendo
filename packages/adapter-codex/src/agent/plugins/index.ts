@@ -66,20 +66,23 @@ export function skillsIn(
 	{ name: plugin, scope }: Pick<AgentPlugin, 'name' | 'scope'>,
 	directory: string,
 ) {
-	return scope.excerpts.flatMap(({ path, part, activation }) =>
-		(activation?.names ?? []).map(
-			name =>
-				({
-					directory: join(directory, posix.dirname(path)),
-					skill: {
-						kind: 'skill',
-						plugin,
-						name,
-						excerpt: `${plugin}:${part}:${path}`,
-					},
-				}) satisfies InstalledSkill,
-		),
-	);
+	const skills: InstalledSkill[] = [];
+	for (const { path, part, activation } of scope.excerpts) {
+		const names = activation?.names;
+		if (typeof names === 'undefined') continue;
+		for (const name of names) {
+			skills.push({
+				directory: join(directory, posix.dirname(path)),
+				skill: {
+					kind: 'skill',
+					plugin,
+					name,
+					excerpt: `${plugin}:${part}:${path}`,
+				},
+			});
+		}
+	}
+	return skills;
 }
 
 /**

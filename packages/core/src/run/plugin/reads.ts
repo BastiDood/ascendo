@@ -82,7 +82,9 @@ export function declaredReadsOf(
 		const visited = new Set(start);
 		for (const { reached } of visited) {
 			for (const path of reached) {
-				for (const other of selectors.get(path) ?? []) visited.add(other);
+				const declarations = selectors.get(path);
+				if (typeof declarations === 'undefined') continue;
+				for (const other of declarations) visited.add(other);
 			}
 		}
 

@@ -84,16 +84,15 @@ export function excerptIndexOf(plugin: string, { excerpts }: PluginScope, reads:
 		reads: new Map(
 			reads.entries().map(([file, reached]) => [
 				file,
-				closures.getOrInsertComputed(reached, () =>
-					reached
-						.values()
-						.flatMap(path => {
-							// A surface file of the closure has no excerpt to observe.
-							const ids = byPath.get(path);
-							return typeof ids === 'undefined' ? [] : ids;
-						})
-						.toArray(),
-				),
+				closures.getOrInsertComputed(reached, () => {
+					const excerpts: ExcerptId[] = [];
+					for (const path of reached) {
+						// A surface file of the closure has no excerpt to observe.
+						const ids = byPath.get(path);
+						if (typeof ids !== 'undefined') excerpts.push(...ids);
+					}
+					return excerpts;
+				}),
 			]),
 		),
 	} satisfies ExcerptIndex;
@@ -251,7 +250,9 @@ class Tally {
 				let undeclared = false;
 				for (const file of files) {
 					if (isInert(file)) {
-						for (const id of index.excerpts.get(file) ?? []) this.#excerpts.add(id);
+						const ids = index.excerpts.get(file);
+						if (typeof ids === 'undefined') continue;
+						for (const id of ids) this.#excerpts.add(id);
 						continue;
 					}
 					const reached = index.reads.get(file);

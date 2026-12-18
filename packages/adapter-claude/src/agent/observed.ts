@@ -149,7 +149,8 @@ function* textsOf(content: ToolResultBlockParam['content']) {
 		yield content;
 		return;
 	}
-	for (const block of content ?? []) {
+	if (typeof content === 'undefined') return;
+	for (const block of content) {
 		if (block.type === 'text') yield block.text;
 	}
 }

@@ -120,7 +120,9 @@ export class ModuleGraph {
 		const reached = new Set<string>();
 		for (const root of roots) {
 			if (this.#sources.has(root)) reached.add(root);
-			for (const file of this.#directories.get(root) ?? []) reached.add(file);
+			const files = this.#directories.get(root);
+			if (typeof files === 'undefined') continue;
+			for (const file of files) reached.add(file);
 		}
 
 		const resolutions = this.trace(reached);

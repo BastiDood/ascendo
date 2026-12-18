@@ -136,7 +136,9 @@ export function scopeOf({ name, files, manifests, entry }: CodexPlugin) {
 
 	const anchors = new Map<string, string>();
 	for (const { path, activation } of excerpts) {
-		for (const skill of activation?.names ?? []) {
+		const names = activation?.names;
+		if (typeof names === 'undefined') continue;
+		for (const skill of names) {
 			const other = anchors.get(skill);
 			if (typeof other !== 'undefined') {
 				throw new SkillNameError(name, skill, [other, path]);

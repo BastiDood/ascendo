@@ -89,8 +89,10 @@ async function skillFilesBelow(profile: string | undefined) {
 	if (process.platform !== 'win32' || typeof profile === 'undefined' || profile === '') return [];
 
 	const root = join(profile, '.agents', 'skills');
-	const entries = (await ifExists(async () => await readdir(root, { recursive: true }))) ?? [];
-	return entries.filter(entry => basename(entry) === 'SKILL.md').map(entry => join(root, entry));
+	const entries = await ifExists(async () => await readdir(root, { recursive: true }));
+	return typeof entries === 'undefined'
+		? []
+		: entries.filter(entry => basename(entry) === 'SKILL.md').map(entry => join(root, entry));
 }
 
 /**

@@ -35,7 +35,8 @@ export async function readHistories(home: string, session: string, record: boole
 		: await ifExists(async () => await readFile(file, 'utf8'));
 	if (typeof text !== 'undefined') histories.push({ id: session, text });
 
-	const children = (entries ?? []).filter(
+	if (typeof entries === 'undefined') return histories;
+	const children = entries.filter(
 		entry => entry.isFile() && entry.name.startsWith('agent-') && entry.name.endsWith('.jsonl'),
 	);
 	const files = await Promise.all(

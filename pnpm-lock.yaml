@@ -247,14 +247,14 @@ importers:
         specifier: ^0.5.3
         version: 0.5.3
       '@bastidood/eslint-plugin-slopstopper':
-        specifier: ^0.10.1
-        version: 0.10.1
+        specifier: ^0.11.0
+        version: 0.11.0
       '@bastidood/oxfmt-config':
         specifier: ^0.7.0
         version: 0.7.0(@astrojs/compiler-rs@0.5.3)(oxfmt@0.83.0(@astrojs/compiler-rs@0.5.3))
       '@bastidood/oxlint-config':
-        specifier: ^0.14.0
-        version: 0.14.0(@bastidood/eslint-plugin-slopstopper@0.10.1)(oxlint-plugin-eslint@1.98.0)(oxlint-tsgolint@7.0.2009)(oxlint@1.98.0(oxlint-tsgolint@7.0.2009))
+        specifier: ^0.15.0
+        version: 0.15.0(@bastidood/eslint-plugin-slopstopper@0.11.0)(oxlint-plugin-eslint@1.98.0)(oxlint-tsgolint@7.0.2009)(oxlint@1.98.0(oxlint-tsgolint@7.0.2009))
       '@bastidood/tsconfig':
         specifier: 'catalog:'
         version: 0.1.1
@@ -1021,8 +1021,8 @@ packages:
     resolution: {integrity: sha512-mE7CnaDw8d6YZeACu9N6OVAI/XJ0G4QmWGBfQ0jC+1UOvZheAwPeygLhDZ1sCce9lR4q/NuCfa4r6Jqs86Mgcg==}
     engines: {node: '>=6.9.0'}
 
-  '@bastidood/eslint-plugin-slopstopper@0.10.1':
-    resolution: {integrity: sha512-totbSCd3jkY/lcWwG2Mj72E7oJnT8kKg+EstBzo9mUtc0xHOe+cdyPbuRblLVxVaYUQupXZad3PkvV+0obmTDg==}
+  '@bastidood/eslint-plugin-slopstopper@0.11.0':
+    resolution: {integrity: sha512-D5ha34xgVbnVR4ia697vc5QBAl+MXdrUoG8UkJZJhHlIP1VF3RytOattZXvN46lUrwcawPSf4UJseMU68lu+xQ==}
 
   '@bastidood/oxfmt-config@0.7.0':
     resolution: {integrity: sha512-BvlPXf8lgMiv+Y5EPl9RO8iD//i/Hjfsb7XrTq8ueIQ/IRMwZqF7bJHkUs2hwtaXPd139cwVuDEbpc/s58FIAg==}
@@ -1036,10 +1036,10 @@ packages:
       svelte:
         optional: true
 
-  '@bastidood/oxlint-config@0.14.0':
-    resolution: {integrity: sha512-8l++uLLQOJcjurHH2/a1KnLbDeavU6CYOrsegMCHigTHy0/3Q3py9O/itNsYRqDMM1kgzba5Rbi2KADleGYH0w==}
+  '@bastidood/oxlint-config@0.15.0':
+    resolution: {integrity: sha512-E+RBGfoEdbi29jksfb242Kd5vSsKBjXuY10o644ArUY/+szR85/a5MYUn4mb1bl9uC+bNJyx3t+xkdW1Jg/bpA==}
     peerDependencies:
-      '@bastidood/eslint-plugin-slopstopper': ^0.10.1
+      '@bastidood/eslint-plugin-slopstopper': ^0.11.0
       oxlint: ~1.98.0
       oxlint-plugin-eslint: ~1.98.0
       oxlint-tsgolint: ^7.0.2008
@@ -6411,7 +6411,7 @@ snapshots:
       '@babel/helper-string-parser': 7.29.17
       '@babel/helper-validator-identifier': 7.29.17
 
-  '@bastidood/eslint-plugin-slopstopper@0.10.1':
+  '@bastidood/eslint-plugin-slopstopper@0.11.0':
     dependencies:
       '@oxlint/plugins': 1.98.0
 
@@ -6421,9 +6421,9 @@ snapshots:
     optionalDependencies:
       '@astrojs/compiler-rs': 0.5.3
 
-  '@bastidood/oxlint-config@0.14.0(@bastidood/eslint-plugin-slopstopper@0.10.1)(oxlint-plugin-eslint@1.98.0)(oxlint-tsgolint@7.0.2009)(oxlint@1.98.0(oxlint-tsgolint@7.0.2009))':
+  '@bastidood/oxlint-config@0.15.0(@bastidood/eslint-plugin-slopstopper@0.11.0)(oxlint-plugin-eslint@1.98.0)(oxlint-tsgolint@7.0.2009)(oxlint@1.98.0(oxlint-tsgolint@7.0.2009))':
     dependencies:
-      '@bastidood/eslint-plugin-slopstopper': 0.10.1
+      '@bastidood/eslint-plugin-slopstopper': 0.11.0
       oxlint: 1.98.0(oxlint-tsgolint@7.0.2009)
       oxlint-plugin-eslint: 1.98.0
       oxlint-tsgolint: 7.0.2009

@@ -401,12 +401,12 @@ function readingLines({ cases, pin }: Report, paint: Paint) {
 		for (const { source, runs, finished, errors, triggers } of readings) {
 			const counts = finished === 0 ? 'No finished runs' : `Errors ${errors}/${finished}`;
 			lines.push(`  ${source} · ${paint(errors > 0 ? 'red' : 'dim', counts)}`);
-			for (const trigger of triggers) {
-				const unexpected = trigger.unexpected ? paint('yellow', ' (Unexpected)') : '';
-				const fired = runs === 0 ? '-' : `${trigger.fired}/${runs}`;
+			for (const { unexpected, fired, label, firedMean, skippedMean } of triggers) {
+				const suffix = unexpected ? paint('yellow', ' (Unexpected)') : '';
+				const count = runs === 0 ? '-' : `${fired}/${runs}`;
 				lines.push(
-					`    \`${trigger.label}\`${unexpected} · Fired ${fired}`,
-					`    Mean When Fired ${rateText(trigger.firedMean, '-')} · Mean When Skipped ${rateText(trigger.skippedMean, '-')}`,
+					`    \`${label}\`${suffix} · Fired ${count}`,
+					`    Mean When Fired ${rateText(firedMean, '-')} · Mean When Skipped ${rateText(skippedMean, '-')}`,
 				);
 			}
 		}
@@ -422,15 +422,16 @@ function readingLines({ cases, pin }: Report, paint: Paint) {
  */
 function checkLines({ cases, runs }: Report, paint: Paint) {
 	const byCase = Map.groupBy(runs, ({ case: id }) => id);
-	const entries = cases.flatMap(({ id, role, triggers, enforcement }) => {
+	const entries: Entry[] = [];
+	for (const { id, role, triggers, enforcement } of cases) {
 		const caseRuns = byCase.get(id);
-		if (typeof caseRuns === 'undefined') return [];
+		if (typeof caseRuns === 'undefined') continue;
 
 		const flagged = new Set(enforcement.failed.flatMap(({ misses }) => misses));
 		const expected = triggers.expected.map(trigger => triggerName(trigger));
 		const conditions: RunRecord['condition'][] =
 			role === 'canary' ? ['baseline', 'plugin'] : ['plugin'];
-		return conditions.flatMap(condition => {
+		for (const condition of conditions) {
 			// Only the plugin condition can fire a trigger of the plugin.
 			const wanted = condition === 'plugin' ? expected : [];
 			const outcomes = new Map<string, { run: RunRecord; attempts: number[] }>();
@@ -447,16 +448,16 @@ function checkLines({ cases, runs }: Report, paint: Paint) {
 				}));
 				attempts.push(run.attempt);
 			}
-			return outcomes
-				.values()
-				.map(({ run, attempts }) => ({
+			for (const { run, attempts } of outcomes.values()) {
+				entries.push({
 					label: `\`${id}\` ${condition} ${formatAttempts(attempts)}`,
 					score: scoreCell(run),
 					details: detailLines(run, wanted),
-				}))
-				.toArray();
-		});
-	});
+				});
+			}
+		}
+	}
+
 	return entryLines('Runs to Check', entries, paint);
 }
 
@@ -546,11 +547,12 @@ function generationLines({ cases }: Report, paint: Paint) {
 		header: ['Case', conditionLabel('baseline'), conditionLabel('plugin'), 'Changed'],
 		numeric: [false, false, false, false],
 		rows: cases.map(({ id, generations: { baseline, plugin } }) => {
-			const changed = new Set(
-				[baseline, plugin].flatMap(generation =>
-					generation?.reuse.type === 'changed' ? generation.reuse.excerpts : [],
-				),
-			);
+			const changed = new Set<string>();
+			for (const generation of [baseline, plugin]) {
+				if (generation?.reuse.type !== 'changed') continue;
+				for (const excerpt of generation.reuse.excerpts) changed.add(excerpt);
+			}
+
 			return [
 				{ text: `\`${id}\`` },
 				reuseCell(baseline?.reuse),
@@ -641,8 +643,11 @@ function entryLines(title: string, entries: readonly Entry[], paint: Paint) {
 	const indent = ' '.repeat(INDENT.length + labelWidth + GAP.length + column);
 
 	const lines = [paint('bold', title)];
-	for (const { label, score, details } of entries) {
-		const [first = '', ...rest] = details;
+	for (const {
+		label,
+		score,
+		details: [first = '', ...rest],
+	} of entries) {
 		const cell =
 			typeof score === 'undefined' ? '' : `${padCell(score, scoreWidth, true, paint)}${GAP}`;
 		lines.push(

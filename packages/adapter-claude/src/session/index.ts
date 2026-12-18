@@ -188,22 +188,32 @@ export async function runSession({
 			messages.push(message);
 			await log(message);
 
-			if (message.type === 'system' && message.subtype === 'init') {
-				checkLoaded(plugins, message);
-				if (permissionMode === 'auto') checkTools(options, message.tools);
-				init = message;
-			}
-
-			if (message.type === 'result') {
-				result = message;
-				onTotals(reportedTotals(message));
-			}
-
-			if (
-				message.type === 'rate_limit_event' &&
-				message.rate_limit_info.status === 'rejected'
-			) {
-				onRateLimit(rateLimitOf(message.rate_limit_info));
+			switch (message.type) {
+				case 'system':
+					if (message.subtype === 'init') {
+						checkLoaded(plugins, message);
+						if (permissionMode === 'auto') checkTools(options, message.tools);
+						init = message;
+					}
+					break;
+				case 'result':
+					result = message;
+					onTotals(reportedTotals(message));
+					break;
+				case 'rate_limit_event':
+					if (message.rate_limit_info.status === 'rejected') {
+						onRateLimit(rateLimitOf(message.rate_limit_info));
+					}
+					break;
+				case 'assistant':
+				case 'auth_status':
+				case 'conversation_reset':
+				case 'prompt_suggestion':
+				case 'stream_event':
+				case 'tool_progress':
+				case 'tool_use_summary':
+				case 'user':
+					break;
 			}
 		}
 	} catch (error) {

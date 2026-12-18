@@ -83,13 +83,13 @@ export interface Entry {
  * The numbers of the numbered directories among the entries, such as attempts. They come in no
  * order. The store names a generation or an attempt by its number as `String` writes it.
  */
-export function numbersAmong(entries: Iterable<Entry>) {
-	return Iterator.from(entries).flatMap(entry => {
+export function* numbersAmong(entries: Iterable<Entry>) {
+	for (const entry of entries) {
 		const number = Number(entry.name);
 		const numbered =
 			Number.isSafeInteger(number) && number > 0 && String(number) === entry.name;
-		return entry.isDirectory() && numbered ? [number] : [];
-	});
+		if (entry.isDirectory() && numbered) yield number;
+	}
 }
 
 /** A plugin with its name and its digests under its plugin scope for the harness of the invocation. */

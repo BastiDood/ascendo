@@ -57,11 +57,16 @@ class Tally {
 	#priced = true;
 
 	add({ costUsd, usage }: Totals) {
-		for (const tokens of Object.values(usage)) {
-			this.#inputTokens += tokens.inputTokens;
-			this.#outputTokens += tokens.outputTokens;
-			this.#cacheReadInputTokens += tokens.cacheReadInputTokens;
-			this.#cacheCreationInputTokens += tokens.cacheCreationInputTokens;
+		for (const {
+			inputTokens,
+			outputTokens,
+			cacheReadInputTokens,
+			cacheCreationInputTokens,
+		} of Object.values(usage)) {
+			this.#inputTokens += inputTokens;
+			this.#outputTokens += outputTokens;
+			this.#cacheReadInputTokens += cacheReadInputTokens;
+			this.#cacheCreationInputTokens += cacheCreationInputTokens;
 		}
 		if (typeof costUsd === 'undefined') this.#priced = false;
 		else this.#costUsd.add(costUsd);

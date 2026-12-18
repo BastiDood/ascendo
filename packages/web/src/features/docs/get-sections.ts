@@ -9,10 +9,11 @@ export async function getSections() {
 	const groups = Object.groupBy(pages, ({ data }) => data.section);
 	return SECTIONS.map(section => ({
 		section,
-		pages: (groups[section] ?? []).map(entry => ({
-			entry,
-			href: `/docs/${entry.id}/`,
-		})),
+		pages:
+			groups[section]?.map(entry => ({
+				entry,
+				href: `/docs/${entry.id}/`,
+			})) ?? [],
 	}));
 }
 
