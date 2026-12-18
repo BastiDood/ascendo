@@ -42,7 +42,7 @@ class Series {
 	}
 }
 
-new Command('simulate')
+new Command('simulate:calibration')
 	.description(
 		'Run the planner and Verdicts on synthetic Suites. Exit with 1 when a calibration scenario exceeds the 2.5% false-Verdict bound.',
 	)

@@ -152,7 +152,7 @@ A Role that misses the target also names `needed` when the interval with endless
 
 The stop reads only the width of the interval, never the Verdict. The Runs of a Role count planned Attempts, errored ones included. The Second Wave never runs an errored Attempt again. It starts at the next Attempt number.
 
-`pnpm --filter @ascendo/core simulate` runs the Waves and Verdicts of core on synthetic Suites at zero Run cost. `--replications` sets the number of Suites per scenario with random outcomes. A scenario with fixed outcomes runs once. The samples use a fixed seed. Calibration checks report the 95% interval of each false-Verdict rate. The command exits with 1 when the whole interval of a calibration rate lies above 2.5%.
+`pnpm --filter @ascendo/core simulate:calibration` runs the Waves and Verdicts of core on synthetic Suites at zero Run cost. `--replications` sets the number of Suites per scenario with random outcomes. A scenario with fixed outcomes runs once. The samples use a fixed seed. Calibration checks report the 95% interval of each false-Verdict rate. The command exits with 1 when the whole interval of a calibration rate lies above 2.5%.
 
 Calibration checks include shared first Turns, unequal group sizes, independent Run errors, branches below a shared first Turn, asymmetric gains with zero mean, and catastrophic Canary losses. They run the same planner and Verdict as a Suite. Diagnostics with real gains measure the cost in detection power. Other scenarios cover fractional scores, Pins, sparse regressions, rare Triggers, reuse, and selection among edits.
 
@@ -160,9 +160,19 @@ Calibration checks include shared first Turns, unequal group sizes, independent 
 
 The Verdict measures the mean Effect across the fixed mix of Cases. Opposite changes can cancel within a start. The planner retains the paired spread as a conservative budget check. Dropping it can reduce opportunities to detect a regression against a Pin or to observe a Grader violation. Neither a Pin nor enforcement chooses the budget.
 
+Run `pnpm --filter @ascendo/core simulate:branching` to reproduce the Pin and onboarding diagnostics with fixed seeds. The Pin diagnostic compares the same First Wave with the full plan. Each of 120 independent starts has two Cases. Plugin pass probabilities are 0.85 and 0.15. The Baseline reverses them. A fixed Plugin Pin scores 1 and 0.30 respectively. Both branches lose 15 percentage points against the Pin in expectation. In 10,000 synthetic Suites the First Wave detected 4,655 regressions. The full plan averaged five Runs per Case per Condition and detected 6,310. This illustrates the cost of a smaller budget. It gives no general power guarantee.
+
 ### Why Keep the Bound Across Starts?
 
 A cluster-robust variance estimate (CR1) uses the observed spread across starts. It cannot rule out an unobserved rare failure. Consider 128 independent starts with four Targets each. Each Baseline Run passes independently with probability 0.99. Each Plugin start fails all its branches with probability 0.01. Otherwise every branch passes. The expected Effect is zero. The chance of seeing no failed Plugin start is $0.99^{128}$ or about 28%. Neither a small observed spread nor agreement among siblings warrants dropping the bound. That bound already protects the fixed Case mean under its assumptions. Adding CR1 introduces another estimate without a corresponding requirement.
+
+### Nested Choices in a Conversation
+
+A separate diagnostic covers ten Turns followed by a graded Case. Split 512 Cases evenly across 1, 8, 64, or 128 independent starts. For $b$ branches per start the last $\log_2 b$ Turns each offer two paths. Each Condition independently records a successful first Turn with probability 0.8. Each later Turn succeeds with probability 0.99 given a successful parent. Failure propagates to the whole subtree. Each Run after a successful history passes independently with probability 0.8.
+
+Each layout uses 2,000 synthetic Suites per setting. The Plugin either leaves all probabilities unchanged or raises one probability from 0.8 to 0.96. Changing the opening or the final reply gives the same expected Effect of about 0.117. At 128 starts the Verdict detects the opening gain in 681 Suites and the reply gain in 340. At one start every Verdict is `INCONCLUSIVE`. Ignoring ancestry on the same completed Runs gives 652 false `IMPROVED` Verdicts in the 2,000 Suites without a gain.
+
+Moving the splits immediately after the first Turn reduces the history shared by sibling Cases. At 64 starts the reply gain reaches `IMPROVED` in 173 Suites instead of 83. The layout uses 4,032 Turns per Condition instead of 1,344. The first Turn still determines membership.
 
 ### What a First Wave Can Identify
 

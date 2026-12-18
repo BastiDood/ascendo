@@ -6,7 +6,6 @@ import {
 	judgeRole,
 	countedCases,
 	NON_REGRESSION,
-	plannedRuns,
 	tallyOf,
 	waveStopOf,
 	type JudgedCase,
@@ -14,7 +13,9 @@ import {
 	type SizedRun,
 	type Tally,
 } from '#run/score/index.ts';
-import { DEFAULT_MAX_RUNS, FIRST_WAVE } from '#run/wave.ts';
+import { DEFAULT_MAX_RUNS } from '#run/wave.ts';
+
+import { runWaves } from './waves.ts';
 
 export interface Draw extends Pick<SizedRun, 'status' | 'score'> {
 	readonly reused?: boolean;
@@ -37,7 +38,6 @@ interface Scores extends Record<Condition, number[]> {
 
 interface Sample {
 	readonly scores: Scores[];
-	runs: number;
 	paid: number;
 	completed: number;
 	triggered?: number;
@@ -51,21 +51,11 @@ export function runTrial({ role, cases, pin, roots, draw }: Trial) {
 			plugin: [],
 			root: roots?.get(String(index)),
 		})),
-		runs: 0,
 		paid: 0,
 		completed: 0,
 	};
-	const first = drawWave(sample, draw, FIRST_WAVE);
-	const runs = plannedRuns(
-		first,
-		{
-			runs: FIRST_WAVE,
-			maxRuns: DEFAULT_MAX_RUNS,
-		},
-		cases,
-	);
-	const final = runs === FIRST_WAVE ? first : drawWave(sample, draw, runs);
 
+	const { runs, final } = runWaves(cases, (from, to) => drawWave(sample, draw, from, to));
 	const { scores, ...counts } = sample;
 	const judged = scores.map(
 		({ baseline, plugin }, index) =>
@@ -76,26 +66,29 @@ export function runTrial({ role, cases, pin, roots, draw }: Trial) {
 				reference: pin ?? tallyOf(baseline),
 			}) satisfies JudgedCase,
 	);
-	const result = judgeRole(
+
+	const { verdict, evidence } = judgeRole(
 		role,
 		typeof pin === 'undefined' ? hypothesisOf(role) : NON_REGRESSION,
 		judged,
 		roots,
 	);
+
 	// A Pin changes the reference for the Verdict. The Waves always compare against Baseline.
 	const budget = { runs, maxRuns: DEFAULT_MAX_RUNS };
 	const { reason } =
 		typeof pin === 'undefined'
-			? waveStopOf(final, budget, result.evidence)
+			? waveStopOf(final, budget, evidence)
 			: waveStopOf(final, budget);
-	return { ...result, reason, finished: cases * CONDITIONS.length * runs, ...counts };
+
+	return { verdict, reason, finished: cases * CONDITIONS.length * runs, runs, ...counts };
 }
 
 /** Append only the new Attempts. The planner counts Cases with completed Runs on both sides. */
-function drawWave(sample: Sample, draw: Trial['draw'], end: number) {
+function drawWave(sample: Sample, draw: Trial['draw'], from: number, to: number) {
 	for (const [index, scores] of sample.scores.entries()) {
 		for (const condition of CONDITIONS) {
-			for (let attempt = sample.runs; attempt < end; ++attempt) {
+			for (let attempt = from; attempt < to; ++attempt) {
 				const { score, status, reused, triggered } = draw(index, condition, attempt);
 				if (reused !== true) ++sample.paid;
 				if (typeof triggered !== 'undefined') {
@@ -108,7 +101,7 @@ function drawWave(sample: Sample, draw: Trial['draw'], end: number) {
 			}
 		}
 	}
-	sample.runs = end;
+
 	return countedCases(sample.scores);
 }
 

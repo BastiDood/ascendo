@@ -35,7 +35,8 @@
 	"scripts": {
 		"prepack": "tsdown",
 		"check": "tsc",
-		"simulate": "node src/main.ts"
+		"simulate:branching": "node src/main.branching.ts",
+		"simulate:calibration": "node src/main.calibration.ts"
 	},
 	"dependencies": {
 		"@1gr14/flat": "^0.1.4",
