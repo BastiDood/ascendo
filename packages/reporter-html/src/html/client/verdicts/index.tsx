@@ -239,6 +239,14 @@ function VerdictCells({
 										>
 											{largest}/{cases}
 										</Pill>
+										<Show when={largest === cases}>
+											<p class="text-sm whitespace-normal">
+												One shared start.{' '}
+												{verdict.test === 'non-regression'
+													? 'Independent starts must have matching cases in the pin.'
+													: 'More runs reuse the same opening. Add independent starts.'}
+											</p>
+										</Show>
 									</Show>
 								</div>
 							</Popover>
@@ -277,7 +285,7 @@ function VerdictCells({
 
 /** What the verdict tested beyond what its line shows and how many runs the waves gave the role. */
 function VerdictCard({
-	verdict: { test, margin, excluded, detectable, waves },
+	verdict: { test, margin, excluded, detectable, waves, recordings },
 	mode,
 	power,
 }: Pick<CellsProps, 'verdict' | 'mode' | 'power'>) {
@@ -306,6 +314,16 @@ function VerdictCard({
 								<dd>
 									{formatCount(waves.runs)} runs per case.{' '}
 									<WaveStopText mode={mode} stop={waves} />
+									<Show
+										when={
+											typeof recordings !== 'undefined' &&
+											recordings.largest > 1
+										}
+									>
+										{' '}
+										Wave planning also checks the spread across individual
+										cases.
+									</Show>
 								</dd>
 							</>
 						)}

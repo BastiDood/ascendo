@@ -221,18 +221,26 @@ function comparedRoleLines(
 /** Keep machine-readable reasons in the report. Show one action for each stop in the terminal. */
 export function waveLines(
 	{ mode, sizing: { target }, power }: Pick<Report, 'mode' | 'sizing' | 'power'>,
-	{ waves, detectable }: Pick<SizedVerdict, 'waves' | 'detectable'>,
+	{ waves, detectable, recordings }: Pick<SizedVerdict, 'waves' | 'detectable' | 'recordings'>,
 ) {
 	const lines: string[] = [];
 	const goal = `Target ${formatRate(target)} at ${formatRate(power)} power`;
+	const shared = typeof recordings !== 'undefined' && recordings.largest > 1;
+
 	if (typeof detectable !== 'undefined') {
-		lines.push(`Estimated Detectable Effect ${formatRate(detectable)} · ${goal}`);
-	} else if (typeof waves !== 'undefined') {
+		const effect = `Estimated Detectable Effect ${formatRate(detectable)}`;
+		lines.push(shared ? effect : `${effect} · ${goal}`);
+	} else if (!shared && typeof waves !== 'undefined') {
 		lines.push(goal);
 	}
+
 	if (typeof waves !== 'undefined') {
+		if (shared) {
+			lines.push(`Wave ${goal} · Planning also checks the spread across individual cases.`);
+		}
 		lines.push(`${count.format(waves.runs)} runs per case · ${waveGuidance(mode, waves)}`);
 	}
+
 	return lines;
 }
 
@@ -249,7 +257,7 @@ function waveGuidance(mode: Mode, stop: WaveStop) {
 				? `Use \`asc run full\` for about ${count.format(stop.needed)} runs per case.`
 				: `Raise \`maxRuns\` to about ${count.format(stop.needed)}.`;
 		case 'needs-cases':
-			return 'Add distinct cases to reach the target.';
+			return 'Add cases with independent starts to reach the target.';
 	}
 }
 
@@ -864,7 +872,7 @@ function excludedNote(excluded: readonly string[]) {
 }
 
 /** Only Cases that continue a Turn contribute to this count. */
-function recordingLines({ recordings, cases: total }: RoleVerdict, label: string) {
+function recordingLines({ recordings, cases: total, test }: RoleVerdict, label: string) {
 	if (typeof recordings === 'undefined') return [];
 	const { roots, cases, largest } = recordings;
 	const lines = [`${label}Root Recordings ${roots} per condition · Continued Cases ${cases}`];
@@ -873,6 +881,15 @@ function recordingLines({ recordings, cases: total }: RoleVerdict, label: string
 		`  Distinct Starts ${total - cases + roots}`,
 		`  Largest group: ${largest} of ${total} Cases share a common ancestor Turn.`,
 	);
+
+	if (largest === total) {
+		lines.push(
+			test === 'non-regression'
+				? '  One shared start. Independent starts must have matching cases in the pin.'
+				: '  One shared start. More runs reuse the same opening. Add independent starts.',
+		);
+	}
+
 	return lines;
 }
 

@@ -17,7 +17,26 @@ describe(waveLines, () => {
 			),
 		).toStrictEqual([
 			'Estimated Detectable Effect 23.2% \u00B7 Target 10% at 80% power',
-			'10 runs per case \u00B7 Add distinct cases to reach the target.',
+			'10 runs per case \u00B7 Add cases with independent starts to reach the target.',
+		]);
+	});
+
+	test('distinguishes the Wave target from the detectable effect for shared starts', () => {
+		expect.assertions(1);
+
+		expect(
+			waveLines(
+				{ mode: 'full', sizing: { ...sizing, maxRuns: 5 }, power: 0.8 },
+				{
+					waves: { runs: 5, reason: 'needs-cases' },
+					detectable: 0.06,
+					recordings: { cases: 240, roots: 120, largest: 2 },
+				},
+			),
+		).toStrictEqual([
+			'Estimated Detectable Effect 6%',
+			'Wave Target 10% at 80% power \u00B7 Planning also checks the spread across individual cases.',
+			'5 runs per case \u00B7 Add cases with independent starts to reach the target.',
 		]);
 	});
 

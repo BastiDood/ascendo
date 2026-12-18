@@ -59,7 +59,7 @@ function IntervalMethod({ confidence }: { confidence: number }) {
 					Paired <i>t</i>
 				</dt>
 				<dd class="text-muted-foreground">
-					Over the differences of the cases. It measures how much the cases disagree.
+					When each case starts independently, this measures how much the cases disagree.
 				</dd>
 				<dt class="font-medium">Newcombe</dt>
 				<dd class="text-muted-foreground">
@@ -68,8 +68,8 @@ function IntervalMethod({ confidence }: { confidence: number }) {
 				</dd>
 				<dt class="font-medium">Shared Recordings</dt>
 				<dd class="text-muted-foreground">
-					Cases with a common ancestor Turn can succeed or fail together. They count as
-					one start when estimating uncertainty.
+					When cases share a first turn, a bound across starts replaces the paired
+					interval. Each case still counts equally in the mean.
 				</dd>
 			</dl>
 		</div>
