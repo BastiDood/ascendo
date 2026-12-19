@@ -108,14 +108,7 @@ function addTurn(turns: TurnFile[], id: string, file: string) {
 	if (isPublic(id)) turns.push({ id, file });
 }
 
-interface Linking<Link, Linked> {
-	readonly conversation: string;
-	readonly byId: ReadonlyMap<string, Link>;
-	readonly built: Map<Link, Linked>;
-	/** The chain of turns that the current visit descends through. The error of a cycle names it. */
-	readonly visiting: string[];
-	readonly build: (turn: Link, parent: Linked | undefined) => Linked;
-}
+type BuildTurn<Link, Linked> = (turn: Link, parent: Linked | undefined) => Linked;
 
 /**
  * The builder receives the built parent, so that no caller resolves a reference again. A turn is
@@ -124,51 +117,55 @@ interface Linking<Link, Linked> {
 export function linkTurns<Link extends TurnLink, Linked>(
 	conversation: string,
 	turns: readonly Link[],
-	build: Linking<Link, Linked>['build'],
+	build: BuildTurn<Link, Linked>,
 ) {
-	const linking: Linking<Link, Linked> = {
-		conversation,
-		byId: new Map(turns.map(turn => [turn.id, turn])),
-		built: new Map<Link, Linked>(),
-		visiting: [],
-		build,
-	};
-	return turns.map(turn => visit(linking, turn));
+	const linker = new TurnLinker(conversation, turns, build);
+	return turns.map(turn => linker.visit(turn));
 }
 
-function visit<Link extends TurnLink, Linked>(linking: Linking<Link, Linked>, turn: Link): Linked {
-	const known = linking.built.get(turn);
-	if (typeof known !== 'undefined') return known;
+class TurnLinker<Link extends TurnLink, Linked> {
+	readonly #conversation: string;
+	readonly #byId: ReadonlyMap<string, Link>;
+	readonly #build: BuildTurn<Link, Linked>;
+	readonly #built = new Map<Link, Linked>();
+	/** The chain of Turns that the current visit descends through. */
+	readonly #visiting: string[] = [];
 
-	const { visiting } = linking;
-	const cycle = visiting.indexOf(turn.id);
-	if (cycle !== -1) {
-		throw new TurnCycleError(linking.conversation, [...visiting.slice(cycle), turn.id]);
+	constructor(conversation: string, turns: readonly Link[], build: BuildTurn<Link, Linked>) {
+		this.#conversation = conversation;
+		this.#byId = new Map(turns.map(turn => [turn.id, turn]));
+		this.#build = build;
 	}
 
-	visiting.push(turn.id);
-	const parent = parentOf(linking, turn);
-	visiting.pop();
+	visit(turn: Link): Linked {
+		const known = this.#built.get(turn);
+		if (typeof known !== 'undefined') return known;
 
-	const linked = linking.build(turn, parent);
-	linking.built.set(turn, linked);
-	return linked;
-}
+		const cycle = this.#visiting.indexOf(turn.id);
+		if (cycle !== -1) {
+			throw new TurnCycleError(this.#conversation, [...this.#visiting.slice(cycle), turn.id]);
+		}
 
-function parentOf<Link extends TurnLink, Linked>(
-	linking: Linking<Link, Linked>,
-	{ id, after }: Link,
-) {
-	if (typeof after === 'undefined') return;
+		this.#visiting.push(turn.id);
+		const parent = this.#parentOf(turn);
+		this.#visiting.pop();
 
-	const parent = linking.byId.get(after);
-	if (typeof parent !== 'undefined') return visit(linking, parent);
+		const linked = this.#build(turn, parent);
+		this.#built.set(turn, linked);
+		return linked;
+	}
 
-	const { conversation } = linking;
-	throw new TurnReferenceError(
-		`Turn ${referenceOf(conversation, id)}`,
-		referenceOf(conversation, after),
-	);
+	#parentOf({ id, after }: Link) {
+		if (typeof after === 'undefined') return;
+
+		const parent = this.#byId.get(after);
+		if (typeof parent !== 'undefined') return this.visit(parent);
+
+		throw new TurnReferenceError(
+			`Turn ${referenceOf(this.#conversation, id)}`,
+			referenceOf(this.#conversation, after),
+		);
+	}
 }
 
 function referenceOf(conversation: string, turn: string) {
