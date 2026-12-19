@@ -37,7 +37,6 @@ export function normalizeMessages(prompt: string, messages: readonly Frame[]) {
 	let current: PendingMessage = { role: 'user', parts: [{ type: 'text', text: prompt }] };
 	const normalized: Message[] = [current];
 	let responseId: string | undefined;
-
 	for (const frame of mainFrames(messages)) {
 		if (frame.type === 'user') {
 			if (current.role !== 'user') {
@@ -136,12 +135,13 @@ function toUserPart(block: UserBlock): TranscriptPart[] {
 }
 
 function textOf(content: ToolResultContent) {
-	if (typeof content === 'undefined' || typeof content === 'string') return content;
+	if (typeof content !== 'object') return content;
 
 	const texts: string[] = [];
 	for (const block of content) {
 		if (block.type === 'text') texts.push(block.text);
 	}
+
 	if (texts.length > 0) return texts.join('\n');
 }
 

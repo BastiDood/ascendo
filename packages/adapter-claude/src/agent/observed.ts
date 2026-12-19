@@ -144,12 +144,11 @@ function* toolResultsOf(messages: Iterable<ThreadMessage>) {
 }
 
 /** The text of a tool result: the text itself, or each text block of its content. */
-function* textsOf(content: ToolResultBlockParam['content']) {
+function* textsOf(content: ToolResultBlockParam['content'] = []) {
 	if (typeof content === 'string') {
 		yield content;
 		return;
 	}
-	if (typeof content === 'undefined') return;
 	for (const block of content) {
 		if (block.type === 'text') yield block.text;
 	}

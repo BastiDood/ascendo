@@ -225,6 +225,7 @@ export function scopeOf({ name, directory, entry, paths, manifests, settings, do
 	);
 
 	const layout = layoutOf(name, paths);
+	// oxlint-disable-next-line slopstopper/no-premature-declaration -- validate the root skill before any early return
 	const rootRuns = rootSkillRuns(layout, documents);
 	const { command = [], agent = [] } = Object.groupBy(documents.entries(), ([path]) =>
 		kindOf(layout, path),
@@ -232,6 +233,7 @@ export function scopeOf({ name, directory, entry, paths, manifests, settings, do
 	const skillPrompts = documents.entries().reduce<Prompt[]>((skills, [anchor, read]) => {
 		const origin = layout.origins.get(anchor);
 		if (typeof origin === 'undefined') return skills;
+
 		const { attributes, body } = read.prompt();
 		skills.push({
 			anchor,
@@ -336,6 +338,7 @@ export function scopeOf({ name, directory, entry, paths, manifests, settings, do
 function layoutOf(plugin: string, paths: readonly string[]) {
 	const miscased = paths.find(path => isMiscased(path));
 	if (typeof miscased !== 'undefined') throw new PluginFileError(plugin, miscased, 'case');
+
 	const spellings = Map.groupBy(
 		paths.filter(path => posix.basename(path).toLowerCase() === SKILL_FILE.toLowerCase()),
 		path => directoryOf(path),
@@ -355,6 +358,7 @@ function layoutOf(plugin: string, paths: readonly string[]) {
 	for (const [skillDirectory, { skillFiles }] of loaded) {
 		if (skillFiles.length > 1) throw new PluginFileError(plugin, skillDirectory, 'duplicate');
 	}
+
 	const rooted = !paths.some(path => isAtOrBelow(SKILLS, path));
 	const layout = {
 		rooted,
@@ -381,6 +385,7 @@ function layoutOf(plugin: string, paths: readonly string[]) {
 			throw new PluginFileError(plugin, path, 'inexact');
 		}
 	}
+
 	const root = spellings.get('')?.find(path => path !== SKILL_FILE);
 	if (rooted && typeof root !== 'undefined') throw new PluginFileError(plugin, root, 'inexact');
 	return layout;
@@ -406,6 +411,7 @@ function isMiscased(path: string) {
 function rootSkillRuns({ rooted }: Layout, documents: Plugin['documents']) {
 	const read = documents.get(SKILL_FILE);
 	if (!rooted || typeof read === 'undefined') return false;
+
 	const { attributes, body } = read.prompt();
 	const { length } = inlineCommands(body);
 	return attributes.hooks || length > 0;
@@ -414,6 +420,7 @@ function rootSkillRuns({ rooted }: Layout, documents: Plugin['documents']) {
 /** The agent that the `agent` setting names. Its body is in every session. */
 function mainAgentOf(plugin: string, { agent }: Plugin['settings'], agents: readonly Anchor[]) {
 	if (typeof agent === 'undefined') return [];
+
 	const [main, ...rest] = agents.filter(({ activation: { names } }) =>
 		names.some(own => {
 			const qualified = `${plugin}:${own}`;
@@ -504,7 +511,9 @@ function promptOf({ anchor, place, attributes, body, hooks }: Prompt) {
 function namesOf({ namespace, leaf }: Place, { name }: Attributes) {
 	const [, ...within] = namespace;
 	const primary = [...within, leaf].join(':');
+
 	if (name === '') return [primary];
+
 	const alias = [...within, ownNameOf(namespace, name)].join(':');
 	return alias === primary ? [primary] : [primary, alias];
 }
@@ -524,6 +533,7 @@ function agentOf(
 ) {
 	const { size } = new Set(skills);
 	if (size > PRELOAD_LIMIT) throw new PluginFileError(plugin, anchor, 'limit');
+
 	const preloads = skills.map(preload => {
 		const [match, ...rest] =
 			[preload, `${plugin}:${preload}`]
