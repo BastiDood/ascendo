@@ -36,6 +36,7 @@ export async function readHistories(home: string, session: string, record: boole
 	if (typeof text !== 'undefined') histories.push({ id: session, text });
 
 	if (typeof entries === 'undefined') return histories;
+
 	const children = entries.filter(
 		entry => entry.isFile() && entry.name.startsWith('agent-') && entry.name.endsWith('.jsonl'),
 	);

@@ -167,7 +167,6 @@ export function decideComparison(
 	const perfect = { numerator: 1n, denominator: 1n };
 	let change: Difference;
 	let ceiling: Difference | undefined;
-
 	switch (policy) {
 		case 'minPassRateChange': {
 			const baseline = rate(evidence.baseline);
@@ -183,6 +182,7 @@ export function decideComparison(
 			if (typeof evidence.missing !== 'undefined') {
 				return { ...active, decision: 'unresolved', reason: evidence.missing };
 			}
+
 			const previous = rate(evidence.pinnedPlugin);
 			if (typeof previous === 'undefined') {
 				return { ...active, decision: 'unresolved', reason: 'missing-pinned-plugin' };
@@ -196,10 +196,12 @@ export function decideComparison(
 			if (typeof baseline === 'undefined') {
 				return { ...active, decision: 'unresolved', reason: 'incomplete-baseline' };
 			}
+
 			const pinnedBaseline = rate(evidence.pinnedBaseline);
 			if (typeof pinnedBaseline === 'undefined') {
 				return { ...active, decision: 'unresolved', reason: 'missing-pinned-baseline' };
 			}
+
 			const pinnedEffect = difference(previous, pinnedBaseline);
 			change = difference(difference(plugin, baseline), pinnedEffect);
 			ceiling = difference(difference(perfect, baseline), pinnedEffect);

@@ -71,6 +71,7 @@ export function compareTriggers(
 ) {
 	const byPlugin = compareCodeUnits(aPlugin, bPlugin);
 	if (byPlugin !== 0) return byPlugin;
+
 	const byKind = compareCodeUnits(aKind, bKind);
 	return byKind === 0 ? compareCodeUnits(aName, bName) : byKind;
 }

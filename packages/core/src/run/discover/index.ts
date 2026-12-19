@@ -240,7 +240,6 @@ export async function discoverSuite(suite: string, plugins: readonly DiscoveredP
 		),
 	);
 	const linked = cases.map(evalCase => linkCase(evalCase, turns, links));
-
 	const used = new Set([...linked, ...turns.values()].flatMap(({ plugins }) => plugins));
 	checkFakes(plugins, used, new Set(servers.map(({ id }) => id)));
 
@@ -442,6 +441,7 @@ function linkConversation(
 					world: parent.world,
 				} satisfies Turn;
 			}
+
 			const owner = `Turn ${id}/${turnId}`;
 			return {
 				id: turnId,
@@ -468,6 +468,7 @@ function linkCase(
 	const owner = `Case ${evalCase.id}`;
 	const { harness } = evalCase;
 	const ownScopes = scopes.filter(([id]) => harness.has(id));
+
 	if (typeof after === 'undefined') {
 		const set = pluginSetOf(owner, fallback, known, session?.plugins);
 		const linked: Writable<Case> = {
@@ -529,6 +530,7 @@ async function loadMarkdown<FrontMatter extends { harness?: HarnessSelection }>(
 
 async function loadWorld(suite: string, file: string | undefined) {
 	const empty: WorldExport = {};
+
 	if (typeof file === 'undefined') return empty;
 
 	const { default: world } = await importModule(suite, file, WorldModule);

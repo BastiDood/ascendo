@@ -36,7 +36,6 @@ describe('settings resolution', () => {
 		expect.assertions(1);
 
 		const { judge } = resolveSettings({ ...HAIKU, judge: OPUS }, { concurrency: 1, votes: 5 });
-
 		expect(judge).toStrictEqual({ harness: 'stub', settings: { model: 'opus' } });
 	});
 });

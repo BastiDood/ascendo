@@ -187,6 +187,7 @@ async function loadPlugin(root: string, project: Project, listing?: Listing) {
 	const loaded = { name: first.name, root, ...listed } satisfies LoadedPlugin;
 	const paths = manifests.map(({ manifest }) => manifest);
 	if (read.has(CODEX_FILE)) paths.push(join(root, CODEX_FILE));
+
 	const ignored = paths.find(path => !isListed(loaded, path));
 	if (typeof ignored !== 'undefined') {
 		throw new PluginSourceError(

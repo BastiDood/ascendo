@@ -94,10 +94,13 @@ export function reportLines(report: Report, paint: Paint) {
 			heading,
 			...issues.map(issue => {
 				if (!('grader' in issue)) return `  \`${issue.case}\`  No completed Plugin Run`;
+
 				const name = `  \`${issue.case}\`  \`${issue.grader}\``;
+
 				if (!('policy' in issue)) {
 					return `${name}  Plugin ${formatAttempts(kind === 'failed' ? issue.misses : issue.incomplete)}`;
 				}
+
 				const { policy, reason } = issue;
 				const note =
 					typeof reason === 'undefined' ? '' : ` · ${COMPARISON_REASONS[reason]}`;
@@ -226,7 +229,6 @@ export function waveLines(
 	const lines: string[] = [];
 	const goal = `Target ${formatRate(target)} at ${formatRate(power)} power`;
 	const shared = typeof recordings !== 'undefined' && recordings.largest > 1;
-
 	if (typeof detectable !== 'undefined') {
 		const effect = `Estimated Detectable Effect ${formatRate(detectable)}`;
 		lines.push(shared ? effect : `${effect} · ${goal}`);
@@ -363,6 +365,7 @@ function comparisonLines(cases: Report['cases'], paint: Paint) {
 			]);
 		}
 	}
+
 	if (rows.length === 0) return [];
 
 	const table = withoutEmptyColumns({
@@ -411,6 +414,7 @@ function readingLines({ cases, pin }: Report, paint: Paint) {
 			}
 		}
 	}
+
 	if (lines.length > 0) lines.unshift(paint('bold', 'Plugin Runs'));
 	return lines;
 }
@@ -448,6 +452,7 @@ function checkLines({ cases, runs }: Report, paint: Paint) {
 				}));
 				attempts.push(run.attempt);
 			}
+
 			for (const { run, attempts } of outcomes.values()) {
 				entries.push({
 					label: `\`${id}\` ${condition} ${formatAttempts(attempts)}`,
@@ -611,6 +616,7 @@ function warnedRunLines(
 			}))
 			.attempts.push(run.attempt);
 	}
+
 	const entries = Array.from(groups.values(), ({ run, details, attempts }) => ({
 		label: `\`${run.case}\` ${run.condition} ${formatAttempts(attempts)}`,
 		details,
@@ -621,7 +627,6 @@ function warnedRunLines(
 /** Consecutive attempts collapse into a range, so that `#1-3` stands for three runs with one outcome. */
 export function formatAttempts(attempts: readonly number[]) {
 	const ranges: { first: number; last: number }[] = [];
-
 	for (const attempt of attempts) {
 		const range = ranges.at(-1);
 		if (range?.last === attempt - 1) range.last = attempt;
@@ -738,6 +743,7 @@ function pinLines(
 		lines.push('', paint('bold', roleTitle(subject.role)));
 		const table = rendered[index];
 		if (typeof table !== 'undefined') lines.push(...table);
+
 		let label = 'Plugin · ';
 		if (typeof reference !== 'undefined') {
 			if (
@@ -771,6 +777,7 @@ function titleLine(title: string, paint: Paint, verdict?: RoleVerdict) {
 /** A Pin comparison needs a positive lower bound for an IMPROVED Verdict. */
 function thresholdsOf({ test, margin }: RoleVerdict) {
 	const floor = `Floor ${formatChange(-margin)}`;
+
 	switch (test) {
 		case 'non-inferiority':
 		case 'superiority':
@@ -810,6 +817,7 @@ function changeText(change: PinChange) {
 /** An unset setting falls back to the default of the harness. */
 function settingText(value: SettingChange['from']) {
 	if (value === null) return 'default';
+
 	const text = typeof value === 'string' ? value : JSON.stringify(value);
 	return `\`${text}\``;
 }
@@ -843,7 +851,9 @@ function rateText(rate: number | undefined, absent = '') {
 
 function changeCell(delta: number | undefined, format = deltaText) {
 	const text = format(delta);
+
 	if (typeof delta === 'undefined') return { text };
+
 	const badge = `[${text}]`;
 	const sign = percentChangeSign(delta);
 	return sign === 0
@@ -879,6 +889,7 @@ function excludedNote(excluded: readonly string[]) {
 /** Only Cases that continue a Turn contribute to this count. */
 function recordingLines({ recordings, cases: total, test }: RoleVerdict, label: string) {
 	if (typeof recordings === 'undefined') return [];
+
 	const { roots, cases, largest } = recordings;
 	const lines = [`${label}Root Recordings ${roots} per condition · Continued Cases ${cases}`];
 	if (largest === 1) return lines;

@@ -22,7 +22,6 @@ describe(chosenGenerations, () => {
 
 		const most = generation(3, [...wave('t1'), ...wave('t1')]);
 		const stored = [generation(1, wave('t0')), generation(2, wave('t1')), most];
-
 		expect(chosenGenerations(stored, RULE)).toStrictEqual([most]);
 	});
 

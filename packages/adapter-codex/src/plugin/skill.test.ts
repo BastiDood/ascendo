@@ -7,7 +7,6 @@ describe(skillOf, () => {
 		expect.assertions(1);
 
 		const { name } = skillOf(skill(['name: triage-issues']), 'triage.v2');
-
 		expect(name).toBe('triage-issues');
 	});
 
@@ -39,7 +38,6 @@ describe(skillOf, () => {
 
 		const indented = '  ---\r\ndescription: Triage.\r\n\t---  \r\nBody.\r\n';
 		const inline = '---\ndescription: a --- b\n---\nBody.\n';
-
 		const ends = [skillOf(indented, 'triage'), skillOf(inline, 'triage')].map(({ end }) => end);
 
 		expect(ends).toStrictEqual([

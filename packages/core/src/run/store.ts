@@ -187,6 +187,7 @@ export class Store {
 				if (!Error.isError(error) || !('code' in error) || error.code !== 'EEXIST') {
 					throw error;
 				}
+
 				// A stored plan that fails its schema stays. Each invocation then plans its own runs.
 				const stored = await this.readPlan(key);
 				return stored?.runs ?? runs;

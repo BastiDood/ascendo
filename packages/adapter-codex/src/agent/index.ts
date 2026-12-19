@@ -34,7 +34,6 @@ export async function runAgent(
 	await using served = await ServedTools.open(servers);
 	// `CODEX_HOME` is the state directory, which core empties before the session and removes after it.
 	const place = { invocation, home, codexHome: state, cwd, plugins };
-
 	const { skills, config } = await installPlugins(state, plugins, sandbox.manifests);
 	const settings = sessionSettings(sandbox, overrides);
 	const codex = await codexFor(

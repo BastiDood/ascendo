@@ -53,7 +53,6 @@ export function GradingCalculator() {
 		let weightedTotal = 0;
 		let zeroed = false;
 		let blocked = false;
-
 		for (const { passed, weight, zero, strict } of graders) {
 			const value = weight();
 			totalWeight += value;

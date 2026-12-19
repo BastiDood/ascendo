@@ -102,7 +102,6 @@ function compileTemplate({
 	const separator = template.indexOf('&');
 	const path = separator === -1 ? template : template.slice(0, separator);
 	const url = URL.parse(`${protocol}//${host}${path}`);
-
 	if (!template.startsWith('/') || template.endsWith('&') || url?.pathname !== path) {
 		throw new InvalidResourceTemplatePatternError(template);
 	}
@@ -114,12 +113,13 @@ function compileTemplate({
 	}
 
 	const queryParams = Object.entries<SearchParamDefinition>(route.searchParams);
+
 	if (Object.hasOwn(route.searchParams, '__proto__')) {
 		throw new ReservedResourceQueryError(template);
 	}
+
 	const queryNames = queryParams.map(([name, { array }]) => (array ? `${name}*` : name));
 	const query = queryNames.length === 0 ? '' : `{?${queryNames.join(',')}}`;
-
 	const mutableDefault = queryParams.some(([, param]) => param.default instanceof Date);
 	const uriTemplate = `${protocol}//${host}${route.toUriTemplate()}${query}`;
 	return { protocol, host, route, mutableDefault, read, listing: { uriTemplate, ...metadata } };

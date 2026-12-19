@@ -31,7 +31,6 @@ test.for([SHARED, EXTERNAL])(
 		link(graph, fixture, PRIVATE);
 		const { common, handlers } = digests(graph);
 		const { common: edited, handlers: next } = digests(graph, fixture);
-
 		expect(edited).toBe(common);
 		expect(next.get(SEARCH)).not.toBe(handlers.get(SEARCH));
 		expect(next.get(READ)).toBe(handlers.get(READ));

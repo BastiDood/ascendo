@@ -8,7 +8,6 @@ describe(parseFrontMatter, () => {
 		expect.assertions(1);
 
 		const table = parseFrontMatter('base: &base\n  hooks: {}\n<<: *base\n');
-
 		expect(table.get('hooks')).toStrictEqual({});
 	});
 
@@ -58,7 +57,6 @@ describe(splitFrontMatter, () => {
 
 		const text = '\uFEFF---  \n\nname: a\n---\nbody\n---\nmore';
 		const { front, body } = splitFrontMatter(text);
-
 		expect(`${front}${body}`).toBe(text);
 		expect(front).toBe('\uFEFF---  \n\nname: a\n---\n');
 	});
@@ -67,7 +65,6 @@ describe(splitFrontMatter, () => {
 		expect.assertions(1);
 
 		const { yaml } = splitFrontMatter('---  \n \nname: a\n---\nbody');
-
 		expect(yaml).toBe('name: a\n');
 	});
 

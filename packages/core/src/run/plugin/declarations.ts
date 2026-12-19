@@ -108,6 +108,7 @@ export function manifestServersOf(
 ) {
 	const names: string[] = [];
 	const files: string[] = [];
+
 	if (declared === null || typeof declared === 'undefined') return { names, files };
 
 	for (const entry of Array.isArray(declared) ? declared : [declared]) {

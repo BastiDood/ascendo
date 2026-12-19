@@ -47,11 +47,11 @@ export function claudeActivity({ main, log, tools, transcripts = [] }: ClaudeLog
 	}
 
 	const events: TraceEvent[] = [];
-
 	for (const [offset, row] of log.entries()) {
 		if (row.kind === 'unknown') continue;
 
 		const at: SourcePosition = { source: { kind: 'log' }, line: offset + 1, block: 0 };
+
 		if (row.kind === 'task') {
 			const task = index.recordTask(row.origin, row.taskId, at);
 			if (typeof task !== 'undefined') events.push(task);
@@ -249,10 +249,11 @@ class ThreadIndex {
 
 		for (const request of events) {
 			if (request.kind !== 'request') continue;
+
 			const thread = children.get(request.toolUseId);
 			if (typeof thread === 'undefined') continue;
-
 			if (typeof request.threadId === 'string') thread.parentId ??= request.threadId;
+
 			const call = nameCallByTool(request.name, request.input);
 			if (call?.kind === 'agent') thread.agent ??= call.name;
 		}

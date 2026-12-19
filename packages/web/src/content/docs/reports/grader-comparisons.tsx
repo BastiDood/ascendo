@@ -100,6 +100,7 @@ export function EffectSincePin() {
 				const effect = withPlugin - without;
 				let minimum = effect >= 1 ? 'Passed' : 'Failed';
 				if (without === 10) minimum = 'Unattainable';
+
 				let retention = effect >= 2 ? 'Passed' : 'Failed';
 				if (without > 8) retention = 'Unattainable';
 

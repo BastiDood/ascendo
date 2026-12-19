@@ -39,7 +39,6 @@ describe(graderComparisons, () => {
 			},
 		] as const;
 		const enforcement = { ...entry.enforcement, comparisons };
-
 		expect(graderComparisons({ ...entry, enforcement })).toStrictEqual([{ id: 'refund.ts' }]);
 	});
 
@@ -233,6 +232,7 @@ function summary(id: string, baseline: number[], plugin: number[]) {
 			});
 		}
 	}
+
 	const cases = summarizeCases([{ id, role: 'target', triggers: [skill] }], runs);
 	const [entry] = compareCases(cases, runs);
 	if (typeof entry === 'undefined') throw new TypeError('Missing Case.');

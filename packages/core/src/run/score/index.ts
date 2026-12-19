@@ -317,12 +317,10 @@ export function summarize(scores: readonly number[]) {
 	const runs = scores.length;
 	const { length: passes } = scores.filter(score => score >= THRESHOLD);
 	const total = fsum(scores);
-
 	const passAtK: number[] = [];
 	const passHatK: number[] = [];
 	const summary: Writable<Summary> = { runs, passes, total, passAtK, passHatK };
 	if (runs === 0) return summary;
-
 	summary.mean = total / runs;
 	const rate = passes / runs;
 	passAtK.push(rate);

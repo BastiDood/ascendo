@@ -206,7 +206,6 @@ describe(normalizeItems, () => {
 			},
 		]);
 		const last = messages.at(-1);
-
 		assert(typeof last !== 'undefined');
 
 		expect(last.parts).toStrictEqual([
@@ -229,7 +228,6 @@ describe(normalizeItems, () => {
 		]);
 
 		const result = messages.at(2);
-
 		assert(typeof result !== 'undefined');
 
 		expect(result.parts).toStrictEqual([

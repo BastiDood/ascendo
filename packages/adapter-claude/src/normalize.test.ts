@@ -186,10 +186,8 @@ test('keeps unfamiliar blocks without shifting recognized requests', () => {
 	const extra = { type: 'new_block', details: { count: 3 } };
 	const request = { type: 'tool_use', id: 'r', name: 'Read', input: { file_path: '' } };
 	const value = { type: 'assistant', message: { content: [extra, request] } };
-
 	const decoded = decode(value);
 	const { events } = claudeActivity({ main: 'root', log: [decoded], tools: [] });
-
 	expect(decoded.value).toBe(value);
 	expect(events).toMatchObject([
 		{ kind: 'content', content: { type: 'native', value: extra } },
@@ -235,7 +233,6 @@ test('keeps ambiguous structured output on the native message alone', () => {
 
 	const entry = decode(value);
 	const { events } = claudeActivity({ main: 'main', log: [entry], tools: [] });
-
 	expect(entry.value).toStrictEqual(value);
 	expect(events).toMatchObject([
 		{ kind: 'completion', toolUseId: 'first' },

@@ -52,9 +52,7 @@ interface ImportEntry {
 function parseImport({ key, target }: ImportEntry): SubpathImport | undefined {
 	const keyWildcards = countWildcards(key);
 	const targetWildcards = countWildcards(target);
-
 	if (keyWildcards !== targetWildcards) return;
-
 	switch (keyWildcards) {
 		case 0:
 			return { kind: 'exact', key, target };

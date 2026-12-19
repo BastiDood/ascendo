@@ -21,6 +21,7 @@ export function rowsOf({ runs, cases }: Report) {
 	>();
 
 	for (const summary of cases) byCase.set(summary.id, { summary, baseline: [], plugin: [] });
+
 	for (const run of runs) {
 		byCase.get(run.case)?.[run.condition].push(run);
 	}

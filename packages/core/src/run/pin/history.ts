@@ -36,7 +36,6 @@ export async function loadSnapshot(root: string, harness: string, entry: Snapsho
 	const file = join(dirname(currentPinFile(root, harness)), entry.name);
 	const pin = await readSnapshot(file);
 	if (typeof pin === 'undefined') throw new InvalidPinError(file, 'missing');
-
 	if (
 		pin.run.harness === harness &&
 		pin.report === entry.report &&
@@ -55,7 +54,6 @@ export async function snapshotNames(root: string, harness: string) {
 
 export function resolveSnapshot(prefix: string, names?: readonly string[]) {
 	const matches = snapshotEntries(prefix.toLowerCase(), names).toArray();
-
 	const [entry] = matches;
 	if (typeof entry === 'undefined') throw new AscendoError(`No retained Pin matches ${prefix}.`);
 	if (matches.length === 1) return entry;
@@ -80,6 +78,7 @@ export function* snapshotEntries(
 
 export function snapshot(name: string, prefix = '') {
 	if (!name.endsWith('.json')) return;
+
 	const separator = name.lastIndexOf('-');
 	if (!name.startsWith(prefix, separator + 1)) return;
 

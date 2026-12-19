@@ -223,7 +223,6 @@ describe('suite defaults', () => {
 			const fields = PromptFrontMatter.parse({ role: 'target', ...prompt });
 			const frontMatter = inheritGrading(config, fields, '+prompt.md');
 			const { votes } = inheritJudge(frontMatter, JudgeFields.parse(judge), 'reply.md');
-
 			expect(votes).toBe(expected);
 		},
 	);

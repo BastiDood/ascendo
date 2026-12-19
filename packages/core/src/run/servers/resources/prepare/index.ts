@@ -52,6 +52,7 @@ function prepareResources(
 		const body: Writable<ReadResourceContent> =
 			typeof text === 'string' ? { uri, text } : { uri, blob };
 		if (typeof metadata.mimeType !== 'undefined') body.mimeType = metadata.mimeType;
+
 		const { _meta: meta } = metadata;
 		if (typeof meta !== 'undefined') Object.assign(body, { _meta: meta });
 		bodies.set(uri, body);

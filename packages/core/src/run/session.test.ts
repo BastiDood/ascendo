@@ -30,7 +30,6 @@ describe(ownTotals, () => {
 
 		const priced = { costUsd: 1, usage: { haiku: tokens(12, 300) } };
 		const unpriced = { usage: { haiku: tokens(10, 100) } };
-
 		expect(ownTotals(priced, unpriced)).not.toHaveProperty('costUsd');
 		expect(ownTotals(unpriced, { ...unpriced, costUsd: 0.25 })).toStrictEqual({ usage: {} });
 	});

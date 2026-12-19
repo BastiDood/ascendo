@@ -26,7 +26,6 @@ describe(flatten, () => {
 		expect.assertions(1);
 
 		const { size } = flatten({ sandbox: {} });
-
 		expect(size).toBe(0);
 	});
 });

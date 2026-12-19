@@ -33,6 +33,7 @@ export function codex({ id = 'codex', judge, ...given }: CodexOptions) {
 	const settings = Settings.parse(given);
 	const voting: Pick<CodexSettings, 'model' | 'effort'> = { model: settings.model };
 	if (typeof settings.effort !== 'undefined') voting.effort = settings.effort;
+
 	const harness = {
 		id,
 		runtime: 'codex',

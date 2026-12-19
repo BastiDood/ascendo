@@ -162,6 +162,7 @@ export function waveStopOf(
 	if (detectable(spread.union, spread.estimate) <= TARGET) return { runs, reason: 'reached' };
 
 	const needed = neededRuns(spread, runs);
+
 	if (runs < maxRuns) {
 		return typeof needed === 'undefined'
 			? { runs, reason: 'fell-short' }
@@ -188,6 +189,7 @@ function neededRuns(spread: Spread, runs: number) {
 		missed = reached;
 		reached *= 2;
 	}
+
 	while (reached - missed > 1) {
 		const middle = Math.floor((missed + reached) / 2);
 		if (detectable(predictedUnion(spread, middle), spread.estimate) <= TARGET) reached = middle;

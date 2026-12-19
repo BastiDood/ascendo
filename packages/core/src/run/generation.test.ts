@@ -26,7 +26,6 @@ describe(numbersAmong, () => {
 		expect.assertions(1);
 
 		const entries = [directory('2'), directory('01'), file('3')];
-
 		expect([...numbersAmong(entries)]).toStrictEqual([2]);
 	});
 });
@@ -45,7 +44,6 @@ describe(chooseGeneration, () => {
 
 		// A count of the generations would pick 3, which the store already holds.
 		const generations = [stored(1, wave('t0')), stored(3, wave('t0'))];
-
 		expect(chooseGeneration(generations, PLUGIN)).toMatchObject({ number: 4 });
 	});
 
@@ -56,7 +54,6 @@ describe(chooseGeneration, () => {
 		const errored = attempt({ 'probe:file:skills/triage/labels.md': 'l0' }, false);
 		const gone = attempt({ 'probe:body:skills/old/SKILL.md': 'o1' });
 		const unreadable = { completed: false };
-
 		for (const last of [changed, errored, gone, unreadable]) {
 			expect(chooseGeneration([stored(1, [...wave('t1'), last])], PLUGIN)).toMatchObject({
 				number: 2,
@@ -68,7 +65,6 @@ describe(chooseGeneration, () => {
 		expect.assertions(2);
 
 		const partial = [...wave('t1').slice(0, 2), attempt({}, false)];
-
 		expect(chooseGeneration([stored(1, partial)], PLUGIN)).toMatchObject({ number: 2 });
 		expect(chooseGeneration([stored(1, partial)], { ...PLUGIN, minimum: 0 })).toMatchObject({
 			number: 1,

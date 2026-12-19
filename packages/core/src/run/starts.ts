@@ -50,6 +50,7 @@ async function copyStart(
 	target: string,
 ) {
 	const world = await digestWithImports(modules, directory, ['+world.ts']);
+
 	if (typeof workspace === 'undefined') return { digest: digestValue({ world }) };
 
 	await cp(workspace, target, {

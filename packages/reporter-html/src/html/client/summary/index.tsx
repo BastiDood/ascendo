@@ -41,7 +41,6 @@ export function SummaryStrip({ report }: { report: Report }) {
 
 	const cases = fsum(roles, ({ plugin }) => plugin.cases);
 	const excluded = fsum(roles, ({ plugin }) => plugin.excluded.length);
-
 	const hasExcluded = excluded > 0;
 
 	const { runs } = report;
@@ -121,6 +120,7 @@ export function SummaryStrip({ report }: { report: Report }) {
 				{conditions.map(({ condition, groups }) =>
 					statuses.map(status => {
 						if (status === 'completed') return null;
+
 						const entries = groups.get(status);
 						if (typeof entries === 'undefined') return null;
 
@@ -251,6 +251,7 @@ function IssueRow({
 			<code>{issue.case}</code>
 		</td>
 	);
+
 	if (!('grader' in issue)) {
 		return (
 			<tr>

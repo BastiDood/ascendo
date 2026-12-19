@@ -68,6 +68,7 @@ function toMessages(item: ThreadItem): Message[] {
 			} catch (error) {
 				throw new TypeError('Invalid Codex web search item.', { cause: error });
 			}
+
 			const { results, ...input } = search;
 			const id = item.call_id ?? item.id;
 			return typeof results === 'undefined'

@@ -29,6 +29,7 @@ export function serverDigests(
 			common.add(path);
 			continue;
 		}
+
 		const owned = directories.get(path.slice(0, slash));
 		if (typeof owned === 'undefined' || path === owned.tool.manifest) common.add(path);
 		else owned.roots.add(path);

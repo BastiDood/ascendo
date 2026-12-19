@@ -75,6 +75,7 @@ export async function resolveHarnesses(
 			if (!(selection instanceof Map) || !selection.has(id)) {
 				return [id, {}] satisfies [string, JsonObject];
 			}
+
 			const result = await overrides['~standard'].validate(selection.get(id));
 			if (typeof result.issues !== 'undefined') {
 				throw new InvalidOverridesError(file, id, result.issues);

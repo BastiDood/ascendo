@@ -23,6 +23,7 @@ export async function createTemplate(
 
 	using database = new DatabaseSync(':memory:');
 	for (const statement of statements) database.exec(statement);
+
 	if (typeof sql !== 'undefined') database.exec(sql);
 
 	return database.serialize();

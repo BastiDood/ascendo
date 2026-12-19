@@ -54,7 +54,6 @@ describe('tool manifests', () => {
 		assert(typeof searches !== 'undefined');
 
 		const [recorded] = searches;
-
 		assert(typeof recorded !== 'undefined');
 
 		expect(recorded.input).toStrictEqual({ query: 'a' });

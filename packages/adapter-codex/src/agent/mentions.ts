@@ -60,6 +60,7 @@ function linkEnd(text: string, start: number) {
 
 	let open = name + 1;
 	while (isLinkGap(text.charAt(open))) ++open;
+
 	if (text.charAt(open) !== '(') return start;
 
 	const close = text.indexOf(')', open + 1);

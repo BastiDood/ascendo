@@ -14,7 +14,6 @@ describe(declarationsOf, () => {
 			['.claude-plugin/plugin.json', { name: 'probe' }],
 		]);
 		const formats = declarationsOf('probe', manifests).map(({ format }) => format);
-
 		expect(formats).toStrictEqual(['agent', 'claude']);
 	});
 
@@ -26,7 +25,6 @@ describe(declarationsOf, () => {
 			['.codex-plugin/plugin.json', { name: 'probe' }],
 		]);
 		const formats = declarationsOf('probe', manifests).map(({ format }) => format);
-
 		expect(formats).toStrictEqual(['codex']);
 	});
 });

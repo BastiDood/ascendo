@@ -243,6 +243,7 @@ function compareRoots({ marker: a, path: c }: Root, { marker: b, path: d }: Root
 /** A Markdown file that is no UTF-8 has no halves. Either half thus hashes as the whole file. */
 function hashPart(content: Uint8Array, kind: ExcerptPart) {
 	if (kind === 'file' || !isUtf8(content)) return hashFile(content);
+
 	const halves = splitFrontMatter(decoder.decode(content));
 	return hashFile(encoder.encode(halves[kind]));
 }

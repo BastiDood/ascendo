@@ -106,6 +106,7 @@ export function agentUsed({ agent, times, within = 'all' }: AgentUsedOptions = {
 			Number.isFinite(max) &&
 			trace.gaps.some(gap => {
 				if (!('threadId' in gap)) return gap.kind === 'unknown-thread';
+
 				const child = trace.agents.get(gap.threadId);
 				return (
 					typeof child?.agent === 'undefined' &&
@@ -203,6 +204,7 @@ export function agentRequestedTool(options: AgentRequestedToolOptions) {
 			uses.map(async ({ request, completions }) => {
 				const issues = await issuesOf(request.input, ['input'], input);
 				if (issues.length > 0 || typeof success === 'undefined') return issues;
+
 				const known = new Set(
 					completions
 						.values()
@@ -428,7 +430,6 @@ function grade(subject: string, bounds: Bounds, candidates: readonly (readonly s
 	}, []);
 
 	const matched = candidates.length - misses.length;
-
 	const expectation = `${subject} must match ${describeBounds(bounds)} times; ${matched} of ${candidates.length} matched.`;
 	const closest = least(misses, ({ issues }) => issues.length);
 	const explain = matched < bounds.min && typeof closest !== 'undefined';
@@ -531,11 +532,13 @@ function hasGap(trace: Trace, within: ThreadSelector) {
 	if (typeof within === 'object' && 'agent' in within) {
 		return trace.gaps.some(gap => {
 			if (!('threadId' in gap)) return true;
+
 			const thread = trace.threads.get(gap.threadId);
 			const name = thread?.agent;
 			return typeof name === 'undefined' || name === within.agent;
 		});
 	}
+
 	const id = within === 'main' ? trace.main : within.threadId;
 	return trace.gaps.some(gap =>
 		'threadId' in gap
@@ -705,6 +708,7 @@ async function matching<T extends ToolActivity | ToolExecution | Dispatch>(
 			const { value } = candidate;
 			const { input } = 'completions' in value ? value.request : value;
 			if (typeof input === 'undefined') return;
+
 			const issues = await match(input, expected, ['input']);
 			if (issues.length === 0) return candidate;
 		}),

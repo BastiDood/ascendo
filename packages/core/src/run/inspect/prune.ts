@@ -78,7 +78,6 @@ export function turnTreeOf<Case extends PlannedCase>(chains: readonly Chain<Case
 	const roots = new Set<TurnNode<Case>>();
 	const starting: Chain<Case>[] = [];
 	const nodes = new Map<TurnJob<TurnOf<Case>>, TurnNode<Case>>();
-
 	for (const chain of chains) {
 		const { turn } = chain;
 		if (typeof turn === 'undefined') {
@@ -97,6 +96,7 @@ export function turnTreeOf<Case extends PlannedCase>(chains: readonly Chain<Case
 			node = above;
 			({ parent } = node.job);
 		}
+
 		if (typeof parent === 'undefined') roots.add(node);
 	}
 	return { roots, starting };

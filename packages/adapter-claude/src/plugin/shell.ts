@@ -16,6 +16,7 @@ function* blockCommands(text: string) {
 	for (let from = 0; ;) {
 		const open = text.indexOf(BLOCK_OPEN, from);
 		if (open === -1) return;
+
 		const close = text.indexOf(FENCE, open + BLOCK_OPEN.length);
 		if (close === -1) return;
 

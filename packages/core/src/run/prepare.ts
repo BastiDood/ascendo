@@ -113,6 +113,5 @@ async function discoverCopies(suite: string, loaded: LoadedSource<Plugin>, direc
 async function discoverWithImports(suite: string, plugins: readonly DiscoveredPlugin[]) {
 	using recorder = new ImportRecorder(suite);
 	const discovered = await discoverSuite(suite, plugins);
-
 	return { ...discovered, modules: recorder.graph };
 }

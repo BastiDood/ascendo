@@ -87,7 +87,6 @@ describe('schemas', () => {
 		expect.assertions(1);
 
 		const issues = await match({ id: 'x' }, { id: z.number() }, ['input']);
-
 		expect(issues).toStrictEqual([expect.stringMatching(/^input\.id: /u)]);
 	});
 });

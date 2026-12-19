@@ -94,6 +94,7 @@ export async function clean({ aggressive, ...source }: CleanOptions) {
 	const { configured, maxRuns } = await inspect(source, directory, []);
 	const ids = new Set(configured.keys());
 	for (const id of await listedHarnesses(root)) ids.add(id);
+
 	const stores = await Promise.all(
 		ids.values().map(async id => {
 			const harness = configured.get(id);

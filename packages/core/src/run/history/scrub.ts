@@ -80,7 +80,6 @@ interface Cursor {
 /** A longer search string wins at the same position, so that a path inside another path cannot split it. */
 function replaceAll(text: string, replacements: ReadonlyMap<string, string>) {
 	const cursors = cursorsOf(text, replacements);
-
 	let result = '';
 	let done = 0;
 	let next = earliest(cursors);
@@ -145,6 +144,7 @@ function entriesOf({ invocation, cwd, home, state, plugins, session }: Locations
 			entries.push([`${PREFIX}${name}:${kind}}}`, alias]);
 		}
 	}
+
 	if (typeof session !== 'undefined') entries.push([`${PREFIX}session}}`, session]);
 	return entries;
 }

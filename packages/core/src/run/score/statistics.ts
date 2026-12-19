@@ -112,7 +112,6 @@ export function startInterval(sums: readonly number[], largest: number, cases: n
 	const scales = 1 + Math.ceil(Math.log2(groups) / 2);
 	let lower = -1;
 	let upper = 1;
-
 	for (let index = 0; index < scales; ++index) {
 		const scale = largest * 2 ** index;
 
@@ -120,7 +119,6 @@ export function startInterval(sums: readonly number[], largest: number, cases: n
 		const logRisk = Math.log(TAIL / ((index + 1) * (index + 2)));
 		let positive = logRisk;
 		let negative = logRisk;
-
 		for (const sum of sums) {
 			const ratio = sum / scale;
 			positive += Math.log1p(ratio);

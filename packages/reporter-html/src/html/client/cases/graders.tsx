@@ -100,7 +100,6 @@ export function GraderTable({ id, graders }: GraderProps) {
 				let visibility: string;
 				let heading: JSX.Element;
 				let cells: (grader: GraderComparison) => JSX.Element;
-
 				if (view === 'Changes Since Pin') {
 					rows = history;
 					heading = (
@@ -216,6 +215,7 @@ function HistoricalCells({
 	comparison: (typeof COMPARISONS)[number];
 }) {
 	const { pinned, sincePin } = grader;
+
 	if (comparison !== 'Plugin Effect') {
 		const condition = comparison === 'Baseline' ? 'baseline' : 'plugin';
 		return (
@@ -305,6 +305,7 @@ export function Metric({ delta, track, format = formatChange, ...props }: Metric
 		if (track !== true) return null;
 	} else if (!('text' in pair)) {
 		const { from, to } = pair;
+
 		if (track === true) return <Shift from={from.value} to={to.value} change />;
 
 		let badge: JSX.Element;
@@ -319,6 +320,7 @@ export function Metric({ delta, track, format = formatChange, ...props }: Metric
 			</span>
 		);
 	}
+
 	const onlyTo = props.from === null;
 	const value = (
 		<Show when={pair} keyed>

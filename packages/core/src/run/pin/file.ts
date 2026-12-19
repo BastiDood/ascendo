@@ -172,7 +172,6 @@ export function checkTally({
 export function uniqueIds(kind: 'Case' | 'Grader') {
 	return ({ value, issues }: z.core.ParsePayload<readonly { id: string }[]>) => {
 		const seen = new Set<string>();
-
 		for (const [index, { id }] of value.entries()) {
 			if (seen.has(id)) {
 				issues.push({

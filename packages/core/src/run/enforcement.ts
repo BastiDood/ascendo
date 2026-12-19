@@ -43,6 +43,7 @@ type Reason = (typeof PRIORITY)[number];
 export function commandOutcome(reports: Iterable<GateInput>, conflicted: boolean) {
 	const reasons = new Set<Reason>();
 	if (conflicted) reasons.add('conflict');
+
 	const details: Detail[] = [];
 	for (const {
 		harness,
@@ -51,9 +52,11 @@ export function commandOutcome(reports: Iterable<GateInput>, conflicted: boolean
 		if (typeof stopped !== 'undefined') {
 			reasons.add(stopped.reason === 'interrupt' ? 'interrupt' : 'stopped');
 		}
+
 		const { failed, unresolved } = enforcementFindings(cases);
 		if (failed.length > 0) reasons.add('failed');
 		if (unresolved.length > 0) reasons.add('unresolved');
+
 		const regressions =
 			typeof stopped === 'undefined'
 				? (pin?.plugin
@@ -82,12 +85,13 @@ export function enforcementFindings(cases: Iterable<Evidence>) {
 	const unresolved: (LocatedFinding | LocatedComparison | { readonly case: string })[] = [];
 	for (const { id, enforcement, plugin } of cases) {
 		for (const finding of enforcement.failed) failed.push({ case: id, ...finding });
+
 		for (const finding of enforcement.unresolved) unresolved.push({ case: id, ...finding });
+
 		if (plugin.summary.runs === 0) unresolved.push({ case: id });
 
 		const { comparisons } = enforcement;
 		if (typeof comparisons === 'undefined') continue;
-
 		for (const { grader, decision, policy, reason } of comparisons) {
 			switch (decision) {
 				case 'passed':

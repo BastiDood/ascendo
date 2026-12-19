@@ -20,7 +20,6 @@ describe(chainKey, () => {
 		expect.assertions(3);
 
 		const key = keyOf([docs], { docs: '1', tracker: '1' });
-
 		expect(keyOf([docs], { docs: '1', tracker: '2' })).toBe(key);
 		expect(keyOf([docs], { docs: '2', tracker: '1' })).not.toBe(key);
 		expect(keyOf([docs, tracker], { docs: '1', tracker: '1' })).not.toBe(key);

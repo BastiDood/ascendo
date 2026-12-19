@@ -68,6 +68,7 @@ class Tally {
 			this.#cacheReadInputTokens += cacheReadInputTokens;
 			this.#cacheCreationInputTokens += cacheCreationInputTokens;
 		}
+
 		if (typeof costUsd === 'undefined') this.#priced = false;
 		else this.#costUsd.add(costUsd);
 	}

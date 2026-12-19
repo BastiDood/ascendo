@@ -775,6 +775,7 @@ function pluginOf(
 ) {
 	const paths = [...others, ...Object.keys(manifests), ...Object.keys(documents)];
 	if (typeof settings !== 'undefined') paths.push('settings.json');
+
 	const plugin = {
 		name: 'probe',
 		directory,

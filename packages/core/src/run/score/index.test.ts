@@ -61,7 +61,6 @@ describe('pass rates', () => {
 		expect.assertions(4);
 
 		const { runs, passes, mean, passAtK, passHatK } = summarize([1, 0.5, 1]);
-
 		expect([runs, passes]).toStrictEqual([3, 2]);
 		expect(mean).toBeCloseTo(2.5 / 3);
 		expect(passAtK.map(value => value.toFixed(4))).toStrictEqual([
@@ -294,7 +293,6 @@ describe(compareCases, () => {
 
 		const runs = [...runsIn('a', 'plugin', [1, 1, 1]), ...runsIn('a', 'baseline', [0, 0, 1])];
 		const [a] = compared([{ id: 'a', role: 'target', triggers: [] }], runs);
-
 		assert(typeof a !== 'undefined');
 
 		expect(a.difference).toBeCloseTo(2 / 3);
@@ -333,7 +331,6 @@ describe(compareCases, () => {
 			{ ...run('a', 'baseline', 0), status: 'errored' },
 		] satisfies ScoredRun[];
 		const [a] = compared([{ id: 'a', role: 'canary', triggers: [] }], runs);
-
 		assert(typeof a !== 'undefined');
 
 		expect(a.baseline.summary).toMatchObject({ runs: 0, finished: 1 });
@@ -366,7 +363,6 @@ describe('summaries without a completed run', () => {
 		expect.assertions(2);
 
 		const empty = summarize([]);
-
 		expect(empty).toStrictEqual({ runs: 0, passes: 0, total: 0, passAtK: [], passHatK: [] });
 		expect(summarizeSuite([{ id: 'a', summary: empty }])).toStrictEqual({
 			cases: 0,

@@ -60,6 +60,7 @@ asc.command('sync')
 		if (asc.getOptionValueSource('marketplace') === 'cli') {
 			asc.error('--marketplace does not apply to sync.');
 		}
+
 		const { suite } = asc.opts();
 		const root = cwd();
 		const { output, servers, tools } = await sync({ root, suite: resolve(root, suite) });
@@ -205,7 +206,6 @@ pin.command('list')
 	.action(async (harness: string) => {
 		const entries = await listPins(cwd(), harness);
 		if (entries.length === 0) stdout.write(`No Pins for ${harness}.\n`);
-
 		for (const { report, startedAt, current } of entries) {
 			stdout.write(`${startedAt}  ${report}${current ? '  (current)' : ''}\n`);
 		}

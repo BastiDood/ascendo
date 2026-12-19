@@ -81,7 +81,6 @@ function PrecisionPanel({ runs }: { runs: number }) {
 /** The half width against every number of Cases of the axis, as points in percentages of the plot area. */
 function curveOf(scales: Scales, runs: number) {
 	const points: [number, number][] = [];
-
 	for (let cases = CASES_MIN; cases <= CASES_MAX; ++cases) {
 		points.push([scales.x(cases), scales.y(halfWidthOf(DEFAULT_SPREAD, cases, runs))]);
 	}

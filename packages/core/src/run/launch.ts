@@ -161,7 +161,6 @@ export async function launch(
 
 	const plugins = loadedPlugins(invocation.plugins, condition, set);
 	const opened = await openStart(invocation, { start, paths }, disposables);
-
 	const { settings, versions, sandbox, signal } = invocation;
 	const agent = await runAgent({
 		...run,

@@ -47,7 +47,6 @@ export function createTrace({ activity, main, messages, skills, calls, dispatche
 function indexThreads(records: Activity['threads'], main: Trace['main']) {
 	const threads = new Map(records.map(thread => [thread.id, thread]));
 	const agents = new Map<string, Thread>();
-
 	for (const [id, thread] of threads) {
 		if (
 			id !== main &&
@@ -85,6 +84,7 @@ function correlate(records: Activity['events'], dispatches: Trace['dispatches'])
 		}
 
 		if (event.kind !== 'completion' || typeof event.threadId === 'undefined') continue;
+
 		const key = JSON.stringify([event.threadId, event.toolUseId]);
 		completions.getOrInsert(key, []).push(event);
 	}
@@ -176,6 +176,7 @@ function compare({ position: left }: TraceEvent, { position: right }: TraceEvent
 	) {
 		return 'unknown';
 	}
+
 	const difference = left.line === right.line ? left.block - right.block : left.line - right.line;
 	if (difference === 0) return 'same';
 	return difference < 0 ? 'before' : 'after';

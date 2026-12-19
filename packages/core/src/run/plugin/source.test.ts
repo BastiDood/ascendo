@@ -30,7 +30,6 @@ describe(stringsIn, () => {
 		expect.assertions(1);
 
 		const value = { name: 'probe', skills: ['./a', { path: './b' }], strict: true, version: 1 };
-
 		expect([...stringsIn(value)]).toStrictEqual(['probe', './a', './b']);
 	});
 });

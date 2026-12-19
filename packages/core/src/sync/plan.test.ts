@@ -19,7 +19,6 @@ describe('server planning', () => {
 			'+servers/tracker/get/+handler.ts',
 		];
 		const [mapped] = planServers(imports, ROOT, SUITE, servers);
-
 		assert(typeof mapped !== 'undefined');
 
 		const [mappedTool] = mapped.tools;
@@ -29,7 +28,6 @@ describe('server planning', () => {
 		expect(mappedTool.specifier).toBe('#evals/+servers/tracker/get/+tool.ts');
 
 		const [relative] = planServers([], ROOT, SUITE, servers);
-
 		assert(typeof relative !== 'undefined');
 
 		const [relativeTool] = relative.tools;

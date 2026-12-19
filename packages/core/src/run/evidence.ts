@@ -87,7 +87,6 @@ export async function writeEvidence(
 export async function readEvidence(directory: string) {
 	const text = await readFile(join(directory, MANIFEST), 'utf8');
 	const { histories, calls, skills, ...identity } = Manifest.parse(JSON.parse(text));
-
 	const dispatches: Dispatch[] = [];
 	const tools: ServerTool[] = [];
 	for (const [server, listing] of Object.entries(calls)) {
@@ -105,6 +104,7 @@ export async function readEvidence(directory: string) {
 			const entries: Entry[] = [];
 			for (const line of contents.split('\n')) {
 				if (line === '') continue;
+
 				const value: unknown = JSON.parse(line);
 				entries.push(decode(value));
 			}

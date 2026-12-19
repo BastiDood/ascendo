@@ -60,6 +60,7 @@ export async function layOutPlugin(
 export function directoriesOf({ files, packages }: ListedFiles) {
 	const directories = new Set(['']);
 	for (const path of files) addParents(directories, path);
+
 	for (const path of packages) addParents(directories, path);
 	return directories;
 }

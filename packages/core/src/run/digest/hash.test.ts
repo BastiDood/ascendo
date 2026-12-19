@@ -10,7 +10,6 @@ describe(digestEntries, () => {
 
 		const lf = digestEntries([entry('+prompt.md', 'Who owns\nthe bug?\n')]);
 		const crlf = digestEntries([entry('+prompt.md', 'Who owns\r\nthe bug?\r\n')]);
-
 		expect(crlf).toBe(lf);
 	});
 
@@ -19,7 +18,6 @@ describe(digestEntries, () => {
 
 		const a = entry('a.ts', 'a');
 		const b = entry('b.ts', 'b');
-
 		expect(digestEntries([a, b])).toBe(digestEntries([b, a]));
 	});
 
@@ -27,7 +25,6 @@ describe(digestEntries, () => {
 		expect.assertions(2);
 
 		const original = digestEntries([entry('a.ts', 'a')]);
-
 		expect(digestEntries([entry('b.ts', 'a')])).not.toBe(original);
 		expect(digestEntries([entry('a.ts', 'b')])).not.toBe(original);
 	});

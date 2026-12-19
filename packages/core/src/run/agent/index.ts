@@ -94,6 +94,7 @@ export async function runAgent({
 		histories: redacted,
 	};
 	if (typeof recording === 'string') outcome.recording = redact(recording, credential);
+
 	const after = await hashFiles(run.cwd, async path => await redactFile(path, credential));
 
 	return {

@@ -35,7 +35,6 @@ describe(attemptsOf, () => {
 		const [first] = attemptsOf(chains, { first: 1, last: 2 });
 		const later = attemptsOf(chains, { first: 3, last: 5 });
 		const [next] = later;
-
 		assert(typeof next?.turn !== 'undefined');
 		assert(typeof first?.turn !== 'undefined');
 

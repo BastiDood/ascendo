@@ -13,7 +13,6 @@ describe(selectServers, () => {
 		expect.assertions(1);
 
 		const { set } = selectServers('Case a', ALL);
-
 		expect(set).toStrictEqual(SUITE);
 	});
 

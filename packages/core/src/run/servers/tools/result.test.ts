@@ -59,7 +59,6 @@ describe('tool result conversion', () => {
 		expect.assertions(2);
 
 		const { response, recorded } = convertResult(error('Issue 4820 not found.'));
-
 		expect(response.isError).toBe(true);
 		expect(recorded).toStrictEqual({ type: 'error', text: 'Issue 4820 not found.' });
 	});

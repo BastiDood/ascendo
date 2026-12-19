@@ -84,7 +84,6 @@ function CurveMarks({ scales, curves }: { scales: Scales; curves: readonly Condi
 		const points = rates.map((rate, index) => [scales.x(index + 1), scales.y(rate)] as const);
 		const end = points.at(-1);
 		const rate = rates.at(-1);
-
 		if (typeof end !== 'undefined' && typeof rate === 'number') {
 			const [x, y] = end;
 			ends.push({ plugin, x, y, rate });

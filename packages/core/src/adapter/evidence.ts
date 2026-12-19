@@ -15,7 +15,6 @@ export function readAction(path: string, cwd?: string) {
 	const workspace =
 		root === '{{ascendo:cwd}}' || (root.startsWith('{{ascendo:cwd:') && root.endsWith('}}'));
 	const target = workspace && separator !== -1 ? absolute.slice(separator + 1) : absolute;
-
 	return { type: 'read', path: posix.normalize(target) } satisfies ToolAction;
 }
 
@@ -24,6 +23,7 @@ export function metadata<T extends Record<string, string | number | null | undef
 	const result: Partial<{ [K in keyof T]: NonNullable<T[K]> }> = {};
 	for (const key in fields) {
 		if (!Object.hasOwn(fields, key)) continue;
+
 		const value = fields[key];
 		if (value !== null && typeof value !== 'undefined') result[key] = value;
 	}

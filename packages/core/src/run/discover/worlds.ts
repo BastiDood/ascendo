@@ -118,7 +118,6 @@ function resolveServer<Server extends WorldServer>(
 	// A world seeds only the servers that it names. It seeds only the tables and faults that it lists.
 	const rows = world?.rows ?? {};
 	const faults = world?.faults ?? {};
-
 	const names = new Set(server.tools.map(({ name }) => name));
 	for (const tool of Object.keys(faults)) {
 		if (!names.has(tool)) {

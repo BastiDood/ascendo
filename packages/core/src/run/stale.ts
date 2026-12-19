@@ -93,6 +93,7 @@ export class VersionCollector {
 
 	add({ run, judge }: RunVersions) {
 		for (const version of run) this.#run.add(version);
+
 		for (const version of judge) this.#judge.add(version);
 	}
 

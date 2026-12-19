@@ -69,6 +69,7 @@ function printedNames(output: string) {
 	const names = new Set<string>();
 	for (const line of output.replaceAll('\r', '\n').split('\n')) {
 		if (!line.startsWith(NAME)) continue;
+
 		const value = line.slice(NAME.length).trim();
 		names.add(value);
 		const quote = value.charAt(0);
@@ -101,8 +102,10 @@ function* skillNamesIn(command: string) {
 
 		let end = index;
 		while (isSeparator(command.charAt(end - 1))) --end;
+
 		let start = end;
 		while (isNameChar(command.charAt(start - 1))) --start;
+
 		if (end < index && start < end) yield { name: command.slice(start, end), end };
 	}
 }

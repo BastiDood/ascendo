@@ -37,6 +37,7 @@ export async function readJson<Value>(
 ) {
 	const text = await ifExists(async () => await readFile(file, 'utf8'));
 	if (typeof text === 'undefined') return;
+
 	let value: unknown;
 	try {
 		value = JSON.parse(text);

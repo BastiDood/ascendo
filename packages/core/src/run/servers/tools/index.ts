@@ -98,9 +98,7 @@ export function bindTools(
 		]),
 	);
 	const calls = new Map(byName.entries().map(([name, { recorded }]) => [name, recorded]));
-
 	const executed = new Set<string>();
-
 	return { call, calls, executed };
 
 	async function call(
@@ -186,7 +184,6 @@ async function callTool({ tool, attempt, args, db, faults, executed, handlerPath
 	// Faults and invalid arguments skip the handler.
 	executed.add(handlerPath);
 	const converted = convertResult(await readFiles(tool.handler(ctx)));
-
 	const { output } = tool;
 	const { structured: value } = converted;
 	if (typeof output === 'undefined' || typeof value === 'undefined') return converted;

@@ -55,8 +55,10 @@ function messageOf(problem: Problem) {
 export function attributesOf(table: ReadonlyMap<string, unknown>) {
 	const description = table.get('description') ?? '';
 	if (typeof description !== 'string') throw new FrontMatterValueError('description');
+
 	const whenToUse = table.get('when_to_use') ?? '';
 	if (typeof whenToUse !== 'string') throw new FrontMatterValueError('when_to_use');
+
 	const disabled = table.get('disable-model-invocation') ?? false;
 	if (typeof disabled !== 'boolean') throw new FrontMatterValueError('disable-model-invocation');
 	return {

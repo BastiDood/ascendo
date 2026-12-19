@@ -41,7 +41,6 @@ describe('a recording', () => {
 		expect.assertions(3);
 
 		const scrubbed = scrubRecording(textOf(recorded), locationsOf(recorded));
-
 		expect(scrubbed).not.toContain('someone');
 		expect(scrubbed).not.toContain('ascendo-');
 		expect(scrubbed).not.toContain(recorded.session);

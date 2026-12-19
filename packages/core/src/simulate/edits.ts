@@ -50,6 +50,7 @@ export function successiveEdits(random: Random) {
 			});
 			const existing = plugin.find(generation => generation.number === number);
 			if (typeof existing !== 'undefined') return existing.attempts;
+
 			const generation = { number, attempts: [] } satisfies Generation;
 			plugin.push(generation);
 			return generation.attempts;
@@ -71,8 +72,10 @@ export function successiveEdits(random: Random) {
 					chain.baseline.push(PASS);
 					return PASS;
 				}
+
 				const stored = generation[attempt];
 				if (typeof stored !== 'undefined') return { ...stored.draw, reused: true };
+
 				const current = freshAttempt(fresh, index, attempt);
 				generation.push(current);
 				return current.draw;
@@ -130,8 +133,10 @@ export function selectedEdit(random: Random) {
 				if (typeof chain === 'undefined') {
 					throw new TypeError(`No Baseline Chain for Case ${index}.`);
 				}
+
 				const stored = chain.get(attempt);
 				if (typeof stored !== 'undefined') return { ...stored, reused: true };
+
 				const drawn = { status: 'completed', score: random() < 0.5 ? 1 : 0 } as const;
 				chain.set(attempt, drawn);
 				return drawn;
@@ -140,6 +145,7 @@ export function selectedEdit(random: Random) {
 	);
 	const [first] = candidates;
 	if (typeof first === 'undefined') throw new TypeError('No candidate edit.');
+
 	// Every Run completes, so each candidate has an interval.
 	const best = candidates.reduce(
 		(best, candidate) =>

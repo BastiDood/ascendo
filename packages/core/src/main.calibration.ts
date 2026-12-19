@@ -83,6 +83,7 @@ new Command('simulate:calibration')
 			}
 			stdout.write(`${lines.join('\n')}\n\n`);
 		}
+
 		if (failed) process.exitCode = 1;
 	})
 	.parse();

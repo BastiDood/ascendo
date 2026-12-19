@@ -89,7 +89,6 @@ export function CaseList({ report }: { report: Report }) {
 				({ runs, triggers }) => runs > 0 && triggers.length > 0,
 			);
 			const graders = graderComparisons(summary, report.pin);
-
 			return { row, triggerRows, graders, findings, severity };
 		})
 		.toArray();
@@ -302,7 +301,6 @@ function CaseLine({ row, report, columns, graders, triggerRows, findings }: Case
 	const current = plugin.summary;
 	const reference = baseline.result.summary;
 	const { interval } = current;
-
 	const name = `case-${summary.id}`;
 	const [primary] = findings;
 	const severity = primary?.severity;
@@ -421,6 +419,7 @@ function CaseLine({ row, report, columns, graders, triggerRows, findings }: Case
 									.filter(({ triggers }) => triggers.length > 0);
 								const [first] = rows;
 								if (typeof first === 'undefined') return null;
+
 								const label = unexpected
 									? 'Unexpected Triggers'
 									: 'Expected Triggers';
@@ -508,6 +507,7 @@ function CostShift({ from, to }: { from: number | null; to: number | null }) {
 			</span>
 		);
 	}
+
 	let title: string;
 	let alignment: string;
 	let value: number;

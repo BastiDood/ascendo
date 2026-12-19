@@ -82,6 +82,7 @@ export function groupCaseFiles(paths: readonly string[]) {
 				entries.push(file);
 			}
 		}
+
 		if (entries.length > 0) cases.push(toCase(id, entries));
 	}
 
@@ -93,8 +94,10 @@ export function groupCaseFiles(paths: readonly string[]) {
 			if (ids.has(parent)) outer = parent;
 			if (groups.has(parent)) groupsWithCases.add(parent);
 		}
+
 		if (typeof outer !== 'undefined') throw new NestedCaseError(id, outer);
 	}
+
 	for (const [id, file] of groups) {
 		const outer = ids.has(id) ? id : ancestorsOf(id).find(parent => ids.has(parent));
 		if (typeof outer !== 'undefined') throw new GroupConfigPlacementError(file, outer);
@@ -119,6 +122,7 @@ function caseTreeFileOf(path: string) {
 	const [name] = names;
 	// Only a direct Group configuration or a path from the Case file patterns belongs here.
 	if (name === '+config.ts' && role !== '+graders') return;
+
 	const file: Writable<GroupedFile> = { id: segments.slice(0, at).join('/'), path, role };
 	if (typeof name !== 'undefined') file.name = name;
 	return file;

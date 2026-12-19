@@ -232,10 +232,8 @@ test('keeps native completion fields and zero timestamps through decoding', () =
 	const item = { type: 'FileChange', id: 'patch', changes: [], extension: { detail: 1 } };
 	const payload = { type: 'item_completed', started_at_ms: 0, item };
 	const value = { type: 'event_msg', payload };
-
 	const decoded = decode(value);
 	const { events } = codexActivity([{ id: 'root', inherited: 0, entries: [decoded] }], 'root');
-
 	expect(events).toMatchObject([{ kind: 'completion', startedAtMs: 0, output: item }]);
 	const [completion] = events;
 	expect(completion).not.toHaveProperty('completedAtMs');

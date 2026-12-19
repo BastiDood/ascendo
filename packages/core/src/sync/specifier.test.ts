@@ -73,7 +73,6 @@ describe('specifier selection', () => {
 		expect.assertions(1);
 
 		const imports = parseManifest({ '#evals/*': './evals/*', '#get-issue': `./${FILE}` });
-
 		expect(toSpecifier({ imports, file: FILE, from: FROM })).toBe('#get-issue');
 	});
 
@@ -81,7 +80,6 @@ describe('specifier selection', () => {
 		expect.assertions(1);
 
 		const imports = parseManifest({ '#tools/*.js': './evals/+servers/tracker/*.ts' });
-
 		expect(toSpecifier({ imports, file: FILE, from: FROM })).toBe('#tools/get_issue/+tool.js');
 	});
 

@@ -38,7 +38,6 @@ export async function listPluginFiles(source: string, { root: project, reserved 
 		isInProject ? readPatterns(join(root, '.ascignore')) : [],
 	]);
 	const rules = rulesFor(keyOf(plugin), { outer: outer.flat(), own });
-
 	const skipped = excluded.filter(directory => typeof directory !== 'undefined');
 	const entries = await walk(plugin, rules, [plugin, ...skipped]);
 	const { file = [], packages = [] } = Object.groupBy(entries, ({ kind }) => kind);

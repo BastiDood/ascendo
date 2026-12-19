@@ -107,12 +107,14 @@ export function* mentionsIn(text: string, markers: Markers) {
 				yield UNEXPLAINED;
 				continue;
 			}
+
 			const end = at + marker.length;
 			const candidates = followers.filter(({ path }) => text.startsWith(path, end));
 			for (const candidate of candidates) {
 				const files = walkFiles(candidate, text, end + candidate.path.length);
 				yield { type: 'named', plugin: candidate.plugin, files } satisfies Named;
 			}
+
 			if (candidates.length > 0) continue;
 
 			const extended = extendedBy(followers, text, end).toArray();
@@ -148,6 +150,7 @@ function extendedBy(followers: readonly Follower[], text: string, start: number)
  */
 function walkFiles({ slash, trie }: Follower, text: string, start: number) {
 	if (slash && text.charAt(start) !== '/') return [];
+
 	let node: PathTrie | undefined = trie;
 	for (let index = slash ? start + 1 : start; typeof node !== 'undefined'; ++index) {
 		if (node.files.length > 0) return [...filesBelow(node)];

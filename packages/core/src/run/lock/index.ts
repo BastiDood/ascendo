@@ -88,6 +88,7 @@ async function waitForLock(file: string, mode: LockMode, signal?: AbortSignal) {
 function tryLock(file: string, mode: LockMode) {
 	using guard = new DisposableStack();
 	const client = guard.use(new DatabaseSync(file, { timeout: 0 }));
+
 	try {
 		client.exec('PRAGMA journal_mode = MEMORY');
 		if (mode === 'exclusive') {

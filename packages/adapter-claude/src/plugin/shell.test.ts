@@ -23,7 +23,6 @@ describe(inlineCommands, () => {
 		expect.assertions(1);
 
 		const body = '```bash\n!`ls`\n```\n\n````md\n```!\npwd\n```\n````';
-
 		expect(inlineCommands(body)).toStrictEqual(['pwd', 'ls']);
 	});
 

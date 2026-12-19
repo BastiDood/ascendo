@@ -88,7 +88,6 @@ const FullSource = z
 			inputs: { definitions, observed },
 		} = report;
 		const sourced: SourceCase[] = [];
-
 		for (const { id, role, baseline, plugin, triggers } of cases) {
 			const definition = definitions[id];
 			const observations = observed[id];
@@ -194,7 +193,6 @@ export async function chooseReport(directory: string, prefix: string) {
 	const names = await ifExists(async () => await readdir(directory));
 	const files = typeof names === 'undefined' ? [] : reportFilesOf(names);
 	const read = readerOf(directory);
-
 	const named = pickFile(files, prefix);
 	let rejection: Rejection;
 	if ('reason' in named) {
@@ -258,7 +256,6 @@ function modeOf(value: string) {
 export function pickFile(files: readonly ReportFile[], prefix: string) {
 	const key = prefix.toLowerCase();
 	const named = files.filter(({ id }) => id.startsWith(key));
-
 	const [only] = named;
 	if (typeof only === 'undefined') return { reason: 'unknown', prefix } satisfies Rejection;
 	if (named.length > 1) {
@@ -296,7 +293,6 @@ function readerOf(directory: string) {
 
 		const report = await readJson(join(directory, name), FullSource);
 		if (typeof report === 'undefined') return;
-
 		if (report.id === id && report.startedAt === startedAt) {
 			return { ...report, timestamp };
 		}

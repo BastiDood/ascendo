@@ -49,6 +49,7 @@ export class ServedResources implements ResourceServer {
 	async read(uri: string) {
 		const fixed = this.#catalog.bodies.get(uri);
 		if (typeof fixed !== 'undefined') return fixed;
+
 		const selected = resolveReader(this.#catalog, uri);
 		if (typeof selected === 'undefined') return;
 
@@ -58,6 +59,7 @@ export class ServedResources implements ResourceServer {
 				if (typeof selected === 'function') {
 					return await selected(Object.assign(snapshot, { uri }));
 				}
+
 				const { read, params, search } = selected;
 				return await read(Object.assign(snapshot, { params, search }));
 			});
@@ -84,12 +86,14 @@ export class ServedResources implements ResourceServer {
 /** A path claim rules out the raw reader even when every matching template rejects the query. */
 function resolveReader({ routes, fallback }: ResourceCatalog, uri: string) {
 	if (routes.length === 0) return fallback;
+
 	const url = URL.parse(uri);
 	if (url?.username !== '' || url.password !== '' || url.href.includes('#')) return fallback;
 
 	let query: ParsedUrlQuery | undefined;
 	for (const { protocol, host, route, mutableDefault, read, listing } of routes) {
 		if (url.protocol !== protocol || url.host !== host) continue;
+
 		const { exact, params } = route.getRelation(url);
 		if (!exact) continue;
 
@@ -111,5 +115,6 @@ function resolveReader({ routes, fallback }: ResourceCatalog, uri: string) {
 			mimeType: listing.mimeType,
 		};
 	}
+
 	if (typeof query === 'undefined') return fallback;
 }

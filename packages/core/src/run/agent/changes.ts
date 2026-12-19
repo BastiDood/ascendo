@@ -6,7 +6,6 @@ export function diffHashes(
 	after: ReadonlyMap<string, string>,
 ) {
 	const changes: WorkspaceChange[] = [];
-
 	for (const [path, hash] of after) {
 		const previous = before.get(path);
 		if (previous !== hash) {

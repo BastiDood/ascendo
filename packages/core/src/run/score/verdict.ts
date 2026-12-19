@@ -74,7 +74,6 @@ export function judgeRole(
 ) {
 	const counted: CountedCase[] = [];
 	const excluded: string[] = [];
-
 	for (const member of members) {
 		if (!isCounted(member)) {
 			excluded.push(member.id);

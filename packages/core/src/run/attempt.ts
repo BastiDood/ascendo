@@ -89,7 +89,6 @@ export async function runAttempt(invocation: Invocation, job: AttemptJob<Case>) 
 	);
 	const { generation, sessions } = held.value;
 	const key = sessionKey(generation);
-
 	const { store } = invocation;
 	const cachedSession = sessions.get(job.attempt);
 	const {
@@ -120,7 +119,6 @@ export async function runAttempt(invocation: Invocation, job: AttemptJob<Case>) 
 		fresh: typeof cachedSession === 'undefined',
 	};
 	const { graders, judgeSessions, judgeVersions } = await gradeAttempt(graded, changes);
-
 	const { score, passed } = scoreRun(graders);
 	const status = statusOf(session.errors);
 	const versions = { run: ran, judge: judgeVersions } satisfies RunVersions;
@@ -170,6 +168,7 @@ async function seenWithTurns(
 ) {
 	const jobs: TurnJob<Turn>[] = [];
 	for (let job = turn; typeof job !== 'undefined'; job = job.parent) jobs.push(job);
+
 	const recorded = await Promise.all(
 		jobs.map(async job => ({ turn: turnKey(job.turn), recording: await recordings.get(job) })),
 	);
@@ -252,12 +251,14 @@ async function generationOf(
 		// Another Invocation can extend the same Generation with different handler or Plugin sources.
 		const { readable, changed } = checkGeneration(last.generation.number, attempts, digests);
 		if (!readable || changed.length > 0) throw new ReplacedGenerationError(last);
+
 		const sessions = addCompleted(new Map(last.sessions), attempts);
 		return { ...last, sessions } satisfies ChainGeneration;
 	}
 
 	const force = refreshConditions.has(condition);
 	if (force) await store.clearSessions(chain);
+
 	const stored = force ? [] : await store.sessionGenerations(chain);
 	const minimum = minimumAttemptsOf(condition);
 	const { number, reuse } = chooseGeneration(stored, { force, minimum, digests });
@@ -405,7 +406,6 @@ async function gradeAttempt(graded: Graded, changes: StoredSession['changes']) {
 	]);
 	const checked = settledValue(checking);
 	const judged = settledValue(judging);
-
 	const judgeVersions = new Set<string>();
 	for (const { version } of judged) judgeVersions.add(version);
 

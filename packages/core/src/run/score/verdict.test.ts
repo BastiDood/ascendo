@@ -84,7 +84,6 @@ describe(judgeRoles, () => {
 
 		// 2.5 fractional passes of 3 against 0 of 3.
 		const [targets] = judgeRoles([judged('a', 'target', 2.5, 0)], hypothesisOf);
-
 		assert(typeof targets?.interval !== 'undefined');
 
 		expect(targets.interval.lower).toBeCloseTo(0.0658, 4);
@@ -96,7 +95,6 @@ describe(judgeRoles, () => {
 
 		// 3/3 against 1.5/3 gives [-0.1751, 0.8747] around 0.5; the lower side is the longer one.
 		const [targets] = judgeRoles([judged('a', 'target', 3, 1.5)], hypothesisOf);
-
 		assert(typeof targets !== 'undefined');
 
 		expect(targets.detectable).toBeCloseTo(0.6751 * (1 + 0.8416 / 1.96), 3);
@@ -191,7 +189,6 @@ describe('shared Recordings', () => {
 		// 1.025 * (1/80)^(1/200) - 1 > 0. The pooled rates are too close to establish a gain.
 		const roots = new Map<string, PlannedTurn>();
 		const cases: JudgedCase[] = [];
-
 		for (let i = 0; i < 200; ++i) {
 			const root: PlannedTurn = {};
 			roots.set(`gain-${i}`, root);
@@ -200,7 +197,6 @@ describe('shared Recordings', () => {
 		}
 
 		const [result] = judgeRoles(cases, () => NON_REGRESSION, roots);
-
 		assert(typeof result?.interval !== 'undefined');
 		expect(result.interval.lower).toBeCloseTo(-0.015, 3);
 		expect(result.verdict).toBe('SUSTAINED');

@@ -48,7 +48,6 @@ describe(TurnRecord, () => {
 		record.observe({ type: 'error', message: 'stream error: 429 Too Many Requests; retrying' });
 		record.observe({ type: 'turn.completed', usage: USAGE });
 		const { session } = record.result(null, 1);
-
 		expect(session.errors).toStrictEqual([]);
 	});
 

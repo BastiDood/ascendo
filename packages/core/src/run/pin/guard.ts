@@ -73,8 +73,10 @@ export function conflictOf(
 
 		changedCases.push(id);
 		for (const name of changed) changedPlugins.add(name);
+
 		for (const file of now.shared) sharedFiles.add(file);
 	}
+
 	if (changedCases.length === 0) return;
 
 	return {

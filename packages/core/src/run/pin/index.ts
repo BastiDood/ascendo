@@ -105,7 +105,6 @@ export async function selectPin({ root, harness, prefix }: PinSelection) {
 
 	const entry = resolveSnapshot(prefix, await snapshotNames(root, harness));
 	const pin = await loadSnapshot(root, harness, entry);
-
 	return await activate(root, pin, entry);
 }
 

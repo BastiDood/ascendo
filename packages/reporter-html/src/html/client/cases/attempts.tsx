@@ -337,11 +337,13 @@ function AttemptTriggers({
 		return { name, fired: Number(fired.delete(name)) };
 	});
 	if (results.length === 0 && fired.size === 0) return null;
+
 	const extras = Array.from(fired, name => ({ name, fired: 1, unexpected: true as const }));
 	return (
 		<span class="flex items-center gap-1">
 			{[results, extras].map(group => {
 				if (group.length === 0) return null;
+
 				const kind = group === results ? 'Expected' : 'Unexpected';
 				const target = `attempt-triggers-${kind}-${id}`;
 				return (

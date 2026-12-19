@@ -9,6 +9,5 @@ export function runWaves(
 	const first = draw(0, FIRST_WAVE);
 	const runs = plannedRuns(first, { runs: FIRST_WAVE, maxRuns: DEFAULT_MAX_RUNS }, selected);
 	const final = runs === FIRST_WAVE ? first : draw(FIRST_WAVE, runs);
-
 	return { runs, final };
 }

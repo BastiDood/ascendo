@@ -108,6 +108,7 @@ export function observationDigests(
 		digests.set(wholeOf(name), own.full);
 		for (const [id, digest] of own.excerpts) digests.set(id, digest);
 	}
+
 	for (const { handlers } of servers) {
 		for (const [id, digest] of handlers) digests.set(id, digest);
 	}
@@ -295,6 +296,7 @@ function rerunOf(checked: readonly CheckedGeneration[]) {
 			? ({ type: 'new' } satisfies Reuse)
 			: ({ type: 'unreadable' } satisfies Reuse);
 	}
+
 	const [first, ...rest] = closest.changed;
 	return typeof first === 'undefined'
 		? ({ type: 'incomplete', completed: closest.completed } satisfies Reuse)

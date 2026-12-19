@@ -72,6 +72,7 @@ export function excerptIndexOf(plugin: string, { excerpts }: PluginScope, reads:
 	const activations = new Map<ExcerptId, Activation>();
 	for (const { path, part, activation } of excerpts) {
 		const id = `${plugin}:${part}:${path}` as const;
+
 		// The chain key covers a surface excerpt. A mention of it observes nothing.
 		if (activation?.surface !== true) byPath.getOrInsertComputed(path, () => []).push(id);
 		if (typeof activation !== 'undefined') activations.set(id, activation);
@@ -109,12 +110,14 @@ export function observeSession(
 	{ excerpts, whole, calls, outputs, opaque }: SessionReads,
 ) {
 	const tally = new Tally(plugins);
+
 	if (opaque) {
 		tally.pessimizeAll(plugin => ({ plugin, reason: 'opaque' }));
 		return tally.observed();
 	}
 
 	const indexes = new Map(plugins.map(({ name, index }) => [name, index]));
+
 	for (const plugin of whole) tally.pessimize({ plugin, reason: 'unmapped' });
 	tally.load(excerpts, indexes);
 
@@ -141,6 +144,7 @@ function* textsOf(
 	for (const text of calls) {
 		yield { cause: { kind: 'call', text } satisfies Cause, markers: callMarkers };
 	}
+
 	for (const output of outputs) {
 		const marked = markedLines(normalizeText(output), outputMarkers.keys());
 		let index = 0;
@@ -255,6 +259,7 @@ class Tally {
 						for (const id of ids) this.#excerpts.add(id);
 						continue;
 					}
+
 					const reached = index.reads.get(file);
 					if (this.#executes || typeof reached === 'undefined') {
 						undeclared = true;
@@ -341,7 +346,9 @@ class Tally {
 			reason,
 			() => new Map<Cause['kind'], Set<string>>(),
 		);
+
 		if (!('cause' in pessimization)) return reasons.size > reasonCount;
+
 		const { kind, text } = pessimization.cause;
 		const texts = causes.getOrInsertComputed(kind, () => new Set<string>());
 		const textCount = texts.size;
@@ -357,6 +364,7 @@ type CauseTexts = Map<Cause['kind'], Set<string>>;
 function* mentionsOf(text: string, markers: Markers) {
 	yield* mentionsIn(normalizeText(text), markers);
 	if (!text.includes('%')) return;
+
 	const decoded = decodeEscapes(text);
 	if (decoded !== text) yield* mentionsIn(normalizeText(decoded), markers);
 }

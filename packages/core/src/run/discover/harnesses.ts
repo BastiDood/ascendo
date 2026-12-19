@@ -56,6 +56,7 @@ export function selectHarnesses(
 	selection?: Iterable<string>,
 ) {
 	if (typeof selection === 'undefined') return ids;
+
 	const selected = new Set<string>();
 	for (const id of selection) {
 		if (!ids.has(id)) throw new UnknownHarnessError(owner, id, ids);

@@ -207,6 +207,7 @@ export function scrubbedCauses(
 				: pessimization,
 		);
 	}
+
 	for (const disclosure of disclosed) {
 		scrubbed.disclosed.push({ ...disclosure, cause: scrubbedCause(disclosure.cause) });
 	}

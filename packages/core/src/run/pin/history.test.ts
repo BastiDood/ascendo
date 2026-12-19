@@ -15,7 +15,6 @@ test('exposes the Pin problem and renders the original cause once', () => {
 
 	const cause = new SyntaxError('Unexpected token');
 	const error = new InvalidPinError(name, 'syntax', { cause });
-
 	expect(error.file).toBe(name);
 	expect(error.problem).toBe('syntax');
 	expect(error.cause).toBe(cause);
@@ -55,7 +54,6 @@ describe(resolveSnapshot, () => {
 		expect.assertions(3);
 
 		const entries = [name, next, name.replace('01-12', '02-30')];
-
 		expect(resolveSnapshot('AB', entries)).toMatchObject(earlier);
 		expect(() => resolveSnapshot('a', entries)).toThrow('Ambiguous Pin ID');
 		expect(() => resolveSnapshot('b', entries)).toThrow('No retained Pin');

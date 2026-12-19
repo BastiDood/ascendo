@@ -379,6 +379,7 @@ export function recordingRoots(cases: Iterable<Pick<ReportCaseInput, 'id' | 'con
 	const roots = new Map<string, PlannedTurn>();
 	for (const { id, continues } of cases) {
 		if (typeof continues === 'undefined') continue;
+
 		let root = continues;
 		while (typeof root.parent !== 'undefined') root = root.parent;
 		roots.set(id, root);
@@ -408,7 +409,6 @@ function reportedCases(
 	const byId = new Map(definitions.values().map(entry => [entry.id, entry]));
 	const byCase = Map.groupBy(generations, ({ case: id }) => id);
 	const results: ReportedCase[] = [];
-
 	for (const summary of cases) {
 		const definition = byId.get(summary.id);
 		if (typeof definition === 'undefined') {
@@ -443,7 +443,6 @@ function reportedCases(
 function requirementsOf(definition: ReportCaseInput) {
 	const limits: Limit[] = [];
 	const requirements: Requirement[] = [];
-
 	for (const {
 		id: grader,
 		settings: { limitSource, maxFailureRate, comparisons },
@@ -462,6 +461,7 @@ function requirementsOf(definition: ReportCaseInput) {
 /** Keep the declaration even if a stop interrupts every Plugin Attempt. */
 function* declarations({ graders, judges }: ReportCaseInput) {
 	for (const { id, grader } of graders) yield { id, settings: grader };
+
 	for (const { id, frontMatter } of judges) yield { id, settings: frontMatter };
 }
 
@@ -508,7 +508,6 @@ export function caseEnforcement(
 	const passed: Finding[] = [];
 	const failed: Finding[] = [];
 	const unresolved: Finding[] = [];
-
 	for (const [grader, { source, maxFailureRate, misses, incomplete }] of samples) {
 		const { failures, per } = maxFailureRate;
 		const result = { grader, source, maxFailureRate, runs: planned, misses, incomplete };

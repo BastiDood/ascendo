@@ -145,6 +145,7 @@ export function GenerationBadge({ reused, label }: { reused: boolean; label: str
 function generationText(condition: RunRecord['condition'], { number, reuse }: ChosenGeneration) {
 	const label = conditionLabel(condition);
 	const ran = `${label} runs in generation ${number}.`;
+
 	switch (reuse.type) {
 		case 'reused':
 			return `${label} reused generation ${number}. Every observation of its stored attempts holds.`;
@@ -208,6 +209,7 @@ export function DisclosedIcon({ run: { disclosed } }: { run: FinishedRun }) {
 function warningLabel(text: string, { turn, causes }: Warning) {
 	const head = [text];
 	if (typeof turn !== 'undefined') head.push(`Recorded turn: ${turn}.`);
+
 	const lines = [head.join(' ')];
 	for (const { kind, text: cause } of causes) {
 		lines.push(`${causeLabel(kind)}: ${cause.trimEnd()}`);

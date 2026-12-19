@@ -34,7 +34,6 @@ export async function normalize({ main, transcripts }: NativeSources<CodexEntry>
 export function codexActivity(rollouts: readonly RolloutEntries[], main?: string) {
 	const index = new ThreadIndex(rollouts, main);
 	const events: TraceEvent[] = [];
-
 	for (const { id, inherited, entries } of rollouts) {
 		if (typeof inherited === 'undefined') continue;
 
@@ -230,6 +229,7 @@ function* agentEvents(
 		if (typeof agentId !== 'string' || typeof phase !== 'string') return;
 
 		const agent = { ...source, kind: 'agent' as const, agentId };
+
 		switch (phase) {
 			case 'started':
 				yield { ...agent, phase, nativePhase: phase, toolUseId } satisfies TraceEvent;
@@ -247,9 +247,9 @@ function* agentEvents(
 	}
 
 	if (item.tool !== 'spawn_agent' || item.status !== 'completed') return;
+
 	const receivers = item.receiver_thread_ids;
 	if (typeof receivers === 'undefined' || receivers === null) return;
-
 	for (const [block, agentId] of receivers.entries()) {
 		yield {
 			...source,
@@ -276,6 +276,7 @@ function* responseEvents(source: Observation, item: Response) {
 				default:
 					return;
 			}
+
 			let block = 0;
 			const groups =
 				item.type === 'reasoning'

@@ -376,7 +376,6 @@ describe(observeSession, () => {
 		expect.assertions(1);
 
 		const { whole } = observe({ calls: ['ls $CLAUDE_PLUGIN_ROOT_X/skills'] });
-
 		expect(whole).toStrictEqual(BOTH);
 	});
 

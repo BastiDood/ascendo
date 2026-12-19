@@ -28,7 +28,6 @@ describe(Ledger, () => {
 		ledger.add('agent', { costUsd: 0.25, usage: { opus: tokens(1) } });
 
 		const { judge, agent, recording } = ledger.totals;
-
 		expect(judge).not.toHaveProperty('costUsd');
 		expect(agent).toHaveProperty('costUsd', 0.25);
 		// A kind without a session spent nothing.

@@ -63,7 +63,6 @@ describe(scrubRecording, () => {
 
 		const text = '{{ascendo::cwd}} {{ascendo:::session}} {{ascendo:state}} {{ascendo:';
 		const current = { ...recorded, state: { path: '/state', aliases: {} } };
-
 		expect(restore(scrubRecording(text, recorded), current)).toBe(text);
 	});
 
@@ -136,7 +135,6 @@ describe(scrubRecording, () => {
 		};
 		const text = '/tmp/agents/+state/0fb5/plugins/a file:///tmp/s/sessions';
 		const scrubbed = scrubRecording(text, outside);
-
 		expect(scrubbed).toBe('{{ascendo:state}}/plugins/a {{ascendo:state:url}}/sessions');
 		expect(restore(scrubbed, outside)).toBe(text);
 	});
@@ -145,7 +143,6 @@ describe(scrubRecording, () => {
 		expect.assertions(1);
 
 		const baseline = { ...recorded, plugins: {} };
-
 		expect(scrubRecording('X:/projects/plugin', baseline)).toBe('X:/projects/plugin');
 	});
 });
@@ -162,7 +159,6 @@ describe(restore, () => {
 			session: 'new',
 		};
 		const scrubbed = scrubRecording(String.raw`${ESCAPED_HOME}\\workspace\\notes.md`, recorded);
-
 		expect(restore(scrubbed, current)).toBe(String.raw`/home/ci/run/workspace\\notes.md`);
 	});
 

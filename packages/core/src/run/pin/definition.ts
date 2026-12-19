@@ -45,6 +45,7 @@ async function codeDefinition({ all, checks }: CodeDigests, evalCase: Case) {
 			.values()
 			.map(({ id, grader: { weight, zeroOnFailure } }) => [id, { weight, zeroOnFailure }]),
 	);
+
 	if (!graders.every(({ grader }) => grader.cache)) {
 		return { scoring, digest: await all.get(evalCase) };
 	}

@@ -43,9 +43,7 @@ interface Observed {
 
 export function describeSession({ init, result }: Observed) {
 	const description: Writable<HarnessDescription> = { errors: errorsOf(result) };
-
 	if (typeof init !== 'undefined') description.model = init.model;
-
 	if (typeof result !== 'undefined') {
 		description.outcome = result.subtype;
 		description.turns = result.num_turns;

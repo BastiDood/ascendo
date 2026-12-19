@@ -8,7 +8,6 @@ describe(patternsOf, () => {
 
 		const git = patternsOf('/out\n*.log\n', 'plugins/a');
 		const rules = new IgnoreRules({ git, own: [] });
-
 		expect(rules.ignoresFile('plugins/a/skills/x.log')).toBe(true);
 		expect(rules.ignoresFile('plugins/b/x.log')).toBe(false);
 		expect(rules.ignoresDirectory('plugins/a/out')).toBe(true);
@@ -20,7 +19,6 @@ describe(patternsOf, () => {
 
 		const git = patternsOf('x', 'plugins/[a]');
 		const rules = new IgnoreRules({ git, own: [] });
-
 		expect(rules.ignoresFile('plugins/[a]/x')).toBe(true);
 		expect(rules.ignoresFile('plugins/a/x')).toBe(false);
 	});
@@ -39,7 +37,6 @@ describe(rulesFor, () => {
 		const own = patternsOf('!dist/\n', '');
 		const outer = patternsOf('dist/\n', '');
 		const rules = rulesFor('a', { outer, own });
-
 		expect(rules.ignoresFile('a/dist/hook.js')).toBe(false);
 		expect(rules.extend(patternsOf('dist/\n', 'a/b')).ignoresFile('a/b/dist/hook.js')).toBe(
 			false,
@@ -50,7 +47,6 @@ describe(rulesFor, () => {
 		expect.assertions(2);
 
 		const rules = rulesFor('a', { outer: patternsOf('*.log\n', ''), own: [] });
-
 		expect(rules.ignoresFile('a/keep.log')).toBe(true);
 		expect(rules.extend(patternsOf('!keep.log\n', 'a')).ignoresFile('a/keep.log')).toBe(false);
 	});
@@ -59,7 +55,6 @@ describe(rulesFor, () => {
 		expect.assertions(2);
 
 		const rules = rulesFor('node_modules/a', { outer: [], own: [] });
-
 		expect(rules.ignoresFile('node_modules/a/skills/s/SKILL.md')).toBe(false);
 		expect(rules.ignoresDirectory('node_modules/a/node_modules')).toBe(true);
 	});
@@ -69,7 +64,6 @@ describe(rulesFor, () => {
 
 		const outer = patternsOf('dist/\n*.log\n', '');
 		const rules = rulesFor('dist/a', { outer, own: [] });
-
 		expect(rules.ignoresFile('dist/a/skills/s/SKILL.md')).toBe(false);
 		expect(rules.extend(patternsOf('*.tmp\n', 'dist/a')).ignoresFile('dist/a/x.tmp')).toBe(
 			true,
@@ -81,7 +75,6 @@ describe(rulesFor, () => {
 
 		const outer = patternsOf('dist/\n', '');
 		const rules = rulesFor('dist/a', { outer, own: patternsOf('*.md\n', '') });
-
 		expect(rules.ignoresFile('dist/a/README.md')).toBe(true);
 	});
 });

@@ -20,6 +20,7 @@ export function gradeOrder<T>(
 	verify?: (previous: T, next: T) => string | undefined,
 ) {
 	if (steps.length === 0) return { score: 0, rationale: 'No steps specified.' };
+
 	const resolved = steps.map(({ names, matches }, index) => ({
 		number: index + 1,
 		label: names.map(name => `\`${name}\``).join(' or '),

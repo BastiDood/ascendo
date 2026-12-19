@@ -207,6 +207,7 @@ function skillPathsOf(plugin: string, value: JsonValue | undefined) {
 		if (relative === '' || root !== '' || relative.split('/').includes('..')) {
 			throw new SkillsPathError(path);
 		}
+
 		const normal = normalizePath(relative);
 		if (normal === '') throw new UnsupportedSkillRootError(plugin, path);
 		return normal;

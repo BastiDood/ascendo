@@ -245,7 +245,6 @@ async function startHarness(
 	const judgeHarness = judgeOf(harness);
 	const [run, judge] = await Promise.all([harness.version(), judgeHarness.version()]);
 	const versions = { run, judge };
-
 	const stop = new AbortController();
 	const halt = AbortSignal.any([signal, failure.signal, stop.signal]);
 	const host = {
@@ -256,7 +255,6 @@ async function startHarness(
 	};
 	const sessions = harness.start(host);
 	const judges = judgeHarness === harness ? sessions : judgeHarness.start(host);
-
 	const plugins = harnessCopies(copies, harness.id);
 	const homes = join(directory, harness.id);
 	const store = new Store(root, harness.id);
@@ -361,7 +359,6 @@ async function runHarness(
 		pinned: pinContext.pinned,
 	});
 	const file = await writeReport(root, harness, report);
-
 	return { harness, file, report } satisfies HarnessReport;
 }
 
@@ -391,7 +388,6 @@ async function runWaves(waves: Waves, role: Role) {
 
 	let sized = sizedCasesOf(ids, records, roots);
 	const runs = await planRuns(waves, role, sized, ids.size);
-
 	if (runs > FIRST_WAVE) {
 		records.push(...(await runWave(waves, { first: FIRST_WAVE + 1, last: runs })));
 		if (isHalted(invocation)) return { role, records };
@@ -414,7 +410,6 @@ async function planRuns(
 ) {
 	const marks = await Promise.all(chains.map(async chain => await markOf(invocation, chain)));
 	const key = planKey(role, marks, maxRuns);
-
 	const { store } = invocation;
 	const stored = await store.readPlan(key);
 	return typeof stored === 'undefined'

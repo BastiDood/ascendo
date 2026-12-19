@@ -69,11 +69,11 @@ export async function recordTurn(invocation: Invocation, job: TurnJob<Turn>) {
 	// at a time.
 	using _ = await lockChain(store.turnChain(chain), invocation.signal);
 	if (force) await store.clearTurns(chain);
+
 	const stored = force ? [] : await store.turnGenerations(chain);
 	const { number } = chooseGeneration(stored, { force, minimum: 0, digests });
 	const generation = { chain, number } satisfies Generation;
 	const key = sessionKey(generation);
-
 	const directory = store.turnDirectory(generation);
 	const servers = turn.world.map(({ server: { id } }) => id);
 	const chosen = stored.find(({ number }) => number === generation.number);

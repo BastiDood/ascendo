@@ -116,10 +116,10 @@ export class ModuleGraph {
 	dependencies(directory: string, paths: readonly string[]) {
 		const base = relative(this.#suite, directory);
 		const roots = paths.map(path => toPosix(join(base, path)));
-
 		const reached = new Set<string>();
 		for (const root of roots) {
 			if (this.#sources.has(root)) reached.add(root);
+
 			const files = this.#directories.get(root);
 			if (typeof files === 'undefined') continue;
 			for (const file of files) reached.add(file);
