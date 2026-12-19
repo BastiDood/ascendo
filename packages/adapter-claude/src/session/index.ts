@@ -86,7 +86,7 @@ interface QueryOptions extends Except<Options, Isolation> {
 export interface SessionOptions {
 	readonly prompt: string;
 	readonly options: QueryOptions;
-	readonly allowedDomains?: string[] | undefined;
+	readonly allowedDomains?: ClaudeSettings['allowedDomains'];
 	/** The plugins that the session loads. */
 	readonly plugins: readonly LoadedPlugin[];
 	readonly permissionMode: PermissionMode;

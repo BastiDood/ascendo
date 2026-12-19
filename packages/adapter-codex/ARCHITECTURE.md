@@ -6,7 +6,7 @@ This package is the Harness of Codex through the Codex SDK. It derives the Plugi
 
 The Harness takes `model`, `effort`, `allowedDomains`, and the built-in tool settings below. Its `id` defaults to `codex`. A Suite that runs two Codex Harnesses gives each its own `id`. `judge` names the Harness whose Sessions cast the Votes. Without it, the Harness judges its own Runs. The Harness prices no Session. Its reports give tokens and no cost.
 
-`allowedDomains` lists exact hostnames for sandboxed shell commands. It defaults to an empty list. A Case or Turn replaces the whole list for both Conditions. Votes reject the setting.
+`allowedDomains` lists exact hostnames for sandboxed shell commands. The Suite defaults to `[]` for offline shell access. A Case or Turn inherits the setting unless it replaces it for both Conditions. Set `null` to allow all public hosts through the proxy. Votes reject the setting.
 
 A Case or Turn overrides each of these settings independently for both Conditions. Votes accept none of them.
 
@@ -108,7 +108,7 @@ The config of every Session sets:
 
 Subagents of Codex stay enabled. Ascendo uses the Harness as it is.
 
-Every thread has `approvalPolicy: "never"` and `skipGitRepoCheck: true`. A named permission profile grants minimal system reads. Agent Sessions and Recordings can write the Workspace and read the installed Plugins. A Vote can only read the Workspace and has no web search. A nonempty `allowedDomains` enables the experimental network proxy for the agent. The profile allows only those hosts and disables upstream proxy chaining. Hosted web search is independent.
+Every thread has `approvalPolicy: "never"` and `skipGitRepoCheck: true`. A named permission profile grants minimal system reads. Agent Sessions and Recordings can write the Workspace and read the installed Plugins. A Vote can only read the Workspace and has no web search. A nonempty list or `null` enables the experimental network proxy for the agent. The profile disables upstream proxy chaining. Hosted web search is independent.
 
 Codex creates no `apply_patch` alias on the shell path when its home lies below the temp folder. It warns and goes on. The `apply_patch` tool applies a patch inside Codex and needs no alias. A file change thus still reaches the transcript as `apply_patch`.
 

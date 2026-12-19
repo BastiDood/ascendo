@@ -143,7 +143,7 @@ export function permissionProfile(state: string, agent?: Pick<CodexSettings, 'al
 		'default_permissions="ascendo"',
 		`permissions.ascendo.filesystem={${filesystem.join(',')}}`,
 	];
-	const hosts = new Set(agent?.allowedDomains);
+	const hosts = new Set(agent?.allowedDomains === null ? ['*'] : agent?.allowedDomains);
 	if (hosts.size > 0) {
 		const domains = Array.from(hosts, host => `${JSON.stringify(host)}="allow"`);
 		overrides.push(

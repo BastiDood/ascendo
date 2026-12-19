@@ -13,8 +13,8 @@ const PLUGINS = [
 const ROOTS = PLUGINS.map(({ root }) => root);
 
 describe(isolationOf, () => {
-	test('requires the sandbox for an explicit host policy', () => {
-		expect.assertions(2);
+	test('requires the sandbox for offline and restricted shell access', () => {
+		expect.assertions(4);
 		const directories = {
 			home: HOME,
 			cwd: `${HOME}/workspace`,
@@ -22,6 +22,18 @@ describe(isolationOf, () => {
 			plugins: PLUGINS,
 		};
 		const machine = { temp: TEMP, hostHome: HOST_HOME };
+		expect(() =>
+			isolationOf({ ...machine, platform: 'win32' }, directories, ['example.org']),
+		).toThrow('WSL2');
+		expect(isolationOf({ ...machine, platform: 'linux' }, directories, null)).toMatchObject({
+			settings: {
+				sandbox: {
+					enabled: true,
+					allowUnsandboxedCommands: false,
+					network: { allowedDomains: [], strictAllowlist: false },
+				},
+			},
+		});
 		const hosts = ['registry.npmjs.org'];
 		const { settings } = isolationOf({ ...machine, platform: 'linux' }, directories, hosts);
 		expect(settings).toMatchObject({
@@ -32,34 +44,40 @@ describe(isolationOf, () => {
 		);
 	});
 
-	test('keeps the file tools in the working directory and leaves shell commands unsandboxed on native Windows', () => {
-		expect.assertions(1);
+	test.for([[], [null]] as const)(
+		'keeps file tools scoped on native Windows with `allowedDomains` %s',
+		allowedDomains => {
+			expect.assertions(1);
 
-		const temp = String.raw`C:\Users\a\AppData\Local\Temp`;
-		const roots = [String.raw`${temp}\ascendo-a\+plugins\tracker`];
-		const isolation = isolationOf(
-			{ platform: 'win32', temp, hostHome: HOST_HOME },
-			{
-				cwd: String.raw`${temp}\workspace`,
-				home: String.raw`${temp}\ascendo-a\claude\agents\0123456789abcdef`,
-				state: String.raw`${temp}\ascendo-a\claude\agents\+state\0123456789abcdef`,
-				plugins: roots.map(root => ({ root })),
-			},
-		);
-
-		expect(isolation).toStrictEqual({
-			settings: {
-				permissions: {
-					workingDirectoriesAsGiven: [String.raw`${temp}\workspace`],
-					blockReadsOutsideWorkingDirectories: true,
-					blockWritesOutsideWorkingDirectories: true,
-					blockReadsExemptPaths: roots,
-					allow: ['Read(//c/Users/a/AppData/Local/Temp/ascendo-a/+plugins/tracker/**)'],
+			const temp = String.raw`C:\Users\a\AppData\Local\Temp`;
+			const roots = [String.raw`${temp}\ascendo-a\+plugins\tracker`];
+			const isolation = isolationOf(
+				{ platform: 'win32', temp, hostHome: HOST_HOME },
+				{
+					cwd: String.raw`${temp}\workspace`,
+					home: String.raw`${temp}\ascendo-a\claude\agents\0123456789abcdef`,
+					state: String.raw`${temp}\ascendo-a\claude\agents\+state\0123456789abcdef`,
+					plugins: roots.map(root => ({ root })),
 				},
-			},
-			env: {},
-		});
-	});
+				...allowedDomains,
+			);
+
+			expect(isolation).toStrictEqual({
+				settings: {
+					permissions: {
+						workingDirectoriesAsGiven: [String.raw`${temp}\workspace`],
+						blockReadsOutsideWorkingDirectories: true,
+						blockWritesOutsideWorkingDirectories: true,
+						blockReadsExemptPaths: roots,
+						allow: [
+							'Read(//c/Users/a/AppData/Local/Temp/ascendo-a/+plugins/tracker/**)',
+						],
+					},
+				},
+				env: {},
+			});
+		},
+	);
 
 	test.for(['linux', 'darwin'] as const)(
 		'sandboxes shell commands into the directories of the session and its plugins on %s',

@@ -27,8 +27,8 @@ const Builtins = z.array(z.enum(BUILTIN_TOOL_NAMES));
 /** One override replaces the whole selection. Only bare built-in names can reach the SDK. */
 export const Overrides = z.strictObject({
 	...VoteOverrides.shape,
-	/** Exact hosts for sandboxed commands. A Case or Turn replaces the entire list. */
-	allowedDomains: z.array(z.hostname().toLowerCase()).exactOptional(),
+	/** Sandboxed commands default to offline. Use `null` to lift the Harness host restriction. */
+	allowedDomains: z.array(z.hostname().toLowerCase()).nullable().exactOptional(),
 	/** Select built-ins without pre-approving calls. An empty list removes all built-ins. */
 	tools: z
 		.union([Builtins, z.literal('default'), z.strictObject({ except: Builtins })])

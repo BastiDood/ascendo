@@ -42,7 +42,7 @@ export interface SessionDirectories {
 export function isolationOf(
 	{ platform, temp, hostHome }: Machine,
 	{ home, cwd, state, plugins }: SessionDirectories,
-	allowedDomains?: string[],
+	allowedDomains?: string[] | null,
 ) {
 	const roots = plugins.map(({ root }) => root);
 	const permissions = {
@@ -54,11 +54,11 @@ export function isolationOf(
 	};
 
 	if (platform === 'win32') {
-		if (typeof allowedDomains === 'undefined') {
+		if (!Array.isArray(allowedDomains)) {
 			return { settings: { permissions } satisfies Settings, env: {} };
 		}
 		throw new AscendoError(
-			'Claude Code cannot enforce allowedDomains on native Windows. Run the Suite in WSL2.',
+			'Claude Code cannot enforce offline or restricted shell access on native Windows. Run the Suite in WSL2 or set `allowedDomains: null` for unsandboxed shell access.',
 		);
 	}
 
@@ -66,7 +66,8 @@ export function isolationOf(
 		enabled: true,
 		failIfUnavailable: true,
 		allowUnsandboxedCommands: false,
-		network: { allowedDomains: allowedDomains ?? [], strictAllowlist: true },
+		// In `auto` mode, the classifier reviews hosts named by a command when the list is not strict.
+		network: { allowedDomains: allowedDomains ?? [], strictAllowlist: allowedDomains !== null },
 		filesystem: {
 			denyRead: [temp, hostHome],
 			denyWrite: roots,

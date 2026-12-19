@@ -5,6 +5,22 @@ import { sessionSettings } from './session/index.ts';
 import { agentOptions, checkTools } from './settings.ts';
 
 describe('built-ins of Claude Code', () => {
+	test('allows online access at the Suite or Case level', () => {
+		expect.assertions(4);
+		const harness = claude({ model: 'm', allowedDomains: null });
+		expect(sessionSettings(harness, {})).toMatchObject({ allowedDomains: null });
+		expect(sessionSettings(harness, { allowedDomains: [] })).toMatchObject({
+			allowedDomains: [],
+		});
+		const offline = claude({ model: 'm' });
+		expect(sessionSettings(offline, { allowedDomains: null })).toMatchObject({
+			allowedDomains: null,
+		});
+		expect(() => harness.voting.overrides.parse({ allowedDomains: null })).toThrow(
+			'allowedDomains',
+		);
+	});
+
 	test('replaces shell hosts independently of Votes', () => {
 		expect.assertions(6);
 		const harness = claude({ model: 'm', allowedDomains: ['registry.npmjs.org'] });

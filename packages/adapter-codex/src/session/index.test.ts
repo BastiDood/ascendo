@@ -5,6 +5,17 @@ import { codex } from '#index.ts';
 import { isolation, permissionProfile, sessionSettings, threadOptions } from './index.ts';
 
 describe(permissionProfile, () => {
+	test('allows public hosts without changing filesystem permissions', () => {
+		expect.assertions(2);
+		const offline = permissionProfile('state', {});
+		expect(permissionProfile('state', { allowedDomains: [] })).toStrictEqual(offline);
+		expect(permissionProfile('state', { allowedDomains: null })).toStrictEqual([
+			...offline,
+			'features.network_proxy=true',
+			'permissions.ascendo.network={enabled=true,allow_upstream_proxy=false,domains={"*"="allow"}}',
+		]);
+	});
+
 	test('keeps Votes read-only and enables the proxy only for listed hosts', () => {
 		expect.assertions(4);
 		expect(permissionProfile('state')).toStrictEqual([
@@ -25,6 +36,22 @@ describe(permissionProfile, () => {
 });
 
 describe('built-ins of Codex', () => {
+	test('allows online access at the Suite or Case level', () => {
+		expect.assertions(4);
+		const harness = codex({ model: 'm', allowedDomains: null });
+		expect(sessionSettings(harness, {})).toMatchObject({ allowedDomains: null });
+		expect(sessionSettings(harness, { allowedDomains: [] })).toMatchObject({
+			allowedDomains: [],
+		});
+		const offline = codex({ model: 'm' });
+		expect(sessionSettings(offline, { allowedDomains: null })).toMatchObject({
+			allowedDomains: null,
+		});
+		expect(() => harness.voting.overrides.parse({ allowedDomains: null })).toThrow(
+			'allowedDomains',
+		);
+	});
+
 	test('replaces shell hosts independently of Votes', () => {
 		expect.assertions(6);
 		const harness = codex({ model: 'm', allowedDomains: ['registry.npmjs.org'] });
