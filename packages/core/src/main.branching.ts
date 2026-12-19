@@ -55,11 +55,10 @@ function pinRegression() {
 		};
 	});
 
-	const trials = 10_000;
 	let full = 0;
 	let first = 0;
 	let total = 0;
-
+	const trials = 10_000;
 	for (let trial = 0; trial < trials; ++trial) {
 		const { runs } = runWaves(branches.length, draw);
 		total += runs;
@@ -93,13 +92,31 @@ function pinRegression() {
 	}
 }
 
-/** Separate seeds keep the draws for each layout stable when adding scenarios. */
-const scenarios = {
-	control: { opening: 0.8, reply: 0.8, offset: 0 },
-	opening: { opening: 0.96, reply: 0.8, offset: 1 },
-	reply: { opening: 0.8, reply: 0.96, offset: 2 },
-	early: { opening: 0.8, reply: 0.96, offset: 3 },
-};
+type Scenario = 'control' | 'opening' | 'reply' | 'early';
+
+/** Separate seed offsets keep the draws for each layout stable when adding scenarios. */
+class ScenarioParameters {
+	readonly opening: number = 0.8;
+	readonly reply: number = 0.8;
+	readonly offset: number;
+
+	constructor(scenario: Scenario) {
+		switch (scenario) {
+			case 'control':
+				this.offset = 0;
+				break;
+			case 'opening':
+				this.opening = 0.96;
+				this.offset = 1;
+				break;
+			case 'reply':
+			case 'early':
+				this.reply = 0.96;
+				this.offset = scenario === 'reply' ? 2 : 3;
+				break;
+		}
+	}
+}
 
 for (const starts of [1, 8, 64, 128]) {
 	onboarding(starts, 'control');
@@ -110,7 +127,7 @@ for (const starts of [1, 8, 64, 128]) {
 onboarding(64, 'early');
 
 /** Draw each shared Turn once per Condition. A failed Turn spoils its entire subtree. */
-function onboarding(starts: number, scenario: keyof typeof scenarios) {
+function onboarding(starts: number, scenario: Scenario) {
 	interface OnboardingBranch extends Branch {
 		readonly history: History;
 	}
@@ -119,7 +136,7 @@ function onboarding(starts: number, scenario: keyof typeof scenarios) {
 		readonly parent: History | undefined;
 	}
 
-	const { opening, reply, offset } = scenarios[scenario];
+	const { opening, reply, offset } = new ScenarioParameters(scenario);
 	const branches: OnboardingBranch[] = [];
 	const turns: RecordedTurn[] = [];
 	const choices = Math.log2(512 / starts);
@@ -131,7 +148,6 @@ function onboarding(starts: number, scenario: keyof typeof scenarios) {
 	let improved = 0;
 	let ignored = 0;
 	const trials = 2000;
-
 	for (let trial = 0; trial < trials; ++trial) {
 		for (const turn of turns) {
 			const { parent } = turn;
@@ -207,6 +223,15 @@ function onboarding(starts: number, scenario: keyof typeof scenarios) {
 	}
 }
 
+function generator(seed: number) {
+	let state = seed;
+
+	return () => {
+		state = (1_664_525 * state + 1_013_904_223) % 2 ** 32;
+		return state / 2 ** 32;
+	};
+}
+
 /** Each plan uses the same First Wave draws. */
 function drawWave(
 	branches: readonly Branch[],
@@ -230,13 +255,4 @@ function binaryTally(scores: readonly number[]) {
 	for (const score of scores) total += score;
 
 	return { runs: scores.length, total } satisfies Tally;
-}
-
-function generator(seed: number) {
-	let state = seed;
-
-	return () => {
-		state = (1_664_525 * state + 1_013_904_223) % 2 ** 32;
-		return state / 2 ** 32;
-	};
 }

@@ -28,17 +28,18 @@ export async function sync({ root, suite }: SyncOptions) {
 		Array.fromAsync(glob(SERVER_FILES, { cwd: suite }), toPosix),
 		readImports(join(root, 'package.json')),
 	]);
-	const servers = planServers(imports, root, suite, paths);
 
 	const config = toSpecifier({
 		imports,
 		file: toPosix(relative(root, join(suite, '+config.ts'))),
 		from: toPosix(dirname(OUTPUT)),
 	});
+	const servers = planServers(imports, root, suite, paths);
+	const source = renderServers(config, servers);
 	const output = join(root, OUTPUT);
 	await prepareArtifacts(root);
 	await mkdir(dirname(output), { recursive: true });
-	await writeFile(output, renderServers(config, servers));
+	await writeFile(output, source);
 
 	const tools = sum(servers, ({ tools: { length } }) => length);
 	return { output, servers: servers.length, tools };

@@ -31,10 +31,10 @@ export function mcpResourceOf<Value extends ResourceMetadata>({
 	annotations,
 	...value
 }: Value) {
-	const fields: ListingFields = {};
 	const { _meta: meta } = value;
-
 	if (typeof meta !== 'undefined') Object.assign(value, { _meta: structuredClone(meta) });
+
+	const fields: ListingFields = {};
 	if (typeof icons !== 'undefined') {
 		fields.icons = icons.map(icon => copyIcon(icon));
 	}

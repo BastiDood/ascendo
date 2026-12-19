@@ -44,6 +44,7 @@ export function parsePluginFile<Value>(
 	parse: (text: string) => Value,
 ) {
 	const text = decoder.decode(bytes);
+
 	try {
 		return parse(text);
 	} catch (error) {
@@ -53,9 +54,10 @@ export function parsePluginFile<Value>(
 
 /** Every text in a JSON value at any depth. */
 export function* stringsIn(value: JsonValue | undefined): Generator<string> {
-	if (typeof value === 'string') {
-		yield value;
-	} else if (typeof value === 'object' && value !== null) {
-		for (const item of Object.values(value)) yield* stringsIn(item);
+	if (typeof value !== 'object') {
+		if (typeof value === 'string') yield value;
+		return;
 	}
+	if (value === null) return;
+	for (const item of Object.values(value)) yield* stringsIn(item);
 }

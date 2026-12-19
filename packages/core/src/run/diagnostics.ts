@@ -100,11 +100,13 @@ export function graderComparisons(
 		if (typeof current !== 'undefined') Object.assign(row, current.metrics);
 
 		if (typeof row.pinned === 'undefined') continue;
+
 		const previous = graderChange(row.pinned.baseline, row.pinned.plugin);
 		if (typeof previous === 'undefined') continue;
 		row.pinned = { ...row.pinned, ...previous.metrics };
 
 		if (typeof current === 'undefined') continue;
+
 		const { value: passRateChange } = difference(current.exact, previous.exact);
 		row.effectChange = {
 			passRateChange,
@@ -150,7 +152,7 @@ export function passDrops({
 	for (const { id, baseline, plugin } of cases) {
 		const { passes, runs } = plugin.summary;
 		if (runs === 0) continue;
-		const to = { passes, runs };
+
 		const pinned = pin?.cases[id];
 		const references: [PassDrop['reference'], PassCount][] = [];
 		if (typeof pinned?.details !== 'undefined') {
@@ -162,10 +164,13 @@ export function passDrops({
 		]);
 
 		const rate = passes / runs;
+		const to = { passes, runs };
 		for (const [reference, from] of references) {
 			if (from.runs === 0) continue;
+
 			const change = rate - from.passes / from.runs;
 			if (change >= 0) continue;
+
 			const lostMajority = from.passes * 2 > from.runs && passes * 2 <= runs;
 			drops.push({ id, reference, from, to, change, lostMajority });
 		}

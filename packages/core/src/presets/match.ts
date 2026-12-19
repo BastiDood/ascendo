@@ -45,12 +45,9 @@ export interface Bounds {
 
 /** An absent `times` means at least once. An absent bound of a range is open. */
 export function boundsOf(times?: Times) {
-	if (typeof times === 'undefined') {
-		return { min: 1, max: Number.POSITIVE_INFINITY } satisfies Bounds;
-	}
 	if (typeof times === 'number') return { min: times, max: times } satisfies Bounds;
 
-	const { min = 0, max = Number.POSITIVE_INFINITY } = times;
+	const { min = 0, max = Number.POSITIVE_INFINITY } = times ?? { min: 1 };
 	return { min, max } satisfies Bounds;
 }
 
@@ -151,7 +148,11 @@ function show(value: unknown) {
 }
 
 function validatorOf(value: unknown) {
-	if ((typeof value !== 'object' && typeof value !== 'function') || value === null) return;
+	if (typeof value !== 'function') {
+		if (typeof value !== 'object') return;
+		if (value === null) return;
+	}
+
 	if ('~standard' in value) return parseExpectation(VALIDATOR, value['~standard']);
 }
 
