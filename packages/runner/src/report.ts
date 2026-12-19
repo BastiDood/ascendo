@@ -1,10 +1,83 @@
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import type { Report } from '@ascendo/reporter';
+import { compareCodeUnits } from '@ascendo/adapter/order';
+import { AscendoError } from '@ascendo/core';
+import { ReportSchema, type Report } from '@ascendo/reporter';
 
 import { reportsDirectory } from '#artifacts.ts';
-import { move } from '#run/files.ts';
+import { ifExists, move, readJson } from '#run/files.ts';
+import { HarnessId } from '#run/harness-id.ts';
+import type { Mode } from '#run/mode.ts';
+import { accepts } from '#schema.ts';
+
+const validHarness = accepts(HarnessId);
+
+/** The report of one harness and the file that holds it. */
+export interface HarnessReport {
+	readonly harness: string;
+	readonly file: string;
+	readonly report: Report;
+}
+
+export interface ReportFile {
+	readonly name: string;
+	readonly file: string;
+	readonly id: string;
+	readonly mode: Mode;
+	readonly startedAt: string;
+}
+
+/** Caller holds the checkout lock throughout selection. */
+export async function listReports(root: string, harness: string) {
+	if (!validHarness(harness)) throw new AscendoError(`Invalid Harness ID: ${harness}.`);
+
+	const directory = join(reportsDirectory(root), harness);
+	const files = await ifExists(async () => await readdir(directory, { withFileTypes: true }));
+	return typeof files === 'undefined'
+		? []
+		: reportFilesOf(
+				directory,
+				files
+					.values()
+					.filter(file => file.isFile())
+					.map(({ name }) => name),
+			);
+}
+
+export function reportFilesOf(directory: string, names: Iterable<string>) {
+	const entries: ReportFile[] = [];
+	for (const name of names) {
+		const match = /-(?:lite|full)-(?<id>[0-9a-f]{32})\.json$/v.exec(name);
+		if (typeof match?.groups === 'undefined') continue;
+
+		const { id } = match.groups;
+		const mode: Mode = name.startsWith('-lite-', match.index) ? 'lite' : 'full';
+		if (typeof id === 'undefined') continue;
+
+		const startedAt = parseTimestamp(name.slice(0, match.index));
+		if (typeof startedAt === 'undefined') continue;
+		entries.push({ file: join(directory, name), name, id, startedAt, mode });
+	}
+	// Drop the UTC suffix so a whole second sorts before its fractions.
+	return entries.sort(({ startedAt: a }, { startedAt: b }) =>
+		compareCodeUnits(b.slice(0, -1), a.slice(0, -1)),
+	);
+}
+
+/** Round-trip the compact UTC timestamp shared by reports and Pins. */
+export function parseTimestamp(timestamp: string) {
+	let instant: Temporal.Instant;
+	try {
+		instant = Temporal.Instant.from(timestamp);
+	} catch (error) {
+		if (error instanceof RangeError) return;
+		throw error;
+	}
+
+	const startedAt = instant.toString();
+	if (startedAt.replaceAll(':', '') === timestamp) return startedAt;
+}
 
 /** Use one ID across Harnesses and preserve the start time of the Invocation. */
 export async function writeReport(root: string, harness: string, report: Report) {
@@ -18,4 +91,19 @@ export async function writeReport(root: string, harness: string, report: Report)
 	await writeFile(staging, `${JSON.stringify(report, null, '\t')}\n`, { flag: 'wx' });
 	await move(staging, file);
 	return file;
+}
+
+/** Replay and Pin selection agree on both the persisted format and the file identity. */
+export async function loadReport(harness: string, { file, id, startedAt, mode }: ReportFile) {
+	const report = await readJson(file, ReportSchema);
+	if (
+		report?.id === id &&
+		report.startedAt === startedAt &&
+		report.mode === mode &&
+		report.settings.run.harness === harness &&
+		report.inputs.run.harness === harness &&
+		(typeof report.pinConflict === 'undefined' || report.pinConflict.harness === harness)
+	) {
+		return report;
+	}
 }

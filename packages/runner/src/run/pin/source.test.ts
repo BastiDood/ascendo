@@ -1,87 +1,92 @@
-import { assert, describe, expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 
+import type { ReportFile } from '#report.ts';
 import { REPORT_VERSION } from '#run/version.ts';
 
-import {
-	pickFile,
-	pinnableOf,
-	pinnableReports,
-	PinSourceError,
-	reportFilesOf,
-	type FullSource,
-	type ReportFile,
-} from './source.ts';
+import { latestReport, pickSource, pinnableOf, PinSourceError, type FullSource } from './source.ts';
 
 const SETTINGS = { harness: 'claude', settings: { model: 'opus' } };
+const RETAINED = `aa${'0'.repeat(30)}`;
+const LOCAL = `ab${'0'.repeat(30)}`;
+const STARTED = '2026-11-29T00:00:00Z';
+const EARLIER = '2026-11-28T00:00:00Z';
+const LATER = '2026-11-29T00:00:00.000002Z';
 
-const OLD = `aa${'0'.repeat(30)}`;
-const NEW = `ab${'0'.repeat(30)}`;
-const LITE = `b1${'0'.repeat(30)}`;
+const pin = { report: RETAINED, startedAt: STARTED, name: `2026-11-29T000000Z-${RETAINED}.json` };
 
-const FILES = reportFilesOf([
-	`2026-11-28T000000Z-full-${OLD}.json`,
-	'notes.txt',
-	`2026-11-29T000000Z-lite-${LITE}.json`,
-	`2026-11-29T120000Z-full-${NEW}.json`,
-]);
-
-describe(reportFilesOf, () => {
-	test('keeps report files in directory order', () => {
+describe(pickSource, () => {
+	test('prioritizes a retained Pin over the local report with the same ID', () => {
 		expect.assertions(1);
 
-		expect(FILES.map(({ mode, id }) => [mode, id])).toStrictEqual([
-			['full', OLD],
-			['lite', LITE],
-			['full', NEW],
-		]);
+		expect(pickSource([pin], [local(RETAINED, STARTED)], 'AA')).toBe(pin);
 	});
-});
 
-describe(pickFile, () => {
-	test('matches a unique prefix without regard to case', () => {
+	test('rejects a prefix shared across retained Pins and local reports', () => {
 		expect.assertions(1);
 
-		const latest = FILES.find(({ id }) => id === NEW);
-		assert(typeof latest !== 'undefined');
-
-		expect(pickFile(FILES, 'AB')).toStrictEqual(latest);
-	});
-
-	test('rejects an unknown prefix, an ambiguous one, and a lite report unread', () => {
-		expect.assertions(3);
-
-		expect(pickFile(FILES, 'ff')).toStrictEqual({ reason: 'unknown', prefix: 'ff' });
-		expect(pickFile(FILES, 'a')).toStrictEqual({
+		expect(pickSource([pin], [local(LOCAL, STARTED, 'lite')], 'a')).toStrictEqual({
 			reason: 'ambiguous',
 			prefix: 'a',
-			matches: [OLD, NEW],
+			matches: [RETAINED, LOCAL],
 		});
-		expect(pickFile(FILES, 'b1')).toStrictEqual({ reason: 'lite', prefix: 'b1' });
+	});
+
+	test('resolves an explicit local ID or a retained Pin after cleanup', () => {
+		expect.assertions(3);
+
+		const report = local(LOCAL, STARTED);
+		expect(pickSource([pin], [report], 'AB')).toBe(report);
+		expect(pickSource([pin], [], 'a')).toBe(pin);
+		expect(pickSource([pin], [report], 'ff')).toStrictEqual({
+			reason: 'unknown',
+			prefix: 'ff',
+		});
 	});
 });
 
-describe(pinnableReports, () => {
-	test('skips a stopped or unreadable newest report and reads no further than it needs', async () => {
+describe(latestReport, () => {
+	test('skips newer ineligible reports and stops reading after the selected start time', async () => {
 		expect.assertions(2);
 
-		const files = ['c', 'b', 'a', 'z'].map(
-			id =>
-				({
-					name: id,
-					mode: 'full',
-					id,
-					timestampEnd: 0,
-				}) satisfies ReportFile,
-		);
+		const eligible = fullReport('eligible');
+		const files = [
+			local('lite', LATER, 'lite'),
+			local('stopped', LATER),
+			local('invalid', LATER),
+			local('subset', LATER),
+			local('eligible', STARTED),
+			local('older', EARLIER),
+		];
+		const reports = [
+			{ ...fullReport('stopped', LATER), stopped: { reason: 'interrupt' } },
+			{ ...fullReport('subset', LATER), globs: ['tracker'] },
+			eligible,
+			fullReport('older', EARLIER),
+		] satisfies FullSource[];
 		const read: string[] = [];
-
-		const found = await pinnableReports(files, 1, async ({ name }) => {
-			read.push(name);
-			return await Promise.resolve(reportOf(name));
+		const found = await latestReport(files, async ({ id }) => {
+			read.push(id);
+			return await Promise.resolve(reports.find(report => report.id === id));
 		});
 
-		expect(found.map(({ id }) => id)).toStrictEqual(['a']);
-		expect(read).toStrictEqual(['c', 'b', 'a']);
+		expect(found).toBe(eligible);
+		expect(read).toStrictEqual(['stopped', 'invalid', 'subset', 'eligible']);
+	});
+
+	test('refuses to choose between eligible reports with the same start time', async () => {
+		expect.assertions(1);
+
+		const files = [local(LOCAL, LATER), local(RETAINED, LATER), local('older', STARTED)];
+		const picked = await latestReport(
+			files,
+			async ({ id, startedAt }) => await Promise.resolve(fullReport(id, startedAt)),
+		);
+
+		expect(picked).toStrictEqual({
+			reason: 'tied',
+			startedAt: LATER,
+			matches: [RETAINED, LOCAL],
+		});
 	});
 });
 
@@ -89,7 +94,7 @@ describe(pinnableOf, () => {
 	test('pins only a complete full report of the whole suite and of this version', () => {
 		expect.assertions(4);
 
-		const full = fullReport(NEW);
+		const full = fullReport(LOCAL);
 		expect(pinnableOf(full)).toBe(full);
 		expect(pinnableOf({ ...full, stopped: { reason: 'interrupt' } })).toBe('stopped');
 		expect(pinnableOf({ ...full, globs: ['tracker'] })).toBe('subset');
@@ -102,12 +107,12 @@ describe(PinSourceError, () => {
 		expect.assertions(1);
 
 		const { message } = new PinSourceError('claude', { reason: 'unknown', prefix: 'ff' }, [
-			fullReport(NEW),
+			fullReport(LOCAL),
 		]);
 
 		expect(message).toBe(
 			[
-				'claude: No report ID starts with ff.',
+				'claude: No retained Pin or local report ID starts with ff.',
 				'The newest complete full reports of the whole suite:',
 				'  ab000000  2026-11-29T00:00:00Z  targets IMPROVED',
 			].join('\n'),
@@ -115,23 +120,17 @@ describe(PinSourceError, () => {
 	});
 });
 
-function reportOf(name: string): FullSource | undefined {
-	switch (name) {
-		case 'b':
-			return; // Unreadable report.
-		case 'c':
-			return { ...fullReport(name), stopped: { reason: 'interrupt' } };
-		default:
-			return fullReport(name);
-	}
+function local(id: string, startedAt: string, mode: ReportFile['mode'] = 'full') {
+	const name = `${startedAt.replaceAll(':', '')}-${mode}-${id}.json`;
+	return { id, startedAt, mode, name, file: name };
 }
 
-function fullReport(id: string) {
+function fullReport(id: string, startedAt = STARTED) {
 	return {
 		version: REPORT_VERSION,
 		mode: 'full',
 		id,
-		startedAt: '2026-11-29T00:00:00Z',
+		startedAt,
 		globs: [],
 		inputs: {
 			versions: {

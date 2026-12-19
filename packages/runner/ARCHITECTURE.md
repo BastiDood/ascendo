@@ -11,9 +11,11 @@ These subsystems document their own contract:
 
 ## Invocation Lifetime
 
-The inlined entries for run, list, and clean discover the Suite once in the caller's module cache. The CLI uses them once per process. The caller enables Node text imports for Suite discovery.
+The inlined entries for run, list, and clean discover the Suite once in the caller's module cache. The CLI uses them once per process. A long-lived caller uses the isolated entry of each operation. Each Invocation gets a fresh worker so that discovery observes all transitive imports and hashes the source that actually executes. The caller enables Node text imports for Suite discovery.
 
-A run accepts an abort signal and sends structured events for Pin conflicts and finished Runs. The caller owns presentation. It can write derived output while the shared checkout lock is held. The result includes each Harness report and the outcome across Harnesses. Report interpretation depends only on the persisted data. The optional `pinConflict` of a Harness report preserves the conflict found before its Sessions started.
+Both entry points take the checkout lock in the caller. List and clean require exclusive access. A busy checkout rejects either operation before a worker starts. A run waits for shared access and holds it through presentation. Only the work that loads the Suite moves to the worker. The caller keeps its callbacks and forwards cancellation to the active Invocation.
+
+A run accepts an abort signal and sends structured events for Pin conflicts and finished Runs. The caller owns presentation. It can write derived output while the shared checkout lock is held. The result includes each Harness report and the outcome across Harnesses. The Runner lists and reads persisted reports under a shared lock without loading the Suite. Report interpretation depends only on the persisted data. The optional `pinConflict` of a Harness report preserves the conflict found before its Sessions started.
 
 ## Suite
 
@@ -78,7 +80,7 @@ Each Harness keeps its own:
 - ledger: each report gives the tokens of its own Harness. It gives the cost only when the Harness prices its Sessions.
 - stop for a rate limit (see [Stops](#stops))
 
-The Harnesses share the discovered Suite, the template databases, the digests of the Suite, and one report ID. `asc pin <harness> <id>` selects one Harness of that Invocation.
+The Harnesses share the discovered Suite, the template databases, the digests of the Suite, and one report ID. `asc pin set <harness> [id]` selects one Harness of that Invocation.
 
 The reports of two Harnesses are not compared with each other. The Harnesses detect Triggers differently and can grade with different Judges. Each report therefore compares its own Conditions and its own Pin.
 

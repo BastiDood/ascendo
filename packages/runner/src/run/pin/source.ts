@@ -1,129 +1,27 @@
-import { readdir } from 'node:fs/promises';
-import { join } from 'node:path';
-
+import { AscendoError } from '@ascendo/core';
+import {
+	GraderTallies,
+	type Report,
+	type GraderSummary,
+	type RoleVerdict,
+} from '@ascendo/reporter';
 import { z } from 'zod';
 
-import { AscendoError } from '@ascendo/core';
-import { compareCodeUnits } from '@ascendo/adapter/order';
-import { ifExists, readJson } from '#run/files.ts';
-import type { Mode } from '#run/mode.ts';
+import { loadReport, type ReportFile } from '#report.ts';
 import { shortReportId } from '#run/report-id.ts';
-import { roleLabel, ROLES } from '#run/role.ts';
-import { VERDICTS } from '#run/score/index.ts';
-import { REPORT_VERSION } from '#run/version.ts';
+import { roleLabel } from '#run/role.ts';
 
-import type { SourceCase } from './compare.ts';
-import {
-	checkTally,
-	uniqueIds,
-	ConditionGraders,
-	PinInputs,
-	PinTally,
-	PluginDetails,
-} from './file.ts';
-import { parseTimestamp } from './history.ts';
+import type { SourceCase, PinSource } from './compare.ts';
+import type { Snapshot } from './history.ts';
 
 /** How many complete `full` reports a rejection lists to pick from. */
 const RECENT = 5;
 
-/**
- * `<startedAt>-<mode>-<id>.json` as `writeReport` names it, so that a scan reads no `lite` report.
- */
-const REPORT_FILE = /-(?<mode>lite|full)-(?<id>[0-9a-f]{32})\.json$/v;
-
-// A report summarizes more of each condition than its tally.
-const ReportGraders = z
-	.array(
-		z
-			.object({
-				id: z.string(),
-				summary: z.object({ ...PinTally.shape, passes: z.number() }),
-			})
-			.transform(({ id, summary }) => ({ id, ...summary })),
-	)
-	.pipe(ConditionGraders);
-
-const ReportCondition = z.object({
-	summary: z.object(PinTally.shape).check(checkTally),
-	graders: ReportGraders.exactOptional(),
-});
-
-/**
- * The part of a `full` report that a pin reads; the rest of the report stays unparsed. Each case
- * carries its definition and its observations.
- */
-const FullSource = z
-	.object({
-		version: z.literal(REPORT_VERSION),
-		mode: z.literal('full'),
-		id: z.string(),
-		startedAt: z.string(),
-		globs: z.array(z.string()),
-		stopped: z.object({ reason: z.string() }).exactOptional(),
-		inputs: PinInputs,
-		cases: z
-			.array(
-				z.object({
-					id: z.string(),
-					role: z.enum(ROLES),
-					baseline: ReportCondition,
-					plugin: z.object({
-						graders: ReportGraders.exactOptional(),
-						summary: z
-							.object({
-								...PinTally.shape,
-								passes: PluginDetails.shape.passes,
-								finished: PluginDetails.shape.finished,
-							})
-							.check(checkTally),
-					}),
-					triggers: PluginDetails.shape.triggers,
-				}),
-			)
-			.check(uniqueIds('Case')),
-		verdicts: z.array(z.object({ role: z.enum(ROLES), verdict: z.enum(VERDICTS) })),
-	})
-	.transform(({ cases, ...report }, { issues }) => {
-		const {
-			inputs: { definitions, observed },
-		} = report;
-		const sourced: SourceCase[] = [];
-		for (const { id, role, baseline, plugin, triggers } of cases) {
-			const definition = definitions[id];
-			const observations = observed[id];
-			if (typeof definition === 'undefined' || typeof observations === 'undefined') {
-				issues.push({
-					code: 'custom',
-					message: `Case ${id} needs a definition and observations.`,
-					input: id,
-				});
-				return z.NEVER;
-			}
-
-			const { runs, total, passes, finished } = plugin.summary;
-			const entry: SourceCase = {
-				id,
-				role,
-				definition: definition.digest,
-				baseline: baseline.summary,
-				plugin: { runs, total, details: { passes, finished, triggers } },
-				observed: observations,
-			};
-
-			if (typeof baseline.graders === 'undefined' || typeof plugin.graders === 'undefined') {
-				sourced.push(entry);
-				continue;
-			}
-
-			sourced.push({
-				...entry,
-				graders: { baseline: baseline.graders, plugin: plugin.graders },
-			});
-		}
-
-		return { ...report, cases: sourced };
-	});
-export type FullSource = z.infer<typeof FullSource>;
+export interface FullSource extends PinSource, Pick<Report, 'version' | 'globs'> {
+	readonly stopped?: Report['stopped'];
+	readonly mode: 'full';
+	readonly verdicts: readonly Pick<RoleVerdict, 'role' | 'verdict'>[];
+}
 
 /** The report that `prefix` names cannot be pinned. */
 interface RefusedReport {
@@ -138,7 +36,17 @@ interface AmbiguousPrefix {
 	readonly matches: readonly string[];
 }
 
-export type Rejection = RefusedReport | AmbiguousPrefix;
+interface TiedReports {
+	readonly reason: 'tied';
+	readonly startedAt: string;
+	readonly matches: readonly string[];
+}
+
+interface NoEligibleReport {
+	readonly reason: 'none';
+}
+
+export type Rejection = RefusedReport | AmbiguousPrefix | TiedReports | NoEligibleReport;
 
 export class PinSourceError extends AscendoError {
 	override readonly name = 'PinSourceError';
@@ -154,9 +62,13 @@ export class PinSourceError extends AscendoError {
 function reasonText(rejection: Rejection) {
 	switch (rejection.reason) {
 		case 'unknown':
-			return `No report ID starts with ${rejection.prefix}.`;
+			return `No retained Pin or local report ID starts with ${rejection.prefix}.`;
 		case 'ambiguous':
-			return `${rejection.prefix} starts the IDs of several reports: ${rejection.matches.join(', ')}. Give more characters.`;
+			return `${rejection.prefix} starts several report IDs: ${rejection.matches.join(', ')}. Give more characters.`;
+		case 'none':
+			return 'No eligible local report. Run asc run full for the whole suite or give the ID of a retained Pin.';
+		case 'tied':
+			return `Several eligible reports started at ${rejection.startedAt}: ${rejection.matches.join(', ')}. Give one report ID.`;
 		case 'unreadable':
 			return `Report ${rejection.prefix} was written by another version of Ascendo or is not a valid report.`;
 		case 'lite':
@@ -180,123 +92,127 @@ function recentLines(recent: readonly FullSource[]) {
 			];
 }
 
-/** A report file, named by the mode and the ID of its report. */
-export interface ReportFile {
-	readonly name: string;
-	readonly timestampEnd: number;
-	readonly mode: Mode;
-	readonly id: string;
-}
-
-/** Read only the named report unless a rejection needs recent alternatives. */
-export async function chooseReport(directory: string, prefix: string) {
-	const names = await ifExists(async () => await readdir(directory));
-	const files = typeof names === 'undefined' ? [] : reportFilesOf(names);
-	const read = readerOf(directory);
-	const named = pickFile(files, prefix);
-	let rejection: Rejection;
-	if ('reason' in named) {
-		rejection = named;
-	} else {
-		const picked = pinnableOf(await read(named));
-		if (typeof picked !== 'string') {
-			const { timestamp, id, startedAt } = picked;
-			const snapshot = { name: `${timestamp}-${id}.json`, report: id, startedAt };
-			return { source: picked, snapshot };
-		}
-
-		rejection = { reason: picked, prefix };
-	}
-
-	return {
-		rejection,
-		async recent() {
-			if (rejection.reason === 'ambiguous') return [];
-
-			const others = files.filter(file => file.mode === 'full' && file !== named);
-			others.sort(({ name: a }, { name: b }) => compareCodeUnits(b, a));
-			return await pinnableReports(others, RECENT, read);
-		},
-	};
-}
-
-/** Defer timestamp parsing until a report is read. */
-export function reportFilesOf(names: readonly string[]) {
-	return names.reduce<ReportFile[]>((found, name) => {
-		const match = REPORT_FILE.exec(name);
-		if (match === null) return found;
-
-		const { groups, index } = match;
-		if (typeof groups === 'undefined') return found;
-
-		const { mode, id } = groups;
-		if (typeof mode === 'undefined' || typeof id === 'undefined') return found;
-
-		const fileMode = modeOf(mode);
-		if (typeof fileMode !== 'undefined') {
-			found.push({ name, mode: fileMode, id, timestampEnd: index });
-		}
-
-		return found;
-	}, []);
-}
-
-/** `REPORT_FILE` matches only the modes. This thus only narrows the type. */
-function modeOf(value: string) {
-	switch (value) {
-		case 'lite':
-		case 'full':
-			return value;
-		default:
-			break;
-	}
-}
-
-/** The file whose ID starts with `prefix`, ignoring case, or why none can be pinned unread. */
-export function pickFile(files: readonly ReportFile[], prefix: string) {
+/** Resolve a prefix across both sources. A retained Pin takes priority for the same ID. */
+export function pickSource(pins: Iterable<Snapshot>, files: Iterable<ReportFile>, prefix: string) {
 	const key = prefix.toLowerCase();
-	const named = files.filter(({ id }) => id.startsWith(key));
-	const [only] = named;
-	if (typeof only === 'undefined') return { reason: 'unknown', prefix } satisfies Rejection;
-	if (named.length > 1) {
-		const matches = named.map(({ id }) => id);
-		return { reason: 'ambiguous', prefix, matches } satisfies Rejection;
+	const matches = new Map<string, Snapshot | ReportFile>();
+	for (const pin of pins) {
+		if (pin.report.startsWith(key)) matches.set(pin.report, pin);
 	}
 
-	return only.mode === 'lite' ? ({ reason: 'lite', prefix } satisfies Rejection) : only;
+	for (const file of files) {
+		if (file.id.startsWith(key) && !matches.has(file.id)) matches.set(file.id, file);
+	}
+
+	const [only] = matches.values();
+	if (typeof only === 'undefined') return { reason: 'unknown', prefix } satisfies Rejection;
+
+	return matches.size > 1
+		? ({ reason: 'ambiguous', prefix, matches: [...matches.keys()].sort() } satisfies Rejection)
+		: only;
 }
 
-/** Up to `count` reports that can be pinned, newest first; `read` gives the report of a file name. */
-export async function pinnableReports(
+/** Read through the newest eligible start time. Tied reports require an explicit ID. */
+export async function latestReport(files: Iterable<ReportFile>, read: ReadSource) {
+	let latest: FullSource | undefined;
+	const tied: string[] = [];
+	for (const file of files) {
+		if (typeof latest !== 'undefined' && file.startedAt !== latest.startedAt) break;
+		if (file.mode !== 'full') continue;
+
+		// oxlint-disable-next-line no-await-in-loop -- Stop once the newest eligible time is resolved.
+		const report = pinnableOf(await read(file));
+		if (typeof report === 'string') continue;
+		latest ??= report;
+		tied.push(report.id);
+	}
+
+	if (typeof latest === 'undefined') return { reason: 'none' } satisfies Rejection;
+	return tied.length === 1
+		? latest
+		: ({
+				reason: 'tied',
+				startedAt: latest.startedAt,
+				matches: tied.sort(),
+			} satisfies Rejection);
+}
+
+type ReadSource = (file: ReportFile) => Promise<FullSource | undefined>;
+
+/** The newest eligible alternatives to an explicitly requested report. */
+export async function recentReports(
 	files: Iterable<ReportFile>,
-	count: number,
-	read: (file: ReportFile) => Promise<FullSource | undefined>,
+	read: ReadSource,
+	skip?: ReportFile,
 ) {
 	const found: FullSource[] = [];
 	for (const file of files) {
-		if (found.length === count) break;
+		if (file === skip || file.mode !== 'full') continue;
 
-		// oxlint-disable-next-line no-await-in-loop -- one at a time, so that the scan stops at the first reports it needs
+		// oxlint-disable-next-line no-await-in-loop -- Stop when there are enough alternatives.
 		const picked = pinnableOf(await read(file));
 		if (typeof picked !== 'string') found.push(picked);
+		if (found.length === RECENT) break;
 	}
 
 	return found;
 }
 
-/** Reads the reports of `directory`; another version of Ascendo or a broken file gives none. */
-function readerOf(directory: string) {
-	return async ({ name, id, timestampEnd }: ReportFile) => {
-		const timestamp = name.slice(0, timestampEnd);
-		const startedAt = parseTimestamp(timestamp);
-		if (typeof startedAt === 'undefined') return;
+/** Read a local report of this Harness whose contents agree with its filename. */
+export async function readPinSource(harness: string, file: ReportFile) {
+	const report = await loadReport(harness, file);
+	if (report?.mode !== 'full') return;
 
-		const report = await readJson(join(directory, name), FullSource);
-		if (typeof report === 'undefined') return;
-		if (report.id === id && report.startedAt === startedAt) {
-			return { ...report, timestamp };
+	const { version, id, startedAt, inputs, globs, verdicts, stopped } = report;
+	const cases: SourceCase[] = [];
+	for (const { id: caseId, role, baseline, plugin, triggers } of report.cases) {
+		if (!Object.hasOwn(inputs.definitions, caseId) || !Object.hasOwn(inputs.observed, caseId)) {
+			return;
 		}
-	};
+
+		const definition = inputs.definitions[caseId];
+		const observed = inputs.observed[caseId];
+		if (typeof definition === 'undefined' || typeof observed === 'undefined') return;
+
+		const { runs, total, passes, finished } = plugin.summary;
+		if (total > runs || baseline.summary.total > baseline.summary.runs) return;
+
+		const tallies = {
+			baseline: baseline.graders.map(graderTally),
+			plugin: plugin.graders.map(graderTally),
+		};
+		let graders: SourceCase['graders'];
+		try {
+			graders = GraderTallies.parse(tallies);
+		} catch (error) {
+			if (error instanceof z.ZodError) return;
+			throw error;
+		}
+		cases.push({
+			id: caseId,
+			role,
+			definition: definition.digest,
+			observed,
+			graders,
+			baseline: { runs: baseline.summary.runs, total: baseline.summary.total },
+			plugin: { runs, total, details: { passes, finished, triggers } },
+		});
+	}
+	return {
+		version,
+		mode: report.mode,
+		id,
+		startedAt,
+		inputs,
+		globs,
+		verdicts,
+		stopped,
+		cases,
+	} satisfies FullSource;
+}
+
+function graderTally({ id, summary: { runs, total, passes } }: GraderSummary) {
+	return { id, runs, total, passes };
 }
 
 /** A report that another version of Ascendo wrote, or a broken one, fails the schema. */

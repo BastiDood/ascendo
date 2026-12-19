@@ -1,6 +1,5 @@
 export {
-	pinReport,
-	selectPin,
+	setPin,
 	listPins,
 	PinSourceError,
 	InvalidPinError,

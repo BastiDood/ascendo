@@ -2,12 +2,13 @@ import { basename, join } from 'node:path';
 
 import { settleAll } from '@ascendo/adapter/settle';
 import type { Harness, RateLimit } from '@ascendo/core/harness';
-import type { Progress, InterruptedRun, Report, RunRecord } from '@ascendo/reporter';
+import type { InterruptedRun, RunRecord } from '@ascendo/reporter';
 
 import { writeReport } from '#report.ts';
 
 import { markOf, runAttempt } from './attempt.ts';
 import { CONDITIONS } from './condition.ts';
+import type { EvaluationOptions, HarnessReport, InvocationEvent } from './contract.ts';
 import { createTemplate } from './database.ts';
 import type { Case } from './discover/index.ts';
 import { observationDigests } from './generation.ts';
@@ -17,14 +18,13 @@ import type { Invocation, ObservedCopy } from './invocation.ts';
 import { Ledger } from './ledger.ts';
 import { ChainLocks, lockChain } from './lock/index.ts';
 import { Memo } from './memo.ts';
-import { maxRunsOf, type REFRESH_SCOPES, type Mode } from './mode.ts';
+import { maxRunsOf, type Mode } from './mode.ts';
 import {
 	caseDefinition,
 	pinConflictOf,
 	readPin,
 	realFilesOf,
 	sharedFilesOf,
-	type PinConflict,
 	type PlannedInputs,
 } from './pin/index.ts';
 import {
@@ -36,7 +36,7 @@ import {
 	type Chain,
 	type PlannedTurn,
 } from './plan/index.ts';
-import { harnessCopies, prepareSuite, type SuiteSource } from './prepare.ts';
+import { harnessCopies, prepareSuite } from './prepare.ts';
 import { createReportId } from './report-id.ts';
 import { buildReport, recordingRoots } from './report.ts';
 import { ROLES, type Role } from './role.ts';
@@ -56,39 +56,6 @@ import { Store, type ChainGeneration } from './store.ts';
 import { TemporaryDirectory } from './temporary.ts';
 import { recordTurn } from './turn.ts';
 import { FIRST_WAVE } from './wave.ts';
-
-export interface EvaluationOptions extends SuiteSource {
-	readonly startedAt: string;
-	readonly mode: Mode;
-	/** Selects the cases whose ID or group matches one of them; without a glob, every case of the suite runs. */
-	readonly globs: readonly string[];
-	/** The environment of the host. The harness takes its credentials and nothing else from it. */
-	readonly env: Readonly<Record<string, string | undefined>>;
-	/** Replaces selected chains and their recordings in all conditions or in the named condition. */
-	readonly refresh?: (typeof REFRESH_SCOPES)[number];
-	/** Finished runs stay in the cache and in the report. */
-	readonly signal: AbortSignal;
-	readonly onEvent?: ((event: InvocationEvent) => void) | undefined;
-}
-
-export type InvocationEvent = ConflictEvent | FinishedEvent;
-interface ConflictEvent {
-	readonly type: 'conflict';
-	readonly conflict: PinConflict;
-}
-interface FinishedEvent {
-	readonly type: 'finished';
-	readonly run: RunRecord;
-	readonly progress: Progress;
-}
-export type { Progress } from '@ascendo/reporter';
-
-/** The report of one harness and the file that holds it. */
-export interface HarnessReport {
-	readonly harness: string;
-	readonly file: string;
-	readonly report: Report;
-}
 
 /** What every harness of the invocation shares: the suite, the scheduler, and the stop for a failure. */
 interface SharedRun extends Pick<
@@ -122,18 +89,10 @@ interface SharedRun extends Pick<
  * Runs the suite on each harness of `+config.ts` that runs a selected case, side by side on one
  * scheduler. Each has its own store, ledger, stop, report, and pin. Returns the report of each.
  */
-export async function evaluate({
-	startedAt,
-	root,
-	suite,
-	source,
-	mode,
-	globs,
-	env,
-	refresh,
-	signal,
-	onEvent,
-}: EvaluationOptions) {
+export async function evaluate(
+	{ startedAt, root, suite, source, mode, globs, env, refresh, signal }: EvaluationOptions,
+	onEvent?: (event: InvocationEvent) => void,
+) {
 	await using temporary = await TemporaryDirectory.create('ascendo-');
 	const { path: directory } = temporary;
 	const {
@@ -499,5 +458,3 @@ async function attemptOrInterrupt(
 		} satisfies InterruptedRun;
 	}
 }
-
-export type { Mode } from './mode.ts';

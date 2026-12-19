@@ -163,4 +163,4 @@ asc run full
 
 ## Pin the Report
 
-Start with the accepted plugin version. [Review the report for each agent runtime](/docs/reports/#promote-an-accepted-report) before running `asc pin <harness-id> <report-id>` with the accepted ID. Commit the pins in `.ascendo/pins/`. Every later `asc run` compares its results with the pin. A regression against the pin gives exit code 2 unless a stop or [failed grader requirement](/docs/reports/#case-enforcement) takes precedence.
+Start with the accepted plugin version. [Review the report for each agent runtime](/docs/reports/#promote-an-accepted-report) before running `asc pin set <harness-id> <report-id>` with the accepted ID. Commit the pins in `.ascendo/pins/`. Every later `asc run` compares its results with the pin. A regression against the pin gives exit code 2 unless a stop or [failed grader requirement](/docs/reports/#case-enforcement) takes precedence.

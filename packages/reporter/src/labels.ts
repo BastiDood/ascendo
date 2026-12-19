@@ -61,10 +61,10 @@ export function pinConflictText({ harness, report, file, cases, plugins, shared 
 		'',
 		'Update cases before plugins:',
 		`  1. Restore the pinned version of ${names}.`,
-		`  2. Run \`asc run full\` then \`asc pin add ${harness} <report-id>\`.`,
+		`  2. Run \`asc run full\` then \`asc pin set ${harness} <report-id>\`.`,
 		'  3. Reapply the plugin changes and run `asc run full` again.',
 		'',
-		`To accept a new reference, remove \`${file}\` and run \`asc pin add ${harness} <report-id>\`.`,
+		`To accept a new reference, remove \`${file}\` and run \`asc pin set ${harness} <report-id>\`.`,
 	);
 	return lines.join('\n');
 }

@@ -43,6 +43,16 @@ export async function shareCheckout(root: string, signal?: AbortSignal) {
 	return await waitForLock(join(directory, LOCK), 'shared', signal);
 }
 
+/** List and clean must reject a busy checkout before discovery or worker startup. */
+export function exclusive<Input extends { readonly root: string }, Result>(
+	operation: (input: Input) => Promise<Result>,
+) {
+	return async (input: Input) => {
+		using _ = await ownCheckout(input.root);
+		return await operation(input);
+	};
+}
+
 /**
  * The lock of the checkout that `asc clean` holds exclusively from before it lists anything until
  * after its last deletion. It fails at once while any other command holds it. Disposal releases it.

@@ -3,8 +3,8 @@
 This package executes Invocations and owns the Store, reports on disk, and Pins. Read [the architecture](./ARCHITECTURE.md) before changing an operation or its artifacts.
 
 - Scope commits as `runner`.
-- Each discovery needs a fresh module cache.
-- The operation that acquires a lock owns it through the last write.
+- Each discovery needs a fresh module cache. Never reuse a worker between Invocations.
+- Keep checkout locks out of worker messages. The operation that acquires a lock owns it through the last write.
 
 ## Fake Servers
 

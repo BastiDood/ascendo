@@ -183,17 +183,17 @@ A pin with only score tallies still supports the mean-score comparison. The pass
 
 Ascendo never pins automatically. Choose a completed `asc run full` that covered the whole suite without case filters. A `lite` evaluation or one that stopped early cannot become a pin.
 
-Run `asc pin <harness-id> <report-id>` with the agent runtime ID and the report ID you reviewed. A unique report ID prefix works. All agent runtimes in one evaluation share a report ID. Pin each separately. Use `asc pin add <harness-id> <report-id>` if your agent runtime ID is `list`, `select`, `add`, or `help`.
+Run `asc pin set <harness-id> <report-id>` with the agent runtime ID and the report ID you reviewed. A prefix works if it names a single ID across retained pins and local reports for that agent runtime. All agent runtimes in one evaluation share a report ID. Pin each separately.
 
 ```sh
-asc pin codex <report-id>
+asc pin set codex <report-id>
 asc pin list codex
-asc pin select codex <earlier-report-id>
+asc pin set codex <earlier-report-id>
 ```
 
-The list shows evaluation times and marks the current pin. Select an earlier pin to restore it without rerunning the suite. Commit the snapshots and the `current` file in `.ascendo/pins/` so CI uses the same reference. Review settings, names, and relative paths before sharing.
+The list shows the start times of retained pins and marks the current pin. Pass a retained ID to restore the pin without rerunning the suite. If a local report has the same ID, the retained pin takes priority. Commit the snapshots and the `current` file in `.ascendo/pins/` so CI uses the same reference. Review settings, names, and relative paths before sharing.
 
-To keep a pin from the old layout, create `.ascendo/pins/<harness-id>/`. Move `.ascendo/pins/<harness-id>.json` into it. Name the file `<startedAt>-<report>.json` using its own fields. Remove the colons from the UTC timestamp. Run `asc pin select <harness-id> <report-id>` to write `current`. Older pins without grader tallies still support case comparisons.
+With no report ID, `asc pin set <harness-id>` chooses the latest eligible local report by start time. If eligible reports share the latest start time, use an explicit ID. If the selected report conflicts with the current pin, resolve the conflict or select a different report explicitly.
 
 ### Why did the plugin effect shrink?
 

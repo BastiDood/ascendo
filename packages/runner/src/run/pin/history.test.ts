@@ -1,9 +1,8 @@
+import { formatError } from '@ascendo/core';
 import { describe, expect, test } from 'vitest';
 
-import { formatError } from '@ascendo/core';
-
 import { InvalidPinError } from './file.ts';
-import { resolveSnapshot, snapshot, parseTimestamp } from './history.ts';
+import { snapshot } from './history.ts';
 
 const earlier = { startedAt: '2026-01-12T23:59:59Z', report: 'ab'.repeat(16) };
 const later = { startedAt: '2026-01-13T00:00:00Z', report: 'aa'.repeat(16) };
@@ -25,9 +24,14 @@ describe(snapshot, () => {
 	test('parses the same identity from report and Pin filenames', () => {
 		expect.assertions(3);
 
-		expect(parseTimestamp('2026-01-12T235959Z')).toBe(earlier.startedAt);
 		expect(snapshot(name)).toStrictEqual({ ...earlier, name });
 		expect(snapshot(next)).toStrictEqual({ ...later, name: next });
+		const fractional = next.replace('000000Z', '000000.0000012Z');
+		expect(snapshot(fractional)).toStrictEqual({
+			...later,
+			name: fractional,
+			startedAt: '2026-01-13T00:00:00.0000012Z',
+		});
 	});
 
 	test.for([
@@ -46,16 +50,5 @@ describe(snapshot, () => {
 		expect.assertions(1);
 
 		expect(snapshot(value)).toBeUndefined();
-	});
-});
-
-describe(resolveSnapshot, () => {
-	test('selects an older Pin by unique prefix and refuses ambiguous or missing IDs', () => {
-		expect.assertions(3);
-
-		const entries = [name, next, name.replace('01-12', '02-30')];
-		expect(resolveSnapshot('AB', entries)).toMatchObject(earlier);
-		expect(() => resolveSnapshot('a', entries)).toThrow('Ambiguous Pin ID');
-		expect(() => resolveSnapshot('b', entries)).toThrow('No retained Pin');
 	});
 });

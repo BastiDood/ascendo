@@ -8,7 +8,7 @@ import { PARTS, partLabel, shortReportId } from '@ascendo/reporter';
 import { progressLine, reportLines, type Paint } from '@ascendo/reporter-ansi';
 import { clean } from '@ascendo/runner/clean/inlined';
 import { listCases } from '@ascendo/runner/list/inlined';
-import { listPins, pinReport, selectPin, pinConflictText } from '@ascendo/runner/pin';
+import { listPins, setPin, pinConflictText } from '@ascendo/runner/pin';
 import { REFRESH_SCOPES, runSuite, type Mode, type RunOptions } from '@ascendo/runner/run/inlined';
 import { sync } from '@ascendo/runner/sync';
 import { Command, Option } from 'commander';
@@ -166,26 +166,23 @@ const pin = asc
 			}
 		}
 	})
-	.description('Retain and select a complete full report of the whole suite for one Harness.')
-	.argument('<harness>', 'Harness ID.')
-	.argument('<id>', 'Report ID or unique prefix.')
-	.action(pinAction(pinReport));
+	.description('Manage the reference report of a Harness.');
 
-pin.command('add')
-	.description('Retain and select a report even when the Harness ID is a pin command.')
+pin.command('set')
+	.description(
+		'Set a Pin from a retained Pin or an eligible local report. The default is the latest eligible local report.',
+	)
 	.argument('<harness>', 'Harness ID.')
-	.argument('<id>', 'Report ID or unique prefix.')
-	.action(pinAction(pinReport));
-
-pin.command('select')
-	.description('Restore a retained Pin without reading local reports or running the suite.')
-	.argument('<harness>', 'Harness ID.')
-	.argument('<id>', 'Retained report ID or unique prefix.')
-	.action(pinAction(selectPin));
-
-function pinAction(operation: typeof pinReport) {
-	return async (harness: string, prefix: string) => {
-		const { file, pin: selected, versions } = await operation({ root: cwd(), harness, prefix });
+	.argument('[id]', 'Report ID or unique prefix.')
+	.action(async (harness: string, prefix?: string) => {
+		const selection = { root: cwd(), harness };
+		const {
+			file,
+			pin: selected,
+			versions,
+		} = await (typeof prefix === 'undefined'
+			? setPin(selection)
+			: setPin({ ...selection, prefix }));
 
 		stdout.write(
 			`Selected report ${shortReportId(selected.report)} (${selected.startedAt}) of ${harness} at ${file}.\n`,
@@ -198,8 +195,7 @@ function pinAction(operation: typeof pinReport) {
 				);
 			}
 		}
-	};
-}
+	});
 
 pin.command('list')
 	.description('List retained Pins by evaluation time and mark the current Pin.')

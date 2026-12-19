@@ -2,7 +2,7 @@ import { link, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path';
 
 import { pinStagingDirectory, currentPinFile } from '#artifacts.ts';
-import { AscendoError } from '@ascendo/core';
+import { parseTimestamp } from '#report.ts';
 import { digestValue } from '#run/digest/index.ts';
 import { ifExists, move, readJson, writeJson } from '#run/files.ts';
 
@@ -52,36 +52,19 @@ export async function snapshotNames(root: string, harness: string) {
 	return await ifExists(async () => await readdir(directory));
 }
 
-export function resolveSnapshot(prefix: string, names?: readonly string[]) {
-	const matches = snapshotEntries(prefix.toLowerCase(), names).toArray();
-	const [entry] = matches;
-	if (typeof entry === 'undefined') throw new AscendoError(`No retained Pin matches ${prefix}.`);
-	if (matches.length === 1) return entry;
-
-	throw new AscendoError(
-		`Ambiguous Pin ID ${prefix}: ${matches.map(({ report }) => report).join(', ')}.`,
-	);
-}
-
-export function* snapshotEntries(
-	prefix: string,
-	names: readonly string[] | undefined,
-	current?: Snapshot,
-) {
+export function* snapshotEntries(names: readonly string[] | undefined, current?: Snapshot) {
 	if (typeof names === 'undefined') return;
 
 	for (const name of names) {
-		const entry = name === current?.name ? current : snapshot(name, prefix);
+		const entry = name === current?.name ? current : snapshot(name);
 		if (typeof entry !== 'undefined') yield entry;
 	}
 }
 
-export function snapshot(name: string, prefix = '') {
+export function snapshot(name: string) {
 	if (!name.endsWith('.json')) return;
 
 	const separator = name.lastIndexOf('-');
-	if (!name.startsWith(prefix, separator + 1)) return;
-
 	const report = name.slice(separator + 1, -'.json'.length);
 	if (!/^[a-f0-9]{32}$/v.test(report)) return;
 
@@ -89,22 +72,6 @@ export function snapshot(name: string, prefix = '') {
 	if (typeof startedAt === 'undefined') return;
 
 	return { name, report, startedAt };
-}
-
-/** Accept only the compact UTC seconds written in report and Pin filenames. */
-export function parseTimestamp(timestamp: string) {
-	let instant: Temporal.Instant;
-	try {
-		instant = Temporal.Instant.from(timestamp);
-	} catch (error) {
-		if (!(error instanceof RangeError)) throw error;
-		return;
-	}
-
-	const startedAt = instant.toString({ smallestUnit: 'second' });
-	if (startedAt.replaceAll(':', '') !== timestamp) return;
-
-	return startedAt;
 }
 
 /** Publish by hard link. Even an interrupted writer cannot replace a snapshot or expose a partial one. */

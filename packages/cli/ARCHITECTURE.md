@@ -6,16 +6,15 @@ Node.js 26.5.0 is the first release with both text imports and the Map methods u
 
 ## Commands
 
-| Command                         | Effect                                                                                                                                                                        |
-| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `asc list [globs...]`           | Lists each Pending Case in the selection.                                                                                                                                     |
-| `asc run lite [globs...]`       | Runs the First Wave of the selected Cases.                                                                                                                                    |
-| `asc run full [globs...]`       | Runs both Waves of the selected Cases.                                                                                                                                        |
-| `asc pin <harness> <id>`        | Retains and selects one eligible report by ID or unique prefix. Use `asc pin add <harness> <id>` for a Harness named `list`, `add`, `select`, or `help`.                      |
-| `asc pin list <harness>`        | Lists evaluation times and full report IDs in chronological order. Marks the current Pin.                                                                                     |
-| `asc pin select <harness> <id>` | Selects a retained Pin by ID or unique prefix.                                                                                                                                |
-| `asc sync`                      | Writes the generated types of the Fake Servers and `.ascendo/.gitignore`.                                                                                                     |
-| `asc clean`                     | Deletes the reports, their HTML pages, the raw logs, the leftovers of interrupted writes, and the evidence of the Store that the current Suite no longer uses. The Pins stay. |
+| Command                      | Effect                                                                                                                                                                        |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `asc list [globs...]`        | Lists each Pending Case in the selection.                                                                                                                                     |
+| `asc run lite [globs...]`    | Runs the First Wave of the selected Cases.                                                                                                                                    |
+| `asc run full [globs...]`    | Runs both Waves of the selected Cases.                                                                                                                                        |
+| `asc pin set <harness> [id]` | Selects a retained Pin or retains and selects an eligible local report by ID or unique prefix. Omit the ID for the latest eligible local report by start time.                |
+| `asc pin list <harness>`     | Lists evaluation times and full report IDs in chronological order. Marks the current Pin.                                                                                     |
+| `asc sync`                   | Writes the generated types of the Fake Servers and `.ascendo/.gitignore`.                                                                                                     |
+| `asc clean`                  | Deletes the reports, their HTML pages, the raw logs, the leftovers of interrupted writes, and the evidence of the Store that the current Suite no longer uses. The Pins stay. |
 
 Every command passes the current directory to the Runner as the project root. Global options must precede the command. For example, `asc --suite checks --marketplace plugins run lite --refresh plugin tracker` selects the Group `tracker`. Command options follow the complete command path. Ctrl+C aborts the Invocation. A second Ctrl+C ends the process as usual.
 
@@ -33,7 +32,7 @@ The checkout lock is shared by `asc run` through its HTML pages and by `asc pin 
 
 When a Second Wave increases the planned total, `asc run full` announces the new total and the additional Runs on standard error before the next progress line. The notice uses yellow when standard error supports color. The total spans all Roles and Harnesses.
 
-`asc run` prints one progress line for each finished Run and the terminal report of each Harness through the ANSI reporter. Its last line of each Harness gives the first 8 characters of the report ID. `asc pin` takes that prefix. The terminal report uses the sections "Grader Requirements Failed", "Unresolved Evidence", and "Grader Comparisons" for enforcement findings. It prints "Disclosed Runs" after "Pessimized Runs". Each disclosed Run names the declared scripts of each Plugin with each call and each line of output that named them. Its warning says that the reuse trusts `dangerouslyDeclaredReads` to list every file that the scripts can read.
+`asc run` prints one progress line for each finished Run and the terminal report of each Harness through the ANSI reporter. Its last line of each Harness gives the first 8 characters of the report ID. `asc pin set` takes that prefix. The terminal report uses the sections "Grader Requirements Failed", "Unresolved Evidence", and "Grader Comparisons" for enforcement findings. It prints "Disclosed Runs" after "Pessimized Runs". Each disclosed Run names the declared scripts of each Plugin with each call and each line of output that named them. Its warning says that the reuse trusts `dangerouslyDeclaredReads` to list every file that the scripts can read.
 
 The HTML reporter is an optional peer. When the project installs it, `asc run` also writes a page of each report below `.ascendo/local/html/harnesses/<harness>/` with the name of the JSON report and the extension `.html`. A missing optional peer skips the pages. Any other failure to load the reporter fails the Invocation before the Suite runs. The Runner owns the output directory and deletes the pages during `asc clean`. A page marks an Attempt with a Disclosure by a disclosure icon next to the pessimization icon. Its legend explains both icons.
 
