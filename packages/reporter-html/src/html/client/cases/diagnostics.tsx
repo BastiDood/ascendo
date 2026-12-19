@@ -109,7 +109,6 @@ export function diagnosticsOf(
 	drops?: readonly PassDrop[],
 ) {
 	const findings: Finding[] = [];
-
 	for (const decision of ['failed', 'unresolved'] as const) {
 		const rows = enforcement[decision];
 		const graderPanel =
@@ -281,6 +280,7 @@ export function Diagnostic({
 			{count === 1 ? null : count}
 		</>
 	);
+
 	if (graderPanel === true) {
 		return (
 			<PopoverButton
@@ -391,7 +391,6 @@ export function ComparisonTable({
 							change,
 							...detail
 						}) => {
-							const historical = policy !== 'minPassRateChange';
 							const { tone, icon } = decisionStyle(decision);
 							let explanation: string | undefined;
 							if ('ceiling' in detail) {
@@ -402,6 +401,7 @@ export function ComparisonTable({
 										: `Failed. Even if every Plugin Run passed, the best possible Change in Plugin Effect since the Pin would be ${maximum}.`;
 							}
 
+							const historical = policy !== 'minPassRateChange';
 							return (
 								<tr class={cn(FACET_ROW, 'sm:h-auto sm:min-h-8')}>
 									<th scope="row" class="text-left font-normal whitespace-normal">
@@ -532,8 +532,8 @@ function Observed({
 	sample: GraderComparison | undefined;
 }) {
 	if (typeof sample === 'undefined') return null;
-	const { baseline, plugin, pinned, passRateChange } = sample;
 
+	const { baseline, plugin, pinned, passRateChange } = sample;
 	let from: ReturnType<typeof passSample>;
 	let to: ReturnType<typeof passSample>;
 	let title: string;
@@ -689,6 +689,7 @@ function TriggerCells({
 }) {
 	let firedRate: string | undefined;
 	let skippedRate: string | undefined;
+
 	if (typeof firedMean === 'number') firedRate = formatRate(firedMean);
 	if (typeof skippedMean === 'number') skippedRate = formatRate(skippedMean);
 

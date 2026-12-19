@@ -7,11 +7,12 @@ import { TONE_NEUTRAL } from './tone.ts';
 export function Value({ value }: { value: JsonValue | undefined }) {
 	if (typeof value === 'undefined') return null;
 	if (value === null) return null;
-	if (typeof value === 'string' || typeof value === 'number') {
-		return <span class="font-mono">{value}</span>;
-	}
-	if (typeof value === 'boolean') {
-		return <span class={cn('font-mono', TONE_NEUTRAL)}>{String(value)}</span>;
+	if (typeof value !== 'object') {
+		return typeof value === 'boolean' ? (
+			<span class={cn('font-mono', TONE_NEUTRAL)}>{String(value)}</span>
+		) : (
+			<span class="font-mono">{value}</span>
+		);
 	}
 	return Array.isArray(value) ? (
 		<span class="inline-flex flex-wrap gap-1">

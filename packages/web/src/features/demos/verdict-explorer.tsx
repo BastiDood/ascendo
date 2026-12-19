@@ -9,13 +9,10 @@ import { TabButton } from '#features/tab-button.tsx';
 
 import { RangeField } from './range-field.tsx';
 
-/** The margin of each Role, the Verdict that it earns when its question has the answer yes, and what that Verdict says. */
-const ROLES = {
-	target: { margin: 0, pass: 'IMPROVED', means: 'improves' },
-	canary: { margin: 0.1, pass: 'SUSTAINED', means: 'holds' },
-} as const;
+type Role = 'target' | 'canary';
 
-type Role = keyof typeof ROLES;
+const TARGET = { margin: 0, pass: 'IMPROVED', means: 'improves' } as const;
+const CANARY = { margin: 0.1, pass: 'SUSTAINED', means: 'holds' } as const;
 
 /** The plot spans this window of changes. A change past it sits at its edge. */
 const DOMAIN = { extent: 0.5 };
@@ -41,7 +38,16 @@ export function VerdictExplorer(props: VerdictExplorerProps) {
 	const [half, setHalf] = createSignal(() => props.half);
 	const lower = createMemo(() => Math.max(-1, estimate() - half()));
 	const upper = createMemo(() => Math.min(1, estimate() + half()));
-	const verdict = createMemo(() => verdictOf(role(), lower(), upper()));
+	const criteria = createMemo(() => criteriaOf(role()));
+	const description = createMemo(() => {
+		const { means } = criteria();
+		return `A ${role()} ${means} when the whole interval lies above`;
+	});
+	const floor = createMemo(() => {
+		const { margin } = criteria();
+		return -margin;
+	});
+	const verdict = createMemo(() => verdictOf(criteria(), lower(), upper()));
 	return (
 		<div class="not-prose @container space-y-4 rounded-lg border bg-card p-4 text-sm">
 			<div class="flex flex-wrap items-center justify-between gap-3">
@@ -66,22 +72,20 @@ export function VerdictExplorer(props: VerdictExplorerProps) {
 				<span class={cn(VERDICT_TONE[verdict()].mark, 'text-sm')}>{verdict()}</span>
 			</div>
 			<p class="text-muted-foreground">
-				A {role()} {ROLES[role()].means} when the whole interval lies above{' '}
-				<span class="font-mono text-foreground">{formatChange(-ROLES[role()].margin)}</span>
-				.
+				{description()}{' '}
+				<span class="font-mono text-foreground">{formatChange(floor())}</span>.
 			</p>
 			<div class="space-y-1 px-7 @lg:px-10 [&>div]:min-w-0">
 				<IntervalAxis domain={DOMAIN} />
 				{() => {
 					// The plot reads its props once. This expression reads the signals and renders it anew.
-					const floor = -ROLES[role()].margin;
 					const mean = estimate();
 					const interval = { lower: lower(), upper: upper() };
 					const { fill } = VERDICT_TONE[verdict()];
 					return (
 						<IntervalPlot
 							domain={DOMAIN}
-							floor={floor}
+							floor={floor()}
 							interval={interval}
 							estimate={mean}
 							fill={fill}
@@ -125,8 +129,16 @@ export function VerdictExplorer(props: VerdictExplorerProps) {
 }
 
 /** The Verdict of a Role from its 95% interval `[lower, upper]`. */
-function verdictOf(role: Role, lower: number, upper: number) {
-	const { margin, pass } = ROLES[role];
+function verdictOf({ margin, pass }: typeof TARGET | typeof CANARY, lower: number, upper: number) {
 	if (lower > -margin) return pass;
 	return upper < -margin ? 'REGRESSED' : 'INCONCLUSIVE';
+}
+
+function criteriaOf(role: Role) {
+	switch (role) {
+		case 'target':
+			return TARGET;
+		case 'canary':
+			return CANARY;
+	}
 }
