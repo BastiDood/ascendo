@@ -27,7 +27,7 @@
 	},
 	"scripts": {
 		"prepack": "tsdown",
-		"check": "tsc"
+		"check": "tsrs"
 	},
 	"peerDependencies": {
 		"@ascendo/core": "workspace:^"
@@ -38,7 +38,7 @@
 		"@types/d3-array": "catalog:",
 		"@types/node": "catalog:",
 		"tsdown": "catalog:",
-		"typescript": "catalog:"
+		"tsrs": "catalog:"
 	},
 	"engines": {
 		"node": "^26.5.0"

@@ -18,22 +18,21 @@
 		"fmt:fix": "oxfmt .",
 		"lint": "oxlint",
 		"lint:fix": "oxlint --fix",
-		"check": "tsc --build",
+		"check": "tsrs --build",
 		"test": "vitest run"
 	},
 	"devDependencies": {
 		"@ascendo/cli": "workspace:*",
 		"@astrojs/compiler-rs": "^0.5.3",
-		"@bastidood/eslint-plugin-slopstopper": "^0.11.0",
+		"@bastidood/eslint-plugin-slopstopper": "^0.12.2",
 		"@bastidood/oxfmt-config": "^0.7.0",
-		"@bastidood/oxlint-config": "^0.15.0",
+		"@bastidood/oxlint-config": "^0.16.0",
 		"@bastidood/tsconfig": "catalog:",
 		"@types/node": "catalog:",
 		"oxfmt": "^0.83.0",
 		"oxlint": "~1.98.0",
 		"oxlint-plugin-eslint": "~1.98.0",
-		"oxlint-tsgolint": "^7.0.2009",
-		"typescript": "catalog:",
+		"tsrs": "catalog:",
 		"vitest": "catalog:"
 	}
 }

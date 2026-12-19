@@ -7,8 +7,7 @@ export default defineConfig({
 		adapter: 'src/adapter/index.ts',
 	},
 	failOnWarn: true,
-	// TypeScript emits declarations through the deprecated `tsgo` CLI, which warns on every build.
-	suppressWarnings: 'generator on TypeScript 7.0 is deprecated',
-	dts: true,
+	suppressWarnings: 'tsrs support is highly experimental',
+	dts: { generator: 'tsrs' },
 	exports: { devExports: true },
 });

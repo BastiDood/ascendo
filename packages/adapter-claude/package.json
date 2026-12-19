@@ -30,7 +30,7 @@
 	},
 	"scripts": {
 		"prepack": "tsdown",
-		"check": "tsc"
+		"check": "tsrs"
 	},
 	"dependencies": {
 		"@anthropic-ai/claude-agent-sdk": "^0.3.351",
@@ -47,7 +47,7 @@
 		"@bastidood/tsconfig": "catalog:",
 		"@types/node": "catalog:",
 		"tsdown": "catalog:",
-		"typescript": "catalog:"
+		"tsrs": "catalog:"
 	},
 	"engines": {
 		"node": "^26.5.0"

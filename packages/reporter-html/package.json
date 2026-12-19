@@ -32,7 +32,7 @@
 	},
 	"scripts": {
 		"prepack": "tsdown",
-		"check": "tsc"
+		"check": "tsrs"
 	},
 	"dependencies": {
 		"@ascendo/format": "workspace:^",
@@ -60,7 +60,7 @@
 		"@types/node": "catalog:",
 		"tsdown": "catalog:",
 		"type-fest": "catalog:",
-		"typescript": "catalog:"
+		"tsrs": "catalog:"
 	},
 	"engines": {
 		"node": "^26.5.0"

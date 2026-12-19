@@ -27,12 +27,12 @@
 	},
 	"scripts": {
 		"prepack": "tsdown",
-		"check": "tsc"
+		"check": "tsrs"
 	},
 	"devDependencies": {
 		"@bastidood/tsconfig": "catalog:",
 		"tsdown": "catalog:",
-		"typescript": "catalog:"
+		"tsrs": "catalog:"
 	},
 	"engines": {
 		"node": "^26.5.0"
