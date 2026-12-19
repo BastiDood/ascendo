@@ -1,4 +1,4 @@
-import type { DatabaseAdapter } from '@ascendo/core/adapter';
+import type { DatabaseAdapter } from '@ascendo/core/database';
 import { generateDrizzleJson, generateMigration } from 'drizzle-kit/payload/sqlite';
 import { is, type InferInsertModel } from 'drizzle-orm';
 import { drizzle, type NodeSQLiteDatabase } from 'drizzle-orm/node-sqlite';

@@ -1,6 +1,13 @@
 import { isDeepStrictEqual } from 'node:util';
 
 import {
+	formatChange,
+	formatPassCount,
+	formatPassRateChange,
+	formatRate,
+	percentChangeSign,
+} from '@ascendo/format';
+import {
 	COMPARISON_REASONS,
 	POLICY_LABELS,
 	conditionLabel,
@@ -33,14 +40,7 @@ import {
 	type Verdict,
 	type WaveStop,
 	triggerName,
-} from '@ascendo/core';
-import {
-	formatChange,
-	formatPassCount,
-	formatPassRateChange,
-	formatRate,
-	percentChangeSign,
-} from '@ascendo/format';
+} from '@ascendo/reporter';
 import { fsum, max } from 'd3-array';
 
 import {

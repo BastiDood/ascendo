@@ -1,4 +1,4 @@
-import type { JudgeFailure, JudgeOutcome, JudgeOutput, JudgeRun } from '@ascendo/core/adapter';
+import type { JudgeFailure, JudgeOutcome, JudgeOutput, JudgeRun } from '@ascendo/core/harness';
 import type { ThreadItem } from '@openai/codex-sdk';
 import type { Writable } from 'type-fest';
 

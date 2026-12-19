@@ -1,4 +1,4 @@
-import { AscendoError } from '@ascendo/core/adapter';
+import { AscendoError } from '@ascendo/core';
 
 export interface OauthToken {
 	readonly type: 'oauth';

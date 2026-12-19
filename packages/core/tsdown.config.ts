@@ -3,8 +3,9 @@ import { defineConfig } from 'tsdown';
 export default defineConfig({
 	entry: {
 		index: 'src/index.ts',
+		database: 'src/database.ts',
+		harness: 'src/harness/index.ts',
 		presets: 'src/presets/index.ts',
-		adapter: 'src/adapter/index.ts',
 	},
 	failOnWarn: true,
 	suppressWarnings: 'tsrs support is highly experimental',

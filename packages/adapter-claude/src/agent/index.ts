@@ -1,9 +1,5 @@
-import {
-	locationsOf,
-	scrubRecording,
-	type AgentOutcome,
-	type AgentRun,
-} from '@ascendo/core/adapter';
+import { locationsOf, scrubRecording } from '@ascendo/adapter/recording';
+import type { AgentOutcome, AgentRun } from '@ascendo/core/harness';
 import type { Writable } from 'type-fest';
 
 import { runSession, sessionSettings, type Sandbox, type SessionOptions } from '#session/index.ts';

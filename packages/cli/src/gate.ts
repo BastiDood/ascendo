@@ -1,8 +1,7 @@
-import { commandOutcome, roleLabel, shortReportId, type Report } from '@ascendo/core';
+import { type commandOutcome, roleLabel, shortReportId, type Report } from '@ascendo/reporter';
 import { formatDate } from '@ascendo/reporter-ansi';
 
-export function runGate(...args: Parameters<typeof commandOutcome>) {
-	const { reason, details } = commandOutcome(...args);
+export function runGate({ reason, details }: ReturnType<typeof commandOutcome>) {
 	const messages = new Set<string>();
 	for (const { harness, stopped, failed, unresolved, regressions, pin } of details) {
 		if (typeof stopped !== 'undefined') messages.add(stopMessage(stopped, harness));

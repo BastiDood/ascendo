@@ -1,5 +1,5 @@
 import type { SDKSystemMessage } from '@anthropic-ai/claude-agent-sdk';
-import type { AgentPlugin, ExcerptId, Invoked } from '@ascendo/core/adapter';
+import type { AgentPlugin, ExcerptId, Invoked } from '@ascendo/core/harness';
 
 type Kind = Invoked['kind'];
 

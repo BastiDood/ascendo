@@ -1,4 +1,4 @@
-import { AscendoError } from '@ascendo/core/adapter';
+import { AscendoError } from '@ascendo/core';
 
 /** The front matter keys that shape a skill or a command, read as Claude Code reads them. */
 export interface Attributes {

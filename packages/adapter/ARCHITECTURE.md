@@ -1,0 +1,15 @@
+# Shared Adapter Operations
+
+`@ascendo/adapter` implements operations used by the Runner and Harness adapters. It uses the contracts of `@ascendo/core`.
+
+## Plugins
+
+The Runner and Harnesses share the parser for Plugin files and front matter. The parser checks syntax and reports failures with the Plugin and path. Each Harness applies its own rules when it interprets the parsed values. The Runner and Codex Harness share an operation that places listed files and links package directories at a destination. The caller chooses how to place each file.
+
+## Recordings
+
+The Runner and Harnesses replace the locations of a Session with placeholders before saving its text. Each Harness supplies the aliases that it and its tools can write for a path. The Harness restores the placeholders with the locations of a new Session when it continues a Recording. The Runner and Harnesses share the replacement for the Harness credential in stored evidence.
+
+## Fake Servers and Evidence
+
+The Harness adapters copy Tool and Resource values into the wire shapes that their MCP SDKs accept. Each Harness normalizes its native evidence and can use the shared path operation to resolve a read against the recorded working directory. The Runner owns Session scheduling, Fake Server state, the Store, and Grader execution. Each Harness adapter owns interaction with its SDK.

@@ -1,6 +1,6 @@
 # Claude Code Harness
 
-This package is the Harness of Claude Code through the Claude Agent SDK. It derives the Plugin Scope of each Plugin as Claude Code reads it. It runs each Session in isolation against the Fake Servers. It reports the reads and the Triggers of each Session to core.
+This package is the Harness of Claude Code through the Claude Agent SDK. It derives the Plugin Scope of each Plugin as Claude Code reads it. It runs each Session in isolation against the Fake Servers. It reports the reads and the Triggers of each Session to the Runner.
 
 ## Settings
 
@@ -160,7 +160,7 @@ An agent Session and a Recording also have:
 
 Auto mode refuses an action that its safety check could not judge. The Session then ends with an error. Its Run is thus errored. An outage of the check therefore never lowers a score. The errors name each such action with the reason: `no_verdict` when the check gave no verdict, or `no_check_in_session` when the check did not run in the Session.
 
-`excludeDynamicSections` stays off. It would make the system prompt the same across paths. It would also move the context of the Session into the first user message. Claude Code never puts it there. The stable working directory of core gives the cache hits without it.
+`excludeDynamicSections` stays off. It would make the system prompt the same across paths. It would also move the context of the Session into the first user message. Claude Code never puts it there. The stable working directory of the Runner gives the cache hits without it.
 
 ## Judges
 

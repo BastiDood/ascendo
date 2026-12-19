@@ -1,7 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { ifExists } from '@ascendo/core/adapter';
+import { ifExists } from '@ascendo/adapter/files';
 
 /** A rollout file that Codex wrote below `sessions/` of `CODEX_HOME`, one per thread. */
 export interface Rollout {

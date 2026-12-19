@@ -1,4 +1,4 @@
-import type { Invoked } from '@ascendo/core/adapter';
+import type { Invoked } from '@ascendo/core/harness';
 
 import { SKILL } from '#plugin/skill.ts';
 

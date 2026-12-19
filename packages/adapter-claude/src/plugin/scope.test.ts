@@ -1,4 +1,5 @@
-import { compareCodeUnits, type Excerpt, type Activation } from '@ascendo/core/adapter';
+import { compareCodeUnits } from '@ascendo/adapter/order';
+import type { Excerpt, Activation } from '@ascendo/core/harness';
 import type { JsonObject } from 'type-fest';
 import { describe, expect, test } from 'vitest';
 

@@ -16,7 +16,8 @@
 	},
 	"exports": {
 		".": "./src/index.ts",
-		"./adapter": "./src/adapter/index.ts",
+		"./database": "./src/database.ts",
+		"./harness": "./src/harness/index.ts",
 		"./presets": "./src/presets/index.ts",
 		"./package.json": "./package.json"
 	},
@@ -27,39 +28,27 @@
 		"access": "public",
 		"exports": {
 			".": "./dist/index.mjs",
-			"./adapter": "./dist/adapter.mjs",
+			"./database": "./dist/database.mjs",
+			"./harness": "./dist/harness.mjs",
 			"./presets": "./dist/presets.mjs",
 			"./package.json": "./package.json"
 		}
 	},
 	"scripts": {
 		"prepack": "tsdown",
-		"check": "tsrs",
-		"simulate:branching": "node src/main.branching.ts",
-		"simulate:calibration": "node src/main.calibration.ts"
+		"check": "tsrs"
 	},
 	"dependencies": {
-		"@1gr14/flat": "^0.1.4",
 		"@1gr14/route0": "^0.4.1",
 		"@standard-schema/spec": "catalog:",
-		"@stdlib/stats-base-dists-hypergeometric-pmf": "^0.3.1",
-		"@stdlib/stats-base-dists-t-quantile": "^0.2.3",
 		"d3-array": "catalog:",
-		"graceful-fs": "^4.2.12",
-		"ignore": "^7.0.18",
-		"p-queue": "^10.0.0",
-		"safe-stable-stringify": "3.0.1",
 		"type-fest": "catalog:",
-		"yaml": "^2.9.1",
 		"zod": "catalog:"
 	},
 	"devDependencies": {
 		"@bastidood/tsconfig": "catalog:",
-		"@commander-js/extra-typings": "catalog:",
 		"@types/d3-array": "catalog:",
-		"@types/graceful-fs": "^4.1.9",
 		"@types/node": "catalog:",
-		"commander": "catalog:",
 		"tsdown": "catalog:",
 		"tsrs": "catalog:"
 	},

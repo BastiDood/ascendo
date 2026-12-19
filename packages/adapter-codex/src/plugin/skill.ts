@@ -1,6 +1,9 @@
 import { posix } from 'node:path';
 
-import { AscendoError, directoryOf, linesOf, parseFrontMatter } from '@ascendo/core/adapter';
+import { linesOf } from '@ascendo/adapter/lines';
+import { directoryOf } from '@ascendo/adapter/paths';
+import { parseFrontMatter } from '@ascendo/adapter/plugin';
+import { AscendoError } from '@ascendo/core';
 
 // The skill rules of Codex: `codex-rs/skills/src/parser.rs` and the loader of `codex-rs/ext/skills`.
 

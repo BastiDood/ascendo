@@ -1,0 +1,326 @@
+import type { StandardJSONSchemaV1, StandardSchemaV1 } from '@standard-schema/spec';
+import type { JsonObject } from 'type-fest';
+
+import type { Message, SkillRun, TriggerKind } from '#contract/grade.ts';
+import type { Runtime } from '#contract/runtimes.ts';
+import type { Activity, NativeEvidenceFor, NativeSources, ServerTool } from '#contract/trace.ts';
+
+import type { HarnessDescription, Totals } from './session.ts';
+import type { ToolServer } from './tools.ts';
+
+/** What every session of one invocation shares. */
+export interface HarnessHost {
+	/** The environment of the host. The harness takes its credentials from it and nothing else. */
+	readonly env: Readonly<Record<string, string | undefined>>;
+	/** After a rejection, no session of the invocation can succeed. */
+	readonly onRateLimit: (limit: RateLimit) => void;
+}
+
+/** What every session of a harness takes. */
+interface SessionRun {
+	/**
+	 * `HOME` of the session: a directory that only this session uses, which the caller empties and
+	 * deletes. The harness keeps its state below it as it does in the home of a user.
+	 */
+	readonly home: string;
+	/** The working directory, below `home`, which the caller prepares. */
+	readonly cwd: string;
+	/**
+	 * An empty directory outside `home` that only this session uses, which the caller deletes. A
+	 * harness that keeps state outside the home keeps it here, such as `CODEX_HOME` of `codex()`.
+	 */
+	readonly state: string;
+	/** The raw log, which the harness writes as the session runs, so that a crash still leaves it. */
+	readonly raw: string;
+	readonly signal: AbortSignal;
+	/**
+	 * Receives what the session reported in total as soon as it reports it, so that its cost counts
+	 * even when the harness fails after the session ends. A session that reports again passes its
+	 * running total, which holds what it reported before.
+	 */
+	readonly onTotals: (totals: Totals) => void;
+}
+
+export interface AgentRun extends SessionRun {
+	readonly prompt: string;
+	/** The overrides that the case or the turn gives this harness, which `Harness.overrides` checked. */
+	readonly overrides: JsonObject;
+	/** The plugins under test, each at its read-only copy; none in the baseline condition. */
+	readonly plugins: readonly AgentPlugin[];
+	readonly servers: readonly ToolServer[];
+	/**
+	 * The `recording` of the turn that this session continues. The harness restores it below `home`
+	 * and continues a copy, so that the recording stays the same for every session that continues it.
+	 */
+	readonly continues?: string;
+	/** A recorded turn keeps its session, which the outcome returns as `recording`. */
+	readonly record: boolean;
+	/**
+	 * The temporary directory of the invocation, which holds `home`, `state`, and every plugin copy. A
+	 * stored session names it by its own placeholder.
+	 */
+	readonly invocation: string;
+}
+
+/** A loaded plugin, which a stored session names by its directory. */
+export interface PluginRoot {
+	readonly name: string;
+	readonly root: string;
+}
+
+/** What a plugin consists of, as POSIX paths below it. */
+export interface ListedFiles {
+	/** The files that change what a session does. */
+	readonly files: readonly string[];
+	/** The ignored directories of installed packages from which the files can import. */
+	readonly packages: readonly string[];
+}
+
+/** How a marketplace lists a plugin. */
+export interface Listing {
+	readonly marketplace: string;
+	/** The directory of the marketplace at or above the plugin. */
+	readonly root: string;
+	/** The entry of the plugin as `marketplace.json` has it. */
+	readonly entry: JsonObject;
+}
+
+/** A plugin at its root and what it consists of there. */
+export interface LoadedPlugin extends PluginRoot, ListedFiles {
+	/** Absent for a plugin that no marketplace lists. */
+	readonly listing?: Listing;
+}
+
+/** A plugin under test and its scope for the harness of the session. */
+export interface AgentPlugin extends LoadedPlugin {
+	readonly scope: PluginScope;
+}
+
+export interface History {
+	readonly id: string;
+	readonly text: string;
+	readonly inherited?: number;
+}
+
+export interface AgentOutcome {
+	readonly main?: string;
+	readonly histories: readonly History[];
+	/** The main thread, starting with the prompt. */
+	readonly messages: readonly Message[];
+	/**
+	 * One entry for each run of a skill or an agent on any thread of the session, subagents included.
+	 * The Runner reads the skills and the triggers of the run from it.
+	 */
+	readonly invoked: readonly Invoked[];
+	readonly session: HarnessDescription;
+	/** What the session reported in total, including what a resumed recording carried; absent without a result. */
+	readonly totals?: Totals;
+	/** The session of a recorded turn without the locations of this machine; absent when it never started. */
+	readonly recording?: string;
+	/** What the session read of the plugins under test. The Runner derives the excerpts that it observed from it. */
+	readonly observed: SessionReads;
+}
+
+/**
+ * What a session read of the plugins under test as its harness recorded it. The Runner matches the calls
+ * and the outputs against the roots of the plugins; the adapter parses none of them.
+ */
+export interface SessionReads {
+	/** The excerpts that the harness loaded without a path: invoked or injected skills, agents, and commands. */
+	readonly excerpts: readonly ExcerptId[];
+	/** The plugins whose loaded content the adapter could not map to an excerpt. */
+	readonly whole: readonly string[];
+	/**
+	 * The text of the input of each tool call of every thread, subagents included: the tool name and
+	 * its full input (JSON or raw), working directory included where the harness records one. A
+	 * harness that attaches the files that a typed prompt mentions also gives each typed prompt.
+	 */
+	readonly calls: readonly string[];
+	/** The text of the output of each tool call that can name the paths that it touched, such as a search or a subagent's report. */
+	readonly outputs: readonly string[];
+	/** The adapter could not account for every tool call of the session. The session therefore observed every loaded plugin whole. */
+	readonly opaque: boolean;
+}
+
+/**
+ * A skill or an agent that a session ran. One that resolves to an excerpt of a plugin under test has
+ * its `plugin`, its name within the plugin, and its `excerpt`. Any other has the name as the harness
+ * wrote it.
+ */
+export interface Invoked extends SkillRun {
+	readonly kind: TriggerKind;
+	readonly excerpt?: ExcerptId;
+}
+
+export interface JudgeRun extends SessionRun {
+	readonly prompt: string;
+	/** The system prompt of the judge. */
+	readonly instructions: string;
+	/** The verdict that the session must return. */
+	readonly output: StandardJSONSchemaV1;
+	/** The overrides that the harness accepts for a vote. */
+	readonly overrides: JsonObject;
+}
+
+export interface JudgeOutput {
+	readonly type: 'output';
+	/** What the model returned, which the caller validates. */
+	readonly value: unknown;
+}
+
+export interface JudgeFailure {
+	readonly type: 'failure';
+	readonly reason: string;
+}
+
+export interface JudgeOutcome {
+	readonly session: HarnessDescription;
+	readonly totals?: Totals;
+	readonly result: JudgeOutput | JudgeFailure;
+}
+
+interface SessionEvidence {
+	readonly native: NativeEvidenceFor<Runtime>;
+	readonly activity: Activity;
+}
+
+export interface HarnessSessions {
+	readonly evidence: (
+		open: <Entry>(decode: (value: unknown) => Entry) => NativeSources<Entry>,
+		tools: readonly ServerTool[],
+	) => Promise<SessionEvidence>;
+	readonly agent: (run: AgentRun) => Promise<AgentOutcome>;
+	readonly judge: (run: JudgeRun) => Promise<JudgeOutcome>;
+	/**
+	 * The secret of the host that the sessions authenticate with. A session can print it. The Runner
+	 * therefore redacts everything that it stores of a session. The harness redacts its raw log.
+	 */
+	readonly credential: string;
+	/**
+	 * The other spellings in which the harness writes a path, so that `scrubRecording` finds the path in each
+	 * one. Every path gets the same kinds on every system, so that a recording restores anywhere.
+	 */
+	readonly spell: Spell;
+}
+
+/**
+ * The other spellings in which the programs of a session write a directory keyed by kind, such as
+ * the form of a shell. The harness gives every path the same kinds on every system, so that a
+ * recording from one system restores on another.
+ */
+export type Aliases = Readonly<Record<string, string>>;
+
+/** The other spellings of a path keyed by kind. */
+export type Spell = (path: string) => Aliases;
+
+/** Runs the sessions with the tool servers in this process and with its own settings, such as `claude({ model })` from `@ascendo/adapter-claude`. */
+export interface Harness {
+	/** Names the directories of the harness below `.ascendo/` and below the directory of the invocation, such as `claude`. */
+	readonly id: string;
+	/** The Runtime of the sessions, which names their built-in tools. Several harnesses can share one. */
+	readonly runtime: Runtime;
+	/** The version that pins what the harness does. A reused session of another version is stale. */
+	readonly version: () => Promise<string>;
+	/** The defaults for cases and turns. The keys, reports, and pins hold these settings. */
+	readonly settings: JsonObject;
+	/** Checks the section of this harness in the front matter of a case or turn. */
+	readonly overrides: StandardSchemaV1<unknown, JsonObject>;
+	/** Defaults and accepted overrides for votes when they differ from those of agent sessions. */
+	readonly voting?: Pick<Harness, 'settings' | 'overrides'>;
+	/** The harness whose sessions vote for the judges; absent when the harness judges its own runs. */
+	readonly judge?: Harness;
+	/** Throws when the host lacks the credentials of the harness. */
+	readonly start: (host: HarnessHost) => HarnessSessions;
+	/**
+	 * How the sessions of this harness consume a plugin. Pure: it reads only the files that it gets.
+	 * Discovery calls it for every plugin before any session. It throws `PluginSourceError` for a
+	 * plugin that the harness cannot load.
+	 */
+	readonly scope: (plugin: PluginFiles) => PluginScope;
+}
+
+/** A plugin as the `scope` of a harness reads it. */
+export interface PluginFiles {
+	readonly name: string;
+	/** The name of the directory of the plugin root. */
+	readonly directory: string;
+	/** Each listed file of the plugin keyed by its POSIX path below the plugin root, sorted by path. */
+	readonly files: ReadonlyMap<string, Uint8Array>;
+	/** The marketplace entry of the plugin; absent without a marketplace. */
+	readonly entry?: JsonObject;
+}
+
+/** How the harness loads a file that it names: as a whole, or its front matter and its body apart as `splitFrontMatter` splits them. */
+export type ExcerptPart = 'file' | 'front' | 'body';
+
+/** An excerpt within its plugin, `${part}:${path}`. */
+export type ExcerptKey = `${ExcerptPart}:${string}`;
+
+/** An excerpt of a plugin, `${plugin}:${part}:${path}`. A plugin name has no `:`. */
+export type ExcerptId = `${string}:${ExcerptKey}`;
+
+/** How the names of an excerpt make the harness load it without a path. The body of a skill or an agent has one. */
+export interface Activation {
+	readonly kind: TriggerKind;
+	/**
+	 * Every name by which the harness invokes the excerpt within its plugin. The harness invokes it
+	 * as `<plugin>:<name>`. No other excerpt of the plugin carries one of them for the same kind.
+	 */
+	readonly names: readonly string[];
+	/** The excerpts of the plugin that the harness loads together with this one, such as the skills that an agent preloads. */
+	readonly includes: readonly ExcerptKey[];
+	/** Loading the excerpt runs code of the plugin, such as an inline shell command of a skill or a hook in its front matter. */
+	readonly executes: boolean;
+	/**
+	 * The harness also loads the excerpt into every session, such as the body of a skill that it loads
+	 * by path. The surface digest covers it. The scope lists it only for its activation.
+	 */
+	readonly surface: boolean;
+}
+
+/** A whole file, or the front matter or the body of a Markdown file, that enters the context of a session only on demand. */
+export interface Excerpt {
+	readonly path: string;
+	readonly part: ExcerptPart;
+	/** Absent for an excerpt that only a path mention or a declared read observes. */
+	readonly activation?: Activation;
+}
+
+/** The harness loads the surface of a plugin into every session. Every excerpt that the scope does not list is surface. So is every excerpt whose activation is `surface`. */
+export interface PluginScope {
+	readonly excerpts: readonly Excerpt[];
+	/** The plugin runs code in every session, such as hooks. */
+	readonly executes: boolean;
+	/** The places besides the copy where a session reaches the plugin root: the installs of the harness and the tokens of its environment. */
+	readonly roots: readonly Root[];
+}
+
+export interface Root {
+	/** The text before the path of the plugin, which every plugin of the place shares, such as `.codex/plugins/cache/ascendo/` or `${CLAUDE_PLUGIN_ROOT}`. */
+	readonly marker: string;
+	/** The path of the plugin root after the marker, such as `tracker/local/`; empty for a token that stands for the root itself. */
+	readonly path: string;
+}
+
+/** A usage limit that rejected a session as the harness reports it. */
+export interface RateLimit {
+	readonly limit?: string;
+	/** An ISO instant. */
+	readonly resetsAt?: string;
+}
+
+export { CONTENT_TAG, ERROR_TAG, STRUCTURED_TAG } from '#contract/tags.ts';
+export type { ResourceServer } from './resources.ts';
+export { SessionDescription, Totals, type HarnessDescription, type TokenUsage } from './session.ts';
+export type {
+	AudioContent,
+	ImageContent,
+	LinkContent,
+	ObjectSchema,
+	ResourceContent,
+	ResponseContent,
+	TextContent,
+	ToolDefinition,
+	ToolResponse,
+	ToolServer,
+} from './tools.ts';

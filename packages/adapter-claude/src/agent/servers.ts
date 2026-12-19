@@ -1,11 +1,6 @@
 import type { McpSdkServerConfigWithInstance } from '@anthropic-ai/claude-agent-sdk';
-import {
-	mcpContentOf,
-	mcpResourceOf,
-	mcpResultOf,
-	mcpToolOf,
-	type ToolServer,
-} from '@ascendo/core/adapter';
+import { mcpContentOf, mcpResourceOf, mcpResultOf, mcpToolOf } from '@ascendo/adapter/mcp';
+import type { ToolServer } from '@ascendo/core/harness';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import {
 	CallToolRequestSchema,

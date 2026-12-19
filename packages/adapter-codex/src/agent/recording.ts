@@ -1,13 +1,9 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import {
-	AscendoError,
-	locationsOf,
-	restore,
-	scrubRecording,
-	type PluginRoot,
-} from '@ascendo/core/adapter';
+import { locationsOf, restore, scrubRecording } from '@ascendo/adapter/recording';
+import { AscendoError } from '@ascendo/core';
+import type { PluginRoot } from '@ascendo/core/harness';
 
 import { spell } from '#spellings.ts';
 

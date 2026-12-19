@@ -1,3 +1,4 @@
+import { formatRate } from '@ascendo/format';
 import {
 	conditionLabel,
 	disclosureText,
@@ -10,8 +11,7 @@ import {
 	type FinishedRun,
 	type RunRecord,
 	type Warning,
-} from '@ascendo/core';
-import { formatRate } from '@ascendo/format';
+} from '@ascendo/reporter';
 import { Icon } from '@ascendo/ui/icon.tsx';
 import { Cell, scoreFill } from '@ascendo/ui/score.tsx';
 import { badge, TONE_INFO } from '@ascendo/ui/tone.ts';

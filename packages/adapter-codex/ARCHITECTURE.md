@@ -1,6 +1,6 @@
 # Codex Harness
 
-This package is the Harness of Codex through the Codex SDK. It derives the Plugin Scope of each Plugin as the skill loader of Codex reads it. It installs the Plugin Set into the Codex home of each Session in the cache layout that Codex loads plugins from. It reports the reads and the Triggers of each Session to core from the rollouts that Codex writes.
+This package is the Harness of Codex through the Codex SDK. It derives the Plugin Scope of each Plugin as the skill loader of Codex reads it. It installs the Plugin Set into the Codex home of each Session in the cache layout that Codex loads plugins from. It reports the reads and the Triggers of each Session to the Runner from the rollouts that Codex writes.
 
 ## Settings
 
@@ -58,11 +58,11 @@ Codex finds the front matter of a `SKILL.md` by lines. Its first line trims to `
 
 Codex reads any scalar as text. The Plugin Scope still rejects a `name`, a `description`, or a `short-description` that YAML reads as no text, such as `7`. It accepts a `metadata` of `~` or `null`. Codex skips a skill with such a value. It merges `<<`. Codex reads `<<` as a plain key. A `name` or a `description` from a merge key therefore differs from Codex. Codex retries YAML that does not parse with some values quoted. The Plugin Scope rejects that YAML. Its author then quotes the values.
 
-Codex lists a skill by its front matter in every Session. The split of core can end the front matter earlier, such as at a `---` inside a value. Such a `SKILL.md` stays Surface as a whole. The Plugin Scope still lists its body for the name of its skill.
+Codex lists a skill by its front matter in every Session. The shared Markdown split can end the front matter earlier, such as at a `---` inside a value. Such a `SKILL.md` stays Surface as a whole. The Plugin Scope still lists its body for the name of its skill.
 
 ## Observation
 
-The Harness takes the reads of a Session from the rollouts that Codex writes in its home. Codex writes one rollout for each thread. The stream of the SDK carries only the main thread. The Harness therefore reads every rollout after the turn, before core removes the state directory:
+The Harness takes the reads of a Session from the rollouts that Codex writes in its home. Codex writes one rollout for each thread. The stream of the SDK carries only the main thread. The Harness therefore reads every rollout after the turn, before the Runner removes the state directory:
 
 - Each tool call of every thread is a call with its full input. The threads of subagents count too. Each tool output is an output. Codex cannot tell a listing from any other output. Every output therefore counts.
 - In code mode, Codex runs each shell command inside a script. The script, each command that it ran with its working directory, and the full output of that command all count. A command that hides its output from the script therefore still counts.
@@ -139,7 +139,7 @@ The Harness replaces each location of the Session in every spelling that Codex w
 - its JSON-escaped form in the arguments of a tool call. A rollout escapes a Windows path there twice.
 - a `file:` URL
 
-Core reads the forward-slash form of every path as the native path.
+The Recording uses the forward-slash form of every path as the native path.
 
 A Session that continues a Turn writes the Recording under a new thread ID. It then resumes that thread. The Recording thus stays the same for every Session that continues it.
 

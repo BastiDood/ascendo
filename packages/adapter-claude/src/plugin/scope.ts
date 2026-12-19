@@ -1,22 +1,16 @@
 import { posix } from 'node:path';
 
+import { ancestorsOf, directoryOf, isAtOrBelow, normalizePath } from '@ascendo/adapter/paths';
 import {
-	ancestorsOf,
-	directoryOf,
-	isAtOrBelow,
 	isInert,
-	normalizePath,
 	parseFrontMatter,
 	parseManifest,
 	parsePluginFile,
 	PluginSourceError,
 	splitFrontMatter,
 	stringsIn,
-	type Excerpt,
-	type Activation,
-	type PluginFiles,
-	type PluginScope,
-} from '@ascendo/core/adapter';
+} from '@ascendo/adapter/plugin';
+import type { Excerpt, Activation, PluginFiles, PluginScope } from '@ascendo/core/harness';
 import type { JsonObject } from 'type-fest';
 import { z } from 'zod';
 

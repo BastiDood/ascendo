@@ -1,4 +1,4 @@
-import type { AgentOutcome, AgentRun, Invoked } from '@ascendo/core/adapter';
+import type { AgentOutcome, AgentRun, Invoked } from '@ascendo/core/harness';
 import type { Codex, ThreadOptions } from '@openai/codex-sdk';
 import type { Writable } from 'type-fest';
 
@@ -32,7 +32,7 @@ export async function runAgent(
 	}: AgentRun,
 ) {
 	await using served = await ServedTools.open(servers);
-	// `CODEX_HOME` is the state directory, which core empties before the session and removes after it.
+	// `CODEX_HOME` is the state directory, which the Runner empties before the session and removes after it.
 	const place = { invocation, home, codexHome: state, cwd, plugins };
 	const { skills, config } = await installPlugins(state, plugins, sandbox.manifests);
 	const settings = sessionSettings(sandbox, overrides);

@@ -3,30 +3,18 @@ import { resolve } from 'node:path';
 import process, { cwd, env, stderr, stdout } from 'node:process';
 import { styleText } from 'node:util';
 
-import {
-	clean,
-	formatError,
-	ownCheckout,
-	PARTS,
-	partLabel,
-	pinConflictText,
-	listCases,
-	listPins,
-	pinReport,
-	selectPin,
-	REFRESH_SCOPES,
-	runSuite,
-	shareCheckout,
-	shortReportId,
-	sync,
-	type Mode,
-	type RunOptions,
-} from '@ascendo/core';
+import { formatError } from '@ascendo/core';
+import { PARTS, partLabel, shortReportId } from '@ascendo/reporter';
 import { progressLine, reportLines, type Paint } from '@ascendo/reporter-ansi';
+import { clean } from '@ascendo/runner/clean/inlined';
+import { listCases } from '@ascendo/runner/list/inlined';
+import { listPins, pinReport, selectPin, pinConflictText } from '@ascendo/runner/pin';
+import { REFRESH_SCOPES, runSuite, type Mode, type RunOptions } from '@ascendo/runner/run/inlined';
+import { sync } from '@ascendo/runner/sync';
 import { Command, Option } from 'commander';
 
 import { runGate } from './gate.ts';
-import { cleanHtmlReports, importHtmlReporter, writeHtmlReports } from './html.ts';
+import { importHtmlReporter } from './html.ts';
 import { waveNotice } from './progress.ts';
 import { sizeText } from './size.ts';
 
@@ -50,7 +38,6 @@ asc.command('list')
 	.argument('[globs...]', 'Select cases by ID or group.')
 	.action(async globs => {
 		const source = suiteSource();
-		using _ = await ownCheckout(source.root);
 		for (const id of await listCases({ ...source, globs })) stdout.write(`${id}\n`);
 	});
 
@@ -99,15 +86,11 @@ function modeCommand(mode: Mode, description: string) {
 		)
 		.action(async (globs, { refresh }) => {
 			const source = suiteSource();
-			const { root } = source;
-			// Ctrl+C ends a process that waits here as usual. It holds nothing yet.
-			using _ = await shareCheckout(root);
 			using interrupt = new Interrupt();
 
 			// A broken install of the reporter fails before the suite runs.
 			const html = await importHtmlReporter();
 
-			let conflicted = false;
 			let previousTotal = 0;
 
 			const runOptions = {
@@ -116,7 +99,13 @@ function modeCommand(mode: Mode, description: string) {
 				globs,
 				env,
 				signal: interrupt.signal,
-				onRun(record, progress) {
+				onEvent(event) {
+					if (event.type === 'conflict') {
+						stderr.write(`${pinConflictText(event.conflict)}\n\n`);
+						return;
+					}
+
+					const { run: record, progress } = event;
 					const notice = waveNotice(previousTotal, progress.total);
 					previousTotal = progress.total;
 
@@ -126,33 +115,45 @@ function modeCommand(mode: Mode, description: string) {
 
 					stdout.write(`${progressLine(record, progress, paint)}\n`);
 				},
-				onPinConflict(conflict) {
-					conflicted = true;
-					stderr.write(`${pinConflictText(conflict)}\n\n`);
+				async present(reports, directory) {
+					for (const { harness, file, report } of reports) {
+						stdout.write(
+							`\n${paint('bold', `\`${harness}\``)}\n\n${reportLines(report, paint).join('\n')}\n`,
+						);
+						stdout.write(
+							`Report ${paint('bold', `\`${shortReportId(report.id)}\``)} of \`${harness}\`: \`${file}\`\n`,
+						);
+					}
+
+					if (typeof html !== 'undefined') {
+						for (const { harness, page } of await html.writeHtmlReports(
+							directory,
+							reports,
+						)) {
+							stdout.write(`HTML report of \`${harness}\`: \`${page}\`\n`);
+						}
+					}
 				},
 			} satisfies RunOptions;
-			const reports = await runSuite(
-				typeof refresh === 'undefined' ? runOptions : { ...runOptions, refresh },
-			);
 
-			for (const { harness, file, report } of reports) {
-				stdout.write(
-					`\n${paint('bold', `\`${harness}\``)}\n\n${reportLines(report, paint).join('\n')}\n`,
+			try {
+				const { outcome } = await runSuite(
+					typeof refresh === 'undefined' ? runOptions : { ...runOptions, refresh },
 				);
-				stdout.write(
-					`Report ${paint('bold', `\`${shortReportId(report.id)}\``)} of \`${harness}\`: \`${file}\`\n`,
-				);
-			}
-
-			if (typeof html !== 'undefined') {
-				for (const { harness, page } of await writeHtmlReports(html, root, reports)) {
-					stdout.write(`HTML report of \`${harness}\`: \`${page}\`\n`);
+				const { code, messages } = runGate(outcome);
+				for (const message of messages) stderr.write(`${message}\n`);
+				process.exitCode = code;
+			} catch (error) {
+				if (
+					interrupt.signal.aborted &&
+					Error.isError(error) &&
+					error.name === 'AbortError'
+				) {
+					process.exitCode = 130;
+					return;
 				}
+				throw error;
 			}
-
-			const { code, messages } = runGate(reports, conflicted);
-			for (const message of messages) stderr.write(`${message}\n`);
-			process.exitCode = code;
 		});
 }
 
@@ -222,13 +223,12 @@ asc.command('clean')
 	)
 	.action(async ({ aggressive }) => {
 		const source = suiteSource();
-		const { root } = source;
-		using _ = await ownCheckout(root);
+
 		const { sessions, bytes, directories } = await clean({
 			...source,
 			aggressive,
 		});
-		directories.push(await cleanHtmlReports(root));
+
 		if (sessions > 0) {
 			stdout.write(`Deleted ${sessions.toString()} sessions (${sizeText(bytes)}).\n`);
 		}

@@ -1,5 +1,5 @@
-import { conditionLabel, type Report, type Role, type RunRecord } from '@ascendo/core';
 import { formatRate } from '@ascendo/format';
+import { conditionLabel, type Report, type Role, type RunRecord } from '@ascendo/reporter';
 import { axisOf } from '@ascendo/ui/axis.ts';
 import { RATE_GRID } from '@ascendo/ui/charts.tsx';
 import { Pill } from '@ascendo/ui/pill.tsx';

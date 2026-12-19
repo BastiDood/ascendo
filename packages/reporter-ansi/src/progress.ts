@@ -1,5 +1,5 @@
-import type { FinishedRun, Progress, RunRecord } from '@ascendo/core';
 import { formatRate } from '@ascendo/format';
+import type { FinishedRun, Progress, RunRecord } from '@ascendo/reporter';
 
 import type { Paint } from './output.ts';
 

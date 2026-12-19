@@ -1,7 +1,7 @@
 import { basename, dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { restore, scrubRecording } from '@ascendo/core/adapter';
+import { restore, scrubRecording } from '@ascendo/adapter/recording';
 import { describe, expect, test } from 'vitest';
 
 import { locationsIn } from './recording.ts';

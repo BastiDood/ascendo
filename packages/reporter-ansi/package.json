@@ -29,11 +29,7 @@
 		"prepack": "tsdown",
 		"check": "tsrs"
 	},
-	"peerDependencies": {
-		"@ascendo/core": "workspace:^"
-	},
 	"devDependencies": {
-		"@ascendo/core": "workspace:^",
 		"@bastidood/tsconfig": "catalog:",
 		"@types/d3-array": "catalog:",
 		"@types/node": "catalog:",
@@ -45,6 +41,7 @@
 	},
 	"dependencies": {
 		"@ascendo/format": "workspace:^",
+		"@ascendo/reporter": "workspace:^",
 		"d3-array": "catalog:"
 	}
 }

@@ -4,7 +4,7 @@ import type {
 	SDKResultSuccess,
 	SDKSystemMessage,
 } from '@anthropic-ai/claude-agent-sdk';
-import type { HarnessDescription, RateLimit, Totals } from '@ascendo/core/adapter';
+import type { HarnessDescription, RateLimit, Totals } from '@ascendo/core/harness';
 import type { Writable } from 'type-fest';
 
 /** The cost and the tokens of the result, which also cover what a resumed transcript carried. */

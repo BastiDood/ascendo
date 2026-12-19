@@ -1,7 +1,7 @@
 import type { StandardJSONSchemaV1, StandardSchemaV1 } from '@standard-schema/spec';
 import type { Except, JsonValue } from 'type-fest';
 
-import type { ResponseContent } from '#adapter/tools.ts';
+import type { ResponseContent } from '#harness/tools.ts';
 
 import type { Annotations, Icon } from './mcp.ts';
 import type { Database } from './servers.ts';

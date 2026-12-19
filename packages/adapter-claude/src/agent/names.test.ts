@@ -1,4 +1,4 @@
-import type { Excerpt, Activation, PluginScope } from '@ascendo/core/adapter';
+import type { Excerpt, Activation, PluginScope } from '@ascendo/core/harness';
 import { describe, expect, test } from 'vitest';
 
 import { resolverOf } from './names.ts';

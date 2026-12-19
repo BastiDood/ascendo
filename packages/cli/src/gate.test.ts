@@ -1,8 +1,16 @@
-import type { RoleVerdict } from '@ascendo/core';
+import { commandOutcome, type RoleVerdict } from '@ascendo/reporter';
 import { describe, expect, test } from 'vitest';
 
 import { runGate } from './gate.ts';
 
+const conflict = {
+	harness: 'a',
+	report: 'reference',
+	file: 'pin',
+	cases: ['missing'],
+	plugins: ['plugin'],
+	shared: [],
+};
 describe(runGate, () => {
 	const issue = {
 		grader: 'consent.ts',
@@ -55,11 +63,11 @@ describe(runGate, () => {
 
 	test('blocks without a Pin and keeps every reason across Harnesses', () => {
 		expect.assertions(5);
-		expect(runGate([failed], false)).toMatchObject({ code: 3 });
-		expect(runGate([clean], false)).toMatchObject({ code: 0 });
-		expect(runGate([unresolved], false)).toMatchObject({ code: 4 });
-		expect(runGate([unresolved, regression], true)).toMatchObject({ code: 2 });
-		const { code, messages } = runGate([failed, regression, unresolved], true);
+		expect(gate([failed])).toMatchObject({ code: 3 });
+		expect(gate([clean])).toMatchObject({ code: 0 });
+		expect(gate([unresolved])).toMatchObject({ code: 4 });
+		expect(gate([unresolved, regression])).toMatchObject({ code: 2 });
+		const { code, messages } = gate([failed, regression, unresolved]);
 		expect([code, messages.size]).toStrictEqual([3, 3]);
 	});
 
@@ -73,8 +81,8 @@ describe(runGate, () => {
 			harness: 'c',
 			report: { ...clean.report, stopped: { reason: 'interrupt' } },
 		} as const;
-		expect(runGate([failed, limited], false)).toMatchObject({ code: 1 });
-		expect(runGate([limited, interrupted, failed], false)).toMatchObject({ code: 130 });
+		expect(gate([failed, limited])).toMatchObject({ code: 1 });
+		expect(gate([limited, interrupted, failed])).toMatchObject({ code: 130 });
 	});
 
 	test('blocks a failed comparison and keeps unresolved Pin evidence visible', () => {
@@ -105,10 +113,10 @@ describe(runGate, () => {
 			enforcement: { ...evidence.enforcement, comparisons: [gap, breach] },
 		};
 
-		expect(runGate([{ harness: 'a', report: { cases: [missing] } }], false)).toMatchObject({
+		expect(gate([{ harness: 'a', report: { cases: [missing] } }])).toMatchObject({
 			code: 4,
 		});
-		const { code, messages } = runGate([{ harness: 'a', report: { cases: [both] } }], false);
+		const { code, messages } = gate([{ harness: 'a', report: { cases: [both] } }]);
 		expect(code).toBe(3);
 		expect(messages.size).toBe(2);
 	});
@@ -125,9 +133,13 @@ test('distinguishes missing Plugin Runs from a Pin conflict', () => {
 			},
 		],
 	};
-	expect(runGate([{ harness: 'a', report }], false)).toMatchObject({ code: 4 });
-	expect(runGate([{ harness: 'a', report }], true)).toMatchObject({ code: 4 });
-	expect(runGate([], true)).toMatchObject({ code: 5 });
+	expect(gate([{ harness: 'a', report }])).toMatchObject({ code: 4 });
+	expect(gate([{ harness: 'a', report: { ...report, pinConflict: conflict } }])).toMatchObject({
+		code: 4,
+	});
+	expect(gate([{ harness: 'a', report: { cases: [], pinConflict: conflict } }])).toMatchObject({
+		code: 5,
+	});
 });
 
 test('reports only Plugin regressions against the Pin on a complete report', () => {
@@ -137,17 +149,16 @@ test('reports only Plugin regressions against the Pin on a complete report', () 
 		baseline: [verdict('canary', 'REGRESSED')],
 	};
 	const report = { cases: [], pin };
-	const { messages } = runGate([{ harness: 'a', report }], false);
+	const { messages } = gate([{ harness: 'a', report }]);
 	expect([...messages]).toStrictEqual([
 		'The plugin REGRESSED against pin `3f2a9c1e` (Nov 20, 2026) on the targets for `a`.',
 	]);
 	expect(
-		runGate([{ harness: 'a', report: { cases: [], pin: { ...pin, plugin: [] } } }], false),
+		gate([{ harness: 'a', report: { cases: [], pin: { ...pin, plugin: [] } } }]),
 	).toMatchObject({ code: 0 });
-	const { messages: stops } = runGate(
-		[{ harness: 'a', report: { ...report, stopped: { reason: 'interrupt' } } }],
-		false,
-	);
+	const { messages: stops } = gate([
+		{ harness: 'a', report: { ...report, stopped: { reason: 'interrupt' } } },
+	]);
 	expect([...stops]).toStrictEqual(['Aborted.']);
 });
 
@@ -172,4 +183,8 @@ function verdict(role: RoleVerdict['role'], value: RoleVerdict['verdict']) {
 		excluded: [],
 		verdict: value,
 	} satisfies RoleVerdict;
+}
+
+function gate(reports: Parameters<typeof commandOutcome>[0]) {
+	return runGate(commandOutcome(reports));
 }

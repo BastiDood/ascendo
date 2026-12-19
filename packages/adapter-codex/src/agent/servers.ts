@@ -2,13 +2,8 @@ import { once } from 'node:events';
 import { createServer, type Server as HttpServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
-import {
-	mcpContentOf,
-	mcpResourceOf,
-	mcpResultOf,
-	mcpToolOf,
-	type ToolServer,
-} from '@ascendo/core/adapter';
+import { mcpContentOf, mcpResourceOf, mcpResultOf, mcpToolOf } from '@ascendo/adapter/mcp';
+import type { ToolServer } from '@ascendo/core/harness';
 import { toNodeHandler } from '@modelcontextprotocol/node';
 import {
 	createMcpHandler,

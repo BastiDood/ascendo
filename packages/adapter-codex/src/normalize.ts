@@ -1,3 +1,4 @@
+import { metadata, readAction } from '@ascendo/adapter/evidence';
 import type {
 	AgentEvent,
 	NativeSources,
@@ -9,7 +10,6 @@ import type {
 	ToolCompletion,
 	TraceEvent,
 } from '@ascendo/core';
-import { metadata, readAction } from '@ascendo/core/adapter';
 import type { JsonValue, Writable } from 'type-fest';
 
 import { entryOrigin, type Operation, type Response, type CodexEntry } from './entries.ts';

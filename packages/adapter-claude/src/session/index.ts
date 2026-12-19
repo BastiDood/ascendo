@@ -12,14 +12,14 @@ import {
 	type SDKUserMessage,
 	type UserPromptExpansionHookInput,
 } from '@anthropic-ai/claude-agent-sdk';
-import {
-	redact,
-	type HarnessDescription,
-	type LoadedPlugin,
-	type RateLimit,
-	type Spell,
-	type Totals,
-} from '@ascendo/core/adapter';
+import { redact } from '@ascendo/adapter/redact';
+import type {
+	HarnessDescription,
+	LoadedPlugin,
+	RateLimit,
+	Spell,
+	Totals,
+} from '@ascendo/core/harness';
 import type { Except, JsonObject, Writable } from 'type-fest';
 
 import { credentialEnvironment, secretOf, type Credentials } from '#credentials.ts';

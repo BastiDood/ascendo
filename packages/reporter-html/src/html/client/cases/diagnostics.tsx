@@ -1,3 +1,4 @@
+import { formatChange, formatPassRateChange, formatRate } from '@ascendo/format';
 import {
 	POLICY_LABELS,
 	COMPARISON_REASONS,
@@ -7,8 +8,7 @@ import {
 	type PluginReading,
 	type PassDrop,
 	type ReportedCase,
-} from '@ascendo/core';
-import { formatChange, formatPassRateChange, formatRate } from '@ascendo/format';
+} from '@ascendo/reporter';
 import { FACET_ROW, FacetCell } from '@ascendo/ui/facet.tsx';
 import { Popover, PopoverButton, POPOVER_HEADING, POPOVER_TITLE } from '@ascendo/ui/popover.tsx';
 import { TONE_NEGATIVE, TONE_POSITIVE, TONE_CAUTION, TONE_NEUTRAL } from '@ascendo/ui/tone.ts';

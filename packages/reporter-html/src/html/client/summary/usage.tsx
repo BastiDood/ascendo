@@ -1,5 +1,5 @@
-import type { KindTotals, Report } from '@ascendo/core';
 import { formatCompact, formatDollars, formatRate } from '@ascendo/format';
+import type { KindTotals, Report } from '@ascendo/reporter';
 import { FACET_ROW, FacetCell } from '@ascendo/ui/facet.tsx';
 import { TONE_NEUTRAL } from '@ascendo/ui/tone.ts';
 import type { JSX } from '@solidjs/web';

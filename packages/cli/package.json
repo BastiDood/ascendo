@@ -34,7 +34,9 @@
 	},
 	"dependencies": {
 		"@ascendo/reporter-ansi": "workspace:^",
-		"commander": "catalog:"
+		"commander": "catalog:",
+		"@ascendo/runner": "workspace:^",
+		"@ascendo/reporter": "workspace:^"
 	},
 	"peerDependencies": {
 		"@ascendo/core": "workspace:^",

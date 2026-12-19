@@ -1,3 +1,4 @@
+import { formatChange, formatCount, formatRate } from '@ascendo/format';
 import {
 	conditionLabel,
 	roleTitle,
@@ -6,8 +7,7 @@ import {
 	type RoleVerdict,
 	type SizedVerdict,
 	type WaveStop,
-} from '@ascendo/core';
-import { formatChange, formatCount, formatRate } from '@ascendo/format';
+} from '@ascendo/reporter';
 import { Shift } from '@ascendo/ui/charts.tsx';
 import { IntervalAxis, IntervalPlot, type Domain } from '@ascendo/ui/interval.tsx';
 import { Pill } from '@ascendo/ui/pill.tsx';

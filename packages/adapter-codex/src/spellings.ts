@@ -1,7 +1,7 @@
 import { pathToFileURL } from 'node:url';
 
 /**
- * The spellings in which Codex writes a path besides the native one. Core already reads the
+ * The spellings in which Codex writes a path besides the native one. The Recording already uses the
  * forward-slash spelling of every path as the native path.
  * - `url` is a `file:` URL.
  * - `json` is the path escaped for a JSON string. A rollout holds the arguments of each tool call as

@@ -1,4 +1,4 @@
-import { shortReportId, type Report } from '@ascendo/core';
+import { shortReportId, type Report } from '@ascendo/reporter';
 import { HydrationScript, renderToString } from '@solidjs/web';
 import { NoHydration } from 'solid-js';
 

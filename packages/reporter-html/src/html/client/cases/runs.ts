@@ -1,4 +1,4 @@
-import { conditionLabel, type Report, type ReportedCase, type RunRecord } from '@ascendo/core';
+import { conditionLabel, type Report, type ReportedCase, type RunRecord } from '@ascendo/reporter';
 
 import { meanCostOf } from './cost.ts';
 

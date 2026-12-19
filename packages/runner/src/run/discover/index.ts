@@ -1,0 +1,558 @@
+import { glob } from 'node:fs/promises';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+import { toPosix } from '@ascendo/adapter/paths';
+import { AscendoError } from '@ascendo/core';
+import { SchemaModule, type DatabaseAdapter } from '@ascendo/core/database';
+import type { Harness, PluginFiles } from '@ascendo/core/harness';
+import type { JsonObject, Writable } from 'type-fest';
+import { z } from 'zod';
+
+import { ServerDatabase } from '#run/database.ts';
+import { declaredReadsOf, parseFrontMatter, splitFrontMatter } from '#run/plugin/index.ts';
+import type { Role } from '#run/role.ts';
+import { HandlerModule, ResourcesModule, ToolModule, type Server } from '#run/servers/index.ts';
+import { harnessesOf } from '#run/settings.ts';
+import { assertSuiteDirectory } from '#suite/directory.ts';
+import { groupServerFiles, SERVER_FILES, type ServerFiles } from '#suite/servers.ts';
+
+import { checkAdapters } from './adapters.ts';
+import { groupCaseFiles, type GraderFile, type CaseFiles } from './cases.ts';
+import {
+	continuedTurn,
+	groupConversationFiles,
+	linkTurns,
+	turnKey,
+	type ConversationFiles,
+	type TurnFile,
+} from './conversations.ts';
+import { parentGradingOf } from './groups.ts';
+import { checkHarnessIds, judgesOf } from './harnesses.ts';
+import {
+	ConfigModule,
+	GraderModule,
+	GroupConfigModule,
+	type HarnessSelection,
+	parseSuiteFile,
+	resolveHarnesses,
+	JudgeFields,
+	inheritGrader,
+	inheritGrading,
+	inheritJudge,
+	type GradingDefaults,
+	type JudgeFrontMatter,
+	PromptFrontMatter,
+	TurnFrontMatter,
+	WorldModule,
+	type GraderExport,
+	type WorldExport,
+} from './parse.ts';
+import {
+	checkFakes,
+	scopesOf,
+	pluginSetOf,
+	UnknownPluginError,
+	type DeclaringPlugin,
+} from './plugins.ts';
+import { selectServers, type ServerSelection } from './servers.ts';
+import { resolveTriggers, type ExpectedTrigger, type HarnessScopes } from './triggers.ts';
+import { resolveWorld, type ServerStart } from './worlds.ts';
+
+const CASE_FILES = [
+	'+cases/**/+prompt.md',
+	'+cases/**/+config.ts',
+	'+cases/**/+world.ts',
+	'+cases/**/+workspace',
+	'+cases/**/+graders/*.ts',
+	'+cases/**/+graders/*.md',
+];
+
+const CONVERSATION_FILES = [
+	'+conversations/*/*.md',
+	'+conversations/*/+world.ts',
+	'+conversations/*/+workspace',
+];
+
+/** A workspace is data. A file in it thus never belongs to the suite, whatever its name. */
+const WORKSPACE_FILES = '**/+workspace/**';
+
+/** A continued case starts from what its turn left. A start of its own would thus be ignored. */
+export class CaseStartStateError extends AscendoError {
+	override readonly name = 'CaseStartStateError';
+	readonly case: string;
+
+	constructor(evalCase: string) {
+		super(`Case ${evalCase} continues a turn. It cannot have a +world.ts or a +workspace/.`);
+		this.case = evalCase;
+	}
+}
+
+/** Discovery supplies one section for each applicable Harness. */
+export type Overrides = ReadonlyMap<string, JsonObject>;
+
+export function ownOverrides(overrides: Overrides, harness: string) {
+	const section = overrides.get(harness);
+	if (typeof section === 'undefined') {
+		throw new TypeError(`Discovery resolved no overrides for ${harness}.`);
+	}
+	return section;
+}
+
+export interface Judge {
+	readonly id: string;
+	readonly frontMatter: JudgeFrontMatter;
+	/** The section of the judge harness, which overrides its settings for this judge. */
+	readonly overrides: Overrides;
+	readonly rubric: string;
+}
+
+export interface NamedGrader {
+	readonly id: string;
+	readonly grader: GraderExport;
+}
+
+export interface Conversation {
+	readonly id: string;
+	readonly directory: string;
+	readonly workspace?: string;
+}
+
+export interface Turn {
+	readonly id: string;
+	readonly prompt: string;
+	readonly overrides: Overrides;
+	readonly conversation: Conversation;
+	readonly parent?: Turn;
+	/** The plugins that the plugin condition loads, sorted; a child turn loads the plugins of its parent. */
+	readonly plugins: readonly string[];
+	/**
+	 * The world of the conversation for each server that the sessions get. The servers keep suite
+	 * order. A child turn gets the servers of its parent.
+	 */
+	readonly world: readonly ServerStart<Server>[];
+}
+
+export interface Case {
+	readonly id: string;
+	readonly directory: string;
+	readonly prompt: string;
+	readonly overrides: Overrides;
+	readonly role: Role;
+	/** The skills and agents of the plugins that every plugin run should fire. */
+	readonly triggers: readonly ExpectedTrigger[];
+	/**
+	 * The world for each server that the sessions get. The servers keep suite order. A continued case
+	 * gets the servers of its turn.
+	 */
+	readonly world: readonly ServerStart<Server>[];
+	readonly workspace?: string;
+	readonly graders: readonly NamedGrader[];
+	/** In Grader ID order for the Case definition. */
+	readonly judges: readonly Judge[];
+	readonly continues?: Turn;
+	/** The plugins that the plugin condition loads, sorted; a continued case loads the plugins of its turn. */
+	readonly plugins: readonly string[];
+	/** The IDs of the Harnesses that run this Case. */
+	readonly harness: ReadonlySet<string>;
+}
+
+/** A plugin of the source with the one snapshot of its bytes that the scope of every harness reads. */
+export interface DiscoveredPlugin extends DeclaringPlugin {
+	readonly contents: PluginFiles;
+}
+
+/**
+ * Every reference of the suite is resolved here, so that nothing downstream looks a name up. Returns
+ * the checked plugin scope of each plugin for each harness, which the keys and the observations use.
+ */
+export async function discoverSuite(suite: string, plugins: readonly DiscoveredPlugin[]) {
+	await assertSuiteDirectory(suite);
+
+	const [serverPaths, casePaths, conversationPaths, { default: config }] = await Promise.all([
+		globSuite(suite, SERVER_FILES),
+		globSuite(suite, CASE_FILES),
+		globSuite(suite, CONVERSATION_FILES),
+		importModule(suite, '+config.ts', ConfigModule),
+	]);
+
+	const harnesses = harnessesOf(config);
+	checkHarnessIds(harnesses);
+	const defaults = {
+		harnesses,
+		judgeHarnesses: judgesOf(harnesses),
+		grading: { grader: config.grader, judge: config.judge },
+	};
+
+	const [servers, cases, conversations] = await Promise.all([
+		Promise.all(
+			groupServerFiles(serverPaths).map(
+				async files => await loadServer(suite, files, config.database),
+			),
+		),
+		loadCases(suite, casePaths, defaults),
+		Promise.all(
+			groupConversationFiles(conversationPaths).map(
+				async files => await loadConversation(suite, files, harnesses),
+			),
+		),
+	]);
+	const scopes = scopesOf(
+		harnesses,
+		plugins.map(({ contents }) => contents),
+	);
+
+	checkAdapters(servers, config.database);
+
+	const names = plugins.map(({ name }) => name);
+	const known = new Set(names);
+	const { dangerouslyDeclaredReads } = config;
+	const unknown = Object.keys(dangerouslyDeclaredReads).find(name => !known.has(name));
+	if (typeof unknown !== 'undefined') {
+		throw new UnknownPluginError('dangerouslyDeclaredReads of +config.ts', unknown);
+	}
+
+	const reads = new Map(
+		plugins.map(({ name, contents }) => [
+			name,
+			declaredReadsOf(name, [...contents.files.keys()], dangerouslyDeclaredReads[name] ?? []),
+		]),
+	);
+
+	const links = {
+		known,
+		fallback: pluginSetOf('+config.ts', names, known, config.session.plugins),
+		servers: selectServers(
+			'+config.ts',
+			{
+				suite: servers,
+				set: servers,
+			},
+			config.session.servers,
+		),
+		database: config.database,
+		scopes: [...scopes],
+	};
+
+	const turns = new Map(
+		conversations.flatMap(conversation =>
+			linkConversation(conversation, links).map(turn => [turnKey(turn), turn] as const),
+		),
+	);
+	const linked = cases.map(evalCase => linkCase(evalCase, turns, links));
+	const used = new Set([...linked, ...turns.values()].flatMap(({ plugins }) => plugins));
+	checkFakes(plugins, used, new Set(servers.map(({ id }) => id)));
+
+	return { config, servers, cases: linked, scopes, reads };
+}
+
+export type { ConfigExport, GraderExport, JudgeFrontMatter } from './parse.ts';
+export { InvalidOverridesError } from './parse.ts';
+export type { ServerStart } from './worlds.ts';
+export { turnKey } from './conversations.ts';
+export type { ExpectedTrigger } from './triggers.ts';
+
+async function globSuite(suite: string, patterns: readonly string[]) {
+	return await Array.fromAsync(glob(patterns, { cwd: suite, exclude: [WORKSPACE_FILES] }), path =>
+		toPosix(path),
+	);
+}
+
+async function loadServer(
+	suite: string,
+	{ id, schema, sql, tools, resources }: ServerFiles,
+	adapter: DatabaseAdapter | undefined,
+) {
+	const [exports, statements, loaded, catalog] = await Promise.all([
+		typeof schema === 'undefined' ? {} : importModule(suite, schema, SchemaModule),
+		typeof sql === 'undefined' ? sql : importText(suite, sql),
+		Promise.all(
+			tools.map(async ({ name, manifest, handler }) => {
+				const [definition, implementation] = await Promise.all([
+					importModule(suite, manifest, ToolModule),
+					importModule(suite, handler, HandlerModule),
+				]);
+				return {
+					name,
+					manifest,
+					handler,
+					tool: { ...definition.default.manifest, handler: implementation.default },
+				};
+			}),
+		),
+		typeof resources === 'undefined'
+			? resources
+			: importModule(suite, resources, ResourcesModule),
+	]);
+
+	const server: Writable<Server> = {
+		database: new ServerDatabase(exports, adapter),
+		id,
+		schema: exports,
+		stateful: typeof schema !== 'undefined',
+		tools: loaded,
+	};
+	if (typeof statements !== 'undefined') server.sql = statements;
+	if (typeof catalog !== 'undefined') server.resources = catalog.default;
+
+	return server;
+}
+
+interface CaseDefaults {
+	readonly harnesses: readonly Harness[];
+	readonly judgeHarnesses: readonly Harness[];
+	readonly grading: GradingDefaults;
+}
+
+async function loadCases(suite: string, paths: readonly string[], defaults: CaseDefaults) {
+	const { cases, groups } = groupCaseFiles(paths);
+	const [loaded, overrides] = await Promise.all([
+		Promise.all(cases.map(async files => await loadCase(suite, files, defaults))),
+		Promise.all(
+			groups.entries().map(async ([id, file]) => {
+				const { default: config } = await importModule(suite, file, GroupConfigModule);
+				return [id, config] as const;
+			}),
+		),
+	]);
+
+	const parentGrading = parentGradingOf(defaults.grading, new Map(overrides));
+	return loaded.map(({ graders, judges, promptFile, ...entry }) => {
+		const effective = inheritGrading(parentGrading(entry.id), entry.frontMatter, promptFile);
+
+		return Object.assign(entry, {
+			graders: graders.map(({ id, grader, file }) => ({
+				id,
+				grader: inheritGrader(effective.grader, grader, file),
+			})),
+			judges: judges.map(({ file, frontMatter, ...judge }) =>
+				Object.assign(judge, { frontMatter: inheritJudge(effective, frontMatter, file) }),
+			),
+		});
+	});
+}
+
+async function loadCase(
+	suite: string,
+	{ id, prompt, world, workspace, graders, judges }: CaseFiles,
+	{ harnesses, judgeHarnesses }: Pick<CaseDefaults, 'harnesses' | 'judgeHarnesses'>,
+) {
+	const [{ frontMatter, overrides, body, selected }, loadedWorld, loadedGraders, loadedJudges] =
+		await Promise.all([
+			loadMarkdown(suite, prompt, PromptFrontMatter, harnesses),
+			loadWorld(suite, world),
+			Promise.all(
+				graders.map(async ({ id, file }) => {
+					const { default: grader } = await importModule(suite, file, GraderModule);
+					return { id, grader, file };
+				}),
+			),
+			Promise.all(judges.map(async judge => await loadJudge(suite, judge, judgeHarnesses))),
+		]);
+
+	const hasStartState = typeof world !== 'undefined' || typeof workspace !== 'undefined';
+	if (typeof frontMatter.after !== 'undefined' && hasStartState) {
+		throw new CaseStartStateError(id);
+	}
+
+	return {
+		id,
+		directory: join(suite, '+cases', id),
+		harness: selected,
+		prompt: body,
+		overrides,
+		frontMatter,
+		world: loadedWorld,
+		workspace: typeof workspace === 'undefined' ? workspace : join(suite, workspace),
+		promptFile: prompt,
+		graders: loadedGraders,
+		judges: loadedJudges,
+	};
+}
+
+type LoadedCase = Awaited<ReturnType<typeof loadCases>>[number];
+
+async function loadConversation(
+	suite: string,
+	{ id, world, workspace, turns }: ConversationFiles,
+	harnesses: readonly Harness[],
+) {
+	const [loadedWorld, loadedTurns] = await Promise.all([
+		loadWorld(suite, world),
+		Promise.all(turns.map(async turn => await loadTurn(suite, turn, harnesses))),
+	]);
+
+	return {
+		id,
+		directory: join(suite, '+conversations', id),
+		world: loadedWorld,
+		workspace: typeof workspace === 'undefined' ? workspace : join(suite, workspace),
+		turns: loadedTurns,
+	};
+}
+
+type LoadedConversation = Awaited<ReturnType<typeof loadConversation>>;
+
+/** The turn keeps the union of its front matter. It thus continues a turn exactly when it sets `after`. */
+async function loadTurn(suite: string, { id, file }: TurnFile, harnesses: readonly Harness[]) {
+	const { frontMatter, overrides, body } = await loadMarkdown(
+		suite,
+		file,
+		TurnFrontMatter,
+		harnesses,
+	);
+	return { id, prompt: body, overrides, ...frontMatter };
+}
+
+type LoadedTurn = Awaited<ReturnType<typeof loadTurn>>;
+
+/**
+ * What links the cases and the turns: the plugins of the plugin source, the set that applies where
+ * a case or a turn names none, the fake servers of the suite, the database adapter that seeds the
+ * worlds, and the scope of each plugin for each harness. The scopes resolve the triggers.
+ */
+interface Links {
+	readonly known: ReadonlySet<string>;
+	readonly fallback: readonly string[];
+	readonly servers: ServerSelection<Server>;
+	readonly database: DatabaseAdapter | undefined;
+	readonly scopes: readonly HarnessScopes[];
+}
+
+function linkConversation(
+	{ id, directory, world, workspace, turns }: LoadedConversation,
+	{ known, fallback, servers, database }: Links,
+) {
+	const conversation: Writable<Conversation> = { id, directory };
+	if (typeof workspace !== 'undefined') conversation.workspace = workspace;
+
+	return linkTurns<LoadedTurn, Turn>(
+		id,
+		turns,
+		({ id: turnId, prompt, overrides, session }, parent) => {
+			if (typeof parent !== 'undefined') {
+				return {
+					id: turnId,
+					prompt,
+					overrides,
+					conversation,
+					parent,
+					plugins: parent.plugins,
+					world: parent.world,
+				} satisfies Turn;
+			}
+
+			const owner = `Turn ${id}/${turnId}`;
+			return {
+				id: turnId,
+				prompt,
+				overrides,
+				conversation,
+				plugins: pluginSetOf(owner, fallback, known, session?.plugins),
+				world: resolveWorld(
+					owner,
+					world,
+					selectServers(owner, servers, session?.servers),
+					database,
+				),
+			} satisfies Turn;
+		},
+	);
+}
+
+function linkCase(
+	{ frontMatter: { role, triggers, after, session }, world, workspace, ...evalCase }: LoadedCase,
+	turns: ReadonlyMap<string, Turn>,
+	{ known, fallback, servers, database, scopes }: Links,
+) {
+	const owner = `Case ${evalCase.id}`;
+	const { harness } = evalCase;
+	const ownScopes = scopes.filter(([id]) => harness.has(id));
+
+	if (typeof after === 'undefined') {
+		const set = pluginSetOf(owner, fallback, known, session?.plugins);
+		const linked: Writable<Case> = {
+			...evalCase,
+			role,
+			plugins: set,
+			triggers: resolveTriggers(evalCase.id, triggers, set, ownScopes),
+			world: resolveWorld(
+				owner,
+				world,
+				selectServers(owner, servers, session?.servers),
+				database,
+			),
+		};
+		if (typeof workspace !== 'undefined') linked.workspace = workspace;
+		return linked;
+	}
+
+	const continues = continuedTurn(owner, turns, after);
+	return {
+		...evalCase,
+		role,
+		plugins: continues.plugins,
+		triggers: resolveTriggers(evalCase.id, triggers, continues.plugins, ownScopes),
+		world: resolveWorld(
+			owner,
+			world,
+			{ suite: servers.suite, set: continues.world.map(({ server }) => server) },
+			database,
+		),
+		continues,
+	} satisfies Case;
+}
+
+async function loadJudge(suite: string, { id, file }: GraderFile, harnesses: readonly Harness[]) {
+	const { frontMatter, overrides, body } = await loadMarkdown(
+		suite,
+		file,
+		JudgeFields,
+		harnesses,
+	);
+	return { id, frontMatter, overrides, rubric: body, file };
+}
+
+/** Validate file fields before checking each named Harness against its own override schema. */
+async function loadMarkdown<FrontMatter extends { harness?: HarnessSelection }>(
+	suite: string,
+	file: string,
+	schema: z.ZodType<FrontMatter>,
+	harnesses: readonly Harness[],
+) {
+	// The split turns CRLF into LF. A CRLF checkout must give the agent, the judges, and the session keys the same text.
+	const { yaml, body } = splitFrontMatter(await importText(suite, file));
+	const attrs = parseSuiteFile(file, () => Object.fromEntries(parseFrontMatter(yaml)));
+	const { harness, ...frontMatter } = parseSuiteFile(file, () => schema.parse(attrs));
+	const { selected, overrides } = await resolveHarnesses(file, harnesses, harness);
+	return { frontMatter, selected, overrides, body: body.trim() };
+}
+
+async function loadWorld(suite: string, file: string | undefined) {
+	const empty: WorldExport = {};
+
+	if (typeof file === 'undefined') return empty;
+
+	const { default: world } = await importModule(suite, file, WorldModule);
+	return world;
+}
+
+const TextModule = z.object({ default: z.string() });
+
+async function importText(suite: string, file: string) {
+	const { default: text } = await importModule(suite, file, TextModule, {
+		with: { type: 'text' },
+	});
+	return text;
+}
+
+async function importModule<Output>(
+	suite: string,
+	file: string,
+	schema: z.ZodType<Output>,
+	options?: ImportCallOptions,
+) {
+	const { href } = pathToFileURL(join(suite, file));
+	const module: unknown = await import(href, options);
+	return parseSuiteFile(file, () => schema.parse(module));
+}

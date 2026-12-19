@@ -1,14 +1,9 @@
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
-import {
-	ifExists,
-	type History,
-	locationsOf,
-	restore,
-	type PluginRoot,
-	type Spell,
-} from '@ascendo/core/adapter';
+import { ifExists } from '@ascendo/adapter/files';
+import { locationsOf, restore } from '@ascendo/adapter/recording';
+import type { History, PluginRoot, Spell } from '@ascendo/core/harness';
 
 import { configOf, PROJECT } from '#session/index.ts';
 

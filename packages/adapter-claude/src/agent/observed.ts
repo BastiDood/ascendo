@@ -5,7 +5,7 @@ import type {
 	UserPromptExpansionHookInput,
 } from '@anthropic-ai/claude-agent-sdk';
 import type { ToolResultBlockParam } from '@anthropic-ai/sdk/resources';
-import type { AgentPlugin, ExcerptId, Invoked, SessionReads } from '@ascendo/core/adapter';
+import type { AgentPlugin, ExcerptId, Invoked, SessionReads } from '@ascendo/core/harness';
 
 import { nameCallByTool } from '#inputs.ts';
 import { agentsByDispatch, threadOf } from '#threads.ts';

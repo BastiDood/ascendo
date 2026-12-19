@@ -1,4 +1,4 @@
-import type { Totals } from '@ascendo/core/adapter';
+import type { Totals } from '@ascendo/core/harness';
 import { describe, expect, test } from 'vitest';
 
 import { TurnRecord } from './turn.ts';

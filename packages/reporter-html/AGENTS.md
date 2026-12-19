@@ -6,7 +6,7 @@ This package renders a report as a static HTML page with interactive islands. It
 
 ## Islands
 
-- An island imports nothing that needs Node, such as `@ascendo/core`. The browser script bundles every island with its imports.
+- The browser script bundles every island with its imports. Use `@ascendo/reporter` for the report contract and interpretation in an island.
 - Spread the props of an island as a plain object on both sides. Any other spread compiles to `mergeProps`. That call takes a hydration key. A spread on one side only moves the keys of the browser. The browser then creates new elements instead of claiming the server markup.
 - A section reaches the shared folder of the browser tree through its subpath import, never through a relative parent path.
 

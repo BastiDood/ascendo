@@ -1,22 +1,17 @@
 import { isUtf8 } from 'node:buffer';
 import { win32 } from 'node:path';
 
+import { ancestorsOf, directoryOf, isAtOrBelow, normalizePath } from '@ascendo/adapter/paths';
 import {
-	AscendoError,
-	ancestorsOf,
-	directoryOf,
-	isAtOrBelow,
-	normalizePath,
 	parseManifest,
 	parsePluginFile,
 	PluginParseError,
 	PluginSourceError,
 	splitFrontMatter,
 	stringsIn,
-	type Excerpt,
-	type PluginFiles,
-	type PluginScope,
-} from '@ascendo/core/adapter';
+} from '@ascendo/adapter/plugin';
+import { AscendoError } from '@ascendo/core';
+import type { Excerpt, PluginFiles, PluginScope } from '@ascendo/core/harness';
 import type { JsonObject, JsonValue } from 'type-fest';
 
 import {
@@ -287,7 +282,7 @@ function* excerptsOf(
 			return { ...skillOf(decoded, skill), text: decoded };
 		});
 		// Codex lists a skill by its front matter in every session. Only a body that holds none of it
-		// enters the context on demand. Core splits the file as Claude Code does. That split can end
+		// enters the context on demand. The shared splitter splits the file as Claude Code does. That split can end
 		// the front matter before Codex does at `end`, such as at a `---` inside a value. Such a
 		// `SKILL.md` stays surface as a whole.
 		const { front } = splitFrontMatter(text);

@@ -1,4 +1,5 @@
-import { linesOf, type History } from '@ascendo/core/adapter';
+import { linesOf } from '@ascendo/adapter/lines';
+import type { History } from '@ascendo/core/harness';
 import type { JsonValue } from 'type-fest';
 import { z } from 'zod';
 

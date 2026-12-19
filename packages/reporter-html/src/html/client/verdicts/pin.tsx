@@ -4,7 +4,7 @@ import {
 	shortReportId,
 	type PinChange,
 	type PinComparison,
-} from '@ascendo/core';
+} from '@ascendo/reporter';
 import { Pill } from '@ascendo/ui/pill.tsx';
 import { PopoverButton, PopoverPanel } from '@ascendo/ui/popover.tsx';
 import { Value } from '@ascendo/ui/value.tsx';

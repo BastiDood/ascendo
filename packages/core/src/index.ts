@@ -33,6 +33,7 @@ export type {
 	Dispatch,
 	EventId,
 	NativeEvidence,
+	NativeEvidenceFor,
 	NativeSources,
 	NativeTranscript,
 	ServerTool,
@@ -46,7 +47,6 @@ export type {
 	Trace,
 	TraceEvent,
 } from '#contract/trace.ts';
-export { triggerName } from '#run/invoked.ts';
 export type { Annotations, Icon } from '#contract/mcp.ts';
 export {
 	resourceTemplate,
@@ -54,6 +54,9 @@ export {
 	type Resource,
 	type ResourceContext,
 	type ResourceData,
+	type ResourceMetadata,
+	type ListedResourceTemplate,
+	type ReadResourceContent,
 	type Resources,
 	type StaticResource,
 } from '#contract/resources.ts';
@@ -64,6 +67,7 @@ export type {
 	BlocksResult,
 	BlobResource,
 	Call,
+	CallRecord,
 	CallResult,
 	ContentBlock,
 	ErrorResult,
@@ -87,82 +91,4 @@ export type {
 export { defineTool } from '#contract/tool.ts';
 export type { Fault, Faults, ServerWorld, World } from '#contract/world.ts';
 
-export { localDirectory } from '#artifacts.ts';
-export { clean, listCases, type CleanOptions, type ListOptions } from '#run/inspect/index.ts';
-export { ownCheckout, shareCheckout } from '#run/lock/index.ts';
 export { AscendoError, formatError } from '#errors.ts';
-export {
-	conditionLabel,
-	InvalidPinError,
-	listPins,
-	pinReport,
-	selectPin,
-	PinConflictError,
-	pinConflictText,
-	PinSourceError,
-	REFRESH_SCOPES,
-	roleLabel,
-	roleTitle,
-	ROLES,
-	runSuite,
-	shortReportId,
-	PARTS,
-	partLabel,
-	graderComparisons,
-	passDrops,
-	pluginReadings,
-	type GraderComparison,
-	type PluginReading,
-	type PassDrop,
-	disclosureText,
-	disclosureWarnings,
-	excerptLabel,
-	pessimizationText,
-	pessimizationWarnings,
-	staleText,
-	type CaseSummary,
-	type Cause,
-	type Disclosure,
-	type DisclosureWarning,
-	type Warning,
-	type ChosenGeneration,
-	type ConditionSummary,
-	type ComparedCaseSummary,
-	type ComparedRoleSummary,
-	type FinishedRun,
-	type Flag,
-	type KindTotals,
-	type HarnessVersions,
-	type Interval,
-	type Mode,
-	type Pessimization,
-	type PessimizationReason,
-	type Pin,
-	type PinChange,
-	type PinComparison,
-	type PinConflict,
-	type PinInputs,
-	type Progress,
-	type Rejection,
-	type Report,
-	type ReportedCase,
-	type Reuse,
-	type Role,
-	type RoleSummary,
-	type RoleVerdict,
-	type RunOptions,
-	type RunRecord,
-	type RunVersions,
-	type SettingChange,
-	type SizedVerdict,
-	type Sizing,
-	type SizingReason,
-	type StaleRuns,
-	type SuiteSummary,
-	type Verdict,
-	type WaveStop,
-} from '#run/index.ts';
-export { sync, type SyncOptions } from '#sync/sync.ts';
-
-export { COMPARISON_REASONS, POLICY_LABELS, type ComparisonDecision } from '#run/comparisons.ts';
-export { commandOutcome, enforcementFindings } from '#run/enforcement.ts';

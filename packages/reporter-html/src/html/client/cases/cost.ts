@@ -1,4 +1,4 @@
-import type { RunRecord } from '@ascendo/core';
+import type { RunRecord } from '@ascendo/reporter';
 import { mean } from 'd3-array';
 
 /**

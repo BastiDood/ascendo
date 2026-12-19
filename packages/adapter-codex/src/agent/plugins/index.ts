@@ -1,15 +1,9 @@
 import { link, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, posix } from 'node:path';
 
-import {
-	layOutPlugin,
-	parseManifest,
-	settleAll,
-	type AgentPlugin,
-	type Invoked,
-	type LoadedPlugin,
-	type ExcerptId,
-} from '@ascendo/core/adapter';
+import { layOutPlugin, parseManifest } from '@ascendo/adapter/plugin';
+import { settleAll } from '@ascendo/adapter/settle';
+import type { AgentPlugin, Invoked, LoadedPlugin, ExcerptId } from '@ascendo/core/harness';
 
 import { CACHE, codexManifestOf, isManifest, MARKETPLACE, VERSION } from '#plugin/layout.ts';
 

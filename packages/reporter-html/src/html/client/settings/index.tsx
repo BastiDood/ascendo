@@ -1,5 +1,5 @@
-import type { PinInputs, Report } from '@ascendo/core';
 import { formatRate } from '@ascendo/format';
+import type { PinInputs, Report } from '@ascendo/reporter';
 import { Pill } from '@ascendo/ui/pill.tsx';
 import { TONE_NEUTRAL } from '@ascendo/ui/tone.ts';
 import { Value } from '@ascendo/ui/value.tsx';

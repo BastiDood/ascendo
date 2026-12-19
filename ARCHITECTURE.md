@@ -67,50 +67,53 @@ A capitalized term in this document has the exact meaning assigned in this secti
 
 ## Session Evidence
 
-The SDK log records the stream that a Harness receives. A native transcript holds the conversation that the Harness persisted for one thread. Both can contain evidence absent from the other. Each Harness interprets its own formats. Core combines the resulting events with the calls accepted by the Fake Servers into a normalized trace. Code Graders share that trace. Judges read the normalized main conversation and final Workspace.
+The SDK log records the stream that a Harness receives. A native transcript holds the conversation that the Harness persisted for one thread. Both can contain evidence absent from the other. Each Harness interprets its own formats. The Runner combines the resulting events with the calls accepted by the Fake Servers into a normalized trace. Code Graders share that trace. Judges read the normalized main conversation and final Workspace.
 
 ## Scope
 
 - Ascendo is a library, its adapters, its reporters, and a CLI (`asc`) for developers on their local machines.
 - Every MCP server of a Session is a Fake Server. A Harness can also expose built-in tools. Web tools can send data outside the Session. Their answers can change independently of the Suite.
-- The CLI resolves paths relative to the current directory, parses arguments, and renders the report through the reporters. It does nothing else. Another frontend, such as a web UI, uses the same core API.
-- The CLI passes the base directories and the environment of the host to core as explicit options. Core assumes no base directory. It owns the layout below them.
-- Core owns the domain defaults, the Conditions of each Mode, the rule that sizes the Waves, the pass threshold of 1, and the parameters of the Verdicts.
-- `+config.ts` is the source of truth for the settings. The defaults of core apply only where it leaves a setting unset. The CLI has no flag that overrides a setting.
+- The CLI resolves paths relative to the current directory, parses arguments, and renders the report through the reporters. It does nothing else. Another frontend, such as a web UI, uses the same Runner API.
+- The CLI passes the base directories and the environment of the host to the Runner as explicit options. The Runner assumes no base directory. It owns the layout below them.
+- The Runner owns the domain defaults, the Conditions of each Mode, the rule that sizes the Waves, the pass threshold of 1, and the parameters of the Verdicts.
+- `+config.ts` is the source of truth for the settings. The defaults of the Runner apply only where it leaves a setting unset. The CLI has no flag that overrides a setting.
 
 ## Principles
 
 1. **Sound by default.** Ascendo fails closed. When it cannot tell what a Session depended on, it assumes the whole Plugin. A needless rerun only costs money. A stale reuse is a bug. Only `dangerouslyDeclaredReads` of `+config.ts` relaxes this principle. Every reuse that it relaxes shows a Disclosure.
 2. **No parsing and no heuristics.** Ascendo never parses a shell command, a script, or path syntax. It never matches Plugin content against tool output. It reads the structured events of the Harness. It matches only exact strings that it computed itself.
-3. **Whole-case invalidation.** When any Attempt observed a changed Excerpt or ran a changed Tool handler, the entire Generation is invalid. Rerunning only some of them would bias the Case toward the old Plugin. See [Whole-Case Invalidation](./packages/core/ARCHITECTURE.md#whole-case-invalidation).
-4. **Harness specifics live in the adapter.** Core sees only the Harness contract. Each adapter decides how its Harness consumes a Plugin.
+3. **Whole-case invalidation.** When any Attempt observed a changed Excerpt or ran a changed Tool handler, the entire Generation is invalid. Rerunning only some of them would bias the Case toward the old Plugin. See [Whole-Case Invalidation](./packages/runner/ARCHITECTURE.md#whole-case-invalidation).
+4. **Harness specifics live in the adapter.** The Runner sees only the Harness contract. Each adapter decides how its Harness consumes a Plugin.
 5. **Strict where the Harness differs.** A Plugin Source fails the Run when it does not parse. It also fails when the Harness would read it differently than Ascendo does. Ascendo ignores an unknown field as the Harness does. Strictness never mirrors the leniency of the Harness at the cost of undue complexity.
 6. **Stateless handlers and Resource readers.** Sessions share Fake Server modules. The same arguments and starting database state must give the same results and database changes. A Recording restores the Session databases. It cannot restore mutable state in a module.
 
 ## Packages
 
-Core holds no adapter. An adapter exists only where another implementation can take its place. `+config.ts` passes each adapter as a constant.
+The Runner holds no adapter. An adapter exists only where another implementation can take its place. `+config.ts` passes each adapter as a constant.
 
-Each adapter owns the third-party packages that it calls. A Suite therefore installs only what it uses. A package that the files of the Suite import is a peer, such as core of every other package.
+Each adapter owns the third-party packages that it calls. A Suite therefore installs only what it uses. A package that the files of the Suite import is a peer, such as `@ascendo/core` for the adapters.
 
 Only plain data crosses a package boundary. A Fake Server crosses as its Tool definitions, its optional Resource catalog, and functions that answer calls and reads in MCP wire shapes. No package hands an SDK object to another.
 
-| Package                   | Role                                                                                                                                        | Architecture                                                |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| `@ascendo/core`           | Discovery, the Fake Servers and their databases, the Plugin Copy and Observation, planning, the Store, grading, scoring, reports, and Pins. | [core](./packages/core/ARCHITECTURE.md)                     |
-| `@ascendo/adapter-claude` | The Harness of Claude Code through the Claude Agent SDK.                                                                                    | [adapter-claude](./packages/adapter-claude/ARCHITECTURE.md) |
-| `@ascendo/adapter-codex`  | The Harness of Codex through the Codex SDK.                                                                                                 | [adapter-codex](./packages/adapter-codex/ARCHITECTURE.md)   |
-| `@ascendo/state-drizzle`  | The database adapter: the tables of each Fake Server as Drizzle tables.                                                                     | [state-drizzle](./packages/state-drizzle/ARCHITECTURE.md)   |
-| `@ascendo/format`         | The text of the numbers that every reporter shows, such as rates and their changes. It knows nothing of a report.                           | [format](./packages/format/ARCHITECTURE.md)                 |
-| `@ascendo/reporter-ansi`  | A report as terminal lines. The CLI requires it.                                                                                            | [reporter-ansi](./packages/reporter-ansi/ARCHITECTURE.md)   |
-| `@ascendo/ui`             | The Solid components and the theme that the pages share. It knows nothing of a report.                                                      | [ui](./packages/ui/ARCHITECTURE.md)                         |
-| `@ascendo/reporter-html`  | A report as a static HTML page with interactive islands. The CLI uses it when the project installs it.                                      | [reporter-html](./packages/reporter-html/ARCHITECTURE.md)   |
-| `@ascendo/cli`            | The `asc` command.                                                                                                                          | [cli](./packages/cli/ARCHITECTURE.md)                       |
-| `@ascendo/web`            | The public site: a landing page and the docs. It is private and never published.                                                            | [web](./packages/web/ARCHITECTURE.md)                       |
+| Package                   | Role                                                                                                              | Architecture                                                |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `@ascendo/core`           | Suite authoring, Grader presets, and the Harness and database contracts.                                          | [core](./packages/core/ARCHITECTURE.md)                     |
+| `@ascendo/adapter`        | Shared operations for Plugin files, Recordings, and Harness evidence.                                             | [adapter](./packages/adapter/ARCHITECTURE.md)               |
+| `@ascendo/runner`         | Suite discovery, execution, grading, scoring, the Store, reports on disk, and Pins.                               | [runner](./packages/runner/ARCHITECTURE.md)                 |
+| `@ascendo/reporter`       | Report validation and interpretation for Node and the browser.                                                    | [reporter](./packages/reporter/ARCHITECTURE.md)             |
+| `@ascendo/adapter-claude` | The Harness of Claude Code through the Claude Agent SDK.                                                          | [adapter-claude](./packages/adapter-claude/ARCHITECTURE.md) |
+| `@ascendo/adapter-codex`  | The Harness of Codex through the Codex SDK.                                                                       | [adapter-codex](./packages/adapter-codex/ARCHITECTURE.md)   |
+| `@ascendo/state-drizzle`  | The database adapter: the tables of each Fake Server as Drizzle tables.                                           | [state-drizzle](./packages/state-drizzle/ARCHITECTURE.md)   |
+| `@ascendo/format`         | The text of the numbers that every reporter shows, such as rates and their changes. It knows nothing of a report. | [format](./packages/format/ARCHITECTURE.md)                 |
+| `@ascendo/reporter-ansi`  | A report as terminal lines. The CLI requires it.                                                                  | [reporter-ansi](./packages/reporter-ansi/ARCHITECTURE.md)   |
+| `@ascendo/ui`             | The Solid components and the theme that the pages share. It knows nothing of a report.                            | [ui](./packages/ui/ARCHITECTURE.md)                         |
+| `@ascendo/reporter-html`  | A report as a static HTML page with interactive islands. The CLI uses it when the project installs it.            | [reporter-html](./packages/reporter-html/ARCHITECTURE.md)   |
+| `@ascendo/cli`            | The `asc` command.                                                                                                | [cli](./packages/cli/ARCHITECTURE.md)                       |
+| `@ascendo/web`            | The public site: a landing page and the docs. It is private and never published.                                  | [web](./packages/web/ARCHITECTURE.md)                       |
 
 ## Data Flow
 
-An invocation of `asc run` passes through these stages. Core owns every stage that names no other package.
+An invocation of `asc run` passes through these stages. The Runner owns every stage that names no other package.
 
 ```mermaid
 stateDiagram-v2
@@ -118,7 +121,7 @@ stateDiagram-v2
     state "CLI" as cli {
         args: Parse the Mode, the globs, and the base directories
     }
-    state "Core" as core {
+    state "Runner" as runner {
         discover: Discover and check the Suite
         copy: Copy the Plugin Source and derive each Plugin Scope
         plan: Plan the Recordings and the Runs of the First Wave
@@ -154,7 +157,7 @@ stateDiagram-v2
 
 ## Suite Layout
 
-The file system defines the Suite. A `+` prefix marks a name that Ascendo prescribes. Every other name is an ID that the author chooses. The rules of each part are in [the core architecture](./packages/core/ARCHITECTURE.md#suite).
+The file system defines the Suite. A `+` prefix marks a name that Ascendo prescribes. Every other name is an ID that the author chooses. The rules of each part are in [the Runner architecture](./packages/runner/ARCHITECTURE.md#suite).
 
 ```mermaid
 flowchart TB
@@ -175,7 +178,7 @@ flowchart TB
     cases --> graders
 ```
 
-A Group directory with a public descendant Case can hold an optional `+config.ts` for [inherited Grader and Judge settings](./packages/core/ARCHITECTURE.md#group-configuration).
+A Group directory with a public descendant Case can hold an optional `+config.ts` for [inherited Grader and Judge settings](./packages/runner/ARCHITECTURE.md#group-configuration).
 
 ## Modes
 
@@ -212,7 +215,7 @@ Ascendo never writes into the Suite. It keeps its results in `.ascendo/` in the 
 | Deliberate reference             | `.ascendo/pins/`  | Yes       | Each Harness has its own history and current selection. CI reads the selected Pin.                        |
 | Derived and machine-local output | `.ascendo/local/` | Never     | Cheap to rebuild, only for debugging, or names local paths, local settings, and the usage of the account. |
 
-A new file goes to `.ascendo/store/` only when rebuilding it costs money. Every other file goes to `.ascendo/local/`. Below each lifecycle, each Harness has a directory of its own, named by its ID. The layout of each directory is in [the core architecture](./packages/core/ARCHITECTURE.md#results).
+A new file goes to `.ascendo/store/` only when rebuilding it costs money. Every other file goes to `.ascendo/local/`. Below each lifecycle, each Harness has a directory of its own, named by its ID. The layout of each directory is in [the Runner architecture](./packages/runner/ARCHITECTURE.md#results).
 
 ## Reporters
 
@@ -222,7 +225,7 @@ A reporter renders a report and does nothing else. Each reporter is a package of
 - How the Waves sized each Role: the Runs per Case, the reason that its Waves stopped, and the `detectable` effect at 80% power for the Verdict interval. Wave planning also checks the paired spread when Cases share a first Turn. The stop reason refers to the planning target. After `lite`, a Role that needs more Runs points to `full` instead of `maxRuns`.
 - The confidence of each interval.
 - The Cases of each Role. The HTML report orders them by severity then ID. The terminal lists drops before the Roles and keeps each Role in ID order. A report of a subset names its globs.
-- How many counted Cases continue a Turn, how many distinct first Recordings they use per Condition, and how many descend from the most common first Turn. When Cases share a first Turn, both reporters give the number of distinct starts. The [Verdict interval](./packages/core/src/run/score/ARCHITECTURE.md#shared-recordings) accounts for shared history. Each Case retains its weight in the mean.
+- How many counted Cases continue a Turn, how many distinct first Recordings they use per Condition, and how many descend from the most common first Turn. When Cases share a first Turn, both reporters give the number of distinct starts. The [Verdict interval](./packages/runner/src/run/score/ARCHITECTURE.md#shared-recordings) accounts for shared history. Each Case retains its weight in the mean.
 - Each Case whose pass rate in the Plugin Condition fell below the Baseline Condition or the matched Plugin Condition of the Pin. A loss of a passing majority comes first. These observations leave the Verdicts and exit code unchanged.
 - Each Grader's pass count over completed Runs in each Condition of its Case. Both reporters compare pass rates. The HTML report also compares mean scores. Change is the signed difference in percentage points. Plugin Effect subtracts the Baseline value from the Plugin value for the same metric. Each value in Changes Since Pin subtracts the pinned value from the current value of the same Condition or Plugin Effect. Each comparison needs a completed Run on both sides. Descriptive comparisons change no Verdict or exit code.
 - The number of firings of each Trigger and the mean Run scores when it fired and when it did not. The report separates errored Runs from completed Runs. It shows the same details of the Pin when available.
@@ -279,7 +282,7 @@ Ascendo excludes these by design. No change is planned.
 - Exposing the final Workspace to a Harness through a read-only `node:vfs` mount. The mount belongs to its Node process. Harness Sessions use a real directory.
 - The built-in plugins and other defaults of the Harness. Ascendo uses the Harness as it is. Claude Code loads its built-in plugins in every Session. Only a hard-coded list of their keys would turn them off.
 - A Markdown file of a Plugin that a Session runs as a script, as in `bash notes.md`. Every Markdown file is text.
-- A read that names no path of a Plugin, such as a recursive read from an ancestor directory. String matching cannot see it. The [disclosed limits of Observation](./packages/core/src/run/observe/ARCHITECTURE.md#disclosed-limits) list each such read.
+- A read that names no path of a Plugin, such as a recursive read from an ancestor directory. String matching cannot see it. The [disclosed limits of Observation](./packages/runner/src/run/observe/ARCHITECTURE.md#disclosed-limits) list each such read.
 
 ## Sources
 

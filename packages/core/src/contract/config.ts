@@ -1,5 +1,5 @@
-import type { DatabaseAdapter } from '#adapter/database.ts';
-import type { Harness } from '#adapter/harness.ts';
+import type { DatabaseAdapter } from '#database.ts';
+import type { Harness } from '#harness/index.ts';
 
 import type { GraderSettings } from './grade.ts';
 

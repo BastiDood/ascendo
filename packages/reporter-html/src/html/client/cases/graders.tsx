@@ -1,5 +1,5 @@
-import type { GraderComparison } from '@ascendo/core';
 import { formatChange, formatRate } from '@ascendo/format';
+import type { GraderComparison } from '@ascendo/reporter';
 import { Change, Shift, SHIFT_GRID } from '@ascendo/ui/charts.tsx';
 import { POPOVER_HEADING } from '@ascendo/ui/popover.tsx';
 import { scoreFill } from '@ascendo/ui/score.tsx';

@@ -1,7 +1,9 @@
 import { mkdir, open, readdir } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 
-import { ifExists, redact, type AgentRun, type Totals } from '@ascendo/core/adapter';
+import { ifExists } from '@ascendo/adapter/files';
+import { redact } from '@ascendo/adapter/redact';
+import type { AgentRun, Totals } from '@ascendo/core/harness';
 import {
 	Codex,
 	type CodexOptions,
@@ -100,7 +102,7 @@ async function skillFilesBelow(profile: string | undefined) {
 
 /**
  * A Codex process for one session. The config of a Codex instance applies to all its
- * threads. `CODEX_HOME` is the state directory of the session, which core creates.
+ * threads. `CODEX_HOME` is the state directory of the session, which the Runner creates.
  */
 export async function codexFor(
 	{ key, host, userSkills }: Sandbox,

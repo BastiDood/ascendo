@@ -1,3 +1,4 @@
+import { formatCompact, formatDollars } from '@ascendo/format';
 import {
 	POLICY_LABELS,
 	COMPARISON_REASONS,
@@ -5,8 +6,7 @@ import {
 	enforcementFindings,
 	roleTitle,
 	type Report,
-} from '@ascendo/core';
-import { formatCompact, formatDollars } from '@ascendo/format';
+} from '@ascendo/reporter';
 import { Icon } from '@ascendo/ui/icon.tsx';
 import { Pill } from '@ascendo/ui/pill.tsx';
 import { Popover, POPOVER_TITLE } from '@ascendo/ui/popover.tsx';

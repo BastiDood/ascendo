@@ -1,3 +1,4 @@
+import { formatDollars, formatDuration, formatRate, formatSeconds } from '@ascendo/format';
 import {
 	conditionLabel,
 	triggerName,
@@ -6,8 +7,7 @@ import {
 	type FailureRate,
 	type RunRecord,
 	type Trigger,
-} from '@ascendo/core';
-import { formatDollars, formatDuration, formatRate, formatSeconds } from '@ascendo/format';
+} from '@ascendo/reporter';
 import { FACET_ROW, FacetCell } from '@ascendo/ui/facet.tsx';
 import { Votes } from '@ascendo/ui/grader.tsx';
 import { Icon } from '@ascendo/ui/icon.tsx';

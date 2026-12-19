@@ -1,4 +1,4 @@
-import type { HarnessDescription, Totals } from '@ascendo/core/adapter';
+import type { HarnessDescription, Totals } from '@ascendo/core/harness';
 import type { ThreadEvent, ThreadItem, Usage } from '@openai/codex-sdk';
 import type { Writable } from 'type-fest';
 
@@ -85,7 +85,7 @@ export class TurnRecord {
  * The tokens of the thread without a price. Codex counts the cached and the newly cached input
  * tokens in `input_tokens`. The rest is therefore the input that no cache holds. `output_tokens`
  * already holds the reasoning tokens. Because the thread reports its totals, a continued session also
- * counts what its recording spent, which core subtracts.
+ * counts what its recording spent, which the Runner subtracts.
  */
 function totalsOf(
 	model: string,

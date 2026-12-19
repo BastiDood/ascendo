@@ -1,4 +1,4 @@
-import type { Invoked } from '@ascendo/core/adapter';
+import type { Invoked } from '@ascendo/core/harness';
 import { z } from 'zod';
 
 const SkillName = z.object({ skill: z.string() }).transform(({ skill }) => skill);

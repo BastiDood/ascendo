@@ -1,8 +1,8 @@
 # The `asc` Command
 
-This package is the command line of Ascendo. It resolves paths relative to the current directory, parses arguments, and renders the reports of core. It holds no rule of its own about Cases, Runs, or Verdicts.
+This package is the command line of Ascendo. It resolves paths relative to the current directory, parses arguments, and renders the reports of the Runner. It holds no rule of its own about Cases, Runs, or Verdicts.
 
-Node.js 26.5.0 is the first release with both text imports and the Map methods used to record Suite dependencies. The supported range is `^26.5.0`. The launcher enables Node's `--experimental-import-text` flag for Suite discovery. A process that calls core directly must enable the same flag to import SQL and Markdown.
+Node.js 26.5.0 is the first release with both text imports and the Map methods used to record Suite dependencies. The supported range is `^26.5.0`. The launcher enables Node's `--experimental-import-text` flag for Suite discovery. A process that calls the Runner directly must enable the same flag to import SQL and Markdown.
 
 ## Commands
 
@@ -17,7 +17,7 @@ Node.js 26.5.0 is the first release with both text imports and the Map methods u
 | `asc sync`                      | Writes the generated types of the Fake Servers and `.ascendo/.gitignore`.                                                                                                     |
 | `asc clean`                     | Deletes the reports, their HTML pages, the raw logs, the leftovers of interrupted writes, and the evidence of the Store that the current Suite no longer uses. The Pins stay. |
 
-Every command passes the current directory to core as the project root. Global options must precede the command. For example, `asc --suite checks --marketplace plugins run lite --refresh plugin tracker` selects the Group `tracker`. Command options follow the complete command path. Ctrl+C aborts the Invocation. A second Ctrl+C ends the process as usual.
+Every command passes the current directory to the Runner as the project root. Global options must precede the command. For example, `asc --suite checks --marketplace plugins run lite --refresh plugin tracker` selects the Group `tracker`. Command options follow the complete command path. Ctrl+C aborts the Invocation. A second Ctrl+C ends the process as usual.
 
 `--suite <dir>` names the Suite and defaults to `./evals`. `--marketplace <dir>` names the Plugin Source and defaults to the current directory. Both apply to `run`, `list`, and `clean`. Only `--suite` applies to `sync`. No global path option applies to `pin`. A command rejects an explicit option that does not apply to it.
 
@@ -35,7 +35,7 @@ When a Second Wave increases the planned total, `asc run full` announces the new
 
 `asc run` prints one progress line for each finished Run and the terminal report of each Harness through the ANSI reporter. Its last line of each Harness gives the first 8 characters of the report ID. `asc pin` takes that prefix. The terminal report uses the sections "Grader Requirements Failed", "Unresolved Evidence", and "Grader Comparisons" for enforcement findings. It prints "Disclosed Runs" after "Pessimized Runs". Each disclosed Run names the declared scripts of each Plugin with each call and each line of output that named them. Its warning says that the reuse trusts `dangerouslyDeclaredReads` to list every file that the scripts can read.
 
-The HTML reporter is an optional peer. When the project installs it, `asc run` also writes a page of each report below `.ascendo/local/html/harnesses/<harness>/` with the name of the JSON report and the extension `.html`. Without it, `asc run` writes no page. A missing module skips the pages. Any other failure to load the reporter fails the Invocation before the Suite runs. The CLI owns the HTML pages. `asc clean` therefore deletes them too. A page marks an Attempt with a Disclosure by a disclosure icon next to the pessimization icon. Its legend explains both icons.
+The HTML reporter is an optional peer. When the project installs it, `asc run` also writes a page of each report below `.ascendo/local/html/harnesses/<harness>/` with the name of the JSON report and the extension `.html`. A missing optional peer skips the pages. Any other failure to load the reporter fails the Invocation before the Suite runs. The Runner owns the output directory and deletes the pages during `asc clean`. A page marks an Attempt with a Disclosure by a disclosure icon next to the pessimization icon. Its legend explains both icons.
 
 `asc clean` prints the number of deleted Sessions with their size in decimal units and each deleted directory below `.ascendo/local/`.
 

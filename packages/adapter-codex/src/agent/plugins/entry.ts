@@ -1,4 +1,4 @@
-import { AscendoError } from '@ascendo/core/adapter';
+import { AscendoError } from '@ascendo/core';
 import type { JsonObject } from 'type-fest';
 
 /** A plugin that Codex would not load. The install refuses it so that no session runs without it. */

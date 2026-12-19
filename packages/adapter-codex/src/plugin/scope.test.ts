@@ -1,4 +1,5 @@
-import { compareCodeUnits, PluginParseError, PluginSourceError } from '@ascendo/core/adapter';
+import { compareCodeUnits } from '@ascendo/adapter/order';
+import { PluginParseError, PluginSourceError } from '@ascendo/adapter/plugin';
 import type { JsonObject } from 'type-fest';
 import { describe, expect, test } from 'vitest';
 

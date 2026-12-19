@@ -1,15 +1,44 @@
 {
 	"files": [],
 	"references": [
-		{ "path": "./tsconfig.root.json" },
-		{ "path": "./packages/core" },
-		{ "path": "./packages/state-drizzle" },
-		{ "path": "./packages/adapter-claude" },
-		{ "path": "./packages/adapter-codex" },
-		{ "path": "./packages/format" },
-		{ "path": "./packages/reporter-ansi" },
-		{ "path": "./packages/reporter-html" },
-		{ "path": "./packages/ui" },
-		{ "path": "./packages/cli" }
+		{
+			"path": "./tsconfig.root.json"
+		},
+		{
+			"path": "./packages/core"
+		},
+		{
+			"path": "./packages/adapter"
+		},
+		{
+			"path": "./packages/reporter"
+		},
+		{
+			"path": "./packages/runner"
+		},
+		{
+			"path": "./packages/state-drizzle"
+		},
+		{
+			"path": "./packages/adapter-claude"
+		},
+		{
+			"path": "./packages/adapter-codex"
+		},
+		{
+			"path": "./packages/format"
+		},
+		{
+			"path": "./packages/reporter-ansi"
+		},
+		{
+			"path": "./packages/reporter-html"
+		},
+		{
+			"path": "./packages/ui"
+		},
+		{
+			"path": "./packages/cli"
+		}
 	]
 }

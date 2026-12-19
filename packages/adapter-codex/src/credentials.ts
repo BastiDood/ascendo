@@ -1,4 +1,4 @@
-import { AscendoError } from '@ascendo/core/adapter';
+import { AscendoError } from '@ascendo/core';
 
 /** The host lacks the credential of the harness. The invocation checks it before any session. */
 export class MissingCredentialsError extends AscendoError {

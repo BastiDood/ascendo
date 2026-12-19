@@ -1,4 +1,4 @@
-import { shortReportId, staleText, type Report } from '@ascendo/core';
+import { shortReportId, staleText, type Report } from '@ascendo/reporter';
 import { Icon } from '@ascendo/ui/icon.tsx';
 import { Pill } from '@ascendo/ui/pill.tsx';
 import { Popover, POPOVER_TITLE } from '@ascendo/ui/popover.tsx';

@@ -1,3 +1,4 @@
+import { metadata, readAction } from '@ascendo/adapter/evidence';
 import type {
 	AgentEvent,
 	EvidenceGap,
@@ -10,7 +11,6 @@ import type {
 	ToolCompletion,
 	TraceEvent,
 } from '@ascendo/core';
-import { metadata, readAction } from '@ascendo/core/adapter';
 import type { Writable } from 'type-fest';
 
 import type { ClaudeEntry } from './entries.ts';

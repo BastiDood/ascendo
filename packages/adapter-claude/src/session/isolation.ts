@@ -1,7 +1,8 @@
 import { posix } from 'node:path';
 
 import type { Settings } from '@anthropic-ai/claude-agent-sdk';
-import { AscendoError, type LoadedPlugin } from '@ascendo/core/adapter';
+import { AscendoError } from '@ascendo/core';
+import type { LoadedPlugin } from '@ascendo/core/harness';
 
 import { driveOf } from '#spellings.ts';
 

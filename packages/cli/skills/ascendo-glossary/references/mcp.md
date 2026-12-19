@@ -115,7 +115,7 @@ A Tool or Resource catalog can import a text fixture as a string. Ascendo tracks
 import fixture from './fixture.txt' with { type: 'text' };
 ```
 
-The `asc` launcher enables `--experimental-import-text` automatically. If you call `@ascendo/core` directly, pass the flag to Node.js. If an older launcher omits the flag, add it to `NODE_OPTIONS` for that command.
+The `asc` launcher enables `--experimental-import-text` automatically. If you call `@ascendo/runner` directly, pass the flag to Node.js. If an older launcher omits the flag, add it to `NODE_OPTIONS` for that command.
 
 ## Limits
 

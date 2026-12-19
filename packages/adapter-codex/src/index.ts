@@ -1,4 +1,5 @@
-import { packageVersion, type Harness } from '@ascendo/core/adapter';
+import { packageVersion } from '@ascendo/adapter/version';
+import type { Harness } from '@ascendo/core/harness';
 
 import { runAgent } from './agent/index.ts';
 import { InstallManifests } from './agent/plugins/index.ts';

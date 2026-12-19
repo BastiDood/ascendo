@@ -1,4 +1,4 @@
-import { locationsOf, restore, scrubRecording } from '@ascendo/core/adapter';
+import { locationsOf, restore, scrubRecording } from '@ascendo/adapter/recording';
 import { describe, expect, test } from 'vitest';
 
 import { shellOf, spellIn } from './spellings.ts';

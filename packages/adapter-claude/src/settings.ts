@@ -1,5 +1,5 @@
 import { BUILTIN_TOOL_NAMES, type Options } from '@anthropic-ai/claude-agent-sdk';
-import { AscendoError } from '@ascendo/core/adapter';
+import { AscendoError } from '@ascendo/core';
 import { z } from 'zod';
 
 const Count = z.int().min(1);

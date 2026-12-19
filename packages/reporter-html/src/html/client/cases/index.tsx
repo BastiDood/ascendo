@@ -1,3 +1,4 @@
+import { formatDollarChange, formatDollars, formatRate } from '@ascendo/format';
 import {
 	conditionLabel,
 	graderComparisons,
@@ -9,8 +10,7 @@ import {
 	type PluginReading,
 	type Report,
 	type RunRecord,
-} from '@ascendo/core';
-import { formatDollarChange, formatDollars, formatRate } from '@ascendo/format';
+} from '@ascendo/reporter';
 import { changeBadge, DOT_REFERENCE, DOT_SUBJECT } from '@ascendo/ui/charts.tsx';
 import { Popover, PopoverButton, PopoverPanel } from '@ascendo/ui/popover.tsx';
 import { RoleReliability, type Reliability } from '@ascendo/ui/role-reliability.tsx';

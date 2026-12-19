@@ -33,6 +33,7 @@
 		"check": "tsrs"
 	},
 	"dependencies": {
+		"@ascendo/adapter": "workspace:^",
 		"@anthropic-ai/claude-agent-sdk": "^0.3.351",
 		"@anthropic-ai/sdk": "^1.22.0",
 		"@modelcontextprotocol/sdk": "catalog:",

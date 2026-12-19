@@ -1,0 +1,141 @@
+import { z } from 'zod';
+
+import { ROLES } from './role.ts';
+
+export const Count = z.int().nonnegative();
+export const Probability = z.number().min(0).max(1);
+export const Interval = z.strictObject({ lower: z.number(), upper: z.number() });
+export type Interval = Readonly<z.infer<typeof Interval>>;
+
+export const Trigger = z.strictObject({
+	plugin: z.string(),
+	kind: z.enum(['skill', 'agent']),
+	name: z.string(),
+});
+export type Trigger = Readonly<z.infer<typeof Trigger>>;
+
+const TriggerCount = z.strictObject({
+	...Trigger.shape,
+	fired: Count,
+	firedMean: Probability.exactOptional(),
+	skippedMean: Probability.exactOptional(),
+});
+export type TriggerCount = Readonly<z.infer<typeof TriggerCount>>;
+
+export const TriggerReading = z.strictObject({
+	expected: z.array(TriggerCount).readonly(),
+	unexpected: z.array(TriggerCount).readonly(),
+});
+export type TriggerReading = Readonly<z.infer<typeof TriggerReading>>;
+
+const Reliability = {
+	mean: Probability.exactOptional(),
+	passAtK: z.array(Probability).readonly(),
+	passHatK: z.array(Probability).readonly(),
+};
+
+const Summary = z.strictObject({
+	...Reliability,
+	runs: Count,
+	passes: Count,
+	total: z.number().nonnegative(),
+});
+export type Summary = Readonly<z.infer<typeof Summary>>;
+
+const SuiteSummary = z.strictObject({
+	...Reliability,
+	cases: Count,
+	excluded: z.array(z.string()).readonly(),
+});
+export type SuiteSummary = Readonly<z.infer<typeof SuiteSummary>>;
+
+const RoleSummary = z.strictObject({
+	role: z.enum(ROLES),
+	plugin: SuiteSummary,
+});
+export type RoleSummary = Readonly<z.infer<typeof RoleSummary>>;
+
+export const ComparedRoleSummary = z.strictObject({
+	...RoleSummary.shape,
+	baseline: SuiteSummary,
+});
+export type ComparedRoleSummary = Readonly<z.infer<typeof ComparedRoleSummary>>;
+
+const ConditionSummary = z.strictObject({
+	...Summary.shape,
+	finished: Count,
+	interval: Interval.exactOptional(),
+});
+export type ConditionSummary = Readonly<z.infer<typeof ConditionSummary>>;
+
+const MeasuredSummary = z.strictObject({ ...Summary.shape, mean: Probability });
+export type MeasuredSummary = Readonly<z.infer<typeof MeasuredSummary>>;
+
+const GraderSummary = z.strictObject({ id: z.string(), summary: MeasuredSummary });
+export type GraderSummary = Readonly<z.infer<typeof GraderSummary>>;
+
+const ConditionResult = z.strictObject({
+	summary: ConditionSummary,
+	graders: z.array(GraderSummary).readonly(),
+});
+export type ConditionResult = Readonly<z.infer<typeof ConditionResult>>;
+
+const Flags = z.enum(['SATURATED', 'MISSED']);
+export type Flag = z.infer<typeof Flags>;
+
+const CaseSummary = z.strictObject({
+	id: z.string(),
+	role: z.enum(ROLES),
+	plugin: ConditionResult,
+	triggers: TriggerReading,
+	flags: z.array(Flags).readonly(),
+});
+export type CaseSummary = Readonly<z.infer<typeof CaseSummary>>;
+
+export const ComparedCaseSummary = z.strictObject({
+	...CaseSummary.shape,
+	baseline: ConditionResult,
+	difference: z.number().exactOptional(),
+});
+export type ComparedCaseSummary = Readonly<z.infer<typeof ComparedCaseSummary>>;
+
+export const VERDICTS = ['IMPROVED', 'SUSTAINED', 'REGRESSED', 'INCONCLUSIVE'] as const;
+export type Verdict = (typeof VERDICTS)[number];
+
+export const RoleVerdict = z.strictObject({
+	test: z.enum(['superiority', 'non-inferiority', 'non-regression']),
+	margin: z.number(),
+	role: z.enum(ROLES),
+	cases: Count,
+	recordings: z.strictObject({ cases: Count, roots: Count, largest: Count }).exactOptional(),
+	excluded: z.array(z.string()).readonly(),
+	subjectMean: Probability.exactOptional(),
+	referenceMean: Probability.exactOptional(),
+	estimate: z.number().exactOptional(),
+	interval: Interval.exactOptional(),
+	verdict: z.enum(VERDICTS),
+	detectable: z.number().nonnegative().exactOptional(),
+});
+export type RoleVerdict = Readonly<z.infer<typeof RoleVerdict>>;
+
+const WaveStop = z.discriminatedUnion('reason', [
+	z.strictObject({ runs: Count, reason: z.literal('reached') }),
+	z.strictObject({ runs: Count, reason: z.literal('fell-short'), needed: Count.exactOptional() }),
+	z.strictObject({ runs: Count, reason: z.literal('max-runs'), needed: Count }),
+	z.strictObject({ runs: Count, reason: z.literal('needs-cases') }),
+]);
+export type WaveStop = Readonly<z.infer<typeof WaveStop>>;
+export type SizingReason = WaveStop['reason'];
+
+export const SizedVerdict = z.strictObject({
+	...RoleVerdict.shape,
+	waves: WaveStop.exactOptional(),
+});
+export type SizedVerdict = Readonly<z.infer<typeof SizedVerdict>>;
+
+export const Sizing = z.strictObject({
+	firstWave: z.int().positive(),
+	maxRuns: z.int().positive(),
+	target: Probability,
+});
+export type Sizing = Readonly<z.infer<typeof Sizing>>;

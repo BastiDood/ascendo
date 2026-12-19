@@ -1,4 +1,4 @@
-import { isAgentManifest } from '@ascendo/core/adapter';
+import { isAgentManifest } from '@ascendo/adapter/plugin';
 import type { JsonObject } from 'type-fest';
 
 /** The marketplace of every installed plugin, which only names the cache and the config of Codex. */
