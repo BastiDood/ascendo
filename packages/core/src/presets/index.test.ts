@@ -66,16 +66,15 @@ test('checks one delegated execution sequence without inferring requests from co
 		position: QUERY.position,
 	} satisfies TraceEvent;
 
+	const completed = toolExecutionsCompletedInOrder({ within: DELEGATED, steps: EXECUTIONS });
+	const ctx = context([read, query]);
+	expect(ctx.trace.toolUses.size).toBe(0);
+	await expect(completed(ctx)).resolves.toMatchObject({ score: 1 });
 	const strict = toolExecutionsCompletedInOrder({
 		within: DELEGATED,
 		steps: EXECUTIONS,
 		order: 'completion-before-start',
 	});
-	const completed = toolExecutionsCompletedInOrder({ within: DELEGATED, steps: EXECUTIONS });
-	const ctx = context([read, query]);
-
-	expect(ctx.trace.toolUses.size).toBe(0);
-	await expect(completed(ctx)).resolves.toMatchObject({ score: 1 });
 	await expect(strict(ctx)).resolves.toMatchObject({ score: 0 });
 	await expect(strict(context([read, { ...query, startedAtMs: 10 }]))).resolves.toMatchObject({
 		score: 0,

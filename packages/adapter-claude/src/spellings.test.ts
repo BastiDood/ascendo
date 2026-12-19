@@ -28,7 +28,6 @@ describe('a recording', () => {
 		expect.assertions(2);
 
 		const scrubbed = scrubRecording(textOf(recorded), locationsIn(recorded, 'recorded'));
-
 		expect(scrubbed).not.toContain('someone');
 		expect(scrubbed).not.toContain('ascendo-');
 	});
@@ -43,6 +42,8 @@ describe('a recording', () => {
 			cwd: String.raw`D:\Temp\ascendo-c\claude\agents\9a1e\workspace`,
 			plugin: String.raw`E:\checkout\plugin`,
 		};
+		const scrubbed = scrubRecording(textOf(recorded), locationsIn(recorded, 'recorded'));
+		expect(restore(scrubbed, locationsIn(windows, 'resumed'))).toBe(textOf(windows));
 		const linux = {
 			temp: '/tmp',
 			invocation: '/tmp/ascendo-c',
@@ -50,9 +51,6 @@ describe('a recording', () => {
 			cwd: '/tmp/ascendo-c/claude/agents/9a1e/workspace',
 			plugin: '/home/ci/plugin',
 		};
-		const scrubbed = scrubRecording(textOf(recorded), locationsIn(recorded, 'recorded'));
-
-		expect(restore(scrubbed, locationsIn(windows, 'resumed'))).toBe(textOf(windows));
 		expect(restore(scrubbed, locationsIn(linux, 'resumed'))).toBe(
 			[
 				linux.cwd,

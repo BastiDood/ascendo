@@ -23,7 +23,6 @@ test('errors leave the same completed pairs for scoring and grouping', () => {
 test('a single start needs more Cases even when every Run improves', () => {
 	expect.assertions(4);
 	const { verdict, reason, runs } = fixedTrial({ plugin: 1, baseline: 0 }, [6]);
-
 	expect(verdict.verdict).toBe('INCONCLUSIVE');
 	expect(verdict.interval).toStrictEqual({ lower: -1, upper: 1 });
 	expect(reason).toBe('needs-cases');
@@ -128,8 +127,14 @@ function recoveringDraw(index: number, condition: Condition, attempt: number) {
 
 function unequalDraw(index: number, condition: Condition, attempt: number): Draw {
 	if (condition === 'baseline') {
-		const error = index === 1 || (index === 3 && attempt >= 2);
-		return { status: error ? 'errored' : 'completed', score: 0.2 };
+		switch (index) {
+			case 1:
+				return { status: 'errored', score: 0.2 };
+			case 3:
+				return { status: attempt >= 2 ? 'errored' : 'completed', score: 0.2 };
+			default:
+				return { status: 'completed', score: 0.2 };
+		}
 	}
 	return {
 		status: index === 2 && attempt >= 3 ? 'errored' : 'completed',

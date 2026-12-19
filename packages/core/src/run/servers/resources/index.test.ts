@@ -127,11 +127,11 @@ describe(ServedResources, () => {
 			read: ({ uri }) => ({ text: uri }),
 		});
 		const uri = 'tracker://issues/42?raw=true';
-		const fallback = 'tracker://legacy/42?note=a%2Fb';
 
 		await expect(server.read(uri)).resolves.toStrictEqual({ uri, text: 'Issue 42: true' });
 		await expect(server.read('tracker://issues/42?view=invalid')).resolves.toBeUndefined();
 		await expect(server.read('tracker://unavailable/42')).resolves.toBeUndefined();
+		const fallback = 'tracker://legacy/42?note=a%2Fb';
 		await expect(server.read(fallback)).resolves.toStrictEqual({
 			uri: fallback,
 			text: fallback,
@@ -156,6 +156,7 @@ describe(ServedResources, () => {
 			templates: [issue],
 		});
 		const first = serve(catalog);
+		// oxlint-disable-next-line slopstopper/no-premature-declaration -- both Sessions must exist before the SDK mutates the first
 		const second = serve(catalog);
 		const [listing] = first.resources;
 		const [template] = first.templates;

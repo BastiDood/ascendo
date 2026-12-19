@@ -16,7 +16,6 @@ describe(ModuleGraph, () => {
 
 		const graph = new ModuleGraph(SUITE);
 		const buffer = new TextEncoder().encode('xexport default handler;y');
-
 		graph.loaded(urlOf(HANDLER), buffer.subarray(1, -1));
 
 		const { loaded } = graph.dependencies(SUITE, ['+servers/docs']);
@@ -30,16 +29,14 @@ describe(ModuleGraph, () => {
 		expect.assertions(3);
 
 		const graph = new ModuleGraph(SUITE);
-		const directory = join(SUITE, '+cases/linked');
 		const entry = '+cases/linked/+world.ts';
 		const target = '_shared/world.ts';
-
 		graph.record({ specifier: urlOf(entry), imported: urlOf(target) });
 		graph.loaded(urlOf(target), 'export default {};');
 		record(graph, target, '_shared/data.ts');
 
+		const directory = join(SUITE, '+cases/linked');
 		const { external, loaded } = graph.dependencies(directory, ['+world.ts']);
-
 		expect(loaded.get(join(SUITE, entry))).toBe(hashFile(Buffer.from('export default {};')));
 		expect(external).toStrictEqual([join(SUITE, '_shared/data.ts'), join(SUITE, target)]);
 		expect(graph.importsBeyond(directory, '+world.ts')).toBe(external);
@@ -82,7 +79,6 @@ describe(ModuleGraph, () => {
 		}
 
 		const { external, resolutions } = graph.dependencies(SUITE, ['+servers/docs']);
-
 		expect(external).toStrictEqual([join(SUITE, '_shared/data.ts')]);
 		expect(resolutions).toHaveLength(3);
 	});
@@ -91,7 +87,6 @@ describe(ModuleGraph, () => {
 		expect.assertions(1);
 
 		const graph = new ModuleGraph(SUITE);
-
 		record(graph, '+servers/docs/+resources.ts', '+servers/docs/_shared/read.ts');
 		record(graph, '+servers/docs/_shared/read.ts', '_shared/article.md');
 		record(graph, '+servers/docs/+resources.ts', '../src/catalog.json');
@@ -148,7 +143,6 @@ describe(ModuleGraph, () => {
 		]);
 
 		const { external: world } = graph.dependencies(join(SUITE, '+cases/stale'), ['+world.ts']);
-
 		expect(world).toStrictEqual([join(SUITE, '_shared/fixtures.ts')]);
 	});
 
@@ -172,7 +166,6 @@ describe(ModuleGraph, () => {
 
 		const graph = new ModuleGraph(SUITE);
 		const importer = urlOf('+servers/tracker/create/+tool.ts');
-
 		graph.record({ specifier: 'node:fs', importer, imported: 'node:fs' });
 		graph.record({
 			specifier: 'zod',
@@ -186,7 +179,6 @@ describe(ModuleGraph, () => {
 		});
 
 		const { external } = graph.dependencies(SUITE, ['+servers']);
-
 		expect(external).toStrictEqual([]);
 	});
 });

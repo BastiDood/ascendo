@@ -14,6 +14,8 @@ describe('main conversation', () => {
 	test('does not promote progress text to a reply before or after a Tool result', () => {
 		expect.assertions(2);
 
+		const run = { ...empty, calls: {}, skills: [] };
+
 		const request = {
 			role: 'assistant',
 			parts: [
@@ -21,17 +23,15 @@ describe('main conversation', () => {
 				{ type: 'tool_use', id: 'lookup', name: 'Read', input: {} },
 			],
 		} as const;
-		const result = {
-			role: 'user',
-			parts: [{ type: 'tool_result', toolUseId: 'lookup', result: { type: 'success' } }],
-		} as const;
-		const run = { ...empty, calls: {}, skills: [] };
-
+		const { reply: pending } = createTrace({ ...run, messages: [request] });
 		const progress = {
 			role: 'assistant',
 			parts: [{ type: 'text', text: 'Checking.' }],
 		} as const;
-		const { reply: pending } = createTrace({ ...run, messages: [request] });
+		const result = {
+			role: 'user',
+			parts: [{ type: 'tool_result', toolUseId: 'lookup', result: { type: 'success' } }],
+		} as const;
 		const { reply: after } = createTrace({ ...run, messages: [progress, result] });
 
 		expect(pending).toBeUndefined();

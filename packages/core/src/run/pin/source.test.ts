@@ -42,7 +42,6 @@ describe(pickFile, () => {
 		expect.assertions(1);
 
 		const latest = FILES.find(({ id }) => id === NEW);
-
 		assert(typeof latest !== 'undefined');
 
 		expect(pickFile(FILES, 'AB')).toStrictEqual(latest);
@@ -74,17 +73,11 @@ describe(pinnableReports, () => {
 					timestampEnd: 0,
 				}) satisfies ReportFile,
 		);
-		// `b` is unreadable. The reader thus gives none for it.
-		const reports = new Map<string, FullSource>([
-			['c', { ...fullReport('c'), stopped: { reason: 'interrupt' } }],
-			['a', fullReport('a')],
-			['z', fullReport('z')],
-		]);
 		const read: string[] = [];
 
 		const found = await pinnableReports(files, 1, async ({ name }) => {
 			read.push(name);
-			return await Promise.resolve(reports.get(name));
+			return await Promise.resolve(reportOf(name));
 		});
 
 		expect(found.map(({ id }) => id)).toStrictEqual(['a']);
@@ -97,7 +90,6 @@ describe(pinnableOf, () => {
 		expect.assertions(4);
 
 		const full = fullReport(NEW);
-
 		expect(pinnableOf(full)).toBe(full);
 		expect(pinnableOf({ ...full, stopped: { reason: 'interrupt' } })).toBe('stopped');
 		expect(pinnableOf({ ...full, globs: ['tracker'] })).toBe('subset');
@@ -122,6 +114,17 @@ describe(PinSourceError, () => {
 		);
 	});
 });
+
+function reportOf(name: string): FullSource | undefined {
+	switch (name) {
+		case 'b':
+			return; // Unreadable report.
+		case 'c':
+			return { ...fullReport(name), stopped: { reason: 'interrupt' } };
+		default:
+			return fullReport(name);
+	}
+}
 
 function fullReport(id: string) {
 	return {

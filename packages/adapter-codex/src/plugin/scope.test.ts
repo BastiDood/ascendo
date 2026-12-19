@@ -134,14 +134,13 @@ describe(scopeOf, () => {
 		expect.assertions(4);
 
 		const skill = { 'skills/a/SKILL.md': SKILL };
-		const hooks = { name: 'probe', hooks: './config/hooks.json' };
-		const entry = { name: 'probe', hooks: './hooks.json' };
-
 		expect(executesWith(pluginOf(skill))).toBe(false);
 		expect(executesWith(pluginOf({ ...skill, 'hooks/hooks.json': '{}\n' }))).toBe(true);
+		const hooks = { name: 'probe', hooks: './config/hooks.json' };
 		expect(executesWith(pluginOf({ ...skill, '.claude-plugin/plugin.json': hooks }))).toBe(
 			true,
 		);
+		const entry = { name: 'probe', hooks: './hooks.json' };
 		expect(executesWith({ ...pluginOf(skill), entry })).toBe(true);
 	});
 
@@ -268,7 +267,6 @@ describe(scopeOf, () => {
 		expect.assertions(1);
 
 		const { roots } = scopeOf(pluginOf({}));
-
 		expect(roots).toStrictEqual([{ marker: 'plugins/cache/ascendo/', path: 'probe/local/' }]);
 	});
 });
