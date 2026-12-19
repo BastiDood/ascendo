@@ -12,23 +12,24 @@ interface Attempt extends StoredAttempt {
 	readonly draw: Draw;
 }
 
-interface Generation {
+class Generation {
 	readonly number: number;
 	readonly attempts: Attempt[];
+
+	constructor(number: number, attempts: Attempt[] = []) {
+		this.number = number;
+		this.attempts = attempts;
+	}
 }
 
 /** One full Invocation against the original perfect Pin. Each edit changes only this skill body. */
 export function successiveEdits(random: Random) {
 	const pin = { runs: FIRST_WAVE, total: FIRST_WAVE };
 	const history = Array.from({ length: CASES }, () => {
-		const plugin: Generation[] = [
-			{
-				number: 1,
-				attempts: Array.from({ length: FIRST_WAVE }, () =>
-					attemptOf(random() < EXPOSURE, 'original', 1),
-				),
-			},
-		];
+		const attempts = Array.from({ length: FIRST_WAVE }, () =>
+			attemptOf(random() < EXPOSURE, 'original', 1),
+		);
+		const plugin = [new Generation(1, attempts)];
 		return { baseline: Array.from({ length: FIRST_WAVE }, () => PASS), plugin };
 	});
 	const outcomes: Record<string, Outcome> = {};
@@ -51,7 +52,7 @@ export function successiveEdits(random: Random) {
 			const existing = plugin.find(generation => generation.number === number);
 			if (typeof existing !== 'undefined') return existing.attempts;
 
-			const generation = { number, attempts: [] } satisfies Generation;
+			const generation = new Generation(number);
 			plugin.push(generation);
 			return generation.attempts;
 		});

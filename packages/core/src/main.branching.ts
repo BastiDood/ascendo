@@ -16,44 +16,38 @@ import { runWaves } from './simulate/waves.ts';
 
 const target = hypothesisOf('target');
 
-interface History {
-	plugin: boolean;
-	baseline: boolean;
-}
-
-interface Branch {
-	pluginRate: number;
-	baselineRate: number;
+class Branch {
 	readonly id: string;
 	readonly root: PlannedTurn;
-	readonly plugin: number[];
-	readonly baseline: number[];
+	readonly plugin: number[] = [];
+	readonly baseline: number[] = [];
+	pluginRate = 0;
+	baselineRate = 0;
+
+	constructor(id: string, root: PlannedTurn) {
+		this.id = id;
+		this.root = root;
+	}
 }
 
 pinRegression();
 
 /** Compare the First Wave and the full plan against the same fixed Plugin Pin. */
 function pinRegression() {
-	interface PinnedBranch extends Branch {
+	class PinnedBranch extends Branch {
 		readonly reference: Tally;
+
+		constructor(id: string, root: PlannedTurn, index: number) {
+			super(id, root);
+			this.pluginRate = index % 2 === 0 ? 0.85 : 0.15;
+			this.baselineRate = 1 - this.pluginRate;
+			this.reference = { runs: 3, total: 3 * (this.pluginRate + 0.15) };
+		}
 	}
 
 	const random = generator(82_981);
 	const roots = simulatedRoots(Array.from({ length: 120 }, () => 2));
-	const branches: PinnedBranch[] = Array.from(roots, ([id, root], index) => {
-		const pluginRate = index % 2 === 0 ? 0.85 : 0.15;
-		const reference = { runs: 3, total: 3 * (pluginRate + 0.15) };
-
-		return {
-			id,
-			root,
-			plugin: [],
-			baseline: [],
-			pluginRate,
-			baselineRate: 1 - pluginRate,
-			reference,
-		};
-	});
+	const branches = Array.from(roots, ([id, root], index) => new PinnedBranch(id, root, index));
 
 	let full = 0;
 	let first = 0;
@@ -128,12 +122,34 @@ onboarding(64, 'early');
 
 /** Draw each shared Turn once per Condition. A failed Turn spoils its entire subtree. */
 function onboarding(starts: number, scenario: Scenario) {
-	interface OnboardingBranch extends Branch {
-		readonly history: History;
+	class RecordedTurn {
+		readonly parent: RecordedTurn | undefined;
+		plugin = false;
+		baseline = false;
+
+		constructor(parent: RecordedTurn | undefined) {
+			this.parent = parent;
+		}
+
+		draw(random: () => number, opening: number) {
+			const { parent } = this;
+			if (typeof parent === 'undefined') {
+				this.baseline = random() < 0.8;
+				this.plugin = random() < opening;
+			} else {
+				this.baseline = random() < 0.99 && parent.baseline;
+				this.plugin = random() < 0.99 && parent.plugin;
+			}
+		}
 	}
 
-	interface RecordedTurn extends History {
-		readonly parent: History | undefined;
+	class OnboardingBranch extends Branch {
+		readonly history: RecordedTurn;
+
+		constructor(id: string, root: PlannedTurn, history: RecordedTurn) {
+			super(id, root);
+			this.history = history;
+		}
 	}
 
 	const { opening, reply, offset } = new ScenarioParameters(scenario);
@@ -149,16 +165,7 @@ function onboarding(starts: number, scenario: Scenario) {
 	let ignored = 0;
 	const trials = 2000;
 	for (let trial = 0; trial < trials; ++trial) {
-		for (const turn of turns) {
-			const { parent } = turn;
-			if (typeof parent === 'undefined') {
-				turn.baseline = random() < 0.8;
-				turn.plugin = random() < opening;
-			} else {
-				turn.baseline = random() < 0.99 && parent.baseline;
-				turn.plugin = random() < 0.99 && parent.plugin;
-			}
-		}
+		for (const turn of turns) turn.draw(random, opening);
 
 		for (const branch of branches) {
 			branch.pluginRate = branch.history.plugin ? reply : 0;
@@ -197,22 +204,14 @@ function onboarding(starts: number, scenario: Scenario) {
 		stdout.write(`Ignoring ancestry: ${ignored}/${trials} IMPROVED\n`);
 	}
 
-	function visit(root: PlannedTurn, parent: History | undefined, depth: number) {
-		const turn = { parent, plugin: false, baseline: false };
+	function visit(root: PlannedTurn, parent: RecordedTurn | undefined, depth: number) {
+		const turn = new RecordedTurn(parent);
 		turns.push(turn);
 
 		if (depth === 10) {
 			const id = String(branches.length);
 			roots.set(id, root);
-			branches.push({
-				id,
-				root,
-				history: turn,
-				pluginRate: 0,
-				baselineRate: 0,
-				plugin: [],
-				baseline: [],
-			});
+			branches.push(new OnboardingBranch(id, root, turn));
 			return;
 		}
 
