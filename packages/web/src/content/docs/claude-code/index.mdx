@@ -9,16 +9,28 @@ order: 1
 
 ## Settings
 
-| Setting        | Value                                                   |
-| -------------- | ------------------------------------------------------- |
-| `model`        | Required. A model ID or alias.                          |
-| `effort`       | The reasoning effort.                                   |
-| `thinking`     | The thinking mode.                                      |
-| `maxTurns`     | The most agent turns per run.                           |
-| `maxBudgetUsd` | The most a single run may spend, in USD.                |
-| `tools`        | A list of built-ins, `default`, or `{ except: [...] }`. |
+| Setting          | Value                                                   |
+| ---------------- | ------------------------------------------------------- |
+| `model`          | Required. A model ID or alias.                          |
+| `effort`         | The reasoning effort.                                   |
+| `thinking`       | The thinking mode.                                      |
+| `maxTurns`       | The most agent turns per run.                           |
+| `maxBudgetUsd`   | The most a single run may spend, in USD.                |
+| `tools`          | A list of built-ins, `default`, or `{ except: [...] }`. |
+| `allowedDomains` | Exact hostnames, `[]` (offline), or `null` (online).    |
 
-Omitted settings use the Claude Agent SDK defaults. A judge can use only `Read`, `Grep`, and `Glob`. Its front matter rejects `tools`.
+Omitted settings use the Claude Agent SDK defaults except for `allowedDomains`. A judge can use only `Read`, `Grep`, and `Glob`. Its front matter rejects `tools` and `allowedDomains`.
+
+To let a skill download npm packages, set `allowedDomains: ['registry.npmjs.org']` in `claude({ ... })` in `+config.ts`. List each additional host a redirect or download needs. Use hostnames without schemes, ports, paths, or wildcards. A case or turn replaces the whole list under the agent runtime ID. Omit the setting to inherit it. Set `allowedDomains: null` in `+config.ts` or front matter to allow online access. Claude Code uses `auto` mode to review the hosts a command requests. It can still block a connection. To block shell network access for this agent runtime, use the following front matter.
+
+```yaml
+harness:
+  claude:
+    allowedDomains: []
+```
+
+> [!WARNING] Web Tools Can Still Send Data
+> `WebFetch` and `WebSearch` run outside the shell sandbox. To exclude them, use `tools: { except: ['WebFetch', 'WebSearch'] }`. Plugin hooks also run outside the sandbox. Sandboxed commands default to offline access. On native Windows, the shell runs without a sandbox when you omit `allowedDomains` or set it to `null`. Any list (including `[]`) stops the run. Use WSL2 to enforce a list.
 
 `tools` replaces the entire selection. Use `default` to restore the usual tools or `{ except: [...] }` to exclude specific ones. Ascendo accepts only built-in names and stops the run if Claude Code exposes a different selection. Selecting a tool grants no pre-approval.
 
