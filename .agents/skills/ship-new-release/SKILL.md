@@ -13,11 +13,11 @@ description: Use when preparing and shipping an Ascendo release, including packa
    - Use `Ascendo <cli-version>: <summary>` for the title. Use the version of `@ascendo/cli` for `<cli-version>`. Describe the main change in plain language so Users can tell what changed from the title alone.
    - Use `chore: bump versions for <core-version> release` for the version bump commit. Replace `<core-version>` with the version of `@ascendo/core` after the bumps.
 4. Fill the [changelog template](./assets/changelog-template.md) from the same diff. Replace `{{VERSIONS}}` with a bulleted list of the versions in the same order. Wrap each entry in backticks. Save the draft in `.scratchpad/tags/` under the tag, such as `.scratchpad/tags/cli1.0.0+core0.2.0.md`. Remove unused sections and template comments. In the final message, share the version diff, the draft, and the tag. Propose the title in the same message. Ask for approval of all four.
-5. Once the bumps are committed and release approval is given, set `$TAG` to the approved tag and `$TITLE` to the approved title. Run the commands below in order. Stop on failure. Add `--draft` to `gh release create` if requested. Then share the release URL.
+5. Once the bumps are committed and release approval is given, confirm that the approved release commit is the tip of local `main`. Set `$TAG` to the approved tag and `$TITLE` to the approved title. Run the commands below in order. Stop on failure. Add `--draft` to `gh release create` if requested. Then share the release URL.
 
 ```bash
-git tag --sign --cleanup=verbatim --file ".scratchpad/tags/$TAG.md" "$TAG"
+git tag --sign --cleanup=verbatim --file ".scratchpad/tags/$TAG.md" "$TAG" main
 git verify-tag "$TAG"
-git push --tags
+git push --atomic origin main "$TAG"
 gh release create "$TAG" --title "$TITLE" --verify-tag --notes-from-tag
 ```
