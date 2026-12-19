@@ -2,9 +2,49 @@ import { describe, expect, test } from 'vitest';
 
 import { codex } from '#index.ts';
 
-import { isolation, sessionSettings, threadOptions } from './index.ts';
+import { isolation, permissionProfile, sessionSettings, threadOptions } from './index.ts';
+
+describe(permissionProfile, () => {
+	test('keeps Votes read-only and enables the proxy only for listed hosts', () => {
+		expect.assertions(4);
+		expect(permissionProfile('state')).toStrictEqual([
+			'default_permissions="ascendo"',
+			'permissions.ascendo.filesystem={":minimal"="read",":workspace_roots"="read"}',
+		]);
+		const offline = permissionProfile('state', {});
+		expect(offline).toHaveLength(2);
+		expect(offline).toContainEqual(expect.stringContaining('":workspace_roots"="write"'));
+		expect(
+			permissionProfile('state', { allowedDomains: ['example.org', 'example.org'] }),
+		).toStrictEqual([
+			...offline,
+			'features.network_proxy=true',
+			'permissions.ascendo.network={enabled=true,allow_upstream_proxy=false,domains={"example.org"="allow"}}',
+		]);
+	});
+});
 
 describe('built-ins of Codex', () => {
+	test('replaces shell hosts independently of Votes', () => {
+		expect.assertions(6);
+		const harness = codex({ model: 'm', allowedDomains: ['registry.npmjs.org'] });
+		const { allowedDomains: inherited } = sessionSettings(harness, {});
+		const { allowedDomains: replaced } = sessionSettings(harness, {
+			allowedDomains: ['example.org'],
+		});
+		const { allowedDomains: offline } = sessionSettings(harness, { allowedDomains: [] });
+		expect(inherited).toStrictEqual(['registry.npmjs.org']);
+		expect(replaced).toStrictEqual(['example.org']);
+		expect(offline).toStrictEqual([]);
+		expect(harness.voting.settings).toStrictEqual({ model: 'm' });
+		expect(() => harness.voting.overrides.parse({ allowedDomains: [] })).toThrow(
+			'allowedDomains',
+		);
+		expect(() => sessionSettings(harness, { allowedDomains: ['https://example.org'] })).toThrow(
+			'allowedDomains',
+		);
+	});
+
 	test('keeps hosted search independent of approvals and network access', () => {
 		expect.assertions(4);
 
@@ -12,9 +52,7 @@ describe('built-ins of Codex', () => {
 		const settings = sessionSettings(harness, { webSearchMode: 'live' });
 		expect(threadOptions(settings, 'work', 'workspace-write')).toMatchObject({
 			webSearchMode: 'live',
-			networkAccessEnabled: false,
 			approvalPolicy: 'never',
-			sandboxMode: 'workspace-write',
 		});
 		expect(threadOptions(settings, 'work', 'read-only')).toMatchObject({
 			webSearchMode: 'disabled',

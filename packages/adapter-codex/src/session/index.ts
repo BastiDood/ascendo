@@ -13,12 +13,15 @@ import {
 import type { JsonObject } from 'type-fest';
 
 import type { InstallManifests } from '#agent/plugins/index.ts';
+import { CACHE } from '#plugin/layout.ts';
 import { Overrides, type CodexSettings } from '#settings.ts';
 
 import { TurnRecord } from './turn.ts';
 
 type Config = NonNullable<CodexOptions['config']>;
 type ToolFeatures = Pick<CodexSettings, 'shellTool' | 'viewImage' | 'updatePlan'>;
+
+interface AgentSettings extends ToolFeatures, Pick<CodexSettings, 'allowedDomains'> {}
 
 interface Features extends Record<string, boolean> {
 	omit_skill_descriptions: false;
@@ -103,7 +106,7 @@ export async function codexFor(
 	{ key, host, userSkills }: Sandbox,
 	{ home, state }: Pick<AgentRun, 'home' | 'state'>,
 	config: Config,
-	tools: ToolFeatures = {},
+	tools?: AgentSettings,
 ) {
 	const hidden = await userSkills.list();
 
@@ -115,8 +118,40 @@ export async function codexFor(
 			HOME: home,
 			USERPROFILE: home,
 		},
-		config: { ...config, ...isolation(hidden, tools) },
+		config: { ...config, ...isolation(hidden, tools ?? {}) },
+		configOverrides: permissionProfile(state, tools),
 	});
+}
+
+/**
+ * The SDK splits `config` keys at dots. Inline TOML in `configOverrides` keeps each hostname
+ * and Plugin cache path intact. Passing `--sandbox` would replace the named permission profile.
+ * Only agent Sessions and Recordings can read the installed Plugins.
+ */
+export function permissionProfile(state: string, agent?: Pick<CodexSettings, 'allowedDomains'>) {
+	const filesystem = ['":minimal"="read"'];
+	if (typeof agent === 'undefined') {
+		filesystem.push('":workspace_roots"="read"');
+	} else {
+		filesystem.push(
+			'":workspace_roots"="write"',
+			`${JSON.stringify(join(state, ...CACHE))}="read"`,
+		);
+	}
+
+	const overrides = [
+		'default_permissions="ascendo"',
+		`permissions.ascendo.filesystem={${filesystem.join(',')}}`,
+	];
+	const hosts = new Set(agent?.allowedDomains);
+	if (hosts.size > 0) {
+		const domains = Array.from(hosts, host => `${JSON.stringify(host)}="allow"`);
+		overrides.push(
+			'features.network_proxy=true',
+			`permissions.ascendo.network={enabled=true,allow_upstream_proxy=false,domains={${domains.join(',')}}}`,
+		);
+	}
+	return overrides;
 }
 
 /**
@@ -136,6 +171,7 @@ export function isolation(
 	const features: Features = { omit_skill_descriptions: false };
 	if (typeof shellTool !== 'undefined') features.shell_tool = shellTool;
 	if (typeof viewImage !== 'undefined') features.view_image = viewImage;
+
 	const config: Config = {
 		features,
 		project_root_markers: [],
@@ -162,9 +198,7 @@ export function threadOptions(
 		model,
 		workingDirectory: cwd,
 		skipGitRepoCheck: true,
-		sandboxMode,
 		approvalPolicy: 'never',
-		networkAccessEnabled: false,
 		webSearchMode: sandboxMode === 'read-only' ? 'disabled' : webSearchMode,
 	};
 	if (typeof effort !== 'undefined') options.modelReasoningEffort = effort;
@@ -205,6 +239,7 @@ export async function runTurn({
 
 	const started = performance.now();
 	const record = new TurnRecord(model, onTotals);
+
 	try {
 		const { events } = await thread.runStreamed(prompt, { signal, outputSchema });
 		for await (const event of events) {

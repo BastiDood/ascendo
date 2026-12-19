@@ -259,7 +259,6 @@ Each of these designs came up and was rejected. Each entry says why and what wou
 - Faults that match on call input.
 - Pass-through to live MCP servers.
 - A cost limit for the Invocation. The Claude Harness limits only single Sessions with `maxBudgetUsd`.
-- Read and write scoping of Codex Sessions. A Codex Session can read the Plugin Copy and the directories of other Sessions.
 - Scoping of the shell commands of Claude Code Sessions on native Windows. It waits for native MXC support in Claude Code.
 - Pass-through of `ANTHROPIC_BASE_URL`, proxy, and certificate variables for gateways and corporate networks.
 - A `bake` cache of the template databases. A template takes milliseconds to create. A copy takes microseconds.
