@@ -1,4 +1,4 @@
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 
 import { packageVersion, type Harness } from '@ascendo/core/adapter';
 
@@ -31,7 +31,7 @@ export interface ClaudeOptions extends ClaudeSettings {
  */
 export function claude({ id = 'claude', judge, ...given }: ClaudeOptions) {
 	const settings = Settings.parse(given);
-	const { tools: _, ...voting } = settings;
+	const { tools: _, allowedDomains: _domains, ...voting } = settings;
 	const harness = {
 		id,
 		runtime: 'claude',
@@ -49,7 +49,7 @@ export function claude({ id = 'claude', judge, ...given }: ClaudeOptions) {
 			const temp = tmpdir();
 			const spell = spellIn.bind(null, temp);
 			const credentials = credentialsFrom(env);
-			const machine = { platform: process.platform, temp };
+			const machine = { platform: process.platform, temp, hostHome: homedir() };
 			const sandbox = { credentials, onRateLimit, settings, spell, machine };
 			const judgeSandbox = { ...sandbox, settings: voting };
 			return {

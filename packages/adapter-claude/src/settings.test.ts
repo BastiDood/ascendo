@@ -5,6 +5,26 @@ import { sessionSettings } from './session/index.ts';
 import { agentOptions, checkTools } from './settings.ts';
 
 describe('built-ins of Claude Code', () => {
+	test('replaces shell hosts independently of Votes', () => {
+		expect.assertions(6);
+		const harness = claude({ model: 'm', allowedDomains: ['registry.npmjs.org'] });
+		const { allowedDomains: inherited } = sessionSettings(harness, {});
+		const { allowedDomains: replaced } = sessionSettings(harness, {
+			allowedDomains: ['example.org'],
+		});
+		const { allowedDomains: offline } = sessionSettings(harness, { allowedDomains: [] });
+		expect(inherited).toStrictEqual(['registry.npmjs.org']);
+		expect(replaced).toStrictEqual(['example.org']);
+		expect(offline).toStrictEqual([]);
+		expect(harness.voting.settings).toStrictEqual({ model: 'm' });
+		expect(() => harness.voting.overrides.parse({ allowedDomains: [] })).toThrow(
+			'allowedDomains',
+		);
+		expect(() => sessionSettings(harness, { allowedDomains: ['https://example.org'] })).toThrow(
+			'allowedDomains',
+		);
+	});
+
 	test('replaces the exclusions of the harness without pre-approving a call', () => {
 		expect.assertions(4);
 

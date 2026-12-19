@@ -1,7 +1,7 @@
 import { posix } from 'node:path';
 
 import type { Settings } from '@anthropic-ai/claude-agent-sdk';
-import type { LoadedPlugin } from '@ascendo/core/adapter';
+import { AscendoError, type LoadedPlugin } from '@ascendo/core/adapter';
 
 import { driveOf } from '#spellings.ts';
 
@@ -10,11 +10,13 @@ export interface Machine {
 	readonly platform: NodeJS.Platform;
 	/** The temp folder of the machine. It holds the directory of every invocation. */
 	readonly temp: string;
+	readonly hostHome: string;
 }
 
 /** The directories that one session may read. */
 export interface SessionDirectories {
 	readonly home: string;
+	readonly cwd: string;
 	readonly state: string;
 	/** The plugins that the session loads; none in the baseline condition. */
 	readonly plugins: readonly Pick<LoadedPlugin, 'root'>[];
@@ -30,7 +32,7 @@ export interface SessionDirectories {
  * matches the rule against the drive form of a Windows path. Claude Code supports no sandbox for
  * shell commands on native Windows. Everywhere else the sandbox hides the temp folder from them and
  * opens only the directories of the session. Its temp directory then moves into the home, where no
- * other session writes. A shell command gets no network.
+ * other session writes. A shell command can reach only the listed hosts.
  *
  * `blockReadsExemptPaths` is missing from the settings reference of Claude Code. The `Settings` type
  * of `@anthropic-ai/claude-agent-sdk` and the Claude Code that it bundles define it.
@@ -38,25 +40,36 @@ export interface SessionDirectories {
  * system prompt and open the plugin copy to writes. This setting does neither.
  */
 export function isolationOf(
-	{ platform, temp }: Machine,
-	{ home, state, plugins }: SessionDirectories,
+	{ platform, temp, hostHome }: Machine,
+	{ home, cwd, state, plugins }: SessionDirectories,
+	allowedDomains?: string[],
 ) {
 	const roots = plugins.map(({ root }) => root);
 	const permissions = {
+		workingDirectoriesAsGiven: [cwd],
 		blockReadsOutsideWorkingDirectories: true,
 		blockWritesOutsideWorkingDirectories: true,
 		blockReadsExemptPaths: roots,
 		allow: roots.map(root => `Read(/${driveOf(root)}/**)`),
 	};
-	if (platform === 'win32') return { settings: { permissions } satisfies Settings, env: {} };
+
+	if (platform === 'win32') {
+		if (typeof allowedDomains === 'undefined') {
+			return { settings: { permissions } satisfies Settings, env: {} };
+		}
+		throw new AscendoError(
+			'Claude Code cannot enforce allowedDomains on native Windows. Run the Suite in WSL2.',
+		);
+	}
 
 	const sandbox = {
 		enabled: true,
 		failIfUnavailable: true,
 		allowUnsandboxedCommands: false,
-		network: { allowedDomains: [], strictAllowlist: true },
+		network: { allowedDomains: allowedDomains ?? [], strictAllowlist: true },
 		filesystem: {
-			denyRead: [temp],
+			denyRead: [temp, hostHome],
+			denyWrite: roots,
 			allowRead: [home, state, ...roots],
 		},
 	};

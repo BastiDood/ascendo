@@ -81,7 +81,8 @@ export const PROJECT = 'session';
 
 export interface SessionOptions {
 	readonly prompt: string;
-	readonly options: Except<Options, Isolation>;
+	readonly options: Except<Options, Isolation> & { cwd: string };
+	readonly allowedDomains?: string[] | undefined;
 	/** The plugins that the session loads. */
 	readonly plugins: readonly LoadedPlugin[];
 	readonly permissionMode: PermissionMode;
@@ -111,6 +112,7 @@ export async function runSession({
 	options,
 	plugins,
 	permissionMode,
+	allowedDomains,
 	sandbox: { credentials, onRateLimit, machine },
 	home,
 	state,
@@ -129,7 +131,11 @@ export async function runSession({
 	});
 
 	const config = configOf(home);
-	const isolation = isolationOf(machine, { home, state, plugins });
+	const isolation = isolationOf(
+		machine,
+		{ cwd: options.cwd, home, state, plugins },
+		allowedDomains,
+	);
 	const directories = [dirname(raw), config];
 	if ('TMPDIR' in isolation.env) directories.push(isolation.env.TMPDIR);
 	await Promise.all(directories.map(async path => await mkdir(path, { recursive: true })));

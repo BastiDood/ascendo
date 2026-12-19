@@ -33,8 +33,9 @@ export async function runAgent(
 	}: AgentRun,
 ) {
 	await using exposed = new ExposedServers(servers);
+	const { allowedDomains, ...settings } = sessionSettings(sandbox, overrides);
 	const options: Writable<SessionOptions['options']> = {
-		...agentOptions(sessionSettings(sandbox, overrides)),
+		...agentOptions(settings),
 		cwd,
 		mcpServers: exposed.configs,
 		forwardSubagentText: true,
@@ -57,6 +58,7 @@ export async function runAgent(
 		options,
 		plugins,
 		permissionMode: 'auto',
+		allowedDomains,
 		sandbox,
 		home,
 		state,
@@ -78,7 +80,6 @@ export async function runAgent(
 	};
 	if (typeof started === 'string') outcome.main = started;
 	if (typeof session.totals !== 'undefined') outcome.totals = session.totals;
-
 	if (record && typeof started !== 'undefined') {
 		const history = histories.find(({ id }) => id === started);
 		if (typeof history !== 'undefined') {

@@ -27,6 +27,8 @@ const Builtins = z.array(z.enum(BUILTIN_TOOL_NAMES));
 /** One override replaces the whole selection. Only bare built-in names can reach the SDK. */
 export const Overrides = z.strictObject({
 	...VoteOverrides.shape,
+	/** Exact hosts for sandboxed commands. A Case or Turn replaces the entire list. */
+	allowedDomains: z.array(z.hostname().toLowerCase()).exactOptional(),
 	/** Select built-ins without pre-approving calls. An empty list removes all built-ins. */
 	tools: z
 		.union([Builtins, z.literal('default'), z.strictObject({ except: Builtins })])
@@ -55,11 +57,13 @@ export function checkTools(
 		if (typeof missing !== 'undefined') {
 			throw new AscendoError(`Claude Code did not expose the requested tool ${missing}.`);
 		}
+
 		const extra = available.find(name => !name.startsWith('mcp__') && !tools.includes(name));
 		if (typeof extra !== 'undefined') {
 			throw new AscendoError(`Claude Code exposed the unlisted tool ${extra}.`);
 		}
 	}
+
 	const unexpected = disallowedTools?.find(name => available.includes(name));
 	if (typeof unexpected !== 'undefined') {
 		throw new AscendoError(`Claude Code exposed the excluded tool ${unexpected}.`);
