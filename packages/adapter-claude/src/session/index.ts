@@ -79,9 +79,13 @@ export function sessionSettings({ settings }: Pick<Sandbox, 'settings'>, overrid
  */
 export const PROJECT = 'session';
 
+interface QueryOptions extends Except<Options, Isolation> {
+	cwd: string;
+}
+
 export interface SessionOptions {
 	readonly prompt: string;
-	readonly options: Except<Options, Isolation> & { cwd: string };
+	readonly options: QueryOptions;
 	readonly allowedDomains?: string[] | undefined;
 	/** The plugins that the session loads. */
 	readonly plugins: readonly LoadedPlugin[];
