@@ -4,16 +4,27 @@
 
 ## Settings
 
-| Setting         | Value                                                 |
-| --------------- | ----------------------------------------------------- |
-| `model`         | Required. A model of the Codex catalog.               |
-| `effort`        | The reasoning effort.                                 |
-| `webSearchMode` | `disabled` (default), `cached`, `indexed`, or `live`. |
-| `shellTool`     | Boolean. Controls the native shell tools.             |
-| `viewImage`     | Boolean. Controls the local image viewer.             |
-| `updatePlan`    | Boolean. Controls the plan update tool.               |
+| Setting          | Value                                                           |
+| ---------------- | --------------------------------------------------------------- |
+| `model`          | Required. A model of the Codex catalog.                         |
+| `effort`         | The reasoning effort.                                           |
+| `webSearchMode`  | `disabled` (default), `cached`, `indexed`, or `live`.           |
+| `shellTool`      | Boolean. Controls the native shell tools.                       |
+| `viewImage`      | Boolean. Controls the local image viewer.                       |
+| `updatePlan`     | Boolean. Controls the plan update tool.                         |
+| `allowedDomains` | Exact hostnames, `[]` (offline by default), or `null` (online). |
 
-Omitted settings use the Codex defaults except for `webSearchMode`. Enabling search leaves shell network access disabled. Ascendo cannot verify which tools Codex exposes. There is no general allowlist or separate fetch switch.
+Omitted settings use the Codex defaults except for `webSearchMode` and `allowedDomains`. Hosted search is independent of shell access. Ascendo cannot verify which tools Codex exposes. There is no general tool allowlist or separate fetch switch.
+
+To let a skill download npm packages, set `allowedDomains: ['registry.npmjs.org']` in `codex({ ... })` in `+config.ts`. List each additional host a redirect or download needs. Use hostnames without schemes, ports, paths, or wildcards. A Case or Turn replaces the whole list under the Harness ID. Omit the setting to inherit it. Set `allowedDomains: null` in `+config.ts` or front matter to allow online access. The proxy then allows all public hosts. The filesystem restrictions stay in place. To block shell network access for this Harness, use the following front matter.
+
+```yaml
+harness:
+  codex:
+    allowedDomains: []
+```
+
+Codex uses its experimental network proxy for listed hosts. Programs that ignore the proxy may fail. A Judge cannot use this setting. The agent can write the Workspace and read installed Plugins. Programs outside the system paths may be unavailable.
 
 A Judge runs read-only with search disabled. Its front matter accepts only `model` and `effort` as Codex overrides. Codex reports tokens without a price.
 
