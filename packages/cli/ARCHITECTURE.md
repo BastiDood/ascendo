@@ -18,9 +18,9 @@ Node.js 26.5.0 is the first release with both text imports and the Map methods u
 | `asc sync`                   | Writes the generated types of the Fake Servers and `.ascendo/.gitignore`.                                                                                                     |
 | `asc clean`                  | Deletes the reports, their HTML pages, the raw logs, the leftovers of interrupted writes, and the evidence of the Store that the current Suite no longer uses. The Pins stay. |
 
-Every command passes the current directory to the Runner as the project root. Global options must precede the command. For example, `asc --suite checks --marketplace plugins run lite --refresh plugin tracker` selects the Group `tracker`. Command options follow the complete command path. Ctrl+C aborts the Invocation. A second Ctrl+C ends the process as usual.
+Every command passes the current directory to the Runner as the project root. Put options after the complete command path. For example, `asc run lite --suite checks --marketplace plugins --refresh plugin tracker` selects the Group `tracker`. Ctrl+C aborts the Invocation. A second Ctrl+C ends the process as usual.
 
-`--suite <dir>` names the Suite and defaults to `./evals`. `--marketplace <dir>` names the Plugin Source and defaults to the current directory. Both apply to `run`, `list`, and `clean`. Only `--suite` applies to `sync`. No global path option applies to `pin`. A command rejects an explicit option that does not apply to it.
+`--suite <dir>` names the Suite and defaults to `./evals`. `--marketplace <dir>` names the Plugin Source and defaults to the current directory. Both apply to `run`, `list`, and `clean`. Only `--suite` applies to `sync`. Neither applies to `pin`. A command rejects an explicit option that does not apply to it.
 
 `--refresh <scope>` replaces the stored Generations of the selected Chains. The scopes `baseline` and `plugin` replace Chains in the named Condition. The scope `all` replaces Chains in both Conditions. A replaced Chain starts at Generation 1. Without `--refresh` the Invocation reuses valid Generations.
 

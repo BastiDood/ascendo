@@ -15,26 +15,24 @@ const MARKETPLACE = new Option(
 	'Directory with .claude-plugin/marketplace.json, or one plugin, relative to the current directory.',
 ).default('.');
 
-const asc = new Command('asc').enablePositionalOptions().addOption(SUITE).addOption(MARKETPLACE);
+const asc = new Command('asc');
 
 asc.command('list')
+	.addOption(SUITE)
+	.addOption(MARKETPLACE)
 	.description('List pending cases. Print one case ID per line.')
 	.argument('[globs...]', 'Select cases by ID or group.')
-	.action(async globs => {
+	.action(async (globs, options) => {
 		const { listCases } = await import('@ascendo/runner/list/inlined');
-		const source = suiteSource();
+		const source = suiteSource(options);
 		for (const id of await listCases({ ...source, globs })) stdout.write(`${id}\n`);
 	});
 
 asc.command('sync')
+	.addOption(SUITE)
 	.description('Generate the server types in .ascendo/local/types/servers.d.ts.')
-	.action(async () => {
-		if (asc.getOptionValueSource('marketplace') === 'cli') {
-			asc.error('--marketplace does not apply to sync.');
-		}
-
+	.action(async ({ suite }) => {
 		const { sync } = await import('@ascendo/runner/sync');
-		const { suite } = asc.opts();
 		const root = cwd();
 		const { output, servers, tools } = await sync({ root, suite: resolve(root, suite) });
 		stdout.write(`Wrote ${output} (${servers} servers, ${tools} tools).\n`);
@@ -61,6 +59,8 @@ function modeCommand(mode: Mode, description: string) {
 	// Check the choices against the Runner without loading evaluation for help.
 	const scopes = ['all', 'baseline', 'plugin'] satisfies typeof REFRESH_SCOPES;
 	return new Command(mode)
+		.addOption(SUITE)
+		.addOption(MARKETPLACE)
 		.description(description)
 		.argument(
 			'[globs...]',
@@ -72,8 +72,8 @@ function modeCommand(mode: Mode, description: string) {
 				'Replace stored runs and their recordings for the selected cases in this scope.',
 			).choices(scopes),
 		)
-		.action(async (globs, { refresh }) => {
-			const source = suiteSource();
+		.action(async (globs, { refresh, ...paths }) => {
+			const source = suiteSource(paths);
 			using interrupt = new Interrupt();
 
 			const { run } = await import('./run/index.ts');
@@ -84,16 +84,7 @@ function modeCommand(mode: Mode, description: string) {
 		});
 }
 
-const pin = asc
-	.command('pin')
-	.hook('preAction', () => {
-		for (const name of ['suite', 'marketplace']) {
-			if (asc.getOptionValueSource(name) === 'cli') {
-				asc.error(`--${name} does not apply to pin.`);
-			}
-		}
-	})
-	.description('Manage the reference report of a Harness.');
+const pin = asc.command('pin').description('Manage the reference report of a Harness.');
 
 pin.command('set')
 	.description(
@@ -115,6 +106,8 @@ pin.command('list')
 	});
 
 asc.command('clean')
+	.addOption(SUITE)
+	.addOption(MARKETPLACE)
 	.description(
 		'Delete the reports, their HTML pages, the raw session logs, the leftovers of interrupted writes, and the stored sessions that the current suite no longer uses. The pins stay.',
 	)
@@ -123,14 +116,18 @@ asc.command('clean')
 		'Keep only the stored sessions that the next run reuses and the plans of a full run of the whole suite. A revert of a plugin then runs its sessions again.',
 		false,
 	)
-	.action(async ({ aggressive }) => {
+	.action(async ({ aggressive, ...paths }) => {
 		const { cleanSuite } = await import('./clean/index.ts');
-		await cleanSuite({ ...suiteSource(), aggressive });
+		await cleanSuite({ ...suiteSource(paths), aggressive });
 	});
 
-function suiteSource() {
+interface SuitePaths {
+	readonly suite: string;
+	readonly marketplace: string;
+}
+
+function suiteSource({ suite, marketplace }: SuitePaths) {
 	const root = cwd();
-	const { suite, marketplace } = asc.opts();
 	return { root, suite: resolve(root, suite), source: resolve(root, marketplace) };
 }
 

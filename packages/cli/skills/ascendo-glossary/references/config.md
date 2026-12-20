@@ -2,11 +2,11 @@
 
 `asc run` evaluates the plugins in the current directory, which holds either a marketplace with `.claude-plugin/marketplace.json` or a single plugin. `--marketplace <dir>` points it elsewhere. The Suite lives in `evals/` unless `--suite <dir>` says otherwise.
 
-Put global options before the command. Use both with `list`, `run`, and `clean`. Only `--suite` applies to `sync`. Neither applies to `pin`. Put command options after the command and its Mode. For example, use `asc --suite checks --marketplace plugins run lite --refresh plugin tracker`.
+Use both options with `list`, `run`, and `clean`. Only `--suite` applies to `sync`. Neither applies to `pin`. Put command options after the command and its Mode. For example, use `asc run lite --suite checks --marketplace plugins --refresh plugin tracker`.
 
 ## List Pending Cases
 
-Run `asc --suite checks --marketplace plugins list tracker` to list Pending Cases in the `tracker` Group. Omit the globs to inspect the whole Suite. Each Case ID appears once on its own line. An empty list prints nothing. Run it while the checkout is idle.
+Run `asc list --suite checks --marketplace plugins tracker` to list Pending Cases in the `tracker` Group. Omit the globs to inspect the whole Suite. Each Case ID appears once on its own line. An empty list prints nothing. Run it while the checkout is idle.
 
 A Pending Case needs a new agent Session in either Condition on at least one selected Agent Runtime. This includes Cases that have never run. A Version Mismatch or regrading alone does not put a Case on the list.
 
