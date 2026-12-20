@@ -2,6 +2,8 @@
 
 This package is the command line of Ascendo. It resolves paths relative to the current directory, parses arguments, and renders the reports of the Runner. It holds no rule of its own about Cases, Runs, or Verdicts.
 
+Command registration and help load no Ascendo package. Each action loads the Runner operation and presentation it needs.
+
 Node.js 26.5.0 is the first release with both text imports and the Map methods used to record Suite dependencies. The supported range is `^26.5.0`. The launcher enables Node's `--experimental-import-text` flag for Suite discovery. A process that calls the Runner directly must enable the same flag to import SQL and Markdown.
 
 ## Commands

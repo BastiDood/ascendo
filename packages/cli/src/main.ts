@@ -1,25 +1,9 @@
 #!/usr/bin/env -S node --experimental-import-text
 import { resolve } from 'node:path';
-import process, { cwd, env, stderr, stdout } from 'node:process';
-import { styleText } from 'node:util';
+import process, { cwd, stdout } from 'node:process';
 
-import { formatError } from '@ascendo/core';
-import { PARTS, partLabel, shortReportId } from '@ascendo/reporter';
-import { progressLine, reportLines, type Paint } from '@ascendo/reporter-ansi';
-import { clean } from '@ascendo/runner/clean/inlined';
-import { listCases } from '@ascendo/runner/list/inlined';
-import { listPins, setPin, pinConflictText } from '@ascendo/runner/pin';
-import { REFRESH_SCOPES, runSuite, type Mode, type RunOptions } from '@ascendo/runner/run/inlined';
-import { sync } from '@ascendo/runner/sync';
+import type { Mode, REFRESH_SCOPES } from '@ascendo/runner/run/inlined';
 import { Command, Option } from 'commander';
-
-import { runGate } from './gate.ts';
-import { importHtmlReporter } from './html.ts';
-import { waveNotice } from './progress.ts';
-import { sizeText } from './size.ts';
-
-// `styleText` checks the stream. Piped output and `NO_COLOR` therefore get plain text.
-const paint = ((format, text) => styleText(format, text, { stream: stdout })) satisfies Paint;
 
 const SUITE = new Option(
 	'--suite <directory>',
@@ -37,6 +21,7 @@ asc.command('list')
 	.description('List pending cases. Print one case ID per line.')
 	.argument('[globs...]', 'Select cases by ID or group.')
 	.action(async globs => {
+		const { listCases } = await import('@ascendo/runner/list/inlined');
 		const source = suiteSource();
 		for (const id of await listCases({ ...source, globs })) stdout.write(`${id}\n`);
 	});
@@ -48,6 +33,7 @@ asc.command('sync')
 			asc.error('--marketplace does not apply to sync.');
 		}
 
+		const { sync } = await import('@ascendo/runner/sync');
 		const { suite } = asc.opts();
 		const root = cwd();
 		const { output, servers, tools } = await sync({ root, suite: resolve(root, suite) });
@@ -72,6 +58,8 @@ asc.command('run')
 	);
 
 function modeCommand(mode: Mode, description: string) {
+	// Check the choices against the Runner without loading evaluation for help.
+	const scopes = ['all', 'baseline', 'plugin'] satisfies typeof REFRESH_SCOPES;
 	return new Command(mode)
 		.description(description)
 		.argument(
@@ -82,78 +70,17 @@ function modeCommand(mode: Mode, description: string) {
 			new Option(
 				'--refresh <scope>',
 				'Replace stored runs and their recordings for the selected cases in this scope.',
-			).choices(REFRESH_SCOPES),
+			).choices(scopes),
 		)
 		.action(async (globs, { refresh }) => {
 			const source = suiteSource();
 			using interrupt = new Interrupt();
 
-			// A broken install of the reporter fails before the suite runs.
-			const html = await importHtmlReporter();
-
-			let previousTotal = 0;
-
-			const runOptions = {
-				...source,
-				mode,
-				globs,
-				env,
-				signal: interrupt.signal,
-				onEvent(event) {
-					if (event.type === 'conflict') {
-						stderr.write(`${pinConflictText(event.conflict)}\n\n`);
-						return;
-					}
-
-					const { run: record, progress } = event;
-					const notice = waveNotice(previousTotal, progress.total);
-					previousTotal = progress.total;
-
-					if (typeof notice !== 'undefined') {
-						stderr.write(`${styleText('yellow', notice, { stream: stderr })}\n`);
-					}
-
-					stdout.write(`${progressLine(record, progress, paint)}\n`);
-				},
-				async present(reports, directory) {
-					for (const { harness, file, report } of reports) {
-						stdout.write(
-							`\n${paint('bold', `\`${harness}\``)}\n\n${reportLines(report, paint).join('\n')}\n`,
-						);
-						stdout.write(
-							`Report ${paint('bold', `\`${shortReportId(report.id)}\``)} of \`${harness}\`: \`${file}\`\n`,
-						);
-					}
-
-					if (typeof html !== 'undefined') {
-						for (const { harness, page } of await html.writeHtmlReports(
-							directory,
-							reports,
-						)) {
-							stdout.write(`HTML report of \`${harness}\`: \`${page}\`\n`);
-						}
-					}
-				},
-			} satisfies RunOptions;
-
-			try {
-				const { outcome } = await runSuite(
-					typeof refresh === 'undefined' ? runOptions : { ...runOptions, refresh },
-				);
-				const { code, messages } = runGate(outcome);
-				for (const message of messages) stderr.write(`${message}\n`);
-				process.exitCode = code;
-			} catch (error) {
-				if (
-					interrupt.signal.aborted &&
-					Error.isError(error) &&
-					error.name === 'AbortError'
-				) {
-					process.exitCode = 130;
-					return;
-				}
-				throw error;
-			}
+			const { run } = await import('./run/index.ts');
+			const options = { ...source, mode, globs, signal: interrupt.signal };
+			process.exitCode = await run(
+				typeof refresh === 'undefined' ? options : { ...options, refresh },
+			);
 		});
 }
 
@@ -175,37 +102,16 @@ pin.command('set')
 	.argument('<harness>', 'Harness ID.')
 	.argument('[id]', 'Report ID or unique prefix.')
 	.action(async (harness: string, prefix?: string) => {
-		const selection = { root: cwd(), harness };
-		const {
-			file,
-			pin: selected,
-			versions,
-		} = await (typeof prefix === 'undefined'
-			? setPin(selection)
-			: setPin({ ...selection, prefix }));
-
-		stdout.write(
-			`Selected report ${shortReportId(selected.report)} (${selected.startedAt}) of ${harness} at ${file}.\n`,
-		);
-
-		for (const part of PARTS) {
-			if (versions[part].length > 1) {
-				stderr.write(
-					`The pin of ${harness} mixes ${partLabel(part)} of the harness versions ${versions[part].join(', ')}.\n`,
-				);
-			}
-		}
+		const { select } = await import('./pin.ts');
+		await select(harness, prefix);
 	});
 
 pin.command('list')
 	.description('List retained Pins by evaluation time and mark the current Pin.')
 	.argument('<harness>', 'Harness ID.')
 	.action(async (harness: string) => {
-		const entries = await listPins(cwd(), harness);
-		if (entries.length === 0) stdout.write(`No Pins for ${harness}.\n`);
-		for (const { report, startedAt, current } of entries) {
-			stdout.write(`${startedAt}  ${report}${current ? '  (current)' : ''}\n`);
-		}
+		const { list } = await import('./pin.ts');
+		await list(harness);
 	});
 
 asc.command('clean')
@@ -218,19 +124,8 @@ asc.command('clean')
 		false,
 	)
 	.action(async ({ aggressive }) => {
-		const source = suiteSource();
-
-		const { sessions, bytes, directories } = await clean({
-			...source,
-			aggressive,
-		});
-
-		if (sessions > 0) {
-			stdout.write(`Deleted ${sessions.toString()} sessions (${sizeText(bytes)}).\n`);
-		}
-		for (const directory of directories) {
-			stdout.write(`Deleted ${directory}.\n`);
-		}
+		const { cleanSuite } = await import('./clean/index.ts');
+		await cleanSuite({ ...suiteSource(), aggressive });
 	});
 
 function suiteSource() {
@@ -262,5 +157,6 @@ class Interrupt implements Disposable {
 try {
 	await asc.parseAsync();
 } catch (error) {
+	const { formatError } = await import('@ascendo/core');
 	asc.error(formatError(error));
 }
