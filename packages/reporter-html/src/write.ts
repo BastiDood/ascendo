@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, parse } from 'node:path';
 
 import type { Report } from '@ascendo/reporter';
@@ -23,9 +23,9 @@ export async function writeReports(
 	const destination = join(directory, ASSETS);
 	await mkdir(destination, { recursive: true });
 	await finishWrites(
-		Object.entries(assets).map(async ([name, contents]) => {
-			await writeFile(join(destination, name), contents);
-		}),
+		Object.entries(assets).map(
+			async ([name, contents]) => await writeAsset(join(destination, name), contents),
+		),
 	);
 
 	return await finishWrites(
@@ -46,6 +46,43 @@ async function finishWrites<T>(writes: readonly Promise<T>[]) {
 		if (result.status === 'rejected') throw result.reason;
 		return result.value;
 	});
+}
+
+async function writeAsset(path: string, contents: string) {
+	const size = Buffer.byteLength(contents);
+	if (await hasAsset(path, size)) return;
+
+	const temporary = `${path}.${crypto.randomUUID()}.tmp`;
+
+	try {
+		await writeFile(temporary, contents, { flag: 'wx' });
+		await rename(temporary, path);
+	} catch (error) {
+		if (Error.isError(error) && 'code' in error && error.code === 'EEXIST') throw error;
+		await rm(temporary, { force: true });
+		// Windows can deny replacement when another Invocation has just published the asset.
+		if (
+			Error.isError(error) &&
+			'code' in error &&
+			error.code === 'EPERM' &&
+			(await hasAsset(path, size))
+		) {
+			return;
+		}
+		throw error;
+	}
+}
+
+/** The filename identifies the contents. A different size reveals a truncated asset. */
+async function hasAsset(path: string, size: number) {
+	try {
+		const file = await lstat(path);
+		if (!file.isFile()) throw new Error(`Expected a report asset file at \`${path}\`.`);
+		return file.size === size;
+	} catch (error) {
+		if (!Error.isError(error) || !('code' in error) || error.code !== 'ENOENT') throw error;
+		return false;
+	}
 }
 
 /** Where the page of a report goes and how it links the assets. A harness named `assets` stays apart from them. */
