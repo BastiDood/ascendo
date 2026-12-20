@@ -126,6 +126,20 @@ asc pin set codex a41c52e3  # Replace both IDs with those from your report.
 
 A failed grader requirement gives exit code 3. It takes precedence over a plugin regression against the pin (exit code 2). A stop takes precedence over both. A grader can exceed `enforcement.maxFailureRate` even without a pin. If a requirement needs a missing pin, the evidence is unresolved (exit code 4) unless a higher-priority outcome applies.
 
+## Ascendo via MCP
+
+To let an agent run your suite, install `@ascendo/mcp` alongside `@ascendo/cli`. Configure your MCP host to launch `asc mcp` over stdio from the project root. Name the server `ascendo`. Pass the same credentials you use for the CLI through the server environment.
+
+Only use trusted suites. Evaluations can incur charges. Ask your agent to list pending cases with `list_cases` or run the first wave by passing these arguments to `run_suite`.
+
+```json
+{ "mode": "lite" }
+```
+
+The agent can read saved JSON reports without starting new sessions. Install `@ascendo/reporter-html` for standalone HTML reports and the interactive report viewer.
+
+See [Ascendo via MCP](https://ascendo.run/docs/mcp/) for the CLI equivalents, task progress, and cancellation.
+
 ## Update a Skill
 
 Start with the Suite. Measure the current skill and its revision against the same Cases.
