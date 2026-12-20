@@ -1,8 +1,10 @@
 import { assert, describe, expect, test } from 'vitest';
 
+import { unionOf } from '#run/generation.ts';
+
 import type { CaseObservations } from './file.ts';
 import { conflictOf } from './guard.ts';
-import { observationsOf, unionOf } from './observed.ts';
+import { observationsOf } from './observed.ts';
 
 const TALLY = { runs: 3, total: 3 };
 

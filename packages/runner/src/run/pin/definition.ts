@@ -1,8 +1,8 @@
+import { serverDigests } from '#run/chain.ts';
 import { digestEntries, digestValue } from '#run/digest/index.ts';
 import { ownOverrides, type Case, type Turn } from '#run/discover/index.ts';
 import type { CodeDigests } from '#run/grade/index.ts';
 import type { Invocation } from '#run/invocation.ts';
-import { serverDigests } from '#run/launch.ts';
 import { startCopyOf } from '#run/starts.ts';
 
 const EMPTY_GRADERS = digestEntries([]);

@@ -2,7 +2,7 @@ import { compareCodeUnits } from '@ascendo/adapter/order';
 
 import type { Condition } from '#run/condition.ts';
 import type { ObservedDigests } from '#run/generation.ts';
-import { surfaceDigests } from '#run/plugin/index.ts';
+import { surfaceDigests } from '#run/plugin/set.ts';
 
 import type { CaseObservations, PlannedInputs } from './file.ts';
 
@@ -21,18 +21,6 @@ interface ObservingRun {
 	readonly case: string;
 	readonly condition: Condition;
 	readonly observed: ObservedDigests;
-}
-
-/** The union of the observations of one plugin set, such as those of a session and the turns that it continues. */
-export function unionOf(observations: readonly ObservedDigests[]) {
-	return {
-		whole: [...new Set(observations.flatMap(({ whole }) => whole))].sort(compareCodeUnits),
-		excerpts: Object.fromEntries(
-			observations
-				.flatMap(({ excerpts }) => Object.entries(excerpts))
-				.sort(([a], [b]) => compareCodeUnits(a, b)),
-		),
-	} satisfies ObservedDigests;
 }
 
 /**

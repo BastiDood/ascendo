@@ -33,7 +33,7 @@ import {
 
 export { caseDefinition } from './definition.ts';
 export { pinConflictOf, pinConflictText, PinConflictError, type PinConflict } from './guard.ts';
-export { observationsOf, unionOf } from './observed.ts';
+export { observationsOf } from './observed.ts';
 export { realFilesOf, sharedFilesOf } from './shared.ts';
 export {
 	casesOf,

@@ -6,21 +6,17 @@ import { type GradeContext, AscendoError } from '@ascendo/core';
 import type { Spell } from '@ascendo/core/harness';
 import type { JsonValue } from 'type-fest';
 
+import { caseChainKey, sessionKey, startAfter, worldStart, type Start } from './chain.ts';
 import type { Condition } from './condition.ts';
-import {
-	ownOverrides,
-	turnKey,
-	type Judge,
-	type Case,
-	type NamedGrader,
-	type Turn,
-} from './discover/index.ts';
+import { turnKey, type Judge, type Case, type NamedGrader, type Turn } from './discover/index.ts';
 import { readEvidence, writeEvidence } from './evidence.ts';
 import { readJson, readUnless, replaceDirectory, writeJson } from './files.ts';
 import {
 	checkGeneration,
 	chooseGeneration,
 	digestObserved,
+	minimumAttemptsOf,
+	unionOf,
 	type Generation,
 	type ObservedDigests,
 } from './generation.ts';
@@ -36,17 +32,8 @@ import { locationsOf, scrubbedCauses } from './history/index.ts';
 import { nameOf, sessionPathsOf, type SessionPaths } from './homes.ts';
 import type { Invocation } from './invocation.ts';
 import { namedTriggers, triggersOf } from './invoked.ts';
-import {
-	chainKey,
-	launch,
-	sessionKey,
-	startAfter,
-	worldStart,
-	type Launched,
-	type Start,
-} from './launch.ts';
+import { launch, type Launched } from './launch.ts';
 import { observeSession, type Disclosure, type Pessimization } from './observe/index.ts';
-import { unionOf } from './pin/index.ts';
 import type { AttemptJob, Chain, TurnJob } from './plan/index.ts';
 import { turnWarningsOf, type FinishedRun } from './report.ts';
 import { scoreRun } from './score/index.ts';
@@ -60,7 +47,6 @@ import {
 	type StoredSessionAttempt,
 } from './store.ts';
 import { createTrace, suiteCalls } from './trace.ts';
-import { FIRST_WAVE } from './wave.ts';
 
 /** What one attempt shares between its grading steps. */
 interface Graded {
@@ -207,27 +193,6 @@ async function chainOf(invocation: Invocation, { case: evalCase, condition, turn
 	return { start, chain: caseChainKey(invocation, { case: evalCase, condition }, start) };
 }
 
-/** The chain key of the sessions of a case in a condition from `start`. */
-export function caseChainKey(
-	invocation: Pick<Invocation, 'settings' | 'servers' | 'plugins'>,
-	{
-		case: { id, prompt, overrides, plugins },
-		condition,
-	}: Pick<Chain<Case>, 'case' | 'condition'>,
-	{ digest, world }: Pick<Start, 'digest' | 'world'>,
-) {
-	return chainKey(
-		invocation,
-		condition,
-		{ digest, world, plugins },
-		{
-			case: id,
-			prompt,
-			overrides: ownOverrides(overrides, invocation.settings.run.harness),
-		},
-	);
-}
-
 /**
  * The generation that every attempt of a chain uses in this invocation. It holds the completed
  * sessions of the generation. The first grant of the lock of the chain chooses it. `--refresh` deletes
@@ -295,20 +260,6 @@ export class ReplacedGenerationError extends AscendoError {
 		super(`Another invocation changed the stored sessions of ${id} (${condition}). Run again.`);
 		this.case = id;
 		this.condition = condition;
-	}
-}
-
-/**
- * A generation of the plugin condition needs the first wave to be reused, so that a reused case
- * carries at most the reuse bias of the first wave. The Baseline Condition
- * retains its partial Generations when all executed handlers still match.
- */
-export function minimumAttemptsOf(condition: Condition) {
-	switch (condition) {
-		case 'baseline':
-			return 0;
-		case 'plugin':
-			return FIRST_WAVE;
 	}
 }
 

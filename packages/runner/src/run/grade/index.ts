@@ -8,9 +8,8 @@ import { judge, tally, type Ballot, type Judged, type JudgeContext } from './jud
 import type { Score } from './score.ts';
 
 export { codeDigests, graderSources, type CodeDigests } from './digest.ts';
-export { judgeDigests, SharedEvidence, Verdict } from './judge.ts';
+export { judgeDigests, SharedEvidence } from './judge.ts';
 export type { Ballot, JudgeContext, Judged, JudgeDigests, JudgeSession } from './judge.ts';
-export { Score } from './score.ts';
 
 /** The run that a grader grades, so that a failure names it. */
 export interface GradedRun {

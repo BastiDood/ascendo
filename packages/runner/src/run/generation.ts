@@ -2,8 +2,24 @@ import { compareCodeUnits } from '@ascendo/adapter/order';
 import type { ChosenGeneration, ObservedDigests, Reuse } from '@ascendo/reporter';
 import { greatest, least } from 'd3-array';
 
+import type { Condition } from './condition.ts';
 import type { Observed } from './observe/index.ts';
 import type { PluginDigests } from './plugin/index.ts';
+import { FIRST_WAVE } from './wave.ts';
+
+/**
+ * A generation of the plugin condition needs the first wave to be reused, so that a reused case
+ * carries at most the reuse bias of the first wave. The Baseline Condition
+ * retains its partial Generations when all executed handlers still match.
+ */
+export function minimumAttemptsOf(condition: Condition) {
+	switch (condition) {
+		case 'baseline':
+			return 0;
+		case 'plugin':
+			return FIRST_WAVE;
+	}
+}
 
 /** The sessions of a chain that share one generation. They are in `sessions/<chain>/<number>/` or `turns/<chain>/<number>/`. */
 export interface Generation {
@@ -225,4 +241,16 @@ function rerunOf(checked: readonly CheckedGeneration[]) {
 	return typeof first === 'undefined'
 		? ({ type: 'incomplete', completed: closest.completed } satisfies Reuse)
 		: ({ type: 'changed', excerpts: [first, ...rest] } satisfies Reuse);
+}
+
+/** The union of the observations of one plugin set, such as those of a session and the turns that it continues. */
+export function unionOf(observations: readonly ObservedDigests[]) {
+	return {
+		whole: [...new Set(observations.flatMap(({ whole }) => whole))].sort(compareCodeUnits),
+		excerpts: Object.fromEntries(
+			observations
+				.flatMap(({ excerpts }) => Object.entries(excerpts))
+				.sort(([a], [b]) => compareCodeUnits(a, b)),
+		),
+	} satisfies ObservedDigests;
 }

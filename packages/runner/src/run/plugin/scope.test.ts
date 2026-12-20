@@ -2,14 +2,8 @@ import type { Excerpt, Activation, PluginFiles, PluginScope } from '@ascendo/cor
 import type { JsonObject } from 'type-fest';
 import { describe, expect, test } from 'vitest';
 
-import {
-	checkScope,
-	fullDigest,
-	scopeDigest,
-	pluginDigests,
-	surfaceDigest,
-	surfaceDigests,
-} from './scope.ts';
+import { checkScope, fullDigest, scopeDigest, pluginDigests, surfaceDigest } from './scope.ts';
+import { surfaceDigests } from './set.ts';
 
 const encoder = new TextEncoder();
 

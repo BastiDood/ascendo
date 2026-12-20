@@ -18,8 +18,6 @@ import type { HarnessSettings } from '#run/settings.ts';
 
 import { graderDigest } from './digest.ts';
 
-export { VoteVerdict as Verdict } from '@ascendo/reporter';
-
 const SYSTEM_PROMPT = [
 	'You grade one run of an AI agent.',
 	'`<grading_criteria>` holds the only criteria that the run must meet.',

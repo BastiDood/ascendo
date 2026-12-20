@@ -11,6 +11,8 @@ These subsystems document their own contract:
 
 ## Invocation Lifetime
 
+List, clean, and run share the rules for Chain Keys and Generation reuse. Only run loads Session execution and scoring.
+
 The inlined entries for run, list, and clean discover the Suite once in the caller's module cache. The CLI uses them once per process. A long-lived caller uses the isolated entry of each operation. Each Invocation gets a fresh worker so that discovery observes all transitive imports and hashes the source that actually executes. The caller enables Node text imports for Suite discovery.
 
 Both entry points take the checkout lock in the caller. List and clean require exclusive access. A busy checkout rejects either operation before a worker starts. A run waits for shared access and holds it through presentation. Only the work that loads the Suite moves to the worker. The caller keeps its callbacks and forwards cancellation to the active Invocation.

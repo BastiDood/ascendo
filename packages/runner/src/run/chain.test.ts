@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest';
 
+import { chainKey } from './chain.ts';
 import { ServerDatabase } from './database.ts';
 import type { ObservedCopy } from './invocation.ts';
-import { chainKey } from './launch.ts';
 import type { Server } from './servers/index.ts';
 
 const docs = serverOf('docs');

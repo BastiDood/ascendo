@@ -33,7 +33,7 @@ export {
 	splitFrontMatter,
 } from '@ascendo/adapter/plugin';
 export type { LoadedSource } from './loaded.ts';
-export { checkScope, surfaceDigests, type PluginDigests } from './scope.ts';
+export { checkScope, type PluginDigests } from './scope.ts';
 export { declaredReadsOf, DeclaredReadsError, type DeclaredReads } from './reads.ts';
 
 const MARKETPLACE_FILE = '.claude-plugin/marketplace.json';

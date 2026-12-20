@@ -5,6 +5,7 @@ import { join, relative } from 'node:path';
 import { settleAll } from '@ascendo/adapter/settle';
 import type { Message, WorkspaceChange } from '@ascendo/core';
 import type { ExcerptId } from '@ascendo/core/harness';
+import { VoteVerdict } from '@ascendo/reporter';
 import { z } from 'zod';
 
 import { logsDirectory, storeDirectory } from '#artifacts.ts';
@@ -21,7 +22,8 @@ import {
 	type StoredAttempt,
 	type StoredGeneration,
 } from './generation.ts';
-import { Score, Verdict, type Judged } from './grade/index.ts';
+import type { Judged } from './grade/index.ts';
+import { Score } from './grade/score.ts';
 import { readRecordingMeta, replaceLocations, type Locations } from './history/index.ts';
 import { forEachInPool } from './pool/index.ts';
 import { SessionDescription, statusOf } from './session.ts';
@@ -83,7 +85,7 @@ export interface Entry<Value> {
 const StoredJudgement = z.strictObject({
 	/** The version of the judge harness that cast the votes. */
 	version: z.string(),
-	verdicts: z.array(Verdict),
+	verdicts: z.array(VoteVerdict),
 	sessions: z.array(
 		z.strictObject({ judge: z.string(), vote: z.number(), session: SessionDescription }),
 	),

@@ -3,8 +3,9 @@ import { join } from 'node:path';
 import { settleAll } from '@ascendo/adapter/settle';
 import { AscendoError } from '@ascendo/core';
 
+import { turnChainKey, sessionKey, startAfter, worldStart, type Start } from './chain.ts';
 import type { Condition } from './condition.ts';
-import { ownOverrides, turnKey, type Turn } from './discover/index.ts';
+import { turnKey, type Turn } from './discover/index.ts';
 import { writeEvidence } from './evidence.ts';
 import { chooseGeneration, digestObserved, type Generation } from './generation.ts';
 import {
@@ -19,15 +20,7 @@ import {
 } from './history/index.ts';
 import type { SessionPaths } from './homes.ts';
 import type { Invocation } from './invocation.ts';
-import {
-	chainKey,
-	launch,
-	sessionKey,
-	startAfter,
-	worldStart,
-	type Launched,
-	type Start,
-} from './launch.ts';
+import { launch, type Launched } from './launch.ts';
 import { lockChain } from './lock/index.ts';
 import { observeSession } from './observe/index.ts';
 import type { TurnJob } from './plan/index.ts';
@@ -90,26 +83,6 @@ export async function recordTurn(invocation: Invocation, job: TurnJob<Turn>) {
 				),
 		));
 	return await copyRecording(recording, join(invocation.recordingCopies, crypto.randomUUID()));
-}
-
-/** The chain key of the recordings of a turn in a condition from `start`. */
-export function turnChainKey(
-	invocation: Pick<Invocation, 'settings' | 'servers' | 'plugins'>,
-	{ turn, condition }: Pick<TurnJob<Turn>, 'turn' | 'condition'>,
-	{ digest, world }: Pick<Start, 'digest' | 'world'>,
-) {
-	return chainKey(
-		invocation,
-		condition,
-		{ digest, world, plugins: turn.plugins },
-		{
-			recordingFormat: 3,
-			conversation: turn.conversation.id,
-			turn: turn.id,
-			prompt: turn.prompt,
-			overrides: ownOverrides(turn.overrides, invocation.settings.run.harness),
-		},
-	);
 }
 
 /** Where a turn records: its start, its store entry, and its home. */

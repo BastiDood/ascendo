@@ -115,25 +115,6 @@ export function pluginDigests(plugin: ScopedPlugin, full: string, reads: Declare
 	} satisfies PluginDigests;
 }
 
-/** A plugin of a set with its digests. */
-interface DigestedPlugin {
-	readonly scope: Pick<PluginScope, 'executes'>;
-	readonly digests: Pick<PluginDigests, 'full' | 'surface' | 'scope'>;
-}
-
-/**
- * The surface digest and the scope digest of each plugin of a set in set order. A process of a
- * plugin can read the files of every plugin of the session. When any plugin of the set runs code,
- * every plugin of the set has its full digest as its surface digest.
- */
-export function surfaceDigests(set: readonly DigestedPlugin[]) {
-	const executes = set.some(({ scope }) => scope.executes);
-	return set.values().map(({ digests }) => ({
-		surface: executes ? digests.full : digests.surface,
-		scope: digests.scope,
-	}));
-}
-
 /** The digest of the surface: every excerpt that the scope does not list as on demand and the entry. */
 export function surfaceDigest({ scope, files, entry }: ScopedPlugin) {
 	const claimed = new Map<string, Set<ExcerptPart>>();
