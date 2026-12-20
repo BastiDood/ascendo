@@ -1,15 +1,11 @@
 import { compareCodeUnits } from '@ascendo/adapter/order';
 import { AscendoError } from '@ascendo/core';
 
-import { listReports, type ReportFile } from '#report.ts';
+import { listReports, loadReport, type ReportFile } from '#report.ts';
 import { HarnessId } from '#run/harness-id.ts';
 import { ownCheckout, shareCheckout } from '#run/lock/index.ts';
-import { mergeRunVersions } from '#run/stale.ts';
-import { accepts } from '#schema.ts';
-
-import { pinOf } from './compare.ts';
-import type { Pin } from './file.ts';
-import { pinConflictOf, PinConflictError } from './guard.ts';
+import type { Pin } from '#run/pin/file.ts';
+import { pinConflictOf, PinConflictError } from '#run/pin/guard.ts';
 import {
 	loadSnapshot,
 	readPin,
@@ -19,31 +15,24 @@ import {
 	snapshotNames,
 	snapshotEntries,
 	type Snapshot,
-} from './history.ts';
+} from '#run/pin/history.ts';
+import { mergeRunVersions } from '#run/stale.ts';
+import { accepts } from '#schema.ts';
+
 import {
 	latestReport,
 	pickSource,
+	pinOf,
 	pinnableOf,
 	PinSourceError,
-	readPinSource,
+	pinSourceOf,
 	recentReports,
 	type FullSource,
 	type Rejection,
 } from './source.ts';
 
-export { caseDefinition } from './definition.ts';
-export { pinConflictOf, pinConflictText, PinConflictError, type PinConflict } from './guard.ts';
-export { observationsOf } from './observed.ts';
-export { realFilesOf, sharedFilesOf } from './shared.ts';
-export {
-	casesOf,
-	comparePin,
-	type PinChange,
-	type PinComparison,
-	type SettingChange,
-} from './compare.ts';
-export { readPin } from './history.ts';
-export { InvalidPinError, type Pin, type PinInputs, type PlannedInputs } from './file.ts';
+export { pinConflictText, PinConflictError, type PinConflict } from '#run/pin/guard.ts';
+export { InvalidPinError } from '#run/pin/file.ts';
 export { PinSourceError, type Rejection } from './source.ts';
 
 interface PinSelection {
@@ -71,7 +60,6 @@ async function promote({ root, harness, prefix }: PinSelection) {
 	using _ = await ownCheckout(root);
 
 	const files = await listReports(root, harness);
-	const read = readPinSource.bind(null, harness);
 
 	if (typeof prefix === 'undefined') {
 		const latest = await latestReport(files, read);
@@ -88,10 +76,10 @@ async function promote({ root, harness, prefix }: PinSelection) {
 	if (choice.mode === 'lite') return reject({ reason: 'lite', prefix });
 
 	const source = pinnableOf(await read(choice));
+
 	return typeof source === 'string'
 		? reject({ reason: source, prefix }, choice)
 		: await retainReport(root, source);
-
 	function reject(rejection: Rejection, skip?: ReportFile) {
 		return {
 			rejection,
@@ -101,6 +89,10 @@ async function promote({ root, harness, prefix }: PinSelection) {
 					: await recentReports(files, read, skip);
 			},
 		};
+	}
+
+	async function read(file: ReportFile) {
+		return pinSourceOf(await loadReport(harness, file));
 	}
 }
 

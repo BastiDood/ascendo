@@ -9,14 +9,12 @@ import {
 	type Disclosure,
 	type Enforcement,
 	type Finding,
-	type FinishedRun,
 	type HarnessVersions,
 	type InterruptedRun,
 	type Mode,
 	type Pessimization,
 	type PinComparison,
 	type PinConflict,
-	type PinInputs,
 	type PlannedInputs,
 	type Report,
 	type ReportedCase,
@@ -35,7 +33,7 @@ import type { Writable } from 'type-fest';
 import { compareRequirements } from './comparisons.ts';
 import type { Case } from './discover/index.ts';
 import type { GradedRun } from './grade/index.ts';
-import { casesOf, comparePin, observationsOf, type Pin } from './pin/index.ts';
+import { compareWithPin, type Pin } from './pin/compare/index.ts';
 import type { PlannedTurn } from './plan/index.ts';
 import {
 	compareCases,
@@ -49,7 +47,7 @@ import {
 	POWER,
 	TARGET,
 } from './score/index.ts';
-import { staleRunsOf, VersionCollector } from './stale.ts';
+import { staleRunsOf } from './stale.ts';
 import type { ChainGeneration } from './store.ts';
 import { FIRST_WAVE } from './wave.ts';
 
@@ -146,16 +144,7 @@ export function buildReport({
 	const finished = sorted.filter(run => run.status !== 'interrupted');
 	const compared = compareCases(summarizeCases(cases, finished), finished);
 	const roots = recordingRoots(cases);
-	const inputs = {
-		...shared,
-		versions: versionsOf(finished),
-		observed: observationsOf(shared, finished),
-	} satisfies PinInputs;
-
-	let pin: PinComparison | undefined;
-	if (typeof pinned !== 'undefined') {
-		pin = comparePin(pinned, inputs, casesOf(compared, inputs.definitions), roots);
-	}
+	const { inputs, pin } = compareWithPin({ shared, finished, compared, roots, pinned });
 
 	const report: Writable<Report> = {
 		version: REPORT_VERSION,
@@ -211,18 +200,6 @@ export function recordingRoots(cases: Iterable<Pick<ReportCaseInput, 'id' | 'con
 		roots.set(id, root);
 	}
 	return roots;
-}
-
-/** The harness versions behind the completed runs of each condition, which a pin holds. */
-function versionsOf(runs: Iterable<FinishedRun>) {
-	const collectors = { baseline: new VersionCollector(), plugin: new VersionCollector() };
-	for (const { status, condition, versions } of runs) {
-		if (status === 'completed') collectors[condition].add(versions);
-	}
-	return {
-		baseline: collectors.baseline.collect(),
-		plugin: collectors.plugin.collect(),
-	};
 }
 
 function reportedCases(

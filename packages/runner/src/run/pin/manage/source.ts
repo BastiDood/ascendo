@@ -7,17 +7,18 @@ import {
 } from '@ascendo/reporter';
 import { z } from 'zod';
 
-import { loadReport, type ReportFile } from '#report.ts';
+import type { ReportFile } from '#report.ts';
+import { PIN_VERSION, type Pin, type PinInputs } from '#run/pin/file.ts';
+import type { Snapshot } from '#run/pin/history.ts';
 import { shortReportId } from '#run/report-id.ts';
 import { roleLabel } from '#run/role.ts';
-
-import type { SourceCase, PinSource } from './compare.ts';
-import type { Snapshot } from './history.ts';
 
 /** How many complete `full` reports a rejection lists to pick from. */
 const RECENT = 5;
 
-export interface FullSource extends PinSource, Pick<Report, 'version' | 'globs'> {
+export interface FullSource extends Pick<Report, 'id' | 'startedAt' | 'version' | 'globs'> {
+	readonly inputs: PinInputs;
+	readonly cases: Pin['cases'];
 	readonly stopped?: Report['stopped'];
 	readonly mode: 'full';
 	readonly verdicts: readonly Pick<RoleVerdict, 'role' | 'verdict'>[];
@@ -158,14 +159,13 @@ export async function recentReports(
 	return found;
 }
 
-/** Read a local report of this Harness whose contents agree with its filename. */
-export async function readPinSource(harness: string, file: ReportFile) {
-	const report = await loadReport(harness, file);
+export function pinSourceOf(report: Report | undefined) {
 	if (report?.mode !== 'full') return;
 
 	const { version, id, startedAt, inputs, globs, verdicts, stopped } = report;
-	const cases: SourceCase[] = [];
-	for (const { id: caseId, role, baseline, plugin, triggers } of report.cases) {
+	// The current Suite supplies each Role when it compares against this Pin.
+	const cases: Pin['cases'] = [];
+	for (const { id: caseId, baseline, plugin, triggers } of report.cases) {
 		if (!Object.hasOwn(inputs.definitions, caseId) || !Object.hasOwn(inputs.observed, caseId)) {
 			return;
 		}
@@ -181,7 +181,7 @@ export async function readPinSource(harness: string, file: ReportFile) {
 			baseline: baseline.graders.map(graderTally),
 			plugin: plugin.graders.map(graderTally),
 		};
-		let graders: SourceCase['graders'];
+		let graders: Pin['cases'][number]['graders'];
 		try {
 			graders = GraderTallies.parse(tallies);
 		} catch (error) {
@@ -190,7 +190,6 @@ export async function readPinSource(harness: string, file: ReportFile) {
 		}
 		cases.push({
 			id: caseId,
-			role,
 			definition: definition.digest,
 			observed,
 			graders,
@@ -209,6 +208,25 @@ export async function readPinSource(harness: string, file: ReportFile) {
 		stopped,
 		cases,
 	} satisfies FullSource;
+}
+
+export function pinOf({
+	id,
+	startedAt,
+	// Each case holds its own definition and observations. The observations hold the digests when its runs ran.
+	inputs: { definitions: _definitions, observed: _observed, plugins, ...pinned },
+	cases,
+}: FullSource) {
+	return {
+		version: PIN_VERSION,
+		report: id,
+		startedAt,
+		...pinned,
+		plugins: Object.fromEntries(
+			Object.entries(plugins).map(([name, { full }]) => [name, full]),
+		),
+		cases,
+	} satisfies Pin;
 }
 
 function graderTally({ id, summary: { runs, total, passes } }: GraderSummary) {

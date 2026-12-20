@@ -9,7 +9,7 @@ export default defineConfig({
 		'clean/inlined': 'src/clean/inlined.ts',
 		'clean/isolated': 'src/clean/isolated.ts',
 		worker: 'src/worker.ts',
-		pin: 'src/pin.ts',
+		pin: 'src/run/pin/manage/index.ts',
 		report: 'src/reports.ts',
 		sync: 'src/sync/sync.ts',
 	},

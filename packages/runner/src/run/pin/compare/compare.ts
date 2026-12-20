@@ -3,12 +3,11 @@ import type { PinChange, PinComparison } from '@ascendo/reporter';
 
 import { CONDITIONS, type Condition } from '#run/condition.ts';
 import { digestValue } from '#run/digest/index.ts';
+import type { Pin, PinInputs } from '#run/pin/file.ts';
 import type { PlannedTurn } from '#run/plan/index.ts';
 import type { Role } from '#run/role.ts';
 import { judgeRoles, NON_REGRESSION, type JudgedCase, type Tally } from '#run/score/index.ts';
 import { PARTS } from '#run/stale.ts';
-
-import { PIN_VERSION, type CaseObservations, type Pin, type PinInputs } from './file.ts';
 
 /** A case of a report with its definition and the tallies of both conditions. */
 export interface PinCase {
@@ -18,25 +17,6 @@ export interface PinCase {
 	readonly baseline: Tally;
 	readonly plugin: Tally;
 }
-
-type PinnedGraders = NonNullable<Pin['cases'][number]['graders']>;
-
-/** A case of a pinned report with what its runs observed. */
-export interface SourceCase extends PinCase {
-	readonly graders?: PinnedGraders;
-	readonly plugin: Pin['cases'][number]['plugin'];
-	readonly observed: CaseObservations;
-}
-
-/** A complete `full` report as `asc pin` reads it. */
-export interface PinSource {
-	readonly id: string;
-	readonly startedAt: string;
-	readonly inputs: PinInputs;
-	readonly cases: readonly SourceCase[];
-}
-
-export type { PinChange, PinComparison, SettingChange } from '@ascendo/reporter';
 
 /** What a report summarizes of a case. */
 interface ReportCase {
@@ -65,26 +45,6 @@ function definitionOf(definitions: PinInputs['definitions'], id: string) {
 	const definition = definitions[id];
 	if (typeof definition === 'undefined') throw new TypeError(`The report defines no case ${id}.`);
 	return definition.digest;
-}
-
-export function pinOf({
-	id,
-	startedAt,
-	// Each case holds its own definition and observations. The observations hold the digests when its runs ran.
-	inputs: { definitions: _definitions, observed: _observed, plugins, ...pinned },
-	cases,
-}: PinSource) {
-	return {
-		version: PIN_VERSION,
-		report: id,
-		startedAt,
-		...pinned,
-		plugins: Object.fromEntries(
-			Object.entries(plugins).map(([name, { full }]) => [name, full]),
-		),
-		// The role is read from the current suite, so that a pin survives a change of role.
-		cases: cases.map(({ role: _role, ...entry }) => entry),
-	} satisfies Pin;
 }
 
 /** Only a case whose definition matches the pin measures the same thing as its pinned runs. */

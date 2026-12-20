@@ -4,12 +4,12 @@ import {
 	type ComparisonDecision,
 	type Difference,
 	type PassCount,
+	type PinComparison,
 	type Policy,
 	type Requirement,
 } from '@ascendo/reporter';
 
 import type { Condition } from './condition.ts';
-import type { PinComparison } from './pin/index.ts';
 import type { ComparedCaseSummary } from './score/index.ts';
 
 interface Evidence {

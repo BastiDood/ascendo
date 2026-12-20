@@ -76,7 +76,7 @@
 		"./clean/isolated": "./src/clean/isolated.ts",
 		"./list/inlined": "./src/list/inlined.ts",
 		"./list/isolated": "./src/list/isolated.ts",
-		"./pin": "./src/pin.ts",
+		"./pin": "./src/run/pin/manage/index.ts",
 		"./report": "./src/reports.ts",
 		"./run/inlined": "./src/run/inlined.ts",
 		"./run/isolated": "./src/run/isolated.ts",

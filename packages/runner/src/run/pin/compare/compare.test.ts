@@ -1,11 +1,11 @@
 import { commandOutcome } from '@ascendo/reporter';
 import { assert, describe, expect, test } from 'vitest';
 
+import { ConditionGraders, PIN_VERSION, Pin, type PinInputs } from '#run/pin/file.ts';
 import type { PlannedTurn } from '#run/plan/index.ts';
 import { caseEnforcement } from '#run/report.ts';
 
 import { comparePin, type PinCase } from './compare.ts';
-import { ConditionGraders, PIN_VERSION, Pin, type PinInputs } from './file.ts';
 
 test('rejects a duplicate Grader ID within a Condition', () => {
 	expect.assertions(1);

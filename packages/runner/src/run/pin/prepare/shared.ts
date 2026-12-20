@@ -10,7 +10,7 @@ import type { Case } from '#run/discover/index.ts';
 import type { Memo } from '#run/memo.ts';
 
 /** The plugins by name, the project, and its suite. */
-export interface SharedSources {
+interface SharedSources {
 	readonly root: string;
 	readonly suite: string;
 	readonly modules: ModuleGraph;

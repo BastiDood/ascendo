@@ -19,14 +19,7 @@ import { Ledger } from './ledger.ts';
 import { ChainLocks, lockChain } from './lock/index.ts';
 import { Memo } from './memo.ts';
 import { maxRunsOf, type Mode } from './mode.ts';
-import {
-	caseDefinition,
-	pinConflictOf,
-	readPin,
-	realFilesOf,
-	sharedFilesOf,
-	type PlannedInputs,
-} from './pin/index.ts';
+import { preparePins, type PreparePin } from './pin/prepare/index.ts';
 import {
 	attemptsOf,
 	planChains,
@@ -81,8 +74,7 @@ interface SharedRun extends Pick<
 	/** The most runs of each case in each condition that the waves of a role plan, which the mode caps. */
 	readonly maxRuns: number;
 	readonly scheduler: Scheduler;
-	/** The files that each case shares with the plugins that it loads. */
-	readonly sharedFiles: Memo<Case, Promise<readonly string[]>>;
+	readonly preparePin: PreparePin;
 }
 
 /**
@@ -107,13 +99,6 @@ export async function evaluate(
 	const cases = selectCases(discovered, globs);
 	const starts = await copyStarts(modules, cases, join(directory, '+workspaces'));
 
-	const sources = {
-		root,
-		suite,
-		modules,
-		plugins: new Map(loaded.plugins.map(plugin => [plugin.name, plugin])),
-		files: new Memo(realFilesOf),
-	};
 	const shared: SharedRun = {
 		root,
 		mode,
@@ -138,7 +123,7 @@ export async function evaluate(
 		listings,
 		starts,
 		codeDigests: codeDigests(servers, graderSources(modules)),
-		sharedFiles: new Memo(async evalCase => await sharedFilesOf(sources, evalCase)),
+		preparePin: preparePins({ root, suite, modules, plugins: loaded.plugins }),
 	};
 
 	// Every harness reads its pin before any session runs, so that a broken pin costs nothing.
@@ -196,7 +181,7 @@ async function startHarness(
 		listings,
 		starts,
 		codeDigests,
-		sharedFiles,
+		preparePin,
 	}: SharedRun,
 	harness: Harness,
 	cases: readonly Case[],
@@ -253,7 +238,7 @@ async function startHarness(
 		stop,
 		cases,
 		chains: planChains({ cases, conditions: CONDITIONS }),
-		pinContext: await pinContextOf(invocation, sharedFiles, cases),
+		pinContext: await preparePin(invocation, cases),
 	};
 }
 
@@ -396,45 +381,6 @@ async function runWave(
 			return run;
 		}),
 	);
-}
-
-/** What the invocation compares with the pin. The definitions read the same memoized digests as the session keys. */
-async function pinContextOf(
-	invocation: Invocation,
-	sharedFiles: SharedRun['sharedFiles'],
-	cases: readonly Case[],
-) {
-	const { run } = invocation.settings;
-	const [definitions, pinned] = await Promise.all([
-		Promise.all(
-			cases.map(async evalCase => {
-				const [digest, shared] = await Promise.all([
-					caseDefinition(invocation, evalCase),
-					sharedFiles.get(evalCase),
-				]);
-				return [evalCase.id, { digest, plugins: evalCase.plugins, shared }] as const;
-			}),
-		),
-		readPin(invocation.root, run.harness),
-	]);
-
-	const inputs = {
-		plugins: Object.fromEntries(
-			invocation.plugins.values().map(({ name, scope, digests }) => [
-				name,
-				{
-					full: digests.full,
-					surface: digests.surface,
-					scope: digests.scope,
-					executes: scope.executes,
-					excerpts: Object.fromEntries(digests.excerpts),
-				},
-			]),
-		),
-		run,
-		definitions: Object.fromEntries(definitions),
-	} satisfies PlannedInputs;
-	return { inputs, pinned, conflict: pinConflictOf(run.harness, inputs, pinned) };
 }
 
 /** The other attempts still report. One failure thus costs only its own run. */

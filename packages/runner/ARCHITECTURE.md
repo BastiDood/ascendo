@@ -11,7 +11,7 @@ These subsystems document their own contract:
 
 ## Invocation Lifetime
 
-List, clean, and run share the rules for Chain Keys and Generation reuse. Only run loads Session execution and scoring.
+List, clean, and run share the rules for Chain Keys and Generation reuse. Only run loads Session execution and scoring. Pin selection uses the tallies and Observations of a saved report. The next run compares them with the current Suite.
 
 The inlined entries for run, list, and clean discover the Suite once in the caller's module cache. The CLI uses them once per process. A long-lived caller uses the isolated entry of each operation. Each Invocation gets a fresh worker so that discovery observes all transitive imports and hashes the source that actually executes. The caller enables Node text imports for Suite discovery.
 
