@@ -641,6 +641,7 @@ TypeScript cannot read the file system. The sync operation writes the declaratio
 - The project `tsconfig.json` must include `.ascendo/local/types/**/*.d.ts`.
 - The types are not committed. `asc sync` rebuilds them in milliseconds.
 - The sync operation fails when the Suite is not a directory.
+- Each sync replaces the generated declaration atomically. If two syncs overlap, the last replacement wins.
 - It also writes `.ascendo/.gitignore`. The file is part of the generated output. Ascendo rewrites it on every sync. The author therefore does not edit it. Only the sync operation generates the types and `.ascendo/.gitignore`. Other commands do not.
 
 ## Errors

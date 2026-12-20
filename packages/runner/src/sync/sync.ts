@@ -1,5 +1,6 @@
-import { glob, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { glob, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, relative } from 'node:path';
+import { locks } from 'node:worker_threads';
 
 import { toPosix } from '@ascendo/adapter/paths';
 import { sum } from 'd3-array';
@@ -36,10 +37,19 @@ export async function sync({ root, suite }: SyncOptions) {
 	const servers = planServers(imports, root, suite, paths);
 	const source = renderServers(config, servers);
 	const output = join(root, OUTPUT);
-	await prepareArtifacts(root);
-	await mkdir(dirname(output), { recursive: true });
-	await writeFile(output, source);
+	await locks.request(output, async () => {
+		await prepareArtifacts(root);
+		await mkdir(dirname(output), { recursive: true });
+		// Concurrent syncs can generate different declarations for the same project.
+		const staged = `${output}.${crypto.randomUUID()}.tmp`;
 
+		try {
+			await writeFile(staged, source, { flag: 'wx' });
+			await rename(staged, output);
+		} finally {
+			await rm(staged, { force: true });
+		}
+	});
 	const tools = sum(servers, ({ tools: { length } }) => length);
 	return { output, servers: servers.length, tools };
 }
