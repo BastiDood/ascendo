@@ -4,6 +4,13 @@ This package renders a report as a static HTML page with interactive islands. It
 
 The HTML reporter accepts completed reports and the output directory from the caller. It writes each page from the saved data without executing the Suite or consulting the Store.
 
+## Section Rendering
+
+The renderer accepts a report and a section path. The paths are `summary` for the header and totals, `summary/settings` for the settings panel, `verdicts` for the comparisons, and `cases` for the Case list. Each view uses the same components as the full page. A report without comparisons omits the Verdicts section.
+
+- A fragment contains only the markup of the selected section. The host supplies the stylesheet. Timestamps stay in UTC. The fragment contains no hydration scripts or island markers.
+- A document shows the whole report by default. It can also show one section in its own page. Both forms load the stylesheet and hydrate the islands.
+
 ## Assets
 
 The pages of one reporter version share one script and one stylesheet in `.ascendo/local/html/assets/`:

@@ -1,7 +1,10 @@
 import { getHydrationWriter } from '@solidjs/web';
-import { Hydration, createUniqueId } from 'solid-js';
+import { Hydration, createUniqueId, createContext, useContext } from 'solid-js';
 
 import { islands, propsKey, type IslandName, type IslandProps } from './islands.ts';
+
+/** Fragments have no browser script to hydrate the server markup. */
+export const StaticFragment = createContext(false);
 
 /**
  * An interactive part of a static page. The marker carries the island and its ID. Solid serializes
@@ -13,10 +16,13 @@ import { islands, propsKey, type IslandName, type IslandProps } from './islands.
  * creates new elements instead of claiming the server markup.
  */
 export function Island<K extends IslandName>({ name, props }: { name: K; props: IslandProps<K> }) {
+	const { component: Component } = islands[name];
+
+	if (useContext(StaticFragment)) return <Component {...props} />;
+
 	const id = createUniqueId();
 	getHydrationWriter()?.write(propsKey(id), props);
 
-	const { component: Component } = islands[name];
 	return (
 		<div class="contents" data-island={name} data-island-id={id}>
 			<Hydration id={id}>

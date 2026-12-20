@@ -6,6 +6,8 @@ import type { JSX } from '@solidjs/web';
 import { Show } from 'solid-js';
 import { cn } from 'tailwind-variants';
 
+import type { ReportSection } from '#render/contract.ts';
+
 import { CaseLegend, CaseLegendPanel, CaseList } from './cases/index.tsx';
 import { Island } from './island.tsx';
 import { SettingsTable } from './settings/index.tsx';
@@ -13,57 +15,32 @@ import { SummaryStrip } from './summary/index.tsx';
 import { groupsOf, VerdictBadges, VerdictTable } from './verdicts/index.tsx';
 import { PinChangesButton, PinChangesPanel, PinIdentity } from './verdicts/pin.tsx';
 
-/**
- * Static except for its islands, which hydrate in the browser. It renders only on the server. Every
- * section starts open and folds into its title on request. The verdicts decide; the cases explain
- * them from each role down to each attempt.
- */
-export function Page({ report }: { report: Report }) {
-	const groups = groupsOf(report);
-	const { pin } = report;
+interface ReportProps {
+	readonly report: Report;
+}
+
+export function Page({ report }: ReportProps) {
 	return (
 		<div class="min-h-screen bg-background text-foreground tabular-nums">
 			<Header report={report} />
 			<main class="space-y-2 px-3 py-2">
-				<Show when={groups.length > 0}>
-					<Section
-						title="Verdicts"
-						aside={
-							<Show when={pin} keyed>
-								{pin => (
-									<>
-										<PinIdentity pin={pin} />
-										<PinChangesButton pin={pin} />
-									</>
-								)}
-							</Show>
-						}
-						summary={<VerdictBadges verdicts={report.verdicts} />}
-						detached={
-							<Show when={pin} keyed>
-								{pin => <PinChangesPanel pin={pin} />}
-							</Show>
-						}
-					>
-						<VerdictTable
-							groups={groups}
-							mode={report.mode}
-							power={report.power}
-							confidence={report.confidence}
-						/>
-					</Section>
-				</Show>
-				<Section title="Cases" flush aside={<CaseLegend />} detached={<CaseLegendPanel />}>
-					<CaseList report={report} />
-				</Section>
+				<Verdicts report={report} />
+				<Cases report={report} />
 			</main>
 		</div>
 	);
 }
 
+export const sections = {
+	summary: Header,
+	'summary/settings': Settings,
+	verdicts: Verdicts,
+	cases: Cases,
+} satisfies Record<ReportSection, (props: ReportProps) => JSX.Element>;
+
 /** The identity and totals of the report stay visible as the reader scrolls through cases. */
-function Header({ report }: { report: Report }) {
-	const { id, settings, startedAt, globs, stopped, stale } = report;
+function Header({ report }: ReportProps) {
+	const { id, settings, globs, stopped, stale } = report;
 	return (
 		<header class="@container/header sticky top-0 z-10 border-b bg-background/85 backdrop-blur">
 			<div class="flex flex-wrap items-center gap-1 px-3 py-2 text-xs @2xl/header:gap-x-2">
@@ -96,18 +73,7 @@ function Header({ report }: { report: Report }) {
 						</Pill>
 					}
 				>
-					<div class={cn(POPOVER_TITLE, 'flex flex-wrap gap-2')}>
-						<span class="text-muted-foreground">Started</span>
-						<Island name="dateTime" props={{ value: startedAt }} />
-					</div>
-					<SettingsTable
-						settings={settings}
-						versions={report.versions}
-						mode={report.mode}
-						power={report.power}
-						sizing={report.sizing}
-						plugins={report.inputs.plugins}
-					/>
+					<Settings report={report} />
 				</Popover>
 				<SummaryStrip report={report} />
 			</div>
@@ -132,16 +98,6 @@ function Header({ report }: { report: Report }) {
 	);
 }
 
-interface NoticeProps {
-	/** The icon class, such as `icon-[lucide--timer]`, written out so that Tailwind finds it. */
-	readonly icon: string;
-	/** What the icon stands for. */
-	readonly label: string;
-	/** What a hover adds to the text. */
-	readonly title?: string;
-	readonly children: JSX.Element;
-}
-
 /** A line below the header that limits what the report shows. */
 function Notice({ icon, label, title, children }: NoticeProps) {
 	return (
@@ -156,20 +112,87 @@ function Notice({ icon, label, title, children }: NoticeProps) {
 	);
 }
 
-interface SectionProps {
-	readonly title: string;
-	/** Beside the title in both states. */
-	readonly aside?: JSX.Element;
-	/** Beside the title while the section is folded; the body shows it when open. */
-	readonly summary?: JSX.Element;
-	/**
-	 * Popover panels that the line of the title opens. They sit after the section: a click on a panel
-	 * inside the summary would fold it. A folded section hides everything but its summary.
-	 */
-	readonly detached?: JSX.Element;
-	/** Whether the body spans the section without padding as a list does. */
-	readonly flush?: true;
-	readonly children: JSX.Element;
+/** Why the invocation stopped; a usage limit names when it resets in the time of the reader. */
+function StopText({ stop }: { stop: NonNullable<Report['stopped']> }) {
+	switch (stop.reason) {
+		case 'interrupt':
+			return 'The invocation was interrupted.';
+		case 'rate_limit':
+			return typeof stop.resetsAt === 'undefined' ? (
+				'A usage limit stopped the invocation.'
+			) : (
+				<>
+					A usage limit stopped the invocation. It resets{' '}
+					<Island name="dateTime" props={{ value: stop.resetsAt }} />.
+				</>
+			);
+		case 'error':
+			return `An error stopped the invocation: ${stop.message}`;
+	}
+}
+
+function Settings({
+	report: { settings, startedAt, versions, mode, power, sizing, inputs },
+}: ReportProps) {
+	return (
+		<>
+			<div class={cn(POPOVER_TITLE, 'flex flex-wrap gap-2')}>
+				<span class="text-muted-foreground">Started</span>
+				<Island name="dateTime" props={{ value: startedAt }} />
+			</div>
+			<SettingsTable
+				settings={settings}
+				versions={versions}
+				mode={mode}
+				power={power}
+				sizing={sizing}
+				plugins={inputs.plugins}
+			/>
+		</>
+	);
+}
+
+function Verdicts({ report }: ReportProps) {
+	const groups = groupsOf(report);
+	const { pin } = report;
+	return (
+		<Show when={groups.length > 0}>
+			<Section
+				title="Verdicts"
+				aside={
+					<Show when={pin} keyed>
+						{pin => (
+							<>
+								<PinIdentity pin={pin} />
+								<PinChangesButton pin={pin} />
+							</>
+						)}
+					</Show>
+				}
+				summary={<VerdictBadges verdicts={report.verdicts} />}
+				detached={
+					<Show when={pin} keyed>
+						{pin => <PinChangesPanel pin={pin} />}
+					</Show>
+				}
+			>
+				<VerdictTable
+					groups={groups}
+					mode={report.mode}
+					power={report.power}
+					confidence={report.confidence}
+				/>
+			</Section>
+		</Show>
+	);
+}
+
+function Cases({ report }: ReportProps) {
+	return (
+		<Section title="Cases" flush aside={<CaseLegend />} detached={<CaseLegendPanel />}>
+			<CaseList report={report} />
+		</Section>
+	);
 }
 
 /** A section that folds into its title and a line that summarizes it. */
@@ -195,21 +218,28 @@ function Section({ title, aside, summary, detached, flush, children }: SectionPr
 	);
 }
 
-/** Why the invocation stopped; a usage limit names when it resets in the time of the reader. */
-function StopText({ stop }: { stop: NonNullable<Report['stopped']> }) {
-	switch (stop.reason) {
-		case 'interrupt':
-			return 'The invocation was interrupted.';
-		case 'rate_limit':
-			return typeof stop.resetsAt === 'undefined' ? (
-				'A usage limit stopped the invocation.'
-			) : (
-				<>
-					A usage limit stopped the invocation. It resets{' '}
-					<Island name="dateTime" props={{ value: stop.resetsAt }} />.
-				</>
-			);
-		case 'error':
-			return `An error stopped the invocation: ${stop.message}`;
-	}
+interface NoticeProps {
+	/** The icon class, such as `icon-[lucide--timer]`, written out so that Tailwind finds it. */
+	readonly icon: string;
+	/** What the icon stands for. */
+	readonly label: string;
+	/** What a hover adds to the text. */
+	readonly title?: string;
+	readonly children: JSX.Element;
+}
+
+interface SectionProps {
+	readonly title: string;
+	/** Beside the title in both states. */
+	readonly aside?: JSX.Element;
+	/** Beside the title while the section is folded; the body shows it when open. */
+	readonly summary?: JSX.Element;
+	/**
+	 * Popover panels that the line of the title opens. They sit after the section: a click on a panel
+	 * inside the summary would fold it. A folded section hides everything but its summary.
+	 */
+	readonly detached?: JSX.Element;
+	/** Whether the body spans the section without padding as a list does. */
+	readonly flush?: true;
+	readonly children: JSX.Element;
 }

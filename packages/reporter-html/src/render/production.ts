@@ -4,4 +4,4 @@ import type { BrowserBundle } from './contract.ts';
 declare const REPORT_ASSETS: BrowserBundle;
 
 export const bundle = REPORT_ASSETS;
-export { renderDocument } from '#html/index.tsx';
+export { renderDocument, renderSection } from '#html/index.tsx';
