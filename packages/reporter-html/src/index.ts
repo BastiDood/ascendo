@@ -1,4 +1,12 @@
+import type { Report } from '@ascendo/reporter';
+
 import { writeReports, type WrittenReport } from './write.ts';
+
+/** Render a portable page without writing a report directory. */
+export async function renderStandalone(report: Report) {
+	const { renderDocument, links } = await import('./standalone.ts');
+	return renderDocument(report, links);
+}
 
 /**
  * Each report as an HTML page. The pages of one version share a script and a stylesheet. Each page

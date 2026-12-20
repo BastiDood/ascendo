@@ -13,6 +13,8 @@ The renderer accepts a report and a section path. The paths are `summary` for th
 
 ## Assets
 
+A standalone document embeds the script and stylesheet as data URLs. It needs no adjacent files. The renderer encodes these assets once when the first standalone document is requested.
+
 The pages of one reporter version share one script and one stylesheet in `.ascendo/local/html/assets/`:
 
 - Each name carries the hash of its contents, such as `report-{hash}.js`. A page of another version thus never loads them.
