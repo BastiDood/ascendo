@@ -24,9 +24,9 @@
 	"devDependencies": {
 		"@ascendo/cli": "workspace:*",
 		"@astrojs/compiler-rs": "^0.5.3",
-		"@bastidood/eslint-plugin-slopstopper": "^0.12.2",
+		"@bastidood/eslint-plugin-slopstopper": "^0.15.0",
 		"@bastidood/oxfmt-config": "^0.7.0",
-		"@bastidood/oxlint-config": "^0.16.0",
+		"@bastidood/oxlint-config": "^0.19.0",
 		"@bastidood/tsconfig": "catalog:",
 		"@types/node": "catalog:",
 		"oxfmt": "^0.83.0",

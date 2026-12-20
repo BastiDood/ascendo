@@ -22,7 +22,7 @@
 		"@astrojs/sitemap": "^3.7.7",
 		"@astrojs/solid-js": "^8.0.1",
 		"@bastidood/tsconfig": "catalog:",
-		"@iconify-json/lucide": "^1.2.167",
+		"@iconify-json/lucide": "^1.2.168",
 		"@iconify/tailwind4": "^1.2.3",
 		"@shikijs/langs": "4.6.1",
 		"@solidjs/web": "2.0.5",
@@ -31,13 +31,13 @@
 		"@types/node": "catalog:",
 		"astro": "^7.5.0",
 		"math-core": "^0.9.0",
-		"posthog-js": "^1.465.1",
+		"posthog-js": "^1.467.2",
 		"satteri": "^0.11.7",
 		"satteri-callouts": "^1.0.3",
 		"solid-js": "2.0.5",
 		"tailwind-variants": "catalog:",
 		"tailwindcss": "^4.3.5",
 		"typescript": "npm:@typescript/typescript6@^6.0.2",
-		"wrangler": "^4.175.0"
+		"wrangler": "^4.176.0"
 	}
 }
