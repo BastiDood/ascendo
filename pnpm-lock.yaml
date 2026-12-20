@@ -476,6 +476,9 @@ importers:
       '@modelcontextprotocol/server':
         specifier: ^2.6.0
         version: 2.6.0
+      fire-forget:
+        specifier: 0.1.1
+        version: 0.1.1
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -4563,6 +4566,10 @@ packages:
   finalhandler@2.1.1:
     resolution: {integrity: sha512-S8KoZgRZN+a5rNwqTxlZZePjT/4cnm0ROV70LedRHZ0p8u9fRID0hJUZQpkKLzro8LfmC8sx23bY6tVNxv8pQA==}
     engines: {node: '>= 18.0.0'}
+
+  fire-forget@0.1.1:
+    resolution: {integrity: sha512-KtR5eU5FTvEoPKRPlfBbhMPsbAvbt7y73jUqoyvUMLutu3/owJGu6LKGOgbgjOi/N4DBifOiTBjmybDMQoH5bA==}
+    engines: {node: '>=22'}
 
   flattie@1.1.1:
     resolution: {integrity: sha512-9UbaD6XdAL97+k/n+N7JwX46K/M6Zc6KcFYskrYL8wbBV/Uyk0CTAMY0VT+qiK5PM7AIc9aTWYtq65U7T+aCNQ==}
@@ -9818,6 +9825,8 @@ snapshots:
       statuses: 2.0.2
     transitivePeerDependencies:
       - supports-color
+
+  fire-forget@0.1.1: {}
 
   flattie@1.1.1: {}
 

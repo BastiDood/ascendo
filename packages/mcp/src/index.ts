@@ -5,14 +5,17 @@ import { McpServer } from '@modelcontextprotocol/server';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 
 import { registerPins } from './pin.ts';
+import { TaskServer } from './run.ts';
 import { registerSuite } from './suite.ts';
 
 /** Serve one connection until the client closes standard input. */
 export function serve() {
 	const root = cwd();
+	const identity = { name: 'ascendo', version: manifest.version };
 	serveStdio(
-		() => {
-			const server = new McpServer({ name: 'ascendo', version: manifest.version });
+		({ era }) => {
+			const server =
+				era === 'modern' ? new TaskServer(identity, root) : new McpServer(identity);
 			registerSuite(server, root);
 			registerPins(server, root);
 			return server;

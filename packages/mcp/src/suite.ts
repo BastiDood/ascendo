@@ -4,15 +4,7 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 
 import { toolResult } from './error.ts';
-
-const suite = z.string().default('evals').describe('Suite directory relative to the project root.');
-const paths = {
-	suite,
-	marketplace: z
-		.string()
-		.default('.')
-		.describe('Marketplace or single Plugin directory relative to the project root.'),
-};
+import { paths, selection } from './selection.ts';
 
 export function registerSuite(server: McpServer, root: string) {
 	server.registerTool(
@@ -20,13 +12,7 @@ export function registerSuite(server: McpServer, root: string) {
 		{
 			description:
 				'List Pending Case IDs in Suite order. Loads trusted Suite code without starting Sessions.',
-			inputSchema: z.strictObject({
-				...paths,
-				globs: z
-					.array(z.string().min(1))
-					.default([])
-					.describe('Match Case IDs or Groups. An empty list selects every Case.'),
-			}),
+			inputSchema: z.strictObject(selection),
 			outputSchema: z.strictObject({ cases: z.array(z.string()) }),
 			annotations: { readOnlyHint: false, openWorldHint: true },
 		},
@@ -91,7 +77,7 @@ export function registerSuite(server: McpServer, root: string) {
 		{
 			description:
 				'Overwrite generated Fake Server types and `.ascendo/.gitignore` without executing Suite code.',
-			inputSchema: z.strictObject({ suite }),
+			inputSchema: z.strictObject({ suite: paths.suite }),
 			outputSchema: z.strictObject({
 				output: z.string().describe('Path of the generated types.'),
 				servers: z.int().nonnegative(),
