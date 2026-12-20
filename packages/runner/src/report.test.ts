@@ -2,6 +2,18 @@ import { expect, test } from 'vitest';
 
 import { reportFilesOf } from './report.ts';
 
+test('report lookup keeps all matches for a prefix in chronological order from newest', () => {
+	expect.assertions(1);
+	const first = 'ab'.repeat(16);
+	const second = 'ac'.repeat(16);
+	const names = [
+		`2026-01-01T000000Z-full-${first}.json`,
+		`2026-01-02T000000Z-lite-${second}.json`,
+		`2026-01-03T000000Z-full-${'ba'.repeat(16)}.json`,
+	];
+	expect(reportFilesOf('reports', names, 'a').map(({ id }) => id)).toStrictEqual([second, first]);
+});
+
 test('local reports sort by start time across different precisions and Modes', () => {
 	expect.assertions(1);
 	const id = 'b'.repeat(32);

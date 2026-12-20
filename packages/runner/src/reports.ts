@@ -1,9 +1,41 @@
+import { readdir } from 'node:fs/promises';
+
+import { settleAll } from '@ascendo/adapter/settle';
 import { AscendoError } from '@ascendo/core';
 
-import { listReports as entries, loadReport, type HarnessReport } from '#report.ts';
+import { reportsDirectory } from '#artifacts.ts';
+import { listReports as entries, loadReport, validHarness } from '#report.ts';
+import { ifExists } from '#run/files.ts';
 import { shareCheckout } from '#run/lock/index.ts';
 
 export type { ReportFile } from '#report.ts';
+
+const REPORT_ID_PREFIX = /^[a-fA-F0-9]{1,32}$/v;
+
+/** Discover local reports across Harnesses without reading their contents. */
+export async function listReportIds(root: string, signal?: AbortSignal) {
+	using _ = await shareCheckout(root, signal);
+	const directories = await ifExists(
+		async () => await readdir(reportsDirectory(root), { withFileTypes: true }),
+	);
+	if (typeof directories === 'undefined') return [];
+
+	const reports = await settleAll(
+		directories
+			.values()
+			.filter(directory => directory.isDirectory() && validHarness(directory.name))
+			.map(async ({ name: harness }) => {
+				const files = await entries(root, harness);
+				const groups = Map.groupBy(files, ({ id }) => id);
+				return groups
+					.entries()
+					.filter(([, matches]) => matches.length === 1)
+					.map(([id]) => ({ harness, id }))
+					.toArray();
+			}),
+	);
+	return reports.flat();
+}
 
 export async function listReports(root: string, harness: string) {
 	using _ = await shareCheckout(root);
@@ -15,19 +47,20 @@ export async function readReport({
 	root,
 	harness,
 	id,
+	signal,
 }: {
 	readonly root: string;
 	readonly harness: string;
 	readonly id: string;
+	readonly signal?: AbortSignal;
 }) {
-	using _ = await shareCheckout(root);
-	if (!/^[a-fA-F0-9]{1,32}$/v.test(id)) {
+	using _ = await shareCheckout(root, signal);
+	if (!REPORT_ID_PREFIX.test(id)) {
 		throw new AscendoError('Give a report ID or its hexadecimal prefix.');
 	}
 
 	const prefix = id.toLowerCase();
-	const files = await entries(root, harness);
-	const matches = files.filter(({ id }) => id.startsWith(prefix));
+	const matches = await entries(root, harness, { prefix });
 	const [entry] = matches;
 	if (typeof entry === 'undefined') throw new AscendoError(`No report matches ${prefix}.`);
 	if (matches.length > 1) {
@@ -36,9 +69,7 @@ export async function readReport({
 		);
 	}
 
-	const report = await loadReport(harness, entry);
-	if (typeof report === 'undefined') throw new AscendoError(`Invalid report at ${entry.file}.`);
-
-	const result: HarnessReport = { report, file: entry.file, harness };
-	return result;
+	const document = await loadReport(harness, entry);
+	if (typeof document === 'undefined') throw new AscendoError(`Invalid report at ${entry.file}.`);
+	return { ...document, file: entry.file, harness };
 }

@@ -1,4 +1,4 @@
-import { mkdir, readdir, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { compareCodeUnits } from '@ascendo/adapter/order';
@@ -6,12 +6,13 @@ import { AscendoError } from '@ascendo/core';
 import { ReportSchema, type Report } from '@ascendo/reporter';
 
 import { reportsDirectory } from '#artifacts.ts';
-import { ifExists, move, readJson } from '#run/files.ts';
+import { ifExists, move, parseJson } from '#run/files.ts';
 import { HarnessId } from '#run/harness-id.ts';
 import type { Mode } from '#run/mode.ts';
 import { accepts } from '#schema.ts';
 
-const validHarness = accepts(HarnessId);
+const REPORT_SUFFIX = /-(?:lite|full)-(?<id>[0-9a-f]{32})\.json$/v;
+export const validHarness = accepts(HarnessId);
 
 /** The report of one harness and the file that holds it. */
 export interface HarnessReport {
@@ -29,7 +30,11 @@ export interface ReportFile {
 }
 
 /** Caller holds the checkout lock throughout selection. */
-export async function listReports(root: string, harness: string) {
+export async function listReports(
+	root: string,
+	harness: string,
+	filter?: { readonly prefix: string },
+) {
 	if (!validHarness(harness)) throw new AscendoError(`Invalid Harness ID: ${harness}.`);
 
 	const directory = join(reportsDirectory(root), harness);
@@ -42,18 +47,19 @@ export async function listReports(root: string, harness: string) {
 					.values()
 					.filter(file => file.isFile())
 					.map(({ name }) => name),
+				filter?.prefix,
 			);
 }
 
-export function reportFilesOf(directory: string, names: Iterable<string>) {
+export function reportFilesOf(directory: string, names: Iterable<string>, prefix = '') {
 	const entries: ReportFile[] = [];
 	for (const name of names) {
-		const match = /-(?:lite|full)-(?<id>[0-9a-f]{32})\.json$/v.exec(name);
+		const match = REPORT_SUFFIX.exec(name);
 		if (typeof match?.groups === 'undefined') continue;
 
 		const { id } = match.groups;
 		const mode: Mode = name.startsWith('-lite-', match.index) ? 'lite' : 'full';
-		if (typeof id === 'undefined') continue;
+		if (typeof id === 'undefined' || !id.startsWith(prefix)) continue;
 
 		const startedAt = parseTimestamp(name.slice(0, match.index));
 		if (typeof startedAt === 'undefined') continue;
@@ -95,7 +101,10 @@ export async function writeReport(root: string, harness: string, report: Report)
 
 /** Replay and Pin selection agree on both the persisted format and the file identity. */
 export async function loadReport(harness: string, { file, id, startedAt, mode }: ReportFile) {
-	const report = await readJson(file, ReportSchema);
+	const text = await ifExists(async () => await readFile(file, 'utf8'));
+	if (typeof text === 'undefined') return;
+
+	const report = parseJson(text, ReportSchema);
 	if (
 		report?.id === id &&
 		report.startedAt === startedAt &&
@@ -104,6 +113,6 @@ export async function loadReport(harness: string, { file, id, startedAt, mode }:
 		report.inputs.run.harness === harness &&
 		(typeof report.pinConflict === 'undefined' || report.pinConflict.harness === harness)
 	) {
-		return report;
+		return { report, text };
 	}
 }

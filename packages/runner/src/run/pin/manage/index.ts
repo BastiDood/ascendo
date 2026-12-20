@@ -92,7 +92,8 @@ async function promote({ root, harness, prefix }: PinSelection) {
 	}
 
 	async function read(file: ReportFile) {
-		return pinSourceOf(await loadReport(harness, file));
+		const document = await loadReport(harness, file);
+		return pinSourceOf(document?.report);
 	}
 }
 

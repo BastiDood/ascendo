@@ -39,7 +39,14 @@ export async function readJson<Value>(
 ) {
 	const text = await ifExists(async () => await readFile(file, 'utf8'));
 	if (typeof text === 'undefined') return;
+	return parseJson(text, schema, invalid);
+}
 
+export function parseJson<Value>(
+	text: string,
+	schema: z.ZodType<Value>,
+	invalid?: (error: SyntaxError | z.ZodError) => never,
+) {
 	let value: unknown;
 	try {
 		value = JSON.parse(text);
