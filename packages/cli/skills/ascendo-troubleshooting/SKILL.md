@@ -1,11 +1,13 @@
 ---
 name: ascendo-troubleshooting
-description: Ascendo error messages, credentials, and environment requirements. Use when an `asc` command fails, stops early, or exits with an error before it writes a complete report.
+description: Ascendo error messages, credentials, and environment requirements. Use when an Ascendo MCP tool or `asc` command fails, stops early, or exits with an error before it writes a complete report.
 ---
 
 # Troubleshooting
 
 Load `Skill(ascendo-glossary)` for the terms and the file contract.
+
+If `asc mcp` fails to start, check standard error and the installation of `@ascendo/mcp` alongside `@ascendo/cli`. Check the project directory and the environment of the server process. If the host cannot start Tasks, use `asc run` for evaluation. If a Task already started, check its status and saved reports before retrying. A retry can incur charges.
 
 When `asc` fails, it prints the problem along with its causes and exits with 1. A fixable problem names the file, Case, tool, Grader, or Judge at fault. Ascendo validates the whole Suite before the agent starts. Mistakes caught by that validation cost nothing. Fix what the message names and run again. Finished Runs stay stored. The next run repeats only what the error cut off. A Case with fewer than 3 finished Plugin Runs starts its Plugin Runs over instead.
 
@@ -34,7 +36,7 @@ Each Agent Runtime reads its credential from the environment `asc` runs in:
 | `Claude Code did not load the plugin <plugin>.`                           | Claude Code skipped your plugin. One known cause is a marketplace with a reserved name such as `claude-plugins-official`.                                                          |
 | `Tool <server>.<tool> failed on call <n>.`                                | The Tool handler threw an exception. That stops the whole `asc run`. Return `error(...)` for expected failures instead.                                                            |
 | A Judge error                                                             | A vote crashed or returned no valid verdict. The message names the Judge and the vote. Narrow the rubric or check its settings.                                                    |
-| A type error on `Servers`, `World`, or a preset                           | The generated types are missing or out of date. Run `asc sync`. Check that `tsconfig.json` includes `.ascendo/local/types/**/*.d.ts`.                                              |
+| A type error on `Servers`, `World`, or a preset                           | The generated types are missing or out of date. Run `asc sync` or call `ascendo:sync_suite`. Check that `tsconfig.json` includes `.ascendo/local/types/**/*.d.ts`.                 |
 | `Another Ascendo command is running in this checkout.`                    | `asc clean` cannot run next to another command. Wait for the other command to finish.                                                                                              |
 | `The ... usage limit rejected a session.`                                 | A rate limit stopped that Agent Runtime. The other Agent Runtimes kept running. Run again after the reset time shown in the report.                                                |
 | `Another invocation replaced the sessions of ...`                         | Another `asc run full --refresh all` replaced the stored Runs of a Case while this one was running. Run again.                                                                     |

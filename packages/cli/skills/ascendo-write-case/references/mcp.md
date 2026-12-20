@@ -11,4 +11,4 @@ The agent sees only what a Fake Server advertises and returns. Copy everything t
    - Make results and database changes deterministic for the arguments and starting database state. Keep all shared state in `db`. Never use mutable globals or imported mutable state. Keep module initialization free of side effects.
    - Keep helpers private to the Tool. Put shared code in `_shared/` under the server or the Suite. Import it statically. A private edit invalidates only Generations and Recordings that ran the handler. Imports of the manifest or Resource catalog affect both Conditions.
    - For a missing row or a rejected request, return `error(...)`.
-6. **Generate the types.** Run `asc sync` after adding, removing, or renaming a Tool or Fake Server.
+6. **Generate the types.** Run `asc sync` or call `ascendo:sync_suite` after adding, removing, or renaming a Tool or Fake Server.

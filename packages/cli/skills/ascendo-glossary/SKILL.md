@@ -7,10 +7,23 @@ description: Ascendo terms, Suite files, Verdict statistics, and pointers to the
 
 Use these terms to describe whether the plugin helps. Ascendo runs each Case with and without the plugin, grades every Run, and compares the two sides (a.k.a. "ablation"). Fake Servers stand in for the MCP servers the plugin talks to. The other Ascendo skills use the terms below exactly as defined here.
 
+## Choose the CLI or MCP
+
+Use the corresponding MCP tool when available. Follow its description and schemas. Otherwise use the CLI. These tools operate on the project independently of the Fake Servers in the Suite.
+
+| CLI                            | MCP Tool                  |
+| ------------------------------ | ------------------------- |
+| `asc sync`                     | `ascendo:sync_suite`      |
+| `asc list`                     | `ascendo:list_cases`      |
+| `asc run lite`, `asc run full` | `ascendo:run_suite`       |
+| `asc pin list`                 | `ascendo:list_pins`       |
+| `asc pin set`                  | `ascendo:set_pin`         |
+| `asc clean`                    | `ascendo:clean_artifacts` |
+
 ## Terms
 
 - **Suite**: the `evals/` directory with the Cases, Fake Servers, and settings.
-- **Pending Case**: a Case that needs a new agent Session in either Condition. Use `asc list` to find Pending Cases.
+- **Pending Case**: a Case that needs a new agent Session in either Condition. Use `asc list` or `ascendo:list_cases` to find Pending Cases.
 - **Invalid Generation**: a group of stored Attempts or a Recording that no longer meets the rules for reuse. Ascendo can still reuse another Generation.
 - **Version Mismatch**: a Session, continued Turn, or Vote used a different Agent Runtime version. Ascendo can still reuse it.
 - **Case**: one test. It has a prompt, a Role, a start state, and Graders. Its path below `+cases/` is its ID.

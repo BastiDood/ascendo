@@ -14,6 +14,6 @@ A refresh also replaces the Recordings that the selected Cases continue in the r
 
 ## Disk Space
 
-`asc clean` deletes the reports, their HTML pages, the raw logs, and the stored Runs that the current Suite no longer uses. It keeps the Pins. Before pinning after cleanup, obtain a new whole-Suite `full` report for review.
+Only clean with authorization. Use `asc clean` or `ascendo:clean_artifacts`. Cleanup affects the entire project even with a custom `suite`. It deletes the reports, their HTML pages, the raw logs, and the stored Runs that the current Suite no longer uses. It keeps the Pins. Before pinning after cleanup, obtain a new whole-Suite `full` report for review.
 
-By default, `asc clean` keeps every stored Run of the current Cases. A revert of a plugin edit thus reuses the Runs from before the edit. `asc clean --aggressive` keeps only the Runs that the next `asc run` would reuse. It frees more disk. A later revert runs those Cases again.
+By default, `asc clean` keeps every stored Run of the current Cases. A revert of a plugin edit thus reuses the Runs from before the edit. Use `asc clean --aggressive` to keep only evidence reusable by a whole-Suite `full` Invocation. It frees more disk. A later revert runs those Cases again.

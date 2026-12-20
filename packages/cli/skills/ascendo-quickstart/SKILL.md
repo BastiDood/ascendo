@@ -7,6 +7,8 @@ description: Use when setting up Ascendo in a plugin project and running its fir
 
 Load `Skill(ascendo-glossary)` for the terms and the file contract. Run every command from the directory that holds the plugins.
 
+To use MCP, install `@ascendo/mcp` alongside the CLI. Configure the host to launch `asc mcp` over stdio from the project root under the name `ascendo`. Supply credentials through its environment. Check the client for [MCP Tasks](https://tasks.extensions.modelcontextprotocol.io/specification/2026-07-28/tasks) before using `ascendo:run_suite`. The interactive report viewer also requires [MCP Apps](https://apps.extensions.modelcontextprotocol.io/api/) and `@ascendo/reporter-html`. Keep `asc sync` in the project script even if you use `ascendo:sync_suite` interactively.
+
 1. **Install the packages.** Install `@ascendo/cli`, `@ascendo/core`, and one adapter per Agent Runtime: `@ascendo/adapter-claude` for Claude Code or `@ascendo/adapter-codex` for Codex. For typed Fake Server tables, add `@ascendo/state-drizzle`. For HTML reports, add `@ascendo/reporter-html`.
 2. **Configure `package.json`.** Add the subpath import and the type generation:
    ```json
@@ -31,5 +33,5 @@ Load `Skill(ascendo-glossary)` for the terms and the file contract. Run every co
 5. **Supply the credential.** `Skill(ascendo-troubleshooting)` lists the variable for each Agent Runtime and how to pass it.
 6. **Keep project files out of the plugins.** List in `.ascignore` the files to keep out of the plugins.
 7. **Write the first Cases.** Write Targets and Canaries with `Skill(ascendo-write-case)`. `Skill(ascendo-eval-suite-designs)` says how many each Role needs.
-8. **Run the first Wave.** Run `asc run lite` and read the report with `Skill(ascendo-triage-report)`. Identify invalid setups and Grader errors. Preserve genuine plugin failures.
-9. **Recommend a reference.** Use `Skill(ascendo-triage-report)` to evaluate the accepted version with `asc run full` and present the report for review.
+8. **Run the first Wave.** Use `asc run lite` or `ascendo:run_suite`. Read the report with `Skill(ascendo-triage-report)`. Identify invalid setups and Grader errors. Preserve genuine plugin failures.
+9. **Recommend a reference.** Use `Skill(ascendo-triage-report)` to evaluate the accepted version with `asc run full` or `ascendo:run_suite`. Present the report for review.
