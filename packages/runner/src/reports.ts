@@ -4,7 +4,7 @@ import { settleAll } from '@ascendo/adapter/settle';
 import { AscendoError } from '@ascendo/core';
 
 import { reportsDirectory } from '#artifacts.ts';
-import { listReports as entries, loadReport, validHarness } from '#report.ts';
+import { listReports as entries, type HarnessReport, loadReport, validHarness } from '#report.ts';
 import { ifExists } from '#run/files.ts';
 import { shareCheckout } from '#run/lock/index.ts';
 
@@ -42,6 +42,11 @@ export async function listReports(root: string, harness: string) {
 	return await entries(root, harness);
 }
 
+export interface ReportDocument extends HarnessReport {
+	/** Original JSON text from the same read as the validated report. */
+	readonly text: string;
+}
+
 /** Resolve a local report without executing the Suite or consulting the current Pin. */
 export async function readReport({
 	root,
@@ -53,7 +58,8 @@ export async function readReport({
 	readonly harness: string;
 	readonly id: string;
 	readonly signal?: AbortSignal;
-}) {
+	// oxlint-disable-next-line slopstopper/no-inferrable-return-type -- Inference expands the entire report schema in the public declaration.
+}): Promise<ReportDocument> {
 	using _ = await shareCheckout(root, signal);
 	if (!REPORT_ID_PREFIX.test(id)) {
 		throw new AscendoError('Give a report ID or its hexadecimal prefix.');
@@ -71,5 +77,6 @@ export async function readReport({
 
 	const document = await loadReport(harness, entry);
 	if (typeof document === 'undefined') throw new AscendoError(`Invalid report at ${entry.file}.`);
+
 	return { ...document, file: entry.file, harness };
 }

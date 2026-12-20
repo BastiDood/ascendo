@@ -43,8 +43,15 @@ interface PinSelection {
 
 const validHarness = accepts(HarnessId);
 
+export interface PinResult {
+	file: string;
+	pin: Pin;
+	versions: { run: string[]; judge: string[] };
+}
+
 /** Set the current Pin to a retained snapshot or promote an eligible local report. */
-export async function setPin(selection: PinSelection) {
+// oxlint-disable-next-line slopstopper/no-inferrable-return-type -- Inference expands the Pin schema in the public declaration.
+export async function setPin(selection: PinSelection): Promise<PinResult> {
 	const { root, harness, prefix } = selection;
 	checkSelection(harness, prefix);
 

@@ -1,5 +1,7 @@
 import { packageVersion } from '@ascendo/adapter/version';
+import type { NativeSources } from '@ascendo/core';
 import type { Harness } from '@ascendo/core/harness';
+import type { Writable } from 'type-fest';
 
 import { runAgent } from './agent/index.ts';
 import { InstallManifests } from './agent/plugins/index.ts';
@@ -17,6 +19,10 @@ declare module '@ascendo/core' {
 		/** Codex, whose built-in tools graders name under `codex`. */
 		readonly codex: CodexEntry;
 	}
+}
+
+interface CodexNative extends Writable<NativeSources<CodexEntry>> {
+	runtime: 'codex';
 }
 
 export interface CodexOptions extends CodexSettings {
@@ -60,7 +66,7 @@ export function codex({ id = 'codex', judge, ...given }: CodexOptions) {
 			const judgeSandbox = { ...sandbox, settings: voting };
 			return {
 				async evidence(open) {
-					const native = { ...open(decode), runtime: 'codex' as const };
+					const native: CodexNative = { ...open(decode), runtime: 'codex' };
 					const activity = await normalize(native);
 					return { native, activity };
 				},
