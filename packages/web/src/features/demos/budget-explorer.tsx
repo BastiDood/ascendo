@@ -1,4 +1,4 @@
-import { createMemo, createSignal } from 'solid-js';
+import { For, createMemo, createSignal } from 'solid-js';
 
 import { DEFAULT_SPREAD, halfWidthOf } from './budget-precision.ts';
 import { RangeField } from './range-field.tsx';
@@ -40,33 +40,35 @@ export function BudgetExplorer() {
 			<div class="border-t pt-3">
 				<p class="mb-2 text-sm font-medium">Estimated Half Width</p>
 				<ul class="space-y-3">
-					{RUNS.map(runs => {
-						const cases = BUDGET / (CONDITIONS * runs);
-						const half = createMemo(() => {
-							const spread = { between: between() / 100, within: within() / 100 };
-							return halfWidthOf(spread, cases, runs);
-						});
+					<For each={RUNS}>
+						{runs => {
+							const cases = BUDGET / (CONDITIONS * runs);
+							const half = createMemo(() => {
+								const spread = { between: between() / 100, within: within() / 100 };
+								return halfWidthOf(spread, cases, runs);
+							});
 
-						return (
-							<li class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 @lg:grid-cols-[minmax(10rem,auto)_minmax(0,1fr)_6ch]">
-								<span>
-									{cases} cases, {runs} runs per side
-								</span>
-								<div
-									aria-hidden="true"
-									class="col-span-full row-start-2 h-2 overflow-hidden rounded-sm bg-muted @lg:col-span-1 @lg:row-auto"
-								>
+							return (
+								<li class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 @lg:grid-cols-[minmax(10rem,auto)_minmax(0,1fr)_6ch]">
+									<span>
+										{cases} cases, {runs} runs per side
+									</span>
 									<div
-										class="h-full rounded-sm bg-series-1"
-										style={{ width: `${(100 * half()) / SCALE}%` }}
-									/>
-								</div>
-								<span class="whitespace-nowrap text-right font-mono tabular-nums">
-									{POINTS.format(100 * half())} pts
-								</span>
-							</li>
-						);
-					})}
+										aria-hidden="true"
+										class="col-span-full row-start-2 h-2 overflow-hidden rounded-sm bg-muted @lg:col-span-1 @lg:row-auto"
+									>
+										<div
+											class="h-full rounded-sm bg-series-1"
+											style={{ width: `${(100 * half()) / SCALE}%` }}
+										/>
+									</div>
+									<span class="whitespace-nowrap text-right font-mono tabular-nums">
+										{POINTS.format(100 * half())} pts
+									</span>
+								</li>
+							);
+						}}
+					</For>
 				</ul>
 			</div>
 		</div>

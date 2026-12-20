@@ -9,6 +9,7 @@ import { RoleLabel } from '@ascendo/ui/role.tsx';
 import { Cell, SCORE_SCALE, scoreFill } from '@ascendo/ui/score.tsx';
 import { ShiftPlot } from '@ascendo/ui/shift-plot.tsx';
 import { VERDICT_TONE } from '@ascendo/ui/verdict.ts';
+import { For } from 'solid-js';
 import { tv } from 'tailwind-variants';
 
 import { CASES, RELIABILITY, VERDICTS } from '#features/sample-suite.ts';
@@ -36,19 +37,21 @@ export function ReportSpecimen() {
 			<div class="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-1.5">
 				<fieldset class="flex gap-0.5 rounded-md border bg-muted/60 p-0.5 text-xs">
 					<legend class="sr-only">Show results by role</legend>
-					{VERDICTS.map(({ role, cases }) => (
-						<TabButton
-							class="flex items-center gap-1.5 rounded-sm px-2 py-1 font-medium has-checked:bg-card has-checked:shadow-sm has-checked:ring-1 has-checked:ring-border"
-							name="report-role"
-							value={role}
-							checked={role === 'target'}
-						>
-							<RoleLabel role={role}>
-								{role === 'target' ? 'Targets' : 'Canaries'}
-							</RoleLabel>
-							<span class="text-xs text-muted-foreground">{cases}</span>
-						</TabButton>
-					))}
+					<For each={VERDICTS}>
+						{({ role, cases }) => (
+							<TabButton
+								class="flex items-center gap-1.5 rounded-sm px-2 py-1 font-medium has-checked:bg-card has-checked:shadow-sm has-checked:ring-1 has-checked:ring-border"
+								name="report-role"
+								value={role}
+								checked={role === 'target'}
+							>
+								<RoleLabel role={role}>
+									{role === 'target' ? 'Targets' : 'Canaries'}
+								</RoleLabel>
+								<span class="text-xs text-muted-foreground">{cases}</span>
+							</TabButton>
+						)}
+					</For>
 				</fieldset>
 				<span class="hidden text-xs @2xl/report:inline-flex">
 					<Pill kind="Harness" tone="neutral">
@@ -56,19 +59,21 @@ export function ReportSpecimen() {
 					</Pill>
 				</span>
 			</div>
-			{VERDICTS.map(({ role, from, to, floor, interval, estimate, verdict }) => (
-				<div class={results({ role })}>
-					<RoleResults
-						role={role}
-						from={from}
-						to={to}
-						floor={floor}
-						interval={interval}
-						estimate={estimate}
-						verdict={verdict}
-					/>
-				</div>
-			))}
+			<For each={VERDICTS}>
+				{({ role, from, to, floor, interval, estimate, verdict }) => (
+					<div class={results({ role })}>
+						<RoleResults
+							role={role}
+							from={from}
+							to={to}
+							floor={floor}
+							interval={interval}
+							estimate={estimate}
+							verdict={verdict}
+						/>
+					</div>
+				)}
+			</For>
 		</div>
 	);
 }
@@ -161,56 +166,63 @@ function RoleResults({
 							</tr>
 						</thead>
 						<tbody class="@max-2xl/report:block">
-							{shifts.map(({ id, baseline, plugin }) => (
-								<tr class="border-t hover:bg-muted/40 @max-2xl/report:grid @max-2xl/report:grid-cols-[1fr_auto] @max-2xl/report:gap-y-0.5 @max-2xl/report:py-1">
-									<th scope="row" class="font-normal @2xl/report:py-1">
-										<Popover
-											id={`specimen-${id}`}
-											label={`Show scores and cost for ${id}`}
-											class="inline-flex min-h-6 items-center font-mono underline decoration-muted-foreground decoration-dotted underline-offset-4 hover:text-info"
-											trigger={id}
-										>
-											<p class={POPOVER_TITLE}>
-												<code>{id}</code>
-											</p>
-											<Shift from={baseline.score} to={plugin.score} />
-											<p class="mt-2 text-muted-foreground">
-												Mean cost per attempt went from{' '}
-												{formatDollars(baseline.cost)} to{' '}
-												{formatDollars(plugin.cost)}.
-											</p>
-											<p>
-												Passes went from {baseline.passes} to{' '}
-												{plugin.passes} out of {plugin.scores.length}.
-											</p>
-										</Popover>
-									</th>
-									<td class="@max-2xl/report:col-span-full @2xl/report:pr-3">
-										<RunStrip condition="Baseline" scores={baseline.scores} />
-									</td>
-									<td class="@max-2xl/report:col-span-full @2xl/report:pr-3">
-										<RunStrip condition="Plugin" scores={plugin.scores} />
-									</td>
-									<td class="text-right @max-2xl/report:col-start-2 @max-2xl/report:row-start-1">
-										<Change delta={plugin.score - baseline.score} />
-									</td>
-									<td class="hidden text-right @2xl/report:table-cell">
-										<span class={changeText(baseline.cost - plugin.cost)}>
-											{formatDollarChange(plugin.cost - baseline.cost)}
-										</span>
-									</td>
-								</tr>
-							))}
+							<For each={shifts}>
+								{({ id, baseline, plugin }) => (
+									<tr class="border-t hover:bg-muted/40 @max-2xl/report:grid @max-2xl/report:grid-cols-[1fr_auto] @max-2xl/report:gap-y-0.5 @max-2xl/report:py-1">
+										<th scope="row" class="font-normal @2xl/report:py-1">
+											<Popover
+												id={`specimen-${id}`}
+												label={`Show scores and cost for ${id}`}
+												class="inline-flex min-h-6 items-center font-mono underline decoration-muted-foreground decoration-dotted underline-offset-4 hover:text-info"
+												trigger={id}
+											>
+												<p class={POPOVER_TITLE}>
+													<code>{id}</code>
+												</p>
+												<Shift from={baseline.score} to={plugin.score} />
+												<p class="mt-2 text-muted-foreground">
+													Mean cost per attempt went from{' '}
+													{formatDollars(baseline.cost)} to{' '}
+													{formatDollars(plugin.cost)}.
+												</p>
+												<p>
+													Passes went from {baseline.passes} to{' '}
+													{plugin.passes} out of {plugin.scores.length}.
+												</p>
+											</Popover>
+										</th>
+										<td class="@max-2xl/report:col-span-full @2xl/report:pr-3">
+											<RunStrip
+												condition="Baseline"
+												scores={baseline.scores}
+											/>
+										</td>
+										<td class="@max-2xl/report:col-span-full @2xl/report:pr-3">
+											<RunStrip condition="Plugin" scores={plugin.scores} />
+										</td>
+										<td class="text-right @max-2xl/report:col-start-2 @max-2xl/report:row-start-1">
+											<Change delta={plugin.score - baseline.score} />
+										</td>
+										<td class="hidden text-right @2xl/report:table-cell">
+											<span class={changeText(baseline.cost - plugin.cost)}>
+												{formatDollarChange(plugin.cost - baseline.cost)}
+											</span>
+										</td>
+									</tr>
+								)}
+							</For>
 						</tbody>
 					</table>
 					<div class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
 						<span>Score per Run</span>
-						{SCORE_SCALE.map(({ fill, label }) => (
-							<span class="flex items-center gap-1.5">
-								<Cell fill={fill} />
-								{label}
-							</span>
-						))}
+						<For each={SCORE_SCALE}>
+							{({ fill, label }) => (
+								<span class="flex items-center gap-1.5">
+									<Cell fill={fill} />
+									{label}
+								</span>
+							)}
+						</For>
 					</div>
 				</div>
 			</div>
@@ -241,12 +253,14 @@ function RunStrip({ condition, scores }: { condition: string; scores: readonly n
 	return (
 		<span class="flex items-center gap-px">
 			<span class="w-14 text-xs text-muted-foreground @2xl/report:hidden">{condition}</span>
-			{scores.map((score, index) => (
-				<Cell
-					fill={scoreFill(score)}
-					title={`${condition} ${index + 1} scored ${formatRate(score)}.`}
-				/>
-			))}
+			<For each={scores}>
+				{(score, index) => (
+					<Cell
+						fill={scoreFill(score)}
+						title={`${condition} ${index() + 1} scored ${formatRate(score)}.`}
+					/>
+				)}
+			</For>
 		</span>
 	);
 }

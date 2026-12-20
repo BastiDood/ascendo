@@ -1,6 +1,6 @@
 import { formatRate } from '@ascendo/format';
 import { scoreFill } from '@ascendo/ui/score.tsx';
-import { createMemo, createSignal } from 'solid-js';
+import { For, createMemo, createSignal } from 'solid-js';
 import { cn, tv } from 'tailwind-variants';
 
 const grade = tv({
@@ -116,8 +116,8 @@ export function GradingCalculator() {
 						</tr>
 					</thead>
 					<tbody class="@max-xl:block">
-						{graders.map(
-							({
+						<For each={graders}>
+							{({
 								label,
 								passed,
 								setPassed,
@@ -201,8 +201,8 @@ export function GradingCalculator() {
 										</label>
 									</td>
 								</tr>
-							),
-						)}
+							)}
+						</For>
 					</tbody>
 				</table>
 			</div>

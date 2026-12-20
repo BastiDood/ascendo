@@ -2,7 +2,7 @@ import { formatChange, formatRate } from '@ascendo/format';
 import { IntervalAxis, IntervalPlot } from '@ascendo/ui/interval.tsx';
 import { RoleLabel } from '@ascendo/ui/role.tsx';
 import { VERDICT_TONE } from '@ascendo/ui/verdict.ts';
-import { createMemo, createSignal } from 'solid-js';
+import { For, createMemo, createSignal } from 'solid-js';
 import { cn } from 'tailwind-variants';
 
 import { TabButton } from '#features/tab-button.tsx';
@@ -53,21 +53,23 @@ export function VerdictExplorer(props: VerdictExplorerProps) {
 			<div class="flex flex-wrap items-center justify-between gap-3">
 				<fieldset class="flex gap-1 rounded-md border p-0.5">
 					<legend class="sr-only">Role</legend>
-					{(['target', 'canary'] as const).map(value => (
-						<TabButton
-							class="rounded-sm px-2.5 py-1 has-checked:bg-muted"
-							name="role"
-							value={value}
-							checked={role() === value}
-							onChange={() => {
-								setRole(value);
-							}}
-						>
-							<RoleLabel role={value}>
-								{value === 'target' ? 'Target' : 'Canary'}
-							</RoleLabel>
-						</TabButton>
-					))}
+					<For each={['target', 'canary'] as const}>
+						{value => (
+							<TabButton
+								class="rounded-sm px-2.5 py-1 has-checked:bg-muted"
+								name="role"
+								value={value}
+								checked={role() === value}
+								onChange={() => {
+									setRole(value);
+								}}
+							>
+								<RoleLabel role={value}>
+									{value === 'target' ? 'Target' : 'Canary'}
+								</RoleLabel>
+							</TabButton>
+						)}
+					</For>
 				</fieldset>
 				<span class={cn(VERDICT_TONE[verdict()].mark, 'text-sm')}>{verdict()}</span>
 			</div>

@@ -4,7 +4,7 @@ import { Votes } from '@ascendo/ui/grader.tsx';
 import { Popover } from '@ascendo/ui/popover.tsx';
 import { Cell, scoreFill } from '@ascendo/ui/score.tsx';
 import { TriggerButton, TriggerPanel } from '@ascendo/ui/trigger.tsx';
-import { Show } from 'solid-js';
+import { For, Show, untrack } from 'solid-js';
 import { cn } from 'tailwind-variants';
 
 /** The sample case. Its expected trigger is the skill of the plugin. */
@@ -61,72 +61,83 @@ export function GradingSpecimen() {
 						<th class="font-medium">Triggers</th>
 					</tr>
 				</thead>
-				{FACETS.map(({ condition, attempts }) => (
-					<tbody>
-						{attempts.map((attempt, index) => {
-							const id = `${CASE}-${condition}-${index + 1}`;
-							const { length: passes } = attempt.votes.filter(
-								vote => vote === 'PASS',
-							);
-							const tone = passes * 2 > attempt.votes.length ? 1 : 0;
-							const score = (attempt.refund.score + tone) / 2;
-							const triggers =
-								'fired' in attempt
-									? {
-											id: `attempt-triggers-${id}`,
-											runs: 1,
-											results: [
-												{ name: TRIGGER, fired: Number(attempt.fired) },
-											],
-										}
-									: null;
-							return (
-								<tr class={FACET_ROW}>
-									<Show when={index === 0}>
-										<FacetCell span={attempts.length}>{condition}</FacetCell>
-									</Show>
-									<td class="pr-4">
-										<span class="flex items-center gap-2">
-											<Cell fill={scoreFill(score)} />
-											{index + 1}
-										</span>
-									</td>
-									<td class="pr-4 text-right">
-										<span class={score === 1 ? 'text-gain' : 'text-loss'}>
-											{formatRate(score)}
-										</span>
-									</td>
-									<td class="pr-4">
-										<GraderScore
-											id={`${id}-${REFUND}`}
-											grader={REFUND}
-											score={attempt.refund.score}
-											reason={attempt.refund}
-										/>
-									</td>
-									<td class="pr-4">
-										<GraderScore
-											id={`${id}-${TONE}`}
-											grader={TONE}
-											score={tone}
-											reason={attempt}
-										/>
-									</td>
-									<td>
-										<Show when={triggers} keyed>
-											{triggers => (
-												<>
-													<TriggerButton {...triggers} />
-													<TriggerPanel {...triggers} />
-												</>
-											)}
-										</Show>
-									</td>
-								</tr>
-							);
-						})}
-					</tbody>
-				))}
+				<For each={FACETS}>
+					{({ condition, attempts }) => (
+						<tbody>
+							<For each={attempts}>
+								{(attempt, index) => {
+									const id = `${CASE}-${condition}-${untrack(index) + 1}`;
+									const { length: passes } = attempt.votes.filter(
+										vote => vote === 'PASS',
+									);
+									const tone = passes * 2 > attempt.votes.length ? 1 : 0;
+									const score = (attempt.refund.score + tone) / 2;
+									const triggers =
+										'fired' in attempt
+											? {
+													id: `attempt-triggers-${id}`,
+													runs: 1,
+													results: [
+														{
+															name: TRIGGER,
+															fired: Number(attempt.fired),
+														},
+													],
+												}
+											: null;
+									return (
+										<tr class={FACET_ROW}>
+											<Show when={index() === 0}>
+												<FacetCell span={attempts.length}>
+													{condition}
+												</FacetCell>
+											</Show>
+											<td class="pr-4">
+												<span class="flex items-center gap-2">
+													<Cell fill={scoreFill(score)} />
+													{index() + 1}
+												</span>
+											</td>
+											<td class="pr-4 text-right">
+												<span
+													class={score === 1 ? 'text-gain' : 'text-loss'}
+												>
+													{formatRate(score)}
+												</span>
+											</td>
+											<td class="pr-4">
+												<GraderScore
+													id={`${id}-${REFUND}`}
+													grader={REFUND}
+													score={attempt.refund.score}
+													reason={attempt.refund}
+												/>
+											</td>
+											<td class="pr-4">
+												<GraderScore
+													id={`${id}-${TONE}`}
+													grader={TONE}
+													score={tone}
+													reason={attempt}
+												/>
+											</td>
+											<td>
+												<Show when={triggers} keyed>
+													{triggers => (
+														<>
+															<TriggerButton {...triggers} />
+															<TriggerPanel {...triggers} />
+														</>
+													)}
+												</Show>
+											</td>
+										</tr>
+									);
+								}}
+							</For>
+						</tbody>
+					)}
+				</For>
 			</table>
 		</div>
 	);

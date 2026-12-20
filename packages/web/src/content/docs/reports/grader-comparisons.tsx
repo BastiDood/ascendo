@@ -1,6 +1,6 @@
 import { formatChange, formatRate } from '@ascendo/format';
 import { Change } from '@ascendo/ui/charts.tsx';
-import { createSignal } from 'solid-js';
+import { For, createSignal } from 'solid-js';
 import { tv } from 'tailwind-variants';
 
 import { RangeField } from '#features/demos/range-field.tsx';
@@ -155,14 +155,16 @@ export function EffectSincePin() {
 							</tbody>
 						</table>
 						<dl class="space-y-2 border-t pt-3 text-xs @sm:text-sm" aria-live="polite">
-							{requirements.map(({ label, result }) => (
-								<div class="grid grid-cols-[1fr_8em] gap-2">
-									<dt>{label}</dt>
-									<dd class={resultStyle({ passed: result === 'Passed' })}>
-										{result}
-									</dd>
-								</div>
-							))}
+							<For each={requirements}>
+								{({ label, result }) => (
+									<div class="grid grid-cols-[1fr_8em] gap-2">
+										<dt>{label}</dt>
+										<dd class={resultStyle({ passed: result === 'Passed' })}>
+											{result}
+										</dd>
+									</div>
+								)}
+							</For>
 						</dl>
 					</>
 				);
