@@ -65,7 +65,7 @@ export function successiveEdits(random: Random) {
 				const chain = history[index];
 				const generation = generations[index];
 				if (typeof chain === 'undefined' || typeof generation === 'undefined') {
-					throw new TypeError(`No Chain for Case ${index}.`);
+					throw new TypeError(`No Chain for Case \`${index}\`.`);
 				}
 				if (condition === 'baseline') {
 					const stored = chain.baseline[attempt];
@@ -113,7 +113,7 @@ function attemptOf(triggered: boolean, digest: string, score: number) {
 function freshAttempt(attempts: readonly Attempt[][], index: number, attempt: number) {
 	const drawn = attempts[index]?.[attempt];
 	if (typeof drawn === 'undefined') {
-		throw new TypeError(`No draw for Attempt ${attempt} of Case ${index}.`);
+		throw new TypeError(`No draw for Attempt \`${attempt}\` of Case \`${index}\`.`);
 	}
 	return drawn;
 }
@@ -132,7 +132,7 @@ export function selectedEdit(random: Random) {
 
 				const chain = baseline[index];
 				if (typeof chain === 'undefined') {
-					throw new TypeError(`No Baseline Chain for Case ${index}.`);
+					throw new TypeError(`No Baseline Chain for Case \`${index}\`.`);
 				}
 
 				const stored = chain.get(attempt);

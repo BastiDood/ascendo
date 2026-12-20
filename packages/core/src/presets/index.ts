@@ -148,7 +148,7 @@ export function fileChanged({ path, status }: FileChangedOptions) {
 				typeof change !== 'undefined' &&
 					(typeof status === 'undefined' || change.status === status),
 			),
-			rationale: `${path} was ${change?.status ?? 'unchanged'}.`,
+			rationale: `\`${path}\` was ${change?.status ?? 'unchanged'}.`,
 		};
 	};
 }
@@ -319,7 +319,7 @@ async function gradeUses(
 						item => item.success === true && trace.compare(item, next) === 'before',
 					)
 				) {
-					return `No successful completion of ${request.name} established before ${next.name}.`;
+					return `No successful completion of \`${request.name}\` established before \`${next.name}\`.`;
 				}
 			});
 }
@@ -562,13 +562,13 @@ function describeGap(gap: EvidenceGap) {
 		case 'missing-main-thread':
 			return 'No main thread ID.';
 		case 'unknown-thread':
-			return `No thread ID for dispatch ${gap.toolUseId}.`;
+			return `No thread ID for dispatch \`${gap.toolUseId}\`.`;
 		case 'missing-transcript':
-			return `Missing transcript for ${gap.threadId}.`;
+			return `Missing transcript for \`${gap.threadId}\`.`;
 		case 'unknown-history-boundary':
-			return `No inherited boundary for ${gap.threadId}.`;
+			return `No inherited boundary for \`${gap.threadId}\`.`;
 		case 'unlinked-transcript':
-			return `No stream identity for transcript ${gap.threadId}.`;
+			return `No stream identity for transcript \`${gap.threadId}\`.`;
 	}
 }
 
@@ -597,7 +597,7 @@ async function gradeExecutions(
 		: gradeOrder(ordered, runtime, (previous, next) => {
 				if (order === 'completion') return;
 				if (previous.success !== true || !completedBeforeStart(trace, previous, next)) {
-					return `No successful completion of ${previous.name} established before the start of ${next.name}.`;
+					return `No successful completion of \`${previous.name}\` established before the start of \`${next.name}\`.`;
 				}
 			});
 }

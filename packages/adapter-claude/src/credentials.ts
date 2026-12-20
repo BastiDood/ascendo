@@ -19,7 +19,7 @@ export class MissingCredentialsError extends AscendoError {
 	override readonly name = 'MissingCredentialsError';
 
 	constructor() {
-		super('Set ANTHROPIC_API_KEY or CLAUDE_CODE_OAUTH_TOKEN (from `claude setup-token`).');
+		super('Set `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`).');
 	}
 }
 

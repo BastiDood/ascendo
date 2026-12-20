@@ -86,7 +86,7 @@ export class PluginManifestError extends AscendoError {
 
 	constructor(root: string) {
 		super(
-			`${root} has no .claude-plugin/plugin.json, no .codex-plugin/plugin.json, and no plugin.json with an Agent Plugins $schema. It is no plugin that Ascendo supports.`,
+			`\`${root}\` has no \`.claude-plugin/plugin.json\`, no \`.codex-plugin/plugin.json\`, and no \`plugin.json\` with an Agent Plugins \`$schema\`. It is no plugin that Ascendo supports.`,
 		);
 		this.root = root;
 	}
@@ -98,7 +98,7 @@ export class InvalidPluginFileError extends AscendoError {
 	readonly file: string;
 
 	constructor(file: string, problem: string, options?: ErrorOptions) {
-		super(`${file} is invalid: ${problem}`, options);
+		super(`\`${file}\` is invalid: ${problem}`, options);
 		this.file = file;
 	}
 }
@@ -132,7 +132,7 @@ export async function loadPlugins({ source, ...project }: PluginSource) {
 		entries.map(async entry => {
 			const directory = directoryOfEntry(root, marketplace, entry);
 			if (typeof (await ifExists(async () => await stat(directory))) === 'undefined') {
-				throw new PluginSourceError(entry.name, `is not at ${directory}.`);
+				throw new PluginSourceError(entry.name, `is not at \`${directory}\`.`);
 			}
 
 			return await loadPlugin(directory, project, {
@@ -175,7 +175,7 @@ async function loadPlugin(root: string, project: Project, listing?: Listing) {
 	if (typeof other !== 'undefined') {
 		throw new InvalidPluginFileError(
 			other.manifest,
-			`It names the plugin ${other.name}. ${first.manifest} names it ${first.name}.`,
+			`It names the plugin \`${other.name}\`. \`${first.manifest}\` names it \`${first.name}\`.`,
 		);
 	}
 
@@ -188,7 +188,7 @@ async function loadPlugin(root: string, project: Project, listing?: Listing) {
 	if (typeof ignored !== 'undefined') {
 		throw new PluginSourceError(
 			first.name,
-			`has the manifest ${ignored}, which .gitignore or .ascignore ignores. A negated pattern in .ascignore restores it.`,
+			`has the manifest \`${ignored}\`, which \`.gitignore\` or \`.ascignore\` ignores. A negated pattern in \`.ascignore\` restores it.`,
 		);
 	}
 
@@ -302,7 +302,7 @@ async function readNamed(plugin: LoadedPlugin, file: string) {
 	if (typeof servers !== 'undefined') return servers;
 	throw new PluginSourceError(
 		plugin.name,
-		`has a manifest that names \`${file}\`. The plugin has no such file, or .gitignore or .ascignore ignores it.`,
+		`has a manifest that names \`${file}\`. The plugin has no such file, or \`.gitignore\` or \`.ascignore\` ignores it.`,
 	);
 }
 

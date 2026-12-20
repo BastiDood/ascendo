@@ -108,7 +108,9 @@ function recordingTrial(
 		roots: starts,
 		draw(index, condition) {
 			const own = rates[index];
-			if (typeof own === 'undefined') throw new TypeError(`No Recording for Case ${index}.`);
+			if (typeof own === 'undefined') {
+				throw new TypeError(`No Recording for Case \`${index}\`.`);
+			}
 			return {
 				status: errorRate > 0 && random() < errorRate ? 'errored' : 'completed',
 				score: random() < own[condition] ? 1 : 0,

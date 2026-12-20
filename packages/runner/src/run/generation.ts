@@ -125,7 +125,7 @@ function wholeOf(plugin: string) {
 function digestOf(digests: ReadonlyMap<string, string>, id: string) {
 	const digest = digests.get(id);
 	if (typeof digest === 'undefined') {
-		throw new TypeError(`The session observed ${id}, which has no current digest.`);
+		throw new TypeError(`The session observed \`${id}\`. It has no current digest.`);
 	}
 	return digest;
 }

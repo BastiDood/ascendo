@@ -150,7 +150,7 @@ describe(rolloutReads, () => {
 		const invalid = log({ id: 'a', inherited: 0 }, [line]);
 		expect(() => rolloutReads(invalid, 'a')).toThrow(RolloutLineError);
 		expect(() => rolloutReads(invalid, 'a')).toThrow(
-			'Line 2 of the Codex rollout rollout-2026-01-01T00-00-00-a.jsonl does not parse.',
+			'Line 2 of the Codex rollout `rollout-2026-01-01T00-00-00-a.jsonl` does not parse.',
 		);
 	});
 

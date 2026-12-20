@@ -21,7 +21,7 @@ export function loadedPlugins(
 			return set.map(name => {
 				const plugin = plugins.get(name);
 				if (typeof plugin === 'undefined') {
-					throw new TypeError(`The plugin source has no plugin ${name}.`);
+					throw new TypeError(`The plugin source has no plugin \`${name}\`.`);
 				}
 				return plugin;
 			});

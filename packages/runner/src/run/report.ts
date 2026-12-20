@@ -215,7 +215,7 @@ function reportedCases(
 	for (const summary of cases) {
 		const definition = byId.get(summary.id);
 		if (typeof definition === 'undefined') {
-			throw new TypeError(`Missing Case definition for ${summary.id}.`);
+			throw new TypeError(`Missing Case definition for \`${summary.id}\`.`);
 		}
 
 		const chosen: ReportedCase['generations'] = {};

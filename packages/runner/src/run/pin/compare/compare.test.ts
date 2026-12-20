@@ -13,7 +13,7 @@ test('rejects a duplicate Grader ID within a Condition', () => {
 	const sample = { id: 'check', runs: 1, passes: 1, total: 1 };
 
 	expect(() => ConditionGraders.parse([sample, { ...sample, passes: 0 }])).toThrow(
-		'Duplicate Grader ID: check.',
+		'Duplicate Grader ID: `check`.',
 	);
 });
 
@@ -79,7 +79,7 @@ test('rejects conflicting copies of a Case in a Pin', () => {
 	};
 	const pin = pinWith([entry, { ...entry, definition: 'edited' }]);
 
-	expect(() => Pin.parse(pin)).toThrow('Duplicate Case ID: checkout.');
+	expect(() => Pin.parse(pin)).toThrow('Duplicate Case ID: `checkout`.');
 });
 
 describe(comparePin, () => {

@@ -224,7 +224,7 @@ class Tally {
 				const index = indexes.get(plugin);
 				if (typeof index === 'undefined') {
 					throw new TypeError(
-						`The session mentioned the plugin ${plugin}, which it did not load.`,
+						`The session mentioned the plugin \`${plugin}\`. The session did not load it.`,
 					);
 				}
 
@@ -271,7 +271,7 @@ class Tally {
 			const plugin = id.slice(0, id.indexOf(':'));
 			const activation = indexes.get(plugin)?.activations.get(id);
 			if (typeof activation === 'undefined') {
-				throw new TypeError(`The session loaded ${id}, which no loaded plugin invokes.`);
+				throw new TypeError(`The session loaded \`${id}\`. No loaded plugin invokes it.`);
 			}
 
 			this.#excerpts.add(id);
@@ -290,7 +290,9 @@ class Tally {
 	pessimize(pessimization: Pessimization) {
 		const { plugin } = pessimization;
 		if (!this.#names.includes(plugin)) {
-			throw new Error(`The session observed the plugin ${plugin}, which it did not load.`);
+			throw new Error(
+				`The session observed the plugin \`${plugin}\`. The session did not load it.`,
+			);
 		}
 		this.#whole.add(plugin);
 		if (this.#isNew(pessimization)) this.#pessimized.push(pessimization);

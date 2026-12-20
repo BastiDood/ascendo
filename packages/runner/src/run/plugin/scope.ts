@@ -73,7 +73,7 @@ export function checkScope(
 
 	function fail(problem: string) {
 		return new Error(
-			`The plugin scope of the harness ${harness} for plugin ${name} ${problem}`,
+			`The plugin scope of the harness \`${harness}\` for plugin \`${name}\` ${problem}`,
 		);
 	}
 }

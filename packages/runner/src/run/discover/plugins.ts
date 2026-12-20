@@ -17,7 +17,7 @@ export class UnknownPluginError extends AscendoError {
 	readonly plugin: string;
 
 	constructor(owner: string, plugin: string) {
-		super(`${owner} names plugin ${plugin}, which the plugin source does not provide.`);
+		super(`${owner} names plugin \`${plugin}\`. The plugin source does not provide it.`);
 		this.owner = owner;
 		this.plugin = plugin;
 	}
@@ -44,7 +44,7 @@ export class MissingFakeServerError extends AscendoError {
 
 	constructor(plugin: string, server: string) {
 		super(
-			`Plugin ${plugin} declares the MCP server ${server}, which has no fake in +servers/${server}/.`,
+			`Plugin \`${plugin}\` declares the MCP server \`${server}\`. It has no fake in \`+servers/${server}/\`.`,
 		);
 		this.plugin = plugin;
 		this.server = server;

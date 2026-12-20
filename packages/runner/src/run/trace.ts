@@ -73,7 +73,7 @@ function correlate(records: Activity['events'], dispatches: Trace['dispatches'])
 	for (const event of records) {
 		const { source, line, block } = event.position;
 		const id = JSON.stringify([source.kind === 'log' ? null : source.id, line, block]);
-		if (events.has(id)) throw new TypeError(`Repeated event position ${id}.`);
+		if (events.has(id)) throw new TypeError(`Repeated event position \`${id}\`.`);
 		events.set(id, event);
 
 		if (event.kind === 'request') {

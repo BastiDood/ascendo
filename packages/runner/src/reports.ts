@@ -68,15 +68,17 @@ export async function readReport({
 	const prefix = id.toLowerCase();
 	const matches = await entries(root, harness, { prefix });
 	const [entry] = matches;
-	if (typeof entry === 'undefined') throw new AscendoError(`No report matches ${prefix}.`);
+	if (typeof entry === 'undefined') throw new AscendoError(`No report matches \`${prefix}\`.`);
 	if (matches.length > 1) {
 		throw new AscendoError(
-			`Ambiguous report ID ${prefix}: ${matches.map(({ id }) => id).join(', ')}.`,
+			`Ambiguous report ID \`${prefix}\`: ${matches.map(({ id }) => `\`${id}\``).join(', ')}.`,
 		);
 	}
 
 	const document = await loadReport(harness, entry, signal);
-	if (typeof document === 'undefined') throw new AscendoError(`Invalid report at ${entry.file}.`);
+	if (typeof document === 'undefined') {
+		throw new AscendoError(`Invalid report at \`${entry.file}\`.`);
+	}
 
 	return { ...document, file: entry.file, harness };
 }

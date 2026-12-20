@@ -7,7 +7,7 @@ export class SuiteDirectoryError extends AscendoError {
 	readonly suite: string;
 
 	constructor(suite: string, options?: ErrorOptions) {
-		super(`${suite} is not a directory.`, options);
+		super(`\`${suite}\` is not a directory.`, options);
 		this.suite = suite;
 	}
 }

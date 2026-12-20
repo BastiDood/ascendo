@@ -37,7 +37,7 @@ export function directoryOfEntry(
 	if (typeof base === 'undefined') {
 		throw new PluginSourceError(
 			name,
-			`has the source ${source}, which starts with no ./ in a marketplace without metadata.pluginRoot. No harness loads it.`,
+			`has the source \`${source}\`, which starts with no \`./\` in a marketplace without \`metadata.pluginRoot\`. No harness loads it.`,
 		);
 	}
 
@@ -45,6 +45,6 @@ export function directoryOfEntry(
 	if (typeof posixBelow(root, directory) !== 'undefined') return directory;
 	throw new PluginSourceError(
 		name,
-		`has the source ${source}, which is outside the marketplace.`,
+		`has the source \`${source}\`, which is outside the marketplace.`,
 	);
 }

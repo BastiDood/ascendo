@@ -59,7 +59,7 @@ asc.command('sync')
 		const { sync } = await import('@ascendo/runner/sync');
 		const root = cwd();
 		const { output, servers, tools } = await sync({ root, suite: resolve(root, suite) });
-		stdout.write(`Wrote ${output} (${servers} servers, ${tools} tools).\n`);
+		stdout.write(`Wrote \`${output}\` (${servers} servers, ${tools} tools).\n`);
 	});
 
 asc.command('run')

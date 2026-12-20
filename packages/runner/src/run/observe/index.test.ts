@@ -195,7 +195,7 @@ describe(observeSession, () => {
 		expect.assertions(2);
 
 		expect(() => observe({ excerpts: ['tracker:body:skills/gone/SKILL.md'] })).toThrow(
-			'no loaded plugin invokes',
+			'No loaded plugin invokes',
 		);
 		expect(() => observe({ whole: ['gone'] })).toThrow('did not load');
 	});

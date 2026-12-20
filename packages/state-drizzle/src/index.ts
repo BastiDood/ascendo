@@ -31,7 +31,7 @@ export const DRIZZLE = {
 			insert(name, rows) {
 				// Discovery resolved every table name of a world against `isTable`.
 				const table = schema[name];
-				if (!is(table, SQLiteTable)) throw new TypeError(`${name} is not a table.`);
+				if (!is(table, SQLiteTable)) throw new TypeError(`\`${name}\` is not a table.`);
 				handle.insert(table).values(rows).run();
 			},
 		};

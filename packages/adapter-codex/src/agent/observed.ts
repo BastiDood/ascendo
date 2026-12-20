@@ -46,7 +46,7 @@ export class RolloutLineError extends Error {
 	override readonly name = 'RolloutLineError';
 
 	constructor(rollout: string, line: number, options: ErrorOptions) {
-		super(`Line ${line} of the Codex rollout ${rollout} does not parse.`, options);
+		super(`Line ${line} of the Codex rollout \`${rollout}\` does not parse.`, options);
 	}
 }
 

@@ -35,7 +35,7 @@ export class InvalidToolLayoutError extends AscendoError {
 export function groupServerFiles(paths: readonly string[]) {
 	return Map.groupBy(paths, file => {
 		const [, id] = file.split('/');
-		if (typeof id === 'undefined') throw new TypeError(`Missing server ID in ${file}.`);
+		if (typeof id === 'undefined') throw new TypeError(`Missing server ID in \`${file}\`.`);
 		return id;
 	})
 		.entries()
@@ -69,7 +69,7 @@ function toServer(id: string, files: readonly string[]) {
 			default:
 				if (file.endsWith('.ts') && isModule(stemOf(file))) {
 					throw new InvalidToolLayoutError(
-						`Unexpected Tool file ${file}. Each Tool needs a directory with +tool.ts and +handler.ts.`,
+						`Unexpected Tool file \`${file}\`. Each Tool needs a directory with \`+tool.ts\` and \`+handler.ts\`.`,
 					);
 				}
 		}
@@ -79,7 +79,9 @@ function toServer(id: string, files: readonly string[]) {
 		const manifest = `${directory}/+tool.ts`;
 		const handler = `${directory}/+handler.ts`;
 		for (const path of [manifest, handler]) {
-			if (!entries.has(path)) throw new InvalidToolLayoutError(`Missing Tool file ${path}.`);
+			if (!entries.has(path)) {
+				throw new InvalidToolLayoutError(`Missing Tool file \`${path}\`.`);
+			}
 		}
 		tools.push({ name: posix.basename(directory), manifest, handler });
 	}

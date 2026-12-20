@@ -65,7 +65,7 @@ function observationOf(
 			const plugin = digests[name];
 			// Discovery checks that the plugin source has every plugin of a set.
 			if (typeof link === 'undefined' || typeof plugin === 'undefined') {
-				throw new TypeError(`The plugin source has no plugin ${name}.`);
+				throw new TypeError(`The plugin source has no plugin \`${name}\`.`);
 			}
 
 			const whole = `${name}:*`;

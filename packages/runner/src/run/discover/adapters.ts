@@ -8,7 +8,7 @@ export class MissingAdapterError extends AscendoError {
 
 	constructor(need: string) {
 		super(
-			`${need}. +config.ts must therefore set database, such as DRIZZLE from @ascendo/state-drizzle.`,
+			`${need}. \`+config.ts\` must therefore set \`database\`, such as \`DRIZZLE\` from \`@ascendo/state-drizzle\`.`,
 		);
 	}
 }
@@ -27,6 +27,6 @@ export function checkAdapters(
 ) {
 	const stateful = servers.find(({ stateful }) => stateful);
 	if (typeof stateful !== 'undefined' && typeof database === 'undefined') {
-		throw new MissingAdapterError(`Server ${stateful.id} has a +schema.ts`);
+		throw new MissingAdapterError(`Server \`${stateful.id}\` has a \`+schema.ts\``);
 	}
 }

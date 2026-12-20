@@ -36,7 +36,7 @@ export class UnloadedTriggerError extends AscendoError implements TriggerReferen
 	constructor({ case: evalCase, trigger }: TriggerReference) {
 		const { plugin, kind, name } = trigger;
 		super(
-			`Case ${evalCase} expects the ${kind} \`${name}\` of the plugin \`${plugin}\`. The case does not load the plugin.`,
+			`Case \`${evalCase}\` expects the ${kind} \`${name}\` of the plugin \`${plugin}\`. The case does not load the plugin.`,
 		);
 		this.case = evalCase;
 		this.trigger = trigger;
@@ -57,7 +57,7 @@ export class UnknownTriggerError extends AscendoError implements UnknownTrigger 
 	constructor({ case: evalCase, trigger, harness }: UnknownTrigger) {
 		const { plugin, kind, name } = trigger;
 		super(
-			`Case ${evalCase} expects the ${kind} \`${name}\` of the plugin \`${plugin}\`. The plugin has no ${kind} of that name for the harness \`${harness}\`.`,
+			`Case \`${evalCase}\` expects the ${kind} \`${name}\` of the plugin \`${plugin}\`. The plugin has no ${kind} of that name for the harness \`${harness}\`.`,
 		);
 		this.case = evalCase;
 		this.trigger = trigger;

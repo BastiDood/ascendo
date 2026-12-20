@@ -10,6 +10,6 @@ export async function cleanSuite(options: CleanOptions) {
 		stdout.write(`Deleted ${sessions.toString()} sessions (${sizeText(bytes)}).\n`);
 	}
 	for (const directory of directories) {
-		stdout.write(`Deleted ${directory}.\n`);
+		stdout.write(`Deleted \`${directory}\`.\n`);
 	}
 }

@@ -67,7 +67,7 @@ export function markersOf(plugins: readonly RootedPlugin[]) {
 		];
 		for (const { root, token } of own) {
 			const marker = normalizeText(root.marker);
-			if (marker === '') throw new Error(`A root of the plugin ${name} has no marker.`);
+			if (marker === '') throw new Error(`A root of the plugin \`${name}\` has no marker.`);
 
 			const path = normalizeText(root.path);
 			const follower = { plugin: name, path, slash: !`${marker}${path}`.endsWith('/'), trie };

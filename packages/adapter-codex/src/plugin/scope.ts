@@ -54,7 +54,7 @@ export class UnsupportedSkillRootError extends AscendoError {
 
 	constructor(plugin: string, path: string) {
 		super(
-			`Plugin ${plugin} has the skills path \`${path}\`, which is the plugin root. Ascendo does not support the plugin root as a skill root.`,
+			`Plugin \`${plugin}\` has the skills path \`${path}\`, which is the plugin root. Ascendo does not support the plugin root as a skill root.`,
 		);
 		this.plugin = plugin;
 		this.path = path;

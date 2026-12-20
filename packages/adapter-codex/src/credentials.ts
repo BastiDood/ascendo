@@ -5,7 +5,7 @@ export class MissingCredentialsError extends AscendoError {
 	override readonly name = 'MissingCredentialsError';
 
 	constructor() {
-		super('Set CODEX_API_KEY to an OpenAI API key.');
+		super('Set `CODEX_API_KEY` to an OpenAI API key.');
 	}
 }
 

@@ -7,7 +7,7 @@ export class PluginLoadError extends AscendoError {
 	readonly plugin: string;
 
 	constructor(plugin: string, problem: string) {
-		super(`Codex does not load the plugin ${plugin}. ${problem}`);
+		super(`Codex does not load the plugin \`${plugin}\`. ${problem}`);
 		this.plugin = plugin;
 	}
 }
@@ -21,7 +21,7 @@ export function checkSource(plugin: string, { source }: JsonObject) {
 
 	throw new PluginLoadError(
 		plugin,
-		`Its source ${source} in the marketplace must start with ./ and contain no ../.`,
+		`Its source \`${source}\` in the marketplace must start with \`./\` and contain no \`../\`.`,
 	);
 }
 

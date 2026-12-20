@@ -48,7 +48,7 @@ export function serverDigests(
 		const resolutions = modules.trace(paths, covered);
 		const reached = Array.from(paths, path => {
 			const entry = files.get(path);
-			if (typeof entry === 'undefined') throw new TypeError(`Missing digest of ${path}.`);
+			if (typeof entry === 'undefined') throw new TypeError(`Missing digest of \`${path}\`.`);
 			return entry;
 		});
 		return digestSources(reached, resolutions);

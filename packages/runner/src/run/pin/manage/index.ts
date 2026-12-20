@@ -142,7 +142,7 @@ export async function listPins(root: string, harness: string) {
 }
 
 function checkSelection(harness: string, prefix?: string) {
-	if (!validHarness(harness)) throw new AscendoError(`Invalid Harness ID: ${harness}.`);
+	if (!validHarness(harness)) throw new AscendoError(`Invalid Harness ID: \`${harness}\`.`);
 	if (typeof prefix !== 'undefined' && !/^[0-9a-fA-F]{1,32}$/v.test(prefix)) {
 		throw new AscendoError('Give a report ID or its hexadecimal prefix.');
 	}

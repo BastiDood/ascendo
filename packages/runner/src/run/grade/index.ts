@@ -34,7 +34,10 @@ export class GraderError extends AscendoError implements GraderFailure {
 		{ case: evalCase, condition, attempt, grader }: GraderFailure,
 		options: ErrorOptions,
 	) {
-		super(`Grader ${grader} failed in case ${evalCase}, ${condition} run ${attempt}.`, options);
+		super(
+			`Grader \`${grader}\` failed in case \`${evalCase}\` for the \`${condition}\` run \`${attempt}\`.`,
+			options,
+		);
 		this.case = evalCase;
 		this.condition = condition;
 		this.attempt = attempt;

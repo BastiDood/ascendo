@@ -46,7 +46,7 @@ export class FakeToolError extends AscendoError implements ToolFailure {
 	readonly attempt: number;
 
 	constructor({ server, tool, attempt }: ToolFailure, options: ErrorOptions) {
-		super(`Tool ${server}.${tool} failed on call ${attempt}.`, options);
+		super(`Tool \`${server}.${tool}\` failed on call \`${attempt}\`.`, options);
 		this.server = server;
 		this.tool = tool;
 		this.attempt = attempt;
@@ -201,7 +201,7 @@ function describeIssues(summary: string, issues: readonly StandardSchemaV1.Issue
 		const where = path
 			.map(segment => (typeof segment === 'object' ? String(segment.key) : String(segment)))
 			.join('.');
-		return where === '' ? `- ${message}` : `- ${where}: ${message}`;
+		return where === '' ? `- ${message}` : `- \`${where}\`: ${message}`;
 	});
 
 	return [`${summary}:`, ...lines].join('\n');

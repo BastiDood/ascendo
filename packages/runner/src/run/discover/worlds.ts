@@ -25,7 +25,7 @@ export class WorldReferenceError extends AscendoError implements WorldReference 
 
 	constructor({ owner, server, kind, identifier }: WorldReference) {
 		const target = kind === 'server' ? identifier : `${server}.${identifier}`;
-		super(`${owner}: the world names an unknown ${kind} ${target}.`);
+		super(`${owner}: the world names an unknown ${kind} \`${target}\`.`);
 		this.owner = owner;
 		this.server = server;
 		this.kind = kind;
@@ -40,7 +40,7 @@ export class ExcludedServerError extends AscendoError {
 	readonly server: string;
 
 	constructor(owner: string, server: string) {
-		super(`${owner} does not get the server ${server}, which its world seeds.`);
+		super(`${owner} does not get the server \`${server}\`. Its world seeds that server.`);
 		this.owner = owner;
 		this.server = server;
 	}
@@ -61,7 +61,7 @@ export class ViewRowsError extends AscendoError implements ViewRows {
 
 	constructor({ owner, server, view }: ViewRows) {
 		super(
-			`${owner}: the world seeds ${server}.${view}, which is not a table and takes no rows.`,
+			`${owner}: the world seeds \`${server}.${view}\`. It is not a table and takes no rows.`,
 		);
 		this.owner = owner;
 		this.server = server;
@@ -133,7 +133,7 @@ function resolveServer<Server extends WorldServer>(
 
 	const inserts = Object.entries(rows).map(([name, values]) => {
 		if (typeof database === 'undefined') {
-			throw new MissingAdapterError(`${owner} seeds rows of server ${server.id}`);
+			throw new MissingAdapterError(`${owner} seeds rows of server \`${server.id}\``);
 		}
 
 		const table = server.schema[name];

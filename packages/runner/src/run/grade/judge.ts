@@ -39,7 +39,7 @@ export class JudgeError extends AscendoError implements Vote {
 	readonly vote: number;
 
 	constructor({ judge, vote }: Vote, reason: string, options?: ErrorOptions) {
-		super(`Judge ${judge}, vote ${vote}: ${reason}`, options);
+		super(`Judge \`${judge}\`, vote \`${vote}\`: ${reason}`, options);
 		this.judge = judge;
 		this.vote = vote;
 	}

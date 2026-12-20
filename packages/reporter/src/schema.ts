@@ -430,7 +430,7 @@ export function uniqueIds(kind: 'Case' | 'Grader') {
 				issues.push({
 					code: 'custom',
 					path: [index, 'id'],
-					message: `Duplicate ${kind} ID: ${id}.`,
+					message: `Duplicate ${kind} ID: \`${id}\`.`,
 					input: id,
 				});
 				return;

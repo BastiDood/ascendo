@@ -379,7 +379,7 @@ function comparisonLines(cases: Report['cases'], paint: Paint) {
 
 function allowanceText(allowance: GraderComparison['allowance']) {
 	if (typeof allowance === 'undefined') return '';
-	if (allowance.decision === 'cleared') return `cleared by ${allowance.source}`;
+	if (allowance.decision === 'cleared') return `cleared by \`${allowance.source}\``;
 
 	const {
 		decision,
@@ -391,7 +391,7 @@ function allowanceText(allowance: GraderComparison['allowance']) {
 	} = allowance;
 
 	const gaps = incomplete.length === 0 ? '' : ` (incomplete ${formatAttempts(incomplete)})`;
-	return `${misses.length}/${runs} (max ${failures}/${per}) ${decision}${gaps} · ${source}`;
+	return `${misses.length}/${runs} (max ${failures}/${per}) ${decision}${gaps} · \`${source}\``;
 }
 
 /** Group readings by Case so long names do not widen every row. */

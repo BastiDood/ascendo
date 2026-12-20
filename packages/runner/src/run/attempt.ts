@@ -179,7 +179,7 @@ async function seenWithTurns(
 export async function markOf(invocation: Invocation, chain: Chain<Case>) {
 	const { chain: key } = await chainOf(invocation, chain);
 	const read = invocation.generations.last(key);
-	if (typeof read === 'undefined') throw new TypeError(`No attempt read chain ${key}.`);
+	if (typeof read === 'undefined') throw new TypeError(`No attempt read chain \`${key}\`.`);
 
 	return read.mark;
 }
@@ -257,7 +257,9 @@ export class ReplacedGenerationError extends AscendoError {
 	readonly condition: Condition;
 
 	constructor({ case: id, condition }: ChainGeneration) {
-		super(`Another invocation changed the stored sessions of ${id} (${condition}). Run again.`);
+		super(
+			`Another invocation changed the stored sessions of \`${id}\` (\`${condition}\`). Run again.`,
+		);
 		this.case = id;
 		this.condition = condition;
 	}
@@ -438,7 +440,7 @@ async function openContext(
 	const databases = snapshots.map(([id, snapshot]) => {
 		const digested = suite.get(id);
 		if (typeof digested === 'undefined') {
-			throw new TypeError(`The trace names unknown server ${id}.`);
+			throw new TypeError(`The trace names unknown server \`${id}\`.`);
 		}
 
 		const { handle } = disposables.use(digested.server.database.open(snapshot, 'read-only'));

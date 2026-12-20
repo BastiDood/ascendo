@@ -83,7 +83,9 @@ export class CaseStartStateError extends AscendoError {
 	readonly case: string;
 
 	constructor(evalCase: string) {
-		super(`Case ${evalCase} continues a turn. It cannot have a +world.ts or a +workspace/.`);
+		super(
+			`Case \`${evalCase}\` continues a turn. It cannot have a \`+world.ts\` or a \`+workspace/\`.`,
+		);
 		this.case = evalCase;
 	}
 }
@@ -94,7 +96,7 @@ export type Overrides = ReadonlyMap<string, JsonObject>;
 export function ownOverrides(overrides: Overrides, harness: string) {
 	const section = overrides.get(harness);
 	if (typeof section === 'undefined') {
-		throw new TypeError(`Discovery resolved no overrides for ${harness}.`);
+		throw new TypeError(`Discovery resolved no overrides for \`${harness}\`.`);
 	}
 	return section;
 }
@@ -209,7 +211,7 @@ export async function discoverSuite(suite: string, plugins: readonly DiscoveredP
 	const { dangerouslyDeclaredReads } = config;
 	const unknown = Object.keys(dangerouslyDeclaredReads).find(name => !known.has(name));
 	if (typeof unknown !== 'undefined') {
-		throw new UnknownPluginError('dangerouslyDeclaredReads of +config.ts', unknown);
+		throw new UnknownPluginError('`dangerouslyDeclaredReads` of `+config.ts`', unknown);
 	}
 
 	const reads = new Map(
@@ -221,9 +223,9 @@ export async function discoverSuite(suite: string, plugins: readonly DiscoveredP
 
 	const links = {
 		known,
-		fallback: pluginSetOf('+config.ts', names, known, config.session.plugins),
+		fallback: pluginSetOf('`+config.ts`', names, known, config.session.plugins),
 		servers: selectServers(
-			'+config.ts',
+			'`+config.ts`',
 			{
 				suite: servers,
 				set: servers,
@@ -442,7 +444,7 @@ function linkConversation(
 				} satisfies Turn;
 			}
 
-			const owner = `Turn ${id}/${turnId}`;
+			const owner = `Turn \`${id}/${turnId}\``;
 			return {
 				id: turnId,
 				prompt,
@@ -465,7 +467,7 @@ function linkCase(
 	turns: ReadonlyMap<string, Turn>,
 	{ known, fallback, servers, database, scopes }: Links,
 ) {
-	const owner = `Case ${evalCase.id}`;
+	const owner = `Case \`${evalCase.id}\``;
 	const { harness } = evalCase;
 	const ownScopes = scopes.filter(([id]) => harness.has(id));
 

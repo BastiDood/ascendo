@@ -29,7 +29,7 @@ export class MissingPromptError extends AscendoError {
 	readonly case: string;
 
 	constructor(evalCase: string) {
-		super(`Case ${evalCase} has no +prompt.md.`);
+		super(`Case \`${evalCase}\` has no \`+prompt.md\`.`);
 		this.case = evalCase;
 	}
 }
@@ -41,7 +41,9 @@ export class NestedCaseError extends AscendoError {
 	readonly outer: string;
 
 	constructor(evalCase: string, outer: string) {
-		super(`Case ${evalCase} is inside case ${outer}. A case cannot contain another case.`);
+		super(
+			`Case \`${evalCase}\` is inside case \`${outer}\`. A case cannot contain another case.`,
+		);
 		this.case = evalCase;
 		this.outer = outer;
 	}
@@ -54,7 +56,9 @@ export class GroupConfigPlacementError extends AscendoError {
 	readonly case: string;
 
 	constructor(file: string, evalCase: string) {
-		super(`${file} belongs to Case ${evalCase}. Only a Group can have this configuration.`);
+		super(
+			`\`${file}\` belongs to Case \`${evalCase}\`. Only a Group can have this configuration.`,
+		);
 		this.file = file;
 		this.case = evalCase;
 	}
@@ -65,7 +69,7 @@ export class EmptyGroupError extends AscendoError {
 	readonly file: string;
 
 	constructor(file: string) {
-		super(`${file} configures a Group with no public descendant Case.`);
+		super(`\`${file}\` configures a Group with no public descendant Case.`);
 		this.file = file;
 	}
 }

@@ -25,12 +25,12 @@ export async function buildAssets() {
 	});
 	const script = output.find(file => file.type === 'chunk' && file.isEntry);
 	if (typeof script === 'undefined') {
-		throw new TypeError(`The build of ${CLIENT} emitted no browser entry.`);
+		throw new TypeError(`The build of \`${CLIENT}\` emitted no browser entry.`);
 	}
 
 	const stylesheet = output.find(({ fileName }) => fileName.endsWith('.css'));
 	if (stylesheet?.type !== 'asset') {
-		throw new Error(`The build of ${CLIENT} emitted no stylesheet.`);
+		throw new Error(`The build of \`${CLIENT}\` emitted no stylesheet.`);
 	}
 
 	const files: Record<string, string> = {};

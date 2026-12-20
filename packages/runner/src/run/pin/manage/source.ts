@@ -54,7 +54,7 @@ export class PinSourceError extends AscendoError {
 	readonly harness: string;
 	readonly rejection: Rejection;
 	constructor(harness: string, rejection: Rejection, recent: readonly FullSource[]) {
-		super([`${harness}: ${reasonText(rejection)}`, ...recentLines(recent)].join('\n'));
+		super([`\`${harness}\`: ${reasonText(rejection)}`, ...recentLines(recent)].join('\n'));
 		this.harness = harness;
 		this.rejection = rejection;
 	}
@@ -63,21 +63,21 @@ export class PinSourceError extends AscendoError {
 function reasonText(rejection: Rejection) {
 	switch (rejection.reason) {
 		case 'unknown':
-			return `No retained Pin or local report ID starts with ${rejection.prefix}.`;
+			return `No retained Pin or local report ID starts with \`${rejection.prefix}\`.`;
 		case 'ambiguous':
-			return `${rejection.prefix} starts several report IDs: ${rejection.matches.join(', ')}. Give more characters.`;
+			return `\`${rejection.prefix}\` starts several report IDs: ${rejection.matches.map(id => `\`${id}\``).join(', ')}. Give more characters.`;
 		case 'none':
-			return 'No eligible local report. Run asc run full for the whole suite or give the ID of a retained Pin.';
+			return 'No eligible local report. Run `asc run full` for the whole suite or give the ID of a retained Pin.';
 		case 'tied':
-			return `Several eligible reports started at ${rejection.startedAt}: ${rejection.matches.join(', ')}. Give one report ID.`;
+			return `Several eligible reports started at \`${rejection.startedAt}\`: ${rejection.matches.map(id => `\`${id}\``).join(', ')}. Give one report ID.`;
 		case 'unreadable':
-			return `Report ${rejection.prefix} was written by another version of Ascendo or is not a valid report.`;
+			return `Report \`${rejection.prefix}\` was written by another version of Ascendo or is not a valid report.`;
 		case 'lite':
-			return `Report ${rejection.prefix} is a lite report, which runs only the first wave. Only a full report can be pinned.`;
+			return `Report \`${rejection.prefix}\` is a lite report. It runs only the first wave. Only a full report can be pinned.`;
 		case 'stopped':
-			return `Report ${rejection.prefix} is from a stopped invocation, which did not finish every run.`;
+			return `Report \`${rejection.prefix}\` is from a stopped invocation. It did not finish every run.`;
 		case 'subset':
-			return `Report ${rejection.prefix} covers only the cases that its globs selected. A pin covers the whole suite.`;
+			return `Report \`${rejection.prefix}\` covers only the cases that its globs selected. A pin covers the whole suite.`;
 	}
 }
 
@@ -88,7 +88,7 @@ function recentLines(recent: readonly FullSource[]) {
 				'The newest complete full reports of the whole suite:',
 				...recent.map(
 					({ id, startedAt, verdicts }) =>
-						`  ${shortReportId(id)}  ${startedAt}  ${verdicts.map(({ role, verdict }) => `${roleLabel(role)} ${verdict}`).join(', ')}`,
+						`  \`${shortReportId(id)}\`  ${startedAt}  ${verdicts.map(({ role, verdict }) => `${roleLabel(role)} ${verdict}`).join(', ')}`,
 				),
 			];
 }

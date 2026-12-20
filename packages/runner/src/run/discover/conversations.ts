@@ -52,7 +52,7 @@ export class TurnReferenceError extends AscendoError {
 	readonly reference: string;
 
 	constructor(owner: string, reference: string) {
-		super(`${owner} continues ${reference}, which is not a turn.`);
+		super(`${owner} continues \`${reference}\`. It is not a turn.`);
 		this.reference = reference;
 	}
 }
@@ -62,7 +62,9 @@ export class TurnCycleError extends AscendoError {
 	readonly turns: readonly string[];
 
 	constructor(conversation: string, turns: readonly string[]) {
-		super(`Conversation ${conversation} has a cycle: ${turns.join(' -> ')}.`);
+		super(
+			`Conversation \`${conversation}\` has a cycle: ${turns.map(turn => `\`${turn}\``).join(' -> ')}.`,
+		);
 		this.turns = turns;
 	}
 }
@@ -162,7 +164,7 @@ class TurnLinker<Link extends TurnLink, Linked> {
 		if (typeof parent !== 'undefined') return this.visit(parent);
 
 		throw new TurnReferenceError(
-			`Turn ${referenceOf(this.#conversation, id)}`,
+			`Turn \`${referenceOf(this.#conversation, id)}\``,
 			referenceOf(this.#conversation, after),
 		);
 	}

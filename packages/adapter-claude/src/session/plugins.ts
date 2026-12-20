@@ -15,7 +15,7 @@ export class PluginLoadError extends AscendoError {
 	readonly plugin: string;
 
 	constructor(plugin: string, problems: readonly string[]) {
-		super([`Claude Code did not load the plugin ${plugin}.`, ...problems].join('\n'));
+		super([`Claude Code did not load the plugin \`${plugin}\`.`, ...problems].join('\n'));
 		this.plugin = plugin;
 	}
 }
@@ -64,6 +64,6 @@ export function checkLoaded(
 
 	throw new PluginLoadError(
 		missing.name,
-		errors.map(({ plugin, message }) => `${plugin}: ${message}`),
+		errors.map(({ plugin, message }) => `\`${plugin}\`: ${message}`),
 	);
 }

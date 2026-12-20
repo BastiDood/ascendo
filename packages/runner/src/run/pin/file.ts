@@ -30,7 +30,7 @@ const { shape: SharedInputs } = PinInputs.omit({ definitions: true, observed: tr
 export const Pin = z.strictObject({
 	...SharedInputs,
 	version: z.literal(PIN_VERSION, {
-		error: `This version of Ascendo reads only pin format ${PIN_VERSION}. Restore a supported Pin.`,
+		error: `This version of Ascendo reads only pin format \`${PIN_VERSION}\`. Restore a supported Pin.`,
 	}),
 	/** The full digest of each plugin of the plugin source by name. */
 	plugins: z.record(z.string(), z.string()),
@@ -69,7 +69,7 @@ export class InvalidPinError extends AscendoError {
 
 	constructor(file: string, problem: Problem, options?: ErrorOptions) {
 		super(
-			`${file} is not a valid Pin. ${messageOf(problem)} Restore it or select a valid Pin.`,
+			`\`${file}\` is not a valid Pin. ${messageOf(problem)} Restore it or select a valid Pin.`,
 			options,
 		);
 		this.file = file;

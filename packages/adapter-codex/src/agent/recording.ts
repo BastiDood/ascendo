@@ -29,7 +29,7 @@ export class MissingRolloutError extends AscendoError {
 	override readonly name = 'MissingRolloutError';
 
 	constructor(thread: string) {
-		super(`Codex stored no rollout of the thread ${thread}.`);
+		super(`Codex stored no rollout of the thread \`${thread}\`.`);
 	}
 }
 

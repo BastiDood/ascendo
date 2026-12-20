@@ -8,7 +8,7 @@ export class UnmatchedGlobError extends AscendoError {
 	readonly glob: string;
 
 	constructor(glob: string) {
-		super(`No case matches ${glob}.`);
+		super(`No case matches \`${glob}\`.`);
 		this.glob = glob;
 	}
 }

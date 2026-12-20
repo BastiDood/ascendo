@@ -43,7 +43,9 @@ export function casesOf(cases: readonly ReportCase[], definitions: PinInputs['de
 /** `runSuite` defines every case. A missing one is thus a bug. */
 function definitionOf(definitions: PinInputs['definitions'], id: string) {
 	const definition = definitions[id];
-	if (typeof definition === 'undefined') throw new TypeError(`The report defines no case ${id}.`);
+	if (typeof definition === 'undefined') {
+		throw new TypeError(`The report defines no case \`${id}\`.`);
+	}
 	return definition.digest;
 }
 

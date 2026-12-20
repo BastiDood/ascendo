@@ -75,7 +75,7 @@ export class UnsupportedMcpError extends AscendoError {
 
 	constructor(plugin: string, reference: string) {
 		super(
-			`Plugin ${plugin} declares MCP servers in ${reference}, an MCPB bundle or a URL, whose server names Ascendo cannot read.`,
+			`Plugin \`${plugin}\` declares MCP servers in \`${reference}\`. It is an MCPB bundle or a URL. Ascendo cannot read its server names.`,
 		);
 		this.plugin = plugin;
 		this.reference = reference;

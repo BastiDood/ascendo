@@ -32,7 +32,7 @@ export class InvalidSuiteFileError extends AscendoError {
 	readonly file: string;
 
 	constructor(file: string, cause: unknown) {
-		super(`${file} is invalid.`, { cause });
+		super(`\`${file}\` is invalid.`, { cause });
 		this.file = file;
 	}
 }
@@ -51,10 +51,10 @@ export class InvalidOverridesError extends AscendoError {
 				)
 				.join('.');
 			return where === ''
-				? `- harness.${harness}: ${message}`
-				: `- harness.${harness}.${where}: ${message}`;
+				? `- \`harness.${harness}\`: ${message}`
+				: `- \`harness.${harness}.${where}\`: ${message}`;
 		});
-		super([`${file} has invalid settings for ${harness}:`, ...lines].join('\n'));
+		super([`\`${file}\` has invalid settings for \`${harness}\`:`, ...lines].join('\n'));
 		this.file = file;
 		this.harness = harness;
 	}
@@ -128,7 +128,7 @@ const HarnessSelection = z.union([
 		issues.push({
 			code: 'custom',
 			input: sections,
-			message: 'Select at least one Harness or omit harness to run all.',
+			message: 'Select at least one Harness or omit `harness` to run all.',
 		});
 		return z.NEVER;
 	}),
@@ -339,12 +339,12 @@ const DatabaseShape = z.looseObject({
 
 const HarnessExport = z.custom<Harness>(
 	accepts(HarnessShape),
-	'Expected a harness, such as claude({ model }) from @ascendo/adapter-claude.',
+	'Expected a harness, such as `claude({ model })` from `@ascendo/adapter-claude`.',
 );
 
 const DatabaseExport = z.custom<DatabaseAdapter>(
 	accepts(DatabaseShape),
-	'Expected a database adapter, such as DRIZZLE from @ascendo/state-drizzle.',
+	'Expected a database adapter, such as `DRIZZLE` from `@ascendo/state-drizzle`.',
 );
 
 // The scripts that an entry of `dangerouslyDeclaredReads` selects and the files that running them can read.

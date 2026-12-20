@@ -53,7 +53,7 @@ export function createRenderer(bundle: BrowserBundle) {
 
 	function asset(name: string) {
 		const source = bundle.files[name];
-		if (typeof source === 'undefined') throw new TypeError(`Missing report asset: ${name}`);
+		if (typeof source === 'undefined') throw new TypeError(`Missing report asset \`${name}\`.`);
 		return source;
 	}
 }

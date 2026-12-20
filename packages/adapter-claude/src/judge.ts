@@ -52,7 +52,7 @@ function verdictOf(result: SDKResultMessage | undefined) {
 		return { type: 'failure', reason } satisfies JudgeFailure;
 	}
 	if (result.subtype !== 'success') {
-		const reason = `the session ended with ${result.subtype}.`;
+		const reason = `the session ended with \`${result.subtype}\`.`;
 		return { type: 'failure', reason } satisfies JudgeFailure;
 	}
 	// A refusal or an API error on the last request ends with `success`. Its output is no verdict.

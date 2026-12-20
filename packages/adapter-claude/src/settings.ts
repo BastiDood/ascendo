@@ -55,17 +55,17 @@ export function checkTools(
 	if (Array.isArray(tools)) {
 		const missing = tools.find(name => !available.includes(name));
 		if (typeof missing !== 'undefined') {
-			throw new AscendoError(`Claude Code did not expose the requested tool ${missing}.`);
+			throw new AscendoError(`Claude Code did not expose the requested tool \`${missing}\`.`);
 		}
 
 		const extra = available.find(name => !name.startsWith('mcp__') && !tools.includes(name));
 		if (typeof extra !== 'undefined') {
-			throw new AscendoError(`Claude Code exposed the unlisted tool ${extra}.`);
+			throw new AscendoError(`Claude Code exposed the unlisted tool \`${extra}\`.`);
 		}
 	}
 
 	const unexpected = disallowedTools?.find(name => available.includes(name));
 	if (typeof unexpected !== 'undefined') {
-		throw new AscendoError(`Claude Code exposed the excluded tool ${unexpected}.`);
+		throw new AscendoError(`Claude Code exposed the excluded tool \`${unexpected}\`.`);
 	}
 }

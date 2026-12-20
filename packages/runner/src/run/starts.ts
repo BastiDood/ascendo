@@ -40,7 +40,7 @@ export async function copyStarts(modules: ModuleGraph, cases: Iterable<Case>, di
 export function startCopyOf(starts: ReadonlyMap<StartOrigin, StartCopy>, origin: StartOrigin) {
 	const copy = starts.get(origin);
 	if (typeof copy === 'undefined') {
-		throw new TypeError(`The start ${origin.directory} was not copied.`);
+		throw new TypeError(`The start \`${origin.directory}\` was not copied.`);
 	}
 	return copy;
 }

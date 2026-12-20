@@ -34,7 +34,9 @@ export class TurnRecordingError extends AscendoError {
 	readonly condition: Condition;
 
 	constructor({ turn, condition }: TurnJob<Turn>, errors: readonly string[]) {
-		super(`Turn ${turnKey(turn)} (${condition}) failed to record: ${errors.join('; ')}`);
+		super(
+			`Turn \`${turnKey(turn)}\` (\`${condition}\`) failed to record: ${errors.join('; ')}`,
+		);
 		this.conversation = turn.conversation.id;
 		this.turn = turn.id;
 		this.condition = condition;

@@ -65,7 +65,7 @@ export function harnessCopies(
 			const copy = byHarness.get(harness);
 			if (typeof copy !== 'undefined') return [name, copy] as const;
 			throw new TypeError(
-				`Discovery gave plugin ${name} no plugin scope for the harness ${harness}.`,
+				`Discovery gave plugin \`${name}\` no plugin scope for the harness \`${harness}\`.`,
 			);
 		}),
 	);
@@ -93,7 +93,7 @@ async function discoverCopies(suite: string, loaded: LoadedSource<Plugin>, direc
 			const declared = reads.get(name);
 			if (typeof declared === 'undefined') {
 				throw new TypeError(
-					`Discovery resolved no dangerouslyDeclaredReads of plugin ${name}.`,
+					`Discovery resolved no \`dangerouslyDeclaredReads\` of plugin \`${name}\`.`,
 				);
 			}
 

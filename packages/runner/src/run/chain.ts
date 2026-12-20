@@ -134,7 +134,7 @@ export function serverDigests(
 	return world.map(({ server: { id } }) => {
 		const digested = servers.get(id);
 		if (typeof digested === 'undefined') {
-			throw new TypeError(`The suite has no digest of server ${id}.`);
+			throw new TypeError(`The suite has no digest of server \`${id}\`.`);
 		}
 		return [id, digested[field]] as const;
 	});

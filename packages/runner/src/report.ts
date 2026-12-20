@@ -35,7 +35,7 @@ export async function listReports(
 	harness: string,
 	filter?: { readonly prefix: string },
 ) {
-	if (!validHarness(harness)) throw new AscendoError(`Invalid Harness ID: ${harness}.`);
+	if (!validHarness(harness)) throw new AscendoError(`Invalid Harness ID: \`${harness}\`.`);
 
 	const directory = join(reportsDirectory(root), harness);
 	const files = await ifExists(async () => await readdir(directory, { withFileTypes: true }));

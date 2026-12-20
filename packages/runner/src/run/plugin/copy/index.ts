@@ -83,7 +83,7 @@ function pluginFilesOf(
 	const contents = files.toSorted(compareCodeUnits).map(file => {
 		const content = bytes.get(join(root, file));
 		if (typeof content === 'undefined') {
-			throw new TypeError(`The copy of ${name} has no ${file}.`);
+			throw new TypeError(`The copy of \`${name}\` has no \`${file}\`.`);
 		}
 		return [file, content] as const;
 	});

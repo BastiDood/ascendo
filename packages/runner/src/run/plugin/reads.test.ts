@@ -108,29 +108,29 @@ describe(declaredReadsOf, () => {
 		[
 			'a files pattern that matches no file',
 			{ files: ['bin/*.sh'], reads: [] },
-			'The files pattern bin/*.sh matches no file.',
+			'The `files` pattern `bin/*.sh` matches no file.',
 		],
 		[
 			'a reads pattern that matches no file',
 			{ files: ['scripts/label.py'], reads: ['data/*.yaml'] },
-			'The reads pattern data/*.yaml matches no file.',
+			'The `reads` pattern `data/*.yaml` matches no file.',
 		],
 		[
 			'a files pattern that selects a Markdown file',
 			{ files: ['*.md'], reads: [] },
-			'A files pattern selects SKILL.md.',
+			'A `files` pattern selects `SKILL.md`.',
 		],
 		[
 			'a pattern in another letter case',
 			{ files: ['Scripts/label.py'], reads: [] },
-			'The files pattern Scripts/label.py matches no file.',
+			'The `files` pattern `Scripts/label.py` matches no file.',
 		],
 	] as const)('rejects %s', ([, entry, problem]) => {
 		expect.assertions(2);
 
 		expect(() => declaredReadsOf('probe', PATHS, [entry])).toThrow(DeclaredReadsError);
 		expect(() => declaredReadsOf('probe', PATHS, [entry])).toThrow(
-			`dangerouslyDeclaredReads of plugin probe in +config.ts: ${problem}`,
+			`\`dangerouslyDeclaredReads\` of plugin \`probe\` in \`+config.ts\`: ${problem}`,
 		);
 	});
 });

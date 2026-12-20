@@ -119,7 +119,7 @@ export async function readEvidence(directory: string) {
 		const transcripts = new Map<string, NativeTranscript<Entry>>();
 		for (const [index, history] of histories.entries()) {
 			const { id } = history;
-			if (transcripts.has(id)) throw new TypeError(`Repeated transcript ${id}.`);
+			if (transcripts.has(id)) throw new TypeError(`Repeated transcript \`${id}\`.`);
 			transcripts.set(id, {
 				...history,
 				read: async () => await files.get(join(directory, TRANSCRIPTS, `${index}.jsonl`)),

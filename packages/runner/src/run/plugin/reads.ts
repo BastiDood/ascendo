@@ -14,7 +14,7 @@ export class DeclaredReadsError extends AscendoError {
 	readonly plugin: string;
 
 	constructor(plugin: string, problem: string) {
-		super(`dangerouslyDeclaredReads of plugin ${plugin} in +config.ts: ${problem}`);
+		super(`\`dangerouslyDeclaredReads\` of plugin \`${plugin}\` in \`+config.ts\`: ${problem}`);
 		this.plugin = plugin;
 	}
 }
@@ -46,7 +46,7 @@ export function declaredReadsOf(
 		if (typeof markdown !== 'undefined') {
 			throw new DeclaredReadsError(
 				plugin,
-				`A files pattern selects ${markdown}. A Markdown file is text and runs nothing.`,
+				`A \`files\` pattern selects \`${markdown}\`. A Markdown file is text and runs nothing.`,
 			);
 		}
 
@@ -104,7 +104,10 @@ export function declaredReadsOf(
 			const matcher = ignore({ ignoreCase: false }).add(pattern);
 			const matched = paths.filter(path => matcher.ignores(path));
 			if (matched.length > 0) return matched;
-			throw new DeclaredReadsError(plugin, `The ${key} pattern ${pattern} matches no file.`);
+			throw new DeclaredReadsError(
+				plugin,
+				`The \`${key}\` pattern \`${pattern}\` matches no file.`,
+			);
 		});
 	}
 }

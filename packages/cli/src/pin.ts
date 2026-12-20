@@ -14,13 +14,13 @@ export async function select(harness: string, prefix?: string) {
 		: setPin({ ...selection, prefix }));
 
 	stdout.write(
-		`Selected report ${shortReportId(selected.report)} (${selected.startedAt}) of ${harness} at ${file}.\n`,
+		`Selected report \`${shortReportId(selected.report)}\` (${selected.startedAt}) of \`${harness}\` at \`${file}\`.\n`,
 	);
 
 	for (const part of PARTS) {
 		if (versions[part].length > 1) {
 			stderr.write(
-				`The pin of ${harness} mixes ${partLabel(part)} of the harness versions ${versions[part].join(', ')}.\n`,
+				`The pin of \`${harness}\` mixes ${partLabel(part)} of the harness versions ${versions[part].map(version => `\`${version}\``).join(', ')}.\n`,
 			);
 		}
 	}
@@ -28,8 +28,8 @@ export async function select(harness: string, prefix?: string) {
 
 export async function list(harness: string) {
 	const entries = await listPins(cwd(), harness);
-	if (entries.length === 0) stdout.write(`No Pins for ${harness}.\n`);
+	if (entries.length === 0) stdout.write(`No Pins for \`${harness}\`.\n`);
 	for (const { report, startedAt, current } of entries) {
-		stdout.write(`${startedAt}  ${report}${current ? '  (current)' : ''}\n`);
+		stdout.write(`${startedAt}  \`${report}\`${current ? '  (current)' : ''}\n`);
 	}
 }

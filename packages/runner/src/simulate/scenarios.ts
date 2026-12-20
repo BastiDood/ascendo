@@ -224,7 +224,9 @@ function bernoulli(role: Role, rates: readonly Rates[], roots?: ReadonlyMap<stri
 			roots,
 			draw(index, condition) {
 				const own = rates[index];
-				if (typeof own === 'undefined') throw new TypeError(`No rates for Case ${index}.`);
+				if (typeof own === 'undefined') {
+					throw new TypeError(`No rates for Case \`${index}\`.`);
+				}
 				return { status: 'completed', score: random() < own[condition] ? 1 : 0 };
 			},
 		}),

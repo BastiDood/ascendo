@@ -39,7 +39,7 @@ registerHooks({
 		}
 
 		const { code, errors } = transformSync(parsed, typescript);
-		if (errors.length > 0) throw new AggregateError(errors, `Cannot compile ${filename}`);
+		if (errors.length > 0) throw new AggregateError(errors, `Cannot compile \`${filename}\`.`);
 
 		return { format: 'module', source: code, shortCircuit: true };
 	},
