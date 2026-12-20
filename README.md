@@ -117,7 +117,7 @@ asc run lite
 
 ```sh
 asc run full
-asc pin set codex a41c52e3  # Replace both IDs with those from your report.
+asc pin set codex "<report-id>"  # Replace both IDs with those from your report.
 ```
 
 `asc run full` continues from the stored runs. It adds a second wave that sizes each verdict to its target. `maxRuns` in `+config.ts` caps the total at 5 runs per case and side by default.
@@ -130,13 +130,15 @@ A failed grader requirement gives exit code 3. It takes precedence over a plugin
 
 To let an agent run your suite, install `@ascendo/mcp` alongside `@ascendo/cli`. Configure your MCP host to launch `asc mcp` over stdio from the project root. Name the server `ascendo`. Pass the same credentials you use for the CLI through the server environment.
 
+`run_suite` requires a client that supports [MCP Tasks](https://tasks.extensions.modelcontextprotocol.io/specification/2026-07-28/tasks). Otherwise, use `asc run lite` or `asc run full` in the terminal.
+
 Only use trusted suites. Evaluations can incur charges. Ask your agent to list pending cases with `list_cases` or run the first wave by passing these arguments to `run_suite`.
 
 ```json
 { "mode": "lite" }
 ```
 
-The agent can read saved JSON reports without starting new sessions. Install `@ascendo/reporter-html` for standalone HTML reports and the interactive report viewer.
+The agent can read saved JSON reports without starting new sessions. Install `@ascendo/reporter-html` for standalone HTML reports. The interactive viewer also requires a client that supports [MCP Apps](https://apps.extensions.modelcontextprotocol.io/api/).
 
 See [Ascendo via MCP](https://ascendo.run/docs/mcp/) for the CLI equivalents, task progress, and cancellation.
 
