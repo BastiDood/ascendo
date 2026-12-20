@@ -470,10 +470,19 @@ importers:
 
   packages/mcp:
     dependencies:
+      '@ascendo/runner':
+        specifier: workspace:^
+        version: link:../runner
       '@modelcontextprotocol/server':
         specifier: ^2.6.0
         version: 2.6.0
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
     devDependencies:
+      '@ascendo/core':
+        specifier: workspace:^
+        version: link:../core
       '@bastidood/tsconfig':
         specifier: 'catalog:'
         version: 0.1.1

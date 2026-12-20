@@ -26,9 +26,15 @@
 		"check": "tsrs"
 	},
 	"dependencies": {
-		"@modelcontextprotocol/server": "^2.6.0"
+		"@ascendo/runner": "workspace:^",
+		"@modelcontextprotocol/server": "^2.6.0",
+		"zod": "catalog:"
+	},
+	"peerDependencies": {
+		"@ascendo/core": "workspace:^"
 	},
 	"devDependencies": {
+		"@ascendo/core": "workspace:^",
 		"@bastidood/tsconfig": "catalog:",
 		"@types/node": "catalog:",
 		"tsdown": "catalog:",
