@@ -1,10 +1,12 @@
 import manifest from '@ascendo/mcp/package.json' with { type: 'json' };
-import { App, type AppEventMap } from '@modelcontextprotocol/ext-apps';
+import {
+	App,
+	type AppEventMap,
+	type McpUiUpdateModelContextRequest,
+} from '@modelcontextprotocol/ext-apps';
 import { createTracker } from 'fire-forget';
 
-import { reportReferences, type ReportReference } from './references.ts';
-
-export type ToolResult = ReportReference[] | string;
+import { describeView, type AppEvent, type AppState } from './state.ts';
 
 interface Fragment {
 	readonly text: string;
@@ -12,22 +14,29 @@ interface Fragment {
 
 export type SectionResult = Fragment | string;
 
-export const WAITING = 'Waiting for evaluation results...';
-
+/** The only owner of the host connection. It turns host messages into events. */
 export class ReportConnection {
 	readonly #tracker = createTracker();
 	readonly #app = new App({ name: 'ascendo', version: manifest.version });
 	readonly #listeners = new AbortController();
 
-	async connect(setResult: (result: ToolResult) => void, dispose: () => void) {
+	async connect(dispatch: (event: AppEvent) => void, dispose: () => void) {
 		this.#listen('toolinput', () => {
-			setResult(WAITING);
+			dispatch({ type: 'input' });
 		});
 		this.#listen('toolcancelled', () => {
-			setResult('Evaluation cancelled.');
+			dispatch({ type: 'cancelled' });
 		});
-		this.#listen('toolresult', result => {
-			setResult(this.#selection(result));
+		this.#listen('toolresult', ({ structuredContent, isError }) => {
+			const capabilities = this.#app.getHostCapabilities();
+			const context = this.#app.getHostContext();
+			dispatch({
+				type: 'result',
+				content: structuredContent,
+				isError: isError === true,
+				resources: typeof capabilities?.serverResources !== 'undefined',
+				saved: context?.viewState,
+			});
 		});
 		this.#app.onteardown = async () => {
 			this.#listeners.abort();
@@ -39,9 +48,36 @@ export class ReportConnection {
 			await this.#app.connect();
 		} catch (error) {
 			this.#listeners.abort();
-			setResult(Error.isError(error) ? error.message : 'Unable to connect to the host.');
+			const message = Error.isError(error) ? error.message : 'Unable to connect to the host.';
+			dispatch({ type: 'failed', message });
 		}
 	}
+
+	/** Save the shown view for the next render and tell the model what the user sees. */
+	readonly sync = (state: AppState) => {
+		if (typeof state === 'string') return;
+
+		const { view } = state;
+		const capabilities = this.#app.getHostCapabilities();
+		if (
+			typeof capabilities?.viewState !== 'undefined' &&
+			capabilities.viewState.readOnly !== true
+		) {
+			this.#tracker.fire(
+				this.#app.setViewState({ base: view.report.base, section: view.section }),
+			);
+		}
+		if (typeof capabilities?.updateModelContext?.text === 'undefined') return;
+
+		const { text, structuredContent } = describeView(view);
+		const context: McpUiUpdateModelContextRequest['params'] = {
+			content: [{ type: 'text', text }],
+		};
+		if (typeof capabilities.updateModelContext.structuredContent !== 'undefined') {
+			context.structuredContent = structuredContent;
+		}
+		this.#tracker.fire(this.#app.updateModelContext(context));
+	};
 
 	readonly readSection = async (uri: string, signal: AbortSignal) => {
 		const read = this.#requestSection(uri, signal);
@@ -56,18 +92,6 @@ export class ReportConnection {
 			() => this.#app.removeEventListener(event, handler),
 			{ once: true },
 		);
-	}
-
-	#selection({ structuredContent, isError }: AppEventMap['toolresult']): ToolResult {
-		if (isError === true) return 'Evaluation failed. See the Tool result for details.';
-
-		const reports = reportReferences(structuredContent).toArray();
-		if (reports.length === 0) return reports;
-
-		const capabilities = this.#app.getHostCapabilities();
-		return typeof capabilities?.serverResources === 'undefined'
-			? 'Open the HTML report from the Tool result to view it in this host.'
-			: reports;
 	}
 
 	async #requestSection(uri: string, signal: AbortSignal): Promise<SectionResult> {

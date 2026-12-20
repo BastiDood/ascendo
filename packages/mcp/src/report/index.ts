@@ -12,6 +12,7 @@ import {
 
 import { REPORT_ID, REPORT_TEMPLATE } from './address.ts';
 import { registerApp, type LoadRenderer } from './app/index.ts';
+import { registerOpenReport } from './open/index.ts';
 
 export { APP_URI, type LoadRenderer } from './app/index.ts';
 export const JSON_REPORT = {
@@ -57,6 +58,7 @@ export function registerReports(server: McpServer, root: string, loadRenderer?: 
 		formats.push(HTML_REPORT);
 		const load = loadRenderer;
 		registerApp(server, load);
+		registerOpenReport(server, root, { json: JSON_REPORT.uri, html: HTML_REPORT.uri });
 		registerHtml(HTML_REPORT.name, HTML_REPORT.uri);
 		for (const section of REPORT_SECTIONS) {
 			registerHtml(

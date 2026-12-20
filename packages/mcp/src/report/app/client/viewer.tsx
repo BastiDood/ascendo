@@ -1,10 +1,9 @@
 import { localizeTimestamps } from '@ascendo/reporter-html/browser';
-import { REPORT_SECTIONS, sectionLabel, type ReportSection } from '@ascendo/reporter/sections';
+import { REPORT_SECTIONS, sectionLabel } from '@ascendo/reporter/sections';
 import { ReportNavigation } from '@ascendo/ui/report-navigation.tsx';
 import {
 	createContext,
 	createMemo,
-	createSignal,
 	Loading,
 	onCleanup,
 	onSettled,
@@ -13,28 +12,31 @@ import {
 } from 'solid-js';
 
 import type { SectionResult } from './connection.ts';
-import type { ReportReference } from './references.ts';
+import type { AppEvent, ReportState } from './state.ts';
 
 export const SectionReader =
 	createContext<(uri: string, signal: AbortSignal) => Promise<SectionResult>>();
 
-export function Viewer({ reports }: { readonly reports: readonly ReportReference[] }) {
-	const [first] = reports;
-	if (typeof first === 'undefined') {
-		return <main aria-live="polite">No reports were produced.</main>;
-	}
-
-	const [base, setBase] = createSignal(first.base);
-	const [section, setSection] = createSignal<ReportSection>(REPORT_SECTIONS[0]);
-	const uri = createMemo(() => `${base()}/${section()}`);
+/** Render the reports of the state. Each user choice goes to `dispatch`. */
+export function Viewer(props: {
+	readonly state: ReportState;
+	readonly dispatch: (event: AppEvent) => void;
+}) {
+	const uri = createMemo(() => {
+		const { report, section } = props.state.view;
+		return `${report.base}/${section}`;
+	});
 	return (
 		<ReportNavigation
-			reports={reports}
+			reports={props.state.reports}
 			sections={REPORT_SECTIONS}
 			sectionLabel={sectionLabel}
-			selectHarness={setBase}
-			selectSection={value => {
-				setSection(value);
+			selected={props.state.view}
+			selectReport={report => {
+				props.dispatch({ type: 'report', report });
+			}}
+			selectSection={section => {
+				props.dispatch({ type: 'section', section });
 			}}
 		>
 			<Loading on={uri()} fallback="Loading report...">
