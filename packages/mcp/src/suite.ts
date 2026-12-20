@@ -11,9 +11,17 @@ export function registerSuite(server: McpServer, root: string) {
 		'list_cases',
 		{
 			description:
-				'List Pending Case IDs in Suite order. Loads trusted Suite code without starting Sessions.',
-			inputSchema: z.strictObject(selection),
-			outputSchema: z.strictObject({ cases: z.array(z.string()) }),
+				'Check which Cases need new Sessions before calling `run_suite`. Executes trusted Suite code without starting Sessions. Use while the checkout is idle.',
+			inputSchema: z
+				.strictObject(selection)
+				.describe('Select Cases from the Suite against the specified Plugin Source.'),
+			outputSchema: z.strictObject({
+				cases: z
+					.array(z.string())
+					.describe(
+						'Pending Case IDs in Suite order. An empty list means no selected Case needs a new Session.',
+					),
+			}),
 			annotations: { readOnlyHint: false, openWorldHint: true },
 		},
 		async ({ suite, marketplace, globs }) => {
@@ -35,21 +43,29 @@ export function registerSuite(server: McpServer, root: string) {
 		'clean_artifacts',
 		{
 			description:
-				'Delete reports, HTML pages, raw logs, interrupted writes, and unused Store evidence across the entire project. The `suite` and `marketplace` paths determine reuse only. Loads trusted Suite code. Keeps Pins.',
-			inputSchema: z.strictObject({
-				...paths,
-				aggressive: z
-					.boolean()
-					.default(false)
-					.describe(
-						'Keep only reusable Generations and plans for a `full` Invocation of the entire Suite.',
-					),
-			}),
-			outputSchema: z.strictObject({
-				sessions: z.int().nonnegative(),
-				bytes: z.int().nonnegative().describe('Bytes of deleted Sessions.'),
-				directories: z.array(z.string()),
-			}),
+				'Get authorization before deleting artifacts across the entire project. Removes local reports, HTML pages, raw logs, interrupted writes, and unused Store evidence. Executes trusted Suite code. Wait for active Sessions to stop. Pins survive cleanup.',
+			inputSchema: z
+				.strictObject({
+					...paths,
+					aggressive: z
+						.boolean()
+						.default(false)
+						.describe(
+							'Keep only Generations and plans reusable by a whole-Suite `full` Invocation. Reverting edits may require new Sessions.',
+						),
+				})
+				.describe(
+					'`suite` and `marketplace` determine which evidence to keep. Neither limits the scope of deletion.',
+				),
+			outputSchema: z
+				.strictObject({
+					sessions: z.int().nonnegative().describe('Deleted Session count.'),
+					bytes: z.int().nonnegative().describe('Bytes of deleted Sessions.'),
+					directories: z
+						.array(z.string())
+						.describe('Local artifact directories cleared.'),
+				})
+				.describe('`sessions` and `bytes` exclude artifacts cleared from `directories`.'),
 			annotations: { readOnlyHint: false, destructiveHint: true },
 		},
 		async ({ suite, marketplace, aggressive }) => {
@@ -76,13 +92,15 @@ export function registerSuite(server: McpServer, root: string) {
 		'sync_suite',
 		{
 			description:
-				'Overwrite generated Fake Server types and `.ascendo/.gitignore` without executing Suite code.',
+				'Regenerate types after adding, removing, or renaming Fake Servers or Tools. Overwrites generated declarations and `.ascendo/.gitignore` without executing Suite code.',
 			inputSchema: z.strictObject({ suite: paths.suite }),
-			outputSchema: z.strictObject({
-				output: z.string().describe('Path of the generated types.'),
-				servers: z.int().nonnegative(),
-				tools: z.int().nonnegative(),
-			}),
+			outputSchema: z
+				.strictObject({
+					output: z.string().describe('Path of the generated types.'),
+					servers: z.int().nonnegative().describe('Number of Fake Servers.'),
+					tools: z.int().nonnegative().describe('Total Tool count across Fake Servers.'),
+				})
+				.describe('Counts cover the declarations written to `output`.'),
 			annotations: {
 				readOnlyHint: false,
 				destructiveHint: true,

@@ -3,7 +3,10 @@ import { z } from 'zod';
 
 import { toolResult } from './error.ts';
 
-const harness = z.string().min(1).describe('Harness ID.');
+const harness = z
+	.string()
+	.min(1)
+	.describe('Configured Harness ID from the Suite or a `run_suite` report.');
 const snapshot = {
 	report: z.string().describe('Full report ID.'),
 	startedAt: z.iso.datetime().describe('Start time of the Invocation in UTC.'),
@@ -14,10 +17,23 @@ export function registerPins(server: McpServer, root: string) {
 		'list_pins',
 		{
 			description:
-				'List retained Pins for a Harness in chronological order. The selected Pin has `current` set to `true`.',
+				'Inspect retained Pins without changing the selection. Pass a reviewed `report` ID to `set_pin` for the same Harness.',
 			inputSchema: z.strictObject({ harness }),
 			outputSchema: z.strictObject({
-				pins: z.array(z.strictObject({ ...snapshot, current: z.boolean() })),
+				pins: z
+					.array(
+						z
+							.strictObject({
+								...snapshot,
+								current: z
+									.boolean()
+									.describe('Whether this Pin is selected for comparisons.'),
+							})
+							.describe(
+								'When `current` is true, `report` identifies the active comparison reference.',
+							),
+					)
+					.describe('Retained Pins in chronological order.'),
 			}),
 			annotations: { readOnlyHint: true, openWorldHint: false },
 		},
@@ -37,22 +53,39 @@ export function registerPins(server: McpServer, root: string) {
 		'set_pin',
 		{
 			description:
-				'Set the current Pin for a Harness. Omit `id` to pin the latest eligible local `full` report.',
-			inputSchema: z.strictObject({
-				harness,
-				id: z
-					.string()
-					.min(1)
-					.optional()
-					.describe(
-						'Report ID or unique hexadecimal prefix of a retained Pin or eligible local report.',
-					),
-			}),
-			outputSchema: z.strictObject({
-				...snapshot,
-				file: z.string().describe('Path of the selected Pin snapshot.'),
-				versions: z.strictObject({ run: z.array(z.string()), judge: z.array(z.string()) }),
-			}),
+				'Change the comparison reference only with authorization. Restore a retained Pin or promote a reviewed, uninterrupted `full` report covering the whole Suite. Use `list_pins` to verify the selection.',
+			inputSchema: z
+				.strictObject({
+					harness,
+					id: z
+						.string()
+						.min(1)
+						.optional()
+						.describe(
+							'Report ID or unique hexadecimal prefix. Omit to select the latest eligible local report by start time. Specify an ID to resolve ties.',
+						),
+				})
+				.describe(
+					'Resolve `id` within `harness`. A retained Pin takes precedence over a local report with the same ID.',
+				),
+			outputSchema: z
+				.strictObject({
+					...snapshot,
+					file: z.string().describe('Path of the selected Pin snapshot.'),
+					versions: z
+						.strictObject({
+							run: z
+								.array(z.string())
+								.describe('Harness versions used for Sessions.'),
+							judge: z.array(z.string()).describe('Harness versions used for Votes.'),
+						})
+						.describe(
+							'Multiple entries within either list indicate mixed versions for that activity.',
+						),
+				})
+				.describe(
+					'`file` contains the retained snapshot for `report`. `startedAt` records when that Invocation began.',
+				),
 			annotations: {
 				readOnlyHint: false,
 				destructiveHint: false,

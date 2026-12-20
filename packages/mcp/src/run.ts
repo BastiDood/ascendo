@@ -15,53 +15,91 @@ import { z } from 'zod';
 import { APP_URI, JSON_REPORT } from './report/index.ts';
 import { selection } from './selection.ts';
 
-const RunInput = z.strictObject({
-	...selection,
-	mode: z
-		.enum(['lite', 'full'])
-		.describe('Run the first Wave with `lite` or evaluate all required Waves with `full`.'),
-	refresh: z
-		.enum(['all', 'baseline', 'plugin'] satisfies typeof REFRESH_SCOPES)
-		.exactOptional()
-		.describe(
-			'Replace stored evidence for the selected Conditions. Omit to reuse unchanged evidence.',
-		),
-});
+const RunInput = z
+	.strictObject({
+		...selection,
+		mode: z
+			.enum(['lite', 'full'])
+			.describe('Run the first Wave with `lite` or evaluate all required Waves with `full`.'),
+		refresh: z
+			.enum(['all', 'baseline', 'plugin'] satisfies typeof REFRESH_SCOPES)
+			.exactOptional()
+			.describe(
+				'Replace stored evidence for the named Condition or both with `all`. Omit to reuse unchanged evidence.',
+			),
+	})
+	.describe(
+		'`mode` applies to the Cases selected by `globs`. Refreshing shared Recordings can cause other Cases to rerun later. For a Pin, choose `full` and omit `globs`.',
+	);
 type RunInput = z.infer<typeof RunInput>;
 
-const RunOutput = z.strictObject({
-	outcome: z.enum([
-		'success',
-		'stopped',
-		'interrupt',
-		'failed',
-		'regressed',
-		'unresolved',
-		'conflict',
-	]),
-	reports: z.array(
-		z.strictObject({
-			harness: z.string(),
-			id: z.string().describe('Report ID.'),
-			file: z.string().describe('Local JSON report path.'),
-			json: z.string().describe('JSON report Resource URI.'),
-			html: z
-				.string()
-				.optional()
-				.describe('Standalone HTML report Resource URI when available.'),
-			failed: z.int().nonnegative().describe('Failed enforcement findings.'),
-			unresolved: z.int().nonnegative().describe('Unresolved findings.'),
-			regressions: z.array(z.enum(['target', 'canary'])).readonly(),
-			stopped: z.enum(['interrupt', 'rate_limit', 'error']).optional(),
-			pinConflict: z.boolean(),
-		}),
-	),
-});
+const RunOutput = z
+	.strictObject({
+		outcome: z
+			.enum([
+				'success',
+				'stopped',
+				'interrupt',
+				'failed',
+				'regressed',
+				'unresolved',
+				'conflict',
+			])
+			.describe(
+				'Overall evaluation result across Harnesses. Task completion alone does not imply success.',
+			),
+		reports: z
+			.array(
+				z
+					.strictObject({
+						harness: z
+							.string()
+							.describe('Harness ID for report lookup and Pin selection.'),
+						id: z
+							.string()
+							.describe('Full report ID shared by Harnesses in this Invocation.'),
+						file: z.string().describe('Local JSON report path.'),
+						json: z
+							.string()
+							.describe(
+								'Read this URI with `resources/read` for the full JSON report.',
+							),
+						html: z
+							.string()
+							.optional()
+							.describe(
+								'Standalone HTML Resource URI when the HTML Reporter is installed.',
+							),
+						failed: z.int().nonnegative().describe('Failed enforcement findings.'),
+						unresolved: z.int().nonnegative().describe('Unresolved findings.'),
+						regressions: z
+							.array(z.enum(['target', 'canary']))
+							.readonly()
+							.describe('Roles whose Plugin Runs regressed against the current Pin.'),
+						stopped: z
+							.enum(['interrupt', 'rate_limit', 'error'])
+							.optional()
+							.describe('Reason this Harness stopped early. Omitted on completion.'),
+						pinConflict: z
+							.boolean()
+							.describe(
+								'Whether changes to both the Case and plugin conflict with the Pin.',
+							),
+					})
+					.describe(
+						'Use `harness` and `id` together to identify one report. `file`, `json`, and `html` refer to the same evaluation.',
+					),
+			)
+			.describe('One summary per available Harness report.'),
+	})
+	.describe(
+		'Check every report even when `outcome` indicates a stop. Other Harnesses may have completed successfully.',
+	);
 type RunOutput = z.infer<typeof RunOutput>;
 
 const RUN_TOOL = {
 	description:
-		'Evaluate a trusted Suite as an MCP Task. Starts Harness Sessions that can incur usage charges. Poll `tasks/get` for progress and report paths.',
+		'Evaluate a trusted Suite as an MCP Task. Sessions can incur charges. Use `list_cases` to check pending work first.\n\nKeep the connection open. Poll `tasks/get` with `taskId` for progress and the result. Use `tasks/cancel` to interrupt. Check `isError` before reading the outcome. To reopen a saved report, use `resources/list` and `resources/read` instead of starting another evaluation.',
 	inputSchema: RunInput,
 	outputSchema: RunOutput,
 	annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
