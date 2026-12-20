@@ -41,15 +41,15 @@ const branch = tv({
 				</h1>
 				<p class="col-span-full mt-4 text-base leading-relaxed text-muted-foreground max-sm:text-balance sm:text-lg xl:col-span-10 xl:col-start-2">
 					Test whether your skills, hooks, and MCP servers make Claude Code and Codex
-					better. Ascendo is a harness-agnostic offline evaluation framework that runs
-					each case with and without your plugin.
+					better. Ascendo runs each case with and without your plugin. Run evaluations
+					from the CLI or ask your agent to run them and explain the results via MCP.
 				</p>
 				<div class="col-span-full mt-5 flex flex-wrap justify-center gap-2 sm:gap-3">
 					<LinkButton href="/docs/quickstart/" variant="primary">
 						Write Your First Suite
 					</LinkButton>
-					<LinkButton href="/docs/verdicts/" variant="secondary">
-						See How Verdicts Work
+					<LinkButton href="/docs/mcp/" variant="secondary">
+						Connect Your Agent via MCP
 					</LinkButton>
 				</div>
 			</div>
@@ -67,7 +67,8 @@ const branch = tv({
 			<p class="mt-3 leading-relaxed text-muted-foreground">
 				Each case has a <a href="/docs/glossary/#role">role</a>. Targets test what your
 				plugin should improve. Canaries check what already works without it. Move the
-				sliders to see when the evidence supports a verdict for each role.
+				sliders to see when the evidence supports a <a href="/docs/verdicts/">verdict</a>{' '}
+				for each role.
 			</p>
 			<p class="mt-3 leading-relaxed text-muted-foreground">
 				Ascendo starts with three runs per case on each side. A{' '}
@@ -230,13 +231,25 @@ const branch = tv({
 					directory. Choose the Claude Agent SDK or the Codex SDK through the
 					corresponding adapter.
 				</p>
-				<h3 class="mt-7 text-lg font-semibold tracking-tight">Bring Your Agent Along</h3>
+				<h3 class="mt-7 text-lg font-semibold tracking-tight">Ascendo via MCP</h3>
 				<p class="mt-3 leading-relaxed text-muted-foreground">
-					Accept the Agent Skills that{' '}
-					<code class="font-mono text-[0.9em] text-foreground">pnpm</code> offers with the
-					CLI. They teach your agent how to design a suite, write cases, read reports, and
-					organize plugin files for reuse.
+					The Agent Skills bundled with the CLI teach your agent to design a suite and
+					write cases. Install <code>@ascendo/mcp</code> and{' '}
+					<a href="/docs/mcp/">
+						connect your agent to <code>asc mcp</code>
+					</a>{' '}
+					to run evaluations, follow progress, and explore saved reports in the same
+					conversation.
 				</p>
+				<p class="mt-3 text-sm text-muted-foreground">
+					Running suites requires MCP Tasks. The interactive report viewer also requires
+					<a href="/docs/mcp/#client-requirements">MCP Apps</a> and{' '}
+					<code>@ascendo/reporter-html</code>.
+				</p>
+				<blockquote class="mt-4 border-l-2 border-info pl-4 leading-relaxed">
+					"Which cases need another run after my edit? Run the first wave for those cases
+					and show me where the plugin made things worse."
+				</blockquote>
 				<h3 class="mt-7 text-lg font-semibold tracking-tight">
 					Reuse the Work You Paid For
 				</h3>

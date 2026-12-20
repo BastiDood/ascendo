@@ -104,7 +104,7 @@ The [report](/docs/reports/#reruns) lists a reuse reason under `generations` for
 
 - `asc run full --refresh plugin` replaces the selected plugin chains and the turns they continue. Use `--refresh baseline` for the other side or `--refresh all` for both. Refresh removes the old generations of those chains. A changed recording can affect cases outside your selection.
 - `asc clean` removes unused chains, reports, and raw logs. It keeps pins and all generations of chains still in use.
-- `asc clean --aggressive` keeps only the generations the next evaluation would choose. A later revert may require new sessions.
+- `asc clean --aggressive` keeps only the generations and plans a full evaluation of the whole suite would reuse. A later revert may require new sessions.
 
 > [!WARNING] Changes Outside the Store's Checks
 > A runtime upgrade can cause a version mismatch on reused runs. Ascendo also cannot track every change to installed packages, dependencies first loaded during a call, files read without an import, or executable permissions. Run `asc run full --refresh all` for the affected cases when those changes matter.

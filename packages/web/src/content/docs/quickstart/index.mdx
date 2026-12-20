@@ -34,6 +34,9 @@ The CLI runs your suite. `@ascendo/core` supplies its types. Install one adapter
 - `@ascendo/reporter-html` <OptionalBadge />\
   Adds a browsable report with charts.
 
+> [!TIP] Run Evaluations from Your Agent <OptionalBadge />
+> Install `@ascendo/mcp` with `pnpm add -D @ascendo/mcp`. [Connect your agent over MCP](/docs/mcp/) to run the suite, follow progress, and explore saved reports. With `@ascendo/reporter-html`, you can also browse report sections in hosts that support MCP Apps.
+
 > [!TIP] Agent Skills <OptionalBadge />
 > Ascendo bundles Agent Skills that teach your agent to write cases, design a suite, read reports, and fix failed commands. `pnpm add` installs them together with `@ascendo/cli`. Approve them when `pnpm` asks. Other package managers do not install the skills yet. You can also install them as a plugin from the [GitHub repository](https://github.com/BastiDood/ascendo):
 >
@@ -144,6 +147,8 @@ Start with a few runs to check whether the judge rewards a correct diagnosis of 
 ```sh
 asc run lite
 ```
+
+If you set up [Ascendo via MCP](/docs/mcp/) in a client that supports [MCP Tasks](https://tasks.extensions.modelcontextprotocol.io/specification/2026-07-28/tasks), try this prompt instead. "Run the first wave with Ascendo. Show me which answers identified the wrong operator and how the judge scored them."
 
 One graded try is a [run](/docs/glossary/#run). The first [wave](/docs/glossary/#wave) gives you three runs without the plugin (the baseline) and three with it. For this case, check whether the answers identify the wrong operator. [Inspect the individual runs](/docs/reports/#read-single-runs) to make sure the judge rewards the right answers.
 

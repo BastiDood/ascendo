@@ -11,7 +11,7 @@ order: 4
 
 `asc run` evaluates the plugins in the current directory. That directory holds either a marketplace with `.claude-plugin/marketplace.json` or a single plugin. `--marketplace <dir>` points it elsewhere. The suite lives in `evals/` unless `--suite <dir>` says otherwise.
 
-You can use both with `list`, `run`, and `clean`. Only `--suite` applies to `sync`. Neither applies to `pin`. Put command options after the command and its mode.
+You can use both with `list`, `run`, and `clean`. Only `--suite` applies to `sync`. Neither applies to `pin` or `mcp`. For [MCP](/docs/mcp/), supply paths when calling the tool. Put command options after the command and its mode.
 
 ```sh
 asc list --suite checks --marketplace plugins tracker

@@ -1,0 +1,66 @@
+---
+title: Ascendo via MCP
+description: Connect an agent to your project to run a suite, review saved reports, and manage pins.
+section: Getting Started
+order: 3
+---
+
+## Connect Your Agent
+
+Start with a project from the [quickstart](/docs/quickstart/). Add the optional server alongside the CLI.
+
+```bash
+pnpm add -D @ascendo/mcp
+```
+
+Configure your MCP host to start a stdio server named `ascendo` in the project root. Use `asc` as the command and `mcp` as its argument. If the host cannot find the local executable, use `pnpm` with the arguments `exec`, `asc`, and `mcp`. Supply the [credentials](/docs/quickstart/#supply-the-credential) through the server environment.
+
+This server operates on your project. The [fake servers](/docs/fake-servers/) serve the plugin during an evaluation.
+
+> [!WARNING]
+> Listing cases, running a suite, and cleaning artifacts execute suite code on your machine. Only use trusted suites. Evaluations can incur charges.
+
+## Client Requirements
+
+- `run_suite` requires [MCP Tasks](https://tasks.extensions.modelcontextprotocol.io/specification/2026-07-28/tasks). If your client lacks support, use `asc run lite` or `asc run full` in the terminal.
+- The interactive report viewer requires `@ascendo/reporter-html` and a client that supports [MCP Apps](https://apps.extensions.modelcontextprotocol.io/api/). You can still read JSON and standalone HTML reports without MCP Apps.
+
+## Choose an Operation
+
+| Goal                             | CLI                             | MCP Tool          | Example Inputs  |
+| -------------------------------- | ------------------------------- | ----------------- | --------------- |
+| Generate Types                   | `asc sync`                      | `sync_suite`      | None            |
+| Check Pending Cases              | `asc list tracker`              | `list_cases`      | `globs`         |
+| Run the First Wave for One Group | `asc run lite tracker`          | `run_suite`       | `mode`, `globs` |
+| Run the Whole Suite              | `asc run full`                  | `run_suite`       | `mode`          |
+| Inspect Pins                     | `asc pin list codex`            | `list_pins`       | `harness`       |
+| Select a Reviewed Report         | `asc pin set codex <report-id>` | `set_pin`         | `harness`, `id` |
+| Clean the Project                | `asc clean`                     | `clean_artifacts` | None            |
+
+To run `asc run lite tracker` via MCP, pass these arguments to `run_suite`.
+
+```json
+{ "mode": "lite", "globs": ["tracker"] }
+```
+
+To select a reviewed report with `set_pin`, replace both IDs in this example.
+
+```json
+{ "harness": "codex", "id": "<report-id>" }
+```
+
+Omit `id` to select the [latest eligible report](/docs/reports/#promote-an-accepted-report). Review the report before changing a pin.
+
+Pass `suite` and `marketplace` to list, run, or clean when your [paths](/docs/configuration/) differ from the defaults. Sync accepts only `suite`. Cleanup deletes local reports across the project even when you specify a suite. It preserves pins. Check [what you can reuse](/docs/cache-reuse/#refresh-or-clean) before setting `aggressive` to `true`.
+
+## Follow an Evaluation
+
+Ask your agent to start `run_suite` once and follow the returned task. Use `lite` to check your cases or `full` for a complete evaluation. Both reuse unchanged evidence. Set `refresh` to `baseline`, `plugin`, or `all` only when you need fresh runs.
+
+Keep the connection open to follow progress. The total can increase when a second wave starts. Cancel the task to interrupt the evaluation. Closing the connection also requests cancellation. Wait for active sessions to stop before cleaning the project.
+
+## Review the Results
+
+A completed task can still have failed requirements or regressions. Check the outcome and [review the report](/docs/reports/) for each agent runtime. One may have stopped while another finished.
+
+Open a JSON report from the result or browse the server's resources to reopen saved reports without another evaluation. Add `@ascendo/reporter-html` and restart the server for standalone HTML reports. Hosts that display MCP Apps can also switch between agent runtimes and show the summary, settings, verdicts, and cases. Both views use the saved JSON report.
