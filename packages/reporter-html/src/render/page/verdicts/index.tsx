@@ -15,7 +15,7 @@ import { Popover } from '@ascendo/ui/popover.tsx';
 import { RoleLabel } from '@ascendo/ui/role.tsx';
 import { TONE_CAUTION, TONE_NEUTRAL } from '@ascendo/ui/tone.ts';
 import { VERDICT_TONE } from '@ascendo/ui/verdict.ts';
-import { Show } from 'solid-js';
+import { For, Show } from 'solid-js';
 import { cn } from 'tailwind-variants';
 
 import { ComparisonLabel } from '#render/page/ui/comparison.tsx';
@@ -130,40 +130,48 @@ export function VerdictTable({
 						<th class="pb-1 font-medium">Verdict</th>
 					</tr>
 				</thead>
-				{groups.map(({ key, title, scope, compares, verdicts }) => (
-					<tbody>
-						<tr class="h-7 border-y bg-muted/40">
-							<th
-								scope="rowgroup"
-								aria-label={`${title}. ${scope}: ${compares}.`}
-								colspan={4 + Number(showRoots) + Number(showMean)}
-								class="text-left text-xs font-normal text-muted-foreground"
-							>
-								<ComparisonLabel title={title} scope={scope} compares={compares} />
-							</th>
-						</tr>
-						{verdicts.map(verdict => (
-							<tr class="border-b border-border/50 last:border-0">
-								<td class="pr-3 font-medium *:align-middle">
-									<RoleLabel role={verdict.role}>
-										{roleTitle(verdict.role)}
-									</RoleLabel>
-								</td>
-								<VerdictCells
-									id={`${key}-${verdict.role}`}
-									title={`${roleTitle(verdict.role)}, ${title}`}
-									verdict={verdict}
-									showRoots={showRoots}
-									showMean={showMean}
-									domain={domain}
-									mode={mode}
-									power={power}
-									confidence={confidence}
-								/>
+				<For each={groups}>
+					{({ key, title, scope, compares, verdicts }) => (
+						<tbody>
+							<tr class="h-7 border-y bg-muted/40">
+								<th
+									scope="rowgroup"
+									aria-label={`${title}. ${scope}: ${compares}.`}
+									colspan={4 + Number(showRoots) + Number(showMean)}
+									class="text-left text-xs font-normal text-muted-foreground"
+								>
+									<ComparisonLabel
+										title={title}
+										scope={scope}
+										compares={compares}
+									/>
+								</th>
 							</tr>
-						))}
-					</tbody>
-				))}
+							<For each={verdicts}>
+								{verdict => (
+									<tr class="border-b border-border/50 last:border-0">
+										<td class="pr-3 font-medium *:align-middle">
+											<RoleLabel role={verdict.role}>
+												{roleTitle(verdict.role)}
+											</RoleLabel>
+										</td>
+										<VerdictCells
+											id={`${key}-${verdict.role}`}
+											title={`${roleTitle(verdict.role)}, ${title}`}
+											verdict={verdict}
+											showRoots={showRoots}
+											showMean={showMean}
+											domain={domain}
+											mode={mode}
+											power={power}
+											confidence={confidence}
+										/>
+									</tr>
+								)}
+							</For>
+						</tbody>
+					)}
+				</For>
 			</table>
 		</div>
 	);
@@ -333,9 +341,7 @@ function VerdictCard({
 			<Show when={excluded.length > 0}>
 				<p class="flex flex-wrap items-center gap-1 text-muted-foreground">
 					Excluded without a completed run on both sides
-					{excluded.map(id => (
-						<code class={TONE_CAUTION}>{id}</code>
-					))}
+					<For each={excluded}>{id => <code class={TONE_CAUTION}>{id}</code>}</For>
 				</p>
 			</Show>
 		</div>
@@ -418,12 +424,14 @@ interface CellsProps {
 export function VerdictBadges({ verdicts }: { verdicts: readonly RoleVerdict[] }) {
 	return (
 		<span class="flex gap-2">
-			{verdicts.map(({ role, verdict }) => (
-				<span class={VERDICT_TONE[verdict].badge}>
-					<span class="font-normal">{roleTitle(role)}</span>
-					<span class="verdict">{verdict}</span>
-				</span>
-			))}
+			<For each={verdicts}>
+				{({ role, verdict }) => (
+					<span class={VERDICT_TONE[verdict].badge}>
+						<span class="font-normal">{roleTitle(role)}</span>
+						<span class="verdict">{verdict}</span>
+					</span>
+				)}
+			</For>
 		</span>
 	);
 }

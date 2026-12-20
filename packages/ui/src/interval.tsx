@@ -1,6 +1,6 @@
 import { formatChange, formatRate } from '@ascendo/format';
 import { scaleLinear } from 'd3-scale';
-import { Show } from 'solid-js';
+import { For, Show } from 'solid-js';
 
 /** The span of an axis of changes, symmetric around no change. Every interval plot of a table shares it. */
 export interface Domain {
@@ -46,17 +46,19 @@ export function IntervalPlot({
 	return (
 		<div class="h-10 w-full min-w-64 text-xs">
 			<svg class="size-full overflow-visible" dominant-baseline="central">
-				{ticks.map(tick => {
-					const x = position(tick);
-					return (
-						<line
-							x1={x}
-							x2={x}
-							y2="100%"
-							class={tick === 0 ? 'stroke-foreground/50' : 'stroke-border'}
-						/>
-					);
-				})}
+				<For each={ticks}>
+					{tick => {
+						const x = position(tick);
+						return (
+							<line
+								x1={x}
+								x2={x}
+								y2="100%"
+								class={tick === 0 ? 'stroke-foreground/50' : 'stroke-border'}
+							/>
+						);
+					}}
+				</For>
 				<rect width={at} height="100%" class="fill-loss/5" />
 				<line
 					x1={at}
@@ -152,15 +154,17 @@ export function IntervalAxis({ domain }: { domain: Domain }) {
 				dominant-baseline="central"
 				text-anchor="middle"
 			>
-				{ticks.map(tick => (
-					<text
-						x={position(tick)}
-						y="50%"
-						class="first:[text-anchor:start] last:[text-anchor:end]"
-					>
-						{formatChange(tick)}
-					</text>
-				))}
+				<For each={ticks}>
+					{tick => (
+						<text
+							x={position(tick)}
+							y="50%"
+							class="first:[text-anchor:start] last:[text-anchor:end]"
+						>
+							{formatChange(tick)}
+						</text>
+					)}
+				</For>
 			</svg>
 		</div>
 	);

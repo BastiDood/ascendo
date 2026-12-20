@@ -4,7 +4,7 @@ import { Change, Shift, SHIFT_GRID } from '@ascendo/ui/charts.tsx';
 import { POPOVER_HEADING } from '@ascendo/ui/popover.tsx';
 import { scoreFill } from '@ascendo/ui/score.tsx';
 import type { JSX } from '@solidjs/web';
-import { Show } from 'solid-js';
+import { For, Show } from 'solid-js';
 import { cn, tv } from 'tailwind-variants';
 
 import { ComparisonLabel } from '#render/page/ui/comparison.tsx';
@@ -26,9 +26,7 @@ interface GraderProps {
 export function GraderDots({ graders }: Pick<GraderProps, 'graders'>) {
 	return (
 		<span class="flex max-w-42 flex-wrap gap-1">
-			{graders.map(grader => (
-				<GraderDot grader={grader} />
-			))}
+			<For each={graders}>{grader => <GraderDot grader={grader} />}</For>
 		</span>
 	);
 }
@@ -80,129 +78,154 @@ export function GraderTable({ id, graders }: GraderProps) {
 					aria-label="Grader comparison"
 					class="peer mb-2 flex gap-0.5 rounded-md bg-muted p-0.5"
 				>
-					{views.map(view => (
-						<label class="relative flex-1 self-center cursor-pointer rounded-sm px-2 py-1.5 text-center text-muted-foreground has-checked:bg-popover has-checked:font-semibold has-checked:text-foreground has-checked:shadow-sm has-focus-visible:ring-2">
-							<input
-								type="radio"
-								name={id}
-								value={view}
-								checked={view === 'This Run'}
-								class="absolute inset-0 size-full cursor-pointer opacity-0"
-							/>
-							{view}
-						</label>
-					))}
+					<For each={views}>
+						{view => (
+							<label class="relative flex-1 self-center cursor-pointer rounded-sm px-2 py-1.5 text-center text-muted-foreground has-checked:bg-popover has-checked:font-semibold has-checked:text-foreground has-checked:shadow-sm has-focus-visible:ring-2">
+								<input
+									type="radio"
+									name={id}
+									value={view}
+									checked={view === 'This Run'}
+									class="absolute inset-0 size-full cursor-pointer opacity-0"
+								/>
+								{view}
+							</label>
+						)}
+					</For>
 				</fieldset>
 			</Show>
-			{views.map(view => {
-				let rows: readonly GraderComparison[];
-				let body: string;
-				let visibility: string;
-				let heading: JSX.Element;
-				let cells: (grader: GraderComparison) => JSX.Element;
-				if (view === 'Changes Since Pin') {
-					rows = history;
-					heading = (
-						<div class="flex flex-wrap items-center justify-between gap-1">
-							<span>{PINNED_TO_CURRENT}</span>
-							<fieldset
-								aria-label="Compare with Pin"
-								class="flex gap-0.5 rounded-md bg-background p-0.5 text-xs font-normal"
+			<For each={views}>
+				{view => {
+					let rows: readonly GraderComparison[];
+					let body: string;
+					let visibility: string;
+					let heading: JSX.Element;
+					let cells: (grader: GraderComparison) => JSX.Element;
+					if (view === 'Changes Since Pin') {
+						rows = history;
+						heading = (
+							<div class="flex flex-wrap items-center justify-between gap-1">
+								<span>{PINNED_TO_CURRENT}</span>
+								<fieldset
+									aria-label="Compare with Pin"
+									class="flex gap-0.5 rounded-md bg-background p-0.5 text-xs font-normal"
+								>
+									<For each={COMPARISONS}>
+										{comparison => (
+											<label class="relative cursor-pointer rounded-sm px-1.5 py-0.5 text-center font-medium text-muted-foreground has-checked:bg-popover has-checked:text-foreground has-checked:shadow-sm has-focus-visible:ring-2">
+												<input
+													type="radio"
+													name={`history:${id}`}
+													value={comparison}
+													checked={comparison === 'Plugin Effect'}
+													class="absolute inset-0 size-full cursor-pointer opacity-0"
+												/>
+												{comparison}
+											</label>
+										)}
+									</For>
+								</fieldset>
+							</div>
+						);
+						cells = grader => (
+							<For each={COMPARISONS}>
+								{comparison => (
+									<HistoricalCells grader={grader} comparison={comparison} />
+								)}
+							</For>
+						);
+						body = HISTORY;
+						visibility = 'peer-has-[label:first-child_input:checked]:invisible';
+					} else {
+						rows = graders;
+						heading = (
+							<Show
+								when={comparable}
+								fallback={
+									<span>
+										{typeof first?.baseline === 'undefined'
+											? 'Plugin'
+											: 'Baseline'}
+									</span>
+								}
 							>
-								{COMPARISONS.map(comparison => (
-									<label class="relative cursor-pointer rounded-sm px-1.5 py-0.5 text-center font-medium text-muted-foreground has-checked:bg-popover has-checked:text-foreground has-checked:shadow-sm has-focus-visible:ring-2">
-										<input
-											type="radio"
-											name={`history:${id}`}
-											value={comparison}
-											checked={comparison === 'Plugin Effect'}
-											class="absolute inset-0 size-full cursor-pointer opacity-0"
-										/>
-										{comparison}
-									</label>
-								))}
-							</fieldset>
-						</div>
-					);
-					cells = grader =>
-						COMPARISONS.map(comparison => (
-							<HistoricalCells grader={grader} comparison={comparison} />
-						));
-					body = HISTORY;
-					visibility = 'peer-has-[label:first-child_input:checked]:invisible';
-				} else {
-					rows = graders;
-					heading = (
-						<Show
-							when={comparable}
-							fallback={
-								<span>
-									{typeof first?.baseline === 'undefined' ? 'Plugin' : 'Baseline'}
-								</span>
-							}
-						>
-							<ComparisonLabel
-								compact
-								title="Plugin Effect"
-								scope={view}
-								compares={COMPARED}
+								<ComparisonLabel
+									compact
+									title="Plugin Effect"
+									scope={view}
+									compares={COMPARED}
+								/>
+							</Show>
+						);
+						cells = grader => (
+							<SampleCells
+								from={grader.baseline}
+								to={grader.plugin}
+								change={grader}
 							/>
-						</Show>
-					);
-					cells = grader => (
-						<SampleCells from={grader.baseline} to={grader.plugin} change={grader} />
-					);
-					body = SUBGRID;
-					visibility = 'peer-has-[label:last-child_input:checked]:invisible';
-				}
+						);
+						body = SUBGRID;
+						visibility = 'peer-has-[label:last-child_input:checked]:invisible';
+					}
 
-				return (
-					<section
-						data-view={view}
-						class={historyPanel({ hasHistory, class: visibility })}
-					>
-						<div
-							class={cn(
-								POPOVER_HEADING,
-								'-mx-3 grid items-center max-sm:[&>span]:flex-wrap max-sm:[&>span]:gap-1',
-								{ '-mt-3': !hasHistory },
-							)}
+					return (
+						<section
+							data-view={view}
+							class={historyPanel({ hasHistory, class: visibility })}
 						>
-							{heading}
-						</div>
-						<div class="overflow-auto overscroll-contain">
-							<table class="[&_td]:grid [&_td]:col-span-4 [&_td]:pl-2 [&_td]:grid-cols-subgrid [&_td]:items-center max-sm:[&_td]:col-span-3 max-sm:[&_td]:gap-y-0.5 max-sm:[&_td]:py-1 max-sm:[&_.badge]:col-span-full max-sm:[&_.badge]:justify-self-end grid w-full min-w-min grid-cols-[minmax(6rem,1fr)_repeat(2,max-content_1em_max-content_max-content)] gap-x-0.75 text-right whitespace-nowrap tabular-nums max-sm:grid-cols-[minmax(6rem,1fr)_repeat(2,max-content_1em_max-content)] max-[25rem]:text-[11px]">
-								<caption class="sr-only">
-									{view} Grader mean scores and pass rates
-								</caption>
-								<thead class={cn(SUBGRID, 'text-muted-foreground')}>
-									<tr class={cn(SUBGRID, 'min-h-8 items-center *:font-medium')}>
-										<th scope="col" class="text-left">
-											Grader
-										</th>
-										<th scope="col" class={HEADING}>
-											Mean Score
-										</th>
-										<th scope="col" class={HEADING}>
-											Pass Rate
-										</th>
-									</tr>
-								</thead>
-								<tbody class={body}>
-									{rows.map(grader => (
-										<tr class={GRADER_ROW}>
-											<th scope="row" class="min-w-0 text-left font-normal">
-												<GraderName grader={grader} />
+							<div
+								class={cn(
+									POPOVER_HEADING,
+									'-mx-3 grid items-center max-sm:[&>span]:flex-wrap max-sm:[&>span]:gap-1',
+									{ '-mt-3': !hasHistory },
+								)}
+							>
+								{heading}
+							</div>
+							<div class="overflow-auto overscroll-contain">
+								<table class="[&_td]:grid [&_td]:col-span-4 [&_td]:pl-2 [&_td]:grid-cols-subgrid [&_td]:items-center max-sm:[&_td]:col-span-3 max-sm:[&_td]:gap-y-0.5 max-sm:[&_td]:py-1 max-sm:[&_.badge]:col-span-full max-sm:[&_.badge]:justify-self-end grid w-full min-w-min grid-cols-[minmax(6rem,1fr)_repeat(2,max-content_1em_max-content_max-content)] gap-x-0.75 text-right whitespace-nowrap tabular-nums max-sm:grid-cols-[minmax(6rem,1fr)_repeat(2,max-content_1em_max-content)] max-[25rem]:text-[11px]">
+									<caption class="sr-only">
+										{view} Grader mean scores and pass rates
+									</caption>
+									<thead class={cn(SUBGRID, 'text-muted-foreground')}>
+										<tr
+											class={cn(
+												SUBGRID,
+												'min-h-8 items-center *:font-medium',
+											)}
+										>
+											<th scope="col" class="text-left">
+												Grader
 											</th>
-											{cells(grader)}
+											<th scope="col" class={HEADING}>
+												Mean Score
+											</th>
+											<th scope="col" class={HEADING}>
+												Pass Rate
+											</th>
 										</tr>
-									))}
-								</tbody>
-							</table>
-						</div>
-					</section>
-				);
-			})}
+									</thead>
+									<tbody class={body}>
+										<For each={rows}>
+											{grader => (
+												<tr class={GRADER_ROW}>
+													<th
+														scope="row"
+														class="min-w-0 text-left font-normal"
+													>
+														<GraderName grader={grader} />
+													</th>
+													{cells(grader)}
+												</tr>
+											)}
+										</For>
+									</tbody>
+								</table>
+							</div>
+						</section>
+					);
+				}}
+			</For>
 		</div>
 	);
 }

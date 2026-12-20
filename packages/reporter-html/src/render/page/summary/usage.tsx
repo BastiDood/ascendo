@@ -4,7 +4,7 @@ import { FACET_ROW, FacetCell } from '@ascendo/ui/facet.tsx';
 import { TONE_NEUTRAL } from '@ascendo/ui/tone.ts';
 import type { JSX } from '@solidjs/web';
 import { fsum, max } from 'd3-array';
-import { Show } from 'solid-js';
+import { For, Show } from 'solid-js';
 import { cn } from 'tailwind-variants';
 
 const TOKENS = [
@@ -37,77 +37,99 @@ export function Usage({ report }: { report: Report }) {
 						<th colspan={2} class="pr-3 font-medium">
 							Tokens
 						</th>
-						{TOKENS.map(({ label, fill }) => (
-							<th class="pr-3 text-right font-medium">
-								<span class="inline-flex items-center gap-1.5">
-									<span class={cn('size-2 rounded-sm', fill)} />
-									{label}
-								</span>
-							</th>
-						))}
+						<For each={TOKENS}>
+							{({ label, fill }) => (
+								<th class="pr-3 text-right font-medium">
+									<span class="inline-flex items-center gap-1.5">
+										<span class={cn('size-2 rounded-sm', fill)} />
+										{label}
+									</span>
+								</th>
+							)}
+						</For>
 						<Show when={showCost}>
 							<th class="text-right font-medium">Cost</th>
 						</Show>
 					</tr>
 				</thead>
-				{[...harnesses].map(([harness, members]) => (
-					<tbody>
-						{members.map(({ label, totals }, index) => {
-							let cost: string | undefined;
-							if (typeof totals.costUsd === 'number') {
-								cost = formatDollars(totals.costUsd);
-							}
+				<For each={[...harnesses]}>
+					{([harness, members]) => (
+						<tbody>
+							<For each={members}>
+								{({ label, totals }, index) => {
+									let cost: string | undefined;
+									if (typeof totals.costUsd === 'number') {
+										cost = formatDollars(totals.costUsd);
+									}
 
-							return (
-								<tr class={FACET_ROW}>
-									<Show when={faceted && index === 0}>
-										<FacetCell span={members.length}>
-											<span class={cn(TONE_NEUTRAL, 'font-mono')}>
-												{harness}
-											</span>
-										</FacetCell>
-									</Show>
-									<td class="pr-3">{label}</td>
-									<td class="relative w-full min-w-40 pr-3" aria-hidden="true">
-										{/* A bar under a twentieth of the longest has no room for the gaps between its segments. */}
-										<span
-											class={cn('flex h-3 overflow-hidden rounded-xs', {
-												'gap-px': sumOf(totals) / largest >= 0.05,
-											})}
-											style={{ width: `${(sumOf(totals) / largest) * 100}%` }}
-										>
-											{TOKENS.reduce<JSX.Element[]>(
-												(segments, { key, label, fill }) => {
-													if (totals[key] > 0) {
-														segments.push(
-															<Segment
-																kind={label}
-																fill={fill}
-																tokens={totals[key]}
-																share={totals[key] / sumOf(totals)}
-															/>,
-														);
-													}
-													return segments;
-												},
-												[],
-											)}
-										</span>
-									</td>
-									<td class="pr-3 text-right">{formatCompact(sumOf(totals))}</td>
-									{TOKENS.map(({ key }) => (
-										<td class="pr-3 text-right">
-											{formatCompact(totals[key])}
-										</td>
-									))}
-									<Show when={showCost}>
-										<td class="text-right font-medium">{cost}</td>
-									</Show>
-								</tr>
-							);
-						})}
-					</tbody>
-				))}
+									return (
+										<tr class={FACET_ROW}>
+											<Show when={faceted && index() === 0}>
+												<FacetCell span={members.length}>
+													<span class={cn(TONE_NEUTRAL, 'font-mono')}>
+														{harness}
+													</span>
+												</FacetCell>
+											</Show>
+											<td class="pr-3">{label}</td>
+											<td
+												class="relative w-full min-w-40 pr-3"
+												aria-hidden="true"
+											>
+												{/* A bar under a twentieth of the longest has no room for the gaps between its segments. */}
+												<span
+													class={cn(
+														'flex h-3 overflow-hidden rounded-xs',
+														{
+															'gap-px':
+																sumOf(totals) / largest >= 0.05,
+														},
+													)}
+													style={{
+														width: `${(sumOf(totals) / largest) * 100}%`,
+													}}
+												>
+													{TOKENS.reduce<JSX.Element[]>(
+														(segments, { key, label, fill }) => {
+															if (totals[key] > 0) {
+																segments.push(
+																	<Segment
+																		kind={label}
+																		fill={fill}
+																		tokens={totals[key]}
+																		share={
+																			totals[key] /
+																			sumOf(totals)
+																		}
+																	/>,
+																);
+															}
+															return segments;
+														},
+														[],
+													)}
+												</span>
+											</td>
+											<td class="pr-3 text-right">
+												{formatCompact(sumOf(totals))}
+											</td>
+											<For each={TOKENS}>
+												{({ key }) => (
+													<td class="pr-3 text-right">
+														{formatCompact(totals[key])}
+													</td>
+												)}
+											</For>
+											<Show when={showCost}>
+												<td class="text-right font-medium">{cost}</td>
+											</Show>
+										</tr>
+									);
+								}}
+							</For>
+						</tbody>
+					)}
+				</For>
 			</table>
 		</div>
 	);

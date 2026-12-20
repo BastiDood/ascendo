@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web';
-import { Show } from 'solid-js';
+import { For, Show } from 'solid-js';
 import { cn, tv } from 'tailwind-variants';
 
 import { positionOf, type Axis } from './axis.ts';
@@ -104,39 +104,57 @@ export function Panel({
 				{yLabel}
 			</span>
 			<span class="col-start-2 flex flex-col items-end justify-between text-muted-foreground">
-				{rows.map(tick => (
-					<span class="flex h-0 items-center whitespace-nowrap">{y.format(tick)}</span>
-				))}
+				<For each={rows}>
+					{tick => (
+						<span class="flex h-0 items-center whitespace-nowrap">
+							{y.format(tick)}
+						</span>
+					)}
+				</For>
 			</span>
 			<div class="col-start-3 grid h-44 grid-cols-1 grid-rows-1 *:col-start-1 *:row-start-1 @md:h-48 @xl:h-56">
 				<span class="flex flex-col justify-between">
-					{rows.map(tick => (
-						<span
-							class={gridLine({ axis: 'y', highlight: zero === true && tick === 0 })}
-						/>
-					))}
+					<For each={rows}>
+						{tick => (
+							<span
+								class={gridLine({
+									axis: 'y',
+									highlight: zero === true && tick === 0,
+								})}
+							/>
+						)}
+					</For>
 				</span>
 				<span class="flex justify-between">
-					{x.ticks.map(tick => (
-						<span
-							class={gridLine({ axis: 'x', highlight: zero === true && tick === 0 })}
-						/>
-					))}
+					<For each={x.ticks}>
+						{tick => (
+							<span
+								class={gridLine({
+									axis: 'x',
+									highlight: zero === true && tick === 0,
+								})}
+							/>
+						)}
+					</For>
 				</span>
 				{marks(scales)}
 				<Show when={columns} keyed>
 					{columns => <ColumnBands columns={columns} position={scales.x} />}
 				</Show>
-				{points?.map(({ x, y, label, card }) => (
-					<PointCard left={scales.x(x)} top={scales.y(y)} label={label} card={card} />
-				))}
+				<For each={points}>
+					{({ x, y, label, card }) => (
+						<PointCard left={scales.x(x)} top={scales.y(y)} label={label} card={card} />
+					)}
+				</For>
 			</div>
 			<span class="col-start-3 flex justify-between text-muted-foreground">
-				{x.ticks.map(tick => (
-					<span class="flex w-0 justify-center whitespace-nowrap last:translate-x-3 last:justify-end">
-						<span class="min-w-6 shrink-0 text-center">{x.format(tick)}</span>
-					</span>
-				))}
+				<For each={x.ticks}>
+					{tick => (
+						<span class="flex w-0 justify-center whitespace-nowrap last:translate-x-3 last:justify-end">
+							<span class="min-w-6 shrink-0 text-center">{x.format(tick)}</span>
+						</span>
+					)}
+				</For>
 			</span>
 			<span class="col-start-3 text-center text-muted-foreground">{xLabel}</span>
 		</figure>
@@ -155,17 +173,19 @@ export function Lines({ lines }: { lines: readonly PlotLine[] }) {
 			aria-hidden="true"
 			class="size-full overflow-visible"
 		>
-			{lines.map(({ points, class: classes }) => (
-				<polyline
-					points={points.map(([left, top]) => `${left},${top}`).join(' ')}
-					fill="none"
-					stroke-width="2"
-					stroke-linejoin="round"
-					stroke-linecap="round"
-					vector-effect="non-scaling-stroke"
-					class={classes}
-				/>
-			))}
+			<For each={lines}>
+				{({ points, class: classes }) => (
+					<polyline
+						points={points.map(([left, top]) => `${left},${top}`).join(' ')}
+						fill="none"
+						stroke-width="2"
+						stroke-linejoin="round"
+						stroke-linecap="round"
+						vector-effect="non-scaling-stroke"
+						class={classes}
+					/>
+				)}
+			</For>
 		</svg>
 	);
 }
@@ -195,33 +215,39 @@ function ColumnBands({
 			? 100
 			: position(second.x) - position(first.x);
 
-	return columns.map(({ x, label, card }) => {
-		const left = position(x);
-		const at = `${left}%`;
-		const start = Math.max(0, left - step / 2);
-		const end = Math.min(100, left + step / 2);
-		return (
-			<svg class={TARGET_LAYER}>
-				<rect
-					tabindex="0"
-					aria-label={label}
-					x={`${start}%`}
-					width={`${end - start}%`}
-					height="100%"
-					class="peer pointer-events-auto fill-transparent outline-none"
-				/>
-				<line
-					x1={at}
-					x2={at}
-					y2="100%"
-					class="invisible stroke-foreground/40 peer-hover:visible peer-focus-visible:visible"
-				/>
-				<foreignObject x={at} width="100%" height="100%" class={CARD_LAYER}>
-					<span class={cardStyle({ side: left < 50 ? 'right' : 'left' })}>{card}</span>
-				</foreignObject>
-			</svg>
-		);
-	});
+	return (
+		<For each={columns}>
+			{({ x, label, card }) => {
+				const left = position(x);
+				const at = `${left}%`;
+				const start = Math.max(0, left - step / 2);
+				const end = Math.min(100, left + step / 2);
+				return (
+					<svg class={TARGET_LAYER}>
+						<rect
+							tabindex="0"
+							aria-label={label}
+							x={`${start}%`}
+							width={`${end - start}%`}
+							height="100%"
+							class="peer pointer-events-auto fill-transparent outline-none"
+						/>
+						<line
+							x1={at}
+							x2={at}
+							y2="100%"
+							class="invisible stroke-foreground/40 peer-hover:visible peer-focus-visible:visible"
+						/>
+						<foreignObject x={at} width="100%" height="100%" class={CARD_LAYER}>
+							<span class={cardStyle({ side: left < 50 ? 'right' : 'left' })}>
+								{card}
+							</span>
+						</foreignObject>
+					</svg>
+				);
+			}}
+		</For>
+	);
 }
 
 const TARGET_LAYER = 'pointer-events-none size-full overflow-visible hover:z-10 focus-within:z-10';

@@ -3,7 +3,7 @@ import { Icon } from '@ascendo/ui/icon.tsx';
 import { Pill } from '@ascendo/ui/pill.tsx';
 import { Popover, POPOVER_TITLE } from '@ascendo/ui/popover.tsx';
 import type { JSX } from '@solidjs/web';
-import { Show } from 'solid-js';
+import { For, Show } from 'solid-js';
 import { cn } from 'tailwind-variants';
 
 import { CaseLegend, CaseLegendPanel, CaseList } from './cases/index.tsx';
@@ -96,11 +96,14 @@ function Header({ report }: ReportProps) {
 					</Notice>
 				)}
 			</Show>
-			{stale.map(runs => (
-				<Notice icon="icon-[lucide--history]" label="Harness Version Mismatches">
-					{staleText(runs, report)} A run with <code>--refresh all</code> replaces them.
-				</Notice>
-			))}
+			<For each={stale}>
+				{runs => (
+					<Notice icon="icon-[lucide--history]" label="Harness Version Mismatches">
+						{staleText(runs, report)} A run with <code>--refresh all</code> replaces
+						them.
+					</Notice>
+				)}
+			</For>
 		</header>
 	);
 }

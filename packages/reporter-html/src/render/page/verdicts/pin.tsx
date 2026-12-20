@@ -8,7 +8,7 @@ import {
 import { Pill } from '@ascendo/ui/pill.tsx';
 import { PopoverButton, PopoverPanel } from '@ascendo/ui/popover.tsx';
 import { Value } from '@ascendo/ui/value.tsx';
-import { Show } from 'solid-js';
+import { For, Show } from 'solid-js';
 import type { JsonValue } from 'type-fest';
 
 import { DateTime } from '#render/page/date-time.tsx';
@@ -56,18 +56,18 @@ export function PinChangesPanel({ pin }: { pin: PinComparison }) {
 		<Show when={pin.changes.length + pin.changed.length > 0}>
 			<PopoverPanel id={CHANGES}>
 				<div class="flex flex-wrap items-center gap-2 text-xs">
-					{pin.changes.map(change => (
-						<ChangeChip change={change} />
-					))}
-					{pin.changed.map(id => (
-						<Pill
-							kind="Excluded"
-							tone="caution"
-							title="The pin does not hold this case or its definition changed. No verdict counts it."
-						>
-							<span class="font-mono font-semibold">{id}</span>
-						</Pill>
-					))}
+					<For each={pin.changes}>{change => <ChangeChip change={change} />}</For>
+					<For each={pin.changed}>
+						{id => (
+							<Pill
+								kind="Excluded"
+								tone="caution"
+								title="The pin does not hold this case or its definition changed. No verdict counts it."
+							>
+								<span class="font-mono font-semibold">{id}</span>
+							</Pill>
+						)}
+					</For>
 				</div>
 			</PopoverPanel>
 		</Show>

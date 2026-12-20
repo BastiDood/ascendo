@@ -1,4 +1,5 @@
 import { TONE_NEGATIVE } from '@ascendo/ui/tone.ts';
+import { For } from 'solid-js';
 
 import { ELEVATED_BADGE } from './marks.ts';
 
@@ -12,11 +13,13 @@ export function AttemptPills({ attempts, kind }: AttemptPillsProps) {
 
 	return (
 		<span class="inline-flex flex-wrap items-center gap-1 tabular-nums">
-			{attempts.map(attempt => (
-				<span class={tone} title={`${kind} Plugin Attempt #${attempt}`}>
-					#{attempt}
-				</span>
-			))}
+			<For each={attempts}>
+				{attempt => (
+					<span class={tone} title={`${kind} Plugin Attempt #${attempt}`}>
+						#{attempt}
+					</span>
+				)}
+			</For>
 		</span>
 	);
 }

@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web';
-import { Show } from 'solid-js';
+import { For, Show } from 'solid-js';
 import { cn } from 'tailwind-variants';
 
 import { PopoverButton, PopoverPanel } from './popover.tsx';
@@ -95,29 +95,31 @@ export function TriggerPanel({ id, results, runs }: TriggerProps) {
 		<Show when={results.length > 0}>
 			<PopoverPanel id={id}>
 				<div class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2">
-					{results.map(({ name, fired, unexpected }) => {
-						let state: TriggerBadgeProps['state'];
-						let label: string;
-						if (unexpected === true) {
-							state = 'unexpected';
-							label = 'Unexpected';
-						} else {
-							state = firingState(fired, runs);
-							label = fired === 0 && runs === 1 ? 'Missed' : 'Fired';
-						}
+					<For each={results}>
+						{({ name, fired, unexpected }) => {
+							let state: TriggerBadgeProps['state'];
+							let label: string;
+							if (unexpected === true) {
+								state = 'unexpected';
+								label = 'Unexpected';
+							} else {
+								state = firingState(fired, runs);
+								label = fired === 0 && runs === 1 ? 'Missed' : 'Fired';
+							}
 
-						return (
-							<>
-								<code class="text-xs wrap-anywhere">{name}</code>
-								<span class="justify-self-end">
-									<TriggerBadge state={state}>
-										{label}
-										<Show when={runs > 1}>{` ${fired}/${runs}`}</Show>
-									</TriggerBadge>
-								</span>
-							</>
-						);
-					})}
+							return (
+								<>
+									<code class="text-xs wrap-anywhere">{name}</code>
+									<span class="justify-self-end">
+										<TriggerBadge state={state}>
+											{label}
+											<Show when={runs > 1}>{` ${fired}/${runs}`}</Show>
+										</TriggerBadge>
+									</span>
+								</>
+							);
+						}}
+					</For>
 				</div>
 			</PopoverPanel>
 		</Show>

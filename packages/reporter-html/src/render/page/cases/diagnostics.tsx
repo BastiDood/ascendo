@@ -14,7 +14,7 @@ import { Popover, PopoverButton, POPOVER_HEADING, POPOVER_TITLE } from '@ascendo
 import { TONE_NEGATIVE, TONE_POSITIVE, TONE_CAUTION, TONE_NEUTRAL } from '@ascendo/ui/tone.ts';
 import { UNEXPECTED_TRIGGER_ICON, firingState, TriggerBadge } from '@ascendo/ui/trigger.tsx';
 import type { JSX } from '@solidjs/web';
-import { Show } from 'solid-js';
+import { For, Show } from 'solid-js';
 import { cn, tv } from 'tailwind-variants';
 
 import { AttemptPills } from '#render/page/ui/attempts.tsx';
@@ -128,43 +128,45 @@ export function diagnosticsOf(
 			...kinds[decision],
 			headings,
 			graderPanel,
-			children: rows.map(
-				({
-					grader,
-					source,
-					runs: planned,
-					misses,
-					maxFailureRate: { failures, per },
-					incomplete: gaps,
-				}) => (
-					<tr class={FACET_ROW}>
-						<th scope="row" class="text-left font-normal whitespace-normal">
-							<code class="wrap-anywhere" title={source}>
-								{grader}
-							</code>
-						</th>
-						<td class="pl-4" data-label="Plugin Misses">
-							{misses.length}/{planned}
-						</td>
-						<td class="pl-4" data-label="Limit">
-							{failures}/{per}
-						</td>
-						<Show when={missed}>
-							<td class="pl-4" data-label="Missed Attempts">
-								<Show when={misses.length > 0}>
-									<AttemptPills kind="Missed" attempts={misses} />
-								</Show>
+			children: (
+				<For each={rows}>
+					{({
+						grader,
+						source,
+						runs: planned,
+						misses,
+						maxFailureRate: { failures, per },
+						incomplete: gaps,
+					}) => (
+						<tr class={FACET_ROW}>
+							<th scope="row" class="text-left font-normal whitespace-normal">
+								<code class="wrap-anywhere" title={source}>
+									{grader}
+								</code>
+							</th>
+							<td class="pl-4" data-label="Plugin Misses">
+								{misses.length}/{planned}
 							</td>
-						</Show>
-						<Show when={incomplete}>
-							<td class="pl-4" data-label="Incomplete Attempts">
-								<Show when={gaps.length > 0}>
-									<AttemptPills kind="Incomplete" attempts={gaps} />
-								</Show>
+							<td class="pl-4" data-label="Limit">
+								{failures}/{per}
 							</td>
-						</Show>
-					</tr>
-				),
+							<Show when={missed}>
+								<td class="pl-4" data-label="Missed Attempts">
+									<Show when={misses.length > 0}>
+										<AttemptPills kind="Missed" attempts={misses} />
+									</Show>
+								</td>
+							</Show>
+							<Show when={incomplete}>
+								<td class="pl-4" data-label="Incomplete Attempts">
+									<Show when={gaps.length > 0}>
+										<AttemptPills kind="Incomplete" attempts={gaps} />
+									</Show>
+								</td>
+							</Show>
+						</tr>
+					)}
+				</For>
 			),
 		});
 	}
@@ -208,24 +210,28 @@ export function diagnosticsOf(
 			findings.push({
 				...(lostMajority ? kinds.majority : kinds.drop),
 				count: group.length,
-				children: group.map(({ reference, from, to, change }) => {
-					const source = reference === 'Pin' ? 'Pinned Plugin' : 'Baseline';
-					return (
-						<tr>
-							<td>{source}</td>
-							<td
-								class="pass-drop [&>.metric]:grid [&>.metric]:grid-cols-[1fr_0.875em_max-content_8.5ch] [&>.metric]:items-center [&>.metric]:gap-x-0.75 [&>.metric]:whitespace-nowrap"
-								title={`Pass Rate: ${source} → Current Plugin`}
-							>
-								<Metric
-									from={passSample(from)}
-									to={passSample(to)}
-									delta={change}
-								/>
-							</td>
-						</tr>
-					);
-				}),
+				children: (
+					<For each={group}>
+						{({ reference, from, to, change }) => {
+							const source = reference === 'Pin' ? 'Pinned Plugin' : 'Baseline';
+							return (
+								<tr>
+									<td>{source}</td>
+									<td
+										class="pass-drop [&>.metric]:grid [&>.metric]:grid-cols-[1fr_0.875em_max-content_8.5ch] [&>.metric]:items-center [&>.metric]:gap-x-0.75 [&>.metric]:whitespace-nowrap"
+										title={`Pass Rate: ${source} → Current Plugin`}
+									>
+										<Metric
+											from={passSample(from)}
+											to={passSample(to)}
+											delta={change}
+										/>
+									</td>
+								</tr>
+							);
+						}}
+					</For>
+				),
 			});
 		}
 	}
@@ -235,18 +241,20 @@ export function diagnosticsOf(
 			...kinds.unexpected,
 			children: (
 				<>
-					{triggers.unexpected.map(trigger => (
-						<tr>
-							<td>
-								<code>{triggerName(trigger)}</code>
-							</td>
-							<td>
-								<TriggerBadge state="unexpected">
-									{trigger.fired}/{runs}
-								</TriggerBadge>
-							</td>
-						</tr>
-					))}
+					<For each={triggers.unexpected}>
+						{trigger => (
+							<tr>
+								<td>
+									<code>{triggerName(trigger)}</code>
+								</td>
+								<td>
+									<TriggerBadge state="unexpected">
+										{trigger.fired}/{runs}
+									</TriggerBadge>
+								</td>
+							</tr>
+						)}
+					</For>
 				</>
 			),
 		});
@@ -343,13 +351,15 @@ export function ComparisonTable({
 	const samples = new Map(graders.map(grader => [grader.id, grader]));
 	return (
 		<div class="mt-2">
-			{findings.map(({ graderPanel, label, headings, children }) =>
-				graderPanel === true && typeof headings !== 'undefined' ? (
-					<FindingTable label={label} headings={headings} embedded>
-						{children}
-					</FindingTable>
-				) : null,
-			)}
+			<For each={findings}>
+				{({ graderPanel, label, headings, children }) =>
+					graderPanel === true && typeof headings !== 'undefined' ? (
+						<FindingTable label={label} headings={headings} embedded>
+							{children}
+						</FindingTable>
+					) : null
+				}
+			</For>
 			<div class={cn(POPOVER_HEADING, '-mx-3 my-2')} aria-hidden="true">
 				Grader Comparisons
 			</div>
@@ -380,8 +390,8 @@ export function ComparisonTable({
 					</tr>
 				</thead>
 				<tbody class="divide-y">
-					{rows.map(
-						({
+					<For each={rows}>
+						{({
 							grader,
 							policy,
 							limit,
@@ -470,8 +480,8 @@ export function ComparisonTable({
 									</td>
 								</tr>
 							);
-						},
-					)}
+						}}
+					</For>
 				</tbody>
 			</table>
 		</div>
@@ -499,9 +509,7 @@ function FindingTable({
 				{columns => (
 					<thead class="border-b">
 						<tr class="h-7 *:font-semibold [&>th:first-child]:text-left [&>th+th]:pl-4">
-							{columns.map(heading => (
-								<th scope="col">{heading}</th>
-							))}
+							<For each={columns}>{heading => <th scope="col">{heading}</th>}</For>
 						</tr>
 					</thead>
 				)}
@@ -644,28 +652,32 @@ export function TriggerDetails({
 					</Show>
 				</tr>
 			</thead>
-			{rows.map(({ source, triggers, runs }) => (
-				<tbody class="empty:hidden">
-					{triggers.map(({ fired, unexpected, label, firedMean, skippedMean }, index) => (
-						<tr class={FACET_ROW}>
-							<Show when={index === 0}>
-								<FacetCell span={triggers.length}>
-									{source === 'Pin' ? 'Pin' : 'Current Plugin'}
-								</FacetCell>
-							</Show>
-							<TriggerCells
-								means={means}
-								fired={fired}
-								unexpected={unexpected}
-								label={label}
-								firedMean={firedMean}
-								skippedMean={skippedMean}
-								runs={runs}
-							/>
-						</tr>
-					))}
-				</tbody>
-			))}
+			<For each={rows}>
+				{({ source, triggers, runs }) => (
+					<tbody class="empty:hidden">
+						<For each={triggers}>
+							{({ fired, unexpected, label, firedMean, skippedMean }, index) => (
+								<tr class={FACET_ROW}>
+									<Show when={index() === 0}>
+										<FacetCell span={triggers.length}>
+											{source === 'Pin' ? 'Pin' : 'Current Plugin'}
+										</FacetCell>
+									</Show>
+									<TriggerCells
+										means={means}
+										fired={fired}
+										unexpected={unexpected}
+										label={label}
+										firedMean={firedMean}
+										skippedMean={skippedMean}
+										runs={runs}
+									/>
+								</tr>
+							)}
+						</For>
+					</tbody>
+				)}
+			</For>
 		</table>
 	);
 }

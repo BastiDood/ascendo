@@ -3,7 +3,7 @@ import type { PinInputs, Report } from '@ascendo/reporter';
 import { Pill } from '@ascendo/ui/pill.tsx';
 import { TONE_NEUTRAL } from '@ascendo/ui/tone.ts';
 import { Value } from '@ascendo/ui/value.tsx';
-import { Show } from 'solid-js';
+import { For, Show } from 'solid-js';
 import { cn } from 'tailwind-variants';
 
 import { flatten, type Leaf } from './flatten.ts';
@@ -54,17 +54,19 @@ export function SettingsTable({ settings, versions, mode, power, sizing, plugins
 				</tr>
 			</thead>
 			<tbody class="divide-y divide-border">
-				{rows.map(({ path, run, judge }) => (
-					<tr>
-						<td class={cn(LABEL, 'font-mono')}>{path}</td>
-						<td class={CELL}>
-							<Value value={run} />
-						</td>
-						<td class={CELL}>
-							<Value value={judge} />
-						</td>
-					</tr>
-				))}
+				<For each={rows}>
+					{({ path, run, judge }) => (
+						<tr>
+							<td class={cn(LABEL, 'font-mono')}>{path}</td>
+							<td class={CELL}>
+								<Value value={run} />
+							</td>
+							<td class={CELL}>
+								<Value value={judge} />
+							</td>
+						</tr>
+					)}
+				</For>
 				<tr>
 					<td class={LABEL}>Harness Version</td>
 					<td class={CELL}>
@@ -112,9 +114,9 @@ export function SettingsTable({ settings, versions, mode, power, sizing, plugins
 						{formatRate(sizing.target)}
 					</td>
 				</tr>
-				{Object.entries(plugins).map(([name, digests]) => (
-					<PluginRow name={name} digests={digests} />
-				))}
+				<For each={Object.entries(plugins)}>
+					{([name, digests]) => <PluginRow name={name} digests={digests} />}
+				</For>
 			</tbody>
 		</table>
 	);

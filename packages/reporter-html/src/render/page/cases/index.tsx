@@ -20,7 +20,7 @@ import { ShiftPlot } from '@ascendo/ui/shift-plot.tsx';
 import { TONE_NEUTRAL } from '@ascendo/ui/tone.ts';
 import { TriggerSummary, triggerTotals } from '@ascendo/ui/trigger.tsx';
 import type { JSX } from '@solidjs/web';
-import { Show } from 'solid-js';
+import { For, Show } from 'solid-js';
 import { cn } from 'tailwind-variants';
 
 import { COMPARED } from '#render/page/ui/labels.ts';
@@ -117,66 +117,70 @@ export function CaseList({ report }: { report: Report }) {
 	return (
 		<div class="@container overflow-x-auto text-xs">
 			<div class="case-grid grid min-w-0 grid-cols-[max-content_minmax(0,1fr)_repeat(12,max-content)]">
-				{ROLES.map(role => {
-					const members = byRole.get(role);
-					if (typeof members === 'undefined') return null;
+				<For each={ROLES}>
+					{role => {
+						const members = byRole.get(role);
+						if (typeof members === 'undefined') return null;
 
-					const roleCurves = curves.get(role) ?? [];
-					const k = kAxisOf(roleCurves);
-					const shortfall = shortfallOf(report, role, roleCurves);
-					const shifts = shiftsOf(members.values().map(({ row }) => row));
+						const roleCurves = curves.get(role) ?? [];
+						const k = kAxisOf(roleCurves);
+						const shortfall = shortfallOf(report, role, roleCurves);
+						const shifts = shiftsOf(members.values().map(({ row }) => row));
 
-					const ordered = members.sort((a, b) => {
-						if (a.severity !== b.severity) return a.severity - b.severity;
+						const ordered = members.sort((a, b) => {
+							if (a.severity !== b.severity) return a.severity - b.severity;
 
-						const first = a.row.summary.id;
-						const second = b.row.summary.id;
-						if (first === second) return 0;
-						return first < second ? -1 : 1;
-					});
+							const first = a.row.summary.id;
+							const second = b.row.summary.id;
+							if (first === second) return 0;
+							return first < second ? -1 : 1;
+						});
 
-					return (
-						<details
-							open
-							class="group/role col-span-full grid grid-cols-subgrid details-content:col-span-full details-content:grid details-content:grid-cols-subgrid"
-						>
-							<summary class="col-span-full flex min-h-8 cursor-pointer list-none flex-wrap items-center gap-2 border-b bg-muted/40 px-2 text-xs text-muted-foreground select-none hover:bg-muted/60">
-								<span class="flex w-4">
-									<span class="icon-[lucide--chevron-right] group-open/role:hidden" />
-									<span class="hidden icon-[lucide--chevron-down] group-open/role:inline-block" />
-								</span>
-								<span class="font-semibold text-foreground">
-									<RoleLabel role={role}>{roleTitle(role)}</RoleLabel>
-								</span>
-								<span class={TONE_NEUTRAL}>
-									{members.length} {members.length === 1 ? 'Case' : 'Cases'}
-								</span>
-								<span class="ml-auto empty:hidden">
-									<AllPassPreview curves={roleCurves} />
-								</span>
-							</summary>
-							<Show when={k !== null || shifts.length > 0}>
-								<RolePanel
-									curves={roleCurves}
-									k={k}
-									shortfall={shortfall}
-									shifts={shifts}
-								/>
-							</Show>
-							<ColumnHeader columns={columns} />
-							{ordered.map(({ row, triggerRows, graders, findings }) => (
-								<CaseLine
-									row={row}
-									report={report}
-									columns={columns}
-									triggerRows={triggerRows}
-									graders={graders}
-									findings={findings}
-								/>
-							))}
-						</details>
-					);
-				})}
+						return (
+							<details
+								open
+								class="group/role col-span-full grid grid-cols-subgrid details-content:col-span-full details-content:grid details-content:grid-cols-subgrid"
+							>
+								<summary class="col-span-full flex min-h-8 cursor-pointer list-none flex-wrap items-center gap-2 border-b bg-muted/40 px-2 text-xs text-muted-foreground select-none hover:bg-muted/60">
+									<span class="flex w-4">
+										<span class="icon-[lucide--chevron-right] group-open/role:hidden" />
+										<span class="hidden icon-[lucide--chevron-down] group-open/role:inline-block" />
+									</span>
+									<span class="font-semibold text-foreground">
+										<RoleLabel role={role}>{roleTitle(role)}</RoleLabel>
+									</span>
+									<span class={TONE_NEUTRAL}>
+										{members.length} {members.length === 1 ? 'Case' : 'Cases'}
+									</span>
+									<span class="ml-auto empty:hidden">
+										<AllPassPreview curves={roleCurves} />
+									</span>
+								</summary>
+								<Show when={k !== null || shifts.length > 0}>
+									<RolePanel
+										curves={roleCurves}
+										k={k}
+										shortfall={shortfall}
+										shifts={shifts}
+									/>
+								</Show>
+								<ColumnHeader columns={columns} />
+								<For each={ordered}>
+									{({ row, triggerRows, graders, findings }) => (
+										<CaseLine
+											row={row}
+											report={report}
+											columns={columns}
+											triggerRows={triggerRows}
+											graders={graders}
+											findings={findings}
+										/>
+									)}
+								</For>
+							</details>
+						);
+					}}
+				</For>
 			</div>
 		</div>
 	);
@@ -312,9 +316,9 @@ function CaseLine({ row, report, columns, graders, triggerRows, findings }: Case
 		>
 			<Show when={columns.has('diagnostics')}>
 				<div class={DIAGNOSTICS}>
-					{findings.map(finding => (
-						<Diagnostic id={summary.id} finding={finding} />
-					))}
+					<For each={findings}>
+						{finding => <Diagnostic id={summary.id} finding={finding} />}
+					</For>
 				</div>
 			</Show>
 			<span class="case-name col-start-2 row-start-1 whitespace-normal wrap-anywhere">
@@ -407,40 +411,45 @@ function CaseLine({ row, report, columns, graders, triggerRows, findings }: Case
 								'case-triggers flex flex-wrap items-center gap-1 @min-[52rem]:max-w-36 @max-[52rem]:justify-center',
 							)}
 						>
-							{[false, true].map(unexpected => {
-								const rows = triggerRows
-									.map(({ source, runs, triggers }) => ({
-										source,
-										runs,
-										triggers: triggers.filter(
-											trigger => trigger.unexpected === unexpected,
-										),
-									}))
-									.filter(({ triggers }) => triggers.length > 0);
-								const [first] = rows;
-								if (typeof first === 'undefined') return null;
+							<For each={[false, true]}>
+								{unexpected => {
+									const rows = triggerRows
+										.map(({ source, runs, triggers }) => ({
+											source,
+											runs,
+											triggers: triggers.filter(
+												trigger => trigger.unexpected === unexpected,
+											),
+										}))
+										.filter(({ triggers }) => triggers.length > 0);
+									const [first] = rows;
+									if (typeof first === 'undefined') return null;
 
-								const label = unexpected
-									? 'Unexpected Triggers'
-									: 'Expected Triggers';
-								return (
-									<Popover
-										id={`${label}-${name}`}
-										label={label}
-										class={cn(PILL_BUTTON, 'min-h-7 gap-1')}
-										trigger={
-											<>
-												<Show when={first.source === 'Pin'}>Pin</Show>
-												<TriggerSummary
-													{...triggerTotals(first.triggers, first.runs)}
-												/>
-											</>
-										}
-									>
-										<TriggerDetails rows={rows} caseId={summary.id} />
-									</Popover>
-								);
-							})}
+									const label = unexpected
+										? 'Unexpected Triggers'
+										: 'Expected Triggers';
+									return (
+										<Popover
+											id={`${label}-${name}`}
+											label={label}
+											class={cn(PILL_BUTTON, 'min-h-7 gap-1')}
+											trigger={
+												<>
+													<Show when={first.source === 'Pin'}>Pin</Show>
+													<TriggerSummary
+														{...triggerTotals(
+															first.triggers,
+															first.runs,
+														)}
+													/>
+												</>
+											}
+										>
+											<TriggerDetails rows={rows} caseId={summary.id} />
+										</Popover>
+									);
+								}}
+							</For>
 						</div>
 					</Show>
 					<Show when={columns.has('cache')}>
@@ -533,9 +542,7 @@ function CostShift({ from, to }: { from: number | null; to: number | null }) {
 function RunStrip({ runs }: { runs: readonly RunRecord[] }) {
 	return (
 		<span class="flex min-h-2.5 max-w-42 flex-wrap gap-0.5">
-			{runs.map(run => (
-				<RunCell run={run} />
-			))}
+			<For each={runs}>{run => <RunCell run={run} />}</For>
 		</span>
 	);
 }
@@ -563,12 +570,14 @@ interface RolePanelProps {
 export function CaseLegend() {
 	return (
 		<span class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-			{SCORE_SCALE.map(({ label, fill }) => (
-				<span class="flex items-center gap-1.5">
-					<span class={cn('size-2.5 rounded-xs', fill)} />
-					{label}
-				</span>
-			))}
+			<For each={SCORE_SCALE}>
+				{({ label, fill }) => (
+					<span class="flex items-center gap-1.5">
+						<span class={cn('size-2.5 rounded-xs', fill)} />
+						{label}
+					</span>
+				)}
+			</For>
 			<PopoverButton
 				id={LEGEND}
 				label="Open the legend of the cases."
@@ -598,9 +607,11 @@ export function CaseLegendPanel() {
 				</dd>
 				<dt class="font-medium">Diagnostics</dt>
 				<dd class={KEY_LIST}>
-					{diagnosticKey.map(({ icon, label }) => (
-						<KeyMark mark={<span class={icon} />}>{label}</KeyMark>
-					))}
+					<For each={diagnosticKey}>
+						{({ icon, label }) => (
+							<KeyMark mark={<span class={icon} />}>{label}</KeyMark>
+						)}
+					</For>
 				</dd>
 				<dt class="font-medium">Cache</dt>
 				<dd class={KEY_LIST}>

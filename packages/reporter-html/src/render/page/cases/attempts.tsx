@@ -16,7 +16,7 @@ import { scoreFill } from '@ascendo/ui/score.tsx';
 import { TriggerPanel, TriggerSummary, triggerTotals } from '@ascendo/ui/trigger.tsx';
 import type { JSX } from '@solidjs/web';
 import { fsum } from 'd3-array';
-import { Show } from 'solid-js';
+import { For, Show } from 'solid-js';
 import { cn } from 'tailwind-variants';
 
 import { OUTCOME_ERRORED_ICON, OUTCOME_ERRORED_TEXT, PILL_BUTTON } from '#render/page/ui/marks.ts';
@@ -101,37 +101,45 @@ export function Attempts({ id, row, graders }: AttemptsProps) {
 						</Show>
 					</tr>
 				</thead>
-				{facets.map(facet => (
-					<tbody class="empty:hidden">
-						{facet.runs.map((run, index) => (
-							<AttemptRow
-								columns={columns}
-								id={id}
-								run={run}
-								expected={facet.expected}
-								lead={
-									<Show when={index === 0}>
-										<FacetCell span={facet.runs.length}>
-											<span class="flex items-center gap-2">
-												{conditionLabel(facet.condition)}
-												<GenerationIcon
-													condition={facet.condition}
-													generation={
-														row.summary.generations[facet.condition]
-													}
-												/>
-											</span>
-										</FacetCell>
-									</Show>
-								}
-							/>
-						))}
-					</tbody>
-				))}
+				<For each={facets}>
+					{facet => (
+						<tbody class="empty:hidden">
+							<For each={facet.runs}>
+								{(run, index) => (
+									<AttemptRow
+										columns={columns}
+										id={id}
+										run={run}
+										expected={facet.expected}
+										lead={
+											<Show when={index() === 0}>
+												<FacetCell span={facet.runs.length}>
+													<span class="flex items-center gap-2">
+														{conditionLabel(facet.condition)}
+														<GenerationIcon
+															condition={facet.condition}
+															generation={
+																row.summary.generations[
+																	facet.condition
+																]
+															}
+														/>
+													</span>
+												</FacetCell>
+											</Show>
+										}
+									/>
+								)}
+							</For>
+						</tbody>
+					)}
+				</For>
 			</table>
-			{facets.map(({ condition, runs }) => (
-				<Grades id={id} condition={condition} runs={runs} limits={limits} />
-			))}
+			<For each={facets}>
+				{({ condition, runs }) => (
+					<Grades id={id} condition={condition} runs={runs} limits={limits} />
+				)}
+			</For>
 		</div>
 	);
 }
@@ -185,35 +193,37 @@ function Grades({
 							>
 								<code title={settings}>{grader}</code>
 							</th>
-							{attempts.map(run => (
-								<td class="whitespace-nowrap not-last:border-r not-last:border-border/60 not-last:pr-2 not-first-of-type:pl-2">
-									<Show when={samples.get(run.attempt)} keyed>
-										{outcome => (
-											<span
-												class="flex items-center gap-1.5"
-												aria-label={`${conditionLabel(condition)} Attempt ${run.attempt}`}
-											>
-												<span class="text-muted-foreground">
-													#{run.attempt}
-												</span>
-												<Show when={run.status === 'errored'}>
-													<Icon
-														class={cn(
-															OUTCOME_ERRORED_ICON,
-															OUTCOME_ERRORED_TEXT,
-														)}
-														label="Errored Attempt"
+							<For each={attempts}>
+								{run => (
+									<td class="whitespace-nowrap not-last:border-r not-last:border-border/60 not-last:pr-2 not-first-of-type:pl-2">
+										<Show when={samples.get(run.attempt)} keyed>
+											{outcome => (
+												<span
+													class="flex items-center gap-1.5"
+													aria-label={`${conditionLabel(condition)} Attempt ${run.attempt}`}
+												>
+													<span class="text-muted-foreground">
+														#{run.attempt}
+													</span>
+													<Show when={run.status === 'errored'}>
+														<Icon
+															class={cn(
+																OUTCOME_ERRORED_ICON,
+																OUTCOME_ERRORED_TEXT,
+															)}
+															label="Errored Attempt"
+														/>
+													</Show>
+													<GraderScore
+														attempt={`${id}-${condition}-${run.attempt}`}
+														outcome={outcome}
 													/>
-												</Show>
-												<GraderScore
-													attempt={`${id}-${condition}-${run.attempt}`}
-													outcome={outcome}
-												/>
-											</span>
-										)}
-									</Show>
-								</td>
-							))}
+												</span>
+											)}
+										</Show>
+									</td>
+								)}
+							</For>
 						</tr>
 					))}
 				</tbody>
@@ -341,23 +351,25 @@ function AttemptTriggers({
 	const extras = Array.from(fired, name => ({ name, fired: 1, unexpected: true as const }));
 	return (
 		<span class="flex items-center gap-1">
-			{[results, extras].map(group => {
-				if (group.length === 0) return null;
+			<For each={[results, extras]}>
+				{group => {
+					if (group.length === 0) return null;
 
-				const kind = group === results ? 'Expected' : 'Unexpected';
-				const target = `attempt-triggers-${kind}-${id}`;
-				return (
-					<>
-						<PopoverButton
-							id={target}
-							label={`${kind} Triggers for ${conditionLabel(run.condition)} Attempt ${run.attempt}`}
-							class={cn(PILL_BUTTON, 'min-h-7')}
-							trigger={<TriggerSummary {...triggerTotals(group, 1)} />}
-						/>
-						<TriggerPanel id={target} results={group} runs={1} />
-					</>
-				);
-			})}
+					const kind = group === results ? 'Expected' : 'Unexpected';
+					const target = `attempt-triggers-${kind}-${id}`;
+					return (
+						<>
+							<PopoverButton
+								id={target}
+								label={`${kind} Triggers for ${conditionLabel(run.condition)} Attempt ${run.attempt}`}
+								class={cn(PILL_BUTTON, 'min-h-7')}
+								trigger={<TriggerSummary {...triggerTotals(group, 1)} />}
+							/>
+							<TriggerPanel id={target} results={group} runs={1} />
+						</>
+					);
+				}}
+			</For>
 		</span>
 	);
 }

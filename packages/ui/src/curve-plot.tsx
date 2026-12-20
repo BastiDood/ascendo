@@ -1,5 +1,6 @@
 import { formatRate } from '@ascendo/format';
 import type { JSX } from '@solidjs/web';
+import { For } from 'solid-js';
 import { tv } from 'tailwind-variants';
 
 import { axisOf, type Axis } from './axis.ts';
@@ -101,35 +102,45 @@ function CurveMarks({ scales, curves }: { scales: Scales; curves: readonly Condi
 		<>
 			<Lines lines={lines} />
 			<svg class="size-full overflow-visible">
-				{lines.map(({ points, condition }) => (
-					<g class={curve.points({ condition })} stroke-width="2">
-						{points.map(([x, y]) => (
-							<circle cx={`${x}%`} cy={`${y}%`} r={condition === 'plugin' ? 6 : 4} />
-						))}
-					</g>
-				))}
-				{ends.map(({ plugin, x, y, rate }) => {
-					let position = `${y}%`;
-					if (typeof middle === 'number') {
-						const above = y < middle || (y === middle && plugin);
-						position = above
-							? `min(${y}%, ${middle}% - 0.5lh)`
-							: `max(${y}%, ${middle}% + 0.5lh)`;
-					}
-					return (
-						<foreignObject
-							x={`${x}%`}
-							y={position}
-							width="1"
-							height="1"
-							class="overflow-visible"
-						>
-							<span class="ml-2.5 block w-max -translate-y-1/2 font-medium">
-								{formatRate(rate)}
-							</span>
-						</foreignObject>
-					);
-				})}
+				<For each={lines}>
+					{({ points, condition }) => (
+						<g class={curve.points({ condition })} stroke-width="2">
+							<For each={points}>
+								{([x, y]) => (
+									<circle
+										cx={`${x}%`}
+										cy={`${y}%`}
+										r={condition === 'plugin' ? 6 : 4}
+									/>
+								)}
+							</For>
+						</g>
+					)}
+				</For>
+				<For each={ends}>
+					{({ plugin, x, y, rate }) => {
+						let position = `${y}%`;
+						if (typeof middle === 'number') {
+							const above = y < middle || (y === middle && plugin);
+							position = above
+								? `min(${y}%, ${middle}% - 0.5lh)`
+								: `max(${y}%, ${middle}% + 0.5lh)`;
+						}
+						return (
+							<foreignObject
+								x={`${x}%`}
+								y={position}
+								width="1"
+								height="1"
+								class="overflow-visible"
+							>
+								<span class="ml-2.5 block w-max -translate-y-1/2 font-medium">
+									{formatRate(rate)}
+								</span>
+							</foreignObject>
+						);
+					}}
+				</For>
 			</svg>
 		</>
 	);
@@ -163,13 +174,15 @@ function columnsOf(curves: readonly ConditionCurve[]) {
 						<mn>{k}</mn>
 					</math>
 					<span class="grid grid-cols-[auto_auto_auto] items-center gap-x-2 gap-y-1">
-						{rates.map(({ condition, label, rate }) => (
-							<>
-								<span class={curve.dot({ condition })} />
-								<span>{label}</span>
-								<span class="text-right font-medium">{formatRate(rate)}</span>
-							</>
-						))}
+						<For each={rates}>
+							{({ condition, label, rate }) => (
+								<>
+									<span class={curve.dot({ condition })} />
+									<span>{label}</span>
+									<span class="text-right font-medium">{formatRate(rate)}</span>
+								</>
+							)}
+						</For>
 					</span>
 				</span>
 			),

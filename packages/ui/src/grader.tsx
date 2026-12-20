@@ -1,4 +1,4 @@
-import { Show } from 'solid-js';
+import { For, Show } from 'solid-js';
 
 import { TONE_POSITIVE, TONE_NEGATIVE } from './tone.ts';
 
@@ -22,19 +22,21 @@ export function Votes({ votes }: { votes: readonly Vote[] }) {
 				</tr>
 			</thead>
 			<tbody class="divide-y divide-border">
-				{votes.map(({ verdict, rationale }, index) => (
-					<tr class="align-baseline">
-						<td class="py-2 pr-4 text-right">{index + 1}</td>
-						<td class="py-2 pr-4">
-							<span class={verdict === 'PASS' ? TONE_POSITIVE : TONE_NEGATIVE}>
-								{verdict}
-							</span>
-						</td>
-						<Show when={showRationale}>
-							<td class="py-2 whitespace-pre-line wrap-anywhere">{rationale}</td>
-						</Show>
-					</tr>
-				))}
+				<For each={votes}>
+					{({ verdict, rationale }, index) => (
+						<tr class="align-baseline">
+							<td class="py-2 pr-4 text-right">{index() + 1}</td>
+							<td class="py-2 pr-4">
+								<span class={verdict === 'PASS' ? TONE_POSITIVE : TONE_NEGATIVE}>
+									{verdict}
+								</span>
+							</td>
+							<Show when={showRationale}>
+								<td class="py-2 whitespace-pre-line wrap-anywhere">{rationale}</td>
+							</Show>
+						</tr>
+					)}
+				</For>
 			</tbody>
 		</table>
 	);

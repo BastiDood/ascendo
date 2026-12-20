@@ -1,3 +1,4 @@
+import { For } from 'solid-js';
 import { cn } from 'tailwind-variants';
 import type { JsonValue } from 'type-fest';
 
@@ -16,20 +17,24 @@ export function Value({ value }: { value: JsonValue | undefined }) {
 	}
 	return Array.isArray(value) ? (
 		<span class="inline-flex flex-wrap gap-1">
-			{value.map(item => (
-				<span class="rounded bg-muted px-1">
-					<Value value={item} />
-				</span>
-			))}
+			<For each={value}>
+				{item => (
+					<span class="rounded bg-muted px-1">
+						<Value value={item} />
+					</span>
+				)}
+			</For>
 		</span>
 	) : (
 		<span class="inline-flex flex-wrap gap-x-2">
-			{Object.entries(value).map(([key, item]) => (
-				<span>
-					<span class="font-mono text-muted-foreground">{key}</span>{' '}
-					<Value value={item} />
-				</span>
-			))}
+			<For each={Object.entries(value)}>
+				{([key, item]) => (
+					<span>
+						<span class="font-mono text-muted-foreground">{key}</span>{' '}
+						<Value value={item} />
+					</span>
+				)}
+			</For>
 		</span>
 	);
 }

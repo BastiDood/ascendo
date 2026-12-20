@@ -5,7 +5,7 @@ import { RATE_GRID } from '@ascendo/ui/charts.tsx';
 import { Pill } from '@ascendo/ui/pill.tsx';
 import { PassHatK, type Reliability } from '@ascendo/ui/role-reliability.tsx';
 import { max, min } from 'd3-array';
-import { Show } from 'solid-js';
+import { For, Show } from 'solid-js';
 import { cn, tv } from 'tailwind-variants';
 
 const rateStyle = tv({
@@ -115,14 +115,18 @@ export function AllPassPreview({ curves }: { curves: readonly Reliability[] }) {
 				title={`The chance that all ${k} attempts pass.`}
 			>
 				<span class={cn('comparison-values', RATE_GRID)}>
-					{rates.map(({ condition, rate }, index) => (
-						<>
-							<Show when={index !== 0}>
-								<span class="justify-self-center text-muted-foreground">{'→'}</span>
-							</Show>
-							<span class={rateStyle({ condition })}>{formatRate(rate)}</span>
-						</>
-					))}
+					<For each={rates}>
+						{({ condition, rate }, index) => (
+							<>
+								<Show when={index() !== 0}>
+									<span class="justify-self-center text-muted-foreground">
+										{'→'}
+									</span>
+								</Show>
+								<span class={rateStyle({ condition })}>{formatRate(rate)}</span>
+							</>
+						)}
+					</For>
 				</span>
 			</Pill>
 		</Show>

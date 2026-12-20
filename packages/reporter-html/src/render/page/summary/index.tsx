@@ -13,7 +13,7 @@ import { Popover, POPOVER_TITLE } from '@ascendo/ui/popover.tsx';
 import { TONE_CAUTION, TONE_NEGATIVE } from '@ascendo/ui/tone.ts';
 import type { JSX } from '@solidjs/web';
 import { fsum } from 'd3-array';
-import { Show } from 'solid-js';
+import { For, Show } from 'solid-js';
 import { cn } from 'tailwind-variants';
 
 import { AttemptPills } from '#render/page/ui/attempts.tsx';
@@ -81,85 +81,95 @@ export function SummaryStrip({ report }: { report: Report }) {
 					title="Plugin Cases"
 					headings={hasExcluded ? ['Role', 'Counted', 'Excluded'] : ['Role', 'Counted']}
 				>
-					{roles.map(({ role, plugin }) => (
-						<tr>
-							<td>{roleTitle(role)}</td>
-							<td>{plugin.cases}</td>
-							<Show when={hasExcluded}>
-								<td>
-									<span class="flex flex-wrap justify-end gap-1">
-										{plugin.excluded.map(id => (
-											<code
-												class={cn(
-													TONE_CAUTION,
-													'max-w-full whitespace-normal wrap-anywhere',
-												)}
-											>
-												{id}
-											</code>
-										))}
-									</span>
-								</td>
-							</Show>
-						</tr>
-					))}
+					<For each={roles}>
+						{({ role, plugin }) => (
+							<tr>
+								<td>{roleTitle(role)}</td>
+								<td>{plugin.cases}</td>
+								<Show when={hasExcluded}>
+									<ListCell>
+										<For each={plugin.excluded}>
+											{id => (
+												<code
+													class={cn(
+														TONE_CAUTION,
+														'max-w-full whitespace-normal wrap-anywhere',
+													)}
+												>
+													{id}
+												</code>
+											)}
+										</For>
+									</ListCell>
+								</Show>
+							</tr>
+						)}
+					</For>
 				</Breakdown>
 			</Figure>
 			<Figure label="Runs" value={finished} count={errored} id="run-totals">
 				<Breakdown title="Runs by Condition" headings={['Condition', ...statuses]}>
-					{conditions.map(({ condition, groups }) => (
-						<tr>
-							<td>{conditionLabel(condition)}</td>
-							{statuses.map(status => {
-								const entries = groups.get(status);
-								return <td>{entries?.length ?? 0}</td>;
-							})}
-						</tr>
-					))}
+					<For each={conditions}>
+						{({ condition, groups }) => (
+							<tr>
+								<td>{conditionLabel(condition)}</td>
+								<For each={statuses}>
+									{status => {
+										const entries = groups.get(status);
+										return <td>{entries?.length ?? 0}</td>;
+									}}
+								</For>
+							</tr>
+						)}
+					</For>
 				</Breakdown>
-				{conditions.map(({ condition, groups }) =>
-					statuses.map(status => {
-						if (status === 'completed') return null;
+				<For each={conditions}>
+					{({ condition, groups }) => (
+						<For each={statuses}>
+							{status => {
+								if (status === 'completed') return null;
 
-						const entries = groups.get(status);
-						if (typeof entries === 'undefined') return null;
+								const entries = groups.get(status);
+								if (typeof entries === 'undefined') return null;
 
-						let outcome: string;
-						let tone: string;
-						if (status === 'errored') {
-							outcome = 'Errored';
-							tone = TONE_NEGATIVE;
-						} else {
-							outcome = 'Interrupted';
-							tone = TONE_CAUTION;
-						}
+								let outcome: string;
+								let tone: string;
+								if (status === 'errored') {
+									outcome = 'Errored';
+									tone = TONE_NEGATIVE;
+								} else {
+									outcome = 'Interrupted';
+									tone = TONE_CAUTION;
+								}
 
-						return (
-							<Breakdown
-								title={`${outcome} ${conditionLabel(condition)} Runs`}
-								headings={['Case', 'Attempts']}
-							>
-								{Array.from(
-									Map.groupBy(entries, ({ case: id }) => id),
-									([id, attempts]) => (
-										<tr>
-											<td>
-												<code>{id}</code>
-											</td>
-											<td>
-												<span class="flex flex-wrap justify-end gap-1">
-													{attempts.map(({ attempt }) => (
-														<span class={tone}>#{attempt}</span>
-													))}
-												</span>
-											</td>
-										</tr>
-									),
-								)}
-							</Breakdown>
-						);
-					}),
-				)}
+								return (
+									<Breakdown
+										title={`${outcome} ${conditionLabel(condition)} Runs`}
+										headings={['Case', 'Attempts']}
+									>
+										{Array.from(
+											Map.groupBy(entries, ({ case: id }) => id),
+											([id, attempts]) => (
+												<tr>
+													<td>
+														<code>{id}</code>
+													</td>
+													<ListCell>
+														<For each={attempts}>
+															{({ attempt }) => (
+																<span class={tone}>#{attempt}</span>
+															)}
+														</For>
+													</ListCell>
+												</tr>
+											),
+										)}
+									</Breakdown>
+								);
+							}}
+						</For>
+					)}
+				</For>
 			</Figure>
 			<Show when={kinds.length > 0}>
 				<Popover
@@ -185,53 +195,57 @@ export function SummaryStrip({ report }: { report: Report }) {
 			</Show>
 
 			<div class="flex flex-wrap gap-1 empty:hidden">
-				{(['failed', 'unresolved'] as const).map(kind => {
-					const issues = findings[kind];
-					if (issues.length === 0) return null;
+				<For each={['failed', 'unresolved'] as const}>
+					{kind => {
+						const issues = findings[kind];
+						if (issues.length === 0) return null;
 
-					const failed = kind === 'failed';
-					const attempts = failed ? 'Plugin Misses' : 'Incomplete Plugin Attempts';
-					const mixed = issues.some(issue => 'policy' in issue);
-					let label: string;
-					let tone: string;
-					let icon: string;
-					if (failed) {
-						label = 'Grader Requirements Failed';
-						tone = TONE_NEGATIVE;
-						icon = CRITICAL;
-					} else {
-						label = 'Unresolved Evidence';
-						tone = ELEVATED_BADGE;
-						icon = UNRESOLVED;
-					}
+						const failed = kind === 'failed';
+						const attempts = failed ? 'Plugin Misses' : 'Incomplete Plugin Attempts';
+						const mixed = issues.some(issue => 'policy' in issue);
+						let label: string;
+						let tone: string;
+						let icon: string;
+						if (failed) {
+							label = 'Grader Requirements Failed';
+							tone = TONE_NEGATIVE;
+							icon = CRITICAL;
+						} else {
+							label = 'Unresolved Evidence';
+							tone = ELEVATED_BADGE;
+							icon = UNRESOLVED;
+						}
 
-					return (
-						<Popover
-							id={`summary-${kind}`}
-							label={`${label}: ${issues.length}`}
-							class={cn(PILL_BUTTON, 'h-6')}
-							trigger={
-								<span class={tone} title={label}>
-									<Icon class={icon} label={label} />
-									{issues.length}
-								</span>
-							}
-						>
-							<Breakdown
-								title={label}
-								headings={['Case', 'Grader', mixed ? 'Evidence' : attempts]}
+						return (
+							<Popover
+								id={`summary-${kind}`}
+								label={`${label}: ${issues.length}`}
+								class={cn(PILL_BUTTON, 'h-6')}
+								trigger={
+									<span class={tone} title={label}>
+										<Icon class={icon} label={label} />
+										{issues.length}
+									</span>
+								}
 							>
-								{issues.map(issue => (
-									<IssueRow
-										issue={issue}
-										failed={failed}
-										attemptLabel={mixed ? attempts : ''}
-									/>
-								))}
-							</Breakdown>
-						</Popover>
-					);
-				})}
+								<Breakdown
+									title={label}
+									headings={['Case', 'Grader', mixed ? 'Evidence' : attempts]}
+								>
+									<For each={issues}>
+										{issue => (
+											<IssueRow
+												issue={issue}
+												failed={failed}
+												attemptLabel={mixed ? attempts : ''}
+											/>
+										)}
+									</For>
+								</Breakdown>
+							</Popover>
+						);
+					}}
+				</For>
 			</div>
 		</div>
 	);
@@ -354,14 +368,27 @@ function Breakdown({
 			<caption class={POPOVER_TITLE}>{title}</caption>
 			<thead>
 				<tr>
-					{headings.map(heading => (
-						<th scope="col" class="pb-1.5 font-medium text-muted-foreground capitalize">
-							{heading}
-						</th>
-					))}
+					<For each={headings}>
+						{heading => (
+							<th
+								scope="col"
+								class="pb-1.5 font-medium text-muted-foreground capitalize"
+							>
+								{heading}
+							</th>
+						)}
+					</For>
 				</tr>
 			</thead>
 			<tbody class="[&_td]:border-t [&_td]:py-1.5">{children}</tbody>
 		</table>
+	);
+}
+
+function ListCell({ children }: { children: JSX.Element }) {
+	return (
+		<td>
+			<span class="flex flex-wrap justify-end gap-1">{children}</span>
+		</td>
 	);
 }
