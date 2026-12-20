@@ -16,6 +16,7 @@
 	},
 	"exports": {
 		".": "./src/index.ts",
+		"./browser": "./src/browser.ts",
 		"./render": "./src/render/index.ts",
 		"./package.json": "./package.json"
 	},
@@ -26,6 +27,7 @@
 		"access": "public",
 		"exports": {
 			".": "./dist/index.mjs",
+			"./browser": "./dist/browser.mjs",
 			"./render": "./dist/render.mjs",
 			"./package.json": "./package.json"
 		}
@@ -41,8 +43,7 @@
 		"d3-array": "catalog:",
 		"d3-scale": "^4.0.3",
 		"solid-js": "2.0.5",
-		"tailwind-variants": "catalog:",
-		"zod": "catalog:"
+		"tailwind-variants": "catalog:"
 	},
 	"devDependencies": {
 		"@ascendo/ui": "workspace:^",

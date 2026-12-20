@@ -29,7 +29,7 @@ registerHooks({
 		let typescript: string;
 		let parsed: string;
 		if (jsx) {
-			typescript = compileSolid({ source: text, filename, generate: 'ssr' });
+			typescript = compileSolid({ source: text, filename });
 			// The compiled component has no JSX left. It therefore parses as TypeScript.
 			parsed = filename.slice(0, -1);
 		} else {

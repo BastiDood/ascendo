@@ -10,10 +10,16 @@ import type { ReportSection } from './contract.ts';
 
 export type { ReportSection } from './contract.ts';
 
-/** Static markup without the document shell or hydration scripts. */
+/** Static markup without the document shell. */
 export const renderSection: (report: Report, section: ReportSection) => string = sectionOf;
 
 export const assets: Readonly<Record<string, string>> = bundle.files;
+
+const css = assets[bundle.stylesheet];
+if (typeof css === 'undefined') throw new TypeError('Missing report stylesheet.');
+
+/** Compiled CSS for hosts that embed report fragments. */
+export const stylesheet = css;
 
 /** A directory URL ending in a slash. Use `./` for assets beside the page. */
 export type AssetBase = `${string}/`;

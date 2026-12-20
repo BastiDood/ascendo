@@ -11,7 +11,7 @@ import { Value } from '@ascendo/ui/value.tsx';
 import { Show } from 'solid-js';
 import type { JsonValue } from 'type-fest';
 
-import { Island } from '#html/client/island.tsx';
+import { DateTime } from '#html/client/date-time.tsx';
 
 /** The pinned report and when it started. */
 export function PinIdentity({ pin }: { pin: PinComparison }) {
@@ -19,7 +19,7 @@ export function PinIdentity({ pin }: { pin: PinComparison }) {
 		<Pill kind="Pin" tone="neutral">
 			<span class="font-mono font-semibold">{shortReportId(pin.report)}</span>
 			<span class="text-muted-foreground">
-				<Island name="dateTime" props={{ value: pin.startedAt }} />
+				<DateTime value={pin.startedAt} />
 			</span>
 		</Pill>
 	);

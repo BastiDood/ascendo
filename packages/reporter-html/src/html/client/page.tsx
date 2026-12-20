@@ -9,7 +9,7 @@ import { cn } from 'tailwind-variants';
 import type { ReportSection } from '#render/contract.ts';
 
 import { CaseLegend, CaseLegendPanel, CaseList } from './cases/index.tsx';
-import { Island } from './island.tsx';
+import { DateTime } from './date-time.tsx';
 import { SettingsTable } from './settings/index.tsx';
 import { SummaryStrip } from './summary/index.tsx';
 import { groupsOf, VerdictBadges, VerdictTable } from './verdicts/index.tsx';
@@ -123,7 +123,7 @@ function StopText({ stop }: { stop: NonNullable<Report['stopped']> }) {
 			) : (
 				<>
 					A usage limit stopped the invocation. It resets{' '}
-					<Island name="dateTime" props={{ value: stop.resetsAt }} />.
+					<DateTime value={stop.resetsAt} />.
 				</>
 			);
 		case 'error':
@@ -138,7 +138,7 @@ function Settings({
 		<>
 			<div class={cn(POPOVER_TITLE, 'flex flex-wrap gap-2')}>
 				<span class="text-muted-foreground">Started</span>
-				<Island name="dateTime" props={{ value: startedAt }} />
+				<DateTime value={startedAt} />
 			</div>
 			<SettingsTable
 				settings={settings}

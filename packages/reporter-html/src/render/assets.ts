@@ -3,10 +3,10 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'rolldown';
 
 import type { BrowserBundle } from './contract.ts';
-import { solid, TAILWIND } from './plugins.ts';
+import { TAILWIND } from './plugins.ts';
 
 /** The browser entry. It imports the stylesheet, so that one build makes both. */
-const CLIENT = fileURLToPath(import.meta.resolve('#html/client/index.tsx'));
+const CLIENT = fileURLToPath(import.meta.resolve('#html/client/index.ts'));
 
 /** A classic script because a page opened from the file system cannot load a module script. */
 export async function buildAssets() {
@@ -14,9 +14,7 @@ export async function buildAssets() {
 		input: CLIENT,
 		platform: 'browser',
 		write: false,
-		resolve: { conditionNames: ['production', 'browser', 'import', 'default'] },
-		transform: { define: { 'process.env.NODE_ENV': '"production"' } },
-		plugins: [solid('dom'), TAILWIND],
+		plugins: [TAILWIND],
 		output: {
 			format: 'iife',
 			minify: true,

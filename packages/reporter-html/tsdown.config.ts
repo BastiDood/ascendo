@@ -3,10 +3,10 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'tsdown';
 
 import { buildAssets } from './src/render/assets.ts';
-import { solid } from './src/render/plugins.ts';
+import { SOLID } from './src/render/plugins.ts';
 
 export default defineConfig({
-	entry: { index: 'src/index.ts', render: 'src/render/index.ts' },
+	entry: { index: 'src/index.ts', render: 'src/render/index.ts', browser: 'src/browser.ts' },
 	alias: {
 		'#render/development.ts': fileURLToPath(import.meta.resolve('#render/production.ts')),
 	},
@@ -20,5 +20,5 @@ export default defineConfig({
 		onlyBundle: [],
 		neverBundle: ['@solidjs/compiler', '@tailwindcss/postcss', 'postcss', 'rolldown'],
 	},
-	plugins: [solid('ssr')],
+	plugins: [SOLID],
 });
