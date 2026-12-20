@@ -29,20 +29,31 @@
 		"@ascendo/runner": "workspace:^",
 		"@modelcontextprotocol/server": "^2.6.0",
 		"fire-forget": "0.1.1",
-		"zod": "catalog:"
+		"zod": "catalog:",
+		"@ascendo/reporter": "workspace:^"
 	},
 	"peerDependencies": {
 		"@ascendo/core": "workspace:^"
 	},
 	"devDependencies": {
 		"@ascendo/core": "workspace:^",
+		"@ascendo/reporter-html": "workspace:^",
 		"@bastidood/tsconfig": "catalog:",
+		"@modelcontextprotocol/ext-apps": "2.2.0",
 		"@types/node": "catalog:",
+		"rolldown": "~1.4.0",
 		"tsdown": "catalog:",
-		"tsrs": "catalog:"
+		"tsrs": "catalog:",
+		"@ascendo/ui": "workspace:^",
+		"@solidjs/compiler": "2.0.4",
+		"@solidjs/web": "2.0.5",
+		"solid-js": "2.0.5"
 	},
 	"engines": {
 		"node": "^26.5.0"
+	},
+	"imports": {
+		"#*": "./src/*"
 	},
 	"exports": {
 		".": "./src/index.ts",

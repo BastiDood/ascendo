@@ -24,7 +24,8 @@ asc.command('mcp')
 	.action(async () => {
 		const { serve } = await importMcpServer();
 		const reporter = await importHtmlReporter();
-		serve(reporter?.renderStandalone);
+		if (typeof reporter === 'undefined') return serve();
+		serve(async () => await import('@ascendo/reporter-html/render'));
 	});
 
 async function importMcpServer() {

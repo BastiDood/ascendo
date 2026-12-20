@@ -116,6 +116,4 @@ export {
 	type PessimizationWarning,
 	type Warning,
 } from './warnings.ts';
-
-/** A report section or one of its nested views. */
-export type ReportSection = 'summary' | 'summary/settings' | 'verdicts' | 'cases';
+export { REPORT_SECTIONS, sectionLabel, type ReportSection } from './sections.ts';

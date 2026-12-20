@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { htmlReport } from './report.ts';
+import { HTML_REPORT } from './report/index.ts';
 import { MissingHarnessOutcomeError, summarize } from './run.ts';
 
 test('rejects a report without a matching Harness outcome', () => {
@@ -44,7 +44,7 @@ test('keeps enforcement findings for another Harness when one Harness stops', ()
 				],
 			},
 		},
-		htmlReport.uri,
+		HTML_REPORT.uri,
 	);
 
 	expect(result).toMatchObject({

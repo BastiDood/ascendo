@@ -1,4 +1,5 @@
 import { AscendoError } from '@ascendo/core';
+import { REPORT_SECTIONS, type ReportSection } from '@ascendo/reporter/sections';
 import type { ReportDocument } from '@ascendo/runner/report';
 import {
 	type ListResourcesCallback,
@@ -9,29 +10,32 @@ import {
 	UriTemplate,
 } from '@modelcontextprotocol/server';
 
-const REPORT_ID = /^[a-f0-9]{32}$/v;
-export const jsonReport = {
+import { REPORT_ID, REPORT_TEMPLATE } from './address.ts';
+import { registerApp, type LoadRenderer } from './app/index.ts';
+
+export { APP_URI, type LoadRenderer } from './app/index.ts';
+export const JSON_REPORT = {
 	name: 'report',
 	extension: 'json',
 	mimeType: 'application/json',
-	uri: new UriTemplate('ascendo://reports/{harness}/{id}.json'),
+	uri: new UriTemplate(`${REPORT_TEMPLATE}.json`),
 };
-export const htmlReport = {
+export const HTML_REPORT = {
 	name: 'report-html',
 	extension: 'html',
 	mimeType: 'text/html',
-	uri: new UriTemplate('ascendo://reports/{harness}/{id}.html'),
+	uri: new UriTemplate(`${REPORT_TEMPLATE}.html`),
 };
 
-export type RenderHtml = (report: ReportDocument['report']) => Promise<string>;
-
-export function registerReports(server: McpServer, root: string, renderHtml?: RenderHtml) {
+export function registerReports(server: McpServer, root: string, loadRenderer?: LoadRenderer) {
 	server.server.registerCapabilities({ resources: { listChanged: false } });
-	const formats = [jsonReport];
+	const formats = [JSON_REPORT];
 
 	// The SDK combines template listings. Discover every format in one directory scan.
 	register(
-		jsonReport,
+		JSON_REPORT.name,
+		JSON_REPORT.uri,
+		JSON_REPORT.mimeType,
 		({ text }) => text,
 		async ({ mcpReq: { signal } }) => {
 			const { listReportIds } = await import('@ascendo/runner/report');
@@ -49,14 +53,35 @@ export function registerReports(server: McpServer, root: string, renderHtml?: Re
 			return { resources };
 		},
 	);
-	if (typeof renderHtml !== 'undefined') {
-		formats.push(htmlReport);
-		register(htmlReport, async ({ report }) => await renderHtml(report));
+	if (typeof loadRenderer !== 'undefined') {
+		formats.push(HTML_REPORT);
+		const load = loadRenderer;
+		registerApp(server, load);
+		registerHtml(HTML_REPORT.name, HTML_REPORT.uri);
+		for (const section of REPORT_SECTIONS) {
+			registerHtml(
+				`report-${section.replaceAll('/', '-')}`,
+				new UriTemplate(`${REPORT_TEMPLATE}/${section}`),
+				section,
+			);
+		}
+
+		function registerHtml(name: string, uri: UriTemplate, section?: ReportSection) {
+			register(name, uri, HTML_REPORT.mimeType, async ({ report }, signal) => {
+				const renderer = await load();
+				signal.throwIfAborted();
+				return typeof section === 'undefined'
+					? renderer.renderStandalone(report)
+					: renderer.renderSection(report, section);
+			});
+		}
 	}
 
 	function register(
-		{ name, uri, mimeType }: typeof jsonReport,
-		render: (document: ReportDocument) => string | Promise<string>,
+		name: string,
+		uri: UriTemplate,
+		mimeType: string,
+		render: (document: ReportDocument, signal: AbortSignal) => string | Promise<string>,
 		list?: ListResourcesCallback,
 	) {
 		const template = new ResourceTemplate(uri, { list });
@@ -82,7 +107,8 @@ export function registerReports(server: McpServer, root: string, renderHtml?: Re
 					throw missing;
 				}
 
-				const text = await render(document);
+				signal.throwIfAborted();
+				const text = await render(document, signal);
 				return { contents: [{ uri: href, mimeType, text }] };
 			},
 		);

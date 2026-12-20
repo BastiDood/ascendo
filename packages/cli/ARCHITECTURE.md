@@ -33,7 +33,7 @@ The checkout lock is shared by `asc run` through its HTML pages and by `asc pin 
 
 `asc mcp` loads `@ascendo/mcp` only when the server starts. If the package or a dependency is missing during import, the command prints installation instructions to standard error and exits with code 1. Other import errors retain their original diagnostics. Standard output is reserved for protocol messages.
 
-The CLI discovers the optional `@ascendo/reporter-html` package at server startup. It supplies standalone rendering to the server when available. Only an HTML Resource read loads the renderer.
+The CLI discovers the optional `@ascendo/reporter-html` package at server startup. It supplies standalone rendering and section rendering when available. Only a read of the App, a section, or a standalone HTML Resource loads the renderer.
 
 `asc list` prints each matching Case ID once on standard output in Suite order. Each line ends with a newline. An empty list prints nothing and exits with 0.
 

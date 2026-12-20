@@ -12,7 +12,7 @@ import {
 import { createTracker, type Tracker } from 'fire-forget';
 import { z } from 'zod';
 
-import { jsonReport } from './report.ts';
+import { APP_URI, JSON_REPORT } from './report/index.ts';
 import { selection } from './selection.ts';
 
 const RunInput = z.strictObject({
@@ -59,6 +59,14 @@ const RunOutput = z.strictObject({
 });
 type RunOutput = z.infer<typeof RunOutput>;
 
+const RUN_TOOL = {
+	description:
+		'Evaluate a trusted Suite as an MCP Task. Starts Harness Sessions that can incur usage charges. Poll `tasks/get` for progress and report paths.',
+	inputSchema: RunInput,
+	outputSchema: RunOutput,
+	annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
+};
+
 export class TaskServer extends McpServer {
 	readonly #store: InMemoryTaskStore;
 	readonly #tracker = createTracker();
@@ -71,13 +79,9 @@ export class TaskServer extends McpServer {
 		this.#store = store;
 		this.registerTool(
 			'run_suite',
-			{
-				description:
-					'Evaluate a trusted Suite as an MCP Task. Starts Harness Sessions that can incur usage charges. Poll `tasks/get` for progress and report paths.',
-				inputSchema: RunInput,
-				outputSchema: RunOutput,
-				annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
-			},
+			typeof html === 'undefined'
+				? RUN_TOOL
+				: { ...RUN_TOOL, _meta: { ui: { resourceUri: APP_URI } } },
 			async (input, ctx) => {
 				this.#connection.signal.throwIfAborted();
 				const task = await tasks.create(ctx);
@@ -177,7 +181,8 @@ export class MissingHarnessOutcomeError extends Error {
 
 /** Evaluation outcomes belong to the completed Tool result regardless of CLI exit code. */
 export function summarize({ reports, outcome }: Evaluation, html?: UriTemplate) {
-	const details = new Map(outcome.details.map(detail => [detail.harness, detail]));
+	const details = new Map<string, HarnessOutcome>();
+	for (const detail of outcome.details) details.set(detail.harness, detail);
 	return {
 		outcome: outcome.reason,
 		reports: reports.map(({ harness, file, report }) => {
@@ -187,11 +192,12 @@ export function summarize({ reports, outcome }: Evaluation, html?: UriTemplate) 
 			}
 
 			const { failed, unresolved, regressions, stopped, pinConflict } = detail;
+			const address = { harness, id: report.id };
 			return {
 				harness,
 				id: report.id,
-				json: jsonReport.uri.expand({ harness, id: report.id }),
-				html: html?.expand({ harness, id: report.id }),
+				json: JSON_REPORT.uri.expand(address),
+				html: html?.expand(address),
 				file,
 				failed,
 				unresolved,

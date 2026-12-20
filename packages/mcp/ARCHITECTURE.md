@@ -31,6 +31,12 @@ Discovery uses filenames and omits ambiguous IDs within each Harness. Refresh th
 
 When the caller supplies an HTML renderer, discovery also includes `ascendo://reports/{harness}/{id}.html`. Each report in the Tool result then carries an `html` URI. Reading it renders a standalone `text/html` document from the validated JSON. No HTML files are required or written.
 
+## Report App
+
+When HTML rendering is available, `run_suite` links to `ui://ascendo/report`. The HTML Reporter supplies the document and stylesheet. The browser mounts the Solid navigation controls. This reusable App carries no report data. The host passes the completed Tool result to the App. The App uses the JSON references to select a Harness and read one section at a time through the host.
+
+The section Resources use `ascendo://reports/{harness}/{id}/{section}`. The paths are `summary`, `summary/settings`, `verdicts`, and `cases`. Each read renders a static HTML fragment from the validated report. The App localizes its timestamps and cancels superseded reads. Teardown waits for pending reads to settle. A report without comparisons has no Verdicts to display. The standalone HTML and JSON links remain available independently of the App.
+
 ## Evaluation Tasks
 
 The server offers `run_suite` on modern connections. Declare the `io.modelcontextprotocol/tasks` extension on each request. Choose `lite` for the first Wave or `full` for all required Waves. Omit `refresh` to reuse unchanged evidence. Set it to `baseline`, `plugin`, or `all` to replace evidence. Harnesses use the server process environment. Sessions can incur usage charges.

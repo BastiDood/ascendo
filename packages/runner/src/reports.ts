@@ -75,7 +75,7 @@ export async function readReport({
 		);
 	}
 
-	const document = await loadReport(harness, entry);
+	const document = await loadReport(harness, entry, signal);
 	if (typeof document === 'undefined') throw new AscendoError(`Invalid report at ${entry.file}.`);
 
 	return { ...document, file: entry.file, harness };

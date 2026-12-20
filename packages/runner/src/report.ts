@@ -100,8 +100,13 @@ export async function writeReport(root: string, harness: string, report: Report)
 }
 
 /** Replay and Pin selection agree on both the persisted format and the file identity. */
-export async function loadReport(harness: string, { file, id, startedAt, mode }: ReportFile) {
-	const text = await ifExists(async () => await readFile(file, 'utf8'));
+export async function loadReport(
+	harness: string,
+	{ file, id, startedAt, mode }: ReportFile,
+	signal?: AbortSignal,
+) {
+	const text = await ifExists(async () => await readFile(file, { encoding: 'utf8', signal }));
+	signal?.throwIfAborted();
 	if (typeof text === 'undefined') return;
 
 	const report = parseJson(text, ReportSchema);
