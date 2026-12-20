@@ -11,7 +11,7 @@ The pages of one reporter version share one script and one stylesheet in `.ascen
 - Each name carries the hash of its contents, such as `report-{hash}.js`. A page of another version thus never loads them.
 - Each page links them by a relative path. `.ascendo/local/html/` therefore stays portable as a whole. A single page without the directory does not.
 - The script is a classic script. A page that the browser opens from the file system cannot load a module script.
-- The reporter builds both on each invocation. Rolldown bundles the browser tree with its stylesheet. A Rolldown plugin runs Tailwind on the stylesheet and emits it as an asset. The stylesheet takes its classes from the browser tree and from `@ascendo/ui`.
+- The script contains the browser tree. Tailwind takes the classes of the stylesheet from that tree and from `@ascendo/ui`.
 
 ## Page Structure
 
@@ -43,9 +43,6 @@ Each page is static HTML. Its popovers use the `popover` attribute with CSS anch
 
 Solid compiles the same components for the server and the browser. Both targets emit hydration keys for the islands. The writer receives the renderer and the two browser assets together. It writes only the report directory. It needs no development server.
 
-The reporter compiles its components from their sources on each invocation. It does so in the same way in the workspace and in the published package. A change to a component thus takes effect on the next invocation. No build output goes stale.
-
-- The reporter imports the server entry after it registers a load hook. The hook compiles each component of the package and of `@ascendo/ui` as Node loads it. Solid compiles the JSX for the server. Rolldown strips the types. Node resolves the imports of the components as usual. Nothing reaches the disk.
-- The hook applies to the whole process. Only the first render registers it.
-- The reporter is a composite TypeScript project that emits only declarations. The CLI references it. A consumer thus checks against those declarations and never reaches the components, which need JSX and the DOM.
-- The package ships its component sources beside its build output. Every module reaches the components through a subpath import. That import resolves to the sources in the workspace and in the published package alike. tsdown keeps the subpath out of the bundle.
+- In the workspace each fresh Invocation builds the browser assets in memory. A Node load hook compiles the server components from the current sources of the reporter and `@ascendo/ui`. Editing either package takes effect on the next Invocation without a watcher.
+- At publication the build compiles the server components and embeds the matching browser assets in the package. The installed reporter renders the supplied report at runtime. It loads no compiler and registers no Node hook.
+- The build takes the UI components from source. The reporter declares the runtime imports of those components directly. Its public declarations require no component sources or DOM types.

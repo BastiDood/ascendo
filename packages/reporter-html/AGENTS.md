@@ -12,7 +12,7 @@ This package renders a report as a static HTML page with interactive islands. It
 
 ## Compilation
 
-- Node does not strip types below `node_modules`. The load hook must compile every TypeScript module of the component tree and of `@ascendo/ui` itself.
-- Node runs the hooks of `registerHooks` synchronously. Keep the load hook synchronous.
-- The compilers are native binaries that work only as installed dependencies. Never let tsdown bundle a dependency. The build fails when it would.
-- The reporter emits only declarations. Import the server entry by its path with its full type.
+- Node runs the development load hook synchronously. Compile the TypeScript and JSX of both component trees inside that hook.
+- The publication build must replace the development renderer. Keep native compilers external even during declaration generation. Check the tarball for stray native binaries.
+- The server build compiles the sources of `@ascendo/ui`. Declare every external import left by those components in the reporter.
+- Keep the public declarations independent of JSX and the DOM. No component sources ship with the package.

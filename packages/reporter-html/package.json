@@ -19,9 +19,7 @@
 		"./package.json": "./package.json"
 	},
 	"files": [
-		"dist",
-		"src/html",
-		"!src/html/**/*.test.ts"
+		"dist"
 	],
 	"publishConfig": {
 		"access": "public",
@@ -37,27 +35,28 @@
 	"dependencies": {
 		"@ascendo/format": "workspace:^",
 		"@ascendo/reporter": "workspace:^",
-		"@ascendo/ui": "workspace:^",
-		"@iconify-json/lucide": "^1.2.167",
-		"@iconify/tailwind4": "^1.2.3",
-		"@solidjs/compiler": "2.0.4",
 		"@solidjs/web": "2.0.5",
-		"@tailwindcss/postcss": "^4.3.5",
 		"d3-array": "catalog:",
-		"postcss": "^8.5.34",
-		"rolldown": "~1.4.0",
+		"d3-scale": "^4.0.3",
 		"solid-js": "2.0.5",
 		"tailwind-variants": "catalog:",
-		"tailwindcss": "^4.3.5",
 		"zod": "catalog:"
 	},
 	"devDependencies": {
+		"@ascendo/ui": "workspace:^",
 		"@bastidood/tsconfig": "catalog:",
+		"@iconify-json/lucide": "^1.2.167",
+		"@iconify/tailwind4": "^1.2.3",
+		"@solidjs/compiler": "2.0.4",
+		"@tailwindcss/postcss": "^4.3.5",
 		"@types/d3-array": "catalog:",
 		"@types/node": "catalog:",
+		"postcss": "^8.5.34",
+		"rolldown": "~1.4.0",
+		"tailwindcss": "^4.3.5",
 		"tsdown": "catalog:",
-		"type-fest": "catalog:",
-		"tsrs": "catalog:"
+		"tsrs": "catalog:",
+		"type-fest": "catalog:"
 	},
 	"engines": {
 		"node": "^26.5.0"

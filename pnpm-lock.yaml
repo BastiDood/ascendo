@@ -520,9 +520,31 @@ importers:
       '@ascendo/reporter':
         specifier: workspace:^
         version: link:../reporter
+      '@solidjs/web':
+        specifier: 2.0.5
+        version: 2.0.5(solid-js@2.0.5)
+      d3-array:
+        specifier: 'catalog:'
+        version: 3.2.5
+      d3-scale:
+        specifier: ^4.0.3
+        version: 4.0.3
+      solid-js:
+        specifier: 2.0.5
+        version: 2.0.5
+      tailwind-variants:
+        specifier: 'catalog:'
+        version: 4.1.0
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+    devDependencies:
       '@ascendo/ui':
         specifier: workspace:^
         version: link:../ui
+      '@bastidood/tsconfig':
+        specifier: 'catalog:'
+        version: 0.1.1
       '@iconify-json/lucide':
         specifier: ^1.2.167
         version: 1.2.167
@@ -532,43 +554,24 @@ importers:
       '@solidjs/compiler':
         specifier: 2.0.4
         version: 2.0.4
-      '@solidjs/web':
-        specifier: 2.0.5
-        version: 2.0.5(solid-js@2.0.5)
       '@tailwindcss/postcss':
         specifier: ^4.3.5
         version: 4.3.5
-      d3-array:
-        specifier: 'catalog:'
-        version: 3.2.5
-      postcss:
-        specifier: ^8.5.34
-        version: 8.5.35
-      rolldown:
-        specifier: ~1.4.0
-        version: 1.4.0
-      solid-js:
-        specifier: 2.0.5
-        version: 2.0.5
-      tailwind-variants:
-        specifier: 'catalog:'
-        version: 4.1.0
-      tailwindcss:
-        specifier: ^4.3.5
-        version: 4.3.5
-      zod:
-        specifier: 'catalog:'
-        version: 4.6.7
-    devDependencies:
-      '@bastidood/tsconfig':
-        specifier: 'catalog:'
-        version: 0.1.1
       '@types/d3-array':
         specifier: 'catalog:'
         version: 3.2.2
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12
+      postcss:
+        specifier: ^8.5.34
+        version: 8.5.35
+      rolldown:
+        specifier: ~1.4.0
+        version: 1.4.0
+      tailwindcss:
+        specifier: ^4.3.5
+        version: 4.3.5
       tsdown:
         specifier: 'catalog:'
         version: 0.23.9(@volar/typescript@2.4.33(typescript@6.0.3))(tsrs@7.1.0)(typescript@6.0.3)
