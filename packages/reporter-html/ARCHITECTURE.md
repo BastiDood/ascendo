@@ -12,6 +12,7 @@ The pages of one reporter version share one script and one stylesheet in `.ascen
 - Each page links them by a relative path. `.ascendo/local/html/` therefore stays portable as a whole. A single page without the directory does not.
 - The script is a classic script. A page that the browser opens from the file system cannot load a module script.
 - The script contains the browser tree. Tailwind takes the classes of the stylesheet from that tree and from `@ascendo/ui`.
+- The renderer exposes the text assets by filename. The writer copies each asset and supplies a directory URL ending in `/`. The renderer appends the script and stylesheet names to that base. Use `./` for assets beside the page.
 
 ## Page Structure
 

@@ -3,7 +3,7 @@ import { dirname, join, parse } from 'node:path';
 
 import type { Report } from '@ascendo/reporter';
 
-import type { Renderer } from './render/contract.ts';
+import type * as renderer from './render/index.ts';
 
 /** The directory of the script and the stylesheet that the pages of every harness share. */
 const ASSETS = 'assets';
@@ -15,35 +15,24 @@ export interface WrittenReport {
 	readonly report: Report;
 }
 
-interface Layout extends Pick<WrittenReport, 'harness' | 'file'> {
-	/** The names of the shared assets. */
-	readonly script: string;
-	readonly stylesheet: string;
-}
-
 export async function writeReports(
 	directory: string,
 	reports: readonly WrittenReport[],
-	{ assets: { script, stylesheet }, renderDocument }: Renderer,
+	{ assets, renderDocument }: Pick<typeof renderer, 'assets' | 'renderDocument'>,
 ) {
-	const assets = join(directory, ASSETS);
-	await mkdir(assets, { recursive: true });
+	const destination = join(directory, ASSETS);
+	await mkdir(destination, { recursive: true });
 	await finishWrites(
-		[script, stylesheet].map(async ({ name, contents }) => {
-			await writeFile(join(assets, name), contents);
+		Object.entries(assets).map(async ([name, contents]) => {
+			await writeFile(join(destination, name), contents);
 		}),
 	);
 
 	return await finishWrites(
 		reports.map(async ({ harness, file, report }) => {
-			const { page, links } = layoutOf(directory, {
-				harness,
-				file,
-				script: script.name,
-				stylesheet: stylesheet.name,
-			});
+			const { page, assetBase } = layoutOf(directory, { harness, file });
 			await mkdir(dirname(page), { recursive: true });
-			await writeFile(page, renderDocument(report, links));
+			await writeFile(page, renderDocument(report, assetBase));
 
 			return { harness, page };
 		}),
@@ -60,13 +49,13 @@ async function finishWrites<T>(writes: readonly Promise<T>[]) {
 }
 
 /** Where the page of a report goes and how it links the assets. A harness named `assets` stays apart from them. */
-export function layoutOf(directory: string, { harness, file, script, stylesheet }: Layout) {
+export function layoutOf(
+	directory: string,
+	{ harness, file }: Pick<WrittenReport, 'harness' | 'file'>,
+) {
 	const { name } = parse(file);
 	return {
 		page: join(directory, 'harnesses', harness, `${name}.html`),
-		links: {
-			script: `../../${ASSETS}/${script}`,
-			stylesheet: `../../${ASSETS}/${stylesheet}`,
-		},
+		assetBase: `../../${ASSETS}/` as const,
 	};
 }

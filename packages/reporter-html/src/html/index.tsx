@@ -2,9 +2,12 @@ import { shortReportId, type Report } from '@ascendo/reporter';
 import { HydrationScript, renderToString } from '@solidjs/web';
 import { NoHydration } from 'solid-js';
 
-import type { AssetLinks } from '#render/contract.ts';
-
 import { Page } from './client/page.tsx';
+
+interface AssetLinks {
+	readonly script: string;
+	readonly stylesheet: string;
+}
 
 /**
  * The document is static except for its islands. The hydration script records the islands before the

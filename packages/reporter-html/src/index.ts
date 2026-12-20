@@ -1,7 +1,5 @@
 import { writeReports, type WrittenReport } from './write.ts';
 
-export type { Asset, AssetLinks, ReportAssets } from './render/contract.ts';
-
 /**
  * Each report as an HTML page. The pages of one version share a script and a stylesheet. Each page
  * links them relatively. The directory thus stays portable as a whole.
