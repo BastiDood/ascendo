@@ -116,4 +116,3 @@ export {
 	type PessimizationWarning,
 	type Warning,
 } from './warnings.ts';
-export { REPORT_SECTIONS, sectionLabel, type ReportSection } from './sections.ts';

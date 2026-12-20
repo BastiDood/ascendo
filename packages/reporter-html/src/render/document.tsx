@@ -1,9 +1,9 @@
-import { shortReportId, type Report, type ReportSection } from '@ascendo/reporter';
+import { shortReportId, type Report } from '@ascendo/reporter';
 import { renderToString, type JSX } from '@solidjs/web';
 
 import type { AssetBase, BrowserBundle } from '#render/contract.ts';
 
-import { Page, sectionOf } from './page/index.tsx';
+import { Page } from './page/index.tsx';
 
 interface EmbeddedAssets {
 	readonly script: string;
@@ -19,18 +19,14 @@ type Assets = EmbeddedAssets | LinkedAssets;
 
 export function createRenderer(bundle: BrowserBundle) {
 	const stylesheet = asset(bundle.stylesheet);
-	return { renderDocument, renderSection, renderShell, renderStandalone, stylesheet };
+	return { renderBody, renderDocument, renderShell, renderStandalone, stylesheet };
 
-	/** Render a full page or a single section with relative or absolute asset URLs. */
-	function renderDocument(report: Report, assetBase: AssetBase, section?: ReportSection) {
-		return renderPage(
-			report,
-			{
-				scriptUrl: assetBase + bundle.script,
-				stylesheetUrl: assetBase + bundle.stylesheet,
-			},
-			section,
-		);
+	/** Render the page with relative or absolute asset URLs. */
+	function renderDocument(report: Report, assetBase: AssetBase) {
+		return renderPage(report, {
+			scriptUrl: assetBase + bundle.script,
+			stylesheetUrl: assetBase + bundle.stylesheet,
+		});
 	}
 
 	/** Embed the compiled assets so the page needs no adjacent files. */
@@ -58,19 +54,17 @@ export function createRenderer(bundle: BrowserBundle) {
 	}
 }
 
-/** Static markup for an existing page. No document shell or browser assets. */
-function renderSection(report: Report, section: ReportSection) {
-	const Section = sectionOf(section);
-	return renderToString(() => <Section report={report} />, { noScripts: true });
+/** Static markup of the page for an existing document shell. No browser assets. */
+function renderBody(report: Report) {
+	return renderToString(() => <Page report={report} />, { noScripts: true });
 }
 
 /** Render the report with linked or embedded assets. */
-function renderPage(report: Report, assets: Assets, section?: ReportSection) {
-	const Content = typeof section === 'undefined' ? Page : sectionOf(section);
+function renderPage(report: Report, assets: Assets) {
 	const document = renderToString(
 		() => (
 			<Document title={`Ascendo Report ${shortReportId(report.id)}`} assets={assets}>
-				<Content report={report} />
+				<Page report={report} />
 			</Document>
 		),
 		{ noScripts: true },

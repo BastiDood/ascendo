@@ -6,7 +6,7 @@ This package holds the Solid components that the pages of Ascendo share, togethe
 
 - Each module is a subpath of the package by its file name, such as `@ascendo/ui/popover.tsx`.
 - `@ascendo/ui/theme.css` holds the tokens, the popover fallbacks, and the base styles of the components. A consumer imports it after `tailwindcss`. It registers the sources of the package with Tailwind itself. A consumer therefore never names a path below `node_modules`.
-- The components use Tailwind classes with the tokens of the theme. The icon of a Role belongs to the package. Any other icon comes from the consumer. The consumer provides the icon plugin of Tailwind.
+- The components use Tailwind classes with the tokens of the theme. The icons of a Role and of a report message belong to the package. Any other icon comes from the consumer. The consumer provides the icon plugin of Tailwind.
 - The light or the dark set of tokens follows the system theme.
 
 ## Shipping

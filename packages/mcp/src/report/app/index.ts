@@ -1,6 +1,7 @@
-import type { Report, ReportSection } from '@ascendo/reporter';
 import type { McpUiResourceMeta } from '@modelcontextprotocol/ext-apps';
 import type { McpServer } from '@modelcontextprotocol/server';
+
+import type { LoadRenderer } from '#report/page.ts';
 
 export const APP_URI = 'ui://ascendo/report';
 const APP_NAME = 'report-app';
@@ -11,14 +12,6 @@ const APP_DISPLAY = {
 	availableDisplayModes: ['inline', 'fullscreen'],
 	preferredDisplayMode: 'fullscreen',
 } satisfies McpUiResourceMeta;
-
-interface Renderer {
-	readonly renderStandalone: (report: Report) => string;
-	readonly renderShell: (script: string) => string;
-	readonly renderSection: (report: Report, section: ReportSection) => string;
-}
-
-export type LoadRenderer = () => Promise<Renderer>;
 
 export function registerApp(server: McpServer, loadRenderer: LoadRenderer) {
 	server.registerResource(

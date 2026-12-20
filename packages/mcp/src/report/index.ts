@@ -1,5 +1,4 @@
 import { AscendoError } from '@ascendo/core';
-import { REPORT_SECTIONS, type ReportSection } from '@ascendo/reporter/sections';
 import type { ReportDocument } from '@ascendo/runner/report';
 import {
 	type ListResourcesCallback,
@@ -11,10 +10,11 @@ import {
 } from '@modelcontextprotocol/server';
 
 import { REPORT_ID, REPORT_TEMPLATE } from './address.ts';
-import { registerApp, type LoadRenderer } from './app/index.ts';
+import { registerApp } from './app/index.ts';
 import { registerOpenReport } from './open/index.ts';
+import type { LoadRenderer } from './page.ts';
 
-export { APP_URI, type LoadRenderer } from './app/index.ts';
+export type { LoadRenderer } from './page.ts';
 export const JSON_REPORT = {
 	name: 'report',
 	extension: 'json',
@@ -56,27 +56,23 @@ export function registerReports(server: McpServer, root: string, loadRenderer?: 
 	);
 	if (typeof loadRenderer !== 'undefined') {
 		formats.push(HTML_REPORT);
-		const load = loadRenderer;
-		registerApp(server, load);
-		registerOpenReport(server, root, { json: JSON_REPORT.uri, html: HTML_REPORT.uri });
-		registerHtml(HTML_REPORT.name, HTML_REPORT.uri);
-		for (const section of REPORT_SECTIONS) {
-			registerHtml(
-				`report-${section.replaceAll('/', '-')}`,
-				new UriTemplate(`${REPORT_TEMPLATE}/${section}`),
-				section,
-			);
-		}
-
-		function registerHtml(name: string, uri: UriTemplate, section?: ReportSection) {
-			register(name, uri, HTML_REPORT.mimeType, async ({ report }, signal) => {
-				const renderer = await load();
+		registerApp(server, loadRenderer);
+		registerOpenReport(
+			server,
+			root,
+			{ json: JSON_REPORT.uri, html: HTML_REPORT.uri },
+			loadRenderer,
+		);
+		register(
+			HTML_REPORT.name,
+			HTML_REPORT.uri,
+			HTML_REPORT.mimeType,
+			async ({ report }, signal) => {
+				const renderer = await loadRenderer();
 				signal.throwIfAborted();
-				return typeof section === 'undefined'
-					? renderer.renderStandalone(report)
-					: renderer.renderSection(report, section);
-			});
-		}
+				return renderer.renderStandalone(report);
+			},
+		);
 	}
 
 	function register(

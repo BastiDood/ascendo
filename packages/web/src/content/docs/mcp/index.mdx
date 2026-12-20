@@ -35,7 +35,7 @@ This server operates on your project. The [fake servers](/docs/fake-servers/) se
 | Run the Whole Suite              | `asc run full`                  | `run_suite`       | `mode`          |
 | Inspect Pins                     | `asc pin list codex`            | `list_pins`       | `harness`       |
 | Select a Reviewed Report         | `asc pin set codex <report-id>` | `set_pin`         | `harness`, `id` |
-| Show a Saved Report              | None                            | `open_report`     | `section`       |
+| Show a Saved Report              | None                            | `open_report`     | `harness`       |
 | Clean the Project                | `asc clean`                     | `clean_artifacts` | None            |
 
 To run `asc run lite tracker` via MCP, pass these arguments to `run_suite`.
@@ -64,10 +64,10 @@ Keep the connection open to follow progress. The total can increase when a secon
 
 A completed task can still have failed requirements or regressions. Check the outcome and [review the report](/docs/reports/) for each agent runtime. One may have stopped while another finished.
 
-Open a JSON report from the result or browse the server's resources to reopen saved reports without another evaluation. Add `@ascendo/reporter-html` and restart the server for standalone HTML reports. Hosts that display MCP Apps can also switch between agent runtimes and show the summary, settings, verdicts, and cases. Both views use the saved JSON report.
+Open a JSON report from the result or browse the server's resources to reopen saved reports without another evaluation. Add `@ascendo/reporter-html` and restart the server for standalone HTML reports. Hosts that display MCP Apps can also show the report in the conversation. Both views use the saved JSON report.
 
-Ask your agent to show a report to open the viewer without running anything. `open_report` shows each agent runtime at its current pin when you pass no arguments. A runtime without a pin shows its newest report. Pass `id` to show one evaluation, `harness` to show one agent runtime, or `section` to open at the verdicts or cases. Some hosts also list the viewer in their own interface so that you can open it directly. The viewer remembers your last section when the host supports it.
+Ask your agent to show a report to open the viewer without running anything. `open_report` shows one agent runtime at a time. Pass its `harness` to show its current pin. A runtime without a pin shows its newest report. Add `id` to show another report of that runtime. The viewer shows the same page as the standalone HTML report.
 
 ```json
-{ "harness": "codex", "section": "verdicts" }
+{ "harness": "codex" }
 ```

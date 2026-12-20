@@ -1,65 +1,29 @@
 import { AscendoError } from '@ascendo/core';
 
-/** Local reports of one Harness and its current Pin. */
-export interface HarnessReports {
-	readonly harness: string;
-	/** Local report IDs from newest to oldest. */
-	readonly ids: readonly string[];
-	/** Report ID of the current Pin, if one is selected. */
-	readonly pin?: string;
-}
-
-export interface SelectedReport {
-	readonly harness: string;
+/** The report that `open_report` shows when the call names no report ID. */
+export interface DefaultReport {
 	readonly id: string;
-	/** Whether this report is the current Pin of its Harness. */
-	readonly pinned: boolean;
-}
-
-/** A current Pin whose report no longer exists among the local reports. */
-export interface MissingPin {
-	readonly harness: string;
-	readonly report: string;
+	/** The current Pin when its report no longer exists among the local reports. */
+	readonly missingPin?: string;
 }
 
 /**
- * Select one report per Harness. A prefix selects the reports of one Invocation. Without a
- * prefix, each Harness shows its current Pin. A Harness falls back to its newest local report
- * when it has no Pin or its pinned report is missing.
+ * Prefer the current Pin of the Harness. Fall back to the newest local report when the Harness has
+ * no Pin or its pinned report was cleaned up.
+ *
+ * @param ids Local report IDs from newest to oldest.
+ * @param pin Report ID of the current Pin.
  */
-export function selectReports(harnesses: Iterable<HarnessReports>, prefix?: string) {
-	const reports: SelectedReport[] = [];
-	const missingPins: MissingPin[] = [];
-	for (const { harness, ids, pin } of harnesses) {
-		if (typeof prefix !== 'undefined') {
-			const matches = ids.filter(id => id.startsWith(prefix));
-			const [id] = matches;
-			if (typeof id === 'undefined') continue;
-			if (matches.length > 1) {
-				throw new AscendoError(
-					`Ambiguous report ID ${prefix} for ${harness}: ${matches.join(', ')}.`,
-				);
-			}
+export function defaultReport(
+	harness: string,
+	ids: readonly string[],
+	pin?: string,
+): DefaultReport {
+	if (typeof pin !== 'undefined' && ids.includes(pin)) return { id: pin };
 
-			reports.push({ harness, id, pinned: id === pin });
-			continue;
-		}
-
-		if (typeof pin !== 'undefined' && ids.includes(pin)) {
-			reports.push({ harness, id: pin, pinned: true });
-			continue;
-		}
-
-		if (typeof pin !== 'undefined') missingPins.push({ harness, report: pin });
-
-		const [latest] = ids;
-		if (typeof latest !== 'undefined') reports.push({ harness, id: latest, pinned: false });
+	const [latest] = ids;
+	if (typeof latest === 'undefined') {
+		throw new AscendoError(`No local reports for \`${harness}\`. Run an evaluation first.`);
 	}
-
-	if (reports.length > 0) return { reports, missingPins };
-	throw new AscendoError(
-		typeof prefix === 'undefined'
-			? 'No local reports. Run an evaluation first.'
-			: `No local report matches ${prefix}.`,
-	);
+	return typeof pin === 'undefined' ? { id: latest } : { id: latest, missingPin: pin };
 }

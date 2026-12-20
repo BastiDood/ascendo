@@ -43,8 +43,8 @@ export async function listReportIds(root: string, signal?: AbortSignal) {
 	return reports.flat();
 }
 
-export async function listReports(root: string, harness: string) {
-	using _ = await shareCheckout(root);
+export async function listReports(root: string, harness: string, signal?: AbortSignal) {
+	using _ = await shareCheckout(root, signal);
 	return await entries(root, harness);
 }
 

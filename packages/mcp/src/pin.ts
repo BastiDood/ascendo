@@ -17,7 +17,7 @@ export function registerPins(server: McpServer, root: string) {
 		'list_pins',
 		{
 			description:
-				'Inspect retained Pins without changing the selection. Pass a reviewed `report` ID to `set_pin` for the same Harness.',
+				'Inspect retained Pins without changing the selection. Pass a reviewed `report` ID to `set_pin` for the same Harness. To show a retained Pin to the user, pass its `report` ID to `open_report` when the server offers it.',
 			inputSchema: z.strictObject({ harness }),
 			outputSchema: z.strictObject({
 				pins: z

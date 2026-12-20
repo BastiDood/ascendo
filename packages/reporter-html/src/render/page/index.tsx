@@ -1,4 +1,4 @@
-import { shortReportId, staleText, type Report, type ReportSection } from '@ascendo/reporter';
+import { shortReportId, staleText, type Report } from '@ascendo/reporter';
 import { Icon } from '@ascendo/ui/icon.tsx';
 import { Pill } from '@ascendo/ui/pill.tsx';
 import { Popover, POPOVER_TITLE } from '@ascendo/ui/popover.tsx';
@@ -27,22 +27,6 @@ export function Page({ report }: ReportProps) {
 			</main>
 		</div>
 	);
-}
-
-export function sectionOf(section: ReportSection) {
-	switch (section) {
-		case 'summary':
-			return Header;
-		case 'summary/settings':
-			return Settings;
-		case 'verdicts':
-			return Verdicts;
-		case 'cases':
-			return Cases;
-		// oxlint-disable-next-line typescript/switch-exhaustiveness-check -- JavaScript callers can supply unknown section paths.
-		default:
-			throw new RangeError(`Unknown report section: ${String(section satisfies never)}`);
-	}
 }
 
 /** The identity and totals of the report stay visible as the reader scrolls through cases. */

@@ -4,12 +4,12 @@ This package renders a report as a static HTML page with local timestamps. It co
 
 The HTML reporter accepts completed reports and the output directory from the caller. It writes each page from the saved data without executing the Suite or consulting the Store.
 
-## Section Rendering
+## Page Rendering
 
-The renderer accepts a report and a section path. The paths are `summary` for the header and totals, `summary/settings` for the settings panel, `verdicts` for the comparisons, and `cases` for the Case list. Each view uses the same components as the full page. A report without comparisons omits the Verdicts section.
+The renderer turns a report into one of these forms. Each form shows the same page.
 
-- A fragment contains only the markup of the selected section. The host supplies the stylesheet. Timestamps show UTC until the host localizes the time elements. The fragment contains no scripts.
-- A document shows the whole report by default. It can also show one section in its own page. Both forms load the stylesheet and localize timestamps.
+- A document loads the stylesheet and localizes timestamps. It either links the assets or embeds them.
+- A body contains only the markup of the page for an existing document shell. The host supplies the stylesheet. Timestamps show UTC until the host localizes the time elements. The body contains no scripts.
 
 ## Assets
 
@@ -25,7 +25,7 @@ The pages of one reporter version share one script and one stylesheet in `.ascen
 
 ## Page Structure
 
-The server renders the page and its sections from the same components. The stylesheet covers these components and the shared components of `@ascendo/ui`.
+The server renders the page from these components. The stylesheet covers these components and the shared components of `@ascendo/ui`.
 
 The sticky header keeps the report ID, Harness, and totals in view. The Harness pill opens the start time and settings. The usage breakdown includes the token total when all Sessions use one Harness. The Verdicts and Cases follow the header. Each section owns its folder in the page. A shared folder holds the vocabulary of the report that several sections use. The components and their theme come from `@ascendo/ui`.
 

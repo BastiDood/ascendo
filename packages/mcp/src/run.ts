@@ -12,7 +12,7 @@ import {
 import { createTracker, type Tracker } from 'fire-forget';
 import { z } from 'zod';
 
-import { APP_URI, JSON_REPORT } from './report/index.ts';
+import { JSON_REPORT } from './report/index.ts';
 import { selection } from './selection.ts';
 
 const RunInput = z
@@ -99,7 +99,7 @@ type RunOutput = z.infer<typeof RunOutput>;
 
 const RUN_TOOL = {
 	description:
-		'Evaluate a trusted Suite as an MCP Task. Sessions can incur charges. Use `list_cases` to check pending work first.\n\nKeep the connection open. Poll `tasks/get` with `taskId` for progress and the result. Use `tasks/cancel` to interrupt. Check `isError` before reading the outcome. To reopen a saved report, use `resources/list` and `resources/read` instead of starting another evaluation.',
+		'Evaluate a trusted Suite as an MCP Task. Sessions can incur charges. Use `list_cases` to check pending work first.\n\nKeep the connection open. Poll `tasks/get` with `taskId` for progress and the result. Use `tasks/cancel` to interrupt. Check `isError` before reading the outcome. To analyze a saved report, read its `json` Resource instead of starting another evaluation. To show it to the user, call `open_report` when the server offers it.',
 	inputSchema: RunInput,
 	outputSchema: RunOutput,
 	annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
@@ -115,20 +115,14 @@ export class TaskServer extends McpServer {
 		const tasks = new TasksExtension(store);
 		super(identity, { extensions: [tasks] });
 		this.#store = store;
-		this.registerTool(
-			'run_suite',
-			typeof html === 'undefined'
-				? RUN_TOOL
-				: { ...RUN_TOOL, _meta: { ui: { resourceUri: APP_URI } } },
-			async (input, ctx) => {
-				this.#connection.signal.throwIfAborted();
-				const task = await tasks.create(ctx);
-				this.#connection.signal.throwIfAborted();
-				const handle = store.handle(task.taskId);
-				this.#tracker.fire(evaluate(this.#tracker, handle, root, input, html));
-				return task;
-			},
-		);
+		this.registerTool('run_suite', RUN_TOOL, async (input, ctx) => {
+			this.#connection.signal.throwIfAborted();
+			const task = await tasks.create(ctx);
+			this.#connection.signal.throwIfAborted();
+			const handle = store.handle(task.taskId);
+			this.#tracker.fire(evaluate(this.#tracker, handle, root, input, html));
+			return task;
+		});
 	}
 
 	override async close() {

@@ -13,7 +13,6 @@
 	},
 	"exports": {
 		".": "./src/index.ts",
-		"./sections": "./src/sections.ts",
 		"./package.json": "./package.json"
 	},
 	"files": [
@@ -23,7 +22,6 @@
 		"access": "public",
 		"exports": {
 			".": "./dist/index.mjs",
-			"./sections": "./dist/sections.mjs",
 			"./package.json": "./package.json"
 		}
 	},

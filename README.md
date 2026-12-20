@@ -138,7 +138,7 @@ Only use trusted suites. Evaluations can incur charges. Ask your agent to list p
 { "mode": "lite" }
 ```
 
-The agent can read saved JSON reports without starting new sessions. Install `@ascendo/reporter-html` for standalone HTML reports. The interactive viewer also requires a client that supports [MCP Apps](https://apps.extensions.modelcontextprotocol.io/api/). Ask the agent to show a report. It calls `open_report`, which opens the viewer at the current pins.
+The agent can read saved JSON reports without starting new sessions. Install `@ascendo/reporter-html` for standalone HTML reports. The interactive viewer also requires a client that supports [MCP Apps](https://apps.extensions.modelcontextprotocol.io/api/). Ask the agent to show a report. It calls `open_report` for one agent runtime and opens the viewer at its current pin.
 
 See [Ascendo via MCP](https://ascendo.run/docs/mcp/) for the CLI equivalents, task progress, and cancellation.
 

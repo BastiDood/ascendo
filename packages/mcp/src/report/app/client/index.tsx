@@ -1,41 +1,47 @@
+import { localizeTimestamps } from '@ascendo/reporter-html/browser';
+import { ReportMessage } from '@ascendo/ui/report-message.tsx';
 import { render } from '@solidjs/web';
-import { createEffect, createMemo, createSignal, Match, Switch } from 'solid-js';
+import { createMemo, createSignal, Match, onSettled, Switch } from 'solid-js';
 
 import { ReportConnection } from './connection.ts';
-import { reduce, WAITING, type AppEvent, type AppState } from './state.ts';
-import { SectionReader, Viewer } from './viewer.tsx';
+import { LOADING, present, type AppEvent, type AppState } from './state.ts';
 
 const root = document.querySelector('#report');
 if (root === null) throw new Error('Missing report container.');
 const connection = new ReportConnection();
 
-// Every host message and user choice goes through one dispatch. Components below only render.
-const [state, setState] = createSignal<AppState>(WAITING);
+// Every host message goes through one dispatch. The components below only render.
+const [state, setState] = createSignal<AppState>(LOADING);
 const dispose = render(() => {
-	// The host keeps the View state and model context in step with the state.
-	createEffect(state, connection.sync);
 	const message = createMemo(() => {
 		const current = state();
-		return typeof current === 'string' && current;
+		if ('tone' in current) return current;
 	});
-	const reports = createMemo(() => {
+	const report = createMemo(() => {
 		const current = state();
-		return typeof current !== 'string' && current;
+		if ('page' in current) return current;
 	});
 	return (
-		<SectionReader value={connection.readSection}>
-			<Switch>
-				<Match when={message()}>{text => <main aria-live="polite">{text()}</main>}</Match>
-				<Match when={reports()}>
-					{current => <Viewer state={current()} dispatch={dispatch} />}
-				</Match>
-			</Switch>
-		</SectionReader>
+		<Switch>
+			<Match keyed when={message()}>
+				{({ tone, text }) => <ReportMessage tone={tone}>{text}</ReportMessage>}
+			</Match>
+			<Match keyed when={report()}>
+				{({ page }) => <div ref={localize} innerHTML={page} />}
+			</Match>
+		</Switch>
 	);
 }, root);
 
 await connection.connect(dispatch, dispose);
 
 function dispatch(event: AppEvent) {
-	setState(current => reduce(current, event));
+	setState(present(event));
+}
+
+/** Show the timestamps of the page in the time zone of the reader. */
+function localize(element: HTMLElement) {
+	onSettled(() => {
+		localizeTimestamps(element.querySelectorAll('time'));
+	});
 }
