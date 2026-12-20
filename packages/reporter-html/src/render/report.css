@@ -1,4 +1,4 @@
 @import 'tailwindcss' source('./page');
-@source './navigation.tsx';
+@source './document.tsx';
 @plugin '@iconify/tailwind4';
 @import '@ascendo/ui/theme.css';

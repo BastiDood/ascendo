@@ -1,9 +1,8 @@
-import { shortReportId, type Report } from '@ascendo/reporter';
+import { shortReportId, type Report, type ReportSection } from '@ascendo/reporter';
 import { renderToString, type JSX } from '@solidjs/web';
 
-import type { AssetBase, BrowserBundle, ReportSection, SectionChoices } from '#render/contract.ts';
+import type { AssetBase, BrowserBundle } from '#render/contract.ts';
 
-import { Navigation } from './navigation.tsx';
 import { Page, sectionOf } from './page/index.tsx';
 
 interface EmbeddedAssets {
@@ -40,11 +39,11 @@ export function createRenderer(bundle: BrowserBundle) {
 		return renderPage(report, { script, stylesheet });
 	}
 
-	function renderShell(sections: SectionChoices, script: string) {
+	function renderShell(script: string) {
 		const document = renderToString(
 			() => (
 				<Document title="Ascendo Report" assets={{ script, stylesheet }}>
-					<Navigation sections={sections} />
+					<div id="report" class="bg-background text-foreground tabular-nums" />
 				</Document>
 			),
 			{ noScripts: true },

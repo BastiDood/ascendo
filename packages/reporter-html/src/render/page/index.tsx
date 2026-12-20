@@ -1,12 +1,10 @@
-import { shortReportId, staleText, type Report } from '@ascendo/reporter';
+import { shortReportId, staleText, type Report, type ReportSection } from '@ascendo/reporter';
 import { Icon } from '@ascendo/ui/icon.tsx';
 import { Pill } from '@ascendo/ui/pill.tsx';
 import { Popover, POPOVER_TITLE } from '@ascendo/ui/popover.tsx';
 import type { JSX } from '@solidjs/web';
 import { Show } from 'solid-js';
 import { cn } from 'tailwind-variants';
-
-import type { ReportSection } from '#render/contract.ts';
 
 import { CaseLegend, CaseLegendPanel, CaseList } from './cases/index.tsx';
 import { DateTime } from './date-time.tsx';

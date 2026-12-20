@@ -13,7 +13,7 @@ The renderer accepts a report and a section path. The paths are `summary` for th
 
 ## Assets
 
-A standalone document embeds the compiled stylesheet and script directly. It needs no adjacent files. A report viewer uses the same document layout and stylesheet. It renders Harness and section controls in place of the full report. The host supplies the navigation script and the section choices.
+A standalone document embeds the compiled stylesheet and script directly. It needs no adjacent files. A report viewer uses the same document layout and stylesheet. The host supplies a script that mounts the viewer in the empty report container.
 
 The pages of one reporter version share one script and one stylesheet in `.ascendo/local/html/assets/`:
 
