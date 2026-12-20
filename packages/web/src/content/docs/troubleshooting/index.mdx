@@ -18,8 +18,8 @@ Jump to [Setup](#setup), [Plugins](#plugins), or [Runs](#runs). You can also sea
 <FailureCard>
 
 ```text
-Set ANTHROPIC_API_KEY or CLAUDE_CODE_OAUTH_TOKEN (from `claude setup-token`).
-Set CODEX_API_KEY to an OpenAI API key.
+Set `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`).
+Set `CODEX_API_KEY` to an OpenAI API key.
 ```
 
 #### The agent runtime cannot find your credentials.
@@ -31,7 +31,7 @@ Set the [credential](#credentials) in the environment where you start `asc`. Che
 <FailureCard>
 
 ```text
-<suite> is not a directory.
+`<suite>` is not a directory.
 ```
 
 #### Ascendo cannot find the suite.
@@ -43,7 +43,7 @@ Run `asc` from the project root. If your suite lives outside `evals/`, pass its 
 <FailureCard>
 
 ```text
-No case matches <glob>.
+No case matches `<glob>`.
 ```
 
 #### No cases match your filter.
@@ -55,7 +55,7 @@ Quote the glob so your shell passes it to Ascendo unchanged. For example, use `"
 <FailureCard>
 
 ```text
-+config.ts must therefore set database, such as DRIZZLE from @ascendo/state-drizzle.
+`+config.ts` must therefore set `database`, such as `DRIZZLE` from `@ascendo/state-drizzle`.
 ```
 
 #### The suite needs a database adapter.
@@ -77,7 +77,7 @@ Run `asc sync` to refresh the generated types. Check that `tsconfig.json` includ
 <FailureCard>
 
 ```text
-Plugin <plugin> declares the MCP server <server>, which has no fake in +servers/<server>/.
+Plugin `<plugin>` declares the MCP server `<server>`. It has no fake in `+servers/<server>/`.
 ```
 
 #### An MCP server has no fake.
@@ -89,7 +89,7 @@ Create a fake in `+servers/<server>/` for each MCP server your plugin declares. 
 <FailureCard>
 
 ```text
-... names plugin <plugin>, which the plugin source does not provide.
+... names plugin `<plugin>`. The plugin source does not provide it.
 ```
 
 #### Ascendo cannot find the named plugin.
@@ -113,7 +113,7 @@ Find the file named in the error. Check the loading rules for [Claude Code](/doc
 <FailureCard>
 
 ```text
-Claude Code did not load the plugin <plugin>.
+Claude Code did not load the plugin `<plugin>`.
 ```
 
 #### Claude Code skips the plugin.
@@ -127,7 +127,7 @@ Check whether your marketplace uses a reserved name such as `claude-plugins-offi
 <FailureCard>
 
 ```text
-Tool <server>.<tool> failed on call <n>.
+Tool `<server>.<tool>` failed on call `<n>`.
 ```
 
 #### A tool call stops the run.
@@ -147,7 +147,7 @@ Check the judge settings or narrow the rubric. A vote crashed or returned no val
 <FailureCard>
 
 ```text
-Stopped <harness> at the usage limit. Run again to finish the suite.
+Stopped `<harness>` at the usage limit. Run again to finish the suite.
 ```
 
 #### The agent runtime hits its usage limit.
@@ -159,7 +159,7 @@ Run again when the limit resets. The report shows the reset time if the agent ru
 <FailureCard>
 
 ```text
-Another invocation replaced the sessions of <case> (<condition>). Run again.
+Another invocation changed the stored sessions of `<case>` (`<condition>`). Run again.
 ```
 
 #### Another command replaced your sessions.
