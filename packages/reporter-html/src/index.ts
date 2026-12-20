@@ -4,8 +4,8 @@ import { writeReports, type WrittenReport } from './write.ts';
 
 /** Render a portable page without writing a report directory. */
 export async function renderStandalone(report: Report) {
-	const { renderStandalone: render } = await import('./render/index.ts');
-	return render(report);
+	const { renderStandalone } = await import('./render/index.ts');
+	return renderStandalone(report);
 }
 
 /**

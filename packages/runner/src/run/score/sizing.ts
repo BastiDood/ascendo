@@ -199,8 +199,7 @@ function spreadOf(cases: readonly SizedCase[], selected: number, known?: Evidenc
 	// The noise that the runs of each case add to its difference at the runs that it completed.
 	const noise = fsum(
 		cases,
-		({ plugin: pluginScores, baseline: baselineScores }) =>
-			pluginRun / pluginScores.length + baselineRun / baselineScores.length,
+		({ plugin, baseline }) => pluginRun / plugin.length + baselineRun / baseline.length,
 	);
 
 	return {

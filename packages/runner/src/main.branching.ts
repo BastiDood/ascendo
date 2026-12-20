@@ -191,8 +191,8 @@ function onboarding(starts: number, scenario: Scenario) {
 		if (verdict.verdict === 'IMPROVED') ++improved;
 
 		if (starts === 1 && scenario === 'control') {
-			const { verdict: independent } = judgeRole('target', target, cases);
-			if (independent.verdict === 'IMPROVED') ++ignored;
+			const { verdict } = judgeRole('target', target, cases);
+			if (verdict.verdict === 'IMPROVED') ++ignored;
 		}
 	}
 

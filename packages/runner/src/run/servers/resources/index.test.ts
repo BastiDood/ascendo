@@ -278,7 +278,7 @@ describe(ServedResources, () => {
 		'tracker://issues/42#notes',
 	])('passes the unclaimed identifier %s to the raw reader unchanged', async uri => {
 		expect.assertions(1);
-		const server = open({ templates: [issue], read: ({ uri: raw }) => ({ text: raw }) });
+		const server = open({ templates: [issue], read: ({ uri }) => ({ text: uri }) });
 
 		await expect(server.read(uri)).resolves.toStrictEqual({ uri, text: uri });
 	});

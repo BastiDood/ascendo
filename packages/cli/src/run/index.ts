@@ -34,7 +34,7 @@ export async function run(
 				return;
 			}
 
-			const { run: record, progress } = event;
+			const { run, progress } = event;
 			const notice = waveNotice(previousTotal, progress.total);
 			previousTotal = progress.total;
 
@@ -42,7 +42,7 @@ export async function run(
 				stderr.write(`${styleText('yellow', notice, { stream: stderr })}\n`);
 			}
 
-			stdout.write(`${progressLine(record, progress, paint)}\n`);
+			stdout.write(`${progressLine(run, progress, paint)}\n`);
 		},
 		async present(reports, directory) {
 			for (const { harness, file, report } of reports) {

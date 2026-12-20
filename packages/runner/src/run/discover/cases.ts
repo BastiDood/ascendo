@@ -128,13 +128,13 @@ function caseTreeFileOf(path: string) {
 	return file;
 }
 
-function toCase(id: string, files: readonly EntryFile[]) {
+function toCase(caseId: string, files: readonly EntryFile[]) {
 	const prompt = files.find(({ role }) => role === '+prompt.md');
-	if (typeof prompt === 'undefined') throw new MissingPromptError(id);
+	if (typeof prompt === 'undefined') throw new MissingPromptError(caseId);
 
 	const graders: GraderFile[] = [];
 	const judges: GraderFile[] = [];
-	const evalCase: Writable<CaseFiles> = { id, prompt: prompt.path, graders, judges };
+	const evalCase: Writable<CaseFiles> = { id: caseId, prompt: prompt.path, graders, judges };
 	for (const { role, name, path } of files) {
 		switch (role) {
 			case '+world.ts':

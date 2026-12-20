@@ -11,7 +11,7 @@ const SIZES = [
 
 /** A size in the largest unit that it reaches, such as `180 MB`. */
 export function sizeText(bytes: number) {
-	const { unit, size } = SIZES.findLast(({ size: own }) => bytes >= own) ?? BYTE;
+	const { unit, size } = SIZES.findLast(({ size }) => bytes >= size) ?? BYTE;
 	const format = new Intl.NumberFormat('en', {
 		style: 'unit',
 		unit,

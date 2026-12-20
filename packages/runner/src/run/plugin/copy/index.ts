@@ -32,9 +32,9 @@ export async function copyPlugins<Loaded extends LoadedPlugin>(
 ) {
 	const merged = mergeFiles([
 		{ path: '', files, packages: [] },
-		...plugins.map(({ root: plugin, files: own, packages }) => ({
+		...plugins.map(({ root: plugin, files, packages }) => ({
 			path: toPosix(relative(root, plugin)),
-			files: own,
+			files,
 			packages,
 		})),
 	]);

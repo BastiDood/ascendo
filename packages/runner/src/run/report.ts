@@ -136,8 +136,8 @@ export function buildReport({
 	// The report lists the runs of each case condition by condition, then attempt by attempt.
 	const byCase = Map.groupBy(runs, ({ case: evalCase }) => evalCase);
 	const sorted: RunRecord[] = [];
-	for (const { id: caseId } of cases) {
-		const own = byCase.get(caseId);
+	for (const { id } of cases) {
+		const own = byCase.get(id);
 		if (typeof own !== 'undefined') sorted.push(...own.sort(byConditionAndAttempt));
 	}
 
@@ -163,8 +163,8 @@ export function buildReport({
 		cases: reportedCases(compared, generations, byCase, cases, pin),
 		roles: compareRoles(compared),
 		verdicts: judgeRoles(
-			compared.map(({ id: caseId, role, plugin, baseline }) => ({
-				id: caseId,
+			compared.map(({ id, role, plugin, baseline }) => ({
+				id,
 				role,
 				subject: plugin.summary,
 				reference: baseline.summary,

@@ -160,15 +160,15 @@ async function seenWithTurns(
 		observed: unionOf([observed, ...recorded.map(({ recording }) => recording.observed)]),
 		pessimized: turnWarningsOf(
 			pessimized,
-			recorded.map(({ turn: key, recording }) => ({
-				turn: key,
+			recorded.map(({ turn, recording }) => ({
+				turn,
 				warnings: recording.pessimized,
 			})),
 		),
 		disclosed: turnWarningsOf(
 			disclosed,
-			recorded.map(({ turn: key, recording }) => ({
-				turn: key,
+			recorded.map(({ turn, recording }) => ({
+				turn,
 				warnings: recording.disclosed,
 			})),
 		),

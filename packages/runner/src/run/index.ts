@@ -277,8 +277,8 @@ async function runHarness(
 	);
 	const runs = roles.flatMap(({ records }) => records);
 	const waves = new Map(
-		roles.reduce<RoleWaves[]>((stops, { role, waves: stop }) => {
-			if (typeof stop !== 'undefined') stops.push([role, stop]);
+		roles.reduce<RoleWaves[]>((stops, { role, waves }) => {
+			if (typeof waves !== 'undefined') stops.push([role, waves]);
 			return stops;
 		}, []),
 	);

@@ -133,7 +133,7 @@ export function diagnosticsOf(
 					{({
 						grader,
 						source,
-						runs: planned,
+						runs,
 						misses,
 						maxFailureRate: { failures, per },
 						incomplete: gaps,
@@ -145,7 +145,7 @@ export function diagnosticsOf(
 								</code>
 							</th>
 							<td class="pl-4" data-label="Plugin Misses">
-								{misses.length}/{planned}
+								{misses.length}/{runs}
 							</td>
 							<td class="pl-4" data-label="Limit">
 								{failures}/{per}

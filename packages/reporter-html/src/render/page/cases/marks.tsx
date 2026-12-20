@@ -211,8 +211,8 @@ function warningLabel(text: string, { turn, causes }: Warning) {
 	if (typeof turn !== 'undefined') head.push(`Recorded turn: ${turn}.`);
 
 	const lines = [head.join(' ')];
-	for (const { kind, text: cause } of causes) {
-		lines.push(`${causeLabel(kind)}: ${cause.trimEnd()}`);
+	for (const { kind, text } of causes) {
+		lines.push(`${causeLabel(kind)}: ${text.trimEnd()}`);
 	}
 	return lines.join('\n');
 }

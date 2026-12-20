@@ -189,10 +189,10 @@ function summarizeRuns(finished: readonly ScoredRun[]) {
 		if (!isCompleted(status)) continue;
 
 		scores.push(score);
-		for (const { id, score: own } of graders) {
+		for (const { id, score } of graders) {
 			const previous = graderScores.get(id);
-			if (typeof previous === 'undefined') graderScores.set(id, [own]);
-			else previous.push(own);
+			if (typeof previous === 'undefined') graderScores.set(id, [score]);
+			else previous.push(score);
 		}
 	}
 

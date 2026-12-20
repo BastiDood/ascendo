@@ -48,9 +48,9 @@ interface AttemptsProps {
  */
 export function Attempts({ id, row, graders }: AttemptsProps) {
 	const limits = new Map<string, FailureRate>();
-	for (const { id: grader, allowance } of graders) {
+	for (const { id, allowance } of graders) {
 		if (typeof allowance === 'undefined' || allowance.decision === 'cleared') continue;
-		limits.set(grader, allowance.maxFailureRate);
+		limits.set(id, allowance.maxFailureRate);
 	}
 
 	const facets = [

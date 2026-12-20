@@ -14,6 +14,7 @@ export type Rows<Schema> = {
 };
 
 /** Drizzle ORM on `node:sqlite`: the tables of `+schema.ts` and a Drizzle `db` for Suite callbacks. */
+// oxlint-disable-next-line slopstopper/prefer-switch-lookup -- Suite configuration requires the complete database adapter.
 export const DRIZZLE = {
 	async ddl(schema) {
 		const [empty, current] = await Promise.all([

@@ -38,9 +38,7 @@ export class ModuleGraph {
 	}
 
 	/** Hash the source that discovery used before another edit can replace it. */
-	loaded(url: string, source: ModuleSource | null | undefined) {
-		if (source === null || typeof source === 'undefined') return;
-
+	loaded(url: string, source: ModuleSource) {
 		const path = this.#pathOf(url);
 		if (typeof path === 'undefined') return;
 
@@ -188,7 +186,9 @@ export class ImportRecorder implements Disposable {
 		this.#hooks = registerHooks({
 			load(url, context, next) {
 				const loaded = next(url, context);
-				graph.loaded(url, loaded.source);
+				const { source } = loaded;
+				// oxlint-disable-next-line typescript/no-unnecessary-condition -- Node returns null for built-ins despite the hook types.
+				if (source !== null && typeof source !== 'undefined') graph.loaded(url, source);
 				return loaded;
 			},
 			resolve(specifier, context, next) {

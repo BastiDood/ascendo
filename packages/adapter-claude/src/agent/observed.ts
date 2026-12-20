@@ -93,9 +93,9 @@ export function observedOf(
 		const resolution = resolve(kind, name);
 		switch (resolution.type) {
 			case 'excerpt': {
-				const { plugin, name: own, excerpt } = resolution;
+				const { plugin, name, excerpt } = resolution;
 				excerpts.add(excerpt);
-				invoked.push({ ...origin, kind, plugin, name: own, excerpt });
+				invoked.push({ ...origin, kind, plugin, name, excerpt });
 				break;
 			}
 			case 'harness':

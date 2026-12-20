@@ -82,9 +82,9 @@ function conversationFileOf(path: string) {
 	return { id, path, role } satisfies GroupedFile;
 }
 
-function toConversation(id: string, files: readonly EntryFile[]) {
+function toConversation(conversationId: string, files: readonly EntryFile[]) {
 	const turns: TurnFile[] = [];
-	const conversation: Writable<ConversationFiles> = { id, turns };
+	const conversation: Writable<ConversationFiles> = { id: conversationId, turns };
 	for (const { role, path } of files) {
 		switch (role) {
 			case '+world.ts':

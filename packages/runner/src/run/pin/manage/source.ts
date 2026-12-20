@@ -165,13 +165,13 @@ export function pinSourceOf(report: Report | undefined) {
 	const { version, id, startedAt, inputs, globs, verdicts, stopped } = report;
 	// The current Suite supplies each Role when it compares against this Pin.
 	const cases: Pin['cases'] = [];
-	for (const { id: caseId, baseline, plugin, triggers } of report.cases) {
-		if (!Object.hasOwn(inputs.definitions, caseId) || !Object.hasOwn(inputs.observed, caseId)) {
+	for (const { id, baseline, plugin, triggers } of report.cases) {
+		if (!Object.hasOwn(inputs.definitions, id) || !Object.hasOwn(inputs.observed, id)) {
 			return;
 		}
 
-		const definition = inputs.definitions[caseId];
-		const observed = inputs.observed[caseId];
+		const definition = inputs.definitions[id];
+		const observed = inputs.observed[id];
 		if (typeof definition === 'undefined' || typeof observed === 'undefined') return;
 
 		const { runs, total, passes, finished } = plugin.summary;
@@ -189,7 +189,7 @@ export function pinSourceOf(report: Report | undefined) {
 			throw error;
 		}
 		cases.push({
-			id: caseId,
+			id,
 			definition: definition.digest,
 			observed,
 			graders,

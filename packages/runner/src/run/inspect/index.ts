@@ -47,8 +47,8 @@ export async function listCases({ globs, ...source }: ListOptions) {
 	const { cases, configured, maxRuns } = await inspect(source, temporary.path, globs);
 	const pending = new Set<string>();
 	await Promise.all(
-		configured.values().map(async ({ keying, cases: own }) => {
-			const { chains, plans, completed } = await reachSuite(keying, own, {
+		configured.values().map(async ({ keying, cases }) => {
+			const { chains, plans, completed } = await reachSuite(keying, cases, {
 				aggressive: true,
 				maxRuns,
 			});
@@ -180,7 +180,7 @@ async function inspect(source: SuiteSource, directory: string, globs: readonly s
 
 				return [
 					id,
-					{ keying, cases: cases.filter(({ harness: set }) => set.has(id)) },
+					{ keying, cases: cases.filter(({ harness }) => harness.has(id)) },
 				] as const;
 			}),
 	);
