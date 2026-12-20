@@ -5,6 +5,8 @@ import process, { cwd, stdout } from 'node:process';
 import type { Mode, REFRESH_SCOPES } from '@ascendo/runner/run/inlined';
 import { Command, Option } from 'commander';
 
+import { importHtmlReporter } from './html.ts';
+
 const SUITE = new Option(
 	'--suite <directory>',
 	'Suite directory, relative to the current directory.',
@@ -21,7 +23,8 @@ asc.command('mcp')
 	.description('Serve Ascendo over stdio. Requires @ascendo/mcp.')
 	.action(async () => {
 		const { serve } = await importMcpServer();
-		serve();
+		const reporter = await importHtmlReporter();
+		serve(reporter?.renderStandalone);
 	});
 
 async function importMcpServer() {

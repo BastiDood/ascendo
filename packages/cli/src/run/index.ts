@@ -5,8 +5,9 @@ import { pinConflictText, shortReportId } from '@ascendo/reporter';
 import { progressLine, reportLines, type Paint } from '@ascendo/reporter-ansi';
 import { runSuite, type RunOptions } from '@ascendo/runner/run/inlined';
 
+import { importHtmlReporter } from '#html.ts';
+
 import { runGate } from './gate.ts';
-import { importHtmlReporter } from './html.ts';
 import { waveNotice } from './progress.ts';
 
 // `styleText` checks the stream. Piped output and `NO_COLOR` therefore get plain text.
@@ -19,6 +20,8 @@ export async function run(
 	>,
 ) {
 	const html = await importHtmlReporter();
+	// Load the renderer before the Suite starts any paid Sessions.
+	if (typeof html !== 'undefined') await import('@ascendo/reporter-html/render');
 
 	let previousTotal = 0;
 

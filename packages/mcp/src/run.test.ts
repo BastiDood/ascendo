@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 
+import { htmlReport } from './report.ts';
 import { MissingHarnessOutcomeError, summarize } from './run.ts';
 
 test('rejects a report without a matching Harness outcome', () => {
@@ -23,25 +24,28 @@ test('keeps enforcement findings for another Harness when one Harness stops', ()
 	expect.assertions(1);
 	const id = '0123456789abcdef9876543210fedcba';
 
-	const result = summarize({
-		reports: [
-			{ harness: 'first', file: 'first.json', report: { id } },
-			{ harness: 'second', file: 'second.json', report: { id } },
-		],
-		outcome: {
-			reason: 'stopped',
-			details: [
-				{
-					harness: 'second',
-					stopped: { reason: 'rate_limit' },
-					failed: 0,
-					unresolved: 0,
-					regressions: [],
-				},
-				{ harness: 'first', failed: 2, unresolved: 0, regressions: ['target'] },
+	const result = summarize(
+		{
+			reports: [
+				{ harness: 'first', file: 'first.json', report: { id } },
+				{ harness: 'second', file: 'second.json', report: { id } },
 			],
+			outcome: {
+				reason: 'stopped',
+				details: [
+					{
+						harness: 'second',
+						stopped: { reason: 'rate_limit' },
+						failed: 0,
+						unresolved: 0,
+						regressions: [],
+					},
+					{ harness: 'first', failed: 2, unresolved: 0, regressions: ['target'] },
+				],
+			},
 		},
-	});
+		htmlReport.uri,
+	);
 
 	expect(result).toMatchObject({
 		outcome: 'stopped',
@@ -50,6 +54,7 @@ test('keeps enforcement findings for another Harness when one Harness stops', ()
 				harness: 'first',
 				file: 'first.json',
 				json: `ascendo://reports/first/${id}.json`,
+				html: `ascendo://reports/first/${id}.html`,
 				failed: 2,
 				regressions: ['target'],
 			},
@@ -57,6 +62,7 @@ test('keeps enforcement findings for another Harness when one Harness stops', ()
 				harness: 'second',
 				file: 'second.json',
 				json: `ascendo://reports/second/${id}.json`,
+				html: `ascendo://reports/second/${id}.html`,
 				failed: 0,
 				stopped: 'rate_limit',
 			},

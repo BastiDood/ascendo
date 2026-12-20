@@ -3,7 +3,7 @@ import { env } from 'node:process';
 
 import { AscendoError, formatError } from '@ascendo/core';
 import type { REFRESH_SCOPES, RunOptions, RunResult } from '@ascendo/runner/run/isolated';
-import { McpServer } from '@modelcontextprotocol/server';
+import { McpServer, type UriTemplate } from '@modelcontextprotocol/server';
 import {
 	InMemoryTaskStore,
 	type TaskHandle,
@@ -45,6 +45,10 @@ const RunOutput = z.strictObject({
 			id: z.string().describe('Report ID.'),
 			file: z.string().describe('Local JSON report path.'),
 			json: z.string().describe('JSON report Resource URI.'),
+			html: z
+				.string()
+				.optional()
+				.describe('Standalone HTML report Resource URI when available.'),
 			failed: z.int().nonnegative().describe('Failed enforcement findings.'),
 			unresolved: z.int().nonnegative().describe('Unresolved findings.'),
 			regressions: z.array(z.enum(['target', 'canary'])).readonly(),
@@ -60,7 +64,7 @@ export class TaskServer extends McpServer {
 	readonly #tracker = createTracker();
 	readonly #connection = new AbortController();
 
-	constructor(identity: { name: string; version: string }, root: string) {
+	constructor(identity: { name: string; version: string }, root: string, html?: UriTemplate) {
 		const store = new InMemoryTaskStore();
 		const tasks = new TasksExtension(store);
 		super(identity, { extensions: [tasks] });
@@ -79,7 +83,7 @@ export class TaskServer extends McpServer {
 				const task = await tasks.create(ctx);
 				this.#connection.signal.throwIfAborted();
 				const handle = store.handle(task.taskId);
-				this.#tracker.fire(evaluate(this.#tracker, handle, root, input));
+				this.#tracker.fire(evaluate(this.#tracker, handle, root, input, html));
 				return task;
 			},
 		);
@@ -101,6 +105,7 @@ async function evaluate(
 	task: TaskHandle,
 	root: string,
 	{ suite, marketplace, ...options }: Readonly<RunInput>,
+	html?: UriTemplate,
 ) {
 	try {
 		const { runSuite } = await import('@ascendo/runner/run/isolated');
@@ -125,7 +130,7 @@ async function evaluate(
 		};
 
 		const result = await runSuite(invocation);
-		const structuredContent = summarize(result);
+		const structuredContent = summarize(result, html);
 		const text = `Evaluation outcome: \`${structuredContent.outcome}\`. Reports: ${structuredContent.reports.length}.`;
 		await task.complete({ structuredContent, content: [{ type: 'text', text }] });
 	} catch (error) {
@@ -171,7 +176,7 @@ export class MissingHarnessOutcomeError extends Error {
 }
 
 /** Evaluation outcomes belong to the completed Tool result regardless of CLI exit code. */
-export function summarize({ reports, outcome }: Evaluation) {
+export function summarize({ reports, outcome }: Evaluation, html?: UriTemplate) {
 	const details = new Map(outcome.details.map(detail => [detail.harness, detail]));
 	return {
 		outcome: outcome.reason,
@@ -185,7 +190,8 @@ export function summarize({ reports, outcome }: Evaluation) {
 			return {
 				harness,
 				id: report.id,
-				json: jsonReport.expand({ harness, id: report.id }),
+				json: jsonReport.uri.expand({ harness, id: report.id }),
+				html: html?.expand({ harness, id: report.id }),
 				file,
 				failed,
 				unresolved,

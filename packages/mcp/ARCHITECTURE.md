@@ -29,6 +29,8 @@ Successful calls return structured data and a text summary. Invalid arguments an
 
 Discovery uses filenames and omits ambiguous IDs within each Harness. Refresh the list to see new reports. Reading validates the persisted report and returns its original JSON text. A missing, invalid, or ambiguous report returns a Resource not found error.
 
+When the caller supplies an HTML renderer, discovery also includes `ascendo://reports/{harness}/{id}.html`. Each report in the Tool result then carries an `html` URI. Reading it renders a standalone `text/html` document from the validated JSON. No HTML files are required or written.
+
 ## Evaluation Tasks
 
 The server offers `run_suite` on modern connections. Declare the `io.modelcontextprotocol/tasks` extension on each request. Choose `lite` for the first Wave or `full` for all required Waves. Omit `refresh` to reuse unchanged evidence. Set it to `baseline`, `plugin`, or `all` to replace evidence. Harnesses use the server process environment. Sessions can incur usage charges.
