@@ -12,6 +12,7 @@ import {
 import { createTracker, type Tracker } from 'fire-forget';
 import { z } from 'zod';
 
+import { jsonReport } from './report.ts';
 import { selection } from './selection.ts';
 
 const RunInput = z.strictObject({
@@ -43,6 +44,7 @@ const RunOutput = z.strictObject({
 			harness: z.string(),
 			id: z.string().describe('Report ID.'),
 			file: z.string().describe('Local JSON report path.'),
+			json: z.string().describe('JSON report Resource URI.'),
 			failed: z.int().nonnegative().describe('Failed enforcement findings.'),
 			unresolved: z.int().nonnegative().describe('Unresolved findings.'),
 			regressions: z.array(z.enum(['target', 'canary'])).readonly(),
@@ -183,6 +185,7 @@ export function summarize({ reports, outcome }: Evaluation) {
 			return {
 				harness,
 				id: report.id,
+				json: jsonReport.expand({ harness, id: report.id }),
 				file,
 				failed,
 				unresolved,

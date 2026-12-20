@@ -5,6 +5,7 @@ import { McpServer } from '@modelcontextprotocol/server';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 
 import { registerPins } from './pin.ts';
+import { registerReports } from './report.ts';
 import { TaskServer } from './run.ts';
 import { registerSuite } from './suite.ts';
 
@@ -18,6 +19,7 @@ export function serve() {
 				era === 'modern' ? new TaskServer(identity, root) : new McpServer(identity);
 			registerSuite(server, root);
 			registerPins(server, root);
+			registerReports(server, root);
 			return server;
 		},
 		{

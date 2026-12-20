@@ -23,6 +23,12 @@ Only allow `list_cases`, `run_suite`, and `clean_artifacts` to load trusted Suit
 
 Successful calls return structured data and a text summary. Invalid arguments and Runner failures produce Tool errors. An unknown Tool produces a protocol error.
 
+## Report Resources
+
+`resources/list` discovers local JSON reports across Harnesses without loading a Suite. Each report in a completed `run_suite` result includes its local `file` path and a `json` Resource URI. Use `resources/read` with `ascendo://reports/{harness}/{id}.json` to retrieve the report as `application/json`. The ID must be the full 32-character lowercase hexadecimal report ID. The Harness distinguishes reports from the same Invocation.
+
+Discovery uses filenames and omits ambiguous IDs within each Harness. Refresh the list to see new reports. Reading validates the persisted report and returns its original JSON text. A missing, invalid, or ambiguous report returns a Resource not found error.
+
 ## Evaluation Tasks
 
 The server offers `run_suite` on modern connections. Declare the `io.modelcontextprotocol/tasks` extension on each request. Choose `lite` for the first Wave or `full` for all required Waves. Omit `refresh` to reuse unchanged evidence. Set it to `baseline`, `plugin`, or `all` to replace evidence. Harnesses use the server process environment. Sessions can incur usage charges.

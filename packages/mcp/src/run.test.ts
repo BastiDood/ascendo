@@ -21,11 +21,12 @@ test('rejects a report without a matching Harness outcome', () => {
 
 test('keeps enforcement findings for another Harness when one Harness stops', () => {
 	expect.assertions(1);
+	const id = '0123456789abcdef9876543210fedcba';
 
 	const result = summarize({
 		reports: [
-			{ harness: 'first', file: 'first.json', report: { id: 'ab' } },
-			{ harness: 'second', file: 'second.json', report: { id: 'ab' } },
+			{ harness: 'first', file: 'first.json', report: { id } },
+			{ harness: 'second', file: 'second.json', report: { id } },
 		],
 		outcome: {
 			reason: 'stopped',
@@ -45,8 +46,20 @@ test('keeps enforcement findings for another Harness when one Harness stops', ()
 	expect(result).toMatchObject({
 		outcome: 'stopped',
 		reports: [
-			{ harness: 'first', file: 'first.json', failed: 2, regressions: ['target'] },
-			{ harness: 'second', file: 'second.json', failed: 0, stopped: 'rate_limit' },
+			{
+				harness: 'first',
+				file: 'first.json',
+				json: `ascendo://reports/first/${id}.json`,
+				failed: 2,
+				regressions: ['target'],
+			},
+			{
+				harness: 'second',
+				file: 'second.json',
+				json: `ascendo://reports/second/${id}.json`,
+				failed: 0,
+				stopped: 'rate_limit',
+			},
 		],
 	});
 });
