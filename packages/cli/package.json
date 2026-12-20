@@ -40,15 +40,20 @@
 	},
 	"peerDependencies": {
 		"@ascendo/core": "workspace:^",
+		"@ascendo/mcp": "workspace:^",
 		"@ascendo/reporter-html": "workspace:^"
 	},
 	"peerDependenciesMeta": {
+		"@ascendo/mcp": {
+			"optional": true
+		},
 		"@ascendo/reporter-html": {
 			"optional": true
 		}
 	},
 	"devDependencies": {
 		"@ascendo/core": "workspace:^",
+		"@ascendo/mcp": "workspace:^",
 		"@ascendo/reporter-html": "workspace:^",
 		"@bastidood/tsconfig": "catalog:",
 		"@commander-js/extra-typings": "catalog:",

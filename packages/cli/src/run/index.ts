@@ -18,7 +18,6 @@ export async function run(
 		'root' | 'source' | 'suite' | 'mode' | 'globs' | 'refresh' | 'signal'
 	>,
 ) {
-	// A broken install of the reporter fails before the suite runs.
 	const html = await importHtmlReporter();
 
 	let previousTotal = 0;

@@ -1,0 +1,44 @@
+{
+	"name": "@ascendo/mcp",
+	"version": "0.0.0",
+	"license": "Apache-2.0",
+	"type": "module",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/BastiDood/ascendo.git",
+		"directory": "packages/mcp"
+	},
+	"bugs": {
+		"url": "https://github.com/BastiDood/ascendo/issues"
+	},
+	"files": [
+		"dist"
+	],
+	"publishConfig": {
+		"access": "public",
+		"exports": {
+			".": "./dist/index.mjs",
+			"./package.json": "./package.json"
+		}
+	},
+	"scripts": {
+		"prepack": "tsdown",
+		"check": "tsrs"
+	},
+	"dependencies": {
+		"@modelcontextprotocol/server": "^2.6.0"
+	},
+	"devDependencies": {
+		"@bastidood/tsconfig": "catalog:",
+		"@types/node": "catalog:",
+		"tsdown": "catalog:",
+		"tsrs": "catalog:"
+	},
+	"engines": {
+		"node": "^26.5.0"
+	},
+	"exports": {
+		".": "./src/index.ts",
+		"./package.json": "./package.json"
+	}
+}

@@ -17,6 +17,26 @@ const MARKETPLACE = new Option(
 
 const asc = new Command('asc');
 
+asc.command('mcp')
+	.description('Serve Ascendo over stdio. Requires @ascendo/mcp.')
+	.action(async () => {
+		const { serve } = await importMcpServer();
+		serve();
+	});
+
+async function importMcpServer() {
+	try {
+		return await import('@ascendo/mcp');
+	} catch (error) {
+		if (!Error.isError(error) || !('code' in error) || error.code !== 'ERR_MODULE_NOT_FOUND') {
+			throw error;
+		}
+		return asc.error(
+			`${error.message}\nTo install the MCP server, run \`pnpm add -D @ascendo/mcp\`.`,
+		);
+	}
+}
+
 asc.command('list')
 	.addOption(SUITE)
 	.addOption(MARKETPLACE)

@@ -1,18 +1,20 @@
-/** A missing module skips the HTML reports. Any other failure to load the reporter still fails. */
+import { stderr } from 'node:process';
+
 export async function importHtmlReporter() {
+	let reporter: typeof import('@ascendo/reporter-html');
 	try {
-		import.meta.resolve('@ascendo/reporter-html');
+		reporter = await import('@ascendo/reporter-html');
 	} catch (error) {
-		if (Error.isError(error) && 'code' in error && error.code === 'ERR_MODULE_NOT_FOUND') {
-			return;
+		if (!Error.isError(error) || !('code' in error) || error.code !== 'ERR_MODULE_NOT_FOUND') {
+			throw error;
 		}
-		throw error;
+		stderr.write(
+			`${error.message}\nSkipping HTML reports. To install the reporter, run \`pnpm add -D @ascendo/reporter-html\`.\n`,
+		);
+		return;
 	}
 
-	// Check the lazy renderer before the Suite starts any paid Sessions.
-	const [reporter] = await Promise.all([
-		import('@ascendo/reporter-html'),
-		import('@ascendo/reporter-html/render'),
-	]);
+	// Load the renderer before the Suite starts any paid Sessions.
+	await import('@ascendo/reporter-html/render');
 	return reporter;
 }
