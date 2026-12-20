@@ -13,6 +13,7 @@ import {
 	type Warning,
 } from '@ascendo/reporter';
 import { Icon } from '@ascendo/ui/icon.tsx';
+import { Popover } from '@ascendo/ui/popover.tsx';
 import { Cell, scoreFill } from '@ascendo/ui/score.tsx';
 import { badge, TONE_INFO } from '@ascendo/ui/tone.ts';
 import { Show } from 'solid-js';
@@ -100,21 +101,42 @@ export function StaleIcon({
 }
 
 interface GenerationIconProps {
+	readonly target?: string;
 	readonly condition: RunRecord['condition'];
 	/** Absent when a stop cut the condition off before its lookup. */
 	readonly generation: ChosenGeneration | undefined;
 }
 
 /** The generation of a condition. Its label says why the condition reused its attempts or ran them again. */
-export function GenerationIcon({ condition, generation }: GenerationIconProps) {
+export function GenerationIcon({ condition, generation, target }: GenerationIconProps) {
 	return (
 		<Show when={generation} keyed>
-			{generation => (
-				<GenerationBadge
-					reused={generation.reuse.type === 'reused'}
-					label={generationText(condition, generation)}
-				/>
-			)}
+			{generation => {
+				const label = generationText(condition, generation);
+				const badge = (
+					<GenerationBadge reused={generation.reuse.type === 'reused'} label={label} />
+				);
+
+				return typeof target === 'undefined' ? (
+					badge
+				) : (
+					<Popover
+						id={target}
+						label={label}
+						class="flex items-center gap-2 @max-[68rem]:min-h-8.5"
+						trigger={
+							<>
+								<span class="text-muted-foreground @max-xs:hidden @min-[68rem]:hidden">
+									Cache
+								</span>
+								{badge}
+							</>
+						}
+					>
+						<p class="max-w-sm wrap-anywhere">{label}</p>
+					</Popover>
+				);
+			}}
 		</Show>
 	);
 }

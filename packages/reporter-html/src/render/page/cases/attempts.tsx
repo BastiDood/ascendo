@@ -21,7 +21,6 @@ import { cn } from 'tailwind-variants';
 
 import { OUTCOME_ERRORED_ICON, OUTCOME_ERRORED_TEXT, PILL_BUTTON } from '#render/page/ui/marks.ts';
 
-import { DETAIL_TABLE } from './diagnostics.tsx';
 import {
 	CachedIcon,
 	GenerationIcon,
@@ -71,39 +70,50 @@ export function Attempts({ id, row, graders }: AttemptsProps) {
 		}
 	}
 
+	// The same labels head the desktop table and each narrow Condition grid.
+	const headings = (
+		<>
+			<th class="pr-4 font-semibold">Attempt</th>
+			<th class="pr-4 text-right font-semibold">Score</th>
+			<Show when={columns.has('triggers')}>
+				<th data-label="Triggers" class="pr-4 pl-3 font-semibold">
+					Triggers
+				</th>
+			</Show>
+			<Show when={columns.has('files')}>
+				<th class="pr-4 text-right font-semibold">Files</th>
+			</Show>
+			<Show when={columns.has('turns')}>
+				<th class="pr-4 text-right font-semibold">Turns</th>
+			</Show>
+			<Show when={columns.has('time')}>
+				<th class="pr-4 text-right font-semibold">Time</th>
+			</Show>
+			<Show when={columns.has('cost')}>
+				<th class="text-right font-semibold">Cost</th>
+			</Show>
+		</>
+	);
 	return (
 		<div class="text-xs">
-			<table
-				class={cn(
-					DETAIL_TABLE,
-					'attempt-summary w-full text-[0.8125rem] max-sm:[&_tr]:grid-cols-2',
-				)}
-			>
-				<thead class="text-left text-xs">
+			<table class="attempt-summary w-full whitespace-nowrap text-[0.8125rem] @max-2xl/detail:block @max-2xl/detail:text-xs @2xl/detail:[&_tr]:h-9.5">
+				<thead class="text-left text-xs @max-2xl/detail:sr-only">
 					<tr class="h-7 border-b">
 						<th class="pr-4 font-semibold">Condition</th>
-						<th class="pr-4 font-semibold">Attempt</th>
-						<th class="pr-4 text-right font-semibold">Score</th>
-						<Show when={columns.has('triggers')}>
-							<th class="pr-4 pl-3 font-semibold">Triggers</th>
-						</Show>
-						<Show when={columns.has('files')}>
-							<th class="pr-4 text-right font-semibold">Files</th>
-						</Show>
-						<Show when={columns.has('turns')}>
-							<th class="pr-4 text-right font-semibold">Turns</th>
-						</Show>
-						<Show when={columns.has('time')}>
-							<th class="pr-4 text-right font-semibold">Time</th>
-						</Show>
-						<Show when={columns.has('cost')}>
-							<th class="text-right font-semibold">Cost</th>
-						</Show>
+						{headings}
 					</tr>
 				</thead>
 				<For each={facets}>
 					{facet => (
-						<tbody class="empty:hidden">
+						<tbody
+							class={cn(
+								'empty:hidden',
+								'@max-2xl/detail:relative @max-2xl/detail:grid @max-2xl/detail:grid-flow-col @max-2xl/detail:grid-cols-[max-content] @max-2xl/detail:auto-cols-[minmax(max-content,1fr)]',
+								'@max-2xl/detail:grid-rows-[repeat(7,auto)] @max-2xl/detail:pt-8 @max-2xl/detail:mb-3.5 @max-2xl/detail:overflow-x-auto',
+								'@max-2xl/detail:[&_th[scope=rowgroup]]:absolute @max-2xl/detail:[&_th[scope=rowgroup]]:top-0 @max-2xl/detail:[&_th[scope=rowgroup]]:left-0',
+								'@max-2xl/detail:[&:not(:has(td[data-label=Triggers]:not(:empty)))_[data-label=Triggers]]:hidden!',
+							)}
+						>
 							<For each={facet.runs}>
 								{(run, index) => (
 									<AttemptRow
@@ -131,6 +141,18 @@ export function Attempts({ id, row, graders }: AttemptsProps) {
 									/>
 								)}
 							</For>
+							<Show when={facet.runs.length > 0}>
+								<tr
+									aria-hidden="true"
+									class={cn(
+										'attempt-labels hidden @max-2xl/detail:sticky @max-2xl/detail:left-0 @max-2xl/detail:order-first @max-2xl/detail:bg-popover @max-2xl/detail:text-muted-foreground',
+										ATTEMPT_COLUMN,
+										'@max-2xl/detail:*:justify-start @max-2xl/detail:*:font-normal @max-2xl/detail:*:pr-1.5 @max-xs/detail:*:pr-0.5',
+									)}
+								>
+									{headings}
+								</tr>
+							</Show>
 						</tbody>
 					)}
 				</For>
@@ -173,9 +195,9 @@ function Grades({
 
 	return (
 		<Show when={grades.size > 0}>
-			<table class="mt-3 w-full text-xs tabular-nums">
-				<thead class="border-b text-left">
-					<tr class="h-7 *:font-semibold">
+			<table class="attempt-grades mt-3 w-full text-xs tabular-nums @max-2xl/detail:block @2xl/detail:[&_tr]:h-9.5">
+				<thead class="border-b text-left @max-2xl/detail:static @max-2xl/detail:block">
+					<tr class="h-7 *:font-semibold @max-2xl/detail:flex @max-2xl/detail:justify-between">
 						<th scope="col" class="pr-4">
 							{conditionLabel(condition)} Graders
 						</th>
@@ -184,22 +206,27 @@ function Grades({
 						</th>
 					</tr>
 				</thead>
-				<tbody>
+				<tbody class="@max-2xl/detail:block">
 					{Array.from(grades, ([grader, { samples, settings }]) => (
-						<tr class={FACET_ROW}>
+						<tr
+							class={cn(
+								FACET_ROW,
+								'@max-2xl/detail:flex @max-2xl/detail:flex-wrap @max-2xl/detail:h-auto @max-2xl/detail:gap-x-1 @max-2xl/detail:gap-y-2 @max-2xl/detail:py-3',
+							)}
+						>
 							<th
 								scope="row"
-								class="min-w-28 pr-4 text-left font-normal wrap-anywhere"
+								class="min-w-28 pr-4 text-left font-normal wrap-anywhere @max-2xl/detail:basis-full @max-2xl/detail:min-w-0 @max-2xl/detail:p-0 @max-2xl/detail:text-center"
 							>
 								<code title={settings}>{grader}</code>
 							</th>
 							<For each={attempts}>
 								{run => (
-									<td class="whitespace-nowrap not-last:border-r not-last:border-border/60 not-last:pr-2 not-first-of-type:pl-2">
+									<td class="whitespace-nowrap @max-2xl/detail:flex-[1_0_3.875rem] @max-2xl/detail:border-0! @max-2xl/detail:p-0! not-last:border-r not-last:border-border/60 not-last:pr-2 not-first-of-type:pl-2">
 										<Show when={samples.get(run.attempt)} keyed>
 											{outcome => (
 												<span
-													class="flex items-center gap-1.5"
+													class="flex items-center gap-1.5 @max-2xl/detail:flex-col @max-2xl/detail:gap-0.75 @max-2xl/detail:[&_span]:gap-0.75 @max-2xl/detail:[&>span:last-child]:min-h-8 @max-2xl/detail:[&_button]:min-h-8"
 													aria-label={`${conditionLabel(condition)} Attempt ${run.attempt}`}
 												>
 													<span class="text-muted-foreground">
@@ -232,28 +259,41 @@ function Grades({
 	);
 }
 
+/** Narrow panels align the labels and each Attempt on the same metric rows. */
+const ATTEMPT_COLUMN = cn(
+	'@max-2xl/detail:grid @max-2xl/detail:grid-rows-subgrid @max-2xl/detail:row-span-full @max-2xl/detail:h-auto @max-2xl/detail:border-0',
+	'@max-2xl/detail:*:flex @max-2xl/detail:*:items-center @max-2xl/detail:*:min-h-8 @max-2xl/detail:*:border-b @max-2xl/detail:*:py-1 @max-2xl/detail:*:px-0.5',
+);
 function AttemptRow({ columns, id, run, expected, lead }: AttemptRowProps) {
 	const finished = run.status === 'interrupted' ? null : run;
 	const attempt = `${id}-${run.condition}-${run.attempt}`;
 	return (
-		<tr class={FACET_ROW}>
+		<tr
+			class={cn(
+				FACET_ROW,
+				ATTEMPT_COLUMN,
+				'@max-2xl/detail:*:justify-center @max-2xl/detail:[&>th]:border-0 @max-2xl/detail:[&>th]:p-0 @max-2xl/detail:[&>th]:min-h-0 @max-2xl/detail:[&>td:first-of-type]:items-start',
+			)}
+		>
 			{lead}
 			<td
 				class="pr-4"
 				aria-label={`${conditionLabel(run.condition)} Attempt ${run.attempt}`}
 				title={finished?.directory}
 			>
-				<span class="flex items-center gap-2">
-					<RunCell run={run} />
-					{run.attempt}
+				<span class="attempt-number flex items-center gap-2 @max-2xl/detail:flex-col @max-2xl/detail:gap-1">
+					<span class="contents @max-2xl/detail:flex @max-2xl/detail:items-center @max-2xl/detail:gap-1.5">
+						<RunCell run={run} />
+						{run.attempt}
+					</span>
 					<Show when={finished} keyed>
 						{run => (
-							<>
+							<span class="contents @max-2xl/detail:flex @max-2xl/detail:items-center @max-2xl/detail:gap-0.5 @max-xs/detail:text-[11px] @max-xs/detail:gap-0.25 empty:hidden">
 								<CachedIcon kind="session" reused={run.reused} />
 								<StaleIcon run={run} />
 								<PessimizedIcon run={run} />
 								<DisclosedIcon run={run} />
-							</>
+							</span>
 						)}
 					</Show>
 				</span>
@@ -299,7 +339,7 @@ function FinishedCells({ columns, attempt, run, expected }: FinishedCellsProps) 
 	return (
 		<>
 			<Show when={columns.has('triggers')}>
-				<td class="pr-4 pl-3 max-sm:col-span-full" data-label="Triggers">
+				<td class="pr-4 pl-3" data-label="Triggers">
 					<AttemptTriggers id={attempt} run={run} expected={expected} />
 				</td>
 			</Show>
@@ -350,7 +390,7 @@ function AttemptTriggers({
 
 	const extras = Array.from(fired, name => ({ name, fired: 1, unexpected: true as const }));
 	return (
-		<span class="flex items-center gap-1">
+		<span class="flex items-center gap-1 @max-2xl/detail:flex-col @max-2xl/detail:gap-0">
 			<For each={[results, extras]}>
 				{group => {
 					if (group.length === 0) return null;
@@ -362,7 +402,10 @@ function AttemptTriggers({
 							<PopoverButton
 								id={target}
 								label={`${kind} Triggers for ${conditionLabel(run.condition)} Attempt ${run.attempt}`}
-								class={cn(PILL_BUTTON, 'min-h-7')}
+								class={cn(
+									PILL_BUTTON,
+									'min-h-7 @max-2xl/detail:min-h-6 @max-2xl/detail:w-full @max-2xl/detail:justify-center @max-2xl/detail:[&_.badge]:px-0.75 @max-2xl/detail:[&_.badge]:gap-0.5 @max-xs/detail:[&_.badge]:px-0.5 @max-xs/detail:[&_.badge]:gap-0.25',
+								)}
 								trigger={<TriggerSummary {...triggerTotals(group, 1)} />}
 							/>
 							<TriggerPanel id={target} results={group} runs={1} />

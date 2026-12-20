@@ -56,8 +56,12 @@ const HISTORY = cn(
 	'group-has-[input[value=Plugin]:checked]/history:[&_td:not([data-comparison=Plugin])]:hidden',
 	'group-has-[input[value="Plugin_Effect"]:checked]/history:[&_td:not([data-comparison="Plugin_Effect"])]:hidden',
 );
-const GRADER_ROW = cn(SUBGRID, 'min-h-8 items-center border-t');
-const HEADING = 'col-span-4 pl-2 max-sm:col-span-3';
+const GRADER_ROW = cn(
+	SUBGRID,
+	'min-h-8 items-center border-t @max-xl/detail:gap-y-2 @max-xl/detail:py-3 @xl/detail:min-h-11',
+);
+const HEADING =
+	'col-span-4 pl-2 @max-xl/detail:col-auto @max-xl/detail:text-left @max-xl/detail:p-0';
 
 const COMPARISONS = ['Plugin Effect', 'Baseline', 'Plugin'] as const;
 const CURRENT = ['This Run'] as const;
@@ -72,7 +76,7 @@ export function GraderTable({ id, graders }: GraderProps) {
 	const [first] = graders;
 
 	return (
-		<div class="grid min-h-0 grid-cols-1 has-[>fieldset]:grid-rows-[auto_auto_minmax(0,1fr)] text-xs">
+		<div class="grader-panel grid min-h-0 grid-cols-1 has-[>fieldset]:grid-rows-[auto_auto_minmax(0,1fr)] text-xs">
 			<Show when={hasHistory}>
 				<fieldset
 					aria-label="Grader comparison"
@@ -176,14 +180,20 @@ export function GraderTable({ id, graders }: GraderProps) {
 							<div
 								class={cn(
 									POPOVER_HEADING,
-									'-mx-3 grid items-center max-sm:[&>span]:flex-wrap max-sm:[&>span]:gap-1',
+									'-mx-3 grid items-center @max-xl/detail:[&>span]:flex-wrap @max-xl/detail:[&>span]:gap-2',
 									{ '-mt-3': !hasHistory },
 								)}
 							>
 								{heading}
 							</div>
 							<div class="overflow-auto overscroll-contain">
-								<table class="[&_td]:grid [&_td]:col-span-4 [&_td]:pl-2 [&_td]:grid-cols-subgrid [&_td]:items-center max-sm:[&_td]:col-span-3 max-sm:[&_td]:gap-y-0.5 max-sm:[&_td]:py-1 max-sm:[&_.badge]:col-span-full max-sm:[&_.badge]:justify-self-end grid w-full min-w-min grid-cols-[minmax(6rem,1fr)_repeat(2,max-content_1em_max-content_max-content)] gap-x-0.75 text-right whitespace-nowrap tabular-nums max-sm:grid-cols-[minmax(6rem,1fr)_repeat(2,max-content_1em_max-content)] max-[25rem]:text-[11px]">
+								<table
+									class={cn(
+										'[&_td]:grid [&_td]:col-span-4 [&_td]:pl-2 [&_td]:grid-cols-subgrid [&_td]:items-center grid w-full min-w-min grid-cols-[minmax(6rem,1fr)_repeat(2,max-content_1em_max-content_max-content)] gap-x-0.75 text-right whitespace-nowrap tabular-nums',
+										'@max-xl/detail:grid-cols-2 @max-xl/detail:min-w-0 @max-xl/detail:gap-x-4',
+										'@max-xl/detail:[&_td]:col-auto @max-xl/detail:[&_td]:flex @max-xl/detail:[&_td]:flex-wrap @max-xl/detail:[&_td]:p-0 @max-xl/detail:[&_td]:gap-1 @max-xl/detail:[&_.badge]:ms-0.5 @xl/detail:[&_td]:pl-5',
+									)}
+								>
 									<caption class="sr-only">
 										{view} Grader mean scores and pass rates
 									</caption>
@@ -194,7 +204,7 @@ export function GraderTable({ id, graders }: GraderProps) {
 												'min-h-8 items-center *:font-medium',
 											)}
 										>
-											<th scope="col" class="text-left">
+											<th scope="col" class="text-left @max-xl/detail:hidden">
 												Grader
 											</th>
 											<th scope="col" class={HEADING}>
@@ -211,7 +221,7 @@ export function GraderTable({ id, graders }: GraderProps) {
 												<tr class={GRADER_ROW}>
 													<th
 														scope="row"
-														class="min-w-0 text-left font-normal"
+														class="min-w-0 text-left font-normal @max-xl/detail:col-span-full"
 													>
 														<GraderName grader={grader} />
 													</th>
@@ -277,7 +287,9 @@ function GraderName({ grader }: { grader: GraderComparison }) {
 	return (
 		<span class="flex items-center gap-1.5">
 			<GraderDot grader={grader} />
-			<code class="max-w-40 wrap-anywhere whitespace-normal">{grader.id}</code>
+			<code class="max-w-40 @max-xl/detail:max-w-none wrap-anywhere whitespace-normal">
+				{grader.id}
+			</code>
 		</span>
 	);
 }

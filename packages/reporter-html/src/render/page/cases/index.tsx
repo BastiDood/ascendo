@@ -21,7 +21,7 @@ import { TONE_NEUTRAL } from '@ascendo/ui/tone.ts';
 import { TriggerSummary, triggerTotals } from '@ascendo/ui/trigger.tsx';
 import type { JSX } from '@solidjs/web';
 import { For, Show } from 'solid-js';
-import { cn } from 'tailwind-variants';
+import { cn, tv } from 'tailwind-variants';
 
 import { COMPARED } from '#render/page/ui/labels.ts';
 import { PILL_BUTTON, OUTCOME_ERRORED_ICON, OUTCOME_ERRORED_TEXT } from '#render/page/ui/marks.ts';
@@ -53,19 +53,54 @@ import { shiftsOf } from './shift.ts';
 const LEGEND = 'legend-cases';
 
 const DIAGNOSTICS =
-	'case-diagnostics col-start-1 flex min-h-5 max-w-36 flex-wrap items-center gap-1 pe-2 @max-[52rem]:max-w-26';
-const SCORE = '@min-[52rem]:col-start-3 @min-[52rem]:ms-3 @6xl:ms-6';
-const COST = '@min-[52rem]:col-span-4 @min-[52rem]:col-start-4 @min-[52rem]:ms-3 @6xl:ms-6';
+	'case-diagnostics col-start-1 flex min-h-5 max-w-36 flex-wrap items-center gap-1 pe-2 @max-[68rem]:max-w-24 @max-[68rem]:pe-0 @max-[68rem]:[&_button]:min-h-8.5';
+const SCORE = '@min-[68rem]:col-start-3 @min-[68rem]:ms-3 @6xl:ms-6';
+const COST = '@min-[68rem]:col-span-4 @min-[68rem]:col-start-4 @min-[68rem]:ms-3 @6xl:ms-6';
 const PASSED = 'col-span-3 col-start-9 row-start-1 ms-2 @6xl:ms-6';
 const RUNS = '@min-[68rem]:col-start-8 @min-[68rem]:ms-6';
 const GRADERS = '@min-[68rem]:col-start-12 @min-[68rem]:ms-6';
 const TRIGGERS = '@min-[68rem]:col-start-13 @min-[68rem]:ms-6';
 const CACHE = '@min-[68rem]:col-start-14 @min-[68rem]:ms-6';
-const MOBILE_METRIC =
-	'@max-[52rem]:col-span-full @max-[52rem]:flex @max-[52rem]:flex-wrap @max-[52rem]:items-center @max-[52rem]:justify-between @max-[52rem]:gap-1 @max-[52rem]:has-[>:only-child]:hidden';
-const LABEL = 'hidden text-[11px] text-muted-foreground @max-[52rem]:block';
-const COST_VALUES =
-	'contents @max-[52rem]:grid @max-[52rem]:min-w-36 @max-[52rem]:grid-cols-[minmax(4.5ch,max-content)_0.875em_minmax(4.5ch,max-content)_1fr] @max-[52rem]:items-baseline @max-[52rem]:gap-x-0.75';
+const LABEL = 'text-muted-foreground @min-[68rem]:hidden';
+const CASE_ROW = cn(
+	'case-line col-span-full grid min-h-9 items-center border-b text-xs target:bg-muted/50',
+	'grid-cols-[auto_minmax(0,1fr)_auto] gap-2 px-3.5 pt-2 pb-3.5',
+	'@xs:@max-xl:grid-cols-[auto_minmax(0,1fr)_auto_auto]',
+	'@xl:px-4 @xl:py-2.5 @2xl:grid-cols-[auto_minmax(0,1fr)_auto_auto_auto] @2xl:gap-x-3',
+	'@min-[68rem]:grid-cols-subgrid @min-[68rem]:gap-0 @min-[68rem]:px-2 @min-[68rem]:py-1 @min-[68rem]:whitespace-nowrap',
+	'@max-[68rem]:[&_[popover]]:border-[color-mix(in_srgb,var(--foreground)_20%,var(--popover))] @max-[68rem]:[&_[popover]]:[box-shadow:0_4px_12px_rgb(0_0_0/10%),0_12px_32px_rgb(0_0_0/14%)]',
+	'@max-[68rem]:[&_[popover]]:backdrop:bg-black/14 @max-[68rem]:[&_[popover]]:backdrop:pointer-events-none',
+);
+const metric = tv({
+	base: 'flex flex-wrap items-center gap-[0.4rem] @min-[68rem]:grid @min-[68rem]:grid-cols-subgrid @min-[68rem]:gap-x-0.75',
+	variants: {
+		kind: {
+			score: cn(
+				'case-score justify-between @max-xl:[grid-area:2/1/3/-1] @xl:@max-2xl:[grid-area:2/1/3/3] @xl:justify-start @xl:gap-4',
+				'@2xl:@max-[68rem]:[grid-area:1/3/2/6] @2xl:@max-[68rem]:justify-self-end @2xl:@max-[68rem]:mr-20',
+				'@max-[68rem]:[&>div]:flex @max-[68rem]:[&>div]:w-auto! @max-[68rem]:[&>div]:flex-wrap @max-[68rem]:[&>div]:items-center @max-[68rem]:[&>div]:gap-1 @max-xs:[&>div]:ml-auto',
+				'@max-[68rem]:[&_.shift-values]:grid @max-[68rem]:[&_.shift-values]:grid-cols-[max-content_0.875em_max-content] @max-[68rem]:[&_.shift-values]:gap-0.5',
+				'@max-[68rem]:[&_svg]:block! @max-[68rem]:[&_svg]:mr-1 @max-xl:[&_svg]:w-14 @2xl:@max-[68rem]:[&_svg]:w-16 @max-[68rem]:[&_.badge]:ms-0.5',
+				SCORE,
+			),
+			cost: cn(
+				'case-cost @max-[68rem]:has-[>:only-child]:hidden @max-xs:[grid-area:3/1/4/-1] @max-xs:justify-between @xs:@max-xl:[grid-area:3/1/4/4]',
+				'@xl:@max-2xl:[grid-area:2/3] @xl:@max-[68rem]:gap-3 @2xl:@max-[68rem]:[grid-area:2/5] @2xl:@max-[68rem]:justify-self-end',
+				COST,
+			),
+			passed: cn(
+				'case-passed @max-[68rem]:has-[>:only-child]:hidden @max-[68rem]:justify-end @max-[68rem]:ms-0 @max-xs:[grid-area:4/1/5/-1]',
+				'@xs:@max-xl:[grid-area:3/4] @xl:@max-2xl:[grid-area:3/3] @xl:@max-[68rem]:justify-self-end @2xl:@max-[68rem]:[grid-area:2/4]',
+				PASSED,
+			),
+		},
+	},
+});
+const FACETS = cn(
+	'case-facets mt-1 flex flex-wrap gap-3.5 @max-xs:gap-2.5 @min-[68rem]:contents',
+	'@max-xs:[grid-area:5/1/6/-1] @xs:@max-xl:[grid-area:4/1/5/-1] @xl:@max-2xl:[grid-area:3/1/4/3] @2xl:@max-[68rem]:[grid-area:2/1/3/4]',
+	'@max-[68rem]:[&>[popover]]:@container/detail @max-[68rem]:[&>[popover]]:w-[min(46rem,100dvw-1.5rem)] @max-[68rem]:[&>[popover]]:max-w-[calc(100dvw-1.5rem)] @max-[68rem]:[&>[popover]]:max-h-[88dvh] @max-[68rem]:[&>[popover]]:before:hidden',
+);
 
 /**
  * Every case of the report, grouped by role, one line each. A role opens into its reliability and
@@ -115,7 +150,7 @@ export function CaseList({ report }: { report: Report }) {
 	const curves = curvesOf(report);
 
 	return (
-		<div class="@container overflow-x-auto text-xs">
+		<div class="@container/cases overflow-x-auto text-xs">
 			<div class="case-grid grid min-w-0 grid-cols-[max-content_minmax(0,1fr)_repeat(12,max-content)]">
 				<For each={ROLES}>
 					{role => {
@@ -310,10 +345,7 @@ function CaseLine({ row, report, columns, graders, triggerRows, findings }: Case
 	const severity = primary?.severity;
 
 	return (
-		<section
-			id={name}
-			class="case-line @max-[68rem]:gap-y-1 col-span-full grid min-h-9 grid-cols-subgrid items-center border-b px-2 py-1 text-xs whitespace-nowrap target:bg-muted/50"
-		>
+		<section id={name} class={CASE_ROW}>
 			<Show when={columns.has('diagnostics')}>
 				<div class={DIAGNOSTICS}>
 					<For each={findings}>
@@ -325,7 +357,7 @@ function CaseLine({ row, report, columns, graders, triggerRows, findings }: Case
 				<code class={diagnostic.caseId({ severity })}>{summary.id}</code>
 			</span>
 			<Show when={columns.has('measured')}>
-				<div class={cn('case-score', SCORE, MOBILE_METRIC)}>
+				<div class={metric({ kind: 'score' })}>
 					<span class={LABEL}>{COMPARED}</span>
 					<Metric
 						track
@@ -335,29 +367,21 @@ function CaseLine({ row, report, columns, graders, triggerRows, findings }: Case
 				</div>
 			</Show>
 			<Show when={columns.has('cost')}>
-				<div
-					class={cn(
-						'case-cost grid grid-cols-subgrid items-center gap-x-0.75',
-						COST,
-						MOBILE_METRIC,
-					)}
-				>
+				<div class={metric({ kind: 'cost' })}>
 					<span class={LABEL}>Cost</span>
 					<CostShift {...row.costs} />
 				</div>
 			</Show>
 			<Show when={columns.has('measured')}>
 				<span
-					class={cn(
-						'case-passed grid grid-cols-subgrid items-center gap-x-0.75 @max-[38rem]:text-[11px]',
-						PASSED,
-					)}
+					class={metric({ kind: 'passed' })}
 					title={
 						typeof interval === 'undefined'
 							? ''
 							: `The pass rate of the Plugin lies between ${formatRate(interval.lower)} and ${formatRate(interval.upper)} with ${formatRate(report.confidence)} confidence.`
 					}
 				>
+					<span class={cn(LABEL, '@max-xs:mr-auto')}>Passed</span>
 					<Metric from={passSample(reference)} to={passSample(current)} />
 				</span>
 			</Show>
@@ -369,10 +393,10 @@ function CaseLine({ row, report, columns, graders, triggerRows, findings }: Case
 					columns.has('cache')
 				}
 			>
-				<div class="case-facets contents @max-[68rem]:col-span-full @max-[68rem]:grid @max-[68rem]:grid-flow-col @max-[68rem]:auto-cols-fr @max-[68rem]:items-center @max-[68rem]:gap-2">
+				<div class={FACETS}>
 					<Show when={columns.has('runs')}>
 						<Facet
-							name={name}
+							caseId={summary.id}
 							title="Attempts"
 							available={runs.length + baseline.runs.length > 0}
 							preview={
@@ -387,7 +411,7 @@ function CaseLine({ row, report, columns, graders, triggerRows, findings }: Case
 					</Show>
 					<Show when={columns.has('graders')}>
 						<Facet
-							name={name}
+							caseId={summary.id}
 							title="Graders"
 							available={graders.length > 0}
 							preview={<GraderDots graders={graders} />}
@@ -408,7 +432,7 @@ function CaseLine({ row, report, columns, graders, triggerRows, findings }: Case
 						<div
 							class={cn(
 								TRIGGERS,
-								'case-triggers flex flex-wrap items-center gap-1 @min-[52rem]:max-w-36 @max-[52rem]:justify-center',
+								'case-triggers flex flex-wrap items-center gap-1 @max-xl:ml-auto @max-[68rem]:justify-end @max-[68rem]:empty:hidden @min-[68rem]:max-w-36',
 							)}
 						>
 							<For each={[false, true]}>
@@ -432,7 +456,10 @@ function CaseLine({ row, report, columns, graders, triggerRows, findings }: Case
 										<Popover
 											id={`${label}-${name}`}
 											label={label}
-											class={cn(PILL_BUTTON, 'min-h-7 gap-1')}
+											class={cn(
+												PILL_BUTTON,
+												'min-h-7 gap-1 @max-[68rem]:min-h-8.5',
+											)}
 											trigger={
 												<>
 													<Show when={first.source === 'Pin'}>Pin</Show>
@@ -452,22 +479,28 @@ function CaseLine({ row, report, columns, graders, triggerRows, findings }: Case
 							</For>
 						</div>
 					</Show>
-					<Show when={columns.has('cache')}>
-						<span class={cn(CACHE, 'case-cache flex justify-center')}>
-							<GenerationIcon
-								condition="plugin"
-								generation={summary.generations.plugin}
-							/>
-						</span>
-					</Show>
 				</div>
+				<Show when={columns.has('cache')}>
+					<span
+						class={cn(
+							CACHE,
+							'case-cache flex justify-center @max-[68rem]:justify-self-end @max-xs:[grid-area:1/3] @xs:@max-xl:[grid-area:1/4] @xl:@max-2xl:[grid-area:1/3] @2xl:@max-[68rem]:[grid-area:1/5]',
+						)}
+					>
+						<GenerationIcon
+							target={`cache-${name}`}
+							condition="plugin"
+							generation={summary.generations.plugin}
+						/>
+					</span>
+				</Show>
 			</Show>
 		</section>
 	);
 }
 
 interface FacetProps {
-	readonly name: string;
+	readonly caseId: string;
 	readonly title: string;
 	readonly available: boolean;
 	readonly preview: JSX.Element;
@@ -475,28 +508,41 @@ interface FacetProps {
 }
 
 /** Keep the Case and its neighbors in place while the User inspects the evidence. */
-function Facet({ name, title, available, preview, children }: FacetProps) {
+function Facet({ caseId, title, available, preview, children }: FacetProps) {
+	const target = `${title}-case-${caseId}`;
 	const slot = title === 'Attempts' ? RUNS : GRADERS;
 	return (
-		<Show when={available} fallback={<span class={slot} />}>
+		<Show when={available} fallback={<span class={cn(slot, '@max-[68rem]:hidden')} />}>
 			<Popover
-				id={`${title}-${name}`}
+				id={target}
 				label={title}
 				class={cn(
 					slot,
-					'case-facet flex min-h-7 w-fit max-w-full items-center gap-1 rounded-md border px-1.5 py-0.5 hover:bg-muted @max-[52rem]:w-full @max-[52rem]:flex-wrap @max-[52rem]:justify-center @max-[38rem]:self-stretch',
+					'case-facet flex min-h-7 w-fit max-w-full items-center gap-1 rounded-md border px-1.5 py-0.5 hover:bg-muted',
+					'@max-[68rem]:min-w-0 @max-[68rem]:justify-center @max-[68rem]:py-1 @max-xl:flex-col @max-xl:px-1 @max-xl:basis-22 @max-xs:basis-18 @xl:@max-[68rem]:flex-wrap @xl:@max-[68rem]:min-h-9',
 				)}
 				trigger={
 					<>
-						<span class="hidden text-[11px] text-muted-foreground @min-[38rem]:@max-[68rem]:block">
-							{title}
-						</span>
-						<span class="flex max-w-full flex-wrap items-center justify-center gap-1 *:max-w-full">
+						<span class={LABEL}>{title}</span>
+						<span class="flex max-w-full flex-wrap items-center justify-center gap-1 *:max-w-full @max-xl:flex-1">
 							{preview}
 						</span>
 					</>
 				}
 			>
+				<div class="sticky top-0 z-2 -mx-3 mb-3 flex items-center justify-between gap-3 border-b bg-popover px-3 py-1.5 text-[0.8125rem] @min-[68rem]/cases:hidden">
+					<strong>{title}</strong>
+					<code class="min-w-0 wrap-anywhere">{caseId}</code>
+					<button
+						type="button"
+						aria-label="Close"
+						popovertarget={encodeURIComponent(target)}
+						popovertargetaction="hide"
+						class="flex size-9 shrink-0 items-center justify-center"
+					>
+						<span class="icon-[lucide--x]" />
+					</button>
+				</div>
 				{children}
 			</Popover>
 		</Show>
@@ -508,11 +554,13 @@ function CostShift({ from, to }: { from: number | null; to: number | null }) {
 	if (from !== null && to !== null) {
 		const delta = to - from;
 		return (
-			<span class={COST_VALUES}>
+			<span class="flex flex-wrap items-center gap-1 @min-[68rem]:contents">
 				<span class="justify-self-end text-muted-foreground">{formatDollars(from)}</span>
 				<span class="justify-self-center text-muted-foreground">{'\u2192'}</span>
 				<span class="justify-self-start">{formatDollars(to)}</span>
-				<span class={changeBadge(-delta)}>{formatDollarChange(delta)}</span>
+				<span class={cn(changeBadge(-delta), '@max-[68rem]:ms-0.5')}>
+					{formatDollarChange(delta)}
+				</span>
 			</span>
 		);
 	}
@@ -532,7 +580,7 @@ function CostShift({ from, to }: { from: number | null; to: number | null }) {
 	}
 
 	return (
-		<span class={cn(COST_VALUES, 'text-muted-foreground')} title={title}>
+		<span class={cn('contents', 'text-muted-foreground')} title={title}>
 			<span class={alignment}>{formatDollars(value)}</span>
 		</span>
 	);
