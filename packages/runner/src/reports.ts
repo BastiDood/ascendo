@@ -4,7 +4,13 @@ import { settleAll } from '@ascendo/adapter/settle';
 import { AscendoError } from '@ascendo/core';
 
 import { reportsDirectory } from '#artifacts.ts';
-import { listReports as entries, type HarnessReport, loadReport, validHarness } from '#report.ts';
+import {
+	listReports as entries,
+	type HarnessReport,
+	loadReport,
+	uniqueMatch,
+	validHarness,
+} from '#report.ts';
 import { ifExists } from '#run/files.ts';
 import { shareCheckout } from '#run/lock/index.ts';
 
@@ -66,15 +72,7 @@ export async function readReport({
 	}
 
 	const prefix = id.toLowerCase();
-	const matches = await entries(root, harness, { prefix });
-	const [entry] = matches;
-	if (typeof entry === 'undefined') throw new AscendoError(`No report matches \`${prefix}\`.`);
-	if (matches.length > 1) {
-		throw new AscendoError(
-			`Ambiguous report ID \`${prefix}\`: ${matches.map(({ id }) => `\`${id}\``).join(', ')}.`,
-		);
-	}
-
+	const entry = uniqueMatch(await entries(root, harness, { prefix }), prefix);
 	const document = await loadReport(harness, entry, signal);
 	if (typeof document === 'undefined') {
 		throw new AscendoError(`Invalid report at \`${entry.file}\`.`);

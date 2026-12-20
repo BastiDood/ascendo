@@ -71,6 +71,16 @@ export function reportFilesOf(directory: string, names: Iterable<string>, prefix
 	);
 }
 
+/** A report ID prefix selects one report. Several matches never resolve to one of them. */
+export function uniqueMatch(matches: readonly ReportFile[], prefix: string) {
+	const [entry, ...rest] = matches;
+	if (typeof entry === 'undefined') throw new AscendoError(`No report matches \`${prefix}\`.`);
+	if (rest.length === 0) return entry;
+	throw new AscendoError(
+		`Ambiguous report ID \`${prefix}\`: ${matches.map(({ id }) => `\`${id}\``).join(', ')}.`,
+	);
+}
+
 /** Round-trip the compact UTC timestamp shared by reports and Pins. */
 export function parseTimestamp(timestamp: string) {
 	let instant: Temporal.Instant;

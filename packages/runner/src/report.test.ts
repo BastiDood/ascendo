@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { reportFilesOf } from './report.ts';
+import { reportFilesOf, uniqueMatch } from './report.ts';
 
 test('report lookup keeps all matches for a prefix in chronological order from newest', () => {
 	expect.assertions(1);
@@ -31,4 +31,18 @@ test('local reports sort by start time across different precisions and Modes', (
 		'2026-01-01T00:00:00.000001Z',
 		'2026-01-01T00:00:00Z',
 	]);
+});
+
+test('a report ID prefix resolves only to its one match', () => {
+	expect.assertions(3);
+	const first = 'ab'.repeat(16);
+	const second = 'ac'.repeat(16);
+	const names = [
+		`2026-01-01T000000Z-full-${first}.json`,
+		`2026-01-02T000000Z-lite-${second}.json`,
+	];
+	const { id } = uniqueMatch(reportFilesOf('reports', names, 'ab'), 'ab');
+	expect(id).toBe(first);
+	expect(() => uniqueMatch(reportFilesOf('reports', names, 'a'), 'a')).toThrow(/Ambiguous/v);
+	expect(() => uniqueMatch(reportFilesOf('reports', names, 'f'), 'f')).toThrow(/No report/v);
 });
