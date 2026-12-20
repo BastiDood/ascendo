@@ -3,7 +3,7 @@ import { dirname, join, parse } from 'node:path';
 
 import type { Report } from '@ascendo/reporter';
 
-import type { RenderDocument, ReportAssets } from './render/contract.ts';
+import type { Renderer } from './render/contract.ts';
 
 /** The directory of the script and the stylesheet that the pages of every harness share. */
 const ASSETS = 'assets';
@@ -19,11 +19,6 @@ interface Layout extends Pick<WrittenReport, 'harness' | 'file'> {
 	/** The names of the shared assets. */
 	readonly script: string;
 	readonly stylesheet: string;
-}
-
-interface Renderer {
-	readonly assets: ReportAssets;
-	readonly renderDocument: RenderDocument;
 }
 
 export async function writeReports(

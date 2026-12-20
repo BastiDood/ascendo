@@ -43,6 +43,8 @@ Each page is static HTML. Its popovers use the `popover` attribute with CSS anch
 
 Solid compiles the same components for the server and the browser. Both targets emit hydration keys for the islands. The writer receives the renderer and the two browser assets together. It writes only the report directory. It needs no development server.
 
+The package entry loads the renderer on the first nonempty batch of reports. A caller that needs the document or the browser assets directly can import `@ascendo/reporter-html/render`. Both paths share one renderer per module cache. The CLI loads both entries before the Suite runs so that a broken installation fails before a paid Session.
+
 - In the workspace each fresh Invocation builds the browser assets in memory. A Node load hook compiles the server components from the current sources of the reporter and `@ascendo/ui`. Editing either package takes effect on the next Invocation without a watcher.
 - At publication the build compiles the server components and embeds the matching browser assets in the package. The installed reporter renders the supplied report at runtime. It loads no compiler and registers no Node hook.
 - The build takes the UI components from source. The reporter declares the runtime imports of those components directly. Its public declarations require no component sources or DOM types.

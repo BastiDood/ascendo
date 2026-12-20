@@ -5,9 +5,12 @@ import { defineConfig } from 'tsdown';
 import { buildAssets } from './src/render/assets.ts';
 import { solid } from './src/render/plugins.ts';
 
-const renderer = fileURLToPath(new URL('src/render/index.ts', import.meta.url));
-
 export default defineConfig({
+	entry: { index: 'src/index.ts', render: 'src/render/index.ts' },
+	alias: {
+		'#render/development.ts': fileURLToPath(import.meta.resolve('#render/production.ts')),
+	},
+	define: { REPORT_ASSETS: JSON.stringify(await buildAssets()) },
 	failOnWarn: true,
 	suppressWarnings: 'tsrs support is highly experimental',
 	dts: { generator: 'tsrs' },
@@ -17,20 +20,5 @@ export default defineConfig({
 		onlyBundle: [],
 		neverBundle: ['@solidjs/compiler', '@tailwindcss/postcss', 'postcss', 'rolldown'],
 	},
-	plugins: [
-		solid('ssr'),
-		{
-			name: 'precompile-report',
-			async load(id) {
-				if (id !== renderer) return null;
-
-				const assets = await buildAssets();
-				return `
-					import { renderDocument } from '#html/index.tsx';
-					export async function loadDocument() { return renderDocument; }
-					export async function buildAssets() { return ${JSON.stringify(assets)}; }
-				`;
-			},
-		},
-	],
+	plugins: [solid('ssr')],
 });

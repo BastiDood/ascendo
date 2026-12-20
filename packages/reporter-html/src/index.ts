@@ -1,7 +1,5 @@
-import { buildAssets, loadDocument } from './render/index.ts';
 import { writeReports, type WrittenReport } from './write.ts';
 
-export { buildAssets, loadDocument } from './render/index.ts';
 export type { Asset, AssetLinks, ReportAssets } from './render/contract.ts';
 
 /**
@@ -11,6 +9,6 @@ export type { Asset, AssetLinks, ReportAssets } from './render/contract.ts';
 export async function writeHtmlReports(directory: string, reports: readonly WrittenReport[]) {
 	if (reports.length === 0) return [];
 
-	const [assets, renderDocument] = await Promise.all([buildAssets(), loadDocument()]);
-	return await writeReports(directory, reports, { assets, renderDocument });
+	const renderer = await import('./render/index.ts');
+	return await writeReports(directory, reports, renderer);
 }

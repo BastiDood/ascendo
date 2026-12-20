@@ -8,5 +8,11 @@ export async function importHtmlReporter() {
 		}
 		throw error;
 	}
-	return await import('@ascendo/reporter-html');
+
+	// Check the lazy renderer before the Suite starts any paid Sessions.
+	const [reporter] = await Promise.all([
+		import('@ascendo/reporter-html'),
+		import('@ascendo/reporter-html/render'),
+	]);
+	return reporter;
 }

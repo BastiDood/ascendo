@@ -18,4 +18,7 @@ export interface ReportAssets {
 	readonly stylesheet: Asset;
 }
 
-export type RenderDocument = (report: Report, links: AssetLinks) => string;
+export interface Renderer {
+	readonly assets: ReportAssets;
+	readonly renderDocument: (report: Report, links: AssetLinks) => string;
+}
