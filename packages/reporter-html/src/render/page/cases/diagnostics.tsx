@@ -17,8 +17,8 @@ import type { JSX } from '@solidjs/web';
 import { Show } from 'solid-js';
 import { cn, tv } from 'tailwind-variants';
 
-import { AttemptPills } from '#html/client/ui/attempts.tsx';
-import { COMPARED, PINNED_TO_CURRENT } from '#html/client/ui/labels.ts';
+import { AttemptPills } from '#render/page/ui/attempts.tsx';
+import { COMPARED, PINNED_TO_CURRENT } from '#render/page/ui/labels.ts';
 import {
 	PILL_BUTTON,
 	CRITICAL,
@@ -27,7 +27,7 @@ import {
 	UNRESOLVED,
 	OUTCOME_ERRORED_ICON,
 	OUTCOME_ERRORED_TEXT,
-} from '#html/client/ui/marks.ts';
+} from '#render/page/ui/marks.ts';
 
 import { Metric } from './graders.tsx';
 import { changeSample, passSample } from './metrics.ts';

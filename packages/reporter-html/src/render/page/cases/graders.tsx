@@ -7,8 +7,8 @@ import type { JSX } from '@solidjs/web';
 import { Show } from 'solid-js';
 import { cn, tv } from 'tailwind-variants';
 
-import { ComparisonLabel } from '#html/client/ui/comparison.tsx';
-import { COMPARED, PINNED_TO_CURRENT } from '#html/client/ui/labels.ts';
+import { ComparisonLabel } from '#render/page/ui/comparison.tsx';
+import { COMPARED, PINNED_TO_CURRENT } from '#render/page/ui/labels.ts';
 
 import {
 	changeSample,

@@ -11,7 +11,7 @@ import { Value } from '@ascendo/ui/value.tsx';
 import { Show } from 'solid-js';
 import type { JsonValue } from 'type-fest';
 
-import { DateTime } from '#html/client/date-time.tsx';
+import { DateTime } from '#render/page/date-time.tsx';
 
 /** The pinned report and when it started. */
 export function PinIdentity({ pin }: { pin: PinComparison }) {

@@ -23,7 +23,7 @@ import {
 	OUTCOME_INTERRUPTED_ICON,
 	OUTCOME_ERRORED_TEXT,
 	OUTCOME_ERRORED_ICON,
-} from '#html/client/ui/marks.ts';
+} from '#render/page/ui/marks.ts';
 
 import { attemptLabel } from './runs.ts';
 

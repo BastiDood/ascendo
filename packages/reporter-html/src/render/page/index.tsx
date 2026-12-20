@@ -31,12 +31,21 @@ export function Page({ report }: ReportProps) {
 	);
 }
 
-export const sections = {
-	summary: Header,
-	'summary/settings': Settings,
-	verdicts: Verdicts,
-	cases: Cases,
-} satisfies Record<ReportSection, (props: ReportProps) => JSX.Element>;
+export function sectionOf(section: ReportSection) {
+	switch (section) {
+		case 'summary':
+			return Header;
+		case 'summary/settings':
+			return Settings;
+		case 'verdicts':
+			return Verdicts;
+		case 'cases':
+			return Cases;
+		// oxlint-disable-next-line typescript/switch-exhaustiveness-check -- JavaScript callers can supply unknown section paths.
+		default:
+			throw new RangeError(`Unknown report section: ${String(section satisfies never)}`);
+	}
+}
 
 /** The identity and totals of the report stay visible as the reader scrolls through cases. */
 function Header({ report }: ReportProps) {

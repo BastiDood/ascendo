@@ -2,13 +2,15 @@ import { fileURLToPath } from 'node:url';
 
 import { defineConfig } from 'tsdown';
 
-import { buildAssets } from './src/render/assets.ts';
-import { SOLID } from './src/render/plugins.ts';
+import { buildAssets } from './src/render/compile/assets.ts';
+import { SOLID } from './src/render/compile/plugins.ts';
 
 export default defineConfig({
 	entry: { index: 'src/index.ts', render: 'src/render/index.ts', browser: 'src/browser.ts' },
 	alias: {
-		'#render/development.ts': fileURLToPath(import.meta.resolve('#render/production.ts')),
+		'#render/compile/development.ts': fileURLToPath(
+			import.meta.resolve('#render/compile/production.ts'),
+		),
 	},
 	define: { REPORT_ASSETS: JSON.stringify(await buildAssets()) },
 	failOnWarn: true,

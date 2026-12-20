@@ -1,3 +1,0 @@
-@import 'tailwindcss' source('.');
-@plugin '@iconify/tailwind4';
-@import '@ascendo/ui/theme.css';

@@ -2,11 +2,12 @@ import { fileURLToPath } from 'node:url';
 
 import { build } from 'rolldown';
 
-import type { BrowserBundle } from './contract.ts';
+import type { BrowserBundle } from '#render/contract.ts';
+
 import { TAILWIND } from './plugins.ts';
 
 /** The browser entry. It imports the stylesheet, so that one build makes both. */
-const CLIENT = fileURLToPath(import.meta.resolve('#html/client/index.ts'));
+const CLIENT = fileURLToPath(import.meta.resolve('./browser.ts'));
 
 /** A classic script because a page opened from the file system cannot load a module script. */
 export async function buildAssets() {

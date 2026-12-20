@@ -16,8 +16,8 @@ import { fsum } from 'd3-array';
 import { Show } from 'solid-js';
 import { cn } from 'tailwind-variants';
 
-import { AttemptPills } from '#html/client/ui/attempts.tsx';
-import { PILL_BUTTON, CRITICAL, ELEVATED_BADGE, UNRESOLVED } from '#html/client/ui/marks.ts';
+import { AttemptPills } from '#render/page/ui/attempts.tsx';
+import { PILL_BUTTON, CRITICAL, ELEVATED_BADGE, UNRESOLVED } from '#render/page/ui/marks.ts';
 
 import { kindsOf, sumOf, Usage } from './usage.tsx';
 

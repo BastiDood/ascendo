@@ -6,9 +6,9 @@ import { transformSync } from 'rolldown/utils';
 import { compileSolid } from './compile.ts';
 
 /** Limit the development hook to the two component trees in the workspace. */
-const { href: REPORTER } = new URL('./', import.meta.resolve('#html/index.tsx'));
+const { href: REPORTER } = new URL('./', import.meta.resolve('#render/document.tsx'));
 const { href: UI } = new URL('./', import.meta.resolve('@ascendo/ui/tone.ts'));
-const COMPONENTS = [REPORTER, UI];
+const { href: COMPILE } = new URL('./', import.meta.url);
 
 const decoder = new TextDecoder();
 
@@ -19,7 +19,8 @@ const decoder = new TextDecoder();
 registerHooks({
 	load(url, context, next) {
 		const jsx = url.endsWith('.tsx');
-		const component = COMPONENTS.some(directory => url.startsWith(directory));
+		const component =
+			url.startsWith(UI) || (url.startsWith(REPORTER) && !url.startsWith(COMPILE));
 		const compiles = component && (jsx || url.endsWith('.ts'));
 		if (!compiles) return next(url, context);
 

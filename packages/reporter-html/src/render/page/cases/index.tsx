@@ -23,8 +23,8 @@ import type { JSX } from '@solidjs/web';
 import { Show } from 'solid-js';
 import { cn } from 'tailwind-variants';
 
-import { COMPARED } from '#html/client/ui/labels.ts';
-import { PILL_BUTTON, OUTCOME_ERRORED_ICON, OUTCOME_ERRORED_TEXT } from '#html/client/ui/marks.ts';
+import { COMPARED } from '#render/page/ui/labels.ts';
+import { PILL_BUTTON, OUTCOME_ERRORED_ICON, OUTCOME_ERRORED_TEXT } from '#render/page/ui/marks.ts';
 
 import { Attempts } from './attempts.tsx';
 import {

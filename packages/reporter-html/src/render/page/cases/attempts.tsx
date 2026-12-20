@@ -19,7 +19,7 @@ import { fsum } from 'd3-array';
 import { Show } from 'solid-js';
 import { cn } from 'tailwind-variants';
 
-import { OUTCOME_ERRORED_ICON, OUTCOME_ERRORED_TEXT, PILL_BUTTON } from '#html/client/ui/marks.ts';
+import { OUTCOME_ERRORED_ICON, OUTCOME_ERRORED_TEXT, PILL_BUTTON } from '#render/page/ui/marks.ts';
 
 import { DETAIL_TABLE } from './diagnostics.tsx';
 import {
