@@ -41,6 +41,8 @@ Each page is static HTML. Its popovers use the `popover` attribute with CSS anch
 
 ## Compilation
 
+Solid compiles the same components for the server and the browser. Both targets emit hydration keys for the islands. The writer receives the renderer and the two browser assets together. It writes only the report directory. It needs no development server.
+
 The reporter compiles its components from their sources on each invocation. It does so in the same way in the workspace and in the published package. A change to a component thus takes effect on the next invocation. No build output goes stale.
 
 - The reporter imports the server entry after it registers a load hook. The hook compiles each component of the package and of `@ascendo/ui` as Node loads it. Solid compiles the JSX for the server. Rolldown strips the types. Node resolves the imports of the components as usual. Nothing reaches the disk.

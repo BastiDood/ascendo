@@ -3,13 +3,12 @@ import { dirname, join, parse } from 'node:path';
 
 import type { Report } from '@ascendo/reporter';
 
-import { buildAssets } from './assets.ts';
-import { loadDocument } from './render.ts';
+import type { RenderDocument, ReportAssets } from './render/contract.ts';
 
 /** The directory of the script and the stylesheet that the pages of every harness share. */
 const ASSETS = 'assets';
 
-interface WrittenReport {
+export interface WrittenReport {
 	readonly harness: string;
 	/** The JSON file of the report, which names its page. */
 	readonly file: string;
@@ -22,18 +21,16 @@ interface Layout extends Pick<WrittenReport, 'harness' | 'file'> {
 	readonly stylesheet: string;
 }
 
-/**
- * Each report as an HTML page. The pages of one version share a script and a stylesheet. Each page
- * links them relatively. The directory thus stays portable as a whole.
- */
-export async function writeHtmlReports(directory: string, reports: readonly WrittenReport[]) {
-	if (reports.length === 0) return [];
+interface Renderer {
+	readonly assets: ReportAssets;
+	readonly renderDocument: RenderDocument;
+}
 
-	const [{ script, stylesheet }, renderDocument] = await Promise.all([
-		buildAssets(),
-		loadDocument(),
-	]);
-
+export async function writeReports(
+	directory: string,
+	reports: readonly WrittenReport[],
+	{ assets: { script, stylesheet }, renderDocument }: Renderer,
+) {
 	const assets = join(directory, ASSETS);
 	await mkdir(assets, { recursive: true });
 	await finishWrites(

@@ -25,7 +25,7 @@ export default defineConfig({
 	overrides: [
 		{
 			// Node runs the hooks of `registerHooks` synchronously. The hook therefore compiles synchronously.
-			files: ['packages/reporter-html/src/hooks.ts'],
+			files: ['packages/reporter-html/src/render/hooks.ts'],
 			rules: { 'node/no-sync': 'off' },
 		},
 	],

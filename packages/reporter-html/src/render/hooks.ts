@@ -5,10 +5,7 @@ import { transformSync } from 'rolldown/utils';
 
 import { compileSolid } from './compile.ts';
 
-/**
- * The components of this package and of `@ascendo/ui`, which both ship as sources. Their imports stay
- * below these directories or name a package.
- */
+/** Limit the development hook to the two component trees in the workspace. */
 const { href: REPORTER } = new URL('./', import.meta.resolve('#html/index.tsx'));
 const { href: UI } = new URL('./', import.meta.resolve('@ascendo/ui/tone.ts'));
 const COMPONENTS = [REPORTER, UI];

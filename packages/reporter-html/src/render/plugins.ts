@@ -6,16 +6,18 @@ import type { Plugin } from 'rolldown';
 
 import { compileSolid } from './compile.ts';
 
-/** Solid compiles the JSX of each component for hydration. Rolldown then strips the types. */
-export const SOLID = {
-	name: 'solid',
-	transform: {
-		filter: { id: /\.tsx$/v },
-		handler(source, filename) {
-			return { code: compileSolid({ source, filename, generate: 'dom' }), moduleType: 'ts' };
+/** Compile the same components for server rendering and browser hydration. */
+export function solid(generate: 'dom' | 'ssr') {
+	return {
+		name: 'solid',
+		transform: {
+			filter: { id: /\.tsx$/v },
+			handler(source, filename) {
+				return { code: compileSolid({ source, filename, generate }), moduleType: 'ts' };
+			},
 		},
-	},
-} satisfies Plugin;
+	} satisfies Plugin;
+}
 
 /**
  * Tailwind builds each imported stylesheet from the classes of the sources that it names. The
