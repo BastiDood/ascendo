@@ -1,3 +1,4 @@
+import type { Memo } from '@ascendo/adapter/memo';
 import type { Runtime } from '@ascendo/core';
 import type { Scheduling } from '@ascendo/core/harness';
 
@@ -6,7 +7,6 @@ import type { Condition } from './condition.ts';
 import type { Case, Turn } from './discover/index.ts';
 import type { CodeDigests, JudgeDigests } from './grade/index.ts';
 import type { Recording } from './history/index.ts';
-import type { Memo } from './memo.ts';
 import type { ExcerptIndex } from './observe/index.ts';
 import type { PathTrie } from './observe/mention.ts';
 import type { Chain, TurnJob } from './plan/index.ts';

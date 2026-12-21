@@ -1,6 +1,7 @@
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import { Memo } from '@ascendo/adapter/memo';
 import type { JsonObject } from 'type-fest';
 
 import {
@@ -11,7 +12,6 @@ import {
 } from '#run/digest/index.ts';
 import type { Case } from '#run/discover/index.ts';
 import { ifExists } from '#run/files.ts';
-import { Memo } from '#run/memo.ts';
 import type { Server } from '#run/servers/index.ts';
 import { NORMALIZATION_VERSION } from '#run/trace.ts';
 

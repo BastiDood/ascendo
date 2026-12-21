@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 
+import { Memo } from '@ascendo/adapter/memo';
 import type { PluginScope } from '@ascendo/core/harness';
 
 import { artifactsDirectory } from '#artifacts.ts';
@@ -7,7 +8,6 @@ import { artifactsDirectory } from '#artifacts.ts';
 import { digestServer, ImportRecorder } from './digest/index.ts';
 import { discoverSuite, type DiscoveredPlugin } from './discover/index.ts';
 import type { DigestedServer, ObservedCopy } from './invocation.ts';
-import { Memo } from './memo.ts';
 import { excerptIndexOf } from './observe/index.ts';
 import { pathTrieOf } from './observe/mention.ts';
 import {

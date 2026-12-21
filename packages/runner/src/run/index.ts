@@ -1,5 +1,6 @@
 import { basename, join } from 'node:path';
 
+import { Memo } from '@ascendo/adapter/memo';
 import { settleAll } from '@ascendo/adapter/settle';
 import type { Harness, RateLimit } from '@ascendo/core/harness';
 import type { RunRecord } from '@ascendo/reporter';
@@ -15,7 +16,6 @@ import { observationDigests } from './generation.ts';
 import { codeDigests, graderSources, judgeDigests } from './grade/index.ts';
 import type { Invocation, ObservedCopy } from './invocation.ts';
 import { Ledger } from './ledger.ts';
-import { Memo } from './memo.ts';
 import { maxRunsOf, type Mode } from './mode.ts';
 import { preparePins, type PreparePin } from './pin/prepare/index.ts';
 import { planChains, planKey, type Chain, type PlannedTurn } from './plan/index.ts';

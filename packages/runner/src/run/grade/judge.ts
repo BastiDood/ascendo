@@ -1,6 +1,7 @@
 import { constants, cp, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import { Memo } from '@ascendo/adapter/memo';
 import { redactValue } from '@ascendo/adapter/redact';
 import { settleAll } from '@ascendo/adapter/settle';
 import { AscendoError } from '@ascendo/core';
@@ -13,7 +14,6 @@ import type { Sandbox } from '#run/agent/index.ts';
 import { digestValue } from '#run/digest/index.ts';
 import { ownOverrides, type Judge } from '#run/discover/index.ts';
 import { emptySessionDirectories, type SessionPaths } from '#run/homes.ts';
-import { Memo } from '#run/memo.ts';
 import { castVotes } from '#run/schedule.ts';
 import { describeSession, ownTotals, type SessionDescription, type Totals } from '#run/session.ts';
 import type { HarnessSettings } from '#run/settings.ts';

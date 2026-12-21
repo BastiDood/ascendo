@@ -6,6 +6,7 @@ export default defineConfig({
 		files: 'src/files.ts',
 		lines: 'src/lines.ts',
 		mcp: 'src/mcp.ts',
+		memo: 'src/memo.ts',
 		order: 'src/order.ts',
 		paths: 'src/paths.ts',
 		plugin: 'src/plugin/index.ts',

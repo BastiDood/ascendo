@@ -1,10 +1,10 @@
+import { Memo } from '@ascendo/adapter/memo';
 import type { LoadedPlugin } from '@ascendo/core/harness';
 import type { PlannedInputs } from '@ascendo/reporter';
 
 import type { ModuleGraph } from '#run/digest/index.ts';
 import type { Case } from '#run/discover/index.ts';
 import type { Invocation } from '#run/invocation.ts';
-import { Memo } from '#run/memo.ts';
 import { pinConflictOf } from '#run/pin/guard.ts';
 import { readPin } from '#run/pin/history.ts';
 

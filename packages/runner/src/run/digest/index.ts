@@ -1,10 +1,10 @@
 import { readFile, stat } from 'node:fs/promises';
 import { relative, resolve } from 'node:path';
 
+import { Memo } from '@ascendo/adapter/memo';
 import { posixBelow, toPosix } from '@ascendo/adapter/paths';
 
 import { ifExists, listFiles } from '#run/files.ts';
-import { Memo } from '#run/memo.ts';
 import type { ServerFiles } from '#suite/servers.ts';
 
 import { digestEntries, digestSources, digestValue, hashFile, workspaceHashes } from './hash.ts';

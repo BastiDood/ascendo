@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { settleAll, settledValue } from '@ascendo/adapter/settle';
+import { once, settleAll, settledValue } from '@ascendo/adapter/settle';
 import type {
 	CallRecord,
 	NativeSources,
@@ -15,7 +15,6 @@ import { z } from 'zod';
 import type { AgentResult } from './agent/index.ts';
 import { replaceLocations, type Locations } from './history/index.ts';
 import { skillsOf } from './invoked.ts';
-import { Memo } from './memo.ts';
 import { forEachInPool } from './pool/index.ts';
 import { ResponseBlock } from './servers/tools/parse.ts';
 
@@ -103,36 +102,26 @@ export async function readEvidence(directory: string) {
 	return { open, calls, skills, dispatches, tools };
 
 	function open<Entry>(decode: (value: unknown) => Entry) {
-		const files = new Memo(async (path: string) => {
-			const contents = await readFile(path, 'utf8');
-			const entries: Entry[] = [];
-			for (const line of contents.split('\n')) {
-				if (line === '') continue;
-
-				const value: unknown = JSON.parse(line);
-				entries.push(decode(value));
-			}
-
-			return Object.freeze(entries);
-		});
-
+		const readLog = reader(join(directory, LOG));
 		const transcripts = new Map<string, NativeTranscript<Entry>>();
 		for (const [index, history] of histories.entries()) {
 			const { id } = history;
 			if (transcripts.has(id)) throw new TypeError(`Repeated transcript \`${id}\`.`);
 			transcripts.set(id, {
 				...history,
-				read: async () => await files.get(join(directory, TRANSCRIPTS, `${index}.jsonl`)),
+				read: reader(join(directory, TRANSCRIPTS, `${index}.jsonl`)),
 			});
 		}
 
 		return {
 			...identity,
 			transcripts,
-			log,
+			log: readLog,
 			async read({ source, line }) {
 				const entries =
-					source.kind === 'log' ? await log() : await transcripts.get(source.id)?.read();
+					source.kind === 'log'
+						? await readLog()
+						: await transcripts.get(source.id)?.read();
 				const entry = entries?.[line - 1];
 				if (typeof entry === 'undefined') {
 					throw new RangeError('No native entry at this position.');
@@ -141,8 +130,18 @@ export async function readEvidence(directory: string) {
 			},
 		} satisfies NativeSources<Entry>;
 
-		async function log() {
-			return await files.get(join(directory, LOG));
+		function reader(path: string) {
+			return once(async () => {
+				const text = await readFile(path, 'utf8');
+				const entries: Entry[] = [];
+				for (const line of text.split('\n')) {
+					if (line === '') continue;
+
+					const value: unknown = JSON.parse(line);
+					entries.push(decode(value));
+				}
+				return Object.freeze(entries);
+			});
 		}
 	}
 }

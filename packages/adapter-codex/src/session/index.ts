@@ -3,6 +3,7 @@ import { basename, dirname, join } from 'node:path';
 
 import { ifExists } from '@ascendo/adapter/files';
 import { redact } from '@ascendo/adapter/redact';
+import { once } from '@ascendo/adapter/settle';
 import type { AgentRun, Totals } from '@ascendo/core/harness';
 import {
 	Codex,
@@ -37,7 +38,7 @@ export interface Sandbox {
 	/** The variables of the host that every session gets, read once from the host. */
 	readonly host: Readonly<Record<string, string>>;
 	/** The `SKILL.md` files of the user that every session disables, listed once from the host. */
-	readonly userSkills: UserSkills;
+	readonly userSkills: () => Promise<readonly string[]>;
 	/** What every session of the harness starts from, which the overrides of a session change. */
 	readonly settings: CodexSettings;
 	/** The manifests that each install writes, read once per plugin. */
@@ -75,29 +76,20 @@ export function sessionSettings({ settings }: Pick<Sandbox, 'settings'>, overrid
  * removes that root. Each session therefore disables each skill below it. Elsewhere, Codex finds the
  * root through `HOME`, which is the home of the session.
  */
-export class UserSkills {
-	readonly #profile: string | undefined;
-	#listed: Promise<readonly string[]> | undefined;
+export function userSkills({ USERPROFILE: profile }: Readonly<Record<string, string | undefined>>) {
+	return once(async () => {
+		if (process.platform !== 'win32' || typeof profile === 'undefined' || profile === '') {
+			return [];
+		}
 
-	constructor({ USERPROFILE: profile }: Readonly<Record<string, string | undefined>>) {
-		this.#profile = profile;
-	}
-
-	/** Lists the skills on the first call, so that an invocation without a session lists none. */
-	async list() {
-		this.#listed ??= skillFilesBelow(this.#profile);
-		return await this.#listed;
-	}
-}
-
-async function skillFilesBelow(profile: string | undefined) {
-	if (process.platform !== 'win32' || typeof profile === 'undefined' || profile === '') return [];
-
-	const root = join(profile, '.agents', 'skills');
-	const entries = await ifExists(async () => await readdir(root, { recursive: true }));
-	return typeof entries === 'undefined'
-		? []
-		: entries.filter(entry => basename(entry) === 'SKILL.md').map(entry => join(root, entry));
+		const root = join(profile, '.agents', 'skills');
+		const entries = await ifExists(async () => await readdir(root, { recursive: true }));
+		return typeof entries === 'undefined'
+			? []
+			: entries
+					.filter(entry => basename(entry) === 'SKILL.md')
+					.map(entry => join(root, entry));
+	});
 }
 
 /**
@@ -110,7 +102,7 @@ export async function codexFor(
 	config: Config,
 	tools?: AgentSettings,
 ) {
-	const hidden = await userSkills.list();
+	const hidden = await userSkills();
 
 	return new Codex({
 		env: {

@@ -10,7 +10,7 @@ import { decode, type CodexEntry } from './entries.ts';
 import { runJudge } from './judge.ts';
 import { normalize } from './normalize.ts';
 import { scope } from './plugin/scope.ts';
-import { hostVariables, UserSkills } from './session/index.ts';
+import { hostVariables, userSkills } from './session/index.ts';
 import { Overrides, Settings, VoteOverrides, type CodexSettings } from './settings.ts';
 import { spell } from './spellings.ts';
 
@@ -60,7 +60,7 @@ export function codex({ id = 'codex', judge, ...given }: CodexOptions) {
 			const sandbox = {
 				key,
 				host: hostVariables(env),
-				userSkills: new UserSkills(env),
+				userSkills: userSkills(env),
 				manifests: new InstallManifests(),
 				settings,
 			};

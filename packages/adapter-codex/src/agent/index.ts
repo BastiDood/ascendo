@@ -36,7 +36,7 @@ export async function runAgent(
 	const mcpServers = await serveTools(resources, servers);
 	// `CODEX_HOME` is the state directory, which the Runner empties before the session and removes after it.
 	const place = { invocation, home, codexHome: state, cwd, plugins };
-	const { skills, config } = await installPlugins(state, plugins, sandbox.manifests);
+	const { skills, config } = await installPlugins(sandbox.manifests, state, plugins);
 	const settings = sessionSettings(sandbox, overrides);
 	const codex = await codexFor(
 		sandbox,

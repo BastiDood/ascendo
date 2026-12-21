@@ -1,13 +1,13 @@
 import { realpath } from 'node:fs/promises';
 import { relative, resolve } from 'node:path';
 
+import type { Memo } from '@ascendo/adapter/memo';
 import { compareCodeUnits } from '@ascendo/adapter/order';
 import { posixBelow, toPosix } from '@ascendo/adapter/paths';
 import type { LoadedPlugin } from '@ascendo/core/harness';
 
 import type { ModuleGraph } from '#run/digest/index.ts';
 import type { Case } from '#run/discover/index.ts';
-import type { Memo } from '#run/memo.ts';
 
 /** The plugins by name, the project, and its suite. */
 interface SharedSources {

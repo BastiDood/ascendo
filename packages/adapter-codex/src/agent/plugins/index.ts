@@ -1,6 +1,7 @@
 import { link, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, posix } from 'node:path';
 
+import { Memo } from '@ascendo/adapter/memo';
 import { layOutPlugin, parseManifest } from '@ascendo/adapter/plugin';
 import { settleAll } from '@ascendo/adapter/settle';
 import type { AgentPlugin, Invoked, LoadedPlugin, ExcerptId } from '@ascendo/core/harness';
@@ -31,15 +32,15 @@ export interface InstalledSkill {
  * read-only file. Both are in the directory of the invocation and on one volume.
  */
 export async function installPlugins(
+	manifests: InstallManifests,
 	codexHome: string,
 	plugins: readonly AgentPlugin[],
-	manifests: InstallManifests,
 ) {
 	const cache = join(codexHome, ...CACHE);
 	const skills = await settleAll(
 		plugins.map(async plugin => {
 			const directory = join(cache, plugin.name, VERSION);
-			await installWithoutServers(plugin, directory, manifests);
+			await installWithoutServers(manifests, plugin, directory);
 			return skillsIn(plugin, directory);
 		}),
 	);
@@ -83,11 +84,14 @@ export function skillsIn(
  * The manifests that each install of an invocation writes for each plugin. The plugins of an invocation
  * are the same objects in every session. Each plugin therefore reads its manifests once.
  */
-export class InstallManifests {
-	readonly #manifests = new WeakMap<LoadedPlugin, ReturnType<typeof manifestsOf>>();
+interface Manifests {
+	readonly stripped: ReadonlyMap<string, string>;
+	readonly entry?: string;
+}
 
-	async of(plugin: LoadedPlugin) {
-		return await this.#manifests.getOrInsertComputed(plugin, manifestsOf);
+export class InstallManifests extends Memo<LoadedPlugin, Promise<Manifests>> {
+	constructor() {
+		super(manifestsOf);
 	}
 }
 
@@ -97,11 +101,11 @@ export class InstallManifests {
  * effect in Claude Code.
  */
 async function installWithoutServers(
+	manifests: InstallManifests,
 	plugin: LoadedPlugin,
 	target: string,
-	manifests: InstallManifests,
 ) {
-	const { stripped, entry } = await manifests.of(plugin);
+	const { stripped, entry } = await manifests.get(plugin);
 	const files = plugin.files.filter(file => !isMcpFile(file));
 	await layOutPlugin({ ...plugin, files }, target, async ({ file, from, to }) => {
 		// A new file. A hard link would pass the change on to the plugin of every other session.

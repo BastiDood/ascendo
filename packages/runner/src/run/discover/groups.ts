@@ -1,6 +1,5 @@
+import { Memo } from '@ascendo/adapter/memo';
 import { directoryOf } from '@ascendo/adapter/paths';
-
-import { Memo } from '#run/memo.ts';
 
 import { inheritGrading, type GradingDefaults, type GradingOverrides } from './parse.ts';
 
