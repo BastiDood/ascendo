@@ -5,6 +5,7 @@ import type { Writable } from 'type-fest';
 import type { Condition } from '#run/condition.ts';
 import { digestValue } from '#run/digest/index.ts';
 import type { Role } from '#run/role.ts';
+import { voteSteps } from '#run/schedule.ts';
 import { FIRST_WAVE } from '#run/wave.ts';
 
 export interface PlannedTurn {
@@ -44,23 +45,10 @@ export interface Chain<Case extends PlannedCase> {
 	readonly voteOrder: Scheduling['votes'];
 }
 
-export interface AttemptJob<Case extends PlannedCase> extends Chain<Case> {
-	readonly attempt: number;
-}
-
-/** The attempt numbers of one wave, both included. */
-export interface Attempts {
-	readonly first: number;
-	readonly last: number;
-}
-
 interface ConditionPlan<Turn> {
 	readonly condition: Condition;
 	readonly jobs: Map<Turn, Writable<TurnJob<Turn>>>;
 }
-
-// The chain length decides; the depth only breaks ties. The depth must thus stay below this weight.
-const CHAIN = 1000;
 
 /**
  * One chain for each case in each condition. The chains are planned once for every case of an
@@ -79,19 +67,6 @@ export function planChains<Case extends PlannedCase>({
 		};
 		return cases.map(evalCase => chainOf(plan, evalCase, voteOrder));
 	});
-}
-
-/** The attempts of one wave of each chain, chain by chain. */
-export function attemptsOf<Case extends PlannedCase>(
-	chains: readonly Chain<Case>[],
-	{ first, last }: Attempts,
-) {
-	return chains.flatMap(chain =>
-		Array.from(
-			{ length: last - first + 1 },
-			(_, index) => ({ ...chain, attempt: first + index }) satisfies AttemptJob<Case>,
-		),
-	);
 }
 
 /**
@@ -113,11 +88,10 @@ function chainOf<Case extends PlannedCase>(
 	evalCase: Case,
 	voteOrder: Scheduling['votes'],
 ) {
-	const waitForFirst =
-		voteOrder === 'first-then-parallel' &&
-		evalCase.judges.some(({ frontMatter }) => frontMatter.votes > 1);
-	let judged = evalCase.judges.length > 0 ? 1 : 0;
-	if (waitForFirst) judged = 2;
+	let judged = 0;
+	for (const { frontMatter } of evalCase.judges) {
+		judged = Math.max(judged, voteSteps(frontMatter.votes, voteOrder));
+	}
 
 	const turn = continuedJob(plan, evalCase, judged);
 	const depth = typeof turn === 'undefined' ? 1 : turn.depth + 1;
@@ -179,5 +153,6 @@ function jobOf<Turn extends PlannedTurn>(
 }
 
 function priorityOf(chain: number, depth: number) {
-	return chain * CHAIN + depth;
+	// Reserve one rank per depth. The next chain starts above every rank of this one.
+	return (chain * (chain + 1)) / 2 + depth;
 }

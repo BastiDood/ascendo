@@ -1,17 +1,17 @@
 import type { Runtime } from '@ascendo/core';
+import type { Scheduling } from '@ascendo/core/harness';
 
 import type { Sandbox } from './agent/index.ts';
 import type { Condition } from './condition.ts';
-import type { Turn } from './discover/index.ts';
+import type { Case, Turn } from './discover/index.ts';
 import type { CodeDigests, JudgeDigests } from './grade/index.ts';
 import type { Recording } from './history/index.ts';
-import type { ChainLocks } from './lock/index.ts';
 import type { Memo } from './memo.ts';
 import type { ExcerptIndex } from './observe/index.ts';
 import type { PathTrie } from './observe/mention.ts';
-import type { TurnJob } from './plan/index.ts';
+import type { Chain, TurnJob } from './plan/index.ts';
 import type { ScopedCopy } from './plugin/index.ts';
-import type { Slots } from './schedule.ts';
+import type { Scheduler } from './schedule.ts';
 import type { Server, ToolListing } from './servers/index.ts';
 import type { Settings } from './settings.ts';
 import type { HarnessVersions } from './stale.ts';
@@ -50,8 +50,8 @@ export interface Invocation {
 	readonly refreshConditions: ReadonlySet<Condition>;
 	readonly sandbox: Sandbox;
 	readonly store: Store;
-	/** The slots of the one scheduler of the invocation as this harness sees them. */
-	readonly scheduler: Slots;
+	readonly scheduler: Scheduler;
+	readonly runs: Scheduling['runs'];
 	/** The directory of agent and Recording homes. */
 	readonly agents: string;
 	/** The directory of the homes of the judges of each attempt. */
@@ -70,12 +70,8 @@ export interface Invocation {
 	readonly codeDigests: CodeDigests;
 	/** Only the active judge Harness contributes its settings and overrides. */
 	readonly judgeDigests: JudgeDigests;
-	/**
-	 * The lock of each chain of sessions by its chain key with the generation that every attempt of
-	 * the chain uses. The chain key covers everything that the choice depends on. The first choice
-	 * thus holds for all.
-	 */
-	readonly generations: ChainLocks<ChainGeneration>;
+	/** The same planned Chain identifies its Generation across Waves. */
+	readonly generations: Map<Chain<Case>, ChainGeneration>;
 	/** Several cases can continue one turn, which still records once per condition. */
 	readonly recordings: Memo<TurnJob<Turn>, Promise<Recording>>;
 }

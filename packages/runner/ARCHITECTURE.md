@@ -286,6 +286,8 @@ A job starts as soon as its dependencies finish and the two cache rules below le
 - An Attempt waits for the Turn that it continues.
 - A Vote waits for the Session of its Attempt.
 
+Each Wave starts all its Chains together. Only ready Sessions enter the shared priority queue. A cached Attempt can start grading immediately. A fresh Attempt can start grading as soon as its Session is stored. Grading can overlap the next Run of the same Chain. Each Chain releases its own resources without waiting for other Chains.
+
 The Harness that runs the Case controls when Runs of one Session Key can start. The Harness that casts the Votes controls when Votes of one Judge can start. These choices are independent. They do not affect the Store keys or Pins.
 
 - Claude Code runs one Run of a Session Key at a time. The Runs use the same paths to let later requests reuse a cached prompt prefix. A Run waits for its turn before it asks for a slot. Each Judge waits for its first Vote to succeed before it submits the remaining Votes.
@@ -447,7 +449,7 @@ Several commands can run in one checkout at the same time. Two Invocations of `a
 - `asc run` and `asc pin list` wait for an exclusive holder to release the checkout.
 - `asc list`, `asc clean`, and Pin writers fail at once if another command holds the checkout.
 - A lock request of SQLite with a timeout blocks the event loop. Every wait therefore requests its lock with no wait. After each refusal it waits 1 s. On Windows, each refused request itself blocks the event loop for about 31 ms.
-- An Invocation holds one connection for each Chain. The Attempts of the Chain that overlap share it. The last of them releases the lock. The lock is thus free between the Waves.
+- Each Chain acquires one lock per Wave after its prerequisite Recording is available. It selects the Generation once and releases the lock after all its Sessions and grades settle. The lock is free between Waves.
 - An Invocation reads the Chain right after each grant. The first grant chooses the Generation. `--refresh` deletes the old Generations inside it. The first grant also writes a random mark into the Generation unless it has one. A later grant, such as that of the Second Wave, reads the Attempts of the same Generation again. It checks the Observations of all newly stored Attempts before it reuses them. An unreadable or changed Observation stops the Invocation to prevent a mix of incompatible Attempts. Another Invocation can delete the Generation in between, such as with `--refresh`. It can also start a new one of the same number. Either way the mark differs. The Invocation then stops with an error. Its Waves would otherwise mix two Generations.
 - A Turn copies its Recording into the temporary directory of the Invocation before it releases its lock. The Turns and Cases that continue it resume that copy. They thus read nothing below `turns/` without its lock. An Invocation with `--refresh` can record the Turn again meanwhile. Its new Recording replaces no file that a running Case reads.
 - Only `asc clean` deletes the lock file of a Chain, under its exclusive lock of the checkout. Nothing holds a lock of a Chain then. Nothing deletes the lock file of the checkout.

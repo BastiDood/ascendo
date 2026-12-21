@@ -115,5 +115,3 @@ function tryLock(file: string, mode: LockMode) {
 	guard.move();
 	return client;
 }
-
-export { ChainLocks } from './chains.ts';

@@ -1,8 +1,6 @@
 import { assert, describe, expect, test } from 'vitest';
 
-import type { Condition } from '#run/condition.ts';
-
-import { attemptsOf, planChains, type PlannedCase, type PlannedTurn } from './index.ts';
+import { planChains, type PlannedTurn } from './index.ts';
 
 interface Turn extends PlannedTurn {
 	readonly id: string;
@@ -11,40 +9,26 @@ interface Turn extends PlannedTurn {
 const greet: Turn = { id: 'greet' };
 const upload: Turn = { id: 'upload', parent: greet };
 
-describe(attemptsOf, () => {
-	test('plans every attempt of every condition', () => {
+describe(planChains, () => {
+	test('a longer Chain outranks the deepest job of a shorter Chain beyond 1000 Turns', () => {
 		expect.assertions(1);
+		let turn: Turn = greet;
+		for (let i = 0; i < 1001; ++i) turn = { id: String(i), parent: turn };
 
-		const attempts = planJobs([{ id: 'a', judges: [] }], ['baseline', 'plugin'], 2);
-
-		expect(attempts.map(({ condition, attempt }) => `${condition}:${attempt}`)).toStrictEqual([
-			'baseline:1',
-			'baseline:2',
-			'plugin:1',
-			'plugin:2',
-		]);
-	});
-
-	test('a later wave continues the attempt numbers and shares the turn jobs of the first wave', () => {
-		expect.assertions(2);
-
-		const chains = planChains({
-			cases: [{ id: 'a', judges: [], continues: upload }],
+		const [short, long] = planChains({
+			cases: [
+				{ judges: [], continues: turn },
+				{ judges: [{ frontMatter: { votes: 1 } }], continues: turn },
+			],
 			conditions: ['plugin'],
 		});
-		const [first] = attemptsOf(chains, { first: 1, last: 2 });
-		const later = attemptsOf(chains, { first: 3, last: 5 });
-		const [next] = later;
-		assert(typeof next?.turn !== 'undefined');
-		assert(typeof first?.turn !== 'undefined');
-
-		expect(later.map(({ attempt }) => attempt)).toStrictEqual([3, 4, 5]);
-		// The recordings are memoized by the turn job. A new job would thus record the turn again.
-		expect(next.turn).toBe(first.turn);
+		assert(typeof short !== 'undefined');
+		assert(typeof long?.turn !== 'undefined');
+		let root = long.turn;
+		while (typeof root.parent !== 'undefined') root = root.parent;
+		expect(root.priority).toBeGreaterThan(short.priority);
 	});
-});
 
-describe(planChains, () => {
 	test('counts the longest dependent sequence of Votes across Judges', () => {
 		expect.assertions(4);
 		const single = { frontMatter: { votes: 1 } };
@@ -64,14 +48,13 @@ describe(planChains, () => {
 	test('links each attempt to one job per turn, which links to the job of its parent', () => {
 		expect.assertions(4);
 
-		const [first, second] = planJobs(
-			[
+		const [first, second] = planChains({
+			cases: [
 				{ id: 'a', judges: [], continues: upload },
 				{ id: 'b', judges: [], continues: upload },
 			],
-			['plugin'],
-			1,
-		);
+			conditions: ['plugin'],
+		});
 
 		assert(typeof first?.turn?.parent !== 'undefined');
 		assert(typeof second?.turn !== 'undefined');
@@ -85,12 +68,10 @@ describe(planChains, () => {
 	test('each condition has its own turn jobs', () => {
 		expect.assertions(1);
 
-		const [baseline, plugin] = planJobs(
-			[{ id: 'a', judges: [], continues: upload }],
-			['baseline', 'plugin'],
-			1,
-		);
-
+		const [baseline, plugin] = planChains({
+			cases: [{ id: 'a', judges: [], continues: upload }],
+			conditions: ['baseline', 'plugin'],
+		});
 		assert(typeof baseline?.turn !== 'undefined');
 		assert(typeof plugin?.turn !== 'undefined');
 
@@ -100,14 +81,13 @@ describe(planChains, () => {
 	test('the longest chain starts first and the deeper session wins a tie', () => {
 		expect.assertions(1);
 
-		const [deep, flat] = planJobs(
-			[
+		const [deep, flat] = planChains({
+			cases: [
 				{ id: 'deep', judges: [{ frontMatter: { votes: 3 } }], continues: upload },
 				{ id: 'flat', judges: [] },
 			],
-			['plugin'],
-			1,
-		);
+			conditions: ['plugin'],
+		});
 
 		assert(typeof flat !== 'undefined');
 		assert(typeof deep?.turn?.parent !== 'undefined');
@@ -126,12 +106,3 @@ describe(planChains, () => {
 		expect(order).toStrictEqual(['deep vote', 'deep', 'upload', 'greet', 'flat vote', 'flat']);
 	});
 });
-
-/** The attempts 1 to `runs` of every chain of `cases`. */
-function planJobs<Case extends PlannedCase>(
-	cases: readonly Case[],
-	conditions: readonly Condition[],
-	runs: number,
-) {
-	return attemptsOf(planChains({ cases, conditions }), { first: 1, last: runs });
-}

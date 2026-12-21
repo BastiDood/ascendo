@@ -4,6 +4,7 @@ import { toPosix } from '@ascendo/adapter/paths';
 import { settleAll, settledValue } from '@ascendo/adapter/settle';
 import { type GradeContext, AscendoError } from '@ascendo/core';
 import type { Spell } from '@ascendo/core/harness';
+import type { RunRecord, InterruptedRun } from '@ascendo/reporter';
 import type { JsonValue } from 'type-fest';
 
 import { caseChainKey, sessionKey, startAfter, worldStart, type Start } from './chain.ts';
@@ -33,9 +34,11 @@ import { attemptPaths, nameOf, sessionPathsOf, type SessionPaths } from './homes
 import type { Invocation } from './invocation.ts';
 import { namedTriggers, triggersOf } from './invoked.ts';
 import { launch, type Launched } from './launch.ts';
+import { lockChain } from './lock/index.ts';
 import { observeSession, type Disclosure, type Pessimization } from './observe/index.ts';
-import type { AttemptJob, Chain, TurnJob } from './plan/index.ts';
+import type { Chain, TurnJob } from './plan/index.ts';
 import { turnWarningsOf, type FinishedRun } from './report.ts';
+import { scheduleAttempts, type Attempts } from './schedule.ts';
 import { scoreRun } from './score/index.ts';
 import { statusOf } from './session.ts';
 import { isStale, sortVersions, type RunVersions } from './stale.ts';
@@ -51,7 +54,7 @@ import { createTrace, suiteCalls } from './trace.ts';
 /** What one attempt shares between its grading steps. */
 interface Graded {
 	readonly invocation: Invocation;
-	readonly job: AttemptJob<Case>;
+	readonly job: Chain<Case>;
 	readonly generation: Generation;
 	/** The session key of the generation. */
 	readonly key: string;
@@ -60,47 +63,88 @@ interface Graded {
 	readonly fresh: boolean;
 }
 
-/**
- * Holds the lock of the chain of the attempt from the read of its generation until its session and
- * grades are stored. It takes the lock only after the turn that the attempt continues recorded. It
- * thus never waits for a lock while it holds one.
- */
-export async function runAttempt(invocation: Invocation, job: AttemptJob<Case>) {
-	const { start, chain } = await chainOf(invocation, job);
-	using held = await invocation.generations.hold(
-		chain,
-		async last => await generationOf(invocation, chain, job, last),
-	);
-	const { generation, sessions } = held.value;
-	const key = sessionKey(generation);
-	const { store } = invocation;
-	const cachedSession = sessions.get(job.attempt);
-	const {
-		session,
-		versions: ran,
-		triggers,
-		changes,
-		observed,
-		pessimized,
-		disclosed,
-	} = cachedSession ??
-	(await invocation.scheduler.runAttempt(key, job.priority, async () => {
-		const paths = attemptPaths(invocation.agents, key, {
-			attempt: job.attempt,
-			runs: invocation.scheduler.runs,
-		});
-		return await runAttemptSession(invocation, job, { generation, start, paths });
-	}));
+interface ChainWave {
+	readonly attempts: Attempts;
+	readonly failure: AbortController;
+	readonly onFinished: (run: RunRecord) => void;
+}
 
-	const { case: evalCase, condition, attempt } = job;
-	const graded: Graded = {
-		invocation,
-		job,
-		generation,
-		key,
-		run: { case: evalCase.id, condition, attempt },
-		fresh: typeof cachedSession === 'undefined',
-	};
+/** Resolve the Recording before locking. Keep the Chain locked through every Session and grade of this Wave. */
+export async function runChain(
+	invocation: Invocation,
+	job: Chain<Case>,
+	{ attempts, failure, onFinished }: ChainWave,
+) {
+	const { generations, store, signal, scheduler, runs } = invocation;
+	using guard = new DisposableStack();
+
+	let start: Start;
+	let selected: ChainGeneration;
+	try {
+		const { start: origin, chain } = await chainOf(invocation, job);
+		start = origin;
+		guard.use(await lockChain(store.sessionChain(chain), signal));
+		selected = await generationOf(invocation, chain, job, generations.get(job));
+		generations.set(job, selected);
+	} catch (error) {
+		return Array.from({ length: attempts.last - attempts.first + 1 }, (_, index) => {
+			const run = interrupt(attempts.first + index, error);
+			onFinished(run);
+			return run;
+		});
+	}
+
+	const { generation, sessions } = selected;
+	const key = sessionKey(generation);
+	return await scheduleAttempts<StoredSession, RunRecord>(attempts, runs, {
+		cached: sessions,
+		async run(attempt) {
+			return await scheduler.run(job.priority, signal, async () => {
+				const paths = attemptPaths(invocation.agents, key, { attempt, runs });
+				return await runAttemptSession(invocation, job, {
+					attempt,
+					generation,
+					start,
+					paths,
+				});
+			});
+		},
+		async grade(attempt, stored) {
+			return await finishAttempt(
+				{
+					invocation,
+					job,
+					generation,
+					key,
+					run: { case: job.case.id, condition: job.condition, attempt },
+					fresh: !sessions.has(attempt),
+				},
+				stored,
+			);
+		},
+		interrupt,
+		onFinished,
+	});
+	function interrupt(attempt: number, error: unknown) {
+		if (!signal.aborted) failure.abort(error);
+
+		return {
+			case: job.case.id,
+			condition: job.condition,
+			attempt,
+			status: 'interrupted',
+		} satisfies InterruptedRun;
+	}
+}
+
+async function finishAttempt(
+	graded: Graded,
+	{ session, versions: ran, triggers, changes, observed, pessimized, disclosed }: StoredSession,
+) {
+	const { invocation, job, generation } = graded;
+	const { store } = invocation;
+	const { case: evalCase, condition } = job;
+	const { attempt } = graded.run;
 	const { graders, judgeSessions, judgeVersions } = await gradeAttempt(graded, changes);
 	const { score, passed } = scoreRun(graders);
 	const status = statusOf(session.errors);
@@ -172,15 +216,6 @@ async function seenWithTurns(
 			})),
 		),
 	};
-}
-
-/** The mark of the generation that the first wave of a chain read. */
-export async function markOf(invocation: Invocation, chain: Chain<Case>) {
-	const { chain: key } = await chainOf(invocation, chain);
-	const read = invocation.generations.last(key);
-	if (typeof read === 'undefined') throw new TypeError(`No attempt read chain \`${key}\`.`);
-
-	return read.mark;
 }
 
 /** The start that the sessions of a chain share and the chain key. */
@@ -266,6 +301,7 @@ export class ReplacedGenerationError extends AscendoError {
 
 /** Where the session of an attempt runs: its generation, its start, and its home. */
 interface AttemptSession {
+	readonly attempt: number;
 	readonly generation: Generation;
 	readonly start: Start;
 	readonly paths: SessionPaths;
@@ -273,8 +309,8 @@ interface AttemptSession {
 
 async function runAttemptSession(
 	invocation: Invocation,
-	{ case: evalCase, condition, attempt }: AttemptJob<Case>,
-	{ generation, start, paths }: AttemptSession,
+	{ case: evalCase, condition }: Chain<Case>,
+	{ generation, start, paths, attempt }: AttemptSession,
 ) {
 	const directory = invocation.store.attemptDirectory(generation, attempt);
 	const raw = invocation.store.rawLogOf(directory);
@@ -344,10 +380,16 @@ async function storeSession(
  * grader or one rubric grades with no other one again.
  */
 async function gradeAttempt(graded: Graded, changes: StoredSession['changes']) {
-	const { invocation, job, generation, key } = graded;
+	const {
+		invocation,
+		job,
+		generation,
+		key,
+		run: { attempt },
+	} = graded;
 	await using evidence = new SharedEvidence(
-		invocation.store.evidence(generation, job.attempt),
-		sessionPathsOf(join(invocation.judges, `${nameOf(key)}-${job.attempt}`), '+run'),
+		invocation.store.evidence(generation, attempt),
+		sessionPathsOf(join(invocation.judges, `${nameOf(key)}-${attempt}`), '+run'),
 	);
 
 	const [checking, judging] = await Promise.allSettled([
@@ -414,26 +456,26 @@ class SharedContext implements AsyncDisposable {
 }
 
 async function gradeEntry(
-	{ invocation: { store, codeDigests }, job, generation, key }: Graded,
+	{ invocation: { store, codeDigests }, job, generation, key, run: { attempt } }: Graded,
 	{ id }: NamedGrader,
 ) {
 	const { keys } = await codeDigests.checks.get(job.case).get(id);
-	return store.grade(generation, job.attempt, keys.get(key));
+	return store.grade(generation, attempt, keys.get(key));
 }
 
 async function openContext(
-	{ invocation: { store, servers: suite, sandbox }, job, generation }: Graded,
+	{ invocation: { store, servers: suite, sandbox }, run: { attempt }, generation }: Graded,
 	changes: StoredSession['changes'],
 	disposables: AsyncDisposableStack,
 ) {
 	const [messages, { open, calls, skills, tools, dispatches }] = await Promise.all([
-		store.readMessages(generation, job.attempt),
-		readEvidence(store.attemptDirectory(generation, job.attempt)),
+		store.readMessages(generation, attempt),
+		readEvidence(store.attemptDirectory(generation, attempt)),
 	]);
 	const servers = Object.keys(calls);
 	const [{ native, activity }, snapshots] = await Promise.all([
 		sandbox.sessions.evidence(open, tools),
-		store.readDatabases(generation, job.attempt, servers),
+		store.readDatabases(generation, attempt, servers),
 	]);
 
 	const databases = snapshots.map(([id, snapshot]) => {
@@ -446,7 +488,7 @@ async function openContext(
 		return [id, handle] as const;
 	});
 
-	const { workspace } = store.evidence(generation, job.attempt);
+	const { workspace } = store.evidence(generation, attempt);
 	return {
 		runtime: native.runtime,
 		native,
@@ -467,10 +509,16 @@ async function openContext(
 }
 
 async function judgeAttempt(graded: Graded, judge: Judge, evidence: SharedEvidence) {
-	const { invocation, job, generation, key } = graded;
+	const {
+		invocation,
+		job,
+		generation,
+		key,
+		run: { attempt },
+	} = graded;
 	const { store, judgeDigests } = invocation;
 	const { ballot, keys } = judgeDigests.get(judge);
-	const entry = store.judgement(generation, job.attempt, keys.get(key));
+	const entry = store.judgement(generation, attempt, keys.get(key));
 
 	const judgement = await readOrFill(graded, entry, async () => {
 		const { scheduler, versions, sandbox, signal } = invocation;
@@ -480,7 +528,7 @@ async function judgeAttempt(graded: Graded, judge: Judge, evidence: SharedEviden
 			graded.run,
 			{
 				voteOrder: job.voteOrder,
-				slot: async vote => await scheduler.run(job.votePriority, vote),
+				slot: async vote => await scheduler.run(job.votePriority, signal, vote),
 				evidence,
 				sandbox,
 				signal,

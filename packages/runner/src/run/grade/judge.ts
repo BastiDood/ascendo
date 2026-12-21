@@ -14,6 +14,7 @@ import { digestValue } from '#run/digest/index.ts';
 import { ownOverrides, type Judge } from '#run/discover/index.ts';
 import { emptySessionDirectories, type SessionPaths } from '#run/homes.ts';
 import { Memo } from '#run/memo.ts';
+import { castVotes } from '#run/schedule.ts';
 import { describeSession, ownTotals, type SessionDescription, type Totals } from '#run/session.ts';
 import type { HarnessSettings } from '#run/settings.ts';
 import { TemporaryDirectory } from '#run/temporary.ts';
@@ -141,25 +142,6 @@ export async function judge(id: string, ballot: Ballot, context: JudgeContext) {
 		verdicts: ballots.map(({ verdict }) => verdict),
 		sessions: ballots.map(({ session }) => session),
 	} satisfies Judged;
-}
-
-/** Only a successful first Vote releases the remaining Votes when the Harness warms its cache. */
-export async function castVotes<T>(
-	count: number,
-	voteOrder: Scheduling['votes'],
-	cast: (vote: number) => Promise<T>,
-) {
-	const ballots: T[] = [];
-	if (voteOrder === 'first-then-parallel') ballots.push(await cast(1));
-
-	const start = ballots.length + 1;
-	const others = await settleAll(
-		Array.from(
-			{ length: count - ballots.length },
-			async (_, index) => await cast(start + index),
-		),
-	);
-	return [...ballots, ...others];
 }
 
 async function castInSlot(

@@ -2,11 +2,11 @@ import { basename, join } from 'node:path';
 
 import { settleAll } from '@ascendo/adapter/settle';
 import type { Harness, RateLimit } from '@ascendo/core/harness';
-import type { InterruptedRun, RunRecord } from '@ascendo/reporter';
+import type { RunRecord } from '@ascendo/reporter';
 
 import { writeReport } from '#report.ts';
 
-import { markOf, runAttempt } from './attempt.ts';
+import { runChain } from './attempt.ts';
 import { CONDITIONS } from './condition.ts';
 import type { EvaluationOptions, HarnessReport, InvocationEvent } from './contract.ts';
 import { createTemplate } from './database.ts';
@@ -15,24 +15,15 @@ import { observationDigests } from './generation.ts';
 import { codeDigests, graderSources, judgeDigests } from './grade/index.ts';
 import type { Invocation, ObservedCopy } from './invocation.ts';
 import { Ledger } from './ledger.ts';
-import { ChainLocks, lockChain } from './lock/index.ts';
 import { Memo } from './memo.ts';
 import { maxRunsOf, type Mode } from './mode.ts';
 import { preparePins, type PreparePin } from './pin/prepare/index.ts';
-import {
-	attemptsOf,
-	planChains,
-	planKey,
-	type AttemptJob,
-	type Attempts,
-	type Chain,
-	type PlannedTurn,
-} from './plan/index.ts';
+import { planChains, planKey, type Chain, type PlannedTurn } from './plan/index.ts';
 import { harnessCopies, prepareSuite } from './prepare.ts';
 import { createReportId } from './report-id.ts';
 import { buildReport, recordingRoots } from './report.ts';
 import { ROLES, type Role } from './role.ts';
-import { Scheduler } from './schedule.ts';
+import { Scheduler, type Attempts } from './schedule.ts';
 import {
 	plannedRuns,
 	sizedCasesOf,
@@ -202,7 +193,7 @@ async function startHarness(
 	const homes = join(directory, harness.id);
 	const store = new Store(root, harness.id);
 	const settings = resolveSettings(harness, { concurrency, votes });
-	// The memos of the generations and the recordings call back into the invocation that holds them.
+	// The memo of Recordings calls back into the invocation that holds them.
 	const invocation: Invocation = {
 		root,
 		directory,
@@ -214,7 +205,8 @@ async function startHarness(
 		refreshConditions,
 		sandbox: { sessions, judges, ledger: new Ledger() },
 		store,
-		scheduler: scheduler.slotsFor(halt, harness.scheduling?.runs ?? 'sequential'),
+		scheduler,
+		runs: harness.scheduling?.runs ?? 'sequential',
 		agents: join(homes, '+agents'),
 		judges: join(homes, '+judges'),
 		recordingCopies: join(homes, '+recordings'),
@@ -225,9 +217,7 @@ async function startHarness(
 		starts,
 		codeDigests,
 		judgeDigests: judgeDigests(settings.judge),
-		generations: new ChainLocks<ChainGeneration>(
-			async chain => await lockChain(store.sessionChain(chain), halt),
-		),
+		generations: new Map<Chain<Case>, ChainGeneration>(),
 		recordings: new Memo(async job => await recordTurn(invocation, job)),
 	};
 
@@ -356,7 +346,13 @@ async function planRuns(
 	cases: readonly SizedCase[],
 	selected: number,
 ) {
-	const marks = await Promise.all(chains.map(async chain => await markOf(invocation, chain)));
+	const marks = chains.map(chain => {
+		const generation = invocation.generations.get(chain);
+		if (typeof generation === 'undefined') {
+			throw new TypeError('Missing First Wave Generation.');
+		}
+		return generation.mark;
+	});
 	const key = planKey(role, marks, maxRuns);
 	const { store } = invocation;
 	const stored = await store.readPlan(key);
@@ -375,35 +371,11 @@ async function runWave(
 	{ invocation, failure, chains, onPlanned, onFinished }: Waves,
 	attempts: Attempts,
 ) {
-	const jobs = attemptsOf(chains, attempts);
-	onPlanned(jobs.length);
-	return await settleAll(
-		jobs.map(async job => {
-			const run = await attemptOrInterrupt(invocation, job, failure);
-			onFinished(run);
-			return run;
-		}),
+	onPlanned(chains.length * (attempts.last - attempts.first + 1));
+	const records = await settleAll(
+		chains.map(
+			async chain => await runChain(invocation, chain, { attempts, failure, onFinished }),
+		),
 	);
-}
-
-/** The other attempts still report. One failure thus costs only its own run. */
-async function attemptOrInterrupt(
-	invocation: Invocation,
-	job: AttemptJob<Case>,
-	failure: AbortController,
-) {
-	try {
-		return await runAttempt(invocation, job);
-	} catch (error) {
-		// Every other attempt fails with the stop that the first failure caused.
-		if (!invocation.signal.aborted) failure.abort(error);
-
-		const { case: evalCase, condition, attempt } = job;
-		return {
-			case: evalCase.id,
-			condition,
-			attempt,
-			status: 'interrupted',
-		} satisfies InterruptedRun;
-	}
+	return records.flat();
 }

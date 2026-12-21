@@ -76,7 +76,7 @@ export async function recordTurn(invocation: Invocation, job: TurnJob<Turn>) {
 
 	const recording =
 		existing ??
-		(await invocation.scheduler.run(job.priority, async () => {
+		(await invocation.scheduler.run(job.priority, invocation.signal, async () => {
 			const paths = sessionPathsOf(join(invocation.agents, nameOf(key)), '+workspace');
 			return await record(invocation, job, { start, directory, paths });
 		}));
