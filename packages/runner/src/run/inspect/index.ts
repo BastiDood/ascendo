@@ -43,7 +43,7 @@ export interface ListOptions extends SuiteSource {
 
 /** The exclusive checkout lock keeps every Generation stable throughout the listing. */
 export async function listCases({ globs, ...source }: ListOptions) {
-	await using temporary = await TemporaryDirectory.create('ascendo-');
+	await using temporary = await TemporaryDirectory.create(source.root);
 	const { cases, configured, maxRuns } = await inspect(source, temporary.path, globs);
 	const pending = new Set<string>();
 	await Promise.all(
@@ -95,7 +95,7 @@ export interface CleanOptions extends SuiteSource {
  */
 export async function clean({ aggressive, ...source }: CleanOptions) {
 	const { root } = source;
-	await using temporary = await TemporaryDirectory.create('ascendo-');
+	await using temporary = await TemporaryDirectory.create(source.root);
 	const { path: directory } = temporary;
 	const { configured, maxRuns } = await inspect(source, directory, []);
 	const ids = new Set(configured.keys());

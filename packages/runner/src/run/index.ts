@@ -85,7 +85,7 @@ export async function evaluate(
 	{ startedAt, root, suite, source, mode, globs, env, refresh, signal }: EvaluationOptions,
 	onEvent?: (event: InvocationEvent) => void,
 ) {
-	await using temporary = await TemporaryDirectory.create('ascendo-');
+	await using temporary = await TemporaryDirectory.create(root);
 	const { path: directory } = temporary;
 	const {
 		config,
