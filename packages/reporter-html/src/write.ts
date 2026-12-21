@@ -90,7 +90,13 @@ export function layoutOf(
 	directory: string,
 	{ harness, file }: Pick<WrittenReport, 'harness' | 'file'>,
 ) {
-	const { name } = parse(file);
+	const { name: stem } = parse(file);
+	const fraction = '0000-00-00T000000'.length;
+	const zone = stem.indexOf('Z-', fraction);
+	const name =
+		stem[fraction] === '.' && zone > fraction
+			? stem.slice(0, fraction) + stem.slice(zone)
+			: stem;
 	return {
 		page: join(directory, 'harnesses', harness, `${name}.html`),
 		assetBase: `../../${ASSETS}/` as const,

@@ -42,7 +42,7 @@ The sticky header keeps the report ID, Harness, and totals in view. The Harness 
 
 ## Timestamps
 
-The server renders the start of the report, the start of the Pin, and the reset of a usage limit as time elements. Each element retains the original timestamp in its `datetime` attribute. The text shows UTC when scripts are disabled or the browser lacks Temporal. The deferred browser script replaces that text with the local date and time of the reader without a zone label. A host can apply the same localization to the time elements of each inserted fragment through `@ascendo/reporter-html/browser`.
+The server renders the start of the report, the start of the Pin, and the reset of a usage limit as time elements. The `datetime` attribute and HTML filename use whole seconds. The saved JSON retains the full timestamp. The text shows UTC when scripts are disabled or the browser lacks Temporal. The deferred browser script replaces that text with the local date and time of the reader without a zone label. A host can apply the same localization to the time elements of each inserted fragment through `@ascendo/reporter-html/browser`.
 
 ## Compilation
 
