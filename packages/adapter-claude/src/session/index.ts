@@ -1,3 +1,4 @@
+import { addAbortListener } from 'node:events';
 import { mkdir, open, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
@@ -119,9 +120,25 @@ interface CommonOptions {
 
 export async function runSession(input: SessionOptions) {
 	const {
+		signal,
+		sandbox: { machine },
+	} = input;
+	signal.throwIfAborted();
+	const isolation = isolationOf(machine, input);
+	const abortController = new AbortController();
+	using _ = addAbortListener(signal, () => abortController.abort(signal.reason));
+	return await streamSession(abortController, isolation, input);
+}
+
+async function streamSession(
+	abortController: AbortController,
+	isolation: ReturnType<typeof isolationOf>,
+	input: SessionOptions,
+) {
+	const {
 		prompt,
 		options,
-		sandbox: { credentials, onRateLimit, machine },
+		sandbox: { credentials, onRateLimit },
 		home,
 		temp,
 		signal,
@@ -131,17 +148,6 @@ export async function runSession(input: SessionOptions) {
 	const agent = input.kind === 'agent';
 	const plugins = agent ? input.plugins : [];
 	const permissionMode = agent ? 'auto' : 'dontAsk';
-
-	// The SDK takes a controller instead of a signal and aborts it when the session closes, which
-	// also removes this listener.
-	signal.throwIfAborted();
-	// oxlint-disable-next-line slopstopper/no-premature-declaration -- Reject unsupported sandbox settings before opening the log or registering listeners.
-	const isolation = isolationOf(machine, input);
-	const abortController = new AbortController();
-	signal.addEventListener('abort', () => abortController.abort(signal.reason), {
-		once: true,
-		signal: abortController.signal,
-	});
 
 	const config = configOf(home);
 	const directories = [dirname(raw), config];
