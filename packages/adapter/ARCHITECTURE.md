@@ -6,6 +6,10 @@
 
 The Runner and Harnesses share the parser for Plugin files and front matter. The parser checks syntax and reports failures with the Plugin and path. Each Harness applies its own rules when it interprets the parsed values. The Runner and Codex Harness share an operation that places listed files and links package directories at a destination. The caller chooses how to place each file.
 
+## Session Directories
+
+Both Harnesses set `TMPDIR`, `TMP`, and `TEMP` to `+tmp/` in the Session home. Each Vote gets a unique directory below `+tmp/` because Votes share a home. The Runner removes each Vote directory when the Vote ends. It removes the temporary directory of an agent Session with the home. The variables guide programs that use them. The sandbox controls access to other paths.
+
 ## Recordings
 
 The Runner and Harnesses replace the locations of a Session with placeholders before saving its text. Each Harness supplies the aliases that it and its tools can write for a path. The Harness restores the placeholders with the locations of a new Session when it continues a Recording. The Runner and Harnesses share the replacement for the Harness credential in stored evidence.

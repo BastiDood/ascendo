@@ -207,7 +207,7 @@ Comparative requirements use completed Runs for each Grader and Case. They do no
 
 ## Results
 
-Ascendo never writes into the Suite. It keeps its results in `.ascendo/` in the current directory. The files of a running Invocation, such as the Plugin Copy and the homes of the Sessions, live in a temporary directory that the Invocation removes. Every file that Ascendo keeps belongs to one lifecycle. Each lifecycle has its own directory. Version control therefore follows from the path alone.
+Ascendo never writes into the Suite. It keeps its results in `.ascendo/` in the current directory. The files of a running Invocation, such as the Plugin Copy and the homes of the Sessions, live in a temporary directory outside the project. The Invocation removes it. Every file that Ascendo keeps belongs to one lifecycle. Each lifecycle has its own directory. Version control therefore follows from the path alone.
 
 | Lifecycle                        | Directory         | Committed | Rule                                                                                                      |
 | -------------------------------- | ----------------- | --------- | --------------------------------------------------------------------------------------------------------- |

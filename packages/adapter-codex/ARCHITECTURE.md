@@ -92,6 +92,7 @@ A Codex process serves one Session. The config of a Codex process applies to all
 - `CODEX_API_KEY`.
 - `CODEX_HOME` set to the state directory of the Session beside its home. A shell command that searches `~` therefore does not reach the installed Plugins. Codex reads its Plugins and writes its rollouts there. Its config needs no file. The Harness passes the config as overrides.
 - `HOME` and `USERPROFILE` set to the home of the Session.
+- `TMPDIR`, `TMP`, and `TEMP` set to the temporary directory of the Session. On Windows, MXC redirects `TEMP` and `TMP` for sandboxed commands to its own temporary directory. `TMPDIR` still names the directory in the Session home.
 - `PATH` of the host. The shell commands of the agent find their programs through it.
 - `SystemDrive` and `LOCALAPPDATA` of the host on Windows. The native sandbox of Windows requires them.
 
@@ -108,7 +109,7 @@ The config of every Session sets:
 
 Subagents of Codex stay enabled. Ascendo uses the Harness as it is.
 
-Every thread has `approvalPolicy: "never"` and `skipGitRepoCheck: true`. A named permission profile grants minimal system reads. Agent Sessions and Recordings can write the Workspace and read the installed Plugins. A Vote can only read the Workspace and has no web search. A nonempty list or `null` enables the experimental network proxy for the agent. The profile disables upstream proxy chaining. Hosted web search is independent.
+Every thread has `approvalPolicy: "never"` and `skipGitRepoCheck: true`. A named permission profile grants minimal system reads. Agent Sessions and Recordings can write the Workspace and their temporary directory. They can read the installed Plugins. A Vote can only read the Workspace and has no web search. A nonempty list or `null` enables the experimental network proxy for the agent. The profile disables upstream proxy chaining. Hosted web search is independent.
 
 Codex creates no `apply_patch` alias on the shell path when its home lies below the temp folder. It warns and goes on. The `apply_patch` tool applies a patch inside Codex and needs no alias. A file change thus still reaches the transcript as `apply_patch`.
 
