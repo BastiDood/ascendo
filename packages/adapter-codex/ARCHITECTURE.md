@@ -109,7 +109,7 @@ The config of every Session sets:
 
 Subagents of Codex stay enabled. Ascendo uses the Harness as it is.
 
-Every thread has `approvalPolicy: "never"` and `skipGitRepoCheck: true`. A named permission profile grants minimal system reads. Agent Sessions and Recordings can write the Workspace and their temporary directory. They can read the installed Plugins. A Vote can only read the Workspace and has no web search. A nonempty list or `null` enables the experimental network proxy for the agent. The profile disables upstream proxy chaining. Hosted web search is independent.
+Every thread has `approvalPolicy: "never"` and `skipGitRepoCheck: true`. A named permission profile grants minimal system reads. Agent Sessions and Recordings can write the Workspace and their temporary directory. They can read the installed Plugins. A Vote has read-only Workspace access and no web search. A nonempty list or `null` enables the experimental network proxy for the agent. The profile disables upstream proxy chaining. Hosted web search is independent.
 
 Codex creates no `apply_patch` alias on the shell path when its home lies below the temp folder. It warns and goes on. The `apply_patch` tool applies a patch inside Codex and needs no alias. A file change thus still reaches the transcript as `apply_patch`.
 
@@ -120,7 +120,7 @@ Two writes leave the directory of the invocation:
 
 ## Judges
 
-The permission profile gives a Vote read-only access to the Workspace. The Harness passes the system prompt of the Judge as the developer instructions of the Session. An output schema constrains the final message. The verdict is the JSON of that message.
+The permission profile keeps the evidence read-only and the native shell offline. On Linux and macOS a Vote can write to its private `$TMPDIR`. The host supplies any installed runtimes. The Harness passes the system prompt of the Judge as the developer instructions of the Session. An output schema constrains the final message. The verdict is the JSON of that message.
 
 ## Session Evidence
 

@@ -21,8 +21,8 @@ import { Overrides, type CodexSettings } from '#settings.ts';
 import { TurnRecord } from './turn.ts';
 
 type Config = NonNullable<CodexOptions['config']>;
-type ToolFeatures = Pick<CodexSettings, 'shellTool' | 'viewImage' | 'updatePlan'>;
 
+type ToolFeatures = Pick<CodexSettings, 'shellTool' | 'viewImage' | 'updatePlan'>;
 interface AgentSettings extends ToolFeatures, Pick<CodexSettings, 'allowedDomains'> {}
 
 interface Features extends Record<string, boolean> {
@@ -129,42 +129,6 @@ export async function codexFor(
 }
 
 /**
- * The SDK splits `config` keys at dots. Inline TOML in `configOverrides` keeps each hostname
- * and Plugin cache path intact. Passing `--sandbox` would replace the named permission profile.
- * Only agent Sessions and Recordings can read the installed Plugins.
- */
-export function permissionProfile(
-	state: string,
-	temp: string,
-	agent?: Pick<CodexSettings, 'allowedDomains'>,
-) {
-	const filesystem = ['":minimal"="read"'];
-	if (typeof agent === 'undefined') {
-		filesystem.push('":workspace_roots"="read"');
-	} else {
-		filesystem.push(
-			'":workspace_roots"="write"',
-			`${JSON.stringify(temp)}="write"`,
-			`${JSON.stringify(join(state, ...CACHE))}="read"`,
-		);
-	}
-
-	const overrides = [
-		'default_permissions="ascendo"',
-		`permissions.ascendo.filesystem={${filesystem.join(',')}}`,
-	];
-	const hosts = new Set(agent?.allowedDomains === null ? ['*'] : agent?.allowedDomains);
-	if (hosts.size > 0) {
-		const domains = Array.from(hosts, host => `${JSON.stringify(host)}="allow"`);
-		overrides.push(
-			'features.network_proxy=true',
-			`permissions.ascendo.network={enabled=true,allow_upstream_proxy=false,domains={${domains.join(',')}}}`,
-		);
-	}
-	return overrides;
-}
-
-/**
  * The config of every session. MXC is the native sandbox of Windows. It needs no setup and changes
  * no account, ACL, or firewall rule of the host. Without project root markers, the working directory
  * is the root of the project. No config or skill of a parent directory therefore reaches the session.
@@ -196,6 +160,58 @@ export function isolation(
 	if (typeof updatePlan !== 'undefined') config.tools = { update_plan: { enabled: updatePlan } };
 	if (process.platform === 'win32') config.windows = { sandbox: 'mxc' };
 	return config;
+}
+
+/**
+ * The SDK splits `config` keys at dots. Inline TOML in `configOverrides` keeps each hostname
+ * and Plugin cache path intact. Passing `--sandbox` would replace the named permission profile.
+ * Only agent Sessions and Recordings can read the installed Plugins.
+ */
+export function permissionProfile(
+	state: string,
+	temp: string,
+	access: Pick<CodexSettings, 'allowedDomains'> | ReturnType<typeof voteAccess> = voteAccess(
+		process.platform,
+	),
+) {
+	const filesystem = ['":minimal"="read"'];
+	if (typeof access === 'string') {
+		filesystem.push('":workspace_roots"="read"');
+		if (access === 'scratch') filesystem.push(`${JSON.stringify(temp)}="write"`);
+	} else {
+		filesystem.push(
+			'":workspace_roots"="write"',
+			`${JSON.stringify(temp)}="write"`,
+			`${JSON.stringify(join(state, ...CACHE))}="read"`,
+		);
+	}
+
+	const overrides = [
+		'default_permissions="ascendo"',
+		`permissions.ascendo.filesystem={${filesystem.join(',')}}`,
+	];
+
+	if (typeof access === 'string') return overrides;
+
+	const hosts = new Set(access.allowedDomains === null ? ['*'] : access.allowedDomains);
+	if (hosts.size > 0) {
+		const domains = Array.from(hosts, host => `${JSON.stringify(host)}="allow"`);
+		overrides.push(
+			'features.network_proxy=true',
+			`permissions.ascendo.network={enabled=true,allow_upstream_proxy=false,domains={${domains.join(',')}}}`,
+		);
+	}
+	return overrides;
+}
+
+export function voteAccess(platform: string) {
+	switch (platform) {
+		case 'linux':
+		case 'darwin':
+			return 'scratch' as const;
+		default:
+			return 'read-only' as const;
+	}
 }
 
 /** Hosted search is independent of shell network access. Votes always run without search. */

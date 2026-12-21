@@ -2,7 +2,13 @@ import { describe, expect, test } from 'vitest';
 
 import { codex } from '#index.ts';
 
-import { isolation, permissionProfile, sessionSettings, threadOptions } from './index.ts';
+import {
+	isolation,
+	permissionProfile,
+	sessionSettings,
+	threadOptions,
+	voteAccess,
+} from './index.ts';
 
 describe(permissionProfile, () => {
 	test('allows public hosts without changing filesystem permissions', () => {
@@ -18,9 +24,13 @@ describe(permissionProfile, () => {
 		]);
 	});
 
-	test('keeps Votes read-only and enables the proxy only for listed hosts', () => {
-		expect.assertions(5);
-		expect(permissionProfile('state', 'private-temp')).toStrictEqual([
+	test('keeps Vote evidence read-only and limits scratch writes to the private directory', () => {
+		expect.assertions(6);
+		expect(permissionProfile('state', 'private-temp', voteAccess('linux'))).toStrictEqual([
+			'default_permissions="ascendo"',
+			'permissions.ascendo.filesystem={":minimal"="read",":workspace_roots"="read","private-temp"="write"}',
+		]);
+		expect(permissionProfile('state', 'private-temp', voteAccess('win32'))).toStrictEqual([
 			'default_permissions="ascendo"',
 			'permissions.ascendo.filesystem={":minimal"="read",":workspace_roots"="read"}',
 		]);
@@ -68,7 +78,10 @@ describe('built-ins of Codex', () => {
 		expect(inherited).toStrictEqual(['registry.npmjs.org']);
 		expect(replaced).toStrictEqual(['example.org']);
 		expect(offline).toStrictEqual([]);
-		expect(harness.voting.settings).toStrictEqual({ model: 'm' });
+		expect(harness.voting.settings).toStrictEqual({
+			model: 'm',
+			access: voteAccess(process.platform),
+		});
 		expect(() => harness.voting.overrides.parse({ allowedDomains: [] })).toThrow(
 			'allowedDomains',
 		);
@@ -89,7 +102,10 @@ describe('built-ins of Codex', () => {
 		expect(threadOptions(settings, 'work', 'read-only')).toMatchObject({
 			webSearchMode: 'disabled',
 		});
-		expect(harness.voting.settings).toStrictEqual({ model: 'm' });
+		expect(harness.voting.settings).toStrictEqual({
+			model: 'm',
+			access: voteAccess(process.platform),
+		});
 		expect(() => harness.voting.overrides.parse({ webSearchMode: 'live' })).toThrow(
 			'webSearchMode',
 		);
