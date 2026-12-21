@@ -35,7 +35,7 @@ interface JudgeAccess {
  * such a path to a program, such as `node <root>/scripts/render.mjs`. A `Read` allow rule for each
  * root lets it through. The `//` of the rule anchors it at the root of the file system. Claude Code
  * matches the rule against the drive form of a Windows path. Claude Code supports no sandbox for
- * shell commands on native Windows. A Vote requires the sandbox. It grants shell commands read
+ * shell commands on native Windows. On other platforms the Vote sandbox grants shell commands read
  * access to the evidence and write access to the private Vote directory. It allows no network hosts.
  *
  * `blockReadsExemptPaths` is missing from the settings reference of Claude Code. The `Settings` type
@@ -60,13 +60,11 @@ export function isolationOf(
 	};
 
 	if (platform === 'win32') {
-		if (!Array.isArray(domains)) {
+		if (vote || !Array.isArray(domains)) {
 			return { permissions } satisfies Settings;
 		}
 		throw new AscendoError(
-			vote
-				? 'Claude Code cannot enforce offline Votes on native Windows. Run the Suite in WSL2.'
-				: 'Claude Code cannot enforce offline or restricted shell access on native Windows. Run the Suite in WSL2 or set `allowedDomains: null` for unsandboxed shell access.',
+			'Claude Code cannot enforce offline or restricted shell access on native Windows. Run the Suite in WSL2 or set `allowedDomains: null` for unsandboxed shell access.',
 		);
 	}
 

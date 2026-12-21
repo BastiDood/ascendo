@@ -165,7 +165,7 @@ Auto mode refuses an action that its safety check could not judge. The Session t
 
 ## Judges
 
-A Vote has no MCP servers, its own system prompt, and the permission mode `dontAsk`. It requests `Read`, `Grep`, `Glob`, and `Bash` on every platform. The host supplies the shell and runtimes. Votes require the native offline sandbox of Claude Code. Native Windows cannot start a Vote. Use WSL2, Linux, or macOS. The Harness denies writes to the evidence and permits writes to the private Vote directory.
+A Vote has no MCP servers, its own system prompt, and the permission mode `dontAsk`. It requests `Read`, `Grep`, `Glob`, and `Bash` on every platform. The host supplies the shell and runtimes. On native Windows, Bash runs without a sandbox. The host must protect evidence, isolate Vote directories, and block network access. On other platforms, the native sandbox blocks network access and writes to evidence. It permits writes to the private Vote directory.
 
 ## Session Evidence
 

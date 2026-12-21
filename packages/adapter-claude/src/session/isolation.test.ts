@@ -19,11 +19,19 @@ describe(isolationOf, () => {
 		temp: `${HOME}/+tmp/vote-a`,
 	} as const;
 
-	test('refuses a Vote without a native Windows sandbox', () => {
+	test('keeps Vote file tools scoped without a sandbox on native Windows', () => {
 		expect.assertions(1);
-		expect(() =>
+		expect(
 			isolationOf({ platform: 'win32', temp: TEMP, hostHome: HOST_HOME }, vote),
-		).toThrow('WSL2');
+		).toStrictEqual({
+			permissions: {
+				workingDirectoriesAsGiven: [vote.options.cwd],
+				blockReadsOutsideWorkingDirectories: true,
+				blockWritesOutsideWorkingDirectories: true,
+				blockReadsExemptPaths: [],
+				allow: [],
+			},
+		});
 	});
 
 	test.for(['linux', 'darwin'] as const)(
