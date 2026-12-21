@@ -12,13 +12,19 @@ export interface Machine {
 	readonly hostHome: string;
 }
 
-/** The directories that one session may read. */
-export interface SessionDirectories {
+interface AgentAccess {
+	readonly kind: 'agent';
 	readonly home: string;
-	readonly cwd: string;
 	readonly state: string;
-	/** The plugins that the session loads; none in the baseline condition. */
 	readonly plugins: readonly Pick<LoadedPlugin, 'root'>[];
+	readonly allowedDomains?: string[] | null | undefined;
+	readonly options: { readonly cwd: string };
+}
+
+interface JudgeAccess {
+	readonly kind: 'judge';
+	readonly temp: string;
+	readonly options: { readonly cwd: string };
 }
 
 /**
@@ -29,9 +35,8 @@ export interface SessionDirectories {
  * such a path to a program, such as `node <root>/scripts/render.mjs`. A `Read` allow rule for each
  * root lets it through. The `//` of the rule anchors it at the root of the file system. Claude Code
  * matches the rule against the drive form of a Windows path. Claude Code supports no sandbox for
- * shell commands on native Windows. Everywhere else the sandbox hides the temp folder from them and
- * opens only the directories of the session. Its temp directory then moves into the home, where no
- * other session writes. A shell command can reach only the listed hosts.
+ * shell commands on native Windows. A Vote requires the sandbox. It grants shell commands read
+ * access to the evidence and write access to the private Vote directory. It allows no network hosts.
  *
  * `blockReadsExemptPaths` is missing from the settings reference of Claude Code. The `Settings` type
  * of `@anthropic-ai/claude-agent-sdk` and the Claude Code that it bundles define it.
@@ -40,10 +45,12 @@ export interface SessionDirectories {
  */
 export function isolationOf(
 	{ platform, temp, hostHome }: Machine,
-	{ home, cwd, state, plugins }: SessionDirectories,
-	allowedDomains?: string[] | null,
+	session: AgentAccess | JudgeAccess,
 ) {
-	const roots = plugins.map(({ root }) => root);
+	const { cwd } = session.options;
+	const vote = session.kind === 'judge';
+	const domains = vote ? [] : session.allowedDomains;
+	const roots = vote ? [] : session.plugins.map(({ root }) => root);
 	const permissions = {
 		workingDirectoriesAsGiven: [cwd],
 		blockReadsOutsideWorkingDirectories: true,
@@ -53,11 +60,13 @@ export function isolationOf(
 	};
 
 	if (platform === 'win32') {
-		if (!Array.isArray(allowedDomains)) {
+		if (!Array.isArray(domains)) {
 			return { permissions } satisfies Settings;
 		}
 		throw new AscendoError(
-			'Claude Code cannot enforce offline or restricted shell access on native Windows. Run the Suite in WSL2 or set `allowedDomains: null` for unsandboxed shell access.',
+			vote
+				? 'Claude Code cannot enforce offline Votes on native Windows. Run the Suite in WSL2.'
+				: 'Claude Code cannot enforce offline or restricted shell access on native Windows. Run the Suite in WSL2 or set `allowedDomains: null` for unsandboxed shell access.',
 		);
 	}
 
@@ -66,12 +75,22 @@ export function isolationOf(
 		failIfUnavailable: true,
 		allowUnsandboxedCommands: false,
 		// In `auto` mode, the classifier reviews hosts named by a command when the list is not strict.
-		network: { allowedDomains: allowedDomains ?? [], strictAllowlist: allowedDomains !== null },
-		filesystem: {
-			denyRead: [temp, hostHome],
-			denyWrite: roots,
-			allowRead: [home, state, ...roots],
+		network: {
+			allowedDomains: domains ?? [],
+			strictAllowlist: domains !== null,
 		},
+		filesystem: vote
+			? {
+					denyRead: [temp, hostHome],
+					allowRead: [cwd, session.temp],
+					denyWrite: [cwd],
+					allowWrite: [session.temp],
+				}
+			: {
+					denyRead: [temp, hostHome],
+					denyWrite: roots,
+					allowRead: [session.home, session.state, ...roots],
+				},
 	};
 	return { permissions, sandbox } satisfies Settings;
 }

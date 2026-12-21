@@ -13,19 +13,62 @@ const PLUGINS = [
 const ROOTS = PLUGINS.map(({ root }) => root);
 
 describe(isolationOf, () => {
+	const vote = {
+		kind: 'judge',
+		options: { cwd: `${HOME}/+run` },
+		temp: `${HOME}/+tmp/vote-a`,
+	} as const;
+
+	test('refuses a Vote without a native Windows sandbox', () => {
+		expect.assertions(1);
+		expect(() =>
+			isolationOf({ platform: 'win32', temp: TEMP, hostHome: HOST_HOME }, vote),
+		).toThrow('WSL2');
+	});
+
+	test.for(['linux', 'darwin'] as const)(
+		'keeps Votes offline and protects evidence on %s',
+		platform => {
+			expect.assertions(1);
+			expect(isolationOf({ platform, temp: TEMP, hostHome: HOST_HOME }, vote)).toMatchObject({
+				sandbox: {
+					enabled: true,
+					failIfUnavailable: true,
+					allowUnsandboxedCommands: false,
+					network: { allowedDomains: [], strictAllowlist: true },
+					filesystem: {
+						denyRead: [TEMP, HOST_HOME],
+						allowRead: [vote.options.cwd, vote.temp],
+						denyWrite: [vote.options.cwd],
+						allowWrite: [vote.temp],
+					},
+				},
+			});
+		},
+	);
+
 	test('requires the sandbox for offline and restricted shell access', () => {
 		expect.assertions(4);
 		const directories = {
+			kind: 'agent' as const,
 			home: HOME,
-			cwd: `${HOME}/+workspace`,
+			options: { cwd: `${HOME}/+workspace` },
 			state: STATE,
 			plugins: PLUGINS,
 		};
 		const machine = { temp: TEMP, hostHome: HOST_HOME };
 		expect(() =>
-			isolationOf({ ...machine, platform: 'win32' }, directories, ['example.org']),
+			isolationOf(
+				{ ...machine, platform: 'win32' },
+				{ ...directories, allowedDomains: ['example.org'] },
+			),
 		).toThrow('WSL2');
-		expect(isolationOf({ ...machine, platform: 'linux' }, directories, null)).toMatchObject({
+		expect(
+			isolationOf(
+				{ ...machine, platform: 'linux' },
+				{ ...directories, allowedDomains: null },
+			),
+		).toMatchObject({
 			sandbox: {
 				enabled: true,
 				allowUnsandboxedCommands: false,
@@ -33,18 +76,21 @@ describe(isolationOf, () => {
 			},
 		});
 		const hosts = ['registry.npmjs.org'];
-		const settings = isolationOf({ ...machine, platform: 'linux' }, directories, hosts);
+		const settings = isolationOf(
+			{ ...machine, platform: 'linux' },
+			{ ...directories, allowedDomains: hosts },
+		);
 		expect(settings).toMatchObject({
 			sandbox: { network: { allowedDomains: hosts, strictAllowlist: true } },
 		});
-		expect(() => isolationOf({ ...machine, platform: 'win32' }, directories, [])).toThrow(
-			'WSL2',
-		);
+		expect(() =>
+			isolationOf({ ...machine, platform: 'win32' }, { ...directories, allowedDomains: [] }),
+		).toThrow('WSL2');
 	});
 
-	test.for([[], [null]] as const)(
-		'keeps file tools scoped on native Windows with `allowedDomains` %s',
-		allowedDomains => {
+	test.for([{}, { allowedDomains: null }] as const)(
+		'keeps file tools scoped on native Windows with %o',
+		network => {
 			expect.assertions(1);
 
 			const temp = String.raw`C:\Users\a\AppData\Local\Temp`;
@@ -52,12 +98,13 @@ describe(isolationOf, () => {
 			const isolation = isolationOf(
 				{ platform: 'win32', temp, hostHome: HOST_HOME },
 				{
-					cwd: String.raw`${temp}\+workspace`,
+					kind: 'agent',
+					...network,
+					options: { cwd: String.raw`${temp}\+workspace` },
 					home: String.raw`${temp}\ascendo-a\claude\+agents\0123456789abcdef`,
 					state: String.raw`${temp}\ascendo-a\claude\+agents\+state\0123456789abcdef`,
 					plugins: roots.map(root => ({ root })),
 				},
-				...allowedDomains,
 			);
 
 			expect(isolation).toStrictEqual({
@@ -79,7 +126,13 @@ describe(isolationOf, () => {
 
 			const isolation = isolationOf(
 				{ platform, temp: TEMP, hostHome: HOST_HOME },
-				{ home: HOME, cwd: `${HOME}/+workspace`, state: STATE, plugins: PLUGINS },
+				{
+					kind: 'agent',
+					home: HOME,
+					options: { cwd: `${HOME}/+workspace` },
+					state: STATE,
+					plugins: PLUGINS,
+				},
 			);
 
 			expect(isolation).toStrictEqual({

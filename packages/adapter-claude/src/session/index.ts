@@ -83,21 +83,26 @@ interface QueryOptions extends Except<Options, Isolation> {
 	cwd: string;
 }
 
-export interface SessionOptions {
+export type SessionOptions = AgentSession | JudgeSession;
+
+interface AgentSession extends CommonOptions {
+	readonly kind: 'agent';
+	readonly state: string;
+	readonly plugins: readonly LoadedPlugin[];
+	readonly allowedDomains?: ClaudeSettings['allowedDomains'];
+}
+
+interface JudgeSession extends CommonOptions {
+	readonly kind: 'judge';
+}
+
+interface CommonOptions {
 	readonly prompt: string;
 	readonly options: QueryOptions;
-	readonly allowedDomains?: ClaudeSettings['allowedDomains'];
-	/** The plugins that the session loads. */
-	readonly plugins: readonly LoadedPlugin[];
-	readonly permissionMode: PermissionMode;
 	readonly sandbox: Sandbox;
 	/** `HOME` and `USERPROFILE`, so that `~` in a session never reaches the profile of the user. */
 	readonly home: string;
 	readonly temp: string;
-	/** The state directory of the session, outside `home`, which the session may read. */
-	readonly state: string;
-	/** Agent Sessions and Recordings retain their native histories. */
-	readonly persist: boolean;
 	/**
 	 * Receives the totals of the result as it arrives and before anything after the session can
 	 * fail.
@@ -112,24 +117,26 @@ export interface SessionOptions {
 	readonly raw: string;
 }
 
-export async function runSession({
-	prompt,
-	options,
-	plugins,
-	permissionMode,
-	allowedDomains,
-	sandbox: { credentials, onRateLimit, machine },
-	home,
-	temp,
-	state,
-	persist,
-	signal,
-	raw,
-	onTotals,
-}: SessionOptions) {
+export async function runSession(input: SessionOptions) {
+	const {
+		prompt,
+		options,
+		sandbox: { credentials, onRateLimit, machine },
+		home,
+		temp,
+		signal,
+		raw,
+		onTotals,
+	} = input;
+	const agent = input.kind === 'agent';
+	const plugins = agent ? input.plugins : [];
+	const permissionMode = agent ? 'auto' : 'dontAsk';
+
 	// The SDK takes a controller instead of a signal and aborts it when the session closes, which
 	// also removes this listener.
 	signal.throwIfAborted();
+	// oxlint-disable-next-line slopstopper/no-premature-declaration -- Reject unsupported sandbox settings before opening the log or registering listeners.
+	const isolation = isolationOf(machine, input);
 	const abortController = new AbortController();
 	signal.addEventListener('abort', () => abortController.abort(signal.reason), {
 		once: true,
@@ -137,11 +144,6 @@ export async function runSession({
 	});
 
 	const config = configOf(home);
-	const isolation = isolationOf(
-		machine,
-		{ cwd: options.cwd, home, state, plugins },
-		allowedDomains,
-	);
 	const directories = [dirname(raw), config];
 	await Promise.all(directories.map(async path => await mkdir(path, { recursive: true })));
 
@@ -173,6 +175,7 @@ export async function runSession({
 				TMPDIR: temp,
 				TMP: temp,
 				TEMP: temp,
+				CLAUDE_CODE_TMPDIR: temp,
 			},
 			plugins: localPlugins(plugins),
 			settings: {
@@ -184,7 +187,7 @@ export async function runSession({
 			settingSources: [],
 			// Over stdin, so that the settings stay off the command line. The first request waits for them.
 			settingsDelivery: 'initialize',
-			persistSession: persist,
+			persistSession: agent,
 			strictMcpConfig: true,
 		},
 	});
@@ -205,7 +208,7 @@ export async function runSession({
 				case 'system':
 					if (message.subtype === 'init') {
 						checkLoaded(plugins, message);
-						if (permissionMode === 'auto') checkTools(options, message.tools);
+						if (agent) checkTools(options, message.tools);
 						init = message;
 					}
 					break;

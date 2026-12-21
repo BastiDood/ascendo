@@ -4,24 +4,11 @@ import type { Writable } from 'type-fest';
 
 import { runSession, sessionSettings, type Sandbox } from './session/index.ts';
 
-// Read-only, so that a judge cannot change the evidence it grades.
-const TOOLS = ['Read', 'Grep', 'Glob'];
+const TOOLS = ['Read', 'Grep', 'Glob', 'Bash'];
 
 export async function runJudge(
 	sandbox: Sandbox,
-	{
-		prompt,
-		instructions,
-		output,
-		overrides,
-		home,
-		temp,
-		cwd,
-		state,
-		raw,
-		signal,
-		onTotals,
-	}: JudgeRun,
+	{ prompt, instructions, output, overrides, home, temp, cwd, raw, signal, onTotals }: JudgeRun,
 ) {
 	const session = await runSession({
 		prompt,
@@ -38,13 +25,10 @@ export async function runJudge(
 				schema: output['~standard'].jsonSchema.output({ target: 'draft-07' }),
 			},
 		},
-		plugins: [],
-		permissionMode: 'dontAsk',
+		kind: 'judge',
 		sandbox,
 		home,
 		temp,
-		state,
-		persist: false,
 		signal,
 		raw,
 		onTotals,

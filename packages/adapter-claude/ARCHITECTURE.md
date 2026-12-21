@@ -132,7 +132,7 @@ A Session receives no other variable from the host. The host variables of a desk
 
 - The credential. `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1` keeps it out of the shell commands, the hooks, and the stdio MCP servers of the Session.
 - `HOME` and `USERPROFILE` set to the home of the Session. Without them, Claude Code gives its tools the profile of the user. `~` would then reach it.
-- `TMPDIR`, `TMP`, and `TEMP` set to the temporary directory of the Session. Git Bash on Windows can still mount the host temp directory at `/tmp`.
+- `CLAUDE_CODE_TMPDIR`, `TMPDIR`, `TMP`, and `TEMP` set to the temporary directory of the Session. Git Bash on Windows can still mount the host temp directory at `/tmp`.
 - `CLAUDE_CONFIG_DIR` set to `.claude/` in the home. This matches the machine of a user.
 - `CLAUDE_CODE_PROJECT_DIR_NAME` set to the constant `session`. A home serves one Session at a time. The constant therefore never collides. The session file of a Recording sits at a known path.
 - `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`: no feature flags, telemetry, error reporting, or auto-update. A feature flag can pick another system prompt variant. Two Runs on one machine could then get different prompts.
@@ -165,7 +165,7 @@ Auto mode refuses an action that its safety check could not judge. The Session t
 
 ## Judges
 
-A Vote has no MCP servers, its own system prompt, and the permission mode `dontAsk`. It gets only the `Read`, `Grep`, and `Glob` tools. The Judge thus cannot change the evidence.
+A Vote has no MCP servers, its own system prompt, and the permission mode `dontAsk`. It requests `Read`, `Grep`, `Glob`, and `Bash` on every platform. The host supplies the shell and runtimes. Votes require the native offline sandbox of Claude Code. Native Windows cannot start a Vote. Use WSL2, Linux, or macOS. The Harness denies writes to the evidence and permits writes to the private Vote directory.
 
 ## Session Evidence
 
