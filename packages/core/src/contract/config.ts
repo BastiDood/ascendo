@@ -38,7 +38,7 @@ export interface Config {
 	/** Defaults for all Graders. No enforcement is enabled by default. */
 	readonly grader?: GraderSettings;
 	readonly judge?: {
-		/** Votes per Judge unless a Group, Case, or Judge overrides the count. Defaults to 3. */
+		/** Votes per Judge unless a Group, Case, or Judge overrides the count. Defaults to 1. */
 		readonly votes?: number;
 	};
 	/**

@@ -365,7 +365,7 @@ const ConfigExport = z.strictObject({
 	harness: z.union([HarnessExport, z.array(HarnessExport).min(1)]),
 	database: DatabaseExport.exactOptional(),
 	concurrency: Count.default(1),
-	judge: z.strictObject({ votes: Count.default(3) }).prefault({}),
+	judge: z.strictObject({ votes: Count.default(1) }).prefault({}),
 	grader: GraderOverrides.prefault({}).transform(fields =>
 		inheritGrader(
 			{

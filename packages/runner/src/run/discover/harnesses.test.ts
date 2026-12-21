@@ -199,8 +199,8 @@ describe('suite defaults', () => {
 	});
 
 	test.for([
-		{ suite: {}, prompt: {}, judge: {}, expected: 3 },
-		{ suite: { judge: { votes: 1 } }, prompt: {}, judge: {}, expected: 1 },
+		{ suite: {}, prompt: {}, judge: {}, expected: 1 },
+		{ suite: { judge: { votes: 3 } }, prompt: {}, judge: {}, expected: 3 },
 		{ suite: { judge: { votes: 1 } }, prompt: { judge: { votes: 5 } }, judge: {}, expected: 5 },
 		{
 			suite: { judge: { votes: 1 } },
