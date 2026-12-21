@@ -1,4 +1,5 @@
 ---
+import { Badge } from '@ascendo/ui/badge.tsx';
 import { IntervalAxis, IntervalPlot } from '@ascendo/ui/interval.tsx';
 import { VERDICT_TONE } from '@ascendo/ui/verdict.ts';
 
@@ -64,16 +65,16 @@ const EXAMPLES = [
 						<p class="text-xs text-muted-foreground">
 							Canary floor at -10 percentage points
 						</p>
-						<span class={tone.mark}>{verdict}</span>
+						<Badge class={tone.mark}>{verdict}</Badge>
 					</div>
 					<div class="grid grid-cols-1 @md:grid-cols-[5rem_minmax(0,1fr)]">
-						<div class="px-5 @md:col-start-2 [&>div]:min-w-0">
+						<div class="px-5 @md:col-start-2">
 							<IntervalAxis domain={DOMAIN} />
 						</div>
 						{rows.map(({ label, half, fill }) => (
 							<div class="contents">
 								<span class="self-center font-medium">{label}</span>
-								<div class="px-5 [&>div]:min-w-0">
+								<div class="px-5">
 									<IntervalPlot
 										domain={DOMAIN}
 										floor={FLOOR}

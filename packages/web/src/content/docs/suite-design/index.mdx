@@ -83,7 +83,7 @@ Cases that branch from the same first turn share its [recording](/docs/glossary/
 
 ### A Branching Onboarding Skill
 
-Suppose `/onboarding` asks for a team, a template, and a region. The user picks one option at each step. A mistaken team selection can put every later choice in the wrong account. Test the final configuration on each path you select. Give the team question its own case if you also need to measure how often the agent asks it correctly. A setup turn has no graders.
+Suppose `/onboarding` asks for a team, a template, and a region. The user picks one option at each step. A mistaken team selection can put every later choice in the wrong account. Test the final configuration on each path you select. Give the team question its own case if you also need to measure how often the agent asks it correctly. If later messages require a particular team, assert its ID in the setup turn with an optional `+graders/` directory. A failed assertion blocks those branches. Keep the behavior you want to measure in a case.
 
 > [!WARNING] Branch Coverage and Independent Starts
 > Two teams, three templates, and two regions give 12 paths. Choose the combinations you care about before the evaluation. Even if you cover all 12, a single shared first turn gives you only one opening per condition. If those paths are the only cases in the role, the verdict stays `INCONCLUSIVE` when they all count. You can still inspect the scores and [enforce requirements](/docs/graders/#enforcement-recipes) on each path. To measure improvement across histories, include independent starts.

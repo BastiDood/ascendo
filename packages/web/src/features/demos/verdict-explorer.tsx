@@ -1,4 +1,5 @@
 import { formatChange, formatRate } from '@ascendo/format';
+import { Badge } from '@ascendo/ui/badge.tsx';
 import { IntervalAxis, IntervalPlot } from '@ascendo/ui/interval.tsx';
 import { RoleLabel } from '@ascendo/ui/role.tsx';
 import { VERDICT_TONE } from '@ascendo/ui/verdict.ts';
@@ -71,13 +72,13 @@ export function VerdictExplorer(props: VerdictExplorerProps) {
 						)}
 					</For>
 				</fieldset>
-				<span class={cn(VERDICT_TONE[verdict()].mark, 'text-sm')}>{verdict()}</span>
+				<Badge class={cn(VERDICT_TONE[verdict()].mark, 'text-sm')}>{verdict()}</Badge>
 			</div>
 			<p class="text-muted-foreground">
 				{description()}{' '}
 				<span class="font-mono text-foreground">{formatChange(floor())}</span>.
 			</p>
-			<div class="space-y-1 px-7 @lg:px-10 [&>div]:min-w-0">
+			<div class="space-y-1 px-7 @lg:px-10">
 				<IntervalAxis domain={DOMAIN} />
 				{() => {
 					// The plot reads its props once. This expression reads the signals and renders it anew.

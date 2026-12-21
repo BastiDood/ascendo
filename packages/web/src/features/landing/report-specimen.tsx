@@ -139,7 +139,7 @@ function RoleResults({
 							</strong>
 						</div>
 					</div>
-					<div class="space-y-1">
+					<div class="min-w-64 space-y-1">
 						<IntervalAxis domain={DOMAIN} />
 						<IntervalPlot
 							domain={DOMAIN}

@@ -151,12 +151,21 @@ What counts as a fired trigger depends on the agent runtime. See the trigger rul
 
 The refund prompt above names both the order and the item. It can start directly from a world. Now suppose the customer says "Refund the damaged one" after the agent has looked up the order. The answer depends on what the agent found in the earlier exchange. Use a **conversation** when that history matters, including earlier replies or files written by the agent.
 
-Each user message in a conversation is a **turn**. In `+conversations/order-support/`, `find-order.md` could ask the agent to look up `order-42`. A second turn, `review-items.md`, could ask which items qualify for a refund. It uses `after: find-order`. The refund case can then use `after: order-support/review-items` to resume that turn.
+Each user message in a conversation is a **turn**. In `+conversations/order-support/`, `find-order/+prompt.md` could ask the agent to look up `order-42`. A second turn, `review-items/+prompt.md`, could ask which items qualify for a refund. It uses `after: find-order`. The refund case can then use `after: order-support/review-items` to resume that turn.
 
 The files live in `+conversations/<conversation>/`:
 
 - `+world.ts` and `+workspace/`: the start state for every first turn.
-- `<turn>.md`: one user message. Set `after: <turn>` in its front matter to follow another message. Only turns of the same conversation can be named there. When several turns follow the same message, the conversation branches into separate histories. A first turn can set `session.plugins` and `session.servers`. Later ones inherit both from their predecessor. A turn can use a `harness` map for overrides without selecting which agent runtimes run the case.
+- `<turn>/+prompt.md`: one user message. Set `after: <turn>` in its front matter to follow another message. Only turns of the same conversation can be named there. When several turns follow the same message, the conversation branches into separate histories. A first turn can set `session.plugins` and `session.servers`. Later ones inherit both from their predecessor. A turn can use a `harness` map for overrides without selecting which agent runtimes run the case.
+- `<turn>/+graders/` (optional) holds code graders (`*.ts`) and judges (`*.md`) for this recording.
+
+#### Check a Prerequisite
+
+Put a check on the turn that establishes a fact the next message depends on. For example, before branching into approval and refusal, check that the agent requested permission for `order-42` and left it unchanged. In each case, check what happened to that same order. For an ID chosen at runtime, use a value visible in the resulting workspace or database. Graders evaluate the current session.
+
+Every turn assertion must pass. A code grader needs a score of 1. A judge needs a strict majority of passing votes. Use `check` and optional `cache` for code. Judge front matter accepts `votes` and `harness`. Ascendo rejects `weight`, `zeroOnFailure`, and `enforcement` on turn assertions. Omit `+graders/` when no prerequisite needs checking.
+
+A failed check or grader error blocks dependent branches in that condition. Inspect **Turn Assertions** for the reason and blocked cases. Independent branches can finish. An affected role has no verdict and the report cannot be pinned. Fix the setup or the assertion before running again. Editing a grader can reuse the recording. Avoid refreshing until a preferred answer appears.
 
 To continue a turn, set `after: <conversation>/<turn>` in the front matter of a case. The case starts where the turn left off. It has no `+world.ts`, `+workspace/`, or `session` of its own. Injected errors still come from the world of the conversation.
 
@@ -196,4 +205,4 @@ Running the earlier prompt separately can produce a different reply. A refresh c
 
 A passing disclosure check tells you little if the agent could never reach any client data. The run never exercised that check. An invalid ambiguity setup can still expose an unrelated unauthorized write. Preserve that evidence even if the run ended in error.
 
-Keep the original failures and scores. Note which branches cannot support the intended claim. Avoid repeating a recording to get the history you wanted. To measure how often the agent asks the right question, give that earlier message its own case and graders. The turn itself is ungraded. To test a follow-up from a stable starting point, make the request explicit or supply the state in a world or workspace. Verify the new setup separately.
+Keep the original failures and scores. Note which branches cannot support the intended claim. Avoid repeating a recording to get the history you wanted. To measure how often the agent asks the right question, give that earlier message its own case and graders. To test a follow-up from a stable starting point, make the request explicit or supply the state in a world or workspace. Verify the new setup separately.
