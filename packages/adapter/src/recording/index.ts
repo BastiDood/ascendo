@@ -83,8 +83,10 @@ function replaceAll(text: string, replacements: ReadonlyMap<string, string>) {
 	const cursors = cursorsOf(text, replacements);
 	let result = '';
 	let done = 0;
-	let next = earliest(cursors);
-	while (typeof next !== 'undefined') {
+	while (true) {
+		const next = earliest(cursors);
+		if (typeof next === 'undefined') break;
+
 		const { search, replacement, position } = next;
 		result += text.slice(done, position) + replacement;
 		done = position + search.length;
@@ -92,7 +94,6 @@ function replaceAll(text: string, replacements: ReadonlyMap<string, string>) {
 		for (const cursor of cursors) {
 			if (cursor.position < done) cursor.position = positionOf(text, cursor.search, done);
 		}
-		next = earliest(cursors);
 	}
 
 	return result + text.slice(done);

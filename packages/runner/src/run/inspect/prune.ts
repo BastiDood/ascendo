@@ -88,16 +88,18 @@ export function turnTreeOf<Case extends PlannedCase>(chains: readonly Chain<Case
 		let node = nodes.getOrInsertComputed(turn, job => ({ job, turns: [], cases: [] }));
 		node.cases.push(chain);
 		// Each turn joins its parent once. Its ancestors then joined theirs already.
-		let { parent } = node.job;
-		while (typeof parent !== 'undefined') {
+		while (true) {
+			const { parent } = node.job;
+			if (typeof parent === 'undefined') {
+				roots.add(node);
+				break;
+			}
+
 			const above = nodes.getOrInsertComputed(parent, job => ({ job, turns: [], cases: [] }));
 			if (above.turns.includes(node)) break;
 			above.turns.push(node);
 			node = above;
-			({ parent } = node.job);
 		}
-
-		if (typeof parent === 'undefined') roots.add(node);
 	}
 	return { roots, starting };
 }
