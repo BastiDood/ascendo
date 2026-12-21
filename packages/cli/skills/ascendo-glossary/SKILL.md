@@ -53,6 +53,7 @@ Use the corresponding MCP tool when available. Follow its description and schema
 - **World**: the data each Fake Server starts with in a Case, plus any injected errors.
 - **Workspace**: the files in the working directory of the agent when a Run starts.
 - **Conversation**: earlier user messages for a Case to continue from. Each message is a **Turn**.
+- **Turn Assertion**: an optional Grader on a Recording. Every declared assertion must pass before a descendant can resume it.
 - **Recording**: the history, Workspace, and Fake Server databases a Turn leaves for its continuations. Each Agent Runtime records the Baseline and Plugin Conditions separately.
 - **Trigger**: a skill or agent of the plugin expected to fire in a Case.
 - **Pin**: the saved score tallies of a complete `full` report in `.ascendo/pins/`. Every later `asc run` compares its results with the current Pin of each Agent Runtime.
