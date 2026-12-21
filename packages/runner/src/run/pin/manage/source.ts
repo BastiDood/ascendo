@@ -21,12 +21,13 @@ export interface FullSource extends Pick<Report, 'id' | 'startedAt' | 'version' 
 	readonly cases: Pin['cases'];
 	readonly stopped?: Report['stopped'];
 	readonly mode: 'full';
+	readonly incomplete?: boolean;
 	readonly verdicts: readonly Pick<RoleVerdict, 'role' | 'verdict'>[];
 }
 
 /** The report that `prefix` names cannot be pinned. */
 interface RefusedReport {
-	readonly reason: 'unknown' | 'unreadable' | 'lite' | 'stopped' | 'subset';
+	readonly reason: 'unknown' | 'unreadable' | 'lite' | 'incomplete' | 'stopped' | 'subset';
 	readonly prefix: string;
 }
 
@@ -74,6 +75,8 @@ function reasonText(rejection: Rejection) {
 			return `Report \`${rejection.prefix}\` was written by another version of Ascendo or is not a valid report.`;
 		case 'lite':
 			return `Report \`${rejection.prefix}\` is a lite report. It runs only the first wave. Only a full report can be pinned.`;
+		case 'incomplete':
+			return 'A failed Turn assertion blocked Cases. Resolve the failed assertion before creating a Pin.';
 		case 'stopped':
 			return `Report \`${rejection.prefix}\` is from a stopped invocation. It did not finish every run.`;
 		case 'subset':
@@ -200,6 +203,9 @@ export function pinSourceOf(report: Report | undefined) {
 	return {
 		version,
 		mode: report.mode,
+		incomplete:
+			(typeof report.incompleteRoles !== 'undefined' && report.incompleteRoles.length > 0) ||
+			report.turnAssertions?.some(({ blocked }) => blocked.length > 0) === true,
 		id,
 		startedAt,
 		inputs,
@@ -237,5 +243,6 @@ function graderTally({ id, summary: { runs, total, passes } }: GraderSummary) {
 export function pinnableOf<T extends FullSource>(report?: T) {
 	if (typeof report === 'undefined') return 'unreadable';
 	if (typeof report.stopped !== 'undefined') return 'stopped';
+	if (report.incomplete === true) return 'incomplete';
 	return report.globs.length === 0 ? report : 'subset';
 }

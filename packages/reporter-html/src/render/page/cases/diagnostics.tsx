@@ -9,6 +9,7 @@ import {
 	type PassDrop,
 	type ReportedCase,
 } from '@ascendo/reporter';
+import { Badge } from '@ascendo/ui/badge.tsx';
 import { FACET_ROW, FacetCell } from '@ascendo/ui/facet.tsx';
 import { Popover, PopoverButton, POPOVER_HEADING, POPOVER_TITLE } from '@ascendo/ui/popover.tsx';
 import { TONE_NEGATIVE, TONE_POSITIVE, TONE_CAUTION, TONE_NEUTRAL } from '@ascendo/ui/tone.ts';
@@ -218,14 +219,16 @@ export function diagnosticsOf(
 								<tr>
 									<td>{source}</td>
 									<td
-										class="pass-drop [&>.metric]:grid [&>.metric]:grid-cols-[1fr_0.875em_max-content_8.5ch] [&>.metric]:items-center [&>.metric]:gap-x-0.75 [&>.metric]:whitespace-nowrap"
+										class="pass-drop"
 										title={`Pass Rate: ${source} → Current Plugin`}
 									>
-										<Metric
-											from={passSample(from)}
-											to={passSample(to)}
-											delta={change}
-										/>
+										<div class="grid grid-cols-[1fr_0.875em_max-content_8.5ch] items-center gap-x-0.75 whitespace-nowrap">
+											<Metric
+												from={passSample(from)}
+												to={passSample(to)}
+												delta={change}
+											/>
+										</div>
 									</td>
 								</tr>
 							);
@@ -282,12 +285,7 @@ export function Diagnostic({
 	finding: Finding;
 }) {
 	const badge = diagnostic.badge({ severity });
-	const mark = (
-		<>
-			<span class={icon} />
-			{count === 1 ? null : count}
-		</>
-	);
+	const mark = count === 1 ? null : count;
 
 	if (graderPanel === true) {
 		return (
@@ -296,30 +294,30 @@ export function Diagnostic({
 				label={`${label} for ${id}`}
 				class={cn(PILL_BUTTON, 'min-h-7')}
 				trigger={
-					<span class={badge} title={label}>
+					<Badge class={badge} title={label} icon={icon}>
 						{mark}
-					</span>
+					</Badge>
 				}
 			/>
 		);
 	}
 
 	return typeof children === 'undefined' ? (
-		<span class={badge} title={label}>
+		<Badge class={badge} title={label} icon={icon}>
 			<span class="sr-only">{label}</span>
 			<span aria-hidden="true" class="contents">
 				{mark}
 			</span>
-		</span>
+		</Badge>
 	) : (
 		<Popover
 			id={`diagnostic-${label}-${id}`}
 			label={`${label} for ${id}`}
 			class={cn(PILL_BUTTON, 'min-h-7')}
 			trigger={
-				<span class={badge} title={label}>
+				<Badge class={badge} title={label} icon={icon}>
 					{mark}
-				</span>
+				</Badge>
 			}
 		>
 			<Show when={headings}>
@@ -427,9 +425,9 @@ export function ComparisonTable({
 										data-label="Comparison"
 										aria-label={historical ? PINNED_TO_CURRENT : COMPARED}
 									>
-										<span class={cn(TONE_NEUTRAL, 'bg-muted')}>
+										<Badge class={cn(TONE_NEUTRAL, 'bg-muted')}>
 											{historical ? PINNED_TO_CURRENT : COMPARED}
-										</span>
+										</Badge>
 									</td>
 									<td
 										class="pl-4 sm:col-span-4 sm:grid sm:grid-cols-subgrid"
@@ -450,7 +448,7 @@ export function ComparisonTable({
 									</td>
 									<td class="pl-4" data-label="Required Change">
 										{limit === null ? null : (
-											<span
+											<Badge
 												class={TONE_NEUTRAL}
 												title={`${POLICY_LABELS[policy]}: ${limit.passes}/${limit.per}`}
 											>
@@ -464,19 +462,22 @@ export function ComparisonTable({
 															: limit.passes) / limit.per,
 													)}
 												</span>
-											</span>
+											</Badge>
 										)}
 									</td>
 									<td class="pl-4" data-label="Result">
-										<span class={cn(tone, 'capitalize')} title={explanation}>
-											<span class={icon} aria-hidden="true" />
+										<Badge
+											class={cn(tone, 'capitalize')}
+											title={explanation}
+											icon={icon}
+										>
 											{reason === 'unattainable'
 												? COMPARISON_REASONS[reason]
 												: decision}
 											<Show when={explanation}>
 												<span class="sr-only">{explanation}</span>
 											</Show>
-										</span>
+										</Badge>
 									</td>
 								</tr>
 							);

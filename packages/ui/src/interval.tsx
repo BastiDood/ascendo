@@ -44,7 +44,7 @@ export function IntervalPlot({
 			? { x: position(estimate), label: formatChange(estimate) }
 			: null;
 	return (
-		<div class="h-10 w-full min-w-64 text-xs">
+		<div class="h-10 w-full min-w-0 text-xs">
 			<svg class="size-full overflow-visible" dominant-baseline="central">
 				<For each={ticks}>
 					{tick => {
@@ -148,7 +148,7 @@ export function IntervalBar({
 export function IntervalAxis({ domain }: { domain: Domain }) {
 	const { position, ticks } = axisOf(domain);
 	return (
-		<div class="h-4 w-full min-w-64 text-xs text-muted-foreground">
+		<div class="h-4 w-full min-w-0 text-xs text-muted-foreground">
 			<svg
 				class="size-full overflow-visible fill-current"
 				dominant-baseline="central"

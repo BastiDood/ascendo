@@ -1,24 +1,35 @@
 import type { JSX } from '@solidjs/web';
-import { cn } from 'tailwind-variants';
+import { cn, tv } from 'tailwind-variants';
 
 export const POPOVER_HEADING =
 	'border-b bg-muted px-3 py-2 text-left text-sm font-semibold text-foreground';
 export const POPOVER_TITLE = cn(POPOVER_HEADING, '-mx-3 -mt-3 mb-2');
 
 interface PopoverProps extends ButtonProps {
+	readonly placement?: Placement;
+	readonly panelClass?: string;
 	readonly children: JSX.Element;
 }
 
 /**
  * A native popover. The browser opens it on a click of its trigger and closes it on a click outside
- * or on Escape. It therefore needs no script. It sits below its trigger, or above when the viewport
- * has no room below.
+ * or on Escape. It therefore needs no script. Placement falls back when the viewport has too little room.
  */
-export function Popover({ id, label, class: classes, trigger, children }: PopoverProps) {
+export function Popover({
+	id,
+	label,
+	class: classes,
+	panelClass,
+	placement,
+	trigger,
+	children,
+}: PopoverProps) {
 	return (
 		<>
 			<PopoverButton id={id} label={label} class={classes} trigger={trigger} />
-			<PopoverPanel id={id}>{children}</PopoverPanel>
+			<PopoverPanel id={id} class={panelClass} placement={placement}>
+				{children}
+			</PopoverPanel>
 		</>
 	);
 }
@@ -46,7 +57,28 @@ export function PopoverButton({ id, label, class: classes, trigger }: ButtonProp
 	);
 }
 
+const panel = tv({
+	base: cn(
+		'inset-auto m-1 flex-col overflow-auto overscroll-contain open:flex',
+		'rounded-lg border bg-popover px-3 pb-3 text-left text-sm font-normal whitespace-normal text-foreground',
+		'shadow-lg shadow-black/5 dark:shadow-black/40 backdrop:pointer-events-none backdrop:bg-black/14',
+		'before:h-3 before:shrink-0',
+		'[position-try-fallbacks:flip-block,flip-inline,flip-block_flip-inline,--popover-across,--popover-centered]',
+	),
+	variants: {
+		placement: {
+			below: 'w-max [position-area:bottom_span-right]',
+			beside: 'w-max [position-area:right_span-bottom]',
+			across: 'w-auto max-w-none justify-self-stretch [position-area:bottom_span-all]',
+		},
+	},
+	defaultVariants: { placement: 'below' },
+});
+type Placement = keyof typeof panel.variants.placement;
+
 interface PanelProps {
+	readonly placement?: Placement | undefined;
+	readonly class?: string | undefined;
 	readonly id: string;
 	readonly children: JSX.Element;
 }
@@ -56,12 +88,12 @@ interface PanelProps {
  * trigger there therefore needs its panel outside the summary.
  * The leading spacer scrolls away. Top padding would leave rows visible above a sticky header.
  */
-export function PopoverPanel({ id, children }: PanelProps) {
+export function PopoverPanel({ id, class: classes, placement, children }: PanelProps) {
 	return (
 		<div
 			id={encodeURIComponent(id)}
 			popover="auto"
-			class="inset-auto m-1 w-max flex-col overflow-auto overscroll-contain rounded-lg border bg-popover px-3 pb-3 text-left text-sm font-normal whitespace-normal text-foreground shadow-lg shadow-black/5 before:h-3 before:shrink-0 [position-area:bottom_span-right] [position-try-fallbacks:flip-block,flip-inline,flip-block_flip-inline,--popover-across,--popover-centered] open:flex dark:shadow-black/40"
+			class={panel({ placement, class: classes })}
 		>
 			{children}
 		</div>

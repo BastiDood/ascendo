@@ -35,7 +35,7 @@ describe('judge votes', () => {
 
 describe('judge settings resolution', () => {
 	test('selects the active Harness overrides and omits scoring and enforcement from Votes', () => {
-		expect.assertions(4);
+		expect.assertions(5);
 
 		const judge = {
 			id: 'fruits',
@@ -71,7 +71,7 @@ describe('judge settings resolution', () => {
 			votes: 3,
 		});
 		expect(otherKeys.get('session')).not.toBe(keys.get('session'));
-		const { keys: rescored } = claude.get({
+		const changed = {
 			...judge,
 			frontMatter: {
 				...judge.frontMatter,
@@ -84,7 +84,10 @@ describe('judge settings resolution', () => {
 					minPassRateChange: { source: '+config.ts', limit: { passes: 1, per: 7 } },
 				},
 			},
-		});
+		};
+		const { keys: rescored } = claude.get(changed);
+		const { keys: assertionKeys } = claude.get({ ...judge, frontMatter: { votes: 3 } });
+		expect(assertionKeys.get('session')).toBe(keys.get('session'));
 		expect(rescored.get('session')).toBe(keys.get('session'));
 	});
 

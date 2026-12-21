@@ -22,7 +22,10 @@ export function RoleTag({ role, children }: RoleProps) {
 export function RoleLabel({ role, children }: RoleProps) {
 	return (
 		<span class="inline-flex items-center gap-1.5">
-			<span aria-hidden="true" class={cn(iconOf(role), 'size-[1em] shrink-0 opacity-70')} />
+			<span
+				aria-hidden="true"
+				class={cn(iconOf(role), 'size-[1em] max-h-lh shrink-0 opacity-70')}
+			/>
 			{children}
 		</span>
 	);

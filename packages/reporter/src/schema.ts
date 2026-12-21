@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { ComparisonDecision } from './comparisons.ts';
 import { CONDITIONS } from './condition.ts';
 import { PARTS } from './labels.ts';
+import { ROLES } from './role.ts';
 import {
 	ComparedCaseSummary,
 	ComparedRoleSummary,
@@ -409,6 +410,25 @@ export const ReportSchema = z
 		confidence: Probability,
 		power: Probability,
 		stopped: Stop.exactOptional(),
+		incompleteRoles: z.array(z.enum(ROLES)).readonly().exactOptional(),
+		turnAssertions: z
+			.array(
+				z.strictObject({
+					turn: z.string(),
+					condition: z.enum(CONDITIONS),
+					generation: z.int().nonnegative(),
+					blocked: z.array(z.string()),
+					checks: z.array(
+						z.strictObject({
+							id: z.string(),
+							result: z.enum(['PASS', 'FAIL', 'ERROR']),
+							rationale: z.string().exactOptional(),
+							votes: z.array(VoteVerdict).readonly().exactOptional(),
+						}),
+					),
+				}),
+			)
+			.exactOptional(),
 		runs: z.array(RunRecord).readonly(),
 		cost: CostTotals,
 		cases: z.array(ReportedCase).check(uniqueIds('Case')).readonly(),

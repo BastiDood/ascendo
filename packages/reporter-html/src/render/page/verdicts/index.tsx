@@ -8,6 +8,7 @@ import {
 	type SizedVerdict,
 	type WaveStop,
 } from '@ascendo/reporter';
+import { Badge } from '@ascendo/ui/badge.tsx';
 import { Shift } from '@ascendo/ui/charts.tsx';
 import { IntervalAxis, IntervalPlot, type Domain } from '@ascendo/ui/interval.tsx';
 import { Pill } from '@ascendo/ui/pill.tsx';
@@ -122,7 +123,7 @@ export function VerdictTable({
 							<th class={HEAD}>Mean Score</th>
 						</Show>
 						<th class="w-full px-10 pb-1 font-normal">
-							<span class="flex flex-col">
+							<span class="flex min-w-64 flex-col">
 								<span class="text-center font-medium">Change in Mean Score</span>
 								<IntervalAxis domain={domain} />
 							</span>
@@ -303,8 +304,8 @@ function VerdictCard({
 	return (
 		<div class="max-w-80 space-y-3 text-sm">
 			<div class="flex flex-wrap gap-1.5">
-				<span class={TONE_NEUTRAL}>{testName(test)}</span>
-				<span class={TONE_NEUTRAL}>Floor {formatChange(-margin)}</span>
+				<Badge class={TONE_NEUTRAL}>{testName(test)}</Badge>
+				<Badge class={TONE_NEUTRAL}>Floor {formatChange(-margin)}</Badge>
 			</div>
 			<p class="text-muted-foreground">{testText(test)}</p>
 			<Show when={typeof effect !== 'undefined' || typeof waves !== 'undefined'}>
@@ -420,18 +421,17 @@ interface CellsProps {
 	readonly confidence: number;
 }
 
-/** A badge for each verdict as the summary lines show them: the role, then the verdict. */
+/** The folded section pairs each Role with its Verdict. */
 export function VerdictBadges({ verdicts }: { verdicts: readonly RoleVerdict[] }) {
 	return (
-		<span class="flex gap-2">
-			<For each={verdicts}>
-				{({ role, verdict }) => (
-					<span class={VERDICT_TONE[verdict].badge}>
-						<span class="font-normal">{roleTitle(role)}</span>
-						<span class="verdict">{verdict}</span>
+		<For each={verdicts}>
+			{({ role, verdict }) => (
+				<Pill tone="neutral" kind={<RoleLabel role={role}>{roleTitle(role)}</RoleLabel>}>
+					<span class={cn('font-semibold tracking-wide', VERDICT_TONE[verdict].fill)}>
+						{verdict}
 					</span>
-				)}
-			</For>
-		</span>
+				</Pill>
+			)}
+		</For>
 	);
 }

@@ -62,6 +62,7 @@ test('the final library retains Turn mutations and combined schema sources acros
 	const { directory: copy, ddl: recorded } = await copyRecording(
 		{
 			directory: turn,
+			changes: [],
 			ddl: { portfolio: ddl },
 			digest: 'turn',
 			versions: ['test'],

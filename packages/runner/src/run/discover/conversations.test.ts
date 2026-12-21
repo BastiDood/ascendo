@@ -9,17 +9,26 @@ import {
 } from './conversations.ts';
 
 describe(groupConversationFiles, () => {
+	test('a Turn with assertions must supply its prompt', () => {
+		expect.assertions(1);
+		expect(() =>
+			groupConversationFiles(['+conversations/intake/upload/+graders/file.ts']),
+		).toThrow('Turn `intake/upload` has no `+prompt.md`.');
+	});
+
 	test('groups the world, the workspace, and the public turns of each conversation', () => {
 		expect.assertions(1);
 
 		expect(
 			groupConversationFiles([
-				'+conversations/intake/upload.md',
+				'+conversations/intake/upload/+prompt.md',
+				'+conversations/intake/upload/+graders/consent.ts',
+				'+conversations/intake/upload/+graders/ask.md',
 				'+conversations/intake/+world.ts',
-				'+conversations/intake/greet.md',
-				'+conversations/intake/_draft.md',
+				'+conversations/intake/greet/+prompt.md',
+				'+conversations/intake/_draft/+prompt.md',
 				'+conversations/intake/+workspace',
-				'+conversations/_wip/greet.md',
+				'+conversations/_wip/greet/+prompt.md',
 			]),
 		).toStrictEqual([
 			{
@@ -27,8 +36,25 @@ describe(groupConversationFiles, () => {
 				world: '+conversations/intake/+world.ts',
 				workspace: '+conversations/intake/+workspace',
 				turns: [
-					{ id: 'greet', file: '+conversations/intake/greet.md' },
-					{ id: 'upload', file: '+conversations/intake/upload.md' },
+					{
+						id: 'greet',
+						graders: [],
+						judges: [],
+						prompt: '+conversations/intake/greet/+prompt.md',
+					},
+					{
+						id: 'upload',
+						graders: [
+							{
+								id: 'consent.ts',
+								file: '+conversations/intake/upload/+graders/consent.ts',
+							},
+						],
+						judges: [
+							{ id: 'ask.md', file: '+conversations/intake/upload/+graders/ask.md' },
+						],
+						prompt: '+conversations/intake/upload/+prompt.md',
+					},
 				],
 			},
 		]);

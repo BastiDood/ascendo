@@ -2,6 +2,7 @@ import { For } from 'solid-js';
 import { cn } from 'tailwind-variants';
 import type { JsonValue } from 'type-fest';
 
+import { Badge } from './badge.tsx';
 import { TONE_NEUTRAL } from './tone.ts';
 
 /** A JSON value, styled by its type; an absent or unset one shows nothing. */
@@ -10,7 +11,7 @@ export function Value({ value }: { value: JsonValue | undefined }) {
 	if (value === null) return null;
 	if (typeof value !== 'object') {
 		return typeof value === 'boolean' ? (
-			<span class={cn('font-mono', TONE_NEUTRAL)}>{String(value)}</span>
+			<Badge class={cn('font-mono', TONE_NEUTRAL)}>{String(value)}</Badge>
 		) : (
 			<span class="font-mono">{value}</span>
 		);

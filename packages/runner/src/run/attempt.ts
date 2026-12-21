@@ -1,17 +1,17 @@
-import { join, relative } from 'node:path';
+import { relative } from 'node:path';
 
 import { toPosix } from '@ascendo/adapter/paths';
-import { once, settleAll, settledValue } from '@ascendo/adapter/settle';
-import { type GradeContext, AscendoError } from '@ascendo/core';
+import { settledValue } from '@ascendo/adapter/settle';
+import { AscendoError } from '@ascendo/core';
 import type { Spell } from '@ascendo/core/harness';
 import type { RunRecord, InterruptedRun } from '@ascendo/reporter';
-import type { JsonValue } from 'type-fest';
 
+import { InvalidRecordingError } from './assertions.ts';
 import { caseChainKey, sessionKey, startAfter, worldStart, type Start } from './chain.ts';
 import type { Condition } from './condition.ts';
-import { turnKey, type Judge, type Case, type NamedGrader, type Turn } from './discover/index.ts';
-import { readEvidence, writeEvidence } from './evidence.ts';
-import { readJson, readUnless, replaceDirectory, writeJson } from './files.ts';
+import { turnKey, type Case, type Turn } from './discover/index.ts';
+import { writeEvidence } from './evidence.ts';
+import { replaceDirectory } from './files.ts';
 import {
 	checkGeneration,
 	chooseGeneration,
@@ -21,17 +21,10 @@ import {
 	type Generation,
 	type ObservedDigests,
 } from './generation.ts';
-import {
-	castJudge,
-	databaseEvidence,
-	checkGrader,
-	checkOutcome,
-	judgeOutcome,
-	prepareEvidence,
-	type GradedRun,
-} from './grade/index.ts';
+import { caseGrades, type GradedRun } from './grade/index.ts';
+import { gradeSession } from './grading.ts';
 import { locationsOf, scrubbedCauses } from './history/index.ts';
-import { attemptPaths, nameOf, sessionPathsOf, type SessionPaths } from './homes.ts';
+import { attemptPaths, type SessionPaths } from './homes.ts';
 import type { Invocation } from './invocation.ts';
 import { namedTriggers, triggersOf } from './invoked.ts';
 import { launch, type Launched } from './launch.ts';
@@ -42,16 +35,13 @@ import { turnWarningsOf, type FinishedRun } from './report.ts';
 import { scheduleAttempts, type Attempts } from './schedule.ts';
 import { scoreRun } from './score/index.ts';
 import { statusOf } from './session.ts';
-import { readDatabase } from './snapshot.ts';
-import { isStale, sortVersions, type RunVersions } from './stale.ts';
+import { isStale, type RunVersions } from './stale.ts';
 import {
 	writeSession,
 	type ChainGeneration,
-	type Entry,
 	type StoredSession,
 	type StoredSessionAttempt,
 } from './store.ts';
-import { createTrace, suiteCalls } from './trace.ts';
 
 /** What one attempt shares between its grading steps. */
 interface Graded {
@@ -65,7 +55,6 @@ interface Graded {
 	readonly fresh: boolean;
 	readonly world: Start['world'];
 	readonly ddl: StoredSession['ddl'];
-	readonly snapshots: { readonly get: (id: string) => Promise<Buffer> };
 }
 
 interface ChainWave {
@@ -92,6 +81,10 @@ export async function runChain(
 		selected = await generationOf(invocation, chain, job, generations.get(job));
 		generations.set(job, selected);
 	} catch (error) {
+		if (error instanceof InvalidRecordingError) {
+			error.result.blocked.push(job.case.id);
+			return [];
+		}
 		return Array.from({ length: attempts.last - attempts.first + 1 }, (_, index) => {
 			const run = interrupt(attempts.first + index, error);
 			onFinished(run);
@@ -115,8 +108,6 @@ export async function runChain(
 			});
 		},
 		async grade(attempt, stored) {
-			const snapshots = new Map<string, Promise<Buffer>>();
-
 			return await finishAttempt(
 				{
 					invocation,
@@ -127,14 +118,9 @@ export async function runChain(
 					fresh: !sessions.has(attempt),
 					world: start.world,
 					ddl: stored.ddl,
-					snapshots: { get: async id => await snapshots.getOrInsertComputed(id, load) },
 				},
 				stored,
 			);
-
-			async function load(id: string) {
-				return await readDatabase(store.attemptDirectory(generation, attempt), id);
-			}
 		},
 		interrupt,
 		onFinished,
@@ -160,15 +146,20 @@ async function finishAttempt(
 	const { case: evalCase, condition } = job;
 	const { attempt } = graded.run;
 
-	const { graders, judgeSessions, judgeVersions } =
-		evalCase.judges.length > 0 && graded.world.length > 0
-			? await invocation.databaseGrades.run(job.votePriority, invocation.signal, grade)
-			: await grade();
+	const {
+		graders: results,
+		judgeSessions,
+		judgeVersions,
+	} = await gradeSession(
+		{
+			...graded,
+			job: { subject: job.case, votePriority: job.votePriority, voteOrder: job.voteOrder },
+			directory: store.attemptDirectory(generation, attempt),
+		},
+		changes,
+	);
 
-	async function grade() {
-		return await gradeAttempt(graded, changes);
-	}
-
+	const graders = caseGrades(evalCase, results);
 	const { score, passed } = scoreRun(graders);
 	const status = statusOf(session.errors);
 	const versions = { run: ran, judge: judgeVersions } satisfies RunVersions;
@@ -398,218 +389,4 @@ async function storeSession(
 	]);
 	settledValue(evidenceWrite);
 	return settledValue(sessionWrite);
-}
-
-/**
- * Each judge and each `.ts` grader with `cache` keeps its own cache entry, so that editing one
- * grader or one rubric grades with no other one again.
- */
-async function gradeAttempt(graded: Graded, changes: StoredSession['changes']) {
-	const {
-		job,
-		invocation,
-		generation,
-		key,
-		run: { attempt },
-	} = graded;
-	const session = once(async () => await readSession(graded));
-	const inputs = job.case.judges.length === 0 ? null : await prepare();
-	const [judging, checking] = await Promise.allSettled([
-		judgeAll(),
-		checkAttempt(graded, session, changes),
-	]);
-	const checked = settledValue(checking);
-	const judged = settledValue(judging);
-	const judgeVersions = new Set<string>();
-	for (const { version } of judged) judgeVersions.add(version);
-
-	return {
-		graders: [...checked, ...judged.map(({ outcome }) => outcome)],
-		judgeSessions: judged.flatMap(({ sessions }) => sessions),
-		judgeVersions: sortVersions(judgeVersions),
-	};
-
-	async function prepare() {
-		const { trace, transcripts } = await session();
-		const { sandbox } = invocation;
-		const databases = await databaseEvidence({
-			ddl: graded.ddl,
-			world: graded.world,
-			snapshots: graded.snapshots,
-			credentials: [sandbox.sessions.credential, sandbox.judges.credential],
-		});
-
-		return {
-			...invocation.store.evidence(generation, attempt),
-			target: sessionPathsOf(join(invocation.judges, `${nameOf(key)}-${attempt}`), '+run'),
-			session: key,
-			databases,
-			trace,
-			transcripts: await transcripts(),
-		};
-	}
-
-	async function judgeAll() {
-		if (inputs === null) return [];
-
-		await using directories = new AsyncDisposableStack();
-		const evidence = prepareEvidence(directories, inputs);
-		return await settleAll(
-			job.case.judges.map(async judge => await judgeAttempt(graded, evidence, judge)),
-		);
-	}
-}
-
-/** Only a code Grader that runs needs databases. Close them when all checks settle. */
-async function checkAttempt(
-	graded: Graded,
-	session: () => ReturnType<typeof readSession>,
-	changes: StoredSession['changes'],
-) {
-	await using databases = new AsyncDisposableStack();
-	const context = once(
-		async () => await openContext(graded, databases, await session(), changes),
-	);
-	return await settleAll(
-		graded.job.case.graders.map(async named => {
-			const score = named.grader.cache
-				? await readOrFill(graded, await gradeEntry(graded, named), check)
-				: { value: await check(), cached: false };
-			return checkOutcome(named, score);
-
-			async function check() {
-				return await checkGrader(graded.run, await context(), named);
-			}
-		}),
-	);
-}
-
-async function gradeEntry(
-	{ invocation: { store, codeDigests }, job, generation, key, run: { attempt } }: Graded,
-	{ id }: NamedGrader,
-) {
-	const { keys } = await codeDigests.checks.get(job.case).get(id);
-	return store.grade(generation, attempt, keys.get(key));
-}
-
-async function openContext(
-	{
-		invocation: { store, servers: suite },
-		snapshots: images,
-		generation,
-		run: { attempt },
-	}: Graded,
-	disposables: AsyncDisposableStack,
-	{ native, trace, servers }: Awaited<ReturnType<typeof readSession>>,
-	changes: StoredSession['changes'],
-) {
-	const snapshots = await Promise.all(
-		servers.map(async id => [id, await images.get(id)] as const),
-	);
-	const databases = snapshots.map(([id, snapshot]) => {
-		const digested = suite.get(id);
-		if (typeof digested === 'undefined') {
-			throw new TypeError(`The trace names unknown server \`${id}\`.`);
-		}
-
-		const { handle } = digested.server.database.open(disposables, snapshot, 'read-only');
-		return [id, handle] as const;
-	});
-
-	const { workspace } = store.evidence(generation, attempt);
-	return {
-		runtime: native.runtime,
-		native,
-		trace,
-		workspace: { root: workspace, changes },
-		db: Object.fromEntries(databases),
-	} satisfies GradeContext;
-}
-
-async function readSession({
-	invocation: { store, servers: suite, sandbox, scheduler },
-	run: { attempt },
-	generation,
-}: Graded) {
-	const [messages, { open, calls, skills, tools, dispatches, transcripts }] = await Promise.all([
-		store.readMessages(generation, attempt),
-		readEvidence(scheduler.sources, store.attemptDirectory(generation, attempt)),
-	]);
-	const { native, activity } = await sandbox.sessions.evidence(open, tools);
-	return {
-		native,
-		servers: Object.keys(calls),
-		transcripts,
-		trace: createTrace({
-			activity,
-			main: native.main,
-			dispatches,
-			messages,
-			calls: suiteCalls(
-				suite.values().map(({ server }) => server),
-				calls,
-			),
-			skills,
-		}),
-	};
-}
-
-async function judgeAttempt(
-	graded: Graded,
-	evidence: ReturnType<typeof prepareEvidence>,
-	judge: Judge,
-) {
-	const {
-		invocation,
-		job,
-		generation,
-		run: { attempt },
-	} = graded;
-	const { store, judgeDigests } = invocation;
-	const { ballot, keys } = judgeDigests.get(judge);
-	const entry = store.judgement(generation, attempt, keys.get(evidence.key));
-
-	const judgement = await readOrFill(graded, entry, async () => {
-		const { scheduler, versions, sandbox, signal } = invocation;
-		const { verdicts, sessions } = await castJudge(
-			graded.run,
-			{
-				voteOrder: job.voteOrder,
-				slot: async vote => await scheduler.run(job.votePriority, signal, vote),
-				paths: evidence.paths,
-				schemaPrompt: evidence.schemaPrompt,
-				sandbox,
-				signal,
-			},
-			judge.id,
-			{ ...ballot, logs: store.logsOf(entry.directory) },
-		);
-		return { version: versions.judge, verdicts, sessions };
-	});
-
-	return {
-		outcome: judgeOutcome(judge, judgement),
-		sessions: judgement.value.sessions,
-		version: judgement.value.version,
-	};
-}
-
-/** A fresh session has no stored step, so that every step fills its entry. */
-async function readOrFill<Value extends JsonValue>(
-	{ fresh, invocation }: Pick<Graded, 'fresh' | 'invocation'>,
-	{ directory, file, schema }: Entry<Value>,
-	fill: () => Promise<Value>,
-) {
-	const cached = await readUnless(
-		fresh,
-		async () => await readJson(join(directory, file), schema),
-	);
-	if (typeof cached !== 'undefined') return { value: cached, cached: true };
-
-	const value = await replaceDirectory(invocation.store.staging, directory, async staging => {
-		const filled = await fill();
-		await writeJson(join(staging, file), filled);
-		return filled;
-	});
-	return { value, cached: false };
 }

@@ -459,3 +459,9 @@ export const ConfigModule = z.object({ default: ConfigExport });
 export const GroupConfigModule = z.object({ default: GroupConfigExport });
 export const WorldModule = z.object({ default: WorldExport });
 export const GraderModule = z.object({ default: GraderExport });
+
+/** Turn assertions have no Case score or Run population. */
+export const AssertionModule = z.object({
+	default: GraderExport.pick({ check: true, cache: true }),
+});
+export const AssertionJudgeFields = JudgeFields.pick({ votes: true, harness: true });

@@ -222,6 +222,8 @@ async function startHarness(
 		codeDigests,
 		judgeDigests: judgeDigests(settings.judge),
 		generations: new Map<Chain<Case>, ChainGeneration>(),
+		assertions: [],
+		voteOrder: judgeHarness.scheduling?.votes ?? 'first-then-parallel',
 		recordings: new Memo(async job => await recordTurn(invocation, job)),
 	};
 
@@ -291,6 +293,7 @@ async function runHarness(
 		versions: invocation.versions,
 		cases,
 		runs,
+		assertions: invocation.assertions,
 		generations: invocation.generations.values(),
 		waves,
 		maxRuns,
@@ -326,7 +329,12 @@ async function runWaves(waves: Waves, role: Role) {
 	const ids = new Set(chains.values().map(({ case: { id } }) => id));
 
 	const records = await runWave(waves, { first: 1, last: FIRST_WAVE });
-	if (isHalted(invocation)) return { role, records };
+	if (
+		isHalted(invocation) ||
+		invocation.assertions.some(({ blocked }) => blocked.some(id => ids.has(id)))
+	) {
+		return { role, records };
+	}
 
 	let sized = sizedCasesOf(ids, records, roots);
 	const runs = await planRuns(waves, role, sized, ids.size);
@@ -375,11 +383,15 @@ async function runWave(
 	{ invocation, failure, chains, onPlanned, onFinished }: Waves,
 	attempts: Attempts,
 ) {
-	onPlanned(chains.length * (attempts.last - attempts.first + 1));
+	const planned = chains.length * (attempts.last - attempts.first + 1);
+	onPlanned(planned);
+
 	const records = await settleAll(
 		chains.map(
 			async chain => await runChain(invocation, chain, { attempts, failure, onFinished }),
 		),
 	);
-	return records.flat();
+	const completed = records.flat();
+	if (completed.length < planned) onPlanned(completed.length - planned);
+	return completed;
 }

@@ -65,6 +65,7 @@
 }
 
 @theme inline {
+	--container-case-table: 68rem;
 	--text-title: 0.9375rem;
 	--color-background: var(--background);
 	--color-foreground: var(--foreground);

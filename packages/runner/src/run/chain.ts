@@ -91,7 +91,7 @@ export function turnChainKey(
 		condition,
 		{ digest, world, plugins: turn.plugins },
 		{
-			recordingFormat: 3,
+			recordingFormat: 4,
 			conversation: turn.conversation.id,
 			turn: turn.id,
 			prompt: turn.prompt,

@@ -4,7 +4,7 @@ export const badge = tv({
 	base: 'border font-medium',
 	variants: {
 		compact: {
-			true: 'badge inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 text-xs leading-none whitespace-nowrap',
+			true: 'inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 text-xs leading-none whitespace-nowrap',
 			false: 'rounded px-2 py-1.5',
 		},
 		tone: {

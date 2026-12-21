@@ -1,4 +1,4 @@
-import { shortReportId, staleText, type Report } from '@ascendo/reporter';
+import { roleTitle, shortReportId, staleText, type Report } from '@ascendo/reporter';
 import { Icon } from '@ascendo/ui/icon.tsx';
 import { Pill } from '@ascendo/ui/pill.tsx';
 import { Popover, POPOVER_TITLE } from '@ascendo/ui/popover.tsx';
@@ -6,8 +6,10 @@ import type { JSX } from '@solidjs/web';
 import { For, Show } from 'solid-js';
 import { cn } from 'tailwind-variants';
 
+import { AssertionList, AssertionBadges } from './assertions.tsx';
 import { CaseLegend, CaseLegendPanel, CaseList } from './cases/index.tsx';
 import { DateTime } from './date-time.tsx';
+import { failedAssertions } from './failed-assertions.ts';
 import { SettingsTable } from './settings/index.tsx';
 import { SummaryStrip } from './summary/index.tsx';
 import { groupsOf, VerdictBadges, VerdictTable } from './verdicts/index.tsx';
@@ -22,6 +24,36 @@ export function Page({ report }: ReportProps) {
 		<div class="min-h-screen bg-background text-foreground tabular-nums">
 			<Header report={report} />
 			<main class="space-y-2 px-3 py-2">
+				<Show when={failedAssertions(report.turnAssertions)} keyed>
+					{rows => (
+						<Section
+							title="Turn Assertions"
+							flush
+							summary={<AssertionBadges rows={rows} />}
+						>
+							<AssertionList rows={rows} />
+							<Show when={report.incompleteRoles} keyed>
+								{roles => (
+									<Notice
+										icon="icon-[lucide--triangle-alert]"
+										label="Incomplete report"
+									>
+										No Verdict for{' '}
+										<For each={roles}>
+											{(role, index) => (
+												<>
+													{index() > 0 ? ' and ' : null}
+													{roleTitle(role)}
+												</>
+											)}
+										</For>
+										. This report cannot be pinned.
+									</Notice>
+								)}
+							</Show>
+						</Section>
+					)}
+				</Show>
 				<Verdicts report={report} />
 				<Cases report={report} />
 			</main>
@@ -60,7 +92,7 @@ function Header({ report }: ReportProps) {
 							<span class="truncate font-mono font-semibold">
 								{settings.run.harness}
 							</span>
-							<span class="icon-[lucide--chevron-down] text-muted-foreground" />
+							<span class="icon-[lucide--chevron-down] max-h-lh text-muted-foreground" />
 						</Pill>
 					}
 				>
@@ -194,7 +226,7 @@ function Section({ title, aside, summary, detached, flush, children }: SectionPr
 	return (
 		<>
 			<details open class="group/section overflow-hidden rounded-md border bg-card">
-				<summary class="flex min-h-9 cursor-pointer list-none flex-wrap items-center gap-x-2 gap-y-1 px-2 py-1 text-xs whitespace-nowrap select-none hover:bg-muted/40 group-open/section:border-b">
+				<summary class="flex min-h-9 cursor-pointer list-none flex-wrap items-center gap-x-2 gap-y-1 px-2 py-1 text-xs whitespace-nowrap select-none hover:bg-muted/40 border-b border-transparent group-open/section:border-border">
 					<span class="flex text-muted-foreground">
 						<span class="icon-[lucide--chevron-right] group-open/section:hidden" />
 						<span class="hidden icon-[lucide--chevron-down] group-open/section:inline-block" />

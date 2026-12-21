@@ -11,6 +11,7 @@ import {
 	type Report,
 	type RunRecord,
 } from '@ascendo/reporter';
+import { Badge } from '@ascendo/ui/badge.tsx';
 import { changeBadge, DOT_REFERENCE, DOT_SUBJECT } from '@ascendo/ui/charts.tsx';
 import { Popover, PopoverButton, PopoverPanel } from '@ascendo/ui/popover.tsx';
 import { RoleReliability, type Reliability } from '@ascendo/ui/role-reliability.tsx';
@@ -53,53 +54,47 @@ import { shiftsOf } from './shift.ts';
 const LEGEND = 'legend-cases';
 
 const DIAGNOSTICS =
-	'case-diagnostics col-start-1 flex min-h-5 max-w-36 flex-wrap items-center gap-1 pe-2 @max-[68rem]:max-w-24 @max-[68rem]:pe-0 @max-[68rem]:[&_button]:min-h-8.5';
-const SCORE = '@min-[68rem]:col-start-3 @min-[68rem]:ms-3 @6xl:ms-6';
-const COST = '@min-[68rem]:col-span-4 @min-[68rem]:col-start-4 @min-[68rem]:ms-3 @6xl:ms-6';
+	'case-diagnostics col-start-1 flex min-h-5 max-w-36 flex-wrap items-center gap-1 pe-2 @max-case-table:max-w-24 @max-case-table:pe-0 @max-case-table:[&_button]:min-h-8.5';
+const SCORE = '@case-table:col-start-3 @case-table:ms-3 @6xl:ms-6';
+const COST = '@case-table:col-span-4 @case-table:col-start-4 @case-table:ms-3 @6xl:ms-6';
 const PASSED = 'col-span-3 col-start-9 row-start-1 ms-2 @6xl:ms-6';
-const RUNS = '@min-[68rem]:col-start-8 @min-[68rem]:ms-6';
-const GRADERS = '@min-[68rem]:col-start-12 @min-[68rem]:ms-6';
-const TRIGGERS = '@min-[68rem]:col-start-13 @min-[68rem]:ms-6';
-const CACHE = '@min-[68rem]:col-start-14 @min-[68rem]:ms-6';
-const LABEL = 'text-muted-foreground @min-[68rem]:hidden';
+const RUNS = '@case-table:col-start-8 @case-table:ms-6';
+const GRADERS = '@case-table:col-start-12 @case-table:ms-6';
+const TRIGGERS = '@case-table:col-start-13 @case-table:ms-6';
+const CACHE = '@case-table:col-start-14 @case-table:ms-6';
+const LABEL = 'text-muted-foreground @case-table:hidden';
 const CASE_ROW = cn(
 	'case-line col-span-full grid min-h-9 items-center border-b text-xs target:bg-muted/50',
 	'grid-cols-[auto_minmax(0,1fr)_auto] gap-2 px-3.5 pt-2 pb-3.5',
 	'@xs:@max-xl:grid-cols-[auto_minmax(0,1fr)_auto_auto]',
 	'@xl:px-4 @xl:py-2.5 @2xl:grid-cols-[auto_minmax(0,1fr)_auto_auto_auto] @2xl:gap-x-3',
-	'@min-[68rem]:grid-cols-subgrid @min-[68rem]:gap-0 @min-[68rem]:px-2 @min-[68rem]:py-1 @min-[68rem]:whitespace-nowrap',
-	'@max-[68rem]:[&_[popover]]:border-[color-mix(in_srgb,var(--foreground)_20%,var(--popover))] @max-[68rem]:[&_[popover]]:[box-shadow:0_4px_12px_rgb(0_0_0/10%),0_12px_32px_rgb(0_0_0/14%)]',
-	'@max-[68rem]:[&_[popover]]:backdrop:bg-black/14 @max-[68rem]:[&_[popover]]:backdrop:pointer-events-none',
+	'@case-table:grid-cols-subgrid @case-table:gap-0 @case-table:px-2 @case-table:py-1 @case-table:whitespace-nowrap',
 );
 const metric = tv({
-	base: 'flex flex-wrap items-center gap-[0.4rem] @min-[68rem]:grid @min-[68rem]:grid-cols-subgrid @min-[68rem]:gap-x-0.75',
+	base: 'flex flex-wrap items-center gap-[0.4rem] @case-table:grid @case-table:grid-cols-subgrid @case-table:gap-x-0.75',
 	variants: {
 		kind: {
 			score: cn(
 				'case-score justify-between @max-xl:[grid-area:2/1/3/-1] @xl:@max-2xl:[grid-area:2/1/3/3] @xl:justify-start @xl:gap-4',
-				'@2xl:@max-[68rem]:[grid-area:1/3/2/6] @2xl:@max-[68rem]:justify-self-end @2xl:@max-[68rem]:mr-20',
-				'@max-[68rem]:[&>div]:flex @max-[68rem]:[&>div]:w-auto! @max-[68rem]:[&>div]:flex-wrap @max-[68rem]:[&>div]:items-center @max-[68rem]:[&>div]:gap-1 @max-xs:[&>div]:ml-auto',
-				'@max-[68rem]:[&_.shift-values]:grid @max-[68rem]:[&_.shift-values]:grid-cols-[max-content_0.875em_max-content] @max-[68rem]:[&_.shift-values]:gap-0.5',
-				'@max-[68rem]:[&_svg]:block! @max-[68rem]:[&_svg]:mr-1 @max-xl:[&_svg]:w-14 @2xl:@max-[68rem]:[&_svg]:w-16 @max-[68rem]:[&_.badge]:ms-0.5',
+				'@2xl:@max-case-table:[grid-area:1/3/2/6] @2xl:@max-case-table:justify-self-end @2xl:@max-case-table:mr-20',
 				SCORE,
 			),
 			cost: cn(
-				'case-cost @max-[68rem]:has-[>:only-child]:hidden @max-xs:[grid-area:3/1/4/-1] @max-xs:justify-between @xs:@max-xl:[grid-area:3/1/4/4]',
-				'@xl:@max-2xl:[grid-area:2/3] @xl:@max-[68rem]:gap-3 @2xl:@max-[68rem]:[grid-area:2/5] @2xl:@max-[68rem]:justify-self-end',
+				'case-cost @max-case-table:has-[>:only-child]:hidden @max-xs:[grid-area:3/1/4/-1] @max-xs:justify-between @xs:@max-xl:[grid-area:3/1/4/4]',
+				'@xl:@max-2xl:[grid-area:2/3] @xl:@max-case-table:gap-3 @2xl:@max-case-table:[grid-area:2/5] @2xl:@max-case-table:justify-self-end',
 				COST,
 			),
 			passed: cn(
-				'case-passed @max-[68rem]:has-[>:only-child]:hidden @max-[68rem]:justify-end @max-[68rem]:ms-0 @max-xs:[grid-area:4/1/5/-1]',
-				'@xs:@max-xl:[grid-area:3/4] @xl:@max-2xl:[grid-area:3/3] @xl:@max-[68rem]:justify-self-end @2xl:@max-[68rem]:[grid-area:2/4]',
+				'case-passed @max-case-table:has-[>:only-child]:hidden @max-case-table:justify-end @max-case-table:ms-0 @max-xs:[grid-area:4/1/5/-1]',
+				'@xs:@max-xl:[grid-area:3/4] @xl:@max-2xl:[grid-area:3/3] @xl:@max-case-table:justify-self-end @2xl:@max-case-table:[grid-area:2/4]',
 				PASSED,
 			),
 		},
 	},
 });
 const FACETS = cn(
-	'case-facets mt-1 flex flex-wrap gap-3.5 @max-xs:gap-2.5 @min-[68rem]:contents',
-	'@max-xs:[grid-area:5/1/6/-1] @xs:@max-xl:[grid-area:4/1/5/-1] @xl:@max-2xl:[grid-area:3/1/4/3] @2xl:@max-[68rem]:[grid-area:2/1/3/4]',
-	'@max-[68rem]:[&>[popover]]:@container/detail @max-[68rem]:[&>[popover]]:w-[min(46rem,100dvw-1.5rem)] @max-[68rem]:[&>[popover]]:max-w-[calc(100dvw-1.5rem)] @max-[68rem]:[&>[popover]]:max-h-[88dvh] @max-[68rem]:[&>[popover]]:before:hidden',
+	'case-facets mt-1 flex flex-wrap gap-3.5 @max-xs:gap-2.5 @case-table:contents',
+	'@max-xs:[grid-area:5/1/6/-1] @xs:@max-xl:[grid-area:4/1/5/-1] @xl:@max-2xl:[grid-area:3/1/4/3] @2xl:@max-case-table:[grid-area:2/1/3/4]',
 );
 
 /**
@@ -184,9 +179,9 @@ export function CaseList({ report }: { report: Report }) {
 									<span class="font-semibold text-foreground">
 										<RoleLabel role={role}>{roleTitle(role)}</RoleLabel>
 									</span>
-									<span class={TONE_NEUTRAL}>
+									<Badge class={TONE_NEUTRAL}>
 										{members.length} {members.length === 1 ? 'Case' : 'Cases'}
-									</span>
+									</Badge>
 									<span class="ml-auto empty:hidden">
 										<AllPassPreview curves={roleCurves} />
 									</span>
@@ -293,7 +288,7 @@ type CaseColumns = ReadonlySet<CaseColumn>;
 
 function ColumnHeader({ columns }: { columns: CaseColumns }) {
 	return (
-		<div class="case-head @max-[68rem]:hidden col-span-full grid h-7 grid-cols-subgrid items-center border-b px-2 text-xs whitespace-nowrap text-muted-foreground">
+		<div class="case-head @max-case-table:hidden col-span-full grid h-7 grid-cols-subgrid items-center border-b px-2 text-xs whitespace-nowrap text-muted-foreground">
 			<Show when={columns.has('diagnostics')}>
 				<span class={DIAGNOSTICS}>Diagnostics</span>
 			</Show>
@@ -432,7 +427,7 @@ function CaseLine({ row, report, columns, graders, triggerRows, findings }: Case
 						<div
 							class={cn(
 								TRIGGERS,
-								'case-triggers flex flex-wrap items-center gap-1 @max-xl:ml-auto @max-[68rem]:justify-end @max-[68rem]:empty:hidden @min-[68rem]:max-w-36',
+								'case-triggers flex flex-wrap items-center gap-1 @max-xl:ml-auto @max-case-table:justify-end @max-case-table:empty:hidden @case-table:max-w-36',
 							)}
 						>
 							<For each={[false, true]}>
@@ -458,7 +453,7 @@ function CaseLine({ row, report, columns, graders, triggerRows, findings }: Case
 											label={label}
 											class={cn(
 												PILL_BUTTON,
-												'min-h-7 gap-1 @max-[68rem]:min-h-8.5',
+												'min-h-7 gap-1 @max-case-table:min-h-8.5',
 											)}
 											trigger={
 												<>
@@ -484,7 +479,7 @@ function CaseLine({ row, report, columns, graders, triggerRows, findings }: Case
 					<span
 						class={cn(
 							CACHE,
-							'case-cache flex justify-center @max-[68rem]:justify-self-end @max-xs:[grid-area:1/3] @xs:@max-xl:[grid-area:1/4] @xl:@max-2xl:[grid-area:1/3] @2xl:@max-[68rem]:[grid-area:1/5]',
+							'case-cache flex justify-center @max-case-table:justify-self-end @max-xs:[grid-area:1/3] @xs:@max-xl:[grid-area:1/4] @xl:@max-2xl:[grid-area:1/3] @2xl:@max-case-table:[grid-area:1/5]',
 						)}
 					>
 						<GenerationIcon
@@ -512,14 +507,15 @@ function Facet({ caseId, title, available, preview, children }: FacetProps) {
 	const target = `${title}-case-${caseId}`;
 	const slot = title === 'Attempts' ? RUNS : GRADERS;
 	return (
-		<Show when={available} fallback={<span class={cn(slot, '@max-[68rem]:hidden')} />}>
+		<Show when={available} fallback={<span class={cn(slot, '@max-case-table:hidden')} />}>
 			<Popover
 				id={target}
 				label={title}
+				panelClass="@max-case-table:border-foreground/20 @max-case-table:shadow-xl @max-case-table:@container/detail @max-case-table:w-184 @max-case-table:max-w-[calc(100dvw-1.5rem)] @max-case-table:max-h-[88dvh] @max-case-table:before:hidden"
 				class={cn(
 					slot,
 					'case-facet flex min-h-7 w-fit max-w-full items-center gap-1 rounded-md border px-1.5 py-0.5 hover:bg-muted',
-					'@max-[68rem]:min-w-0 @max-[68rem]:justify-center @max-[68rem]:py-1 @max-xl:flex-col @max-xl:px-1 @max-xl:basis-22 @max-xs:basis-18 @xl:@max-[68rem]:flex-wrap @xl:@max-[68rem]:min-h-9',
+					'@max-case-table:min-w-0 @max-case-table:justify-center @max-case-table:py-1 @max-xl:flex-col @max-xl:px-1 @max-xl:basis-22 @max-xs:basis-18 @xl:@max-case-table:flex-wrap @xl:@max-case-table:min-h-9',
 				)}
 				trigger={
 					<>
@@ -530,7 +526,7 @@ function Facet({ caseId, title, available, preview, children }: FacetProps) {
 					</>
 				}
 			>
-				<div class="sticky top-0 z-2 -mx-3 mb-3 flex items-center justify-between gap-3 border-b bg-popover px-3 py-1.5 text-[0.8125rem] @min-[68rem]/cases:hidden">
+				<div class="sticky top-0 z-2 -mx-3 mb-3 flex items-center justify-between gap-3 border-b bg-popover px-3 py-1.5 text-[0.8125rem] @case-table/cases:hidden">
 					<strong>{title}</strong>
 					<code class="min-w-0 wrap-anywhere">{caseId}</code>
 					<button
@@ -554,13 +550,13 @@ function CostShift({ from, to }: { from: number | null; to: number | null }) {
 	if (from !== null && to !== null) {
 		const delta = to - from;
 		return (
-			<span class="flex flex-wrap items-center gap-1 @min-[68rem]:contents">
+			<span class="flex flex-wrap items-center gap-1 @case-table:contents">
 				<span class="justify-self-end text-muted-foreground">{formatDollars(from)}</span>
 				<span class="justify-self-center text-muted-foreground">{'\u2192'}</span>
 				<span class="justify-self-start">{formatDollars(to)}</span>
-				<span class={cn(changeBadge(-delta), '@max-[68rem]:ms-0.5')}>
+				<Badge class={cn(changeBadge(-delta), '@max-case-table:ms-0.5')}>
 					{formatDollarChange(delta)}
-				</span>
+				</Badge>
 			</span>
 		);
 	}

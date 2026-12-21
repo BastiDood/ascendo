@@ -14,6 +14,11 @@ const LATER = '2026-11-29T00:00:00.000002Z';
 
 const pin = { report: RETAINED, startedAt: STARTED, name: `2026-11-29T000000Z-${RETAINED}.json` };
 
+test('a blocked branch disqualifies the entire report from pinning', () => {
+	expect.assertions(1);
+	expect(pinnableOf({ ...fullReport('blocked'), incomplete: true })).toBe('incomplete');
+});
+
 describe(pickSource, () => {
 	test('prioritizes a retained Pin over the local report with the same ID', () => {
 		expect.assertions(1);

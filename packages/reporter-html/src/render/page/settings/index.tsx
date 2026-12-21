@@ -1,5 +1,6 @@
 import { formatRate } from '@ascendo/format';
 import type { PinInputs, Report } from '@ascendo/reporter';
+import { Badge } from '@ascendo/ui/badge.tsx';
 import { Pill } from '@ascendo/ui/pill.tsx';
 import { TONE_NEUTRAL } from '@ascendo/ui/tone.ts';
 import { Value } from '@ascendo/ui/value.tsx';
@@ -45,9 +46,9 @@ export function SettingsTable({ settings, versions, mode, power, sizing, plugins
 						<span class="flex items-center gap-2">
 							Judge
 							<Show when={settings.judge.harness !== settings.run.harness}>
-								<span class={cn(TONE_NEUTRAL, 'font-mono font-normal')}>
+								<Badge class={cn(TONE_NEUTRAL, 'font-mono font-normal')}>
 									{settings.judge.harness}
-								</span>
+								</Badge>
 							</Show>
 						</span>
 					</th>

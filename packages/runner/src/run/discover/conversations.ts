@@ -1,23 +1,22 @@
-import { posix } from 'node:path';
-
 import { compareCodeUnits } from '@ascendo/adapter/order';
 import { AscendoError } from '@ascendo/core';
 import type { Writable } from 'type-fest';
 
 import { isPublic } from '#suite/names.ts';
 
-import { groupEntries, type EntryFile, type GroupedFile } from './layout.ts';
-
-export interface TurnFile {
-	readonly id: string;
-	readonly file: string;
-}
+import {
+	groupEntries,
+	promptFiles,
+	type PromptFiles,
+	type EntryFile,
+	type GroupedFile,
+} from './layout.ts';
 
 export interface ConversationFiles {
 	readonly id: string;
 	readonly world?: string;
 	readonly workspace?: string;
-	readonly turns: readonly TurnFile[];
+	readonly turns: readonly PromptFiles[];
 }
 
 interface KeyedTurn {
@@ -79,15 +78,19 @@ function conversationFileOf(path: string) {
 	if (root !== '+conversations' || typeof id === 'undefined' || typeof role === 'undefined') {
 		return;
 	}
-	if (deeper.length > 0) return;
+	if (deeper.length > 0) {
+		if (!isPublic(role)) return;
+		return { id, path, role, name: deeper.join('/') };
+	}
 
 	return { id, path, role } satisfies GroupedFile;
 }
 
 function toConversation(conversationId: string, files: readonly EntryFile[]) {
-	const turns: TurnFile[] = [];
+	const turns: PromptFiles[] = [];
 	const conversation: Writable<ConversationFiles> = { id: conversationId, turns };
-	for (const { role, path } of files) {
+	const grouped = new Map<string, EntryFile[]>();
+	for (const { role, path, name } of files) {
 		switch (role) {
 			case '+world.ts':
 				conversation.world = path;
@@ -95,19 +98,22 @@ function toConversation(conversationId: string, files: readonly EntryFile[]) {
 			case '+workspace':
 				conversation.workspace = path;
 				break;
-			default:
-				if (posix.extname(role) === '.md') {
-					addTurn(turns, posix.basename(role, '.md'), path);
+			default: {
+				if (typeof name === 'undefined') break;
+
+				const entries = grouped.getOrInsertComputed(role, () => []);
+				if (name === '+prompt.md') {
+					entries.push({ role: name, path });
+				} else if (name.startsWith('+graders/')) {
+					entries.push({ role: '+graders', name: name.slice('+graders/'.length), path });
 				}
+			}
 		}
 	}
 
+	for (const [id, entries] of grouped) turns.push(promptFiles(id, entries, conversationId));
 	turns.sort(({ id: a }, { id: b }) => compareCodeUnits(a, b));
 	return conversation;
-}
-
-function addTurn(turns: TurnFile[], id: string, file: string) {
-	if (isPublic(id)) turns.push({ id, file });
 }
 
 type BuildTurn<Link, Linked> = (turn: Link, parent: Linked | undefined) => Linked;

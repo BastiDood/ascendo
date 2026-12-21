@@ -1,15 +1,16 @@
 import { type GradeContext, AscendoError } from '@ascendo/core';
 
 import type { Condition } from '#run/condition.ts';
-import type { Judge, NamedGrader } from '#run/discover/index.ts';
-import type { CheckGrade, JudgeGrade } from '#run/score/index.ts';
+import type { Case, CodeCheck } from '#run/discover/index.ts';
+import type { CheckGrade, JudgeGrade, GraderOutcome } from '#run/score/index.ts';
 
-import { judge, tally, type Ballot, type Judged, type JudgeContext } from './judge.ts';
-import type { Score } from './score.ts';
+import { judge, type Ballot, type JudgeContext } from './judge.ts';
+
+export { tally } from './judge.ts';
 
 export { databaseEvidence } from './databases.ts';
 export { codeDigests, graderSources, type CodeDigests } from './digest.ts';
-export { judgeDigests, prepareEvidence } from './judge.ts';
+export { judgeDigests, prepareEvidence, type PreparedEvidence } from './judge.ts';
 export type { Ballot, JudgeContext, Judged, JudgeDigests, JudgeSession } from './judge.ts';
 
 /** The run that a grader grades, so that a failure names it. */
@@ -49,51 +50,40 @@ export class GraderError extends AscendoError implements GraderFailure {
 export async function checkGrader(
 	run: GradedRun,
 	ctx: GradeContext,
-	{ id, grader: { check } }: NamedGrader,
+	{ id, grader: { check } }: CodeCheck,
 ) {
 	return await withFailure({ ...run, grader: id }, async () => await check(ctx));
-}
-
-/** What a step returned, now or in an earlier invocation. */
-interface Filled<Value> {
-	readonly value: Value;
-	readonly cached: boolean;
-}
-
-/** The weight and scoring settings apply to the stored score, so that changing them runs no grader. */
-export function checkOutcome(
-	{ id, grader: { weight, zeroOnFailure } }: NamedGrader,
-	{ value, cached }: Filled<Score>,
-) {
-	return {
-		id,
-		weight,
-		zeroOnFailure,
-		...value,
-		reused: cached,
-	} satisfies CheckGrade;
 }
 
 export async function castJudge(run: GradedRun, judging: JudgeContext, id: string, ballot: Ballot) {
 	return await withFailure({ ...run, grader: id }, async () => await judge(judging, id, ballot));
 }
 
-/**
- * The vote rule, the weight, and scoring settings apply to the stored verdicts, so that changing them
- * votes no more. The outcome keeps each vote with its reason in place of a rationale.
- */
-export function judgeOutcome(
-	{ id, frontMatter: { weight, zeroOnFailure } }: Judge,
-	{ value: { verdicts }, cached }: Filled<Pick<Judged, 'verdicts'>>,
+export type GradeResult =
+	| Omit<CheckGrade, 'weight' | 'zeroOnFailure'>
+	| Omit<JudgeGrade, 'weight' | 'zeroOnFailure'>;
+
+/** Apply the current Case settings even when the Store supplied the results. */
+export function caseGrades(
+	{ graders, judges }: Pick<Case, 'graders' | 'judges'>,
+	results: readonly GradeResult[],
 ) {
-	return {
-		zeroOnFailure,
-		id,
-		weight,
-		score: tally(verdicts),
-		votes: verdicts,
-		reused: cached,
-	} satisfies JudgeGrade;
+	const settings = new Map<string, Pick<GraderOutcome, 'weight' | 'zeroOnFailure'>>();
+	for (const { id, grader } of graders) settings.set(id, grader);
+
+	for (const { id, frontMatter } of judges) settings.set(id, frontMatter);
+
+	const outcomes: GraderOutcome[] = [];
+	for (const result of results) {
+		const scoring = settings.get(result.id);
+		if (typeof scoring === 'undefined') {
+			throw new AscendoError(`No Case settings for Grader \`${result.id}\`.`);
+		}
+
+		const { weight, zeroOnFailure } = scoring;
+		outcomes.push({ ...result, weight, zeroOnFailure });
+	}
+	return outcomes;
 }
 
 async function withFailure<T>(failure: GraderFailure, task: () => Promise<T>) {

@@ -9,7 +9,7 @@ import {
 	type Trigger,
 } from '@ascendo/reporter';
 import { FACET_ROW, FacetCell } from '@ascendo/ui/facet.tsx';
-import { Votes } from '@ascendo/ui/grader.tsx';
+import { ScoreRationale, Votes } from '@ascendo/ui/grader.tsx';
 import { Icon } from '@ascendo/ui/icon.tsx';
 import { Popover, PopoverButton } from '@ascendo/ui/popover.tsx';
 import { scoreFill } from '@ascendo/ui/score.tsx';
@@ -207,52 +207,54 @@ function Grades({
 					</tr>
 				</thead>
 				<tbody class="@max-2xl/detail:block">
-					{Array.from(grades, ([grader, { samples, settings }]) => (
-						<tr
-							class={cn(
-								FACET_ROW,
-								'@max-2xl/detail:flex @max-2xl/detail:flex-wrap @max-2xl/detail:h-auto @max-2xl/detail:gap-x-1 @max-2xl/detail:gap-y-2 @max-2xl/detail:py-3',
-							)}
-						>
-							<th
-								scope="row"
-								class="min-w-28 pr-4 text-left font-normal wrap-anywhere @max-2xl/detail:basis-full @max-2xl/detail:min-w-0 @max-2xl/detail:p-0 @max-2xl/detail:text-center"
-							>
-								<code title={settings}>{grader}</code>
-							</th>
-							<For each={attempts}>
-								{run => (
-									<td class="whitespace-nowrap @max-2xl/detail:flex-[1_0_3.875rem] @max-2xl/detail:border-0! @max-2xl/detail:p-0! not-last:border-r not-last:border-border/60 not-last:pr-2 not-first-of-type:pl-2">
-										<Show when={samples.get(run.attempt)} keyed>
-											{outcome => (
-												<span
-													class="flex items-center gap-1.5 @max-2xl/detail:flex-col @max-2xl/detail:gap-0.75 @max-2xl/detail:[&_span]:gap-0.75 @max-2xl/detail:[&>span:last-child]:min-h-8 @max-2xl/detail:[&_button]:min-h-8"
-													aria-label={`${conditionLabel(condition)} Attempt ${run.attempt}`}
-												>
-													<span class="text-muted-foreground">
-														#{run.attempt}
-													</span>
-													<Show when={run.status === 'errored'}>
-														<Icon
-															class={cn(
-																OUTCOME_ERRORED_ICON,
-																OUTCOME_ERRORED_TEXT,
-															)}
-															label="Errored Attempt"
-														/>
-													</Show>
-													<GraderScore
-														attempt={`${id}-${condition}-${run.attempt}`}
-														outcome={outcome}
-													/>
-												</span>
-											)}
-										</Show>
-									</td>
+					<For each={[...grades]}>
+						{([grader, { samples, settings }]) => (
+							<tr
+								class={cn(
+									FACET_ROW,
+									'@max-2xl/detail:flex @max-2xl/detail:flex-wrap @max-2xl/detail:h-auto @max-2xl/detail:gap-x-1 @max-2xl/detail:gap-y-2 @max-2xl/detail:py-3',
 								)}
-							</For>
-						</tr>
-					))}
+							>
+								<th
+									scope="row"
+									class="min-w-28 pr-4 text-left font-normal wrap-anywhere @max-2xl/detail:basis-full @max-2xl/detail:min-w-0 @max-2xl/detail:p-0 @max-2xl/detail:text-center"
+								>
+									<code title={settings}>{grader}</code>
+								</th>
+								<For each={attempts}>
+									{run => (
+										<td class="whitespace-nowrap @max-2xl/detail:flex-[1_0_3.875rem] @max-2xl/detail:border-0! @max-2xl/detail:p-0! not-last:border-r not-last:border-border/60 not-last:pr-2 not-first-of-type:pl-2">
+											<Show when={samples.get(run.attempt)} keyed>
+												{outcome => (
+													<span
+														class="flex items-center gap-1.5 @max-2xl/detail:flex-col @max-2xl/detail:gap-0.75 @max-2xl/detail:[&_span]:gap-0.75 @max-2xl/detail:[&>span:last-child]:min-h-8 @max-2xl/detail:[&_button]:min-h-8"
+														aria-label={`${conditionLabel(condition)} Attempt ${run.attempt}`}
+													>
+														<span class="text-muted-foreground">
+															#{run.attempt}
+														</span>
+														<Show when={run.status === 'errored'}>
+															<Icon
+																class={cn(
+																	OUTCOME_ERRORED_ICON,
+																	OUTCOME_ERRORED_TEXT,
+																)}
+																label="Errored Attempt"
+															/>
+														</Show>
+														<GraderScore
+															attempt={`${id}-${condition}-${run.attempt}`}
+															outcome={outcome}
+														/>
+													</span>
+												)}
+											</Show>
+										</td>
+									)}
+								</For>
+							</tr>
+						)}
+					</For>
 				</tbody>
 			</table>
 		</Show>
@@ -404,11 +406,11 @@ function AttemptTriggers({
 								label={`${kind} Triggers for ${conditionLabel(run.condition)} Attempt ${run.attempt}`}
 								class={cn(
 									PILL_BUTTON,
-									'min-h-7 @max-2xl/detail:min-h-6 @max-2xl/detail:w-full @max-2xl/detail:justify-center @max-2xl/detail:[&_.badge]:px-0.75 @max-2xl/detail:[&_.badge]:gap-0.5 @max-xs/detail:[&_.badge]:px-0.5 @max-xs/detail:[&_.badge]:gap-0.25',
+									'min-h-7 @max-2xl/detail:min-h-6 @max-2xl/detail:w-full @max-2xl/detail:justify-center @max-2xl/detail:*:px-0.75 @max-2xl/detail:*:gap-0.5 @max-xs/detail:*:px-0.5 @max-xs/detail:*:gap-0.25',
 								)}
 								trigger={<TriggerSummary {...triggerTotals(group, 1)} />}
 							/>
-							<TriggerPanel id={target} results={group} runs={1} />
+							<TriggerPanel placement="beside" id={target} results={group} runs={1} />
 						</>
 					);
 				}}
@@ -482,7 +484,15 @@ function Explained({ attempt, id, score, votes, rationale, children }: Explained
 				<Show
 					when={votes}
 					keyed
-					fallback={<p class="max-w-lg wrap-anywhere whitespace-pre-line">{rationale}</p>}
+					fallback={
+						<div class="max-w-lg">
+							<ScoreRationale
+								score={score}
+								label={formatRate(score)}
+								text={rationale}
+							/>
+						</div>
+					}
 				>
 					{votes => <Votes votes={votes} />}
 				</Show>

@@ -12,6 +12,7 @@ import {
 	type RunRecord,
 	type Warning,
 } from '@ascendo/reporter';
+import { Badge } from '@ascendo/ui/badge.tsx';
 import { Icon } from '@ascendo/ui/icon.tsx';
 import { Popover } from '@ascendo/ui/popover.tsx';
 import { Cell, scoreFill } from '@ascendo/ui/score.tsx';
@@ -123,10 +124,10 @@ export function GenerationIcon({ condition, generation, target }: GenerationIcon
 					<Popover
 						id={target}
 						label={label}
-						class="flex items-center gap-2 @max-[68rem]:min-h-8.5"
+						class="flex items-center gap-2 @max-case-table:min-h-8.5"
 						trigger={
 							<>
-								<span class="text-muted-foreground @max-xs:hidden @min-[68rem]:hidden">
+								<span class="text-muted-foreground @max-xs:hidden @case-table:hidden">
 									Cache
 								</span>
 								{badge}
@@ -158,9 +159,9 @@ export function GenerationBadge({ reused, label }: { reused: boolean; label: str
 	}
 
 	return (
-		<span class={tone}>
+		<Badge class={tone}>
 			<Icon class={icon} label={label} />
-		</span>
+		</Badge>
 	);
 }
 

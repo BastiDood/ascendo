@@ -3,11 +3,15 @@ import { join } from 'node:path';
 import { settleAll } from '@ascendo/adapter/settle';
 import { AscendoError } from '@ascendo/core';
 
+import { finishAssertions, type AssertionResult } from './assertions.ts';
 import { turnChainKey, sessionKey, startAfter, worldStart, type Start } from './chain.ts';
 import type { Condition } from './condition.ts';
+import { digestSnapshot, digestValue } from './digest/index.ts';
 import { turnKey, type Turn } from './discover/index.ts';
+import { GRADING_FILES } from './evidence-files.ts';
 import { writeEvidence } from './evidence.ts';
 import { chooseGeneration, digestObserved, type Generation } from './generation.ts';
+import { gradeSession } from './grading.ts';
 import {
 	copyRecording,
 	openRecording,
@@ -15,6 +19,7 @@ import {
 	locationsOf,
 	scrubbedCauses,
 	writeRecording,
+	type Recording,
 	type RecordedTurn,
 	type Locations,
 } from './history/index.ts';
@@ -25,6 +30,7 @@ import { lockChain } from './lock/index.ts';
 import { observeSession } from './observe/index.ts';
 import type { TurnJob } from './plan/index.ts';
 import { statusOf } from './session.ts';
+import { workspaceOf } from './snapshot.ts';
 import { writeMessages } from './store.ts';
 
 /** Later turns and cases resume a recording. A recording must thus end without an error. */
@@ -81,6 +87,16 @@ export async function recordTurn(invocation: Invocation, job: TurnJob<Turn>) {
 			const paths = sessionPathsOf(join(invocation.agents, nameOf(key)), '+workspace');
 			return await record(invocation, job, { start, directory, paths });
 		}));
+
+	if (turn.graders.length + turn.judges.length > 0) {
+		await validateRecording(
+			invocation,
+			job,
+			recording,
+			generation,
+			typeof existing === 'undefined',
+		);
+	}
 	return await copyRecording(recording, join(invocation.recordingCopies, crypto.randomUUID()));
 }
 
@@ -135,6 +151,7 @@ function recordedTurn(
 		versions,
 		plugins,
 		agent: {
+			changes,
 			outcome: { totals, recording, observed },
 			handlers,
 			session: { errors },
@@ -157,6 +174,7 @@ function recordedTurn(
 
 	return {
 		meta: {
+			changes: [...changes],
 			ddl,
 			versions,
 			recordedAt: Temporal.Now.instant().toString({ smallestUnit: 'second' }),
@@ -168,4 +186,50 @@ function recordedTurn(
 		workspace: cwd,
 		worlds,
 	} satisfies RecordedTurn;
+}
+
+/** Check the exact Recording under its Chain lock before any descendant can resume it. */
+async function validateRecording(
+	invocation: Invocation,
+	{ turn, condition, priority }: TurnJob<Turn>,
+	{ directory, ddl, changes, digest: resume }: Recording,
+	generation: Generation,
+	fresh: boolean,
+) {
+	let key = sessionKey(generation);
+	if (turn.judges.length > 0 || turn.graders.some(({ grader }) => grader.cache)) {
+		const { digest } = await digestSnapshot(directory, GRADING_FILES, workspaceOf(directory));
+		key = digestValue({ session: key, recording: resume, digest, changes });
+	}
+
+	const result: AssertionResult = {
+		turn: turnKey(turn),
+		condition,
+		generation: generation.number,
+		checks: [],
+		blocked: [],
+	};
+
+	const { graders } = await gradeSession(
+		{
+			invocation,
+			onAssertionError(id) {
+				result.checks.push({
+					id,
+					result: 'ERROR',
+					rationale: 'The Grader could not evaluate this Recording.',
+				});
+			},
+			job: { subject: turn, voteOrder: invocation.voteOrder, votePriority: priority },
+			directory,
+			key,
+			run: { case: result.turn, condition, attempt: 1 },
+			fresh,
+			world: turn.world,
+			ddl,
+		},
+		changes,
+	);
+	invocation.assertions.push(result);
+	finishAssertions(result, graders);
 }

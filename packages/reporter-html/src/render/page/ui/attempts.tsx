@@ -1,3 +1,4 @@
+import { Badge } from '@ascendo/ui/badge.tsx';
 import { TONE_NEGATIVE } from '@ascendo/ui/tone.ts';
 import { For } from 'solid-js';
 
@@ -15,9 +16,9 @@ export function AttemptPills({ attempts, kind }: AttemptPillsProps) {
 		<span class="inline-flex flex-wrap items-center gap-1 tabular-nums">
 			<For each={attempts}>
 				{attempt => (
-					<span class={tone} title={`${kind} Plugin Attempt #${attempt}`}>
+					<Badge class={tone} title={`${kind} Plugin Attempt #${attempt}`}>
 						#{attempt}
-					</span>
+					</Badge>
 				)}
 			</For>
 		</span>

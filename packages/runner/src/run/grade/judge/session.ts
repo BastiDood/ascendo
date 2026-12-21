@@ -81,3 +81,5 @@ export function projectSession(
 	for (const { digest: content } of transcripts) digest.update(content);
 	return { text, calls, copies, digest: digest.update(calls).digest('hex') };
 }
+
+export type SessionProjection = ReturnType<typeof projectSession>;

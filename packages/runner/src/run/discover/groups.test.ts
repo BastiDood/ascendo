@@ -1,12 +1,8 @@
 import { describe, expect, test } from 'vitest';
 
-import {
-	EmptyGroupError,
-	groupCaseFiles,
-	GroupConfigPlacementError,
-	MissingPromptError,
-} from './cases.ts';
+import { EmptyGroupError, groupCaseFiles, GroupConfigPlacementError } from './cases.ts';
 import { parentGradingOf } from './groups.ts';
+import { MissingPromptError } from './layout.ts';
 import {
 	inheritGrading,
 	GraderModule,

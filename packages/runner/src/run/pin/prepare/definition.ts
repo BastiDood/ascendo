@@ -21,7 +21,11 @@ export async function caseDefinition(
 		prompt: evalCase.prompt,
 		overrides: ownOverrides(evalCase.overrides, settings.run.harness),
 		plugins: evalCase.plugins,
-		start: startDefinition(starts, evalCase, settings.run.harness),
+		start: await startDefinition(
+			{ starts, codeDigests, judgeDigests },
+			evalCase,
+			settings.run.harness,
+		),
 		servers: serverDigests(servers, evalCase.world, 'full'),
 		graders: await codeDefinition(codeDigests, evalCase),
 		judges: evalCase.judges.map(judge => {
@@ -61,7 +65,15 @@ async function codeDefinition({ all, checks }: CodeDigests, evalCase: Case) {
 }
 
 /** A continued case starts from its conversation and the turns before it, not from their recordings. */
-function startDefinition(starts: Invocation['starts'], evalCase: Case, harness: string) {
+async function startDefinition(
+	{
+		starts,
+		codeDigests,
+		judgeDigests,
+	}: Pick<DefinitionInputs, 'starts' | 'codeDigests' | 'judgeDigests'>,
+	evalCase: Case,
+	harness: string,
+) {
 	const { continues } = evalCase;
 	const { digest } = startCopyOf(starts, continues?.conversation ?? evalCase);
 	if (typeof continues === 'undefined') return digest;
@@ -70,11 +82,19 @@ function startDefinition(starts: Invocation['starts'], evalCase: Case, harness: 
 	return digestValue({
 		conversation: conversation.id,
 		start: digest,
-		turns: turnsUpTo(continues).map(({ id, prompt, overrides }) => ({
-			id,
-			prompt,
-			overrides: ownOverrides(overrides, harness),
-		})),
+		turns: await Promise.all(
+			turnsUpTo(continues).map(async turn => ({
+				id: turn.id,
+				prompt: turn.prompt,
+				overrides: ownOverrides(turn.overrides, harness),
+				graders:
+					turn.graders.length === 0 ? EMPTY_GRADERS : await codeDigests.all.get(turn),
+				judges: turn.judges.map(judge => {
+					const { digest } = judgeDigests.get(judge);
+					return digest;
+				}),
+			})),
+		),
 	});
 }
 

@@ -91,6 +91,7 @@ interface ReportCaseInput extends CaseInput, Pick<Case, 'graders' | 'judges'> {
 }
 
 export interface ReportInput {
+	readonly assertions?: Report['turnAssertions'];
 	readonly id: string;
 	readonly suite: string;
 	readonly globs: readonly string[];
@@ -115,6 +116,7 @@ export interface ReportInput {
 }
 
 export function buildReport({
+	assertions = [],
 	id,
 	suite,
 	globs,
@@ -143,6 +145,9 @@ export function buildReport({
 
 	const finished = sorted.filter(run => run.status !== 'interrupted');
 	const compared = compareCases(summarizeCases(cases, finished), finished);
+	const blocked = new Set(assertions.flatMap(({ blocked }) => blocked));
+	const incomplete = new Set(cases.filter(({ id }) => blocked.has(id)).map(({ role }) => role));
+	const complete = compared.filter(({ role }) => !incomplete.has(role));
 	const roots = recordingRoots(cases);
 	const { inputs, pin } = compareWithPin({ shared, finished, compared, roots, pinned });
 
@@ -161,9 +166,9 @@ export function buildReport({
 		runs: sorted,
 		cost,
 		cases: reportedCases(compared, generations, byCase, cases, pin),
-		roles: compareRoles(compared),
+		roles: compareRoles(complete),
 		verdicts: judgeRoles(
-			compared.map(({ id, role, plugin, baseline }) => ({
+			complete.map(({ id, role, plugin, baseline }) => ({
 				id,
 				role,
 				subject: plugin.summary,
@@ -176,7 +181,27 @@ export function buildReport({
 		inputs,
 	};
 	if (typeof stopped !== 'undefined') report.stopped = stopped;
-	if (typeof pin !== 'undefined') report.pin = pin;
+	if (incomplete.size > 0) report.incompleteRoles = [...incomplete];
+	if (assertions.length > 0) {
+		report.turnAssertions = assertions
+			.map(({ turn, condition, generation, checks, blocked }) => ({
+				turn,
+				condition,
+				generation,
+				checks,
+				blocked: blocked.toSorted(),
+			}))
+			.sort(({ turn: a, condition: x }, { turn: b, condition: y }) =>
+				a === b ? x.localeCompare(y) : a.localeCompare(b),
+			);
+	}
+	if (typeof pin !== 'undefined') {
+		report.pin = {
+			...pin,
+			baseline: pin.baseline.filter(({ role }) => !incomplete.has(role)),
+			plugin: pin.plugin.filter(({ role }) => !incomplete.has(role)),
+		};
+	}
 	if (typeof pinConflict !== 'undefined') report.pinConflict = pinConflict;
 	return report;
 }

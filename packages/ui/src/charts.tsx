@@ -3,11 +3,29 @@ import type { JSX } from '@solidjs/web';
 import { Show } from 'solid-js';
 import { cn, tv } from 'tailwind-variants';
 
+import { Badge } from './badge.tsx';
 import { TONE_NEUTRAL, TONE_POSITIVE, TONE_NEGATIVE } from './tone.ts';
 
-export const SHIFT_GRID =
-	'grid grid-cols-[5.375rem_5.5ch_0.875em_5.5ch_1fr] items-baseline gap-x-0.75 @max-[52rem]:w-61 @max-[38rem]:w-39 @max-[38rem]:grid-cols-[5.5ch_0.875em_5.5ch_1fr] @max-[38rem]:[&>:first-child]:hidden';
+export const SHIFT_GRID = cn(
+	'flex flex-wrap items-center gap-1 @max-xs:ml-auto',
+	'@case-table:grid @case-table:grid-cols-[5.375rem_5.5ch_0.875em_5.5ch_1fr] @case-table:items-baseline @case-table:gap-x-0.75',
+);
 export const RATE_GRID = 'inline-grid grid-cols-[5.5ch_0.875em_5.5ch] items-baseline gap-x-0.75';
+
+const shift = tv({
+	slots: { layout: '', track: 'h-3 w-20 shrink-0 self-center overflow-visible', values: '' },
+	variants: {
+		change: {
+			true: {
+				layout: SHIFT_GRID,
+				track: '@max-case-table:mr-1 @max-xl:w-14 @2xl:@max-case-table:w-16',
+				values: 'grid grid-cols-[max-content_0.875em_max-content] gap-0.5 @case-table:contents',
+			},
+			false: { layout: 'flex items-baseline gap-2', values: RATE_GRID },
+		},
+	},
+	defaultVariants: { change: false },
+});
 
 interface ShiftProps {
 	/** The reference: the baseline, or the pin; absent without one. */
@@ -29,16 +47,7 @@ export const DOT_SUBJECT = 'size-2.5 rounded-full bg-foreground';
 export function Shift({ from, to, change }: ShiftProps) {
 	if (typeof to === 'undefined') return null;
 
-	let layout: string;
-	let values: string;
-	if (change === true) {
-		layout = SHIFT_GRID;
-		values = 'contents';
-	} else {
-		layout = 'flex items-baseline gap-2';
-		values = RATE_GRID;
-	}
-
+	const { layout, track, values } = shift({ change });
 	const end = to * 80;
 	let start: number | undefined;
 	let stroke: string | undefined;
@@ -48,16 +57,12 @@ export function Shift({ from, to, change }: ShiftProps) {
 		start = from * 80;
 		stroke = end >= start ? 'stroke-score-pass' : 'stroke-score-fail';
 		label = formatRate(from);
-		if (change === true) badge = <Change delta={to - from} />;
+		if (change === true) badge = <Change delta={to - from} class="@max-case-table:ms-0.5" />;
 	}
 
 	return (
-		<div class={layout}>
-			<svg
-				aria-hidden="true"
-				viewBox="0 0 80 12"
-				class="h-3 w-20 shrink-0 self-center overflow-visible"
-			>
+		<div class={layout()}>
+			<svg aria-hidden="true" viewBox="0 0 80 12" class={track()}>
 				<line x2="80" y1="6" y2="6" class="stroke-border" />
 				<Show when={typeof start === 'number'}>
 					<line x1={start} x2={end} y1="6" y2="6" stroke-width="2" class={stroke} />
@@ -70,7 +75,7 @@ export function Shift({ from, to, change }: ShiftProps) {
 				</Show>
 				<circle cx={end} cy="6" r="5" class="fill-foreground" />
 			</svg>
-			<span class={cn('shift-values', values)}>
+			<span class={values()}>
 				<Show when={typeof label === 'string'}>
 					<span class="justify-self-end text-muted-foreground">{label}</span>{' '}
 					<span class="justify-self-center text-muted-foreground">{'→'}</span>{' '}
@@ -86,11 +91,15 @@ export function Shift({ from, to, change }: ShiftProps) {
 export function Change({
 	delta,
 	format = formatChange,
+	class: classes,
 }: {
 	delta: number;
 	format?: typeof formatChange;
+	class?: string;
 }) {
-	return <span class={changeBadge(percentChangeSign(delta))}>{format(delta)}</span>;
+	return (
+		<Badge class={cn(changeBadge(percentChangeSign(delta)), classes)}>{format(delta)}</Badge>
+	);
 }
 
 const deltaStyle = tv({

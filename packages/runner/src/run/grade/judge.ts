@@ -12,7 +12,7 @@ import { z } from 'zod';
 
 import type { Sandbox } from '#run/agent/index.ts';
 import { digestValue } from '#run/digest/index.ts';
-import { ownOverrides, type Judge } from '#run/discover/index.ts';
+import { ownOverrides, type Rubric } from '#run/discover/index.ts';
 import { emptySessionDirectories, type SessionPaths } from '#run/homes.ts';
 import { forEachInPool } from '#run/pool/index.ts';
 import { castVotes } from '#run/schedule.ts';
@@ -32,7 +32,7 @@ import {
 	WORKSPACE,
 	type Evidence,
 } from './evidence.ts';
-import { projectSession, type Transcript } from './judge/session.ts';
+import { projectSession, type SessionProjection, type Transcript } from './judge/session.ts';
 
 const SYSTEM_PROMPT = [
 	'You grade one run of an AI agent.',
@@ -113,10 +113,12 @@ export function prepareEvidence(
 	};
 }
 
+export type PreparedEvidence = ReturnType<typeof prepareEvidence>;
+
 async function stageEvidence(
 	cwd: string,
 	{ transcript, workspace }: Evidence,
-	{ text, calls, copies }: ReturnType<typeof projectSession>,
+	{ text, calls, copies }: SessionProjection,
 ) {
 	await mkdir(join(cwd, NATIVE), { recursive: true });
 	await settleAll([
@@ -191,7 +193,7 @@ export function judgeDigests(harness: HarnessSettings) {
 		instructions: SYSTEM_PROMPT,
 		harness,
 	});
-	return new Memo(({ id, rubric, frontMatter, overrides }: Judge) => {
+	return new Memo(({ id, rubric, frontMatter, overrides }: Rubric) => {
 		const ballot = {
 			rubric,
 			overrides: ownOverrides(overrides, harness.harness),

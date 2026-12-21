@@ -39,7 +39,7 @@ export function PinChangesButton({ pin }: { pin: PinComparison }) {
 				trigger={
 					<>
 						{count} {count === 1 ? 'Change' : 'Changes'}
-						<span class="icon-[lucide--chevron-down] text-muted-foreground" />
+						<span class="icon-[lucide--chevron-down] max-h-lh text-muted-foreground" />
 					</>
 				}
 			/>

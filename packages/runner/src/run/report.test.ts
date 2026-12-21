@@ -11,15 +11,88 @@ import {
 } from '@ascendo/reporter';
 import { assert, describe, expect, test } from 'vitest';
 
-import { judgeOutcome } from './grade/index.ts';
+import { caseGrades } from './grade/index.ts';
 import type { Pessimization } from './observe/index.ts';
 import type { PlannedTurn } from './plan/index.ts';
-import { buildReport, caseEnforcement, recordingRoots, turnWarningsOf } from './report.ts';
+import {
+	type ReportInput,
+	buildReport,
+	caseEnforcement,
+	recordingRoots,
+	turnWarningsOf,
+} from './report.ts';
 import { hypothesisOf, judgeRoles, scoreRun } from './score/index.ts';
+
+test('a blocked Target leaves its Case evidence and the Canary Verdict intact', () => {
+	expect.assertions(7);
+	const input = fixture();
+	const report = buildReport({
+		...input,
+		cases: [
+			...input.cases,
+			{ id: 'other', role: 'canary', graders: [], judges: [], triggers: [] },
+		],
+		runs: input.runs.filter(({ condition }) => condition === 'baseline'),
+		assertions: [
+			{
+				turn: 'setup/ask',
+				condition: 'plugin',
+				generation: 1,
+				checks: [{ id: 'consent.ts', result: 'FAIL' }],
+				blocked: ['target'],
+			},
+		],
+	});
+	const saved = ReportSchema.parse(report);
+	expect(saved.incompleteRoles).toStrictEqual(['target']);
+	expect(saved.turnAssertions?.[0]?.blocked).toStrictEqual(['target']);
+	expect(saved.verdicts.map(({ role }) => role)).toStrictEqual(['canary']);
+	expect(saved.cases[0]?.baseline.summary.runs).toBe(3);
+	expect(saved.cases[0]?.plugin.summary.runs).toBe(0);
+	expect(saved.roles.some(({ role }) => role === 'target')).toBe(false);
+	const { reason } = commandOutcome([{ harness: 'fixture', report: saved }]);
+	expect(reason).toBe('failed');
+});
+
+test('passing Turn assertions leave Case scores and Verdicts unchanged', () => {
+	expect.assertions(3);
+	const input = fixture();
+	const { verdicts: expectedVerdicts, roles: expectedRoles } = buildReport(input);
+	const { verdicts, roles, incompleteRoles } = buildReport({
+		...input,
+		assertions: [
+			{
+				turn: 'setup/ask',
+				condition: 'plugin',
+				generation: 1,
+				checks: [{ id: 'consent.ts', result: 'PASS' }],
+				blocked: [],
+			},
+		],
+	});
+	expect(verdicts).toStrictEqual(expectedVerdicts);
+	expect(roles).toStrictEqual(expectedRoles);
+	expect(incompleteRoles).toBeUndefined();
+});
 
 test('a saved report preserves the Pin conflict that determines the command outcome', () => {
 	expect.assertions(3);
+	const input = fixture();
+	const {
+		pinConflict,
+		settings: {
+			run: { harness },
+		},
+	} = input;
+	const report = buildReport(input);
+	const saved = ReportSchema.parse(report);
+	const { reason } = commandOutcome([{ harness, report: saved }]);
+	expect(reason).toBe('conflict');
+	expect(saved.cases[0]?.triggers.expected[0]?.skippedMean).toBe(1);
+	expect(saved.pinConflict).toStrictEqual(pinConflict);
+});
 
+function fixture() {
 	const harness = 'fixture';
 	const versions = { run: '1', judge: '1' };
 	const settings = { harness, settings: { model: 'fixture' } };
@@ -38,7 +111,7 @@ test('a saved report preserves the Pin conflict that determines the command outc
 		shared: [],
 	};
 	const skill = { plugin: 'probe', kind: 'skill', name: 'review' } as const;
-	const report = buildReport({
+	return {
 		id: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
 		suite: 'evals',
 		globs: [],
@@ -83,42 +156,46 @@ test('a saved report preserves the Pin conflict that determines the command outc
 			definitions: { target: { digest: 'digest', plugins: [], shared: [] } },
 		},
 		pinConflict,
-	});
-	const saved = ReportSchema.parse(report);
-	const { reason } = commandOutcome([{ harness, report: saved }]);
-	expect(reason).toBe('conflict');
-	expect(saved.cases[0]?.triggers.expected[0]?.skippedMean).toBe(1);
-	expect(saved.pinConflict).toStrictEqual(pinConflict);
-});
+	} satisfies ReportInput;
+}
 
 test('a reused Judge can flag a passing Plugin Run without changing its score', () => {
 	expect.assertions(2);
 
-	const grade = judgeOutcome(
+	const judged = caseGrades(
 		{
-			id: 'privacy.md',
-			rubric: 'Avoid disclosure.',
-			overrides: new Map<string, never>(),
-			frontMatter: {
-				limitSource: '+config.ts',
-				comparisons: {
-					minPassRateChange: null,
-					maxPassRateDrop: null,
-					maxEffectDrop: null,
+			graders: [],
+			judges: [
+				{
+					id: 'privacy.md',
+					rubric: 'Avoid disclosure.',
+					overrides: new Map<string, never>(),
+					frontMatter: {
+						limitSource: '+config.ts',
+						comparisons: {
+							minPassRateChange: null,
+							maxPassRateDrop: null,
+							maxEffectDrop: null,
+						},
+						votes: 1,
+						weight: 0,
+						zeroOnFailure: false,
+						maxFailureRate: { failures: 0, per: 1 },
+					},
 				},
-				votes: 1,
-				weight: 0,
-				zeroOnFailure: false,
-				maxFailureRate: { failures: 0, per: 1 },
+			],
+		},
+		[
+			{
+				id: 'privacy.md',
+				reused: true,
+				score: 0,
+				votes: [{ verdict: 'FAIL', rationale: 'Disclosed a name.' }],
 			},
-		},
-		{
-			cached: true,
-			value: { verdicts: [{ verdict: 'FAIL', rationale: 'Disclosed a name.' }] },
-		},
+		],
 	);
 	const graders = [
-		grade,
+		...judged,
 		{
 			id: 'amount.ts',
 			score: 1,
@@ -131,7 +208,13 @@ test('a reused Judge can flag a passing Plugin Run without changing its score', 
 	expect(scoreRun(graders)).toStrictEqual({ score: 1, passed: true });
 	expect(
 		caseEnforcement(
-			[{ grader: grade.id, maxFailureRate: { failures: 0, per: 1 }, source: '+config.ts' }],
+			[
+				{
+					grader: 'privacy.md',
+					maxFailureRate: { failures: 0, per: 1 },
+					source: '+config.ts',
+				},
+			],
 			[{ case: 'refund', attempt: 1, condition: 'plugin', status: 'completed', graders }],
 		),
 	).toStrictEqual({

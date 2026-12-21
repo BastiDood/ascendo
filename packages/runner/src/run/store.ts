@@ -3,7 +3,7 @@ import { link, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 
 import { settleAll } from '@ascendo/adapter/settle';
-import type { Message, WorkspaceChange } from '@ascendo/core';
+import type { Message } from '@ascendo/core';
 import type { ExcerptId } from '@ascendo/core/harness';
 import { VoteVerdict } from '@ascendo/reporter';
 import { z } from 'zod';
@@ -11,7 +11,7 @@ import { z } from 'zod';
 import { logsDirectory, storeDirectory } from '#artifacts.ts';
 
 import type { Condition } from './condition.ts';
-import { MESSAGES } from './evidence-files.ts';
+import { Change, MESSAGES } from './evidence-files.ts';
 import { ifExists, move, readJson, removeTree, writeJson } from './files.ts';
 import {
 	numbersAmong,
@@ -37,11 +37,6 @@ const PLAN = '.json';
 const MARK = 'mark';
 
 const StoredJson = z.json();
-
-const Change = z.strictObject({
-	path: z.string(),
-	status: z.enum(['created', 'modified', 'deleted']),
-}) satisfies z.ZodType<WorkspaceChange>;
 
 /** What every reuse reads, so that a cached rerun parses no tool call. */
 const StoredSession = z.strictObject({
@@ -155,13 +150,13 @@ export class Store {
 	}
 
 	/** The score of one `.ts` grader with `cache` before its weight and failure settings apply. */
-	grade(generation: Generation, attempt: number, grade: string) {
-		const directory = join(this.attemptDirectory(generation, attempt), 'grades', grade);
+	static grade(root: string, grade: string) {
+		const directory = join(root, 'grades', grade);
 		return { directory, file: GRADE, schema: Score } satisfies Entry<Score>;
 	}
 
-	judgement(generation: Generation, attempt: number, judgement: string) {
-		const directory = join(this.attemptDirectory(generation, attempt), 'judges', judgement);
+	static judgement(root: string, judgement: string) {
+		const directory = join(root, 'judges', judgement);
 		return {
 			directory,
 			file: JUDGEMENT,
@@ -209,11 +204,8 @@ export class Store {
 		return join(this.#plans, `${key}${PLAN}`);
 	}
 
-	async readMessages(generation: Generation, attempt: number) {
-		const text = await readFile(
-			join(this.attemptDirectory(generation, attempt), MESSAGES),
-			'utf8',
-		);
+	static async readMessages(directory: string) {
+		const text = await readFile(join(directory, MESSAGES), 'utf8');
 		return text
 			.split('\n')
 			.filter(line => line !== '')
@@ -221,8 +213,7 @@ export class Store {
 	}
 
 	/** What graders and judges read: the final workspace and the normalized transcript. */
-	evidence(generation: Generation, attempt: number) {
-		const directory = this.attemptDirectory(generation, attempt);
+	static evidence(directory: string) {
 		return { transcript: join(directory, MESSAGES), workspace: workspaceOf(directory) };
 	}
 

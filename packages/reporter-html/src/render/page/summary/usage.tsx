@@ -1,8 +1,8 @@
 import { formatCompact, formatDollars, formatRate } from '@ascendo/format';
 import type { KindTotals, Report } from '@ascendo/reporter';
+import { Badge } from '@ascendo/ui/badge.tsx';
 import { FACET_ROW, FacetCell } from '@ascendo/ui/facet.tsx';
 import { TONE_NEUTRAL } from '@ascendo/ui/tone.ts';
-import type { JSX } from '@solidjs/web';
 import { fsum, max } from 'd3-array';
 import { For, Show } from 'solid-js';
 import { cn } from 'tailwind-variants';
@@ -48,7 +48,7 @@ export function Usage({ report }: { report: Report }) {
 							)}
 						</For>
 						<Show when={showCost}>
-							<th class="text-right font-medium">Cost</th>
+							<th class="min-w-20 text-right font-medium">Cost</th>
 						</Show>
 					</tr>
 				</thead>
@@ -66,9 +66,9 @@ export function Usage({ report }: { report: Report }) {
 										<tr class={FACET_ROW}>
 											<Show when={faceted && index() === 0}>
 												<FacetCell span={members.length}>
-													<span class={cn(TONE_NEUTRAL, 'font-mono')}>
+													<Badge class={cn(TONE_NEUTRAL, 'font-mono')}>
 														{harness}
-													</span>
+													</Badge>
 												</FacetCell>
 											</Show>
 											<td class="pr-3">{label}</td>
@@ -89,25 +89,20 @@ export function Usage({ report }: { report: Report }) {
 														width: `${(sumOf(totals) / largest) * 100}%`,
 													}}
 												>
-													{TOKENS.reduce<JSX.Element[]>(
-														(segments, { key, label, fill }) => {
-															if (totals[key] > 0) {
-																segments.push(
-																	<Segment
-																		kind={label}
-																		fill={fill}
-																		tokens={totals[key]}
-																		share={
-																			totals[key] /
-																			sumOf(totals)
-																		}
-																	/>,
-																);
-															}
-															return segments;
-														},
-														[],
-													)}
+													<For each={TOKENS}>
+														{({ key, label, fill }) => (
+															<Show when={totals[key] > 0}>
+																<Segment
+																	kind={label}
+																	fill={fill}
+																	tokens={totals[key]}
+																	share={
+																		totals[key] / sumOf(totals)
+																	}
+																/>
+															</Show>
+														)}
+													</For>
 												</span>
 											</td>
 											<td class="pr-3 text-right">

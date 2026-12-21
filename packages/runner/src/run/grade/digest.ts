@@ -10,7 +10,7 @@ import {
 	SourceFiles,
 	type ModuleGraph,
 } from '#run/digest/index.ts';
-import type { Case } from '#run/discover/index.ts';
+import type { Case, Turn } from '#run/discover/index.ts';
 import { ifExists } from '#run/files.ts';
 import type { Server } from '#run/servers/index.ts';
 import { NORMALIZATION_VERSION } from '#run/trace.ts';
@@ -28,12 +28,12 @@ export function codeDigests(
 			.toArray(),
 	});
 	return {
-		all: new Memo(async (evalCase: Case) => {
+		all: new Memo(async (evalCase: Case | Turn) => {
 			const files = await source(evalCase);
 			return digestValue({ trace, files });
 		}),
 		checks: new Memo(
-			(evalCase: Case) =>
+			(evalCase: Case | Turn) =>
 				new Memo(async (id: string) => {
 					const files = await source(evalCase, id);
 					return graderDigest({ trace, id, files });
@@ -57,7 +57,7 @@ export function graderDigest(inputs: JsonObject) {
  */
 export function graderSources(modules: ModuleGraph) {
 	const files = new SourceFiles();
-	const inventory = new Memo(async ({ directory, graders, judges }: Case) => {
+	const inventory = new Memo(async ({ directory, graders, judges }: Case | Turn) => {
 		const root = join(directory, '+graders');
 		const ids = new Set([...graders, ...judges].map(({ id }) => id));
 		// Discovery can have loaded a Grader that has since moved.
@@ -66,7 +66,7 @@ export function graderSources(modules: ModuleGraph) {
 		return { root, ids, shared };
 	});
 
-	return async (evalCase: Case, id?: string) => {
+	return async (evalCase: Case | Turn, id?: string) => {
 		const { root, ids, shared } = await inventory.get(evalCase);
 		const paths = typeof id === 'undefined' ? [...ids, ...shared] : [...shared, id];
 		return await digestWithImports(modules, root, paths, files);

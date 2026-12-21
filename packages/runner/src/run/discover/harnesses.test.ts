@@ -12,6 +12,8 @@ import {
 	UnknownHarnessError,
 } from './harnesses.ts';
 import {
+	AssertionModule,
+	AssertionJudgeFields,
 	ConfigModule,
 	GraderModule,
 	GroupConfigModule,
@@ -24,6 +26,30 @@ import {
 	resolveHarnesses,
 } from './parse.ts';
 
+describe('turn assertions', () => {
+	const check = skillUsed({ skill: 'refund' });
+
+	test.for([
+		{ weight: 0 },
+		{ zeroOnFailure: false },
+		{ enforcement: {} },
+		{ maxFailureRate: null },
+		{ limitSource: null },
+		{ comparisons: {} },
+	])('rejects Case scoring fields %o', fields => {
+		expect.assertions(2);
+		expect(() => AssertionModule.parse({ default: { check, ...fields } })).toThrow(z.ZodError);
+		expect(() => AssertionJudgeFields.parse(fields)).toThrow(z.ZodError);
+	});
+
+	test('accepts caching for checks and Vote counts for Judges', () => {
+		expect.assertions(2);
+		expect(AssertionModule.parse({ default: { check, cache: true } })).toMatchObject({
+			default: { cache: true },
+		});
+		expect(AssertionJudgeFields.parse({ votes: 3 })).toStrictEqual({ votes: 3 });
+	});
+});
 describe('grader requirements', () => {
 	const check = skillUsed({ skill: 'refund', times: 0 });
 	const harness = harnessOf('stub');

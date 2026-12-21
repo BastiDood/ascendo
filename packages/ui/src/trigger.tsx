@@ -2,6 +2,7 @@ import type { JSX } from '@solidjs/web';
 import { For, Show } from 'solid-js';
 import { cn } from 'tailwind-variants';
 
+import { Badge } from './badge.tsx';
 import { PopoverButton, PopoverPanel } from './popover.tsx';
 import { TONE_POSITIVE, TONE_CAUTION } from './tone.ts';
 
@@ -89,11 +90,15 @@ export function TriggerSummary({ expected, fired, unexpected }: ReturnType<typeo
 	);
 }
 
+interface TriggerPanelProps extends TriggerProps {
+	readonly placement?: 'beside';
+}
+
 /** The panel sits outside the summary so a click in it leaves the case open or folded. */
-export function TriggerPanel({ id, results, runs }: TriggerProps) {
+export function TriggerPanel({ id, results, runs, placement }: TriggerPanelProps) {
 	return (
 		<Show when={results.length > 0}>
-			<PopoverPanel id={id}>
+			<PopoverPanel id={id} placement={placement}>
 				<div class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2">
 					<For each={results}>
 						{({ name, fired, unexpected }) => {
@@ -136,10 +141,9 @@ export function TriggerBadge({ state, title, children }: TriggerBadgeProps) {
 	const tone = state === 'fired' ? TONE_POSITIVE : TONE_CAUTION;
 	const icon = triggerIcon(state);
 	return (
-		<span class={cn(tone, 'font-mono')} title={title}>
-			<span class={icon} />
+		<Badge class={cn(tone, 'font-mono')} title={title} icon={icon}>
 			{children}
-		</span>
+		</Badge>
 	);
 }
 function triggerIcon(state: TriggerBadgeProps['state']) {

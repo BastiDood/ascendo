@@ -151,6 +151,33 @@ export function reportLines(report: Report, paint: Paint) {
 	const usage = usageLines(report, paint);
 	if (usage.length > 0) sections.push(usage);
 
+	if (typeof report.turnAssertions !== 'undefined') {
+		const lines = [paint('bold', 'Turn Assertions')];
+		for (const { turn, condition, checks, blocked } of report.turnAssertions) {
+			lines.push(`  \`${turn}\`  ${conditionLabel(condition)}`);
+			for (const check of checks) {
+				lines.push(
+					`    ${paint(check.result === 'PASS' ? 'green' : 'red', check.result)}  \`${check.id}\`  ${check.rationale ?? ''}`.trimEnd(),
+				);
+				if (typeof check.votes !== 'undefined') {
+					for (const { verdict, rationale } of check.votes) {
+						lines.push(`      ${verdict}  ${rationale}`);
+					}
+				}
+			}
+
+			if (blocked.length > 0) {
+				lines.push(
+					paint(
+						'red',
+						`    Skipped in ${conditionLabel(condition)}: ${blocked.map(id => `\`${id}\``).join(', ')}`,
+					),
+				);
+			}
+		}
+		sections.push(lines);
+	}
+
 	// A blank line separates the sections.
 	const lines: string[] = [];
 	for (const section of sections) {
@@ -163,10 +190,30 @@ export function reportLines(report: Report, paint: Paint) {
 /** `judgeRoles` gives a verdict for each role that has a case. The verdicts go from the targets to the canaries. */
 function roleSections(report: Report, paint: Paint) {
 	const { cases, verdicts, confidence } = report;
-	return verdicts.map(verdict => {
-		const members = cases.filter(({ role }) => role === verdict.role);
-		return comparedRoleLines(verdict, waveLines(report, verdict), members, confidence, paint);
-	});
+	return Array.from(
+		Map.groupBy(cases, ({ role }) => role),
+		([role, entries]) => {
+			const verdict = verdicts.find(({ role: id }) => id === role);
+			return typeof verdict === 'undefined'
+				? [
+						paint(
+							'yellow',
+							`${roleTitle(role)} - Incomplete. No Verdict is available.`,
+						),
+						...entries.map(
+							({ id, baseline, plugin }) =>
+								`  \`${id}\`  Baseline ${rateText(baseline.summary.mean)}  Plugin ${rateText(plugin.summary.mean)}`,
+						),
+					]
+				: comparedRoleLines(
+						verdict,
+						waveLines(report, verdict),
+						entries,
+						confidence,
+						paint,
+					);
+		},
+	);
 }
 
 /** The baseline and plugin columns of both tables line up. */

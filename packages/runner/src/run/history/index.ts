@@ -7,6 +7,7 @@ import type { Writable } from 'type-fest';
 import { z } from 'zod';
 
 import { digestSnapshot, type WorkspaceSnapshot } from '#run/digest/index.ts';
+import { Change } from '#run/evidence-files.ts';
 import { readJson, replaceDirectory, writeJson } from '#run/files.ts';
 import { ObservedDigests, StoredDisclosure, StoredPessimization } from '#run/generation.ts';
 import type { Cause, Disclosure, Observed, Pessimization } from '#run/observe/index.ts';
@@ -21,6 +22,7 @@ import {
 } from '#run/snapshot.ts';
 
 const Meta = z.strictObject({
+	changes: z.array(Change),
 	ddl: z.record(z.string(), z.string()),
 	/** The harness versions that recorded the turn and the turns that it continues. */
 	versions: z.tuple([z.string()], z.string()).readonly(),
@@ -40,6 +42,7 @@ const SESSION = 'session.jsonl';
 const RESUME_FILES = [SESSION, ...WORLD_STATE];
 
 export interface Recording {
+	readonly changes: RecordingMeta['changes'];
 	readonly ddl: RecordingMeta['ddl'];
 	readonly directory: string;
 	/** Covers the recording itself, so that a run that resumes a new recording runs again. */
@@ -96,7 +99,7 @@ export async function replaceRecording(
 
 async function recordingAt(
 	directory: string,
-	{ ddl, versions, carried, observed, pessimized, disclosed }: RecordingMeta,
+	{ changes, ddl, versions, carried, observed, pessimized, disclosed }: RecordingMeta,
 ) {
 	const [workspace, { digest, hashes }] = await Promise.all([
 		hasWorkspace(directory),
@@ -104,6 +107,7 @@ async function recordingAt(
 	]);
 
 	const recording: Writable<Recording> = {
+		changes,
 		ddl,
 		directory,
 		digest,

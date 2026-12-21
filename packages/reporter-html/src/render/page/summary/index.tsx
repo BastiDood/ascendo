@@ -7,6 +7,7 @@ import {
 	roleTitle,
 	type Report,
 } from '@ascendo/reporter';
+import { Badge } from '@ascendo/ui/badge.tsx';
 import { Icon } from '@ascendo/ui/icon.tsx';
 import { Pill } from '@ascendo/ui/pill.tsx';
 import { Popover, POPOVER_TITLE } from '@ascendo/ui/popover.tsx';
@@ -28,7 +29,15 @@ import { kindsOf, sumOf, Usage } from './usage.tsx';
  * one harness.
  */
 export function SummaryStrip({ report }: { report: Report }) {
-	const { roles } = report;
+	const roles = Array.from(
+		Map.groupBy(report.cases, ({ role }) => role),
+		([role, members]) => {
+			const excluded = members
+				.filter(({ plugin }) => plugin.summary.runs === 0)
+				.map(({ id }) => id);
+			return { role, plugin: { cases: members.length - excluded.length, excluded } };
+		},
+	);
 
 	const { failed, unresolved } = enforcementFindings(report.cases);
 	const casesWithGaps = new Set(
@@ -147,9 +156,8 @@ export function SummaryStrip({ report }: { report: Report }) {
 										title={`${outcome} ${conditionLabel(condition)} Runs`}
 										headings={['Case', 'Attempts']}
 									>
-										{Array.from(
-											Map.groupBy(entries, ({ case: id }) => id),
-											([id, attempts]) => (
+										<For each={[...Map.groupBy(entries, ({ case: id }) => id)]}>
+											{([id, attempts]) => (
 												<tr>
 													<td>
 														<code>{id}</code>
@@ -157,13 +165,15 @@ export function SummaryStrip({ report }: { report: Report }) {
 													<ListCell>
 														<For each={attempts}>
 															{({ attempt }) => (
-																<span class={tone}>#{attempt}</span>
+																<Badge class={tone}>
+																	#{attempt}
+																</Badge>
 															)}
 														</For>
 													</ListCell>
 												</tr>
-											),
-										)}
+											)}
+										</For>
 									</Breakdown>
 								);
 							}}
@@ -174,6 +184,7 @@ export function SummaryStrip({ report }: { report: Report }) {
 			<Show when={kinds.length > 0}>
 				<Popover
 					id="usage"
+					placement="across"
 					label="Open the usage of each kind of session."
 					class="flex hover:bg-muted"
 					trigger={
@@ -181,7 +192,7 @@ export function SummaryStrip({ report }: { report: Report }) {
 							<Show when={priced}>
 								<span class="font-semibold">{formatDollars(fsum(prices))}</span>
 							</Show>
-							<span class="icon-[lucide--chevron-down] text-muted-foreground" />
+							<span class="icon-[lucide--chevron-down] max-h-lh text-muted-foreground" />
 						</Pill>
 					}
 				>
@@ -222,10 +233,10 @@ export function SummaryStrip({ report }: { report: Report }) {
 								label={`${label}: ${issues.length}`}
 								class={cn(PILL_BUTTON, 'h-6')}
 								trigger={
-									<span class={tone} title={label}>
+									<Badge class={tone} title={label}>
 										<Icon class={icon} label={label} />
 										{issues.length}
-									</span>
+									</Badge>
 								}
 							>
 								<Breakdown
@@ -345,7 +356,7 @@ function Figure({
 					<Show when={count > 0}>
 						<span class={cn('border-l pl-1.5 font-medium', tone)}>{detail}</span>
 					</Show>
-					<span class="icon-[lucide--chevron-down] text-muted-foreground" />
+					<span class="icon-[lucide--chevron-down] max-h-lh text-muted-foreground" />
 				</Pill>
 			}
 		>

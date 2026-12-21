@@ -46,7 +46,7 @@ const singleValue = tv({
 	base: 'text-muted-foreground',
 	variants: {
 		onlyTo: { true: 'col-start-3 justify-self-start', false: 'justify-self-end' },
-		track: { true: '@min-[38rem]:col-start-4' },
+		track: { true: '@case-table:col-start-4' },
 	},
 });
 
@@ -191,7 +191,7 @@ export function GraderTable({ id, graders }: GraderProps) {
 									class={cn(
 										'[&_td]:grid [&_td]:col-span-4 [&_td]:pl-2 [&_td]:grid-cols-subgrid [&_td]:items-center grid w-full min-w-min grid-cols-[minmax(6rem,1fr)_repeat(2,max-content_1em_max-content_max-content)] gap-x-0.75 text-right whitespace-nowrap tabular-nums',
 										'@max-xl/detail:grid-cols-2 @max-xl/detail:min-w-0 @max-xl/detail:gap-x-4',
-										'@max-xl/detail:[&_td]:col-auto @max-xl/detail:[&_td]:flex @max-xl/detail:[&_td]:flex-wrap @max-xl/detail:[&_td]:p-0 @max-xl/detail:[&_td]:gap-1 @max-xl/detail:[&_.badge]:ms-0.5 @xl/detail:[&_td]:pl-5',
+										'@max-xl/detail:[&_td]:col-auto @max-xl/detail:[&_td]:flex @max-xl/detail:[&_td]:flex-wrap @max-xl/detail:[&_td]:p-0 @max-xl/detail:[&_td]:gap-1 @xl/detail:[&_td]:pl-5',
 									)}
 								>
 									<caption class="sr-only">
@@ -344,15 +344,17 @@ export function Metric({ delta, track, format = formatChange, ...props }: Metric
 		if (track === true) return <Shift from={from.value} to={to.value} change />;
 
 		let badge: JSX.Element;
-		if (typeof delta === 'number') badge = <Change delta={delta} format={format} />;
+		if (typeof delta === 'number') {
+			badge = <Change class="@max-xl/detail:ms-0.5" delta={delta} format={format} />;
+		}
 
 		return (
-			<span class="metric contents">
+			<>
 				<span class="justify-self-end text-muted-foreground">{from.text}</span>
 				<span class="justify-self-center text-muted-foreground">{'\u2192'}</span>
 				<span class="justify-self-start">{to.text}</span>
 				{badge}
-			</span>
+			</>
 		);
 	}
 
@@ -372,7 +374,10 @@ export function Metric({ delta, track, format = formatChange, ...props }: Metric
 	);
 	return track === true ? (
 		<div class={SHIFT_GRID}>
-			<div aria-hidden="true" class="h-px w-20 shrink-0 self-center bg-border" />
+			<div
+				aria-hidden="true"
+				class="h-px w-20 shrink-0 self-center bg-border @max-case-table:hidden"
+			/>
 			{value}
 		</div>
 	) : (
