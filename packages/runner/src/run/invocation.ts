@@ -4,6 +4,7 @@ import type { Scheduling } from '@ascendo/core/harness';
 
 import type { Sandbox } from './agent/index.ts';
 import type { Condition } from './condition.ts';
+import type { DatabaseTemplate } from './database.ts';
 import type { Case, Turn } from './discover/index.ts';
 import type { CodeDigests, JudgeDigests } from './grade/index.ts';
 import type { Recording } from './history/index.ts';
@@ -51,6 +52,8 @@ export interface Invocation {
 	readonly sandbox: Sandbox;
 	readonly store: Store;
 	readonly scheduler: Scheduler;
+	/** Bound live SQLite images without holding a Session slot while Votes queue. */
+	readonly databaseGrades: Scheduler;
 	readonly runs: Scheduling['runs'];
 	/** The directory of agent and Recording homes. */
 	readonly agents: string;
@@ -61,7 +64,7 @@ export interface Invocation {
 	readonly signal: AbortSignal;
 	/** No key covers them, so that an upgrade reuses the store and marks what it reuses as stale. */
 	readonly versions: HarnessVersions;
-	readonly templates: Memo<Server, Promise<Uint8Array>>;
+	readonly templates: Memo<Server, Promise<DatabaseTemplate>>;
 	/** The ordered Tool definitions advertised by each Fake Server. */
 	readonly listings: Memo<Server, ToolListing>;
 	/** The copy of the start of each selected case, or of the conversation that the case continues. */

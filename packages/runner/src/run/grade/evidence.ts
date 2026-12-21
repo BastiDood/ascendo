@@ -4,10 +4,10 @@ import type { JudgeRun } from '@ascendo/core/harness';
 import type { Recording } from '#run/history/index.ts';
 
 /** The rendering version enters the judgement key. Increment it when the visible format changes. */
-export const JUDGE_RENDERING = 2;
+export const JUDGE_RENDERING = 3;
 
 /** Relative to the shared copy. Every Vote gets the index, normalized transcript, and Workspace. */
-export const TRANSCRIPT = 'transcript.jsonl';
+export const TRANSCRIPT = '+transcript.jsonl';
 export const WORKSPACE = '+workspace';
 export const EVIDENCE_INDEX = '+evidence.json';
 export const NATIVE = '+native';
@@ -74,8 +74,7 @@ export interface EvidenceIndex {
 /** Paths relative to the shared copy for one connected Fake Server. */
 export interface DatabaseEvidence {
 	readonly snapshot: string;
-	readonly sql: Source<string>;
-	readonly ddl: Source<string>;
+	readonly schema: Source<string>;
 }
 
 /** Only an isolated shell may access the shared copy alongside private Vote scratch. */

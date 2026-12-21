@@ -126,6 +126,7 @@ function recordedTurn(
 	{
 		cwd,
 		worlds,
+		ddl,
 		versions,
 		plugins,
 		agent: {
@@ -151,6 +152,7 @@ function recordedTurn(
 
 	return {
 		meta: {
+			ddl,
 			versions,
 			recordedAt: Temporal.Now.instant().toString({ smallestUnit: 'second' }),
 			carried: totals,

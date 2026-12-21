@@ -21,6 +21,7 @@ import {
 } from '#run/snapshot.ts';
 
 const Meta = z.strictObject({
+	ddl: z.record(z.string(), z.string()),
 	/** The harness versions that recorded the turn and the turns that it continues. */
 	versions: z.tuple([z.string()], z.string()).readonly(),
 	recordedAt: z.string(),
@@ -39,6 +40,7 @@ const SESSION = 'session.jsonl';
 const RESUME_FILES = [SESSION, ...WORLD_STATE];
 
 export interface Recording {
+	readonly ddl: RecordingMeta['ddl'];
 	readonly directory: string;
 	/** Covers the recording itself, so that a run that resumes a new recording runs again. */
 	readonly digest: string;
@@ -94,7 +96,7 @@ export async function replaceRecording(
 
 async function recordingAt(
 	directory: string,
-	{ versions, carried, observed, pessimized, disclosed }: RecordingMeta,
+	{ ddl, versions, carried, observed, pessimized, disclosed }: RecordingMeta,
 ) {
 	const [workspace, { digest, hashes }] = await Promise.all([
 		hasWorkspace(directory),
@@ -102,6 +104,7 @@ async function recordingAt(
 	]);
 
 	const recording: Writable<Recording> = {
+		ddl,
 		directory,
 		digest,
 		versions,

@@ -46,7 +46,7 @@ export function startAfter({ turn }: TurnJob<Turn>, recording: Recording) {
 }
 
 /** A capture or Observation change can invalidate paid evidence. A projection change cannot. */
-const CAPTURE_VERSION = 1;
+const CAPTURE_VERSION = 2;
 const OBSERVATION_VERSION = 1;
 
 /** The grade and judgement keys cover it, so that a reused generation reuses its grades and votes. */

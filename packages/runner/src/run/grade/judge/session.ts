@@ -24,6 +24,7 @@ type EvidenceTrace = Pick<Trace, 'main' | 'threads' | 'toolUses' | 'dispatches' 
 export function projectSession(
 	{ main, threads, toolUses, dispatches, gaps }: EvidenceTrace,
 	transcripts: readonly Transcript[],
+	databases: EvidenceIndex['databases'],
 ) {
 	const links = new Map<string, number[]>();
 	for (const { request, dispatches } of toolUses.values()) {
@@ -72,7 +73,7 @@ export function projectSession(
 			calls: { available: true, value: CALLS },
 		},
 		ancestors: { available: false, reason: 'Only the current Run is included.' },
-		databases: { available: false, reason: 'Database snapshots are not included.' },
+		databases,
 	};
 	const text = JSON.stringify(index);
 	const calls = dispatches.map(call => `${JSON.stringify(call)}\n`).join('');

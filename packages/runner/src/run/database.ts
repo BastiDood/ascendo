@@ -13,11 +13,13 @@ interface Schema {
 	readonly sql?: string;
 }
 
+export interface DatabaseTemplate {
+	readonly bytes: Uint8Array;
+	readonly ddl: string | undefined;
+}
+
 /** Each Session deserializes a copy. The DDL runs once per Fake Server. */
-export async function createTemplate(
-	{ schema, stateful, sql }: Schema,
-	adapter: DatabaseAdapter | undefined,
-) {
+export async function createTemplate({ schema, stateful, sql }: Schema, adapter?: DatabaseAdapter) {
 	// Discovery checked that a server with `+schema.ts` has an adapter.
 	const statements = stateful && typeof adapter !== 'undefined' ? await adapter.ddl(schema) : [];
 
@@ -26,7 +28,10 @@ export async function createTemplate(
 
 	if (typeof sql !== 'undefined') database.exec(sql);
 
-	return database.serialize();
+	let ddl: string | undefined;
+	if (stateful) ddl = statements.join('\n');
+
+	return { bytes: database.serialize(), ddl } satisfies DatabaseTemplate;
 }
 
 /** A Fake Server uses the same schema and adapter for its World, Recordings, and read-only copies. */

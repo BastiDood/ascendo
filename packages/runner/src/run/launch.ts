@@ -25,6 +25,7 @@ export interface Launch extends Pick<AgentRun, 'prompt' | 'raw'> {
 
 export interface Launched extends Pick<SessionPaths, 'home' | 'cwd' | 'state'> {
 	readonly worlds: readonly OpenServer[];
+	readonly ddl: Record<string, string>;
 	/** The harness versions behind the session: its own, then those of the turns that it continues. */
 	readonly versions: readonly [string, ...string[]];
 	/** The plugins that the session loaded. */
@@ -55,6 +56,7 @@ export async function launch(
 	return {
 		...paths,
 		worlds: opened.worlds,
+		ddl: opened.ddl,
 		versions: versionsOf(start, versions.run),
 		plugins,
 		agent,
@@ -81,16 +83,20 @@ async function openStart(
 
 	switch (start.kind) {
 		case 'world': {
+			const definitions = new Map<string, string>();
 			const worlds = await settleAll(
 				start.world.map(async ({ server, tools, inserts }) => {
-					const template = await templates.get(server);
-					const database = server.database.open(disposables, template, inserts);
+					const { bytes, ddl } = await templates.get(server);
+					if (typeof ddl !== 'undefined') definitions.set(server.id, ddl);
+
+					const database = server.database.open(disposables, bytes, inserts);
 					return { server, tools, database, listing: listings.get(server) };
 				}),
 			);
 
-			return { worlds, before };
+			return { worlds, before, ddl: Object.fromEntries(definitions) };
 		}
+
 		case 'recording': {
 			const { recording } = start;
 			const [session, worlds] = await Promise.allSettled([
@@ -107,6 +113,7 @@ async function openStart(
 
 			return {
 				worlds: settledValue(worlds),
+				ddl: recording.ddl,
 				before,
 				resume: { recording: settledValue(session), carried: recording.carried },
 			};

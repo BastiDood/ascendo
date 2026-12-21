@@ -7,6 +7,7 @@ import type { CheckGrade, JudgeGrade } from '#run/score/index.ts';
 import { judge, tally, type Ballot, type Judged, type JudgeContext } from './judge.ts';
 import type { Score } from './score.ts';
 
+export { databaseEvidence } from './databases.ts';
 export { codeDigests, graderSources, type CodeDigests } from './digest.ts';
 export { judgeDigests, prepareEvidence } from './judge.ts';
 export type { Ballot, JudgeContext, Judged, JudgeDigests, JudgeSession } from './judge.ts';

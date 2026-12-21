@@ -64,6 +64,7 @@ interface SharedRun extends Pick<
 	/** The most runs of each case in each condition that the waves of a role plan, which the mode caps. */
 	readonly maxRuns: number;
 	readonly scheduler: Scheduler;
+	readonly databaseGrades: Scheduler;
 	readonly preparePin: PreparePin;
 }
 
@@ -107,6 +108,7 @@ export async function evaluate(
 		votes: config.judge.votes,
 		maxRuns: maxRunsOf(mode, config.maxRuns),
 		scheduler: new Scheduler(config.concurrency),
+		databaseGrades: new Scheduler(config.concurrency),
 		plugins,
 		servers,
 		templates: new Memo(async server => await createTemplate(server, config.database)),
@@ -165,6 +167,7 @@ async function startHarness(
 		concurrency,
 		votes,
 		scheduler,
+		databaseGrades,
 		plugins: copies,
 		servers,
 		templates,
@@ -206,6 +209,7 @@ async function startHarness(
 		sandbox: { sessions, judges, ledger: new Ledger() },
 		store,
 		scheduler,
+		databaseGrades,
 		runs: harness.scheduling?.runs ?? 'sequential',
 		agents: join(homes, '+agents'),
 		judges: join(homes, '+judges'),

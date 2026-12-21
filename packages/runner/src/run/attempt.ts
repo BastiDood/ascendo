@@ -23,6 +23,7 @@ import {
 } from './generation.ts';
 import {
 	castJudge,
+	databaseEvidence,
 	checkGrader,
 	checkOutcome,
 	judgeOutcome,
@@ -41,6 +42,7 @@ import { turnWarningsOf, type FinishedRun } from './report.ts';
 import { scheduleAttempts, type Attempts } from './schedule.ts';
 import { scoreRun } from './score/index.ts';
 import { statusOf } from './session.ts';
+import { readDatabase } from './snapshot.ts';
 import { isStale, sortVersions, type RunVersions } from './stale.ts';
 import {
 	writeSession,
@@ -61,6 +63,9 @@ interface Graded {
 	readonly run: GradedRun;
 	/** The session ran now, so that its directory holds no grade yet. */
 	readonly fresh: boolean;
+	readonly world: Start['world'];
+	readonly ddl: StoredSession['ddl'];
+	readonly snapshots: { readonly get: (id: string) => Promise<Buffer> };
 }
 
 interface ChainWave {
@@ -110,6 +115,8 @@ export async function runChain(
 			});
 		},
 		async grade(attempt, stored) {
+			const snapshots = new Map<string, Promise<Buffer>>();
+
 			return await finishAttempt(
 				{
 					invocation,
@@ -118,9 +125,16 @@ export async function runChain(
 					key,
 					run: { case: job.case.id, condition: job.condition, attempt },
 					fresh: !sessions.has(attempt),
+					world: start.world,
+					ddl: stored.ddl,
+					snapshots: { get: async id => await snapshots.getOrInsertComputed(id, load) },
 				},
 				stored,
 			);
+
+			async function load(id: string) {
+				return await readDatabase(store.attemptDirectory(generation, attempt), id);
+			}
 		},
 		interrupt,
 		onFinished,
@@ -145,7 +159,16 @@ async function finishAttempt(
 	const { store } = invocation;
 	const { case: evalCase, condition } = job;
 	const { attempt } = graded.run;
-	const { graders, judgeSessions, judgeVersions } = await gradeAttempt(graded, changes);
+
+	const { graders, judgeSessions, judgeVersions } =
+		evalCase.judges.length > 0 && graded.world.length > 0
+			? await invocation.databaseGrades.run(job.votePriority, invocation.signal, grade)
+			: await grade();
+
+	async function grade() {
+		return await gradeAttempt(graded, changes);
+	}
+
 	const { score, passed } = scoreRun(graders);
 	const status = statusOf(session.errors);
 	const versions = { run: ran, judge: judgeVersions } satisfies RunVersions;
@@ -349,12 +372,13 @@ interface SessionTarget {
 
 async function storeSession(
 	{ staging, invocation, spell, digests }: SessionTarget,
-	{ home, cwd, state, worlds, versions, plugins, agent }: Launched,
+	{ home, cwd, state, worlds, ddl, versions, plugins, agent }: Launched,
 ) {
 	const { outcome, session, changes, handlers } = agent;
 	const observed = observeSession(plugins, outcome.observed);
 	const locations = locationsOf({ invocation, cwd, home, state }, plugins, spell);
 	const stored = {
+		ddl,
 		versions,
 		session,
 		triggers: triggersOf(outcome.invoked),
@@ -407,10 +431,19 @@ async function gradeAttempt(graded: Graded, changes: StoredSession['changes']) {
 
 	async function prepare() {
 		const { trace, transcripts } = await session();
+		const { sandbox } = invocation;
+		const databases = await databaseEvidence({
+			ddl: graded.ddl,
+			world: graded.world,
+			snapshots: graded.snapshots,
+			credentials: [sandbox.sessions.credential, sandbox.judges.credential],
+		});
+
 		return {
 			...invocation.store.evidence(generation, attempt),
 			target: sessionPathsOf(join(invocation.judges, `${nameOf(key)}-${attempt}`), '+run'),
 			session: key,
+			databases,
 			trace,
 			transcripts: await transcripts(),
 		};
@@ -460,12 +493,19 @@ async function gradeEntry(
 }
 
 async function openContext(
-	{ invocation: { store, servers: suite }, generation, run: { attempt } }: Graded,
+	{
+		invocation: { store, servers: suite },
+		snapshots: images,
+		generation,
+		run: { attempt },
+	}: Graded,
 	disposables: AsyncDisposableStack,
 	{ native, trace, servers }: Awaited<ReturnType<typeof readSession>>,
 	changes: StoredSession['changes'],
 ) {
-	const snapshots = await store.readDatabases(generation, attempt, servers);
+	const snapshots = await Promise.all(
+		servers.map(async id => [id, await images.get(id)] as const),
+	);
 	const databases = snapshots.map(([id, snapshot]) => {
 		const digested = suite.get(id);
 		if (typeof digested === 'undefined') {
@@ -537,6 +577,7 @@ async function judgeAttempt(
 				voteOrder: job.voteOrder,
 				slot: async vote => await scheduler.run(job.votePriority, signal, vote),
 				paths: evidence.paths,
+				schemaPrompt: evidence.schemaPrompt,
 				sandbox,
 				signal,
 			},

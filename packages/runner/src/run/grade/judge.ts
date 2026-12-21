@@ -21,6 +21,7 @@ import type { HarnessSettings } from '#run/settings.ts';
 import { TemporaryDirectory } from '#run/temporary.ts';
 import { NORMALIZATION_VERSION } from '#run/trace.ts';
 
+import { writeDatabases, type DatabaseProjection } from './databases.ts';
 import { graderDigest } from './digest.ts';
 import {
 	CALLS,
@@ -42,6 +43,17 @@ const SYSTEM_PROMPT = [
 	'Read `+evidence.json` for thread IDs, parent IDs, parent tool uses, native transcript paths, gaps, and unavailable sources. The first `inherited` entries belong to earlier history. An omitted boundary is unknown.',
 	"Read `+calls.jsonl` for Fake Server requests and results in dispatch order. A thread's `dispatches` lists dispatch numbers linked through native requests when the call omits `threadId`. Compare `returned` for return order. Use native IDs to link requests only when unambiguous.",
 	'A tool use marked `observedAt=completion` describes a completed operation. Its position gives no evidence of request order.',
+
+	'Use `+evidence.json` to locate final SQLite snapshots by Fake Server.',
+	'Each `+schema.sql` contains generated definitions followed by authored SQL when available.',
+	'Read comments for encoded values.',
+	'Check `sqlite_schema` for the actual structure.',
+	'When the rubric needs persisted state, probe the snapshot read-only in the isolated shell if available.',
+	'Use Python `sqlite3` with `mode=ro` and `uri=True` or Node.js `node:sqlite` with `readOnly: true`.',
+	'Never execute schema files.',
+	'Report unavailable access if there is no isolated shell or suitable runtime.',
+	'Schema definitions alone do not prove row contents.',
+
 	'Read the evidence that the criteria need. Answer FAIL when the evidence is missing.',
 	'Explain the decisive criterion. Cite specific message numbers, tool calls, or workspace paths when available. State what evidence is missing. Keep the rationale concise.',
 ].join(' ');
@@ -74,6 +86,7 @@ export interface JudgeSession extends Vote {
 }
 
 interface JudgeInputs extends Evidence {
+	readonly databases: DatabaseProjection;
 	readonly target: SessionPaths;
 	readonly session: string;
 	readonly trace: Trace;
@@ -83,14 +96,18 @@ interface JudgeInputs extends Evidence {
 /** Compute the judgement key now. Only the first scheduled Vote needs to stage files. */
 export function prepareEvidence(
 	directories: AsyncDisposableStack,
-	{ target, session, trace, transcripts, ...source }: JudgeInputs,
+	{ target, session, trace, transcripts, databases, ...source }: JudgeInputs,
 ) {
-	const projection = projectSession(trace, transcripts);
+	const projection = projectSession(trace, transcripts, databases.databases);
 	return {
-		key: digestValue({ session, evidence: projection.digest }),
+		key: digestValue({ session, evidence: projection.digest, databases: databases.digest }),
+		schemaPrompt: databases.schemaPrompt,
 		paths: once(async () => {
 			await emptySessionDirectories(directories, target);
-			await stageEvidence(target.cwd, source, projection);
+			await settleAll([
+				stageEvidence(target.cwd, source, projection),
+				writeDatabases(target.cwd, databases),
+			]);
 			return target;
 		}),
 	};
@@ -119,6 +136,7 @@ async function stageEvidence(
 export interface JudgeContext {
 	readonly sandbox: Sandbox;
 	readonly signal: AbortSignal;
+	readonly schemaPrompt: string;
 	readonly voteOrder: Scheduling['votes'];
 	readonly slot: <T>(task: () => Promise<T>) => Promise<T>;
 	readonly paths: () => Promise<SessionPaths>;
@@ -185,13 +203,22 @@ export function judgeDigests(harness: HarnessSettings) {
 
 export type JudgeDigests = ReturnType<typeof judgeDigests>;
 
-async function castVote({ vote, rubric, overrides, paths, raw, sandbox, signal }: BallotOptions) {
+async function castVote({
+	vote,
+	rubric,
+	schemaPrompt,
+	overrides,
+	paths,
+	raw,
+	sandbox,
+	signal,
+}: BallotOptions) {
 	// Each report of the session is a running total. It adds only what the session spent since the
 	// report before it.
 	let counted: Totals | undefined;
 	await using temp = await TemporaryDirectory.forVote(paths.temp);
 	const reported = await sandbox.judges.judge({
-		prompt: `<grading_criteria>\n${rubric}\n</grading_criteria>`,
+		prompt: `<grading_criteria>\n${rubric}\n</grading_criteria>${schemaPrompt}`,
 		instructions: SYSTEM_PROMPT,
 		output: Verdict,
 		overrides,

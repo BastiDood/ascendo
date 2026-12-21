@@ -27,7 +27,7 @@ import { Score } from './grade/score.ts';
 import { readRecordingMeta, replaceLocations, type Locations } from './history/index.ts';
 import { forEachInPool } from './pool/index.ts';
 import { SessionDescription, statusOf } from './session.ts';
-import { readDatabase, workspaceOf, writeWorldState, type WorldState } from './snapshot.ts';
+import { workspaceOf, writeWorldState, type WorldState } from './snapshot.ts';
 
 const SESSION = 'session.json';
 const GRADE = 'grade.json';
@@ -45,6 +45,7 @@ const Change = z.strictObject({
 
 /** What every reuse reads, so that a cached rerun parses no tool call. */
 const StoredSession = z.strictObject({
+	ddl: z.record(z.string(), z.string()),
 	/** The harness versions that ran the session and recorded the turns that it continues. */
 	versions: z.tuple([z.string()], z.string()).readonly(),
 	session: SessionDescription,
@@ -217,13 +218,6 @@ export class Store {
 			.split('\n')
 			.filter(line => line !== '')
 			.map(line => StoredMessage.parse(JSON.parse(line)));
-	}
-
-	async readDatabases(generation: Generation, attempt: number, servers: readonly string[]) {
-		const directory = this.attemptDirectory(generation, attempt);
-		return await Promise.all(
-			servers.map(async id => [id, await readDatabase(directory, id)] as const),
-		);
 	}
 
 	/** What graders and judges read: the final workspace and the normalized transcript. */

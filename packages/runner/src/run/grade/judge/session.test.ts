@@ -4,6 +4,7 @@ import { createTrace } from '#run/trace.ts';
 
 import { projectSession } from './session.ts';
 
+const databases = { available: true, value: {} } as const;
 const request = {
 	server: 'catalog',
 	tool: 'lookup',
@@ -48,7 +49,7 @@ const transcript = { history: { id: child.id, inherited: 2 }, path: 'private', d
 
 test('a delegated lookup retains its arguments, result, and return order without a main transcript', () => {
 	expect.assertions(3);
-	const { text, calls, copies } = projectSession(trace, [transcript]);
+	const { text, calls, copies } = projectSession(trace, [transcript], databases);
 	expect(copies).toStrictEqual([{ path: 'private', target: '+native/0.jsonl' }]);
 	expect(JSON.parse(text)).toMatchObject({
 		current: {
@@ -76,7 +77,7 @@ test('a delegated lookup retains its arguments, result, and return order without
 
 test('the SDK can link a dispatch even when the delegated transcript is unavailable', () => {
 	expect.assertions(1);
-	const { text } = projectSession(trace, []);
+	const { text } = projectSession(trace, [], databases);
 	expect(JSON.parse(text)).toMatchObject({
 		current: {
 			native: {
@@ -93,10 +94,22 @@ test('the SDK can link a dispatch even when the delegated transcript is unavaila
 
 test('the digest covers transcript contents and calls independently of Store paths', () => {
 	expect.assertions(3);
-	const { digest } = projectSession(trace, [transcript]);
-	const { digest: moved } = projectSession(trace, [{ ...transcript, path: 'elsewhere' }]);
-	const { digest: changed } = projectSession(trace, [{ ...transcript, digest: 'different' }]);
-	const { digest: fewer } = projectSession({ ...trace, dispatches: [request] }, [transcript]);
+	const { digest } = projectSession(trace, [transcript], databases);
+	const { digest: moved } = projectSession(
+		trace,
+		[{ ...transcript, path: 'elsewhere' }],
+		databases,
+	);
+	const { digest: changed } = projectSession(
+		trace,
+		[{ ...transcript, digest: 'different' }],
+		databases,
+	);
+	const { digest: fewer } = projectSession(
+		{ ...trace, dispatches: [request] },
+		[transcript],
+		databases,
+	);
 	expect(moved).toBe(digest);
 	expect(changed).not.toBe(digest);
 	expect(fewer).not.toBe(digest);
