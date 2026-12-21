@@ -1,7 +1,7 @@
-import { type commandOutcome, roleLabel, shortReportId, type Report } from '@ascendo/reporter';
+import { type CommandOutcome, roleLabel, shortReportId, type Report } from '@ascendo/reporter';
 import { formatDate } from '@ascendo/reporter-ansi';
 
-export function runGate({ reason, details }: ReturnType<typeof commandOutcome>) {
+export function runGate({ reason, details }: CommandOutcome) {
 	const messages = new Set<string>();
 	for (const { harness, stopped, failed, unresolved, regressions, pin } of details) {
 		if (typeof stopped !== 'undefined') messages.add(stopMessage(stopped, harness));
@@ -34,7 +34,7 @@ function stopMessage(stopped: NonNullable<Report['stopped']>, harness: string) {
 			return stopped.message;
 	}
 }
-function exitCode(reason: ReturnType<typeof commandOutcome>['reason']) {
+function exitCode(reason: CommandOutcome['reason']) {
 	switch (reason) {
 		case 'success':
 			return 0;

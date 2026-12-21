@@ -16,6 +16,8 @@ function percentFormats(signDisplay: 'auto' | 'exceptZero') {
 	}
 }
 
+type PercentFormats = ReturnType<typeof percentFormats>;
+
 /** How far a percent may lie from a whole number and still count as exact. */
 const EXACT = 1e-9;
 
@@ -73,10 +75,7 @@ export function formatChange(delta: number) {
 	return percentText(delta, PERCENT_CHANGE_FORMAT);
 }
 
-function percentText(
-	value: number,
-	{ whole, tenths, hundredths }: ReturnType<typeof percentFormats>,
-) {
+function percentText(value: number, { whole, tenths, hundredths }: PercentFormats) {
 	const percent = value * 100;
 	return Math.abs(percent - Math.round(percent)) < EXACT
 		? whole.format(value)

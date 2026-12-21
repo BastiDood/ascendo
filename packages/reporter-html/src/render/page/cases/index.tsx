@@ -17,7 +17,7 @@ import { Popover, PopoverButton, PopoverPanel } from '@ascendo/ui/popover.tsx';
 import { RoleReliability, type Reliability } from '@ascendo/ui/role-reliability.tsx';
 import { RoleLabel } from '@ascendo/ui/role.tsx';
 import { Cell, SCORE_SCALE } from '@ascendo/ui/score.tsx';
-import { ShiftPlot } from '@ascendo/ui/shift-plot.tsx';
+import { ShiftPlot, type CaseShift } from '@ascendo/ui/shift-plot.tsx';
 import { TONE_NEUTRAL } from '@ascendo/ui/tone.ts';
 import { TriggerSummary, triggerTotals } from '@ascendo/ui/trigger.tsx';
 import type { JSX } from '@solidjs/web';
@@ -47,7 +47,14 @@ import {
 	RunCell,
 } from './marks.tsx';
 import { passSample, scoreSample } from './metrics.ts';
-import { AllPassPreview, curvesOf, kAxisOf, shortfallOf, type Shortfall } from './reliability.tsx';
+import {
+	AllPassPreview,
+	curvesOf,
+	kAxisOf,
+	type KAxis,
+	shortfallOf,
+	type Shortfall,
+} from './reliability.tsx';
 import { rowsOf, type CaseRow } from './runs.ts';
 import { shiftsOf } from './shift.ts';
 
@@ -604,10 +611,10 @@ interface RolePanelProps {
 	/** The curves of the conditions of the role; empty without two attempts in every case. */
 	readonly curves: readonly Reliability[];
 	/** The axis of k of the role; null without curves. */
-	readonly k: ReturnType<typeof kAxisOf>;
+	readonly k: KAxis;
 	/** The errored runs that end the curves before the planned runs; absent when nothing ends them early. */
 	readonly shortfall: Shortfall | undefined;
-	readonly shifts: ReturnType<typeof shiftsOf>;
+	readonly shifts: readonly CaseShift[];
 }
 
 /** The score scale and the key to the symbols in the Case rows. */

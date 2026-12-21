@@ -92,3 +92,5 @@ export function isolationOf(
 	};
 	return { permissions, sandbox } satisfies Settings;
 }
+
+export type SessionIsolation = ReturnType<typeof isolationOf>;

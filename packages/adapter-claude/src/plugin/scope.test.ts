@@ -735,6 +735,8 @@ function markdown(attributes: Partial<Fixture>, body = 'Reply with DONE.\n') {
 	return { attributes: { ...NONE, ...attributes }, body };
 }
 
+type MarkdownFixture = ReturnType<typeof markdown>;
+
 /** The part of each excerpt by its path, marked when it is surface. */
 function partsOf(excerpts: readonly Excerpt[]) {
 	return Object.fromEntries(
@@ -758,7 +760,7 @@ function activationsOf<Key extends keyof Activation>(excerpts: readonly Excerpt[
 }
 
 interface Files {
-	readonly documents?: Readonly<Record<string, ReturnType<typeof markdown>>>;
+	readonly documents?: Readonly<Record<string, MarkdownFixture>>;
 	readonly manifests?: Readonly<Record<string, JsonObject>>;
 	readonly settings?: Plugin['settings'];
 	/** Paths that hold neither a manifest, settings, nor Markdown. */

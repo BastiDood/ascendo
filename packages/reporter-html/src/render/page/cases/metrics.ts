@@ -12,6 +12,7 @@ export function passSample(count?: PassCount) {
 }
 
 export const scoreSample = sampleWith(formatRate);
+export type MetricSample = ReturnType<typeof scoreSample>;
 export const changeSample = sampleWith(formatChange);
 
 function sampleWith(format: typeof formatRate) {
@@ -20,8 +21,8 @@ function sampleWith(format: typeof formatRate) {
 }
 
 export interface ComparisonProps {
-	readonly from: ReturnType<typeof scoreSample>;
-	readonly to: ReturnType<typeof scoreSample>;
+	readonly from: MetricSample;
+	readonly to: MetricSample;
 	readonly historical?: boolean;
 }
 

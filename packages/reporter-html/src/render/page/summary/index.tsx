@@ -4,6 +4,7 @@ import {
 	COMPARISON_REASONS,
 	conditionLabel,
 	enforcementFindings,
+	type EnforcementIssue,
 	roleTitle,
 	type Report,
 } from '@ascendo/reporter';
@@ -267,7 +268,7 @@ function IssueRow({
 	failed,
 	attemptLabel,
 }: {
-	issue: ReturnType<typeof enforcementFindings>['failed' | 'unresolved'][number];
+	issue: EnforcementIssue;
 	failed: boolean;
 	attemptLabel: string;
 }) {

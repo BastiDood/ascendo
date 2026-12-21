@@ -45,6 +45,8 @@ export function kAxisOf(curves: readonly Reliability[]) {
 	return depth < 2 ? null : kAxis(depth);
 }
 
+export type KAxis = ReturnType<typeof kAxisOf>;
+
 /** Why the curves of a role end before the runs that its waves planned: runs that errored. */
 export interface Shortfall {
 	readonly errored: number;

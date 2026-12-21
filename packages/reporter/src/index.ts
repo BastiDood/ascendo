@@ -17,7 +17,12 @@ export {
 	type PassDrop,
 	type PluginReading,
 } from './diagnostics.ts';
-export { commandOutcome, enforcementFindings } from './enforcement.ts';
+export {
+	commandOutcome,
+	type CommandOutcome,
+	enforcementFindings,
+	type EnforcementIssue,
+} from './enforcement.ts';
 export {
 	PARTS,
 	partLabel,

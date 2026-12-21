@@ -84,6 +84,8 @@ export function runTrial({ role, cases, pin, roots, draw }: Trial) {
 	return { verdict, reason, finished: cases * CONDITIONS.length * runs, runs, ...counts };
 }
 
+export type Outcome = ReturnType<typeof runTrial>;
+
 /** Append only the new Attempts. The planner counts Cases with completed Runs on both sides. */
 function drawWave(sample: Sample, draw: Trial['draw'], from: number, to: number) {
 	for (const [index, scores] of sample.scores.entries()) {
@@ -104,8 +106,6 @@ function drawWave(sample: Sample, draw: Trial['draw'], from: number, to: number)
 
 	return countedCases(sample.scores);
 }
-
-export type Outcome = ReturnType<typeof runTrial>;
 
 export type Random = () => number;
 

@@ -261,7 +261,7 @@ async function runHarness(
 	const roots = recordingRoots(cases);
 
 	const roles = await settleAll(
-		ROLES.reduce<ReturnType<typeof runWaves>[]>((running, role) => {
+		ROLES.reduce<Promise<WaveResult>[]>((running, role) => {
 			const own = chains.filter(({ case: { role: caseRole } }) => caseRole === role);
 			if (own.length > 0) {
 				running.push(
@@ -347,6 +347,8 @@ async function runWaves(waves: Waves, role: Role) {
 	const stop = waveStopOf(sized, { runs, maxRuns: waves.maxRuns });
 	return { role, records, waves: stop };
 }
+
+type WaveResult = Awaited<ReturnType<typeof runWaves>>;
 
 /**
  * The stored run count of the sessions of the first wave, or else a new one. An edit of a grader

@@ -70,6 +70,8 @@ export function decode(value: unknown) {
 			};
 }
 
+export type ClaudeEntry = ReturnType<typeof decode>;
+
 /** The SDK supplies one structured output per message without a Tool ID. */
 function unambiguousResult({
 	message: { content },
@@ -83,5 +85,3 @@ function unambiguousResult({
 	const last = content.findLastIndex(block => block.type === 'tool_result');
 	if (first === last) return tool_use_result;
 }
-
-export type ClaudeEntry = ReturnType<typeof decode>;

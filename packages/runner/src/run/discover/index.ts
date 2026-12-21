@@ -327,6 +327,8 @@ async function loadCases(suite: string, paths: readonly string[], defaults: Case
 	});
 }
 
+type LoadedCase = Awaited<ReturnType<typeof loadCases>>[number];
+
 async function loadCase(
 	suite: string,
 	{ id, prompt, world, workspace, graders, judges }: PromptFiles,
@@ -377,6 +379,8 @@ async function loadConversation(
 		turns: loadedTurns,
 	};
 }
+
+type LoadedConversation = Awaited<ReturnType<typeof loadConversation>>;
 
 async function loadWorld(suite: string, file: string | undefined) {
 	const empty: WorldExport = {};
@@ -430,6 +434,8 @@ async function loadTurn(
 	};
 }
 
+type LoadedTurn = Awaited<ReturnType<typeof loadTurn>>;
+
 async function loadGraders(
 	suite: string,
 	graders: readonly GraderFile[],
@@ -446,6 +452,8 @@ async function loadGraders(
 		Promise.all(judges.map(async judge => await loadJudge(suite, judge, judgeHarnesses))),
 	]);
 }
+
+type LoadedGraders = Awaited<ReturnType<typeof loadGraders>>;
 
 async function loadJudge(suite: string, { id, file }: GraderFile, harnesses: readonly Harness[]) {
 	const { frontMatter, overrides, body } = await loadMarkdown(
@@ -611,14 +619,6 @@ interface CaseDefaults {
 	readonly judgeHarnesses: readonly Harness[];
 	readonly grading: GradingDefaults;
 }
-
-type LoadedGraders = Awaited<ReturnType<typeof loadGraders>>;
-
-type LoadedCase = Awaited<ReturnType<typeof loadCases>>[number];
-
-type LoadedConversation = Awaited<ReturnType<typeof loadConversation>>;
-
-type LoadedTurn = Awaited<ReturnType<typeof loadTurn>>;
 
 /**
  * What links the cases and the turns: the plugins of the plugin source, the set that applies where

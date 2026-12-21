@@ -13,6 +13,8 @@ interface Operations {
 	list: typeof listCases;
 	clean: typeof clean;
 }
+type OperationResult<K extends keyof Operations> = Awaited<ReturnType<Operations[K]>>;
+
 interface Invocation<K extends keyof Operations> {
 	readonly operation: K;
 	readonly input: Parameters<Operations[K]>[0];
@@ -26,7 +28,7 @@ interface EventMessage {
 }
 interface ResultMessage<K extends keyof Operations> {
 	type: 'result';
-	result: Awaited<ReturnType<Operations[K]>>;
+	result: OperationResult<K>;
 }
 interface FailureMessage {
 	type: 'failure';

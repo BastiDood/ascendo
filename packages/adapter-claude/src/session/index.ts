@@ -26,7 +26,7 @@ import type { Except, JsonObject, Writable } from 'type-fest';
 import { credentialEnvironment, secretOf, type Credentials } from '#credentials.ts';
 import { checkTools, Overrides, type ClaudeSettings } from '#settings.ts';
 
-import { isolationOf, type Machine } from './isolation.ts';
+import { isolationOf, type Machine, type SessionIsolation } from './isolation.ts';
 import { checkLoaded, localPlugins, marketplaceSettings } from './plugins.ts';
 import { describeSession, rateLimitOf, reportedTotals } from './result.ts';
 
@@ -132,7 +132,7 @@ export async function runSession(input: SessionOptions) {
 
 async function streamSession(
 	abortController: AbortController,
-	isolation: ReturnType<typeof isolationOf>,
+	isolation: SessionIsolation,
 	input: SessionOptions,
 ) {
 	const {

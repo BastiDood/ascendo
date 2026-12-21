@@ -83,6 +83,8 @@ export function commandOutcome(reports: Iterable<GateInput>) {
 	};
 }
 
+export type CommandOutcome = ReturnType<typeof commandOutcome>;
+
 /** Include Cases omitted from comparisons. No completed Plugin Run leaves the Case unresolved even without a Grader. */
 export function enforcementFindings(cases: Iterable<Evidence>) {
 	const failed: (LocatedFinding | LocatedComparison)[] = [];
@@ -112,3 +114,7 @@ export function enforcementFindings(cases: Iterable<Evidence>) {
 	}
 	return { failed, unresolved };
 }
+
+export type EnforcementIssue = ReturnType<typeof enforcementFindings>[
+	| 'failed'
+	| 'unresolved'][number];

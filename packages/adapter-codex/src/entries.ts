@@ -176,6 +176,8 @@ export function decode(value: unknown) {
 	return { kind: 'unknown' as const, value };
 }
 
+export type CodexEntry = ReturnType<typeof decode>;
+
 /** A new item is opaque. A malformed known Tool must still fail Observation. */
 export function rolloutItem(type: string, payload: unknown) {
 	switch (type) {
@@ -201,4 +203,4 @@ export function rolloutItem(type: string, payload: unknown) {
 	}
 }
 
-export type CodexEntry = ReturnType<typeof decode>;
+export type RolloutItem = ReturnType<typeof rolloutItem>;

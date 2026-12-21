@@ -208,7 +208,7 @@ async function listedHarnesses(root: string) {
 async function staleOf(
 	store: Store,
 	{ dropped, plans }: Reached,
-	{ chains, staging }: Awaited<ReturnType<typeof listStore>>,
+	{ chains, staging }: StoreListing,
 ) {
 	const stale = [...staleEntries(chains, dropped)];
 	const entries = [...stale.values().map(({ entry }) => entry), ...staging];
@@ -264,6 +264,8 @@ async function listStore(store: Store) {
 	const [chains, staging] = await Promise.all([store.listChains(), store.listStaging()]);
 	return { chains, staging };
 }
+
+type StoreListing = Awaited<ReturnType<typeof listStore>>;
 
 /**
  * Computes the key of every chain that `asc run full` of the whole suite would compute, with no

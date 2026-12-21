@@ -1,4 +1,4 @@
-import type { commandOutcome, Mode, PinConflict, Progress, RunRecord } from '@ascendo/reporter';
+import type { CommandOutcome, Mode, PinConflict, Progress, RunRecord } from '@ascendo/reporter';
 
 import type { HarnessReport } from '#report.ts';
 
@@ -43,5 +43,5 @@ interface FinishedEvent {
 }
 export interface RunResult {
 	readonly reports: readonly HarnessReport[];
-	readonly outcome: ReturnType<typeof commandOutcome>;
+	readonly outcome: CommandOutcome;
 }

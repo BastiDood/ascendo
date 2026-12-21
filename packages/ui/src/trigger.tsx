@@ -73,7 +73,9 @@ export function triggerTotals(results: readonly Firing[], runs: number) {
 	return { expected, fired, unexpected };
 }
 
-export function TriggerSummary({ expected, fired, unexpected }: ReturnType<typeof triggerTotals>) {
+export type TriggerTotals = ReturnType<typeof triggerTotals>;
+
+export function TriggerSummary({ expected, fired, unexpected }: TriggerTotals) {
 	return (
 		<>
 			<Show when={expected > 0}>

@@ -8,8 +8,6 @@ import { ifExists, move, readJson, writeJson } from '#run/files.ts';
 
 import { InvalidPinError, Pin } from './file.ts';
 
-export type Snapshot = NonNullable<ReturnType<typeof snapshot>>;
-
 /** Runs never enumerate history or fall back to another Pin. */
 export async function readPin(root: string, harness: string, known?: Snapshot) {
 	const selected = await selection(root, harness, known);
@@ -73,6 +71,8 @@ export function snapshot(name: string) {
 
 	return { name, report, startedAt };
 }
+
+export type Snapshot = NonNullable<ReturnType<typeof snapshot>>;
 
 /** Publish by hard link. Even an interrupted writer cannot replace a snapshot or expose a partial one. */
 export async function retain(root: string, pin: Pin, { name }: Snapshot, current?: Pin) {

@@ -8,6 +8,7 @@ import {
 	Meta,
 	entryOrigin,
 	rolloutItem,
+	type RolloutItem,
 	type RolloutLine,
 	type Response,
 	type Operation,
@@ -174,7 +175,7 @@ export function rolloutReads(
 
 /** The tool calls and the outputs that the line `number` of the rollout `name` holds. */
 function lineReads(name: string, number: number, { type, payload }: RolloutLine) {
-	let row: ReturnType<typeof rolloutItem>;
+	let row: RolloutItem;
 	try {
 		row = rolloutItem(type, payload);
 	} catch (error) {

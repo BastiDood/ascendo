@@ -31,7 +31,7 @@ import {
 } from '#render/page/ui/marks.ts';
 
 import { Metric } from './graders.tsx';
-import { changeSample, passSample } from './metrics.ts';
+import { changeSample, passSample, type MetricSample } from './metrics.ts';
 
 const CRITICAL_RANK = 0;
 const ELEVATED_RANK = 1;
@@ -543,8 +543,8 @@ function Observed({
 	if (typeof sample === 'undefined') return null;
 
 	const { baseline, plugin, pinned, passRateChange } = sample;
-	let from: ReturnType<typeof passSample>;
-	let to: ReturnType<typeof passSample>;
+	let from: MetricSample;
+	let to: MetricSample;
 	let title: string;
 	switch (policy) {
 		case 'minPassRateChange':
