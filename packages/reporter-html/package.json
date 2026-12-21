@@ -39,10 +39,10 @@
 	"dependencies": {
 		"@ascendo/format": "workspace:^",
 		"@ascendo/reporter": "workspace:^",
-		"@solidjs/web": "2.0.5",
+		"@solidjs/web": "^2.0.6",
 		"d3-array": "catalog:",
 		"d3-scale": "^4.0.3",
-		"solid-js": "2.0.5",
+		"solid-js": "^2.0.6",
 		"tailwind-variants": "catalog:"
 	},
 	"devDependencies": {
@@ -50,7 +50,7 @@
 		"@bastidood/tsconfig": "catalog:",
 		"@iconify-json/lucide": "^1.2.168",
 		"@iconify/tailwind4": "^1.2.3",
-		"@solidjs/compiler": "2.0.4",
+		"@solidjs/compiler": "^2.0.5",
 		"@tailwindcss/postcss": "^4.3.5",
 		"@types/d3-array": "catalog:",
 		"@types/node": "catalog:",

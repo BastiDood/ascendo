@@ -48,15 +48,15 @@
 		"type-fest": "catalog:"
 	},
 	"peerDependencies": {
-		"@solidjs/web": "^2.0.5",
-		"solid-js": "^2.0.5",
+		"@solidjs/web": "^2.0.6",
+		"solid-js": "^2.0.6",
 		"tailwindcss": "^4.3.5"
 	},
 	"devDependencies": {
 		"@bastidood/tsconfig": "catalog:",
-		"@solidjs/web": "2.0.5",
+		"@solidjs/web": "^2.0.6",
 		"@types/d3-scale": "^4.0.9",
-		"solid-js": "2.0.5",
+		"solid-js": "^2.0.6",
 		"tailwindcss": "^4.3.5",
 		"tsrs": "catalog:"
 	},
