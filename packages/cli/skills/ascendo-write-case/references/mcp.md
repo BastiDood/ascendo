@@ -4,7 +4,7 @@ The agent sees only what a Fake Server advertises and returns. Copy everything t
 
 1. **Name the server.** Create `evals/+servers/<server>/`. Name it exactly as your plugin does.
 2. **Collect the real tool definitions.** Get the `tools/list` result of the real server. Fake every tool callable in your Cases.
-3. **Define the tables.** Write `+schema.ts` for the database adapter in `+config.ts`. Put virtual tables and triggers in `+schema.sql`.
+3. **Define the tables.** Write `+schema.ts` for the database adapter in `+config.ts`. Put virtual tables and triggers in `+schema.sql`. Use ordinary SQL comments in `+schema.sql` to document encoded values, units, and field meanings. For example, `-- kind = 7 identifies a library` explains a code that a table definition alone cannot convey. A comments-only file can accompany Drizzle tables in `+schema.ts`.
 4. **Create one directory per Tool.** Use the Tool name. In `+tool.ts`, default-export `defineTool({ description, input, output })` from `@ascendo/core`. The output schema is optional. Omit `name`.
 5. **Write stateless handlers in `+handler.ts`.**
    - Import `tool` from `./+tool.ts`. Default-export `tool.handler(...)`.

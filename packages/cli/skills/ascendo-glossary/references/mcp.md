@@ -11,7 +11,7 @@ For each MCP server the agent sees only what its Fake Server advertises and retu
 Each Fake Server lives in `+servers/<server>/`. The agent sees its Tools as `mcp__<server>__<tool>`.
 
 - `+schema.ts`: the tables, written for the database adapter in `+config.ts` (e.g., `DRIZZLE` from `@ascendo/state-drizzle`).
-- `+schema.sql`: optional SQL for what the schema cannot express (e.g., FTS5 or `vec0` virtual tables and triggers). It runs after `+schema.ts`. With `DRIZZLE`, declare each virtual table in `+schema.ts` as a view with `.existing()` to query it. A World cannot fill such a view with rows.
+- `+schema.sql`: optional SQL for what the schema cannot express (e.g., FTS5 or `vec0` virtual tables and triggers). It runs after `+schema.ts`. With `DRIZZLE`, declare each virtual table in `+schema.ts` as a view with `.existing()` to query it. A World cannot fill such a view with rows. Use ordinary SQL comments in `+schema.sql` to document encoded values, units, and field meanings. For example, `-- kind = 7 identifies a library` explains a code that a table definition alone cannot convey. A comments-only file can accompany Drizzle tables in `+schema.ts`.
 - `<tool>/+tool.ts` holds the advertised definition. The directory supplies the Tool name.
 - `<tool>/+handler.ts` default-exports the handler.
 - `+resources.ts`: an optional catalog of MCP resources and their read callback.
