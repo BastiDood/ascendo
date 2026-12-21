@@ -13,13 +13,13 @@ interface Machine {
 	readonly plugin: string;
 }
 
-const RECORDED_HOME = `${TEMP}\\ascendo-a\\claude\\agents\\0fb5`;
+const RECORDED_HOME = `${TEMP}\\ascendo-a\\claude\\+agents\\0fb5`;
 
 const recorded = {
 	temp: TEMP,
 	invocation: `${TEMP}\\ascendo-a`,
 	home: RECORDED_HOME,
-	cwd: `${RECORDED_HOME}\\workspace`,
+	cwd: `${RECORDED_HOME}\\+workspace`,
 	plugin: String.raw`X:\projects\plugin`,
 };
 
@@ -38,8 +38,8 @@ describe('a recording', () => {
 		const windows = {
 			temp: String.raw`D:\Temp`,
 			invocation: String.raw`D:\Temp\ascendo-c`,
-			home: String.raw`D:\Temp\ascendo-c\claude\agents\9a1e`,
-			cwd: String.raw`D:\Temp\ascendo-c\claude\agents\9a1e\workspace`,
+			home: String.raw`D:\Temp\ascendo-c\claude\+agents\9a1e`,
+			cwd: String.raw`D:\Temp\ascendo-c\claude\+agents\9a1e\+workspace`,
 			plugin: String.raw`E:\checkout\plugin`,
 		};
 		const scrubbed = scrubRecording(textOf(recorded), locationsIn(recorded, 'recorded'));
@@ -47,8 +47,8 @@ describe('a recording', () => {
 		const linux = {
 			temp: '/tmp',
 			invocation: '/tmp/ascendo-c',
-			home: '/tmp/ascendo-c/claude/agents/9a1e',
-			cwd: '/tmp/ascendo-c/claude/agents/9a1e/workspace',
+			home: '/tmp/ascendo-c/claude/+agents/9a1e',
+			cwd: '/tmp/ascendo-c/claude/+agents/9a1e/+workspace',
 			plugin: '/home/ci/plugin',
 		};
 		expect(restore(scrubbed, locationsIn(linux, 'resumed'))).toBe(
@@ -57,7 +57,7 @@ describe('a recording', () => {
 				linux.cwd,
 				String.raw`${linux.cwd}\n${linux.home}`,
 				String.raw`/home/ci/plugin\\skills\\triage`,
-				String.raw`/tmp/ascendo-c/claude/agents/9a1e\\.claude\\projects\\session\\1.jsonl`,
+				String.raw`/tmp/ascendo-c/claude/+agents/9a1e\\.claude\\projects\\session\\1.jsonl`,
 			].join(' '),
 		);
 	});

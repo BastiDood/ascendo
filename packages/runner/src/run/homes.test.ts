@@ -33,20 +33,22 @@ describe(Homes, () => {
 		await expect(first).rejects.toThrow('failed');
 		await expect(second).resolves.toBe(2);
 
-		const cwd = join('root', 'a'.repeat(16), 'workspace');
+		const cwd = join('root', 'a'.repeat(16), '+workspace');
 		expect(events).toStrictEqual([`start 1 ${cwd}`, 'start other', `start 2 ${cwd}`]);
 	});
 });
 
 describe(sessionPathsOf, () => {
 	test('gives each home a state directory of its own, outside that home', () => {
-		expect.assertions(2);
+		expect.assertions(4);
 
-		const agents = join('ascendo-a', 'codex', 'agents');
-		const { home, state } = sessionPathsOf(join(agents, '0fb5'), 'workspace');
-		const { state: other } = sessionPathsOf(join(agents, '9a1e'), 'workspace');
+		const agents = join('ascendo-a', 'codex', '+agents');
+		const { home, state, temp, cwd } = sessionPathsOf(join(agents, '0fb5'), '+workspace');
+		const { state: other } = sessionPathsOf(join(agents, '9a1e'), '+workspace');
 
 		expect(relative(home, state).startsWith('..')).toBe(true);
 		expect(state).not.toBe(other);
+		expect(temp).toBe(join(home, '+tmp'));
+		expect(relative(cwd, temp)).toBe(join('..', '+tmp'));
 	});
 });

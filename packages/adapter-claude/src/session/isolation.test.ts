@@ -4,8 +4,8 @@ import { isolationOf } from './isolation.ts';
 
 const TEMP = '/tmp';
 const HOST_HOME = '/host';
-const HOME = '/tmp/ascendo-a/claude/agents/0123456789abcdef';
-const STATE = '/tmp/ascendo-a/claude/agents/+state/0123456789abcdef';
+const HOME = '/tmp/ascendo-a/claude/+agents/0123456789abcdef';
+const STATE = '/tmp/ascendo-a/claude/+agents/+state/0123456789abcdef';
 const PLUGINS = [
 	{ root: '/tmp/ascendo-a/+plugins/tracker' },
 	{ root: '/tmp/ascendo-a/+plugins/notes' },
@@ -17,7 +17,7 @@ describe(isolationOf, () => {
 		expect.assertions(4);
 		const directories = {
 			home: HOME,
-			cwd: `${HOME}/workspace`,
+			cwd: `${HOME}/+workspace`,
 			state: STATE,
 			plugins: PLUGINS,
 		};
@@ -26,16 +26,14 @@ describe(isolationOf, () => {
 			isolationOf({ ...machine, platform: 'win32' }, directories, ['example.org']),
 		).toThrow('WSL2');
 		expect(isolationOf({ ...machine, platform: 'linux' }, directories, null)).toMatchObject({
-			settings: {
-				sandbox: {
-					enabled: true,
-					allowUnsandboxedCommands: false,
-					network: { allowedDomains: [], strictAllowlist: false },
-				},
+			sandbox: {
+				enabled: true,
+				allowUnsandboxedCommands: false,
+				network: { allowedDomains: [], strictAllowlist: false },
 			},
 		});
 		const hosts = ['registry.npmjs.org'];
-		const { settings } = isolationOf({ ...machine, platform: 'linux' }, directories, hosts);
+		const settings = isolationOf({ ...machine, platform: 'linux' }, directories, hosts);
 		expect(settings).toMatchObject({
 			sandbox: { network: { allowedDomains: hosts, strictAllowlist: true } },
 		});
@@ -54,27 +52,22 @@ describe(isolationOf, () => {
 			const isolation = isolationOf(
 				{ platform: 'win32', temp, hostHome: HOST_HOME },
 				{
-					cwd: String.raw`${temp}\workspace`,
-					home: String.raw`${temp}\ascendo-a\claude\agents\0123456789abcdef`,
-					state: String.raw`${temp}\ascendo-a\claude\agents\+state\0123456789abcdef`,
+					cwd: String.raw`${temp}\+workspace`,
+					home: String.raw`${temp}\ascendo-a\claude\+agents\0123456789abcdef`,
+					state: String.raw`${temp}\ascendo-a\claude\+agents\+state\0123456789abcdef`,
 					plugins: roots.map(root => ({ root })),
 				},
 				...allowedDomains,
 			);
 
 			expect(isolation).toStrictEqual({
-				settings: {
-					permissions: {
-						workingDirectoriesAsGiven: [String.raw`${temp}\workspace`],
-						blockReadsOutsideWorkingDirectories: true,
-						blockWritesOutsideWorkingDirectories: true,
-						blockReadsExemptPaths: roots,
-						allow: [
-							'Read(//c/Users/a/AppData/Local/Temp/ascendo-a/+plugins/tracker/**)',
-						],
-					},
+				permissions: {
+					workingDirectoriesAsGiven: [String.raw`${temp}\+workspace`],
+					blockReadsOutsideWorkingDirectories: true,
+					blockWritesOutsideWorkingDirectories: true,
+					blockReadsExemptPaths: roots,
+					allow: ['Read(//c/Users/a/AppData/Local/Temp/ascendo-a/+plugins/tracker/**)'],
 				},
-				env: {},
 			});
 		},
 	);
@@ -86,34 +79,31 @@ describe(isolationOf, () => {
 
 			const isolation = isolationOf(
 				{ platform, temp: TEMP, hostHome: HOST_HOME },
-				{ home: HOME, cwd: `${HOME}/workspace`, state: STATE, plugins: PLUGINS },
+				{ home: HOME, cwd: `${HOME}/+workspace`, state: STATE, plugins: PLUGINS },
 			);
 
 			expect(isolation).toStrictEqual({
-				settings: {
-					permissions: {
-						workingDirectoriesAsGiven: [`${HOME}/workspace`],
-						blockReadsOutsideWorkingDirectories: true,
-						blockWritesOutsideWorkingDirectories: true,
-						blockReadsExemptPaths: ROOTS,
-						allow: [
-							'Read(//tmp/ascendo-a/+plugins/tracker/**)',
-							'Read(//tmp/ascendo-a/+plugins/notes/**)',
-						],
-					},
-					sandbox: {
-						enabled: true,
-						failIfUnavailable: true,
-						allowUnsandboxedCommands: false,
-						network: { allowedDomains: [], strictAllowlist: true },
-						filesystem: {
-							denyRead: [TEMP, HOST_HOME],
-							denyWrite: ROOTS,
-							allowRead: [HOME, STATE, ...ROOTS],
-						},
+				permissions: {
+					workingDirectoriesAsGiven: [`${HOME}/+workspace`],
+					blockReadsOutsideWorkingDirectories: true,
+					blockWritesOutsideWorkingDirectories: true,
+					blockReadsExemptPaths: ROOTS,
+					allow: [
+						'Read(//tmp/ascendo-a/+plugins/tracker/**)',
+						'Read(//tmp/ascendo-a/+plugins/notes/**)',
+					],
+				},
+				sandbox: {
+					enabled: true,
+					failIfUnavailable: true,
+					allowUnsandboxedCommands: false,
+					network: { allowedDomains: [], strictAllowlist: true },
+					filesystem: {
+						denyRead: [TEMP, HOST_HOME],
+						denyWrite: ROOTS,
+						allowRead: [HOME, STATE, ...ROOTS],
 					},
 				},
-				env: { TMPDIR: `${HOME}/.tmp` },
 			});
 		},
 	);

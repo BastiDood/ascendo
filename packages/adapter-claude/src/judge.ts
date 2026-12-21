@@ -9,7 +9,19 @@ const TOOLS = ['Read', 'Grep', 'Glob'];
 
 export async function runJudge(
 	sandbox: Sandbox,
-	{ prompt, instructions, output, overrides, home, cwd, state, raw, signal, onTotals }: JudgeRun,
+	{
+		prompt,
+		instructions,
+		output,
+		overrides,
+		home,
+		temp,
+		cwd,
+		state,
+		raw,
+		signal,
+		onTotals,
+	}: JudgeRun,
 ) {
 	const session = await runSession({
 		prompt,
@@ -30,6 +42,7 @@ export async function runJudge(
 		permissionMode: 'dontAsk',
 		sandbox,
 		home,
+		temp,
 		state,
 		persist: false,
 		signal,

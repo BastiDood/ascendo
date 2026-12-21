@@ -21,7 +21,7 @@ export interface Launch extends Pick<AgentRun, 'prompt' | 'raw'> {
 	readonly plugins: readonly string[];
 }
 
-export interface LaunchedSession extends SessionPaths {
+export interface LaunchedSession extends Pick<SessionPaths, 'home' | 'cwd' | 'state'> {
 	readonly worlds: readonly OpenServer[];
 	/** The harness versions behind the session: its own, then those of the turns that it continues. */
 	readonly versions: readonly [string, ...string[]];

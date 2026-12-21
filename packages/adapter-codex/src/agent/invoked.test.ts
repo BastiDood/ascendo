@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest';
 import { invokedOf } from './invoked.ts';
 import type { InstalledSkill, PluginSkill } from './plugins/index.ts';
 
-const PLUGIN = String.raw`C:\Temp\ascendo-a\codex\agents\+state\0fb5\plugins\cache\ascendo\probe\local`;
+const PLUGIN = String.raw`C:\Temp\ascendo-a\codex\+agents\+state\0fb5\plugins\cache\ascendo\probe\local`;
 const PROBE_GREET = {
 	kind: 'skill',
 	plugin: 'probe',
@@ -36,7 +36,7 @@ const SKILLS = [
 	{ directory: String.raw`${PLUGIN}\skills\triage.v2`, skill: PROBE_TRIAGE },
 ] satisfies InstalledSkill[];
 const GREET =
-	'C:/Temp/ascendo-a/codex/agents/+state/0fb5/plugins/cache/ascendo/probe/local/skills/greet/SKILL.md';
+	'C:/Temp/ascendo-a/codex/+agents/+state/0fb5/plugins/cache/ascendo/probe/local/skills/greet/SKILL.md';
 
 describe(invokedOf, () => {
 	test('reads the skill of each SKILL.md that a command printed, once', () => {

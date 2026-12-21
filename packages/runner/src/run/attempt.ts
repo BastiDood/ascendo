@@ -348,7 +348,7 @@ async function gradeAttempt(graded: Graded, changes: StoredSession['changes']) {
 	const { invocation, job, generation, key } = graded;
 	await using evidence = new SharedEvidence(
 		invocation.store.evidence(generation, job.attempt),
-		sessionPathsOf(join(invocation.judges, `${nameOf(key)}-${job.attempt}`), 'run'),
+		sessionPathsOf(join(invocation.judges, `${nameOf(key)}-${job.attempt}`), '+run'),
 	);
 
 	const [checking, judging] = await Promise.allSettled([

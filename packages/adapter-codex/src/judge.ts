@@ -13,14 +13,26 @@ import {
 /** Read-only, so that a judge cannot change the evidence it grades. */
 export async function runJudge(
 	sandbox: Sandbox,
-	{ prompt, instructions, output, overrides, home, cwd, state, raw, signal, onTotals }: JudgeRun,
+	{
+		prompt,
+		instructions,
+		output,
+		overrides,
+		home,
+		temp,
+		cwd,
+		state,
+		raw,
+		signal,
+		onTotals,
+	}: JudgeRun,
 ) {
 	const settings = sessionSettings(sandbox, overrides);
 	// The votes of one attempt share the home and the state directory. They therefore share
 	// `CODEX_HOME`.
 	const codex = await codexFor(
 		sandbox,
-		{ home, state },
+		{ home, state, temp },
 		{ developer_instructions: instructions },
 	);
 	const thread = codex.startThread(threadOptions(settings, cwd, 'read-only'));

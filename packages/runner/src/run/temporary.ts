@@ -21,6 +21,12 @@ export class TemporaryDirectory {
 		return new TemporaryDirectory(path);
 	}
 
+	/** Votes share the home of an Attempt. Each Vote owns its directory until disposal. */
+	static async forVote(parent: string) {
+		const path = await mkdtemp(join(parent, 'vote-'));
+		return new TemporaryDirectory(path);
+	}
+
 	/** An empty directory at `path`, which replaces whatever an earlier owner left there. */
 	static async at(path: string) {
 		await removeTree(path);

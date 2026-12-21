@@ -25,14 +25,14 @@ const RECORDED = join(
 );
 const recorded = machine({
 	invocation: RECORDED,
-	home: join(RECORDED, 'codex', 'agents', '0fb5'),
+	home: join(RECORDED, 'codex', '+agents', '0fb5'),
 	session: '019a-recorded',
 });
 
 const RESUMED = join(WINDOWS ? String.raw`D:\Temp` : '/tmp', 'ascendo-c');
 const resumed = machine({
 	invocation: RESUMED,
-	home: join(RESUMED, 'codex', 'agents', '9a1e'),
+	home: join(RESUMED, 'codex', '+agents', '9a1e'),
 	session: '7f3e-resumed',
 });
 
@@ -92,7 +92,7 @@ function machine({ invocation, home, session }: Pick<Machine, 'invocation' | 'ho
 		invocation,
 		home,
 		codexHome: join(dirname(home), '+state', basename(home)),
-		cwd: join(home, 'workspace'),
+		cwd: join(home, '+workspace'),
 		session,
 	} satisfies Machine;
 }

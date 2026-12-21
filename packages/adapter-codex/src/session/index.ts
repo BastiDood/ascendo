@@ -106,7 +106,7 @@ async function skillFilesBelow(profile: string | undefined) {
  */
 export async function codexFor(
 	{ key, host, userSkills }: Sandbox,
-	{ home, state }: Pick<AgentRun, 'home' | 'state'>,
+	{ home, state, temp }: Pick<AgentRun, 'home' | 'state' | 'temp'>,
 	config: Config,
 	tools?: AgentSettings,
 ) {
@@ -115,13 +115,16 @@ export async function codexFor(
 	return new Codex({
 		env: {
 			...host,
+			TMPDIR: temp,
+			TMP: temp,
+			TEMP: temp,
 			CODEX_API_KEY: key,
 			CODEX_HOME: state,
 			HOME: home,
 			USERPROFILE: home,
 		},
 		config: { ...config, ...isolation(hidden, tools ?? {}) },
-		configOverrides: permissionProfile(state, tools),
+		configOverrides: permissionProfile(state, temp, tools),
 	});
 }
 
@@ -130,13 +133,18 @@ export async function codexFor(
  * and Plugin cache path intact. Passing `--sandbox` would replace the named permission profile.
  * Only agent Sessions and Recordings can read the installed Plugins.
  */
-export function permissionProfile(state: string, agent?: Pick<CodexSettings, 'allowedDomains'>) {
+export function permissionProfile(
+	state: string,
+	temp: string,
+	agent?: Pick<CodexSettings, 'allowedDomains'>,
+) {
 	const filesystem = ['":minimal"="read"'];
 	if (typeof agent === 'undefined') {
 		filesystem.push('":workspace_roots"="read"');
 	} else {
 		filesystem.push(
 			'":workspace_roots"="write"',
+			`${JSON.stringify(temp)}="write"`,
 			`${JSON.stringify(join(state, ...CACHE))}="read"`,
 		);
 	}

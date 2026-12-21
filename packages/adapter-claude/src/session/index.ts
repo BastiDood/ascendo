@@ -93,6 +93,7 @@ export interface SessionOptions {
 	readonly sandbox: Sandbox;
 	/** `HOME` and `USERPROFILE`, so that `~` in a session never reaches the profile of the user. */
 	readonly home: string;
+	readonly temp: string;
 	/** The state directory of the session, outside `home`, which the session may read. */
 	readonly state: string;
 	/** Agent Sessions and Recordings retain their native histories. */
@@ -119,6 +120,7 @@ export async function runSession({
 	allowedDomains,
 	sandbox: { credentials, onRateLimit, machine },
 	home,
+	temp,
 	state,
 	persist,
 	signal,
@@ -141,7 +143,6 @@ export async function runSession({
 		allowedDomains,
 	);
 	const directories = [dirname(raw), config];
-	if ('TMPDIR' in isolation.env) directories.push(isolation.env.TMPDIR);
 	await Promise.all(directories.map(async path => await mkdir(path, { recursive: true })));
 
 	// A rerun of the entry replaces its log. Append mode, so that a hook and the message loop never
@@ -169,12 +170,14 @@ export async function runSession({
 				CLAUDE_CODE_PROJECT_DIR_NAME: PROJECT,
 				HOME: home,
 				USERPROFILE: home,
-				...isolation.env,
+				TMPDIR: temp,
+				TMP: temp,
+				TEMP: temp,
 			},
 			plugins: localPlugins(plugins),
 			settings: {
 				...marketplaceSettings(plugins),
-				...isolation.settings,
+				...isolation,
 				autoMemoryEnabled: false,
 				disableBundledSkills: true,
 			},

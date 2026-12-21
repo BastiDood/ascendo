@@ -1,3 +1,4 @@
+import { mkdir } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 
 import { TemporaryDirectory } from './temporary.ts';
@@ -9,6 +10,8 @@ const NAME_LENGTH = 16;
 export interface SessionPaths {
 	readonly home: string;
 	readonly cwd: string;
+	/** Each Vote takes a private subdirectory here. */
+	readonly temp: string;
 	/**
 	 * Outside `home`, so that a search of the home by the agent never reaches it. A harness that keeps
 	 * the state of a session outside its home keeps it here, such as `CODEX_HOME` of `codex()`.
@@ -42,7 +45,7 @@ export class Homes {
 
 	async #after<T>(key: string, task: (paths: SessionPaths) => Promise<T>) {
 		await this.#turns.get(key);
-		return await task(sessionPathsOf(join(this.#root, nameOf(key)), 'workspace'));
+		return await task(sessionPathsOf(join(this.#root, nameOf(key)), '+workspace'));
 	}
 }
 
@@ -50,18 +53,20 @@ export class Homes {
  * The home, the working directory `cwd` below it, and the state directory `+state/<name of the home>/`
  * beside it. No two homes of a directory share a name. No two thus share a state directory.
  */
-export function sessionPathsOf(home: string, cwd: string) {
+export function sessionPathsOf(home: string, cwd: '+workspace' | '+run') {
 	return {
 		home,
 		cwd: join(home, cwd),
+		temp: join(home, '+tmp'),
 		state: join(dirname(home), '+state', basename(home)),
 	} satisfies SessionPaths;
 }
 
-/** An empty home and an empty state directory, which replace what an earlier session left. Disposal removes both. */
-export async function emptySessionDirectories({ home, state }: SessionPaths) {
+/** A fresh home with a private temporary directory and a separate state directory. Disposal removes both trees. */
+export async function emptySessionDirectories({ home, state, temp }: SessionPaths) {
 	await using guard = new AsyncDisposableStack();
 	guard.use(await TemporaryDirectory.at(home));
+	await mkdir(temp, { mode: 0o700 });
 	guard.use(await TemporaryDirectory.at(state));
 	return guard.move();
 }

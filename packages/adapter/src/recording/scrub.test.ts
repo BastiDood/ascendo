@@ -3,17 +3,17 @@ import { describe, expect, test } from 'vitest';
 import { replaceLocations, restore, scrubRecording } from './index.ts';
 
 const INVOCATION = String.raw`C:\Temp\ascendo-abc`;
-const HOME = String.raw`${INVOCATION}\claude\agents\0fb5`;
+const HOME = String.raw`${INVOCATION}\claude\+agents\0fb5`;
 /** The spelling of `HOME` inside a JSON string. */
-const ESCAPED_HOME = String.raw`C:\\Temp\\ascendo-abc\\claude\\agents\\0fb5`;
+const ESCAPED_HOME = String.raw`C:\\Temp\\ascendo-abc\\claude\\+agents\\0fb5`;
 
 const recorded = {
 	invocation: { path: INVOCATION, aliases: { drive: '/c/Temp/ascendo-abc' } },
 	cwd: {
-		path: `${HOME}\\workspace`,
-		aliases: { drive: '/c/Temp/ascendo-abc/claude/agents/0fb5/workspace' },
+		path: `${HOME}\\+workspace`,
+		aliases: { drive: '/c/Temp/ascendo-abc/claude/+agents/0fb5/+workspace' },
 	},
-	home: { path: HOME, aliases: { drive: '/c/Temp/ascendo-abc/claude/agents/0fb5' } },
+	home: { path: HOME, aliases: { drive: '/c/Temp/ascendo-abc/claude/+agents/0fb5' } },
 	plugins: {
 		probe: { path: String.raw`X:\projects\plugin`, aliases: { drive: '/x/projects/plugin' } },
 	},
@@ -70,8 +70,8 @@ describe(scrubRecording, () => {
 		expect.assertions(1);
 
 		const spellings = [
-			String.raw`${ESCAPED_HOME}\\workspace`,
-			String.raw`${HOME}\workspace\notes.md`,
+			String.raw`${ESCAPED_HOME}\\+workspace`,
+			String.raw`${HOME}\+workspace\notes.md`,
 			'X:/projects/plugin/skills/hello',
 			String.raw`${ESCAPED_HOME}\\.claude\\projects\\session\\1.jsonl`,
 			String.raw`C:\\Temp\\ascendo-abc\\+plugins\\plugins`,
@@ -113,13 +113,13 @@ describe(scrubRecording, () => {
 
 		const nested = {
 			invocation: { path: '/tmp', aliases: {} },
-			cwd: { path: '/tmp/home/workspace', aliases: {} },
+			cwd: { path: '/tmp/home/+workspace', aliases: {} },
 			home: { path: '/tmp/home', aliases: {} },
 			plugins: {},
 			session: 's',
 		};
 
-		expect(scrubRecording('/tmp/home/workspace/a', nested)).toBe('{{ascendo:cwd}}/a');
+		expect(scrubRecording('/tmp/home/+workspace/a', nested)).toBe('{{ascendo:cwd}}/a');
 		expect(scrubRecording('/tmp/home/.claude/a', nested)).toBe('{{ascendo:home}}/.claude/a');
 	});
 
@@ -128,12 +128,12 @@ describe(scrubRecording, () => {
 
 		const outside = {
 			invocation: { path: '/tmp', aliases: {} },
-			cwd: { path: '/tmp/agents/0fb5/workspace', aliases: {} },
-			home: { path: '/tmp/agents/0fb5', aliases: {} },
-			state: { path: '/tmp/agents/+state/0fb5', aliases: { url: 'file:///tmp/s' } },
+			cwd: { path: '/tmp/+agents/0fb5/+workspace', aliases: {} },
+			home: { path: '/tmp/+agents/0fb5', aliases: {} },
+			state: { path: '/tmp/+agents/+state/0fb5', aliases: { url: 'file:///tmp/s' } },
 			plugins: {},
 		};
-		const text = '/tmp/agents/+state/0fb5/plugins/a file:///tmp/s/sessions';
+		const text = '/tmp/+agents/+state/0fb5/plugins/a file:///tmp/s/sessions';
 		const scrubbed = scrubRecording(text, outside);
 		expect(scrubbed).toBe('{{ascendo:state}}/plugins/a {{ascendo:state:url}}/sessions');
 		expect(restore(scrubbed, outside)).toBe(text);
@@ -153,13 +153,16 @@ describe(restore, () => {
 
 		const current = {
 			invocation: { path: '/home/ci', aliases: {} },
-			cwd: { path: '/home/ci/run/workspace', aliases: { drive: '/home/ci/run/workspace' } },
+			cwd: { path: '/home/ci/run/+workspace', aliases: { drive: '/home/ci/run/+workspace' } },
 			home: { path: '/home/ci/run', aliases: { drive: '/home/ci/run' } },
 			plugins: {},
 			session: 'new',
 		};
-		const scrubbed = scrubRecording(String.raw`${ESCAPED_HOME}\\workspace\\notes.md`, recorded);
-		expect(restore(scrubbed, current)).toBe(String.raw`/home/ci/run/workspace\\notes.md`);
+		const scrubbed = scrubRecording(
+			String.raw`${ESCAPED_HOME}\\+workspace\\notes.md`,
+			recorded,
+		);
+		expect(restore(scrubbed, current)).toBe(String.raw`/home/ci/run/+workspace\\notes.md`);
 	});
 
 	test('writes an alias back in the spelling of its kind', () => {
@@ -175,6 +178,6 @@ describe(restore, () => {
 	test('escapes a Windows path for its JSON string', () => {
 		expect.assertions(1);
 
-		expect(restore('{{ascendo:cwd}}', recorded)).toBe(String.raw`${ESCAPED_HOME}\\workspace`);
+		expect(restore('{{ascendo:cwd}}', recorded)).toBe(String.raw`${ESCAPED_HOME}\\+workspace`);
 	});
 });

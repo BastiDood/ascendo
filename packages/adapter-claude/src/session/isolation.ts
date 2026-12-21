@@ -1,5 +1,3 @@
-import { posix } from 'node:path';
-
 import type { Settings } from '@anthropic-ai/claude-agent-sdk';
 import { AscendoError } from '@ascendo/core';
 import type { LoadedPlugin } from '@ascendo/core/harness';
@@ -56,7 +54,7 @@ export function isolationOf(
 
 	if (platform === 'win32') {
 		if (!Array.isArray(allowedDomains)) {
-			return { settings: { permissions } satisfies Settings, env: {} };
+			return { permissions } satisfies Settings;
 		}
 		throw new AscendoError(
 			'Claude Code cannot enforce offline or restricted shell access on native Windows. Run the Suite in WSL2 or set `allowedDomains: null` for unsandboxed shell access.',
@@ -75,9 +73,5 @@ export function isolationOf(
 			allowRead: [home, state, ...roots],
 		},
 	};
-	return {
-		settings: { permissions, sandbox } satisfies Settings,
-		// Only a POSIX system gets here.
-		env: { TMPDIR: posix.join(home, '.tmp') },
-	};
+	return { permissions, sandbox } satisfies Settings;
 }

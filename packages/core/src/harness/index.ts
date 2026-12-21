@@ -19,14 +19,15 @@ export interface HarnessHost {
 /** What every session of a harness takes. */
 interface SessionRun {
 	/**
-	 * `HOME` of the session: a directory that only this session uses, which the caller empties and
-	 * deletes. The harness keeps its state below it as it does in the home of a user.
+	 * `HOME` of the Session. Votes of one Attempt share it.
 	 */
 	readonly home: string;
+	/** A private temporary directory for this Session. The caller removes it. */
+	readonly temp: string;
 	/** The working directory, below `home`, which the caller prepares. */
 	readonly cwd: string;
 	/**
-	 * An empty directory outside `home` that only this session uses, which the caller deletes. A
+	 * A directory outside `home` that Votes of one Attempt share. A
 	 * harness that keeps state outside the home keeps it here, such as `CODEX_HOME` of `codex()`.
 	 */
 	readonly state: string;

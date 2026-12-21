@@ -19,6 +19,7 @@ export async function runAgent(
 		prompt,
 		overrides,
 		home,
+		temp,
 		cwd,
 		state,
 		plugins,
@@ -38,7 +39,7 @@ export async function runAgent(
 	const settings = sessionSettings(sandbox, overrides);
 	const codex = await codexFor(
 		sandbox,
-		{ home, state },
+		{ home, state, temp },
 		{ ...config, mcp_servers: served.config },
 		settings,
 	);
