@@ -6,7 +6,6 @@ import { AscendoError } from '@ascendo/core';
 import type { Spell } from '@ascendo/core/harness';
 import type { RunRecord, InterruptedRun } from '@ascendo/reporter';
 
-import { InvalidRecordingError } from './assertions.ts';
 import { caseChainKey, sessionKey, startAfter, worldStart, type Start } from './chain.ts';
 import type { Condition } from './condition.ts';
 import { turnKey, type Case, type Turn } from './discover/index.ts';
@@ -75,16 +74,15 @@ export async function runChain(
 	let start: Start;
 	let selected: ChainGeneration;
 	try {
-		const { start: origin, chain } = await chainOf(invocation, job);
+		const resolved = await chainOf(invocation, job);
+		if (resolved === null) return null;
+
+		const { start: origin, chain } = resolved;
 		start = origin;
 		guard.use(await lockChain(store.sessionChain(chain), signal));
 		selected = await generationOf(invocation, chain, job, generations.get(job));
 		generations.set(job, selected);
 	} catch (error) {
-		if (error instanceof InvalidRecordingError) {
-			error.result.blocked.push(job.case.id);
-			return [];
-		}
 		return Array.from({ length: attempts.last - attempts.first + 1 }, (_, index) => {
 			const run = interrupt(attempts.first + index, error);
 			onFinished(run);
@@ -148,6 +146,7 @@ async function finishAttempt(
 
 	const {
 		graders: results,
+		errors,
 		judgeSessions,
 		judgeVersions,
 	} = await gradeSession(
@@ -158,6 +157,9 @@ async function finishAttempt(
 		},
 		changes,
 	);
+
+	const [error] = errors;
+	if (typeof error !== 'undefined') throw error;
 
 	const graders = caseGrades(evalCase, results);
 	const { score, passed } = scoreRun(graders);
@@ -211,7 +213,13 @@ async function seenWithTurns(
 	for (let job = turn; typeof job !== 'undefined'; job = job.parent) jobs.push(job);
 
 	const recorded = await Promise.all(
-		jobs.map(async job => ({ turn: turnKey(job.turn), recording: await recordings.get(job) })),
+		jobs.map(async job => {
+			const result = await recordings.get(job);
+			if (result.status === 'invalid') {
+				throw new TypeError('An Attempt resumed an invalid Recording.');
+			}
+			return { turn: turnKey(job.turn), recording: result.recording };
+		}),
 	);
 	return {
 		observed: unionOf([observed, ...recorded.map(({ recording }) => recording.observed)]),
@@ -234,10 +242,14 @@ async function seenWithTurns(
 
 /** The start that the sessions of a chain share and the chain key. */
 async function chainOf(invocation: Invocation, { case: evalCase, condition, turn }: Chain<Case>) {
-	const start =
-		typeof turn === 'undefined'
-			? worldStart(invocation.starts, evalCase, evalCase.world)
-			: startAfter(turn, await invocation.recordings.get(turn));
+	let start: Start;
+	if (typeof turn === 'undefined') {
+		start = worldStart(invocation.starts, evalCase, evalCase.world);
+	} else {
+		const result = await invocation.recordings.get(turn);
+		if (result.status === 'invalid') return null;
+		start = startAfter(turn, result.recording);
+	}
 	return { start, chain: caseChainKey(invocation, { case: evalCase, condition }, start) };
 }
 

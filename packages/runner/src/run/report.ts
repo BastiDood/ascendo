@@ -35,6 +35,7 @@ import type { Case } from './discover/index.ts';
 import type { GradedRun } from './grade/index.ts';
 import { compareWithPin, type Pin } from './pin/compare/index.ts';
 import type { PlannedTurn } from './plan/index.ts';
+import type { RecordingAssertion } from './recording/index.ts';
 import {
 	compareCases,
 	compareRoles,
@@ -361,3 +362,15 @@ function withWaves(verdict: RoleVerdict, waves: ReadonlyMap<Role, WaveStop>) {
 }
 
 interface EnforcementRun extends GradedRun, Pick<ScoredRun, 'status' | 'graders'> {}
+
+/** Attribute a failure only to Cases whose planned ancestry contains this exact job. */
+export function summarizeAssertions<Job>(
+	checked: ReadonlyMap<Job, RecordingAssertion>,
+	dependents: ReadonlyMap<Job, readonly string[]>,
+) {
+	return Array.from(checked, ([job, { valid, turn, condition, generation, checks }]) => {
+		const cases = dependents.get(job);
+		if (typeof cases === 'undefined') throw new TypeError('Missing Recording dependencies.');
+		return { turn, condition, generation, checks, blocked: valid ? [] : [...cases] };
+	});
+}

@@ -156,3 +156,22 @@ function priorityOf(chain: number, depth: number) {
 	// Reserve one rank per depth. The next chain starts above every rank of this one.
 	return (chain * (chain + 1)) / 2 + depth;
 }
+
+/** Each planned job has one identity per Condition. Include every Case below each ancestor. */
+export function planRecordings<T>(
+	chains: readonly { readonly case: { readonly id: string }; readonly turn?: TurnJob<T> }[],
+) {
+	const starts = new Set<TurnJob<T>>();
+	const dependents = new Map<TurnJob<T>, string[]>();
+	for (const {
+		turn,
+		case: { id },
+	} of chains) {
+		if (typeof turn === 'undefined') continue;
+		starts.add(turn);
+		for (let job: TurnJob<T> | undefined = turn; typeof job !== 'undefined'; job = job.parent) {
+			dependents.getOrInsertComputed(job, () => []).push(id);
+		}
+	}
+	return { starts, dependents };
+}

@@ -1,18 +1,17 @@
 import type { Memo } from '@ascendo/adapter/memo';
 import type { Runtime } from '@ascendo/core';
 import type { Scheduling } from '@ascendo/core/harness';
-import type { Report } from '@ascendo/reporter';
 
 import type { Sandbox } from './agent/index.ts';
 import type { Condition } from './condition.ts';
 import type { DatabaseTemplate } from './database.ts';
 import type { Case, Turn } from './discover/index.ts';
 import type { CodeDigests, JudgeDigests } from './grade/index.ts';
-import type { Recording } from './history/index.ts';
 import type { ExcerptIndex } from './observe/index.ts';
 import type { PathTrie } from './observe/mention.ts';
 import type { Chain, TurnJob } from './plan/index.ts';
 import type { ScopedCopy } from './plugin/index.ts';
+import type { RecordingResult } from './recording/index.ts';
 import type { Scheduler } from './schedule.ts';
 import type { Server, ToolListing } from './servers/index.ts';
 import type { Settings } from './settings.ts';
@@ -77,7 +76,6 @@ export interface Invocation {
 	/** The same planned Chain identifies its Generation across Waves. */
 	readonly generations: Map<Chain<Case>, ChainGeneration>;
 	/** Several cases can continue one turn, which still records once per condition. */
-	readonly assertions: NonNullable<Report['turnAssertions']>;
 	readonly voteOrder: Scheduling['votes'];
-	readonly recordings: Memo<TurnJob<Turn>, Promise<Recording>>;
+	readonly recordings: Memo<TurnJob<Turn>, Promise<RecordingResult>>;
 }

@@ -30,7 +30,6 @@ interface GradeJob extends Pick<Chain<Case>, 'votePriority' | 'voteOrder'> {
 }
 
 interface GradeInput {
-	readonly onAssertionError?: (grader: string) => void;
 	readonly invocation: Invocation;
 	readonly job: GradeJob;
 	readonly directory: string;
@@ -84,12 +83,13 @@ async function evaluate(graded: GradeTarget, changes: StoredSession['changes']) 
 		judgeAll(),
 		checkAttempt(graded, session, changes),
 	]);
-	const checked = settledValue(checking);
-	const judged = settledValue(judging);
+	const { values: checked, errors: checkErrors } = settledValue(checking);
+	const { values: judged, errors: judgeErrors } = settledValue(judging);
 	const judgeVersions = new Set<string>();
 	for (const { version } of judged) judgeVersions.add(version);
 
 	return {
+		errors: [...checkErrors, ...judgeErrors],
 		graders: [...checked, ...judged.map(({ outcome }) => outcome)],
 		judgeSessions: judged.flatMap(({ sessions }) => sessions),
 		judgeVersions: sortVersions(judgeVersions),
@@ -119,12 +119,12 @@ async function evaluate(graded: GradeTarget, changes: StoredSession['changes']) 
 	}
 
 	async function judgeAll() {
-		if (inputs === null) return [];
+		if (inputs === null) return { values: [], errors: [] };
 
 		await using directories = new AsyncDisposableStack();
 		const evidence = prepareEvidence(directories, inputs);
 		return await collectGrades(
-			graded,
+			graded.invocation.signal,
 			job.subject.judges.map(async judge => await judgeAttempt(graded, evidence, judge)),
 		);
 	}
@@ -140,7 +140,7 @@ async function checkAttempt(
 	const context = once(
 		async () => await openContext(graded, databases, await session(), changes),
 	);
-	return await collectGrades(graded, graded.job.subject.graders.map(runCheck));
+	return await collectGrades(graded.invocation.signal, graded.job.subject.graders.map(runCheck));
 	async function runCheck(named: CodeCheck) {
 		const { value, cached } = named.grader.cache
 			? await readOrFill(graded, await gradeEntry(graded, named.id), check)
@@ -153,29 +153,21 @@ async function checkAttempt(
 	}
 }
 
-/** Keep the other assertion results when a Turn Grader fails. Case failures propagate. */
-async function collectGrades<T>(
-	{ onAssertionError, invocation }: GradeTarget,
-	tasks: Promise<T>[],
-) {
+/** Keep each Grader failure. Cancellation and infrastructure failures propagate. */
+async function collectGrades<T>(signal: AbortSignal, tasks: Promise<T>[]) {
 	const values: T[] = [];
+	const errors: GraderError[] = [];
 	for (const result of await Promise.allSettled(tasks)) {
 		if (result.status === 'fulfilled') {
 			values.push(result.value);
-			continue;
+		} else {
+			const error: unknown = result.reason;
+			signal.throwIfAborted();
+			if (!(error instanceof GraderError)) throw error;
+			errors.push(error);
 		}
-
-		const error: unknown = result.reason;
-		if (
-			typeof onAssertionError === 'undefined' ||
-			!(error instanceof GraderError) ||
-			invocation.signal.aborted
-		) {
-			throw error;
-		}
-		onAssertionError(error.grader);
 	}
-	return values;
+	return { values, errors };
 }
 
 async function gradeEntry(
