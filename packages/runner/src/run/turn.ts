@@ -25,6 +25,7 @@ import { lockChain } from './lock/index.ts';
 import { observeSession } from './observe/index.ts';
 import type { TurnJob } from './plan/index.ts';
 import { statusOf } from './session.ts';
+import { writeMessages } from './store.ts';
 
 /** Later turns and cases resume a recording. A recording must thus end without an error. */
 export class TurnRecordingError extends AscendoError {
@@ -116,7 +117,11 @@ async function record(
 			invocation.sandbox.sessions.spell,
 		);
 		const turn = recordedTurn(job, launched, invocation.digests, locations);
-		await settleAll([writeRecording(staging, turn), writeEvidence(staging, agent, locations)]);
+		await settleAll([
+			writeRecording(staging, turn),
+			writeMessages(staging, agent.outcome.messages, locations),
+			writeEvidence(staging, agent, locations),
+		]);
 		return turn.meta;
 	});
 }

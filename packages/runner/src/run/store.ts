@@ -11,6 +11,7 @@ import { z } from 'zod';
 import { logsDirectory, storeDirectory } from '#artifacts.ts';
 
 import type { Condition } from './condition.ts';
+import { MESSAGES } from './evidence-files.ts';
 import { ifExists, move, readJson, removeTree, writeJson } from './files.ts';
 import {
 	numbersAmong,
@@ -32,7 +33,6 @@ import { workspaceOf, writeWorldState, type WorldState } from './snapshot.ts';
 const SESSION = 'session.json';
 const GRADE = 'grade.json';
 const JUDGEMENT = 'judgement.json';
-const TRANSCRIPT = 'messages.jsonl';
 const PLAN = '.json';
 const MARK = 'mark';
 
@@ -211,7 +211,7 @@ export class Store {
 
 	async readMessages(generation: Generation, attempt: number) {
 		const text = await readFile(
-			join(this.attemptDirectory(generation, attempt), TRANSCRIPT),
+			join(this.attemptDirectory(generation, attempt), MESSAGES),
 			'utf8',
 		);
 		return text
@@ -223,7 +223,7 @@ export class Store {
 	/** What graders and judges read: the final workspace and the normalized transcript. */
 	evidence(generation: Generation, attempt: number) {
 		const directory = this.attemptDirectory(generation, attempt);
-		return { transcript: join(directory, TRANSCRIPT), workspace: workspaceOf(directory) };
+		return { transcript: join(directory, MESSAGES), workspace: workspaceOf(directory) };
 	}
 
 	attemptDirectory(generation: Generation, attempt: number) {
@@ -440,10 +440,9 @@ export async function writeSession(
 	staging: string,
 	{ messages, stored, locations, ...state }: FinishedSession,
 ) {
-	const transcript = messages.map(message => `${JSON.stringify(message)}\n`).join('');
 	const session = replaceLocations(jsonOf(stored), locations);
 	await settleAll([
-		writeFile(join(staging, TRANSCRIPT), replaceLocations(transcript, locations)),
+		writeMessages(staging, messages, locations),
 		writeFile(join(staging, SESSION), session),
 		writeWorldState(staging, state),
 	]);
@@ -452,6 +451,15 @@ export async function writeSession(
 
 function jsonOf(value: StoredSession) {
 	return `${JSON.stringify(value, null, '\t')}\n`;
+}
+
+export async function writeMessages(
+	directory: string,
+	messages: readonly Message[],
+	locations: Locations,
+) {
+	const transcript = messages.map(message => `${JSON.stringify(message)}\n`).join('');
+	await writeFile(join(directory, MESSAGES), replaceLocations(transcript, locations));
 }
 
 /**

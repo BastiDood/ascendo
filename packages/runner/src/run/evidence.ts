@@ -15,14 +15,11 @@ import type { JsonValue } from 'type-fest';
 import { z } from 'zod';
 
 import type { AgentResult } from './agent/index.ts';
+import { LOG, MANIFEST, TRANSCRIPTS } from './evidence-files.ts';
 import { replaceLocations, type Locations } from './history/index.ts';
 import { skillsOf } from './invoked.ts';
 import { forEachInPool } from './pool/index.ts';
 import { ResponseBlock } from './servers/tools/parse.ts';
-
-const LOG = 'log.jsonl';
-const MANIFEST = 'evidence.json';
-const TRANSCRIPTS = 'transcripts';
 
 const Value = z.json();
 const Call = z.strictObject({
