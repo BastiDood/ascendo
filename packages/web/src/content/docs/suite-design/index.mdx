@@ -51,7 +51,7 @@ Use the final database rows and workspace files wherever they show the outcome. 
 
 Use separate checks for distinct outcomes so the run score can reflect partial credit. The verdict compares mean run scores. Two graders that check the same fact count it twice. All graders still evaluate one run. Set `weight` to express how much a check matters. Set `zeroOnFailure: true` if a wrong amount should zero that run. Set [`enforcement.maxFailureRate`](/docs/graders/#enforcement-recipes) to zero failures per run if any refund on the ineligible tea tin should block the command. Verify the tea tin is present and unrefunded at the start.
 
-Use code graders when you can check a fact directly. A [judge](/docs/graders/#judges) can make random mistakes that blur the verdict or favor the plugin's writing style and inflate its scores. Give a judge one yes-or-no question it can answer from the normalized main conversation or workspace. Use an odd number of votes. Extra votes can reduce random mistakes. A narrower rubric helps reduce bias shared by votes from the same model.
+Use code graders when you can check a fact directly. A [judge](/docs/graders/#judges) can make random mistakes that blur the verdict or favor the plugin's writing style and inflate its scores. Give a judge one yes-or-no question it can answer from the normalized main conversation, workspace, or accessible final databases. Use an odd number of votes. Extra votes can reduce random mistakes. A narrower rubric helps reduce bias shared by votes from the same model.
 
 ## Plan the Case Count
 

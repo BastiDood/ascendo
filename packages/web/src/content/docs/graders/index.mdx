@@ -271,6 +271,8 @@ Ascendo reruns every code grader on the stored runs at each `asc run`. Set `cach
 
 A `.md` grader is a judge. Its body is the rubric. A model grades the run against the rubric in a read-only session. The working directory of that session holds the normalized main conversation and a copy of the final workspace.
 
+The judge can also read schema references for connected fake servers. `+evidence.json` maps each one to its final `+snapshot.sqlite` and a single `+schema.sql` when available. Each vote receives the full schema in its prompt. Generated definitions come first. Authored SQL follows with its comments intact. A snapshot includes changes carried forward from earlier turns. Inspecting rows requires an isolated shell with SQLite support in Python or Node.js. Use a code grader for exact row checks or when the harness lacks that access.
+
 The database tells you which item the agent refunded. To check how the agent explained it, add a judge in `+graders/tone.md` for the damaged mug case.
 
 ```md

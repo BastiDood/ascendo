@@ -28,6 +28,8 @@ Create `evals/+servers/support/` to match the MCP server named `support` in the 
 - `<tool>/+handler.ts` default-exports the handler.
 - `+resources.ts`: an optional catalog of MCP resources and their read callback.
 
+Use ordinary SQL comments in `+schema.sql` to document encoded values, units, and field meanings. For example, `-- kind = 7 identifies a library` explains a code that a table definition alone cannot convey. A comments-only file can accompany Drizzle tables in `+schema.ts`.
+
 Each MCP server declared by your plugin needs a fake server of the same name. That includes remote ones. Run `asc sync` after adding, removing, or renaming a tool or server. It generates types for `+world.ts`, graders, and presets.
 
 `asc sync` also infers `db` for tool handlers, resource readers, and graders from `+config.ts`. Use `satisfies Config` to preserve the adapter type. Omitting `database` selects raw SQLite.
