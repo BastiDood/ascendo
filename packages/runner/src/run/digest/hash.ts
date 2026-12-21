@@ -40,11 +40,20 @@ export function hashFile(content: Uint8Array) {
 	return hash('sha256', normalize(content));
 }
 
+/** The Store compares portable text. Workspace changes compare the original bytes. */
+export function workspaceHashes(content: Uint8Array) {
+	const normalized = normalize(content);
+	const exact = hash('sha256', content);
+	const portable = normalized === content ? exact : hash('sha256', normalized);
+	return { exact, portable };
+}
+
 function normalize(content: Uint8Array) {
 	// Without a CR, normalized text has the same bytes. The scans and copies below are then skipped.
 	if (!content.includes(CR)) return content;
 	// A NUL byte or bytes that are not UTF-8 mark binary content, which hashes as it is.
-	return isUtf8(content) && !content.includes(0)
-		? decoder.decode(content).replaceAll('\r\n', '\n')
-		: content;
+	if (content.includes(0) || !isUtf8(content)) return content;
+
+	const text = decoder.decode(content);
+	return text.includes('\r\n') ? text.replaceAll('\r\n', '\n') : content;
 }

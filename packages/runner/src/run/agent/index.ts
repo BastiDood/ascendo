@@ -1,6 +1,4 @@
-import { readFile } from 'node:fs/promises';
-
-import { redact, redactFile, redactValue } from '@ascendo/adapter/redact';
+import { redact, redactValue } from '@ascendo/adapter/redact';
 import type { AgentRun as HarnessRun, HarnessSessions, History } from '@ascendo/core/harness';
 import type { Except, Writable } from 'type-fest';
 
@@ -9,7 +7,7 @@ import { bindServer, type OpenServer } from '#run/servers/index.ts';
 import { describeSession, ownTotals, type SessionKind, type Totals } from '#run/session.ts';
 
 import { diffHashes } from './changes.ts';
-import { hashFiles } from './workspace.ts';
+import { finalHashes } from './workspace.ts';
 
 /** What every session of the invocation shares. */
 export interface Sandbox {
@@ -27,6 +25,7 @@ export interface AgentRun extends Except<
 	readonly sandbox: Sandbox;
 	readonly kind: Exclude<SessionKind, 'judge'>;
 	readonly worlds: readonly OpenServer[];
+	readonly before: ReadonlyMap<string, string>;
 	readonly resume?: Resume;
 }
 
@@ -40,6 +39,7 @@ export async function runAgent({
 	sandbox: { sessions, ledger },
 	kind,
 	worlds,
+	before,
 	resume,
 	signal,
 	...run
@@ -57,8 +57,6 @@ export async function runAgent({
 	function nextSequence() {
 		return ++sequence;
 	}
-
-	const before = await hashFiles(run.cwd, async path => await readFile(path));
 
 	const carried = resume?.carried;
 	// Each report of the session is a running total. It adds only what the session spent since the
@@ -95,7 +93,7 @@ export async function runAgent({
 	};
 	if (typeof recording === 'string') outcome.recording = redact(recording, credential);
 
-	const after = await hashFiles(run.cwd, async path => await redactFile(path, credential));
+	const after = await finalHashes(run.cwd, credential);
 
 	return {
 		raw: run.raw,

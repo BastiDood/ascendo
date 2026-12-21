@@ -3,7 +3,13 @@ import { join } from 'node:path';
 
 import { settleAll } from '@ascendo/adapter/settle';
 
-import { digestPaths, digestValue, digestWithImports, type ModuleGraph } from './digest/index.ts';
+import {
+	digestSnapshot,
+	digestValue,
+	digestWithImports,
+	type ModuleGraph,
+	type WorkspaceSnapshot,
+} from './digest/index.ts';
 import type { Case, Conversation } from './discover/index.ts';
 
 /** A case or a conversation. Its `+world.ts` and workspace start a job that continues no turn. */
@@ -12,7 +18,7 @@ export type StartOrigin = Pick<Case | Conversation, 'directory' | 'workspace'>;
 /** What every session that starts at an origin loads. */
 export interface StartCopy {
 	/** The copy of `+workspace/`; absent without one. */
-	readonly workspace?: string;
+	readonly workspace?: WorkspaceSnapshot;
 	/** The digest of `+world.ts`, its imports, and the files of the copy, which the session keys cover. */
 	readonly digest: string;
 }
@@ -59,6 +65,7 @@ async function copyStart(
 		dereference: true,
 		mode: constants.COPYFILE_FICLONE,
 	});
-	const digest = digestValue({ world, workspace: await digestPaths(target, ['.']) });
-	return { workspace: target, digest };
+	const { digest: workspaceDigest, hashes } = await digestSnapshot(target, ['.'], target);
+	const digest = digestValue({ world, workspace: workspaceDigest });
+	return { workspace: { directory: target, hashes }, digest };
 }

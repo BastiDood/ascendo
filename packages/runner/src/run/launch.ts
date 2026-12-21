@@ -106,9 +106,12 @@ async function openStart(
 	{ start, paths }: Opening,
 	disposables: AsyncDisposableStack,
 ) {
+	const { workspace } = start.kind === 'world' ? start : start.recording;
+	disposables.use(await prepareHome(paths, workspace?.directory));
+	const before = workspace?.hashes ?? new Map<string, string>();
+
 	switch (start.kind) {
 		case 'world': {
-			disposables.use(await prepareHome(paths, start.workspace));
 			const worlds = await Promise.all(
 				start.world.map(async ({ server, tools, inserts }) => {
 					const template = await templates.get(server);
@@ -117,11 +120,10 @@ async function openStart(
 				}),
 			);
 
-			return { worlds };
+			return { worlds, before };
 		}
 		case 'recording': {
 			const { recording } = start;
-			disposables.use(await prepareHome(paths, recording.workspace));
 			const [session, worlds] = await Promise.all([
 				readSession(recording.directory),
 				Promise.all(
@@ -134,7 +136,7 @@ async function openStart(
 				),
 			]);
 
-			return { worlds, resume: { recording: session, carried: recording.carried } };
+			return { worlds, before, resume: { recording: session, carried: recording.carried } };
 		}
 	}
 }

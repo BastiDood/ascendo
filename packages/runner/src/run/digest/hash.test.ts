@@ -1,8 +1,35 @@
+import { hash } from 'node:crypto';
+
 import { describe, expect, test } from 'vitest';
 
-import { digestEntries, digestValue, hashFile } from './hash.ts';
+import { digestEntries, digestValue, hashFile, workspaceHashes } from './hash.ts';
 
 const encoder = new TextEncoder();
+
+describe(workspaceHashes, () => {
+	test('retains a line-ending change even when the Store can reuse the digest', () => {
+		expect.assertions(3);
+		const crlf = encoder.encode('a\r\nb');
+		const lf = encoder.encode('a\nb');
+		const { exact, portable } = workspaceHashes(crlf);
+		expect(exact).toBe(hash('sha256', crlf));
+		expect(portable).toBe(hashFile(lf));
+		const { exact: lfHash } = workspaceHashes(lf);
+		expect(lfHash).not.toBe(exact);
+	});
+
+	test('keeps lone carriage returns and binary line endings intact', () => {
+		expect.assertions(3);
+		for (const content of [
+			encoder.encode('a\rb'),
+			new Uint8Array([0, 13, 10]),
+			new Uint8Array([255, 13, 10]),
+		]) {
+			const exact = hash('sha256', content);
+			expect(workspaceHashes(content)).toStrictEqual({ exact, portable: exact });
+		}
+	});
+});
 
 describe(digestEntries, () => {
 	test('a CRLF checkout and an LF checkout agree', () => {

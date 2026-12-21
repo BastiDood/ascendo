@@ -1,13 +1,13 @@
 import { readFile, stat } from 'node:fs/promises';
 import { relative, resolve } from 'node:path';
 
-import { toPosix } from '@ascendo/adapter/paths';
+import { posixBelow, toPosix } from '@ascendo/adapter/paths';
 
 import { ifExists, listFiles } from '#run/files.ts';
 import { Memo } from '#run/memo.ts';
 import type { ServerFiles } from '#suite/servers.ts';
 
-import { digestEntries, digestSources, digestValue, hashFile } from './hash.ts';
+import { digestEntries, digestSources, digestValue, hashFile, workspaceHashes } from './hash.ts';
 import type { ModuleGraph } from './modules.ts';
 import { serverDigests } from './server.ts';
 
@@ -20,7 +20,7 @@ export class SourceFiles {
 	readonly hashes = new Memo(async (file: string) => hashFile(await readFile(file)));
 }
 
-/** `digestPaths` that also covers the modules that the modules at `paths` import from elsewhere. */
+/** Digest the files at `paths` and the modules they import. */
 export async function digestWithImports(
 	modules: ModuleGraph,
 	directory: string,
@@ -32,9 +32,31 @@ export async function digestWithImports(
 	return digestSources(entries, resolutions);
 }
 
-/** The digest of the files at `paths` below `root`; a missing path counts as empty. */
-export async function digestPaths(root: string, paths: readonly string[]) {
-	return digestEntries(await entriesAt(root, paths));
+export interface WorkspaceSnapshot {
+	readonly directory: string;
+	readonly hashes: ReadonlyMap<string, string>;
+}
+
+/** Digest a start or Recording once. Only Workspace files participate in change detection. */
+export async function digestSnapshot(root: string, paths: readonly string[], workspace: string) {
+	const hashes = new Map<string, string>();
+	const groups = await Promise.all(paths.map(async path => await filesAt(resolve(root, path))));
+	const entries = await Promise.all(
+		groups
+			.values()
+			.flatMap(group => group.values())
+			.map(async file => {
+				const path = toPosix(relative(root, file));
+				const name = posixBelow(workspace, file);
+				const bytes = await readFile(file);
+				if (typeof name === 'undefined') return { path, hash: hashFile(bytes) };
+
+				const { exact, portable } = workspaceHashes(bytes);
+				hashes.set(name, exact);
+				return { path, hash: portable };
+			}),
+	);
+	return { digest: digestEntries(entries), hashes };
 }
 
 /** Read one snapshot for both the full Pin definition and selective Session reuse. */

@@ -214,7 +214,7 @@ A Grader receives:
 - the Runtime of the Harness that ran the Session.
 - the normalized trace with the main conversation, optional reply, observed events, threads, agents, Tool requests, executions, skill runs, Fake Server calls, and known gaps in the evidence.
 - the native log and transcripts. The Runner opens each source on demand. It decodes the complete source once through the Harness. Normalization and all Graders of the Run share the pending read and the decoded entries. Each entry retains its redacted JSON value.
-- the copy of the final Workspace and the list of changed paths. Ascendo compares content hashes from the start and the end of the Run.
+- the copy of the final Workspace and the list of changed paths. Ascendo compares exact file hashes from the start and the end of the Run. When the Runner computes the portable digest of a starting Workspace or a Recording, it also keeps the exact hashes of the Workspace files in memory. Every Session that starts from that snapshot shares those hashes. A change only to line endings still counts as a modification.
 - `db`: the final database of each Fake Server. `PRAGMA query_only` is on. An accidental write therefore fails.
 
 Each normalized event locates its redacted source entry. The trace keeps all linked completion observations and Fake Server dispatches. Ambiguous identifiers do not establish a link. A gap identifies the affected thread or dispatch when known. A bounded count requires complete evidence in its scope.
@@ -265,7 +265,7 @@ A Run whose Trigger did not fire still counts toward the scores and the Verdict 
 2. For each Fake Server, when a Run first needs it, create a template database once: execute the DDL of the database adapter and `+schema.sql`. Then serialize the database.
 3. Plan the jobs: one Recording in each Condition for each Turn that a Case needs and one Attempt for each Run of the First Wave (see [Scheduling](#scheduling)).
 4. For each Chain, take its lock, choose a Generation, and reuse what the Store holds (see [Cache](#cache) and [Concurrency](#concurrency)).
-5. For each Attempt that runs a Session, wait for the home of its Session Key and empty it. Copy the start Workspace into the working directory and record the content hash of each file. Either deserialize a copy of each template and insert the rows of the World or deserialize the databases of the Recording.
+5. For each Attempt that runs a Session, wait for the home of its Session Key and empty it. Copy the start Workspace into the working directory. Reuse the content hashes of the start. Either deserialize a copy of each template and insert the rows of the World or deserialize the databases of the Recording.
 6. Expose one MCP server for each Fake Server of the Server Set. It answers `tools/list` with the metadata of each Tool and the JSON Schema of `input` and `output`. It records every Tool call. It serves Resources if it has a catalog. The Harness maps native names to the Fake Server and Tool.
 7. Start the Session of the Harness. In the Plugin Condition, it loads the Plugin Copy of each Plugin of the Plugin Set.
 8. The Harness writes each message or event of the Session to the raw log as the Session runs. A Session that crashes thus still leaves its messages. A rerun of the Attempt replaces them. The raw log covers the SDK stream. It can name local paths, local settings, and the usage of the account. The original stays on this machine.

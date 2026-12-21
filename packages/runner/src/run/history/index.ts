@@ -6,7 +6,7 @@ import { settleAll } from '@ascendo/adapter/settle';
 import type { Writable } from 'type-fest';
 import { z } from 'zod';
 
-import { digestPaths } from '#run/digest/index.ts';
+import { digestSnapshot, type WorkspaceSnapshot } from '#run/digest/index.ts';
 import { readJson, replaceDirectory, writeJson } from '#run/files.ts';
 import { ObservedDigests, StoredDisclosure, StoredPessimization } from '#run/generation.ts';
 import type { Cause, Disclosure, Observed, Pessimization } from '#run/observe/index.ts';
@@ -53,7 +53,7 @@ export interface Recording {
 	/** Each mention of declared scripts in the recording session. Every session that resumes it discloses them. */
 	readonly disclosed: readonly Disclosure[];
 	/** Git keeps no empty directory. A clone therefore has no `workspace/` for a turn that left no files. */
-	readonly workspace?: string;
+	readonly workspace?: WorkspaceSnapshot;
 }
 
 /** The `meta.json` of the recording in `directory`; absent when it is missing or unreadable. */
@@ -96,9 +96,9 @@ async function recordingAt(
 	directory: string,
 	{ versions, carried, observed, pessimized, disclosed }: RecordingMeta,
 ) {
-	const [workspace, digest] = await Promise.all([
+	const [workspace, { digest, hashes }] = await Promise.all([
 		hasWorkspace(directory),
-		digestPaths(directory, RESUME_FILES),
+		digestSnapshot(directory, RESUME_FILES, workspaceOf(directory)),
 	]);
 
 	const recording: Writable<Recording> = {
@@ -110,7 +110,7 @@ async function recordingAt(
 		pessimized,
 		disclosed,
 	};
-	if (workspace) recording.workspace = workspaceOf(directory);
+	if (workspace) recording.workspace = { directory: workspaceOf(directory), hashes };
 	return recording;
 }
 
@@ -128,7 +128,9 @@ export async function copyRecording(recording: Recording, directory: string) {
 			dirname(path) !== recording.directory || RESUME_FILES.includes(basename(path)),
 	});
 	const copy: Writable<Recording> = { ...recording, directory };
-	if (typeof recording.workspace !== 'undefined') copy.workspace = workspaceOf(directory);
+	if (typeof recording.workspace !== 'undefined') {
+		copy.workspace = { directory: workspaceOf(directory), hashes: recording.workspace.hashes };
+	}
 	return copy;
 }
 
