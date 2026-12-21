@@ -1,4 +1,4 @@
-import { cp, mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { constants, cp, mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { settleAll } from '@ascendo/adapter/settle';
@@ -25,7 +25,10 @@ export interface WorldState {
 export async function writeWorldState(directory: string, { workspace, worlds }: WorldState) {
 	await mkdir(join(directory, DATABASES));
 	await settleAll([
-		cp(workspace, workspaceOf(directory), { recursive: true }),
+		cp(workspace, workspaceOf(directory), {
+			recursive: true,
+			mode: constants.COPYFILE_FICLONE,
+		}),
 		...worlds.map(
 			async ({ server: { id }, database }) =>
 				await writeFile(databaseOf(directory, id), database.client.serialize()),

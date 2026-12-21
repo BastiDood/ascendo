@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { cp, mkdir } from 'node:fs/promises';
+import { constants, cp, mkdir } from 'node:fs/promises';
 import { relative } from 'node:path';
 
 import { toPosix } from '@ascendo/adapter/paths';
@@ -17,7 +17,9 @@ export async function prepareHome(paths: SessionPaths, source: string | undefine
 	await using guard = new AsyncDisposableStack();
 	const directory = guard.use(await emptySessionDirectories(paths));
 	await mkdir(cwd);
-	if (typeof source !== 'undefined') await cp(source, cwd, { recursive: true });
+	if (typeof source !== 'undefined') {
+		await cp(source, cwd, { recursive: true, mode: constants.COPYFILE_FICLONE });
+	}
 
 	// The caller owns the home once it is returned.
 	guard.move();

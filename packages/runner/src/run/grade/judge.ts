@@ -1,4 +1,4 @@
-import { cp, mkdir } from 'node:fs/promises';
+import { constants, cp, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { redactValue } from '@ascendo/adapter/redact';
@@ -97,9 +97,12 @@ export class SharedEvidence implements AsyncDisposable {
 		await mkdir(cwd);
 
 		const { transcript, workspace } = this.#evidence;
-		await Promise.all([
-			cp(transcript, join(cwd, 'transcript.jsonl')),
-			cp(workspace, join(cwd, 'workspace'), { recursive: true }),
+		await settleAll([
+			cp(transcript, join(cwd, 'transcript.jsonl'), { mode: constants.COPYFILE_FICLONE }),
+			cp(workspace, join(cwd, 'workspace'), {
+				recursive: true,
+				mode: constants.COPYFILE_FICLONE,
+			}),
 		]);
 
 		guard.move();

@@ -1,4 +1,4 @@
-import { cp, readFile, writeFile } from 'node:fs/promises';
+import { constants, cp, readFile, writeFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 
 import { replaceLocations, type Locations } from '@ascendo/adapter/recording';
@@ -123,6 +123,7 @@ export async function copyRecording(recording: Recording, directory: string) {
 	// The additional evidence remains in the Store. Only the digested state can enter a continuation.
 	await cp(recording.directory, directory, {
 		recursive: true,
+		mode: constants.COPYFILE_FICLONE,
 		filter: path =>
 			dirname(path) !== recording.directory || RESUME_FILES.includes(basename(path)),
 	});
