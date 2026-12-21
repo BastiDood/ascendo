@@ -112,6 +112,5 @@ function tryLock(file: string, mode: LockMode) {
 		if (Error.isError(error) && 'errcode' in error && error.errcode === SQLITE_BUSY) return;
 		throw error;
 	}
-	guard.move();
-	return client;
+	return guard.move();
 }

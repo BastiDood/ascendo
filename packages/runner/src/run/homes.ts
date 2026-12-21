@@ -46,12 +46,13 @@ export function sessionPathsOf(home: string, cwd: '+workspace' | '+run') {
 }
 
 /** A fresh home with a private temporary directory and a separate state directory. Disposal removes both trees. */
-export async function emptySessionDirectories({ home, state, temp }: SessionPaths) {
-	await using guard = new AsyncDisposableStack();
-	guard.use(await TemporaryDirectory.at(home));
+export async function emptySessionDirectories(
+	resources: AsyncDisposableStack,
+	{ home, state, temp }: SessionPaths,
+) {
+	resources.use(await TemporaryDirectory.at(home));
 	await mkdir(temp, { mode: 0o700 });
-	guard.use(await TemporaryDirectory.at(state));
-	return guard.move();
+	resources.use(await TemporaryDirectory.at(state));
 }
 
 /** The name of the directory of a session key, short enough for every path limit. */

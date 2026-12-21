@@ -13,18 +13,17 @@ import { emptySessionDirectories, type SessionPaths } from '#run/homes.ts';
  * directory. No state of an earlier run then reaches the session. `+workspace/` then stays the same
  * for every run.
  */
-export async function prepareHome(paths: SessionPaths, source: string | undefined) {
+export async function prepareHome(
+	resources: AsyncDisposableStack,
+	paths: SessionPaths,
+	source: string | undefined,
+) {
 	const { cwd } = paths;
-	await using guard = new AsyncDisposableStack();
-	const directory = guard.use(await emptySessionDirectories(paths));
+	await emptySessionDirectories(resources, paths);
 	await mkdir(cwd);
 	if (typeof source !== 'undefined') {
 		await cp(source, cwd, { recursive: true, mode: constants.COPYFILE_FICLONE });
 	}
-
-	// The caller owns the home once it is returned.
-	guard.move();
-	return directory;
 }
 
 /** Keyed by POSIX path, so that the workspace changes name the same paths on every OS. */

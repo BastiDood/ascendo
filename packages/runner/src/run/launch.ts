@@ -1,3 +1,5 @@
+import { settleAll, settledValue } from '@ascendo/adapter/settle';
+
 import { prepareHome, runAgent, type AgentResult, type AgentRun } from './agent/index.ts';
 import type { Start } from './chain.ts';
 import type { Condition } from './condition.ts';
@@ -21,7 +23,7 @@ export interface Launch extends Pick<AgentRun, 'prompt' | 'raw'> {
 	readonly plugins: readonly string[];
 }
 
-export interface LaunchedSession extends Pick<SessionPaths, 'home' | 'cwd' | 'state'> {
+export interface Launched extends Pick<SessionPaths, 'home' | 'cwd' | 'state'> {
 	readonly worlds: readonly OpenServer[];
 	/** The harness versions behind the session: its own, then those of the turns that it continues. */
 	readonly versions: readonly [string, ...string[]];
@@ -30,44 +32,14 @@ export interface LaunchedSession extends Pick<SessionPaths, 'home' | 'cwd' | 'st
 	readonly agent: AgentResult;
 }
 
-/** The home and the databases stay open until disposal, so that the caller can store them. */
-export class Launched implements LaunchedSession, AsyncDisposable {
-	readonly home: string;
-	readonly cwd: string;
-	readonly state: string;
-	readonly worlds: readonly OpenServer[];
-	readonly versions: readonly [string, ...string[]];
-	readonly plugins: readonly ObservedCopy[];
-	readonly agent: AgentResult;
-	readonly #open: AsyncDisposableStack;
-
-	constructor(
-		{ home, cwd, state, worlds, versions, plugins, agent }: LaunchedSession,
-		open: AsyncDisposableStack,
-	) {
-		this.home = home;
-		this.cwd = cwd;
-		this.state = state;
-		this.worlds = worlds;
-		this.versions = versions;
-		this.plugins = plugins;
-		this.agent = agent;
-		this.#open = open;
-	}
-
-	async [Symbol.asyncDispose]() {
-		await this.#open.disposeAsync();
-	}
-}
-
+/** The caller keeps the home and databases open through the last Store write. */
 export async function launch(
 	invocation: Invocation,
+	disposables: AsyncDisposableStack,
 	{ condition, start, overrides, paths, plugins: set, ...run }: Launch,
 ) {
-	await using disposables = new AsyncDisposableStack();
-
 	const plugins = loadedPlugins(invocation.plugins, condition, set);
-	const opened = await openStart(invocation, { start, paths }, disposables);
+	const opened = await openStart(invocation, disposables, { start, paths });
 	const { settings, versions, sandbox, signal } = invocation;
 	const agent = await runAgent({
 		...run,
@@ -80,16 +52,13 @@ export async function launch(
 		signal,
 	});
 
-	return new Launched(
-		{
-			...paths,
-			worlds: opened.worlds,
-			versions: versionsOf(start, versions.run),
-			plugins,
-			agent,
-		},
-		disposables.move(),
-	);
+	return {
+		...paths,
+		worlds: opened.worlds,
+		versions: versionsOf(start, versions.run),
+		plugins,
+		agent,
+	} satisfies Launched;
 }
 
 function versionsOf(start: Start, version: string): readonly [string, ...string[]] {
@@ -103,19 +72,19 @@ function versionsOf(start: Start, version: string): readonly [string, ...string[
 
 async function openStart(
 	{ templates, listings }: Invocation,
-	{ start, paths }: Opening,
 	disposables: AsyncDisposableStack,
+	{ start, paths }: Opening,
 ) {
 	const { workspace } = start.kind === 'world' ? start : start.recording;
-	disposables.use(await prepareHome(paths, workspace?.directory));
+	await prepareHome(disposables, paths, workspace?.directory);
 	const before = workspace?.hashes ?? new Map<string, string>();
 
 	switch (start.kind) {
 		case 'world': {
-			const worlds = await Promise.all(
+			const worlds = await settleAll(
 				start.world.map(async ({ server, tools, inserts }) => {
 					const template = await templates.get(server);
-					const database = disposables.use(server.database.open(template, inserts));
+					const database = server.database.open(disposables, template, inserts);
 					return { server, tools, database, listing: listings.get(server) };
 				}),
 			);
@@ -124,19 +93,23 @@ async function openStart(
 		}
 		case 'recording': {
 			const { recording } = start;
-			const [session, worlds] = await Promise.all([
+			const [session, worlds] = await Promise.allSettled([
 				readSession(recording.directory),
-				Promise.all(
+				settleAll(
 					start.world.map(async ({ server, tools }) => {
 						// The Recording holds a database for every Fake Server.
 						const snapshot = await readDatabase(recording.directory, server.id);
-						const database = disposables.use(server.database.open(snapshot));
+						const database = server.database.open(disposables, snapshot);
 						return { server, tools, database, listing: listings.get(server) };
 					}),
 				),
 			]);
 
-			return { worlds, before, resume: { recording: session, carried: recording.carried } };
+			return {
+				worlds: settledValue(worlds),
+				before,
+				resume: { recording: settledValue(session), carried: recording.carried },
+			};
 		}
 	}
 }

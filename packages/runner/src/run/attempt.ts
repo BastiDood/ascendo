@@ -315,7 +315,8 @@ async function runAttemptSession(
 	const directory = invocation.store.attemptDirectory(generation, attempt);
 	const raw = invocation.store.rawLogOf(directory);
 	return await replaceDirectory(invocation.store.staging, directory, async staging => {
-		await using launched = await launch(invocation, {
+		await using resources = new AsyncDisposableStack();
+		const launched = await launch(invocation, resources, {
 			condition,
 			start,
 			kind: 'agent',
@@ -484,7 +485,7 @@ async function openContext(
 			throw new TypeError(`The trace names unknown server \`${id}\`.`);
 		}
 
-		const { handle } = disposables.use(digested.server.database.open(snapshot, 'read-only'));
+		const { handle } = digested.server.database.open(disposables, snapshot, 'read-only');
 		return [id, handle] as const;
 	});
 

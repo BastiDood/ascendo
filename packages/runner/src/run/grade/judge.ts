@@ -93,7 +93,7 @@ export class SharedEvidence implements AsyncDisposable {
 	async #copy() {
 		const { cwd } = this.#target;
 		await using guard = new AsyncDisposableStack();
-		const directory = guard.use(await emptySessionDirectories(this.#target));
+		await emptySessionDirectories(guard, this.#target);
 		await mkdir(cwd);
 
 		const { transcript, workspace } = this.#evidence;
@@ -105,7 +105,7 @@ export class SharedEvidence implements AsyncDisposable {
 			}),
 		]);
 
-		guard.move();
+		const directory = guard.move();
 		this.#directory = directory;
 		return directory;
 	}

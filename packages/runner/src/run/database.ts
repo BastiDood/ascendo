@@ -39,9 +39,12 @@ export class ServerDatabase {
 		this.#schema = schema;
 	}
 
-	open(bytes: Uint8Array, start: readonly Insert[] | 'read-only' = []) {
-		using guard = new DisposableStack();
-		const client = guard.use(new DatabaseSync(':memory:'));
+	open(
+		scope: Pick<DisposableStack, 'use'>,
+		bytes: Uint8Array,
+		start: readonly Insert[] | 'read-only' = [],
+	) {
+		const client = scope.use(new DatabaseSync(':memory:'));
 		client.deserialize(bytes);
 		const opened = this.#adapter?.open(client, this.#schema);
 
@@ -53,13 +56,12 @@ export class ServerDatabase {
 			}
 		}
 
-		guard.move();
 		return new Database(client, typeof opened === 'undefined' ? client : opened.handle, this);
 	}
 }
 
 /** The live database of a Fake Server in one Session. */
-export class Database implements Disposable {
+export class Database {
 	readonly client: DatabaseSync;
 	readonly handle: unknown;
 	readonly #source: ServerDatabase;
@@ -81,13 +83,9 @@ export class Database implements Disposable {
 		return await read({
 			get db() {
 				if (scope.disposed) throw new ReferenceError('The Resource read has ended.');
-				copy ??= scope.use(source.open(client.serialize(), 'read-only'));
+				copy ??= source.open(scope, client.serialize(), 'read-only');
 				return copy.handle;
 			},
 		});
-	}
-
-	[Symbol.dispose]() {
-		this.client.close();
 	}
 }
