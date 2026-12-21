@@ -140,8 +140,8 @@ export class ModuleGraph {
 			.toArray()
 			.sort(compareCodeUnits);
 
-		const [path] = paths;
-		if (paths.length === 1 && typeof path !== 'undefined') {
+		const [path, ...rest] = paths;
+		if (rest.length === 0 && typeof path !== 'undefined') {
 			this.#external.set(join(directory, path), external);
 		}
 

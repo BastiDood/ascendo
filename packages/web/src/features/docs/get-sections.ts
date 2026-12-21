@@ -2,6 +2,8 @@ import { getCollection } from 'astro:content';
 
 import { SECTIONS } from '#content.config.ts';
 
+export type Sections = Awaited<ReturnType<typeof getSections>>;
+
 /** The pages of the docs, grouped by section in the order of the sidebar. */
 export async function getSections() {
 	const pages = await getCollection('docs');
@@ -16,6 +18,4 @@ export async function getSections() {
 			})) ?? [],
 	}));
 }
-
-export type Sections = Awaited<ReturnType<typeof getSections>>;
 export type DocPage = Sections[number]['pages'][number];

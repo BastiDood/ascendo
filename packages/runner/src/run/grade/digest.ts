@@ -15,6 +15,8 @@ import { ifExists } from '#run/files.ts';
 import type { Server } from '#run/servers/index.ts';
 import { NORMALIZATION_VERSION } from '#run/trace.ts';
 
+export type CodeDigests = ReturnType<typeof codeDigests>;
+
 /** The trace lists the Tools of every Fake Server even outside the Server Set. */
 export function codeDigests(
 	servers: ReadonlyMap<string, { readonly server: Server }>,
@@ -42,14 +44,14 @@ export function codeDigests(
 	};
 }
 
-export type CodeDigests = ReturnType<typeof codeDigests>;
-
 /** The Pin uses the digest directly. A Judge also binds its Store key to the evidence of one Attempt. */
 export function graderDigest(inputs: JsonObject) {
 	const digest = digestValue(inputs);
 	const keys = new Memo((session: string) => digestValue({ session, grader: digest }));
 	return { digest, keys };
 }
+
+type GraderSources = ReturnType<typeof graderSources>;
 
 /**
  * Each cached check covers its own source, its imports, and the shared files.
@@ -72,5 +74,3 @@ export function graderSources(modules: ModuleGraph) {
 		return await digestWithImports(modules, root, paths, files);
 	};
 }
-
-type GraderSources = ReturnType<typeof graderSources>;

@@ -96,10 +96,9 @@ function caseTreeFileOf(path: string) {
 	const at = segments.findIndex(segment => segment.startsWith('+'));
 	if (root !== '+cases' || at < 1) return;
 
-	const [role, ...names] = segments.slice(at);
-	if (typeof role === 'undefined' || names.length > 1) return;
+	const [role, name, ...rest] = segments.slice(at);
+	if (typeof role === 'undefined' || rest.length > 0) return;
 
-	const [name] = names;
 	// Only a direct Group configuration or a path from the Case file patterns belongs here.
 	if (name === '+config.ts' && role !== '+graders') return;
 

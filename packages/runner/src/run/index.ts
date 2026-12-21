@@ -77,6 +77,8 @@ interface SharedRun extends Pick<
 	readonly preparePin: PreparePin;
 }
 
+export type EvaluationResult = Awaited<ReturnType<typeof evaluate>>;
+
 /**
  * Runs the suite on each harness of `+config.ts` that runs a selected case, side by side on one
  * scheduler. Each has its own store, ledger, stop, report, and pin. Returns the report of each.
@@ -179,6 +181,8 @@ export async function evaluate(
 	);
 }
 
+type StartedHarness = Awaited<ReturnType<typeof startHarness>>;
+
 /**
  * Starts one harness, plans its chains, and reads its pin, so that its runs only wait for slots.
  */
@@ -278,8 +282,6 @@ async function startHarness(
 	};
 }
 
-type StartedHarness = Awaited<ReturnType<typeof startHarness>>;
-
 /** A role with the reason that its waves stopped. */
 type RoleWaves = readonly [role: Role, waves: WaveStop];
 
@@ -355,6 +357,8 @@ interface Waves extends HarnessProgress {
 	readonly chains: readonly Chain<Case>[];
 }
 
+type WaveResult = Awaited<ReturnType<typeof runWaves>>;
+
 /**
  * Runs the waves of one role in two stages. Each wave gives every case of the role the same number
  * of new runs. After the first wave, the planner sizes at most one more wave from its completed
@@ -385,8 +389,6 @@ async function runWaves(waves: Waves, role: Role) {
 	const stop = waveStopOf(sized, { runs, maxRuns: waves.maxRuns });
 	return { role, records, waves: stop };
 }
-
-type WaveResult = Awaited<ReturnType<typeof runWaves>>;
 
 /**
  * The stored run count of the sessions of the first wave, or else a new one. An edit of a grader

@@ -20,6 +20,8 @@ export interface Transcript {
 
 type EvidenceTrace = Pick<Trace, 'main' | 'threads' | 'toolUses' | 'dispatches' | 'gaps'>;
 
+export type SessionProjection = ReturnType<typeof projectSession>;
+
 /** The trace already resolved ambiguous Tool IDs and ordered the dispatches. */
 export function projectSession(
 	{ main, threads, toolUses, dispatches, gaps }: EvidenceTrace,
@@ -81,5 +83,3 @@ export function projectSession(
 	for (const { digest: content } of transcripts) digest.update(content);
 	return { text, calls, copies, digest: digest.update(calls).digest('hex') };
 }
-
-export type SessionProjection = ReturnType<typeof projectSession>;

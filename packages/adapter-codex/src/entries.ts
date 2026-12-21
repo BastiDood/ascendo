@@ -154,6 +154,8 @@ const Envelope = z.looseObject({
 	item: Value.exactOptional(),
 });
 
+export type CodexEntry = ReturnType<typeof decode>;
+
 export function decode(value: unknown) {
 	try {
 		const { type, timestamp, payload, item } = Envelope.parse(value);
@@ -176,7 +178,7 @@ export function decode(value: unknown) {
 	return { kind: 'unknown' as const, value };
 }
 
-export type CodexEntry = ReturnType<typeof decode>;
+export type RolloutItem = ReturnType<typeof rolloutItem>;
 
 /** A new item is opaque. A malformed known Tool must still fail Observation. */
 export function rolloutItem(type: string, payload: unknown) {
@@ -202,5 +204,3 @@ export function rolloutItem(type: string, payload: unknown) {
 			break;
 	}
 }
-
-export type RolloutItem = ReturnType<typeof rolloutItem>;

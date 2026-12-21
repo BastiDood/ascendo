@@ -93,7 +93,9 @@ function CurveMarks({ scales, curves }: { scales: Scales; curves: readonly Condi
 		return { points, condition, class: curve.line({ condition }) };
 	});
 
-	const [first, second] = ends;
+	const endpoints = ends.values();
+	const { value: first } = endpoints.next();
+	const { value: second } = endpoints.next();
 	let middle: number | undefined;
 	if (typeof first !== 'undefined' && typeof second !== 'undefined' && first.x === second.x) {
 		middle = (first.y + second.y) / 2;

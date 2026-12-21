@@ -308,6 +308,8 @@ async function loadServer(
 	return server;
 }
 
+type LoadedCases = Awaited<ReturnType<typeof loadCases>>;
+
 async function loadCases(suite: string, paths: readonly string[], defaults: CaseDefaults) {
 	const { cases, groups } = groupCaseFiles(paths);
 	const [loaded, overrides] = await Promise.all([
@@ -326,8 +328,6 @@ async function loadCases(suite: string, paths: readonly string[], defaults: Case
 		return Object.assign(entry, resolveGraders(effective, graders, judges));
 	});
 }
-
-type LoadedCase = Awaited<ReturnType<typeof loadCases>>[number];
 
 async function loadCase(
 	suite: string,
@@ -361,6 +361,8 @@ async function loadCase(
 	};
 }
 
+type LoadedConversation = Awaited<ReturnType<typeof loadConversation>>;
+
 async function loadConversation(
 	suite: string,
 	{ id, world, workspace, turns }: ConversationFiles,
@@ -380,8 +382,6 @@ async function loadConversation(
 	};
 }
 
-type LoadedConversation = Awaited<ReturnType<typeof loadConversation>>;
-
 async function loadWorld(suite: string, file: string | undefined) {
 	const empty: WorldExport = {};
 
@@ -390,6 +390,8 @@ async function loadWorld(suite: string, file: string | undefined) {
 	const { default: world } = await importModule(suite, file, WorldModule);
 	return world;
 }
+
+type LoadedTurn = Awaited<ReturnType<typeof loadTurn>>;
 
 /** The turn keeps the union of its front matter. It thus continues a turn exactly when it sets `after`. */
 async function loadTurn(
@@ -434,7 +436,7 @@ async function loadTurn(
 	};
 }
 
-type LoadedTurn = Awaited<ReturnType<typeof loadTurn>>;
+type LoadedGraders = Awaited<ReturnType<typeof loadGraders>>;
 
 async function loadGraders(
 	suite: string,
@@ -452,8 +454,6 @@ async function loadGraders(
 		Promise.all(judges.map(async judge => await loadJudge(suite, judge, judgeHarnesses))),
 	]);
 }
-
-type LoadedGraders = Awaited<ReturnType<typeof loadGraders>>;
 
 async function loadJudge(suite: string, { id, file }: GraderFile, harnesses: readonly Harness[]) {
 	const { frontMatter, overrides, body } = await loadMarkdown(
@@ -562,7 +562,12 @@ function linkConversation(
 }
 
 function linkCase(
-	{ frontMatter: { role, triggers, after, session }, world, workspace, ...evalCase }: LoadedCase,
+	{
+		frontMatter: { role, triggers, after, session },
+		world,
+		workspace,
+		...evalCase
+	}: LoadedCases[number],
 	turns: ReadonlyMap<string, Turn>,
 	{ known, fallback, servers, database, scopes }: Links,
 ) {

@@ -84,6 +84,8 @@ export async function recordTurn(
 		: { status: 'invalid', assertion, origin: job };
 }
 
+export type RecordingAssertion = Awaited<ReturnType<typeof validateRecording>>;
+
 /** Check the exact Recording under its Chain lock before any descendant can resume it. */
 async function validateRecording(
 	invocation: Invocation,
@@ -124,8 +126,6 @@ async function validateRecording(
 		...evaluateAssertions(graders, errors),
 	};
 }
-
-export type RecordingAssertion = Awaited<ReturnType<typeof validateRecording>>;
 
 interface ValidRecording {
 	readonly status: 'valid';

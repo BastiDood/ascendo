@@ -210,6 +210,8 @@ async function openContext(
 	} satisfies GradeContext;
 }
 
+type GradingSession = Awaited<ReturnType<typeof readSession>>;
+
 async function readSession({
 	invocation: { servers: suite, sandbox, scheduler },
 	directory,
@@ -236,8 +238,6 @@ async function readSession({
 		}),
 	};
 }
-
-type GradingSession = Awaited<ReturnType<typeof readSession>>;
 
 async function judgeAttempt(graded: GradeTarget, evidence: PreparedEvidence, judge: Rubric) {
 	const { invocation, job, directory } = graded;

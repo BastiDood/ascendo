@@ -59,6 +59,8 @@ export function* snapshotEntries(names: readonly string[] | undefined, current?:
 	}
 }
 
+export type Snapshot = NonNullable<ReturnType<typeof snapshot>>;
+
 export function snapshot(name: string) {
 	if (!name.endsWith('.json')) return;
 
@@ -71,8 +73,6 @@ export function snapshot(name: string) {
 
 	return { name, report, startedAt };
 }
-
-export type Snapshot = NonNullable<ReturnType<typeof snapshot>>;
 
 /** Publish by hard link. Even an interrupted writer cannot replace a snapshot or expose a partial one. */
 export async function retain(root: string, pin: Pin, { name }: Snapshot, current?: Pin) {

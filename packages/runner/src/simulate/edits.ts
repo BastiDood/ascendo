@@ -144,11 +144,11 @@ export function selectedEdit(random: Random) {
 			},
 		}),
 	);
-	const [first] = candidates;
+	const [first, ...remaining] = candidates;
 	if (typeof first === 'undefined') throw new TypeError('No candidate edit.');
 
 	// Every Run completes, so each candidate has an interval.
-	const best = candidates.reduce(
+	const best = remaining.reduce(
 		(best, candidate) =>
 			lowerBound(candidate.verdict.interval) > lowerBound(best.verdict.interval)
 				? candidate

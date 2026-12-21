@@ -43,6 +43,8 @@ interface Sample {
 	triggered?: number;
 }
 
+export type Outcome = ReturnType<typeof runTrial>;
+
 /** Plan once against the Baseline Condition. Judge against the Pin when there is one. */
 export function runTrial({ role, cases, pin, roots, draw }: Trial) {
 	const sample: Sample = {
@@ -83,8 +85,6 @@ export function runTrial({ role, cases, pin, roots, draw }: Trial) {
 
 	return { verdict, reason, finished: cases * CONDITIONS.length * runs, runs, ...counts };
 }
-
-export type Outcome = ReturnType<typeof runTrial>;
 
 /** Append only the new Attempts. The planner counts Cases with completed Runs on both sides. */
 function drawWave(sample: Sample, draw: Trial['draw'], from: number, to: number) {

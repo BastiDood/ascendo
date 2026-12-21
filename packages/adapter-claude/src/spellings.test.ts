@@ -1,5 +1,5 @@
 import { locationsOf, restore, scrubRecording } from '@ascendo/adapter/recording';
-import { describe, expect, test } from 'vitest';
+import { assert, describe, expect, test } from 'vitest';
 
 import { shellOf, spellIn } from './spellings.ts';
 
@@ -108,6 +108,7 @@ function driveForm(path: string) {
 
 /** The Git Bash form of a path below the temp folder of the line, written out by hand. */
 function gitBash(path: string) {
-	const [, below = ''] = path.split('\\Temp\\');
+	const [, below = '', ...rest] = path.split('\\Temp\\');
+	assert(rest.length === 0);
 	return `/tmp/${below.replaceAll('\\', '/')}`;
 }

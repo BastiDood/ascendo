@@ -93,6 +93,8 @@ interface JudgeInputs extends Evidence {
 	readonly transcripts: readonly Transcript[];
 }
 
+export type PreparedEvidence = ReturnType<typeof prepareEvidence>;
+
 /** Compute the judgement key now. Only the first scheduled Vote needs to stage files. */
 export function prepareEvidence(
 	directories: AsyncDisposableStack,
@@ -112,8 +114,6 @@ export function prepareEvidence(
 		}),
 	};
 }
-
-export type PreparedEvidence = ReturnType<typeof prepareEvidence>;
 
 async function stageEvidence(
 	cwd: string,
@@ -186,6 +186,8 @@ async function castInSlot(
 	);
 }
 
+export type JudgeDigests = ReturnType<typeof judgeDigests>;
+
 /** Each Harness resolves the same Judge independently for both the Pin and its Votes. */
 export function judgeDigests(harness: HarnessSettings) {
 	const context = digestValue({
@@ -203,8 +205,6 @@ export function judgeDigests(harness: HarnessSettings) {
 		return { ballot, ...graderDigest({ context, id, ...ballot }) };
 	});
 }
-
-export type JudgeDigests = ReturnType<typeof judgeDigests>;
 
 async function castVote({
 	vote,

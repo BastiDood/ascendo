@@ -730,12 +730,12 @@ describe(scopeOf, () => {
 /** The attributes of a Markdown file for any kind. */
 interface Fixture extends Attributes, AgentAttributes {}
 
+type MarkdownFixture = ReturnType<typeof markdown>;
+
 /** A Markdown file with the given attributes and body. */
 function markdown(attributes: Partial<Fixture>, body = 'Reply with DONE.\n') {
 	return { attributes: { ...NONE, ...attributes }, body };
 }
-
-type MarkdownFixture = ReturnType<typeof markdown>;
 
 /** The part of each excerpt by its path, marked when it is surface. */
 function partsOf(excerpts: readonly Excerpt[]) {

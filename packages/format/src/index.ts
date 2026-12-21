@@ -4,6 +4,8 @@ const PERCENT_RATE_FORMAT = percentFormats('auto');
 /** The signed percents of the differences of rates by fraction digits. */
 const PERCENT_CHANGE_FORMAT = percentFormats('exceptZero');
 
+type PercentFormats = ReturnType<typeof percentFormats>;
+
 function percentFormats(signDisplay: 'auto' | 'exceptZero') {
 	return { whole: format(0), tenths: format(1), hundredths: format(2) };
 	function format(digits: number) {
@@ -15,8 +17,6 @@ function percentFormats(signDisplay: 'auto' | 'exceptZero') {
 		});
 	}
 }
-
-type PercentFormats = ReturnType<typeof percentFormats>;
 
 /** How far a percent may lie from a whole number and still count as exact. */
 const EXACT = 1e-9;

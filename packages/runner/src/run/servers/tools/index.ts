@@ -76,12 +76,12 @@ const TARGET = 'draft-2020-12';
 // MCP advertises only object schemas for the input and the output of a tool.
 const ObjectSchema = z.object({ type: z.literal('object') }).catchall(z.json());
 
+export type ToolListing = ReturnType<typeof listTools>;
+
 /** The answer to `tools/list`, the same for every session of the server. */
 export function listTools(tools: readonly NamedTool[]) {
 	return tools.map(({ name, tool }) => describeTool(name, tool));
 }
-
-export type ToolListing = ReturnType<typeof listTools>;
 
 /** Collect the call record for the Tools of one Session. */
 export function bindTools(

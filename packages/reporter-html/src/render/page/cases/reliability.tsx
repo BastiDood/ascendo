@@ -39,13 +39,13 @@ export function curvesOf({ roles }: Report) {
 	);
 }
 
+export type KAxis = ReturnType<typeof kAxisOf>;
+
 /** The axis of k of one role, which both of its conditions share. */
 export function kAxisOf(curves: readonly Reliability[]) {
 	const depth = max(curves, ({ any }) => any.length) ?? 0;
 	return depth < 2 ? null : kAxis(depth);
 }
-
-export type KAxis = ReturnType<typeof kAxisOf>;
 
 /** Why the curves of a role end before the runs that its waves planned: runs that errored. */
 export interface Shortfall {

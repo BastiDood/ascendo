@@ -118,9 +118,10 @@ test('a failed parallel Session cannot release the Chain before its sibling fini
 	expect.assertions(4);
 	const lengths: number[] = [];
 	const sessions = Array.from({ length: 2 }, () => Promise.withResolvers<number>());
-	const [first, second] = sessions;
+	const [first, second, ...rest] = sessions;
 	assert(typeof first !== 'undefined');
 	assert(typeof second !== 'undefined');
+	assert(rest.length === 0);
 	const interrupted: PromiseWithResolvers<void> = Promise.withResolvers();
 	const events: number[] = [];
 	const finished: number[] = [];

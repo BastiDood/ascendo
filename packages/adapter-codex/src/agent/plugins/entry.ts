@@ -34,8 +34,8 @@ export function manifestOfEntry(
 	plugin: string,
 	{ name: _name, source: _source, policy: _policy, ...metadata }: JsonObject,
 ) {
-	const [field] = Object.keys(metadata);
-	if (typeof field !== 'undefined') {
+	const { length } = Object.keys(metadata);
+	if (length > 0) {
 		const { mcpServers: _servers, ...manifest } = metadata;
 		return { ...manifest, name: plugin };
 	}

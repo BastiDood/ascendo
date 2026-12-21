@@ -50,6 +50,8 @@ const Entry = z.discriminatedUnion('type', [
 ]);
 type Entry = z.infer<typeof Entry>;
 
+export type ClaudeEntry = ReturnType<typeof decode>;
+
 export function decode(value: unknown) {
 	let parsed: Entry;
 	try {
@@ -69,8 +71,6 @@ export function decode(value: unknown) {
 				value,
 			};
 }
-
-export type ClaudeEntry = ReturnType<typeof decode>;
 
 /** The SDK supplies one structured output per message without a Tool ID. */
 function unambiguousResult({

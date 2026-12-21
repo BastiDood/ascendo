@@ -56,6 +56,8 @@ export function TriggerButton({ id, results, runs }: TriggerProps) {
 	);
 }
 
+export type TriggerTotals = ReturnType<typeof triggerTotals>;
+
 /** Unexpected firings never offset a miss. */
 export function triggerTotals(results: readonly Firing[], runs: number) {
 	let expected = 0;
@@ -72,8 +74,6 @@ export function triggerTotals(results: readonly Firing[], runs: number) {
 
 	return { expected, fired, unexpected };
 }
-
-export type TriggerTotals = ReturnType<typeof triggerTotals>;
 
 export function TriggerSummary({ expected, fired, unexpected }: TriggerTotals) {
 	return (

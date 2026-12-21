@@ -5,15 +5,20 @@ import { Worker } from 'node:worker_threads';
 import { AscendoError } from '@ascendo/core';
 
 import type { InvocationEvent, RunOptions } from '#run/contract.ts';
-import type { evaluate } from '#run/index.ts';
-import type { clean, listCases } from '#run/inspect/index.ts';
+import type { evaluate, EvaluationResult } from '#run/index.ts';
+import type { clean, listCases, CleanResult } from '#run/inspect/index.ts';
 
 interface Operations {
 	run: typeof evaluate;
 	list: typeof listCases;
 	clean: typeof clean;
 }
-type OperationResult<K extends keyof Operations> = Awaited<ReturnType<Operations[K]>>;
+
+interface OperationResults {
+	run: EvaluationResult;
+	list: string[];
+	clean: CleanResult;
+}
 
 interface Invocation<K extends keyof Operations> {
 	readonly operation: K;
@@ -28,7 +33,7 @@ interface EventMessage {
 }
 interface ResultMessage<K extends keyof Operations> {
 	type: 'result';
-	result: OperationResult<K>;
+	result: OperationResults[K];
 }
 interface FailureMessage {
 	type: 'failure';

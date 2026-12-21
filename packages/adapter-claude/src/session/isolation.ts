@@ -27,6 +27,8 @@ interface JudgeAccess {
 	readonly options: { readonly cwd: string };
 }
 
+export type SessionIsolation = ReturnType<typeof isolationOf>;
+
 /**
  * Keeps a session out of the files of every other session and of the plugin copy. The file tools of
  * Claude Code refuse every path outside the working directory, apart from the files that Claude Code
@@ -92,5 +94,3 @@ export function isolationOf(
 	};
 	return { permissions, sandbox } satisfies Settings;
 }
-
-export type SessionIsolation = ReturnType<typeof isolationOf>;

@@ -21,7 +21,7 @@ export function defaultReport(
 ): DefaultReport {
 	if (typeof pin !== 'undefined' && ids.includes(pin)) return { id: pin };
 
-	const [latest] = ids;
+	const { value: latest } = ids.values().next();
 	if (typeof latest === 'undefined') {
 		throw new AscendoError(`No local reports for \`${harness}\`. Run an evaluation first.`);
 	}

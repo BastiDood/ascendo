@@ -11,8 +11,9 @@ export function passSample(count?: PassCount) {
 		: null;
 }
 
-export const scoreSample = sampleWith(formatRate);
 export type MetricSample = ReturnType<typeof scoreSample>;
+
+export const scoreSample = sampleWith(formatRate);
 export const changeSample = sampleWith(formatChange);
 
 function sampleWith(format: typeof formatRate) {

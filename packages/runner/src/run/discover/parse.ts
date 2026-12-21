@@ -215,7 +215,11 @@ function reduceRatio(numerator: number, per: number) {
 
 	let divisor = per;
 	let remainder = Math.abs(numerator);
-	while (remainder !== 0) [divisor, remainder] = [remainder, divisor % remainder];
+	while (remainder !== 0) {
+		const next = divisor % remainder;
+		divisor = remainder;
+		remainder = next;
+	}
 	return { numerator: numerator / divisor, per: per / divisor };
 }
 

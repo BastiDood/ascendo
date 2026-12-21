@@ -387,7 +387,8 @@ function layoutOf(plugin: string, paths: readonly string[]) {
 
 /** `settings.json` or a component directory in another letter case. Only a case-insensitive file system loads it. */
 function isMiscased(path: string) {
-	const [head = ''] = path.split('/', 1);
+	const slash = path.indexOf('/');
+	const head = slash === -1 ? path : path.slice(0, slash);
 	const lower = head.toLowerCase();
 	if (head === lower) return false;
 	switch (lower) {

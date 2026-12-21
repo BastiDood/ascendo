@@ -259,13 +259,13 @@ async function measure({ kind, entry, whole }: StaleEntry) {
 	return { sessions, bytes };
 }
 
+type StoreListing = Awaited<ReturnType<typeof listStore>>;
+
 /** The chains and the leftovers of the staging directory of one store. */
 async function listStore(store: Store) {
 	const [chains, staging] = await Promise.all([store.listChains(), store.listStaging()]);
 	return { chains, staging };
 }
-
-type StoreListing = Awaited<ReturnType<typeof listStore>>;
 
 /**
  * Computes the key of every chain that `asc run full` of the whole suite would compute, with no

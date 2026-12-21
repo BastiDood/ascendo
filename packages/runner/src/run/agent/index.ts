@@ -35,6 +35,8 @@ export interface Resume {
 	readonly carried: Totals;
 }
 
+export type AgentResult = Awaited<ReturnType<typeof runAgent>>;
+
 export async function runAgent({
 	sandbox: { sessions, ledger },
 	kind,
@@ -109,7 +111,5 @@ export async function runAgent({
 		),
 	};
 }
-
-export type AgentResult = Awaited<ReturnType<typeof runAgent>>;
 
 export { prepareHome } from './workspace.ts';

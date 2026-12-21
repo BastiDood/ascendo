@@ -40,6 +40,8 @@ const PRIORITY = ['interrupt', 'stopped', 'failed', 'regressed', 'unresolved', '
 
 type Reason = (typeof PRIORITY)[number];
 
+export type CommandOutcome = ReturnType<typeof commandOutcome>;
+
 /** Precedence applies across Harnesses. Retain diagnostics even when another reason wins. */
 export function commandOutcome(reports: Iterable<GateInput>) {
 	const reasons = new Set<Reason>();
@@ -83,12 +85,16 @@ export function commandOutcome(reports: Iterable<GateInput>) {
 	};
 }
 
-export type CommandOutcome = ReturnType<typeof commandOutcome>;
+interface UnresolvedCase {
+	readonly case: string;
+}
+
+export type EnforcementIssue = LocatedFinding | LocatedComparison | UnresolvedCase;
 
 /** Include Cases omitted from comparisons. No completed Plugin Run leaves the Case unresolved even without a Grader. */
 export function enforcementFindings(cases: Iterable<Evidence>) {
 	const failed: (LocatedFinding | LocatedComparison)[] = [];
-	const unresolved: (LocatedFinding | LocatedComparison | { readonly case: string })[] = [];
+	const unresolved: EnforcementIssue[] = [];
 	for (const { id, enforcement, plugin } of cases) {
 		for (const finding of enforcement.failed) failed.push({ case: id, ...finding });
 
@@ -114,7 +120,3 @@ export function enforcementFindings(cases: Iterable<Evidence>) {
 	}
 	return { failed, unresolved };
 }
-
-export type EnforcementIssue = ReturnType<typeof enforcementFindings>[
-	| 'failed'
-	| 'unresolved'][number];
