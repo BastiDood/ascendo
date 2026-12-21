@@ -52,7 +52,7 @@ The Suite and Case use the same nested `session`, `judge`, and `grader` sections
 - `database` is the optional database adapter of the Fake Servers (see [Fake Servers](#fake-servers)).
 - `concurrency` is the most Sessions that run at the same time: agent Sessions, Votes, and Recordings together. It defaults to 1.
 - `maxRuns` is the most Runs of each Case in each Condition that the Waves of `full` plan for a Role. It defaults to 5. It is at least 3.
-- `judge.votes` sets the default number of Votes per Judge per Run. It defaults to 3 and must be a positive integer.
+- `judge.votes` sets the default number of Votes per Judge per Run. It defaults to 1 and must be a positive integer.
 - `grader.zeroOnFailure` defaults to `false`. It independently controls Run Score zeroing.
 - `grader.enforcement.maxFailureRate` defaults to `null`. `grader.enforcement.baseline.minPassRateChange`, `grader.enforcement.pin.maxPassRateDrop`, and `grader.enforcement.pin.maxEffectDrop` are unset by default. Each leaf inherits independently. Set a leaf to `null` to clear only that requirement.
 - `session.servers` sets the default Server Set. Omit it for all Fake Servers or use `[]` for none.
