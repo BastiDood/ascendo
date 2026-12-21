@@ -1,8 +1,10 @@
 import { once } from 'node:events';
 import { createServer, type Server as HttpServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { callbackify } from 'node:util';
 
 import { mcpContentOf, mcpResourceOf, mcpResultOf, mcpToolOf } from '@ascendo/adapter/mcp';
+import { settleAll } from '@ascendo/adapter/settle';
 import type { ToolServer } from '@ascendo/core/harness';
 import { toNodeHandler } from '@modelcontextprotocol/node';
 import {
@@ -11,7 +13,6 @@ import {
 	ProtocolError,
 	ProtocolErrorCode,
 	type CallToolResult,
-	type McpHttpHandler,
 	type Tool,
 } from '@modelcontextprotocol/server';
 
@@ -25,66 +26,54 @@ class ResourceNotFoundError extends ProtocolError {
 	}
 }
 
-/** A tool server of a session on a loopback port of its own. */
-interface Listening {
-	readonly id: string;
-	readonly listener: HttpServer;
-	readonly handler: McpHttpHandler;
-}
+/** Codex reaches each Fake Server over its own loopback port. */
+export async function serveTools(resources: AsyncDisposableStack, servers: readonly ToolServer[]) {
+	const entries = await settleAll(
+		servers.map(async server => {
+			const handler = createMcpHandler(() => mcpServerOf(server));
+			resources.defer(async () => {
+				await handler.close();
+			});
 
-/**
- * The tool servers of one session over Streamable HTTP. Codex runs in another process and reaches
- * them at a URL. The tool servers and their databases stay in this process.
- */
-export class ServedTools implements AsyncDisposable {
-	readonly #listening: readonly Listening[];
+			const handle = callbackify(toNodeHandler(handler));
+			const listener = createServer((request, response) => {
+				const { method, url, headers } = request;
+				if (typeof method === 'undefined' || typeof url === 'undefined') {
+					response.writeHead(400).end();
+					return;
+				}
 
-	private constructor(listening: readonly Listening[]) {
-		this.#listening = listening;
-	}
+				const message = {
+					method,
+					url,
+					headers,
+					[Symbol.asyncIterator]: () => request[Symbol.asyncIterator](),
+				};
 
-	static async open(servers: readonly ToolServer[]) {
-		return new ServedTools(
-			await Promise.all(servers.map(async server => await listen(server))),
-		);
-	}
+				handle(message, response, error => {
+					if (Error.isError(error)) response.destroy(error);
+				});
+			});
 
-	/**
-	 * The `mcp_servers` config of Codex. Each call is approved the way a user approves a server it
-	 * installed.
-	 */
-	get config() {
-		return Object.fromEntries(
-			this.#listening.map(({ id, listener }) => [
-				id,
+			listener.listen(0, '127.0.0.1');
+			await once(listener, 'listening');
+
+			resources.use(listener);
+			resources.defer(() => {
+				listener.closeAllConnections();
+			});
+
+			return [
+				server.id,
 				{
 					url: `http://127.0.0.1:${portOf(listener)}/`,
 					default_tools_approval_mode: 'approve',
 				},
-			]),
-		);
-	}
+			] as const;
+		}),
+	);
 
-	async [Symbol.asyncDispose]() {
-		await Promise.all(
-			this.#listening.map(async ({ listener, handler }) => {
-				await handler.close();
-				listener.closeAllConnections();
-				listener.close();
-				await once(listener, 'close');
-			}),
-		);
-	}
-}
-
-async function listen(server: ToolServer) {
-	const handler = createMcpHandler(() => mcpServerOf(server));
-	const listener = createServer();
-	// oxlint-disable-next-line typescript/no-misused-promises, typescript/strict-void-return -- its promise never rejects because the adapter answers its own failures with 500
-	listener.on('request', toNodeHandler(handler));
-	listener.listen(0, '127.0.0.1');
-	await once(listener, 'listening');
-	return { id: server.id, listener, handler } satisfies Listening;
+	return Object.fromEntries(entries);
 }
 
 function portOf(listener: HttpServer) {

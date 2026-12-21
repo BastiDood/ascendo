@@ -10,7 +10,7 @@ import { sessionReads } from './observed.ts';
 import { installPlugins } from './plugins/index.ts';
 import { recordingOf, restoreRecording, type SessionPlace } from './recording.ts';
 import { readRollouts } from './rollouts.ts';
-import { ServedTools } from './servers.ts';
+import { serveTools } from './servers.ts';
 import { normalizeItems } from './transcript.ts';
 
 export async function runAgent(
@@ -32,7 +32,8 @@ export async function runAgent(
 		onTotals,
 	}: AgentRun,
 ) {
-	await using served = await ServedTools.open(servers);
+	await using resources = new AsyncDisposableStack();
+	const mcpServers = await serveTools(resources, servers);
 	// `CODEX_HOME` is the state directory, which the Runner empties before the session and removes after it.
 	const place = { invocation, home, codexHome: state, cwd, plugins };
 	const { skills, config } = await installPlugins(state, plugins, sandbox.manifests);
@@ -40,7 +41,7 @@ export async function runAgent(
 	const codex = await codexFor(
 		sandbox,
 		{ home, state, temp },
-		{ ...config, mcp_servers: served.config },
+		{ ...config, mcp_servers: mcpServers },
 		settings,
 	);
 
