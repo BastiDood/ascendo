@@ -278,7 +278,7 @@ A Run whose Trigger did not fire still counts toward the scores and the Verdict 
 
 ## Scheduling
 
-Every Session takes a slot: an agent Session, a Vote, and a Recording. At most `concurrency` Sessions of every Harness together run at the same time. They share one queue. The `.ts` Graders take no slot. Each Harness sees the queue through its own stop. A waiting Session of a stopped Harness throws when it gets a slot. It thus frees the slot without work.
+Every Session takes a slot: an agent Session, a Vote, and a Recording. At most `concurrency` Sessions of every Harness together run at the same time. They share one queue. The `.ts` Graders take no slot.
 
 A job starts as soon as its dependencies finish and the two cache rules below let it:
 
@@ -296,7 +296,7 @@ The Harness that runs the Case controls when Runs of one Session Key can start. 
 
 A waiting Session with a higher priority starts first. The priority is the length of the longest chain of Sessions through the job. The deeper job wins a tie. Judging adds one step if the Case has Judges. It adds a second step only if a Judge must wait for its first Vote before it can submit more Votes.
 
-A stop rejects the waiting Sessions of the Harnesses that it stops. A running Session keeps its slot until it ends. The report orders the Runs by Case, Condition, and Attempt. The order in which the Runs finish does not change this order.
+A stop immediately removes the waiting Sessions of each affected Harness from the queue. They reject with the reason for the stop without taking a slot. A running Session keeps its slot through cleanup. The report orders the Runs by Case, Condition, and Attempt. The order in which the Runs finish does not change this order.
 
 ## Isolation
 

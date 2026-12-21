@@ -2,7 +2,7 @@ import { assert, describe, expect, test } from 'vitest';
 
 import { Scheduler, castVotes, scheduleAttempts } from './schedule.ts';
 
-test('a stopped Harness holds its running slot until settlement and skips queued work', async () => {
+test('a stop rejects queued Sessions immediately but keeps the running slot until settlement', async () => {
 	expect.assertions(3);
 	const scheduler = new Scheduler(1);
 	const stop = new AbortController();
@@ -25,10 +25,11 @@ test('a stopped Harness holds its running slot until settlement and skips queued
 		started.push('high');
 		await gate.promise;
 	});
-	stop.abort(new Error('stopped'));
+	const reason = new Error('stopped');
+	stop.abort(reason);
+	await expect(waiting).rejects.toBe(reason);
 	expect(started).toStrictEqual(['running']);
 	gate.resolve();
-	await expect(waiting).rejects.toThrow('stopped');
 	await Promise.all([running, low, high]);
 	expect(started).toStrictEqual(['running', 'high', 'low']);
 });

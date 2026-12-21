@@ -1,3 +1,5 @@
+import { addAbortListener } from 'node:events';
+
 import { settleAll } from '@ascendo/adapter/settle';
 import type { Scheduling } from '@ascendo/core/harness';
 import PQueue from 'p-queue';
@@ -10,15 +12,20 @@ export class Scheduler {
 		this.#queue = new PQueue({ concurrency });
 	}
 
-	/** A running Session retains its slot until settlement. Passing the signal to the queue would release it early. */
+	/** Forward cancellation to the queue only while waiting. A running Session keeps its slot until settlement. */
 	async run<T>(priority: number, signal: AbortSignal, task: () => Promise<T>) {
 		signal.throwIfAborted();
+		const waiting = new AbortController();
+		using relay = addAbortListener(signal, () => {
+			waiting.abort(signal.reason);
+		});
 		return await this.#queue.add(
 			async () => {
+				relay[Symbol.dispose]();
 				signal.throwIfAborted();
 				return await task();
 			},
-			{ priority },
+			{ priority, signal: waiting.signal },
 		);
 	}
 }
