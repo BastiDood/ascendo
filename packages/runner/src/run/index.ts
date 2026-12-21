@@ -13,7 +13,6 @@ import { createTemplate } from './database.ts';
 import type { Case } from './discover/index.ts';
 import { observationDigests } from './generation.ts';
 import { codeDigests, graderSources, judgeDigests } from './grade/index.ts';
-import { Homes } from './homes.ts';
 import type { Invocation, ObservedCopy } from './invocation.ts';
 import { Ledger } from './ledger.ts';
 import { ChainLocks, lockChain } from './lock/index.ts';
@@ -215,8 +214,8 @@ async function startHarness(
 		refreshConditions,
 		sandbox: { sessions, judges, ledger: new Ledger() },
 		store,
-		scheduler: scheduler.slotsFor(halt),
-		homes: new Homes(join(homes, '+agents')),
+		scheduler: scheduler.slotsFor(halt, harness.scheduling?.runs ?? 'sequential'),
+		agents: join(homes, '+agents'),
 		judges: join(homes, '+judges'),
 		recordingCopies: join(homes, '+recordings'),
 		signal: halt,
@@ -237,7 +236,11 @@ async function startHarness(
 		invocation,
 		stop,
 		cases,
-		chains: planChains({ cases, conditions: CONDITIONS }),
+		chains: planChains({
+			cases,
+			conditions: CONDITIONS,
+			voteOrder: judgeHarness.scheduling?.votes ?? 'first-then-parallel',
+		}),
 		pinContext: await preparePin(invocation, cases),
 	};
 }

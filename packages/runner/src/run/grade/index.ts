@@ -73,7 +73,6 @@ export function checkOutcome(
 	} satisfies CheckGrade;
 }
 
-/** The first vote of a judge runs alone. The others follow it, each as soon as a slot is free. */
 export async function castJudge(id: string, ballot: Ballot, run: GradedRun, judging: JudgeContext) {
 	return await withFailure({ ...run, grader: id }, async () => await judge(id, ballot, judging));
 }

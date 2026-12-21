@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { redactValue } from '@ascendo/adapter/redact';
 import { settleAll } from '@ascendo/adapter/settle';
 import { AscendoError } from '@ascendo/core';
+import type { Scheduling } from '@ascendo/core/harness';
 import { VoteVerdict as Verdict } from '@ascendo/reporter';
 import type { Except, JsonObject } from 'type-fest';
 import { z } from 'zod';
@@ -115,6 +116,7 @@ export class SharedEvidence implements AsyncDisposable {
 export interface JudgeContext {
 	readonly sandbox: Sandbox;
 	readonly signal: AbortSignal;
+	readonly voteOrder: Scheduling['votes'];
 	readonly slot: <T>(task: () => Promise<T>) => Promise<T>;
 	readonly evidence: SharedEvidence;
 }
@@ -129,20 +131,35 @@ export interface Ballot {
 }
 
 export async function judge(id: string, ballot: Ballot, context: JudgeContext) {
-	// The first Vote can warm the prompt cache for the others.
-	const first = await castInSlot(id, ballot, context, 1);
-	const others = await settleAll(
-		Array.from(
-			{ length: ballot.votes - 1 },
-			async (_, index) => await castInSlot(id, ballot, context, index + 2),
-		),
+	const ballots = await castVotes(
+		ballot.votes,
+		context.voteOrder,
+		async vote => await castInSlot(id, ballot, context, vote),
 	);
-	const ballots = [first, ...others];
 
 	return {
 		verdicts: ballots.map(({ verdict }) => verdict),
 		sessions: ballots.map(({ session }) => session),
 	} satisfies Judged;
+}
+
+/** Only a successful first Vote releases the remaining Votes when the Harness warms its cache. */
+export async function castVotes<T>(
+	count: number,
+	voteOrder: Scheduling['votes'],
+	cast: (vote: number) => Promise<T>,
+) {
+	const ballots: T[] = [];
+	if (voteOrder === 'first-then-parallel') ballots.push(await cast(1));
+
+	const start = ballots.length + 1;
+	const others = await settleAll(
+		Array.from(
+			{ length: count - ballots.length },
+			async (_, index) => await cast(start + index),
+		),
+	);
+	return [...ballots, ...others];
 }
 
 async function castInSlot(

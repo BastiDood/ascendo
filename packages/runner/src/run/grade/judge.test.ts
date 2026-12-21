@@ -1,6 +1,40 @@
-import { describe, expect, test } from 'vitest';
+import { assert, describe, expect, test } from 'vitest';
 
-import { judgeDigests, tally } from './judge.ts';
+import { castVotes, judgeDigests, tally } from './judge.ts';
+
+describe(castVotes, () => {
+	test.for([
+		{ order: 'first-then-parallel', initial: [1] },
+		{ order: 'parallel', initial: [1, 2, 3] },
+	] as const)('preserves Vote order under $order', async ({ order, initial }) => {
+		expect.assertions(2);
+		const gates = Array.from({ length: 3 }, () => Promise.withResolvers<number>());
+		const started: number[] = [];
+		const result = castVotes(3, order, async vote => {
+			started.push(vote);
+			const gate = gates[vote - 1];
+			assert(typeof gate !== 'undefined');
+			return await gate.promise;
+		});
+		expect(started).toStrictEqual(initial);
+		for (const [index, gate] of gates.entries().toArray().reverse()) {
+			gate.resolve(index + 1);
+		}
+		await expect(result).resolves.toStrictEqual([1, 2, 3]);
+	});
+
+	test('stops after a failed first Vote when the others depend on it', async () => {
+		expect.assertions(2);
+		const started: number[] = [];
+		await expect(
+			castVotes(3, 'first-then-parallel', vote => {
+				started.push(vote);
+				throw new Error('failed');
+			}),
+		).rejects.toThrow('failed');
+		expect(started).toStrictEqual([1]);
+	});
+});
 
 describe('judge votes', () => {
 	test('uses the sole Vote as the score', () => {

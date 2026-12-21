@@ -286,12 +286,13 @@ A job starts as soon as its dependencies finish and the two cache rules below le
 - An Attempt waits for the Turn that it continues.
 - A Vote waits for the Session of its Attempt.
 
-A request can read a prompt cache entry only after an earlier request wrote it. Sessions that start together can miss the same prefix. Two rules let later Sessions read the prompt cache that an earlier one wrote:
+The Harness that runs the Case controls when Runs of one Session Key can start. The Harness that casts the Votes controls when Votes of one Judge can start. These choices are independent. They do not affect the Store keys or Pins.
 
-- The Runs of one Session Key take turns in one working directory (see [Isolation](#isolation)). Run 2 of a Case and Condition starts after Run 1 ends. It can reuse the cached prefix of Run 1. A Run waits for its turn before it asks for a slot. A waiting Run thus holds no slot. Different Cases and Conditions still run in parallel. A Suite with fewer Session Keys than `concurrency` therefore leaves slots empty.
-- The first Vote of a Judge runs alone. The other Votes start once it ends. The Votes share their prompt. The later Votes can reuse its cached prefix.
+- Claude Code runs one Run of a Session Key at a time. The Runs use the same paths to let later requests reuse a cached prompt prefix. A Run waits for its turn before it asks for a slot. Each Judge waits for its first Vote to succeed before it submits the remaining Votes.
+- Codex submits all Runs of a Session Key in the Wave independently. Each Judge submits all its Votes together. Each Session still needs a slot.
+- A Harness that declares no scheduling policy follows the same rules as Claude Code.
 
-A waiting Session with a higher priority starts first. The priority is the length of the longest chain of Sessions through the job. The deeper job wins a tie. Deep Conversations therefore finish early. Judging counts as two steps of a chain: the first Vote, then the others. A Wave gives every Case of a Role the same number of Runs. The Runs of one Session Key therefore add the same length to every Case of the Role. They change no order.
+A waiting Session with a higher priority starts first. The priority is the length of the longest chain of Sessions through the job. The deeper job wins a tie. Judging adds one step if the Case has Judges. It adds a second step only if a Judge must wait for its first Vote before it can submit more Votes.
 
 A stop rejects the waiting Sessions of the Harnesses that it stops. A running Session keeps its slot until it ends. The report orders the Runs by Case, Condition, and Attempt. The order in which the Runs finish does not change this order.
 
@@ -301,7 +302,7 @@ Runs must not depend on the machine they run on. They must not see each other. E
 
 - Each Invocation has one temporary directory, `ascendo-XXXXXX` in the temp directory of the OS. Before creating it, the Runner resolves links and junctions in the project root and the OS temp directory. It rejects a temp directory at or below the project root so tools cannot discover project files through parent directories. The Invocation directory holds the Plugin Copy in `+plugins/`, the Workspace copies in `+workspaces/`, and one directory for each Harness named by its ID. No ID has a plus sign. The directory of a Harness holds the home of every Session in `+agents/` and `+judges/`. It holds the copy of each Recording that the Invocation resumes in `+recordings/`.
 - Each Session has a home of its own. A Session therefore never reads the configuration, the memory, or the sessions of the user or of another Session. The Runner creates the home and the working directory below it. It passes both to the Harness.
-- Each Session Key has one home for the Invocation at `<harness>/+agents/<first 16 characters of the key>/`. Its working directory is `+workspace/` in the home. The Runs take turns in the home. The Runner empties the home before each Run and copies the start Workspace into `+workspace/`. The paths stay the same on every Run.
+- Sequential Runs and Recordings use `<harness>/+agents/<first 16 characters of the key>/`. Parallel Runs append `-<attempt>` to the home name. After a Run gets a slot, the Runner creates an empty home and copies the starting Workspace into `+workspace/` below it.
 - A Harness can include paths in the prompt. Stable paths help preserve a matching prefix. Cache routing and expiration also affect reuse.
 - Each Session also has a state directory, `+state/<name of the home>/` beside its home. A shell command that searches `~` therefore does not reach it. The Runner empties it with the home before each Run. It removes both after the Run. A Harness that keeps state outside the home keeps it there.
 - Each Run has its own databases. Tool modules, Resource modules, and Graders are shared. They therefore keep no mutable module-level state.

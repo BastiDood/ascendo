@@ -18,7 +18,7 @@ import {
 	type RecordedTurn,
 	type Locations,
 } from './history/index.ts';
-import type { SessionPaths } from './homes.ts';
+import { nameOf, sessionPathsOf, type SessionPaths } from './homes.ts';
 import type { Invocation } from './invocation.ts';
 import { launch, type Launched } from './launch.ts';
 import { lockChain } from './lock/index.ts';
@@ -76,14 +76,10 @@ export async function recordTurn(invocation: Invocation, job: TurnJob<Turn>) {
 
 	const recording =
 		existing ??
-		(await invocation.homes.run(
-			key,
-			async paths =>
-				await invocation.scheduler.run(
-					job.priority,
-					async () => await record(invocation, job, { start, directory, paths }),
-				),
-		));
+		(await invocation.scheduler.run(job.priority, async () => {
+			const paths = sessionPathsOf(join(invocation.agents, nameOf(key)), '+workspace');
+			return await record(invocation, job, { start, directory, paths });
+		}));
 	return await copyRecording(recording, join(invocation.recordingCopies, crypto.randomUUID()));
 }
 

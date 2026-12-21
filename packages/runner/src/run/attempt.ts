@@ -29,7 +29,7 @@ import {
 	type GradedRun,
 } from './grade/index.ts';
 import { locationsOf, scrubbedCauses } from './history/index.ts';
-import { nameOf, sessionPathsOf, type SessionPaths } from './homes.ts';
+import { attemptPaths, nameOf, sessionPathsOf, type SessionPaths } from './homes.ts';
 import type { Invocation } from './invocation.ts';
 import { namedTriggers, triggersOf } from './invoked.ts';
 import { launch, type Launched } from './launch.ts';
@@ -84,14 +84,13 @@ export async function runAttempt(invocation: Invocation, job: AttemptJob<Case>) 
 		pessimized,
 		disclosed,
 	} = cachedSession ??
-	(await invocation.homes.run(
-		key,
-		async paths =>
-			await invocation.scheduler.run(
-				job.priority,
-				async () => await runAttemptSession(invocation, job, { generation, start, paths }),
-			),
-	));
+	(await invocation.scheduler.runAttempt(key, job.priority, async () => {
+		const paths = attemptPaths(invocation.agents, key, {
+			attempt: job.attempt,
+			runs: invocation.scheduler.runs,
+		});
+		return await runAttemptSession(invocation, job, { generation, start, paths });
+	}));
 
 	const { case: evalCase, condition, attempt } = job;
 	const graded: Graded = {
@@ -480,6 +479,7 @@ async function judgeAttempt(graded: Graded, judge: Judge, evidence: SharedEviden
 			{ ...ballot, logs: store.logsOf(entry.directory) },
 			graded.run,
 			{
+				voteOrder: job.voteOrder,
 				slot: async vote => await scheduler.run(job.votePriority, vote),
 				evidence,
 				sandbox,

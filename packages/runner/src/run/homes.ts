@@ -1,6 +1,8 @@
 import { mkdir } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 
+import type { Scheduling } from '@ascendo/core/harness';
+
 import { TemporaryDirectory } from './temporary.ts';
 
 /** Enough of a session key to keep the directories of one invocation apart. */
@@ -19,34 +21,15 @@ export interface SessionPaths {
 	readonly state: string;
 }
 
-/**
- * One home for each session key, below a temporary root of the invocation. The runs of a case and
- * condition then announce the same paths, so that a later run reads the prompt cache that an
- * earlier one wrote. They take turns in it because each run edits its files.
- */
-export class Homes {
-	readonly #root: string;
-	/** The last task of each key, settled, so that a failed run frees the home too. */
-	readonly #turns = new Map<string, Promise<unknown>>();
-
-	constructor(root: string) {
-		this.#root = root;
-	}
-
-	/**
-	 * Runs `task` in the home of `key` once every earlier task of `key` has settled. A task waits
-	 * here before it asks the scheduler for a slot, so that a waiting run holds none.
-	 */
-	async run<T>(key: string, task: (paths: SessionPaths) => Promise<T>) {
-		const current = this.#after(key, task);
-		this.#turns.set(key, Promise.allSettled([current]));
-		return await current;
-	}
-
-	async #after<T>(key: string, task: (paths: SessionPaths) => Promise<T>) {
-		await this.#turns.get(key);
-		return await task(sessionPathsOf(join(this.#root, nameOf(key)), '+workspace'));
-	}
+/** Parallel Attempts need distinct homes. Sequential Attempts reuse the same path. */
+export function attemptPaths(
+	root: string,
+	key: string,
+	{ attempt, runs }: { readonly attempt: number; readonly runs: Scheduling['runs'] },
+) {
+	const name = nameOf(key);
+	const home = runs === 'parallel' ? `${name}-${attempt}` : name;
+	return sessionPathsOf(join(root, home), '+workspace');
 }
 
 /**

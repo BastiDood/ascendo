@@ -45,6 +45,22 @@ describe(attemptsOf, () => {
 });
 
 describe(planChains, () => {
+	test('counts the longest dependent sequence of Votes across Judges', () => {
+		expect.assertions(4);
+		const single = { frontMatter: { votes: 1 } };
+		const multiple = { frontMatter: { votes: 3 } };
+		const cases = [{ judges: [] }, { judges: [single] }, { judges: [single, multiple] }];
+		const [plain, one, many] = planChains({ cases, conditions: ['plugin'] });
+		assert(typeof plain !== 'undefined');
+		assert(typeof one !== 'undefined');
+		assert(typeof many !== 'undefined');
+		expect(plain.priority).toBeLessThan(one.priority);
+		expect(one.priority).toBeLessThan(many.priority);
+		const parallel = planChains({ cases, conditions: ['plugin'], voteOrder: 'parallel' });
+		expect(parallel[2]?.priority).toBe(one.priority);
+		expect(parallel[2]?.voteOrder).toBe('parallel');
+	});
+
 	test('links each attempt to one job per turn, which links to the job of its parent', () => {
 		expect.assertions(4);
 
@@ -86,7 +102,7 @@ describe(planChains, () => {
 
 		const [deep, flat] = planJobs(
 			[
-				{ id: 'deep', judges: [{}], continues: upload },
+				{ id: 'deep', judges: [{ frontMatter: { votes: 3 } }], continues: upload },
 				{ id: 'flat', judges: [] },
 			],
 			['plugin'],

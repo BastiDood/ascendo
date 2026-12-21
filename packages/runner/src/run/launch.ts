@@ -15,7 +15,7 @@ export interface Launch extends Pick<AgentRun, 'prompt' | 'raw'> {
 	readonly condition: Condition;
 	readonly start: Start;
 	readonly overrides: Overrides;
-	/** The home of the session key, which `Homes` lends. */
+	/** The private directories of the Session. */
 	readonly paths: SessionPaths;
 	/** The plugins that the plugin condition loads; the baseline condition loads none of them. */
 	readonly plugins: readonly string[];

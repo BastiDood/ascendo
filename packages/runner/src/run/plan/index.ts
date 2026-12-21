@@ -1,4 +1,5 @@
 import { compareCodeUnits } from '@ascendo/adapter/order';
+import type { Scheduling } from '@ascendo/core/harness';
 import type { Writable } from 'type-fest';
 
 import type { Condition } from '#run/condition.ts';
@@ -11,7 +12,7 @@ export interface PlannedTurn {
 }
 
 export interface PlannedCase {
-	readonly judges: { readonly length: number };
+	readonly judges: readonly { readonly frontMatter: { readonly votes: number } }[];
 	readonly continues?: PlannedTurn;
 }
 
@@ -19,6 +20,7 @@ export type TurnOf<Case extends PlannedCase> = NonNullable<Case['continues']>;
 
 export interface ChainPlan<Case> {
 	readonly cases: readonly Case[];
+	readonly voteOrder?: Scheduling['votes'];
 	readonly conditions: readonly Condition[];
 }
 
@@ -39,6 +41,7 @@ export interface Chain<Case extends PlannedCase> {
 	readonly priority: number;
 	/** A vote waits for the session of its attempt. It thus sits one level deeper. */
 	readonly votePriority: number;
+	readonly voteOrder: Scheduling['votes'];
 }
 
 export interface AttemptJob<Case extends PlannedCase> extends Chain<Case> {
@@ -59,21 +62,22 @@ interface ConditionPlan<Turn> {
 // The chain length decides; the depth only breaks ties. The depth must thus stay below this weight.
 const CHAIN = 1000;
 
-/** The first vote of a judge runs alone. The others follow it. Judging thus takes two steps of a chain. */
-const JUDGE_STEPS = 2;
-
 /**
  * One chain for each case in each condition. The chains are planned once for every case of an
  * invocation, so that each turn has one job that every wave shares. Sessions on the longest chain
  * start first. The deeper session wins a tie, so that a deep conversation does not finish last.
  */
-export function planChains<Case extends PlannedCase>({ cases, conditions }: ChainPlan<Case>) {
+export function planChains<Case extends PlannedCase>({
+	cases,
+	conditions,
+	voteOrder = 'first-then-parallel',
+}: ChainPlan<Case>) {
 	return conditions.flatMap(condition => {
 		const plan: ConditionPlan<TurnOf<Case>> = {
 			condition,
 			jobs: new Map<TurnOf<Case>, Writable<TurnJob<TurnOf<Case>>>>(),
 		};
-		return cases.map(evalCase => chainOf(plan, evalCase));
+		return cases.map(evalCase => chainOf(plan, evalCase, voteOrder));
 	});
 }
 
@@ -104,8 +108,17 @@ export function planKey(role: Role, marks: readonly string[], maxRuns: number) {
 	});
 }
 
-function chainOf<Case extends PlannedCase>(plan: ConditionPlan<TurnOf<Case>>, evalCase: Case) {
-	const judged = evalCase.judges.length > 0 ? JUDGE_STEPS : 0;
+function chainOf<Case extends PlannedCase>(
+	plan: ConditionPlan<TurnOf<Case>>,
+	evalCase: Case,
+	voteOrder: Scheduling['votes'],
+) {
+	const waitForFirst =
+		voteOrder === 'first-then-parallel' &&
+		evalCase.judges.some(({ frontMatter }) => frontMatter.votes > 1);
+	let judged = evalCase.judges.length > 0 ? 1 : 0;
+	if (waitForFirst) judged = 2;
+
 	const turn = continuedJob(plan, evalCase, judged);
 	const depth = typeof turn === 'undefined' ? 1 : turn.depth + 1;
 	const chain = depth + judged;
@@ -115,6 +128,7 @@ function chainOf<Case extends PlannedCase>(plan: ConditionPlan<TurnOf<Case>>, ev
 		condition: plan.condition,
 		priority: priorityOf(chain, depth),
 		votePriority: priorityOf(chain, depth + 1),
+		voteOrder,
 	};
 	if (typeof turn !== 'undefined') planned.turn = turn;
 	return planned;

@@ -5,7 +5,6 @@ import type { Condition } from './condition.ts';
 import type { Turn } from './discover/index.ts';
 import type { CodeDigests, JudgeDigests } from './grade/index.ts';
 import type { Recording } from './history/index.ts';
-import type { Homes } from './homes.ts';
 import type { ChainLocks } from './lock/index.ts';
 import type { Memo } from './memo.ts';
 import type { ExcerptIndex } from './observe/index.ts';
@@ -53,8 +52,8 @@ export interface Invocation {
 	readonly store: Store;
 	/** The slots of the one scheduler of the invocation as this harness sees them. */
 	readonly scheduler: Slots;
-	/** The home of each session key, which its runs take turns in. */
-	readonly homes: Homes;
+	/** The directory of agent and Recording homes. */
+	readonly agents: string;
 	/** The directory of the homes of the judges of each attempt. */
 	readonly judges: string;
 	/** The directory of the copy of each recording that later turns and cases resume. */
