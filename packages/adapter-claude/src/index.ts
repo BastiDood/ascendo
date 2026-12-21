@@ -42,6 +42,7 @@ export function claude({ id = 'claude', judge, ...given }: ClaudeOptions) {
 	const harness = {
 		id,
 		runtime: 'claude',
+		scheduling: { runs: 'sequential', votes: 'first-then-parallel' },
 		/** The version of the Agent SDK. It pins the version of Claude Code with its system prompt and tools. */
 		version: async () =>
 			await packageVersion(

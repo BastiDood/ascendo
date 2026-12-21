@@ -44,6 +44,7 @@ export function codex({ id = 'codex', judge, ...given }: CodexOptions) {
 	const harness = {
 		id,
 		runtime: 'codex',
+		scheduling: { runs: 'parallel', votes: 'parallel' },
 		/** The version of the Codex SDK. It pins the version of Codex with its system prompt and tools. */
 		// The entry is `dist/index.js` of the package.
 		version: async () =>

@@ -221,8 +221,16 @@ export type Aliases = Readonly<Record<string, string>>;
 /** The other spellings of a path keyed by kind. */
 export type Spell = (path: string) => Aliases;
 
+/** The order in which a Harness can submit Runs and Votes for slots. */
+export interface Scheduling {
+	readonly runs: 'sequential' | 'parallel';
+	readonly votes: 'first-then-parallel' | 'parallel';
+}
+
 /** Runs the sessions with the tool servers in this process and with its own settings, such as `claude({ model })` from `@ascendo/adapter-claude`. */
 export interface Harness {
+	/** Omission preserves sequential Runs and a separate first Vote for each Judge. */
+	readonly scheduling?: Scheduling;
 	/** Names the directories of the harness below `.ascendo/` and below the directory of the invocation, such as `claude`. */
 	readonly id: string;
 	/** The Runtime of the sessions, which names their built-in tools. Several harnesses can share one. */

@@ -322,6 +322,12 @@ const HarnessFields = {
 	version: AdapterFunction,
 	start: AdapterFunction,
 	...SessionFields,
+	scheduling: z
+		.strictObject({
+			runs: z.enum(['sequential', 'parallel']),
+			votes: z.enum(['first-then-parallel', 'parallel']),
+		})
+		.exactOptional(),
 	voting: z.looseObject(SessionFields).exactOptional(),
 };
 
