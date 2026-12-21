@@ -26,6 +26,7 @@ import {
 	type Chain,
 	type PlannedTurn,
 } from './plan/index.ts';
+import { checkStart } from './preflight.ts';
 import { harnessCopies, prepareSuite } from './prepare.ts';
 import { recordTurn, type RecordingAssertion } from './recording/index.ts';
 import { createReportId } from './report-id.ts';
@@ -137,6 +138,22 @@ export async function evaluate(
 		pinContext: { conflict },
 	} of started) {
 		if (typeof conflict !== 'undefined') onEvent?.({ type: 'conflict', conflict });
+	}
+
+	if (config.stopOnRecordingFailure) {
+		await settleAll(
+			started.flatMap(({ harness, invocation, plan }) =>
+				Array.from(
+					plan.starts,
+					async job =>
+						await checkStart(invocation.recordings.get(job), {
+							harness,
+							signal: invocation.signal,
+							failure: shared.failure,
+						}),
+				),
+			),
+		);
 	}
 
 	let total = 0;
@@ -274,7 +291,7 @@ async function runHarness(
 	const roles = await settleAll(
 		ROLES.reduce<Promise<WaveResult>[]>((running, role) => {
 			const own = chains.filter(({ case: { role: caseRole } }) => caseRole === role);
-			if (own.length > 0) {
+			if (own.length > 0 && !invocation.signal.aborted) {
 				running.push(
 					runWaves(
 						{ invocation, failure, maxRuns, chains: own, roots, ...progress },

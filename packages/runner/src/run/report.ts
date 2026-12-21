@@ -147,7 +147,14 @@ export function buildReport({
 	const finished = sorted.filter(run => run.status !== 'interrupted');
 	const compared = compareCases(summarizeCases(cases, finished), finished);
 	const blocked = new Set(assertions.flatMap(({ blocked }) => blocked));
-	const incomplete = new Set(cases.filter(({ id }) => blocked.has(id)).map(({ role }) => role));
+	const incomplete = new Set(
+		cases
+			.filter(
+				({ id }) =>
+					(typeof stopped !== 'undefined' && runs.length === 0) || blocked.has(id),
+			)
+			.map(({ role }) => role),
+	);
 	const complete = compared.filter(({ role }) => !incomplete.has(role));
 	const roots = recordingRoots(cases);
 	const { inputs, pin } = compareWithPin({ shared, finished, compared, roots, pinned });

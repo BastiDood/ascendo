@@ -22,6 +22,8 @@ export interface Config {
 	readonly database?: DatabaseAdapter;
 	/** The most sessions that run at the same time: agent sessions, judge votes, and turn recordings together. Defaults to 1. */
 	readonly concurrency?: number;
+	/** Validate all selected Recordings before running Cases. A failure stops every Harness. Defaults to false. */
+	readonly stopOnRecordingFailure?: boolean;
 	/**
 	 * The most runs of each case in each condition that `full` plans for a role. A first wave of 3 runs
 	 * sizes a second wave, so that the verdict detects an effect of 10 points with 80% power, up to this

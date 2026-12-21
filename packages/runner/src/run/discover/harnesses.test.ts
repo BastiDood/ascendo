@@ -215,6 +215,22 @@ describe('suite defaults', () => {
 		expect(none.session.servers).toStrictEqual([]);
 	});
 
+	test('only the Suite can opt into stopping on a failed Recording', () => {
+		expect.assertions(4);
+		const { default: defaults } = ConfigModule.parse({ default: { harness } });
+		const { default: strict } = ConfigModule.parse({
+			default: { harness, stopOnRecordingFailure: true },
+		});
+		expect(defaults.stopOnRecordingFailure).toBe(false);
+		expect(strict.stopOnRecordingFailure).toBe(true);
+		expect(() =>
+			ConfigModule.parse({ default: { harness, stopOnRecordingFailure: 'false' } }),
+		).toThrow(z.ZodError);
+		expect(() =>
+			PromptFrontMatter.parse({ role: 'target', stopOnRecordingFailure: true }),
+		).toThrow(z.ZodError);
+	});
+
 	test('caps full at five Runs per Condition unless the Suite sets its own limit', () => {
 		expect.assertions(2);
 		const { default: config } = ConfigModule.parse({ default: { harness } });

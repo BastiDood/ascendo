@@ -23,6 +23,28 @@ import {
 } from './report.ts';
 import { hypothesisOf, judgeRoles, scoreRun } from './score/index.ts';
 
+test('a stop before Cases leaves every Role without a Verdict', () => {
+	expect.assertions(5);
+	const input = fixture();
+	const report = ReportSchema.parse(
+		buildReport({
+			...input,
+			cases: [
+				...input.cases,
+				{ id: 'other', role: 'canary', graders: [], judges: [], triggers: [] },
+			],
+			runs: [],
+			stopped: { reason: 'error', message: 'Recording failed.' },
+		}),
+	);
+	expect(report.incompleteRoles).toStrictEqual(['target', 'canary']);
+	expect(report.roles).toStrictEqual([]);
+	expect(report.verdicts).toStrictEqual([]);
+	expect(report.runs).toStrictEqual([]);
+	const { reason } = commandOutcome([{ harness: 'fixture', report }]);
+	expect(reason).toBe('stopped');
+});
+
 test('a blocked Target leaves its Case evidence and the Canary Verdict intact', () => {
 	expect.assertions(7);
 	const input = fixture();
