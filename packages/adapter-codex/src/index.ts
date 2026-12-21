@@ -10,7 +10,7 @@ import { decode, type CodexEntry } from './entries.ts';
 import { runJudge } from './judge.ts';
 import { normalize } from './normalize.ts';
 import { scope } from './plugin/scope.ts';
-import { hostVariables, UserSkills, voteAccess } from './session/index.ts';
+import { hostVariables, UserSkills } from './session/index.ts';
 import { Overrides, Settings, VoteOverrides, type CodexSettings } from './settings.ts';
 import { spell } from './spellings.ts';
 
@@ -53,10 +53,7 @@ export function codex({ id = 'codex', judge, ...given }: CodexOptions) {
 			),
 		settings,
 		overrides: Overrides,
-		voting: {
-			settings: { ...voting, access: voteAccess(process.platform) },
-			overrides: VoteOverrides,
-		},
+		voting: { settings: voting, overrides: VoteOverrides },
 		scope,
 		start({ env }) {
 			const key = credentialsFrom(env);

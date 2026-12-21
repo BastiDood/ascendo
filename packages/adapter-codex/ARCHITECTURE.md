@@ -120,7 +120,7 @@ Two writes leave the directory of the invocation:
 
 ## Judges
 
-The permission profile keeps the evidence read-only and the native shell offline. On Linux and macOS a Vote can write to its private `$TMPDIR`. The host supplies any installed runtimes. The Harness passes the system prompt of the Judge as the developer instructions of the Session. An output schema constrains the final message. The verdict is the JSON of that message.
+The permission profile keeps the evidence read-only and the native shell offline. Every Vote can write to its private `TMPDIR`. The host supplies any installed runtimes. The Harness passes the system prompt of the Judge as the developer instructions of the Session. An output schema constrains the final message. The verdict is the JSON of that message.
 
 ## Session Evidence
 
