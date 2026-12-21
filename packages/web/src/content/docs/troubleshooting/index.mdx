@@ -18,6 +18,18 @@ Jump to [Setup](#setup), [Plugins](#plugins), or [Runs](#runs). You can also sea
 <FailureCard>
 
 ```text
+The temporary directory `<path>` is inside the project.
+```
+
+#### Ascendo needs a temporary directory outside the project.
+
+Set `TEMP` on Windows or `TMPDIR` elsewhere to an existing directory outside the project. Ascendo follows symbolic links and junctions before checking the path. Retry the command in the same terminal.
+
+</FailureCard>
+
+<FailureCard>
+
+```text
 Set `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`).
 Set `CODEX_API_KEY` to an OpenAI API key.
 ```
