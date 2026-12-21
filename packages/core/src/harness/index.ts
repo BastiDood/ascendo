@@ -1,9 +1,16 @@
 import type { StandardJSONSchemaV1, StandardSchemaV1 } from '@standard-schema/spec';
 import type { JsonObject } from 'type-fest';
 
-import type { Message, SkillRun, TriggerKind } from '#contract/grade.ts';
+import type { TriggerKind } from '#contract/grade.ts';
 import type { Runtime } from '#contract/runtimes.ts';
-import type { Activity, NativeEvidenceFor, NativeSources, ServerTool } from '#contract/trace.ts';
+import type {
+	Activity,
+	Message,
+	SkillRun,
+	NativeEvidenceFor,
+	NativeSources,
+	ServerTool,
+} from '#contract/trace.ts';
 
 import type { HarnessDescription, Totals } from './session.ts';
 import type { ToolServer } from './tools.ts';
@@ -310,18 +317,15 @@ export interface RateLimit {
 	readonly resetsAt?: string;
 }
 
-export { CONTENT_TAG, ERROR_TAG, STRUCTURED_TAG } from '#contract/tags.ts';
-export type { ResourceServer } from './resources.ts';
-export { SessionDescription, Totals, type HarnessDescription, type TokenUsage } from './session.ts';
 export type {
 	AudioContent,
 	ImageContent,
 	LinkContent,
-	ObjectSchema,
 	ResourceContent,
 	ResponseContent,
 	TextContent,
-	ToolDefinition,
-	ToolResponse,
-	ToolServer,
-} from './tools.ts';
+} from '#contract/mcp.ts';
+export { CONTENT_TAG, ERROR_TAG, STRUCTURED_TAG } from '#contract/tags.ts';
+export type { ResourceServer } from './resources.ts';
+export { SessionDescription, Totals, type HarnessDescription, type TokenUsage } from './session.ts';
+export type { ObjectSchema, ToolDefinition, ToolResponse, ToolServer } from './tools.ts';

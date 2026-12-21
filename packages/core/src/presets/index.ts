@@ -1,10 +1,17 @@
 import { greatest, least } from 'd3-array';
 import type { JsonValue, ValueOf } from 'type-fest';
 
-import type { GradeContext, Score, ServerCalls, WorkspaceChange } from '#contract/grade.ts';
+import type { GradeContext, Score, WorkspaceChange } from '#contract/grade.ts';
 import type { Runtime } from '#contract/runtimes.ts';
 import type { Servers } from '#contract/servers.ts';
-import type { Dispatch, Trace, ToolActivity, ToolExecution, EvidenceGap } from '#contract/trace.ts';
+import type {
+	Dispatch,
+	ServerCalls,
+	Trace,
+	ToolActivity,
+	ToolExecution,
+	EvidenceGap,
+} from '#contract/trace.ts';
 
 import {
 	boundsOf,

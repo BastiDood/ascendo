@@ -1,9 +1,63 @@
 import type { JsonValue } from 'type-fest';
 
-import type { Message, ServerCalls, SkillRun } from './grade.ts';
 import type { Runtime, Runtimes } from './runtimes.ts';
 import type { Servers, Register } from './servers.ts';
-import type { CallRecord } from './tool.ts';
+import type { CallRecord, RecordedCall } from './tool.ts';
+
+/** A tool that the agent used under its harness name, including built-ins such as `Skill` and `Write`. */
+export interface ToolUse {
+	readonly id: string;
+	readonly name: string;
+	readonly input: JsonValue;
+}
+
+export interface TextPart {
+	readonly type: 'text';
+	readonly text: string;
+}
+
+export interface ThinkingPart {
+	readonly type: 'thinking';
+	readonly text: string;
+}
+
+export interface ToolUsePart extends ToolUse {
+	readonly type: 'tool_use';
+	/** The Harness reported the completed operation without a separate request in the SDK stream. */
+	readonly observedAt?: 'completion';
+}
+
+export interface ToolResultPart {
+	readonly type: 'tool_result';
+	readonly toolUseId: string;
+	readonly result:
+		| { readonly type: 'success' | 'error'; readonly text?: string }
+		| { readonly type: 'structured'; readonly value: JsonValue };
+}
+
+export type TranscriptPart = TextPart | ThinkingPart | ToolUsePart | ToolResultPart;
+
+export interface Message {
+	/** The Harness marked this message as an error. */
+	readonly error?: string;
+	readonly phase?: 'commentary' | 'partial_answer' | 'final_answer';
+	readonly role: 'user' | 'assistant';
+	readonly parts: readonly TranscriptPart[];
+}
+
+export type ServerCalls<S extends keyof Servers> = {
+	readonly [T in keyof Servers[S]['tools']]: readonly RecordedCall<Servers[S]['tools'][T]>[];
+};
+
+/**
+ * One run of a skill. A skill of a plugin under test has its `plugin` and its name within the
+ * plugin. Any other skill has no `plugin` and the name as the harness wrote it.
+ */
+export interface SkillRun {
+	readonly threadId?: string;
+	readonly plugin?: string;
+	readonly name: string;
+}
 
 export interface NativeTranscript<Entry> {
 	readonly id: string;

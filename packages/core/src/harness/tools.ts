@@ -1,5 +1,6 @@
 import type { JsonValue } from 'type-fest';
 
+import type { ResponseContent } from '#contract/mcp.ts';
 import type { ToolMetadata } from '#contract/tool.ts';
 
 import type { ResourceServer } from './resources.ts';
@@ -16,47 +17,6 @@ export interface ToolDefinition extends ToolMetadata {
 	readonly inputSchema: ObjectSchema;
 	readonly outputSchema?: ObjectSchema;
 }
-
-export interface TextContent {
-	readonly type: 'text';
-	readonly text: string;
-}
-
-export interface ImageContent {
-	readonly type: 'image';
-	readonly data: string;
-	readonly mimeType: string;
-}
-
-export interface AudioContent {
-	readonly type: 'audio';
-	readonly data: string;
-	readonly mimeType: string;
-}
-
-export interface ResourceContent {
-	readonly type: 'resource';
-	readonly resource: {
-		readonly uri: string;
-		readonly mimeType: string;
-		readonly blob: string;
-	};
-}
-
-export interface LinkContent {
-	readonly type: 'resource_link';
-	readonly uri: string;
-	readonly name: string;
-	readonly mimeType?: string;
-	readonly description?: string;
-}
-
-export type ResponseContent =
-	| TextContent
-	| ImageContent
-	| AudioContent
-	| ResourceContent
-	| LinkContent;
 
 /** The result of `tools/call`. */
 export interface ToolResponse {
