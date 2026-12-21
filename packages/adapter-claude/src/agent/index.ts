@@ -7,7 +7,7 @@ import { agentOptions } from '#settings.ts';
 
 import { observedOf } from './observed.ts';
 import { readHistories, restoreRecording } from './recording.ts';
-import { ExposedServers } from './servers.ts';
+import { exposeServers } from './servers.ts';
 import { normalizeMessages } from './transcript.ts';
 
 export async function runAgent(
@@ -29,12 +29,12 @@ export async function runAgent(
 		onTotals,
 	}: AgentRun,
 ) {
-	await using exposed = new ExposedServers(servers);
+	await using resources = new AsyncDisposableStack();
 	const { allowedDomains, ...settings } = sessionSettings(sandbox, overrides);
 	const options: Writable<SessionOptions['options']> = {
 		...agentOptions(settings),
 		cwd,
-		mcpServers: exposed.configs,
+		mcpServers: exposeServers(resources, servers),
 		forwardSubagentText: true,
 		systemPrompt: { type: 'preset', preset: 'claude_code' },
 	};
