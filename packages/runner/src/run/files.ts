@@ -104,13 +104,20 @@ export async function replaceDirectory<T>(
  * read-only plugin.
  */
 export async function removeTree(path: string) {
+	// A Windows Harness can still hold its SQLite files briefly after a failed Session.
+	const options = {
+		recursive: true,
+		force: true,
+		maxRetries: process.platform === 'win32' ? 3 : 0,
+	};
+
 	try {
-		await rm(path, { recursive: true, force: true });
+		await rm(path, options);
 	} catch (error) {
 		if (!Error.isError(error) || !('code' in error) || error.code !== 'EACCES') throw error;
 
 		await makeWritable(path);
-		await rm(path, { recursive: true, force: true });
+		await rm(path, options);
 	}
 }
 
