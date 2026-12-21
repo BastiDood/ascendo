@@ -44,7 +44,7 @@ export function codeDigests(
 
 export type CodeDigests = ReturnType<typeof codeDigests>;
 
-/** The Pin uses the digest directly. Attempts of a Generation share the same Store key. */
+/** The Pin uses the digest directly. A Judge also binds its Store key to the evidence of one Attempt. */
 export function graderDigest(inputs: JsonObject) {
 	const digest = digestValue(inputs);
 	const keys = new Memo((session: string) => digestValue({ session, grader: digest }));

@@ -8,7 +8,7 @@ import { judge, tally, type Ballot, type Judged, type JudgeContext } from './jud
 import type { Score } from './score.ts';
 
 export { codeDigests, graderSources, type CodeDigests } from './digest.ts';
-export { judgeDigests, SharedEvidence } from './judge.ts';
+export { judgeDigests, prepareEvidence } from './judge.ts';
 export type { Ballot, JudgeContext, Judged, JudgeDigests, JudgeSession } from './judge.ts';
 
 /** The run that a grader grades, so that a failure names it. */
@@ -46,9 +46,9 @@ export class GraderError extends AscendoError implements GraderFailure {
 }
 
 export async function checkGrader(
-	{ id, grader: { check } }: NamedGrader,
-	ctx: GradeContext,
 	run: GradedRun,
+	ctx: GradeContext,
+	{ id, grader: { check } }: NamedGrader,
 ) {
 	return await withFailure({ ...run, grader: id }, async () => await check(ctx));
 }
@@ -73,8 +73,8 @@ export function checkOutcome(
 	} satisfies CheckGrade;
 }
 
-export async function castJudge(id: string, ballot: Ballot, run: GradedRun, judging: JudgeContext) {
-	return await withFailure({ ...run, grader: id }, async () => await judge(id, ballot, judging));
+export async function castJudge(run: GradedRun, judging: JudgeContext, id: string, ballot: Ballot) {
+	return await withFailure({ ...run, grader: id }, async () => await judge(judging, id, ballot));
 }
 
 /**

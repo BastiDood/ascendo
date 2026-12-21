@@ -1,3 +1,4 @@
+import { hash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
@@ -9,6 +10,7 @@ import type {
 	Dispatch,
 	ServerTool,
 } from '@ascendo/core';
+import type PQueue from 'p-queue';
 import type { JsonValue } from 'type-fest';
 import { z } from 'zod';
 
@@ -87,9 +89,17 @@ export async function writeEvidence(
 }
 
 /** Readers share one pending read and one decoded collection per source for the lifetime of the Run. */
-export async function readEvidence(directory: string) {
+export async function readEvidence(queue: PQueue, directory: string) {
 	const text = await readFile(join(directory, MANIFEST), 'utf8');
-	const { histories, calls, skills, ...identity } = Manifest.parse(JSON.parse(text));
+	const value: unknown = JSON.parse(text);
+	let manifest: z.infer<typeof Manifest>;
+	try {
+		manifest = Manifest.parse(value);
+	} catch (error) {
+		throw new TypeError('Invalid Session evidence.', { cause: error });
+	}
+
+	const { histories, calls, skills, ...identity } = manifest;
 	const dispatches: Dispatch[] = [];
 	const tools: ServerTool[] = [];
 	for (const [server, listing] of Object.entries(calls)) {
@@ -99,17 +109,31 @@ export async function readEvidence(directory: string) {
 		}
 	}
 
-	return { open, calls, skills, dispatches, tools };
+	const sources = histories.map((history, index) => {
+		const path = join(directory, TRANSCRIPTS, `${index}.jsonl`);
+		return { history, path, contents: source(path) };
+	});
+	const log = source(join(directory, LOG));
+	return { open, calls, skills, dispatches, tools, transcripts };
+
+	async function transcripts() {
+		return await Promise.all(
+			sources.map(async ({ history, path, contents }) => {
+				const digest = hash('sha256', await contents());
+				return { history, path, digest };
+			}),
+		);
+	}
 
 	function open<Entry>(decode: (value: unknown) => Entry) {
-		const readLog = reader(join(directory, LOG));
+		const readLog = reader(log);
 		const transcripts = new Map<string, NativeTranscript<Entry>>();
-		for (const [index, history] of histories.entries()) {
+		for (const { history, contents } of sources) {
 			const { id } = history;
 			if (transcripts.has(id)) throw new TypeError(`Repeated transcript \`${id}\`.`);
 			transcripts.set(id, {
 				...history,
-				read: reader(join(directory, TRANSCRIPTS, `${index}.jsonl`)),
+				read: reader(contents),
 			});
 		}
 
@@ -130,9 +154,9 @@ export async function readEvidence(directory: string) {
 			},
 		} satisfies NativeSources<Entry>;
 
-		function reader(path: string) {
+		function reader(contents: () => Promise<string>) {
 			return once(async () => {
-				const text = await readFile(path, 'utf8');
+				const text = await contents();
 				const entries: Entry[] = [];
 				for (const line of text.split('\n')) {
 					if (line === '') continue;
@@ -143,5 +167,9 @@ export async function readEvidence(directory: string) {
 				return Object.freeze(entries);
 			});
 		}
+	}
+
+	function source(path: string) {
+		return once(async () => await queue.add(async () => await readFile(path, 'utf8')));
 	}
 }

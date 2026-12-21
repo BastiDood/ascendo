@@ -7,9 +7,12 @@ import PQueue from 'p-queue';
 /** One priority queue for all ready Sessions of the Invocation. */
 export class Scheduler {
 	readonly #queue: PQueue;
+	/** File reads never acquire a Session slot. All Attempts share this separate bound. */
+	readonly sources: PQueue;
 
 	constructor(concurrency: number) {
 		this.#queue = new PQueue({ concurrency });
+		this.sources = new PQueue({ concurrency });
 	}
 
 	/** Forward cancellation to the queue only while waiting. A running Session keeps its slot until settlement. */

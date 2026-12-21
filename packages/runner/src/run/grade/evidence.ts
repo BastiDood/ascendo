@@ -4,9 +4,9 @@ import type { JudgeRun } from '@ascendo/core/harness';
 import type { Recording } from '#run/history/index.ts';
 
 /** The rendering version enters the judgement key. Increment it when the visible format changes. */
-export const JUDGE_RENDERING = 1;
+export const JUDGE_RENDERING = 2;
 
-/** Relative to the shared copy. Only the transcript and Workspace are required. */
+/** Relative to the shared copy. Every Vote gets the index, normalized transcript, and Workspace. */
 export const TRANSCRIPT = 'transcript.jsonl';
 export const WORKSPACE = '+workspace';
 export const EVIDENCE_INDEX = '+evidence.json';
@@ -34,12 +34,14 @@ interface Unavailable {
 	readonly reason: string;
 }
 
-interface IndexedThread extends Thread {
+export interface IndexedThread extends Thread {
 	readonly transcript: Source<string>;
 	readonly inherited?: number;
+	/** Dispatch numbers linked by the normalized trace. */
+	readonly dispatches?: readonly number[];
 }
 
-interface NativeIndex extends Pick<Trace, 'main' | 'gaps'> {
+export interface NativeIndex extends Pick<Trace, 'main' | 'gaps'> {
 	readonly threads: readonly IndexedThread[];
 }
 

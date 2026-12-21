@@ -67,7 +67,7 @@ A capitalized term in this document has the exact meaning assigned in this secti
 
 ## Session Evidence
 
-The SDK log records the stream that a Harness receives. A native transcript holds the conversation that the Harness persisted for one thread. Both can contain evidence absent from the other. Each Harness interprets its own formats. The Runner combines the resulting events with the calls accepted by the Fake Servers into a normalized trace. Code Graders share that trace. Judges read the normalized main conversation and final Workspace.
+The SDK log records the stream that a Harness receives. A native transcript holds the conversation that the Harness persisted for one thread. Both can contain evidence absent from the other. Each Harness interprets its own formats. The Runner combines the resulting events with the calls accepted by the Fake Servers into a normalized trace. Code Graders share that trace. Judges read the normalized main conversation, scrubbed native transcripts of the main and delegated threads, Fake Server calls and results, and final Workspace. An index identifies thread relationships and gaps.
 
 ## Scope
 
