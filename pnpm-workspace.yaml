@@ -35,8 +35,6 @@ lockfile:
 
 minimumReleaseAgeExclude:
   - '@bastidood/*'
-  - tsrs@7.1.0
-  - '@tsrs/*@7.1.0'
 
 minimumReleaseAgeStrict: true
 
