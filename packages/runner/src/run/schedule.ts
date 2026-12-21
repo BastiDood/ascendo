@@ -40,7 +40,7 @@ export interface Attempts {
 
 interface AttemptWork<Session, Result> {
 	readonly cached: ReadonlyMap<number, Session>;
-	readonly run: (attempt: number) => Promise<Session>;
+	readonly run: (attempt: number, remaining: number) => Promise<Session>;
 	readonly grade: (attempt: number, session: Session) => Promise<Result>;
 	readonly onFinished: (result: Result) => void;
 	readonly interrupt: (attempt: number, error: unknown) => Result;
@@ -55,6 +55,11 @@ export async function scheduleAttempts<Session, Result>(
 	order: Scheduling['runs'],
 	{ cached, run, grade, interrupt, onFinished }: AttemptWork<Session, Result>,
 ) {
+	let fresh = 0;
+	if (order === 'sequential') {
+		for (let i = first; i <= last; ++i) if (!cached.has(i)) ++fresh;
+	}
+
 	let previous: Promise<Session> | undefined;
 	return await settleAll(
 		Array.from({ length: last - first + 1 }, async (_, index) => {
@@ -63,9 +68,12 @@ export async function scheduleAttempts<Session, Result>(
 			try {
 				const stored = cached.get(attempt);
 				if (typeof stored === 'undefined') {
-					const session = after(previous, attempt);
+					const session = after(previous, attempt, order === 'sequential' ? fresh : 1);
 
-					if (order === 'sequential') previous = session;
+					if (order === 'sequential') {
+						--fresh;
+						previous = session;
+					}
 					result = await grade(attempt, await session);
 				} else {
 					result = await grade(attempt, stored);
@@ -78,25 +86,29 @@ export async function scheduleAttempts<Session, Result>(
 		}),
 	);
 
-	async function after(dependency: Promise<Session> | undefined, attempt: number) {
+	async function after(
+		dependency: Promise<Session> | undefined,
+		attempt: number,
+		remaining: number,
+	) {
 		if (typeof dependency !== 'undefined') await dependency;
-		return await run(attempt);
+		return await run(attempt, remaining);
 	}
 }
 
 export async function castVotes<T>(
 	count: number,
 	order: Scheduling['votes'],
-	cast: (vote: number) => Promise<T>,
+	cast: (vote: number, remaining: number) => Promise<T>,
 ) {
 	const ballots: T[] = [];
-	if (voteSteps(count, order) === 2) ballots.push(await cast(1));
+	if (voteSteps(count, order) === 2) ballots.push(await cast(1, 2));
 
 	const start = ballots.length + 1;
 	const others = await settleAll(
 		Array.from(
 			{ length: count - ballots.length },
-			async (_, index) => await cast(start + index),
+			async (_, index) => await cast(start + index, 1),
 		),
 	);
 	return [...ballots, ...others];

@@ -140,7 +140,7 @@ export interface JudgeContext {
 	readonly signal: AbortSignal;
 	readonly schemaPrompt: string;
 	readonly voteOrder: Scheduling['votes'];
-	readonly slot: <T>(task: () => Promise<T>) => Promise<T>;
+	readonly slot: <T>(remaining: number, task: () => Promise<T>) => Promise<T>;
 	readonly paths: () => Promise<SessionPaths>;
 }
 
@@ -157,7 +157,7 @@ export async function judge(context: JudgeContext, id: string, ballot: Ballot) {
 	const ballots = await castVotes(
 		ballot.votes,
 		context.voteOrder,
-		async vote => await castInSlot(context, id, ballot, vote),
+		async (vote, remaining) => await castInSlot(context, id, ballot, { vote, remaining }),
 	);
 
 	return {
@@ -170,9 +170,10 @@ async function castInSlot(
 	context: JudgeContext,
 	judgeId: string,
 	{ rubric, overrides, logs }: Ballot,
-	vote: number,
+	{ vote, remaining }: { vote: number; remaining: number },
 ) {
 	return await context.slot(
+		remaining,
 		async () =>
 			await castVote({
 				...context,

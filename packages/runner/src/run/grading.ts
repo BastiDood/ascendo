@@ -19,13 +19,16 @@ import {
 } from './grade/index.ts';
 import { nameOf, sessionPathsOf } from './homes.ts';
 import type { Invocation } from './invocation.ts';
-import type { Chain } from './plan/index.ts';
+import { votePriority, type Chain, type TurnJob } from './plan/index.ts';
+import { voteSteps } from './schedule.ts';
 import { readDatabase } from './snapshot.ts';
 import { sortVersions } from './stale.ts';
 import { Store, type Entry, type StoredSession } from './store.ts';
 import { createTrace, suiteCalls } from './trace.ts';
 
-interface GradeJob extends Pick<Chain<Case>, 'votePriority' | 'voteOrder'> {
+interface GradeJob extends Pick<Chain<Case>, 'voteOrder'> {
+	readonly recording?: TurnJob<Turn>;
+	readonly gradePriority: number;
 	readonly subject: Case | Turn;
 }
 
@@ -49,12 +52,12 @@ interface GradeTarget extends GradeInput {
 export async function gradeSession(input: GradeInput, changes: StoredSession['changes']) {
 	const {
 		invocation,
-		job: { subject, votePriority },
+		job: { subject, gradePriority },
 		world,
 		directory,
 	} = input;
 	return subject.judges.length > 0 && world.length > 0
-		? await invocation.databaseGrades.run(votePriority, invocation.signal, grade)
+		? await invocation.databaseGrades.run(gradePriority, invocation.signal, grade)
 		: await grade();
 
 	async function grade() {
@@ -247,11 +250,19 @@ async function judgeAttempt(graded: GradeTarget, evidence: PreparedEvidence, jud
 		cached,
 	} = await readOrFill(graded, entry, async () => {
 		const { scheduler, versions, sandbox, signal } = invocation;
+		const steps = voteSteps(ballot.votes, job.voteOrder);
 		const { verdicts, sessions } = await castJudge(
 			graded.run,
 			{
 				voteOrder: job.voteOrder,
-				slot: async vote => await scheduler.run(job.votePriority, signal, vote),
+				slot: async (remaining, vote) =>
+					await scheduler.run(
+						typeof job.recording === 'undefined'
+							? remaining
+							: votePriority(job.recording, { steps, remaining }),
+						signal,
+						vote,
+					),
 				paths: evidence.paths,
 				schemaPrompt: evidence.schemaPrompt,
 				sandbox,

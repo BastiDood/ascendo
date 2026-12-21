@@ -14,12 +14,21 @@ const assertion: RecordingAssertion = {
 
 test('a failed ancestor blocks only its own descendants in the same Condition', () => {
 	expect.assertions(3);
-	const parent: TurnJob<string> = { turn: 'ask', condition: 'plugin', depth: 1, priority: 1 };
+	const parent: TurnJob<string> = {
+		turn: 'ask',
+		condition: 'plugin',
+		before: null,
+		judgeSteps: 0,
+		downstream: 0,
+		priority: 1,
+	};
 	const other: TurnJob<string> = { ...parent, condition: 'baseline' };
 	const child: TurnJob<string> = {
 		turn: 'grant',
 		condition: 'plugin',
-		depth: 2,
+		before: null,
+		judgeSteps: 0,
+		downstream: 0,
 		priority: 2,
 		parent,
 	};

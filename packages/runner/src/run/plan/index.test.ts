@@ -1,6 +1,6 @@
 import { assert, describe, expect, test } from 'vitest';
 
-import { planChains, type PlannedTurn } from './index.ts';
+import { votePriority, planChains, type PlannedTurn } from './index.ts';
 
 interface Turn extends PlannedTurn {
 	readonly id: string;
@@ -10,23 +10,23 @@ const greet: Turn = { id: 'greet' };
 const upload: Turn = { id: 'upload', parent: greet };
 
 describe(planChains, () => {
-	test('a longer Chain outranks the deepest job of a shorter Chain beyond 1000 Turns', () => {
+	test('counts the longest continuation of a shared root beyond 1000 Turns', () => {
 		expect.assertions(1);
 		let turn: Turn = greet;
 		for (let i = 0; i < 1001; ++i) turn = { id: String(i), parent: turn };
 
-		const [short, long] = planChains({
+		const [, long] = planChains({
 			cases: [
 				{ judges: [], continues: turn },
 				{ judges: [{ frontMatter: { votes: 1 } }], continues: turn },
 			],
 			conditions: ['plugin'],
 		});
-		assert(typeof short !== 'undefined');
+
 		assert(typeof long?.turn !== 'undefined');
 		let root = long.turn;
 		while (typeof root.parent !== 'undefined') root = root.parent;
-		expect(root.priority).toBeGreaterThan(short.priority);
+		expect(root.priority).toBe(1002 + 3 + 1);
 	});
 
 	test('counts the longest dependent sequence of Votes across Judges', () => {
@@ -38,10 +38,10 @@ describe(planChains, () => {
 		assert(typeof plain !== 'undefined');
 		assert(typeof one !== 'undefined');
 		assert(typeof many !== 'undefined');
-		expect(plain.priority).toBeLessThan(one.priority);
-		expect(one.priority).toBeLessThan(many.priority);
+		expect(plain.judgeSteps).toBeLessThan(one.judgeSteps);
+		expect(one.judgeSteps).toBeLessThan(many.judgeSteps);
 		const parallel = planChains({ cases, conditions: ['plugin'], voteOrder: 'parallel' });
-		expect(parallel[2]?.priority).toBe(one.priority);
+		expect(parallel[2]?.judgeSteps).toBe(one.judgeSteps);
 		expect(parallel[2]?.voteOrder).toBe('parallel');
 	});
 
@@ -62,7 +62,7 @@ describe(planChains, () => {
 		expect(first.turn).toBe(second.turn);
 		expect(first.turn.turn).toBe(upload);
 		expect(first.turn.parent.turn).toBe(greet);
-		expect([first.turn.depth, first.turn.parent.depth]).toStrictEqual([2, 1]);
+		expect(first.turn.parent.parent).toBeUndefined();
 	});
 
 	test('each condition has its own turn jobs', () => {
@@ -78,31 +78,71 @@ describe(planChains, () => {
 		expect(baseline.turn).not.toBe(plugin.turn);
 	});
 
-	test('the longest chain starts first and the deeper session wins a tie', () => {
+	test.for([
+		{ runs: 'sequential', voteOrder: 'first-then-parallel', expected: [9, 8, 5] },
+		{ runs: 'parallel', voteOrder: 'parallel', expected: [5, 4, 2] },
+	] as const)('includes Turn Judges and $runs Attempts', ({ runs, voteOrder, expected }) => {
 		expect.assertions(1);
+		const judges = [{ frontMatter: { votes: 3 } }];
+		const checked: Turn = { ...upload, judges };
+		const [chain] = planChains({
+			cases: [{ judges, continues: checked }],
+			conditions: ['plugin'],
+			runs,
+			voteOrder,
+		});
+		assert(typeof chain?.turn?.parent !== 'undefined');
+		expect([
+			chain.turn.parent.priority,
+			chain.turn.priority,
+			chain.turn.downstream,
+		]).toStrictEqual(expected);
+	});
 
-		const [deep, flat] = planChains({
+	test('preflight ignores Case Judges and ranks each Turn Vote on its own path', () => {
+		expect.assertions(6);
+		const one = { frontMatter: { votes: 1 } };
+		const many = { frontMatter: { votes: 3 } };
+		const parent: Turn = { id: 'check', judges: [one, many] };
+		const [plain, judged, branch] = planChains({
 			cases: [
-				{ id: 'deep', judges: [{ frontMatter: { votes: 3 } }], continues: upload },
-				{ id: 'flat', judges: [] },
+				{ judges: [], continues: greet },
+				{ judges: [many], continues: {} },
+				{ judges: [], continues: { parent } },
 			],
 			conditions: ['plugin'],
+			preflight: true,
 		});
+		assert(typeof plain?.turn !== 'undefined');
+		assert(typeof judged?.turn !== 'undefined');
+		assert(typeof branch?.turn?.parent !== 'undefined');
+		const root = branch.turn.parent;
+		expect(plain.turn.priority).toBe(judged.turn.priority);
+		expect(root.downstream).toBe(1);
+		expect(votePriority(root, { steps: 1, remaining: 1 })).toBeLessThan(root.priority);
+		expect(votePriority(root, { steps: 2, remaining: 2 })).toBeGreaterThan(root.priority);
+		expect(votePriority(root, { steps: 2, remaining: 1 })).toBeGreaterThan(
+			votePriority(root, { steps: 2, remaining: 2 }),
+		);
+		expect(branch.turn.priority).toBeGreaterThan(
+			votePriority(root, { steps: 2, remaining: 1 }),
+		);
+	});
 
-		assert(typeof flat !== 'undefined');
+	test('preflight finishes a deeper Turn first within the longest Chain', () => {
+		expect.assertions(3);
+		const [deep, short] = planChains({
+			cases: [
+				{ judges: [], continues: upload },
+				{ judges: [], continues: { id: 'other' } },
+			],
+			conditions: ['plugin'],
+			preflight: true,
+		});
 		assert(typeof deep?.turn?.parent !== 'undefined');
-
-		const order = [
-			{ id: 'greet', priority: deep.turn.parent.priority },
-			{ id: 'upload', priority: deep.turn.priority },
-			{ id: 'deep', priority: deep.priority },
-			{ id: 'deep vote', priority: deep.votePriority },
-			{ id: 'flat', priority: flat.priority },
-			{ id: 'flat vote', priority: flat.votePriority },
-		]
-			.toSorted(({ priority: a }, { priority: b }) => b - a)
-			.map(({ id }) => id);
-
-		expect(order).toStrictEqual(['deep vote', 'deep', 'upload', 'greet', 'flat vote', 'flat']);
+		assert(typeof short?.turn !== 'undefined');
+		expect(deep.turn.priority).toBeGreaterThan(deep.turn.parent.priority);
+		expect(deep.turn.parent.priority).toBeGreaterThan(short.turn.priority);
+		expect(deep.turn.downstream).toBe(0);
 	});
 });

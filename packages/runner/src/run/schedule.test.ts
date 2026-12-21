@@ -36,13 +36,15 @@ test('a stop rejects queued Sessions immediately but keeps the running slot unti
 
 describe(castVotes, () => {
 	test.for([
-		{ order: 'first-then-parallel', initial: [1] },
-		{ order: 'parallel', initial: [1, 2, 3] },
-	] as const)('preserves Vote order under $order', async ({ order, initial }) => {
-		expect.assertions(2);
+		{ order: 'first-then-parallel', initial: [1], steps: [2, 1, 1] },
+		{ order: 'parallel', initial: [1, 2, 3], steps: [1, 1, 1] },
+	] as const)('preserves Vote order under $order', async ({ order, initial, steps }) => {
+		expect.assertions(3);
+		const lengths: number[] = [];
 		const gates = Array.from({ length: 3 }, () => Promise.withResolvers<number>());
 		const started: number[] = [];
-		const result = castVotes(3, order, async vote => {
+		const result = castVotes(3, order, async (vote, remaining) => {
+			lengths.push(remaining);
 			started.push(vote);
 			const gate = gates[vote - 1];
 			assert(typeof gate !== 'undefined');
@@ -53,6 +55,7 @@ describe(castVotes, () => {
 			gate.resolve(index + 1);
 		}
 		await expect(result).resolves.toStrictEqual([1, 2, 3]);
+		expect(lengths).toStrictEqual(steps);
 	});
 
 	test('stops after a failed first Vote when the others depend on it', async () => {
@@ -69,18 +72,24 @@ describe(castVotes, () => {
 });
 
 test('cached grades and the next sequential Session can proceed before earlier grades finish', async () => {
-	expect.assertions(4);
+	expect.assertions(5);
+	const lengths: number[] = [];
 	const gate: PromiseWithResolvers<void> = Promise.withResolvers();
 	const grading: PromiseWithResolvers<void> = Promise.withResolvers();
 	const next: PromiseWithResolvers<void> = Promise.withResolvers();
 	const starts = new Map([[5, next]]);
 	const events: string[] = [];
 	const result = scheduleAttempts<number, number>({ first: 3, last: 5 }, 'sequential', {
-		cached: new Map([[4, 4]]),
+		cached: new Map([
+			[1, 1],
+			[4, 4],
+			[6, 6],
+		]),
 		onFinished(value) {
 			events.push(`done ${value}`);
 		},
-		async run(attempt) {
+		async run(attempt, remaining) {
+			lengths.push(remaining);
 			events.push(`run ${attempt}`);
 			starts.get(attempt)?.resolve();
 			await gate.promise;
@@ -98,6 +107,7 @@ test('cached grades and the next sequential Session can proceed before earlier g
 	expect(events).toStrictEqual(['run 3', 'grade 4']);
 	gate.resolve();
 	await next.promise;
+	expect(lengths).toStrictEqual([2, 1]);
 	expect(events).toContain('grade 3');
 	expect(events).not.toContain('done 4');
 	grading.resolve();
@@ -105,7 +115,8 @@ test('cached grades and the next sequential Session can proceed before earlier g
 });
 
 test('a failed parallel Session cannot release the Chain before its sibling finishes', async () => {
-	expect.assertions(3);
+	expect.assertions(4);
+	const lengths: number[] = [];
 	const sessions = Array.from({ length: 2 }, () => Promise.withResolvers<number>());
 	const [first, second] = sessions;
 	assert(typeof first !== 'undefined');
@@ -118,7 +129,8 @@ test('a failed parallel Session cannot release the Chain before its sibling fini
 		onFinished(value) {
 			finished.push(value);
 		},
-		async run(attempt) {
+		async run(attempt, remaining) {
+			lengths.push(remaining);
 			events.push(attempt);
 			const session = sessions[attempt - 1];
 			assert(typeof session !== 'undefined');
@@ -132,6 +144,7 @@ test('a failed parallel Session cannot release the Chain before its sibling fini
 			return 0;
 		},
 	});
+	expect(lengths).toStrictEqual([1, 1]);
 	expect(events).toStrictEqual([1, 2]);
 	first.reject(new Error('failed'));
 	await interrupted.promise;

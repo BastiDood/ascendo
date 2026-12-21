@@ -94,8 +94,8 @@ export async function runChain(
 	const key = sessionKey(generation);
 	return await scheduleAttempts<StoredSession, RunRecord>(attempts, runs, {
 		cached: sessions,
-		async run(attempt) {
-			return await scheduler.run(job.priority, signal, async () => {
+		async run(attempt, remaining) {
+			return await scheduler.run(remaining + job.judgeSteps, signal, async () => {
 				const paths = attemptPaths(invocation.agents, key, { attempt, runs });
 				return await runAttemptSession(invocation, job, {
 					attempt,
@@ -152,7 +152,11 @@ async function finishAttempt(
 	} = await gradeSession(
 		{
 			...graded,
-			job: { subject: job.case, votePriority: job.votePriority, voteOrder: job.voteOrder },
+			job: {
+				subject: job.case,
+				gradePriority: job.judgeSteps,
+				voteOrder: job.voteOrder,
+			},
 			directory: store.attemptDirectory(generation, attempt),
 		},
 		changes,

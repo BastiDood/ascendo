@@ -69,6 +69,7 @@ interface SharedRun extends Pick<
 	readonly startedAt: string;
 	readonly concurrency: number;
 	readonly votes: number;
+	readonly preflight: boolean;
 	/** The most runs of each case in each condition that the waves of a role plan, which the mode caps. */
 	readonly maxRuns: number;
 	readonly scheduler: Scheduler;
@@ -114,6 +115,7 @@ export async function evaluate(
 		startedAt,
 		concurrency: config.concurrency,
 		votes: config.judge.votes,
+		preflight: config.stopOnRecordingFailure,
 		maxRuns: maxRunsOf(mode, config.maxRuns),
 		scheduler: new Scheduler(config.concurrency),
 		databaseGrades: new Scheduler(config.concurrency),
@@ -140,7 +142,7 @@ export async function evaluate(
 		if (typeof conflict !== 'undefined') onEvent?.({ type: 'conflict', conflict });
 	}
 
-	if (config.stopOnRecordingFailure) {
+	if (shared.preflight) {
 		await settleAll(
 			started.flatMap(({ harness, invocation, plan }) =>
 				Array.from(
@@ -190,6 +192,7 @@ async function startHarness(
 		directory,
 		concurrency,
 		votes,
+		preflight,
 		scheduler,
 		databaseGrades,
 		plugins: copies,
@@ -256,7 +259,13 @@ async function startHarness(
 		}),
 	};
 
-	const chains = planChains({ cases, conditions: CONDITIONS, voteOrder: invocation.voteOrder });
+	const chains = planChains({
+		cases,
+		conditions: CONDITIONS,
+		runs: invocation.runs,
+		preflight,
+		voteOrder: invocation.voteOrder,
+	});
 	return {
 		harness: harness.id,
 		invocation,

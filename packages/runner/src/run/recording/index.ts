@@ -10,7 +10,7 @@ import { copyRecording, openRecording, type Recording } from '#run/history/index
 import { nameOf, sessionPathsOf } from '#run/homes.ts';
 import type { Invocation } from '#run/invocation.ts';
 import { lockChain } from '#run/lock/index.ts';
-import type { TurnJob } from '#run/plan/index.ts';
+import { votePriority, type TurnJob } from '#run/plan/index.ts';
 import { workspaceOf } from '#run/snapshot.ts';
 
 import { evaluateAssertions } from './assertions.ts';
@@ -87,11 +87,12 @@ export async function recordTurn(
 /** Check the exact Recording under its Chain lock before any descendant can resume it. */
 async function validateRecording(
 	invocation: Invocation,
-	{ turn, condition, priority }: TurnJob<Turn>,
+	job: TurnJob<Turn>,
 	{ directory, ddl, changes, digest: resume }: Recording,
 	generation: Generation,
 	fresh: boolean,
 ) {
+	const { turn, condition, judgeSteps } = job;
 	let key = sessionKey(generation);
 	if (turn.judges.length > 0 || turn.graders.some(({ grader }) => grader.cache)) {
 		const { digest } = await digestSnapshot(directory, GRADING_FILES, workspaceOf(directory));
@@ -101,7 +102,12 @@ async function validateRecording(
 	const { graders, errors } = await gradeSession(
 		{
 			invocation,
-			job: { subject: turn, voteOrder: invocation.voteOrder, votePriority: priority },
+			job: {
+				subject: turn,
+				voteOrder: invocation.voteOrder,
+				recording: job,
+				gradePriority: votePriority(job, { steps: judgeSteps }),
+			},
 			directory,
 			key,
 			run: { case: turnKey(turn), condition, attempt: 1 },
