@@ -51,6 +51,7 @@ The Suite and Case use the same nested `session`, `judge`, and `grader` sections
 - `harness.judge` is an optional field of a Harness. It names the Harness whose Sessions cast the Votes. It can be the same adapter with other settings or another adapter. Without it, the Harness judges its own Runs with its own settings.
 - `database` is the optional database adapter of the Fake Servers (see [Fake Servers](#fake-servers)).
 - `concurrency` is the most Sessions that run at the same time: agent Sessions, Votes, and Recordings together. It defaults to 1.
+- `stopOnRecordingFailure` defaults to `false`. When enabled, the Runner resolves all selected Recordings across Harnesses before any Case Attempt starts. A failed assertion, Grader error, or Recording failure stops the Invocation. The reports retain completed checks and costs. No Case contributes a score. Successful Recordings are shared with the Waves.
 - `maxRuns` is the most Runs of each Case in each Condition that the Waves of `full` plan for a Role. It defaults to 5. It is at least 3.
 - `judge.votes` sets the default number of Votes per Judge per Run. It defaults to 1 and must be a positive integer.
 - `grader.zeroOnFailure` defaults to `false`. It independently controls Run Score zeroing.
@@ -149,7 +150,13 @@ The front matter of a Case is either a root shape or a continuing shape. The roo
 
 ### Conversations
 
-A Conversation is a tree of Turns. Each `<turn>.md` holds one user message. Its front matter can set `after: <turn>` to continue another Turn of the same Conversation. It can also set the overrides of a Harness. A root Turn can set `session.plugins` and `session.servers`. A child Turn loads the Plugin Set and gets the Server Set of its parent.
+A Conversation is a tree of Turns. Each `+conversations/<conversation>/<turn>/+prompt.md` holds one user message. Its front matter can set `after: <turn>` to continue another Turn of the same Conversation. It can also set the overrides of a Harness. A root Turn can set `session.plugins` and `session.servers`. A child Turn loads the Plugin Set and gets the Server Set of its parent.
+
+Each Turn can have its own `+graders/`. Code Graders and Judges use the same files and evidence as a Case. They check only the selected Recording. A score of 1 passes. A Judge needs a strict majority of passing Votes. A code assertion accepts `check` and optional `cache`. A Judge accepts `votes` and `harness`. Discovery rejects `weight`, `zeroOnFailure`, and `enforcement` on either. The Runner checks the Recording once per Invocation before any descendant resumes it. A Turn without assertions needs no grading.
+
+The Store keeps the Workspace changes in `meta.json`. The Recording directory holds `grades/` and `judges/` under the same reuse rules as an Attempt. Assertion keys cover the selected Recording, its grading evidence, and its Workspace changes. The Pin definition of a descendant includes the assertions of its ancestors. Editing an assertion does not require a new Session.
+
+A failed assertion or Grader error keeps the Recording for inspection. It blocks all dependent Turns and Cases in that Condition. The Runner continues independent branches by default. Set `stopOnRecordingFailure` to `true` to stop before any Case runs. The report lists each assertion in `turnAssertions` with its Condition, Generation, checks, and blocked Case IDs. Under the default policy, affected Roles stop after the First Wave. They retain Case results and omit Role summaries and Verdicts for both live and Pin comparisons. A report with blocked Cases cannot become a Pin. No assertion contributes a Run or a score to a Case.
 
 The first Turn identifies a start for [scoring](./src/run/score/ARCHITECTURE.md#assumptions). Every descendant Case shares that start. Separate root Turns in the same Conversation count as distinct starts. A common setup Turn can express dependence only when the task permits a preceding exchange. It runs in each Condition and becomes part of the history.
 
@@ -295,7 +302,9 @@ The Harness that runs the Case controls when Runs of one Session Key can start. 
 - Codex submits all Runs of a Session Key in the Wave independently. Each Judge submits all its Votes together. Each Session still needs a slot.
 - A Harness that declares no scheduling policy follows the same rules as Claude Code.
 
-A waiting Session with a higher priority starts first. The priority is the length of the longest chain of Sessions through the job. The deeper job wins a tie. Judging adds one step if the Case has Judges. It adds a second step only if a Judge must wait for its first Vote before it can submit more Votes.
+A waiting Session on the longest remaining dependency path starts first. Each shared Turn counts its own Session, its longest sequence of dependent Votes, and the longest continuation through a selected Case. The Runner estimates that continuation from the First Wave until it opens the Generation. Within a Wave only fresh sequential Runs add steps to one another. Parallel Runs contribute one step. Each Judge of a Turn or Case adds a second step only when more Votes depend on its first Vote. Independent Judges can run together.
+
+The preflight for `stopOnRecordingFailure` gives priority to the longest path from the opening Turn through validation of a selected Recording. Each path counts Recording Sessions and dependent Turn Votes. Later Sessions on equally long paths go first. Case Runs and Case Judges enter the schedule only after all starting Recordings pass.
 
 A stop immediately removes the waiting Sessions of each affected Harness from the queue. They reject with the reason for the stop without taking a slot. A running Session keeps its slot through cleanup. The report orders the Runs by Case, Condition, and Attempt. The order in which the Runs finish does not change this order.
 

@@ -22,7 +22,7 @@ A capitalized term in this document has the exact meaning assigned in this secti
 | World              | The start state of the Fake Server databases: rows and faults.                                                                                                                                                                        |
 | Workspace          | The files in the working directory of the agent at the start of a Session.                                                                                                                                                            |
 | Conversation       | A tree of Turns that shares one World and one Workspace. A Case can continue a Turn instead of starting from a World.                                                                                                                 |
-| Turn               | One user message of a Conversation. Ascendo records it once for each Generation of its Chain. Every Case that continues it resumes its Recording.                                                                                     |
+| Turn               | One user message of a Conversation. Ascendo records it once for each Generation of its Chain. Only Recordings that pass every declared Turn assertion can be resumed.                                                                 |
 | Recording          | The stored Session of a Turn together with its Workspace and databases after the Turn. It is the fixed start of each Turn and Case that continues it.                                                                                 |
 | Fake Server        | A stand-in for an MCP server that the user installed. It has its own database and can expose Tools and Resources.                                                                                                                     |
 | Server Set         | The Fake Servers that the Sessions of a Case or a Turn get. Both Conditions get the same Server Set.                                                                                                                                  |
@@ -66,6 +66,8 @@ A capitalized term in this document has the exact meaning assigned in this secti
 **Selective Confirmation** means collecting extra Runs for Cases chosen by their earlier results to check a suspected failure. Pooling those Runs with the original Runs can bias the estimated gain. Ascendo sizes Waves by Role and does not perform Selective Confirmation.
 
 ## Session Evidence
+
+A Turn assertion is a Grader on the selected Recording. Its result controls whether that branch can continue in that Condition. The report keeps these results separate from Case statistics. A blocked Case leaves its Role incomplete and prevents pinning the report.
 
 The SDK log records the stream that a Harness receives. A native transcript holds the conversation that the Harness persisted for one thread. Both can contain evidence absent from the other. Each Harness interprets its own formats. The Runner combines the resulting events with the calls accepted by the Fake Servers into a normalized trace. Code Graders share that trace. Judges read the normalized main conversation, scrubbed native transcripts of the main and delegated threads, Fake Server calls and results, final Workspace, and final SQLite snapshots with schema references for connected Fake Servers. An index identifies thread relationships and gaps.
 
@@ -165,7 +167,7 @@ flowchart TB
     evals["evals/"]
     config["+config.ts: the settings and the Harnesses"]
     servers["+servers/{server}/: +schema.ts, +schema.sql, +resources.ts, {tool}/+tool.ts, and {tool}/+handler.ts"]
-    conversations["+conversations/{conversation}/: +world.ts, +workspace/, and one {turn}.md per Turn"]
+    conversations["+conversations/{conversation}/: +world.ts, +workspace/, and {turn}/+prompt.md and optional {turn}/+graders/"]
     cases["+cases/{group}/.../{case}/"]
     prompt["+prompt.md: the first user message and the front matter of the Case"]
     world["+world.ts and +workspace/: the start state"]

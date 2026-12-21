@@ -13,3 +13,7 @@ Grader Comparisons follows Grader Pass Rates. Each row names the Case and Grader
 Root Recordings gives the count of distinct first Recordings per Condition and the number of counted Cases that continue a Turn. When Cases share a first Turn, the report gives the largest number that share a common ancestor Turn out of all counted Cases. Distinct Starts counts each first Turn once and each standalone Case once. The Verdict interval accounts for shared starts. A single shared start explains why more Runs cannot resolve the Verdict. For shared starts the Wave guidance explains that planning also checks the spread across Cases.
 
 Literal backticks delimit commands, flags, settings, globs, paths, and identifiers in the rendered lines. Raw calls, Tool outputs, Session errors, and Grader rationales keep the text they carry.
+
+## Turn Assertions
+
+The terminal appends Turn Assertions after the other sections. It lists the checks of each Recording and any Cases they block. An incomplete Role shows the available Case means without a Verdict.

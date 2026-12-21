@@ -53,3 +53,7 @@ The package entry loads the renderer on the first nonempty batch of reports. A c
 - In the workspace each fresh Invocation builds the browser assets in memory. A Node load hook compiles the server components from the current sources of the reporter and `@ascendo/ui`. Editing either package takes effect on the next Invocation without a watcher.
 - At publication the build compiles the server components and embeds the matching browser assets in the package. The installed reporter renders the supplied report at runtime. It loads no compiler and registers no Node hook.
 - The build takes the UI components from source. The reporter declares the runtime imports of those components directly. Its public declarations require no component sources or DOM types.
+
+## Turn Assertions
+
+The Turn Assertions section precedes Verdicts only when a check fails or errors. Passing checks stay in the saved report. The HTML retains every Vote of a failed Judge. The section starts open. Each Turn starts collapsed. Each summary counts failed and errored checks across Conditions. It counts each skipped Case once. Expand a Turn to inspect each Condition and open its skipped Cases. Affected Roles have no Verdict.
