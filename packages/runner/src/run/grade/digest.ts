@@ -11,12 +11,15 @@ import {
 } from '#run/digest/index.ts';
 import type { Case } from '#run/discover/index.ts';
 import { ifExists } from '#run/files.ts';
-import type { DigestedServer } from '#run/invocation.ts';
 import { Memo } from '#run/memo.ts';
+import type { Server } from '#run/servers/index.ts';
 import { NORMALIZATION_VERSION } from '#run/trace.ts';
 
 /** The trace lists the Tools of every Fake Server even outside the Server Set. */
-export function codeDigests(servers: ReadonlyMap<string, DigestedServer>, source: GraderSources) {
+export function codeDigests(
+	servers: ReadonlyMap<string, { readonly server: Server }>,
+	source: GraderSources,
+) {
 	const trace = digestValue({
 		normalization: NORMALIZATION_VERSION,
 		tools: servers
