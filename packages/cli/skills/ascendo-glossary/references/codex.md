@@ -24,7 +24,7 @@ harness:
     allowedDomains: []
 ```
 
-Codex uses its experimental network proxy for listed hosts. Programs that ignore the proxy may fail. A Judge cannot use this setting. The agent can write the Workspace and read installed Plugins. Programs outside the system paths may be unavailable.
+Codex uses its experimental network proxy for listed hosts. Programs that ignore the proxy may fail. A Judge cannot use this setting. The agent can write the Workspace and its temporary directory. It can read installed Plugins. Programs outside the system paths may be unavailable.
 
 A Judge runs read-only with search disabled. Its front matter accepts only `model` and `effort` as Codex overrides. Codex reports tokens without a price.
 
