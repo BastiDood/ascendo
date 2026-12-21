@@ -8,12 +8,6 @@ export class Memo<Key, Value> {
 	}
 
 	get(key: Key) {
-		const known = this.#values.get(key);
-		if (typeof known !== 'undefined') return known;
-
-		const value = this.#compute(key);
-		this.#values.set(key, value);
-
-		return value;
+		return this.#values.getOrInsertComputed(key, this.#compute);
 	}
 }

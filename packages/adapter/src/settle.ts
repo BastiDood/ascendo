@@ -11,3 +11,12 @@ export function settledValue<Value>(result: PromiseSettledResult<Value>) {
 	if (result.status === 'rejected') throw result.reason;
 	return result.value;
 }
+
+/** Start work on first use. Concurrent callers share its result or failure. */
+export function once<T>(start: () => Promise<T>) {
+	let pending: Promise<T> | undefined;
+	return async () => {
+		pending ??= Promise.try(start);
+		return await pending;
+	};
+}
