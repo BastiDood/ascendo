@@ -15,11 +15,11 @@ Some harnesses do rerun selectively. For instance, [`agent-eval`](https://github
 
 Ascendo addresses each of the problems above:
 
-- **Significant Verdicts:** each verdict tests whether a change in score exceeds the noise between runs. Otherwise, the verdict is `INCONCLUSIVE`.
-- **Adaptive Sample Sizes:** `asc run full` plans a second wave of runs. It adds only as many runs as each verdict needs (up to the configured `maxRuns`) for 80% statistical power.
-- **Targets and Canaries:** Targets check that your plugin helps. Canaries check that it breaks nothing that already worked. Each role gets its own verdict.
+- **Significant verdicts:** each verdict tests whether a change in score exceeds the noise between runs. Otherwise, the verdict is `INCONCLUSIVE`.
+- **Adaptive sample sizes:** `asc run full` plans a second wave of runs. It adds only as many runs as each verdict needs (up to the configured `maxRuns`) for 80% statistical power.
+- **Targets and canaries:** Targets check that your plugin helps. Canaries check that it breaks nothing that already worked. Each role gets its own verdict.
 - **Pins:** CI compares each `asc run` with a committed pin to catch improvements and regressions. The report also compares the runs without your plugin against the pin. A drop in that baseline points at an update of the agent runtime (e.g., a new model), not a plugin regression.
-- **Read-Tracked Run Caching:** each run records which parts of your plugin it read. A later `asc run` reuses the runs of a case until you change one of those parts or the case itself. Editing a grader rescores the stored runs.
+- **Read-tracked run caching:** each run records which parts of your plugin it read. A later `asc run` reuses the runs of a case until you change one of those parts or the case itself. Editing a grader rescores the stored runs.
 
 > [!IMPORTANT]
 > Currently, only Claude Code (via [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview)) and [Codex SDK](https://learn.chatgpt.com/docs/codex-sdk) are supported.
@@ -113,7 +113,9 @@ multiplying quantity by unit price. FAIL otherwise.
 asc run lite
 ```
 
-`asc run lite` runs every case 3 times with your plugin + 3 times without it. It grades every run, then it gives a verdict for each role: whether your plugin improved, sustained, or regressed the score. Fix the cases until their runs pass and fail for the intended reasons. Ascendo stores every run in `.ascendo/store/`, so your agent can investigate the transcripts. A later `asc run` reuses the runs that your changes did not affect.
+`asc run lite` runs every case 3 times with your plugin + 3 times without it. It grades every run, then it gives a verdict for each role: whether your plugin improved, sustained, or regressed the score. Fix the cases until their runs pass and fail for the intended reasons.
+
+Ascendo stores every run in `.ascendo/`. Your agent can investigate the transcripts there. A later `asc run` reuses the runs that your changes did not affect. Commit `.ascendo/` to let your teammates reuse them too. Read [what you share](https://ascendo.run/docs/cache-reuse/#share-the-cache-with-your-team) before you commit it to a public repository.
 
 ```sh
 asc run full
