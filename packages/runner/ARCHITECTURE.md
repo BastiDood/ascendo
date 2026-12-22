@@ -659,12 +659,24 @@ The suite report of each Harness is a versioned JSON document that `@ascendo/rep
 
 Each Invocation adds a report. Only the clean operation deletes one. It deletes reports, raw logs, and leftover Pin writes below `.ascendo/local/`. It deletes every leftover below `staging/` of each Store. It keeps the Pins: they are the deliberate reference. Retaining a new Pin needs a local report. Listing and selecting retained Pins need neither reports nor the Store. Only the sync operation owns the generated types. The clean operation therefore keeps them.
 
-The clean operation also deletes the evidence of the Store that the current Suite no longer uses. A Chain is in use when `asc run full` of the whole current Suite would compute its Chain Key: every Case, both Conditions, and every Harness. The clean operation computes the keys with the planning pass of `asc run`. It discovers the Suite and computes the keys. It runs no Session, writes nothing, and starts no Harness. A Case that continues a Turn gets a Chain Key from each kept Recording of the Turn. By default, every stored Recording is kept. A run computes the Chain Keys below the one Recording that it chooses. A revert can make another one the chosen Recording again. Nothing in the Store of a Harness that the configuration no longer lists is in use, its plans included.
+### Cleaning
 
-- By default, it keeps every Generation of a Chain in use and every plan of a Harness that the configuration lists. The Chain Key covers everything but private Tool implementations and on-demand Excerpts. A Generation whose Observations no longer hold thus becomes valid again when its Plugin is reverted. The Store keeps the evidence that such a revert reuses.
-- With `--aggressive`, it keeps only the Generation of each Chain in use that the next Invocation chooses. It keeps none when no Generation is valid. Only the Chains below the kept Recording of a Turn are in use. It keeps only the plans whose keys come from the chosen Generations: the plan of each Role of the whole Suite. It thus gives up the reuse after a revert to free disk.
+The clean operation never asks a question. Each kind names one thing to delete. The kinds go from what costs nothing to get back to what costs the most:
 
-It deletes the raw logs of each deleted entry with it.
+| Kind          | Deletes                                                                                                                                                                      |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `logs`        | everything in `.ascendo/+local/` except the Evidence, the Resume Data, and the generated types, each part of a Session without a record, and abandoned temporary directories |
+| `unused`      | each Session whose Chain Key `asc run full` of the whole current Suite would not compute                                                                                     |
+| `superseded`  | those and each Session of a Chain in use that the next Invocation would not reuse                                                                                            |
+| `transcripts` | the Evidence and the Resume Data of every Session                                                                                                                            |
+
+A plan lists the paths of a kind before anything is deleted. The measurement of all kinds reads the same plans. It thus shows what a deletion would free. `logs` names what it keeps. A new directory in `+local/` is therefore cheap to rebuild unless someone lists it.
+
+A temporary directory with a random name holds its own lock file. `logs` deletes a temporary directory of any project when nothing holds its lock.
+
+The operation keeps the Pins and the generated types. For `unused` and `superseded`, it computes the Chain Keys with the planning pass of `asc run`. It runs no Session and starts no Harness. A Case that continues a Turn has a Chain in use below each kept Recording of the Turn. A Harness that the configuration no longer lists has no Chain in use.
+
+`superseded` gives up the reuse after a revert to free disk. The operation leaves what the deleted Sessions of a kept Chain observed in `+reached/`. In a shared cache, a deletion reaches the team with the next commit. A Session that a teammate still needs on another branch then runs again there.
 
 ## Generated Types
 
@@ -676,7 +688,9 @@ TypeScript cannot read the file system. The sync operation writes the declaratio
 - The types are not committed. `asc sync` rebuilds them in milliseconds.
 - The sync operation fails when the Suite is not a directory.
 - Each sync replaces the generated declaration atomically. If two syncs overlap, the last replacement wins.
-- It also writes `.ascendo/.gitignore`. The file is part of the generated output. Ascendo rewrites it on every sync. The author therefore does not edit it. Only the sync operation generates the types and `.ascendo/.gitignore`. Other commands do not.
+- It also writes two files for Git. Every sync rewrites them. The author does not edit them.
+  - `.ascendo/.gitignore` follows from `--share`.
+  - `.ascendo/.gitattributes` keeps Git from changing line endings in the cache. It also marks the cache as generated. GitHub then collapses it in a diff.
 
 ## Errors
 

@@ -8,24 +8,36 @@ Node.js 26.5.0 is the first release with both text imports and the Map methods u
 
 ## Commands
 
-| Command                      | Effect                                                                                                                                                                        |
-| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `asc mcp`                    | Start the optional Ascendo MCP server over stdio.                                                                                                                             |
-| `asc list [globs...]`        | Lists each Pending Case in the selection.                                                                                                                                     |
-| `asc run lite [globs...]`    | Runs the First Wave of the selected Cases.                                                                                                                                    |
-| `asc run full [globs...]`    | Runs both Waves of the selected Cases.                                                                                                                                        |
-| `asc pin set <harness> [id]` | Selects a retained Pin or retains and selects an eligible local report by ID or unique prefix. Omit the ID for the latest eligible local report by start time.                |
-| `asc pin list <harness>`     | Lists evaluation times and full report IDs in chronological order. Marks the current Pin.                                                                                     |
-| `asc sync`                   | Writes the generated types of the Fake Servers and `.ascendo/.gitignore`.                                                                                                     |
-| `asc clean`                  | Deletes the reports, their HTML pages, the raw logs, the leftovers of interrupted writes, and the evidence of the Store that the current Suite no longer uses. The Pins stay. |
+| Command                      | Effect                                                                                                                                                         |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `asc mcp`                    | Start the optional Ascendo MCP server over stdio.                                                                                                              |
+| `asc list [globs...]`        | Lists each Pending Case in the selection.                                                                                                                      |
+| `asc run lite [globs...]`    | Runs the First Wave of the selected Cases.                                                                                                                     |
+| `asc run full [globs...]`    | Runs both Waves of the selected Cases.                                                                                                                         |
+| `asc pin set <harness> [id]` | Selects a retained Pin or retains and selects an eligible local report by ID or unique prefix. Omit the ID for the latest eligible local report by start time. |
+| `asc pin list <harness>`     | Lists evaluation times and full report IDs in chronological order. Marks the current Pin.                                                                      |
+| `asc sync`                   | Writes the generated types of the Fake Servers and the Git setup of `.ascendo/`.                                                                               |
+| `asc clean`                  | Shows what each cleanup would free and what the User would lose. It deletes nothing.                                                                           |
+| `asc clean logs`             | Deletes the reports, their HTML pages, the raw logs, and the leftovers of interrupted writes.                                                                  |
+| `asc clean unused`           | Deletes the Sessions that the current Suite cannot reach.                                                                                                      |
+| `asc clean superseded`       | Deletes every Session that the next Invocation would not reuse.                                                                                                |
+| `asc clean transcripts`      | Deletes the Evidence and the Resume Data of every Session. The results stay.                                                                                   |
 
 Each Runner command passes the current directory to the Runner as the project root. Put options after the complete command path. For example, `asc run lite --suite checks --marketplace plugins --refresh plugin tracker` selects the Group `tracker`. Ctrl+C aborts the Invocation. A second Ctrl+C ends the process as usual.
 
-`--suite <dir>` names the Suite and defaults to `./evals`. `--marketplace <dir>` names the Plugin Source and defaults to the current directory. Both apply to `run`, `list`, and `clean`. Only `--suite` applies to `sync`. Neither applies to `pin` or `mcp`. A command rejects an explicit option that does not apply to it.
+`--suite <dir>` names the Suite and defaults to `./evals`. `--marketplace <dir>` names the Plugin Source and defaults to the current directory. Both apply to `run`, `list`, `clean`, `clean unused`, and `clean superseded`. Only `--suite` applies to `sync`. Neither applies to `pin` or `mcp`. A command rejects an explicit option that does not apply to it.
 
 `--refresh <scope>` replaces the stored Generations of the selected Chains. The scopes `baseline` and `plugin` replace Chains in the named Condition. The scope `all` replaces Chains in both Conditions. A replaced Chain starts at Generation 1. Without `--refresh` the Invocation reuses valid Generations.
 
-`asc clean --aggressive` keeps only the Generations that the next Invocation reuses and the plans of a `full` Invocation of the whole Suite.
+`asc sync --share <level>` chooses which files of the cache to commit:
+
+- `pins` takes only the Pins.
+- `results` adds what decides a Verdict without any quoted text.
+- `transcripts` adds the Evidence. It is the default.
+
+The choice belongs in the `prepare` script of the project. Every sync writes it again. The command prints what is ready to commit.
+
+The subcommands of `asc clean` go from what costs nothing to get back to what costs the most. The help of each one names the loss. A team that shares the cache loses the same Sessions with the next commit. No subcommand asks a question. The bare command therefore deletes nothing.
 
 The checkout lock is shared by `asc run` through its HTML pages and by `asc pin list` through its listing. Both wait for exclusive holders. Changes of selection, `asc list`, and `asc clean` require exclusive access and fail immediately if busy. `asc sync` takes no lock.
 
@@ -43,7 +55,7 @@ When a Second Wave increases the planned total, `asc run full` announces the new
 
 The HTML reporter is an optional peer. When the project installs it, `asc run` also writes a page of each report below `.ascendo/local/html/harnesses/<harness>/` with the name of the JSON report and the extension `.html`. If the package or a dependency is missing during import, the command prints installation instructions to standard error and skips the pages. The renderer must load before any Session starts when the package import succeeds. Other import errors fail the Invocation. The Runner owns the output directory and deletes the pages during `asc clean`. A page marks an Attempt with a Disclosure by a disclosure icon next to the pessimization icon. Its legend explains both icons.
 
-`asc clean` prints the number of deleted Sessions with their size in decimal units and each deleted directory below `.ascendo/local/`.
+Each cleanup prints what it deleted, the freed size in decimal units, and the number of deleted Sessions.
 
 `asc pin` warns when the Pin of a Harness mixes Sessions or Votes of several Harness versions.
 

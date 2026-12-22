@@ -14,6 +14,13 @@ A refresh also replaces the Recordings that the selected Cases continue in the r
 
 ## Disk Space
 
-Only clean with authorization. Use `asc clean` or `ascendo:clean_artifacts`. Cleanup affects the entire project even with a custom `suite`. It deletes the reports, their HTML pages, the raw logs, and the stored Runs that the current Suite no longer uses. It keeps the Pins. Before pinning after cleanup, obtain a new whole-Suite `full` report for review.
+Run `asc clean` to see how much each cleanup would free. It deletes nothing. Every other cleanup needs authorization. Name the loss when you ask:
 
-By default, `asc clean` keeps every stored Run of the current Cases. A revert of a plugin edit thus reuses the Runs from before the edit. Use `asc clean --aggressive` to keep only evidence reusable by a whole-Suite `full` Invocation. It frees more disk. A later revert runs those Cases again.
+| Cleanup       | Loss                                                                                                   |
+| ------------- | ------------------------------------------------------------------------------------------------------ |
+| `logs`        | Reports, HTML pages, and raw logs. No Run is lost. Pinning then needs a new whole-Suite `full` report. |
+| `unused`      | Runs that the current Suite cannot use. Another branch may need them.                                  |
+| `superseded`  | Every Run that the next `full` Invocation would not reuse. Reverting an edit then costs money again.   |
+| `transcripts` | Rationales, transcripts, and databases. All scores stay. Editing a Grader then runs the agent again.   |
+
+Use `asc clean <cleanup>` or `ascendo:clean_artifacts`. Cleanup affects the entire project even with a custom `suite`. Check `.ascendo/.gitignore` first. If the team commits `.ascendo/+cache/`, a deletion reaches the whole team with the next commit.

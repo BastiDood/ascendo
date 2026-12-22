@@ -52,7 +52,9 @@ To select a reviewed report with `set_pin`, replace both IDs in this example.
 
 Omit `id` to select the [latest eligible report](/docs/reports/#promote-an-accepted-report). Review the report before changing a pin.
 
-Pass `suite` and `marketplace` to list, run, or clean when your [paths](/docs/configuration/) differ from the defaults. Sync accepts only `suite`. Cleanup deletes local reports across the project even when you specify a suite. It preserves pins. Check [what you can reuse](/docs/cache-reuse/#refresh-or-clean) before setting `aggressive` to `true`.
+Pass `suite` and `marketplace` to list or run when your [paths](/docs/configuration/) differ from the defaults. Sync accepts `suite` and `share`.
+
+The `logs` cleanup deletes the local reports of the whole project. It keeps the pins and the stored runs. Check [what the other cleanups delete](/docs/cache-reuse/#refresh-or-clean) before choosing `unused`, `superseded`, or `transcripts`. Only `unused` and `superseded` accept `suite` and `marketplace`.
 
 ## Follow an Evaluation
 

@@ -1,0 +1,128 @@
+---
+import DiagramTab from '#features/docs/diagram-tab.astro';
+import DiagramTabs from '#features/docs/diagram-tabs.astro';
+import Outcomes from '#features/docs/outcomes.astro';
+import Entry from '#features/file-tree/entry.astro';
+
+const NOTHING = { text: 'Full price because no run is shared.', tone: 'costly' } as const;
+
+/** What each task costs at each level. */
+const TASKS = [
+	{
+		name: 'Run the Same Suite',
+		costs: {
+			transcripts: { text: 'Free because every run is reused.', tone: 'free' },
+			results: { text: 'Free because every run is reused.', tone: 'free' },
+			pins: NOTHING,
+		},
+	},
+	{
+		name: 'Edit a Skill',
+		costs: {
+			transcripts: { text: 'Only the cases that read the skill.', tone: 'partial' },
+			results: { text: 'Only the cases that read the skill.', tone: 'partial' },
+			pins: NOTHING,
+		},
+	},
+	{
+		name: 'Edit a Grader',
+		costs: {
+			transcripts: { text: 'At most the votes of a judge.', tone: 'partial' },
+			results: { text: 'New runs because the transcripts are missing.', tone: 'costly' },
+			pins: NOTHING,
+		},
+	},
+	{
+		name: 'See Why a Run Failed',
+		costs: {
+			transcripts: { text: 'Free because the transcript is shared.', tone: 'free' },
+			results: { text: 'Not possible without the transcript.', tone: 'partial' },
+			pins: { text: 'Not possible without the run.', tone: 'partial' },
+		},
+	},
+] as const;
+
+/** The default comes first. Each later level takes less. */
+const LEVELS = [
+	{
+		label: 'transcripts',
+		why: 'The default. You commit the whole run. A teammate can read it and grade it again.',
+	},
+	{
+		label: 'results',
+		why: 'You commit the scores and the cost but no text that an agent, a tool, or a grader wrote.',
+	},
+	{
+		label: 'pins',
+		why: 'You commit only your reference reports. Every teammate pays for their own runs.',
+	},
+] as const;
+---
+
+<DiagramTabs legend="Choose a Value for --share" class="grid-cols-3">
+	{LEVELS.map(({ label, why }, level) => {
+		const results = level <= 1;
+		const transcripts = level === 0;
+		return (
+			<DiagramTab
+				name="share"
+				value={label}
+				checked={transcripts}
+				label={label}
+				code={true}
+				description={why}
+				class="row-start-2"
+			>
+				<div class="grid gap-6 p-4 @xl:grid-cols-[3fr_2fr] @xl:p-5">
+					<div>
+						<strong class="font-semibold">Committed Files</strong>
+						<ul class="mt-2">
+							<Entry name=".ascendo/">
+								<Entry name="+pins/" shared={true} note="Your Reference Reports" />
+								<Entry name="+cache/" shared={results}>
+									<Entry
+										name="+session.json"
+										shared={results}
+										note="Cost, Time, and a Digest of Each Read File"
+									/>
+									<Entry
+										name="+scores/"
+										shared={results}
+										note="Scores and Judge Votes"
+									/>
+									<Entry
+										name="+evidence/"
+										shared={transcripts}
+										note="Transcript, Rationales, Databases, and Changed Files"
+									/>
+								</Entry>
+								<Entry name="+local/" shared={false}>
+									<Entry
+										name="+recordings/"
+										shared={false}
+										note="What Resumes a Conversation"
+									/>
+									<Entry
+										name="+evidence/"
+										shared={false}
+										note="Transcripts with Git Files"
+									/>
+									<Entry name="+logs/" shared={false} note="Raw Logs" />
+									<Entry
+										name="+reports/"
+										shared={false}
+										note="Reports of Every Evaluation"
+									/>
+								</Entry>
+							</Entry>
+						</ul>
+					</div>
+					<Outcomes
+						title="What a Teammate Pays"
+						items={TASKS.map(({ name, costs }) => ({ name, ...costs[label] }))}
+					/>
+				</div>
+			</DiagramTab>
+		);
+	})}
+</DiagramTabs>

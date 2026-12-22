@@ -5,9 +5,11 @@ section: Reading Results
 order: 3
 ---
 
+import Cleanups from './cleanups.astro';
 import CacheHierarchy from './hierarchy/index.astro';
 import InvalidationByEdit from './invalidation-by-edit.astro';
 import GenerationHistory from './generation-history.astro';
+import ShareLevels from './share-levels.astro';
 
 Repeating an agent [session](/docs/glossary/#session) costs tokens and can produce a different answer. When you revise a rubric, grading the original answers isolates the effect of the new criteria from variation between [runs](/docs/glossary/#run).
 
@@ -83,9 +85,64 @@ What happens if you undo a handler edit? Suppose three sessions used the origina
 
 `asc run full` can reuse attempts from `asc run lite` or an interrupted evaluation. Case selection globs do not affect the chain key.
 
-- The baseline condition can resume a partial first [wave](/docs/glossary/#wave). The plugin condition requires [at least three completed attempts](/docs/verdicts/#reused-runs) in a matching generation. Turn recordings have no minimum.
-- Missing and errored attempts run again.
-- Ascendo stores the [wave plan](/docs/verdicts/#run-planning) for each role. The same first-wave generations and run limit retain the planned run count across grader edits. Raising the limit can add runs without repeating the first wave.
+- A stopped evaluation continues where it left off. Missing and errored attempts run again.
+- Finished attempts stay reusable until you edit something in the [reach](#reach-and-observations) of their chain. [Verdicts](/docs/verdicts/#reused-runs) explains how much such reuse can hide.
+- A role never counts fewer runs than every one of its cases already has. An edit to a grader thus keeps the runs you paid for. Raising `maxRuns` can add runs without repeating the first [wave](/docs/glossary/#wave).
+
+## Share the Cache with Your Team
+
+Commit `.ascendo/` and your teammates reuse your runs instead of paying for them again. The `--share` option of `asc sync` decides which files you commit. Choose a level to see the files and what they save a teammate. Muted files stay on your machine:
+
+<ShareLevels />
+
+The default is `transcripts`. To share less, set the level in the `prepare` script so that every checkout uses the same:
+
+```json
+{
+	"scripts": { "prepare": "asc sync --share results" }
+}
+```
+
+> [!WARNING] Transcripts Indefinitely Persist in Git History
+> Anyone who can read the repository can read what the agent, the tools, and the graders wrote. Deleting the files later does not remove them from the history. In a public repository, use `results` unless your suite holds only made-up data.
+
+Ascendo replaces your home directory, project directory, user name, and host name with placeholders. Teammates see their own values instead.
+
+It shares databases and files that the agent changed as they are. Keep private data out of your suite. This includes your API key if an agent writes it into one of them.
+
+Ascendo cannot recognize a customer name, an email address, or a secret. Ask your agent whether the transcripts are safe to share before you publish them. The `ascendo` plugin has a skill for this check.
+
+> [!NOTE] Even the `results` Reveal Something
+> It shows the names of your plugins, cases, and graders, the models, the cost, and the time of each run. Use `pins` to keep these runs private. A pin itself also holds names, settings, and scores.
+
+### Keep the Repository Small
+
+Git history grows with every run you commit. Deleting a run later makes the checkout smaller but not the history. Transcripts take the most space. How much depends on your suite, such as the length of the runs and the files that your agents create. Run `asc clean` to see the size of yours.
+
+1. Evaluate as often as you like while you edit. Leave `.ascendo/+cache/` out of these commits.
+2. Before you open a pull request, run `asc run full`.
+3. Run `asc clean superseded` to drop the runs of your earlier edits.
+4. Commit `.ascendo/` once together with your change.
+
+> [!TIP] Squash When You Merge
+> A squash merge keeps every intermediate version of the cache out of your main branch.
+
+A teammate pulls and runs `asc run` as usual. Two people can add runs to the same case without a conflict.
+
+### What Always Stays on Your Machine
+
+- **Resume data** of [recordings](/docs/glossary/#recording). See the next section.
+- **Transcripts of agents that created Git files.** Git would treat a `.gitignore` or a `.git` directory in the evidence as its own and commit only part of it. Your team still gets the results.
+- **Reports, HTML pages, and raw logs.** They name local paths and settings.
+
+### Why Resume Data Stays Local
+
+A case that continues a [conversation](/docs/cases/#conversations) starts from a recording. The recorded history holds the reasoning of the model in an encrypted form. Anthropic and OpenAI drop that reasoning for another account.
+
+A teammate who continued your recording would therefore start from less than you did. Mixing attempts from different starting points would skew the comparison between the conditions. Ascendo avoids that:
+
+- Your stored runs of the case stay reusable for your teammate.
+- If your teammate needs one new run of the case, Ascendo records the turn again on their machine. It then runs every attempt of that case from the new recording.
 
 ## Investigate a Rerun
 
@@ -102,9 +159,16 @@ The [report](/docs/reports/#reruns) lists a reuse reason under `generations` for
 
 ## Refresh or clean?
 
-- `asc run full --refresh plugin` replaces the selected plugin chains and the turns they continue. Use `--refresh baseline` for the other side or `--refresh all` for both. Refresh removes the old generations of those chains. A changed recording can affect cases outside your selection.
-- `asc clean` removes unused chains, reports, and raw logs. It keeps pins and all generations of chains still in use.
-- `asc clean --aggressive` keeps only the generations and plans a full evaluation of the whole suite would reuse. A later revert may require new sessions.
+- `asc run full --refresh plugin` replaces the selected plugin chains and the turns they continue. Use `--refresh baseline` for the other side or `--refresh all` for both. A new recording can affect cases outside your selection.
+
+### Free Disk Space
+
+`asc clean` deletes nothing. It shows how much space each cleanup would free. To delete something, name the cleanup, such as `asc clean logs`. Choose one to see which files it deletes and what that means for your next steps:
+
+<Cleanups />
+
+> [!WARNING] A Cleanup Can Reach Your Team
+> None of these commands asks for confirmation. If you share the cache, your next commit also deletes the same runs or transcripts for your team. A teammate on another branch may still need them.
 
 > [!WARNING] Changes Outside the Store's Checks
 > A runtime upgrade can cause a version mismatch on reused runs. Ascendo also cannot track every change to installed packages, dependencies first loaded during a call, files read without an import, or executable permissions. Run `asc run full --refresh all` for the affected cases when those changes matter.

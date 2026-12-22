@@ -99,7 +99,7 @@ Ascendo protects the machine that runs a Suite from what Ascendo itself writes a
 | What a shell command can reach | The host                | A Session uses the sandbox of its Harness where one exists. The host must isolate everything else.                                                                                                                                             |
 | Databases and Workspace files  | The author of the Suite | They are stored, shared, and shown to a Judge byte for byte. The Plugin, the Fake Servers, and the start of the Case decide what reaches them.                                                                                                 |
 | Anything else that is private  | The author of the Suite | This includes secrets of the author, customer data, and names of other people. Ascendo does not search for them.                                                                                                                               |
-| Who sees the cache             | The team                | `asc sync --share` sets how much Git takes.                                                                                                                                                                                                    |
+| Who sees the cache             | The team                | `asc sync --share` sets which files the team commits.                                                                                                                                                                                          |
 
 These consequences are intended:
 
@@ -257,6 +257,31 @@ Ascendo never writes into the Suite. It keeps its results in `.ascendo/` in the 
 | Derived and machine-local output | `.ascendo/local/` | Never     | Cheap to rebuild, only for debugging, or names local paths, local settings, and the usage of the account. |
 
 A new file goes to `.ascendo/store/` only when rebuilding it costs money. Every other file goes to `.ascendo/local/`. Below each lifecycle, each Harness has a directory of its own, named by its ID. The layout of each directory is in [the Runner architecture](./packages/runner/ARCHITECTURE.md#results).
+
+### What a Team Shares
+
+`asc sync` writes the ignore file of `.ascendo/`. Its flag `--share` decides what a teammate gets after a pull. The `prepare` script of the project holds the command. Every checkout thus shares the same.
+
+| `--share`               | Committed Files                     | What a Teammate Can Do without a New Agent Session                             |
+| ----------------------- | ----------------------------------- | ------------------------------------------------------------------------------ |
+| `pins`                  | the Pins                            | Compare with the Pin.                                                          |
+| `results`               | the Pins and what decides a Verdict | Also reuse every Run that the current Plugins, Suite, and Graders leave valid. |
+| `transcripts` (default) | all of that and the Evidence        | Also edit a Grader or a rubric and grade the shared Runs again.                |
+
+The default gives a teammate everything that a Session cost. It also grows the Git history the most.
+
+`results` is the most reuse without quoted text. The reuse rule and the Verdicts read only digests, scores, Triggers, and measurements. A teammate loses the explanation of a score but not the score.
+
+- **Kept with the Evidence.** This covers errors, rationales, the causes of warnings, the names of changed files, and the database definitions. The shared record has a fixed notice in place of a text.
+- **Still visible.** This covers the names of Plugins, Cases, and Graders, the models, the cost, and the time of each Session.
+
+Git keeps every Session that a commit ever held. A cleanup shrinks the checkout but not the history. A team thus commits the cache once for each change and not after each evaluation.
+
+Some parts always stay on the machine that made them:
+
+- **Resume Data.** Another account loses the reasoning of the recorded history. Its Sessions would start from less and skew the comparison of the Conditions. A teammate who needs a new Session of a continuing Case thus records the Turn again. All Attempts of the Case then run again. Until then, the shared Attempts stay reusable.
+- **Evidence with Git files.** Git interprets a `.gitignore` or a `.git` directory of the agent. It would commit only a part of such Evidence. This keeps the Evidence complete. It protects no data.
+- **Raw logs, reports, and HTML pages.** They name local paths and settings.
 
 ## Reporters
 

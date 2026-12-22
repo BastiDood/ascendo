@@ -1,0 +1,137 @@
+---
+import DiagramTab from '#features/docs/diagram-tab.astro';
+import DiagramTabs from '#features/docs/diagram-tabs.astro';
+import Outcomes from '#features/docs/outcomes.astro';
+import Entry from '#features/file-tree/entry.astro';
+
+const FREE = { tone: 'free', text: 'Still free.' } as const;
+const VOTES = { tone: 'partial', text: 'Costs the votes of a judge at most.' } as const;
+const RUNS = { tone: 'costly', text: 'Costs new runs.' } as const;
+
+const RERUN = 'Run the Suite Again';
+const REVERT = 'Revert Your Last Edit';
+const SWITCH = 'Switch to Another Branch';
+const GRADER = 'Edit a Grader';
+const PIN = 'Pin an Old Report';
+
+/** From safe to costly. */
+const CLEANUPS = [
+	{
+		label: 'logs',
+		why: 'Safe. No run is lost.',
+		later: [
+			{ name: RERUN, ...FREE },
+			{ name: REVERT, ...FREE },
+			{ name: SWITCH, ...FREE },
+			{ name: GRADER, ...VOTES },
+			{ name: PIN, tone: 'costly', text: 'Not possible without the report.' },
+		],
+	},
+	{
+		label: 'unused',
+		why: 'Usually safe. Your current suite cannot use these runs but another branch may.',
+		later: [
+			{ name: RERUN, ...FREE },
+			{ name: REVERT, ...FREE },
+			{ name: SWITCH, ...RUNS },
+			{ name: GRADER, ...VOTES },
+			{ name: PIN, ...FREE },
+		],
+	},
+	{
+		label: 'superseded',
+		why: 'Safe if you keep your last edits. It deletes every run that the next evaluation would not reuse.',
+		later: [
+			{ name: RERUN, ...FREE },
+			{ name: REVERT, ...RUNS },
+			{ name: SWITCH, ...RUNS },
+			{ name: GRADER, ...VOTES },
+			{ name: PIN, ...FREE },
+		],
+	},
+	{
+		label: 'transcripts',
+		why: 'Costly to undo. Every score stays but you can no longer read why a run failed.',
+		later: [
+			{ name: RERUN, ...FREE },
+			{ name: REVERT, ...FREE },
+			{ name: SWITCH, ...FREE },
+			{ name: GRADER, ...RUNS },
+			{ name: PIN, ...FREE },
+		],
+	},
+] as const;
+---
+
+<DiagramTabs legend="Choose a Cleanup" class="grid-cols-2 @md:grid-cols-4">
+	{CLEANUPS.map(({ label, why, later }, index) => {
+		const logs = label === 'logs';
+		const superseded = label === 'superseded';
+		const unused = superseded || label === 'unused';
+		const transcripts = label === 'transcripts';
+		return (
+			<DiagramTab
+				name="cleanup"
+				value={label}
+				checked={index === 0}
+				label={label}
+				code={true}
+				description={why}
+				class="row-start-3 @md:row-start-2"
+			>
+				<div class="grid gap-6 p-4 @xl:grid-cols-[3fr_2fr] @xl:p-5">
+					<div>
+						<strong class="font-semibold">What It Deletes</strong>
+						<ul class="mt-2">
+							<Entry name=".ascendo/">
+								<Entry name="+pins/" note="Your Reference Reports" />
+								<Entry name="+cache/">
+									<Entry name="<reusable-run>/" note="Matches Your Current Files">
+										<Entry name="+scores/" note="Scores and Judge Votes" />
+										<Entry
+											name="+evidence/"
+											deleted={transcripts}
+											note="Transcript, Rationales, Databases, and Changed Files"
+										/>
+									</Entry>
+									<Entry
+										name="<earlier-run>/"
+										deleted={superseded}
+										note="From before Your Last Edit"
+									>
+										<Entry
+											name="+evidence/"
+											deleted={superseded || transcripts}
+										/>
+									</Entry>
+									<Entry
+										name="<unused-run>/"
+										deleted={unused}
+										note="From a Removed Case or Another Branch"
+									>
+										<Entry name="+evidence/" deleted={unused || transcripts} />
+									</Entry>
+								</Entry>
+								<Entry name="+local/">
+									<Entry
+										name="+recordings/"
+										deleted={transcripts}
+										note="What Resumes a Conversation"
+									/>
+									<Entry name="+logs/" deleted={logs} note="Raw Logs" />
+									<Entry
+										name="+reports/"
+										deleted={logs}
+										note="Reports of Every Evaluation"
+									/>
+									<Entry name="+html/" deleted={logs} note="HTML Reports" />
+								</Entry>
+							</Entry>
+						</ul>
+					</div>
+					<Outcomes title="What You Can Still Do" items={later} />
+				</div>
+			</DiagramTab>
+		);
+	})}
+</DiagramTabs>

@@ -104,7 +104,7 @@ export function registerSuite(server: McpServer, root: string) {
 					.enum(['pins', 'results', 'transcripts'] satisfies typeof SHARES)
 					.default('transcripts')
 					.describe(
-						'What Git takes. `pins` takes only the Pins. `results` adds what reuse and Verdicts need without any quoted text. `transcripts` adds the evidence of each Session. Pass the value of `--share` in the `prepare` script of the project.',
+						'Which files of `.ascendo/` to commit. `pins` keeps only the Pins. `results` adds what reuse and Verdicts need without any quoted text. `transcripts` adds the evidence of each Session. Pass the value of `--share` in the `prepare` script of the project.',
 					),
 			}),
 			outputSchema: z

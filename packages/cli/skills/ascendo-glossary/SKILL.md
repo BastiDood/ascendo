@@ -71,6 +71,7 @@ Ascendo fixes every name that starts with `+`. You choose all other names. Ascen
 - [Define a Fake Server and its database, Tools, and Resources.](./references/mcp.md)
 - [Set up a Conversation and verify the recorded history before interpreting a continuation.](./references/conversations.md)
 - [Set `+config.ts` and the project files around a Suite.](./references/config.md)
+- [Share stored Runs with a team and explain what stays on each machine.](./references/sharing.md)
 
 ## Agent Runtimes
 

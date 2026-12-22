@@ -1,0 +1,37 @@
+---
+import { tv } from 'tailwind-variants';
+
+const outcome = tv({
+	base: 'text-xs',
+	variants: {
+		tone: {
+			free: 'text-gain',
+			partial: 'text-muted-foreground',
+			costly: 'text-loss',
+		},
+	},
+});
+
+interface Props {
+	title: string;
+	items: readonly {
+		readonly name: string;
+		readonly tone: 'free' | 'partial' | 'costly';
+		readonly text: string;
+	}[];
+}
+
+const { title, items } = Astro.props;
+---
+
+<div>
+	<strong class="font-semibold">{title}</strong>
+	<dl class="mt-2 divide-y">
+		{items.map(({ name, tone, text }) => (
+			<div class="py-2">
+				<dt class="font-medium">{name}</dt>
+				<dd class={outcome({ tone })}>{text}</dd>
+			</div>
+		))}
+	</dl>
+</div>

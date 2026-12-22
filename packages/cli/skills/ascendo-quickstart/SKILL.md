@@ -17,7 +17,8 @@ To use MCP, install `@ascendo/mcp` alongside the CLI. Configure the host to laun
    	"scripts": { "prepare": "asc sync" }
    }
    ```
-3. **Include the generated types.** Add `.ascendo/local/types/**/*.d.ts` to `include` in `tsconfig.json`.
+   Tell the user that they now commit the stored Runs with their transcripts. Teammates then reuse them. For a public repository or a Suite with real data, recommend `asc sync --share results`. The sharing reference of `Skill(ascendo-glossary)` compares the levels.
+3. **Include the generated types.** Add `.ascendo/+local/+types/**/*.d.ts` to `include` in `tsconfig.json`.
 4. **Write `evals/+config.ts`.**
    ```ts
    import { claude } from '@ascendo/adapter-claude';

@@ -85,7 +85,7 @@ asc.command('sync')
 	.addOption(
 		new Option(
 			'--share <what>',
-			'Choose what Git takes: only the pins, also the results without any quoted text, or also the transcripts.',
+			'Choose what to commit: only the pins, also the results without any quoted text, or also the transcripts.',
 		)
 			.choices(SHARED)
 			.default('transcripts' as const),
@@ -99,7 +99,7 @@ asc.command('sync')
 			share,
 		});
 		stdout.write(
-			`${paint('green', 'Wrote')} \`${output}\` ${paint('dim', `(${servers} Servers, ${tools} Tools)`)}\nGit Takes: ${sharedText(share)}\n`,
+			`${paint('green', 'Wrote')} \`${output}\` ${paint('dim', `(${servers} Servers, ${tools} Tools)`)}\nReady to Commit: ${sharedText(share)}\n`,
 		);
 	});
 
@@ -217,13 +217,9 @@ function cleanupText(kind: Cleanup) {
 	return `${title}. ${loss}`;
 }
 
-/** What a level takes stands out. The rest recedes. */
 function sharedText(share: Share) {
-	const taken = SHARED.indexOf(share);
-	const labels = SHARED.map((level, index) =>
-		paint(index <= taken ? 'green' : 'dim', shareLabel(level)),
-	);
-	return labels.join(paint('dim', ', '));
+	const levels = SHARED.slice(0, SHARED.indexOf(share) + 1);
+	return levels.map(level => shareLabel(level)).join(', ');
 }
 
 function shareLabel(share: Share) {

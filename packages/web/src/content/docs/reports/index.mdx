@@ -238,6 +238,6 @@ For each case and condition, the report explains whether Ascendo reused stored a
 
 ## Disk Space
 
-`asc clean` deletes the reports, their HTML pages, the raw logs, and the stored runs that the current suite no longer uses. It keeps the pins. You can still list and select retained pins. Run `asc run full` to produce a new report to pin.
+`asc clean logs` deletes the reports, their HTML pages, and the raw logs. It keeps the pins and every stored run. You can still list and select retained pins. Run `asc run full` to produce a new report to pin.
 
-By default, `asc clean` keeps every generation of each chain still in use. [Compare cleanup options](/docs/cache-reuse/#refresh-or-clean) before using `asc clean --aggressive` if you plan to revert an edit.
+Run `asc clean` alone to see how much space each cleanup would free. [Compare what you would lose](/docs/cache-reuse/#free-disk-space) before you delete stored runs.

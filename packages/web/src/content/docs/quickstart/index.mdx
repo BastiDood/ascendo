@@ -61,7 +61,9 @@ Add the subpath import and the type generation to `package.json`:
 }
 ```
 
-`asc sync` generates the types of your fake servers. Add `.ascendo/local/types/**/*.d.ts` to `include` in `tsconfig.json` so that TypeScript finds them.
+`asc sync` generates the types of your fake servers. Add `.ascendo/+local/+types/**/*.d.ts` to `include` in `tsconfig.json` so that TypeScript finds them.
+
+Working with a team? Commit `.ascendo/`. Teammates then reuse your runs instead of paying for them again. This includes the transcripts. [Cache Reuse](/docs/cache-reuse/#share-the-cache-with-your-team) shows what that reveals and how to share less.
 
 ## Write the Configuration
 

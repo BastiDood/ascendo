@@ -100,8 +100,8 @@ Ascendo follows both entries. A run that names `refund.py` now depends on both P
 ## Project Files
 
 - `package.json` maps `"#evals/*": "./evals/*"` in `imports`. The generated types import through this mapping.
-- `asc sync` writes the types of the fake servers to `.ascendo/local/types/`. Add `.ascendo/local/types/**/*.d.ts` to `tsconfig.json`.
-- `asc sync` also writes `.ascendo/.gitignore`. It ignores everything in `.ascendo/` except the pins in `.ascendo/pins/`. Commit the pins.
+- `asc sync` writes the types of the fake servers to `.ascendo/+local/+types/`. Add `.ascendo/+local/+types/**/*.d.ts` to `tsconfig.json`.
+- `asc sync` also writes `.ascendo/.gitignore` and `.ascendo/.gitattributes`. By default, you commit the pins and the stored runs with their transcripts. Add `--share results` or `--share pins` to the `prepare` script to [share less](/docs/cache-reuse/#share-the-cache-with-your-team).
 - `.ascignore` lists project files to exclude from your plugins. It uses the syntax of `.gitignore`. It applies after every `.gitignore` to the plugins inside the project directory. A negated pattern restores a file that Git ignores (e.g., `!dist/` for build output that a hook loads).
 
 > [!WARNING]

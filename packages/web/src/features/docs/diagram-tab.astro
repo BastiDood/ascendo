@@ -5,12 +5,14 @@ interface Props {
 	name: string;
 	value: string;
 	label: string;
+	/** The label is a value that the user types. */
+	code?: boolean;
 	checked: boolean;
 	description: string;
 	class: string;
 }
 
-const { name, value, label, checked, description, class: row } = Astro.props;
+const { name, value, label, code = false, checked, description, class: row } = Astro.props;
 const id = `${name}-${value}-description`;
 ---
 
@@ -22,7 +24,7 @@ const id = `${name}-${value}-description`;
 		checked={checked}
 		aria-describedby={id}
 	>
-		{label}
+		{code ? <code>{label}</code> : label}
 	</TabButton>
 	<div
 		class:list={[

@@ -28,8 +28,9 @@ Start with a [case](#case) to see what you test. Follow a [run](#run) to see wha
   judge vote.
 - <strong id="attempt">Attempt</strong>: the evidence Ascendo stores for one run. It includes the
   session, the final files and databases, and a record of what the agent read.
-- <strong id="store">Store</strong>: the evidence Ascendo saves in `.ascendo/store/` for reuse
-  across evaluations.
+- <strong id="store">Store</strong>: the sessions, scores, and evidence Ascendo saves in
+  `.ascendo/+cache/` for reuse across evaluations. Parts that only your machine can use stay in
+  `.ascendo/+local/`.
 - <strong id="recording">Recording</strong>: the saved session, workspace, and databases of a turn
   that later turns and cases can resume.
 - <strong id="chain">Chain</strong>: the attempts of one case and condition with the same starting
@@ -106,7 +107,7 @@ Start with a [case](#case) to see what you test. Follow a [run](#run) to see wha
 
 Ascendo fixes every name that starts with `+`. You choose all other names. Ascendo ignores files and directories whose names start with `_`. Other files can still import them.
 
-Each name links to the page that covers it.
+Each name links to the page that covers it. A check mark shows what `.ascendo/` shares through version control by default. Version control ignores the muted entry.
 
 <FileTree>
 	<Entry name="evals/">
@@ -150,8 +151,19 @@ Each name links to the page that covers it.
 		</Entry>
 	</Entry>
 	<Entry name=".ascendo/">
-		<Entry name="pins/" href="/docs/reports/#pins" note="The pins. Commit this directory." />
-		<Entry name="store/" href="/docs/cache-reuse/" note="Stored attempts and recordings." />
+		<Entry name="+pins/" href="/docs/reports/#pins" note="The pins." shared={true} />
+		<Entry
+			name="+cache/"
+			href="/docs/cache-reuse/"
+			note="Stored attempts and recordings. You decide how much of them to share."
+			shared={true}
+		/>
+		<Entry
+			name="+local/"
+			href="/docs/cache-reuse/#cache-structure"
+			note="Reports, logs, and whatever only your machine can use."
+			shared={false}
+		/>
 	</Entry>
 </FileTree>
 

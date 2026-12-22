@@ -78,6 +78,6 @@ Ascendo trusts each declaration. It cannot check it. If a script reads a file th
 ## Project Files
 
 - `package.json` maps `"#evals/*": "./evals/*"` in `imports`. The generated types import through this mapping.
-- `asc sync` writes the types of the Fake Servers to `.ascendo/local/types/`. Add `.ascendo/local/types/**/*.d.ts` to `tsconfig.json`.
-- `asc sync` also writes `.ascendo/.gitignore`. It ignores everything in `.ascendo/` except the Pins in `.ascendo/pins/`. Commit the Pins.
+- `asc sync` writes the types of the Fake Servers to `.ascendo/+local/+types/`. Add `.ascendo/+local/+types/**/*.d.ts` to `tsconfig.json`.
+- `asc sync` also writes `.ascendo/.gitignore` and `.ascendo/.gitattributes`. By default, you commit the Pins and the stored Runs with their transcripts. Use the flag `--share` to commit less (see [Sharing the Cache](./sharing.md)).
 - `.ascignore` lists project files to exclude from your plugins. It uses the syntax of `.gitignore`. It applies after every `.gitignore` to the plugins inside the project directory. A negated pattern restores a file that Git ignores (e.g., `!dist/` for build output that a hook loads).

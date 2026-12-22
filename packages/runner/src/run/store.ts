@@ -122,7 +122,7 @@ interface ScoreTexts {
 
 interface FilledSession {
 	readonly session: StoredSession;
-	/** Git takes the evidence as a whole. */
+	/** Git can commit the evidence as a whole. */
 	readonly shareable: boolean;
 	/** The session is a turn that later sessions continue. */
 	readonly recorded: boolean;
