@@ -1,6 +1,6 @@
 import { compareCodeUnits } from '@ascendo/adapter/order';
 import type { Excerpt, Activation } from '@ascendo/core/harness';
-import type { JsonObject } from 'type-fest';
+import type { JsonObject, UnknownRecord } from 'type-fest';
 import { describe, expect, test } from 'vitest';
 
 import type { AgentAttributes, Attributes } from './front.ts';
@@ -761,7 +761,7 @@ function activationsOf<Key extends keyof Activation>(excerpts: readonly Excerpt[
 
 interface Files {
 	readonly documents?: Readonly<Record<string, MarkdownFixture>>;
-	readonly manifests?: Readonly<Record<string, JsonObject>>;
+	readonly manifests?: Readonly<Record<string, UnknownRecord>>;
 	readonly settings?: Plugin['settings'];
 	/** Paths that hold neither a manifest, settings, nor Markdown. */
 	readonly others?: readonly string[];

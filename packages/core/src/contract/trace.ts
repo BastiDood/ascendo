@@ -1,5 +1,3 @@
-import type { JsonValue } from 'type-fest';
-
 import type { Servers } from './servers.ts';
 import type { CallRecord, RecordedCall } from './tool.ts';
 
@@ -7,7 +5,7 @@ import type { CallRecord, RecordedCall } from './tool.ts';
 export interface ToolUse {
 	readonly id: string;
 	readonly name: string;
-	readonly input: JsonValue;
+	readonly input: unknown;
 }
 
 export interface TextPart {
@@ -31,7 +29,7 @@ export interface ToolResultPart {
 	readonly toolUseId: string;
 	readonly result:
 		| { readonly type: 'success' | 'error'; readonly text?: string }
-		| { readonly type: 'structured'; readonly value: JsonValue };
+		| { readonly type: 'structured'; readonly value: unknown };
 }
 
 export type TranscriptPart = TextPart | ThinkingPart | ToolUsePart | ToolResultPart;
@@ -124,7 +122,7 @@ export interface Observation {
 
 interface JsonInput {
 	readonly format: 'json';
-	readonly input: JsonValue;
+	readonly input: unknown;
 	readonly inputText?: string;
 }
 
@@ -164,7 +162,7 @@ export type ToolRequest = JsonRequest | TextRequest | InvalidJsonRequest;
 
 export interface StructuredPart {
 	readonly type: 'structured';
-	readonly value: JsonValue;
+	readonly value: unknown;
 }
 
 /** A file that the Harness returned inline, such as an image or a PDF. */
@@ -215,7 +213,7 @@ export interface ToolCompletion extends Observation {
 	readonly exitCode?: number;
 	/** A completed operation may have no observed request. */
 	readonly name?: string;
-	readonly input?: JsonValue;
+	readonly input?: unknown;
 	readonly mcp?: ServerTool;
 }
 
@@ -297,7 +295,7 @@ export interface ToolActivity {
 	readonly mcp?: ServerTool;
 }
 
-export interface Dispatch extends ServerTool, CallRecord<JsonValue, JsonValue> {}
+export interface Dispatch extends ServerTool, CallRecord<unknown, unknown> {}
 
 export interface Trace {
 	readonly main?: string;

@@ -1,12 +1,11 @@
 import { AscendoError } from '@ascendo/core';
-import type { JsonValue } from 'type-fest';
 import { z } from 'zod';
 
 /** Like `readFile(path, 'utf8')`: invalid bytes become U+FFFD. A BOM stays. */
 const decoder = new TextDecoder('utf-8', { ignoreBOM: true });
 
 /** A manifest or a marketplace entry: any JSON object. */
-const PluginManifest = z.record(z.string(), z.json());
+const PluginManifest = z.record(z.string(), z.unknown());
 
 /** A plugin that a harness cannot load. A subclass carries the fields of its problem. */
 export class PluginSourceError extends AscendoError {
@@ -32,7 +31,10 @@ export class PluginParseError extends PluginSourceError {
 
 /** A manifest of a plugin, which must be a JSON object. */
 export function parseManifest(plugin: string, path: string, bytes: Uint8Array) {
-	return parsePluginFile(plugin, path, bytes, text => PluginManifest.parse(JSON.parse(text)));
+	return parsePluginFile(plugin, path, bytes, text => {
+		const value: unknown = JSON.parse(text);
+		return PluginManifest.parse(value);
+	});
 }
 
 /** Reads the bytes of a file of a plugin as text. Any error of `parse` fails the plugin. */
@@ -52,7 +54,7 @@ export function parsePluginFile<Value>(
 }
 
 /** Every text in a JSON value at any depth. */
-export function* stringsIn(value: JsonValue | undefined): Generator<string> {
+export function* stringsIn(value: unknown): Generator<string> {
 	if (typeof value !== 'object') {
 		if (typeof value === 'string') yield value;
 		return;

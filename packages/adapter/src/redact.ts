@@ -1,19 +1,26 @@
 import { chmod, readFile, writeFile } from 'node:fs/promises';
 
+import { z } from 'zod';
+
 import { piecesOf } from './lines.ts';
+
+const Wrapped = z.strictObject({ value: z.unknown() });
 
 /** Stands for the credential of a harness in everything that Ascendo stores. */
 const PLACEHOLDER = '{{ascendo:credential}}';
 
-/** Redacts every string of a JSON value. A value without the credential stays the same object. */
-export function redactValue<Value>(value: Value, credential: string): Value {
+/**
+ * Redacts every string of a JSON value. A value without the credential stays the same object. A
+ * strict `schema` makes a new field fail here instead of passing unread.
+ */
+export function redactValue<Value>(value: Value, schema: z.ZodType<Value>, credential: string) {
 	// Wrapped, so that an absent value has a text too.
 	const text = JSON.stringify({ value });
 	if (!text.includes(credential)) return value;
 
-	// oxlint-disable-next-line typescript/no-unsafe-assignment -- the same value with other strings
-	const { value: redacted }: { value: Value } = JSON.parse(redact(text, credential));
-	return redacted;
+	const parsed: unknown = JSON.parse(redact(text, credential));
+	const { value: redacted } = Wrapped.parse(parsed);
+	return schema.parse(redacted);
 }
 
 /** Redacts a file in place, where binary content keeps every other byte. Returns its content. */

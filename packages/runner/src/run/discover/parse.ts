@@ -113,13 +113,14 @@ const Triggers = z.strictObject({
 // Every case states what it measures, so that no verdict rests on a default.
 const CaseRole = z.enum(ROLES);
 
-// Keep every authored ID for lookup. A Zod record silently drops `__proto__`.
+// Keep every authored ID for lookup. A Zod record silently drops `__proto__`. The `overrides` of the
+// harness parse its section.
 const HarnessOverrides = z.preprocess(
 	value =>
 		typeof value !== 'object' || value === null || Array.isArray(value)
 			? value
 			: new Map(Object.entries(value)),
-	z.map(z.string(), z.record(z.string(), z.json())),
+	z.map(z.string(), z.record(z.string(), z.unknown())),
 );
 const HarnessSelection = z.union([
 	z.array(z.string().min(1)).min(1),
@@ -317,7 +318,8 @@ const OverridesShape = z.looseObject({
 });
 
 const SessionFields = {
-	settings: z.record(z.string(), z.json()),
+	// The adapter parsed them with a schema of its own.
+	settings: z.record(z.string(), z.unknown()),
 	overrides: OverridesShape,
 };
 

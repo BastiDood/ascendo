@@ -1,7 +1,6 @@
 import type { Activity, EvidenceGap, OutputPart, Thread, TraceEvent } from '@ascendo/core';
 import { z } from 'zod';
 
-const Value = z.json();
 const Tool = z.strictObject({ server: z.string(), tool: z.string() });
 const Position = z.strictObject({
 	source: z.discriminatedUnion('kind', [
@@ -52,7 +51,7 @@ const Blob = z.strictObject({
 
 const Output = z.discriminatedUnion('type', [
 	z.strictObject({ type: z.literal('text'), text: z.string() }),
-	z.strictObject({ type: z.literal('structured'), value: Value }),
+	z.strictObject({ type: z.literal('structured'), value: z.unknown() }),
 	Blob,
 	Opaque,
 ]) satisfies z.ZodType<OutputPart>;
@@ -63,7 +62,7 @@ export const StoredEvent = z.discriminatedUnion('kind', [
 		z.strictObject({
 			...request,
 			format: z.literal('json'),
-			input: Value,
+			input: z.unknown(),
 			inputText: z.string().exactOptional(),
 		}),
 		z.strictObject({ ...request, format: z.literal('text'), input: z.string() }),
@@ -92,7 +91,7 @@ export const StoredEvent = z.discriminatedUnion('kind', [
 		interrupted: z.literal(true).exactOptional(),
 		exitCode: z.number().exactOptional(),
 		name: z.string().exactOptional(),
-		input: Value.exactOptional(),
+		input: z.unknown().exactOptional(),
 		mcp: Tool.exactOptional(),
 	}),
 	z.strictObject({

@@ -1,15 +1,13 @@
 import type { Message, ToolResultPart } from '@ascendo/core';
 import type { McpToolCallItem, ThreadItem } from '@openai/codex-sdk';
-import type { JsonValue, Writable } from 'type-fest';
+import type { Writable } from 'type-fest';
 import { z } from 'zod';
-
-const Json = z.json();
 
 /** The SDK passes through the action and results of codex exec without typing them. */
 const WebSearch = z.object({
 	query: z.string(),
-	action: Json.exactOptional(),
-	results: z.array(Json).exactOptional(),
+	action: z.unknown().exactOptional(),
+	results: z.array(z.unknown()).exactOptional(),
 });
 type WebSearch = z.infer<typeof WebSearch>;
 
@@ -58,7 +56,7 @@ function toMessages(item: ThreadItem): Message[] {
 			return toolCall(
 				item.id,
 				`mcp__${item.server}__${item.tool}`,
-				Json.parse(item.arguments ?? {}),
+				item.arguments ?? {},
 				mcpResultOf(item),
 			);
 		case 'web_search': {
@@ -86,7 +84,7 @@ function toMessages(item: ThreadItem): Message[] {
 	}
 }
 
-function toolCall(id: string, name: string, input: JsonValue, result?: ToolResultPart['result']) {
+function toolCall(id: string, name: string, input: unknown, result?: ToolResultPart['result']) {
 	const messages: Message[] = [
 		{
 			role: 'assistant',

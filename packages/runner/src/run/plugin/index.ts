@@ -6,7 +6,7 @@ import { toPosix } from '@ascendo/adapter/paths';
 import { isAgentManifest, parsePluginFile, PluginSourceError } from '@ascendo/adapter/plugin';
 import { AscendoError } from '@ascendo/core';
 import type { Listing, LoadedPlugin, PluginScope } from '@ascendo/core/harness';
-import type { Except, JsonValue } from 'type-fest';
+import type { Except } from 'type-fest';
 import { z } from 'zod';
 
 import { ifExists } from '#run/files.ts';
@@ -228,13 +228,13 @@ interface ServerDeclaration extends ManifestFile {
 type Declaration = AgentDeclaration | ServerDeclaration;
 
 /** A manifest that exists by its path below the root of its plugin. */
-type ManifestEntry = readonly [file: string, value: JsonValue];
+type ManifestEntry = readonly [file: string, value: unknown];
 
 /** Each manifest that exists as JSON by its path below `root`. A manifest that is no JSON fails the run. */
 async function readManifests(root: string) {
 	const read = await Promise.all(
 		[AGENT_FILE, ...SERVER_FILES.map(([, file]) => file)].map(
-			async file => [file, await readOptional(join(root, file), z.json())] as const,
+			async file => [file, await readOptional(join(root, file), z.unknown())] as const,
 		),
 	);
 	return new Map(
@@ -250,7 +250,7 @@ async function readManifests(root: string) {
  * Codex, then Claude. `manifests` holds each manifest by its path below `root`. Beside an Agent Plugins
  * manifest, Codex reads no name and no server of its own manifest.
  */
-export function declarationsOf(root: string, manifests: ReadonlyMap<string, JsonValue>) {
+export function declarationsOf(root: string, manifests: ReadonlyMap<string, unknown>) {
 	const agent = agentDeclaration(root, manifests.get(AGENT_FILE));
 	const servers = SERVER_FILES.filter(
 		([format]) => typeof agent === 'undefined' || format !== 'codex',
@@ -264,7 +264,7 @@ export function declarationsOf(root: string, manifests: ReadonlyMap<string, Json
 	return typeof agent === 'undefined' ? servers : [agent, ...servers];
 }
 
-function serverDeclaration(format: 'codex' | 'claude', manifest: string, value: JsonValue) {
+function serverDeclaration(format: 'codex' | 'claude', manifest: string, value: unknown) {
 	const { name, mcpServers } = parseValue(manifest, value, ClaudeManifest);
 	const { names, files } = manifestServersOf(name, mcpServers);
 	return { format, manifest, name, inline: names, named: files } satisfies ServerDeclaration;
@@ -275,7 +275,7 @@ function serverDeclaration(format: 'codex' | 'claude', manifest: string, value: 
  * when its `$schema` names Agent Plugins as Codex reads it. Any other file of that name is no
  * manifest.
  */
-function agentDeclaration(root: string, value: JsonValue | undefined) {
+function agentDeclaration(root: string, value: unknown) {
 	if (typeof value === 'undefined' || !isAgentManifest(value)) return;
 
 	const manifest = join(root, AGENT_FILE);
@@ -319,7 +319,10 @@ async function readListed<Output>(plugin: LoadedPlugin, file: string, schema: z.
 
 	const bytes = await ifExists(async () => await readFile(path));
 	if (typeof bytes === 'undefined') return;
-	return parsePluginFile(plugin.name, file, bytes, text => schema.parse(JSON.parse(text)));
+	return parsePluginFile(plugin.name, file, bytes, text => {
+		const value: unknown = JSON.parse(text);
+		return schema.parse(value);
+	});
 }
 
 function isListed({ root, files }: LoadedPlugin, path: string) {

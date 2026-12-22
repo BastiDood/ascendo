@@ -1,5 +1,5 @@
 import { isAgentManifest } from '@ascendo/adapter/plugin';
-import type { JsonObject } from 'type-fest';
+import type { UnknownRecord } from 'type-fest';
 
 /** The marketplace of every installed plugin, which only names the cache and the config of Codex. */
 export const MARKETPLACE = 'ascendo';
@@ -26,7 +26,7 @@ export function isManifest(file: string) {
 }
 
 /** The manifest that Codex reads among the parsed manifests of a plugin by path; none without one. */
-export function codexManifestOf(manifests: ReadonlyMap<string, JsonObject>) {
+export function codexManifestOf(manifests: ReadonlyMap<string, UnknownRecord>) {
 	const root = manifests.get(AGENT_MANIFEST);
 	if (typeof root !== 'undefined' && isAgentManifest(root)) {
 		return { path: AGENT_MANIFEST, manifest: root };

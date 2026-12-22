@@ -3,7 +3,7 @@ import { readLines } from '@ascendo/adapter/lines';
 import { settleAll } from '@ascendo/adapter/settle';
 import type { TokenUsage } from '@ascendo/core';
 import type { History } from '@ascendo/core/harness';
-import type { Except, JsonValue, Writable } from 'type-fest';
+import type { Except, Writable } from 'type-fest';
 import { z } from 'zod';
 
 import {
@@ -44,7 +44,7 @@ interface TextCall {
 interface ValueCall {
 	readonly type: 'value';
 	readonly name: string;
-	readonly value: JsonValue;
+	readonly value: unknown;
 }
 
 export type RolloutCall = TextCall | ValueCall;
@@ -185,7 +185,8 @@ async function* parsedLines(name: string, lines: AsyncIterable<string>, first: n
 
 function parseLine(name: string, number: number, line: string) {
 	try {
-		return Line.parse(JSON.parse(line));
+		const value: unknown = JSON.parse(line);
+		return Line.parse(value);
 	} catch (error) {
 		throw error instanceof SyntaxError || error instanceof z.ZodError
 			? new RolloutLineError(name, number, { cause: error })

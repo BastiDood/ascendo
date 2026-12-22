@@ -2,7 +2,6 @@ import { redactValue, redact } from '@ascendo/adapter/redact';
 import { type CallRecord, type Fault, AscendoError } from '@ascendo/core';
 import type { ToolDefinition } from '@ascendo/core/harness';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
-import type { JsonValue } from 'type-fest';
 import { z } from 'zod';
 
 import type { ToolFile } from '#suite/servers.ts';
@@ -10,6 +9,7 @@ import type { ToolFile } from '#suite/servers.ts';
 import { error, file, link, structured } from './context.ts';
 import { readFiles } from './files.ts';
 import type { ToolExport } from './module.ts';
+import { RecordedResult } from './parse.ts';
 import { convertError, convertResult } from './result.ts';
 
 export { HandlerModule, ToolModule } from './module.ts';
@@ -53,7 +53,7 @@ export class FakeToolError extends AscendoError implements ToolFailure {
 	}
 }
 
-type Recorded = CallRecord<JsonValue, JsonValue>;
+type Recorded = CallRecord<unknown, unknown>;
 
 interface Registered extends NamedTool {
 	readonly faults: readonly Fault[];
@@ -113,8 +113,7 @@ export function bindTools(
 		// Snapshot the wire arguments before validation or a handler can change them.
 		const wire = JSON.stringify(input);
 		const scrubbed = redact(wire, credential);
-		// oxlint-disable-next-line typescript/no-unsafe-assignment -- MCP arguments came over JSON
-		const original: JsonValue = JSON.parse(scrubbed);
+		const original: unknown = JSON.parse(scrubbed);
 		const args = scrubbed === wire ? input : structuredClone(original);
 		// Another call can advance the counter while this one awaits its result.
 		const dispatch = nextSequence();
@@ -131,7 +130,7 @@ export function bindTools(
 			returned: nextSequence(),
 			attempt,
 			input: original,
-			result: redactValue(result, credential),
+			result: redactValue(result, RecordedResult, credential),
 		};
 
 		return response;

@@ -1,7 +1,6 @@
 import { listsTag, openUnion } from '@ascendo/adapter/evidence';
 import { z } from 'zod';
 
-export const Value = z.json();
 const Tagged = z.object({ type: z.string() });
 const Id = z.string().nullish();
 const InputText = z.looseObject({ type: z.literal('input_text'), text: z.string() });
@@ -9,7 +8,6 @@ const TextPart = z.looseObject({ type: z.enum(['input_text', 'output_text']), te
 const BASE64 = ';base64';
 const ImagePart = z
 	.looseObject({ type: z.literal('input_image'), image_url: Id })
-	.catchall(Value)
 	.transform(part => {
 		const file = inlineFile(part.image_url);
 		return file === null
@@ -18,7 +16,6 @@ const ImagePart = z
 	});
 const AudioPart = z
 	.looseObject({ type: z.literal('input_audio'), audio_url: Id })
-	.catchall(Value)
 	.transform(part => {
 		const file = inlineFile(part.audio_url);
 		return file === null
@@ -85,8 +82,13 @@ const Response = z.discriminatedUnion('type', [
 		name: z.string(),
 		input: z.string(),
 	}),
-	z.looseObject({ type: z.literal('local_shell_call'), call_id: Id, id: Id, action: Value }),
-	z.looseObject({ type: z.literal('web_search_call'), action: Value.exactOptional() }),
+	z.looseObject({
+		type: z.literal('local_shell_call'),
+		call_id: Id,
+		id: Id,
+		action: z.unknown(),
+	}),
+	z.looseObject({ type: z.literal('web_search_call'), action: z.unknown().exactOptional() }),
 	z.looseObject({ type: z.literal('function_call_output'), call_id: Id, output: Output }),
 	z.looseObject({ type: z.literal('custom_tool_call_output'), call_id: Id, output: Output }),
 	z.looseObject({
@@ -110,7 +112,7 @@ export type Response = z.infer<typeof Response>;
 /** The content blocks of MCP with bytes or text. */
 const McpPart = z.discriminatedUnion('type', [
 	z.looseObject({ type: z.literal('text'), text: z.string() }),
-	z.looseObject({ type: z.literal('resource_link'), uri: z.string() }).catchall(Value),
+	z.looseObject({ type: z.literal('resource_link'), uri: z.string() }),
 	z.looseObject({
 		type: z.enum(['image', 'audio']),
 		data: z.string(),
@@ -135,8 +137,8 @@ const Operation = z.discriminatedUnion('type', [
 		type: z.literal('WebSearch'),
 		id: Id,
 		query: z.string(),
-		action: Value,
-		results: z.array(Value).exactOptional(),
+		action: z.unknown(),
+		results: z.array(z.unknown()).exactOptional(),
 	}),
 	z.looseObject({
 		type: z.literal('CommandExecution'),
@@ -158,7 +160,7 @@ const Operation = z.discriminatedUnion('type', [
 		result: z
 			.looseObject({
 				content: z.array(openUnion(McpPart)),
-				structuredContent: Value.nullish(),
+				structuredContent: z.unknown().nullish(),
 			})
 			.nullish(),
 		error: z.looseObject({ message: z.string() }).nullish(),
@@ -167,7 +169,7 @@ const Operation = z.discriminatedUnion('type', [
 		type: z.literal('FileChange'),
 		id: Id,
 		status: Id,
-		changes: Value.exactOptional(),
+		changes: z.unknown().exactOptional(),
 		stdout: z.string().nullish(),
 		stderr: z.string().nullish(),
 	}),
@@ -184,7 +186,7 @@ const Operation = z.discriminatedUnion('type', [
 export type Operation = z.infer<typeof Operation>;
 
 const Completed = z.looseObject({
-	item: z.object({ ...Tagged.shape, arguments: Value.exactOptional() }).catchall(Value),
+	item: z.looseObject({ ...Tagged.shape, arguments: z.unknown().exactOptional() }),
 	turn_id: Id,
 	started_at_ms: z.number().nullish(),
 	completed_at_ms: z.number().nullish(),

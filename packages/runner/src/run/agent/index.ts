@@ -7,6 +7,7 @@ import type {
 import type { Except, Writable } from 'type-fest';
 
 import type { Ledger } from '#run/ledger.ts';
+import { ReportedAgent } from '#run/reported.ts';
 import { bindServer, type OpenServer } from '#run/servers/index.ts';
 import { describeSession, type SessionKind, type Totals } from '#run/session.ts';
 
@@ -81,7 +82,10 @@ export async function runAgent({
 	serverFailure.signal.throwIfAborted();
 
 	const { histories, recording, ...details } = reported;
-	const outcome: Writable<typeof reported> = { ...redactValue(details, credential), histories };
+	const outcome: Writable<typeof reported> = {
+		...redactValue(details, ReportedAgent, credential),
+		histories,
+	};
 	if (typeof recording !== 'undefined') outcome.recording = recording;
 
 	const spent: Writable<NonNullable<Parameters<typeof describeSession>[2]>> = {};

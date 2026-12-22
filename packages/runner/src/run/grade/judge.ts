@@ -16,6 +16,7 @@ import { ownOverrides, type Rubric } from '#run/discover/index.ts';
 import { filesOf } from '#run/evidence/index.ts';
 import { ifExists } from '#run/files.ts';
 import { emptySessionDirectories, type SessionPaths } from '#run/homes.ts';
+import { ReportedJudge } from '#run/reported.ts';
 import { castVotes } from '#run/schedule.ts';
 import {
 	describeSession,
@@ -267,7 +268,11 @@ async function castVote({
 		onTotals: sandbox.ledger.meter('judge'),
 	});
 
-	const { session, totals, result } = redactValue(reported, sandbox.judges.credential);
+	const { session, totals, result } = redactValue(
+		reported,
+		ReportedJudge,
+		sandbox.judges.credential,
+	);
 	if (result.type === 'failure') throw new JudgeError(vote, result.reason);
 
 	let verdict: Verdict;

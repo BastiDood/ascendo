@@ -42,6 +42,17 @@ const Link = z.strictObject({
 
 export const ResponseBlock = z.discriminatedUnion('type', [Text, Image, Audio, Resource, Link]);
 
+/** What a call returned as the Runner stores it. */
+export const RecordedResult = z.discriminatedUnion('type', [
+	z.strictObject({ type: z.literal('text'), text: z.string() }),
+	z.strictObject({ type: z.literal('error'), text: z.string() }),
+	z.strictObject({ type: z.literal('structured'), value: z.unknown() }),
+	z.strictObject({
+		type: z.literal('blocks'),
+		content: z.array(ResponseBlock),
+	}),
+]);
+
 const ContentBlock = z.discriminatedUnion('type', [
 	z.strictObject({ ...Text.shape, ...ContentBase }),
 	z.strictObject({ ...Image.shape, ...ContentBase }),

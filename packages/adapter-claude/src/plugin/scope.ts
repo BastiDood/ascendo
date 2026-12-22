@@ -11,7 +11,7 @@ import {
 	stringsIn,
 } from '@ascendo/adapter/plugin';
 import type { Excerpt, Activation, PluginFiles, PluginScope } from '@ascendo/core/harness';
-import type { JsonObject } from 'type-fest';
+import type { UnknownRecord } from 'type-fest';
 import { z } from 'zod';
 
 import { agentAttributesOf, attributesOf, type AgentAttributes, type Attributes } from './front.ts';
@@ -111,7 +111,7 @@ export interface Document {
 export interface Plugin extends Pick<PluginFiles, 'name' | 'directory' | 'entry'> {
 	readonly paths: readonly string[];
 	/** Each manifest that Claude Code reads by its path. */
-	readonly manifests: ReadonlyMap<string, JsonObject>;
+	readonly manifests: ReadonlyMap<string, UnknownRecord>;
 	/** `settings.json`, or no keys without one. */
 	readonly settings: z.infer<typeof Settings>;
 	/** Reads each Markdown file by its path. The scope reads only the front matter that Claude Code reads. */
@@ -173,9 +173,10 @@ export function scope({ files, ...plugin }: PluginFiles) {
 		settings:
 			typeof settings === 'undefined'
 				? {}
-				: parsePluginFile(name, SETTINGS, settings, text =>
-						Settings.parse(JSON.parse(text)),
-					),
+				: parsePluginFile(name, SETTINGS, settings, text => {
+						const value: unknown = JSON.parse(text);
+						return Settings.parse(value);
+					}),
 		documents: new Map(
 			files
 				.entries()

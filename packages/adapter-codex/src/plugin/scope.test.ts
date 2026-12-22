@@ -1,6 +1,6 @@
 import { compareCodeUnits } from '@ascendo/adapter/order';
 import { PluginParseError, PluginSourceError } from '@ascendo/adapter/plugin';
-import type { JsonObject } from 'type-fest';
+import type { UnknownRecord } from 'type-fest';
 import { describe, expect, test } from 'vitest';
 
 import { scopeOf, SkillNameError, UnsupportedSkillRootError, type CodexPlugin } from './scope.ts';
@@ -253,7 +253,7 @@ describe(scopeOf, () => {
 			name: 'probe',
 			directory: 'probe',
 			files,
-			manifests: new Map<string, JsonObject>(),
+			manifests: new Map<string, UnknownRecord>(),
 		};
 
 		expect(() => scopeOf(plugin)).toThrow(
@@ -273,10 +273,10 @@ describe(scopeOf, () => {
 });
 
 /** A manifest by its path. */
-type Manifest = [path: string, manifest: JsonObject];
+type Manifest = [path: string, manifest: UnknownRecord];
 
 /** The plugin with each file. A file that is an object is a manifest. The scope reads it parsed. */
-function pluginOf(contents: Record<string, string | JsonObject>) {
+function pluginOf(contents: Record<string, string | UnknownRecord>) {
 	const sorted = Object.entries(contents).toSorted(([a], [b]) => compareCodeUnits(a, b));
 	return {
 		name: 'probe',

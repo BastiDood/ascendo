@@ -1,28 +1,30 @@
 import { listsTag, openUnion } from '@ascendo/adapter/evidence';
 import { z } from 'zod';
 
-const Value = z.json();
 const Text = z.looseObject({ type: z.literal('text'), text: z.string() });
 const Source = z.discriminatedUnion('type', [
 	z.looseObject({ type: z.literal('base64'), media_type: z.string(), data: z.string() }),
 ]);
 /** An image or a document for the model. A URL or a file ID holds no bytes. */
-const File = z
-	.looseObject({
-		type: z.enum(['image', 'document']),
-		title: z.string().nullish(),
-		source: openUnion(Source),
-	})
-	.catchall(Value);
+const File = z.looseObject({
+	type: z.enum(['image', 'document']),
+	title: z.string().nullish(),
+	source: openUnion(Source),
+});
 const ResultPart = z.discriminatedUnion('type', [
 	Text,
 	File,
 	// A search for deferred tools returns one reference for each tool that it loads.
 	z.looseObject({ type: z.literal('tool_reference'), tool_name: z.string() }),
-	z.looseObject({ type: z.literal('resource_link'), uri: z.string() }).catchall(Value),
+	z.looseObject({ type: z.literal('resource_link'), uri: z.string() }),
 ]);
 const Block = z.discriminatedUnion('type', [
-	z.looseObject({ type: z.literal('tool_use'), id: z.string(), name: z.string(), input: Value }),
+	z.looseObject({
+		type: z.literal('tool_use'),
+		id: z.string(),
+		name: z.string(),
+		input: z.unknown(),
+	}),
 	z.looseObject({
 		type: z.literal('tool_result'),
 		tool_use_id: z.string(),
@@ -91,7 +93,7 @@ const Entry = z.discriminatedUnion('type', [
 			)
 			.nullish(),
 		// Only a shell command reports whether it was cut off. Other tools give any value.
-		tool_use_result: Value.nullish(),
+		tool_use_result: z.unknown().nullish(),
 	}),
 	z.looseObject({
 		type: z.literal('result'),

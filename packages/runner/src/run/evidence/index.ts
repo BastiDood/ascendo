@@ -13,14 +13,14 @@ import type {
 	History,
 	SessionLogs,
 } from '@ascendo/core/harness';
-import type { JsonValue, Writable } from 'type-fest';
+import type { Writable } from 'type-fest';
 import { z } from 'zod';
 
 import type { AgentResult } from '#run/agent/index.ts';
 import { skillsOf } from '#run/invoked.ts';
 import type { PathMap } from '#run/paths/index.ts';
 import { forEachInPool } from '#run/pool/index.ts';
-import { ResponseBlock } from '#run/servers/tools/parse.ts';
+import { RecordedResult } from '#run/servers/tools/parse.ts';
 import { writeChanges, writeDatabases, type WorldState } from '#run/snapshot.ts';
 
 import { StoredActivity, StoredEvent } from './events.ts';
@@ -32,24 +32,15 @@ const HISTORIES = 'histories';
 
 export { filesOf } from './files.ts';
 
-const Value = z.json();
 const Call = z.strictObject({
 	attempt: z.int().positive(),
 	dispatch: z.int().positive(),
 	returned: z.int().positive(),
 	toolUseId: z.string().exactOptional(),
 	threadId: z.string().exactOptional(),
-	input: Value,
-	result: z.discriminatedUnion('type', [
-		z.strictObject({ type: z.literal('text'), text: z.string() }),
-		z.strictObject({ type: z.literal('error'), text: z.string() }),
-		z.strictObject({ type: z.literal('structured'), value: Value }),
-		z.strictObject({
-			type: z.literal('blocks'),
-			content: z.array(ResponseBlock),
-		}),
-	]),
-}) satisfies z.ZodType<CallRecord<JsonValue, JsonValue>>;
+	input: z.unknown(),
+	result: RecordedResult,
+}) satisfies z.ZodType<CallRecord<unknown, unknown>>;
 
 const Manifest = z.strictObject({
 	main: z.string().exactOptional(),
@@ -188,9 +179,10 @@ export async function readEvidence(directory: string, restore: PathMap) {
 		messages: messagesFile,
 	} = filesOf(directory);
 	const [manifest, events, messages] = await Promise.all([
-		readPart(manifestFile, async () =>
-			Manifest.parse(JSON.parse(restore(await readFile(manifestFile, 'utf8')))),
-		),
+		readPart(manifestFile, async () => {
+			const value: unknown = JSON.parse(restore(await readFile(manifestFile, 'utf8')));
+			return Manifest.parse(value);
+		}),
 		readPart(eventsFile, async () => await readRows(eventsFile, restore, StoredEvent)),
 		readPart(messagesFile, async () => await readRows(messagesFile, restore, StoredMessage)),
 	]);

@@ -2,7 +2,7 @@ import { hash } from 'node:crypto';
 import { posix, win32 } from 'node:path';
 
 import type { BlobPart, OpaquePart, Thread, TokenUsage, ToolAction } from '@ascendo/core';
-import type { JsonValue, Writable } from 'type-fest';
+import type { Writable } from 'type-fest';
 import { z } from 'zod';
 
 import { posixPlaceholder } from './locations/index.ts';
@@ -22,7 +22,7 @@ export async function* decodeLines<Entry>(
 }
 
 const Tagged = z.looseObject({ type: z.string() });
-const Unknown = z.looseObject({ type: z.literal('unknown'), value: z.json() });
+const Unknown = z.looseObject({ type: z.literal('unknown'), value: z.unknown() });
 
 /**
  * A union that a later version of the Harness can extend. An object whose `type` is new stays whole
@@ -107,7 +107,7 @@ function extensionOf(mediaType: string) {
 }
 
 /** Keep the identity of an unfamiliar block. Its fields can hold anything. */
-export function opaquePart(block: JsonValue) {
+export function opaquePart(block: unknown) {
 	const text = JSON.stringify(block);
 	const part: Writable<OpaquePart> = {
 		type: 'opaque',

@@ -300,7 +300,8 @@ async function readOrFill<Value extends JsonValue>(
 	const full = `${JSON.stringify(value)}\n`;
 	const shared = `${JSON.stringify(scrub(value, () => WITHHELD))}\n`;
 	await store.writeScore(entry, digest, { shared, full });
-	return { value: schema.parse(JSON.parse(restore(full))), reused: false };
+	const restored: unknown = JSON.parse(restore(full));
+	return { value: schema.parse(restored), reused: false };
 }
 
 async function readSession(

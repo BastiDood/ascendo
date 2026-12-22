@@ -23,14 +23,7 @@ import type {
 import type { EvidenceSink, SessionIndex, SessionLogs } from '@ascendo/core/harness';
 import type { Writable } from 'type-fest';
 
-import {
-	decode,
-	entryOrigin,
-	Value,
-	type Operation,
-	type Response,
-	type CodexEntry,
-} from './entries.ts';
+import { decode, entryOrigin, type Operation, type Response, type CodexEntry } from './entries.ts';
 import { tokensOf } from './tokens.ts';
 
 interface RolloutEntries {
@@ -638,5 +631,5 @@ function parseArguments(text: string): ToolInput {
 		return { format: 'invalid-json', input: text, inputText: text };
 	}
 
-	return { format: 'json', inputText: text, input: Value.parse(input) };
+	return { format: 'json', inputText: text, input };
 }

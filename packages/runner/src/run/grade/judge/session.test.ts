@@ -49,7 +49,8 @@ const trace = createTrace({
 test('a delegated lookup retains its arguments, result, and return order without a main transcript', () => {
 	expect.assertions(2);
 	const { text, calls } = projectSession(trace, databases);
-	expect(JSON.parse(text)).toMatchObject({
+	const evidence: unknown = JSON.parse(text);
+	expect(evidence).toMatchObject({
 		current: {
 			main: 'root',
 			threads: [{ ...child, dispatches: [1] }, { id: 'root' }],

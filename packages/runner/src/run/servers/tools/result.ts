@@ -6,7 +6,7 @@ import {
 	ERROR_TAG,
 	STRUCTURED_TAG,
 } from '@ascendo/core/harness';
-import type { JsonValue, Writable } from 'type-fest';
+import type { Writable } from 'type-fest';
 
 import type { JsonObject } from '#run/servers/metadata.ts';
 
@@ -15,7 +15,7 @@ import type { ReadBlock, ReadResult } from './files.ts';
 export interface Converted {
 	readonly response: ToolResponse;
 	/** What graders see in `trace.calls`. */
-	readonly recorded: CallResult<JsonValue>;
+	readonly recorded: CallResult<unknown>;
 	/** The value of a `structured()` result. The output schema validates it. */
 	readonly structured?: JsonObject;
 }

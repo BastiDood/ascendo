@@ -1,14 +1,12 @@
 import type { Message } from '@ascendo/core';
 import { z } from 'zod';
 
-const StoredJson = z.json();
-
 const Result = z.discriminatedUnion('type', [
 	z.strictObject({
 		type: z.enum(['success', 'error']),
 		text: z.string().exactOptional(),
 	}),
-	z.strictObject({ type: z.literal('structured'), value: StoredJson }),
+	z.strictObject({ type: z.literal('structured'), value: z.unknown() }),
 ]);
 
 const Part = z.discriminatedUnion('type', [
@@ -19,7 +17,7 @@ const Part = z.discriminatedUnion('type', [
 		observedAt: z.literal('completion').exactOptional(),
 		id: z.string(),
 		name: z.string(),
-		input: StoredJson,
+		input: z.unknown(),
 	}),
 	z.strictObject({ type: z.literal('tool_result'), toolUseId: z.string(), result: Result }),
 ]);

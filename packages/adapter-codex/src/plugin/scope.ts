@@ -12,7 +12,8 @@ import {
 } from '@ascendo/adapter/plugin';
 import { AscendoError } from '@ascendo/core';
 import type { Excerpt, PluginFiles, PluginScope } from '@ascendo/core/harness';
-import type { JsonObject, JsonValue } from 'type-fest';
+import type { UnknownRecord } from 'type-fest';
+import { z } from 'zod';
 
 import {
 	AGENT_MANIFEST,
@@ -34,14 +35,19 @@ const HOOKS = 'hooks/hooks.json';
 const SKILLS = 'skills';
 
 /** A `skills` value that Codex ignores. `path` is the ignored path of a list. */
+interface SkillsProblem extends ErrorOptions {
+	/** Absent when the value is no path and no list of paths. */
+	readonly path?: string;
+}
+
 class SkillsPathError extends AscendoError {
 	override readonly name = 'SkillsPathError';
 	readonly path: string | undefined;
 
-	constructor(path?: string) {
+	constructor({ path, ...options }: SkillsProblem) {
 		const rule =
 			'`skills` is no path or list of paths below the plugin root that Codex reads. Each path starts with `./`, has no `/`, backslash, or drive letter right after it, and has no `..` segment';
-		super(typeof path === 'undefined' ? `${rule}.` : `${rule}: \`${path}\`.`);
+		super(typeof path === 'undefined' ? `${rule}.` : `${rule}: \`${path}\`.`, options);
 		this.path = path;
 	}
 }
@@ -84,7 +90,7 @@ export class SkillNameError extends PluginSourceError {
 /** A plugin with each of its manifests parsed. */
 export interface CodexPlugin extends PluginFiles {
 	/** Each manifest by its path. Each one is also a file of the plugin. */
-	readonly manifests: ReadonlyMap<string, JsonObject>;
+	readonly manifests: ReadonlyMap<string, UnknownRecord>;
 }
 
 /** The scope of the plugin. A manifest that does not parse as an object fails the plugin. */
@@ -162,8 +168,8 @@ export function scopeOf({ name, files, manifests, entry }: CodexPlugin) {
  */
 function skillFinderOf(
 	plugin: string,
-	manifests: ReadonlyMap<string, JsonObject>,
-	entry: JsonObject | undefined,
+	manifests: ReadonlyMap<string, UnknownRecord>,
+	entry: UnknownRecord | undefined,
 ) {
 	const read = codexManifestOf(manifests);
 	if (read?.path === AGENT_MANIFEST) {
@@ -189,20 +195,19 @@ function skillFinderOf(
 	}
 }
 
+/** `skills` of a manifest or of a marketplace entry. */
+const Skills = z.union([z.string(), z.array(z.string())]).nullish();
+
 /**
  * The skill roots that a `skills` value names. Throws for a value that Codex ignores on any host. Codex
  * on Windows also splits at `\` and ignores a path that starts with a drive letter.
  */
-function skillPathsOf(plugin: string, value: JsonValue | undefined) {
-	const paths = typeof value === 'string' ? [value] : (value ?? []);
-	if (!Array.isArray(paths) || !paths.every(path => typeof path === 'string')) {
-		throw new SkillsPathError();
-	}
-	return paths.map(path => {
+function skillPathsOf(plugin: string, value: unknown) {
+	return parseSkills(value).map(path => {
 		const relative = path.startsWith('./') ? path.slice(2).replaceAll('\\', '/') : '';
 		const { root } = win32.parse(relative);
 		if (relative === '' || root !== '' || relative.split('/').includes('..')) {
-			throw new SkillsPathError(path);
+			throw new SkillsPathError({ path });
 		}
 
 		const normal = normalizePath(relative);
@@ -211,12 +216,22 @@ function skillPathsOf(plugin: string, value: JsonValue | undefined) {
 	});
 }
 
+function parseSkills(value: unknown) {
+	let skills: z.infer<typeof Skills>;
+	try {
+		skills = Skills.parse(value);
+	} catch (error) {
+		throw new SkillsPathError({ cause: error });
+	}
+	return typeof skills === 'string' ? [skills] : (skills ?? []);
+}
+
 /**
  * Every path below the plugin root that a declaration names outside its skills and its source without
  * `./`. Codex takes such a path only with `./`, except `extensions["com.openai"].onboardingSkill`. The
  * scope takes every text below `extensions` with or without `./`.
  */
-function* declaredPathsOf(declaration: JsonObject) {
+function* declaredPathsOf(declaration: UnknownRecord) {
 	for (const [key, value] of Object.entries(declaration)) {
 		if (isOnDemand(key)) continue;
 		for (const text of stringsIn(value)) yield* pluginPathOf(text, key === 'extensions');

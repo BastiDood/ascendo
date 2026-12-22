@@ -4,7 +4,6 @@ import { dirname, join } from 'node:path';
 
 import { settleAll } from '@ascendo/adapter/settle';
 import type { WorkspaceChange } from '@ascendo/core';
-import type { ExcerptId } from '@ascendo/core/harness';
 import { z } from 'zod';
 
 import {
@@ -29,6 +28,7 @@ import {
 } from './files.ts';
 import type { PathMap } from './paths/index.ts';
 import { forEachInPool } from './pool/index.ts';
+import { StoredExcerptId } from './reported.ts';
 import {
 	ObservedDigests,
 	StoredDisclosure,
@@ -68,15 +68,7 @@ export const StoredSession = z.strictObject({
 	versions: z.tuple([z.string()], z.string()).readonly(),
 	session: SessionDescription,
 	/** The excerpts that fired, which the report names after the triggers of the case. */
-	triggers: z.array(
-		z.templateLiteral([
-			z.string(),
-			':',
-			z.enum(['file', 'front', 'body']),
-			':',
-			z.string(),
-		]) satisfies z.ZodType<ExcerptId>,
-	),
+	triggers: z.array(StoredExcerptId),
 	/** The digest of each dependency that the session could have reached. */
 	state: z.record(z.string(), z.string()),
 	/** The dependencies that the session reached. */

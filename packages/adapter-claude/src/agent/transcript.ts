@@ -5,7 +5,6 @@ import type {
 } from '@anthropic-ai/claude-agent-sdk';
 import type { Message, TranscriptPart } from '@ascendo/core';
 import type { Writable } from 'type-fest';
-import { z } from 'zod';
 
 type AssistantBlock = SDKAssistantMessage['message']['content'][number];
 type UserContent = SDKUserMessage['message']['content'];
@@ -16,8 +15,6 @@ interface ToolResultType {
 }
 
 type ToolResultContent = Extract<UserBlock, ToolResultType>['content'];
-
-const Json = z.json();
 
 interface AssistantFrame extends Pick<
 	SDKAssistantMessage,
@@ -157,7 +154,7 @@ function toAssistantPart(block: AssistantBlock): TranscriptPart[] {
 					type: 'tool_use',
 					id: block.id,
 					name: block.name,
-					input: Json.parse(block.input),
+					input: block.input,
 				},
 			];
 		case 'advisor_tool_result':
