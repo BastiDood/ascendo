@@ -13,7 +13,7 @@ Stored evidence quotes the agent, the tools, and the Graders. In the text that i
    - For version control, read `.ascendo/.gitignore`. If it ignores `/+cache/**/+evidence/`, only scores, names, models, and costs are shared. Otherwise, every new file below `.ascendo/+cache/` counts.
    - For a report or an HTML page, check the whole file. It quotes rationales, errors, and tool calls.
    - Raw logs in `.ascendo/+local/+logs/` hold the most. Never share one without this check.
-2. **Search it.** In each `+evidence/` directory, read `+messages.jsonl`, `+events.jsonl`, `+details.json`, `+scores/`, and `+workspace/`. Include `+databases/` and `+blobs/` when the Suite uses real data. Look for:
+2. **Search it.** In each `+evidence/` directory, read `+transcript.jsonl`, `+evidence.json`, `+details.json`, `+scores/`, and `+workspace/`. Include `+databases/` and `+blobs/` when the Suite uses real data. Look for:
    - **Credentials:** API keys, tokens, private keys, connection strings, and URLs with a password.
    - **People:** names, email addresses, phone numbers, and customer or account IDs that do not come from the Suite.
    - **Internal systems:** host names, private URLs, IP addresses, and names of private projects.

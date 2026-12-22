@@ -32,15 +32,15 @@ See [web search modes](https://learn.chatgpt.com/docs/config-file/config-basic.m
 
 ## Tool Names
 
-Use the request names in `trace.toolUses`. A Codex rollout is the persisted history of one thread. A request retains its native name and optional namespace. Custom tools such as `apply_patch` can take an opaque string. A completed command can appear without a corresponding request. Use `toolExecutionCompleted` to check those completions. A read action requires a `read` entry with a path in `parsed_cmd`. Inspect `trace.executions` for the command and its actions. Ascendo does not parse shell commands.
+Use the `name` of a `tool` step in `trace.transcript`. A Codex rollout is the persisted history of one thread. A request retains its native name and optional namespace. Custom tools such as `apply_patch` can take an opaque string. A script of the agent can run a command without a request. Use `toolExecutionCompleted` to check it. A read action requires a `read` entry with a path in `parsed_cmd`. Inspect `reads` of the step for the files. Ascendo does not parse shell commands.
 
-Use `{ server, tool }` to name a Fake Server Tool. Use `serverReceivedToolCallsInOrder` when acceptance at the servers matters. Separate rollouts do not give a reliable order between threads.
+Use `{ server, tool }` to name a Fake Server Tool. Use `serverReceivedToolCallsInOrder` when acceptance at the servers matters.
 
-Each completed `web_search` item appears once in the main conversation with `{ query, action }` when an action is available. A completion alone does not establish a request. `action.type` distinguishes `search`, `open_page`, and `find_in_page`. One search can include several queries in `action.queries`.
+Each completed web search is one step without `requested`. Its input is `{ query, action }`. `action.type` distinguishes `search`, `open_page`, and `find_in_page`. One search can include several queries in `action.queries`.
 
 ## Triggers
 
-- A prompt that mentions `$<plugin>:<skill>` fires that skill.
+- A prompt that mentions `$<plugin>:<skill>` or links `[$<skill>](path/to/SKILL.md)` fires that skill.
 - Otherwise, a skill fires only when a successful shell command prints its `SKILL.md` with the `name: <skill>` line. A check for the file or a glob does not count.
 - A subagent's successful read counts when its own history shows the skill name. Each skill counts once per thread. Following the description alone does not count.
 
@@ -48,7 +48,6 @@ Each completed `web_search` item appears once in the main conversation with `{ q
 
 - **Skill descriptions differ from the Codex default.** By default, Codex lists each skill to the model by its name and path only. The model then picks a skill by its name. Ascendo turns this off. The model sees each `description`, as it does on Claude Code. A Trigger rate on Codex can therefore differ from what a Codex user with the default settings gets.
 - **Agent Triggers fail.** Codex has no plugin agents. A Case whose `triggers` lists agents fails on Codex. Set `harness` on such a Case to your Claude Code Agent Runtime.
-- **Linked mentions hide what a Run read.** A prompt with a mention such as `[$triage](path/to/SKILL.md)` fires no Trigger. It also turns the Run into a Pessimized Run for every loaded plugin.
 - **Some files reach every Run.** These are Always-Loaded Files:
   - the front matter of every `SKILL.md`
   - every manifest
