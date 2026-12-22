@@ -346,7 +346,7 @@ export function ComparisonTable({
 }) {
 	if (typeof rows === 'undefined' || rows.length === 0) return null;
 
-	const samples = new Map(graders.map(grader => [grader.id, grader]));
+	const samples = new Map(graders.values().map(grader => [grader.id, grader]));
 	return (
 		<div class="mt-2">
 			<For each={findings}>

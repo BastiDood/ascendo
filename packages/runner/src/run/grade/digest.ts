@@ -53,7 +53,11 @@ export function graderSources(modules: ModuleGraph) {
 	const files = new SourceFiles();
 	const inventory = new Memo(async ({ directory, graders, judges }: Case | Turn) => {
 		const root = join(directory, '+graders');
-		const ids = new Set([...graders, ...judges].map(({ id }) => id));
+		const ids = new Set<string>();
+		for (const { id } of graders) ids.add(id);
+
+		for (const { id } of judges) ids.add(id);
+
 		// Discovery can have loaded a Grader that has since moved.
 		const names = await ifExists(async () => await readdir(root));
 		const shared = names?.filter(name => !ids.has(name)) ?? [];

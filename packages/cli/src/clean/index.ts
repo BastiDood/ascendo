@@ -1,6 +1,12 @@
 import { stdout } from 'node:process';
 
-import { clean, CLEANUPS, measure, type CleanOptions } from '@ascendo/runner/clean/inlined';
+import {
+	clean,
+	CLEANUPS,
+	measure,
+	type CleanOptions,
+	type SuiteSource,
+} from '@ascendo/runner/clean/inlined';
 
 import { paint } from '#style.ts';
 
@@ -20,7 +26,7 @@ export async function cleanSuite(options: CleanOptions) {
 }
 
 /** Shows what each cleanup would free and what it costs. It deletes nothing. */
-export async function showCleanups(source: Parameters<typeof measure>[0]) {
+export async function showCleanups(source: SuiteSource) {
 	const lines = cleanupLines(CLEANUPS, await measure(source), paint);
 	stdout.write(`${lines.join('\n')}\n`);
 }

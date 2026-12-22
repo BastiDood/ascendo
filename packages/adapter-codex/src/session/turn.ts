@@ -69,7 +69,7 @@ export class TurnRecord {
 			durationMs,
 			errors: this.#failures(),
 		};
-		const result: Writable<TurnResult> = { items: [...this.#items], session };
+		const result: Writable<TurnResult> = { items: this.#items, session };
 		if (threadId !== null) result.threadId = threadId;
 		if (typeof totals !== 'undefined') result.totals = totals;
 		return result;
@@ -77,9 +77,7 @@ export class TurnRecord {
 
 	#failures() {
 		if (this.completed) return [];
-		return this.#errors.length > 0
-			? [...this.#errors]
-			: ['The session ended without a result.'];
+		return this.#errors.length > 0 ? this.#errors : ['The session ended without a result.'];
 	}
 }
 

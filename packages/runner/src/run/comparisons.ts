@@ -47,11 +47,11 @@ export function compareRequirements(
 	const needsBaseline = active.has('minPassRateChange') || active.has('maxEffectDrop');
 	const currentPlugin = incomplete.has('plugin')
 		? null
-		: new Map(plugin.graders.map(({ id, summary }) => [id, summary]));
+		: new Map(plugin.graders.values().map(({ id, summary }) => [id, summary]));
 	const currentBaseline =
 		!needsBaseline || incomplete.has('baseline')
 			? null
-			: new Map(baseline.graders.map(({ id, summary }) => [id, summary]));
+			: new Map(baseline.graders.values().map(({ id, summary }) => [id, summary]));
 
 	let missing: Evidence['missing'];
 	if (typeof pin === 'undefined') missing = 'missing-pin';
@@ -66,11 +66,11 @@ export function compareRequirements(
 	const pinnedPlugin =
 		pinned === null || !needsPin
 			? null
-			: new Map(pinned.plugin.map(tally => [tally.id, tally]));
+			: new Map(pinned.plugin.values().map(tally => [tally.id, tally]));
 	const pinnedBaseline =
 		pinned === null || !active.has('maxEffectDrop')
 			? null
-			: new Map(pinned.baseline.map(tally => [tally.id, tally]));
+			: new Map(pinned.baseline.values().map(tally => [tally.id, tally]));
 
 	return requirements.map(requirement => {
 		const { grader } = requirement;

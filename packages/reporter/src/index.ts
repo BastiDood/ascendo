@@ -21,6 +21,7 @@ export {
 	commandOutcome,
 	type CommandOutcome,
 	enforcementFindings,
+	type GateInput,
 	type EnforcementIssue,
 } from './enforcement.ts';
 export {

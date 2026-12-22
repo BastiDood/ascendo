@@ -95,5 +95,5 @@ export function chainOf(set: readonly string[], digests: SourceDigests) {
 		return found;
 	}, []);
 	const links = surfaceDigests(present).toArray();
-	return new Map(present.map(({ name }, index) => [name, links[index]]));
+	return new Map(present.values().map(({ name }, index) => [name, links[index]]));
 }

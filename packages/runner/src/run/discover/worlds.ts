@@ -98,8 +98,8 @@ export function resolveWorld<Server extends WorldServer>(
 	{ suite, set }: ServerSelection<Server>,
 	database?: Pick<DatabaseAdapter, 'isTable'>,
 ) {
-	const known = new Set(suite.map(({ id }) => id));
-	const own = new Set(set.map(({ id }) => id));
+	const known = new Set(suite.values().map(({ id }) => id));
+	const own = new Set(set.values().map(({ id }) => id));
 	for (const server of Object.keys(world)) {
 		if (!known.has(server)) {
 			throw new WorldReferenceError({ owner, server, kind: 'server', identifier: server });
@@ -119,7 +119,7 @@ function resolveServer<Server extends WorldServer>(
 	// A world seeds only the servers that it names. It seeds only the tables and faults that it lists.
 	const rows = world?.rows ?? {};
 	const faults = world?.faults ?? {};
-	const names = new Set(server.tools.map(({ name }) => name));
+	const names = new Set(server.tools.values().map(({ name }) => name));
 	for (const tool of Object.keys(faults)) {
 		if (!names.has(tool)) {
 			throw new WorldReferenceError({

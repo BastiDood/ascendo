@@ -384,7 +384,7 @@ function AttemptTriggers({
 	run: FinishedRun;
 	expected: readonly Trigger[];
 }) {
-	const fired = new Set(run.triggers.map(trigger => triggerName(trigger)));
+	const fired = new Set(run.triggers.values().map(trigger => triggerName(trigger)));
 	const results = expected.map(trigger => {
 		const name = triggerName(trigger);
 		return { name, fired: Number(fired.delete(name)) };

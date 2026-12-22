@@ -10,7 +10,7 @@ interface Candidate {
 
 /**
  * The recording below which the case already has its runs. It needs no session so that any
- * machine can have recorded it. Otherwise only a recording of this machine can take the missing
+ * machine can have recorded it. Otherwise, only a recording of this machine can take the missing
  * runs. The one with the most runs then needs the fewest. The candidates are in the order of
  * their start. The earliest one wins a tie.
  */

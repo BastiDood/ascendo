@@ -137,7 +137,7 @@ async function evaluate(graded: GradeTarget) {
 		errors: [...checkErrors, ...judgeErrors],
 		graders: [...checked, ...judged.map(({ outcome }) => outcome)],
 		judgeSessions: judged.flatMap(({ sessions }) => sessions),
-		judgeVersions: sortVersions(new Set(judged.map(({ version }) => version))),
+		judgeVersions: sortVersions(new Set(judged.values().map(({ version }) => version))),
 	};
 
 	async function runCheck(named: CodeCheck) {

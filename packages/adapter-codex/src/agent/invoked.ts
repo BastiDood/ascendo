@@ -33,7 +33,9 @@ export function invokedOf(
 	items: Iterable<SkillCommand>,
 ) {
 	const installed = skillsByDirectory(places);
-	const invoked = new Map(mentioned.map(skill => [`${skill.plugin ?? ''}:${skill.name}`, skill]));
+	const invoked = new Map(
+		mentioned.values().map(skill => [`${skill.plugin ?? ''}:${skill.name}`, skill]),
+	);
 	for (const item of items) {
 		if (item.status !== 'completed' || item.exit_code !== 0) continue;
 
@@ -53,7 +55,7 @@ export function invokedOf(
 
 function skillsByDirectory({ skills, ignoreCase }: SkillPlaces) {
 	return new Map(
-		skills.map(({ directory, skill }) => [comparable(directory, ignoreCase), skill]),
+		skills.values().map(({ directory, skill }) => [comparable(directory, ignoreCase), skill]),
 	);
 }
 

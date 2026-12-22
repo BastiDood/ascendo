@@ -53,7 +53,8 @@ export async function databasesIn(directory: string) {
 	const files = await ifExists(async () => await readdir(directory));
 	return new Set(
 		files
-			?.filter(file => file.endsWith(EXTENSION))
+			?.values()
+			.filter(file => file.endsWith(EXTENSION))
 			.map(file => file.slice(0, -EXTENSION.length)),
 	);
 }

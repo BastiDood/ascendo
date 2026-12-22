@@ -11,10 +11,16 @@ export function mentionedSkills(
 	skills: readonly InstalledSkill[],
 	plugins: readonly string[],
 ) {
-	const byName = new Map(skills.map(({ skill }) => [`${skill.plugin}:${skill.name}`, skill]));
+	const byName = new Map(
+		skills.values().map(({ skill }) => [`${skill.plugin}:${skill.name}`, skill]),
+	);
 	const { names, linked } = mentionsIn(prompt);
 	return {
-		skills: names.map(name => byName.get(name)).filter(skill => typeof skill !== 'undefined'),
+		skills: names
+			.values()
+			.map(name => byName.get(name))
+			.filter(skill => typeof skill !== 'undefined')
+			.toArray(),
 		whole: linked ? plugins : [],
 	};
 }

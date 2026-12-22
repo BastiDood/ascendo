@@ -32,7 +32,7 @@ export function selectServers<Server extends IdentifiedServer>(
 	if (typeof declared === 'undefined') return inherited;
 
 	const { suite } = inherited;
-	const known = new Set(suite.map(({ id }) => id));
+	const known = new Set(suite.values().map(({ id }) => id));
 	const unknown = declared.find(id => !known.has(id));
 	if (typeof unknown !== 'undefined') throw new UnknownServerError(owner, unknown);
 

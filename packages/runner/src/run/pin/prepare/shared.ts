@@ -43,7 +43,7 @@ export async function sharedFilesOf(
 			return typeof plugin === 'undefined' ? new Set<string>() : await files.get(plugin);
 		}),
 	);
-	const shared = new Set(imports.filter(file => owned.some(own => own.has(file))));
+	const shared = new Set(imports.values().filter(file => owned.some(own => own.has(file))));
 	return shared
 		.values()
 		.map(file => toPosix(relative(root, file)))
@@ -54,5 +54,5 @@ export async function sharedFilesOf(
 /** The module loader resolves links. The files thus take the real path of the plugin. */
 export async function realFilesOf({ root, files }: LoadedPlugin) {
 	const real = await realpath(root);
-	return new Set(files.map(file => resolve(real, file)));
+	return new Set(files.values().map(file => resolve(real, file)));
 }

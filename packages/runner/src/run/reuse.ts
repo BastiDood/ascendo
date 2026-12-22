@@ -183,7 +183,7 @@ function digestOf(digests: ReadonlyMap<string, string>, id: string) {
 /** The union of the observations of one plugin set, such as those of a session and the turns that it continues. */
 export function unionOf(observations: readonly ObservedDigests[]) {
 	return {
-		whole: new Set(observations.flatMap(({ whole }) => whole))
+		whole: new Set(observations.values().flatMap(({ whole }) => whole))
 			.values()
 			.toArray()
 			.sort(compareCodeUnits),

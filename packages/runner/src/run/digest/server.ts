@@ -16,7 +16,9 @@ export function serverDigests(
 	const shared = `${prefix}_shared/`;
 	const common = new Set<string>();
 	const directories = new Map(
-		tools.map(tool => [posix.dirname(tool.handler), { tool, roots: new Set<string>() }]),
+		tools
+			.values()
+			.map(tool => [posix.dirname(tool.handler), { tool, roots: new Set<string>() }]),
 	);
 	const files = new Map<string, Entry>();
 	for (const entry of entries) {

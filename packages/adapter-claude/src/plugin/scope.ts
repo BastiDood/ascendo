@@ -247,12 +247,15 @@ export function scopeOf({ name, directory, entry, paths, manifests, settings, do
 	});
 	const sources = [...skillPrompts, ...commandPrompts];
 	const prompts = sources.map(prompt => promptOf(prompt));
-	const invocable = new Set(
-		sources.reduce<string[]>((anchors, { anchor, attributes }) => {
-			if (attributes.invocable && attributes.described) anchors.push(anchor);
-			return anchors;
-		}, []),
-	);
+	const invocable = new Set<string>();
+	const autoloaded = new Set<string>();
+	const undescribed = new Set<string>();
+	for (const { anchor, attributes } of sources) {
+		if (attributes.paths) autoloaded.add(anchor);
+		if (!attributes.described) undescribed.add(anchor);
+		else if (attributes.invocable) invocable.add(anchor);
+	}
+
 	const preloadable = prompts.filter(({ anchor }) => invocable.has(anchor));
 	const agents = agent.map(([anchor, read]) => agentOf(name, anchor, read.agent(), preloadable));
 	const anchors = [...prompts, ...agents];
@@ -269,13 +272,7 @@ export function scopeOf({ name, directory, entry, paths, manifests, settings, do
 		}
 	}
 
-	const autoloaded = new Set([
-		...sources.reduce<string[]>((anchors, { anchor, attributes }) => {
-			if (attributes.paths) anchors.push(anchor);
-			return anchors;
-		}, []),
-		...mainAgentOf(name, settings, agents),
-	]);
+	for (const anchor of mainAgentOf(name, settings, agents)) autoloaded.add(anchor);
 
 	if (
 		paths.some(isAtOrBelowAny.bind(null, PROCESS_PATHS)) ||
@@ -295,13 +292,7 @@ export function scopeOf({ name, directory, entry, paths, manifests, settings, do
 	const loaded = [...LOADED_PATHS, ...declared];
 	if (layout.rooted) loaded.push(SKILL_FILE.toLowerCase());
 
-	const surfaced = new Set([
-		...autoloaded,
-		...sources.reduce<string[]>((anchors, { anchor, attributes }) => {
-			if (!attributes.described) anchors.push(anchor);
-			return anchors;
-		}, []),
-	]);
+	const surfaced = autoloaded.union(undescribed);
 	const excerpts: Excerpt[] = anchors.map(({ anchor, activation }) => ({
 		path: anchor,
 		part: 'body',
@@ -311,7 +302,7 @@ export function scopeOf({ name, directory, entry, paths, manifests, settings, do
 		},
 	}));
 
-	const anchored = new Set(anchors.map(({ anchor }) => anchor));
+	const anchored = new Set(anchors.values().map(({ anchor }) => anchor));
 	for (const path of paths) {
 		if (!anchored.has(path) && !isAtOrBelowAny(loaded, path)) {
 			excerpts.push({ path, part: 'file' });

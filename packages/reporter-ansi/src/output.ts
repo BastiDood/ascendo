@@ -482,7 +482,7 @@ function checkLines({ cases, runs }: Report, paint: Paint) {
 		const caseRuns = byCase.get(id);
 		if (typeof caseRuns === 'undefined') continue;
 
-		const flagged = new Set(enforcement.failed.flatMap(({ misses }) => misses));
+		const flagged = new Set(enforcement.failed.values().flatMap(({ misses }) => misses));
 		const expected = triggers.expected.map(trigger => triggerName(trigger));
 		const conditions: RunRecord['condition'][] =
 			role === 'canary' ? ['baseline', 'plugin'] : ['plugin'];
@@ -588,7 +588,7 @@ function reasonLines({ rationale, votes }: FinishedRun['graders'][number]) {
 
 /** The expected triggers that did not fire in a run. */
 function silentOf(triggers: FinishedRun['triggers'], expected: readonly string[]) {
-	const fired = new Set(triggers.map(trigger => triggerName(trigger)));
+	const fired = new Set(triggers.values().map(trigger => triggerName(trigger)));
 	return expected.filter(name => !fired.has(name));
 }
 

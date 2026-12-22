@@ -1,4 +1,4 @@
-import { commandOutcome, type RoleVerdict } from '@ascendo/reporter';
+import { commandOutcome, type GateInput, type RoleVerdict } from '@ascendo/reporter';
 import { describe, expect, test } from 'vitest';
 
 import { runGate } from './gate.ts';
@@ -185,6 +185,6 @@ function verdict(role: RoleVerdict['role'], value: RoleVerdict['verdict']) {
 	} satisfies RoleVerdict;
 }
 
-function gate(reports: Parameters<typeof commandOutcome>[0]) {
+function gate(reports: Iterable<GateInput>) {
 	return runGate(commandOutcome(reports));
 }

@@ -16,11 +16,19 @@ export function statusOf(errors: SessionDescription['errors']) {
 	return errors.length === 0 ? 'completed' : 'errored';
 }
 
+/** What the reported totals of a session count wrongly. */
+export interface Corrections {
+	/** What the recorded turns before the session spent. */
+	readonly carried?: Totals;
+	/** What the subagents spent when the totals leave them out. */
+	readonly delegated?: Totals;
+}
+
 /** The description with the cost and the tokens of the session itself. */
 export function describeSession(
 	description: HarnessDescription,
 	reported: Totals | undefined,
-	{ carried, delegated }: { readonly carried?: Totals; readonly delegated?: Totals } = {},
+	{ carried, delegated }: Corrections = {},
 ) {
 	if (typeof reported === 'undefined') return description;
 

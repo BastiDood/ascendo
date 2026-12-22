@@ -13,20 +13,21 @@ export interface PlacedFiles extends ListedFiles {
  * original. Nothing is thus laid out below them.
  */
 export function mergeFiles(parts: readonly PlacedFiles[]) {
-	const placed = parts.map(({ path, files, packages }) => ({
-		files: files.map(file => posix.join(path, file)),
-		packages: packages.map(directory => posix.join(path, directory)),
-	}));
+	const files = new Set<string>();
+	const packages = new Set<string>();
+	for (const { path, files: own, packages: linked } of parts) {
+		for (const file of own) files.add(posix.join(path, file));
 
-	const files = new Set(placed.flatMap(({ files }) => files));
-	const packages = new Set(placed.flatMap(({ packages }) => packages));
+		for (const directory of linked) packages.add(posix.join(path, directory));
+	}
+
 	const paths = [...files, ...packages];
 
 	return {
 		files: files.values().toArray(),
 		packages: packages
 			.values()
-			.toArray()
-			.filter(directory => !paths.some(path => path.startsWith(`${directory}/`))),
+			.filter(directory => !paths.some(path => path.startsWith(`${directory}/`)))
+			.toArray(),
 	} satisfies ListedFiles;
 }

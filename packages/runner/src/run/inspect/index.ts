@@ -100,7 +100,10 @@ async function cutsOf(options: CleanOptions, disposables: AsyncDisposableStack) 
 
 async function measureCuts(cuts: readonly Cut[]) {
 	const sizes = await Promise.all(
-		cuts.flatMap(({ paths }) => paths).map(async path => await sizeOf(path)),
+		cuts
+			.values()
+			.flatMap(({ paths }) => paths)
+			.map(async path => await sizeOf(path)),
 	);
 	return {
 		sessions: fsum(cuts, ({ sessions }) => sessions),
@@ -196,9 +199,12 @@ async function chainCuts(store: Store, kept: KeptSessions) {
 			return;
 		}
 
-		const ids = [...chain.broken];
-		for (const { id } of chain.sessions) if (!keep.has(id)) ids.push(id);
-
+		const ids = chain.sessions
+			.values()
+			.filter(({ id }) => !keep.has(id))
+			.map(({ id }) => id)
+			.toArray();
+		ids.push(...chain.broken);
 		if (ids.length === 0) return;
 
 		cuts.push({

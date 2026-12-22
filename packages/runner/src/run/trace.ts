@@ -44,7 +44,7 @@ export function createTrace({ activity, main, messages, skills, calls, dispatche
 }
 
 function indexThreads(records: Activity['threads'], main: Trace['main']) {
-	const threads = new Map(records.map(thread => [thread.id, thread]));
+	const threads = new Map(records.values().map(thread => [thread.id, thread]));
 	const agents = new Map<string, Thread>();
 	for (const [id, thread] of threads) {
 		if (

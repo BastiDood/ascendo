@@ -141,7 +141,7 @@ class TurnLinker<Link extends TurnLink, Linked> {
 
 	constructor(conversation: string, turns: readonly Link[], build: BuildTurn<Link, Linked>) {
 		this.#conversation = conversation;
-		this.#byId = new Map(turns.map(turn => [turn.id, turn]));
+		this.#byId = new Map(turns.values().map(turn => [turn.id, turn]));
 		this.#build = build;
 	}
 

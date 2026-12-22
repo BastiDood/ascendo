@@ -97,7 +97,7 @@ export function countedCases(scores: Iterable<SizedCase>) {
 
 /**
  * The runs per case that a role plans after its first wave of `runs`. The role needs no second wave
- * when the planning interval already detects the target with 80% power. Otherwise the
+ * when the planning interval already detects the target with 80% power. Otherwise, the
  * second wave goes to the fewest runs whose predicted interval does, or else to `maxRuns`. The
  * decision is made once and reads the width of the interval, never the verdict: deciding again after
  * every wave would let the stop follow the estimate and inflate the false verdicts.

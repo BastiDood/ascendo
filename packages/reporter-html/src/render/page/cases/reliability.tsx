@@ -24,7 +24,7 @@ const rateStyle = tv({
  */
 export function curvesOf({ roles }: Report) {
 	return new Map(
-		roles.map(summary => {
+		roles.values().map(summary => {
 			const curves = (['baseline', 'plugin'] as const).map(condition => {
 				const { passAtK, passHatK } = summary[condition];
 				return {

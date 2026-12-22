@@ -58,7 +58,7 @@ export function checkLoaded(
 	plugins: readonly LoadedPlugin[],
 	{ plugins: loaded, plugin_errors: errors = [] }: ObservedPlugins,
 ) {
-	const names = new Set(loaded.map(({ name }) => name));
+	const names = new Set(loaded.values().map(({ name }) => name));
 	const missing = plugins.find(({ name }) => !names.has(name));
 	if (typeof missing === 'undefined') return;
 

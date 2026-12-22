@@ -229,14 +229,16 @@ export async function discoverSuite(suite: string, plugins: readonly DiscoveredP
 	}
 
 	const reads = new Map(
-		plugins.map(({ name, contents }) => [
-			name,
-			declaredReadsOf(
+		plugins
+			.values()
+			.map(({ name, contents }) => [
 				name,
-				contents.files.keys().toArray(),
-				dangerouslyDeclaredReads[name] ?? [],
-			),
-		]),
+				declaredReadsOf(
+					name,
+					contents.files.keys().toArray(),
+					dangerouslyDeclaredReads[name] ?? [],
+				),
+			]),
 	);
 
 	const links = {
@@ -255,13 +257,19 @@ export async function discoverSuite(suite: string, plugins: readonly DiscoveredP
 	};
 
 	const turns = new Map(
-		conversations.flatMap(conversation =>
-			linkConversation(conversation, links).map(turn => [turnKey(turn), turn] as const),
-		),
+		conversations
+			.values()
+			.flatMap(conversation =>
+				linkConversation(conversation, links).map(turn => [turnKey(turn), turn] as const),
+			),
 	);
 	const linked = cases.map(evalCase => linkCase(evalCase, turns, links));
-	const used = new Set([...linked, ...turns.values()].flatMap(({ plugins }) => plugins));
-	checkFakes(plugins, used, new Set(servers.map(({ id }) => id)));
+	const used = new Set<string>();
+	for (const { plugins } of linked) for (const plugin of plugins) used.add(plugin);
+
+	for (const { plugins } of turns.values()) for (const plugin of plugins) used.add(plugin);
+
+	checkFakes(plugins, used, new Set(servers.values().map(({ id }) => id)));
 
 	return { config, servers, cases: linked, scopes, reads };
 }

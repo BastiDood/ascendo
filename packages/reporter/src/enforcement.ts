@@ -10,7 +10,7 @@ interface GateReport extends Pick<Report, 'stopped' | 'turnAssertions' | 'pin' |
 	readonly cases: readonly Evidence[];
 }
 
-interface GateInput {
+export interface GateInput {
 	readonly harness: string;
 	readonly report: GateReport;
 }

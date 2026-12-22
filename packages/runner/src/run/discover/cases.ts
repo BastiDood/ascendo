@@ -66,7 +66,7 @@ export function groupCaseFiles(paths: readonly string[]) {
 		if (entries.length > 0) cases.push(promptFiles(id, entries));
 	}
 
-	const ids = new Set(cases.map(({ id }) => id));
+	const ids = new Set(cases.values().map(({ id }) => id));
 	const groupsWithCases = new Set<string>();
 	for (const { id } of cases) {
 		let outer: string | undefined;

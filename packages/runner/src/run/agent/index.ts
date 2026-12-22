@@ -9,7 +9,7 @@ import type { Except, Writable } from 'type-fest';
 import type { Ledger } from '#run/ledger.ts';
 import { ReportedAgent } from '#run/reported.ts';
 import { bindServer, type OpenServer } from '#run/servers/index.ts';
-import { describeSession, type SessionKind, type Totals } from '#run/session.ts';
+import { describeSession, type Corrections, type SessionKind, type Totals } from '#run/session.ts';
 
 import { diffHashes } from './changes.ts';
 import { finalHashes } from './workspace.ts';
@@ -88,7 +88,7 @@ export async function runAgent({
 	};
 	if (typeof recording !== 'undefined') outcome.recording = recording;
 
-	const spent: Writable<NonNullable<Parameters<typeof describeSession>[2]>> = {};
+	const spent: Writable<Corrections> = {};
 	if (typeof carried !== 'undefined') spent.carried = carried;
 	if (typeof outcome.delegated !== 'undefined') {
 		spent.delegated = outcome.delegated;

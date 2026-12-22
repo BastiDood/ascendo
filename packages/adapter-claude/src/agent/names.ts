@@ -76,5 +76,10 @@ export function resolverOf(
 }
 
 function namesIn(...lists: readonly (readonly string[] | undefined)[]) {
-	return new Set(lists.flat().filter(name => typeof name === 'string'));
+	return new Set(
+		lists
+			.flat()
+			.values()
+			.filter(name => typeof name === 'string'),
+	);
 }

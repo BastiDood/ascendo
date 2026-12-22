@@ -66,7 +66,7 @@ export async function resolveHarnesses(
 	harnesses: readonly Pick<Harness, 'id' | 'overrides'>[],
 	selection?: HarnessSelection,
 ) {
-	const ids = new Set(harnesses.map(({ id }) => id));
+	const ids = new Set(harnesses.values().map(({ id }) => id));
 	const selected = selectHarnesses(
 		file,
 		ids,

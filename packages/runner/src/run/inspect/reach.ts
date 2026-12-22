@@ -66,7 +66,7 @@ export async function keptSessions(inspected: Inspected, scope: SessionScope) {
 
 	async function keep(key: string) {
 		const entries = selected(await store.load(key));
-		kept.set(key, new Set(entries.map(({ id }) => id)));
+		kept.set(key, new Set(entries.values().map(({ id }) => id)));
 		return entries;
 	}
 

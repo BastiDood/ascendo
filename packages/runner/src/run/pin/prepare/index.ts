@@ -24,7 +24,7 @@ export type PreparePin = ReturnType<typeof preparePins>;
 export function preparePins({ plugins, ...suite }: Sources) {
 	const sources = {
 		...suite,
-		plugins: new Map(plugins.map(plugin => [plugin.name, plugin])),
+		plugins: new Map(plugins.values().map(plugin => [plugin.name, plugin])),
 		files: new Memo(realFilesOf),
 	};
 	const sharedFiles = new Memo(sharedFilesOf.bind(null, sources));

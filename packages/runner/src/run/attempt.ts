@@ -191,7 +191,7 @@ async function fillChain(
 		{ first: 1, last: wave.runs },
 		invocation.runs,
 		{
-			cached: new Map(kept.map((entry, index) => [index + 1, entry])),
+			cached: new Map(kept.values().map((entry, index) => [index + 1, entry])),
 			async run(attempt, remaining) {
 				const open = await turns.openStart(start);
 				if (open === null) throw unusableStart(start);

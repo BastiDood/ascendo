@@ -94,7 +94,7 @@ export function observeSession(
 		return tally.observed();
 	}
 
-	const indexes = new Map(plugins.map(({ name, index }) => [name, index]));
+	const indexes = new Map(plugins.values().map(({ name, index }) => [name, index]));
 
 	for (const plugin of whole) tally.pessimize({ plugin, reason: 'unmapped' });
 	tally.load(excerpts, indexes);

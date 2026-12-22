@@ -34,15 +34,20 @@ export function SummaryStrip({ report }: { report: Report }) {
 		.entries()
 		.map(([role, members]) => {
 			const excluded = members
+				.values()
 				.filter(({ plugin }) => plugin.summary.runs === 0)
-				.map(({ id }) => id);
+				.map(({ id }) => id)
+				.toArray();
 			return { role, plugin: { cases: members.length - excluded.length, excluded } };
 		})
 		.toArray();
 
 	const { failed, unresolved } = enforcementFindings(report.cases);
 	const casesWithGaps = new Set(
-		unresolved.filter(issue => 'grader' in issue).map(({ case: id }) => id),
+		unresolved
+			.values()
+			.filter(issue => 'grader' in issue)
+			.map(({ case: id }) => id),
 	);
 	const findings = {
 		failed,
@@ -82,7 +87,7 @@ export function SummaryStrip({ report }: { report: Report }) {
 		return known;
 	}, []);
 	const priced = prices.length === kinds.length;
-	const harnesses = new Set(kinds.map(({ harness }) => harness));
+	const harnesses = new Set(kinds.values().map(({ harness }) => harness));
 
 	return (
 		<div class="contents @2xl/header:ml-auto @2xl/header:flex @2xl/header:flex-wrap @2xl/header:items-center @2xl/header:justify-end @2xl/header:gap-1.5">
