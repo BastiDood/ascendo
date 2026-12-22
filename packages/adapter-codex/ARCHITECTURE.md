@@ -132,15 +132,13 @@ The main thread excludes the restored Recording from grading. A delegated thread
 
 ## Recordings
 
-The Harness writes the rollout of the Turn as its Recording. The Codex home is the state directory of the Session. Its placeholder therefore also covers the Plugins that Codex installs below it.
-
-The Harness replaces each location of the Session in every spelling that Codex writes:
+The history of a Recording is the rollout of its thread as Codex wrote it. Codex writes a location of the Session in several spellings. The Harness names each of them for the placeholders of stored text:
 
 - the native path
 - its JSON-escaped form in the arguments of a tool call. A rollout escapes a Windows path there twice.
 - a `file:` URL
 
-The Recording uses the forward-slash form of every path as the native path.
+The stored text uses the forward-slash form of every path as the native path. The Codex home is the state directory of the Session. Its placeholder therefore also covers the Plugins that Codex installs below it.
 
 A Session that continues a Turn writes the Recording under a new thread ID. It then resumes that thread. The Recording thus stays the same for every Session that continues it.
 

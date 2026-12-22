@@ -69,7 +69,7 @@ To test the skill directly, mention `$support:refund-policy` in the prompt. A me
 Changing a skill description can affect which skill Codex chooses on any task. Ascendo repeats the plugin runs for every case that loads the plugin when you edit any of these always-loaded files.
 
 - the front matter of every `SKILL.md`
-- every manifest
+- every manifest except for formatting and [descriptive fields](/docs/plugin-layouts/#keep-edits-local) such as `version`
 - everything in `.codex-plugin/` and `hooks/`
 - `.mcp.json`, `mcp.json`, and `.app.json`
 - `agents/openai.yaml` in a skill directory

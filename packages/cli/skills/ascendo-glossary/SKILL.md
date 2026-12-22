@@ -93,3 +93,4 @@ Read the reference of every Agent Runtime in `+config.ts` before you write promp
 - Plan or review a Suite for discrimination and power with `Skill(ascendo-eval-suite-designs)`.
 - Structure a plugin so that edits rerun few Cases with `Skill(ascendo-reuse-friendly-plugin-layouts)`.
 - Fix a failing `asc` command with `Skill(ascendo-troubleshooting)`.
+- Check transcripts, logs, and reports for private data before sharing them with `Skill(ascendo-privacy-check)`.

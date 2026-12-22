@@ -48,7 +48,7 @@ A prompt that starts with `/support:refund-policy` invokes the skill directly. T
 
 ## Always-Loaded Files
 
-An edit to a skill description can change which skill Claude Code chooses. Ascendo therefore repeats the plugin runs even for cases that never invoked that skill. The same [reuse rule](/docs/plugin-layouts/#keep-edits-local) applies to all of the following files. Paths match in any letter case.
+An edit to a skill description can change which skill Claude Code chooses. Ascendo therefore repeats the plugin runs even for cases that never invoked that skill. The same [reuse rule](/docs/plugin-layouts/#keep-edits-local) applies to all of the following files. Paths match in any letter case. In a manifest, formatting and [descriptive fields](/docs/plugin-layouts/#keep-edits-local) such as `version` do not count.
 
 - the front matter of every skill, command, and agent
 - everything in `.claude-plugin/`, `hooks/`, `monitors/`, `bin/`, `output-styles/`, `themes/`, and `workflows/`

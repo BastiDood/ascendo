@@ -22,8 +22,9 @@ This package executes Invocations and owns the Store, reports on disk, and Pins.
 - Replace or delete an entry only under a lock that every reader of the entry takes. Move the old entry into the staging directory first. Windows refuses to move a directory that holds an open file.
 - Never replace an entry that something reads without a lock, such as a plan. Give the new content a new key instead.
 - A key hashes relative paths and contents only. Never put an absolute path, a time, or a machine-local value into a key. Clones on other machines must compute the same keys.
-- Scrub the locations of a Session from a call before you serialize it as JSON. JSON doubles every backslash. The spellings of a Windows path would then no longer match.
-- Redact the credential of the Harness before the Graders run. The stored grades and rationales must never hold it.
+- Replace the locations of a Session in a call before you serialize it as JSON. JSON doubles every backslash. The spellings of a Windows path would then no longer match.
+- Replace directories, names, and the credential of the Harness only in text that Ascendo writes. Never inspect or rewrite a Workspace file or a database to protect data. Never exempt a value that looks public.
+- Redact the credential in what the Harness reports before the Graders run. A stored rationale must never hold it.
 
 ## Locks
 

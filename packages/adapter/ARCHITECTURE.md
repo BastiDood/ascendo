@@ -12,7 +12,9 @@ Both Harnesses set `TMPDIR`, `TMP`, and `TEMP` to `+tmp/` in the Session home. E
 
 ## Recordings
 
-The Runner and Harnesses replace the locations of a Session with placeholders before saving its text. Each Harness supplies the aliases that it and its tools can write for a path. The Harness restores the placeholders with the locations of a new Session when it continues a Recording. The Runner and Harnesses share the replacement for the Harness credential in stored evidence.
+The Runner replaces the locations of a Session with placeholders before it stores text that a reader can see on another machine. Each Harness supplies the aliases that it and its tools can write for a path. A reader puts the directories of its own user and project back.
+
+The history that continues a Recording is an exception. The Runner stores it as the Harness wrote it. Any change in it would cost the reasoning and the cached prefix. It therefore never leaves its machine. The Runner and Harnesses share the replacement for the Harness credential in stored text.
 
 ## Fake Servers and Evidence
 

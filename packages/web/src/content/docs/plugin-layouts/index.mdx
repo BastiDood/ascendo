@@ -19,7 +19,10 @@ In this Claude Code plugin, one skill directs the agent to a separate guide for 
 <FileTree>
 	<Entry name="support/">
 		<Entry name=".claude-plugin/">
-			<Entry name="plugin.json" note="Every case that loads the plugin." />
+			<Entry
+				name="plugin.json"
+				note="Every case that loads the plugin. Formatting and descriptive fields such as `version` do not count."
+			/>
 		</Entry>
 		<Entry name="skills/">
 			<Entry name="returns/">
@@ -45,6 +48,11 @@ If both procedures live in the body of `SKILL.md`, a run that opens the skill re
 The front matter reaches every run that loads the plugin. Batch edits to descriptions when you can. Omitting a description can make the whole skill load on every run or prevent it from loading at all.
 
 Manifests, hooks, and settings can also reach every run. Keep these files small and check which ones [Claude Code](/docs/claude-code/#always-loaded-files) and [Codex](/docs/codex/#always-loaded-files) always load.
+
+In a manifest or a marketplace entry, Ascendo ignores formatting and these descriptive fields: `version`, `description`, `author`, `homepage`, `repository`, `license`, and `keywords`. Any other change reruns every case that loads the plugin.
+
+> [!WARNING] Your plugin must not read or modify its own manifest!
+> Ascendo relies on this and does not check it. If your plugin does it anyway, run `asc run lite --refresh plugin` after you change a descriptive field.
 
 ## Check Skill Edits Beyond the Cases You Tuned
 

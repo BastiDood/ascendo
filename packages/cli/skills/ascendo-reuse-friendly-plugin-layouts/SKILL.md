@@ -12,7 +12,7 @@ Ascendo stores every Run. After an edit to your plugin, it reruns only the Cases
 ## Keep Edits Local
 
 1. **Split the branches of a large skill into Markdown files inside its skill directory.** Ascendo tracks each file separately. When you edit one branch, only the Cases whose Runs read that file run again.
-2. **Keep the Always-Loaded Files few.** Manifests, hooks, settings, and the other paths that the Agent Runtime reads on its own reach every Run. An edit to one of them reruns every Case that loads the plugin.
+2. **Keep the Always-Loaded Files few.** Manifests, hooks, settings, and the other paths that the Agent Runtime reads on its own reach every Run. An edit to one of them reruns every Case that loads the plugin. In a manifest or a marketplace entry, formatting and these descriptive fields are exempt: `version`, `description`, `author`, `homepage`, `repository`, `license`, and `keywords`. Ascendo trusts that the plugin never reads or modifies its own manifest. If it does, run `asc run lite --refresh plugin` after a change to such a field.
 3. **Expect skill front matter to be always loaded.** Every skill description reaches every Run. Changing one reruns every Case that loads the plugin. Batch such changes.
 4. **Give every skill a description.** Depending on the Agent Runtime, a skill without one either loads in full in every Run or fails to load.
 

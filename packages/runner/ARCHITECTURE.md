@@ -422,6 +422,25 @@ Each rule below makes more of a Case stale than its reads prove. Each one errs o
 
 Only `dangerouslyDeclaredReads` makes less of a Case stale than its reads prove. A Session that names a declared script observes the on-demand Excerpts of every file that the declaration reaches. It records a Disclosure with the call or the line of output (see [Attribution](./src/run/observe/ARCHITECTURE.md#attribution)). The reporters show each Disclosure as a warning of the Run. An edit of a file that the script reads but the declaration misses can cause Ascendo to reuse outdated evidence.
 
+### Private Data
+
+The Runner replaces values that it knows exactly in text that Ascendo writes. It never inspects or changes a Workspace file or a database. The author of the Suite decides what reaches those. The Runner replaces each value before the text reaches the Store:
+
+- **Directories.** Placeholders replace the temporary directory of the Invocation, the working directory, the home, the state directory, the Plugin Roots, the home of the user, and the project directory. Each spelling of a path has a placeholder of its own. No directory is exempt except the root of a file system. The root is a part of every path.
+- **Names.** Placeholders replace the user name and the host name as whole words in any letter case. The host name also counts without its domain.
+- **Credentials.** `{{ascendo:credential}}` replaces the API key or the token that the Harness signs in with. This covers what the Harness reports, the record of each tool call, and what a Judge reports. The Harness replaces it in the raw log. A Tool handler still receives the arguments that the agent sent.
+
+A reader gets the directories and the names of its own user back in the same spelling and the same letter case. An unusual letter case comes back as the name itself. Code Graders, Judges, and reports thus read real paths. The directories of the Session keep their placeholders for every reader. They no longer exist. Nothing brings the credential back.
+
+The Resume Data has no placeholders. Any change in it would cost the reasoning. It never leaves its machine.
+
+Two kinds of Evidence go to `.ascendo/+local/+evidence/`:
+
+- Evidence of a Harness that cannot confine its shell. The agent could have read any file of the user.
+- Evidence whose Workspace changes include `.git`, `.gitignore`, or `.gitattributes`. Git interprets these names at every depth. It would then leave out other files of the Evidence.
+
+The Runner replaces locations in the text of a Pessimization or a Disclosure before it writes the text as JSON. A path that the text escapes itself, such as one in a string of a script, is then still found.
+
 ### Writes
 
 Every change of the Store becomes visible through one rename on the volume of the Store. A reader thus never sees half of an entry. Windows refuses to rename a directory that holds an open file. It also refuses to rename a file onto one that is open. The rules below keep every rename away from the open files of other processes. A virus scanner can still hold a new file open for a moment. Each move on Windows thus tries again for up to a minute while its destination stays absent. An earlier rule takes precedence over a later one:

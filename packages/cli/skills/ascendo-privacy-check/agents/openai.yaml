@@ -1,0 +1,4 @@
+interface:
+  display_name: 'Check Ascendo Evidence for Private Data'
+  short_description: 'Find private data before you share transcripts, logs, or reports.'
+  default_prompt: 'Use $ascendo:ascendo-privacy-check to check whether the stored Ascendo transcripts are safe to share.'

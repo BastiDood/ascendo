@@ -80,9 +80,39 @@ The SDK log records the stream that a Harness receives. A native transcript hold
 - The Runner owns the domain defaults, the Conditions of each Mode, the rule that sizes the Waves, the pass threshold of 1, and the parameters of the Verdicts.
 - `+config.ts` is the source of truth for the settings. The defaults of the Runner apply only where it leaves a setting unset. The CLI has no flag that overrides a setting.
 
+## Threat Model
+
+Ascendo protects the machine that runs a Suite from what Ascendo itself writes and shares. It cannot find everything private in a Session. It therefore follows one rule: **Ascendo replaces values that it knows exactly in text that it writes. It never inspects or changes what the agent or the Suite wrote.**
+
+| Responsibility                 | Owner                   | What It Covers                                                                                                                                                                                                                                 |
+| ------------------------------ | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Text that Ascendo writes       | Ascendo                 | Transcripts, tool calls, errors, rationales, and the causes of warnings hold no directory of the user, no user name, no host name, and no API key or token that the Harness signs in with. Ascendo knows each of these values without a guess. |
+| What a shell command can reach | Ascendo and the Harness | A Session runs with the sandbox of its Harness. Evidence of a Session without one stays local.                                                                                                                                                 |
+| Databases and Workspace files  | The author of the Suite | They are stored, shared, and shown to a Judge byte for byte. The Plugin, the Fake Servers, and the start of the Case decide what reaches them.                                                                                                 |
+| Anything else that is private  | The author of the Suite | This includes secrets of the author, customer data, and names of other people. Ascendo does not search for them.                                                                                                                               |
+| Who sees the cache             | The team                | `asc sync --share` sets how much Git takes.                                                                                                                                                                                                    |
+
+These consequences are intended:
+
+- A value has no exemption. A user name such as `node` is replaced wherever it is a word.
+- A credential or a user name that the agent writes into a file or a database stays there. It is shared with the Evidence.
+- An encoded value, such as a credential in Base64, stays as it is.
+- A sandbox limits what a shell command reads. It does not hide every file. Claude Code hides the home of the user and the temporary folder from it. A shell command can still read a file elsewhere, such as one on a mounted drive. Codex allows only the directories of the Session and the files of the system.
+- A change of what a Tool handler, a Grader, or a Judge receives is no way to protect data. Only the stored text changes. A reader gets the directories and the names back.
+
+A new rule must fit this table. Do not add a search for patterns that look private, a list of names that look public, or a rewrite of a file.
+
+### What Reuse Trusts
+
+**Ascendo trusts that no skill, hook, or script of a Plugin reads or modifies the manifest of the Plugin.** It does not check this. The digests therefore leave out the formatting and the descriptive fields of a manifest and of a marketplace entry: `version`, `description`, `author`, `homepage`, `repository`, `license`, and `keywords`. Every other field counts. This includes a field that Ascendo does not know.
+
+A Plugin that breaks this trust gets outdated Runs without a warning. Its author runs `asc run lite --refresh plugin` after a change to a descriptive field. This limit is accepted. The use is rare. Detecting it would rerun every Case of a Plugin with hooks after each change of `version`.
+
+No Harness passes a descriptive field to the model. Verify this again before an SDK upgrade. Put a unique text into each field, run one Case, and search the raw logs for it.
+
 ## Principles
 
-1. **Sound by default.** Ascendo fails closed. When it cannot tell what a Session depended on, it assumes the whole Plugin. A needless rerun only costs money. A stale reuse is a bug. Only `dangerouslyDeclaredReads` of `+config.ts` relaxes this principle. Every reuse that it relaxes shows a Disclosure.
+1. **Sound by default.** Ascendo fails closed. When it cannot tell what a Session depended on, it assumes the whole Plugin. A needless rerun only costs money. A stale reuse is a bug. `dangerouslyDeclaredReads` of `+config.ts` relaxes this principle. Every reuse that it relaxes shows a Disclosure. The only other exception is the descriptive fields of a manifest (see [What Reuse Trusts](#what-reuse-trusts)).
 2. **No parsing and no heuristics.** Ascendo never parses a shell command, a script, or path syntax. It never matches Plugin content against tool output. It reads the structured events of the Harness. It matches only exact strings that it computed itself.
 3. **Whole-case invalidation.** When any Attempt observed a changed Excerpt or ran a changed Tool handler, the entire Generation is invalid. Rerunning only some of them would bias the Case toward the old Plugin. See [Whole-Case Invalidation](./packages/runner/ARCHITECTURE.md#whole-case-invalidation).
 4. **Harness specifics live in the adapter.** The Runner sees only the Harness contract. Each adapter decides how its Harness consumes a Plugin.

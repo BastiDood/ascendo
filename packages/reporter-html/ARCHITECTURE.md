@@ -1,6 +1,6 @@
 # HTML Reporter
 
-This package renders a report as a static HTML page with local timestamps. It consumes the [reporter contract](../reporter/ARCHITECTURE.md). It shows every fact that each reporter must show. It also lists `votes`, the power, the First Wave, `maxRuns`, and the target in its settings. It shows each entry of the Plugins of the report inputs as one row of its digests. The CLI uses it when the project installs it.
+This package renders a report as a static HTML page with local timestamps. It consumes the contract of `@ascendo/reporter`. It shows every fact that each reporter must show. It also lists `votes`, the power, the First Wave, `maxRuns`, and the target in its settings. It shows each entry of the Plugins of the report inputs as one row of its digests. The CLI uses it when the project installs it.
 
 The HTML reporter accepts completed reports and the output directory from the caller. It writes each page from the saved data without executing the Suite or consulting the Store.
 

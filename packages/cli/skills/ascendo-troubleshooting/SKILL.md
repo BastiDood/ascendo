@@ -9,7 +9,9 @@ Load `Skill(ascendo-glossary)` for the terms and the file contract.
 
 If `asc mcp` fails to start, check standard error and the installation of `@ascendo/mcp` alongside `@ascendo/cli`. Check the project directory and the environment of the server process. If the host cannot start Tasks, use `asc run` for evaluation. If a Task already started, check its status and saved reports before retrying. A retry can incur charges.
 
-When `asc` fails, it prints the problem along with its causes and exits with 1. A fixable problem names the file, Case, tool, Grader, or Judge at fault. Ascendo validates the whole Suite before the agent starts. Mistakes caught by that validation cost nothing. Fix what the message names and run again. Finished Runs stay stored. The next run repeats only what the error cut off. A Case with fewer than 3 finished Plugin Runs starts its Plugin Runs over instead.
+When `asc` fails, it prints the problem along with its causes and exits with 1. A fixable problem names the file, Case, tool, Grader, or Judge at fault. Ascendo validates the whole Suite before the agent starts. Mistakes caught by that validation cost nothing. Fix what the message names and run again. Finished Runs stay stored. The next run repeats only what the error cut off.
+
+Logs and transcripts can hold private data. Follow `Skill(ascendo-privacy-check)` before you quote one to anyone else.
 
 ## Credentials
 
