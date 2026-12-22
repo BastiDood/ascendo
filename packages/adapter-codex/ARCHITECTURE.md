@@ -150,7 +150,13 @@ The history of a Recording is the rollout of its thread as Codex wrote it. Codex
 
 The stored text uses the forward-slash form of every path as the native path. The Codex home is the state directory of the Session. Its placeholder therefore also covers the Plugins that Codex installs below it.
 
-A Session that continues a Turn writes the Recording under a new thread ID. It then resumes that thread. The Recording thus stays the same for every Session that continues it.
+A Session that continues a Turn gets an unchanged copy of the rollout in a Codex home of its own. It resumes the original thread ID. OpenAI finds the cached prefix by this ID. Parallel Sessions can continue one thread since each has its own copy.
+
+The history names each skill of a Plugin at its path in the Codex home of the Session that recorded that Turn. The Harness installs the Plugins again in the Codex home of every recorded Turn. The Sessions that continue the history can read these directories. Observation recognizes them as Roots.
+
+Codex tells the model the new working directory itself.
+
+Codex reports no lost reasoning. After a change of the account, a continued Session can thus start without the earlier reasoning and without a warning.
 
 ## Rate Limits
 

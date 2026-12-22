@@ -188,9 +188,7 @@ The Harness completes the trace from several sources:
 
 ## Recordings
 
-The Harness writes the session file of Claude Code as the Recording of a Turn. The config directory sits in the home. The placeholder of the home therefore covers it.
-
-The Harness replaces each location of the Session in every spelling that Claude Code writes:
+The history of a Recording is the session file of Claude Code as Claude Code wrote it. Claude Code writes a location of the Session in several spellings. The Harness names each of them for the placeholders of stored text:
 
 - the native path
 - the drive form `/c/Users/...` in the Git context of each tool call
@@ -198,7 +196,13 @@ The Harness replaces each location of the Session in every spelling that Claude 
 
 On Windows, the Bash tool is Git Bash. The default mount table of Git for Windows mounts the temp folder of the user as `/tmp` and every other path by its drive. A working directory therefore prints as `/tmp/...`. On Linux and macOS every form is the native path.
 
-A Session that continues a Turn gets the Recording as a copy in the config directory of its home under a new session ID. The Harness restores the placeholders and resumes the copy with `forkSession`. The Recording thus stays unchanged.
+A Session that continues a Turn gets an unchanged copy of the history in the config directory of its home under the original session ID. It resumes the copy with `forkSession`. The Recording thus stays unchanged. Parallel Sessions can continue it at the same time.
+
+The history must not change by a single byte. Claude models drop the thinking blocks after a change. The prompt cache misses from the changed place on.
+
+The history still names the working directory of each recording Session. Claude reuses such an absolute path in its next tool call. The Harness therefore adds a context message with the old directories and the new one. The message comes after the history. It costs neither the reasoning nor the cached prefix.
+
+The API reports on its first reply when it dropped thinking blocks from the history. The Harness reports the reasoning as lost. This happens after a change of the account.
 
 ## Rate Limits
 
