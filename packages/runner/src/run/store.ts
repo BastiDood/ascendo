@@ -319,6 +319,7 @@ export class Store {
 		if (ids.length === 0) return chain;
 
 		const reached = reachOf(chain);
+		// An interrupted write loses nothing. The sessions move away only after it.
 		if (reached.size > 0) {
 			const sorted = reached.values().toArray().sort();
 			const directory = join(this.#cache, key, REACHED);

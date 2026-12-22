@@ -17,7 +17,7 @@ Node.js 26.5.0 is the first release with both text imports and the Map methods u
 | `asc pin set <harness> [id]` | Selects a retained Pin or retains and selects an eligible local report by ID or unique prefix. Omit the ID for the latest eligible local report by start time. |
 | `asc pin list <harness>`     | Lists evaluation times and full report IDs in chronological order. Marks the current Pin.                                                                      |
 | `asc sync`                   | Writes the generated types of the Fake Servers and the Git setup of `.ascendo/`.                                                                               |
-| `asc clean`                  | Shows what each cleanup would free and what the User would lose. It deletes nothing.                                                                           |
+| `asc clean list`             | Lists what each cleanup would free and what the User would lose. It deletes nothing.                                                                           |
 | `asc clean logs`             | Deletes the reports, their HTML pages, the raw logs, and the leftovers of interrupted writes.                                                                  |
 | `asc clean unused`           | Deletes the Sessions that the current Suite cannot reach.                                                                                                      |
 | `asc clean superseded`       | Deletes every Session that the next Invocation would not reuse.                                                                                                |
@@ -25,7 +25,7 @@ Node.js 26.5.0 is the first release with both text imports and the Map methods u
 
 Each Runner command passes the current directory to the Runner as the project root. Put options after the complete command path. For example, `asc run lite --suite checks --marketplace plugins --refresh plugin tracker` selects the Group `tracker`. Ctrl+C aborts the Invocation. A second Ctrl+C ends the process as usual.
 
-`--suite <dir>` names the Suite and defaults to `./evals`. `--marketplace <dir>` names the Plugin Source and defaults to the current directory. Both apply to `run`, `list`, `clean`, `clean unused`, and `clean superseded`. Only `--suite` applies to `sync`. Neither applies to `pin` or `mcp`. A command rejects an explicit option that does not apply to it.
+`--suite <dir>` names the Suite and defaults to `./evals`. `--marketplace <dir>` names the Plugin Source and defaults to the current directory. Both apply to `run`, `list`, `clean list`, `clean unused`, and `clean superseded`. Only `--suite` applies to `sync`. Neither applies to `pin` or `mcp`. A command rejects an explicit option that does not apply to it.
 
 `--refresh <scope>` replaces the stored Generations of the selected Chains. The scopes `baseline` and `plugin` replace Chains in the named Condition. The scope `all` replaces Chains in both Conditions. A replaced Chain starts at Generation 1. Without `--refresh` the Invocation reuses valid Generations.
 
@@ -37,7 +37,7 @@ Each Runner command passes the current directory to the Runner as the project ro
 
 The choice belongs in the `prepare` script of the project. Every sync writes it again. The command prints what is ready to commit.
 
-The subcommands of `asc clean` go from what costs nothing to get back to what costs the most. The help of each one names the loss. A team that shares the cache loses the same Sessions with the next commit. No subcommand asks a question. The bare command therefore deletes nothing.
+The subcommands of `asc clean` go from what costs nothing to get back to what costs the most. The help of each one names the loss. A team that shares the cache loses the same Sessions with the next commit. No subcommand asks a question. `asc clean` alone prints its help.
 
 The checkout lock is shared by `asc run` through its HTML pages and by `asc pin list` through its listing. Both wait for exclusive holders. Changes of selection, `asc list`, and `asc clean` require exclusive access and fail immediately if busy. `asc sync` takes no lock.
 
@@ -49,7 +49,7 @@ The CLI discovers the optional `@ascendo/reporter-html` package at server startu
 
 `asc list` prints each matching Case ID once on standard output in Suite order. Each line ends with a newline. An empty list prints nothing and exits with 0.
 
-When a Second Wave increases the planned total, `asc run full` announces the new total and the additional Runs on standard error before the next progress line. The notice uses yellow when standard error supports color. The total spans all Roles and Harnesses.
+When the planned total changes, `asc run` announces the new total and the difference on standard error before the next progress line. The notice uses yellow when standard error supports color. The total spans all Roles and Harnesses.
 
 `asc run` prints one progress line for each finished Run and the terminal report of each Harness through the ANSI reporter. Its last line of each Harness gives the first 8 characters of the report ID. `asc pin set` takes that prefix. The terminal report uses the sections "Grader Requirements Failed", "Unresolved Evidence", and "Grader Comparisons" for enforcement findings. It prints "Disclosed Runs" after "Pessimized Runs". Each disclosed Run names the declared scripts of each Plugin with each call and each line of output that named them. Its warning says that the reuse trusts `dangerouslyDeclaredReads` to list every file that the scripts can read.
 

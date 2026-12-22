@@ -8,7 +8,7 @@ import { importHtmlReporter } from '#html.ts';
 import { paint, paintError } from '#style.ts';
 
 import { runGate } from './gate.ts';
-import { waveNotice } from './progress.ts';
+import { totalNotice } from './progress.ts';
 
 export async function run(
 	options: Pick<
@@ -26,20 +26,25 @@ export async function run(
 		...options,
 		env,
 		onEvent(event) {
-			if (event.type === 'conflict') {
-				stderr.write(`${pinConflictText(event.conflict)}\n\n`);
-				return;
+			switch (event.type) {
+				case 'conflict':
+					stderr.write(`${pinConflictText(event.conflict)}\n\n`);
+					break;
+				case 'planned':
+					// The next finished run announces every change of the total at once.
+					break;
+				case 'finished': {
+					const { run, progress } = event;
+					const notice = totalNotice(previousTotal, progress.total);
+					previousTotal = progress.total;
+
+					if (typeof notice !== 'undefined') {
+						stderr.write(`${paintError('yellow', notice)}\n`);
+					}
+
+					stdout.write(`${progressLine(run, progress, paint)}\n`);
+				}
 			}
-
-			const { run, progress } = event;
-			const notice = waveNotice(previousTotal, progress.total);
-			previousTotal = progress.total;
-
-			if (typeof notice !== 'undefined') {
-				stderr.write(`${paintError('yellow', notice)}\n`);
-			}
-
-			stdout.write(`${progressLine(run, progress, paint)}\n`);
 		},
 		async present(reports, directory) {
 			for (const { harness, file, report } of reports) {

@@ -170,13 +170,11 @@ pin.command('list')
 		await list(harness);
 	});
 
-const clean = asc
-	.command('clean')
-	// An option after a subcommand belongs to the subcommand.
-	.enablePositionalOptions()
-	.description(
-		'Show what each cleanup frees and what it costs. Without a subcommand, delete nothing.',
-	)
+const clean = asc.command('clean').description('Free disk space below .ascendo/.');
+
+clean
+	.command('list')
+	.description('List the cleanups. Show what each one frees and what it costs.')
 	.addOption(SUITE)
 	.addOption(MARKETPLACE)
 	.action(async paths => {

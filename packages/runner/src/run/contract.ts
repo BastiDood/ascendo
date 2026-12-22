@@ -31,10 +31,15 @@ export interface RunOptions extends RunInput {
 	readonly present?: (reports: readonly HarnessReport[], html: string) => Promise<void>;
 }
 
-export type InvocationEvent = ConflictEvent | FinishedEvent;
+export type InvocationEvent = ConflictEvent | PlannedEvent | FinishedEvent;
 interface ConflictEvent {
 	readonly type: 'conflict';
 	readonly conflict: PinConflict;
+}
+/** The total changed before another run finished. */
+interface PlannedEvent {
+	readonly type: 'planned';
+	readonly progress: Progress;
 }
 interface FinishedEvent {
 	readonly type: 'finished';

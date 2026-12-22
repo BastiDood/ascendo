@@ -1,6 +1,7 @@
-/** The first progress line already includes the First Wave of every Role and Harness. */
-export function waveNotice(previous: number, total: number) {
+/** A second wave, a repeated run, or a blocked case changes the planned total. */
+export function totalNotice(previous: number, total: number) {
 	if (previous === 0 || total === previous) return;
 
-	return `Second Wave: updated to ${total} Runs (+${total - previous}) for precision.`;
+	const change = total - previous;
+	return `Planned Runs: ${total} (${change > 0 ? '+' : ''}${change})`;
 }

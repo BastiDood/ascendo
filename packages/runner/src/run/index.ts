@@ -162,6 +162,10 @@ export async function evaluate(
 				await runHarness(shared, each, {
 					onPlanned(count) {
 						total += count;
+						onEvent?.({
+							type: 'planned',
+							progress: { finished, total, harness: each.harness },
+						});
 					},
 					onFinished(run) {
 						onEvent?.({
