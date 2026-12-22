@@ -51,8 +51,8 @@ A Plugin passes through the Plugin Scope in four steps:
 
 1. **Processes.** Claude Code starts code of a Plugin in every Session through hooks, monitors, language servers, and executables that it puts on the shell path. A manifest key that the Plugin Scope does not understand counts too. Such a key can load components from places that the Plugin Scope does not read. A new feature of Claude Code then falls on the safe side. In either case, the Plugin Scope lists no Excerpt. Every file is then Surface. The Plugin runs code in every Session.
 2. **Excerpts.** Otherwise, each file becomes what Claude Code loads it as. The body of each skill, command, and agent is an Excerpt that its names invoke. The body of a skill is that of its `SKILL.md`. A command is a skill. The front matter of each of them is Surface. Every file that Claude Code loads on its own is Surface (see [Load Paths](#load-paths)). Every other file is a whole Excerpt on demand. That holds for the scripts, the data, and the other Markdown files of a skill directory. A mention or a declared read observes such a file.
-3. **Front Matter.** The Plugin Scope reads the front matter of each skill, command, and agent as Claude Code does. It reads `skills` only for an agent.
-4. **Code and Context.** A skill runs code when its front matter declares hooks. A skill or a command runs code when its body embeds a shell command that Claude Code runs before the model sees the body. Claude Code ignores the hooks of a command and of a plugin agent. An agent includes the skills and commands that it preloads. It can preload only one that the model can invoke and that has a `description` or a `when_to_use`.
+3. **Front matter.** The Plugin Scope reads the front matter of each skill, command, and agent as Claude Code does. It reads `skills` only for an agent.
+4. **Code and context.** A skill runs code when its front matter declares hooks. A skill or a command runs code when its body embeds a shell command that Claude Code runs before the model sees the body. Claude Code ignores the hooks of a command and of a plugin agent. An agent includes the skills and commands that it preloads. It can preload only one that the model can invoke and that has a `description` or a `when_to_use`.
 
 The fourth step also decides what loads in every Session:
 
@@ -184,7 +184,7 @@ The Harness completes the trace from several sources:
 - **Reasoning.** The trace keeps it only where the provider shows it. The number of reasoning tokens stays on the thread.
 - **Replies.** The stream reports a reply before it ends. Its token counts are too low at that point. The Harness therefore reads the final tokens and the stop reason from the history of the thread. A reply that stops for a Tool call is commentary. A reply that ends its turn is a final answer.
 - **Permissions.** The result of the Session lists every denied call. A separate message gives the reason. Each Tool result tells what allowed its call. The trace keeps the decision, its source, and its reason.
-- **Background Subagents.** A subagent reports to the thread that started it through a task notification. The trace keeps the report in that thread and names the subagent as its sender.
+- **Background subagents.** A subagent reports to the thread that started it through a task notification. The trace keeps the report in that thread and names the subagent as its sender.
 
 ## Recordings
 

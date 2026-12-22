@@ -15,7 +15,8 @@ The "Defined Terms" of the architecture are the required vocabulary of code, com
 ## Documentation
 
 - Keep every `ARCHITECTURE.md` at the level of systems and their data flow. Name no source file, function, type, or error class. Such names go stale. Their behavior belongs in the JSDoc beside the code.
-- Match the style of the existing text. Headings, table headers, bold lead-ins, and row labels are in Title Case with lowercase prepositions. Questions, full sentences, and diagram text are in sentence case.
+- Match the style of the existing text. Headings, table headers, and row labels are in Title Case with lowercase prepositions. Questions, full sentences, and diagram text are in sentence case.
+- Write bold lead-ins in sentence case. In Title Case, a reader could take one for a Defined Term. A Defined Term within a lead-in keeps its capitals.
 - Treat the `ARCHITECTURE.md` files as a hierarchy. Each one assumes that the documents of its parent directories are already loaded. Repeat nothing from them.
 - An `ARCHITECTURE.md` may link only to a document below its own directory. It never links to a parent or a sibling. State a needed fact of a sibling instead.
 - Move a section into the directory of the subsystem that owns it when only that subsystem needs it. Link to it from the parent.

@@ -134,7 +134,7 @@ SDK display IDs do not identify model calls. The trace reads requests and output
 
 The Harness completes the trace from the rollouts:
 
-- **Messages between Threads.** The trace keeps the report of a subagent in the thread that receives it and names the sender. Codex can encrypt such a message. Its text then stays unreadable.
+- **Messages between threads.** The trace keeps the report of a subagent in the thread that receives it and names the sender. Codex can encrypt such a message. Its text then stays unreadable.
 - **Tokens.** Each reply of the model leaves its tokens in the rollout. The SDK reports only the tokens of the main thread. The Harness reports those of the subagents separately. The Runner adds them after it subtracts what a Recording spent.
 - **Permissions.** Codex reports a call that the sandbox blocks as a plain failure. The trace therefore gives no permission.
 
