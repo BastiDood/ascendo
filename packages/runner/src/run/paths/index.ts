@@ -38,7 +38,11 @@ export function scrubbedCauses(
 	}
 
 	for (const disclosure of disclosed) {
-		scrubbed.disclosed.push({ ...disclosure, cause: scrubbedCause(disclosure.cause) });
+		scrubbed.disclosed.push(
+			'cause' in disclosure
+				? { ...disclosure, cause: scrubbedCause(disclosure.cause) }
+				: disclosure,
+		);
 	}
 	return scrubbed;
 

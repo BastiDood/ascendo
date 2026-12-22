@@ -531,16 +531,29 @@ describe(disclosureWarnings, () => {
 			text: 'ran {{ascendo:plugin:oncall}}/scripts/page.py',
 		} as const;
 		const disclosed = [
-			{ plugin: 'oncall', files: ['scripts/page.py'], cause: page, turn: 'triage/first' },
-			{ plugin: 'oncall', files: ['scripts/page.py'], cause: page },
-			{ plugin: 'oncall', files: ['scripts/page.py', 'scripts/ack.py'], cause: page },
-			{ plugin: 'oncall', files: ['scripts/page.py'], cause: line },
+			{
+				plugin: 'oncall',
+				reason: 'script',
+				files: ['scripts/page.py'],
+				cause: page,
+				turn: 'triage/first',
+			},
+			{ plugin: 'oncall', reason: 'script', files: ['scripts/page.py'], cause: page },
+			{
+				plugin: 'oncall',
+				reason: 'script',
+				files: ['scripts/page.py', 'scripts/ack.py'],
+				cause: page,
+			},
+			{ plugin: 'oncall', reason: 'script', files: ['scripts/page.py'], cause: line },
+			{ plugin: 'oncall', reason: 'hooks' },
 		] satisfies RunDisclosure[];
 
 		expect(disclosureWarnings(disclosed).toArray()).toStrictEqual([
 			{ plugin: 'oncall', files: ['scripts/page.py'], turn: 'triage/first', causes: [page] },
 			{ plugin: 'oncall', files: ['scripts/page.py'], causes: [page, line] },
 			{ plugin: 'oncall', files: ['scripts/page.py', 'scripts/ack.py'], causes: [page] },
+			{ plugin: 'oncall', files: [], causes: [] },
 		]);
 	});
 });

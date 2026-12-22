@@ -8,7 +8,13 @@ import type {
 	PluginScope,
 	SessionRecord,
 } from '@ascendo/core/harness';
-import type { Cause, Disclosure, Pessimization, PessimizationReason } from '@ascendo/reporter';
+import type {
+	Cause,
+	Disclosure,
+	Pessimization,
+	PessimizationReason,
+	ScriptDisclosure,
+} from '@ascendo/reporter';
 
 import type { PathMap } from '#run/paths/index.ts';
 import { isInert, type DeclaredReads } from '#run/plugin/index.ts';
@@ -376,7 +382,7 @@ class Tally {
 				if (undeclared) {
 					this.pessimizeAll(name => ({ plugin: name, reason: 'file', cause }));
 				} else if (declared.length > 0) {
-					this.#disclose({ plugin, files: declared, cause });
+					this.#disclose({ plugin, reason: 'script', files: declared, cause });
 				}
 			}
 		}
@@ -432,7 +438,7 @@ class Tally {
 		if (this.#isNew(pessimization)) this.#pessimized.push(pessimization);
 	}
 
-	#disclose(disclosure: Disclosure) {
+	#disclose(disclosure: ScriptDisclosure) {
 		const {
 			plugin,
 			files,

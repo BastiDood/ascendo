@@ -206,12 +206,13 @@ export function PessimizedIcon({ run: { pessimized } }: { run: FinishedRun }) {
 	);
 }
 
-/** The session or a recorded turn that it continues named scripts that `dangerouslyDeclaredReads` declares. The reuse trusts the declaration. */
+/** The reuse trusts what `dangerouslyDeclaredReads` declares for scripts or hooks. */
 const DISCLOSED = 'icon-[lucide--file-key]';
 
 /**
- * Each set of declared scripts that the session or a recorded turn ran. Its label gives one warning
- * for each plugin and set of scripts of each session with its recorded turn and its causes.
+ * The declarations that the reuse of a run trusts. Its label gives one warning for each plugin and set
+ * of scripts of each session with its recorded turn and its causes. It gives another for each plugin
+ * with declared hooks.
  */
 export function DisclosedIcon({ run: { disclosed } }: { run: FinishedRun }) {
 	if (disclosed.length === 0) return null;

@@ -34,21 +34,24 @@ export function pessimizationWarnings(pessimized: readonly RunPessimization[]) {
 	return warnings.values();
 }
 
-/** A warning of a run: a session named scripts that `dangerouslyDeclaredReads` declares. The reuse trusts the declaration. */
+/** A warning of a run: the reuse trusts what `dangerouslyDeclaredReads` declares. */
 export interface DisclosureWarning extends Warning {
+	/** The declared scripts that a session named. It is empty for declared hooks. */
 	readonly files: readonly string[];
 }
 
 /** One warning for each plugin and set of scripts of each session of a run. Each warning lists its causes in their order. */
 export function disclosureWarnings(disclosed: readonly RunDisclosure[]) {
 	const warnings = new Map<string, DisclosureWarning>();
-	for (const { turn, plugin, files, cause } of disclosed) {
+	for (const disclosure of disclosed) {
+		const { turn, plugin } = disclosure;
+		const files = disclosure.reason === 'script' ? disclosure.files : [];
 		const { causes } = warnings.getOrInsertComputed([turn, plugin, ...files].join('\0'), () =>
 			typeof turn === 'undefined'
 				? { plugin, files, causes: [] }
 				: { turn, plugin, files, causes: [] },
 		);
-		causes.push(cause);
+		if (disclosure.reason === 'script') causes.push(disclosure.cause);
 	}
 	return warnings.values();
 }
@@ -90,6 +93,12 @@ export function excerptLabel(id: string) {
 
 /** Why a run trusted `dangerouslyDeclaredReads`. Every reporter shows this text. Each reporter adds the causes themselves. */
 export function disclosureText({ plugin, files }: DisclosureWarning) {
-	const scripts = files.length === 1 ? 'this script' : 'these scripts';
-	return `The prompt, a tool call, or a tool output named ${AND.format(files.map(file => `\`${file}\``))} of \`${plugin}\`. The reuse of this case trusts that \`dangerouslyDeclaredReads\` lists every file that ${scripts} can read. An edit of a file that the declaration misses can cause Ascendo to reuse outdated evidence.`;
+	const [reason, readers] =
+		files.length === 0
+			? [`The hooks of \`${plugin}\` can run in every session.`, 'they']
+			: [
+					`The prompt, a tool call, or a tool output named ${AND.format(files.map(file => `\`${file}\``))} of \`${plugin}\`.`,
+					files.length === 1 ? 'this script' : 'these scripts',
+				];
+	return `${reason} The reuse of this case trusts that \`dangerouslyDeclaredReads\` lists every file that ${readers} can read. An edit of a file that the declaration misses can cause Ascendo to reuse outdated evidence.`;
 }

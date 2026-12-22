@@ -113,7 +113,19 @@ export const Pessimization = z.discriminatedUnion('reason', [
 export type Pessimization = Readonly<z.infer<typeof Pessimization>>;
 export type PessimizationReason = Pessimization['reason'];
 
-export const Disclosure = z.strictObject({ plugin: z.string(), files: Strings, cause: Cause });
+/** A session named declared scripts. */
+const ScriptDisclosure = z.strictObject({
+	plugin: z.string(),
+	reason: z.literal('script'),
+	files: Strings,
+	cause: Cause,
+});
+export type ScriptDisclosure = Readonly<z.infer<typeof ScriptDisclosure>>;
+
+/** The plugin has declared hooks. */
+const HookDisclosure = z.strictObject({ plugin: z.string(), reason: z.literal('hooks') });
+
+export const Disclosure = z.discriminatedUnion('reason', [ScriptDisclosure, HookDisclosure]);
 export type Disclosure = Readonly<z.infer<typeof Disclosure>>;
 
 /** The recorded Turn of a warning as `<conversation>/<turn>`. Absent for the Session of the Run. */
@@ -128,7 +140,10 @@ const RunPessimization = z.discriminatedUnion('reason', [
 ]);
 export type RunPessimization = Readonly<z.infer<typeof RunPessimization>>;
 
-const RunDisclosure = z.strictObject({ ...Disclosure.shape, ...Warning });
+const RunDisclosure = z.discriminatedUnion('reason', [
+	z.strictObject({ ...ScriptDisclosure.shape, ...Warning }),
+	z.strictObject({ ...HookDisclosure.shape, ...Warning }),
+]);
 export type RunDisclosure = Readonly<z.infer<typeof RunDisclosure>>;
 
 export const VoteVerdict = z.strictObject({

@@ -574,6 +574,7 @@ describe(SessionObserver, () => {
 			expect(disclosed).toStrictEqual([
 				{
 					plugin: 'tracker',
+					reason: 'script',
 					files: ['skills/triage/scripts/sync.py'],
 					cause: { kind, text },
 				},

@@ -77,6 +77,7 @@ export {
 	type ReportedCase,
 	type Reuse,
 	type RunDisclosure,
+	type ScriptDisclosure,
 	type RunPessimization,
 	type RunRecord,
 	type ScoredRun,

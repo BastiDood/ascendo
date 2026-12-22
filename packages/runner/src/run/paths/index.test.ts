@@ -86,6 +86,7 @@ describe(scrubbedCauses, () => {
 				disclosed: [
 					{
 						plugin: 'oncall',
+						reason: 'script',
 						files: ['scripts/page.py'],
 						cause: { kind: 'call', text: call },
 					},
@@ -97,6 +98,7 @@ describe(scrubbedCauses, () => {
 		expect(disclosed).toStrictEqual([
 			{
 				plugin: 'oncall',
+				reason: 'script',
 				files: ['scripts/page.py'],
 				cause: {
 					kind: 'call',
