@@ -434,10 +434,7 @@ A reader gets the directories and the names of its own user back in the same spe
 
 The Resume Data has no placeholders. Any change in it would cost the reasoning. It never leaves its machine.
 
-Two kinds of Evidence go to `.ascendo/+local/+evidence/`:
-
-- Evidence of a Harness that cannot confine its shell. The agent could have read any file of the user.
-- Evidence whose Workspace changes include `.git`, `.gitignore`, or `.gitattributes`. Git interprets these names at every depth. It would then leave out other files of the Evidence.
+Evidence whose Workspace changes include `.git`, `.gitignore`, or `.gitattributes` goes to `.ascendo/+local/+evidence/`. Git interprets these names at every depth. It would then leave out other files of the Evidence.
 
 The Runner replaces locations in the text of a Pessimization or a Disclosure before it writes the text as JSON. A path that the text escapes itself, such as one in a string of a script, is then still found.
 

@@ -61,7 +61,6 @@ export const WITHHELD = 'This machine does not have this text.';
 export const StoredSession = z.strictObject({
 	/** An ISO instant. */
 	startedAt: z.string(),
-	platform: z.string(),
 	/** The ID of the recorded session that this one continues. */
 	continues: z.string().exactOptional(),
 	/** The harness versions that ran the session and recorded the turns that it continues. */
@@ -123,7 +122,7 @@ interface ScoreTexts {
 
 interface FilledSession {
 	readonly session: StoredSession;
-	/** The evidence names neither the machine nor its user. */
+	/** Git takes the evidence as a whole. */
 	readonly shareable: boolean;
 	/** The session is a turn that later sessions continue. */
 	readonly recorded: boolean;

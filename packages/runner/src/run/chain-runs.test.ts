@@ -86,7 +86,6 @@ function entry(id: string, digest: string, reads: boolean) {
 		scores: new Set<string>(),
 		session: {
 			startedAt: id,
-			platform: 'linux',
 			versions: ['1.0.0'],
 			session: { errors: [] },
 			triggers: [],

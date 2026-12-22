@@ -228,8 +228,6 @@ export interface EvidenceSink {
 export type SessionIndex = Pick<Activity, 'threads' | 'gaps'>;
 
 export interface HarnessSessions {
-	/** The shell of the agent can read no file of the user. The evidence of such a session is safe to share. */
-	readonly confined: boolean;
 	/**
 	 * Reads the formats of the harness into the trace that graders and judges share. The Runner calls
 	 * it once when a session ends. Nothing reads the formats again after that.

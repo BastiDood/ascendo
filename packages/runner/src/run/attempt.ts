@@ -20,7 +20,7 @@ import { unionOf } from './reuse.ts';
 import { scheduleAttempts } from './schedule.ts';
 import { scoreRun } from './score/index.ts';
 import { statusOf } from './session.ts';
-import { isStale, versionsOn, type RunVersions } from './stale.ts';
+import { isStale, type RunVersions } from './stale.ts';
 import type { StoredEntry } from './store.ts';
 import type { Turns } from './turns/index.ts';
 
@@ -286,10 +286,10 @@ async function finishRun(
 			: new AggregateError(errors, `${errors.length} Graders of one Run failed.`);
 	}
 
-	const { session, versions: ran, platform, triggers } = entry.session;
+	const { session, versions: ran, triggers } = entry.session;
 	const graders = caseGrades(evalCase, results);
 	const { score, passed } = scoreRun(graders);
-	const versions = { run: versionsOn(ran, platform), judge: judgeVersions } satisfies RunVersions;
+	const versions = { run: ran, judge: judgeVersions } satisfies RunVersions;
 
 	const run: Writable<FinishedRun> = {
 		case: evalCase.id,

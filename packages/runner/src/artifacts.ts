@@ -1,7 +1,7 @@
 /**
  * Splits `.ascendo/` by who can use a file. `+pins/` holds the deliberate reference of each harness.
  * `+cache/` holds the sessions, which mean the same on every machine. `+local/` holds what only this
- * machine can use: what continues a recorded turn, evidence that names the machine, and everything
+ * machine can use: what continues a recorded turn, evidence with Git files, and everything
  * that is cheap to rebuild. Git never takes `+local/`.
  */
 
@@ -78,7 +78,7 @@ export function cacheDirectory(root: string) {
 	return join(artifactsDirectory(root), '+cache');
 }
 
-/** The evidence that names this machine or that the harness could not confine. */
+/** The evidence that Git would take only in part. */
 export function evidenceDirectory(root: string) {
 	return join(localDirectory(root), '+evidence');
 }

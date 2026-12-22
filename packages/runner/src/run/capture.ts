@@ -45,7 +45,7 @@ export async function captureSession(invocation: Invocation, job: SessionJob) {
 	if (start.kind === 'turn' && start.resume.lost) throw new UnusableStartError(start, true);
 
 	const { store, sandbox, directory, machine, names, versions } = invocation;
-	const { spell, normalize, confined, credential } = sandbox.sessions;
+	const { spell, normalize, credential } = sandbox.sessions;
 	const id = crypto.randomUUID();
 	const logs = store.logsOf(job.chain, id);
 	const startedAt = Temporal.Now.instant().toString();
@@ -96,7 +96,7 @@ export async function captureSession(invocation: Invocation, job: SessionJob) {
 
 		return {
 			session,
-			shareable: confined && isPortable(agent),
+			shareable: isPortable(agent),
 			recorded: recorded !== null,
 		};
 	});
@@ -143,7 +143,6 @@ function describe(
 	);
 	const described: Writable<StoredSession> = {
 		startedAt,
-		platform: process.platform,
 		versions,
 		session: { ...session, errors: session.errors.map(() => WITHHELD) },
 		triggers: triggersOf(outcome.invoked),

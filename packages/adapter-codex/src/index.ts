@@ -61,7 +61,6 @@ export function codex({ id = 'codex', judge, ...given }: CodexOptions) {
 			const judgeSandbox = { ...sandbox, settings: voting };
 			return {
 				normalize,
-				confined: true,
 				agent: runAgent.bind(null, sandbox),
 				judge: runJudge.bind(null, judgeSandbox),
 				credential: key,
