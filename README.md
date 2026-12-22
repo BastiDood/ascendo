@@ -64,7 +64,7 @@ Add the subpath import and the type generation to `package.json`:
 }
 ```
 
-Add `.ascendo/local/types/**/*.d.ts` to `include` in `tsconfig.json`. Then write `evals/+config.ts`:
+Add `.ascendo/+local/+types/**/*.d.ts` to `include` in `tsconfig.json`. Then write `evals/+config.ts`:
 
 ```ts
 import { claude } from '@ascendo/adapter-claude';
@@ -122,7 +122,7 @@ asc pin set codex "<report-id>"  # Replace both IDs with those from your report.
 
 `asc run full` continues from the stored runs. It adds a second wave that sizes each verdict to its target. `maxRuns` in `+config.ts` caps the total at 5 runs per case and side by default.
 
-`asc pin set` retains the reviewed report as an immutable pin. Commit `.ascendo/pins/` to share the snapshots and current selection. Use `asc pin list codex` to see the history and `asc pin set codex <report-id>` to restore an earlier reference. Every later `asc run` compares its results with the pin.
+`asc pin set` retains the reviewed report as an immutable pin. Commit `.ascendo/+pins/` to share the snapshots and current selection. Use `asc pin list codex` to see the history and `asc pin set codex <report-id>` to restore an earlier reference. Every later `asc run` compares its results with the pin.
 
 A failed grader requirement gives exit code 3. It takes precedence over a plugin regression against the pin (exit code 2). A stop takes precedence over both. A grader can exceed `enforcement.maxFailureRate` even without a pin. If a requirement needs a missing pin, the evidence is unresolved (exit code 4) unless a higher-priority outcome applies.
 

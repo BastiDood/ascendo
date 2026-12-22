@@ -15,10 +15,10 @@ The renderer turns a report into one of these forms. Each form shows the same pa
 
 A standalone document embeds the compiled stylesheet and script directly. It needs no adjacent files. A report viewer uses the same document layout and stylesheet. The host supplies a script that mounts the viewer in the empty report container.
 
-The pages of one reporter version share one script and one stylesheet in `.ascendo/local/html/assets/`:
+The pages of one reporter version share one script and one stylesheet in `.ascendo/+local/+html/+assets/`:
 
 - Each name carries the hash of its contents, such as `report-{hash}.js`. A page of another version thus never loads them.
-- Each page links them by a relative path. `.ascendo/local/html/` therefore stays portable as a whole. A single page without the directory does not.
+- Each page links them by a relative path. `.ascendo/+local/+html/` therefore stays portable as a whole. A single page without the directory does not.
 - The linked script is a classic script so the browser can load it from disk. Standalone pages embed a module script with no external imports.
 - Tailwind takes the classes of the stylesheet from the report components and from `@ascendo/ui`.
 - The renderer exposes the compiled stylesheet directly and both text assets by filename. The writer copies each asset and supplies a directory URL ending in `/`. The renderer appends the script and stylesheet names to that base. Use `./` for assets beside the page.

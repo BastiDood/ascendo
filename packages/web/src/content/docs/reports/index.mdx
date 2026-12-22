@@ -193,7 +193,7 @@ asc pin list codex
 asc pin set codex <earlier-report-id>
 ```
 
-The list shows the start times of retained pins and marks the current pin. Pass a retained ID to restore the pin without rerunning the suite. If a local report has the same ID, the retained pin takes priority. Commit the snapshots and the `current` file in `.ascendo/pins/` so CI uses the same reference. Review settings, names, and relative paths before sharing.
+The list shows the start times of retained pins and marks the current pin. Pass a retained ID to restore the pin without rerunning the suite. If a local report has the same ID, the retained pin takes priority. Commit the snapshots and the `+current` file in `.ascendo/+pins/` so CI uses the same reference. Review settings, names, and relative paths before sharing.
 
 With no report ID, `asc pin set <harness-id>` chooses the latest eligible local report by start time. If eligible reports share the latest start time, use an explicit ID. If the selected report conflicts with the current pin, resolve the conflict or select a different report explicitly.
 

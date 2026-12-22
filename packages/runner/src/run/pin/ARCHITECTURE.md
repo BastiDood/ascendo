@@ -4,13 +4,13 @@ A Pin is a deliberate reference: the score tallies of a complete `full` report o
 
 ## Selection
 
-Each Harness has a directory at `.ascendo/pins/<harness>/`. Each immutable Pin takes the filename `<startedAt>-<report-id>.json`. The UTC timestamp uses the precision of the Invocation clock and omits colons. The full report ID distinguishes Invocations with equal timestamps. The file `current` contains the exact filename and a newline. Its absence leaves the Harness without a comparison. A malformed selection, missing target, or mismatch of Harness ID, timestamp, or report ID stops the Invocation. Neither Mode scans history.
+Each Harness has a directory at `.ascendo/+pins/<harness>/`. Each immutable Pin takes the filename `<startedAt>-<report-id>.json`. The UTC timestamp uses the precision of the Invocation clock and omits colons. The full report ID distinguishes Invocations with equal timestamps. The file `+current` contains the exact filename and a newline. Its absence leaves the Harness without a comparison. A malformed selection, missing target, or mismatch of Harness ID, timestamp, or report ID stops the Invocation. Neither Mode scans history.
 
 - `asc pin set <harness> <id>` resolves the ID or a unique hexadecimal prefix across retained Pins and local reports of that Harness. It restores a retained Pin when both sources have that ID. Restoring a retained Pin works after `asc clean`. If the ID names only a local report, it retains and selects an eligible report. An eligible report is a valid and complete `full` report of the whole Suite. Rejection can list up to five recent eligible reports.
 - `asc pin set <harness>` uses the eligible local report with the latest `startedAt`. Use an explicit ID when several eligible reports share that time. A conflict with the selected report ends the command.
 - `asc pin list <harness>` lists retained Pins by evaluation time and marks the current one.
 
-A writer holds the exclusive checkout lock. It stages writes in `.ascendo/local/pin-staging/`. It publishes the complete snapshot through a hard link before atomically replacing `current`. The staging directory and the Pin directory must share a filesystem that supports hard links. Retaining the same content again leaves the snapshot intact. Git can merge changes to separate Harnesses independently. Competing selections for one Harness require a choice.
+A writer holds the exclusive checkout lock. It stages writes in `.ascendo/+local/+pin-staging/`. It publishes the complete snapshot through a hard link before atomically replacing `+current`. The staging directory and the Pin directory must share a filesystem that supports hard links. Retaining the same content again leaves the snapshot intact. Git can merge changes to separate Harnesses independently. Competing selections for one Harness require a choice.
 
 ## Contents
 
@@ -71,7 +71,7 @@ A conflict has these effects:
 - `asc run` prints it before any Session. A Pin conflict alone gives exit code 5. Stops, failed Grader requirements, regressions, and unresolved evidence take precedence.
 - `asc pin set` fails on promotion and writes no Pin.
 - The message gives the order that keeps every comparison: restore the pinned Plugin, run and pin the changed Cases, and then reapply the Plugin change.
-- To accept a new reference without a comparison, the author removes only `current` before pinning the accepted report. The previous snapshots remain available.
+- To accept a new reference without a comparison, the author removes only `+current` before pinning the accepted report. The previous snapshots remain available.
 
 These are no conflict: a change of a Case alone, an edit of a Plugin that its pinned Runs did not observe, a new Case, a removed Case, and a Plugin that the Pin does not hold.
 

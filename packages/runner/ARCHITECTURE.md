@@ -452,7 +452,7 @@ Every change of the Store becomes visible through one rename on the volume of th
 - The stored Session of a Recording, the native evidence, the main conversation, and the record have the temporary directory of the Invocation, the working directory, the home, the state directory, and the Plugin Roots replaced by the placeholders of Recordings. A path above the temporary directory of the Invocation, such as the temp directory of the OS, keeps its spelling. Files that the agent wrote into the Workspace, rows in the databases, and the rationales of grades and judgements keep their paths.
 - The call or the line of output of a Pessimization or a Disclosure is stored with the Attempt like its transcript. The Store scrubs its text of the locations of the Session before it writes the text as JSON. A path that the text escapes itself, such as one in a string of a script, is then still found.
 - Nothing that Ascendo stores of a Session holds the credential of the Harness. A Session can still find it. `{{ascendo:credential}}` therefore replaces its exact value. The Runner replaces it in what the Harness reports, in the arguments of each tool call, in the files of the Workspace, and in what a Judge reports. This happens before the Graders run. The Harness replaces it in the raw log. An encoded credential, such as Base64, does not match.
-- The raw SDK stream of each Recording, agent Session, and Vote goes to `.ascendo/local/logs/<harness>/`. Its path there is the path of its entry below `store/<harness>/`: `raw.jsonl` for a Recording or an Attempt and `<vote>.jsonl` for a Vote. The local logs remain available for debugging. Each Attempt and Recording stores a scrubbed copy of its stream in `log.jsonl`. Its `evidence.json` maps thread IDs to numbered files in `transcripts/` by array position. It also holds the skill runs and Fake Server calls. Attempts and Recordings store the main conversation in `messages.jsonl`. A Recording keeps a separate portable `session.jsonl` for resumption. A code Grader derives the trace in memory from the stored evidence.
+- The raw SDK stream of each Recording, agent Session, and Vote goes to `.ascendo/+local/+logs/<harness>/`. Its path there is the path of its entry below `store/<harness>/`: `raw.jsonl` for a Recording or an Attempt and `<vote>.jsonl` for a Vote. The local logs remain available for debugging. Each Attempt and Recording stores a scrubbed copy of its stream in `log.jsonl`. Its `evidence.json` maps thread IDs to numbered files in `transcripts/` by array position. It also holds the skill runs and Fake Server calls. Attempts and Recordings store the main conversation in `messages.jsonl`. A Recording keeps a separate portable `session.jsonl` for resumption. A code Grader derives the trace in memory from the stored evidence.
 - An Invocation deletes no entry that it does not replace, except the Generations of a Chain that `--refresh` replaces. An entry of an older Chain Key stays in the Store until `asc clean` deletes it (see [Results](#results)). No read finds it until its inputs return, such as after a revert or a switch of branches. Without `--refresh`, every Generation of a Chain stays too. The lookup finds an old one again when its Observations hold, such as after a revert.
 
 ## Listing Pending Cases
@@ -467,11 +467,11 @@ Several commands can run in one checkout at the same time. Two Invocations of `a
 
 | Lock     | File                                        | Holder                                               | Mode      | Held                                                                                        |
 | -------- | ------------------------------------------- | ---------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------- |
-| Checkout | `.ascendo/lock`                             | `asc run`                                            | shared    | from before its first read of the Store until after its last write, its HTML pages included |
-| Checkout | `.ascendo/lock`                             | `asc pin list`                                       | shared    | through the listing                                                                         |
-| Checkout | `.ascendo/lock`                             | `asc list`                                           | exclusive | through the inspection of all Chains                                                        |
-| Checkout | `.ascendo/lock`                             | Pin writers                                          | exclusive | through validation and publication of the selection                                         |
-| Checkout | `.ascendo/lock`                             | `asc clean`                                          | exclusive | from before it lists anything until after its last deletion                                 |
+| Checkout | `.ascendo/+lock`                            | `asc run`                                            | shared    | from before its first read of the Store until after its last write, its HTML pages included |
+| Checkout | `.ascendo/+lock`                            | `asc pin list`                                       | shared    | through the listing                                                                         |
+| Checkout | `.ascendo/+lock`                            | `asc list`                                           | exclusive | through the inspection of all Chains                                                        |
+| Checkout | `.ascendo/+lock`                            | Pin writers                                          | exclusive | through validation and publication of the selection                                         |
+| Checkout | `.ascendo/+lock`                            | `asc clean`                                          | exclusive | from before it lists anything until after its last deletion                                 |
 | Chain    | `store/<harness>/turns/<chain-key>/lock`    | the Turn of an Invocation                            | exclusive | from the read of its Generations until it copied its Recording                              |
 | Chain    | `store/<harness>/sessions/<chain-key>/lock` | the Attempts of one Wave of a Chain of an Invocation | exclusive | from the read of its Generation until the Sessions and grades of the Wave are stored        |
 
@@ -495,7 +495,7 @@ Each rule closes one race:
 ```mermaid
 sequenceDiagram
     participant First as asc run
-    participant Lock as .ascendo/lock
+    participant Lock as .ascendo/+lock
     participant Clean as asc clean
     participant Later as later asc run
     First->>Lock: request shared
@@ -577,7 +577,7 @@ The Verdicts of a stopped report count only the Runs that finished. A stop can d
 
 ## Results
 
-Below each lifecycle of `.ascendo/`, each Harness has a directory of its own named by its ID. The HTML pages of every Harness sit below `html/harnesses/` beside the assets that they share:
+Below each lifecycle of `.ascendo/`, each Harness has a directory of its own named by its ID. The HTML pages of every Harness sit below `+html/+harnesses/` beside the assets that they share:
 
 ```mermaid
 flowchart TB
@@ -657,7 +657,7 @@ The suite report of each Harness is a versioned JSON document that `@ascendo/rep
   - A Session can report a result more than once, such as when a background task wakes it after its first result. Each result is a running total. Each result thus adds only what the Session spent since the result before it.
   - A Session that continues a Recording counts only what it spent itself. The Recording is thus not counted twice. The Session details give the same own cost and tokens.
 
-Each Invocation adds a report. Only the clean operation deletes one. It deletes reports, raw logs, and leftover Pin writes below `.ascendo/local/`. It deletes every leftover below `staging/` of each Store. It keeps the Pins: they are the deliberate reference. Retaining a new Pin needs a local report. Listing and selecting retained Pins need neither reports nor the Store. Only the sync operation owns the generated types. The clean operation therefore keeps them.
+Each Invocation adds a report. Only the clean operation deletes one. It deletes reports, raw logs, and leftover Pin writes below `.ascendo/+local/`. It deletes every leftover below `staging/` of each Store. It keeps the Pins: they are the deliberate reference. Retaining a new Pin needs a local report. Listing and selecting retained Pins need neither reports nor the Store. Only the sync operation owns the generated types. The clean operation therefore keeps them.
 
 ### Cleaning
 
@@ -680,11 +680,11 @@ The operation keeps the Pins and the generated types. For `unused` and `supersed
 
 ## Generated Types
 
-TypeScript cannot read the file system. The sync operation writes the declaration of the Fake Servers to `.ascendo/local/types/`. It augments the registry of servers in `@ascendo/core` with the schema module and the Tool modules of each Fake Server. The World, the Grader context, and the presets get their types from it. The declaration also references the default export of `+config.ts`. Its `database` determines the type of `db` for Tool handlers, Resource readers, and Graders. Omitting the adapter selects raw SQLite. A change to the adapter needs no new sync.
+TypeScript cannot read the file system. The sync operation writes the declaration of the Fake Servers to `.ascendo/+local/+types/`. It augments the registry of servers in `@ascendo/core` with the schema module and the Tool modules of each Fake Server. The World, the Grader context, and the presets get their types from it. The declaration also references the default export of `+config.ts`. Its `database` determines the type of `db` for Tool handlers, Resource readers, and Graders. Omitting the adapter selects raw SQLite. A change to the adapter needs no new sync.
 
 - The generator does not use the TypeScript API. It lists the server directories and their files. It writes `typeof import(...)` references.
 - The generator uses the subpath imports of `package.json` for the specifiers when an entry covers the file. Otherwise it uses relative paths. The output is inside the project root. TypeScript therefore resolves its subpath imports against the project `package.json`.
-- The project `tsconfig.json` must include `.ascendo/local/types/**/*.d.ts`.
+- The project `tsconfig.json` must include `.ascendo/+local/+types/**/*.d.ts`.
 - The types are not committed. `asc sync` rebuilds them in milliseconds.
 - The sync operation fails when the Suite is not a directory.
 - Each sync replaces the generated declaration atomically. If two syncs overlap, the last replacement wins.

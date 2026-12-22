@@ -249,14 +249,14 @@ Comparative requirements use completed Runs for each Grader and Case. They do no
 
 Ascendo never writes into the Suite. It keeps its results in `.ascendo/` in the current directory. The files of a running Invocation, such as the Plugin Copy and the homes of the Sessions, live in a temporary directory outside the project. The Invocation removes it. Every file that Ascendo keeps belongs to one lifecycle. Each lifecycle has its own directory. Version control therefore follows from the path alone.
 
-| Lifecycle                        | Directory         | Committed | Rule                                                                                                      |
-| -------------------------------- | ----------------- | --------- | --------------------------------------------------------------------------------------------------------- |
-| Authored Suite and settings      | `evals/`          | Yes       | Written by hand. Ascendo only reads it.                                                                   |
-| Paid evidence                    | `.ascendo/store/` | Never     | Costs money to rebuild. Later invocations in this checkout reuse it.                                      |
-| Deliberate reference             | `.ascendo/pins/`  | Yes       | Each Harness has its own history and current selection. CI reads the selected Pin.                        |
-| Derived and machine-local output | `.ascendo/local/` | Never     | Cheap to rebuild, only for debugging, or names local paths, local settings, and the usage of the account. |
+| Lifecycle                        | Directory          | Committed | Rule                                                                                                      |
+| -------------------------------- | ------------------ | --------- | --------------------------------------------------------------------------------------------------------- |
+| Authored Suite and settings      | `evals/`           | Yes       | Written by hand. Ascendo only reads it.                                                                   |
+| Paid evidence                    | `.ascendo/store/`  | Never     | Costs money to rebuild. Later invocations in this checkout reuse it.                                      |
+| Deliberate reference             | `.ascendo/+pins/`  | Yes       | Each Harness has its own history and current selection. CI reads the selected Pin.                        |
+| Derived and machine-local output | `.ascendo/+local/` | Never     | Cheap to rebuild, only for debugging, or names local paths, local settings, and the usage of the account. |
 
-A new file goes to `.ascendo/store/` only when rebuilding it costs money. Every other file goes to `.ascendo/local/`. Below each lifecycle, each Harness has a directory of its own, named by its ID. The layout of each directory is in [the Runner architecture](./packages/runner/ARCHITECTURE.md#results).
+A new file goes to `.ascendo/store/` only when rebuilding it costs money. Every other file goes to `.ascendo/+local/`. Below each lifecycle, each Harness has a directory of its own, named by its ID. The layout of each directory is in [the Runner architecture](./packages/runner/ARCHITECTURE.md#results).
 
 ### What a Team Shares
 
