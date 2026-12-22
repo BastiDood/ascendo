@@ -36,7 +36,7 @@ export function ReportSpecimen() {
 		<div class="@container/report group/report tabular-nums">
 			<div class="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-1.5">
 				<fieldset class="flex gap-0.5 rounded-md border bg-muted/60 p-0.5 text-xs">
-					<legend class="sr-only">Show results by role</legend>
+					<legend class="sr-only">Show Results by Role</legend>
 					<For each={VERDICTS}>
 						{({ role, cases }) => (
 							<TabButton
