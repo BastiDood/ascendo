@@ -9,8 +9,9 @@ describe(missedIn, () => {
 
 		const streamed = new Set(['prompt', 'call', 'answer']);
 		const entries = [
-			{ type: 'user', uuid: 'recorded' },
 			context('old'),
+			{ type: 'user', uuid: 'recorded' },
+			context('hook'),
 			{ type: 'user', uuid: 'prompt' },
 			context('skills'),
 			{ type: 'assistant', uuid: 'call' },
@@ -39,7 +40,17 @@ describe(missedIn, () => {
 			streamed,
 			facts: factsOf(entries),
 		};
-		expect(missedIn(entries, known).toArray()).toStrictEqual([
+		const missed = missedIn(entries, known).toArray();
+		expect(missed).toStrictEqual([
+			{
+				type: 'context',
+				uuid: 'hook',
+				session_id: 'session',
+				parent_tool_use_id: null,
+				before: 'prompt',
+				label: 'skill_listing',
+				text: 'Use skills.',
+			},
 			{
 				type: 'context',
 				uuid: 'skills',

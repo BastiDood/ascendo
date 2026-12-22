@@ -144,7 +144,7 @@ export function* missedIn(
 	{ messages, streamed, facts }: KnownMessages,
 	agent?: StartedAgent,
 ) {
-	// What comes before the first message of the stream belongs to a recording.
+	// A conversation before the prompt belongs to a recording.
 	let began = typeof agent !== 'undefined';
 	const waiting: Writable<MissedMessage | MissedContext>[] = [];
 	for (const { uuid: id, sessionId = '', attachment, rendered } of entries) {
@@ -159,9 +159,14 @@ export function* missedIn(
 			waiting.length = 0;
 			continue;
 		}
-		if (!began) continue;
 
 		const message = messages.get(uuid);
+		if (!began && typeof message !== 'undefined') {
+			// Only the texts right before the prompt belong to this session, such as that of a hook.
+			waiting.length = 0;
+			continue;
+		}
+
 		const origin: Writable<Origin> = {
 			...facts.get(uuid),
 			uuid,
