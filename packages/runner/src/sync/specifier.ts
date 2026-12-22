@@ -1,5 +1,7 @@
 import { posix } from 'node:path';
 
+import { z } from 'zod';
+
 interface Affix {
 	readonly prefix: string;
 	readonly suffix: string;
@@ -22,19 +24,14 @@ interface PatternImport {
 export type SubpathImport = ExactImport | PatternImport;
 
 /**
- * Parses the string targets of the `imports` field from the namespace of an imported `package.json`.
+ * Parses the string targets of the `imports` field of a `package.json`.
  * Drops conditional targets and entries that cannot map a file back to a specifier.
  */
-export function parseImports(namespace: unknown) {
-	if (typeof namespace !== 'object' || namespace === null || !('default' in namespace)) return [];
-
-	const manifest = namespace.default;
-	if (typeof manifest !== 'object' || manifest === null || !('imports' in manifest)) return [];
-
-	const field = manifest.imports;
-	return typeof field !== 'object' || field === null
+export function parseImports(manifest: unknown) {
+	const { imports } = Manifest.parse(manifest);
+	return typeof imports === 'undefined'
 		? []
-		: Object.entries(field).reduce<SubpathImport[]>((parsed, [key, target]) => {
+		: Object.entries(imports).reduce<SubpathImport[]>((parsed, [key, target]) => {
 				if (typeof target === 'string') {
 					const entry = parseImport({ key, target });
 					if (typeof entry !== 'undefined') parsed.push(entry);
@@ -42,6 +39,9 @@ export function parseImports(namespace: unknown) {
 				return parsed;
 			}, []);
 }
+
+/** A conditional target is no text. */
+const Manifest = z.looseObject({ imports: z.record(z.string(), z.unknown()).exactOptional() });
 
 interface ImportEntry {
 	readonly key: string;

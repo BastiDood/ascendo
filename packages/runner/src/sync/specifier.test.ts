@@ -34,13 +34,9 @@ describe('import parsing', () => {
 	});
 
 	test('returns no imports without an imports field', () => {
-		expect.assertions(2);
+		expect.assertions(1);
 
-		const withoutField = parseImports({ default: { name: 'project' } });
-		const withoutManifest = parseImports(null);
-
-		expect(withoutField).toStrictEqual([]);
-		expect(withoutManifest).toStrictEqual([]);
+		expect(parseImports({ name: 'project' })).toStrictEqual([]);
 	});
 });
 
@@ -96,5 +92,5 @@ describe('specifier selection', () => {
 
 /** Wraps an untrusted `imports` field in the namespace of an imported `package.json`. */
 function parseManifest(imports: unknown) {
-	return parseImports({ default: { imports } });
+	return parseImports({ imports });
 }

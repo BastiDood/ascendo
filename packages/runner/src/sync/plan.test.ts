@@ -12,7 +12,7 @@ const SUITE = resolve(ROOT, 'evals');
 describe('server planning', () => {
 	test('resolves schema and Tool modules through a subpath import or relative to the generated file', () => {
 		expect.assertions(4);
-		const imports = parseImports({ default: { imports: { '#evals/*': './evals/*' } } });
+		const imports = parseImports({ imports: { '#evals/*': './evals/*' } });
 		const servers = [
 			'+servers/tracker/+schema.ts',
 			'+servers/tracker/get/+tool.ts',

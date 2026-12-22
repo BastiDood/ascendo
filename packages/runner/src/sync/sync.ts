@@ -53,8 +53,8 @@ export async function sync({ root, suite, share = DEFAULT_SHARE }: SyncOptions) 
 }
 
 async function readImports(manifest: string) {
-	const namespace: unknown = JSON.parse(await readFile(manifest, 'utf8'));
-	return parseImports(namespace);
+	const value: unknown = JSON.parse(await readFile(manifest, 'utf8'));
+	return parseImports(value);
 }
 
 export { SHARES, type Share } from '#artifacts.ts';
