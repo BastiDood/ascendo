@@ -645,8 +645,8 @@ export function CaseLegendPanel() {
 			<dl class="grid max-w-[min(24rem,calc(100vw-3rem))] grid-cols-[auto_auto_minmax(0,1fr)] gap-x-3 gap-y-3 text-sm">
 				<dt class="font-medium">Runs</dt>
 				<dd class={KEY_LIST}>
-					<KeyMark mark={<span class={DOT_REFERENCE} />}>Baseline on top</KeyMark>
-					<KeyMark mark={<span class={DOT_SUBJECT} />}>Plugin below</KeyMark>
+					<KeyMark mark={<span class={DOT_REFERENCE} />}>Baseline on Top</KeyMark>
+					<KeyMark mark={<span class={DOT_SUBJECT} />}>Plugin Below</KeyMark>
 					<KeyMark mark={<Cell fill={CELL_INTERRUPTED} />}>Interrupted</KeyMark>
 					<KeyMark mark={<Cell fill={CELL_ERRORED} />}>Errored</KeyMark>
 				</dd>

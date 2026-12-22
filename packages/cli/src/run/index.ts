@@ -1,17 +1,14 @@
 import { env, stderr, stdout } from 'node:process';
-import { styleText } from 'node:util';
 
 import { pinConflictText, shortReportId } from '@ascendo/reporter';
-import { progressLine, reportLines, type Paint } from '@ascendo/reporter-ansi';
+import { progressLine, reportLines } from '@ascendo/reporter-ansi';
 import { runSuite, type RunOptions } from '@ascendo/runner/run/inlined';
 
 import { importHtmlReporter } from '#html.ts';
+import { paint, paintError } from '#style.ts';
 
 import { runGate } from './gate.ts';
 import { waveNotice } from './progress.ts';
-
-// `styleText` checks the stream. Piped output and `NO_COLOR` therefore get plain text.
-const paint = ((format, text) => styleText(format, text, { stream: stdout })) satisfies Paint;
 
 export async function run(
 	options: Pick<
@@ -39,7 +36,7 @@ export async function run(
 			previousTotal = progress.total;
 
 			if (typeof notice !== 'undefined') {
-				stderr.write(`${styleText('yellow', notice, { stream: stderr })}\n`);
+				stderr.write(`${paintError('yellow', notice)}\n`);
 			}
 
 			stdout.write(`${progressLine(run, progress, paint)}\n`);
@@ -50,13 +47,13 @@ export async function run(
 					`\n${paint('bold', `\`${harness}\``)}\n\n${reportLines(report, paint).join('\n')}\n`,
 				);
 				stdout.write(
-					`Report ${paint('bold', `\`${shortReportId(report.id)}\``)} of \`${harness}\`: \`${file}\`\n`,
+					`Report ${paint('bold', `\`${shortReportId(report.id)}\``)} of \`${harness}\`: ${paint('dim', `\`${file}\``)}\n`,
 				);
 			}
 
 			if (typeof html !== 'undefined') {
 				for (const { harness, page } of await html.writeHtmlReports(directory, reports)) {
-					stdout.write(`HTML report of \`${harness}\`: \`${page}\`\n`);
+					stdout.write(`HTML Report of \`${harness}\`: ${paint('dim', `\`${page}\``)}\n`);
 				}
 			}
 		},

@@ -539,9 +539,9 @@ function outcomeKey(run: RunRecord, expected: readonly string[]) {
 function scoreCell(run: RunRecord) {
 	switch (run.status) {
 		case 'interrupted':
-			return { text: 'interrupted', format: 'yellow' } satisfies Cell;
+			return { text: 'Interrupted', format: 'yellow' } satisfies Cell;
 		case 'errored':
-			return { text: 'errored', format: 'red' } satisfies Cell;
+			return { text: 'Errored', format: 'red' } satisfies Cell;
 		case 'completed':
 			return run.passed
 				? { text: formatRate(run.score) }
@@ -556,13 +556,13 @@ function detailLines(run: RunRecord, expected: readonly string[]) {
 			return [];
 		case 'errored':
 			return [
-				...run.session.errors.map(error => `session error: ${error}`),
+				...run.session.errors.map(error => `Session Error: ${error}`),
 				...failingGraderLines(run.graders),
 			];
 		case 'completed':
 			return [
 				...failingGraderLines(run.graders),
-				...silentOf(run.triggers, expected).map(name => `\`${name}\`: did not fire`),
+				...silentOf(run.triggers, expected).map(name => `\`${name}\`: Did Not Fire`),
 			];
 	}
 }
@@ -632,14 +632,19 @@ function reuseCell(reuse: Reuse | undefined) {
 	if (typeof reuse === 'undefined') return { text: '' } satisfies Cell;
 	switch (reuse.type) {
 		case 'reused':
-			return { text: 'reused', format: 'dim' } satisfies Cell;
+			return { text: 'Reused', format: 'dim' } satisfies Cell;
 		case 'new':
+			return { text: 'New', format: 'yellow' } satisfies Cell;
 		case 'forced':
+			return { text: 'Forced', format: 'yellow' } satisfies Cell;
 		case 'changed':
+			return { text: 'Changed', format: 'yellow' } satisfies Cell;
 		case 'unreadable':
+			return { text: 'Unreadable', format: 'yellow' } satisfies Cell;
 		case 'unscored':
+			return { text: 'Unscored', format: 'yellow' } satisfies Cell;
 		case 'errored':
-			return { text: reuse.type, format: 'yellow' } satisfies Cell;
+			return { text: 'Errored', format: 'yellow' } satisfies Cell;
 	}
 }
 
@@ -675,7 +680,7 @@ function warnedRunLines(
 	const entries = groups
 		.values()
 		.map(({ run, details, attempts }) => ({
-			label: `\`${run.case}\` ${run.condition} ${formatAttempts(attempts)}`,
+			label: `\`${run.case}\` ${conditionLabel(run.condition)} ${formatAttempts(attempts)}`,
 			details,
 		}))
 		.toArray();
@@ -737,9 +742,11 @@ function* disclosureLines({ disclosed }: FinishedRun, paint: Paint) {
 
 /** The recorded turn of a warning, then each call and each line of an output that caused it. */
 function* causeLines({ turn, causes }: Warning, paint: Paint) {
-	if (typeof turn !== 'undefined') yield paint('dim', `recorded turn: \`${turn}\``);
+	if (typeof turn !== 'undefined') yield paint('dim', `Recorded Turn: \`${turn}\``);
 	for (const { kind, text } of causes) {
-		for (const line of `${kind}: ${text.trimEnd()}`.split('\n')) {
+		for (const line of `${kind === 'call' ? 'Call' : 'Output'}: ${text.trimEnd()}`.split(
+			'\n',
+		)) {
 			yield paint('dim', line.trimEnd());
 		}
 	}

@@ -59,7 +59,7 @@ export function pinConflictText({ harness, report, file, cases, plugins, shared 
 	}
 	lines.push(
 		'',
-		'Update cases before plugins:',
+		'Update Cases before Plugins:',
 		`  1. Restore the pinned version of ${names}.`,
 		`  2. Run \`asc run full\` then \`asc pin set ${harness} <report-id>\`.`,
 		'  3. Reapply the plugin changes and run `asc run full` again.',

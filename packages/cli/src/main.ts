@@ -1,14 +1,19 @@
 #!/usr/bin/env -S node --experimental-import-text
 import { resolve } from 'node:path';
 import process, { cwd, stdout } from 'node:process';
+import { styleText } from 'node:util';
 
 import type { Cleanup } from '@ascendo/runner/clean/inlined';
 import type { Mode, REFRESH_SCOPES } from '@ascendo/runner/run/inlined';
-import type { SHARES } from '@ascendo/runner/sync';
+import type { Share, SHARES } from '@ascendo/runner/sync';
 import { Command, Option } from 'commander';
 
 import { CONSEQUENCES } from './clean/consequences.ts';
 import { importHtmlReporter } from './html.ts';
+import { paint, paintError } from './style.ts';
+
+/** Each level includes the ones before it. */
+const SHARED = ['pins', 'results', 'transcripts'] as const satisfies typeof SHARES;
 
 const SUITE = new Option(
 	'--suite <directory>',
@@ -20,7 +25,24 @@ const MARKETPLACE = new Option(
 	'Directory with .claude-plugin/marketplace.json, or one plugin, relative to the current directory.',
 ).default('.');
 
-const asc = new Command('asc');
+const styleTerm = styleText.bind(null, 'cyan');
+
+// Subcommands inherit these styles. Commander drops them when the stream has no colors.
+const asc = new Command('asc')
+	.helpOption('-h, --help', 'Show the help of a command.')
+	.configureHelp({
+		styleTitle: styleText.bind(null, 'bold'),
+		styleCommandText: styleTerm,
+		styleSubcommandText: styleTerm,
+		styleOptionText: styleTerm,
+		styleArgumentText: styleTerm,
+	})
+	.configureOutput({
+		outputError(text, write) {
+			const [first = '', ...rest] = text.split('\n');
+			write([paintError('red', first), ...rest].join('\n'));
+		},
+	});
 
 asc.command('mcp')
 	.description('Serve Ascendo over stdio. Requires @ascendo/mcp.')
@@ -65,7 +87,7 @@ asc.command('sync')
 			'--share <what>',
 			'Choose what Git takes: only the pins, also the results without any quoted text, or also the transcripts.',
 		)
-			.choices(['pins', 'results', 'transcripts'] satisfies typeof SHARES)
+			.choices(SHARED)
 			.default('transcripts' as const),
 	)
 	.action(async ({ suite, share }) => {
@@ -76,7 +98,9 @@ asc.command('sync')
 			suite: resolve(root, suite),
 			share,
 		});
-		stdout.write(`Wrote \`${output}\` (${servers} servers, ${tools} tools).\n`);
+		stdout.write(
+			`${paint('green', 'Wrote')} \`${output}\` ${paint('dim', `(${servers} Servers, ${tools} Tools)`)}\nGit Takes: ${sharedText(share)}\n`,
+		);
 	});
 
 asc.command('run')
@@ -189,8 +213,28 @@ function addSessionCleanup(kind: 'unused' | 'superseded') {
 }
 
 function cleanupText(kind: Cleanup) {
-	const { what, loss } = CONSEQUENCES[kind];
-	return `Delete ${what}. ${loss}`;
+	const { title, loss } = CONSEQUENCES[kind];
+	return `${title}. ${loss}`;
+}
+
+/** What a level takes stands out. The rest recedes. */
+function sharedText(share: Share) {
+	const taken = SHARED.indexOf(share);
+	const labels = SHARED.map((level, index) =>
+		paint(index <= taken ? 'green' : 'dim', shareLabel(level)),
+	);
+	return labels.join(paint('dim', ', '));
+}
+
+function shareLabel(share: Share) {
+	switch (share) {
+		case 'pins':
+			return 'Pins';
+		case 'results':
+			return 'Results';
+		case 'transcripts':
+			return 'Transcripts';
+	}
 }
 
 interface SuitePaths {

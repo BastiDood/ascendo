@@ -1,26 +1,34 @@
 import type { Cleanup } from '@ascendo/runner/clean/inlined';
 
+/** How a loss can cost the user money. */
+export type Risk = 'none' | 'other-branches' | 'reverts' | 'grader-edits';
+
 interface Consequence {
-	readonly what: string;
+	readonly title: string;
+	readonly risk: Risk;
 	/** What the user cannot do afterwards or has to pay for. */
 	readonly loss: string;
 }
 
 export const CONSEQUENCES = {
 	logs: {
-		what: 'raw logs, reports, and their HTML pages',
-		loss: 'Safe. No run is lost. You can no longer pin an old report.',
+		title: 'Raw Logs, Reports, and HTML Pages',
+		risk: 'none',
+		loss: 'No run is lost. You can no longer pin an old report.',
 	},
 	unused: {
-		what: 'runs that your current suite cannot use',
-		loss: 'Usually safe. Another branch can still need them and would pay for them again.',
+		title: 'Runs Outside the Current Suite',
+		risk: 'other-branches',
+		loss: 'Another branch can still need them. It would then pay for them again.',
 	},
 	superseded: {
-		what: 'every run that the next `asc run` would not reuse',
-		loss: 'Safe if you keep your last edits. If you revert one, its runs cost money again.',
+		title: 'Runs That the Next Evaluation Would Not Reuse',
+		risk: 'reverts',
+		loss: 'If you revert your last edits, these runs cost money again.',
 	},
 	transcripts: {
-		what: 'everything that agents, tools, and graders wrote',
-		loss: 'All scores stay. You cannot read why a run failed. Editing a grader reruns the agent.',
+		title: 'Everything That Agents, Tools, and Graders Wrote',
+		risk: 'grader-edits',
+		loss: 'All scores stay. You cannot read why a run failed. Editing a grader runs the agent again.',
 	},
 } as const satisfies Record<Cleanup, Consequence>;

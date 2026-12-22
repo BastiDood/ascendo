@@ -36,7 +36,7 @@ export function Page({ report }: ReportProps) {
 								{roles => (
 									<Notice
 										icon="icon-[lucide--triangle-alert]"
-										label="Incomplete report"
+										label="Incomplete Report"
 									>
 										No Verdict for{' '}
 										<For each={roles}>

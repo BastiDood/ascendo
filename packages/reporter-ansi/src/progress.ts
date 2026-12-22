@@ -1,5 +1,5 @@
 import { formatRate } from '@ascendo/format';
-import type { FinishedRun, Progress, RunRecord } from '@ascendo/reporter';
+import { conditionLabel, type FinishedRun, type Progress, type RunRecord } from '@ascendo/reporter';
 
 import type { Paint } from './output.ts';
 
@@ -7,15 +7,15 @@ import type { Paint } from './output.ts';
 export function progressLine(run: RunRecord, { finished, total, harness }: Progress, paint: Paint) {
 	const { length: digits } = String(total);
 	const counter = paint('dim', `[${String(finished).padStart(digits)}/${total}]`);
-	return `${counter} \`${harness}\` \`${run.case}\` ${run.condition} #${run.attempt}: ${progressVerdict(run, paint)}`;
+	return `${counter} \`${harness}\` \`${run.case}\` ${conditionLabel(run.condition)} #${run.attempt}: ${progressVerdict(run, paint)}`;
 }
 
 function progressVerdict(run: RunRecord, paint: Paint) {
 	switch (run.status) {
 		case 'interrupted':
-			return paint('yellow', 'interrupted');
+			return paint('yellow', 'Interrupted');
 		case 'errored':
-			return withOrigin(run, paint('red', 'errored'), paint);
+			return withOrigin(run, paint('red', 'Errored'), paint);
 		case 'completed':
 			return withOrigin(run, scoredVerdict(run, paint), paint);
 	}
@@ -27,20 +27,20 @@ function withOrigin(
 	verdict: string,
 	paint: Paint,
 ) {
-	const reuse = reused ? `${verdict}${paint('dim', `, reused ${reuseText(graders)}`)}` : verdict;
+	const reuse = reused ? `${verdict}${paint('dim', `, Reused ${reuseText(graders)}`)}` : verdict;
 	return stale ? `${reuse}${paint('yellow', ', Version Mismatch')}` : reuse;
 }
 
 /** Only a reused session has reused grades. */
 function reuseText(graders: FinishedRun['graders']) {
 	const reused = graders.filter(({ reused }) => reused);
-	if (reused.length === 0) return 'session';
+	if (reused.length === 0) return 'Session';
 	return reused.length === graders.length
-		? 'session and grades'
-		: `session and ${reused.length} of ${graders.length} grades`;
+		? 'Session and Grades'
+		: `Session and ${reused.length} of ${graders.length} Grades`;
 }
 
 function scoredVerdict({ passed, score }: Pick<FinishedRun, 'passed' | 'score'>, paint: Paint) {
-	const outcome = passed ? paint('green', 'passed') : paint('red', 'failed');
+	const outcome = passed ? paint('green', 'Passed') : paint('red', 'Failed');
 	return `${outcome} ${formatRate(score)}`;
 }

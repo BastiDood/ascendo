@@ -79,7 +79,7 @@ export function GraderTable({ id, graders }: GraderProps) {
 		<div class="grader-panel grid min-h-0 grid-cols-1 has-[>fieldset]:grid-rows-[auto_auto_minmax(0,1fr)] text-xs">
 			<Show when={hasHistory}>
 				<fieldset
-					aria-label="Grader comparison"
+					aria-label="Grader Comparison"
 					class="peer mb-2 flex gap-0.5 rounded-md bg-muted p-0.5"
 				>
 					<For each={views}>
