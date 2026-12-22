@@ -127,7 +127,6 @@ async function evaluate(graded: GradeTarget, changes: StoredSession['changes']) 
 		await using directories = new AsyncDisposableStack();
 		const evidence = prepareEvidence(directories, inputs);
 		return await collectGrades(
-			graded.invocation.signal,
 			job.subject.judges.map(async judge => await judgeAttempt(graded, evidence, judge)),
 		);
 	}
@@ -143,7 +142,7 @@ async function checkAttempt(
 	const context = once(
 		async () => await openContext(graded, databases, await session(), changes),
 	);
-	return await collectGrades(graded.invocation.signal, graded.job.subject.graders.map(runCheck));
+	return await collectGrades(graded.job.subject.graders.map(runCheck));
 	async function runCheck(named: CodeCheck) {
 		const { value, cached } = named.grader.cache
 			? await readOrFill(graded, await gradeEntry(graded, named.id), check)
@@ -157,7 +156,7 @@ async function checkAttempt(
 }
 
 /** Keep each Grader failure. Cancellation and infrastructure failures propagate. */
-async function collectGrades<T>(signal: AbortSignal, tasks: Promise<T>[]) {
+async function collectGrades<T>(tasks: Promise<T>[]) {
 	const values: T[] = [];
 	const errors: GraderError[] = [];
 	for (const result of await Promise.allSettled(tasks)) {
@@ -165,7 +164,6 @@ async function collectGrades<T>(signal: AbortSignal, tasks: Promise<T>[]) {
 			values.push(result.value);
 		} else {
 			const error: unknown = result.reason;
-			signal.throwIfAborted();
 			if (!(error instanceof GraderError)) throw error;
 			errors.push(error);
 		}

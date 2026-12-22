@@ -56,7 +56,11 @@ export async function checkGrader(
 }
 
 export async function castJudge(run: GradedRun, judging: JudgeContext, id: string, ballot: Ballot) {
-	return await withFailure({ ...run, grader: id }, async () => await judge(judging, id, ballot));
+	return await withFailure(
+		{ ...run, grader: id },
+		async () => await judge(judging, id, ballot),
+		judging.signal,
+	);
 }
 
 export type GradeResult =
@@ -86,10 +90,17 @@ export function caseGrades(
 	return outcomes;
 }
 
-async function withFailure<T>(failure: GraderFailure, task: () => Promise<T>) {
+/** A stop rejects `task` with the reason of `signal`. The Grader did not fail then. */
+export async function withFailure<T>(
+	failure: GraderFailure,
+	task: () => Promise<T>,
+	signal?: AbortSignal,
+) {
 	try {
 		return await task();
 	} catch (error) {
-		throw new GraderError(failure, { cause: error });
+		throw signal?.aborted === true && error === signal.reason
+			? error
+			: new GraderError(failure, { cause: error });
 	}
 }
