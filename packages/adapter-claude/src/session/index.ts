@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { addAbortListener } from 'node:events';
 import { mkdir, open, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
@@ -154,16 +155,24 @@ async function streamSession(
 	await using handle = await open(raw, 'a');
 	const secret = secretOf(credentials);
 
-	const record = new SessionRecord();
+	const uuid = randomUUID();
+	const record = new SessionRecord(uuid);
 	const expansions: UserPromptExpansionHookInput[] = [];
 	const observe = {
 		hooks: [recordExpansion.bind(null, log, expansions)],
 	};
 	const watch = { hooks: [recordStart.bind(null, record)] };
+	const typed = {
+		type: 'user',
+		// The history then names the prompt with the same ID.
+		uuid,
+		message: { role: 'user', content: prompt },
+		parent_tool_use_id: null,
+	} satisfies SDKUserMessage;
 	const ready = Promise.withResolvers<PermissionMode>();
 	// A failure before the first message must also end the process.
 	await using session = query({
-		prompt: promptAfter(ready.promise, prompt),
+		prompt: promptAfter(ready.promise, typed),
 		options: {
 			...options,
 			abortController,
@@ -202,6 +211,12 @@ async function streamSession(
 	try {
 		// The scrub starts every session in the default mode, whatever the options name.
 		await session.setPermissionMode(permissionMode);
+		// The stream never returns the prompt.
+		await log({
+			...typed,
+			origin: { kind: 'human' },
+			timestamp: new Date().toISOString(),
+		});
 		ready.resolve(permissionMode);
 
 		for await (const message of session) {
@@ -240,7 +255,7 @@ async function streamSession(
 		if (!record.finished && !signal.aborted) throw error;
 	}
 
-	async function log(entry: SDKMessage | HookEntry) {
+	async function log(entry: SDKMessage | SDKUserMessage | HookEntry) {
 		await handle.write(`${redact(JSON.stringify(entry), secret)}\n`);
 	}
 
@@ -269,13 +284,9 @@ function contextHooks(input: SessionOptions): Options['hooks'] {
 }
 
 /** Holds the prompt back until the session is ready for it. */
-async function* promptAfter(ready: Promise<PermissionMode>, prompt: string) {
+async function* promptAfter(ready: Promise<PermissionMode>, message: SDKUserMessage) {
 	await ready;
-	yield {
-		type: 'user',
-		message: { role: 'user', content: prompt },
-		parent_tool_use_id: null,
-	} satisfies SDKUserMessage;
+	yield message;
 }
 
 /** The hook answers nothing, so that the hooks of the plugin decide as they would without it. */

@@ -68,7 +68,7 @@ export function* turnsBefore(start: Start) {
  * A change of the stored evidence or of the Observation invalidates paid evidence. A Harness that
  * learns to normalize more does not. Older sessions then lack what it learned.
  */
-const CAPTURE_VERSION = 4;
+const CAPTURE_VERSION = 5;
 const OBSERVATION_VERSION = 1;
 
 /** The start of a session and the plugins that its plugin condition loads. */

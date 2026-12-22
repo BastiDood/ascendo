@@ -1,4 +1,4 @@
-import { mkdir, open, readdir } from 'node:fs/promises';
+import { mkdir, open, readdir, writeFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 
 import { ifExists } from '@ascendo/adapter/files';
@@ -7,12 +7,12 @@ import { once } from '@ascendo/adapter/settle';
 import type { AgentRun, Totals } from '@ascendo/core/harness';
 import {
 	Codex,
-	type CodexOptions,
 	type SandboxMode,
 	type Thread,
 	type ThreadOptions,
 	type TurnOptions,
 } from '@openai/codex-sdk';
+import { stringify } from 'smol-toml';
 import type { JsonObject } from 'type-fest';
 
 import type { Install, InstallManifests } from '#agent/plugins/index.ts';
@@ -21,13 +21,13 @@ import { Overrides, type CodexSettings } from '#settings.ts';
 
 import { TurnRecord } from './turn.ts';
 
-type Config = NonNullable<CodexOptions['config']>;
 type ToolFeatures = Pick<CodexSettings, 'shellTool' | 'viewImage' | 'updatePlan'>;
 
 interface AgentSettings extends ToolFeatures, Pick<CodexSettings, 'allowedDomains'> {}
 
 interface Features extends Record<string, boolean> {
 	omit_skill_descriptions: false;
+	network_proxy?: true;
 	shell_tool?: boolean;
 	view_image?: boolean;
 }
@@ -48,6 +48,8 @@ export interface Sandbox {
 	 * sessions that continue it share each install.
 	 */
 	readonly installs: Map<string, Promise<Install>>;
+	/** The config files that are being written by their path. */
+	readonly configs: Map<string, Promise<void>>;
 }
 
 /**
@@ -102,12 +104,16 @@ export function userSkills({ USERPROFILE: profile }: Readonly<Record<string, str
  * threads. `CODEX_HOME` is the state directory of the session, which the Runner creates.
  */
 export async function codexFor(
-	{ key, host, userSkills }: Sandbox,
+	{ key, host, userSkills, configs }: Sandbox,
 	{ home, state, temp, roots = [] }: CodexHome,
-	config: Config,
+	config: JsonObject,
 	tools?: AgentSettings,
 ) {
-	const hidden = await userSkills();
+	await writeConfig(configs, join(state, 'config.toml'), {
+		...config,
+		...isolation(await userSkills(), tools ?? { shellTool: true }),
+		...permissionProfile(roots, tools),
+	});
 
 	return new Codex({
 		env: {
@@ -120,53 +126,25 @@ export async function codexFor(
 			HOME: home,
 			USERPROFILE: home,
 		},
-		config: { ...config, ...isolation(hidden, tools ?? { shellTool: true }) },
-		configOverrides: permissionProfile(roots, temp, tools),
 	});
 }
 
-interface CodexHome extends Pick<AgentRun, 'home' | 'state' | 'temp'> {
-	/** Each Codex home whose installed plugins the agent can read. */
-	readonly roots?: readonly string[];
-}
-
 /**
- * The SDK splits `config` keys at dots. Inline TOML in `configOverrides` keeps each hostname
- * and Plugin cache path intact. Passing `--sandbox` would replace the named permission profile.
- * Only agent Sessions and Recordings can read the installed Plugins.
+ * Codex loads this file from `CODEX_HOME`. The SDK would pass every setting on the command line, which
+ * Windows limits to 32,767 characters. The Votes of one Attempt share the file and its content. The first
+ * one writes it. The others wait for it, since Codex would also start with a part of it.
  */
-export function permissionProfile(
-	roots: readonly string[],
-	temp: string,
-	agent?: Pick<CodexSettings, 'allowedDomains'>,
-) {
-	const filesystem = ['":minimal"="read"'];
-	if (typeof agent === 'undefined') {
-		filesystem.push('":workspace_roots"="read"', `${JSON.stringify(temp)}="write"`);
-	} else {
-		filesystem.push(
-			'":workspace_roots"="write"',
-			`${JSON.stringify(temp)}="write"`,
-			...roots.map(root => `${JSON.stringify(join(root, ...CACHE))}="read"`),
-		);
+async function writeConfig(configs: Sandbox['configs'], file: string, config: JsonObject) {
+	try {
+		await configs.getOrInsertComputed(file, async path => {
+			await writeFile(path, stringify(config), { flag: 'wx' });
+		});
+	} catch (error) {
+		// An earlier Vote left the whole file.
+		if (!Error.isError(error) || !('code' in error) || error.code !== 'EEXIST') throw error;
+	} finally {
+		configs.delete(file);
 	}
-
-	const overrides = [
-		'default_permissions="ascendo"',
-		`permissions.ascendo.filesystem={${filesystem.join(',')}}`,
-	];
-	const hosts = new Set(agent?.allowedDomains === null ? ['*'] : agent?.allowedDomains);
-	if (hosts.size > 0) {
-		const domains = hosts
-			.values()
-			.map(host => `${JSON.stringify(host)}="allow"`)
-			.toArray();
-		overrides.push(
-			'features.network_proxy=true',
-			`permissions.ascendo.network={enabled=true,allow_upstream_proxy=false,domains={${domains.join(',')}}}`,
-		);
-	}
-	return overrides;
 }
 
 /**
@@ -180,14 +158,16 @@ export function permissionProfile(
  */
 export function isolation(
 	hidden: readonly string[],
-	{ shellTool, viewImage, updatePlan }: ToolFeatures,
-	// oxlint-disable-next-line slopstopper/no-inferrable-return-type -- Declaration emit cannot name the SDK's private CodexConfigObject (TS4058).
-): Config {
+	{ shellTool, viewImage, updatePlan, allowedDomains }: AgentSettings,
+) {
 	const features: Features = { omit_skill_descriptions: false };
 	if (typeof shellTool !== 'undefined') features.shell_tool = shellTool;
 	if (typeof viewImage !== 'undefined') features.view_image = viewImage;
 
-	const config: Config = {
+	const { length: hosts } = hostsOf(allowedDomains);
+	if (hosts > 0) features.network_proxy = true;
+
+	const config: JsonObject = {
 		features,
 		project_root_markers: [],
 		project_doc_max_bytes: 0,
@@ -201,6 +181,43 @@ export function isolation(
 	if (typeof updatePlan !== 'undefined') config.tools = { update_plan: { enabled: updatePlan } };
 	if (process.platform === 'win32') config.windows = { sandbox: 'mxc' };
 	return config;
+}
+
+/**
+ * Only agent Sessions and Recordings can write to the workspace and read the installed Plugins. Passing
+ * `--sandbox` would replace this profile. `:tmpdir` is the `TMPDIR` of the process.
+ */
+export function permissionProfile(
+	roots: readonly string[],
+	agent?: Pick<CodexSettings, 'allowedDomains'>,
+) {
+	const profile: JsonObject = {
+		filesystem: {
+			':minimal': 'read',
+			':workspace_roots': typeof agent === 'undefined' ? 'read' : 'write',
+			':tmpdir': 'write',
+			...Object.fromEntries(roots.map(root => [join(root, ...CACHE), 'read'])),
+		},
+	};
+	const hosts = hostsOf(agent?.allowedDomains);
+	if (hosts.length > 0) {
+		profile.network = {
+			enabled: true,
+			allow_upstream_proxy: false,
+			domains: Object.fromEntries(hosts.map(host => [host, 'allow'])),
+		};
+	}
+	return { default_permissions: 'ascendo', permissions: { ascendo: profile } };
+}
+
+/** Null allows every public host. */
+function hostsOf(allowedDomains: CodexSettings['allowedDomains'] = []) {
+	return allowedDomains ?? ['*'];
+}
+
+interface CodexHome extends Pick<AgentRun, 'home' | 'state' | 'temp'> {
+	/** Each Codex home whose installed plugins the agent can read. */
+	readonly roots?: readonly string[];
 }
 
 /** Hosted search is independent of shell network access. Votes always run without search. */

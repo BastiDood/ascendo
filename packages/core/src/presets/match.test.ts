@@ -34,6 +34,13 @@ describe('plain values', () => {
 		await expect(match([{ id: 1, name: 'a' }], [{ id: 1 }], [])).resolves.toStrictEqual([]);
 	});
 
+	test('shortens a long value in the issue', async () => {
+		expect.assertions(1);
+
+		const [issue = ''] = await match('a'.repeat(5000), 'b', ['content']);
+		expect(issue).toContain('4000 more characters');
+	});
+
 	test('compares scalars with Object.is', async () => {
 		expect.assertions(3);
 

@@ -9,7 +9,7 @@ import { expect, test } from 'vitest';
 import { createTemplate, ServerDatabase } from '#run/database.ts';
 import { sessionPathsOf } from '#run/homes.ts';
 import { readDatabase, writeDatabases as writeWorlds } from '#run/snapshot.ts';
-import { createTrace } from '#run/trace.ts';
+import { createTrace } from '#run/trace/index.ts';
 
 import { databaseEvidence, projectDatabases, writeDatabases } from './databases.ts';
 import { prepareEvidence } from './judge.ts';
@@ -69,10 +69,7 @@ test('the final library retains Turn mutations and combined schema sources of a 
 		snapshots: { get: async id => await readDatabase(directory, id) },
 	});
 
-	const transcript = join(directory, '+messages.jsonl');
-	await writeFile(transcript, '');
-	const events = join(directory, '+events.jsonl');
-	await writeFile(events, '');
+	await writeFile(join(directory, '+transcript.jsonl'), '');
 
 	const shared = prepareEvidence(scope, {
 		workspace,
@@ -81,24 +78,23 @@ test('the final library retains Turn mutations and combined schema sources of a 
 		directory,
 		restore: text => text,
 		trace: createTrace({
+			session: { errors: [] },
 			main: 'root',
-			messages: [],
-			calls: {},
-			skills: [],
-			dispatches: [],
-			activity: { threads: [], events: [], gaps: [] },
+			transcript: [],
+			agents: [],
+			gaps: [],
 		}),
 	});
 	const { cwd } = await shared.paths();
 
 	await expect(readdir(cwd)).resolves.toStrictEqual(
-		expect.arrayContaining(['+transcript.jsonl', '+events.jsonl']),
+		expect.arrayContaining(['+transcript.jsonl', '+evidence.json']),
 	);
 	await expect(readdir(join(cwd, '+databases'))).resolves.toStrictEqual(['0']);
 
 	const index: unknown = JSON.parse(await readFile(join(cwd, '+evidence.json'), 'utf8'));
 	expect(index).toMatchObject({
-		current: { events: '+events.jsonl', calls: '+calls.jsonl' },
+		current: { main: 'root', agents: [], gaps: [] },
 		ancestors: { available: false },
 		databases: evidence.databases,
 	});

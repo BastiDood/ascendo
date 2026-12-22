@@ -1,44 +1,59 @@
+import { join } from 'node:path';
+
+import type { JsonObject } from 'type-fest';
 import { describe, expect, test } from 'vitest';
 
 import { codex } from '#index.ts';
 
 import { isolation, permissionProfile, sessionSettings, threadOptions } from './index.ts';
 
+type HostCase = [label: string, hosts: string[] | null, domains: JsonObject];
+
 describe(permissionProfile, () => {
-	test('allows public hosts without changing filesystem permissions', () => {
+	test('lets only an agent write to the workspace and read the installed plugins', () => {
 		expect.assertions(2);
-		const offline = permissionProfile(['state'], 'private-temp', {});
-		expect(permissionProfile(['state'], 'private-temp', { allowedDomains: [] })).toStrictEqual(
-			offline,
-		);
-		expect(
-			permissionProfile(['state'], 'private-temp', { allowedDomains: null }),
-		).toStrictEqual([
-			...offline,
-			'features.network_proxy=true',
-			'permissions.ascendo.network={enabled=true,allow_upstream_proxy=false,domains={"*"="allow"}}',
-		]);
+
+		expect(permissionProfile([])).toStrictEqual({
+			default_permissions: 'ascendo',
+			permissions: {
+				ascendo: {
+					filesystem: {
+						':minimal': 'read',
+						':workspace_roots': 'read',
+						':tmpdir': 'write',
+					},
+				},
+			},
+		});
+		expect(permissionProfile(['state'], { allowedDomains: [] })).toStrictEqual({
+			default_permissions: 'ascendo',
+			permissions: {
+				ascendo: {
+					filesystem: {
+						':minimal': 'read',
+						':workspace_roots': 'write',
+						':tmpdir': 'write',
+						[join('state', 'plugins', 'cache', 'ascendo')]: 'read',
+					},
+				},
+			},
+		});
 	});
 
-	test('keeps Vote evidence read-only and grants writes only to private scratch', () => {
-		expect.assertions(5);
-		expect(permissionProfile(['state'], 'private-temp')).toStrictEqual([
-			'default_permissions="ascendo"',
-			'permissions.ascendo.filesystem={":minimal"="read",":workspace_roots"="read","private-temp"="write"}',
-		]);
-		const offline = permissionProfile(['state'], 'private-temp', {});
-		expect(offline).toHaveLength(2);
-		expect(offline).toContainEqual(expect.stringContaining('"private-temp"="write"'));
-		expect(offline).toContainEqual(expect.stringContaining('":workspace_roots"="write"'));
-		expect(
-			permissionProfile(['state'], 'private-temp', {
-				allowedDomains: ['example.org', 'example.org'],
-			}),
-		).toStrictEqual([
-			...offline,
-			'features.network_proxy=true',
-			'permissions.ascendo.network={enabled=true,allow_upstream_proxy=false,domains={"example.org"="allow"}}',
-		]);
+	test.for([
+		['every public host', null, { '*': 'allow' }],
+		['only the listed hosts', ['example.org'], { 'example.org': 'allow' }],
+	] satisfies HostCase[])('allows %s', ([, allowedDomains, domains]) => {
+		expect.assertions(2);
+
+		expect(permissionProfile([], { allowedDomains })).toMatchObject({
+			permissions: {
+				ascendo: { network: { enabled: true, allow_upstream_proxy: false, domains } },
+			},
+		});
+		expect(isolation([], { allowedDomains })).toMatchObject({
+			features: { network_proxy: true },
+		});
 	});
 });
 

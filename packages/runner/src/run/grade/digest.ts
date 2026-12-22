@@ -12,7 +12,7 @@ import {
 import type { Case, Turn } from '#run/discover/index.ts';
 import { ifExists } from '#run/files.ts';
 import type { Server } from '#run/servers/index.ts';
-import { NORMALIZATION_VERSION } from '#run/trace.ts';
+import { NORMALIZATION_VERSION } from '#run/trace/index.ts';
 
 export type CodeDigests = ReturnType<typeof codeDigests>;
 

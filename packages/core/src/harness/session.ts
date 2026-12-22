@@ -1,7 +1,7 @@
 import type { Except } from 'type-fest';
 import { z } from 'zod';
 
-import type { TokenUsage as Usage } from '#contract/trace.ts';
+import type { SessionInfo, TokenUsage as Usage } from '#contract/trace.ts';
 
 /** The tokens of one model, so that the cache reads and writes of a session can be measured. */
 const TokenUsage = z.strictObject({
@@ -25,7 +25,7 @@ export const SessionDescription = z.strictObject({
 	/** The tokens of every model call of the session itself by model. `costUsd` counts them the same way. */
 	usage: z.record(z.string(), TokenUsage).exactOptional(),
 	errors: z.array(z.string()),
-});
+}) satisfies z.ZodType<SessionInfo>;
 export type SessionDescription = z.infer<typeof SessionDescription>;
 
 /** What a harness describes; the cost and the tokens follow from the totals that it reports. */

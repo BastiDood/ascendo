@@ -109,7 +109,7 @@ test('numbers overlapping calls in dispatch order and faults the second before v
 		[{ attempt: 2, error: 'busy' }],
 	);
 	await Promise.all([server.call('search', { query: 'a' }), server.call('search', {})]);
-	expect(calls.get('search')).toStrictEqual([
+	expect(calls.get('search')).toMatchObject([
 		{
 			dispatch: 1,
 			returned: 4,

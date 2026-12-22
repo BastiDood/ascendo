@@ -1,14 +1,14 @@
 import type { Invoked } from '@ascendo/core/harness';
 
+import type { InstalledSkill, PluginSkill } from '#agent/plugins/index.ts';
 import { SKILL } from '#plugin/skill.ts';
 
-import type { InstalledSkill, PluginSkill } from './plugins/index.ts';
-
+/** A command that Codex ran, as its rollout holds it. */
 export interface SkillCommand {
-	readonly command: string;
+	readonly command: readonly string[];
 	readonly status: string;
 	readonly exit_code?: number | null | undefined;
-	readonly aggregated_output: string;
+	readonly aggregated_output?: string | null | undefined;
 }
 
 /** The front matter line that names a skill. */
@@ -16,47 +16,80 @@ const NAME = 'name:';
 
 /** Where the skills of a session are and whether its paths ignore case. Windows paths ignore case. */
 export interface SkillPlaces {
-	readonly skills: readonly InstalledSkill[];
+	readonly skills: Iterable<InstalledSkill>;
 	readonly ignoreCase: boolean;
 }
 
-/**
- * Each skill that the session ran, once: each skill that the prompt `mentioned` and each skill that
- * the model read. Codex lists its skills to the model. The model runs a skill by reading its
- * `SKILL.md` with a shell command. A skill counts only when the command succeeded and printed the
- * `name` of its front matter. A command that only looked for the file therefore does not count.
- * Codex has no plugin agents. It therefore invokes no agents.
- */
-export function invokedOf(
-	places: SkillPlaces,
-	mentioned: readonly Invoked[],
-	items: Iterable<SkillCommand>,
-) {
-	const installed = skillsByDirectory(places);
-	const invoked = new Map(
-		mentioned.values().map(skill => [`${skill.plugin ?? ''}:${skill.name}`, skill]),
+/** The skills by directory. Every thread of a session shares them. */
+interface SkillIndex {
+	readonly installed: ReadonlyMap<string, PluginSkill>;
+	readonly ignoreCase: boolean;
+}
+
+export function indexSkills({ skills, ignoreCase }: SkillPlaces) {
+	const installed = new Map(
+		Iterator.from(skills).map(({ directory, skill }) => [
+			comparable(directory, ignoreCase),
+			skill,
+		]),
 	);
-	for (const item of items) {
-		if (item.status !== 'completed' || item.exit_code !== 0) continue;
+	return { installed, ignoreCase } satisfies SkillIndex;
+}
 
-		let printed: ReadonlySet<string> | undefined;
-		for (const { name, end } of skillNamesIn(item.command)) {
-			const text = comparable(item.command.slice(0, end), places.ignoreCase);
-			const skill: Invoked = skillAtEnd(installed, text) ?? { kind: 'skill', name };
-			printed ??= printedNames(item.aggregated_output);
-			if (!printed.has(skill.name)) continue;
+/**
+ * Each skill that one thread ran, once. Codex adds the text of a skill that a prompt mentions. It lists
+ * its other skills to the model. The model runs such a skill by reading its `SKILL.md` with a shell
+ * command. Codex has no plugin agents. It therefore invokes no agents.
+ */
+export class SkillRuns {
+	readonly #index: SkillIndex;
+	readonly #threadId: string;
+	readonly #runs = new Map<string, Invoked>();
 
-			invoked.set(`${skill.plugin ?? ''}:${skill.name}`, skill);
+	constructor(index: SkillIndex, threadId: string) {
+		this.#index = index;
+		this.#threadId = threadId;
+	}
+
+	/** Codex adds the path and the whole text of a skill that a prompt mentions. */
+	addInjected(text: string) {
+		this.#addNamed(text, text);
+	}
+
+	/** A command counts only when it succeeded. */
+	addCommand({ command, status, exit_code: code, aggregated_output: output }: SkillCommand) {
+		if (status !== 'completed' || code !== 0 || typeof output !== 'string') return;
+		this.#addNamed(command.join(' '), output);
+	}
+
+	/**
+	 * Each skill whose `SKILL.md` the text names counts when `printed` holds the `name` of its front matter.
+	 * A command that only looked for the file therefore does not count.
+	 */
+	#addNamed(text: string, printed: string) {
+		const { installed, ignoreCase } = this.#index;
+		let names: ReadonlySet<string> | undefined;
+		for (const { name, end } of skillNamesIn(text)) {
+			const skill: Invoked = skillAtEnd(
+				installed,
+				comparable(text.slice(0, end), ignoreCase),
+			) ?? {
+				kind: 'skill',
+				name,
+			};
+			names ??= printedNames(printed);
+			if (names.has(skill.name)) this.#add(skill);
 		}
 	}
 
-	return invoked.values().toArray();
-}
+	values() {
+		return this.#runs.values();
+	}
 
-function skillsByDirectory({ skills, ignoreCase }: SkillPlaces) {
-	return new Map(
-		skills.values().map(({ directory, skill }) => [comparable(directory, ignoreCase), skill]),
-	);
+	#add(skill: Invoked) {
+		const key = `${skill.plugin ?? ''}:${skill.name}`;
+		if (!this.#runs.has(key)) this.#runs.set(key, { ...skill, threadId: this.#threadId });
+	}
 }
 
 /** The installed skill whose directory ends the text; absent for a skill of no plugin. */

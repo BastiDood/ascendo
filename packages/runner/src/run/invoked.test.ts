@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest';
 import type { ExpectedTrigger } from '#run/discover/index.ts';
 import { excerptIndexOf } from '#run/observe/index.ts';
 
-import { namedTriggers, skillsOf, triggersOf } from './invoked.ts';
+import { namedTriggers, triggersOf } from './invoked.ts';
 
 const TRIAGE = 'probe:body:skills/triage.v2/SKILL.md';
 const REVIEWER = 'probe:body:agents/reviewer.md';
@@ -91,25 +91,6 @@ describe(namedTriggers, () => {
 			{ plugin: 'probe', kind: 'agent', name: 'code-reviewer' },
 			{ plugin: 'probe', kind: 'skill', name: 'hello' },
 			{ plugin: 'probe', kind: 'skill', name: 'triage-v2' },
-		]);
-	});
-});
-
-describe(skillsOf, () => {
-	test('lists every run of a skill and no agent', () => {
-		expect.assertions(1);
-
-		const invoked = [
-			{ kind: 'skill', plugin: 'probe', name: 'hello' },
-			{ kind: 'agent', plugin: 'probe', name: 'reviewer' },
-			{ kind: 'skill', name: 'compact' },
-			{ kind: 'skill', plugin: 'probe', name: 'hello' },
-		] satisfies Invoked[];
-
-		expect(skillsOf(invoked)).toStrictEqual([
-			{ plugin: 'probe', name: 'hello' },
-			{ name: 'compact' },
-			{ plugin: 'probe', name: 'hello' },
 		]);
 	});
 });

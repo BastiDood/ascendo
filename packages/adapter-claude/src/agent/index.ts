@@ -6,12 +6,11 @@ import { secretOf } from '#credentials.ts';
 import { runSession, sessionSettings, type Sandbox, type SessionOptions } from '#session/index.ts';
 import { agentOptions } from '#settings.ts';
 
-import { completed, completeLog, readMissed, type MissedMessage } from './missed.ts';
-import { observedOf } from './observed.ts';
+import { invokedOf } from './invoked.ts';
+import { completeLog, readMissed, type MissedMessage } from './missed.ts';
 import { lostReasoning } from './reasoning.ts';
 import { listHistories, movedWorkspace, writeHistory } from './recording.ts';
 import { exposeServers } from './servers.ts';
-import { normalizeMessages } from './transcript.ts';
 
 export async function runAgent(
 	sandbox: Sandbox,
@@ -69,29 +68,25 @@ export async function runAgent(
 
 	const missed =
 		typeof started === 'undefined'
-			? new Map<string, never>()
+			? []
 			: await readMissed({
 					session: started,
 					histories,
 					started: session.started,
-					streamed: new Set(
-						session.messages
-							.values()
-
-							.map(({ uuid }) => uuid),
-					),
+					streamed: new Set([
+						session.prompt,
+						...session.messages.values().map(({ uuid }) => uuid),
+					]),
 				});
-	let messages: readonly (SDKMessage | MissedMessage)[] = session.messages;
-	if (missed.size > 0) {
-		await completeLog(raw, missed, secretOf(sandbox.credentials));
-		// Several readers walk the messages.
-		messages = completed(messages, missed).toArray();
-	}
+	if (missed.length > 0) await completeLog(raw, missed, secretOf(sandbox.credentials));
+
+	// Several readers walk the messages.
+	const messages: (SDKMessage | MissedMessage)[] = [...session.messages];
+	for (const message of missed) if (message.type !== 'context') messages.push(message);
 
 	const outcome: Writable<AgentOutcome> = {
 		histories,
-		messages: normalizeMessages(prompt, messages),
-		...observedOf({ ...session, prompt, messages }, plugins),
+		...invokedOf({ ...session, messages }, plugins),
 		session: session.description,
 	};
 	if (typeof started === 'string') outcome.main = started;

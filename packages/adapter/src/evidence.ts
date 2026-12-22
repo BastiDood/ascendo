@@ -1,8 +1,9 @@
 import { hash } from 'node:crypto';
 import { posix, win32 } from 'node:path';
 
-import type { BlobPart, OpaquePart, Thread, TokenUsage, ToolAction } from '@ascendo/core';
-import type { Writable } from 'type-fest';
+import type { AgentStatus, BlobPart, OpaquePart, Period, Reply, TokenUsage } from '@ascendo/core';
+import type { Thread } from '@ascendo/core/harness';
+import type { Except, Writable } from 'type-fest';
 import { z } from 'zod';
 
 import { posixPlaceholder } from './locations/index.ts';
@@ -126,7 +127,7 @@ export function opaquePart(block: unknown) {
 }
 
 /** Resolve a Harness-reported read against the recorded command directory. Keep external paths distinct. */
-export function readAction(path: string, cwd?: string) {
+export function readPath(path: string, cwd?: string) {
 	const file = posixPlaceholder(path).replaceAll('\\', '/');
 	const absolute =
 		typeof cwd === 'string' && !win32.isAbsolute(file) && !file.startsWith('{{ascendo:')
@@ -138,7 +139,32 @@ export function readAction(path: string, cwd?: string) {
 	const workspace =
 		root === '{{ascendo:cwd}}' || (root.startsWith('{{ascendo:cwd:') && root.endsWith('}}'));
 	const target = workspace && separator !== -1 ? absolute.slice(separator + 1) : absolute;
-	return { type: 'read', path: posix.normalize(target) } satisfies ToolAction;
+	return posix.normalize(target);
+}
+
+type ModelUsage = Readonly<Record<string, TokenUsage>>;
+
+/** A thread that still collects its replies and its periods. */
+export interface ThreadDraft extends Except<Writable<Thread>, 'replies' | 'periods'> {
+	replies?: Reply[];
+	periods?: Writable<Period>[];
+}
+
+interface PeriodEnd {
+	readonly endedAt: string | null | undefined;
+	readonly status: AgentStatus;
+	readonly reason?: string | null | undefined;
+}
+
+export function startPeriod(thread: ThreadDraft, startedAt: string | null | undefined) {
+	thread.periods ??= [];
+	thread.periods.push(metadata({ startedAt }));
+}
+
+/** An end without a start belongs to work before this session. */
+export function endPeriod({ periods }: ThreadDraft, end: PeriodEnd) {
+	const period = periods?.at(-1);
+	if (typeof period !== 'undefined') Object.assign(period, metadata({ ...end }));
 }
 
 /** Omit absent native metadata. Empty strings and zero timestamps are evidence. */
@@ -153,22 +179,12 @@ export function metadata<T extends Record<string, string | number | null | undef
 	return result;
 }
 
-interface ReplyUsage {
-	readonly model: string;
-	readonly tokens: TokenUsage;
-	readonly reasoningTokens?: number | null | undefined;
-	readonly effort?: string | null | undefined;
-}
-
-type ModelUsage = Readonly<Record<string, TokenUsage>>;
-
 /** Adds one reply of the model to its thread. */
-export function countReply(
-	thread: Writable<Thread>,
-	{ model, tokens, reasoningTokens, effort }: ReplyUsage,
-) {
-	thread.usage = addUsage(thread.usage ?? {}, model, tokens);
-	thread.replies = (thread.replies ?? 0) + 1;
+export function countReply(thread: ThreadDraft, reply: Reply) {
+	const { model, usage, reasoningTokens, effort } = reply;
+	thread.usage = addUsage(thread.usage ?? {}, model, usage);
+	thread.replies ??= [];
+	thread.replies.push(reply);
 	if (typeof effort === 'string') thread.effort = effort;
 	if (typeof reasoningTokens === 'number') {
 		thread.reasoningTokens = (thread.reasoningTokens ?? 0) + reasoningTokens;

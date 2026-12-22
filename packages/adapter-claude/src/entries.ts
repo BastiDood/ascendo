@@ -49,15 +49,43 @@ const SystemEntry = z.discriminatedUnion('subtype', [
 		run_id: z.string().nullish(),
 		description: z.string().nullish(),
 		status: z.string().nullish(),
-		timestamp: z.string().nullish(),
-		/** What a background subagent told the thread that started it. */
-		handback_report: z.looseObject({ text: z.string() }).nullish(),
+		written_at: z.string().nullish(),
+	}),
+	z.looseObject({
+		type: z.literal('system'),
+		subtype: z.literal('task_updated'),
+		task_id: z.string(),
+		patch: z.looseObject({ end_time: z.number().nullish() }),
+	}),
+	z.looseObject({
+		type: z.literal('system'),
+		subtype: z.literal('task_progress'),
+		tool_use_id: z.string().nullish(),
+		written_at: z.string().nullish(),
+		/** The agents that a `Workflow` started. */
+		workflow_progress: z
+			.array(
+				z.looseObject({
+					type: z.string(),
+					agentId: z.string().nullish(),
+					agentType: z.string().nullish(),
+					label: z.string().nullish(),
+					state: z.string().nullish(),
+					model: z.string().nullish(),
+					attempt: z.int().positive().nullish(),
+					queuedAt: z.number().nullish(),
+					startedAt: z.number().nullish(),
+					durationMs: z.number().nullish(),
+				}),
+			)
+			.nullish(),
 	}),
 	z.looseObject({
 		type: z.literal('system'),
 		subtype: z.literal('compact_boundary'),
 		parent_tool_use_id: z.string().nullish(),
 		timestamp: z.string().nullish(),
+		compact_metadata: z.looseObject({ duration_ms: z.number().nullish() }).nullish(),
 	}),
 	z.looseObject({
 		type: z.literal('system'),
@@ -70,7 +98,16 @@ const SystemEntry = z.discriminatedUnion('subtype', [
 
 /** Each tool has a shape of its own. */
 const ToolUseResult = z.union([
-	z.looseObject({ interrupted: z.boolean().nullish() }),
+	z.looseObject({
+		interrupted: z.boolean().nullish(),
+		/** What a read returned. */
+		file: z
+			.looseObject({
+				content: z.unknown().exactOptional(),
+				base64: z.unknown().exactOptional(),
+			})
+			.exactOptional(),
+	}),
 	z.unknown().transform(() => null),
 ]);
 
@@ -81,10 +118,27 @@ const Entry = z.discriminatedUnion('type', [
 			id: z.string().nullish(),
 			content: z.union([z.string(), z.array(openUnion(Block))]),
 		}),
+		uuid: z.string().nullish(),
 		parent_tool_use_id: z.string().nullish(),
 		agent_id: z.string().nullish(),
 		subagent_type: z.string().nullish(),
 		timestamp: z.string().nullish(),
+		/** When the message began to wait for the model. */
+		queuedAt: z.string().nullish(),
+		/** The message that follows this one. The stream left this one out. */
+		before: z.string().nullish(),
+		/** Who wrote the message. Only the prompt of the suite is `human`. */
+		origin: z
+			.looseObject({
+				kind: z.string(),
+				from: z.string().nullish(),
+				runId: z.string().nullish(),
+			})
+			.nullish(),
+		/** Why the API gave no reply. */
+		error: z.string().nullish(),
+		/** The IDs of the messages that this one replaces. */
+		supersedes: z.array(z.string()).nullish(),
 		/** An interrupt cut the message off. */
 		aborted: z.boolean().nullish(),
 		/** Whether each result came from a call that Claude Code let run. */
@@ -101,8 +155,23 @@ const Entry = z.discriminatedUnion('type', [
 		// Only a shell command reports whether it was cut off. Other tools give any value.
 		tool_use_result: ToolUseResult.exactOptional(),
 	}),
+	/** A line of the Harness itself. */
+	z.looseObject({
+		type: z.literal('context'),
+		label: z.string(),
+		text: z.string(),
+		uuid: z.string(),
+		agent_id: z.string().nullish(),
+		timestamp: z.string().nullish(),
+		before: z.string().nullish(),
+	}),
 	z.looseObject({
 		type: z.literal('result'),
+		subtype: z.string().nullish(),
+		is_error: z.boolean().nullish(),
+		terminal_reason: z.string().nullish(),
+		duration_ms: z.number().nullish(),
+		written_at: z.string().nullish(),
 		permission_denials: z.array(z.looseObject({ tool_use_id: z.string() })),
 	}),
 ]);
@@ -123,7 +192,10 @@ export function decode(value: unknown) {
 			return {
 				kind: entry.type,
 				denied: entry.permission_denials.map(({ tool_use_id: id }) => id),
+				result: entry,
 			};
+		case 'context':
+			return { kind: entry.type, origin: entry };
 		case 'assistant':
 		case 'user':
 			return { kind: entry.type, message: entry.message, origin: entry };
@@ -137,6 +209,10 @@ function decodeSystem(value: unknown) {
 			return { kind: 'compaction' as const, origin: entry };
 		case 'permission_denied':
 			return { kind: 'denial' as const, denial: entry };
+		case 'task_updated':
+			return { kind: 'ended' as const, taskId: entry.task_id, at: entry.patch.end_time };
+		case 'task_progress':
+			return { kind: 'progress' as const, progress: entry };
 		case 'task_started':
 		case 'task_notification':
 			return { kind: 'task' as const, taskId: entry.task_id, origin: entry };
@@ -144,34 +220,60 @@ function decodeSystem(value: unknown) {
 }
 
 /**
- * A reply in the history of a thread. The stream reports a reply before it ends. Only the history
+ * What only the history of a thread tells. The stream reports a reply before it ends. Only the history
  * holds its final tokens and the reason that it stopped.
  */
-const Reply = z.looseObject({
-	type: z.literal('assistant'),
-	effort: z.string().nullish(),
-	message: z.looseObject({
-		id: z.string(),
-		model: z.string(),
-		stop_reason: z.string().nullish(),
-		usage: z.looseObject({
-			input_tokens: z.number(),
-			output_tokens: z.number(),
-			cache_read_input_tokens: z.number(),
-			cache_creation_input_tokens: z.number(),
-			output_tokens_details: z
-				.looseObject({ thinking_tokens: z.number().nullish() })
-				.nullish(),
+const Fact = z.discriminatedUnion('type', [
+	z.looseObject({
+		type: z.literal('assistant'),
+		uuid: z.string(),
+		timestamp: z.string().nullish(),
+		/** How long the model wrote the block. */
+		thinkingDurationMs: z.number().nullish(),
+		toolInputStreamMs: z.number().nullish(),
+		/** The `api-request` that the block answers. */
+		requestRef: z.string().nullish(),
+		effort: z.string().nullish(),
+		attributionSkill: z.string().nullish(),
+		attributionPlugin: z.string().nullish(),
+		attributionAgent: z.string().nullish(),
+		message: z.looseObject({
+			id: z.string(),
+			model: z.string(),
+			stop_reason: z.string().nullish(),
+			usage: z.looseObject({
+				input_tokens: z.number(),
+				output_tokens: z.number(),
+				cache_read_input_tokens: z.number(),
+				cache_creation_input_tokens: z.number(),
+				output_tokens_details: z
+					.looseObject({ thinking_tokens: z.number().nullish() })
+					.nullish(),
+			}),
 		}),
 	}),
-});
-export type Reply = NonNullable<ReturnType<typeof decodeReply>>;
+	/** Claude Code called the model. */
+	z.looseObject({ type: z.literal('api-request'), id: z.string(), timestamp: z.string() }),
+	/** Claude Code writes this before it runs a tool that can change something. */
+	z.looseObject({
+		type: z.literal('call-started'),
+		toolUseId: z.string(),
+		timestamp: z.string(),
+	}),
+	z.looseObject({
+		type: z.literal('user'),
+		uuid: z.string(),
+		timestamp: z.string(),
+		/** Present only for a message that began a turn. */
+		sentAtMs: z.number(),
+	}),
+]);
+export type Fact = z.infer<typeof Fact>;
 
 /** Null for any other line of the history. */
-export function decodeReply(value: unknown) {
+export function decodeFact(value: unknown) {
 	try {
-		const { effort, message } = Reply.parse(value);
-		return { ...message, effort };
+		return Fact.parse(value);
 	} catch (error) {
 		if (error instanceof z.ZodError) return null;
 		throw error;

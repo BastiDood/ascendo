@@ -2,8 +2,8 @@ import type { ToolResultBlockParam } from '@anthropic-ai/sdk/resources';
 import type { Excerpt, Activation, PluginScope } from '@ascendo/core/harness';
 import { describe, expect, test } from 'vitest';
 
+import { invokedOf, type ThreadMessage } from './invoked.ts';
 import type { Listed } from './names.ts';
-import { observedOf, type ThreadMessage } from './observed.ts';
 
 /** Claude Code lists a skill by its directory. It leaves out the `name` of its front matter. */
 const init = {
@@ -13,8 +13,6 @@ const init = {
 } satisfies Listed;
 
 const messages = messagesWith('Agent');
-
-const PROMPT = 'Triage the open issues.';
 
 const PROBE = {
 	name: 'probe',
@@ -39,35 +37,11 @@ function anchor(path: string, kind: Activation['kind'], names: string[]) {
 
 const OTHER = { name: 'other', scope: { excerpts: [], executes: false, roots: [] } };
 
-describe(observedOf, () => {
-	test('reads the tool uses and the tool results of every thread', () => {
-		expect.assertions(1);
-
-		const { observed } = observedOf(
-			{ prompt: PROMPT, messages, expansions: [], init, started: [] },
-			[PROBE],
-		);
-		expect(observed).toStrictEqual({
-			excerpts: ['probe:body:skills/triage.v2/SKILL.md', 'probe:body:agents/reviewer.md'],
-			whole: [],
-			calls: [
-				PROMPT,
-				'Skill {"skill":"probe:triage-issues"}',
-				'Agent {"subagent_type":"probe:code-reviewer","prompt":"Say hi."}',
-				'Read {"file_path":"README.md"}',
-			],
-			outputs: ['Launching skill: probe:triage-issues', '# Probe', 'REVIEWED.'],
-			opaque: false,
-		});
-	});
-
+describe(invokedOf, () => {
 	test('resolves each invoked skill and agent to its excerpt', () => {
 		expect.assertions(1);
 
-		const { invoked } = observedOf(
-			{ prompt: PROMPT, messages, expansions: [], init, started: [] },
-			[PROBE],
-		);
+		const { invoked } = invokedOf({ messages, expansions: [], init, started: [] }, [PROBE]);
 		expect(invoked).toStrictEqual([
 			{
 				kind: 'skill',
@@ -87,11 +61,13 @@ describe(observedOf, () => {
 	test('resolves the agent of `Task`, an alias of `Agent`', () => {
 		expect.assertions(1);
 
-		const { observed } = observedOf(
-			{ prompt: PROMPT, messages: messagesWith('Task'), expansions: [], init, started: [] },
+		const { invoked } = invokedOf(
+			{ messages: messagesWith('Task'), expansions: [], init, started: [] },
 			[PROBE],
 		);
-		expect(observed.excerpts).toContain('probe:body:agents/reviewer.md');
+		expect(invoked).toContainEqual(
+			expect.objectContaining({ excerpt: 'probe:body:agents/reviewer.md' }),
+		);
 	});
 
 	test('resolves the agent that a workflow started', () => {
@@ -103,9 +79,7 @@ describe(observedOf, () => {
 		];
 		const notice = { type: 'user', message: { content: 'The workflow finished.' } } as const;
 		expect(
-			observedOf({ prompt: PROMPT, messages: [notice], expansions: [], init, started }, [
-				PROBE,
-			]),
+			invokedOf({ messages: [notice], expansions: [], init, started }, [PROBE]),
 		).toStrictEqual({
 			invoked: [
 				{
@@ -116,13 +90,6 @@ describe(observedOf, () => {
 					threadId: 'worker',
 				},
 			],
-			observed: {
-				excerpts: ['probe:body:agents/reviewer.md'],
-				whole: [],
-				calls: [PROMPT],
-				outputs: ['The workflow finished.'],
-				opaque: false,
-			},
 		});
 	});
 
@@ -130,9 +97,7 @@ describe(observedOf, () => {
 		expect.assertions(1);
 
 		const expansions = [{ command_name: 'probe:hello' }, { command_name: 'compact' }];
-		expect(
-			observedOf({ prompt: PROMPT, messages: [], expansions, init, started: [] }, [PROBE]),
-		).toStrictEqual({
+		expect(invokedOf({ messages: [], expansions, init, started: [] }, [PROBE])).toStrictEqual({
 			invoked: [
 				{
 					kind: 'skill',
@@ -142,13 +107,6 @@ describe(observedOf, () => {
 				},
 				{ kind: 'skill', name: 'compact' },
 			],
-			observed: {
-				excerpts: ['probe:body:commands/hello.md'],
-				whole: [],
-				calls: [PROMPT],
-				outputs: [],
-				opaque: false,
-			},
 		});
 	});
 
@@ -156,12 +114,12 @@ describe(observedOf, () => {
 		expect.assertions(2);
 
 		const expansions = [{ command_name: 'probe:missing' }];
-		const { invoked, observed } = observedOf(
-			{ prompt: PROMPT, messages: [], expansions, init, started: [] },
-			[PROBE, OTHER],
-		);
+		const { invoked, unmapped } = invokedOf({ messages: [], expansions, init, started: [] }, [
+			PROBE,
+			OTHER,
+		]);
 		expect(invoked).toStrictEqual([{ kind: 'skill', name: 'probe:missing' }]);
-		expect(observed.whole).toStrictEqual(['probe', 'other']);
+		expect(unmapped).toBe(true);
 	});
 
 	test('records no run of a rejected call whose name leads to no excerpt', () => {
@@ -172,10 +130,9 @@ describe(observedOf, () => {
 			rejection('guess', 'Unknown skill: triage.'),
 			toolUse('Skill', { skill: 'probe:triage-issues' }, 'retry'),
 		];
-		const { invoked } = observedOf(
-			{ prompt: PROMPT, messages: session, expansions: [], init, started: [] },
-			[PROBE],
-		);
+		const { invoked } = invokedOf({ messages: session, expansions: [], init, started: [] }, [
+			PROBE,
+		]);
 		expect(invoked).toStrictEqual([
 			{
 				kind: 'skill',
@@ -193,10 +150,9 @@ describe(observedOf, () => {
 			toolUse('Agent', { subagent_type: 'probe:code-reviewer' }, 'review'),
 			rejection('review', 'Error calling tool: aborted'),
 		];
-		const { invoked } = observedOf(
-			{ prompt: PROMPT, messages: session, expansions: [], init, started: [] },
-			[PROBE],
-		);
+		const { invoked } = invokedOf({ messages: session, expansions: [], init, started: [] }, [
+			PROBE,
+		]);
 		expect(invoked).toStrictEqual([
 			{
 				kind: 'agent',

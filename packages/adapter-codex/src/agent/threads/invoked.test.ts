@@ -1,8 +1,8 @@
-import type { CommandExecutionItem } from '@openai/codex-sdk';
 import { describe, expect, test } from 'vitest';
 
-import { invokedOf } from './invoked.ts';
-import type { InstalledSkill, PluginSkill } from './plugins/index.ts';
+import type { InstalledSkill, PluginSkill } from '#agent/plugins/index.ts';
+
+import { indexSkills, SkillRuns, type SkillCommand } from './invoked.ts';
 
 const PLUGIN = String.raw`C:\Temp\ascendo-a\codex\+agents\+state\0fb5\plugins\cache\ascendo\probe\local`;
 const PROBE_GREET = {
@@ -38,7 +38,7 @@ const SKILLS = [
 const GREET =
 	'C:/Temp/ascendo-a/codex/+agents/+state/0fb5/plugins/cache/ascendo/probe/local/skills/greet/SKILL.md';
 
-describe(invokedOf, () => {
+describe(SkillRuns, () => {
 	test('reads the skill of each SKILL.md that a command printed, once', () => {
 		expect.assertions(1);
 
@@ -48,9 +48,9 @@ describe(invokedOf, () => {
 			read('cat .agents/skills/local/SKILL.md', '"local"'),
 		];
 
-		expect(invokedOf({ skills: SKILLS, ignoreCase: false }, [], items)).toStrictEqual([
-			PROBE_GREET,
-			{ kind: 'skill', name: 'local' },
+		expect(runsOf(items)).toStrictEqual([
+			{ ...PROBE_GREET, threadId: 'root' },
+			{ kind: 'skill', name: 'local', threadId: 'root' },
 		]);
 	});
 
@@ -61,9 +61,9 @@ describe(invokedOf, () => {
 		const atRoot = GREET.replace('/skills/greet/', '/survey/');
 		const items = [read(`cat ${elsewhere}`, 'summary'), read(`cat ${atRoot}`, 'survey')];
 
-		expect(invokedOf({ skills: SKILLS, ignoreCase: false }, [], items)).toStrictEqual([
-			PROBE_SUMMARY,
-			PROBE_SURVEY,
+		expect(runsOf(items)).toStrictEqual([
+			{ ...PROBE_SUMMARY, threadId: 'root' },
+			{ ...PROBE_SURVEY, threadId: 'root' },
 		]);
 	});
 
@@ -72,21 +72,21 @@ describe(invokedOf, () => {
 
 		const triage = GREET.replace('/skills/greet/', '/skills/triage.v2/');
 		const items = [read(`cat ${triage}`, 'triage.v2'), read(`cat ${triage}`, 'triage-issues')];
-
-		expect(invokedOf({ skills: SKILLS, ignoreCase: false }, [], items)).toStrictEqual([
-			PROBE_TRIAGE,
-		]);
+		expect(runsOf(items)).toStrictEqual([{ ...PROBE_TRIAGE, threadId: 'root' }]);
 	});
 
-	test('counts each skill that the prompt mentioned once, even when the model also read it', () => {
+	test('counts a skill that Codex added to the conversation once, even when the model also read it', () => {
 		expect.assertions(1);
 
-		const mentioned = [PROBE_GREET];
-		const items = [read(`cat ${GREET}`, 'greet')];
+		const runs = new SkillRuns(indexSkills({ skills: SKILLS, ignoreCase: false }), 'root');
+		runs.addInjected(skillText('greet', GREET.replaceAll('/', '\\')));
+		runs.addCommand(read(`cat ${GREET}`, 'greet'));
+		runs.addInjected(skillText('local', '/home/.agents/skills/local/SKILL.md'));
 
-		expect(invokedOf({ skills: SKILLS, ignoreCase: false }, mentioned, items)).toStrictEqual(
-			mentioned,
-		);
+		expect(runs.values().toArray()).toStrictEqual([
+			{ ...PROBE_GREET, threadId: 'root' },
+			{ kind: 'skill', name: 'local', threadId: 'root' },
+		]);
 	});
 
 	test('credits only the skill that a joined command names to the plugin', () => {
@@ -96,10 +96,10 @@ describe(invokedOf, () => {
 		const joined = `Get-Content ${GREET},workspace/other/SKILL.md`;
 		const items = [read(command, 'local'), read(joined, 'other'), read(command, 'greet')];
 
-		expect(invokedOf({ skills: SKILLS, ignoreCase: false }, [], items)).toStrictEqual([
-			{ kind: 'skill', name: 'local' },
-			{ kind: 'skill', name: 'other' },
-			PROBE_GREET,
+		expect(runsOf(items)).toStrictEqual([
+			{ kind: 'skill', name: 'local', threadId: 'root' },
+			{ kind: 'skill', name: 'other', threadId: 'root' },
+			{ ...PROBE_GREET, threadId: 'root' },
 		]);
 	});
 
@@ -112,9 +112,7 @@ describe(invokedOf, () => {
 			read(`Get-Content '${native.replaceAll('\\', String.raw`\\`)}'`, 'greet'),
 		];
 
-		expect(invokedOf({ skills: SKILLS, ignoreCase: false }, [], items)).toStrictEqual([
-			PROBE_GREET,
-		]);
+		expect(runsOf(items)).toStrictEqual([{ ...PROBE_GREET, threadId: 'root' }]);
 	});
 
 	test('matches the directory of a plugin in another case only where paths ignore case', () => {
@@ -122,13 +120,8 @@ describe(invokedOf, () => {
 
 		const lower = GREET.replace('C:/Temp/ascendo-a', 'c:/temp/ascendo-a');
 		const items = [read(`cat ${lower}`, 'greet')];
-
-		expect(invokedOf({ skills: SKILLS, ignoreCase: true }, [], items)).toStrictEqual([
-			PROBE_GREET,
-		]);
-		expect(invokedOf({ skills: SKILLS, ignoreCase: false }, [], items)).toStrictEqual([
-			{ kind: 'skill', name: 'greet' },
-		]);
+		expect(runsOf(items, true)).toStrictEqual([{ ...PROBE_GREET, threadId: 'root' }]);
+		expect(runsOf(items)).toStrictEqual([{ kind: 'skill', name: 'greet', threadId: 'root' }]);
 	});
 
 	test('ignores a command that failed, printed another skill, or named a glob', () => {
@@ -141,20 +134,35 @@ describe(invokedOf, () => {
 			read('cat skills/*/SKILL.md', '*'),
 		];
 
-		expect(invokedOf({ skills: SKILLS, ignoreCase: false }, [], items)).toStrictEqual([
-			PROBE_GREET,
-		]);
+		expect(runsOf(items)).toStrictEqual([{ ...PROBE_GREET, threadId: 'root' }]);
 	});
 });
+
+test('reads no skill in a text that only names its file', () => {
+	expect.assertions(1);
+
+	const runs = new SkillRuns(indexSkills({ skills: SKILLS, ignoreCase: false }), 'root');
+	runs.addInjected(`See ${GREET}.`);
+	expect(runs.values().toArray()).toStrictEqual([]);
+});
+
+/** The text of a skill as Codex adds it to a thread. */
+function skillText(name: string, path: string) {
+	return `${path}\n---\nname: ${name}\ndescription: Greets.\n---\nGreet.`;
+}
+
+function runsOf(commands: Iterable<SkillCommand>, ignoreCase = false) {
+	const runs = new SkillRuns(indexSkills({ skills: SKILLS, ignoreCase }), 'root');
+	for (const command of commands) runs.addCommand(command);
+	return runs.values().toArray();
+}
 
 /** A successful command whose output is the front matter of the skill `name`. */
 function read(command: string, name: string) {
 	return {
-		id: command,
-		type: 'command_execution',
-		command,
+		command: [command],
 		aggregated_output: `---\nname: ${name}\ndescription: Greets.\n---\n`,
 		exit_code: 0,
 		status: 'completed',
-	} satisfies CommandExecutionItem;
+	} satisfies SkillCommand;
 }

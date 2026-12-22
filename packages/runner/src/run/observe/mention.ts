@@ -3,7 +3,7 @@ import type { PluginScope } from '@ascendo/core/harness';
 import { normalizeText } from './normalize.ts';
 
 /** The marker of the copy of every plugin below the directory of the invocation. */
-const COPY_MARKER = '+plugins/';
+export const COPY_MARKER = '+plugins/';
 
 /** A plugin of a session with the places where a session reaches its root. */
 export interface RootedPlugin {

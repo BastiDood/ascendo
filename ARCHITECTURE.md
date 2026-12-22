@@ -58,7 +58,8 @@ A capitalized term in this document has the exact meaning assigned in this secti
 | Chain            | The Attempts of one Case and Condition, or the Recordings of one Turn and Condition, under one set of inputs. Its Chain Key identifies it.                                                                                            |
 | Chain Key        | The digest of what changes a Session besides on-demand Excerpts and private Tool implementations. It also names the home of the Session.                                                                                              |
 | Store            | The Attempts and the Recordings that later invocations reuse. A team can share it through Git. Some parts stay on one machine.                                                                                                        |
-| Evidence         | What the Graders read of an Attempt or a Recording: the normalized events, the main conversation, the databases, and the Workspace files that the Session changed.                                                                    |
+| Evidence         | What the Graders read of an Attempt or a Recording: the Transcript, the databases, and the Workspace files that the Session changed.                                                                                                  |
+| Transcript       | Every step of every agent of a Session in one list. A tool call is one step from its request to its result.                                                                                                                           |
 | Resume Data      | What a Harness needs to continue a Recording: its unchanged history with the Workspace and the databases after the Turn. It never leaves the machine that recorded it.                                                                |
 | Reach            | Every on-demand Excerpt, Whole Plugin, and Tool handler that any Session of a Chain observed. Errored and deleted Sessions count too.                                                                                                 |
 | Invocation       | One command of `asc` from its start to its report.                                                                                                                                                                                    |
@@ -69,16 +70,14 @@ A capitalized term in this document has the exact meaning assigned in this secti
 
 A Turn assertion is a Grader on the selected Recording. Its result controls whether that branch can continue in that Condition. The report keeps these results separate from Case statistics. A blocked Case leaves its Role incomplete and prevents pinning the report.
 
-The SDK log records the stream that a Harness receives. A native history holds the conversation that the Harness persisted for one thread. Both can contain evidence absent from the other. Each Harness reads its own formats once when the Session ends. The Runner stores the resulting events. The native formats remain in the raw logs and in the Resume Data.
+The SDK log records the stream that a Harness receives. A native history holds the conversation that the Harness persisted for one thread. Both can contain evidence absent from the other. Each Harness reads its own formats once when the Session ends. The Runner joins them with the calls accepted by the Fake Servers into the Transcript and stores it. The native formats remain in the raw logs and in the Resume Data.
 
-When it grades, the Runner combines the events with the calls accepted by the Fake Servers into a normalized trace. Code Graders share that trace. A Judge reads:
+Every Grader reads the same Transcript. No part of it is stored a second time in another shape. A Judge reads:
 
-- the normalized main conversation
-- the events of every thread
-- the calls and the results of the Fake Servers
+- the Transcript
 - the final Workspace
 - the final SQLite snapshots with schema references for connected Fake Servers
-- an index of thread relationships and gaps
+- an index of the agents, what each knew of the others, and the gaps
 
 ## Scope
 
@@ -121,7 +120,7 @@ No Harness passes a descriptive field to the model. Verify this again before an 
 ## Principles
 
 1. **Sound by default.** Ascendo fails closed. When it cannot tell what a Session depended on, it assumes the whole Plugin. A needless rerun only costs money. A stale reuse is a bug. `dangerouslyDeclaredReads` of `+config.ts` relaxes this principle. Every reuse that it relaxes shows a Disclosure. The only other exception is the descriptive fields of a manifest (see [What Reuse Trusts](#what-reuse-trusts)).
-2. **No parsing and no heuristics.** Ascendo never parses a shell command, a script, or path syntax. It never matches Plugin content against tool output. It reads the structured events of the Harness. It matches only exact strings that it computed itself.
+2. **No parsing and no heuristics.** Ascendo never parses a shell command, a script, or path syntax. It never matches Plugin content against tool output. It reads the structured records of the Harness. It matches only exact strings that it computed itself.
 3. **Whole-case invalidation.** When any Attempt of a Chain observed a changed Excerpt or ran a changed Tool handler, no Attempt from before the change counts. Rerunning only some of them would bias the Case toward the old Plugin. See [Whole-Case Invalidation](./packages/runner/ARCHITECTURE.md#whole-case-invalidation).
 4. **Harness specifics live in the adapter.** The Runner sees only the Harness contract. Each adapter decides how its Harness consumes a Plugin.
 5. **Strict where the Harness differs.** A Plugin Source fails the Invocation when it does not parse. It also fails when the Harness would read it differently than Ascendo does. Ascendo ignores an unknown field as the Harness does. Strictness never mirrors the leniency of the Harness at the cost of undue complexity.
@@ -167,7 +166,7 @@ stateDiagram-v2
         copy: Copy the Plugin Source and derive each Plugin Scope
         plan: Plan the Recordings and the Runs of the First Wave
         lookup: Choose the Attempts that each Chain can reuse
-        observe: Turn the reads of each Session into its Observation
+        observe: Turn the records of each Session into its Observation
         store: Store each Attempt and Recording
         grade: Grade each Run
         score: Score the Runs and plan the Second Wave

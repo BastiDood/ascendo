@@ -1,17 +1,15 @@
-import type { Thread, Trace } from '@ascendo/core';
+import type { AgentInfo, Trace } from '@ascendo/core';
 import type { JudgeRun } from '@ascendo/core/harness';
 
 import type { PathMap } from '#run/paths/index.ts';
 
 /** The rendering version enters the judgement key. Increment it when the visible format changes. */
-export const JUDGE_RENDERING = 5;
+export const JUDGE_RENDERING = 6;
 
-/** Relative to the shared copy. Every Vote gets the index, main conversation, events, and Workspace. */
+/** Relative to the shared copy. Every Vote gets the index, the transcript, and the Workspace. */
 export const TRANSCRIPT = '+transcript.jsonl';
 export const WORKSPACE = '+workspace';
 export const EVIDENCE_INDEX = '+evidence.json';
-export const EVENTS = '+events.jsonl';
-export const CALLS = '+calls.jsonl';
 export const DATABASES = '+databases';
 
 /** The sources of the current session. Never expose these paths to the Judge. */
@@ -36,18 +34,11 @@ interface Unavailable {
 	readonly reason: string;
 }
 
-export interface IndexedThread extends Thread {
-	/** Dispatch numbers linked by the normalized trace. */
-	readonly dispatches?: readonly number[];
-}
-
-/** Paths in the index are relative to the shared root. Thread IDs are local to one Session. */
-export interface SessionEvidence extends Pick<Trace, 'main' | 'gaps'> {
-	readonly threads: readonly IndexedThread[];
-	/** JSONL of Trace events in observed order within each source. */
-	readonly events: string;
-	/** JSONL of Trace dispatches in dispatch order. */
-	readonly calls: string;
+/** Agent IDs are local to one Session. */
+export interface SessionEvidence extends Pick<Trace, 'session' | 'main' | 'gaps'> {
+	readonly agents: readonly AgentInfo[];
+	/** The `order.start` of each step whose output the Harness cut. */
+	readonly truncated: readonly number[];
 }
 
 /** Only relative paths and scrubbed metadata cross into the Judge working directory. */

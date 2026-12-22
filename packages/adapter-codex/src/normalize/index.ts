@@ -2,30 +2,39 @@ import {
 	Blobs,
 	countReply,
 	decodeLines,
+	endPeriod,
 	metadata,
 	opaquePart,
-	readAction,
+	readPath,
+	startPeriod,
+	type ThreadDraft,
 } from '@ascendo/adapter/evidence';
 import { settleAll } from '@ascendo/adapter/settle';
+import type { EvidenceGap, OutputPart, ServerTool } from '@ascendo/core';
 import type {
-	AgentEvent,
 	Content,
-	Observation,
-	EvidenceGap,
-	OutputPart,
-	ServerTool,
-	ToolInput,
-	Thread,
-	ToolRequest,
+	ContentRecord,
+	EvidenceSink,
+	SessionIndex,
+	SessionLogs,
+	SessionRecord,
+	ThreadRecord,
 	ToolCompletion,
-	TraceEvent,
-} from '@ascendo/core';
-import type { EvidenceSink, SessionIndex, SessionLogs } from '@ascendo/core/harness';
-import type { Writable } from 'type-fest';
+	ToolInput,
+	ToolRequest,
+} from '@ascendo/core/harness';
+import type { Except, Writable } from 'type-fest';
 import { z } from 'zod';
 
-import { decode, entryOrigin, type Operation, type Response, type CodexEntry } from './entries.ts';
-import { tokensOf } from './tokens.ts';
+import {
+	decode,
+	hasKind,
+	entryOrigin,
+	type Operation,
+	type Response,
+	type CodexEntry,
+} from '#entries.ts';
+import { tokensOf } from '#tokens.ts';
 
 interface RolloutEntries {
 	readonly id: string;
@@ -67,30 +76,81 @@ export async function codexActivity(
 		if (typeof inherited === 'undefined') continue;
 
 		// Only a request names the file whose image its output returns.
-		const files = { blobs, viewed: new Map<string, string>(), senders: index.paths };
+		const files = {
+			blobs,
+			viewed: new Map<string, string>(),
+			written: new Map<string, string>(),
+			senders: index.paths,
+		};
+		const reply = new OpenReply(sink);
 		let ordinal = 0;
 		// oxlint-disable-next-line no-await-in-loop -- one line of one thread at a time
 		for await (const row of entries()) {
 			const at = ordinal++;
 			if (entryOrigin(at, inherited) !== 'owned') continue;
 			index.recordRow(id, row);
-			for (const event of rolloutEvents(id, row, at, files)) {
-				if (event.kind === 'agent' && event.phase === 'started') {
-					index.recordSpawn(id, event);
+			for (const record of rolloutRecords(id, row, files)) {
+				if (record.kind === 'thread' && record.phase === 'started') {
+					index.recordSpawn(id, record);
 				}
-				// oxlint-disable-next-line no-await-in-loop -- the events keep their order
-				await sink.event(event);
+				reply.add(record);
 			}
 
+			if (row.kind === 'token_usage_record') reply.close(row.payload.response_id);
+
+			// oxlint-disable-next-line no-await-in-loop -- the files of one row at a time
 			await settleAll(
 				blobs.take().map(async ([path, bytes]) => await sink.blob(path, bytes)),
 			);
 		}
+		reply.close();
 	}
 	return {
 		threads: index.threads.values().toArray(),
 		gaps: index.gaps,
 	} satisfies SessionIndex;
+}
+
+type WrittenRecord = Writable<ToolRequest> | Writable<ContentRecord>;
+
+/**
+ * Codex names a reply only after its last block. Until then, this holds back its blocks and whatever the
+ * thread recorded between them.
+ */
+class OpenReply {
+	readonly #sink: Pick<EvidenceSink, 'record'>;
+	readonly #records: SessionRecord[] = [];
+	readonly #written: WrittenRecord[] = [];
+
+	constructor(sink: Pick<EvidenceSink, 'record'>) {
+		this.#sink = sink;
+	}
+
+	add(record: SessionRecord) {
+		switch (record.kind) {
+			case 'request':
+				this.#written.push(record);
+				break;
+			case 'content':
+				if (record.role === 'assistant') this.#written.push(record);
+				break;
+			case 'completion':
+			case 'compaction':
+			case 'system':
+			case 'thread':
+				break;
+		}
+		if (this.#written.length > 0) this.#records.push(record);
+		else this.#sink.record(record);
+	}
+
+	/** An interrupted reply has no ID. */
+	close(id?: string) {
+		if (typeof id === 'string') for (const record of this.#written) record.messageId = id;
+		for (const record of this.#records) this.#sink.record(record);
+		this.#written.length = 0;
+		this.#records.length = 0;
+	}
 }
 
 interface RolloutHeader extends Pick<RolloutEntries, 'id' | 'inherited'> {
@@ -100,14 +160,14 @@ interface RolloutHeader extends Pick<RolloutEntries, 'id' | 'inherited'> {
 
 /** Index every captured thread before linking spawns across independent rollouts. */
 class ThreadIndex {
-	readonly threads = new Map<string, Writable<Thread>>();
+	readonly threads = new Map<string, ThreadDraft>();
 	readonly gaps: EvidenceGap[] = [];
 	readonly #main: string | undefined;
 
 	constructor(rollouts: readonly RolloutHeader[], main?: string) {
 		this.#main = main;
 		for (const { id, inherited, header } of rollouts) {
-			const thread: Writable<Thread> = { id };
+			const thread: ThreadDraft = { id };
 
 			if (header?.kind === 'session_meta') {
 				const { payload } = header;
@@ -125,14 +185,14 @@ class ThreadIndex {
 			this.threads.set(id, thread);
 
 			if (typeof inherited === 'undefined') {
-				this.gaps.push({ kind: 'unknown-history-boundary', threadId: id });
+				this.gaps.push({ kind: 'unknown-history-boundary', agentId: id });
 			}
 		}
 
 		if (typeof main === 'undefined') {
-			this.gaps.push({ kind: 'missing-main-thread' });
+			this.gaps.push({ kind: 'missing-main-agent' });
 		} else if (!this.threads.has(main)) {
-			this.gaps.push({ kind: 'missing-transcript', threadId: main });
+			this.gaps.push({ kind: 'missing-transcript', agentId: main });
 		}
 	}
 
@@ -152,16 +212,23 @@ class ThreadIndex {
 		if (typeof thread === 'undefined') return;
 		switch (row.kind) {
 			case 'token_usage_record': {
-				const { model, usage } = row.payload;
+				const { response_id: replyId, model, usage } = row.payload;
 				countReply(thread, {
+					id: replyId,
 					model,
-					tokens: tokensOf(usage),
-					reasoningTokens: usage.reasoning_output_tokens,
+					usage: tokensOf(usage),
+					...metadata({
+						reasoningTokens: usage.reasoning_output_tokens,
+						effort: thread.effort,
+					}),
 				});
 				break;
 			}
 			case 'turn_context':
 				if (typeof row.payload.effort === 'string') thread.effort = row.payload.effort;
+				break;
+			case 'turn':
+				recordTurn(thread, row);
 				break;
 			case 'event_msg':
 			case 'response_item':
@@ -171,38 +238,65 @@ class ThreadIndex {
 		}
 	}
 
-	recordSpawn(parentId: string, { agentId: id, toolUseId }: AgentEvent) {
-		if (!this.threads.has(id)) this.gaps.push({ kind: 'missing-transcript', threadId: id });
+	recordSpawn(parentId: string, { childId: id, toolUseId, model }: ThreadRecord) {
+		if (!this.threads.has(id)) this.gaps.push({ kind: 'missing-transcript', agentId: id });
 
-		const child: Writable<Thread> = this.threads.getOrInsert(id, { id });
+		const child: ThreadDraft = this.threads.getOrInsert(id, { id });
 		child.parentId ??= parentId;
+		if (typeof model === 'string') child.model = model;
 		if (child.parentId === parentId && typeof toolUseId === 'string') {
 			child.parentToolUseId = toolUseId;
 		}
 	}
 }
 
-function* rolloutEvents(id: string, row: CodexEntry, ordinal: number, files: ViewedFiles) {
+interface TurnKind {
+	readonly kind: 'turn';
+}
+
+function recordTurn(thread: ThreadDraft, { turn, timestamp }: Extract<CodexEntry, TurnKind>) {
+	switch (turn.type) {
+		case 'task_started':
+			startPeriod(thread, timestamp);
+			break;
+		case 'task_complete':
+			endPeriod(thread, { endedAt: timestamp, status: 'completed' });
+			break;
+		case 'turn_aborted':
+			endPeriod(thread, {
+				endedAt: timestamp,
+				status: 'interrupted',
+				reason: turn.reason,
+			});
+			break;
+	}
+}
+
+function* rolloutRecords(id: string, row: CodexEntry, files: ViewedFiles) {
 	switch (row.kind) {
 		case 'unknown':
 		case 'session_meta':
 		case 'token_usage_record':
 		case 'turn_context':
+		case 'turn':
 			return;
 		case 'response_item':
 		case 'event_msg':
 			break;
 	}
 
-	const source: Observation = {
+	const source: RecordSource = {
 		threadId: id,
-		position: { source: { kind: 'transcript', id }, line: ordinal + 1, block: 0 },
 		...metadata({ timestamp: row.timestamp }),
 	};
 
 	yield* row.kind === 'response_item'
-		? responseEvents(source, row.item, files)
-		: operationEvents(source, row, files.blobs);
+		? responseRecords(source, row.item, files)
+		: operationRecords(source, row, files);
+}
+
+interface RecordSource extends Pick<SessionRecord, 'timestamp'> {
+	readonly threadId: string;
 }
 
 interface CompletedKind {
@@ -210,28 +304,21 @@ interface CompletedKind {
 }
 type CompletedEntry = Extract<CodexEntry, CompletedKind>;
 
-function* operationEvents(
-	position: Observation,
-	{
-		event: { turn_id: turnId, started_at_ms: startedAtMs, completed_at_ms: completedAtMs },
-		item,
-	}: CompletedEntry,
-	blobs: Blobs,
+function* operationRecords(
+	source: RecordSource,
+	{ event: { started_at_ms: startedAt, completed_at_ms: endedAt }, item }: CompletedEntry,
+	{ blobs, written }: ViewedFiles,
 ) {
-	const source = {
-		...position,
-		...metadata({
-			turnId,
-			startedAtMs,
-			completedAtMs,
-		}),
+	const timed = {
+		...source,
+		...metadata({ startedAt: isoTime(startedAt), endedAt: isoTime(endedAt) }),
 	};
 
 	if (typeof item.id !== 'string') return;
 	switch (item.type) {
 		case 'WebSearch': {
 			const search: Writable<ToolCompletion> = {
-				...source,
+				...timed,
 				kind: 'completion',
 				toolUseId: item.id,
 				name: item.type,
@@ -244,23 +331,48 @@ function* operationEvents(
 			return;
 		}
 		case 'ContextCompaction':
-			yield { ...source, kind: 'compaction' } satisfies TraceEvent;
+			yield {
+				...source,
+				kind: 'compaction',
+				...metadata({ startedAt: isoTime(startedAt) }),
+			} satisfies SessionRecord;
 			return;
+		case 'Reasoning':
+		case 'AgentMessage': {
+			const began = isoTime(startedAt);
+			if (began !== null) written.set(item.id, began);
+			return;
+		}
+		case 'ImageView': {
+			const path = filePathOf(item.path);
+			yield {
+				...timed,
+				kind: 'completion',
+				toolUseId: item.id,
+				name: item.type,
+				input: { path },
+				reads: [readPath(path)],
+				success: true,
+			} satisfies SessionRecord;
+			return;
+		}
 		case 'SubAgentActivity':
-		case 'CollabAgentToolCall':
-			yield* agentEvents(source, item, item.id);
+			yield* threadRecords(source, item, item.id);
 			return;
 		case 'McpToolCall':
 		case 'CommandExecution':
 		case 'FileChange': {
 			const completion: Writable<ToolCompletion> = {
-				...source,
+				...timed,
 				kind: 'completion',
 				toolUseId: item.id,
 				name: item.type,
 			};
 			const output = operationOutput(item, blobs);
 			if (output.length > 0) completion.output = output;
+			if (item.type === 'CommandExecution' && isCut(item.aggregated_output ?? '')) {
+				completion.truncated = true;
+			}
 			if (typeof item.status === 'string') {
 				completion.status = item.status;
 				completion.success =
@@ -284,15 +396,18 @@ function* operationEvents(
 					completion.input = { command: item.command, cwd: item.cwd };
 
 					if (typeof item.parsed_cmd !== 'undefined' && item.parsed_cmd !== null) {
-						const actions = item.parsed_cmd
+						const reads = item.parsed_cmd
 							.values()
 							.filter(command => command.type === 'read')
-							.map(({ path }) => readAction(path, item.cwd))
+							.map(({ path }) => readPath(path, item.cwd))
 							.toArray();
-						if (actions.length > 0) completion.actions = actions;
+						if (reads.length > 0) completion.reads = reads;
 					}
 					break;
 				case 'FileChange':
+					if (typeof item.stderr === 'string' && item.stderr !== '') {
+						completion.details = { stdout: item.stdout, stderr: item.stderr };
+					}
 					if (typeof item.changes !== 'undefined') completion.input = item.changes;
 					break;
 			}
@@ -300,6 +415,21 @@ function* operationEvents(
 			yield completion;
 		}
 	}
+}
+
+const FILE_URL = 'file://';
+
+/** Codex names a viewed image by a URL. Its path can start with a drive or a placeholder. */
+function filePathOf(url: string) {
+	if (!url.startsWith(FILE_URL)) return url;
+
+	const path = decodeURI(url.slice(FILE_URL.length));
+	return path.charAt(2) === ':' || path.charAt(1) === '{' ? path.slice(1) : path;
+}
+
+/** Null for a time that Codex did not report. */
+function isoTime(milliseconds: number | null | undefined) {
+	return typeof milliseconds === 'number' ? new Date(milliseconds).toISOString() : null;
 }
 
 interface ToolOperation {
@@ -344,6 +474,16 @@ function operationOutput(item: Extract<Operation, ToolOperation>, blobs: Blobs):
 	}
 }
 
+/** A rollout keeps at most this much of the output of a command. It drops the rest from the middle. */
+const KEPT_BYTES = 64 * 1024;
+/** Both parts end at a whole character of up to four bytes. */
+const LOST_BYTES = 6;
+
+/** An output that fills the limit counts as cut. Codex names no cut in its data. */
+function isCut(output: string) {
+	return Buffer.byteLength(output) >= KEPT_BYTES - LOST_BYTES;
+}
+
 function texts(...outputs: readonly (string | null | undefined)[]) {
 	const parts: OutputPart[] = [];
 	for (const text of outputs) {
@@ -353,75 +493,70 @@ function texts(...outputs: readonly (string | null | undefined)[]) {
 }
 
 interface AgentOperation {
-	readonly type: 'SubAgentActivity' | 'CollabAgentToolCall';
+	readonly type: 'SubAgentActivity';
 }
 
-function* agentEvents(
-	source: Observation,
-	item: Extract<Operation, AgentOperation>,
+/** Codex reports each start, each message, and each end of a subagent in the thread that caused it. */
+function* threadRecords(
+	source: RecordSource,
+	{ agent_thread_id: childId, kind: phase, model }: Extract<Operation, AgentOperation>,
 	toolUseId: string,
 ) {
-	if (item.type === 'SubAgentActivity') {
-		const { agent_thread_id: agentId, kind: phase } = item;
-		if (typeof agentId !== 'string' || typeof phase !== 'string') return;
+	if (typeof childId !== 'string' || typeof phase !== 'string') return;
 
-		const agent = { ...source, kind: 'agent' as const, agentId };
+	const record = { ...source, kind: 'thread' as const, childId };
 
-		switch (phase) {
-			case 'started':
-				yield { ...agent, phase, nativePhase: phase, toolUseId } satisfies TraceEvent;
-				return;
-			case 'completed':
-				yield { ...agent, phase } satisfies TraceEvent;
-				return;
-			case 'interacted':
-			case 'interrupted':
-				yield { ...agent, phase, toolUseId } satisfies TraceEvent;
-				return;
-			default:
-				return;
-		}
-	}
-
-	if (item.tool !== 'spawn_agent' || item.status !== 'completed') return;
-
-	const receivers = item.receiver_thread_ids;
-	if (typeof receivers === 'undefined' || receivers === null) return;
-	for (const [block, agentId] of receivers.entries()) {
-		yield {
-			...source,
-			position: { ...source.position, block },
-			kind: 'agent',
-			phase: 'started',
-			nativePhase: item.status,
-			agentId,
-			toolUseId,
-		} satisfies TraceEvent;
+	switch (phase) {
+		case 'started':
+			yield { ...record, phase, toolUseId, ...metadata({ model }) } satisfies SessionRecord;
+			break;
+		case 'interacted':
+			yield { ...record, phase: 'messaged', toolUseId } satisfies SessionRecord;
+			break;
+		case 'completed':
+		case 'interrupted':
+			yield { ...record, phase } satisfies SessionRecord;
+			break;
+		default:
 	}
 }
 
 interface ViewedFiles {
 	readonly blobs: Blobs;
+	/** When the model began each block by its ID. Codex reports it before the block. */
+	readonly written: Map<string, string>;
 	/** The path of each viewed image by its call ID. */
 	readonly viewed: Map<string, string>;
 	/** The ID of each thread by the path that Codex gives it. */
 	readonly senders: ReadonlyMap<string, string>;
 }
 
-function* responseEvents(
-	source: Observation,
+function* responseRecords(
+	source: RecordSource,
 	item: Response,
-	{ blobs, viewed, senders }: ViewedFiles,
+	{ blobs, viewed, written, senders }: ViewedFiles,
 ) {
 	switch (item.type) {
 		case 'reasoning':
 		case 'agent_message':
 		case 'message': {
+			if (item.type === 'message' && item.role === 'developer') {
+				yield* systemRecords(source, item);
+				return;
+			}
+
 			const role = roleOf(item);
 			if (role === null) return;
 
-			const origin = originOf(item, senders);
-			let block = 0;
+			const spoken: Writable<Except<ContentRecord, 'content'>> = {
+				...source,
+				kind: 'content',
+				role,
+				...metadata({ writingStartedAt: written.get(item.id ?? '') }),
+				...originOf(item, senders),
+			};
+			if (item.type === 'message' && hasKind(item, 'user.text')) spoken.prompt = true;
+
 			const groups =
 				item.type === 'reasoning'
 					? ([
@@ -434,15 +569,9 @@ function* responseEvents(
 
 				for (const part of parts) {
 					yield {
-						...source,
-						position: { ...source.position, block },
-						kind: 'content',
-						role,
-						...metadata({ messageId: item.id }),
-						...origin,
+						...spoken,
 						content: contentOf(part, type, blobs),
-					} satisfies TraceEvent;
-					++block;
+					} satisfies SessionRecord;
 				}
 			}
 			return;
@@ -517,6 +646,23 @@ interface MessageType {
 	readonly type: 'message';
 }
 type MessageItem = Extract<Response, MessageType>;
+
+/** The instructions that Codex adds for the model. Each part has a label of its own. */
+function* systemRecords(
+	source: RecordSource,
+	{ content, internal_chat_message_metadata_passthrough: metadata }: MessageItem,
+) {
+	if (typeof content === 'undefined' || content === null) return;
+	for (const [index, part] of content.entries()) {
+		if (part.type !== 'input_text') continue;
+		yield {
+			...source,
+			kind: 'system',
+			label: metadata?.content_item_kinds?.[index] ?? 'developer',
+			text: part.text,
+		} satisfies SessionRecord;
+	}
+}
 
 interface ReasoningType {
 	readonly type: 'reasoning';

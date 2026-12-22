@@ -7,13 +7,11 @@ export type EvidenceFiles = ReturnType<typeof filesOf>;
 /** Where the evidence of a session keeps each part. */
 export function filesOf(directory: string) {
 	return {
-		/** The normalized events of every thread. */
-		events: join(directory, '+events.jsonl'),
-		/** The threads, the gaps, the skill runs, and the Fake Server calls. */
+		/** Every step of every agent. */
+		transcript: join(directory, '+transcript.jsonl'),
+		/** The agents, the gaps, and the connected Fake Servers. */
 		manifest: join(directory, '+evidence.json'),
-		/** The main conversation. */
-		messages: join(directory, '+messages.jsonl'),
-		/** The inline files, which the events name. */
+		/** The inline files, which the transcript names. */
 		blobs: join(directory, BLOBS),
 		/** What only a reader of the evidence needs of the session record. */
 		details: join(directory, '+details.json'),

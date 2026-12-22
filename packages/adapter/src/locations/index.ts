@@ -76,6 +76,30 @@ export function restoringMachine(machine: Machine) {
 	return (text: string) => (text.includes(PREFIX) ? replaceAll(text, searches) : text);
 }
 
+/** Puts the path of each plugin in the place of its placeholder. A missing name leaves the placeholder. */
+export function restoringPlugins(paths: ReadonlyMap<string, string>) {
+	const open = `${PREFIX}plugin:`;
+	return (text: string) => {
+		let result = '';
+		let done = 0;
+		for (let at = text.indexOf(open); at !== -1; at = text.indexOf(open, at + 1)) {
+			const start = at + open.length;
+			const end = text.indexOf('}}', start);
+			if (end === -1) break;
+
+			// The kind of a spelling can follow the name.
+			const kind = text.indexOf(':', start);
+			const name = text.slice(start, kind !== -1 && kind < end ? kind : end);
+			const path = paths.get(name);
+			if (typeof path === 'undefined') continue;
+
+			result += text.slice(done, at) + path;
+			done = end + '}}'.length;
+		}
+		return result + text.slice(done);
+	};
+}
+
 /** A read names its file with forward slashes on every system. */
 export function posixPlaceholder(path: string) {
 	for (const name of MACHINE) {

@@ -1,6 +1,6 @@
 # Codex Harness
 
-This package is the Harness of Codex through the Codex SDK. It derives the Plugin Scope of each Plugin as the skill loader of Codex reads it. It installs the Plugin Set into the Codex home of each Session in the cache layout that Codex loads plugins from. It reports the reads of each Session from the rollouts that Codex writes. The Triggers of the main thread come from the SDK stream. Those of subagents come from the rollouts.
+This package is the Harness of Codex through the Codex SDK. It derives the Plugin Scope of each Plugin as the skill loader of Codex reads it. It installs the Plugin Set into the Codex home of each Session in the cache layout that Codex loads plugins from. It reads the records and the Triggers of each Session from the rollouts that Codex writes.
 
 ## Settings
 
@@ -62,26 +62,25 @@ Codex lists a skill by its front matter in every Session. The shared Markdown sp
 
 ## Observation
 
-The Harness takes the reads of a Session from the rollouts that Codex writes in its home. Codex writes one rollout for each thread. The stream of the SDK carries only the main thread. The Harness therefore reads every rollout after the turn, before the Runner removes the state directory:
+Observation needs the records of every thread. Codex writes one rollout for each thread. The stream of the SDK carries only the main thread. The Harness therefore reads every rollout after the turn, before the Runner removes the state directory:
 
-- Each tool call of every thread is a call with its full input. The threads of subagents count too. Each tool output is an output. Codex cannot tell a listing from any other output. Every output therefore counts.
-- In code mode, Codex runs each shell command inside a script. The script, each command that it ran with its working directory, and the full output of that command all count. A command that hides its output from the script therefore still counts.
-- A skill that the prompt mentions by its qualified name `$<plugin>:<skill>` observes the body of its `SKILL.md`. Codex injects that skill into the context. A mention by a path observes every loaded Plugin Whole.
+- In code mode, Codex runs each shell command inside a script. The records hold the script, each command that it ran with its working directory, and the output of that command. A command that hides its output from the script therefore still counts.
+- A rollout keeps at most 64 KiB of the output of a command. It drops the rest from the middle. No field tells so. An output that fills the limit therefore counts as cut.
+- Codex adds the path and the text of each skill that a prompt mentions to the thread. It labels such a message. That skill counts as invoked. A mention by the name `$<plugin>:<skill>` and a mention by a path count the same.
 - A line of a rollout that does not parse stops the Invocation with an error that names the rollout and the line. So does a tool item of a known type that does not parse.
-- A Session is opaque only when a tool output holds a block of an unknown kind. Such a block can name any path. Codex writes a rollout for every thread. Ascendo never turns on the guardian review that encrypts the input of a call.
-- A Session that continues a Turn appends to the restored Recording. Its rollout skips the Recording. The Session that recorded it already observed its calls. A subagent that forks the thread repeats these calls. That only observes more.
+- Codex writes a rollout for every thread. Ascendo never turns on the guardian review that encrypts the input of a call.
+- A Session that continues a Turn appends to the restored Recording. The records leave out that part. The Session that recorded it already observed its calls. The same holds for the part that a subagent inherits from its parent.
 
 ## Triggers
 
-The Harness reports each skill that the prompt mentions. It also reports a skill for each `SKILL.md` that a successful shell command printed:
+The Harness reports each skill whose text Codex added to a thread. It also reports a skill for each `SKILL.md` that a successful shell command printed:
 
 - Codex lists its skills to the model. The model runs a skill by reading its `SKILL.md`.
 - Codex names a skill by the `name` of its front matter. Without a `name`, it names the skill by its directory. The Harness reports the skill of a Plugin by the same name.
 - A skill counts only when the output of the command holds the line `name: <skill>` of its front matter. A command that only tests for the file does not count. A glob names no skill. A `SKILL.md` outside the Plugins names its skill by its directory.
 - The full path of the `SKILL.md` of a skill directory of an installed Plugin names that Plugin. Any other `SKILL.md` names a skill without a Plugin.
 - Codex has no plugin agents. The Harness therefore reports no agents.
-- The SDK stream covers the main thread. For subagents the Harness reads successful command completions in each rollout after its inherited prefix. Each skill counts once per thread. Applying a description alone fires no Trigger.
-- Codex injects a skill that the prompt names as `$<plugin>:<skill>` into the context. The Harness reports that skill as invoked. A mention by a path is no Trigger. Its path depends on where the install lives on the machine.
+- Only the part of a rollout after its inherited prefix counts. Each skill counts once per thread. Applying a description alone fires no Trigger.
 
 ## Isolation
 
@@ -90,7 +89,7 @@ The Harness reads the API key from `CODEX_API_KEY` when the invocation starts. W
 A Codex process serves one Session. The config of a Codex process applies to all its threads. The environment of a Session is:
 
 - `CODEX_API_KEY`.
-- `CODEX_HOME` set to the state directory of the Session beside its home. A shell command that searches `~` therefore does not reach the installed Plugins. Codex reads its Plugins and writes its rollouts there. Its config needs no file. The Harness passes the config as overrides.
+- `CODEX_HOME` set to the state directory of the Session beside its home. A shell command that searches `~` therefore does not reach the installed Plugins. Codex reads its Plugins and writes its rollouts there. The Harness writes the config of the Session into `config.toml` there. Windows limits the length of a command line. The instructions of a Vote or a long list of skills could exceed it. All Votes of an Attempt share one file. It holds nothing of a single Vote. The first Vote writes it. The others wait until it is complete.
 - `HOME` and `USERPROFILE` set to the home of the Session.
 - `TMPDIR`, `TMP`, and `TEMP` set to the temporary directory of the Session. On Windows, MXC redirects `TEMP` and `TMP` for sandboxed commands to its own temporary directory. `TMPDIR` still names the directory in the Session home.
 - `PATH` of the host. The shell commands of the agent find their programs through it.
@@ -126,19 +125,24 @@ The permission profile keeps the evidence read-only and the native shell offline
 
 The Harness uses the file reads that Codex identifies in a completed command. It resolves relative paths against the command directory. It never parses shell text. A command can describe several reads. The status and timing apply to the whole command. The original item retains every classification.
 
-A rollout is the native JSONL history of one thread. The Harness reads each rollout into events when the Session ends. The trace keeps the input, the output, the status, the exit code, and the reads of an operation.
+A rollout is the native JSONL history of one thread. The Harness reads each rollout into records when the Session ends. They keep the input, the output, the status, the exit code, and the reads of an operation.
 
 An unknown block in the output that the model receives becomes an opaque part.
 
-SDK display IDs do not identify model calls. The trace reads requests and outputs by native call ID within a rollout. Completed items give additional command, patch, MCP, and subagent evidence. A completed command need not have a separate model request. The Harness infers no request from such a completion. The main conversation marks operations derived from completed SDK items. The trace keeps the original function argument string even when Codex rejects the request before dispatch. It also retains available reasoning text, agent interactions, and interruptions.
+SDK display IDs do not identify model calls. The Harness reads requests and outputs by native call ID within a rollout. Completed items give additional command, patch, MCP, and subagent evidence. A completed command need not have a separate model request. The Harness infers no request from such a completion. The Transcript shows such an operation as a step that the agent did not request. It keeps the original function argument string even when Codex rejects the request before dispatch. It also retains available reasoning text, agent interactions, and interruptions.
 
-The Harness completes the trace from the rollouts:
+The Harness completes the records from the rollouts:
 
-- **Messages between threads.** The trace keeps the report of a subagent in the thread that receives it and names the sender. Codex can encrypt such a message. Its text then stays unreadable.
+- **Times.** Codex writes a time on every line. One process writes every rollout. It also gives the start and the end of each operation in milliseconds. These are apart from the times of the request and of the result that the model got. It gives the start of each text and each reasoning block too. Codex does not tell how long a message waited or when it called the model.
+- **Periods.** Each thread works in turns. Codex reports the start and the end of each turn and why one was cut off.
+- **Replies.** Codex names a reply only after its last block. The Harness holds the blocks back until then. An interrupted reply gets no ID.
+- **Instructions.** Codex labels each part of the instructions that it adds.
+- **Messages between threads.** The report of a subagent stays in the thread that receives it and names the sender. Codex reports each start, each message, and each end of a subagent with the IDs of both. A model with the earlier subagent tools of Codex is not supported. Its rollouts hold no such reports. Codex can encrypt such a message. Its text then stays unreadable.
+- **Prompt.** Codex labels the kind of each user message. Only one with a typed text is the prompt. Codex itself adds other user messages, such as the environment, the text of a skill, or the report of a subagent.
 - **Tokens.** Each reply of the model leaves its tokens in the rollout. The SDK reports only the tokens of the main thread. The Harness reports those of the subagents separately. The Runner adds them after it subtracts what a Recording spent.
-- **Permissions.** Codex reports a call that the sandbox blocks as a plain failure. The trace therefore gives no permission.
+- **Permissions.** Codex reports a call that the sandbox blocks as a plain failure. The Transcript therefore gives no permission.
 
-The main thread excludes the restored Recording from grading. A delegated thread excludes the prefix before its first owned ordinal. A fork without a known boundary contributes no requests and leaves a gap. Spawn records link parent Tool IDs to child threads. Separate histories establish no shared order. Observation can conservatively include inherited reads.
+The main thread excludes the restored Recording from grading. A delegated thread excludes the prefix before its first owned ordinal. A fork without a known boundary contributes no requests and leaves a gap. Spawn records link parent Tool IDs to child threads.
 
 ## Recordings
 

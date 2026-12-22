@@ -1,19 +1,9 @@
 import { compareCodeUnits } from '@ascendo/adapter/order';
-import type { SkillRun, Trigger } from '@ascendo/core';
+import type { Trigger } from '@ascendo/core';
 import type { ExcerptId, Invoked } from '@ascendo/core/harness';
 
 import type { ExpectedTrigger } from '#run/discover/index.ts';
 import type { SessionPlugin } from '#run/observe/index.ts';
-
-/** Each run of a skill in the order that the session ran them. */
-export function skillsOf(invoked: readonly Invoked[]) {
-	return invoked.reduce<SkillRun[]>((skills, { kind, excerpt: _, ...skill }) => {
-		if (kind === 'skill') {
-			skills.push(skill);
-		}
-		return skills;
-	}, []);
-}
 
 /** The excerpts of the plugins under test that fired, each once, sorted. */
 export function triggersOf(invoked: readonly Invoked[]) {

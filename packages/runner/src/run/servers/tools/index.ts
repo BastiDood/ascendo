@@ -114,6 +114,7 @@ export function bindTools(
 		const original: unknown = JSON.parse(redact(JSON.stringify(input), credential));
 		// Another call can advance the counter while this one awaits its result.
 		const dispatch = nextSequence();
+		const dispatchedAt = Temporal.Now.instant().toString({ fractionalSecondDigits: 3 });
 		const index = registered.attempts++;
 		const { tool, faults, recorded, attempts: attempt, handler: handlerPath } = registered;
 		const { recorded: result, response } = await callOrReport(
@@ -125,6 +126,8 @@ export function bindTools(
 			...origin,
 			dispatch,
 			returned: nextSequence(),
+			dispatchedAt,
+			returnedAt: Temporal.Now.instant().toString({ fractionalSecondDigits: 3 }),
 			attempt,
 			input: original,
 			result: redactValue(result, RecordedResult, credential),

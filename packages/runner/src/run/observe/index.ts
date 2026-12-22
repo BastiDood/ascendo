@@ -1,10 +1,26 @@
 import { linesOf } from '@ascendo/adapter/lines';
-import type { ExcerptId, Activation, PluginScope, SessionReads } from '@ascendo/core/harness';
+import { restoringPlugins } from '@ascendo/adapter/locations';
+import type { EvidenceGap } from '@ascendo/core';
+import type {
+	ExcerptId,
+	Activation,
+	AgentOutcome,
+	PluginScope,
+	SessionRecord,
+} from '@ascendo/core/harness';
 import type { Cause, Disclosure, Pessimization, PessimizationReason } from '@ascendo/reporter';
 
+import type { PathMap } from '#run/paths/index.ts';
 import { isInert, type DeclaredReads } from '#run/plugin/index.ts';
 
-import { markersOf, mentionsIn, type Markers, type Mention, type RootedPlugin } from './mention.ts';
+import {
+	COPY_MARKER,
+	markersOf,
+	mentionsIn,
+	type Markers,
+	type Mention,
+	type RootedPlugin,
+} from './mention.ts';
 import { decodeEscapes, normalizeText } from './normalize.ts';
 
 /** What observation looks up for one plugin under the scope of one harness. Discovery builds it once. */
@@ -77,64 +93,170 @@ export function excerptIndexOf(plugin: string, { excerpts }: PluginScope, reads:
 	} satisfies ExcerptIndex;
 }
 
-/**
- * The excerpts and the whole plugins that a session observed: the excerpts that its harness loaded
- * and the files that its calls and its outputs spell after a root of a plugin. Whatever the session
- * reached in a way that names no excerpt makes a plugin whole. A declared script observes what it
- * reads with a disclosure.
- */
-export function observeSession(
-	plugins: readonly SessionPlugin[],
-	{ excerpts, whole, calls, outputs, opaque }: SessionReads,
-) {
-	const tally = new Tally(plugins);
-
-	if (opaque) {
-		tally.pessimizeAll(plugin => ({ plugin, reason: 'opaque' }));
-		return tally.observed();
-	}
-
-	const indexes = new Map(plugins.values().map(({ name, index }) => [name, index]));
-
-	for (const plugin of whole) tally.pessimize({ plugin, reason: 'unmapped' });
-	tally.load(excerpts, indexes);
-
-	const { calls: callMarkers, outputs: outputMarkers } = markersOf(plugins);
-	for (const { cause, markers } of textsOf(calls, outputs, callMarkers, outputMarkers)) {
-		for (const mention of mentionsOf(cause.text, markers)) {
-			tally.attribute(mention, cause, indexes);
-		}
-	}
-	return tally.observed();
+/** What the Harness tells of the session besides its records. */
+interface FinishedSession extends Pick<AgentOutcome, 'invoked' | 'unmapped'> {
+	readonly gaps: readonly EvidenceGap[];
 }
 
 /**
- * Each call is one text. A `..` after a `cd` into a root climbs from it. Each line of an output is
- * one text. A printed path ends at its line. A `..` on a later line climbs from no marker. A line
- * that spells no marker and holds no escape mentions nothing. Only the other lines are texts.
+ * Finds the excerpts and the whole plugins that a session observed. Those are the excerpts that its
+ * harness loaded and the files that its records spell after a root of a plugin. Whatever the session
+ * reached in a way that names no excerpt makes a plugin whole. A declared script observes what it reads
+ * with a disclosure.
  */
-function* textsOf(
-	calls: readonly string[],
-	outputs: readonly string[],
-	callMarkers: Markers,
-	outputMarkers: Markers,
-) {
-	for (const text of calls) {
-		yield { cause: { kind: 'call', text } satisfies Cause, markers: callMarkers };
+export class SessionObserver {
+	readonly #tally: Tally;
+	readonly #calls: Markers;
+	readonly #outputs: Markers;
+	/** The records hold placeholders for the roots of the plugins and for the names of the machine. */
+	readonly #restore: PathMap;
+	/** A record can hide any path. */
+	#opaque = false;
+
+	/** `restore` gives a stored text the names of the machine back. */
+	constructor(plugins: readonly SessionPlugin[], restore: PathMap) {
+		this.#tally = new Tally(plugins);
+		({ calls: this.#calls, outputs: this.#outputs } = markersOf(plugins));
+		const copies = restoringPlugins(
+			new Map(plugins.values().map(({ name, copy }) => [name, `${COPY_MARKER}${copy}`])),
+		);
+		this.#restore = text => copies(restore(text));
 	}
 
-	for (const output of outputs) {
-		const marked = markedLines(normalizeText(output), outputMarkers.keys());
+	add(record: SessionRecord) {
+		switch (record.kind) {
+			case 'request':
+				this.#addCall(record.input);
+				return;
+			case 'completion': {
+				const { input, output, truncated } = record;
+				if (typeof input !== 'undefined') this.#addCall(input);
+				this.#opaque ||= truncated === true;
+				if (typeof output === 'undefined') return;
+				for (const part of output) {
+					switch (part.type) {
+						case 'text':
+							this.#addOutput(part.text);
+							break;
+						case 'structured':
+							for (const text of textsIn(part.value)) this.#addOutput(text);
+							break;
+						case 'opaque':
+							this.#opaque = true;
+							break;
+						case 'blob':
+							break;
+					}
+				}
+				return;
+			}
+			case 'content': {
+				const { content, prompt, sender } = record;
+				if (content.type !== 'text') return;
+				// A harness can attach the files that a prompt names.
+				if (prompt === true) this.#addCall(content.text);
+				else if (typeof sender === 'string') this.#addOutput(content.text);
+				break;
+			}
+			// The chain key covers what the harness lists of a plugin.
+			case 'system':
+			case 'thread':
+			case 'compaction':
+		}
+	}
+
+	finish({ invoked, unmapped, gaps }: FinishedSession) {
+		if (this.#opaque || gaps.some(gap => hidesAgent(gap))) return this.#tally.opaque();
+
+		if (unmapped === true) {
+			this.#tally.pessimizeAll(plugin => ({ plugin, reason: 'unmapped' }));
+		}
+		for (const { excerpt } of invoked) {
+			if (typeof excerpt !== 'undefined') this.#tally.load(excerpt);
+		}
+		return this.#tally.observed();
+	}
+
+	/**
+	 * Each value of the input is one text. A `..` after a `cd` into a root climbs from it. One value can
+	 * also climb from the root that another value names, such as a glob beside its directory.
+	 */
+	#addCall(input: unknown) {
+		let climbs = false;
+		let named: string | undefined;
+		for (const text of textsIn(input)) {
+			if (this.#match({ kind: 'call', text }, this.#calls)) named ??= text;
+			else climbs ||= hasClimb(text);
+		}
+
+		if (!climbs || typeof named === 'undefined') return;
+
+		const cause = { kind: 'call', text: named } satisfies Cause;
+		this.#tally.pessimizeAll(plugin => ({ plugin, reason: 'unexplained', cause }));
+	}
+
+	/**
+	 * Each line of an output is one text. A printed path ends at its line. A `..` on a later line climbs
+	 * from no marker. A line that spells no marker and holds no escape mentions nothing. Only the other
+	 * lines are texts.
+	 */
+	#addOutput(output: string) {
+		const marked = markedLines(normalizeText(this.#restore(output)), this.#outputs.keys());
+		if (marked.size === 0 && !output.includes('%')) return;
+
 		let index = 0;
 		for (const { line } of linesOf(output)) {
 			if (marked.has(index) || line.includes('%')) {
-				yield {
-					cause: { kind: 'output', text: line } satisfies Cause,
-					markers: outputMarkers,
-				};
+				this.#match({ kind: 'output', text: line }, this.#outputs);
 			}
 			++index;
 		}
+	}
+
+	/** Whether the text of the cause mentions a plugin. */
+	#match(cause: Cause, markers: Markers) {
+		let mentioned = false;
+		for (const mention of mentionsOf(this.#restore(cause.text), markers)) {
+			mentioned = true;
+			this.#tally.attribute(mention, cause);
+		}
+		return mentioned;
+	}
+}
+
+/** Every string of a JSON value with the keys of its objects. */
+function* textsIn(value: unknown): Generator<string> {
+	if (typeof value === 'string') {
+		yield value;
+	} else if (Array.isArray(value)) {
+		for (const item of value) yield* textsIn(item);
+	} else if (typeof value === 'object' && value !== null) {
+		for (const [key, item] of Object.entries(value)) {
+			yield key;
+			yield* textsIn(item);
+		}
+	}
+}
+
+/** Whether the text holds a `..` that is no part of an ellipsis. */
+function hasClimb(text: string) {
+	for (let at = text.indexOf('..'); at !== -1; at = text.indexOf('..', at + 1)) {
+		if (text.charAt(at - 1) !== '.' && text.charAt(at + 2) !== '.') return true;
+	}
+	return false;
+}
+
+/** Nothing tells what the agent of such a gap did. */
+function hidesAgent({ kind }: EvidenceGap) {
+	switch (kind) {
+		case 'missing-transcript':
+		case 'unknown-history-boundary':
+			return true;
+		// The records of these agents are still there. A session without a main agent never started.
+		case 'missing-main-agent':
+		case 'unknown-agent':
+		case 'unlinked-transcript':
+			return false;
 	}
 }
 
@@ -166,6 +288,7 @@ function markedLines(normalized: string, markers: Iterable<string>) {
 class Tally {
 	readonly #excerpts = new Set<ExcerptId>();
 	readonly #names: readonly string[];
+	readonly #indexes: ReadonlyMap<string, ExcerptIndex>;
 	readonly #whole = new Set<string>();
 	readonly #pessimized: Pessimization[] = [];
 	readonly #disclosed: Disclosure[] = [];
@@ -183,6 +306,7 @@ class Tally {
 
 	constructor(plugins: readonly SessionPlugin[]) {
 		this.#names = plugins.map(({ name }) => name);
+		this.#indexes = new Map(plugins.values().map(({ name, index }) => [name, index]));
 		this.#executes = plugins.some(({ scope }) => scope.executes);
 	}
 
@@ -209,7 +333,7 @@ class Tally {
 	 * plugin. A mention that names no file names a directory, a glob, or a variable, whose reads
 	 * observation cannot tell.
 	 */
-	attribute(mention: Mention, cause: Cause, indexes: ReadonlyMap<string, ExcerptIndex>) {
+	attribute(mention: Mention, cause: Cause) {
 		switch (mention.type) {
 			case 'unexplained':
 				this.pessimizeAll(plugin => ({ plugin, reason: 'unexplained', cause }));
@@ -221,7 +345,7 @@ class Tally {
 					return;
 				}
 
-				const index = indexes.get(plugin);
+				const index = this.#indexes.get(plugin);
 				if (typeof index === 'undefined') {
 					throw new TypeError(
 						`The session mentioned the plugin \`${plugin}\`. The session did not load it.`,
@@ -259,17 +383,17 @@ class Tally {
 	}
 
 	/**
-	 * Observes each excerpt that the harness loaded and every excerpt that one of them includes. An
-	 * agent preloads skills this way. An excerpt that runs code makes every loaded plugin whole. A
+	 * Observes an excerpt that the harness loaded and every excerpt that it includes. An agent preloads
+	 * skills this way. An excerpt that runs code makes every loaded plugin whole. A
 	 * process can read the files of every plugin.
 	 */
-	load(ids: readonly ExcerptId[], indexes: ReadonlyMap<string, ExcerptIndex>) {
-		const pending = [...ids];
+	load(excerpt: ExcerptId) {
+		const pending = [excerpt];
 		for (let id = pending.pop(); typeof id !== 'undefined'; id = pending.pop()) {
 			if (this.#excerpts.has(id)) continue;
 
 			const plugin = id.slice(0, id.indexOf(':'));
-			const activation = indexes.get(plugin)?.activations.get(id);
+			const activation = this.#indexes.get(plugin)?.activations.get(id);
 			if (typeof activation === 'undefined') {
 				throw new TypeError(`The session loaded \`${id}\`. No loaded plugin invokes it.`);
 			}
@@ -280,6 +404,16 @@ class Tally {
 				this.pessimizeAll(name => ({ plugin: name, reason: 'executes' }));
 			}
 		}
+	}
+
+	/** Nothing that the session named counts when another part of it stays unknown. */
+	opaque() {
+		return {
+			whole: new Set(this.#names),
+			excerpts: new Set<ExcerptId>(),
+			pessimized: this.#names.map(plugin => ({ plugin, reason: 'opaque' as const })),
+			disclosed: [],
+		} satisfies Observed;
 	}
 
 	/** The pessimization of each loaded plugin. */

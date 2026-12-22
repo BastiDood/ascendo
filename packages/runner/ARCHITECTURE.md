@@ -5,7 +5,7 @@ The Runner discovers and checks the Suite. It copies the Plugin Source and keeps
 These subsystems document their own contract:
 
 - [Plugins](./src/run/plugin/ARCHITECTURE.md): the Plugin Source, the manifests, the listed files, the Plugin Copy, and the checks of each Plugin Scope.
-- [Observation](./src/run/observe/ARCHITECTURE.md): how the reads of a Session become its Observation.
+- [Observation](./src/run/observe/ARCHITECTURE.md): how the records of a Session become its Observation.
 - [Scoring](./src/run/score/ARCHITECTURE.md): the scores, the Verdicts, and the Waves.
 - [Pin](./src/run/pin/ARCHITECTURE.md): the Pin and its comparisons.
 - [Fake Servers](./src/run/servers/ARCHITECTURE.md): the databases, the Tools, and the Resources of the Fake Servers.
@@ -189,7 +189,7 @@ A Run whose Trigger did not fire still counts toward the scores and the Verdict 
 6. Expose one MCP server for each Fake Server of the Server Set. It answers `tools/list` with the metadata of each Tool and the JSON Schema of `input` and `output`. It records every Tool call. It serves Resources if it has a catalog. The Harness maps native names to the Fake Server and Tool.
 7. Start the Session of the Harness. In the Plugin Condition, it loads the Plugin Copy of each Plugin of the Plugin Set.
 8. The Harness writes each message or event of the Session to the raw log as the Session runs. A Session that crashes thus still leaves its messages. A later Session writes a log of its own. The raw log covers the SDK stream. It can name local paths, local settings, and the usage of the account. The original stays on this machine.
-9. After the Session, turn its reads into its Observation (see [Observation](./src/run/observe/ARCHITECTURE.md)). Compute the Workspace changes. Let the Harness normalize its log and its thread histories into events. Store the Attempt with its Evidence: the events, the normalized main conversation, the changed files of the Workspace, and the serialized databases. The normalized main conversation keeps the text, the thinking, the tool uses, and the tool results of the main thread. A Session that ends with an error result is still graded. Its Run is errored. No summary counts it. No later Invocation reuses it.
+9. After the Session, compute the Workspace changes. Let the Harness normalize its log and its thread histories into records. Turn the records into the Observation of the Session (see [Observation](./src/run/observe/ARCHITECTURE.md)) and into its Transcript (see [Transcript](#transcript)). Store the Attempt with its Evidence: the Transcript, the changed files of the Workspace, and the serialized databases. A Session that ends with an error result is still graded. Its Run is errored. No summary counts it. No later Invocation reuses it.
 10. Grade the stored Attempt: the `.ts` Graders and the Votes of every Judge. The grading is the same whether the Session ran now or in an earlier Invocation. The databases close when the Code Graders and the Votes of the Attempt settle. The copy of the evidence for the Judges is made when the first Vote gets a slot.
 11. Score the Runs. Plan and run the Second Wave of `full` (see [Scoring](./src/run/score/ARCHITECTURE.md)).
 12. Write the report. Delete the temporary directory in all cases, an interrupt included.
@@ -242,6 +242,60 @@ Runs must not depend on the machine they run on. They must not see each other. E
 - Each home holds `+tmp/`. Each Vote uses a separate `+tmp/vote-XXXXXX/` until the Vote ends.
 - The Runner requests copy-on-write for Workspace snapshots and Judge evidence. Filesystems without that support use ordinary copies.
 
+## Transcript
+
+The records of a Harness are pieces. A Harness can report one tool call as a request, as the operation that ran, and as the text that the agent got back. The Runner joins these pieces into one step. It is the only place that does so for every Harness.
+
+- **Steps.** A step is a message, a piece of reasoning, an attachment, a tool call, or a compaction. A message names who wrote it: the User, the model, another agent, or the Harness.
+- **Instructions.** A Harness adds texts to the instructions of the model, such as its list of skills. Each one is a step with the label that the Harness gives it. The observation of Plugins ignores them. The Chain Key already covers what a Harness lists of a Plugin.
+- **Operations of a script.** An agent can write a script that runs operations of its own. Each one is a step that the agent did not request itself. The Runner puts it at the time when it started.
+- **Fake Server calls.** What a Fake Server received and returned is a part of the tool call that caused it. A call without a known tool call stays a step without an agent.
+- **Two outputs.** A step keeps what the operation returned. It also keeps what the agent got back when the Harness reports that apart.
+- **Details.** A Harness can tell more of a result than its output, such as the lines of a read or a separate error stream. The step keeps this in the shape of the Harness.
+
+Beside the steps, the stored Evidence holds three more parts:
+
+- **Agents.** Each agent has the periods in which it worked. An agent can end and go on later. A period has its start, its end, and the reason of the end.
+- **Replies.** Each agent lists the calls of its model with the model, the tokens, the reason that the model stopped, and the time of the call. A step names the reply that it belongs to.
+- **Session.** One summary tells how the Session went: its outcome, its errors, its duration, its cost, and its tokens.
+
+### Moments of a Step
+
+A step keeps a time for each of its moments. Each time has one meaning on every Harness. A time that the Harness does not report stays absent. The Runner never fills it in from another moment. The moments of one step have a fixed order:
+
+| Step                         | Moments in Their Order                                                                                                  |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Message to an agent          | It began to wait -> the agent received it                                                                               |
+| Text or reasoning of a model | The Harness called the model -> the model began it -> the model finished it                                             |
+| Tool call                    | The model began the request -> it finished the request -> the operation started -> it ended -> the agent got the result |
+| Operation of a script        | It started -> it ended                                                                                                  |
+
+- **Waiting messages.** A message waits while the agent works. The agent can finish several more steps before it receives the message. It knows nothing of the message until then.
+- **Ended operations.** An operation can end before the agent gets its result. The agent knows the result only when it gets it.
+- **Operations that go on.** An agent can get a first output of an operation that still runs. The operation then ends after the agent got this output. The step never counts as known to the agent.
+
+A Fake Server records when it accepted each call and when it had answered. Both lie between the start and the end of the operation.
+
+### Reading Order
+
+The Runner merges the threads by the time of each record. The steps of one agent always keep their own order. The times only decide between agents. Records of the same time keep the order of their arrival. This order is for reading. It never contradicts a proven order. It proves none by itself.
+
+### Causal Order
+
+A step comes before another one only when its result could have influenced it. Agents run in parallel. They synchronize only at three points:
+
+1. **Start.** An agent knows what its parent knew when the parent started it.
+2. **End.** A parent that learns of the end of an agent knows everything that this agent did. It learns so from the call that waited for the agent or from the message that ends a background call. This also holds for an agent that failed or was stopped.
+3. **Message.** An agent learns what the sender knew when it sent the message. It learns so when it receives the message and not while the message waits.
+
+Within one agent, the agent must have had the result of the first step when it requested, received, or wrote the second one. For an operation of a script, its start and its end count instead. Two parallel calls are therefore unordered. So is a call whose final result the agent never got.
+
+These links chain across agents. A step of one subagent thus comes before every step of a second one that the parent started after it had learned of the end of the first. Any two other steps are unordered, whatever their times say. A missing link also leaves them unordered.
+
+No Harness tells which sending a message came from. Messages of one sender to one receiver arrive in their order. The _n_-th message therefore came from the _n_-th possible sending or a later one. The receiver learns only what the sender knew at the _n_-th. The Runner can thus miss a link. It never invents one.
+
+Each agent keeps what it knew of the others at each of these points. An order check needs only one lookup in it.
+
 ## Cache
 
 Ascendo resumes by default. It stores every finished Session once. A later Invocation reuses it when its Chain Key matches and the reuse rule still holds.
@@ -284,7 +338,7 @@ No key covers the version of a Harness or of Ascendo. For the Claude Harness, th
 - A Run has a Version Mismatch when one of these versions is not the current one. An older or a newer version both count.
 - A Plugin edit after an upgrade reruns only the Plugin Condition. The Verdict then compares it with a Baseline Condition with a Version Mismatch.
 - A Version Mismatch changes no exit code and permits reuse. The warning remains until the affected Runs run again.
-- A Harness that learns to normalize more changes only new Attempts. A Grader that needs the new events requires `--refresh`.
+- A Harness that learns to normalize more changes only new Attempts. A Grader that needs the new steps requires `--refresh`.
 
 ### The Reuse Rule
 
@@ -371,20 +425,19 @@ A stored Session is a directory with a random ID below its Chain Key:
 | ----------------------- | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `+session.json`         | `+cache/`                                        | The start time, the outcome, the usage, the versions, the Triggers, the Observation, the state of every dependency, and the ID of the Recording that it continues |
 | `+scores/<digest>.json` | `+cache/`                                        | One score of a Code Grader or the Votes of one Judge                                                                                                              |
-| `+evidence/`            | `+cache/`, or `+local/+evidence/` with Git files | `+events.jsonl`, `+evidence.json`, `+messages.jsonl`, `+databases/`, `+workspace/`, `+blobs/`, `+details.json`, and `+scores/`                                    |
+| `+evidence/`            | `+cache/`, or `+local/+evidence/` with Git files | `+transcript.jsonl`, `+evidence.json`, `+databases/`, `+workspace/`, `+blobs/`, `+details.json`, and `+scores/`                                                   |
 | Resume Data             | `+local/+recordings/`                            | `+resume.json`, `+history.jsonl`, `+workspace/`, and `+databases/` of a Recording                                                                                 |
 
 - Only finished Sessions and finished scores are stored. A Session is stored as soon as it ends. That is before grading. A stop during grading therefore keeps it. The next Invocation only grades it again.
 - An Attempt whose Session ended with an error result is never reused. Its error can come from the Harness, the API, or the network. It stays in the Store since its Observation counts.
 - The Evidence of a Session has these parts. A Code Grader derives the trace in memory from them.
-  - `+events.jsonl` holds the events of every thread. It points to inline files in `+blobs/` by a relative path. A blob has its digest as its name.
-  - `+evidence.json` holds the threads, the known gaps, the skill runs, and the Fake Server calls.
-  - `+messages.jsonl` holds the main conversation.
+  - `+transcript.jsonl` holds the Transcript with one step per line. It points to inline files in `+blobs/` by a relative path. A blob has its digest as its name.
+  - `+evidence.json` holds the agents with their skill runs, the known gaps, and the names of the connected Fake Servers.
   - `+workspace/` holds only the files that the Session created or modified. A large file of the start is never copied.
 - Nothing in `+cache/` is compressed. Git compresses it and finds equal files itself.
 - The raw logs of a Session go to `.ascendo/+local/+logs/<harness>/`. They hold the SDK stream and the native history of each thread. No Grader and no Judge reads them.
 - The Resume Data shares its history with the raw logs and its databases with the Evidence through hard links. Nothing changes these files. The history stays when `asc clean` deletes the logs.
-- The Harness reads a log line by line. The Runner stores each event and each inline file at once. The size of a log does not decide how much memory a Session needs.
+- The Harness reads a log line by line. The Runner stores each inline file at once. It holds the steps in memory until the Session is stored.
 
 ### Private Data
 

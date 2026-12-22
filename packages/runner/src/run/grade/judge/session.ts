@@ -1,59 +1,29 @@
-import type { Thread, Trace } from '@ascendo/core';
+import type { AgentInfo, Trace } from '@ascendo/core';
 import type { Writable } from 'type-fest';
 
-import {
-	CALLS,
-	EVENTS,
-	JUDGE_RENDERING,
-	type EvidenceIndex,
-	type IndexedThread,
-	type SessionEvidence,
-} from '#run/grade/evidence.ts';
+import { JUDGE_RENDERING, type EvidenceIndex, type SessionEvidence } from '#run/grade/evidence.ts';
 
-type EvidenceTrace = Pick<Trace, 'main' | 'threads' | 'toolUses' | 'dispatches' | 'gaps'>;
+type IndexedTrace = Pick<Trace, 'session' | 'main' | 'transcript' | 'agents' | 'gaps'>;
 
-export type SessionProjection = ReturnType<typeof projectSession>;
-
-/** The trace already resolved ambiguous Tool IDs and ordered the dispatches. */
-export function projectSession(
-	{ main, threads: known, toolUses, dispatches, gaps }: EvidenceTrace,
+/** The index of the Judge. The transcript has a file of its own. */
+export function indexSession(
+	{ session, main, transcript, agents: known, gaps }: IndexedTrace,
 	databases: EvidenceIndex['databases'],
 ) {
-	const links = new Map<string, number[]>();
-	for (const { request, dispatches } of toolUses.values()) {
-		if (typeof request.threadId === 'undefined') continue;
-		for (const call of dispatches) {
-			if (typeof call.threadId === 'undefined') {
-				links.getOrInsert(request.threadId, []).push(call.dispatch);
-			}
-		}
+	const agents: AgentInfo[] = [];
+	for (const { transcript: _, ...agent } of known.values()) agents.push(agent);
+
+	const truncated: number[] = [];
+	for (const step of transcript) {
+		if (step.type === 'tool' && step.truncated === true) truncated.push(step.order.start);
 	}
 
-	const all = new Map<string, Thread>(known);
-
-	if (typeof main === 'string') all.getOrInsert(main, { id: main });
-
-	const threads = all
-		.values()
-		.map(thread => indexedThread(thread, links.get(thread.id)))
-		.toArray();
-
-	const current: Writable<SessionEvidence> = { threads, gaps, events: EVENTS, calls: CALLS };
+	const current: Writable<SessionEvidence> = { session, agents, gaps, truncated };
 	if (typeof main === 'string') current.main = main;
-
-	const index: EvidenceIndex = {
+	return {
 		version: JUDGE_RENDERING,
 		current,
 		ancestors: { available: false, reason: 'Only the current Run is included.' },
 		databases,
-	};
-	const text = JSON.stringify(index);
-	const calls = dispatches.map(call => `${JSON.stringify(call)}\n`).join('');
-	return { text, calls };
-}
-
-function indexedThread(thread: Thread, dispatches?: readonly number[]) {
-	const row: Writable<IndexedThread> = { ...thread };
-	if (typeof dispatches !== 'undefined') row.dispatches = dispatches;
-	return row;
+	} satisfies EvidenceIndex;
 }

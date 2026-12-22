@@ -1,68 +1,55 @@
-import { mkdir, open, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
 import { decodeLines } from '@ascendo/adapter/evidence';
 import { readLines } from '@ascendo/adapter/lines';
 import { copyRedacted } from '@ascendo/adapter/redact';
 import { settleAll } from '@ascendo/adapter/settle';
-import type { BlobPart, CallRecord, Dispatch, ServerTool, TraceEvent } from '@ascendo/core';
+import type { BlobPart, CallRecord, OutputPart, ServerTool, Step, ToolStep } from '@ascendo/core';
 import type {
-	EvidenceSink,
 	HarnessSessions,
 	HistoryLog,
 	History,
 	SessionLogs,
+	SessionRecord,
 } from '@ascendo/core/harness';
 import type { Writable } from 'type-fest';
 import { z } from 'zod';
 
 import type { AgentResult } from '#run/agent/index.ts';
-import { skillsOf } from '#run/invoked.ts';
 import type { PathMap } from '#run/paths/index.ts';
 import { forEachInPool } from '#run/pool/index.ts';
 import { RecordedResult } from '#run/servers/tools/parse.ts';
+import { SessionDescription } from '#run/session.ts';
 import { writeChanges, writeDatabases, type WorldState } from '#run/snapshot.ts';
+import { TranscriptBuilder } from '#run/transcript/index.ts';
 
-import { StoredActivity, StoredEvent } from './events.ts';
-import { filesOf, type EvidenceFiles } from './files.ts';
-import { StoredMessage } from './messages.ts';
+import { filesOf } from './files.ts';
+import { StoredAgent, StoredGap, StoredStep } from './schema.ts';
 
 /** The thread histories of a Session beside its raw log. */
 const HISTORIES = '+histories';
 
 export { filesOf } from './files.ts';
 
-const Call = z.strictObject({
-	attempt: z.int().positive(),
-	dispatch: z.int().positive(),
-	returned: z.int().positive(),
-	toolUseId: z.string().exactOptional(),
-	threadId: z.string().exactOptional(),
-	input: z.unknown(),
-	result: RecordedResult,
-}) satisfies z.ZodType<CallRecord<unknown, unknown>>;
-
 const Manifest = z.strictObject({
+	session: SessionDescription,
 	main: z.string().exactOptional(),
-	activity: StoredActivity,
-	skills: z.array(
-		z.strictObject({
-			plugin: z.string().exactOptional(),
-			name: z.string(),
-			threadId: z.string().exactOptional(),
-		}),
-	),
-	calls: z.record(z.string(), z.record(z.string(), z.array(Call))),
+	servers: z.array(z.string()),
+	agents: z.array(StoredAgent),
+	gaps: z.array(StoredGap),
 });
 
 interface CapturedSession
-	extends Pick<AgentResult, 'raw' | 'outcome' | 'calls' | 'changes'>, WorldState {
+	extends Pick<AgentResult, 'raw' | 'session' | 'outcome' | 'calls' | 'changes'>, WorldState {
 	/** The kept history of each thread. */
 	readonly histories: readonly History[];
 }
 
 interface Capture extends Pick<HarnessSessions, 'normalize'> {
 	readonly scrub: PathMap;
+	/** Sees each record of the Harness. */
+	readonly observe: (record: SessionRecord) => void;
 }
 
 /**
@@ -88,20 +75,21 @@ export async function keepHistories(
 
 /**
  * Write everything that grades a session. The Harness reads its own formats here once. Returns where
- * each part is.
+ * each part is and the known gaps.
  */
 export async function writeEvidence(
 	staging: string,
 	{
 		raw,
+		session: described,
 		histories,
-		outcome: { main, invoked, messages },
+		outcome: { main, invoked },
 		calls,
 		changes,
 		workspace,
 		worlds,
 	}: CapturedSession,
-	{ normalize, scrub }: Capture,
+	{ normalize, scrub, observe }: Capture,
 ) {
 	const session: Writable<SessionLogs> = {
 		log: mappedLines.bind(null, raw, scrub),
@@ -117,40 +105,45 @@ export async function writeEvidence(
 	if (typeof main === 'string') session.main = main;
 
 	const parts = filesOf(staging);
-	const { threads, gaps } = await writeEvents(
-		parts,
-		async sink => await normalize(session, toolsOf(calls).toArray(), sink),
-	);
-	const manifest = scrub(
-		JSON.stringify({ main, activity: { threads, gaps }, skills: skillsOf(invoked), calls }),
-	);
+	const builder = new TranscriptBuilder();
+	const { threads, gaps } = await normalize(session, toolsOf(calls).toArray(), {
+		record(record) {
+			observe(record);
+			builder.add(record);
+		},
+		// No inline file stays in memory.
+		async blob(path, bytes) {
+			await mkdir(parts.blobs, { recursive: true });
+			await writeFile(join(dirname(parts.blobs), path), bytes);
+		},
+	});
+
+	const { transcript, agents } = builder.finish({
+		main,
+		threads,
+		// The Harness reads scrubbed logs. Neither of these comes from them.
+		invoked: scrubbedNames(invoked, scrub),
+		calls: scrubbedCalls(calls, scrub),
+	});
 	await settleAll([
 		writeFile(
-			parts.messages,
-			messages.values().map(message => scrub(jsonLine(message))),
+			parts.transcript,
+			transcript.values().map(step => `${JSON.stringify(step)}\n`),
 		),
 		writeDatabases(parts.databases, worlds),
 		writeChanges(parts.workspace, workspace, changes),
-		writeFile(parts.manifest, manifest),
+		writeFile(
+			parts.manifest,
+			JSON.stringify({
+				session: { ...described, errors: described.errors.map(scrub) },
+				main,
+				servers: Object.keys(calls),
+				agents,
+				gaps,
+			}),
+		),
 	]);
-	return parts;
-}
-
-/** Each event and each inline file goes to its place at once. None of them stays in memory. */
-async function writeEvents<Result>(
-	{ events, blobs }: Pick<EvidenceFiles, 'events' | 'blobs'>,
-	fill: (sink: EvidenceSink) => Promise<Result>,
-) {
-	await using file = await open(events, 'w');
-	return await fill({
-		async event(event) {
-			await file.appendFile(jsonLine(event));
-		},
-		async blob(path, bytes) {
-			await mkdir(blobs, { recursive: true });
-			await writeFile(join(dirname(blobs), path), bytes);
-		},
-	});
+	return { ...parts, gaps };
 }
 
 /** Each Tool that the Session got. This includes a Tool without a call. */
@@ -164,8 +157,42 @@ function toolsOf(calls: AgentResult['calls']) {
 		);
 }
 
-function jsonLine(value: unknown) {
-	return `${JSON.stringify(value)}\n`;
+function* scrubbedNames(invoked: AgentResult['outcome']['invoked'], scrub: PathMap) {
+	for (const run of invoked) yield { ...run, name: scrub(run.name) };
+}
+
+function scrubbedCalls(calls: AgentResult['calls'], scrub: PathMap) {
+	const servers: Record<string, Record<string, CallRecord<unknown, unknown>[]>> = {};
+	for (const [server, listing] of Object.entries(calls)) {
+		const tools: Record<string, CallRecord<unknown, unknown>[]> = {};
+		for (const [tool, records] of Object.entries(listing)) {
+			tools[tool] = scrubbedRecords(records, scrub).toArray();
+		}
+		servers[server] = tools;
+	}
+	return servers;
+}
+
+function* scrubbedRecords(records: Iterable<CallRecord<unknown, unknown>>, scrub: PathMap) {
+	for (const { input, result, ...call } of records) {
+		yield {
+			...call,
+			input: withTexts(input, scrub),
+			result: RecordedResult.parse(withTexts(result, scrub)),
+		} satisfies CallRecord<unknown, unknown>;
+	}
+}
+
+/** The JSON value with every text and every key mapped. */
+// oxlint-disable-next-line slopstopper/no-unknown-returns -- the value of a tool can have any shape
+function withTexts(value: unknown, map: PathMap): unknown {
+	if (typeof value === 'string') return map(value);
+	if (Array.isArray(value)) return value.map(item => withTexts(item, map));
+	return typeof value !== 'object' || value === null
+		? value
+		: Object.fromEntries(
+				Object.entries(value).map(([key, item]) => [map(key), withTexts(item, map)]),
+			);
 }
 
 /**
@@ -173,35 +200,23 @@ function jsonLine(value: unknown) {
  * `restore`.
  */
 export async function readEvidence(directory: string, restore: PathMap) {
-	const {
-		manifest: manifestFile,
-		events: eventsFile,
-		messages: messagesFile,
-	} = filesOf(directory);
-	const [manifest, events, messages] = await Promise.all([
+	const { manifest: manifestFile, transcript: transcriptFile } = filesOf(directory);
+	const [manifest, transcript] = await Promise.all([
 		readPart(manifestFile, async () => {
 			const value: unknown = JSON.parse(restore(await readFile(manifestFile, 'utf8')));
 			return Manifest.parse(value);
 		}),
-		readPart(eventsFile, async () => await readRows(eventsFile, restore, StoredEvent)),
-		readPart(messagesFile, async () => await readRows(messagesFile, restore, StoredMessage)),
+		readPart(
+			transcriptFile,
+			async () =>
+				await Array.fromAsync(
+					decodeLines(mappedLines(transcriptFile, restore), value =>
+						locateBlobs(directory, StoredStep.parse(value)),
+					),
+				),
+		),
 	]);
-
-	const { activity, calls, ...identity } = manifest;
-	const dispatches: Dispatch[] = [];
-	for (const [server, listing] of Object.entries(calls)) {
-		for (const [tool, records] of Object.entries(listing)) {
-			for (const call of records) dispatches.push({ ...call, server, tool });
-		}
-	}
-
-	return {
-		...identity,
-		messages,
-		calls,
-		dispatches,
-		activity: { ...activity, events: events.map(locateBlobs.bind(null, directory)) },
-	};
+	return { ...manifest, transcript };
 }
 
 /** The stored text of the file is the wire format of this package. Only a defect breaks it. */
@@ -211,12 +226,6 @@ async function readPart<Part>(file: string, read: () => Promise<Part>) {
 	} catch (error) {
 		throw new TypeError(`Invalid session evidence \`${file}\`.`, { cause: error });
 	}
-}
-
-async function readRows<Row>(file: string, restore: PathMap, schema: z.ZodType<Row>) {
-	return await Array.fromAsync(
-		decodeLines(mappedLines(file, restore), value => schema.parse(value)),
-	);
 }
 
 /** The stored lines of a file as a reader on this machine sees them. */
@@ -229,26 +238,34 @@ async function* mappedLines(file: string, map: PathMap) {
 }
 
 /** The Store can move. It thus keeps each path relative to the entry. */
-export function locateBlobs(directory: string, event: TraceEvent): TraceEvent {
-	switch (event.kind) {
-		case 'content':
-			return event.content.type === 'blob'
-				? { ...event, content: locate(directory, event.content) }
-				: event;
-		case 'completion':
-			return typeof event.output === 'undefined'
-				? event
-				: {
-						...event,
-						output: event.output.map(part =>
-							part.type === 'blob' ? locate(directory, part) : part,
-						),
-					};
-		case 'request':
-		case 'agent':
+export function locateBlobs(directory: string, step: Step): Step {
+	switch (step.type) {
+		case 'attachment':
+			return step.file.type === 'blob'
+				? { ...step, file: locate(directory, step.file) }
+				: step;
+		case 'tool': {
+			const { output = [], shown = [] } = step;
+			if (!hasBlob(output) && !hasBlob(shown)) return step;
+
+			const located: Writable<ToolStep> = { ...step };
+			if (output.length > 0) located.output = locateParts(directory, output);
+			if (shown.length > 0) located.shown = locateParts(directory, shown);
+			return located;
+		}
+		case 'message':
+		case 'thinking':
 		case 'compaction':
-			return event;
+			return step;
 	}
+}
+
+function hasBlob(parts: readonly OutputPart[]) {
+	return parts.some(({ type }) => type === 'blob');
+}
+
+function locateParts(directory: string, parts: readonly OutputPart[]) {
+	return parts.map(part => (part.type === 'blob' ? locate(directory, part) : part));
 }
 
 function locate(directory: string, part: BlobPart) {

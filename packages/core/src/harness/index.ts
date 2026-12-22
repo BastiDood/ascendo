@@ -3,8 +3,9 @@ import type { JsonObject, UnknownRecord } from 'type-fest';
 
 import type { TriggerKind } from '#contract/grade.ts';
 import type { Runtime } from '#contract/runtimes.ts';
-import type { Activity, Message, SkillRun, ServerTool, TraceEvent } from '#contract/trace.ts';
+import type { EvidenceGap, ServerTool, SkillRun } from '#contract/trace.ts';
 
+import type { SessionRecord, Thread } from './records.ts';
 import type { HarnessDescription, Totals } from './session.ts';
 import type { ToolServer } from './tools.ts';
 
@@ -126,8 +127,6 @@ export interface History extends ResumableHistory {
 export interface AgentOutcome {
 	readonly main?: string;
 	readonly histories: readonly History[];
-	/** The main thread, starting with the prompt. */
-	readonly messages: readonly Message[];
 	/**
 	 * One entry for each run of a skill or an agent on any thread of the session, subagents included.
 	 * The Runner reads the skills and the triggers of the run from it.
@@ -142,29 +141,8 @@ export interface AgentOutcome {
 	readonly recording?: ResumableHistory;
 	/** The provider reported that it dropped reasoning of the history that this session continues. */
 	readonly lostReasoning?: boolean;
-	/** What the session read of the plugins under test. The Runner derives the excerpts that it observed from it. */
-	readonly observed: SessionReads;
-}
-
-/**
- * What a session read of the plugins under test as its harness recorded it. The Runner matches the calls
- * and the outputs against the roots of the plugins; the adapter parses none of them.
- */
-export interface SessionReads {
-	/** The excerpts that the harness loaded without a path: invoked or injected skills, agents, and commands. */
-	readonly excerpts: readonly ExcerptId[];
-	/** The plugins whose loaded content the adapter could not map to an excerpt. */
-	readonly whole: readonly string[];
-	/**
-	 * The text of the input of each tool call of every thread, subagents included: the tool name and
-	 * its full input (JSON or raw), working directory included where the harness records one. A
-	 * harness that attaches the files that a typed prompt mentions also gives each typed prompt.
-	 */
-	readonly calls: readonly string[];
-	/** The text of the output of each tool call that can name the paths that it touched, such as a search or a subagent's report. */
-	readonly outputs: readonly string[];
-	/** The adapter could not account for every tool call of the session. The session therefore observed every loaded plugin whole. */
-	readonly opaque: boolean;
+	/** The session named a skill or an agent that the adapter could not map. It can be any of a loaded plugin. */
+	readonly unmapped?: true;
 }
 
 /**
@@ -173,6 +151,7 @@ export interface SessionReads {
  * wrote it.
  */
 export interface Invoked extends SkillRun {
+	readonly threadId?: string;
 	readonly kind: TriggerKind;
 	readonly excerpt?: ExcerptId;
 }
@@ -221,19 +200,22 @@ export interface SessionLogs extends Pick<AgentOutcome, 'main'> {
 	readonly histories: readonly HistoryLog[];
 }
 
-/** Receives the trace of one session piece by piece. */
+/** Receives one session piece by piece. */
 export interface EvidenceSink {
-	readonly event: (event: TraceEvent) => Promise<void>;
+	readonly record: (record: SessionRecord) => void;
 	/** The bytes of a file by the `path` of its part, which starts with `+blobs/`. */
 	readonly blob: (path: string, bytes: Uint8Array) => Promise<void>;
 }
 
 /** What only the whole session tells. */
-export type SessionIndex = Pick<Activity, 'threads' | 'gaps'>;
+export interface SessionIndex {
+	readonly threads: readonly Thread[];
+	readonly gaps: readonly EvidenceGap[];
+}
 
 export interface HarnessSessions {
 	/**
-	 * Reads the formats of the harness into the trace that graders and judges share. The Runner calls
+	 * Reads the formats of the harness into records. The Runner joins them into the transcript. The Runner calls
 	 * it once when a session ends. Nothing reads the formats again after that.
 	 */
 	readonly normalize: (
@@ -379,6 +361,17 @@ export type {
 	TextContent,
 } from '#contract/mcp.ts';
 export { CONTENT_TAG, ERROR_TAG, STRUCTURED_TAG } from '#contract/tags.ts';
+export type {
+	CompactionRecord,
+	Content,
+	ContentRecord,
+	SessionRecord,
+	Thread,
+	ThreadRecord,
+	ToolCompletion,
+	ToolInput,
+	ToolRequest,
+} from './records.ts';
 export type { ResourceServer } from './resources.ts';
 export type { TokenUsage } from '#contract/trace.ts';
 export { SessionDescription, Totals, type HarnessDescription } from './session.ts';

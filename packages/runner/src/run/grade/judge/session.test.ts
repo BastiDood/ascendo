@@ -1,63 +1,62 @@
+import type { ToolStep } from '@ascendo/core';
 import { expect, test } from 'vitest';
 
-import { createTrace } from '#run/trace.ts';
+import { StoredAgent, StoredStep } from '#run/evidence/schema.ts';
+import { createTrace } from '#run/trace/index.ts';
 
-import { projectSession } from './session.ts';
+import { SESSION_SCHEMA, STEP_SCHEMA } from './schema.ts';
+import { indexSession } from './session.ts';
 
-const databases = { available: true, value: {} } as const;
-const request = {
-	server: 'catalog',
-	tool: 'lookup',
-	toolUseId: 'query',
-	attempt: 1,
-	dispatch: 1,
-	returned: 4,
-	input: { query: 'pencil' },
-	result: { type: 'structured', value: { quantity: 3 } },
-} as const;
-const failed = {
-	...request,
-	attempt: 2,
-	dispatch: 2,
-	returned: 3,
-	toolUseId: 'failed',
-	result: { type: 'error', text: 'denied' },
-} as const;
-const event = {
-	kind: 'request',
-	format: 'json',
-	position: { source: { kind: 'log' }, line: 1, block: 0 },
-	threadId: '../child',
-	toolUseId: 'query',
-	name: 'lookup',
-	input: request.input,
-} as const;
-const child = { id: event.threadId, parentId: 'root', parentToolUseId: 'spawn' };
-const trace = createTrace({
-	main: 'root',
-	messages: [],
-	calls: {},
-	skills: [],
-	dispatches: [failed, request],
-	activity: {
-		threads: [child],
-		events: [event],
-		gaps: [{ kind: 'missing-transcript', threadId: 'root' }],
-	},
+const CUT = {
+	order: { start: 3, end: 4 },
+	agentId: 'main',
+	type: 'tool',
+	id: 'log',
+	name: 'CommandExecution',
+	truncated: true,
+} satisfies ToolStep;
+
+test('the index names each agent without its steps and each cut output', () => {
+	expect.assertions(1);
+
+	const agents = [{ id: 'main', skills: [], horizons: [{ order: 2, agents: { child: 1 } }] }];
+	const gaps = [{ kind: 'missing-transcript', agentId: 'child' }] as const;
+	const trace = createTrace({
+		session: { errors: [] },
+		main: 'main',
+		transcript: [CUT],
+		agents,
+		gaps,
+	});
+	expect(indexSession(trace, { available: true, value: {} })).toMatchObject({
+		current: { session: { errors: [] }, main: 'main', agents, gaps, truncated: [3] },
+	});
 });
 
-test('a delegated lookup retains its arguments, result, and return order without a main transcript', () => {
-	expect.assertions(2);
-	const { text, calls } = projectSession(trace, databases);
-	const evidence: unknown = JSON.parse(text);
-	expect(evidence).toMatchObject({
-		current: {
-			main: 'root',
-			threads: [{ ...child, dispatches: [1] }, { id: 'root' }],
-			gaps: [{ kind: 'missing-transcript', threadId: 'root' }],
-			events: '+events.jsonl',
-			calls: '+calls.jsonl',
-		},
-	});
-	expect(calls).toBe([request, failed].map(call => `${JSON.stringify(call)}\n`).join(''));
+test('the Judge gets every field of the stored shapes with the causal rules', () => {
+	expect.assertions(6);
+
+	const step: unknown = JSON.parse(STEP_SCHEMA);
+	expect(step).toHaveProperty('description', StoredStep.description);
+	expect(STEP_SCHEMA).toContain(
+		'Never compare the numbers or the times of two different agents.',
+	);
+
+	const times = [
+		'queuedAt',
+		'receivedAt',
+		'writtenAt',
+		'requestedAt',
+		'startedAt',
+		'endedAt',
+		'returnedAt',
+	];
+	expect(times.filter(time => !STEP_SCHEMA.includes(`"${time}"`))).toStrictEqual([]);
+
+	const lost = Object.keys(StoredAgent.shape).filter(
+		field => !SESSION_SCHEMA.includes(`"${field}"`),
+	);
+	expect(lost).toStrictEqual([]);
+	expect(SESSION_SCHEMA).toContain('Never claim an order then.');
+	expect(STEP_SCHEMA).not.toContain('additionalProperties');
 });

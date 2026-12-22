@@ -168,8 +168,14 @@ export type CallResult<Value> = TextResult | StructuredResult<Value> | ErrorResu
 export type RecordedCall<T> = CallRecord<InputOf<T>, ValueOf<T>>;
 
 export interface CallRecord<Input, Value> {
+	/** The place of the acceptance among all calls of the Session. */
 	readonly dispatch: number;
+	/** The place of the answer in the same count. */
 	readonly returned: number;
+	/** When the Fake Server accepted the call. */
+	readonly dispatchedAt: string;
+	/** When the Fake Server had answered. */
+	readonly returnedAt: string;
 	readonly threadId?: string;
 	readonly toolUseId?: string;
 	readonly attempt: number;

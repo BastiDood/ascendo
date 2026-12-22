@@ -1,4 +1,4 @@
-import { rename, writeFile } from 'node:fs/promises';
+import { appendFile } from 'node:fs/promises';
 
 import {
 	getSessionMessages,
@@ -7,7 +7,7 @@ import {
 	type SDKUserMessage,
 	type SessionMessage,
 } from '@anthropic-ai/claude-agent-sdk';
-import { decodeLines } from '@ascendo/adapter/evidence';
+import { decodeLines, metadata } from '@ascendo/adapter/evidence';
 import { readLines } from '@ascendo/adapter/lines';
 import { redact } from '@ascendo/adapter/redact';
 import type { History } from '@ascendo/core/harness';
@@ -18,6 +18,14 @@ import type { StartedAgent } from '#session/record.ts';
 
 /** A message of the conversation that the stream left out. */
 export type MissedMessage = MissedReply | MissedInput;
+
+/** A text that Claude Code added to the instructions of the model. */
+export interface MissedContext extends Origin {
+	readonly type: 'context';
+	/** What Claude Code calls the text. */
+	readonly label: string;
+	readonly text: string;
+}
 
 interface MissedReply
 	extends
@@ -30,10 +38,15 @@ interface Origin extends Partial<Pick<SDKAssistantMessage, 'agent_id' | 'subagen
 	readonly uuid: string;
 	readonly session_id: string;
 	readonly parent_tool_use_id: null;
+	/** When the model got the message. */
+	readonly timestamp?: string;
+	/** When the message began to wait for the model. */
+	readonly queuedAt?: string;
+	/** The next message of the thread that the stream holds. It gives this one its place. */
+	readonly before?: string;
+	/** Who wrote a message that Claude Code added. */
+	readonly origin?: MessageOrigin;
 }
-
-/** The missed messages by the ID of the streamed message that they follow. */
-export type Missed = ReadonlyMap<string, readonly MissedMessage[]>;
 
 interface StoredSession {
 	readonly session: string;
@@ -51,7 +64,7 @@ export async function readMissed({ session, histories, started, streamed }: Stor
 	const agents = new Map<string, StartedAgent>();
 	for (const agent of started) agents.set(agent.id, agent);
 
-	const missed = new Map<string, MissedMessage[]>();
+	const missed: (MissedMessage | MissedContext)[] = [];
 	for (const { id, file } of histories) {
 		const agent = agents.get(id);
 		// The stream holds the prompt of a session. Whatever comes before it belongs to a recording.
@@ -61,78 +74,132 @@ export async function readMissed({ session, histories, started, streamed }: Stor
 		const entries = await Array.fromAsync(decodeLines(readLines(file), decodeEntry));
 		// oxlint-disable-next-line no-await-in-loop -- as above
 		const messages = await conversationOf(session, entries, agent);
-		for (const { after, message } of missedIn(messages, streamed, agent)) {
-			missed.getOrInsert(after, []).push(message);
+		const known = { messages, streamed, facts: factsOf(entries) };
+		for (const message of missedIn(entries, known, agent)) {
+			missed.push(message);
 		}
 	}
-	return missed satisfies Missed;
+	return missed;
 }
 
-/** The conversation in the order of the stream with each missed message in its place. */
-export function* completed<Message extends Streamed>(streamed: Iterable<Message>, missed: Missed) {
-	for (const message of streamed) {
-		yield message;
-		if (typeof message.uuid !== 'string') continue;
-
-		const messages = missed.get(message.uuid);
-		if (typeof messages !== 'undefined') yield* messages;
-	}
-}
-
-interface Streamed {
-	readonly uuid?: string;
-}
-
-/** The raw log holds the same conversation. The normalization of the events reads only the log. */
-export async function completeLog(raw: string, missed: Missed, secret: string) {
-	const complete = `${raw}.complete`;
-	await writeFile(complete, completedLines(raw, missed, secret));
-	await rename(complete, raw);
-}
-
-async function* completedLines(raw: string, missed: Missed, secret: string) {
-	for await (const line of readLines(raw)) {
-		yield `${line}\n`;
-		const value: unknown = JSON.parse(line);
-		const { uuid } = Entry.parse(value);
-		if (typeof uuid !== 'string') continue;
-
-		const messages = missed.get(uuid);
-		if (typeof messages === 'undefined') continue;
-		for (const message of messages) {
-			yield `${redact(JSON.stringify(message), secret)}\n`;
-		}
-	}
-}
-
-/** A thread that the stream leaves out as a whole follows the message before its start. */
-export function* missedIn(
-	messages: Iterable<SessionMessage>,
-	streamed: ReadonlySet<string | undefined>,
-	agent?: StartedAgent,
+/** The normalization reads only the log. */
+export async function completeLog(
+	raw: string,
+	missed: readonly (MissedMessage | MissedContext)[],
+	secret: string,
 ) {
-	let after = agent?.after;
-	for (const { type, uuid, session_id, message } of messages) {
-		if (streamed.has(uuid)) {
-			after = uuid;
+	await appendFile(
+		raw,
+		missed.values().map(message => `${redact(JSON.stringify(message), secret)}\n`),
+	);
+}
+
+interface KnownMessages extends Pick<StoredSession, 'streamed'> {
+	/** The messages of the conversation by ID. A history can also hold abandoned ones. */
+	readonly messages: ReadonlyMap<string, SessionMessage>;
+	readonly facts: ReadonlyMap<string, MessageFacts>;
+}
+
+/** What the SDK drops from each message. */
+type MessageFacts = Pick<Origin, 'timestamp' | 'queuedAt' | 'origin'>;
+
+/**
+ * By the ID of the message. A message that waited while the model worked is an attachment with that ID. Its
+ * own time is the one at which it began to wait. Another row tells when it left the queue.
+ */
+export function factsOf(entries: Iterable<StoredEntry>) {
+	const facts = new Map<string, Writable<MessageFacts>>();
+	for (const { uuid, commandUuid, reason, timestamp, origin, attachment } of entries) {
+		if (typeof commandUuid === 'string') {
+			if (reason !== 'absorbed_mid_turn') continue;
+			Object.assign(
+				facts.getOrInsertComputed(commandUuid, () => ({})),
+				metadata({ timestamp }),
+			);
 			continue;
 		}
-		if (typeof after === 'undefined' || type === 'system') continue;
 
-		const origin: Writable<Origin> = { uuid, session_id, parent_tool_use_id: null };
+		const id = attachment?.source_uuid ?? uuid;
+		const author = attachment?.origin ?? origin;
+		if (typeof id === 'undefined') continue;
+
+		const fact = facts.getOrInsertComputed(id, () => ({}));
+		Object.assign(
+			fact,
+			typeof attachment?.source_uuid === 'string'
+				? metadata({ queuedAt: timestamp })
+				: metadata({ timestamp }),
+		);
+		if (typeof author !== 'undefined') {
+			const { kind, from, runId = attachment?.runId } = author;
+			fact.origin = { kind, ...metadata({ from, runId }) };
+		}
+	}
+	return facts;
+}
+
+/** The stream leaves out some messages of a thread or the whole thread of an agent. */
+export function* missedIn(
+	entries: Iterable<StoredEntry>,
+	{ messages, streamed, facts }: KnownMessages,
+	agent?: StartedAgent,
+) {
+	// What comes before the first message of the stream belongs to a recording.
+	let began = typeof agent !== 'undefined';
+	const waiting: Writable<MissedMessage | MissedContext>[] = [];
+	for (const { uuid: id, sessionId = '', attachment, rendered } of entries) {
+		const uuid = attachment?.source_uuid ?? id;
+		if (typeof uuid === 'undefined') continue;
+		if (streamed.has(uuid)) {
+			began = true;
+			for (const missed of waiting) {
+				missed.before = uuid;
+				yield missed;
+			}
+			waiting.length = 0;
+			continue;
+		}
+		if (!began) continue;
+
+		const message = messages.get(uuid);
+		const origin: Writable<Origin> = {
+			...facts.get(uuid),
+			uuid,
+			session_id: message?.session_id ?? sessionId,
+			parent_tool_use_id: null,
+		};
 		if (typeof agent !== 'undefined') {
 			origin.agent_id = agent.id;
 			origin.subagent_type = agent.type;
 		}
 
-		yield {
-			after,
-			message:
-				type === 'assistant'
-					? ({ ...origin, type, message: Reply.parse(message) } satisfies MissedReply)
-					: ({ ...origin, type, message: Input.parse(message) } satisfies MissedInput),
-		};
+		if (typeof message === 'undefined') {
+			const text = rendered?.map(({ content }) => content).join('\n') ?? '';
+			if (typeof attachment === 'undefined' || text === '') continue;
+			waiting.push({ ...origin, type: 'context', label: attachment.type, text });
+			continue;
+		}
+
+		switch (message.type) {
+			case 'assistant':
+				waiting.push({
+					...origin,
+					type: message.type,
+					message: Reply.parse(message.message),
+				});
+				break;
+			case 'user':
+				waiting.push({
+					...origin,
+					type: message.type,
+					message: Input.parse(message.message),
+				});
+				break;
+			case 'system':
+				break;
+		}
 	}
+	yield* waiting;
 }
 
 /** The SDK types a stored message as `unknown`. The stream types the same message. */
@@ -143,10 +210,37 @@ function isMessage(value: unknown) {
 	return typeof value === 'object' && value !== null && 'content' in value;
 }
 
+const StoredOrigin = z.looseObject({
+	kind: z.string(),
+	/** The subagent that sent a `peer` message. */
+	from: z.string().exactOptional(),
+	/** The run of the task that a `task-notification` is about. */
+	runId: z.string().exactOptional(),
+});
+
+type MessageOrigin = z.infer<typeof StoredOrigin>;
+
 const Entry = z.looseObject({
 	type: z.string(),
 	subtype: z.string().exactOptional(),
 	uuid: z.string().exactOptional(),
+	sessionId: z.string().exactOptional(),
+	/** What the model reads of an attachment. */
+	rendered: z.array(z.looseObject({ content: z.string() })).exactOptional(),
+	timestamp: z.string().exactOptional(),
+	/** The queued message that this row is about. */
+	commandUuid: z.string().exactOptional(),
+	/** Why that message left the queue. */
+	reason: z.string().exactOptional(),
+	origin: StoredOrigin.exactOptional(),
+	attachment: z
+		.looseObject({
+			type: z.string(),
+			source_uuid: z.string().exactOptional(),
+			runId: z.string().exactOptional(),
+			origin: StoredOrigin.exactOptional(),
+		})
+		.exactOptional(),
 });
 
 type StoredEntry = z.infer<typeof Entry>;
@@ -174,7 +268,7 @@ async function conversationOf(
 	for (const message of await readPart(session, entries, agent)) {
 		messages.getOrInsert(message.uuid, message);
 	}
-	return messages.values();
+	return messages;
 }
 
 /** The store hands over the lines of the file. Otherwise, the SDK finds the file by a variable of the process. */

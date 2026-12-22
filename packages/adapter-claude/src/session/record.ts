@@ -13,11 +13,11 @@ export interface StartedAgent {
 	readonly id: string;
 	/** The resolved name. An agent of a plugin has the name `<plugin>:<name>`. */
 	readonly type: string;
-	/** The last message of the stream before the start. */
-	readonly after: string | undefined;
 }
 
 export interface RecordedSession {
+	/** The ID of the message with the prompt. */
+	readonly prompt: string;
 	readonly started: readonly StartedAgent[];
 	readonly messages: readonly SDKMessage[];
 	/** Absent when the session never started. */
@@ -31,10 +31,15 @@ export interface RecordedSession {
 
 /** What the messages of one session reported, observed one message at a time. */
 export class SessionRecord {
+	readonly #prompt: string;
 	readonly #messages: SDKMessage[] = [];
 	readonly #started: StartedAgent[] = [];
 	#init: SDKSystemMessage | undefined;
 	#result: SDKResultMessage | undefined;
+
+	constructor(prompt: string) {
+		this.#prompt = prompt;
+	}
 
 	observe(message: SDKMessage) {
 		this.#messages.push(message);
@@ -58,9 +63,8 @@ export class SessionRecord {
 		}
 	}
 
-	start({ id, type }: Pick<StartedAgent, 'id' | 'type'>) {
-		const last = this.#messages.at(-1);
-		this.#started.push({ id, type, after: last?.uuid });
+	start(agent: StartedAgent) {
+		this.#started.push(agent);
 	}
 
 	/** The session reported a result. The result can name an error. */
@@ -72,6 +76,7 @@ export class SessionRecord {
 		const init = this.#init;
 		const result = this.#result;
 		const session: Writable<RecordedSession> = {
+			prompt: this.#prompt,
 			messages: this.#messages,
 			started: this.#started,
 			init,

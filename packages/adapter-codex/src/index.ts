@@ -5,7 +5,7 @@ import { runAgent } from './agent/index.ts';
 import { InstallManifests, type Install } from './agent/plugins/index.ts';
 import { credentialsFrom } from './credentials.ts';
 import { runJudge } from './judge.ts';
-import { normalize } from './normalize.ts';
+import { normalize } from './normalize/index.ts';
 import { scope } from './plugin/scope.ts';
 import { hostVariables, userSkills } from './session/index.ts';
 import { Overrides, Settings, VoteOverrides, type CodexSettings } from './settings.ts';
@@ -56,6 +56,7 @@ export function codex({ id = 'codex', judge, ...given }: CodexOptions) {
 				userSkills: userSkills(env),
 				manifests: new InstallManifests(),
 				installs: new Map<string, Promise<Install>>(),
+				configs: new Map<string, Promise<void>>(),
 				settings,
 			};
 			const judgeSandbox = { ...sandbox, settings: voting };

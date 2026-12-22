@@ -1,18 +1,15 @@
 import { settleAll } from '@ascendo/adapter/settle';
-import type { AgentOutcome, AgentRun, ContinuedHistory, Invoked } from '@ascendo/core/harness';
+import type { AgentOutcome, AgentRun, ContinuedHistory } from '@ascendo/core/harness';
 import type { Codex, ThreadOptions } from '@openai/codex-sdk';
 import type { Writable } from 'type-fest';
 
 import { codexFor, runTurn, sessionSettings, threadOptions, type Sandbox } from '#session/index.ts';
 
-import { invokedOf } from './invoked.ts';
-import { mentionedSkills } from './mentions.ts';
-import { sessionReads } from './observed.ts';
 import { installPlugins } from './plugins/index.ts';
 import { recordingOf, writeHistory } from './recording.ts';
 import { listRollouts } from './rollouts.ts';
 import { serveTools } from './servers.ts';
-import { normalizeItems } from './transcript.ts';
+import { readThreads } from './threads/index.ts';
 
 export async function runAgent(
 	sandbox: Sandbox,
@@ -75,43 +72,18 @@ export async function runAgent(
 	});
 
 	const rollouts = await listRollouts(state);
-	const { skills: mentioned, whole } = mentionedSkills(
-		prompt,
-		skills,
-		plugins.map(({ name }) => name),
-	);
-
-	const main = turn.threadId;
-	const { histories, children, observed, timing, delegated } = await sessionReads(
+	const { threadId: main } = turn;
+	const { histories, invoked, timing, delegated } = await readThreads({
 		rollouts,
-		main,
 		restored,
-	);
-	const places = { skills: readable, ignoreCase: process.platform === 'win32' };
-	const invoked: Invoked[] = [];
-	for (const skill of invokedOf(
-		places,
-		mentioned,
-		turn.items.values().filter(item => item.type === 'command_execution'),
-	)) {
-		invoked.push(typeof main === 'undefined' ? skill : { ...skill, threadId: main });
-	}
-
-	for (const [threadId, commands] of children) {
-		for (const skill of invokedOf(places, [], commands)) invoked.push({ ...skill, threadId });
-	}
+		main,
+		places: { skills: readable, ignoreCase: process.platform === 'win32' },
+	});
 
 	const outcome: Writable<AgentOutcome> = {
 		histories,
 		invoked,
-		messages: normalizeItems(prompt, turn.items),
-
 		session: { ...turn.session, ...timing },
-		observed: {
-			excerpts: mentioned.map(({ excerpt }) => excerpt),
-			whole,
-			...observed,
-		},
 	};
 	if (typeof main === 'string') outcome.main = main;
 	if (typeof turn.totals === 'undefined') return outcome;
@@ -119,8 +91,8 @@ export async function runAgent(
 	outcome.delegated = { usage: delegated };
 
 	// Only a completed turn leaves a rollout that a later turn can continue.
-	if (record && typeof turn.threadId !== 'undefined') {
-		outcome.recording = recordingOf(rollouts, turn.threadId);
+	if (record && typeof main !== 'undefined') {
+		outcome.recording = recordingOf(rollouts, main);
 	}
 
 	return outcome;

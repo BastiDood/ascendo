@@ -31,7 +31,7 @@ import { voteSteps } from './schedule.ts';
 import { readDatabase } from './snapshot.ts';
 import { sortVersions } from './stale.ts';
 import { Store, type StoredEntry, WITHHELD } from './store.ts';
-import { createTrace, suiteCalls } from './trace.ts';
+import { createTrace } from './trace/index.ts';
 
 interface GradeJob extends Pick<Chain<Case>, 'voteOrder'> {
 	readonly recording?: TurnJob<Turn>;
@@ -122,9 +122,11 @@ async function evaluate(graded: GradeTarget) {
 	const { job, invocation, entry } = graded;
 	const { judges, graders } = job.subject;
 	await using resources = new AsyncDisposableStack();
+	// The judges and the code graders read the same trace.
+	const session = once(readSession.bind(null, graded));
 	const evidence = once(async () => prepareEvidence(resources, await judgeInputs(graded)));
 	// Only a code grader that runs needs databases. They close when every grade settles.
-	const context = once(openContext.bind(null, graded, resources));
+	const context = once(openContext.bind(null, graded, session, resources));
 
 	const [judging, checking] = await Promise.allSettled([
 		collectGrades(judges.map(judgeSession.bind(null, graded, evidence))),
@@ -164,7 +166,7 @@ async function evaluate(graded: GradeTarget) {
 		const { directory, ddl } = evidenceOf(entry);
 		const { finals, restore } = invocation;
 		const [{ trace }, databases, workspace] = await Promise.all([
-			readSession(graded),
+			session(),
 			databaseEvidence({
 				ddl,
 				world: start.world,
@@ -183,12 +185,14 @@ async function evaluate(graded: GradeTarget) {
 	}
 }
 
-async function openContext(graded: GradeTarget, disposables: AsyncDisposableStack) {
-	const { invocation, snapshots, entry, start } = graded;
-	const { runtime, servers: suite, finals } = invocation;
+async function openContext(
+	{ invocation: { runtime, servers: suite, finals }, snapshots, entry, start }: GradeTarget,
+	session: () => Promise<GradedSession>,
+	disposables: AsyncDisposableStack,
+) {
 	const { changes } = evidenceOf(entry);
 	const [{ trace, servers }, root] = await Promise.all([
-		readSession(graded),
+		session(),
 		finals.open(entry, start, disposables),
 	]);
 	const images = await Promise.all(
@@ -300,26 +304,12 @@ async function readOrFill<Value extends JsonValue>(
 	return { value: schema.parse(restored), reused: false };
 }
 
-async function readSession({ invocation: { servers: suite, restore }, entry }: GradeTarget) {
+type GradedSession = Awaited<ReturnType<typeof readSession>>;
+
+async function readSession({ invocation: { restore }, entry }: GradeTarget) {
 	const { directory } = evidenceOf(entry);
-	const { messages, main, calls, skills, activity, dispatches } = await readEvidence(
-		directory,
-		restore,
-	);
-	return {
-		servers: Object.keys(calls),
-		trace: createTrace({
-			activity,
-			main,
-			dispatches,
-			messages,
-			calls: suiteCalls(
-				suite.values().map(({ server }) => server),
-				calls,
-			),
-			skills,
-		}),
-	};
+	const { servers, ...session } = await readEvidence(directory, restore);
+	return { servers, trace: createTrace(session) };
 }
 
 /** The votes on one session share these directories. */

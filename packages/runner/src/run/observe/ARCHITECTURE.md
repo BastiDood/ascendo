@@ -1,31 +1,36 @@
 # Observation
 
-A Session observes an on-demand Excerpt when its context can hold the Excerpt. It observes a Plugin Whole when Ascendo cannot tell which parts of the Plugin it reached. It decides this by matching the text of each tool call and its output against strings that it computed itself.
+A Session observes an on-demand Excerpt when its context can hold the Excerpt. It observes a Plugin Whole when Ascendo cannot tell which parts of the Plugin it reached. It decides this by matching the values of each tool call and its output against strings that it computed itself.
 
 ## Reads of a Session
 
-The Harness reports what a Session read:
+Observation reads the records of a Session as the Harness reports them. No adapter prepares anything else for it:
 
-- the Excerpts that the Harness loaded without a path by their IDs, `<plugin>:<part>:<path>`, such as the body of an invoked skill, an agent, or an expanded command
-- the Plugins whose loaded content the adapter could not map to an Excerpt
-- the calls: the input of each tool call of every thread, subagents included, as text. A call holds the tool name and its full input with the working directory where the Harness records one. A Harness that attaches the files that a typed prompt names also reports each typed prompt as a call.
-- the outputs: the output of each tool call that can name the paths that it touched, such as `rg -l`, `Get-ChildItem -Recurse`, the search tools of Claude Code, and the report of a subagent
-- whether the Session is opaque: the adapter could not account for every tool call of the Session
+- **Calls.** The input of each tool request and of each operation is a call. Each value of the input and each key is a text of its own. The prompt is a call too. A Harness can attach the files that a prompt names.
+- **Outputs.** Each text and each structured value of a tool output is an output. So is a message of a subagent or of a background task. Any tool can print paths.
+- **Other messages.** Every other text observes nothing. The Harness puts the directory of a skill into the text of that skill.
+- **Skills and agents.** The Harness resolves the name of each invoked skill or agent to its Excerpt, `<plugin>:<part>:<path>`. It also tells when it could not map a name.
 
-The Harness also resolves the name of each invoked skill or agent to its Excerpt.
+A Session is opaque when its records can hide a path:
+
+- a tool output holds a block that the Harness does not know
+- the Harness cut an output
+- the history of a thread or its boundary is missing
+
+The records hold placeholders for the directories and the names of the machine. Observation puts the names back first. It then puts the path below `+plugins/` in the place of the placeholder of each Plugin.
 
 ## Steps
 
-Observation takes the loaded Plugins with their Plugin Scopes and the reads of a Session. It is pure. It returns the Plugins that the Session observed Whole, the observed Excerpts, a Pessimization for each Plugin that became Whole, and a Disclosure for each mention of declared scripts:
+Observation takes the loaded Plugins with their Plugin Scopes and the records of a Session one by one. It performs no I/O. It returns the Plugins that the Session observed Whole, the observed Excerpts, a Pessimization for each Plugin that became Whole, and a Disclosure for each mention of declared scripts:
 
 1. An opaque Session observes every loaded Plugin Whole (`opaque`).
-2. Each Plugin that the adapter could not map is Whole (`unmapped`). The loaded Excerpts are closed over the Excerpts that they include. An agent thus observes the skills that it preloads. When one of them runs code, every loaded Plugin is Whole (`executes`). A process can read the files of every Plugin.
+2. A name that the adapter could not map makes every loaded Plugin Whole (`unmapped`). The loaded Excerpts are closed over the Excerpts that they include. An agent thus observes the skills that it preloads. When one of them runs code, every loaded Plugin is Whole (`executes`). A process can read the files of every Plugin.
 3. Each call is matched against the Roots of every Plugin (see [Matching](#matching)).
-4. Each line of each output is matched the same way against the Roots with a path only. A token of the environment appears only in a command. A printed path ends at its line. A `..` on one line therefore cannot continue a marker on an earlier one. A call stays one text. A `..` after a `cd` into a Root climbs from that Root.
+4. Each line of each output is matched the same way against the Roots with a path only. A token of the environment appears only in a command. A printed path ends at its line. A `..` on one line therefore cannot continue a marker on an earlier one. A value of a call stays one text. A `..` after a `cd` into a Root climbs from that Root. When one value of a call names a Root and another value holds a `..`, every loaded Plugin is Whole. A glob can climb from the directory beside it.
 
 A Pessimization of the reason `unexplained` or `file` holds the call or the line of an output that caused it. It also records which of the two caused it. No call and no line causes the other reasons.
 
-An Excerpt or a Plugin in the reads that the Session did not load is a bug of the adapter. Observation then throws.
+An invoked Excerpt that the Session did not load is a bug of the adapter. Observation then throws.
 
 The Runner stores the Observation, the Pessimizations, and the Disclosures of each Attempt and each Recording with the digests of that time.
 
@@ -40,13 +45,13 @@ A marker is the text that every Plugin of the place shares, such as `plugins/cac
 
 ## Normalization
 
-Each call, each marker, each path, and each file path pass through one normalization: Unicode NFC, lowercase, and one `/` for every run of `/` and `\`. The normalization is a loop over the characters without a regular expression. A JSON-escaped Windows path then reads like a POSIX path. A second copy of each call and each output line has every `%XX` escape decoded. A `file:` URL with `%2B` for `+` then matches. Both copies are scanned.
+Each value of a call, each marker, each path, and each file path pass through one normalization: Unicode NFC, lowercase, and one `/` for every run of `/` and `\`. The normalization is a loop over the characters without a regular expression. An escaped Windows path in a script then reads like a POSIX path. A second copy of each value and each output line has every `%XX` escape decoded. A `file:` URL with `%2B` for `+` then matches. Both copies are scanned.
 
 ## Matching
 
 For each occurrence of a marker:
 
-- When a `..` follows the start of the marker anywhere in the call or the line, every loaded Plugin is Whole. A `..` after a Root can climb into the Root of any Plugin, as in `cat .../+plugins/tracker/../other/skills/ping/SKILL.md`. A `..` before the marker only climbs to the directory that holds the Root.
+- When a `..` follows the start of the marker anywhere in the value or the line, every loaded Plugin is Whole. A `..` after a Root can climb into the Root of any Plugin, as in `cat .../+plugins/tracker/../other/skills/ping/SKILL.md`. A `..` before the marker only climbs to the directory that holds the Root.
 - When the path of a Plugin follows the marker only without its trailing separator, each Plugin whose path starts with that text is Whole (`unexplained`). The text after it can only extend the name of the directory, such as `tracker*` or `tracker-v2`. A search tool at the Root of a Plugin, such as `Glob` of Claude Code, names its Root this way.
 - When no path of a Plugin follows the marker, even without its separator, every loaded Plugin is Whole. That covers a Root that a quote splits, such as `+plugins/"tracker"/...`, and the root of the marketplace.
 - Otherwise, each Plugin whose path follows the marker is a candidate. A token has an empty path. Every Plugin is then a candidate. From the end of the Root, the walk follows a trie of the normalized paths of the listed files of the candidate along the text. It collects the first file that it reaches and every file whose path extends that file. That covers a glob or a brace expansion after a full file name, such as `.../notes.md*`.

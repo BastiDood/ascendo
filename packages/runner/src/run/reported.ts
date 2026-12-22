@@ -2,7 +2,6 @@ import type { AgentOutcome, ExcerptId, JudgeOutcome } from '@ascendo/core/harnes
 import type { Except } from 'type-fest';
 import { z } from 'zod';
 
-import { StoredMessage } from './evidence/messages.ts';
 import { SessionDescription, Totals } from './session.ts';
 
 export const StoredExcerptId = z.templateLiteral([
@@ -19,7 +18,6 @@ const Description = z.strictObject(described);
 /** What the harness reports of an agent session besides the files that it left. */
 export const ReportedAgent = z.strictObject({
 	main: z.string().exactOptional(),
-	messages: z.array(StoredMessage),
 	invoked: z.array(
 		z.strictObject({
 			kind: z.enum(['skill', 'agent']),
@@ -33,13 +31,7 @@ export const ReportedAgent = z.strictObject({
 	totals: Totals.exactOptional(),
 	delegated: Totals.exactOptional(),
 	lostReasoning: z.boolean().exactOptional(),
-	observed: z.strictObject({
-		excerpts: z.array(StoredExcerptId),
-		whole: z.array(z.string()),
-		calls: z.array(z.string()),
-		outputs: z.array(z.string()),
-		opaque: z.boolean(),
-	}),
+	unmapped: z.literal(true).exactOptional(),
 }) satisfies z.ZodType<Except<AgentOutcome, 'histories' | 'recording'>>;
 
 export const ReportedJudge = z.strictObject({

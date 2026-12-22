@@ -123,9 +123,12 @@ async function matchRecord(
 		return [issue(path, `expected an object, got ${show(value)}`)];
 	}
 
-	const fields = new Map<string, unknown>(Object.entries(value));
 	const nested = await Promise.all(
-		expected.map(async ([key, item]) => await match(fields.get(key), item, [...path, key])),
+		expected.map(async ([key, item]) => {
+			// An inherited name such as `constructor` is no key of the value.
+			const field = Object.getOwnPropertyDescriptor(value, key);
+			return await match(field?.value, item, [...path, key]);
+		}),
 	);
 	return nested.flat();
 }
@@ -143,8 +146,16 @@ function formatPath(path: Path) {
 		.join('');
 }
 
+/** An input can hold a whole file. Most candidates that fail are never shown. */
+const RENDERING = {
+	depth: 2,
+	breakLength: Number.POSITIVE_INFINITY,
+	maxStringLength: 1000,
+	maxArrayLength: 10,
+} as const;
+
 function show(value: unknown) {
-	return inspect(value, { depth: 2, breakLength: Number.POSITIVE_INFINITY });
+	return inspect(value, RENDERING);
 }
 
 function validatorOf(value: unknown) {

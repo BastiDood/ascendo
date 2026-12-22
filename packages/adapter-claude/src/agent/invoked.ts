@@ -4,8 +4,8 @@ import type {
 	SDKUserMessage,
 	UserPromptExpansionHookInput,
 } from '@anthropic-ai/claude-agent-sdk';
-import type { ToolResultBlockParam } from '@anthropic-ai/sdk/resources';
-import type { AgentPlugin, ExcerptId, Invoked, SessionReads } from '@ascendo/core/harness';
+import type { AgentOutcome, AgentPlugin, Invoked } from '@ascendo/core/harness';
+import type { Writable } from 'type-fest';
 
 import { nameCallByTool } from '#inputs.ts';
 import type { StartedAgent } from '#session/record.ts';
@@ -23,7 +23,7 @@ interface NameCall extends Pick<Invoked, 'kind' | 'name' | 'threadId'> {
 	readonly accepted: boolean;
 }
 
-/** A message of a thread with only the fields that the observation reads. */
+/** A message of a thread with only the fields that name a skill or an agent. */
 export type ThreadMessage = AssistantTurn | UserTurn | OtherMessage;
 
 interface AssistantTurn {
@@ -43,9 +43,7 @@ interface OtherMessage {
 	readonly type: Exclude<SDKMessage['type'], 'assistant' | 'user'>;
 }
 
-interface ObservedSession {
-	/** The prompt that the session sends. Claude Code attaches each file that an `@` names in it without a tool call. */
-	readonly prompt: string;
+interface NamedSession {
 	/** The messages of every thread, subagents included. */
 	readonly messages: readonly ThreadMessage[];
 	readonly expansions: readonly Expansion[];
@@ -54,38 +52,27 @@ interface ObservedSession {
 }
 
 /**
- * Each skill and agent that the session ran and what it read of the loaded plugins. A `Skill` or an
- * `Agent` tool use and a slash command name a skill, an agent, or a command, which `resolverOf`
- * resolves. An unknown name observes every loaded plugin whole. A call is the tool name and its
- * input as JSON. The prompt is a call too.
+ * Each skill and agent that the session ran. A `Skill` or an `Agent` tool use and a slash command name a
+ * skill, an agent, or a command, which `resolverOf` resolves. An unknown name can load any plugin.
  *
- * Claude Code answers a call that it rejects or that throws with an error result. Such a call is no
- * run when its name leads to no excerpt. Its name still observes every loaded plugin whole. A call can
- * throw after its subagent has run.
- *
- * An output is the text of every tool result, verbatim. A list of the tools that print paths would
- * miss the tools that it leaves out, such as the report of a subagent that ran in the foreground or
- * of a forked skill. Scanning any other result only costs precision.
- *
- * The text that Claude Code sends to a thread is an output too, such as the notification of a monitor.
- * A scheduled turn never starts. The session ends with the answer to its only prompt.
+ * Claude Code answers a call that it rejects or that throws with an error result. Such a call is no run
+ * when its name leads to no excerpt. Its name still counts as unmapped. A call can throw after its
+ * subagent has run.
  */
-export function observedOf(
-	{ prompt, messages, expansions, init, started }: ObservedSession,
+export function invokedOf(
+	{ messages, expansions, init, started }: NamedSession,
 	plugins: readonly Pick<AgentPlugin, 'name' | 'scope'>[],
 ) {
-	const { calls, outputs, rejected } = readsOf(prompt, messages);
+	const rejected = rejectedIn(messages);
 	const resolve = resolverOf(plugins, init);
 	const invoked: Invoked[] = [];
-	const excerpts = new Set<ExcerptId>();
-	let unknown = false;
+	const result: Writable<Pick<AgentOutcome, 'invoked' | 'unmapped'>> = { invoked };
 	const nameCalls = nameCallsOf(messages, { expansions, started }, rejected);
 	for (const { kind, name, accepted, ...origin } of nameCalls) {
 		const resolution = resolve(kind, name);
 		switch (resolution.type) {
 			case 'excerpt': {
 				const { plugin, name, excerpt } = resolution;
-				excerpts.add(excerpt);
 				invoked.push({ ...origin, kind, plugin, name, excerpt });
 				break;
 			}
@@ -93,75 +80,26 @@ export function observedOf(
 				if (accepted) invoked.push({ ...origin, kind, name });
 				break;
 			case 'unknown':
-				unknown = true;
+				result.unmapped = true;
 				if (accepted) invoked.push({ ...origin, kind, name });
 				break;
 		}
 	}
-
-	const observed = {
-		excerpts: excerpts.values().toArray(),
-		whole: unknown ? plugins.map(({ name }) => name) : [],
-		calls,
-		outputs,
-		opaque: false,
-	} satisfies SessionReads;
-	return { invoked, observed };
+	return result;
 }
 
-/** What every thread sent to its tools and what it got back. Also names each call that failed. */
-function readsOf(prompt: string, messages: Iterable<ThreadMessage>) {
-	const calls = [prompt];
-	const outputs: string[] = [];
+/** The ID of each tool use that got an error result. */
+function rejectedIn(messages: Iterable<ThreadMessage>) {
 	const rejected = new Set<string>();
 	for (const message of messages) {
-		switch (message.type) {
-			case 'assistant':
-				for (const block of message.message.content) {
-					if (block.type !== 'tool_use') continue;
-					calls.push(`${block.name} ${JSON.stringify(block.input)}`);
-				}
-				break;
-			case 'user': {
-				const { content } = message.message;
-				// Claude Code itself sent this text, such as a notification.
-				if (typeof content === 'string') {
-					outputs.push(content);
-					break;
-				}
-
-				for (const block of content) {
-					if (block.type !== 'tool_result') continue;
-					if (block.is_error === true) rejected.add(block.tool_use_id);
-
-					for (const text of textsOf(block.content)) outputs.push(text);
-				}
-				break;
+		if (message.type !== 'user' || typeof message.message.content === 'string') continue;
+		for (const block of message.message.content) {
+			if (block.type === 'tool_result' && block.is_error === true) {
+				rejected.add(block.tool_use_id);
 			}
-			case 'auth_status':
-			case 'conversation_reset':
-			case 'prompt_suggestion':
-			case 'rate_limit_event':
-			case 'result':
-			case 'stream_event':
-			case 'system':
-			case 'tool_progress':
-			case 'tool_use_summary':
-				break;
 		}
 	}
-	return { calls, outputs, rejected };
-}
-
-/** The text of a tool result: the text itself, or each text block of its content. */
-function* textsOf(content: ToolResultBlockParam['content'] = []) {
-	if (typeof content === 'string') {
-		yield content;
-		return;
-	}
-	for (const block of content) {
-		if (block.type === 'text') yield block.text;
-	}
+	return rejected;
 }
 
 /**
@@ -171,7 +109,7 @@ function* textsOf(content: ToolResultBlockParam['content'] = []) {
  */
 function* nameCallsOf(
 	messages: readonly ThreadMessage[],
-	{ expansions, started }: Pick<ObservedSession, 'expansions' | 'started'>,
+	{ expansions, started }: Pick<NamedSession, 'expansions' | 'started'>,
 	rejected: ReadonlySet<string>,
 ) {
 	const agents = agentsByDispatch(messages);

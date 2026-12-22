@@ -97,6 +97,9 @@ const Response = z.discriminatedUnion('type', [
 		role: z.string(),
 		phase: z.string().nullish(),
 		content: MessageParts,
+		internal_chat_message_metadata_passthrough: z
+			.looseObject({ content_item_kinds: z.array(z.string()).nullish() })
+			.nullish(),
 	}),
 	/** What another thread sent to this one, such as the report of a subagent. */
 	z.looseObject({ type: z.literal('agent_message'), id: Id, author: Id, content: MessageParts }),
@@ -174,13 +177,15 @@ const Operation = z.discriminatedUnion('type', [
 		stderr: z.string().nullish(),
 	}),
 	z.looseObject({ type: z.literal('ContextCompaction'), id: Id }),
-	z.looseObject({ type: z.literal('SubAgentActivity'), id: Id, kind: Id, agent_thread_id: Id }),
+	z.looseObject({ type: z.literal('ImageView'), id: Id, path: z.string() }),
+	/** Only their times count. A `response_item` holds the text. */
+	z.looseObject({ type: z.enum(['Reasoning', 'AgentMessage']), id: Id }),
 	z.looseObject({
-		type: z.literal('CollabAgentToolCall'),
+		type: z.literal('SubAgentActivity'),
 		id: Id,
-		tool: Id,
-		status: Id,
-		receiver_thread_ids: z.array(z.string()).nullish(),
+		kind: Id,
+		agent_thread_id: Id,
+		model: Id,
 	}),
 ]);
 export type Operation = z.infer<typeof Operation>;
@@ -203,6 +208,7 @@ export function entryOrigin(ordinal: number, inherited: number | undefined) {
 
 /** The tokens of one reply of the model. */
 const Spent = z.looseObject({
+	response_id: z.string(),
 	model: z.string(),
 	usage: z.looseObject({
 		input_tokens: z.number(),
@@ -251,6 +257,19 @@ const Envelope = z.looseObject({
 	payload: Line.shape.payload.exactOptional(),
 });
 
+interface MessageType {
+	readonly type: 'message';
+}
+type MessageItem = Extract<Response, MessageType>;
+
+/** Codex labels what each part of a message is. */
+export function hasKind(
+	{ internal_chat_message_metadata_passthrough: metadata }: MessageItem,
+	kind: 'user.text' | 'skills.selected_skill_instructions',
+) {
+	return metadata?.content_item_kinds?.includes(kind) === true;
+}
+
 export type CodexEntry = ReturnType<typeof decode>;
 
 export function decode(value: unknown) {
@@ -268,6 +287,12 @@ export function decode(value: unknown) {
 	return typeof row === 'undefined' ? { kind: 'unknown' as const } : { ...row, timestamp };
 }
 
+/** A thread works in turns. Each one has a start and an end. */
+const TurnEvent = z.discriminatedUnion('type', [
+	z.looseObject({ type: z.enum(['task_started', 'task_complete']) }),
+	z.looseObject({ type: z.literal('turn_aborted'), reason: Id }),
+]);
+
 export type RolloutItem = ReturnType<typeof rolloutItem>;
 
 /** A new item is opaque. A malformed known Tool must still fail Observation. */
@@ -281,6 +306,9 @@ export function rolloutItem(type: string, payload: unknown) {
 		}
 		case 'event_msg': {
 			const { type: tag } = Tagged.parse(payload);
+			if (listsTag(TurnEvent, tag)) {
+				return { kind: 'turn', turn: TurnEvent.parse(payload) } as const;
+			}
 			if (tag !== 'item_completed') return;
 
 			const event = Completed.parse(payload);

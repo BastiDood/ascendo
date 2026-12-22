@@ -8,7 +8,7 @@ import type { Invocation } from './invocation.ts';
 import { triggersOf } from './invoked.ts';
 import { launch, type Launched, type SessionJob } from './launch.ts';
 import { withoutMachine } from './leak.ts';
-import { observeSession } from './observe/index.ts';
+import { SessionObserver, type Observed } from './observe/index.ts';
 import { locationsOf, scrubbedCauses } from './paths/index.ts';
 import { writeResume } from './resume.ts';
 import { digestObserved, observationDigests } from './reuse.ts';
@@ -44,7 +44,7 @@ export async function captureSession(invocation: Invocation, job: SessionJob) {
 	// Another session can have found the loss while this one waited for its slot.
 	if (start.kind === 'turn' && start.resume.lost) throw new UnusableStartError(start, true);
 
-	const { store, sandbox, directory, machine, names, versions } = invocation;
+	const { store, sandbox, directory, machine, names, versions, restore } = invocation;
 	const { spell, normalize, credential } = sandbox.sessions;
 	const id = crypto.randomUUID();
 	const logs = store.logsOf(job.chain, id);
@@ -67,17 +67,23 @@ export async function captureSession(invocation: Invocation, job: SessionJob) {
 		const scrub = withoutMachine(locations, own, names);
 		// A failed turn ends the session before any write starts.
 		const recorded = job.kind === 'recording' ? recordedHistory(launched) : null;
-		const { session, details } = describe(invocation, job, launched, {
-			startedAt,
-			scrub,
-		});
 		const histories = await keepHistories(logs, agent.outcome.histories, credential);
-		const { databases, details: detailsFile } = await writeEvidence(
+		const observer = new SessionObserver(plugins, restore);
+		const {
+			databases,
+			details: detailsFile,
+			gaps,
+		} = await writeEvidence(
 			evidence,
 			{ ...agent, histories, workspace: cwd, worlds },
 			// A reader gets the directories and the names back.
-			{ normalize, scrub },
+			{ normalize, scrub, observe: record => observer.add(record) },
 		);
+		const { session, details } = describe(invocation, job, launched, {
+			startedAt,
+			observed: observer.finish({ ...agent.outcome, gaps }),
+			scrub,
+		});
 		await writeJson(detailsFile, details);
 		if (recorded !== null) {
 			const history = histories.find(({ id }) => id === recorded.history.id);
@@ -120,6 +126,7 @@ function recordedHistory({
 
 interface Description {
 	readonly startedAt: string;
+	readonly observed: Observed;
 	readonly scrub: (text: string) => string;
 }
 
@@ -127,9 +134,8 @@ function describe(
 	{ digests, servers }: Invocation,
 	{ start }: SessionJob,
 	{ ddl, versions, plugins, agent: { outcome, session, changes, handlers } }: Launched,
-	{ startedAt, scrub }: Description,
+	{ startedAt, observed, scrub }: Description,
 ) {
-	const observed = observeSession(plugins, outcome.observed);
 	// The chain key covers every plugin and server outside the session.
 	const reachable = observationDigests(
 		plugins,
