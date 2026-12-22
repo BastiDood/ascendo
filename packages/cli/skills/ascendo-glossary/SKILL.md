@@ -18,14 +18,14 @@ Use the corresponding MCP tool when available. Follow its description and schema
 | `asc run lite`, `asc run full` | `ascendo:run_suite`       |
 | `asc pin list`                 | `ascendo:list_pins`       |
 | `asc pin set`                  | `ascendo:set_pin`         |
-| `asc clean`                    | `ascendo:clean_artifacts` |
+| `asc clean <cleanup>`          | `ascendo:clean_artifacts` |
 | None                           | `ascendo:open_report`     |
 
 ## Terms
 
 - **Suite**: the `evals/` directory with the Cases, Fake Servers, and settings.
 - **Pending Case**: a Case that needs a new agent Session in either Condition. Use `asc list` or `ascendo:list_cases` to find Pending Cases.
-- **Invalid Generation**: a group of stored Attempts or a Recording that no longer meets the rules for reuse. Ascendo can still reuse another Generation.
+- **Evidence**: what the Graders read of a stored Run: the transcript, the Fake Server databases, and the changed files.
 - **Version Mismatch**: a Session, continued Turn, or Vote used a different Agent Runtime version. Ascendo can still reuse it.
 - **Case**: one test. It has a prompt, a Role, a start state, and Graders. Its path below `+cases/` is its ID.
 - **Group**: a directory below `+cases/` that can hold Cases and other Groups. It can set Grader and Judge defaults for them.

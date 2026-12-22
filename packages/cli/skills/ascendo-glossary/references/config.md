@@ -10,7 +10,7 @@ Run `asc list --suite checks --marketplace plugins tracker` to list Pending Case
 
 A Pending Case needs a new agent Session in either Condition on at least one selected Agent Runtime. This includes Cases that have never run. A Version Mismatch or regrading alone does not put a Case on the list.
 
-The list covers the First Wave and any stored Second Wave plan for the selection. It cannot predict a new Second Wave.
+The list covers the First Wave of the selection. It cannot predict a Second Wave.
 
 ## `+config.ts`
 

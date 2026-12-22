@@ -1,9 +1,23 @@
 # Reruns
 
-Read `cases[].generations.baseline.reuse` and `cases[].generations.plugin.reuse` in the JSON report. Check `type` on each available entry. For `changed`, inspect `excerpts[]`. For `incomplete`, check `completed`. A reused Generation can also receive new Attempts. Check `runs[].reused` for each completed Run.
+Ascendo decides about the stored Attempts of a Case separately for each Condition. It looks at every file and handler that any of these Attempts used. If one of them changed, all Attempts from before the edit run again. This includes the Attempts that never used it. Reverting the edit makes them reusable again.
 
-- A changed handler or private dependency appears as `+servers/<server>/<tool>/+handler.ts`. Check both Conditions. If any Attempt used the handler, the entire Generation is invalid.
-- Match changed Excerpts by their IDs. For example, `<plugin>:body:skills/<name>/SKILL.md` identifies a skill body. `<plugin>:file:<path>` identifies a file. `<plugin>:*` means the Case had a Pessimized Run for that plugin. Any edit to it reruns the Case.
+Read `cases[].reuse.baseline` and `cases[].reuse.plugin` in the JSON report. The `type` gives the reason:
+
+| Type         | Meaning                                               | What to Check                                                          |
+| ------------ | ----------------------------------------------------- | ---------------------------------------------------------------------- |
+| `reused`     | Stored Attempts still match. New ones can join them.  | `runs[].reused` of each completed Run                                  |
+| `changed`    | A file or a handler that an Attempt used has changed. | `excerpts[]`                                                           |
+| `new`        | No Attempt is stored for the current inputs.          | The prompt, the start state, the settings, and the Always-Loaded Files |
+| `errored`    | Every matching Attempt ended with an error.           | The errors of the stored Attempts                                      |
+| `unscored`   | Attempts match but lack a score that a Grader needs.  | Whether a teammate shared the Runs without their Evidence              |
+| `unreadable` | Ascendo cannot read the stored Attempts.              | The files below `.ascendo/+cache/`                                     |
+| `forced`     | `--refresh` replaced the stored Attempts.             | The command that started the Invocation                                |
+
+Use these details to find the cause:
+
+- A changed handler or private dependency appears as `+servers/<server>/<tool>/+handler.ts`. Check both Conditions because either one can call the Tool.
+- A changed Excerpt appears by its ID. For example, `<plugin>:body:skills/<name>/SKILL.md` identifies a skill body. `<plugin>:file:<path>` identifies a file. `<plugin>:*` means the Case had a Pessimized Run for that plugin. Any edit to it reruns the Case.
 - For a Pessimized Run, inspect `runs[].pessimized[]` for `plugin` and `reason`. When present, `cause.text` gives the tool call or output that hid what the Run read. `Skill(ascendo-reuse-friendly-plugin-layouts)` shows how to avoid it.
 - A Pessimized Run with the reason `file` named a plugin file that is not Markdown, such as a script or a data file. Remove it in one of two ways. Declare what the script reads in `dangerouslyDeclaredReads` of `+config.ts`. Or change the skill so that the agent names no such file. A tool call that names a declared script and an undeclared file together still counts as `file`.
 - A Disclosed Run lists each Disclosure under `disclosed`: the plugin, the declared scripts in `files`, and the `cause`. The reuse of its Case trusts the files that `dangerouslyDeclaredReads` declares for those scripts. If a script reads a file that the declaration misses, an edit to that file can cause Ascendo to reuse outdated evidence. Add the missed file to the declaration. A declaration that adds a file reruns every Case that loads the plugin.
@@ -14,7 +28,7 @@ A refresh also replaces the Recordings that the selected Cases continue in the r
 
 ## Disk Space
 
-Run `asc clean` to see how much each cleanup would free. It deletes nothing. Every other cleanup needs authorization. Name the loss when you ask:
+Run `asc clean list` to see how much each cleanup would free. It deletes nothing. Every other cleanup needs authorization. Name the loss when you ask:
 
 | Cleanup       | Loss                                                                                                   |
 | ------------- | ------------------------------------------------------------------------------------------------------ |

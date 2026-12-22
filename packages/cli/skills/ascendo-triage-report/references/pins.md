@@ -26,15 +26,15 @@ For each Agent Runtime, check `pin.report` against the intended reference and in
 
 Compare counted `cases`, `excluded` IDs, and completed Run counts on both sides. Investigate errors, conflicts, pass rate drops, and individual violations even on exit 0. Treat `INCONCLUSIVE` as unresolved. Explain which findings block a recommendation and what evidence would resolve them.
 
-| Exit Code | Meaning                                                                 | What to Do                                                                                               |
-| --------- | ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `130`     | Ctrl+C interrupted the `asc run`. This code wins over every other code. | Run again.                                                                                               |
-| `3`       | A Grader requirement failed, including an absolute failure limit.       | Check the reported policy and evidence even if the Verdict is `SUSTAINED`.                               |
-| `2`       | The Plugin Runs of a Role `REGRESSED` against the Pin.                  | Read the Cases with the largest drop. Identify the edit to fix or revert.                                |
-| `4`       | Unresolved evidence.                                                    | Check for incomplete Plugin or Baseline Runs, a missing Pin, unmatched Cases, or missing Grader tallies. |
-| `5`       | A Pin conflict remains.                                                 | Separate Case edits from plugin edits.                                                                   |
-| `1`       | Command failure or stop.                                                | Read the error and stop reason.                                                                          |
-| `0`       | No check blocked the Invocation.                                        | Review the evidence before accepting the candidate.                                                      |
+| Exit Code | Meaning                                                                      | What to Do                                                                                               |
+| --------- | ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `130`     | Ctrl+C interrupted the `asc run`. This code wins over every other code.      | Run again.                                                                                               |
+| `3`       | A Grader requirement, an absolute failure limit, or a Turn assertion failed. | Check the reported policy and evidence even if the Verdict is `SUSTAINED`.                               |
+| `2`       | The Plugin Runs of a Role `REGRESSED` against the Pin.                       | Read the Cases with the largest drop. Identify the edit to fix or revert.                                |
+| `4`       | Unresolved evidence.                                                         | Check for incomplete Plugin or Baseline Runs, a missing Pin, unmatched Cases, or missing Grader tallies. |
+| `5`       | A Pin conflict remains.                                                      | Separate Case edits from plugin edits.                                                                   |
+| `1`       | Command failure or stop.                                                     | Read the error and stop reason.                                                                          |
+| `0`       | No check blocked the Invocation.                                             | Review the evidence before accepting the candidate.                                                      |
 
 A stop takes precedence. For complete Invocations, the order is 3, 2, 4, 5, then 0 across all Agent Runtimes. A Pin cannot waive a failed Grader requirement.
 

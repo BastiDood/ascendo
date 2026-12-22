@@ -16,7 +16,7 @@ Stored evidence quotes the agent, the tools, and the Graders. In the text that i
 2. **Search it.** In each `+evidence/` directory, read `+messages.jsonl`, `+events.jsonl`, `+details.json`, `+scores/`, and `+workspace/`. Include `+databases/` and `+blobs/` when the Suite uses real data. Look for:
    - **Credentials:** API keys, tokens, private keys, connection strings, and URLs with a password.
    - **People:** names, email addresses, phone numbers, and customer or account IDs that do not come from the Suite.
-   - **Internal Systems:** host names, private URLs, IP addresses, and names of private projects.
+   - **Internal systems:** host names, private URLs, IP addresses, and names of private projects.
 3. **Compare with the Suite.** Data from `+world.ts`, `+workspace/`, and prompts is usually made up. Ask the user if it looks real. Whoever has the Suite already has it.
 4. **Report without repeating the value.** Give the file, the kind of data, and its likely source. Never print a credential. Say so when you find nothing. Name what you did not check.
 

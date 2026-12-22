@@ -87,7 +87,7 @@ The report shows the Trigger counts beside the score. It flags the Case `MISSED`
 
 ## Servers
 
-- Give each Case no more servers than necessary. An edit to the catalog affects every Case that receives the Fake Server. A private handler edit affects only Generations and Recordings that ran it.
+- Give each Case no more servers than necessary. An edit to the catalog affects every Case that receives the Fake Server. A private handler edit affects only the Cases and Recordings that ran it.
 - If `session.servers` does not list a server of your plugin, the Run behaves as if the user never connected that server.
 - If `session.servers` does not list a Fake Server, that server sees no calls and `db` has no database for it. A Grader that expects zero calls to it passes.
 

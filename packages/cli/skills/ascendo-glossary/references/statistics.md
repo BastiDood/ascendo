@@ -114,7 +114,7 @@ At the regression threshold, the nominal one-sided false alarm rate is 2.5% per 
 
 ## Reused Runs
 
-Ascendo reuses the stored Plugin Runs of a Case only when at least 3 of them finished. If you edit a plugin file that none of them opened, Ascendo keeps them. They then say nothing about your edit. With 3 Runs, the worst-case bias from this reuse is 0.105 of the score. In that worst case, a true drop of about 0.2 can still show as `SUSTAINED`.
+Ascendo reuses the stored Plugin Runs of a Case when none of them used the file that you edited. These Runs say nothing about your edit. A new Run could still open the file and behave differently. With 3 Runs, the worst-case bias from this reuse is 0.105 of the score. In that worst case, a true drop of about 0.2 can still show as `SUSTAINED`.
 
 ## Judge Votes
 

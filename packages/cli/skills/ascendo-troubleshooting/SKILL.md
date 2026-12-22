@@ -43,7 +43,6 @@ Each Agent Runtime reads its credential from the environment `asc` runs in:
 | A type error on `Servers`, `World`, or a preset                              | The generated types are missing or out of date. Run `asc sync` or call `ascendo:sync_suite`. Check that `tsconfig.json` includes `.ascendo/+local/+types/**/*.d.ts`.               |
 | `Another Ascendo command is running in this checkout.`                       | `asc clean` cannot run next to another command. Wait for the other command to finish.                                                                                              |
 | `The ... usage limit rejected a session.`                                    | A rate limit stopped that Agent Runtime. The other Agent Runtimes kept running. Run again after the reset time shown in the report.                                                |
-| `Another invocation changed the stored sessions of ...`                      | Another `asc run full --refresh all` replaced the stored Runs of a Case while this one was running. Run again.                                                                     |
 
 ## Environment
 
