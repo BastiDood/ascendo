@@ -111,16 +111,13 @@ export function bindTools(
 		}
 
 		// Snapshot the wire arguments before validation or a handler can change them.
-		const wire = JSON.stringify(input);
-		const scrubbed = redact(wire, credential);
-		const original: unknown = JSON.parse(scrubbed);
-		const args = scrubbed === wire ? input : structuredClone(original);
+		const original: unknown = JSON.parse(redact(JSON.stringify(input), credential));
 		// Another call can advance the counter while this one awaits its result.
 		const dispatch = nextSequence();
 		const index = registered.attempts++;
 		const { tool, faults, recorded, attempts: attempt, handler: handlerPath } = registered;
 		const { recorded: result, response } = await callOrReport(
-			{ tool, attempt, args, db, faults, executed, handlerPath },
+			{ tool, attempt, args: input, db, faults, executed, handlerPath },
 			{ server: id, tool: name, attempt },
 			onFailure,
 		);

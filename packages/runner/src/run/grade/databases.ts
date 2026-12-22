@@ -17,7 +17,6 @@ interface Inputs {
 		readonly server: { readonly id: string; readonly sql?: string };
 	}[];
 	readonly snapshots: { readonly get: (id: string) => Promise<Buffer> };
-	readonly credentials: readonly string[];
 }
 
 interface FinalDatabase {
@@ -28,7 +27,7 @@ interface FinalDatabase {
 }
 
 /** Only the connected Fake Servers of the Attempt can contribute files. */
-export async function databaseEvidence({ ddl, world, snapshots, credentials }: Inputs) {
+export async function databaseEvidence({ ddl, world, snapshots }: Inputs) {
 	const definitions = new Map(Object.entries(ddl));
 
 	const sources = await settleAll(
@@ -40,7 +39,7 @@ export async function databaseEvidence({ ddl, world, snapshots, credentials }: I
 		})),
 	);
 
-	return projectDatabases(sources, credentials);
+	return projectDatabases(sources);
 }
 
 export interface DatabaseProjection {
@@ -50,28 +49,11 @@ export interface DatabaseProjection {
 }
 
 /** Build paths, prompts, and digests from the same ordered values. */
-export function projectDatabases(
-	sources: readonly FinalDatabase[],
-	credentials: readonly string[],
-) {
-	const restricted = new Set(credentials);
-	restricted.delete('');
-	restricted.add('.ascendo/');
-	restricted.add('.ascendo\\');
-
+export function projectDatabases(sources: readonly FinalDatabase[]) {
 	const files = new Map<string, string | Buffer>();
 	let schemaPrompt = '';
-	const entries: [string, Source<DatabaseEvidence>][] = [];
+	const entries: [string, DatabaseEvidence][] = [];
 	for (const [index, { id, sql, ddl, bytes }] of sources.entries()) {
-		// Replacing bytes in a SQLite image can corrupt its pages.
-		if (containsRestrictedText(bytes, restricted)) {
-			entries.push([
-				id,
-				{ available: false, reason: 'The snapshot contains restricted data.' },
-			]);
-			continue;
-		}
-
 		const root = `${DATABASES}/${index}`;
 		const snapshot = `${root}/+snapshot.sqlite`;
 		files.set(snapshot, bytes);
@@ -80,8 +62,6 @@ export function projectDatabases(
 		let schema: Source<string>;
 		if (parts.length === 0) {
 			schema = { available: false, reason: 'No schema was defined.' };
-		} else if (parts.some(part => containsRestrictedText(part, restricted))) {
-			schema = { available: false, reason: 'The schema contains restricted data.' };
 		} else {
 			const path = `${root}/+schema.sql`;
 			const text = parts.join('\n');
@@ -90,7 +70,7 @@ export function projectDatabases(
 			schemaPrompt += `\n${evidenceElement(`${id} ${path}`, text)}`;
 		}
 
-		entries.push([id, { available: true, value: { snapshot, schema } }]);
+		entries.push([id, { snapshot, schema }]);
 	}
 
 	const databases = {
@@ -103,29 +83,6 @@ export function projectDatabases(
 		schemaPrompt,
 		files,
 	} satisfies DatabaseProjection;
-}
-
-/** SQLite stores its text encoding in the four bytes starting at offset 56. */
-function containsRestrictedText(data: string | Buffer, restricted: ReadonlySet<string>) {
-	for (const text of restricted) {
-		if (data.includes(text)) return true;
-		if (typeof data === 'string' || data.length < 60) continue;
-
-		switch (data.readUInt32BE(56)) {
-			case 2:
-				if (data.includes(Buffer.from(text, 'utf16le'))) return true;
-				break;
-
-			case 3:
-				if (data.includes(Buffer.from(text, 'utf16le').swap16())) return true;
-				break;
-
-			default:
-				break;
-		}
-	}
-
-	return false;
 }
 
 export async function writeDatabases(cwd: string, { files }: DatabaseProjection) {

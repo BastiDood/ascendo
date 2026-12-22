@@ -1,9 +1,8 @@
 import { hash } from 'node:crypto';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import { relative } from 'node:path';
 
 import { toPosix } from '@ascendo/adapter/paths';
-import { redactFile } from '@ascendo/adapter/redact';
 
 import { copyTree, listFiles } from '#run/files.ts';
 import { emptySessionDirectories, type SessionPaths } from '#run/homes.ts';
@@ -27,11 +26,11 @@ export async function prepareHome(
 }
 
 /** Keyed by POSIX path, so that the workspace changes name the same paths on every OS. */
-export async function finalHashes(directory: string, credential: string) {
+export async function finalHashes(directory: string) {
 	const files = await listFiles(directory);
 	const hashes = await Promise.all(
 		files.map(async path => {
-			const content = await redactFile(path, credential);
+			const content = await readFile(path);
 			return [toPosix(relative(directory, path)), hash('sha256', content)] as const;
 		}),
 	);

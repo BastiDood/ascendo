@@ -7,6 +7,7 @@ import type { Condition } from './condition.ts';
 import type { DatabaseTemplate } from './database.ts';
 import type { FinalWorkspaces } from './finals.ts';
 import type { CodeDigests, JudgeDigests } from './grade/index.ts';
+import type { MachineNames } from './leak.ts';
 import type { ExcerptIndex } from './observe/index.ts';
 import type { PathTrie } from './observe/mention.ts';
 import type { Machine, PathMap } from './paths/index.ts';
@@ -39,8 +40,8 @@ export interface Invocation {
 	readonly machine: Pick<Machine, 'host' | 'project'>;
 	/** Puts them back into what the Store keeps of a session. */
 	readonly restore: PathMap;
-	/** The names of this machine and its user. Evidence that holds one stays on this machine. */
-	readonly names: ReadonlySet<string>;
+	/** The names of this machine and its user, which placeholders replace like its directories. */
+	readonly names: MachineNames;
 	/** The temporary directory of the invocation, which holds the plugin copy and every home. */
 	readonly directory: string;
 	readonly settings: Settings;

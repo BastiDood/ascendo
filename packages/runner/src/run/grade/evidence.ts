@@ -1,8 +1,10 @@
 import type { Thread, Trace } from '@ascendo/core';
 import type { JudgeRun } from '@ascendo/core/harness';
 
+import type { PathMap } from '#run/paths/index.ts';
+
 /** The rendering version enters the judgement key. Increment it when the visible format changes. */
-export const JUDGE_RENDERING = 4;
+export const JUDGE_RENDERING = 5;
 
 /** Relative to the shared copy. Every Vote gets the index, main conversation, events, and Workspace. */
 export const TRANSCRIPT = '+transcript.jsonl';
@@ -17,6 +19,8 @@ export interface Evidence {
 	/** The stored evidence. */
 	readonly directory: string;
 	readonly workspace: string;
+	/** The Judge reads the same text as a Code Grader. The agent never wrote a placeholder. */
+	readonly restore: PathMap;
 }
 
 /** Empty collections are observations. An unavailable source cannot establish absence. */
@@ -56,7 +60,7 @@ export interface EvidenceIndex {
 			readonly session: Source<SessionEvidence>;
 		}[]
 	>;
-	readonly databases: Source<Readonly<Record<string, Source<DatabaseEvidence>>>>;
+	readonly databases: Source<Readonly<Record<string, DatabaseEvidence>>>;
 }
 
 /** Paths relative to the shared copy for one connected Fake Server. */

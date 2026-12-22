@@ -104,11 +104,11 @@ export async function writeEvidence(
 	{ normalize, scrub }: Capture,
 ) {
 	const session: Writable<SessionLogs> = {
-		log: () => mappedLines(raw, scrub),
+		log: mappedLines.bind(null, raw, scrub),
 		histories: histories.map(({ id, file, inherited }) => {
 			const history: Writable<HistoryLog> = {
 				id,
-				lines: () => mappedLines(file, scrub),
+				lines: mappedLines.bind(null, file, scrub),
 			};
 			if (typeof inherited === 'number') history.inherited = inherited;
 			return history;
@@ -169,8 +169,8 @@ function jsonLine(value: unknown) {
 }
 
 /**
- * The stored view of one Session. A Grader reads the paths of this machine through `restore`. A Judge
- * reads the placeholders.
+ * The stored view of one Session. A Grader reads the paths and the names of this machine through
+ * `restore`.
  */
 export async function readEvidence(directory: string, restore: PathMap) {
 	const {
@@ -200,7 +200,7 @@ export async function readEvidence(directory: string, restore: PathMap) {
 		messages,
 		calls,
 		dispatches,
-		activity: { ...activity, events: events.map(event => locateBlobs(directory, event)) },
+		activity: { ...activity, events: events.map(locateBlobs.bind(null, directory)) },
 	};
 }
 
@@ -217,6 +217,11 @@ async function readRows<Row>(file: string, restore: PathMap, schema: z.ZodType<R
 	return await Array.fromAsync(
 		decodeLines(mappedLines(file, restore), value => schema.parse(value)),
 	);
+}
+
+/** The stored lines of a file as a reader on this machine sees them. */
+export async function* restoredLines(file: string, restore: PathMap) {
+	for await (const line of mappedLines(file, restore)) yield `${line}\n`;
 }
 
 async function* mappedLines(file: string, map: PathMap) {

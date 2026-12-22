@@ -95,7 +95,7 @@ export async function runAgent({
 		ledger.add(kind, outcome.delegated);
 	}
 
-	const after = await finalHashes(run.cwd, credential);
+	const after = await finalHashes(run.cwd);
 
 	return {
 		raw: run.raw,

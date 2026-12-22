@@ -72,12 +72,13 @@ describe(restoringMachine, () => {
 		expect(restoringMachine(lee)(scrubbed)).toBe('"/home/lee/app/a.md"');
 	});
 
-	test('keeps text that only resembles a home or a project without a user', () => {
+	test('replaces the directories of a container too', () => {
 		expect.assertions(1);
 
-		const text = 'GET https://example.com/app/root /rootfs';
 		const container = { host: '/root', project: '/app', spell: () => ({}) };
-		expect(replacingLocations(session, container)(text)).toBe(text);
+		expect(replacingLocations(session, container)('/app/a.md /root/b.md')).toBe(
+			'{{ascendo:project}}/a.md {{ascendo:host}}/b.md',
+		);
 	});
 });
 

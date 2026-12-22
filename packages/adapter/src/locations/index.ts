@@ -49,12 +49,15 @@ export function replacingLocations(locations: Locations, machine: Machine) {
 	}
 
 	for (const name of MACHINE) {
-		if (!isPersonal(machine[name])) continue;
+		// The root of a file system is a part of every path.
+		if (dirname(machine[name]) === machine[name]) continue;
 		for (const { placeholder, search } of machineForms(name, machine)) {
 			placeholders.getOrInsert(search, placeholder);
 		}
 	}
-	return (text: string) => replaceAll(text, placeholders);
+
+	const searches = longestFirst(placeholders);
+	return (text: string) => replaceAll(text, searches);
 }
 
 /**
@@ -68,7 +71,9 @@ export function restoringMachine(machine: Machine) {
 			paths.getOrInsert(placeholder, json);
 		}
 	}
-	return (text: string) => replaceAll(text, paths);
+
+	const searches = longestFirst(paths);
+	return (text: string) => (text.includes(PREFIX) ? replaceAll(text, searches) : text);
 }
 
 /** A read names its file with forward slashes on every system. */
@@ -119,12 +124,6 @@ function* machineForms(name: (typeof MACHINE)[number], { spell, [name]: path }: 
 	}
 }
 
-/** A path such as `/root` or `/app` names no one. Its text can also occur inside an unrelated path. */
-function isPersonal(path: string) {
-	const parent = dirname(path);
-	return parent !== dirname(parent);
-}
-
 /** The first spelling wins when an alias and a native path coincide. */
 function placeholdersOf(locations: Locations) {
 	const placeholders = new Map<string, string>();
@@ -137,17 +136,22 @@ function placeholdersOf(locations: Locations) {
 	return placeholders;
 }
 
-/** The next occurrence of a search string that no replacement has passed. */
-interface Cursor {
+interface Search {
 	readonly search: string;
 	readonly replacement: string;
+}
+
+/** The next occurrence of a search string that no replacement has passed. */
+interface Cursor extends Search {
 	/** `Infinity` after the last occurrence. */
 	position: number;
 }
 
 /** A longer search string wins at the same position, so that a path inside another path cannot split it. */
-function replaceAll(text: string, replacements: ReadonlyMap<string, string>) {
-	const cursors = cursorsOf(text, replacements);
+function replaceAll(text: string, searches: readonly Search[]) {
+	const cursors = cursorsOf(text, searches);
+	if (cursors.length === 0) return text;
+
 	let result = '';
 	let done = 0;
 	while (true) {
@@ -166,14 +170,24 @@ function replaceAll(text: string, replacements: ReadonlyMap<string, string>) {
 	return result + text.slice(done);
 }
 
-/** The cursor of each search string, the longest one first; an empty one finds nothing to replace. */
-function cursorsOf(text: string, replacements: ReadonlyMap<string, string>) {
+/** An empty search string finds nothing to replace. */
+function longestFirst(replacements: ReadonlyMap<string, string>) {
+	return replacements
+		.entries()
+		.filter(([search]) => search !== '')
+		.map(([search, replacement]) => ({ search, replacement }) satisfies Search)
+		.toArray()
+		.sort(({ search: { length: a } }, { search: { length: b } }) => b - a);
+}
+
+/** The cursor of each search string that the text holds. Most lines hold none. */
+function cursorsOf(text: string, searches: readonly Search[]) {
 	const cursors: Cursor[] = [];
-	for (const [search, replacement] of replacements) {
-		if (search === '') continue;
-		cursors.push({ search, replacement, position: positionOf(text, search, 0) });
+	for (const { search, replacement } of searches) {
+		const position = text.indexOf(search);
+		if (position !== -1) cursors.push({ search, replacement, position });
 	}
-	return cursors.sort(({ search: { length: a } }, { search: { length: b } }) => b - a);
+	return cursors;
 }
 
 /** The first of the cursors that are at the lowest position; absent when every one is at its end. */

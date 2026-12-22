@@ -1,18 +1,15 @@
-import { readFile } from 'node:fs/promises';
-
 import { AscendoError } from '@ascendo/core';
 import type { Writable } from 'type-fest';
 
 import type { TurnStart } from './chain.ts';
 import { keepHistories, writeEvidence } from './evidence/index.ts';
-import { listFiles, writeJson } from './files.ts';
+import { writeJson } from './files.ts';
 import type { Invocation } from './invocation.ts';
 import { triggersOf } from './invoked.ts';
 import { launch, type Launched, type SessionJob } from './launch.ts';
-import { namesMachine, withoutMachine } from './leak.ts';
+import { withoutMachine } from './leak.ts';
 import { observeSession } from './observe/index.ts';
-import { locationsOf, replacingLocations, scrubbedCauses } from './paths/index.ts';
-import { forEachInPool } from './pool/index.ts';
+import { locationsOf, scrubbedCauses } from './paths/index.ts';
 import { writeResume } from './resume.ts';
 import { digestObserved, observationDigests } from './reuse.ts';
 import { statusOf } from './session.ts';
@@ -67,18 +64,18 @@ export async function captureSession(invocation: Invocation, job: SessionJob) {
 
 		const locations = locationsOf({ invocation: directory, cwd, home, state }, plugins, spell);
 		const own = { ...machine, spell };
-		const scrub = replacingLocations(locations, own);
+		const scrub = withoutMachine(locations, own, names);
 		// A failed turn ends the session before any write starts.
 		const recorded = job.kind === 'recording' ? recordedHistory(launched) : null;
 		const { session, details } = describe(invocation, job, launched, {
 			startedAt,
-			scrub: text => withoutMachine(text, locations, own, names),
+			scrub,
 		});
 		const histories = await keepHistories(logs, agent.outcome.histories, credential);
 		const { databases, details: detailsFile } = await writeEvidence(
 			evidence,
 			{ ...agent, histories, workspace: cwd, worlds },
-			// The graders read what the session wrote. Evidence that holds a name stays local instead.
+			// A reader gets the directories and the names back.
 			{ normalize, scrub },
 		);
 		await writeJson(detailsFile, details);
@@ -99,7 +96,7 @@ export async function captureSession(invocation: Invocation, job: SessionJob) {
 
 		return {
 			session,
-			shareable: confined && isPortable(agent) && !(await holdsNames(evidence, names)),
+			shareable: confined && isPortable(agent),
 			recorded: recorded !== null,
 		};
 	});
@@ -179,13 +176,4 @@ function isGitFile(name: string) {
 		default:
 			return false;
 	}
-}
-
-/** A name can reach any file of the evidence. SQLite keeps text as it is. */
-async function holdsNames(directory: string, names: ReadonlySet<string>) {
-	const held: string[] = [];
-	await forEachInPool(await listFiles(directory), async file => {
-		if (namesMachine(await readFile(file, 'utf8'), names)) held.push(file);
-	});
-	return held.length > 0;
 }

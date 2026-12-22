@@ -1,71 +1,131 @@
 import { hostname, userInfo } from 'node:os';
 
-import { replacingLocations, type Locations, type Machine } from './paths/index.ts';
+import {
+	replacingLocations,
+	restoringMachine,
+	type Locations,
+	type Machine,
+	type PathMap,
+} from './paths/index.ts';
 
-/** The names that identify this machine or its user. */
+const KINDS = ['user', 'hostname', 'computer'] as const;
+type NameKind = (typeof KINDS)[number];
+
+/** The names that identify this machine and its user. */
+export type MachineNames = Readonly<Record<NameKind, string>>;
+
 export function machineNames() {
 	const { username } = userInfo();
-	return personalNames([username, hostname()]);
-}
-
-/** An empty name would match everywhere. */
-export function personalNames(names: Iterable<string>) {
-	const personal = new Set<string>();
-	for (const name of names) if (name !== '') personal.add(name.toLowerCase());
-	return personal;
+	const full = hostname();
+	// The full name of a Mac is such as `anas-laptop.local`. Most tools print only the first part.
+	const [computer = full] = full.split('.');
+	return { user: username, hostname: full, computer } satisfies MachineNames;
 }
 
 const OPEN = '{{ascendo:';
-const PLACEHOLDER = `${OPEN}name}}`;
 /** A placeholder can hold the name of a plugin. */
 const LONGEST_PLACEHOLDER = 128;
 
-/** Whether the text holds one of the names as a word of its own in any letter case. */
-export function namesMachine(text: string, names: ReadonlySet<string>) {
-	const [first] = occurrences(text, names);
-	return typeof first !== 'undefined';
-}
-
 /**
- * Text that a team can share beside the evidence. A path can contain the name of the user. The
- * locations thus go first. A reader gets them back. No reader needs a name back.
+ * Hides the directories and the names of the machine in everything that a session wrote. A path can
+ * contain the name of the user. The locations thus go first.
  */
-export function withoutMachine(
-	text: string,
-	locations: Locations,
-	machine: Machine,
-	names: ReadonlySet<string>,
-) {
-	return withoutNames(replacingLocations(locations, machine)(text), names);
+export function withoutMachine(locations: Locations, machine: Machine, names: MachineNames) {
+	const replace = replacingLocations(locations, machine);
+	const searches = searchesOf(names);
+	return (text => withoutNames(replace(text), searches)) satisfies PathMap;
 }
 
-function withoutNames(text: string, names: ReadonlySet<string>) {
+/** Gives stored JSON the directories and the names of the user who reads it. */
+export function restoring(machine: Machine, names: MachineNames) {
+	const restore = restoringMachine(machine);
+	const forms = searchesOf(names).flatMap(({ forms }) =>
+		forms.map(({ placeholder, name }) => ({
+			placeholder,
+			json: JSON.stringify(name).slice(1, -1),
+		})),
+	);
+	return (text =>
+		text.includes(OPEN)
+			? forms.reduce(
+					(read, { placeholder, json }) => read.replaceAll(placeholder, json),
+					restore(text),
+				)
+			: text) satisfies PathMap;
+}
+
+/** One name with the spellings that a reader gets back as they were. */
+interface NameSearch {
+	readonly lower: string;
+	/** Stands for the name as the machine spells it and for any other letter case. */
+	readonly native: string;
+	readonly forms: readonly { readonly placeholder: string; readonly name: string }[];
+}
+
+/** An empty name would match everywhere. */
+function searchesOf(names: MachineNames) {
+	return KINDS.reduce<NameSearch[]>((searches, kind) => {
+		const name = names[kind];
+		if (name === '') return searches;
+
+		const lower = name.toLowerCase();
+		const native = `${OPEN}${kind}}}`;
+		const forms = [
+			{ placeholder: native, name },
+			{ placeholder: `${OPEN}${kind}:lower}}`, name: lower },
+			{ placeholder: `${OPEN}${kind}:upper}}`, name: name.toUpperCase() },
+			{
+				placeholder: `${OPEN}${kind}:capitalized}}`,
+				name: lower.charAt(0).toUpperCase() + lower.slice(1),
+			},
+		];
+		searches.push({ lower, native, forms });
+		return searches;
+	}, []);
+}
+
+function withoutNames(text: string, searches: readonly NameSearch[]) {
+	const found = occurrences(text, searches);
+	if (found.length === 0) return text;
+
+	found.sort(({ at: a, length: x }, { at: b, length: y }) => (a === b ? y - x : a - b));
 	let result = '';
 	let done = 0;
-	const found = occurrences(text, names)
-		.toArray()
-		.sort(({ at: a, length: x }, { at: b, length: y }) => (a === b ? y - x : a - b));
-	for (const { at, length } of found) {
+	for (const { at, length, search } of found) {
 		if (at < done) continue;
-		result += text.slice(done, at) + PLACEHOLDER;
+
+		const written = text.slice(at, at + length);
+		const { placeholder = search.native } =
+			search.forms.find(({ name }) => name === written) ?? {};
+		result += text.slice(done, at) + placeholder;
 		done = at + length;
 	}
 	return result + text.slice(done);
 }
 
-function* occurrences(text: string, names: ReadonlySet<string>) {
+interface Occurrence {
+	readonly at: number;
+	readonly length: number;
+	readonly search: NameSearch;
+}
+
+function occurrences(text: string, searches: readonly NameSearch[]) {
 	const own = foldCase(text);
-	for (const name of names) {
-		for (let at = own.indexOf(name); at !== -1; at = own.indexOf(name, at + 1)) {
+	const found: Occurrence[] = [];
+	for (const search of searches) {
+		const { lower } = search;
+		const { length } = lower;
+		for (let at = own.indexOf(lower); at !== -1; at = own.indexOf(lower, at + 1)) {
 			if (
 				startsWord(own, at) &&
-				!isWord(own.charAt(at + name.length)) &&
+				!isWord(own.charAt(at + length)) &&
 				!insidePlaceholder(own, at)
 			) {
-				yield { at, length: name.length };
+				found.push({ at, length, search });
 			}
 		}
 	}
+	return found;
 }
 
 /** Each position stays the same. The lowercase form of a few letters is longer. */

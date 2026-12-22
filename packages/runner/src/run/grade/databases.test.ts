@@ -66,7 +66,6 @@ test('the final library retains Turn mutations and combined schema sources of a 
 	const evidence = await databaseEvidence({
 		ddl: { portfolio: ddl },
 		world: [{ server }],
-		credentials: [],
 		snapshots: { get: async id => await readDatabase(directory, id) },
 	});
 
@@ -80,6 +79,7 @@ test('the final library retains Turn mutations and combined schema sources of a 
 		target: sessionPathsOf(join(temp.path, 'judge'), '+run'),
 		databases: evidence,
 		directory,
+		restore: text => text,
 		trace: createTrace({
 			main: 'root',
 			messages: [],
@@ -104,11 +104,8 @@ test('the final library retains Turn mutations and combined schema sources of a 
 	});
 	expect(evidence.databases.value).toStrictEqual({
 		portfolio: {
-			available: true,
-			value: {
-				snapshot: '+databases/0/+snapshot.sqlite',
-				schema: { available: true, value: '+databases/0/+schema.sql' },
-			},
+			snapshot: '+databases/0/+snapshot.sqlite',
+			schema: { available: true, value: '+databases/0/+schema.sql' },
 		},
 	});
 
@@ -121,7 +118,6 @@ test('the final library retains Turn mutations and combined schema sources of a 
 	const { schemaPrompt, files } = await databaseEvidence({
 		ddl: { portfolio: ddl },
 		world: [{ server: { id: server.id } }],
-		credentials: [],
 		snapshots: { get: async id => await readDatabase(directory, id) },
 	});
 
@@ -144,8 +140,8 @@ test('injects the complete large SQL source and keeps its final characters', asy
 	const sql = `-- ${'&'.repeat(5000)}`;
 	const { bytes } = await createTemplate({ schema: {}, stateful: false, sql });
 	const source = { id: 'library', sql, bytes: Buffer.from(bytes) };
-	const original = projectDatabases([source], []);
-	const { schemaPrompt } = projectDatabases([{ ...source, sql: `${sql}end` }], []);
+	const original = projectDatabases([source]);
+	const { schemaPrompt } = projectDatabases([{ ...source, sql: `${sql}end` }]);
 	expect(schemaPrompt).toContain(`${'&amp;'.repeat(5000)}end</evidence>`);
 	expect(original.schemaPrompt).not.toBe(schemaPrompt);
 
@@ -155,42 +151,4 @@ test('injects the complete large SQL source and keeps its final characters', asy
 
 	const names = await readdir(root);
 	expect(names).not.toContain('+ddl.sql');
-});
-
-test.for(['utf8', 'UTF-16le', 'UTF-16be'])(
-	'withholds a credential in a %s SQLite database',
-	encoding => {
-		expect.assertions(1);
-
-		using client = new DatabaseSync(':memory:');
-		client.exec(
-			`PRAGMA encoding = '${encoding}'; CREATE TABLE secrets(value TEXT); INSERT INTO secrets VALUES ('sensitive-value');`,
-		);
-
-		const { files } = projectDatabases(
-			[{ id: 'library', bytes: Buffer.from(client.serialize()) }],
-			['sensitive-value'],
-		);
-
-		expect(files.size).toBe(0);
-	},
-);
-
-test('withholds Store locations from both schema prompts and files', () => {
-	expect.assertions(2);
-
-	const { files, schemaPrompt } = projectDatabases(
-		[
-			{
-				id: 'library',
-				bytes: Buffer.alloc(0),
-				sql: '-- .ascendo/cache/private',
-				ddl: String.raw`-- .ascendo\cache\private`,
-			},
-		],
-		[],
-	);
-
-	expect(schemaPrompt).toBe('');
-	expect(files.keys().toArray()).toStrictEqual(['+databases/0/+snapshot.sqlite']);
 });

@@ -24,8 +24,8 @@ import {
 } from './grade/index.ts';
 import { nameOf, sessionPathsOf } from './homes.ts';
 import type { Invocation } from './invocation.ts';
-import { withoutMachine } from './leak.ts';
-import { locationsOf, restoringMachine, type PathMap } from './paths/index.ts';
+import { restoring, withoutMachine } from './leak.ts';
+import { locationsOf, type PathMap } from './paths/index.ts';
 import { votePriority, type Chain, type TurnJob } from './plan/index.ts';
 import { voteSteps } from './schedule.ts';
 import { readDatabase } from './snapshot.ts';
@@ -111,10 +111,7 @@ export async function gradeSession(input: GradeInput) {
 				async get(id) {
 					const { directory } = evidenceOf(entry);
 					const { databases } = filesOf(directory);
-					return await images.getOrInsertComputed(
-						id,
-						async name => await readDatabase(databases, name),
-					);
+					return await images.getOrInsertComputed(id, readDatabase.bind(null, databases));
 				},
 			},
 		});
@@ -127,10 +124,10 @@ async function evaluate(graded: GradeTarget) {
 	await using resources = new AsyncDisposableStack();
 	const evidence = once(async () => prepareEvidence(resources, await judgeInputs(graded)));
 	// Only a code grader that runs needs databases. They close when every grade settles.
-	const context = once(async () => await openContext(graded, resources));
+	const context = once(openContext.bind(null, graded, resources));
 
 	const [judging, checking] = await Promise.allSettled([
-		collectGrades(judges.map(async judge => await judgeSession(graded, evidence, judge))),
+		collectGrades(judges.map(judgeSession.bind(null, graded, evidence))),
 		collectGrades(graders.map(async named => await runCheck(named))),
 	]);
 	const { values: checked, errors: checkErrors } = settledValue(checking);
@@ -165,21 +162,20 @@ async function evaluate(graded: GradeTarget) {
 
 	async function judgeInputs({ start, snapshots }: GradeTarget) {
 		const { directory, ddl } = evidenceOf(entry);
-		const { sandbox, finals } = invocation;
-		// The votes hold on every machine. A judge thus reads the placeholders.
+		const { finals, restore } = invocation;
 		const [{ trace }, databases, workspace] = await Promise.all([
-			readSession(graded, text => text),
+			readSession(graded),
 			databaseEvidence({
 				ddl,
 				world: start.world,
 				snapshots,
-				credentials: [sandbox.sessions.credential, sandbox.judges.credential],
 			}),
 			finals.open(entry, start, resources),
 		]);
 		return {
 			directory,
 			workspace,
+			restore,
 			target: judgePathsOf(invocation, entry),
 			databases,
 			trace,
@@ -189,10 +185,10 @@ async function evaluate(graded: GradeTarget) {
 
 async function openContext(graded: GradeTarget, disposables: AsyncDisposableStack) {
 	const { invocation, snapshots, entry, start } = graded;
-	const { runtime, servers: suite, restore, finals } = invocation;
+	const { runtime, servers: suite, finals } = invocation;
 	const { changes } = evidenceOf(entry);
 	const [{ trace, servers }, root] = await Promise.all([
-		readSession(graded, restore),
+		readSession(graded),
 		finals.open(entry, start, disposables),
 	]);
 	const images = await Promise.all(
@@ -289,14 +285,14 @@ async function readOrFill<Value extends JsonValue>(
 	// The votes can come from another harness than the session.
 	const { spell } = sandbox.judges;
 	const machine = { ...own, spell };
-	const restore = restoringMachine(machine);
+	const restore = restoring(machine, names);
 	const stored = await Store.readScore(entry, digest, schema, restore);
 	if (typeof stored !== 'undefined') return { value: stored, reused: true };
 
 	const { cwd, home, state } = judgePathsOf({ judges }, entry);
 	const locations = locationsOf({ invocation: directory, cwd, home, state }, [], spell);
 	// A rationale can name the workspace of the grader, the directory of a vote, or the user.
-	const value = scrub(await fill(), text => withoutMachine(text, locations, machine, names));
+	const value = scrub(await fill(), withoutMachine(locations, machine, names));
 	const full = `${JSON.stringify(value)}\n`;
 	const shared = `${JSON.stringify(scrub(value, () => WITHHELD))}\n`;
 	await store.writeScore(entry, digest, { shared, full });
@@ -304,10 +300,7 @@ async function readOrFill<Value extends JsonValue>(
 	return { value: schema.parse(restored), reused: false };
 }
 
-async function readSession(
-	{ invocation: { servers: suite }, entry }: GradeTarget,
-	restore: PathMap,
-) {
+async function readSession({ invocation: { servers: suite, restore }, entry }: GradeTarget) {
 	const { directory } = evidenceOf(entry);
 	const { messages, main, calls, skills, activity, dispatches } = await readEvidence(
 		directory,

@@ -243,7 +243,7 @@ export interface HarnessSessions {
 	readonly judge: (run: JudgeRun) => Promise<JudgeOutcome>;
 	/**
 	 * The secret of the host that the sessions authenticate with. A session can print it. The Runner
-	 * therefore redacts everything that it stores of a session. The harness redacts its raw log.
+	 * therefore redacts every text that it stores of a session. It never changes a file or a database. The harness redacts its raw log.
 	 */
 	readonly credential: string;
 	/**

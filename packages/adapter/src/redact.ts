@@ -1,4 +1,4 @@
-import { chmod, readFile, writeFile } from 'node:fs/promises';
+import { writeFile } from 'node:fs/promises';
 
 import { z } from 'zod';
 
@@ -6,7 +6,7 @@ import { piecesOf } from './lines.ts';
 
 const Wrapped = z.strictObject({ value: z.unknown() });
 
-/** Stands for the credential of a harness in everything that Ascendo stores. */
+/** Stands for the credential of a harness in every text that Ascendo writes. */
 const PLACEHOLDER = '{{ascendo:credential}}';
 
 /**
@@ -21,18 +21,6 @@ export function redactValue<Value>(value: Value, schema: z.ZodType<Value>, crede
 	const parsed: unknown = JSON.parse(redact(text, credential));
 	const { value: redacted } = Wrapped.parse(parsed);
 	return schema.parse(redacted);
-}
-
-/** Redacts a file in place, where binary content keeps every other byte. Returns its content. */
-export async function redactFile(file: string, credential: string) {
-	const content = await readFile(file);
-	if (!content.includes(credential)) return content;
-
-	const redacted = Buffer.from(redact(content.toString('latin1'), credential), 'latin1');
-	// The session can leave a read-only file.
-	await chmod(file, 0o600);
-	await writeFile(file, redacted);
-	return redacted;
 }
 
 interface Copy {

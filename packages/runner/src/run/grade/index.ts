@@ -65,7 +65,7 @@ export async function checkGrader(
 export async function castJudge(run: GradedRun, judging: JudgeContext, id: string, ballot: Ballot) {
 	return await withFailure(
 		{ ...run, grader: id },
-		async () => await judge(judging, id, ballot),
+		judge.bind(null, judging, id, ballot),
 		judging.signal,
 	);
 }

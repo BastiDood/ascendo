@@ -45,7 +45,7 @@ export function scrubbedCauses(
 	function scrubbedCause({ kind, text }: Cause) {
 		return {
 			kind,
-			text: texts.getOrInsertComputed(text, () => scrub(text)),
+			text: texts.getOrInsertComputed(text, scrub.bind(null, text)),
 		};
 	}
 }
