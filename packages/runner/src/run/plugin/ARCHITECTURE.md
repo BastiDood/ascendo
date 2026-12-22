@@ -51,7 +51,7 @@ Only the bundle names its servers. A manifest that points `mcpServers` at an MCP
 
 Every MCP server is a user server. A Fake Server stands for a server that the user installed before the Run. Both Conditions therefore open the same Fake Servers: the Server Set of the Case.
 
-Discovery matches each server that a Plugin declares to the Fake Server of the same name. This holds for a remote server too. A server that a Plugin of any Plugin Set declares needs a Fake Server in `+servers/<server>/`. Otherwise the Invocation fails. A Case can still leave such a server out of its Server Set. One Fake Server serves every Plugin that declares a server of its name. It keeps its user-server tool names `mcp__<server>__<tool>`.
+Discovery matches each server that a Plugin declares to the Fake Server of the same name. This holds for a remote server too. A server that a Plugin of any Plugin Set declares needs a Fake Server in `+servers/<server>/`. Otherwise, the Invocation fails. A Case can still leave such a server out of its Server Set. One Fake Server serves every Plugin that declares a server of its name. It keeps its user-server tool names `mcp__<server>__<tool>`.
 
 ## Listed Files
 

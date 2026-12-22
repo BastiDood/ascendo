@@ -9,7 +9,7 @@ Use these terms to describe whether the plugin helps. Ascendo runs each Case wit
 
 ## Choose the CLI or MCP
 
-Use the corresponding MCP tool when available. Follow its description and schemas. Otherwise use the CLI. Call `ascendo:open_report` to show a saved report to the user in the interactive viewer. It exists only when `@ascendo/reporter-html` is installed. A client without MCP Apps shows only its text result. These tools operate on the project independently of the Fake Servers in the Suite.
+Use the corresponding MCP tool when available. Follow its description and schemas. Otherwise, use the CLI. Call `ascendo:open_report` to show a saved report to the user in the interactive viewer. It exists only when `@ascendo/reporter-html` is installed. A client without MCP Apps shows only its text result. These tools operate on the project independently of the Fake Servers in the Suite.
 
 | CLI                            | MCP Tool                  |
 | ------------------------------ | ------------------------- |

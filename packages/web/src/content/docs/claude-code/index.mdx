@@ -69,8 +69,7 @@ Claude Code loads only `SKILL.md` of a skill directory. Every script, data file,
 > [!WARNING] Plugin MCP Tools Keep User-Server Names
 > Every fake server tool appears as `mcp__<server>__<tool>`. A skill or hook matcher written for `mcp__plugin_<plugin>_<server>__<tool>` never matches in a run.
 
-- **Plugin code hides what a run read.** A run where plugin code ran counts as having read every loaded plugin in full. Hooks, monitors, language servers, executables on the shell path, and unknown manifest keys run code in every run. A skill or command with hooks or an inline shell command runs code in each run that loads it. A fenced code block does not exempt an inline shell command. Escape it as `` \!`command` `` instead.
-- **Some tools hide what a run read.** A run that uses `Monitor`, `Workflow`, `RunWorkflow`, `CronCreate`, `ScheduleWakeup`, or `RemoteTrigger` is a pessimized run.
+**Plugin code hides what a run read.** A run where plugin code ran counts as having read every loaded plugin in full. Hooks, monitors, language servers, executables on the shell path, and unknown manifest keys run code in every run. A skill or command with hooks or an inline shell command runs code in each run that loads it. A fenced code block does not exempt an inline shell command. Escape it as `` \!`command` `` instead.
 
 > [!WARNING] Native Windows Has No Sandbox
 > On native Windows, Claude Code asks about each file-reading shell command that it recognizes outside the working directory. A program that opens files itself can still read every file of your user account. Use WSL2 to confine it.

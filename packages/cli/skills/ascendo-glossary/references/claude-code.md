@@ -49,7 +49,6 @@ A skill or command fires through a call to the `Skill` tool or a prompt that sta
   - the body of the agent named by `agent` in the plugin settings
 - **Claude Code loads only `SKILL.md` of a skill directory.** Every script, data file, and other Markdown file there is an Excerpt of its own. It reaches a Run only when a tool call or the prompt names it.
 - **Plugin code hides what a Run read.** A Run where plugin code ran counts as having read every loaded plugin in full. Hooks, monitors, language servers, executables on the shell path, and unknown manifest keys run code in every Run. A skill or command with hooks or an inline shell command runs code in each Run that loads it. A fenced code block does not exempt an inline shell command. Escape it as `` \!`command` `` instead.
-- **Some tools hide what a Run read.** A Run that uses `Monitor`, `Workflow`, `RunWorkflow`, `CronCreate`, `ScheduleWakeup`, or `RemoteTrigger` is a Pessimized Run.
 - **Native Windows has no sandbox.** There, Claude Code asks about each file-reading shell command that it recognizes outside the working directory. A program that opens files itself can still read every file of your user account. Use WSL2 to confine it.
 
 ## Load Failures

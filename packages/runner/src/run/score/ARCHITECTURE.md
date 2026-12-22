@@ -107,7 +107,7 @@ For independent Cases, the variance of a mean over $N$ Cases with $K$ Runs each 
 
 1. The First Wave plans 3 Runs per Case, the usual trial count of skill benchmarks such as [SkillsBench](https://arxiv.org/abs/2602.12670). Three Runs estimate the Run noise of a Case well enough to size the Second Wave.
 2. The planner then reads the completed Runs of the Role once. A new plan stops if fewer than two Cases count, if the shared starts rule out the target, or if the planning interval against the Baseline Condition gives a detectable effect of at most 0.1.
-3. Otherwise the planner predicts the union interval at more Runs per Case. The Second Wave goes to the fewest Runs whose prediction meets the target, or else to `maxRuns`.
+3. Otherwise, the planner predicts the union interval at more Runs per Case. The Second Wave goes to the fewest Runs whose prediction meets the target, or else to `maxRuns`.
 4. After the Second Wave, the Verdict reads every completed Run. No further Wave follows.
 
 No plan is stored. A Role never counts fewer Runs than every one of its Chains already holds, up to `maxRuns`. `lite` caps `maxRuns` at the First Wave. An edit of a Grader thus cannot drop Runs that an earlier Invocation paid for. The reason that the Waves stopped follows from the current scores.
@@ -164,7 +164,7 @@ Run `pnpm --filter @ascendo/runner simulate:branching` to reproduce the Pin and 
 
 ### Why Keep the Bound Across Starts?
 
-A cluster-robust variance estimate (CR1) uses the observed spread across starts. It cannot rule out an unobserved rare failure. Consider 128 independent starts with four Targets each. Each Baseline Run passes independently with probability 0.99. Each Plugin start fails all its branches with probability 0.01. Otherwise every branch passes. The expected Effect is zero. The chance of seeing no failed Plugin start is $0.99^{128}$ or about 28%. Neither a small observed spread nor agreement among siblings warrants dropping the bound. That bound already protects the fixed Case mean under its assumptions. Adding CR1 introduces another estimate without a corresponding requirement.
+A cluster-robust variance estimate (CR1) uses the observed spread across starts. It cannot rule out an unobserved rare failure. Consider 128 independent starts with four Targets each. Each Baseline Run passes independently with probability 0.99. Each Plugin start fails all its branches with probability 0.01. Otherwise, every branch passes. The expected Effect is zero. The chance of seeing no failed Plugin start is $0.99^{128}$ or about 28%. Neither a small observed spread nor agreement among siblings warrants dropping the bound. That bound already protects the fixed Case mean under its assumptions. Adding CR1 introduces another estimate without a corresponding requirement.
 
 ### Nested Choices in a Conversation
 
