@@ -15,16 +15,9 @@ import HierarchyItem from './item.astro';
 		>
 			<ul class="ml-2">
 				<HierarchyItem
-					title="Generation"
-					description="Validity depends on the observations of the recorded turn."
-				>
-					<ul class="ml-2">
-						<HierarchyItem
-							title="Recording"
-							description="The starting point for later turns and cases."
-						/>
-					</ul>
-				</HierarchyItem>
+					title="Recording"
+					description="The starting point for later turns and cases."
+				/>
 			</ul>
 		</HierarchyItem>
 		<HierarchyItem
@@ -34,36 +27,29 @@ import HierarchyItem from './item.astro';
 		>
 			<ul class="ml-2">
 				<HierarchyItem
-					title="Generation"
-					description="All attempts must match their recorded dependencies."
+					title="Attempt"
+					href="#agent-sessions"
+					description="One session with its usage and what it depended on."
 				>
 					<ul class="ml-2">
 						<HierarchyItem
-							title="Attempt"
+							title="Evidence"
 							href="#agent-sessions"
-							description="One session, its transcript, files, and databases."
-						>
-							<ul class="ml-2">
-								<HierarchyItem
-									title="Grader Scores"
-									href="#grader-scores-and-judge-votes"
-									description="One score per code grader that opts into caching."
-								/>
-								<HierarchyItem
-									title="Judge Votes"
-									href="#grader-scores-and-judge-votes"
-									description="Each judge keeps its own votes and rationales."
-								/>
-							</ul>
-						</HierarchyItem>
+							description="The transcript, databases, and changed files that graders read."
+						/>
+						<HierarchyItem
+							title="Grader Scores"
+							href="#grader-scores-and-judge-votes"
+							description="One score per code grader."
+						/>
+						<HierarchyItem
+							title="Judge Votes"
+							href="#grader-scores-and-judge-votes"
+							description="Each judge keeps its own votes and rationales."
+						/>
 					</ul>
 				</HierarchyItem>
 			</ul>
 		</HierarchyItem>
-		<HierarchyItem
-			title="Wave Plans"
-			href="#resume-an-evaluation"
-			description="Planned run count for each role."
-		/>
 	</ul>
 </figure>

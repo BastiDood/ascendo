@@ -133,7 +133,7 @@ What counts as a fired trigger depends on the agent runtime. See the trigger rul
 
 ## Servers
 
-- Give each case no more servers than necessary. An edit to the catalog affects every case that receives the fake server. A private handler edit affects only generations and recordings that ran it.
+- Give each case no more servers than necessary. An edit to the catalog affects every case that receives the fake server. A private handler edit affects only the cases and recordings that ran it.
 - If `session.servers` does not list a server of your plugin, the run behaves as if the user never connected that server.
 - If `session.servers` does not list a fake server, that server sees no calls. `db` then has no database for it. A grader that expects zero calls to it passes.
 

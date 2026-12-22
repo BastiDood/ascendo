@@ -1,0 +1,52 @@
+---
+import { tv } from 'tailwind-variants';
+
+const STEPS = [
+	{ edit: 'First Evaluation', version: 'Original Handler', first: 1, reused: false },
+	{ edit: 'Edit the Handler', version: 'Edited Handler', first: 4, reused: false },
+	{ edit: 'Revert the Edit', version: 'Original Handler', first: 1, reused: true },
+];
+
+const step = tv({
+	slots: {
+		result: 'text-xs',
+		session: 'flex size-7 items-center justify-center rounded-sm border font-mono text-xs',
+	},
+	variants: {
+		reused: {
+			true: { result: 'text-gain', session: 'border-gain/40 bg-gain/10 text-gain' },
+			false: {
+				result: 'text-info',
+				session: 'border-series-1/50 bg-series-1/10 text-info',
+			},
+		},
+	},
+});
+---
+
+<figure class="not-prose @container my-6 rounded-lg border bg-card p-4 text-sm text-foreground">
+	<figcaption class="mb-3 font-semibold">Runs after Each Edit</figcaption>
+	<ol class="divide-y">
+		{STEPS.map(({ edit, version, first, reused }) => {
+			const { result, session } = step({ reused });
+			return (
+				<li class="grid gap-2 py-3 first:pt-0 last:pb-0 @sm:grid-cols-[1fr_auto] @sm:items-center">
+					<div>
+						<p class="font-medium">{edit}</p>
+						<p class={result()}>
+							{reused ? 'Reuses 3 runs for free' : 'Pays for 3 new runs'}
+						</p>
+					</div>
+					<div class="@sm:text-right">
+						<div aria-hidden="true" class="flex gap-1 @sm:justify-end">
+							{Array.from({ length: 3 }, (_, attempt) => (
+								<span class={session()}>{first + attempt}</span>
+							))}
+						</div>
+						<p class="mt-1 text-xs text-muted-foreground">{version}</p>
+					</div>
+				</li>
+			);
+		})}
+	</ol>
+</figure>

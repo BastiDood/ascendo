@@ -60,7 +60,7 @@ The `logs` cleanup deletes the local reports of the whole project. It keeps the 
 
 Ask your agent to start `run_suite` once and follow the returned task. Use `lite` to check your cases or `full` for a complete evaluation. Both reuse unchanged evidence. Set `refresh` to `baseline`, `plugin`, or `all` only when you need fresh runs.
 
-Keep the connection open to follow progress. The total can increase when a second wave starts. Cancel the task to interrupt the evaluation. Closing the connection also requests cancellation. Wait for active sessions to stop before cleaning the project.
+Keep the connection open to follow progress. The total grows when a second wave starts. It shrinks when a failed [turn assertion](/docs/cases/#conversations) blocks a case. Cancel the task to interrupt the evaluation. Closing the connection also requests cancellation. Wait for active sessions to stop before cleaning the project.
 
 ## Review the Results
 

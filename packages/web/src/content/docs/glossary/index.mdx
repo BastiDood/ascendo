@@ -35,11 +35,9 @@ Start with a [case](#case) to see what you test. Follow a [run](#run) to see wha
   that later turns and cases can resume.
 - <strong id="chain">Chain</strong>: the attempts of one case and condition with the same starting
   inputs, or the recordings of one turn and condition with those inputs.
-- <strong id="invalid-generation">Invalid Generation</strong>: a generation that fails the rules for
-  reuse. Ascendo can still reuse another generation.
-- <strong id="generation">Generation</strong>: a group of attempts or a recording in a chain.
-  Ascendo checks the dependencies of the whole group before it [reuses any
-  attempt](/docs/cache-reuse/#how-ascendo-finds-a-match).
+- <strong id="reach">Reach</strong>: every plugin file and tool handler that any attempt or
+  recording of a chain used. An edit to one of them [reruns the whole
+  chain](/docs/cache-reuse/#reach-and-observations).
 - <strong id="resume-data">Resume data</strong>: the files that an agent runtime needs to continue a
   recording. They [stay on the machine](/docs/cache-reuse/#why-resume-data-stays-local) that made
   the recording.

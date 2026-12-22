@@ -131,7 +131,7 @@ When a role misses its target, its `waves` field can show `needed`. That is the 
 > [!WARNING] Picking the Best Edit
 > In 20,000 simulated suites, eight edits had no true effect. The first edit earned `IMPROVED` about 1.6% of the time. Choosing the edit with the highest lower endpoint raised that rate to 9.2%. Confirming the chosen edit on fresh runs brought it back to 1.7%. These rates illustrate one setup. If you tuned the plugin to the cases themselves, test unseen cases too.
 
-Ascendo [reuses stored plugin runs](/docs/cache-reuse/) of a case only when at least three of them completed. If you edit a plugin file that none of them observed, Ascendo can keep those runs. The stored runs reflect the plugin behavior before that edit.
+Ascendo [reuses stored plugin runs](/docs/cache-reuse/) of a case when none of them read the plugin file that you edited. These runs show how the plugin behaved before the edit. A new run could still read the file and behave differently. Once a run of the case reads the file, every later edit to it reruns the case. The bias below therefore does not grow as you keep editing.
 
 > [!WARNING] Reuse Can Hide a Drop
 > With 3 runs, the worst-case bias from this reuse is 0.105 of the score. In that worst case, a true drop of about 0.2 can still show as `SUSTAINED`.

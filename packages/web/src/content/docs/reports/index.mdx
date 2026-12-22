@@ -44,7 +44,7 @@ If a required current run did not complete, inspect the error and run again. Pin
 
 Ascendo runs each case without your plugin (**Baseline**) and with it (**Plugin**). A case needs at least one completed run in each condition to count toward the verdict. Look for **Excluded** in the verdict table to see which cases fell short.
 
-If an interruption, rate limit, or error stopped the evaluation, only completed runs count. The next `asc run` reuses completed runs and schedules the rest. A case with fewer than three completed plugin runs starts its plugin runs over.
+If an interruption, rate limit, or error stopped the evaluation, only completed runs count. The next `asc run` reuses completed runs and schedules the rest.
 
 ### Read the Verdict of Each Role
 
@@ -143,7 +143,7 @@ Read the verdict for each role first. If you have a pin, look for **Against Pin*
 
 | Where to Look                     | What to Ask                                                                                      |
 | --------------------------------- | ------------------------------------------------------------------------------------------------ |
-| Current verdict                   | Does installing the plugin help compared with running without it today?                          |
+| Current Verdict                   | Does installing the plugin help compared with running without it today?                          |
 | **Against Pin**, **Plugin** row   | Did the plugin regress since the accepted version? Only this comparison can trigger exit code 2. |
 | **Against Pin**, **Baseline** row | Did performance change even without the plugin? Look for drift that could affect both sides.     |
 
@@ -226,7 +226,7 @@ To keep both comparisons, resolve the conflict in this order:
 
 For each case and condition, the report explains whether Ascendo reused stored attempts. [Cache Reuse](/docs/cache-reuse/) shows which edits repeat agent sessions and which only repeat grading.
 
-- A changed handler or private dependency appears as `+servers/<server>/<tool>/+handler.ts`. Check both conditions. If any attempt used the handler, the entire generation is invalid.
+- A changed handler or private dependency appears as `+servers/<server>/<tool>/+handler.ts`. If any attempt used the handler, [every attempt](/docs/cache-reuse/#reach-and-observations) from before the edit runs again. Check both conditions because either one can call the tool.
 - A rerun lists the changed [excerpts](/docs/glossary/#excerpt) as `<plugin>:<path>`. It marks the body of a `SKILL.md`, a slash command, or a subagent file with ` (body)`. `<plugin>:*` means the case had a [pessimized run](/docs/glossary/#pessimized-run) for that plugin. Any edit to that plugin reruns the case.
 - For a pessimized run, check the warning for the plugin and any tool call or output that obscured what the agent read. [Plugin Layouts](/docs/plugin-layouts/) shows how to avoid it.
 - A pessimized run with the reason `file` named a plugin file that is not Markdown, such as a script or a data file. Remove it in one of two ways. Declare what the script reads in [`dangerouslyDeclaredReads`](/docs/configuration/#declared-script-reads) of `+config.ts`. Or change the skill so that the agent names no such file. A tool call that names a declared script and an undeclared file together still counts as `file`.
@@ -240,4 +240,4 @@ For each case and condition, the report explains whether Ascendo reused stored a
 
 `asc clean logs` deletes the reports, their HTML pages, and the raw logs. It keeps the pins and every stored run. You can still list and select retained pins. Run `asc run full` to produce a new report to pin.
 
-Run `asc clean` alone to see how much space each cleanup would free. [Compare what you would lose](/docs/cache-reuse/#free-disk-space) before you delete stored runs.
+Run `asc clean list` to see how much space each cleanup would free. [Compare what you would lose](/docs/cache-reuse/#free-disk-space) before you delete stored runs.
