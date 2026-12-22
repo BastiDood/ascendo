@@ -8,6 +8,7 @@ import type { ToolResultBlockParam } from '@anthropic-ai/sdk/resources';
 import type { AgentPlugin, ExcerptId, Invoked, SessionReads } from '@ascendo/core/harness';
 
 import { nameCallByTool } from '#inputs.ts';
+import type { StartedAgent } from '#session/record.ts';
 import { agentsByDispatch, threadOf } from '#threads.ts';
 
 import { resolverOf, type Listed } from './names.ts';
@@ -23,7 +24,7 @@ interface NameCall extends Pick<Invoked, 'kind' | 'name' | 'threadId'> {
 }
 
 /** A message of a thread with only the fields that the observation reads. */
-type ThreadMessage = AssistantTurn | UserTurn | OtherMessage;
+export type ThreadMessage = AssistantTurn | UserTurn | OtherMessage;
 
 interface AssistantTurn {
 	readonly parent_tool_use_id?: string | null;
@@ -49,6 +50,7 @@ interface ObservedSession {
 	readonly messages: readonly ThreadMessage[];
 	readonly expansions: readonly Expansion[];
 	readonly init: Listed | undefined;
+	readonly started: readonly Pick<StartedAgent, 'id' | 'type'>[];
 }
 
 /**
@@ -65,31 +67,20 @@ interface ObservedSession {
  * miss the tools that it leaves out, such as the report of a subagent that ran in the foreground or
  * of a forked skill. Scanning any other result only costs precision.
  *
- * A session that uses a tool whose work can reach the model outside the message stream is opaque.
+ * The text that Claude Code sends to a thread is an output too, such as the notification of a monitor.
+ * A scheduled turn never starts. The session ends with the answer to its only prompt.
  */
 export function observedOf(
-	{ prompt, messages, expansions, init }: ObservedSession,
+	{ prompt, messages, expansions, init, started }: ObservedSession,
 	plugins: readonly Pick<AgentPlugin, 'name' | 'scope'>[],
 ) {
-	const calls = [
-		prompt,
-		...toolUsesOf(messages).map(({ name, input }) => `${name} ${JSON.stringify(input)}`),
-	];
-	const opaque = toolUsesOf(messages).some(({ name }) => isUnseen(name));
-	const outputs = toolResultsOf(messages)
-		.flatMap(({ content }) => textsOf(content))
-		.toArray();
-
-	const rejected = new Set(
-		toolResultsOf(messages)
-			.filter(({ is_error }) => is_error === true)
-			.map(({ tool_use_id }) => tool_use_id),
-	);
+	const { calls, outputs, rejected } = readsOf(prompt, messages);
 	const resolve = resolverOf(plugins, init);
 	const invoked: Invoked[] = [];
 	const excerpts = new Set<ExcerptId>();
 	let unknown = false;
-	for (const { kind, name, accepted, ...origin } of nameCallsOf(messages, expansions, rejected)) {
+	const nameCalls = nameCallsOf(messages, { expansions, started }, rejected);
+	for (const { kind, name, accepted, ...origin } of nameCalls) {
 		const resolution = resolve(kind, name);
 		switch (resolution.type) {
 			case 'excerpt': {
@@ -113,34 +104,53 @@ export function observedOf(
 		whole: unknown ? plugins.map(({ name }) => name) : [],
 		calls,
 		outputs,
-		opaque,
+		opaque: false,
 	} satisfies SessionReads;
 	return { invoked, observed };
 }
 
-/** The tools whose work can reach the model outside the message stream, such as a notification or a scheduled turn. */
-function isUnseen(tool: string) {
-	switch (tool) {
-		case 'Monitor':
-		case 'Workflow':
-		case 'RunWorkflow':
-		case 'CronCreate':
-		case 'ScheduleWakeup':
-		case 'RemoteTrigger':
-			return true;
-		default:
-			return false;
-	}
-}
-
-/** The tool results of every thread. */
-function* toolResultsOf(messages: Iterable<ThreadMessage>) {
+/** What every thread sent to its tools and what it got back. Also names each call that failed. */
+function readsOf(prompt: string, messages: Iterable<ThreadMessage>) {
+	const calls = [prompt];
+	const outputs: string[] = [];
+	const rejected = new Set<string>();
 	for (const message of messages) {
-		if (message.type !== 'user' || typeof message.message.content === 'string') continue;
-		for (const block of message.message.content) {
-			if (block.type === 'tool_result') yield block;
+		switch (message.type) {
+			case 'assistant':
+				for (const block of message.message.content) {
+					if (block.type !== 'tool_use') continue;
+					calls.push(`${block.name} ${JSON.stringify(block.input)}`);
+				}
+				break;
+			case 'user': {
+				const { content } = message.message;
+				// Claude Code itself sent this text, such as a notification.
+				if (typeof content === 'string') {
+					outputs.push(content);
+					break;
+				}
+
+				for (const block of content) {
+					if (block.type !== 'tool_result') continue;
+					if (block.is_error === true) rejected.add(block.tool_use_id);
+
+					for (const text of textsOf(block.content)) outputs.push(text);
+				}
+				break;
+			}
+			case 'auth_status':
+			case 'conversation_reset':
+			case 'prompt_suggestion':
+			case 'rate_limit_event':
+			case 'result':
+			case 'stream_event':
+			case 'system':
+			case 'tool_progress':
+			case 'tool_use_summary':
+				break;
 		}
 	}
+	return { calls, outputs, rejected };
 }
 
 /** The text of a tool result: the text itself, or each text block of its content. */
@@ -156,11 +166,12 @@ function* textsOf(content: ToolResultBlockParam['content'] = []) {
 
 /**
  * Each skill and agent that the session named with its name as the session gave it. A slash command
- * runs its skill without a `Skill` tool use.
+ * runs its skill without a `Skill` tool use. A workflow starts its agents without an `Agent` tool use.
+ * The hook gives their resolved names. A name without a plugin belongs to Claude Code.
  */
 function* nameCallsOf(
 	messages: readonly ThreadMessage[],
-	expansions: Iterable<Expansion>,
+	{ expansions, started }: Pick<ObservedSession, 'expansions' | 'started'>,
 	rejected: ReadonlySet<string>,
 ) {
 	const agents = agentsByDispatch(messages);
@@ -177,6 +188,13 @@ function* nameCallsOf(
 		const threadId = agent ?? session;
 		const run = { kind: 'skill', name, accepted: true } satisfies NameCall;
 		yield typeof threadId === 'undefined' ? run : { ...run, threadId };
+	}
+
+	const dispatched = new Set(agents.values());
+	for (const { id, type } of started) {
+		if (dispatched.has(id) || !type.includes(':')) continue;
+
+		yield { kind: 'agent', name: type, threadId: id, accepted: true } satisfies NameCall;
 	}
 }
 

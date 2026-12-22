@@ -1,9 +1,12 @@
+import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk';
 import type { AgentOutcome, AgentRun } from '@ascendo/core/harness';
 import type { Writable } from 'type-fest';
 
+import { secretOf } from '#credentials.ts';
 import { runSession, sessionSettings, type Sandbox, type SessionOptions } from '#session/index.ts';
 import { agentOptions } from '#settings.ts';
 
+import { completed, completeLog, readMissed, type MissedMessage } from './missed.ts';
 import { observedOf } from './observed.ts';
 import { lostReasoning } from './reasoning.ts';
 import { listHistories, movedWorkspace, writeHistory } from './recording.ts';
@@ -64,10 +67,31 @@ export async function runAgent(
 	const started = session.init?.session_id;
 	const histories = typeof started === 'undefined' ? [] : await listHistories(home, started);
 
+	const missed =
+		typeof started === 'undefined'
+			? new Map<string, never>()
+			: await readMissed({
+					session: started,
+					histories,
+					started: session.started,
+					streamed: new Set(
+						session.messages
+							.values()
+
+							.map(({ uuid }) => uuid),
+					),
+				});
+	let messages: readonly (SDKMessage | MissedMessage)[] = session.messages;
+	if (missed.size > 0) {
+		await completeLog(raw, missed, secretOf(sandbox.credentials));
+		// Several readers walk the messages.
+		messages = completed(messages, missed).toArray();
+	}
+
 	const outcome: Writable<AgentOutcome> = {
 		histories,
-		messages: normalizeMessages(prompt, session.messages),
-		...observedOf({ ...session, prompt }, plugins),
+		messages: normalizeMessages(prompt, messages),
+		...observedOf({ ...session, prompt, messages }, plugins),
 		session: session.description,
 	};
 	if (typeof started === 'string') outcome.main = started;
@@ -78,7 +102,7 @@ export async function runAgent(
 	}
 	if (
 		typeof continues !== 'undefined' &&
-		lostReasoning(session.messages.filter(message => message.type === 'assistant'))
+		lostReasoning(session.messages.values().filter(message => message.type === 'assistant'))
 	) {
 		outcome.lostReasoning = true;
 	}

@@ -98,11 +98,9 @@ A `!` after a backslash starts no command.
 
 The Harness reads the messages of every thread, subagents included. Each tool use is a call. The text of each tool result is an output. Any tool can print paths, such as a subagent that reports the files that it found. The typed prompt of a Session is a call too. Claude Code attaches a file that `@path` names in the prompt without a tool call.
 
-A Session that uses a tool whose work can reach the model outside the message stream is opaque:
+Each text that Claude Code itself sends to a thread is an output too, such as the notification of a background command. A `Workflow` starts agents without an `Agent` tool use. A `SubagentStart` hook names each of them. The Session observes the body of such an agent when a Plugin provides it.
 
-- `Monitor`, whose output arrives as notifications
-- `Workflow` and `RunWorkflow`, which run scripted subagents
-- `CronCreate`, `ScheduleWakeup`, and `RemoteTrigger`, which start later turns
+A turn that `CronCreate` or `ScheduleWakeup` schedules never starts. The Session ends with the answer to its only prompt.
 
 `Task` is another name of `Agent`. Each `Skill` tool use and each slash command names a skill or a command. Each `Agent` tool use names an agent. Claude Code looks up skills and agents apart. A name therefore resolves only among the names of its kind, in this order:
 
@@ -172,6 +170,10 @@ A Vote has no MCP servers, its own system prompt, and the permission mode `dontA
 A Read request identifies the file by its input path. The matching Tool result supplies the execution and its status. A successful result before the next request establishes strict execution order in the SDK stream. A resumed agent keeps its thread identity.
 
 The SDK forwards subagent text and thinking alongside Tool requests and results. The log preserves the order of these emissions across threads. A shared response ID groups blocks from the same response. A Tool result can arrive after a later request. A background launch result does not end the subagent.
+
+The stream leaves out some messages that reach the model: the notifications of background work and the threads of a `Workflow`. When the Session ends, the Harness asks the Agent SDK for the conversation of each thread. It adds each message whose ID the stream lacks after the message that it follows. A whole missing thread follows the last message before its start. The stream stays the base for two reasons. The SDK returns nothing from before the last compaction. It also returns the turns of a continued Recording again. The Harness therefore reads the part before each compaction separately and skips every message before the prompt of the Session. The raw log holds the completed conversation.
+
+The SDK finds a history by an environment variable of the process. Sessions run in parallel. The Harness therefore hands it the entries of the history through a session store. The Agent SDK marks this option as alpha.
 
 The main conversation omits blocks that Claude Code explicitly replaces. An interrupted response remains visible as a partial answer. A later response has its own blocks. The log retains the original emissions.
 

@@ -154,10 +154,12 @@ async function streamSession(
 	await using handle = await open(raw, 'a');
 	const secret = secretOf(credentials);
 
+	const record = new SessionRecord();
 	const expansions: UserPromptExpansionHookInput[] = [];
 	const observe = {
 		hooks: [recordExpansion.bind(null, log, expansions)],
 	};
+	const watch = { hooks: [recordStart.bind(null, record)] };
 	const ready = Promise.withResolvers<PermissionMode>();
 	// A failure before the first message must also end the process.
 	await using session = query({
@@ -165,7 +167,11 @@ async function streamSession(
 		options: {
 			...options,
 			abortController,
-			hooks: { UserPromptExpansion: [observe], ...contextHooks(input) },
+			hooks: {
+				UserPromptExpansion: [observe],
+				SubagentStart: [watch],
+				...contextHooks(input),
+			},
 			env: {
 				...credentialEnvironment(credentials),
 				...HARNESS_SWITCHES,
@@ -192,8 +198,6 @@ async function streamSession(
 			strictMcpConfig: true,
 		},
 	});
-
-	const record = new SessionRecord();
 
 	try {
 		// The scrub starts every session in the default mode, whatever the options name.
@@ -286,6 +290,15 @@ async function recordExpansion(
 	}
 
 	return {};
+}
+
+/** Only the hook names the agents of a workflow. */
+async function recordStart(record: SessionRecord, input: HookInput) {
+	if (input.hook_event_name === 'SubagentStart') {
+		record.start({ id: input.agent_id, type: input.agent_type });
+	}
+
+	return await Promise.resolve({});
 }
 
 interface HookEntry {

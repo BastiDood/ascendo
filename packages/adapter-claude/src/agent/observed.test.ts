@@ -3,9 +3,7 @@ import type { Excerpt, Activation, PluginScope } from '@ascendo/core/harness';
 import { describe, expect, test } from 'vitest';
 
 import type { Listed } from './names.ts';
-import { observedOf } from './observed.ts';
-
-type Message = Parameters<typeof observedOf>[0]['messages'][number];
+import { observedOf, type ThreadMessage } from './observed.ts';
 
 /** Claude Code lists a skill by its directory. It leaves out the `name` of its front matter. */
 const init = {
@@ -45,9 +43,10 @@ describe(observedOf, () => {
 	test('reads the tool uses and the tool results of every thread', () => {
 		expect.assertions(1);
 
-		const { observed } = observedOf({ prompt: PROMPT, messages, expansions: [], init }, [
-			PROBE,
-		]);
+		const { observed } = observedOf(
+			{ prompt: PROMPT, messages, expansions: [], init, started: [] },
+			[PROBE],
+		);
 		expect(observed).toStrictEqual({
 			excerpts: ['probe:body:skills/triage.v2/SKILL.md', 'probe:body:agents/reviewer.md'],
 			whole: [],
@@ -65,7 +64,10 @@ describe(observedOf, () => {
 	test('resolves each invoked skill and agent to its excerpt', () => {
 		expect.assertions(1);
 
-		const { invoked } = observedOf({ prompt: PROMPT, messages, expansions: [], init }, [PROBE]);
+		const { invoked } = observedOf(
+			{ prompt: PROMPT, messages, expansions: [], init, started: [] },
+			[PROBE],
+		);
 		expect(invoked).toStrictEqual([
 			{
 				kind: 'skill',
@@ -86,20 +88,42 @@ describe(observedOf, () => {
 		expect.assertions(1);
 
 		const { observed } = observedOf(
-			{ prompt: PROMPT, messages: messagesWith('Task'), expansions: [], init },
+			{ prompt: PROMPT, messages: messagesWith('Task'), expansions: [], init, started: [] },
 			[PROBE],
 		);
 		expect(observed.excerpts).toContain('probe:body:agents/reviewer.md');
 	});
 
-	test.for(['Monitor', 'CronCreate'])('is opaque after a tool use of `%s`', tool => {
+	test('resolves the agent that a workflow started', () => {
 		expect.assertions(1);
 
-		const { observed } = observedOf(
-			{ prompt: PROMPT, messages: messagesWith(tool), expansions: [], init },
-			[PROBE],
-		);
-		expect(observed.opaque).toBe(true);
+		const started = [
+			{ id: 'worker', type: 'probe:code-reviewer' },
+			{ id: 'plain', type: 'workflow-subagent' },
+		];
+		const notice = { type: 'user', message: { content: 'The workflow finished.' } } as const;
+		expect(
+			observedOf({ prompt: PROMPT, messages: [notice], expansions: [], init, started }, [
+				PROBE,
+			]),
+		).toStrictEqual({
+			invoked: [
+				{
+					kind: 'agent',
+					plugin: 'probe',
+					name: 'code-reviewer',
+					excerpt: 'probe:body:agents/reviewer.md',
+					threadId: 'worker',
+				},
+			],
+			observed: {
+				excerpts: ['probe:body:agents/reviewer.md'],
+				whole: [],
+				calls: [PROMPT],
+				outputs: ['The workflow finished.'],
+				opaque: false,
+			},
+		});
 	});
 
 	test('resolves each slash command that Claude Code expanded', () => {
@@ -107,7 +131,7 @@ describe(observedOf, () => {
 
 		const expansions = [{ command_name: 'probe:hello' }, { command_name: 'compact' }];
 		expect(
-			observedOf({ prompt: PROMPT, messages: [], expansions, init }, [PROBE]),
+			observedOf({ prompt: PROMPT, messages: [], expansions, init, started: [] }, [PROBE]),
 		).toStrictEqual({
 			invoked: [
 				{
@@ -133,7 +157,7 @@ describe(observedOf, () => {
 
 		const expansions = [{ command_name: 'probe:missing' }];
 		const { invoked, observed } = observedOf(
-			{ prompt: PROMPT, messages: [], expansions, init },
+			{ prompt: PROMPT, messages: [], expansions, init, started: [] },
 			[PROBE, OTHER],
 		);
 		expect(invoked).toStrictEqual([{ kind: 'skill', name: 'probe:missing' }]);
@@ -149,7 +173,7 @@ describe(observedOf, () => {
 			toolUse('Skill', { skill: 'probe:triage-issues' }, 'retry'),
 		];
 		const { invoked } = observedOf(
-			{ prompt: PROMPT, messages: session, expansions: [], init },
+			{ prompt: PROMPT, messages: session, expansions: [], init, started: [] },
 			[PROBE],
 		);
 		expect(invoked).toStrictEqual([
@@ -170,7 +194,7 @@ describe(observedOf, () => {
 			rejection('review', 'Error calling tool: aborted'),
 		];
 		const { invoked } = observedOf(
-			{ prompt: PROMPT, messages: session, expansions: [], init },
+			{ prompt: PROMPT, messages: session, expansions: [], init, started: [] },
 			[PROBE],
 		);
 		expect(invoked).toStrictEqual([
@@ -203,7 +227,7 @@ function toolUse(name: string, input: Record<string, string>, id: string) {
 	return {
 		type: 'assistant',
 		message: { content: [{ type: 'tool_use', id, name, input }] },
-	} satisfies Message;
+	} satisfies ThreadMessage;
 }
 
 /** The error result that Claude Code gives a call that it rejects or that throws. */
@@ -220,12 +244,12 @@ function rejection(id: string, text: string) {
 				},
 			],
 		},
-	} satisfies Message;
+	} satisfies ThreadMessage;
 }
 
 function toolResult(content: NonNullable<ToolResultBlockParam['content']>) {
 	return {
 		type: 'user',
 		message: { content: [{ type: 'tool_result', tool_use_id: 'tool', content }] },
-	} satisfies Message;
+	} satisfies ThreadMessage;
 }

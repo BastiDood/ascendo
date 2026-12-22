@@ -6,6 +6,8 @@ import type {
 import type { Message, TranscriptPart } from '@ascendo/core';
 import type { Writable } from 'type-fest';
 
+import type { MissedMessage } from './missed.ts';
+
 type AssistantBlock = SDKAssistantMessage['message']['content'][number];
 type UserContent = SDKUserMessage['message']['content'];
 type UserBlock = Exclude<UserContent, string>[number];
@@ -23,7 +25,7 @@ interface AssistantFrame extends Pick<
 	readonly message: Pick<SDKAssistantMessage['message'], 'id' | 'content'>;
 }
 
-type Frame = AssistantFrame | Exclude<SDKMessage, SDKAssistantMessage>;
+type Frame = AssistantFrame | MissedMessage | Exclude<SDKMessage, SDKAssistantMessage>;
 
 interface PendingMessage extends Writable<Message> {
 	parts: TranscriptPart[];
@@ -40,7 +42,7 @@ export function normalizeMessages(prompt: string, messages: readonly Frame[]) {
 				current = { role: 'user', parts: [] };
 				normalized.push(current);
 			}
-			for (const part of toUserParts(frame.message.content)) current.parts.push(part);
+			for (const part of userPartsOf(frame.message.content)) current.parts.push(part);
 			continue;
 		}
 
@@ -52,7 +54,10 @@ export function normalizeMessages(prompt: string, messages: readonly Frame[]) {
 		}
 		if (typeof frame.error === 'string') current.error = frame.error;
 		if (frame.aborted === true) current.phase = 'partial_answer';
-		for (const block of content) current.parts.push(...toAssistantPart(block));
+		for (const block of content) {
+			const part = toAssistantPart(block);
+			if (typeof part !== 'undefined') current.parts.push(part);
+		}
 	}
 
 	return normalized;
@@ -73,6 +78,8 @@ function* mainFrames(messages: readonly Frame[]) {
 			case 'assistant':
 			case 'user':
 				if (frame.parent_tool_use_id !== null) continue;
+				// A thread of a workflow has no parent call.
+				if ('agent_id' in frame && typeof frame.agent_id === 'string') continue;
 				if (typeof frame.uuid === 'string' && replaced.has(frame.uuid)) continue;
 				yield frame;
 				break;
@@ -90,28 +97,31 @@ function* mainFrames(messages: readonly Frame[]) {
 	}
 }
 
-function toUserParts(content: UserContent) {
-	return typeof content === 'string'
-		? [{ type: 'text', text: content } satisfies TranscriptPart]
-		: content.flatMap(block => toUserPart(block));
+function* userPartsOf(content: UserContent) {
+	if (typeof content === 'string') {
+		yield { type: 'text', text: content } satisfies TranscriptPart;
+		return;
+	}
+	for (const block of content) {
+		const part = toUserPart(block);
+		if (typeof part !== 'undefined') yield part;
+	}
 }
 
-function toUserPart(block: UserBlock): TranscriptPart[] {
+function toUserPart(block: UserBlock): TranscriptPart | undefined {
 	switch (block.type) {
 		case 'text':
-			return [{ type: 'text', text: block.text }];
+			return { type: 'text', text: block.text };
 		case 'tool_result': {
 			const { tool_use_id: toolUseId, content, is_error: isError } = block;
 			const text = textOf(content);
 			const type = isError === true ? 'error' : 'success';
 
-			return [
-				{
-					type: 'tool_result',
-					toolUseId,
-					result: typeof text === 'undefined' ? { type } : { type, text },
-				},
-			];
+			return {
+				type: 'tool_result',
+				toolUseId,
+				result: typeof text === 'undefined' ? { type } : { type, text },
+			};
 		}
 		case 'bash_code_execution_tool_result':
 		case 'code_execution_tool_result':
@@ -127,7 +137,7 @@ function toUserPart(block: UserBlock): TranscriptPart[] {
 		case 'tool_use':
 		case 'web_fetch_tool_result':
 		case 'web_search_tool_result':
-			return [];
+			break;
 	}
 }
 
@@ -142,21 +152,19 @@ function textOf(content: ToolResultContent) {
 	if (texts.length > 0) return texts.join('\n');
 }
 
-function toAssistantPart(block: AssistantBlock): TranscriptPart[] {
+function toAssistantPart(block: AssistantBlock): TranscriptPart | undefined {
 	switch (block.type) {
 		case 'text':
-			return [{ type: 'text', text: block.text }];
+			return { type: 'text', text: block.text };
 		case 'thinking':
-			return [{ type: 'thinking', text: block.thinking }];
+			return { type: 'thinking', text: block.thinking };
 		case 'tool_use':
-			return [
-				{
-					type: 'tool_use',
-					id: block.id,
-					name: block.name,
-					input: block.input,
-				},
-			];
+			return {
+				type: 'tool_use',
+				id: block.id,
+				name: block.name,
+				input: block.input,
+			};
 		case 'advisor_tool_result':
 		case 'bash_code_execution_tool_result':
 		case 'code_execution_tool_result':
@@ -172,6 +180,6 @@ function toAssistantPart(block: AssistantBlock): TranscriptPart[] {
 		case 'tool_search_tool_result':
 		case 'web_fetch_tool_result':
 		case 'web_search_tool_result':
-			return [];
+			break;
 	}
 }

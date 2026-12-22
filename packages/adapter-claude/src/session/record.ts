@@ -8,7 +8,17 @@ import type { Writable } from 'type-fest';
 
 import { describeSession, reportedTotals } from './result.ts';
 
+/** A subagent as the hook of Claude Code reports its start. */
+export interface StartedAgent {
+	readonly id: string;
+	/** The resolved name. An agent of a plugin has the name `<plugin>:<name>`. */
+	readonly type: string;
+	/** The last message of the stream before the start. */
+	readonly after: string | undefined;
+}
+
 export interface RecordedSession {
+	readonly started: readonly StartedAgent[];
 	readonly messages: readonly SDKMessage[];
 	/** Absent when the session never started. */
 	readonly init: SDKSystemMessage | undefined;
@@ -22,6 +32,7 @@ export interface RecordedSession {
 /** What the messages of one session reported, observed one message at a time. */
 export class SessionRecord {
 	readonly #messages: SDKMessage[] = [];
+	readonly #started: StartedAgent[] = [];
 	#init: SDKSystemMessage | undefined;
 	#result: SDKResultMessage | undefined;
 
@@ -47,6 +58,11 @@ export class SessionRecord {
 		}
 	}
 
+	start({ id, type }: Pick<StartedAgent, 'id' | 'type'>) {
+		const last = this.#messages.at(-1);
+		this.#started.push({ id, type, after: last?.uuid });
+	}
+
 	/** The session reported a result. The result can name an error. */
 	get finished() {
 		return typeof this.#result !== 'undefined';
@@ -56,7 +72,8 @@ export class SessionRecord {
 		const init = this.#init;
 		const result = this.#result;
 		const session: Writable<RecordedSession> = {
-			messages: [...this.#messages],
+			messages: this.#messages,
+			started: this.#started,
 			init,
 			result,
 			description: describeSession({ init, result }),
