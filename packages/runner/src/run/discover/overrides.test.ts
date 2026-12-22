@@ -32,7 +32,7 @@ describe(resolveHarnesses, () => {
 		expect.assertions(3);
 		const { harness } = PromptFrontMatter.parse({ role: 'target', ...fields });
 		const { selected, overrides } = await resolveHarnesses('a.md', harnesses, harness);
-		expect([...selected]).toStrictEqual(ids);
+		expect(selected.values().toArray()).toStrictEqual(ids);
 		expect(overrides.get('claude')).toStrictEqual(expected);
 		expect(overrides.get('codex')).toStrictEqual({});
 	});

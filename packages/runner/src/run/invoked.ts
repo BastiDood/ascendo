@@ -21,7 +21,7 @@ export function triggersOf(invoked: readonly Invoked[]) {
 		if (typeof excerpt === 'string') excerpts.add(excerpt);
 		return excerpts;
 	}, new Set<ExcerptId>());
-	return [...fired].sort(compareCodeUnits);
+	return fired.values().toArray().sort(compareCodeUnits);
 }
 
 /**

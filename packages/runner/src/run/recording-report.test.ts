@@ -39,7 +39,7 @@ test('a failed ancestor blocks only its own descendants in the same Condition', 
 		{ case: { id: 'independent' } },
 		{ case: { id: 'other' }, turn: other },
 	]);
-	expect([...starts]).toStrictEqual([child, parent, other]);
+	expect(starts.values().toArray()).toStrictEqual([child, parent, other]);
 	const results = summarizeAssertions(
 		new Map([
 			[parent, assertion],

@@ -150,7 +150,7 @@ test('reports only Plugin regressions against the Pin on a complete report', () 
 	};
 	const report = { cases: [], pin };
 	const { messages } = gate([{ harness: 'a', report }]);
-	expect([...messages]).toStrictEqual([
+	expect(messages.values().toArray()).toStrictEqual([
 		'The plugin REGRESSED against pin `3f2a9c1e` (Nov 20, 2026) on the targets for `a`.',
 	]);
 	expect(
@@ -159,7 +159,7 @@ test('reports only Plugin regressions against the Pin on a complete report', () 
 	const { messages: stops } = gate([
 		{ harness: 'a', report: { ...report, stopped: { reason: 'interrupt' } } },
 	]);
-	expect([...stops]).toStrictEqual(['Aborted.']);
+	expect(stops.values().toArray()).toStrictEqual(['Aborted.']);
 });
 
 function pinWith(plugin: readonly RoleVerdict[]) {

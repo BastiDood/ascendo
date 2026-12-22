@@ -58,7 +58,7 @@ export function pluginSetOf(
 	known: ReadonlySet<string>,
 	declared?: readonly string[],
 ) {
-	const set = [...new Set(declared ?? fallback)].sort(compareCodeUnits);
+	const set = new Set(declared ?? fallback).values().toArray().sort(compareCodeUnits);
 	for (const plugin of set) {
 		if (!known.has(plugin)) throw new UnknownPluginError(owner, plugin);
 	}

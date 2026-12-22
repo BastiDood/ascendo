@@ -207,7 +207,7 @@ function Grades({
 					</tr>
 				</thead>
 				<tbody class="@max-2xl/detail:block">
-					<For each={[...grades]}>
+					<For each={grades.entries().toArray()}>
 						{([grader, { samples, settings }]) => (
 							<tr
 								class={cn(
@@ -390,7 +390,10 @@ function AttemptTriggers({
 	});
 	if (results.length === 0 && fired.size === 0) return null;
 
-	const extras = Array.from(fired, name => ({ name, fired: 1, unexpected: true as const }));
+	const extras = fired
+		.values()
+		.map(name => ({ name, fired: 1, unexpected: true as const }))
+		.toArray();
 	return (
 		<span class="flex items-center gap-1 @max-2xl/detail:flex-col @max-2xl/detail:gap-0">
 			<For each={[results, extras]}>

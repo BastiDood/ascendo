@@ -109,7 +109,7 @@ export function observedOf(
 	}
 
 	const observed = {
-		excerpts: [...excerpts],
+		excerpts: excerpts.values().toArray(),
 		whole: unknown ? plugins.map(({ name }) => name) : [],
 		calls,
 		outputs,

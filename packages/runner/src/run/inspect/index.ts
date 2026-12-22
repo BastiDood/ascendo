@@ -210,7 +210,7 @@ async function staleOf(
 	{ dropped, plans }: Reached,
 	{ chains, staging }: StoreListing,
 ) {
-	const stale = [...staleEntries(chains, dropped)];
+	const stale = staleEntries(chains, dropped).toArray();
 	const entries = [...stale.values().map(({ entry }) => entry), ...staging];
 	if (typeof plans !== 'undefined') {
 		for (const { key, file } of await store.listPlans()) {

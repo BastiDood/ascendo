@@ -48,7 +48,7 @@ export function invokedOf(
 		}
 	}
 
-	return [...invoked.values()];
+	return invoked.values().toArray();
 }
 
 function skillsByDirectory({ skills, ignoreCase }: SkillPlaces) {

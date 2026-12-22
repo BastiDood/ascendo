@@ -44,7 +44,11 @@ export async function sharedFilesOf(
 		}),
 	);
 	const shared = new Set(imports.filter(file => owned.some(own => own.has(file))));
-	return Array.from(shared, file => toPosix(relative(root, file))).sort(compareCodeUnits);
+	return shared
+		.values()
+		.map(file => toPosix(relative(root, file)))
+		.toArray()
+		.sort(compareCodeUnits);
 }
 
 /** The module loader resolves links. The files thus take the real path of the plugin. */

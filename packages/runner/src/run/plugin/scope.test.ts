@@ -259,7 +259,10 @@ describe(scopeDigest, () => {
 						.entries()
 						.toArray()
 						.toReversed()
-						.map(([file, reached]) => [file, new Set([...reached].toReversed())]),
+						.map(([file, reached]) => [
+							file,
+							new Set(reached.values().toArray().toReversed()),
+						]),
 				),
 			),
 		);

@@ -213,5 +213,5 @@ test('withholds Store locations from both schema prompts and files', () => {
 	);
 
 	expect(schemaPrompt).toBe('');
-	expect([...files.keys()]).toStrictEqual(['+databases/0/+snapshot.sqlite']);
+	expect(files.keys().toArray()).toStrictEqual(['+databases/0/+snapshot.sqlite']);
 });

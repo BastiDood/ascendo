@@ -47,7 +47,10 @@ function pinRegression() {
 
 	const random = generator(82_981);
 	const roots = simulatedRoots(Array.from({ length: 120 }, () => 2));
-	const branches = Array.from(roots, ([id, root], index) => new PinnedBranch(id, root, index));
+	const branches = roots
+		.entries()
+		.map(([id, root], index) => new PinnedBranch(id, root, index))
+		.toArray();
 
 	let full = 0;
 	let first = 0;

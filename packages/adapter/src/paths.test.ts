@@ -6,12 +6,12 @@ describe(ancestorsOf, () => {
 	test('walks up to the directory below the root', () => {
 		expect.assertions(2);
 
-		expect([...ancestorsOf('skills/triage/scripts/run.sh')]).toStrictEqual([
+		expect(ancestorsOf('skills/triage/scripts/run.sh').toArray()).toStrictEqual([
 			'skills/triage/scripts',
 			'skills/triage',
 			'skills',
 		]);
-		expect([...ancestorsOf('SKILL.md')]).toStrictEqual([]);
+		expect(ancestorsOf('SKILL.md').toArray()).toStrictEqual([]);
 	});
 });
 

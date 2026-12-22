@@ -43,9 +43,11 @@ export async function copyPlugins<Loaded extends LoadedPlugin>(
 		bytes.set(to, await copyReadOnly(from, to));
 	});
 	await settleAll(
-		Array.from(directoriesOf(merged), async path => {
-			await chmod(join(directory, path), 0o555);
-		}),
+		directoriesOf(merged)
+			.values()
+			.map(async path => {
+				await chmod(join(directory, path), 0o555);
+			}),
 	);
 
 	return plugins.map(plugin => readCopy(plugin, root, directory, bytes));

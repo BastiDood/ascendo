@@ -198,9 +198,9 @@ const PESSIMIZED = 'icon-[lucide--unlink]';
 export function PessimizedIcon({ run: { pessimized } }: { run: FinishedRun }) {
 	if (pessimized.length === 0) return null;
 
-	const label = Array.from(pessimizationWarnings(pessimized), warning =>
-		warningLabel(pessimizationText(warning), warning),
-	);
+	const label = pessimizationWarnings(pessimized)
+		.map(warning => warningLabel(pessimizationText(warning), warning))
+		.toArray();
 	return (
 		<span class="flex text-caution">
 			<Icon class={PESSIMIZED} label={label.join('\n\n')} />
@@ -218,9 +218,9 @@ const DISCLOSED = 'icon-[lucide--file-key]';
 export function DisclosedIcon({ run: { disclosed } }: { run: FinishedRun }) {
 	if (disclosed.length === 0) return null;
 
-	const label = Array.from(disclosureWarnings(disclosed), warning =>
-		warningLabel(disclosureText(warning), warning),
-	);
+	const label = disclosureWarnings(disclosed)
+		.map(warning => warningLabel(disclosureText(warning), warning))
+		.toArray();
 	return (
 		<span class="flex text-muted-foreground">
 			<Icon class={DISCLOSED} label={label.join('\n\n')} />

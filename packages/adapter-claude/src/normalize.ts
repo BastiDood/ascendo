@@ -264,7 +264,7 @@ class ThreadIndex {
 			}
 		}
 
-		return { threads: [...this.#threads.values()], events, gaps: this.#gaps };
+		return { threads: this.#threads.values().toArray(), events, gaps: this.#gaps };
 	}
 }
 

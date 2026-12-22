@@ -163,7 +163,7 @@ export function scope({ files, ...plugin }: PluginFiles) {
 	const settings = files.get(SETTINGS);
 	return scopeOf({
 		...plugin,
-		paths: [...files.keys()],
+		paths: files.keys().toArray(),
 		manifests: new Map(
 			files
 				.entries()
@@ -554,7 +554,7 @@ function agentOf(
 		activation: {
 			kind: 'agent',
 			names: [[...within, leaf].join(':')],
-			includes: [...new Set(preloads)],
+			includes: new Set(preloads).values().toArray(),
 			executes: false,
 		},
 	} satisfies Anchor;

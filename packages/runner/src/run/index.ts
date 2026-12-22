@@ -147,15 +147,17 @@ export async function evaluate(
 	if (shared.preflight) {
 		await settleAll(
 			started.flatMap(({ harness, invocation, plan }) =>
-				Array.from(
-					plan.starts,
-					async job =>
-						await checkStart(invocation.recordings.get(job), {
-							harness,
-							signal: invocation.signal,
-							failure: shared.failure,
-						}),
-				),
+				plan.starts
+					.values()
+					.map(
+						async job =>
+							await checkStart(invocation.recordings.get(job), {
+								harness,
+								signal: invocation.signal,
+								failure: shared.failure,
+							}),
+					)
+					.toArray(),
 			),
 		);
 	}

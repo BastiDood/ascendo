@@ -119,7 +119,10 @@ function summaryOf({
 	const rates = VERDICTS.map(
 		verdict => `${verdict} ${percent((verdicts.get(verdict) ?? 0) / length)}`,
 	);
-	const reasons = Array.from(stops, ([reason, count]) => `${reason} ${percent(count / length)}`);
+	const reasons = stops
+		.entries()
+		.map(([reason, count]) => `${reason} ${percent(count / length)}`)
+		.toArray();
 	const estimate = estimates > 0 ? (total / estimates).toFixed(3) : 'unavailable';
 	const lines = [
 		`    Verdicts: ${rates.join(', ')}`,

@@ -45,7 +45,7 @@ export function codexActivity(rollouts: readonly RolloutEntries[], main?: string
 		}
 	}
 
-	return { events, threads: [...index.threads.values()], gaps: index.gaps };
+	return { events, threads: index.threads.values().toArray(), gaps: index.gaps };
 }
 
 /** Index every captured thread before linking spawns across independent rollouts. */

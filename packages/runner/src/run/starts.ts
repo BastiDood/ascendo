@@ -34,7 +34,7 @@ export async function copyStarts(modules: ModuleGraph, cases: Iterable<Case>, di
 
 	return new Map(
 		await settleAll(
-			Array.from(origins, async (origin, index) => {
+			origins.values().map(async (origin, index) => {
 				const target = join(directory, String(index));
 				return [origin, await copyStart(modules, origin, target)] as const;
 			}),

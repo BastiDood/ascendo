@@ -153,7 +153,7 @@ test('keeps the declared Tool identity when a dispatch with the same ID disagree
 		],
 	});
 
-	expect([...toolUses.values()]).toMatchObject([
+	expect(toolUses.values().toArray()).toMatchObject([
 		{ mcp: { server: 'docs', tool: 'read' }, dispatches: [] },
 	]);
 	expect(dispatches).toHaveLength(1);
@@ -230,12 +230,16 @@ test('keeps independent histories unordered and ambiguous dispatch IDs unlinked'
 	});
 	expect(trace.compare(spawn, child)).toBe('unknown');
 	expect(
-		[...trace.toolUses.values()].filter(({ dispatches }) => dispatches.length > 0),
+		trace.toolUses
+			.values()
+			.toArray()
+			.filter(({ dispatches }) => dispatches.length > 0),
 	).toHaveLength(0);
 	expect(
-		[...trace.toolUses.values()].filter(({ completions }) =>
-			completions.some(({ success }) => success === true),
-		),
+		trace.toolUses
+			.values()
+			.toArray()
+			.filter(({ completions }) => completions.some(({ success }) => success === true)),
 	).toMatchObject([
 		{
 			request: { threadId: 'child' },

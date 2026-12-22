@@ -189,7 +189,7 @@ export function buildReport({
 		inputs,
 	};
 	if (typeof stopped !== 'undefined') report.stopped = stopped;
-	if (incomplete.size > 0) report.incompleteRoles = [...incomplete];
+	if (incomplete.size > 0) report.incompleteRoles = incomplete.values().toArray();
 	if (assertions.length > 0) {
 		report.turnAssertions = assertions
 			.map(({ turn, condition, generation, checks, blocked }) => ({
@@ -375,9 +375,14 @@ export function summarizeAssertions<Job>(
 	checked: ReadonlyMap<Job, RecordingAssertion>,
 	dependents: ReadonlyMap<Job, readonly string[]>,
 ) {
-	return Array.from(checked, ([job, { valid, turn, condition, generation, checks }]) => {
-		const cases = dependents.get(job);
-		if (typeof cases === 'undefined') throw new TypeError('Missing Recording dependencies.');
-		return { turn, condition, generation, checks, blocked: valid ? [] : [...cases] };
-	});
+	return checked
+		.entries()
+		.map(([job, { valid, turn, condition, generation, checks }]) => {
+			const cases = dependents.get(job);
+			if (typeof cases === 'undefined') {
+				throw new TypeError('Missing Recording dependencies.');
+			}
+			return { turn, condition, generation, checks, blocked: valid ? [] : [...cases] };
+		})
+		.toArray();
 }

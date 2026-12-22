@@ -30,15 +30,15 @@ import { kindsOf, sumOf, Usage } from './usage.tsx';
  * one harness.
  */
 export function SummaryStrip({ report }: { report: Report }) {
-	const roles = Array.from(
-		Map.groupBy(report.cases, ({ role }) => role),
-		([role, members]) => {
+	const roles = Map.groupBy(report.cases, ({ role }) => role)
+		.entries()
+		.map(([role, members]) => {
 			const excluded = members
 				.filter(({ plugin }) => plugin.summary.runs === 0)
 				.map(({ id }) => id);
 			return { role, plugin: { cases: members.length - excluded.length, excluded } };
-		},
-	);
+		})
+		.toArray();
 
 	const { failed, unresolved } = enforcementFindings(report.cases);
 	const casesWithGaps = new Set(
@@ -54,13 +54,13 @@ export function SummaryStrip({ report }: { report: Report }) {
 	const hasExcluded = excluded > 0;
 
 	const { runs } = report;
-	const conditions = Array.from(
-		Map.groupBy(runs, ({ condition }) => condition),
-		([condition, members]) => ({
+	const conditions = Map.groupBy(runs, ({ condition }) => condition)
+		.entries()
+		.map(([condition, members]) => ({
 			condition,
 			groups: Map.groupBy(members, ({ status }) => status),
-		}),
-	);
+		}))
+		.toArray();
 
 	let errored = 0;
 	let completed = 0;
@@ -157,7 +157,11 @@ export function SummaryStrip({ report }: { report: Report }) {
 										title={`${outcome} ${conditionLabel(condition)} Runs`}
 										headings={['Case', 'Attempts']}
 									>
-										<For each={[...Map.groupBy(entries, ({ case: id }) => id)]}>
+										<For
+											each={Map.groupBy(entries, ({ case: id }) => id)
+												.entries()
+												.toArray()}
+										>
 											{([id, attempts]) => (
 												<tr>
 													<td>

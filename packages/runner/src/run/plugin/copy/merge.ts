@@ -23,9 +23,10 @@ export function mergeFiles(parts: readonly PlacedFiles[]) {
 	const paths = [...files, ...packages];
 
 	return {
-		files: [...files],
-		packages: [...packages].filter(
-			directory => !paths.some(path => path.startsWith(`${directory}/`)),
-		),
+		files: files.values().toArray(),
+		packages: packages
+			.values()
+			.toArray()
+			.filter(directory => !paths.some(path => path.startsWith(`${directory}/`))),
 	} satisfies ListedFiles;
 }

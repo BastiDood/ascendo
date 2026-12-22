@@ -107,7 +107,7 @@ export function digestObserved(
 	// Sorted, so that the same observations store the same record.
 	const ids = [...whole.values().map(plugin => wholeOf(plugin)), ...excerpts, ...handlers];
 	return {
-		whole: [...whole].sort(compareCodeUnits),
+		whole: whole.values().toArray().sort(compareCodeUnits),
 		excerpts: Object.fromEntries(
 			ids
 				.sort(compareCodeUnits)
@@ -213,7 +213,7 @@ export function checkGeneration(
 		readable: true,
 		attempts: count,
 		completed,
-		changed: [...changed].sort(compareCodeUnits),
+		changed: changed.values().toArray().sort(compareCodeUnits),
 	} satisfies CheckedGeneration;
 }
 
@@ -246,7 +246,10 @@ function rerunOf(checked: readonly CheckedGeneration[]) {
 /** The union of the observations of one plugin set, such as those of a session and the turns that it continues. */
 export function unionOf(observations: readonly ObservedDigests[]) {
 	return {
-		whole: [...new Set(observations.flatMap(({ whole }) => whole))].sort(compareCodeUnits),
+		whole: new Set(observations.flatMap(({ whole }) => whole))
+			.values()
+			.toArray()
+			.sort(compareCodeUnits),
 		excerpts: Object.fromEntries(
 			observations
 				.flatMap(({ excerpts }) => Object.entries(excerpts))

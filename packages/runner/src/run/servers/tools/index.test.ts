@@ -99,7 +99,7 @@ test('only handler execution counts even when every call returns a Tool error', 
 	expect(executed.size).toBe(0);
 
 	await server.call('search', { query: 'b' });
-	expect([...executed]).toStrictEqual(['+servers/docs/search/+handler.ts']);
+	expect(executed.values().toArray()).toStrictEqual(['+servers/docs/search/+handler.ts']);
 });
 
 test('numbers overlapping calls in dispatch order and faults the second before validation', async () => {

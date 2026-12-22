@@ -159,7 +159,7 @@ export class ModuleGraph {
 				if (typeof covered === 'undefined' || !covered.has(imported)) reached.add(imported);
 			}
 		}
-		return [...resolutions].sort(compareCodeUnits);
+		return resolutions.values().toArray().sort(compareCodeUnits);
 	}
 }
 

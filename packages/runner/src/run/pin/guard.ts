@@ -69,8 +69,8 @@ export function conflictOf(
 	return {
 		report,
 		cases: changedCases,
-		plugins: [...changedPlugins],
-		shared: [...sharedFiles],
+		plugins: changedPlugins.values().toArray(),
+		shared: sharedFiles.values().toArray(),
 	} satisfies Except<PinConflict, 'harness' | 'file'>;
 }
 

@@ -147,7 +147,10 @@ export function permissionProfile(
 	];
 	const hosts = new Set(agent?.allowedDomains === null ? ['*'] : agent?.allowedDomains);
 	if (hosts.size > 0) {
-		const domains = Array.from(hosts, host => `${JSON.stringify(host)}="allow"`);
+		const domains = hosts
+			.values()
+			.map(host => `${JSON.stringify(host)}="allow"`)
+			.toArray();
 		overrides.push(
 			'features.network_proxy=true',
 			`permissions.ascendo.network={enabled=true,allow_upstream_proxy=false,domains={${domains.join(',')}}}`,

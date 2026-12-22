@@ -123,14 +123,14 @@ function changesOf(
 	}
 
 	const names = new Set([...Object.keys(pinnedPlugins), ...Object.keys(plugins)]);
-	for (const name of [...names].sort(compareCodeUnits)) {
+	for (const name of names.values().toArray().sort(compareCodeUnits)) {
 		if (pinnedPlugins[name] !== plugins[name]?.full) {
 			changes.push({ input: 'plugin', name });
 		}
 	}
 
 	const keys = new Set([...Object.keys(pinned), ...Object.keys(running)]);
-	for (const key of [...keys].sort(compareCodeUnits)) {
+	for (const key of keys.values().toArray().sort(compareCodeUnits)) {
 		const from = pinned[key] ?? null;
 		const to = running[key] ?? null;
 		if (digestValue(from) !== digestValue(to)) {

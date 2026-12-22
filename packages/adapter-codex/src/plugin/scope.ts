@@ -107,7 +107,9 @@ export function scope(plugin: PluginFiles) {
  */
 export function scopeOf({ name, files, manifests, entry }: CodexPlugin) {
 	const declarations =
-		typeof entry === 'undefined' ? [...manifests.values()] : [...manifests.values(), entry];
+		typeof entry === 'undefined'
+			? manifests.values().toArray()
+			: [...manifests.values(), entry];
 	const declared = declarations
 		.values()
 		.flatMap(declaration => declaredPathsOf(declaration))

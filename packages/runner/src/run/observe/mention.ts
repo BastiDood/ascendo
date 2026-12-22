@@ -153,7 +153,7 @@ function walkFiles({ slash, trie }: Follower, text: string, start: number) {
 
 	let node: PathTrie | undefined = trie;
 	for (let index = slash ? start + 1 : start; typeof node !== 'undefined'; ++index) {
-		if (node.files.length > 0) return [...filesBelow(node)];
+		if (node.files.length > 0) return filesBelow(node).toArray();
 		node = node.children.get(text.charAt(index));
 	}
 	return [];

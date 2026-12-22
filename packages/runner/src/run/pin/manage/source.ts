@@ -112,7 +112,11 @@ export function pickSource(pins: Iterable<Snapshot>, files: Iterable<ReportFile>
 	if (typeof only === 'undefined') return { reason: 'unknown', prefix } satisfies Rejection;
 
 	return matches.size > 1
-		? ({ reason: 'ambiguous', prefix, matches: [...matches.keys()].sort() } satisfies Rejection)
+		? ({
+				reason: 'ambiguous',
+				prefix,
+				matches: matches.keys().toArray().sort(),
+			} satisfies Rejection)
 		: only;
 }
 

@@ -33,7 +33,9 @@ interface SettingsProps
 export function SettingsTable({ settings, versions, mode, power, sizing, plugins }: SettingsProps) {
 	const run = flatten(settings.run.settings);
 	const judge = flatten(settings.judge.settings);
-	const rows = [...new Set([...run.keys(), ...judge.keys()])]
+	const rows = new Set([...run.keys(), ...judge.keys()])
+		.values()
+		.toArray()
 		.toSorted()
 		.map(path => ({ path, run: run.get(path), judge: judge.get(path) }) satisfies SettingRow);
 	return (

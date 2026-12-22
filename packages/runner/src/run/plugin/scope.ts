@@ -156,7 +156,10 @@ function surfaceKinds(claimed: ReadonlySet<ExcerptPart>) {
  * set runs code and the digest of a plugin that a session observed whole.
  */
 export function fullDigest({ files, entry }: PluginFiles) {
-	const entries = Array.from(files, ([path, content]) => ({ path, hash: hashFile(content) }));
+	const entries = files
+		.entries()
+		.map(([path, content]) => ({ path, hash: hashFile(content) }))
+		.toArray();
 	return withEntry(digestEntries(entries), entry);
 }
 
@@ -200,7 +203,7 @@ export function scopeDigest({ excerpts, executes, roots }: PluginScope, reads: D
 					.map(([file, reached]) => ({
 						file,
 						reached: closures.getOrInsertComputed(reached, () =>
-							digestValue([...reached].sort(compareCodeUnits)),
+							digestValue(reached.values().toArray().sort(compareCodeUnits)),
 						),
 					}))
 					.toArray()

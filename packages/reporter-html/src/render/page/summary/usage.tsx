@@ -52,7 +52,7 @@ export function Usage({ report }: { report: Report }) {
 						</Show>
 					</tr>
 				</thead>
-				<For each={[...harnesses]}>
+				<For each={harnesses.entries().toArray()}>
 					{([harness, members]) => (
 						<tbody>
 							<For each={members}>

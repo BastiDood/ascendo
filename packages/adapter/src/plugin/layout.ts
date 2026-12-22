@@ -32,10 +32,10 @@ export async function layOutPlugin(
 			.map(path => directoryOf(path)),
 	);
 	await settleAll(
-		Array.from(
-			directories.difference(parents),
-			async path => await mkdir(join(target, path), { recursive: true }),
-		),
+		directories
+			.difference(parents)
+			.values()
+			.map(async path => await mkdir(join(target, path), { recursive: true })),
 	);
 	await settleAll([
 		...files.map(async file => {

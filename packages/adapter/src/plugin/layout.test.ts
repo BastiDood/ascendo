@@ -11,7 +11,7 @@ describe(directoriesOf, () => {
 			packages: ['hooks/node_modules'],
 		});
 
-		expect([...directories].sort()).toStrictEqual([
+		expect(directories.values().toArray().sort()).toStrictEqual([
 			'',
 			'hooks',
 			'skills',

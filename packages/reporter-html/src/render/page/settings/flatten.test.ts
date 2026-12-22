@@ -13,7 +13,7 @@ describe(flatten, () => {
 			effort: null,
 		});
 
-		expect([...leaves]).toStrictEqual([
+		expect(leaves.entries().toArray()).toStrictEqual([
 			['model', 'claude-opus-5-5'],
 			['sandbox.network', false],
 			['sandbox.allow', ['git', 'pnpm']],

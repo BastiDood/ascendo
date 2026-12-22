@@ -508,7 +508,7 @@ describe(observeSession, () => {
 			opaque: false,
 		});
 
-		expect([...whole].sort()).toStrictEqual(BOTH);
+		expect(whole.values().toArray().sort()).toStrictEqual(BOTH);
 		expect({ reasons: pessimized.map(({ reason }) => reason), disclosed }).toStrictEqual({
 			reasons: ['file', 'file'],
 			disclosed: [],
@@ -529,7 +529,7 @@ describe(observeSession, () => {
 			opaque: false,
 		});
 
-		expect([...whole].sort()).toStrictEqual(BOTH);
+		expect(whole.values().toArray().sort()).toStrictEqual(BOTH);
 		expect({ reasons: pessimized.map(({ reason }) => reason), disclosed }).toStrictEqual({
 			reasons: ['file', 'file'],
 			disclosed: [],
@@ -549,7 +549,7 @@ describe(observeSession, () => {
 			opaque: false,
 		});
 
-		expect([...whole].sort()).toStrictEqual(BOTH);
+		expect(whole.values().toArray().sort()).toStrictEqual(BOTH);
 		expect({ reasons: pessimized.map(({ reason }) => reason), disclosed }).toStrictEqual({
 			reasons: ['file', 'file'],
 			disclosed: [],
@@ -570,8 +570,8 @@ function observe(
 		...reads,
 	});
 	return {
-		whole: [...whole].sort(),
-		excerpts: [...excerpts].sort(),
-		reasons: [...new Set(pessimized.map(({ reason }) => reason))].sort(),
+		whole: whole.values().toArray().sort(),
+		excerpts: excerpts.values().toArray().sort(),
+		reasons: new Set(pessimized.map(({ reason }) => reason)).values().toArray().sort(),
 	};
 }

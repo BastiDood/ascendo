@@ -88,7 +88,7 @@ export class VersionCollector {
 }
 
 export function sortVersions(versions: ReadonlySet<string>) {
-	return [...versions].sort(compareCodeUnits);
+	return versions.values().toArray().sort(compareCodeUnits);
 }
 
 export { partLabel, staleText } from '@ascendo/reporter';

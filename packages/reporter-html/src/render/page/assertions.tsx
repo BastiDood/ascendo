@@ -17,7 +17,7 @@ export function AssertionList({ rows }: { rows: Rows }) {
 	const turns = Map.groupBy(rows, ({ turn }) => turn);
 	return (
 		<div class="@container text-xs wrap-anywhere">
-			<For each={[...turns]}>
+			<For each={turns.entries().toArray()}>
 				{([turn, records]) => (
 					<details class="group/turn border-b last:border-0">
 						<summary class="flex min-h-8 cursor-pointer list-none flex-wrap items-center gap-2 bg-muted/40 px-2 py-1 text-muted-foreground select-none hover:bg-muted/60">
@@ -95,7 +95,7 @@ function SkippedCases({ ids }: { ids: readonly string[] }) {
 	const groups = Map.groupBy(ids, id => id.slice(0, id.lastIndexOf('/') + 1));
 	return (
 		<div class="text-xs wrap-anywhere">
-			<For each={[...groups]}>
+			<For each={groups.entries().toArray()}>
 				{([prefix, members]) => {
 					const list = (
 						<ul class="divide-y divide-border">

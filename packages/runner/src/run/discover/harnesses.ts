@@ -24,7 +24,11 @@ export class UnknownHarnessError extends AscendoError {
 
 	constructor(owner: string, harness: string, ids: ReadonlySet<string>) {
 		super(
-			`${owner} names an unknown Harness ID \`${harness}\` under \`harness\`. Use a configured ID from \`+config.ts\`: ${[...ids].map(id => `\`${id}\``).join(', ')}.`,
+			`${owner} names an unknown Harness ID \`${harness}\` under \`harness\`. Use a configured ID from \`+config.ts\`: ${ids
+				.values()
+				.toArray()
+				.map(id => `\`${id}\``)
+				.join(', ')}.`,
 		);
 		this.owner = owner;
 		this.harness = harness;

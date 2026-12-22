@@ -138,6 +138,6 @@ describe(declaredReadsOf, () => {
 /** Each selected file with the files that it reaches, sorted. */
 function sorted(reads: ReadonlyMap<string, ReadonlySet<string>>) {
 	return Object.fromEntries(
-		reads.entries().map(([file, reached]) => [file, [...reached].sort()]),
+		reads.entries().map(([file, reached]) => [file, reached.values().toArray().sort()]),
 	);
 }

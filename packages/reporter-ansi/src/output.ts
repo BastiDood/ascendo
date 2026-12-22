@@ -190,21 +190,12 @@ export function reportLines(report: Report, paint: Paint) {
 /** `judgeRoles` gives a verdict for each role that has a case. The verdicts go from the targets to the canaries. */
 function roleSections(report: Report, paint: Paint) {
 	const { cases, verdicts, confidence } = report;
-	return Array.from(
-		Map.groupBy(cases, ({ role }) => role),
-		([role, entries]) => {
+	return Map.groupBy(cases, ({ role }) => role)
+		.entries()
+		.map(([role, entries]) => {
 			const verdict = verdicts.find(({ role: id }) => id === role);
 			return typeof verdict === 'undefined'
-				? [
-						paint(
-							'yellow',
-							`${roleTitle(role)} - Incomplete. No Verdict is available.`,
-						),
-						...entries.map(
-							({ id, baseline, plugin }) =>
-								`  \`${id}\`  Baseline ${rateText(baseline.summary.mean)}  Plugin ${rateText(plugin.summary.mean)}`,
-						),
-					]
+				? incompleteRoleLines(role, entries, paint)
 				: comparedRoleLines(
 						verdict,
 						waveLines(report, verdict),
@@ -212,8 +203,22 @@ function roleSections(report: Report, paint: Paint) {
 						confidence,
 						paint,
 					);
-		},
-	);
+		})
+		.toArray();
+}
+
+function incompleteRoleLines(
+	role: ComparedCaseSummary['role'],
+	entries: readonly ComparedCaseSummary[],
+	paint: Paint,
+) {
+	const lines = [paint('yellow', `${roleTitle(role)} - Incomplete. No Verdict is available.`)];
+	for (const { id, baseline, plugin } of entries) {
+		lines.push(
+			`  \`${id}\`  Baseline ${rateText(baseline.summary.mean)}  Plugin ${rateText(plugin.summary.mean)}`,
+		);
+	}
+	return lines;
 }
 
 /** The baseline and plugin columns of both tables line up. */
@@ -609,7 +614,13 @@ function generationLines({ cases }: Report, paint: Paint) {
 				{ text: `\`${id}\`` },
 				reuseCell(baseline?.reuse),
 				reuseCell(plugin?.reuse),
-				{ text: Array.from(changed, excerpt => `\`${excerptLabel(excerpt)}\``).join(', ') },
+				{
+					text: changed
+						.values()
+						.map(excerpt => `\`${excerptLabel(excerpt)}\``)
+						.toArray()
+						.join(', '),
+				},
 			];
 		}),
 	});
@@ -645,14 +656,14 @@ function reuseCell(reuse: Reuse | undefined) {
 function warnedRunLines(
 	title: string,
 	{ runs }: Report,
-	linesOf: (run: FinishedRun, paint: Paint) => Iterable<string>,
+	linesOf: (run: FinishedRun, paint: Paint) => IteratorObject<string>,
 	paint: Paint,
 ) {
 	const groups = new Map<string, { run: FinishedRun; details: string[]; attempts: number[] }>();
 	for (const run of runs) {
 		if (run.status === 'interrupted') continue;
 
-		const details = [...linesOf(run, paint)];
+		const details = linesOf(run, paint).toArray();
 		if (details.length === 0) continue;
 
 		groups
@@ -664,10 +675,13 @@ function warnedRunLines(
 			.attempts.push(run.attempt);
 	}
 
-	const entries = Array.from(groups.values(), ({ run, details, attempts }) => ({
-		label: `\`${run.case}\` ${run.condition} ${formatAttempts(attempts)}`,
-		details,
-	}));
+	const entries = groups
+		.values()
+		.map(({ run, details, attempts }) => ({
+			label: `\`${run.case}\` ${run.condition} ${formatAttempts(attempts)}`,
+			details,
+		}))
+		.toArray();
 	return entryLines(title, entries, paint);
 }
 
@@ -969,19 +983,22 @@ function usageLines({ cost: { agent, judge, recording }, settings }: Report, pai
 		{ label: 'Recordings', harness: settings.run.harness, totals: recording },
 	].filter(({ totals }) => hasSpent(totals));
 
-	const facets = [...Map.groupBy(kinds, ({ harness }) => harness)].map(([harness, members]) => {
-		const rows = members.map(({ label, totals }) => usageRow(label, totals, false));
-		if (members.length > 1) {
-			rows.push(usageRow('Total', totalOf(members.map(({ totals }) => totals)), true));
-		}
+	const facets = Map.groupBy(kinds, ({ harness }) => harness)
+		.entries()
+		.toArray()
+		.map(([harness, members]) => {
+			const rows = members.map(({ label, totals }) => usageRow(label, totals, false));
+			if (members.length > 1) {
+				rows.push(usageRow('Total', totalOf(members.map(({ totals }) => totals)), true));
+			}
 
-		const table = withoutEmptyColumns({
-			header: ['Sessions', 'Input', 'Cache Read', 'Cache Write', 'Output', 'Cost'],
-			numeric: [false, true, true, true, true, true],
-			rows,
+			const table = withoutEmptyColumns({
+				header: ['Sessions', 'Input', 'Cache Read', 'Cache Write', 'Output', 'Cost'],
+				numeric: [false, true, true, true, true, true],
+				rows,
+			});
+			return { harness, table };
 		});
-		return { harness, table };
-	});
 
 	const rendered = renderAligned(
 		facets.map(({ table }) => table),

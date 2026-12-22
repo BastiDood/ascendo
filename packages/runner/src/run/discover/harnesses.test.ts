@@ -298,8 +298,13 @@ describe(selectHarnesses, () => {
 	test('selects every configured Harness unless the Case restricts the list', () => {
 		expect.assertions(2);
 		const ids = new Set(['claude', 'codex']);
-		expect([...selectHarnesses('Case a', ids)]).toStrictEqual(['claude', 'codex']);
-		expect([...selectHarnesses('Case a', ids, ['codex'])]).toStrictEqual(['codex']);
+		expect(selectHarnesses('Case a', ids).values().toArray()).toStrictEqual([
+			'claude',
+			'codex',
+		]);
+		expect(selectHarnesses('Case a', ids, ['codex']).values().toArray()).toStrictEqual([
+			'codex',
+		]);
 	});
 
 	test('rejects a harness that the suite does not run', () => {

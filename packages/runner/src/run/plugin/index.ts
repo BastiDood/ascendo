@@ -199,7 +199,10 @@ async function loadPlugin(root: string, project: Project, listing?: Listing) {
 	]);
 	const plugin = {
 		...loaded,
-		servers: [...new Set([...servers.flat(), ...fromMcpFile])].sort(compareCodeUnits),
+		servers: new Set([...servers.flat(), ...fromMcpFile])
+			.values()
+			.toArray()
+			.sort(compareCodeUnits),
 	} satisfies Plugin;
 	return typeof listing === 'undefined' ? plugin : ({ ...plugin, listing } satisfies Plugin);
 }

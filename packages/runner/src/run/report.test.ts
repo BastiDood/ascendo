@@ -495,7 +495,7 @@ describe(pessimizationWarnings, () => {
 			{ plugin: 'pair', reason: 'unexplained', cause: line },
 		]);
 
-		expect([...warnings]).toStrictEqual([
+		expect(warnings.toArray()).toStrictEqual([
 			{ plugin: 'pair', reason: 'unexplained', turn: 'triage/first', causes: [exec] },
 			{ plugin: 'pair', reason: 'unexplained', causes: [exec, command, line] },
 			{ plugin: 'pair', reason: 'unmapped', causes: [] },
@@ -524,7 +524,7 @@ describe(disclosureWarnings, () => {
 			{ plugin: 'oncall', files: ['scripts/page.py'], cause: line },
 		] satisfies RunDisclosure[];
 
-		expect([...disclosureWarnings(disclosed)]).toStrictEqual([
+		expect(disclosureWarnings(disclosed).toArray()).toStrictEqual([
 			{ plugin: 'oncall', files: ['scripts/page.py'], turn: 'triage/first', causes: [page] },
 			{ plugin: 'oncall', files: ['scripts/page.py'], causes: [page, line] },
 			{ plugin: 'oncall', files: ['scripts/page.py', 'scripts/ack.py'], causes: [page] },

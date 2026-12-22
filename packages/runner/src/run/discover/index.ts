@@ -231,7 +231,11 @@ export async function discoverSuite(suite: string, plugins: readonly DiscoveredP
 	const reads = new Map(
 		plugins.map(({ name, contents }) => [
 			name,
-			declaredReadsOf(name, [...contents.files.keys()], dangerouslyDeclaredReads[name] ?? []),
+			declaredReadsOf(
+				name,
+				contents.files.keys().toArray(),
+				dangerouslyDeclaredReads[name] ?? [],
+			),
 		]),
 	);
 
@@ -247,7 +251,7 @@ export async function discoverSuite(suite: string, plugins: readonly DiscoveredP
 			config.session.servers,
 		),
 		database: config.database,
-		scopes: [...scopes],
+		scopes: scopes.entries().toArray(),
 	};
 
 	const turns = new Map(

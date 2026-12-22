@@ -46,11 +46,16 @@ export function serverDigests(
 
 	function digestOf(paths: Set<string>, covered?: ReadonlySet<string>) {
 		const resolutions = modules.trace(paths, covered);
-		const reached = Array.from(paths, path => {
-			const entry = files.get(path);
-			if (typeof entry === 'undefined') throw new TypeError(`Missing digest of \`${path}\`.`);
-			return entry;
-		});
+		const reached = paths
+			.values()
+			.map(path => {
+				const entry = files.get(path);
+				if (typeof entry === 'undefined') {
+					throw new TypeError(`Missing digest of \`${path}\`.`);
+				}
+				return entry;
+			})
+			.toArray();
 		return digestSources(reached, resolutions);
 	}
 }

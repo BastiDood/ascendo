@@ -46,7 +46,7 @@ describe(staleEntries, () => {
 			['some', [1, 3]],
 		]);
 
-		expect([...staleEntries(listed, dropped)]).toStrictEqual([
+		expect(staleEntries(listed, dropped).toArray()).toStrictEqual([
 			{ kind: 'sessions', entry: 'gone', whole: true },
 			{ kind: 'sessions', entry: join('some', '1'), whole: false },
 			{ kind: 'sessions', entry: join('some', '3'), whole: false },

@@ -25,7 +25,7 @@ describe(numbersAmong, () => {
 		expect.assertions(1);
 
 		const entries = [directory('2'), directory('01'), file('3')];
-		expect([...numbersAmong(entries)]).toStrictEqual([2]);
+		expect(numbersAmong(entries).toArray()).toStrictEqual([2]);
 	});
 });
 
