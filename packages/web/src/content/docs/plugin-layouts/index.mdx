@@ -86,8 +86,8 @@ In [`dangerouslyDeclaredReads`](/docs/configuration/#declared-script-reads), lis
 Start with the non-Markdown files in the plugin. Identify which ones the agent runs and which ones those programs use as data. Follow imports, file opens, directory listings, and calls to other programs through every local module.
 
 - For Python, inspect imports and calls with the `ast` module.
-- For JavaScript or TypeScript, query the source with `ast-grep`.
-- For shell scripts, use `rg` to look for `source`, redirects, `cat`, and paths the script builds.
+- For JavaScript or TypeScript, use tools like `ast-grep` to find imports and calls to `fs`.
+- For shell scripts, use tools like `rg` or `grep` to look for `source`, redirects, `cat`, and paths the script builds.
 
 Resolve paths based on `__file__`, `import.meta.dirname`, or `$(dirname "$0")` relative to the plugin root. For paths built from arguments, variables, or loops, use a directory or a glob such as `data/**/*.json` that covers every possible match.
 
