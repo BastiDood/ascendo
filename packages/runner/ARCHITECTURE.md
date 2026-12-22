@@ -312,7 +312,15 @@ A stop immediately removes the waiting Sessions of each affected Harness from th
 
 Runs must not depend on the machine they run on. They must not see each other. Each Harness isolates its Sessions from the host. The Runner gives each Session its directories:
 
-- Each Invocation has one temporary directory, `ascendo-XXXXXX` in the temp directory of the OS. Before creating it, the Runner resolves links and junctions in the project root and the OS temp directory. It rejects a temp directory at or below the project root so tools cannot discover project files through parent directories. The Invocation directory holds the Plugin Copy in `+plugins/`, the Workspace copies in `+workspaces/`, and one directory for each Harness named by its ID. No ID has a plus sign. The directory of a Harness holds the home of every Session in `+agents/` and `+judges/`. It holds the copy of each Recording that the Invocation resumes in `+recordings/`.
+- Each Invocation has one temporary directory below the temp directory of the OS. The path is `ascendo/<digest of the project path>/` on Windows and `ascendo-<user ID>/<digest of the project path>/` elsewhere.
+  - **Stable path.** The recorded history of a Turn names files in this directory. A later Invocation can continue that history only if the same paths work again. The path therefore depends only on the user and the project.
+  - **Concurrent Invocations.** An Invocation holds a lock file in `+locks/` beside the directory while it runs. If a second Invocation of the project starts meanwhile, it uses a directory with a random name. The recorded paths do not lead to that directory. The second Invocation therefore records its Turns again.
+  - **Shared computers.** Several users can share one temp directory on Linux and macOS. The user ID in the path gives each of them a separate directory. The Runner stops with an error if another user owns that directory or can write to it. That user could otherwise replace files that a Session reads.
+  - **Location outside the project.** Some tools search the parent directories for project files. The Runner therefore rejects a temp directory at or below the project root. It resolves links and junctions before this check.
+- The temporary directory holds the Plugin Copy in `+plugins/` and the Workspace copies in `+workspaces/`. Each Harness also has a directory there that is named by its ID:
+  - `+agents/` holds the homes of the agent Sessions and the Recordings.
+  - `+judges/` holds the homes of the Votes.
+  - `+finals/` holds the final Workspace of each Recording. It also holds the final Workspace of an Attempt while its Graders run.
 - Each Session has a home of its own. A Session therefore never reads the configuration, the memory, or the sessions of the user or of another Session. The Runner creates the home and the working directory below it. It passes both to the Harness.
 - Sequential Runs and Recordings use `<harness>/+agents/<first 16 characters of the key>/`. Parallel Runs append `-<attempt>` to the home name. After a Run gets a slot, the Runner creates an empty home and copies the starting Workspace into `+workspace/` below it.
 - A Harness can include paths in the prompt. Stable paths help preserve a matching prefix. Cache routing and expiration also affect reuse.
