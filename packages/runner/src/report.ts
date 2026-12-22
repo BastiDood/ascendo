@@ -104,7 +104,7 @@ export async function writeReport(root: string, harness: string, report: Report)
 		`${[report.startedAt.replaceAll(':', ''), report.mode, report.id].join('-')}.json`,
 	);
 	const staging = `${file}.tmp`;
-	await writeFile(staging, `${JSON.stringify(report, null, '\t')}\n`, { flag: 'wx' });
+	await writeFile(staging, `${JSON.stringify(report)}\n`, { flag: 'wx' });
 	await move(staging, file);
 	return file;
 }

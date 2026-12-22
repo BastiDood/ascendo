@@ -63,7 +63,7 @@ export function parseJson<Value>(
 }
 
 export async function writeJson(file: string, value: JsonValue) {
-	await writeFile(file, `${JSON.stringify(value, null, '\t')}\n`);
+	await writeFile(file, `${JSON.stringify(value)}\n`);
 }
 
 /**

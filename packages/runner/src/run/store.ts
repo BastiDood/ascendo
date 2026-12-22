@@ -441,7 +441,7 @@ export async function writeSession(
 }
 
 function jsonOf(value: StoredSession) {
-	return `${JSON.stringify(value, null, '\t')}\n`;
+	return `${JSON.stringify(value)}\n`;
 }
 
 export async function writeMessages(
