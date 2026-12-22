@@ -153,7 +153,11 @@ function StopText({ stop }: { stop: NonNullable<Report['stopped']> }) {
 				</>
 			);
 		case 'error':
-			return `An error stopped the invocation: ${stop.message}`;
+			return (
+				<span class="whitespace-pre-line">
+					{`An error stopped the invocation: ${stop.message}`}
+				</span>
+			);
 	}
 }
 

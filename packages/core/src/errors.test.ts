@@ -20,4 +20,22 @@ describe('error formatting', () => {
 			].join('\n'),
 		);
 	});
+
+	test('lists each error of an AggregateError with its own causes', () => {
+		expect.assertions(1);
+
+		const cause = new AscendoError('No verdict.');
+		const errors = [
+			new AscendoError('Grader `a` failed.', { cause }),
+			new AscendoError('Grader `b` failed.'),
+		];
+		expect(formatError(new AggregateError(errors, '2 Graders failed.'))).toBe(
+			[
+				'2 Graders failed.',
+				'- Grader `a` failed.',
+				'  Caused by: No verdict.',
+				'- Grader `b` failed.',
+			].join('\n'),
+		);
+	});
 });

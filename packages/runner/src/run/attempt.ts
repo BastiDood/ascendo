@@ -161,8 +161,12 @@ async function finishAttempt(
 		changes,
 	);
 
-	const [error] = errors;
-	if (typeof error !== 'undefined') throw error;
+	const [error, ...others] = errors;
+	if (typeof error !== 'undefined') {
+		throw others.length === 0
+			? error
+			: new AggregateError(errors, `${errors.length} Graders of one Run failed.`);
+	}
 
 	const graders = caseGrades(evalCase, results);
 	const { score, passed } = scoreRun(graders);
