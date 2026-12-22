@@ -56,7 +56,6 @@ export {
 	uniqueIds,
 	type CausedPessimization,
 	type CheckGrade,
-	type ChosenGeneration,
 	type CostTotals,
 	type Decision,
 	type Declaration,

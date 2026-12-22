@@ -2,7 +2,6 @@ import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { Memo } from '@ascendo/adapter/memo';
-import type { JsonObject } from 'type-fest';
 
 import {
 	digestValue,
@@ -38,17 +37,10 @@ export function codeDigests(
 			(evalCase: Case | Turn) =>
 				new Memo(async (id: string) => {
 					const files = await source(evalCase, id);
-					return graderDigest({ trace, id, files });
+					return digestValue({ trace, id, files });
 				}),
 		),
 	};
-}
-
-/** The Pin uses the digest directly. A Judge also binds its Store key to the evidence of one Attempt. */
-export function graderDigest(inputs: JsonObject) {
-	const digest = digestValue(inputs);
-	const keys = new Memo((session: string) => digestValue({ session, grader: digest }));
-	return { digest, keys };
 }
 
 type GraderSources = ReturnType<typeof graderSources>;

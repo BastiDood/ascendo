@@ -1,4 +1,4 @@
-import { chooseGeneration, type StoredAttempt } from '#run/generation.ts';
+import { reusableSessions, type ReusableSession } from '#run/reuse.ts';
 import { DEFAULT_MAX_RUNS, FIRST_WAVE } from '#run/wave.ts';
 
 import { runTrial, type Draw, type Outcome, type Random } from './index.ts';
@@ -8,18 +8,8 @@ const EXCERPT = 'example:body:skills/example/SKILL.md';
 const EXPOSURE = 0.12;
 const PASS = { status: 'completed', score: 1 } satisfies Draw;
 
-interface Attempt extends StoredAttempt {
+interface Attempt extends ReusableSession {
 	readonly draw: Draw;
-}
-
-class Generation {
-	readonly number: number;
-	readonly attempts: Attempt[];
-
-	constructor(number: number, attempts: Attempt[] = []) {
-		this.number = number;
-		this.attempts = attempts;
-	}
 }
 
 /** One full Invocation against the original perfect Pin. Each edit changes only this skill body. */
@@ -29,7 +19,7 @@ export function successiveEdits(random: Random) {
 		const attempts = Array.from({ length: FIRST_WAVE }, () =>
 			attemptOf(random() < EXPOSURE, 'original', 1),
 		);
-		const plugin = [new Generation(1, attempts)];
+		const plugin: Attempt[] = attempts;
 		return { baseline: Array.from({ length: FIRST_WAVE }, () => PASS), plugin };
 	});
 	const outcomes: Record<string, Outcome> = {};
@@ -43,18 +33,17 @@ export function successiveEdits(random: Random) {
 			}),
 		);
 		const digests = new Map([[EXCERPT, edit]]);
-		const generations = history.map(({ plugin }) => {
-			const { number } = chooseGeneration(plugin, {
-				force: false,
-				minimum: FIRST_WAVE,
-				digests,
-			});
-			const existing = plugin.find(generation => generation.number === number);
-			if (typeof existing !== 'undefined') return existing.attempts;
-
-			const generation = new Generation(number);
-			plugin.push(generation);
-			return generation.attempts;
+		const counted = history.map(({ plugin }, index) => {
+			const reused = reusableAfter(plugin, digests);
+			let runs = reused;
+			// A new Run that reads the edited body rules out the older ones.
+			while (runs.length < FIRST_WAVE) {
+				for (let missing = FIRST_WAVE - runs.length; missing > 0; --missing) {
+					plugin.push(freshAttempt(fresh, index, own(plugin, edit)));
+				}
+				runs = reusableAfter(plugin, digests);
+			}
+			return { reused: new Set(reused), runs };
 		});
 
 		outcomes[`${edit} edit with Store reuse`] = runTrial({
@@ -63,8 +52,8 @@ export function successiveEdits(random: Random) {
 			pin,
 			draw(index, condition, attempt) {
 				const chain = history[index];
-				const generation = generations[index];
-				if (typeof chain === 'undefined' || typeof generation === 'undefined') {
+				const known = counted[index];
+				if (typeof chain === 'undefined' || typeof known === 'undefined') {
 					throw new TypeError(`No Chain for Case \`${index}\`.`);
 				}
 				if (condition === 'baseline') {
@@ -74,11 +63,13 @@ export function successiveEdits(random: Random) {
 					return PASS;
 				}
 
-				const stored = generation[attempt];
-				if (typeof stored !== 'undefined') return { ...stored.draw, reused: true };
+				const stored = known.runs[attempt];
+				if (typeof stored !== 'undefined') {
+					return { ...stored.draw, reused: known.reused.has(stored) };
+				}
 
-				const current = freshAttempt(fresh, index, attempt);
-				generation.push(current);
+				const current = freshAttempt(fresh, index, own(chain.plugin, edit));
+				chain.plugin.push(current);
 				return current.draw;
 			},
 		});
@@ -102,9 +93,25 @@ export function successiveEdits(random: Random) {
 	return outcomes;
 }
 
+function reusableAfter(sessions: readonly Attempt[], digests: ReadonlyMap<string, string>) {
+	return reusableSessions({ sessions, reached: new Set<string>(), broken: [] }, digests);
+}
+
+/** The Attempts that ran after the edit. */
+function own(attempts: readonly Attempt[], edit: string) {
+	const { length } = attempts.filter(({ state }) => state[EXCERPT] === edit);
+	return length;
+}
+
+let started = 0;
+
 function attemptOf(triggered: boolean, digest: string, score: number) {
+	const id = String(++started).padStart(12, '0');
 	return {
+		id,
+		startedAt: id,
 		completed: true,
+		state: { [EXCERPT]: digest },
 		observed: { whole: [], excerpts: triggered ? { [EXCERPT]: digest } : {} },
 		draw: { status: 'completed', score, triggered },
 	} satisfies Attempt;

@@ -1,10 +1,15 @@
 import { redact, redactValue } from '@ascendo/adapter/redact';
-import type { AgentRun as HarnessRun, HarnessSessions, History } from '@ascendo/core/harness';
+import type {
+	AgentRun as HarnessRun,
+	ContinuedHistory,
+	HarnessSessions,
+	History,
+} from '@ascendo/core/harness';
 import type { Except, Writable } from 'type-fest';
 
 import type { Ledger } from '#run/ledger.ts';
 import { bindServer, type OpenServer } from '#run/servers/index.ts';
-import { describeSession, ownTotals, type SessionKind, type Totals } from '#run/session.ts';
+import { describeSession, type SessionKind, type Totals } from '#run/session.ts';
 
 import { diffHashes } from './changes.ts';
 import { finalHashes } from './workspace.ts';
@@ -29,9 +34,9 @@ export interface AgentRun extends Except<
 	readonly resume?: Resume;
 }
 
-/** A recorded session to continue and the totals that its transcript carries. */
+/** A recorded history to continue and the totals that it carries. */
 export interface Resume {
-	readonly recording: string;
+	readonly history: ContinuedHistory;
 	readonly carried: Totals;
 }
 
@@ -61,20 +66,14 @@ export async function runAgent({
 	}
 
 	const carried = resume?.carried;
-	// Each report of the session is a running total. It adds only what the session spent since the
-	// report before it.
-	let counted = carried;
 	// The first Fake Server failure ends the session. Its error becomes the error of the run.
 	const session: Writable<Except<HarnessRun, 'servers'>> = {
 		...run,
 		record: kind === 'recording',
 		signal: AbortSignal.any([signal, serverFailure.signal]),
-		onTotals(totals) {
-			ledger.add(kind, ownTotals(totals, counted));
-			counted = totals;
-		},
+		onTotals: ledger.meter(kind, carried),
 	};
-	if (typeof resume !== 'undefined') session.continues = resume.recording;
+	if (typeof resume !== 'undefined') session.continues = resume.history;
 
 	const reported = await sessions.agent({
 		...session,
@@ -93,7 +92,9 @@ export async function runAgent({
 		...redactValue(details, credential),
 		histories: redacted,
 	};
-	if (typeof recording === 'string') outcome.recording = redact(recording, credential);
+	if (typeof recording !== 'undefined') {
+		outcome.recording = { ...recording, text: redact(recording.text, credential) };
+	}
 
 	const after = await finalHashes(run.cwd, credential);
 

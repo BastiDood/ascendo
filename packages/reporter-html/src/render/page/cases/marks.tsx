@@ -7,8 +7,8 @@ import {
 	pessimizationText,
 	pessimizationWarnings,
 	type Cause,
-	type ChosenGeneration,
 	type FinishedRun,
+	type Reuse,
 	type RunRecord,
 	type Warning,
 } from '@ascendo/reporter';
@@ -101,22 +101,20 @@ export function StaleIcon({
 	);
 }
 
-interface GenerationIconProps {
+interface ReuseIconProps {
 	readonly target?: string;
 	readonly condition: RunRecord['condition'];
 	/** Absent when a stop cut the condition off before its lookup. */
-	readonly generation: ChosenGeneration | undefined;
+	readonly reuse: Reuse | undefined;
 }
 
-/** The generation of a condition. Its label says why the condition reused its attempts or ran them again. */
-export function GenerationIcon({ condition, generation, target }: GenerationIconProps) {
+/** The label says why the condition reused its stored sessions or ran them again. */
+export function ReuseIcon({ condition, reuse, target }: ReuseIconProps) {
 	return (
-		<Show when={generation} keyed>
-			{generation => {
-				const label = generationText(condition, generation);
-				const badge = (
-					<GenerationBadge reused={generation.reuse.type === 'reused'} label={label} />
-				);
+		<Show when={reuse} keyed>
+			{reuse => {
+				const label = reuseText(condition, reuse);
+				const badge = <ReuseBadge reused={reuse.type === 'reused'} label={label} />;
 
 				return typeof target === 'undefined' ? (
 					badge
@@ -147,7 +145,7 @@ const RERUN = badge({
 });
 
 /** Whether a condition of a case reused its stored attempts or ran them again. */
-export function GenerationBadge({ reused, label }: { reused: boolean; label: string }) {
+export function ReuseBadge({ reused, label }: { reused: boolean; label: string }) {
 	let tone: string;
 	let icon: string;
 	if (reused) {
@@ -165,25 +163,25 @@ export function GenerationBadge({ reused, label }: { reused: boolean; label: str
 	);
 }
 
-function generationText(condition: RunRecord['condition'], { number, reuse }: ChosenGeneration) {
+function reuseText(condition: RunRecord['condition'], reuse: Reuse) {
 	const label = conditionLabel(condition);
-	const ran = `${label} runs in generation ${number}.`;
+	const ran = `${label} ran new sessions.`;
 
 	switch (reuse.type) {
 		case 'reused':
-			return `${label} reused generation ${number}. Every observation of its stored attempts holds.`;
+			return `${label} reused stored sessions. No file that any session of this case ever read has changed since.`;
 		case 'new':
-			return `${ran} The lookup found no stored attempt to compare with.`;
+			return `${ran} The store had none for this case.`;
 		case 'forced':
-			return `${ran} A refresh started it.`;
-		case 'incomplete': {
-			const { completed } = reuse;
-			return `${ran} The closest stored generation holds only ${completed} completed ${completed === 1 ? 'attempt' : 'attempts'}.`;
-		}
+			return `${ran} A refresh replaced the stored ones.`;
+		case 'errored':
+			return `${ran} Every stored one ended with an error.`;
 		case 'changed':
-			return `${ran} These dependencies changed since the closest stored generation: ${reuse.excerpts.map(excerpt => excerptLabel(excerpt)).join(', ')}.`;
+			return `${ran} These files changed since the closest stored session: ${reuse.excerpts.map(excerpt => excerptLabel(excerpt)).join(', ')}.`;
 		case 'unreadable':
-			return `${ran} The store cannot read the observations of its stored attempts.`;
+			return `${ran} The stored ones are unreadable.`;
+		case 'unscored':
+			return `${ran} A grader is new or changed. This machine has no evidence of the stored sessions to score.`;
 	}
 }
 

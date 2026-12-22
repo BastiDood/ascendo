@@ -6,7 +6,7 @@ import { AscendoError } from '@ascendo/core';
 import { ReportSchema, type Report } from '@ascendo/reporter';
 
 import { reportsDirectory } from '#artifacts.ts';
-import { ifExists, move, parseJson } from '#run/files.ts';
+import { ifExists, move, parseJson, StagedPath } from '#run/files.ts';
 import { HarnessId } from '#run/harness-id.ts';
 import type { Mode } from '#run/mode.ts';
 import { accepts } from '#schema.ts';
@@ -103,9 +103,9 @@ export async function writeReport(root: string, harness: string, report: Report)
 		directory,
 		`${[report.startedAt.replaceAll(':', ''), report.mode, report.id].join('-')}.json`,
 	);
-	const staging = `${file}.tmp`;
-	await writeFile(staging, `${JSON.stringify(report)}\n`, { flag: 'wx' });
-	await move(staging, file);
+	await using staged = new StagedPath(`${file}.tmp`);
+	await writeFile(staged.path, `${JSON.stringify(report)}\n`, { flag: 'wx' });
+	await move(staged.path, file);
 	return file;
 }
 

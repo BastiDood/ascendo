@@ -1,7 +1,7 @@
 import type { CostTotals } from '@ascendo/reporter';
 import { Adder } from 'd3-array';
 
-import type { SessionKind, TokenUsage, Totals } from './session.ts';
+import { ownTotals, type SessionKind, type TokenUsage, type Totals } from './session.ts';
 
 export type { CostTotals, KindTotals } from '@ascendo/reporter';
 
@@ -14,16 +14,20 @@ export class Ledger {
 	readonly #judge = new Tally();
 	readonly #recording = new Tally();
 
-	add(kind: SessionKind, totals: Totals) {
-		this.#tallyOf(kind).add(totals);
+	/**
+	 * Counts one session whose reports are running totals. Each report adds only what the session
+	 * spent since the one before it. `carried` is what its recording spent.
+	 */
+	meter(kind: SessionKind, carried?: Totals) {
+		let counted = carried;
+		return (totals: Totals) => {
+			this.add(kind, ownTotals(totals, counted));
+			counted = totals;
+		};
 	}
 
-	get totals() {
-		return {
-			agent: this.#agent.totals,
-			judge: this.#judge.totals,
-			recording: this.#recording.totals,
-		} satisfies CostTotals;
+	add(kind: SessionKind, totals: Totals) {
+		this.#tallyOf(kind).add(totals);
 	}
 
 	#tallyOf(kind: SessionKind) {
@@ -35,6 +39,14 @@ export class Ledger {
 			case 'recording':
 				return this.#recording;
 		}
+	}
+
+	get totals() {
+		return {
+			agent: this.#agent.totals,
+			judge: this.#judge.totals,
+			recording: this.#recording.totals,
+		} satisfies CostTotals;
 	}
 }
 

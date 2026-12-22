@@ -15,7 +15,7 @@ import {
 } from '@openai/codex-sdk';
 import type { JsonObject } from 'type-fest';
 
-import type { InstallManifests } from '#agent/plugins/index.ts';
+import type { Install, InstallManifests } from '#agent/plugins/index.ts';
 import { CACHE } from '#plugin/layout.ts';
 import { Overrides, type CodexSettings } from '#settings.ts';
 
@@ -43,6 +43,11 @@ export interface Sandbox {
 	readonly settings: CodexSettings;
 	/** The manifests that each install writes, read once per plugin. */
 	readonly manifests: InstallManifests;
+	/**
+	 * The installs in the recorded Codex homes by their path. A history names the plugins there. The
+	 * sessions that continue it share each install.
+	 */
+	readonly installs: Map<string, Promise<Install>>;
 }
 
 /**
@@ -98,7 +103,7 @@ export function userSkills({ USERPROFILE: profile }: Readonly<Record<string, str
  */
 export async function codexFor(
 	{ key, host, userSkills }: Sandbox,
-	{ home, state, temp }: Pick<AgentRun, 'home' | 'state' | 'temp'>,
+	{ home, state, temp, roots = [] }: CodexHome,
 	config: Config,
 	tools?: AgentSettings,
 ) {
@@ -116,8 +121,13 @@ export async function codexFor(
 			USERPROFILE: home,
 		},
 		config: { ...config, ...isolation(hidden, tools ?? { shellTool: true }) },
-		configOverrides: permissionProfile(state, temp, tools),
+		configOverrides: permissionProfile(roots, temp, tools),
 	});
+}
+
+interface CodexHome extends Pick<AgentRun, 'home' | 'state' | 'temp'> {
+	/** Each Codex home whose installed plugins the agent can read. */
+	readonly roots?: readonly string[];
 }
 
 /**
@@ -126,7 +136,7 @@ export async function codexFor(
  * Only agent Sessions and Recordings can read the installed Plugins.
  */
 export function permissionProfile(
-	state: string,
+	roots: readonly string[],
 	temp: string,
 	agent?: Pick<CodexSettings, 'allowedDomains'>,
 ) {
@@ -137,7 +147,7 @@ export function permissionProfile(
 		filesystem.push(
 			'":workspace_roots"="write"',
 			`${JSON.stringify(temp)}="write"`,
-			`${JSON.stringify(join(state, ...CACHE))}="read"`,
+			...roots.map(root => `${JSON.stringify(join(root, ...CACHE))}="read"`),
 		);
 	}
 

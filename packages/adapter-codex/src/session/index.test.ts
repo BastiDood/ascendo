@@ -7,11 +7,13 @@ import { isolation, permissionProfile, sessionSettings, threadOptions } from './
 describe(permissionProfile, () => {
 	test('allows public hosts without changing filesystem permissions', () => {
 		expect.assertions(2);
-		const offline = permissionProfile('state', 'private-temp', {});
-		expect(permissionProfile('state', 'private-temp', { allowedDomains: [] })).toStrictEqual(
+		const offline = permissionProfile(['state'], 'private-temp', {});
+		expect(permissionProfile(['state'], 'private-temp', { allowedDomains: [] })).toStrictEqual(
 			offline,
 		);
-		expect(permissionProfile('state', 'private-temp', { allowedDomains: null })).toStrictEqual([
+		expect(
+			permissionProfile(['state'], 'private-temp', { allowedDomains: null }),
+		).toStrictEqual([
 			...offline,
 			'features.network_proxy=true',
 			'permissions.ascendo.network={enabled=true,allow_upstream_proxy=false,domains={"*"="allow"}}',
@@ -20,16 +22,16 @@ describe(permissionProfile, () => {
 
 	test('keeps Vote evidence read-only and grants writes only to private scratch', () => {
 		expect.assertions(5);
-		expect(permissionProfile('state', 'private-temp')).toStrictEqual([
+		expect(permissionProfile(['state'], 'private-temp')).toStrictEqual([
 			'default_permissions="ascendo"',
 			'permissions.ascendo.filesystem={":minimal"="read",":workspace_roots"="read","private-temp"="write"}',
 		]);
-		const offline = permissionProfile('state', 'private-temp', {});
+		const offline = permissionProfile(['state'], 'private-temp', {});
 		expect(offline).toHaveLength(2);
 		expect(offline).toContainEqual(expect.stringContaining('"private-temp"="write"'));
 		expect(offline).toContainEqual(expect.stringContaining('":workspace_roots"="write"'));
 		expect(
-			permissionProfile('state', 'private-temp', {
+			permissionProfile(['state'], 'private-temp', {
 				allowedDomains: ['example.org', 'example.org'],
 			}),
 		).toStrictEqual([

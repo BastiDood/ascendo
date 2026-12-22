@@ -2,9 +2,12 @@
 import { resolve } from 'node:path';
 import process, { cwd, stdout } from 'node:process';
 
+import type { Cleanup } from '@ascendo/runner/clean/inlined';
 import type { Mode, REFRESH_SCOPES } from '@ascendo/runner/run/inlined';
+import type { SHARES } from '@ascendo/runner/sync';
 import { Command, Option } from 'commander';
 
+import { CONSEQUENCES } from './clean/consequences.ts';
 import { importHtmlReporter } from './html.ts';
 
 const SUITE = new Option(
@@ -54,11 +57,25 @@ asc.command('list')
 
 asc.command('sync')
 	.addOption(SUITE)
-	.description('Generate the server types in .ascendo/local/types/servers.d.ts.')
-	.action(async ({ suite }) => {
+	.description(
+		'Generate the server types in .ascendo/local/types/servers.d.ts and the Git files of .ascendo/.',
+	)
+	.addOption(
+		new Option(
+			'--share <what>',
+			'Choose what Git takes: only the pins, also the results without any quoted text, or also the transcripts.',
+		)
+			.choices(['pins', 'results', 'transcripts'] satisfies typeof SHARES)
+			.default('transcripts' as const),
+	)
+	.action(async ({ suite, share }) => {
 		const { sync } = await import('@ascendo/runner/sync');
 		const root = cwd();
-		const { output, servers, tools } = await sync({ root, suite: resolve(root, suite) });
+		const { output, servers, tools } = await sync({
+			root,
+			suite: resolve(root, suite),
+			share,
+		});
 		stdout.write(`Wrote \`${output}\` (${servers} servers, ${tools} tools).\n`);
 	});
 
@@ -129,21 +146,52 @@ pin.command('list')
 		await list(harness);
 	});
 
-asc.command('clean')
+const clean = asc
+	.command('clean')
+	// An option after a subcommand belongs to the subcommand.
+	.enablePositionalOptions()
+	.description(
+		'Show what each cleanup frees and what it costs. Without a subcommand, delete nothing.',
+	)
 	.addOption(SUITE)
 	.addOption(MARKETPLACE)
-	.description(
-		'Delete the reports, their HTML pages, the raw session logs, the leftovers of interrupted writes, and the stored sessions that the current suite no longer uses. The pins stay.',
-	)
-	.option(
-		'--aggressive',
-		'Keep only the stored sessions that the next run reuses and the plans of a full run of the whole suite. A revert of a plugin then runs its sessions again.',
-		false,
-	)
-	.action(async ({ aggressive, ...paths }) => {
-		const { cleanSuite } = await import('./clean/index.ts');
-		await cleanSuite({ ...suiteSource(paths), aggressive });
+	.action(async paths => {
+		const { showCleanups } = await import('./clean/index.ts');
+		await showCleanups(suiteSource(paths));
 	});
+
+// The help lists them from safe to costly.
+addLocalCleanup('logs');
+addSessionCleanup('unused');
+addSessionCleanup('superseded');
+addLocalCleanup('transcripts');
+
+function addLocalCleanup(kind: 'logs' | 'transcripts') {
+	clean
+		.command(kind)
+		.description(cleanupText(kind))
+		.action(async () => {
+			const { cleanSuite } = await import('./clean/index.ts');
+			await cleanSuite({ kind, root: cwd() });
+		});
+}
+
+function addSessionCleanup(kind: 'unused' | 'superseded') {
+	clean
+		.command(kind)
+		.description(cleanupText(kind))
+		.addOption(SUITE)
+		.addOption(MARKETPLACE)
+		.action(async paths => {
+			const { cleanSuite } = await import('./clean/index.ts');
+			await cleanSuite({ kind, ...suiteSource(paths) });
+		});
+}
+
+function cleanupText(kind: Cleanup) {
+	const { what, loss } = CONSEQUENCES[kind];
+	return `Delete ${what}. ${loss}`;
+}
 
 interface SuitePaths {
 	readonly suite: string;

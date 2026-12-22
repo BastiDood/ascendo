@@ -3,28 +3,43 @@ import type { JsonObject } from 'type-fest';
 import type { Condition } from './condition.ts';
 import { digestValue } from './digest/index.ts';
 import { ownOverrides, type Case, type ServerStart, type Turn } from './discover/index.ts';
-import type { Generation } from './generation.ts';
-import type { Recording } from './history/index.ts';
 import type { Invocation } from './invocation.ts';
 import type { Chain, TurnJob } from './plan/index.ts';
 import { loadedPlugins, surfaceDigests } from './plugin/set.ts';
+import type { ResumeData } from './resume.ts';
 import type { Server } from './servers/index.ts';
 import { startCopyOf, type StartCopy, type StartOrigin } from './starts.ts';
+import type { StoredEntry } from './store.ts';
 
 export interface WorldStart extends StartCopy {
 	readonly kind: 'world';
 	readonly world: readonly ServerStart<Server>[];
 }
 
-/** The world of the conversation still supplies the faults; the databases come from the recording. */
-export interface RecordingStart {
-	readonly kind: 'recording';
-	readonly recording: Recording;
+/**
+ * A recorded turn. The world of the conversation still supplies the faults. The sessions that any
+ * machine stored below it count. Only `LocalStart` can start another one.
+ */
+export interface TurnStart {
+	readonly kind: 'turn';
+	readonly job: TurnJob<Turn>;
+	/** The start of the recorded session itself. */
+	readonly origin: Start;
+	readonly entry: StoredEntry;
 	readonly world: readonly ServerStart<Server>[];
+	/** The ID of the recorded session. Sessions that continue different recordings never mix. */
 	readonly digest: string;
 }
 
-export type Start = WorldStart | RecordingStart;
+export type Start = WorldStart | TurnStart;
+
+/** A recorded turn that this machine can continue. */
+export interface LocalStart extends TurnStart {
+	readonly resume: ResumeData;
+}
+
+/** The start of a session that can run. */
+export type OpenStart = WorldStart | LocalStart;
 
 /** The start of a session that continues no turn: the world of its servers and the copy of its origin. */
 export function worldStart(
@@ -35,27 +50,26 @@ export function worldStart(
 	return { kind: 'world', world, ...startCopyOf(starts, origin) } satisfies Start;
 }
 
-/** The start of a session that continues a turn from its recording. It gets the servers of the turn. */
-export function startAfter({ turn }: TurnJob<Turn>, recording: Recording) {
-	return {
-		kind: 'recording',
-		recording,
-		world: turn.world,
-		digest: recording.digest,
-	} satisfies Start;
+/** The versions behind a session: its own, then those of the turns that it continues. */
+export function versionsOf(start: Start, version: string) {
+	const others = new Set<string>();
+	for (const { entry } of turnsBefore(start)) {
+		for (const own of entry.session.versions) if (own !== version) others.add(own);
+	}
+	return [version, ...others] as const;
+}
+
+/** The turns that a session continues, the nearest first. */
+export function* turnsBefore(start: Start) {
+	for (let own = start; own.kind === 'turn'; own = own.origin) yield own;
 }
 
 /**
  * A change of the stored evidence or of the Observation invalidates paid evidence. A Harness that
- * learns to normalize more does not. Older Attempts then lack what it learned.
+ * learns to normalize more does not. Older sessions then lack what it learned.
  */
-const CAPTURE_VERSION = 3;
+const CAPTURE_VERSION = 4;
 const OBSERVATION_VERSION = 1;
-
-/** The grade and judgement keys cover it, so that a reused generation reuses its grades and votes. */
-export function sessionKey({ chain, number }: Generation) {
-	return digestValue({ chain, generation: number });
-}
 
 /** The start of a session and the plugins that its plugin condition loads. */
 interface KeyedStart extends Pick<Start, 'digest' | 'world'> {
@@ -83,7 +97,7 @@ export function caseChainKey(
 	);
 }
 
-/** The chain key of the recordings of a turn in a condition from `start`. */
+/** The chain key of the recorded sessions of a turn in a condition from `start`. */
 export function turnChainKey(
 	invocation: Pick<Invocation, 'settings' | 'servers' | 'plugins'>,
 	{ turn, condition }: Pick<TurnJob<Turn>, 'turn' | 'condition'>,
@@ -94,7 +108,6 @@ export function turnChainKey(
 		condition,
 		{ digest, world, plugins: turn.plugins },
 		{
-			recordingFormat: 4,
 			conversation: turn.conversation.id,
 			turn: turn.id,
 			prompt: turn.prompt,
@@ -105,7 +118,7 @@ export function turnChainKey(
 
 /**
  * The key of a chain: everything that changes what a session does, except the excerpts of its plugins,
- * which the generations of the chain check by what their sessions observed. Each plugin counts with
+ * which the reuse rule checks by what the sessions of the chain reached. Each plugin counts with
  * its surface digest in the set and its scope digest, so that no observation of another shape of
  * the scope is reused. Each server of the world counts with its digest. An edit of a server outside
  * the world thus reuses the chain.

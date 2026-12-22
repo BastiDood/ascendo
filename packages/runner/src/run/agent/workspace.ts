@@ -1,11 +1,11 @@
 import { hash } from 'node:crypto';
-import { constants, cp, mkdir } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
 import { relative } from 'node:path';
 
 import { toPosix } from '@ascendo/adapter/paths';
 import { redactFile } from '@ascendo/adapter/redact';
 
-import { listFiles } from '#run/files.ts';
+import { copyTree, listFiles } from '#run/files.ts';
 import { emptySessionDirectories, type SessionPaths } from '#run/homes.ts';
 
 /**
@@ -22,7 +22,7 @@ export async function prepareHome(
 	await emptySessionDirectories(resources, paths);
 	await mkdir(cwd);
 	if (typeof source !== 'undefined') {
-		await cp(source, cwd, { recursive: true, mode: constants.COPYFILE_FICLONE });
+		await copyTree(source, cwd);
 	}
 }
 

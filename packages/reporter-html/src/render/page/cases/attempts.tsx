@@ -23,7 +23,7 @@ import { OUTCOME_ERRORED_ICON, OUTCOME_ERRORED_TEXT, PILL_BUTTON } from '#render
 
 import {
 	CachedIcon,
-	GenerationIcon,
+	ReuseIcon,
 	Outcome,
 	DisclosedIcon,
 	PessimizedIcon,
@@ -126,12 +126,10 @@ export function Attempts({ id, row, graders }: AttemptsProps) {
 												<FacetCell span={facet.runs.length}>
 													<span class="flex items-center gap-2">
 														{conditionLabel(facet.condition)}
-														<GenerationIcon
+														<ReuseIcon
 															condition={facet.condition}
-															generation={
-																row.summary.generations[
-																	facet.condition
-																]
+															reuse={
+																row.summary.reuse[facet.condition]
 															}
 														/>
 													</span>
@@ -349,9 +347,12 @@ function FinishedCells({ columns, attempt, run, expected }: FinishedCellsProps) 
 				<td
 					data-label="Files"
 					class="pr-4 text-right"
-					title={changes.map(({ status, path }) => `${status} \`${path}\``).join('\n')}
+					title={
+						changes?.map(({ status, path }) => `${status} \`${path}\``).join('\n') ??
+						'Only the machine that ran this session knows its files.'
+					}
 				>
-					{changes.length}
+					{changes?.length ?? '?'}
 				</td>
 			</Show>
 			<Show when={columns.has('turns')}>

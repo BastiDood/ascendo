@@ -49,18 +49,30 @@ export interface AgentRun extends SessionRun {
 	/** The plugins under test, each at its read-only copy; none in the baseline condition. */
 	readonly plugins: readonly AgentPlugin[];
 	readonly servers: readonly ToolServer[];
-	/**
-	 * The `recording` of the turn that this session continues. The harness restores it below `home`
-	 * and continues a copy, so that the recording stays the same for every session that continues it.
-	 */
-	readonly continues?: string;
-	/** A recorded turn keeps its session, which the outcome returns as `recording`. */
+	/** The recorded turn that this session continues. */
+	readonly continues?: ContinuedHistory;
+	/** A recorded turn keeps its history, which the outcome returns as `recording`. */
 	readonly record: boolean;
-	/**
-	 * The temporary directory of the invocation, which holds `home`, `state`, and every plugin copy. A
-	 * stored session names it by its own placeholder.
-	 */
-	readonly invocation: string;
+}
+
+/**
+ * The history of a recorded turn as the harness wrote it. The model keeps its reasoning and the
+ * provider keeps its prompt cache only while every byte and the ID stay the same.
+ */
+export interface ResumableHistory {
+	readonly id: string;
+	readonly text: string;
+}
+
+/** The harness continues a copy below `home`, so that the history stays the same for every session. */
+export interface ContinuedHistory extends ResumableHistory {
+	/** The directories of each session that recorded a part of the history, the latest first. */
+	readonly places: readonly RecordedPlace[];
+}
+
+/** A history keeps naming files in the directories of the session that recorded it. Both are gone. */
+export interface RecordedPlace extends Pick<SessionRun, 'cwd'> {
+	readonly state: string;
 }
 
 /** A loaded plugin, which a stored session names by its directory. */
@@ -116,8 +128,10 @@ export interface AgentOutcome {
 	readonly session: HarnessDescription;
 	/** What the session reported in total, including what a resumed recording carried; absent without a result. */
 	readonly totals?: Totals;
-	/** The session of a recorded turn without the locations of this machine; absent when it never started. */
-	readonly recording?: string;
+	/** The history of a recorded turn; absent when the session never started. */
+	readonly recording?: ResumableHistory;
+	/** The provider reported that it dropped reasoning of the history that this session continues. */
+	readonly lostReasoning?: boolean;
 	/** What the session read of the plugins under test. The Runner derives the excerpts that it observed from it. */
 	readonly observed: SessionReads;
 }
@@ -188,11 +202,13 @@ export interface SessionLogs extends Pick<AgentOutcome, 'main' | 'histories'> {
 
 /** The trace events of one session with the files that they point to. */
 export interface NormalizedSession extends Activity {
-	/** The bytes of each file by the `path` of its part. */
+	/** The bytes of each file by the `path` of its part, which starts with `blobs/`. */
 	readonly blobs: ReadonlyMap<string, Uint8Array>;
 }
 
 export interface HarnessSessions {
+	/** The shell of the agent can read no file of the user. The evidence of such a session is safe to share. */
+	readonly confined: boolean;
 	/**
 	 * Reads the formats of the harness into the trace that graders and judges share. The Runner calls
 	 * it once when a session ends. Nothing reads the formats again after that.
@@ -206,16 +222,16 @@ export interface HarnessSessions {
 	 */
 	readonly credential: string;
 	/**
-	 * The other spellings in which the harness writes a path, so that `scrubRecording` finds the path in each
-	 * one. Every path gets the same kinds on every system, so that a recording restores anywhere.
+	 * The other spellings in which the harness writes a path, so that the Runner finds the path in each
+	 * one. Every path gets the same kinds on every system, so that evidence reads the same anywhere.
 	 */
 	readonly spell: Spell;
 }
 
 /**
  * The other spellings in which the programs of a session write a directory keyed by kind, such as
- * the form of a shell. The harness gives every path the same kinds on every system, so that a
- * recording from one system restores on another.
+ * the form of a shell. The harness gives every path the same kinds on every system, so that
+ * evidence from one system reads the same on another.
  */
 export type Aliases = Readonly<Record<string, string>>;
 

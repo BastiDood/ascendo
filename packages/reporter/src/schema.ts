@@ -170,6 +170,7 @@ const FinishedRun = z.strictObject({
 	versions: RunVersions,
 	stale: z.boolean(),
 	passed: z.boolean(),
+	/** Absent when another machine ran the session and shared only its results. */
 	changes: z
 		.array(
 			z.strictObject({
@@ -177,7 +178,8 @@ const FinishedRun = z.strictObject({
 				status: z.enum(['created', 'modified', 'deleted']),
 			}),
 		)
-		.readonly(),
+		.readonly()
+		.exactOptional(),
 	session: SessionDescription,
 	observed: ObservedDigests,
 	pessimized: z.array(RunPessimization).readonly(),
@@ -204,17 +206,16 @@ const RunRecord = z.discriminatedUnion('status', [InterruptedRun, FinishedRun]);
 export type RunRecord = InterruptedRun | FinishedRun;
 
 const Reuse = z.discriminatedUnion('type', [
-	z.strictObject({ type: z.enum(['reused', 'new', 'forced', 'unreadable']) }),
-	z.strictObject({ type: z.literal('incomplete'), completed: Count }),
+	/** `unscored` sessions lack the evidence that a new grader needs on this machine. */
+	z.strictObject({
+		type: z.enum(['reused', 'new', 'forced', 'errored', 'unreadable', 'unscored']),
+	}),
 	z.strictObject({
 		type: z.literal('changed'),
 		excerpts: z.tuple([z.string()], z.string()).readonly(),
 	}),
 ]);
 export type Reuse = Readonly<z.infer<typeof Reuse>>;
-
-const ChosenGeneration = z.strictObject({ number: Count, reuse: Reuse });
-export type ChosenGeneration = Readonly<z.infer<typeof ChosenGeneration>>;
 
 export const DECISIONS = ['passed', 'failed', 'unresolved'] as const;
 export type Decision = (typeof DECISIONS)[number];
@@ -245,10 +246,8 @@ export type Enforcement = Readonly<z.infer<typeof Enforcement>>;
 const ReportedCase = z.strictObject({
 	...ComparedCaseSummary.shape,
 	enforcement: Enforcement,
-	generations: z.strictObject({
-		baseline: ChosenGeneration.exactOptional(),
-		plugin: ChosenGeneration.exactOptional(),
-	}),
+	/** Why each condition reused its stored sessions or ran them again. */
+	reuse: z.strictObject({ baseline: Reuse.exactOptional(), plugin: Reuse.exactOptional() }),
 });
 export type ReportedCase = Readonly<z.infer<typeof ReportedCase>>;
 
@@ -392,7 +391,7 @@ export function checkTally({
 
 export type PinComparison = Readonly<z.infer<typeof PinComparison>>;
 /** The current saved report format. */
-export const REPORT_VERSION = 5;
+export const REPORT_VERSION = 6;
 
 const Mode = z.enum(['lite', 'full']);
 export type Mode = z.infer<typeof Mode>;
@@ -416,7 +415,8 @@ export const ReportSchema = z
 				z.strictObject({
 					turn: z.string(),
 					condition: z.enum(CONDITIONS),
-					generation: z.int().nonnegative(),
+					/** The ID of the recorded session. */
+					session: z.string(),
 					blocked: z.array(z.string()),
 					checks: z.array(
 						z.strictObject({

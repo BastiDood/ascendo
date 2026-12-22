@@ -26,6 +26,49 @@ export interface InstalledSkill {
 }
 
 /**
+ * The manifests that each install of an invocation writes for each plugin. The plugins of an invocation
+ * are the same objects in every session. Each plugin therefore reads its manifests once.
+ */
+interface Manifests {
+	readonly stripped: ReadonlyMap<string, string>;
+	readonly entry?: string;
+}
+
+export class InstallManifests extends Memo<LoadedPlugin, Promise<Manifests>> {
+	constructor() {
+		super(manifestsOf);
+	}
+}
+
+/**
+ * The text of each manifest of the plugin without its MCP servers is keyed by file. The text of the
+ * manifest that Codex takes from the marketplace is given separately.
+ */
+async function manifestsOf({ name, root, files, listing }: LoadedPlugin) {
+	if (typeof listing !== 'undefined') checkSource(name, listing.entry);
+
+	const parsed = new Map(
+		await settleAll(
+			files
+				.filter(file => isManifest(file))
+				.map(async file => {
+					const bytes = await readFile(join(root, file));
+					return [file, parseManifest(name, file, bytes)] as const;
+				}),
+		),
+	);
+	const stripped = new Map(
+		parsed.entries().map(([file, { mcpServers: _, ...rest }]) => [file, JSON.stringify(rest)]),
+	);
+	return typeof listing === 'undefined' || typeof codexManifestOf(parsed) !== 'undefined'
+		? { stripped }
+		: { stripped, entry: JSON.stringify(manifestOfEntry(name, listing.entry)) };
+}
+
+/** The skills of an install and the config that loads it. */
+export type Install = Awaited<ReturnType<typeof installPlugins>>;
+
+/**
  * Installs each plugin into `plugins/cache/<marketplace>/<plugin>/local/` without `codex plugin add`.
  * Codex loads a plugin only from its cache. The cache is below `CODEX_HOME`. Codex loads no plugin whose
  * cache directory is a link. The cache therefore holds real directories with a hard link to each
@@ -51,48 +94,6 @@ export async function installPlugins(
 		),
 	};
 	return { skills: skills.flat(), config };
-}
-
-/**
- * Each skill that the scope of the plugin names. Each has the name by which Codex lists it, the
- * directory of its `SKILL.md` in the install, and its excerpt.
- */
-export function skillsIn(
-	{ name: plugin, scope }: Pick<AgentPlugin, 'name' | 'scope'>,
-	directory: string,
-) {
-	const skills: InstalledSkill[] = [];
-	for (const { path, part, activation } of scope.excerpts) {
-		const names = activation?.names;
-		if (typeof names === 'undefined') continue;
-		for (const name of names) {
-			skills.push({
-				directory: join(directory, posix.dirname(path)),
-				skill: {
-					kind: 'skill',
-					plugin,
-					name,
-					excerpt: `${plugin}:${part}:${path}`,
-				},
-			});
-		}
-	}
-	return skills;
-}
-
-/**
- * The manifests that each install of an invocation writes for each plugin. The plugins of an invocation
- * are the same objects in every session. Each plugin therefore reads its manifests once.
- */
-interface Manifests {
-	readonly stripped: ReadonlyMap<string, string>;
-	readonly entry?: string;
-}
-
-export class InstallManifests extends Memo<LoadedPlugin, Promise<Manifests>> {
-	constructor() {
-		super(manifestsOf);
-	}
 }
 
 /**
@@ -123,31 +124,6 @@ async function installWithoutServers(
 	await writeFile(join(directory, 'plugin.json'), entry, { mode: 0o444 });
 }
 
-/**
- * The text of each manifest of the plugin without its MCP servers is keyed by file. The text of the
- * manifest that Codex takes from the marketplace is given separately.
- */
-async function manifestsOf({ name, root, files, listing }: LoadedPlugin) {
-	if (typeof listing !== 'undefined') checkSource(name, listing.entry);
-
-	const parsed = new Map(
-		await settleAll(
-			files
-				.filter(file => isManifest(file))
-				.map(async file => {
-					const bytes = await readFile(join(root, file));
-					return [file, parseManifest(name, file, bytes)] as const;
-				}),
-		),
-	);
-	const stripped = new Map(
-		parsed.entries().map(([file, { mcpServers: _, ...rest }]) => [file, JSON.stringify(rest)]),
-	);
-	return typeof listing === 'undefined' || typeof codexManifestOf(parsed) !== 'undefined'
-		? { stripped }
-		: { stripped, entry: JSON.stringify(manifestOfEntry(name, listing.entry)) };
-}
-
 /** Whether Codex finds MCP servers in `file` of the plugin. */
 function isMcpFile(file: string) {
 	switch (file) {
@@ -157,4 +133,31 @@ function isMcpFile(file: string) {
 		default:
 			return false;
 	}
+}
+
+/**
+ * Each skill that the scope of the plugin names. Each has the name by which Codex lists it, the
+ * directory of its `SKILL.md` in the install, and its excerpt.
+ */
+export function skillsIn(
+	{ name: plugin, scope }: Pick<AgentPlugin, 'name' | 'scope'>,
+	directory: string,
+) {
+	const skills: InstalledSkill[] = [];
+	for (const { path, part, activation } of scope.excerpts) {
+		const names = activation?.names;
+		if (typeof names === 'undefined') continue;
+		for (const name of names) {
+			skills.push({
+				directory: join(directory, posix.dirname(path)),
+				skill: {
+					kind: 'skill',
+					plugin,
+					name,
+					excerpt: `${plugin}:${part}:${path}`,
+				},
+			});
+		}
+	}
+	return skills;
 }

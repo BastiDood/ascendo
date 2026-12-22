@@ -2,19 +2,9 @@ import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
 import { ifExists } from '@ascendo/adapter/files';
-import { locationsOf, restore } from '@ascendo/adapter/recording';
-import type { History, PluginRoot, Spell } from '@ascendo/core/harness';
+import type { History, RecordedPlace, ResumableHistory } from '@ascendo/core/harness';
 
 import { configOf, PROJECT } from '#session/index.ts';
-
-/** The directories of a session that its session file names. */
-interface SessionPlace {
-	readonly invocation: string;
-	readonly home: string;
-	readonly cwd: string;
-	readonly plugins: readonly PluginRoot[];
-	readonly spell: Spell;
-}
 
 /** Claude stores one file for the session and a tree of agent files under its ID. */
 export async function readHistories(home: string, session: string, record: boolean) {
@@ -45,23 +35,20 @@ export async function readHistories(home: string, session: string, record: boole
 	return [...histories, ...files];
 }
 
-/**
- * Writes the recording into the home of the session under a new session ID, so that every run that
- * continues the recording forks its own session. Returns that ID.
- */
-export async function restoreRecording(
-	recording: string,
-	{ invocation, home, cwd, plugins, spell }: SessionPlace,
-) {
-	const session = crypto.randomUUID();
-	const file = pathOf(home, session);
+/** The session forks this copy, so that the recording stays the same for every session. */
+export async function writeHistory(home: string, { id, text }: ResumableHistory) {
+	const file = pathOf(home, id);
 	await mkdir(dirname(file), { recursive: true });
-	await writeFile(
-		file,
-		restore(recording, locationsOf({ invocation, cwd, home, session }, plugins, spell)),
-	);
+	await writeFile(file, text);
+}
 
-	return session;
+/**
+ * The recorded calls name files by absolute paths in the old workspaces. Claude reuses such a path
+ * unless it learns that the files moved.
+ */
+export function movedWorkspace(places: readonly Pick<RecordedPlace, 'cwd'>[], cwd: string) {
+	const old = places.map(({ cwd }) => `\`${cwd}\``).join(', ');
+	return `The working directory moved. Earlier messages name files in ${old}. Those files are now in \`${cwd}\` at the same relative paths. The old location no longer exists. Use only paths in the current working directory.`;
 }
 
 function pathOf(home: string, session: string) {

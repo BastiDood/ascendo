@@ -23,12 +23,6 @@ export interface Locations {
 	readonly state?: Location;
 	/** The directory of each loaded plugin keyed by name. The baseline condition loads none. */
 	readonly plugins: Readonly<Record<string, Location>>;
-	/**
-	 * The session ID, which every entry repeats. A recording replaces it, so that each resumed copy
-	 * gets a new one and copies never collide. A cached attempt is never resumed. It therefore keeps
-	 * the session ID.
-	 */
-	readonly session?: string;
 }
 
 /**
@@ -45,7 +39,6 @@ export interface Machine {
 const MACHINE = ['project', 'host'] as const;
 
 const PREFIX = '{{ascendo:';
-const ESCAPED_PREFIX = `${PREFIX}:`;
 
 /** Stored evidence keeps literal placeholders as written. */
 export function replaceLocations(text: string, locations: Locations, machine: Machine) {
@@ -132,13 +125,6 @@ function isPersonal(path: string) {
 	return parent !== dirname(parent);
 }
 
-/** Escape literal prefixes in the same pass so the placeholders we insert stay unescaped. */
-export function scrubRecording(text: string, locations: Locations) {
-	const placeholders = placeholdersOf(locations);
-	placeholders.set(PREFIX, ESCAPED_PREFIX);
-	return replaceAll(text, placeholders);
-}
-
 /** The first spelling wins when an alias and a native path coincide. */
 function placeholdersOf(locations: Locations) {
 	const placeholders = new Map<string, string>();
@@ -149,15 +135,6 @@ function placeholdersOf(locations: Locations) {
 	}
 
 	return placeholders;
-}
-
-/** Replaces each placeholder with the location of this run. The location keeps the spelling of the placeholder and is escaped for a JSON string. */
-export function restore(text: string, locations: Locations) {
-	const paths = new Map([[ESCAPED_PREFIX, PREFIX]]);
-	for (const [placeholder, path] of entriesOf(locations)) {
-		paths.set(placeholder, escapeJson(path));
-	}
-	return replaceAll(text, paths);
 }
 
 /** The next occurrence of a search string that no replacement has passed. */
@@ -218,7 +195,7 @@ function positionOf(text: string, search: string, from: number) {
 }
 
 /** Each spelling of each location with its placeholder. Each plugin has its own placeholder with its name. */
-function entriesOf({ invocation, cwd, home, state, plugins, session }: Locations) {
+function entriesOf({ invocation, cwd, home, state, plugins }: Locations) {
 	const named: [string, Location][] = [
 		['invocation', invocation],
 		['cwd', cwd],
@@ -237,7 +214,6 @@ function entriesOf({ invocation, cwd, home, state, plugins, session }: Locations
 		}
 	}
 
-	if (typeof session !== 'undefined') entries.push([`${PREFIX}session}}`, session]);
 	return entries;
 }
 
@@ -252,18 +228,17 @@ function escapeJson(text: string) {
 }
 
 interface LocationPaths {
-	/** The temporary directory of the invocation, which holds every other location but the session ID. */
+	/** The temporary directory of the invocation, which holds every other location. */
 	readonly invocation: string;
 	readonly cwd: string;
 	readonly home: string;
 	/** Where the harness keeps its state, when that is outside `home`. */
 	readonly state?: string;
-	readonly session?: string;
 }
 
 /** The locations with the aliases that `spell` gives each one. */
 export function locationsOf(
-	{ invocation, cwd, home, state, session }: LocationPaths,
+	{ invocation, cwd, home, state }: LocationPaths,
 	plugins: readonly PluginRoot[],
 	spell: Spell,
 ) {
@@ -274,7 +249,6 @@ export function locationsOf(
 		plugins: Object.fromEntries(plugins.map(({ name, root }) => [name, locate(root, spell)])),
 	};
 	if (typeof state !== 'undefined') locations.state = locate(state, spell);
-	if (typeof session !== 'undefined') locations.session = session;
 	return locations;
 }
 

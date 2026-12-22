@@ -10,7 +10,14 @@ export { tally } from './judge.ts';
 
 export { databaseEvidence } from './databases.ts';
 export { codeDigests, graderSources, type CodeDigests } from './digest.ts';
-export { judgeDigests, prepareEvidence, type PreparedEvidence } from './judge.ts';
+export {
+	judgeDigests,
+	prepareEvidence,
+	StoredJudgement,
+	scrubJudgement,
+	type PreparedEvidence,
+} from './judge.ts';
+export { Score, scrubScore } from './score.ts';
 export type { Ballot, JudgeContext, Judged, JudgeDigests, JudgeSession } from './judge.ts';
 
 /** The run that a grader grades, so that a failure names it. */

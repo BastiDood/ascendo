@@ -46,6 +46,16 @@ export function staleRunsOf(runs: Iterable<VersionedRun>, current: HarnessVersio
 	}, []);
 }
 
+/** A session of another system names it, such as `0.3.340 on darwin`. It thus counts as another version. */
+export function versionsOn(
+	[own, ...others]: readonly [string, ...string[]],
+	platform: string,
+	current: string = process.platform,
+) {
+	const named = platform === current ? own : `${own} on ${platform}`;
+	return [named, ...others] satisfies [string, ...string[]];
+}
+
 export function isStale({ run, judge }: RunVersions, current: HarnessVersions) {
 	return (
 		run.some(version => version !== current.run) ||

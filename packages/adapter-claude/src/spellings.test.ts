@@ -1,4 +1,4 @@
-import { locationsOf, restore, scrubRecording } from '@ascendo/adapter/recording';
+import { locationsOf, replaceLocations } from '@ascendo/adapter/locations';
 import { assert, describe, expect, test } from 'vitest';
 
 import { shellOf, spellIn } from './spellings.ts';
@@ -23,43 +23,19 @@ const recorded = {
 	plugin: String.raw`X:\projects\plugin`,
 };
 
-describe('a recording', () => {
-	test('names no path of the machine that recorded it in any spelling', () => {
+const MACHINE = {
+	host: String.raw`C:\Users\someone`,
+	project: String.raw`C:\Users\someone\suite`,
+	spell: spellIn.bind(null, TEMP),
+};
+
+describe('stored evidence', () => {
+	test('names no path of the machine that ran the session in any spelling', () => {
 		expect.assertions(2);
 
-		const scrubbed = scrubRecording(textOf(recorded), locationsIn(recorded, 'recorded'));
+		const scrubbed = replaceLocations(textOf(recorded), locationsIn(recorded), MACHINE);
 		expect(scrubbed).not.toContain('someone');
 		expect(scrubbed).not.toContain('ascendo-');
-	});
-
-	test('restores each spelling in the form of the machine that resumes it', () => {
-		expect.assertions(2);
-
-		const windows = {
-			temp: String.raw`D:\Temp`,
-			invocation: String.raw`D:\Temp\ascendo-c`,
-			home: String.raw`D:\Temp\ascendo-c\claude\+agents\9a1e`,
-			cwd: String.raw`D:\Temp\ascendo-c\claude\+agents\9a1e\+workspace`,
-			plugin: String.raw`E:\checkout\plugin`,
-		};
-		const scrubbed = scrubRecording(textOf(recorded), locationsIn(recorded, 'recorded'));
-		expect(restore(scrubbed, locationsIn(windows, 'resumed'))).toBe(textOf(windows));
-		const linux = {
-			temp: '/tmp',
-			invocation: '/tmp/ascendo-c',
-			home: '/tmp/ascendo-c/claude/+agents/9a1e',
-			cwd: '/tmp/ascendo-c/claude/+agents/9a1e/+workspace',
-			plugin: '/home/ci/plugin',
-		};
-		expect(restore(scrubbed, locationsIn(linux, 'resumed'))).toBe(
-			[
-				linux.cwd,
-				linux.cwd,
-				String.raw`${linux.cwd}\n${linux.home}`,
-				String.raw`/home/ci/plugin\\skills\\triage`,
-				String.raw`/tmp/ascendo-c/claude/+agents/9a1e\\.claude\\projects\\session\\1.jsonl`,
-			].join(' '),
-		);
 	});
 });
 
@@ -92,11 +68,9 @@ function escaped(path: string) {
 	return path.replaceAll('\\', String.raw`\\`);
 }
 
-function locationsIn({ temp, invocation, home, cwd, plugin }: Machine, session: string) {
-	return locationsOf(
-		{ invocation, cwd, home, session },
-		[{ name: 'triage', root: plugin }],
-		path => spellIn(temp, path),
+function locationsIn({ temp, invocation, home, cwd, plugin }: Machine) {
+	return locationsOf({ invocation, cwd, home }, [{ name: 'triage', root: plugin }], path =>
+		spellIn(temp, path),
 	);
 }
 

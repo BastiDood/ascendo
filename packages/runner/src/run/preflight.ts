@@ -1,10 +1,10 @@
 import { AscendoError } from '@ascendo/core';
 
-import type { RecordingStatus } from './recording/index.ts';
+import type { BlockedStart } from './turns/index.ts';
 
 /** Stop every Harness before its first Wave. Preserve an earlier cancellation reason. */
 export async function checkStart(
-	start: Promise<RecordingStatus>,
+	chosen: Promise<{ readonly start: { readonly kind: 'world' | 'turn' } | BlockedStart }>,
 	{
 		harness,
 		signal,
@@ -15,21 +15,20 @@ export async function checkStart(
 		readonly failure: AbortController;
 	},
 ) {
-	let result: RecordingStatus;
 	try {
-		result = await start;
+		const { start } = await chosen;
+		if (start.kind !== 'blocked') return;
+
+		const { turn, condition } = start.assertion;
+		stop(
+			new AscendoError(
+				`Turn \`${turn}\` failed its assertions in the \`${condition}\` Condition.`,
+			),
+		);
 	} catch (error) {
 		stop(error);
-		return;
 	}
-	if (result.status === 'valid') return;
 
-	const { turn, condition } = result.assertion;
-	stop(
-		new AscendoError(
-			`Turn \`${turn}\` failed its assertions in the \`${condition}\` Condition.`,
-		),
-	);
 	function stop(cause: unknown) {
 		if (!signal.aborted) {
 			failure.abort(

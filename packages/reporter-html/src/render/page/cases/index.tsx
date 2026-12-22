@@ -39,13 +39,7 @@ import {
 	diagnostic,
 } from './diagnostics.tsx';
 import { GraderDots, GraderTable, Metric } from './graders.tsx';
-import {
-	CELL_INTERRUPTED,
-	CELL_ERRORED,
-	GenerationBadge,
-	GenerationIcon,
-	RunCell,
-} from './marks.tsx';
+import { CELL_INTERRUPTED, CELL_ERRORED, ReuseBadge, ReuseIcon, RunCell } from './marks.tsx';
 import { passSample, scoreSample } from './metrics.ts';
 import {
 	AllPassPreview,
@@ -145,7 +139,7 @@ export function CaseList({ report }: { report: Report }) {
 		if (runs.length + baseline.runs.length > 0) columns.add('runs');
 		if (graders.length > 0) columns.add('graders');
 		if (triggerRows.length > 0) columns.add('triggers');
-		if (typeof summary.generations.plugin !== 'undefined') columns.add('cache');
+		if (typeof summary.reuse.plugin !== 'undefined') columns.add('cache');
 	}
 
 	const byRole = Map.groupBy(lines, ({ row }) => row.summary.role);
@@ -489,10 +483,10 @@ function CaseLine({ row, report, columns, graders, triggerRows, findings }: Case
 							'case-cache flex justify-center @max-case-table:justify-self-end @max-xs:[grid-area:1/3] @xs:@max-xl:[grid-area:1/4] @xl:@max-2xl:[grid-area:1/3] @2xl:@max-case-table:[grid-area:1/5]',
 						)}
 					>
-						<GenerationIcon
+						<ReuseIcon
 							target={`cache-${name}`}
 							condition="plugin"
-							generation={summary.generations.plugin}
+							reuse={summary.reuse.plugin}
 						/>
 					</span>
 				</Show>
@@ -666,8 +660,8 @@ export function CaseLegendPanel() {
 				</dd>
 				<dt class="font-medium">Cache</dt>
 				<dd class={KEY_LIST}>
-					<KeyMark mark={<GenerationBadge reused label="Reused" />}>Reused</KeyMark>
-					<KeyMark mark={<GenerationBadge reused={false} label="Rerun" />}>Rerun</KeyMark>
+					<KeyMark mark={<ReuseBadge reused label="Reused" />}>Reused</KeyMark>
+					<KeyMark mark={<ReuseBadge reused={false} label="Rerun" />}>Rerun</KeyMark>
 				</dd>
 			</dl>
 		</PopoverPanel>

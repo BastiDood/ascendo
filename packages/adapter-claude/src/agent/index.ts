@@ -1,4 +1,3 @@
-import { locationsOf, scrubRecording } from '@ascendo/adapter/recording';
 import type { AgentOutcome, AgentRun } from '@ascendo/core/harness';
 import type { Writable } from 'type-fest';
 
@@ -6,7 +5,8 @@ import { runSession, sessionSettings, type Sandbox, type SessionOptions } from '
 import { agentOptions } from '#settings.ts';
 
 import { observedOf } from './observed.ts';
-import { readHistories, restoreRecording } from './recording.ts';
+import { lostReasoning } from './reasoning.ts';
+import { movedWorkspace, readHistories, writeHistory } from './recording.ts';
 import { exposeServers } from './servers.ts';
 import { normalizeMessages } from './transcript.ts';
 
@@ -23,7 +23,6 @@ export async function runAgent(
 		servers,
 		continues,
 		record,
-		invocation,
 		raw,
 		signal,
 		onTotals,
@@ -40,22 +39,16 @@ export async function runAgent(
 	};
 	// Forked, so that the recorded session stays the same.
 	if (typeof continues !== 'undefined') {
-		options.resume = await restoreRecording(continues, {
-			invocation,
-			home,
-			cwd,
-			plugins,
-			spell: sandbox.spell,
-		});
+		await writeHistory(home, continues);
+		options.resume = continues.id;
 		options.forkSession = true;
 	}
 
-	const session = await runSession({
+	const run: Writable<Extract<SessionOptions, { kind: 'agent' }>> = {
 		prompt,
 		options,
 		plugins,
 		kind: 'agent',
-		allowedDomains,
 		sandbox,
 		home,
 		temp,
@@ -63,8 +56,11 @@ export async function runAgent(
 		signal,
 		raw,
 		onTotals,
-	});
+	};
+	if (typeof allowedDomains !== 'undefined') run.allowedDomains = allowedDomains;
+	if (typeof continues !== 'undefined') run.context = movedWorkspace(continues.places, cwd);
 
+	const session = await runSession(run);
 	const started = session.init?.session_id;
 	const histories =
 		typeof started === 'undefined' ? [] : await readHistories(home, started, record);
@@ -79,12 +75,13 @@ export async function runAgent(
 	if (typeof session.totals !== 'undefined') outcome.totals = session.totals;
 	if (record && typeof started !== 'undefined') {
 		const history = histories.find(({ id }) => id === started);
-		if (typeof history !== 'undefined') {
-			outcome.recording = scrubRecording(
-				history.text,
-				locationsOf({ invocation, home, cwd, session: started }, plugins, sandbox.spell),
-			);
-		}
+		if (typeof history !== 'undefined') outcome.recording = history;
+	}
+	if (
+		typeof continues !== 'undefined' &&
+		lostReasoning(session.messages.filter(message => message.type === 'assistant'))
+	) {
+		outcome.lostReasoning = true;
 	}
 
 	return outcome;

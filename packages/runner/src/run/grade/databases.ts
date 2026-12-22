@@ -1,10 +1,7 @@
-import { hash } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
 import { settleAll } from '@ascendo/adapter/settle';
-
-import { digestValue } from '#run/digest/index.ts';
 
 import {
 	DATABASES,
@@ -48,7 +45,6 @@ export async function databaseEvidence({ ddl, world, snapshots, credentials }: I
 
 export interface DatabaseProjection {
 	readonly databases: Extract<EvidenceIndex['databases'], { available: true }>;
-	readonly digest: string;
 	readonly schemaPrompt: string;
 	readonly files: ReadonlyMap<string, string | Buffer>;
 }
@@ -60,8 +56,8 @@ export function projectDatabases(
 ) {
 	const restricted = new Set(credentials);
 	restricted.delete('');
-	restricted.add('.ascendo/store');
-	restricted.add(String.raw`.ascendo\store`);
+	restricted.add('.ascendo/');
+	restricted.add('.ascendo\\');
 
 	const files = new Map<string, string | Buffer>();
 	let schemaPrompt = '';
@@ -102,16 +98,8 @@ export function projectDatabases(
 		value: Object.fromEntries(entries),
 	} as const;
 
-	const digest = digestValue({
-		index: JSON.stringify(databases),
-		files: Object.fromEntries(
-			files.entries().map(([path, data]) => [path, hash('sha256', data)]),
-		),
-	});
-
 	return {
 		databases,
-		digest,
 		schemaPrompt,
 		files,
 	} satisfies DatabaseProjection;

@@ -34,8 +34,8 @@ import { compareRequirements } from './comparisons.ts';
 import type { Case } from './discover/index.ts';
 import type { GradedRun } from './grade/index.ts';
 import { compareWithPin, type Pin } from './pin/compare/index.ts';
-import type { PlannedTurn } from './plan/index.ts';
-import type { RecordingAssertion } from './recording/index.ts';
+import type { Chain, PlannedTurn } from './plan/index.ts';
+import type { Reuse } from './reuse.ts';
 import {
 	compareCases,
 	compareRoles,
@@ -49,7 +49,7 @@ import {
 	TARGET,
 } from './score/index.ts';
 import { staleRunsOf } from './stale.ts';
-import type { ChainGeneration } from './store.ts';
+import type { CheckedRecording } from './turns/index.ts';
 import { FIRST_WAVE } from './wave.ts';
 
 export type {
@@ -91,8 +91,13 @@ interface ReportCaseInput extends CaseInput, Pick<Case, 'graders' | 'judges'> {
 	readonly continues?: PlannedTurn;
 }
 
+interface Reused {
+	readonly reuse: Reuse;
+}
+type OpenedChain = readonly [chain: Pick<Chain<Case>, 'case' | 'condition'>, runs: Reused];
+
 export interface ReportInput {
-	readonly assertions?: Report['turnAssertions'];
+	readonly assertions?: readonly CheckedRecording[];
 	readonly id: string;
 	readonly suite: string;
 	readonly globs: readonly string[];
@@ -102,8 +107,8 @@ export interface ReportInput {
 	readonly versions: HarnessVersions;
 	readonly cases: readonly ReportCaseInput[];
 	readonly runs: readonly RunRecord[];
-	/** The generation of each chain that the invocation looked up. */
-	readonly generations: Iterable<ChainGeneration>;
+	/** Why each chain that the invocation opened reused its sessions or ran them. */
+	readonly chains: Iterable<OpenedChain>;
 	/** How the waves of each role stopped. */
 	readonly waves: ReadonlyMap<Role, WaveStop>;
 	readonly maxRuns: number;
@@ -127,7 +132,7 @@ export function buildReport({
 	versions,
 	cases,
 	runs,
-	generations,
+	chains,
 	waves,
 	maxRuns,
 	stopped,
@@ -146,15 +151,13 @@ export function buildReport({
 
 	const finished = sorted.filter(run => run.status !== 'interrupted');
 	const compared = compareCases(summarizeCases(cases, finished), finished);
-	const blocked = new Set(assertions.flatMap(({ blocked }) => blocked));
-	const incomplete = new Set(
-		cases
-			.filter(
-				({ id }) =>
-					(typeof stopped !== 'undefined' && runs.length === 0) || blocked.has(id),
-			)
-			.map(({ role }) => role),
-	);
+	const blocked = new Set<string>();
+	for (const { blocked: own } of assertions) for (const id of own) blocked.add(id);
+
+	const nothingRan = typeof stopped !== 'undefined' && runs.length === 0;
+	const incomplete = new Set<Role>();
+	for (const { id, role } of cases) if (nothingRan || blocked.has(id)) incomplete.add(role);
+
 	const complete = compared.filter(({ role }) => !incomplete.has(role));
 	const roots = recordingRoots(cases);
 	const { inputs, pin } = compareWithPin({ shared, finished, compared, roots, pinned });
@@ -173,7 +176,7 @@ export function buildReport({
 		power: POWER,
 		runs: sorted,
 		cost,
-		cases: reportedCases(compared, generations, byCase, cases, pin),
+		cases: reportedCases(compared, chains, byCase, cases, pin),
 		roles: compareRoles(complete),
 		verdicts: judgeRoles(
 			complete.map(({ id, role, plugin, baseline }) => ({
@@ -192,15 +195,21 @@ export function buildReport({
 	if (incomplete.size > 0) report.incompleteRoles = incomplete.values().toArray();
 	if (assertions.length > 0) {
 		report.turnAssertions = assertions
-			.map(({ turn, condition, generation, checks, blocked }) => ({
+			.map(({ assertion: { turn, condition, session, checks }, blocked }) => ({
 				turn,
 				condition,
-				generation,
+				session,
 				checks,
-				blocked: blocked.toSorted(),
+				blocked: blocked.values().toArray().sort(),
 			}))
-			.sort(({ turn: a, condition: x }, { turn: b, condition: y }) =>
-				a === b ? x.localeCompare(y) : a.localeCompare(b),
+			.sort(
+				(
+					{ turn: a, condition: x, session: first },
+					{ turn: b, condition: y, session: second },
+				) => {
+					if (a !== b) return a.localeCompare(b);
+					return x === y ? first.localeCompare(second) : x.localeCompare(y);
+				},
 			);
 	}
 	if (typeof pin !== 'undefined') {
@@ -237,13 +246,20 @@ export function recordingRoots(cases: Iterable<Pick<ReportCaseInput, 'id' | 'con
 
 function reportedCases(
 	cases: readonly ComparedCaseSummary[],
-	generations: Iterable<ChainGeneration>,
+	chains: Iterable<OpenedChain>,
 	runs: ReadonlyMap<string, readonly RunRecord[]>,
 	definitions: readonly ReportCaseInput[],
 	pin: PinComparison | undefined,
 ) {
 	const byId = new Map(definitions.values().map(entry => [entry.id, entry]));
-	const byCase = Map.groupBy(generations, ({ case: id }) => id);
+	const byCase = Map.groupBy(
+		chains,
+		([
+			{
+				case: { id },
+			},
+		]) => id,
+	);
 	const results: ReportedCase[] = [];
 	for (const summary of cases) {
 		const definition = byId.get(summary.id);
@@ -251,12 +267,10 @@ function reportedCases(
 			throw new TypeError(`Missing Case definition for \`${summary.id}\`.`);
 		}
 
-		const chosen: ReportedCase['generations'] = {};
+		const reuses: ReportedCase['reuse'] = {};
 		const own = byCase.get(summary.id);
 		if (typeof own !== 'undefined') {
-			for (const { condition, generation, reuse } of own) {
-				chosen[condition] = { number: generation.number, reuse };
-			}
+			for (const [{ condition }, { reuse }] of own) reuses[condition] = reuse;
 		}
 
 		const attempts = runs.get(summary.id) ?? [];
@@ -269,7 +283,7 @@ function reportedCases(
 		results.push({
 			...summary,
 			enforcement,
-			generations: chosen,
+			reuse: reuses,
 		});
 	}
 
@@ -339,8 +353,6 @@ export function caseEnforcement(
 		}
 	}
 
-	if (planned === 0) throw new TypeError('Missing First Wave Plugin Attempts.');
-
 	const passed: Finding[] = [];
 	const failed: Finding[] = [];
 	const unresolved: Finding[] = [];
@@ -351,7 +363,8 @@ export function caseEnforcement(
 		// Even if every unknown outcome passes, a known excess still blocks.
 		if (BigInt(misses.length) * BigInt(per) > BigInt(planned) * BigInt(failures)) {
 			failed.push(result);
-		} else if (incomplete.length > 0) {
+		} else if (planned === 0 || incomplete.length > 0) {
+			// An assertion can block every run of the condition.
 			unresolved.push(result);
 		} else {
 			passed.push(result);
@@ -369,20 +382,3 @@ function withWaves(verdict: RoleVerdict, waves: ReadonlyMap<Role, WaveStop>) {
 }
 
 interface EnforcementRun extends GradedRun, Pick<ScoredRun, 'status' | 'graders'> {}
-
-/** Attribute a failure only to Cases whose planned ancestry contains this exact job. */
-export function summarizeAssertions<Job>(
-	checked: ReadonlyMap<Job, RecordingAssertion>,
-	dependents: ReadonlyMap<Job, readonly string[]>,
-) {
-	return checked
-		.entries()
-		.map(([job, { valid, turn, condition, generation, checks }]) => {
-			const cases = dependents.get(job);
-			if (typeof cases === 'undefined') {
-				throw new TypeError('Missing Recording dependencies.');
-			}
-			return { turn, condition, generation, checks, blocked: valid ? [] : [...cases] };
-		})
-		.toArray();
-}

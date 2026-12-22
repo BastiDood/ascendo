@@ -48,7 +48,7 @@ const trace = createTrace({
 
 test('a delegated lookup retains its arguments, result, and return order without a main transcript', () => {
 	expect.assertions(2);
-	const { text, calls } = projectSession(trace, 'events', databases);
+	const { text, calls } = projectSession(trace, databases);
 	expect(JSON.parse(text)).toMatchObject({
 		current: {
 			main: 'root',
@@ -59,17 +59,4 @@ test('a delegated lookup retains its arguments, result, and return order without
 		},
 	});
 	expect(calls).toBe([request, failed].map(call => `${JSON.stringify(call)}\n`).join(''));
-});
-
-test('the digest covers the events and the calls', () => {
-	expect.assertions(2);
-	const { digest } = projectSession(trace, 'events', databases);
-	const { digest: changed } = projectSession(trace, 'different', databases);
-	const { digest: fewer } = projectSession(
-		{ ...trace, dispatches: [request] },
-		'events',
-		databases,
-	);
-	expect(changed).not.toBe(digest);
-	expect(fewer).not.toBe(digest);
 });

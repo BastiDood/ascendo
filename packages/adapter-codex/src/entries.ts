@@ -13,7 +13,7 @@ const ImagePart = z
 	.transform(part => {
 		const file = inlineFile(part.image_url);
 		return file === null
-			? { type: 'unknown' as const, value: part }
+			? { type: 'remote' as const, value: part }
 			: { type: part.type, image_url: file };
 	});
 const AudioPart = z
@@ -22,7 +22,7 @@ const AudioPart = z
 	.transform(part => {
 		const file = inlineFile(part.audio_url);
 		return file === null
-			? { type: 'unknown' as const, value: part }
+			? { type: 'remote' as const, value: part }
 			: { type: part.type, audio_url: file };
 	});
 
@@ -62,11 +62,7 @@ export const Meta = z.looseObject({
 
 const OutputItem = z.discriminatedUnion('type', [InputText, ImagePart, AudioPart]);
 /** The output of a tool call: the text itself or its content items. */
-const Output = z.union([
-	z.string(),
-	// A new type can name a path. Observation must then fail.
-	z.array(OutputItem),
-]);
+const Output = z.union([z.string(), z.array(openUnion(OutputItem))]);
 
 /**
  * An item that holds a tool call or its output. A `response_item` line holds an item of the history.

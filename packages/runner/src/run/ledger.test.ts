@@ -19,6 +19,16 @@ describe(Ledger, () => {
 		});
 	});
 
+	test('counts running totals once and leaves out what the recording spent', () => {
+		expect.assertions(1);
+
+		const ledger = new Ledger();
+		const report = ledger.meter('agent', { usage: { opus: tokens(10) } });
+		report({ usage: { opus: tokens(15) } });
+		report({ usage: { opus: tokens(18) } });
+		expect(ledger.totals.agent).toMatchObject({ inputTokens: 8 });
+	});
+
 	test('leaves out the cost of a kind with a session without a cost and keeps the other kinds', () => {
 		expect.assertions(3);
 

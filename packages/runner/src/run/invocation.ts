@@ -5,22 +5,20 @@ import type { Scheduling } from '@ascendo/core/harness';
 import type { Sandbox } from './agent/index.ts';
 import type { Condition } from './condition.ts';
 import type { DatabaseTemplate } from './database.ts';
-import type { Case, Turn } from './discover/index.ts';
+import type { FinalWorkspaces } from './finals.ts';
 import type { CodeDigests, JudgeDigests } from './grade/index.ts';
-/** A copy of a plugin with its plugin scope for the harness. Observation finds its files through the trie and their excerpts through the index. */
-import type { Machine, PathMap } from './history/index.ts';
 import type { ExcerptIndex } from './observe/index.ts';
 import type { PathTrie } from './observe/mention.ts';
-import type { Chain, TurnJob } from './plan/index.ts';
+import type { Machine, PathMap } from './paths/index.ts';
 import type { ScopedCopy } from './plugin/index.ts';
-import type { RecordingResult } from './recording/index.ts';
 import type { Scheduler } from './schedule.ts';
 import type { Server, ToolListing } from './servers/index.ts';
 import type { Settings } from './settings.ts';
 import type { HarnessVersions } from './stale.ts';
 import type { StartCopy, StartOrigin } from './starts.ts';
-import type { ChainGeneration, Store } from './store.ts';
+import type { Store } from './store.ts';
 
+/** A copy of a plugin with its plugin scope for the harness. Observation finds its files through the trie and their excerpts through the index. */
 export interface ObservedCopy extends ScopedCopy {
 	readonly trie: PathTrie;
 	readonly index: ExcerptIndex;
@@ -41,6 +39,8 @@ export interface Invocation {
 	readonly machine: Pick<Machine, 'host' | 'project'>;
 	/** Puts them back into what the Store keeps of a session. */
 	readonly restore: PathMap;
+	/** The names of this machine and its user. Evidence that holds one stays on this machine. */
+	readonly names: ReadonlySet<string>;
 	/** The temporary directory of the invocation, which holds the plugin copy and every home. */
 	readonly directory: string;
 	readonly settings: Settings;
@@ -52,7 +52,7 @@ export interface Invocation {
 	readonly digests: ReadonlyMap<string, string>;
 	/** Every fake server of the suite and its digest by server ID. */
 	readonly servers: ReadonlyMap<string, DigestedServer>;
-	/** The conditions whose selected chains replace their stored generations. */
+	/** The conditions whose selected chains replace their stored sessions. */
 	readonly refreshConditions: ReadonlySet<Condition>;
 	readonly sandbox: Sandbox;
 	readonly store: Store;
@@ -64,8 +64,8 @@ export interface Invocation {
 	readonly agents: string;
 	/** The directory of the homes of the judges of each attempt. */
 	readonly judges: string;
-	/** The directory of the copy of each recording that later turns and cases resume. */
-	readonly recordingCopies: string;
+	/** Puts together what the store keeps in parts. */
+	readonly finals: FinalWorkspaces;
 	readonly signal: AbortSignal;
 	/** No key covers them, so that an upgrade reuses the store and marks what it reuses as stale. */
 	readonly versions: HarnessVersions;
@@ -78,9 +78,5 @@ export interface Invocation {
 	readonly codeDigests: CodeDigests;
 	/** Only the active judge Harness contributes its settings and overrides. */
 	readonly judgeDigests: JudgeDigests;
-	/** The same planned Chain identifies its Generation across Waves. */
-	readonly generations: Map<Chain<Case>, ChainGeneration>;
-	/** Several cases can continue one turn, which still records once per condition. */
 	readonly voteOrder: Scheduling['votes'];
-	readonly recordings: Memo<TurnJob<Turn>, Promise<RecordingResult>>;
 }

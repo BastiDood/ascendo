@@ -1,18 +1,17 @@
-import { constants, cp, mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { hash } from 'node:crypto';
+import { copyFile, constants, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { dirname, join, relative } from 'node:path';
 
+import { toPosix } from '@ascendo/adapter/paths';
 import { settleAll } from '@ascendo/adapter/settle';
+import type { WorkspaceChange } from '@ascendo/core';
 
 import type { Database } from './database.ts';
-import { ifExists } from './files.ts';
+import { ifExists, listFiles } from './files.ts';
 
-const WORKSPACE = 'workspace';
-const DATABASES = 'databases';
+const EXTENSION = '.db';
 
-/** The paths below a directory that hold its world state. A digest that covers the state uses them. */
-export const WORLD_STATE = [WORKSPACE, DATABASES];
-
-/** The state that a session left as an attempt and a recording both store it. */
+/** The state that a session left. */
 export interface WorldState {
 	/** The working directory at the end of the session. */
 	readonly workspace: string;
@@ -22,44 +21,60 @@ export interface WorldState {
 	}[];
 }
 
-export async function writeWorldState(directory: string, { workspace, worlds }: WorldState) {
-	await mkdir(join(directory, DATABASES));
-	await settleAll([
-		cp(workspace, workspaceOf(directory), {
-			recursive: true,
-			mode: constants.COPYFILE_FICLONE,
+export async function writeDatabases(directory: string, worlds: WorldState['worlds']) {
+	await mkdir(directory, { recursive: true });
+	await settleAll(
+		worlds.map(async ({ server: { id }, database }) => {
+			await writeFile(databaseOf(directory, id), database.client.serialize());
 		}),
-		...worlds.map(
-			async ({ server: { id }, database }) =>
-				await writeFile(databaseOf(directory, id), database.client.serialize()),
-		),
-	]);
+	);
 }
 
 export async function readDatabase(directory: string, server: string) {
 	return await readFile(databaseOf(directory, server));
 }
 
-/** Git keeps no empty directory. A missing `databases/` thus holds no database. */
-export async function hasDatabases(directory: string, servers: readonly string[]) {
-	const files = new Set(await ifExists(async () => await readdir(join(directory, DATABASES))));
-	return servers.every(id => files.has(fileOf(id)));
-}
-
-/** Git keeps no empty directory. A session that left no files can thus have no `workspace/`. */
-export async function hasWorkspace(directory: string) {
-	const entry = await ifExists(async () => await stat(workspaceOf(directory)));
-	return typeof entry !== 'undefined';
-}
-
-export function workspaceOf(directory: string) {
-	return join(directory, WORKSPACE);
+/** The IDs of the servers with a database. Git keeps no empty directory. */
+export async function databasesIn(directory: string) {
+	const files = await ifExists(async () => await readdir(directory));
+	return new Set(
+		files
+			?.filter(file => file.endsWith(EXTENSION))
+			.map(file => file.slice(0, -EXTENSION.length)),
+	);
 }
 
 function databaseOf(directory: string, server: string) {
-	return join(directory, DATABASES, fileOf(server));
+	return join(directory, `${server}${EXTENSION}`);
 }
 
-function fileOf(server: string) {
-	return `${server}.db`;
+/** Only the files that the session wrote. The start of the session has the others. */
+export async function writeChanges(
+	directory: string,
+	workspace: string,
+	changes: readonly WorkspaceChange[],
+) {
+	await settleAll(
+		changes
+			.values()
+			.filter(({ status }) => status !== 'deleted')
+			.map(async ({ path }) => {
+				const target = join(directory, path);
+				await mkdir(dirname(target), { recursive: true });
+				await copyFile(join(workspace, path), target, constants.COPYFILE_FICLONE);
+			}),
+	);
+}
+
+/** The exact hash of each file by its POSIX path. A session compares its final files with them. */
+export async function hashWorkspace(directory: string) {
+	const files = await listFiles(directory);
+	return new Map(
+		await Promise.all(
+			files.map(async file => {
+				const content = await readFile(file);
+				return [toPosix(relative(directory, file)), hash('sha256', content)] as const;
+			}),
+		),
+	);
 }

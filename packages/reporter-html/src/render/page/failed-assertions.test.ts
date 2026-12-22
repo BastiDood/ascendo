@@ -6,7 +6,7 @@ const pass = { id: 'state.ts', result: 'PASS' } as const;
 const row = {
 	turn: 'invoice/open',
 	condition: 'baseline' as const,
-	generation: 1,
+	session: 'recorded',
 	checks: [pass],
 	blocked: [],
 };

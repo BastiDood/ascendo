@@ -55,6 +55,8 @@ export function claude({ id = 'claude', judge, ...given }: ClaudeOptions) {
 			const judgeSandbox = { ...sandbox, settings: voting };
 			return {
 				normalize,
+				// Claude Code has no sandbox on native Windows.
+				confined: machine.platform !== 'win32',
 				agent: async run => await runAgent(sandbox, run),
 				judge: async run => await runJudge(judgeSandbox, run),
 				credential: secretOf(credentials),

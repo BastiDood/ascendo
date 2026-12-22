@@ -1,10 +1,10 @@
-import { link, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { link, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
 import { pinStagingDirectory, currentPinFile } from '#artifacts.ts';
 import { parseTimestamp } from '#report.ts';
 import { digestValue } from '#run/digest/index.ts';
-import { ifExists, move, readJson, writeJson } from '#run/files.ts';
+import { ifExists, move, readJson, writeJson, StagedPath } from '#run/files.ts';
 
 import { InvalidPinError, Pin } from './file.ts';
 
@@ -87,24 +87,19 @@ export async function retain(root: string, pin: Pin, { name }: Snapshot, current
 		return;
 	}
 
-	const staged = await stagingFile(root);
+	await using staged = await stagingFile(root);
 	await mkdir(directory, { recursive: true });
+	await writeJson(staged.path, pin);
 
 	try {
-		await writeJson(staged, pin);
+		await link(staged.path, file);
+	} catch (error) {
+		if (!Error.isError(error) || !('code' in error) || error.code !== 'EEXIST') throw error;
 
-		try {
-			await link(staged, file);
-		} catch (error) {
-			if (!Error.isError(error) || !('code' in error) || error.code !== 'EEXIST') throw error;
-
-			const existing = await readSnapshot(file);
-			if (typeof existing === 'undefined' || digestValue(existing) !== digestValue(pin)) {
-				throw new InvalidPinError(file, 'immutable', { cause: error });
-			}
+		const existing = await readSnapshot(file);
+		if (typeof existing === 'undefined' || digestValue(existing) !== digestValue(pin)) {
+			throw new InvalidPinError(file, 'immutable', { cause: error });
 		}
-	} finally {
-		await rm(staged, { force: true });
 	}
 }
 
@@ -118,14 +113,9 @@ async function readSnapshot(file: string) {
 /** The snapshot exists before the single atomic change of selection. */
 export async function selectSnapshot(root: string, harness: string, { name }: Snapshot) {
 	const current = currentPinFile(root, harness);
-	const staged = await stagingFile(root);
-
-	try {
-		await writeFile(staged, `${name}\n`, { flag: 'wx' });
-		await move(staged, current);
-	} finally {
-		await rm(staged, { force: true });
-	}
+	await using staged = await stagingFile(root);
+	await writeFile(staged.path, `${name}\n`, { flag: 'wx' });
+	await move(staged.path, current);
 
 	return join(dirname(current), name);
 }
@@ -133,5 +123,5 @@ export async function selectSnapshot(root: string, harness: string, { name }: Sn
 async function stagingFile(root: string) {
 	const directory = pinStagingDirectory(root);
 	await mkdir(directory, { recursive: true });
-	return join(directory, crypto.randomUUID());
+	return new StagedPath(join(directory, crypto.randomUUID()));
 }

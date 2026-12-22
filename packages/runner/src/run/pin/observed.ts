@@ -1,8 +1,8 @@
 import { compareCodeUnits } from '@ascendo/adapter/order';
 
 import type { Condition } from '#run/condition.ts';
-import type { ObservedDigests } from '#run/generation.ts';
 import { surfaceDigests } from '#run/plugin/set.ts';
+import type { ObservedDigests } from '#run/reuse.ts';
 
 import type { CaseObservations, PlannedInputs } from './file.ts';
 

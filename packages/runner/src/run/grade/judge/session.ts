@@ -1,5 +1,3 @@
-import { createHash } from 'node:crypto';
-
 import type { Thread, Trace } from '@ascendo/core';
 import type { Writable } from 'type-fest';
 
@@ -19,7 +17,6 @@ export type SessionProjection = ReturnType<typeof projectSession>;
 /** The trace already resolved ambiguous Tool IDs and ordered the dispatches. */
 export function projectSession(
 	{ main, threads: known, toolUses, dispatches, gaps }: EvidenceTrace,
-	events: string,
 	databases: EvidenceIndex['databases'],
 ) {
 	const links = new Map<string, number[]>();
@@ -52,8 +49,7 @@ export function projectSession(
 	};
 	const text = JSON.stringify(index);
 	const calls = dispatches.map(call => `${JSON.stringify(call)}\n`).join('');
-	const digest = createHash('sha256').update(text).update(events).update(calls).digest('hex');
-	return { text, calls, digest };
+	return { text, calls };
 }
 
 function indexedThread(thread: Thread, dispatches?: readonly number[]) {

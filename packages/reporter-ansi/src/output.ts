@@ -135,8 +135,8 @@ export function reportLines(report: Report, paint: Paint) {
 	const checks = checkLines(report, paint);
 	if (checks.length > 0) sections.push(checks);
 
-	const generations = generationLines(report, paint);
-	if (generations.length > 0) sections.push(generations);
+	const reuse = reuseLines(report, paint);
+	if (reuse.length > 0) sections.push(reuse);
 
 	const pessimized = warnedRunLines('Pessimized Runs', report, pessimizationLines, paint);
 	if (pessimized.length > 0) sections.push(pessimized);
@@ -594,26 +594,26 @@ function silentOf(triggers: FinishedRun['triggers'], expected: readonly string[]
 }
 
 /**
- * Whether each case reused the stored attempts of each condition, then the observations whose change ran
+ * Whether each case reused the stored sessions of each condition, then the dependencies whose change ran
  * them again. A condition that a stop cut off before its lookup stays blank.
  */
-function generationLines({ cases }: Report, paint: Paint) {
+function reuseLines({ cases }: Report, paint: Paint) {
 	if (cases.length === 0) return [];
 
 	const table = withoutEmptyColumns({
 		header: ['Case', conditionLabel('baseline'), conditionLabel('plugin'), 'Changed'],
 		numeric: [false, false, false, false],
-		rows: cases.map(({ id, generations: { baseline, plugin } }) => {
+		rows: cases.map(({ id, reuse: { baseline, plugin } }) => {
 			const changed = new Set<string>();
-			for (const generation of [baseline, plugin]) {
-				if (generation?.reuse.type !== 'changed') continue;
-				for (const excerpt of generation.reuse.excerpts) changed.add(excerpt);
+			for (const reuse of [baseline, plugin]) {
+				if (reuse?.type !== 'changed') continue;
+				for (const excerpt of reuse.excerpts) changed.add(excerpt);
 			}
 
 			return [
 				{ text: `\`${id}\`` },
-				reuseCell(baseline?.reuse),
-				reuseCell(plugin?.reuse),
+				reuseCell(baseline),
+				reuseCell(plugin),
 				{
 					text: changed
 						.values()
@@ -625,7 +625,7 @@ function generationLines({ cases }: Report, paint: Paint) {
 		}),
 	});
 	const [lines = []] = renderAligned([table], 0, paint);
-	return [paint('bold', 'Generations'), ...lines];
+	return [paint('bold', 'Session Reuse'), ...lines];
 }
 
 function reuseCell(reuse: Reuse | undefined) {
@@ -637,12 +637,9 @@ function reuseCell(reuse: Reuse | undefined) {
 		case 'forced':
 		case 'changed':
 		case 'unreadable':
+		case 'unscored':
+		case 'errored':
 			return { text: reuse.type, format: 'yellow' } satisfies Cell;
-		case 'incomplete':
-			return {
-				text: `incomplete, ${count.format(reuse.completed)} completed`,
-				format: 'yellow',
-			} satisfies Cell;
 	}
 }
 

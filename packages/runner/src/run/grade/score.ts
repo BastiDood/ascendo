@@ -15,6 +15,11 @@ export class InvalidScoreError extends AscendoError {
 	}
 }
 
+export function scrubScore(score: Score, scrub: (text: string) => string) {
+	const { rationale } = score;
+	return typeof rationale === 'undefined' ? score : { ...score, rationale: scrub(rationale) };
+}
+
 /** What a grader returned. The grader is user code. Its type thus guarantees nothing. */
 export function parseScore(value: unknown) {
 	try {

@@ -5,7 +5,10 @@ import type { BlobPart, OpaquePart, ToolAction } from '@ascendo/core';
 import type { JsonValue, Writable } from 'type-fest';
 import { z } from 'zod';
 
-import { posixPlaceholder } from './recording/index.ts';
+import { posixPlaceholder } from './locations/index.ts';
+
+/** The directory of the inline files below the evidence of a session. */
+export const BLOBS = 'blobs';
 
 /** Decode each line of a JSONL log. The position of an entry is its line. */
 export function decodeLines<Entry>(text: string, decode: (value: unknown) => Entry) {
@@ -55,7 +58,7 @@ export class Blobs {
 	add({ data, mediaType, file }: Inline) {
 		const bytes = Buffer.from(data, 'base64');
 		const digest = hash('sha256', bytes);
-		const path = `blobs/${digest}${extensionOf(mediaType)}`;
+		const path = `${BLOBS}/${digest}${extensionOf(mediaType)}`;
 		this.files.set(path, bytes);
 
 		const part: Writable<BlobPart> = {

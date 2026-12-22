@@ -57,11 +57,14 @@ test('a blocked Target leaves its Case evidence and the Canary Verdict intact', 
 		runs: input.runs.filter(({ condition }) => condition === 'baseline'),
 		assertions: [
 			{
-				turn: 'setup/ask',
-				condition: 'plugin',
-				generation: 1,
-				checks: [{ id: 'consent.ts', result: 'FAIL' }],
-				blocked: ['target'],
+				assertion: {
+					turn: 'setup/ask',
+					condition: 'plugin',
+					session: 'recorded',
+					checks: [{ id: 'consent.ts', result: 'FAIL' }],
+					valid: false,
+				},
+				blocked: new Set(['target']),
 			},
 		],
 	});
@@ -84,11 +87,14 @@ test('passing Turn assertions leave Case scores and Verdicts unchanged', () => {
 		...input,
 		assertions: [
 			{
-				turn: 'setup/ask',
-				condition: 'plugin',
-				generation: 1,
-				checks: [{ id: 'consent.ts', result: 'PASS' }],
-				blocked: [],
+				assertion: {
+					turn: 'setup/ask',
+					condition: 'plugin',
+					session: 'recorded',
+					checks: [{ id: 'consent.ts', result: 'PASS' }],
+					valid: true,
+				},
+				blocked: new Set<string>(),
 			},
 		],
 	});
@@ -165,10 +171,10 @@ function fixture() {
 				pessimized: [],
 				disclosed: [],
 				judgeSessions: [],
-				directory: `.ascendo/store/fixture/${condition}/${attempt}`,
+				directory: `.ascendo/cache/fixture/${condition}/${attempt}`,
 			})),
 		),
-		generations: [],
+		chains: [],
 		waves: new Map<Role, WaveStop>(),
 		maxRuns: 3,
 		cost: { agent: tokens, judge: tokens, recording: tokens },
@@ -346,6 +352,13 @@ describe('plugin failure allowances', () => {
 
 		expect(unresolved).toStrictEqual([{ ...timeline, runs: 1, misses: [], incomplete: [1] }]);
 		expect(cleared).toStrictEqual([{ grader: 'reply.md', source: 'reply.md' }]);
+	});
+
+	test('an assertion that blocks every Plugin Run leaves the limit unresolved', () => {
+		expect.assertions(1);
+
+		const { unresolved } = caseEnforcement(limits, []);
+		expect(unresolved).toStrictEqual([{ ...timeline, runs: 0, misses: [], incomplete: [] }]);
 	});
 
 	test('counts earlier misses once when a later Wave expands the sample', () => {

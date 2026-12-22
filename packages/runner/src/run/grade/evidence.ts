@@ -1,8 +1,6 @@
 import type { Thread, Trace } from '@ascendo/core';
 import type { JudgeRun } from '@ascendo/core/harness';
 
-import type { Recording } from '#run/history/index.ts';
-
 /** The rendering version enters the judgement key. Increment it when the visible format changes. */
 export const JUDGE_RENDERING = 4;
 
@@ -12,14 +10,12 @@ export const WORKSPACE = '+workspace';
 export const EVIDENCE_INDEX = '+evidence.json';
 export const EVENTS = '+events.jsonl';
 export const CALLS = '+calls.jsonl';
-export const RECORDINGS = '+recordings';
 export const DATABASES = '+databases';
 
-/** Store sources for the current Attempt. Never expose these paths to the Judge. */
+/** The sources of the current session. Never expose these paths to the Judge. */
 export interface Evidence {
-	/** The entry of the Attempt. */
+	/** The stored evidence. */
 	readonly directory: string;
-	readonly transcript: string;
 	readonly workspace: string;
 }
 
@@ -48,12 +44,6 @@ export interface SessionEvidence extends Pick<Trace, 'main' | 'gaps'> {
 	readonly events: string;
 	/** JSONL of Trace dispatches in dispatch order. */
 	readonly calls: string;
-}
-
-/** The Runner resolves these once in root-to-parent order for both kinds of Grader. */
-export interface Ancestor {
-	readonly turn: string;
-	readonly recording: Pick<Recording, 'directory' | 'digest'>;
 }
 
 /** Only relative paths and scrubbed metadata cross into the Judge working directory. */

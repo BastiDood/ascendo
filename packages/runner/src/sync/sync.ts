@@ -1,11 +1,12 @@
-import { glob, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { glob, mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname, join, relative } from 'node:path';
 import { locks } from 'node:worker_threads';
 
 import { toPosix } from '@ascendo/adapter/paths';
 import { sum } from 'd3-array';
 
-import { prepareArtifacts } from '#artifacts.ts';
+import { DEFAULT_SHARE, prepareArtifacts, type Share } from '#artifacts.ts';
+import { StagedPath } from '#run/files.ts';
 import { assertSuiteDirectory } from '#suite/directory.ts';
 import { SERVER_FILES } from '#suite/servers.ts';
 
@@ -18,10 +19,12 @@ export interface SyncOptions {
 	readonly root: string;
 	/** Suite directory. */
 	readonly suite: string;
+	/** What the team commits. */
+	readonly share?: Share;
 }
 
 /** Generate the registry from paths without executing Suite modules. */
-export async function sync({ root, suite }: SyncOptions) {
+export async function sync({ root, suite, share = DEFAULT_SHARE }: SyncOptions) {
 	await assertSuiteDirectory(suite);
 
 	const [paths, imports] = await Promise.all([
@@ -38,17 +41,12 @@ export async function sync({ root, suite }: SyncOptions) {
 	const source = renderServers(config, servers);
 	const output = join(root, OUTPUT);
 	await locks.request(output, async () => {
-		await prepareArtifacts(root);
+		await prepareArtifacts(root, share);
 		await mkdir(dirname(output), { recursive: true });
 		// Concurrent syncs can generate different declarations for the same project.
-		const staged = `${output}.${crypto.randomUUID()}.tmp`;
-
-		try {
-			await writeFile(staged, source, { flag: 'wx' });
-			await rename(staged, output);
-		} finally {
-			await rm(staged, { force: true });
-		}
+		await using staged = new StagedPath(`${output}.${crypto.randomUUID()}.tmp`);
+		await writeFile(staged.path, source, { flag: 'wx' });
+		await rename(staged.path, output);
 	});
 	const tools = sum(servers, ({ tools: { length } }) => length);
 	return { output, servers: servers.length, tools };
@@ -58,3 +56,5 @@ async function readImports(manifest: string) {
 	const namespace: unknown = JSON.parse(await readFile(manifest, 'utf8'));
 	return parseImports(namespace);
 }
+
+export { SHARES, type Share } from '#artifacts.ts';

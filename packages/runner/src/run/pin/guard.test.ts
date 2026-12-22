@@ -1,6 +1,6 @@
 import { assert, describe, expect, test } from 'vitest';
 
-import { unionOf } from '#run/generation.ts';
+import { unionOf } from '#run/reuse.ts';
 
 import type { CaseObservations } from './file.ts';
 import { conflictOf } from './guard.ts';

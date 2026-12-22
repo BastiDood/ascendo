@@ -70,6 +70,7 @@ describe(rolloutReads, () => {
 				{ type: 'value', name: 'web_search', value: { query: 'one', action } },
 			],
 			outputs: [],
+			opaque: false,
 		});
 	});
 
@@ -165,7 +166,24 @@ describe(rolloutReads, () => {
 		expect(reads).toStrictEqual({
 			calls: [],
 			outputs: [],
+			opaque: false,
 		});
+	});
+
+	test('an unknown block of an output leaves the reads of the session unknown', () => {
+		expect.assertions(1);
+
+		const output = [
+			{ type: 'input_text', text: 'seen' },
+			{ type: 'later_block', data: 'hidden' },
+		];
+		const { reads } = rolloutReads(
+			log({ id: 'a', inherited: 0 }, [
+				item({ type: 'function_call_output', call_id: 'c', output }),
+			]),
+			'a',
+		);
+		expect(reads).toStrictEqual({ calls: [], outputs: ['seen'], opaque: true });
 	});
 });
 

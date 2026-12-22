@@ -2,7 +2,7 @@ import { packageVersion } from '@ascendo/adapter/version';
 import type { Harness } from '@ascendo/core/harness';
 
 import { runAgent } from './agent/index.ts';
-import { InstallManifests } from './agent/plugins/index.ts';
+import { InstallManifests, type Install } from './agent/plugins/index.ts';
 import { credentialsFrom } from './credentials.ts';
 import { runJudge } from './judge.ts';
 import { normalize } from './normalize.ts';
@@ -55,11 +55,13 @@ export function codex({ id = 'codex', judge, ...given }: CodexOptions) {
 				host: hostVariables(env),
 				userSkills: userSkills(env),
 				manifests: new InstallManifests(),
+				installs: new Map<string, Promise<Install>>(),
 				settings,
 			};
 			const judgeSandbox = { ...sandbox, settings: voting };
 			return {
 				normalize,
+				confined: true,
 				agent: async run => await runAgent(sandbox, run),
 				judge: async run => await runJudge(judgeSandbox, run),
 				credential: key,

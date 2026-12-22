@@ -449,7 +449,7 @@ export type WorldExport = z.infer<typeof WorldExport>;
 
 const GraderExport = z.strictObject({
 	...GraderFields,
-	cache: z.boolean().default(false),
+	cache: z.boolean().default(true),
 	// The same holds for the score of a grader. A score that the grader returns at once parses too.
 	check: z.function({
 		input: [z.custom<GradeContext>()],

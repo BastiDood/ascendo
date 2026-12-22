@@ -402,17 +402,9 @@ function* responseEvents(source: Observation, item: Response, { blobs, viewed }:
 				...parseArguments(item.arguments),
 			};
 			if (typeof item.namespace === 'string') request.namespace = item.namespace;
-			if (item.name === 'view_image' && request.format === 'json') {
-				const { input } = request;
-				if (
-					typeof input === 'object' &&
-					input !== null &&
-					'path' in input &&
-					typeof input.path === 'string'
-				) {
-					viewed.set(id, input.path);
-				}
-			}
+
+			const image = viewedPathOf(request);
+			if (typeof image === 'string') viewed.set(id, image);
 			yield request;
 			break;
 		}
@@ -474,6 +466,7 @@ function contentOf(
 	switch (part.type) {
 		case 'input_image':
 			return blobs.add(part.image_url);
+		case 'remote':
 		case 'unknown':
 			return opaquePart(part.value);
 		case 'input_text':
@@ -500,11 +493,21 @@ function outputOf(
 			return blobs.add({ ...part.image_url, file });
 		case 'input_audio':
 			return blobs.add({ ...part.audio_url, file });
+		case 'remote':
 		case 'unknown':
 			return opaquePart(part.value);
 		case 'input_text':
 			return { type: 'text', text: part.text };
 	}
+}
+
+/** Only the call of the image viewer names the file that its output holds. */
+function viewedPathOf(request: ToolRequest) {
+	if (request.name !== 'view_image' || request.format !== 'json') return;
+
+	const { input } = request;
+	if (typeof input !== 'object' || input === null || !('path' in input)) return;
+	return input.path;
 }
 
 function parseArguments(text: string): ToolInput {

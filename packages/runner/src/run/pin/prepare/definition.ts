@@ -56,10 +56,7 @@ async function codeDefinition({ all, checks }: CodeDigests, evalCase: Case) {
 
 	const byId = checks.get(evalCase);
 	const digests = await Promise.all(
-		graders.map(async ({ id }) => {
-			const { digest } = await byId.get(id);
-			return [id, digest] as const;
-		}),
+		graders.map(async ({ id }) => [id, await byId.get(id)] as const),
 	);
 	return { scoring, checks: Object.fromEntries(digests) };
 }

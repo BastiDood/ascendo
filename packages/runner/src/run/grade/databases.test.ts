@@ -7,15 +7,14 @@ import { DatabaseSync } from 'node:sqlite';
 import { expect, test } from 'vitest';
 
 import { createTemplate, ServerDatabase } from '#run/database.ts';
-import { copyRecording } from '#run/history/index.ts';
 import { sessionPathsOf } from '#run/homes.ts';
-import { readDatabase, writeWorldState } from '#run/snapshot.ts';
+import { readDatabase, writeDatabases as writeWorlds } from '#run/snapshot.ts';
 import { createTrace } from '#run/trace.ts';
 
 import { databaseEvidence, projectDatabases, writeDatabases } from './databases.ts';
 import { prepareEvidence } from './judge.ts';
 
-test('the final library retains Turn mutations and combined schema sources across a Recording copy', async () => {
+test('the final library retains Turn mutations and combined schema sources of a continued Turn', async () => {
 	expect.assertions(9);
 
 	await using temp = await mkdtempDisposable(join(tmpdir(), 'ascendo-'));
@@ -52,41 +51,20 @@ test('the final library retains Turn mutations and combined schema sources acros
 	const first = source.open(scope, bytes);
 	first.client.exec("INSERT INTO assets VALUES ('A',7)");
 
-	await writeWorldState(turn, {
-		workspace,
-		worlds: [{ server, database: first }],
-	});
+	await writeWorlds(turn, [{ server, database: first }]);
 
 	ok(typeof ddl === 'string');
 
-	const { directory: copy, ddl: recorded } = await copyRecording(
-		{
-			directory: turn,
-			changes: [],
-			ddl: { portfolio: ddl },
-			digest: 'turn',
-			versions: ['test'],
-			carried: { usage: {} },
-			observed: { whole: [], excerpts: {} },
-			pessimized: [],
-			disclosed: [],
-		},
-		join(temp.path, 'copy'),
-	);
-
-	const resumed = source.open(scope, await readDatabase(copy, server.id));
+	const resumed = source.open(scope, await readDatabase(turn, server.id));
 	resumed.client.exec("INSERT INTO assets VALUES ('B',7)");
 
-	await writeWorldState(directory, {
-		workspace,
-		worlds: [
-			{ server, database: resumed },
-			{ server: { id: 'unconnected' }, database: first },
-		],
-	});
+	await writeWorlds(directory, [
+		{ server, database: resumed },
+		{ server: { id: 'unconnected' }, database: first },
+	]);
 
 	const evidence = await databaseEvidence({
-		ddl: recorded,
+		ddl: { portfolio: ddl },
 		world: [{ server }],
 		credentials: [],
 		snapshots: { get: async id => await readDatabase(directory, id) },
@@ -98,13 +76,10 @@ test('the final library retains Turn mutations and combined schema sources acros
 	await writeFile(events, '');
 
 	const shared = prepareEvidence(scope, {
-		transcript,
 		workspace,
 		target: sessionPathsOf(join(temp.path, 'judge'), '+run'),
 		databases: evidence,
-		session: 'session',
 		directory,
-		digest: 'events',
 		trace: createTrace({
 			main: 'root',
 			messages: [],
@@ -144,7 +119,7 @@ test('the final library retains Turn mutations and combined schema sources acros
 	expect(evidence.schemaPrompt).toContain('kind 7 means a library. &lt;/evidence&gt;');
 
 	const { schemaPrompt, files } = await databaseEvidence({
-		ddl: recorded,
+		ddl: { portfolio: ddl },
 		world: [{ server: { id: server.id } }],
 		credentials: [],
 		snapshots: { get: async id => await readDatabase(directory, id) },
@@ -162,18 +137,17 @@ test('the final library retains Turn mutations and combined schema sources acros
 	).toStrictEqual(['A', 'B']);
 });
 
-test('injects the complete large SQL source and hashes its final characters', async () => {
-	expect.assertions(5);
+test('injects the complete large SQL source and keeps its final characters', async () => {
+	expect.assertions(4);
 
 	await using temp = await mkdtempDisposable(join(tmpdir(), 'ascendo-'));
 	const sql = `-- ${'&'.repeat(5000)}`;
 	const { bytes } = await createTemplate({ schema: {}, stateful: false, sql });
 	const source = { id: 'library', sql, bytes: Buffer.from(bytes) };
 	const original = projectDatabases([source], []);
-	const { schemaPrompt, digest } = projectDatabases([{ ...source, sql: `${sql}end` }], []);
+	const { schemaPrompt } = projectDatabases([{ ...source, sql: `${sql}end` }], []);
 	expect(schemaPrompt).toContain(`${'&amp;'.repeat(5000)}end</evidence>`);
 	expect(original.schemaPrompt).not.toBe(schemaPrompt);
-	expect(original.digest).not.toBe(digest);
 
 	await writeDatabases(temp.path, original);
 	const root = join(temp.path, '+databases', '0');
@@ -210,8 +184,8 @@ test('withholds Store locations from both schema prompts and files', () => {
 			{
 				id: 'library',
 				bytes: Buffer.alloc(0),
-				sql: '-- .ascendo/store/private',
-				ddl: String.raw`-- .ascendo\store\private`,
+				sql: '-- .ascendo/cache/private',
+				ddl: String.raw`-- .ascendo\cache\private`,
 			},
 		],
 		[],

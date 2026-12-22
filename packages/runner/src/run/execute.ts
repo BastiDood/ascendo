@@ -26,14 +26,14 @@ export function bindRun(
 		scope.use(await shareCheckout(options.root, signal));
 
 		// Forward interruption without transferring the caller's signal or its reason.
-		const controller = new AbortController();
-		scope.use(addAbortListener(signal, () => controller.abort()));
-		let failure: { readonly error: unknown } | undefined;
+		const interrupt = new AbortController();
+		scope.use(addAbortListener(signal, () => interrupt.abort()));
+		const observer = new AbortController();
 		const reports = await evaluateSuite(
-			{ ...options, startedAt, signal: controller.signal },
+			{ ...options, startedAt, signal: AbortSignal.any([interrupt.signal, observer.signal]) },
 			typeof onEvent === 'undefined' ? onEvent : forward,
 		);
-		if (typeof failure !== 'undefined') throw failure.error;
+		observer.signal.throwIfAborted();
 
 		const outcome = commandOutcome(reports);
 		await present?.(reports, htmlDirectory(options.root));
@@ -41,13 +41,12 @@ export function bindRun(
 		return result;
 
 		function forward(event: InvocationEvent) {
-			if (typeof failure !== 'undefined') return;
+			if (observer.signal.aborted) return;
 			try {
 				onEvent?.(event);
 			} catch (error) {
 				// Let active Sessions drain before propagating the observer's error.
-				failure = { error };
-				controller.abort();
+				observer.abort(error);
 			}
 		}
 	};

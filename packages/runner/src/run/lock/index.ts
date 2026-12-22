@@ -1,5 +1,5 @@
 import { mkdir } from 'node:fs/promises';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as sleep } from 'node:timers/promises';
 
@@ -10,7 +10,7 @@ import { artifactsDirectory } from '#artifacts.ts';
 /** The result code of SQLite for a lock that another connection holds. */
 const SQLITE_BUSY = 5;
 
-/** The name of the lock file of the checkout and of each chain. */
+/** The name of the lock file of the checkout. */
 const LOCK = 'lock';
 
 /**
@@ -66,12 +66,12 @@ export async function ownCheckout(root: string) {
 }
 
 /**
- * The exclusive lock of the chain in `directory`. It waits until no other process holds it. It
+ * The exclusive lock of a chain at `file`. It waits until no other process holds it. It
  * throws once `signal` aborts. Disposal releases the lock.
  */
-export async function lockChain(directory: string, signal: AbortSignal) {
-	await mkdir(directory, { recursive: true });
-	return await waitForLock(join(directory, LOCK), 'exclusive', signal);
+export async function lockChain(file: string, signal: AbortSignal) {
+	await mkdir(dirname(file), { recursive: true });
+	return await waitForLock(file, 'exclusive', signal);
 }
 
 /**
@@ -96,7 +96,7 @@ async function waitForLock(file: string, mode: LockMode, signal?: AbortSignal) {
  * shared lock needs a read: a deferred transaction takes no lock before it. A refused read leaves
  * the transaction open. Closing the connection ends it.
  */
-function tryLock(file: string, mode: LockMode) {
+export function tryLock(file: string, mode: LockMode) {
 	using guard = new DisposableStack();
 	const client = guard.use(new DatabaseSync(file, { timeout: 0 }));
 

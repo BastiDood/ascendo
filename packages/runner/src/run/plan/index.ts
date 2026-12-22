@@ -1,10 +1,7 @@
-import { compareCodeUnits } from '@ascendo/adapter/order';
 import type { Scheduling } from '@ascendo/core/harness';
 import type { Writable } from 'type-fest';
 
 import type { Condition } from '#run/condition.ts';
-import { digestValue } from '#run/digest/index.ts';
-import type { Role } from '#run/role.ts';
 import { voteSteps } from '#run/schedule.ts';
 import { FIRST_WAVE } from '#run/wave.ts';
 
@@ -155,37 +152,4 @@ function sessionPriority({ before, remaining }: { before: number | null; remaini
 
 	const length = before + remaining;
 	return (length * (length - 1)) / 2 + before + 1;
-}
-
-/**
- * The key of the stored runs of a role: the role, the marks of the generations of its first wave,
- * the runs of that wave, and `maxRuns`. An invocation that reuses these sessions thus plans the
- * same runs. A new generation has a new mark. Its plan thus has a new key.
- */
-export function planKey(role: Role, marks: readonly string[], maxRuns: number) {
-	return digestValue({
-		role,
-		marks: marks.toSorted(compareCodeUnits),
-		firstWave: FIRST_WAVE,
-		maxRuns,
-	});
-}
-
-/** Each planned job has one identity per Condition. Include every Case below each ancestor. */
-export function planRecordings<T>(
-	chains: readonly { readonly case: { readonly id: string }; readonly turn?: TurnJob<T> }[],
-) {
-	const starts = new Set<TurnJob<T>>();
-	const dependents = new Map<TurnJob<T>, string[]>();
-	for (const {
-		turn,
-		case: { id },
-	} of chains) {
-		if (typeof turn === 'undefined') continue;
-		starts.add(turn);
-		for (let job: TurnJob<T> | undefined = turn; typeof job !== 'undefined'; job = job.parent) {
-			dependents.getOrInsertComputed(job, () => []).push(id);
-		}
-	}
-	return { starts, dependents };
 }

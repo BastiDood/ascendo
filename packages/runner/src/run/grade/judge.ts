@@ -1,5 +1,5 @@
 import { constants, copyFile, cp, mkdir, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 
 import { Memo } from '@ascendo/adapter/memo';
 import { redactValue } from '@ascendo/adapter/redact';
@@ -13,17 +13,20 @@ import { z } from 'zod';
 import type { Sandbox } from '#run/agent/index.ts';
 import { digestValue } from '#run/digest/index.ts';
 import { ownOverrides, type Rubric } from '#run/discover/index.ts';
-import { BLOBS, EVENTS as STORED_EVENTS } from '#run/evidence-files.ts';
+import { filesOf } from '#run/evidence/index.ts';
 import { ifExists } from '#run/files.ts';
 import { emptySessionDirectories, type SessionPaths } from '#run/homes.ts';
 import { castVotes } from '#run/schedule.ts';
-import { describeSession, ownTotals, type SessionDescription, type Totals } from '#run/session.ts';
+import {
+	describeSession,
+	SessionDescription as StoredDescription,
+	type SessionDescription,
+} from '#run/session.ts';
 import type { HarnessSettings } from '#run/settings.ts';
 import { TemporaryDirectory } from '#run/temporary.ts';
 import { NORMALIZATION_VERSION } from '#run/trace.ts';
 
 import { writeDatabases, type DatabaseProjection } from './databases.ts';
-import { graderDigest } from './digest.ts';
 import {
 	CALLS,
 	EVENTS,
@@ -78,6 +81,34 @@ export class JudgeError extends AscendoError implements Vote {
 	}
 }
 
+/** The votes of one judge before the vote rule, its weight, and failure settings apply. */
+export const StoredJudgement = z.strictObject({
+	/** The version of the judge harness that cast the votes. */
+	version: z.string(),
+	verdicts: z.array(Verdict),
+	sessions: z.array(
+		z.strictObject({ judge: z.string(), vote: z.number(), session: StoredDescription }),
+	),
+}) satisfies z.ZodType<Judged>;
+
+export function scrubJudgement(
+	{ version, verdicts, sessions }: z.infer<typeof StoredJudgement>,
+	scrub: (text: string) => string,
+) {
+	return {
+		version,
+		verdicts: verdicts.map(({ verdict, rationale }) => ({
+			verdict,
+			rationale: scrub(rationale),
+		})),
+		sessions: sessions.map(({ judge, vote, session }) => ({
+			judge,
+			vote,
+			session: { ...session, errors: session.errors.map(error => scrub(error)) },
+		})),
+	};
+}
+
 /** The verdicts, not their tally, so that a change of the vote rule applies to stored votes. */
 export interface Judged {
 	readonly verdicts: readonly Verdict[];
@@ -91,22 +122,18 @@ export interface JudgeSession extends Vote {
 interface JudgeInputs extends Evidence {
 	readonly databases: DatabaseProjection;
 	readonly target: SessionPaths;
-	readonly session: string;
 	readonly trace: Trace;
-	/** Covers the stored events. */
-	readonly digest: string;
 }
 
 export type PreparedEvidence = ReturnType<typeof prepareEvidence>;
 
-/** Compute the judgement key now. Only the first scheduled Vote needs to stage files. */
+/** Only the first scheduled Vote needs to stage files. */
 export function prepareEvidence(
 	directories: AsyncDisposableStack,
-	{ target, session, trace, digest, databases, ...source }: JudgeInputs,
+	{ target, trace, databases, ...source }: JudgeInputs,
 ) {
-	const projection = projectSession(trace, digest, databases.databases);
+	const projection = projectSession(trace, databases.databases);
 	return {
-		key: digestValue({ session, evidence: projection.digest, databases: databases.digest }),
 		schemaPrompt: databases.schemaPrompt,
 		paths: once(async () => {
 			await emptySessionDirectories(directories, target);
@@ -121,22 +148,23 @@ export function prepareEvidence(
 
 async function stageEvidence(
 	cwd: string,
-	{ directory, transcript, workspace }: Evidence,
+	{ directory, workspace }: Evidence,
 	{ text, calls }: SessionProjection,
 ) {
+	const { events, blobs, messages } = filesOf(directory);
 	await mkdir(cwd, { recursive: true });
 	await settleAll([
 		writeFile(join(cwd, EVIDENCE_INDEX), text),
 		writeFile(join(cwd, CALLS), calls),
-		copyFile(join(directory, STORED_EVENTS), join(cwd, EVENTS), constants.COPYFILE_FICLONE),
+		copyFile(events, join(cwd, EVENTS), constants.COPYFILE_FICLONE),
 		// Most sessions return no inline file.
 		ifExists(async () => {
-			await cp(join(directory, BLOBS), join(cwd, BLOBS), {
+			await cp(blobs, join(cwd, basename(blobs)), {
 				recursive: true,
 				mode: constants.COPYFILE_FICLONE,
 			});
 		}),
-		cp(transcript, join(cwd, TRANSCRIPT), { mode: constants.COPYFILE_FICLONE }),
+		cp(messages, join(cwd, TRANSCRIPT), { mode: constants.COPYFILE_FICLONE }),
 		cp(workspace, join(cwd, WORKSPACE), {
 			recursive: true,
 			mode: constants.COPYFILE_FICLONE,
@@ -211,7 +239,7 @@ export function judgeDigests(harness: HarnessSettings) {
 			overrides: ownOverrides(overrides, harness.harness),
 			votes: frontMatter.votes,
 		};
-		return { ballot, ...graderDigest({ context, id, ...ballot }) };
+		return { ballot, digest: digestValue({ context, id, ...ballot }) };
 	});
 }
 
@@ -225,9 +253,6 @@ async function castVote({
 	sandbox,
 	signal,
 }: BallotOptions) {
-	// Each report of the session is a running total. It adds only what the session spent since the
-	// report before it.
-	let counted: Totals | undefined;
 	await using temp = await TemporaryDirectory.forVote(paths.temp);
 	const reported = await sandbox.judges.judge({
 		prompt: `<grading_criteria>\n${rubric}\n</grading_criteria>${schemaPrompt}`,
@@ -239,10 +264,7 @@ async function castVote({
 		raw,
 		signal,
 		// Every vote that ends with a result costs, also one whose verdict is invalid.
-		onTotals(totals) {
-			sandbox.ledger.add('judge', ownTotals(totals, counted));
-			counted = totals;
-		},
+		onTotals: sandbox.ledger.meter('judge'),
 	});
 
 	const { session, totals, result } = redactValue(reported, sandbox.judges.credential);

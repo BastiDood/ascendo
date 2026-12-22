@@ -52,24 +52,28 @@ async function writeAsset(path: string, contents: string) {
 	const size = Buffer.byteLength(contents);
 	if (await hasAsset(path, size)) return;
 
-	const temporary = `${path}.${crypto.randomUUID()}.tmp`;
+	await using staged = new StagedAsset(path);
+	await writeFile(staged.path, contents, { flag: 'wx' });
 
 	try {
-		await writeFile(temporary, contents, { flag: 'wx' });
-		await rename(temporary, path);
+		await rename(staged.path, path);
 	} catch (error) {
-		if (Error.isError(error) && 'code' in error && error.code === 'EEXIST') throw error;
-		await rm(temporary, { force: true });
 		// Windows can deny replacement when another Invocation has just published the asset.
-		if (
-			Error.isError(error) &&
-			'code' in error &&
-			error.code === 'EPERM' &&
-			(await hasAsset(path, size))
-		) {
-			return;
-		}
-		throw error;
+		const denied = Error.isError(error) && 'code' in error && error.code === 'EPERM';
+		if (!denied || !(await hasAsset(path, size))) throw error;
+	}
+}
+
+/** Disposal deletes an asset that never moved into place. */
+class StagedAsset {
+	readonly path: string;
+
+	constructor(target: string) {
+		this.path = `${target}.${crypto.randomUUID()}.tmp`;
+	}
+
+	async [Symbol.asyncDispose]() {
+		await rm(this.path, { force: true });
 	}
 }
 

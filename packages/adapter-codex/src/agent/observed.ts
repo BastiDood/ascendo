@@ -61,6 +61,7 @@ export function sessionReads(
 	const children = new Map<string, SkillCommand[]>();
 	const calls: RolloutCall[] = [];
 	const outputs: string[] = [];
+	let opaque = false;
 	for (const rollout of rollouts) {
 		const log = openRollout(rollout, main, restored);
 		const { commands, reads } = rolloutReads(log, main);
@@ -69,9 +70,10 @@ export function sessionReads(
 		if (typeof main === 'string' && id !== main) children.set(id, commands);
 		calls.push(...reads.calls);
 		outputs.push(...reads.outputs);
+		opaque ||= reads.opaque;
 	}
 
-	return { histories, children, observed: readsOf(calls, outputs) };
+	return { histories, children, observed: { ...readsOf(calls, outputs), opaque } };
 }
 
 function openRollout(rollout: Rollout, main: string | undefined, restored?: Rollout) {
@@ -151,10 +153,12 @@ export function rolloutReads(
 	const calls: RolloutCall[] = [];
 	const outputs: string[] = [];
 	const commands: SkillCommand[] = [];
+	let opaque = false;
 	for (const [ordinal, line] of entries) {
 		const result = lineReads(name, ordinal + 1, line);
 		calls.push(...result.calls);
 		outputs.push(...result.outputs);
+		opaque ||= 'opaque' in result;
 
 		if (id === main || entryOrigin(ordinal, inherited) !== 'owned' || !('command' in result)) {
 			continue;
@@ -170,7 +174,7 @@ export function rolloutReads(
 		});
 	}
 
-	return { commands, reads: { calls, outputs } };
+	return { commands, reads: { calls, outputs, opaque } };
 }
 
 /** The tool calls and the outputs that the line `number` of the rollout `name` holds. */
@@ -245,7 +249,10 @@ function toolReads(item: Operation | Response) {
 					: output
 							.map(content => (content.type === 'input_text' ? content.text : ''))
 							.join('');
-			return { calls: [], outputs: [text] };
+			// An unknown block can name any path.
+			return typeof output !== 'string' && output.some(({ type }) => type === 'unknown')
+				? { calls: [], outputs: [text], opaque: true }
+				: { calls: [], outputs: [text] };
 		}
 		case 'CommandExecution': {
 			const { command, cwd, aggregated_output: output } = item;
@@ -279,7 +286,6 @@ function readsOf(calls: RolloutCall[], outputs: string[]) {
 				: `${call.name} ${JSON.stringify(call.value)}`,
 		),
 		outputs,
-		opaque: false,
 	};
 }
 

@@ -143,7 +143,7 @@ describe('group configuration', () => {
 		});
 		expect(inheritGrader(grading.grader, grader, check)).toStrictEqual({
 			check: grader.check,
-			cache: false,
+			cache: true,
 			weight: 1,
 			zeroOnFailure: true,
 			maxFailureRate: null,

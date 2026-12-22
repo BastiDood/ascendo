@@ -1,46 +1,69 @@
 import type { Dirent } from 'node:fs';
-import { link, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
-import { join, relative } from 'node:path';
+import { mkdir, readdir, stat, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 
 import { settleAll } from '@ascendo/adapter/settle';
-import type { Message } from '@ascendo/core';
+import type { WorkspaceChange } from '@ascendo/core';
 import type { ExcerptId } from '@ascendo/core/harness';
-import { VoteVerdict } from '@ascendo/reporter';
 import { z } from 'zod';
 
-import { logsDirectory, storeDirectory } from '#artifacts.ts';
-
-import type { Condition } from './condition.ts';
-import { Change, MESSAGES } from './evidence-files.ts';
-import { ifExists, move, readJson, readStored, removeTree, writeJson } from './files.ts';
 import {
-	numbersAmong,
+	cacheDirectory,
+	evidenceDirectory,
+	locksDirectory,
+	logsDirectory,
+	recordingsDirectory,
+	stagingDirectory,
+} from '#artifacts.ts';
+
+import { digestValue } from './digest/index.ts';
+import { filesOf } from './evidence/files.ts';
+import {
+	ifExists,
+	move,
+	readJson,
+	readStored,
+	removeTree,
+	StagedPath,
+	writeJson,
+} from './files.ts';
+import type { PathMap } from './paths/index.ts';
+import { forEachInPool } from './pool/index.ts';
+import {
 	ObservedDigests,
 	StoredDisclosure,
 	StoredPessimization,
-	type Generation,
-	type Reuse,
-	type StoredAttempt,
-	type StoredGeneration,
-} from './generation.ts';
-import type { Judged } from './grade/index.ts';
-import { Score } from './grade/score.ts';
-import { readRecordingMeta, type PathMap } from './history/index.ts';
-import { forEachInPool } from './pool/index.ts';
+	reachOf,
+	type ReusableSession,
+	type StoredChain,
+} from './reuse.ts';
 import { SessionDescription, statusOf } from './session.ts';
-import { workspaceOf, writeWorldState, type WorldState } from './snapshot.ts';
+
+const Change = z.strictObject({
+	path: z.string(),
+	status: z.enum(['created', 'modified', 'deleted']),
+}) satisfies z.ZodType<WorkspaceChange>;
 
 const SESSION = 'session.json';
-const GRADE = 'grade.json';
-const JUDGEMENT = 'judgement.json';
-const PLAN = '.json';
-const MARK = 'mark';
+const SCORES = 'scores';
+const EVIDENCE = 'evidence';
+/** It is beside the IDs of the sessions. */
+const REACHED = '+reached';
+const JSON_FILE = '.json';
 
-const StoredJson = z.json();
+/** Stands for a text that quotes a session or a grader in what every teammate gets. */
+export const WITHHELD = 'This machine does not have this text.';
 
-/** What every reuse reads, so that a cached rerun parses no tool call. */
-const StoredSession = z.strictObject({
-	ddl: z.record(z.string(), z.string()),
+/**
+ * What the reuse rule and the verdicts read of a session. It never changes. A team shares it by
+ * default. `WITHHELD` replaces every quoted text.
+ */
+export const StoredSession = z.strictObject({
+	/** An ISO instant. */
+	startedAt: z.string(),
+	platform: z.string(),
+	/** The ID of the recorded session that this one continues. */
+	continues: z.string().exactOptional(),
 	/** The harness versions that ran the session and recorded the turns that it continues. */
 	versions: z.tuple([z.string()], z.string()).readonly(),
 	session: SessionDescription,
@@ -54,363 +77,406 @@ const StoredSession = z.strictObject({
 			z.string(),
 		]) satisfies z.ZodType<ExcerptId>,
 	),
-	changes: z.array(Change),
-	/** The Plugin and handler dependencies checked at Generation lookup. */
+	/** The digest of each dependency that the session could have reached. */
+	state: z.record(z.string(), z.string()),
+	/** The dependencies that the session reached. */
 	observed: ObservedDigests,
 	/** Each plugin that the session observed whole. Each entry gives the reason. A call or a line of an output that caused it is its cause. */
 	pessimized: z.array(StoredPessimization).readonly(),
 	/** Each mention of scripts that `dangerouslyDeclaredReads` declares in the session. */
 	disclosed: z.array(StoredDisclosure).readonly(),
 });
-export type StoredSession = z.infer<typeof StoredSession>;
+export type StoredSession = Readonly<z.infer<typeof StoredSession>>;
 
-/** A stored attempt of a chain of sessions with its session when it completed. */
-export interface StoredSessionAttempt extends StoredAttempt {
-	readonly attempt: number;
-	readonly session?: StoredSession;
-}
+/** The rest of the record. It is a part of the evidence, which can stay on this machine. */
+export const SessionDetails = z.strictObject({
+	/** The generated definitions of each Fake Server database. */
+	ddl: z.record(z.string(), z.string()),
+	changes: z.array(Change),
+	errors: z.array(z.string()),
+	pessimized: StoredSession.shape.pessimized,
+	disclosed: StoredSession.shape.disclosed,
+});
+export type SessionDetails = Readonly<z.infer<typeof SessionDetails>>;
 
-/** A cache entry that a step reads, or fills in a staging directory that replaces `directory`. */
-export interface Entry<Value> {
+export interface StoredEvidence extends Pick<SessionDetails, 'ddl' | 'changes'> {
 	readonly directory: string;
-	readonly file: string;
-	readonly schema: z.ZodType<Value>;
 }
 
-/** The votes of one judge before the vote rule, its weight, and failure settings apply. */
-const StoredJudgement = z.strictObject({
-	/** The version of the judge harness that cast the votes. */
-	version: z.string(),
-	verdicts: z.array(VoteVerdict),
-	sessions: z.array(
-		z.strictObject({ judge: z.string(), vote: z.number(), session: SessionDescription }),
-	),
-}) satisfies z.ZodType<Judged>;
-export type StoredJudgement = z.infer<typeof StoredJudgement>;
+const Reached = z.array(z.string());
 
-/** The planned runs of each case of a role. */
-const StoredPlan = z.strictObject({ runs: z.int().positive() });
+/** A session of the store with where its parts are. */
+export interface StoredEntry extends ReusableSession {
+	/** The key of its chain. */
+	readonly chain: string;
+	readonly directory: string;
+	/** Absent on a machine that has only the results of the session. */
+	readonly evidence?: StoredEvidence;
+	/** The digest of each grader and each judge that scored the session. */
+	readonly scores: ReadonlySet<string>;
+	readonly session: StoredSession;
+}
 
-const Result = z.discriminatedUnion('type', [
-	z.strictObject({
-		type: z.enum(['success', 'error']),
-		text: z.string().exactOptional(),
-	}),
-	z.strictObject({ type: z.literal('structured'), value: StoredJson }),
-]);
+/** Where a new session writes its parts before they move into place. */
+export interface StagedSession {
+	readonly evidence: string;
+	readonly recording: string;
+}
 
-const Part = z.discriminatedUnion('type', [
-	z.strictObject({ type: z.literal('text'), text: z.string() }),
-	z.strictObject({ type: z.literal('thinking'), text: z.string() }),
-	z.strictObject({
-		type: z.literal('tool_use'),
-		observedAt: z.literal('completion').exactOptional(),
-		id: z.string(),
-		name: z.string(),
-		input: StoredJson,
-	}),
-	z.strictObject({ type: z.literal('tool_result'), toolUseId: z.string(), result: Result }),
-]);
+interface ScoreTexts {
+	/** The score without what a grader wrote. */
+	readonly shared: string;
+	readonly full: string;
+}
 
-const StoredMessage = z.strictObject({
-	error: z.string().exactOptional(),
-	phase: z.enum(['commentary', 'partial_answer', 'final_answer']).exactOptional(),
-	role: z.enum(['user', 'assistant']),
-	parts: z.array(Part),
-}) satisfies z.ZodType<Message>;
+interface FilledSession {
+	readonly session: StoredSession;
+	/** The evidence names neither the machine nor its user. */
+	readonly shareable: boolean;
+	/** The session is a turn that later sessions continue. */
+	readonly recorded: boolean;
+}
 
+/**
+ * The sessions of one harness. A session is an entry with a random ID below the key of its chain.
+ * Nothing changes an entry except a new score. The entries can thus come from several machines.
+ */
 export class Store {
-	readonly #store: string;
+	readonly #cache: string;
+	readonly #evidence: string;
+	readonly #recordings: string;
+	readonly #locks: string;
 	readonly #logs: string;
-	readonly #sessions: string;
-	readonly #turns: string;
-	readonly #plans: string;
-	/**
-	 * Where each entry is written before it moves into place. No listing of the entries thus sees
-	 * an interrupted write.
-	 */
-	readonly staging: string;
+	readonly #staging: string;
 	readonly #restore: PathMap;
 
 	/** Only a reader that shows the paths of a session needs `restore`. */
 	constructor(root: string, harness: string, restore: PathMap = text => text) {
-		this.#restore = restore;
-		this.#store = storeDirectory(root, harness);
+		this.#cache = join(cacheDirectory(root), harness);
+		this.#evidence = join(evidenceDirectory(root), harness);
+		this.#recordings = join(recordingsDirectory(root), harness);
+		this.#locks = join(locksDirectory(root), harness);
 		this.#logs = join(logsDirectory(root), harness);
-		this.#sessions = join(this.#store, 'sessions');
-		this.#turns = join(this.#store, 'turns');
-		this.#plans = join(this.#store, 'plans');
-		this.staging = join(this.#store, 'staging');
+		this.#staging = join(stagingDirectory(root), harness);
+		this.#restore = restore;
 	}
 
-	/**
-	 * The raw log of a recording or an attempt at the path of its entry below
-	 * `local/logs/<harness>/`. The session writes it as it runs. It lies outside the staging
-	 * directory, so that a session that crashes still leaves its messages.
-	 */
-	rawLogOf(entry: string) {
-		return join(this.logsOf(entry), 'raw.jsonl');
+	lockOf(chain: string) {
+		return join(this.#locks, chain);
 	}
 
-	/** The score of one `.ts` grader with `cache` before its weight and failure settings apply. */
-	static grade(root: string, grade: string) {
-		const directory = join(root, 'grades', grade);
-		return { directory, file: GRADE, schema: Score } satisfies Entry<Score>;
+	/** The raw logs of a session, which outlive a session that crashes. */
+	logsOf(chain: string, id: string) {
+		return join(this.#logs, chain, id);
 	}
 
-	static judgement(root: string, judgement: string) {
-		const directory = join(root, 'judges', judgement);
-		return {
-			directory,
-			file: JUDGEMENT,
-			schema: StoredJudgement,
-		} satisfies Entry<StoredJudgement>;
-	}
-
-	/**
-	 * Stores the plan of `key` unless one is stored. It returns the runs of the stored plan. Nothing
-	 * replaces a stored plan. An invocation reads it without a lock. Its key covers the marks of the
-	 * generations whose first waves it sizes. `--refresh` thus stores its plan under a new key. Two
-	 * invocations can size the same generations at once. The plan of the first one stays. Both then
-	 * plan its runs. A link publishes the whole file or none.
-	 */
-	async writePlan(key: string, runs: number) {
-		const staged = join(this.staging, crypto.randomUUID());
-		await Promise.all([
-			mkdir(this.#plans, { recursive: true }),
-			mkdir(this.staging, { recursive: true }),
+	/** The sessions of a chain in no order. */
+	async load(chain: string) {
+		const directory = join(this.#cache, chain);
+		const names = await sessionsIn(directory);
+		const [reached, entries] = await Promise.all([
+			readReached(join(directory, REACHED)),
+			Promise.all(names.map(async id => await this.#readEntry(chain, id))),
 		]);
-		try {
-			await writeJson(staged, { runs });
-			try {
-				await link(staged, this.#planFile(key));
-			} catch (error) {
-				if (!Error.isError(error) || !('code' in error) || error.code !== 'EEXIST') {
-					throw error;
-				}
+		const sessions: StoredEntry[] = [];
+		const broken: string[] = [];
+		for (const [index, entry] of entries.entries()) {
+			const id = names[index];
 
-				// A stored plan that fails its schema stays. Each invocation then plans its own runs.
-				const stored = await this.readPlan(key);
-				return stored?.runs ?? runs;
-			}
-			return runs;
-		} finally {
-			await removeTree(staged);
+			if (typeof entry !== 'undefined') sessions.push(entry);
+			else if (typeof id !== 'undefined') broken.push(id);
+		}
+		return {
+			sessions,
+			reached,
+			broken,
+		} satisfies StoredChain<StoredEntry>;
+	}
+
+	/**
+	 * Stores a new session. The entry moves into place last. A reader thus never sees an entry whose
+	 * other parts are missing.
+	 */
+	async add(
+		{ chain, id }: { readonly chain: string; readonly id: string },
+		fill: (staged: StagedSession) => Promise<FilledSession>,
+	) {
+		await using staged = new StagedPath(join(this.#staging, id));
+		const entry = join(staged.path, 'entry');
+		const parts = {
+			evidence: join(staged.path, 'evidence'),
+			recording: join(staged.path, 'recording'),
+		};
+		await settleAll([entry, parts.evidence].map(async path => await makeDirectory(path)));
+
+		const { session, shareable, recorded } = await fill(parts);
+		await writeJson(join(entry, SESSION), session);
+
+		const directory = join(this.#cache, chain, id);
+		await place(
+			parts.evidence,
+			shareable ? join(entry, EVIDENCE) : join(this.#evidence, chain, id),
+		);
+		if (recorded) await place(parts.recording, this.recordingOf(id));
+		await place(entry, directory);
+
+		// The invocation reads the session as every later one does.
+		const read = await this.#readEntry(chain, id);
+		if (typeof read?.evidence === 'undefined') {
+			throw new TypeError(`Invalid stored session \`${id}\`.`);
+		}
+		return read;
+	}
+
+	/** What continues a recorded turn. */
+	recordingOf(id: string) {
+		return join(this.#recordings, id);
+	}
+
+	async #readEntry(chain: string, id: string) {
+		const directory = join(this.#cache, chain, id);
+		const [session, scores, evidence] = await Promise.all([
+			readStored(join(directory, SESSION), StoredSession, this.#restore),
+			entriesOf(join(directory, SCORES)),
+			this.#readDetails(chain, id),
+		]);
+		if (typeof session === 'undefined') return;
+
+		const digests = new Set<string>();
+		for (const { name } of scores) {
+			if (name.endsWith(JSON_FILE)) digests.add(name.slice(0, -JSON_FILE.length));
+		}
+
+		const entry = entryOf({ id, chain, directory, session, scores: digests });
+		return typeof evidence === 'undefined' ? entry : withDetails(entry, evidence);
+	}
+
+	/** Evidence without readable details counts as absent. */
+	async #readDetails(chain: string, id: string) {
+		const directory = await this.#findEvidence(chain, id);
+		if (typeof directory === 'undefined') return;
+
+		const { details: file } = filesOf(directory);
+		const details = await readStored(file, SessionDetails, this.#restore);
+		if (typeof details !== 'undefined') return { directory, ...details };
+	}
+
+	async #findEvidence(chain: string, id: string) {
+		for (const directory of [
+			join(this.#cache, chain, id, EVIDENCE),
+			join(this.#evidence, chain, id),
+		]) {
+			// oxlint-disable-next-line no-await-in-loop -- few sessions have evidence outside the cache
+			if (await exists(directory)) return directory;
 		}
 	}
 
-	async readPlan(key: string) {
-		return await readJson(this.#planFile(key), StoredPlan);
+	/**
+	 * Absent when no grader with this digest scored the session or when the score is unreadable. Its
+	 * texts are withheld when this machine lacks the evidence.
+	 */
+	static async readScore<Value>(
+		{ directory, evidence }: Pick<StoredEntry, 'directory' | 'evidence'>,
+		digest: string,
+		schema: z.ZodType<Value>,
+		restore: PathMap,
+	) {
+		const shared = await readStored(scoreOf(join(directory, SCORES), digest), schema, restore);
+		if (typeof shared === 'undefined' || typeof evidence === 'undefined') return shared;
+
+		const { scores } = filesOf(evidence.directory);
+		return (await readStored(scoreOf(scores, digest), schema, restore)) ?? shared;
 	}
 
-	#planFile(key: string) {
-		return join(this.#plans, `${key}${PLAN}`);
+	/** The caller holds the lock of the chain. */
+	async writeScore(
+		{ directory, evidence }: Pick<StoredEntry, 'directory' | 'evidence'>,
+		digest: string,
+		{ shared, full }: ScoreTexts,
+	) {
+		// A reader takes the shared score as the proof that the other one is complete.
+		if (typeof evidence !== 'undefined') {
+			const { scores } = filesOf(evidence.directory);
+			await this.#replace(scoreOf(scores, digest), full);
+		}
+		await this.#replace(scoreOf(join(directory, SCORES), digest), shared);
 	}
 
-	static async readMessages(directory: string, restore: PathMap) {
-		const text = await readFile(join(directory, MESSAGES), 'utf8');
-		return restore(text)
-			.split('\n')
-			.filter(line => line !== '')
-			.map(line => StoredMessage.parse(JSON.parse(line)));
-	}
-
-	/** What graders and judges read: the final workspace and the normalized transcript. */
-	static evidence(directory: string) {
-		return {
-			directory,
-			transcript: join(directory, MESSAGES),
-			workspace: workspaceOf(directory),
-		};
-	}
-
-	attemptDirectory(generation: Generation, attempt: number) {
-		return join(generationDirectory(this.#sessions, generation), attempt.toString());
-	}
-
-	/** The directory of every chain of sessions and of turns with its kind. */
-	async listChains() {
-		const [sessions, turns] = await Promise.all([
-			entriesOf(this.#sessions),
-			entriesOf(this.#turns),
-		]);
-		return chainsAmong([
-			{ kind: 'sessions', directory: this.#sessions, entries: sessions },
-			{ kind: 'turns', directory: this.#turns, entries: turns },
-		]);
-	}
-
-	/** The entries that an interrupted write left in the staging directory. */
-	async listStaging() {
-		const entries = await entriesOf(this.staging);
-		return entries.values().map(({ name }) => join(this.staging, name));
-	}
-
-	/** The file of each stored plan by its key. */
-	async listPlans() {
-		const entries = await entriesOf(this.#plans);
-		return entries
-			.values()
-			.filter(({ name }) => name.endsWith(PLAN))
-			.map(({ name }) => ({
-				key: name.slice(0, -PLAN.length),
-				file: join(this.#plans, name),
-			}));
-	}
-
-	/** Each turn records once for each generation of its chain, whose key covers its condition. */
-	turnDirectory(generation: Generation) {
-		return generationDirectory(this.#turns, generation);
+	/** Only an unreadable file is at the path. */
+	async #replace(file: string, text: string) {
+		await using staged = new StagedPath(join(this.#staging, crypto.randomUUID()));
+		await Promise.all([makeDirectory(dirname(file)), makeDirectory(this.#staging)]);
+		await writeFile(staged.path, text);
+		await removeTree(file);
+		await move(staged.path, file);
 	}
 
 	/**
-	 * The stored generations of a chain of sessions in no order. They hold what each attempt
-	 * observed. An errored attempt counts too: it ran and may have read an excerpt before it failed.
+	 * Deletes sessions of a chain that stays in use, and every unreadable one. It keeps what they
+	 * reached. An edit of such a file must still rule out the sessions that ran before it. Returns
+	 * what is left.
 	 */
-	async sessionGenerations(chain: string) {
-		const directory = this.sessionChain(chain);
-		const generations = numbersAmong(await entriesOf(directory));
-		return await Promise.all(
-			generations.map(async number => {
-				const generation = join(directory, number.toString());
-				return {
-					number,
-					attempts: await readAttempts(
-						generation,
-						await entriesOf(generation),
-						this.#restore,
-					),
-				} satisfies StoredGeneration;
-			}),
+	async prune(
+		key: string,
+		chain: StoredChain<StoredEntry>,
+		keep: (entry: StoredEntry) => boolean,
+	) {
+		const { true: sessions = [], false: dropped = [] } = Object.groupBy(chain.sessions, entry =>
+			keep(entry) ? 'true' : 'false',
 		);
+		const ids = [...dropped.map(({ id }) => id), ...chain.broken];
+		if (ids.length === 0) return chain;
+
+		const reached = reachOf(chain);
+		if (reached.size > 0) {
+			const sorted = reached.values().toArray().sort();
+			const directory = join(this.#cache, key, REACHED);
+			await makeDirectory(directory);
+			await writeJson(join(directory, `${digestValue(sorted)}${JSON_FILE}`), sorted);
+		}
+		await this.delete(ids.map(id => join(this.#cache, key, id)));
+		return { sessions, reached, broken: [] } satisfies StoredChain<StoredEntry>;
 	}
 
-	/** The stored attempts of a generation of sessions, except those whose completed session is known. */
-	async attemptsOf(generation: Generation, known: ReadonlyMap<number, StoredSession>) {
-		const directory = generationDirectory(this.#sessions, generation);
-		const entries = await entriesOf(directory);
-		return await readAttempts(
-			directory,
-			entries.values().filter(({ name }) => !known.has(Number(name))),
-			this.#restore,
-		);
-	}
-
-	/** The mark of a generation of sessions. It is absent until the first grant of the chain writes it. */
-	async readMark(generation: Generation) {
-		const file = join(generationDirectory(this.#sessions, generation), MARK);
-		return await ifExists(async () => await readFile(file, 'utf8'));
-	}
-
-	/** Writes a new random mark into a generation of sessions. A reader never sees half of it. */
-	async writeMark(generation: Generation) {
-		const mark = crypto.randomUUID();
-		const directory = generationDirectory(this.#sessions, generation);
-		const staged = join(this.staging, crypto.randomUUID());
-		await Promise.all([
-			mkdir(directory, { recursive: true }),
-			mkdir(this.staging, { recursive: true }),
-		]);
-		await writeFile(staged, mark);
-		await move(staged, join(directory, MARK));
-		return mark;
-	}
-
-	/**
-	 * The stored generations of a chain of turn recordings in no order. Each holds the `meta.json`
-	 * of its one recording.
-	 */
-	async turnGenerations(chain: string) {
-		const directory = this.turnChain(chain);
-		const generations = numbersAmong(await entriesOf(directory));
-		return await Promise.all(
-			generations.map(async number => {
-				const meta = await readRecordingMeta(join(directory, number.toString()));
-				const recording =
-					typeof meta === 'undefined'
-						? { completed: false }
-						: { completed: true, observed: meta.observed };
-				return { number, meta, attempts: [recording] };
-			}),
-		);
-	}
-
-	/** Deletes every stored generation of a chain of sessions, so that `--refresh` replaces its evidence. */
-	async clearSessions(chain: string) {
-		await this.#clear(this.sessionChain(chain));
-	}
-
-	/** The directory of a chain of sessions, which holds its generations. */
-	sessionChain(chain: string) {
-		return join(this.#sessions, chain);
-	}
-
-	/** Deletes every stored recording of a chain of turns, so that `--refresh` records it again. */
-	async clearTurns(chain: string) {
-		await this.#clear(this.turnChain(chain));
-	}
-
-	/** The directory of the chain stays. Only its generations go. */
-	async #clear(chain: string) {
-		const generations = numbersAmong(await entriesOf(chain));
-		await this.delete(generations.map(number => join(chain, number.toString())));
-	}
-
-	/**
-	 * Deletes the entries at the given paths with their raw logs. Every deletion of an entry that
-	 * no new entry replaces passes through here. Each entry first moves into the staging directory.
-	 * No listing thus sees half of one. Windows refuses to move a directory that holds an open file.
-	 * The caller thus holds a lock that every reader of the entries takes. It deletes as many entries
-	 * at once as the machine runs in parallel. Thousands of stale entries thus never wait in the
-	 * libuv threadpool at once.
-	 */
-	async delete(entries: Iterable<string>) {
-		await mkdir(this.staging, { recursive: true });
-		await forEachInPool(entries, async entry => {
-			const deleting = join(this.staging, crypto.randomUUID());
-			await move(entry, deleting);
-			await settleAll([removeTree(deleting), removeTree(this.logsOf(entry))]);
+	/** Each entry first moves away. No reader thus sees half of one. */
+	async delete(paths: Iterable<string>) {
+		await makeDirectory(this.#staging);
+		await forEachInPool(paths, async path => {
+			await using deleting = new StagedPath(join(this.#staging, crypto.randomUUID()));
+			await move(path, deleting.path);
 		});
 	}
 
-	/** The directory of the raw logs of an entry at its path below `local/logs/<harness>/`. */
-	logsOf(entry: string) {
-		return join(this.#logs, relative(this.#store, entry));
+	/** Everything that quotes a session, and what continues the recorded turns. The scores stay. */
+	async listTranscripts() {
+		const chains = await this.listChains();
+		const shared = await Promise.all(
+			chains.map(async ({ directory }) => {
+				const ids = await sessionsIn(directory);
+				const paths = ids.map(id => join(directory, id, EVIDENCE));
+				return await existing(paths);
+			}),
+		);
+		const local = await existing([this.#evidence, this.#recordings]);
+		return [...shared.flat(), ...local];
 	}
 
-	/** The directory of a chain of turns, which holds its recordings. */
-	turnChain(chain: string) {
-		return join(this.#turns, chain);
+	/** The parts of a session whose record is gone. */
+	async listOrphans() {
+		const chains = await this.listChains();
+		const lists = await Promise.all(
+			chains.map(async ({ directory }) => await sessionsIn(directory)),
+		);
+		const ids = new Set([REACHED, ...lists.flat()]);
+		const evidence = directoriesOf(await entriesOf(this.#evidence)).map(chain =>
+			join(this.#evidence, chain),
+		);
+		const parents = [
+			this.#recordings,
+			...evidence,
+			...chains.map(({ directory }) => directory),
+		];
+		const orphans: string[] = [];
+		await Promise.all(
+			parents.map(async parent => {
+				for (const id of directoriesOf(await entriesOf(parent))) {
+					if (!ids.has(id)) orphans.push(join(parent, id));
+				}
+			}),
+		);
+		return orphans;
+	}
+
+	/** The key and the directory of each chain. */
+	async listChains() {
+		const names = directoriesOf(await entriesOf(this.#cache));
+		return names.map(key => ({ key, directory: join(this.#cache, key) }));
 	}
 }
 
-/** The entries of the directory of each kind of chain. */
-interface ChainKind {
-	readonly kind: 'sessions' | 'turns';
-	readonly directory: string;
-	readonly entries: Iterable<Dirent>;
+/**
+ * Only a record makes a session. Git keeps the ignored evidence of a session that another branch
+ * lacks. The rest of such a directory says nothing about what the chain reached.
+ */
+async function sessionsIn(directory: string) {
+	const ids: string[] = [];
+	await forEachInPool(directoriesOf(await entriesOf(directory)), async id => {
+		if (await exists(join(directory, id, SESSION))) ids.push(id);
+	});
+	return ids;
 }
 
-function* chainsAmong(kinds: Iterable<ChainKind>) {
-	for (const { kind, directory, entries } of kinds) {
-		for (const entry of entries) {
-			if (entry.isDirectory()) yield { kind, directory: join(directory, entry.name) };
-		}
-	}
+async function existing(paths: readonly string[]) {
+	const found: string[] = [];
+	await forEachInPool(paths, async path => {
+		if (await exists(path)) found.push(path);
+	});
+	return found;
 }
 
-function generationDirectory(kind: string, { chain, number }: Generation) {
-	return join(kind, chain, number.toString());
+async function exists(path: string) {
+	return typeof (await ifExists(async () => await stat(path))) !== 'undefined';
 }
 
-async function readAttempts(generation: string, entries: Iterable<Dirent>, restore: PathMap) {
-	const attempts = numbersAmong(entries);
-	return await Promise.all(
-		attempts.map(
-			async attempt =>
-				await readAttempt(join(generation, attempt.toString()), attempt, restore),
-		),
+async function readReached(directory: string) {
+	const files = await entriesOf(directory);
+	const lists = await Promise.all(
+		files.map(async ({ name }) => await readJson(join(directory, name), Reached)),
 	);
+	const reached = new Set<string>();
+	for (const list of lists) {
+		if (typeof list === 'undefined') continue;
+		for (const id of list) reached.add(id);
+	}
+	return reached;
+}
+
+type EntryParts = Pick<StoredEntry, 'id' | 'chain' | 'directory' | 'session' | 'scores'>;
+
+function entryOf({ id, chain, directory, session, scores }: EntryParts) {
+	const { startedAt, state, observed } = session;
+	const entry: StoredEntry = {
+		id,
+		chain,
+		startedAt,
+		completed: statusOf(session.session.errors) === 'completed',
+		state,
+		observed,
+		directory,
+		scores,
+		session,
+	};
+	return entry;
+}
+
+interface FoundDetails extends SessionDetails {
+	readonly directory: string;
+}
+
+/** The entry with the texts that its record withholds. */
+function withDetails(
+	entry: StoredEntry,
+	{ directory, ddl, changes, errors, pessimized, disclosed }: FoundDetails,
+) {
+	const { session } = entry;
+	return {
+		...entry,
+		evidence: { directory, ddl, changes },
+		session: { ...session, session: { ...session.session, errors }, pessimized, disclosed },
+	} satisfies StoredEntry;
+}
+
+function scoreOf(scores: string, digest: string) {
+	return join(scores, `${digest}${JSON_FILE}`);
+}
+
+async function place(from: string, to: string) {
+	await makeDirectory(dirname(to));
+	await move(from, to);
+}
+
+async function makeDirectory(path: string) {
+	await mkdir(path, { recursive: true });
 }
 
 /** The entries of `directory` with their file types; none when it is missing. */
@@ -419,70 +485,8 @@ async function entriesOf(directory: string) {
 	return entries ?? [];
 }
 
-/** An attempt whose `session.json` is unreadable observed something unknown, which no generation reuses. */
-async function readAttempt(directory: string, attempt: number, restore: PathMap) {
-	const session = await readStored(join(directory, SESSION), StoredSession, restore);
-	if (typeof session === 'undefined') {
-		return { attempt, completed: false } satisfies StoredSessionAttempt;
-	}
-
-	const { observed } = session;
-	return statusOf(session.session.errors) === 'errored'
-		? ({ attempt, completed: false, observed } satisfies StoredSessionAttempt)
-		: ({ attempt, completed: true, observed, session } satisfies StoredSessionAttempt);
-}
-
-export interface FinishedSession extends WorldState {
-	readonly messages: readonly Message[];
-	readonly stored: StoredSession;
-	/** Every stored file of the attempt passes through it. */
-	readonly scrub: PathMap;
-}
-
-/** The stored session as a later invocation reads it back. A fresh run then reports the same data as its reuse. */
-export async function writeSession(
-	staging: string,
-	{ messages, stored, scrub, ...state }: FinishedSession,
-	restore: PathMap,
-) {
-	const session = scrub(jsonOf(stored));
-	await settleAll([
-		writeMessages(staging, messages, scrub),
-		writeFile(join(staging, SESSION), session),
-		writeWorldState(staging, state),
-	]);
-	return StoredSession.parse(JSON.parse(restore(session)));
-}
-
-function jsonOf(value: StoredSession) {
-	return `${JSON.stringify(value)}\n`;
-}
-
-export async function writeMessages(
-	directory: string,
-	messages: readonly Message[],
-	scrub: PathMap,
-) {
-	const transcript = messages.map(message => `${JSON.stringify(message)}\n`).join('');
-	await writeFile(join(directory, MESSAGES), scrub(transcript));
-}
-
-/**
- * The generation of a chain of sessions that every attempt of the chain uses in an invocation. It
- * holds the stored session of each attempt that completed, which a later run reuses. An errored
- * session runs again. Its error can come from the harness, the API, or the network. It thus says
- * nothing about the case. The run replaces its directory, its grades included.
- */
-export interface ChainGeneration {
-	readonly case: string;
-	readonly condition: Condition;
-	readonly generation: Generation;
-	/**
-	 * The random ID of the generation. Another invocation can delete the generation between two
-	 * waves and start one of the same number. Its mark then differs.
-	 */
-	readonly mark: string;
-	/** Why the invocation reused the stored attempts of the generation or ran them again. */
-	readonly reuse: Reuse;
-	readonly sessions: ReadonlyMap<number, StoredSession>;
+function directoriesOf(entries: readonly Dirent[]) {
+	const names: string[] = [];
+	for (const entry of entries) if (entry.isDirectory()) names.push(entry.name);
+	return names;
 }

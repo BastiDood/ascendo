@@ -78,9 +78,10 @@ export interface Grader extends GraderSettings {
 	/** Relative weight in the run score. Defaults to 1. */
 	readonly weight?: number;
 	/**
-	 * Reuses the score of a reused session while the grader, its imports, and the other files of
-	 * `+graders/` that are no grader stay the same. Set it only when the score depends on nothing else.
-	 * Defaults to false, so that the grader always runs.
+	 * Keeps the score of a session while the grader, its imports, and the other files of `+graders/`
+	 * that are no grader stay the same. Defaults to true. Set it to false when the score depends on
+	 * anything else, such as the time, the network, or a file that the grader reads by its path. Such
+	 * a grader needs the evidence of the session on every run.
 	 */
 	readonly cache?: boolean;
 	/** Receives only the Run context. The Grader settings apply after the check. */

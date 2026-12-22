@@ -5,30 +5,24 @@ import { dirname, join } from 'node:path';
 import {
 	query,
 	type HookInput,
+	type HookJSONOutput,
 	type Options,
 	type PermissionMode,
 	type SDKMessage,
-	type SDKResultMessage,
-	type SDKSystemMessage,
 	type SDKUserMessage,
 	type UserPromptExpansionHookInput,
 } from '@anthropic-ai/claude-agent-sdk';
 import { redact } from '@ascendo/adapter/redact';
-import type {
-	HarnessDescription,
-	LoadedPlugin,
-	RateLimit,
-	Spell,
-	Totals,
-} from '@ascendo/core/harness';
-import type { Except, JsonObject, Writable } from 'type-fest';
+import type { LoadedPlugin, RateLimit, Spell, Totals } from '@ascendo/core/harness';
+import type { Except, JsonObject } from 'type-fest';
 
 import { credentialEnvironment, secretOf, type Credentials } from '#credentials.ts';
 import { checkTools, Overrides, type ClaudeSettings } from '#settings.ts';
 
 import { isolationOf, type Machine, type SessionIsolation } from './isolation.ts';
 import { checkLoaded, localPlugins, marketplaceSettings } from './plugins.ts';
-import { describeSession, rateLimitOf, reportedTotals } from './result.ts';
+import { SessionRecord, type RecordedSession } from './record.ts';
+import { rateLimitOf, reportedTotals } from './result.ts';
 
 type Isolation =
 	| 'abortController'
@@ -91,6 +85,8 @@ interface AgentSession extends CommonOptions {
 	readonly state: string;
 	readonly plugins: readonly LoadedPlugin[];
 	readonly allowedDomains?: ClaudeSettings['allowedDomains'];
+	/** Claude reads it after the prompt. It changes nothing before the prompt. */
+	readonly context?: string;
 }
 
 interface JudgeSession extends CommonOptions {
@@ -169,7 +165,7 @@ async function streamSession(
 		options: {
 			...options,
 			abortController,
-			hooks: { UserPromptExpansion: [observe] },
+			hooks: { UserPromptExpansion: [observe], ...contextHooks(input) },
 			env: {
 				...credentialEnvironment(credentials),
 				...HARNESS_SWITCHES,
@@ -198,16 +194,15 @@ async function streamSession(
 		},
 	});
 
-	const messages: SDKMessage[] = [];
-	let init: SDKSystemMessage | undefined;
-	let result: SDKResultMessage | undefined;
+	const record = new SessionRecord();
+
 	try {
 		// The scrub starts every session in the default mode, whatever the options name.
 		await session.setPermissionMode(permissionMode);
 		ready.resolve(permissionMode);
 
 		for await (const message of session) {
-			messages.push(message);
+			record.observe(message);
 			await log(message);
 
 			switch (message.type) {
@@ -215,11 +210,9 @@ async function streamSession(
 					if (message.subtype === 'init') {
 						checkLoaded(plugins, message);
 						if (agent) checkTools(options, message.tools);
-						init = message;
 					}
 					break;
 				case 'result':
-					result = message;
 					onTotals(reportedTotals(message));
 					break;
 				case 'rate_limit_event':
@@ -241,7 +234,7 @@ async function streamSession(
 	} catch (error) {
 		// The SDK throws after an error result, which already records the failure. It also throws
 		// after an abort. The check below throws the reason of the abort instead.
-		if (typeof result === 'undefined' && !signal.aborted) throw error;
+		if (!record.finished && !signal.aborted) throw error;
 	}
 
 	async function log(entry: SDKMessage | HookEntry) {
@@ -249,22 +242,27 @@ async function streamSession(
 	}
 
 	// A stop that lands while the stream closes after the result keeps the finished session.
-	if (typeof result === 'undefined') signal.throwIfAborted();
+	if (!record.finished) signal.throwIfAborted();
 
-	const observed: Writable<SessionResult> = {
-		messages,
-		expansions,
-		init,
-		result,
-		description: describeSession({ init, result }),
-	};
-	if (typeof result !== 'undefined') observed.totals = reportedTotals(result);
-	return observed;
+	return { ...record.session, expansions } satisfies SessionResult;
 }
 
 /** `CLAUDE_CONFIG_DIR` of a session: `.claude/` in its home, which matches the machine of a user. */
 export function configOf(home: string) {
 	return join(home, '.claude');
+}
+
+/** The recorded history stays the same. New facts thus come with the prompt. */
+function contextHooks(input: SessionOptions): Options['hooks'] {
+	if (input.kind === 'judge' || typeof input.context === 'undefined') return {};
+
+	const output = {
+		hookSpecificOutput: {
+			hookEventName: 'UserPromptSubmit',
+			additionalContext: input.context,
+		},
+	} satisfies HookJSONOutput;
+	return { UserPromptSubmit: [{ hooks: [async () => await Promise.resolve(output)] }] };
 }
 
 /** Holds the prompt back until the session is ready for it. */
@@ -296,12 +294,6 @@ interface HookEntry {
 	readonly input: UserPromptExpansionHookInput;
 }
 
-export interface SessionResult {
-	readonly messages: readonly SDKMessage[];
+export interface SessionResult extends RecordedSession {
 	readonly expansions: readonly UserPromptExpansionHookInput[];
-	readonly init: SDKSystemMessage | undefined;
-	readonly result: SDKResultMessage | undefined;
-	readonly description: HarnessDescription;
-	/** What the result reported in total; absent without a result. */
-	readonly totals?: Totals;
 }
