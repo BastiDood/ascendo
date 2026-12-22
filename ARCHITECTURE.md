@@ -69,7 +69,16 @@ A capitalized term in this document has the exact meaning assigned in this secti
 
 A Turn assertion is a Grader on the selected Recording. Its result controls whether that branch can continue in that Condition. The report keeps these results separate from Case statistics. A blocked Case leaves its Role incomplete and prevents pinning the report.
 
-The SDK log records the stream that a Harness receives. A native transcript holds the conversation that the Harness persisted for one thread. Both can contain evidence absent from the other. Each Harness interprets its own formats. The Runner combines the resulting events with the calls accepted by the Fake Servers into a normalized trace. Code Graders share that trace. Judges read the normalized main conversation, scrubbed native transcripts of the main and delegated threads, Fake Server calls and results, final Workspace, and final SQLite snapshots with schema references for connected Fake Servers. An index identifies thread relationships and gaps.
+The SDK log records the stream that a Harness receives. A native history holds the conversation that the Harness persisted for one thread. Both can contain evidence absent from the other. Each Harness reads its own formats once when the Session ends. The Runner stores the resulting events. The native formats remain only in the raw logs for debugging.
+
+When it grades, the Runner combines the events with the calls accepted by the Fake Servers into a normalized trace. Code Graders share that trace. A Judge reads:
+
+- the normalized main conversation
+- the events of every thread
+- the calls and the results of the Fake Servers
+- the final Workspace
+- the final SQLite snapshots with schema references for connected Fake Servers
+- an index of thread relationships and gaps
 
 ## Scope
 

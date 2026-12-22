@@ -18,4 +18,4 @@ The history that continues a Recording is an exception. The Runner stores it as 
 
 ## Fake Servers and Evidence
 
-The Harness adapters copy Tool and Resource values into the wire shapes that their MCP SDKs accept. Each Harness normalizes its native evidence and can use the shared path operation to resolve a read against the recorded working directory. The Runner owns Session scheduling, Fake Server state, the Store, and Grader execution. Each Harness adapter owns interaction with its SDK.
+The Harness adapters copy Tool and Resource values into the wire shapes that their MCP SDKs accept. Each Harness normalizes its native evidence once when a Session ends. It can use the shared operations to decode a log, to reduce Tool outputs to known parts, and to resolve a read against the recorded working directory. The Runner owns Session scheduling, Fake Server state, the Store, and Grader execution. Each Harness adapter owns interaction with its SDK.

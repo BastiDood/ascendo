@@ -179,6 +179,13 @@ Run IDs order the starts of one task even when an earlier start arrives late. A 
 
 The Harness retains the main session file and available agent files. The trace uses the stream for the current Session so a resumed conversation does not count earlier work twice. Task IDs identify subagents across resumes. Task starts and notifications retain their run IDs separately. A result keeps both its model-facing content and any native detail that the SDK supplies for that single result. An agent message keeps the parent Tool ID that Claude Code reported. The loaded Tool catalog resolves an MCP name only when the name identifies one Tool.
 
+The Harness completes the trace from several sources:
+
+- **Reasoning.** The trace keeps it only where the provider shows it. The number of reasoning tokens stays on the thread.
+- **Replies.** The stream reports a reply before it ends. Its token counts are too low at that point. The Harness therefore reads the final tokens and the stop reason from the history of the thread. A reply that stops for a Tool call is commentary. A reply that ends its turn is a final answer.
+- **Permissions.** The result of the Session lists every denied call. A separate message gives the reason. Each Tool result tells what allowed its call. The trace keeps the decision, its source, and its reason.
+- **Background subagents.** A subagent reports to the thread that started it through a task notification. The trace keeps the report in that thread and names the subagent as its sender.
+
 ## Recordings
 
 The Harness writes the session file of Claude Code as the Recording of a Turn. The config directory sits in the home. The placeholder of the home therefore covers it.

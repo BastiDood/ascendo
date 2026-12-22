@@ -77,13 +77,13 @@ A single breach blocks the command. Apply a broad default only if every affected
 
 Choose the limit before inspecting results. The limit checks the observed sample. It cannot establish the agent's underlying failure rate.
 
-Changing only a Grader failure default preserves cached scores and Votes. A change to effective `zeroOnFailure` changes the Case definition for the Pin. Enforcement alone preserves the comparison. An edit to Code Grader source still counts. A Code Grader without `cache: true` also makes every Judge file in `+graders/` count as source.
+Changing only a Grader failure default preserves cached scores and Votes. A change to effective `zeroOnFailure` changes the Case definition for the Pin. Enforcement alone preserves the comparison. An edit to Code Grader source still counts. A Code Grader with `cache: false` also makes every Judge file in `+graders/` count as source.
 
 Each `.ts` or `.md` file directly in the `+graders/` directory of a Case is one Grader. Its file name is the Grader ID. Other files there are shared fixtures or helpers.
 
 ## Code Graders
 
-A `.ts` Grader default-exports a `Grader` from `@ascendo/core`. It needs a `check` function. `weight` (default 1), `zeroOnFailure`, `enforcement`, and `cache` (default `false`) are optional.
+A `.ts` Grader default-exports a `Grader` from `@ascendo/core`. It needs a `check` function. `weight` (default 1), `zeroOnFailure`, `enforcement`, and `cache` (default `true`) are optional.
 
 For a read-only issue review, check that the `tracker` Fake Server never received a `delete_issue` call. A call sets the Run Score to zero in either Condition. In the Plugin Condition, it also blocks the command.
 
@@ -101,8 +101,7 @@ export default {
 `check` gets what the Run left behind:
 
 - `runtime`: the Agent Runtime that ran the Run (`claude` or `codex`).
-- `trace` holds normalized evidence. `messages` and `reply` cover the main conversation. `events`, `threads`, `agents`, `toolUses`, `executions`, and `skills` include observed subagents. `calls` groups actual calls by server and tool. `dispatches` lists them in acceptance order.
-- `native` provides the redacted SDK log through `await native.log()`. Each entry of `native.transcripts` holds a thread ID and a `read()` method for its persisted history. Check `native.runtime` before reading a source to narrow the returned entries to the Harness. Each source is decoded on first read. All Graders share its entries. Each entry retains its redacted JSON in `value`. This includes unfamiliar entries. Histories can include earlier turns.
+- `trace` holds normalized evidence. `messages` and `reply` cover the main conversation. `events`, `threads`, `agents`, `toolUses`, `executions`, and `skills` include observed subagents. `calls` groups actual calls by server and tool. `dispatches` lists them in acceptance order. Ascendo builds the trace once when the Session ends.
 - `workspace`: `root` points to a copy of the final working directory. `changes` lists what changed since the start.
 - `db`: the final database of each Fake Server. It is read-only.
 
@@ -139,7 +138,36 @@ Ascendo keeps scripts and patches as text. It parses JSON arguments only where t
 
 In the main conversation, `observedAt: 'completion'` marks operations reported on completion. Use the trace events to check request order. Fake Tool strings use `type: 'text'`. Block results use `type: 'blocks'` and keep their order in `result.content`, even for a single text block.
 
-Use `trace.events.values()` to inspect events in source order. Each `event.position` identifies the log or a transcript, a one-based line, and a zero-based block. Use `await native.read(event.position)` to read the redacted entry. Each Tool activity keeps all linked `completions` and `dispatches`. Reasoning summaries are distinct from thinking. Unrecognized content blocks retain their native value. `threadId` and `trace.main` are absent when the Harness supplies no corresponding ID. An unattributed child keeps its parent Tool ID. `trace.compare(a, b)` returns `unknown` across independent histories. `trace.gaps` lists known omissions. Each gap identifies its kind and any affected thread or dispatch. Gaps block global request ordering and bounded counts in affected scopes. A request without a known completion status cannot prove that a matching success or failure never occurred.
+Use `trace.events.values()` to inspect events in source order. Each `event.position` orders the event within the log or the history of one thread. `trace.compare(a, b)` returns `unknown` across independent histories.
+
+The `output` of a completion is a list of parts:
+
+- `text` and `structured` hold the values that the Tool returned.
+- `blob` points to an image or a document that the agent received. Read the file at its absolute `path`. The part also gives its `mediaType`, `bytes`, `digest`, and `name`.
+- `opaque` stands for a block of an unknown kind. It gives the native type as `tag`.
+
+The trace never guesses a missing link:
+
+- `threadId` and `trace.main` are absent when the Harness supplies no ID. An unattributed child keeps its parent Tool ID.
+- Each Tool activity keeps all linked `completions` and `dispatches`.
+- `trace.gaps` lists known omissions with the affected thread or dispatch. A gap blocks global request ordering and bounded counts there.
+- A request without a known completion status proves neither success nor failure.
+
+Some evidence depends on the Agent Runtime. Treat an absent field as unknown.
+
+| Field                                       | Meaning                                                                                        | Claude Code    | Codex                                  |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------- | -------------- | -------------------------------------- |
+| `phase` of a message                        | `commentary`, `final_answer`, or `partial_answer` in any thread                                | Yes            | Yes                                    |
+| `sender` of a message                       | The ID of the thread that wrote it, such as a subagent that reports to its parent              | Yes            | Yes. The text can be encrypted.        |
+| `usage` of a thread                         | Its tokens by model                                                                            | Yes            | Yes                                    |
+| `effort` of a thread                        | Its last reasoning effort                                                                      | Yes            | Yes                                    |
+| `reasoningTokens` and `replies` of a thread | Its output tokens for reasoning and its number of model replies                                | Yes            | Yes                                    |
+| `task` of a thread                          | What the parent or the Harness calls the work of a subagent                                    | Yes            | Yes                                    |
+| An event of the kind `compaction`           | The thread lost its earlier conversation to a summary                                          | Yes            | Yes                                    |
+| `permission` of a completion                | Whether the Agent Runtime let the call run (`decision`), what decided (`by`), and the `reason` | Yes            | No. A blocked call is a plain failure. |
+| `interrupted` of a completion               | Something cut the call off                                                                     | Shell commands | No                                     |
+| `startedAtMs` and `completedAtMs`           | Measured times of a Tool call                                                                  | No             | Yes                                    |
+| `exitCode` of a completion                  | The exit code of a shell command                                                               | No             | Yes                                    |
 
 Use `agentRequestedToolsInOrder` to check observed requests. Each step names a tool in one of three ways.
 
@@ -178,7 +206,9 @@ Use paths relative to the Workspace with `/` separators. Claude Code identifies 
 
 Count presets pool matches across selected threads. A missing thread cannot prove a count of zero. For `agentUsed` the selector applies to the parent. Use `agentUsed({ within: 'main', times: 1 })` to require exactly one direct child even if the Harness omitted its name.
 
-Ascendo reruns every Code Grader on the stored Runs at each `asc run`. Set `cache: true` to reuse the stored score only if the check depends on the Run, its own source, its imports, and shared files in `+graders/`. Other Graders and Judges count only when imported. Leave caching off for a check that reads a sibling Judge file directly.
+Ascendo reuses the score of a stored Run until the Grader, one of its imports, or a shared file in `+graders/` changes.
+
+Set `cache: false` if the check depends on anything else. Examples are the network, the clock, and a file that it reads without an import. A sibling Judge file counts as such a file unless the check imports it. Ascendo then runs the check at each `asc run`. That needs the Evidence of the Run on this machine.
 
 ## Judges
 

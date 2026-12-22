@@ -126,7 +126,17 @@ The permission profile keeps the evidence read-only and the native shell offline
 
 The Harness uses the file reads that Codex identifies in a completed command. It resolves relative paths against the command directory. It never parses shell text. A command can describe several reads. The status and timing apply to the whole command. The original item retains every classification.
 
-A rollout is the native JSONL history of one thread. The Harness retains each rollout. It keeps the SDK stream separately. SDK display IDs do not identify model calls. The trace reads requests and outputs by native call ID within a rollout. Completed items give additional command, patch, MCP, and subagent evidence. A completed command need not have a separate model request. The Harness infers no request from such a completion. The main conversation marks operations derived from completed SDK items. The trace keeps the original function argument string even when Codex rejects the request before dispatch. It also retains available reasoning text, agent interactions, and interruptions.
+A rollout is the native JSONL history of one thread. The Harness reads each rollout into events when the Session ends. The trace keeps the reported output of an operation. It leaves out the other fields of the item.
+
+An unknown block in the output that the model receives becomes an opaque part. It can name any path. The Session then observes every Plugin Whole.
+
+SDK display IDs do not identify model calls. The trace reads requests and outputs by native call ID within a rollout. Completed items give additional command, patch, MCP, and subagent evidence. A completed command need not have a separate model request. The Harness infers no request from such a completion. The main conversation marks operations derived from completed SDK items. The trace keeps the original function argument string even when Codex rejects the request before dispatch. It also retains available reasoning text, agent interactions, and interruptions.
+
+The Harness completes the trace from the rollouts:
+
+- **Messages between threads.** The trace keeps the report of a subagent in the thread that receives it and names the sender. Codex can encrypt such a message. Its text then stays unreadable.
+- **Tokens.** Each reply of the model leaves its tokens in the rollout. The SDK reports only the tokens of the main thread. The Harness reports those of the subagents separately. The Runner adds them after it subtracts what a Recording spent.
+- **Permissions.** Codex reports a call that the sandbox blocks as a plain failure. The trace therefore gives no permission.
 
 The main thread excludes the restored Recording from grading. A delegated thread excludes the prefix before its first owned ordinal. A fork without a known boundary contributes no requests and leaves a gap. Spawn records link parent Tool IDs to child threads. Separate histories establish no shared order. Observation can conservatively include inherited reads.
 
