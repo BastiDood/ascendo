@@ -11,7 +11,7 @@ This package is the Harness of Claude Code. It derives the Plugin Scope of each 
 
 ## Sessions
 
-- The `tool()` helper of the Agent SDK accepts only Zod shapes. Convert the schemas of a Tool yourself. Never pass a Standard Schema to the helper.
+- The `tool()` helper of the Agent SDK accepts only Zod shapes. Serve each Tool through the request handlers of the MCP server instead. Its schemas are already JSON Schema.
 - `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` starts every Session in the permission mode `default`, whatever `permissionMode` says. Set the permission mode on the query before you send the prompt.
 - Keep `excludeDynamicSections` off. It moves the context of the Session into the first user message, where Claude Code never puts it.
 - Every Session must pass no host variable besides the credential. A desktop app puts account data into the environment of the host.

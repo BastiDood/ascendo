@@ -15,7 +15,7 @@ This subsystem turns the Grader scores of the Runs into scores, Verdicts, and th
 
 ## Verdicts
 
-The report of either Mode gives one Verdict for each Role that has a Case. The Verdict compares the mean Run scores of the Conditions, not the pass rates. A Run score keeps partial credit. It carries more information than a pass. `weight` and `zeroOnFailure` decide how much each Grader counts.
+The report of either Mode gives one Verdict for each complete Role that has a Case. A Role is incomplete when a failed Turn assertion blocks one of its Cases or when a stop comes before any Run. The Verdict compares the mean Run scores of the Conditions, not the pass rates. A Run score keeps partial credit. It carries more information than a pass. `weight` and `zeroOnFailure` decide how much each Grader counts.
 
 For Case $i$ of a Role, let $\bar s^{\text{plugin}}_i$ and $\bar s^{\text{baseline}}_i$ be the mean scores of its completed Runs in each Condition. A Case without a completed Run in each Condition leaves the Verdict. The report lists it in `excluded`. The difference of Case $i$ is:
 
@@ -110,7 +110,7 @@ For independent Cases, the variance of a mean over $N$ Cases with $K$ Runs each 
 3. Otherwise the planner predicts the union interval at more Runs per Case. The Second Wave goes to the fewest Runs whose prediction meets the target, or else to `maxRuns`.
 4. After the Second Wave, the Verdict reads every completed Run. No further Wave follows.
 
-The Store keeps the planned Runs of a Role. The key covers the Role, the marks of the Generations of its First Wave, the Runs of that Wave, and `maxRuns`. `lite` caps `maxRuns` at the First Wave. An Invocation that reuses these Sessions thus plans the same Runs, also after an edit of a Grader. Two Invocations that plan one key at once both plan the Runs of the first. `--refresh` starts new Generations with new marks. It thus plans again. A stopped Harness stores no plan. The reason that the Waves stopped is not stored. It follows from the current scores.
+No plan is stored. A Role never counts fewer Runs than every one of its Chains already holds, up to `maxRuns`. `lite` caps `maxRuns` at the First Wave. An edit of a Grader thus cannot drop Runs that an earlier Invocation paid for. The reason that the Waves stopped follows from the current scores.
 
 The First Wave serves as an internal pilot. Its completed Runs count toward the Verdict. The planner decides only once. Deciding again after every Wave would let the stop follow the estimate. That inflates the false Verdicts.
 
@@ -137,7 +137,7 @@ $$h \ge \min\left(1,\frac{GM}{N}(1-0.0125^{1/G})\right)$$
 
 For planning, replace $N$ in the denominator with the number of selected Cases in the Role. An excluded Case can still complete a pair in the Second Wave. Recovery cannot decrease $M$ or $G(1-0.0125^{1/G})$. If this lower bound times the detectable effect factor exceeds the target, stop after the First Wave.
 
-Otherwise, the planner holds the observed bound across starts fixed in every prediction. If every prediction misses the target, the Role goes to `maxRuns`. The First Wave can overestimate the observed spread. Recompute the interval from all completed pairs after the last Wave. A plan stored for the same Generations still takes precedence.
+Otherwise, the planner holds the observed bound across starts fixed in every prediction. If every prediction misses the target, the Role goes to `maxRuns`. The First Wave can overestimate the observed spread. Recompute the interval from all completed pairs after the last Wave.
 
 The Waves of a Role stop for one of four reasons:
 
@@ -178,7 +178,7 @@ Moving the splits immediately after the first Turn reduces the history shared by
 
 One Recording per Turn and Condition leaves two sources of variation confounded. A difficult scenario can fail predictably on every fresh history. A different scenario can fail because of a mistake in the selected Recording. The same observed history and all its continuations are compatible with either cause. Repeating Runs from that history cannot separate them.
 
-Repeated Recordings would spend Sessions that could otherwise sample more continuations. The First Wave alone cannot tell which allocation would improve precision. Each Invocation records a Turn once per Generation. A claim conditional on a fixed history, repeated Recordings, and a Suite setting for choosing a statistical method are outside this design.
+Repeated Recordings would spend Sessions that could otherwise sample more continuations. The First Wave alone cannot tell which allocation would improve precision. A Case continues one Recording of its Turn in each Condition. A claim conditional on a fixed history, repeated Recordings, and a Suite setting for choosing a statistical method are outside this design.
 
 ## Sources
 

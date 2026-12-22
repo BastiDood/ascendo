@@ -15,8 +15,10 @@ The "Defined Terms" of the architecture are the required vocabulary of code, com
 ## Documentation
 
 - Keep every `ARCHITECTURE.md` at the level of systems and their data flow. Name no source file, function, type, or error class. Such names go stale. Their behavior belongs in the JSDoc beside the code.
-- Match the style of the existing text. Headings and table headers are in Title Case with lowercase prepositions. Headings that are questions or full sentences, bold lead-ins, row labels, and diagram text are in sentence case.
-- Keep every `ARCHITECTURE.md` self-contained. It may link to a document below its own directory. It never links to a parent or a sibling. State the needed fact instead.
+- Match the style of the existing text. Headings, table headers, bold lead-ins, and row labels are in Title Case with lowercase prepositions. Questions, full sentences, and diagram text are in sentence case.
+- Treat the `ARCHITECTURE.md` files as a hierarchy. Each one assumes that the documents of its parent directories are already loaded. Repeat nothing from them.
+- An `ARCHITECTURE.md` may link only to a document below its own directory. It never links to a parent or a sibling. State a needed fact of a sibling instead.
+- Move a section into the directory of the subsystem that owns it when only that subsystem needs it. Link to it from the parent.
 - Keep the product contract in the architecture: the files of a Suite, the front matter and configuration keys, the paths below `.ascendo/`, the commands and flags of `asc`, and the report fields.
 - An `AGENTS.md` opens with the scope of its directory in one or two sentences. It then says when to read the `ARCHITECTURE.md` beside it. Everything else in it is a gotcha that an agent must not fall into. Put each gotcha in the `AGENTS.md` of the directory that it applies to.
 - An `AGENTS.md` repeats nothing of a parent `AGENTS.md` and cites no parent or sibling document. A harness that loads it has already loaded its parents.

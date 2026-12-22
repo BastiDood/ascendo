@@ -45,14 +45,15 @@ The guides introduce their examples independently. Radio controls and CSS switch
 
 - Cases compares independent starting states with shared and nested Turns. Fake Servers follows a Tool call through success, a Tool error, and a handler exception.
 - Verdicts shows how the paired and Newcombe intervals contribute to the final interval. Reports compares distributions of Cases across root Recordings and shows how each Condition compares with the Pin.
-- Cache Reuse shows how the Store groups evidence by agent runtime, Chain, Generation, and Attempt. It lets the reader choose an edit to compare Recordings, Sessions, grades, and Votes across both Conditions. A timeline shows how reverting an edit can recover a Generation.
+- Cache Reuse shows how the Store groups evidence by agent runtime, Chain, and Attempt. It lets the reader choose an edit to compare Recordings, Sessions, grades, and Votes across both Conditions. A timeline shows how reverting an edit can recover earlier Attempts. Tabs show the committed files of each level of sharing and what a teammate pays. Other tabs show what each cleanup deletes.
 
 ## Islands
 
 A page renders the components of `@ascendo/ui` on the server. A component without a client directive ships as static HTML. Its popovers work without a script. The interactive demos are Solid islands of this package. Each holds its own signals and composes the components of `@ascendo/ui`:
 
 - The Verdict explorer moves the mean difference and the width of an interval. It shows the Verdict of a Target or a Canary and `detectable`.
-- The precision explorer varies the Cases and the Runs per Case. It plots how the interval narrows.
+- The precision explorer varies the Runs per Case. It plots how the interval narrows as the Cases grow.
+- The partial credit demo shows how a Run Score moves the mean score and the pass rate differently.
 - The budget explorer compares ways to distribute a fixed number of Runs across Cases as the variation between and within Cases changes.
 - The grading calculator shows how weights and `zeroOnFailure` affect the Run Score. Zero Tolerance demonstrates `enforcement.maxFailureRate` on one Plugin Run.
 - The comparison of Grader pass rates varies the current Baseline and Plugin pass counts against a fixed Pin. It shows which requirements fail as the Plugin Effect changes.

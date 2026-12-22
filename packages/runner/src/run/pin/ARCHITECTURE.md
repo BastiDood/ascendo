@@ -1,6 +1,6 @@
 # Pin
 
-A Pin is a deliberate reference: the score tallies of a complete `full` report of the whole Suite that the author chose. Each later Invocation of either Mode compares both Conditions with it. The check of a Pin reads only the Pin and the current Plugins, never the Store. `.ascendo/store/` is never committed. CI and every checkout therefore reach the same answer.
+A Pin is a deliberate reference: the score tallies of a complete `full` report of the whole Suite that the author chose. Each later Invocation of either Mode compares both Conditions with it. The check of a Pin reads the Pin, the current Suite, and the current Plugins. It never reads the Store. A checkout without the Store therefore reaches the same answer.
 
 ## Selection
 
@@ -14,19 +14,19 @@ A writer holds the exclusive checkout lock. It stages writes in `.ascendo/+local
 
 ## Contents
 
-The Pin holds the ID and `startedAt` of its report, the inputs that may change, and the definition, the tally, and the Observation of each Condition of each Case. The inputs of a Case fall into two groups:
+The Pin holds the ID and `startedAt` of its report, the inputs that may change, and the definition of each Case. For each Condition of a Case, it holds the tally and the Observation. The inputs of a Case fall into two groups:
 
-| Input               | Against the Pin                                          | Contents                                                                                                                                                                                                                       |
-| ------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Case definition** | Must match. Otherwise the Case is left out as `changed`. | The prompt and its overrides, the start (`+world.ts` and `+workspace/` or the Conversation and the Turns that the Case continues), the Plugin Set, the Server Set and each Fake Server in it, and the Graders described below. |
-| **May change**      | May differ. The report names each one that differs.      | The contents of each Plugin, the Harness versions that ran the completed Sessions of each Condition and cast their Votes, and the settings of the Harness.                                                                     |
+| Input               | Against the Pin                                                                                                  | Contents                                                                                                                                                                                                                       |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Case definition** | Must match. Otherwise the Case is left out as `changed`. A Case that the Pin does not hold is also listed there. | The prompt and its overrides, the start (`+world.ts` and `+workspace/` or the Conversation and the Turns that the Case continues), the Plugin Set, the Server Set and each Fake Server in it, and the Graders described below. |
+| **May change**      | May differ. The report names each one that differs.                                                              | The contents of each Plugin, the Harness versions that ran the completed Sessions of each Condition and cast their Votes, and the settings of the Harness.                                                                     |
 
 The Pin stores a digest for each Case definition. If a Pin uses a different definition of the inputs, the digest cannot establish equivalence. The report lists that Case under `changed`. The Pin and its selection stay intact.
 
 The Case definition uses the Judge digests that name the stored Votes. When no Code Grader has `cache: false` it also uses the Code Grader digests that name the stored scores. It covers the ID, effective weight, and effective `zeroOnFailure` of each Grader. Enforcement settings play no part in scoring or Case matching. A change to a requirement can therefore reuse cached evidence. Regrading the cached evidence or collecting a fresh, independent validation may be needed to calibrate a threshold.
 
 - Each Judge contributes the inputs to its Votes. These include the rubric, the system prompt, the rendering and normalization versions, the judge Harness and its settings, the overrides for that Harness, and the effective Vote count. Moving a default or changing only enforcement in front matter preserves the comparison unless the file itself is also an input to code.
-- Each Code Grader contributes its source, its imports and their resolutions, and the shared files of `+graders/`. Its trace depends on the normalization version and the Tool names of every Fake Server even outside the Server Set. A Code Grader with `cache: false` can read every file in `+graders/`. Its Case therefore covers that whole directory including the original Judge files. An edit to executable source always counts even if it only changes a setting.
+- Each Code Grader contributes its source, its imports and their resolutions, and the shared files of `+graders/`. Its trace depends on the normalization version and the Tool names of every Fake Server even outside the Server Set. A Code Grader with `cache: false` can read every file in `+graders/`. Its Case therefore covers that whole directory including the original Judge files. A continued Turn with any Code Grader also covers its whole `+graders/` directory. An edit to executable source always counts even if it only changes a setting.
 
 The Harness versions of a Condition differ when the Invocation has one that the Pin lacks for that Condition. The versions of the Sessions and those of the Votes are compared on their own. A Pin without Votes has none to compare. Fewer versions are no difference: `lite` reads only the First Wave of the pinned Runs.
 
@@ -58,13 +58,11 @@ In either Mode, a Plugin Condition that is `REGRESSED` against the Pin in any Ro
 
 `lite` compares the First Wave of each Condition with the pinned Runs. The Second Wave of `full` sizes the comparison against the Baseline Condition. Each Pin comparison gives its own estimate of `detectable`. The interval alone decides whether the Role sustained its score within the margin.
 
-The Store keeps `lite` cheap during iteration. A Baseline Session loads no Plugin. A Plugin edit therefore never invalidates it. The first `lite` of a Suite pays for the Baseline Condition once. When the Plugin is unchanged, `lite` reuses the First Wave of both Conditions from the Store and costs nothing.
-
 ## Conflicts
 
 A Pin cannot compare a Case whose definition changed. When the pinned Runs of the Case observed a part of a Plugin that changed too, nothing measures what the Plugin change did to the Case. Ascendo treats such a Case as a conflict.
 
-For each Condition of each Case, the Pin holds the union of the Observations of its pinned Runs and of the Recordings that they continue. For each Plugin of the Plugin Set of the Condition, it holds the surface digest and the scope digest of the Plugin in its Plugin Set and the digest of each observed Excerpt in `excerpts` by its ID, `<plugin>:<part>:<path>`. A Plugin that a Run observed Whole counts as the ID `<plugin>:*` with its full digest. A pinned Case conflicts when its definition changed and any of these digests differs from the current Plugins. `asc pin` takes the current digests from the `inputs` of the new report.
+For the Plugin Condition of each Case, the Pin holds the union of the Observations of its pinned Runs and of the Recordings that they continue. The Baseline Condition loads no Plugin. Its Observation in the Pin is empty. For each Plugin of the Plugin Set, it holds the surface digest and the scope digest of the Plugin in its Plugin Set and the digest of each observed Excerpt in `excerpts` by its ID, `<plugin>:<part>:<path>`. A Plugin that a Run observed Whole counts as the ID `<plugin>:*` with its full digest. A pinned Case conflicts when its definition changed and any of these digests differs from the current Plugins. `asc pin set` takes the current digests from the `inputs` of the new report.
 
 A conflict has these effects:
 
@@ -73,7 +71,7 @@ A conflict has these effects:
 - The message gives the order that keeps every comparison: restore the pinned Plugin, run and pin the changed Cases, and then reapply the Plugin change.
 - To accept a new reference without a comparison, the author removes only `+current` before pinning the accepted report. The previous snapshots remain available.
 
-These are no conflict: a change of a Case alone, an edit of a Plugin that its pinned Runs did not observe, a new Case, a removed Case, and a Plugin that the Pin does not hold.
+These are no conflict: a change of a Case alone, an edit of on-demand Excerpts that no pinned Run observed, a new Case, a removed Case, and a Plugin that the Pin does not hold.
 
 A Suite can import a file that also belongs to a Plugin. Every edit of that file changes both. The message then names the file. The `inputs` of a report therefore hold the shared files of each Case.
 

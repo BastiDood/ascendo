@@ -4,7 +4,7 @@ This package is the Harness of Claude Code through the Claude Agent SDK. It deri
 
 ## Settings
 
-The Harness takes `model`, `effort`, `thinking`, `maxTurns`, `maxBudgetUsd`, `tools`, and `allowedDomains`. Its `id` defaults to `claude`. A Suite that runs two Claude Harnesses gives each its own `id`. `judge` names the Harness whose Sessions cast the Votes. Without it, the Harness judges its own Runs. Votes keep their fixed tools.
+The Harness takes `model`, `effort`, `thinking`, `maxTurns`, `maxBudgetUsd`, `tools`, and `allowedDomains`. Its `id` defaults to `claude`. A Suite that runs two Claude Harnesses gives each its own `id`. `judge` names the Harness whose Sessions cast the Votes. Without it, the Harness judges its own Runs. Votes keep their fixed tools and accept only `model`, `effort`, `thinking`, `maxTurns`, and `maxBudgetUsd`.
 
 `allowedDomains` lists exact hostnames for sandboxed shell commands. Sandboxed shell commands default to offline access. A Case or Turn inherits the setting unless it replaces it for both Conditions. With `null`, the `auto` classifier reviews hosts that a command requests. Votes reject the setting.
 
@@ -12,13 +12,13 @@ An agent Session or a Recording gets the `tools` of its Case or Turn in place of
 
 - Omission on the Harness or an explicit `default` leaves the Claude Code defaults in place.
 - A list selects exactly those built-ins. An empty list removes them all. `{ except: [WebSearch, WebFetch] }` removes the named tools from the defaults.
-- Only canonical built-in names from the Agent SDK catalog are accepted. Discovery rejects MCP names, wildcards, and permission rules. The Harness checks the selection against the tools in the initialization message. A mismatch fails the Run.
+- Only canonical built-in names from the Agent SDK catalog are accepted. Discovery rejects MCP names, wildcards, and permission rules. The Harness checks the selection against the tools in the initialization message. A mismatch fails the Invocation.
 
 Selection leaves the Server Set and the permission mode unchanged. It grants no approval. A `WebSearch` or `WebFetch` call can send data outside the Session. The network restrictions on shell commands do not confine these tools. The transcript records main thread tool uses even when the call fails.
 
 ## Fake Servers
 
-The Harness runs the Fake Servers in its own process. It registers each one as an in-process MCP server under its server ID. Its tools are therefore `mcp__<server>__<tool>`. The Harness converts the schemas of each Tool itself. If the Fake Server has a Resource catalog, the same server lists and reads its Resources.
+The Harness runs the Fake Servers in its own process. It registers each one as an in-process MCP server under its server ID. Its tools are therefore `mcp__<server>__<tool>`. The Harness serves the JSON Schemas of each Tool unchanged. If the Fake Server has a Resource catalog, the same server lists and reads its Resources.
 
 ## Plugin Condition
 
@@ -27,19 +27,19 @@ The Plugin Condition loads the Plugin Copy in place at no cost per Session:
 - The settings of the Session name the Plugin Copy as a `directory` source in `extraKnownMarketplaces`. They enable each Plugin of the Plugin Set in `enabledPlugins`. Claude Code then applies the marketplace entries.
 - `strictMcpConfig` keeps out every MCP server that the Plugins and their entries declare.
 - A Plugin that no marketplace lists loads through `plugins` with `skipMcpDiscovery: true`. Claude Code then reads none of its MCP declarations.
-- Claude Code skips a Plugin that it cannot load. A Session whose `init` message lacks a Plugin of the Plugin Set fails the Run. One cause is a marketplace with a name that Claude Code reserves, such as `claude-plugins-official`.
+- Claude Code skips a Plugin that it cannot load. A Session whose `init` message lacks a Plugin of the Plugin Set fails the Invocation. One cause is a marketplace with a name that Claude Code reserves, such as `claude-plugins-official`.
 - The Harness rejects a Plugin without `.claude-plugin/plugin.json` and without a marketplace entry when its directory differs from its name. Claude Code names such a Plugin by its directory. A Suite that runs only the Codex Harness loads such a Plugin.
 
 ## Plugin Scope
 
 The Plugin Scope reproduces the plugin loader of the Claude Code that the Agent SDK bundles. It reads the listed files and the marketplace entry. It runs nothing. When it cannot tell how Claude Code reads a file, it takes the wider reading: more Surface or code that runs.
 
-The Plugin Scope is strict. It fails the Run on a source that Claude Code tolerates but reads otherwise than written:
+The Plugin Scope is strict. It fails the Invocation on a source that Claude Code tolerates but reads otherwise than written:
 
 - a manifest, `settings.json`, or a front matter that does not parse.
 - a front matter value of the wrong shape.
 - a skill directory with two spellings of `SKILL.md`.
-- a spelling other than `SKILL.md` below `skills/` or at the plugin root.
+- a spelling other than `SKILL.md` below `skills/`. The same holds at the plugin root when the Plugin has no `skills/`.
 - a component file whose extension is not exactly `.md`.
 - a preload or an `agent` setting that names no single skill, command, or agent of the Plugin.
 - an agent with more preloads than Claude Code takes.
@@ -51,17 +51,17 @@ A Plugin passes through the Plugin Scope in four steps:
 
 1. **Processes.** Claude Code starts code of a Plugin in every Session through hooks, monitors, language servers, and executables that it puts on the shell path. A manifest key that the Plugin Scope does not understand counts too. Such a key can load components from places that the Plugin Scope does not read. A new feature of Claude Code then falls on the safe side. In either case, the Plugin Scope lists no Excerpt. Every file is then Surface. The Plugin runs code in every Session.
 2. **Excerpts.** Otherwise, each file becomes what Claude Code loads it as. The body of each skill, command, and agent is an Excerpt that its names invoke. The body of a skill is that of its `SKILL.md`. A command is a skill. The front matter of each of them is Surface. Every file that Claude Code loads on its own is Surface (see [Load Paths](#load-paths)). Every other file is a whole Excerpt on demand. That holds for the scripts, the data, and the other Markdown files of a skill directory. A mention or a declared read observes such a file.
-3. **Front matter.** The Plugin Scope reads the front matter of each skill, command, and agent as Claude Code does. It reads `skills` only for an agent.
-4. **Code and context.** A skill runs code when its front matter declares hooks. A skill or a command runs code when its body embeds a shell command that Claude Code runs before the model sees the body. Claude Code ignores the hooks of a command and of a plugin agent. An agent includes the skills and commands that it preloads. It can preload only one that the model can invoke and that has a description.
+3. **Front Matter.** The Plugin Scope reads the front matter of each skill, command, and agent as Claude Code does. It reads `skills` only for an agent.
+4. **Code and Context.** A skill runs code when its front matter declares hooks. A skill or a command runs code when its body embeds a shell command that Claude Code runs before the model sees the body. Claude Code ignores the hooks of a command and of a plugin agent. An agent includes the skills and commands that it preloads. It can preload only one that the model can invoke and that has a `description` or a `when_to_use`.
 
 The fourth step also decides what loads in every Session:
 
-- A body that Claude Code can load without its name is Surface. Claude Code describes a skill or a command without a description by its body. It loads one with `paths` on its own.
+- A body that Claude Code can load without its name is Surface. Claude Code describes a skill or a command by its body when it has neither a `description` nor a `when_to_use`. It loads one with `paths` on its own.
 - The agent that `agent` in the plugin settings names is in every Session. Its body is Surface. Every other agent keeps its body on demand.
 - The Plugin Scope still lists each of these bodies as a Surface Excerpt with its names. A name that invokes it thus still resolves to a Trigger. The surface digest covers the body.
 - Without `skills/`, Claude Code loads the `SKILL.md` at the plugin root as a skill. The whole file is Surface.
 - Two skills or commands that carry one name fail the load. So do two agents. Claude Code would load only one of them. A skill and an agent can carry one name. Claude Code looks them up apart.
-- The Plugin runs code in every Session when an Excerpt that runs code loads in every Session. It also runs code when the root `SKILL.md` runs code.
+- The Plugin runs code in every Session when a skill or a command that loads for its `paths` runs code. The same holds when the root `SKILL.md` runs code.
 
 ### Load Paths
 
@@ -107,7 +107,7 @@ A Session that uses a tool whose work can reach the model outside the message st
 `Task` is another name of `Agent`. Each `Skill` tool use and each slash command names a skill or a command. Each `Agent` tool use names an agent. Claude Code looks up skills and agents apart. A name therefore resolves only among the names of its kind, in this order:
 
 1. A name that the Plugin Scope of a loaded Plugin lists observes that Excerpt. The Plugin Scope lists names that Claude Code does not show, such as the `name` of the front matter of a skill.
-2. A name that only the `init` message of the Session lists, outside the namespace of every loaded Plugin, belongs to Claude Code or to one of its built-in plugins. It observes nothing. Inside the namespace of a loaded Plugin, a name that its Plugin Scope does not list can still load one of its Excerpts. Two of its Excerpts can share such a name.
+2. A name that only the `init` message of the Session lists, outside the namespace of every loaded Plugin, belongs to Claude Code or to one of its built-in plugins. It observes nothing. Inside the namespace of a loaded Plugin, a name that its Plugin Scope does not list can still load one of its Excerpts.
 3. Any other name observes every loaded Plugin Whole. Claude Code resolves a name that it does not find by its suffix across Plugins.
 
 ## Triggers
@@ -134,7 +134,7 @@ A Session receives no other variable from the host. The host variables of a desk
 - `HOME` and `USERPROFILE` set to the home of the Session. Without them, Claude Code gives its tools the profile of the user. `~` would then reach it.
 - `CLAUDE_CODE_TMPDIR`, `TMPDIR`, `TMP`, and `TEMP` set to the temporary directory of the Session. Git Bash on Windows can still mount the host temp directory at `/tmp`.
 - `CLAUDE_CONFIG_DIR` set to `.claude/` in the home. This matches the machine of a user.
-- `CLAUDE_CODE_PROJECT_DIR_NAME` set to the constant `session`. A home serves one Session at a time. The constant therefore never collides. The session file of a Recording sits at a known path.
+- `CLAUDE_CODE_PROJECT_DIR_NAME` set to the constant `session`. A home serves one agent Session or Recording at a time. The Votes that share a home save no session file. The constant therefore never collides. The session file of a Recording sits at a known path.
 - `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`: no feature flags, telemetry, error reporting, or auto-update. A feature flag can pick another system prompt variant. Two Runs on one machine could then get different prompts.
 - `CLAUDE_CODE_DISABLE_REFUSAL_FALLBACK=1`: a refusal does not switch the Session to a fallback model. Every score thus comes from the configured model.
 - `CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1`: no small-model request names the Session. This saves its cost in every Run.
@@ -144,14 +144,14 @@ Every Session has `settingSources: []`, `strictMcpConfig: true`, and `persistSes
 
 These settings keep the tools of each Session out of the Plugin Copy and the directories of other Sessions:
 
-- `permissions.blockReadsOutsideWorkingDirectories` and `permissions.blockWritesOutsideWorkingDirectories` keep the file tools in the working directory: `Read`, `Grep`, `Glob`, `LSP`, `Write`, `Edit`, and `NotebookEdit`. They cannot reach the Plugin Copy, another Session, or the home. Claude Code still reads the files that it needs itself, such as its config directory.
-- The read block also reaches shell commands. A file-reading command that Claude Code recognizes, such as `cat` or `ls`, asks for approval in every permission mode when it names a path outside the working directories. So does a command that the shell parser of Claude Code cannot trace. The sandbox does not lift the check of a path that a command names.
+- `permissions.blockReadsOutsideWorkingDirectories` and `permissions.blockWritesOutsideWorkingDirectories` keep the file tools in the working directory: `Read`, `Grep`, `Glob`, `LSP`, `Write`, `Edit`, and `NotebookEdit`. They cannot reach the Plugin Copy, another Session, or the home. Claude Code still reads the files that it needs itself, such as its config directory. `permissions.workingDirectoriesAsGiven` pins the working directory for these tools.
+- The read block also reaches shell commands. A file-reading command that Claude Code recognizes, such as `cat` or `ls`, needs approval when it names a path outside the working directories. In `auto` mode, the classifier can decide this. So does a command that the shell parser of Claude Code cannot trace. The sandbox does not lift the check of a path that a command names.
 - That exception of Claude Code misses a Plugin that loads in place from the Plugin Copy. In the Plugin Condition, `permissions.blockReadsExemptPaths` lists the root of each Plugin of the Plugin Set. The file tools read there and write nothing. A shell command that hands such a path to a program, such as `node <root>/scripts/render.mjs`, is still asked about. So `permissions.allow` also holds a `Read` rule for each root, such as `Read(//c/Users/.../tracker/**)`. Its `//` anchors it at the root of the file system. Claude Code matches it against the drive form of a Windows path. The Baseline Condition lists no root. A search rooted above the Plugin roots, such as at the directory that holds every Plugin of the Plugin Copy, stays outside the exemption.
-- On every platform but native Windows, the sandbox of Claude Code runs every shell command. `sandbox.enabled`, `failIfUnavailable`, and no `allowUnsandboxedCommands` make a Session fail where the sandbox cannot start. `network.strictAllowlist` enforces an explicit list or the offline default. `filesystem.denyRead` hides the host home and the machine temp folder. `filesystem.denyWrite` protects the Plugin roots. `permissions.workingDirectoriesAsGiven` pins the working directory for file tools. `filesystem.allowRead` opens the home, the state directory, and the roots of the Plugin Set again. The temp directory of the sandbox then holds no other Session. The sandbox still lets every command write `/tmp/claude/`. On macOS that folder lies outside the temp folder of the machine. A command can therefore leave files there for another Session.
+- On every platform but native Windows, the sandbox of Claude Code runs every shell command. `sandbox.enabled`, `failIfUnavailable`, and no `allowUnsandboxedCommands` make a Session fail where the sandbox cannot start. `network.strictAllowlist` enforces an explicit list or the offline default. `filesystem.denyRead` hides the host home and the machine temp folder. `filesystem.denyWrite` protects the Plugin roots. `filesystem.allowRead` opens the home, the state directory, and the roots of the Plugin Set again. The temp directory of the sandbox then holds no other Session. The sandbox still lets every command write `/tmp/claude/`. On macOS that folder lies outside the temp folder of the machine. A command can therefore leave files there for another Session.
 - On native Windows, an omitted setting or `null` leaves the shell unsandboxed. Any list (including `[]`) requires a sandbox and fails before the Session starts.
 - Claude Code supports no sandbox on native Windows. Its sandboxing guide sends such a machine to WSL2. There the read block alone limits shell commands. A program that opens files itself, such as a script, still reads every file of the user, the Plugin Copy and other Sessions included.
 
-None of these settings enters the Chain Key. Ascendo sets them. The author controls none of them.
+The network rules follow `allowedDomains`. That setting enters the Chain Key. Ascendo sets every other isolation setting itself. None of those enters the Chain Key.
 
 An agent Session and a Recording also have:
 
@@ -161,7 +161,7 @@ An agent Session and a Recording also have:
 
 Auto mode refuses an action that its safety check could not judge. The Session then ends with an error. Its Run is thus errored. An outage of the check therefore never lowers a score. The errors name each such action with the reason: `no_verdict` when the check gave no verdict, or `no_check_in_session` when the check did not run in the Session.
 
-`excludeDynamicSections` stays off. It would make the system prompt the same across paths. It would also move the context of the Session into the first user message. Claude Code never puts it there. The Runner keeps the working directory stable across Runs of a Session Key to help the Harness reuse the prefix.
+`excludeDynamicSections` stays off. It would make the system prompt the same across paths. It would also move the context of the Session into the first user message. Claude Code never puts it there. The Runner keeps the working directory stable across Runs of a Chain to help the Harness reuse the prefix.
 
 ## Judges
 
@@ -177,18 +177,18 @@ The main conversation omits blocks that Claude Code explicitly replaces. An inte
 
 Run IDs order the starts of one task even when an earlier start arrives late. A distinct dispatch identifies a resume when run IDs are unavailable. The original launch determines the parent thread unless Claude Code supplies the parent directly. Each event keeps its own Tool ID.
 
-The Harness retains the main session file and available agent files. The trace uses the stream for the current Session so a resumed conversation does not count earlier work twice. Task IDs identify subagents across resumes. Task starts and notifications retain their run IDs separately. A result keeps both its model-facing content and any native detail that the SDK supplies for that single result. An agent message keeps the parent Tool ID that Claude Code reported. The loaded Tool catalog resolves an MCP name only when the name identifies one Tool.
+The Harness reports the main session file and the available agent files. The Runner keeps them. The trace uses the stream for the current Session so a resumed conversation does not count earlier work twice. Task IDs identify subagents across resumes. Task starts and notifications retain their run IDs separately. A result keeps its model-facing content and whether the call was interrupted. An agent message keeps the parent Tool ID that Claude Code reported. The loaded Tool catalog resolves an MCP name only when the name identifies one Tool.
 
 The Harness completes the trace from several sources:
 
 - **Reasoning.** The trace keeps it only where the provider shows it. The number of reasoning tokens stays on the thread.
 - **Replies.** The stream reports a reply before it ends. Its token counts are too low at that point. The Harness therefore reads the final tokens and the stop reason from the history of the thread. A reply that stops for a Tool call is commentary. A reply that ends its turn is a final answer.
 - **Permissions.** The result of the Session lists every denied call. A separate message gives the reason. Each Tool result tells what allowed its call. The trace keeps the decision, its source, and its reason.
-- **Background subagents.** A subagent reports to the thread that started it through a task notification. The trace keeps the report in that thread and names the subagent as its sender.
+- **Background Subagents.** A subagent reports to the thread that started it through a task notification. The trace keeps the report in that thread and names the subagent as its sender.
 
 ## Recordings
 
-The history of a Recording is the session file of Claude Code as Claude Code wrote it. Claude Code writes a location of the Session in several spellings. The Harness names each of them for the placeholders of stored text:
+The history of a Recording is the session file of Claude Code. Only a printed credential is replaced in it. Claude Code writes a location of the Session in several spellings. The Harness names each of them for the placeholders of stored text:
 
 - the native path
 - the drive form `/c/Users/...` in the Git context of each tool call
@@ -206,7 +206,7 @@ The API reports on its first reply when it dropped thinking blocks from the hist
 
 ## Rate Limits
 
-A `rate_limit_event` whose status is `rejected` stops the Sessions of this Harness.
+A `rate_limit_event` whose status is `rejected` stops the Harness whose Runs the Session serves. When this Harness only casts the Votes, that is the Harness of the Runs.
 
 ## Sources
 

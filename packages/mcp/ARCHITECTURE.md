@@ -20,7 +20,9 @@ The working directory is the project root for the lifetime of the server. Relati
 | `set_pin`         | `harness` and optional `id`                                                                                                            | Selected report ID, start time, selection path, and Harness versions. Supply a unique report ID prefix to select a retained Pin or promote an eligible local report. Omit it to promote the latest eligible local report. |
 | `open_report`     | `harness` and optional `id`                                                                                                            | The page of one local report for the Report App. Offered only with HTML rendering. See the Report App below.                                                                                                              |
 
-Only allow `list_cases`, `run_suite`, and `clean_artifacts` to load trusted Suites. Each call executes Suite code in a fresh worker. A worker isolates module state but does not restrict access to the machine. Cleanup affects the entire project even when the Suite directory is overridden.
+Allow `list_cases`, `run_suite`, and `clean_artifacts` only for Suites that you trust. The first two run Suite code in a fresh worker. So does `clean_artifacts` with `unused` or `superseded`. A worker isolates module state but does not restrict access to the machine. Cleanup affects the entire project even when the Suite directory is overridden.
+
+`run_suite` holds the checkout while it runs. `list_cases`, `clean_artifacts`, and `set_pin` fail at once then.
 
 Successful calls return structured data and a text summary. Invalid arguments and Runner failures produce Tool errors. An unknown Tool produces a protocol error.
 

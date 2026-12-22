@@ -1,6 +1,6 @@
 # Observation
 
-A Session observes an on-demand Excerpt when its context can hold the Excerpt. It observes a Plugin Whole when Ascendo cannot tell which parts of the Plugin it reached. Ascendo never parses a command, a script, or a path. It matches the text of each tool call against strings that it computed itself. It assumes the whole Plugin wherever that match explains nothing. Over-invalidation is acceptable. A stale reuse is a bug. The one exception is a script that `dangerouslyDeclaredReads` declares. Its mention observes what the declaration says that it reads. The Session then records a Disclosure.
+A Session observes an on-demand Excerpt when its context can hold the Excerpt. It observes a Plugin Whole when Ascendo cannot tell which parts of the Plugin it reached. It decides this by matching the text of each tool call and its output against strings that it computed itself.
 
 ## Reads of a Session
 
@@ -40,7 +40,7 @@ A marker is the text that every Plugin of the place shares, such as `plugins/cac
 
 ## Normalization
 
-Each call, each marker, each path, and each file path pass through one normalization: Unicode NFC, lowercase, and one `/` for every run of `/` and `\`. The normalization is a loop over the characters without a regular expression. A JSON-escaped Windows path then reads like a POSIX path. A second copy of each call has every `%XX` escape decoded. A `file:` URL with `%2B` for `+` then matches. Both copies are scanned.
+Each call, each marker, each path, and each file path pass through one normalization: Unicode NFC, lowercase, and one `/` for every run of `/` and `\`. The normalization is a loop over the characters without a regular expression. A JSON-escaped Windows path then reads like a POSIX path. A second copy of each call and each output line has every `%XX` escape decoded. A `file:` URL with `%2B` for `+` then matches. Both copies are scanned.
 
 ## Matching
 
@@ -60,7 +60,7 @@ For each candidate:
 - Any other file that is not inert makes every loaded Plugin Whole (`file`). It can be a script or data that a script reads. Ascendo never analyses scripts. A mention that names declared and undeclared files together is `file`.
 - When nothing is collected, the candidate is Whole (`unexplained`). The text then names its Root, a directory, a glob before a file name, or a variable.
 
-The Disclosures of a Session are unique by Plugin, files, and cause. A Plugin that the Session observed Whole keeps no Excerpt and no Disclosure. Its full digest covers every Excerpt. Its reuse trusts no declaration. Ascendo cannot check a declaration. A declared script that reads a file outside its closure makes a reuse stale. The reporters therefore warn with each Disclosure.
+The Disclosures of a Session are unique by Plugin, files, and cause. A Plugin that the Session observed Whole keeps no Excerpt and no Disclosure. Its full digest covers every Excerpt. Its reuse trusts no declaration.
 
 A `cd` into a Plugin, a working directory inside it, and a relative path from there therefore make the Plugin Whole. What a `cd` does is never worked out.
 
