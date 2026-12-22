@@ -3,7 +3,6 @@ import { relative } from 'node:path';
 import { toPosix } from '@ascendo/adapter/paths';
 import { settledValue } from '@ascendo/adapter/settle';
 import { AscendoError } from '@ascendo/core';
-import type { Spell } from '@ascendo/core/harness';
 import type { RunRecord, InterruptedRun } from '@ascendo/reporter';
 
 import { caseChainKey, sessionKey, startAfter, worldStart, type Start } from './chain.ts';
@@ -22,7 +21,7 @@ import {
 } from './generation.ts';
 import { caseGrades, type GradedRun } from './grade/index.ts';
 import { gradeSession } from './grading.ts';
-import { locationsOf, scrubbedCauses } from './history/index.ts';
+import { locationsOf, replaceLocations, scrubbedCauses } from './history/index.ts';
 import { attemptPaths, type SessionPaths } from './homes.ts';
 import type { Invocation } from './invocation.ts';
 import { namedTriggers, triggersOf } from './invoked.ts';
@@ -359,9 +358,8 @@ async function runAttemptSession(
 		return await storeSession(
 			{
 				staging,
-				invocation: invocation.directory,
-				spell: invocation.sandbox.sessions.spell,
-				digests: invocation.digests,
+				invocation,
+				logs: invocation.store.logsOf(directory),
 			},
 			launched,
 		);
@@ -370,20 +368,19 @@ async function runAttemptSession(
 
 interface SessionTarget {
 	readonly staging: string;
-	/** The temporary directory of the invocation. */
-	readonly invocation: string;
-	readonly spell: Spell;
-	/** The current digest of each observation, which the stored observations carry. */
-	readonly digests: ReadonlyMap<string, string>;
+	readonly invocation: Invocation;
+	/** The directory of the raw logs of the attempt. */
+	readonly logs: string;
 }
 
 async function storeSession(
-	{ staging, invocation, spell, digests }: SessionTarget,
+	{ staging, logs, invocation: { directory, machine, restore, digests, sandbox } }: SessionTarget,
 	{ home, cwd, state, worlds, ddl, versions, plugins, agent }: Launched,
 ) {
+	const { spell, normalize } = sandbox.sessions;
 	const { outcome, session, changes, handlers } = agent;
 	const observed = observeSession(plugins, outcome.observed);
-	const locations = locationsOf({ invocation, cwd, home, state }, plugins, spell);
+	const locations = locationsOf({ invocation: directory, cwd, home, state }, plugins, spell);
 	const stored = {
 		ddl,
 		versions,
@@ -391,18 +388,20 @@ async function storeSession(
 		triggers: triggersOf(outcome.invoked),
 		changes,
 		observed: digestObserved(observed, handlers, digests),
-		...scrubbedCauses(observed, locations),
+		...scrubbedCauses(observed, scrub),
 	} satisfies StoredSession;
 	const [sessionWrite, evidenceWrite] = await Promise.allSettled([
-		writeSession(staging, {
-			messages: outcome.messages,
-			workspace: cwd,
-			worlds,
-			stored,
-			locations,
-		}),
-		writeEvidence(staging, agent, locations),
+		writeSession(
+			staging,
+			{ messages: outcome.messages, workspace: cwd, worlds, stored, scrub },
+			restore,
+		),
+		writeEvidence(staging, { ...agent, logs }, { normalize, scrub }),
 	]);
 	settledValue(evidenceWrite);
 	return settledValue(sessionWrite);
+
+	function scrub(text: string) {
+		return replaceLocations(text, locations, { ...machine, spell });
+	}
 }

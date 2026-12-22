@@ -11,7 +11,7 @@ import type {
 } from '@ascendo/core';
 import type { Writable } from 'type-fest';
 
-export const NORMALIZATION_VERSION = 4;
+export const NORMALIZATION_VERSION = 5;
 
 interface TraceInput extends Pick<Trace, 'messages' | 'skills' | 'calls' | 'dispatches'> {
 	readonly main?: string | undefined;

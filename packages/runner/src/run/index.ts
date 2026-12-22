@@ -1,3 +1,4 @@
+import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
 
 import { Memo } from '@ascendo/adapter/memo';
@@ -14,6 +15,7 @@ import { createTemplate } from './database.ts';
 import type { Case, Turn } from './discover/index.ts';
 import { observationDigests } from './generation.ts';
 import { codeDigests, graderSources, judgeDigests } from './grade/index.ts';
+import { restoreMachine } from './history/index.ts';
 import type { Invocation, ObservedCopy } from './invocation.ts';
 import { Ledger } from './ledger.ts';
 import { maxRunsOf, type Mode } from './mode.ts';
@@ -214,7 +216,6 @@ async function startHarness(
 ) {
 	const judgeHarness = judgeOf(harness);
 	const [run, judge] = await Promise.all([harness.version(), judgeHarness.version()]);
-	const versions = { run, judge };
 	const stop = new AbortController();
 	const halt = AbortSignal.any([signal, failure.signal, stop.signal]);
 	const host = {
@@ -227,12 +228,17 @@ async function startHarness(
 	const judges = judgeHarness === harness ? sessions : judgeHarness.start(host);
 	const plugins = harnessCopies(copies, harness.id);
 	const homes = join(directory, harness.id);
-	const store = new Store(root, harness.id);
+	const machine = { host: homedir(), project: root };
+	const store = new Store(root, harness.id, restore);
+
 	const settings = resolveSettings(harness, { concurrency, votes });
+
 	// The memo of Recordings calls back into the invocation that holds them.
 	const checked = new Map<TurnJob<Turn>, RecordingAssertion>();
 	const invocation: Invocation = {
 		root,
+		machine,
+		restore,
 		directory,
 		settings,
 		runtime: harness.runtime,
@@ -249,7 +255,7 @@ async function startHarness(
 		judges: join(homes, '+judges'),
 		recordingCopies: join(homes, '+recordings'),
 		signal: halt,
-		versions,
+		versions: { run, judge },
 		templates,
 		listings,
 		starts,
@@ -264,6 +270,9 @@ async function startHarness(
 			return result;
 		}),
 	};
+	function restore(text: string) {
+		return restoreMachine(text, { ...machine, spell: sessions.spell });
+	}
 
 	const chains = planChains({
 		cases,

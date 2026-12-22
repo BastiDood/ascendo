@@ -12,7 +12,7 @@ import { logsDirectory, storeDirectory } from '#artifacts.ts';
 
 import type { Condition } from './condition.ts';
 import { Change, MESSAGES } from './evidence-files.ts';
-import { ifExists, move, readJson, removeTree, writeJson } from './files.ts';
+import { ifExists, move, readJson, readStored, removeTree, writeJson } from './files.ts';
 import {
 	numbersAmong,
 	ObservedDigests,
@@ -25,7 +25,7 @@ import {
 } from './generation.ts';
 import type { Judged } from './grade/index.ts';
 import { Score } from './grade/score.ts';
-import { readRecordingMeta, replaceLocations, type Locations } from './history/index.ts';
+import { readRecordingMeta, type PathMap } from './history/index.ts';
 import { forEachInPool } from './pool/index.ts';
 import { SessionDescription, statusOf } from './session.ts';
 import { workspaceOf, writeWorldState, type WorldState } from './snapshot.ts';
@@ -130,8 +130,11 @@ export class Store {
 	 * an interrupted write.
 	 */
 	readonly staging: string;
+	readonly #restore: PathMap;
 
-	constructor(root: string, harness: string) {
+	/** Only a reader that shows the paths of a session needs `restore`. */
+	constructor(root: string, harness: string, restore: PathMap = text => text) {
+		this.#restore = restore;
 		this.#store = storeDirectory(root, harness);
 		this.#logs = join(logsDirectory(root), harness);
 		this.#sessions = join(this.#store, 'sessions');
@@ -204,9 +207,9 @@ export class Store {
 		return join(this.#plans, `${key}${PLAN}`);
 	}
 
-	static async readMessages(directory: string) {
+	static async readMessages(directory: string, restore: PathMap) {
 		const text = await readFile(join(directory, MESSAGES), 'utf8');
-		return text
+		return restore(text)
 			.split('\n')
 			.filter(line => line !== '')
 			.map(line => StoredMessage.parse(JSON.parse(line)));
@@ -214,7 +217,11 @@ export class Store {
 
 	/** What graders and judges read: the final workspace and the normalized transcript. */
 	static evidence(directory: string) {
-		return { transcript: join(directory, MESSAGES), workspace: workspaceOf(directory) };
+		return {
+			directory,
+			transcript: join(directory, MESSAGES),
+			workspace: workspaceOf(directory),
+		};
 	}
 
 	attemptDirectory(generation: Generation, attempt: number) {
@@ -268,7 +275,11 @@ export class Store {
 				const generation = join(directory, number.toString());
 				return {
 					number,
-					attempts: await readAttempts(generation, await entriesOf(generation)),
+					attempts: await readAttempts(
+						generation,
+						await entriesOf(generation),
+						this.#restore,
+					),
 				} satisfies StoredGeneration;
 			}),
 		);
@@ -281,6 +292,7 @@ export class Store {
 		return await readAttempts(
 			directory,
 			entries.values().filter(({ name }) => !known.has(Number(name))),
+			this.#restore,
 		);
 	}
 
@@ -391,11 +403,12 @@ function generationDirectory(kind: string, { chain, number }: Generation) {
 	return join(kind, chain, number.toString());
 }
 
-async function readAttempts(generation: string, entries: Iterable<Dirent>) {
+async function readAttempts(generation: string, entries: Iterable<Dirent>, restore: PathMap) {
 	const attempts = numbersAmong(entries);
 	return await Promise.all(
 		attempts.map(
-			async attempt => await readAttempt(join(generation, attempt.toString()), attempt),
+			async attempt =>
+				await readAttempt(join(generation, attempt.toString()), attempt, restore),
 		),
 	);
 }
@@ -407,8 +420,8 @@ async function entriesOf(directory: string) {
 }
 
 /** An attempt whose `session.json` is unreadable observed something unknown, which no generation reuses. */
-async function readAttempt(directory: string, attempt: number) {
-	const session = await readJson(join(directory, SESSION), StoredSession);
+async function readAttempt(directory: string, attempt: number, restore: PathMap) {
+	const session = await readStored(join(directory, SESSION), StoredSession, restore);
 	if (typeof session === 'undefined') {
 		return { attempt, completed: false } satisfies StoredSessionAttempt;
 	}
@@ -422,22 +435,23 @@ async function readAttempt(directory: string, attempt: number) {
 export interface FinishedSession extends WorldState {
 	readonly messages: readonly Message[];
 	readonly stored: StoredSession;
-	/** Every stored file of the attempt is scrubbed of them, so that it names no path of the session. */
-	readonly locations: Locations;
+	/** Every stored file of the attempt passes through it. */
+	readonly scrub: PathMap;
 }
 
 /** The stored session as a later invocation reads it back. A fresh run then reports the same data as its reuse. */
 export async function writeSession(
 	staging: string,
-	{ messages, stored, locations, ...state }: FinishedSession,
+	{ messages, stored, scrub, ...state }: FinishedSession,
+	restore: PathMap,
 ) {
-	const session = replaceLocations(jsonOf(stored), locations);
+	const session = scrub(jsonOf(stored));
 	await settleAll([
-		writeMessages(staging, messages, locations),
+		writeMessages(staging, messages, scrub),
 		writeFile(join(staging, SESSION), session),
 		writeWorldState(staging, state),
 	]);
-	return StoredSession.parse(JSON.parse(session));
+	return StoredSession.parse(JSON.parse(restore(session)));
 }
 
 function jsonOf(value: StoredSession) {
@@ -447,10 +461,10 @@ function jsonOf(value: StoredSession) {
 export async function writeMessages(
 	directory: string,
 	messages: readonly Message[],
-	locations: Locations,
+	scrub: PathMap,
 ) {
 	const transcript = messages.map(message => `${JSON.stringify(message)}\n`).join('');
-	await writeFile(join(directory, MESSAGES), replaceLocations(transcript, locations));
+	await writeFile(join(directory, MESSAGES), scrub(transcript));
 }
 
 /**

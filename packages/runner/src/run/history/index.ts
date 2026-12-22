@@ -1,7 +1,6 @@
 import { constants, cp, readFile, writeFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 
-import { replaceLocations, type Locations } from '@ascendo/adapter/recording';
 import { settleAll } from '@ascendo/adapter/settle';
 import type { Writable } from 'type-fest';
 import { z } from 'zod';
@@ -36,6 +35,7 @@ const Meta = z.strictObject({
 	/** Each mention of scripts that `dangerouslyDeclaredReads` declares in the recording session. */
 	disclosed: z.array(StoredDisclosure).readonly(),
 });
+const Causes = Meta.pick({ pessimized: true, disclosed: true });
 type RecordingMeta = z.infer<typeof Meta>;
 
 const SESSION = 'session.jsonl';
@@ -154,7 +154,27 @@ export async function readSession(directory: string) {
 	return await readFile(join(directory, SESSION), 'utf8');
 }
 
-export { locationsOf, replaceLocations, type Locations } from '@ascendo/adapter/recording';
+export {
+	locationsOf,
+	replaceLocations,
+	restoreMachine,
+	type Machine,
+} from '@ascendo/adapter/recording';
+
+/**
+ * Replaces directories in a text. Every writer of the Store hides those of the session and of the user
+ * behind placeholders. Every reader puts those of its own user back.
+ */
+export type PathMap = (text: string) => string;
+
+/** Gives the causes of a stored recording the directories of the user who reads them. */
+export function restoreCauses(
+	{ pessimized, disclosed, ...recording }: Recording,
+	restore: PathMap,
+) {
+	const text = restore(JSON.stringify({ pessimized, disclosed }));
+	return { ...recording, ...Causes.parse(JSON.parse(text)) } satisfies Recording;
+}
 
 /**
  * The pessimizations and the disclosures with the text of each cause scrubbed of the locations. A
@@ -163,7 +183,7 @@ export { locationsOf, replaceLocations, type Locations } from '@ascendo/adapter/
  */
 export function scrubbedCauses(
 	{ pessimized, disclosed }: Pick<Observed, 'pessimized' | 'disclosed'>,
-	locations: Locations,
+	scrub: PathMap,
 ) {
 	// A cause that pessimizes every plugin repeats once per plugin. Each distinct text is scrubbed once.
 	const texts = new Map<string, string>();
@@ -187,7 +207,7 @@ export function scrubbedCauses(
 	function scrubbedCause({ kind, text }: Cause) {
 		return {
 			kind,
-			text: texts.getOrInsertComputed(text, () => replaceLocations(text, locations)),
+			text: texts.getOrInsertComputed(text, () => scrub(text)),
 		};
 	}
 }

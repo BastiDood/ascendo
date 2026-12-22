@@ -1,3 +1,4 @@
+import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { once, settledValue } from '@ascendo/adapter/settle';
@@ -6,7 +7,7 @@ import type { JsonValue } from 'type-fest';
 
 import type { Case, CodeCheck, Rubric, Turn } from './discover/index.ts';
 import { readEvidence } from './evidence.ts';
-import { readJson, readUnless, replaceDirectory, writeJson } from './files.ts';
+import { readStored, readUnless, replaceDirectory } from './files.ts';
 import {
 	GraderError,
 	castJudge,
@@ -17,6 +18,7 @@ import {
 	type PreparedEvidence,
 	type GradedRun,
 } from './grade/index.ts';
+import { locationsOf, replaceLocations, restoreMachine, type PathMap } from './history/index.ts';
 import { nameOf, sessionPathsOf } from './homes.ts';
 import type { Invocation } from './invocation.ts';
 import { votePriority, type Chain, type TurnJob } from './plan/index.ts';
@@ -80,7 +82,7 @@ export async function gradeSession(input: GradeInput, changes: StoredSession['ch
 
 async function evaluate(graded: GradeTarget, changes: StoredSession['changes']) {
 	const { job, invocation, directory, key } = graded;
-	const session = once(async () => await readSession(graded));
+	const session = once(async () => await readSession(graded, invocation.restore));
 	const inputs = job.subject.judges.length === 0 ? null : await prepare();
 	const [judging, checking] = await Promise.allSettled([
 		judgeAll(),
@@ -99,7 +101,8 @@ async function evaluate(graded: GradeTarget, changes: StoredSession['changes']) 
 	};
 
 	async function prepare() {
-		const { trace, transcripts } = await session();
+		// The key of a Judge must be the same on every machine. It thus reads the placeholders.
+		const { trace, digest } = await readSession(graded, text => text);
 		const { sandbox } = invocation;
 		const databases = await databaseEvidence({
 			ddl: graded.ddl,
@@ -110,14 +113,11 @@ async function evaluate(graded: GradeTarget, changes: StoredSession['changes']) 
 
 		return {
 			...Store.evidence(directory),
-			target: sessionPathsOf(
-				join(invocation.judges, `${nameOf(key)}-${graded.run.attempt}`),
-				'+run',
-			),
+			target: judgePathsOf(invocation, key, graded.run),
 			session: key,
 			databases,
 			trace,
-			transcripts: await transcripts(),
+			digest,
 		};
 	}
 
@@ -130,6 +130,33 @@ async function evaluate(graded: GradeTarget, changes: StoredSession['changes']) 
 			job.subject.judges.map(async judge => await judgeAttempt(graded, evidence, judge)),
 		);
 	}
+}
+
+type GradingSession = Awaited<ReturnType<typeof readSession>>;
+
+async function readSession(
+	{ invocation: { servers: suite }, directory }: GradeTarget,
+	restore: PathMap,
+) {
+	const [messages, { main, calls, skills, activity, dispatches, digest }] = await Promise.all([
+		Store.readMessages(directory, restore),
+		readEvidence(directory, restore),
+	]);
+	return {
+		servers: Object.keys(calls),
+		digest,
+		trace: createTrace({
+			activity,
+			main,
+			dispatches,
+			messages,
+			calls: suiteCalls(
+				suite.values().map(({ server }) => server),
+				calls,
+			),
+			skills,
+		}),
+	};
 }
 
 /** Only a code Grader that runs needs databases. Close them when all checks settle. */
@@ -155,34 +182,10 @@ async function checkAttempt(
 	}
 }
 
-/** Keep each Grader failure. Cancellation and infrastructure failures propagate. */
-async function collectGrades<T>(tasks: Promise<T>[]) {
-	const values: T[] = [];
-	const errors: GraderError[] = [];
-	for (const result of await Promise.allSettled(tasks)) {
-		if (result.status === 'fulfilled') {
-			values.push(result.value);
-		} else {
-			const error: unknown = result.reason;
-			if (!(error instanceof GraderError)) throw error;
-			errors.push(error);
-		}
-	}
-	return { values, errors };
-}
-
-async function gradeEntry(
-	{ invocation: { codeDigests }, job, directory, key }: GradeTarget,
-	id: string,
-) {
-	const { keys } = await codeDigests.checks.get(job.subject).get(id);
-	return Store.grade(directory, keys.get(key));
-}
-
 async function openContext(
-	{ invocation: { servers: suite }, snapshots: images, directory }: GradeTarget,
+	{ invocation: { runtime, servers: suite }, snapshots: images, directory }: GradeTarget,
 	disposables: AsyncDisposableStack,
-	{ native, trace, servers }: GradingSession,
+	{ trace, servers }: GradingSession,
 	changes: StoredSession['changes'],
 ) {
 	const snapshots = await Promise.all(
@@ -200,41 +203,35 @@ async function openContext(
 
 	const { workspace } = Store.evidence(directory);
 	return {
-		runtime: native.runtime,
-		native,
+		runtime,
 		trace,
 		workspace: { root: workspace, changes },
 		db: Object.fromEntries(databases),
 	} satisfies GradeContext;
 }
 
-type GradingSession = Awaited<ReturnType<typeof readSession>>;
+async function gradeEntry(
+	{ invocation: { codeDigests }, job, directory, key }: GradeTarget,
+	id: string,
+) {
+	const { keys } = await codeDigests.checks.get(job.subject).get(id);
+	return Store.grade(directory, keys.get(key));
+}
 
-async function readSession({
-	invocation: { servers: suite, sandbox, scheduler },
-	directory,
-}: GradeTarget) {
-	const [messages, { open, calls, skills, tools, dispatches, transcripts }] = await Promise.all([
-		Store.readMessages(directory),
-		readEvidence(scheduler.sources, directory),
-	]);
-	const { native, activity } = await sandbox.sessions.evidence(open, tools);
-	return {
-		native,
-		servers: Object.keys(calls),
-		transcripts,
-		trace: createTrace({
-			activity,
-			main: native.main,
-			dispatches,
-			messages,
-			calls: suiteCalls(
-				suite.values().map(({ server }) => server),
-				calls,
-			),
-			skills,
-		}),
-	};
+/** Keep each Grader failure. Cancellation and infrastructure failures propagate. */
+async function collectGrades<T>(tasks: Promise<T>[]) {
+	const values: T[] = [];
+	const errors: GraderError[] = [];
+	for (const result of await Promise.allSettled(tasks)) {
+		if (result.status === 'fulfilled') {
+			values.push(result.value);
+		} else {
+			const error: unknown = result.reason;
+			if (!(error instanceof GraderError)) throw error;
+			errors.push(error);
+		}
+	}
+	return { values, errors };
 }
 
 async function judgeAttempt(graded: GradeTarget, evidence: PreparedEvidence, judge: Rubric) {
@@ -286,20 +283,42 @@ async function judgeAttempt(graded: GradeTarget, evidence: PreparedEvidence, jud
 
 /** A fresh session has no stored step, so that every step fills its entry. */
 async function readOrFill<Value extends JsonValue>(
-	{ fresh, invocation }: Pick<GradeTarget, 'fresh' | 'invocation'>,
+	{ fresh, invocation, key, run }: Pick<GradeTarget, 'fresh' | 'invocation' | 'key' | 'run'>,
 	{ directory, file, schema }: Entry<Value>,
 	fill: () => Promise<Value>,
 ) {
+	// The Votes can come from another Harness than the session.
+	const machine = { ...invocation.machine, spell: invocation.sandbox.judges.spell };
 	const cached = await readUnless(
 		fresh,
-		async () => await readJson(join(directory, file), schema),
+		async () => await readStored(join(directory, file), schema, restore),
 	);
 	if (typeof cached !== 'undefined') return { value: cached, cached: true };
 
 	const value = await replaceDirectory(invocation.store.staging, directory, async staging => {
-		const filled = await fill();
-		await writeJson(join(staging, file), filled);
-		return filled;
+		// A rationale can name the workspace copy of the Grader or the directory of a Vote.
+		const text = replaceLocations(
+			`${JSON.stringify(await fill())}\n`,
+			gradingLocations(invocation, key, run),
+			machine,
+		);
+		await writeFile(join(staging, file), text);
+		return schema.parse(JSON.parse(restore(text)));
 	});
 	return { value, cached: false };
+
+	function restore(text: string) {
+		return restoreMachine(text, machine);
+	}
+}
+
+function gradingLocations(invocation: Invocation, key: string, run: GradedRun) {
+	const { directory, sandbox } = invocation;
+	const { cwd, home, state } = judgePathsOf(invocation, key, run);
+	return locationsOf({ invocation: directory, cwd, home, state }, [], sandbox.judges.spell);
+}
+
+/** The Votes of one Attempt share these directories. */
+function judgePathsOf({ judges }: Pick<Invocation, 'judges'>, key: string, { attempt }: GradedRun) {
+	return sessionPathsOf(join(judges, `${nameOf(key)}-${attempt}`), '+run');
 }

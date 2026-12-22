@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { locationsOf, scrubbedCauses } from './index.ts';
+import { locationsOf, replaceLocations, scrubbedCauses } from './index.ts';
 
 const INVOCATION = String.raw`C:\Temp\ascendo-abc`;
 const HOME = String.raw`${INVOCATION}\codex\agents\0fb5`;
@@ -30,7 +30,7 @@ describe(scrubbedCauses, () => {
 				],
 				disclosed: [],
 			},
-			locations,
+			scrub,
 		);
 
 		expect(pessimized).toStrictEqual([
@@ -63,7 +63,7 @@ describe(scrubbedCauses, () => {
 				],
 				disclosed: [],
 			},
-			locations,
+			scrub,
 		);
 
 		expect(scrubbed).toStrictEqual({
@@ -91,7 +91,7 @@ describe(scrubbedCauses, () => {
 					},
 				],
 			},
-			locations,
+			scrub,
 		);
 
 		expect(disclosed).toStrictEqual([
@@ -106,3 +106,8 @@ describe(scrubbedCauses, () => {
 		]);
 	});
 });
+
+function scrub(text: string) {
+	const machine = { host: '/home/ana', project: '/home/ana/app', spell: () => ({}) };
+	return replaceLocations(text, locations, machine);
+}

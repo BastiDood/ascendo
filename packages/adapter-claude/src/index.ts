@@ -1,13 +1,10 @@
 import { homedir, tmpdir } from 'node:os';
 
 import { packageVersion } from '@ascendo/adapter/version';
-import type { NativeSources } from '@ascendo/core';
 import type { Harness } from '@ascendo/core/harness';
-import type { Writable } from 'type-fest';
 
 import { runAgent } from './agent/index.ts';
 import { credentialsFrom, secretOf } from './credentials.ts';
-import { decode, type ClaudeEntry } from './entries.ts';
 import { runJudge } from './judge.ts';
 import { normalize } from './normalize.ts';
 import { scope } from './plugin/scope.ts';
@@ -17,12 +14,8 @@ import { spellIn } from './spellings.ts';
 declare module '@ascendo/core' {
 	interface Runtimes {
 		/** Claude Code, whose built-in tools graders name under `claude`. */
-		readonly claude: ClaudeEntry;
+		readonly claude: true;
 	}
-}
-
-interface ClaudeNative extends Writable<NativeSources<ClaudeEntry>> {
-	runtime: 'claude';
 }
 
 export interface ClaudeOptions extends ClaudeSettings {
@@ -61,11 +54,7 @@ export function claude({ id = 'claude', judge, ...given }: ClaudeOptions) {
 			const sandbox = { credentials, onRateLimit, settings, spell, machine };
 			const judgeSandbox = { ...sandbox, settings: voting };
 			return {
-				async evidence(open, tools) {
-					const native: ClaudeNative = { ...open(decode), runtime: 'claude' };
-					const activity = await normalize(native, tools);
-					return { native, activity };
-				},
+				normalize,
 				agent: async run => await runAgent(sandbox, run),
 				judge: async run => await runJudge(judgeSandbox, run),
 				credential: secretOf(credentials),

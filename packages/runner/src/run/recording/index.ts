@@ -6,7 +6,7 @@ import { turnKey, type Turn } from '#run/discover/index.ts';
 import { GRADING_FILES } from '#run/evidence-files.ts';
 import { chooseGeneration, type Generation } from '#run/generation.ts';
 import { gradeSession } from '#run/grading.ts';
-import { copyRecording, openRecording, type Recording } from '#run/history/index.ts';
+import { copyRecording, openRecording, restoreCauses, type Recording } from '#run/history/index.ts';
 import { nameOf, sessionPathsOf } from '#run/homes.ts';
 import type { Invocation } from '#run/invocation.ts';
 import { lockChain } from '#run/lock/index.ts';
@@ -55,13 +55,14 @@ export async function recordTurn(
 	const chosen = stored.find(({ number }) => number === generation.number);
 	const existing = await openRecording(directory, servers, chosen?.meta);
 
-	const recording =
+	const kept =
 		existing ??
 		(await invocation.scheduler.run(job.priority, invocation.signal, async () => {
 			const paths = sessionPathsOf(join(invocation.agents, nameOf(key)), '+workspace');
 			return await record(invocation, job, { start, directory, paths });
 		}));
 
+	const recording = restoreCauses(kept, invocation.restore);
 	const assertion =
 		turn.graders.length + turn.judges.length === 0
 			? null

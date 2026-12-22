@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { replaceLocations, restore, scrubRecording } from './index.ts';
+import { replaceLocations, restore, restoreMachine, scrubRecording } from './index.ts';
 
 const INVOCATION = String.raw`C:\Temp\ascendo-abc`;
 const HOME = String.raw`${INVOCATION}\claude\+agents\0fb5`;
@@ -20,19 +20,65 @@ const recorded = {
 	session: '5b3f2c1a-8d4e-4f6b-9a7c-2e1d0f9b8a6c',
 };
 
+const machine = { host: '/home/ana', project: '/home/ana/app', spell: () => ({}) };
+
 describe(replaceLocations, () => {
 	test('scrubs a Windows location inside serialized function arguments', () => {
 		expect.assertions(1);
 		const nested = ESCAPED_HOME.replaceAll('\\', String.raw`\\`);
-		expect(replaceLocations(nested, recorded)).toBe('{{ascendo:home}}');
+		expect(replaceLocations(nested, recorded, machine)).toBe('{{ascendo:home}}');
 	});
 
 	test('keeps literal prefixes readable in stored evidence', () => {
 		expect.assertions(1);
 
-		expect(replaceLocations(`{{ascendo:home}} {{ascendo::cwd}} ${HOME}`, recorded)).toBe(
-			'{{ascendo:home}} {{ascendo::cwd}} {{ascendo:home}}',
-		);
+		expect(
+			replaceLocations(`{{ascendo:home}} {{ascendo::cwd}} ${HOME}`, recorded, machine),
+		).toBe('{{ascendo:home}} {{ascendo::cwd}} {{ascendo:home}}');
+	});
+});
+
+describe(restoreMachine, () => {
+	const session = {
+		invocation: { path: String.raw`C:\Users\Ana\Temp\ascendo-a`, aliases: {} },
+		cwd: { path: String.raw`C:\Users\Ana\Temp\ascendo-a\h\w`, aliases: {} },
+		home: { path: String.raw`C:\Users\Ana\Temp\ascendo-a\h`, aliases: {} },
+		plugins: {},
+	};
+	const ana = {
+		host: String.raw`C:\Users\Ana`,
+		project: String.raw`C:\Users\Ana\work\app`,
+		spell: (path: string) => ({ drive: path.replace('C:', '/c').replaceAll('\\', '/') }),
+	};
+
+	test('gives each spelling back as it was', () => {
+		expect.assertions(2);
+
+		const stored = JSON.stringify({
+			native: String.raw`${ana.project}\evals`,
+			posix: 'C:/Users/Ana/.ssh/config',
+			drive: '/c/Users/Ana/notes.md',
+			nested: JSON.stringify({ path: ana.host }),
+		});
+		const scrubbed = replaceLocations(stored, session, ana);
+		expect(scrubbed).not.toContain('Ana');
+		expect(restoreMachine(scrubbed, ana)).toBe(stored);
+	});
+
+	test('gives another user the directories of that user', () => {
+		expect.assertions(1);
+
+		const scrubbed = replaceLocations('"C:/Users/Ana/work/app/a.md"', session, ana);
+		const lee = { host: '/home/lee', project: '/home/lee/app', spell: () => ({}) };
+		expect(restoreMachine(scrubbed, lee)).toBe('"/home/lee/app/a.md"');
+	});
+
+	test('keeps text that only resembles a home or a project without a user', () => {
+		expect.assertions(1);
+
+		const text = 'GET https://example.com/app/root /rootfs';
+		const container = { host: '/root', project: '/app', spell: () => ({}) };
+		expect(replaceLocations(text, session, container)).toBe(text);
 	});
 });
 

@@ -180,65 +180,77 @@ test('keeps emission order when the original launch arrives after a resume', () 
 	]);
 });
 
-test('keeps unfamiliar blocks without shifting recognized requests', () => {
-	expect.assertions(3);
+test('keeps the place of an unfamiliar block without its bytes', () => {
+	expect.assertions(2);
 
 	const extra = { type: 'new_block', details: { count: 3 } };
 	const request = { type: 'tool_use', id: 'r', name: 'Read', input: { file_path: '' } };
 	const value = { type: 'assistant', message: { content: [extra, request] } };
-	const decoded = decode(value);
-	const { events } = claudeActivity({ main: 'root', log: [decoded], tools: [] });
-	expect(decoded.value).toBe(value);
+	const { events } = claudeActivity({ main: 'root', log: [decode(value)], tools: [] });
 	expect(events).toMatchObject([
-		{ kind: 'content', content: { type: 'native', value: extra } },
+		{ kind: 'content', content: { type: 'opaque', tag: 'new_block' } },
 		{ kind: 'request', position: { block: 1 }, toolUseId: 'r', input: { file_path: '' } },
 	]);
 	expect(events.at(-1)).not.toHaveProperty('actions');
 });
 
-test('keeps the native result separate from what the model saw', () => {
-	expect.assertions(1);
-
-	const value = {
-		type: 'user',
-		tool_use_result: { totalTokens: 42 },
-		message: {
-			content: [
-				{ type: 'text', text: 'Context' },
-				{ type: 'tool_result', tool_use_id: 'launch', content: 'Done.' },
-			],
-		},
-	};
-
-	const { events } = claudeActivity({ main: 'main', log: [decode(value)], tools: [] });
-	expect(events).toMatchObject([
-		{ kind: 'content' },
-		{ kind: 'completion', output: 'Done.', nativeResult: { totalTokens: 42 } },
-	]);
-});
-
-test('keeps ambiguous structured output on the native message alone', () => {
+test('keeps the names of loaded tools and points to the image that a read returned', () => {
 	expect.assertions(3);
 
-	const value = {
-		type: 'user',
-		tool_use_result: { totalTokens: 42 },
+	const image = {
+		type: 'image',
+		source: { type: 'base64', media_type: 'image/png', data: 'aGVsbG8=' },
+	};
+	const read = {
+		type: 'assistant',
 		message: {
 			content: [
-				{ type: 'tool_result', tool_use_id: 'first' },
-				{ type: 'tool_result', tool_use_id: 'second' },
+				{
+					type: 'tool_use',
+					id: 'read',
+					name: 'Read',
+					input: { file_path: String.raw`C:\work\chart.png` },
+				},
+			],
+		},
+	};
+	const value = {
+		type: 'user',
+		tool_use_result: { file: { base64: 'aGVsbG8=' } },
+		message: {
+			content: [
+				{
+					type: 'tool_result',
+					tool_use_id: 'read',
+					content: [
+						{ type: 'text', text: 'Page 1' },
+						{ type: 'tool_reference', tool_name: 'mcp__data__query' },
+						image,
+					],
+				},
 			],
 		},
 	};
 
-	const entry = decode(value);
-	const { events } = claudeActivity({ main: 'main', log: [entry], tools: [] });
-	expect(entry.value).toStrictEqual(value);
+	const { events, blobs } = claudeActivity({
+		main: 'main',
+		log: [decode(read), decode(value)],
+		tools: [],
+	});
+	const [[path, bytes] = []] = blobs;
 	expect(events).toMatchObject([
-		{ kind: 'completion', toolUseId: 'first' },
-		{ kind: 'completion', toolUseId: 'second' },
+		{ kind: 'request' },
+		{
+			kind: 'completion',
+			output: [
+				{ type: 'text', text: 'Page 1' },
+				{ type: 'structured', value: { tool: 'mcp__data__query' } },
+				{ type: 'blob', path, name: 'chart.png', mediaType: 'image/png', bytes: 5 },
+			],
+		},
 	]);
-	expect(events.filter(event => 'nativeResult' in event)).toHaveLength(0);
+	expect(path?.endsWith('.png')).toBe(true);
+	expect(String(bytes)).toBe('hello');
 });
 
 test('keeps an unresolved child request without inventing a thread', () => {

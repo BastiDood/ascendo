@@ -7,6 +7,8 @@ import type { Condition } from './condition.ts';
 import type { DatabaseTemplate } from './database.ts';
 import type { Case, Turn } from './discover/index.ts';
 import type { CodeDigests, JudgeDigests } from './grade/index.ts';
+/** A copy of a plugin with its plugin scope for the harness. Observation finds its files through the trie and their excerpts through the index. */
+import type { Machine, PathMap } from './history/index.ts';
 import type { ExcerptIndex } from './observe/index.ts';
 import type { PathTrie } from './observe/mention.ts';
 import type { Chain, TurnJob } from './plan/index.ts';
@@ -19,7 +21,6 @@ import type { HarnessVersions } from './stale.ts';
 import type { StartCopy, StartOrigin } from './starts.ts';
 import type { ChainGeneration, Store } from './store.ts';
 
-/** A copy of a plugin with its plugin scope for the harness. Observation finds its files through the trie and their excerpts through the index. */
 export interface ObservedCopy extends ScopedCopy {
 	readonly trie: PathTrie;
 	readonly index: ExcerptIndex;
@@ -36,6 +37,10 @@ export interface DigestedServer {
 export interface Invocation {
 	/** The project directory, which holds `.ascendo/`. */
 	readonly root: string;
+	/** The directories of the user. The evidence of the Store names neither. */
+	readonly machine: Pick<Machine, 'host' | 'project'>;
+	/** Puts them back into what the Store keeps of a session. */
+	readonly restore: PathMap;
 	/** The temporary directory of the invocation, which holds the plugin copy and every home. */
 	readonly directory: string;
 	readonly settings: Settings;

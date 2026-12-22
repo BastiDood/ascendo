@@ -94,6 +94,8 @@ test('the final library retains Turn mutations and combined schema sources acros
 
 	const transcript = join(directory, 'messages.jsonl');
 	await writeFile(transcript, '');
+	const events = join(directory, 'events.jsonl');
+	await writeFile(events, '');
 
 	const shared = prepareEvidence(scope, {
 		transcript,
@@ -101,7 +103,8 @@ test('the final library retains Turn mutations and combined schema sources acros
 		target: sessionPathsOf(join(temp.path, 'judge'), '+run'),
 		databases: evidence,
 		session: 'session',
-		transcripts: [],
+		directory,
+		digest: 'events',
 		trace: createTrace({
 			main: 'root',
 			messages: [],
@@ -113,12 +116,14 @@ test('the final library retains Turn mutations and combined schema sources acros
 	});
 	const { cwd } = await shared.paths();
 
-	await expect(readdir(cwd)).resolves.toContain('+transcript.jsonl');
+	await expect(readdir(cwd)).resolves.toStrictEqual(
+		expect.arrayContaining(['+transcript.jsonl', '+events.jsonl']),
+	);
 	await expect(readdir(join(cwd, '+databases'))).resolves.toStrictEqual(['0']);
 
 	const index: unknown = JSON.parse(await readFile(join(cwd, '+evidence.json'), 'utf8'));
 	expect(index).toMatchObject({
-		current: { native: { available: true }, calls: { available: true, value: '+calls.jsonl' } },
+		current: { events: '+events.jsonl', calls: '+calls.jsonl' },
 		ancestors: { available: false },
 		databases: evidence.databases,
 	});

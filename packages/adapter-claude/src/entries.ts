@@ -1,40 +1,39 @@
+import { listsTag, openUnion } from '@ascendo/adapter/evidence';
 import { z } from 'zod';
 
 const Value = z.json();
+const Text = z.looseObject({ type: z.literal('text'), text: z.string() });
+const Source = z.discriminatedUnion('type', [
+	z.looseObject({ type: z.literal('base64'), media_type: z.string(), data: z.string() }),
+]);
+/** An image or a document for the model. A URL or a file ID holds no bytes. */
+const File = z
+	.looseObject({
+		type: z.enum(['image', 'document']),
+		title: z.string().nullish(),
+		source: openUnion(Source),
+	})
+	.catchall(Value);
+const ResultPart = z.discriminatedUnion('type', [
+	Text,
+	File,
+	// A search for deferred tools returns one reference for each tool that it loads.
+	z.looseObject({ type: z.literal('tool_reference'), tool_name: z.string() }),
+]);
 const Block = z.discriminatedUnion('type', [
 	z.looseObject({ type: z.literal('tool_use'), id: z.string(), name: z.string(), input: Value }),
 	z.looseObject({
 		type: z.literal('tool_result'),
 		tool_use_id: z.string(),
-		content: Value.exactOptional(),
+		content: z.union([z.string(), z.array(openUnion(ResultPart))]).exactOptional(),
 		is_error: z.boolean().nullish(),
 	}),
-	z.looseObject({ type: z.literal('text'), text: z.string() }),
+	Text,
+	File,
 	z.looseObject({ type: z.literal('thinking'), thinking: z.string() }),
 ]);
 
-const Entry = z.discriminatedUnion('type', [
-	z.looseObject({
-		type: z.enum(['assistant', 'user']),
-		message: z.looseObject({
-			id: z.string().nullish(),
-			// Preserve the position of an unfamiliar block without dropping its siblings.
-			content: z.union([
-				z.string(),
-				z.array(
-					z.union([
-						Block,
-						Value.transform(value => ({ type: 'unknown' as const, value })),
-					]),
-				),
-			]),
-		}),
-		parent_tool_use_id: z.string().nullish(),
-		agent_id: z.string().nullish(),
-		subagent_type: z.string().nullish(),
-		timestamp: z.string().nullish(),
-		tool_use_result: Value.exactOptional(),
-	}),
+const SystemEntry = z.discriminatedUnion('subtype', [
 	z.looseObject({
 		type: z.literal('system'),
 		subtype: z.enum(['task_started', 'task_notification']),
@@ -48,40 +47,32 @@ const Entry = z.discriminatedUnion('type', [
 		status: z.string().nullish(),
 	}),
 ]);
-type Entry = z.infer<typeof Entry>;
+
+const Entry = z.discriminatedUnion('type', [
+	z.looseObject({
+		type: z.enum(['assistant', 'user']),
+		message: z.looseObject({
+			id: z.string().nullish(),
+			content: z.union([z.string(), z.array(openUnion(Block))]),
+		}),
+		parent_tool_use_id: z.string().nullish(),
+		agent_id: z.string().nullish(),
+		subagent_type: z.string().nullish(),
+		timestamp: z.string().nullish(),
+	}),
+]);
+const Tagged = z.looseObject({ type: z.string(), subtype: z.string().nullish() });
 
 export type ClaudeEntry = ReturnType<typeof decode>;
 
 export function decode(value: unknown) {
-	let parsed: Entry;
-	try {
-		parsed = Entry.parse(value);
-	} catch (error) {
-		if (error instanceof z.ZodError) return { kind: 'unknown' as const, value };
-		throw error;
+	const { type, subtype } = Tagged.parse(value);
+	if (type === 'system' && typeof subtype === 'string' && listsTag(SystemEntry, subtype)) {
+		const origin = SystemEntry.parse(value);
+		return { kind: 'task' as const, taskId: origin.task_id, origin };
 	}
+	if (!listsTag(Entry, type)) return { kind: 'unknown' as const };
 
-	return parsed.type === 'system'
-		? { kind: 'task' as const, taskId: parsed.task_id, origin: parsed, value }
-		: {
-				kind: parsed.type,
-				message: parsed.message,
-				nativeResult: unambiguousResult(parsed),
-				origin: parsed,
-				value,
-			};
-}
-
-/** The SDK supplies one structured output per message without a Tool ID. */
-function unambiguousResult({
-	message: { content },
-	tool_use_result,
-}: Exclude<Entry, { type: 'system' }>) {
-	if (typeof tool_use_result === 'undefined' || typeof content === 'string') return;
-
-	const first = content.findIndex(block => block.type === 'tool_result');
-	if (first === -1) return;
-
-	const last = content.findLastIndex(block => block.type === 'tool_result');
-	if (first === last) return tool_use_result;
+	const origin = Entry.parse(value);
+	return { kind: origin.type, message: origin.message, origin };
 }

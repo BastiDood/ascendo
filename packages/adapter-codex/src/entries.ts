@@ -1,27 +1,55 @@
+import { listsTag, openUnion } from '@ascendo/adapter/evidence';
 import { z } from 'zod';
 
-const Value = z.json();
+export const Value = z.json();
 const Tagged = z.object({ type: z.string() });
 const Id = z.string().nullish();
-const NativePart = Value.transform(value => ({ type: 'native' as const, value }));
+const InputText = z.looseObject({ type: z.literal('input_text'), text: z.string() });
 const TextPart = z.looseObject({ type: z.enum(['input_text', 'output_text']), text: z.string() });
-const MessageParts = z.array(z.union([TextPart, NativePart])).nullish();
-const SummaryParts = z
-	.array(
-		z.union([
-			z.looseObject({ ...TextPart.shape, type: z.literal('summary_text') }),
-			NativePart,
-		]),
-	)
-	.nullish();
-const ReasoningParts = z
-	.array(
-		z.union([
-			z.looseObject({ ...TextPart.shape, type: z.enum(['reasoning_text', 'text']) }),
-			NativePart,
-		]),
-	)
-	.nullish();
+const BASE64 = ';base64';
+const ImagePart = z
+	.looseObject({ type: z.literal('input_image'), image_url: Id })
+	.catchall(Value)
+	.transform(part => {
+		const file = inlineFile(part.image_url);
+		return file === null
+			? { type: 'unknown' as const, value: part }
+			: { type: part.type, image_url: file };
+	});
+const AudioPart = z
+	.looseObject({ type: z.literal('input_audio'), audio_url: Id })
+	.catchall(Value)
+	.transform(part => {
+		const file = inlineFile(part.audio_url);
+		return file === null
+			? { type: 'unknown' as const, value: part }
+			: { type: part.type, audio_url: file };
+	});
+
+/**
+ * Codex inlines a file as `data:<media type>;base64,<data>`. Null for any other URL and for an
+ * uploaded file, which has an ID instead of bytes.
+ */
+function inlineFile(url: z.infer<typeof Id>) {
+	if (typeof url !== 'string') return null;
+
+	const comma = url.indexOf(',');
+	const head = url.slice(0, comma);
+	return comma === -1 || !head.startsWith('data:') || !head.endsWith(BASE64)
+		? null
+		: { data: url.slice(comma + 1), mediaType: head.slice('data:'.length, -BASE64.length) };
+}
+
+const MessagePart = z.discriminatedUnion('type', [TextPart, ImagePart]);
+const MessageParts = z.array(openUnion(MessagePart)).nullish();
+const SummaryPart = z.discriminatedUnion('type', [
+	z.looseObject({ ...TextPart.shape, type: z.literal('summary_text') }),
+]);
+const SummaryParts = z.array(openUnion(SummaryPart)).nullish();
+const ReasoningPart = z.discriminatedUnion('type', [
+	z.looseObject({ ...TextPart.shape, type: z.enum(['reasoning_text', 'text']) }),
+]);
+const ReasoningParts = z.array(openUnion(ReasoningPart)).nullish();
 
 export const Meta = z.looseObject({
 	id: z.string(),
@@ -32,15 +60,12 @@ export const Meta = z.looseObject({
 	agent_path: Id,
 });
 
+const OutputItem = z.discriminatedUnion('type', [InputText, ImagePart, AudioPart]);
 /** The output of a tool call: the text itself or its content items. */
 const Output = z.union([
 	z.string(),
-	z.array(
-		z.discriminatedUnion('type', [
-			z.looseObject({ type: z.literal('input_text'), text: z.string() }).catchall(Value),
-			z.looseObject({ type: z.enum(['input_image', 'input_audio']) }).catchall(Value),
-		]),
-	),
+	// A new type can name a path. Observation must then fail.
+	z.array(OutputItem),
 ]);
 
 /**
@@ -72,7 +97,16 @@ const Response = z.discriminatedUnion('type', [
 	z.looseObject({ type: z.literal('reasoning'), summary: SummaryParts, content: ReasoningParts }),
 ]);
 export type Response = z.infer<typeof Response>;
-const responseTypes = new Set<string>(Response.options.map(({ shape }) => shape.type.value));
+
+/** The content blocks of MCP with bytes or text. */
+const McpPart = z.discriminatedUnion('type', [
+	z.looseObject({ type: z.literal('text'), text: z.string() }),
+	z.looseObject({
+		type: z.enum(['image', 'audio']),
+		data: z.string(),
+		mimeType: z.string(),
+	}),
+]);
 
 const Command = { cmd: z.string() };
 const ParsedCommand = z.discriminatedUnion('type', [
@@ -84,7 +118,6 @@ const ParsedCommand = z.discriminatedUnion('type', [
 		query: z.string().nullish(),
 		path: z.string().nullish(),
 	}),
-	z.looseObject({ ...Command, type: z.literal('unknown') }),
 ]);
 
 const Operation = z.discriminatedUnion('type', [
@@ -101,7 +134,7 @@ const Operation = z.discriminatedUnion('type', [
 		status: z.string(),
 		exit_code: z.number().nullish(),
 		command: z.array(z.string()),
-		parsed_cmd: z.array(z.union([ParsedCommand, NativePart])).nullish(),
+		parsed_cmd: z.array(openUnion(ParsedCommand)).nullish(),
 		cwd: z.string(),
 		aggregated_output: z.string().nullish(),
 	}),
@@ -112,12 +145,21 @@ const Operation = z.discriminatedUnion('type', [
 		status: Id,
 		server: Id,
 		tool: Id,
+		result: z
+			.looseObject({
+				content: z.array(openUnion(McpPart)),
+				structuredContent: Value.nullish(),
+			})
+			.nullish(),
+		error: z.looseObject({ message: z.string() }).nullish(),
 	}),
 	z.looseObject({
 		type: z.literal('FileChange'),
 		id: Id,
 		status: Id,
 		changes: Value.exactOptional(),
+		stdout: z.string().nullish(),
+		stderr: z.string().nullish(),
 	}),
 	z.looseObject({ type: z.literal('SubAgentActivity'), id: Id, kind: Id, agent_thread_id: Id }),
 	z.looseObject({
@@ -129,7 +171,6 @@ const Operation = z.discriminatedUnion('type', [
 	}),
 ]);
 export type Operation = z.infer<typeof Operation>;
-const operationTypes = new Set<string>(Operation.options.map(({ shape }) => shape.type.value));
 
 const Completed = z.looseObject({
 	item: z.object({ ...Tagged.shape, arguments: Value.exactOptional() }).catchall(Value),
@@ -151,31 +192,18 @@ const Envelope = z.looseObject({
 	type: Line.shape.type,
 	timestamp: Id,
 	payload: Line.shape.payload.exactOptional(),
-	item: Value.exactOptional(),
 });
 
 export type CodexEntry = ReturnType<typeof decode>;
 
 export function decode(value: unknown) {
-	try {
-		const { type, timestamp, payload, item } = Envelope.parse(value);
-		switch (type) {
-			case 'session_meta':
-				return { kind: type, payload: Meta.parse(payload), value } as const;
-			case 'item.started':
-			case 'item.updated':
-			case 'item.completed':
-				if (typeof item !== 'undefined') return { kind: type, item, value } as const;
-				break;
-			default: {
-				const row = rolloutItem(type, payload);
-				if (typeof row !== 'undefined') return { ...row, timestamp, payload, value };
-			}
-		}
-	} catch (error) {
-		if (!(error instanceof z.ZodError)) throw error;
+	const { type, timestamp, payload } = Envelope.parse(value);
+	if (type === 'session_meta') {
+		return { kind: type, payload: Meta.parse(payload) } as const;
 	}
-	return { kind: 'unknown' as const, value };
+
+	const row = rolloutItem(type, payload);
+	return typeof row === 'undefined' ? { kind: 'unknown' as const } : { ...row, timestamp };
 }
 
 export type RolloutItem = ReturnType<typeof rolloutItem>;
@@ -185,7 +213,8 @@ export function rolloutItem(type: string, payload: unknown) {
 	switch (type) {
 		case 'response_item': {
 			const { type: tag } = Tagged.parse(payload);
-			if (!responseTypes.has(tag)) return;
+			if (!listsTag(Response, tag)) return;
+
 			return { kind: type, item: Response.parse(payload) } as const;
 		}
 		case 'event_msg': {
@@ -193,7 +222,7 @@ export function rolloutItem(type: string, payload: unknown) {
 			if (tag !== 'item_completed') return;
 
 			const event = Completed.parse(payload);
-			if (!operationTypes.has(event.item.type)) return;
+			if (!listsTag(Operation, event.item.type)) return;
 
 			// MCP arguments already passed JSON validation. Keep them and any extra fields by reference.
 			const fields = Operation.parse(event.item);

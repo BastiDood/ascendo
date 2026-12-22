@@ -1,18 +1,27 @@
-import { metadata, readAction } from '@ascendo/adapter/evidence';
+import { Blobs, decodeLines, metadata, opaquePart, readAction } from '@ascendo/adapter/evidence';
 import type {
 	AgentEvent,
-	NativeSources,
+	Content,
 	Observation,
 	EvidenceGap,
+	OutputPart,
 	ToolInput,
 	Thread,
 	ToolRequest,
 	ToolCompletion,
 	TraceEvent,
 } from '@ascendo/core';
-import type { JsonValue, Writable } from 'type-fest';
+import type { SessionLogs } from '@ascendo/core/harness';
+import type { Writable } from 'type-fest';
 
-import { entryOrigin, type Operation, type Response, type CodexEntry } from './entries.ts';
+import {
+	decode,
+	entryOrigin,
+	Value,
+	type Operation,
+	type Response,
+	type CodexEntry,
+} from './entries.ts';
 
 interface RolloutEntries {
 	readonly id: string;
@@ -21,23 +30,23 @@ interface RolloutEntries {
 }
 
 /** SDK item IDs are local display IDs. Only native histories retain model call IDs across threads. */
-export async function normalize({ main, transcripts }: NativeSources<CodexEntry>) {
-	const rollouts = await Promise.all(
-		transcripts
-			.values()
-			.map(async ({ id, inherited, read }) => ({ id, inherited, entries: await read() })),
-	);
-
+export function normalize({ main, histories }: SessionLogs) {
+	const rollouts = histories.map(({ id, inherited, text }) => ({
+		id,
+		inherited,
+		entries: decodeLines(text, decode),
+	}));
 	return codexActivity(rollouts, main);
 }
 
 export function codexActivity(rollouts: readonly RolloutEntries[], main?: string) {
 	const index = new ThreadIndex(rollouts, main);
 	const events: TraceEvent[] = [];
+	const blobs = new Blobs();
 	for (const { id, inherited, entries } of rollouts) {
 		if (typeof inherited === 'undefined') continue;
 
-		for (const event of rolloutEvents(id, entries, inherited)) {
+		for (const event of rolloutEvents(id, entries, { inherited, blobs })) {
 			events.push(event);
 			if (event.kind === 'agent' && event.phase === 'started') {
 				index.recordSpawn(id, event);
@@ -45,7 +54,12 @@ export function codexActivity(rollouts: readonly RolloutEntries[], main?: string
 		}
 	}
 
-	return { events, threads: index.threads.values().toArray(), gaps: index.gaps };
+	return {
+		events,
+		threads: index.threads.values().toArray(),
+		gaps: index.gaps,
+		blobs: blobs.files,
+	};
 }
 
 /** Index every captured thread before linking spawns across independent rollouts. */
@@ -94,16 +108,24 @@ class ThreadIndex {
 	}
 }
 
-function* rolloutEvents(id: string, entries: RolloutEntries['entries'], inherited: number) {
+interface OwnedEntries {
+	readonly inherited: number;
+	readonly blobs: Blobs;
+}
+
+function* rolloutEvents(
+	id: string,
+	entries: RolloutEntries['entries'],
+	{ inherited, blobs }: OwnedEntries,
+) {
+	// Only a request names the file whose image its output returns.
+	const files = { blobs, viewed: new Map<string, string>() };
 	for (const [index, row] of entries.entries()) {
 		if (entryOrigin(index, inherited) !== 'owned') continue;
 		switch (row.kind) {
 			case 'response_item':
 			case 'event_msg':
 				break;
-			case 'item.started':
-			case 'item.updated':
-			case 'item.completed':
 			case 'unknown':
 			case 'session_meta':
 				continue;
@@ -116,11 +138,11 @@ function* rolloutEvents(id: string, entries: RolloutEntries['entries'], inherite
 		};
 
 		if (row.kind === 'response_item') {
-			yield* responseEvents(source, row.item);
+			yield* responseEvents(source, row.item, files);
 			continue;
 		}
 
-		yield* operationEvents(source, row.event, row.item);
+		yield* operationEvents(source, row, blobs);
 	}
 }
 
@@ -132,12 +154,10 @@ type CompletedEntry = Extract<CodexEntry, CompletedKind>;
 function* operationEvents(
 	position: Observation,
 	{
-		turn_id: turnId,
-		started_at_ms: startedAtMs,
-		completed_at_ms: completedAtMs,
-		item: output,
-	}: CompletedEntry['event'],
-	item: CompletedEntry['item'],
+		event: { turn_id: turnId, started_at_ms: startedAtMs, completed_at_ms: completedAtMs },
+		item,
+	}: CompletedEntry,
+	blobs: Blobs,
 ) {
 	const source = {
 		...position,
@@ -150,16 +170,20 @@ function* operationEvents(
 
 	if (typeof item.id !== 'string') return;
 	switch (item.type) {
-		case 'WebSearch':
-			yield {
+		case 'WebSearch': {
+			const search: Writable<ToolCompletion> = {
 				...source,
 				kind: 'completion',
 				toolUseId: item.id,
 				name: item.type,
 				input: { query: item.query, action: item.action },
-				output,
-			} satisfies TraceEvent;
+			};
+			if (typeof item.results !== 'undefined') {
+				search.output = [{ type: 'structured', value: item.results }];
+			}
+			yield search;
 			return;
+		}
 		case 'SubAgentActivity':
 		case 'CollabAgentToolCall':
 			yield* agentEvents(source, item, item.id);
@@ -172,8 +196,9 @@ function* operationEvents(
 				kind: 'completion',
 				toolUseId: item.id,
 				name: item.type,
-				output,
 			};
+			const output = operationOutput(item, blobs);
+			if (output.length > 0) completion.output = output;
 			if (typeof item.status === 'string') {
 				completion.status = item.status;
 				completion.success =
@@ -213,6 +238,53 @@ function* operationEvents(
 			yield completion;
 		}
 	}
+}
+
+interface ToolOperation {
+	readonly type: 'McpToolCall' | 'CommandExecution' | 'FileChange';
+}
+
+/** An operation without a reported output gives no part. */
+function operationOutput(item: Extract<Operation, ToolOperation>, blobs: Blobs): OutputPart[] {
+	switch (item.type) {
+		case 'CommandExecution':
+			return texts(item.aggregated_output);
+		case 'FileChange':
+			return texts(item.stdout, item.stderr);
+		case 'McpToolCall': {
+			const { result, error } = item;
+			const parts = texts(error?.message);
+			if (typeof result === 'undefined' || result === null) return parts;
+			for (const part of result.content) {
+				switch (part.type) {
+					case 'text':
+						parts.push({ type: 'text', text: part.text });
+						break;
+					case 'image':
+					case 'audio':
+						parts.push(blobs.add({ data: part.data, mediaType: part.mimeType }));
+						break;
+					case 'unknown':
+						parts.push(opaquePart(part.value));
+						break;
+				}
+			}
+
+			const { structuredContent: value } = result;
+			if (typeof value !== 'undefined' && value !== null) {
+				parts.push({ type: 'structured', value });
+			}
+			return parts;
+		}
+	}
+}
+
+function texts(...outputs: readonly (string | null | undefined)[]) {
+	const parts: OutputPart[] = [];
+	for (const text of outputs) {
+		if (typeof text === 'string') parts.push({ type: 'text', text });
+	}
+	return parts;
 }
 
 interface AgentOperation {
@@ -263,7 +335,13 @@ function* agentEvents(
 	}
 }
 
-function* responseEvents(source: Observation, item: Response) {
+interface ViewedFiles {
+	readonly blobs: Blobs;
+	/** The path of each viewed image by its call ID. */
+	readonly viewed: Map<string, string>;
+}
+
+function* responseEvents(source: Observation, item: Response, { blobs, viewed }: ViewedFiles) {
 	switch (item.type) {
 		case 'reasoning':
 		case 'message': {
@@ -294,7 +372,7 @@ function* responseEvents(source: Observation, item: Response) {
 						position: { ...source.position, block },
 						kind: 'content',
 						role,
-						content: part.type === 'native' ? part : { type, text: part.text },
+						content: contentOf(part, type, blobs),
 					} satisfies TraceEvent;
 					++block;
 				}
@@ -324,6 +402,17 @@ function* responseEvents(source: Observation, item: Response) {
 				...parseArguments(item.arguments),
 			};
 			if (typeof item.namespace === 'string') request.namespace = item.namespace;
+			if (item.name === 'view_image' && request.format === 'json') {
+				const { input } = request;
+				if (
+					typeof input === 'object' &&
+					input !== null &&
+					'path' in input &&
+					typeof input.path === 'string'
+				) {
+					viewed.set(id, input.path);
+				}
+			}
 			yield request;
 			break;
 		}
@@ -355,16 +444,72 @@ function* responseEvents(source: Observation, item: Response) {
 				...source,
 				kind: 'completion' as const,
 				toolUseId: id,
-				output: item.output,
+				output:
+					typeof item.output === 'string'
+						? [{ type: 'text' as const, text: item.output }]
+						: item.output.map(part => outputOf(part, blobs, viewed.get(id))),
 			};
 			break;
 	}
 }
 
+interface MessageType {
+	readonly type: 'message';
+}
+type MessageItem = Extract<Response, MessageType>;
+
+interface ReasoningType {
+	readonly type: 'reasoning';
+}
+type ReasoningItem = Extract<Response, ReasoningType>;
+type MessagePart = NonNullable<
+	MessageItem['content'] | ReasoningItem['content'] | ReasoningItem['summary']
+>[number];
+
+function contentOf(
+	part: MessagePart,
+	type: 'reasoning_summary' | 'text' | 'thinking',
+	blobs: Blobs,
+): Content {
+	switch (part.type) {
+		case 'input_image':
+			return blobs.add(part.image_url);
+		case 'unknown':
+			return opaquePart(part.value);
+		case 'input_text':
+		case 'output_text':
+		case 'reasoning_text':
+		case 'summary_text':
+		case 'text':
+			return { type, text: part.text };
+	}
+}
+
+interface CallOutputType {
+	readonly type: 'function_call_output';
+}
+type CallOutput = Extract<Response, CallOutputType>['output'];
+
+function outputOf(
+	part: Exclude<CallOutput, string>[number],
+	blobs: Blobs,
+	file: string | undefined,
+): OutputPart {
+	switch (part.type) {
+		case 'input_image':
+			return blobs.add({ ...part.image_url, file });
+		case 'input_audio':
+			return blobs.add({ ...part.audio_url, file });
+		case 'unknown':
+			return opaquePart(part.value);
+		case 'input_text':
+			return { type: 'text', text: part.text };
+	}
+}
+
 function parseArguments(text: string): ToolInput {
-	let input: JsonValue;
+	let input: unknown;
 	try {
-		// oxlint-disable-next-line typescript/no-unsafe-assignment -- the JSON parser produces a JSON value
 		input = JSON.parse(text);
 	} catch (error) {
 		if (!(error instanceof SyntaxError)) throw error;
@@ -372,5 +517,5 @@ function parseArguments(text: string): ToolInput {
 		return { format: 'invalid-json', input: text, inputText: text };
 	}
 
-	return { format: 'json', inputText: text, input };
+	return { format: 'json', inputText: text, input: Value.parse(input) };
 }

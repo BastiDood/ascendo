@@ -3,14 +3,7 @@ import type { JsonObject } from 'type-fest';
 
 import type { TriggerKind } from '#contract/grade.ts';
 import type { Runtime } from '#contract/runtimes.ts';
-import type {
-	Activity,
-	Message,
-	SkillRun,
-	NativeEvidenceFor,
-	NativeSources,
-	ServerTool,
-} from '#contract/trace.ts';
+import type { Activity, Message, SkillRun, ServerTool } from '#contract/trace.ts';
 
 import type { HarnessDescription, Totals } from './session.ts';
 import type { ToolServer } from './tools.ts';
@@ -187,16 +180,24 @@ export interface JudgeOutcome {
 	readonly result: JudgeOutput | JudgeFailure;
 }
 
-interface SessionEvidence {
-	readonly native: NativeEvidenceFor<Runtime>;
-	readonly activity: Activity;
+/** What one session left in the formats of its harness, without the credential and the locations of this machine. */
+export interface SessionLogs extends Pick<AgentOutcome, 'main' | 'histories'> {
+	/** The JSONL that the harness wrote to `raw`. */
+	readonly log: string;
+}
+
+/** The trace events of one session with the files that they point to. */
+export interface NormalizedSession extends Activity {
+	/** The bytes of each file by the `path` of its part. */
+	readonly blobs: ReadonlyMap<string, Uint8Array>;
 }
 
 export interface HarnessSessions {
-	readonly evidence: (
-		open: <Entry>(decode: (value: unknown) => Entry) => NativeSources<Entry>,
-		tools: readonly ServerTool[],
-	) => Promise<SessionEvidence>;
+	/**
+	 * Reads the formats of the harness into the trace that graders and judges share. The Runner calls
+	 * it once when a session ends. Nothing reads the formats again after that.
+	 */
+	readonly normalize: (logs: SessionLogs, tools: readonly ServerTool[]) => NormalizedSession;
 	readonly agent: (run: AgentRun) => Promise<AgentOutcome>;
 	readonly judge: (run: JudgeRun) => Promise<JudgeOutcome>;
 	/**

@@ -1,3 +1,5 @@
+import { dirname } from 'node:path';
+
 import type { Aliases, PluginRoot, Spell } from '@ascendo/core/harness';
 import type { Writable } from 'type-fest';
 
@@ -29,17 +31,105 @@ export interface Locations {
 	readonly session?: string;
 }
 
+/**
+ * The directories of the user that a session should never name. One can still reach its output, such as
+ * the temp folder of a user on Windows.
+ */
+export interface Machine {
+	/** The home of the user. */
+	readonly host: string;
+	readonly project: string;
+	readonly spell: Spell;
+}
+
+const MACHINE = ['project', 'host'] as const;
+
 const PREFIX = '{{ascendo:';
 const ESCAPED_PREFIX = `${PREFIX}:`;
 
 /** Stored evidence keeps literal placeholders as written. */
-export function replaceLocations(text: string, locations: Locations) {
+export function replaceLocations(text: string, locations: Locations, machine: Machine) {
 	const placeholders = placeholdersOf(locations);
 	// A function call can carry JSON argument text inside a JSONL entry.
 	for (const [placeholder, path] of entriesOf(locations)) {
 		placeholders.getOrInsert(escapeJson(escapeJson(path)), placeholder);
 	}
+
+	for (const name of MACHINE) {
+		if (!isPersonal(machine[name])) continue;
+		for (const { placeholder, search } of machineForms(name, machine)) {
+			placeholders.getOrInsert(search, placeholder);
+		}
+	}
 	return replaceAll(text, placeholders);
+}
+
+/**
+ * Gives stored JSON the directories of the user who reads it. Each spelling comes back as it was. The
+ * directories of the session keep their placeholders. They no longer exist.
+ */
+export function restoreMachine(text: string, machine: Machine) {
+	const paths = new Map<string, string>();
+	for (const name of MACHINE) {
+		for (const { placeholder, json } of machineForms(name, machine)) {
+			paths.getOrInsert(placeholder, json);
+		}
+	}
+	return replaceAll(text, paths);
+}
+
+/** A read names its file with forward slashes on every system. */
+export function posixPlaceholder(path: string) {
+	for (const name of MACHINE) {
+		const native = `${PREFIX}${name}}}`;
+		if (path.startsWith(native)) return `${PREFIX}${name}:posix}}${path.slice(native.length)}`;
+	}
+	return path;
+}
+
+/** One spelling of a directory in a JSON text. */
+interface MachineForm {
+	readonly placeholder: string;
+	readonly search: string;
+	/** The spelling inside a JSON string. */
+	readonly json: string;
+}
+
+/** An earlier form wins when two forms coincide, such as every form of a POSIX path. */
+function* machineForms(name: (typeof MACHINE)[number], { spell, [name]: path }: Machine) {
+	const json = escapeJson(path);
+	const native = `${PREFIX}${name}}}`;
+	yield { placeholder: native, search: json, json } satisfies MachineForm;
+	// A cause is plain text when the Store scrubs it.
+	yield { placeholder: native, search: path, json } satisfies MachineForm;
+
+	const posix = path.replaceAll('\\', '/');
+	yield {
+		placeholder: `${PREFIX}${name}:posix}}`,
+		search: posix,
+		json: posix,
+	} satisfies MachineForm;
+	// A tool call can carry JSON text inside a JSON string.
+	const nested = escapeJson(json);
+	yield {
+		placeholder: `${PREFIX}${name}:nested}}`,
+		search: nested,
+		json: nested,
+	} satisfies MachineForm;
+	for (const [kind, alias] of Object.entries(spell(path))) {
+		const escaped = escapeJson(alias);
+		yield {
+			placeholder: `${PREFIX}${name}:${kind}}}`,
+			search: escaped,
+			json: escaped,
+		} satisfies MachineForm;
+	}
+}
+
+/** A path such as `/root` or `/app` names no one. Its text can also occur inside an unrelated path. */
+function isPersonal(path: string) {
+	const parent = dirname(path);
+	return parent !== dirname(parent);
 }
 
 /** Escape literal prefixes in the same pass so the placeholders we insert stay unescaped. */

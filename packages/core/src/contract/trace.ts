@@ -1,7 +1,6 @@
 import type { JsonValue } from 'type-fest';
 
-import type { Runtime, Runtimes } from './runtimes.ts';
-import type { Servers, Register } from './servers.ts';
+import type { Servers } from './servers.ts';
 import type { CallRecord, RecordedCall } from './tool.ts';
 
 /** A tool that the agent used under its harness name, including built-ins such as `Skill` and `Write`. */
@@ -59,43 +58,6 @@ export interface SkillRun {
 	readonly name: string;
 }
 
-export interface NativeTranscript<Entry> {
-	readonly id: string;
-	/** Omitted when the transcript itself gives no reliable inherited boundary. */
-	readonly inherited?: number;
-	readonly read: () => Promise<readonly Entry[]>;
-}
-
-export interface NativeSources<Entry> {
-	readonly read: (position: SourcePosition) => Promise<Entry>;
-	readonly main?: string;
-	readonly log: () => Promise<readonly Entry[]>;
-	readonly transcripts: ReadonlyMap<string, NativeTranscript<Entry>>;
-}
-
-interface NamedRuntime<R extends Runtime> {
-	readonly runtime: R;
-}
-
-interface SuiteHarness<H> {
-	readonly config: { readonly harness: H };
-}
-
-type RuntimeOf<H> = H extends readonly (infer Item)[]
-	? RuntimeOf<Item>
-	: H extends NamedRuntime<infer R>
-		? R
-		: Runtime;
-type Selected = Register extends SuiteHarness<infer H> ? RuntimeOf<H> : Runtime;
-
-interface NativeFor<R extends Runtime>
-	extends NativeSources<R extends keyof Runtimes ? Runtimes[R] : JsonValue>, NamedRuntime<R> {}
-
-export type NativeEvidence = NativeEvidenceFor<Selected>;
-export type NativeEvidenceFor<Selection extends Runtime> = {
-	readonly [R in Selection]: NativeFor<R>;
-}[Selection];
-
 export interface ServerTool {
 	readonly server: string;
 	readonly tool: string;
@@ -122,7 +84,7 @@ interface TranscriptSource {
 export type EvidenceSource = LogSource | TranscriptSource;
 
 export interface SourcePosition {
-	/** One SDK stream or one native history. Positions compare only within this source. */
+	/** One SDK stream or one thread history. Positions compare only within this source. */
 	readonly source: EvidenceSource;
 	readonly line: number;
 	readonly block: number;
@@ -180,13 +142,41 @@ interface InvalidJsonRequest extends RequestIdentity, InvalidJsonInput {}
 
 export type ToolRequest = JsonRequest | TextRequest | InvalidJsonRequest;
 
+export interface StructuredPart {
+	readonly type: 'structured';
+	readonly value: JsonValue;
+}
+
+/** A file that the Harness returned inline, such as an image or a PDF. */
+export interface BlobPart {
+	readonly type: 'blob';
+	/** The stored copy. A Grader gets its absolute path. */
+	readonly path: string;
+	readonly mediaType: string;
+	/** The name of the file that the agent opened. Absent when the Harness reports none. */
+	readonly name?: string;
+	readonly bytes: number;
+	readonly digest: string;
+}
+
+/** A block that the Harness does not know. Equal blocks have equal digests. */
+export interface OpaquePart {
+	readonly type: 'opaque';
+	/** The type that the Harness gave the block. */
+	readonly tag?: string;
+	/** The size of the block as UTF-8 JSON. */
+	readonly bytes: number;
+	readonly digest: string;
+}
+
+export type OutputPart = TextPart | StructuredPart | BlobPart | OpaquePart;
+
 export interface ToolCompletion extends Observation {
 	readonly kind: 'completion';
 	readonly actions?: readonly ToolAction[];
 	readonly toolUseId: string;
-	readonly output?: JsonValue;
-	/** The native result when supplied separately from the model-facing output. */
-	readonly nativeResult?: JsonValue;
+	/** Absent when the Harness reported no output. */
+	readonly output?: readonly OutputPart[];
 	/** Absent when there is output without evidence of success or failure. */
 	readonly success?: boolean;
 	readonly status?: string;
@@ -225,12 +215,7 @@ interface TextContent {
 	readonly text: string;
 }
 
-interface NativeContent {
-	readonly type: 'native';
-	readonly value: JsonValue;
-}
-
-export type Content = TextContent | NativeContent;
+export type Content = TextContent | BlobPart | OpaquePart;
 
 export interface ContentEvent extends Observation {
 	readonly kind: 'content';

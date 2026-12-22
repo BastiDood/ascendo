@@ -42,6 +42,16 @@ export async function readJson<Value>(
 	return parseJson(text, schema, invalid);
 }
 
+/** An invalid entry of the Store is stale. */
+export async function readStored<Value>(
+	file: string,
+	schema: z.ZodType<Value>,
+	restore: (text: string) => string,
+) {
+	const text = await ifExists(async () => await readFile(file, 'utf8'));
+	if (typeof text !== 'undefined') return parseJson(restore(text), schema);
+}
+
 export function parseJson<Value>(
 	text: string,
 	schema: z.ZodType<Value>,

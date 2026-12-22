@@ -222,7 +222,7 @@ test('keeps independent histories unordered and ambiguous dispatch IDs unlinked'
 					...child,
 					position: { ...child.position, line: 4 },
 					kind: 'completion',
-					output: 'ok',
+					output: [{ type: 'text', text: 'ok' }],
 				},
 			],
 			gaps: [],
@@ -243,7 +243,10 @@ test('keeps independent histories unordered and ambiguous dispatch IDs unlinked'
 	).toMatchObject([
 		{
 			request: { threadId: 'child' },
-			completions: [{ status: 'completed', exitCode: 0 }, { output: 'ok' }],
+			completions: [
+				{ status: 'completed', exitCode: 0 },
+				{ output: [{ type: 'text', text: 'ok' }] },
+			],
 		},
 	]);
 });

@@ -1,5 +1,6 @@
+import type { SuiteRuntime } from './runtimes.ts';
 import type { Database, Servers } from './servers.ts';
-import type { Trace, NativeEvidence } from './trace.ts';
+import type { Trace } from './trace.ts';
 
 /** Whether a trigger is a skill or an agent. A command is a skill. */
 export type TriggerKind = 'skill' | 'agent';
@@ -25,9 +26,8 @@ export interface Workspace {
 
 export interface GradeContext {
 	/** The Runtime of the harness that ran the session, such as `claude` for Claude Code. */
-	readonly runtime: NativeEvidence['runtime'];
+	readonly runtime: SuiteRuntime;
 	readonly trace: Trace;
-	readonly native: NativeEvidence;
 	readonly workspace: Workspace;
 	/** Final state of each server's database. */
 	readonly db: { readonly [S in keyof Servers]: Database };

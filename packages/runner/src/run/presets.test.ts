@@ -133,7 +133,7 @@ test('a model-facing output alone does not establish an execution', () => {
 			kind: 'completion',
 			threadId: QUERY.threadId,
 			toolUseId: QUERY.toolUseId,
-			output: 'Invalid arguments',
+			output: [{ type: 'text', text: 'Invalid arguments' }],
 			position: { ...QUERY.position, line: 3 },
 		},
 	]);
@@ -213,7 +213,7 @@ test('distinguishes request order from a successful return before the next reque
 		position: { source: { kind: 'log' as const }, line: 3, block: 0 },
 		threadId: 'first',
 		toolUseId: 'r',
-		output: 'provider',
+		output: [{ type: 'text', text: 'provider' }],
 		success: true,
 	} satisfies TraceEvent;
 

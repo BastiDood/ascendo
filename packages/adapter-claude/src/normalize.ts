@@ -1,9 +1,9 @@
-import { metadata, readAction } from '@ascendo/adapter/evidence';
+import { Blobs, decodeLines, metadata, opaquePart, readAction } from '@ascendo/adapter/evidence';
 import type {
 	AgentEvent,
 	EvidenceGap,
+	OutputPart,
 	Observation,
-	NativeSources,
 	ServerTool,
 	SourcePosition,
 	Thread,
@@ -11,9 +11,10 @@ import type {
 	ToolCompletion,
 	TraceEvent,
 } from '@ascendo/core';
+import type { SessionLogs } from '@ascendo/core/harness';
 import type { Writable } from 'type-fest';
 
-import type { ClaudeEntry } from './entries.ts';
+import { decode, type ClaudeEntry } from './entries.ts';
 import { nameCallByTool, readPathOf } from './inputs.ts';
 import { agentsByDispatch, threadOf } from './threads.ts';
 
@@ -28,13 +29,12 @@ interface MessageKind {
 type MessageEntry = Extract<ClaudeEntry, MessageKind>;
 
 /** The stream interleaves threads. The on-disk histories can contain a resumed prefix. */
-export async function normalize(sources: NativeSources<ClaudeEntry>, tools: readonly ServerTool[]) {
-	const log = await sources.log();
+export function normalize({ main, log, histories }: SessionLogs, tools: readonly ServerTool[]) {
 	return claudeActivity({
-		main: sources.main,
-		log,
+		main,
+		log: decodeLines(log, decode),
 		tools,
-		transcripts: sources.transcripts.keys(),
+		transcripts: histories.values().map(({ id }) => id),
 	});
 }
 
@@ -47,6 +47,7 @@ export function claudeActivity({ main, log, tools, transcripts = [] }: ClaudeLog
 	}
 
 	const events: TraceEvent[] = [];
+	const session = { names, blobs: new Blobs(), reads: new Map<string, string>() };
 	for (const [offset, row] of log.entries()) {
 		if (row.kind === 'unknown') continue;
 
@@ -59,16 +60,24 @@ export function claudeActivity({ main, log, tools, transcripts = [] }: ClaudeLog
 		}
 
 		const observation = index.recordMessage(row.origin, row.message.id, at);
-		for (const event of messageEvents(row, observation, names)) events.push(event);
+		for (const event of messageEvents(row, observation, session)) events.push(event);
 	}
 
-	return index.finish(events, transcripts);
+	return { ...index.finish(events, transcripts), blobs: session.blobs.files };
+}
+
+/** What the messages of a session share. */
+interface SessionState {
+	readonly names: ReadonlyMap<string, ServerTool | null>;
+	readonly blobs: Blobs;
+	/** The path of each read by its tool use ID. */
+	readonly reads: Map<string, string>;
 }
 
 function* messageEvents(
-	{ kind: role, message: { content }, nativeResult }: MessageEntry,
+	{ kind: role, message: { content } }: MessageEntry,
 	position: Observation,
-	names: ReadonlyMap<string, ServerTool | null>,
+	{ names, blobs, reads }: SessionState,
 ) {
 	if (typeof content === 'string') {
 		yield {
@@ -97,7 +106,10 @@ function* messageEvents(
 				if (typeof mcp !== 'undefined' && mcp !== null) request.mcp = mcp;
 
 				const path = readPathOf(part.name, part.input);
-				if (typeof path === 'string') request.actions = [readAction(path)];
+				if (typeof path === 'string') {
+					request.actions = [readAction(path)];
+					reads.set(part.id, path);
+				}
 
 				yield request;
 				break;
@@ -109,8 +121,13 @@ function* messageEvents(
 					toolUseId: part.tool_use_id,
 					success: part.is_error !== true,
 				};
-				if (typeof part.content !== 'undefined') completion.output = part.content;
-				if (typeof nativeResult !== 'undefined') completion.nativeResult = nativeResult;
+				if (typeof part.content !== 'undefined') {
+					completion.output = resultParts(
+						part.content,
+						blobs,
+						reads.get(part.tool_use_id),
+					);
+				}
 				yield completion;
 				break;
 			}
@@ -120,7 +137,16 @@ function* messageEvents(
 					...source,
 					kind: 'content' as const,
 					role,
-					content: { type: 'native' as const, value: part.value },
+					content: opaquePart(part.value),
+				};
+				break;
+			case 'image':
+			case 'document':
+				yield {
+					...source,
+					kind: 'content' as const,
+					role,
+					content: blobOf(part, blobs),
 				};
 				break;
 			case 'text':
@@ -143,8 +169,54 @@ function* messageEvents(
 	}
 }
 
+type ContentBlock = Exclude<MessageEntry['message']['content'], string>[number];
+
+interface ToolResultType {
+	readonly type: 'tool_result';
+}
+type ToolResult = Extract<ContentBlock, ToolResultType>;
+
+type ResultContent = Exclude<ToolResult['content'], undefined>;
+
+function resultParts(content: ResultContent, blobs: Blobs, file: string | undefined) {
+	return typeof content === 'string'
+		? [{ type: 'text' as const, text: content }]
+		: content.map(part => resultPart(part, blobs, file));
+}
+
+function resultPart(
+	part: Exclude<ResultContent, string>[number],
+	blobs: Blobs,
+	file: string | undefined,
+): OutputPart {
+	switch (part.type) {
+		case 'text':
+			return { type: 'text', text: part.text };
+		case 'tool_reference':
+			return { type: 'structured', value: { tool: part.tool_name } };
+		case 'image':
+		case 'document':
+			return blobOf(part, blobs, file);
+		case 'unknown':
+			return opaquePart(part.value);
+	}
+}
+
+interface FileType {
+	readonly type: 'document' | 'image';
+}
+type FileBlock = Extract<ContentBlock, FileType>;
+
+/** Only a read names the file that it returns. */
+function blobOf(block: FileBlock, blobs: Blobs, file?: string) {
+	const { title, source } = block;
+	return source.type === 'unknown'
+		? opaquePart({ ...block, title: title ?? null, source: source.value })
+		: blobs.add({ data: source.data, mediaType: source.media_type, file: file ?? title });
+}
+
 interface ClaudeLog {
-	readonly main: NativeSources<ClaudeEntry>['main'];
+	readonly main: string | undefined;
 	readonly log: readonly ClaudeEntry[];
 	readonly tools: readonly ServerTool[];
 	readonly transcripts?: Iterable<string>;

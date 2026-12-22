@@ -9,10 +9,11 @@ import { digestObserved } from '#run/generation.ts';
 import {
 	replaceRecording,
 	locationsOf,
+	replaceLocations,
 	scrubbedCauses,
 	writeRecording,
 	type RecordedTurn,
-	type Locations,
+	type PathMap,
 } from '#run/history/index.ts';
 import type { SessionPaths } from '#run/homes.ts';
 import type { Invocation } from '#run/invocation.ts';
@@ -51,8 +52,10 @@ export async function record(
 	job: TurnJob<Turn>,
 	{ start, directory, paths }: RecordingTarget,
 ) {
-	const raw = invocation.store.rawLogOf(directory);
-	return await replaceRecording(invocation.store.staging, directory, async staging => {
+	const { store, machine } = invocation;
+	const { spell, normalize } = invocation.sandbox.sessions;
+	const raw = store.rawLogOf(directory);
+	return await replaceRecording(store.staging, directory, async staging => {
 		await using resources = new AsyncDisposableStack();
 		const launched = await launch(invocation, resources, {
 			condition: job.condition,
@@ -69,15 +72,23 @@ export async function record(
 		const locations = locationsOf(
 			{ invocation: invocation.directory, cwd, home, state },
 			plugins,
-			invocation.sandbox.sessions.spell,
+			spell,
 		);
-		const turn = recordedTurn(job, launched, invocation.digests, locations);
+		const turn = recordedTurn(job, launched, invocation.digests, scrub);
 		await settleAll([
 			writeRecording(staging, turn),
-			writeMessages(staging, agent.outcome.messages, locations),
-			writeEvidence(staging, agent, locations),
+			writeMessages(staging, agent.outcome.messages, scrub),
+			writeEvidence(
+				staging,
+				{ ...agent, logs: store.logsOf(directory) },
+				{ normalize, scrub },
+			),
 		]);
 		return turn.meta;
+
+		function scrub(text: string) {
+			return replaceLocations(text, locations, { ...machine, spell });
+		}
 	});
 }
 
@@ -97,7 +108,7 @@ function recordedTurn(
 		},
 	}: Launched,
 	digests: Invocation['digests'],
-	locations: Locations,
+	scrub: PathMap,
 ) {
 	if (typeof totals === 'undefined') {
 		throw new TurnRecordingError(job, ['the session ended with no result']);
@@ -119,7 +130,7 @@ function recordedTurn(
 			recordedAt: Temporal.Now.instant().toString({ smallestUnit: 'second' }),
 			carried: totals,
 			observed: digestObserved(seen, handlers, digests),
-			...scrubbedCauses(seen, locations),
+			...scrubbedCauses(seen, scrub),
 		},
 		recording,
 		workspace: cwd,

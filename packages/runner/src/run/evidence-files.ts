@@ -8,7 +8,8 @@ export const Change = z.strictObject({
 
 /** Only these portable Session artifacts contribute to the grading evidence digest. */
 export const MESSAGES = 'messages.jsonl';
-export const LOG = 'log.jsonl';
+export const EVENTS = 'events.jsonl';
 export const MANIFEST = 'evidence.json';
-export const TRANSCRIPTS = 'transcripts';
-export const GRADING_FILES = [MESSAGES, LOG, MANIFEST, TRANSCRIPTS];
+/** The Harness names each file below it in the events. */
+export const BLOBS = 'blobs';
+export const GRADING_FILES = [MESSAGES, EVENTS, MANIFEST];

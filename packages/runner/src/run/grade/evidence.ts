@@ -4,19 +4,21 @@ import type { JudgeRun } from '@ascendo/core/harness';
 import type { Recording } from '#run/history/index.ts';
 
 /** The rendering version enters the judgement key. Increment it when the visible format changes. */
-export const JUDGE_RENDERING = 3;
+export const JUDGE_RENDERING = 4;
 
-/** Relative to the shared copy. Every Vote gets the index, normalized transcript, and Workspace. */
+/** Relative to the shared copy. Every Vote gets the index, main conversation, events, and Workspace. */
 export const TRANSCRIPT = '+transcript.jsonl';
 export const WORKSPACE = '+workspace';
 export const EVIDENCE_INDEX = '+evidence.json';
-export const NATIVE = '+native';
+export const EVENTS = '+events.jsonl';
 export const CALLS = '+calls.jsonl';
 export const RECORDINGS = '+recordings';
 export const DATABASES = '+databases';
 
 /** Store sources for the current Attempt. Never expose these paths to the Judge. */
 export interface Evidence {
+	/** The entry of the Attempt. */
+	readonly directory: string;
 	readonly transcript: string;
 	readonly workspace: string;
 }
@@ -35,21 +37,17 @@ interface Unavailable {
 }
 
 export interface IndexedThread extends Thread {
-	readonly transcript: Source<string>;
-	readonly inherited?: number;
 	/** Dispatch numbers linked by the normalized trace. */
 	readonly dispatches?: readonly number[];
 }
 
-export interface NativeIndex extends Pick<Trace, 'main' | 'gaps'> {
-	readonly threads: readonly IndexedThread[];
-}
-
 /** Paths in the index are relative to the shared root. Thread IDs are local to one Session. */
-export interface SessionEvidence {
-	readonly native: Source<NativeIndex>;
+export interface SessionEvidence extends Pick<Trace, 'main' | 'gaps'> {
+	readonly threads: readonly IndexedThread[];
+	/** JSONL of Trace events in observed order within each source. */
+	readonly events: string;
 	/** JSONL of Trace dispatches in dispatch order. */
-	readonly calls: Source<string>;
+	readonly calls: string;
 }
 
 /** The Runner resolves these once in root-to-parent order for both kinds of Grader. */

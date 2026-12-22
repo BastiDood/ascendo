@@ -1,10 +1,120 @@
+import { hash } from 'node:crypto';
 import { posix, win32 } from 'node:path';
 
-import type { ToolAction } from '@ascendo/core';
+import type { BlobPart, OpaquePart, ToolAction } from '@ascendo/core';
+import type { JsonValue, Writable } from 'type-fest';
+import { z } from 'zod';
+
+import { posixPlaceholder } from './recording/index.ts';
+
+/** Decode each line of a JSONL log. The position of an entry is its line. */
+export function decodeLines<Entry>(text: string, decode: (value: unknown) => Entry) {
+	const entries: Entry[] = [];
+	for (const line of text.split('\n')) {
+		if (line === '') continue;
+
+		const value: unknown = JSON.parse(line);
+		entries.push(decode(value));
+	}
+	return entries;
+}
+
+const Tagged = z.looseObject({ type: z.string() });
+const Unknown = z.looseObject({ type: z.literal('unknown'), value: z.json() });
+
+/**
+ * A union that a later version of the Harness can extend. An object whose `type` is new stays whole
+ * as `unknown`. An object with a listed `type` must parse.
+ */
+export function openUnion<Known extends z.ZodDiscriminatedUnion>(known: Known) {
+	return z.preprocess(
+		value => {
+			const { type } = Tagged.parse(value);
+			return listsTag(known, type) ? value : { type: 'unknown', value };
+		},
+		z.discriminatedUnion('type', [known, Unknown]),
+	);
+}
+
+/** Whether an option of `known` has this tag. A value with such a tag must parse. */
+export function listsTag({ _zod: { def, propValues } }: z.ZodDiscriminatedUnion, tag: string) {
+	return propValues[def.discriminator]?.has(tag) === true;
+}
+
+interface Inline {
+	readonly data: string;
+	readonly mediaType: string;
+	/** The file name or the path that the agent opened. */
+	readonly file?: string | null | undefined;
+}
+
+/** Collects the inline files of one session. Equal files share one copy. */
+export class Blobs {
+	readonly files = new Map<string, Uint8Array>();
+
+	add({ data, mediaType, file }: Inline) {
+		const bytes = Buffer.from(data, 'base64');
+		const digest = hash('sha256', bytes);
+		const path = `blobs/${digest}${extensionOf(mediaType)}`;
+		this.files.set(path, bytes);
+
+		const part: Writable<BlobPart> = {
+			type: 'blob',
+			path,
+			mediaType,
+			bytes: bytes.byteLength,
+			digest,
+		};
+		// A Windows path can reach any host in a stored log.
+		if (typeof file === 'string') part.name = win32.basename(file);
+		return part;
+	}
+}
+
+/** The media types that a model accepts. A server can report any other text. */
+function extensionOf(mediaType: string) {
+	switch (mediaType) {
+		case 'application/pdf':
+			return '.pdf';
+		case 'audio/mpeg':
+			return '.mp3';
+		case 'audio/wav':
+			return '.wav';
+		case 'image/gif':
+			return '.gif';
+		case 'image/jpeg':
+			return '.jpg';
+		case 'image/png':
+			return '.png';
+		case 'image/webp':
+			return '.webp';
+		default:
+			return '';
+	}
+}
+
+/** Keep the identity of an unfamiliar block. Its fields can hold anything. */
+export function opaquePart(block: JsonValue) {
+	const text = JSON.stringify(block);
+	const part: Writable<OpaquePart> = {
+		type: 'opaque',
+		bytes: Buffer.byteLength(text),
+		digest: hash('sha256', text),
+	};
+	if (
+		typeof block === 'object' &&
+		block !== null &&
+		'type' in block &&
+		typeof block.type === 'string'
+	) {
+		part.tag = block.type;
+	}
+	return part;
+}
 
 /** Resolve a Harness-reported read against the recorded command directory. Keep external paths distinct. */
 export function readAction(path: string, cwd?: string) {
-	const file = path.replaceAll('\\', '/');
+	const file = posixPlaceholder(path).replaceAll('\\', '/');
 	const absolute =
 		typeof cwd === 'string' && !win32.isAbsolute(file) && !file.startsWith('{{ascendo:')
 			? `${cwd.replaceAll('\\', '/')}/${file}`

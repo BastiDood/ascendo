@@ -45,72 +45,31 @@ const trace = createTrace({
 		gaps: [{ kind: 'missing-transcript', threadId: 'root' }],
 	},
 });
-const transcript = { history: { id: child.id, inherited: 2 }, path: 'private', digest: 'original' };
 
 test('a delegated lookup retains its arguments, result, and return order without a main transcript', () => {
-	expect.assertions(3);
-	const { text, calls, copies } = projectSession(trace, [transcript], databases);
-	expect(copies).toStrictEqual([{ path: 'private', target: '+native/0.jsonl' }]);
+	expect.assertions(2);
+	const { text, calls } = projectSession(trace, 'events', databases);
 	expect(JSON.parse(text)).toMatchObject({
 		current: {
-			native: {
-				available: true,
-				value: {
-					main: 'root',
-					threads: [
-						{
-							...child,
-							dispatches: [1],
-							inherited: 2,
-							transcript: { available: true, value: '+native/0.jsonl' },
-						},
-						{ id: 'root', transcript: { available: false } },
-					],
-					gaps: [{ kind: 'missing-transcript', threadId: 'root' }],
-				},
-			},
-			calls: { available: true, value: '+calls.jsonl' },
+			main: 'root',
+			threads: [{ ...child, dispatches: [1] }, { id: 'root' }],
+			gaps: [{ kind: 'missing-transcript', threadId: 'root' }],
+			events: '+events.jsonl',
+			calls: '+calls.jsonl',
 		},
 	});
 	expect(calls).toBe([request, failed].map(call => `${JSON.stringify(call)}\n`).join(''));
 });
 
-test('the SDK can link a dispatch even when the delegated transcript is unavailable', () => {
-	expect.assertions(1);
-	const { text } = projectSession(trace, [], databases);
-	expect(JSON.parse(text)).toMatchObject({
-		current: {
-			native: {
-				value: {
-					threads: [
-						{ id: child.id, dispatches: [1], transcript: { available: false } },
-						{ id: 'root' },
-					],
-				},
-			},
-		},
-	});
-});
-
-test('the digest covers transcript contents and calls independently of Store paths', () => {
-	expect.assertions(3);
-	const { digest } = projectSession(trace, [transcript], databases);
-	const { digest: moved } = projectSession(
-		trace,
-		[{ ...transcript, path: 'elsewhere' }],
-		databases,
-	);
-	const { digest: changed } = projectSession(
-		trace,
-		[{ ...transcript, digest: 'different' }],
-		databases,
-	);
+test('the digest covers the events and the calls', () => {
+	expect.assertions(2);
+	const { digest } = projectSession(trace, 'events', databases);
+	const { digest: changed } = projectSession(trace, 'different', databases);
 	const { digest: fewer } = projectSession(
 		{ ...trace, dispatches: [request] },
-		[transcript],
+		'events',
 		databases,
 	);
-	expect(moved).toBe(digest);
 	expect(changed).not.toBe(digest);
 	expect(fewer).not.toBe(digest);
 });

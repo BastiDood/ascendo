@@ -45,8 +45,11 @@ export function startAfter({ turn }: TurnJob<Turn>, recording: Recording) {
 	} satisfies Start;
 }
 
-/** A capture or Observation change can invalidate paid evidence. A projection change cannot. */
-const CAPTURE_VERSION = 2;
+/**
+ * A change of the stored evidence or of the Observation invalidates paid evidence. A Harness that
+ * learns to normalize more does not. Older Attempts then lack what it learned.
+ */
+const CAPTURE_VERSION = 3;
 const OBSERVATION_VERSION = 1;
 
 /** The grade and judgement keys cover it, so that a reused generation reuses its grades and votes. */
