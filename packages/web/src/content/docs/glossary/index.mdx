@@ -40,6 +40,9 @@ Start with a [case](#case) to see what you test. Follow a [run](#run) to see wha
 - <strong id="generation">Generation</strong>: a group of attempts or a recording in a chain.
   Ascendo checks the dependencies of the whole group before it [reuses any
   attempt](/docs/cache-reuse/#how-ascendo-finds-a-match).
+- <strong id="resume-data">Resume data</strong>: the files that an agent runtime needs to continue a
+  recording. They [stay on the machine](/docs/cache-reuse/#why-resume-data-stays-local) that made
+  the recording.
 - <strong id="baseline-runs">Baseline runs</strong> and **plugin runs**: the runs without your
   plugin and those with it. The report calls the two sides "conditions".
 - <strong id="agent-runtime">Agent runtime</strong>: Claude Code or Codex. `+config.ts` and the

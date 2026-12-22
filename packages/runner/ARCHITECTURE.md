@@ -154,7 +154,7 @@ A Conversation is a tree of Turns. Each `+conversations/<conversation>/<turn>/+p
 
 Each Turn can have its own `+graders/`. Code Graders and Judges use the same files and evidence as a Case. They check only the selected Recording. A score of 1 passes. A Judge needs a strict majority of passing Votes. A code assertion accepts `check` and optional `cache`. A Judge accepts `votes` and `harness`. Discovery rejects `weight`, `zeroOnFailure`, and `enforcement` on either. The Runner checks the Recording once per Invocation before any descendant resumes it. A Turn without assertions needs no grading.
 
-The Store keeps the Workspace changes in `meta.json`. The Recording directory holds `grades/` and `judges/` under the same reuse rules as an Attempt. Assertion keys cover the selected Recording, its grading evidence, and its Workspace changes. The Pin definition of a descendant includes the assertions of its ancestors. Editing an assertion does not require a new Session.
+The scores of a Recording lie beside it and follow the same reuse rules as those of an Attempt. The Pin definition of a descendant includes the assertions of its ancestors. Editing an assertion does not require a new Session.
 
 A failed assertion or Grader error keeps the Recording for inspection. It blocks all dependent Turns and Cases in that Condition. The Runner continues independent branches by default. Set `stopOnRecordingFailure` to `true` to stop before any Case runs. The report lists each assertion in `turnAssertions` with its Condition, Generation, checks, and blocked Case IDs. Under the default policy, affected Roles stop after the First Wave. They retain Case results and omit Role summaries and Verdicts for both live and Pin comparisons. A report with blocked Cases cannot become a Pin. No assertion contributes a Run or a score to a Case.
 
@@ -162,31 +162,57 @@ The first Turn identifies a start for [scoring](./src/run/score/ARCHITECTURE.md#
 
 `+world.ts` and `+workspace/` of the Conversation are the start state of each root Turn. The World must seed only servers of the Server Set of each root Turn. Discovery rejects a reference to an unknown Turn and a cycle.
 
-A Turn is recorded once for each Generation of its Chain. Every Case that continues it resumes that Recording. A Recording holds:
+A Case that continues a Turn measures how the Plugins do after one particular reply of the agent. It does not cover every reply that the agent could give in that Turn. Every Attempt of a Chain therefore continues the same Recording. The ID of that Recording is part of the Chain Key. A new Recording of the Turn thus starts a new Chain for each Case that continues it. A child Turn continues its parent in the same way.
 
-- The Session of the Harness, such as the session file of Claude Code or the rollout of Codex.
-- Its metadata: the Harness versions that recorded the Turn and the Turns that it continues, the recording time, and the cost and the tokens that the recording Session reported. A Session that resumes or forks a transcript reports its totals again. Each Session that continues the Turn therefore subtracts the recorded totals and counts only its own spend. The metadata in `meta.json` also holds the Observation of the recording Session in `observed`, its Pessimizations in `pessimized`, and its Disclosures in `disclosed`. An Attempt holds the same.
-- The Workspace after the Turn.
-- The serialized database of each Fake Server after the Turn.
+A Recording is a stored Session like an Attempt. Two of its parts matter to the Sessions that continue it:
 
-The Harness replaces the temporary directory of the Invocation, the working directory, the home, the state directory, the root of each loaded Plugin, and the session ID by placeholders. A path holds the placeholder of the longest of these directories that contains it. The directory that holds the Plugin Roots thus becomes `{{ascendo:invocation}}/+plugins/...`. The placeholders make the Recording portable. The Harness restores them for each Session that continues the Turn. It replaces each path in every spelling that it writes the path in. Each spelling gets a placeholder of its own. The Harness restores each spelling as it was. The Runner reads the forward-slash form of a path as the path itself. That form therefore comes back in the native form. Windows reads both.
+- **Dependencies.** The Recording holds its Observation, its Pessimizations, and its Disclosures. What the recording Session read also affects every Session that continues it.
+- **Resume Data.** This is the history as the Harness wrote it, the Workspace after the Turn, and the database of each Fake Server after the Turn. It also includes the usage totals of the recording Session. A Harness reports these totals again for each Session that continues the history. The Runner subtracts them so that each Session counts only its own usage.
 
-Only the stored Session of a Recording escapes literal `{{ascendo:` as `{{ascendo::`. The Harness escapes the prefix in the same pass that replaces locations. It decodes the prefix in the same pass that restores locations. Neither pass scans its replacements.
+The Chain Key of a Turn covers:
 
-`asc run` records a Turn when the Generation that it chooses holds no Recording (see [Cache](#cache)). A Generation of a Turn is valid when its Recording exists and every observed Excerpt and every handler that ran during the Recording still has the same digest. No minimum of Attempts applies. A Recording is a fixed start, like the Workspace of a Case. No tally counts it. A Turn thus records once. It records again only when its own Observation no longer holds or under `--refresh`.
-
-A Case that continues a Turn therefore measures how the Plugins do after this Recording, not over every way that the Turn could go. A new Recording changes the start digest of every Case that continues it. That starts a new Chain for each. The Chain Key of a Turn covers:
-
-- the format version of the Recording
 - the IDs of the Conversation and the Turn
 - its prompt
 - its overrides of the Harness
 - the Recording of its parent or else `+world.ts` and `+workspace/` of the Conversation
 - the shared inputs of the [Chain Key](#cache), the Condition included
 
-A Run of a Case that continues the Turn passes the Recording to the Harness. The Harness restores it itself and resumes a copy. The Recording thus stays unchanged. Every Run of the Case resumes the same recorded sample of the Turn. A child Turn records itself the same way. It is a fork of its parent.
+#### Resuming a Recording
 
-Git keeps no empty directory. A Recording without a Workspace therefore starts from an empty Workspace. A Recording that misses the database of a server is stale. A stale Recording is recorded again into its Generation. A Recording whose metadata is unreadable leaves its Generation invalid. The Turn then records into a new Generation.
+The history of a Recording contains the encrypted reasoning of the model. The provider accepts that reasoning only under certain conditions. A continued Session otherwise starts without it. Other conditions decide whether the provider can reuse its prompt cache. The columns for Claude Code and Codex say whether a condition applies to that Harness:
+
+| Condition            | Claude Code | Codex | How Ascendo Meets It                                                                                                                      |
+| -------------------- | ----------- | ----- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Unchanged History    | Yes         | Yes   | The Resume Data holds the exact bytes that the Harness wrote.                                                                             |
+| Working Plugin Paths | Yes         | Yes   | Every Invocation of a project uses the same temporary directory. The Codex Harness also installs the Plugins again at each recorded path. |
+| Known Workspace Path | Yes         | Yes   | The Claude Harness adds a message after the history that names the old and the new directory. Codex reports its working directory itself. |
+| Same System Prompt   | Yes         | Yes   | The Runner ignores Resume Data that another version of the Harness wrote.                                                                 |
+| Same Conversation ID | No          | Yes   | Each Session gets a copy of the history under the original ID in its own home.                                                            |
+| Same Account         | Yes         | Yes   | Resume Data never leaves the machine that recorded it. The Claude Harness also reports when the API drops the reasoning.                  |
+
+Several Sessions can continue one Recording at the same time. Each of them has its own Workspace and its own copy of the history. None of them changes the Recording.
+
+Resume Data stays on its machine because a teammate usually has another account. The Sessions of that teammate would start without the recorded reasoning. Their scores would then not be comparable with those of the first machine.
+
+#### Choosing a Recording
+
+A Turn can have several Recordings. For example, two teammates can each record it. A Recording follows the same [reuse rules](#cache) as an Attempt. A single Recording is enough for a Turn. The Runner chooses one Recording for each Case and Condition in this order:
+
+1. It takes a Recording that already has enough reusable Attempts of the Case. No Session has to start. The Recording can therefore come from any machine.
+2. Otherwise, it looks at the Recordings that this machine can continue. It takes the one with the most reusable Attempts of the Case. This leaves the fewest Attempts to run.
+3. Otherwise, it records the Turn again. Every Case that needs a new Recording shares this one.
+
+A Case can move to another Recording this way. All of its Attempts then run again from that Recording. Attempts that continue different Recordings never count together.
+
+The Claude Harness can report that the API dropped the reasoning of a history. This happens when the user changes the account on the same machine. The Runner then takes these steps:
+
+1. It discards the Session.
+2. It stops using the Resume Data of the Recording and of every Turn before it. The same account recorded all of them.
+3. It records the Turns again. Each Case that needs a Session continues the new Recording.
+
+The API could also drop the reasoning of a Recording that the same Invocation made. Another Recording would give the same result. The Runner therefore keeps the Sessions that continue it.
+
+Git keeps no empty directory. If the Resume Data holds no Workspace, the Session starts from an empty one.
 
 ### Graders
 
@@ -273,7 +299,7 @@ A Run whose Trigger did not fire still counts toward the scores and the Verdict 
 2. For each Fake Server, when a Run first needs it, create a template database once: execute the DDL of the database adapter and `+schema.sql`. Then serialize the database.
 3. Plan the jobs: one Recording in each Condition for each Turn that a Case needs and one Attempt for each Run of the First Wave (see [Scheduling](#scheduling)).
 4. For each Chain, take its lock, choose a Generation, and reuse what the Store holds (see [Cache](#cache) and [Concurrency](#concurrency)).
-5. For each Attempt that runs a Session, wait for the home of its Session Key and empty it. Copy the start Workspace into the working directory. Reuse the content hashes of the start. Either deserialize a copy of each template and insert the rows of the World or deserialize the databases of the Recording.
+5. For each Attempt that runs a Session, wait for the home of its Session Key and empty it. Copy the start Workspace into the working directory. Reuse the content hashes of the start. Either deserialize a copy of each template and insert the rows of the World or deserialize the databases of the Resume Data.
 6. Expose one MCP server for each Fake Server of the Server Set. It answers `tools/list` with the metadata of each Tool and the JSON Schema of `input` and `output`. It records every Tool call. It serves Resources if it has a catalog. The Harness maps native names to the Fake Server and Tool.
 7. Start the Session of the Harness. In the Plugin Condition, it loads the Plugin Copy of each Plugin of the Plugin Set.
 8. The Harness writes each message or event of the Session to the raw log as the Session runs. A Session that crashes thus still leaves its messages. A rerun of the Attempt replaces them. The raw log covers the SDK stream. It can name local paths, local settings, and the usage of the account. The original stays on this machine.
@@ -488,7 +514,7 @@ Several commands can run in one checkout at the same time. Two Invocations of `a
 - A lock request of SQLite with a timeout blocks the event loop. Every wait therefore requests its lock with no wait. After each refusal it waits 1 s. On Windows, each refused request itself blocks the event loop for about 31 ms.
 - Each Chain acquires one lock per Wave after its prerequisite Recording is available. It selects the Generation once and releases the lock after all its Sessions and grades settle. The lock is free between Waves.
 - An Invocation reads the Chain right after each grant. The first grant chooses the Generation. `--refresh` deletes the old Generations inside it. The first grant also writes a random mark into the Generation unless it has one. A later grant, such as that of the Second Wave, reads the Attempts of the same Generation again. It checks the Observations of all newly stored Attempts before it reuses them. An unreadable or changed Observation stops the Invocation to prevent a mix of incompatible Attempts. Another Invocation can delete the Generation in between, such as with `--refresh`. It can also start a new one of the same number. Either way the mark differs. The Invocation then stops with an error. Its Waves would otherwise mix two Generations.
-- A Turn copies its Recording into the temporary directory of the Invocation before it releases its lock. The Turns and Cases that continue it resume that copy. They thus read nothing below `turns/` without its lock. An Invocation with `--refresh` can record the Turn again meanwhile. Its new Recording replaces no file that a running Case reads.
+- A stored Session never changes. A continuing Case thus reads its Recording without a lock. An Invocation with `--refresh` can delete the Recording meanwhile. The Case stops with an error if it still needs a deleted file.
 - Only `asc clean` deletes the lock file of a Chain, under its exclusive lock of the checkout. Nothing holds a lock of a Chain then. Nothing deletes the lock file of the checkout.
 - The locks of SQLite hold on local disks only. `.ascendo/` must not lie on a network file system.
 
