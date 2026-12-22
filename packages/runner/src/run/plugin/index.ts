@@ -19,6 +19,7 @@ import {
 	ClaudeMcpFile,
 	manifestServersOf,
 } from './declarations.ts';
+import { AGENT_FILE, CLAUDE_FILE, CODEX_FILE } from './files.ts';
 import { listPluginFiles, type Project } from './list/index.ts';
 import type { LoadedSource } from './loaded.ts';
 import { directoryOfEntry, Marketplace } from './marketplace.ts';
@@ -38,16 +39,10 @@ export { declaredReadsOf, DeclaredReadsError, type DeclaredReads } from './reads
 
 const MARKETPLACE_FILE = '.claude-plugin/marketplace.json';
 
-/** The root manifest, which is an Agent Plugins manifest only with an Agent Plugins `$schema`. */
-const AGENT_FILE = 'plugin.json';
-
-/** The manifest of Codex, which Codex also reads beside an Agent Plugins manifest for its hooks and apps. */
-const CODEX_FILE = '.codex-plugin/plugin.json';
-
 /** The manifests that declare servers as a Claude manifest does in the order of Codex. */
 const SERVER_FILES = [
 	['codex', CODEX_FILE],
-	['claude', '.claude-plugin/plugin.json'],
+	['claude', CLAUDE_FILE],
 ] as const;
 
 /** A copy of a plugin with its plugin scope for one harness. Its digests are under that plugin scope. It keeps no bytes. */

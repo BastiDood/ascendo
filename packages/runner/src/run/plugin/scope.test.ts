@@ -327,7 +327,7 @@ const ENTRY: JsonObject = { name: 'probe', source: './probe' };
 
 const PLUGIN = pluginOf({
 	// The digests hash the manifest bytes. Nothing here parses them.
-	'.claude-plugin/plugin.json': 'manifest',
+	'.claude-plugin/plugin.json': '{}',
 	'skills/triage/SKILL.md': SKILL,
 	'skills/triage/labels.md': '---\ndescription: Labels.\n---\nBug, feature.\n',
 	'skills/triage/run.sh': 'exit 0',

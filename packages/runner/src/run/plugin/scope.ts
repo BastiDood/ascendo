@@ -15,6 +15,7 @@ import type { UnknownRecord } from 'type-fest';
 
 import { digestEntries, digestOpen, digestValue, hashFile } from '#run/digest/index.ts';
 
+import { hashListed, withoutMetadata } from './metadata.ts';
 import type { DeclaredReads } from './reads.ts';
 
 /** A plugin with its plugin scope for one harness. */
@@ -109,7 +110,7 @@ export function pluginDigests(plugin: ScopedPlugin, full: string, reads: Declare
 				.values()
 				.map(({ path, part }) => [
 					`${name}:${part}:${path}` as const,
-					hashPart(files.get(path) ?? new Uint8Array(), part),
+					hashPart(path, files.get(path) ?? new Uint8Array(), part),
 				]),
 		),
 	} satisfies PluginDigests;
@@ -137,10 +138,12 @@ export function surfaceDigest({ scope, files, entry }: ScopedPlugin) {
 			.filter(([, kinds]) => kinds.length > 0)
 			.map(([path, kinds, content]) => [
 				path,
-				Object.fromEntries(kinds.map(kind => [kind, hashPart(content, kind)])),
+				Object.fromEntries(kinds.map(kind => [kind, hashPart(path, content, kind)])),
 			]),
 	);
-	return typeof entry === 'undefined' ? digestValue({ parts }) : digestOpen({ parts, entry });
+	return typeof entry === 'undefined'
+		? digestValue({ parts })
+		: digestOpen({ parts, entry: withoutMetadata(entry) });
 }
 
 /** What the listed excerpts leave of a file: all of it, the half of a Markdown file that they do not list, or nothing. */
@@ -158,14 +161,16 @@ function surfaceKinds(claimed: ReadonlySet<ExcerptPart>) {
 export function fullDigest({ files, entry }: PluginFiles) {
 	const entries = files
 		.entries()
-		.map(([path, content]) => ({ path, hash: hashFile(content) }))
+		.map(([path, content]) => ({ path, hash: hashListed(path, content) }))
 		.toArray();
 	return withEntry(digestEntries(entries), entry);
 }
 
 /** The digest of the files of a plugin, together with the entry that lists it. */
 function withEntry(files: string, entry: UnknownRecord | undefined) {
-	return typeof entry === 'undefined' ? files : digestOpen({ files, entry });
+	return typeof entry === 'undefined'
+		? files
+		: digestOpen({ files, entry: withoutMetadata(entry) });
 }
 
 /**
@@ -217,8 +222,8 @@ function compareRoots({ marker: a, path: c }: Root, { marker: b, path: d }: Root
 }
 
 /** A Markdown file that is no UTF-8 has no halves. Either half thus hashes as the whole file. */
-function hashPart(content: Uint8Array, kind: ExcerptPart) {
-	if (kind === 'file' || !isUtf8(content)) return hashFile(content);
+function hashPart(path: string, content: Uint8Array, kind: ExcerptPart) {
+	if (kind === 'file' || !isUtf8(content)) return hashListed(path, content);
 
 	const halves = splitFrontMatter(decoder.decode(content));
 	return hashFile(encoder.encode(halves[kind]));
