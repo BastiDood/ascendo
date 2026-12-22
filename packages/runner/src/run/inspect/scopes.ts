@@ -1,6 +1,6 @@
 import type { SuiteSource } from '#run/prepare.ts';
 
-/** What `asc clean` can delete, from what costs nothing to what costs the most to get back. */
+/** What `asc clean` can delete. The order goes from free to costly to get back. */
 export const CLEANUPS = ['logs', 'unused', 'superseded', 'transcripts'] as const;
 export type Cleanup = (typeof CLEANUPS)[number];
 

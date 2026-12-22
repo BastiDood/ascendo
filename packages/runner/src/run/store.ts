@@ -303,9 +303,9 @@ export class Store {
 	}
 
 	/**
-	 * Deletes sessions of a chain that stays in use, and every unreadable one. It keeps what they
-	 * reached. An edit of such a file must still rule out the sessions that ran before it. Returns
-	 * what is left.
+	 * Deletes sessions of a chain that stays in use. It also deletes every unreadable session. It
+	 * keeps a record of what the sessions reached. An edit of such a file must still rule out the
+	 * sessions that ran before it. Returns what is left.
 	 */
 	async prune(
 		key: string,
@@ -339,7 +339,7 @@ export class Store {
 		});
 	}
 
-	/** Everything that quotes a session, and what continues the recorded turns. The scores stay. */
+	/** Everything that quotes a session and everything that continues a recorded turn. The scores stay. */
 	async listTranscripts() {
 		const chains = await this.listChains();
 		const shared = await Promise.all(

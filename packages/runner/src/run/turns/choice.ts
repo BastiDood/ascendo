@@ -9,10 +9,10 @@ interface Candidate {
 }
 
 /**
- * The recording below which the case already has its runs. It needs no session, so that any machine
- * can have recorded it. Otherwise only a recording of this machine can take the missing runs. The
- * one with the most runs then needs the fewest. The candidates are in the order of their start. The
- * earliest one wins a tie.
+ * The recording below which the case already has its runs. It needs no session so that any
+ * machine can have recorded it. Otherwise only a recording of this machine can take the missing
+ * runs. The one with the most runs then needs the fewest. The candidates are in the order of
+ * their start. The earliest one wins a tie.
  */
 export function chooseRecording<Own extends Candidate>(candidates: readonly Own[], needed: number) {
 	const complete = candidates.filter(({ runs }) => runs >= needed);

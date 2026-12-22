@@ -55,7 +55,7 @@ export class Blobs {
 	readonly #seen = new Set<string>();
 	#fresh: (readonly [path: string, bytes: Uint8Array])[] = [];
 
-	/** The files since the last call. The caller stores them, so that none stays in memory. */
+	/** The files since the last call. The caller stores them so that none stays in memory. */
 	take() {
 		const files = this.#fresh;
 		this.#fresh = [];

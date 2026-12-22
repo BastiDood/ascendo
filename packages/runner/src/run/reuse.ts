@@ -154,7 +154,7 @@ export function digestObserved(
 	handlers: readonly string[],
 	digests: ReadonlyMap<string, string>,
 ) {
-	// Sorted, so that the same observations store the same record.
+	// Sorted so that the same observations store the same record.
 	const ids = [...whole.values().map(plugin => wholeOf(plugin)), ...excerpts, ...handlers];
 	return {
 		whole: whole.values().toArray().sort(compareCodeUnits),

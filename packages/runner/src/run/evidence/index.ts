@@ -153,7 +153,7 @@ async function writeEvents<Result>(
 	});
 }
 
-/** Each Tool that the Session got, also one without a call. */
+/** Each Tool that the Session got. This includes a Tool without a call. */
 function toolsOf(calls: AgentResult['calls']) {
 	return Object.entries(calls)
 		.values()

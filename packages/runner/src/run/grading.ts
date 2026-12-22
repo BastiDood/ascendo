@@ -89,8 +89,8 @@ export function canScore(
 }
 
 /**
- * Each judge and each `.ts` grader has a score of its own, so that editing one grader or one rubric
- * grades with no other one again.
+ * Each judge and each `.ts` grader has a score of its own so that editing one grader or one
+ * rubric grades with no other one again.
  */
 export async function gradeSession(input: GradeInput) {
 	const {

@@ -21,7 +21,7 @@ export interface OpenedChain extends ReadChain {
 	readonly start: Start;
 	readonly key: string;
 	readonly digests: CurrentDigests;
-	/** Why the chain starts empty, when the invocation already knows. */
+	/** Why the chain starts empty. Present only when the invocation already knows it. */
 	readonly emptied?: Reuse;
 }
 

@@ -593,8 +593,8 @@ function silentOf(triggers: FinishedRun['triggers'], expected: readonly string[]
 }
 
 /**
- * Whether each case reused the stored sessions of each condition, then the dependencies whose change ran
- * them again. A condition that a stop cut off before its lookup stays blank.
+ * Whether each case reused the stored sessions of each condition. The dependencies whose change ran
+ * them again follow. A condition that a stop cut off before its lookup stays blank.
  */
 function reuseLines({ cases }: Report, paint: Paint) {
 	if (cases.length === 0) return [];

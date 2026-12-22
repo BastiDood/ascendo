@@ -29,7 +29,7 @@ export async function listHistories(home: string, session: string) {
 	return histories;
 }
 
-/** The session forks this copy, so that the recording stays the same for every session. */
+/** The session forks this copy so that the recording stays the same for every session. */
 export async function writeHistory(home: string, { id, file }: ResumableHistory) {
 	const copy = pathOf(home, id);
 	await mkdir(dirname(copy), { recursive: true });

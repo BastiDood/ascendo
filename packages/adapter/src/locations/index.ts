@@ -19,7 +19,7 @@ export interface Locations {
 	readonly cwd: Location;
 	/** The home of the session, which also holds the state of the harness unless `state` does. */
 	readonly home: Location;
-	/** Where the harness keeps its state, when that is outside the home, such as `CODEX_HOME` of `codex()`. */
+	/** The directory of the harness state outside the home, such as `CODEX_HOME` of `codex()`. */
 	readonly state?: Location;
 	/** The directory of each loaded plugin keyed by name. The baseline condition loads none. */
 	readonly plugins: Readonly<Record<string, Location>>;
@@ -147,7 +147,7 @@ interface Cursor extends Search {
 	position: number;
 }
 
-/** A longer search string wins at the same position, so that a path inside another path cannot split it. */
+/** A longer search string wins at the same position so that a path inside another path cannot split it. */
 function replaceAll(text: string, searches: readonly Search[]) {
 	const cursors = cursorsOf(text, searches);
 	if (cursors.length === 0) return text;
@@ -246,7 +246,7 @@ interface LocationPaths {
 	readonly invocation: string;
 	readonly cwd: string;
 	readonly home: string;
-	/** Where the harness keeps its state, when that is outside `home`. */
+	/** The directory of the harness state outside `home`. */
 	readonly state?: string;
 }
 

@@ -47,7 +47,7 @@ export class SessionRecord {
 		}
 	}
 
-	/** The session reported a result, also one that names an error. */
+	/** The session reported a result. The result can name an error. */
 	get finished() {
 		return typeof this.#result !== 'undefined';
 	}

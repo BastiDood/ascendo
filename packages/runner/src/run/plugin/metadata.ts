@@ -12,8 +12,9 @@ const Manifest = z.union([z.looseObject({}), z.unknown().transform(() => null)])
 const decoder = new TextDecoder();
 
 /**
- * The hash of a listed file. Only what a manifest declares counts, not its format or how the plugin
- * describes itself. A file of the plugin that reads these fields itself can thus become stale.
+ * The hash of a listed file. Only what a manifest declares counts. Its formatting
+ * and its descriptive fields do not count. The runs of a plugin that reads its
+ * own manifest can thus become stale.
  */
 export function hashListed(path: string, content: Uint8Array) {
 	if (!isManifest(path)) return hashFile(content);
@@ -39,8 +40,8 @@ function isManifest(path: string) {
 }
 
 /**
- * A manifest or a marketplace entry without the fields that no harness passes on to a session. Every
- * other field counts, also one that Ascendo does not know.
+ * A manifest or a marketplace entry without the fields that no harness passes on to a session.
+ * Every other field counts. This includes a field that Ascendo does not know.
  */
 export function withoutMetadata({
 	version: _version,

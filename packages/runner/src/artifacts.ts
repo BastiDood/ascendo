@@ -1,7 +1,7 @@
 /**
- * Splits `.ascendo/` by who can use a file. `+pins/` holds the deliberate reference of each harness.
- * `+cache/` holds the sessions, which mean the same on every machine. `+local/` holds what only this
- * machine can use: what continues a recorded turn, evidence with Git files, and everything
+ * Splits `.ascendo/` by who can use a file. `+pins/` holds the deliberate reference of each
+ * harness. `+cache/` holds the sessions that every machine can reuse. `+local/` holds what only
+ * this machine can use: what continues a recorded turn, evidence with Git files, and everything
  * that is cheap to rebuild. Git ignores `+local/`.
  */
 

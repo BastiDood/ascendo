@@ -56,8 +56,9 @@ export interface AgentRun extends SessionRun {
 }
 
 /**
- * The history of a recorded turn as the harness wrote it. The model keeps its reasoning and the
- * provider keeps its prompt cache only while every byte and the ID stay the same.
+ * The history of a recorded turn as the harness wrote it. The Runner replaces only a printed
+ * credential before it stores the history. The model keeps its reasoning and the provider keeps its
+ * prompt cache only while every byte and the ID stay the same.
  */
 export interface ResumableHistory {
 	readonly id: string;
@@ -65,7 +66,7 @@ export interface ResumableHistory {
 	readonly file: string;
 }
 
-/** The harness continues a copy below `home`, so that the history stays the same for every session. */
+/** The harness continues a copy below `home` so that the history stays the same for every session. */
 export interface ContinuedHistory extends ResumableHistory {
 	/** The directories of each session that recorded a part of the history, the latest first. */
 	readonly places: readonly RecordedPlace[];
@@ -93,7 +94,7 @@ export interface ListedFiles {
 /** The fields that place a plugin. Any other field belongs to the format of the harness. */
 export interface MarketplaceEntry extends UnknownRecord {
 	readonly name: string;
-	/** A path, or an object for a remote source. */
+	/** A path or an object for a remote source. */
 	readonly source: string | UnknownRecord;
 }
 
@@ -135,7 +136,7 @@ export interface AgentOutcome {
 	readonly session: HarnessDescription;
 	/** What the session reported in total, including what a resumed recording carried; absent without a result. */
 	readonly totals?: Totals;
-	/** What subagents of this session spent, when `totals` counts only the main thread. */
+	/** What the subagents of this session spent. Present only when `totals` leaves them out. */
 	readonly delegated?: Totals;
 	/** The history of a recorded turn; absent when the session never started. */
 	readonly recording?: ResumableHistory;
@@ -210,7 +211,10 @@ export interface HistoryLog extends Pick<History, 'id' | 'inherited'> {
 	readonly lines: LogLines;
 }
 
-/** What one session left in the formats of its harness, without the credential and the locations of this machine. */
+/**
+ * What one session left in the formats of its harness. Placeholders replace the
+ * credential and the locations of this machine.
+ */
 export interface SessionLogs extends Pick<AgentOutcome, 'main'> {
 	/** The JSONL that the harness wrote to `raw`. */
 	readonly log: LogLines;
@@ -245,16 +249,17 @@ export interface HarnessSessions {
 	 */
 	readonly credential: string;
 	/**
-	 * The other spellings in which the harness writes a path, so that the Runner finds the path in each
-	 * one. Every path gets the same kinds on every system, so that evidence reads the same anywhere.
+	 * The other spellings in which the harness writes a path so that the Runner
+	 * finds the path in each one. Every path gets the same kinds on every system so
+	 * that evidence reads the same anywhere.
 	 */
 	readonly spell: Spell;
 }
 
 /**
  * The other spellings in which the programs of a session write a directory keyed by kind, such as
- * the form of a shell. The harness gives every path the same kinds on every system, so that
- * evidence from one system reads the same on another.
+ * the form of a shell. The harness gives every path the same kinds on every system so that evidence
+ * from one system reads the same on another.
  */
 export type Aliases = Readonly<Record<string, string>>;
 

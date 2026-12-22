@@ -50,7 +50,7 @@ export function worldStart(
 	return { kind: 'world', world, ...startCopyOf(starts, origin) } satisfies Start;
 }
 
-/** The versions behind a session: its own, then those of the turns that it continues. */
+/** The versions behind a session. Its own comes first. Those of the turns that it continues follow. */
 export function versionsOf(start: Start, version: string) {
 	const others = new Set<string>();
 	for (const { entry } of turnsBefore(start)) {
@@ -117,11 +117,11 @@ export function turnChainKey(
 }
 
 /**
- * The key of a chain: everything that changes what a session does, except the excerpts of its plugins,
- * which the reuse rule checks by what the sessions of the chain reached. Each plugin counts with
- * its surface digest in the set and its scope digest, so that no observation of another shape of
- * the scope is reused. Each server of the world counts with its digest. An edit of a server outside
- * the world thus reuses the chain.
+ * The key of a chain covers everything that changes what a session does besides the on-demand
+ * excerpts and the tool handlers. The reuse rule checks those by what the sessions of the chain
+ * reached. Each plugin counts with its surface digest in the set and its scope digest so that no
+ * observation of another shape of the scope is reused. Each server of the world counts with its
+ * digest. An edit of a server outside the world thus reuses the chain.
  */
 export function chainKey(
 	{ settings, servers, plugins: copies }: Pick<Invocation, 'settings' | 'servers' | 'plugins'>,

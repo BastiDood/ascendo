@@ -44,10 +44,10 @@ interface ChosenStart {
 
 /**
  * The recorded turns that the cases of an invocation continue. Sessions that continue different
- * recordings never mix, because the recordings differ. Each case thus has one recording for each
- * condition. A recording of another machine serves only the sessions that are already stored below
- * it. A case that needs another session then moves to a recording of this machine and runs all of
- * its sessions again.
+ * recordings never mix. They started from different replies. Each case thus has one recording
+ * for each condition. A recording of another machine serves only the sessions that are already
+ * stored below it. A case that needs another session then moves to a recording of this machine
+ * and runs all of its sessions again.
  */
 export class Turns {
 	readonly #invocation: Invocation;
