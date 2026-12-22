@@ -48,6 +48,13 @@ export function describeSession({ init, result }: Observed) {
 		description.outcome = result.subtype;
 		description.turns = result.num_turns;
 		description.durationMs = result.duration_ms;
+		if (result.subtype === 'success' && typeof result.ttft_ms === 'number') {
+			description.firstTokenMs = result.ttft_ms;
+		}
+	}
+	if (typeof init !== 'undefined' && typeof result !== 'undefined') {
+		const { [init.model]: main } = result.modelUsage;
+		if (typeof main !== 'undefined') description.contextWindow = main.contextWindow;
 	}
 
 	return description;

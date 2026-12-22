@@ -1,3 +1,4 @@
+import { addUsage } from '@ascendo/adapter/evidence';
 import type {
 	HarnessDescription,
 	SessionDescription,
@@ -19,11 +20,24 @@ export function statusOf(errors: SessionDescription['errors']) {
 export function describeSession(
 	description: HarnessDescription,
 	reported: Totals | undefined,
-	carried?: Totals,
+	{ carried, delegated }: { readonly carried?: Totals; readonly delegated?: Totals } = {},
 ) {
-	return typeof reported === 'undefined'
-		? description
-		: ({ ...description, ...ownTotals(reported, carried) } satisfies SessionDescription);
+	if (typeof reported === 'undefined') return description;
+
+	const own = ownTotals(reported, carried);
+	return {
+		...description,
+		...(typeof delegated === 'undefined' ? own : withDelegated(own, delegated)),
+	} satisfies SessionDescription;
+}
+
+/** Some harnesses report the totals of the main thread only. */
+export function withDelegated(own: Totals, { usage: delegated }: Totals) {
+	let { usage } = own;
+	for (const [model, tokens] of Object.entries(delegated)) {
+		usage = addUsage(usage, model, tokens);
+	}
+	return { ...own, usage } satisfies Totals;
 }
 
 /** The tokens that one model spent in a session. */

@@ -6,7 +6,7 @@ import { agentOptions } from '#settings.ts';
 
 import { observedOf } from './observed.ts';
 import { lostReasoning } from './reasoning.ts';
-import { movedWorkspace, readHistories, writeHistory } from './recording.ts';
+import { listHistories, movedWorkspace, writeHistory } from './recording.ts';
 import { exposeServers } from './servers.ts';
 import { normalizeMessages } from './transcript.ts';
 
@@ -62,8 +62,7 @@ export async function runAgent(
 
 	const session = await runSession(run);
 	const started = session.init?.session_id;
-	const histories =
-		typeof started === 'undefined' ? [] : await readHistories(home, started, record);
+	const histories = typeof started === 'undefined' ? [] : await listHistories(home, started);
 
 	const outcome: Writable<AgentOutcome> = {
 		histories,

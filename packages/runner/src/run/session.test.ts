@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { ownTotals } from './session.ts';
+import { describeSession, ownTotals } from './session.ts';
 
 describe(ownTotals, () => {
 	test('subtracts what the resumed transcript carried and drops a model that only it used', () => {
@@ -32,6 +32,18 @@ describe(ownTotals, () => {
 		const unpriced = { usage: { haiku: tokens(10, 100) } };
 		expect(ownTotals(priced, unpriced)).not.toHaveProperty('costUsd');
 		expect(ownTotals(unpriced, { ...unpriced, costUsd: 0.25 })).toStrictEqual({ usage: {} });
+	});
+});
+
+test('adds what subagents spent after it subtracts what the recording spent', () => {
+	expect.assertions(1);
+
+	const reported = { usage: { large: tokens(15, 100) } };
+	const carried = { usage: { large: tokens(10, 60) } };
+	const delegated = { usage: { large: tokens(4, 1), small: tokens(3, 2) } };
+	expect(describeSession({ errors: [] }, reported, { carried, delegated })).toStrictEqual({
+		errors: [],
+		usage: { large: tokens(9, 41), small: tokens(3, 2) },
 	});
 });
 

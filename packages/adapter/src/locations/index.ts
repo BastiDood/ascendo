@@ -41,7 +41,7 @@ const MACHINE = ['project', 'host'] as const;
 const PREFIX = '{{ascendo:';
 
 /** Stored evidence keeps literal placeholders as written. */
-export function replaceLocations(text: string, locations: Locations, machine: Machine) {
+export function replacingLocations(locations: Locations, machine: Machine) {
 	const placeholders = placeholdersOf(locations);
 	// A function call can carry JSON argument text inside a JSONL entry.
 	for (const [placeholder, path] of entriesOf(locations)) {
@@ -54,21 +54,21 @@ export function replaceLocations(text: string, locations: Locations, machine: Ma
 			placeholders.getOrInsert(search, placeholder);
 		}
 	}
-	return replaceAll(text, placeholders);
+	return (text: string) => replaceAll(text, placeholders);
 }
 
 /**
  * Gives stored JSON the directories of the user who reads it. Each spelling comes back as it was. The
  * directories of the session keep their placeholders. They no longer exist.
  */
-export function restoreMachine(text: string, machine: Machine) {
+export function restoringMachine(machine: Machine) {
 	const paths = new Map<string, string>();
 	for (const name of MACHINE) {
 		for (const { placeholder, json } of machineForms(name, machine)) {
 			paths.getOrInsert(placeholder, json);
 		}
 	}
-	return replaceAll(text, paths);
+	return (text: string) => replaceAll(text, paths);
 }
 
 /** A read names its file with forward slashes on every system. */

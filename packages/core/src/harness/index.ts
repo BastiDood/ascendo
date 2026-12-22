@@ -3,7 +3,7 @@ import type { JsonObject } from 'type-fest';
 
 import type { TriggerKind } from '#contract/grade.ts';
 import type { Runtime } from '#contract/runtimes.ts';
-import type { Activity, Message, SkillRun, ServerTool } from '#contract/trace.ts';
+import type { Activity, Message, SkillRun, ServerTool, TraceEvent } from '#contract/trace.ts';
 
 import type { HarnessDescription, Totals } from './session.ts';
 import type { ToolServer } from './tools.ts';
@@ -61,7 +61,8 @@ export interface AgentRun extends SessionRun {
  */
 export interface ResumableHistory {
 	readonly id: string;
-	readonly text: string;
+	/** The JSONL file. */
+	readonly file: string;
 }
 
 /** The harness continues a copy below `home`, so that the history stays the same for every session. */
@@ -109,9 +110,8 @@ export interface AgentPlugin extends LoadedPlugin {
 	readonly scope: PluginScope;
 }
 
-export interface History {
-	readonly id: string;
-	readonly text: string;
+/** The history of one thread. Its file lies in the directories of the session. */
+export interface History extends ResumableHistory {
 	readonly inherited?: number;
 }
 
@@ -128,6 +128,8 @@ export interface AgentOutcome {
 	readonly session: HarnessDescription;
 	/** What the session reported in total, including what a resumed recording carried; absent without a result. */
 	readonly totals?: Totals;
+	/** What subagents of this session spent, when `totals` counts only the main thread. */
+	readonly delegated?: Totals;
 	/** The history of a recorded turn; absent when the session never started. */
 	readonly recording?: ResumableHistory;
 	/** The provider reported that it dropped reasoning of the history that this session continues. */
@@ -194,17 +196,29 @@ export interface JudgeOutcome {
 	readonly result: JudgeOutput | JudgeFailure;
 }
 
-/** What one session left in the formats of its harness, without the credential and the locations of this machine. */
-export interface SessionLogs extends Pick<AgentOutcome, 'main' | 'histories'> {
-	/** The JSONL that the harness wrote to `raw`. */
-	readonly log: string;
+/** Each call reads the lines of a JSONL file from its start. No reader holds the whole file. */
+export type LogLines = () => AsyncIterable<string>;
+
+export interface HistoryLog extends Pick<History, 'id' | 'inherited'> {
+	readonly lines: LogLines;
 }
 
-/** The trace events of one session with the files that they point to. */
-export interface NormalizedSession extends Activity {
-	/** The bytes of each file by the `path` of its part, which starts with `blobs/`. */
-	readonly blobs: ReadonlyMap<string, Uint8Array>;
+/** What one session left in the formats of its harness, without the credential and the locations of this machine. */
+export interface SessionLogs extends Pick<AgentOutcome, 'main'> {
+	/** The JSONL that the harness wrote to `raw`. */
+	readonly log: LogLines;
+	readonly histories: readonly HistoryLog[];
 }
+
+/** Receives the trace of one session piece by piece. */
+export interface EvidenceSink {
+	readonly event: (event: TraceEvent) => Promise<void>;
+	/** The bytes of a file by the `path` of its part, which starts with `blobs/`. */
+	readonly blob: (path: string, bytes: Uint8Array) => Promise<void>;
+}
+
+/** What only the whole session tells. */
+export type SessionIndex = Pick<Activity, 'threads' | 'gaps'>;
 
 export interface HarnessSessions {
 	/** The shell of the agent can read no file of the user. The evidence of such a session is safe to share. */
@@ -213,7 +227,11 @@ export interface HarnessSessions {
 	 * Reads the formats of the harness into the trace that graders and judges share. The Runner calls
 	 * it once when a session ends. Nothing reads the formats again after that.
 	 */
-	readonly normalize: (logs: SessionLogs, tools: readonly ServerTool[]) => NormalizedSession;
+	readonly normalize: (
+		logs: SessionLogs,
+		tools: readonly ServerTool[],
+		sink: EvidenceSink,
+	) => Promise<SessionIndex>;
 	readonly agent: (run: AgentRun) => Promise<AgentOutcome>;
 	readonly judge: (run: JudgeRun) => Promise<JudgeOutcome>;
 	/**
@@ -352,5 +370,6 @@ export type {
 } from '#contract/mcp.ts';
 export { CONTENT_TAG, ERROR_TAG, STRUCTURED_TAG } from '#contract/tags.ts';
 export type { ResourceServer } from './resources.ts';
-export { SessionDescription, Totals, type HarnessDescription, type TokenUsage } from './session.ts';
+export type { TokenUsage } from '#contract/trace.ts';
+export { SessionDescription, Totals, type HarnessDescription } from './session.ts';
 export type { ObjectSchema, ToolDefinition, ToolResponse, ToolServer } from './tools.ts';

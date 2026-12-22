@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from 'node:fs/promises';
+import { constants, copyFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { AscendoError } from '@ascendo/core';
@@ -20,14 +20,14 @@ export function recordingOf(rollouts: readonly Rollout[], id: string) {
 	const rollout = rollouts.find(({ name }) => name.endsWith(`-${id}.jsonl`));
 	if (typeof rollout === 'undefined') throw new MissingRolloutError(id);
 
-	return { id, text: rollout.text } satisfies ResumableHistory;
+	return { id, file: rollout.file } satisfies ResumableHistory;
 }
 
 /**
  * Codex keys the prompt cache by the thread ID. Each session thus continues the recorded thread in a
- * `CODEX_HOME` of its own. Codex appends the lines of the turn to the rollout. Returns it as written.
+ * `CODEX_HOME` of its own. Codex appends the lines of the turn to the copy. Returns the name of the copy with the recorded file.
  */
-export async function writeHistory(codexHome: string, { id, text }: ResumableHistory) {
+export async function writeHistory(codexHome: string, { id, file }: ResumableHistory) {
 	const now = Temporal.Now.plainDateTimeISO();
 	const day = join(
 		codexHome,
@@ -37,8 +37,8 @@ export async function writeHistory(codexHome: string, { id, text }: ResumableHis
 		String(now.day).padStart(2, '0'),
 	);
 	const stamp = now.toString({ smallestUnit: 'second' }).replaceAll(':', '-');
-	const rollout = { name: `rollout-${stamp}-${id}.jsonl`, text } satisfies Rollout;
+	const rollout = { name: `rollout-${stamp}-${id}.jsonl`, file } satisfies Rollout;
 	await mkdir(day, { recursive: true });
-	await writeFile(join(day, rollout.name), text);
+	await copyFile(file, join(day, rollout.name), constants.COPYFILE_FICLONE);
 	return rollout;
 }

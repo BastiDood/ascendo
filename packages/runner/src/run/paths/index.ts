@@ -2,8 +2,8 @@ import type { Cause, Disclosure, Observed, Pessimization } from '#run/observe/in
 
 export {
 	locationsOf,
-	replaceLocations,
-	restoreMachine,
+	replacingLocations,
+	restoringMachine,
 	type Locations,
 	type Machine,
 } from '@ascendo/adapter/locations';

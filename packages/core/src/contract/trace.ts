@@ -36,10 +36,12 @@ export interface ToolResultPart {
 
 export type TranscriptPart = TextPart | ThinkingPart | ToolUsePart | ToolResultPart;
 
+export type MessagePhase = 'commentary' | 'partial_answer' | 'final_answer';
+
 export interface Message {
 	/** The Harness marked this message as an error. */
 	readonly error?: string;
-	readonly phase?: 'commentary' | 'partial_answer' | 'final_answer';
+	readonly phase?: MessagePhase;
 	readonly role: 'user' | 'assistant';
 	readonly parts: readonly TranscriptPart[];
 }
@@ -63,6 +65,14 @@ export interface ServerTool {
 	readonly tool: string;
 }
 
+/** The tokens of one model. */
+export interface TokenUsage {
+	readonly inputTokens: number;
+	readonly outputTokens: number;
+	readonly cacheReadInputTokens: number;
+	readonly cacheCreationInputTokens: number;
+}
+
 export interface Thread {
 	readonly id: string;
 	readonly parentId?: string;
@@ -70,6 +80,16 @@ export interface Thread {
 	readonly agent?: string;
 	readonly path?: string;
 	readonly forkedFrom?: string;
+	/** The last reasoning effort that the model got. */
+	readonly effort?: string;
+	/** What the Harness or the parent calls the work of a subagent. */
+	readonly task?: string;
+	/** The tokens of the thread in this session by model. A continued conversation counts only its new part. */
+	readonly usage?: Readonly<Record<string, TokenUsage>>;
+	/** The part of the output tokens that went into reasoning. */
+	readonly reasoningTokens?: number;
+	/** The replies of the model behind `usage`. */
+	readonly replies?: number;
 }
 
 interface LogSource {
@@ -97,7 +117,7 @@ export interface Observation {
 	readonly messageId?: string;
 	readonly timestamp?: string;
 	readonly turnId?: string;
-	/** Native item times in milliseconds. They do not define source order. */
+	/** Item times in milliseconds that the Harness measured. They do not define source order. */
 	readonly startedAtMs?: number;
 	readonly completedAtMs?: number;
 }
@@ -171,6 +191,14 @@ export interface OpaquePart {
 
 export type OutputPart = TextPart | StructuredPart | BlobPart | OpaquePart;
 
+/** Whether the Harness let the operation run. */
+export interface Permission {
+	readonly decision: 'allowed' | 'denied';
+	/** What decided in the words of the Harness, such as `rule`, `mode`, or `classifier`. */
+	readonly by?: string;
+	readonly reason?: string;
+}
+
 export interface ToolCompletion extends Observation {
 	readonly kind: 'completion';
 	readonly actions?: readonly ToolAction[];
@@ -180,6 +208,10 @@ export interface ToolCompletion extends Observation {
 	/** Absent when there is output without evidence of success or failure. */
 	readonly success?: boolean;
 	readonly status?: string;
+	/** Absent when the Harness does not tell a refusal from a failure. */
+	readonly permission?: Permission;
+	/** Something cut the operation off. */
+	readonly interrupted?: true;
 	readonly exitCode?: number;
 	/** A completed operation may have no observed request. */
 	readonly name?: string;
@@ -221,6 +253,15 @@ export interface ContentEvent extends Observation {
 	readonly kind: 'content';
 	readonly role: 'user' | 'assistant';
 	readonly content: Content;
+	/** Absent when the Harness does not tell a progress note from an answer. */
+	readonly phase?: MessagePhase;
+	/** The thread that wrote the message, such as a subagent that reports to its parent. */
+	readonly sender?: string;
+}
+
+/** The Harness replaced the earlier conversation of the thread by a summary. */
+export interface CompactionEvent extends Observation {
+	readonly kind: 'compaction';
 }
 
 interface MissingMainThread {
@@ -239,7 +280,7 @@ interface TranscriptGap {
 
 export type EvidenceGap = MissingMainThread | UnknownThread | TranscriptGap;
 
-export type TraceEvent = ToolRequest | ToolCompletion | AgentEvent | ContentEvent;
+export type TraceEvent = ToolRequest | ToolCompletion | AgentEvent | ContentEvent | CompactionEvent;
 export type EventId = string;
 
 export interface Activity {

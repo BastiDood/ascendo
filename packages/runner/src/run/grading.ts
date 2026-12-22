@@ -25,7 +25,7 @@ import {
 import { nameOf, sessionPathsOf } from './homes.ts';
 import type { Invocation } from './invocation.ts';
 import { withoutMachine } from './leak.ts';
-import { locationsOf, restoreMachine, type PathMap } from './paths/index.ts';
+import { locationsOf, restoringMachine, type PathMap } from './paths/index.ts';
 import { votePriority, type Chain, type TurnJob } from './plan/index.ts';
 import { voteSteps } from './schedule.ts';
 import { readDatabase } from './snapshot.ts';
@@ -289,6 +289,7 @@ async function readOrFill<Value extends JsonValue>(
 	// The votes can come from another harness than the session.
 	const { spell } = sandbox.judges;
 	const machine = { ...own, spell };
+	const restore = restoringMachine(machine);
 	const stored = await Store.readScore(entry, digest, schema, restore);
 	if (typeof stored !== 'undefined') return { value: stored, reused: true };
 
@@ -300,10 +301,6 @@ async function readOrFill<Value extends JsonValue>(
 	const shared = `${JSON.stringify(scrub(value, () => WITHHELD))}\n`;
 	await store.writeScore(entry, digest, { shared, full });
 	return { value: schema.parse(JSON.parse(restore(full))), reused: false };
-
-	function restore(text: string) {
-		return restoreMachine(text, machine);
-	}
 }
 
 async function readSession(

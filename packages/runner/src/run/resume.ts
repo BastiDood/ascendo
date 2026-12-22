@@ -1,4 +1,4 @@
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { link, mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { once, settleAll } from '@ascendo/adapter/settle';
@@ -7,7 +7,7 @@ import { z } from 'zod';
 
 import { copyTree, readJson, writeJson } from './files.ts';
 import { Totals } from './session.ts';
-import { databasesIn, hashWorkspace, writeDatabases, type WorldState } from './snapshot.ts';
+import { databasesIn, hashWorkspace, linkDatabases, type WorldState } from './snapshot.ts';
 
 const META = 'resume.json';
 const HISTORY = 'history.jsonl';
@@ -56,8 +56,7 @@ export class ResumeData {
 	readonly #directory: string;
 	#lost = false;
 
-	/** Every session that continues the turn shares what it reads. */
-	readonly history: () => Promise<ContinuedHistory>;
+	readonly history: ContinuedHistory;
 	/** The workspace at the end of the turn with the hash of each file. */
 	readonly workspace: () => Promise<{
 		readonly directory: string;
@@ -70,10 +69,7 @@ export class ResumeData {
 		this.carried = carried;
 		this.places = places;
 		this.databases = join(directory, DATABASES);
-		this.history = once(async () => {
-			const text = await readFile(join(directory, HISTORY), 'utf8');
-			return { id, places, text };
-		});
+		this.history = { id, places, file: join(directory, HISTORY) };
 		this.workspace = once(async () => {
 			const workspace = join(directory, WORKSPACE);
 			return { directory: workspace, hashes: await hashWorkspace(workspace) };
@@ -103,8 +99,11 @@ export class ResumeData {
 	}
 }
 
-export interface RecordedTurn extends WorldState {
+export interface RecordedTurn extends Pick<WorldState, 'workspace'> {
+	/** The databases in the evidence of the turn. */
+	readonly databases: string;
 	readonly context: ResumeContext;
+	/** Its file must be on the volume of the Store and never change. */
 	readonly history: ResumableHistory;
 	readonly places: Meta['places'];
 	readonly carried: Totals;
@@ -112,13 +111,14 @@ export interface RecordedTurn extends WorldState {
 
 export async function writeResume(
 	directory: string,
-	{ context, history: { id, text }, places, carried, workspace, worlds }: RecordedTurn,
+	{ context, history: { id, file }, places, carried, workspace, databases }: RecordedTurn,
 ) {
 	await mkdir(directory, { recursive: true });
 	await settleAll([
 		writeJson(join(directory, META), { ...context, id, places, carried } satisfies Meta),
-		writeFile(join(directory, HISTORY), text),
+		// One file on disk. It stays when `asc clean` deletes the raw logs.
+		link(file, join(directory, HISTORY)),
 		copyTree(workspace, join(directory, WORKSPACE)),
-		writeDatabases(join(directory, DATABASES), worlds),
+		linkDatabases(databases, join(directory, DATABASES)),
 	]);
 }

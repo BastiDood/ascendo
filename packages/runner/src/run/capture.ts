@@ -1,18 +1,18 @@
 import { readFile } from 'node:fs/promises';
 
-import { settleAll } from '@ascendo/adapter/settle';
 import { AscendoError } from '@ascendo/core';
 import type { Writable } from 'type-fest';
 
 import type { TurnStart } from './chain.ts';
-import { filesOf, writeEvidence } from './evidence/index.ts';
+import { keepHistories, writeEvidence } from './evidence/index.ts';
 import { listFiles, writeJson } from './files.ts';
 import type { Invocation } from './invocation.ts';
 import { triggersOf } from './invoked.ts';
 import { launch, type Launched, type SessionJob } from './launch.ts';
 import { namesMachine, withoutMachine } from './leak.ts';
 import { observeSession } from './observe/index.ts';
-import { locationsOf, replaceLocations, scrubbedCauses } from './paths/index.ts';
+import { locationsOf, replacingLocations, scrubbedCauses } from './paths/index.ts';
+import { forEachInPool } from './pool/index.ts';
 import { writeResume } from './resume.ts';
 import { digestObserved, observationDigests } from './reuse.ts';
 import { statusOf } from './session.ts';
@@ -48,7 +48,7 @@ export async function captureSession(invocation: Invocation, job: SessionJob) {
 	if (start.kind === 'turn' && start.resume.lost) throw new UnusableStartError(start, true);
 
 	const { store, sandbox, directory, machine, names, versions } = invocation;
-	const { spell, normalize, confined } = sandbox.sessions;
+	const { spell, normalize, confined, credential } = sandbox.sessions;
 	const id = crypto.randomUUID();
 	const logs = store.logsOf(job.chain, id);
 	const startedAt = Temporal.Now.instant().toString();
@@ -67,34 +67,35 @@ export async function captureSession(invocation: Invocation, job: SessionJob) {
 
 		const locations = locationsOf({ invocation: directory, cwd, home, state }, plugins, spell);
 		const own = { ...machine, spell };
+		const scrub = replacingLocations(locations, own);
 		// A failed turn ends the session before any write starts.
 		const recorded = job.kind === 'recording' ? recordedHistory(launched) : null;
 		const { session, details } = describe(invocation, job, launched, {
 			startedAt,
 			scrub: text => withoutMachine(text, locations, own, names),
 		});
-		const { details: detailsFile } = filesOf(evidence);
-		const writes = [
-			writeJson(detailsFile, details),
-			writeEvidence(
-				evidence,
-				{ ...agent, logs, workspace: cwd, worlds },
-				// The graders read what the session wrote. Evidence that holds a name stays local instead.
-				{ normalize, scrub: text => replaceLocations(text, locations, own) },
-			),
-		];
+		const histories = await keepHistories(logs, agent.outcome.histories, credential);
+		const { databases, details: detailsFile } = await writeEvidence(
+			evidence,
+			{ ...agent, histories, workspace: cwd, worlds },
+			// The graders read what the session wrote. Evidence that holds a name stays local instead.
+			{ normalize, scrub },
+		);
+		await writeJson(detailsFile, details);
 		if (recorded !== null) {
-			writes.push(
-				writeResume(recording, {
-					...recorded,
-					context: { invocation: directory, version: versions.run },
-					places,
-					workspace: cwd,
-					worlds,
-				}),
-			);
+			const history = histories.find(({ id }) => id === recorded.history.id);
+			if (typeof history === 'undefined') {
+				throw new TypeError(`The session kept no history \`${recorded.history.id}\`.`);
+			}
+			await writeResume(recording, {
+				...recorded,
+				history,
+				context: { invocation: directory, version: versions.run },
+				places,
+				workspace: cwd,
+				databases,
+			});
 		}
-		await settleAll(writes);
 
 		return {
 			session,
@@ -182,9 +183,9 @@ function isGitFile(name: string) {
 
 /** A name can reach any file of the evidence. SQLite keeps text as it is. */
 async function holdsNames(directory: string, names: ReadonlySet<string>) {
-	const files = await listFiles(directory);
-	const held = await Promise.all(
-		files.map(async file => namesMachine(await readFile(file, 'utf8'), names)),
-	);
-	return held.includes(true);
+	const held: string[] = [];
+	await forEachInPool(await listFiles(directory), async file => {
+		if (namesMachine(await readFile(file, 'utf8'), names)) held.push(file);
+	});
+	return held.length > 0;
 }

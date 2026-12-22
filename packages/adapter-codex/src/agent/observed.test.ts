@@ -2,7 +2,7 @@ import type { JsonObject } from 'type-fest';
 import { describe, expect, test } from 'vitest';
 
 import {
-	recordedPrefix,
+	countRecorded,
 	historyBoundary,
 	RolloutLineError,
 	rolloutReads,
@@ -55,7 +55,7 @@ const CHILD = log({ id: 'child', inherited: 0 }, [
 ]);
 
 describe(rolloutReads, () => {
-	test('includes web actions of subagents in the observation', () => {
+	test('includes web actions of subagents in the observation', async () => {
 		expect.assertions(1);
 
 		const action = { type: 'search', queries: ['one', 'two'] };
@@ -63,7 +63,7 @@ describe(rolloutReads, () => {
 			item({ type: 'web_search_call', action }),
 			completed('child', { type: 'WebSearch', query: 'one', action }),
 		]);
-		const { reads } = rolloutReads(child, 'main');
+		const { reads } = await rolloutReads(child, 'main');
 		expect(reads).toStrictEqual({
 			calls: [
 				{ type: 'value', name: 'web_search', value: action },
@@ -74,15 +74,15 @@ describe(rolloutReads, () => {
 		});
 	});
 
-	test('reads the calls and the outputs of every thread, the subagent included', () => {
+	test('reads the calls and the outputs of every thread, the subagent included', async () => {
 		expect.assertions(1);
 
 		const {
 			reads: { calls: mainCalls, outputs: mainOutputs },
-		} = rolloutReads(MAIN, 'main');
+		} = await rolloutReads(MAIN, 'main');
 		const {
 			reads: { calls: childCalls, outputs: childOutputs },
-		} = rolloutReads(CHILD, 'main');
+		} = await rolloutReads(CHILD, 'main');
 		expect({
 			calls: [...mainCalls, ...childCalls],
 			outputs: [...mainOutputs, ...childOutputs],
@@ -98,24 +98,23 @@ describe(rolloutReads, () => {
 		});
 	});
 
-	test('checks the restored file before skipping its complete lines', () => {
+	test('checks the restored file before skipping its complete lines', async () => {
 		expect.assertions(3);
 
-		const restored = { name: 'main', text: 'first\nsecond\nthi' };
-		const continued = { name: 'main', text: 'first\nsecond\nthird\n' };
+		const recorded = ['first', 'second'];
 
-		expect(recordedPrefix(continued, restored)).toStrictEqual({
-			count: 2,
-			offset: continued.text.indexOf('third'),
-		});
-		expect(recordedPrefix({ name: 'child', text: 'other\n' }, restored)).toStrictEqual({
-			count: 0,
-			offset: 0,
-		});
-		expect(() => recordedPrefix(restored, continued)).toThrow('lost its recorded prefix');
+		await expect(
+			countRecorded(linesOf(['first', 'second', 'third']), linesOf(recorded)),
+		).resolves.toBe(2);
+		await expect(countRecorded(linesOf(['first', 'other']), linesOf(recorded))).rejects.toThrow(
+			'lost its recorded prefix',
+		);
+		await expect(countRecorded(linesOf(['first']), linesOf(recorded))).rejects.toThrow(
+			'lost its recorded prefix',
+		);
 	});
 
-	test('observes inherited child commands without counting them as skill runs', () => {
+	test('observes inherited child commands without counting them as skill runs', async () => {
 		expect.assertions(2);
 		const fork = log({ id: 'fork', inherited: 2 }, [
 			completed('fork', {
@@ -133,7 +132,7 @@ describe(rolloutReads, () => {
 				aggregated_output: 'new',
 			}),
 		]);
-		const { reads, commands } = rolloutReads(fork, 'main');
+		const { reads, commands } = await rolloutReads(fork, 'main');
 		expect(reads.outputs).toStrictEqual(['old', 'new']);
 		expect(commands).toMatchObject([{ aggregated_output: 'new' }]);
 	});
@@ -145,24 +144,24 @@ describe(rolloutReads, () => {
 			'lacks the command that code mode ran',
 			completed('a', { type: 'CommandExecution', cwd: '/w', aggregated_output: null }),
 		],
-	] as const)('names the rollout and the line of a tool item that %s', ([, line]) => {
+	] as const)('names the rollout and the line of a tool item that %s', async ([, line]) => {
 		expect.assertions(2);
 
 		const invalid = log({ id: 'a', inherited: 0 }, [line]);
-		expect(() => rolloutReads(invalid, 'a')).toThrow(RolloutLineError);
-		expect(() => rolloutReads(invalid, 'a')).toThrow(
+		await expect(rolloutReads(invalid, 'a')).rejects.toThrow(RolloutLineError);
+		await expect(rolloutReads(invalid, 'a')).rejects.toThrow(
 			'Line 2 of the Codex rollout `rollout-2026-01-01T00-00-00-a.jsonl` does not parse.',
 		);
 	});
 
-	test('skips the lines and the items of unknown types', () => {
+	test('skips the lines and the items of unknown types', async () => {
 		expect.assertions(1);
 
 		const unknown = log({ id: 'a', inherited: 0 }, [
 			{ type: 'later_line', payload: [1] },
 			item({ type: 'later_call', arguments: 'cat x' }),
 		]);
-		const { reads } = rolloutReads(unknown, 'a');
+		const { reads } = await rolloutReads(unknown, 'a');
 		expect(reads).toStrictEqual({
 			calls: [],
 			outputs: [],
@@ -170,14 +169,14 @@ describe(rolloutReads, () => {
 		});
 	});
 
-	test('an unknown block of an output leaves the reads of the session unknown', () => {
+	test('an unknown block of an output leaves the reads of the session unknown', async () => {
 		expect.assertions(1);
 
 		const output = [
 			{ type: 'input_text', text: 'seen' },
 			{ type: 'later_block', data: 'hidden' },
 		];
-		const { reads } = rolloutReads(
+		const { reads } = await rolloutReads(
 			log({ id: 'a', inherited: 0 }, [
 				item({ type: 'function_call_output', call_id: 'c', output }),
 			]),
@@ -228,4 +227,8 @@ test('separates a restored prefix from the ordinal of a fork', () => {
 
 function item(payload: JsonObject) {
 	return { type: 'response_item', payload } satisfies RolloutLine;
+}
+
+async function* linesOf(lines: readonly string[]) {
+	yield* await Promise.resolve(lines);
 }

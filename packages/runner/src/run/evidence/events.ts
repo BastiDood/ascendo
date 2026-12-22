@@ -82,6 +82,14 @@ export const StoredEvent = z.discriminatedUnion('kind', [
 		output: z.array(Output).exactOptional(),
 		success: z.boolean().exactOptional(),
 		status: z.string().exactOptional(),
+		permission: z
+			.strictObject({
+				decision: z.enum(['allowed', 'denied']),
+				by: z.string().exactOptional(),
+				reason: z.string().exactOptional(),
+			})
+			.exactOptional(),
+		interrupted: z.literal(true).exactOptional(),
 		exitCode: z.number().exactOptional(),
 		name: z.string().exactOptional(),
 		input: Value.exactOptional(),
@@ -109,6 +117,8 @@ export const StoredEvent = z.discriminatedUnion('kind', [
 		...observation,
 		kind: z.literal('content'),
 		role: z.enum(['user', 'assistant']),
+		phase: z.enum(['commentary', 'partial_answer', 'final_answer']).exactOptional(),
+		sender: z.string().exactOptional(),
 		content: z.discriminatedUnion('type', [
 			z.strictObject({
 				type: z.enum(['text', 'thinking', 'reasoning_summary']),
@@ -118,7 +128,15 @@ export const StoredEvent = z.discriminatedUnion('kind', [
 			Opaque,
 		]),
 	}),
+	z.strictObject({ ...observation, kind: z.literal('compaction') }),
 ]) satisfies z.ZodType<TraceEvent>;
+
+const Tokens = z.strictObject({
+	inputTokens: z.number(),
+	outputTokens: z.number(),
+	cacheReadInputTokens: z.number(),
+	cacheCreationInputTokens: z.number(),
+});
 
 /** The threads and the gaps of the activity. The events have a file of their own. */
 export const StoredActivity = z.strictObject({
@@ -130,6 +148,11 @@ export const StoredActivity = z.strictObject({
 			agent: z.string().exactOptional(),
 			path: z.string().exactOptional(),
 			forkedFrom: z.string().exactOptional(),
+			effort: z.string().exactOptional(),
+			task: z.string().exactOptional(),
+			usage: z.record(z.string(), Tokens).exactOptional(),
+			reasoningTokens: z.number().exactOptional(),
+			replies: z.int().positive().exactOptional(),
 		}) satisfies z.ZodType<Thread>,
 	),
 	gaps: z.array(

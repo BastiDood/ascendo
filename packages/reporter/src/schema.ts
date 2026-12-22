@@ -79,6 +79,8 @@ export const SessionDescription = z.strictObject({
 	outcome: z.string().exactOptional(),
 	turns: z.number().exactOptional(),
 	durationMs: z.number().exactOptional(),
+	firstTokenMs: z.number().exactOptional(),
+	contextWindow: z.number().exactOptional(),
 	costUsd: z.number().exactOptional(),
 	usage: z.record(z.string(), TokenUsage).exactOptional(),
 	errors: z.array(z.string()),

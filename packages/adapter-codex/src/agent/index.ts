@@ -10,7 +10,7 @@ import { mentionedSkills } from './mentions.ts';
 import { sessionReads } from './observed.ts';
 import { installPlugins } from './plugins/index.ts';
 import { recordingOf, writeHistory } from './recording.ts';
-import { readRollouts } from './rollouts.ts';
+import { listRollouts } from './rollouts.ts';
 import { serveTools } from './servers.ts';
 import { normalizeItems } from './transcript.ts';
 
@@ -74,7 +74,7 @@ export async function runAgent(
 		onTotals,
 	});
 
-	const rollouts = await readRollouts(state);
+	const rollouts = await listRollouts(state);
 	const { skills: mentioned, whole } = mentionedSkills(
 		prompt,
 		skills,
@@ -82,7 +82,11 @@ export async function runAgent(
 	);
 
 	const main = turn.threadId;
-	const { histories, children, observed } = sessionReads(rollouts, main, restored);
+	const { histories, children, observed, timing, delegated } = await sessionReads(
+		rollouts,
+		main,
+		restored,
+	);
 	const places = { skills: readable, ignoreCase: process.platform === 'win32' };
 	const invoked: Invoked[] = [];
 	for (const skill of invokedOf(
@@ -102,7 +106,7 @@ export async function runAgent(
 		invoked,
 		messages: normalizeItems(prompt, turn.items),
 
-		session: turn.session,
+		session: { ...turn.session, ...timing },
 		observed: {
 			excerpts: mentioned.map(({ excerpt }) => excerpt),
 			whole,
@@ -112,6 +116,7 @@ export async function runAgent(
 	if (typeof main === 'string') outcome.main = main;
 	if (typeof turn.totals === 'undefined') return outcome;
 	outcome.totals = turn.totals;
+	outcome.delegated = { usage: delegated };
 
 	// Only a completed turn leaves a rollout that a later turn can continue.
 	if (record && typeof turn.threadId !== 'undefined') {

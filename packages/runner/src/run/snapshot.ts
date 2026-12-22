@@ -1,5 +1,5 @@
 import { hash } from 'node:crypto';
-import { copyFile, constants, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { copyFile, constants, link, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, relative } from 'node:path';
 
 import { toPosix } from '@ascendo/adapter/paths';
@@ -26,6 +26,20 @@ export async function writeDatabases(directory: string, worlds: WorldState['worl
 	await settleAll(
 		worlds.map(async ({ server: { id }, database }) => {
 			await writeFile(databaseOf(directory, id), database.client.serialize());
+		}),
+	);
+}
+
+/**
+ * The databases of `from` under a second name. Nothing changes a stored database. One file on disk
+ * thus serves both.
+ */
+export async function linkDatabases(from: string, to: string) {
+	await mkdir(to, { recursive: true });
+	const servers = await databasesIn(from);
+	await settleAll(
+		servers.values().map(async id => {
+			await link(databaseOf(from, id), databaseOf(to, id));
 		}),
 	);
 }

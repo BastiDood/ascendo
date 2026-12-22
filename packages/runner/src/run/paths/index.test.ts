@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { locationsOf, replaceLocations, scrubbedCauses } from './index.ts';
+import { locationsOf, replacingLocations, scrubbedCauses } from './index.ts';
 
 const INVOCATION = String.raw`C:\Temp\ascendo-abc`;
 const HOME = String.raw`${INVOCATION}\codex\agents\0fb5`;
@@ -109,5 +109,5 @@ describe(scrubbedCauses, () => {
 
 function scrub(text: string) {
 	const machine = { host: '/home/ana', project: '/home/ana/app', spell: () => ({}) };
-	return replaceLocations(text, locations, machine);
+	return replacingLocations(locations, machine)(text);
 }

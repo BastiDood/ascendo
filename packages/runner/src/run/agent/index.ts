@@ -1,9 +1,8 @@
-import { redact, redactValue } from '@ascendo/adapter/redact';
+import { redactValue } from '@ascendo/adapter/redact';
 import type {
 	AgentRun as HarnessRun,
 	ContinuedHistory,
 	HarnessSessions,
-	History,
 } from '@ascendo/core/harness';
 import type { Except, Writable } from 'type-fest';
 
@@ -82,18 +81,14 @@ export async function runAgent({
 	serverFailure.signal.throwIfAborted();
 
 	const { histories, recording, ...details } = reported;
-	const redacted: History[] = [];
-	for (const history of histories) {
-		const text = redact(history.text, credential);
-		redacted.push(text === history.text ? history : { ...history, text });
-	}
+	const outcome: Writable<typeof reported> = { ...redactValue(details, credential), histories };
+	if (typeof recording !== 'undefined') outcome.recording = recording;
 
-	const outcome: Writable<typeof reported> = {
-		...redactValue(details, credential),
-		histories: redacted,
-	};
-	if (typeof recording !== 'undefined') {
-		outcome.recording = { ...recording, text: redact(recording.text, credential) };
+	const spent: Writable<NonNullable<Parameters<typeof describeSession>[2]>> = {};
+	if (typeof carried !== 'undefined') spent.carried = carried;
+	if (typeof outcome.delegated !== 'undefined') {
+		spent.delegated = outcome.delegated;
+		ledger.add(kind, outcome.delegated);
 	}
 
 	const after = await finalHashes(run.cwd, credential);
@@ -101,7 +96,7 @@ export async function runAgent({
 	return {
 		raw: run.raw,
 		outcome,
-		session: describeSession(outcome.session, outcome.totals, carried),
+		session: describeSession(outcome.session, outcome.totals, spent),
 		changes: diffHashes(before, after),
 		handlers: fakes
 			.values()

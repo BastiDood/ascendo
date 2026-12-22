@@ -1,7 +1,7 @@
 import { hash } from 'node:crypto';
 import { posix, win32 } from 'node:path';
 
-import type { BlobPart, OpaquePart, ToolAction } from '@ascendo/core';
+import type { BlobPart, OpaquePart, Thread, TokenUsage, ToolAction } from '@ascendo/core';
 import type { JsonValue, Writable } from 'type-fest';
 import { z } from 'zod';
 
@@ -10,16 +10,15 @@ import { posixPlaceholder } from './locations/index.ts';
 /** The directory of the inline files below the evidence of a session. */
 export const BLOBS = 'blobs';
 
-/** Decode each line of a JSONL log. The position of an entry is its line. */
-export function decodeLines<Entry>(text: string, decode: (value: unknown) => Entry) {
-	const entries: Entry[] = [];
-	for (const line of text.split('\n')) {
-		if (line === '') continue;
-
+/** Decodes a JSONL log line by line. The position of an entry is its line. */
+export async function* decodeLines<Entry>(
+	lines: AsyncIterable<string>,
+	decode: (value: unknown) => Entry,
+) {
+	for await (const line of lines) {
 		const value: unknown = JSON.parse(line);
-		entries.push(decode(value));
+		yield decode(value);
 	}
-	return entries;
 }
 
 const Tagged = z.looseObject({ type: z.string() });
@@ -51,15 +50,26 @@ interface Inline {
 	readonly file?: string | null | undefined;
 }
 
-/** Collects the inline files of one session. Equal files share one copy. */
+/** The inline files of one session. Equal files share one copy. */
 export class Blobs {
-	readonly files = new Map<string, Uint8Array>();
+	readonly #seen = new Set<string>();
+	#fresh: (readonly [path: string, bytes: Uint8Array])[] = [];
+
+	/** The files since the last call. The caller stores them, so that none stays in memory. */
+	take() {
+		const files = this.#fresh;
+		this.#fresh = [];
+		return files;
+	}
 
 	add({ data, mediaType, file }: Inline) {
 		const bytes = Buffer.from(data, 'base64');
 		const digest = hash('sha256', bytes);
 		const path = `${BLOBS}/${digest}${extensionOf(mediaType)}`;
-		this.files.set(path, bytes);
+		if (!this.#seen.has(path)) {
+			this.#seen.add(path);
+			this.#fresh.push([path, bytes]);
+		}
 
 		const part: Writable<BlobPart> = {
 			type: 'blob',
@@ -141,4 +151,51 @@ export function metadata<T extends Record<string, string | number | null | undef
 		if (value !== null && typeof value !== 'undefined') result[key] = value;
 	}
 	return result;
+}
+
+interface ReplyUsage {
+	readonly model: string;
+	readonly tokens: TokenUsage;
+	readonly reasoningTokens?: number | null | undefined;
+	readonly effort?: string | null | undefined;
+}
+
+type ModelUsage = Readonly<Record<string, TokenUsage>>;
+
+/** Adds one reply of the model to its thread. */
+export function countReply(
+	thread: Writable<Thread>,
+	{ model, tokens, reasoningTokens, effort }: ReplyUsage,
+) {
+	thread.usage = addUsage(thread.usage ?? {}, model, tokens);
+	thread.replies = (thread.replies ?? 0) + 1;
+	if (typeof effort === 'string') thread.effort = effort;
+	if (typeof reasoningTokens === 'number') {
+		thread.reasoningTokens = (thread.reasoningTokens ?? 0) + reasoningTokens;
+	}
+}
+
+export function addUsage(usage: ModelUsage, model: string, tokens: TokenUsage) {
+	const { [model]: known } = usage;
+	return {
+		...usage,
+		[model]: typeof known === 'undefined' ? tokens : sumOf(known, tokens),
+	} satisfies ModelUsage;
+}
+
+function sumOf(
+	{ inputTokens, outputTokens, cacheReadInputTokens, cacheCreationInputTokens }: TokenUsage,
+	{
+		inputTokens: input,
+		outputTokens: output,
+		cacheReadInputTokens: read,
+		cacheCreationInputTokens: written,
+	}: TokenUsage,
+) {
+	return {
+		inputTokens: inputTokens + input,
+		outputTokens: outputTokens + output,
+		cacheReadInputTokens: cacheReadInputTokens + read,
+		cacheCreationInputTokens: cacheCreationInputTokens + written,
+	} satisfies TokenUsage;
 }

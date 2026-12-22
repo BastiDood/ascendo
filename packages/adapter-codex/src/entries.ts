@@ -89,14 +89,28 @@ const Response = z.discriminatedUnion('type', [
 	z.looseObject({ type: z.literal('web_search_call'), action: Value.exactOptional() }),
 	z.looseObject({ type: z.literal('function_call_output'), call_id: Id, output: Output }),
 	z.looseObject({ type: z.literal('custom_tool_call_output'), call_id: Id, output: Output }),
-	z.looseObject({ type: z.literal('message'), role: z.string(), content: MessageParts }),
-	z.looseObject({ type: z.literal('reasoning'), summary: SummaryParts, content: ReasoningParts }),
+	z.looseObject({
+		type: z.literal('message'),
+		id: Id,
+		role: z.string(),
+		phase: z.string().nullish(),
+		content: MessageParts,
+	}),
+	/** What another thread sent to this one, such as the report of a subagent. */
+	z.looseObject({ type: z.literal('agent_message'), id: Id, author: Id, content: MessageParts }),
+	z.looseObject({
+		type: z.literal('reasoning'),
+		id: Id,
+		summary: SummaryParts,
+		content: ReasoningParts,
+	}),
 ]);
 export type Response = z.infer<typeof Response>;
 
 /** The content blocks of MCP with bytes or text. */
 const McpPart = z.discriminatedUnion('type', [
 	z.looseObject({ type: z.literal('text'), text: z.string() }),
+	z.looseObject({ type: z.literal('resource_link'), uri: z.string() }).catchall(Value),
 	z.looseObject({
 		type: z.enum(['image', 'audio']),
 		data: z.string(),
@@ -157,6 +171,7 @@ const Operation = z.discriminatedUnion('type', [
 		stdout: z.string().nullish(),
 		stderr: z.string().nullish(),
 	}),
+	z.looseObject({ type: z.literal('ContextCompaction'), id: Id }),
 	z.looseObject({ type: z.literal('SubAgentActivity'), id: Id, kind: Id, agent_thread_id: Id }),
 	z.looseObject({
 		type: z.literal('CollabAgentToolCall'),
@@ -184,6 +199,50 @@ export function entryOrigin(ordinal: number, inherited: number | undefined) {
 	return ordinal < inherited ? 'inherited' : 'owned';
 }
 
+/** The tokens of one reply of the model. */
+const Spent = z.looseObject({
+	model: z.string(),
+	usage: z.looseObject({
+		input_tokens: z.number(),
+		cached_input_tokens: z.number(),
+		cache_write_input_tokens: z.number(),
+		output_tokens: z.number(),
+		reasoning_output_tokens: z.number().nullish(),
+	}),
+});
+export type Spent = z.infer<typeof Spent>;
+
+const TurnContext = z.looseObject({ effort: z.string().nullish() });
+
+/** The facts of one turn that no item holds. */
+const Turn = z.discriminatedUnion('type', [
+	z.looseObject({
+		type: z.literal('task_started'),
+		model_context_window: z.number().nullish(),
+	}),
+	z.looseObject({
+		type: z.literal('task_complete'),
+		time_to_first_token_ms: z.number().nullish(),
+	}),
+]);
+
+/** Null for a line with other content. */
+export function decodeFacts({ type, payload }: RolloutLine) {
+	switch (type) {
+		case 'token_usage_record':
+			return { kind: 'spent' as const, ...Spent.parse(payload) };
+		case 'event_msg':
+			return turnFact(payload);
+		default:
+			return null;
+	}
+}
+
+function turnFact(payload: unknown) {
+	const { type } = Tagged.parse(payload);
+	return listsTag(Turn, type) ? { kind: 'turn' as const, turn: Turn.parse(payload) } : null;
+}
+
 const Envelope = z.looseObject({
 	type: Line.shape.type,
 	timestamp: Id,
@@ -194,8 +253,13 @@ export type CodexEntry = ReturnType<typeof decode>;
 
 export function decode(value: unknown) {
 	const { type, timestamp, payload } = Envelope.parse(value);
-	if (type === 'session_meta') {
-		return { kind: type, payload: Meta.parse(payload) } as const;
+	switch (type) {
+		case 'session_meta':
+			return { kind: type, payload: Meta.parse(payload) } as const;
+		case 'token_usage_record':
+			return { kind: type, payload: Spent.parse(payload) } as const;
+		case 'turn_context':
+			return { kind: type, payload: TurnContext.parse(payload) } as const;
 	}
 
 	const row = rolloutItem(type, payload);

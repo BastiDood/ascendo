@@ -20,7 +20,7 @@ import type { Invocation, ObservedCopy } from './invocation.ts';
 import { machineNames } from './leak.ts';
 import { Ledger } from './ledger.ts';
 import { maxRunsOf, type Mode } from './mode.ts';
-import { restoreMachine } from './paths/index.ts';
+import { restoringMachine } from './paths/index.ts';
 import { preparePins, type PreparePin } from './pin/prepare/index.ts';
 import { planChains, type Chain, type PlannedTurn } from './plan/index.ts';
 import { checkStart } from './preflight.ts';
@@ -220,6 +220,7 @@ async function startHarness(
 	const plugins = harnessCopies(copies, harness.id);
 	const homes = join(directory, harness.id);
 	const machine = { host: homedir(), project: root };
+	const restore = restoringMachine({ ...machine, spell: sessions.spell });
 	const store = new Store(root, harness.id, restore);
 	const settings = resolveSettings(harness, { concurrency, votes });
 
@@ -252,10 +253,6 @@ async function startHarness(
 		names: machineNames(),
 		voteOrder: judgeHarness.scheduling?.votes ?? 'first-then-parallel',
 	};
-	function restore(text: string) {
-		return restoreMachine(text, { ...machine, spell: sessions.spell });
-	}
-
 	const chains = planChains({
 		cases,
 		conditions: CONDITIONS,

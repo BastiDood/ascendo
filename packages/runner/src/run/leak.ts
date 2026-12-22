@@ -1,6 +1,6 @@
 import { hostname, userInfo } from 'node:os';
 
-import { replaceLocations, type Locations, type Machine } from './paths/index.ts';
+import { replacingLocations, type Locations, type Machine } from './paths/index.ts';
 
 /** The names that identify this machine or its user. */
 export function machineNames() {
@@ -36,7 +36,7 @@ export function withoutMachine(
 	machine: Machine,
 	names: ReadonlySet<string>,
 ) {
-	return withoutNames(replaceLocations(text, locations, machine), names);
+	return withoutNames(replacingLocations(locations, machine)(text), names);
 }
 
 function withoutNames(text: string, names: ReadonlySet<string>) {

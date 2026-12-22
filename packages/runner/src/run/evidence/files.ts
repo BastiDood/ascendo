@@ -2,6 +2,8 @@ import { join } from 'node:path';
 
 import { BLOBS } from '@ascendo/adapter/evidence';
 
+export type EvidenceFiles = ReturnType<typeof filesOf>;
+
 /** Where the evidence of a session keeps each part. */
 export function filesOf(directory: string) {
 	return {

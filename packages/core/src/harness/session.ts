@@ -1,14 +1,15 @@
 import type { Except } from 'type-fest';
 import { z } from 'zod';
 
+import type { TokenUsage as Usage } from '#contract/trace.ts';
+
 /** The tokens of one model, so that the cache reads and writes of a session can be measured. */
 const TokenUsage = z.strictObject({
 	inputTokens: z.number(),
 	outputTokens: z.number(),
 	cacheReadInputTokens: z.number(),
 	cacheCreationInputTokens: z.number(),
-});
-export type TokenUsage = z.infer<typeof TokenUsage>;
+}) satisfies z.ZodType<Usage>;
 
 // Plain strings because a cached session outlives the harness version whose unions narrow them.
 export const SessionDescription = z.strictObject({
@@ -16,6 +17,10 @@ export const SessionDescription = z.strictObject({
 	outcome: z.string().exactOptional(),
 	turns: z.number().exactOptional(),
 	durationMs: z.number().exactOptional(),
+	/** The wait for the first token of the first reply. */
+	firstTokenMs: z.number().exactOptional(),
+	/** The tokens that the context of the model holds. */
+	contextWindow: z.number().exactOptional(),
 	costUsd: z.number().exactOptional(),
 	/** The tokens of every model call of the session itself by model. `costUsd` counts them the same way. */
 	usage: z.record(z.string(), TokenUsage).exactOptional(),

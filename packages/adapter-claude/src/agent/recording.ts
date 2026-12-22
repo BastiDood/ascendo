@@ -1,4 +1,4 @@
-import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { constants, copyFile, mkdir, readdir, stat } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
 import { ifExists } from '@ascendo/adapter/files';
@@ -7,39 +7,33 @@ import type { History, RecordedPlace, ResumableHistory } from '@ascendo/core/har
 import { configOf, PROJECT } from '#session/index.ts';
 
 /** Claude stores one file for the session and a tree of agent files under its ID. */
-export async function readHistories(home: string, session: string, record: boolean) {
+export async function listHistories(home: string, session: string) {
 	const file = pathOf(home, session);
 	const directory = join(dirname(file), session, 'subagents');
-	const entries = await ifExists(
-		async () => await readdir(directory, { recursive: true, withFileTypes: true }),
-	);
+	const [main, entries] = await Promise.all([
+		ifExists(async () => await stat(file)),
+		ifExists(async () => await readdir(directory, { recursive: true, withFileTypes: true })),
+	]);
 
 	const histories: History[] = [];
-	const text = record
-		? await readFile(file, 'utf8')
-		: await ifExists(async () => await readFile(file, 'utf8'));
-	if (typeof text !== 'undefined') histories.push({ id: session, text });
-
+	if (typeof main !== 'undefined') histories.push({ id: session, file });
 	if (typeof entries === 'undefined') return histories;
-
-	const children = entries.filter(
-		entry => entry.isFile() && entry.name.startsWith('agent-') && entry.name.endsWith('.jsonl'),
-	);
-	const files = await Promise.all(
-		children.map(async ({ name, parentPath }) => ({
+	for (const entry of entries) {
+		const { name, parentPath } = entry;
+		if (!entry.isFile() || !name.startsWith('agent-') || !name.endsWith('.jsonl')) continue;
+		histories.push({
 			id: name.slice('agent-'.length, -'.jsonl'.length),
-			text: await readFile(join(parentPath, name), 'utf8'),
-		})),
-	);
-
-	return [...histories, ...files];
+			file: join(parentPath, name),
+		});
+	}
+	return histories;
 }
 
 /** The session forks this copy, so that the recording stays the same for every session. */
-export async function writeHistory(home: string, { id, text }: ResumableHistory) {
-	const file = pathOf(home, id);
-	await mkdir(dirname(file), { recursive: true });
-	await writeFile(file, text);
+export async function writeHistory(home: string, { id, file }: ResumableHistory) {
+	const copy = pathOf(home, id);
+	await mkdir(dirname(copy), { recursive: true });
+	await copyFile(file, copy, constants.COPYFILE_FICLONE);
 }
 
 /**

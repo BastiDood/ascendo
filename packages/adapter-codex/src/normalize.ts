@@ -1,17 +1,26 @@
-import { Blobs, decodeLines, metadata, opaquePart, readAction } from '@ascendo/adapter/evidence';
+import {
+	Blobs,
+	countReply,
+	decodeLines,
+	metadata,
+	opaquePart,
+	readAction,
+} from '@ascendo/adapter/evidence';
+import { settleAll } from '@ascendo/adapter/settle';
 import type {
 	AgentEvent,
 	Content,
 	Observation,
 	EvidenceGap,
 	OutputPart,
+	ServerTool,
 	ToolInput,
 	Thread,
 	ToolRequest,
 	ToolCompletion,
 	TraceEvent,
 } from '@ascendo/core';
-import type { SessionLogs } from '@ascendo/core/harness';
+import type { EvidenceSink, SessionIndex, SessionLogs } from '@ascendo/core/harness';
 import type { Writable } from 'type-fest';
 
 import {
@@ -22,55 +31,90 @@ import {
 	type Response,
 	type CodexEntry,
 } from './entries.ts';
+import { tokensOf } from './tokens.ts';
 
 interface RolloutEntries {
 	readonly id: string;
 	readonly inherited: number | undefined;
-	readonly entries: readonly CodexEntry[];
+	/** Each call reads the rollout from its start. */
+	readonly entries: () => AsyncGenerator<CodexEntry, void>;
 }
 
 /** SDK item IDs are local display IDs. Only native histories retain model call IDs across threads. */
-export function normalize({ main, histories }: SessionLogs) {
-	const rollouts = histories.map(({ id, inherited, text }) => ({
+export async function normalize(
+	{ main, histories }: SessionLogs,
+	_: readonly ServerTool[],
+	sink: EvidenceSink,
+) {
+	const rollouts = histories.map(({ id, inherited, lines }) => ({
 		id,
 		inherited,
-		entries: decodeLines(text, decode),
+		entries: () => decodeLines(lines(), decode),
 	}));
-	return codexActivity(rollouts, main);
+	return await codexActivity(rollouts, main, sink);
 }
 
-export function codexActivity(rollouts: readonly RolloutEntries[], main?: string) {
-	const index = new ThreadIndex(rollouts, main);
-	const events: TraceEvent[] = [];
+export async function codexActivity(
+	rollouts: readonly RolloutEntries[],
+	main: string | undefined,
+	sink: EvidenceSink,
+) {
+	// Only the first line of a rollout describes its thread.
+	const headers = await settleAll(
+		rollouts.map(async ({ id, inherited, entries }) => {
+			await using rows = entries();
+			const first = await rows.next();
+			return { id, inherited, header: first.done === true ? null : first.value };
+		}),
+	);
+	const index = new ThreadIndex(headers, main);
 	const blobs = new Blobs();
 	for (const { id, inherited, entries } of rollouts) {
 		if (typeof inherited === 'undefined') continue;
 
-		for (const event of rolloutEvents(id, entries, { inherited, blobs })) {
-			events.push(event);
-			if (event.kind === 'agent' && event.phase === 'started') {
-				index.recordSpawn(id, event);
+		// Only a request names the file whose image its output returns.
+		const files = { blobs, viewed: new Map<string, string>(), senders: index.paths };
+		let ordinal = 0;
+		// oxlint-disable-next-line no-await-in-loop -- one line of one thread at a time
+		for await (const row of entries()) {
+			const at = ordinal++;
+			if (entryOrigin(at, inherited) !== 'owned') continue;
+			index.recordRow(id, row);
+			for (const event of rolloutEvents(id, row, at, files)) {
+				if (event.kind === 'agent' && event.phase === 'started') {
+					index.recordSpawn(id, event);
+				}
+				// oxlint-disable-next-line no-await-in-loop -- the events keep their order
+				await sink.event(event);
 			}
+
+			await settleAll(
+				blobs.take().map(async ([path, bytes]) => await sink.blob(path, bytes)),
+			);
 		}
 	}
-
 	return {
-		events,
 		threads: index.threads.values().toArray(),
 		gaps: index.gaps,
-		blobs: blobs.files,
-	};
+	} satisfies SessionIndex;
+}
+
+interface RolloutHeader extends Pick<RolloutEntries, 'id' | 'inherited'> {
+	/** Null for an empty rollout. */
+	readonly header: CodexEntry | null;
 }
 
 /** Index every captured thread before linking spawns across independent rollouts. */
 class ThreadIndex {
 	readonly threads = new Map<string, Writable<Thread>>();
 	readonly gaps: EvidenceGap[] = [];
+	readonly #main: string | undefined;
 
-	constructor(rollouts: readonly RolloutEntries[], main?: string) {
-		for (const { id, entries, inherited } of rollouts) {
+	constructor(rollouts: readonly RolloutHeader[], main?: string) {
+		this.#main = main;
+		for (const { id, inherited, header } of rollouts) {
 			const thread: Writable<Thread> = { id };
-			const [header] = entries;
+
 			if (header?.kind === 'session_meta') {
 				const { payload } = header;
 				Object.assign(
@@ -80,6 +124,7 @@ class ThreadIndex {
 						agent: payload.agent_role,
 						path: payload.agent_path,
 						forkedFrom: payload.forked_from_id,
+						task: payload.agent_path?.split('/').at(-1),
 					}),
 				);
 			}
@@ -97,6 +142,41 @@ class ThreadIndex {
 		}
 	}
 
+	/** The main thread has no path of its own in its header. */
+	get paths() {
+		const paths = new Map<string, string>();
+		if (typeof this.#main === 'string') paths.set('/root', this.#main);
+		for (const { id, path } of this.threads.values()) {
+			if (typeof path === 'string') paths.set(path, id);
+		}
+		return paths;
+	}
+
+	/** Some rows tell about the whole thread and not about one event. */
+	recordRow(id: string, row: CodexEntry) {
+		const thread = this.threads.get(id);
+		if (typeof thread === 'undefined') return;
+		switch (row.kind) {
+			case 'token_usage_record': {
+				const { model, usage } = row.payload;
+				countReply(thread, {
+					model,
+					tokens: tokensOf(usage),
+					reasoningTokens: usage.reasoning_output_tokens,
+				});
+				break;
+			}
+			case 'turn_context':
+				if (typeof row.payload.effort === 'string') thread.effort = row.payload.effort;
+				break;
+			case 'event_msg':
+			case 'response_item':
+			case 'session_meta':
+			case 'unknown':
+				break;
+		}
+	}
+
 	recordSpawn(parentId: string, { agentId: id, toolUseId }: AgentEvent) {
 		if (!this.threads.has(id)) this.gaps.push({ kind: 'missing-transcript', threadId: id });
 
@@ -108,42 +188,27 @@ class ThreadIndex {
 	}
 }
 
-interface OwnedEntries {
-	readonly inherited: number;
-	readonly blobs: Blobs;
-}
-
-function* rolloutEvents(
-	id: string,
-	entries: RolloutEntries['entries'],
-	{ inherited, blobs }: OwnedEntries,
-) {
-	// Only a request names the file whose image its output returns.
-	const files = { blobs, viewed: new Map<string, string>() };
-	for (const [index, row] of entries.entries()) {
-		if (entryOrigin(index, inherited) !== 'owned') continue;
-		switch (row.kind) {
-			case 'response_item':
-			case 'event_msg':
-				break;
-			case 'unknown':
-			case 'session_meta':
-				continue;
-		}
-
-		const source: Observation = {
-			threadId: id,
-			position: { source: { kind: 'transcript', id }, line: index + 1, block: 0 },
-			...metadata({ timestamp: row.timestamp }),
-		};
-
-		if (row.kind === 'response_item') {
-			yield* responseEvents(source, row.item, files);
-			continue;
-		}
-
-		yield* operationEvents(source, row, blobs);
+function* rolloutEvents(id: string, row: CodexEntry, ordinal: number, files: ViewedFiles) {
+	switch (row.kind) {
+		case 'unknown':
+		case 'session_meta':
+		case 'token_usage_record':
+		case 'turn_context':
+			return;
+		case 'response_item':
+		case 'event_msg':
+			break;
 	}
+
+	const source: Observation = {
+		threadId: id,
+		position: { source: { kind: 'transcript', id }, line: ordinal + 1, block: 0 },
+		...metadata({ timestamp: row.timestamp }),
+	};
+
+	yield* row.kind === 'response_item'
+		? responseEvents(source, row.item, files)
+		: operationEvents(source, row, files.blobs);
 }
 
 interface CompletedKind {
@@ -184,6 +249,9 @@ function* operationEvents(
 			yield search;
 			return;
 		}
+		case 'ContextCompaction':
+			yield { ...source, kind: 'compaction' } satisfies TraceEvent;
+			return;
 		case 'SubAgentActivity':
 		case 'CollabAgentToolCall':
 			yield* agentEvents(source, item, item.id);
@@ -264,6 +332,9 @@ function operationOutput(item: Extract<Operation, ToolOperation>, blobs: Blobs):
 					case 'audio':
 						parts.push(blobs.add({ data: part.data, mediaType: part.mimeType }));
 						break;
+					case 'resource_link':
+						parts.push({ type: 'structured', value: part });
+						break;
 					case 'unknown':
 						parts.push(opaquePart(part.value));
 						break;
@@ -339,22 +410,23 @@ interface ViewedFiles {
 	readonly blobs: Blobs;
 	/** The path of each viewed image by its call ID. */
 	readonly viewed: Map<string, string>;
+	/** The ID of each thread by the path that Codex gives it. */
+	readonly senders: ReadonlyMap<string, string>;
 }
 
-function* responseEvents(source: Observation, item: Response, { blobs, viewed }: ViewedFiles) {
+function* responseEvents(
+	source: Observation,
+	item: Response,
+	{ blobs, viewed, senders }: ViewedFiles,
+) {
 	switch (item.type) {
 		case 'reasoning':
+		case 'agent_message':
 		case 'message': {
-			const thinking = item.type === 'reasoning';
-			const role = thinking ? 'assistant' : item.role;
-			switch (role) {
-				case 'assistant':
-				case 'user':
-					break;
-				default:
-					return;
-			}
+			const role = roleOf(item);
+			if (role === null) return;
 
+			const origin = originOf(item, senders);
 			let block = 0;
 			const groups =
 				item.type === 'reasoning'
@@ -372,6 +444,8 @@ function* responseEvents(source: Observation, item: Response, { blobs, viewed }:
 						position: { ...source.position, block },
 						kind: 'content',
 						role,
+						...metadata({ messageId: item.id }),
+						...origin,
 						content: contentOf(part, type, blobs),
 					} satisfies TraceEvent;
 					++block;
@@ -498,6 +572,50 @@ function outputOf(
 			return opaquePart(part.value);
 		case 'input_text':
 			return { type: 'text', text: part.text };
+	}
+}
+
+interface SpokenType {
+	readonly type: 'agent_message' | 'message' | 'reasoning';
+}
+
+/** Who wrote the message and whether it is the answer. */
+function originOf(item: Extract<Response, SpokenType>, senders: ReadonlyMap<string, string>) {
+	switch (item.type) {
+		case 'reasoning':
+			return {};
+		case 'agent_message':
+			return metadata({ sender: senders.get(item.author ?? '') });
+		case 'message':
+			return typeof item.phase === 'string' ? phaseOf(item.phase) : {};
+	}
+}
+
+function phaseOf(phase: string) {
+	switch (phase) {
+		case 'commentary':
+		case 'final_answer':
+			return { phase } as const;
+		default:
+			return {};
+	}
+}
+
+/** The model reads the message of another thread as input. No event holds a system message. */
+function roleOf(item: Extract<Response, SpokenType>) {
+	switch (item.type) {
+		case 'reasoning':
+			return 'assistant';
+		case 'agent_message':
+			return 'user';
+		case 'message':
+			switch (item.role) {
+				case 'assistant':
+				case 'user':
+					return item.role;
+				default:
+					return null;
+			}
 	}
 }
 

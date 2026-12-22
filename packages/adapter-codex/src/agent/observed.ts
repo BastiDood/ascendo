@@ -1,9 +1,13 @@
-import { linesOf } from '@ascendo/adapter/lines';
+import { addUsage } from '@ascendo/adapter/evidence';
+import { readLines } from '@ascendo/adapter/lines';
+import { settleAll } from '@ascendo/adapter/settle';
+import type { TokenUsage } from '@ascendo/core';
 import type { History } from '@ascendo/core/harness';
-import type { JsonValue } from 'type-fest';
+import type { Except, JsonValue, Writable } from 'type-fest';
 import { z } from 'zod';
 
 import {
+	decodeFacts,
 	Line,
 	Meta,
 	entryOrigin,
@@ -13,6 +17,7 @@ import {
 	type Response,
 	type Operation,
 } from '#entries.ts';
+import { tokensOf } from '#tokens.ts';
 
 import type { SkillCommand } from './invoked.ts';
 import type { Rollout } from './rollouts.ts';
@@ -23,7 +28,9 @@ export type { RolloutLine } from '#entries.ts';
 export interface RolloutLog {
 	readonly name: string;
 	readonly boundary: Pick<History, 'id' | 'inherited'>;
-	readonly entries: Iterable<readonly [ordinal: number, entry: RolloutLine]>;
+	readonly entries:
+		| AsyncIterable<readonly [ordinal: number, entry: RolloutLine]>
+		| Iterable<readonly [ordinal: number, entry: RolloutLine]>;
 }
 
 /** A tool call whose input is text, such as the arguments of a function call. */
@@ -51,61 +58,95 @@ export class RolloutLineError extends Error {
 	}
 }
 
+/** What the owned lines of a rollout tell besides its reads. */
+interface RolloutFacts {
+	readonly usage: Readonly<Record<string, TokenUsage>>;
+	readonly firstTokenMs?: number;
+	readonly contextWindow?: number;
+}
+
 /** The reads of the session from its rollouts and from the rollout of the `restored` recording. */
-export function sessionReads(
+export async function sessionReads(
 	rollouts: readonly Rollout[],
 	main: string | undefined,
 	restored?: Rollout,
 ) {
+	const found = await settleAll(
+		rollouts.map(async rollout => {
+			const log = await openRollout(rollout, main, restored);
+			const { commands, reads, facts } = await rolloutReads(log, main);
+			const { file } = rollout;
+			return { file, log, commands, reads, facts };
+		}),
+	);
+
 	const histories: History[] = [];
 	const children = new Map<string, SkillCommand[]>();
 	const calls: RolloutCall[] = [];
 	const outputs: string[] = [];
 	let opaque = false;
-	for (const rollout of rollouts) {
-		const log = openRollout(rollout, main, restored);
-		const { commands, reads } = rolloutReads(log, main);
+	let timing: Except<RolloutFacts, 'usage'> = {};
+	// The SDK reports only the tokens of the main thread.
+	let delegated: RolloutFacts['usage'] = {};
+	for (const {
+		file,
+		log,
+		commands,
+		reads,
+		facts: { usage, ...own },
+	} of found) {
 		const { id } = log.boundary;
-		histories.push({ ...log.boundary, text: rollout.text });
+		histories.push({ ...log.boundary, file });
 		if (typeof main === 'string' && id !== main) children.set(id, commands);
 		calls.push(...reads.calls);
 		outputs.push(...reads.outputs);
 		opaque ||= reads.opaque;
+		if (id === main) {
+			timing = own;
+		} else {
+			for (const [model, tokens] of Object.entries(usage)) {
+				delegated = addUsage(delegated, model, tokens);
+			}
+		}
 	}
 
-	return { histories, children, observed: { ...readsOf(calls, outputs), opaque } };
+	return {
+		histories,
+		children,
+		observed: { ...readsOf(calls, outputs), opaque },
+		timing,
+		delegated,
+	};
 }
 
-function openRollout(rollout: Rollout, main: string | undefined, restored?: Rollout) {
-	const { name, text } = rollout;
-	const prefix = recordedPrefix(rollout, restored);
-	const end = text.indexOf('\n');
-	if (end === -1) throw new TypeError('A Codex rollout has no session metadata.');
-
-	const header = parseLine(name, 1, text.slice(0, end));
-	const boundary = historyBoundary(header, prefix.count, main);
+async function openRollout({ name, file }: Rollout, main: string | undefined, restored?: Rollout) {
+	const recorded =
+		restored?.name === name
+			? await countRecorded(readLines(file), readLines(restored.file))
+			: 0;
+	const boundary = historyBoundary(await headerOf(name, file), recorded, main);
 
 	// Skip the header even in a fresh rollout. A fork still contributes inherited reads.
-	const { count, offset } = prefix.count === 0 ? { count: 1, offset: end + 1 } : prefix;
-	const entries = parsedLines(name, text.slice(offset), count);
+	const entries = parsedLines(name, readLines(file), Math.max(recorded, 1));
 	return { name, boundary, entries } satisfies RolloutLog;
 }
 
-/** Codex appends to the restored file. Count only complete lines before the new turn. */
-export function recordedPrefix(rollout: Rollout, restored?: Rollout) {
-	if (rollout.name !== restored?.name) return { count: 0, offset: 0 };
-	if (!rollout.text.startsWith(restored.text)) {
-		throw new TypeError('The resumed Codex rollout lost its recorded prefix.');
-	}
-
+/** Codex appends to the copy of the recorded file. Count its lines before the new turn. */
+export async function countRecorded(
+	lines: AsyncGenerator<string>,
+	recorded: AsyncIterable<string>,
+) {
+	await using own = lines;
 	let count = 0;
-	let offset = 0;
-	for (const { end } of linesOf(restored.text)) {
-		if (end === restored.text.length) break;
+	for await (const line of recorded) {
+		// oxlint-disable-next-line no-await-in-loop -- both files advance together
+		const next = await own.next();
+		if (next.done === true || next.value !== line) {
+			throw new TypeError('The resumed Codex rollout lost its recorded prefix.');
+		}
 		++count;
-		offset = end + 1;
 	}
-	return { count, offset };
+	return count;
 }
 
 /** Ordinal zero is session_meta. The first owned item follows the inherited prefix. */
@@ -123,14 +164,21 @@ export function historyBoundary(first: RolloutLine, recorded: number, main?: str
 		: { id: meta.id, inherited: ordinal ?? 0 };
 }
 
-/** Each line of a rollout, parsed as the reader walks it. Codex ends each line with `\n`. */
-function* parsedLines(name: string, text: string, firstOrdinal: number) {
-	let ordinal = firstOrdinal;
-	for (const { line, end } of linesOf(text)) {
-		// The text after the last `\n` is no line.
-		if (end === text.length) return;
+async function headerOf(name: string, file: string) {
+	// The generator holds the file open until its disposal.
+	await using lines = readLines(file);
+	const first = await lines.next();
+	if (first.done === true) {
+		throw new TypeError('A Codex rollout has no session metadata.');
+	}
+	return parseLine(name, 1, first.value);
+}
 
-		yield [ordinal, parseLine(name, ordinal + 1, line)] as const;
+/** Each line from the ordinal `first` on, parsed as the reader walks it. */
+async function* parsedLines(name: string, lines: AsyncIterable<string>, first: number) {
+	let ordinal = 0;
+	for await (const line of lines) {
+		if (ordinal >= first) yield [ordinal, parseLine(name, ordinal + 1, line)] as const;
 		++ordinal;
 	}
 }
@@ -146,15 +194,18 @@ function parseLine(name: string, number: number, line: string) {
 }
 
 /** Observation counts inherited child reads conservatively. Only owned commands can invoke a skill. */
-export function rolloutReads(
+export async function rolloutReads(
 	{ name, boundary: { id, inherited }, entries }: RolloutLog,
 	main: string | undefined,
 ) {
 	const calls: RolloutCall[] = [];
 	const outputs: string[] = [];
 	const commands: SkillCommand[] = [];
+	const facts: Writable<RolloutFacts> = { usage: {} };
 	let opaque = false;
-	for (const [ordinal, line] of entries) {
+	for await (const [ordinal, line] of entries) {
+		if (entryOrigin(ordinal, inherited) === 'owned') recordFacts(facts, line);
+
 		const result = lineReads(name, ordinal + 1, line);
 		calls.push(...result.calls);
 		outputs.push(...result.outputs);
@@ -174,7 +225,30 @@ export function rolloutReads(
 		});
 	}
 
-	return { commands, reads: { calls, outputs, opaque } };
+	return { commands, reads: { calls, outputs, opaque }, facts };
+}
+
+function recordFacts(facts: Writable<RolloutFacts>, line: RolloutLine) {
+	const fact = decodeFacts(line);
+	if (fact === null) return;
+	if (fact.kind === 'spent') {
+		facts.usage = addUsage(facts.usage, fact.model, tokensOf(fact.usage));
+		return;
+	}
+
+	const { turn } = fact;
+	switch (turn.type) {
+		case 'task_started':
+			if (typeof turn.model_context_window === 'number') {
+				facts.contextWindow ??= turn.model_context_window;
+			}
+			break;
+		case 'task_complete':
+			if (typeof turn.time_to_first_token_ms === 'number') {
+				facts.firstTokenMs ??= turn.time_to_first_token_ms;
+			}
+			break;
+	}
 }
 
 /** The tool calls and the outputs that the line `number` of the rollout `name` holds. */
@@ -268,10 +342,13 @@ function toolReads(item: Operation | Response) {
 				command: item,
 			};
 		}
+		// The rollout of the other thread holds its reads.
+		case 'agent_message':
 		case 'message':
 		case 'reasoning':
 		case 'FileChange':
 		case 'McpToolCall':
+		case 'ContextCompaction':
 		case 'CollabAgentToolCall':
 		case 'SubAgentActivity':
 			return NO_READS;

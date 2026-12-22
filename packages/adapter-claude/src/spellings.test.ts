@@ -1,4 +1,4 @@
-import { locationsOf, replaceLocations } from '@ascendo/adapter/locations';
+import { locationsOf, replacingLocations } from '@ascendo/adapter/locations';
 import { assert, describe, expect, test } from 'vitest';
 
 import { shellOf, spellIn } from './spellings.ts';
@@ -33,7 +33,7 @@ describe('stored evidence', () => {
 	test('names no path of the machine that ran the session in any spelling', () => {
 		expect.assertions(2);
 
-		const scrubbed = replaceLocations(textOf(recorded), locationsIn(recorded), MACHINE);
+		const scrubbed = replacingLocations(locationsIn(recorded), MACHINE)(textOf(recorded));
 		expect(scrubbed).not.toContain('someone');
 		expect(scrubbed).not.toContain('ascendo-');
 	});

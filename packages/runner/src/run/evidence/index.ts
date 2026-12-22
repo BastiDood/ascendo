@@ -1,10 +1,18 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { mkdir, open, readFile, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 
 import { decodeLines } from '@ascendo/adapter/evidence';
+import { readLines } from '@ascendo/adapter/lines';
+import { copyRedacted } from '@ascendo/adapter/redact';
 import { settleAll } from '@ascendo/adapter/settle';
 import type { BlobPart, CallRecord, Dispatch, ServerTool, TraceEvent } from '@ascendo/core';
-import type { HarnessSessions, History, SessionLogs } from '@ascendo/core/harness';
+import type {
+	EvidenceSink,
+	HarnessSessions,
+	HistoryLog,
+	History,
+	SessionLogs,
+} from '@ascendo/core/harness';
 import type { JsonValue, Writable } from 'type-fest';
 import { z } from 'zod';
 
@@ -16,7 +24,7 @@ import { ResponseBlock } from '#run/servers/tools/parse.ts';
 import { writeChanges, writeDatabases, type WorldState } from '#run/snapshot.ts';
 
 import { StoredActivity, StoredEvent } from './events.ts';
-import { filesOf } from './files.ts';
+import { filesOf, type EvidenceFiles } from './files.ts';
 import { StoredMessage } from './messages.ts';
 
 /** The thread histories of a Session beside its raw log. */
@@ -58,8 +66,8 @@ const Manifest = z.strictObject({
 
 interface CapturedSession
 	extends Pick<AgentResult, 'raw' | 'outcome' | 'calls' | 'changes'>, WorldState {
-	/** The directory of the raw logs of the entry. */
-	readonly logs: string;
+	/** The kept history of each thread. */
+	readonly histories: readonly History[];
 }
 
 interface Capture extends Pick<HarnessSessions, 'normalize'> {
@@ -67,15 +75,36 @@ interface Capture extends Pick<HarnessSessions, 'normalize'> {
 }
 
 /**
- * Write everything that grades a session. The Harness reads its own formats here once. Its thread
- * histories stay with the raw logs for debugging.
+ * Keeps the history of each thread with the raw log. The home of the session goes away. Returns the
+ * histories with their new files.
+ */
+export async function keepHistories(
+	logs: string,
+	histories: readonly History[],
+	credential: string,
+) {
+	const directory = join(logs, HISTORIES);
+	await mkdir(directory, { recursive: true });
+	const kept = histories.map(history => ({
+		from: history.file,
+		history: { ...history, file: join(directory, `${history.id}.jsonl`) },
+	}));
+	await forEachInPool(kept, async ({ from, history: { file } }) => {
+		await copyRedacted({ from, to: file }, credential);
+	});
+	return kept.map(({ history }) => history);
+}
+
+/**
+ * Write everything that grades a session. The Harness reads its own formats here once. Returns where
+ * each part is.
  */
 export async function writeEvidence(
 	staging: string,
 	{
 		raw,
-		logs,
-		outcome: { main, histories, invoked, messages },
+		histories,
+		outcome: { main, invoked, messages },
 		calls,
 		changes,
 		workspace,
@@ -83,44 +112,54 @@ export async function writeEvidence(
 	}: CapturedSession,
 	{ normalize, scrub }: Capture,
 ) {
-	const directory = join(logs, HISTORIES);
-	await mkdir(directory, { recursive: true });
-	await forEachInPool(histories, async ({ id, text }) => {
-		await writeFile(join(directory, `${id}.jsonl`), text);
-	});
-
-	const scrubbed: History[] = [];
-	for (const history of histories) {
-		scrubbed.push({ ...history, text: scrub(history.text) });
-	}
-
-	const log = await readFile(raw, 'utf8');
 	const session: Writable<SessionLogs> = {
-		log: scrub(log),
-		histories: scrubbed,
+		log: () => mappedLines(raw, scrub),
+		histories: histories.map(({ id, file, inherited }) => {
+			const history: Writable<HistoryLog> = {
+				id,
+				lines: () => mappedLines(file, scrub),
+			};
+			if (typeof inherited === 'number') history.inherited = inherited;
+			return history;
+		}),
 	};
 	if (typeof main === 'string') session.main = main;
 
-	const { events, threads, gaps, blobs } = normalize(session, toolsOf(calls).toArray());
+	const parts = filesOf(staging);
+	const { threads, gaps } = await writeEvents(
+		parts,
+		async sink => await normalize(session, toolsOf(calls).toArray(), sink),
+	);
 	const manifest = scrub(
 		JSON.stringify({ main, activity: { threads, gaps }, skills: skillsOf(invoked), calls }),
 	);
-	const { blobs: files, ...parts } = filesOf(staging);
-	if (blobs.size > 0) await mkdir(files);
 	await settleAll([
-		writeFile(parts.events, jsonLines(events)),
-		writeFile(parts.messages, scrub(jsonLines(messages))),
+		writeFile(
+			parts.messages,
+			messages.values().map(message => scrub(jsonLine(message))),
+		),
 		writeDatabases(parts.databases, worlds),
 		writeChanges(parts.workspace, workspace, changes),
 		writeFile(parts.manifest, manifest),
-		forEachInPool(blobs, async ([path, bytes]) => {
-			await writeFile(join(staging, path), bytes);
-		}),
 	]);
+	return parts;
 }
 
-function jsonLines(values: readonly unknown[]) {
-	return values.map(value => `${JSON.stringify(value)}\n`).join('');
+/** Each event and each inline file goes to its place at once. None of them stays in memory. */
+async function writeEvents<Result>(
+	{ events, blobs }: Pick<EvidenceFiles, 'events' | 'blobs'>,
+	fill: (sink: EvidenceSink) => Promise<Result>,
+) {
+	await using file = await open(events, 'w');
+	return await fill({
+		async event(event) {
+			await file.appendFile(jsonLine(event));
+		},
+		async blob(path, bytes) {
+			await mkdir(blobs, { recursive: true });
+			await writeFile(join(dirname(blobs), path), bytes);
+		},
+	});
 }
 
 /** Each Tool that the Session got, also one without a call. */
@@ -134,6 +173,10 @@ function toolsOf(calls: AgentResult['calls']) {
 		);
 }
 
+function jsonLine(value: unknown) {
+	return `${JSON.stringify(value)}\n`;
+}
+
 /**
  * The stored view of one Session. A Grader reads the paths of this machine through `restore`. A Judge
  * reads the placeholders.
@@ -145,11 +188,11 @@ export async function readEvidence(directory: string, restore: PathMap) {
 		messages: messagesFile,
 	} = filesOf(directory);
 	const [manifest, events, messages] = await Promise.all([
-		readPart(manifestFile, restore, text => Manifest.parse(JSON.parse(text))),
-		readPart(eventsFile, restore, text => decodeLines(text, line => StoredEvent.parse(line))),
-		readPart(messagesFile, restore, text =>
-			decodeLines(text, line => StoredMessage.parse(line)),
+		readPart(manifestFile, async () =>
+			Manifest.parse(JSON.parse(restore(await readFile(manifestFile, 'utf8')))),
 		),
+		readPart(eventsFile, async () => await readRows(eventsFile, restore, StoredEvent)),
+		readPart(messagesFile, async () => await readRows(messagesFile, restore, StoredMessage)),
 	]);
 
 	const { activity, calls, ...identity } = manifest;
@@ -170,14 +213,22 @@ export async function readEvidence(directory: string, restore: PathMap) {
 }
 
 /** The stored text of the file is the wire format of this package. Only a defect breaks it. */
-async function readPart<Part>(file: string, restore: PathMap, parse: (text: string) => Part) {
-	const text = restore(await readFile(file, 'utf8'));
-
+async function readPart<Part>(file: string, read: () => Promise<Part>) {
 	try {
-		return parse(text);
+		return await read();
 	} catch (error) {
 		throw new TypeError(`Invalid session evidence \`${file}\`.`, { cause: error });
 	}
+}
+
+async function readRows<Row>(file: string, restore: PathMap, schema: z.ZodType<Row>) {
+	return await Array.fromAsync(
+		decodeLines(mappedLines(file, restore), value => schema.parse(value)),
+	);
+}
+
+async function* mappedLines(file: string, map: PathMap) {
+	for await (const line of readLines(file)) yield map(line);
 }
 
 /** The Store can move. It thus keeps each path relative to the entry. */
@@ -198,6 +249,7 @@ export function locateBlobs(directory: string, event: TraceEvent): TraceEvent {
 					};
 		case 'request':
 		case 'agent':
+		case 'compaction':
 			return event;
 	}
 }

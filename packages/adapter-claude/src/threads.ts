@@ -11,24 +11,22 @@ interface Origin {
 /** A task can start after its first message reaches the SDK. Its ID survives a resume. */
 export function agentsByDispatch(messages: Iterable<Origin>) {
 	const agents = new Map<string, string>();
-	for (const message of messages) {
-		if (
-			message.type === 'system' &&
-			message.task_type === 'local_agent' &&
-			typeof message.task_id === 'string' &&
-			typeof message.tool_use_id === 'string'
-		) {
-			agents.set(message.tool_use_id, message.task_id);
-		}
-		if (
-			typeof message.agent_id === 'string' &&
-			typeof message.parent_tool_use_id === 'string'
-		) {
-			agents.set(message.parent_tool_use_id, message.agent_id);
-		}
-	}
-
+	for (const message of messages) recordAgent(agents, message);
 	return agents;
+}
+
+export function recordAgent(agents: Map<string, string>, message: Origin) {
+	if (
+		message.type === 'system' &&
+		message.task_type === 'local_agent' &&
+		typeof message.task_id === 'string' &&
+		typeof message.tool_use_id === 'string'
+	) {
+		agents.set(message.tool_use_id, message.task_id);
+	}
+	if (typeof message.agent_id === 'string' && typeof message.parent_tool_use_id === 'string') {
+		agents.set(message.parent_tool_use_id, message.agent_id);
+	}
 }
 
 /** Keep an unattributed child separate from the main thread. */

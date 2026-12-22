@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 
-import { settleAll, settledValue } from '@ascendo/adapter/settle';
+import { settleAll } from '@ascendo/adapter/settle';
 import type { Except } from 'type-fest';
 
 import { prepareHome, runAgent, type AgentResult, type AgentRun } from './agent/index.ts';
@@ -100,26 +100,23 @@ async function openStart(
 			const { resume, world } = start;
 			const definitions = new Map<string, string>();
 			const before = await openHome(await resume.workspace());
-			const [history, worlds] = await Promise.allSettled([
-				resume.history(),
-				settleAll(
-					world.map(async ({ server, tools }) => {
-						const { ddl } = await templates.get(server);
-						if (typeof ddl !== 'undefined') definitions.set(server.id, ddl);
+			const worlds = await settleAll(
+				world.map(async ({ server, tools }) => {
+					const { ddl } = await templates.get(server);
+					if (typeof ddl !== 'undefined') definitions.set(server.id, ddl);
 
-						// The resume data holds a database for every Fake Server.
-						const snapshot = await readDatabase(resume.databases, server.id);
-						const database = server.database.open(disposables, snapshot);
-						return { server, tools, database, listing: listings.get(server) };
-					}),
-				),
-			]);
+					// The resume data holds a database for every Fake Server.
+					const snapshot = await readDatabase(resume.databases, server.id);
+					const database = server.database.open(disposables, snapshot);
+					return { server, tools, database, listing: listings.get(server) };
+				}),
+			);
 
 			return {
-				worlds: settledValue(worlds),
+				worlds,
 				ddl: Object.fromEntries(definitions),
 				before,
-				resume: { history: settledValue(history), carried: resume.carried },
+				resume: { history: resume.history, carried: resume.carried },
 			};
 		}
 	}
