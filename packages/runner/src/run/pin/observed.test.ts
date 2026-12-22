@@ -8,14 +8,14 @@ const SOURCE = {
 			full: 'p1',
 			surface: 'ps1',
 			scope: 'pm1',
-			executes: false,
+			opaque: false,
 			excerpts: { 'p:body:skills/a/SKILL.md': 'a1', 'p:body:skills/b/SKILL.md': 'b1' },
 		},
 		q: {
 			full: 'q1',
 			surface: 'qs1',
 			scope: 'qm1',
-			executes: true,
+			opaque: true,
 			excerpts: { 'q:body:skills/c/SKILL.md': 'c1' },
 		},
 	},
@@ -42,7 +42,7 @@ describe(observationsOf, () => {
 		);
 
 		expect(observed).toStrictEqual({
-			// `q` runs code, so that both plugins of the set have their full digest as their surface.
+			// `q` is opaque, so that both plugins of the set have their full digest as their surface.
 			both: {
 				baseline: {},
 				plugin: {

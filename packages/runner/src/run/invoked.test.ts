@@ -58,7 +58,7 @@ describe(namedTriggers, () => {
 				activation: { ...activation, kind: 'skill', names: ['hello'] },
 			},
 		],
-		executes: false,
+		startup: [],
 		roots: [],
 	} satisfies PluginScope;
 	const plugins = new Map([

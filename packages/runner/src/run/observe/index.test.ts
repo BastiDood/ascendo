@@ -117,7 +117,7 @@ function plugin(
 	excerpts: readonly Excerpt[],
 	roots: readonly Root[],
 ) {
-	const scope = { excerpts, executes: false, roots } satisfies PluginScope;
+	const scope = { excerpts, startup: [], roots } satisfies PluginScope;
 	return {
 		name,
 		copy: name,
@@ -581,11 +581,11 @@ describe(SessionObserver, () => {
 		},
 	);
 
-	test('discloses nothing for a declared script beside a plugin that runs code in every session', () => {
+	test('discloses nothing for a declared script beside an opaque plugin', () => {
 		expect.assertions(2);
 
 		const call = 'uv run /run/+plugins/tracker/skills/triage/scripts/sync.py';
-		const running = { ...OTHER, scope: { ...OTHER.scope, executes: true } };
+		const running = { ...OTHER, scope: { ...OTHER.scope, startup: null } } as const;
 		const { whole, pessimized, disclosed } = finishedOf([request(call)], [DECLARED, running]);
 		expect(whole.values().toArray().sort()).toStrictEqual(BOTH);
 		expect({ reasons: pessimized.map(({ reason }) => reason), disclosed }).toStrictEqual({

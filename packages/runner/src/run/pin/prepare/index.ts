@@ -47,13 +47,13 @@ export function preparePins({ plugins, ...suite }: Sources) {
 
 		const inputs = {
 			plugins: Object.fromEntries(
-				invocation.plugins.values().map(({ name, scope, digests }) => [
+				invocation.plugins.values().map(({ name, digests }) => [
 					name,
 					{
 						full: digests.full,
 						surface: digests.surface,
 						scope: digests.scope,
-						executes: scope.executes,
+						opaque: digests.opaque,
 						excerpts: Object.fromEntries(digests.excerpts),
 					},
 				]),

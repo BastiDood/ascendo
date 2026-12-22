@@ -29,7 +29,7 @@ const HARNESSES = [
 ] satisfies HarnessScopes[];
 
 function scope(...excerpts: readonly Excerpt[]) {
-	return { excerpts, executes: false, roots: [] } satisfies PluginScope;
+	return { excerpts, startup: [], roots: [] } satisfies PluginScope;
 }
 
 function anchor(path: string, kind: Activation['kind'], names: readonly string[]) {

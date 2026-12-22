@@ -95,8 +95,10 @@ A Plugin Scope declares:
 - The on-demand **Excerpts**. The Harness splits the files of skills, commands, and agents. Every other file is one whole Excerpt.
 - For each Excerpt that a name invokes, its kind (`skill` or `agent`), its names within the Plugin, the Excerpts that the Harness loads together with it, and whether loading it runs code of the Plugin. An agent includes the skills that it preloads.
 - The **Surface**: every Excerpt that the Plugin Scope does not list as on demand, plus the marketplace entry. Anything that the adapter does not list therefore stays Surface. The Plugin Scope can also list a Surface Excerpt for its names alone, such as the body of a skill that the Harness loads by path or describes by its body. The surface digest covers such an Excerpt. A mention of it observes nothing.
-- Whether the Plugin runs code in every Session, such as through hooks. All of such a Plugin is Surface. A process of a Plugin can read the files of every Plugin of the Session. When any Plugin of a Plugin Set runs code, every Plugin of the Plugin Set therefore counts as Surface in full.
+- The **startup** of the Plugin: the command of each hook. The Harness can run each of them in every Session. A Plugin is **opaque** instead when the Harness can start other code of it or load content that the Plugin Scope does not list. No declaration covers an opaque Plugin.
 - The **Roots**: the installs of the Harness and the tokens of its environment.
+
+A process of a Plugin can read the files of every Plugin of the Session. A Plugin with hooks is therefore opaque too. When any Plugin of a Plugin Set is opaque, every Plugin of the Plugin Set counts as Surface in full.
 
 A Markdown file is inert. Any other file can be a script or data that a script reads. Its bytes therefore do not decide what enters the context.
 
@@ -139,9 +141,9 @@ A script that reads more than its entry declares makes a reuse stale.
 
 - The **excerpt digest** covers one Excerpt.
 - The **surface digest** covers the Surface of a Plugin and its marketplace entry.
-- The **scope digest** covers the shape of the Plugin Scope and the resolved declaration graph of the Plugin: which Excerpts are on demand, their names and includes, which Excerpts run code, the Roots, and every file that each declared script reads. The declarations of a Plugin that runs code in every Session narrow nothing. They stay out of its scope digest.
+- The **scope digest** covers the shape of the Plugin Scope and the resolved declaration graph of the Plugin: which Excerpts are on demand, their names and includes, which Excerpts run code, the Roots, and every file that each declared script reads. The declarations of an opaque Plugin narrow nothing. They stay out of its scope digest.
 - The **full digest** covers every listed file of a Plugin and its marketplace entry. It stands for a Plugin that a Session observed Whole.
 
 Every digest covers the fields of a manifest and of the marketplace entry. It leaves out their formatting and their descriptive fields. A Plugin at the root of its marketplace also lists `marketplace.json` as a file. That file counts in full. A root `plugin.json` that is no Agent Plugins manifest counts in full.
 
-The Chain Key covers the surface digest and the scope digest of each Plugin of the Plugin Set. When any Plugin of the Plugin Set runs code in every Session, the Chain Key takes the full digest of every Plugin of the Plugin Set in place of its surface digest. The reuse rule checks the excerpt digests and the full digests of the Reach of the Chain.
+The Chain Key covers the surface digest and the scope digest of each Plugin of the Plugin Set. When any Plugin of the Plugin Set is opaque, the Chain Key takes the full digest of every Plugin of the Plugin Set in place of its surface digest. The reuse rule checks the excerpt digests and the full digests of the Reach of the Chain.

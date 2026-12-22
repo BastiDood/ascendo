@@ -84,6 +84,13 @@ function overlaps(a: ExcerptPart, b: ExcerptPart) {
 	return a === b || a === 'file' || b === 'file';
 }
 
+/** A hook can read any file of any plugin of the session. A plugin with hooks is therefore opaque. */
+export function resolveScope(scope: PluginScope) {
+	const { startup } = scope;
+	if (startup === null || startup.length === 0) return scope;
+	return { ...scope, startup: null } satisfies PluginScope;
+}
+
 /** The digests of a plugin under its plugin scope for one harness, which the keys and the stored observations cover. */
 export interface PluginDigests {
 	/** The files and the entry as the copy has them. */
@@ -91,6 +98,8 @@ export interface PluginDigests {
 	/** The surface of the plugin alone before execution spreads over its set. */
 	readonly surface: string;
 	readonly scope: string;
+	/** The plugin is opaque. */
+	readonly opaque: boolean;
 	/** The digest of each excerpt that the scope lists by its ID. */
 	readonly excerpts: ReadonlyMap<ExcerptId, string>;
 }
@@ -105,6 +114,7 @@ export function pluginDigests(plugin: ScopedPlugin, full: string, reads: Declare
 		full,
 		surface: surfaceDigest(plugin),
 		scope: scopeDigest(scope, reads),
+		opaque: scope.startup === null,
 		excerpts: new Map(
 			scope.excerpts
 				.values()
@@ -177,10 +187,11 @@ function withEntry(files: string, entry: UnknownRecord | undefined) {
  * The digest of the shape of a scope and of the declared reads of its plugin. An adapter that
  * classifies the same files differently changes it. So does a declaration that reaches other files.
  * No observation of the old shape is then reused. Sets are sorted so that their order does not
- * matter. The full digest of a plugin that runs code in every session is in the chain key. Its
- * declarations narrow nothing and stay out.
+ * matter. The full digest of an opaque plugin is in the chain key. Its declarations narrow nothing
+ * and stay out.
  */
-export function scopeDigest({ excerpts, executes, roots }: PluginScope, reads: DeclaredReads) {
+export function scopeDigest({ excerpts, startup, roots }: PluginScope, reads: DeclaredReads) {
+	const opaque = startup === null;
 	const closures = new Map<ReadonlySet<string>, string>();
 	return digestValue({
 		excerpts: excerpts
@@ -198,10 +209,10 @@ export function scopeDigest({ excerpts, executes, roots }: PluginScope, reads: D
 							},
 			}))
 			.sort(({ key: a }, { key: b }) => compareCodeUnits(a, b)),
-		executes,
+		opaque,
 		roots: roots.map(({ marker, path }) => ({ marker, path })).sort(compareRoots),
 		// The files that the same entries select share one closure. Each closure is digested once.
-		reads: executes
+		reads: opaque
 			? []
 			: reads
 					.entries()

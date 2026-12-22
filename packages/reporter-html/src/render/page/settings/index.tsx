@@ -134,10 +134,7 @@ interface PluginRowProps {
 const DIGEST_LENGTH = 8;
 
 /** The digests of a plugin in one row. The number of its excerpts stands in place of their digests. */
-function PluginRow({
-	name,
-	digests: { full, surface, scope, executes, excerpts },
-}: PluginRowProps) {
+function PluginRow({ name, digests: { full, surface, scope, opaque, excerpts } }: PluginRowProps) {
 	const { length: count } = Object.keys(excerpts);
 	return (
 		<tr>
@@ -149,8 +146,8 @@ function PluginRow({
 					<DigestPill kind="full" digest={full} />
 					<DigestPill kind="surface" digest={surface} />
 					<DigestPill kind="scope" digest={scope} />
-					<Pill kind={<span class="font-mono">executes</span>} tone="neutral">
-						<span class="font-mono">{String(executes)}</span>
+					<Pill kind={<span class="font-mono">opaque</span>} tone="neutral">
+						<span class="font-mono">{String(opaque)}</span>
 					</Pill>
 					<Pill kind={<span class="font-mono">excerpts</span>} tone="neutral">
 						<span class="font-mono">{count}</span>

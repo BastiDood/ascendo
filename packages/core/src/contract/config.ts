@@ -3,6 +3,9 @@ import type { Harness } from '#harness/index.ts';
 
 import type { GraderSettings } from './grade.ts';
 
+/** The command of a hook as its plugin writes it: one string, or `command` followed by its `args`. */
+export type HookCommand = string | readonly [command: string, ...args: string[]];
+
 /** One entry of `dangerouslyDeclaredReads`: the scripts that it selects and the files that running them can read. */
 export interface ReadsEntry {
 	/** Patterns in the syntax of `.gitignore` relative to the plugin root. */

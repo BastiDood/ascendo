@@ -14,19 +14,27 @@ export const SKILL_FILE = 'SKILL.md';
 /** The most distinct names that Claude Code preloads into an agent. */
 export const PRELOAD_LIMIT = 32;
 
-/** The prefix of every path that a declaration names. */
+/** The plugin root as a path of the `skills` key. */
+export const ROOT = '.';
+/** The prefix of every other path that a declaration names. */
 export const RELATIVE = './';
 /** The key of a marketplace entry that names the plugin directory. It names no component. */
 export const SOURCE = 'source';
 
 /**
- * Files at or below these paths run code in every session. The paths match in any letter case.
- * `bin/` joins the `PATH` of every shell.
+ * Files at or below these paths make a plugin opaque. The paths match in any letter case. `bin/` joins
+ * the `PATH` of every shell. Monitors never start under the Agent SDK.
  */
-export const PROCESS_PATHS = ['hooks/hooks.json', 'monitors/monitors.json', '.lsp.json', 'bin'];
+export const OPAQUE_PATHS = ['.lsp.json', 'bin'];
+/**
+ * The declaration keys that make a plugin opaque. `lspServers` starts processes. `settings` can load the
+ * body of an agent into every session. A new version of Claude Code can add another such key. It stays
+ * unnoticed until this list names it. Recheck the keys when the lockfile moves the harness.
+ */
+export const OPAQUE_KEYS = ['lspServers', 'settings'];
 
 /**
- * Files at or below these paths Claude Code reads on its own into every session. `PROCESS_PATHS` and
+ * Files at or below these paths Claude Code reads on its own into every session. `OPAQUE_PATHS` and
  * the components of `skills/`, `commands/`, and `agents/` are not among them. The paths match in
  * any letter case. Every path that a manifest names joins them.
  */
@@ -59,41 +67,6 @@ export function isManifest(path: string) {
 	switch (path.toLowerCase()) {
 		case MANIFEST:
 		case 'plugin.json':
-			return true;
-		default:
-			return false;
-	}
-}
-
-/** A declaration key that loads no component and runs no code under the harness, which enables every plugin and keeps out every MCP server. */
-export function isScoped(key: string) {
-	switch (key) {
-		case '$schema':
-		case 'name':
-		case 'displayName':
-		case 'version':
-		case 'description':
-		case 'author':
-		case 'homepage':
-		case 'repository':
-		case 'license':
-		case 'keywords':
-		case 'metadata':
-		case 'engines':
-		case 'network':
-		case 'icon':
-		case 'documentationUrl':
-		case 'supportUrl':
-		case 'privacyPolicyUrl':
-		case 'termsOfServiceUrl':
-		case 'defaultEnabled':
-		case SOURCE:
-		case 'category':
-		case 'tags':
-		case 'strict':
-		case 'outputStyles':
-		case 'themes':
-		case 'mcpServers':
 			return true;
 		default:
 			return false;

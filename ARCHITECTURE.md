@@ -117,9 +117,11 @@ A Plugin that breaks this trust gets outdated Runs without a warning. Its author
 
 No Harness passes a descriptive field to the model. Verify this again before an SDK upgrade. Put a unique text into each field, run one Case, and search the raw logs for it.
 
+**Ascendo trusts that it knows every field of a Plugin that can start code or load content into every Session.** Each adapter reads only the fields that do so today. It ignores every other field of a manifest, a marketplace entry, and a hook. A new version of a Harness can add another such field. Ascendo then misses the code or the content behind it. An edit of a file that it reads can lead to a stale reuse. This limit is accepted. The alternative is a list of every harmless field. Each new harmless field would then make a Plugin rerun in full. Check the fields of manifests and hooks before an SDK upgrade.
+
 ## Principles
 
-1. **Sound by default.** Ascendo fails closed. When it cannot tell what a Session depended on, it assumes the whole Plugin. A needless rerun only costs money. A stale reuse is a bug. `dangerouslyDeclaredReads` of `+config.ts` relaxes this principle. Every reuse that it relaxes shows a Disclosure. The only other exception is the descriptive fields of a manifest (see [What Reuse Trusts](#what-reuse-trusts)).
+1. **Sound by default.** Ascendo fails closed. When it cannot tell what a Session depended on, it assumes the whole Plugin. A needless rerun only costs money. A stale reuse is a bug. `dangerouslyDeclaredReads` of `+config.ts` relaxes this principle. Every reuse that it relaxes shows a Disclosure. The only other exceptions are the descriptive fields of a manifest and the fields that Ascendo does not know (see [What Reuse Trusts](#what-reuse-trusts)).
 2. **No parsing and no heuristics.** Ascendo never parses a shell command, a script, or path syntax. It never matches Plugin content against tool output. It reads the structured records of the Harness. It matches only exact strings that it computed itself.
 3. **Whole-case invalidation.** When any Attempt of a Chain observed a changed Excerpt or ran a changed Tool handler, no Attempt from before the change counts. Rerunning only some of them would bias the Case toward the old Plugin. See [Whole-Case Invalidation](./packages/runner/ARCHITECTURE.md#whole-case-invalidation).
 4. **Harness specifics live in the adapter.** The Runner sees only the Harness contract. Each adapter decides how its Harness consumes a Plugin.

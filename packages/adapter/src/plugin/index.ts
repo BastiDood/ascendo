@@ -94,4 +94,5 @@ export function isInert(path: string) {
 }
 
 export { parseFrontMatter, splitFrontMatter } from './front.ts';
+export { hooksOf } from './hooks.ts';
 export { directoriesOf, layOutPlugin } from './layout.ts';

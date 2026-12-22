@@ -12,7 +12,7 @@ const PROBE = {
 			anchor('skills/review/SKILL.md', 'skill', ['review']),
 			anchor('agents/review.md', 'agent', ['review']),
 		],
-		executes: false,
+		startup: [],
 		roots: [],
 	} satisfies PluginScope,
 };

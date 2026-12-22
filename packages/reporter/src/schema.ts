@@ -261,7 +261,7 @@ export const PlannedInputs = z.strictObject({
 			full: z.string(),
 			surface: z.string(),
 			scope: z.string(),
-			executes: z.boolean(),
+			opaque: z.boolean(),
 			excerpts: Digests,
 		}),
 	),

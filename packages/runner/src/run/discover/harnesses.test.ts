@@ -349,7 +349,7 @@ const STUB = {
 	settings: {},
 	overrides: { '~standard': { version: 1, vendor: 'stub', validate: () => ({ value: {} }) } },
 	version: async () => await Promise.resolve('1.0.0'),
-	scope: () => ({ excerpts: [], executes: false, roots: [] }),
+	scope: () => ({ excerpts: [], startup: [], roots: [] }),
 	start() {
 		throw new TypeError('No session starts in this test.');
 	},

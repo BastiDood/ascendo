@@ -133,7 +133,9 @@ export function chainKey(
 		capture: CAPTURE_VERSION,
 		observation: OBSERVATION_VERSION,
 		condition,
-		plugins: surfaceDigests(loadedPlugins(copies, condition, plugins)).toArray(),
+		plugins: surfaceDigests(
+			loadedPlugins(copies, condition, plugins).map(({ digests }) => digests),
+		).toArray(),
 		run: settings.run,
 		servers: serverDigests(servers, world, 'digest'),
 		start: digest,

@@ -2,6 +2,7 @@ import { posix } from 'node:path';
 
 import { ancestorsOf, directoryOf, isAtOrBelow, normalizePath } from '@ascendo/adapter/paths';
 import {
+	hooksOf,
 	isInert,
 	parseFrontMatter,
 	parseManifest,
@@ -10,7 +11,7 @@ import {
 	splitFrontMatter,
 	stringsIn,
 } from '@ascendo/adapter/plugin';
-import type { Excerpt, Activation, PluginFiles, PluginScope } from '@ascendo/core/harness';
+import type { Excerpt, Activation, PluginFiles, PluginScope, Startup } from '@ascendo/core/harness';
 import type { UnknownRecord } from 'type-fest';
 import { z } from 'zod';
 
@@ -19,13 +20,14 @@ import {
 	AGENTS,
 	COMMANDS,
 	isManifest,
-	isScoped,
 	LOADED_PATHS,
 	MANIFEST,
 	MARKDOWN,
+	OPAQUE_KEYS,
+	OPAQUE_PATHS,
 	PRELOAD_LIMIT,
-	PROCESS_PATHS,
 	RELATIVE,
+	ROOT,
 	ROOTS,
 	SETTINGS,
 	SKILL_FILE,
@@ -109,6 +111,8 @@ export interface Document {
 
 /** A plugin as the scope reads it. */
 export interface Plugin extends Pick<PluginFiles, 'name' | 'directory' | 'entry'> {
+	/** The code that its hooks run. */
+	readonly hooks: Startup;
 	readonly paths: readonly string[];
 	/** Each manifest that Claude Code reads by its path. */
 	readonly manifests: ReadonlyMap<string, UnknownRecord>;
@@ -161,15 +165,18 @@ interface Layout {
 export function scope({ files, ...plugin }: PluginFiles) {
 	const { name } = plugin;
 	const settings = files.get(SETTINGS);
+	const manifests = new Map(
+		files
+			.entries()
+			.filter(([path]) => isManifest(path))
+			.map(([path, bytes]) => [path, parseManifest(name, path, bytes)] as const),
+	);
+	const { entry = {} } = plugin;
 	return scopeOf({
 		...plugin,
 		paths: files.keys().toArray(),
-		manifests: new Map(
-			files
-				.entries()
-				.filter(([path]) => isManifest(path))
-				.map(([path, bytes]) => [path, parseManifest(name, path, bytes)] as const),
-		),
+		manifests,
+		hooks: hooksOf({ files, declarations: [entry, ...manifests.values()] }),
 		settings:
 			typeof settings === 'undefined'
 				? {}
@@ -210,7 +217,16 @@ export function scope({ files, ...plugin }: PluginFiles) {
  * `LOADED_PATHS`, and the `SKILL.md` at the root of a plugin without `skills/` into every session.
  * These are surface.
  */
-export function scopeOf({ name, directory, entry, paths, manifests, settings, documents }: Plugin) {
+export function scopeOf({
+	name,
+	directory,
+	entry,
+	paths,
+	manifests,
+	hooks,
+	settings,
+	documents,
+}: Plugin) {
 	if (typeof entry === 'undefined' && !manifests.has(MANIFEST) && directory !== name) {
 		throw new PluginDirectoryError(name, directory);
 	}
@@ -219,11 +235,15 @@ export function scopeOf({ name, directory, entry, paths, manifests, settings, do
 		declaration => typeof declaration !== 'undefined',
 	);
 
-	const layout = layoutOf(name, paths);
+	const replaced = new Set(paths.filter(path => isReplaced(manifests.values(), path)));
+	const layout = layoutOf(
+		name,
+		paths.filter(path => !replaced.has(path)),
+	);
 	// oxlint-disable-next-line slopstopper/no-premature-declaration -- validate the root skill before any early return
 	const rootRuns = rootSkillRuns(layout, documents);
 	const { command = [], agent = [] } = Object.groupBy(documents.entries(), ([path]) =>
-		kindOf(layout, path),
+		replaced.has(path) ? 'surface' : kindOf(layout, path),
 	);
 	const skillPrompts = documents.entries().reduce<Prompt[]>((skills, [anchor, read]) => {
 		const origin = layout.origins.get(anchor);
@@ -274,19 +294,12 @@ export function scopeOf({ name, directory, entry, paths, manifests, settings, do
 
 	for (const anchor of mainAgentOf(name, settings, agents)) autoloaded.add(anchor);
 
-	if (
-		paths.some(isAtOrBelowAny.bind(null, PROCESS_PATHS)) ||
-		!declarations.every(declaration => Object.keys(declaration).every(key => isScoped(key)))
-	) {
-		return { excerpts: [], executes: true, roots: ROOTS } satisfies PluginScope;
-	}
-
 	const declared = declarations
 		.values()
 		.flatMap(declaration => Object.entries(declaration))
 		.filter(([key]) => key !== SOURCE)
 		.flatMap(([, value]) => stringsIn(value))
-		.filter(value => value.startsWith(RELATIVE))
+		.filter(value => value === ROOT || value.startsWith(RELATIVE))
 		.map(value => normalizePath(value).toLowerCase())
 		.toArray();
 	const loaded = [...LOADED_PATHS, ...declared];
@@ -309,15 +322,46 @@ export function scopeOf({ name, directory, entry, paths, manifests, settings, do
 		}
 	}
 
+	const opaque =
+		rootRuns ||
+		paths.some(isAtOrBelowAny.bind(null, OPAQUE_PATHS)) ||
+		declarations.some(declaration =>
+			OPAQUE_KEYS.some(key => Object.hasOwn(declaration, key)),
+		) ||
+		anchors.some(({ anchor, activation: { executes } }) => executes && autoloaded.has(anchor));
 	return {
 		excerpts,
-		executes:
-			rootRuns ||
-			anchors.some(
-				({ anchor, activation: { executes } }) => executes && autoloaded.has(anchor),
-			),
+		startup: opaque ? null : hooks,
 		roots: ROOTS,
 	} satisfies PluginScope;
+}
+
+/**
+ * Whether a manifest keeps Claude Code from loading `path` under the name of its place. A `commands` or
+ * an `agents` key replaces the scan of that directory. The names below each path of the key start at
+ * that path. Only the directory itself and the files and skills right in it thus keep their names.
+ * The same key of a marketplace entry only adds paths.
+ */
+function isReplaced(manifests: Iterable<UnknownRecord>, path: string) {
+	const directory = [COMMANDS, AGENTS].find(scanned => path.startsWith(`${scanned}/`));
+	if (typeof directory === 'undefined') return false;
+
+	const parent = directoryOf(path);
+	const skill = posix.basename(path).toLowerCase() === SKILL_FILE.toLowerCase();
+	return Iterator.from(manifests).some(({ [directory]: value }) => {
+		if (typeof value === 'undefined') return false;
+
+		const named: unknown[] = Array.isArray(value) ? value : [value];
+		return !named.some(own => {
+			if (typeof own !== 'string') return false;
+
+			const source = normalizePath(own);
+			return (
+				source === directory ||
+				(directoryOf(source) === directory && source === (skill ? parent : path))
+			);
+		});
+	});
 }
 
 /** Where Claude Code loads skills from. Throws for a source that Claude Code reads otherwise than written. */

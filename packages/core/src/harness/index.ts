@@ -1,6 +1,7 @@
 import type { StandardJSONSchemaV1, StandardSchemaV1 } from '@standard-schema/spec';
 import type { JsonObject, UnknownRecord } from 'type-fest';
 
+import type { HookCommand } from '#contract/config.ts';
 import type { TriggerKind } from '#contract/grade.ts';
 import type { Runtime } from '#contract/runtimes.ts';
 import type { EvidenceGap, ServerTool, SkillRun } from '#contract/trace.ts';
@@ -329,11 +330,16 @@ export interface Excerpt {
 	readonly activation?: Activation;
 }
 
+/**
+ * The code of a plugin that can run in every session: the command of each hook. It is null for an opaque
+ * plugin, which can run other code too. No declaration covers such a plugin.
+ */
+export type Startup = readonly HookCommand[] | null;
+
 /** The harness loads the surface of a plugin into every session. Every excerpt that the scope does not list is surface. So is every excerpt whose activation is `surface`. */
 export interface PluginScope {
 	readonly excerpts: readonly Excerpt[];
-	/** The plugin runs code in every session, such as hooks. */
-	readonly executes: boolean;
+	readonly startup: Startup;
 	/** The places besides the copy where a session reaches the plugin root: the installs of the harness and the tokens of its environment. */
 	readonly roots: readonly Root[];
 }

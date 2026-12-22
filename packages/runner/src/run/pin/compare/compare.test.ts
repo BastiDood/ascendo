@@ -23,7 +23,7 @@ const PLUGIN = {
 	full: 'digest',
 	surface: 'surface',
 	scope: 'scope',
-	executes: false,
+	opaque: false,
 	excerpts: {},
 };
 

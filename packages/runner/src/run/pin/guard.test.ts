@@ -15,10 +15,10 @@ const P = {
 	full: 'p1',
 	surface: 'ps1',
 	scope: 'pm1',
-	executes: false,
+	opaque: false,
 	excerpts: { [SKILL_A]: 'a1', [SKILL_B]: 'b1' },
 };
-const Q = { full: 'q1', surface: 'qs1', scope: 'qm1', executes: false, excerpts: {} };
+const Q = { full: 'q1', surface: 'qs1', scope: 'qm1', opaque: false, excerpts: {} };
 
 /** The pinned runs of case `a` loaded `p` and observed only skill A. */
 const OBSERVED_A = {
@@ -91,7 +91,7 @@ describe(conflictOf, () => {
 		{
 			change: 'another plugin of the set, which now runs code',
 			observed: {},
-			current: { p: P, q: { ...Q, executes: true } },
+			current: { p: P, q: { ...Q, opaque: true } },
 			plugins: ['p', 'q'],
 		},
 		{
@@ -150,7 +150,7 @@ describe(conflictOf, () => {
 			plugins: {
 				p: P,
 				q: Q,
-				added: { full: 'x', surface: 'xs', scope: 'xm', executes: true, excerpts: {} },
+				added: { full: 'x', surface: 'xs', scope: 'xm', opaque: true, excerpts: {} },
 			},
 			definitions: {
 				created: { digest: 'n1', plugins: ['p'], shared: [] },

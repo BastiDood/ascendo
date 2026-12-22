@@ -1,4 +1,4 @@
-export type { Config, GroupConfig, ReadsEntry } from '#contract/config.ts';
+export type { Config, GroupConfig, HookCommand, ReadsEntry } from '#contract/config.ts';
 export type {
 	FailureRate,
 	PassRate,

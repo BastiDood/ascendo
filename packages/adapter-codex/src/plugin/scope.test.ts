@@ -131,18 +131,46 @@ describe(scopeOf, () => {
 		);
 	});
 
-	test('executes when the plugin declares hooks', () => {
-		expect.assertions(4);
+	test('lists the hook commands of a manifest and of the marketplace entry', () => {
+		expect.assertions(2);
 
-		const skill = { 'skills/a/SKILL.md': SKILL };
-		expect(executesWith(pluginOf(skill))).toBe(false);
-		expect(executesWith(pluginOf({ ...skill, 'hooks/hooks.json': '{}\n' }))).toBe(true);
-		const hooks = { name: 'probe', hooks: './config/hooks.json' };
-		expect(executesWith(pluginOf({ ...skill, '.claude-plugin/plugin.json': hooks }))).toBe(
-			true,
-		);
-		const entry = { name: 'probe', hooks: './hooks.json' };
-		expect(executesWith({ ...pluginOf(skill), entry })).toBe(true);
+		const hooks = { Stop: [{ hooks: [{ type: 'command', command: 'check' }] }] };
+		const inManifest = pluginOf({ '.claude-plugin/plugin.json': { name: 'probe', hooks } });
+		expect(scopeOf(inManifest)).toMatchObject({ startup: ['check'] });
+
+		const inEntry = { ...pluginOf({}), entry: { name: 'probe', hooks } };
+		expect(scopeOf(inEntry)).toMatchObject({ startup: ['check'] });
+	});
+
+	test('lists the skills of an opaque plugin', () => {
+		expect.assertions(2);
+
+		const plugin = pluginOf({
+			'.claude-plugin/plugin.json': { name: 'probe', hooks: './missing.json' },
+			'skills/a/SKILL.md': SKILL,
+		});
+		expect(scopeOf(plugin)).toMatchObject({ startup: null });
+		expect(partsOf(plugin)).toHaveProperty(['skills/a/SKILL.md'], 'body');
+	});
+
+	test('starts nothing for what only Claude Code runs', () => {
+		expect.assertions(1);
+
+		const plugin = pluginOf({
+			'.claude-plugin/plugin.json': { name: 'probe', lspServers: {}, settings: {} },
+			'.lsp.json': '{}\n',
+			'bin/tool': 'echo\n',
+		});
+		expect(scopeOf(plugin)).toMatchObject({ startup: [] });
+	});
+
+	test('is opaque when a hook file is missing', () => {
+		expect.assertions(1);
+
+		const plugin = pluginOf({
+			'.claude-plugin/plugin.json': { name: 'probe', hooks: './config/hooks.json' },
+		});
+		expect(scopeOf(plugin)).toMatchObject({ startup: null });
 	});
 
 	test('rejects a SKILL.md that Codex skips', () => {
@@ -318,9 +346,4 @@ function partsOf(plugin: CodexPlugin) {
 				activation?.surface === true ? `surface ${part}` : part,
 			]),
 	);
-}
-
-function executesWith(plugin: CodexPlugin) {
-	const { executes } = scopeOf(plugin);
-	return executes;
 }

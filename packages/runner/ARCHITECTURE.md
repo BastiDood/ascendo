@@ -320,7 +320,7 @@ Each Tool has a separate digest of the other files in its directory and their tr
 
 The Chain Key leaves out private Tool implementations and the on-demand Excerpts of the Plugins. The reuse rule checks them by the Reach of the Chain.
 
-The scope digest covers the shape of the Plugin Scope and the declared reads of the Plugin. The shape consists of the on-demand Excerpts, the edges between them, the Excerpts that run code, and the Roots. An adapter that classifies the same files differently thus starts new Chains. So does a `dangerouslyDeclaredReads` entry that reaches other files. A Plugin that runs code in every Session is an exception. Its declarations narrow nothing and stay out of the digest.
+The scope digest covers the shape of the Plugin Scope and the declared reads of the Plugin. The shape consists of the on-demand Excerpts, the edges between them, the Excerpts that run code, and the Roots. An adapter that classifies the same files differently thus starts new Chains. So does a `dangerouslyDeclaredReads` entry that reaches other files. An opaque Plugin is an exception. Its declarations narrow nothing and stay out of the digest.
 
 A score lies beside its Session. Its name is the digest of the Grader. The Session and its Evidence never change. The digest therefore covers only what the Grader adds:
 
@@ -407,7 +407,7 @@ Each rule below makes more of a Case stale than its reads prove. Each one errs o
 
 - A change of the Surface of a Plugin reruns every Case that loads it. The Surface reaches the context of every Session that loads the Plugin. No Observation can rule it out.
 - A change of the scope digest starts new Chains for every Case of the Harness that loads the Plugin. The old Observations name Excerpts of the old shape. A reuse by them could miss a change.
-- A Plugin that runs code in every Session, such as through hooks, makes every Plugin of the Plugin Set Surface in full. A process of the Plugin can read the files of every Plugin of the Session. Ascendo cannot see these reads.
+- An opaque Plugin or a Plugin with hooks makes every Plugin of the Plugin Set Surface in full. A process of the Plugin can read the files of every Plugin of the Session. Ascendo cannot see these reads.
 - A Session that loads an Excerpt that runs code, such as a skill with an inline shell command, observes every loaded Plugin Whole (`executes`). The code can read every Plugin.
 - A call or an output that names a file that is not inert observes every loaded Plugin Whole (`file`). The file can be a script or data that a script reads. A script that `dangerouslyDeclaredReads` declares is the exception. A mention that names a declared script and a file that no entry declares is still `file`.
 - A marker that no path of a Plugin follows and a `..` after the start of a marker observe every loaded Plugin Whole (`unexplained`). Either can reach the Root of any Plugin.

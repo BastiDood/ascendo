@@ -24,7 +24,7 @@ import { listPluginFiles, type Project } from './list/index.ts';
 import type { LoadedSource } from './loaded.ts';
 import { directoryOfEntry, Marketplace } from './marketplace.ts';
 import type { DeclaredReads } from './reads.ts';
-import { fullDigest, pluginDigests, type PluginDigests } from './scope.ts';
+import { fullDigest, pluginDigests, resolveScope, type PluginDigests } from './scope.ts';
 
 export { copyPlugins, type PluginCopy } from './copy/index.ts';
 export {
@@ -47,6 +47,7 @@ const SERVER_FILES = [
 
 /** A copy of a plugin with its plugin scope for one harness. Its digests are under that plugin scope. It keeps no bytes. */
 export interface ScopedCopy extends Except<PluginCopy, 'contents'> {
+	/** A plugin with hooks is opaque here. */
 	readonly scope: PluginScope;
 	readonly digests: PluginDigests;
 }
@@ -62,7 +63,8 @@ export function scopeCopy(
 ) {
 	const full = fullDigest(contents);
 	return new Map(
-		Iterator.from(scopes).map(([harness, scope]) => {
+		Iterator.from(scopes).map(([harness, own]) => {
+			const scope = resolveScope(own);
 			const digests = pluginDigests({ ...contents, scope }, full, reads);
 			return [harness, { ...copy, scope, digests } satisfies ScopedCopy] as const;
 		}),

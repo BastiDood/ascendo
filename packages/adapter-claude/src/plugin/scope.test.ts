@@ -1,5 +1,5 @@
 import { compareCodeUnits } from '@ascendo/adapter/order';
-import type { Excerpt, Activation } from '@ascendo/core/harness';
+import type { Excerpt, Activation, Startup } from '@ascendo/core/harness';
 import type { UnknownRecord } from 'type-fest';
 import { describe, expect, test } from 'vitest';
 
@@ -438,7 +438,7 @@ describe(scopeOf, () => {
 	test('runs code for a skill with hooks or for a skill or a command with a live shell command', () => {
 		expect.assertions(1);
 
-		const { excerpts, executes } = scopeOf(
+		const { excerpts, startup } = scopeOf(
 			pluginOf({
 				documents: {
 					'skills/hooked/SKILL.md': markdown({ described: true, hooks: true }),
@@ -457,7 +457,7 @@ describe(scopeOf, () => {
 			}),
 		);
 
-		expect({ excerpts: activationsOf(excerpts, 'executes'), executes }).toStrictEqual({
+		expect({ excerpts: activationsOf(excerpts, 'executes'), startup }).toStrictEqual({
 			excerpts: {
 				'agents/runner.md': false,
 				'commands/hook.md': false,
@@ -466,7 +466,7 @@ describe(scopeOf, () => {
 				'skills/quiet/SKILL.md': false,
 				'skills/shell/SKILL.md': true,
 			},
-			executes: false,
+			startup: [],
 		});
 	});
 
@@ -475,7 +475,7 @@ describe(scopeOf, () => {
 		agent => {
 			expect.assertions(1);
 
-			const { excerpts, executes } = scopeOf(
+			const { excerpts, startup } = scopeOf(
 				pluginOf({
 					documents: {
 						'agents/main.md': markdown({ described: true, skills: ['shell'] }),
@@ -487,86 +487,76 @@ describe(scopeOf, () => {
 				}),
 			);
 
-			expect({ excerpts: partsOf(excerpts), executes }).toStrictEqual({
+			expect({ excerpts: partsOf(excerpts), startup }).toStrictEqual({
 				excerpts: {
 					'agents/main.md': 'surface body',
 					'agents/other.md': 'body',
 					'skills/shell/SKILL.md': 'body',
 					'skills/shell/run.sh': 'file',
 				},
-				executes: false,
+				startup: [],
 			});
 		},
 	);
 
-	test('runs code in every session for a process file or a declaration key new to the scope', () => {
+	test('is opaque for code besides hooks that can run in every session', () => {
 		expect.assertions(1);
 
 		const cases = [
 			{
-				label: 'hooks file',
-				executes: true,
-				plugin: pluginOf({ others: ['hooks/hooks.json'] }),
+				label: 'opaque hook',
+				startup: null,
+				plugin: pluginOf({}, { hooks: null }),
 			},
 			{
 				label: 'monitors file',
-				executes: true,
+				startup: [],
 				plugin: pluginOf({ others: ['monitors/monitors.json'] }),
 			},
-			{ label: 'LSP file', executes: true, plugin: pluginOf({ others: ['.lsp.json'] }) },
+			{ label: 'LSP file', startup: null, plugin: pluginOf({ others: ['.lsp.json'] }) },
 			{
 				label: '`bin/`',
-				executes: true,
+				startup: null,
 				plugin: pluginOf({ others: ['bin/lib/helper.sh'] }),
 			},
 			{
-				label: 'manifest hooks',
-				executes: true,
-				plugin: pluginOf({ manifests: { [MANIFEST]: { hooks: './more.json' } } }),
+				label: 'hook command',
+				startup: ['check'],
+				plugin: pluginOf({}, { hooks: ['check'] }),
 			},
 			{
 				label: 'root manifest monitors',
-				executes: true,
+				startup: [],
 				plugin: pluginOf({ manifests: { 'plugin.json': { monitors: [] } } }),
 			},
 			{
 				label: 'entry LSP servers',
-				executes: true,
+				startup: null,
 				plugin: pluginOf({}, { entry: { name: 'probe', lspServers: {} } }),
 			},
 			{
-				label: 'experimental keys',
-				executes: true,
-				plugin: pluginOf({ manifests: { [MANIFEST]: { experimental: {} } } }),
-			},
-			{
 				label: 'manifest settings',
-				executes: true,
+				startup: null,
 				plugin: pluginOf({ manifests: { [MANIFEST]: { settings: {} } } }),
 			},
 			{
 				label: 'entry commands',
-				executes: true,
+				startup: [],
 				plugin: pluginOf({}, { entry: { name: 'probe', commands: ['./extra/go.md'] } }),
 			},
 			{
-				label: 'hooks file in another letter case',
-				executes: true,
-				plugin: pluginOf({ others: ['Hooks/hooks.json'] }),
-			},
-			{
 				label: 'named manifest',
-				executes: false,
+				startup: [],
 				plugin: pluginOf({ manifests: { [MANIFEST]: { name: 'probe' } } }),
 			},
 			{
-				label: 'key new to the scope',
-				executes: true,
-				plugin: pluginOf({ manifests: { [MANIFEST]: { dependencies: ['other'] } } }),
+				label: 'unknown key',
+				startup: [],
+				plugin: pluginOf({ manifests: { [MANIFEST]: { catalog: {} } } }),
 			},
 			{
-				label: 'scoped keys',
-				executes: false,
+				label: 'keys that start nothing',
+				startup: [],
 				plugin: pluginOf(
 					{
 						manifests: {
@@ -592,7 +582,7 @@ describe(scopeOf, () => {
 			},
 			{
 				label: '`bin/` elsewhere',
-				executes: false,
+				startup: [],
 				plugin: pluginOf({
 					documents: { 'skills/a/SKILL.md': SKILL },
 					others: ['binaries/tool', 'skills/a/bin/tool'],
@@ -602,20 +592,20 @@ describe(scopeOf, () => {
 
 		expect(
 			cases.map(({ label, plugin }) => {
-				const { executes } = scopeOf(plugin);
-				return { label, executes };
+				const { startup } = scopeOf(plugin);
+				return { label, startup };
 			}),
-		).toStrictEqual(cases.map(({ label, executes }) => ({ label, executes })));
+		).toStrictEqual(cases.map(({ label, startup }) => ({ label, startup })));
 	});
 
-	test('runs code in every session for a skill or a command that Claude Code loads for `paths` and that runs code', () => {
+	test('is opaque for a skill or a command that Claude Code loads for `paths` and that runs code', () => {
 		expect.assertions(1);
 
 		const SHELL = markdown({ described: true }, '!`ls`\n');
 		const cases = [
 			{
 				label: 'skill with `paths`',
-				executes: true,
+				startup: null,
 				plugin: pluginOf({
 					documents: {
 						'skills/auto/SKILL.md': markdown(
@@ -627,7 +617,7 @@ describe(scopeOf, () => {
 			},
 			{
 				label: 'command with `paths`',
-				executes: true,
+				startup: null,
 				plugin: pluginOf({
 					documents: {
 						'commands/auto.md': markdown({ described: true, paths: true }, '!`ls`\n'),
@@ -636,7 +626,7 @@ describe(scopeOf, () => {
 			},
 			{
 				label: 'Markdown that Claude Code never loads',
-				executes: false,
+				startup: [],
 				plugin: pluginOf({
 					documents: {
 						'SKILL.md': SHELL,
@@ -647,17 +637,17 @@ describe(scopeOf, () => {
 			},
 			{
 				label: 'root `SKILL.md` without `skills/`',
-				executes: true,
+				startup: null,
 				plugin: pluginOf({ documents: { 'SKILL.md': SHELL, 'commands/a.md': DESCRIBED } }),
 			},
 			{
 				label: 'invoked skill',
-				executes: false,
+				startup: [],
 				plugin: pluginOf({ documents: { 'skills/shell/SKILL.md': SHELL } }),
 			},
 			{
 				label: 'agent or doc with `paths`',
-				executes: false,
+				startup: [],
 				plugin: pluginOf({
 					documents: {
 						'agents/a.md': markdown({ described: true, paths: true }, '!`ls`\n'),
@@ -670,10 +660,25 @@ describe(scopeOf, () => {
 
 		expect(
 			cases.map(({ label, plugin }) => {
-				const { executes } = scopeOf(plugin);
-				return { label, executes };
+				const { startup } = scopeOf(plugin);
+				return { label, startup };
 			}),
-		).toStrictEqual(cases.map(({ label, executes }) => ({ label, executes })));
+		).toStrictEqual(cases.map(({ label, startup }) => ({ label, startup })));
+	});
+
+	test('lists the skills of an opaque plugin', () => {
+		expect.assertions(1);
+
+		const { excerpts, startup } = scopeOf(
+			pluginOf({
+				documents: { 'skills/a/SKILL.md': DESCRIBED },
+				others: ['bin/tool'],
+			}),
+		);
+		expect({ excerpts: partsOf(excerpts), startup }).toStrictEqual({
+			excerpts: { 'bin/tool': 'file', 'skills/a/SKILL.md': 'body' },
+			startup: null,
+		});
 	});
 
 	test('keeps every path that the Claude manifest or the entry names surface', () => {
@@ -711,6 +716,63 @@ describe(scopeOf, () => {
 			'skills/a/run.sh': 'file',
 			'skills/b/SKILL.md': 'body',
 		});
+	});
+
+	test('keeps the whole plugin surface when `skills` names the root', () => {
+		expect.assertions(1);
+
+		const { excerpts } = scopeOf(
+			pluginOf({
+				manifests: { [MANIFEST]: { skills: '.' } },
+				documents: { 'triage/SKILL.md': DESCRIBED },
+			}),
+		);
+		expect(excerpts).toStrictEqual([]);
+	});
+
+	test.for([
+		['the directory', './commands/', ['dir', 'a', 'git:push']],
+		['a file', ['./commands/a.md'], ['a']],
+		['a skill', ['./commands/dir'], ['dir']],
+		['a nested file under a shorter name', ['./commands/git/push.md'], []],
+		['a nested directory under shorter names', './commands/git', []],
+		['a file elsewhere', './extra/x.md', []],
+		['a map of names', { zed: { source: './commands/a.md' } }, []],
+		['nothing', [], []],
+	] as const)(
+		'lists only the commands that a `commands` key loads: %s',
+		([, commands, names]) => {
+			expect.assertions(1);
+
+			const { excerpts } = scopeOf(
+				pluginOf({
+					manifests: { [MANIFEST]: { commands } },
+					documents: {
+						'commands/a.md': DESCRIBED,
+						'commands/dir/SKILL.md': DESCRIBED,
+						'commands/git/push.md': DESCRIBED,
+						'extra/x.md': DESCRIBED,
+					},
+				}),
+			);
+			expect(Object.values(activationsOf(excerpts, 'names')).flat()).toStrictEqual(names);
+		},
+	);
+
+	test('lists every default agent beside the `agents` of a marketplace entry', () => {
+		expect.assertions(2);
+
+		const documents = { 'agents/r.md': DESCRIBED, 'agents/s.md': DESCRIBED };
+		const agents = ['./agents/r.md'];
+		const { excerpts: added } = scopeOf(
+			pluginOf({ documents }, { entry: { name: 'probe', agents } }),
+		);
+		expect(Object.keys(activationsOf(added, 'names'))).toHaveLength(2);
+
+		const { excerpts: replaced } = scopeOf(
+			pluginOf({ documents, manifests: { [MANIFEST]: { agents } } }),
+		);
+		expect(activationsOf(replaced, 'names')).toStrictEqual({ 'agents/r.md': ['r'] });
 	});
 
 	test('lets a skill and an agent carry one name', () => {
@@ -768,13 +830,14 @@ interface Files {
 }
 
 interface Options {
+	readonly hooks?: Startup;
 	readonly directory?: string;
 	readonly entry?: UnknownRecord;
 }
 
 function pluginOf(
 	{ documents = {}, manifests = {}, others = [], settings }: Files,
-	{ directory = 'probe', entry }: Options = {},
+	{ directory = 'probe', entry, hooks = [] }: Options = {},
 ) {
 	const paths = [...others, ...Object.keys(manifests), ...Object.keys(documents)];
 	if (typeof settings !== 'undefined') paths.push('settings.json');
@@ -784,6 +847,7 @@ function pluginOf(
 		directory,
 		paths: paths.toSorted(compareCodeUnits),
 		manifests: new Map(Object.entries(manifests)),
+		hooks,
 		settings: settings ?? {},
 		documents: new Map(
 			Object.entries(documents).map(([path, document]) => {

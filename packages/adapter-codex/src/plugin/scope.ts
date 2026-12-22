@@ -3,6 +3,7 @@ import { win32 } from 'node:path';
 
 import { ancestorsOf, directoryOf, isAtOrBelow, normalizePath } from '@ascendo/adapter/paths';
 import {
+	hooksOf,
 	parseManifest,
 	parsePluginFile,
 	PluginParseError,
@@ -27,9 +28,6 @@ import { SKILL, skillDirectoriesOf, SkillFrontMatterError, skillOf } from './ski
 
 /** The metadata of a skill, which Codex reads when it loads the skill into every session. */
 const SKILL_METADATA = 'agents/openai.yaml';
-
-/** The hooks of a plugin, which Codex runs in every session. */
-const HOOKS = 'hooks/hooks.json';
 
 /** The skill root without a `skills` path. It is also the skill root of every Agent Plugin. */
 const SKILLS = 'skills';
@@ -152,9 +150,7 @@ export function scopeOf({ name, files, manifests, entry }: CodexPlugin) {
 
 	return {
 		excerpts,
-		executes:
-			files.has(HOOKS) ||
-			declarations.some(declaration => Object.hasOwn(declaration, 'hooks')),
+		startup: hooksOf({ files, declarations }),
 		roots: [{ marker: MARKER, path: `${name}/${VERSION}/` }],
 	} satisfies PluginScope;
 }

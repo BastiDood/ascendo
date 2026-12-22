@@ -1,5 +1,3 @@
-import type { PluginScope } from '@ascendo/core/harness';
-
 import type { Condition } from '#run/condition.ts';
 import type { Invocation } from '#run/invocation.ts';
 
@@ -28,21 +26,16 @@ export function loadedPlugins(
 	}
 }
 
-/** A plugin of a set with its digests. */
-interface DigestedPlugin {
-	readonly scope: Pick<PluginScope, 'executes'>;
-	readonly digests: Pick<PluginDigests, 'full' | 'surface' | 'scope'>;
-}
-
 /**
  * The surface digest and the scope digest of each plugin of a set in set order. A process of a
- * plugin can read the files of every plugin of the session. When any plugin of the set runs code,
+ * plugin can read the files of every plugin of the session. When any plugin of the set is opaque,
  * every plugin of the set has its full digest as its surface digest.
  */
-export function surfaceDigests(set: readonly DigestedPlugin[]) {
-	const executes = set.some(({ scope }) => scope.executes);
-	return set.values().map(({ digests }) => ({
-		surface: executes ? digests.full : digests.surface,
-		scope: digests.scope,
-	}));
+export function surfaceDigests(
+	set: readonly Pick<PluginDigests, 'full' | 'surface' | 'scope' | 'opaque'>[],
+) {
+	const executes = set.some(({ opaque }) => opaque);
+	return set
+		.values()
+		.map(({ full, surface, scope }) => ({ surface: executes ? full : surface, scope }));
 }

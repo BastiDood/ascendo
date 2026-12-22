@@ -38,7 +38,7 @@ export interface ExcerptIndex {
 
 /** A plugin that a session loaded. Its scope and its index are those of the harness of the session. */
 export interface SessionPlugin extends RootedPlugin {
-	readonly scope: Pick<PluginScope, 'roots' | 'executes'>;
+	readonly scope: Pick<PluginScope, 'roots' | 'startup'>;
 	readonly index: ExcerptIndex;
 }
 
@@ -299,15 +299,15 @@ class Tally {
 	/** The closures that the session observed. Scripts that share a closure share its list. */
 	readonly #closures = new Set<readonly ExcerptId[]>();
 	/**
-	 * Whether a plugin of the session runs code in every session. The chain key then holds the full
-	 * digest of every plugin of the session. A declaration narrows nothing.
+	 * Whether a plugin of the session is opaque. The chain key then holds the full digest of every
+	 * plugin of the session. A declaration narrows nothing.
 	 */
-	readonly #executes: boolean;
+	readonly #opaque: boolean;
 
 	constructor(plugins: readonly SessionPlugin[]) {
 		this.#names = plugins.map(({ name }) => name);
 		this.#indexes = new Map(plugins.values().map(({ name, index }) => [name, index]));
-		this.#executes = plugins.some(({ scope }) => scope.executes);
+		this.#opaque = plugins.some(({ scope }) => scope.startup === null);
 	}
 
 	/**
@@ -363,7 +363,7 @@ class Tally {
 					}
 
 					const reached = index.reads.get(file);
-					if (this.#executes || typeof reached === 'undefined') {
+					if (this.#opaque || typeof reached === 'undefined') {
 						undeclared = true;
 						continue;
 					}
