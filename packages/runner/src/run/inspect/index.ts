@@ -108,7 +108,7 @@ async function measureCuts(cuts: readonly Cut[]) {
 	} satisfies CleanResult;
 }
 
-/** Everything below `local/` but what costs a session, and the parts of sessions that are gone. */
+/** Everything below `+local/` but what costs a session, and the parts of sessions that are gone. */
 async function logCuts(root: string) {
 	const local = localDirectory(root);
 	const names = await ifExists(async () => await readdir(local));

@@ -69,9 +69,9 @@ test('the final library retains Turn mutations and combined schema sources of a 
 		snapshots: { get: async id => await readDatabase(directory, id) },
 	});
 
-	const transcript = join(directory, 'messages.jsonl');
+	const transcript = join(directory, '+messages.jsonl');
 	await writeFile(transcript, '');
-	const events = join(directory, 'events.jsonl');
+	const events = join(directory, '+events.jsonl');
 	await writeFile(events, '');
 
 	const shared = prepareEvidence(scope, {

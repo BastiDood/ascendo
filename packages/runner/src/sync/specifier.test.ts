@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { parseImports, toSpecifier } from './specifier.ts';
 
 const FILE = 'evals/+servers/tracker/get_issue/+tool.ts';
-const FROM = '.ascendo/local/types';
+const FROM = '.ascendo/+local/+types';
 
 describe('import parsing', () => {
 	test('parses exact and pattern imports', () => {

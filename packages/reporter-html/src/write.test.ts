@@ -12,7 +12,7 @@ describe(layoutOf, () => {
 			file: '2026-12-21T105944.123456Z-full-abcd.json',
 		});
 		expect(page).toBe(
-			join('html', 'harnesses', 'fixture', '2026-12-21T105944Z-full-abcd.html'),
+			join('html', '+harnesses', 'fixture', '2026-12-21T105944Z-full-abcd.html'),
 		);
 	});
 
@@ -24,9 +24,9 @@ describe(layoutOf, () => {
 			file: join('local', 'reports', 'claude', '3f2a9c1e.json'),
 		});
 
-		expect(page).toBe(join('html', 'harnesses', 'claude', '3f2a9c1e.html'));
+		expect(page).toBe(join('html', '+harnesses', 'claude', '3f2a9c1e.html'));
 		expect(resolve(dirname(page), `${assetBase}report.js`)).toBe(
-			resolve('html/assets/report.js'),
+			resolve('html/+assets/report.js'),
 		);
 	});
 });

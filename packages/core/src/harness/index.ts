@@ -220,7 +220,7 @@ export interface SessionLogs extends Pick<AgentOutcome, 'main'> {
 /** Receives the trace of one session piece by piece. */
 export interface EvidenceSink {
 	readonly event: (event: TraceEvent) => Promise<void>;
-	/** The bytes of a file by the `path` of its part, which starts with `blobs/`. */
+	/** The bytes of a file by the `path` of its part, which starts with `+blobs/`. */
 	readonly blob: (path: string, bytes: Uint8Array) => Promise<void>;
 }
 

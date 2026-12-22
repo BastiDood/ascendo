@@ -9,10 +9,10 @@ import { copyTree, readJson, writeJson } from './files.ts';
 import { Totals } from './session.ts';
 import { databasesIn, hashWorkspace, linkDatabases, type WorldState } from './snapshot.ts';
 
-const META = 'resume.json';
-const HISTORY = 'history.jsonl';
-const WORKSPACE = 'workspace';
-const DATABASES = 'databases';
+const META = '+resume.json';
+const HISTORY = '+history.jsonl';
+const WORKSPACE = '+workspace';
+const DATABASES = '+databases';
 
 /**
  * What a recorded history depends on besides the account. The history names the directories of its

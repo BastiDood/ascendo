@@ -80,7 +80,7 @@ asc.command('list')
 asc.command('sync')
 	.addOption(SUITE)
 	.description(
-		'Generate the server types in .ascendo/local/types/servers.d.ts and the Git files of .ascendo/.',
+		'Generate the server types in .ascendo/+local/+types/+servers.d.ts and the Git files of .ascendo/.',
 	)
 	.addOption(
 		new Option(

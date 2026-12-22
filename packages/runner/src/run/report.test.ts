@@ -133,7 +133,7 @@ function fixture() {
 	const pinConflict = {
 		harness,
 		report: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
-		file: '.ascendo/pins/fixture/current.json',
+		file: '.ascendo/+pins/fixture/+current',
 		cases: ['target'],
 		plugins: ['probe'],
 		shared: [],
@@ -171,7 +171,7 @@ function fixture() {
 				pessimized: [],
 				disclosed: [],
 				judgeSessions: [],
-				directory: `.ascendo/cache/fixture/${condition}/${attempt}`,
+				directory: `.ascendo/+cache/fixture/${condition}/${attempt}`,
 			})),
 		),
 		chains: [],

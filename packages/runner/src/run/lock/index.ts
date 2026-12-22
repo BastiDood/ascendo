@@ -11,7 +11,7 @@ import { artifactsDirectory } from '#artifacts.ts';
 const SQLITE_BUSY = 5;
 
 /** The name of the lock file of the checkout. */
-const LOCK = 'lock';
+const LOCK = '+lock';
 
 /**
  * The wait after a refusal in milliseconds. On Windows, SQLite retries a refused request twice

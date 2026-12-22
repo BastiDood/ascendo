@@ -44,9 +44,9 @@ const Change = z.strictObject({
 	status: z.enum(['created', 'modified', 'deleted']),
 }) satisfies z.ZodType<WorkspaceChange>;
 
-const SESSION = 'session.json';
-const SCORES = 'scores';
-const EVIDENCE = 'evidence';
+const SESSION = '+session.json';
+const SCORES = '+scores';
+const EVIDENCE = '+evidence';
 /** It is beside the IDs of the sessions. */
 const REACHED = '+reached';
 const JSON_FILE = '.json';
@@ -194,10 +194,10 @@ export class Store {
 		fill: (staged: StagedSession) => Promise<FilledSession>,
 	) {
 		await using staged = new StagedPath(join(this.#staging, id));
-		const entry = join(staged.path, 'entry');
+		const entry = join(staged.path, '+entry');
 		const parts = {
-			evidence: join(staged.path, 'evidence'),
-			recording: join(staged.path, 'recording'),
+			evidence: join(staged.path, EVIDENCE),
+			recording: join(staged.path, '+recording'),
 		};
 		await settleAll([entry, parts.evidence].map(async path => await makeDirectory(path)));
 

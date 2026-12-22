@@ -55,7 +55,7 @@ export async function launch(
 	const agent = await runAgent({
 		kind,
 		prompt,
-		raw: join(logs, 'raw.jsonl'),
+		raw: join(logs, '+raw.jsonl'),
 		...opened,
 		...paths,
 		overrides: ownOverrides(overrides, settings.run.harness),

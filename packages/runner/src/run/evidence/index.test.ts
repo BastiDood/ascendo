@@ -7,7 +7,7 @@ import { locateBlobs } from './index.ts';
 
 const BLOB = {
 	type: 'blob',
-	path: 'blobs/a.png',
+	path: '+blobs/a.png',
 	mediaType: 'image/png',
 	bytes: 1,
 	digest: 'a',

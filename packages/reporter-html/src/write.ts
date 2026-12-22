@@ -6,7 +6,7 @@ import type { Report } from '@ascendo/reporter';
 import type * as renderer from './render/index.ts';
 
 /** The directory of the script and the stylesheet that the pages of every harness share. */
-const ASSETS = 'assets';
+const ASSETS = '+assets';
 
 export interface WrittenReport {
 	readonly harness: string;
@@ -102,7 +102,7 @@ export function layoutOf(
 			? stem.slice(0, fraction) + stem.slice(zone)
 			: stem;
 	return {
-		page: join(directory, 'harnesses', harness, `${name}.html`),
+		page: join(directory, '+harnesses', harness, `${name}.html`),
 		assetBase: `../../${ASSETS}/` as const,
 	};
 }

@@ -17,9 +17,9 @@ test('puts the final workspace together from the start and the changes of each s
 	const origin = join(temp.path, 'start');
 	await write(origin, { 'kept.md': 'kept', 'edited.md': 'old', 'gone.md': 'gone' });
 	const turn = join(temp.path, 'turn');
-	await write(join(turn, 'workspace'), { 'docs/made.md': 'by the turn' });
+	await write(join(turn, '+workspace'), { 'docs/made.md': 'by the turn' });
 	const run = join(temp.path, 'run');
-	await write(join(run, 'workspace'), { 'edited.md': 'new' });
+	await write(join(run, '+workspace'), { 'edited.md': 'new' });
 
 	const world: Start = {
 		kind: 'world',
@@ -56,7 +56,7 @@ test('a file and a directory can trade places', async () => {
 	const origin = join(temp.path, 'start');
 	await write(origin, { 'a/old.md': 'old', b: 'old' });
 	const run = join(temp.path, 'run');
-	await write(join(run, 'workspace'), { a: 'new', 'b/new.md': 'new' });
+	await write(join(run, '+workspace'), { a: 'new', 'b/new.md': 'new' });
 	const world: Start = {
 		kind: 'world',
 		world: [],

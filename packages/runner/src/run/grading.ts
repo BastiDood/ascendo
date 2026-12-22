@@ -264,7 +264,7 @@ async function judgeSession(
 					signal,
 				},
 				judge.id,
-				{ ...ballot, logs: join(store.logsOf(entry.chain, entry.id), 'votes', digest) },
+				{ ...ballot, logs: join(store.logsOf(entry.chain, entry.id), '+votes', digest) },
 			);
 			return { version: versions.judge, ...cast };
 		},

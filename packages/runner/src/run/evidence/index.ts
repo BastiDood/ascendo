@@ -28,7 +28,7 @@ import { filesOf, type EvidenceFiles } from './files.ts';
 import { StoredMessage } from './messages.ts';
 
 /** The thread histories of a Session beside its raw log. */
-const HISTORIES = 'histories';
+const HISTORIES = '+histories';
 
 export { filesOf } from './files.ts';
 

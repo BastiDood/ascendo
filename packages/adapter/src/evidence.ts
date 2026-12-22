@@ -8,7 +8,7 @@ import { z } from 'zod';
 import { posixPlaceholder } from './locations/index.ts';
 
 /** The directory of the inline files below the evidence of a session. */
-export const BLOBS = 'blobs';
+export const BLOBS = '+blobs';
 
 /** Decodes a JSONL log line by line. The position of an entry is its line. */
 export async function* decodeLines<Entry>(
