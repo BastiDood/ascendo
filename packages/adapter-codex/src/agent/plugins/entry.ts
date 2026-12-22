@@ -1,5 +1,5 @@
 import { AscendoError } from '@ascendo/core';
-import type { JsonObject } from 'type-fest';
+import type { MarketplaceEntry } from '@ascendo/core/harness';
 
 /** A plugin that Codex would not load. The install refuses it so that no session runs without it. */
 export class PluginLoadError extends AscendoError {
@@ -13,7 +13,7 @@ export class PluginLoadError extends AscendoError {
 }
 
 /** Codex reads no `metadata.pluginRoot`. It therefore finds only a path from the marketplace. */
-export function checkSource(plugin: string, { source }: JsonObject) {
+export function checkSource(plugin: string, { source }: Pick<MarketplaceEntry, 'source'>) {
 	if (typeof source !== 'string') return;
 
 	const [first, ...rest] = source.split('/');
@@ -32,7 +32,7 @@ export function checkSource(plugin: string, { source }: JsonObject) {
  */
 export function manifestOfEntry(
 	plugin: string,
-	{ name: _name, source: _source, policy: _policy, ...metadata }: JsonObject,
+	{ name: _name, source: _source, policy: _policy, ...metadata }: MarketplaceEntry,
 ) {
 	const { length } = Object.keys(metadata);
 	if (length > 0) {

@@ -4,6 +4,7 @@ import { linesOf } from '@ascendo/adapter/lines';
 import { directoryOf } from '@ascendo/adapter/paths';
 import { parseFrontMatter } from '@ascendo/adapter/plugin';
 import { AscendoError } from '@ascendo/core';
+import { z } from 'zod';
 
 // The skill rules of Codex: `codex-rs/skills/src/parser.rs` and the loader of `codex-rs/ext/skills`.
 
@@ -17,15 +18,16 @@ const NAME_LIMIT = 64;
  * A key that Codex rejects or reads otherwise than written. `missing` is a `SKILL.md` without front
  * matter. `encoding` is a `SKILL.md` that is no UTF-8.
  */
-type Problem = 'missing' | 'encoding' | 'name' | 'description' | 'metadata';
+const Problem = z.enum(['missing', 'encoding', 'name', 'description', 'metadata']);
+type Problem = z.infer<typeof Problem>;
 
 /** A `SKILL.md` or its front matter that Codex rejects or reads otherwise than written. */
 export class SkillFrontMatterError extends AscendoError {
 	override readonly name = 'SkillFrontMatterError';
 	readonly problem: Problem;
 
-	constructor(problem: Problem) {
-		super(`${messageOf(problem)}.`);
+	constructor(problem: Problem, options?: ErrorOptions) {
+		super(`${messageOf(problem)}.`, options);
 		this.problem = problem;
 	}
 }
@@ -64,32 +66,31 @@ export function skillOf(text: string, directory: string) {
 	const front = frontMatterOf(text);
 	if (typeof front === 'undefined') throw new SkillFrontMatterError('missing');
 
-	const table = parseFrontMatter(front.yaml);
-	const description = sanitizedText(table, 'description');
-	if (description === '') throw new SkillFrontMatterError('description');
+	const { name: written, description } = parseKeys(parseFrontMatter(front.yaml));
+	if (sanitizeLine(description ?? '') === '') throw new SkillFrontMatterError('description');
 
-	// Codex also rejects a `metadata` of `~` or `null` but takes an empty one. Both parse as `null`.
-	const metadata = table.get('metadata') ?? {};
-	if (typeof metadata !== 'object' || Array.isArray(metadata)) {
-		throw new SkillFrontMatterError('metadata');
-	}
-	if ('short-description' in metadata) {
-		const short = metadata['short-description'] ?? '';
-		if (typeof short !== 'string') throw new SkillFrontMatterError('metadata');
-	}
-
-	const own = sanitizedText(table, 'name');
+	const own = sanitizeLine(written ?? '');
 	const name = own === '' ? sanitizeLine(posix.basename(directory)) : own;
 	// oxlint-disable-next-line typescript/no-misused-spread -- Codex counts code points
 	if ([...name].length > NAME_LIMIT) throw new SkillFrontMatterError('name');
 	return { name, end: front.end };
 }
 
-/** A text value of the front matter with its whitespace sanitized. It is empty when missing or `null`. */
-function sanitizedText(table: ReadonlyMap<string, unknown>, key: 'name' | 'description') {
-	const value = table.get(key) ?? '';
-	if (typeof value !== 'string') throw new SkillFrontMatterError(key);
-	return sanitizeLine(value);
+/** Codex also rejects a `metadata` of `~` or `null` but takes an empty one. Both parse as `null`. */
+const SkillFront = z.looseObject({
+	description: z.string().nullish(),
+	metadata: z.looseObject({ 'short-description': z.string().nullish() }).nullish(),
+	name: z.string().nullish(),
+});
+
+function parseKeys(front: unknown) {
+	try {
+		return SkillFront.parse(front);
+	} catch (error) {
+		throw error instanceof z.ZodError
+			? new SkillFrontMatterError(Problem.parse(error.issues[0]?.path[0]), { cause: error })
+			: error;
+	}
 }
 
 /**

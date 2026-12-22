@@ -22,6 +22,7 @@ import type {
 } from '@ascendo/core';
 import type { EvidenceSink, SessionIndex, SessionLogs } from '@ascendo/core/harness';
 import type { Writable } from 'type-fest';
+import { z } from 'zod';
 
 import { decode, entryOrigin, type Operation, type Response, type CodexEntry } from './entries.ts';
 import { tokensOf } from './tokens.ts';
@@ -616,10 +617,12 @@ function roleOf(item: Extract<Response, SpokenType>) {
 function viewedPathOf(request: ToolRequest) {
 	if (request.name !== 'view_image' || request.format !== 'json') return;
 
-	const { input } = request;
-	if (typeof input !== 'object' || input === null || !('path' in input)) return;
-	return input.path;
+	const image = ViewImage.parse(request.input);
+	return image?.path;
 }
+
+/** The model can send other arguments. Codex then rejects the call. */
+const ViewImage = z.union([z.looseObject({ path: z.string() }), z.unknown().transform(() => null)]);
 
 function parseArguments(text: string): ToolInput {
 	let input: unknown;

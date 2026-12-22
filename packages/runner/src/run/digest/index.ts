@@ -11,7 +11,7 @@ import { digestEntries, digestSources, digestValue, hashFile, workspaceHashes } 
 import type { ModuleGraph } from './modules.ts';
 import { serverDigests } from './server.ts';
 
-export { digestEntries, digestValue, hashFile } from './hash.ts';
+export { digestEntries, digestOpen, digestValue, hashFile } from './hash.ts';
 export { ImportRecorder, type ModuleGraph } from './modules.ts';
 
 /** Overlapping source digests share directory listings and content hashes. */

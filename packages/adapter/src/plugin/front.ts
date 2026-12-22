@@ -1,12 +1,13 @@
 import { AscendoError } from '@ascendo/core';
 import { parse } from 'yaml';
+import { z } from 'zod';
 
 /** A front matter that is valid YAML but no mapping of keys. */
 export class FrontMatterMappingError extends AscendoError {
 	override readonly name = 'FrontMatterMappingError';
 
-	constructor() {
-		super('The front matter is no mapping.');
+	constructor(options: ErrorOptions) {
+		super('The front matter is no mapping.', options);
 	}
 }
 
@@ -17,12 +18,16 @@ export class FrontMatterMappingError extends AscendoError {
  */
 export function parseFrontMatter(yaml: string) {
 	const document: unknown = parse(yaml, { merge: true, logLevel: 'error' });
-	if (document === null) return new Map<string, unknown>();
-	if (typeof document !== 'object' || Array.isArray(document)) {
-		throw new FrontMatterMappingError();
+
+	try {
+		return FrontMatter.parse(document) ?? {};
+	} catch (error) {
+		throw new FrontMatterMappingError({ cause: error });
 	}
-	return new Map<string, unknown>(Object.entries(document));
 }
+
+/** Whoever reads a key knows its schema. */
+const FrontMatter = z.looseObject({}).nullable();
 
 const DELIMITER = '---';
 

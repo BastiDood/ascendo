@@ -478,7 +478,7 @@ async function loadMarkdown<FrontMatter extends { harness?: HarnessSelection }>(
 ) {
 	// The split turns CRLF into LF. A CRLF checkout must give the agent, the judges, and the session keys the same text.
 	const { yaml, body } = splitFrontMatter(await importText(suite, file));
-	const attrs = parseSuiteFile(file, () => Object.fromEntries(parseFrontMatter(yaml)));
+	const attrs = parseSuiteFile(file, () => parseFrontMatter(yaml));
 	const { harness, ...frontMatter } = parseSuiteFile(file, () => schema.parse(attrs));
 	const { selected, overrides } = await resolveHarnesses(file, harnesses, harness);
 	return { frontMatter, selected, overrides, body: body.trim() };

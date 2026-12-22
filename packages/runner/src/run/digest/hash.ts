@@ -3,7 +3,7 @@ import { hash } from 'node:crypto';
 
 import { compareCodeUnits } from '@ascendo/adapter/order';
 import stable from 'safe-stable-stringify';
-import type { JsonValue } from 'type-fest';
+import type { JsonValue, UnknownRecord } from 'type-fest';
 
 export interface Entry {
 	/** POSIX path relative to the root that the digest covers. */
@@ -32,6 +32,11 @@ export function digestEntries(entries: readonly Entry[]) {
 
 /** A digest of a JSON value that does not depend on the order of object keys. */
 export function digestValue(value: JsonValue) {
+	return hash('sha256', stringify(value));
+}
+
+/** The same for parsed JSON whose fields Ascendo does not all know. Any change of one changes the digest. */
+export function digestOpen(value: UnknownRecord) {
 	return hash('sha256', stringify(value));
 }
 

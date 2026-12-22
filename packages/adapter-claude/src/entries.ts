@@ -68,6 +68,12 @@ const SystemEntry = z.discriminatedUnion('subtype', [
 	}),
 ]);
 
+/** Each tool has a shape of its own. */
+const ToolUseResult = z.union([
+	z.looseObject({ interrupted: z.boolean().nullish() }),
+	z.unknown().transform(() => null),
+]);
+
 const Entry = z.discriminatedUnion('type', [
 	z.looseObject({
 		type: z.enum(['assistant', 'user']),
@@ -93,7 +99,7 @@ const Entry = z.discriminatedUnion('type', [
 			)
 			.nullish(),
 		// Only a shell command reports whether it was cut off. Other tools give any value.
-		tool_use_result: z.unknown().nullish(),
+		tool_use_result: ToolUseResult.exactOptional(),
 	}),
 	z.looseObject({
 		type: z.literal('result'),

@@ -1,4 +1,5 @@
 import { AscendoError } from '@ascendo/core';
+import { z } from 'zod';
 
 /** The front matter keys that shape a skill or a command, read as Claude Code reads them. */
 export interface Attributes {
@@ -24,15 +25,22 @@ export interface AgentAttributes extends Pick<Attributes, 'name'> {
 const NAME_LIMIT = 256;
 
 /** A key of the wrong shape. */
-type Problem = 'name' | 'description' | 'when_to_use' | 'disable-model-invocation' | 'skills';
+const Problem = z.enum([
+	'name',
+	'description',
+	'when_to_use',
+	'disable-model-invocation',
+	'skills',
+]);
+type Problem = z.infer<typeof Problem>;
 
 /** A front matter that Claude Code tolerates but reads otherwise than written. */
 export class FrontMatterValueError extends AscendoError {
 	override readonly name = 'FrontMatterValueError';
 	readonly problem: Problem;
 
-	constructor(problem: Problem) {
-		super(`${messageOf(problem)}.`);
+	constructor(problem: Problem, options: ErrorOptions) {
+		super(`${messageOf(problem)}.`, options);
 		this.problem = problem;
 	}
 }
@@ -51,46 +59,67 @@ function messageOf(problem: Problem) {
 	}
 }
 
-/** The attributes of the front matter of a skill or a command. A `null` value is missing. */
-export function attributesOf(table: ReadonlyMap<string, unknown>) {
-	const description = table.get('description') ?? '';
-	if (typeof description !== 'string') throw new FrontMatterValueError('description');
+const Name = z.string().max(NAME_LIMIT).nullish();
 
-	const whenToUse = table.get('when_to_use') ?? '';
-	if (typeof whenToUse !== 'string') throw new FrontMatterValueError('when_to_use');
+/** A `null` value is missing. Claude Code reads `paths` and `hooks` of any shape. */
+const PromptFront = z.looseObject({
+	description: z.string().nullish(),
+	when_to_use: z.string().nullish(),
+	'disable-model-invocation': z.boolean().nullish(),
+	name: Name,
+	paths: z.unknown().optional(),
+	hooks: z.unknown().optional(),
+});
 
-	const disabled = table.get('disable-model-invocation') ?? false;
-	if (typeof disabled !== 'boolean') throw new FrontMatterValueError('disable-model-invocation');
+/** The attributes of the front matter of a skill or a command. */
+export function attributesOf(front: unknown) {
+	const {
+		name,
+		description,
+		when_to_use: whenToUse,
+		'disable-model-invocation': disabled,
+		paths,
+		hooks,
+	} = parseKeys(PromptFront, front);
 	return {
-		name: nameIn(table),
-		described: description.trim() !== '' || whenToUse !== '',
-		paths: Boolean(table.get('paths')),
-		hooks: Boolean(table.get('hooks')),
-		invocable: !disabled,
+		name: name ?? '',
+		described: (description ?? '').trim() !== '' || (whenToUse ?? '') !== '',
+		paths: Boolean(paths),
+		hooks: Boolean(hooks),
+		invocable: disabled !== true,
 	} satisfies Attributes;
 }
 
-/** The attributes of the front matter of an agent. An entry of `skills` is one name without a comma or a space. */
-export function agentAttributesOf(table: ReadonlyMap<string, unknown>) {
-	const value = table.get('skills') ?? [];
-	const entries: readonly unknown[] = Array.isArray(value) ? value : [value];
-	const skills = entries.map(entry => {
-		if (
-			typeof entry === 'string' &&
-			entry !== '' &&
-			entry.trim() === entry &&
-			!entry.includes(',') &&
-			!entry.includes(' ')
-		) {
-			return entry;
-		}
-		throw new FrontMatterValueError('skills');
-	});
-	return { name: nameIn(table), skills } satisfies AgentAttributes;
+/** One name without a comma or a space. */
+const SkillName = z.string().transform((name, { issues }) => {
+	if (name !== '' && name.trim() === name && !name.includes(',') && !name.includes(' ')) {
+		return name;
+	}
+
+	issues.push({ code: 'custom', input: name, message: 'Expected one skill name.' });
+	return z.NEVER;
+});
+
+const AgentFront = z.looseObject({
+	skills: z.union([SkillName, z.array(SkillName)]).nullish(),
+	name: Name,
+});
+
+/** The attributes of the front matter of an agent. */
+export function agentAttributesOf(front: unknown) {
+	const { name, skills } = parseKeys(AgentFront, front);
+	return {
+		name: name ?? '',
+		skills: typeof skills === 'string' ? [skills] : (skills ?? []),
+	} satisfies AgentAttributes;
 }
 
-function nameIn(table: ReadonlyMap<string, unknown>) {
-	const name = table.get('name') ?? '';
-	if (typeof name === 'string' && name.length <= NAME_LIMIT) return name;
-	throw new FrontMatterValueError('name');
+function parseKeys<Keys>(schema: z.ZodType<Keys>, front: unknown) {
+	try {
+		return schema.parse(front);
+	} catch (error) {
+		throw error instanceof z.ZodError
+			? new FrontMatterValueError(Problem.parse(error.issues[0]?.path[0]), { cause: error })
+			: error;
+	}
 }

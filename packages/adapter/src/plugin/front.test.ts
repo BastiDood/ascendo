@@ -7,14 +7,14 @@ describe(parseFrontMatter, () => {
 	test('merges a merge key as Claude Code does', () => {
 		expect.assertions(1);
 
-		const table = parseFrontMatter('base: &base\n  hooks: {}\n<<: *base\n');
-		expect(table.get('hooks')).toStrictEqual({});
+		const front = parseFrontMatter('base: &base\n  hooks: {}\n<<: *base\n');
+		expect(front).toMatchObject({ hooks: {} });
 	});
 
 	test('reads an empty front matter as no keys', () => {
 		expect.assertions(1);
 
-		expect(parseFrontMatter('')).toStrictEqual(new Map<string, unknown>());
+		expect(parseFrontMatter('')).toStrictEqual({});
 	});
 
 	test('rejects duplicate keys', () => {

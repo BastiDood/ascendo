@@ -1,5 +1,5 @@
 import type { StandardJSONSchemaV1, StandardSchemaV1 } from '@standard-schema/spec';
-import type { JsonObject } from 'type-fest';
+import type { JsonObject, UnknownRecord } from 'type-fest';
 
 import type { TriggerKind } from '#contract/grade.ts';
 import type { Runtime } from '#contract/runtimes.ts';
@@ -90,13 +90,20 @@ export interface ListedFiles {
 	readonly packages: readonly string[];
 }
 
+/** The fields that place a plugin. Any other field belongs to the format of the harness. */
+export interface MarketplaceEntry extends UnknownRecord {
+	readonly name: string;
+	/** A path, or an object for a remote source. */
+	readonly source: string | UnknownRecord;
+}
+
 /** How a marketplace lists a plugin. */
 export interface Listing {
 	readonly marketplace: string;
 	/** The directory of the marketplace at or above the plugin. */
 	readonly root: string;
 	/** The entry of the plugin as `marketplace.json` has it. */
-	readonly entry: JsonObject;
+	readonly entry: MarketplaceEntry;
 }
 
 /** A plugin at its root and what it consists of there. */
@@ -298,7 +305,7 @@ export interface PluginFiles {
 	/** Each listed file of the plugin keyed by its POSIX path below the plugin root, sorted by path. */
 	readonly files: ReadonlyMap<string, Uint8Array>;
 	/** The marketplace entry of the plugin; absent without a marketplace. */
-	readonly entry?: JsonObject;
+	readonly entry?: UnknownRecord;
 }
 
 /** How the harness loads a file that it names: as a whole, or its front matter and its body apart as `splitFrontMatter` splits them. */

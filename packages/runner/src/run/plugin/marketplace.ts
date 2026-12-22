@@ -2,15 +2,14 @@ import { join, resolve } from 'node:path';
 
 import { posixBelow } from '@ascendo/adapter/paths';
 import { PluginSourceError } from '@ascendo/adapter/plugin';
+import type { MarketplaceEntry } from '@ascendo/core/harness';
 import { z } from 'zod';
 
 /** The fields of an entry that place the plugin; its manifest fields stay unparsed here. */
-const Entry = z
-	.object({
-		name: z.string().min(1),
-		source: z.union([z.string(), z.record(z.string(), z.json())]),
-	})
-	.catchall(z.json());
+const Entry = z.looseObject({
+	name: z.string().min(1),
+	source: z.union([z.string(), z.looseObject({})]),
+}) satisfies z.ZodType<MarketplaceEntry>;
 
 /** The fields of `marketplace.json` that a run reads; the rest stays unparsed. */
 export const Marketplace = z.looseObject({

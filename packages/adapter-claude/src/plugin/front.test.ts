@@ -18,9 +18,7 @@ describe(attributesOf, () => {
 			{ when_to_use: 'When triaging.' },
 		];
 
-		expect(
-			documents.map(document => attributesOf(new Map(Object.entries(document)))),
-		).toStrictEqual([
+		expect(documents.map(document => attributesOf(document))).toStrictEqual([
 			{ name: 'triage', described: true, paths: true, hooks: true, invocable: false },
 			{ name: '', described: false, paths: false, hooks: false, invocable: true },
 			{ name: '', described: true, paths: false, hooks: false, invocable: true },
@@ -40,7 +38,7 @@ describe(attributesOf, () => {
 		];
 
 		for (const { key, document } of cases) {
-			expect(() => attributesOf(new Map(Object.entries(document)))).toThrow(
+			expect(() => attributesOf(document)).toThrow(
 				expect.objectContaining({ name: 'FrontMatterValueError', problem: key }),
 			);
 		}
@@ -57,9 +55,7 @@ describe(agentAttributesOf, () => {
 			{ description: 7 },
 		];
 
-		expect(
-			documents.map(document => agentAttributesOf(new Map(Object.entries(document)))),
-		).toStrictEqual([
+		expect(documents.map(document => agentAttributesOf(document))).toStrictEqual([
 			{ name: 'reviewer', skills: ['triage'] },
 			{ name: '', skills: ['a', '*'] },
 			{ name: '', skills: [] },
@@ -80,7 +76,7 @@ describe(agentAttributesOf, () => {
 		];
 
 		for (const { key, document } of cases) {
-			expect(() => agentAttributesOf(new Map(Object.entries(document)))).toThrow(
+			expect(() => agentAttributesOf(document)).toThrow(
 				expect.objectContaining({ name: 'FrontMatterValueError', problem: key }),
 			);
 		}

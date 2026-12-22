@@ -190,7 +190,7 @@ function* messageEvents(
 				};
 				const permission = index.permissionOf(part.tool_use_id, origin.tool_result_meta);
 				if (typeof permission !== 'undefined') completion.permission = permission;
-				if (wasInterrupted(origin.tool_use_result)) completion.interrupted = true;
+				if (origin.tool_use_result?.interrupted === true) completion.interrupted = true;
 				if (typeof part.content !== 'undefined') {
 					completion.output = resultParts(
 						part.content,
@@ -240,15 +240,6 @@ function* messageEvents(
 				break;
 		}
 	}
-}
-
-function wasInterrupted(result: MessageEntry['origin']['tool_use_result']) {
-	return (
-		typeof result === 'object' &&
-		result !== null &&
-		'interrupted' in result &&
-		result.interrupted === true
-	);
 }
 
 type ContentBlock = Exclude<MessageEntry['message']['content'], string>[number];

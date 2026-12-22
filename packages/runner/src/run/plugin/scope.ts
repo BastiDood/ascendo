@@ -11,9 +11,9 @@ import type {
 	PluginScope,
 	Root,
 } from '@ascendo/core/harness';
-import type { JsonObject } from 'type-fest';
+import type { UnknownRecord } from 'type-fest';
 
-import { digestEntries, digestValue, hashFile } from '#run/digest/index.ts';
+import { digestEntries, digestOpen, digestValue, hashFile } from '#run/digest/index.ts';
 
 import type { DeclaredReads } from './reads.ts';
 
@@ -140,7 +140,7 @@ export function surfaceDigest({ scope, files, entry }: ScopedPlugin) {
 				Object.fromEntries(kinds.map(kind => [kind, hashPart(content, kind)])),
 			]),
 	);
-	return digestValue(typeof entry === 'undefined' ? { parts } : { parts, entry });
+	return typeof entry === 'undefined' ? digestValue({ parts }) : digestOpen({ parts, entry });
 }
 
 /** What the listed excerpts leave of a file: all of it, the half of a Markdown file that they do not list, or nothing. */
@@ -164,8 +164,8 @@ export function fullDigest({ files, entry }: PluginFiles) {
 }
 
 /** The digest of the files of a plugin, together with the entry that lists it. */
-function withEntry(files: string, entry: JsonObject | undefined) {
-	return typeof entry === 'undefined' ? files : digestValue({ files, entry });
+function withEntry(files: string, entry: UnknownRecord | undefined) {
+	return typeof entry === 'undefined' ? files : digestOpen({ files, entry });
 }
 
 /**

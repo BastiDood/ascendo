@@ -1,6 +1,6 @@
 import { compareCodeUnits } from '@ascendo/adapter/order';
 import type { Excerpt, Activation } from '@ascendo/core/harness';
-import type { JsonObject, UnknownRecord } from 'type-fest';
+import type { UnknownRecord } from 'type-fest';
 import { describe, expect, test } from 'vitest';
 
 import type { AgentAttributes, Attributes } from './front.ts';
@@ -769,7 +769,7 @@ interface Files {
 
 interface Options {
 	readonly directory?: string;
-	readonly entry?: JsonObject;
+	readonly entry?: UnknownRecord;
 }
 
 function pluginOf(
