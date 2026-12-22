@@ -30,7 +30,7 @@ class ResourceNotFoundError extends ProtocolError {
 export async function serveTools(resources: AsyncDisposableStack, servers: readonly ToolServer[]) {
 	const entries = await settleAll(
 		servers.map(async server => {
-			const handler = createMcpHandler(() => mcpServerOf(server));
+			const handler = createMcpHandler(mcpServerOf.bind(null, server));
 			resources.defer(async () => {
 				await handler.close();
 			});

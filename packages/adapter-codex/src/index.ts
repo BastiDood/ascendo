@@ -62,8 +62,8 @@ export function codex({ id = 'codex', judge, ...given }: CodexOptions) {
 			return {
 				normalize,
 				confined: true,
-				agent: async run => await runAgent(sandbox, run),
-				judge: async run => await runJudge(judgeSandbox, run),
+				agent: runAgent.bind(null, sandbox),
+				judge: runJudge.bind(null, judgeSandbox),
 				credential: key,
 				spell,
 			};

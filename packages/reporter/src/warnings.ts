@@ -1,3 +1,4 @@
+import { AND } from './labels.ts';
 import type {
 	Cause,
 	PessimizationReason,
@@ -86,8 +87,6 @@ export function excerptLabel(id: string) {
 	const path = key.slice(end + 1);
 	return part === 'file' ? `${plugin}:${path}` : `${plugin}:${path} (${part})`;
 }
-
-const AND = new Intl.ListFormat('en', { type: 'conjunction' });
 
 /** Why a run trusted `dangerouslyDeclaredReads`. Every reporter shows this text. Each reporter adds the causes themselves. */
 export function disclosureText({ plugin, files }: DisclosureWarning) {

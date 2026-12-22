@@ -80,5 +80,5 @@ function quoted(names: readonly string[]) {
 	return names.map(name => `\`${name}\``);
 }
 
-const AND = new Intl.ListFormat('en', { type: 'conjunction' });
+export const AND = new Intl.ListFormat('en', { type: 'conjunction' });
 const OR = new Intl.ListFormat('en', { type: 'disjunction' });

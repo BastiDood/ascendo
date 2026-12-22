@@ -46,10 +46,9 @@ const HARNESS_SWITCHES = {
 	CLAUDE_CODE_DISABLE_REFUSAL_FALLBACK: '1',
 	CLAUDE_CODE_DISABLE_TERMINAL_TITLE: '1',
 	CLAUDE_CODE_SYNC_PLUGIN_INSTALL: '1',
+	/** The shell commands, the hooks, and the MCP servers of a session get no credential. */
+	CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: '1',
 };
-
-/** The shell commands, the hooks, and the MCP servers of a session get no credential. */
-const CREDENTIAL_SCRUB = { CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: '1' };
 
 /** What every session of the invocation shares. */
 export interface Sandbox {
@@ -157,7 +156,7 @@ async function streamSession(
 
 	const expansions: UserPromptExpansionHookInput[] = [];
 	const observe = {
-		hooks: [async (input: HookInput) => await recordExpansion(log, expansions, input)],
+		hooks: [recordExpansion.bind(null, log, expansions)],
 	};
 	const ready = Promise.withResolvers<PermissionMode>();
 	// A failure before the first message must also end the process.
@@ -170,7 +169,6 @@ async function streamSession(
 			env: {
 				...credentialEnvironment(credentials),
 				...HARNESS_SWITCHES,
-				...CREDENTIAL_SCRUB,
 				CLAUDE_CONFIG_DIR: config,
 				CLAUDE_CODE_PROJECT_DIR_NAME: PROJECT,
 				HOME: home,

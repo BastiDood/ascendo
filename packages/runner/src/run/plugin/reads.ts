@@ -65,8 +65,9 @@ export function declaredReadsOf(
 			.entries()
 			.map(([path, own]) => [
 				path,
-				walked.getOrInsertComputed(own.map(({ index }) => index).join(' '), () =>
-					closureOf(own),
+				walked.getOrInsertComputed(
+					own.map(({ index }) => index).join(' '),
+					closureOf.bind(null, own),
 				),
 			]),
 	) satisfies DeclaredReads;

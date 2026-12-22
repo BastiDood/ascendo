@@ -278,7 +278,7 @@ export function scopeOf({ name, directory, entry, paths, manifests, settings, do
 	]);
 
 	if (
-		paths.some(path => isAtOrBelowAny(PROCESS_PATHS, path)) ||
+		paths.some(isAtOrBelowAny.bind(null, PROCESS_PATHS)) ||
 		!declarations.every(declaration => Object.keys(declaration).every(key => isScoped(key)))
 	) {
 		return { excerpts: [], executes: true, roots: ROOTS } satisfies PluginScope;
@@ -354,7 +354,7 @@ function layoutOf(plugin: string, paths: readonly string[]) {
 		if (skillFiles.length > 1) throw new PluginFileError(plugin, skillDirectory, 'duplicate');
 	}
 
-	const rooted = !paths.some(path => isAtOrBelow(SKILLS, path));
+	const rooted = !paths.some(isAtOrBelow.bind(null, SKILLS));
 	const layout = {
 		rooted,
 		loaded: new Set(loaded.keys()),
@@ -370,7 +370,7 @@ function layoutOf(plugin: string, paths: readonly string[]) {
 		skill = [],
 		command = [],
 		agent = [],
-	} = Object.groupBy(paths, path => kindOf(layout, path));
+	} = Object.groupBy(paths, kindOf.bind(null, layout));
 	const extended = [...skill, ...command, ...agent].find(
 		path => !isInert(path) && path.toLowerCase().endsWith(MARKDOWN),
 	);

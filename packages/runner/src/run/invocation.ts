@@ -54,7 +54,7 @@ export interface Invocation {
 	/** Every fake server of the suite and its digest by server ID. */
 	readonly servers: ReadonlyMap<string, DigestedServer>;
 	/** The conditions whose selected chains replace their stored sessions. */
-	readonly refreshConditions: ReadonlySet<Condition>;
+	readonly refreshConditions: readonly Condition[];
 	readonly sandbox: Sandbox;
 	readonly store: Store;
 	readonly scheduler: Scheduler;

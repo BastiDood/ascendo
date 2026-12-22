@@ -33,13 +33,11 @@ export async function buildAssets() {
 		throw new Error(`The build of \`${CLIENT}\` emitted no stylesheet.`);
 	}
 
+	const decoder = new TextDecoder('utf-8', { fatal: true });
 	const files: Record<string, string> = {};
 	for (const file of output) {
 		const source = file.type === 'chunk' ? file.code : file.source;
-		files[file.fileName] =
-			typeof source === 'string'
-				? source
-				: new TextDecoder('utf-8', { fatal: true }).decode(source);
+		files[file.fileName] = typeof source === 'string' ? source : decoder.decode(source);
 	}
 	return {
 		script: script.fileName,

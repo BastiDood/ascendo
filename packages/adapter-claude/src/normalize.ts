@@ -50,7 +50,7 @@ export async function normalize(
 			log: () => decodeLines(log(), decode),
 			tools,
 			transcripts: histories.values().map(({ id }) => id),
-			replies: () => repliesOf(histories),
+			replies: repliesOf.bind(null, histories),
 		},
 		sink,
 	);

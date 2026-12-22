@@ -195,7 +195,7 @@ async function loadPlugin(root: string, project: Project, listing?: Listing) {
 	// Claude Code reads `.mcp.json` of every plugin. Codex reads it when its manifest names no servers.
 	const [fromMcpFile = [], servers] = await Promise.all([
 		readListed(loaded, '.mcp.json', ClaudeMcpFile),
-		Promise.all(declarations.map(async declaration => await serversOf(loaded, declaration))),
+		Promise.all(declarations.map(serversOf.bind(null, loaded))),
 	]);
 	const plugin = {
 		...loaded,
@@ -291,9 +291,7 @@ async function serversOf(plugin: LoadedPlugin, declaration: Declaration) {
 		case 'codex':
 		case 'claude': {
 			const { inline, named } = declaration;
-			const fromNamed = await Promise.all(
-				named.map(async file => await readNamed(plugin, file)),
-			);
+			const fromNamed = await Promise.all(named.map(readNamed.bind(null, plugin)));
 			return [...inline, ...fromNamed.flat()];
 		}
 	}

@@ -108,7 +108,7 @@ export function htmlDirectory(root: string) {
 }
 
 /** What `asc clean logs` keeps below `local/`. Rebuilding anything else costs no Session. */
-export const KEPT_LOCAL: ReadonlySet<string> = new Set(['evidence', 'recordings', 'types']);
+export const KEPT_LOCAL: readonly string[] = ['evidence', 'recordings', 'types'];
 
 /** The output that is cheap to rebuild. A consumer of the Runner writes its own output below it. */
 export function localDirectory(root: string) {

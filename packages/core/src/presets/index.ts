@@ -300,7 +300,7 @@ export function agentRequestedToolsInOrder({
 			trace,
 			within,
 			trace.toolUses,
-			async uses => await gradeUses(trace, runtime, steps, order, uses),
+			gradeUses.bind(null, trace, runtime, steps, order),
 		);
 }
 
@@ -467,7 +467,7 @@ export function toolExecutionsCompletedInOrder({
 			trace,
 			within,
 			trace.executions,
-			async items => await gradeExecutions(trace, runtime, steps, order, items),
+			gradeExecutions.bind(null, trace, runtime, steps, order),
 		);
 }
 

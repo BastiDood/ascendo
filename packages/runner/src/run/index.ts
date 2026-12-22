@@ -96,8 +96,8 @@ export async function evaluate(
 		root,
 		mode,
 		env,
-		refreshConditions: new Set(
-			CONDITIONS.values().filter(condition => refresh === 'all' || refresh === condition),
+		refreshConditions: CONDITIONS.filter(
+			condition => refresh === 'all' || refresh === condition,
 		),
 		signal,
 		failure: new AbortController(),

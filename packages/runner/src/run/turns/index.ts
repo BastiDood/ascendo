@@ -94,7 +94,7 @@ export class Turns {
 	}
 
 	async #stored(chain: Chain<Case>, turn: TurnJob<Turn>) {
-		return this.#invocation.refreshConditions.has(chain.condition)
+		return this.#invocation.refreshConditions.includes(chain.condition)
 			? []
 			: await this.#recordings.below(chain, turn);
 	}
@@ -169,7 +169,7 @@ export class Turns {
 	}
 
 	async #storedLocal(job: TurnJob<Turn>) {
-		if (this.#invocation.refreshConditions.has(job.condition)) return;
+		if (this.#invocation.refreshConditions.includes(job.condition)) return;
 
 		return await this.#localOf(await this.#recordings.of(job));
 	}
@@ -179,12 +179,12 @@ export class Turns {
 		const { turn, condition, priority } = job;
 		const key = turnChainKey(this.#invocation, job, origin);
 		using _ = await lockChain(store.lockOf(key), signal);
-		if (refreshConditions.has(condition)) {
+		if (refreshConditions.includes(condition)) {
 			await store.prune(key, await store.load(key), () => false);
 		} else {
 			// Another invocation can have recorded the turn while this one waited.
 			const entries = await recordingsBelow(this.#invocation, job, origin);
-			const local = await this.#localOf(entries.map(entry => turnStart(job, origin, entry)));
+			const local = await this.#localOf(entries.map(turnStart.bind(null, job, origin)));
 			if (typeof local !== 'undefined') return local;
 		}
 

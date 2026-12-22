@@ -45,7 +45,7 @@ export async function runAgent(
 				async codexHome =>
 					await sandbox.installs.getOrInsertComputed(
 						codexHome,
-						async () => await installPlugins(sandbox.manifests, codexHome, plugins),
+						installPlugins.bind(null, sandbox.manifests, codexHome, plugins),
 					),
 			),
 		);

@@ -114,7 +114,7 @@ async function logCuts(root: string) {
 	const names = await ifExists(async () => await readdir(local));
 	const paths: string[] = [];
 	if (typeof names !== 'undefined') {
-		for (const name of names) if (!KEPT_LOCAL.has(name)) paths.push(join(local, name));
+		for (const name of names) if (!KEPT_LOCAL.includes(name)) paths.push(join(local, name));
 	}
 
 	const orphans = await eachStore(root, async store => await store.listOrphans());

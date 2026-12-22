@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from 'node:util';
 
 import {
 	formatChange,
+	formatCount,
 	formatPassCount,
 	formatPassRateChange,
 	formatRate,
@@ -56,8 +57,6 @@ export type { Paint } from './table.ts';
 
 // A report starts in UTC, so that its date does not depend on the time zone of the reader.
 const date = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' });
-
-const count = new Intl.NumberFormat('en-US');
 
 const INDENT = '  ';
 
@@ -266,7 +265,7 @@ function comparedRoleLines(
 	const [caseLines = [], verdictLines = []] = renderAligned([cases, verdictTable], 3, paint);
 	return [
 		titleLine(roleTitle(verdict.role), paint, verdict),
-		...[...waves, ...recordingLines(verdict, '')].map(line => paint('dim', line)),
+		...[...waves, ...recordingLines(verdict, '')].map(paint.bind(null, 'dim')),
 		...caseLines,
 		'',
 		...verdictLines,
@@ -292,7 +291,7 @@ export function waveLines(
 		if (shared) {
 			lines.push(`Wave ${goal} · Planning also checks the spread across individual cases.`);
 		}
-		lines.push(`${count.format(waves.runs)} runs per case · ${waveGuidance(mode, waves)}`);
+		lines.push(`${formatCount(waves.runs)} runs per case · ${waveGuidance(mode, waves)}`);
 	}
 
 	return lines;
@@ -305,11 +304,11 @@ function waveGuidance(mode: Mode, stop: WaveStop) {
 		case 'fell-short':
 			return typeof stop.needed === 'undefined'
 				? 'The planned runs fell short. Add distinct cases.'
-				: `The plan fell short. About ${count.format(stop.needed)} runs per case needed.`;
+				: `The plan fell short. About ${formatCount(stop.needed)} runs per case needed.`;
 		case 'max-runs':
 			return mode === 'lite'
-				? `Use \`asc run full\` for about ${count.format(stop.needed)} runs per case.`
-				: `Raise \`maxRuns\` to about ${count.format(stop.needed)}.`;
+				? `Use \`asc run full\` for about ${formatCount(stop.needed)} runs per case.`
+				: `Raise \`maxRuns\` to about ${formatCount(stop.needed)}.`;
 		case 'needs-cases':
 			return 'Add cases with independent starts to reach the target.';
 	}
@@ -818,11 +817,11 @@ function pinLines(
 				label = '';
 			} else {
 				lines.push(
-					...recordingLines(reference, 'Baseline · ').map(line => paint('dim', line)),
+					...recordingLines(reference, 'Baseline · ').map(paint.bind(null, 'dim')),
 				);
 			}
 		}
-		lines.push(...recordingLines(subject, label).map(line => paint('dim', line)));
+		lines.push(...recordingLines(subject, label).map(paint.bind(null, 'dim')));
 	}
 	return lines;
 }
@@ -1026,10 +1025,10 @@ function hasSpent({ costUsd, ...tokens }: KindTotals) {
 function usageRow(label: string, totals: KindTotals, bold: boolean) {
 	return [
 		label,
-		count.format(totals.inputTokens),
-		count.format(totals.cacheReadInputTokens),
-		count.format(totals.cacheCreationInputTokens),
-		count.format(totals.outputTokens),
+		formatCount(totals.inputTokens),
+		formatCount(totals.cacheReadInputTokens),
+		formatCount(totals.cacheCreationInputTokens),
+		formatCount(totals.outputTokens),
 		costText(totals),
 	].map(text => (bold ? ({ text, format: 'bold' } satisfies Cell) : { text }));
 }

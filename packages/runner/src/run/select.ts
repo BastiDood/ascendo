@@ -30,7 +30,7 @@ export function selectCases<Case extends Identified>(
 	const unmatched = globs.find(glob => !cases.some(({ id }) => isWithin(id, glob)));
 	if (typeof unmatched !== 'undefined') throw new UnmatchedGlobError(unmatched);
 
-	return cases.filter(({ id }) => globs.some(glob => isWithin(id, glob)));
+	return cases.filter(({ id }) => globs.some(isWithin.bind(null, id)));
 }
 
 /** Whether `glob` matches the case `id` or a group that holds it. */

@@ -88,10 +88,10 @@ export function Panel({
 }: PanelProps) {
 	// The y axis grows upward. A position counts from the top.
 	const scales = {
-		x: (value: number) => positionOf(x, value),
+		x: positionOf.bind(null, x),
 		y: (value: number) => 100 - positionOf(y, value),
 	} satisfies Scales;
-	const rows = [...y.ticks].toReversed();
+	const rows = y.ticks.toReversed();
 	return (
 		<figure aria-label={label} class={panelStyle({ endLabels: endLabels === true })}>
 			<Show when={typeof title !== 'undefined'}>

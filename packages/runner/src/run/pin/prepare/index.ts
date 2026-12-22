@@ -27,7 +27,7 @@ export function preparePins({ plugins, ...suite }: Sources) {
 		plugins: new Map(plugins.map(plugin => [plugin.name, plugin])),
 		files: new Memo(realFilesOf),
 	};
-	const sharedFiles = new Memo(async (evalCase: Case) => await sharedFilesOf(sources, evalCase));
+	const sharedFiles = new Memo(sharedFilesOf.bind(null, sources));
 
 	/** What the invocation compares with the pin. The definitions read the same memoized digests as the session keys. */
 	return async function preparePin(invocation: Invocation, cases: readonly Case[]) {

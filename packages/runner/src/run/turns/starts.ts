@@ -31,10 +31,7 @@ export class Recordings {
 	readonly #found: Memo<TurnJob<Turn>, Promise<readonly TurnStart[]>>;
 
 	/** Without `select`, only the recordings count that hold and that this machine can check. */
-	constructor(
-		keying: Keying,
-		select: Select = async (job, origin) => await recordingsBelow(keying, job, origin),
-	) {
+	constructor(keying: Keying, select: Select = recordingsBelow.bind(null, keying)) {
 		this.#keying = keying;
 		this.#select = select;
 		this.#found = new Memo(async job => await this.#find(job));
@@ -49,7 +46,7 @@ export class Recordings {
 		const found = await Promise.all(
 			origins.map(async origin => {
 				const entries = await this.#select(job, origin);
-				return entries.map(entry => turnStart(job, origin, entry));
+				return entries.map(turnStart.bind(null, job, origin));
 			}),
 		);
 		return found.flat().sort(({ entry: a }, { entry: b }) => compareStarts(a, b));

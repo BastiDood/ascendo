@@ -160,7 +160,7 @@ async function openChain(
 	}
 
 	const chain: Writable<OpenedChain> = { start, key, stored, usable, digests };
-	if (refreshConditions.has(job.condition)) {
+	if (refreshConditions.includes(job.condition)) {
 		chain.stored = await store.prune(key, stored, () => false);
 		chain.emptied = { type: 'forced' };
 	} else if (unscored) {
