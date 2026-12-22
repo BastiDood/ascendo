@@ -160,7 +160,8 @@ async function streamSession(
 		hooks: [async (input: HookInput) => await recordExpansion(log, expansions, input)],
 	};
 	const ready = Promise.withResolvers<PermissionMode>();
-	const session = query({
+	// A failure before the first message must also end the process.
+	await using session = query({
 		prompt: promptAfter(ready.promise, prompt),
 		options: {
 			...options,
