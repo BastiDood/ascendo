@@ -38,7 +38,7 @@ Cases that continue the same [conversation](/docs/cases/#conversations) share on
 
 ### Agent Sessions
 
-An [attempt](/docs/glossary/#attempt) stores the normalized events, conversation, server calls, changed files, and databases of one run. Ascendo checks all attempts of a [chain](/docs/glossary/#chain) together. If you edit something that one of them used, all of them run again.
+An [attempt](/docs/glossary/#attempt) stores the transcript, changed files, and databases of one run. Ascendo checks all attempts of a [chain](/docs/glossary/#chain) together. If you edit something that one of them used, all of them run again.
 
 Why not rerun only the attempts that called an edited tool? That would bias the sample. Suppose one of three runs called the tool. If Ascendo repeated only that run, the two runs that skipped the tool would stay fixed. The replacement run could skip it too. Rerunning the entire chain gives all three runs the same opportunity to call the tool.
 

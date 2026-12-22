@@ -160,7 +160,13 @@ export default {
 `check` gets what the run left behind:
 
 - `runtime`: the agent runtime that ran the run (`claude` or `codex`).
-- `trace` holds normalized evidence. `messages` and `reply` cover the main conversation. `events`, `threads`, `agents`, `toolUses`, `executions`, and `skills` include observed subagents. `calls` groups actual calls by server and tool. `dispatches` lists them in acceptance order. Ascendo builds the trace once when the session ends.
+- `trace`: what the agents did.
+  - `transcript` lists every step of every agent. A tool call is one step from its request to its result. Judges read the same list.
+  - `agents` holds every agent by its ID. `main` is the ID of the one that got the prompt. `agents.get(id).transcript` gives only the steps of that agent.
+  - `reply` is the final answer of the main agent.
+  - `before(a, b)` tells whether one step came before another one. See [Order](#order).
+  - `session` tells how the whole session went: `outcome`, `errors`, `turns`, `durationMs`, `costUsd`, and `usage`.
+  - `gaps` lists what is missing.
 - `workspace`: `root` points to a copy of the final working directory. `changes` lists what changed since the start.
 - `db`: the final database of each fake server. It is read-only.
 
@@ -178,7 +184,7 @@ The presets in `@ascendo/core/presets` build a `check` for you:
 | `agentRequestedToolsInOrder`     | the requests match `steps` in order                                                        |
 | `toolExecutionsCompletedInOrder` | the completed operations match `steps` in order                                            |
 | `serverReceivedToolCallsInOrder` | the servers accepted the calls in the specified order                                      |
-| `agentUsed`                      | the count of distinct delegated threads fits `times` and the optional `agent` filter       |
+| `agentUsed`                      | the count of distinct subagents fits `times` and the optional `agent` filter               |
 | `fileChanged`                    | the final `path` changed with the optional `status` of `created`, `modified`, or `deleted` |
 
 To select only some calls, give `input` or `result` as a plain value, a Standard Schema, or a predicate. A plain object compares only its own keys. An array must agree in length and order. Any other value is compared with `Object.is`. `serverReceivedToolCall` checks the input exactly as the agent sent it. The input schema of the tool has not changed it yet.
@@ -190,45 +196,115 @@ To select only some calls, give `input` or `result` as a plain value, a Standard
 For an MCP lookup, the agent first requests `get_order`. If the harness forwards the request, the fake server receives it. The server returns a result. The harness can then report completion. Each preset checks one point in that sequence.
 
 - Use `agentRequestedTool` to check what the agent asked for. A rejected request can still count.
-- Use `toolExecutionCompleted` to check what finished. Codex can report a completion without a separate request. Set `success: true` on either preset to require a successful completion.
+- Use `toolExecutionCompleted` to check what finished. A script of the agent can run a tool without a separate request. Set `success: true` on either preset to require a successful completion.
 - Use `serverReceivedToolCall` to check what reached a fake server. A server call alone cannot satisfy a request check.
 
 Both `agentRequestedTool` and `toolExecutionCompleted` accept a native name such as `{ tool: 'Read' }` or an MCP identity such as `{ server: 'support', tool: 'get_order' }`. Use the MCP identity across runtimes.
 
 Ascendo keeps scripts and patches as text. It parses JSON arguments only where the format specifies JSON. Codex rollout function calls retain their redacted argument string in `inputText`. A blank or malformed argument string stays as text with `format: 'invalid-json'`. Free-form arguments use `format: 'text'`. Parsed inputs use `format: 'json'`. An SDK log serializes already-parsed values. Claude Tool inputs in that log cannot distinguish `1` from `1.0`.
 
-In the main conversation, `observedAt: 'completion'` marks operations reported on completion. Use the trace events to check request order. Fake Tool strings use `type: 'text'`. Block results use `type: 'blocks'` and keep their order in `result.content`, even for a single text block.
+### Steps
 
-Use `trace.events.values()` to inspect events in source order. Each `event.position` orders the event within the log or the history of one thread. `trace.compare(a, b)` returns `unknown` across independent histories.
+Each step has a `type`:
 
-The `output` of a completion is a list of parts:
+- `message` holds a `text`. `from` tells who wrote it. `user` is the prompt. `assistant` is the agent itself. `agent` is another agent, which `senderId` names. The harness wrote a `harness` text itself, such as the text of a skill or a notification. A `system` text is an instruction that the harness added, such as its list of skills. Its `label` tells which one.
+- `tool` holds a tool call. `requested` marks a call that the agent asked for itself. A step without it ran inside a script of the agent.
+- `thinking` holds reasoning. `attachment` holds a file of a message. `compaction` marks where a summary replaced the earlier conversation.
+
+A `tool` step holds these results:
+
+- `output` is what the operation returned.
+- `shown` is what the agent got back. It is present only when the harness reports it apart from `output`.
+- `call` is what the fake server received and returned. A string of a fake tool has `type: 'text'`. Block results have `type: 'blocks'` and keep their order in `content`, even for a single text block.
+- `details` is what the harness tells of the result beyond the output, such as `stderr` or the lines of a read. Its shape depends on the agent runtime and the tool.
+- `completed` tells that the operation ended. A request without a `success` proves neither success nor failure.
+- `truncated` tells that the middle of `output` is missing. Check it before you test for text that must be absent.
+
+`callsTo(trace, 'support', 'refund')` from `@ascendo/core/presets` lists the calls of one fake tool with their types.
+
+`output` and `shown` are lists of parts:
 
 - `text` and `structured` hold the values that the tool returned.
 - `blob` points to an image or a document that the agent received. Read the file at its absolute `path`. The part also gives its `mediaType`, `bytes`, `digest`, and `name`.
 - `opaque` stands for a block of an unknown kind. It gives the native type as `tag`.
 
-The trace never guesses a missing link:
+### Times
 
-- `threadId` and `trace.main` are absent when the harness supplies no ID. An unattributed child keeps its parent tool ID.
-- Each tool activity keeps all linked `completions` and `dispatches`.
-- `trace.gaps` lists known omissions with the affected thread or dispatch. A gap blocks global request ordering and bounded counts there.
-- A request without a known completion status proves neither success nor failure.
+Each step also has the times of its moments in UTC. Each one is absent when the agent runtime does not report it.
+
+| Step                                           | Order of Its Times                                                              |
+| ---------------------------------------------- | ------------------------------------------------------------------------------- |
+| A `message` or `attachment` that the agent got | `queuedAt` -> `receivedAt`                                                      |
+| A `message` or `thinking` that the agent wrote | `writingStartedAt` -> `writtenAt`                                               |
+| A `tool` step                                  | `writingStartedAt` -> `requestedAt` -> `startedAt` -> `endedAt` -> `returnedAt` |
+| A `tool` step without `requested`              | `startedAt` -> `endedAt`                                                        |
+| The `call` of a fake tool                      | `dispatchedAt` -> `returnedAt`                                                  |
+| A `compaction`                                 | `startedAt` -> `compactedAt`                                                    |
+
+- `queuedAt` is when the message began to wait. The agent did not know of it before `receivedAt`.
+- `writingStartedAt` is when the model began the text or the request.
+- `requestedAt` is when the agent had written the request. `startedAt` and `endedAt` belong to the operation itself.
+- `returnedAt` is when the agent got the result. It did not know the result before. An operation can go on after its first output. Then `endedAt` is later than `returnedAt`. The step has no `order.end`.
+
+For example, the report of a subagent waits while the main agent works:
+
+| Time  | What Happens                                      | Field         |
+| ----- | ------------------------------------------------- | ------------- |
+| 10:00 | The subagent finishes. Its report begins to wait. | `queuedAt`    |
+| 10:05 | The main agent asks for a refund.                 | `requestedAt` |
+| 10:08 | The main agent gets the result of the refund.     | `returnedAt`  |
+| 10:08 | The main agent gets the report.                   | `receivedAt`  |
+
+The subagent finished before the refund. Its report still did not influence the refund. `trace.before` is `false` for the steps of the subagent and the refund.
+
+Use the times to measure a duration. Never compare them to decide which of two steps came first. Use `trace.before` for that.
+
+### Agents and Replies
+
+Each agent also tells what no single step shows:
+
+- `periods` lists when the agent worked. Each period has `startedAt`, `endedAt`, a `status`, and the `reason` of the end. An agent that gets a message after its end starts a new period. Two agents worked in parallel where their periods overlap.
+- `replies` lists each call of the model with its `model`, `usage`, and `stopReason`. `calledAt` is when the model was called. The model knew nothing that came later. A step names its reply by `replyId`.
+- `model` is the model that a subagent started with.
+
+### Order
+
+The transcript lists the steps of all agents by time. That is only a reading order. A step comes **before** another one only when its result could have influenced it:
+
+1. The same agent had the result when it requested, received, or wrote the other step.
+2. A subagent knows what its parent knew when the parent started it.
+3. A parent that learns of the end of a subagent knows everything that the subagent did.
+4. An agent that receives a message learns what its sender knew when it sent the message. A message that still waits tells the agent nothing.
+
+These links chain. A step of one subagent comes before every step of a second one that started after the parent had learned of the end of the first. Any two other steps are unordered. That covers two parallel calls and the steps of two parallel subagents, even when one ended a minute earlier. `trace.before(a, b)` is then `false` both ways. The order presets fail for such steps.
+
+`order` holds the place of a step in the transcript. `order.start` is when the agent requested, received, or wrote it. `order.end` is when the agent had its result. For a `tool` step without `requested`, they are the start and the end of the operation. Compare these numbers only within one agent.
 
 Some evidence depends on the agent runtime. Treat an absent field as unknown.
 
-| Field                                       | Meaning                                                                                        | Claude Code    | Codex                                  |
-| ------------------------------------------- | ---------------------------------------------------------------------------------------------- | -------------- | -------------------------------------- |
-| `phase` of a message                        | `commentary`, `final_answer`, or `partial_answer` in any thread                                | Yes            | Yes                                    |
-| `sender` of a message                       | The ID of the thread that wrote it, such as a subagent that reports to its parent              | Yes            | Yes. The text can be encrypted.        |
-| `usage` of a thread                         | Its tokens by model                                                                            | Yes            | Yes                                    |
-| `effort` of a thread                        | Its last reasoning effort                                                                      | Yes            | Yes                                    |
-| `reasoningTokens` and `replies` of a thread | Its output tokens for reasoning and its number of model replies                                | Yes            | Yes                                    |
-| `task` of a thread                          | What the parent or the harness calls the work of a subagent                                    | Yes            | Yes                                    |
-| An event of the kind `compaction`           | The thread lost its earlier conversation to a summary                                          | Yes            | Yes                                    |
-| `permission` of a completion                | Whether the agent runtime let the call run (`decision`), what decided (`by`), and the `reason` | Yes            | No. A blocked call is a plain failure. |
-| `interrupted` of a completion               | Something cut the call off                                                                     | Shell commands | No                                     |
-| `startedAtMs` and `completedAtMs`           | Measured times of a tool call                                                                  | No             | Yes                                    |
-| `exitCode` of a completion                  | The exit code of a shell command                                                               | No             | Yes                                    |
+| Field                                         | Meaning                                                                                        | Claude Code                              | Codex                                  |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------------- | ---------------------------------------- | -------------------------------------- |
+| `phase` of a message                          | `commentary`, `final_answer`, or `partial_answer` of any agent                                 | Yes                                      | Yes                                    |
+| A message `from` an `agent`                   | The report or the task that another agent sent                                                 | Yes                                      | Yes. The text can be encrypted.        |
+| `usage` of an agent                           | Its tokens by model                                                                            | Yes                                      | Yes                                    |
+| `effort` of an agent                          | Its last reasoning effort                                                                      | Yes                                      | Yes                                    |
+| `reasoningTokens` of an agent                 | Its output tokens for reasoning                                                                | Yes                                      | Yes                                    |
+| `replies` of an agent                         | Each call of its model with the tokens                                                         | Yes                                      | Yes                                    |
+| `task` of an agent                            | What the parent or the harness calls the work of a subagent                                    | Yes                                      | Yes                                    |
+| A step of the type `compaction`               | The agent lost its earlier conversation to a summary                                           | Yes                                      | Yes                                    |
+| `permission` of a tool step                   | Whether the agent runtime let the call run (`decision`), what decided (`by`), and the `reason` | Yes                                      | No. A blocked call is a plain failure. |
+| `interrupted` of a tool step                  | Something cut the call off                                                                     | Shell commands                           | No                                     |
+| A step without `requested`                    | An operation inside a script of the agent                                                      | No                                       | Yes                                    |
+| `exitCode` of a tool step                     | The exit code of a shell command                                                               | No                                       | Yes                                    |
+| `queuedAt` of a message                       | When it was sent or began to wait                                                              | Yes, except for texts of the harness     | No                                     |
+| `writingStartedAt` of a step                  | When the model began it                                                                        | Thinking and tool calls                  | Texts and thinking                     |
+| `requestedAt` and `returnedAt` of a tool step | When the agent asked for the call and when it got the result                                   | Yes                                      | Yes, on a step with `requested`        |
+| `startedAt` of a tool step                    | When the operation itself started                                                              | Only for tools that can change something | Where Codex reports the operation      |
+| `endedAt` of a tool step                      | When the operation itself ended                                                                | No                                       | Where Codex reports the operation      |
+| `periods` of an agent                         | When it worked                                                                                 | Yes                                      | Yes                                    |
+| `calledAt` and `stopReason` of a reply        | When the model was called and why it stopped                                                   | Yes                                      | No                                     |
+| `skill`, `plugin`, and `agent` of a reply     | What the harness credits for it                                                                | Yes                                      | No                                     |
+| `details` of a tool step                      | What the harness tells beyond the output                                                       | Most tools                               | Patches with an error stream           |
 
 > [!WARNING] `skillUsed` Can Only Pass with Your Plugin
 > `skillUsed` on one of your skills with the default `times` can never pass in a baseline run. Such a grader makes the difference look larger than the real effect. To check that a skill fires, list it in [`triggers`](/docs/cases/#triggers) instead. See [Suite Design](/docs/suite-design/#grade-the-final-state).
@@ -251,7 +327,7 @@ export default {
 } satisfies Grader;
 ```
 
-Use `agentRequestedToolsInOrder` to check observed requests. Each step names a tool in one of three ways.
+Use `agentRequestedToolsInOrder` to check that the agent knew the result of one step before it asked for the next one. Each step names a tool in one of three ways.
 
 - A fake server tool: `{ server, tool }`.
 - A native request for one runtime, such as `{ tool: 'Read' }`.
@@ -259,20 +335,21 @@ Use `agentRequestedToolsInOrder` to check observed requests. Each step names a t
 
 Add `input` to any step to check the input. For a built-in tool, write `{ claude: { tool: 'Edit', input } }`.
 
-Each step pairs with the first use of its tool after the preceding step. Other tool uses may happen in between. The check fails when the tool of a step shows up before its predecessor matched. A use that also fits an earlier step is exempt. The default covers all observed threads. A request can precede another request even when the two tools run in parallel. Separate Codex histories cannot establish a global request order.
+Every use of a step must come after a use of the step before it (see [Order](#order)). Other tool uses may happen in between. Within one agent, the result must have returned (`returnedAt`) before the agent asked for the next use (`requestedAt`). What a subagent did counts for its parent only once the parent received the report (`receivedAt`) or the result of the call that waited for it (`returnedAt`). The check fails when a use comes too early or when nothing orders it. A use that also fits an earlier step is exempt. The rationale names the use by its number in the transcript.
 
-Set `order: 'completion-before-request'` to require a successful result before the next request. Use `serverReceivedToolCallsInOrder` to compare actual calls across servers or threads. Set `order: 'return-before-dispatch'` to reject overlapping calls.
+Add `success: true` to a step to accept only a successful call.
+
+Use `serverReceivedToolCallsInOrder` when only the order at the fake servers matters. They get one call after the other, also from parallel agents. This order does not tell what an agent knew. Set `order: 'return-before-dispatch'` to reject overlapping calls.
 
 ### Checking Executions
 
-Use `toolExecutionCompleted` when the harness can report a completed operation without a request. Match a native `tool`, a `server` and `tool` pair, or a read action. Set `success: true` to require success. Each operation counts once even if it contains several matching reads.
+Use `toolExecutionCompleted` to check an operation that ended, also one inside a script. Match a native `tool`, a `server` and `tool` pair, or a read action. Set `success: true` to require success. Each operation counts once even if it reads several files.
 
 For example, require one subagent to read `provider.md` before it looks up the order.
 
 ```ts
 toolExecutionsCompletedInOrder({
 	within: { delegated: true },
-	order: 'completion-before-start',
 	steps: [
 		{ action: 'read', path: 'provider.md' },
 		{ server: 'support', tool: 'get_order', success: true },
@@ -280,13 +357,13 @@ toolExecutionsCompletedInOrder({
 });
 ```
 
-`within: { delegated: true }` selects subagents at any depth on both Claude Code and Codex. One thread must supply every step. A read by one sibling and a lookup by another fail the check. A resumed Claude Code subagent keeps its thread. You can also select `'main'`, `{ threadId }`, or `{ agent: 'support:lookup' }`.
+`within: { delegated: true }` selects subagents at any depth on both Claude Code and Codex. One agent must supply every step. A read by one sibling and a lookup by another fail the check. You can also select `'main'`, `{ agentId }`, or `{ agent: 'support:lookup' }`. The default `'all'` relates the steps of every agent.
 
-By default, `toolExecutionsCompletedInOrder` compares the order of reported completions. The stricter check above requires the read to succeed before the lookup starts. Codex can supply both times in one thread. Equal times do not establish order. Without both times Ascendo requires the earlier result before the next request. Claude Code supplies that evidence in its stream.
+The check requires that the subagent had the text of the file before the lookup started.
 
 Use paths relative to the workspace with `/` separators. Claude Code identifies a read through `Read`. Codex must classify a command as a read. Success applies to the whole command. Neither harness proves that the agent used the file contents.
 
-Count presets pool matches across selected threads. A missing thread cannot prove a count of zero. For `agentUsed` the selector applies to the parent. Use `agentUsed({ within: 'main', times: 1 })` to require exactly one direct child even if the harness omitted its name.
+Count presets pool matches across the selected agents. A missing agent cannot prove a count of zero. For `agentUsed` the selector applies to the parent. Use `agentUsed({ within: 'main', times: 1 })` to require exactly one direct child even if the harness omitted its name.
 
 ### Cached Scores
 
@@ -299,7 +376,7 @@ Ascendo [reuses the score](/docs/cache-reuse/#grader-scores-and-judge-votes) of 
 
 ## Judges
 
-A `.md` grader is a judge. Its body is the rubric. A model grades the run against the rubric in a read-only session. The working directory of that session holds the normalized main conversation and a copy of the final workspace.
+A `.md` grader is a judge. Its body is the rubric. A model grades the run against the rubric in a read-only session. The working directory of that session holds the transcript and a copy of the final workspace. The judge gets a description of every field and the rules of [Order](#order).
 
 The judge can also read schema references for connected fake servers. `+evidence.json` maps each one to its final `+snapshot.sqlite` and a single `+schema.sql` when available. Each vote receives the full schema in its prompt. Generated definitions come first. Authored SQL follows with its comments intact. A snapshot includes changes carried forward from earlier turns. Inspecting rows requires an isolated shell with SQLite support in Python or Node.js. Use a code grader for exact row checks or when the harness lacks that access.
 

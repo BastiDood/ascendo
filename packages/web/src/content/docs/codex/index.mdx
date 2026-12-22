@@ -44,11 +44,11 @@ Codex reads `CODEX_API_KEY` with an OpenAI API key. See [Troubleshooting](/docs/
 
 ## Tool Names
 
-Use the request names in `trace.toolUses`. A Codex rollout is the persisted history of one thread. A request retains its native name and optional namespace. Custom tools such as `apply_patch` can take an opaque string. A completed command can appear without a corresponding request. Use `toolExecutionCompleted` to check those completions. A read action requires a file path that Codex classified as a read. Ascendo does not parse shell commands.
+Use the `name` of a `tool` step in `trace.transcript`. A Codex rollout is the persisted history of one thread. A request retains its native name and optional namespace. Custom tools such as `apply_patch` can take an opaque string. A script of the agent can run a command without a request. Use `toolExecutionCompleted` to check it. A read action requires a file path that Codex classified as a read. Ascendo does not parse shell commands.
 
-Use `{ server, tool }` to name a fake server tool. Use `serverReceivedToolCallsInOrder` when acceptance at the servers matters. Separate rollouts do not give a reliable order between threads.
+Use `{ server, tool }` to name a fake server tool. Use `serverReceivedToolCallsInOrder` when acceptance at the servers matters.
 
-Each completed `web_search` item appears once in the main conversation with `{ query, action }` when an action is available. A completion alone does not establish a request. `action.type` distinguishes `search`, `open_page`, and `find_in_page`. One search can include several queries in `action.queries`.
+Each completed web search is one step without `requested`. Its input is `{ query, action }`. `action.type` distinguishes `search`, `open_page`, and `find_in_page`. One search can include several queries in `action.queries`.
 
 ## Triggers
 
@@ -80,7 +80,6 @@ Every other file is read on demand. The body of each `SKILL.md` loads when its s
 
 ## Gotchas
 
-- **Linked mentions hide what a run read.** A prompt with a mention such as `[$triage](path/to/SKILL.md)` fires no trigger. It also turns the run into a pessimized run for every loaded plugin.
 - **Hooks hide what a run read.** A plugin with hooks runs code in every run. Every run of such a case counts as having read every loaded plugin in full.
 - **Secrets stay out of the shell.** The shell commands of the agent get no environment variable whose name contains `KEY`, `SECRET`, or `TOKEN`.
 - **No project instructions.** Codex reads no `AGENTS.md` and no memories in a run.
