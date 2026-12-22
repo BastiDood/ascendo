@@ -72,10 +72,10 @@ export function AssertionList({ rows }: { rows: Rows }) {
 												<SkippedCases ids={blocked} />
 											</Popover>
 										</Show>
-										<span class="col-start-[-3] row-start-1 font-medium py-2 @2xl:py-1.5">
+										<span class="-col-start-3 row-start-1 font-medium py-2 @2xl:py-1.5">
 											{conditionLabel(condition)}
 										</span>
-										<div class="col-start-[-2] min-w-0">
+										<div class="-col-start-2 min-w-0">
 											<For each={checks}>
 												{check => <AssertionCheck check={check} />}
 											</For>
