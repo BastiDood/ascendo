@@ -12,7 +12,12 @@ description: Use when preparing and shipping an Ascendo release, including packa
    - The tag drops the `@ascendo/` scope and the `@` of each version. It joins the versions with `+`, such as `cli1.0.0+core0.2.0`.
    - Use `Ascendo <cli-version>: <summary>` for the title. Use the version of `@ascendo/cli` for `<cli-version>`. Describe the main change in plain language so Users can tell what changed from the title alone.
    - Use `chore: bump versions for <core-version> release` for the version bump commit. Replace `<core-version>` with the version of `@ascendo/core` after the bumps.
-4. Fill the [changelog template](./assets/changelog-template.md) from the same diff. Replace `{{VERSIONS}}` with a bulleted list of the versions in the same order. Wrap each entry in backticks. Save the draft in `.scratchpad/tags/` under the tag, such as `.scratchpad/tags/cli1.0.0+core0.2.0.md`. Remove unused sections and template comments. In the final message, share the version diff, the draft, and the tag. Propose the title in the same message. Ask for approval of all four.
+4. Fill the [changelog template](./assets/changelog-template.md) from the same diff. Follow its comments. Then finish the draft:
+   - Compare it with every commit, public export, command, flag, MCP tool, configuration key, and report field that changed since the previous tag. Check each name against the code of both versions.
+   - Replace `{{VERSIONS}}` with a bulleted list of the versions in the same order. Wrap each entry in backticks.
+   - Remove unused sections and template comments.
+   - Save it in `.scratchpad/tags/` under the tag (e.g., `.scratchpad/tags/cli1.0.0+core0.2.0.md`).
+   - Share the version diff, the draft, the tag, and a proposed title in the final message. Ask for approval of all four.
 5. Once the bumps are committed and release approval is given, confirm that the approved release commit is the tip of local `main`. Set `$TAG` to the approved tag and `$TITLE` to the approved title. Run the commands below in order. Stop on failure. Add `--draft` to `gh release create` if requested. Then share the release URL.
 
 ```bash
