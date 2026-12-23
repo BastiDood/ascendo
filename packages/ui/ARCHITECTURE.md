@@ -8,6 +8,7 @@ This package holds the Solid components that the pages of Ascendo share, togethe
 - `@ascendo/ui/theme.css` holds the tokens, the popover fallbacks, and the base styles of the components. A consumer imports it after `tailwindcss`. It registers the sources of the package with Tailwind itself. A consumer therefore never names a path below `node_modules`.
 - The components use Tailwind classes with the tokens of the theme. The icons of a Role, a Trigger, and a report message belong to the package. It also names the class sets that many elements repeat, such as those of a badge or a Verdict. The consumer provides the icon plugin of Tailwind.
 - The light or the dark set of tokens follows the system theme.
+- The score scale uses amber for scores from 50% through scores below 75%. A muted gray square with a horizontal stroke marks Unavailable Evidence.
 
 ## Shipping
 

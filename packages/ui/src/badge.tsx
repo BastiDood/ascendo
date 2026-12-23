@@ -1,4 +1,5 @@
 import type { JSX } from '@solidjs/web';
+import { Show } from 'solid-js';
 import { cn } from 'tailwind-variants';
 
 interface BadgeProps {
@@ -11,9 +12,9 @@ interface BadgeProps {
 export function Badge({ class: classes, title, icon, children }: BadgeProps) {
 	return (
 		<span class={classes} title={title}>
-			{typeof icon === 'undefined' ? null : (
-				<span aria-hidden="true" class={cn(icon, 'max-h-lh')} />
-			)}
+			<Show when={icon} keyed>
+				{icon => <span aria-hidden="true" class={cn(icon, 'max-h-lh')} />}
+			</Show>
 			{children}
 		</span>
 	);

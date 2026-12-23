@@ -21,3 +21,11 @@ export function scoreFill(score: number) {
 export function Cell({ fill, title }: { fill: string; title?: string }) {
 	return <span class={cn('block size-2.5 rounded-xs', fill)} title={title} />;
 }
+
+export const UNAVAILABLE_MARK =
+	'inline-grid size-2.5 shrink-0 place-items-center rounded-xs border border-muted-foreground bg-muted text-muted-foreground after:h-px after:w-1.5 after:bg-current';
+
+/** A check could not be evaluated with the available Evidence. */
+export function UnavailableMark() {
+	return <span aria-hidden="true" class={UNAVAILABLE_MARK} />;
+}
