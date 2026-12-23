@@ -1,13 +1,17 @@
 import { formatChange, formatPassRateChange, formatRate } from '@ascendo/format';
 import {
-	POLICY_LABELS,
-	COMPARISON_REASONS,
+	absoluteLabel,
+	policyLabel,
+	comparisonReason,
+	absoluteEvidence,
 	type ComparisonDecision,
 	type GraderComparison,
+	type RunRecord,
 	triggerName,
 	type PluginReading,
 	type PassDrop,
 	type ReportedCase,
+	type Finding as Requirement,
 } from '@ascendo/reporter';
 import { Badge } from '@ascendo/ui/badge.tsx';
 import { FACET_ROW, FacetCell } from '@ascendo/ui/facet.tsx';
@@ -15,10 +19,9 @@ import { Popover, PopoverButton, POPOVER_HEADING, POPOVER_TITLE } from '@ascendo
 import { TONE_NEGATIVE, TONE_POSITIVE, TONE_CAUTION, TONE_NEUTRAL } from '@ascendo/ui/tone.ts';
 import { UNEXPECTED_TRIGGER_ICON, firingState, TriggerBadge } from '@ascendo/ui/trigger.tsx';
 import type { JSX } from '@solidjs/web';
-import { For, Show } from 'solid-js';
+import { For, Match, Show, Switch } from 'solid-js';
 import { cn, tv } from 'tailwind-variants';
 
-import { AttemptPills } from '#render/page/ui/attempts.tsx';
 import { COMPARED, PINNED_TO_CURRENT } from '#render/page/ui/labels.ts';
 import {
 	PILL_BUTTON,
@@ -30,6 +33,7 @@ import {
 	OUTCOME_ERRORED_TEXT,
 } from '#render/page/ui/marks.ts';
 
+import { EvidencePills } from './evidence.tsx';
 import { Metric } from './graders.tsx';
 import { changeSample, passSample, type MetricSample } from './metrics.ts';
 
@@ -39,39 +43,52 @@ const WARNING_RANK = 2;
 export const UNFLAGGED_RANK = 3;
 const INFO_RANK = 4;
 
-const kinds = {
-	failed: { severity: CRITICAL_RANK, label: 'Grader Requirements Failed', icon: CRITICAL },
-	errors: {
-		severity: CRITICAL_RANK,
-		label: 'Errored / Finished Runs',
-		icon: cn(OUTCOME_ERRORED_ICON, OUTCOME_ERRORED_TEXT),
-	},
-	unresolved: { severity: ELEVATED_RANK, label: 'Unresolved Evidence', icon: UNRESOLVED },
-	majority: {
-		severity: ELEVATED_RANK,
-		label: 'Lost Majority',
-		icon: cn('icon-[lucide--trending-down]', ELEVATED_CAUTION),
-	},
-	drop: {
-		severity: WARNING_RANK,
-		label: 'Pass Rate Drop',
-		icon: 'icon-[lucide--arrow-down-right] text-caution',
-	},
-	unexpected: {
-		severity: WARNING_RANK,
-		label: 'Unexpected Trigger',
-		icon: cn(UNEXPECTED_TRIGGER_ICON, 'text-caution'),
-	},
-	saturated: {
-		severity: INFO_RANK,
-		label: 'Saturated Target',
-		icon: 'icon-[lucide--gauge] text-muted-foreground',
-	},
+const FAILED_FINDING = {
+	severity: CRITICAL_RANK,
+	label: 'Grader Requirements Failed',
+	icon: CRITICAL,
 } as const;
+const ERRORS_FINDING = {
+	severity: CRITICAL_RANK,
+	label: 'Errored / Finished Runs',
+	icon: cn(OUTCOME_ERRORED_ICON, OUTCOME_ERRORED_TEXT),
+} as const;
+const UNRESOLVED_FINDING = {
+	severity: ELEVATED_RANK,
+	label: 'Unresolved Evidence',
+	icon: UNRESOLVED,
+} as const;
+const MAJORITY_FINDING = {
+	severity: ELEVATED_RANK,
+	label: 'Lost Majority',
+	icon: cn('icon-[lucide--trending-down]', ELEVATED_CAUTION),
+} as const;
+const DROP_FINDING = {
+	severity: WARNING_RANK,
+	label: 'Pass Rate Drop',
+	icon: 'icon-[lucide--arrow-down-right] text-caution',
+} as const;
+const UNEXPECTED_FINDING = {
+	severity: WARNING_RANK,
+	label: 'Unexpected Trigger',
+	icon: cn(UNEXPECTED_TRIGGER_ICON, 'text-caution'),
+} as const;
+const SATURATED_FINDING = {
+	severity: INFO_RANK,
+	label: 'Saturated Target',
+	icon: 'icon-[lucide--gauge] text-muted-foreground',
+} as const;
+export const DIAGNOSTIC_KEY = [
+	FAILED_FINDING,
+	ERRORS_FINDING,
+	UNRESOLVED_FINDING,
+	MAJORITY_FINDING,
+	DROP_FINDING,
+	UNEXPECTED_FINDING,
+	SATURATED_FINDING,
+].sort(bySeverity);
 
-export const diagnosticKey = Object.values(kinds).sort(bySeverity);
-
-export const diagnostic = tv({
+export const DIAGNOSTIC = tv({
 	slots: { badge: '', caseId: '' },
 	variants: {
 		severity: {
@@ -84,12 +101,11 @@ export const diagnostic = tv({
 })();
 
 export interface Finding {
-	readonly severity: (typeof kinds)[keyof typeof kinds]['severity'];
+	readonly severity: (typeof DIAGNOSTIC_KEY)[number]['severity'];
 	readonly label: string;
 	readonly icon: string;
 	readonly count?: string | number;
-	readonly headings?: readonly string[];
-	readonly graderPanel?: boolean;
+	readonly requirements?: boolean;
 	readonly children?: JSX.Element;
 }
 
@@ -109,70 +125,29 @@ export function diagnosticsOf(
 	readings: readonly PluginReading[],
 	drops?: readonly PassDrop[],
 ) {
-	const findings: Finding[] = [];
-	for (const decision of ['failed', 'unresolved'] as const) {
-		const rows = enforcement[decision];
-		const graderPanel =
-			enforcement.comparisons?.some(({ decision: own }) => findingOf(own) === decision) ===
-			true;
-		if (rows.length === 0) {
-			if (graderPanel) findings.push({ ...kinds[decision], graderPanel });
-			continue;
+	let failed = enforcement.failed.length > 0;
+	let unresolved = enforcement.unresolved.length > 0;
+	const { comparisons } = enforcement;
+	if (typeof comparisons !== 'undefined') {
+		for (const { decision } of comparisons) {
+			switch (findingOf(decision)) {
+				case 'failed':
+					failed = true;
+					break;
+				case 'unresolved':
+					unresolved = true;
+					break;
+				case 'passed':
+				case 'cleared':
+					break;
+			}
+			if (failed && unresolved) break;
 		}
-
-		const missed = rows.some(({ misses }) => misses.length > 0);
-		const incomplete = rows.some(({ incomplete }) => incomplete.length > 0);
-		const headings = ['Grader', 'Plugin Misses', 'Limit'];
-		if (missed) headings.push('Missed Attempts');
-		if (incomplete) headings.push('Incomplete Attempts');
-
-		findings.push({
-			...kinds[decision],
-			headings,
-			graderPanel,
-			children: (
-				<For each={rows}>
-					{({
-						grader,
-						source,
-						runs,
-						misses,
-						maxFailureRate: { failures, per },
-						incomplete: gaps,
-					}) => (
-						<tr class={FACET_ROW}>
-							<th scope="row" class="text-left font-normal whitespace-normal">
-								<code class="wrap-anywhere" title={source}>
-									{grader}
-								</code>
-							</th>
-							<td class="pl-4" data-label="Plugin Misses">
-								{misses.length}/{runs}
-							</td>
-							<td class="pl-4" data-label="Limit">
-								{failures}/{per}
-							</td>
-							<Show when={missed}>
-								<td class="pl-4" data-label="Missed Attempts">
-									<Show when={misses.length > 0}>
-										<AttemptPills kind="Missed" attempts={misses} />
-									</Show>
-								</td>
-							</Show>
-							<Show when={incomplete}>
-								<td class="pl-4" data-label="Incomplete Attempts">
-									<Show when={gaps.length > 0}>
-										<AttemptPills kind="Incomplete" attempts={gaps} />
-									</Show>
-								</td>
-							</Show>
-						</tr>
-					)}
-				</For>
-			),
-		});
 	}
 
+	const findings: Finding[] = [];
+	if (failed) findings.push({ ...FAILED_FINDING, requirements: true });
+	if (unresolved) findings.push({ ...UNRESOLVED_FINDING, requirements: true });
 	for (const { source, errors, finished: total } of [
 		{ source: 'Baseline', errors: finished - completed, finished },
 		...readings,
@@ -187,19 +162,15 @@ export function diagnosticsOf(
 		}
 
 		findings.push({
-			...kinds.errors,
+			...ERRORS_FINDING,
 			label: `${condition} Errors: ${errors} of ${total} finished ${total === 1 ? 'Run' : 'Runs'} errored.`,
 			count: `${prefix}${errors}/${total}`,
 		});
 	}
 
-	if (
-		runs === 0 &&
-		enforcement.unresolved.length === 0 &&
-		enforcement.comparisons?.some(({ decision }) => decision === 'unresolved') !== true
-	) {
+	if (runs === 0 && !unresolved) {
 		findings.push({
-			...kinds.unresolved,
+			...UNRESOLVED_FINDING,
 			children: (
 				<tr>
 					<td>No Completed Plugin Runs</td>
@@ -214,7 +185,7 @@ export function diagnosticsOf(
 			({ lostMajority }) => lostMajority,
 		)) {
 			findings.push({
-				...(lostMajority ? kinds.majority : kinds.drop),
+				...(lostMajority ? MAJORITY_FINDING : DROP_FINDING),
 				count: group.length,
 				children: (
 					<For each={group}>
@@ -246,7 +217,7 @@ export function diagnosticsOf(
 
 	if (triggers.unexpected.length > 0) {
 		findings.push({
-			...kinds.unexpected,
+			...UNEXPECTED_FINDING,
 			children: (
 				<>
 					<For each={triggers.unexpected}>
@@ -270,8 +241,8 @@ export function diagnosticsOf(
 
 	if (flags.includes('SATURATED') && typeof mean !== 'undefined') {
 		findings.push({
-			...kinds.saturated,
-			label: `${kinds.saturated.label}: Baseline Mean Score ${formatRate(mean)}. The Plugin has little room to improve.`,
+			...SATURATED_FINDING,
+			label: `${SATURATED_FINDING.label}: Baseline Mean Score ${formatRate(mean)}. The Plugin has little room to improve.`,
 		});
 	}
 
@@ -284,54 +255,42 @@ function bySeverity({ severity: a }: Finding, { severity: b }: Finding) {
 
 export function Diagnostic({
 	id,
-	finding: { label, severity, icon, count, headings, children, graderPanel },
+	finding: { label, severity, icon, count, children, requirements },
 }: {
 	id: string;
 	finding: Finding;
 }) {
-	const badge = diagnostic.badge({ severity });
+	const badge = DIAGNOSTIC.badge({ severity });
 	const mark = count === 1 ? null : count;
-
-	if (graderPanel === true) {
-		return (
-			<PopoverButton
-				id={`Graders-case-${id}`}
-				label={`${label} for ${id}`}
-				class={cn(PILL_BUTTON, 'min-h-7')}
-				trigger={
-					<Badge class={badge} title={label} icon={icon}>
-						{mark}
-					</Badge>
-				}
-			/>
-		);
-	}
-
-	return typeof children === 'undefined' ? (
+	const trigger = (
 		<Badge class={badge} title={label} icon={icon}>
-			<span class="sr-only">{label}</span>
-			<span aria-hidden="true" class="contents">
-				{mark}
-			</span>
+			{mark}
 		</Badge>
-	) : (
-		<Popover
-			id={`diagnostic-${label}-${id}`}
-			label={`${label} for ${id}`}
-			class={cn(PILL_BUTTON, 'min-h-7')}
-			trigger={
+	);
+	const button = { label: `${label} for ${id}`, class: cn(PILL_BUTTON, 'min-h-7'), trigger };
+	return (
+		<Switch
+			fallback={
 				<Badge class={badge} title={label} icon={icon}>
-					{mark}
+					<span class="sr-only">{label}</span>
+					<span aria-hidden="true" class="contents">
+						{mark}
+					</span>
 				</Badge>
 			}
 		>
-			<Show when={headings}>
-				<div class={POPOVER_TITLE}>{label}</div>
-			</Show>
-			<FindingTable label={label} headings={headings}>
-				{children}
-			</FindingTable>
-		</Popover>
+			<Match when={requirements}>
+				<PopoverButton id={`requirements-case-${id}`} {...button} />
+			</Match>
+			<Match when={typeof children !== 'undefined'}>
+				<Popover id={`diagnostic-${label}-${id}`} {...button}>
+					<table class="findings -m-3 text-right text-xs wrap-anywhere [&_td]:px-3 [&_td]:py-2 [&_td:first-child]:text-left [&_td:first-child]:text-muted-foreground [&_td+td]:pl-1">
+						<caption class={POPOVER_HEADING}>{label}</caption>
+						<tbody class="divide-y">{children}</tbody>
+					</table>
+				</Popover>
+			</Match>
+		</Switch>
 	);
 }
 
@@ -340,30 +299,195 @@ const COMPARISON_GRID = cn(
 	'sm:[&_:is(thead,tbody,tr)]:col-span-full sm:[&_:is(thead,tbody,tr)]:grid sm:[&_:is(thead,tbody,tr)]:grid-cols-subgrid sm:[&_tr]:items-center',
 );
 
+interface RequirementProps {
+	readonly caseId: string;
+	readonly graders: readonly GraderComparison[];
+	readonly runs: readonly RunRecord[];
+}
+
+export function RequirementTable({ caseId, graders, runs }: RequirementProps) {
+	const rows = graders.filter(({ allowances }) => allowances.length > 0);
+	return (
+		<Show when={rows.length > 0}>
+			<div class={POPOVER_TITLE} aria-hidden="true">
+				Grader Requirements
+			</div>
+			<table
+				class={cn(
+					DETAIL_TABLE,
+					'w-full text-right text-xs tabular-nums max-sm:[&_td]:gap-3 [&_td]:align-middle [&_th]:align-middle [&:has(.evidence>button~button)_.evidence]:w-15',
+				)}
+			>
+				<caption class="sr-only">Grader Requirements</caption>
+				<thead class="border-b">
+					<tr class="h-7 text-muted-foreground *:font-medium">
+						<th scope="col" class="text-left">
+							Grader
+						</th>
+						<th scope="col" class="pl-4 text-left">
+							Plugin Requirement
+						</th>
+						<th scope="col" class="pl-4">
+							Limit
+						</th>
+						<th scope="col" class="pl-4">
+							Possible Rate
+						</th>
+						<th scope="col" class="pl-4">
+							Result
+						</th>
+					</tr>
+				</thead>
+				<For each={rows}>
+					{({ id, allowances }, index) => (
+						<RequirementGroup
+							id={id}
+							allowances={allowances}
+							target={`${index()}-${caseId}`}
+							runs={runs}
+						/>
+					)}
+				</For>
+			</table>
+		</Show>
+	);
+}
+
+function RequirementGroup({ id, allowances, target, runs }: RequirementGroupProps) {
+	const active = allowances.find(item => item.decision !== 'cleared');
+	return (
+		<tbody class="border-t">
+			<For each={allowances}>
+				{(allowance, position) => {
+					const { source, policy, decision } = allowance;
+					const { badge, icon } = decisionStyle({ decision: findingOf(decision) });
+					return (
+						<tr class={cn(FACET_ROW, 'sm:h-9')}>
+							<Show when={position() === 0}>
+								<th
+									scope="rowgroup"
+									aria-label={id}
+									rowspan={allowances.length}
+									class="text-left font-normal whitespace-normal"
+								>
+									<div class="flex items-center gap-2">
+										<div class="evidence flex w-7 shrink-0 flex-wrap items-center justify-end gap-1">
+											<Show when={active} keyed>
+												{finding => (
+													<EvidencePills
+														id={target}
+														finding={finding}
+														runs={runs}
+													/>
+												)}
+											</Show>
+										</div>
+										<code class="wrap-anywhere">{id}</code>
+									</div>
+								</th>
+							</Show>
+							<td
+								class="pl-4 text-left"
+								data-label="Plugin Requirement"
+								title={`${absoluteLabel(policy)} (${source})`}
+							>
+								{rateLabel(policy)}
+							</td>
+							<Show
+								when={allowance.decision !== 'cleared' && allowance}
+								keyed
+								fallback={<td colspan={2} aria-label="Cleared" />}
+							>
+								{finding => <RequirementRate finding={finding} />}
+							</Show>
+							<td class="pl-4" data-label="Result">
+								<Badge
+									class={badge({ class: 'sm:flex sm:w-fit sm:ml-auto' })}
+									icon={icon()}
+								>
+									{decision}
+								</Badge>
+							</td>
+						</tr>
+					);
+				}}
+			</For>
+		</tbody>
+	);
+}
+
+function rateLabel(policy: Requirement['policy']) {
+	switch (policy) {
+		case 'minPassRate':
+			return 'Pass Rate';
+		case 'maxFailureRate':
+			return 'Failure Rate';
+		case 'minResolutionRate':
+			return 'Resolution Rate';
+	}
+}
+
+function RequirementRate({ finding }: { finding: Requirement }) {
+	const { limit, policy, runs } = finding;
+	const { lower, upper, threshold } = absoluteEvidence(finding);
+	const { direction, sign } =
+		policy === 'maxFailureRate'
+			? { direction: 'At most', sign: '\u2264' }
+			: { direction: 'At least', sign: '\u2265' };
+	const possible = lower === upper ? String(lower) : `${lower} to ${upper}`;
+	return (
+		<>
+			<td
+				class="pl-4"
+				data-label="Limit"
+				aria-label={`${direction} ${threshold} of ${limit.per}`}
+			>
+				<Badge class={cn(TONE_NEUTRAL, 'sm:flex sm:w-fit sm:ml-auto')}>
+					<span class="text-muted-foreground">{sign}</span>
+					<span>
+						{threshold}
+						<span class="text-muted-foreground">/{limit.per}</span>
+					</span>
+				</Badge>
+			</td>
+			<td
+				class="pl-4"
+				data-label="Possible Rate"
+				aria-label={runs > 0 ? `${possible} of ${runs}` : 'No Runs'}
+			>
+				<Show when={runs > 0} fallback={<span class="text-muted-foreground">-</span>}>
+					<span class="sm:block">
+						<Show when={lower !== upper}>
+							{lower}
+							<span class="text-muted-foreground">/{runs} to </span>
+						</Show>
+						{upper}
+						<span class="text-muted-foreground">/{runs}</span>
+					</span>
+				</Show>
+			</td>
+		</>
+	);
+}
+
+interface RequirementGroupProps extends Pick<GraderComparison, 'id' | 'allowances'> {
+	readonly target: string;
+	readonly runs: readonly RunRecord[];
+}
+
 export function ComparisonTable({
 	rows,
 	graders,
-	findings,
 }: {
 	rows: readonly ComparisonDecision[] | undefined;
 	graders: readonly GraderComparison[];
-	findings: readonly Finding[];
 }) {
 	if (typeof rows === 'undefined' || rows.length === 0) return null;
 
 	const samples = new Map(graders.values().map(grader => [grader.id, grader]));
 	return (
-		<div class="mt-2">
-			<For each={findings}>
-				{({ graderPanel, label, headings, children }) =>
-					graderPanel === true && typeof headings !== 'undefined' ? (
-						<FindingTable label={label} headings={headings} embedded>
-							{children}
-						</FindingTable>
-					) : null
-				}
-			</For>
-			<div class={cn(POPOVER_HEADING, '-mx-3 my-2')} aria-hidden="true">
+		<div class="first:-mt-3 not-first:mt-2">
+			<div class={cn(POPOVER_HEADING, '-mx-3 mb-2')} aria-hidden="true">
 				Grader Comparisons
 			</div>
 			<table
@@ -396,7 +520,9 @@ export function ComparisonTable({
 					<For each={rows}>
 						{comparison => {
 							const { grader, policy, limit, decision, source } = comparison;
-							const { tone, icon } = decisionStyle(decision);
+							const { badge, icon } = decisionStyle({
+								decision: findingOf(decision),
+							});
 							let explanation: string | undefined;
 							if (comparison.decision === 'unattainable') {
 								const maximum = formatChange(comparison.ceiling);
@@ -431,44 +557,52 @@ export function ComparisonTable({
 										class="pl-4 sm:col-span-4 sm:grid sm:grid-cols-subgrid"
 										data-label="Observed Change"
 									>
-										{comparison.decision === 'unresolved' ? (
-											<span class="col-span-full text-muted-foreground whitespace-normal">
-												{COMPARISON_REASONS[comparison.reason]}
-											</span>
-										) : null}
-										{'change' in comparison ? (
-											<Observed
-												policy={policy}
-												change={comparison.change}
-												sample={samples.get(grader)}
-											/>
-										) : null}
+										<Show
+											when={
+												comparison.decision === 'unresolved' && comparison
+											}
+											keyed
+										>
+											{({ reason }) => (
+												<span class="col-span-full text-muted-foreground whitespace-normal">
+													{comparisonReason(reason)}
+												</span>
+											)}
+										</Show>
+										<Show
+											when={'change' in comparison && comparison.change}
+											keyed
+										>
+											{change => (
+												<Observed
+													policy={policy}
+													change={change}
+													sample={samples.get(grader)}
+												/>
+											)}
+										</Show>
 									</td>
 									<td class="pl-4" data-label="Required Change">
-										{limit === null ? null : (
-											<Badge
-												class={TONE_NEUTRAL}
-												title={`${POLICY_LABELS[policy]}: ${limit.passes}/${limit.per}`}
-											>
-												<span class="text-muted-foreground">
-													{'\u2265'}
-												</span>
-												<span>
-													{formatPassRateChange(
-														(historical
-															? -limit.passes
-															: limit.passes) / limit.per,
-													)}
-												</span>
-											</Badge>
-										)}
+										<Show when={limit} keyed>
+											{({ passes, per }) => (
+												<Badge
+													class={TONE_NEUTRAL}
+													title={`${policyLabel(policy)}: ${passes}/${per}`}
+												>
+													<span class="text-muted-foreground">
+														{'\u2265'}
+													</span>
+													<span>
+														{formatPassRateChange(
+															(historical ? -passes : passes) / per,
+														)}
+													</span>
+												</Badge>
+											)}
+										</Show>
 									</td>
 									<td class="pl-4" data-label="Result">
-										<Badge
-											class={cn(tone, 'capitalize')}
-											title={explanation}
-											icon={icon}
-										>
+										<Badge class={badge()} title={explanation} icon={icon()}>
 											{decision}
 											<Show when={explanation}>
 												<span class="sr-only">{explanation}</span>
@@ -485,35 +619,9 @@ export function ComparisonTable({
 	);
 }
 
-function FindingTable({
-	label,
-	headings,
-	children,
-	embedded = false,
-}: {
-	label: string;
-	headings: Finding['headings'];
-	children: JSX.Element;
-	embedded?: boolean;
-}) {
-	const hasHeadings = typeof headings !== 'undefined';
-	const { table, caption } = findingStyle({ hasHeadings, showCaption: !hasHeadings || embedded });
-
-	return (
-		<table class={table()}>
-			<caption class={caption()}>{label}</caption>
-			<Show when={headings} keyed>
-				{columns => (
-					<thead class="border-b">
-						<tr class="h-7 *:font-semibold [&>th:first-child]:text-left [&>th+th]:pl-4">
-							<For each={columns}>{heading => <th scope="col">{heading}</th>}</For>
-						</tr>
-					</thead>
-				)}
-			</Show>
-			<tbody class="divide-y">{children}</tbody>
-		</table>
-	);
+/** An unattainable requirement failed. */
+function findingOf(decision: ComparisonDecision['decision']) {
+	return decision === 'unattainable' ? 'failed' : decision;
 }
 
 function metricLabel(policy: ComparisonDecision['policy']) {
@@ -529,13 +637,20 @@ function metricLabel(policy: ComparisonDecision['policy']) {
 
 function Observed({
 	policy,
-	change,
+	change: { lower, upper },
 	sample,
 }: {
 	policy: ComparisonDecision['policy'];
-	change: number;
+	change: { readonly lower: number; readonly upper: number };
 	sample: GraderComparison | undefined;
 }) {
+	if (lower !== upper) {
+		return (
+			<span class="col-span-full whitespace-nowrap">
+				{formatPassRateChange(lower)} to {formatPassRateChange(upper)}
+			</span>
+		);
+	}
 	if (typeof sample === 'undefined') return null;
 
 	const { baseline, plugin, pinned, passRateChange } = sample;
@@ -568,7 +683,7 @@ function Observed({
 			<Metric
 				from={from}
 				to={to}
-				delta={change}
+				delta={lower}
 				format={formatPassRateChange}
 				historical={policy !== 'minPassRateChange'}
 			/>
@@ -576,43 +691,23 @@ function Observed({
 	);
 }
 
-/** An unattainable requirement failed. */
-function findingOf(decision: ComparisonDecision['decision']) {
-	return decision === 'unattainable' ? 'failed' : decision;
-}
-
-function decisionStyle(decision: ComparisonDecision['decision']) {
-	switch (decision) {
-		case 'passed':
-			return { tone: TONE_POSITIVE, icon: 'icon-[lucide--check]' };
-		case 'failed':
-		case 'unattainable':
-			return { tone: TONE_NEGATIVE, icon: OUTCOME_ERRORED_ICON };
-		case 'unresolved':
-			return { tone: ELEVATED_BADGE, icon: UNRESOLVED };
-		case 'cleared':
-			return { tone: TONE_NEUTRAL, icon: 'icon-[lucide--minus]' };
-	}
-}
+const decisionStyle = tv({
+	slots: { badge: 'capitalize', icon: '' },
+	variants: {
+		decision: {
+			passed: { badge: TONE_POSITIVE, icon: 'icon-[lucide--check]' },
+			failed: { badge: TONE_NEGATIVE, icon: OUTCOME_ERRORED_ICON },
+			unresolved: { badge: ELEVATED_BADGE, icon: UNRESOLVED },
+			cleared: { badge: TONE_NEUTRAL, icon: 'icon-[lucide--minus]' },
+		},
+	},
+});
 
 export const DETAIL_TABLE = cn(
 	'sm:whitespace-nowrap max-sm:block max-sm:[&_thead]:sr-only max-sm:[&_tbody]:block',
 	'max-sm:[&_tr]:grid max-sm:[&_tr]:h-auto max-sm:[&_tr]:items-center max-sm:[&_tr]:gap-x-3 max-sm:[&_tr]:gap-y-1 max-sm:[&_tr]:py-1.5 max-sm:[&_th]:col-span-full max-sm:[&_th]:p-0 max-sm:[&_td]:p-0 max-sm:[&_td:empty]:hidden',
 	'max-sm:[&_td[data-label]:not(:empty)]:flex max-sm:[&_td]:items-center max-sm:[&_td]:justify-between max-sm:[&_td]:gap-1 max-sm:[&_td[data-label]]:before:text-muted-foreground max-sm:[&_td[data-label]]:before:text-[11px] max-sm:[&_td[data-label]]:before:content-[attr(data-label)]',
 );
-
-const findingStyle = tv({
-	slots: { table: 'findings text-right text-xs wrap-anywhere', caption: '' },
-	variants: {
-		hasHeadings: {
-			true: { table: DETAIL_TABLE },
-			false: {
-				table: '-m-3 [&_td]:px-3 [&_td]:py-2 [&_td:first-child]:text-left [&_td:first-child]:text-muted-foreground [&_td+td]:pl-1',
-			},
-		},
-		showCaption: { true: { caption: POPOVER_HEADING }, false: { caption: 'sr-only' } },
-	},
-});
 
 export function TriggerDetails({
 	rows,
@@ -708,12 +803,9 @@ function TriggerCells({
 	if (typeof firedMean === 'number') firedRate = formatRate(firedMean);
 	if (typeof skippedMean === 'number') skippedRate = formatRate(skippedMean);
 
-	const count = unexpected ? (
-		<TriggerBadge state="unexpected">
-			Unexpected {fired}/{runs}
-		</TriggerBadge>
-	) : (
-		<TriggerBadge state={firingState(fired, runs)}>
+	const count = (
+		<TriggerBadge state={unexpected ? 'unexpected' : firingState(fired, runs)}>
+			<Show when={unexpected}>Unexpected </Show>
 			{fired}/{runs}
 		</TriggerBadge>
 	);

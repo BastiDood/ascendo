@@ -1,6 +1,13 @@
 export type { Config, GroupConfig, PluginReads } from '#contract/config.ts';
 export type {
+	Assertion,
+	Metric,
+	AssertionResult,
+	MetricResult,
 	FailureRate,
+	ResolutionRate,
+	TurnAssertion,
+	WorkspaceView,
 	PassRate,
 	GraderSettings,
 	GraderEnforcement,

@@ -27,8 +27,14 @@ function withOrigin(
 	verdict: string,
 	paint: Paint,
 ) {
-	const reuse = reused ? `${verdict}${paint('dim', `, Reused ${reuseText(graders)}`)}` : verdict;
-	return stale ? `${reuse}${paint('yellow', ', Version Mismatch')}` : reuse;
+	const { length: unavailable } = graders.filter(
+		outcome => outcome.kind === 'check' && outcome.value === null,
+	);
+	let result = verdict;
+	if (unavailable > 0) result += paint('dim', `, ${unavailable} Unavailable`);
+	if (reused) result += paint('dim', `, Reused ${reuseText(graders)}`);
+	if (stale) result += paint('yellow', ', Version Mismatch');
+	return result;
 }
 
 /** Only a reused session has reused grades. */

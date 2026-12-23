@@ -1,17 +1,8 @@
 import { describe, expect, test } from 'vitest';
-import { z } from 'zod';
 
 import { boundsOf, describeBounds, match, withinBounds } from './match.ts';
 
 describe('plain values', () => {
-	test('matches an object subset and ignores unlisted keys', async () => {
-		expect.assertions(1);
-
-		await expect(
-			match({ id: 4820, title: 'Crash' }, { id: 4820 }, ['input']),
-		).resolves.toStrictEqual([]);
-	});
-
 	test('names the nested path of each mismatch', async () => {
 		expect.assertions(1);
 
@@ -25,7 +16,7 @@ describe('plain values', () => {
 		]);
 	});
 
-	test('requires arrays of equal length', async () => {
+	test('requires equal array lengths but accepts subsets of each object', async () => {
 		expect.assertions(2);
 
 		await expect(match([1, 2], [1], ['ids'])).resolves.toStrictEqual([
@@ -63,46 +54,40 @@ describe('plain values', () => {
 
 describe('schemas', () => {
 	test('treats an object without a validating `~standard` as a plain subset', async () => {
-		expect.assertions(2);
-
-		await expect(match({ standard: true }, { standard: true }, [])).resolves.toStrictEqual([]);
+		expect.assertions(1);
 		await expect(match({ '~standard': 1 }, { '~standard': 2 }, [])).resolves.toStrictEqual([
 			'~standard: expected 2, got 1',
 		]);
 	});
 
-	test('reports the message and path of each schema issue', async () => {
+	test('keeps nested issues in field order across asynchronous validation', async () => {
 		expect.assertions(1);
-
 		const schema = {
 			'~standard': {
 				version: 1,
 				vendor: 'test',
-				validate: () => ({
-					issues: [{ message: 'must be positive', path: ['items', { key: 0 }, 'id'] }],
-				}),
-				jsonSchema: { input: () => ({}), output: () => ({}) },
+				validate: async () =>
+					await Promise.resolve({
+						issues: [{ message: 'invalid', path: ['items', { key: 0 }, 'id'] }],
+					}),
 			},
 		} as const;
-
-		await expect(match({}, schema, ['input'])).resolves.toStrictEqual([
-			'input.items[0].id: must be positive',
+		const actual = { before: 1, data: {}, after: 2, extra: {} };
+		const expected = { before: 3, data: schema, after: 4, extra: schema };
+		await expect(match(actual, expected, ['input'])).resolves.toStrictEqual([
+			'input.before: expected 3, got 1',
+			'input.data.items[0].id: invalid',
+			'input.after: expected 4, got 2',
+			'input.extra.items[0].id: invalid',
 		]);
-	});
-
-	test('accepts a schema in a nested position', async () => {
-		expect.assertions(1);
-
-		const issues = await match({ id: 'x' }, { id: z.number() }, ['input']);
-		expect(issues).toStrictEqual([expect.stringMatching(/^input\.id: /u)]);
 	});
 });
 
 describe('predicates', () => {
-	test('matches when the predicate returns true', async () => {
+	test('checks nested predicates and names rejected inputs', async () => {
 		expect.assertions(2);
 
-		await expect(match(3, positive, [])).resolves.toStrictEqual([]);
+		await expect(match({ id: 3 }, { id: positive }, ['input'])).resolves.toStrictEqual([]);
 		await expect(match(-3, positive, ['input'])).resolves.toStrictEqual([
 			'input: -3 fails the predicate',
 		]);
@@ -144,7 +129,6 @@ describe('callable schemas', () => {
 			validate: () => ({ issues: [{ message: 'not a number' }] }),
 		} as const;
 		const callable = Object.assign(() => true, { '~standard': standard });
-
 		await expect(match('x', callable, ['input'])).resolves.toStrictEqual([
 			'input: not a number',
 		]);

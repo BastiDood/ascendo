@@ -1,9 +1,9 @@
 import { commandOutcome } from '@ascendo/reporter';
 import { assert, describe, expect, test } from 'vitest';
 
+import { caseEnforcement } from '#run/comparisons.ts';
 import { ConditionGraders, PIN_VERSION, Pin, type PinInputs } from '#run/pin/file.ts';
 import type { PlannedTurn } from '#run/plan/index.ts';
-import { caseEnforcement } from '#run/report.ts';
 
 import { comparePin, type PinCase } from './compare.ts';
 
@@ -109,6 +109,7 @@ describe(comparePin, () => {
 					{
 						kind: 'check' as const,
 						id: 'check.ts',
+						value: score,
 						zeroOnFailure: false,
 						weight: 1,
 						score,
@@ -127,7 +128,14 @@ describe(comparePin, () => {
 					summary: { runs: runs.length },
 				},
 				enforcement: caseEnforcement(
-					[{ grader: 'check.ts', source: '+config.ts', maxFailureRate }],
+					[
+						{
+							grader: 'check.ts',
+							source: '+config.ts',
+							policy: 'maxFailureRate',
+							limit: maxFailureRate,
+						},
+					],
 					runs,
 				),
 			};

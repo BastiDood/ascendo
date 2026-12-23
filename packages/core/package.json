@@ -41,13 +41,11 @@
 	"dependencies": {
 		"@1gr14/route0": "^0.4.1",
 		"@standard-schema/spec": "catalog:",
-		"d3-array": "catalog:",
 		"type-fest": "catalog:",
 		"zod": "catalog:"
 	},
 	"devDependencies": {
 		"@bastidood/tsconfig": "catalog:",
-		"@types/d3-array": "catalog:",
 		"@types/node": "catalog:",
 		"tsdown": "catalog:",
 		"tsrs": "catalog:"

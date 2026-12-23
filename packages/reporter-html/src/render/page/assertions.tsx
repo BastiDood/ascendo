@@ -1,8 +1,9 @@
 import { conditionLabel, type Report } from '@ascendo/reporter';
 import { Badge } from '@ascendo/ui/badge.tsx';
 import { Popover } from '@ascendo/ui/popover.tsx';
-import { TONE_CAUTION, TONE_NEGATIVE, TONE_POSITIVE } from '@ascendo/ui/tone.ts';
-import { For, Show } from 'solid-js';
+import { UNAVAILABLE_MARK } from '@ascendo/ui/score.tsx';
+import { TONE_CAUTION, TONE_NEGATIVE, TONE_NEUTRAL, TONE_POSITIVE } from '@ascendo/ui/tone.ts';
+import { createMemo, For, Show } from 'solid-js';
 import { cn } from 'tailwind-variants';
 
 import { CRITICAL, OUTCOME_ERRORED_ICON, PILL_BUTTON } from '#render/page/ui/marks.ts';
@@ -109,20 +110,22 @@ function SkippedCases({ ids }: { ids: readonly string[] }) {
 						</ul>
 					);
 
-					return prefix === '' ? (
-						list
-					) : (
-						<details
-							open={groups.size === 1}
-							class="group/skipped border-b last:border-0"
-						>
-							<summary class="flex min-h-8 cursor-pointer list-none items-center gap-2 hover:bg-muted/40">
-								<span class="icon-[lucide--chevron-right] shrink-0 text-muted-foreground group-open/skipped:rotate-90" />
-								<code class="min-w-0">{prefix}</code>
-								<span class="ml-auto text-muted-foreground">{members.length}</span>
-							</summary>
-							{list}
-						</details>
+					return (
+						<Show when={prefix} fallback={list}>
+							<details
+								open={groups.size === 1}
+								class="group/skipped border-b last:border-0"
+							>
+								<summary class="flex min-h-8 cursor-pointer list-none items-center gap-2 hover:bg-muted/40">
+									<span class="icon-[lucide--chevron-right] shrink-0 text-muted-foreground group-open/skipped:rotate-90" />
+									<code class="min-w-0">{prefix}</code>
+									<span class="ml-auto text-muted-foreground">
+										{members.length}
+									</span>
+								</summary>
+								{list}
+							</details>
+						</Show>
 					);
 				}}
 			</For>
@@ -132,29 +135,46 @@ function SkippedCases({ ids }: { ids: readonly string[] }) {
 
 /** Count each assertion once per Condition. A Case can be skipped in both Conditions. */
 export function AssertionBadges({ rows }: { rows: Rows }) {
-	const counts = { PASS: 0, FAIL: 0, ERROR: 0 };
+	let passed = 0;
+	let failed = 0;
+	let errors = 0;
+	let unavailable = 0;
 	const skipped = new Set<string>();
 	for (const { checks, blocked } of rows) {
-		for (const { result } of checks) ++counts[result];
+		for (const { result } of checks) {
+			switch (result) {
+				case 'PASS':
+					++passed;
+					break;
+				case 'FAIL':
+					++failed;
+					break;
+				case 'ERROR':
+					++errors;
+					break;
+				case 'UNAVAILABLE':
+					++unavailable;
+					break;
+			}
+		}
 
 		for (const id of blocked) skipped.add(id);
 	}
+
 	return (
 		<>
-			<For each={['PASS', 'FAIL', 'ERROR'] as const}>
-				{result => {
-					const count = counts[result];
-					if (count === 0) return null;
-
-					const { tone, icon, label } = outcomeOf(result);
-					return (
-						<Badge class={tone} title={label} icon={icon}>
-							{count}
-							<span class="sr-only">{label}</span>
-						</Badge>
-					);
-				}}
-			</For>
+			<Show when={passed > 0}>
+				<Outcome result="PASS" count={passed} />
+			</Show>
+			<Show when={failed > 0}>
+				<Outcome result="FAIL" count={failed} />
+			</Show>
+			<Show when={errors > 0}>
+				<Outcome result="ERROR" count={errors} />
+			</Show>
+			<Show when={unavailable > 0}>
+				<Outcome result="UNAVAILABLE" count={unavailable} />
+			</Show>
 			<Show when={skipped.size > 0}>
 				<Badge
 					class={TONE_CAUTION}
@@ -169,12 +189,12 @@ export function AssertionBadges({ rows }: { rows: Rows }) {
 	);
 }
 function AssertionCheck({ check: { result, id, rationale, votes } }: { check: Check }) {
-	const showOutcome = votes?.some(({ verdict }) => verdict !== result) === true;
+	const mixedVotes = votes?.some(({ verdict }) => verdict !== result) === true;
 	return (
 		<div class={cn(CHECK_COLUMNS, 'min-w-0 items-start py-2 @2xl:py-1.5 gap-y-1')}>
 			<div class="flex min-w-0 flex-wrap items-center gap-1.5">
 				<code>{id}</code>
-				<Show when={showOutcome}>
+				<Show when={result === 'UNAVAILABLE' || mixedVotes}>
 					<Outcome result={result} />
 				</Show>
 			</div>
@@ -184,7 +204,7 @@ function AssertionCheck({ check: { result, id, rationale, votes } }: { check: Ch
 						const { label } = outcomeOf(verdict);
 						return (
 							<p>
-								<Show when={showOutcome}>{label} &middot; </Show>
+								<Show when={mixedVotes}>{label} &middot; </Show>
 								{rationale}
 							</p>
 						);
@@ -195,12 +215,17 @@ function AssertionCheck({ check: { result, id, rationale, votes } }: { check: Ch
 	);
 }
 
-function Outcome({ result }: { result: Check['result'] }) {
-	const { tone, icon, label } = outcomeOf(result);
+function Outcome(props: { result: Check['result']; count?: number }) {
+	const outcome = createMemo(() => outcomeOf(props.result));
 	return (
-		<Badge class={tone} icon={icon}>
-			{label}
-		</Badge>
+		<Show when={outcome()} keyed>
+			{({ tone, icon, label }) => (
+				<Badge class={tone} title={label} icon={icon}>
+					{props.count}
+					<span class={typeof props.count === 'number' ? 'sr-only' : ''}>{label}</span>
+				</Badge>
+			)}
+		</Show>
 	);
 }
 
@@ -212,5 +237,7 @@ function outcomeOf(result: Check['result']) {
 			return { tone: TONE_NEGATIVE, icon: OUTCOME_ERRORED_ICON, label: 'Fail' };
 		case 'ERROR':
 			return { tone: TONE_NEGATIVE, icon: CRITICAL, label: 'Error' };
+		case 'UNAVAILABLE':
+			return { tone: TONE_NEUTRAL, icon: UNAVAILABLE_MARK, label: 'Unavailable' };
 	}
 }

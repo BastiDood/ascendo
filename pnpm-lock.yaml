@@ -436,9 +436,6 @@ importers:
       '@standard-schema/spec':
         specifier: 'catalog:'
         version: 1.1.0
-      d3-array:
-        specifier: 'catalog:'
-        version: 3.2.5
       type-fest:
         specifier: 'catalog:'
         version: 6.0.3
@@ -449,9 +446,6 @@ importers:
       '@bastidood/tsconfig':
         specifier: 'catalog:'
         version: 0.1.1
-      '@types/d3-array':
-        specifier: 'catalog:'
-        version: 3.2.2
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12

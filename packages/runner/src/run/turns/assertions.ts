@@ -10,7 +10,11 @@ export function evaluateAssertions(
 ) {
 	const checks: Check[] = [];
 	for (const outcome of graders) {
-		const check: Check = { id: outcome.id, result: outcome.score === 1 ? 'PASS' : 'FAIL' };
+		const decision = outcome.score === 1 ? 'PASS' : 'FAIL';
+		const check: Check = {
+			id: outcome.id,
+			result: outcome.kind === 'check' && outcome.value === null ? 'UNAVAILABLE' : decision,
+		};
 		if (outcome.kind === 'judge') check.votes = outcome.votes;
 		else if (typeof outcome.rationale === 'string') check.rationale = outcome.rationale;
 		checks.push(check);

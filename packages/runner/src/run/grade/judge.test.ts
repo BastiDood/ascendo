@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
+import type { Judge } from '#run/discover/index.ts';
+
 import { judgeDigests, tally } from './judge.ts';
 
 describe('judge votes', () => {
@@ -41,8 +43,8 @@ describe('judge settings resolution', () => {
 			id: 'fruits',
 			frontMatter: {
 				zeroOnFailure: false,
-				maxFailureRate: null,
-				limitSource: null,
+				reliability: null,
+				resolution: null,
 				comparisons: {
 					minPassRateChange: null,
 					maxPassRateDrop: null,
@@ -56,7 +58,7 @@ describe('judge settings resolution', () => {
 				['codex', {}],
 			]),
 			rubric: 'Is it ripe?',
-		};
+		} satisfies Judge;
 
 		const claude = judgeDigests({ harness: 'claude', settings: {} });
 		const codex = judgeDigests({ harness: 'codex', settings: {} });
@@ -77,14 +79,22 @@ describe('judge settings resolution', () => {
 				...judge.frontMatter,
 				weight: 0,
 				zeroOnFailure: true,
-				maxFailureRate: { failures: 1, per: 3 },
-				limitSource: '+config.ts',
+				reliability: {
+					policy: 'maxFailureRate',
+					source: '+config.ts',
+					limit: { failures: 1, per: 3 },
+				},
+				resolution: {
+					policy: 'minResolutionRate',
+					source: '+config.ts',
+					limit: { resolved: 2, per: 3 },
+				},
 				comparisons: {
 					...judge.frontMatter.comparisons,
 					minPassRateChange: { source: '+config.ts', limit: { passes: 1, per: 7 } },
 				},
 			},
-		};
+		} satisfies Judge;
 		const { digest: rescored } = claude.get(changed);
 		const { digest: asserted } = claude.get({ ...judge, frontMatter: { votes: 3 } });
 		expect(asserted).toBe(digest);
@@ -98,8 +108,8 @@ describe('judge settings resolution', () => {
 			id: 'answer.md',
 			frontMatter: {
 				zeroOnFailure: false,
-				maxFailureRate: null,
-				limitSource: null,
+				reliability: null,
+				resolution: null,
 				comparisons: {
 					minPassRateChange: null,
 					maxPassRateDrop: null,
@@ -110,7 +120,7 @@ describe('judge settings resolution', () => {
 			},
 			overrides: new Map([['stub', {}]]),
 			rubric: 'Is the answer complete?',
-		};
+		} satisfies Judge;
 		const original = judges.get(judge);
 		const { digest } = judges.get({ ...judge, rubric: 'Is the answer correct?' });
 		expect(judges.get(judge)).toBe(original);

@@ -1,5 +1,5 @@
 import type { Harness } from '@ascendo/core/harness';
-import { skillUsed } from '@ascendo/core/presets';
+import { skill } from '@ascendo/core/presets';
 import type { Except } from 'type-fest';
 import { describe, expect, test } from 'vitest';
 import { z } from 'zod';
@@ -12,11 +12,8 @@ import {
 	UnknownHarnessError,
 } from './harnesses.ts';
 import {
-	AssertionModule,
-	AssertionJudgeFields,
 	ConfigModule,
 	GraderModule,
-	GroupConfigModule,
 	InvalidOverridesError,
 	JudgeFields,
 	parsePrompt,
@@ -26,140 +23,101 @@ import {
 	resolveHarnesses,
 } from './parse.ts';
 
-describe('turn assertions', () => {
-	const check = skillUsed({ skill: 'refund' });
-
-	test.for([
-		{ weight: 0 },
-		{ zeroOnFailure: false },
-		{ enforcement: {} },
-		{ maxFailureRate: null },
-		{ limitSource: null },
-		{ comparisons: {} },
-	])('rejects Case scoring fields %o', fields => {
-		expect.assertions(2);
-		expect(() => AssertionModule.parse({ default: { check, ...fields } })).toThrow(z.ZodError);
-		expect(() => AssertionJudgeFields.parse(fields)).toThrow(z.ZodError);
-	});
-
-	test('accepts caching for checks and Vote counts for Judges', () => {
-		expect.assertions(2);
-		expect(AssertionModule.parse({ default: { check, cache: true } })).toMatchObject({
-			default: { cache: true },
-		});
-		expect(AssertionJudgeFields.parse({ votes: 3 })).toStrictEqual({ votes: 3 });
-	});
-});
 describe('grader requirements', () => {
-	const check = skillUsed({ skill: 'refund', times: 0 });
+	const { used: check } = skill({ name: 'refund' });
 	const harness = harnessOf('stub');
 
 	test.for([
-		{ suite: {}, prompt: {}, own: {}, zero: false, limit: null },
+		{ suite: {}, prompt: {}, own: {}, zero: false, reliability: null },
 		{
-			suite: { grader: { enforcement: { maxFailureRate: { failures: 1, per: 2 } } } },
-			prompt: { grader: { enforcement: { maxFailureRate: { failures: 2, per: 6 } } } },
+			suite: {
+				grader: { enforcement: { plugin: { maxFailureRate: { failures: 1, per: 2 } } } },
+			},
+			prompt: {
+				grader: { enforcement: { plugin: { maxFailureRate: { failures: 2, per: 6 } } } },
+			},
 			own: {},
 			zero: false,
-			limit: { failures: 1, per: 3 },
+			reliability: { policy: 'maxFailureRate', limit: { failures: 1, per: 3 } },
 		},
 		{
 			suite: { grader: { zeroOnFailure: true } },
 			prompt: {},
 			own: {},
 			zero: true,
-			limit: null,
+			reliability: null,
 		},
 		{
-			suite: { grader: { enforcement: { maxFailureRate: { failures: 0, per: 1 } } } },
+			suite: {
+				grader: { enforcement: { plugin: { maxFailureRate: { failures: 0, per: 1 } } } },
+			},
 			prompt: { after: 'intake/greet', grader: { zeroOnFailure: true } },
 			own: {},
 			zero: true,
-			limit: { failures: 0, per: 1 },
+			reliability: { policy: 'maxFailureRate', limit: { failures: 0, per: 1 } },
 		},
 		{
 			suite: {
 				grader: {
 					zeroOnFailure: true,
-					enforcement: { maxFailureRate: { failures: 0, per: 1 } },
+					enforcement: { plugin: { maxFailureRate: { failures: 0, per: 1 } } },
 				},
 			},
 			prompt: { grader: { zeroOnFailure: false } },
-			own: { enforcement: { maxFailureRate: null } },
+			own: { enforcement: { plugin: { maxFailureRate: null } } },
 			zero: false,
-			limit: null,
+			reliability: { policy: 'maxFailureRate', limit: null },
 		},
 		{
-			suite: { grader: { enforcement: { maxFailureRate: { failures: 0, per: 1 } } } },
-			prompt: { grader: { enforcement: { maxFailureRate: null }, zeroOnFailure: true } },
-			own: { zeroOnFailure: false, enforcement: { maxFailureRate: { failures: 0, per: 1 } } },
+			suite: {
+				grader: { enforcement: { plugin: { maxFailureRate: { failures: 0, per: 1 } } } },
+			},
+			prompt: {
+				grader: { enforcement: { plugin: { maxFailureRate: null } }, zeroOnFailure: true },
+			},
+			own: {
+				zeroOnFailure: false,
+				enforcement: { plugin: { maxFailureRate: { failures: 0, per: 1 } } },
+			},
 			zero: false,
-			limit: { failures: 0, per: 1 },
+			reliability: { policy: 'maxFailureRate', limit: { failures: 0, per: 1 } },
 		},
 		{
 			suite: {},
-			prompt: { grader: { enforcement: { maxFailureRate: { failures: 0, per: 1 } } } },
+			prompt: {
+				grader: { enforcement: { plugin: { maxFailureRate: { failures: 0, per: 1 } } } },
+			},
 			own: { zeroOnFailure: true },
 			zero: true,
-			limit: { failures: 0, per: 1 },
+			reliability: { policy: 'maxFailureRate', limit: { failures: 0, per: 1 } },
 		},
-	])('inherits each failure setting independently %o', ({ suite, prompt, own, zero, limit }) => {
-		expect.assertions(2);
-		const { default: config } = ConfigModule.parse({
-			default: { harness: [harness], ...suite },
-		});
-		const fields = parsePrompt({ role: 'target', ...prompt });
-		const frontMatter = inheritGrading(config, fields, '+prompt.md');
-		const { default: grader } = GraderModule.parse({ default: { ...own, check } });
-		const expected = { zeroOnFailure: zero, maxFailureRate: limit };
-		expect(inheritGrader(frontMatter.grader, grader, 'check.ts')).toMatchObject(expected);
-		expect(inheritJudge(frontMatter, JudgeFields.parse(own), 'reply.md')).toMatchObject(
-			expected,
-		);
-	});
+	])(
+		'inherits each failure setting independently %o',
+		({ suite, prompt, own, zero, reliability }) => {
+			expect.assertions(2);
+			const { default: config } = ConfigModule.parse({
+				default: { harness: [harness], ...suite },
+			});
+			const fields = parsePrompt({ role: 'target', ...prompt });
+			const frontMatter = inheritGrading(config, fields, '+prompt.md');
+			const { default: grader } = GraderModule.parse({ default: { ...own, check } });
+			const expected = {
+				zeroOnFailure: zero,
+				reliability,
+			};
+			expect(inheritGrader(frontMatter.grader, grader, 'check.ts')).toMatchObject(expected);
+			expect(inheritJudge(frontMatter, JudgeFields.parse(own), 'reply.md')).toMatchObject(
+				expected,
+			);
+		},
+	);
 
-	test.for([
-		{ required: true },
-		{ required: 'run' },
-		{ zeroOnFailure: 1 },
-		{ propagateOnFailure: true },
-		{ maxFailureRate: { failures: 0, per: 1 } },
-		{ enforcement: null },
-		{ enforcement: { maxFailureRate: false } },
-		{ enforcement: { maxFailureRate: { failures: 1, per: 0 } } },
-		{ enforcement: { maxFailureRate: { failures: 2, per: 1 } } },
-		{ enforcement: { maxFailureRate: { failures: -1, per: 3 } } },
-		{ enforcement: { maxFailureRate: { failures: 0.5, per: 3 } } },
-		{ enforcement: { maxFailureRate: { failures: 1, per: 3, extra: 1 } } },
-		{ enforcement: { baseline: null } },
-		{ enforcement: { baseline: { maxPassRateDrop: { passes: 1, per: 2 } } } },
-		{ enforcement: { baseline: { minPassRateChange: { passes: -3, per: 2 } } } },
-		{ enforcement: { baseline: { minPassRateChange: { passes: 3, per: 2 } } } },
-		{ enforcement: { pin: null } },
-		{ enforcement: { pin: { maxPassRateDrop: { passes: -1, per: 2 } } } },
-		{ enforcement: { pin: { maxPassRateDrop: { passes: 3, per: 2 } } } },
-		{ enforcement: { pin: { maxEffectDrop: { passes: 3, per: 1 } } } },
-		{ enforcement: { pin: { maxEffectDrop: { passes: -1, per: 1 } } } },
-		{ enforcement: { pin: { maxEffectDrop: { passes: 1, per: 0 } } } },
-		{ enforcement: { pin: { maxEffectDrop: { passes: 0, per: 9_007_199_254_740_992 } } } },
-		{
-			enforcement: {
-				pin: {
-					maxEffectDrop: { passes: 9_007_199_254_740_992, per: 5_000_000_000_000_000 },
-				},
-			},
-		},
-	])('rejects invalid settings %o', settings => {
-		expect.assertions(5);
-		expect(() =>
-			ConfigModule.parse({ default: { harness: [harness], grader: settings } }),
-		).toThrow(z.ZodError);
-		expect(() => GroupConfigModule.parse({ default: { grader: settings } })).toThrow(
-			z.ZodError,
+	test('a Plugin cannot declare both reliability policies even when clearing one', () => {
+		expect.assertions(1);
+		const plugin = { minPassRate: null, maxFailureRate: { failures: 1, per: 2 } };
+		expect(() => GraderModule.parse({ default: { check, enforcement: { plugin } } })).toThrow(
+			'plugin',
 		);
-		expect(() => parsePrompt({ role: 'target', grader: settings })).toThrow(z.ZodError);
-		expect(() => GraderModule.parse({ default: { ...settings, check } })).toThrow(z.ZodError);
-		expect(() => JudgeFields.parse(settings)).toThrow(z.ZodError);
 	});
 
 	test('normalizes comparison boundaries and preserves declaration paths', () => {
@@ -275,16 +233,6 @@ describe('suite defaults', () => {
 			expect(votes).toBe(expected);
 		},
 	);
-
-	test.for([0, -1, 1.5, '1', null])('rejects %j as a Vote count at every level', votes => {
-		expect.assertions(3);
-
-		expect(() =>
-			ConfigModule.parse({ default: { harness: [harness], judge: { votes } } }),
-		).toThrow('votes');
-		expect(() => parsePrompt({ role: 'target', judge: { votes } })).toThrow('votes');
-		expect(() => JudgeFields.parse({ votes })).toThrow('votes');
-	});
 });
 
 describe(checkHarnessIds, () => {

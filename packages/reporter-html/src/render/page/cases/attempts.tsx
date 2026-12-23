@@ -3,8 +3,6 @@ import {
 	conditionLabel,
 	triggerName,
 	type FinishedRun,
-	type GraderComparison,
-	type FailureRate,
 	type RunRecord,
 	type Trigger,
 } from '@ascendo/reporter';
@@ -12,7 +10,7 @@ import { FACET_ROW, FacetCell } from '@ascendo/ui/facet.tsx';
 import { ScoreRationale, Votes } from '@ascendo/ui/grader.tsx';
 import { Icon } from '@ascendo/ui/icon.tsx';
 import { Popover, PopoverButton } from '@ascendo/ui/popover.tsx';
-import { scoreFill } from '@ascendo/ui/score.tsx';
+import { scoreFill, UnavailableMark } from '@ascendo/ui/score.tsx';
 import { TriggerPanel, TriggerSummary, triggerTotals } from '@ascendo/ui/trigger.tsx';
 import type { JSX } from '@solidjs/web';
 import { fsum } from 'd3-array';
@@ -38,20 +36,13 @@ interface AttemptsProps {
 	/** The case, which makes the IDs of the popovers unique. */
 	readonly id: string;
 	readonly row: CaseRow;
-	readonly graders: readonly GraderComparison[];
 }
 
 /**
  * Every attempt of a case, faceted by condition: the baseline first, then the plugin. The mark of a
  * grader that did not pass opens its votes or its rationale.
  */
-export function Attempts({ id, row, graders }: AttemptsProps) {
-	const limits = new Map<string, FailureRate>();
-	for (const { id, allowance } of graders) {
-		if (typeof allowance === 'undefined' || allowance.decision === 'cleared') continue;
-		limits.set(id, allowance.maxFailureRate);
-	}
-
+export function Attempts({ id, row }: AttemptsProps) {
 	const facets = [
 		{ condition: 'baseline', runs: row.baseline.runs, expected: [] },
 		{ condition: 'plugin', runs: row.runs, expected: row.summary.triggers.expected },
@@ -156,9 +147,7 @@ export function Attempts({ id, row, graders }: AttemptsProps) {
 				</For>
 			</table>
 			<For each={facets}>
-				{({ condition, runs }) => (
-					<Grades id={id} condition={condition} runs={runs} limits={limits} />
-				)}
+				{({ condition, runs }) => <Grades id={id} condition={condition} runs={runs} />}
 			</For>
 		</div>
 	);
@@ -166,7 +155,6 @@ export function Attempts({ id, row, graders }: AttemptsProps) {
 
 /** A grade from an errored Attempt remains inspectable but contributes to neither aggregate. */
 function Grades({
-	limits,
 	id,
 	condition,
 	runs,
@@ -174,7 +162,6 @@ function Grades({
 	id: string;
 	condition: RunRecord['condition'];
 	runs: readonly RunRecord[];
-	limits: ReadonlyMap<string, FailureRate>;
 }) {
 	const grades = new Map<string, { settings: string; samples: Map<number, GraderOutcome> }>();
 	const attempts: FinishedRun[] = [];
@@ -184,7 +171,7 @@ function Grades({
 		for (const outcome of run.graders) {
 			grades
 				.getOrInsertComputed(outcome.id, () => ({
-					settings: weightText(outcome, limits.get(outcome.id)),
+					settings: weightText(outcome),
 					samples: new Map<number, GraderOutcome>(),
 				}))
 				.samples.set(run.attempt, outcome);
@@ -199,7 +186,7 @@ function Grades({
 						<th scope="col" class="pr-4">
 							{conditionLabel(condition)} Graders
 						</th>
-						<th scope="colgroup" colspan={attempts.length}>
+						<th scope="colgroup" colspan={attempts.length} class="text-center">
 							Scores by Attempt
 						</th>
 					</tr>
@@ -288,7 +275,7 @@ function AttemptRow({ columns, id, run, expected, lead }: AttemptRowProps) {
 					</span>
 					<Show when={finished} keyed>
 						{run => (
-							<span class="contents @max-2xl/detail:flex @max-2xl/detail:items-center @max-2xl/detail:gap-0.5 @max-xs/detail:text-[11px] @max-xs/detail:gap-0.25 empty:hidden">
+							<span class="contents @max-2xl/detail:flex @max-2xl/detail:items-center @max-2xl/detail:gap-0.5 @max-xs/detail:text-[11px] @max-xs/detail:gap-px empty:hidden">
 								<CachedIcon kind="session" reused={run.reused} />
 								<StaleIcon run={run} />
 								<PessimizedIcon run={run} />
@@ -410,7 +397,7 @@ function AttemptTriggers({
 								label={`${kind} Triggers for ${conditionLabel(run.condition)} Attempt ${run.attempt}`}
 								class={cn(
 									PILL_BUTTON,
-									'min-h-7 @max-2xl/detail:min-h-6 @max-2xl/detail:w-full @max-2xl/detail:justify-center @max-2xl/detail:*:px-0.75 @max-2xl/detail:*:gap-0.5 @max-xs/detail:*:px-0.5 @max-xs/detail:*:gap-0.25',
+									'min-h-7 @max-2xl/detail:min-h-6 @max-2xl/detail:w-full @max-2xl/detail:justify-center @max-2xl/detail:*:px-0.75 @max-2xl/detail:*:gap-0.5 @max-xs/detail:*:px-0.5 @max-xs/detail:*:gap-px',
 								)}
 								trigger={<TriggerSummary {...triggerTotals(group, 1)} />}
 							/>
@@ -439,13 +426,24 @@ function judgeCostText({ judgeSessions }: FinishedRun) {
 
 function GraderScore({ attempt, outcome }: { attempt: string; outcome: GraderOutcome }) {
 	const { score, reused } = outcome;
+	const unavailable = outcome.kind === 'check' && outcome.value === null;
 	return (
 		<span class="flex items-center gap-1.5">
 			<Explained attempt={attempt} outcome={outcome}>
-				<span class="flex items-center gap-1.5">
-					<span class={cn('size-2.5 rounded-full', scoreFill(score))} />
-					{formatRate(score)}
-				</span>
+				<Show
+					when={unavailable}
+					fallback={
+						<span class="flex items-center gap-1.5">
+							<span class={cn('size-2.5 rounded-full', scoreFill(score))} />
+							{formatRate(score)}
+						</span>
+					}
+				>
+					<span class="flex items-center gap-1.5 text-muted-foreground">
+						<UnavailableMark />
+						Unavailable
+					</span>
+				</Show>
 			</Explained>
 			<CachedIcon kind="grade" reused={reused} />
 		</span>
@@ -453,45 +451,41 @@ function GraderScore({ attempt, outcome }: { attempt: string; outcome: GraderOut
 }
 
 /** A sentence that gives the weight of a grader and whether it must pass. */
-function weightText(
-	{ weight, zeroOnFailure }: GraderOutcome,
-	maxFailureRate: FailureRate | undefined,
-) {
-	const notes = [`Weight ${weight}.`];
-	if (zeroOnFailure) notes.push('A failure zeros the Run Score.');
-	if (typeof maxFailureRate !== 'undefined') {
-		notes.push(
-			`Maximum Plugin failure rate: ${maxFailureRate.failures}/${maxFailureRate.per}.`,
-		);
-	}
-
-	return notes.join(' ');
+function weightText({ weight, zeroOnFailure }: GraderOutcome) {
+	const note = `Weight ${weight}.`;
+	return zeroOnFailure ? `${note} A failure zeros the Run Score.` : note;
 }
 
 /** A mark of a grader that did not pass opens its votes or its rationale; any other stays as it is. */
 function Explained({ attempt, outcome, children }: ExplainedProps) {
 	const { id, score } = outcome;
+	const unavailable = outcome.kind === 'check' && outcome.value === null;
 	const explained =
-		score < 1 && (outcome.kind === 'judge' || typeof outcome.rationale !== 'undefined');
+		unavailable ||
+		(score < 1 && (outcome.kind === 'judge' || typeof outcome.rationale === 'string'));
+	let details: JSX.Element;
+	if (outcome.kind === 'judge') {
+		details = <Votes votes={outcome.votes} />;
+	} else if (outcome.value === null) {
+		details = <p class="max-w-lg whitespace-pre-line wrap-anywhere">{outcome.rationale}</p>;
+	} else {
+		details = (
+			<div class="max-w-lg">
+				<ScoreRationale score={score} label={formatRate(score)} text={outcome.rationale} />
+			</div>
+		);
+	}
 	return (
 		<Show when={explained} fallback={children}>
 			<Popover
 				id={`grader-${attempt}-${id}`}
-				label={`Open the rationale of ${id}.`}
+				label={
+					unavailable ? `Open why ${id} is unavailable.` : `Open the rationale of ${id}.`
+				}
 				class="underline decoration-muted-foreground decoration-dotted underline-offset-4"
 				trigger={children}
 			>
-				{outcome.kind === 'judge' ? (
-					<Votes votes={outcome.votes} />
-				) : (
-					<div class="max-w-lg">
-						<ScoreRationale
-							score={score}
-							label={formatRate(score)}
-							text={outcome.rationale}
-						/>
-					</div>
-				)}
+				{details}
 			</Popover>
 		</Show>
 	);

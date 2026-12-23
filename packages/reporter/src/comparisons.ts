@@ -1,46 +1,71 @@
 import { z } from 'zod';
 
+import { Interval } from './summaries.ts';
+
 export const POLICIES = ['minPassRateChange', 'maxPassRateDrop', 'maxEffectDrop'] as const;
 export type Policy = (typeof POLICIES)[number];
 
-export const POLICY_LABELS = {
-	minPassRateChange: 'Minimum Plugin Effect',
-	maxPassRateDrop: 'Maximum Plugin Pass Rate Drop Since Pin',
-	maxEffectDrop: 'Maximum Plugin Effect Drop Since Pin',
-} as const satisfies Record<Policy, string>;
+export function policyLabel(policy: Policy) {
+	switch (policy) {
+		case 'minPassRateChange':
+			return 'Minimum Plugin Effect';
+		case 'maxPassRateDrop':
+			return 'Maximum Plugin Pass Rate Drop Since Pin';
+		case 'maxEffectDrop':
+			return 'Maximum Plugin Effect Drop Since Pin';
+	}
+}
 
-export const COMPARISON_REASONS = {
-	'incomplete-plugin': 'Incomplete Plugin Runs',
-	'incomplete-baseline': 'Incomplete Baseline Runs',
-	'missing-pin': 'No Current Pin',
-	'unmatched-case': 'No Matching Case in Pin',
-	'missing-pinned-plugin': 'Missing Pinned Plugin Pass Rate',
-	'missing-pinned-baseline': 'Missing Pinned Baseline Pass Rate',
-	unattainable: 'Unattainable',
-} as const;
+export function comparisonReason(reason: ComparisonReason) {
+	switch (reason) {
+		case 'uncertain':
+			return 'Unresolved Runs Could Change the Decision';
+		case 'incomplete-plugin':
+			return 'Incomplete Plugin Runs';
+		case 'incomplete-baseline':
+			return 'Incomplete Baseline Runs';
+		case 'missing-pin':
+			return 'No Current Pin';
+		case 'unmatched-case':
+			return 'No Matching Case in Pin';
+		case 'missing-pinned-plugin':
+			return 'Missing Pinned Plugin Pass Rate';
+		case 'missing-pinned-baseline':
+			return 'Missing Pinned Baseline Pass Rate';
+		case 'unattainable':
+			return 'Unattainable';
+	}
+}
 
 const GAPS = [
+	'uncertain',
 	'incomplete-plugin',
 	'incomplete-baseline',
 	'missing-pin',
 	'unmatched-case',
 	'missing-pinned-plugin',
 	'missing-pinned-baseline',
-] as const satisfies readonly (keyof typeof COMPARISON_REASONS)[];
+] as const;
+export type ComparisonReason = (typeof GAPS)[number] | 'unattainable';
 
-const PassRate = z.strictObject({ passes: z.int(), per: z.int().positive() });
-const declaration = { grader: z.string(), source: z.string(), policy: z.enum(POLICIES) };
-const active = { ...declaration, limit: PassRate };
+const PASS_RATE = z.strictObject({ passes: z.int(), per: z.int().positive() });
+const DECLARATION = { grader: z.string(), source: z.string(), policy: z.enum(POLICIES) };
+const ACTIVE = { ...DECLARATION, limit: PASS_RATE };
 
 export const ComparisonDecision = z.discriminatedUnion('decision', [
-	z.strictObject({ ...declaration, limit: z.null(), decision: z.literal('cleared') }),
-	z.strictObject({ ...active, decision: z.literal('unresolved'), reason: z.enum(GAPS) }),
-	z.strictObject({ ...active, decision: z.enum(['passed', 'failed']), change: z.number() }),
+	z.strictObject({ ...DECLARATION, limit: z.null(), decision: z.literal('cleared') }),
+	z.strictObject({
+		...ACTIVE,
+		decision: z.literal('unresolved'),
+		reason: z.enum(GAPS),
+		change: Interval.exactOptional(),
+	}),
+	z.strictObject({ ...ACTIVE, decision: z.enum(['passed', 'failed']), change: Interval }),
 	/** It failed. Not even a perfect plugin could reach the limit. */
 	z.strictObject({
-		...active,
+		...ACTIVE,
 		decision: z.literal('unattainable'),
-		change: z.number(),
+		change: Interval,
 		ceiling: z.number(),
 	}),
 ]);

@@ -15,12 +15,13 @@ import {
 import { Badge } from '@ascendo/ui/badge.tsx';
 import { Icon } from '@ascendo/ui/icon.tsx';
 import { Popover } from '@ascendo/ui/popover.tsx';
-import { Cell, scoreFill } from '@ascendo/ui/score.tsx';
+import { Cell, scoreFill, UnavailableMark } from '@ascendo/ui/score.tsx';
 import { badge, TONE_INFO } from '@ascendo/ui/tone.ts';
 import { Show } from 'solid-js';
 import { cn } from 'tailwind-variants';
 
 import {
+	PILL_BUTTON,
 	OUTCOME_INTERRUPTED_TEXT,
 	OUTCOME_INTERRUPTED_ICON,
 	OUTCOME_ERRORED_TEXT,
@@ -36,7 +37,20 @@ export const CELL_ERRORED = 'bg-muted ring-2 ring-score-fail ring-inset';
 
 /** One attempt as a cell in the color of its score. */
 export function RunCell({ run }: { run: RunRecord }) {
-	return <Cell fill={cellFill(run)} title={cellTitle(run)} />;
+	if (
+		run.status !== 'completed' ||
+		!run.graders.some(outcome => outcome.kind === 'check' && outcome.value === null)
+	) {
+		return <Cell fill={cellFill(run)} title={cellTitle(run)} />;
+	}
+
+	const label = `${cellTitle(run)} Check Evidence Unavailable.`;
+	return (
+		<span class="inline-flex" title={label}>
+			<UnavailableMark />
+			<span class="sr-only">{label}</span>
+		</span>
+	);
 }
 
 function cellFill(run: RunRecord) {
@@ -116,24 +130,26 @@ export function ReuseIcon({ condition, reuse, target }: ReuseIconProps) {
 				const label = reuseText(condition, reuse);
 				const badge = <ReuseBadge reused={reuse.type === 'reused'} label={label} />;
 
-				return typeof target === 'undefined' ? (
-					badge
-				) : (
-					<Popover
-						id={target}
-						label={label}
-						class="flex items-center gap-2 @max-case-table:min-h-8.5"
-						trigger={
-							<>
-								<span class="text-muted-foreground @max-xs:hidden @case-table:hidden">
-									Cache
-								</span>
-								{badge}
-							</>
-						}
-					>
-						<p class="max-w-sm wrap-anywhere">{label}</p>
-					</Popover>
+				return (
+					<Show when={target} keyed fallback={badge}>
+						{target => (
+							<Popover
+								id={target}
+								label={label}
+								class={cn(PILL_BUTTON, 'gap-2 @max-case-table:min-h-8.5')}
+								trigger={
+									<>
+										<span class="bg-transparent! text-muted-foreground @max-xs:hidden @case-table:hidden">
+											Cache
+										</span>
+										{badge}
+									</>
+								}
+							>
+								<p class="max-w-sm wrap-anywhere">{label}</p>
+							</Popover>
+						)}
+					</Show>
 				);
 			}}
 		</Show>

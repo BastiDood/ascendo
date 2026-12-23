@@ -1,3 +1,4 @@
+import { skill } from '@ascendo/core/presets';
 import { describe, expect, test } from 'vitest';
 
 import { EmptyGroupError, groupCaseFiles, GroupConfigPlacementError } from './cases.ts';
@@ -84,7 +85,10 @@ describe('group configuration', () => {
 			default: {
 				grader: {
 					enforcement: {
-						maxFailureRate: { failures: 1, per: 3 },
+						plugin: {
+							maxFailureRate: { failures: 1, per: 3 },
+							minResolutionRate: { resolved: 6, per: 8 },
+						},
 						pin: { maxEffectDrop: { passes: 6, per: 4 } },
 					},
 				},
@@ -95,8 +99,8 @@ describe('group configuration', () => {
 			{
 				grader: {
 					zeroOnFailure: true,
-					maxFailureRate: null,
-					limitSource: null,
+					reliability: null,
+					resolution: null,
 					comparisons: defaults,
 				},
 				judge: { votes: 3 },
@@ -110,7 +114,9 @@ describe('group configuration', () => {
 		const resumed = parsePrompt({
 			role: 'target',
 			after: 'intake/greet',
-			grader: { enforcement: { maxFailureRate: null, pin: { maxPassRateDrop: null } } },
+			grader: {
+				enforcement: { plugin: { minPassRate: null }, pin: { maxPassRateDrop: null } },
+			},
 		});
 		const file = '+cases/tracker/search/issues/stale/+prompt.md';
 		const grading = inheritGrading(parentGrading('tracker/search/issues/stale'), resumed, file);
@@ -126,17 +132,22 @@ describe('group configuration', () => {
 		expect(grading).toStrictEqual({
 			grader: {
 				zeroOnFailure: false,
-				maxFailureRate: null,
-				limitSource: file,
+				reliability: { policy: 'minPassRate', source: file, limit: null },
+				resolution: {
+					policy: 'minResolutionRate',
+					source: tracker,
+					limit: { resolved: 3, per: 4 },
+				},
 				comparisons: caseComparisons,
 			},
 			judge: { votes: 5 },
 		});
 
 		const check = '+cases/tracker/search/issues/stale/+graders/check.ts';
+		const { used } = skill({ name: 'refund' });
 		const { default: grader } = GraderModule.parse({
 			default: {
-				check: () => ({ score: 1 }),
+				check: used,
 				zeroOnFailure: true,
 				enforcement: { pin: { maxEffectDrop: null } },
 			},
@@ -146,8 +157,12 @@ describe('group configuration', () => {
 			cache: true,
 			weight: 1,
 			zeroOnFailure: true,
-			maxFailureRate: null,
-			limitSource: file,
+			reliability: { policy: 'minPassRate', source: file, limit: null },
+			resolution: {
+				policy: 'minResolutionRate',
+				source: tracker,
+				limit: { resolved: 3, per: 4 },
+			},
 			comparisons: { ...caseComparisons, maxEffectDrop: { source: check, limit: null } },
 		});
 
@@ -158,7 +173,7 @@ describe('group configuration', () => {
 				JudgeFields.parse({
 					votes: 1,
 					enforcement: {
-						maxFailureRate: { failures: 0, per: 3 },
+						plugin: { minPassRate: { passes: 2, per: 6 }, minResolutionRate: null },
 						baseline: { minPassRateChange: { passes: -3, per: 9 } },
 						pin: { maxPassRateDrop: { passes: 0, per: 5 } },
 					},
@@ -168,8 +183,8 @@ describe('group configuration', () => {
 		).toStrictEqual({
 			weight: 1,
 			zeroOnFailure: false,
-			maxFailureRate: { failures: 0, per: 1 },
-			limitSource: judge,
+			reliability: { policy: 'minPassRate', source: judge, limit: { passes: 1, per: 3 } },
+			resolution: { policy: 'minResolutionRate', source: judge, limit: null },
 			comparisons: {
 				...caseComparisons,
 				minPassRateChange: { source: judge, limit: { passes: -1, per: 3 } },
@@ -182,8 +197,16 @@ describe('group configuration', () => {
 		expect(inheritGrading(parentGrading('tracker/open'), prompt, 'open.md')).toStrictEqual({
 			grader: {
 				zeroOnFailure: true,
-				maxFailureRate: { failures: 1, per: 3 },
-				limitSource: tracker,
+				reliability: {
+					policy: 'maxFailureRate',
+					limit: { failures: 1, per: 3 },
+					source: tracker,
+				},
+				resolution: {
+					policy: 'minResolutionRate',
+					source: tracker,
+					limit: { resolved: 3, per: 4 },
+				},
 				comparisons: groupComparisons,
 			},
 			judge: { votes: 2 },
@@ -192,8 +215,8 @@ describe('group configuration', () => {
 		expect(inheritGrading(parentGrading('tracker-x/open'), prompt, 'open.md')).toStrictEqual({
 			grader: {
 				zeroOnFailure: true,
-				maxFailureRate: null,
-				limitSource: null,
+				reliability: null,
+				resolution: null,
 				comparisons: defaults,
 			},
 			judge: { votes: 2 },
@@ -209,7 +232,7 @@ describe('group configuration', () => {
 		{ judge: { weight: 2 } },
 		{ grader: { zeroOnFailure: 'false' } },
 		// oxlint-disable-next-line no-restricted-globals -- Explicit undefined must fail validation.
-		{ grader: { enforcement: { maxFailureRate: undefined } } },
+		{ grader: { enforcement: { plugin: { maxFailureRate: undefined } } } },
 		// oxlint-disable-next-line no-restricted-globals -- Explicit undefined must fail validation.
 		{ grader: { enforcement: { pin: { maxEffectDrop: undefined } } } },
 		// oxlint-disable-next-line no-restricted-globals -- Explicit undefined must fail validation.

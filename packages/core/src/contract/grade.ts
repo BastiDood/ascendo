@@ -1,6 +1,9 @@
+import type { GraderEnforcement } from './enforcement.ts';
 import type { SuiteRuntime } from './runtimes.ts';
 import type { Database, Servers } from './servers.ts';
 import type { Trace } from './trace.ts';
+
+export type { FailureRate, PassRate, GraderEnforcement, ResolutionRate } from './enforcement.ts';
 
 /** Whether a trigger is a skill or an agent. A command is a skill. */
 export type TriggerKind = 'skill' | 'agent';
@@ -17,7 +20,17 @@ export interface WorkspaceChange {
 	readonly status: 'created' | 'modified' | 'deleted';
 }
 
+/** A read-only view of the regular files at one Session boundary. */
+export interface WorkspaceView {
+	readonly exists: (path: string) => Promise<boolean>;
+	/** Missing files give `undefined`. Invalid UTF-8 or a NUL byte gives `null`. I/O errors reject. */
+	readonly readText: (path: string) => Promise<string | null | undefined>;
+}
+
 export interface Workspace {
+	readonly initial: WorkspaceView;
+	readonly start: WorkspaceView;
+	readonly end: WorkspaceView;
 	/** The copy of the final workspace in the results directory. */
 	readonly root: string;
 	/** Paths whose content hash differs between the start and the end of the run. */
@@ -34,37 +47,10 @@ export interface GradeContext {
 }
 
 export interface Score {
+	readonly value: boolean | number | null;
 	/** From 0 to 1. */
 	readonly score: number;
 	readonly rationale?: string;
-}
-
-/** Exact upper bound on the share of Plugin Runs that can fail a Grader. */
-export interface FailureRate {
-	readonly failures: number;
-	readonly per: number;
-}
-
-/** Exact pass-rate change or drop expressed as a fraction. */
-export interface PassRate {
-	readonly passes: number;
-	readonly per: number;
-}
-
-/** Each limit inherits independently. Null clears that limit. */
-export interface GraderEnforcement {
-	/** The largest allowed share of Plugin Runs with a Grader score below 1. */
-	readonly maxFailureRate?: FailureRate | null;
-	readonly baseline?: {
-		/** The smallest allowed Plugin pass rate minus Baseline pass rate. */
-		readonly minPassRateChange?: PassRate | null;
-	};
-	readonly pin?: {
-		/** The largest allowed drop in Plugin pass rate from the Pin. */
-		readonly maxPassRateDrop?: PassRate | null;
-		/** The largest allowed drop in the Plugin minus Baseline pass-rate change from the Pin. */
-		readonly maxEffectDrop?: PassRate | null;
-	};
 }
 
 export interface GraderSettings {
@@ -84,6 +70,33 @@ export interface Grader extends GraderSettings {
 	 * a grader needs the evidence of the session on every run.
 	 */
 	readonly cache?: boolean;
-	/** Receives only the Run context. The Grader settings apply after the check. */
-	readonly check: (this: undefined, ctx: GradeContext) => Score | Promise<Score>;
+	readonly check: Assertion | Metric;
+}
+
+/** The default export of a Turn's TypeScript assertion. */
+export interface TurnAssertion {
+	readonly cache?: boolean;
+	readonly check: Assertion;
+}
+
+export type Evaluation<T> = T | Promise<T>;
+
+export interface AssertionResult {
+	readonly value: boolean | null;
+	readonly rationale: string;
+}
+
+export interface MetricResult {
+	readonly value: number | null;
+	readonly rationale: string;
+}
+
+export interface Assertion {
+	readonly kind: 'assertion';
+	readonly evaluate: (context: GradeContext) => Evaluation<AssertionResult>;
+}
+
+export interface Metric {
+	readonly kind: 'metric';
+	readonly evaluate: (context: GradeContext) => Evaluation<MetricResult>;
 }

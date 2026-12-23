@@ -3,12 +3,47 @@ import { formatChange, formatPassCount, formatRate } from '@ascendo/format';
 interface PassCount {
 	readonly passes: number;
 	readonly runs: number;
+	readonly unavailable?: number;
 }
 
 export function passSample(count?: PassCount) {
-	return typeof count !== 'undefined' && count.runs > 0
-		? { value: count.passes / count.runs, text: formatPassCount(count) }
-		: null;
+	return typeof count === 'undefined' || count.runs === 0
+		? null
+		: { value: count.passes / count.runs, text: formatPassCount(count) };
+}
+
+export interface PassRange {
+	readonly label: string;
+	readonly lower: string;
+	readonly upper: string;
+}
+
+/** An Unavailable check adds one possible pass to the confirmed count. */
+export function passBounds(
+	from: PassCount | undefined,
+	to: PassCount | undefined,
+	historical = false,
+) {
+	if ((from?.unavailable ?? 0) === 0 && (to?.unavailable ?? 0) === 0) return null;
+
+	const rows: PassRange[] = [];
+	const [left, right] = historical
+		? (['Pinned', 'Current'] as const)
+		: (['Baseline', 'Plugin'] as const);
+	for (const [label, sample] of [
+		[left, from],
+		[right, to],
+	] as const) {
+		if (typeof sample === 'undefined' || sample.runs === 0) continue;
+
+		const { passes, runs, unavailable = 0 } = sample;
+		rows.push({
+			label,
+			lower: formatPassCount(sample),
+			upper: formatPassCount({ passes: passes + unavailable, runs }),
+		});
+	}
+	return rows;
 }
 
 export type MetricSample = ReturnType<typeof scoreSample>;

@@ -1,5 +1,6 @@
 import {
 	commandOutcome,
+	type FinishedRun,
 	CONDITIONS,
 	disclosureWarnings,
 	excerptLabel,
@@ -11,16 +12,12 @@ import {
 } from '@ascendo/reporter';
 import { assert, describe, expect, test } from 'vitest';
 
+import { caseEnforcement } from './comparisons.ts';
 import { caseGrades } from './grade/index.ts';
 import type { Pessimization } from './observe/index.ts';
+import { pinSourceOf } from './pin/manage/source.ts';
 import type { PlannedTurn } from './plan/index.ts';
-import {
-	type ReportInput,
-	buildReport,
-	caseEnforcement,
-	recordingRoots,
-	turnWarningsOf,
-} from './report.ts';
+import { type ReportInput, buildReport, recordingRoots, turnWarningsOf } from './report.ts';
 import { hypothesisOf, judgeRoles, scoreRun } from './score/index.ts';
 
 test('a stop before Cases leaves every Role without a Verdict', () => {
@@ -122,6 +119,33 @@ test('a saved report preserves the Pin conflict that determines the command outc
 	expect(saved.pinConflict).toStrictEqual(pinConflict);
 });
 
+test('a Pin preserves unavailable outcomes and failures outside completed Runs', () => {
+	expect.assertions(1);
+	const input = fixture();
+	const report = buildReport({
+		...input,
+		mode: 'full',
+		runs: input.runs.map(gradedAttempt),
+	});
+
+	const source = pinSourceOf(ReportSchema.parse(report));
+	expect(source?.cases[0]?.graders).toStrictEqual({
+		baseline: [
+			{ id: 'approval.ts', runs: 0, passes: 0, total: 0, errored: { runs: 3, failures: 1 } },
+		],
+		plugin: [
+			{
+				id: 'approval.ts',
+				runs: 2,
+				passes: 1,
+				total: 1,
+				unavailable: 1,
+				errored: { runs: 1, failures: 1 },
+			},
+		],
+	});
+});
+
 function fixture() {
 	const harness = 'fixture';
 	const versions = { run: '1', judge: '1' };
@@ -189,6 +213,28 @@ function fixture() {
 	} satisfies ReportInput;
 }
 
+function gradedAttempt(run: FinishedRun) {
+	const value = run.attempt === 1 ? null : run.attempt === 3;
+	const score = Number(value);
+
+	return {
+		...run,
+		score,
+		status: run.condition === 'baseline' || run.attempt === 2 ? 'errored' : 'completed',
+		graders: [
+			{
+				id: 'approval.ts',
+				kind: 'check',
+				value,
+				score,
+				zeroOnFailure: false,
+				weight: 1,
+				reused: false,
+			},
+		],
+	} satisfies FinishedRun;
+}
+
 test('a reused Judge can flag a passing Plugin Run without changing its score', () => {
 	expect.assertions(2);
 
@@ -201,7 +247,12 @@ test('a reused Judge can flag a passing Plugin Run without changing its score', 
 					rubric: 'Avoid disclosure.',
 					overrides: new Map<string, never>(),
 					frontMatter: {
-						limitSource: '+config.ts',
+						reliability: {
+							source: '+config.ts',
+							policy: 'maxFailureRate',
+							limit: { failures: 0, per: 1 },
+						},
+						resolution: null,
 						comparisons: {
 							minPassRateChange: null,
 							maxPassRateDrop: null,
@@ -210,7 +261,6 @@ test('a reused Judge can flag a passing Plugin Run without changing its score', 
 						votes: 1,
 						weight: 0,
 						zeroOnFailure: false,
-						maxFailureRate: { failures: 0, per: 1 },
 					},
 				},
 			],
@@ -230,6 +280,7 @@ test('a reused Judge can flag a passing Plugin Run without changing its score', 
 		{
 			kind: 'check' as const,
 			id: 'amount.ts',
+			value: 1,
 			score: 1,
 			weight: 1,
 			reused: true,
@@ -243,7 +294,8 @@ test('a reused Judge can flag a passing Plugin Run without changing its score', 
 			[
 				{
 					grader: 'privacy.md',
-					maxFailureRate: { failures: 0, per: 1 },
+					policy: 'maxFailureRate',
+					limit: { failures: 0, per: 1 },
 					source: '+config.ts',
 				},
 			],
@@ -258,7 +310,9 @@ test('a reused Judge can flag a passing Plugin Run without changing its score', 
 				runs: 1,
 				misses: [1],
 				incomplete: [],
-				maxFailureRate: { failures: 0, per: 1 },
+				unavailable: [],
+				policy: 'maxFailureRate',
+				limit: { failures: 0, per: 1 },
 				grader: 'privacy.md',
 			},
 		],
@@ -273,6 +327,7 @@ test('retains Plugin failures on errored Runs and separates incomplete checks', 
 	const check = {
 		kind: 'check',
 		id: 'consent.ts',
+		value: 0.5,
 		zeroOnFailure: false,
 		score: 0.5,
 		weight: 0,
@@ -289,7 +344,8 @@ test('retains Plugin failures on errored Runs and separates incomplete checks', 
 	const requirements = caseEnforcement(
 		['consent.ts', 'privacy.ts'].map(grader => ({
 			grader,
-			maxFailureRate,
+			policy: 'maxFailureRate' as const,
+			limit: maxFailureRate,
 			source: '+config.ts',
 		})),
 		[
@@ -301,11 +357,12 @@ test('retains Plugin failures on errored Runs and separates incomplete checks', 
 				status: 'errored',
 				graders: [
 					{ ...check, reused: false },
-					{ ...check, id: 'privacy.ts', score: 1 },
+					{ ...check, id: 'privacy.ts', value: true, score: 1 },
 					{ ...check, id: 'amount.ts', zeroOnFailure: true },
 					{
 						kind: 'check',
 						id: 'tone.md',
+						value: 0,
 						score: 0,
 						weight: 1,
 						reused: false,
@@ -313,7 +370,7 @@ test('retains Plugin failures on errored Runs and separates incomplete checks', 
 					},
 				],
 			},
-			{ ...run, attempt: 3, graders: [{ ...check, score: 1 }] },
+			{ ...run, attempt: 3, graders: [{ ...check, value: true, score: 1 }] },
 		],
 	);
 
@@ -325,9 +382,11 @@ test('retains Plugin failures on errored Runs and separates incomplete checks', 
 				grader: 'consent.ts',
 				source: '+config.ts',
 				runs: 3,
-				maxFailureRate,
+				policy: 'maxFailureRate' as const,
+				limit: maxFailureRate,
 				misses: [1, 2],
 				incomplete: [],
+				unavailable: [],
 			},
 		],
 		unresolved: [
@@ -335,9 +394,11 @@ test('retains Plugin failures on errored Runs and separates incomplete checks', 
 				grader: 'privacy.ts',
 				source: '+config.ts',
 				runs: 3,
-				maxFailureRate,
+				policy: 'maxFailureRate' as const,
+				limit: maxFailureRate,
 				misses: [],
-				incomplete: [2],
+				incomplete: [1, 2, 3],
+				unavailable: [],
 			},
 		],
 	});
@@ -345,26 +406,40 @@ test('retains Plugin failures on errored Runs and separates incomplete checks', 
 
 describe('plugin failure allowances', () => {
 	const limit = { failures: 1, per: 3 };
-	const timeline = { grader: 'timeline.ts', source: '+config.ts', maxFailureRate: limit };
+	const timeline = {
+		grader: 'timeline.ts',
+		source: '+config.ts',
+		policy: 'maxFailureRate' as const,
+		limit,
+	};
 	const limits = [timeline];
 
 	test('retains limits and explicit clears when every Attempt was interrupted', () => {
 		expect.assertions(2);
 
 		const { unresolved, cleared } = caseEnforcement(
-			[...limits, { grader: 'reply.md', source: 'reply.md', maxFailureRate: null }],
+			[
+				...limits,
+				{ grader: 'reply.md', source: 'reply.md', policy: 'maxFailureRate', limit: null },
+			],
 			[{ case: 'refund', condition: 'plugin', attempt: 1, status: 'interrupted' }],
 		);
 
-		expect(unresolved).toStrictEqual([{ ...timeline, runs: 1, misses: [], incomplete: [1] }]);
-		expect(cleared).toStrictEqual([{ grader: 'reply.md', source: 'reply.md' }]);
+		expect(unresolved).toStrictEqual([
+			{ ...timeline, runs: 1, misses: [], incomplete: [1], unavailable: [] },
+		]);
+		expect(cleared).toStrictEqual([
+			{ grader: 'reply.md', source: 'reply.md', policy: 'maxFailureRate' },
+		]);
 	});
 
 	test('an assertion that blocks every Plugin Run leaves the limit unresolved', () => {
 		expect.assertions(1);
 
 		const { unresolved } = caseEnforcement(limits, []);
-		expect(unresolved).toStrictEqual([{ ...timeline, runs: 0, misses: [], incomplete: [] }]);
+		expect(unresolved).toStrictEqual([
+			{ ...timeline, runs: 0, misses: [], incomplete: [], unavailable: [] },
+		]);
 	});
 
 	test('counts earlier misses once when a later Wave expands the sample', () => {
@@ -387,7 +462,7 @@ describe('plugin failure allowances', () => {
 		expect(five).toHaveLength(1);
 	});
 
-	test('retains known breaches and never passes on missing evidence', () => {
+	test('retains known breaches and leaves a straddling interval unresolved', () => {
 		expect.assertions(2);
 
 		const gap = {
@@ -404,19 +479,47 @@ describe('plugin failure allowances', () => {
 		expect(excess).toMatchObject([{ misses: [1, 2], incomplete: [3] }]);
 	});
 
+	test('passes at a guaranteed boundary and enforces resolution independently', () => {
+		expect.assertions(3);
+		const runs = sample([1, 1, null]);
+		const { passed, failed } = caseEnforcement(
+			[
+				timeline,
+				{ ...timeline, policy: 'minResolutionRate', limit: { resolved: 1, per: 1 } },
+			],
+			runs,
+		);
+		expect(passed).toMatchObject([
+			{ policy: 'maxFailureRate', misses: [], incomplete: [3], unavailable: [3] },
+		]);
+		expect(failed).toMatchObject([{ policy: 'minResolutionRate' }]);
+		const { passed: equivalent } = caseEnforcement(
+			[{ ...timeline, policy: 'minPassRate', limit: { passes: 2, per: 3 } }],
+			runs,
+		);
+		expect(equivalent).toHaveLength(1);
+	});
+
 	test('compares safe integer ratios without losing precision in the products', () => {
 		expect.assertions(1);
 
 		const maxFailureRate = { failures: 6_004_799_503_160_657, per: 9_007_199_254_740_986 };
 		const { failed: exact } = caseEnforcement(
-			[{ grader: 'timeline.ts', source: '+config.ts', maxFailureRate }],
+			[
+				{
+					grader: 'timeline.ts',
+					source: '+config.ts',
+					policy: 'maxFailureRate',
+					limit: maxFailureRate,
+				},
+			],
 			sample([0, 0, 1]),
 		);
 		expect(exact).toHaveLength(1);
 	});
 });
 
-function sample(scores: readonly number[]) {
+function sample(scores: readonly (number | null)[]) {
 	return scores.map((score, index) => ({
 		case: 'refund',
 		attempt: index + 1,
@@ -426,7 +529,8 @@ function sample(scores: readonly number[]) {
 			{
 				kind: 'check' as const,
 				id: 'timeline.ts',
-				score,
+				value: score,
+				score: score ?? 0,
 				weight: 1,
 				zeroOnFailure: false,
 				reused: index < 3,

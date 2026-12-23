@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { comparisonOf, passSample, scoreSample } from './metrics.ts';
+import { comparisonOf, passBounds, passSample, scoreSample } from './metrics.ts';
 
 describe('case comparisons', () => {
 	test('omits missing observations and keeps a measured zero', () => {
@@ -42,5 +42,24 @@ describe('case comparisons', () => {
 			const to = scoreSample(0);
 			expect(comparisonOf({ from, to })).toStrictEqual({ from, to });
 		}
+	});
+
+	test('the Pass Rate stays compact when the range spans all Completed Runs', () => {
+		expect.assertions(3);
+		const partial = { passes: 2, runs: 8, unavailable: 3 };
+		const unknown = { passes: 0, runs: 3, unavailable: 3 };
+		expect(passSample(partial)).toStrictEqual({ value: 0.25, text: '2/8' });
+		expect(passBounds(partial, unknown)).toStrictEqual([
+			{ label: 'Baseline', lower: '2/8', upper: '5/8' },
+			{ label: 'Plugin', lower: '0/3', upper: '3/3' },
+		]);
+		expect(passBounds({ passes: 0, runs: 3 }, { passes: 3, runs: 3 })).toBeNull();
+	});
+
+	test('pin comparisons label a single uncertain observation by its source', () => {
+		expect.assertions(1);
+		expect(
+			passBounds({ passes: 1, runs: 3, unavailable: 1 }, { passes: 0, runs: 0 }, true),
+		).toStrictEqual([{ label: 'Pinned', lower: '1/3', upper: '2/3' }]);
 	});
 });

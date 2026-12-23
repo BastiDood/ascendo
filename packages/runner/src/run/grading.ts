@@ -14,7 +14,7 @@ import {
 	databaseEvidence,
 	GraderError,
 	prepareEvidence,
-	Score,
+	SCORE,
 	scrubJudgement,
 	scrubScore,
 	StoredJudgement,
@@ -32,6 +32,7 @@ import { readDatabase } from './snapshot.ts';
 import { sortVersions } from './stale.ts';
 import { Store, type StoredEntry, WITHHELD } from './store.ts';
 import { createTrace } from './trace/index.ts';
+import { workspaceOf } from './workspace.ts';
 
 interface GradeJob extends Pick<Chain<Case>, 'voteOrder'> {
 	readonly recording?: TurnJob<Turn>;
@@ -152,7 +153,7 @@ async function evaluate(graded: GradeTarget) {
 		const digest = await invocation.codeDigests.checks.get(job.subject).get(id);
 		const { value, reused } = await readOrFill(
 			graded,
-			{ digest, schema: Score, scrub: scrubScore },
+			{ digest, schema: SCORE, scrub: scrubScore },
 			check,
 		);
 		return { kind: 'check' as const, id, ...value, reused };
@@ -191,9 +192,10 @@ async function openContext(
 	disposables: AsyncDisposableStack,
 ) {
 	const { changes } = evidenceOf(entry);
-	const [{ trace, servers }, root] = await Promise.all([
+	const [{ trace, servers }, root, origin] = await Promise.all([
 		session(),
 		finals.open(entry, start, disposables),
+		finals.startOf(start),
 	]);
 	const images = await Promise.all(
 		servers.map(async id => [id, await snapshots.get(id)] as const),
@@ -211,7 +213,7 @@ async function openContext(
 	return {
 		runtime,
 		trace,
-		workspace: { root, changes },
+		workspace: workspaceOf(start, root, changes, origin),
 		db: Object.fromEntries(databases),
 	} satisfies GradeContext;
 }

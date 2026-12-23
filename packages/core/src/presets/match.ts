@@ -4,6 +4,8 @@ import type { StandardSchemaV1 } from '@standard-schema/spec';
 import type { PartialDeep } from 'type-fest';
 import { z } from 'zod';
 
+import { AscendoError } from '#errors.ts';
+
 export type Predicate<T> = (value: T) => boolean;
 
 /**
@@ -38,9 +40,27 @@ const VALIDATOR = z.transform((standard: Validator | null | undefined) => {
 	}
 });
 
-export interface Bounds {
-	readonly min: number;
-	readonly max: number;
+const COUNT = z.int().nonnegative();
+const COUNT_EXPECTATION = z.union([
+	COUNT,
+	z.strictObject({ min: COUNT.exactOptional(), max: COUNT.exactOptional() }),
+]);
+
+/** Parse once when a Suite constructs a count assertion. */
+export function parseTimes(times: Times) {
+	let expected: Times;
+	try {
+		expected = COUNT_EXPECTATION.parse(times);
+	} catch (error) {
+		throw new AscendoError(
+			'Use a nonnegative integer or a range with `min` or `max` for `times`.',
+			{ cause: error },
+		);
+	}
+
+	const { min, max } = boundsOf(expected);
+	if (min > max) throw new AscendoError('The `max` count must be at least `min`.');
+	return expected;
 }
 
 /** An absent `times` means at least once. An absent bound of a range is open. */
@@ -49,6 +69,16 @@ export function boundsOf(times?: Times) {
 
 	const { min = 0, max = Number.POSITIVE_INFINITY } = times ?? { min: 1 };
 	return { min, max } satisfies Bounds;
+}
+
+export function requireCondition(expected: unknown) {
+	if (typeof validatorOf(expected) !== 'undefined') return;
+	parsePredicate(expected, 'Use a predicate or Standard Schema for `satisfies`.');
+}
+
+export interface Bounds {
+	readonly min: number;
+	readonly max: number;
 }
 
 export function withinBounds(count: number, { min, max }: Bounds) {
@@ -75,7 +105,7 @@ export async function match(
 	if (typeof standard !== 'undefined') return await matchSchema(path, value, standard);
 
 	if (typeof expected === 'function') {
-		const predicate = parseExpectation(PREDICATE, expected);
+		const predicate = parsePredicate(expected);
 		return predicate(value) ? [] : [issue(path, `${show(value)} fails the predicate`)];
 	}
 
@@ -89,19 +119,6 @@ export async function match(
 		: [issue(path, `expected ${show(expected)}, got ${show(value)}`)];
 }
 
-async function matchSchema(path: Path, value: unknown, standard: Validator) {
-	const { issues = [] } = await standard.validate(value);
-	return issues.map(({ message, path: inner = [] }) =>
-		issue(
-			[
-				...path,
-				...inner.map(segment => (typeof segment === 'object' ? segment.key : segment)),
-			],
-			message,
-		),
-	);
-}
-
 async function matchArray(path: Path, value: unknown, expected: readonly unknown[]) {
 	if (!Array.isArray(value)) return [issue(path, `expected an array, got ${show(value)}`)];
 	if (value.length !== expected.length) {
@@ -109,7 +126,9 @@ async function matchArray(path: Path, value: unknown, expected: readonly unknown
 	}
 
 	const nested = await Promise.all(
-		expected.map(async (item, index) => await match(value[index], item, [...path, index])),
+		expected
+			.values()
+			.map(async (item, index) => await match(value[index], item, [...path, index])),
 	);
 	return nested.flat();
 }
@@ -124,38 +143,13 @@ async function matchRecord(
 	}
 
 	const nested = await Promise.all(
-		expected.map(async ([key, item]) => {
+		expected.values().map(async ([key, item]) => {
 			// An inherited name such as `constructor` is no key of the value.
 			const field = Object.getOwnPropertyDescriptor(value, key);
 			return await match(field?.value, item, [...path, key]);
 		}),
 	);
 	return nested.flat();
-}
-
-function issue(path: Path, message: string) {
-	return path.length === 0 ? message : `${formatPath(path)}: ${message}`;
-}
-
-function formatPath(path: Path) {
-	return path
-		.map((key, index) => {
-			if (typeof key === 'number') return `[${key}]`;
-			return index === 0 ? String(key) : `.${String(key)}`;
-		})
-		.join('');
-}
-
-/** An input can hold a whole file. Most candidates that fail are never shown. */
-const RENDERING = {
-	depth: 2,
-	breakLength: Number.POSITIVE_INFINITY,
-	maxStringLength: 1000,
-	maxArrayLength: 10,
-} as const;
-
-function show(value: unknown) {
-	return inspect(value, RENDERING);
 }
 
 function validatorOf(value: unknown) {
@@ -174,3 +168,51 @@ function parseExpectation<T>(shape: z.ZodType<T>, value: unknown) {
 		throw new TypeError('Invalid expectation.', { cause: error });
 	}
 }
+
+async function matchSchema(path: Path, value: unknown, standard: Validator) {
+	const { issues = [] } = await standard.validate(value);
+	return issues.map(({ message, path: inner = [] }) =>
+		issue(
+			[
+				...path,
+				...inner
+					.values()
+					.map(segment => (typeof segment === 'object' ? segment.key : segment)),
+			],
+			message,
+		),
+	);
+}
+
+export function parsePredicate(predicate: unknown, message = 'Expected a predicate.') {
+	try {
+		return PREDICATE.parse(predicate);
+	} catch (error) {
+		throw new AscendoError(message, { cause: error });
+	}
+}
+
+function issue(path: Path, message: string) {
+	return path.length === 0 ? message : `${formatPath(path)}: ${message}`;
+}
+
+function formatPath(path: Path) {
+	return path
+		.map((key, index) => {
+			if (typeof key === 'number') return `[${key}]`;
+			return index === 0 ? String(key) : `.${String(key)}`;
+		})
+		.join('');
+}
+
+function show(value: unknown) {
+	return inspect(value, RENDERING);
+}
+
+/** An input can hold a whole file. Most candidates that fail are never shown. */
+const RENDERING = {
+	depth: 2,
+	breakLength: Number.POSITIVE_INFINITY,
+	maxStringLength: 1000,
+	maxArrayLength: 10,
+} as const;

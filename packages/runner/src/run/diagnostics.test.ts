@@ -3,8 +3,8 @@ import { assert, describe, expect, test } from 'vitest';
 
 import { compareCases, summarize, summarizeCases, type ScoredRun } from './score/index.ts';
 
-const skill = { plugin: 'p', kind: 'skill', name: 'triage' } as const;
-const details = { passes: 3, finished: 6, triggers: { expected: [], unexpected: [] } };
+const SKILL = { plugin: 'p', kind: 'skill', name: 'triage' } as const;
+const DETAILS = { passes: 3, finished: 6, triggers: { expected: [], unexpected: [] } };
 
 describe(graderComparisons, () => {
 	test('rounds each value in Changes Since Pin once after subtracting the exact effects', () => {
@@ -39,7 +39,9 @@ describe(graderComparisons, () => {
 			},
 		] as const;
 		const enforcement = { ...entry.enforcement, comparisons };
-		expect(graderComparisons({ ...entry, enforcement })).toStrictEqual([{ id: 'refund.ts' }]);
+		expect(graderComparisons({ ...entry, enforcement })).toStrictEqual([
+			{ id: 'refund.ts', allowances: [] },
+		]);
 	});
 
 	test('compares gains across different Run counts and keeps partial credit distinct', () => {
@@ -118,13 +120,15 @@ describe(graderComparisons, () => {
 			grader: 'approval.ts',
 			source: '+config.ts',
 			runs: 3,
-			maxFailureRate: { failures: 0, per: 1 },
+			policy: 'maxFailureRate' as const,
+			limit: { failures: 0, per: 1 },
+			unavailable: [2],
 			misses: [1],
 			incomplete: [2, 3],
 		};
 		const enforcement = { cleared: [], passed: [], failed: [finding], unresolved: [] };
 		expect(graderComparisons({ ...entry, enforcement })).toStrictEqual([
-			{ id: 'approval.ts', allowance: { ...finding, decision: 'failed' } },
+			{ id: 'approval.ts', allowances: [{ ...finding, decision: 'failed' }] },
 		]);
 	});
 
@@ -138,10 +142,10 @@ describe(graderComparisons, () => {
 		};
 		const empty = summary('refund', [], []);
 		expect(graderComparisons({ ...empty, baseline: side })).toStrictEqual([
-			{ id: 'amount.ts', baseline: measured },
+			{ id: 'amount.ts', allowances: [], baseline: measured },
 		]);
 		expect(graderComparisons({ ...empty, plugin: side })).toStrictEqual([
-			{ id: 'amount.ts', plugin: measured },
+			{ id: 'amount.ts', allowances: [], plugin: measured },
 		]);
 		expect(graderComparisons({ ...entry, plugin: side, baseline: side })).toMatchObject([
 			{ passRateChange: 0, meanChange: 0 },
@@ -155,7 +159,7 @@ describe(passDrops, () => {
 		const cases = [summary('smaller', [1, 0], [1, 0.9]), summary('larger', [1, 1], [1, 1, 0])];
 		const pin = {
 			cases: {
-				smaller: { runs: 5, total: 4, details },
+				smaller: { runs: 5, total: 4, details: DETAILS },
 				larger: { runs: 3, total: 3 },
 			},
 		};
@@ -192,10 +196,10 @@ describe(pluginReadings, () => {
 					runs: 5,
 					total: 3,
 					details: {
-						...details,
+						...DETAILS,
 						triggers: {
 							expected: [],
-							unexpected: [{ ...skill, fired: 3, firedMean: 1, skippedMean: 0 }],
+							unexpected: [{ ...SKILL, fired: 3, firedMean: 1, skippedMean: 0 }],
 						},
 					},
 				},
@@ -233,7 +237,7 @@ function summary(id: string, baseline: number[], plugin: number[]) {
 		}
 	}
 
-	const cases = summarizeCases([{ id, role: 'target', triggers: [skill] }], runs);
+	const cases = summarizeCases([{ id, role: 'target', triggers: [SKILL] }], runs);
 	const [entry] = compareCases(cases, runs);
 	if (typeof entry === 'undefined') throw new TypeError('Missing Case.');
 	return { ...entry, enforcement: { cleared: [], passed: [], failed: [], unresolved: [] } };

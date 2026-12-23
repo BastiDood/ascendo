@@ -144,12 +144,17 @@ function StopText({ stop }: { stop: NonNullable<Report['stopped']> }) {
 		case 'interrupt':
 			return 'The invocation was interrupted.';
 		case 'rate_limit':
-			return typeof stop.resetsAt === 'undefined' ? (
-				'A usage limit stopped the invocation.'
-			) : (
+			return (
 				<>
-					A usage limit stopped the invocation. It resets{' '}
-					<DateTime value={stop.resetsAt} />.
+					A usage limit stopped the invocation.
+					<Show when={stop.resetsAt} keyed>
+						{reset => (
+							<>
+								{' '}
+								It resets <DateTime value={reset} />.
+							</>
+						)}
+					</Show>
 				</>
 			);
 		case 'error':

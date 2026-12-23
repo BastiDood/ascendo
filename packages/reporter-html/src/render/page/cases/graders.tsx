@@ -1,21 +1,27 @@
 import { formatChange, formatRate } from '@ascendo/format';
 import type { GraderComparison } from '@ascendo/reporter';
+import { Badge } from '@ascendo/ui/badge.tsx';
 import { Change, Shift, SHIFT_GRID } from '@ascendo/ui/charts.tsx';
-import { POPOVER_HEADING } from '@ascendo/ui/popover.tsx';
-import { scoreFill } from '@ascendo/ui/score.tsx';
+import { Pill } from '@ascendo/ui/pill.tsx';
+import { Popover, POPOVER_HEADING, POPOVER_TITLE } from '@ascendo/ui/popover.tsx';
+import { scoreFill, UnavailableMark } from '@ascendo/ui/score.tsx';
+import { TONE_NEUTRAL } from '@ascendo/ui/tone.ts';
 import type { JSX } from '@solidjs/web';
 import { For, Show } from 'solid-js';
 import { cn, tv } from 'tailwind-variants';
 
 import { ComparisonLabel } from '#render/page/ui/comparison.tsx';
 import { COMPARED, PINNED_TO_CURRENT } from '#render/page/ui/labels.ts';
+import { PILL_BUTTON } from '#render/page/ui/marks.ts';
 
 import {
 	changeSample,
 	comparisonOf,
+	passBounds,
 	passSample,
 	scoreSample,
 	type ComparisonProps,
+	type PassRange,
 } from './metrics.ts';
 
 interface GraderProps {
@@ -61,7 +67,7 @@ const GRADER_ROW = cn(
 	'min-h-8 items-center border-t @max-xl/detail:gap-y-2 @max-xl/detail:py-3 @xl/detail:min-h-11',
 );
 const HEADING =
-	'col-span-4 pl-2 @max-xl/detail:col-auto @max-xl/detail:text-left @max-xl/detail:p-0';
+	'col-span-4 pl-2 text-center @max-xl/detail:col-auto @max-xl/detail:p-0 @xl/detail:pl-5';
 
 const COMPARISONS = ['Plugin Effect', 'Baseline', 'Plugin'] as const;
 const CURRENT = ['This Run'] as const;
@@ -104,7 +110,7 @@ export function GraderTable({ id, graders }: GraderProps) {
 					let body: string;
 					let visibility: string;
 					let heading: JSX.Element;
-					let cells: (grader: GraderComparison) => JSX.Element;
+					let cells: (grader: GraderComparison, index: number) => JSX.Element;
 					if (view === 'Changes Since Pin') {
 						rows = history;
 						heading = (
@@ -131,10 +137,14 @@ export function GraderTable({ id, graders }: GraderProps) {
 								</fieldset>
 							</div>
 						);
-						cells = grader => (
+						cells = (grader, index) => (
 							<For each={COMPARISONS}>
 								{comparison => (
-									<HistoricalCells grader={grader} comparison={comparison} />
+									<HistoricalCells
+										id={`pass-rate-${comparison}-${index}-${id}`}
+										grader={grader}
+										comparison={comparison}
+									/>
 								)}
 							</For>
 						);
@@ -161,8 +171,9 @@ export function GraderTable({ id, graders }: GraderProps) {
 								/>
 							</Show>
 						);
-						cells = grader => (
+						cells = (grader, index) => (
 							<SampleCells
+								id={`pass-rate-current-${index}-${id}`}
 								from={grader.baseline}
 								to={grader.plugin}
 								change={grader}
@@ -217,7 +228,7 @@ export function GraderTable({ id, graders }: GraderProps) {
 									</thead>
 									<tbody class={body}>
 										<For each={rows}>
-											{grader => (
+											{(grader, index) => (
 												<tr class={GRADER_ROW}>
 													<th
 														scope="row"
@@ -225,7 +236,7 @@ export function GraderTable({ id, graders }: GraderProps) {
 													>
 														<GraderName grader={grader} />
 													</th>
-													{cells(grader)}
+													{cells(grader, index())}
 												</tr>
 											)}
 										</For>
@@ -241,9 +252,11 @@ export function GraderTable({ id, graders }: GraderProps) {
 }
 
 function HistoricalCells({
+	id,
 	grader,
 	comparison,
 }: {
+	id: string;
 	grader: GraderComparison;
 	comparison: (typeof COMPARISONS)[number];
 }) {
@@ -253,6 +266,7 @@ function HistoricalCells({
 		const condition = comparison === 'Baseline' ? 'baseline' : 'plugin';
 		return (
 			<SampleCells
+				id={id}
 				comparison={comparison}
 				from={pinned?.[condition]}
 				to={grader[condition]}
@@ -298,7 +312,17 @@ function GraderName({ grader }: { grader: GraderComparison }) {
 }
 
 function GraderDot({ grader: { id, plugin } }: { grader: GraderComparison }) {
-	const mean = plugin?.mean;
+	const { mean, unavailable = 0, runs } = plugin ?? {};
+	if (unavailable > 0 && unavailable === runs) {
+		const label = `${id} \u00B7 Check Evidence Unavailable in ${unavailable} Plugin Runs`;
+		return (
+			<span class="inline-flex" title={label}>
+				<UnavailableMark />
+				<span class="sr-only">{label}</span>
+			</span>
+		);
+	}
+
 	let fill: string;
 	let label: string;
 	if (typeof mean === 'undefined') {
@@ -308,13 +332,17 @@ function GraderDot({ grader: { id, plugin } }: { grader: GraderComparison }) {
 		fill = scoreFill(mean);
 		label = `Plugin Mean Score ${formatRate(mean)}`;
 	}
+	if (unavailable > 0) label += ` \u00B7 ${unavailable} Unavailable`;
 
 	return <span title={`${id} · ${label}`} class={cn('size-2.5 shrink-0 rounded-full', fill)} />;
 }
 
-function SampleCells({ from, to, change, comparison }: SampleCellsProps) {
+function SampleCells({ id, from, to, change, comparison }: SampleCellsProps) {
 	const historical = typeof comparison !== 'undefined';
 	const { meanChange, passRateChange } = change ?? {};
+	const bounds = passBounds(from, to, historical);
+	let delta: number | undefined;
+	if (bounds === null) delta = passRateChange;
 
 	return (
 		<>
@@ -331,10 +359,73 @@ function SampleCells({ from, to, change, comparison }: SampleCellsProps) {
 					historical={historical}
 					from={passSample(from)}
 					to={passSample(to)}
-					delta={passRateChange}
+					delta={delta}
 				/>
+				<Show when={bounds} keyed>
+					{rows => (
+						<PassRateDetails id={id} rows={rows} passRateChange={passRateChange} />
+					)}
+				</Show>
 			</td>
 		</>
+	);
+}
+
+interface PassRateDetailsProps {
+	readonly id: string;
+	readonly rows: readonly PassRange[];
+	readonly passRateChange: number | undefined;
+}
+
+function PassRateDetails({ id, rows, passRateChange }: PassRateDetailsProps) {
+	return (
+		<Popover
+			id={id}
+			label="Show Possible Pass Rates"
+			class={cn(
+				PILL_BUTTON,
+				'col-start-4 ms-1.25 justify-self-stretch @max-xl/detail:ms-0.5',
+			)}
+			trigger={
+				<Badge
+					class={cn(TONE_NEUTRAL, 'w-full justify-center rounded-md px-1 py-1')}
+					title="Possible Pass Rates"
+				>
+					<UnavailableMark />
+				</Badge>
+			}
+		>
+			<div class={POPOVER_TITLE}>Possible Pass Rates</div>
+			<div class="text-xs tabular-nums">
+				<div class="flex flex-wrap gap-2">
+					<For each={rows}>
+						{({ label, lower, upper }) => (
+							<Pill kind={label} tone="neutral">
+								<span class="text-muted-foreground">{lower}</span>
+								<span
+									aria-hidden="true"
+									class="icon-[lucide--arrow-right] text-muted-foreground"
+								/>
+								<span class="sr-only">to</span>
+								<span class="font-semibold">{upper}</span>
+							</Pill>
+						)}
+					</For>
+				</div>
+				<Show
+					when={typeof passRateChange === 'undefined' ? null : { delta: passRateChange }}
+					keyed
+				>
+					{change => (
+						<div class="mt-3 flex items-center justify-between gap-6 border-t pt-3">
+							<span>Change in Confirmed Pass Rate</span>
+
+							<Change {...change} />
+						</div>
+					)}
+				</Show>
+			</div>
+		</Popover>
 	);
 }
 
@@ -376,20 +467,21 @@ export function Metric({ delta, track, format = formatChange, ...props }: Metric
 			)}
 		</Show>
 	);
-	return track === true ? (
-		<div class={SHIFT_GRID}>
-			<div
-				aria-hidden="true"
-				class="h-px w-20 shrink-0 self-center bg-border @max-case-table:hidden"
-			/>
-			{value}
-		</div>
-	) : (
-		value
+	return (
+		<Show when={track} fallback={value}>
+			<div class={SHIFT_GRID}>
+				<div
+					aria-hidden="true"
+					class="h-px w-20 shrink-0 self-center bg-border @max-case-table:hidden"
+				/>
+				{value}
+			</div>
+		</Show>
 	);
 }
 
 interface SampleCellsProps {
+	readonly id: string;
 	readonly comparison?: (typeof COMPARISONS)[number];
 	readonly from: NonNullable<GraderComparison['pinned']>['baseline'];
 	readonly to: GraderComparison['plugin'];

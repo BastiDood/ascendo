@@ -1,16 +1,11 @@
-import type { FailureRate } from '@ascendo/core';
 import {
 	CONDITIONS,
 	POLICIES,
 	REPORT_VERSION,
 	type ComparedCaseSummary,
 	type CostTotals,
-	type Declaration,
 	type Disclosure,
-	type Enforcement,
-	type Finding,
 	type HarnessVersions,
-	type InterruptedRun,
 	type Mode,
 	type Pessimization,
 	type PinComparison,
@@ -30,9 +25,8 @@ import {
 } from '@ascendo/reporter';
 import type { Writable } from 'type-fest';
 
-import { compareRequirements } from './comparisons.ts';
+import { caseEnforcement, type Limit } from './comparisons.ts';
 import type { Case } from './discover/index.ts';
-import type { GradedRun } from './grade/index.ts';
 import { compareWithPin, type Pin } from './pin/compare/index.ts';
 import type { Chain, PlannedTurn } from './plan/index.ts';
 import type { Reuse } from './reuse.ts';
@@ -43,7 +37,6 @@ import {
 	judgeRoles,
 	summarizeCases,
 	CONFIDENCE,
-	type ScoredRun,
 	type CaseInput,
 	POWER,
 	TARGET,
@@ -81,10 +74,6 @@ export function turnWarningsOf<T extends Pessimization | Disclosure>(
 	}
 	all.push(...own);
 	return all;
-}
-
-interface Limit extends Declaration {
-	readonly maxFailureRate: FailureRate | null;
 }
 
 interface ReportCaseInput extends CaseInput, Pick<Case, 'graders' | 'judges'> {
@@ -275,10 +264,11 @@ function reportedCases(
 
 		const attempts = runs.get(summary.id) ?? [];
 		const { limits, requirements } = requirementsOf(definition);
-		const enforcement: Writable<Enforcement> = caseEnforcement(limits, attempts);
-		if (requirements.length > 0) {
-			enforcement.comparisons = compareRequirements(requirements, summary, attempts, pin);
-		}
+		const enforcement = caseEnforcement(limits, attempts, {
+			id: summary.id,
+			requirements,
+			pin,
+		});
 
 		results.push({
 			...summary,
@@ -295,9 +285,10 @@ function requirementsOf(definition: ReportCaseInput) {
 	const requirements: Requirement[] = [];
 	for (const {
 		id: grader,
-		settings: { limitSource, maxFailureRate, comparisons },
+		settings: { reliability, resolution, comparisons },
 	} of declarations(definition)) {
-		if (limitSource !== null) limits.push({ grader, source: limitSource, maxFailureRate });
+		if (reliability !== null) limits.push({ grader, ...reliability });
+		if (resolution !== null) limits.push({ grader, ...resolution });
 
 		for (const policy of POLICIES) {
 			const declaration = comparisons[policy];
@@ -315,70 +306,9 @@ function* declarations({ graders, judges }: ReportCaseInput) {
 	for (const { id, frontMatter } of judges) yield { id, settings: frontMatter };
 }
 
-/** Judge each allowance once after the last Wave. Every planned Plugin Attempt has one slot. */
-export function caseEnforcement(
-	limits: Iterable<Limit>,
-	runs: Iterable<InterruptedRun | EnforcementRun>,
-) {
-	const cleared: Declaration[] = [];
-	const samples = new Map<
-		string,
-		{ source: string; maxFailureRate: FailureRate; misses: number[]; incomplete: number[] }
-	>();
-
-	for (const { grader, source, maxFailureRate } of limits) {
-		if (maxFailureRate === null) cleared.push({ grader, source });
-		else samples.set(grader, { source, maxFailureRate, misses: [], incomplete: [] });
-	}
-
-	if (samples.size === 0) return { passed: [], failed: [], unresolved: [], cleared };
-
-	let planned = 0;
-	for (const run of runs) {
-		if (run.condition !== 'plugin') continue;
-		++planned;
-
-		const { attempt, status } = run;
-		if (status === 'interrupted') {
-			for (const { incomplete } of samples.values()) incomplete.push(attempt);
-			continue;
-		}
-
-		for (const { id, score } of run.graders) {
-			const sample = samples.get(id);
-			if (typeof sample === 'undefined') continue;
-
-			if (score < 1) sample.misses.push(attempt);
-			else if (status === 'errored') sample.incomplete.push(attempt);
-		}
-	}
-
-	const passed: Finding[] = [];
-	const failed: Finding[] = [];
-	const unresolved: Finding[] = [];
-	for (const [grader, { source, maxFailureRate, misses, incomplete }] of samples) {
-		const { failures, per } = maxFailureRate;
-		const result = { grader, source, maxFailureRate, runs: planned, misses, incomplete };
-
-		// Even if every unknown outcome passes, a known excess still blocks.
-		if (BigInt(misses.length) * BigInt(per) > BigInt(planned) * BigInt(failures)) {
-			failed.push(result);
-		} else if (planned === 0 || incomplete.length > 0) {
-			// An assertion can block every run of the condition.
-			unresolved.push(result);
-		} else {
-			passed.push(result);
-		}
-	}
-
-	return { passed, failed, unresolved, cleared };
-}
-
 function withWaves(verdict: RoleVerdict, waves: ReadonlyMap<Role, WaveStop>) {
 	const stop = waves.get(verdict.role);
 	return typeof stop === 'undefined'
 		? verdict
 		: ({ ...verdict, waves: stop } satisfies SizedVerdict);
 }
-
-interface EnforcementRun extends GradedRun, Pick<ScoredRun, 'status' | 'graders'> {}

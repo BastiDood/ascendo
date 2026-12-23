@@ -6,6 +6,7 @@ import type {
 	ConditionResult,
 	ConditionSummary,
 	GraderOutcome,
+	GraderSummary,
 	MeasuredSummary,
 	ScoredRun,
 	SuiteSummary,
@@ -185,11 +186,18 @@ export function compareCases(cases: readonly CaseSummary[], runs: Iterable<Score
 function summarizeRuns(finished: readonly ScoredRun[]) {
 	const scores: number[] = [];
 	const graderScores = new Map<string, [number, ...number[]]>();
+	const unavailable = new Map<string, number>();
 	for (const { status, score, graders } of finished) {
 		if (!isCompleted(status)) continue;
 
 		scores.push(score);
-		for (const { id, score } of graders) {
+		for (const grader of graders) {
+			const { id, score } = grader;
+
+			if (grader.kind === 'check' && grader.value === null) {
+				unavailable.set(id, (unavailable.get(id) ?? 0) + 1);
+			}
+
 			const previous = graderScores.get(id);
 			if (typeof previous === 'undefined') graderScores.set(id, [score]);
 			else previous.push(score);
@@ -207,7 +215,12 @@ function summarizeRuns(finished: readonly ScoredRun[]) {
 		summary,
 		graders: graderScores
 			.entries()
-			.map(([id, own]) => ({ id, summary: summarize(own) }))
+			.map(([id, own]) => {
+				const result: Writable<GraderSummary> = { id, summary: summarize(own) };
+				const count = unavailable.get(id);
+				if (typeof count !== 'undefined') result.unavailable = count;
+				return result;
+			})
 			.toArray(),
 	} satisfies ConditionResult;
 }

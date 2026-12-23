@@ -2,7 +2,10 @@ import { expect, test } from 'vitest';
 
 import { evaluateAssertions } from './assertions.ts';
 
-test('partial credit blocks continuation even when another check passes', () => {
+test.for([
+	{ value: null, result: 'UNAVAILABLE' },
+	{ value: false, result: 'FAIL' },
+] as const)('$result blocks continuation even when another check passes', ({ value, result }) => {
 	expect.assertions(1);
 	expect(
 		evaluateAssertions(
@@ -10,11 +13,12 @@ test('partial credit blocks continuation even when another check passes', () => 
 				{
 					kind: 'check',
 					id: 'scope.ts',
-					score: 0.9,
+					score: 0,
+					value,
 					reused: false,
 					rationale: 'Missing scope',
 				},
-				{ kind: 'check', id: 'ask.ts', score: 1, reused: true },
+				{ kind: 'check', id: 'ask.ts', value: true, score: 1, reused: true },
 			],
 			[],
 		),
@@ -22,7 +26,7 @@ test('partial credit blocks continuation even when another check passes', () => 
 		valid: false,
 		checks: [
 			{ id: 'ask.ts', result: 'PASS' },
-			{ id: 'scope.ts', result: 'FAIL', rationale: 'Missing scope' },
+			{ id: 'scope.ts', result, rationale: 'Missing scope' },
 		],
 	});
 });
@@ -51,7 +55,7 @@ test('a Grader failure preserves the successful Votes', () => {
 test('a complete pass permits continuation', () => {
 	expect.assertions(1);
 	const { valid } = evaluateAssertions(
-		[{ kind: 'check', id: 'ask.ts', score: 1, reused: false }],
+		[{ kind: 'check', id: 'ask.ts', value: true, score: 1, reused: false }],
 		[],
 	);
 	expect(valid).toBe(true);

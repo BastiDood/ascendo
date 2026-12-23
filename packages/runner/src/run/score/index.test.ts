@@ -18,8 +18,8 @@ describe('run scoring', () => {
 		expect.assertions(1);
 
 		const run = scoreRun([
-			{ ...GRADER_DEFAULTS, id: 'cites-issue', weight: 1, score: 1 },
-			{ ...GRADER_DEFAULTS, id: 'fetches-once', weight: 3, score: 0 },
+			{ ...GRADER_DEFAULTS, id: 'cites-issue', weight: 1, score: 1, value: 1 },
+			{ ...GRADER_DEFAULTS, id: 'fetches-once', weight: 3, score: 0, value: 0 },
 		]);
 
 		expect(run).toStrictEqual({ score: 0.25, passed: false });
@@ -32,10 +32,45 @@ describe('run scoring', () => {
 		expect.assertions(1);
 		expect(
 			scoreRun([
-				{ kind: 'check', id: 'consent', weight: 0, ...policy, score: 0.5, reused: true },
-				{ ...GRADER_DEFAULTS, id: 'amount', weight: 1, score: 1 },
+				{
+					kind: 'check',
+					id: 'consent',
+					weight: 0,
+					...policy,
+					score: 0.5,
+					value: 0.5,
+					reused: true,
+				},
+				{ ...GRADER_DEFAULTS, id: 'amount', weight: 1, score: 1, value: 1 },
 			]),
 		).toStrictEqual({ score: expected, passed: expected === 1 });
+	});
+
+	test('counts unavailable outcomes separately and applies zeroOnFailure even at zero weight', () => {
+		expect.assertions(2);
+		const graders = [
+			{
+				...GRADER_DEFAULTS,
+				id: 'consent',
+				weight: 0,
+				value: null,
+				score: 0,
+				zeroOnFailure: true,
+			},
+			{ ...GRADER_DEFAULTS, id: 'amount', weight: 1, value: true, score: 1 },
+		];
+		expect(scoreRun(graders)).toStrictEqual({ score: 0, passed: false });
+		const cases = summarizeCases(
+			[{ id: 'a', role: 'target', triggers: [] }],
+			[
+				{ ...run('a', 'plugin', 0), graders },
+				{ ...run('a', 'plugin', 0), graders, status: 'errored' },
+			],
+		);
+		expect(cases[0]?.plugin.graders[0]).toMatchObject({
+			unavailable: 1,
+			summary: { runs: 1, passes: 0, total: 0 },
+		});
 	});
 
 	test('scores a run without graders as 0', () => {
@@ -143,7 +178,7 @@ describe(compareRoles, () => {
 describe(summarizeCases, () => {
 	test('includes a Grader mean of zero and omits Graders with only errored Runs', () => {
 		expect.assertions(2);
-		const graders = [{ ...GRADER_DEFAULTS, id: 'amount.ts', weight: 1, score: 0 }];
+		const graders = [{ ...GRADER_DEFAULTS, id: 'amount.ts', weight: 1, score: 0, value: 0 }];
 		const [entry] = compared(
 			[{ id: 'a', role: 'target', triggers: [] }],
 			[

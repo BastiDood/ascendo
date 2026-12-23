@@ -23,6 +23,7 @@ export function codeDigests(
 ) {
 	const trace = digestValue({
 		normalization: NORMALIZATION_VERSION,
+		check: 1,
 		tools: servers
 			.values()
 			.map(({ server }) => [server.id, server.tools.map(({ name }) => name)] as const)

@@ -1,4 +1,6 @@
-import type { COMPARISON_REASONS, ComparisonDecision } from './comparisons.ts';
+import type { Merge } from 'type-fest';
+
+import type { ComparisonReason, ComparisonDecision } from './comparisons.ts';
 import type { Role } from './role.ts';
 import type { Finding, Report, ReportedCase } from './schema.ts';
 
@@ -25,14 +27,34 @@ interface Detail {
 	readonly pinConflict: Report['pinConflict'];
 }
 
-interface LocatedFinding extends Finding {
-	readonly case: string;
+type LocatedFinding = Merge<Finding, UnresolvedCase>;
+
+/** Counts over planned Runs. Every unavailable outcome is also incomplete. */
+export function absoluteEvidence({ policy, runs, misses, incomplete, limit }: Finding) {
+	const resolved = runs - incomplete.length;
+
+	switch (policy) {
+		case 'minPassRate':
+			return {
+				lower: resolved - misses.length,
+				upper: runs - misses.length,
+				threshold: limit.passes,
+			};
+		case 'maxFailureRate':
+			return {
+				lower: misses.length,
+				upper: misses.length + incomplete.length,
+				threshold: limit.failures,
+			};
+		case 'minResolutionRate':
+			return { lower: resolved, upper: resolved, threshold: limit.resolved };
+	}
 }
 
 interface LocatedComparison extends Pick<ComparisonDecision, 'grader' | 'policy'> {
 	readonly case: string;
 	/** Absent when the change alone explains the decision. */
-	readonly reason?: keyof typeof COMPARISON_REASONS;
+	readonly reason?: ComparisonReason;
 }
 
 const PRIORITY = ['interrupt', 'stopped', 'failed', 'regressed', 'unresolved', 'conflict'] as const;

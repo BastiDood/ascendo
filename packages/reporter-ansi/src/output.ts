@@ -9,8 +9,10 @@ import {
 	percentChangeSign,
 } from '@ascendo/format';
 import {
-	COMPARISON_REASONS,
-	POLICY_LABELS,
+	absoluteLabel,
+	comparisonReason,
+	policyLabel,
+	absoluteEvidence,
 	conditionLabel,
 	enforcementFindings,
 	disclosureText,
@@ -57,9 +59,10 @@ import {
 export type { Paint } from './table.ts';
 
 // A report starts in UTC, so that its date does not depend on the time zone of the reader.
-const date = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' });
+const DATE = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' });
 
 const INDENT = '  ';
+const UNAVAILABLE = '\u229F Unavailable';
 
 /** Show observed pass rate drops before the Role Verdicts so an overall gain cannot hide them. */
 export function reportLines(report: Report, paint: Paint) {
@@ -97,14 +100,22 @@ export function reportLines(report: Report, paint: Paint) {
 
 				const name = `  \`${issue.case}\`  \`${issue.grader}\``;
 
-				if (!('policy' in issue)) {
-					return `${name}  Plugin ${formatAttempts(kind === 'failed' ? issue.misses : issue.incomplete)}`;
+				if (!('runs' in issue)) {
+					const { policy, reason } = issue;
+					const note =
+						typeof reason === 'undefined' ? '' : ` \u00B7 ${comparisonReason(reason)}`;
+					return `${name}  ${policyLabel(policy)}${note}`;
 				}
 
-				const { policy, reason } = issue;
-				const note =
-					typeof reason === 'undefined' ? '' : ` · ${COMPARISON_REASONS[reason]}`;
-				return `${name}  ${POLICY_LABELS[policy]}${note}`;
+				const { policy, incomplete, unavailable, misses } = issue;
+				const gaps = incomplete.filter(attempt => !unavailable.includes(attempt));
+				const detail: string[] = [absoluteLabel(policy)];
+				if (misses.length > 0) detail.push(`Failed ${formatAttempts(misses)}`);
+				if (unavailable.length > 0) {
+					detail.push(`${UNAVAILABLE} ${formatAttempts(unavailable)}`);
+				}
+				if (gaps.length > 0) detail.push(`Incomplete ${formatAttempts(gaps)}`);
+				return `${name}  ${detail.join(' \u00B7 ')}`;
 			}),
 		]);
 	}
@@ -128,6 +139,9 @@ export function reportLines(report: Report, paint: Paint) {
 
 	const comparisons = comparisonLines(report.cases, paint);
 	if (comparisons.length > 0) sections.push(comparisons);
+
+	const requirements = requirementLines(report.cases, paint);
+	if (requirements.length > 0) sections.push(requirements);
 
 	const readings = readingLines(report, paint);
 	if (readings.length > 0) sections.push(readings);
@@ -157,7 +171,7 @@ export function reportLines(report: Report, paint: Paint) {
 			lines.push(`  \`${turn}\`  ${conditionLabel(condition)}`);
 			for (const check of checks) {
 				lines.push(
-					`    ${paint(check.result === 'PASS' ? 'green' : 'red', check.result)}  \`${check.id}\`  ${check.rationale ?? ''}`.trimEnd(),
+					`    ${assertionStatus(check.result, paint)}  \`${check.id}\`  ${check.rationale ?? ''}`.trimEnd(),
 				);
 				if (typeof check.votes !== 'undefined') {
 					for (const { verdict, rationale } of check.votes) {
@@ -327,16 +341,14 @@ function graderLines({ cases, pin }: Report, paint: Paint) {
 			passRateChange,
 			pinned,
 			effectChange,
-			allowance,
 		} of graderComparisons(entry, pin)) {
 			if (typeof pinned !== 'undefined') {
 				rows.push([
 					{ text: `\`${entry.id}\`` },
 					{ text: `\`${id}\` (Pin)` },
-					{ text: formatPassCount(pinned.baseline), format: 'dim' },
-					{ text: formatPassCount(pinned.plugin), format: 'dim' },
+					{ text: graderPassCount(pinned.baseline), format: 'dim' },
+					{ text: graderPassCount(pinned.plugin), format: 'dim' },
 					changeCell(pinned.passRateChange, formatPassRateChange),
-					{ text: '' },
 					{ text: '' },
 				]);
 			}
@@ -344,11 +356,10 @@ function graderLines({ cases, pin }: Report, paint: Paint) {
 			rows.push([
 				{ text: `\`${entry.id}\`` },
 				{ text: `\`${id}\`` },
-				{ text: formatPassCount(baseline), format: 'dim' },
-				{ text: formatPassCount(plugin) },
+				{ text: graderPassCount(baseline), format: 'dim' },
+				{ text: graderPassCount(plugin) },
 				changeCell(passRateChange, formatPassRateChange),
 				changeCell(effectChange?.passRateChange, formatPassRateChange),
-				{ text: allowanceText(allowance) },
 			]);
 		}
 	}
@@ -363,9 +374,8 @@ function graderLines({ cases, pin }: Report, paint: Paint) {
 			conditionLabel('plugin'),
 			'Plugin Effect',
 			'Changes Since Pin',
-			'Plugin Misses',
 		],
-		numeric: [false, false, true, true, true, true, false],
+		numeric: [false, false, true, true, true, true],
 		rows,
 	});
 
@@ -377,6 +387,17 @@ function graderLines({ cases, pin }: Report, paint: Paint) {
 	}
 
 	return [...heading, ...lines];
+}
+
+function graderPassCount(
+	sample: GraderComparison['plugin'] | NonNullable<GraderComparison['pinned']>['plugin'],
+) {
+	const unavailable = sample?.unavailable ?? 0;
+	if (typeof sample === 'undefined' || unavailable === 0) return formatPassCount(sample);
+
+	const { passes, runs } = sample;
+	const failed = runs - passes - unavailable;
+	return `${passes} pass, ${failed} fail, ${unavailable} unavailable (${formatRate(passes / runs)} to ${formatRate((passes + unavailable) / runs)})`;
 }
 
 function comparisonLines(cases: Report['cases'], paint: Paint) {
@@ -393,11 +414,9 @@ function comparisonLines(cases: Report['cases'], paint: Paint) {
 			rows.push([
 				{ text: `\`${id}\`` },
 				{ text: `\`${grader}\`` },
-				{ text: POLICY_LABELS[policy] },
+				{ text: policyLabel(policy) },
 				{ text: limit === null ? '-' : `${limit.passes}/${limit.per}` },
-				'change' in comparison
-					? changeCell(comparison.change, formatPassRateChange)
-					: { text: '-' },
+				comparisonChange(comparison),
 				{ text: decision },
 				{ text: comparisonNote(comparison) },
 				{ text: `\`${source}\`` },
@@ -416,10 +435,19 @@ function comparisonLines(cases: Report['cases'], paint: Paint) {
 	return [paint('bold', 'Grader Comparisons'), ...lines];
 }
 
+function comparisonChange(comparison: ComparisonDecision) {
+	if (!('change' in comparison) || typeof comparison.change === 'undefined') return { text: '-' };
+
+	const { lower, upper } = comparison.change;
+	return lower === upper
+		? changeCell(lower, formatPassRateChange)
+		: { text: `[${formatPassRateChange(lower)} to ${formatPassRateChange(upper)}]` };
+}
+
 function comparisonNote(comparison: ComparisonDecision) {
 	switch (comparison.decision) {
 		case 'unresolved':
-			return COMPARISON_REASONS[comparison.reason];
+			return comparisonReason(comparison.reason);
 		case 'unattainable':
 			return `Maximum ${formatChange(comparison.ceiling)}`;
 		case 'passed':
@@ -429,21 +457,61 @@ function comparisonNote(comparison: ComparisonDecision) {
 	}
 }
 
-function allowanceText(allowance: GraderComparison['allowance']) {
-	if (typeof allowance === 'undefined') return '';
-	if (allowance.decision === 'cleared') return `cleared by \`${allowance.source}\``;
+function requirementLines(cases: Report['cases'], paint: Paint) {
+	const rows: Cell[][] = [];
+	for (const entry of cases) {
+		for (const { id, allowances } of graderComparisons(entry)) {
+			for (const allowance of allowances) {
+				const { decision, policy, source } = allowance;
+				const prefix = [
+					{ text: `\`${entry.id}\`` },
+					{ text: `\`${id}\`` },
+					{ text: absoluteLabel(policy) },
+				];
+				const suffix = [{ text: decision }, { text: `\`${source}\`` }];
+				if (decision === 'cleared') {
+					rows.push([...prefix, { text: '-' }, { text: '-' }, { text: '-' }, ...suffix]);
+					continue;
+				}
 
-	const {
-		decision,
-		runs,
-		misses,
-		maxFailureRate: { failures, per },
-		incomplete,
-		source,
-	} = allowance;
+				const { limit, runs, misses, unavailable, incomplete } = allowance;
+				const { lower, upper, threshold } = absoluteEvidence(allowance);
+				const range =
+					lower === upper ? `${lower}/${runs}` : `${lower}/${runs} to ${upper}/${runs}`;
 
-	const gaps = incomplete.length === 0 ? '' : ` (incomplete ${formatAttempts(incomplete)})`;
-	return `${misses.length}/${runs} (max ${failures}/${per}) ${decision}${gaps} · \`${source}\``;
+				const counts = `${runs - misses.length - incomplete.length} pass, ${misses.length} fail, ${unavailable.length} unavailable`;
+				const gaps = incomplete.length - unavailable.length;
+				const evidence = gaps > 0 ? `${counts}, ${gaps} incomplete` : counts;
+
+				rows.push([
+					...prefix,
+					{ text: `${threshold}/${limit.per}` },
+					{ text: range },
+					{ text: evidence },
+					...suffix,
+				]);
+			}
+		}
+	}
+
+	if (rows.length === 0) return [];
+
+	const table = withoutEmptyColumns({
+		header: [
+			'Case',
+			'Grader',
+			'Plugin Requirement',
+			'Limit',
+			'Possible Rate',
+			'Evidence',
+			'Result',
+			'Source',
+		],
+		numeric: [false, false, false, true, true, false, false, false],
+		rows,
+	});
+	const [lines = []] = renderAligned([table], 0, paint);
+	return [paint('bold', 'Grader Requirements'), ...lines];
 }
 
 /** Group readings by Case so long names do not widen every row. */
@@ -485,17 +553,20 @@ function checkLines({ cases, runs }: Report, paint: Paint) {
 
 		const flagged = new Set(enforcement.failed.values().flatMap(({ misses }) => misses));
 		const expected = triggers.expected.map(trigger => triggerName(trigger));
-		const conditions: RunRecord['condition'][] =
-			role === 'canary' ? ['baseline', 'plugin'] : ['plugin'];
-		for (const condition of conditions) {
+		for (const condition of ['baseline', 'plugin'] as const) {
 			// Only the plugin condition can fire a trigger of the plugin.
 			const wanted = condition === 'plugin' ? expected : [];
 			const outcomes = new Map<string, { run: RunRecord; attempts: number[] }>();
 			for (const run of caseRuns) {
+				if (run.condition !== condition) continue;
+
+				const unavailable =
+					run.status !== 'interrupted' &&
+					run.graders.some(outcome => outcome.kind === 'check' && outcome.value === null);
+				if (role === 'target' && condition === 'baseline' && !unavailable) continue;
+
 				const blocked = condition === 'plugin' && flagged.has(run.attempt);
-				if (run.condition !== condition || (!blocked && isClean(run, wanted))) {
-					continue;
-				}
+				if (!unavailable && !blocked && isClean(run, wanted)) continue;
 
 				const key = outcomeKey(run, wanted);
 				const { attempts } = outcomes.getOrInsertComputed(key, () => ({
@@ -572,12 +643,31 @@ function failingGraderLines(graders: FinishedRun['graders']) {
 	return graders
 		.filter(({ score }) => score < 1)
 		.flatMap(outcome => {
-			const label = `\`${outcome.id}\` ${formatRate(outcome.score)}  `;
+			const status =
+				outcome.kind === 'check' && outcome.value === null
+					? UNAVAILABLE
+					: formatRate(outcome.score);
+			const label = `\`${outcome.id}\` ${status}  `;
 			const indent = ' '.repeat(label.length);
 			return reasonLines(outcome).map((line, index) =>
 				index === 0 ? `${label}${line}`.trimEnd() : `${indent}${line}`,
 			);
 		});
+}
+
+function assertionStatus(
+	result: NonNullable<Report['turnAssertions']>[number]['checks'][number]['result'],
+	paint: Paint,
+) {
+	switch (result) {
+		case 'PASS':
+			return paint('green', result);
+		case 'FAIL':
+		case 'ERROR':
+			return paint('red', result);
+		case 'UNAVAILABLE':
+			return paint('dim', UNAVAILABLE);
+	}
 }
 
 /** The lines that explain a score: one or more for each vote of a judge, or those of a rationale. */
@@ -833,7 +923,7 @@ function pinLines(
 }
 
 export function formatDate(startedAt: string) {
-	return date.format(new Date(startedAt));
+	return DATE.format(new Date(startedAt));
 }
 
 /** A title, then the thresholds that decide the verdicts below it. */

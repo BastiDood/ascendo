@@ -159,12 +159,25 @@ const Grade = {
 	score: Probability,
 	reused: z.boolean(),
 };
-const CheckGrade = z.strictObject({
-	...Grade,
-	kind: z.literal('check'),
-	rationale: z.string().exactOptional(),
-});
-export type CheckGrade = Readonly<z.infer<typeof CheckGrade>>;
+const CHECK_GRADE = z
+	.strictObject({
+		...Grade,
+		kind: z.literal('check'),
+		value: z.union([z.boolean(), Probability, z.null()]),
+		rationale: z.string().exactOptional(),
+	})
+	.check(({ value: grade, issues }) => {
+		const score = typeof grade.value === 'number' ? grade.value : Number(grade.value === true);
+		if (grade.score !== score) {
+			issues.push({
+				code: 'custom',
+				path: ['score'],
+				message: 'Check score does not match its value.',
+				input: grade.score,
+			});
+		}
+	});
+export type CheckGrade = Readonly<z.infer<typeof CHECK_GRADE>>;
 const JudgeGrade = z.strictObject({
 	...Grade,
 	kind: z.literal('judge'),
@@ -181,7 +194,7 @@ const FinishedRun = z.strictObject({
 	...Run,
 	status: z.enum(['completed', 'errored']),
 	score: z.number(),
-	graders: z.array(z.discriminatedUnion('kind', [CheckGrade, JudgeGrade])).readonly(),
+	graders: z.array(z.discriminatedUnion('kind', [CHECK_GRADE, JudgeGrade])).readonly(),
 	triggers: z.array(Trigger).readonly(),
 	reused: z.boolean(),
 	versions: RunVersions,
@@ -237,25 +250,55 @@ export type Reuse = Readonly<z.infer<typeof Reuse>>;
 export const DECISIONS = ['passed', 'failed', 'unresolved'] as const;
 export type Decision = (typeof DECISIONS)[number];
 
-const Declaration = z.strictObject({ grader: z.string(), source: z.string() });
-export type Declaration = Readonly<z.infer<typeof Declaration>>;
+export function absoluteLabel(policy: AbsolutePolicy) {
+	switch (policy) {
+		case 'minPassRate':
+			return 'Minimum Plugin Pass Rate';
+		case 'maxFailureRate':
+			return 'Maximum Plugin Failure Rate';
+		case 'minResolutionRate':
+			return 'Minimum Plugin Resolution Rate';
+	}
+}
+export type AbsolutePolicy = Declaration['policy'];
 
-const Finding = z.strictObject({
-	...Declaration.shape,
+const DECLARATION = z.strictObject({
+	grader: z.string(),
+	source: z.string(),
+	policy: z.enum(['minPassRate', 'maxFailureRate', 'minResolutionRate']),
+});
+export type Declaration = Readonly<z.infer<typeof DECLARATION>>;
+
+const EVIDENCE = {
+	...DECLARATION.shape,
 	runs: Count,
-	maxFailureRate: z.strictObject({ failures: Count, per: z.int().positive() }),
 	misses: z.array(Count).readonly(),
 	incomplete: z.array(Count).readonly(),
-});
-export type Finding = Readonly<z.infer<typeof Finding>>;
-export type FailureRate = Readonly<Finding['maxFailureRate']>;
+	unavailable: z.array(Count).readonly(),
+};
+const FAILURE_RATE = z.strictObject({ failures: Count, per: z.int().positive() });
+export type FailureRate = Readonly<z.infer<typeof FAILURE_RATE>>;
+const FINDING = z.discriminatedUnion('policy', [
+	z.strictObject({
+		...EVIDENCE,
+		policy: z.literal('minPassRate'),
+		limit: z.strictObject({ passes: Count, per: z.int().positive() }),
+	}),
+	z.strictObject({ ...EVIDENCE, policy: z.literal('maxFailureRate'), limit: FAILURE_RATE }),
+	z.strictObject({
+		...EVIDENCE,
+		policy: z.literal('minResolutionRate'),
+		limit: z.strictObject({ resolved: Count, per: z.int().positive() }),
+	}),
+]);
+export type Finding = Readonly<z.infer<typeof FINDING>>;
 
-const Findings = z.array(Finding).readonly();
+const FINDINGS = z.array(FINDING).readonly();
 const Enforcement = z.strictObject({
-	passed: Findings,
-	failed: Findings,
-	unresolved: Findings,
-	cleared: z.array(Declaration).readonly(),
+	passed: FINDINGS,
+	failed: FINDINGS,
+	unresolved: FINDINGS,
+	cleared: z.array(DECLARATION).readonly(),
 	comparisons: z.array(ComparisonDecision).readonly().exactOptional(),
 });
 export type Enforcement = Readonly<z.infer<typeof Enforcement>>;
@@ -357,13 +400,23 @@ export const ConditionGraders = z
 		z
 			.strictObject({
 				id: z.string(),
-				runs: z.int().positive(),
+				runs: Count,
 				total: z.number().nonnegative(),
 				passes: Count,
+				unavailable: Count.exactOptional(),
+				errored: z
+					.strictObject({ runs: z.int().positive(), failures: Count })
+					.exactOptional(),
 			})
 			.transform((tally, { issues }) => {
-				const { passes, total, runs } = tally;
-				if (passes <= total && total <= runs) return tally;
+				const { passes, total, runs, unavailable = 0, errored } = tally;
+				if (
+					passes <= total &&
+					total <= runs - unavailable &&
+					(typeof errored === 'undefined' ? runs > 0 : errored.failures <= errored.runs)
+				) {
+					return tally;
+				}
 				issues.push({ code: 'custom', message: 'Invalid Grader tally.', input: tally });
 				return z.NEVER;
 			}),
@@ -408,7 +461,7 @@ export function checkTally({
 
 export type PinComparison = Readonly<z.infer<typeof PinComparison>>;
 /** The current saved report format. */
-export const REPORT_VERSION = 6;
+export const REPORT_VERSION = 7;
 
 const Mode = z.enum(['lite', 'full']);
 export type Mode = z.infer<typeof Mode>;
@@ -438,7 +491,7 @@ export const ReportSchema = z
 					checks: z.array(
 						z.strictObject({
 							id: z.string(),
-							result: z.enum(['PASS', 'FAIL', 'ERROR']),
+							result: z.enum(['PASS', 'FAIL', 'ERROR', 'UNAVAILABLE']),
 							rationale: z.string().exactOptional(),
 							votes: z.array(VoteVerdict).readonly().exactOptional(),
 						}),

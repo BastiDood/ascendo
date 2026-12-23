@@ -71,12 +71,16 @@ export type ConditionSummary = Readonly<z.infer<typeof ConditionSummary>>;
 const MeasuredSummary = z.strictObject({ ...Summary.shape, mean: Probability });
 export type MeasuredSummary = Readonly<z.infer<typeof MeasuredSummary>>;
 
-const GraderSummary = z.strictObject({ id: z.string(), summary: MeasuredSummary });
-export type GraderSummary = Readonly<z.infer<typeof GraderSummary>>;
+const GRADER_SUMMARY = z.strictObject({
+	id: z.string(),
+	summary: MeasuredSummary,
+	unavailable: Count.exactOptional(),
+});
+export type GraderSummary = Readonly<z.infer<typeof GRADER_SUMMARY>>;
 
 const ConditionResult = z.strictObject({
 	summary: ConditionSummary,
-	graders: z.array(GraderSummary).readonly(),
+	graders: z.array(GRADER_SUMMARY).readonly(),
 });
 export type ConditionResult = Readonly<z.infer<typeof ConditionResult>>;
 

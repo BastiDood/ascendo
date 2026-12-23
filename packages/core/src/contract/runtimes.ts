@@ -1,4 +1,4 @@
-import type { ArrayElement, Get, UnknownArray } from 'type-fest';
+import type { ArrayElement, Get, IsNever, UnknownArray } from 'type-fest';
 
 import type { Register } from './servers.ts';
 
@@ -7,7 +7,8 @@ import type { Register } from './servers.ts';
 export interface Runtimes {}
 
 /** The key of a Runtime that an adapter registered; any string while no adapter registers one. */
-export type Runtime = [keyof Runtimes] extends [never] ? string : Extract<keyof Runtimes, string>;
+export type Runtime =
+	IsNever<keyof Runtimes> extends true ? string : Extract<keyof Runtimes, string>;
 
 interface SuiteHarness<H> {
 	readonly config: { readonly harness: H };

@@ -1,4 +1,4 @@
-import type { Writable } from 'type-fest';
+import type { Merge, Writable } from 'type-fest';
 
 import { type Condition, CONDITIONS } from './condition.ts';
 import { triggerName } from './labels.ts';
@@ -6,6 +6,7 @@ import { difference, rate, type PassCount } from './rates.ts';
 import {
 	DECISIONS,
 	type Decision,
+	type Declaration,
 	type Finding,
 	type ReportedCase,
 	type PinComparison,
@@ -19,6 +20,7 @@ import type {
 
 interface GraderSample extends PassCount {
 	readonly mean: number;
+	readonly unavailable?: number;
 }
 
 interface GraderChange {
@@ -31,15 +33,23 @@ interface GraderMetrics extends Partial<GraderChange> {
 	readonly plugin?: GraderSample;
 }
 
-interface Allowance extends Finding {
+interface Cleared extends Declaration {
+	readonly decision: 'cleared';
+}
+interface Decided {
 	readonly decision: Decision;
+}
+type Allowance = Merge<Finding, Decided> | Cleared;
+
+interface MeasuredGrader extends MeasuredSummary {
+	readonly unavailable?: number;
 }
 
 export interface GraderComparison extends GraderMetrics {
 	readonly id: string;
-	readonly allowance?: Allowance | { readonly decision: 'cleared'; readonly source: string };
-	readonly baseline?: MeasuredSummary;
-	readonly plugin?: MeasuredSummary;
+	readonly allowances: readonly Allowance[];
+	readonly baseline?: MeasuredGrader;
+	readonly plugin?: MeasuredGrader;
 	readonly pinned?: GraderMetrics;
 	readonly sincePin?: Partial<Readonly<Record<Condition, GraderChange>>>;
 	readonly effectChange?: GraderChange;
@@ -52,40 +62,41 @@ export function graderComparisons(
 ) {
 	const rows = new Map<string, Writable<GraderComparison>>();
 	for (const condition of CONDITIONS) {
-		for (const { id, summary } of entry[condition].graders) {
-			const row = rows.getOrInsertComputed(id, () => ({ id }));
-			row[condition] = summary;
+		for (const { id, summary, ...counts } of entry[condition].graders) {
+			const row = rows.getOrInsertComputed(id, () => ({ id, allowances: [] }));
+			row[condition] = { ...summary, ...counts };
 		}
 	}
 
 	for (const decision of DECISIONS) {
 		for (const finding of entry.enforcement[decision]) {
-			const row = rows.getOrInsertComputed(finding.grader, () => ({
-				id: finding.grader,
-			}));
-			row.allowance = { ...finding, decision };
+			const row = rows.getOrInsertComputed(finding.grader, id => ({ id, allowances: [] }));
+			row.allowances = [...row.allowances, { ...finding, decision }];
 		}
 	}
 
-	for (const { grader: id, source } of entry.enforcement.cleared) {
-		const row = rows.getOrInsertComputed(id, () => ({ id }));
-		row.allowance = { decision: 'cleared', source };
+	for (const declaration of entry.enforcement.cleared) {
+		const row = rows.getOrInsertComputed(declaration.grader, id => ({ id, allowances: [] }));
+		row.allowances = [...row.allowances, { ...declaration, decision: 'cleared' }];
 	}
 
 	const { comparisons } = entry.enforcement;
 	if (typeof comparisons !== 'undefined') {
-		for (const { grader: id } of comparisons) rows.getOrInsertComputed(id, () => ({ id }));
+		for (const { grader: id } of comparisons) {
+			rows.getOrInsertComputed(id, () => ({ id, allowances: [] }));
+		}
 	}
 
 	const { graders: history = {} } = pin ?? {};
 	const pinned = history[entry.id];
 	if (Object.hasOwn(history, entry.id) && typeof pinned !== 'undefined') {
 		for (const condition of CONDITIONS) {
-			for (const { id, passes, total, runs } of pinned[condition]) {
+			for (const { id, passes, total, runs, unavailable } of pinned[condition]) {
 				const row = rows.get(id);
-				if (typeof row === 'undefined') continue;
+				if (typeof row === 'undefined' || runs === 0) continue;
 
-				const sample = { passes, runs, mean: total / runs };
+				const sample: Writable<GraderSample> = { passes, runs, mean: total / runs };
+				if (typeof unavailable !== 'undefined') sample.unavailable = unavailable;
 				row.pinned = { ...row.pinned, [condition]: sample };
 
 				const change = graderChange(sample, row[condition]);

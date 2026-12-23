@@ -2,22 +2,22 @@ import { expect, test } from 'vitest';
 
 import { failedAssertions } from './failed-assertions.ts';
 
-const pass = { id: 'state.ts', result: 'PASS' } as const;
-const row = {
+const PASS = { id: 'state.ts', result: 'PASS' } as const;
+const ROW = {
 	turn: 'invoice/open',
 	condition: 'baseline' as const,
 	session: 'recorded',
-	checks: [pass],
+	checks: [PASS],
 	blocked: [],
 };
 
 test('passing Turns leave no section', () => {
 	expect.assertions(2);
 	expect(failedAssertions()).toBeUndefined();
-	expect(failedAssertions([row])).toBeUndefined();
+	expect(failedAssertions([ROW])).toBeUndefined();
 });
 
-test('a mixed Recording retains failed checks, errors, and dissenting Votes', () => {
+test('a mixed Recording retains failed, errored, and unavailable checks with their Evidence', () => {
 	expect.assertions(2);
 	const failure = {
 		id: 'reply.md',
@@ -28,12 +28,19 @@ test('a mixed Recording retains failed checks, errors, and dissenting Votes', ()
 		],
 	};
 	const error = { id: 'total.ts', result: 'ERROR' } as const;
+	const unavailable = {
+		id: 'notify.ts',
+		result: 'UNAVAILABLE',
+		rationale: 'The notification result was unavailable.',
+	} as const;
 	const mixed = {
-		...row,
+		...ROW,
 		condition: 'plugin' as const,
-		checks: [pass, failure, error],
+		checks: [PASS, failure, error, unavailable],
 		blocked: ['review'],
 	};
-	expect(failedAssertions([row, mixed])).toStrictEqual([{ ...mixed, checks: [failure, error] }]);
-	expect(mixed.checks).toHaveLength(3);
+	expect(failedAssertions([ROW, mixed])).toStrictEqual([
+		{ ...mixed, checks: [failure, error, unavailable] },
+	]);
+	expect(mixed.checks).toHaveLength(4);
 });

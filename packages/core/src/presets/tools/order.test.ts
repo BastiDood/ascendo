@@ -39,8 +39,8 @@ describe(gradeOrder, () => {
 	] as const)('passes with %s', ([, names, lanes]) => {
 		expect.assertions(1);
 
-		const { score } = gradeOrder(stepsOf(names, lanes), 'claude', RELATION);
-		expect(score).toBe(1);
+		const { value } = gradeOrder(stepsOf(names, lanes), RELATION);
+		expect(value).toBe(true);
 	});
 
 	test.for([
@@ -72,19 +72,41 @@ describe(gradeOrder, () => {
 	] as const)('fails for %s', ([, names, lanes, reason]) => {
 		expect.assertions(2);
 
-		const { score, rationale } = gradeOrder(stepsOf(names, lanes), 'claude', RELATION);
-		expect(score).toBe(0);
+		const { value, rationale } = gradeOrder(stepsOf(names, lanes), RELATION);
+		expect(value).toBe(false);
 		expect(rationale).toContain(reason);
 	});
 
-	test('fails when a missing Runtime mapping would leave only one step', () => {
+	test('a possible early use can invalidate a confirmed sequence', () => {
 		expect.assertions(1);
 
-		const steps = [{ names: ['Read'] }, ...stepsOf(['search'], ['search'])];
-		expect(gradeOrder<Use>(steps, 'codex', RELATION)).toStrictEqual({
-			score: 0,
-			rationale: 'No tool of `codex` is mapped for step 1 (`Read`).',
-		});
+		const search = { tool: 'search', at: 2, lane: 1 };
+		const write = { tool: 'Write', at: 3, lane: 1 };
+		const early = { ...write, at: 1 };
+		const { value } = gradeOrder(
+			[
+				{ label: '`search`', confirmed: [search], possible: [] },
+				{ label: '`Write`', confirmed: [write], possible: [early] },
+			],
+			RELATION,
+		);
+		expect(value).toBeNull();
+	});
+
+	test('a possible early use cannot repair a confirmed violation in another lane', () => {
+		expect.assertions(1);
+
+		const search = { tool: 'search', at: 2, lane: 1 };
+		const write = { tool: 'Write', at: 3, lane: 2 };
+		const early = { ...search, at: 1 };
+		const { value } = gradeOrder(
+			[
+				{ label: '`search`', confirmed: [search], possible: [early] },
+				{ label: '`Write`', confirmed: [write], possible: [] },
+			],
+			RELATION,
+		);
+		expect(value).toBe(false);
 	});
 });
 
@@ -94,7 +116,8 @@ function stepsOf(names: readonly string[], lanes: readonly string[]) {
 		lane.split(' ').map((tool, at) => ({ tool, lane: index, at: at + 1 }) satisfies Use),
 	);
 	return names.map(name => ({
-		names: [name],
-		matches: uses.filter(({ tool }) => tool === name),
+		label: `\`${name}\``,
+		confirmed: uses.filter(({ tool }) => tool === name),
+		possible: [],
 	}));
 }

@@ -1,9 +1,9 @@
 export { ReportSchema, type Report } from './schema.ts';
 
 export {
-	COMPARISON_REASONS,
+	comparisonReason,
 	POLICIES,
-	POLICY_LABELS,
+	policyLabel,
 	type ComparisonDecision,
 	type Policy,
 	type Requirement,
@@ -18,6 +18,7 @@ export {
 	type PluginReading,
 } from './diagnostics.ts';
 export {
+	absoluteEvidence,
 	commandOutcome,
 	type CommandOutcome,
 	enforcementFindings,
@@ -36,6 +37,8 @@ export {
 export { difference, rate, type Difference, type PassCount } from './rates.ts';
 export { ROLES, roleLabel, roleTitle, type Role } from './role.ts';
 export {
+	absoluteLabel,
+	type AbsolutePolicy,
 	CaseObservations,
 	Cause,
 	ConditionGraders,

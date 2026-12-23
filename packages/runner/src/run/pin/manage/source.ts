@@ -1,6 +1,7 @@
 import { AscendoError } from '@ascendo/core';
 import {
 	GraderTallies,
+	type FinishedRun,
 	type Report,
 	type GraderSummary,
 	type RoleVerdict,
@@ -8,6 +9,7 @@ import {
 import { z } from 'zod';
 
 import type { ReportFile } from '#report.ts';
+import { gradeResult } from '#run/comparisons.ts';
 import { PIN_VERSION, type Pin, type PinInputs } from '#run/pin/file.ts';
 import type { Snapshot } from '#run/pin/history.ts';
 import { shortReportId } from '#run/report-id.ts';
@@ -170,6 +172,25 @@ export function pinSourceOf(report: Report | undefined) {
 	if (report?.mode !== 'full') return;
 
 	const { version, id, startedAt, inputs, globs, verdicts, stopped } = report;
+
+	const errors = new Map<string, { baseline: FinishedRun[]; plugin: FinishedRun[] }>();
+	for (const run of report.runs) {
+		switch (run.status) {
+			case 'completed':
+			case 'interrupted':
+				continue;
+
+			case 'errored': {
+				const group = errors.getOrInsertComputed(run.case, () => ({
+					baseline: [],
+					plugin: [],
+				}));
+				group[run.condition].push(run);
+				break;
+			}
+		}
+	}
+
 	// The current Suite supplies each Role when it compares against this Pin.
 	const cases: Pin['cases'] = [];
 	for (const { id, baseline, plugin, triggers } of report.cases) {
@@ -184,10 +205,12 @@ export function pinSourceOf(report: Report | undefined) {
 		const { runs, total, passes, finished } = plugin.summary;
 		if (total > runs || baseline.summary.total > baseline.summary.runs) return;
 
+		const { baseline: baselineErrors = [], plugin: pluginErrors = [] } = errors.get(id) ?? {};
 		const tallies = {
-			baseline: baseline.graders.map(graderTally),
-			plugin: plugin.graders.map(graderTally),
+			baseline: graderTallies(baseline.graders, baselineErrors),
+			plugin: graderTallies(plugin.graders, pluginErrors),
 		};
+
 		let graders: Pin['cases'][number]['graders'];
 		try {
 			graders = GraderTallies.parse(tallies);
@@ -195,6 +218,7 @@ export function pinSourceOf(report: Report | undefined) {
 			if (error instanceof z.ZodError) return;
 			throw error;
 		}
+
 		cases.push({
 			id,
 			definition: definition.digest,
@@ -204,6 +228,7 @@ export function pinSourceOf(report: Report | undefined) {
 			plugin: { runs, total, details: { passes, finished, triggers } },
 		});
 	}
+
 	return {
 		version,
 		mode: report.mode,
@@ -239,8 +264,35 @@ export function pinOf({
 	} satisfies Pin;
 }
 
-function graderTally({ id, summary: { runs, total, passes } }: GraderSummary) {
-	return { id, runs, total, passes };
+/** Preserve failures on errored Runs even when no Run contributed to scoring. */
+function graderTallies(graders: readonly GraderSummary[], errors: readonly FinishedRun[]) {
+	const tallies = new Map<string, z.infer<typeof GraderTallies>['plugin'][number]>();
+	for (const {
+		id,
+		summary: { runs, total, passes },
+		...counts
+	} of graders) {
+		tallies.set(id, { id, runs, total, passes, ...counts });
+	}
+
+	if (errors.length > 0) {
+		const failures = new Map<string, number>();
+		for (const { graders } of errors) {
+			for (const grade of graders) {
+				const { id } = grade;
+				tallies.getOrInsertComputed(id, () => ({ id, runs: 0, passes: 0, total: 0 }));
+				if (gradeResult(grade, 'errored') === 'failed') {
+					failures.set(id, (failures.get(id) ?? 0) + 1);
+				}
+			}
+		}
+
+		for (const tally of tallies.values()) {
+			tally.errored = { runs: errors.length, failures: failures.get(tally.id) ?? 0 };
+		}
+	}
+
+	return tallies.values().toArray();
 }
 
 /** A report that another version of Ascendo wrote, or a broken one, fails the schema. */

@@ -25,7 +25,7 @@ export class FinalWorkspaces {
 
 	/** The caller disposes of the workspace after its last reader. */
 	async open(entry: StoredEntry, start: Start, disposables: AsyncDisposableStack) {
-		const from = await this.#startOf(start);
+		const from = await this.startOf(start);
 		if (entry.evidence?.changes.length === 0 && typeof from === 'string') return from;
 
 		const { path } = disposables.use(
@@ -35,7 +35,7 @@ export class FinalWorkspaces {
 		return path;
 	}
 
-	async #startOf(start: Start) {
+	async startOf(start: Start) {
 		return start.kind === 'world'
 			? start.workspace?.directory
 			: await this.#turns.getOrInsertComputed(
@@ -46,7 +46,7 @@ export class FinalWorkspaces {
 
 	// oxlint-disable-next-line slopstopper/no-inferrable-return-type -- the start of a turn is the end of another one
 	async #build({ entry, origin }: TurnStart): Promise<string> {
-		const from = await this.#startOf(origin);
+		const from = await this.startOf(origin);
 		if (entry.evidence?.changes.length === 0 && typeof from === 'string') return from;
 
 		const target = join(this.#directory, entry.id);

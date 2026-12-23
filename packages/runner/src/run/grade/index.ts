@@ -17,7 +17,7 @@ export {
 	scrubJudgement,
 	type PreparedEvidence,
 } from './judge.ts';
-export { Score, scrubScore } from './score.ts';
+export { SCORE, scrubScore } from './score.ts';
 export type { Ballot, JudgeContext, Judged, JudgeDigests, JudgeSession } from './judge.ts';
 
 /** The run that a grader grades, so that a failure names it. */
@@ -59,7 +59,10 @@ export async function checkGrader(
 	ctx: GradeContext,
 	{ id, grader: { check } }: CodeCheck,
 ) {
-	return await withFailure({ ...run, grader: id }, async () => await check(ctx));
+	return await withFailure({ ...run, grader: id }, async () => {
+		const { value, rationale } = await check.evaluate(ctx);
+		return { value, score: Number(value), rationale };
+	});
 }
 
 export async function castJudge(run: GradedRun, judging: JudgeContext, id: string, ballot: Ballot) {

@@ -18,8 +18,9 @@ import { Pill } from '@ascendo/ui/pill.tsx';
 import { Popover, PopoverButton, PopoverPanel } from '@ascendo/ui/popover.tsx';
 import { RoleReliability, type Reliability } from '@ascendo/ui/role-reliability.tsx';
 import { RoleLabel } from '@ascendo/ui/role.tsx';
-import { Cell, SCORE_SCALE } from '@ascendo/ui/score.tsx';
+import { Cell, SCORE_SCALE, UnavailableMark } from '@ascendo/ui/score.tsx';
 import { ShiftPlot, type CaseShift } from '@ascendo/ui/shift-plot.tsx';
+import { TONE_NEUTRAL } from '@ascendo/ui/tone.ts';
 import { TriggerSummary, triggerTotals } from '@ascendo/ui/trigger.tsx';
 import type { JSX } from '@solidjs/web';
 import { For, Show } from 'solid-js';
@@ -33,12 +34,13 @@ import { Attempts } from './attempts.tsx';
 import {
 	TriggerDetails,
 	ComparisonTable,
-	diagnosticKey,
+	RequirementTable,
+	DIAGNOSTIC_KEY,
 	UNFLAGGED_RANK,
 	Diagnostic,
 	diagnosticsOf,
 	type Finding,
-	diagnostic,
+	DIAGNOSTIC,
 } from './diagnostics.tsx';
 import { GraderDots, GraderTable, Metric } from './graders.tsx';
 import { CELL_INTERRUPTED, CELL_ERRORED, ReuseBadge, ReuseIcon, RunCell } from './marks.tsx';
@@ -122,7 +124,10 @@ export function CaseList({ report }: { report: Report }) {
 				({ runs, triggers }) => runs > 0 && triggers.length > 0,
 			);
 			const graders = graderComparisons(summary, report.pin);
-			return { row, triggerRows, graders, findings, severity };
+			const requirements =
+				graders.some(({ allowances }) => allowances.length > 0) ||
+				(summary.enforcement.comparisons?.length ?? 0) > 0;
+			return { row, triggerRows, graders, findings, severity, requirements };
 		})
 		.toArray();
 
@@ -130,10 +135,11 @@ export function CaseList({ report }: { report: Report }) {
 	for (const {
 		row: { summary, costs, runs, baseline },
 		findings,
+		requirements,
 		graders,
 		triggerRows,
 	} of lines) {
-		if (findings.length > 0) columns.add('diagnostics');
+		if (requirements || findings.length > 0) columns.add('diagnostics');
 		if (summary.plugin.summary.runs > 0 || summary.baseline.summary.runs > 0) {
 			columns.add('measured');
 		}
@@ -198,7 +204,7 @@ export function CaseList({ report }: { report: Report }) {
 								</Show>
 								<ColumnHeader columns={columns} />
 								<For each={ordered}>
-									{({ row, triggerRows, graders, findings }) => (
+									{({ row, triggerRows, graders, findings, requirements }) => (
 										<CaseLine
 											row={row}
 											report={report}
@@ -206,6 +212,7 @@ export function CaseList({ report }: { report: Report }) {
 											triggerRows={triggerRows}
 											graders={graders}
 											findings={findings}
+											requirements={requirements}
 										/>
 									)}
 								</For>
@@ -357,7 +364,15 @@ function ColumnHeader({ columns }: { columns: CaseColumns }) {
 	);
 }
 
-function CaseLine({ row, report, columns, graders, triggerRows, findings }: CaseLineProps) {
+function CaseLine({
+	row,
+	report,
+	columns,
+	graders,
+	triggerRows,
+	findings,
+	requirements,
+}: CaseLineProps) {
 	const { summary, baseline, runs } = row;
 	const {
 		plugin,
@@ -369,6 +384,7 @@ function CaseLine({ row, report, columns, graders, triggerRows, findings }: Case
 	const name = `case-${summary.id}`;
 	const [primary] = findings;
 	const severity = primary?.severity;
+	const target = `requirements-${name}`;
 
 	return (
 		<section id={name} class={CASE_ROW}>
@@ -377,10 +393,38 @@ function CaseLine({ row, report, columns, graders, triggerRows, findings }: Case
 					<For each={findings}>
 						{finding => <Diagnostic id={summary.id} finding={finding} />}
 					</For>
+					<Show when={requirements}>
+						<Show when={!findings.some(finding => finding.requirements === true)}>
+							<PopoverButton
+								id={target}
+								label={`Grader Requirements for ${summary.id}`}
+								class={cn(PILL_BUTTON, 'min-h-7')}
+								trigger={
+									<Badge
+										class={cn(TONE_NEUTRAL, 'text-muted-foreground')}
+										icon="icon-[lucide--list-checks]"
+										title="Grader Requirements"
+									>
+										<span class="sr-only">Grader Requirements</span>
+									</Badge>
+								}
+							/>
+						</Show>
+						<PopoverPanel id={target} class="max-w-[calc(100dvw-1.5rem)] max-sm:w-88">
+							<div class="shrink-0">
+								<RequirementTable
+									caseId={summary.id}
+									graders={graders}
+									runs={runs}
+								/>
+								<ComparisonTable rows={comparisons} graders={graders} />
+							</div>
+						</PopoverPanel>
+					</Show>
 				</div>
 			</Show>
 			<span class="case-name col-start-2 row-start-1 whitespace-normal wrap-anywhere">
-				<code class={diagnostic.caseId({ severity })}>{summary.id}</code>
+				<code class={DIAGNOSTIC.caseId({ severity })}>{summary.id}</code>
 			</span>
 			<Show when={columns.has('measured')}>
 				<div class={metric({ kind: 'score' })}>
@@ -432,7 +476,7 @@ function CaseLine({ row, report, columns, graders, triggerRows, findings }: Case
 								</span>
 							}
 						>
-							<Attempts id={summary.id} row={row} graders={graders} />
+							<Attempts id={summary.id} row={row} />
 						</Facet>
 					</Show>
 					<Show when={columns.has('graders')}>
@@ -442,16 +486,7 @@ function CaseLine({ row, report, columns, graders, triggerRows, findings }: Case
 							available={graders.length > 0}
 							preview={<GraderDots graders={graders} />}
 						>
-							<div
-								class={typeof comparisons === 'undefined' ? 'contents' : 'shrink-0'}
-							>
-								<GraderTable id={name} graders={graders} />
-								<ComparisonTable
-									rows={comparisons}
-									graders={graders}
-									findings={findings}
-								/>
-							</div>
+							<GraderTable id={name} graders={graders} />
 						</Facet>
 					</Show>
 					<Show when={columns.has('triggers')}>
@@ -629,6 +664,7 @@ interface CaseLineProps {
 	readonly graders: readonly GraderComparison[];
 	readonly triggerRows: readonly PluginReading[];
 	readonly findings: readonly Finding[];
+	readonly requirements: boolean;
 }
 
 interface RolePanelProps {
@@ -653,6 +689,10 @@ export function CaseLegend() {
 					</span>
 				)}
 			</For>
+			<span class="flex items-center gap-1.5">
+				<UnavailableMark />
+				Unavailable
+			</span>
 			<PopoverButton
 				id={LEGEND}
 				label="Open the legend of the cases."
@@ -679,10 +719,14 @@ export function CaseLegendPanel() {
 					<KeyMark mark={<span class={DOT_SUBJECT} />}>Plugin Below</KeyMark>
 					<KeyMark mark={<Cell fill={CELL_INTERRUPTED} />}>Interrupted</KeyMark>
 					<KeyMark mark={<Cell fill={CELL_ERRORED} />}>Errored</KeyMark>
+					<KeyMark mark={<UnavailableMark />}>Check Evidence Unavailable</KeyMark>
 				</dd>
 				<dt class="font-medium">Diagnostics</dt>
 				<dd class={KEY_LIST}>
-					<For each={diagnosticKey}>
+					<KeyMark mark={<span class="icon-[lucide--list-checks]" />}>
+						Grader Requirements
+					</KeyMark>
+					<For each={DIAGNOSTIC_KEY}>
 						{({ icon, label }) => (
 							<KeyMark mark={<span class={icon} />}>{label}</KeyMark>
 						)}

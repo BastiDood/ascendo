@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 
 import { runGate } from './gate.ts';
 
-const conflict = {
+const CONFLICT = {
 	harness: 'a',
 	report: 'reference',
 	file: 'pin',
@@ -18,7 +18,9 @@ describe(runGate, () => {
 		runs: 2,
 		misses: [2],
 		incomplete: [],
-		maxFailureRate: { failures: 0, per: 1 },
+		unavailable: [],
+		policy: 'maxFailureRate' as const,
+		limit: { failures: 0, per: 1 },
 	};
 	const evidence = {
 		id: 'refund',
@@ -102,7 +104,7 @@ describe(runGate, () => {
 			...requirement,
 			policy: 'minPassRateChange',
 			decision: 'failed',
-			change: -1,
+			change: { lower: -1, upper: -1 },
 		} as const;
 		const missing = {
 			...evidence,
@@ -134,10 +136,10 @@ test('distinguishes missing Plugin Runs from a Pin conflict', () => {
 		],
 	};
 	expect(gate([{ harness: 'a', report }])).toMatchObject({ code: 4 });
-	expect(gate([{ harness: 'a', report: { ...report, pinConflict: conflict } }])).toMatchObject({
+	expect(gate([{ harness: 'a', report: { ...report, pinConflict: CONFLICT } }])).toMatchObject({
 		code: 4,
 	});
-	expect(gate([{ harness: 'a', report: { cases: [], pinConflict: conflict } }])).toMatchObject({
+	expect(gate([{ harness: 'a', report: { cases: [], pinConflict: CONFLICT } }])).toMatchObject({
 		code: 5,
 	});
 });

@@ -1,7 +1,8 @@
 import { formatCompact, formatDollars } from '@ascendo/format';
 import {
-	POLICY_LABELS,
-	COMPARISON_REASONS,
+	absoluteLabel,
+	policyLabel,
+	comparisonReason,
 	conditionLabel,
 	enforcementFindings,
 	type EnforcementIssue,
@@ -18,7 +19,6 @@ import { fsum } from 'd3-array';
 import { For, Show } from 'solid-js';
 import { cn } from 'tailwind-variants';
 
-import { AttemptPills } from '#render/page/ui/attempts.tsx';
 import { PILL_BUTTON, CRITICAL, ELEVATED_BADGE, UNRESOLVED } from '#render/page/ui/marks.ts';
 
 import { kindsOf, sumOf, Usage } from './usage.tsx';
@@ -49,10 +49,9 @@ export function SummaryStrip({ report }: { report: Report }) {
 			.filter(issue => 'grader' in issue)
 			.map(({ case: id }) => id),
 	);
-	const findings = {
-		failed,
-		unresolved: unresolved.filter(issue => 'grader' in issue || !casesWithGaps.has(issue.case)),
-	};
+	const visibleUnresolved = unresolved.filter(
+		issue => 'grader' in issue || !casesWithGaps.has(issue.case),
+	);
 
 	const cases = fsum(roles, ({ plugin }) => plugin.cases);
 	const excluded = fsum(roles, ({ plugin }) => plugin.excluded.length);
@@ -218,16 +217,13 @@ export function SummaryStrip({ report }: { report: Report }) {
 			<div class="flex flex-wrap gap-1 empty:hidden">
 				<For each={['failed', 'unresolved'] as const}>
 					{kind => {
-						const issues = findings[kind];
+						const issues = kind === 'failed' ? failed : visibleUnresolved;
 						if (issues.length === 0) return null;
 
-						const failed = kind === 'failed';
-						const attempts = failed ? 'Plugin Misses' : 'Incomplete Plugin Attempts';
-						const mixed = issues.some(issue => 'policy' in issue);
 						let label: string;
 						let tone: string;
 						let icon: string;
-						if (failed) {
+						if (kind === 'failed') {
 							label = 'Grader Requirements Failed';
 							tone = TONE_NEGATIVE;
 							icon = CRITICAL;
@@ -251,17 +247,9 @@ export function SummaryStrip({ report }: { report: Report }) {
 							>
 								<Breakdown
 									title={label}
-									headings={['Case', 'Grader', mixed ? 'Evidence' : attempts]}
+									headings={['Case', 'Grader', 'Requirement']}
 								>
-									<For each={issues}>
-										{issue => (
-											<IssueRow
-												issue={issue}
-												failed={failed}
-												attemptLabel={mixed ? attempts : ''}
-											/>
-										)}
-									</For>
+									<For each={issues}>{issue => <IssueRow issue={issue} />}</For>
 								</Breakdown>
 							</Popover>
 						);
@@ -272,15 +260,7 @@ export function SummaryStrip({ report }: { report: Report }) {
 	);
 }
 
-function IssueRow({
-	issue,
-	failed,
-	attemptLabel,
-}: {
-	issue: EnforcementIssue;
-	failed: boolean;
-	attemptLabel: string;
-}) {
+function IssueRow({ issue }: { issue: EnforcementIssue }) {
 	const name = (
 		<td>
 			<code>{issue.case}</code>
@@ -297,32 +277,16 @@ function IssueRow({
 	}
 
 	let evidence: JSX.Element;
-	if ('policy' in issue) {
+	if ('runs' in issue) {
+		evidence = absoluteLabel(issue.policy);
+	} else {
 		const { policy, reason } = issue;
 		evidence = (
 			<>
-				{POLICY_LABELS[policy]}
-				{typeof reason === 'undefined' ? null : (
-					<div class="text-muted-foreground">{COMPARISON_REASONS[reason]}</div>
-				)}
-			</>
-		);
-	} else {
-		let kind: 'Missed' | 'Incomplete';
-		let attempts: typeof issue.misses;
-		if (failed) {
-			kind = 'Missed';
-			attempts = issue.misses;
-		} else {
-			kind = 'Incomplete';
-			attempts = issue.incomplete;
-		}
-		evidence = (
-			<>
-				<Show when={attemptLabel}>
-					<span class="mr-1">{attemptLabel}</span>
+				{policyLabel(policy)}
+				<Show when={reason} keyed>
+					{reason => <div class="text-muted-foreground">{comparisonReason(reason)}</div>}
 				</Show>
-				<AttemptPills kind={kind} attempts={attempts} />
 			</>
 		);
 	}
