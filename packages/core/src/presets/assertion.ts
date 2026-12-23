@@ -46,8 +46,11 @@ function compare({ value, rationale }: MetricResult, minimum: number) {
 }
 
 export function not(check: Assertion) {
-	const child = parseAssertion(check);
-	return assertion(async context => negate(await child.evaluate(context)));
+	const evaluate = parseAssertion(check);
+	return assertion(async context => {
+		const result = await evaluate(context);
+		return negate(parse(ASSERTION_RESULT, 'Invalid Assertion result.', result));
+	});
 }
 
 function negate({ value, rationale }: AssertionResult) {
@@ -67,19 +70,19 @@ export function or(...checks: readonly Assertion[]) {
 
 /** Strong Kleene logic. Stop on the first decisive result. Unavailable is never decisive. */
 function combine(checks: readonly Assertion[], identity: boolean) {
-	const children: Assertion[] = [];
-	for (const check of checks) {
-		const child = parseAssertion(check);
-
-		if (checks.length === 1) return child;
-		children.push(child);
-	}
+	const children = checks.map(check => parseAssertion(check));
 
 	return assertion(async context => {
 		const reasons: string[] = [];
 		let uncertain = false;
 		let index = 0;
-		for await (const result of evaluateChildren(children, context)) {
+		for (const evaluate of children) {
+			// oxlint-disable-next-line no-await-in-loop -- A decisive result must prevent the next Assertion from running.
+			const value = await evaluate(context);
+			const result = parse(ASSERTION_RESULT, 'Invalid Assertion result.', value);
+
+			if (children.length === 1) return result;
+
 			++index;
 			if (result.value === null) {
 				if (!uncertain) {
@@ -102,20 +105,13 @@ function combine(checks: readonly Assertion[], identity: boolean) {
 	});
 }
 
-/** Pull one result at a time so a decisive check can stop evaluation. */
-async function* evaluateChildren(children: readonly Assertion[], context: GradeContext) {
-	for (const child of children) yield child.evaluate(context);
-}
-
 function parseAssertion(check: Assertion) {
 	const { evaluate } = parse(
 		ASSERTION,
 		'Expected an Assertion. Apply `threshold` to a Metric first.',
 		check,
 	);
-	return assertion(async context =>
-		parse(ASSERTION_RESULT, 'Invalid Assertion result.', await evaluate(context)),
-	);
+	return evaluate;
 }
 
 export interface Occurrence extends Assertion {
