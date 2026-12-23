@@ -51,7 +51,7 @@ A prompt that starts with `/support:refund-policy` invokes the skill directly. T
 An edit to a skill description can change which skill Claude Code chooses. Ascendo therefore repeats the plugin runs even for cases that never invoked that skill. The same [reuse rule](/docs/plugin-layouts/#keep-edits-local) applies to all of the following files. Paths match in any letter case. In a manifest, formatting and [descriptive fields](/docs/plugin-layouts/#keep-edits-local) such as `version` do not count.
 
 - the front matter of every skill, command, and agent
-- everything in `.claude-plugin/`, `hooks/`, `monitors/`, `bin/`, `output-styles/`, `themes/`, and `workflows/`
+- everything in `.claude-plugin/`, `hooks/`, `monitors/`, `output-styles/`, `themes/`, and `workflows/`
 - `plugin.json`, `settings.json`, `.mcp.json`, and `.lsp.json` at the plugin root
 - every path that a manifest or marketplace entry names with `./`, except its `source`
 
@@ -62,14 +62,16 @@ Some skill bodies reach every run too. These become always-loaded files:
 - the `SKILL.md` at the plugin root when the plugin has no `skills/` directory
 - the body of the agent named by `agent` in the plugin settings
 
-Claude Code loads only `SKILL.md` of a skill directory. Every script, data file, and other Markdown file there is an excerpt of its own. It reaches a run only when a tool call or the prompt names it.
+Loading a skill does not automatically load the other files in its directory. For example, a separate guide to refunds can change without repeating cases that used only the replacement guide.
 
 ## Gotchas
 
 > [!WARNING] Plugin MCP Tools Keep User-Server Names
-> Every fake server tool appears as `mcp__<server>__<tool>`. A skill or hook matcher written for `mcp__plugin_<plugin>_<server>__<tool>` never matches in a run.
+> In Ascendo, the `refund` tool of the `orders` fake server is `mcp__orders__refund`. A hook that expects only `mcp__plugin_support_orders__refund` will miss it. See [Match MCP Tools in Hooks](/docs/plugin-layouts/#match-mcp-tools-in-hooks).
 
-**Plugin code hides what a run read.** A run where plugin code ran counts as having read every loaded plugin in full. Hooks, monitors, language servers, executables on the shell path, and unknown manifest keys run code in every run. A skill or command with hooks or an inline shell command runs code in each run that loads it. A fenced code block does not exempt an inline shell command. Escape it as `` \!`command` `` instead.
+**Code that can run on its own affects reuse.** A shell hook, a command in `bin/`, a JavaScript mod, a language server, or a manifest with `settings` can make an unrelated edit repeat every case that loads the plugin. You can [declare what the code reads](/docs/configuration/#declared-reads) if you know all the files it uses.
+
+**A skill can run code when it loads.** If the skill defines hooks in its front matter, Ascendo counts every loaded plugin as read in full when the skill runs. For a shell command in the body of a skill or slash command, Ascendo checks the command just like a tool call. Claude Code can run the command even inside a code fence. To show a literal example, write `` \!`command` ``.
 
 > [!WARNING] Native Windows Has No Sandbox
 > On native Windows, Claude Code asks about each file-reading shell command that it recognizes outside the working directory. A program that opens files itself can still read every file of your user account. Use WSL2 to confine it.

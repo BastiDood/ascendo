@@ -93,16 +93,14 @@ Start with a [case](#case) to see what you test. Follow a [run](#run) to see wha
 - <strong id="excerpt">Excerpt</strong>: a piece of your plugin that Ascendo tracks on its own. A
   `SKILL.md`, a slash command, or a subagent file has two: its front matter and its body. Every
   other file is one excerpt. An edit to an excerpt reruns only the cases whose runs read it.
-- <strong id="always-loaded-files">Always-loaded files</strong>: the excerpts of your plugin that
-  reach every run even when no skill fires. These are the descriptions, the manifests, and the other
-  files that the agent runtime reads on its own. The page of each agent runtime lists them. Every
-  other file reaches a run only when a name or a tool call loads it.
+- <strong id="always-loaded-files">Always-loaded files</strong>: the excerpts that count as read in
+  every run that loads the plugin. See the lists for [Claude
+  Code](/docs/claude-code/#always-loaded-files) and [Codex](/docs/codex/#always-loaded-files).
 - <strong id="pessimized-run">Pessimized run</strong>: a run where Ascendo could not tell which
   files of a plugin the agent read. Ascendo then assumes the agent read all of them.
-- <strong id="disclosed-run">Disclosed run</strong>: a run whose prompt, tool call, or tool output
-  named a script that `dangerouslyDeclaredReads` in `+config.ts` declares. Ascendo trusted the
-  declaration of what the script reads. Each such run carries a **disclosure**: the plugin, the
-  scripts, and the tool call or line of output that named them.
+- <strong id="disclosed-run">Disclosed run</strong>: a run that Ascendo reuses on the assumption
+  that your [declared reads](/docs/configuration/#declared-reads) are correct. Each **disclosure**
+  names a plugin. It can also show the program and the text that named it.
 
 ## Suite Files
 

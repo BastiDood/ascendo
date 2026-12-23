@@ -64,6 +64,9 @@ To test the skill directly, mention `$support:refund-policy` in the prompt. A me
 > [!WARNING] Agent Triggers Fail
 > Codex has no plugin agents. A case whose `triggers` lists agents fails on Codex. Set `harness` on such a case to your Claude Code agent runtime.
 
+> [!WARNING] Ascendo cannot run plugin hooks on Codex yet!
+> Codex can run plugin hooks once you trust them. The Codex SDK gives Ascendo no way to grant that trust. A Codex result here cannot tell you whether a hook blocked a refund. If the hook also works on Claude Code, you can [select Claude Code for that case](/docs/cases/#front-matter).
+
 ## Always-Loaded Files
 
 Changing a skill description can affect which skill Codex chooses on any task. Ascendo repeats the plugin runs for every case that loads the plugin when you edit any of these always-loaded files.
@@ -76,11 +79,10 @@ Changing a skill description can affect which skill Codex chooses on any task. A
 - every path that a manifest or marketplace entry names outside `skills` and `source` (e.g., `apps` or interface assets). This holds even inside a skill directory.
 - every path below `extensions` in a manifest
 
-Every other file is read on demand. The body of each `SKILL.md` loads when its skill runs. Every script, data file, and other Markdown file is an excerpt of its own. It reaches a run only when a tool call names it.
+Other files load on demand. For example, a skill loads the body of its `SKILL.md` when it runs. Ascendo also tracks files named in prompts, tool calls, tool output, and [declared reads](/docs/configuration/#declared-reads).
 
 ## Gotchas
 
-- **Hooks hide what a run read.** A plugin with hooks runs code in every run. Every run of such a case counts as having read every loaded plugin in full.
 - **Secrets stay out of the shell.** The shell commands of the agent get no environment variable whose name contains `KEY`, `SECRET`, or `TOKEN`.
 - **No project instructions.** Codex reads no `AGENTS.md` and no memories in a run.
 

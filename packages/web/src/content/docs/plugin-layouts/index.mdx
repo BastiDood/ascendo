@@ -64,21 +64,91 @@ If you need fresh plugin runs for selected cases that Ascendo would otherwise re
 
 A run that opens `refunds.md` by its full path leaves evidence of exactly what it read. A tool call that names a directory, a glob, or a variable can hide the file name. So can changing into the plugin directory before using a relative path. Ascendo treats the run as having read the whole plugin. Any edit to that plugin repeats the case. The [report](/docs/reports/#reruns) shows the reason for each such **pessimized run** and the tool call or output that led to it.
 
-Code can hide reads across plugins. A hook that runs on every task makes every loaded plugin count as read in full. Code that runs when a skill loads has the same effect on runs that load the skill. Keep instructions in Markdown where possible. Even naming a non-Markdown file in a prompt, tool call, or tool output can make a run count as having read every loaded plugin.
+Keep instructions in Markdown when the agent only needs to read them. A script can open files in any loaded plugin. If a prompt, tool call, or tool output names its path, Ascendo assumes the run read all those plugins in full.
 
-If several skills use the same script, put it at the plugin root. A single [declaration](#map-what-a-script-reads) can describe its dependencies for all of them. The report marks a run that relies on this declaration as a **disclosed run**. It shows the script and the tool call or output that named it.
+On Claude Code, a shell hook or a program in `bin/` can affect every case that loads your plugin. If unrelated edits keep repeating expensive cases, you can [declare which files each program reads](/docs/configuration/#declared-reads). A script shared by several skills needs only one entry.
 
 ## Keep the Plugin Runnable Offline
 
 - **Write no state into the plugin directory.** Ascendo loads a read-only copy of your plugin. Store state in the data directory of your agent runtime instead.
-- **Name MCP tools by their user-server names.** Ascendo registers each declared MCP server of your plugin as a user server. On every agent runtime, its tools are named `mcp__<server>__<tool>`. A skill or hook matcher that expects any other form never matches them.
+- **Check MCP tool names.** Ascendo registers fake servers as user servers. If your plugin uses a different name, [check the hook matcher](#match-mcp-tools-in-hooks).
 - **Keep the suite and the plugin apart.** If your suite imports a file from your plugin, every edit to that file changes both at once. Ascendo reports such an edit as a [conflict with the pin](/docs/reports/#conflicts).
+
+## Write Hooks That Ascendo Can Follow
+
+Suppose two hooks in `hooks/hooks.json` check different rules. You want to edit the rules for one hook without repeating cases that used only the other.
+
+Give each command the path to the script it runs. For example, replace `cd "${CLAUDE_PLUGIN_ROOT}" && python3 lint.py` with `python3 "${CLAUDE_PLUGIN_ROOT}/lint.py"` if the script can run from either directory. Ascendo can then use the list of files you declared for `lint.py`.
+
+If the command needs the original working directory, keep it. Declare its reads under `hooks/hooks.json` instead. That list applies to every command in the file. This costs extra reruns only when the hooks reach different cases and read different files.
+
+> [!WARNING] Moving a Hook Can Change What Your Plugin Does
+> A hook in a skill's front matter takes effect only after the skill loads. Ascendo counts every loaded plugin as read in full when that skill runs. Moving the hook to `hooks/hooks.json` lets it run in any session that loads the plugin. Keep it in the skill if that restriction matters.
+
+### Split a Program by Its Jobs
+
+Suppose `guard.py shell` checks commands against `rules/shell.json`. The same program checks replies against `rules/tone.json` when called as `guard.py reply`. Ascendo uses one list of files for both calls. Editing either file repeats the cases for both jobs.
+
+Give each job a script that calls `guard.py` with a fixed argument. Each script gets its own list. In this example, Claude Code reports `PreToolUse` in 4 of 20 cases and `Stop` in all 20. The shell check runs on `PreToolUse`. The reply check runs on `Stop`. No other code reads the rules.
+
+| Edit               | One Entry for `guard.py` | One Script per Job |
+| ------------------ | ------------------------ | ------------------ |
+| `rules/shell.json` | 20 cases rerun           | 4 cases rerun      |
+| `rules/tone.json`  | 20 cases rerun           | 20 cases rerun     |
+| `guard.py`         | 20 cases rerun           | 20 cases rerun     |
+
+Each edit to `rules/shell.json` saves you 16 case reruns after the split. The cost is two more scripts to maintain and a shell to start for each check. Keep one entry if you rarely edit the shell rules. The split also saves nothing if the jobs read the same files or run in the same cases.
+
+**Check the hook events first.** Claude Code tells Ascendo which event occurred. Ascendo counts every hook for that event across all loaded plugins. Two `PreToolUse` hooks count together even if their matchers differ. Splitting them saves no reruns.
+
+To separate the two jobs, put this script in `hooks/guard-shell.sh`. Make a second script in `hooks/guard-reply.sh` that uses `reply` in place of `shell`.
+
+```bash
+# hooks/guard-shell.sh
+exec python3 "$(dirname "$0")/guard.py" shell "$@"
+```
+
+Run `bash "${CLAUDE_PLUGIN_ROOT}/hooks/guard-shell.sh"` from the shell hook. Use `hooks/guard-reply.sh` for the reply hook. The scripts supply the job argument. Check that no hook or skill still calls `guard.py` directly.
+
+In `+config.ts`, replace the entry for `hooks/guard.py` with the two entries below. Keeping the original entry would make both scripts count as reading both rule files.
+
+```ts
+import { claude } from '@ascendo/adapter-claude';
+import type { Config } from '@ascendo/core';
+
+export default {
+	harness: [claude({ model: 'claude-sonnet-5-5' })],
+	dangerouslyDeclaredReads: {
+		support: {
+			'hooks/guard-shell.sh': ['hooks/guard.py', 'rules/shell.json'],
+			'hooks/guard-reply.sh': ['hooks/guard.py', 'rules/tone.json'],
+		},
+	},
+} satisfies Config;
+```
+
+## Match MCP Tools in Hooks
+
+Suppose a hook checks every refund before the agent calls the `orders` server. In Claude Code, the name of a tool from a plugin includes the plugin name. Ascendo registers the fake server as a user server. A matcher that expects only the plugin name misses the refund in your test.
+
+| Server                                          | Tool Name                            |
+| ----------------------------------------------- | ------------------------------------ |
+| `orders` in the `support` Plugin on Claude Code | `mcp__plugin_support_orders__refund` |
+| `orders` in Ascendo                             | `mcp__orders__refund`                |
+
+To check every tool on this server in either environment, use this matcher.
+
+```json
+{ "matcher": "^mcp__(plugin_support_)?orders__.*$" }
+```
+
+A hook of type `mcp_tool` calls a tool itself. Its `server` field takes one exact name. Use `plugin:support:orders` for the plugin server in Claude Code and `orders` for the fake server in Ascendo. Check which server the hook calls before relying on the result. Ascendo [cannot run plugin hooks on Codex](/docs/codex/).
 
 ## Map What a Script Reads
 
 Suppose `refund.py` imports `policy.py`. The helper chooses a file in `policies/` based on the region of the order. If you trace a single refund, you might see only `policies/us.json`. A different order could take a different path. **The declaration must cover every path the script can take**, including branches your suite has never reached.
 
-In [`dangerouslyDeclaredReads`](/docs/configuration/#declared-script-reads), list `policy.py` under the reads of `refund.py`. Give `policy.py` its own entry for `policies/`. Ascendo follows these dependencies through imports and calls to other scripts that you declare. An extra file can cost a rerun. A missing file can leave a stale result after a policy change.
+In [`dangerouslyDeclaredReads`](/docs/configuration/#declared-reads), list `policy.py` under `refund.py`. Give `policy.py` its own entry for `policies/`. Ascendo follows both entries. An extra file can cost a rerun. A missing file can leave an outdated refund result after a policy change.
 
 <details class="rounded-lg border px-4">
 <summary class="cursor-pointer py-3 font-medium text-info">How to Check a Script's Dependencies</summary>
@@ -97,4 +167,4 @@ Ascendo cannot track installed Python packages or packages in `node_modules/`. A
 
 </details>
 
-Run `asc run lite` and check the [report](/docs/reports/#reruns) for disclosed runs that name the script. A pessimized run with the reason `file` points to a file outside the declaration. Check whether the declaration needs another entry or the skill can avoid naming that file. If the command fails, see [Troubleshooting](/docs/troubleshooting/).
+On your next `asc run lite`, check [disclosed runs](/docs/reports/#reruns) for the script or the plugin that defines the hook. If a warning still says the run counted every plugin as read, check the entire call for another script or data file. Also check whether another loaded plugin has a shell hook or a program in `bin/` without a declaration.

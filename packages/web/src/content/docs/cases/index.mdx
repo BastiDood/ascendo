@@ -69,21 +69,21 @@ Each omitted key inherits from the immediate parent. Top-level groups and cases 
 
 `+prompt.md` accepts only these keys:
 
-| Key                    | Value                                                                                                               |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `role`                 | Required. `target` or `canary`.                                                                                     |
-| `judge.votes`          | Override the inherited number of votes per judge. Use a positive integer.                                           |
-| `grader.zeroOnFailure` | Override the inherited setting for zeroing the run score on failure.                                                |
-| `grader.enforcement`   | Set [requirements](/docs/graders/#enforcement-recipes) for each grader in this case.                                |
-| `triggers`             | The skills and agents expected to fire. See [Triggers](#triggers).                                                  |
-| `harness`              | A nonempty list of agent runtime IDs or a map from IDs to overrides. Omit it to run every configured agent runtime. |
-| `session.plugins`      | Plugins to load. Default: `session.plugins` in `+config.ts`.                                                        |
-| `session.servers`      | Replaces the `session.servers` list from `+config.ts`.                                                              |
-| `after`                | The turn to continue, written as `<conversation>/<turn>`.                                                           |
+| Key                    | Value                                                                                                              |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `role`                 | Required. `target` or `canary`.                                                                                    |
+| `judge.votes`          | Override the inherited number of votes per judge. Use a positive integer.                                          |
+| `grader.zeroOnFailure` | Override the inherited setting for zeroing the run score on failure.                                               |
+| `grader.enforcement`   | Set [requirements](/docs/graders/#enforcement-recipes) for each grader in this case.                               |
+| `triggers`             | The skills and agents expected to fire. See [Triggers](#triggers).                                                 |
+| `harness`              | A nonempty map of agent runtime IDs to settings. Omit `harness` to run the case on every configured agent runtime. |
+| `session.plugins`      | Plugins to load. Default: `session.plugins` in `+config.ts`.                                                       |
+| `session.servers`      | Replaces the `session.servers` list from `+config.ts`.                                                             |
+| `after`                | The turn to continue, written as `<conversation>/<turn>`.                                                          |
 
-Both `harness: [claude]` and `harness: { claude: { maxTurns: 20 } }` run only Claude Code. To include Codex with its defaults, give it an empty mapping. Use the IDs from `+config.ts`. Unknown IDs fail discovery.
+Use the IDs from [`+config.ts`](/docs/configuration/). For example, `harness: { claude: {} }` selects only Claude Code and keeps its settings. Ascendo stops before running the case if it does not recognize an ID.
 
-For example, run the same target on both agent runtimes but cap only Claude Code at 20 turns. The case also requests five votes per judge and allows no grader misses on plugin runs.
+To compare both agent runtimes, list both IDs. This example limits Claude Code to 20 turns and leaves the Codex settings unchanged. Each judge casts five votes. Every grader must pass on every plugin run.
 
 ```yaml
 role: target
