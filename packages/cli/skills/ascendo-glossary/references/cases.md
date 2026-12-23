@@ -26,7 +26,9 @@ Each omitted key inherits from the immediate parent. Top-level Groups and Cases 
 | `role`                                          | Required. `target` or `canary`.                                                                                    |
 | `judge.votes`                                   | Override the inherited number of Votes per Judge. Use a positive integer.                                          |
 | `grader.zeroOnFailure`                          | Override the inherited setting for zeroing the Run Score on failure.                                               |
-| `grader.enforcement.maxFailureRate`             | Set an absolute failure limit for each Grader in this Case. Use `null` to clear this inherited requirement.        |
+| `grader.enforcement.plugin.minPassRate`         | Set a minimum pass rate instead of a maximum failure rate.                                                         |
+| `grader.enforcement.plugin.minResolutionRate`   | Require a minimum share of Resolved outcomes.                                                                      |
+| `grader.enforcement.plugin.maxFailureRate`      | Set an absolute failure limit for each Grader in this Case. Use `null` to clear this inherited requirement.        |
 | `grader.enforcement.baseline.minPassRateChange` | Set the minimum Plugin-minus-Baseline pass-rate change. Use `null` to clear this requirement.                      |
 | `grader.enforcement.pin.maxPassRateDrop`        | Set the maximum decrease in Grader pass rate from the matched pinned Plugin. Use `null` to clear this requirement. |
 | `grader.enforcement.pin.maxEffectDrop`          | Set the maximum decrease in Plugin Effect from the Pin. Use `null` to clear this requirement.                      |
@@ -50,9 +52,10 @@ judge:
   votes: 5
 grader:
   enforcement:
-    maxFailureRate:
-      failures: 0
-      per: 1
+    plugin:
+      maxFailureRate:
+        failures: 0
+        per: 1
     baseline:
       minPassRateChange:
         passes: 0

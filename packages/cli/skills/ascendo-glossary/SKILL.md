@@ -39,7 +39,7 @@ Use the corresponding MCP tool when available. Follow its description and schema
 - **Grader**: one check of a finished Run. It scores the Run from 0 to 1.
 - **Judge**: a Markdown Grader that scores 1 when a majority of model votes are `PASS`.
 - **Run Score**: the weighted mean of the Grader scores of a Run. A failed Grader with `zeroOnFailure` sets it to zero. A completed Run passes only with a score of 1.
-- **Failure Limit**: `enforcement.maxFailureRate` sets the largest allowed fraction of Plugin Attempts on which one Grader can score below 1 in one Case. Exceeding it fails `asc run` even if the Role improved.
+- **Grader requirements** apply to each Case. Choose `enforcement.plugin.minPassRate` or `enforcement.plugin.maxFailureRate`. Add `enforcement.plugin.minResolutionRate` to require enough known outcomes. Fail and Unresolved both block `asc run`.
 - **Change**: the signed difference between a value and its reference. Read a Change of `-5%` in mean score or pass rate as a decrease of 5 percentage points.
 - **Drop**: the nonnegative magnitude of a decrease. A Change of `-5%` gives a Drop of `5%`. A zero or positive Change gives a Drop of zero.
 - **Plugin Effect**: the Change from Baseline to Plugin in the same report.

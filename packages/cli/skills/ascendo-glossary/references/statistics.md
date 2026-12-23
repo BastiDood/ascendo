@@ -2,16 +2,17 @@
 
 ## Grader Requirements
 
-Comparisons use completed Grader tallies for each Case. Let $P$ be the Plugin pass rate and $B$ the Baseline pass rate. Let $P_0$ and $B_0$ be the rates from the matched Pin. The Plugin Effect is $P-B$.
+Comparisons use the planned sample for each Grader and Case. Let $P$ be the Plugin pass rate and $B$ the Baseline pass rate. Let $P_0$ and $B_0$ be the rates from the matched Pin. The Plugin Effect is $P-B$.
 
-- `enforcement.maxFailureRate: { failures, per }` allows at most `failures / per` of the final planned Plugin Attempts to fail. A Grader fails an Attempt when its score is below 1. This check uses the planned Plugin sample, including incomplete Attempts as evidence still needed.
+- `enforcement.plugin.minPassRate: { passes, per }` and `enforcement.plugin.maxFailureRate: { failures, per }` are alternative spellings of the same constraint. Choose one. A confirmed Fail counts even on an errored Run.
+- `enforcement.plugin.minResolutionRate: { resolved, per }` limits uncertainty independently. A Completed Run with an Unavailable check earns zero credit but leaves that outcome Unresolved.
 - `enforcement.baseline.minPassRateChange: { passes, per }` passes when $P-B \ge \text{passes}/\text{per}$. If $B+\text{passes}/\text{per}>1$, the requirement is unattainable for the observed Baseline rate.
 - `enforcement.pin.maxPassRateDrop: { passes, per }` passes when $P_0-P \le \text{passes}/\text{per}$.
 - `enforcement.pin.maxEffectDrop: { passes, per }` passes when $(P_0-B_0)-(P-B) \le \text{passes}/\text{per}$. If $1-B$ is below the pinned Plugin Effect minus the allowed Drop, even a perfect Plugin cannot pass.
 
 Each ratio uses safe integer fields and a positive `per`. The first comparison accepts a signed threshold from -1 through 1. The Pin thresholds range from 0 through 1 for pass rate and from 0 through 2 for Plugin Effect. The ratios normalize to fractions.
 
-These comparisons are per Grader and Case. They do not weight or pool results across Cases. A Pin comparison uses only the current Pin and a matched Case definition. It uses completed tallies from both sides of the comparison. A missing reference, an unmatched Case, or an incomplete required current tally is unresolved. A requirement never changes scoring, Verdicts, caching, or Waves.
+These comparisons are per Grader and Case. They do not weight or pool results across Cases. A Pin comparison uses only the current Pin and a matched Case definition. For N planned Attempts, P known Passes, and U Unresolved outcomes, use the range from P/N through (P+U)/N. Subtract opposite endpoints for differences. Every possible value must satisfy the requirement for Pass. If none can satisfy it, the decision is Fail. Otherwise it is Unresolved. A missing required reference or unmatched Case also yields Unresolved. A requirement never changes scoring, Verdicts, caching, or Waves.
 
 Changing only an enforcement value can reuse cached Grader evidence. Regrade cached evidence when the Grader logic or relevant inputs changed. A fresh independent validation may be needed to calibrate a threshold. Reused Runs are not independent evidence.
 

@@ -32,9 +32,9 @@ See [web search modes](https://learn.chatgpt.com/docs/config-file/config-basic.m
 
 ## Tool Names
 
-Use the `name` of a `tool` step in `trace.transcript`. A Codex rollout is the persisted history of one thread. A request retains its native name and optional namespace. Custom tools such as `apply_patch` can take an opaque string. A script of the agent can run a command without a request. Use `toolExecutionCompleted` to check it. A read action requires a `read` entry with a path in `parsed_cmd`. Inspect `reads` of the step for the files. Ascendo does not parse shell commands.
+Use the `name` of a `tool` step in `trace.transcript`. A Codex rollout is the persisted history of one thread. A request retains its native name and optional namespace. Custom tools such as `apply_patch` can take an opaque string. A script of the agent can run a command without a request. Use `tool('exec_command').completed` to check it. A read action requires a `read` entry with a path in `parsed_cmd`. Inspect `reads` of the step for the files. Ascendo does not parse shell commands.
 
-Use `{ server, tool }` to name a Fake Server Tool. Use `serverReceivedToolCallsInOrder` when acceptance at the servers matters.
+Use `tool({ server, name })` to name a Fake Server Tool. Use `inDispatchOrder` when acceptance at the servers matters.
 
 Each completed web search is one step without `requested`. Its input is `{ query, action }`. `action.type` distinguishes `search`, `open_page`, and `find_in_page`. One search can include several queries in `action.queries`.
 
