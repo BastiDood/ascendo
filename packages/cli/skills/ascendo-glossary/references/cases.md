@@ -21,24 +21,24 @@ Each omitted key inherits from the immediate parent. Top-level Groups and Cases 
 
 `+prompt.md` accepts only these keys:
 
-| Key                                             | Value                                                                                                               |
-| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `role`                                          | Required. `target` or `canary`.                                                                                     |
-| `judge.votes`                                   | Override the inherited number of Votes per Judge. Use a positive integer.                                           |
-| `grader.zeroOnFailure`                          | Override the inherited setting for zeroing the Run Score on failure.                                                |
-| `grader.enforcement.maxFailureRate`             | Set an absolute failure limit for each Grader in this Case. Use `null` to clear this inherited requirement.         |
-| `grader.enforcement.baseline.minPassRateChange` | Set the minimum Plugin-minus-Baseline pass-rate change. Use `null` to clear this requirement.                       |
-| `grader.enforcement.pin.maxPassRateDrop`        | Set the maximum decrease in Grader pass rate from the matched pinned Plugin. Use `null` to clear this requirement.  |
-| `grader.enforcement.pin.maxEffectDrop`          | Set the maximum decrease in Plugin Effect from the Pin. Use `null` to clear this requirement.                       |
-| `triggers`                                      | The skills and agents expected to fire. See [Triggers](#triggers).                                                  |
-| `harness`                                       | A nonempty list of Agent Runtime IDs or a map from IDs to overrides. Omit it to run every configured Agent Runtime. |
-| `session.plugins`                               | Plugins to load. Default: `session.plugins` in `+config.ts`.                                                        |
-| `session.servers`                               | Replaces the `session.servers` list from `+config.ts`.                                                              |
-| `after`                                         | The Turn to continue, written as `<conversation>/<turn>`.                                                           |
+| Key                                             | Value                                                                                                              |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `role`                                          | Required. `target` or `canary`.                                                                                    |
+| `judge.votes`                                   | Override the inherited number of Votes per Judge. Use a positive integer.                                          |
+| `grader.zeroOnFailure`                          | Override the inherited setting for zeroing the Run Score on failure.                                               |
+| `grader.enforcement.maxFailureRate`             | Set an absolute failure limit for each Grader in this Case. Use `null` to clear this inherited requirement.        |
+| `grader.enforcement.baseline.minPassRateChange` | Set the minimum Plugin-minus-Baseline pass-rate change. Use `null` to clear this requirement.                      |
+| `grader.enforcement.pin.maxPassRateDrop`        | Set the maximum decrease in Grader pass rate from the matched pinned Plugin. Use `null` to clear this requirement. |
+| `grader.enforcement.pin.maxEffectDrop`          | Set the maximum decrease in Plugin Effect from the Pin. Use `null` to clear this requirement.                      |
+| `triggers`                                      | The skills and agents expected to fire. See [Triggers](#triggers).                                                 |
+| `harness`                                       | A nonempty map of Agent Runtime IDs to settings. Omit `harness` to run the Case on every configured Agent Runtime. |
+| `session.plugins`                               | Plugins to load. Default: `session.plugins` in `+config.ts`.                                                       |
+| `session.servers`                               | Replaces the `session.servers` list from `+config.ts`.                                                             |
+| `after`                                         | The Turn to continue, written as `<conversation>/<turn>`.                                                          |
 
-Both `harness: [claude]` and `harness: { claude: { maxTurns: 20 } }` run only Claude Code. To include Codex with its defaults, give it an empty mapping. Use the IDs from `+config.ts`. Unknown IDs fail discovery.
+Use the IDs from `+config.ts`. An unknown ID stops the Invocation. To select only Claude Code with its configured settings, use `harness: { claude: {} }`.
 
-For example, run the same target on both Agent Runtimes but cap only Claude Code at 20 turns. The Case also requests five Votes per Judge and requires Plugin pass rates to match or exceed Baseline pass rates.
+This Case selects both Agent Runtimes. It limits Claude Code to 20 turns and keeps the Codex settings from `+config.ts`. Each Judge casts five Votes. Every Grader must pass every Plugin Run and match or exceed its Baseline pass rate.
 
 ```yaml
 role: target

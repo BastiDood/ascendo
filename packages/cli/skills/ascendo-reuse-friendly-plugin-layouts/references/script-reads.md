@@ -1,12 +1,54 @@
-# Map What a Script Reads
+# Map What a Program Reads
 
-`dangerouslyDeclaredReads` in `+config.ts` tells Ascendo which files each script of a plugin can read. Ascendo trusts it and cannot check it. A file that the declaration misses leaves Cases stale after an edit to it. Declare too much rather than too little. An extra file only costs a rerun.
+Use `dangerouslyDeclaredReads` in `+config.ts` when frequent edits cause expensive reruns. A declaration takes work to maintain. Ascendo trusts it even when the program changes. If you cannot account for every possible read, keep the default.
 
-1. **List the scripts.** List every file of the plugin that is not Markdown. Each one that the agent runs is a script. Each one that a script opens is data.
-2. **Map the reads of each script from its source.** Find every import, every file that it opens, every directory that it lists, and every program that it runs. Parse a Python script with the `ast` module. Query a JavaScript or TypeScript script for imports and calls to `fs` with tools like `ast-grep`. Search a shell script for `source`, redirects, `cat`, and each path that it builds with tools like `rg` or `grep`. A script that runs another script also reads what that one reads. Map that script too.
-3. **Resolve each path from the plugin root.** A script often builds a path from its own location, such as `__file__`, `import.meta.dirname`, or `$(dirname "$0")`. Rewrite each one relative to the plugin root. `dangerouslyDeclaredReads` patterns are relative to it.
-4. **Widen each computed path.** A path that an argument, a variable, or a loop builds can name any file of its directory. Declare the directory, such as `templates/`, or a glob, such as `data/**/*.json`.
-5. **Check the imports.** Declare each local module that a script imports in its `reads`. Give a module that reads files its own entry. Its reads then join the reads of every script that declares the module. Ascendo does not track a package in `node_modules/` or an installed Python package. After an edit there, run `asc run full --refresh all` with the globs of the affected Cases.
-6. **Confirm the reads at run time.** Run each script on representative inputs under a tracer. Add an audit hook for `open` events to a Python script. Preload a module into a Node script with `node --import`. Let it log each `fs` call that reads a file or lists a directory. Compare what the script opened with the map of step 2. A run covers only the code paths that its inputs reach. It confirms the map. It never replaces it. Keep the tracer outside the plugin. A file inside the plugin is part of it.
-7. **Declare the union.** Declare every file that any code path of the script can read. Include the files of branches that no Case reaches yet. The configuration reference of `Skill(ascendo-glossary)` shows the form of an entry and every rule of `dangerouslyDeclaredReads`.
-8. **Check the next report.** Run `asc run lite`. Each Disclosed Run names the declared scripts. A Pessimized Run with the reason `file` names a file that no entry declares. Declare that file too or remove its mention from the skill.
+1. **Identify the program.** Check the prompt, tool call, or output in the report. If a Disclosure names only the plugin, inspect its hooks and other code that can run on its own. The configuration reference in `Skill(ascendo-glossary)` lists the required entries.
+2. **Follow every code path.** Check imports, file opens, directory listings, and calls to other programs. Inspect local modules and child processes too. Use the `ast` module for Python or `ast-grep` for JavaScript and TypeScript. For shell scripts, check `source`, redirects, and paths built from variables.
+3. **List files relative to the plugin root.** Resolve paths based on `__file__`, `import.meta.dirname`, or `$(dirname "$0")`. Cover every possible value of a computed path. For example, use `policies/` if the region determines which policy the script opens. A script can read files that no Case uses yet.
+4. **Check your list.** If you can run the program safely, compare the list with the files it opens on representative inputs. A Python audit hook can record `open` events. For Node.js, preload a tracer with `node --import` to log `fs` calls. Keep the tracer outside the plugin. A trace covers only the branches that ran.
+5. **Declare the reads.** List each imported module under the program that loads it. If the module reads files, give it its own entry. Ascendo follows those entries. It cannot track installed Python packages or packages in `node_modules/`. After an edit to those packages, use `asc run full --refresh all` with the affected Case globs.
+6. **Review the next report.** Check Disclosed Runs against the declarations. If `reason: file` remains, inspect the entire call or output for undeclared files. Check the other loaded plugins for undeclared code before adding more entries.
+
+## Split a Program by Its Jobs
+
+Ascendo uses one list of files for every call to a program. Suppose `guard.py shell` reads `rules/shell.json` and `guard.py reply` reads `rules/tone.json`. The entry for `guard.py` must include both files. An edit to either repeats the Plugin Runs for both jobs.
+
+In this example, Claude Code reports `PreToolUse` in 4 of 20 Cases and `Stop` in all 20. The shell check runs on `PreToolUse`. The reply check runs on `Stop`. No other code reads the rules.
+
+| Edit               | Reruns with One Entry | Reruns with a Split |
+| ------------------ | --------------------- | ------------------- |
+| `rules/shell.json` | 20 Cases              | 4 Cases             |
+| `rules/tone.json`  | 20 Cases              | 20 Cases            |
+| `guard.py`         | 20 Cases              | 20 Cases            |
+
+### Decide Whether to Split
+
+Keep one entry if the jobs read the same files, run in the same Cases, or use the same hook event. Ascendo counts all hooks for a reported event across every loaded plugin. Different matchers do not help. An edit to an Always-Loaded File still repeats every Case that loads the plugin.
+
+If the user often edits a file that only one job reads, estimate how many Cases would rerun before and after the split. Explain the cost of maintaining and launching an extra script for each job. Ask the user whether the savings justify the change. Keep one entry if the savings are small or uncertain.
+
+### Split the Program
+
+1. Give each job a script that fixes the argument. This example uses `bash`. The `exec` command passes standard input to Python and preserves its exit status. Create `hooks/guard-reply.sh` the same way with `reply` in place of `shell`.
+   ```bash
+   # hooks/guard-shell.sh
+   exec python3 "$(dirname "$0")/guard.py" shell "$@"
+   ```
+2. Change the shell hook to `bash "${CLAUDE_PLUGIN_ROOT}/hooks/guard-shell.sh"`. Use `hooks/guard-reply.sh` for the reply hook. Remove the job argument from each caller. Check skills and commands for direct calls to `guard.py`. If any must stay, keep the shared entry and reconsider the split.
+3. Replace the shared entry with one per script as shown below. Keeping the entry for `hooks/guard.py` would add both rule files to both scripts.
+4. Verify both jobs against the same inputs as before. Check their outputs and exit codes. If either script can still select both jobs, its entry needs both rule files.
+
+```ts
+import { claude } from '@ascendo/adapter-claude';
+import type { Config } from '@ascendo/core';
+
+export default {
+	harness: [claude({ model: 'claude-sonnet-5-5' })],
+	dangerouslyDeclaredReads: {
+		support: {
+			'hooks/guard-shell.sh': ['hooks/guard.py', 'rules/shell.json'],
+			'hooks/guard-reply.sh': ['hooks/guard.py', 'rules/tone.json'],
+		},
+	},
+} satisfies Config;
+```

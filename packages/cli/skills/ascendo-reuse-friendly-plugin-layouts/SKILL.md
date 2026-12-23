@@ -7,7 +7,7 @@ description: Plugin structure conventions that keep Ascendo reruns few and cheap
 
 Load `Skill(ascendo-glossary)` for the terms.
 
-Ascendo stores every Run. After an edit to your plugin, it reruns only the Cases whose stored Runs read a changed Excerpt. The savings depend on Ascendo seeing which files a Run touched. Where it cannot see that, it assumes the Run loaded the whole plugin. So build the plugin from small, separate files and avoid anything that hides what the agent opened. Each Agent Runtime adds its own Always-Loaded Files and its own ways to run plugin code. The reference of each Agent Runtime in `Skill(ascendo-glossary)` lists them.
+If one Run read a changed Excerpt, Ascendo repeats all the Plugin Runs of that Case. Keep unrelated instructions in separate files. Check the Always-Loaded Files for each Agent Runtime in `Skill(ascendo-glossary)`.
 
 ## Keep Edits Local
 
@@ -24,19 +24,16 @@ If you need fresh Plugin Runs for selected Cases that Ascendo would otherwise re
 
 ## Keep What a Run Read Visible
 
-When you edit a plugin, every Case with a Pessimized Run for that plugin runs again.
+Start with the report. For a Pessimized Run, check the reason and any prompt, tool call, or output that caused it. For a Disclosed Run, check the declaration that Ascendo trusted. A Disclosure can name just the plugin when code can run without a tool call.
 
-1. **Avoid hooks.** If a plugin has hooks that run code in every Run, every plugin in the Case becomes Always Loaded in full. Any edit to any of them then reruns every Case that loads them.
-2. **Avoid code that runs when a skill loads.** Some Agent Runtimes run code embedded in a skill before the model sees the text. A Run that loads such a skill counts as having read every loaded plugin.
-3. **Prefer Markdown to scripts and data files.** Ascendo treats only Markdown as plain text. If the prompt, a tool call, or a tool output names any other file of a plugin, the Run counts as having read every loaded plugin. A script could have read anything.
-4. **Declare what each script reads.** `dangerouslyDeclaredReads` in `+config.ts` lists the files that each script can read. A Run that names a declared script then counts as having read only those files. Ascendo trusts the declaration and marks each such Run as a Disclosed Run. Follow [the script reads procedure](./references/script-reads.md) to find what a script reads.
-5. **Put a script that several skills share at the plugin root.** A script inside one skill directory looks like part of that skill. At the plugin root, one `dangerouslyDeclaredReads` entry covers it for every skill.
-6. **Name files by their full path in skill text.** If a tool call reaches a plugin through its root directory, a directory, a glob, or a variable, the Run counts as having read the whole plugin. The same happens after a `cd` into the plugin followed by a relative path.
-
-For each Pessimized Run, the report shows the reason and the cause. The cause is the tool call or the line of output to avoid. For each Disclosed Run, the report shows the declared scripts and the tool call or line of output that named them.
+1. **Give the agent a full path.** A directory, a glob, or a relative path after `cd` can hide which file the agent read. Ascendo then assumes it read the whole plugin. Keep instructions in Markdown. Ascendo treats other files as possible programs.
+2. **Check whether a declaration would help.** An undeclared script can force a rerun after any edit to any loaded plugin. On Claude Code, a shell hook or a command in `bin/` can affect every Case that loads the plugin. If those reruns are costly, [map the reads](./references/script-reads.md) before editing `dangerouslyDeclaredReads` in `+config.ts`. Keep the default if you cannot verify the list.
+3. **Check the hook command before rewriting it.** A command such as `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/guard.py"` lets Ascendo use the script's own entry. A relative path after `cd` can require one list for all commands in `hooks/hooks.json`. Keep that list if the hooks run together or the user rarely edits their files.
+4. **Preserve when the hook runs.** A hook in a skill's front matter applies only after the skill loads. Moving it to `hooks/hooks.json` lets it run in any Session that loads the plugin. Ask the user before changing that behavior.
+5. **Check shared programs.** One entry covers every call to a script. If different arguments select different files, [check whether separate scripts would save reruns](./references/script-reads.md#split-a-program-by-its-jobs).
 
 ## Keep the Plugin Runnable Offline
 
 - **Write no state into the plugin directory.** Ascendo loads a read-only copy of your plugin. Store state in the data directory of your Agent Runtime instead.
-- **Name MCP tools by their user-server names.** Ascendo registers each declared MCP server of your plugin as a user server. On every Agent Runtime, its tools are named `mcp__<server>__<tool>`. A skill or hook matcher that expects any other form never matches them.
+- **Check the tool name in each environment.** Ascendo registers Fake Servers as user servers. See the Claude Code reference of `Skill(ascendo-glossary)` for a hook matcher that also accepts plugin tool names.
 - **Keep the Suite and the plugin apart.** If your Suite imports a file from your plugin, every edit to that file changes both at once. Ascendo reports such an edit as a conflict with the Pin.

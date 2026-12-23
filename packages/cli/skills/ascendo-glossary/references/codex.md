@@ -56,8 +56,8 @@ Each completed web search is one step without `requested`. Its input is `{ query
   - `agents/openai.yaml` in a skill directory
   - every path that a manifest or marketplace entry names outside `skills` and `source` (e.g., `apps` or interface assets). This holds even inside a skill directory.
   - every path below `extensions` in a manifest
-- **Every other file is read on demand.** The body of each `SKILL.md` loads when its skill runs. Every script, data file, and other Markdown file is an Excerpt of its own. It reaches a Run only when a tool call names it.
-- **Hooks hide what a Run read.** A plugin with hooks runs code in every Run. Every Run of such a Case counts as having read every loaded plugin in full.
+- **Other files load on demand.** A skill loads its `SKILL.md` body when it runs. Ascendo can also count files that a prompt, tool call, tool output, or declared program names.
+- **Ascendo cannot run plugin hooks on Codex.** Codex runs hooks that the user trusts. The Codex SDK gives Ascendo no way to grant that trust. Tell the user which behavior the Codex results omit. If a Case needs a hook that also works on Claude Code, ask before excluding Codex. Use `harness: { claude: {} }` in `+prompt.md` for the default Claude Code ID.
 - **Secrets stay out of the shell.** The shell commands of the agent get no environment variable whose name contains `KEY`, `SECRET`, or `TOKEN`.
 - **No project instructions.** Codex reads no `AGENTS.md` and no memories in a Run.
 
