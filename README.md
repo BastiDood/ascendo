@@ -72,7 +72,7 @@ import type { Config } from '@ascendo/core';
 import { DRIZZLE } from '@ascendo/state-drizzle';
 
 export default {
-	harness: claude({ model: 'claude-sonnet-5-5' }),
+	harness: [claude({ model: 'claude-sonnet-5-5' })],
 	database: DRIZZLE,
 	concurrency: 4, // default: 1
 } satisfies Config;

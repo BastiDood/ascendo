@@ -113,7 +113,8 @@ export function diagnosticsOf(
 	for (const decision of ['failed', 'unresolved'] as const) {
 		const rows = enforcement[decision];
 		const graderPanel =
-			enforcement.comparisons?.some(result => result.decision === decision) === true;
+			enforcement.comparisons?.some(({ decision: own }) => findingOf(own) === decision) ===
+			true;
 		if (rows.length === 0) {
 			if (graderPanel) findings.push({ ...kinds[decision], graderPanel });
 			continue;
@@ -389,20 +390,12 @@ export function ComparisonTable({
 				</thead>
 				<tbody class="divide-y">
 					<For each={rows}>
-						{({
-							grader,
-							policy,
-							limit,
-							decision,
-							source,
-							reason,
-							change,
-							...detail
-						}) => {
+						{comparison => {
+							const { grader, policy, limit, decision, source } = comparison;
 							const { tone, icon } = decisionStyle(decision);
 							let explanation: string | undefined;
-							if ('ceiling' in detail) {
-								const maximum = formatChange(detail.ceiling);
+							if (comparison.decision === 'unattainable') {
+								const maximum = formatChange(comparison.ceiling);
 								explanation =
 									policy === 'minPassRateChange'
 										? `Failed. Even if every Plugin Run passed, the Plugin Effect could reach only ${maximum}.`
@@ -433,18 +426,18 @@ export function ComparisonTable({
 										class="pl-4 sm:col-span-4 sm:grid sm:grid-cols-subgrid"
 										data-label="Observed Change"
 									>
-										{decision === 'unresolved' ? (
+										{comparison.decision === 'unresolved' ? (
 											<span class="col-span-full text-muted-foreground whitespace-normal">
-												{COMPARISON_REASONS[reason]}
+												{COMPARISON_REASONS[comparison.reason]}
 											</span>
 										) : null}
-										{typeof change === 'undefined' ? null : (
+										{'change' in comparison ? (
 											<Observed
 												policy={policy}
-												change={change}
+												change={comparison.change}
 												sample={samples.get(grader)}
 											/>
-										)}
+										) : null}
 									</td>
 									<td class="pl-4" data-label="Required Change">
 										{limit === null ? null : (
@@ -471,9 +464,7 @@ export function ComparisonTable({
 											title={explanation}
 											icon={icon}
 										>
-											{reason === 'unattainable'
-												? COMPARISON_REASONS[reason]
-												: decision}
+											{decision}
 											<Show when={explanation}>
 												<span class="sr-only">{explanation}</span>
 											</Show>
@@ -580,11 +571,17 @@ function Observed({
 	);
 }
 
+/** An unattainable requirement failed. */
+function findingOf(decision: ComparisonDecision['decision']) {
+	return decision === 'unattainable' ? 'failed' : decision;
+}
+
 function decisionStyle(decision: ComparisonDecision['decision']) {
 	switch (decision) {
 		case 'passed':
 			return { tone: TONE_POSITIVE, icon: 'icon-[lucide--check]' };
 		case 'failed':
+		case 'unattainable':
 			return { tone: TONE_NEGATIVE, icon: OUTCOME_ERRORED_ICON };
 		case 'unresolved':
 			return { tone: ELEVATED_BADGE, icon: UNRESOLVED };

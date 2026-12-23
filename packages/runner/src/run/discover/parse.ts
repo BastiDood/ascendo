@@ -15,7 +15,7 @@ import { Row, type DatabaseAdapter } from '@ascendo/core/database';
 import type { Harness } from '@ascendo/core/harness';
 import type { Policy } from '@ascendo/reporter';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
-import type { JsonObject } from 'type-fest';
+import type { JsonObject, UnknownRecord } from 'type-fest';
 import { z } from 'zod';
 
 import { parseScore } from '#run/grade/score.ts';
@@ -60,25 +60,20 @@ export class InvalidOverridesError extends AscendoError {
 	}
 }
 
-/** A Case selects Harnesses by list or map. Only a map supplies overrides. */
+/** A Case runs only on the Harnesses that its map names. Each section holds the overrides of one. */
 export async function resolveHarnesses(
 	file: string,
 	harnesses: readonly Pick<Harness, 'id' | 'overrides'>[],
 	selection?: HarnessSelection,
 ) {
 	const ids = new Set(harnesses.values().map(({ id }) => id));
-	const selected = selectHarnesses(
-		file,
-		ids,
-		selection instanceof Map ? selection.keys() : selection,
-	);
+	const selected = selectHarnesses(file, ids, selection?.keys());
 	const entries = await Promise.all(
 		harnesses.map(async ({ id, overrides }) => {
-			if (!(selection instanceof Map) || !selection.has(id)) {
-				return [id, {}] satisfies [string, JsonObject];
-			}
+			const section = selection?.get(id);
+			if (typeof section === 'undefined') return [id, {}] satisfies [string, JsonObject];
 
-			const result = await overrides['~standard'].validate(selection.get(id));
+			const result = await overrides['~standard'].validate(section);
 			if (typeof result.issues !== 'undefined') {
 				throw new InvalidOverridesError(file, id, result.issues);
 			}
@@ -122,18 +117,15 @@ const HarnessOverrides = z.preprocess(
 			: new Map(Object.entries(value)),
 	z.map(z.string(), z.record(z.string(), z.unknown())),
 );
-const HarnessSelection = z.union([
-	z.array(z.string().min(1)).min(1),
-	HarnessOverrides.transform((sections, { issues }) => {
-		if (sections.size > 0) return sections;
-		issues.push({
-			code: 'custom',
-			input: sections,
-			message: 'Select at least one Harness or omit `harness` to run all.',
-		});
-		return z.NEVER;
-	}),
-]);
+const HarnessSelection = HarnessOverrides.transform((sections, { issues }) => {
+	if (sections.size > 0) return sections;
+	issues.push({
+		code: 'custom',
+		input: sections,
+		message: 'Select at least one Harness or omit `harness` to run all.',
+	});
+	return z.NEVER;
+});
 export type HarnessSelection = z.infer<typeof HarnessSelection>;
 
 // The plugins that a session loads together by the names of the plugin source.
@@ -247,15 +239,22 @@ const CaseFields = {
 	harness: HarnessSelection.exactOptional(),
 };
 
-export const PromptFrontMatter = z.union([
-	z.strictObject({ ...CaseFields, ...Root }),
-	z.strictObject({ ...CaseFields, ...Continued }),
-]);
+const RootPrompt = z.strictObject({ ...CaseFields, ...Root });
+const ContinuedPrompt = z.strictObject({ ...CaseFields, ...Continued });
 
-export const TurnFrontMatter = z.union([
-	z.strictObject({ ...Root, harness: HarnessOverrides.exactOptional() }),
-	z.strictObject({ ...Continued, harness: HarnessOverrides.exactOptional() }),
-]);
+/** The front matter of a Case. One with `after` continues a Turn. */
+export function parsePrompt(attributes: UnknownRecord) {
+	return 'after' in attributes ? ContinuedPrompt.parse(attributes) : RootPrompt.parse(attributes);
+}
+
+const TurnFields = { harness: HarnessOverrides.exactOptional() };
+const RootTurn = z.strictObject({ ...TurnFields, ...Root });
+const ContinuedTurn = z.strictObject({ ...TurnFields, ...Continued });
+
+/** The front matter of a Turn. One with `after` follows another Turn. */
+export function parseTurn(attributes: UnknownRecord) {
+	return 'after' in attributes ? ContinuedTurn.parse(attributes) : RootTurn.parse(attributes);
+}
 
 const GraderFields = {
 	...GraderSettingsFields,
@@ -365,7 +364,7 @@ const PluginReads = z
 	.readonly() satisfies z.ZodType<PluginReads>;
 
 const ConfigExport = z.strictObject({
-	harness: z.union([HarnessExport, z.array(HarnessExport).min(1)]),
+	harness: z.array(HarnessExport).min(1).readonly(),
 	database: DatabaseExport.exactOptional(),
 	concurrency: Count.default(1),
 	stopOnRecordingFailure: z.boolean().default(false),

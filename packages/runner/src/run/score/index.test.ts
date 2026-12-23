@@ -11,7 +11,7 @@ import {
 	type ScoredRun,
 } from './index.ts';
 
-const GRADER_DEFAULTS = { zeroOnFailure: false, reused: false };
+const GRADER_DEFAULTS = { kind: 'check', zeroOnFailure: false, reused: false } as const;
 
 describe('run scoring', () => {
 	test('takes the weighted mean of the grader scores', () => {
@@ -32,7 +32,7 @@ describe('run scoring', () => {
 		expect.assertions(1);
 		expect(
 			scoreRun([
-				{ id: 'consent', weight: 0, ...policy, score: 0.5, reused: true },
+				{ kind: 'check', id: 'consent', weight: 0, ...policy, score: 0.5, reused: true },
 				{ ...GRADER_DEFAULTS, id: 'amount', weight: 1, score: 1 },
 			]),
 		).toStrictEqual({ score: expected, passed: expected === 1 });

@@ -149,8 +149,7 @@ export function decideComparison(
 	return typeof ceiling !== 'undefined' && ceiling.numerator * per < minimum * ceiling.denominator
 		? {
 				...active,
-				decision: 'failed',
-				reason: 'unattainable',
+				decision: 'unattainable',
 				ceiling: ceiling.value,
 				change: change.value,
 			}

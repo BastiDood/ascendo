@@ -146,7 +146,7 @@ async function evaluate(graded: GradeTarget) {
 		const { id, grader } = named;
 		if (!grader.cache) {
 			const score = await check();
-			return { id, ...score, reused: false };
+			return { kind: 'check' as const, id, ...score, reused: false };
 		}
 
 		const digest = await invocation.codeDigests.checks.get(job.subject).get(id);
@@ -155,7 +155,7 @@ async function evaluate(graded: GradeTarget) {
 			{ digest, schema: Score, scrub: scrubScore },
 			check,
 		);
-		return { id, ...value, reused };
+		return { kind: 'check' as const, id, ...value, reused };
 
 		async function check() {
 			return await checkGrader(graded.run, await context(), named);
@@ -275,7 +275,13 @@ async function judgeSession(
 	);
 
 	return {
-		outcome: { id: judge.id, score: tally(verdicts), votes: verdicts, reused },
+		outcome: {
+			kind: 'judge' as const,
+			id: judge.id,
+			score: tally(verdicts),
+			votes: verdicts,
+			reused,
+		},
 		sessions,
 		version,
 	};

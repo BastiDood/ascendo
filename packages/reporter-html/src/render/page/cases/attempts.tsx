@@ -437,16 +437,11 @@ function judgeCostText({ judgeSessions }: FinishedRun) {
 		: `Its ${costs.length} judge votes cost ${total} more.`;
 }
 
-function GraderScore({
-	attempt,
-	outcome: { score, reused, id, votes, rationale },
-}: {
-	attempt: string;
-	outcome: GraderOutcome;
-}) {
+function GraderScore({ attempt, outcome }: { attempt: string; outcome: GraderOutcome }) {
+	const { score, reused } = outcome;
 	return (
 		<span class="flex items-center gap-1.5">
-			<Explained attempt={attempt} id={id} score={score} votes={votes} rationale={rationale}>
+			<Explained attempt={attempt} outcome={outcome}>
 				<span class="flex items-center gap-1.5">
 					<span class={cn('size-2.5 rounded-full', scoreFill(score))} />
 					{formatRate(score)}
@@ -474,9 +469,10 @@ function weightText(
 }
 
 /** A mark of a grader that did not pass opens its votes or its rationale; any other stays as it is. */
-function Explained({ attempt, id, score, votes, rationale, children }: ExplainedProps) {
+function Explained({ attempt, outcome, children }: ExplainedProps) {
+	const { id, score } = outcome;
 	const explained =
-		score < 1 && (typeof votes !== 'undefined' || typeof rationale !== 'undefined');
+		score < 1 && (outcome.kind === 'judge' || typeof outcome.rationale !== 'undefined');
 	return (
 		<Show when={explained} fallback={children}>
 			<Popover
@@ -485,21 +481,17 @@ function Explained({ attempt, id, score, votes, rationale, children }: Explained
 				class="underline decoration-muted-foreground decoration-dotted underline-offset-4"
 				trigger={children}
 			>
-				<Show
-					when={votes}
-					keyed
-					fallback={
-						<div class="max-w-lg">
-							<ScoreRationale
-								score={score}
-								label={formatRate(score)}
-								text={rationale}
-							/>
-						</div>
-					}
-				>
-					{votes => <Votes votes={votes} />}
-				</Show>
+				{outcome.kind === 'judge' ? (
+					<Votes votes={outcome.votes} />
+				) : (
+					<div class="max-w-lg">
+						<ScoreRationale
+							score={score}
+							label={formatRate(score)}
+							text={outcome.rationale}
+						/>
+					</div>
+				)}
 			</Popover>
 		</Show>
 	);
@@ -518,10 +510,7 @@ interface FinishedCellsProps {
 interface ExplainedProps {
 	/** The attempt of the grader, which makes the ID of the popover unique. */
 	readonly attempt: string;
-	readonly id: string;
-	readonly score: number;
-	readonly votes: GraderOutcome['votes'];
-	readonly rationale: GraderOutcome['rationale'];
+	readonly outcome: GraderOutcome;
 	readonly children: JSX.Element;
 }
 

@@ -14,6 +14,7 @@ import {
 	conditionLabel,
 	enforcementFindings,
 	disclosureText,
+	type ComparisonDecision,
 	disclosureWarnings,
 	excerptLabel,
 	graderComparisons,
@@ -385,33 +386,19 @@ function comparisonLines(cases: Report['cases'], paint: Paint) {
 	} of cases) {
 		if (typeof comparisons === 'undefined') continue;
 
-		for (const {
-			grader,
-			policy,
-			source,
-			limit,
-			decision,
-			change,
-			reason,
-			...detail
-		} of comparisons) {
-			let note = '';
-			if ('ceiling' in detail) {
-				note = `Unattainable · Maximum ${formatChange(detail.ceiling)}`;
-			} else if (typeof reason !== 'undefined') {
-				note = COMPARISON_REASONS[reason];
-			}
+		for (const comparison of comparisons) {
+			const { grader, policy, source, limit, decision } = comparison;
 
 			rows.push([
 				{ text: `\`${id}\`` },
 				{ text: `\`${grader}\`` },
 				{ text: POLICY_LABELS[policy] },
 				{ text: limit === null ? '-' : `${limit.passes}/${limit.per}` },
-				typeof change === 'undefined'
-					? { text: '-' }
-					: changeCell(change, formatPassRateChange),
+				'change' in comparison
+					? changeCell(comparison.change, formatPassRateChange)
+					: { text: '-' },
 				{ text: decision },
-				{ text: note },
+				{ text: comparisonNote(comparison) },
 				{ text: `\`${source}\`` },
 			]);
 		}
@@ -426,6 +413,19 @@ function comparisonLines(cases: Report['cases'], paint: Paint) {
 	});
 	const [lines = []] = renderAligned([table], 0, paint);
 	return [paint('bold', 'Grader Comparisons'), ...lines];
+}
+
+function comparisonNote(comparison: ComparisonDecision) {
+	switch (comparison.decision) {
+		case 'unresolved':
+			return COMPARISON_REASONS[comparison.reason];
+		case 'unattainable':
+			return `Maximum ${formatChange(comparison.ceiling)}`;
+		case 'passed':
+		case 'failed':
+		case 'cleared':
+			return '';
+	}
 }
 
 function allowanceText(allowance: GraderComparison['allowance']) {
@@ -580,10 +580,15 @@ function failingGraderLines(graders: FinishedRun['graders']) {
 }
 
 /** The lines that explain a score: one or more for each vote of a judge, or those of a rationale. */
-function reasonLines({ rationale, votes }: FinishedRun['graders'][number]) {
-	return typeof votes === 'undefined'
-		? (rationale ?? '').split('\n')
-		: votes.flatMap(({ verdict, rationale }) => `${verdict}: ${rationale}`.split('\n'));
+function reasonLines(outcome: FinishedRun['graders'][number]) {
+	switch (outcome.kind) {
+		case 'check':
+			return (outcome.rationale ?? '').split('\n');
+		case 'judge':
+			return outcome.votes.flatMap(({ verdict, rationale }) =>
+				`${verdict}: ${rationale}`.split('\n'),
+			);
+	}
 }
 
 /** The expected triggers that did not fire in a run. */

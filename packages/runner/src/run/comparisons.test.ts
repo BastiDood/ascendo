@@ -47,9 +47,8 @@ describe(decideComparison, () => {
 		expect(missed.decision).toBe('failed');
 		expect(missed).not.toHaveProperty('reason');
 		expect(decideComparison(minimum, { baseline: all, plugin: all })).toMatchObject({
-			decision: 'failed',
+			decision: 'unattainable',
 			change: 0,
-			reason: 'unattainable',
 			ceiling: 0,
 		});
 	});
@@ -76,9 +75,8 @@ describe(decideComparison, () => {
 
 		expect(decideComparison(drop, evidence)).toMatchObject({ decision: 'passed', change: 0 });
 		expect(decideComparison(effect, evidence)).toMatchObject({
-			decision: 'failed',
+			decision: 'unattainable',
 			change: -7 / 15,
-			reason: 'unattainable',
 			ceiling: -7 / 15,
 		});
 	});
@@ -104,7 +102,7 @@ describe(decideComparison, () => {
 		const evidence = { plugin: none, baseline: all, pinnedPlugin: all, pinnedBaseline: none };
 
 		expect(decideComparison(effect, evidence)).toMatchObject({
-			decision: 'failed',
+			decision: 'unattainable',
 			change: -2,
 		});
 		expect(

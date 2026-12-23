@@ -12,7 +12,7 @@ import {
 	InvalidSuiteFileError,
 	JudgeFields,
 	parseSuiteFile,
-	PromptFrontMatter,
+	parsePrompt,
 } from './parse.ts';
 
 describe('group layout', () => {
@@ -107,7 +107,7 @@ describe('group configuration', () => {
 			]),
 		);
 
-		const resumed = PromptFrontMatter.parse({
+		const resumed = parsePrompt({
 			role: 'target',
 			after: 'intake/greet',
 			grader: { enforcement: { maxFailureRate: null, pin: { maxPassRateDrop: null } } },
@@ -178,7 +178,7 @@ describe('group configuration', () => {
 			votes: 1,
 		});
 
-		const prompt = PromptFrontMatter.parse({ role: 'target', judge: { votes: 2 } });
+		const prompt = parsePrompt({ role: 'target', judge: { votes: 2 } });
 		expect(inheritGrading(parentGrading('tracker/open'), prompt, 'open.md')).toStrictEqual({
 			grader: {
 				zeroOnFailure: true,

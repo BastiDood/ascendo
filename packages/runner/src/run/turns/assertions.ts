@@ -11,7 +11,7 @@ export function evaluateAssertions(
 	const checks: Check[] = [];
 	for (const outcome of graders) {
 		const check: Check = { id: outcome.id, result: outcome.score === 1 ? 'PASS' : 'FAIL' };
-		if (typeof outcome.votes !== 'undefined') check.votes = outcome.votes;
+		if (outcome.kind === 'judge') check.votes = outcome.votes;
 		else if (typeof outcome.rationale === 'string') check.rationale = outcome.rationale;
 		checks.push(check);
 	}

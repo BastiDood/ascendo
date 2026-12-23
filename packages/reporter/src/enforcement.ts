@@ -1,4 +1,4 @@
-import type { ComparisonDecision } from './comparisons.ts';
+import type { COMPARISON_REASONS, ComparisonDecision } from './comparisons.ts';
 import type { Role } from './role.ts';
 import type { Finding, Report, ReportedCase } from './schema.ts';
 
@@ -29,11 +29,10 @@ interface LocatedFinding extends Finding {
 	readonly case: string;
 }
 
-interface LocatedComparison {
+interface LocatedComparison extends Pick<ComparisonDecision, 'grader' | 'policy'> {
 	readonly case: string;
-	readonly grader: string;
-	readonly policy: ComparisonDecision['policy'];
-	readonly reason: ComparisonDecision['reason'];
+	/** Absent when the change alone explains the decision. */
+	readonly reason?: keyof typeof COMPARISON_REASONS;
 }
 
 const PRIORITY = ['interrupt', 'stopped', 'failed', 'regressed', 'unresolved', 'conflict'] as const;
@@ -104,16 +103,21 @@ export function enforcementFindings(cases: Iterable<Evidence>) {
 
 		const { comparisons } = enforcement;
 		if (typeof comparisons === 'undefined') continue;
-		for (const { grader, decision, policy, reason } of comparisons) {
-			switch (decision) {
+		for (const comparison of comparisons) {
+			const { grader, policy } = comparison;
+
+			switch (comparison.decision) {
 				case 'passed':
 				case 'cleared':
 					break;
 				case 'failed':
-					failed.push({ case: id, grader, policy, reason });
+					failed.push({ case: id, grader, policy });
+					break;
+				case 'unattainable':
+					failed.push({ case: id, grader, policy, reason: 'unattainable' });
 					break;
 				case 'unresolved':
-					unresolved.push({ case: id, grader, policy, reason });
+					unresolved.push({ case: id, grader, policy, reason: comparison.reason });
 					break;
 			}
 		}

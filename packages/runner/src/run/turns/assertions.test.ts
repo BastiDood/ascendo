@@ -7,8 +7,14 @@ test('partial credit blocks continuation even when another check passes', () => 
 	expect(
 		evaluateAssertions(
 			[
-				{ id: 'scope.ts', score: 0.9, reused: false, rationale: 'Missing scope' },
-				{ id: 'ask.ts', score: 1, reused: true },
+				{
+					kind: 'check',
+					id: 'scope.ts',
+					score: 0.9,
+					reused: false,
+					rationale: 'Missing scope',
+				},
+				{ kind: 'check', id: 'ask.ts', score: 1, reused: true },
 			],
 			[],
 		),
@@ -26,7 +32,7 @@ test('a Grader failure preserves the successful Votes', () => {
 	const votes = [{ verdict: 'PASS', rationale: 'Asked first' }] as const;
 	expect(
 		evaluateAssertions(
-			[{ id: 'ask.md', score: 1, reused: true, votes }],
+			[{ kind: 'judge', id: 'ask.md', score: 1, reused: true, votes }],
 			[{ grader: 'scope.ts' }],
 		),
 	).toStrictEqual({
@@ -44,6 +50,9 @@ test('a Grader failure preserves the successful Votes', () => {
 
 test('a complete pass permits continuation', () => {
 	expect.assertions(1);
-	const { valid } = evaluateAssertions([{ id: 'ask.ts', score: 1, reused: false }], []);
+	const { valid } = evaluateAssertions(
+		[{ kind: 'check', id: 'ask.ts', score: 1, reused: false }],
+		[],
+	);
 	expect(valid).toBe(true);
 });

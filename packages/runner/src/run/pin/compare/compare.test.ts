@@ -107,6 +107,7 @@ describe(comparePin, () => {
 				status: 'completed' as const,
 				graders: [
 					{
+						kind: 'check' as const,
 						id: 'check.ts',
 						zeroOnFailure: false,
 						weight: 1,

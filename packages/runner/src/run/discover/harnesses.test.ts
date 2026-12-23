@@ -19,7 +19,7 @@ import {
 	GroupConfigModule,
 	InvalidOverridesError,
 	JudgeFields,
-	PromptFrontMatter,
+	parsePrompt,
 	inheritGrader,
 	inheritGrading,
 	inheritJudge,
@@ -105,8 +105,10 @@ describe('grader requirements', () => {
 		},
 	])('inherits each failure setting independently %o', ({ suite, prompt, own, zero, limit }) => {
 		expect.assertions(2);
-		const { default: config } = ConfigModule.parse({ default: { harness, ...suite } });
-		const fields = PromptFrontMatter.parse({ role: 'target', ...prompt });
+		const { default: config } = ConfigModule.parse({
+			default: { harness: [harness], ...suite },
+		});
+		const fields = parsePrompt({ role: 'target', ...prompt });
 		const frontMatter = inheritGrading(config, fields, '+prompt.md');
 		const { default: grader } = GraderModule.parse({ default: { ...own, check } });
 		const expected = { zeroOnFailure: zero, maxFailureRate: limit };
@@ -149,15 +151,13 @@ describe('grader requirements', () => {
 		},
 	])('rejects invalid settings %o', settings => {
 		expect.assertions(5);
-		expect(() => ConfigModule.parse({ default: { harness, grader: settings } })).toThrow(
-			z.ZodError,
-		);
+		expect(() =>
+			ConfigModule.parse({ default: { harness: [harness], grader: settings } }),
+		).toThrow(z.ZodError);
 		expect(() => GroupConfigModule.parse({ default: { grader: settings } })).toThrow(
 			z.ZodError,
 		);
-		expect(() => PromptFrontMatter.parse({ role: 'target', grader: settings })).toThrow(
-			z.ZodError,
-		);
+		expect(() => parsePrompt({ role: 'target', grader: settings })).toThrow(z.ZodError);
 		expect(() => GraderModule.parse({ default: { ...settings, check } })).toThrow(z.ZodError);
 		expect(() => JudgeFields.parse(settings)).toThrow(z.ZodError);
 	});
@@ -166,7 +166,7 @@ describe('grader requirements', () => {
 		expect.assertions(1);
 		const { default: config } = ConfigModule.parse({
 			default: {
-				harness,
+				harness: [harness],
 				grader: {
 					enforcement: {
 						baseline: { minPassRateChange: { passes: -9, per: 9 } },
@@ -200,15 +200,17 @@ describe('suite defaults', () => {
 		{ session: { maxRuns: 10 } },
 	])('rejects misplaced settings %o', fields => {
 		expect.assertions(2);
-		expect(() => ConfigModule.parse({ default: { harness, ...fields } })).toThrow(z.ZodError);
-		expect(() => PromptFrontMatter.parse({ role: 'target', ...fields })).toThrow(z.ZodError);
+		expect(() => ConfigModule.parse({ default: { harness: [harness], ...fields } })).toThrow(
+			z.ZodError,
+		);
+		expect(() => parsePrompt({ role: 'target', ...fields })).toThrow(z.ZodError);
 	});
 
 	test('distinguishes an empty Server Set from an omitted selection', () => {
 		expect.assertions(2);
-		const { default: all } = ConfigModule.parse({ default: { harness } });
+		const { default: all } = ConfigModule.parse({ default: { harness: [harness] } });
 		const { default: none } = ConfigModule.parse({
-			default: { harness, session: { servers: [] } },
+			default: { harness: [harness], session: { servers: [] } },
 		});
 
 		expect(all.session.servers).toBeUndefined();
@@ -217,24 +219,28 @@ describe('suite defaults', () => {
 
 	test('only the Suite can opt into stopping on a failed Recording', () => {
 		expect.assertions(4);
-		const { default: defaults } = ConfigModule.parse({ default: { harness } });
+		const { default: defaults } = ConfigModule.parse({ default: { harness: [harness] } });
 		const { default: strict } = ConfigModule.parse({
-			default: { harness, stopOnRecordingFailure: true },
+			default: { harness: [harness], stopOnRecordingFailure: true },
 		});
 		expect(defaults.stopOnRecordingFailure).toBe(false);
 		expect(strict.stopOnRecordingFailure).toBe(true);
 		expect(() =>
-			ConfigModule.parse({ default: { harness, stopOnRecordingFailure: 'false' } }),
+			ConfigModule.parse({
+				default: { harness: [harness], stopOnRecordingFailure: 'false' },
+			}),
 		).toThrow(z.ZodError);
-		expect(() =>
-			PromptFrontMatter.parse({ role: 'target', stopOnRecordingFailure: true }),
-		).toThrow(z.ZodError);
+		expect(() => parsePrompt({ role: 'target', stopOnRecordingFailure: true })).toThrow(
+			z.ZodError,
+		);
 	});
 
 	test('caps full at five Runs per Condition unless the Suite sets its own limit', () => {
 		expect.assertions(2);
-		const { default: config } = ConfigModule.parse({ default: { harness } });
-		const { default: custom } = ConfigModule.parse({ default: { harness, maxRuns: 10 } });
+		const { default: config } = ConfigModule.parse({ default: { harness: [harness] } });
+		const { default: custom } = ConfigModule.parse({
+			default: { harness: [harness], maxRuns: 10 },
+		});
 
 		expect(config.maxRuns).toBe(5);
 		expect(custom.maxRuns).toBe(10);
@@ -260,8 +266,10 @@ describe('suite defaults', () => {
 		'resolves the Vote count from the nearest setting %o',
 		({ suite, prompt, judge, expected }) => {
 			expect.assertions(1);
-			const { default: config } = ConfigModule.parse({ default: { harness, ...suite } });
-			const fields = PromptFrontMatter.parse({ role: 'target', ...prompt });
+			const { default: config } = ConfigModule.parse({
+				default: { harness: [harness], ...suite },
+			});
+			const fields = parsePrompt({ role: 'target', ...prompt });
 			const frontMatter = inheritGrading(config, fields, '+prompt.md');
 			const { votes } = inheritJudge(frontMatter, JudgeFields.parse(judge), 'reply.md');
 			expect(votes).toBe(expected);
@@ -271,12 +279,10 @@ describe('suite defaults', () => {
 	test.for([0, -1, 1.5, '1', null])('rejects %j as a Vote count at every level', votes => {
 		expect.assertions(3);
 
-		expect(() => ConfigModule.parse({ default: { harness, judge: { votes } } })).toThrow(
-			'votes',
-		);
-		expect(() => PromptFrontMatter.parse({ role: 'target', judge: { votes } })).toThrow(
-			'votes',
-		);
+		expect(() =>
+			ConfigModule.parse({ default: { harness: [harness], judge: { votes } } }),
+		).toThrow('votes');
+		expect(() => parsePrompt({ role: 'target', judge: { votes } })).toThrow('votes');
 		expect(() => JudgeFields.parse({ votes })).toThrow('votes');
 	});
 });

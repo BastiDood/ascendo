@@ -6,14 +6,13 @@ import { toPosix } from '@ascendo/adapter/paths';
 import { AscendoError } from '@ascendo/core';
 import { SchemaModule, type DatabaseAdapter } from '@ascendo/core/database';
 import type { Harness, PluginFiles } from '@ascendo/core/harness';
-import type { JsonObject, Writable } from 'type-fest';
+import type { JsonObject, UnknownRecord, Writable } from 'type-fest';
 import { z } from 'zod';
 
 import { ServerDatabase } from '#run/database.ts';
 import { parseFrontMatter, resolveScopes, splitFrontMatter } from '#run/plugin/index.ts';
 import type { Role } from '#run/role.ts';
 import { HandlerModule, ResourcesModule, ToolModule, type Server } from '#run/servers/index.ts';
-import { harnessesOf } from '#run/settings.ts';
 import { assertSuiteDirectory } from '#suite/directory.ts';
 import { groupServerFiles, SERVER_FILES, type ServerFiles } from '#suite/servers.ts';
 
@@ -44,8 +43,8 @@ import {
 	inheritJudge,
 	type GradingDefaults,
 	type JudgeFrontMatter,
-	PromptFrontMatter,
-	TurnFrontMatter,
+	parsePrompt,
+	parseTurn,
 	WorldModule,
 	type GraderExport,
 	type WorldExport,
@@ -192,7 +191,7 @@ export async function discoverSuite(suite: string, plugins: readonly DiscoveredP
 		importModule(suite, '+config.ts', ConfigModule),
 	]);
 
-	const harnesses = harnessesOf(config);
+	const harnesses = config.harness;
 	checkHarnessIds(harnesses);
 	const defaults = {
 		harnesses,
@@ -337,7 +336,7 @@ async function loadCase(
 ) {
 	const [{ frontMatter, overrides, body, selected }, loadedWorld, [loadedGraders, loadedJudges]] =
 		await Promise.all([
-			loadMarkdown(suite, prompt, PromptFrontMatter, harnesses),
+			loadMarkdown(suite, prompt, parsePrompt, harnesses),
 			loadWorld(suite, world),
 			loadGraders(suite, graders, judges, judgeHarnesses),
 		]);
@@ -401,7 +400,7 @@ async function loadTurn(
 	{ harnesses, judgeHarnesses, grading }: CaseDefaults,
 ) {
 	const [{ frontMatter, overrides, body }, checks, rubrics] = await Promise.all([
-		loadMarkdown(suite, prompt, TurnFrontMatter, harnesses),
+		loadMarkdown(suite, prompt, parseTurn, harnesses),
 		Promise.all(
 			graders.map(async ({ id, file }) => {
 				const { default: grader } = await importModule(suite, file, AssertionModule);
@@ -413,7 +412,7 @@ async function loadTurn(
 				const { frontMatter, overrides, body } = await loadMarkdown(
 					suite,
 					file,
-					AssertionJudgeFields,
+					attributes => AssertionJudgeFields.parse(attributes),
 					judgeHarnesses,
 				);
 				return {
@@ -460,7 +459,7 @@ async function loadJudge(suite: string, { id, file }: GraderFile, harnesses: rea
 	const { frontMatter, overrides, body } = await loadMarkdown(
 		suite,
 		file,
-		JudgeFields,
+		attributes => JudgeFields.parse(attributes),
 		harnesses,
 	);
 	return { id, frontMatter, overrides, rubric: body, file };
@@ -470,13 +469,13 @@ async function loadJudge(suite: string, { id, file }: GraderFile, harnesses: rea
 async function loadMarkdown<FrontMatter extends { harness?: HarnessSelection }>(
 	suite: string,
 	file: string,
-	schema: z.ZodType<FrontMatter>,
+	parse: (attributes: UnknownRecord) => FrontMatter,
 	harnesses: readonly Harness[],
 ) {
 	// The split turns CRLF into LF. A CRLF checkout must give the agent, the judges, and the session keys the same text.
 	const { yaml, body } = splitFrontMatter(await importText(suite, file));
 	const attrs = parseSuiteFile(file, () => parseFrontMatter(yaml));
-	const { harness, ...frontMatter } = parseSuiteFile(file, () => schema.parse(attrs));
+	const { harness, ...frontMatter } = parseSuiteFile(file, () => parse(attrs));
 	const { selected, overrides } = await resolveHarnesses(file, harnesses, harness);
 	return { frontMatter, selected, overrides, body: body.trim() };
 }

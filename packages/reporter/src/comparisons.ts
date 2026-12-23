@@ -32,32 +32,16 @@ const PassRate = z.strictObject({ passes: z.int(), per: z.int().positive() });
 const declaration = { grader: z.string(), source: z.string(), policy: z.enum(POLICIES) };
 const active = { ...declaration, limit: PassRate };
 
-export const ComparisonDecision = z.union([
-	z.strictObject({
-		...declaration,
-		limit: z.null(),
-		decision: z.literal('cleared'),
-		reason: z.never().exactOptional(),
-		change: z.never().exactOptional(),
-	}),
+export const ComparisonDecision = z.discriminatedUnion('decision', [
+	z.strictObject({ ...declaration, limit: z.null(), decision: z.literal('cleared') }),
+	z.strictObject({ ...active, decision: z.literal('unresolved'), reason: z.enum(GAPS) }),
+	z.strictObject({ ...active, decision: z.enum(['passed', 'failed']), change: z.number() }),
+	/** It failed. Not even a perfect plugin could reach the limit. */
 	z.strictObject({
 		...active,
-		decision: z.literal('unresolved'),
-		reason: z.enum(GAPS),
-		change: z.never().exactOptional(),
-	}),
-	z.strictObject({
-		...active,
-		decision: z.enum(['passed', 'failed']),
-		change: z.number(),
-		reason: z.never().exactOptional(),
-	}),
-	z.strictObject({
-		...active,
-		decision: z.literal('failed'),
+		decision: z.literal('unattainable'),
 		change: z.number(),
 		ceiling: z.number(),
-		reason: z.literal('unattainable'),
 	}),
 ]);
 export type ComparisonDecision = Readonly<z.infer<typeof ComparisonDecision>>;

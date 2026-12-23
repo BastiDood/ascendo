@@ -18,17 +18,17 @@ const PARTIAL_PASS = [partialScore(1, 0.5), partialScore(1, 1)] as const;
 function partialScore(required: number, optional: number) {
 	const { score } = scoreRun([
 		{
+			kind: 'check',
 			id: 'required',
 			zeroOnFailure: true,
-
 			score: required,
 			weight: 1,
 			reused: false,
 		},
 		{
+			kind: 'check',
 			id: 'optional',
 			zeroOnFailure: false,
-
 			score: optional,
 			weight: 1,
 			reused: false,

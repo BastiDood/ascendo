@@ -19,7 +19,7 @@ import { forEachInPool } from '#run/pool/index.ts';
 import { harnessCopies, prepareSuite, type SuiteSource } from '#run/prepare.ts';
 import { observationDigests } from '#run/reuse.ts';
 import { selectCases } from '#run/select.ts';
-import { harnessesOf, resolveSettings } from '#run/settings.ts';
+import { resolveSettings } from '#run/settings.ts';
 import { copyStarts } from '#run/starts.ts';
 import { Store } from '#run/store.ts';
 import { TemporaryDirectory } from '#run/temporary.ts';
@@ -250,33 +250,31 @@ async function inspect(source: SuiteSource, directory: string, globs: readonly s
 	const checks = codeDigests(servers, graderSources(modules));
 
 	const harnesses = new Map(
-		harnessesOf(config)
-			.values()
-			.map(harness => {
-				const { id } = harness;
-				const own = harnessCopies(plugins, id);
-				const settings = resolveSettings(harness, {
-					concurrency: config.concurrency,
-					votes: config.judge.votes,
-				});
-				return [
-					id,
-					{
-						settings,
-						servers,
-						plugins: own,
-						digests: observationDigests(own.values(), servers.values()),
-						starts,
-						store: new Store(source.root, id),
-						codeDigests: checks,
-						judgeDigests: judgeDigests(settings.judge),
-						chains: planChains({
-							cases: cases.filter(({ harness }) => harness.has(id)),
-							conditions: CONDITIONS,
-						}),
-					} satisfies Inspected,
-				] as const;
-			}),
+		config.harness.values().map(harness => {
+			const { id } = harness;
+			const own = harnessCopies(plugins, id);
+			const settings = resolveSettings(harness, {
+				concurrency: config.concurrency,
+				votes: config.judge.votes,
+			});
+			return [
+				id,
+				{
+					settings,
+					servers,
+					plugins: own,
+					digests: observationDigests(own.values(), servers.values()),
+					starts,
+					store: new Store(source.root, id),
+					codeDigests: checks,
+					judgeDigests: judgeDigests(settings.judge),
+					chains: planChains({
+						cases: cases.filter(({ harness }) => harness.has(id)),
+						conditions: CONDITIONS,
+					}),
+				} satisfies Inspected,
+			] as const;
+		}),
 	);
 	return { cases, harnesses };
 }

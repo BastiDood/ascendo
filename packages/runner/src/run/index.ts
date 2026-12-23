@@ -31,7 +31,7 @@ import { ROLES, type Role } from './role.ts';
 import { Scheduler } from './schedule.ts';
 import { plannedRuns, sizedCasesOf, waveStopOf, type WaveStop } from './score/index.ts';
 import { selectCases } from './select.ts';
-import { harnessesOf, judgeOf, resolveSettings } from './settings.ts';
+import { judgeOf, resolveSettings } from './settings.ts';
 import { copyStarts } from './starts.ts';
 import { RateLimitedError, stopOf } from './stop.ts';
 import { Store } from './store.ts';
@@ -123,7 +123,7 @@ export async function evaluate(
 
 	// Every harness reads its pin before any session runs, so that a broken pin costs nothing.
 	const started = await settleAll(
-		harnessesOf(config).reduce<Promise<StartedHarness>[]>((starts, harness) => {
+		config.harness.reduce<Promise<StartedHarness>[]>((starts, harness) => {
 			const own = cases.filter(({ harness: set }) => set.has(harness.id));
 			if (own.length > 0) starts.push(startHarness(shared, harness, own));
 			return starts;

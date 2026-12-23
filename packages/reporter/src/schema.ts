@@ -161,14 +161,14 @@ const Grade = {
 };
 const CheckGrade = z.strictObject({
 	...Grade,
+	kind: z.literal('check'),
 	rationale: z.string().exactOptional(),
-	votes: z.never().exactOptional(),
 });
 export type CheckGrade = Readonly<z.infer<typeof CheckGrade>>;
 const JudgeGrade = z.strictObject({
 	...Grade,
+	kind: z.literal('judge'),
 	votes: z.array(VoteVerdict).readonly(),
-	rationale: z.never().exactOptional(),
 });
 export type JudgeGrade = Readonly<z.infer<typeof JudgeGrade>>;
 export type GraderOutcome = CheckGrade | JudgeGrade;
@@ -181,7 +181,7 @@ const FinishedRun = z.strictObject({
 	...Run,
 	status: z.enum(['completed', 'errored']),
 	score: z.number(),
-	graders: z.array(z.union([CheckGrade, JudgeGrade])).readonly(),
+	graders: z.array(z.discriminatedUnion('kind', [CheckGrade, JudgeGrade])).readonly(),
 	triggers: z.array(Trigger).readonly(),
 	reused: z.boolean(),
 	versions: RunVersions,

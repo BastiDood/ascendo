@@ -215,6 +215,7 @@ test('a reused Judge can flag a passing Plugin Run without changing its score', 
 		},
 		[
 			{
+				kind: 'judge',
 				id: 'privacy.md',
 				reused: true,
 				score: 0,
@@ -225,6 +226,7 @@ test('a reused Judge can flag a passing Plugin Run without changing its score', 
 	const graders = [
 		...judged,
 		{
+			kind: 'check' as const,
 			id: 'amount.ts',
 			score: 1,
 			weight: 1,
@@ -267,6 +269,7 @@ test('retains Plugin failures on errored Runs and separates incomplete checks', 
 
 	const maxFailureRate = { failures: 0, per: 1 };
 	const check = {
+		kind: 'check',
 		id: 'consent.ts',
 		zeroOnFailure: false,
 		score: 0.5,
@@ -299,6 +302,7 @@ test('retains Plugin failures on errored Runs and separates incomplete checks', 
 					{ ...check, id: 'privacy.ts', score: 1 },
 					{ ...check, id: 'amount.ts', zeroOnFailure: true },
 					{
+						kind: 'check',
 						id: 'tone.md',
 						score: 0,
 						weight: 1,
@@ -418,6 +422,7 @@ function sample(scores: readonly number[]) {
 		status: 'completed' as const,
 		graders: [
 			{
+				kind: 'check' as const,
 				id: 'timeline.ts',
 				score,
 				weight: 1,
