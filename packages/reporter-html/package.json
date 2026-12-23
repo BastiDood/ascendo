@@ -55,7 +55,7 @@
 		"@types/d3-array": "catalog:",
 		"@types/node": "catalog:",
 		"postcss": "^8.5.34",
-		"rolldown": "~1.4.0",
+		"rolldown": "~1.5.1",
 		"tailwindcss": "^4.3.5",
 		"tsdown": "catalog:",
 		"tsrs": "catalog:",

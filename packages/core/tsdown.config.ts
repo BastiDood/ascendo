@@ -8,7 +8,7 @@ export default defineConfig({
 		presets: 'src/presets/index.ts',
 	},
 	failOnWarn: true,
-	suppressWarnings: 'tsrs support is highly experimental',
+	suppressWarnings: 'tsrs support is experimental',
 	dts: { generator: 'tsrs' },
 	exports: { devExports: true },
 });

@@ -14,7 +14,7 @@ export default defineConfig({
 	},
 	define: { REPORT_ASSETS: JSON.stringify(await buildAssets()) },
 	failOnWarn: true,
-	suppressWarnings: 'tsrs support is highly experimental',
+	suppressWarnings: 'tsrs support is experimental',
 	dts: { generator: 'tsrs' },
 	exports: { devExports: true },
 	// Declaration generation follows the development entry. Keep its native tools external.

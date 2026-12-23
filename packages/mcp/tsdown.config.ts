@@ -7,7 +7,7 @@ export default defineConfig({
 	define: { APP_SCRIPT: JSON.stringify(await buildApp()) },
 	deps: { neverBundle: ['rolldown'] },
 	failOnWarn: true,
-	suppressWarnings: 'tsrs support is highly experimental',
+	suppressWarnings: 'tsrs support is experimental',
 	dts: { generator: 'tsrs' },
 	exports: { devExports: true },
 });
