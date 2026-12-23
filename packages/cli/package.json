@@ -57,6 +57,7 @@
 		"@ascendo/reporter-html": "workspace:^",
 		"@bastidood/tsconfig": "catalog:",
 		"@commander-js/extra-typings": "catalog:",
+		"@std/fmt": "jsr:^1.0.10",
 		"@types/node": "catalog:",
 		"tsdown": "catalog:",
 		"tsrs": "catalog:"

@@ -7,12 +7,12 @@ import {
 	type CleanOptions,
 	type SuiteSource,
 } from '@ascendo/runner/clean/inlined';
+import { format } from '@std/fmt/bytes';
 
 import { paint } from '#style.ts';
 
 import { CONSEQUENCES } from './consequences.ts';
 import { cleanupLines } from './lines.ts';
-import { sizeText } from './size.ts';
 
 export async function cleanSuite(options: CleanOptions) {
 	const { sessions, bytes } = await clean(options);
@@ -21,7 +21,7 @@ export async function cleanSuite(options: CleanOptions) {
 	stdout.write(
 		bytes === 0
 			? `${paint('dim', `Nothing to Delete: ${title}`)}\n`
-			: `${paint('green', 'Deleted')} ${title}${count}\n${paint('green', 'Freed')} ${paint('bold', sizeText(bytes))}\n`,
+			: `${paint('green', 'Deleted')} ${title}${count}\n${paint('green', 'Freed')} ${paint('bold', format(bytes))}\n`,
 	);
 }
 

@@ -1,8 +1,8 @@
 import type { Paint } from '@ascendo/reporter-ansi';
 import type { Cleanup, Measured } from '@ascendo/runner/clean/inlined';
+import { format } from '@std/fmt/bytes';
 
 import { CONSEQUENCES, type Risk } from './consequences.ts';
-import { sizeText } from './size.ts';
 
 const COMMAND_WIDTH = 23;
 const SIZE_WIDTH = 7;
@@ -17,7 +17,7 @@ export function cleanupLines(kinds: readonly Cleanup[], measured: Measured, pain
 		const { title, risk, loss } = CONSEQUENCES[kind];
 		const { bytes } = measured[kind];
 		const command = `asc clean ${kind}`.padEnd(COMMAND_WIDTH);
-		const size = (bytes === 0 ? 'Empty' : sizeText(bytes)).padStart(SIZE_WIDTH);
+		const size = (bytes === 0 ? 'Empty' : format(bytes)).padStart(SIZE_WIDTH);
 		if (bytes === 0) {
 			lines.push('', paint('dim', `  ${command}${size}  ${title}`));
 			continue;
