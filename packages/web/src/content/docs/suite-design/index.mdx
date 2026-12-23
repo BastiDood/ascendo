@@ -45,11 +45,28 @@ Keep the original roles when you interpret the report. A `SATURATED` target can 
 
 ## Grade the Final State
 
-Check the refund rows in `db` for the intended item and amount. Either condition can pass these checks if the agent reaches the right result. A [grader](/docs/graders/) that requires your skill to run would inflate the difference. Use `skillUsed` with rules the baseline can meet, such as `times: 0`. List expected skills or agents in [`triggers`](/docs/cases/#triggers). A run still counts if an expected trigger never fired.
+Check the refund rows in `db` for the intended item and amount. Either condition can pass these checks if the agent reaches the right result. A [grader](/docs/graders/) that requires your skill to run would inflate the difference. Use `skill({ name }).used` with rules the baseline can meet, such as `.times(0)`. List expected skills or agents in [`triggers`](/docs/cases/#triggers). A run still counts if an expected trigger never fired.
 
-Use the final database rows and workspace files wherever they show the outcome. A grader that requires a particular path can fail correct runs. Check tool calls when the call itself matters, such as a rule against using the delete tool. Use `fileChanged` to check a final file change. Use `serverReceivedToolCall` for a fake server call. Use `serverReceivedToolCallsInOrder` for the order in which servers accepted calls. Use `toolExecutionCompleted` or `toolExecutionsCompletedInOrder` to check completed operations across harnesses. A `agentRequestedTool` check on `Bash` or `Read` only works in one agent runtime. Use `agentRequestedToolsInOrder` with names for both `claude` and `codex` at each step, such as `{ claude: 'Edit', codex: 'apply_patch' }`. When the tool is incidental, write the rubric in terms of the action the agent performed.
+Use the final database rows and workspace files wherever they show the outcome. Check tool calls when the call itself matters. For example, a rule against using a delete tool still applies if the agent restores the file later.
 
-Use separate checks for distinct outcomes so the run score can reflect partial credit. The verdict compares mean run scores. Two graders that check the same fact count it twice. All graders still evaluate one run. Set `weight` to express how much a check matters. Set `zeroOnFailure: true` if a wrong amount should zero that run. Set [`enforcement.maxFailureRate`](/docs/graders/#enforcement-recipes) to zero failures per run if any refund on the ineligible tea tin should block the command. Verify the tea tin is present and unrefunded at the start.
+```ts
+import { file, tool } from '@ascendo/core/presets';
+
+// Check the final change regardless of which tool made it.
+const changed = file('report.md').changed;
+
+// Check that the fake server received no delete calls.
+const remove = tool({ server: 'support', name: 'delete_order' });
+const noDeletes = remove.received.times(0);
+
+// Select the edit tool by runtime before checking a completed operation.
+const edit = tool({ claude: 'Edit', codex: 'apply_patch' });
+const edited = edit.completed;
+```
+
+Use `requested` when the request itself matters. A request can be rejected. For sequences, choose between [agent and server order](/docs/graders/#order).
+
+Use separate checks for distinct outcomes so the run score can reflect partial credit. The verdict compares mean run scores. Two graders that check the same fact count it twice. All graders still evaluate one run. Set `weight` to express how much a check matters. Set `zeroOnFailure: true` if a wrong amount should zero that run. Set [`enforcement.plugin.maxFailureRate`](/docs/graders/#enforcement-recipes) to zero failures per run if any refund on the ineligible tea tin should block the command. Verify the tea tin is present and unrefunded at the start.
 
 Use code graders when you can check a fact directly. A [judge](/docs/graders/#judges) can make random mistakes that blur the verdict or favor the plugin's writing style and inflate its scores. Give a judge one yes-or-no question it can answer from the transcript, workspace, or accessible final databases. Use an odd number of votes. Extra votes can reduce random mistakes. A narrower rubric helps reduce bias shared by votes from the same model.
 

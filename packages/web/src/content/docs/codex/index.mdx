@@ -21,11 +21,12 @@ order: 2
 
 Omitted settings use the Codex defaults except for `webSearchMode` and `allowedDomains`. Hosted search is independent of shell access. Ascendo cannot verify which tools Codex exposes. There is no general tool allowlist or separate fetch switch.
 
-To let a skill download npm packages, set `allowedDomains: ['registry.npmjs.org']` in `codex({ ... })` in `+config.ts`. List each additional host a redirect or download needs. Use hostnames without schemes, ports, paths, or wildcards. A case or turn replaces the whole list under the agent runtime ID. Omit the setting to inherit it. Set `allowedDomains: null` in `+config.ts` or front matter to allow online access. The proxy then allows all public hosts. The filesystem restrictions stay in place. To block shell network access for this agent runtime, use the following front matter.
+To let a skill download npm packages, add `registry.npmjs.org` to `allowedDomains` in `+config.ts`. List each additional host a redirect or download needs. Use hostnames without schemes, ports, paths, or wildcards. A case or turn replaces the whole list under the agent runtime ID. Omit the setting to inherit it. Set `allowedDomains: null` in `+config.ts` or front matter to allow online access. The proxy then allows all public hosts. The filesystem restrictions stay in place. To block shell network access for this agent runtime, use the following front matter.
 
 ```yaml
 harness:
   codex:
+    # Block shell network access for this case or turn.
     allowedDomains: []
 ```
 
@@ -44,9 +45,9 @@ Codex reads `CODEX_API_KEY` with an OpenAI API key. See [Troubleshooting](/docs/
 
 ## Tool Names
 
-Use the `name` of a `tool` step in `trace.transcript`. A Codex rollout is the persisted history of one thread. A request retains its native name and optional namespace. Custom tools such as `apply_patch` can take an opaque string. A script of the agent can run a command without a request. Use `toolExecutionCompleted` to check it. A read action requires a file path that Codex classified as a read. Ascendo does not parse shell commands.
+Use the `name` of a `tool` step in `trace.transcript`. A Codex rollout is the persisted history of one thread. A request retains its native name and optional namespace. Custom tools such as `apply_patch` can take an opaque string. A script of the agent can run a command without a request. Use `tool('exec_command').completed` to check it. A read action requires a file path that Codex classified as a read. Ascendo does not parse shell commands.
 
-Use `{ server, tool }` to name a fake server tool. Use `serverReceivedToolCallsInOrder` when acceptance at the servers matters.
+Use `tool({ server, name })` to name a fake server tool. Use `inDispatchOrder` when acceptance at the servers matters.
 
 Each completed web search is one step without `requested`. Its input is `{ query, action }`. `action.type` distinguishes `search`, `open_page`, and `find_in_page`. One search can include several queries in `action.queries`.
 

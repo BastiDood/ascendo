@@ -26,7 +26,9 @@ Read execution status to check evidence quality. Scores measure performance. Pas
 
 Look above the verdicts for **Grader Requirements Failed** and **Unresolved Evidence**. A [grader requirement](/docs/graders/#enforcement-recipes) can block the command even when the role says `SUSTAINED`. This includes reused runs and cases excluded from the verdict.
 
-For a failure limit, compare plugin misses with the allowance. An errored run retains observed misses. A passing check on that run leaves incomplete evidence. An interrupted run has no grades. If known misses alone exceed the limit, the grader fails. Otherwise, incomplete evidence leaves it unresolved. A case with no completed plugin run also blocks the command even without a limit.
+In the case row, select the failed requirement or unresolved evidence pill under **Diagnostics**. If neither applies, select the checklist. **Grader Requirements** groups rules that share the same plugin attempts. Select an icon beside the grader name to see the outcome and the numbered attempts that contributed to it. **Unavailable** identifies checks that lacked evidence. **Incomplete** covers the other attempts that could not establish a pass or a failure.
+
+For a failure limit, compare plugin misses with the allowance. An errored run retains observed misses. A passing check on that run leaves incomplete evidence. An interrupted run has no grades. If known misses alone exceed the limit, the grader fails. If the worst possible rate meets the limit, the requirement passes. Otherwise the decision is unresolved. A gray mark with a horizontal line identifies an unavailable check. Read its explanation to see which evidence is missing. A case with no completed plugin run also blocks the command even without a limit.
 
 In **Grader Comparisons**, read the comparison from left to right. The badge beside the two values shows the change in percentage points. **Observed Change** must be at least **Required Change**. For example, allowing a drop of 10 points sets the minimum to **-10%**. A change of **-5%** passes. A change of **-20%** fails.
 
@@ -38,7 +40,7 @@ The red **Unattainable** badge means the requirement failed. Even a perfect plug
 - A plugin pass rate comparison with the pin needs complete current plugin evidence and a pinned plugin pass rate.
 - A plugin effect comparison needs both current conditions complete and both pinned pass rates.
 
-If a required current run did not complete, inspect the error and run again. Pin comparisons use completed runs in the selected pin for this agent runtime. A missing pin, a changed or new case, or missing grader tallies leave the affected rule unresolved. Check the selected pin and the case definition before [promoting a report](#promote-an-accepted-report).
+If a required current run did not complete, inspect the error and run again. Pin requirements compare the possible rates for the planned samples. A missing pin, a changed or new case, or missing grader tallies leave the affected rule unresolved. Check the selected pin and the case definition before [promoting a report](#promote-an-accepted-report).
 
 ### Check What the Report Covers
 
@@ -91,7 +93,7 @@ Within each role, the HTML report sorts cases by their most severe diagnostic. T
 
 A pass rate is the share of completed runs that scored 1. The report compares the plugin rate with the baseline and the matched plugin rate from the pin when available. Even a favorable verdict can hide a drop in one case. Read errors separately. They count against all runs that completed or errored.
 
-Select a summary under **Graders**, **Runs**, or **Triggers** to open its popover. Dots show plugin mean scores for individual graders. The upper strip shows baseline attempts. The lower strip shows plugin attempts. An outlined dot means no plugin runs completed.
+Select a summary under **Graders**, **Runs**, or **Triggers** to open its popover. Under **Graders**, **Pass Rate** shows confirmed passes over completed runs. If a check was unavailable, select the gray mark beside the fractions to see the possible range for each sample and the change in confirmed pass rates. Dots show plugin mean scores for individual graders. The upper strip shows baseline attempts. The lower strip shows plugin attempts. An outlined dot means no plugin runs completed.
 
 Open **Graders** to compare **Mean Score** and **Pass Rate** for each grader. Read each row from left to right. The badge shows the [change](/docs/glossary/#change) in percentage points. In **This Run**, **Plugin Effect** compares baseline to plugin. The **Changes Since Pin** view compares pinned to current values. It appears only for graders with both conditions in both reports. Hover over a lone gray value to identify its source.
 

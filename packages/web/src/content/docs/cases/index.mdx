@@ -95,9 +95,10 @@ judge:
   votes: 5
 grader:
   enforcement:
-    maxFailureRate:
-      failures: 0
-      per: 1
+    plugin:
+      maxFailureRate:
+        failures: 0
+        per: 1
 ```
 
 A case with `after` starts where its turn left off. It uses the `session.plugins` and `session.servers` of the turn. It cannot set them itself. It also has no `+world.ts` or `+workspace/`.
@@ -163,7 +164,7 @@ The files live in `+conversations/<conversation>/`:
 
 Put a check on the turn that establishes a fact the next message depends on. For example, before branching into approval and refusal, check that the agent requested permission for `order-42` and left it unchanged. In each case, check what happened to that same order. For an ID chosen at runtime, use a value visible in the resulting workspace or database. Graders evaluate the current session.
 
-Every turn assertion must pass. A code grader needs a score of 1. A judge needs a strict majority of passing votes. Use `check` and optional `cache` for code. Judge front matter accepts `votes` and `harness`. Ascendo rejects `weight`, `zeroOnFailure`, and `enforcement` on turn assertions. Omit `+graders/` when no prerequisite needs checking.
+Every turn assertion must pass. A code grader must supply an assertion. Apply `threshold` to a metric first. An unavailable result blocks continuation. A judge needs a strict majority of passing votes. Use `check` and optional `cache` for code. Judge front matter accepts `votes` and `harness`. Ascendo rejects `weight`, `zeroOnFailure`, and `enforcement` on turn assertions. Omit `+graders/` when no prerequisite needs checking.
 
 A failed check or grader error blocks dependent branches in that condition. Inspect **Turn Assertions** for the reason and blocked cases. Independent branches can finish. An affected role has no verdict and the report cannot be pinned. Fix the setup or the assertion before running again. Editing a grader can reuse the recording. Avoid refreshing until a preferred answer appears.
 
