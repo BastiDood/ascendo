@@ -210,15 +210,20 @@ test('workspace views respect exact names, file types, and containment', async (
 	}
 });
 
-test('an unexpected I/O error propagates through negation', async () => {
-	expect.assertions(1);
+test('an I/O error propagates through negation and leaves the Workspace readable on retry', async () => {
+	expect.assertions(2);
 	await using temp = await mkdtempDisposable(join(tmpdir(), 'ascendo-'));
+	const root = join(temp.path, 'lost');
 	const ctx = {
 		...CONTEXT,
-		workspace: workspaceOf(WORLD, join(temp.path, 'lost'), []),
+		workspace: workspaceOf(WORLD, root, []),
 	};
 	const { end } = file('a');
 	await expect(not(end.contains('x')).evaluate(ctx)).rejects.toMatchObject({
 		code: 'ENOENT',
 	});
+
+	await mkdir(root);
+	await writeFile(join(root, 'a'), 'x');
+	await expect(end.contains('x').evaluate(ctx)).resolves.toMatchObject({ value: true });
 });

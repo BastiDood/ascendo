@@ -50,6 +50,8 @@ A Code Grader receives:
 
 A gap identifies the affected agent or tool call when known.
 
+Code Graders of the same Session share directory listings and concurrent reads within each Workspace view. Each view retains at most one completed text result. Text longer than 1,048,576 UTF-16 code units bypasses retention. A failed read can be retried. No view shares these results across Session boundaries.
+
 A Grader writes no files. Ascendo reuses the score of a reused Session while the Grader, its imports, and the files of `+graders/` that are no Grader stay the same. A Grader that depends on anything else must set `cache: false`. It then runs in every Invocation. Its Case can only reuse an Attempt whose Evidence is on this machine.
 
 ## Judges
