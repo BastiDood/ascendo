@@ -97,10 +97,14 @@
 	justify-self: center;
 }
 
+/*
+ * Centers on the fixed box of the viewport below. In Firefox, a fallback without a `position-area` moves up
+ * by the scroll offset of the page on each new layout of the open panel. A nested popover causes one.
+ * See https://bugzilla.mozilla.org/show_bug.cgi?id=2105947.
+ */
 @position-try --popover-centered {
-	position-area: none;
-	inset: 0;
-	margin: auto;
+	position-anchor: --viewport;
+	position-area: center;
 }
 
 @layer base {
@@ -113,6 +117,14 @@
 		color: var(--foreground);
 		-webkit-font-smoothing: antialiased;
 		font-feature-settings: 'cv11', 'ss01';
+	}
+
+	body::before {
+		content: '';
+		position: fixed;
+		inset: 0;
+		pointer-events: none;
+		anchor-name: --viewport;
 	}
 
 	[popover] {
