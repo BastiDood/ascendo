@@ -224,7 +224,7 @@ export function diagnosticsOf(
 						{trigger => (
 							<tr>
 								<td>
-									<code>{triggerName(trigger)}</code>
+									<code class="wrap-anywhere">{triggerName(trigger)}</code>
 								</td>
 								<td>
 									<TriggerBadge state="unexpected">
@@ -284,7 +284,7 @@ export function Diagnostic({
 			</Match>
 			<Match when={typeof children !== 'undefined'}>
 				<Popover id={`diagnostic-${label}-${id}`} {...button}>
-					<table class="findings -m-3 text-right text-xs wrap-anywhere [&_td]:px-3 [&_td]:py-2 [&_td:first-child]:text-left [&_td:first-child]:text-muted-foreground [&_td+td]:pl-1">
+					<table class="findings -m-3 text-right text-xs [&_td]:px-3 [&_td]:py-2 [&_td:first-child]:text-left [&_td:first-child]:text-muted-foreground [&_td+td]:pl-1">
 						<caption class={POPOVER_HEADING}>{label}</caption>
 						<tbody class="divide-y">{children}</tbody>
 					</table>

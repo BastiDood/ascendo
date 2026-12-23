@@ -107,7 +107,7 @@ export function SummaryStrip({ report }: { report: Report }) {
 												<code
 													class={cn(
 														TONE_CAUTION,
-														'max-w-full whitespace-normal wrap-anywhere',
+														'max-w-full whitespace-normal',
 													)}
 												>
 													{id}
@@ -355,7 +355,7 @@ function Breakdown({
 	children: JSX.Element;
 }) {
 	return (
-		<table class="w-full text-right text-xs wrap-anywhere not-first:mt-5 [&_tr>:first-child]:text-left [&_tr>:not(:first-child)]:pl-4">
+		<table class="w-full text-right text-xs not-first:mt-5 [&_code]:wrap-anywhere [&_tr>:first-child]:text-left [&_tr>:not(:first-child)]:pl-4">
 			<caption class={POPOVER_TITLE}>{title}</caption>
 			<thead>
 				<tr>
