@@ -3,7 +3,6 @@ import type {
 	Excerpt,
 	ExcerptId,
 	Activation,
-	PluginScope,
 	Root,
 	ContentRecord,
 	SessionRecord,
@@ -13,8 +12,10 @@ import type {
 import type { JsonObject } from 'type-fest';
 import { describe, expect, test } from 'vitest';
 
+import { pathTrieOf } from '#run/mention/index.ts';
+import type { ResolvedScope } from '#run/plugin/index.ts';
+
 import { excerptIndexOf, SessionObserver, type Observed, type SessionPlugin } from './index.ts';
-import { pathTrieOf } from './mention.ts';
 
 const TOKENS = [
 	`\${CLAUDE_PLUGIN_ROOT}`,
@@ -22,6 +23,13 @@ const TOKENS = [
 	'%CLAUDE_PLUGIN_ROOT%',
 	'$env:CLAUDE_PLUGIN_ROOT',
 ].map(marker => ({ marker, path: '' }) satisfies Root);
+
+const NO_CODE = {
+	closures: new Map<string, ReadonlySet<string>>(),
+	programs: [],
+	events: new Map<string, ReadonlySet<string>>(),
+	resident: false,
+};
 
 const CODEX = '.codex/plugins/cache/ascendo/';
 
@@ -82,9 +90,14 @@ const READS = new Map([
 	['skills/triage/scripts/label.sh', new Set(['skills/triage/scripts/label.sh'])],
 ]);
 
+const DECLARED_SCOPE = {
+	...TRACKER.scope,
+	code: { ...NO_CODE, closures: READS },
+} satisfies ResolvedScope;
 const DECLARED = {
 	...TRACKER,
-	index: excerptIndexOf('tracker', TRACKER.scope, READS),
+	scope: DECLARED_SCOPE,
+	index: excerptIndexOf('tracker', DECLARED_SCOPE),
 } satisfies SessionPlugin;
 
 const OTHER = plugin(
@@ -117,13 +130,17 @@ function plugin(
 	excerpts: readonly Excerpt[],
 	roots: readonly Root[],
 ) {
-	const scope = { excerpts, startup: [], roots } satisfies PluginScope;
+	const scope = {
+		excerpts,
+		roots,
+		code: NO_CODE,
+	} satisfies ResolvedScope;
 	return {
 		name,
 		copy: name,
 		trie: pathTrieOf(files),
 		scope,
-		index: excerptIndexOf(name, scope, new Map<string, ReadonlySet<string>>()),
+		index: excerptIndexOf(name, scope),
 	} satisfies SessionPlugin;
 }
 
@@ -148,6 +165,7 @@ const LABELS = 'tracker:file:skills/triage/references/labels.md';
 const LABELS_V2 = 'tracker:file:skills/triage/references/labels.md.v2.md';
 const SYNC = 'tracker:file:skills/triage/scripts/sync.py';
 const PROBE_TRIAGE = 'probe:body:skills/triage.v2/SKILL.md';
+const NOTES = 'skills/triage/notes.md';
 const BOTH = ['other', 'tracker'];
 
 /** The temporary directory of the live runs that omits the name of the user. */
@@ -582,11 +600,83 @@ describe(SessionObserver, () => {
 		},
 	);
 
+	test('discloses code without an event in every session', () => {
+		expect.assertions(2);
+
+		const trusted = {
+			...OTHER,
+			scope: { ...OTHER.scope, code: { ...NO_CODE, resident: true } },
+		};
+		const { disclosed } = finishedOf([], [DECLARED, trusted]);
+		expect(disclosed).toStrictEqual([{ plugin: 'other', reason: 'hooks' }]);
+
+		const opaque = { ...DECLARED, scope: { ...DECLARED.scope, code: null } };
+		const { disclosed: none } = finishedOf([], [opaque, trusted]);
+		expect(none).toStrictEqual([]);
+	});
+
+	test('observes what a hook reads only after its event', () => {
+		expect.assertions(2);
+
+		const code = { ...NO_CODE, events: new Map([['Stop', new Set([NOTES])]]) };
+		const scope = { ...TRACKER.scope, code };
+		const hooked = {
+			...TRACKER,
+			scope,
+			index: excerptIndexOf('tracker', scope),
+		};
+		const { excerpts, disclosed } = finishedOf(
+			[{ kind: 'hook', event: 'Stop' }],
+			[hooked, OTHER],
+		);
+		expect({ excerpts, disclosed }).toStrictEqual({
+			excerpts: new Set([`tracker:file:${NOTES}`]),
+			disclosed: [{ plugin: 'tracker', reason: 'hooks' }],
+		});
+		expect(
+			finishedOf([{ kind: 'hook', event: 'SessionStart' }], [hooked, OTHER]),
+		).toMatchObject({ excerpts: new Set<string>(), disclosed: [] });
+	});
+
+	test('observes a program when a call spells its name and not when a prompt does', () => {
+		expect.assertions(2);
+
+		const program = 'skills/triage/scripts/sync.py';
+		const code = { ...DECLARED_SCOPE.code, programs: [program] };
+		const running = { ...DECLARED, scope: { ...DECLARED_SCOPE, code } };
+		expect(observe([request('SYNC --all')], [running, OTHER])).toStrictEqual({
+			whole: [],
+			excerpts: [LABELS, SYNC],
+			reasons: [],
+		});
+		expect(observe([said('Sync it.', { prompt: true })], [running, OTHER])).toStrictEqual({
+			whole: [],
+			excerpts: [],
+			reasons: [],
+		});
+	});
+
+	test('observes a hidden call and its output like those of a thread', () => {
+		expect.assertions(1);
+
+		const root = '/run/+plugins/tracker';
+		const hidden = {
+			kind: 'hidden',
+			input: { command: `cat ${root}/skills/triage/references/labels.md` },
+			output: { stdout: `${root}/skills/triage/scripts/sync.py` },
+		} satisfies SessionRecord;
+		expect(observe([hidden], [DECLARED, OTHER])).toStrictEqual({
+			whole: [],
+			excerpts: [LABELS, LABELS_V2, SYNC],
+			reasons: [],
+		});
+	});
+
 	test('discloses nothing for a declared script beside an opaque plugin', () => {
 		expect.assertions(2);
 
 		const call = 'uv run /run/+plugins/tracker/skills/triage/scripts/sync.py';
-		const running = { ...OTHER, scope: { ...OTHER.scope, startup: null } } as const;
+		const running = { ...OTHER, scope: { ...OTHER.scope, code: null } };
 		const { whole, pessimized, disclosed } = finishedOf([request(call)], [DECLARED, running]);
 		expect(whole.values().toArray().sort()).toStrictEqual(BOTH);
 		expect({ reasons: pessimized.map(({ reason }) => reason), disclosed }).toStrictEqual({

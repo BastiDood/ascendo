@@ -89,6 +89,7 @@ export async function runAgent(
 		...invokedOf({ ...session, messages }, plugins),
 		session: session.description,
 	};
+	if (session.hidesName) outcome.unmapped = true;
 	if (typeof started === 'string') outcome.main = started;
 	if (typeof session.totals !== 'undefined') outcome.totals = session.totals;
 	if (record && typeof started !== 'undefined') {

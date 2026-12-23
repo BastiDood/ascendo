@@ -16,11 +16,11 @@ import type { UnknownRecord } from 'type-fest';
 import { digestEntries, digestOpen, digestValue, hashFile } from '#run/digest/index.ts';
 
 import { hashListed, withoutMetadata } from './metadata.ts';
-import type { DeclaredReads } from './reads.ts';
+import type { ResolvedScope } from './reads/index.ts';
 
 /** A plugin with its plugin scope for one harness. */
 export interface ScopedPlugin extends PluginFiles {
-	readonly scope: PluginScope;
+	readonly scope: ResolvedScope;
 }
 
 const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
@@ -30,7 +30,7 @@ const encoder = new TextEncoder();
 export function checkScope(
 	harness: string,
 	{ name, files }: PluginFiles,
-	{ excerpts }: PluginScope,
+	{ excerpts }: Pick<PluginScope, 'excerpts'>,
 ) {
 	const claimed = new Map<string, Set<ExcerptPart>>();
 	// The `Skill` tool and the `Agent` tool look up their names apart. A skill and an agent can share one.
@@ -84,13 +84,6 @@ function overlaps(a: ExcerptPart, b: ExcerptPart) {
 	return a === b || a === 'file' || b === 'file';
 }
 
-/** A hook can read any file of any plugin of the session. A plugin with hooks is therefore opaque. */
-export function resolveScope(scope: PluginScope) {
-	const { startup } = scope;
-	if (startup === null || startup.length === 0) return scope;
-	return { ...scope, startup: null } satisfies PluginScope;
-}
-
 /** The digests of a plugin under its plugin scope for one harness, which the keys and the stored observations cover. */
 export interface PluginDigests {
 	/** The files and the entry as the copy has them. */
@@ -105,16 +98,16 @@ export interface PluginDigests {
 }
 
 /**
- * Every digest of a plugin under its scope and its declared reads. `full` is the `fullDigest` of its
+ * Every digest of a plugin under its scope. `full` is the `fullDigest` of its
  * files, which no scope changes. A copy thus hashes them once for every harness.
  */
-export function pluginDigests(plugin: ScopedPlugin, full: string, reads: DeclaredReads) {
+export function pluginDigests(plugin: ScopedPlugin, full: string) {
 	const { name, files, scope } = plugin;
 	return {
 		full,
 		surface: surfaceDigest(plugin),
-		scope: scopeDigest(scope, reads),
-		opaque: scope.startup === null,
+		scope: scopeDigest(scope),
+		opaque: scope.code === null,
 		excerpts: new Map(
 			scope.excerpts
 				.values()
@@ -187,12 +180,9 @@ function withEntry(files: string, entry: UnknownRecord | undefined) {
  * The digest of the shape of a scope and of the declared reads of its plugin. An adapter that
  * classifies the same files differently changes it. So does a declaration that reaches other files.
  * No observation of the old shape is then reused. Sets are sorted so that their order does not
- * matter. The full digest of an opaque plugin is in the chain key. Its declarations narrow nothing
- * and stay out.
+ * matter. The full digest of an opaque plugin is in the chain key.
  */
-export function scopeDigest({ excerpts, startup, roots }: PluginScope, reads: DeclaredReads) {
-	const opaque = startup === null;
-	const closures = new Map<ReadonlySet<string>, string>();
+export function scopeDigest({ excerpts, roots, code }: ResolvedScope) {
 	return digestValue({
 		excerpts: excerpts
 			.map(({ path, part, activation }) => ({
@@ -209,22 +199,24 @@ export function scopeDigest({ excerpts, startup, roots }: PluginScope, reads: De
 							},
 			}))
 			.sort(({ key: a }, { key: b }) => compareCodeUnits(a, b)),
-		opaque,
+		opaque: code === null,
 		roots: roots.map(({ marker, path }) => ({ marker, path })).sort(compareRoots),
-		// The files that the same entries select share one closure. Each closure is digested once.
-		reads: opaque
-			? []
-			: reads
-					.entries()
-					.map(([file, reached]) => ({
-						file,
-						reached: closures.getOrInsertComputed(reached, () =>
-							digestValue(reached.values().toArray().sort(compareCodeUnits)),
-						),
-					}))
-					.toArray()
-					.sort(({ file: a }, { file: b }) => compareCodeUnits(a, b)),
+		programs: code === null ? [] : code.programs.toSorted(compareCodeUnits),
+		events: code === null ? [] : reachedBy(code.events),
+		reads: code === null ? [] : reachedBy(code.closures),
 	});
+}
+
+/** Each key with the files that it reaches in one order. */
+function reachedBy(reaches: ReadonlyMap<string, ReadonlySet<string>>) {
+	return reaches
+		.entries()
+		.map(([key, reached]) => ({
+			key,
+			reached: reached.values().toArray().sort(compareCodeUnits),
+		}))
+		.toArray()
+		.sort(({ key: a }, { key: b }) => compareCodeUnits(a, b));
 }
 
 function compareRoots({ marker: a, path: c }: Root, { marker: b, path: d }: Root) {

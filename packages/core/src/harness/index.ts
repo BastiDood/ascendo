@@ -1,7 +1,6 @@
 import type { StandardJSONSchemaV1, StandardSchemaV1 } from '@standard-schema/spec';
 import type { JsonObject, UnknownRecord } from 'type-fest';
 
-import type { HookCommand } from '#contract/config.ts';
 import type { TriggerKind } from '#contract/grade.ts';
 import type { Runtime } from '#contract/runtimes.ts';
 import type { EvidenceGap, ServerTool, SkillRun } from '#contract/trace.ts';
@@ -117,7 +116,7 @@ export interface LoadedPlugin extends PluginRoot, ListedFiles {
 
 /** A plugin under test and its scope for the harness of the session. */
 export interface AgentPlugin extends LoadedPlugin {
-	readonly scope: PluginScope;
+	readonly scope: Pick<PluginScope, 'excerpts'>;
 }
 
 /** The history of one thread. Its file lies in the directories of the session. */
@@ -313,7 +312,7 @@ export interface Activation {
 	readonly names: readonly string[];
 	/** The excerpts of the plugin that the harness loads together with this one, such as the skills that an agent preloads. */
 	readonly includes: readonly ExcerptKey[];
-	/** Loading the excerpt runs code of the plugin, such as an inline shell command of a skill or a hook in its front matter. */
+	/** Loading the excerpt runs code of the plugin that no record of the session shows, such as a hook in the front matter of a skill. */
 	readonly executes: boolean;
 	/**
 	 * The harness also loads the excerpt into every session, such as the body of a skill that it loads
@@ -330,11 +329,22 @@ export interface Excerpt {
 	readonly activation?: Activation;
 }
 
-/**
- * The code of a plugin that can run in every session: the command of each hook. It is null for an opaque
- * plugin, which can run other code too. No declaration covers such a plugin.
- */
-export type Startup = readonly HookCommand[] | null;
+/** Code of a plugin that the harness starts without a call of the agent, such as the command of a hook. */
+export interface StartCommand {
+	/** The file that holds it; absent for the marketplace entry. */
+	readonly source?: string;
+	/** The texts that tell what runs, such as a command and each of its arguments. Null when no text tells it. */
+	readonly texts: readonly string[] | null;
+	/** The harness reports each run with a `hook` record of this event. Code without an event counts in every session. */
+	readonly event?: string;
+}
+
+/** The code of a plugin that can run in a session although no call names its path. */
+export interface Startup {
+	readonly commands: readonly StartCommand[];
+	/** The files that a shell of the session runs by their bare names, such as those in `bin/`. */
+	readonly programs: readonly string[];
+}
 
 /** The harness loads the surface of a plugin into every session. Every excerpt that the scope does not list is surface. So is every excerpt whose activation is `surface`. */
 export interface PluginScope {
@@ -371,6 +381,8 @@ export type {
 	CompactionRecord,
 	Content,
 	ContentRecord,
+	HiddenCallRecord,
+	HookRecord,
 	SessionRecord,
 	Thread,
 	ThreadRecord,

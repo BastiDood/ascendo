@@ -93,16 +93,16 @@ Each Harness derives the Plugin Scope of each Plugin from its name, the name of 
 A Plugin Scope declares:
 
 - The on-demand **Excerpts**. The Harness splits the files of skills, commands, and agents. Every other file is one whole Excerpt.
-- For each Excerpt that a name invokes, its kind (`skill` or `agent`), its names within the Plugin, the Excerpts that the Harness loads together with it, and whether loading it runs code of the Plugin. An agent includes the skills that it preloads.
+- For each Excerpt that a name invokes, its kind (`skill` or `agent`), its names within the Plugin, the Excerpts that the Harness loads together with it, and whether loading it runs code of the Plugin that no record of the Session shows. An agent includes the skills that it preloads.
 - The **Surface**: every Excerpt that the Plugin Scope does not list as on demand, plus the marketplace entry. Anything that the adapter does not list therefore stays Surface. The Plugin Scope can also list a Surface Excerpt for its names alone, such as the body of a skill that the Harness loads by path or describes by its body. The surface digest covers such an Excerpt. A mention of it observes nothing.
-- The **startup** of the Plugin: the command of each hook. The Harness can run each of them in every Session. A Plugin is **opaque** instead when the Harness can start other code of it or load content that the Plugin Scope does not list. No declaration covers an opaque Plugin.
+- The **startup** of the Plugin: the code that can run although no call names its path. It lists each command that the Harness starts, such as that of a hook, with the file that holds it. It also lists each program that a shell of the Session runs by its bare name. A command has the event after which the Harness reports its run. A command without one counts in every Session. Code that no text describes has a place but no text.
 - The **Roots**: the installs of the Harness and the tokens of its environment.
 
-A process of a Plugin can read the files of every Plugin of the Session. A Plugin with hooks is therefore opaque too. When any Plugin of a Plugin Set is opaque, every Plugin of the Plugin Set counts as Surface in full.
+A process of a Plugin can read the files of every Plugin of the Session. A Plugin with any startup is therefore **opaque** unless `dangerouslyDeclaredReads` lists it. When any Plugin of a Plugin Set is opaque, every Plugin of the Plugin Set counts as Surface in full (see [Declared Reads](#declared-reads)).
 
 A Markdown file is inert. Any other file can be a script or data that a script reads. Its bytes therefore do not decide what enters the context.
 
-The edges between Excerpts take three forms. An include loads one Excerpt with another. An Excerpt that executes runs code that can read every Plugin. A declared read lets a script read the files that `dangerouslyDeclaredReads` names (see [Declared Reads](#declared-reads)).
+The edges between Excerpts take three forms. An include loads one Excerpt with another. An Excerpt that executes runs code that can read every Plugin. A declared read lets a program read the files that `dangerouslyDeclaredReads` names (see [Declared Reads](#declared-reads)).
 
 Discovery checks each Plugin Scope. A violation is a bug of the adapter:
 
@@ -121,27 +121,47 @@ Each Harness and discovery use one shared YAML parser for front matter. It merge
 
 ## Declared Reads
 
-`dangerouslyDeclaredReads` in `+config.ts` maps the name of a Plugin to a list of entries `{ files, reads }`:
+`dangerouslyDeclaredReads` in `+config.ts` maps the name of a Plugin to its programs. A Plugin has programs. A program reads files. The declaration says only that. The startup of the Plugin Scope and the records of a Session tell when a program runs.
 
-- Each pattern has the syntax of `.gitignore`. It is relative to the root of the Plugin. It matches with case on every system.
-- `files` selects scripts. `reads` names the files that running them can read.
-- A file that two entries select reads the union of both.
-- The closure crosses entries. A script that reads a file that another entry selects also reads what that entry declares. Scripts that read each other share one closure.
+- A program is the exact path of a file from the root of its Plugin. It is a script, a file that a shell runs by its bare name, or a file that holds code itself, such as a hook file.
+- Each of its reads is a pattern in the syntax of `.gitignore`. It is relative to the root of the Plugin. It matches with case on every system.
+- A program also reads itself.
+- A program that reads another declared program also reads what that one declares. Programs that read each other share their reads.
 - A declaration cannot reach another Plugin. Its paths are relative to its own Plugin.
 
-Discovery resolves the entries once for each Plugin against its listed files. Each of these fails the Invocation:
+A listed Plugin vouches for all of its startup. Each command is matched as a call of the agent is. No one interprets it. A path after the root of the Plugin names a file. The bare name of a program names that program. Whatever comes before or after either has no effect:
+
+| What the Command Names                                 | What It Reads                                 |
+| ------------------------------------------------------ | --------------------------------------------- |
+| A Markdown file                                        | That file                                     |
+| Any other file                                         | What the declaration of that file reaches     |
+| The root without a file, a variable, a glob, or a `..` | What the declaration of its hook file reaches |
+| Nothing of the Plugin                                  | No file of the Plugin                         |
+
+The declaration of a hook file covers every command in that file. The reads of a command with an event stay on demand. A Session observes them when the Harness reports a hook of that event. The report does not tell which hook ran. Every hook of the event thus counts. The reads of a command without an event are Surface.
+
+Discovery resolves the declaration once for each Plugin against its listed files and once for each Harness against its startup. Each of these fails the Invocation:
 
 - a Plugin name that the Plugin Source does not provide
-- a `files` or `reads` pattern that matches no listed file
-- a `files` pattern that selects a Markdown file. A Markdown file is text and runs nothing.
+- a program that is no listed file
+- a pattern that matches no listed file
+- a Markdown file as a program when no startup names it as the holder of code
+- a program of the startup without a declaration
+- a command that names no file and whose hook file has no declaration
+- such a command in the marketplace entry. No path of the Plugin names that file.
 
-A script that reads more than its entry declares makes a reuse stale.
+These limits are accepted:
+
+- A program that reads more than its declaration says makes a reuse stale.
+- A hook that names nothing of the Plugin counts as reading nothing. A tool outside the Plugin can still find the root in its environment.
+- The bare name of a program matches anywhere in a call. A call that only mentions the word can cause a needless rerun. A name that a command assembles stays unseen.
+- One program has one list of reads. An argument does not narrow it. Code that needs a list of its own moves into a file of its own.
 
 ## Digests
 
 - The **excerpt digest** covers one Excerpt.
 - The **surface digest** covers the Surface of a Plugin and its marketplace entry.
-- The **scope digest** covers the shape of the Plugin Scope and the resolved declaration graph of the Plugin: which Excerpts are on demand, their names and includes, which Excerpts run code, the Roots, and every file that each declared script reads. The declarations of an opaque Plugin narrow nothing. They stay out of its scope digest.
+- The **scope digest** covers the shape of the Plugin Scope and the resolved declaration graph of the Plugin: which Excerpts are on demand, their names and includes, which Excerpts run code, the Roots, the programs that a shell runs by name, every file that each declared program reads, and every file that the hooks of each event read. An opaque Plugin has no declaration.
 - The **full digest** covers every listed file of a Plugin and its marketplace entry. It stands for a Plugin that a Session observed Whole.
 
 Every digest covers the fields of a manifest and of the marketplace entry. It leaves out their formatting and their descriptive fields. A Plugin at the root of its marketplace also lists `marketplace.json` as a file. That file counts in full. A root `plugin.json` that is no Agent Plugins manifest counts in full.

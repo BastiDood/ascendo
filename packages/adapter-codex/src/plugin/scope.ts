@@ -3,7 +3,6 @@ import { win32 } from 'node:path';
 
 import { ancestorsOf, directoryOf, isAtOrBelow, normalizePath } from '@ascendo/adapter/paths';
 import {
-	hooksOf,
 	parseManifest,
 	parsePluginFile,
 	PluginParseError,
@@ -150,7 +149,8 @@ export function scopeOf({ name, files, manifests, entry }: CodexPlugin) {
 
 	return {
 		excerpts,
-		startup: hooksOf({ files, declarations }),
+		// Codex runs no hook in a session of Ascendo. It puts no program of a plugin on the `PATH`.
+		startup: { commands: [], programs: [] },
 		roots: [{ marker: MARKER, path: `${name}/${VERSION}/` }],
 	} satisfies PluginScope;
 }

@@ -10,7 +10,7 @@ Pass Rate Drops precedes the Roles when any Case lost ground. Each Role separate
 
 Grader Comparisons follows Grader Pass Rates. Each row names the Case and Grader. It shows configured requirement policies with their thresholds, signed changes, and decisions. Unresolved entries show the reason. A Plugin Effect requirement beyond the observed ceiling shows Unattainable and the maximum possible Change. Grader Pass Rates follows the Roles. It shows Baseline and Plugin pass counts. Plugin Effect subtracts the Baseline pass rate from the Plugin pass rate. A Pin row shows the pinned counts and effect for a matched Grader. Each value in Changes Since Pin subtracts the pinned Plugin Effect from the current one. The table omits columns with no observations. A dash marks a missing value. Square brackets distinguish changes from absolute values even without color.
 
-Disclosed Runs follows Pessimized Runs. Each disclosed Run names the declared scripts of each Plugin with each call and each line of output that named them.
+Disclosed Runs follows Pessimized Runs. Each disclosed Run names the declared programs of each Plugin with each call and each line of output that named them.
 
 Harness Version Mismatches counts the affected Runs per Condition. The progress line of an affected Run has a mark. The terminal does not list the versions of a single Run.
 

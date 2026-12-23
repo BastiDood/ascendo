@@ -2,7 +2,6 @@ import { posix } from 'node:path';
 
 import { ancestorsOf, directoryOf, isAtOrBelow, normalizePath } from '@ascendo/adapter/paths';
 import {
-	hooksOf,
 	isInert,
 	parseFrontMatter,
 	parseManifest,
@@ -11,21 +10,28 @@ import {
 	splitFrontMatter,
 	stringsIn,
 } from '@ascendo/adapter/plugin';
-import type { Excerpt, Activation, PluginFiles, PluginScope, Startup } from '@ascendo/core/harness';
+import type {
+	Activation,
+	Excerpt,
+	PluginFiles,
+	PluginScope,
+	StartCommand,
+} from '@ascendo/core/harness';
 import type { UnknownRecord } from 'type-fest';
 import { z } from 'zod';
 
 import { agentAttributesOf, attributesOf, type AgentAttributes, type Attributes } from './front.ts';
+import { hooksOf, type Declaration } from './hooks.ts';
 import {
 	AGENTS,
 	COMMANDS,
 	isManifest,
 	LOADED_PATHS,
+	LSP_FILE,
 	MANIFEST,
 	MARKDOWN,
-	OPAQUE_KEYS,
-	OPAQUE_PATHS,
 	PRELOAD_LIMIT,
+	PROGRAMS,
 	RELATIVE,
 	ROOT,
 	ROOTS,
@@ -33,6 +39,7 @@ import {
 	SKILL_FILE,
 	SKILLS,
 	SOURCE,
+	STARTING_KEYS,
 } from './layout.ts';
 import { inlineCommands } from './shell.ts';
 
@@ -112,7 +119,7 @@ export interface Document {
 /** A plugin as the scope reads it. */
 export interface Plugin extends Pick<PluginFiles, 'name' | 'directory' | 'entry'> {
 	/** The code that its hooks run. */
-	readonly hooks: Startup;
+	readonly hooks: readonly StartCommand[];
 	readonly paths: readonly string[];
 	/** Each manifest that Claude Code reads by its path. */
 	readonly manifests: ReadonlyMap<string, UnknownRecord>;
@@ -176,7 +183,7 @@ export function scope({ files, ...plugin }: PluginFiles) {
 		...plugin,
 		paths: files.keys().toArray(),
 		manifests,
-		hooks: hooksOf({ files, declarations: [entry, ...manifests.values()] }),
+		hooks: hooksOf({ files, declarations: declarationsOf(entry, manifests) }).toArray(),
 		settings:
 			typeof settings === 'undefined'
 				? {}
@@ -231,17 +238,11 @@ export function scopeOf({
 		throw new PluginDirectoryError(name, directory);
 	}
 
-	const declarations = [entry, ...manifests.values()].filter(
-		declaration => typeof declaration !== 'undefined',
-	);
-
 	const replaced = new Set(paths.filter(path => isReplaced(manifests.values(), path)));
 	const layout = layoutOf(
 		name,
 		paths.filter(path => !replaced.has(path)),
 	);
-	// oxlint-disable-next-line slopstopper/no-premature-declaration -- validate the root skill before any early return
-	const rootRuns = rootSkillRuns(layout, documents);
 	const { command = [], agent = [] } = Object.groupBy(documents.entries(), ([path]) =>
 		replaced.has(path) ? 'surface' : kindOf(layout, path),
 	);
@@ -270,8 +271,13 @@ export function scopeOf({
 	const invocable = new Set<string>();
 	const autoloaded = new Set<string>();
 	const undescribed = new Set<string>();
-	for (const { anchor, attributes } of sources) {
-		if (attributes.paths) autoloaded.add(anchor);
+	const commands = [...hooks];
+	for (const { anchor, attributes, body } of sources) {
+		if (attributes.paths) {
+			autoloaded.add(anchor);
+			const { length } = inlineCommands(body);
+			if (attributes.hooks || length > 0) commands.push({ source: anchor, texts: null });
+		}
 		if (!attributes.described) undescribed.add(anchor);
 		else if (attributes.invocable) invocable.add(anchor);
 	}
@@ -294,9 +300,10 @@ export function scopeOf({
 
 	for (const anchor of mainAgentOf(name, settings, agents)) autoloaded.add(anchor);
 
+	const declarations = declarationsOf(entry, manifests);
 	const declared = declarations
 		.values()
-		.flatMap(declaration => Object.entries(declaration))
+		.flatMap(({ value }) => Object.entries(value))
 		.filter(([key]) => key !== SOURCE)
 		.flatMap(([, value]) => stringsIn(value))
 		.filter(value => value === ROOT || value.startsWith(RELATIVE))
@@ -322,18 +329,39 @@ export function scopeOf({
 		}
 	}
 
-	const opaque =
-		rootRuns ||
-		paths.some(isAtOrBelowAny.bind(null, OPAQUE_PATHS)) ||
-		declarations.some(declaration =>
-			OPAQUE_KEYS.some(key => Object.hasOwn(declaration, key)),
-		) ||
-		anchors.some(({ anchor, activation: { executes } }) => executes && autoloaded.has(anchor));
+	if (rootSkillHooks(layout, documents)) commands.push({ source: SKILL_FILE, texts: null });
+	for (const path of paths) {
+		if (path.toLowerCase() === LSP_FILE) commands.push({ source: path, texts: null });
+	}
+
+	for (const { value, ...holder } of declarations) {
+		if (STARTING_KEYS.some(key => Object.hasOwn(value, key))) {
+			commands.push({ ...holder, texts: null });
+		}
+	}
 	return {
 		excerpts,
-		startup: opaque ? null : hooks,
+		startup: {
+			commands,
+			programs: paths.filter(
+				path => directoryOf(path).toLowerCase() === PROGRAMS && !isInert(path),
+			),
+		},
 		roots: ROOTS,
 	} satisfies PluginScope;
+}
+
+/** Each declaration that Claude Code reads with the file that holds it. */
+function declarationsOf(
+	entry: UnknownRecord | undefined,
+	manifests: ReadonlyMap<string, UnknownRecord>,
+) {
+	const declarations: Declaration[] = manifests
+		.entries()
+		.map(([source, value]) => ({ source, value }))
+		.toArray();
+	if (typeof entry !== 'undefined') declarations.push({ value: entry });
+	return declarations;
 }
 
 /**
@@ -438,14 +466,13 @@ function isMiscased(path: string) {
 	}
 }
 
-/** Whether the root `SKILL.md` that Claude Code loads runs code. */
-function rootSkillRuns({ rooted }: Layout, documents: Plugin['documents']) {
+/** Whether the root `SKILL.md` that Claude Code loads declares hooks. */
+function rootSkillHooks({ rooted }: Layout, documents: Plugin['documents']) {
 	const read = documents.get(SKILL_FILE);
 	if (!rooted || typeof read === 'undefined') return false;
 
-	const { attributes, body } = read.prompt();
-	const { length } = inlineCommands(body);
-	return attributes.hooks || length > 0;
+	const { attributes } = read.prompt();
+	return attributes.hooks;
 }
 
 /** The agent that the `agent` setting names. Its body is in every session. */
@@ -522,15 +549,15 @@ function sanitize(name: string) {
 	return sanitized;
 }
 
-function promptOf({ anchor, place, attributes, body, hooks }: Prompt) {
-	const { length } = inlineCommands(body);
+function promptOf({ anchor, place, attributes, hooks }: Prompt) {
 	return {
 		anchor,
 		activation: {
 			kind: 'skill',
 			names: namesOf(place, attributes),
 			includes: [],
-			executes: hooks || length > 0,
+			// The session reports each shell command that the body embeds.
+			executes: hooks,
 		},
 	} satisfies Anchor;
 }

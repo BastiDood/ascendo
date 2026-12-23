@@ -54,7 +54,7 @@ describe(checkFakes, () => {
 
 describe(scopesOf, () => {
 	const FILES = { name: 'probe', directory: 'probe', files: new Map<string, Uint8Array>() };
-	const SURFACE = { excerpts: [], startup: [], roots: [] };
+	const SURFACE = { excerpts: [], startup: { commands: [], programs: [] }, roots: [] };
 
 	test('names the harness that rejects a plugin and gives its reason as the cause', () => {
 		expect.assertions(2);
@@ -69,10 +69,10 @@ describe(scopesOf, () => {
 		const accepting = { id: 'codex', scope: () => SURFACE };
 
 		expect(() => {
-			scopesOf([accepting], [FILES]);
+			scopesOf([accepting], FILES);
 		}).not.toThrow();
 		expect(() => {
-			scopesOf([accepting, rejecting], [FILES]);
+			scopesOf([accepting, rejecting], FILES);
 		}).toThrow(
 			expect.objectContaining({
 				name: 'PluginRejectedError',

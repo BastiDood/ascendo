@@ -113,6 +113,10 @@ function* rowRecords(row: ClaudeEntry, index: ThreadIndex, session: SessionState
 		case 'unknown':
 		case 'denial':
 			return;
+		case 'hook':
+		case 'hidden':
+			yield row;
+			return;
 		case 'ended':
 			index.recordEnd(row.taskId, row.at);
 			return;
@@ -448,8 +452,10 @@ class ThreadIndex {
 	/** Every row must pass before the first record. */
 	scan(row: ClaudeEntry) {
 		switch (row.kind) {
-			case 'unknown':
+			case 'hidden':
+			case 'hook':
 			case 'progress':
+			case 'unknown':
 				return;
 			case 'context':
 				this.#place(row);
@@ -517,6 +523,8 @@ class ThreadIndex {
 			case 'compaction':
 			case 'denial':
 			case 'ended':
+			case 'hidden':
+			case 'hook':
 			case 'progress':
 			case 'result':
 			case 'task':

@@ -21,20 +21,19 @@ export const RELATIVE = './';
 /** The key of a marketplace entry that names the plugin directory. It names no component. */
 export const SOURCE = 'source';
 
+/** The file that names the language servers of a plugin. Monitors never start under the Agent SDK. */
+export const LSP_FILE = '.lsp.json';
+/** The directory of a plugin that joins the `PATH` of every shell. */
+export const PROGRAMS = 'bin';
 /**
- * Files at or below these paths make a plugin opaque. The paths match in any letter case. `bin/` joins
- * the `PATH` of every shell. Monitors never start under the Agent SDK.
+ * The keys of a declaration that start code or load content into every session. `lspServers` starts
+ * processes. `settings` can load the body of an agent. A new version of Claude Code can add another such
+ * key. It stays unnoticed until this list names it. Recheck the keys when the lockfile moves the harness.
  */
-export const OPAQUE_PATHS = ['.lsp.json', 'bin'];
-/**
- * The declaration keys that make a plugin opaque. `lspServers` starts processes. `settings` can load the
- * body of an agent into every session. A new version of Claude Code can add another such key. It stays
- * unnoticed until this list names it. Recheck the keys when the lockfile moves the harness.
- */
-export const OPAQUE_KEYS = ['lspServers', 'settings'];
+export const STARTING_KEYS = ['lspServers', 'settings'];
 
 /**
- * Files at or below these paths Claude Code reads on its own into every session. `OPAQUE_PATHS` and
+ * Files at or below these paths Claude Code reads on its own into every session. `bin/` and
  * the components of `skills/`, `commands/`, and `agents/` are not among them. The paths match in
  * any letter case. Every path that a manifest names joins them.
  */
@@ -43,6 +42,7 @@ export const LOADED_PATHS = [
 	'plugin.json',
 	SETTINGS,
 	'.mcp.json',
+	LSP_FILE,
 	'hooks',
 	'monitors',
 	'output-styles',

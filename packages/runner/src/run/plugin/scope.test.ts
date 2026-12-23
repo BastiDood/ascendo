@@ -1,21 +1,19 @@
-import type { Excerpt, Activation, PluginFiles, PluginScope } from '@ascendo/core/harness';
+import type { Excerpt, Activation, PluginFiles } from '@ascendo/core/harness';
 import type { JsonObject } from 'type-fest';
 import { describe, expect, test } from 'vitest';
 
-import {
-	checkScope,
-	fullDigest,
-	pluginDigests,
-	resolveScope,
-	scopeDigest,
-	surfaceDigest,
-} from './scope.ts';
+import type { ResolvedScope } from './reads/index.ts';
+import { checkScope, fullDigest, pluginDigests, scopeDigest, surfaceDigest } from './scope.ts';
 import { surfaceDigests } from './set.ts';
 
 const encoder = new TextEncoder();
 
-/** No `dangerouslyDeclaredReads` entry. */
-const NO_READS = new Map<string, ReadonlySet<string>>();
+const NO_CODE = {
+	closures: new Map<string, ReadonlySet<string>>(),
+	programs: [],
+	events: new Map<string, ReadonlySet<string>>(),
+	resident: false,
+};
 
 const SKILL = '---\nname: triage\ndescription: Triage issues.\n---\n\nReply with TRIAGED.\n';
 
@@ -177,11 +175,11 @@ describe(surfaceDigests, () => {
 		const hooks = {
 			...PLUGIN,
 			name: 'hooks',
-			scope: { ...scopeOf([]), startup: null },
+			scope: { ...scopeOf([]), code: null },
 		} as const;
 		const digested = [
-			pluginDigests(probe, fullDigest(probe), NO_READS),
-			pluginDigests(hooks, fullDigest(hooks), NO_READS),
+			pluginDigests(probe, fullDigest(probe)),
+			pluginDigests(hooks, fullDigest(hooks)),
 		];
 
 		const alone = surfaceDigests(digested.slice(0, 1))
@@ -193,19 +191,6 @@ describe(surfaceDigests, () => {
 
 		expect(alone).toStrictEqual([surfaceDigest(probe)]);
 		expect(together).toStrictEqual([fullDigest(PLUGIN), fullDigest(PLUGIN)]);
-	});
-});
-
-describe(resolveScope, () => {
-	test('makes only a plugin with hooks opaque', () => {
-		expect.assertions(2);
-
-		const scope = scopeOf([{ path: 'data.json', part: 'file' }]);
-		expect(resolveScope(scope)).toBe(scope);
-		expect(resolveScope({ ...scope, startup: ['check'] })).toStrictEqual({
-			...scope,
-			startup: null,
-		});
 	});
 });
 
@@ -231,7 +216,7 @@ describe(pluginDigests, () => {
 	});
 
 	function excerptsOf(plugin: PluginFiles) {
-		const { excerpts } = pluginDigests({ ...plugin, scope }, fullDigest(plugin), NO_READS);
+		const { excerpts } = pluginDigests({ ...plugin, scope }, fullDigest(plugin));
 		return excerpts;
 	}
 });
@@ -275,54 +260,69 @@ describe(scopeDigest, () => {
 			},
 		};
 
-		expect(scopeDigest({ excerpts: [a, b], startup: [], roots }, reads)).toBe(
-			scopeDigest(
-				{ excerpts: [b, reversed], startup: [], roots: roots.toReversed() },
-				new Map(
-					reads
-						.entries()
-						.toArray()
-						.toReversed()
-						.map(([file, reached]) => [
-							file,
-							new Set(reached.values().toArray().toReversed()),
-						]),
-				),
-			),
+		const reordered = new Map(
+			reads
+				.entries()
+				.toArray()
+				.toReversed()
+				.map(([file, reached]) => [file, new Set(reached.values().toArray().toReversed())]),
+		);
+
+		expect(
+			scopeDigest({
+				...scopeOf([a, b]),
+				roots,
+				code: { ...NO_CODE, closures: reads, events: reads },
+			}),
+		).toBe(
+			scopeDigest({
+				...scopeOf([b, reversed]),
+				roots: roots.toReversed(),
+				code: { ...NO_CODE, closures: reordered, events: reordered },
+			}),
 		);
 	});
 
 	test('changes with the classification of the same files and with the declared reads', () => {
-		expect.assertions(6);
+		expect.assertions(8);
 
 		const skill = bodyOf('skills/a/SKILL.md', { names: ['a'] });
-		const digest = scopeDigest(scopeOf([skill]), NO_READS);
+		const digest = scopeDigest(scopeOf([skill]));
 
 		expect(
 			scopeDigest(
 				scopeOf([{ ...skill, activation: { ...skill.activation, executes: true } }]),
-				NO_READS,
 			),
 		).not.toBe(digest);
 		expect(
 			scopeDigest(
 				scopeOf([{ ...skill, activation: { ...skill.activation, kind: 'agent' } }]),
-				NO_READS,
 			),
 		).not.toBe(digest);
-		expect(
-			scopeDigest(scopeOf([{ path: 'skills/a/SKILL.md', part: 'file' }]), NO_READS),
-		).not.toBe(digest);
+		expect(scopeDigest(scopeOf([{ path: 'skills/a/SKILL.md', part: 'file' }]))).not.toBe(
+			digest,
+		);
 		expect(
 			scopeDigest(
 				scopeOf([{ ...skill, activation: { ...skill.activation, surface: true } }]),
-				NO_READS,
 			),
 		).not.toBe(digest);
-		expect(scopeDigest({ ...scopeOf([skill]), startup: null }, NO_READS)).not.toBe(digest);
-		expect(scopeDigest(scopeOf([skill]), new Map([['run.sh', new Set(['run.sh'])]]))).not.toBe(
-			digest,
-		);
+		expect(scopeDigest({ ...scopeOf([skill]), code: null })).not.toBe(digest);
+		expect(
+			scopeDigest({
+				...scopeOf([skill]),
+				code: { ...NO_CODE, events: new Map([['Stop', new Set(['run.sh'])]]) },
+			}),
+		).not.toBe(digest);
+		expect(
+			scopeDigest({ ...scopeOf([skill]), code: { ...NO_CODE, programs: ['bin/orders'] } }),
+		).not.toBe(digest);
+		expect(
+			scopeDigest({
+				...scopeOf([skill]),
+				code: { ...NO_CODE, closures: new Map([['run.sh', new Set(['run.sh'])]]) },
+			}),
+		).not.toBe(digest);
 	});
 });
 
@@ -344,7 +344,11 @@ function bodyOf(
 }
 
 function scopeOf(excerpts: readonly Excerpt[]) {
-	return { excerpts, startup: [], roots: [] } satisfies PluginScope;
+	return {
+		excerpts,
+		roots: [],
+		code: NO_CODE,
+	} satisfies ResolvedScope;
 }
 
 const ENTRY: JsonObject = { name: 'probe', source: './probe' };

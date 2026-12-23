@@ -131,46 +131,20 @@ describe(scopeOf, () => {
 		);
 	});
 
-	test('lists the hook commands of a manifest and of the marketplace entry', () => {
-		expect.assertions(2);
-
-		const hooks = { Stop: [{ hooks: [{ type: 'command', command: 'check' }] }] };
-		const inManifest = pluginOf({ '.claude-plugin/plugin.json': { name: 'probe', hooks } });
-		expect(scopeOf(inManifest)).toMatchObject({ startup: ['check'] });
-
-		const inEntry = { ...pluginOf({}), entry: { name: 'probe', hooks } };
-		expect(scopeOf(inEntry)).toMatchObject({ startup: ['check'] });
-	});
-
-	test('lists the skills of an opaque plugin', () => {
-		expect.assertions(2);
-
-		const plugin = pluginOf({
-			'.claude-plugin/plugin.json': { name: 'probe', hooks: './missing.json' },
-			'skills/a/SKILL.md': SKILL,
-		});
-		expect(scopeOf(plugin)).toMatchObject({ startup: null });
-		expect(partsOf(plugin)).toHaveProperty(['skills/a/SKILL.md'], 'body');
-	});
-
-	test('starts nothing for what only Claude Code runs', () => {
+	test('starts nothing without a call', () => {
 		expect.assertions(1);
 
 		const plugin = pluginOf({
-			'.claude-plugin/plugin.json': { name: 'probe', lspServers: {}, settings: {} },
+			'.claude-plugin/plugin.json': {
+				name: 'probe',
+				hooks: { Stop: [{ hooks: [{ type: 'command', command: 'check' }] }] },
+				lspServers: {},
+				settings: {},
+			},
 			'.lsp.json': '{}\n',
 			'bin/tool': 'echo\n',
 		});
-		expect(scopeOf(plugin)).toMatchObject({ startup: [] });
-	});
-
-	test('is opaque when a hook file is missing', () => {
-		expect.assertions(1);
-
-		const plugin = pluginOf({
-			'.claude-plugin/plugin.json': { name: 'probe', hooks: './config/hooks.json' },
-		});
-		expect(scopeOf(plugin)).toMatchObject({ startup: null });
+		expect(scopeOf(plugin)).toMatchObject({ startup: { commands: [], programs: [] } });
 	});
 
 	test('rejects a SKILL.md that Codex skips', () => {

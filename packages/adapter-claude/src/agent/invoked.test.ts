@@ -22,7 +22,7 @@ const PROBE = {
 			anchor('agents/reviewer.md', 'agent', ['code-reviewer']),
 			anchor('commands/hello.md', 'skill', ['hello']),
 		],
-		startup: [],
+		startup: { commands: [], programs: [] },
 		roots: [],
 	} satisfies PluginScope,
 };
@@ -35,7 +35,10 @@ function anchor(path: string, kind: Activation['kind'], names: string[]) {
 	} satisfies Excerpt;
 }
 
-const OTHER = { name: 'other', scope: { excerpts: [], startup: [], roots: [] } };
+const OTHER = {
+	name: 'other',
+	scope: { excerpts: [], startup: { commands: [], programs: [] }, roots: [] },
+};
 
 describe(invokedOf, () => {
 	test('resolves each invoked skill and agent to its excerpt', () => {

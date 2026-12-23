@@ -162,6 +162,22 @@ export interface SystemRecord extends RecordBase {
 	readonly text: string;
 }
 
+/** The harness ran the hooks of the plugins for an event. */
+export interface HookRecord extends RecordBase {
+	readonly kind: 'hook';
+	readonly event: string;
+}
+
+/**
+ * A call that no thread made: a shell command that a skill embeds or a tool call of the agent of a hook.
+ * It is no step of the transcript.
+ */
+export interface HiddenCallRecord extends RecordBase {
+	readonly kind: 'hidden';
+	readonly input?: unknown;
+	readonly output?: unknown;
+}
+
 /**
  * One piece of a session as the harness reports it. The Runner joins the pieces of a tool call into
  * one step and orders the threads by time. The records of one thread come in their own order.
@@ -172,4 +188,6 @@ export type SessionRecord =
 	| ContentRecord
 	| ThreadRecord
 	| CompactionRecord
-	| SystemRecord;
+	| SystemRecord
+	| HookRecord
+	| HiddenCallRecord;

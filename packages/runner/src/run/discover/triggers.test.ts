@@ -1,35 +1,32 @@
 import type { Excerpt, Activation, PluginScope } from '@ascendo/core/harness';
 import { describe, expect, test } from 'vitest';
 
-import {
-	resolveTriggers,
-	UnknownTriggerError,
-	UnloadedTriggerError,
-	type HarnessScopes,
-} from './triggers.ts';
+import { resolveTriggers, UnknownTriggerError, UnloadedTriggerError } from './triggers.ts';
 
 const TRIAGE = 'skills/triage.v2/SKILL.md';
 
-const HARNESSES = [
+const SCOPES = new Map([
 	[
-		'claude',
+		'probe',
 		new Map([
 			[
-				'probe',
+				'claude',
 				scope(
 					anchor(TRIAGE, 'skill', ['triage-v2', 'triage-issues']),
 					anchor('skills/review/SKILL.md', 'skill', ['review']),
 					anchor('agents/review.md', 'agent', ['review']),
 				),
 			],
-			['other', scope(anchor('agents/lint.md', 'agent', ['lint']))],
+			['codex', scope(anchor(TRIAGE, 'skill', ['triage-issues']))],
 		]),
 	],
-	['codex', new Map([['probe', scope(anchor(TRIAGE, 'skill', ['triage-issues']))]])],
-] satisfies HarnessScopes[];
+	['other', new Map([['claude', scope(anchor('agents/lint.md', 'agent', ['lint']))]])],
+]);
+const CLAUDE = { scopes: SCOPES, harnesses: ['claude'] };
+const BOTH = { scopes: SCOPES, harnesses: ['claude', 'codex'] };
 
 function scope(...excerpts: readonly Excerpt[]) {
-	return { excerpts, startup: [], roots: [] } satisfies PluginScope;
+	return { excerpts } satisfies Pick<PluginScope, 'excerpts'>;
 }
 
 function anchor(path: string, kind: Activation['kind'], names: readonly string[]) {
@@ -46,7 +43,7 @@ describe(resolveTriggers, () => {
 
 		const triggers = { skills: [{ plugin: 'probe', name: 'triage-v2' }], agents: [] };
 
-		expect(resolveTriggers('a', triggers, ['probe'], HARNESSES.slice(0, 1))).toStrictEqual([
+		expect(resolveTriggers('a', triggers, ['probe'], CLAUDE)).toStrictEqual([
 			{
 				plugin: 'probe',
 				kind: 'skill',
@@ -62,12 +59,7 @@ describe(resolveTriggers, () => {
 		const review = { plugin: 'probe', name: 'review' };
 
 		expect(
-			resolveTriggers(
-				'a',
-				{ skills: [review], agents: [review] },
-				['probe'],
-				HARNESSES.slice(0, 1),
-			),
+			resolveTriggers('a', { skills: [review], agents: [review] }, ['probe'], CLAUDE),
 		).toStrictEqual([
 			{
 				...review,
@@ -90,7 +82,7 @@ describe(resolveTriggers, () => {
 				'a',
 				{ skills: [{ plugin: 'other', name: 'lint' }], agents: [] },
 				['other'],
-				HARNESSES.slice(0, 1),
+				CLAUDE,
 			),
 		).toThrow(UnknownTriggerError);
 	});
@@ -103,7 +95,7 @@ describe(resolveTriggers, () => {
 				'a',
 				{ skills: [{ plugin: 'probe', name: 'triage-v2' }], agents: [] },
 				['probe'],
-				HARNESSES,
+				BOTH,
 			),
 		).toThrow(expect.objectContaining({ name: UnknownTriggerError.name, harness: 'codex' }));
 	});
@@ -116,7 +108,7 @@ describe(resolveTriggers, () => {
 				'a',
 				{ skills: [], agents: [{ plugin: 'other', name: 'lint' }] },
 				['probe'],
-				HARNESSES,
+				BOTH,
 			),
 		).toThrow(UnloadedTriggerError);
 	});

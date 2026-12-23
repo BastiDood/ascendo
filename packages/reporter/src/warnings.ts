@@ -36,7 +36,7 @@ export function pessimizationWarnings(pessimized: readonly RunPessimization[]) {
 
 /** A warning of a run: the reuse trusts what `dangerouslyDeclaredReads` declares. */
 export interface DisclosureWarning extends Warning {
-	/** The declared scripts that a session named. It is empty for declared hooks. */
+	/** The declared programs that a session named. It is empty for code that ran without a call. */
 	readonly files: readonly string[];
 }
 
@@ -95,10 +95,13 @@ export function excerptLabel(id: string) {
 export function disclosureText({ plugin, files }: DisclosureWarning) {
 	const [reason, readers] =
 		files.length === 0
-			? [`The hooks of \`${plugin}\` can run in every session.`, 'they']
+			? [
+					`A hook of \`${plugin}\` or other code that it starts on its own can run in this case.`,
+					'this code',
+				]
 			: [
 					`The prompt, a tool call, or a tool output named ${AND.format(files.map(file => `\`${file}\``))} of \`${plugin}\`.`,
-					files.length === 1 ? 'this script' : 'these scripts',
+					files.length === 1 ? 'this program' : 'these programs',
 				];
 	return `${reason} The reuse of this case trusts that \`dangerouslyDeclaredReads\` lists every file that ${readers} can read. An edit of a file that the declaration misses can cause Ascendo to reuse outdated evidence.`;
 }

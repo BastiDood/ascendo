@@ -19,8 +19,14 @@ export interface ExpectedTrigger extends Trigger {
 	readonly excerpts: ReadonlyMap<string, ExcerptId>;
 }
 
-/** The scope of each plugin for one harness by plugin name. */
-export type HarnessScopes = readonly [harness: string, scopes: ReadonlyMap<string, PluginScope>];
+/** The scope of each plugin by its name and then by harness ID. */
+export type PluginScopes = ReadonlyMap<string, ReadonlyMap<string, Pick<PluginScope, 'excerpts'>>>;
+
+/** The harnesses that run a case. */
+interface CaseHarnesses {
+	readonly scopes: PluginScopes;
+	readonly harnesses: Iterable<string>;
+}
 
 export interface TriggerReference {
 	readonly case: string;
@@ -73,7 +79,7 @@ export function resolveTriggers(
 	evalCase: string,
 	{ skills, agents }: CaseTriggers,
 	plugins: readonly string[],
-	harnesses: readonly HarnessScopes[],
+	{ scopes, harnesses }: CaseHarnesses,
 ) {
 	const loaded = new Set(plugins);
 	const triggers = [
@@ -84,9 +90,10 @@ export function resolveTriggers(
 		const { plugin, kind, name } = trigger;
 		if (!loaded.has(plugin)) throw new UnloadedTriggerError({ case: evalCase, trigger });
 
-		const excerpts = harnesses.map(([harness, scopes]) => {
+		const excerpts = Iterator.from(harnesses).map(harness => {
 			const excerpt = scopes
 				.get(plugin)
+				?.get(harness)
 				?.excerpts.find(
 					({ activation }) =>
 						activation?.kind === kind && activation.names.includes(name),

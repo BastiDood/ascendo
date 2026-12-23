@@ -11,18 +11,18 @@ import {
 	type PermissionMode,
 	type SDKMessage,
 	type SDKUserMessage,
-	type UserPromptExpansionHookInput,
 } from '@anthropic-ai/claude-agent-sdk';
 import { redact } from '@ascendo/adapter/redact';
 import type { LoadedPlugin, RateLimit, Spell, Totals } from '@ascendo/core/harness';
 import type { Except, JsonObject } from 'type-fest';
 
 import { credentialEnvironment, secretOf, type Credentials } from '#credentials.ts';
+import { WATCHED } from '#events.ts';
 import { checkTools, Overrides, type ClaudeSettings } from '#settings.ts';
 
 import { isolationOf, type Machine, type SessionIsolation } from './isolation.ts';
 import { checkLoaded, localPlugins, marketplaceSettings } from './plugins.ts';
-import { SessionRecord, type RecordedSession } from './record.ts';
+import { SessionRecord } from './record.ts';
 import { rateLimitOf, reportedTotals } from './result.ts';
 
 type Isolation =
@@ -108,8 +108,9 @@ interface CommonOptions {
 	readonly signal: AbortSignal;
 	/**
 	 * Each message is written as it arrives, so that a session that crashes still leaves its
-	 * messages. The message stream does not show a slash command that the harness expands. Each one
-	 * is written as `{ "type": "hook", "input": ... }`.
+	 * messages. The message stream shows neither a slash command that the harness expands, a shell
+	 * command of a skill, nor a call of the agent of a hook. Each one is written as
+	 * `{ "type": "hook", "input": ... }`.
 	 */
 	readonly raw: string;
 }
@@ -157,11 +158,7 @@ async function streamSession(
 
 	const uuid = randomUUID();
 	const record = new SessionRecord(uuid);
-	const expansions: UserPromptExpansionHookInput[] = [];
-	const observe = {
-		hooks: [recordExpansion.bind(null, log, expansions)],
-	};
-	const watch = { hooks: [recordStart.bind(null, record)] };
+	const watch = [{ hooks: [recordHook.bind(null, log, record)] }];
 	const typed = {
 		type: 'user',
 		// The history then names the prompt with the same ID.
@@ -176,9 +173,9 @@ async function streamSession(
 		options: {
 			...options,
 			abortController,
+			includeHookEvents: true,
 			hooks: {
-				UserPromptExpansion: [observe],
-				SubagentStart: [watch],
+				...Object.fromEntries(WATCHED.values().map(event => [event, watch])),
 				...contextHooks(input),
 			},
 			env: {
@@ -262,7 +259,7 @@ async function streamSession(
 	// A stop that lands while the stream closes after the result keeps the finished session.
 	if (!record.finished) signal.throwIfAborted();
 
-	return { ...record.session, expansions } satisfies SessionResult;
+	return record.session;
 }
 
 /** `CLAUDE_CONFIG_DIR` of a session: `.claude/` in its home, which matches the machine of a user. */
@@ -289,34 +286,17 @@ async function* promptAfter(ready: Promise<PermissionMode>, message: SDKUserMess
 	yield message;
 }
 
-/** The hook answers nothing, so that the hooks of the plugin decide as they would without it. */
-async function recordExpansion(
+/** The callback answers nothing, so that the hooks of the plugin decide as they would without it. */
+async function recordHook(
 	log: (entry: HookEntry) => Promise<void>,
-	expansions: UserPromptExpansionHookInput[],
+	record: SessionRecord,
 	input: HookInput,
 ) {
-	if (input.hook_event_name === 'UserPromptExpansion') {
-		expansions.push(input);
-		await log({ type: 'hook', input });
-	}
-
+	if (record.watch(input)) await log({ type: 'hook', input });
 	return {};
-}
-
-/** Only the hook names the agents of a workflow. */
-async function recordStart(record: SessionRecord, input: HookInput) {
-	if (input.hook_event_name === 'SubagentStart') {
-		record.start({ id: input.agent_id, type: input.agent_type });
-	}
-
-	return await Promise.resolve({});
 }
 
 interface HookEntry {
 	readonly type: 'hook';
-	readonly input: UserPromptExpansionHookInput;
-}
-
-export interface SessionResult extends RecordedSession {
-	readonly expansions: readonly UserPromptExpansionHookInput[];
+	readonly input: HookInput;
 }

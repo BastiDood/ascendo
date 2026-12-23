@@ -10,6 +10,8 @@ Observation reads the records of a Session as the Harness reports them. No adapt
 - **Outputs.** Each text and each structured value of a tool output is an output. So is a message of a subagent or of a background task. Any tool can print paths.
 - **Other messages.** Every other text observes nothing. The Harness puts the directory of a skill into the text of that skill.
 - **Skills and agents.** The Harness resolves the name of each invoked skill or agent to its Excerpt, `<plugin>:<part>:<path>`. It also tells when it could not map a name.
+- **Hidden calls.** A Harness can run a call that no thread made: a shell command that a skill embeds or a tool call of the agent of a hook. Its input is a call. Its output is an output. The transcript does not show it.
+- **Hooks.** The Harness reports each event for which it ran a hook. The Session observes what the hooks of that event read.
 
 A Session is opaque when its records can hide a path:
 
@@ -21,10 +23,10 @@ The records hold placeholders for the directories and the names of the machine. 
 
 ## Steps
 
-Observation takes the loaded Plugins with their Plugin Scopes and the records of a Session one by one. It performs no I/O. It returns the Plugins that the Session observed Whole, the observed Excerpts, a Pessimization for each Plugin that became Whole, and a Disclosure for each mention of declared scripts:
+Observation takes the loaded Plugins with their Plugin Scopes and the records of a Session one by one. It performs no I/O. It returns the Plugins that the Session observed Whole, the observed Excerpts, a Pessimization for each Plugin that became Whole, a Disclosure for each mention of declared programs, and a Disclosure for each Plugin whose code started without a call:
 
 1. An opaque Session observes every loaded Plugin Whole (`opaque`).
-2. A name that the adapter could not map makes every loaded Plugin Whole (`unmapped`). The loaded Excerpts are closed over the Excerpts that they include. An agent thus observes the skills that it preloads. When one of them runs code, every loaded Plugin is Whole (`executes`). A process can read the files of every Plugin.
+2. A name that the adapter could not map makes every loaded Plugin Whole (`unmapped`). The loaded Excerpts are closed over the Excerpts that they include. An agent thus observes the skills that it preloads. When one of them runs code that no record shows, every loaded Plugin is Whole (`executes`). A process can read the files of every Plugin.
 3. Each call is matched against the Roots of every Plugin (see [Matching](#matching)).
 4. Each line of each output is matched the same way against the Roots with a path only. A token of the environment appears only in a command. A printed path ends at its line. A `..` on one line therefore cannot continue a marker on an earlier one. A value of a call stays one text. A `..` after a `cd` into a Root climbs from that Root. When one value of a call names a Root and another value holds a `..`, every loaded Plugin is Whole. A glob can climb from the directory beside it.
 
@@ -56,6 +58,10 @@ For each occurrence of a marker:
 - When no path of a Plugin follows the marker, even without its separator, every loaded Plugin is Whole. That covers a Root that a quote splits, such as `+plugins/"tracker"/...`, and the root of the marketplace.
 - Otherwise, each Plugin whose path follows the marker is a candidate. A token has an empty path. Every Plugin is then a candidate. From the end of the Root, the walk follows a trie of the normalized paths of the listed files of the candidate along the text. It collects the first file that it reaches and every file whose path extends that file. That covers a glob or a brace expansion after a full file name, such as `.../notes.md*`.
 
+## Programs by Name
+
+A shell can run some files of a Plugin by their bare names (see the Plugin Scope). A call names such a program when its normalized text holds the name without its extension anywhere. The mention is attributed like one of its path. A prompt and an output run nothing. They name no program this way. When a loaded Plugin is opaque, no name is matched.
+
 ## Attribution
 
 For each candidate:
@@ -76,6 +82,7 @@ A call can reach a Plugin without any Root in its text or its output. String mat
 - A recursive read from an ancestor directory that prints no path, such as `grep -rh label ../../..` or `find ../../.. -name '*.md' -exec cat {} +`. No Plugin is below `HOME`. `~` therefore reaches none.
 - A `cd` into an ancestor of a Root followed by a relative path below it.
 - A path in the 8.3 short form of Windows, such as `_PLUGI~1` for `+plugins`.
+- A program that runs without its name in a call, such as one that a build script of the workspace starts.
 - An encoded or assembled command, such as `-EncodedCommand` or `$(echo /run/+plu)gins/...`.
 
 Running a Markdown file of a Plugin as a script, as in `bash notes.md`, is out of scope by design. No fix is planned. Every Markdown file is text.

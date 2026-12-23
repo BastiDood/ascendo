@@ -85,6 +85,10 @@ export class TranscriptBuilder {
 					record.threadId,
 				);
 				break;
+			// The transcript holds only what a thread did.
+			case 'hidden':
+			case 'hook':
+				break;
 			case 'compaction':
 				this.#push(
 					{

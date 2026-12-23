@@ -1,8 +1,9 @@
-import type { Invoked, PluginScope } from '@ascendo/core/harness';
+import type { Invoked } from '@ascendo/core/harness';
 import { describe, expect, test } from 'vitest';
 
 import type { ExpectedTrigger } from '#run/discover/index.ts';
 import { excerptIndexOf } from '#run/observe/index.ts';
+import type { ResolvedScope } from '#run/plugin/index.ts';
 
 import { namedTriggers, triggersOf } from './invoked.ts';
 
@@ -58,13 +59,14 @@ describe(namedTriggers, () => {
 				activation: { ...activation, kind: 'skill', names: ['hello'] },
 			},
 		],
-		startup: [],
-		roots: [],
-	} satisfies PluginScope;
+		code: null,
+	} satisfies Pick<ResolvedScope, 'excerpts' | 'code'>;
 	const plugins = new Map([
 		[
 			'probe',
-			{ index: excerptIndexOf('probe', scope, new Map<string, ReadonlySet<string>>()) },
+			{
+				index: excerptIndexOf('probe', scope),
+			},
 		],
 	]);
 

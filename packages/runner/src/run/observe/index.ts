@@ -1,13 +1,7 @@
 import { linesOf } from '@ascendo/adapter/lines';
 import { restoringPlugins } from '@ascendo/adapter/locations';
 import type { EvidenceGap } from '@ascendo/core';
-import type {
-	ExcerptId,
-	Activation,
-	AgentOutcome,
-	PluginScope,
-	SessionRecord,
-} from '@ascendo/core/harness';
+import type { ExcerptId, Activation, AgentOutcome, SessionRecord } from '@ascendo/core/harness';
 import type {
 	Cause,
 	Disclosure,
@@ -16,18 +10,22 @@ import type {
 	ScriptDisclosure,
 } from '@ascendo/reporter';
 
-import type { PathMap } from '#run/paths/index.ts';
-import { isInert, type DeclaredReads } from '#run/plugin/index.ts';
-
 import {
 	COPY_MARKER,
+	copyRoot,
 	markersOf,
-	mentionsIn,
+	mentionsInCall,
+	mentionsOf,
+	normalizeText,
+	programOf,
+	type CallNames,
 	type Markers,
 	type Mention,
-	type RootedPlugin,
-} from './mention.ts';
-import { decodeEscapes, normalizeText } from './normalize.ts';
+	type PathTrie,
+	type Program,
+} from '#run/mention/index.ts';
+import type { PathMap } from '#run/paths/index.ts';
+import { isInert, type ResolvedScope } from '#run/plugin/index.ts';
 
 /** What observation looks up for one plugin under the scope of one harness. Discovery builds it once. */
 export interface ExcerptIndex {
@@ -35,16 +33,19 @@ export interface ExcerptIndex {
 	readonly excerpts: ReadonlyMap<string, readonly ExcerptId[]>;
 	/** The excerpts that the harness loads without a path with how it loads them. */
 	readonly activations: ReadonlyMap<ExcerptId, Activation>;
-	/**
-	 * Each script that `dangerouslyDeclaredReads` declares with the excerpts of every file that running it can read.
-	 * The scripts that share a closure share its list.
-	 */
-	readonly reads: ReadonlyMap<string, readonly ExcerptId[]>;
+	/** The excerpts of every file that running each declared program can read. */
+	readonly programs: ReadonlyMap<string, readonly ExcerptId[]>;
+	/** The excerpts of every file that the hooks of each event can read. */
+	readonly events: ReadonlyMap<string, readonly ExcerptId[]>;
 }
 
 /** A plugin that a session loaded. Its scope and its index are those of the harness of the session. */
-export interface SessionPlugin extends RootedPlugin {
-	readonly scope: Pick<PluginScope, 'roots' | 'startup'>;
+export interface SessionPlugin {
+	readonly name: string;
+	/** The POSIX path of the plugin root below the copy, `+plugins/`, such as `plugins/tracker`. */
+	readonly copy: string;
+	readonly trie: PathTrie;
+	readonly scope: Pick<ResolvedScope, 'roots' | 'code'>;
 	readonly index: ExcerptIndex;
 }
 
@@ -67,7 +68,10 @@ export interface Observed {
 }
 
 /** The lookups of observation for one plugin under one scope. */
-export function excerptIndexOf(plugin: string, { excerpts }: PluginScope, reads: DeclaredReads) {
+export function excerptIndexOf(
+	plugin: string,
+	{ excerpts, code }: Pick<ResolvedScope, 'excerpts' | 'code'>,
+) {
 	const byPath = new Map<string, ExcerptId[]>();
 	const activations = new Map<ExcerptId, Activation>();
 	for (const { path, part, activation } of excerpts) {
@@ -78,25 +82,27 @@ export function excerptIndexOf(plugin: string, { excerpts }: PluginScope, reads:
 		if (typeof activation !== 'undefined') activations.set(id, activation);
 	}
 
-	const closures = new Map<ReadonlySet<string>, readonly ExcerptId[]>();
 	return {
 		excerpts: byPath,
 		activations,
-		reads: new Map(
-			reads.entries().map(([file, reached]) => [
-				file,
-				closures.getOrInsertComputed(reached, () => {
-					const excerpts: ExcerptId[] = [];
-					for (const path of reached) {
-						// A surface file of the closure has no excerpt to observe.
-						const ids = byPath.get(path);
-						if (typeof ids !== 'undefined') excerpts.push(...ids);
-					}
-					return excerpts;
-				}),
-			]),
-		),
+		programs: excerptsOf(code?.closures),
+		events: excerptsOf(code?.events),
 	} satisfies ExcerptIndex;
+
+	/** The code of an opaque plugin reaches nothing that a session could observe apart. */
+	function excerptsOf(reaches?: ReadonlyMap<string, ReadonlySet<string>>) {
+		return new Map(
+			reaches?.entries().map(([key, reached]) => [
+				key,
+				// A surface file has no excerpt to observe.
+				reached.values().reduce<ExcerptId[]>((excerpts, path) => {
+					const ids = byPath.get(path);
+					if (typeof ids !== 'undefined') excerpts.push(...ids);
+					return excerpts;
+				}, []),
+			]),
+		);
+	}
 }
 
 /** What the Harness tells of the session besides its records. */
@@ -112,7 +118,9 @@ interface FinishedSession extends Pick<AgentOutcome, 'invoked' | 'unmapped'> {
  */
 export class SessionObserver {
 	readonly #tally: Tally;
-	readonly #calls: Markers;
+	readonly #calls: CallNames;
+	/** A prompt can name a file. It runs no program. */
+	readonly #prompts: CallNames;
 	readonly #outputs: Markers;
 	/** The records hold placeholders for the roots of the plugins and for the names of the machine. */
 	readonly #restore: PathMap;
@@ -122,7 +130,16 @@ export class SessionObserver {
 	/** `restore` gives a stored text the names of the machine back. */
 	constructor(plugins: readonly SessionPlugin[], restore: PathMap) {
 		this.#tally = new Tally(plugins);
-		({ calls: this.#calls, outputs: this.#outputs } = markersOf(plugins));
+		const { calls: markers, outputs } = markersOf(
+			plugins.map(({ name, copy, trie, scope: { roots } }) => ({
+				name,
+				trie,
+				roots: [copyRoot(copy), ...roots],
+			})),
+		);
+		this.#outputs = outputs;
+		this.#prompts = { markers, programs: [] };
+		this.#calls = { markers, programs: programsOf(plugins) };
 		const copies = restoringPlugins(
 			new Map(plugins.values().map(({ name, copy }) => [name, `${COPY_MARKER}${copy}`])),
 		);
@@ -133,6 +150,13 @@ export class SessionObserver {
 		switch (record.kind) {
 			case 'request':
 				this.#addCall(record.input);
+				return;
+			case 'hidden':
+				this.#addCall(record.input);
+				for (const text of textsIn(record.output)) this.#addOutput(text);
+				return;
+			case 'hook':
+				this.#tally.hook(record.event);
 				return;
 			case 'completion': {
 				const { input, output, truncated } = record;
@@ -160,7 +184,7 @@ export class SessionObserver {
 				const { content, prompt, sender } = record;
 				if (content.type !== 'text') return;
 				// A harness can attach the files that a prompt names.
-				if (prompt === true) this.#addCall(content.text);
+				if (prompt === true) this.#addCall(content.text, this.#prompts);
 				else if (typeof sender === 'string') this.#addOutput(content.text);
 				break;
 			}
@@ -183,22 +207,11 @@ export class SessionObserver {
 		return this.#tally.observed();
 	}
 
-	/**
-	 * Each value of the input is one text. A `..` after a `cd` into a root climbs from it. One value can
-	 * also climb from the root that another value names, such as a glob beside its directory.
-	 */
-	#addCall(input: unknown) {
-		let climbs = false;
-		let named: string | undefined;
-		for (const text of textsIn(input)) {
-			if (this.#match({ kind: 'call', text }, this.#calls)) named ??= text;
-			else climbs ||= hasClimb(text);
+	/** Each value of the input is one text. */
+	#addCall(input: unknown, names = this.#calls) {
+		for (const { mention, text } of mentionsInCall(textsIn(input), names, this.#restore)) {
+			this.#tally.attribute(mention, { kind: 'call', text });
 		}
-
-		if (!climbs || typeof named === 'undefined') return;
-
-		const cause = { kind: 'call', text: named } satisfies Cause;
-		this.#tally.pessimizeAll(plugin => ({ plugin, reason: 'unexplained', cause }));
 	}
 
 	/**
@@ -213,21 +226,24 @@ export class SessionObserver {
 		let index = 0;
 		for (const { line } of linesOf(output)) {
 			if (marked.has(index) || line.includes('%')) {
-				this.#match({ kind: 'output', text: line }, this.#outputs);
+				const cause = { kind: 'output', text: line } satisfies Cause;
+				for (const mention of mentionsOf(this.#restore(line), this.#outputs)) {
+					this.#tally.attribute(mention, cause);
+				}
 			}
 			++index;
 		}
 	}
+}
 
-	/** Whether the text of the cause mentions a plugin. */
-	#match(cause: Cause, markers: Markers) {
-		let mentioned = false;
-		for (const mention of mentionsOf(this.#restore(cause.text), markers)) {
-			mentioned = true;
-			this.#tally.attribute(mention, cause);
-		}
-		return mentioned;
+/** The programs that a call can run by name. No name matters when the chain key covers every file. */
+function programsOf(plugins: readonly SessionPlugin[]) {
+	const programs: Program[] = [];
+	for (const { name, scope } of plugins) {
+		if (scope.code === null) return [];
+		for (const path of scope.code.programs) programs.push(programOf(name, path));
 	}
+	return programs;
 }
 
 /** Every string of a JSON value with the keys of its objects. */
@@ -242,14 +258,6 @@ function* textsIn(value: unknown): Generator<string> {
 			yield* textsIn(item);
 		}
 	}
-}
-
-/** Whether the text holds a `..` that is no part of an ellipsis. */
-function hasClimb(text: string) {
-	for (let at = text.indexOf('..'); at !== -1; at = text.indexOf('..', at + 1)) {
-		if (text.charAt(at - 1) !== '.' && text.charAt(at + 2) !== '.') return true;
-	}
-	return false;
 }
 
 /** Nothing tells what the agent of such a gap did. */
@@ -302,18 +310,33 @@ class Tally {
 	readonly #seen = new Map<string, Map<PessimizationReason, CauseTexts>>();
 	/** The scripts of each cause of each plugin that disclosed them, joined by NUL. */
 	readonly #disclosures = new Map<string, Map<Cause['kind'], Map<string, Set<string>>>>();
-	/** The closures that the session observed. Scripts that share a closure share its list. */
-	readonly #closures = new Set<readonly ExcerptId[]>();
 	/**
 	 * Whether a plugin of the session is opaque. The chain key then holds the full digest of every
 	 * plugin of the session. A declaration narrows nothing.
 	 */
 	readonly #opaque: boolean;
+	/** The plugins whose code ran without a call. The reuse trusts their declarations. */
+	readonly #hooked = new Set<string>();
 
 	constructor(plugins: readonly SessionPlugin[]) {
 		this.#names = plugins.map(({ name }) => name);
 		this.#indexes = new Map(plugins.values().map(({ name, index }) => [name, index]));
-		this.#opaque = plugins.some(({ scope }) => scope.startup === null);
+		this.#opaque = plugins.some(({ scope: { code } }) => code === null);
+		if (this.#opaque) return;
+		for (const { name, scope } of plugins) {
+			if (scope.code?.resident === true) this.#hooked.add(name);
+		}
+	}
+
+	/** The hooks of the event ran. A chain key with full digests covers whatever they read. */
+	hook(event: string) {
+		if (this.#opaque) return;
+		for (const [plugin, { events }] of this.#indexes) {
+			const reached = events.get(event);
+			if (typeof reached === 'undefined') continue;
+			this.#hooked.add(plugin);
+			for (const id of reached) this.#excerpts.add(id);
+		}
 	}
 
 	/**
@@ -329,7 +352,10 @@ class Tally {
 					.filter(id => !this.#whole.has(id.slice(0, id.indexOf(':')))),
 			),
 			pessimized: this.#pessimized,
-			disclosed: this.#disclosed.filter(({ plugin }) => !this.#whole.has(plugin)),
+			disclosed: [
+				...this.#hooked.values().map(plugin => ({ plugin, reason: 'hooks' as const })),
+				...this.#disclosed,
+			].filter(({ plugin }) => !this.#whole.has(plugin)),
 		} satisfies Observed;
 	}
 
@@ -368,14 +394,12 @@ class Tally {
 						continue;
 					}
 
-					const reached = index.reads.get(file);
+					const reached = index.programs.get(file);
 					if (this.#opaque || typeof reached === 'undefined') {
 						undeclared = true;
 						continue;
 					}
 					declared.push(file);
-					if (this.#closures.has(reached)) continue;
-					this.#closures.add(reached);
 					for (const id of reached) this.#excerpts.add(id);
 				}
 
@@ -479,12 +503,3 @@ class Tally {
 
 /** The texts of the causes of a reason by their kind. A reason that no call and no output causes holds none. */
 type CauseTexts = Map<Cause['kind'], Set<string>>;
-
-/** The mentions in the text and in a second copy with every `%XX` escape decoded as in a `file:` URL. */
-function* mentionsOf(text: string, markers: Markers) {
-	yield* mentionsIn(normalizeText(text), markers);
-	if (!text.includes('%')) return;
-
-	const decoded = decodeEscapes(text);
-	if (decoded !== text) yield* mentionsIn(normalizeText(decoded), markers);
-}

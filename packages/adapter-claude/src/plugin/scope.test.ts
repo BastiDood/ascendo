@@ -1,5 +1,5 @@
 import { compareCodeUnits } from '@ascendo/adapter/order';
-import type { Excerpt, Activation, Startup } from '@ascendo/core/harness';
+import type { Activation, Excerpt, StartCommand } from '@ascendo/core/harness';
 import type { UnknownRecord } from 'type-fest';
 import { describe, expect, test } from 'vitest';
 
@@ -435,7 +435,7 @@ describe(scopeOf, () => {
 		});
 	});
 
-	test('runs code for a skill with hooks or for a skill or a command with a live shell command', () => {
+	test('runs unseen code only for a skill with hooks', () => {
 		expect.assertions(1);
 
 		const { excerpts, startup } = scopeOf(
@@ -461,12 +461,12 @@ describe(scopeOf, () => {
 			excerpts: {
 				'agents/runner.md': false,
 				'commands/hook.md': false,
-				'commands/run.md': true,
+				'commands/run.md': false,
 				'skills/hooked/SKILL.md': true,
 				'skills/quiet/SKILL.md': false,
-				'skills/shell/SKILL.md': true,
+				'skills/shell/SKILL.md': false,
 			},
-			startup: [],
+			startup: NOTHING,
 		});
 	});
 
@@ -494,69 +494,73 @@ describe(scopeOf, () => {
 					'skills/shell/SKILL.md': 'body',
 					'skills/shell/run.sh': 'file',
 				},
-				startup: [],
+				startup: NOTHING,
 			});
 		},
 	);
 
-	test('is opaque for code besides hooks that can run in every session', () => {
+	test('lists the code that can start without a call', () => {
 		expect.assertions(1);
 
 		const cases = [
 			{
-				label: 'opaque hook',
-				startup: null,
-				plugin: pluginOf({}, { hooks: null }),
+				label: 'hidden hook',
+				startup: startupOf({ texts: null }),
+				plugin: pluginOf({}, { hooks: [{ texts: null }] }),
 			},
 			{
 				label: 'monitors file',
-				startup: [],
+				startup: NOTHING,
 				plugin: pluginOf({ others: ['monitors/monitors.json'] }),
 			},
-			{ label: 'LSP file', startup: null, plugin: pluginOf({ others: ['.lsp.json'] }) },
+			{
+				label: 'LSP file',
+				startup: startupOf({ source: '.lsp.json', texts: null }),
+				plugin: pluginOf({ others: ['.lsp.json'] }),
+			},
 			{
 				label: '`bin/`',
-				startup: null,
-				plugin: pluginOf({ others: ['bin/lib/helper.sh'] }),
+				startup: { commands: [], programs: ['bin/orders'] },
+				plugin: pluginOf({ others: ['bin/lib/helper.sh', 'bin/orders'] }),
 			},
 			{
 				label: 'hook command',
-				startup: ['check'],
-				plugin: pluginOf({}, { hooks: ['check'] }),
+				startup: startupOf({ texts: ['check'] }),
+				plugin: pluginOf({}, { hooks: [{ texts: ['check'] }] }),
 			},
 			{
 				label: 'root manifest monitors',
-				startup: [],
+				startup: NOTHING,
 				plugin: pluginOf({ manifests: { 'plugin.json': { monitors: [] } } }),
 			},
 			{
 				label: 'entry LSP servers',
-				startup: null,
+				startup: startupOf({ texts: null }),
 				plugin: pluginOf({}, { entry: { name: 'probe', lspServers: {} } }),
 			},
 			{
 				label: 'manifest settings',
-				startup: null,
+				startup: startupOf({ source: MANIFEST, texts: null }),
 				plugin: pluginOf({ manifests: { [MANIFEST]: { settings: {} } } }),
 			},
 			{
 				label: 'entry commands',
-				startup: [],
+				startup: NOTHING,
 				plugin: pluginOf({}, { entry: { name: 'probe', commands: ['./extra/go.md'] } }),
 			},
 			{
 				label: 'named manifest',
-				startup: [],
+				startup: NOTHING,
 				plugin: pluginOf({ manifests: { [MANIFEST]: { name: 'probe' } } }),
 			},
 			{
 				label: 'unknown key',
-				startup: [],
+				startup: NOTHING,
 				plugin: pluginOf({ manifests: { [MANIFEST]: { catalog: {} } } }),
 			},
 			{
 				label: 'keys that start nothing',
-				startup: [],
+				startup: NOTHING,
 				plugin: pluginOf(
 					{
 						manifests: {
@@ -582,7 +586,7 @@ describe(scopeOf, () => {
 			},
 			{
 				label: '`bin/` elsewhere',
-				startup: [],
+				startup: NOTHING,
 				plugin: pluginOf({
 					documents: { 'skills/a/SKILL.md': SKILL },
 					others: ['binaries/tool', 'skills/a/bin/tool'],
@@ -598,14 +602,14 @@ describe(scopeOf, () => {
 		).toStrictEqual(cases.map(({ label, startup }) => ({ label, startup })));
 	});
 
-	test('is opaque for a skill or a command that Claude Code loads for `paths` and that runs code', () => {
+	test('lists a skill or a command that Claude Code loads for `paths` and that runs code', () => {
 		expect.assertions(1);
 
 		const SHELL = markdown({ described: true }, '!`ls`\n');
 		const cases = [
 			{
 				label: 'skill with `paths`',
-				startup: null,
+				startup: startupOf({ source: 'skills/auto/SKILL.md', texts: null }),
 				plugin: pluginOf({
 					documents: {
 						'skills/auto/SKILL.md': markdown(
@@ -617,7 +621,7 @@ describe(scopeOf, () => {
 			},
 			{
 				label: 'command with `paths`',
-				startup: null,
+				startup: startupOf({ source: 'commands/auto.md', texts: null }),
 				plugin: pluginOf({
 					documents: {
 						'commands/auto.md': markdown({ described: true, paths: true }, '!`ls`\n'),
@@ -626,7 +630,7 @@ describe(scopeOf, () => {
 			},
 			{
 				label: 'Markdown that Claude Code never loads',
-				startup: [],
+				startup: NOTHING,
 				plugin: pluginOf({
 					documents: {
 						'SKILL.md': SHELL,
@@ -636,18 +640,25 @@ describe(scopeOf, () => {
 				}),
 			},
 			{
-				label: 'root `SKILL.md` without `skills/`',
-				startup: null,
+				label: 'shell command of the root `SKILL.md`',
+				startup: NOTHING,
 				plugin: pluginOf({ documents: { 'SKILL.md': SHELL, 'commands/a.md': DESCRIBED } }),
 			},
 			{
+				label: 'hooks of the root `SKILL.md`',
+				startup: startupOf({ source: 'SKILL.md', texts: null }),
+				plugin: pluginOf({
+					documents: { 'SKILL.md': markdown({ described: true, hooks: true }) },
+				}),
+			},
+			{
 				label: 'invoked skill',
-				startup: [],
+				startup: NOTHING,
 				plugin: pluginOf({ documents: { 'skills/shell/SKILL.md': SHELL } }),
 			},
 			{
 				label: 'agent or doc with `paths`',
-				startup: [],
+				startup: NOTHING,
 				plugin: pluginOf({
 					documents: {
 						'agents/a.md': markdown({ described: true, paths: true }, '!`ls`\n'),
@@ -666,7 +677,7 @@ describe(scopeOf, () => {
 		).toStrictEqual(cases.map(({ label, startup }) => ({ label, startup })));
 	});
 
-	test('lists the skills of an opaque plugin', () => {
+	test('lists the skills of a plugin with programs', () => {
 		expect.assertions(1);
 
 		const { excerpts, startup } = scopeOf(
@@ -677,7 +688,7 @@ describe(scopeOf, () => {
 		);
 		expect({ excerpts: partsOf(excerpts), startup }).toStrictEqual({
 			excerpts: { 'bin/tool': 'file', 'skills/a/SKILL.md': 'body' },
-			startup: null,
+			startup: { commands: [], programs: ['bin/tool'] },
 		});
 	});
 
@@ -829,8 +840,14 @@ interface Files {
 	readonly others?: readonly string[];
 }
 
+const NOTHING = { commands: [], programs: [] };
+
+function startupOf(...commands: readonly StartCommand[]) {
+	return { commands, programs: [] };
+}
+
 interface Options {
-	readonly hooks?: Startup;
+	readonly hooks?: readonly StartCommand[];
 	readonly directory?: string;
 	readonly entry?: UnknownRecord;
 }

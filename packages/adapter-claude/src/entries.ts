@@ -1,6 +1,8 @@
 import { listsTag, openUnion } from '@ascendo/adapter/evidence';
 import { z } from 'zod';
 
+import { roleOf } from './events.ts';
+
 const Text = z.looseObject({ type: z.literal('text'), text: z.string() });
 const Source = z.discriminatedUnion('type', [
 	z.looseObject({ type: z.literal('base64'), media_type: z.string(), data: z.string() }),
@@ -50,6 +52,11 @@ const SystemEntry = z.discriminatedUnion('subtype', [
 		description: z.string().nullish(),
 		status: z.string().nullish(),
 		written_at: z.string().nullish(),
+	}),
+	z.looseObject({
+		type: z.literal('system'),
+		subtype: z.literal('hook_started'),
+		hook_event: z.string(),
 	}),
 	z.looseObject({
 		type: z.literal('system'),
@@ -111,6 +118,14 @@ const ToolUseResult = z.union([
 	z.unknown().transform(() => null),
 ]);
 
+const HookInput = z.looseObject({
+	hook_event_name: z.string(),
+	tool_input: z.unknown().exactOptional(),
+	tool_response: z.unknown().exactOptional(),
+	error: z.string().exactOptional(),
+});
+type HookInput = z.infer<typeof HookInput>;
+
 const Entry = z.discriminatedUnion('type', [
 	z.looseObject({
 		type: z.enum(['assistant', 'user']),
@@ -155,6 +170,11 @@ const Entry = z.discriminatedUnion('type', [
 		// Only a shell command reports whether it was cut off. Other tools give any value.
 		tool_use_result: ToolUseResult.exactOptional(),
 	}),
+	/** What a hook of Ascendo got. The stream does not show it. */
+	z.looseObject({
+		type: z.literal('hook'),
+		input: HookInput,
+	}),
 	/** A line of the Harness itself. */
 	z.looseObject({
 		type: z.literal('context'),
@@ -196,15 +216,36 @@ export function decode(value: unknown) {
 			};
 		case 'context':
 			return { kind: entry.type, origin: entry };
+		case 'hook':
+			return decodeHook(entry.input);
 		case 'assistant':
 		case 'user':
 			return { kind: entry.type, message: entry.message, origin: entry };
 	}
 }
 
+/** The input of a callback of the session. The stream already shows whatever only names something. */
+function decodeHook({
+	hook_event_name: event,
+	tool_input: input,
+	tool_response: output,
+	error,
+}: HookInput) {
+	switch (roleOf(event)) {
+		case 'call':
+			return { kind: 'hidden' as const, input, output: output ?? error ?? null };
+		case 'report':
+			return { kind: 'hook' as const, event };
+		case 'name':
+			return { kind: 'unknown' as const };
+	}
+}
+
 function decodeSystem(value: unknown) {
 	const entry = SystemEntry.parse(value);
 	switch (entry.subtype) {
+		case 'hook_started':
+			return { kind: 'hook' as const, event: entry.hook_event };
 		case 'compact_boundary':
 			return { kind: 'compaction' as const, origin: entry };
 		case 'permission_denied':

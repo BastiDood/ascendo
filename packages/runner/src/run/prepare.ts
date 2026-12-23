@@ -1,15 +1,14 @@
 import { join } from 'node:path';
 
 import { Memo } from '@ascendo/adapter/memo';
-import type { PluginScope } from '@ascendo/core/harness';
 
 import { artifactsDirectory } from '#artifacts.ts';
 
 import { digestServer, ImportRecorder } from './digest/index.ts';
 import { discoverSuite, type DiscoveredPlugin } from './discover/index.ts';
 import type { DigestedServer, ObservedCopy } from './invocation.ts';
+import { pathTrieOf } from './mention/index.ts';
 import { excerptIndexOf } from './observe/index.ts';
-import { pathTrieOf } from './observe/mention.ts';
 import {
 	copyPlugins,
 	loadPlugins,
@@ -71,9 +70,6 @@ export function harnessCopies(
 	);
 }
 
-/** The plugin scope of a copy for one harness. */
-type HarnessScope = readonly [harness: string, scope: PluginScope];
-
 /**
  * Copies the plugins and discovers the suite on the copies. The scopes and the digests read the
  * copy, so that an edit of the source during the invocation changes neither. Only this call holds
@@ -81,27 +77,20 @@ type HarnessScope = readonly [harness: string, scope: PluginScope];
  */
 async function discoverCopies(suite: string, loaded: LoadedSource<Plugin>, directory: string) {
 	const copies = await copyPlugins(loaded, directory);
-	const { scopes, reads, ...discovered } = await discoverWithImports(suite, copies);
+	const { scopes, ...discovered } = await discoverWithImports(suite, copies);
 	const plugins = new Map(
 		copies.values().map(copy => {
 			const { name, files } = copy;
-			const own = scopes.entries().reduce<HarnessScope[]>((found, [harness, byName]) => {
-				const scope = byName.get(name);
-				if (typeof scope !== 'undefined') found.push([harness, scope]);
-				return found;
-			}, []);
-			const declared = reads.get(name);
-			if (typeof declared === 'undefined') {
-				throw new TypeError(
-					`Discovery resolved no \`dangerouslyDeclaredReads\` of plugin \`${name}\`.`,
-				);
+			const own = scopes.get(name);
+			if (typeof own === 'undefined') {
+				throw new TypeError(`Discovery resolved no plugin scope of plugin \`${name}\`.`);
 			}
 
 			const trie = pathTrieOf(files);
-			const byHarness = scopeCopy(copy, own, declared)
+			const byHarness = scopeCopy(copy, own)
 				.entries()
 				.map(([harness, scoped]) => {
-					const index = excerptIndexOf(name, scoped.scope, declared);
+					const index = excerptIndexOf(name, scoped.scope);
 					return [harness, { ...scoped, trie, index } satisfies ObservedCopy] as const;
 				});
 			return [name, new Map(byHarness)] as const;

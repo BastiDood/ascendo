@@ -122,7 +122,7 @@ const ScriptDisclosure = z.strictObject({
 });
 export type ScriptDisclosure = Readonly<z.infer<typeof ScriptDisclosure>>;
 
-/** The plugin has declared hooks. */
+/** Declared code of the plugin ran without a call, such as a hook. */
 const HookDisclosure = z.strictObject({ plugin: z.string(), reason: z.literal('hooks') });
 
 export const Disclosure = z.discriminatedUnion('reason', [ScriptDisclosure, HookDisclosure]);

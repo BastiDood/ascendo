@@ -560,6 +560,37 @@ test('takes the first message of a subagent as its prompt', async () => {
 	expect(records.map(record => 'prompt' in record)).toStrictEqual([true, false]);
 });
 
+test('reports each hook event and each call that no thread made', async () => {
+	expect.assertions(1);
+
+	const input = { command: 'cat notes.md' };
+	const hook = { type: 'hook' };
+	const { records } = await activityOf({
+		main: 'root',
+		log: [
+			decode({ type: 'system', subtype: 'hook_started', hook_event: 'Stop' }),
+			decode({ ...hook, input: { hook_event_name: 'PreToolUse', tool_input: input } }),
+			decode({
+				...hook,
+				input: {
+					hook_event_name: 'PostToolUse',
+					tool_input: input,
+					tool_response: 'Notes',
+				},
+			}),
+			decode({ ...hook, input: { hook_event_name: 'UserPromptExpansion' } }),
+			decode({ ...hook, input: { hook_event_name: 'PreCompact' } }),
+		],
+		tools: [],
+	});
+	expect(records).toStrictEqual([
+		{ kind: 'hook', event: 'Stop' },
+		{ kind: 'hidden', input, output: null },
+		{ kind: 'hidden', input, output: 'Notes' },
+		{ kind: 'hook', event: 'PreCompact' },
+	]);
+});
+
 function spoken(type: string, text: string, fields: JsonObject) {
 	return decode({
 		type,

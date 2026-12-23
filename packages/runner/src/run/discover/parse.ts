@@ -1,7 +1,7 @@
 import {
 	type Config,
 	type GroupConfig,
-	type ReadsEntry,
+	type PluginReads,
 	type FailureRate,
 	type GradeContext,
 	type Grader,
@@ -359,13 +359,10 @@ const DatabaseExport = z.custom<DatabaseAdapter>(
 	'Expected a database adapter, such as `DRIZZLE` from `@ascendo/state-drizzle`.',
 );
 
-// The scripts that an entry of `dangerouslyDeclaredReads` selects and the files that running them can read.
-const ReadsEntry = z
-	.strictObject({
-		files: z.array(z.string().min(1)).min(1).readonly(),
-		reads: z.array(z.string().min(1)).readonly(),
-	})
-	.readonly() satisfies z.ZodType<ReadsEntry>;
+// The programs of one plugin of `dangerouslyDeclaredReads` with the files that running them can read.
+const PluginReads = z
+	.record(z.string().min(1), z.array(z.string().min(1)).readonly())
+	.readonly() satisfies z.ZodType<PluginReads>;
 
 const ConfigExport = z.strictObject({
 	harness: z.union([HarnessExport, z.array(HarnessExport).min(1)]),
@@ -391,10 +388,7 @@ const ConfigExport = z.strictObject({
 	),
 	session: Session.prefault({}),
 	maxRuns: Count.min(FIRST_WAVE).default(DEFAULT_MAX_RUNS),
-	dangerouslyDeclaredReads: z
-		.record(z.string(), z.array(ReadsEntry).min(1).readonly())
-		.readonly()
-		.default({}),
+	dangerouslyDeclaredReads: z.record(z.string(), PluginReads).readonly().default({}),
 }) satisfies z.ZodType<Config>;
 
 export function inheritGrader<Fields extends GraderSettings>(

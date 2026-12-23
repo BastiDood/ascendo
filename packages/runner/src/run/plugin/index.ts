@@ -5,7 +5,7 @@ import { compareCodeUnits } from '@ascendo/adapter/order';
 import { toPosix } from '@ascendo/adapter/paths';
 import { isAgentManifest, parsePluginFile, PluginSourceError } from '@ascendo/adapter/plugin';
 import { AscendoError } from '@ascendo/core';
-import type { Listing, LoadedPlugin, PluginScope } from '@ascendo/core/harness';
+import type { Listing, LoadedPlugin } from '@ascendo/core/harness';
 import type { Except } from 'type-fest';
 import { z } from 'zod';
 
@@ -23,8 +23,8 @@ import { AGENT_FILE, CLAUDE_FILE, CODEX_FILE } from './files.ts';
 import { listPluginFiles, type Project } from './list/index.ts';
 import type { LoadedSource } from './loaded.ts';
 import { directoryOfEntry, Marketplace } from './marketplace.ts';
-import type { DeclaredReads } from './reads.ts';
-import { fullDigest, pluginDigests, resolveScope, type PluginDigests } from './scope.ts';
+import type { ResolvedScope } from './reads/index.ts';
+import { fullDigest, pluginDigests, type PluginDigests } from './scope.ts';
 
 export { copyPlugins, type PluginCopy } from './copy/index.ts';
 export {
@@ -35,7 +35,7 @@ export {
 } from '@ascendo/adapter/plugin';
 export type { LoadedSource } from './loaded.ts';
 export { checkScope, type PluginDigests } from './scope.ts';
-export { declaredReadsOf, DeclaredReadsError, type DeclaredReads } from './reads.ts';
+export { DeclaredReadsError, resolveScopes, type ResolvedScope } from './reads/index.ts';
 
 const MARKETPLACE_FILE = '.claude-plugin/marketplace.json';
 
@@ -47,8 +47,7 @@ const SERVER_FILES = [
 
 /** A copy of a plugin with its plugin scope for one harness. Its digests are under that plugin scope. It keeps no bytes. */
 export interface ScopedCopy extends Except<PluginCopy, 'contents'> {
-	/** A plugin with hooks is opaque here. */
-	readonly scope: PluginScope;
+	readonly scope: ResolvedScope;
 	readonly digests: PluginDigests;
 }
 
@@ -58,14 +57,12 @@ export interface ScopedCopy extends Except<PluginCopy, 'contents'> {
  */
 export function scopeCopy(
 	{ contents, ...copy }: PluginCopy,
-	scopes: Iterable<readonly [string, PluginScope]>,
-	reads: DeclaredReads,
+	scopes: ReadonlyMap<string, ResolvedScope>,
 ) {
 	const full = fullDigest(contents);
 	return new Map(
-		Iterator.from(scopes).map(([harness, own]) => {
-			const scope = resolveScope(own);
-			const digests = pluginDigests({ ...contents, scope }, full, reads);
+		scopes.entries().map(([harness, scope]) => {
+			const digests = pluginDigests({ ...contents, scope }, full);
 			return [harness, { ...copy, scope, digests } satisfies ScopedCopy] as const;
 		}),
 	);

@@ -10,7 +10,7 @@ import type { JsonObject, Writable } from 'type-fest';
 import { z } from 'zod';
 
 import { ServerDatabase } from '#run/database.ts';
-import { declaredReadsOf, parseFrontMatter, splitFrontMatter } from '#run/plugin/index.ts';
+import { parseFrontMatter, resolveScopes, splitFrontMatter } from '#run/plugin/index.ts';
 import type { Role } from '#run/role.ts';
 import { HandlerModule, ResourcesModule, ToolModule, type Server } from '#run/servers/index.ts';
 import { harnessesOf } from '#run/settings.ts';
@@ -58,7 +58,7 @@ import {
 	type DeclaringPlugin,
 } from './plugins.ts';
 import { selectServers, type ServerSelection } from './servers.ts';
-import { resolveTriggers, type ExpectedTrigger, type HarnessScopes } from './triggers.ts';
+import { resolveTriggers, type ExpectedTrigger, type PluginScopes } from './triggers.ts';
 import { resolveWorld, type ServerStart } from './worlds.ts';
 
 const CASE_FILES = [
@@ -180,7 +180,7 @@ export interface DiscoveredPlugin extends DeclaringPlugin {
 
 /**
  * Every reference of the suite is resolved here, so that nothing downstream looks a name up. Returns
- * the checked plugin scope of each plugin for each harness, which the keys and the observations use.
+ * the resolved plugin scope of each plugin for each harness, which the keys and the observations use.
  */
 export async function discoverSuite(suite: string, plugins: readonly DiscoveredPlugin[]) {
 	await assertSuiteDirectory(suite);
@@ -213,11 +213,6 @@ export async function discoverSuite(suite: string, plugins: readonly DiscoveredP
 			),
 		),
 	]);
-	const scopes = scopesOf(
-		harnesses,
-		plugins.map(({ contents }) => contents),
-	);
-
 	checkAdapters(servers, config.database);
 
 	const names = plugins.map(({ name }) => name);
@@ -228,17 +223,11 @@ export async function discoverSuite(suite: string, plugins: readonly DiscoveredP
 		throw new UnknownPluginError('`dangerouslyDeclaredReads` of `+config.ts`', unknown);
 	}
 
-	const reads = new Map(
-		plugins
-			.values()
-			.map(({ name, contents }) => [
-				name,
-				declaredReadsOf(
-					name,
-					contents.files.keys().toArray(),
-					dangerouslyDeclaredReads[name] ?? [],
-				),
-			]),
+	const scopes = new Map(
+		plugins.values().map(({ name, contents }) => {
+			const own = scopesOf(harnesses, contents);
+			return [name, resolveScopes(contents, own, dangerouslyDeclaredReads[name])];
+		}),
 	);
 
 	const links = {
@@ -253,7 +242,7 @@ export async function discoverSuite(suite: string, plugins: readonly DiscoveredP
 			config.session.servers,
 		),
 		database: config.database,
-		scopes: scopes.entries().toArray(),
+		scopes,
 	};
 
 	const turns = new Map(
@@ -271,7 +260,7 @@ export async function discoverSuite(suite: string, plugins: readonly DiscoveredP
 
 	checkFakes(plugins, used, new Set(servers.values().map(({ id }) => id)));
 
-	return { config, servers, cases: linked, scopes, reads };
+	return { config, servers, cases: linked, scopes };
 }
 
 async function globSuite(suite: string, patterns: readonly string[]) {
@@ -585,7 +574,6 @@ function linkCase(
 ) {
 	const owner = `Case \`${evalCase.id}\``;
 	const { harness } = evalCase;
-	const ownScopes = scopes.filter(([id]) => harness.has(id));
 
 	if (typeof after === 'undefined') {
 		const set = pluginSetOf(owner, fallback, known, session?.plugins);
@@ -593,7 +581,7 @@ function linkCase(
 			...evalCase,
 			role,
 			plugins: set,
-			triggers: resolveTriggers(evalCase.id, triggers, set, ownScopes),
+			triggers: resolveTriggers(evalCase.id, triggers, set, { scopes, harnesses: harness }),
 			world: resolveWorld(
 				owner,
 				world,
@@ -610,7 +598,10 @@ function linkCase(
 		...evalCase,
 		role,
 		plugins: continues.plugins,
-		triggers: resolveTriggers(evalCase.id, triggers, continues.plugins, ownScopes),
+		triggers: resolveTriggers(evalCase.id, triggers, continues.plugins, {
+			scopes,
+			harnesses: harness,
+		}),
 		world: resolveWorld(
 			owner,
 			world,
@@ -647,7 +638,7 @@ interface Links {
 	readonly fallback: readonly string[];
 	readonly servers: ServerSelection<Server>;
 	readonly database: DatabaseAdapter | undefined;
-	readonly scopes: readonly HarnessScopes[];
+	readonly scopes: PluginScopes;
 }
 
 const TextModule = z.object({ default: z.string() });

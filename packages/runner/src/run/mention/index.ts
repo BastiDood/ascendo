@@ -1,19 +1,20 @@
-import type { PluginScope } from '@ascendo/core/harness';
+import { posix } from 'node:path';
 
-import { normalizeText } from './normalize.ts';
+import type { Root } from '@ascendo/core/harness';
+
+import { decodeEscapes, normalizeText } from './normalize.ts';
+
+export { normalizeText } from './normalize.ts';
 
 /** The marker of the copy of every plugin below the directory of the invocation. */
 export const COPY_MARKER = '+plugins/';
 
-/** A plugin of a session with the places where a session reaches its root. */
+/** A plugin with the places where a text can reach its root. */
 export interface RootedPlugin {
 	readonly name: string;
-	/** The POSIX path of the plugin root below the copy, `+plugins/`, such as `plugins/tracker`. */
-	readonly copy: string;
+	readonly roots: readonly Root[];
 	/** The listed files below the plugin root by their normalized paths. */
 	readonly trie: PathTrie;
-	/** Its scope with the roots besides the copy. */
-	readonly scope: Pick<PluginScope, 'roots'>;
 }
 
 /** The normalized relative paths of the files of a plugin, one UTF-16 code unit per edge. */
@@ -31,6 +32,14 @@ interface Follower {
 	/** The root does not end with `/`. The path of a file thus starts with one. */
 	readonly slash: boolean;
 	readonly trie: PathTrie;
+}
+
+/** A file that a shell runs by its bare name. */
+export interface Program {
+	readonly plugin: string;
+	readonly path: string;
+	/** Its normalized name without its extension. Windows runs `orders.cmd` as `orders`. */
+	readonly stem: string;
 }
 
 /** The followers of each normalized marker. */
@@ -53,6 +62,22 @@ export type Mention = Unexplained | Named;
 
 const UNEXPLAINED = { type: 'unexplained' } as const satisfies Unexplained;
 
+/** What a call can name. */
+export interface CallNames {
+	readonly markers: Markers;
+	readonly programs: readonly Program[];
+}
+
+/** The root of a copy. A plugin at the root of its marketplace has an empty path. It is no token. */
+export function copyRoot(copy: string) {
+	return { marker: COPY_MARKER, path: copy === '' ? '' : `${copy}/` } satisfies Root;
+}
+
+export function programOf(plugin: string, path: string) {
+	const stem = posix.basename(path, posix.extname(path));
+	return { plugin, path, stem: normalizeText(stem) } satisfies Program;
+}
+
 /**
  * The markers of the calls and of the outputs. A call matches every root; an output matches only
  * the roots with a path and never a token that only a command spells.
@@ -60,19 +85,17 @@ const UNEXPLAINED = { type: 'unexplained' } as const satisfies Unexplained;
 export function markersOf(plugins: readonly RootedPlugin[]) {
 	const calls = new Map<string, Follower[]>();
 	const outputs = new Map<string, Follower[]>();
-	for (const { name, copy, trie, scope } of plugins) {
-		const own = [
-			{ root: { marker: COPY_MARKER, path: copy === '' ? '' : `${copy}/` }, token: false },
-			...scope.roots.map(root => ({ root, token: root.path === '' })),
-		];
-		for (const { root, token } of own) {
+	for (const { name, trie, roots } of plugins) {
+		for (const root of roots) {
 			const marker = normalizeText(root.marker);
 			if (marker === '') throw new Error(`A root of the plugin \`${name}\` has no marker.`);
 
 			const path = normalizeText(root.path);
 			const follower = { plugin: name, path, slash: !`${marker}${path}`.endsWith('/'), trie };
 			calls.getOrInsertComputed(marker, () => []).push(follower);
-			if (!token) outputs.getOrInsertComputed(marker, () => []).push(follower);
+			// Only a command spells a token.
+			if (root.path === '' && root.marker !== COPY_MARKER) continue;
+			outputs.getOrInsertComputed(marker, () => []).push(follower);
 		}
 	}
 	return { calls: calls satisfies Markers, outputs: outputs satisfies Markers };
@@ -97,8 +120,70 @@ function emptyNode() {
 	return { children: new Map<string, PathTrie>(), files } satisfies PathTrie;
 }
 
+/** A mention and the text of the call that holds it. */
+interface CallMention {
+	readonly mention: Mention;
+	readonly text: string;
+}
+
+/**
+ * What the texts of one call name. A `..` after a `cd` into a root climbs from it. One text can also
+ * climb from the root that another text names, such as a glob beside its directory. A program counts
+ * wherever a text spells its name. No one interprets the command around it.
+ */
+export function* mentionsInCall(
+	texts: Iterable<string>,
+	{ markers, programs }: CallNames,
+	restore = (text: string) => text,
+) {
+	let climbs = false;
+	let rooted: string | undefined;
+	for (const text of texts) {
+		const restored = restore(text);
+		let marked = false;
+		for (const mention of mentionsOf(restored, markers)) {
+			marked = true;
+			yield { mention, text } satisfies CallMention;
+		}
+
+		if (marked) rooted ??= text;
+		else climbs ||= hasClimb(text);
+
+		if (programs.length === 0) continue;
+
+		const normalized = normalizeText(restored);
+		for (const { plugin, path, stem } of programs) {
+			if (!normalized.includes(stem)) continue;
+
+			const mention = { type: 'named', plugin, files: [path] } satisfies Named;
+			yield { mention, text } satisfies CallMention;
+		}
+	}
+
+	if (climbs && typeof rooted !== 'undefined') {
+		yield { mention: UNEXPLAINED, text: rooted } satisfies CallMention;
+	}
+}
+
+/** The mentions in the text and in a second copy with every `%XX` escape decoded as in a `file:` URL. */
+export function* mentionsOf(text: string, markers: Markers) {
+	yield* mentionsIn(normalizeText(text), markers);
+	if (!text.includes('%')) return;
+
+	const decoded = decodeEscapes(text);
+	if (decoded !== text) yield* mentionsIn(normalizeText(decoded), markers);
+}
+
+/** Whether the text holds a `..` that is no part of an ellipsis. */
+function hasClimb(text: string) {
+	for (let at = text.indexOf('..'); at !== -1; at = text.indexOf('..', at + 1)) {
+		if (text.charAt(at - 1) !== '.' && text.charAt(at + 2) !== '.') return true;
+	}
+	return false;
+}
+
 /** Each occurrence of each marker in the normalized text and what follows it. */
-export function* mentionsIn(text: string, markers: Markers) {
+function* mentionsIn(text: string, markers: Markers) {
 	// A `..` at or after an occurrence can climb out of its root.
 	const climb = text.lastIndexOf('..');
 	for (const [marker, followers] of markers) {

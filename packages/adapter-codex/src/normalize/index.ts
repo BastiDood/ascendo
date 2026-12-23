@@ -135,6 +135,8 @@ class OpenReply {
 				if (record.role === 'assistant') this.#written.push(record);
 				break;
 			case 'completion':
+			case 'hidden':
+			case 'hook':
 			case 'compaction':
 			case 'system':
 			case 'thread':

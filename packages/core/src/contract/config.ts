@@ -3,16 +3,12 @@ import type { Harness } from '#harness/index.ts';
 
 import type { GraderSettings } from './grade.ts';
 
-/** The command of a hook as its plugin writes it: one string, or `command` followed by its `args`. */
-export type HookCommand = string | readonly [command: string, ...args: string[]];
-
-/** One entry of `dangerouslyDeclaredReads`: the scripts that it selects and the files that running them can read. */
-export interface ReadsEntry {
-	/** Patterns in the syntax of `.gitignore` relative to the plugin root. */
-	readonly files: readonly string[];
-	/** Patterns in the syntax of `.gitignore` relative to the plugin root. */
-	readonly reads: readonly string[];
-}
+/**
+ * Each program of a plugin with the files that running it can read. A program is a script, a file in
+ * `bin/`, or a file that holds code itself such as `hooks/hooks.json`. Its key is its exact path from the
+ * plugin root. The files are patterns in the syntax of `.gitignore` relative to the plugin root.
+ */
+export type PluginReads = Readonly<Record<string, readonly string[]>>;
 
 /** The default export of `evals/+config.ts`. */
 export interface Config {
@@ -47,12 +43,12 @@ export interface Config {
 		readonly votes?: number;
 	};
 	/**
-	 * The files that the scripts of each plugin can read, by plugin name. A session that names a
-	 * selected script observes the files that its entry reads instead of every loaded plugin. Ascendo
-	 * cannot check a declaration. A script that reads more than its entry says makes a reuse stale.
-	 * Every reuse that trusts a declaration shows in the report.
+	 * The files that the programs of each plugin can read, by plugin name. A session that names a
+	 * program observes these files instead of every loaded plugin. Every hook and every file in `bin/`
+	 * of a listed plugin needs an entry. Ascendo cannot check a declaration. A program that reads more
+	 * than its entry says makes a reuse stale. Every reuse that trusts a declaration shows in the report.
 	 */
-	readonly dangerouslyDeclaredReads?: Readonly<Record<string, readonly ReadsEntry[]>>;
+	readonly dangerouslyDeclaredReads?: Readonly<Record<string, PluginReads>>;
 }
 
 /** The default export of a Group's `+config.ts`. Omitted settings inherit from its parent. */

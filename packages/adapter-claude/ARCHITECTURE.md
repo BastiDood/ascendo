@@ -49,10 +49,17 @@ The error names the Plugin and the file. The Plugin Scope checks a Plugin that r
 
 A Plugin passes through the Plugin Scope in four steps:
 
-1. **Startup.** Claude Code can start code of a Plugin in every Session through hooks, language servers, and executables that it puts on the shell path. The Plugin Scope lists the command of each hook in `hooks/hooks.json`, a manifest, and the marketplace entry. A hook file can also name the JavaScript of a mod, which Claude Code runs in every Session. A Plugin with a mod, a language server, or `bin/` is opaque. So is one with a `settings` key in its manifest or its marketplace entry. That key can load the body of an agent into every Session. The Plugin Scope ignores every other key. Monitors never start under the Agent SDK. A Plugin that names its `skills`, `commands`, or `agents` by path keeps those files Surface. Their names resolve to a Trigger only where they match those of the default directory. A `commands` or an `agents` key of a manifest replaces the default directory. A file that Claude Code then skips has no name.
+1. **Startup.** Claude Code can start code of a Plugin without a call of the agent. The Plugin Scope lists each such command:
+   - the command and the arguments of each shell hook in `hooks/hooks.json`, a manifest, and the marketplace entry
+   - a hook file that does not parse, one that names the JavaScript of a mod, and a hook of an unknown kind. No text describes them.
+   - `.lsp.json` and a `lspServers` key of a manifest or the marketplace entry, which start language servers
+   - a `settings` key of a manifest or the marketplace entry, which can load the body of an agent into every Session
+
+   The files right in `bin/` are the programs that a shell runs by name. A hook that calls an MCP Tool, asks a model, or calls a URL reads no file of a Plugin. The Session reports the tool calls of a hook that starts an agent. The Plugin Scope ignores every other key. Monitors never start under the Agent SDK. A Plugin that names its `skills`, `commands`, or `agents` by path keeps those files Surface. Their names resolve to a Trigger only where they match those of the default directory. A `commands` or an `agents` key of a manifest replaces the default directory. A file that Claude Code then skips has no name.
+
 2. **Excerpts.** Each file becomes what Claude Code loads it as. The body of each skill, command, and agent is an Excerpt that its names invoke. The body of a skill is that of its `SKILL.md`. A command is a skill. The front matter of each of them is Surface. Every file that Claude Code loads on its own is Surface (see [Load Paths](#load-paths)). Every other file is a whole Excerpt on demand. That holds for the scripts, the data, and the other Markdown files of a skill directory. A mention or a declared read observes such a file.
 3. **Front matter.** The Plugin Scope reads the front matter of each skill, command, and agent as Claude Code does. It reads `skills` only for an agent.
-4. **Code and context.** A skill runs code when its front matter declares hooks. A skill or a command runs code when its body embeds a shell command that Claude Code runs before the model sees the body. Claude Code ignores the hooks of a command and of a plugin agent. An agent includes the skills and commands that it preloads. It can preload only one that the model can invoke and that has a `description` or a `when_to_use`.
+4. **Code and context.** A skill runs unseen code when its front matter declares hooks. A skill or a command can also embed a shell command that Claude Code runs before the model sees the body. The Session reports each of these commands. Claude Code ignores the hooks of a command and of a plugin agent. An agent includes the skills and commands that it preloads. It can preload only one that the model can invoke and that has a `description` or a `when_to_use`.
 
 The fourth step also decides what loads in every Session:
 
@@ -61,7 +68,7 @@ The fourth step also decides what loads in every Session:
 - The Plugin Scope still lists each of these bodies as a Surface Excerpt with its names. A name that invokes it thus still resolves to a Trigger. The surface digest covers the body.
 - Without `skills/`, Claude Code loads the `SKILL.md` at the plugin root as a skill. The whole file is Surface.
 - Two skills or commands that carry one name fail the load. So do two agents. Claude Code would load only one of them. A skill and an agent can carry one name. Claude Code looks them up apart.
-- The Plugin is opaque when a skill or a command that loads for its `paths` runs code. The same holds when the root `SKILL.md` runs code.
+- A skill or a command that loads for its `paths` and that declares hooks or embeds a shell command joins the startup. So does a root `SKILL.md` that declares hooks.
 
 ### Load Paths
 
@@ -69,7 +76,7 @@ Claude Code reads these files on its own into every Session. Each of them is Sur
 
 - the front matter of every skill, command, and agent
 - the bodies that the fourth step makes Surface
-- everything at or below `.claude-plugin/`, `plugin.json`, `settings.json`, `.mcp.json`, `.lsp.json`, `hooks/`, `monitors/`, `bin/`, `output-styles/`, `themes/`, and `workflows/`
+- everything at or below `.claude-plugin/`, `plugin.json`, `settings.json`, `.mcp.json`, `.lsp.json`, `hooks/`, `monitors/`, `output-styles/`, `themes/`, and `workflows/`
 - every file at or below a `./` path that a manifest or the marketplace entry names outside `source`
 - the `SKILL.md` at the plugin root when the Plugin has no `skills/`
 
@@ -86,7 +93,7 @@ The Roots are the shell spellings of the plugin root and of the skill directory.
 
 ## Inline Shell Commands
 
-Claude Code runs a shell command that a skill or a command embeds before the model sees the body. The Plugin Scope finds each one as Claude Code does:
+Claude Code runs a shell command that a skill or a command embeds before the model sees the body. The Session reports each command that ran (see [Observation](#observation)). A body that loads for its `paths` is an exception. No live probe has covered such a load. The Plugin Scope therefore looks for the commands in such a body itself. It finds each one as Claude Code does:
 
 - The block form is the text between ` ```! ` and the next ` ``` `.
 - The inline form is a `!` at the start of a line or after whitespace, followed by a command in backticks. Claude Code first blanks every one-line code span that does not follow `!` or a backtick. The command can span lines.
@@ -99,6 +106,14 @@ A `!` after a backslash starts no command.
 The records hold the messages of every thread, subagents included. Claude Code attaches a file that `@path` names in the prompt without a tool call. The prompt thus counts as a call.
 
 Claude Code sends the report of a subagent and the notification of a background command to a thread as a message. The Harness names the sender of each. Observation reads only such a message as an output. A `Workflow` starts agents without an `Agent` tool use. A `SubagentStart` hook names each of them. The Session observes the body of such an agent when a Plugin provides it.
+
+The message stream leaves out three things that can read a Plugin. The Harness gets them in other ways and writes them to the raw log:
+
+- **Shell commands of skills.** A `PreSkillShellCommand` hook reports each shell command that a skill or a command embeds. The paths of the command are filled in. The Session observes the files that the command names. The other files stay on demand.
+- **Agents of hooks.** A hook of the type `agent` starts an agent. The `PreToolUse`, `PostToolUse`, and `PostToolUseFailure` hooks report its tool calls. Claude Code gives that agent an ID with the prefix `hook-agent-`. When it loads a skill, every loaded Plugin is Whole.
+- **Shell hooks.** The option `includeHookEvents` adds a message to the stream for each hook that runs. The message names the event and not the hook. When any hook of an event runs, the reads of every hook of that event therefore count. The stream leaves out `PreCompact`, `PostCompact`, `StopFailure`, and `Interrupt`. A hook of the Harness reports each of these events.
+
+Nothing reports the hooks of `InstructionsLoaded` and `SessionEnd`. The reads of such a hook count in every Session. The same holds for an event that no live probe has covered, such as `Notification`. The documentation of the SDK claims that the stream reports every event. The probes show otherwise. One table lists every event of the SDK with the source of its report. An SDK upgrade that adds an event fails the type check until the table lists it.
 
 A turn that `CronCreate` or `ScheduleWakeup` schedules never starts. The Session ends with the answer to its only prompt.
 
