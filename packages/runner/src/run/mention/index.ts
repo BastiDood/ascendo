@@ -1,8 +1,9 @@
 import { posix } from 'node:path';
 
 import type { Root } from '@ascendo/core/harness';
+import decodeUriComponent from 'decode-uri-component';
 
-import { decodeEscapes, normalizeText } from './normalize.ts';
+import { normalizeText } from './normalize.ts';
 
 export { normalizeText } from './normalize.ts';
 
@@ -165,12 +166,15 @@ export function* mentionsInCall(
 	}
 }
 
-/** The mentions in the text and in a second copy with every `%XX` escape decoded as in a `file:` URL. */
+/**
+ * The mentions in the text and in a second copy with every `%XX` escape decoded as in a `file:` URL.
+ * The built-in `decodeURIComponent` would throw for a `%` that starts no escape.
+ */
 export function* mentionsOf(text: string, markers: Markers) {
 	yield* mentionsIn(normalizeText(text), markers);
 	if (!text.includes('%')) return;
 
-	const decoded = decodeEscapes(text);
+	const decoded = decodeUriComponent(text);
 	if (decoded !== text) yield* mentionsIn(normalizeText(decoded), markers);
 }
 

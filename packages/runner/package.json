@@ -45,6 +45,7 @@
 		"@stdlib/stats-base-dists-hypergeometric-pmf": "^0.3.1",
 		"@stdlib/stats-base-dists-t-quantile": "^0.2.3",
 		"d3-array": "catalog:",
+		"decode-uri-component": "^0.5.1",
 		"graceful-fs": "^4.2.12",
 		"ignore": "^7.0.18",
 		"p-queue": "^10.0.0",

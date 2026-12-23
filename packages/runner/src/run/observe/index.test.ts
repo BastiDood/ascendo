@@ -285,6 +285,11 @@ describe(SessionObserver, () => {
 			['tracker:body:skills/caf\u00E9/SKILL.md'],
 		],
 		['a file: URL', 'Read file:///C:/run/%2Bplugins/tracker/skills/triage/SKILL.md', [TRIAGE]],
+		[
+			'a file: URL after a lone %',
+			'Read 100% of file:///C:/run/%2Bplugins/tracker/skills/triage/SKILL.md',
+			[TRIAGE],
+		],
 		['~ and the Codex install', `cat ~/${CODEX}tracker/local/skills/triage/SKILL.md`, [TRIAGE]],
 		[
 			'$HOME and the Codex install',
