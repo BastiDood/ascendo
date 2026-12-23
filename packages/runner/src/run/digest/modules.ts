@@ -2,8 +2,8 @@ import { registerHooks, type ModuleHooks, type ModuleSource } from 'node:module'
 import { isAbsolute, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { compareCodeUnits } from '@ascendo/adapter/order';
 import { ancestorsOf, isAtOrBelow, toPosix } from '@ascendo/adapter/paths';
+import { ascending } from 'd3-array';
 
 import { hashFile } from './hash.ts';
 
@@ -138,7 +138,7 @@ export class ModuleGraph {
 			.filter(file => !roots.some(root => isAtOrBelow(root, file)))
 			.map(file => join(this.#suite, file))
 			.toArray()
-			.sort(compareCodeUnits);
+			.sort(ascending);
 
 		const [path, ...rest] = paths;
 		if (rest.length === 0 && typeof path !== 'undefined') {
@@ -159,7 +159,7 @@ export class ModuleGraph {
 				if (typeof covered === 'undefined' || !covered.has(imported)) reached.add(imported);
 			}
 		}
-		return resolutions.values().toArray().sort(compareCodeUnits);
+		return resolutions.values().toArray().sort(ascending);
 	}
 }
 

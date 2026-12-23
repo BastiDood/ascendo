@@ -1,5 +1,5 @@
-import { compareCodeUnits } from '@ascendo/adapter/order';
 import type { WorkspaceChange } from '@ascendo/core';
+import { ascending } from 'd3-array';
 
 export function diffHashes(
 	before: ReadonlyMap<string, string>,
@@ -20,5 +20,5 @@ export function diffHashes(
 		if (!after.has(path)) changes.push({ path, status: 'deleted' });
 	}
 
-	return changes.sort(({ path: a }, { path: b }) => compareCodeUnits(a, b));
+	return changes.sort(({ path: a }, { path: b }) => ascending(a, b));
 }

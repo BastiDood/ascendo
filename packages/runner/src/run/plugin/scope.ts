@@ -1,6 +1,5 @@
 import { isUtf8 } from 'node:buffer';
 
-import { compareCodeUnits } from '@ascendo/adapter/order';
 import { isInert, splitFrontMatter } from '@ascendo/adapter/plugin';
 import type { TriggerKind } from '@ascendo/core';
 import type {
@@ -11,6 +10,7 @@ import type {
 	PluginScope,
 	Root,
 } from '@ascendo/core/harness';
+import { ascending } from 'd3-array';
 import type { UnknownRecord } from 'type-fest';
 
 import { digestEntries, digestOpen, digestValue, hashFile } from '#run/digest/index.ts';
@@ -192,16 +192,16 @@ export function scopeDigest({ excerpts, roots, code }: ResolvedScope) {
 						? null
 						: {
 								kind: activation.kind,
-								names: activation.names.toSorted(compareCodeUnits),
-								includes: activation.includes.toSorted(compareCodeUnits),
+								names: activation.names.toSorted(ascending),
+								includes: activation.includes.toSorted(ascending),
 								executes: activation.executes,
 								surface: activation.surface,
 							},
 			}))
-			.sort(({ key: a }, { key: b }) => compareCodeUnits(a, b)),
+			.sort(({ key: a }, { key: b }) => ascending(a, b)),
 		opaque: code === null,
 		roots: roots.map(({ marker, path }) => ({ marker, path })).sort(compareRoots),
-		programs: code === null ? [] : code.programs.toSorted(compareCodeUnits),
+		programs: code === null ? [] : code.programs.toSorted(ascending),
 		events: code === null ? [] : reachedBy(code.events),
 		reads: code === null ? [] : reachedBy(code.closures),
 	});
@@ -213,15 +213,15 @@ function reachedBy(reaches: ReadonlyMap<string, ReadonlySet<string>>) {
 		.entries()
 		.map(([key, reached]) => ({
 			key,
-			reached: reached.values().toArray().sort(compareCodeUnits),
+			reached: reached.values().toArray().sort(ascending),
 		}))
 		.toArray()
-		.sort(({ key: a }, { key: b }) => compareCodeUnits(a, b));
+		.sort(({ key: a }, { key: b }) => ascending(a, b));
 }
 
 function compareRoots({ marker: a, path: c }: Root, { marker: b, path: d }: Root) {
-	const byMarker = compareCodeUnits(a, b);
-	return byMarker === 0 ? compareCodeUnits(c, d) : byMarker;
+	const byMarker = ascending(a, b);
+	return byMarker === 0 ? ascending(c, d) : byMarker;
 }
 
 /** A Markdown file that is no UTF-8 has no halves. Either half thus hashes as the whole file. */

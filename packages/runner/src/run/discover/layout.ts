@@ -1,7 +1,7 @@
 import { posix } from 'node:path';
 
-import { compareCodeUnits } from '@ascendo/adapter/order';
 import { AscendoError } from '@ascendo/core';
+import { ascending } from 'd3-array';
 import type { Writable } from 'type-fest';
 
 import { isModule, isPublic } from '#suite/names.ts';
@@ -34,7 +34,7 @@ export function groupEntries(
 		.entries()
 		.filter(([id]) => id.split('/').every(segment => isPublic(segment)))
 		.toArray()
-		.sort(([a], [b]) => compareCodeUnits(a, b));
+		.sort(([a], [b]) => ascending(a, b));
 }
 
 export interface GraderFile {
@@ -89,8 +89,8 @@ export function promptFiles(subjectId: string, files: readonly EntryFile[], conv
 		}
 	}
 
-	graders.sort(({ id: a }, { id: b }) => compareCodeUnits(a, b));
-	judges.sort(({ id: a }, { id: b }) => compareCodeUnits(a, b));
+	graders.sort(({ id: a }, { id: b }) => ascending(a, b));
+	judges.sort(({ id: a }, { id: b }) => ascending(a, b));
 	return subject;
 }
 

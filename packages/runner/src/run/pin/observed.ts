@@ -1,4 +1,4 @@
-import { compareCodeUnits } from '@ascendo/adapter/order';
+import { ascending } from 'd3-array';
 
 import type { Condition } from '#run/condition.ts';
 import { surfaceDigests } from '#run/plugin/set.ts';
@@ -75,7 +75,7 @@ function observationOf(
 							.entries()
 							.filter(([id]) => id === whole || Object.hasOwn(plugin.excerpts, id))
 							.toArray()
-							.sort(([a], [b]) => compareCodeUnits(a, b));
+							.sort(([a], [b]) => ascending(a, b));
 			return [name, { ...link, excerpts: Object.fromEntries(excerpts) }];
 		}),
 	);

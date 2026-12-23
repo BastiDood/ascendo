@@ -1,7 +1,7 @@
 import { isUtf8 } from 'node:buffer';
 import { hash } from 'node:crypto';
 
-import { compareCodeUnits } from '@ascendo/adapter/order';
+import { ascending } from 'd3-array';
 import stable from 'safe-stable-stringify';
 import type { JsonValue, UnknownRecord } from 'type-fest';
 
@@ -26,7 +26,7 @@ export function digestSources(entries: readonly Entry[], resolutions: readonly s
 
 /** Paths are relative, so that clones on different machines and operating systems agree. */
 export function digestEntries(entries: readonly Entry[]) {
-	const lines = entries.map(({ path, hash }) => `${path}\0${hash}\n`).sort(compareCodeUnits);
+	const lines = entries.map(({ path, hash }) => `${path}\0${hash}\n`).sort(ascending);
 	return hash('sha256', lines.join(''));
 }
 

@@ -1,5 +1,5 @@
-import { compareCodeUnits } from '@ascendo/adapter/order';
 import { AscendoError } from '@ascendo/core';
+import { ascending } from 'd3-array';
 import type { Writable } from 'type-fest';
 
 import { isPublic } from '#suite/names.ts';
@@ -112,7 +112,7 @@ function toConversation(conversationId: string, files: readonly EntryFile[]) {
 	}
 
 	for (const [id, entries] of grouped) turns.push(promptFiles(id, entries, conversationId));
-	turns.sort(({ id: a }, { id: b }) => compareCodeUnits(a, b));
+	turns.sort(({ id: a }, { id: b }) => ascending(a, b));
 	return conversation;
 }
 

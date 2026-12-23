@@ -1,5 +1,5 @@
-import { compareCodeUnits } from '@ascendo/adapter/order';
 import type { HarnessVersions, RunVersions, StaleRuns } from '@ascendo/reporter';
+import { ascending } from 'd3-array';
 
 import { CONDITIONS, type Condition } from './condition.ts';
 
@@ -88,7 +88,7 @@ export class VersionCollector {
 }
 
 export function sortVersions(versions: ReadonlySet<string>) {
-	return versions.values().toArray().sort(compareCodeUnits);
+	return versions.values().toArray().sort(ascending);
 }
 
 export { partLabel, staleText } from '@ascendo/reporter';

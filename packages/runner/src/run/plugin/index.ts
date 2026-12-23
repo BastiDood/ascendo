@@ -1,11 +1,11 @@
 import { readFile, stat } from 'node:fs/promises';
 import { dirname, join, relative, resolve } from 'node:path';
 
-import { compareCodeUnits } from '@ascendo/adapter/order';
 import { toPosix } from '@ascendo/adapter/paths';
 import { isAgentManifest, parsePluginFile, PluginSourceError } from '@ascendo/adapter/plugin';
 import { AscendoError } from '@ascendo/core';
 import type { Listing, LoadedPlugin } from '@ascendo/core/harness';
+import { ascending } from 'd3-array';
 import type { Except } from 'type-fest';
 import { z } from 'zod';
 
@@ -139,7 +139,7 @@ export async function loadPlugins({ source, ...project }: PluginSource) {
 	return {
 		root,
 		files: [MARKETPLACE_FILE],
-		plugins: plugins.toSorted(({ name: a }, { name: b }) => compareCodeUnits(a, b)),
+		plugins: plugins.toSorted(({ name: a }, { name: b }) => ascending(a, b)),
 	} satisfies LoadedSource;
 }
 
@@ -193,10 +193,7 @@ async function loadPlugin(root: string, project: Project, listing?: Listing) {
 	]);
 	const plugin = {
 		...loaded,
-		servers: new Set([...servers.flat(), ...fromMcpFile])
-			.values()
-			.toArray()
-			.sort(compareCodeUnits),
+		servers: new Set([...servers.flat(), ...fromMcpFile]).values().toArray().sort(ascending),
 	} satisfies Plugin;
 	return typeof listing === 'undefined' ? plugin : ({ ...plugin, listing } satisfies Plugin);
 }

@@ -1,11 +1,11 @@
 import { chmod, readFile, stat, writeFile } from 'node:fs/promises';
 import { basename, join, relative } from 'node:path';
 
-import { compareCodeUnits } from '@ascendo/adapter/order';
 import { toPosix } from '@ascendo/adapter/paths';
 import { directoriesOf, layOutPlugin } from '@ascendo/adapter/plugin';
 import { settleAll } from '@ascendo/adapter/settle';
 import type { LoadedPlugin, PluginFiles } from '@ascendo/core/harness';
+import { ascending } from 'd3-array';
 
 import type { LoadedSource } from '#run/plugin/loaded.ts';
 
@@ -82,7 +82,7 @@ function pluginFilesOf(
 	directory: string,
 	bytes: ReadonlyMap<string, Uint8Array>,
 ) {
-	const contents = files.toSorted(compareCodeUnits).map(file => {
+	const contents = files.toSorted(ascending).map(file => {
 		const content = bytes.get(join(root, file));
 		if (typeof content === 'undefined') {
 			throw new TypeError(`The copy of \`${name}\` has no \`${file}\`.`);

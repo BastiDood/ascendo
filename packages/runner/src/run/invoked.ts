@@ -1,6 +1,6 @@
-import { compareCodeUnits } from '@ascendo/adapter/order';
 import type { Trigger } from '@ascendo/core';
 import type { ExcerptId, Invoked } from '@ascendo/core/harness';
+import { ascending } from 'd3-array';
 
 import type { ExpectedTrigger } from '#run/discover/index.ts';
 import type { SessionPlugin } from '#run/observe/index.ts';
@@ -11,7 +11,7 @@ export function triggersOf(invoked: readonly Invoked[]) {
 		if (typeof excerpt === 'string') excerpts.add(excerpt);
 		return excerpts;
 	}, new Set<ExcerptId>());
-	return fired.values().toArray().sort(compareCodeUnits);
+	return fired.values().toArray().sort(ascending);
 }
 
 /**
@@ -60,11 +60,11 @@ export function compareTriggers(
 	{ plugin: aPlugin, kind: aKind, name: aName }: Trigger,
 	{ plugin: bPlugin, kind: bKind, name: bName }: Trigger,
 ) {
-	const byPlugin = compareCodeUnits(aPlugin, bPlugin);
+	const byPlugin = ascending(aPlugin, bPlugin);
 	if (byPlugin !== 0) return byPlugin;
 
-	const byKind = compareCodeUnits(aKind, bKind);
-	return byKind === 0 ? compareCodeUnits(aName, bName) : byKind;
+	const byKind = ascending(aKind, bKind);
+	return byKind === 0 ? ascending(aName, bName) : byKind;
 }
 
 /** One key for each trigger. Only a map or a set reads it. */

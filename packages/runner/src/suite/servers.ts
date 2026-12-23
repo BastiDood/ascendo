@@ -1,7 +1,7 @@
 import { posix } from 'node:path';
 
-import { compareCodeUnits } from '@ascendo/adapter/order';
 import { AscendoError } from '@ascendo/core';
+import { ascending } from 'd3-array';
 import type { Writable } from 'type-fest';
 
 import { isModule, isPublic, stemOf } from './names.ts';
@@ -42,7 +42,7 @@ export function groupServerFiles(paths: readonly string[]) {
 		.filter(([id]) => isPublic(id))
 		.map(([id, files]) => toServer(id, files))
 		.toArray()
-		.sort(({ id: a }, { id: b }) => compareCodeUnits(a, b));
+		.sort(({ id: a }, { id: b }) => ascending(a, b));
 }
 
 function toServer(id: string, files: readonly string[]) {
@@ -85,6 +85,6 @@ function toServer(id: string, files: readonly string[]) {
 		}
 		tools.push({ name: posix.basename(directory), manifest, handler });
 	}
-	tools.sort(({ name: a }, { name: b }) => compareCodeUnits(a, b));
+	tools.sort(({ name: a }, { name: b }) => ascending(a, b));
 	return server;
 }

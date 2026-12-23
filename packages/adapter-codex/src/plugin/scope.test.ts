@@ -1,4 +1,3 @@
-import { compareCodeUnits } from '@ascendo/adapter/order';
 import { PluginParseError, PluginSourceError } from '@ascendo/adapter/plugin';
 import type { UnknownRecord } from 'type-fest';
 import { describe, expect, test } from 'vitest';
@@ -279,7 +278,7 @@ type Manifest = [path: string, manifest: UnknownRecord];
 
 /** The plugin with each file. A file that is an object is a manifest. The scope reads it parsed. */
 function pluginOf(contents: Record<string, string | UnknownRecord>) {
-	const sorted = Object.entries(contents).toSorted(([a], [b]) => compareCodeUnits(a, b));
+	const sorted = Object.entries(contents).toSorted(([a], [b]) => (a < b ? -1 : 1));
 	return {
 		name: 'probe',
 		directory: 'probe',

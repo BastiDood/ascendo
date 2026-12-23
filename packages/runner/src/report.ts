@@ -1,9 +1,9 @@
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { compareCodeUnits } from '@ascendo/adapter/order';
 import { AscendoError } from '@ascendo/core';
 import { ReportSchema, type Report } from '@ascendo/reporter';
+import { ascending } from 'd3-array';
 
 import { reportsDirectory } from '#artifacts.ts';
 import { ifExists, move, parseJson, StagedPath } from '#run/files.ts';
@@ -67,7 +67,7 @@ export function reportFilesOf(directory: string, names: Iterable<string>, prefix
 	}
 	// Drop the UTC suffix so a whole second sorts before its fractions.
 	return entries.sort(({ startedAt: a }, { startedAt: b }) =>
-		compareCodeUnits(b.slice(0, -1), a.slice(0, -1)),
+		ascending(b.slice(0, -1), a.slice(0, -1)),
 	);
 }
 

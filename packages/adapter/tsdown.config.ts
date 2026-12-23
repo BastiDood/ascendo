@@ -8,7 +8,6 @@ export default defineConfig({
 		locations: 'src/locations/index.ts',
 		mcp: 'src/mcp.ts',
 		memo: 'src/memo.ts',
-		order: 'src/order.ts',
 		paths: 'src/paths.ts',
 		plugin: 'src/plugin/index.ts',
 		redact: 'src/redact.ts',

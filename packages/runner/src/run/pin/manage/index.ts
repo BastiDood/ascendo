@@ -1,5 +1,5 @@
-import { compareCodeUnits } from '@ascendo/adapter/order';
 import { AscendoError } from '@ascendo/core';
+import { ascending } from 'd3-array';
 
 import { listReports, loadReport, type ReportFile } from '#report.ts';
 import { HarnessId } from '#run/harness-id.ts';
@@ -131,7 +131,7 @@ export async function listPins(root: string, harness: string) {
 		.toArray()
 		.sort(({ startedAt: a, report: aId }, { startedAt: b, report: bId }) => {
 			const order = Temporal.Instant.compare(a, b);
-			return order === 0 ? compareCodeUnits(aId, bId) : order;
+			return order === 0 ? ascending(aId, bId) : order;
 		});
 
 	return entries.map(entry => ({

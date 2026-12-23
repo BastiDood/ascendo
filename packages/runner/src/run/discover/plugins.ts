@@ -1,6 +1,6 @@
-import { compareCodeUnits } from '@ascendo/adapter/order';
 import { AscendoError } from '@ascendo/core';
 import type { Harness, PluginFiles } from '@ascendo/core/harness';
+import { ascending } from 'd3-array';
 
 import { checkScope, PluginSourceError } from '#run/plugin/index.ts';
 
@@ -58,7 +58,7 @@ export function pluginSetOf(
 	known: ReadonlySet<string>,
 	declared?: readonly string[],
 ) {
-	const set = new Set(declared ?? fallback).values().toArray().sort(compareCodeUnits);
+	const set = new Set(declared ?? fallback).values().toArray().sort(ascending);
 	for (const plugin of set) {
 		if (!known.has(plugin)) throw new UnknownPluginError(owner, plugin);
 	}

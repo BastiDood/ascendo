@@ -1,5 +1,5 @@
-import { compareCodeUnits } from '@ascendo/adapter/order';
 import type { PinChange, PinComparison } from '@ascendo/reporter';
+import { ascending } from 'd3-array';
 
 import { CONDITIONS, type Condition } from '#run/condition.ts';
 import { digestValue } from '#run/digest/index.ts';
@@ -123,14 +123,14 @@ function changesOf(
 	}
 
 	const names = new Set([...Object.keys(pinnedPlugins), ...Object.keys(plugins)]);
-	for (const name of names.values().toArray().sort(compareCodeUnits)) {
+	for (const name of names.values().toArray().sort(ascending)) {
 		if (pinnedPlugins[name] !== plugins[name]?.full) {
 			changes.push({ input: 'plugin', name });
 		}
 	}
 
 	const keys = new Set([...Object.keys(pinned), ...Object.keys(running)]);
-	for (const key of keys.values().toArray().sort(compareCodeUnits)) {
+	for (const key of keys.values().toArray().sort(ascending)) {
 		const from = pinned[key] ?? null;
 		const to = running[key] ?? null;
 		if (digestValue(from) !== digestValue(to)) {

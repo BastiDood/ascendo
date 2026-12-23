@@ -1,6 +1,5 @@
-import { compareCodeUnits } from '@ascendo/adapter/order';
 import type { ObservedDigests, Reuse } from '@ascendo/reporter';
-import { least } from 'd3-array';
+import { ascending, least } from 'd3-array';
 
 import type { Observed } from './observe/index.ts';
 import type { PluginDigests } from './plugin/index.ts';
@@ -76,13 +75,13 @@ export function rerunOf(
 			changed: changedIn(reach, state, digests),
 		})),
 		({ changed: { length: a }, startedAt: x }, { changed: { length: b }, startedAt: y }) =>
-			a === b ? compareCodeUnits(y, x) : a - b,
+			a === b ? ascending(y, x) : a - b,
 	);
 	if (typeof closest === 'undefined') {
 		return { type: chain.broken.length > 0 ? 'unreadable' : 'new' };
 	}
 
-	const [first, ...rest] = closest.changed.sort(compareCodeUnits);
+	const [first, ...rest] = closest.changed.sort(ascending);
 	return typeof first === 'string'
 		? { type: 'changed', excerpts: [first, ...rest] }
 		: { type: 'errored' };
@@ -95,7 +94,7 @@ interface Started {
 
 /** Two machines can start a session at the same instant. */
 export function compareStarts({ id: a, startedAt: x }: Started, { id: b, startedAt: y }: Started) {
-	return x === y ? compareCodeUnits(a, b) : compareCodeUnits(x, y);
+	return x === y ? ascending(a, b) : ascending(x, y);
 }
 
 /**
@@ -157,10 +156,10 @@ export function digestObserved(
 	// Sorted so that the same observations store the same record.
 	const ids = [...whole.values().map(plugin => wholeOf(plugin)), ...excerpts, ...handlers];
 	return {
-		whole: whole.values().toArray().sort(compareCodeUnits),
+		whole: whole.values().toArray().sort(ascending),
 		excerpts: Object.fromEntries(
 			ids
-				.sort(compareCodeUnits)
+				.sort(ascending)
 				.values()
 				.map(id => [id, digestOf(digests, id)]),
 		),
@@ -186,11 +185,11 @@ export function unionOf(observations: readonly ObservedDigests[]) {
 		whole: new Set(observations.values().flatMap(({ whole }) => whole))
 			.values()
 			.toArray()
-			.sort(compareCodeUnits),
+			.sort(ascending),
 		excerpts: Object.fromEntries(
 			observations
 				.flatMap(({ excerpts }) => Object.entries(excerpts))
-				.sort(([a], [b]) => compareCodeUnits(a, b)),
+				.sort(([a], [b]) => ascending(a, b)),
 		),
 	} satisfies ObservedDigests;
 }

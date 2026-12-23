@@ -2,9 +2,9 @@ import { realpath } from 'node:fs/promises';
 import { relative, resolve } from 'node:path';
 
 import type { Memo } from '@ascendo/adapter/memo';
-import { compareCodeUnits } from '@ascendo/adapter/order';
 import { posixBelow, toPosix } from '@ascendo/adapter/paths';
 import type { LoadedPlugin } from '@ascendo/core/harness';
+import { ascending } from 'd3-array';
 
 import type { ModuleGraph } from '#run/digest/index.ts';
 import type { Case } from '#run/discover/index.ts';
@@ -48,7 +48,7 @@ export async function sharedFilesOf(
 		.values()
 		.map(file => toPosix(relative(root, file)))
 		.toArray()
-		.sort(compareCodeUnits);
+		.sort(ascending);
 }
 
 /** The module loader resolves links. The files thus take the real path of the plugin. */

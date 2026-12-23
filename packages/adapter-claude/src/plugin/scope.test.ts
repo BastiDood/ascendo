@@ -1,4 +1,3 @@
-import { compareCodeUnits } from '@ascendo/adapter/order';
 import type { Activation, Excerpt, StartCommand } from '@ascendo/core/harness';
 import type { UnknownRecord } from 'type-fest';
 import { describe, expect, test } from 'vitest';
@@ -862,7 +861,7 @@ function pluginOf(
 	const plugin = {
 		name: 'probe',
 		directory,
-		paths: paths.toSorted(compareCodeUnits),
+		paths: paths.toSorted(),
 		manifests: new Map(Object.entries(manifests)),
 		hooks,
 		settings: settings ?? {},
