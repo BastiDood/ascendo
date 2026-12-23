@@ -149,7 +149,7 @@ export function scopeOf({ name, files, manifests, entry }: CodexPlugin) {
 
 	return {
 		excerpts,
-		// Codex runs no hook in a session of Ascendo. It puts no program of a plugin on the `PATH`.
+		// Ascendo cannot run the hooks of a plugin on Codex yet. Codex puts no program of a plugin on the `PATH`.
 		startup: { commands: [], programs: [] },
 		roots: [{ marker: MARKER, path: `${name}/${VERSION}/` }],
 	} satisfies PluginScope;

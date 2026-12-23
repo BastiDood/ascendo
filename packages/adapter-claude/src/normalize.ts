@@ -3,6 +3,7 @@ import {
 	countReply,
 	decodeLines,
 	endPeriod,
+	isoTime,
 	metadata,
 	opaquePart,
 	readPath,
@@ -834,10 +835,6 @@ function periodOf(
 		period.endedAt = new Date(startedAt + durationMs).toISOString();
 	}
 	return period;
-}
-
-function isoTime(milliseconds: number | null | undefined) {
-	return typeof milliseconds === 'number' ? new Date(milliseconds).toISOString() : null;
 }
 
 /** The start of something that ended at the time and took this long. Null when either is unknown. */

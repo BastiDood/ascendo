@@ -3,6 +3,7 @@ import {
 	countReply,
 	decodeLines,
 	endPeriod,
+	isoTime,
 	metadata,
 	opaquePart,
 	readPath,
@@ -427,11 +428,6 @@ function filePathOf(url: string) {
 
 	const path = decodeURI(url.slice(FILE_URL.length));
 	return path.charAt(2) === ':' || path.charAt(1) === '{' ? path.slice(1) : path;
-}
-
-/** Null for a time that Codex did not report. */
-function isoTime(milliseconds: number | null | undefined) {
-	return typeof milliseconds === 'number' ? new Date(milliseconds).toISOString() : null;
 }
 
 interface ToolOperation {

@@ -156,6 +156,11 @@ interface PeriodEnd {
 	readonly reason?: string | null | undefined;
 }
 
+/** Null for a time that the Harness did not report. */
+export function isoTime(milliseconds: number | null | undefined) {
+	return typeof milliseconds === 'number' ? new Date(milliseconds).toISOString() : null;
+}
+
 export function startPeriod(thread: ThreadDraft, startedAt: string | null | undefined) {
 	thread.periods ??= [];
 	thread.periods.push(metadata({ startedAt }));
