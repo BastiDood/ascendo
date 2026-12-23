@@ -84,6 +84,23 @@ describe('schemas', () => {
 });
 
 describe('predicates', () => {
+	test('surfaces a sibling failure before a more deeply nested failure', async () => {
+		expect.assertions(1);
+
+		const expected = {
+			nested: {
+				id() {
+					throw new Error('nested');
+				},
+			},
+			name() {
+				throw new Error('sibling');
+			},
+		};
+
+		await expect(match({ nested: {} }, expected, [])).rejects.toThrow('sibling');
+	});
+
 	test('checks nested predicates and names rejected inputs', async () => {
 		expect.assertions(2);
 

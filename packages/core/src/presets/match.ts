@@ -95,61 +95,107 @@ export function describeBounds({ min, max }: Bounds) {
  * Lists how the value differs from the expectation; an empty list is a match.
  * Each issue starts with its location below `path`, such as `input.items[0].id`.
  */
-export async function match(
+export async function match(value: unknown, expected: unknown, path: Path) {
+	const issues: Issues = [];
+	const pending = visit(value, expected, path, issues);
+	if (typeof pending !== 'undefined') await pending;
+	return issues.length === 0 ? [] : issues.flat();
+}
+
+type Issues = (string | readonly string[])[];
+
+/** Plain fields finish inline. Each container owns the failures of its children. */
+function visit(
 	value: unknown,
 	expected: unknown,
 	path: Path,
-): Promise<readonly string[]> {
-	// Callable schemas such as ArkType types take precedence over predicates.
-	const standard = validatorOf(expected);
-	if (typeof standard !== 'undefined') return await matchSchema(path, value, standard);
+	issues: Issues,
+): Promise<void> | undefined {
+	try {
+		const standard = validatorOf(expected);
+		if (typeof standard !== 'undefined') return validateField(issues, path, value, standard);
 
+		let fields: Iterable<[string | number, unknown]>;
+		if (Array.isArray(expected)) {
+			if (!Array.isArray(value)) {
+				issues.push(issue(path, `expected an array, got ${show(value)}`));
+				return;
+			}
+			if (value.length !== expected.length) {
+				issues.push(issue(path, `expected ${expected.length} items, got ${value.length}`));
+				return;
+			}
+			fields = expected.entries();
+		} else if (typeof expected === 'object' && expected !== null) {
+			if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+				issues.push(issue(path, `expected an object, got ${show(value)}`));
+				return;
+			}
+			fields = Object.entries(expected);
+		} else {
+			matchScalar(path, value, expected, issues);
+			return;
+		}
+
+		let pending: Promise<void>[] | undefined;
+		for (const [key, item] of fields) {
+			// An inherited name such as `constructor` is no key of the input.
+			let field: unknown;
+			if (typeof key === 'number' && Array.isArray(value)) {
+				field = value[key];
+			} else {
+				const descriptor = Object.getOwnPropertyDescriptor(value, key);
+				field = descriptor?.value;
+			}
+
+			const task = visit(field, item, [...path, key], issues);
+			if (typeof task === 'undefined') continue;
+
+			pending ??= [];
+			pending.push(task);
+		}
+
+		if (typeof pending !== 'undefined') return finishFields(pending);
+	} catch (error) {
+		return Promise.reject(
+			Error.isError(error)
+				? error
+				: new AscendoError('Invalid expectation.', { cause: error }),
+		);
+	}
+}
+
+function matchScalar(path: Path, value: unknown, expected: unknown, issues: Issues) {
 	if (typeof expected === 'function') {
-		const predicate = parsePredicate(expected);
-		return predicate(value) ? [] : [issue(path, `${show(value)} fails the predicate`)];
+		if (!parsePredicate(expected)(value)) {
+			issues.push(issue(path, `${show(value)} fails the predicate`));
+		}
+	} else if (!Object.is(value, expected)) {
+		issues.push(issue(path, `expected ${show(expected)}, got ${show(value)}`));
 	}
-
-	if (Array.isArray(expected)) return await matchArray(path, value, expected);
-	if (typeof expected === 'object' && expected !== null) {
-		return await matchRecord(path, value, Object.entries(expected));
-	}
-
-	return Object.is(value, expected)
-		? []
-		: [issue(path, `expected ${show(expected)}, got ${show(value)}`)];
 }
 
-async function matchArray(path: Path, value: unknown, expected: readonly unknown[]) {
-	if (!Array.isArray(value)) return [issue(path, `expected an array, got ${show(value)}`)];
-	if (value.length !== expected.length) {
-		return [issue(path, `expected ${expected.length} items, got ${value.length}`)];
-	}
+async function finishFields(pending: Promise<void>[]) {
+	// Preserve the rejection order of nested validators and sibling predicates.
+	await Promise.all(pending.values().map(async task => await task));
+}
 
-	const nested = await Promise.all(
-		expected
+async function validateField(issues: Issues, path: Path, value: unknown, standard: Validator) {
+	// Reserve a position before awaiting so validation speed cannot reorder diagnostics.
+	const slot: string[] = [];
+	issues.push(slot);
+	await matchSchema(slot, path, value, standard);
+}
+
+async function matchSchema(slot: string[], path: Path, value: unknown, standard: Validator) {
+	const result = await standard.validate(value);
+	if (typeof result.issues === 'undefined') return;
+	for (const { message, path: inner = [] } of result.issues) {
+		const keys = inner
 			.values()
-			.map(async (item, index) => await match(value[index], item, [...path, index])),
-	);
-	return nested.flat();
-}
-
-async function matchRecord(
-	path: Path,
-	value: unknown,
-	expected: readonly (readonly [string, unknown])[],
-) {
-	if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-		return [issue(path, `expected an object, got ${show(value)}`)];
+			.map(segment => (typeof segment === 'object' ? segment.key : segment));
+		slot.push(issue([...path, ...keys], message));
 	}
-
-	const nested = await Promise.all(
-		expected.values().map(async ([key, item]) => {
-			// An inherited name such as `constructor` is no key of the value.
-			const field = Object.getOwnPropertyDescriptor(value, key);
-			return await match(field?.value, item, [...path, key]);
-		}),
-	);
-	return nested.flat();
 }
 
 function validatorOf(value: unknown) {
@@ -167,21 +213,6 @@ function parseExpectation<T>(shape: z.ZodType<T>, value: unknown) {
 	} catch (error) {
 		throw new TypeError('Invalid expectation.', { cause: error });
 	}
-}
-
-async function matchSchema(path: Path, value: unknown, standard: Validator) {
-	const { issues = [] } = await standard.validate(value);
-	return issues.map(({ message, path: inner = [] }) =>
-		issue(
-			[
-				...path,
-				...inner
-					.values()
-					.map(segment => (typeof segment === 'object' ? segment.key : segment)),
-			],
-			message,
-		),
-	);
 }
 
 export function parsePredicate(predicate: unknown, message = 'Expected a predicate.') {
