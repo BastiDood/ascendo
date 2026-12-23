@@ -84,10 +84,11 @@ async function walk(
 			const child = join(directory, entry.name);
 			const key = keyOf(child);
 			const target = await targetOf(entry);
-			if (target?.isFile() === true) {
+			if (typeof target === 'undefined') return [];
+			if (target.isFile()) {
 				return rules.ignoresFile(key) ? [] : [{ kind: 'file', path: child }];
 			}
-			if (target?.isDirectory() !== true) return [];
+			if (!target.isDirectory()) return [];
 			if (rules.ignoresDirectory(key)) {
 				return basename(child) === 'node_modules'
 					? [{ kind: 'packages', path: child }]

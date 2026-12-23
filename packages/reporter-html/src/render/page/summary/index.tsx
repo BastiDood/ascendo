@@ -308,15 +308,21 @@ function IssueRow({
 			</>
 		);
 	} else {
+		let kind: 'Missed' | 'Incomplete';
+		let attempts: typeof issue.misses;
+		if (failed) {
+			kind = 'Missed';
+			attempts = issue.misses;
+		} else {
+			kind = 'Incomplete';
+			attempts = issue.incomplete;
+		}
 		evidence = (
 			<>
 				<Show when={attemptLabel}>
 					<span class="mr-1">{attemptLabel}</span>
 				</Show>
-				<AttemptPills
-					kind={failed ? 'Missed' : 'Incomplete'}
-					attempts={failed ? issue.misses : issue.incomplete}
-				/>
+				<AttemptPills kind={kind} attempts={attempts} />
 			</>
 		);
 	}

@@ -65,11 +65,13 @@ export async function scheduleAttempts<Session, Result>(
 			try {
 				const stored = cached.get(attempt);
 				if (typeof stored === 'undefined') {
-					const session = after(previous, attempt, order === 'sequential' ? fresh : 1);
-
+					let session: Promise<Session>;
 					if (order === 'sequential') {
+						session = after(previous, attempt, fresh);
 						--fresh;
 						previous = session;
+					} else {
+						session = run(attempt, 1);
 					}
 					result = await grade(attempt, await session);
 				} else {

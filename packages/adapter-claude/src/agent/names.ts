@@ -60,10 +60,7 @@ export function resolverOf(
 		}
 	}
 
-	const harness = {
-		skill: namesIn(listed?.skills, listed?.slash_commands),
-		agent: namesIn(listed?.agents),
-	} satisfies Record<Kind, ReadonlySet<string>>;
+	const harness = harnessNames(listed);
 	const prefixes = plugins.map(({ name }) => `${name}:`);
 
 	return (kind: Kind, name: string): Resolution => {
@@ -73,6 +70,15 @@ export function resolverOf(
 			? { type: 'harness' }
 			: { type: 'unknown' };
 	};
+}
+
+function harnessNames(listed: Listed | undefined): Record<Kind, ReadonlySet<string>> {
+	if (typeof listed === 'undefined') {
+		return { skill: new Set<string>(), agent: new Set<string>() };
+	}
+
+	const { skills, slash_commands: commands, agents } = listed;
+	return { skill: namesIn(skills, commands), agent: namesIn(agents) };
 }
 
 function namesIn(...lists: readonly (readonly string[] | undefined)[]) {

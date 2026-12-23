@@ -98,8 +98,7 @@ function mcpServerOf({ id, tools, call, resources }: ToolServer) {
 	mcp.server.setRequestHandler(
 		'tools/call',
 		async ({ params: { _meta: meta, name, arguments: input } }) => {
-			const id = meta?.callId;
-			const thread = meta?.threadId;
+			const { callId: id, threadId: thread } = meta ?? {};
 			const args = input ?? {};
 			const response =
 				typeof id === 'string' && typeof thread === 'string'

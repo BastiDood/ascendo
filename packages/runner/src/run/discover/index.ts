@@ -541,6 +541,7 @@ function linkConversation(
 			}
 
 			const owner = `Turn \`${id}/${turnId}\``;
+			const { plugins, servers: chosen } = session ?? {};
 			return {
 				id: turnId,
 				directory: join(directory, turnId),
@@ -549,13 +550,8 @@ function linkConversation(
 				prompt,
 				overrides,
 				conversation,
-				plugins: pluginSetOf(owner, fallback, known, session?.plugins),
-				world: resolveWorld(
-					owner,
-					world,
-					selectServers(owner, servers, session?.servers),
-					database,
-				),
+				plugins: pluginSetOf(owner, fallback, known, plugins),
+				world: resolveWorld(owner, world, selectServers(owner, servers, chosen), database),
 			} satisfies Turn;
 		},
 	);
@@ -575,18 +571,14 @@ function linkCase(
 	const { harness } = evalCase;
 
 	if (typeof after === 'undefined') {
-		const set = pluginSetOf(owner, fallback, known, session?.plugins);
+		const { plugins, servers: chosen } = session ?? {};
+		const set = pluginSetOf(owner, fallback, known, plugins);
 		const linked: Writable<Case> = {
 			...evalCase,
 			role,
 			plugins: set,
 			triggers: resolveTriggers(evalCase.id, triggers, set, { scopes, harnesses: harness }),
-			world: resolveWorld(
-				owner,
-				world,
-				selectServers(owner, servers, session?.servers),
-				database,
-			),
+			world: resolveWorld(owner, world, selectServers(owner, servers, chosen), database),
 		};
 		if (typeof workspace !== 'undefined') linked.workspace = workspace;
 		return linked;

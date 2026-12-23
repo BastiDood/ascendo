@@ -27,6 +27,8 @@ interface JudgeAccess {
 	readonly options: { readonly cwd: string };
 }
 
+type SandboxFiles = NonNullable<NonNullable<Settings['sandbox']>['filesystem']>;
+
 export type SessionIsolation = ReturnType<typeof isolationOf>;
 
 /**
@@ -50,19 +52,36 @@ export function isolationOf(
 	session: AgentAccess | JudgeAccess,
 ) {
 	const { cwd } = session.options;
-	const vote = session.kind === 'judge';
-	const domains = vote ? [] : session.allowedDomains;
-	const roots = vote ? [] : session.plugins.map(({ root }) => root);
+	let domains: string[] | null | undefined = [];
+	let roots: readonly string[] = [];
+	let filesystem: SandboxFiles;
+	if (session.kind === 'judge') {
+		filesystem = {
+			denyRead: [temp, hostHome],
+			allowRead: [cwd, session.temp],
+			denyWrite: [cwd],
+			allowWrite: [session.temp],
+		};
+	} else {
+		domains = session.allowedDomains;
+		roots = session.plugins.map(({ root }) => root);
+		filesystem = {
+			denyRead: [temp, hostHome],
+			denyWrite: [...roots],
+			allowRead: [session.home, session.state, ...roots],
+		};
+	}
+
 	const permissions = {
 		workingDirectoriesAsGiven: [cwd],
 		blockReadsOutsideWorkingDirectories: true,
 		blockWritesOutsideWorkingDirectories: true,
-		blockReadsExemptPaths: roots,
+		blockReadsExemptPaths: [...roots],
 		allow: roots.map(root => `Read(/${driveOf(root)}/**)`),
 	};
 
 	if (platform === 'win32') {
-		if (vote || !Array.isArray(domains)) {
+		if (session.kind === 'judge' || !Array.isArray(domains)) {
 			return { permissions } satisfies Settings;
 		}
 		throw new AscendoError(
@@ -79,18 +98,7 @@ export function isolationOf(
 			allowedDomains: domains ?? [],
 			strictAllowlist: domains !== null,
 		},
-		filesystem: vote
-			? {
-					denyRead: [temp, hostHome],
-					allowRead: [cwd, session.temp],
-					denyWrite: [cwd],
-					allowWrite: [session.temp],
-				}
-			: {
-					denyRead: [temp, hostHome],
-					denyWrite: roots,
-					allowRead: [session.home, session.state, ...roots],
-				},
+		filesystem,
 	};
 	return { permissions, sandbox } satisfies Settings;
 }

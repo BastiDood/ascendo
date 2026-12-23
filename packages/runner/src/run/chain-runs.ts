@@ -39,8 +39,13 @@ export class ChainRuns {
 
 	/** `last` holds what earlier waves of the same chain ran. */
 	constructor({ start, key, digests, emptied, stored, usable }: OpenedChain, last?: ChainRuns) {
-		this.records = last?.records ?? new Map<string, Promise<FinishedRun>>();
-		this.#own = typeof last === 'undefined' ? new Map<string, StoredEntry>() : last.#own;
+		if (typeof last === 'undefined') {
+			this.records = new Map<string, Promise<FinishedRun>>();
+			this.#own = new Map<string, StoredEntry>();
+		} else {
+			this.records = last.records;
+			this.#own = last.#own;
+		}
 		this.start = start;
 		this.key = key;
 		this.#digests = digests;

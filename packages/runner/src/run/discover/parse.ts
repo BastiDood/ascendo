@@ -399,14 +399,16 @@ export function inheritGrader<Fields extends GraderSettings>(
 	}: Fields,
 	file: string,
 ) {
-	const inherited = typeof failure === 'undefined';
+	const allowance =
+		typeof failure === 'undefined'
+			? { maxFailureRate, limitSource }
+			: { maxFailureRate: failure, limitSource: file };
 	const minPassRateChange = baseline?.minPassRateChange;
 	const { maxPassRateDrop, maxEffectDrop } = pin ?? {};
 	return {
 		...fields,
 		zeroOnFailure: zero ?? zeroOnFailure,
-		maxFailureRate: inherited ? maxFailureRate : failure,
-		limitSource: inherited ? limitSource : file,
+		...allowance,
 		comparisons: {
 			minPassRateChange:
 				typeof minPassRateChange === 'undefined'

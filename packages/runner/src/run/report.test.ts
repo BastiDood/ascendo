@@ -46,7 +46,7 @@ test('a stop before Cases leaves every Role without a Verdict', () => {
 });
 
 test('a blocked Target leaves its Case evidence and the Canary Verdict intact', () => {
-	expect.assertions(7);
+	expect.assertions(6);
 	const input = fixture();
 	const report = buildReport({
 		...input,
@@ -72,8 +72,10 @@ test('a blocked Target leaves its Case evidence and the Canary Verdict intact', 
 	expect(saved.incompleteRoles).toStrictEqual(['target']);
 	expect(saved.turnAssertions?.[0]?.blocked).toStrictEqual(['target']);
 	expect(saved.verdicts.map(({ role }) => role)).toStrictEqual(['canary']);
-	expect(saved.cases[0]?.baseline.summary.runs).toBe(3);
-	expect(saved.cases[0]?.plugin.summary.runs).toBe(0);
+	expect(saved.cases[0]).toMatchObject({
+		baseline: { summary: { runs: 3 } },
+		plugin: { summary: { runs: 0 } },
+	});
 	expect(saved.roles.some(({ role }) => role === 'target')).toBe(false);
 	const { reason } = commandOutcome([{ harness: 'fixture', report: saved }]);
 	expect(reason).toBe('failed');

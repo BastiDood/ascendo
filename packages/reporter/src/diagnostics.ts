@@ -77,13 +77,9 @@ export function graderComparisons(
 		for (const { grader: id } of comparisons) rows.getOrInsertComputed(id, () => ({ id }));
 	}
 
-	const history = pin?.graders;
-	const pinned = history?.[entry.id];
-	if (
-		typeof history !== 'undefined' &&
-		Object.hasOwn(history, entry.id) &&
-		typeof pinned !== 'undefined'
-	) {
+	const { graders: history = {} } = pin ?? {};
+	const pinned = history[entry.id];
+	if (Object.hasOwn(history, entry.id) && typeof pinned !== 'undefined') {
 		for (const condition of CONDITIONS) {
 			for (const { id, passes, total, runs } of pinned[condition]) {
 				const row = rows.get(id);

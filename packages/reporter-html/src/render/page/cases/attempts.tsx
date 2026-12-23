@@ -321,6 +321,13 @@ function FinishedCells({ columns, attempt, run, expected }: FinishedCellsProps) 
 		session: { turns, durationMs, costUsd },
 	} = run;
 
+	let files = '?';
+	let filesTitle = 'Only the machine that ran this session knows its files.';
+	if (typeof changes !== 'undefined') {
+		files = `${changes.length}`;
+		filesTitle = changes.map(({ status, path }) => `${status} \`${path}\``).join('\n');
+	}
+
 	let duration: string | undefined;
 	let timeTitle: string | undefined;
 	if (typeof durationMs === 'number') {
@@ -344,15 +351,8 @@ function FinishedCells({ columns, attempt, run, expected }: FinishedCellsProps) 
 				</td>
 			</Show>
 			<Show when={columns.has('files')}>
-				<td
-					data-label="Files"
-					class="pr-4 text-right"
-					title={
-						changes?.map(({ status, path }) => `${status} \`${path}\``).join('\n') ??
-						'Only the machine that ran this session knows its files.'
-					}
-				>
-					{changes?.length ?? '?'}
+				<td data-label="Files" class="pr-4 text-right" title={filesTitle}>
+					{files}
 				</td>
 			</Show>
 			<Show when={columns.has('turns')}>

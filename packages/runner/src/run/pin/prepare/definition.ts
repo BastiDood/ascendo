@@ -72,10 +72,13 @@ async function startDefinition(
 	harness: string,
 ) {
 	const { continues } = evalCase;
-	const { digest } = startCopyOf(starts, continues?.conversation ?? evalCase);
-	if (typeof continues === 'undefined') return digest;
+	if (typeof continues === 'undefined') {
+		const { digest } = startCopyOf(starts, evalCase);
+		return digest;
+	}
 
 	const { conversation } = continues;
+	const { digest } = startCopyOf(starts, conversation);
 	return digestValue({
 		conversation: conversation.id,
 		start: digest,

@@ -53,8 +53,14 @@ export class TranscriptBuilder {
 	#latest = '';
 
 	add(record: SessionRecord) {
-		this.#time = record.timestamp ?? '';
-		this.#latest = record.timestamp ?? this.#latest;
+		const { timestamp = null } = record;
+		if (timestamp === null) {
+			this.#time = '';
+		} else {
+			this.#time = timestamp;
+			this.#latest = timestamp;
+		}
+
 		switch (record.kind) {
 			case 'request':
 				this.#request(record);

@@ -14,7 +14,7 @@ const assertion: RecordingAssertion = {
 };
 
 test('an invalid Recording stops the other Harness before its first Wave', async () => {
-	expect.assertions(2);
+	expect.assertions(1);
 	const failure = new AbortController();
 	const other = AbortSignal.any([failure.signal]);
 	await checkStart(Promise.resolve({ start: { kind: 'blocked', assertion } }), {
@@ -23,7 +23,6 @@ test('an invalid Recording stops the other Harness before its first Wave', async
 		failure,
 	});
 	const stop = stopOf(false, other);
-	expect(stop?.reason).toBe('error');
 	assert(stop?.reason === 'error');
 	expect(stop.message).toContain('setup/ask');
 });

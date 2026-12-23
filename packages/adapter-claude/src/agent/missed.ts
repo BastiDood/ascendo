@@ -119,19 +119,20 @@ export function factsOf(entries: Iterable<StoredEntry>) {
 			continue;
 		}
 
-		const id = attachment?.source_uuid ?? uuid;
-		const author = attachment?.origin ?? origin;
+		const { source_uuid: source, origin: sender, runId: run } = attachment ?? {};
+		const id = source ?? uuid;
+		const author = sender ?? origin;
 		if (typeof id === 'undefined') continue;
 
 		const fact = facts.getOrInsertComputed(id, () => ({}));
 		Object.assign(
 			fact,
-			typeof attachment?.source_uuid === 'string'
+			typeof source === 'string'
 				? metadata({ queuedAt: timestamp })
 				: metadata({ timestamp }),
 		);
 		if (typeof author !== 'undefined') {
-			const { kind, from, runId = attachment?.runId } = author;
+			const { kind, from, runId = run } = author;
 			fact.origin = { kind, ...metadata({ from, runId }) };
 		}
 	}

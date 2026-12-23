@@ -54,10 +54,14 @@ export function compareRequirements(
 			: new Map(baseline.graders.values().map(({ id, summary }) => [id, summary]));
 
 	let missing: Evidence['missing'];
-	if (typeof pin === 'undefined') missing = 'missing-pin';
-	else if (!Object.hasOwn(pin.cases, id)) missing = 'unmatched-case';
+	let history: PinComparison['graders'];
+	if (typeof pin === 'undefined') {
+		missing = 'missing-pin';
+	} else {
+		if (!Object.hasOwn(pin.cases, id)) missing = 'unmatched-case';
+		history = pin.graders;
+	}
 
-	const history = pin?.graders;
 	const pinned =
 		typeof history === 'undefined' || !Object.hasOwn(history, id)
 			? null

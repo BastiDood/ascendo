@@ -143,8 +143,12 @@ async function streamSession(
 		onTotals,
 	} = input;
 	const agent = input.kind === 'agent';
-	const plugins = agent ? input.plugins : [];
-	const permissionMode = agent ? 'auto' : 'dontAsk';
+	let plugins: readonly LoadedPlugin[] = [];
+	let permissionMode: PermissionMode = 'dontAsk';
+	if (input.kind === 'agent') {
+		({ plugins } = input);
+		permissionMode = 'auto';
+	}
 
 	const config = configOf(home);
 	const directories = [dirname(raw), config];

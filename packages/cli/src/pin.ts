@@ -32,8 +32,10 @@ export async function list(harness: string) {
 	const entries = await listPins(cwd(), harness);
 	if (entries.length === 0) stdout.write(`No Pins for \`${harness}\`.\n`);
 	for (const { report, startedAt, current } of entries) {
-		stdout.write(
-			`${paint('dim', startedAt)}  ${paint(current ? 'bold' : 'reset', `\`${report}\``)}${current ? `  ${paint('green', 'Current')}` : ''}\n`,
-		);
+		const name = `\`${report}\``;
+		const label = current
+			? `${paint('bold', name)}  ${paint('green', 'Current')}`
+			: paint('reset', name);
+		stdout.write(`${paint('dim', startedAt)}  ${label}\n`);
 	}
 }

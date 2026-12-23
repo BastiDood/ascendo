@@ -261,22 +261,25 @@ function HistoricalCells({
 		);
 	}
 
+	const { effectChange } = grader;
+	const { meanChange: pinnedMean, passRateChange: pinnedRate } = pinned ?? {};
+	const { meanChange: meanDelta, passRateChange: rateDelta } = effectChange ?? {};
 	return (
 		<>
 			<td data-comparison={comparison}>
 				<Metric
 					historical
-					from={changeSample(pinned?.meanChange)}
+					from={changeSample(pinnedMean)}
 					to={changeSample(grader.meanChange)}
-					delta={grader.effectChange?.meanChange}
+					delta={meanDelta}
 				/>
 			</td>
 			<td data-comparison={comparison}>
 				<Metric
 					historical
-					from={changeSample(pinned?.passRateChange)}
+					from={changeSample(pinnedRate)}
 					to={changeSample(grader.passRateChange)}
-					delta={grader.effectChange?.passRateChange}
+					delta={rateDelta}
 				/>
 			</td>
 		</>
@@ -311,6 +314,7 @@ function GraderDot({ grader: { id, plugin } }: { grader: GraderComparison }) {
 
 function SampleCells({ from, to, change, comparison }: SampleCellsProps) {
 	const historical = typeof comparison !== 'undefined';
+	const { meanChange, passRateChange } = change ?? {};
 
 	return (
 		<>
@@ -319,7 +323,7 @@ function SampleCells({ from, to, change, comparison }: SampleCellsProps) {
 					historical={historical}
 					from={scoreSample(from?.mean)}
 					to={scoreSample(to?.mean)}
-					delta={change?.meanChange}
+					delta={meanChange}
 				/>
 			</td>
 			<td data-comparison={comparison}>
@@ -327,7 +331,7 @@ function SampleCells({ from, to, change, comparison }: SampleCellsProps) {
 					historical={historical}
 					from={passSample(from)}
 					to={passSample(to)}
-					delta={change?.passRateChange}
+					delta={passRateChange}
 				/>
 			</td>
 		</>

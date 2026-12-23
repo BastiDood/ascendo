@@ -240,6 +240,7 @@ function comparedRoleLines(
 			{ text: flags.join(', ') },
 		]),
 	});
+	const { lower, upper } = verdict.interval ?? {};
 	const verdictTable = withoutEmptyColumns({
 		header: [
 			'Verdict',
@@ -256,9 +257,9 @@ function comparedRoleLines(
 				verdictCell(verdict.verdict),
 				reference(verdict.referenceMean),
 				{ text: rateText(verdict.subjectMean) },
-				{ text: deltaText(verdict.interval?.lower) },
+				{ text: deltaText(lower) },
 				changeCell(verdict.estimate),
-				{ text: deltaText(verdict.interval?.upper) },
+				{ text: deltaText(upper) },
 				{ text: excludedNote(verdict.excluded) },
 			],
 		],
@@ -895,13 +896,14 @@ function pinRow(
 	condition: string,
 	{ referenceMean, subjectMean, interval, estimate, verdict, detectable, excluded }: RoleVerdict,
 ) {
+	const { lower, upper } = interval ?? {};
 	return [
 		{ text: condition },
 		reference(referenceMean),
 		{ text: rateText(subjectMean) },
-		{ text: deltaText(interval?.lower) },
+		{ text: deltaText(lower) },
 		changeCell(estimate),
-		{ text: deltaText(interval?.upper) },
+		{ text: deltaText(upper) },
 		verdictCell(verdict),
 		{ text: rateText(detectable) },
 		{ text: excludedNote(excluded) },

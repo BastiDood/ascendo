@@ -17,12 +17,13 @@ export function cleanupLines(kinds: readonly Cleanup[], measured: Measured, pain
 		const { title, risk, loss } = CONSEQUENCES[kind];
 		const { bytes } = measured[kind];
 		const command = `asc clean ${kind}`.padEnd(COMMAND_WIDTH);
-		const size = (bytes === 0 ? 'Empty' : format(bytes)).padStart(SIZE_WIDTH);
 		if (bytes === 0) {
+			const size = 'Empty'.padStart(SIZE_WIDTH);
 			lines.push('', paint('dim', `  ${command}${size}  ${title}`));
 			continue;
 		}
 
+		const size = format(bytes).padStart(SIZE_WIDTH);
 		lines.push(
 			'',
 			`  ${paint('cyan', command)}${paint('bold', size)}  ${paint('bold', title)}`,

@@ -176,6 +176,8 @@ function withEntry(files: string, entry: UnknownRecord | undefined) {
 		: digestOpen({ files, entry: withoutMetadata(entry) });
 }
 
+const NO_READS: ReadonlyMap<string, ReadonlySet<string>> = new Map<string, ReadonlySet<string>>();
+
 /**
  * The digest of the shape of a scope and of the declared reads of its plugin. An adapter that
  * classifies the same files differently changes it. So does a declaration that reaches other files.
@@ -183,6 +185,7 @@ function withEntry(files: string, entry: UnknownRecord | undefined) {
  * matter. The full digest of an opaque plugin is in the chain key.
  */
 export function scopeDigest({ excerpts, roots, code }: ResolvedScope) {
+	const { programs = [], events = NO_READS, closures = NO_READS } = code ?? {};
 	return digestValue({
 		excerpts: excerpts
 			.map(({ path, part, activation }) => ({
@@ -201,9 +204,9 @@ export function scopeDigest({ excerpts, roots, code }: ResolvedScope) {
 			.sort(({ key: a }, { key: b }) => ascending(a, b)),
 		opaque: code === null,
 		roots: roots.map(({ marker, path }) => ({ marker, path })).sort(compareRoots),
-		programs: code === null ? [] : code.programs.toSorted(ascending),
-		events: code === null ? [] : reachedBy(code.events),
-		reads: code === null ? [] : reachedBy(code.closures),
+		programs: programs.toSorted(ascending),
+		events: reachedBy(events),
+		reads: reachedBy(closures),
 	});
 }
 

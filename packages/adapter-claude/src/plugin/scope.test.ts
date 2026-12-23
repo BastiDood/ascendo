@@ -852,11 +852,12 @@ interface Options {
 }
 
 function pluginOf(
-	{ documents = {}, manifests = {}, others = [], settings }: Files,
+	{ documents = {}, manifests = {}, others = [], settings = {} }: Files,
 	{ directory = 'probe', entry, hooks = [] }: Options = {},
 ) {
 	const paths = [...others, ...Object.keys(manifests), ...Object.keys(documents)];
-	if (typeof settings !== 'undefined') paths.push('settings.json');
+	const { length } = Object.keys(settings);
+	if (length > 0) paths.push('settings.json');
 
 	const plugin = {
 		name: 'probe',
@@ -864,7 +865,7 @@ function pluginOf(
 		paths: paths.toSorted(),
 		manifests: new Map(Object.entries(manifests)),
 		hooks,
-		settings: settings ?? {},
+		settings,
 		documents: new Map(
 			Object.entries(documents).map(([path, document]) => {
 				const { attributes } = document;

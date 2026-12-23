@@ -191,15 +191,21 @@ export function permissionProfile(
 	roots: readonly string[],
 	agent?: Pick<CodexSettings, 'allowedDomains'>,
 ) {
+	let workspace = 'read';
+	let hosts: readonly string[] = [];
+	if (typeof agent !== 'undefined') {
+		workspace = 'write';
+		hosts = hostsOf(agent.allowedDomains);
+	}
+
 	const profile: JsonObject = {
 		filesystem: {
 			':minimal': 'read',
-			':workspace_roots': typeof agent === 'undefined' ? 'read' : 'write',
+			':workspace_roots': workspace,
 			':tmpdir': 'write',
 			...Object.fromEntries(roots.map(root => [join(root, ...CACHE), 'read'])),
 		},
 	};
-	const hosts = hostsOf(agent?.allowedDomains);
 	if (hosts.length > 0) {
 		profile.network = {
 			enabled: true,

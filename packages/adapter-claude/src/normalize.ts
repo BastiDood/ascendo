@@ -622,12 +622,11 @@ class ThreadIndex {
 	 * name has none.
 	 */
 	inputMarks({ threadId }: MessageSource, { origin }: MessageEntry['origin']) {
-		if (typeof origin?.from === 'string') return { sender: origin.from };
-		if (typeof origin?.runId === 'string') {
-			return this.#runs.get(origin.runId) ?? { sender: origin.runId };
-		}
+		const { from, runId, kind } = origin ?? {};
+		if (typeof from === 'string') return { sender: from };
+		if (typeof runId === 'string') return this.#runs.get(runId) ?? { sender: runId };
 		if (typeof threadId === 'undefined') return {};
-		if (threadId === this.#main) return origin?.kind === 'human' ? PROMPT : {};
+		if (threadId === this.#main) return kind === 'human' ? PROMPT : {};
 		if (this.#prompted.has(threadId)) return {};
 
 		this.#prompted.add(threadId);

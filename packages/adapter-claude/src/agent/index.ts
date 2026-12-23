@@ -1,5 +1,5 @@
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk';
-import type { AgentOutcome, AgentRun } from '@ascendo/core/harness';
+import type { AgentOutcome, AgentRun, History } from '@ascendo/core/harness';
 import type { Writable } from 'type-fest';
 
 import { secretOf } from '#credentials.ts';
@@ -7,7 +7,7 @@ import { runSession, sessionSettings, type Sandbox, type SessionOptions } from '
 import { agentOptions } from '#settings.ts';
 
 import { invokedOf } from './invoked.ts';
-import { completeLog, readMissed, type MissedMessage } from './missed.ts';
+import { completeLog, readMissed, type MissedContext, type MissedMessage } from './missed.ts';
 import { lostReasoning } from './reasoning.ts';
 import { listHistories, movedWorkspace, writeHistory } from './recording.ts';
 import { exposeServers } from './servers.ts';
@@ -64,20 +64,20 @@ export async function runAgent(
 
 	const session = await runSession(run);
 	const started = session.init?.session_id;
-	const histories = typeof started === 'undefined' ? [] : await listHistories(home, started);
-
-	const missed =
-		typeof started === 'undefined'
-			? []
-			: await readMissed({
-					session: started,
-					histories,
-					started: session.started,
-					streamed: new Set([
-						session.prompt,
-						...session.messages.values().map(({ uuid }) => uuid),
-					]),
-				});
+	let histories: readonly History[] = [];
+	let missed: readonly (MissedContext | MissedMessage)[] = [];
+	if (typeof started !== 'undefined') {
+		histories = await listHistories(home, started);
+		missed = await readMissed({
+			session: started,
+			histories,
+			started: session.started,
+			streamed: new Set([
+				session.prompt,
+				...session.messages.values().map(({ uuid }) => uuid),
+			]),
+		});
+	}
 	if (missed.length > 0) await completeLog(raw, missed, secretOf(sandbox.credentials));
 
 	// Several readers walk the messages.

@@ -53,21 +53,26 @@ export function groupsOf({ verdicts, pin }: Report) {
 			compares: COMPARED,
 			verdicts,
 		},
-		{
-			key: 'pin-baseline',
-			title: 'Change without the Plugin',
-			scope: conditionLabel('baseline'),
-			compares: PINNED_TO_CURRENT,
-			verdicts: pin?.baseline ?? [],
-		},
-		{
-			key: 'pin-plugin',
-			title: 'Change with the Plugin',
-			scope: conditionLabel('plugin'),
-			compares: PINNED_TO_CURRENT,
-			verdicts: pin?.plugin ?? [],
-		},
 	];
+	if (typeof pin !== 'undefined') {
+		groups.push(
+			{
+				key: 'pin-baseline',
+				title: 'Change without the Plugin',
+				scope: conditionLabel('baseline'),
+				compares: PINNED_TO_CURRENT,
+				verdicts: pin.baseline,
+			},
+			{
+				key: 'pin-plugin',
+				title: 'Change with the Plugin',
+				scope: conditionLabel('plugin'),
+				compares: PINNED_TO_CURRENT,
+				verdicts: pin.plugin,
+			},
+		);
+	}
+
 	// Each list of verdicts already runs from the targets to the canaries.
 	return groups.filter(({ verdicts }) => verdicts.length > 0);
 }

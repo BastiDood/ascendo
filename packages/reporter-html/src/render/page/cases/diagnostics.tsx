@@ -179,8 +179,12 @@ export function diagnosticsOf(
 	]) {
 		if (errors === 0) continue;
 
-		const condition = source === 'Current' ? 'Plugin' : source;
-		const prefix = source === 'Current' ? '' : `${source} `;
+		let condition = 'Plugin';
+		let prefix = '';
+		if (source !== 'Current') {
+			condition = source;
+			prefix = `${source} `;
+		}
 
 		findings.push({
 			...kinds.errors,
@@ -403,6 +407,7 @@ export function ComparisonTable({
 							}
 
 							const historical = policy !== 'minPassRateChange';
+							const compared = historical ? PINNED_TO_CURRENT : COMPARED;
 							return (
 								<tr class={cn(FACET_ROW, 'sm:h-auto sm:min-h-8')}>
 									<th scope="row" class="text-left font-normal whitespace-normal">
@@ -416,10 +421,10 @@ export function ComparisonTable({
 									<td
 										class="pl-4 text-left"
 										data-label="Comparison"
-										aria-label={historical ? PINNED_TO_CURRENT : COMPARED}
+										aria-label={compared}
 									>
 										<Badge class={cn(TONE_NEUTRAL, 'bg-muted')}>
-											{historical ? PINNED_TO_CURRENT : COMPARED}
+											{compared}
 										</Badge>
 									</td>
 									<td

@@ -174,10 +174,17 @@ async function sessionCuts(
 	const cuts: Cut[] = [];
 	for (const id of new Set([...harnesses.keys(), ...listed])) {
 		const own = harnesses.get(id);
-		const store = own?.store ?? new Store(root, id);
+		let store: Store;
 		// A harness that the configuration no longer lists keeps nothing.
-		// oxlint-disable-next-line no-await-in-loop -- one harness at a time bounds the open files
-		const kept = typeof own === 'undefined' ? NOTHING : await keptSessions(own, scope);
+		let kept = NOTHING;
+		if (typeof own === 'undefined') {
+			store = new Store(root, id);
+		} else {
+			({ store } = own);
+			// oxlint-disable-next-line no-await-in-loop -- one harness at a time bounds the open files
+			kept = await keptSessions(own, scope);
+		}
+
 		// oxlint-disable-next-line no-await-in-loop -- one harness at a time bounds the open files
 		const chains = await chainCuts(store, kept);
 		cuts.push(...chains);

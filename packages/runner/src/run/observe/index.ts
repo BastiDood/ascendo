@@ -77,16 +77,20 @@ export function excerptIndexOf(
 	for (const { path, part, activation } of excerpts) {
 		const id = `${plugin}:${part}:${path}` as const;
 
-		// The chain key covers a surface excerpt. A mention of it observes nothing.
-		if (activation?.surface !== true) byPath.getOrInsertComputed(path, () => []).push(id);
-		if (typeof activation !== 'undefined') activations.set(id, activation);
+		if (typeof activation !== 'undefined') {
+			activations.set(id, activation);
+			// The chain key covers a surface excerpt. A mention of it observes nothing.
+			if (activation.surface) continue;
+		}
+		byPath.getOrInsertComputed(path, () => []).push(id);
 	}
 
+	const { closures, events } = code ?? {};
 	return {
 		excerpts: byPath,
 		activations,
-		programs: excerptsOf(code?.closures),
-		events: excerptsOf(code?.events),
+		programs: excerptsOf(closures),
+		events: excerptsOf(events),
 	} satisfies ExcerptIndex;
 
 	/** The code of an opaque plugin reaches nothing that a session could observe apart. */
