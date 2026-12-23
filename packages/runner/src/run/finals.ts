@@ -24,7 +24,7 @@ export class FinalWorkspaces {
 	}
 
 	/** The caller disposes of the workspace after its last reader. */
-	async open(entry: StoredEntry, start: Start, disposables: AsyncDisposableStack) {
+	async open(disposables: AsyncDisposableStack, start: Start, entry: StoredEntry) {
 		const from = await this.startOf(start);
 		if (entry.evidence?.changes.length === 0 && typeof from === 'string') return from;
 

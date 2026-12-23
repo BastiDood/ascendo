@@ -9,7 +9,6 @@ import { expect, test } from 'vitest';
 import { createTemplate, ServerDatabase } from '#run/database.ts';
 import { sessionPathsOf } from '#run/homes.ts';
 import { readDatabase, writeDatabases as writeWorlds } from '#run/snapshot.ts';
-import { createTrace } from '#run/trace/index.ts';
 
 import { databaseEvidence, projectDatabases, writeDatabases } from './databases.ts';
 import { prepareEvidence } from './judge.ts';
@@ -77,13 +76,13 @@ test('the final library retains Turn mutations and combined schema sources of a 
 		databases: evidence,
 		directory,
 		restore: text => text,
-		trace: createTrace({
+		session: {
 			session: { errors: [] },
 			main: 'root',
 			transcript: [],
 			agents: [],
 			gaps: [],
-		}),
+		},
 	});
 	const { cwd } = await shared.paths();
 

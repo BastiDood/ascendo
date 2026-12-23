@@ -2,7 +2,6 @@ import type { ToolStep } from '@ascendo/core';
 import { expect, test } from 'vitest';
 
 import { StoredAgent, StoredStep } from '#run/evidence/schema.ts';
-import { createTrace } from '#run/trace/index.ts';
 
 import { SESSION_SCHEMA, STEP_SCHEMA } from './schema.ts';
 import { indexSession } from './session.ts';
@@ -21,14 +20,14 @@ test('the index names each agent without its steps and each cut output', () => {
 
 	const agents = [{ id: 'main', skills: [], horizons: [{ order: 2, agents: { child: 1 } }] }];
 	const gaps = [{ kind: 'missing-transcript', agentId: 'child' }] as const;
-	const trace = createTrace({
+	const session = {
 		session: { errors: [] },
 		main: 'main',
 		transcript: [CUT],
 		agents,
 		gaps,
-	});
-	expect(indexSession(trace, { available: true, value: {} })).toMatchObject({
+	};
+	expect(indexSession(session, { available: true, value: {} })).toMatchObject({
 		current: { session: { errors: [] }, main: 'main', agents, gaps, truncated: [3] },
 	});
 });

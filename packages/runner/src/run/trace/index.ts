@@ -3,7 +3,7 @@ import type { Writable } from 'type-fest';
 
 export const NORMALIZATION_VERSION = 6;
 
-interface TraceInput {
+export interface TraceInput {
 	readonly session: SessionInfo;
 	readonly main?: string | undefined;
 	readonly transcript: readonly Step[];

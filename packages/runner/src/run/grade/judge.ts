@@ -4,7 +4,7 @@ import { basename, join } from 'node:path';
 import { Memo } from '@ascendo/adapter/memo';
 import { redactValue } from '@ascendo/adapter/redact';
 import { once, settleAll } from '@ascendo/adapter/settle';
-import { AscendoError, type Trace } from '@ascendo/core';
+import { AscendoError } from '@ascendo/core';
 import type { Scheduling } from '@ascendo/core/harness';
 import { VoteVerdict as Verdict } from '@ascendo/reporter';
 import type { Except, JsonObject } from 'type-fest';
@@ -25,7 +25,7 @@ import {
 } from '#run/session.ts';
 import type { HarnessSettings } from '#run/settings.ts';
 import { TemporaryDirectory } from '#run/temporary.ts';
-import { NORMALIZATION_VERSION } from '#run/trace/index.ts';
+import { NORMALIZATION_VERSION, type TraceInput } from '#run/trace/index.ts';
 
 import { writeDatabases, type DatabaseProjection } from './databases.ts';
 import {
@@ -122,7 +122,7 @@ export interface JudgeSession extends Vote {
 interface JudgeInputs extends Evidence {
 	readonly databases: DatabaseProjection;
 	readonly target: SessionPaths;
-	readonly trace: Trace;
+	readonly session: TraceInput;
 }
 
 export type PreparedEvidence = ReturnType<typeof prepareEvidence>;
@@ -130,14 +130,14 @@ export type PreparedEvidence = ReturnType<typeof prepareEvidence>;
 /** Only the first scheduled Vote needs to stage files. */
 export function prepareEvidence(
 	directories: AsyncDisposableStack,
-	{ target, trace, databases, ...source }: JudgeInputs,
+	{ target, session, databases, ...source }: JudgeInputs,
 ) {
 	return {
 		schemaPrompt: databases.schemaPrompt,
 		paths: once(async () => {
 			await emptySessionDirectories(directories, target);
 			await settleAll([
-				stageEvidence(target.cwd, source, indexSession(trace, databases.databases)),
+				stageEvidence(target.cwd, source, indexSession(session, databases.databases)),
 				writeDatabases(target.cwd, databases),
 			]);
 			return target;

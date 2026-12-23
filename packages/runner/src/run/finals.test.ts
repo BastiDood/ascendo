@@ -33,13 +33,13 @@ test('puts the final workspace together from the start and the changes of each s
 	const finals = new FinalWorkspaces(join(temp.path, 'finals'));
 	const recorded = entry('turn', turn, [{ path: 'docs/made.md', status: 'created' }]);
 	await using opened = new AsyncDisposableStack();
-	const middle = await finals.open(recorded, world, opened);
+	const middle = await finals.open(opened, world, recorded);
 	const start = turnStart(recorded, world);
 	const changes: WorkspaceChange[] = [
 		{ path: 'edited.md', status: 'modified' },
 		{ path: 'gone.md', status: 'deleted' },
 	];
-	const final = await finals.open(entry('run', run, changes), start, opened);
+	const final = await finals.open(opened, start, entry('run', run, changes));
 
 	const ctx = {
 		runtime: 'claude',
@@ -102,7 +102,7 @@ test('a file and a directory can trade places', async () => {
 	]);
 
 	await using opened = new AsyncDisposableStack();
-	const final = await new FinalWorkspaces(join(temp.path, 'finals')).open(swapped, world, opened);
+	const final = await new FinalWorkspaces(join(temp.path, 'finals')).open(opened, world, swapped);
 	const files = await readdir(final, { recursive: true });
 	expect(files.sort()).toStrictEqual(['a', 'b', join('b', 'new.md')]);
 });
@@ -116,7 +116,7 @@ test('refuses a stored change outside the workspace', async () => {
 
 	await using opened = new AsyncDisposableStack();
 	await expect(
-		finals.open(escaping, { kind: 'world', world: [], digest: 'start' }, opened),
+		finals.open(opened, { kind: 'world', world: [], digest: 'start' }, escaping),
 	).rejects.toThrow('outside the workspace');
 });
 

@@ -123,11 +123,10 @@ async function evaluate(graded: GradeTarget) {
 	const { job, invocation, entry } = graded;
 	const { judges, graders } = job.subject;
 	await using resources = new AsyncDisposableStack();
-	// The judges and the code graders read the same trace.
-	const session = once(readSession.bind(null, graded));
+	const session = once(readSession.bind(null, resources, graded));
 	const evidence = once(async () => prepareEvidence(resources, await judgeInputs(graded)));
 	// Only a code grader that runs needs databases. They close when every grade settles.
-	const context = once(openContext.bind(null, graded, session, resources));
+	const context = once(openContext.bind(null, resources, graded, session));
 
 	const [judging, checking] = await Promise.allSettled([
 		collectGrades(judges.map(judgeSession.bind(null, graded, evidence))),
@@ -165,38 +164,35 @@ async function evaluate(graded: GradeTarget) {
 
 	async function judgeInputs({ start, snapshots }: GradeTarget) {
 		const { directory, ddl } = evidenceOf(entry);
-		const { finals, restore } = invocation;
-		const [{ trace }, databases, workspace] = await Promise.all([
+		const [shared, databases] = await Promise.allSettled([
 			session(),
 			databaseEvidence({
 				ddl,
 				world: start.world,
 				snapshots,
 			}),
-			finals.open(entry, start, resources),
 		]);
+		const { input, workspace } = settledValue(shared);
 		return {
 			directory,
 			workspace,
-			restore,
+			restore: invocation.restore,
 			target: judgePathsOf(invocation, entry),
-			databases,
-			trace,
+			databases: settledValue(databases),
+			session: input,
 		};
 	}
 }
 
 async function openContext(
+	disposables: AsyncDisposableStack,
 	{ invocation: { runtime, servers: suite, finals }, snapshots, entry, start }: GradeTarget,
 	session: () => Promise<GradedSession>,
-	disposables: AsyncDisposableStack,
 ) {
 	const { changes } = evidenceOf(entry);
-	const [{ trace, servers }, root, origin] = await Promise.all([
-		session(),
-		finals.open(entry, start, disposables),
-		finals.startOf(start),
-	]);
+	const [shared, origin] = await Promise.allSettled([session(), finals.startOf(start)]);
+	const { input, workspace, servers } = settledValue(shared);
+	const from = settledValue(origin);
 	const images = await Promise.all(
 		servers.map(async id => [id, await snapshots.get(id)] as const),
 	);
@@ -212,8 +208,8 @@ async function openContext(
 
 	return {
 		runtime,
-		trace,
-		workspace: workspaceOf(start, root, changes, origin),
+		trace: createTrace(input),
+		workspace: workspaceOf(start, workspace, changes, from),
 		db: Object.fromEntries(databases),
 	} satisfies GradeContext;
 }
@@ -314,10 +310,18 @@ async function readOrFill<Value extends JsonValue>(
 
 type GradedSession = Awaited<ReturnType<typeof readSession>>;
 
-async function readSession({ invocation: { restore }, entry }: GradeTarget) {
+/** Both kinds of Grader read the same Session. Only a Code Grader needs a Trace. */
+async function readSession(
+	resources: AsyncDisposableStack,
+	{ invocation: { restore, finals }, entry, start }: GradeTarget,
+) {
 	const { directory } = evidenceOf(entry);
-	const { servers, ...session } = await readEvidence(directory, restore);
-	return { servers, trace: createTrace(session) };
+	const [evidence, workspace] = await Promise.allSettled([
+		readEvidence(directory, restore),
+		finals.open(resources, start, entry),
+	]);
+	const { servers, ...input } = settledValue(evidence);
+	return { servers, input, workspace: settledValue(workspace) };
 }
 
 /** The votes on one session share these directories. */
