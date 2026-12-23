@@ -34,7 +34,9 @@ A Harness that judges its own Runs shares its model settings with its Votes. A c
 
 ## Comparisons
 
-The Pin keeps each available Grader's completed Run count, pass count, and score total per Condition. A matching Case definition and Grader ID allow the report to compare Plugin Effects. Each value in Changes Since Pin subtracts the pinned Plugin Effect from the current one. This comparison affects no Verdict. It can block the command when a Grader requirement limits the Drop. Missing tallies leave descriptive comparisons unavailable. Enforcement against a Pin requires a matched Case and the required completed Grader tallies in the selected Pin. A missing reference or tally is unresolved evidence.
+Pin format `3` keeps a tally for each Grader in each Condition. The fields `runs`, `passes`, and `total` count Completed Runs, their passes, and their score total. The optional `unavailable` counts Completed Runs where the Grader could give no result. Each such Run contributes zero to the total. The optional `errored` records the number of errored Runs in `runs` and the number that established a Grader failure in `failures`. A tally can consist entirely of errored Runs.
+
+A matching Case definition and Grader ID allow the report to compare Plugin Effects. Descriptive comparisons use Completed Runs. Enforcement uses all planned Runs. Each Unavailable result and each errored Run without a confirmed failure widens the range of possible pass rates. The lower bound counts only confirmed passes. The upper bound also counts those unknown outcomes as passes. A Change subtracts the upper reference bound from the lower current bound and the lower reference bound from the upper current bound. This applies both to the Plugin Condition and to the Plugin Effect. A missing Pin, an unmatched Case, or a missing required tally leaves the requirement Unresolved. Enforcement affects no Verdict.
 
 The Plugin tally can also hold the counts of passed and finished Runs and the breakdown by Trigger. These support Case diagnostics. A tally without them still contributes to the Verdict.
 
@@ -66,7 +68,7 @@ For the Plugin Condition of each Case, the Pin holds the union of the Observatio
 
 A conflict has these effects:
 
-- `asc run` prints it before any Session. A Pin conflict alone gives exit code 5. Stops, failed Grader requirements, regressions, and unresolved evidence take precedence.
+- `asc run` prints it before any Session. A Pin conflict alone gives exit code 5. Stops, failed Grader requirements, regressions, and Unresolved Evidence take precedence.
 - `asc pin set` fails on promotion and writes no Pin.
 - The message gives the order that keeps every comparison: restore the pinned Plugin, run and pin the changed Cases, and then reapply the Plugin change.
 - To accept a new reference without a comparison, the author removes only `+current` before pinning the accepted report. The previous snapshots remain available.

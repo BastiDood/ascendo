@@ -6,10 +6,12 @@ The reporter contract validates decoded report data. Reporters and frontends con
 
 ## Command Outcome
 
-The command outcome reads the reports of the selected Harnesses. It checks for an interrupt, another stop, a failed Grader requirement or Turn assertion, a Plugin regression against a Pin, unresolved evidence, and a Pin conflict in that order. A stopped Harness reports no regression. It retains the findings of each Harness even when another finding determines the outcome.
+The command outcome reads the reports of the selected Harnesses. It checks for an interrupt, another stop, a failed Grader requirement or Turn Assertion, a Plugin regression against a Pin, Unresolved Evidence, and a Pin conflict in that order. A stopped Harness reports no regression. It retains the findings of each Harness even when another finding determines the outcome.
 
 A report with a Pin conflict holds `pinConflict`. It identifies the Harness, the ID of the pinned report, the Pin file relative to the project root, the affected Cases and Plugins, and the files that they share. The saved report therefore carries the same evidence for the command outcome as the live Invocation.
 
 ## Turn Assertions
 
-The optional `turnAssertions` section lists each checked Recording by Turn, Condition, and Session ID. Each check reports `PASS`, `FAIL`, or `ERROR` with the available rationale or Votes. `blocked` lists the Case IDs that cannot resume that Recording. A blocked Case fails the command and prevents pinning. The report lists affected Roles in `incompleteRoles`. It lists every Role there when a stop ended the Harness before its first Run. These Roles have no aggregate or Verdict. Their completed Case results remain available.
+Each Code Grader reports the original `value` beside `score`. A Boolean records a decision. A number records a measurement. A null records Unavailable. The score must agree with that value. A Grader summary counts Unavailable results separately. An Unresolved requirement retains its possible range when the tallies exist.
+
+The optional `turnAssertions` section lists each checked Recording by Turn, Condition, and Session ID. Each check reports `PASS`, `FAIL`, `UNAVAILABLE`, or `ERROR` with the available rationale or Votes. `blocked` lists the Case IDs that cannot resume that Recording. A blocked Case fails the command and prevents pinning. The report lists affected Roles in `incompleteRoles`. It lists every Role there when a stop ended the Harness before its first Run. These Roles have no aggregate or Verdict. Their completed Case results remain available.

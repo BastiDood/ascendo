@@ -69,10 +69,10 @@ The first matching row across all Harnesses decides the exit code. The report ke
 | ----- | ------------------------------------------------------------------------------------------ |
 | `130` | Ctrl+C interrupted the Invocation.                                                         |
 | `1`   | A command failed or a stop ended a Harness.                                                |
-| `3`   | A Grader requirement or a Turn assertion failed. Absolute Plugin failure limits count too. |
+| `3`   | A Grader requirement or a Turn Assertion failed. Absolute Plugin failure limits count too. |
 | `2`   | A Role of the Plugin Condition is `REGRESSED` against the Pin.                             |
-| `4`   | Required Grader evidence is unresolved or a selected Case has no completed Plugin Run.     |
+| `4`   | Required Grader Evidence is Unresolved or a selected Case has no completed Plugin Run.     |
 | `5`   | A Pin conflict remains.                                                                    |
 | `0`   | None of the above.                                                                         |
 
-The checks apply to both Modes and to subsets. A failed Grader in a Baseline Run alone never changes the exit code. A failed Turn assertion does so in either Condition.
+The checks apply to both Modes and to subsets. A failed Grader in a Baseline Run alone never changes the exit code. A failed Turn Assertion does so in either Condition.

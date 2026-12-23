@@ -48,7 +48,7 @@ The App keeps one state. Each host message is an event that one pure function tu
 
 The server offers `run_suite` on modern connections. Declare the `io.modelcontextprotocol/tasks` extension on each request. Choose `lite` for the first Wave or `full` for all required Waves. Omit `refresh` to reuse unchanged evidence. Set it to `baseline`, `plugin`, or `all` to replace evidence. Harnesses use the server process environment. Sessions can incur usage charges.
 
-Pass the returned `taskId` to `tasks/get`. While the Task is `working`, `statusMessage` shows the latest progress across Harnesses. The total changes when more Runs are planned or when a Turn assertion blocks a Case. Each change updates the message even if no Run finished. Polling can skip intermediate updates.
+Pass the returned `taskId` to `tasks/get`. While the Task is `working`, `statusMessage` shows the latest progress across Harnesses. The total changes when more Runs are planned or when a Turn Assertion blocks a Case. Each change updates the message even if no Run finished. Polling can skip intermediate updates.
 
 A `completed` Task carries the Tool result. Its `structuredContent.outcome` records the Invocation outcome independently of the Task status. Each entry in `reports` includes the Harness, report ID, local JSON path, enforcement counts, regressions, Pin conflict indicator, and any stop reason. A stopped Harness does not discard another Harness's report. If the Invocation cannot produce a result, the completed Tool result has `isError` set to `true`.
 

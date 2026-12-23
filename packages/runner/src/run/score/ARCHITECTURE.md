@@ -1,23 +1,23 @@
 # Scoring
 
-This subsystem turns the Grader scores of the Runs into scores, Verdicts, and the plan of the Waves. It reads only completed Runs.
+This subsystem turns the Grader scores of the Runs into scores, Verdicts, and the plan of the Waves. It reads only Completed Runs.
 
 ## Scores
 
-- A Grader score is a number from 0 to 1. Presets and Judges return 0 or 1. A Judge returns 1 when more than half of its Votes are `PASS`. A tie therefore fails.
+- A Grader score is a number from 0 to 1. An Assertion scores one for Pass and zero for Fail or Unavailable. An available Metric keeps its value. An Unavailable Metric scores zero. The summary counts Unavailable results separately. A Judge returns 1 when more than half of its Votes are `PASS`. A tie therefore fails.
 - The Run score is the weighted mean of the Grader scores.
-- A Grader with `zeroOnFailure: true` sets the Run Score to 0 if it scores below 1. `maxFailureRate` alone leaves the weighted mean and pass unchanged. A zero-weight check can therefore flag a Case whose Runs all passed.
+- A Grader with `zeroOnFailure: true` sets the Run Score to 0 if it scores below 1. Enforcement alone leaves the weighted mean and pass unchanged. A zero-weight check can therefore flag a Case whose Runs all passed.
 - A Grader passes in a Run when its score is at or above the threshold of 1. A Run passes when its score is at or above the threshold.
-- A Run counts when its Session completed without errors. The summaries count only completed Runs. An errored Run is graded and reported. No summary counts it.
+- A Run counts when its Session completed without errors. The summaries count only Completed Runs. An errored Run is graded and reported. No summary counts it.
 - The report gives the mean score, pass@k, and pass^k of each Grader, each Case, and each Role. pass^k measures reliability: the chance that $k$ Runs all pass.
 - The report gives the Wilson interval of the pass rate of each Condition of each Case.
-- The aggregates of a Role count only the Cases with at least one completed Run. A Case whose Sessions all error does not enter the mean as a 0 that no Run produced. It does not empty pass@k either. The report lists the left-out Cases in `excluded`. A summary without a completed Run has no `mean`.
+- The aggregates of a Role count only the Cases with at least one Completed Run. A Case whose Sessions all error does not enter the mean as a 0 that no Run produced. It does not empty pass@k either. The report lists the left-out Cases in `excluded`. A summary without a Completed Run has no `mean`.
 
 ## Verdicts
 
-The report of either Mode gives one Verdict for each complete Role that has a Case. A Role is incomplete when a failed Turn assertion blocks one of its Cases or when a stop comes before any Run. The Verdict compares the mean Run scores of the Conditions, not the pass rates. A Run score keeps partial credit. It carries more information than a pass. `weight` and `zeroOnFailure` decide how much each Grader counts.
+The report of either Mode gives one Verdict for each complete Role that has a Case. A Role is incomplete when a failed Turn Assertion blocks one of its Cases or when a stop comes before any Run. The Verdict compares the mean Run scores of the Conditions, not the pass rates. A Run score keeps partial credit. It carries more information than a pass. `weight` and `zeroOnFailure` decide how much each Grader counts.
 
-For Case $i$ of a Role, let $\bar s^{\text{plugin}}_i$ and $\bar s^{\text{baseline}}_i$ be the mean scores of its completed Runs in each Condition. A Case without a completed Run in each Condition leaves the Verdict. The report lists it in `excluded`. The difference of Case $i$ is:
+For Case $i$ of a Role, let $\bar s^{\text{plugin}}_i$ and $\bar s^{\text{baseline}}_i$ be the mean scores of its Completed Runs in each Condition. A Case without a Completed Run in each Condition leaves the Verdict. The report lists it in `excluded`. The difference of Case $i$ is:
 
 $$d_i = \bar s^{\text{plugin}}_i - \bar s^{\text{baseline}}_i$$
 
@@ -74,7 +74,7 @@ When Cases share a first Turn, use a bound that allows arbitrary dependence with
 2. **Choose nonnegative factors.** A factor of one represents no change. A linear factor $1+S_g/c$ lets the expectation depend only on the expected total. Its minimum is $1-M/c$. Markov's inequality needs a nonnegative product. Taking $c\ge M$ ensures that every factor is nonnegative.
 3. **Cover several sensitivities.** At $c=M$ a complete loss in a largest group erases the evidence for a gain. Larger scales soften that loss but also weaken evidence from gains. Each variance is at most $E[S_g^2]\le M^2$. Independence bounds the standard deviation of the sum by $M\sqrt G$. Doubling from $M$ reaches that reference in logarithmically many steps. Number the scales from $j=0$. The spacing and stopping point are engineering choices.
 4. **Budget for both directions and every scale.** Equal protection in both directions gives each tail half the 5% risk. Favor sensitivity to consistent gains or losses at the smallest scale. Reserve a decreasing fraction of each tail for later scales without changing earlier allocations. Reserving half, then a third, then a quarter of the original budget gives consecutive differences $1/(j+1)-1/(j+2)$. They telescope to at most one. This schedule is a choice. The union bound only requires the sum of the prespecified allowances to fit the budget.
-5. **Intersect across scales and span across methods.** The union bound controls any miss across scales and tails. When all scales cover the mean, their intersection retains it. Take the highest lower endpoint and lowest upper endpoint. Newcombe guards against few completed Runs. It has no joint allocation for tightening this intersection. Spanning both intervals preserves the full bound across starts. The paired interval assumes independent Cases and adds no protection required by this argument.
+5. **Intersect across scales and span across methods.** The union bound controls any miss across scales and tails. When all scales cover the mean, their intersection retains it. Take the highest lower endpoint and lowest upper endpoint. Newcombe guards against few Completed Runs. It has no joint allocation for tightening this intersection. Spanning both intervals preserves the full bound across starts. The paired interval assumes independent Cases and adds no protection required by this argument.
 
 ### Derivation
 
@@ -88,14 +88,14 @@ $$B_c(S,a_j)=\frac{Gc}{N}\left[(a_j P_c)^{1/G}-1\right],\qquad [B_c(S,a_j),-B_c(
 
 If all counted Cases share one start, return the full range $[-1,1]$. For multiple starts, clip the intersection to that range. Calculate the product in log space to avoid overflow.
 
-The fixed-sample bound needs independent starts and fixed group membership. It does not require equally distributed starts. With complete Runs and exchangeable Attempt vectors within each start, the same bound applies across both Waves. At each Run index, collect all Case differences for a start into one vector. Given the unordered sample of $k$ vectors, exchangeability makes the last vector uniform among them. Its removal leaves a mean whose conditional expectation equals the current mean. Across independent starts the conditional expectation of the product also stays fixed. The products therefore form a nonnegative reverse martingale. The reverse Ville inequality thus bounds the maximum product over the possible Run counts. This argument also applies to independent exchangeable streams of completed Runs with fixed, noninformative completion patterns and unchanged membership. It gives no guarantee for changing membership, informative errors, selection among edits, or dependence across starts. A selected Pin can also bias comparisons. Reusing a Recording supplies no new start.
+The fixed-sample bound needs independent starts and fixed group membership. It does not require equally distributed starts. With complete Runs and exchangeable Attempt vectors within each start, the same bound applies across both Waves. At each Run index, collect all Case differences for a start into one vector. Given the unordered sample of $k$ vectors, exchangeability makes the last vector uniform among them. Its removal leaves a mean whose conditional expectation equals the current mean. Across independent starts the conditional expectation of the product also stays fixed. The products therefore form a nonnegative reverse martingale. The reverse Ville inequality thus bounds the maximum product over the possible Run counts. This argument also applies to independent exchangeable streams of Completed Runs with fixed, noninformative completion patterns and unchanged membership. It gives no guarantee for changing membership, informative errors, selection among edits, or dependence across starts. A selected Pin can also bias comparisons. Reusing a Recording supplies no new start.
 
 Few starts can leave even a large observed gain inconclusive. For example, suppose a start yields a gain of 0.15 with probability $1/1.15$ and a loss of 1 otherwise. The expected gain is zero. Nine independent starts all gain 0.15 with probability $(1/1.15)^9$, well above 0.025. More Runs on those same starts cannot rule out that distribution.
 
 ## Flags
 
 - `SATURATED`: a Target whose Baseline mean score is at least 0.9. The Baseline Condition already passes it. The Plugin has no room to show a gain there. Its $d_i$ near 0 dilutes the gain of the other Targets.
-- `MISSED`: an expected Trigger did not fire in every completed Run of the Plugin Condition.
+- `MISSED`: an expected Trigger did not fire in every Completed Run of the Plugin Condition.
 
 ## Power
 
@@ -106,13 +106,13 @@ For independent Cases, the variance of a mean over $N$ Cases with $K$ Runs each 
 `full` runs each Role in at most two Waves. `lite` runs only the First Wave. The Roles of a Harness run their Waves side by side on the shared scheduler.
 
 1. The First Wave plans 3 Runs per Case, the usual trial count of skill benchmarks such as [SkillsBench](https://arxiv.org/abs/2602.12670). Three Runs estimate the Run noise of a Case well enough to size the Second Wave.
-2. The planner then reads the completed Runs of the Role once. A new plan stops if fewer than two Cases count, if the shared starts rule out the target, or if the planning interval against the Baseline Condition gives a detectable effect of at most 0.1.
+2. The planner then reads the Completed Runs of the Role once. A new plan stops if fewer than two Cases count, if the shared starts rule out the target, or if the planning interval against the Baseline Condition gives a detectable effect of at most 0.1.
 3. Otherwise, the planner predicts the union interval at more Runs per Case. The Second Wave goes to the fewest Runs whose prediction meets the target, or else to `maxRuns`.
-4. After the Second Wave, the Verdict reads every completed Run. No further Wave follows.
+4. After the Second Wave, the Verdict reads every Completed Run. No further Wave follows.
 
 No plan is stored. A Role never counts fewer Runs than every one of its Chains already holds, up to `maxRuns`. `lite` caps `maxRuns` at the First Wave. An edit of a Grader thus cannot drop Runs that an earlier Invocation paid for. The reason that the Waves stopped follows from the current scores.
 
-The First Wave serves as an internal pilot. Its completed Runs count toward the Verdict. The planner decides only once. Deciding again after every Wave would let the stop follow the estimate. That inflates the false Verdicts.
+The First Wave serves as an internal pilot. Its Completed Runs count toward the Verdict. The planner decides only once. Deciding again after every Wave would let the stop follow the estimate. That inflates the false Verdicts.
 
 Fast iteration on a Plugin rules out a separate pilot for choosing an inference method. An independent pilot would spend Sessions that cannot count toward the final comparison. The User would also wait for that choice before collecting fresh evidence. The First Wave can size the Second Wave. It cannot license a switch to whichever interval looks most favorable.
 
@@ -120,8 +120,8 @@ Simultaneous bounds for several candidate methods would require no extra pilot. 
 
 The prediction splits the variance of the $d_i$ into the spread between the Cases and the noise of the Runs. This is the method-of-moments estimate of a one-way random-effects model:
 
-- $v^{\text{plugin}}$ and $v^{\text{baseline}}$ are the variance of one Run score in each Condition: the mean sample variance over the Cases with at least two completed Runs in that Condition. Without such a Case, it is the bound $\mu(1 - \mu)$ of the pooled mean $\mu$. This bound only sizes the Waves. The Verdict never uses it.
-- $n_i$ is the number of completed Runs of Case $i$ in a Condition. With equal Run counts, the sum below is the mean noise of the Cases. With errored Runs, each Case adds the noise of its own Runs.
+- $v^{\text{plugin}}$ and $v^{\text{baseline}}$ are the variance of one Run score in each Condition: the mean sample variance over the Cases with at least two Completed Runs in that Condition. Without such a Case, it is the bound $\mu(1 - \mu)$ of the pooled mean $\mu$. This bound only sizes the Waves. The Verdict never uses it.
+- $n_i$ is the number of Completed Runs of Case $i$ in a Condition. With equal Run counts, the sum below is the mean noise of the Cases. With errored Runs, each Case adds the noise of its own Runs.
 
 $$\hat\sigma^2_{\text{between}} = \max\left(0,\ s_d^2 - \frac{1}{N} \sum_i \left(\frac{v^{\text{plugin}}}{n^{\text{plugin}}_i} + \frac{v^{\text{baseline}}}{n^{\text{baseline}}_i}\right)\right)$$
 
@@ -148,7 +148,7 @@ The Waves of a Role stop for one of four reasons:
 | `max-runs`    | The Role reached `maxRuns`. More Runs would meet the target.                                                |
 | `needs-cases` | Too few Cases count, shared starts rule out the target, or the Role hit `maxRuns` with no viable Run count. |
 
-A Role that misses the target also names `needed` when the interval with endless Runs reaches the target: the fewest Runs per Case whose prediction reaches it, computed with the spread of every completed Run. `max-runs` always names it. Without it, the Waves of a Role at `maxRuns` stop with `needs-cases`. `needed` only informs the reader. No Wave runs it.
+A Role that misses the target also names `needed` when the interval with endless Runs reaches the target: the fewest Runs per Case whose prediction reaches it, computed with the spread of every Completed Run. `max-runs` always names it. Without it, the Waves of a Role at `maxRuns` stop with `needs-cases`. `needed` only informs the reader. No Wave runs it.
 
 The stop reads only the width of the interval, never the Verdict. The Runs of a Role count planned Attempts, errored ones included. The Second Wave never runs an errored Attempt again. It starts at the next Attempt number.
 
@@ -170,7 +170,7 @@ A cluster-robust variance estimate (CR1) uses the observed spread across starts.
 
 A separate diagnostic covers ten Turns followed by a graded Case. Split 512 Cases evenly across 1, 8, 64, or 128 independent starts. For $b$ branches per start the last $\log_2 b$ Turns each offer two paths. Each Condition independently records a successful first Turn with probability 0.8. Each later Turn succeeds with probability 0.99 given a successful parent. Failure propagates to the whole subtree. Each Run after a successful history passes independently with probability 0.8.
 
-Each layout uses 2,000 synthetic Suites per setting. The Plugin either leaves all probabilities unchanged or raises one probability from 0.8 to 0.96. Changing the opening or the final reply gives the same expected Effect of about 0.117. At 128 starts the Verdict detects the opening gain in 681 Suites and the reply gain in 340. At one start every Verdict is `INCONCLUSIVE`. Ignoring ancestry on the same completed Runs gives 652 false `IMPROVED` Verdicts in the 2,000 Suites without a gain.
+Each layout uses 2,000 synthetic Suites per setting. The Plugin either leaves all probabilities unchanged or raises one probability from 0.8 to 0.96. Changing the opening or the final reply gives the same expected Effect of about 0.117. At 128 starts the Verdict detects the opening gain in 681 Suites and the reply gain in 340. At one start every Verdict is `INCONCLUSIVE`. Ignoring ancestry on the same Completed Runs gives 652 false `IMPROVED` Verdicts in the 2,000 Suites without a gain.
 
 Moving the splits immediately after the first Turn reduces the history shared by sibling Cases. At 64 starts the reply gain reaches `IMPROVED` in 173 Suites instead of 83. The layout uses 4,032 Turns per Condition instead of 1,344. The first Turn still determines membership.
 

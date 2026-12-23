@@ -2,6 +2,8 @@
 
 This subsystem finds or records the Turn that a Case continues. It checks the assertions of the Recording and gives it to each Session that starts from it.
 
+Only a Pass on every Turn Assertion permits continuation. Fail, Unavailable, and Grader Error each block descendants. The report preserves the distinction and the available reasons.
+
 ## Contents of a Recording
 
 A Case that continues a Turn measures how the Plugins do after one particular reply of the agent. It does not cover every reply that the agent could give in that Turn. Every Attempt of a Chain therefore continues the same Recording. The ID of that Recording is part of the Chain Key. A new Recording of the Turn thus starts a new Chain for each Case that continues it. A child Turn continues its parent in the same way.

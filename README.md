@@ -126,7 +126,7 @@ asc pin set codex "<report-id>"  # Replace both IDs with those from your report.
 
 `asc pin set` retains the reviewed report as an immutable pin. Commit `.ascendo/+pins/` to share the snapshots and current selection. Use `asc pin list codex` to see the history and `asc pin set codex <report-id>` to restore an earlier reference. Every later `asc run` compares its results with the pin.
 
-A failed grader requirement gives exit code 3. It takes precedence over a plugin regression against the pin (exit code 2). A stop takes precedence over both. A grader can exceed `enforcement.maxFailureRate` even without a pin. If a requirement needs a missing pin, the evidence is unresolved (exit code 4) unless a higher-priority outcome applies.
+A failed grader requirement gives exit code 3. It takes precedence over a plugin regression against the pin (exit code 2). A stop takes precedence over both. A grader can exceed `enforcement.plugin.maxFailureRate` even without a pin. If a requirement needs a missing pin, the evidence is unresolved (exit code 4) unless a higher-priority outcome applies.
 
 ## Ascendo via MCP
 

@@ -4,17 +4,19 @@ This subsystem runs the Code Graders and the Judges on a stored Attempt or a Rec
 
 ## Requirements
 
-Each Grader inherits `zeroOnFailure` and each `grader.enforcement` leaf independently from its Case. Use `false` to disable inherited zeroing. Set a leaf to `null` to clear that requirement. A ratio replaces the whole enclosing ratio. Ratio fields must be safe integers and `per` must be positive. `maxFailureRate.failures` must be between zero and `per` inclusive. The Baseline threshold is signed from -1 through 1. Pin pass-rate drops range from 0 through 1. Pin Effect drops range from 0 through 2. Discovery reduces ratios to lowest terms. The Case definition covers the effective weight and `zeroOnFailure` of each Grader. Changing inherited enforcement alone preserves the Pin comparison, stored grades, and Votes.
+A Grader inherits `zeroOnFailure` and the requirements of its Case. The nearest `plugin.minPassRate` or `plugin.maxFailureRate` supplies one reliability requirement. The same layer cannot set both. Either spelling can clear it with `null`. Each other leaf inherits independently. A ratio replaces its whole predecessor. Discovery reduces safe integer ratios with positive denominators to lowest terms. Reliability and resolution range from zero through one. Baseline Change ranges from -1 through 1. Pin pass rate Drop ranges from zero through one. Pin Effect Drop ranges from zero through two.
 
-A score below 1 triggers `zeroOnFailure` in either Condition. It sets the Run Score to 0 even at weight 0. `enforcement.maxFailureRate` independently limits Plugin misses. The Baseline and Pin policies compare completed pass rates per Case and Grader. Enforcement leaves Run Scores, passes, Verdicts, caching, and Wave planning unchanged. Each selected Case in either Role and either Mode stands alone for each Harness.
+The Case definition covers effective weights and `zeroOnFailure`. A score below one triggers zeroing even at weight zero. Enforcement has no effect on Run Scores, Verdicts, reuse, or Wave planning. Each Grader stands alone in each Case of each Harness.
 
-After the final Wave, each Grader with a limit counts one opportunity per planned Plugin Attempt. A score below 1 is a miss even on an errored Run. A passing check on an errored Run and an interrupted Attempt leave incomplete evidence. Reuse, Trigger status, and the number of Votes do not change the count. The majority decision of a Judge counts once. Neither a Pin nor a Baseline Run is required.
+After the last Wave, every planned Attempt supplies one opportunity. A Completed Run establishes a Pass at full credit. A known Fail stands even on an errored Run. A Pass on an errored Run cannot establish success. An interrupted Attempt or an Unavailable result also leaves the Grader Unresolved. A Judge contributes one majority decision. Reuse and Trigger status have no effect.
 
-A Grader exceeds its limit when its misses times `per` exceed its planned Plugin Attempts times `failures`. Both products are exact. A breach stands even if some evidence is incomplete. Otherwise, any gap leaves the decision unresolved. Only complete evidence within the limit passes. For example, `{ failures: 1, per: 3 }` allows one miss among five Runs and two among six. This checks the observed sample. It makes no claim about the underlying failure probability.
+For N opportunities, P Passes, F Fails, and U Unresolved outcomes, pass rate ranges from P/N to (P+U)/N. Failure rate ranges from F/N to (F+U)/N. Resolution Rate is exactly (P+F)/N. These are bounds on the observed sample. They express no statistical confidence. To subtract two ranges, subtract opposite endpoints. Exact inclusive comparisons give Pass when every possibility satisfies the requirement and Fail when none can. The decision stays Unresolved otherwise. Missing required tallies leave a comparison Unresolved.
 
 ## Code Graders
 
-A Code Grader default-exports a check function and its metadata: `weight` (default 1), `zeroOnFailure`, `enforcement`, and `cache`. The check returns a `score` from 0 to 1 and an optional `rationale`. Any other result is a failure of the Grader. The presets of core build the check function. They check the calls of a Fake Tool, the tool uses of the Harness, the runs of a skill, the spawned agents, the changed files, and the final reply. A missing reply fails a reply check. An explicit empty text block counts as a reply. Tool results in the main conversation retain their status even when they contain no text. A preset that checks calls matches the input as the agent sent it. The input schema of the Tool has not transformed it yet. An expectation is a plain value, a Standard Schema, or a predicate:
+A Code Grader exports a packaged Assertion or Metric as `check`. Optional settings are `weight` (default 1), `zeroOnFailure`, `enforcement`, and `cache`. A Turn requires an Assertion. The Runner converts each result to a score at the grading boundary. It stores the original value and rationale alongside the score. Invalid results and thrown exceptions are Grader Errors. A missing final reply fails an existence check. Content checks on that reply are Unavailable. An explicit empty reply supplies text.
+
+A preset that checks calls matches the input as the agent sent it. The input schema of the Tool has not transformed it yet. An expectation is a plain value, a Standard Schema, or a predicate:
 
 - A plain value matches as a deep subset. An object matches by the keys that it lists. An array matches by its length and order. Each of its items matches by the same rule. Any other value matches with `Object.is`.
 - A schema matches when it validates the value.
@@ -22,7 +24,7 @@ A Code Grader default-exports a check function and its metadata: `weight` (defau
 
 ### Order and Executions
 
-An order preset takes one list of steps. Every use of a step must come after a use of the step before it. Other uses can come in between. A use that also matches an earlier step is exempt. A missing Runtime mapping fails.
+An order preset takes one list of steps. Every use of a step must come after a use of the step before it. Other uses can come in between. A use that also matches an earlier step is exempt. A missing Runtime mapping leaves the check Unavailable.
 
 - One step comes after another only when the agent could have known its result. A subagent knows what its parent knew when the parent started it. A parent that learns of the end of a subagent knows everything that it did. An agent learns what a sender knew when it receives the message. A message that still waits tells it nothing. Times and positions prove nothing.
 - Two parallel calls and the steps of two parallel subagents are unordered. The check then fails. The rationale names the use that nothing orders.
@@ -32,7 +34,7 @@ An order preset takes one list of steps. Every use of a step must come after a u
 
 An execution is a tool call whose operation is known to have ended. A text for the agent alone can be a rejection. It is no execution. An operation of a script is an execution without a request. One command can read several files. It counts once.
 
-A selection of the delegated agents includes every subagent at any depth. Counts span the selected agents. The agent count checks the parent against the selection. A subagent without a name also counts when the preset names none. A bounded count requires complete evidence in its scope.
+A selection of the delegated agents includes every subagent at any depth. Counts span the selected agents. The agent count checks the parent against the selection. A subagent without a name also counts when the preset names none. A count is Unavailable only when missing Evidence can change the answer.
 
 Only the last reply of the main agent can supply the reply of the trace. An error, a partial answer, a progress note, or a reply that requests a Tool supplies none. An operation of a script can still end after it.
 
@@ -43,7 +45,7 @@ A Code Grader receives:
 - the Runtime of the Harness that ran the Session.
 - the trace: the Transcript, the agents, the optional reply, the known gaps, and a function that tells whether one step came before another one. Each agent gives its own steps. They are the same steps as in the Transcript. They are looked up on the first use.
 - the output of each tool call as text, structured values, blobs, and opaque parts. A blob points to the stored copy of an image or a document that the agent received. An opaque part stands for a block that the Harness does not know. It gives the native type, the size, and a digest.
-- the final Workspace and the list of changed paths. Ascendo compares exact file hashes from the start and the end of the Run. It hashes each starting Workspace once per Invocation. The Store keeps only the files that the Session created or modified. The Runner puts the final Workspace together from its start and these files. A change only to line endings still counts as a modification.
+- three read-only views of the Workspace and the list of changed paths. The initial view shows the copy of the Case or Conversation. The start view includes every resumed Turn. The end view adds the current Session. Exact case-sensitive POSIX paths name regular files. A link in a view cannot supply a file or a directory. Invalid UTF-8 and NUL bytes leave content Unavailable. Unexpected I/O failures are Grader Errors. Ascendo compares exact file hashes from the start and the end of the Run. It hashes each starting Workspace once per Invocation. The Store keeps only the files that the Session created or modified. The Runner puts the final Workspace together from its start and these files. A change only to line endings still counts as a modification. Equal bytes cannot establish whether a file was touched between boundaries. A rename appears as a deletion and a creation.
 - `db`: the final database of each Fake Server. `PRAGMA query_only` is on. An accidental write therefore fails.
 
 A gap identifies the affected agent or tool call when known.
