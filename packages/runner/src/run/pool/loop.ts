@@ -11,6 +11,7 @@ export async function forEachConcurrently<Item>(
 	concurrency: number,
 	work: (item: Item) => Promise<void>,
 ) {
+	// Each worker would otherwise start at the first item of an array.
 	const pending = Iterator.from(items);
 	await settleAll(
 		Array.from({ length: concurrency }, async () => {

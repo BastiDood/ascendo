@@ -11,6 +11,7 @@ import { z } from 'zod';
 
 import { ServerDatabase } from '#run/database.ts';
 import { parseFrontMatter, resolveScopes, splitFrontMatter } from '#run/plugin/index.ts';
+import { forEachInPool } from '#run/pool/index.ts';
 import type { Role } from '#run/role.ts';
 import { HandlerModule, ResourcesModule, ToolModule, type Server } from '#run/servers/index.ts';
 import { assertSuiteDirectory } from '#suite/directory.ts';
@@ -312,8 +313,11 @@ type LoadedCases = Awaited<ReturnType<typeof loadCases>>;
 
 async function loadCases(suite: string, paths: readonly string[], defaults: CaseDefaults) {
 	const { cases, groups } = groupCaseFiles(paths);
-	const [loaded, overrides] = await Promise.all([
-		Promise.all(cases.map(async files => await loadCase(suite, files, defaults))),
+	const loaded: LoadedCase[] = [];
+	const [, overrides] = await Promise.all([
+		forEachInPool(cases.entries(), async ([index, files]) => {
+			loaded[index] = await loadCase(suite, files, defaults);
+		}),
 		Promise.all(
 			groups.entries().map(async ([id, file]) => {
 				const { default: config } = await importModule(suite, file, GroupConfigModule);
@@ -328,6 +332,8 @@ async function loadCases(suite: string, paths: readonly string[], defaults: Case
 		return Object.assign(entry, resolveGraders(effective, graders, judges));
 	});
 }
+
+type LoadedCase = Awaited<ReturnType<typeof loadCase>>;
 
 async function loadCase(
 	suite: string,
