@@ -292,7 +292,7 @@ $$
 
 More runs shrink only the $\sigma_w^2 / K$ term. More independent cases shrink both terms. The planner uses this approximation for the paired interval. It does not estimate how strongly branches move together. It checks the [limit from shared starts](#shared-recordings) separately and holds the observed shared interval fixed in its predictions. The verdict recomputes that interval from the completed runs of counted cases.
 
-#### Why the Planner Uses the Spread Across Cases
+#### Why the Planner Uses the Spread across Cases
 
 The planner applies the same formula for `detectable` to an interval spanning Newcombe, the paired interval, and any bound across starts. Keeping the paired spread is a budget choice. Opposite changes on sibling branches can cancel in the average. A smaller budget can make a regression against a pin harder to detect. It also gives a grader fewer chances to observe a violation.
 

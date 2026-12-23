@@ -15,7 +15,7 @@ A **grader** checks the result of one finished [run](/docs/glossary/#run) and sc
 
 Before you write a grader, decide what would make you reject a change. A favorable [verdict](/docs/verdicts/) for the whole role can hide a failure on one order.
 
-| Requirement | Refund Example                                                                     | Rule Under `enforcement`                                  |
+| Requirement | Refund Example                                                                     | Rule under Enforcement                                    |
 | ----------- | ---------------------------------------------------------------------------------- | --------------------------------------------------------- |
 | Absolute    | Never refund the ineligible tea tin.                                               | Set `plugin.maxFailureRate` to zero.                      |
 | Tolerance   | Allow one reply in three to omit the timeline.                                     | Set `plugin.maxFailureRate` to one third.                 |
