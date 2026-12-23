@@ -106,7 +106,13 @@ function receivedTool(
 	const evidence: ReceivedEvidence = {
 		phase: 'received',
 		async select({ trace }) {
-			const candidates = serverCalls(trace, target).map(async call => {
+			const calls = serverCalls(trace, target);
+
+			if (typeof input === 'undefined' && typeof result === 'undefined') {
+				return { label, confirmed: calls.toArray(), possible: [] };
+			}
+
+			const candidates = calls.map(async call => {
 				const checks: Promise<readonly string[]>[] = [];
 				if (typeof input !== 'undefined') checks.push(match(call.input, input, ['input']));
 				if (typeof result !== 'undefined') {
@@ -264,6 +270,8 @@ async function agentMatches(
 		return { label: name, confirmed: [], possible: [] };
 	}
 
+	const confirmed: ToolStep[] = [];
+	const possible: ToolStep[] = [];
 	const candidates: Promise<Candidate<ToolStep>>[] = [];
 	for (const step of trace.transcript) {
 		if (step.type !== 'tool' || step[phase] !== true || !accepts(step)) continue;
@@ -283,22 +291,28 @@ async function agentMatches(
 		}
 
 		const unknownStatus = typeof success === 'boolean' && typeof step.success === 'undefined';
-		const unknownInput = typeof input !== 'undefined' && typeof step.input === 'undefined';
 		const unknownAgent = unassigned && (selection !== 'all' || typeof agentId === 'string');
-		const uncertain = unknownStatus || unknownInput || unknownAgent;
-		candidates.push(matchInput(step, uncertain, input));
+		const uncertain = unknownStatus || unknownAgent;
+
+		if (typeof input === 'undefined') {
+			if (uncertain) possible.push(step);
+			else confirmed.push(step);
+		} else {
+			candidates.push(matchInput(step, uncertain, input));
+		}
 	}
 
 	const scope = typeof agentId === 'string' ? { agentId } : within;
 	const gap = gapReason(trace, scope);
-	return collectMatches(name, await Promise.all(candidates), gap);
+	return typeof input === 'undefined'
+		? { label: name, confirmed, possible, gap }
+		: collectMatches(name, await Promise.all(candidates), gap);
 }
 
 async function matchInput(use: ToolStep, uncertain: boolean, input: unknown) {
-	const issues =
-		typeof input === 'undefined' || typeof use.input === 'undefined'
-			? []
-			: await match(use.input, input, ['input']);
+	if (typeof use.input === 'undefined') return { use, uncertain: true, issues: [] };
+
+	const issues = await match(use.input, input, ['input']);
 	return { use, uncertain, issues };
 }
 
