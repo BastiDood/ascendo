@@ -9,16 +9,17 @@ import {
 	type GraderComparison,
 	type PluginReading,
 	type Report,
+	type SizedVerdict,
 	type RunRecord,
 } from '@ascendo/reporter';
 import { Badge } from '@ascendo/ui/badge.tsx';
 import { changeBadge, DOT_REFERENCE, DOT_SUBJECT } from '@ascendo/ui/charts.tsx';
+import { Pill } from '@ascendo/ui/pill.tsx';
 import { Popover, PopoverButton, PopoverPanel } from '@ascendo/ui/popover.tsx';
 import { RoleReliability, type Reliability } from '@ascendo/ui/role-reliability.tsx';
 import { RoleLabel } from '@ascendo/ui/role.tsx';
 import { Cell, SCORE_SCALE } from '@ascendo/ui/score.tsx';
 import { ShiftPlot, type CaseShift } from '@ascendo/ui/shift-plot.tsx';
-import { TONE_NEUTRAL } from '@ascendo/ui/tone.ts';
 import { TriggerSummary, triggerTotals } from '@ascendo/ui/trigger.tsx';
 import type { JSX } from '@solidjs/web';
 import { For, Show } from 'solid-js';
@@ -26,6 +27,7 @@ import { cn, tv } from 'tailwind-variants';
 
 import { COMPARED } from '#render/page/ui/labels.ts';
 import { PILL_BUTTON, OUTCOME_ERRORED_ICON, OUTCOME_ERRORED_TEXT } from '#render/page/ui/marks.ts';
+import { sharedStarts } from '#render/page/ui/starts.ts';
 
 import { Attempts } from './attempts.tsx';
 import {
@@ -153,6 +155,7 @@ export function CaseList({ report }: { report: Report }) {
 						const members = byRole.get(role);
 						if (typeof members === 'undefined') return null;
 
+						const verdict = report.verdicts.find(verdict => verdict.role === role);
 						const roleCurves = curves.get(role) ?? [];
 						const k = kAxisOf(roleCurves);
 						const shortfall = shortfallOf(report, role, roleCurves);
@@ -180,9 +183,7 @@ export function CaseList({ report }: { report: Report }) {
 									<span class="font-semibold text-foreground">
 										<RoleLabel role={role}>{roleTitle(role)}</RoleLabel>
 									</span>
-									<Badge class={TONE_NEUTRAL}>
-										{members.length} {members.length === 1 ? 'Case' : 'Cases'}
-									</Badge>
+									<CasesPill count={members.length} verdict={verdict} />
 									<span class="ml-auto empty:hidden">
 										<AllPassPreview curves={roleCurves} />
 									</span>
@@ -214,6 +215,35 @@ export function CaseList({ report }: { report: Report }) {
 				</For>
 			</div>
 		</div>
+	);
+}
+
+/** The cases of a role. When some share a first turn, the distinct starts out of the counted cases replace the count. */
+function CasesPill({ count, verdict }: { count: number; verdict: SizedVerdict | undefined }) {
+	return (
+		<Show
+			when={typeof verdict !== 'undefined' && sharedStarts(verdict)}
+			keyed
+			fallback={
+				<Pill compact kind="Cases" tone="neutral">
+					<span class="font-semibold text-foreground tabular-nums">{count}</span>
+				</Pill>
+			}
+		>
+			{({ starts, cases, state, title }) => (
+				<Pill
+					compact
+					kind="Starts"
+					tone={state === 'short' ? 'caution' : 'neutral'}
+					title={title}
+				>
+					<span class="font-semibold text-foreground tabular-nums">
+						{starts}
+						<span class="font-normal text-muted-foreground">/{cases}</span>
+					</span>
+				</Pill>
+			)}
+		</Show>
 	);
 }
 

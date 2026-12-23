@@ -58,11 +58,11 @@ Suppose a support agent looks up an order in the first turn of a [conversation](
 
 **Cases that share a starting point can succeed or fail together.** Ascendo counts all of them in the mean score. The [confidence interval](/docs/verdicts/#shared-recordings) accounts for their common starting point.
 
-When a case in the verdict continues a turn, select the branch icon in the **Roots** column of the HTML report. The terminal shows the same figures under **Root Recordings**.
+When cases in a verdict share a first turn, the header of the role under **Cases** shows a **Starts** count instead of the number of cases. For example, `30/34` means that 34 cases have 30 distinct starts. The count turns amber when no number of runs can make the verdict precise enough. Add cases with independent starts. The terminal shows these figures under **Root Recordings** whenever a case continues a turn.
 
 - **Root Recordings** counts distinct first turns per condition. Branches that share a first turn count once, even if they resume different turns later in the conversation.
 - **Distinct Starts** counts each first turn once and each standalone case once. For example, six cases that branch from one lookup and six standalone cases give seven starts.
-- **Most Cases Sharing a Turn** shows the largest number of counted cases with a common ancestor turn. Cases that start from their own world contribute to the total but share no recording.
+- **Largest Group** shows the largest number of counted cases with a common ancestor turn. Cases that start from their own world share no recording.
 
 Both suites below have 18 cases and nine root recordings per condition. Each block represents a case. Each bracket groups the cases that share a first turn. Switch tabs to see how many cases depend on the lookup at root A.
 

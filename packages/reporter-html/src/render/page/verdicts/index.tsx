@@ -1,4 +1,4 @@
-import { formatChange, formatCount, formatRate } from '@ascendo/format';
+import { formatChange, formatCount, formatRate, percentChangeSign } from '@ascendo/format';
 import {
 	conditionLabel,
 	roleTitle,
@@ -9,18 +9,19 @@ import {
 	type WaveStop,
 } from '@ascendo/reporter';
 import { Badge } from '@ascendo/ui/badge.tsx';
-import { Shift } from '@ascendo/ui/charts.tsx';
+import { changeText, Shift } from '@ascendo/ui/charts.tsx';
 import { IntervalAxis, IntervalPlot, type Domain } from '@ascendo/ui/interval.tsx';
 import { Pill } from '@ascendo/ui/pill.tsx';
-import { Popover } from '@ascendo/ui/popover.tsx';
+import { Popover, POPOVER_TITLE } from '@ascendo/ui/popover.tsx';
 import { RoleLabel } from '@ascendo/ui/role.tsx';
-import { TONE_CAUTION, TONE_NEUTRAL } from '@ascendo/ui/tone.ts';
+import { TONE_CAUTION, TONE_NEUTRAL, TONE_POSITIVE } from '@ascendo/ui/tone.ts';
 import { VERDICT_TONE } from '@ascendo/ui/verdict.ts';
 import { For, Show } from 'solid-js';
 import { cn } from 'tailwind-variants';
 
 import { ComparisonLabel } from '#render/page/ui/comparison.tsx';
 import { COMPARED, PINNED_TO_CURRENT } from '#render/page/ui/labels.ts';
+import { sharedStarts } from '#render/page/ui/starts.ts';
 
 import { domainOf } from './domain.ts';
 import { IntervalKey } from './key.tsx';
@@ -98,9 +99,6 @@ export function VerdictTable({
 	const showMean = groups.some(({ verdicts }) =>
 		verdicts.some(({ subjectMean }) => typeof subjectMean === 'number'),
 	);
-	const showRoots = groups.some(({ verdicts }) =>
-		verdicts.some(({ recordings }) => typeof recordings !== 'undefined'),
-	);
 	return (
 		<div class="overflow-x-auto">
 			<table class="w-full text-xs whitespace-nowrap [&_tr>*:first-child]:pl-3 [&_tr>*:last-child]:pr-3">
@@ -116,14 +114,6 @@ export function VerdictTable({
 						>
 							Cases
 						</th>
-						<Show when={showRoots}>
-							<th
-								class={cn(HEAD, 'text-center')}
-								title="Distinct first Recordings per Condition"
-							>
-								Roots
-							</th>
-						</Show>
 						<Show when={showMean}>
 							<th class={HEAD}>Mean Score</th>
 						</Show>
@@ -143,7 +133,7 @@ export function VerdictTable({
 								<th
 									scope="rowgroup"
 									aria-label={`${title}. ${scope}: ${compares}.`}
-									colspan={4 + Number(showRoots) + Number(showMean)}
+									colspan={4 + Number(showMean)}
 									class="text-left text-xs font-normal text-muted-foreground"
 								>
 									<ComparisonLabel
@@ -165,7 +155,6 @@ export function VerdictTable({
 											id={`${key}-${verdict.role}`}
 											title={`${roleTitle(verdict.role)}, ${title}`}
 											verdict={verdict}
-											showRoots={showRoots}
 											showMean={showMean}
 											domain={domain}
 											mode={mode}
@@ -201,73 +190,19 @@ function VerdictCells({
 	id,
 	title,
 	verdict,
-	showRoots,
 	showMean,
 	domain,
 	mode,
 	power,
 	confidence,
 }: CellsProps) {
-	const { cases, excluded, recordings, referenceMean, subjectMean, margin, interval, estimate } =
-		verdict;
+	const { cases, excluded, referenceMean, subjectMean, margin, interval, estimate } = verdict;
 	return (
 		<>
 			<td class="pr-3 text-right tabular-nums">
 				{cases}
 				<span class="text-muted-foreground">/{cases + excluded.length}</span>
 			</td>
-			<Show when={showRoots}>
-				<td class="pr-3 text-center">
-					<Show when={recordings} keyed>
-						{({ roots, largest, cases: continued }) => (
-							<Popover
-								id={`recordings-${id}`}
-								label={`Explain the ${roots} root recordings for the ${title.toLowerCase()}.`}
-								class={cn(
-									'w-full justify-center align-middle tabular-nums',
-									largest > 1 ? TONE_CAUTION : TONE_NEUTRAL,
-								)}
-								trigger={
-									<>
-										<span class="icon-[lucide--git-fork]" />
-										{roots}
-									</>
-								}
-							>
-								<div class="flex max-w-80 flex-wrap gap-1.5">
-									<Pill kind="Continued Cases" tone="neutral">
-										{continued}/{cases}
-									</Pill>
-									<Show when={largest > 1}>
-										<Pill
-											kind="Distinct Starts"
-											tone="neutral"
-											title="Each first Turn and each standalone Case counts once."
-										>
-											{cases - continued + roots}
-										</Pill>
-										<Pill
-											kind="Most Cases Sharing a Turn"
-											tone="caution"
-											title={`${largest} of ${cases} Cases share a common ancestor Turn.`}
-										>
-											{largest}/{cases}
-										</Pill>
-										<Show when={largest === cases}>
-											<p class="text-sm whitespace-normal">
-												One shared start.{' '}
-												{verdict.test === 'non-regression'
-													? 'Independent starts must have matching cases in the pin.'
-													: 'More runs reuse the same opening. Add independent starts.'}
-											</p>
-										</Show>
-									</Show>
-								</div>
-							</Popover>
-						)}
-					</Show>
-				</td>
-			</Show>
 			<Show when={showMean}>
 				<td class="pr-3">
 					<Shift from={referenceMean} to={subjectMean} />
@@ -298,92 +233,186 @@ function VerdictCells({
 }
 
 /** What the verdict tested beyond what its line shows and how many runs the waves gave the role. */
-function VerdictCard({
-	verdict: { test, margin, excluded, detectable, waves, recordings },
-	mode,
-	power,
-}: Pick<CellsProps, 'verdict' | 'mode' | 'power'>) {
-	let effect: string | undefined;
-	if (typeof detectable === 'number') effect = formatChange(detectable);
-
+function VerdictCard({ verdict, mode, power }: Pick<CellsProps, 'verdict' | 'mode' | 'power'>) {
+	const { cases, test, margin, excluded, detectable, waves } = verdict;
+	const needed =
+		typeof waves !== 'undefined' && 'needed' in waves && typeof waves.needed === 'number'
+			? { runs: waves.runs, needed: waves.needed }
+			: null;
 	return (
-		<div class="max-w-80 space-y-3 text-sm">
-			<div class="flex flex-wrap gap-1.5">
-				<Badge class={TONE_NEUTRAL}>{testName(test)}</Badge>
-				<Badge class={TONE_NEUTRAL}>Floor {formatChange(-margin)}</Badge>
+		<div class="flex flex-col gap-3 text-xs">
+			<div class={cn(POPOVER_TITLE, 'mb-0 flex items-center justify-between gap-6')}>
+				<span title={testText(test)}>{testName(test)}</span>
+				<Show when={waves} keyed>
+					{waves => {
+						const { label, title, tone, icon } = stopOf(mode, waves);
+						return (
+							<Badge class={tone} icon={icon} title={title}>
+								{label}
+							</Badge>
+						);
+					}}
+				</Show>
 			</div>
-			<p class="text-muted-foreground">{testText(test)}</p>
-			<Show when={typeof effect !== 'undefined' || typeof waves !== 'undefined'}>
-				<dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
-					<Show when={typeof effect !== 'undefined'}>
-						<dt class="text-muted-foreground">Estimated Detectable Effect</dt>
-						<dd>
-							{effect} from the floor at {formatRate(power)} power
-						</dd>
-					</Show>
-					<Show when={waves} keyed>
-						{waves => (
-							<>
-								<dt class="text-muted-foreground">Runs</dt>
-								<dd>
-									{formatCount(waves.runs)} runs per case.{' '}
-									<WaveStopText mode={mode} stop={waves} />
-									<Show
-										when={
-											typeof recordings !== 'undefined' &&
-											recordings.largest > 1
-										}
-									>
-										{' '}
-										Wave planning also checks the spread across individual
-										cases.
-									</Show>
-								</dd>
-							</>
-						)}
-					</Show>
-				</dl>
-			</Show>
+			<div class="flex flex-wrap gap-1.5">
+				<Pill kind="Floor" tone="neutral">
+					<ChangeValue delta={-margin} />
+				</Pill>
+				<Show
+					when={typeof detectable === 'undefined' ? null : { effect: detectable }}
+					keyed
+				>
+					{({ effect }) => (
+						<Pill
+							kind="Estimated Detectable Effect"
+							tone="neutral"
+							title={`From the floor at ${formatRate(power)} power.`}
+						>
+							<ChangeValue delta={effect} />
+						</Pill>
+					)}
+				</Show>
+				<Show when={needed === null && waves} keyed>
+					{({ runs }) => (
+						<Pill kind="Runs per Case" tone="neutral">
+							<span class="font-semibold">{formatCount(runs)}</span>
+						</Pill>
+					)}
+				</Show>
+			</div>
+			<div class="grid grid-cols-[auto_minmax(6rem,1fr)_auto] items-center gap-x-3 gap-y-2 empty:hidden">
+				<Show when={needed} keyed>
+					{({ runs, needed }) => (
+						<Meter
+							label="Runs to Target"
+							title={`Each case ran ${formatCount(runs)} times per condition. About ${formatCount(needed)} would reach the precision target.`}
+							value={runs}
+							total={needed}
+							fill="bg-muted-foreground"
+						/>
+					)}
+				</Show>
+				<Show when={sharedStarts(verdict)} keyed>
+					{({ starts, state, title }) => (
+						<Meter
+							label="Distinct Starts"
+							title={title}
+							value={starts}
+							total={cases}
+							fill={startsFill(state)}
+						/>
+					)}
+				</Show>
+			</div>
 			<Show when={excluded.length > 0}>
-				<p class="flex flex-wrap items-center gap-1 text-muted-foreground">
-					Excluded without a completed run on both sides
-					<For each={excluded}>{id => <code class={TONE_CAUTION}>{id}</code>}</For>
-				</p>
+				<div class="flex flex-wrap gap-1.5">
+					<For each={excluded}>
+						{id => (
+							<Pill
+								kind="Excluded"
+								tone="caution"
+								title="The case has no completed run on both sides."
+							>
+								<span class="font-mono font-semibold">{id}</span>
+							</Pill>
+						)}
+					</For>
+				</div>
 			</Show>
 		</div>
 	);
 }
 
+/** A change within a pill in the color that its badge would have. */
+function ChangeValue({ delta }: { delta: number }) {
+	return (
+		<span class={cn('font-semibold', changeText(percentChangeSign(delta)))}>
+			{formatChange(delta)}
+		</span>
+	);
+}
+
+/** Green starts allow the precision target. Amber starts rule it out. */
+function startsFill(state: 'enough' | 'short' | 'unknown') {
+	switch (state) {
+		case 'enough':
+			return 'bg-gain';
+		case 'short':
+			return 'bg-caution';
+		case 'unknown':
+			return 'bg-muted-foreground';
+	}
+}
+
+interface MeterProps {
+	readonly label: string;
+	readonly title: string;
+	readonly value: number;
+	readonly total: number;
+	/** The color of the bar, such as `bg-gain`. */
+	readonly fill: string;
+}
+
+/** Progress toward a total. A fuller bar is always better. It spans a grid with three columns. */
+function Meter({ label, title, value, total, fill }: MeterProps) {
+	return (
+		<div class="col-span-full grid grid-cols-subgrid items-center" title={title}>
+			<span class="text-muted-foreground">{label}</span>
+			<span aria-hidden="true" class="h-1.5 overflow-hidden rounded-full bg-muted">
+				<span
+					class={cn('block h-full rounded-full', fill)}
+					style={{ width: formatRate(value / total) }}
+				/>
+			</span>
+			<span class="text-right font-semibold tabular-nums">
+				{formatCount(value)}
+				<span class="font-normal text-muted-foreground">/{formatCount(total)}</span>
+			</span>
+		</div>
+	);
+}
+
 /**
- * Why the waves stopped adding runs to the role and the runs per case that the interval predicts
- * would reach the target. `lite` stops at the first wave, which a `full` run continues.
+ * Why the waves stopped adding runs to the role. `lite` stops at the first wave, which a `full` run
+ * continues.
  */
-function WaveStopText({ mode, stop }: { mode: Mode; stop: WaveStop }) {
-	switch (stop.reason) {
+function stopOf(mode: Mode, { reason }: WaveStop) {
+	switch (reason) {
 		case 'reached':
-			return 'Stopped because the role reached the target.';
+			return {
+				label: 'Target Reached',
+				title: 'The role reached the precision target.',
+				tone: TONE_POSITIVE,
+				icon: 'icon-[lucide--circle-check]',
+			};
 		case 'fell-short':
-			return typeof stop.needed === 'undefined'
-				? 'The planned runs missed the precision target. Add Cases with distinct starting points.'
-				: `The planned runs missed the precision target. About ${formatCount(stop.needed)} runs per case would reach it.`;
+			return {
+				label: 'Target Missed',
+				title: 'The planned runs missed the precision target.',
+				tone: TONE_CAUTION,
+				icon: 'icon-[lucide--circle-alert]',
+			};
 		case 'max-runs':
-			return (
-				<Show
-					when={mode === 'lite'}
-					fallback={
-						<>
-							Stopped because the role needs about {formatCount(stop.needed)} runs per
-							case, more than <code>maxRuns</code> allows.
-						</>
+			return mode === 'lite'
+				? {
+						label: 'First Wave Only',
+						title: 'A `full` run adds the runs that the role needs.',
+						tone: TONE_NEUTRAL,
+						icon: 'icon-[lucide--circle-pause]',
 					}
-				>
-					Stopped after the first wave. About {formatCount(stop.needed)} runs per case
-					would reach the target. A <code>full</code> run adds the runs that the role
-					needs.
-				</Show>
-			);
+				: {
+						label: 'Run Limit Reached',
+						title: 'The role needs more runs than `maxRuns` allows.',
+						tone: TONE_CAUTION,
+						icon: 'icon-[lucide--circle-alert]',
+					};
 		case 'needs-cases':
-			return 'Stopped because more runs cannot reach the target. Add Cases with distinct starting points.';
+			return {
+				label: 'Needs More Starts',
+				title: 'More runs cannot reach the target. Add cases with distinct starting points.',
+				tone: TONE_CAUTION,
+				icon: 'icon-[lucide--git-fork]',
+			};
 	}
 }
 
@@ -398,7 +427,7 @@ function testName(test: RoleVerdict['test']) {
 	}
 }
 
-/** What the test asks of the interval; the floor badge beside it gives the number. */
+/** What the test asks of the interval. The pill of the floor gives the number. */
 function testText(test: RoleVerdict['test']) {
 	switch (test) {
 		case 'superiority':
@@ -414,7 +443,6 @@ const HEAD = 'pr-3 pb-1 font-medium';
 
 interface CellsProps {
 	readonly showMean: boolean;
-	readonly showRoots: boolean;
 	/** Unique on the page. */
 	readonly id: string;
 	/** What the line compares, such as `Baseline Targets`. */
