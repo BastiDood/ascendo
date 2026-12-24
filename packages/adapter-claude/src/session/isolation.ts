@@ -34,8 +34,8 @@ type SandboxFiles = NonNullable<NonNullable<Settings['sandbox']>['filesystem']>;
 export type SessionIsolation = ReturnType<typeof isolationOf>;
 
 /**
- * File tools can read the private temporary directory and any loaded Plugin roots outside the
- * working directory. Each `Read` rule uses `//` to anchor the path at the file system root.
+ * Agent file tools can read the private temporary directory and loaded Plugin roots.
+ * A Vote can also write its own scripts. `//` anchors each rule at the file system root.
  * Claude Code matches the drive form on Windows. It can still classify the shell command itself.
  *
  * `blockReadsExemptPaths` is missing from the settings reference of Claude Code. The `Settings` type
@@ -49,9 +49,17 @@ export function isolationOf(
 ) {
 	const { cwd } = session.options;
 	let domains: string[] | null | undefined = [];
-	const roots = [session.temp];
+	const permissions: NonNullable<Settings['permissions']> = {
+		blockReadsOutsideWorkingDirectories: true,
+		blockWritesOutsideWorkingDirectories: true,
+	};
 	let filesystem: SandboxFiles;
 	if (session.kind === 'judge') {
+		// Claude Code checks both `Write` and `Edit` against `Edit` rules.
+		permissions.workingDirectoriesAsGiven = [cwd, session.temp];
+		permissions.additionalDirectories = [session.temp];
+		permissions.allow = [`Edit(/${driveOf(session.temp)}/**)`];
+		permissions.deny = [`Edit(/${driveOf(cwd)}/**)`];
 		filesystem = {
 			denyRead: [temp, hostHome],
 			allowRead: [cwd, session.temp],
@@ -61,21 +69,16 @@ export function isolationOf(
 	} else {
 		domains = session.allowedDomains;
 		const plugins = session.plugins.map(({ root }) => root);
-		roots.push(...plugins);
+		const roots = [session.temp, ...plugins];
+		permissions.workingDirectoriesAsGiven = [cwd];
+		permissions.blockReadsExemptPaths = roots;
+		permissions.allow = roots.map(root => `Read(/${driveOf(root)}/**)`);
 		filesystem = {
 			denyRead: [temp, hostHome],
 			denyWrite: plugins,
 			allowRead: [session.home, session.state, ...plugins],
 		};
 	}
-
-	const permissions = {
-		workingDirectoriesAsGiven: [cwd],
-		blockReadsOutsideWorkingDirectories: true,
-		blockWritesOutsideWorkingDirectories: true,
-		blockReadsExemptPaths: roots,
-		allow: roots.map(root => `Read(/${driveOf(root)}/**)`),
-	};
 
 	if (platform === 'win32') {
 		if (session.kind === 'judge' || !Array.isArray(domains)) {

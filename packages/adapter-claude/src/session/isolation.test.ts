@@ -33,12 +33,15 @@ describe(isolationOf, () => {
 			isolationOf({ platform: 'win32', temp, hostHome: HOST_HOME }, windowsVote),
 		).toStrictEqual({
 			permissions: {
-				workingDirectoriesAsGiven: [windowsVote.options.cwd],
+				workingDirectoriesAsGiven: [windowsVote.options.cwd, windowsVote.temp],
 				blockReadsOutsideWorkingDirectories: true,
 				blockWritesOutsideWorkingDirectories: true,
-				blockReadsExemptPaths: [windowsVote.temp],
+				additionalDirectories: [windowsVote.temp],
 				allow: [
-					'Read(//c/Users/a/AppData/Local/Temp/ascendo-a/claude/+judges/attempt-a/+tmp/vote-a/**)',
+					'Edit(//c/Users/a/AppData/Local/Temp/ascendo-a/claude/+judges/attempt-a/+tmp/vote-a/**)',
+				],
+				deny: [
+					'Edit(//c/Users/a/AppData/Local/Temp/ascendo-a/claude/+judges/attempt-a/+run/**)',
 				],
 			},
 		});

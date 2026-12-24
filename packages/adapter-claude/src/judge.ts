@@ -15,20 +15,20 @@ import type { Writable } from 'type-fest';
 
 import { runSession, sessionSettings, type Sandbox } from './session/index.ts';
 
-const TOOLS = ['Read', 'Grep', 'Glob', 'Bash'];
+const ALLOWED = ['Read', 'Grep', 'Glob', 'Bash'];
+const TOOLS = [...ALLOWED, 'Write', 'Edit'];
 
 export function prepareJudge(sandbox: Sandbox, setup: JudgeSetup) {
-	const allowedTools = [...TOOLS];
-	let tools: DatabaseTools | undefined;
-	if (typeof setup.databases !== 'undefined') {
-		tools = databaseTools(setup.databases);
-		const {
-			describe: [describe],
-			query: [query],
-		} = tools;
-		allowedTools.push(`mcp__evidence__${describe}`, `mcp__evidence__${query}`);
+	if (typeof setup.databases === 'undefined') {
+		return castVote.bind(null, sandbox, setup, ALLOWED, void 0);
 	}
 
+	const tools = databaseTools(setup.databases);
+	const {
+		describe: [describe],
+		query: [query],
+	} = tools;
+	const allowedTools = [...ALLOWED, `mcp__evidence__${describe}`, `mcp__evidence__${query}`];
 	return castVote.bind(null, sandbox, setup, allowedTools, tools);
 }
 
