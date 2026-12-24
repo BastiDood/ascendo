@@ -1,4 +1,4 @@
-import { graderComparisons, passDrops, pluginReadings } from '@ascendo/reporter';
+import { graderComparisons, passDrops, pluginReadings, type Declaration } from '@ascendo/reporter';
 import { assert, describe, expect, test } from 'vitest';
 
 import { compareCases, summarize, summarizeCases, type ScoredRun } from './score/index.ts';
@@ -113,7 +113,7 @@ describe(graderComparisons, () => {
 		]);
 	});
 
-	test('shows enforced misses without inventing a completed sample', () => {
+	test('keeps each Grader requirement on its own row without a completed sample', () => {
 		expect.assertions(1);
 		const entry = summary('refund', [], []);
 		const finding = {
@@ -126,9 +126,27 @@ describe(graderComparisons, () => {
 			misses: [1],
 			incomplete: [2, 3],
 		};
-		const enforcement = { cleared: [], passed: [], failed: [finding], unresolved: [] };
+		const cleared = {
+			grader: 'approval.ts',
+			source: '+config.ts',
+			policy: 'minResolutionRate',
+		} satisfies Declaration;
+		const other = { ...finding, grader: 'amount.ts' };
+		const enforcement = {
+			cleared: [cleared],
+			passed: [other],
+			failed: [finding],
+			unresolved: [],
+		};
 		expect(graderComparisons({ ...entry, enforcement })).toStrictEqual([
-			{ id: 'approval.ts', allowances: [{ ...finding, decision: 'failed' }] },
+			{ id: 'amount.ts', allowances: [{ ...other, decision: 'passed' }] },
+			{
+				id: 'approval.ts',
+				allowances: [
+					{ ...finding, decision: 'failed' },
+					{ ...cleared, decision: 'cleared' },
+				],
+			},
 		]);
 	});
 

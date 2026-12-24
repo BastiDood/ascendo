@@ -55,12 +55,16 @@ export interface GraderComparison extends GraderMetrics {
 	readonly effectChange?: GraderChange;
 }
 
+interface ComparisonBuilder extends Writable<GraderComparison> {
+	readonly allowances: Allowance[];
+}
+
 /** Match Graders within one Case. Either Condition can lack completed Runs. */
 export function graderComparisons(
 	entry: Pick<ReportedCase, 'id' | 'baseline' | 'plugin' | 'enforcement'>,
 	pin?: Pick<PinComparison, 'graders'>,
 ) {
-	const rows = new Map<string, Writable<GraderComparison>>();
+	const rows = new Map<string, ComparisonBuilder>();
 	for (const condition of CONDITIONS) {
 		for (const { id, summary, ...counts } of entry[condition].graders) {
 			const row = rows.getOrInsertComputed(id, () => ({ id, allowances: [] }));
@@ -70,14 +74,20 @@ export function graderComparisons(
 
 	for (const decision of DECISIONS) {
 		for (const finding of entry.enforcement[decision]) {
-			const row = rows.getOrInsertComputed(finding.grader, id => ({ id, allowances: [] }));
-			row.allowances = [...row.allowances, { ...finding, decision }];
+			const { allowances } = rows.getOrInsertComputed(finding.grader, id => ({
+				id,
+				allowances: [],
+			}));
+			allowances.push({ ...finding, decision });
 		}
 	}
 
 	for (const declaration of entry.enforcement.cleared) {
-		const row = rows.getOrInsertComputed(declaration.grader, id => ({ id, allowances: [] }));
-		row.allowances = [...row.allowances, { ...declaration, decision: 'cleared' }];
+		const { allowances } = rows.getOrInsertComputed(declaration.grader, id => ({
+			id,
+			allowances: [],
+		}));
+		allowances.push({ ...declaration, decision: 'cleared' });
 	}
 
 	const { comparisons } = entry.enforcement;
