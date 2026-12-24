@@ -283,7 +283,7 @@ describe(comparePin, () => {
 				run: {
 					harness: 'claude',
 					runtime: 'codex',
-					settings: { model: 'sonnet', effort: 'high' },
+					settings: { model: 'sonnet', effort: 'high', allowedDomains: null },
 				},
 			},
 			[],
@@ -306,7 +306,8 @@ describe(comparePin, () => {
 			},
 			{ input: 'plugin', name: 'q' },
 			{ input: 'setting', key: 'runtime', from: 'claude', to: 'codex' },
-			{ input: 'setting', key: 'effort', from: null, to: 'high' },
+			{ input: 'setting', key: 'allowedDomains', to: null },
+			{ input: 'setting', key: 'effort', to: 'high' },
 			{ input: 'setting', key: 'model', from: 'opus', to: 'sonnet' },
 		]);
 	});

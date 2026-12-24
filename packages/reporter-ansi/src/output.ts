@@ -964,7 +964,7 @@ function changeText(change: PinChange) {
 
 /** An unset setting falls back to the default of the harness. */
 function settingText(value: SettingChange['from']) {
-	if (value === null) return 'default';
+	if (typeof value === 'undefined') return 'default';
 
 	const text = typeof value === 'string' ? value : JSON.stringify(value);
 	return `\`${text}\``;

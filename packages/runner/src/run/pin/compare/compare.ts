@@ -1,8 +1,8 @@
-import type { PinChange, PinComparison } from '@ascendo/reporter';
+import type { PinChange, PinComparison, SettingChange } from '@ascendo/reporter';
 import { ascending } from 'd3-array';
 
 import { CONDITIONS, type Condition } from '#run/condition.ts';
-import { digestValue } from '#run/digest/index.ts';
+import { sameValue } from '#run/digest/index.ts';
 import type { Pin, PinInputs } from '#run/pin/file.ts';
 import type { PlannedTurn } from '#run/plan/index.ts';
 import type { Role } from '#run/role.ts';
@@ -27,7 +27,7 @@ interface ReportCase {
 }
 
 /** The cases of a report with the tallies of both conditions and their definitions. */
-export function casesOf(cases: readonly ReportCase[], definitions: PinInputs['definitions']) {
+export function casesOf(definitions: PinInputs['definitions'], cases: readonly ReportCase[]) {
 	return cases.map(
 		({ id, role, baseline, plugin }) =>
 			({
@@ -71,8 +71,8 @@ export function comparePin(
 			if (!counted.has(id)) ids.push(id);
 			return ids;
 		}, []),
-		baseline: judgeAgainstPin(matched, 'baseline', roots),
-		plugin: judgeAgainstPin(matched, 'plugin', roots),
+		baseline: judgeAgainstPin('baseline', roots, matched),
+		plugin: judgeAgainstPin('plugin', roots, matched),
 	} satisfies PinComparison;
 }
 
@@ -82,7 +82,7 @@ interface MatchedCase<Case> {
 	readonly reference: Pin['cases'][number];
 }
 
-function* graderEntries(matched: readonly MatchedCase<PinCase>[]) {
+function* graderEntries(matched: Iterable<MatchedCase<PinCase>>) {
 	for (const {
 		reference: { id, graders },
 	} of matched) {
@@ -137,22 +137,30 @@ function changesOf(
 		changes.push({ input: 'setting', key: 'runtime', from: previous, to: runtime });
 	}
 
-	const keys = new Set([...Object.keys(pinned), ...Object.keys(running)]);
-	for (const key of keys.values().toArray().sort(ascending)) {
-		const from = pinned[key] ?? null;
-		const to = running[key] ?? null;
-		if (digestValue(from) !== digestValue(to)) {
-			changes.push({ input: 'setting', key, from, to });
+	const settings: SettingChange[] = [];
+	for (const [key, from] of Object.entries(pinned)) {
+		const to = running[key];
+		if (typeof to === 'undefined' || !Object.hasOwn(running, key)) {
+			settings.push({ input: 'setting', key, from });
+		} else if (!sameValue(from, to)) {
+			settings.push({ input: 'setting', key, from, to });
 		}
 	}
 
+	for (const [key, to] of Object.entries(running)) {
+		if (!Object.hasOwn(pinned, key)) settings.push({ input: 'setting', key, to });
+	}
+
+	for (const change of settings.sort(({ key: a }, { key: b }) => ascending(a, b))) {
+		changes.push(change);
+	}
 	return changes;
 }
 
 function judgeAgainstPin(
-	matched: readonly MatchedCase<PinCase>[],
 	condition: Condition,
 	roots: ReadonlyMap<string, PlannedTurn> | undefined,
+	matched: readonly MatchedCase<PinCase>[],
 ) {
 	const cases = matched.map(
 		({ entry, reference }) =>

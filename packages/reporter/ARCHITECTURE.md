@@ -2,6 +2,8 @@
 
 The Runner assembles one report per Harness. A report records the settings and Versions of an Invocation, the Runs and their summaries, the Verdicts and Wave sizing, and the inputs and Observations for a Pin. It records the result of comparing with a selected Pin when one exists. The settings identify the Harness ID, Runtime, and resolved Suite defaults of each role. The format version identifies the structure of the saved report.
 
+Each change to a Harness setting in a Pin comparison omits `from` or `to` when the setting is absent on that side. An explicit `null` is a setting value.
+
 The reporter contract validates decoded report data. Reporters and frontends consume the validated fields to render the report. They can interpret the same data in a terminal, browser, or server process. Reading and writing report files belong to the Runner.
 
 ## Command Outcome

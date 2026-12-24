@@ -371,8 +371,8 @@ export type PinConflict = Readonly<z.infer<typeof PinConflict>>;
 const SettingChange = z.strictObject({
 	input: z.literal('setting'),
 	key: z.string(),
-	from: Value,
-	to: Value,
+	from: Value.exactOptional(),
+	to: Value.exactOptional(),
 });
 export type SettingChange = Readonly<z.infer<typeof SettingChange>>;
 

@@ -27,7 +27,7 @@ export function compareWithPin({ shared, finished, compared, roots, pinned }: Co
 
 	if (typeof pinned === 'undefined') return { inputs };
 
-	const pin = comparePin(pinned, inputs, casesOf(compared, inputs.definitions), roots);
+	const pin = comparePin(pinned, inputs, casesOf(inputs.definitions, compared), roots);
 	return { inputs, pin };
 }
 
