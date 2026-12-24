@@ -30,10 +30,17 @@ const LONGEST_PLACEHOLDER = 128;
  * Hides the directories and the names of the machine in everything that a session wrote. A path can
  * contain the name of the user. The locations thus go first.
  */
-export function withoutMachine(locations: Locations, machine: Machine, names: MachineNames) {
-	const replace = replacingLocations(locations, machine);
-	const searches = searchesOf(names);
-	return (text => withoutNames(replace(text), searches)) satisfies PathMap;
+export class Redaction {
+	readonly directories: PathMap;
+	readonly #searches: readonly NameSearch[];
+
+	constructor(locations: Locations, machine: Machine, names: MachineNames) {
+		this.directories = replacingLocations(locations, machine);
+		this.#searches = searchesOf(names);
+	}
+
+	readonly identifiers = (text: string) => withoutNames(text, this.#searches);
+	readonly scrub = (text: string) => this.identifiers(this.directories(text));
 }
 
 /** Gives stored JSON the directories and the names of the user who reads it. */

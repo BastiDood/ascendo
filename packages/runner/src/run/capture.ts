@@ -7,7 +7,7 @@ import { writeJson } from './files.ts';
 import type { Invocation } from './invocation.ts';
 import { triggersOf } from './invoked.ts';
 import { launch, type Launched, type SessionJob } from './launch.ts';
-import { withoutMachine } from './leak.ts';
+import { Redaction } from './leak.ts';
 import { SessionObserver, type Observed } from './observe/index.ts';
 import { locationsOf, scrubbedCauses } from './paths/index.ts';
 import { writeResume } from './resume.ts';
@@ -64,7 +64,7 @@ export async function captureSession(invocation: Invocation, job: SessionJob) {
 
 		const locations = locationsOf({ invocation: directory, cwd, home, state }, plugins, spell);
 		const own = { ...machine, spell };
-		const scrub = withoutMachine(locations, own, names);
+		const redaction = new Redaction(locations, own, names);
 		// A failed turn ends the session before any write starts.
 		const recorded = job.kind === 'recording' ? recordedHistory(launched) : null;
 		const histories = await keepHistories(logs, agent.outcome.histories, credential);
@@ -77,12 +77,12 @@ export async function captureSession(invocation: Invocation, job: SessionJob) {
 			evidence,
 			{ ...agent, histories, workspace: cwd, worlds },
 			// A reader gets the directories and the names back.
-			{ normalize, scrub, observe: record => observer.add(record) },
+			{ normalize, redaction, observe: record => observer.add(record) },
 		);
 		const { session, details } = describe(invocation, job, launched, {
 			startedAt,
 			observed: observer.finish({ ...agent.outcome, gaps }),
-			scrub,
+			scrub: redaction.scrub,
 		});
 		await writeJson(detailsFile, details);
 		if (recorded !== null) {

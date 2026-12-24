@@ -5,7 +5,7 @@ import { decodeLines } from '@ascendo/adapter/evidence';
 import { readLines } from '@ascendo/adapter/lines';
 import { copyRedacted } from '@ascendo/adapter/redact';
 import { settleAll } from '@ascendo/adapter/settle';
-import type { BlobPart, CallRecord, OutputPart, ServerTool, Step, ToolStep } from '@ascendo/core';
+import type { BlobPart, OutputPart, ServerTool, Step, ToolStep } from '@ascendo/core';
 import type {
 	HarnessSessions,
 	HistoryLog,
@@ -17,15 +17,16 @@ import type { Writable } from 'type-fest';
 import { z } from 'zod';
 
 import type { AgentResult } from '#run/agent/index.ts';
+import type { Redaction } from '#run/leak.ts';
 import type { PathMap } from '#run/paths/index.ts';
 import { forEachInPool } from '#run/pool/index.ts';
-import { RecordedResult } from '#run/servers/tools/parse.ts';
 import { SessionDescription } from '#run/session.ts';
 import { writeChanges, writeDatabases, type WorldState } from '#run/snapshot.ts';
 import { TranscriptBuilder } from '#run/transcript/index.ts';
 
 import { filesOf } from './files.ts';
 import { StoredAgent, StoredGap, StoredStep } from './schema.ts';
+import { scrubbedNames, scrubbedCalls, scrubRecord, scrubThread } from './scrub.ts';
 
 /** The thread histories of a Session beside its raw log. */
 const HISTORIES = '+histories';
@@ -47,7 +48,7 @@ interface CapturedSession
 }
 
 interface Capture extends Pick<HarnessSessions, 'normalize'> {
-	readonly scrub: PathMap;
+	readonly redaction: Redaction;
 	/** Sees each record of the Harness. */
 	readonly observe: (record: SessionRecord) => void;
 }
@@ -89,14 +90,14 @@ export async function writeEvidence(
 		workspace,
 		worlds,
 	}: CapturedSession,
-	{ normalize, scrub, observe }: Capture,
+	{ normalize, redaction: { directories, identifiers, scrub }, observe }: Capture,
 ) {
 	const session: Writable<SessionLogs> = {
-		log: mappedLines.bind(null, raw, scrub),
+		log: mappedLines.bind(null, raw, directories),
 		histories: histories.map(({ id, file, inherited }) => {
 			const history: Writable<HistoryLog> = {
 				id,
-				lines: mappedLines.bind(null, file, scrub),
+				lines: mappedLines.bind(null, file, directories),
 			};
 			if (typeof inherited === 'number') history.inherited = inherited;
 			return history;
@@ -107,7 +108,8 @@ export async function writeEvidence(
 	const parts = filesOf(staging);
 	const builder = new TranscriptBuilder();
 	const { threads, gaps } = await normalize(session, toolsOf(calls).toArray(), {
-		record(record) {
+		record(rawRecord) {
+			const record = scrubRecord(rawRecord, identifiers);
 			observe(record);
 			builder.add(record);
 		},
@@ -120,8 +122,7 @@ export async function writeEvidence(
 
 	const { transcript, agents } = builder.finish({
 		main,
-		threads,
-		// The Harness reads scrubbed logs. Neither of these comes from them.
+		threads: threads.map(thread => scrubThread(thread, identifiers)),
 		invoked: scrubbedNames(invoked, scrub),
 		calls: scrubbedCalls(calls, scrub),
 	});
@@ -155,44 +156,6 @@ function toolsOf(calls: AgentResult['calls']) {
 				.values()
 				.map(tool => ({ server, tool }) satisfies ServerTool),
 		);
-}
-
-function* scrubbedNames(invoked: AgentResult['outcome']['invoked'], scrub: PathMap) {
-	for (const run of invoked) yield { ...run, name: scrub(run.name) };
-}
-
-function scrubbedCalls(calls: AgentResult['calls'], scrub: PathMap) {
-	const servers: Record<string, Record<string, CallRecord<unknown, unknown>[]>> = {};
-	for (const [server, listing] of Object.entries(calls)) {
-		const tools: Record<string, CallRecord<unknown, unknown>[]> = {};
-		for (const [tool, records] of Object.entries(listing)) {
-			tools[tool] = scrubbedRecords(records, scrub).toArray();
-		}
-		servers[server] = tools;
-	}
-	return servers;
-}
-
-function* scrubbedRecords(records: Iterable<CallRecord<unknown, unknown>>, scrub: PathMap) {
-	for (const { input, result, ...call } of records) {
-		yield {
-			...call,
-			input: withTexts(input, scrub),
-			result: RecordedResult.parse(withTexts(result, scrub)),
-		} satisfies CallRecord<unknown, unknown>;
-	}
-}
-
-/** The JSON value with every text and every key mapped. */
-// oxlint-disable-next-line slopstopper/no-unknown-returns -- the value of a tool can have any shape
-function withTexts(value: unknown, map: PathMap): unknown {
-	if (typeof value === 'string') return map(value);
-	if (Array.isArray(value)) return value.map(item => withTexts(item, map));
-	return typeof value !== 'object' || value === null
-		? value
-		: Object.fromEntries(
-				Object.entries(value).map(([key, item]) => [map(key), withTexts(item, map)]),
-			);
 }
 
 /**

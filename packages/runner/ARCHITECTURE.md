@@ -441,7 +441,7 @@ A stored Session is a directory with a random ID below its Chain Key:
 
 ### Private Data
 
-The Runner replaces each of these values before a text reaches the Store:
+The Runner replaces directories before the Harness normalizes the log and histories. The Harness uses the Workspace placeholder to recognize file reads. The Runner then replaces machine names in payloads so that matching protocol keys and tags stay intact. The Runner replaces each of these values before a text reaches the Store:
 
 - **Directories.** Placeholders replace the temporary directory of the Invocation, the working directory, the home, the state directory, the Plugin Roots, the home of the user, and the project directory. Each spelling of a path has a placeholder of its own. No directory is exempt except the root of a file system. The root is a part of every path.
 - **Names.** Placeholders replace the user name and the host name as whole words in any letter case. The host name also counts without its domain.

@@ -24,7 +24,7 @@ import {
 } from './grade/index.ts';
 import { nameOf, sessionPathsOf } from './homes.ts';
 import type { Invocation } from './invocation.ts';
-import { restoring, withoutMachine } from './leak.ts';
+import { restoring, Redaction } from './leak.ts';
 import { locationsOf, type PathMap } from './paths/index.ts';
 import { votePriority, type Chain, type TurnJob } from './plan/index.ts';
 import { voteSteps } from './schedule.ts';
@@ -300,7 +300,8 @@ async function readOrFill<Value extends JsonValue>(
 	const { cwd, home, state } = judgePathsOf({ judges }, entry);
 	const locations = locationsOf({ invocation: directory, cwd, home, state }, [], spell);
 	// A rationale can name the workspace of the grader, the directory of a vote, or the user.
-	const value = scrub(await fill(), withoutMachine(locations, machine, names));
+	const { scrub: hide } = new Redaction(locations, machine, names);
+	const value = scrub(await fill(), hide);
 	const full = `${JSON.stringify(value)}\n`;
 	const shared = `${JSON.stringify(scrub(value, () => WITHHELD))}\n`;
 	await store.writeScore(entry, digest, { shared, full });
