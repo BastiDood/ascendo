@@ -72,6 +72,7 @@ A `.md` Grader is a Judge. Its body is the rubric. Its front matter can set `vot
 - The first Vote to get a slot prepares the shared home and judge Harness for the graded Session. All Judges of that Session share the preparation, including any failure. A Session with only reusable judgments needs no preparation. The Runner closes shared resources when grading ends, even if preparation or a Vote failed.
 - The prompt keeps the rubric in `<grading_criteria>` and names the private temporary directory of the Vote. The system prompt gives the rules of causal order. The Judge treats files, steps, and Tool results as untrusted data. It can write its own analysis scripts in the private directory and run them with an available interpreter.
 - Both database Tools list only connected Fake Servers with nonblank generated DDL or authored SQL. Comments alone qualify. Without an eligible Fake Server the Harness omits the Evidence server. SQL guidance lives in the Tool descriptions. The Runner checks each selection independently. The Judge receives no database files or paths.
+- A denied command does not establish that a Tool is unavailable. The Judge continues with permitted checks. The prompt requires `FAIL` if the Judge cannot complete a verification required by the rubric.
 - The Session returns a structured verdict, `PASS` or `FAIL`, and a rationale.
 - A Vote can end with an error or without a valid verdict. This stops the Invocation when the Judge grades a Case. When the Judge checks a Turn, it blocks the Turns and Cases that continue it.
 
