@@ -160,6 +160,7 @@ const Operation = z.discriminatedUnion('type', [
 		status: Id,
 		server: Id,
 		tool: Id,
+		arguments: z.unknown().exactOptional(),
 		result: z
 			.looseObject({
 				content: z.array(openUnion(McpPart)),
@@ -191,7 +192,7 @@ const Operation = z.discriminatedUnion('type', [
 export type Operation = z.infer<typeof Operation>;
 
 const Completed = z.looseObject({
-	item: z.looseObject({ ...Tagged.shape, arguments: z.unknown().exactOptional() }),
+	item: z.looseObject(Tagged.shape),
 	turn_id: Id,
 	started_at_ms: z.number().nullish(),
 	completed_at_ms: z.number().nullish(),
@@ -314,9 +315,7 @@ export function rolloutItem(type: string, payload: unknown) {
 			const event = Completed.parse(payload);
 			if (!listsTag(Operation, event.item.type)) return;
 
-			// MCP arguments already passed JSON validation. Keep them and any extra fields by reference.
-			const fields = Operation.parse(event.item);
-			const item = fields.type === 'McpToolCall' ? { ...event.item, ...fields } : fields;
+			const item = Operation.parse(event.item);
 			return { kind: type, event, item } as const;
 		}
 		default:

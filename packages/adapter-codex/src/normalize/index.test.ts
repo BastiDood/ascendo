@@ -306,6 +306,24 @@ test('keeps the text, the image, and the structured value of an MCP result', asy
 	expect(blobs.values().map(String).toArray()).toStrictEqual(['hello']);
 });
 
+test('omits an MCP operation with no native call ID', async () => {
+	expect.assertions(1);
+
+	const item = { type: 'McpToolCall', id: null, server: 'docs', tool: 'search', arguments: null };
+	const entry = decode({ type: 'event_msg', payload: { type: 'item_completed', item } });
+	const { records } = await activityOf([{ id: 'root', inherited: 0, entries: [entry] }], 'root');
+	expect(records).toStrictEqual([]);
+});
+
+test('rejects a malformed MCP operation', () => {
+	expect.assertions(1);
+
+	const item = { type: 'McpToolCall', id: 'call', server: 7, tool: 'search', arguments: {} };
+	const payload = { type: 'item_completed', item };
+
+	expect(() => decode({ type: 'event_msg', payload })).toThrow('server');
+});
+
 test('names a viewed image after its request and keeps an uploaded one opaque', async () => {
 	expect.assertions(1);
 
