@@ -271,7 +271,7 @@ function comparedRoleLines(
 			],
 		],
 	});
-	const widths = alignedWidths([cases.widths, verdictTable.widths], 3);
+	const widths = alignedWidths(3, [cases.widths, verdictTable.widths]);
 	return [
 		titleLine(roleTitle(verdict.role), paint, verdict),
 		...[...waves, ...recordingLines(verdict, '')].map(paint.bind(null, 'dim')),
@@ -886,8 +886,8 @@ function pinLines(
 	});
 
 	const widths = alignedWidths(
-		comparisons.map(({ table }) => table.widths),
 		7,
+		comparisons.values().map(({ table }) => table.widths),
 	);
 	for (const { subject, reference, table } of comparisons) {
 		lines.push('', paint('bold', roleTitle(subject.role)), ...table.render(paint, widths));
@@ -1089,8 +1089,8 @@ function usageLines({ cost: { agent, judge, recording }, settings }: Report, pai
 		});
 
 	const widths = alignedWidths(
-		facets.map(({ table }) => table.widths),
 		6,
+		facets.values().map(({ table }) => table.widths),
 	);
 	const lines: string[] = [];
 	for (const { harness, table } of facets) {

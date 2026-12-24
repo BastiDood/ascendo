@@ -23,11 +23,17 @@ interface Table {
 }
 
 /** The widest values of the leading columns across the tables. */
-export function alignedWidths(tables: readonly (readonly number[])[], leading: number) {
-	return Array.from(
-		{ length: leading },
-		(_, column) => max(tables, widths => widths[column]) ?? 0,
-	);
+export function alignedWidths(leading: number, tables: Iterable<readonly number[]>) {
+	const widths = Array.from({ length: leading }, () => 0);
+	for (const table of tables) {
+		for (const [column, width] of table.entries()) {
+			if (column === leading) break;
+
+			const current = widths[column];
+			if (typeof current !== 'undefined' && width > current) widths[column] = width;
+		}
+	}
+	return widths;
 }
 
 /** Measure the text before it is painted. Render the same table with optional shared widths. */
