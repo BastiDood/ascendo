@@ -30,13 +30,11 @@ export async function listPluginFiles(source: string, { root: project, reserved 
 
 	const isInProject = typeof posixBelow(root, plugin) !== 'undefined';
 	const top = (await repositoryOf(plugin)) ?? (isInProject ? root : plugin);
-	const [outer, own] = await Promise.all([
-		Promise.all(
-			directoriesFrom(top, plugin).map(
-				async directory => await readPatterns(join(directory, '.gitignore')),
-			),
-		),
+	const [own, ...outer] = await Promise.all([
 		isInProject ? readPatterns(join(root, '.ascignore')) : [],
+		...directoriesFrom(top, plugin)
+			.values()
+			.map(async directory => await readPatterns(join(directory, '.gitignore'))),
 	]);
 	const rules = rulesFor(keyOf(plugin), { outer: outer.flat(), own });
 	const skipped = excluded.filter(directory => typeof directory !== 'undefined');

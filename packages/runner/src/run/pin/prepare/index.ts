@@ -32,17 +32,15 @@ export function preparePins({ plugins, ...suite }: Sources) {
 	/** What the invocation compares with the pin. The definitions read the same memoized digests as the session keys. */
 	return async function preparePin(invocation: Invocation, cases: readonly Case[]) {
 		const { run } = invocation.settings;
-		const [definitions, pinned] = await Promise.all([
-			Promise.all(
-				cases.map(async evalCase => {
-					const [digest, shared] = await Promise.all([
-						caseDefinition(invocation, evalCase),
-						sharedFiles.get(evalCase),
-					]);
-					return [evalCase.id, { digest, plugins: evalCase.plugins, shared }] as const;
-				}),
-			),
+		const [pinned, ...definitions] = await Promise.all([
 			readPin(invocation.root, run.harness),
+			...cases.values().map(async evalCase => {
+				const [digest, shared] = await Promise.all([
+					caseDefinition(invocation, evalCase),
+					sharedFiles.get(evalCase),
+				]);
+				return [evalCase.id, { digest, plugins: evalCase.plugins, shared }] as const;
+			}),
 		]);
 
 		const inputs = {

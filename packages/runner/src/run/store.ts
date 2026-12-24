@@ -165,17 +165,18 @@ export class Store {
 	async load(chain: string) {
 		const directory = join(this.#cache, chain);
 		const names = await sessionsIn(directory);
-		const [reached, entries] = await Promise.all([
+		const [reached, ...entries] = await Promise.all([
 			readReached(join(directory, REACHED)),
-			Promise.all(names.map(async id => await this.#readEntry(chain, id))),
+			...names.values().map(async id => {
+				const entry = await this.#readEntry(chain, id);
+				return entry ?? id;
+			}),
 		]);
 		const sessions: StoredEntry[] = [];
 		const broken: string[] = [];
-		for (const [index, entry] of entries.entries()) {
-			const id = names[index];
-
-			if (typeof entry !== 'undefined') sessions.push(entry);
-			else if (typeof id !== 'undefined') broken.push(id);
+		for (const entry of entries) {
+			if (typeof entry === 'string') broken.push(entry);
+			else sessions.push(entry);
 		}
 		return {
 			sessions,

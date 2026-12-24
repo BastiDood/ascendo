@@ -187,9 +187,9 @@ async function loadPlugin(root: string, project: Project, listing?: Listing) {
 	}
 
 	// Claude Code reads `.mcp.json` of every plugin. Codex reads it when its manifest names no servers.
-	const [fromMcpFile = [], servers] = await Promise.all([
+	const [fromMcpFile = [], ...servers] = await Promise.all([
 		readListed(loaded, '.mcp.json', ClaudeMcpFile),
-		Promise.all(declarations.map(serversOf.bind(null, loaded))),
+		...declarations.values().map(serversOf.bind(null, loaded)),
 	]);
 	const plugin = {
 		...loaded,

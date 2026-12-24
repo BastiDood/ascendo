@@ -194,14 +194,11 @@ export async function discoverSuite(suite: string, plugins: readonly DiscoveredP
 		grading: { grader: config.grader, judge: config.judge },
 	};
 
-	const [servers, cases, conversations] = await Promise.all([
-		Promise.all(
-			groupServerFiles(serverPaths).map(
-				async files => await loadServer(suite, files, config.database),
-			),
-		),
+	const serverFiles = groupServerFiles(serverPaths);
+	const [cases, conversations, ...servers] = await Promise.all([
 		loadCases(suite, casePaths, defaults),
 		loadConversations(suite, conversationPaths, defaults),
+		...serverFiles.values().map(async files => await loadServer(suite, files, config.database)),
 	]);
 	checkAdapters(servers, config.database);
 
@@ -264,26 +261,24 @@ async function loadServer(
 	{ id, schema, sql, tools, resources }: ServerFiles,
 	adapter: DatabaseAdapter | undefined,
 ) {
-	const [exports, statements, loaded, catalog] = await Promise.all([
+	const [exports, statements, catalog, ...loaded] = await Promise.all([
 		typeof schema === 'undefined' ? {} : importModule(suite, schema, SchemaModule),
 		typeof sql === 'undefined' ? sql : importText(suite, sql),
-		Promise.all(
-			tools.map(async ({ name, manifest, handler }) => {
-				const [definition, implementation] = await Promise.all([
-					importModule(suite, manifest, ToolModule),
-					importModule(suite, handler, HandlerModule),
-				]);
-				return {
-					name,
-					manifest,
-					handler,
-					tool: { ...definition.default.manifest, handler: implementation.default },
-				};
-			}),
-		),
 		typeof resources === 'undefined'
 			? resources
 			: importModule(suite, resources, ResourcesModule),
+		...tools.values().map(async ({ name, manifest, handler }) => {
+			const [definition, implementation] = await Promise.all([
+				importModule(suite, manifest, ToolModule),
+				importModule(suite, handler, HandlerModule),
+			]);
+			return {
+				name,
+				manifest,
+				handler,
+				tool: { ...definition.default.manifest, handler: implementation.default },
+			};
+		}),
 	]);
 
 	const server: Writable<Server> = {
@@ -304,16 +299,14 @@ type LoadedCases = Awaited<ReturnType<typeof loadCases>>;
 async function loadCases(suite: string, paths: readonly string[], defaults: CaseDefaults) {
 	const { cases, groups } = groupCaseFiles(paths);
 	const loaded: LoadedCase[] = [];
-	const [, overrides] = await Promise.all([
+	const [, ...overrides] = await Promise.all([
 		forEachInPool(cases.entries(), async ([index, files]) => {
 			loaded[index] = await loadCase(suite, files, defaults);
 		}),
-		Promise.all(
-			groups.entries().map(async ([id, file]) => {
-				const { default: config } = await importModule(suite, file, GroupConfigModule);
-				return [id, config] as const;
-			}),
-		),
+		...groups.entries().map(async ([id, file]) => {
+			const { default: config } = await importModule(suite, file, GroupConfigModule);
+			return [id, config] as const;
+		}),
 	]);
 
 	const parentGrading = parentGradingOf(defaults.grading, new Map(overrides));
