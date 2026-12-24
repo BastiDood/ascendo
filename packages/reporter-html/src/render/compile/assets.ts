@@ -23,7 +23,9 @@ export async function buildAssets() {
 			assetFileNames: 'report-[hash][extname]',
 		},
 	});
-	const script = output.find(file => file.type === 'chunk' && file.isEntry);
+	const script = Iterator.from(output)
+		.filter(file => file.type === 'chunk')
+		.find(({ isEntry }) => isEntry);
 	if (typeof script === 'undefined') {
 		throw new TypeError(`The build of \`${CLIENT}\` emitted no browser entry.`);
 	}
@@ -36,12 +38,19 @@ export async function buildAssets() {
 	const decoder = new TextDecoder('utf-8', { fatal: true });
 	const files: Record<string, string> = {};
 	for (const file of output) {
+		if (file === script || file === stylesheet) continue;
+
 		const source = file.type === 'chunk' ? file.code : file.source;
 		files[file.fileName] = typeof source === 'string' ? source : decoder.decode(source);
 	}
+
+	const css = stylesheet.source;
 	return {
-		script: script.fileName,
-		stylesheet: stylesheet.fileName,
+		script: { name: script.fileName, source: script.code },
+		stylesheet: {
+			name: stylesheet.fileName,
+			source: typeof css === 'string' ? css : decoder.decode(css),
+		},
 		files,
 	} satisfies BrowserBundle;
 }

@@ -17,22 +17,21 @@ interface LinkedAssets {
 
 type Assets = EmbeddedAssets | LinkedAssets;
 
-export function createRenderer(bundle: BrowserBundle) {
-	const stylesheet = asset(bundle.stylesheet);
+export function createRenderer({ script, stylesheet: styles }: BrowserBundle) {
+	const stylesheet = styles.source;
 	return { renderBody, renderDocument, renderShell, renderStandalone, stylesheet };
 
 	/** Render the page with relative or absolute asset URLs. */
 	function renderDocument(report: Report, assetBase: AssetBase) {
 		return renderPage(report, {
-			scriptUrl: assetBase + bundle.script,
-			stylesheetUrl: assetBase + bundle.stylesheet,
+			scriptUrl: assetBase + script.name,
+			stylesheetUrl: assetBase + styles.name,
 		});
 	}
 
 	/** Embed the compiled assets so the page needs no adjacent files. */
 	function renderStandalone(report: Report) {
-		const script = asset(bundle.script);
-		return renderPage(report, { script, stylesheet });
+		return renderPage(report, { script: script.source, stylesheet });
 	}
 
 	function renderShell(script: string) {
@@ -45,12 +44,6 @@ export function createRenderer(bundle: BrowserBundle) {
 			{ noScripts: true },
 		);
 		return `<!doctype html>${document}`;
-	}
-
-	function asset(name: string) {
-		const source = bundle.files[name];
-		if (typeof source === 'undefined') throw new TypeError(`Missing report asset \`${name}\`.`);
-		return source;
 	}
 }
 

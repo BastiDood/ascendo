@@ -1,7 +1,12 @@
-/** The browser entry points and the text files that the build emits. */
+interface BrowserAsset {
+	readonly name: string;
+	readonly source: string;
+}
+
+/** The browser entry points and any additional text files that the build emits. */
 export interface BrowserBundle {
-	readonly script: string;
-	readonly stylesheet: string;
+	readonly script: BrowserAsset;
+	readonly stylesheet: BrowserAsset;
 	readonly files: Readonly<Record<string, string>>;
 }
 
