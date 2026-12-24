@@ -33,12 +33,12 @@ const METRIC = z.object({ kind: z.literal('metric'), ...CHECK });
 export function metric<const S extends Selection>(
 	selection: S,
 	evaluate: (inputs: Inputs<S>) => Evaluation<MetricResult>,
-) {
+): Metric {
 	const bindings = new Bindings(selection);
 	return {
 		kind: 'metric',
 		...withSources(bindings.bind(evaluate), bindings.sources),
-	} satisfies Metric;
+	};
 }
 
 export function threshold(source: Metric, minimum: number) {
@@ -154,8 +154,11 @@ export function assertion<const S extends Selection>(
 	return assertionFrom(bindings.bind(evaluate), bindings.sources);
 }
 
-export function assertionFrom(evaluate: Assertion['evaluate'], sources: readonly EvidenceSource[]) {
-	return { kind: 'assertion', ...withSources(evaluate, sources) } satisfies Assertion;
+export function assertionFrom(
+	evaluate: Assertion['evaluate'],
+	sources: readonly EvidenceSource[],
+): Assertion {
+	return { kind: 'assertion', ...withSources(evaluate, sources) };
 }
 
 function withSources<T>(

@@ -11,7 +11,7 @@ interface DatabaseSelector {
 	readonly server: ServerName;
 }
 
-export function database(server: ServerName) {
+export function database<S extends ServerName>(server: S) {
 	return { kind: 'database', server } as const;
 }
 
