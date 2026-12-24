@@ -393,4 +393,10 @@ export type {
 export type { ResourceServer } from './resources.ts';
 export type { TokenUsage } from '#contract/trace.ts';
 export { SessionDescription, Totals, type HarnessDescription } from './session.ts';
-export type { ObjectSchema, ToolDefinition, ToolResponse, ToolServer } from './tools.ts';
+export type {
+	JudgeDatabase,
+	ObjectSchema,
+	ToolDefinition,
+	ToolResponse,
+	ToolServer,
+} from './tools.ts';

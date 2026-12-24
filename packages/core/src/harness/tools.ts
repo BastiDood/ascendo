@@ -25,10 +25,13 @@ export interface ToolResponse {
 	readonly isError?: true;
 }
 
-/**
- * A fake MCP server in MCP wire shapes. It records every call and validates every input and
- * structured result, so that a harness only exposes it over its own MCP transport.
- */
+/** The final snapshot of one connected Fake Server. */
+export interface JudgeDatabase {
+	readonly definition: readonly string[];
+	readonly query: (sql: string) => Promise<string>;
+}
+
+/** The Runner records Fake Server calls before validating their arguments. */
 export interface ToolServer {
 	readonly id: string;
 	readonly tools: readonly ToolDefinition[];
