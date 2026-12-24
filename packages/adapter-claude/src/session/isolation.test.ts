@@ -5,6 +5,7 @@ import { isolationOf } from './isolation.ts';
 const TEMP = '/tmp';
 const HOST_HOME = '/host';
 const HOME = '/tmp/ascendo-a/claude/+agents/0123456789abcdef';
+const AGENT_TEMP = `${HOME}/+tmp`;
 const STATE = '/tmp/ascendo-a/claude/+agents/+state/0123456789abcdef';
 const PLUGINS = [
 	{ root: '/tmp/ascendo-a/+plugins/tracker' },
@@ -21,15 +22,24 @@ describe(isolationOf, () => {
 
 	test('keeps Vote file tools scoped without a sandbox on native Windows', () => {
 		expect.assertions(1);
+		const temp = String.raw`C:\Users\a\AppData\Local\Temp`;
+		const home = String.raw`${temp}\ascendo-a\claude\+judges\attempt-a`;
+		const windowsVote = {
+			kind: 'judge',
+			options: { cwd: String.raw`${home}\+run` },
+			temp: String.raw`${home}\+tmp\vote-a`,
+		} as const;
 		expect(
-			isolationOf({ platform: 'win32', temp: TEMP, hostHome: HOST_HOME }, vote),
+			isolationOf({ platform: 'win32', temp, hostHome: HOST_HOME }, windowsVote),
 		).toStrictEqual({
 			permissions: {
-				workingDirectoriesAsGiven: [vote.options.cwd],
+				workingDirectoriesAsGiven: [windowsVote.options.cwd],
 				blockReadsOutsideWorkingDirectories: true,
 				blockWritesOutsideWorkingDirectories: true,
-				blockReadsExemptPaths: [],
-				allow: [],
+				blockReadsExemptPaths: [windowsVote.temp],
+				allow: [
+					'Read(//c/Users/a/AppData/Local/Temp/ascendo-a/claude/+judges/attempt-a/+tmp/vote-a/**)',
+				],
 			},
 		});
 	});
@@ -60,6 +70,7 @@ describe(isolationOf, () => {
 		const directories = {
 			kind: 'agent' as const,
 			home: HOME,
+			temp: AGENT_TEMP,
 			options: { cwd: `${HOME}/+workspace` },
 			state: STATE,
 			plugins: PLUGINS,
@@ -102,6 +113,8 @@ describe(isolationOf, () => {
 			expect.assertions(1);
 
 			const temp = String.raw`C:\Users\a\AppData\Local\Temp`;
+			const home = String.raw`${temp}\ascendo-a\claude\+agents\0123456789abcdef`;
+			const agentTemp = String.raw`${home}\+tmp`;
 			const roots = [String.raw`${temp}\ascendo-a\+plugins\tracker`];
 			const isolation = isolationOf(
 				{ platform: 'win32', temp, hostHome: HOST_HOME },
@@ -109,7 +122,8 @@ describe(isolationOf, () => {
 					kind: 'agent',
 					...network,
 					options: { cwd: String.raw`${temp}\+workspace` },
-					home: String.raw`${temp}\ascendo-a\claude\+agents\0123456789abcdef`,
+					home,
+					temp: agentTemp,
 					state: String.raw`${temp}\ascendo-a\claude\+agents\+state\0123456789abcdef`,
 					plugins: roots.map(root => ({ root })),
 				},
@@ -120,8 +134,11 @@ describe(isolationOf, () => {
 					workingDirectoriesAsGiven: [String.raw`${temp}\+workspace`],
 					blockReadsOutsideWorkingDirectories: true,
 					blockWritesOutsideWorkingDirectories: true,
-					blockReadsExemptPaths: roots,
-					allow: ['Read(//c/Users/a/AppData/Local/Temp/ascendo-a/+plugins/tracker/**)'],
+					blockReadsExemptPaths: [agentTemp, ...roots],
+					allow: [
+						'Read(//c/Users/a/AppData/Local/Temp/ascendo-a/claude/+agents/0123456789abcdef/+tmp/**)',
+						'Read(//c/Users/a/AppData/Local/Temp/ascendo-a/+plugins/tracker/**)',
+					],
 				},
 			});
 		},
@@ -137,6 +154,7 @@ describe(isolationOf, () => {
 				{
 					kind: 'agent',
 					home: HOME,
+					temp: AGENT_TEMP,
 					options: { cwd: `${HOME}/+workspace` },
 					state: STATE,
 					plugins: PLUGINS,
@@ -148,8 +166,9 @@ describe(isolationOf, () => {
 					workingDirectoriesAsGiven: [`${HOME}/+workspace`],
 					blockReadsOutsideWorkingDirectories: true,
 					blockWritesOutsideWorkingDirectories: true,
-					blockReadsExemptPaths: ROOTS,
+					blockReadsExemptPaths: [AGENT_TEMP, ...ROOTS],
 					allow: [
+						'Read(//tmp/ascendo-a/claude/+agents/0123456789abcdef/+tmp/**)',
 						'Read(//tmp/ascendo-a/+plugins/tracker/**)',
 						'Read(//tmp/ascendo-a/+plugins/notes/**)',
 					],
