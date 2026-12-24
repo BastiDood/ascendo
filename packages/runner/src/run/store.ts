@@ -205,12 +205,18 @@ export class Store {
 		await writeJson(join(entry, SESSION), session);
 
 		const directory = join(this.#cache, chain, id);
-		await place(
-			parts.evidence,
-			shareable ? join(entry, EVIDENCE) : join(this.#evidence, chain, id),
-		);
-		if (recorded) await place(parts.recording, this.recordingOf(id));
+		await using rollback = new AsyncDisposableStack();
+		if (shareable) {
+			await move(parts.evidence, join(entry, EVIDENCE));
+		} else {
+			const destination = join(this.#evidence, chain, id);
+			await place(parts.evidence, destination, rollback);
+		}
+		if (recorded) await place(parts.recording, this.recordingOf(id), rollback);
 		await place(entry, directory);
+
+		// Publication transfers ownership of the private parts to the stored Session.
+		rollback.move();
 
 		// The invocation reads the session as every later one does.
 		const read = await this.#readEntry(chain, id);
@@ -277,7 +283,8 @@ export class Store {
 		if (typeof shared === 'undefined' || typeof evidence === 'undefined') return shared;
 
 		const { scores } = filesOf(evidence.directory);
-		return (await readStored(scoreOf(scores, digest), schema, restore)) ?? shared;
+		const full = await readStored(scoreOf(scores, digest), schema, restore);
+		return full ?? shared;
 	}
 
 	/** The caller holds the lock of the chain. */
@@ -361,9 +368,8 @@ export class Store {
 			chains.map(async ({ directory }) => await sessionsIn(directory)),
 		);
 		const ids = new Set([REACHED, ...lists.flat()]);
-		const evidence = directoriesOf(await entriesOf(this.#evidence)).map(chain =>
-			join(this.#evidence, chain),
-		);
+		const entries = await entriesOf(this.#evidence);
+		const evidence = directoriesOf(entries).map(chain => join(this.#evidence, chain));
 		const parents = [
 			this.#recordings,
 			...evidence,
@@ -372,7 +378,8 @@ export class Store {
 		const orphans: string[] = [];
 		await Promise.all(
 			parents.map(async parent => {
-				for (const id of directoriesOf(await entriesOf(parent))) {
+				const children = await entriesOf(parent);
+				for (const id of directoriesOf(children)) {
 					if (!ids.has(id)) orphans.push(join(parent, id));
 				}
 			}),
@@ -382,7 +389,8 @@ export class Store {
 
 	/** The key and the directory of each chain. */
 	async listChains() {
-		const names = directoriesOf(await entriesOf(this.#cache));
+		const entries = await entriesOf(this.#cache);
+		const names = directoriesOf(entries);
 		return names.map(key => ({ key, directory: join(this.#cache, key) }));
 	}
 }
@@ -393,7 +401,8 @@ export class Store {
  */
 async function sessionsIn(directory: string) {
 	const ids: string[] = [];
-	await forEachInPool(directoriesOf(await entriesOf(directory)), async id => {
+	const entries = await entriesOf(directory);
+	await forEachInPool(directoriesOf(entries), async id => {
 		if (await exists(join(directory, id, SESSION))) ids.push(id);
 	});
 	return ids;
@@ -408,7 +417,8 @@ async function existing(paths: readonly string[]) {
 }
 
 async function exists(path: string) {
-	return typeof (await ifExists(async () => await stat(path))) !== 'undefined';
+	const entry = await ifExists(async () => await stat(path));
+	return typeof entry !== 'undefined';
 }
 
 async function readReached(directory: string) {
@@ -463,9 +473,10 @@ function scoreOf(scores: string, digest: string) {
 	return join(scores, `${digest}${JSON_FILE}`);
 }
 
-async function place(from: string, to: string) {
+async function place(from: string, to: string, rollback?: AsyncDisposableStack) {
 	await makeDirectory(dirname(to));
 	await move(from, to);
+	rollback?.defer(move.bind(null, to, from));
 }
 
 async function makeDirectory(path: string) {

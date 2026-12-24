@@ -464,7 +464,7 @@ A stored Session and a score become visible through one rename on the volume of 
 2. Nothing changes a stored Session. A new score is a new file beside it. Only the holder of the lock of the Chain adds one.
 3. A deleted entry first moves to `+staging/` and is deleted there.
 4. The record of what deleted Sessions observed is written in place. The Sessions move away only after that. An interrupted write thus loses nothing.
-5. An interrupted write leaves its entry in `+staging/`. No listing of a Chain sees it. `asc clean logs` deletes it.
+5. If publication fails, the Runner moves each private part it placed back to staging for cleanup. A process crash can leave staged files or private parts without a Session. No listing of a Chain sees them. `asc clean logs` removes these leftovers.
 
 Two machines write the same path in only one case. Both add a score to a shared Session under the same digest. Git then reports a conflict when both added different Votes. Either side is valid.
 
