@@ -12,16 +12,17 @@ export const HANDLER_SQL_VERSION = 1;
 export function serverDigests(
 	modules: ModuleGraph,
 	root: string,
-	tools: readonly ToolFile[],
-	entries: readonly Entry[],
+	tools: Iterable<ToolFile>,
+	entries: Iterable<Entry>,
 ) {
 	const prefix = `${root}/`;
 	const shared = `${prefix}_shared/`;
 	const common = new Set<string>();
 	const directories = new Map(
-		tools
-			.values()
-			.map(tool => [posix.dirname(tool.handler), { tool, roots: new Set<string>() }]),
+		Iterator.from(tools).map(tool => [
+			posix.dirname(tool.handler),
+			{ tool, roots: new Set<string>() },
+		]),
 	);
 	const files = new Map<string, Entry>();
 	for (const entry of entries) {
@@ -53,16 +54,13 @@ export function serverDigests(
 
 	function digestOf(paths: Set<string>, covered?: ReadonlySet<string>) {
 		const resolutions = modules.trace(paths, covered);
-		const reached = paths
-			.values()
-			.map(path => {
-				const entry = files.get(path);
-				if (typeof entry === 'undefined') {
-					throw new TypeError(`Missing digest of \`${path}\`.`);
-				}
-				return entry;
-			})
-			.toArray();
+		const reached = paths.values().map(path => {
+			const entry = files.get(path);
+			if (typeof entry === 'undefined') {
+				throw new TypeError(`Missing digest of \`${path}\`.`);
+			}
+			return entry;
+		});
 		return digestSources(reached, resolutions);
 	}
 }

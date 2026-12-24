@@ -15,7 +15,7 @@ import {
 	stagingDirectory,
 } from '#artifacts.ts';
 
-import { digestValue } from './digest/index.ts';
+import { encodeReach } from './digest/index.ts';
 import { filesOf } from './evidence/files.ts';
 import {
 	ifExists,
@@ -329,10 +329,10 @@ export class Store {
 		const reached = reachOf(chain);
 		// An interrupted write loses nothing. The sessions move away only after it.
 		if (reached.size > 0) {
-			const sorted = reached.values().toArray().sort();
+			const { digest, content } = encodeReach(reached);
 			const directory = join(this.#cache, key, REACHED);
 			await makeDirectory(directory);
-			await writeJson(join(directory, `${digestValue(sorted)}${JSON_FILE}`), sorted);
+			await writeFile(join(directory, `${digest}${JSON_FILE}`), content);
 		}
 		await this.delete(ids.map(id => join(this.#cache, key, id)));
 		return { sessions, reached, broken: [] } satisfies StoredChain<StoredEntry>;

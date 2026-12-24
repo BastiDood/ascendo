@@ -172,6 +172,28 @@ describe(caseDefinition, () => {
 		expect(changed).not.toBe(original);
 	});
 
+	test('the same Evidence selection in another order preserves the definition', async () => {
+		expect.assertions(1);
+
+		const docs = database('docs');
+		const tracker = database('tracker');
+		const definitions = await Promise.all(
+			[
+				{ docs, tracker },
+				{ tracker, docs },
+			].map(async selection => {
+				const check = discoveredCheck(assertion(selection, () => pass('Enough Evidence.')));
+				const grader = { ...CHECK.grader, check };
+				return await definitionOf({
+					set: [DOCS, TRACKER],
+					graders: [{ ...CHECK, grader }],
+				});
+			}),
+		);
+		const [first, second] = definitions;
+		expect(first).toBe(second);
+	});
+
 	test('covers effective Evidence sources with and without individual score digests', async () => {
 		expect.assertions(3);
 		const original = {

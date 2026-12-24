@@ -2,7 +2,15 @@ import { hash } from 'node:crypto';
 
 import { describe, expect, test } from 'vitest';
 
-import { digestCatalog, digestEntries, digestValue, hashFile, workspaceHashes } from './hash.ts';
+import {
+	digestOrdered,
+	digestEntries,
+	digestSources,
+	digestValue,
+	encodeReach,
+	hashFile,
+	workspaceHashes,
+} from './hash.ts';
 
 const encoder = new TextEncoder();
 
@@ -63,9 +71,26 @@ describe(digestEntries, () => {
 	});
 });
 
+test('resolved imports retain the canonical Store digest', () => {
+	expect.assertions(1);
+
+	const entries = [entry('index.ts', 'export {}')];
+	const files = digestEntries(entries);
+	const resolutions = ['a.ts', 'b.ts'];
+	expect(digestSources(entries, resolutions)).toBe(digestValue({ resolutions, files }));
+});
+
 function entry(path: string, text: string) {
 	return { path, hash: hashFile(encoder.encode(text)) };
 }
+
+test('the Reach uses canonical order for both its contents and its name', () => {
+	expect.assertions(2);
+
+	const { digest, content } = encodeReach(new Set(['z', 'a']));
+	expect(digest).toBe(digestValue(['a', 'z']));
+	expect(content).toBe(`${JSON.stringify(['a', 'z'])}\n`);
+});
 
 test('the Tool catalog preserves the order of Tools and schema fields', () => {
 	expect.assertions(2);
@@ -74,10 +99,10 @@ test('the Tool catalog preserves the order of Tools and schema fields', () => {
 	const inputSchema = { type: 'object', properties: { title: text, body: text } } as const;
 	const read = { name: 'read', description: 'Read', inputSchema };
 	const write = { name: 'write', description: 'Write', inputSchema };
-	const digest = digestCatalog([read, write]);
-	expect(digestCatalog([write, read])).not.toBe(digest);
+	const digest = digestOrdered([read, write]);
+	expect(digestOrdered([write, read])).not.toBe(digest);
 	expect(
-		digestCatalog([
+		digestOrdered([
 			{ ...read, inputSchema: { type: 'object', properties: { body: text, title: text } } },
 			write,
 		]),

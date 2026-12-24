@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { settleAll } from '@ascendo/adapter/settle';
 
 import {
-	digestSnapshot,
+	digestWorkspace,
 	digestValue,
 	digestWithImports,
 	type ModuleGraph,
@@ -56,7 +56,7 @@ async function copyStart(
 	{ directory, workspace }: StartOrigin,
 	target: string,
 ) {
-	const world = await digestWithImports(modules, directory, ['+world.ts']);
+	const world = await digestWithImports(modules, directory, void 0, ['+world.ts']);
 
 	if (typeof workspace === 'undefined') return { digest: digestValue({ world }) };
 
@@ -65,7 +65,7 @@ async function copyStart(
 		dereference: true,
 		mode: constants.COPYFILE_FICLONE,
 	});
-	const { digest: workspaceDigest, hashes } = await digestSnapshot(target, ['.'], target);
+	const { digest: workspaceDigest, hashes } = await digestWorkspace(target);
 	const digest = digestValue({ world, workspace: workspaceDigest });
 	return { workspace: { directory: target, hashes }, digest };
 }

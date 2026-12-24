@@ -46,18 +46,18 @@ export function observationsOf(
 			id,
 			{
 				baseline: {},
-				plugin: observationOf(plugins, digests, unions.get(id)),
+				plugin: observationOf(digests, unions.get(id), plugins),
 			} satisfies CaseObservations,
 		]),
 	);
 }
 
 function observationOf(
-	set: readonly string[],
 	digests: SourceDigests,
-	union?: ReadonlyMap<string, string>,
+	union: ReadonlyMap<string, string> | undefined,
+	set: readonly string[],
 ) {
-	const chain = chainOf(set, digests);
+	const chain = chainOf(digests, set);
 	return Object.fromEntries(
 		set.map(name => {
 			const link = chain.get(name);
@@ -85,7 +85,7 @@ function observationOf(
  * The surface digest and the scope digest of each plugin of a set by name. A plugin that the
  * plugin source does not have is absent. Execution spreads over the plugins that it has.
  */
-export function chainOf(set: readonly string[], digests: SourceDigests) {
+export function chainOf(digests: SourceDigests, set: readonly string[]) {
 	const present = set.reduce<PresentPlugin[]>((found, name) => {
 		if (!Object.hasOwn(digests, name)) return found;
 

@@ -91,6 +91,6 @@ export function graderSources(modules: ModuleGraph) {
 	return async (evalCase: Case | Turn, id?: string) => {
 		const { root, ids, shared } = await inventory.get(evalCase);
 		const paths = typeof id === 'undefined' ? [...ids, ...shared] : [...shared, id];
-		return await digestWithImports(modules, root, paths, files);
+		return await digestWithImports(modules, root, files, paths);
 	};
 }

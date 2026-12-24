@@ -2,7 +2,7 @@ import { readFile, stat } from 'node:fs/promises';
 import { relative, resolve } from 'node:path';
 
 import { Memo } from '@ascendo/adapter/memo';
-import { posixBelow, toPosix } from '@ascendo/adapter/paths';
+import { toPosix } from '@ascendo/adapter/paths';
 import type { DatabaseProvider } from '@ascendo/core/database';
 import type { ToolDefinition } from '@ascendo/core/harness';
 
@@ -10,7 +10,7 @@ import { ifExists, listFiles } from '#run/files.ts';
 import type { ServerFiles } from '#suite/servers.ts';
 
 import {
-	digestCatalog,
+	digestOrdered,
 	digestEntries,
 	digestSources,
 	digestValue,
@@ -20,7 +20,14 @@ import {
 import type { ModuleGraph } from './modules.ts';
 import { HANDLER_SQL_VERSION, serverDigests } from './server.ts';
 
-export { digestEntries, digestOpen, digestValue, hashFile } from './hash.ts';
+export {
+	digestEntries,
+	digestOpen,
+	digestValue,
+	encodeReach,
+	hashFile,
+	sameValue,
+} from './hash.ts';
 export { ImportRecorder, type ModuleGraph } from './modules.ts';
 
 /** Overlapping source digests share directory listings and content hashes. */
@@ -33,11 +40,15 @@ export class SourceFiles {
 export async function digestWithImports(
 	modules: ModuleGraph,
 	directory: string,
+	sources: SourceFiles | undefined,
 	paths: readonly string[],
-	sources?: SourceFiles,
 ) {
 	const { external, loaded, resolutions } = modules.dependencies(directory, paths);
-	const entries = await entriesAt(directory, [...paths, ...external], { loaded, sources });
+	const entries = await entriesAt(
+		directory,
+		{ loaded, sources },
+		Iterator.concat(paths, external),
+	);
 	return digestSources(entries, resolutions);
 }
 
@@ -46,24 +57,17 @@ export interface WorkspaceSnapshot {
 	readonly hashes: ReadonlyMap<string, string>;
 }
 
-/** Digest a start or Recording once. Only Workspace files participate in change detection. */
-export async function digestSnapshot(root: string, paths: readonly string[], workspace: string) {
+/** A copied start uses portable hashes for reuse and exact hashes for Workspace changes. */
+export async function digestWorkspace(root: string) {
 	const hashes = new Map<string, string>();
-	const groups = await Promise.all(paths.map(async path => await filesAt(resolve(root, path))));
+	const files = await listFiles(root);
 	const entries = await Promise.all(
-		groups
-			.values()
-			.flatMap(group => group.values())
-			.map(async file => {
-				const path = toPosix(relative(root, file));
-				const name = posixBelow(workspace, file);
-				const bytes = await readFile(file);
-				if (typeof name === 'undefined') return { path, hash: hashFile(bytes) };
-
-				const { exact, portable } = workspaceHashes(bytes);
-				hashes.set(name, exact);
-				return { path, hash: portable };
-			}),
+		files.values().map(async file => {
+			const path = toPosix(relative(root, file));
+			const { exact, portable } = workspaceHashes(await readFile(file));
+			hashes.set(path, exact);
+			return { path, hash: portable };
+		}),
 	);
 	return { digest: digestEntries(entries), hashes };
 }
@@ -89,28 +93,28 @@ export async function digestServer(
 	{ catalog: listing, database }: ServerDigestInputs,
 ) {
 	const root = `+servers/${id}`;
-	const { external, loaded, resolutions } = modules.dependencies(suite, [root]);
-	const entries = await entriesAt(suite, [root, ...external], { loaded });
+	const paths = [root];
+	const { external, loaded, resolutions } = modules.dependencies(suite, paths);
+	const entries = await entriesAt(suite, { loaded }, Iterator.concat(paths, external));
 	const sources = digestSources(entries, resolutions);
-	const catalog = digestCatalog(listing);
+	const catalog = digestOrdered(listing);
 	const full = digestValue({ catalog, database, sources, sql: HANDLER_SQL_VERSION });
 	const { common, handlers } = serverDigests(modules, root, tools, entries);
 	return { full, handlers, digest: digestValue({ catalog, database, common }) };
 }
 
 interface SourceOptions {
-	readonly loaded?: ReadonlyMap<string, string>;
+	readonly loaded: ReadonlyMap<string, string>;
 	readonly sources?: SourceFiles | undefined;
 }
 
 async function entriesAt(
 	root: string,
-	paths: readonly string[],
-	{ loaded, sources }: SourceOptions = {},
+	{ loaded, sources }: SourceOptions,
+	paths: Iterable<string>,
 ) {
-	const files = new Set(loaded?.keys());
-	const remaining = paths
-		.values()
+	const files = new Set(loaded.keys());
+	const remaining = Iterator.from(paths)
 		.map(path => resolve(root, path))
 		.filter(path => !files.has(path));
 
@@ -124,7 +128,7 @@ async function entriesAt(
 		files.values().map(async file => ({
 			path: toPosix(relative(root, file)),
 			hash:
-				loaded?.get(file) ??
+				loaded.get(file) ??
 				(await sources?.hashes.get(file)) ??
 				hashFile(await readFile(file)),
 		})),

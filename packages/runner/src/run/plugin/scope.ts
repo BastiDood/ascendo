@@ -156,8 +156,7 @@ function surfaceKinds(claimed: ReadonlySet<ExcerptPart>) {
 export function fullDigest({ files, entry }: PluginFiles) {
 	const entries = files
 		.entries()
-		.map(([path, content]) => ({ path, hash: hashListed(path, content) }))
-		.toArray();
+		.map(([path, content]) => ({ path, hash: hashListed(path, content) }));
 	return withEntry(digestEntries(entries), entry);
 }
 

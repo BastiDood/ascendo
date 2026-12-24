@@ -42,17 +42,20 @@ describe(ModuleGraph, () => {
 		expect(graph.importsBeyond(directory, '+world.ts')).toBe(external);
 	});
 
-	test('distinguishes two resolutions over the same source files', () => {
-		expect.assertions(2);
+	test('import targets matter independently of discovery order', () => {
+		expect.assertions(3);
 
 		const original = new ModuleGraph(SUITE);
 		const redirected = new ModuleGraph(SUITE);
+		const reordered = new ModuleGraph(SUITE);
 		const importer = urlOf(HANDLER);
 		const open = urlOf('_shared/open.ts');
 		const closed = urlOf('_shared/closed.ts');
 
 		original.record({ importer, specifier: '#first', imported: open });
 		original.record({ importer, specifier: '#second', imported: closed });
+		reordered.record({ importer, specifier: '#second', imported: closed });
+		reordered.record({ importer, specifier: '#first', imported: open });
 		redirected.record({ importer, specifier: '#first', imported: closed });
 		redirected.record({ importer, specifier: '#second', imported: open });
 
@@ -65,6 +68,8 @@ describe(ModuleGraph, () => {
 
 		expect(before).toStrictEqual(after);
 		expect(first).not.toStrictEqual(second);
+		const { resolutions } = reordered.dependencies(SUITE, ['+servers/docs']);
+		expect(resolutions).toStrictEqual(first);
 	});
 
 	test('distinguishes module URLs that name the same file', () => {

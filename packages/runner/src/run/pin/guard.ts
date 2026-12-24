@@ -80,7 +80,7 @@ export function conflictOf(
  * longer has differs.
  */
 function* unheldOf(observed: CaseObservations[Condition], current: PlannedInputs['plugins']) {
-	const chain = chainOf(Object.keys(observed), current);
+	const chain = chainOf(current, Object.keys(observed));
 	for (const [name, { surface, scope, excerpts }] of Object.entries(observed)) {
 		const link = chain.get(name);
 		const plugin = current[name];

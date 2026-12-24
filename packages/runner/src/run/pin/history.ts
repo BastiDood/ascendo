@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path';
 
 import { pinStagingDirectory, currentPinFile } from '#artifacts.ts';
 import { parseTimestamp } from '#report.ts';
-import { digestValue } from '#run/digest/index.ts';
+import { sameValue } from '#run/digest/index.ts';
 import { ifExists, move, readJson, writeJson, StagedPath } from '#run/files.ts';
 
 import { InvalidPinError, Pin } from './file.ts';
@@ -81,7 +81,7 @@ export async function retain(root: string, pin: Pin, { name }: Snapshot, current
 	const file = join(directory, name);
 
 	if (current?.report === pin.report && current.startedAt === pin.startedAt) {
-		if (digestValue(current) !== digestValue(pin)) {
+		if (!sameValue(current, pin)) {
 			throw new InvalidPinError(file, 'immutable');
 		}
 		return;
@@ -97,7 +97,7 @@ export async function retain(root: string, pin: Pin, { name }: Snapshot, current
 		if (!Error.isError(error) || !('code' in error) || error.code !== 'EEXIST') throw error;
 
 		const existing = await readSnapshot(file);
-		if (typeof existing === 'undefined' || digestValue(existing) !== digestValue(pin)) {
+		if (typeof existing === 'undefined' || !sameValue(existing, pin)) {
 			throw new InvalidPinError(file, 'immutable', { cause: error });
 		}
 	}

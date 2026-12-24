@@ -55,7 +55,8 @@ export class ModuleGraph {
 		entry.hash = hashFile(bytes);
 	}
 
-	record({ specifier, importer, imported }: Import) {
+	record(resolution: Import) {
+		const { specifier, importer, imported } = resolution;
 		// A linked package of Ascendo is outside `node_modules`.
 		if (specifier.startsWith('@ascendo/')) return;
 
@@ -64,20 +65,34 @@ export class ModuleGraph {
 
 		// Discovery imports a file URL. A link can resolve outside the directory being hashed.
 		const entry = this.#pathOf(specifier);
-		if (typeof entry !== 'undefined' && entry !== to) {
-			const link = this.#source(entry);
-			link.target = to;
-			link.imports.set(JSON.stringify([entry, entry, to]), to);
-		}
+		if (typeof entry !== 'undefined' && entry !== to) this.#record(entry, to);
 
 		const from = this.#pathOf(importer);
-		if (typeof from === 'undefined') return;
+		if (typeof from !== 'undefined') this.#record(from, to, resolution);
+	}
 
-		// A subpath import can resolve to another file without changing the set of files.
-		const request = specifier.startsWith('file:') || isAbsolute(specifier) ? to : specifier;
-		const { imports } = this.#source(from);
-		const edge = [from, suffixOf(importer), request, to, suffixOf(imported)];
-		imports.set(JSON.stringify(edge), to);
+	/** Tuple positions distinguish linked entries from imports between module URLs. */
+	#record(from: string, to: string, resolution?: Import) {
+		const source = this.#source(from);
+		let edge:
+			| [entry: string, request: string, target: string]
+			| [
+					importer: string,
+					suffix: string,
+					request: string,
+					target: string,
+					targetSuffix: string,
+			  ];
+		if (typeof resolution === 'undefined') {
+			source.target = to;
+			edge = [from, from, to];
+		} else {
+			const { specifier, importer, imported } = resolution;
+			// A subpath can resolve differently without changing the set of files.
+			const request = specifier.startsWith('file:') || isAbsolute(specifier) ? to : specifier;
+			edge = [from, suffixOf(importer), request, to, suffixOf(imported)];
+		}
+		source.imports.set(JSON.stringify(edge), to);
 	}
 
 	#pathOf(url: string | undefined) {
@@ -140,9 +155,9 @@ export class ModuleGraph {
 			.toArray()
 			.sort(ascending);
 
-		const [path, ...rest] = paths;
-		if (rest.length === 0 && typeof path !== 'undefined') {
-			this.#external.set(join(directory, path), external);
+		if (paths.length === 1) {
+			const { value: path } = paths.values().next();
+			if (typeof path !== 'undefined') this.#external.set(join(directory, path), external);
 		}
 
 		return { external, loaded, resolutions };
