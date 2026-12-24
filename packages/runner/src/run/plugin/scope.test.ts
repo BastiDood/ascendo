@@ -3,7 +3,7 @@ import type { JsonObject } from 'type-fest';
 import { describe, expect, test } from 'vitest';
 
 import type { ResolvedScope } from './reads/index.ts';
-import { checkScope, fullDigest, pluginDigests, scopeDigest, surfaceDigest } from './scope.ts';
+import { checkScope, fullDigest, pluginDigests, scopeDigest, type ScopedPlugin } from './scope.ts';
 import { surfaceDigests } from './set.ts';
 
 const encoder = new TextEncoder();
@@ -194,6 +194,11 @@ describe(surfaceDigests, () => {
 	});
 });
 
+function surfaceDigest(plugin: ScopedPlugin) {
+	const { surface } = pluginDigests(plugin, fullDigest(plugin));
+	return surface;
+}
+
 describe(pluginDigests, () => {
 	const scope = scopeOf([
 		bodyOf('skills/triage/SKILL.md', { names: ['triage'] }),
@@ -208,7 +213,7 @@ describe(pluginDigests, () => {
 		const front = excerptsOf(
 			edited('skills/triage/SKILL.md', SKILL.replace('Triage issues.', 'Triage bugs.')),
 		);
-		const script = excerptsOf(edited('skills/triage/run.sh', 'exit 1'));
+		const script = excerptsOf(edited('skills/triage/run.sh', ''));
 
 		expect(changedIn(digests, body)).toStrictEqual(['probe:body:skills/triage/SKILL.md']);
 		expect(front).toStrictEqual(digests);
@@ -221,6 +226,10 @@ describe(pluginDigests, () => {
 	}
 });
 
+function edited(path: string, text: string) {
+	return { ...PLUGIN, files: new Map([...PLUGIN.files, [path, encoder.encode(text)]]) };
+}
+
 /** The excerpts whose digest differs between two digestings. */
 function changedIn(before: ReadonlyMap<string, string>, after: ReadonlyMap<string, string>) {
 	return after
@@ -228,10 +237,6 @@ function changedIn(before: ReadonlyMap<string, string>, after: ReadonlyMap<strin
 		.filter(([id, digest]) => before.get(id) !== digest)
 		.map(([id]) => id)
 		.toArray();
-}
-
-function edited(path: string, text: string) {
-	return { ...PLUGIN, files: new Map([...PLUGIN.files, [path, encoder.encode(text)]]) };
 }
 
 describe(scopeDigest, () => {

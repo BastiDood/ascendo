@@ -102,51 +102,43 @@ export interface PluginDigests {
  * files, which no scope changes. A copy thus hashes them once for every harness.
  */
 export function pluginDigests(plugin: ScopedPlugin, full: string) {
-	const { name, files, scope } = plugin;
+	const { scope, entry } = plugin;
+	const excerpts = new Map<ExcerptId, string>();
+	const parts = Object.fromEntries(surfaceParts(plugin, excerpts));
+	const surface =
+		typeof entry === 'undefined'
+			? digestValue({ parts })
+			: digestOpen({ parts, entry: withoutMetadata(entry) });
 	return {
 		full,
-		surface: surfaceDigest(plugin),
+		surface,
 		scope: scopeDigest(scope),
 		opaque: scope.code === null,
-		excerpts: new Map(
-			scope.excerpts
-				.values()
-				.map(({ path, part }) => [
-					`${name}:${part}:${path}` as const,
-					hashPart(path, files.get(path) ?? new Uint8Array(), part),
-				]),
-		),
+		excerpts,
 	} satisfies PluginDigests;
 }
 
-/** The digest of the surface: every excerpt that the scope does not list as on demand and the entry. */
-export function surfaceDigest({ scope, files, entry }: ScopedPlugin) {
-	const claimed = new Map<string, Set<ExcerptPart>>();
-	for (const { path, part, activation } of scope.excerpts) {
-		if (activation?.surface === true) continue;
-		claimed.getOrInsertComputed(path, () => new Set<ExcerptPart>()).add(part);
-	}
+/** Digest Excerpts alongside the parts of each file that remain on the surface. */
+function* surfaceParts({ name, files, scope }: ScopedPlugin, excerpts: Map<ExcerptId, string>) {
+	const byPath = Map.groupBy(scope.excerpts, ({ path }) => path);
+	for (const [path, content] of files) {
+		const claimed = new Set<ExcerptPart>();
+		const listed = byPath.get(path);
+		if (typeof listed !== 'undefined') {
+			for (const { part, activation } of listed) {
+				excerpts.set(`${name}:${part}:${path}`, hashPart(path, content, part));
+				if (activation?.surface !== true) claimed.add(part);
+			}
+		}
 
-	const parts = Object.fromEntries(
-		files
-			.entries()
-			.map(
-				([path, content]) =>
-					[
-						path,
-						surfaceKinds(claimed.get(path) ?? new Set<ExcerptPart>()),
-						content,
-					] as const,
-			)
-			.filter(([, kinds]) => kinds.length > 0)
-			.map(([path, kinds, content]) => [
-				path,
-				Object.fromEntries(kinds.map(kind => [kind, hashPart(path, content, kind)])),
-			]),
-	);
-	return typeof entry === 'undefined'
-		? digestValue({ parts })
-		: digestOpen({ parts, entry: withoutMetadata(entry) });
+		const kinds = surfaceKinds(claimed);
+		if (kinds.length === 0) continue;
+
+		yield [
+			path,
+			Object.fromEntries(kinds.map(kind => [kind, hashPart(path, content, kind)])),
+		] as const;
+	}
 }
 
 /** What the listed excerpts leave of a file: all of it, the half of a Markdown file that they do not list, or nothing. */
