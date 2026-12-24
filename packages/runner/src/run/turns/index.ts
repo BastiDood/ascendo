@@ -80,8 +80,8 @@ export class Turns {
 		const stored = await this.#stored(chain, turn);
 		const candidates = await Promise.all(
 			stored.map(async ({ start, runs, unscored }) => {
-				const open = await this.openStart(start);
-				return { start, runs, unscored, local: open !== null };
+				const open = await this.#localOf([start]);
+				return { start, runs, unscored, local: typeof open !== 'undefined' };
 			}),
 		);
 		const best = chooseRecording(candidates, needed);
@@ -99,9 +99,13 @@ export class Turns {
 			: await this.#recordings.below(chain, turn);
 	}
 
-	/** What a new session continues; null when this machine cannot continue the recording. */
+	/** A new Session needs local Resume Data only for a Recording. */
 	async openStart(start: Start) {
-		return start.kind === 'world' ? start : ((await this.#localOf([start])) ?? null);
+		if (start.kind === 'world') return start;
+
+		const local = await this.#localOf([start]);
+		if (typeof local === 'undefined') throw new UnusableStartError(start, false);
+		return local;
 	}
 
 	/**
@@ -109,15 +113,10 @@ export class Turns {
 	 * reasoning of a lost one. It then drops that of every turn before it too.
 	 */
 	async moveOn(chain: Chain<Case>, { start, lost }: UnusableStartError) {
-		const { turn } = chain;
-		if (typeof turn === 'undefined') {
-			throw new TypeError(`Case \`${chain.case.id}\` continues no recording.`);
-		}
-
 		if (lost) await this.#lose(start);
 
 		const last = await this.#chosen.get(chain);
-		const next = this.#nextStart(turn, chain.case.id, last?.unscored ?? false);
+		const next = this.#nextStart(start.job, chain.case.id, last?.unscored ?? false);
 		this.#chosen.set(chain, next);
 		await next;
 	}

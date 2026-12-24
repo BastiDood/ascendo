@@ -194,7 +194,6 @@ async function fillChain(
 			cached: new Map(kept.values().map((entry, index) => [index + 1, entry])),
 			async run(attempt, remaining) {
 				const open = await turns.openStart(start);
-				if (open === null) throw unusableStart(start);
 
 				return await scheduler.run(remaining + job.judgeSteps, signal, async () => {
 					const entry = await captureSession(invocation, {
@@ -242,12 +241,6 @@ async function fillChain(
 			return run;
 		});
 	}
-}
-
-function unusableStart(start: Start) {
-	return start.kind === 'turn'
-		? new UnusableStartError(start, false)
-		: new TypeError('A start without a turn is always usable.');
 }
 
 function interruptedRun({ case: { id }, condition }: Chain<Case>, attempt: number) {
