@@ -1,12 +1,6 @@
-import { z } from 'zod';
-
-/** Node types each chunk of a stream as `any`. */
-const Chunk = z.string();
-
-export async function* pieces(chunks: AsyncIterable<unknown>) {
+export async function* pieces(chunks: AsyncIterable<string>) {
 	const open: string[] = [];
-	for await (const data of chunks) {
-		const chunk = Chunk.parse(data);
+	for await (const chunk of chunks) {
 		let start = 0;
 		for (let end = chunk.indexOf('\n'); end !== -1; end = chunk.indexOf('\n', start)) {
 			const line = chunk.slice(start, end + 1);
