@@ -262,7 +262,7 @@ importers:
         specifier: 'catalog:'
         version: 26.6.12
       node:
-        specifier: runtime:^26.15.0
+        specifier: runtime:^26.15.1
         version: runtime:26.15.1
       oxfmt:
         specifier: ^0.84.0
