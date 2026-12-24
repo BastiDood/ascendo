@@ -241,7 +241,7 @@ export class SessionObserver {
 }
 
 /** The programs that a call can run by name. No name matters when the chain key covers every file. */
-function programsOf(plugins: readonly SessionPlugin[]) {
+function programsOf(plugins: Iterable<SessionPlugin>) {
 	const programs: Program[] = [];
 	for (const { name, scope } of plugins) {
 		if (scope.code === null) return [];

@@ -12,8 +12,8 @@ interface StartListing {
 /** A deletion hides the start file. A write selects the stored copy instead. */
 export function planWorkspace(
 	workspace: string,
-	changes: readonly WorkspaceChange[],
-	start?: StartListing,
+	start: StartListing | undefined,
+	changes: Iterable<WorkspaceChange>,
 ) {
 	const files = new Map<string, string>();
 	const directories = new Set<string>();

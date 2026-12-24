@@ -84,7 +84,7 @@ export class Turns {
 				return { start, runs, unscored, local: typeof open !== 'undefined' };
 			}),
 		);
-		const best = chooseRecording(candidates, needed);
+		const best = chooseRecording(needed, candidates);
 		return {
 			start: best?.start ?? (await this.#localStart(turn)),
 			unscored:

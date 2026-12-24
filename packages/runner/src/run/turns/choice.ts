@@ -14,7 +14,7 @@ interface Candidate {
  * runs. The one with the most runs then needs the fewest. The candidates are in the order of
  * their start. The earliest one wins a tie.
  */
-export function chooseRecording<Own extends Candidate>(candidates: readonly Own[], needed: number) {
+export function chooseRecording<Own extends Candidate>(needed: number, candidates: readonly Own[]) {
 	const complete = candidates.filter(({ runs }) => runs >= needed);
 	return greatest(
 		complete.length > 0 ? complete : candidates.filter(({ local }) => local),

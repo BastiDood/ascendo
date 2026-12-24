@@ -489,7 +489,7 @@ async function entriesOf(directory: string) {
 	return entries ?? [];
 }
 
-function directoriesOf(entries: readonly Dirent[]) {
+function directoriesOf(entries: Iterable<Dirent>) {
 	const names: string[] = [];
 	for (const entry of entries) if (entry.isDirectory()) names.push(entry.name);
 	return names;

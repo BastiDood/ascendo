@@ -21,10 +21,10 @@ export function triggersOf(invoked: readonly Invoked[]) {
  * `harness` gives it.
  */
 export function namedTriggers(
-	fired: readonly ExcerptId[],
-	expected: readonly ExpectedTrigger[],
 	harness: string,
 	plugins: ReadonlyMap<string, Pick<SessionPlugin, 'index'>>,
+	fired: Iterable<ExcerptId>,
+	expected: readonly ExpectedTrigger[],
 ) {
 	const named = new Map<string, Trigger>();
 	for (const id of fired) {

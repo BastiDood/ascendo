@@ -73,7 +73,7 @@ describe(namedTriggers, () => {
 	test('names a fired excerpt after every expected trigger of the harness that names it', () => {
 		expect.assertions(1);
 
-		expect(namedTriggers([TRIAGE], expected, 'claude', plugins)).toStrictEqual([
+		expect(namedTriggers('claude', plugins, [TRIAGE], expected)).toStrictEqual([
 			{ plugin: 'probe', kind: 'skill', name: 'triage-issues' },
 			{ plugin: 'probe', kind: 'skill', name: 'triage-v2' },
 		]);
@@ -84,10 +84,10 @@ describe(namedTriggers, () => {
 
 		expect(
 			namedTriggers(
-				[REVIEWER, TRIAGE, 'probe:body:commands/hello.md'],
-				expected,
 				'codex',
 				plugins,
+				[REVIEWER, TRIAGE, 'probe:body:commands/hello.md'],
+				expected,
 			),
 		).toStrictEqual([
 			{ plugin: 'probe', kind: 'agent', name: 'code-reviewer' },

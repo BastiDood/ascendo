@@ -58,8 +58,8 @@ interface Capture extends Pick<HarnessSessions, 'normalize'> {
  */
 export async function keepHistories(
 	logs: string,
-	histories: readonly History[],
 	credential: string,
+	histories: readonly History[],
 ) {
 	const directory = join(logs, HISTORIES);
 	await mkdir(directory, { recursive: true });

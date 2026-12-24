@@ -67,7 +67,7 @@ export async function captureSession(invocation: Invocation, job: SessionJob) {
 		const redaction = new Redaction(locations, own, names);
 		// A failed turn ends the session before any write starts.
 		const recorded = job.kind === 'recording' ? recordedHistory(launched) : null;
-		const histories = await keepHistories(logs, agent.outcome.histories, credential);
+		const histories = await keepHistories(logs, credential, agent.outcome.histories);
 		const observer = new SessionObserver(plugins, restore);
 		const {
 			databases,
@@ -153,7 +153,7 @@ function describe(
 		session: { ...session, errors: session.errors.map(() => WITHHELD) },
 		triggers: triggersOf(outcome.invoked),
 		state: Object.fromEntries(reachable),
-		observed: digestObserved(observed, handlers, digests),
+		observed: digestObserved(observed, digests, handlers),
 		...scrubbedCauses(observed, () => WITHHELD),
 	};
 	if (start.kind === 'turn') described.continues = start.entry.id;

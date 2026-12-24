@@ -295,10 +295,10 @@ async function finishRun(
 		score,
 		passed,
 		triggers: namedTriggers(
-			triggers,
-			evalCase.triggers,
 			invocation.settings.run.harness,
 			invocation.plugins,
+			triggers,
+			evalCase.triggers,
 		),
 		graders,
 		session,

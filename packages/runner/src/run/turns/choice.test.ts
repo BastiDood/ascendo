@@ -9,14 +9,14 @@ describe(chooseRecording, () => {
 	test('takes a complete recording of another machine before an incomplete local one', () => {
 		expect.assertions(1);
 
-		expect(chooseRecording([LOCAL, SHARED], 3)).toStrictEqual(SHARED);
+		expect(chooseRecording(3, [LOCAL, SHARED])).toStrictEqual(SHARED);
 	});
 
 	test('never continues an incomplete recording of another machine', () => {
 		expect.assertions(2);
 
-		expect(chooseRecording([LOCAL, SHARED], 5)).toStrictEqual(LOCAL);
-		expect(chooseRecording([SHARED], 5)).toBeUndefined();
+		expect(chooseRecording(5, [LOCAL, SHARED])).toStrictEqual(LOCAL);
+		expect(chooseRecording(5, [SHARED])).toBeUndefined();
 	});
 
 	test('takes the local recording with the most runs, the earliest on a tie', () => {
@@ -24,6 +24,6 @@ describe(chooseRecording, () => {
 
 		const other = { ...LOCAL, id: 'other' };
 		const empty = { ...LOCAL, id: 'empty', runs: 0 };
-		expect(chooseRecording([empty, LOCAL, other], 3)).toStrictEqual(LOCAL);
+		expect(chooseRecording(3, [empty, LOCAL, other])).toStrictEqual(LOCAL);
 	});
 });

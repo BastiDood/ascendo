@@ -60,7 +60,7 @@ export class FinalWorkspaces {
 
 		const { workspace } = filesOf(directory);
 		const start = typeof from === 'undefined' ? from : await this.#starts.get(from);
-		const { files, directories } = planWorkspace(workspace, changes, start);
+		const { files, directories } = planWorkspace(workspace, start, changes);
 		const target = await mkdtemp(await this.#prefix());
 		try {
 			if (directories.size > 0) {

@@ -150,8 +150,8 @@ export function observationDigests(
 /** The dependencies that a session reached with their digests. */
 export function digestObserved(
 	{ whole, excerpts }: Pick<Observed, 'whole' | 'excerpts'>,
-	handlers: readonly string[],
 	digests: ReadonlyMap<string, string>,
+	handlers: readonly string[],
 ) {
 	// Sorted so that the same observations store the same record.
 	const ids = [...whole.values().map(plugin => wholeOf(plugin)), ...excerpts, ...handlers];

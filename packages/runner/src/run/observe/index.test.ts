@@ -179,7 +179,7 @@ describe(SessionObserver, () => {
 
 		const session = [
 			request('cat /run/+plugins/tracker/skills/triage/SKILL.md'),
-			completion([{ type: 'opaque', bytes: 2, digest: 'a' }]),
+			completion({ type: 'opaque', bytes: 2, digest: 'a' }),
 		];
 		expect(observe(session)).toStrictEqual({
 			whole: BOTH,
@@ -191,7 +191,7 @@ describe(SessionObserver, () => {
 
 	test('observes every loaded plugin whole after a cut output', () => {
 		expect.assertions(1);
-		expect(observe([{ ...completion([]), truncated: true }])).toMatchObject({
+		expect(observe([{ ...completion(), truncated: true }])).toMatchObject({
 			reasons: ['opaque'],
 		});
 	});
@@ -544,7 +544,7 @@ describe(SessionObserver, () => {
 		const path = '/run/+plugins/tracker/skills/triage/SKILL.md';
 		const nested = { edits: [{ [path]: 1 }] };
 		expect(observe([called(nested)])).toMatchObject({ excerpts: [TRIAGE] });
-		expect(observe([completion([{ type: 'structured', value: nested }])])).toMatchObject({
+		expect(observe([completion({ type: 'structured', value: nested })])).toMatchObject({
 			excerpts: [TRIAGE],
 		});
 	});
@@ -751,10 +751,10 @@ function summaryOf({ whole, excerpts, pessimized }: Observed) {
 }
 
 function printed(text: string) {
-	return completion([{ type: 'text', text }]);
+	return completion({ type: 'text', text });
 }
 
-function completion(output: readonly OutputPart[]) {
+function completion(...output: readonly OutputPart[]) {
 	return { kind: 'completion', toolUseId: 'call', output } satisfies ToolCompletion;
 }
 

@@ -83,7 +83,7 @@ export function programOf(plugin: string, path: string) {
  * The markers of the calls and of the outputs. A call matches every root; an output matches only
  * the roots with a path and never a token that only a command spells.
  */
-export function markersOf(plugins: readonly RootedPlugin[]) {
+export function markersOf(plugins: Iterable<RootedPlugin>) {
 	const calls = new Map<string, Follower[]>();
 	const outputs = new Map<string, Follower[]>();
 	for (const { name, trie, roots } of plugins) {
@@ -206,7 +206,7 @@ function* mentionsIn(text: string, markers: Markers) {
 
 			if (candidates.length > 0) continue;
 
-			const extended = extendedBy(followers, text, end).toArray();
+			const extended = extendedBy(text, end, followers).toArray();
 			if (extended.length === 0) yield UNEXPLAINED;
 			for (const plugin of extended) {
 				yield { type: 'named', plugin, files: [] } satisfies Named;
@@ -220,7 +220,7 @@ function* mentionsIn(text: string, markers: Markers) {
  * The text after the bare name can only extend the name of the directory, such as `tracker*` or
  * `tracker-v2`. A `..` after the marker already made every plugin whole.
  */
-function extendedBy(followers: readonly Follower[], text: string, start: number) {
+function extendedBy(text: string, start: number, followers: readonly Follower[]) {
 	const names = followers.reduce<string[]>((bares, { path }) => {
 		const bare = path.slice(0, -1);
 		if (path.endsWith('/') && text.startsWith(bare, start)) bares.push(bare);

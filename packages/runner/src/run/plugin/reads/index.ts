@@ -59,7 +59,7 @@ export function resolveScopes(
 			const { events, resident } = startupReadsOf(name, startup, { names, closures });
 			const resolved: Writable<ResolvedScope> = {
 				roots,
-				excerpts: resident === null ? excerpts : withSurface(excerpts, resident),
+				excerpts: resident === null ? excerpts : withSurface(resident, excerpts),
 				code: { closures, programs, events, resident: resident !== null },
 			};
 			if (typeof installation !== 'undefined') resolved.installation = installation;
@@ -88,7 +88,7 @@ function undeclared({
 }
 
 /** The excerpts that stay on demand. A name of a surface excerpt must still resolve. */
-function withSurface(excerpts: readonly Excerpt[], surface: ReadonlySet<string>) {
+function withSurface(surface: ReadonlySet<string>, excerpts: readonly Excerpt[]) {
 	return excerpts.reduce<Excerpt[]>((kept, excerpt) => {
 		const { path, activation } = excerpt;
 		if (!surface.has(path)) {

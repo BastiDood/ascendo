@@ -21,7 +21,7 @@ describe(checkScope, () => {
 	test('accepts excerpts that split Markdown files and include an invoked excerpt', () => {
 		expect.assertions(1);
 
-		const scope = scopeOf([
+		const scope = scopeOf(
 			bodyOf('skills/triage/SKILL.md', {
 				kind: 'agent',
 				names: ['triage'],
@@ -30,7 +30,7 @@ describe(checkScope, () => {
 			bodyOf('skills/triage/labels.md', { names: ['labels'] }),
 			{ path: 'skills/triage/labels.md', part: 'front' },
 			{ path: 'skills/triage/run.sh', part: 'file' },
-		]);
+		);
 
 		expect(() => {
 			checkScope('claude', PLUGIN, scope);
@@ -41,10 +41,10 @@ describe(checkScope, () => {
 		expect.assertions(2);
 
 		expect(() => {
-			checkScope('claude', PLUGIN, scopeOf([{ path: 'skills/gone.md', part: 'file' }]));
+			checkScope('claude', PLUGIN, scopeOf({ path: 'skills/gone.md', part: 'file' }));
 		}).toThrow('has an excerpt of skills/gone.md, which is no listed file.');
 		expect(() => {
-			checkScope('claude', PLUGIN, scopeOf([{ path: 'skills/triage/run.sh', part: 'body' }]));
+			checkScope('claude', PLUGIN, scopeOf({ path: 'skills/triage/run.sh', part: 'body' }));
 		}).toThrow('splits skills/triage/run.sh');
 	});
 
@@ -59,10 +59,10 @@ describe(checkScope, () => {
 			checkScope(
 				'claude',
 				PLUGIN,
-				scopeOf([
+				scopeOf(
 					{ path: 'skills/triage/labels.md', part: other },
 					{ path: 'skills/triage/labels.md', part },
-				]),
+				),
 			);
 		}).toThrow(`gives the ${part} of skills/triage/labels.md an excerpt beside its ${other}.`);
 	});
@@ -74,10 +74,10 @@ describe(checkScope, () => {
 			checkScope(
 				'claude',
 				PLUGIN,
-				scopeOf([
+				scopeOf(
 					bodyOf('skills/triage/SKILL.md', { names: ['triage'] }),
 					bodyOf('skills/triage/labels.md', { kind: 'agent', names: ['triage'] }),
-				]),
+				),
 			);
 		}).not.toThrow();
 	});
@@ -89,23 +89,23 @@ describe(checkScope, () => {
 			checkScope(
 				'claude',
 				PLUGIN,
-				scopeOf([
+				scopeOf(
 					bodyOf('skills/triage/SKILL.md', { names: ['triage'] }),
 					bodyOf('skills/triage/labels.md', { names: ['triage'] }),
-				]),
+				),
 			);
 		}).toThrow('gives two skill excerpts the name triage.');
 		expect(() => {
 			checkScope(
 				'claude',
 				PLUGIN,
-				scopeOf([
+				scopeOf(
 					bodyOf('skills/triage/SKILL.md', {
 						names: ['triage'],
 						includes: ['file:skills/triage/run.sh'],
 					}),
 					{ path: 'skills/triage/run.sh', part: 'file' },
-				]),
+				),
 			);
 		}).toThrow('include file:skills/triage/run.sh, which the harness never loads.');
 	});
@@ -117,19 +117,19 @@ describe(surfaceDigest, () => {
 	test('covers every file that no excerpt lists and the entry', () => {
 		expect.assertions(3);
 
-		const surface = surfaceDigest({ ...PLUGIN, scope: scopeOf([]) });
+		const surface = surfaceDigest({ ...PLUGIN, scope: scopeOf() });
 
 		expect(
-			surfaceDigest({ ...edited('skills/triage/run.sh', 'exit 1'), scope: scopeOf([]) }),
+			surfaceDigest({ ...edited('skills/triage/run.sh', 'exit 1'), scope: scopeOf() }),
 		).not.toBe(surface);
-		expect(surfaceDigest({ ...PLUGIN, entry: ENTRY, scope: scopeOf([]) })).not.toBe(surface);
-		expect(surfaceDigest({ ...PLUGIN, scope: scopeOf([]) })).toBe(surface);
+		expect(surfaceDigest({ ...PLUGIN, entry: ENTRY, scope: scopeOf() })).not.toBe(surface);
+		expect(surfaceDigest({ ...PLUGIN, scope: scopeOf() })).toBe(surface);
 	});
 
 	test('leaves out what an excerpt lists and keeps the half of a file that it does not', () => {
 		expect.assertions(3);
 
-		const scope = scopeOf([SKILL_BODY, { path: 'skills/triage/run.sh', part: 'file' }]);
+		const scope = scopeOf(SKILL_BODY, { path: 'skills/triage/run.sh', part: 'file' });
 		const surface = surfaceDigest({ ...PLUGIN, scope });
 
 		expect(
@@ -153,9 +153,10 @@ describe(surfaceDigest, () => {
 	test('covers a surface excerpt that the scope lists for its activation', () => {
 		expect.assertions(1);
 
-		const scope = scopeOf([
-			{ ...SKILL_BODY, activation: { ...SKILL_BODY.activation, surface: true } },
-		]);
+		const scope = scopeOf({
+			...SKILL_BODY,
+			activation: { ...SKILL_BODY.activation, surface: true },
+		});
 
 		expect(
 			surfaceDigest({
@@ -169,7 +170,7 @@ describe(surfaceDigest, () => {
 test('excludes installation data from the Plugin Scope digest', () => {
 	expect.assertions(1);
 
-	const scope = scopeOf([]);
+	const scope = scopeOf();
 	const installed = { ...scope, installation: { manifest: 'prepared' } };
 	expect(scopeDigest(installed)).toBe(scopeDigest(scope));
 });
@@ -178,12 +179,12 @@ describe(surfaceDigests, () => {
 	test('gives every plugin of a set its full digest when any plugin of the set is opaque', () => {
 		expect.assertions(2);
 
-		const scope = scopeOf([bodyOf('skills/triage/SKILL.md', { names: ['triage'] })]);
+		const scope = scopeOf(bodyOf('skills/triage/SKILL.md', { names: ['triage'] }));
 		const probe = { ...PLUGIN, scope };
 		const hooks = {
 			...PLUGIN,
 			name: 'hooks',
-			scope: { ...scopeOf([]), code: null },
+			scope: { ...scopeOf(), code: null },
 		} as const;
 		const digested = [
 			pluginDigests(probe, fullDigest(probe)),
@@ -208,10 +209,10 @@ function surfaceDigest(plugin: ScopedPlugin) {
 }
 
 describe(pluginDigests, () => {
-	const scope = scopeOf([
-		bodyOf('skills/triage/SKILL.md', { names: ['triage'] }),
-		{ path: 'skills/triage/run.sh', part: 'file' },
-	]);
+	const scope = scopeOf(bodyOf('skills/triage/SKILL.md', { names: ['triage'] }), {
+		path: 'skills/triage/run.sh',
+		part: 'file',
+	});
 
 	test('changes only the digest of the edited excerpt', () => {
 		expect.assertions(3);
@@ -283,13 +284,13 @@ describe(scopeDigest, () => {
 
 		expect(
 			scopeDigest({
-				...scopeOf([a, b]),
+				...scopeOf(a, b),
 				roots,
 				code: { ...NO_CODE, closures: reads, events: reads },
 			}),
 		).toBe(
 			scopeDigest({
-				...scopeOf([b, reversed]),
+				...scopeOf(b, reversed),
 				roots: roots.toReversed(),
 				code: { ...NO_CODE, closures: reordered, events: reordered },
 			}),
@@ -300,39 +301,31 @@ describe(scopeDigest, () => {
 		expect.assertions(8);
 
 		const skill = bodyOf('skills/a/SKILL.md', { names: ['a'] });
-		const digest = scopeDigest(scopeOf([skill]));
+		const digest = scopeDigest(scopeOf(skill));
 
 		expect(
-			scopeDigest(
-				scopeOf([{ ...skill, activation: { ...skill.activation, executes: true } }]),
-			),
+			scopeDigest(scopeOf({ ...skill, activation: { ...skill.activation, executes: true } })),
 		).not.toBe(digest);
 		expect(
-			scopeDigest(
-				scopeOf([{ ...skill, activation: { ...skill.activation, kind: 'agent' } }]),
-			),
+			scopeDigest(scopeOf({ ...skill, activation: { ...skill.activation, kind: 'agent' } })),
 		).not.toBe(digest);
-		expect(scopeDigest(scopeOf([{ path: 'skills/a/SKILL.md', part: 'file' }]))).not.toBe(
-			digest,
-		);
+		expect(scopeDigest(scopeOf({ path: 'skills/a/SKILL.md', part: 'file' }))).not.toBe(digest);
 		expect(
-			scopeDigest(
-				scopeOf([{ ...skill, activation: { ...skill.activation, surface: true } }]),
-			),
+			scopeDigest(scopeOf({ ...skill, activation: { ...skill.activation, surface: true } })),
 		).not.toBe(digest);
-		expect(scopeDigest({ ...scopeOf([skill]), code: null })).not.toBe(digest);
+		expect(scopeDigest({ ...scopeOf(skill), code: null })).not.toBe(digest);
 		expect(
 			scopeDigest({
-				...scopeOf([skill]),
+				...scopeOf(skill),
 				code: { ...NO_CODE, events: new Map([['Stop', new Set(['run.sh'])]]) },
 			}),
 		).not.toBe(digest);
 		expect(
-			scopeDigest({ ...scopeOf([skill]), code: { ...NO_CODE, programs: ['bin/orders'] } }),
+			scopeDigest({ ...scopeOf(skill), code: { ...NO_CODE, programs: ['bin/orders'] } }),
 		).not.toBe(digest);
 		expect(
 			scopeDigest({
-				...scopeOf([skill]),
+				...scopeOf(skill),
 				code: { ...NO_CODE, closures: new Map([['run.sh', new Set(['run.sh'])]]) },
 			}),
 		).not.toBe(digest);
@@ -356,7 +349,7 @@ function bodyOf(
 	} satisfies Excerpt;
 }
 
-function scopeOf(excerpts: readonly Excerpt[]) {
+function scopeOf(...excerpts: readonly Excerpt[]) {
 	return {
 		excerpts,
 		roots: [],

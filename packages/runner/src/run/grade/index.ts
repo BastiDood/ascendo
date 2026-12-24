@@ -84,7 +84,7 @@ interface CaseJudge extends JudgeResult {
 }
 
 /** Apply the current Case settings even when the Store supplied the result. */
-export function caseGrades(results: readonly (CaseCheck | CaseJudge)[]) {
+export function caseGrades(results: Iterable<CaseCheck | CaseJudge>) {
 	const grades: GraderOutcome[] = [];
 	for (const {
 		settings: { weight, zeroOnFailure },

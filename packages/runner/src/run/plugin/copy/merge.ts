@@ -12,7 +12,7 @@ export interface PlacedFiles extends ListedFiles {
  * plugin whose source is the marketplace. Each path thus counts once. Packages are a link to the
  * original. Nothing is thus laid out below them.
  */
-export function mergeFiles(parts: readonly PlacedFiles[]) {
+export function mergeFiles(parts: Iterable<PlacedFiles>) {
 	const files = new Set<string>();
 	const packages = new Set<string>();
 	for (const { path, files: own, packages: linked } of parts) {

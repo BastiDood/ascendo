@@ -28,7 +28,7 @@ export function createTrace({ session, main, transcript, agents: known, gaps }: 
 	if (typeof main === 'undefined') return Object.freeze(trace);
 
 	trace.main = main;
-	const reply = replyOf(transcript, main);
+	const reply = replyOf(main, transcript);
 	if (typeof reply !== 'undefined') trace.reply = reply;
 	return Object.freeze(trace);
 }
@@ -78,7 +78,7 @@ function isBefore(agents: ReadonlyMap<string, AgentInfo>, a: Step, b: Step) {
 }
 
 /** The text of the last reply. Absent when the agent did something else in that reply or after it. */
-function replyOf(transcript: readonly Step[], main: string) {
+function replyOf(main: string, transcript: readonly Step[]) {
 	let reply: string | undefined;
 	let replyId: string | undefined;
 	for (let index = transcript.length - 1; index >= 0; --index) {

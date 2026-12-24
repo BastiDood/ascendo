@@ -90,10 +90,10 @@ test('keeps the dispatched arguments when a caller reuses its object', async () 
 
 test('only handler execution counts even when every call returns a Tool error', async () => {
 	expect.assertions(2);
-	const { server, executed } = searchServer(
-		({ error }) => error('missing'),
-		[{ attempt: 1, error: 'busy' }],
-	);
+	const { server, executed } = searchServer(({ error }) => error('missing'), {
+		attempt: 1,
+		error: 'busy',
+	});
 	await server.call('search', { query: 'a' });
 	await server.call('search', {});
 	expect(executed.size).toBe(0);
@@ -104,10 +104,10 @@ test('only handler execution counts even when every call returns a Tool error', 
 
 test('numbers overlapping calls in dispatch order and faults the second before validation', async () => {
 	expect.assertions(1);
-	const { server, calls } = searchServer(
-		({ call }) => String(call.attempt),
-		[{ attempt: 2, error: 'busy' }],
-	);
+	const { server, calls } = searchServer(({ call }) => String(call.attempt), {
+		attempt: 2,
+		error: 'busy',
+	});
 	await Promise.all([server.call('search', { query: 'a' }), server.call('search', {})]);
 	expect(calls.get('search')).toMatchObject([
 		{
@@ -129,7 +129,7 @@ test('numbers overlapping calls in dispatch order and faults the second before v
 
 function searchServer(
 	handler: (context: HandlerContext) => ToolResult,
-	faults: readonly Fault[] = [],
+	...faults: readonly Fault[]
 ) {
 	const {
 		default: { manifest },

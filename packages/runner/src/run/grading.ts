@@ -399,7 +399,7 @@ function needsPriorWorkspace({ kind }: EvidenceSource) {
 export function canScore(
 	{ evidence, scores }: Pick<StoredEntry, 'evidence' | 'scores'>,
 	start: Start,
-	needed: readonly NeededScore[],
+	needed: Iterable<NeededScore>,
 ) {
 	let needsPriorWorkspace = false;
 	for (const score of needed) {

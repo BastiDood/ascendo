@@ -5,8 +5,8 @@ import type { GradeResult, GraderError } from '#run/grade/index.ts';
 type Check = NonNullable<Report['turnAssertions']>[number]['checks'][number];
 
 export function evaluateAssertions(
-	graders: readonly GradeResult[],
-	errors: readonly Pick<GraderError, 'grader'>[],
+	graders: Iterable<GradeResult>,
+	errors: Iterable<Pick<GraderError, 'grader'>>,
 ) {
 	const checks: Check[] = [];
 	for (const outcome of graders) {

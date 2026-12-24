@@ -116,7 +116,7 @@ interface Occurrence {
 	readonly search: NameSearch;
 }
 
-function occurrences(text: string, searches: readonly NameSearch[]) {
+function occurrences(text: string, searches: Iterable<NameSearch>) {
 	const own = foldCase(text);
 	const found: Occurrence[] = [];
 	for (const search of searches) {

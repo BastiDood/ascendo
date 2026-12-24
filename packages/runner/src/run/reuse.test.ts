@@ -25,14 +25,14 @@ describe(reusableSessions, () => {
 	test('reuses sessions of another plugin state when no session ever read the edited file', () => {
 		expect.assertions(1);
 
-		const sessions = wave('a', OLD_LABELS, [SKILL]);
+		const sessions = wave('a', OLD_LABELS, SKILL);
 		expect(idsOf(sessions)).toStrictEqual(['a1', 'a2', 'a3']);
 	});
 
 	test('one read of the edited file rules out every session before the edit, also those that skipped it', () => {
 		expect.assertions(2);
 
-		const skipped = wave('a', OLD_LABELS, [SKILL]);
+		const skipped = wave('a', OLD_LABELS, SKILL);
 		const reader = session('b1', OLD_LABELS, [LABELS]);
 		const errored = { ...reader, completed: false };
 		expect(idsOf([...skipped, reader])).toStrictEqual([]);
@@ -43,8 +43,8 @@ describe(reusableSessions, () => {
 		expect.assertions(1);
 
 		// The lucky sessions of the second state skipped the file. The first state proves that runs read it.
-		const first = wave('a', { [SKILL]: 't1', [LABELS]: 'l-1' }, [LABELS]);
-		const lucky = wave('b', OLD_LABELS, [SKILL]);
+		const first = wave('a', { [SKILL]: 't1', [LABELS]: 'l-1' }, LABELS);
+		const lucky = wave('b', OLD_LABELS, SKILL);
 		expect(idsOf([...first, ...lucky])).toStrictEqual([]);
 	});
 
@@ -62,24 +62,24 @@ describe(reusableSessions, () => {
 	test('a session that this machine cannot use still counts for its reads', () => {
 		expect.assertions(1);
 
-		const chain = chainOf([
-			...wave('a', OLD_LABELS, [SKILL]),
-			session('b1', OLD_LABELS, [LABELS]),
-		]);
+		const sessions = wave('a', OLD_LABELS, SKILL);
+		sessions.push(session('b1', OLD_LABELS, [LABELS]));
+		const chain = chainOf(sessions);
 		expect(reusableSessions(chain, DIGESTS, ({ id }) => id !== 'b1')).toStrictEqual([]);
 	});
 
 	test('keeps the reads of deleted sessions', () => {
 		expect.assertions(1);
 
-		const sessions = wave('a', OLD_LABELS, [SKILL]);
+		const sessions = wave('a', OLD_LABELS, SKILL);
 		expect(idsOf(sessions, { reached: [LABELS] })).toStrictEqual([]);
 	});
 
 	test('trusts only the current state next to an unreadable session', () => {
 		expect.assertions(1);
 
-		const sessions = [...wave('a', OLD_LABELS, [SKILL]), session('b1', NOW, [])];
+		const sessions = wave('a', OLD_LABELS, SKILL);
+		sessions.push(session('b1', NOW, []));
 		expect(idsOf(sessions, { broken: ['c1'] })).toStrictEqual(['b1']);
 	});
 
@@ -153,8 +153,8 @@ describe(digestObserved, () => {
 		expect(
 			digestObserved(
 				{ whole: new Set(['other']), excerpts: new Set([SKILL] as const) },
-				[],
 				digests,
+				[],
 			),
 		).toStrictEqual({
 			whole: ['other'],
@@ -178,7 +178,7 @@ function chainOf(sessions: readonly ReusableSession[]) {
 }
 
 /** Three completed sessions that ran in one plugin state and read the same files. */
-function wave(prefix: string, state: ReusableSession['state'], reads: readonly string[]) {
+function wave(prefix: string, state: ReusableSession['state'], ...reads: readonly string[]) {
 	return [1, 2, 3].map(index => session(`${prefix}${index}`, state, reads));
 }
 

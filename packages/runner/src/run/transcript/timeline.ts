@@ -68,7 +68,7 @@ interface Cursor {
 	head: Entry;
 }
 
-function earliest(cursors: readonly Cursor[]) {
+function earliest(cursors: Iterable<Cursor>) {
 	let first: Cursor | undefined;
 	for (const cursor of cursors) {
 		if (typeof first === 'undefined' || precedes(cursor.head, first.head)) first = cursor;
