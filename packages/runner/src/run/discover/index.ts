@@ -52,7 +52,7 @@ import {
 	UnknownPluginError,
 	type DeclaringPlugin,
 } from './plugins.ts';
-import { selectServers, type ServerSelection } from './servers.ts';
+import { checkGraderDatabases, selectServers, type ServerSelection } from './servers.ts';
 import { resolveTriggers, type ExpectedTrigger, type PluginScopes } from './triggers.ts';
 import { resolveWorld, type ServerStart } from './worlds.ts';
 
@@ -231,9 +231,15 @@ export async function discoverSuite(suite: string, plugins: readonly DiscoveredP
 	);
 	const linked = cases.map(evalCase => linkCase(evalCase, turns, links));
 	const used = new Set<string>();
-	for (const { plugins } of linked) for (const plugin of plugins) used.add(plugin);
+	for (const subject of linked) {
+		checkGraderDatabases(`Case \`${subject.id}\``, subject);
+		for (const plugin of subject.plugins) used.add(plugin);
+	}
 
-	for (const { plugins } of turns.values()) for (const plugin of plugins) used.add(plugin);
+	for (const [key, turn] of turns) {
+		checkGraderDatabases(`Turn \`${key}\``, turn);
+		for (const plugin of turn.plugins) used.add(plugin);
+	}
 
 	checkFakes(plugins, used, new Set(servers.values().map(({ id }) => id)));
 
@@ -527,10 +533,12 @@ function linkConversation(
 		id,
 		turns,
 		({ id: turnId, prompt, overrides, session, graders, judges }, parent) => {
+			const path = join(directory, turnId);
+
 			if (typeof parent !== 'undefined') {
 				return {
 					id: turnId,
-					directory: join(directory, turnId),
+					directory: path,
 					graders,
 					judges,
 					prompt,
@@ -546,7 +554,7 @@ function linkConversation(
 			const { plugins, servers: chosen } = session ?? {};
 			return {
 				id: turnId,
-				directory: join(directory, turnId),
+				directory: path,
 				graders,
 				judges,
 				prompt,

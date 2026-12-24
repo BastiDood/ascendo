@@ -101,7 +101,8 @@ A Case or Turn without `after` can set `session.servers` to replace the Suite Se
 
 - An ID that `+servers/` does not have fails the Invocation.
 - A Case that continues a Turn and a child Turn get the Server Set of the Turn. Their front matter rejects the entire `session` section.
-- A Fake Server outside the Server Set is absent from the Session and records no calls. In the trace, each of its Tools has an empty list of calls. A Grader that expects none of its calls therefore passes. `db` has no database of it.
+- Discovery rejects a Code Grader that requires a database outside the effective Server Set of its Case or Turn. This applies to every branch of a composite check, even one that evaluation can skip.
+- A Fake Server outside the Server Set is absent from the Session and records no calls. A Grader that expects none of its calls therefore passes. The map of connected databases omits that Fake Server.
 - A Case may leave out a server that one of its Plugins declares. Its Sessions then model a user who has not signed in to the server of the Plugin.
 
 ### Cases
@@ -323,7 +324,7 @@ The scope digest covers the shape of the Plugin Scope and the declared reads of 
 
 A score lies beside its Session. Its name is the digest of the Grader. The Session and its Evidence never change. The digest therefore covers only what the Grader adds:
 
-- Code Graders share a digest of the normalization version and the ordered Tool names of every Fake Server. The trace lists the Tools of a server outside the Server Set too. Each Code Grader combines this digest with its ID and the digest of its source, imports, and shared files in `+graders/`. A Code Grader with `cache: false` has no digest. It runs again on the stored Session.
+- Each Code Grader covers its ID, its declared Evidence, the version of the scoring contract, and the digest of its source, imports, and shared files in `+graders/`. Only a check that declares the trace includes the normalization version. The stored Transcript already identifies the Tools of the Session. The current Tool catalog adds no dependency. A Code Grader with `cache: false` has no stored score digest. It runs again on the stored Session.
 - Judges on the same Harness share a digest of the rendering and normalization versions, system prompt, generated Evidence reference, Judge Harness ID, and Runtime. Each Judge combines this digest with its ID, rubric, effective Vote settings, and effective Vote count. Editing one rubric invalidates only its own Votes. The Store keeps each verdict and its rationale. Changing `weight`, `zeroOnFailure`, `enforcement`, or the rule that tallies the Votes runs no Judge again. Each of them applies to the stored verdicts. The same holds for a stored score.
 - `role` and `triggers` are no part of any key. They change only the reading of the report.
 - The globs are no part of any key. A subset reuses the Runs of the whole Suite. The whole Suite reuses the Runs of a subset.
@@ -377,7 +378,7 @@ Both Conditions and the Recordings follow the same rule. The Baseline Condition 
 
 Deleting an Attempt could shrink the Reach. An edit would then no longer rule out the Attempts that ran before it. The clean operation and `--refresh` therefore leave the Reach of the Chain behind. It keeps counting.
 
-A machine without the Evidence of an Attempt can reuse it only when every needed score is stored.
+A machine without the Evidence of an Attempt can reuse it only when every needed score is stored. A fresh Judge or a fresh check that declares the start or end of the Workspace also needs the Evidence of every earlier Turn. The initial Workspace and the stored list of changes need no reconstruction of those Turns.
 
 `--refresh` deletes every Attempt of a Chain before its first Session. No old Attempt is left for a later Run to reuse.
 

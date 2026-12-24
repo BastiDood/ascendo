@@ -2,6 +2,8 @@ import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { Memo } from '@ascendo/adapter/memo';
+import type { EvidenceSource } from '@ascendo/core';
+import { ascending } from 'd3-array';
 
 import {
 	digestValue,
@@ -9,39 +11,60 @@ import {
 	SourceFiles,
 	type ModuleGraph,
 } from '#run/digest/index.ts';
-import type { Case, Turn } from '#run/discover/index.ts';
+import type { Case, CodeCheck, Turn } from '#run/discover/index.ts';
 import { ifExists } from '#run/files.ts';
-import type { Server } from '#run/servers/index.ts';
 import { NORMALIZATION_VERSION } from '#run/trace/index.ts';
+
+const CHECK_VERSION = 1;
 
 export type CodeDigests = ReturnType<typeof codeDigests>;
 
-/** The trace lists the Tools of every Fake Server even outside the Server Set. */
-export function codeDigests(
-	servers: ReadonlyMap<string, { readonly server: Server }>,
-	source: GraderSources,
-) {
-	const trace = digestValue({
-		normalization: NORMALIZATION_VERSION,
-		check: 1,
-		tools: servers
-			.values()
-			.map(({ server }) => [server.id, server.tools.map(({ name }) => name)] as const)
-			.toArray(),
-	});
+export function codeDigests(source: GraderSources) {
 	return {
 		all: new Memo(async (evalCase: Case | Turn) => {
 			const files = await source(evalCase);
-			return digestValue({ trace, files });
+			return digestValue({
+				check: CHECK_VERSION,
+				files,
+				evidence: evalCase.graders.map(checkEvidence),
+			});
 		}),
 		checks: new Memo(
 			(evalCase: Case | Turn) =>
-				new Memo(async (id: string) => {
-					const files = await source(evalCase, id);
-					return digestValue({ trace, id, files });
+				new Memo(async (grader: CodeCheck) => {
+					const files = await source(evalCase, grader.id);
+					return digestValue({
+						check: CHECK_VERSION,
+						files,
+						evidence: checkEvidence(grader),
+					});
 				}),
 		),
 	};
+}
+
+/** The Trace is derived from stored Evidence and knows nothing about the current Tool catalog. */
+function checkEvidence({
+	id,
+	grader: {
+		check: { sources },
+	},
+}: CodeCheck) {
+	const normalization = sources.some(({ kind }) => kind === 'trace')
+		? NORMALIZATION_VERSION
+		: null;
+	return {
+		id,
+		sources: sources.length < 2 ? sources : sources.toSorted(compareSources),
+		normalization,
+	};
+}
+
+/** Evidence membership is unordered. The check still evaluates its children in declaration order. */
+function compareSources(left: EvidenceSource, right: EvidenceSource) {
+	return left.kind === 'database' && right.kind === 'database'
+		? ascending(left.server, right.server)
+		: ascending(left.kind, right.kind);
 }
 
 type GraderSources = ReturnType<typeof graderSources>;

@@ -8,6 +8,8 @@ import type { AdapterSettings } from './config.ts';
 // oxlint-disable-next-line typescript/no-empty-object-type -- filled in by declaration merging
 export interface Servers {}
 
+export type ServerName = 'config' extends keyof Register ? Extract<keyof Servers, string> : string;
+
 /** The default export of the Suite configuration registered by `asc sync`. */
 // oxlint-disable-next-line typescript/no-empty-object-type -- filled in by declaration merging
 export interface Register {}
@@ -29,4 +31,4 @@ type ConfiguredDatabase<Config> =
 
 /** The Suite database shared by Tool handlers, Resource readers, and Graders. */
 export type Database =
-	Register extends SuiteRegistration<infer Config> ? ConfiguredDatabase<Config> : DatabaseSync;
+	Register extends SuiteRegistration<infer Config> ? ConfiguredDatabase<Config> : never;

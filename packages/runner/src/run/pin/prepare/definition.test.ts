@@ -1,9 +1,11 @@
-import { skill } from '@ascendo/core/presets';
+import { assertion, database, pass, skill } from '@ascendo/core/presets';
+import type { Writable } from 'type-fest';
 import { describe, expect, test } from 'vitest';
 import { z } from 'zod';
 
 import { ServerDatabase } from '#run/database.ts';
-import type { Case, Judge, NamedGrader } from '#run/discover/index.ts';
+import { discoveredCheck } from '#run/discover/check.fixture.ts';
+import type { Case, CodeCheck, Judge, NamedGrader } from '#run/discover/index.ts';
 import { codeDigests, judgeDigests } from '#run/grade/index.ts';
 import type { Server } from '#run/servers/index.ts';
 import type { Settings } from '#run/settings.ts';
@@ -29,7 +31,7 @@ const SCORING = {
 const { used } = skill({ name: 'refund' });
 const CHECK = {
 	id: 'answer.ts',
-	grader: { ...SCORING, cache: true, check: used },
+	grader: { ...SCORING, cache: true, check: discoveredCheck(used) },
 } satisfies NamedGrader;
 const JUDGE = {
 	id: 'answer.md',
@@ -170,7 +172,47 @@ describe(caseDefinition, () => {
 		expect(changed).not.toBe(original);
 	});
 
-	test('covers the full Server Set and only the trace outside it', async () => {
+	test('covers effective Evidence sources with and without individual score digests', async () => {
+		expect.assertions(3);
+		const original = {
+			...CHECK,
+			grader: {
+				...CHECK.grader,
+				check: discoveredCheck(
+					assertion({ db: database('docs') }, () => pass('Enough Evidence.')),
+				),
+			},
+		};
+		const changed = {
+			...original,
+			grader: {
+				...original.grader,
+				check: discoveredCheck(
+					assertion({ db: database('tracker') }, () => pass('Enough Evidence.')),
+				),
+			},
+		};
+		const set = [DOCS, TRACKER];
+		const [cached, newCached, uncached, newUncached, turn, newTurn] = await Promise.all([
+			definitionOf({ set, graders: [original] }),
+			definitionOf({ set, graders: [changed] }),
+			definitionOf({
+				set,
+				graders: [{ ...original, grader: { ...original.grader, cache: false } }],
+			}),
+			definitionOf({
+				set,
+				graders: [{ ...changed, grader: { ...changed.grader, cache: false } }],
+			}),
+			definitionOf({ set, turnGraders: [original] }),
+			definitionOf({ set, turnGraders: [changed] }),
+		]);
+		expect(newCached).not.toBe(cached);
+		expect(newUncached).not.toBe(uncached);
+		expect(newTurn).not.toBe(turn);
+	});
+
+	test('covers the full Server Set independently of other Fake Servers', async () => {
 		expect.assertions(5);
 		const withCode = { graders: [CHECK] };
 		const [original, same, code, trace, outside, inside, wider] = await Promise.all([
@@ -183,7 +225,7 @@ describe(caseDefinition, () => {
 			definitionOf({ ...withCode, set: [DOCS, TRACKER] }),
 		]);
 		expect(same).toBe(original);
-		expect(trace).not.toBe(code);
+		expect(trace).toBe(code);
 		expect(outside).toBe(code);
 		expect(inside).not.toBe(code);
 		expect(wider).not.toBe(code);
@@ -191,6 +233,7 @@ describe(caseDefinition, () => {
 });
 
 interface Inputs extends Partial<Pick<Case, 'graders' | 'judges'>> {
+	readonly turnGraders?: readonly CodeCheck[];
 	readonly settings?: Settings;
 	readonly set?: readonly Server[];
 	readonly docsDigest?: string;
@@ -203,6 +246,7 @@ interface Inputs extends Partial<Pick<Case, 'graders' | 'judges'>> {
 async function definitionOf({
 	graders = [],
 	judges = [],
+	turnGraders,
 	settings = SETTINGS,
 	set = [DOCS],
 	docsDigest = '1',
@@ -211,7 +255,8 @@ async function definitionOf({
 	files = 'graders',
 	otherSource = 'other check and dependencies',
 }: Inputs) {
-	const evalCase = {
+	const world = set.map(server => ({ server, inserts: [], tools: [] }));
+	const evalCase: Writable<Case> = {
 		id: 'a',
 		directory: '+cases/a',
 		prompt: 'Find the docs.',
@@ -219,11 +264,25 @@ async function definitionOf({
 		harness: new Set(['stub']),
 		role: 'target',
 		triggers: [],
-		world: set.map(server => ({ server, inserts: [], tools: [] })),
+		world,
 		graders,
 		judges,
 		plugins: [],
-	} satisfies Case;
+	};
+	if (typeof turnGraders !== 'undefined') {
+		evalCase.continues = {
+			id: 'ask',
+			prompt: 'Ask for a list.',
+			directory: '+conversations/setup/ask',
+			graders: turnGraders,
+			judges: [],
+			conversation: { id: 'setup', directory: '+conversations/setup' },
+			plugins: [],
+			world,
+			overrides: new Map([['stub', {}]]),
+		};
+	}
+
 	const suite = [
 		DOCS,
 		{
@@ -258,12 +317,12 @@ async function definitionOf({
 			settings,
 			servers,
 			judgeDigests: judgeDigests(settings.judge),
-			codeDigests: codeDigests(servers, async (_, id) =>
+			codeDigests: codeDigests(async (_, id) =>
 				typeof id === 'undefined'
 					? await Promise.resolve(files)
 					: await Promise.resolve(id === 'other.ts' ? otherSource : 'answer source'),
 			),
-			starts: new Map([[evalCase, { digest: 'start' }]]),
+			starts: new Map([[evalCase.continues?.conversation ?? evalCase, { digest: 'start' }]]),
 		},
 		evalCase,
 	);

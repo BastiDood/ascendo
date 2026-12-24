@@ -11,6 +11,7 @@ import {
 	type AgentSelector,
 	type Selection,
 } from './scope.ts';
+import { trace } from './selection.ts';
 
 export interface ScopedOccurrence extends Occurrence {
 	readonly within: (scope: AgentSelector) => ScopedOccurrence;
@@ -49,13 +50,13 @@ function matchesChild(scope: Scope, { id, name, parentId }: AgentInfo, expected?
 	if (id === scope.trace.main) return false;
 
 	const parent = matchesParent(scope, parentId);
-	if (parent === false || typeof expected === 'undefined') return parent;
+	if (typeof expected === 'undefined' || parent === false) return parent;
 	return typeof name === 'undefined' ? null : name === expected && parent;
 }
 
 function matchesParent({ selection, trace: { main } }: Scope, parentId?: string) {
 	if (typeof parentId === 'undefined') {
-		return selection === 'all' && typeof main === 'string' ? true : null;
+		return typeof main === 'undefined' || selection !== 'all' ? null : true;
 	}
 
 	return isSelected(selection, parentId);
@@ -86,12 +87,15 @@ function scopedOccurrence(
 	evaluate: (scope: Scope, times: Times | undefined) => AssertionResult,
 ): ScopedOccurrence {
 	return Object.assign(
-		occurrence(({ trace }, times) => {
-			const selection = selectAgents(trace, selector);
-			return typeof selection === 'undefined'
-				? missing(trace, selector)
-				: evaluate({ trace, selector, selection }, times);
-		}),
+		occurrence(
+			({ trace }, times) => {
+				const selection = selectAgents(trace, selector);
+				return typeof selection === 'undefined'
+					? missing(trace, selector)
+					: evaluate({ trace, selector, selection }, times);
+			},
+			[trace],
+		),
 		{
 			within(scope: AgentSelector) {
 				return scopedOccurrence(scope, evaluate);

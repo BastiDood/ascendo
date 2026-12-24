@@ -40,6 +40,8 @@ export interface Invocation {
 	readonly machine: Pick<Machine, 'host' | 'project'>;
 	/** Puts them back into what the Store keeps of a session. */
 	readonly restore: PathMap;
+	/** A Judge can use a different Harness from the agent. */
+	readonly restoreScore: PathMap;
 	/** The names of this machine and its user, which placeholders replace like its directories. */
 	readonly names: MachineNames;
 	/** The temporary directory of the invocation, which holds the plugin copy and every home. */

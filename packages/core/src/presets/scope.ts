@@ -71,7 +71,7 @@ function describeGap(gap: EvidenceGap) {
 }
 
 export function isSelected(selection: Selection, id?: string) {
-	return selection === 'all' || (typeof id === 'string' && selection.has(id));
+	return selection === 'all' || (typeof id !== 'undefined' && selection.has(id));
 }
 
 /** Whether the selection lacks evidence. An absence then proves nothing. */

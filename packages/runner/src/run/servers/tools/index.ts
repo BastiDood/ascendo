@@ -8,7 +8,7 @@ import type { ToolFile } from '#suite/servers.ts';
 
 import { error, file, link, structured } from './context.ts';
 import { readFiles } from './files.ts';
-import type { ToolExport } from './module.ts';
+import type { HandlerContext, ToolExport } from './module.ts';
 import { RecordedResult } from './parse.ts';
 import { convertError, convertResult } from './result.ts';
 
@@ -28,7 +28,7 @@ interface SessionTools {
 	readonly nextSequence: () => number;
 	readonly id: string;
 	readonly tools: readonly FaultedTool<NamedTool>[];
-	readonly db: unknown;
+	readonly db: HandlerContext['db'];
 }
 
 type OnFailure = (error: FakeToolError) => void;
@@ -67,7 +67,7 @@ interface Call {
 	readonly tool: ToolExport;
 	readonly attempt: number;
 	readonly args: unknown;
-	readonly db: unknown;
+	readonly db: HandlerContext['db'];
 	readonly faults: readonly Fault[];
 }
 

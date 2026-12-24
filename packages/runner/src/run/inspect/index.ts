@@ -254,7 +254,7 @@ async function inspect(source: SuiteSource, directory: string, globs: readonly s
 	} = await prepareSuite(source, directory);
 	const cases = selectCases(discovered, globs);
 	const starts = await copyStarts(modules, cases, join(directory, '+workspaces'));
-	const checks = codeDigests(servers, graderSources(modules));
+	const checks = codeDigests(graderSources(modules));
 
 	const harnesses = new Map(
 		config.harness.values().map(harness => {

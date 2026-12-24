@@ -1,19 +1,21 @@
 import { z } from 'zod';
 
-import type {
-	Metric,
-	MetricResult,
-	GradeContext,
-	Assertion,
-	AssertionResult,
-	Evaluation,
+import {
+	EvidenceSource,
+	type Metric,
+	type MetricResult,
+	type GradeContext,
+	type Assertion,
+	type AssertionResult,
+	type Evaluation,
 } from '#contract/grade.ts';
 import { AscendoError } from '#errors.ts';
 
 import { boundsOf, describeBounds, parseTimes, withinBounds, type Times } from './match.ts';
+import { Bindings, mergeSources, type Inputs, type Selection } from './selection.ts';
 
 export function measured(value: number, rationale: string) {
-	parse(UNIT, 'A score must be a finite number from `0` to `1`.', value);
+	parse(UNIT, 'score', value);
 	return { value, rationale };
 }
 
@@ -21,21 +23,31 @@ const UNIT = z.number().min(0).max(1);
 const ASSERTION_RESULT = z.object({ value: z.boolean().nullable(), rationale: z.string() });
 const METRIC_RESULT = z.object({ value: UNIT.nullable(), rationale: z.string() });
 
-const EVALUATOR = z.function({ input: [z.unknown()] });
-const ASSERTION = z.object({ kind: z.literal('assertion'), evaluate: EVALUATOR });
-const METRIC = z.object({ kind: z.literal('metric'), evaluate: EVALUATOR });
+const CHECK = {
+	evaluate: z.function({ input: [z.custom<GradeContext>()] }),
+	sources: z.array(EvidenceSource),
+};
+const ASSERTION = z.object({ kind: z.literal('assertion'), ...CHECK });
+const METRIC = z.object({ kind: z.literal('metric'), ...CHECK });
 
-export function metric(evaluate: Metric['evaluate']) {
-	return { kind: 'metric', evaluate } satisfies Metric;
+export function metric<const S extends Selection>(
+	selection: S,
+	evaluate: (inputs: Inputs<S>) => Evaluation<MetricResult>,
+) {
+	const bindings = new Bindings(selection);
+	return {
+		kind: 'metric',
+		...withSources(bindings.bind(evaluate), bindings.sources),
+	} satisfies Metric;
 }
 
 export function threshold(source: Metric, minimum: number) {
-	parse(UNIT, 'A threshold must be a finite number from `0` to `1`.', minimum);
-	const { evaluate } = parse(METRIC, '`threshold` needs a Metric.', source);
-	return assertion(async context => {
+	parse(UNIT, 'minimum', minimum);
+	const { evaluate, sources } = parse(METRIC, 'metric', source);
+	return composed(async context => {
 		const result = await evaluate(context);
-		return compare(parse(METRIC_RESULT, 'Invalid Metric result.', result), minimum);
-	});
+		return compare(parse(METRIC_RESULT, 'metricResult', result), minimum);
+	}, sources);
 }
 
 function compare({ value, rationale }: MetricResult, minimum: number) {
@@ -46,11 +58,11 @@ function compare({ value, rationale }: MetricResult, minimum: number) {
 }
 
 export function not(check: Assertion) {
-	const evaluate = parseAssertion(check);
-	return assertion(async context => {
+	const { evaluate, sources } = parseAssertion(check);
+	return composed(async context => {
 		const result = await evaluate(context);
-		return negate(parse(ASSERTION_RESULT, 'Invalid Assertion result.', result));
-	});
+		return negate(parse(ASSERTION_RESULT, 'assertionResult', result));
+	}, sources);
 }
 
 function negate({ value, rationale }: AssertionResult) {
@@ -61,25 +73,26 @@ function negate({ value, rationale }: AssertionResult) {
 }
 
 export function and(...checks: readonly Assertion[]) {
-	return combine(checks, true);
+	return combine(true, checks);
 }
 
 export function or(...checks: readonly Assertion[]) {
-	return combine(checks, false);
+	return combine(false, checks);
 }
 
 /** Strong Kleene logic. Stop on the first decisive result. Unavailable is never decisive. */
-function combine(checks: readonly Assertion[], identity: boolean) {
+function combine(identity: boolean, checks: readonly Assertion[]) {
 	const children = checks.map(check => parseAssertion(check));
+	const sources = mergeSources(children.values().flatMap(({ sources }) => sources));
 
-	return assertion(async context => {
+	return composed(async context => {
 		const reasons: string[] = [];
 		let uncertain = false;
 		let index = 0;
-		for (const evaluate of children) {
+		for (const { evaluate } of children) {
 			// oxlint-disable-next-line no-await-in-loop -- A decisive result must prevent the next Assertion from running.
 			const value = await evaluate(context);
-			const result = parse(ASSERTION_RESULT, 'Invalid Assertion result.', value);
+			const result = parse(ASSERTION_RESULT, 'assertionResult', value);
 
 			if (children.length === 1) return result;
 
@@ -102,16 +115,15 @@ function combine(checks: readonly Assertion[], identity: boolean) {
 		return identity
 			? pass(index === 0 ? 'No requirements.' : `All ${index} checks passed.`)
 			: fail(reasons.length === 0 ? 'No alternatives.' : reasons.join('\n'));
-	});
+	}, sources);
+}
+
+function composed(evaluate: Assertion['evaluate'], sources: readonly EvidenceSource[]) {
+	return { kind: 'assertion', sources, evaluate } satisfies Assertion;
 }
 
 function parseAssertion(check: Assertion) {
-	const { evaluate } = parse(
-		ASSERTION,
-		'Expected an Assertion. Apply `threshold` to a Metric first.',
-		check,
-	);
-	return evaluate;
+	return parse(ASSERTION, 'assertion', check);
 }
 
 export interface Occurrence extends Assertion {
@@ -120,24 +132,99 @@ export interface Occurrence extends Assertion {
 
 export function occurrence(
 	evaluate: (context: GradeContext, times?: Times) => Evaluation<AssertionResult>,
+	sources: readonly EvidenceSource[],
 ) {
-	return Object.assign(assertion(evaluate), {
+	return Object.assign(assertionFrom(evaluate, sources), {
 		times(times: Times) {
-			const expected = parseTimes(times);
-			return assertion(async context => await evaluate(context, expected));
+			return assertionFrom(bindTimes(evaluate, times), sources);
 		},
 	});
 }
 
-export function assertion(evaluate: Assertion['evaluate']) {
-	return { kind: 'assertion', evaluate } satisfies Assertion;
+function bindTimes<T>(evaluate: (context: GradeContext, times: Times) => T, times: Times) {
+	const expected = parseTimes(times);
+	return (context: GradeContext) => evaluate(context, expected);
 }
 
-function parse<T>(schema: z.ZodType<T>, message: string, value: unknown) {
+export function assertion<const S extends Selection>(
+	selection: S,
+	evaluate: (inputs: Inputs<S>) => Evaluation<AssertionResult>,
+) {
+	const bindings = new Bindings(selection);
+	return assertionFrom(bindings.bind(evaluate), bindings.sources);
+}
+
+export function assertionFrom(evaluate: Assertion['evaluate'], sources: readonly EvidenceSource[]) {
+	return { kind: 'assertion', ...withSources(evaluate, sources) } satisfies Assertion;
+}
+
+function withSources<T>(
+	evaluate: (context: GradeContext) => Evaluation<T>,
+	sources: readonly EvidenceSource[],
+) {
+	const load = prepare<T>;
+	return {
+		sources,
+		evaluate: sources.length === 0 ? evaluate : load.bind(null, sources, evaluate),
+	};
+}
+
+function prepare<T>(
+	sources: readonly EvidenceSource[],
+	evaluate: (context: GradeContext) => Evaluation<T>,
+	context: GradeContext,
+): Evaluation<T> {
+	if (typeof context.load === 'undefined') return evaluate(context);
+
+	const loading = context.load(sources);
+	return typeof loading === 'undefined'
+		? evaluate(context)
+		: evaluateLoaded(loading, context, evaluate);
+}
+
+async function evaluateLoaded<T>(
+	loading: Promise<void>,
+	context: GradeContext,
+	evaluate: (context: GradeContext) => Evaluation<T>,
+) {
+	await loading;
+	return await evaluate(context);
+}
+
+type CheckField = 'score' | 'minimum' | 'metric' | 'metricResult' | 'assertion' | 'assertionResult';
+
+class InvalidCheckError extends AscendoError {
+	override readonly name = 'InvalidCheckError';
+	readonly field: CheckField;
+
+	constructor(field: CheckField, cause: unknown) {
+		super(checkMessage(field), { cause });
+		this.field = field;
+	}
+}
+
+function checkMessage(field: CheckField) {
+	switch (field) {
+		case 'score':
+			return 'A score must be a finite number from `0` to `1`.';
+		case 'minimum':
+			return 'A threshold must be a finite number from `0` to `1`.';
+		case 'metric':
+			return '`threshold` needs a Metric.';
+		case 'metricResult':
+			return 'Invalid Metric result.';
+		case 'assertionResult':
+			return 'Invalid Assertion result.';
+		case 'assertion':
+			return 'Expected an Assertion. Apply `threshold` to a Metric first.';
+	}
+}
+
+function parse<T>(schema: z.ZodType<T>, field: CheckField, value: unknown) {
 	try {
 		return schema.parse(value);
 	} catch (error) {
-		throw new AscendoError(message, { cause: error });
+		throw new InvalidCheckError(field, error);
 	}
 }
 

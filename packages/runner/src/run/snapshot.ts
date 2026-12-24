@@ -44,6 +44,10 @@ export async function linkDatabases(from: string, to: string) {
 	);
 }
 
+export interface Snapshots {
+	readonly get: (id: string) => Promise<Buffer>;
+}
+
 export async function readDatabase(directory: string, server: string) {
 	return await readFile(databaseOf(directory, server));
 }

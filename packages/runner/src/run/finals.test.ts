@@ -7,10 +7,11 @@ import { and, file, files as selectedFiles, not } from '@ascendo/core/presets';
 import { expect, test } from 'vitest';
 
 import type { Start } from './chain.ts';
+import { discoveredCheck } from './discover/check.fixture.ts';
 import { FinalWorkspaces } from './finals/index.ts';
+import { CheckEvidence, SessionEvidence } from './grade/index.ts';
+import type { DigestedServer } from './invocation.ts';
 import type { StoredEntry } from './store.ts';
-import { createTrace } from './trace/index.ts';
-import { workspaceOf } from './workspace.ts';
 
 test('puts the final workspace together from the start and the changes of each session', async () => {
 	expect.assertions(6);
@@ -33,45 +34,57 @@ test('puts the final workspace together from the start and the changes of each s
 	const finals = new FinalWorkspaces(join(volume, 'finals'));
 	const recorded = entry('turn', turn, [{ path: 'docs/made.md', status: 'created' }]);
 	await using opened = new AsyncDisposableStack();
-	const middle = await finals.open(opened, world, recorded);
+	const middle = await finals.open(opened, origin, recorded);
 	const start = turnStart(recorded, world);
 	const changes: WorkspaceChange[] = [
 		{ path: 'edited.md', status: 'modified' },
 		{ path: 'gone.md', status: 'deleted' },
 	];
-	const final = await finals.open(opened, start, entry('run', run, changes));
+	await using session = new SessionEvidence(
+		{
+			invocation: {
+				runtime: 'claude',
+				restore: text => text,
+				finals,
+				servers: new Map<string, DigestedServer>(),
+			},
+			entry: entry('run', run, changes),
+			start,
+		},
+		false,
+	);
 
-	const ctx = {
-		runtime: 'claude',
-		trace: createTrace({ session: { errors: [] }, transcript: [], agents: [], gaps: [] }),
-		workspace: workspaceOf(start, final, changes, await finals.startOf(start)),
-		db: {},
-	} as const;
+	using ctx = new CheckEvidence(session);
 	const { initial, start: resumed, preserved, end, created } = file('docs/made.md');
 	const { initial: before, modified, end: after } = file('edited.md');
 	const { deleted } = file('gone.md');
 	const { preserved: absent } = file('absent');
 	await expect(
-		and(
-			not(initial.exists),
-			resumed.contains('by the turn'),
-			preserved,
-			end.exists,
-			not(created),
+		discoveredCheck(
+			and(
+				not(initial.exists),
+				resumed.contains('by the turn'),
+				preserved,
+				end.exists,
+				not(created),
+			),
 		).evaluate(ctx),
 	).resolves.toMatchObject({ value: true });
 	await expect(
-		and(before.equals('old'), modified, after.equals('new'), deleted, not(absent)).evaluate(
-			ctx,
-		),
-	).resolves.toMatchObject({ value: true });
-	await expect(
-		and(
-			selectedFiles.deleted.times(1),
-			selectedFiles.modified.where(path => path.endsWith('.md')).times(1),
-			selectedFiles.changed.satisfies(paths => paths.length === 2),
+		discoveredCheck(
+			and(before.equals('old'), modified, after.equals('new'), deleted, not(absent)),
 		).evaluate(ctx),
 	).resolves.toMatchObject({ value: true });
+	await expect(
+		discoveredCheck(
+			and(
+				selectedFiles.deleted.times(1),
+				selectedFiles.modified.where(path => path.endsWith('.md')).times(1),
+				selectedFiles.changed.satisfies(paths => paths.length === 2),
+			),
+		).evaluate(ctx),
+	).resolves.toMatchObject({ value: true });
+	const { root: final } = ctx.workspace;
 	const files = await readdir(final, { recursive: true });
 	expect(files.sort()).toStrictEqual(['docs', 'docs/made.md', 'edited.md', 'kept.md'].sort());
 	await expect(readFile(join(final, 'edited.md'), 'utf8')).resolves.toBe('new');

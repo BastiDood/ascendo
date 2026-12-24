@@ -84,7 +84,7 @@ The report keeps Turn Assertions separate from Case statistics. A blocked Case l
 
 The SDK log records the stream that a Harness receives. A native history holds the conversation that the Harness persisted for one thread. Both can contain evidence absent from the other. Each Harness reads its own formats once when the Session ends. The Runner joins them with the calls accepted by the Fake Servers into the Transcript and stores it. The native formats remain in the raw logs and in the Resume Data.
 
-Every Grader reads the same Transcript. No part of it is stored a second time in another shape. A Judge reads:
+Each Code Grader selects the Evidence it needs. The Runner loads it when evaluation reaches the corresponding check. All readers share the stored Transcript. A Judge reads:
 
 - the Transcript
 - the final Workspace
@@ -347,6 +347,7 @@ Each of these designs came up and was rejected. Each entry says why and what wou
 - Scoping of the shell commands of Claude Code Sessions on native Windows. It waits for native MXC support in Claude Code.
 - Pass-through of `ANTHROPIC_BASE_URL`, proxy, and certificate variables for gateways and corporate networks.
 - A `bake` cache of the template databases. A template takes milliseconds to create. A copy takes microseconds.
+- Reuse of Code Grader scores across Sessions. Measure the remaining cost after selective Evidence loading. Start with deterministic built-in Assertions within one Chain. A key must cover the Grader and every input that can change its score or rationale. Equal databases and Workspace files do not establish equal Transcripts or paths. Compare grading again with computing digests at capture or on read. Include Store writes, elapsed time, CPU time, peak memory, and the case where another Grader needs the same database. Define invalidation, retention, atomic publication across concurrent Invocations, and redaction of shared rationales. Respect `cache: false`, `--refresh`, and cleanup. Keep Votes independent.
 - Read-only execution of `.ts` Graders in a child process under the Node permission model. SQLite rejects accidental writes to the grading databases. Suite authors are responsible for keeping Graders free of file writes.
 - Selective Resource invalidation. Ascendo handles Resource list and read requests directly. To reuse after an edit, an Attempt or a Recording would need evidence for the catalog and the Resource inputs its Sessions observed. A URI alone identifies no private inputs of the reader. Ascendo would need to track those inputs or keep shared and untracked inputs in the Fake Server digest.
 - Plugin MCP servers. Claude Code names a server that a Plugin declares `plugin:<plugin>:<server>` with the tools `mcp__plugin_<plugin>_<server>__<tool>`. Ascendo registers each Fake Server as a user server with the tools `mcp__<server>__<tool>`. The tool name is the only thing that tells the model which Plugin a server belongs to. A Session therefore cannot tell a Fake Server of a Plugin server from a user server. A skill, an agent, or a hook matcher that names the plugin form of a tool does not match the Fake Server.

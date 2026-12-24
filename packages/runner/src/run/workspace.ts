@@ -7,21 +7,52 @@ import { workspacePath } from '@ascendo/core/presets';
 
 import type { Start } from './chain.ts';
 
-export function workspaceOf(
-	start: Start,
-	root: string,
-	changes: readonly WorkspaceChange[],
-	origin?: string,
-) {
-	let world = start;
-	while (world.kind === 'turn') world = world.origin;
-	return {
-		root,
-		changes,
-		initial: new View(world.workspace?.directory),
-		start: new View(origin),
-		end: new View(root),
-	} satisfies Workspace;
+export interface WorkspaceRoots {
+	origin?: string | undefined;
+	root?: string;
+}
+
+/** Only a boundary that a check visits needs a view and its directory cache. */
+export class SessionWorkspace implements Workspace {
+	readonly #start;
+	readonly #roots;
+	readonly changes;
+	#initial?: View;
+	#origin?: View;
+	#end?: View;
+
+	constructor(start: Start, roots: WorkspaceRoots, changes: readonly WorkspaceChange[]) {
+		this.#start = start;
+		this.#roots = roots;
+		this.changes = changes;
+	}
+
+	get root() {
+		const { root } = this.#roots;
+		if (typeof root === 'undefined') throw new TypeError('The final Workspace is not loaded.');
+
+		return root;
+	}
+
+	get initial() {
+		if (typeof this.#initial === 'undefined') {
+			let world = this.#start;
+			while (world.kind === 'turn') world = world.origin;
+
+			this.#initial = new View(world.workspace?.directory);
+		}
+		return this.#initial;
+	}
+
+	get start() {
+		this.#origin ??= new View(this.#roots.origin);
+		return this.#origin;
+	}
+
+	get end() {
+		this.#end ??= new View(this.root);
+		return this.#end;
+	}
 }
 
 // One decoded file per boundary. Budget two bytes per UTF-16 code unit.
@@ -30,8 +61,8 @@ type Text = string | null | undefined;
 
 class View implements WorkspaceView {
 	readonly #root: string | undefined;
-	#directories?: Map<string, Promise<Dirent[]>>;
-	#pending?: Map<string, Promise<Text>>;
+	readonly #directories = new Map<string, Promise<Dirent[]>>();
+	readonly #pending = new Map<string, Promise<Text>>();
 	#last?: { path: string; text: Text };
 
 	constructor(root?: string) {
@@ -39,20 +70,19 @@ class View implements WorkspaceView {
 	}
 
 	async exists(path: string) {
-		return typeof (await this.#regularFile(path)) === 'string';
+		const file = await this.#regularFile(path);
+		return typeof file !== 'undefined';
 	}
 
 	async readText(path: string) {
-		if (this.#last?.path === path) return this.#last.text;
+		return this.#last?.path === path
+			? this.#last.text
+			: await this.#pending.getOrInsertComputed(path, this.#readOnce);
+	}
 
-		this.#pending ??= new Map<string, Promise<Text>>();
-		const existing = this.#pending.get(path);
-		if (typeof existing !== 'undefined') return await existing;
-
-		const read = this.#read(path);
-		this.#pending.set(path, read);
+	readonly #readOnce = async (path: string) => {
 		try {
-			const text = await read;
+			const text = await this.#read(path);
 			if (typeof text !== 'string' || text.length <= MAX_TEXT_LENGTH) {
 				this.#last = { path, text };
 			}
@@ -61,7 +91,7 @@ class View implements WorkspaceView {
 		} finally {
 			this.#pending.delete(path);
 		}
-	}
+	};
 
 	async #read(path: string) {
 		const location = await this.#regularFile(path);
@@ -91,7 +121,6 @@ class View implements WorkspaceView {
 		const { value: name, done } = parts.next();
 		if (done === true) return;
 
-		this.#directories ??= new Map<string, Promise<Dirent[]>>();
 		const entries = await this.#directories.getOrInsertComputed(directory, this.#list);
 		const entry = entries.find(item => item.name === name);
 		if (typeof entry === 'undefined') return;
@@ -109,7 +138,7 @@ class View implements WorkspaceView {
 		try {
 			return await readdir(directory, { withFileTypes: true });
 		} catch (error) {
-			this.#directories?.delete(directory);
+			this.#directories.delete(directory);
 			throw error;
 		}
 	};

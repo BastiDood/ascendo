@@ -3,12 +3,15 @@ import type { Writable } from 'type-fest';
 
 export const NORMALIZATION_VERSION = 6;
 
-export interface TraceInput {
+export interface SessionIndex {
 	readonly session: SessionInfo;
 	readonly main?: string | undefined;
-	readonly transcript: readonly Step[];
 	readonly agents: readonly AgentInfo[];
 	readonly gaps: readonly EvidenceGap[];
+}
+
+export interface TraceInput extends SessionIndex {
+	readonly transcript: readonly Step[];
 }
 
 export function createTrace({ session, main, transcript, agents: known, gaps }: TraceInput) {
@@ -26,7 +29,7 @@ export function createTrace({ session, main, transcript, agents: known, gaps }: 
 
 	trace.main = main;
 	const reply = replyOf(transcript, main);
-	if (typeof reply === 'string') trace.reply = reply;
+	if (typeof reply !== 'undefined') trace.reply = reply;
 	return Object.freeze(trace);
 }
 
@@ -70,7 +73,8 @@ function isBefore(agents: ReadonlyMap<string, AgentInfo>, a: Step, b: Step) {
 
 	// Each horizon holds everything that the ones before it hold.
 	const horizon = agents.get(b.agentId)?.horizons.findLast(({ order }) => order < start);
-	return end <= (horizon?.agents[a.agentId] ?? 0);
+	const observed = horizon?.agents[a.agentId];
+	return typeof observed !== 'undefined' && end <= observed;
 }
 
 /** The text of the last reply. Absent when the agent did something else in that reply or after it. */
@@ -92,17 +96,17 @@ function replyOf(transcript: readonly Step[], main: string) {
 
 		// The step belongs to an earlier reply.
 		if (
-			typeof reply === 'string' &&
+			typeof reply !== 'undefined' &&
 			(typeof replyId === 'undefined' || step.replyId !== replyId)
 		) {
 			break;
 		}
 		if (step.type !== 'message' || step.from !== 'assistant') return;
-		if (typeof step.error === 'string') return;
+		if (typeof step.error !== 'undefined') return;
 		if (typeof step.phase !== 'undefined' && step.phase !== 'final_answer') {
 			// One reply can hold a progress note before its answer.
-			if (typeof reply === 'string') break;
-			return;
+			if (typeof reply === 'undefined') return;
+			break;
 		}
 
 		reply = typeof reply === 'undefined' ? step.text : `${step.text}\n\n${reply}`;

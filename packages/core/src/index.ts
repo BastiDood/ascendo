@@ -1,5 +1,6 @@
 export { AdapterSettings } from '#contract/config.ts';
 export type { Config, GroupConfig, PluginReads } from '#contract/config.ts';
+export { EvidenceSource } from '#contract/grade.ts';
 export type {
 	Assertion,
 	Metric,

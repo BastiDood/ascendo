@@ -1,7 +1,8 @@
-import type { Get, IsNever, JsonValue } from 'type-fest';
+import type { Get, JsonValue } from 'type-fest';
 
+import type { GradeContext } from '#contract/grade.ts';
 import type { Runtime } from '#contract/runtimes.ts';
-import type { Servers } from '#contract/servers.ts';
+import type { ServerName, Servers } from '#contract/servers.ts';
 import type { CallRecord, RecordedCall } from '#contract/tool.ts';
 import type { ServerCall, ToolStep, Trace } from '#contract/trace.ts';
 import { countResult, occurrence, unavailable } from '#presets/assertion.ts';
@@ -13,12 +14,14 @@ import {
 	selectAgents,
 	type AgentSelector,
 } from '#presets/scope.ts';
+import { runtime, trace } from '#presets/selection.ts';
 
 import {
 	TOOL_EVIDENCE,
 	type AgentPhase,
 	type AgentToolOccurrence,
 	type AgentEvidence,
+	type Matches,
 	type ReceivedOccurrence,
 	type ReceivedEvidence,
 	type ToolMatches,
@@ -26,7 +29,6 @@ import {
 
 export { inOrder, inDispatchOrder, inReturnOrder } from './order.ts';
 
-type ServerName = IsNever<keyof Servers> extends true ? string : Extract<keyof Servers, string>;
 type ToolName<S extends ServerName> = S extends keyof Servers
 	? Extract<keyof Servers[S]['tools'], string>
 	: string;
@@ -62,9 +64,9 @@ export function tool<S extends ServerName, N extends ToolName<NoInfer<S>>>(
 ): ServerToolSelection<CallOf<S, N>['input'], CallOf<S, N>['result']>;
 export function tool(target: string | RuntimeTools): ToolSelection<JsonValue>;
 export function tool(target: ToolTarget) {
-	return typeof target !== 'string' && typeof target.server === 'string'
-		? new ServerToolSelection(target)
-		: new ToolSelection(target);
+	return typeof target === 'string' || typeof target.server === 'undefined'
+		? new ToolSelection(target)
+		: new ServerToolSelection(target);
 }
 
 class ToolSelection<Input> {
@@ -72,10 +74,14 @@ class ToolSelection<Input> {
 	readonly requested: ToolOutcomes<'requested'>;
 	readonly completed: ToolOutcomes<'completed'>;
 
-	constructor(target: ToolTarget, input?: unknown) {
+	constructor(target: ToolTarget, input?: Expected<Input>) {
 		this.#target = target;
-		this.requested = agentTool('requested', target, input);
-		this.completed = agentTool('completed', target, input);
+		const identity =
+			typeof target !== 'string' && typeof target.server === 'undefined'
+				? target
+				: new ResolvedTool(target);
+		this.requested = agentTool('requested', identity, input);
+		this.completed = agentTool('completed', identity, input);
 	}
 
 	withInput(expected: Expected<Input>) {
@@ -85,12 +91,12 @@ class ToolSelection<Input> {
 
 class ServerToolSelection<Input, Result> extends ToolSelection<Input> {
 	readonly #server: ServerTarget;
-	readonly received: ReceivedTool<Result>;
+	readonly received;
 
-	constructor(target: ServerTarget, input?: unknown) {
+	constructor(target: ServerTarget, input?: Expected<Input>) {
 		super(target, input);
 		this.#server = target;
-		this.received = receivedTool(target, { input });
+		this.received = receivedTool<Input, Result>(target, input);
 	}
 
 	override withInput(expected: Expected<Input>) {
@@ -98,10 +104,11 @@ class ServerToolSelection<Input, Result> extends ToolSelection<Input> {
 	}
 }
 
-function receivedTool(
+function receivedTool<Input, Result>(
 	target: ServerTarget,
-	{ input, result }: ServerExpectations,
-): ReceivedTool<unknown> {
+	input: Expected<Input> | undefined,
+	result?: Expected<Result>,
+) {
 	const label = `Received \`${target.server}.${target.name}\``;
 	const evidence: ReceivedEvidence = {
 		phase: 'received',
@@ -113,48 +120,75 @@ function receivedTool(
 			}
 
 			const candidates = calls.map(async call => {
-				const checks: Promise<readonly string[]>[] = [];
-				if (typeof input !== 'undefined') checks.push(match(call.input, input, ['input']));
-				if (typeof result !== 'undefined') {
-					checks.push(match(call.result, result, ['result']));
+				let issues: readonly string[];
+				if (typeof input === 'undefined') {
+					issues = await match(call.result, result, ['result']);
+				} else if (typeof result === 'undefined') {
+					issues = await match(call.input, input, ['input']);
+				} else {
+					const [args, output] = await Promise.all([
+						match(call.input, input, ['input']),
+						match(call.result, result, ['result']),
+					]);
+					issues = args.length === 0 ? output : [...args, ...output];
 				}
 
-				const issues = await Promise.all(checks);
-				return { use: call, uncertain: false, issues: issues.flat() };
+				return { use: call, uncertain: false, issues };
 			});
 
-			return collectMatches(label, await Promise.all(candidates));
+			return collectMatches(
+				{ label, confirmed: [], possible: [] },
+				await Promise.all(candidates),
+			);
 		},
 	};
 
-	return Object.assign(
-		occurrence(async (context, times) => countMatches(await evidence.select(context), times)),
+	const selection: ReceivedTool<Result> = Object.assign(
+		occurrence(
+			async (context, times) => {
+				const matches = await evidence.select(context);
+				return countMatches(matches, times);
+			},
+			[trace],
+		),
 		{
 			[TOOL_EVIDENCE]: evidence,
-			withResult(expected: unknown) {
-				return receivedTool(target, { input, result: expected });
+			withResult(expected: Expected<Result>) {
+				return receivedTool<Input, Result>(target, input, expected);
 			},
 		},
 	);
+	return selection;
 }
 
-function agentTool<Phase extends AgentPhase>(phase: Phase, target: ToolTarget, input: unknown) {
+function agentTool<Phase extends AgentPhase, Input>(
+	phase: Phase,
+	identity: RuntimeTools | ResolvedTool,
+	input: Expected<Input> | undefined,
+) {
+	const sources = identity instanceof ResolvedTool ? [trace] : [trace, runtime];
 	return outcomes(phase, scope => ({
 		phase,
-		async select({ runtime, trace }, agentId) {
+		sources,
+		async select(context, agentId) {
 			const resolved =
-				typeof target !== 'string' && typeof target.server === 'undefined'
-					? target[runtime]
-					: target;
-			return typeof resolved === 'undefined'
-				? { unavailable: `No tool of \`${runtime}\` is mapped for ${mappedNames(target)}.` }
-				: await agentMatches(trace, new ResolvedTool(resolved), {
+				identity instanceof ResolvedTool ? identity : resolveTool(identity, context);
+			return 'unavailable' in resolved
+				? resolved
+				: await agentMatches(context.trace, resolved, {
 						...scope,
 						input,
 						agentId,
 					});
 		},
 	}));
+}
+
+function resolveTool(target: RuntimeTools, { runtime }: Pick<GradeContext, 'runtime'>) {
+	const name = target[runtime];
+	return typeof name === 'undefined'
+		? { unavailable: `No tool of \`${runtime}\` is mapped for ${mappedNames(target)}.` }
+		: new ResolvedTool(name);
 }
 
 interface ToolIdentity {
@@ -177,10 +211,10 @@ class ResolvedTool implements ToolIdentity {
 	}
 }
 
-function mappedNames(target: ToolTarget) {
+function mappedNames(target: RuntimeTools) {
 	const names = Object.values(target)
 		.values()
-		.filter(value => typeof value === 'string')
+		.filter(value => typeof value !== 'undefined')
 		.map(name => `\`${name}\``)
 		.toArray();
 	return names.length === 0 ? 'the selected tool' : names.join(' or ');
@@ -188,21 +222,19 @@ function mappedNames(target: ToolTarget) {
 
 /** Selects completed operations that read a file. The path is relative to the Workspace. */
 export function read(path?: string) {
-	const label = typeof path === 'string' ? `read \`${path}\`` : 'read of a file';
+	const identity: ToolIdentity =
+		typeof path === 'undefined'
+			? {
+					label: 'read of a file',
+					accepts: ({ reads }) => typeof reads !== 'undefined' && reads.length > 0,
+				}
+			: { label: `read \`${path}\``, accepts: ({ reads }) => reads?.includes(path) === true };
+
 	return outcomes('completed', scope => ({
 		phase: 'completed',
+		sources: [trace],
 		select: async ({ trace }, agentId) =>
-			await agentMatches(
-				trace,
-				{
-					label,
-					accepts: ({ reads }) =>
-						typeof path === 'string'
-							? reads?.includes(path) === true
-							: (reads?.length ?? 0) > 0,
-				},
-				{ ...scope, agentId },
-			),
+			await agentMatches(trace, identity, { ...scope, agentId }),
 	}));
 }
 
@@ -210,23 +242,30 @@ function outcomes<Phase extends AgentPhase>(
 	phase: Phase,
 	evidenceOf: (scope: AgentEventScope<Phase>) => AgentEvidence<Phase>,
 	within: AgentSelector = 'all',
-): ToolOutcomes<Phase> {
-	return Object.assign(agentOccurrence(evidenceOf, { phase, within }), {
-		successful: agentOccurrence(evidenceOf, { phase, within, success: true }),
-		failed: agentOccurrence(evidenceOf, { phase, within, success: false }),
-		within(scope: AgentSelector) {
-			return outcomes(phase, evidenceOf, scope);
+) {
+	const outcomesForScope: ToolOutcomes<Phase> = Object.assign(
+		agentOccurrence(evidenceOf, { phase, within }),
+		{
+			successful: agentOccurrence(evidenceOf, { phase, within, success: true }),
+			failed: agentOccurrence(evidenceOf, { phase, within, success: false }),
+			within(scope: AgentSelector) {
+				return outcomes(phase, evidenceOf, scope);
+			},
 		},
-	});
+	);
+	return outcomesForScope;
 }
 
 function agentOccurrence<Phase extends AgentPhase>(
 	evidenceOf: (scope: AgentEventScope<Phase>) => AgentEvidence<Phase>,
 	scope: AgentEventScope<Phase>,
-): AgentToolOccurrence<Phase> {
+) {
 	const evidence = evidenceOf(scope);
 	return Object.assign(
-		occurrence(async (context, times) => countMatches(await evidence.select(context), times)),
+		occurrence(async (context, times) => {
+			const matches = await evidence.select(context);
+			return countMatches(matches, times);
+		}, evidence.sources),
 		{
 			[TOOL_EVIDENCE]: evidence,
 			within(within: AgentSelector) {
@@ -244,19 +283,19 @@ function countMatches<T>(found: ToolMatches<T>, times?: Times) {
 	const maximum =
 		typeof gap === 'undefined' ? minimum + possible.length : Number.POSITIVE_INFINITY;
 	const result = countResult(label, minimum, maximum, times);
-	if (result.value === null && typeof gap === 'string') {
+	if (result.value === null && typeof gap !== 'undefined') {
 		return unavailable(`${result.rationale} ${gap}`);
 	}
 
-	return result.value === false && typeof closest !== 'undefined'
-		? { ...result, rationale: `${result.rationale} Closest mismatch: ${closest.join('. ')}.` }
-		: result;
+	return typeof closest === 'undefined' || result.value !== false
+		? result
+		: { ...result, rationale: `${result.rationale} Closest mismatch: ${closest.join('. ')}.` };
 }
 
-async function agentMatches(
+async function agentMatches<Input>(
 	trace: Trace,
 	{ label, accepts }: ToolIdentity,
-	{ phase, within, input, success, agentId }: ToolFilters,
+	{ phase, within, input, success, agentId }: ToolFilters<Input>,
 ) {
 	const selection = selectAgents(trace, within);
 	if (typeof selection === 'undefined') {
@@ -265,8 +304,8 @@ async function agentMatches(
 	}
 
 	const name = `${phase === 'requested' ? 'Requested' : 'Completed'} ${label}`;
-
-	if (typeof agentId === 'string' && !isSelected(selection, agentId)) {
+	const unscoped = typeof agentId === 'undefined';
+	if (!unscoped && !isSelected(selection, agentId)) {
 		return { label: name, confirmed: [], possible: [] };
 	}
 
@@ -276,23 +315,18 @@ async function agentMatches(
 	for (const step of trace.transcript) {
 		if (step.type !== 'tool' || step[phase] !== true || !accepts(step)) continue;
 
-		const unassigned = typeof step.agentId === 'undefined';
-		if (!unassigned) {
-			if (!isSelected(selection, step.agentId)) continue;
-			if (typeof agentId === 'string' && step.agentId !== agentId) continue;
-		}
-
-		if (
-			typeof success === 'boolean' &&
-			typeof step.success === 'boolean' &&
-			success !== step.success
-		) {
+		let uncertain = false;
+		if (typeof step.agentId === 'undefined') {
+			uncertain = selection !== 'all' || !unscoped;
+		} else if (unscoped ? !isSelected(selection, step.agentId) : step.agentId !== agentId) {
 			continue;
 		}
 
-		const unknownStatus = typeof success === 'boolean' && typeof step.success === 'undefined';
-		const unknownAgent = unassigned && (selection !== 'all' || typeof agentId === 'string');
-		const uncertain = unknownStatus || unknownAgent;
+		if (typeof step.success === 'undefined') {
+			uncertain ||= typeof success !== 'undefined';
+		} else if (typeof success !== 'undefined' && step.success !== success) {
+			continue;
+		}
 
 		if (typeof input === 'undefined') {
 			if (uncertain) possible.push(step);
@@ -302,36 +336,42 @@ async function agentMatches(
 		}
 	}
 
-	const scope = typeof agentId === 'string' ? { agentId } : within;
+	const scope = unscoped ? within : { agentId };
 	const gap = gapReason(trace, scope);
-	return typeof input === 'undefined'
-		? { label: name, confirmed, possible, gap }
-		: collectMatches(name, await Promise.all(candidates), gap);
+	const matches = { label: name, confirmed, possible, gap };
+	return candidates.length === 0
+		? matches
+		: collectMatches(matches, await Promise.all(candidates));
 }
 
-async function matchInput(use: ToolStep, uncertain: boolean, input: unknown) {
+async function matchInput<Input>(use: ToolStep, uncertain: boolean, input: Expected<Input>) {
 	if (typeof use.input === 'undefined') return { use, uncertain: true, issues: [] };
 
 	const issues = await match(use.input, input, ['input']);
 	return { use, uncertain, issues };
 }
 
-function collectMatches<T>(label: string, values: readonly Candidate<T>[], gap?: string) {
-	const confirmed: T[] = [];
-	const possible: T[] = [];
-	let closest: readonly string[] | undefined;
+interface Collected<T> extends Matches<T> {
+	readonly confirmed: T[];
+	readonly possible: T[];
+	closest?: readonly string[];
+}
+
+function collectMatches<T>(matches: Collected<T>, values: Iterable<Candidate<T>>) {
+	const { confirmed, possible } = matches;
 	for (const { use, uncertain, issues } of values) {
 		if (issues.length === 0) {
 			if (uncertain) possible.push(use);
 			else confirmed.push(use);
-		} else if (typeof closest === 'undefined' || issues.length < closest.length) {
-			closest = issues;
+		} else if (
+			typeof matches.closest === 'undefined' ||
+			issues.length < matches.closest.length
+		) {
+			matches.closest = issues;
 		}
 	}
 
-	return typeof closest === 'undefined'
-		? { label, confirmed, possible, gap }
-		: { label, confirmed, possible, gap, closest };
+	return matches;
 }
 
 /** The calls that a Fake Server received for one Tool in the order of their acceptance. */
@@ -340,7 +380,7 @@ export function callsTo<S extends Extract<keyof Servers, string>, N extends Tool
 	server: S,
 	name: N,
 ) {
-	const calls = [...serverCalls(trace, { server, name })];
+	const calls = serverCalls(trace, { server, name }).toArray();
 	return calls.sort(({ dispatch: a }, { dispatch: b }) => a - b);
 }
 
@@ -352,19 +392,13 @@ function serverCalls<S extends ServerName, N extends ToolName<S>>(
 function serverCalls(trace: Pick<Trace, 'transcript'>, target: ServerTarget): Generator<ServerCall>;
 function* serverCalls({ transcript }: Pick<Trace, 'transcript'>, target: ServerTarget) {
 	for (const step of transcript) {
-		if (step.type === 'tool' && typeof step.call !== 'undefined' && isTool(step, target)) {
-			yield step.call;
-		}
+		if (step.type !== 'tool' || typeof step.call === 'undefined') continue;
+		if (isTool(step, target)) yield step.call;
 	}
 }
 
 function isTool({ mcp }: ToolStep, { server, name }: ServerTarget) {
 	return mcp?.server === server && mcp.tool === name;
-}
-
-interface ServerExpectations {
-	readonly input?: unknown;
-	readonly result?: unknown;
 }
 
 interface AgentEventScope<Phase extends AgentPhase> {
@@ -373,8 +407,8 @@ interface AgentEventScope<Phase extends AgentPhase> {
 	readonly success?: boolean | undefined;
 }
 
-interface ToolFilters extends AgentEventScope<AgentPhase> {
-	readonly input?: unknown;
+interface ToolFilters<Input> extends AgentEventScope<AgentPhase> {
+	readonly input?: Expected<Input> | undefined;
 	/** A scoped order evaluates the entire sequence in each selected agent separately. */
 	readonly agentId?: string | undefined;
 }

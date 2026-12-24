@@ -2,10 +2,11 @@ import { mkdir, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { create } from 'node:vfs';
 
-import type { GradeContext, Grader, TurnAssertion } from '@ascendo/core';
+import type { Database, EvidenceSource, GradeContext, Grader, TurnAssertion } from '@ascendo/core';
 import {
 	and,
 	assertion,
+	database,
 	fail,
 	file,
 	files,
@@ -16,6 +17,7 @@ import {
 	pass,
 	reply,
 	threshold,
+	trace,
 	unavailable,
 	type Assertion,
 } from '@ascendo/core/presets';
@@ -23,24 +25,24 @@ import { expect, expectTypeOf, test } from 'vitest';
 import { z } from 'zod';
 
 import { createTrace } from './trace/index.ts';
-import { workspaceOf } from './workspace.ts';
+import { SessionWorkspace } from './workspace.ts';
 
 const WORLD = { kind: 'world', world: [], digest: 'start' } as const;
 const CONTEXT = {
 	runtime: 'claude',
 	trace: createTrace({ session: { errors: [] }, transcript: [], agents: [], gaps: [] }),
-	workspace: workspaceOf(WORLD, 'unused', []),
-	db: {},
+	workspace: new SessionWorkspace(WORLD, { root: 'unused' }, []),
+	db: new Map<string, Database>(),
 } satisfies GradeContext;
 
-const YES = assertion(() => pass('Yes'));
-const NO = assertion(() => fail('No'));
-const UNKNOWN = assertion(() => unavailable('Missing evidence'));
-const ERROR = assertion(() => {
+const YES = assertion({}, () => pass('Yes'));
+const NO = assertion({}, () => fail('No'));
+const UNKNOWN = assertion({}, () => unavailable('Missing evidence'));
+const ERROR = assertion({}, () => {
 	throw new Error('Unexpected');
 });
 
-const HALF = metric(() => measured(0.5, 'Half'));
+const HALF = metric({}, () => measured(0.5, 'Half'));
 
 test('negative counts and inverted ranges fail at construction', () => {
 	expect.assertions(2);
@@ -50,6 +52,7 @@ test('negative counts and inverted ranges fail at construction', () => {
 
 test('only complete checks can grade a Case or guard a Turn', () => {
 	expect.assertions(0);
+	expectTypeOf<GradeContext['db']>().toEqualTypeOf<ReadonlyMap<string, never>>();
 	expectTypeOf(file('a')).not.toExtend<Grader['check']>();
 	expectTypeOf(files.changed).not.toExtend<Assertion>();
 	expectTypeOf(HALF).not.toExtend<TurnAssertion['check']>();
@@ -95,7 +98,7 @@ test('nested combinators summarize success and retain failure details', async ()
 
 test('an asynchronous alternative replaces earlier failures with missing Evidence', async () => {
 	expect.assertions(1);
-	const delayed = assertion(async () => await Promise.resolve(unavailable('Pending')));
+	const delayed = assertion({}, async () => await Promise.resolve(unavailable('Pending')));
 	const check = or(NO, delayed, NO, UNKNOWN);
 	await expect(check.evaluate(CONTEXT)).resolves.toStrictEqual(
 		unavailable('Pending\nMissing evidence'),
@@ -104,7 +107,7 @@ test('an asynchronous alternative replaces earlier failures with missing Evidenc
 
 test('async combinators stop only on decisive Evidence', async () => {
 	expect.assertions(4);
-	const missing = assertion(async () => await Promise.resolve(unavailable('Missing')));
+	const missing = assertion({}, async () => await Promise.resolve(unavailable('Missing')));
 	await expect(and(missing, NO, ERROR).evaluate(CONTEXT)).resolves.toMatchObject({
 		value: false,
 	});
@@ -117,6 +120,31 @@ test('async combinators stop only on decisive Evidence', async () => {
 	await expect(or(missing, ERROR).evaluate(CONTEXT)).rejects.toThrow('Unexpected');
 });
 
+test('nested checks load and bind only the Evidence of the evaluated children', async () => {
+	expect.assertions(3);
+	const loads: (readonly EvidenceSource[])[] = [];
+	let replyText = 'Pending';
+	const context = {
+		...CONTEXT,
+		get trace() {
+			return { ...CONTEXT.trace, reply: replyText };
+		},
+		async load(sources: readonly EvidenceSource[]) {
+			await Promise.resolve();
+			loads.push(sources);
+			replyText = 'Complete';
+		},
+	};
+	const completion = metric({ answer: trace }, inputs => {
+		expect(Object.keys(inputs)).toStrictEqual(['answer']);
+		return measured(Number(inputs.answer.reply === 'Complete'), 'Complete');
+	});
+	const rejected = assertion({ mail: database('mail') }, () => fail('Rejected'));
+	const check = and(threshold(completion, 1), or(YES, not(rejected)));
+	await expect(check.evaluate(context)).resolves.toStrictEqual(pass('All 2 checks passed.'));
+	expect(loads).toStrictEqual([[{ kind: 'trace' }]]);
+});
+
 test('threshold is inclusive and never resolves a missing measurement', async () => {
 	expect.assertions(6);
 	await expect(threshold(HALF, 0.5).evaluate(CONTEXT)).resolves.toStrictEqual(
@@ -125,13 +153,13 @@ test('threshold is inclusive and never resolves a missing measurement', async ()
 	await expect(threshold(HALF, 0.51).evaluate(CONTEXT)).resolves.toStrictEqual(
 		fail('Measured `0.5`. Required at least `0.51`.\nHalf'),
 	);
-	const missing = metric(async () => await Promise.resolve(unavailable('Missing')));
+	const missing = metric({}, async () => await Promise.resolve(unavailable('Missing')));
 	await expect(threshold(missing, 0).evaluate(CONTEXT)).resolves.toStrictEqual(
 		unavailable('Missing'),
 	);
 	expect(() => threshold(HALF, Number.NaN)).toThrow('threshold');
 	expect(() => measured(1.01, 'Too large')).toThrow('score');
-	const negative = metric(() => ({ value: -1, rationale: 'Negative' }));
+	const negative = metric({}, () => ({ value: -1, rationale: 'Negative' }));
 	const invalid = threshold(negative, 0);
 	await expect(invalid.evaluate(CONTEXT)).rejects.toThrow('Metric');
 });
@@ -186,7 +214,7 @@ test('workspace views respect exact names, file types, and containment', async (
 	await writeFile(join(root, 'binary'), Buffer.from([0]));
 	await writeFile(join(volume, 'outside'), 'secret');
 	await symlink(volume, join(root, 'link'), 'junction');
-	const ctx = { ...CONTEXT, workspace: workspaceOf(WORLD, root, []) };
+	const ctx = { ...CONTEXT, workspace: new SessionWorkspace(WORLD, { root }, []) };
 	const { end: exact } = file('Case');
 	await expect(
 		and(exact.exists, exact.contains('[a.*]\r\nB'), not(exact.contains('draft'))).evaluate(ctx),
@@ -220,7 +248,7 @@ test('an I/O error propagates through negation and leaves the Workspace readable
 	const root = join(volume, 'lost');
 	const ctx = {
 		...CONTEXT,
-		workspace: workspaceOf(WORLD, root, []),
+		workspace: new SessionWorkspace(WORLD, { root }, []),
 	};
 	const { end } = file('a');
 	await expect(not(end.contains('x')).evaluate(ctx)).rejects.toMatchObject({

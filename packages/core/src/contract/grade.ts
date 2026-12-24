@@ -1,6 +1,8 @@
+import { z } from 'zod';
+
 import type { GraderEnforcement } from './enforcement.ts';
 import type { SuiteRuntime } from './runtimes.ts';
-import type { Database, Servers } from './servers.ts';
+import type { Database, ServerName } from './servers.ts';
 import type { Trace } from './trace.ts';
 
 export type { FailureRate, PassRate, GraderEnforcement, ResolutionRate } from './enforcement.ts';
@@ -37,13 +39,33 @@ export interface Workspace {
 	readonly changes: readonly WorkspaceChange[];
 }
 
-export interface GradeContext {
+/** Evidence that a Code Grader can request from the Runner. */
+export const EvidenceSource = z.discriminatedUnion('kind', [
+	z.object({ kind: z.literal('database'), server: z.string().min(1) }),
+	z.object({
+		kind: z.enum([
+			'trace',
+			'runtime',
+			'workspace',
+			'initial',
+			'start',
+			'end',
+			'changes',
+			'databases',
+		]),
+	}),
+]);
+export type EvidenceSource = Readonly<z.infer<typeof EvidenceSource>>;
+
+export interface GradeContext<Handle = Database> {
 	/** The Runtime of the harness that ran the session, such as `claude` for Claude Code. */
 	readonly runtime: SuiteRuntime;
 	readonly trace: Trace;
 	readonly workspace: Workspace;
-	/** Final state of each server's database. */
-	readonly db: { readonly [S in keyof Servers]: Database };
+	/** Final database handles for the Fake Servers. */
+	readonly db: ReadonlyMap<ServerName, Handle>;
+	/** Loads the sources of one check before it reads them. Omit when all Evidence is available. */
+	readonly load?: (sources: readonly EvidenceSource[]) => Promise<void> | undefined;
 }
 
 export interface Score {
@@ -91,12 +113,18 @@ export interface MetricResult {
 	readonly rationale: string;
 }
 
-export interface Assertion {
+interface EvidenceRequirements {
+	/** Discovery inspects this list. The evaluator must load each source before reading it.
+	 * Use `assertion` or `metric` to package the evaluator with that loading step. */
+	readonly sources: readonly EvidenceSource[];
+}
+
+export interface Assertion extends EvidenceRequirements {
 	readonly kind: 'assertion';
 	readonly evaluate: (context: GradeContext) => Evaluation<AssertionResult>;
 }
 
-export interface Metric {
+export interface Metric extends EvidenceRequirements {
 	readonly kind: 'metric';
 	readonly evaluate: (context: GradeContext) => Evaluation<MetricResult>;
 }

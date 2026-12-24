@@ -117,7 +117,7 @@ export async function evaluate(
 		templates: new Memo(async server => await createTemplate(server, config.database)),
 		listings,
 		starts,
-		codeDigests: codeDigests(servers, graderSources(modules)),
+		codeDigests: codeDigests(graderSources(modules)),
 		preparePin: preparePins({ root, suite, modules, plugins: loaded.plugins }),
 	};
 
@@ -236,6 +236,8 @@ async function startHarness(
 		root,
 		machine,
 		restore,
+		restoreScore:
+			judges === sessions ? restore : restoring({ ...machine, spell: judges.spell }, names),
 		directory,
 		settings,
 		agentSettings: new AgentSettings(settings.run),

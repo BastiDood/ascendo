@@ -1,7 +1,6 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
-import { decodeLines } from '@ascendo/adapter/evidence';
 import { readLines } from '@ascendo/adapter/lines';
 import { copyRedacted } from '@ascendo/adapter/redact';
 import { settleAll } from '@ascendo/adapter/settle';
@@ -31,7 +30,7 @@ import { scrubbedNames, scrubbedCalls, scrubRecord, scrubThread } from './scrub.
 /** The thread histories of a Session beside its raw log. */
 const HISTORIES = '+histories';
 
-export { filesOf } from './files.ts';
+export { filesOf, type EvidenceFiles } from './files.ts';
 
 const Manifest = z.strictObject({
 	session: SessionDescription,
@@ -99,11 +98,11 @@ export async function writeEvidence(
 				id,
 				lines: mappedLines.bind(null, file, directories),
 			};
-			if (typeof inherited === 'number') history.inherited = inherited;
+			if (typeof inherited !== 'undefined') history.inherited = inherited;
 			return history;
 		}),
 	};
-	if (typeof main === 'string') session.main = main;
+	if (typeof main !== 'undefined') session.main = main;
 
 	const parts = filesOf(staging);
 	const builder = new TranscriptBuilder();
@@ -158,42 +157,74 @@ function toolsOf(calls: AgentResult['calls']) {
 		);
 }
 
-/**
- * The stored view of one Session. A Grader reads the paths and the names of this machine through
- * `restore`.
- */
-export async function readEvidence(directory: string, restore: PathMap) {
-	const { manifest: manifestFile, transcript: transcriptFile } = filesOf(directory);
-	const [manifest, transcript] = await Promise.all([
-		readPart(manifestFile, async () => {
-			const value: unknown = JSON.parse(restore(await readFile(manifestFile, 'utf8')));
-			return Manifest.parse(value);
-		}),
-		readPart(
-			transcriptFile,
-			async () =>
-				await Array.fromAsync(
-					decodeLines(mappedLines(transcriptFile, restore), value =>
-						locateBlobs(directory, StoredStep.parse(value)),
-					),
-				),
-		),
-	]);
-	return { ...manifest, transcript };
-}
+export type SessionManifest = z.infer<typeof Manifest>;
 
-/** The stored text of the file is the wire format of this package. Only a defect breaks it. */
-async function readPart<Part>(file: string, read: () => Promise<Part>) {
+export async function readManifest(file: string, restore: PathMap) {
 	try {
-		return await read();
+		const raw = await readFile(file, 'utf8');
+		const text = restore(raw);
+		return Manifest.parse(JSON.parse(text));
 	} catch (error) {
 		throw new TypeError(`Invalid session evidence \`${file}\`.`, { cause: error });
 	}
 }
 
-/** The stored lines of a file as a reader on this machine sees them. */
-export async function* restoredLines(file: string, restore: PathMap) {
-	for await (const line of mappedLines(file, restore)) yield `${line}\n`;
+/** Reuse decoded steps for Votes when a Code Grader already needs the Transcript.
+ * A Vote alone streams validated lines. Only Code Graders receive absolute blob paths.
+ */
+export class SessionTranscript {
+	readonly #directory;
+	readonly #file;
+	readonly #restore;
+	readonly #votes;
+	#steps?: Promise<Step[]>;
+	readonly #originals = new Map<Step, Step>();
+
+	constructor(directory: string, file: string, restore: PathMap, votes: boolean) {
+		this.#votes = votes;
+		this.#directory = directory;
+		this.#file = file;
+		this.#restore = restore;
+	}
+
+	async *lines(shared: boolean) {
+		if (!shared) {
+			for await (const step of this.#storedSteps()) yield `${JSON.stringify(step)}\n`;
+			return;
+		}
+
+		const steps = await this.read();
+		for (const step of steps) {
+			yield `${JSON.stringify(this.#originals.get(step) ?? step)}\n`;
+		}
+	}
+
+	async read() {
+		this.#steps ??= this.#readSteps();
+		return await this.#steps;
+	}
+
+	async #readSteps() {
+		const steps: Step[] = [];
+		for await (const stored of this.#storedSteps()) {
+			const step = locateBlobs(this.#directory, stored);
+			if (this.#votes && stored !== step) {
+				this.#originals.set(step, stored);
+			}
+			steps.push(step);
+		}
+		return steps;
+	}
+
+	async *#storedSteps() {
+		try {
+			for await (const line of readLines(this.#file)) {
+				yield StoredStep.parse(JSON.parse(this.#restore(line)));
+			}
+		} catch (error) {
+			throw new TypeError(`Invalid session evidence \`${this.#file}\`.`, { cause: error });
+		}
+	}
 }
 
 async function* mappedLines(file: string, map: PathMap) {

@@ -6,6 +6,7 @@ import type {
 } from '@ascendo/core';
 import { z } from 'zod';
 
+import type { Database } from '#run/database.ts';
 import { Annotations, Icon, JsonObject } from '#run/servers/metadata.ts';
 
 export const Metadata = z.strictObject({
@@ -35,10 +36,8 @@ export const Content = z
 	.optional() satisfies z.ZodType<ResourceData | undefined>;
 
 // Core supplies the context. Pass it through without opening the lazy database snapshot.
-export const Reader: z.ZodType<
-	(context: ResourceContext<unknown>) => Promise<ResourceData | undefined>
-> = z.function({
-	input: [z.unknown()],
+export const Reader = z.function({
+	input: [z.custom<ResourceContext<Database['handle']>>()],
 	output: z.promise(Content),
 });
 export type Reader = z.infer<typeof Reader>;

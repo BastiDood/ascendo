@@ -1,20 +1,27 @@
-import { Route0, type ParamDefinition, type SearchParamDefinition } from '@1gr14/route0';
+import {
+	Route0,
+	type ParamDefinition,
+	type SearchParamDefinition,
+	type SearchOutput,
+} from '@1gr14/route0';
 import { AscendoError } from '@ascendo/core';
+import type { UnknownRecord } from 'type-fest';
 import { z } from 'zod';
+
+import type { Database } from '#run/database.ts';
 
 import { Content, Metadata } from './data.ts';
 
-const TemplateReader: z.ZodType<(context: TemplateArguments) => Promise<z.infer<typeof Content>>> =
-	z.function({
-		input: [z.unknown()],
-		output: z.promise(Content),
-	});
-
-export interface TemplateArguments {
-	readonly params: unknown;
-	readonly search: unknown;
-	readonly db: unknown;
+interface TemplateArguments {
+	readonly params: UnknownRecord;
+	readonly search: SearchOutput;
+	readonly db: Database['handle'];
 }
+
+const TemplateReader = z.function({
+	input: [z.custom<TemplateArguments>()],
+	output: z.promise(Content),
+});
 
 class InvalidResourceBaseUriError extends AscendoError {
 	override readonly name = 'InvalidResourceBaseUriError';

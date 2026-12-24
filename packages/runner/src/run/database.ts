@@ -112,7 +112,7 @@ export class Database {
 	readonly handle: unknown;
 	readonly #source: ServerDatabase;
 
-	constructor(client: DatabaseSync, handle: unknown, source: ServerDatabase) {
+	constructor(client: DatabaseSync, handle: Database['handle'], source: ServerDatabase) {
 		this.client = client;
 		this.handle = handle;
 		this.#source = source;
@@ -120,7 +120,7 @@ export class Database {
 
 	/** A reader that never accesses `db` pays for no copy. The copy lives until the reader settles. */
 	async withSnapshot<Result>(
-		read: (snapshot: { readonly db: unknown }) => Result | Promise<Result>,
+		read: (snapshot: { readonly db: Database['handle'] }) => Result | Promise<Result>,
 	) {
 		using scope = new DisposableStack();
 		const source = this.#source;

@@ -1,12 +1,45 @@
+import { and, database, measured, metric, not, or, threshold } from '@ascendo/core/presets';
 import { describe, expect, test } from 'vitest';
 
-import { selectServers, UnknownServerError } from './servers.ts';
+import { AssertionModule, GraderModule, parseSuiteFile } from './parse.ts';
+import {
+	checkGraderDatabases,
+	GraderServerError,
+	selectServers,
+	UnknownServerError,
+} from './servers.ts';
 
 const docs = { id: 'docs' };
 const mail = { id: 'mail' };
 const tracker = { id: 'tracker' };
 const SUITE = [docs, mail, tracker];
 const ALL = { suite: SUITE, set: SUITE };
+
+test('a skipped branch still requires its databases in the inherited Server Set', () => {
+	expect.assertions(2);
+
+	const source = metric({ docs: database('docs'), mail: database('mail') }, () =>
+		measured(1, 'Delivered'),
+	);
+	const check = or(and(), not(threshold(source, 1)));
+	const id = 'delivery.ts';
+	const { default: grader } = parseSuiteFile(id, () =>
+		AssertionModule.parse({ default: { check } }),
+	);
+	const graders = [{ id, grader }];
+	const world = [{ server: docs }];
+
+	expect(() => checkGraderDatabases('Turn `chat/reply`', { graders, world })).toThrow(
+		'Grader `delivery.ts` requires Fake Server `mail` outside the Server Set of Turn `chat/reply`.',
+	);
+
+	const { default: direct } = parseSuiteFile(id, () =>
+		GraderModule.parse({ default: { check: source } }),
+	);
+	expect(() =>
+		checkGraderDatabases('Case `delivery`', { graders: [{ id, grader: direct }], world }),
+	).toThrow(GraderServerError);
+});
 
 describe(selectServers, () => {
 	test('gives every server of the suite to a session that declares none', () => {

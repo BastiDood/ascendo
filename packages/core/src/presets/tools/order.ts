@@ -3,8 +3,9 @@ import type { NonEmptyTuple } from 'type-fest';
 import type { GradeContext, Assertion, AssertionResult } from '#contract/grade.ts';
 import type { ServerCall, Trace } from '#contract/trace.ts';
 import { AscendoError } from '#errors.ts';
-import { assertion, fail, pass, unavailable } from '#presets/assertion.ts';
+import { assertion, assertionFrom, fail, pass, unavailable } from '#presets/assertion.ts';
 import { gapReason, missing, selectAgents, type AgentSelector } from '#presets/scope.ts';
+import { mergeSources, trace } from '#presets/selection.ts';
 
 import {
 	TOOL_EVIDENCE,
@@ -15,6 +16,22 @@ import {
 	type ToolMatches,
 } from './evidence.ts';
 
+class InvalidToolSequenceError extends AscendoError {
+	override readonly name = 'InvalidToolSequenceError';
+	readonly source: 'agent' | 'server';
+	readonly count: number;
+
+	constructor(source: 'agent' | 'server', count: number) {
+		super(
+			source === 'agent'
+				? '`inOrder` needs at least two `requested` or `completed` tool occurrences.'
+				: 'Fake Server order needs at least two `received` occurrences.',
+		);
+		this.source = source;
+		this.count = count;
+	}
+}
+
 type Sequence<T> = readonly [T, T, ...T[]];
 
 export interface ScopedOrder extends Assertion {
@@ -24,14 +41,13 @@ export interface ScopedOrder extends Assertion {
 /** Requires each step's result to be available to the agent when the next step starts. */
 export function inOrder(...steps: Sequence<AgentToolOccurrence>) {
 	if (validSequence(steps, 'requested', 'completed')) return causalOrder(steps, 'all');
-	throw new AscendoError(
-		'`inOrder` needs at least two `requested` or `completed` tool occurrences.',
-	);
+	throw new InvalidToolSequenceError('agent', steps.length);
 }
 
 function causalOrder(steps: Sequence<AgentToolOccurrence>, within: AgentSelector): ScopedOrder {
+	const sources = mergeSources(steps.values().flatMap(({ sources }) => sources));
 	return Object.assign(
-		assertion(async context => {
+		assertionFrom(async context => {
 			const { trace } = context;
 			const selection = selectAgents(trace, within);
 			if (typeof selection === 'undefined') return missing(trace, within);
@@ -41,7 +57,7 @@ function causalOrder(steps: Sequence<AgentToolOccurrence>, within: AgentSelector
 				selection.values().map(async id => await causalSequence(context, steps, id)),
 			);
 			return orderedResult(trace, within, results);
-		}),
+		}, sources),
 		{
 			within(scope: AgentSelector) {
 				return causalOrder(steps, scope);
@@ -50,7 +66,7 @@ function causalOrder(steps: Sequence<AgentToolOccurrence>, within: AgentSelector
 	);
 }
 
-function orderedResult(trace: Trace, within: AgentSelector, results: readonly AssertionResult[]) {
+function orderedResult(trace: Trace, within: AgentSelector, results: Iterable<AssertionResult>) {
 	let best: AssertionResult | undefined;
 	for (const result of results) {
 		if (result.value === true) return result;
@@ -74,14 +90,17 @@ async function causalSequence(
 	const matches = await Promise.all(
 		steps.values().map(async step => await step[TOOL_EVIDENCE].select(context, agentId)),
 	);
-	return gradeOrder(matches, {
-		before: context.trace.before,
-		couldBeBefore: (a, b) =>
-			a !== b &&
-			typeof a.order.end === 'number' &&
-			(typeof a.agentId === 'undefined' || typeof b.agentId === 'undefined'),
-		place: ({ order }) => `#${order.start}`,
-	});
+	return gradeOrder(
+		{
+			before: context.trace.before,
+			couldBeBefore: (a, b) =>
+				a !== b &&
+				typeof a.order.end !== 'undefined' &&
+				(typeof a.agentId === 'undefined' || typeof b.agentId === 'undefined'),
+			place: ({ order }) => `#${order.start}`,
+		},
+		matches,
+	);
 }
 
 /** Compares the acceptance of calls across Fake Servers and agents. */
@@ -99,14 +118,14 @@ function serverOrder(
 	before: OrderRelation<ServerCall>['before'],
 ) {
 	if (!validSequence(steps, 'received')) {
-		throw new AscendoError('Fake Server order needs at least two `received` occurrences.');
+		throw new InvalidToolSequenceError('server', steps.length);
 	}
 
-	return assertion(async context => {
+	return assertion({ trace }, async context => {
 		const matches = await Promise.all(
 			steps.values().map(async step => await step[TOOL_EVIDENCE].select(context)),
 		);
-		return gradeOrder(matches, { before, place: ({ dispatch }) => `#${dispatch}` });
+		return gradeOrder({ before, place: ({ dispatch }) => `#${dispatch}` }, matches);
 	});
 }
 
@@ -115,7 +134,6 @@ function validSequence(
 	steps: readonly unknown[],
 	...phases: NonEmptyTuple<AgentPhase | 'received'>
 ) {
-	const allowed: readonly unknown[] = phases;
 	return (
 		steps.length >= 2 &&
 		steps.every(step => {
@@ -126,7 +144,7 @@ function validSequence(
 				typeof evidence === 'object' &&
 				evidence !== null &&
 				'phase' in evidence &&
-				allowed.includes(evidence.phase)
+				phases.some(phase => phase === evidence.phase)
 			);
 		})
 	);
@@ -152,16 +170,19 @@ interface Reached<T> {
  * steps. A use that also matches an earlier step is exempt unless it can satisfy both positions.
  */
 export function gradeOrder<T>(
-	steps: readonly ToolMatches<T>[],
 	{ before, couldBeBefore, place }: OrderRelation<T>,
+	steps: Iterable<ToolMatches<T>>,
 ) {
 	const complete: Matches<T>[] = [];
 	let chain = '';
 	for (const step of steps) {
 		if ('unavailable' in step) return unavailable(step.unavailable);
-		if (typeof step.gap === 'string') return unavailable(step.gap);
-		chain += complete.length === 0 ? step.label : ` -> ${step.label}`;
-		complete.push(step);
+		if (typeof step.gap === 'undefined') {
+			chain += complete.length === 0 ? step.label : ` -> ${step.label}`;
+			complete.push(step);
+		} else {
+			return unavailable(step.gap);
+		}
 	}
 
 	if (complete.length === 0) return fail('No steps specified.');

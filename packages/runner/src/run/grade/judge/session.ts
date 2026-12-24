@@ -1,4 +1,4 @@
-import type { TraceInput } from '#run/trace/index.ts';
+import type { SessionIndex } from '#run/trace/index.ts';
 
 import { SESSION_SCHEMA, STEP_SCHEMA } from './schema.ts';
 
@@ -16,7 +16,7 @@ export const REFERENCE = [
 ].join('\n');
 
 /** Front matter readers can close at any triple dash. Line readers also split on Unicode separators. */
-export function renderSession({ session, main, agents, gaps }: TraceInput) {
+export function renderSession({ session, main, agents, gaps }: SessionIndex) {
 	const index = JSON.stringify({ session, main, agents, gaps })
 		.replaceAll('---', String.raw`\u002d\u002d\u002d`)
 		.replaceAll('\u0085', String.raw`\u0085`)

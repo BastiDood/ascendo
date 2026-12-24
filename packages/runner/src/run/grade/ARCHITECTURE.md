@@ -2,7 +2,11 @@
 
 This subsystem runs the Code Graders and the Judges on a stored Attempt or a Recording. The grading is the same whether the Session ran now or in an earlier Invocation.
 
-Code Graders and Judges of the same Session share one reconstruction of the final Workspace. The Runner keeps it until both finish. Votes read a separate staged copy. The Runner builds the trace only for Code Graders. The Judge index takes agent metadata directly from the stored Evidence.
+A stored score needs no further Evidence. Code Graders and Judges run concurrently. Each group waits for all its work to settle before releasing its resources. This also applies when a Grader fails or the Invocation stops.
+
+Code Graders share one read-only connection per requested Fake Server. The first request opens it. All these connections close when the Code Graders finish, even if Votes are still running. When a Vote needs the same snapshot, the Session shares the first read of its bytes. Each Judge query opens and closes its own copy. The last Vote releases the staged Judge Workspace and Harness resources.
+
+The first reader of the final Workspace starts its reconstruction. The Runner keeps it until both finish. Votes read a separate staged copy. The Runner builds the trace only for a Code Grader that requests it. The Judge index takes agent metadata directly from the stored Evidence. If no fresh Code Grader declares the trace, the first Vote streams validated Transcript steps to its staged copy. Otherwise the readers share the decoded steps.
 
 A Session without file changes can reuse its starting Workspace. For a changed Workspace, the Runner selects each surviving file from the start or the stored Evidence. It copies the selection into a private directory. A reader gets the path only after every copy succeeds. A failure discards the partial directory. Sessions that continue the same Recording share the result or the failure for the Invocation.
 
@@ -44,13 +48,15 @@ Only the last reply of the main agent can supply the reply of the trace. An erro
 
 ### Evidence of a Code Grader
 
-A Code Grader receives:
+Each Assertion or Metric names the Evidence that its evaluator can read. A composite check declares every source of its children. Evaluation loads only the sources of children it visits. A missing or invalid part of the Store stops grading when a reader needs that part. A check that selects no Evidence receives an empty object.
+
+The selections are:
 
 - the Runtime of the Harness that ran the Session.
 - the trace: the Transcript, the agents, the optional reply, the known gaps, and a function that tells whether one step came before another one. Each agent gives its own steps. They are the same steps as in the Transcript. They are looked up on the first use.
-- the output of each tool call as text, structured values, blobs, and opaque parts. A blob points to the stored copy of an image or a document that the agent received. An opaque part stands for a block that the Harness does not know. It gives the native type, the size, and a digest.
+  - The trace includes the output of each Tool call as text, structured values, blobs, and opaque parts. A blob points to the stored copy of an image or a document that the agent received. An opaque part stands for a block that the Harness does not know. It gives the native type, the size, and a digest.
 - three read-only views of the Workspace and the list of changed paths. The initial view shows the copy of the Case or Conversation. The start view includes every resumed Turn. The end view adds the current Session. Exact case-sensitive POSIX paths name regular files. A link in a view cannot supply a file or a directory. Invalid UTF-8 and NUL bytes leave content Unavailable. Unexpected I/O failures are Grader Errors. Ascendo compares exact file hashes from the start and the end of the Run. It hashes each starting Workspace once per Invocation. The Store keeps only the files that the Session created or modified. The Runner puts the final Workspace together from its start and these files. A change only to line endings still counts as a modification. Equal bytes cannot establish whether a file was touched between boundaries. A rename appears as a deletion and a creation.
-- `db`: the final database of each Fake Server. `PRAGMA query_only` is on. An accidental write therefore fails.
+- one final database per named Fake Server or a read-only map of all final databases in Server Set order. `PRAGMA query_only` is on. An accidental write therefore fails.
 
 A gap identifies the affected agent or tool call when known.
 

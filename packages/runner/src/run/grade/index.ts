@@ -1,16 +1,20 @@
-import { type GradeContext, AscendoError } from '@ascendo/core';
+import { AscendoError } from '@ascendo/core';
 
 import type { Condition } from '#run/condition.ts';
 import type { CodeCheck } from '#run/discover/index.ts';
 import type { CheckGrade, JudgeGrade, GraderOutcome } from '#run/score/index.ts';
 
+import type { CheckEvidence } from './checks.ts';
 import { judge, type Ballot, type JudgeContext } from './judge.ts';
+import { EvidenceError } from './session.ts';
 
+export { CheckEvidence } from './checks.ts';
+export { SessionEvidence } from './session.ts';
 export { tally } from './judge.ts';
 
 export { codeDigests, graderSources, type CodeDigests } from './digest.ts';
 export { judgeDigests, prepareJudge, StoredJudgement, scrubJudgement } from './judge.ts';
-export { SCORE, scrubScore } from './score.ts';
+export { SCORE, scrubScore, type Score } from './score.ts';
 export type { Ballot, JudgeContext, Judged, JudgeDigests, JudgeSession } from './judge.ts';
 
 /** The run that a grader grades, so that a failure names it. */
@@ -49,7 +53,7 @@ export class GraderError extends AscendoError implements GraderFailure {
 
 export async function checkGrader(
 	run: GradedRun,
-	ctx: GradeContext,
+	ctx: CheckEvidence,
 	{ id, grader: { check } }: CodeCheck,
 ) {
 	return await withFailure({ ...run, grader: id }, async () => {
@@ -100,6 +104,7 @@ export async function withFailure<T>(
 	try {
 		return await task();
 	} catch (error) {
+		if (error instanceof EvidenceError) throw error;
 		throw signal?.aborted === true && error === signal.reason
 			? error
 			: new GraderError(failure, { cause: error });

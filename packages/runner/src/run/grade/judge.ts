@@ -13,11 +13,9 @@ import { z } from 'zod';
 import type { Sandbox } from '#run/agent/index.ts';
 import { digestValue } from '#run/digest/index.ts';
 import type { Rubric } from '#run/discover/index.ts';
-import { filesOf, restoredLines } from '#run/evidence/index.ts';
 import { AGENT_ORDER, STEP_ORDER } from '#run/evidence/schema.ts';
 import { ifExists } from '#run/files.ts';
 import { emptySessionDirectories, type SessionPaths } from '#run/homes.ts';
-import type { PathMap } from '#run/paths/index.ts';
 import { ReportedJudge } from '#run/reported.ts';
 import { castVotes } from '#run/schedule.ts';
 import {
@@ -27,10 +25,11 @@ import {
 } from '#run/session.ts';
 import { NO_OVERRIDES, ownOverrides, type HarnessSettings } from '#run/settings.ts';
 import { TemporaryDirectory } from '#run/temporary.ts';
-import { NORMALIZATION_VERSION, type TraceInput } from '#run/trace/index.ts';
+import { NORMALIZATION_VERSION, type SessionIndex } from '#run/trace/index.ts';
 
 import { judgeDatabases, type DatabaseInputs } from './judge/databases.ts';
 import { REFERENCE, renderSession } from './judge/session.ts';
+import { EvidenceError, type SessionEvidence } from './session.ts';
 
 const JUDGE_RENDERING = 7;
 const SYSTEM_PROMPT = [
@@ -73,8 +72,10 @@ export const StoredJudgement = z.strictObject({
 	),
 }) satisfies z.ZodType<Judged>;
 
+export type StoredJudgement = z.infer<typeof StoredJudgement>;
+
 export function scrubJudgement(
-	{ version, verdicts, sessions }: z.infer<typeof StoredJudgement>,
+	{ version, verdicts, sessions }: StoredJudgement,
 	scrub: (text: string) => string,
 ) {
 	return {
@@ -102,11 +103,10 @@ export interface JudgeSession extends Vote {
 }
 
 interface JudgeInputs extends DatabaseInputs {
-	readonly directory: string;
+	readonly blobs: string;
+	readonly transcript: AsyncIterable<string>;
 	readonly workspace: string;
-	readonly restore: PathMap;
-	readonly target: SessionPaths;
-	readonly session: TraceInput;
+	readonly session: SessionIndex;
 }
 
 type PreparedJudge = Awaited<ReturnType<typeof prepareJudge>>;
@@ -115,12 +115,21 @@ type PreparedJudge = Awaited<ReturnType<typeof prepareJudge>>;
 export async function prepareJudge(
 	resources: AsyncDisposableStack,
 	{ judges }: Sandbox,
-	inputs: JudgeInputs,
+	target: SessionPaths,
+	evidence: SessionEvidence,
+	shared: boolean,
 ) {
-	const { target } = inputs;
-	await emptySessionDirectories(resources, target);
-	await stageEvidence(inputs);
 	const { home, cwd, state, temp } = target;
+	await emptySessionDirectories(resources, target);
+
+	let inputs: JudgeInputs;
+	try {
+		inputs = await evidence.judgeInputs(shared);
+		await stageEvidence(cwd, inputs);
+	} catch (error) {
+		throw new EvidenceError('Could not stage Judge Evidence.', { cause: error });
+	}
+
 	const cast = await judges.prepareJudge({
 		resources,
 		home,
@@ -133,18 +142,11 @@ export async function prepareJudge(
 	return { cast, cwd, temp };
 }
 
-async function stageEvidence({
-	target: { cwd },
-	directory,
-	workspace,
-	restore,
-	session,
-}: JudgeInputs) {
-	const { transcript, blobs } = filesOf(directory);
+async function stageEvidence(cwd: string, { blobs, workspace, transcript, session }: JudgeInputs) {
 	await mkdir(cwd, { recursive: true });
 	await settleAll([
 		writeFile(join(cwd, '+evidence.md'), renderSession(session)),
-		writeFile(join(cwd, '+transcript.jsonl'), restoredLines(transcript, restore)),
+		writeFile(join(cwd, '+transcript.jsonl'), transcript),
 		// Most sessions return no inline file.
 		ifExists(async () => {
 			await cp(blobs, join(cwd, basename(blobs)), {
@@ -230,7 +232,23 @@ export function judgeDigests(harness: HarnessSettings) {
 				section === NO_OVERRIDES ? harness.settings : { ...harness.settings, ...section },
 			votes: frontMatter.votes,
 		};
-		return { ballot, digest: digestValue({ context, id, ...ballot }) };
+		const schema = StoredJudgement.transform((value, { issues }) => {
+			const { verdicts, sessions } = value;
+			if (
+				verdicts.length === ballot.votes &&
+				sessions.length === ballot.votes &&
+				sessions.every(({ judge, vote }, index) => judge === id && vote === index + 1)
+			) {
+				return value;
+			}
+			issues.push({
+				code: 'custom',
+				input: value,
+				message: 'The stored Votes do not match the Judge.',
+			});
+			return z.NEVER;
+		});
+		return { ballot, schema, digest: digestValue({ context, id, ...ballot }) };
 	});
 }
 

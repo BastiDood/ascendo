@@ -5,12 +5,14 @@ import {
 	type FailureRate,
 	type ResolutionRate,
 	type Grader,
+	type GradeContext,
 	type GraderEnforcement,
 	type GraderSettings,
 	type PassRate,
 	type Fault as FaultContract,
 	AdapterSettings,
 	AscendoError,
+	EvidenceSource,
 } from '@ascendo/core';
 import { Row, type DatabaseProvider } from '@ascendo/core/database';
 import type { Harness } from '@ascendo/core/harness';
@@ -19,6 +21,7 @@ import type { StandardSchemaV1 } from '@standard-schema/spec';
 import type { UnknownRecord } from 'type-fest';
 import { z } from 'zod';
 
+import type { Database } from '#run/database.ts';
 import { HarnessId } from '#run/harness-id.ts';
 import { ROLES } from '#run/role.ts';
 import { NO_OVERRIDES } from '#run/settings.ts';
@@ -482,27 +485,32 @@ const WorldExport = z.record(z.string(), ServerWorld);
 export type WorldExport = z.infer<typeof WorldExport>;
 
 // Preserve the lazy GradeContext. Only the Suite supplies the result.
+const CONTEXT = z.custom<GradeContext<Database['handle']>>();
 const ASSERTION = z.object({
+	sources: z.array(EvidenceSource),
 	kind: z.literal('assertion', {
 		error: 'Expected an Assertion. Use `threshold` to convert a Metric.',
 	}),
 	evaluate: z.function({
-		input: [z.unknown()],
+		input: [CONTEXT],
 		output: z.promise(z.object({ value: z.boolean().nullable(), rationale: z.string() })),
 	}),
 });
 
 const METRIC = z.object({
+	sources: z.array(EvidenceSource),
 	kind: z.literal('metric'),
 	evaluate: z.function({
-		input: [z.unknown()],
+		input: [CONTEXT],
 		output: z.promise(
 			z.object({ value: z.number().min(0).max(1).nullable(), rationale: z.string() }),
 		),
 	}),
 });
 
-const CHECK: z.ZodType<Grader['check']> = z.discriminatedUnion('kind', [ASSERTION, METRIC]);
+const CHECK = z.discriminatedUnion('kind', [ASSERTION, METRIC]) satisfies z.ZodType<
+	Grader['check']
+>;
 
 const GraderExport = z.strictObject({
 	...GraderFields,

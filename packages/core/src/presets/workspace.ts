@@ -1,9 +1,27 @@
 import type { GradeContext, WorkspaceChange } from '#contract/grade.ts';
 import { AscendoError } from '#errors.ts';
 
-import { and, not, assertion, countResult, occurrence, pass, fail } from './assertion.ts';
-import { parsePredicate, requireCondition, type Predicate, type Times } from './match.ts';
+import { and, not, assertionFrom, countResult, pass, fail } from './assertion.ts';
+import {
+	parsePredicate,
+	parseTimes,
+	requireCondition,
+	type Predicate,
+	type Times,
+} from './match.ts';
 import { TextSelection, satisfies, type Expectation } from './text.ts';
+
+class InvalidWorkspacePathError extends AscendoError {
+	override readonly name = 'InvalidWorkspacePathError';
+	readonly path: string;
+	constructor(path: string) {
+		super(`Expected a relative Workspace file path. Received \`${path}\`.`);
+		this.path = path;
+	}
+}
+
+const CHANGES = [{ kind: 'changes' }] as const;
+const NO_FILTERS: readonly Predicate<string>[] = [];
 
 /** Changes compare the boundaries of this Session only. */
 export function file(path: string) {
@@ -24,7 +42,7 @@ export function file(path: string) {
 }
 
 function change(path: string, status?: WorkspaceChange['status']) {
-	return assertion(({ workspace }) => {
+	return assertionFrom(({ workspace }) => {
 		const changeAtPath = workspace.changes.find(item => item.path === path);
 		const actual = changeAtPath?.status;
 		return {
@@ -33,7 +51,7 @@ function change(path: string, status?: WorkspaceChange['status']) {
 				(typeof status === 'undefined' || actual === status),
 			rationale: `\`${path}\` was ${actual ?? 'unchanged'}. Expected ${status ?? 'a change'}.`,
 		};
-	});
+	}, CHANGES);
 }
 
 /** Exact POSIX names only. Never normalize a path into another selection. */
@@ -54,7 +72,7 @@ export function workspacePath(path: string) {
 			}
 		})
 	) {
-		throw new AscendoError(`Expected a relative Workspace file path. Received \`${path}\`.`);
+		throw new InvalidWorkspacePathError(path);
 	}
 
 	return path;
@@ -62,10 +80,12 @@ export function workspacePath(path: string) {
 
 function at(path: string, point: 'initial' | 'start' | 'end') {
 	const label = `The ${point} file \`${path}\``;
-	const exists = assertion(async ({ workspace }) =>
-		(await workspace[point].exists(path))
-			? pass(`${label} exists.`)
-			: fail(`${label} is absent.`),
+	const exists = assertionFrom(
+		async ({ workspace }) => {
+			const present = await workspace[point].exists(path);
+			return present ? pass(`${label} exists.`) : fail(`${label} is absent.`);
+		},
+		[{ kind: point }],
 	);
 
 	return new TextSelection(
@@ -80,29 +100,30 @@ class Paths {
 	readonly #filters: readonly Predicate<string>[];
 	readonly #status: WorkspaceChange['status'] | undefined;
 
-	constructor(filters: readonly Predicate<string>[], status?: WorkspaceChange['status']) {
+	constructor(status: WorkspaceChange['status'] | undefined, filters = NO_FILTERS) {
 		this.#label = `Files ${status ?? 'changed'}`;
 		this.#filters = filters;
 		this.#status = status;
 	}
 
 	where(predicate: Predicate<string>) {
-		return new Paths([...this.#filters, parsePredicate(predicate)], this.#status);
+		return new Paths(this.#status, [...this.#filters, parsePredicate(predicate)]);
 	}
 
 	times(times: Times) {
-		const count = occurrence((context, bounds) => {
+		const bounds = parseTimes(times);
+		return assertionFrom(context => {
 			const total = this.#selected(context).reduce(n => n + 1, 0);
 			return countResult(this.#label, total, total, bounds);
-		});
-		return count.times(times);
+		}, CHANGES);
 	}
 
 	satisfies(expected: Expectation<readonly string[]>) {
 		requireCondition(expected);
-		return assertion(
+		return assertionFrom(
 			async context =>
 				await satisfies(this.#label, this.#selected(context).toArray(), expected),
+			CHANGES,
 		);
 	}
 
@@ -115,8 +136,8 @@ class Paths {
 }
 
 export const FILES = {
-	changed: new Paths([]),
-	created: new Paths([], 'created'),
-	modified: new Paths([], 'modified'),
-	deleted: new Paths([], 'deleted'),
+	changed: new Paths(void 0),
+	created: new Paths('created'),
+	modified: new Paths('modified'),
+	deleted: new Paths('deleted'),
 } as const;

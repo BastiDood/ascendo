@@ -1,4 +1,4 @@
-import type { GradeContext, Evaluation } from '#contract/grade.ts';
+import type { GradeContext, EvidenceSource, Evaluation } from '#contract/grade.ts';
 import type { ServerCall, ToolStep } from '#contract/trace.ts';
 import type { Occurrence } from '#presets/assertion.ts';
 import type { AgentSelector } from '#presets/scope.ts';
@@ -18,12 +18,13 @@ export interface ReceivedOccurrence extends Occurrence {
 
 export interface AgentEvidence<Phase extends AgentPhase> {
 	readonly phase: Phase;
+	readonly sources: readonly EvidenceSource[];
 	readonly select: (context: ToolContext, agentId?: string) => Evaluation<ToolMatches<ToolStep>>;
 }
 
 export interface ReceivedEvidence {
 	readonly phase: 'received';
-	readonly select: (context: ToolContext) => Evaluation<ToolMatches<ServerCall>>;
+	readonly select: (context: Pick<GradeContext, 'trace'>) => Evaluation<ToolMatches<ServerCall>>;
 }
 
 type ToolContext = Pick<GradeContext, 'runtime' | 'trace'>;

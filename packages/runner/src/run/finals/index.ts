@@ -32,8 +32,7 @@ export class FinalWorkspaces {
 		});
 	}
 
-	async open(disposables: AsyncDisposableStack, start: Start, entry: StoredEntry) {
-		const from = await this.startOf(start);
+	async open(disposables: AsyncDisposableStack, from: string | undefined, entry: StoredEntry) {
 		return await this.#build(from, entry, disposables);
 	}
 

@@ -39,7 +39,7 @@ describe(gradeOrder, () => {
 	] as const)('passes with %s', ([, names, lanes]) => {
 		expect.assertions(1);
 
-		const { value } = gradeOrder(stepsOf(names, lanes), RELATION);
+		const { value } = gradeOrder(RELATION, stepsOf(names, lanes));
 		expect(value).toBe(true);
 	});
 
@@ -72,7 +72,7 @@ describe(gradeOrder, () => {
 	] as const)('fails for %s', ([, names, lanes, reason]) => {
 		expect.assertions(2);
 
-		const { value, rationale } = gradeOrder(stepsOf(names, lanes), RELATION);
+		const { value, rationale } = gradeOrder(RELATION, stepsOf(names, lanes));
 		expect(value).toBe(false);
 		expect(rationale).toContain(reason);
 	});
@@ -83,13 +83,10 @@ describe(gradeOrder, () => {
 		const search = { tool: 'search', at: 2, lane: 1 };
 		const write = { tool: 'Write', at: 3, lane: 1 };
 		const early = { ...write, at: 1 };
-		const { value } = gradeOrder(
-			[
-				{ label: '`search`', confirmed: [search], possible: [] },
-				{ label: '`Write`', confirmed: [write], possible: [early] },
-			],
-			RELATION,
-		);
+		const { value } = gradeOrder(RELATION, [
+			{ label: '`search`', confirmed: [search], possible: [] },
+			{ label: '`Write`', confirmed: [write], possible: [early] },
+		]);
 		expect(value).toBeNull();
 	});
 
@@ -99,13 +96,10 @@ describe(gradeOrder, () => {
 		const search = { tool: 'search', at: 2, lane: 1 };
 		const write = { tool: 'Write', at: 3, lane: 2 };
 		const early = { ...search, at: 1 };
-		const { value } = gradeOrder(
-			[
-				{ label: '`search`', confirmed: [search], possible: [early] },
-				{ label: '`Write`', confirmed: [write], possible: [] },
-			],
-			RELATION,
-		);
+		const { value } = gradeOrder(RELATION, [
+			{ label: '`search`', confirmed: [search], possible: [early] },
+			{ label: '`Write`', confirmed: [write], possible: [] },
+		]);
 		expect(value).toBe(false);
 	});
 });

@@ -1,14 +1,15 @@
 import { join } from 'node:path';
 
 import { once, settledValue } from '@ascendo/adapter/settle';
-import type { GradeContext } from '@ascendo/core';
+import { AscendoError, type EvidenceSource } from '@ascendo/core';
 import type { JsonValue } from 'type-fest';
 import type { z } from 'zod';
 
 import { turnsBefore, type Start } from './chain.ts';
 import type { Case, CodeCheck, Rubric, Turn } from './discover/index.ts';
-import { filesOf, readEvidence } from './evidence/index.ts';
 import {
+	CheckEvidence,
+	SessionEvidence,
 	castJudge,
 	checkGrader,
 	GraderError,
@@ -18,20 +19,19 @@ import {
 	scrubScore,
 	StoredJudgement,
 	tally,
+	type Ballot,
 	type GradedRun,
 	type JudgeContext,
+	type Score,
 } from './grade/index.ts';
 import { nameOf, sessionPathsOf } from './homes.ts';
 import type { Invocation } from './invocation.ts';
-import { restoring, Redaction } from './leak.ts';
+import { Redaction } from './leak.ts';
 import { locationsOf, type PathMap } from './paths/index.ts';
 import { votePriority, type Chain, type TurnJob } from './plan/index.ts';
 import { voteSteps } from './schedule.ts';
-import { readDatabase } from './snapshot.ts';
 import { sortVersions } from './stale.ts';
 import { Store, type StoredEntry, WITHHELD } from './store.ts';
-import { createTrace } from './trace/index.ts';
-import { workspaceOf } from './workspace.ts';
 
 interface GradeJob<Subject extends Case | Turn> extends Pick<Chain<Case>, 'voteOrder'> {
 	readonly recording?: TurnJob<Turn>;
@@ -48,44 +48,35 @@ interface GradeInput<Subject extends Case | Turn> {
 	readonly run: GradedRun;
 }
 
-interface GradeTarget<Subject extends Case | Turn = Case | Turn> extends GradeInput<Subject> {
-	readonly snapshots: { readonly get: (id: string) => Promise<Buffer> };
+interface NeededScore {
+	/** Null for a Code Grader that runs on every Invocation. */
+	readonly digest: string | null;
+	readonly needsPriorWorkspace: boolean;
 }
 
-/**
- * The digest of each score that a session of the subject needs. It is null for a `.ts` grader that
- * opts out of the cache. Such a grader runs on every invocation.
- */
+/** The scores of a Session and the Workspace each needs when it runs. */
 export async function neededScores(
 	{ codeDigests, judgeDigests }: Pick<Invocation, 'codeDigests' | 'judgeDigests'>,
 	subject: Case | Turn,
 ) {
-	const checks = await Promise.all(
-		subject.graders.map(async ({ id, grader: { cache } }) =>
-			cache ? await codeDigests.checks.get(subject).get(id) : null,
-		),
+	const checks = codeDigests.checks.get(subject);
+	const needed = await Promise.all(
+		subject.graders.map(async grader => {
+			const {
+				cache,
+				check: { sources },
+			} = grader.grader;
+			return {
+				digest: cache ? await checks.get(grader) : null,
+				needsPriorWorkspace: sources.some(source => needsPriorWorkspace(source)),
+			} satisfies NeededScore;
+		}),
 	);
-	const votes = subject.judges.map(judge => {
+	for (const judge of subject.judges) {
 		const { digest } = judgeDigests.get(judge);
-		return digest;
-	});
-	return [...checks, ...votes];
-}
-
-/**
- * Whether this machine can score the session. A machine with only the results has no evidence for a
- * new grader. The final workspace also needs the evidence of every turn before the session.
- */
-export function canScore(
-	{ evidence, scores }: Pick<StoredEntry, 'evidence' | 'scores'>,
-	start: Start,
-	needed: readonly (string | null)[],
-) {
-	return (
-		needed.every(digest => digest !== null && scores.has(digest)) ||
-		(typeof evidence !== 'undefined' &&
-			turnsBefore(start).every(({ entry }) => typeof entry.evidence !== 'undefined'))
-	);
+		needed.push({ digest, needsPriorWorkspace: true });
+	}
+	return needed;
 }
 
 /**
@@ -97,39 +88,31 @@ export async function gradeSession<Subject extends Case | Turn>(input: GradeInpu
 		invocation,
 		job: { subject, gradePriority },
 		start,
-		entry,
 	} = input;
-	return subject.judges.length > 0 && start.world.length > 0
-		? await invocation.databaseGrades.run(gradePriority, invocation.signal, grade)
-		: await grade();
-
-	async function grade() {
-		const images = new Map<string, Promise<Buffer>>();
-		return await evaluate({
-			...input,
-			snapshots: {
-				async get(id) {
-					const { directory } = evidenceOf(entry);
-					const { databases } = filesOf(directory);
-					return await images.getOrInsertComputed(id, readDatabase.bind(null, databases));
-				},
-			},
-		});
-	}
+	const scores = new SessionScores(input);
+	const [checks, judges] = await Promise.all([
+		scores.checks(subject),
+		scores.judges(subject.judges),
+	]);
+	const votes = judges.some(({ stored }) => typeof stored === 'undefined');
+	const grade = evaluateGrades<Subject>;
+	const evaluate = grade.bind(null, input, scores, votes, checks, judges);
+	return votes && start.world.length > 0
+		? await invocation.databaseGrades.run(gradePriority, invocation.signal, evaluate)
+		: await evaluate();
 }
 
-async function evaluate<Subject extends Case | Turn>(graded: GradeTarget<Subject>) {
-	const { job, invocation } = graded;
-	const { judges, graders } = job.subject;
-	await using resources = new AsyncDisposableStack();
-	const session = once(readSession.bind(null, resources, graded));
-	const prepare = once(openJudge.bind(null, resources, graded, session));
-	// Only a code grader that runs needs databases. They close when every grade settles.
-	const context = once(openContext.bind(null, resources, graded, session));
-
+async function evaluateGrades<Subject extends Case | Turn>(
+	graded: GradeInput<Subject>,
+	scores: SessionScores,
+	votes: boolean,
+	checks: readonly CheckPlan[],
+	judges: readonly JudgePlan[],
+) {
+	await using evidence = new SessionEvidence(graded, votes);
 	const [judging, checking] = await Promise.allSettled([
-		collectGrades(judges.map(async judge => await judgeSession(graded, prepare, judge))),
-		collectGrades(graders.map(async named => await runCheck(named))),
+		evaluateJudges(graded, scores, evidence, checks, judges),
+		evaluateChecks(graded, scores, evidence, checks),
 	]);
 	const { values: checked, errors: checkErrors } = settledValue(checking);
 	const { values: judged, errors: judgeErrors } = settledValue(judging);
@@ -140,83 +123,55 @@ async function evaluate<Subject extends Case | Turn>(graded: GradeTarget<Subject
 		judgeSessions: judged.flatMap(({ sessions }) => sessions),
 		judgeVersions: sortVersions(new Set(judged.values().map(({ version }) => version))),
 	};
+}
 
-	async function runCheck(named: CodeCheck) {
-		const { id, grader } = named;
-		const settings: Subject['graders'][number]['grader'] = grader;
-		if (!grader.cache) {
-			const score = await check();
-			return { kind: 'check' as const, id, settings, ...score, reused: false };
-		}
-
-		const digest = await invocation.codeDigests.checks.get(job.subject).get(id);
-		const { value, reused } = await readOrFill(
-			graded,
-			{ digest, schema: SCORE, scrub: scrubScore },
-			check,
+async function evaluateJudges<Subject extends Case | Turn>(
+	graded: GradeInput<Subject>,
+	scores: SessionScores,
+	evidence: SessionEvidence,
+	checks: readonly CheckPlan[],
+	judges: readonly JudgePlan[],
+) {
+	const { invocation, entry } = graded;
+	await using resources = new AsyncDisposableStack();
+	const prepare = once(async () => {
+		const shared = checks.some(
+			({ named, stored }) =>
+				typeof stored === 'undefined' &&
+				named.grader.check.sources.some(source => source.kind === 'trace'),
 		);
-		return { kind: 'check' as const, id, settings, ...value, reused };
-
-		async function check() {
-			return await checkGrader(graded.run, await context(), named);
-		}
-	}
-}
-
-async function openJudge(
-	resources: AsyncDisposableStack,
-	{ invocation, entry, start, snapshots }: GradeTarget,
-	session: () => Promise<GradedSession>,
-) {
-	const { directory, ddl } = evidenceOf(entry);
-	const { input, workspace } = await session();
-	return await prepareJudge(resources, invocation.sandbox, {
-		directory,
-		workspace,
-		restore: invocation.restore,
-		target: judgePathsOf(invocation, entry),
-		ddl,
-		world: start.world,
-		snapshots,
-		session: input,
+		return await prepareJudge(
+			resources,
+			invocation.sandbox,
+			judgePathsOf(invocation, entry),
+			evidence,
+			shared,
+		);
 	});
-}
 
-async function openContext(
-	disposables: AsyncDisposableStack,
-	{ invocation: { runtime, servers: suite, finals }, snapshots, entry, start }: GradeTarget,
-	session: () => Promise<GradedSession>,
-) {
-	const { changes } = evidenceOf(entry);
-	const [shared, origin] = await Promise.allSettled([session(), finals.startOf(start)]);
-	const { input, workspace, servers } = settledValue(shared);
-	const from = settledValue(origin);
-	const images = await Promise.all(
-		servers.map(async id => [id, await snapshots.get(id)] as const),
+	return await collectGrades(
+		judges.map(async judge => await judgeSession(graded, scores, prepare, judge)),
 	);
-	const databases = images.map(([id, snapshot]) => {
-		const digested = suite.get(id);
-		if (typeof digested === 'undefined') {
-			throw new TypeError(`The trace names unknown server \`${id}\`.`);
-		}
+}
 
-		const { handle } = digested.server.database.open(disposables, snapshot, 'read-only');
-		return [id, handle] as const;
-	});
-
-	return {
-		runtime,
-		trace: createTrace(input),
-		workspace: workspaceOf(start, workspace, changes, from),
-		db: Object.fromEntries(databases),
-	} satisfies GradeContext;
+async function evaluateChecks<Subject extends Case | Turn>(
+	graded: GradeInput<Subject>,
+	scores: SessionScores,
+	session: SessionEvidence,
+	checks: readonly CheckPlan[],
+) {
+	using evidence = new CheckEvidence(session);
+	return await collectGrades(
+		checks.map(async plan => await runCheck(graded, scores, evidence, plan)),
+	);
 }
 
 /** Keep each Grader failure. Cancellation and infrastructure failures propagate. */
 async function collectGrades<T>(tasks: Promise<T>[]) {
 	const values: T[] = [];
 	const errors: GraderError[] = [];
-	for (const result of await Promise.allSettled(tasks)) {
+	const settled = await Promise.allSettled(tasks);
+	for (const result of settled) {
 		if (result.status === 'fulfilled') {
 			values.push(result.value);
 		} else {
@@ -229,46 +184,43 @@ async function collectGrades<T>(tasks: Promise<T>[]) {
 }
 
 async function judgeSession<Subject extends Case | Turn>(
-	graded: GradeTarget<Subject>,
+	{ invocation, job, entry, run }: GradeInput<Subject>,
+	scores: SessionScores,
 	prepare: JudgeContext['prepare'],
-	judge: Rubric,
+	{ judge, digest, ballot, schema, stored }: JudgePlan,
 ) {
-	const { invocation, job, entry } = graded;
-	const { ballot, digest } = invocation.judgeDigests.get(judge);
 	const settings: Subject['judges'][number]['frontMatter'] = judge.frontMatter;
 
-	const {
-		value: { verdicts, sessions, version },
-		reused,
-	} = await readOrFill(
-		graded,
-		{ digest, schema: StoredJudgement, scrub: scrubJudgement },
-		async () => {
-			const { scheduler, versions, sandbox, signal, store } = invocation;
-			const steps = voteSteps(ballot.votes, job.voteOrder);
-			const cast = await castJudge(
-				graded.run,
-				{
-					voteOrder: job.voteOrder,
-					slot: async (remaining, vote) =>
-						await scheduler.run(
-							typeof job.recording === 'undefined'
-								? remaining
-								: votePriority(job.recording, { steps, remaining }),
-							signal,
-							vote,
-						),
-					prepare,
-					sandbox,
-					signal,
-				},
-				judge.id,
-				{ ...ballot, logs: join(store.logsOf(entry.chain, entry.id), '+votes', digest) },
-			);
-			return { version: versions.judge, ...cast };
-		},
-	);
+	let value = stored;
+	if (typeof value === 'undefined') {
+		const { scheduler, versions, sandbox, signal, store } = invocation;
+		const steps = voteSteps(ballot.votes, job.voteOrder);
+		const cast = await castJudge(
+			run,
+			{
+				voteOrder: job.voteOrder,
+				slot: async (remaining, vote) =>
+					await scheduler.run(
+						typeof job.recording === 'undefined'
+							? remaining
+							: votePriority(job.recording, { steps, remaining }),
+						signal,
+						vote,
+					),
+				prepare,
+				sandbox,
+				signal,
+			},
+			judge.id,
+			{ ...ballot, logs: join(store.logsOf(entry.chain, entry.id), '+votes', digest) },
+		);
+		value = await scores.write(
+			{ digest, schema, scrub: scrubJudgement },
+			{ version: versions.judge, ...cast },
+		);
+	}
 
+	const { verdicts, sessions, version } = value;
 	return {
 		outcome: {
 			kind: 'judge' as const,
@@ -276,63 +228,199 @@ async function judgeSession<Subject extends Case | Turn>(
 			settings,
 			score: tally(verdicts),
 			votes: verdicts,
-			reused,
+			reused: typeof stored !== 'undefined',
 		},
 		sessions,
 		version,
 	};
 }
 
-async function readOrFill<Value extends JsonValue>(
-	{ invocation: { store, directory, sandbox, judges, machine: own, names }, entry }: GradeTarget,
-	{ digest, schema, scrub }: ScoreEntry<Value>,
-	fill: () => Promise<Value>,
+async function runCheck<Subject extends Case | Turn>(
+	{ run }: GradeInput<Subject>,
+	scores: SessionScores,
+	evidence: CheckEvidence,
+	{ named, digest, stored }: CheckPlan,
 ) {
-	// The votes can come from another harness than the session.
-	const { spell } = sandbox.judges;
-	const machine = { ...own, spell };
-	const restore = restoring(machine, names);
-	const stored = await Store.readScore(entry, digest, schema, restore);
-	if (typeof stored !== 'undefined') return { value: stored, reused: true };
+	const { id, grader } = named;
+	const settings: Subject['graders'][number]['grader'] = grader;
 
-	const { cwd, home, state } = judgePathsOf({ judges }, entry);
-	const locations = locationsOf({ invocation: directory, cwd, home, state }, [], spell);
-	// A rationale can name the workspace of the grader, the directory of a vote, or the user.
-	const { scrub: hide } = new Redaction(locations, machine, names);
-	const value = scrub(await fill(), hide);
-	const full = `${JSON.stringify(value)}\n`;
-	const shared = `${JSON.stringify(scrub(value, () => WITHHELD))}\n`;
-	await store.writeScore(entry, digest, { shared, full });
-	const restored: unknown = JSON.parse(restore(full));
-	return { value: schema.parse(restored), reused: false };
+	let value = stored;
+	if (typeof value === 'undefined') {
+		const score = await checkGrader(run, evidence, named);
+		value =
+			typeof digest === 'undefined'
+				? score
+				: await scores.write({ digest, schema: SCORE, scrub: scrubScore }, score);
+	}
+	return {
+		kind: 'check' as const,
+		id,
+		settings,
+		...value,
+		reused: typeof stored !== 'undefined',
+	};
 }
 
-type GradedSession = Awaited<ReturnType<typeof readSession>>;
+interface CheckPlan {
+	readonly named: CodeCheck;
+	readonly digest?: string;
+	readonly stored?: Score | undefined;
+}
 
-/** Both kinds of Grader read the same Session. Only a Code Grader needs a Trace. */
-async function readSession(
-	resources: AsyncDisposableStack,
-	{ invocation: { restore, finals }, entry, start }: GradeTarget,
+interface JudgePlan {
+	readonly judge: Rubric;
+	readonly digest: string;
+	readonly ballot: Omit<Ballot, 'logs'>;
+	readonly schema: z.ZodType<StoredJudgement>;
+	readonly stored: StoredJudgement | undefined;
+}
+
+export class UnrecoverableScoreError extends AscendoError {
+	override readonly name = 'UnrecoverableScoreError';
+	readonly session: string;
+	readonly digest: string;
+
+	constructor(session: string, digest: string) {
+		super(
+			`Cannot recompute unreadable score \`${digest}\` for Session \`${session}\` without its Evidence. Run \`asc run full --refresh all\` for the affected Case.`,
+		);
+		this.session = session;
+		this.digest = digest;
+	}
+}
+
+/** Share path restoration and redaction across the scores of one Session. */
+class SessionScores {
+	readonly #entry;
+	readonly #invocation;
+	readonly #start;
+	#redaction?: Redaction;
+
+	constructor({ invocation, entry, start }: GradeInput<Case | Turn>) {
+		this.#invocation = invocation;
+		this.#entry = entry;
+		this.#start = start;
+	}
+
+	async checks(subject: Case | Turn) {
+		return await Promise.all(
+			subject.graders.map(async named => {
+				if (!named.grader.cache) return { named };
+
+				const digest = await this.#invocation.codeDigests.checks.get(subject).get(named);
+				const stored = await this.#read(digest, SCORE, named);
+				return { named, digest, stored };
+			}),
+		);
+	}
+
+	async judges(judges: readonly Rubric[]) {
+		return await Promise.all(
+			judges.map(async judge => {
+				const { digest, ballot, schema } = this.#invocation.judgeDigests.get(judge);
+				const stored = await this.#read(digest, schema);
+				return { judge, digest, ballot, schema, stored };
+			}),
+		);
+	}
+
+	async #read<Value>(digest: string, schema: z.ZodType<Value>, check?: CodeCheck) {
+		if (!this.#entry.scores.has(digest)) return;
+
+		const stored = await Store.readScore(
+			this.#entry,
+			digest,
+			schema,
+			this.#invocation.restoreScore,
+		);
+		if (typeof stored === 'undefined') {
+			const workspace =
+				typeof check === 'undefined' ||
+				check.grader.check.sources.some(source => needsPriorWorkspace(source));
+
+			if (
+				typeof this.#entry.evidence === 'undefined' ||
+				(workspace && !hasPriorWorkspace(this.#start))
+			) {
+				throw new UnrecoverableScoreError(this.#entry.id, digest);
+			}
+		}
+		return stored;
+	}
+
+	async write<Value extends JsonValue>(
+		{ digest, schema, scrub }: ScoreEntry<Value>,
+		score: Value,
+	) {
+		const { directory, names, store } = this.#invocation;
+
+		if (typeof this.#redaction === 'undefined') {
+			const machine = {
+				...this.#invocation.machine,
+				spell: this.#invocation.sandbox.judges.spell,
+			};
+			const { cwd, home, state } = judgePathsOf(this.#invocation, this.#entry);
+			const locations = locationsOf(
+				{ invocation: directory, cwd, home, state },
+				[],
+				machine.spell,
+			);
+			this.#redaction = new Redaction(locations, machine, names);
+		}
+
+		const value = scrub(score, this.#redaction.scrub);
+		const full = `${JSON.stringify(value)}\n`;
+		const shared = `${JSON.stringify(scrub(value, () => WITHHELD))}\n`;
+		await store.writeScore(this.#entry, digest, { shared, full });
+		return schema.parse(JSON.parse(this.#invocation.restoreScore(full)));
+	}
+}
+
+function needsPriorWorkspace({ kind }: EvidenceSource) {
+	switch (kind) {
+		case 'workspace':
+		case 'start':
+		case 'end':
+			return true;
+		case 'trace':
+		case 'runtime':
+		case 'initial':
+		case 'changes':
+		case 'database':
+		case 'databases':
+			return false;
+	}
+}
+
+/**
+ * Fresh grades need the Session's Evidence. Reconstructing the Workspace at the start or end
+ * also needs the Evidence of every earlier Turn.
+ */
+export function canScore(
+	{ evidence, scores }: Pick<StoredEntry, 'evidence' | 'scores'>,
+	start: Start,
+	needed: readonly NeededScore[],
 ) {
-	const { directory } = evidenceOf(entry);
-	const [evidence, workspace] = await Promise.allSettled([
-		readEvidence(directory, restore),
-		finals.open(resources, start, entry),
-	]);
-	const { servers, ...input } = settledValue(evidence);
-	return { servers, input, workspace: settledValue(workspace) };
+	let needsPriorWorkspace = false;
+	for (const score of needed) {
+		if (score.digest !== null && scores.has(score.digest)) continue;
+		if (typeof evidence === 'undefined') return false;
+		needsPriorWorkspace ||= score.needsPriorWorkspace;
+	}
+
+	return !needsPriorWorkspace || hasPriorWorkspace(start);
+}
+
+function hasPriorWorkspace(start: Start) {
+	for (const { entry } of turnsBefore(start)) {
+		if (typeof entry.evidence === 'undefined') return false;
+	}
+	return true;
 }
 
 /** The votes on one session share these directories. */
 function judgePathsOf({ judges }: Pick<Invocation, 'judges'>, { id }: Pick<StoredEntry, 'id'>) {
 	return sessionPathsOf(join(judges, nameOf(id)), '+run');
-}
-
-function evidenceOf({ id, evidence }: StoredEntry) {
-	if (typeof evidence === 'undefined') {
-		throw new TypeError(`Session \`${id}\` has no evidence on this machine.`);
-	}
-	return evidence;
 }
 
 interface ScoreEntry<Value> {

@@ -46,34 +46,58 @@ const COUNT_EXPECTATION = z.union([
 	z.strictObject({ min: COUNT.exactOptional(), max: COUNT.exactOptional() }),
 ]);
 
+class InvalidCountError extends AscendoError {
+	override readonly name = 'InvalidCountError';
+	readonly times: Times;
+
+	constructor(times: Times, message: string, options?: ErrorOptions) {
+		super(message, options);
+		this.times = times;
+	}
+}
+
+class InvalidExpectationError extends AscendoError {
+	override readonly name = 'InvalidExpectationError';
+	readonly path: Path;
+
+	constructor(path: Path, cause: unknown, message = 'Invalid expectation.') {
+		super(message, { cause });
+		this.path = path;
+	}
+}
+
 /** Parse once when a Suite constructs a count assertion. */
 export function parseTimes(times: Times) {
 	let expected: Times;
 	try {
 		expected = COUNT_EXPECTATION.parse(times);
 	} catch (error) {
-		throw new AscendoError(
+		throw new InvalidCountError(
+			times,
 			'Use a nonnegative integer or a range with `min` or `max` for `times`.',
 			{ cause: error },
 		);
 	}
 
 	const { min, max } = boundsOf(expected);
-	if (min > max) throw new AscendoError('The `max` count must be at least `min`.');
+	if (min > max) throw new InvalidCountError(times, 'The `max` count must be at least `min`.');
 	return expected;
 }
 
+const AT_LEAST_ONCE = { min: 1 } satisfies Range;
+
 /** An absent `times` means at least once. An absent bound of a range is open. */
-export function boundsOf(times?: Times) {
+export function boundsOf(times: Times = AT_LEAST_ONCE) {
 	if (typeof times === 'number') return { min: times, max: times } satisfies Bounds;
 
-	const { min = 0, max = Number.POSITIVE_INFINITY } = times ?? { min: 1 };
+	const { min = 0, max = Number.POSITIVE_INFINITY } = times;
 	return { min, max } satisfies Bounds;
 }
 
 export function requireCondition(expected: unknown) {
-	if (typeof validatorOf(expected) !== 'undefined') return;
-	parsePredicate(expected, 'Use a predicate or Standard Schema for `satisfies`.');
+	if (typeof validatorOf(expected) === 'undefined') {
+		parsePredicate(expected, 'Use a predicate or Standard Schema for `satisfies`.');
+	}
 }
 
 export interface Bounds {
@@ -137,7 +161,7 @@ function visit(
 			return;
 		}
 
-		let pending: Promise<void>[] | undefined;
+		const pending: Promise<void>[] = [];
 		for (const [key, item] of fields) {
 			// An inherited name such as `constructor` is no key of the input.
 			let field: unknown;
@@ -151,16 +175,14 @@ function visit(
 			const task = visit(field, item, [...path, key], issues);
 			if (typeof task === 'undefined') continue;
 
-			pending ??= [];
 			pending.push(task);
 		}
 
-		if (typeof pending !== 'undefined') return finishFields(pending);
+		if (pending.length === 0) return;
+		return finishFields(pending);
 	} catch (error) {
 		return Promise.reject(
-			Error.isError(error)
-				? error
-				: new AscendoError('Invalid expectation.', { cause: error }),
+			Error.isError(error) ? error : new InvalidExpectationError(path, error),
 		);
 	}
 }
@@ -184,10 +206,10 @@ async function validateField(issues: Issues, path: Path, value: unknown, standar
 	// Reserve a position before awaiting so validation speed cannot reorder diagnostics.
 	const slot: string[] = [];
 	issues.push(slot);
-	await matchSchema(slot, path, value, standard);
+	await matchSchema(path, value, standard, slot);
 }
 
-async function matchSchema(slot: string[], path: Path, value: unknown, standard: Validator) {
+async function matchSchema(path: Path, value: unknown, standard: Validator, slot: string[]) {
 	const result = await standard.validate(value);
 	if (typeof result.issues === 'undefined') return;
 	for (const { message, path: inner = [] } of result.issues) {
@@ -219,7 +241,7 @@ export function parsePredicate(predicate: unknown, message = 'Expected a predica
 	try {
 		return PREDICATE.parse(predicate);
 	} catch (error) {
-		throw new AscendoError(message, { cause: error });
+		throw new InvalidExpectationError([], error, message);
 	}
 }
 

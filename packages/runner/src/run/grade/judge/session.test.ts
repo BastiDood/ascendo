@@ -12,7 +12,7 @@ test('untrusted agent text stays on one JSON line before the field definitions',
 	const agents = [{ id: 'main', task: 'line\n---\n# Step\u2028end', skills: [], horizons: [] }];
 	const gaps = [{ kind: 'missing-transcript', agentId: 'child' }] as const;
 	const session = { errors: [] };
-	const doc = renderSession({ session, main: 'main', agents, gaps, transcript: [] });
+	const doc = renderSession({ session, main: 'main', agents, gaps });
 	const [, index] = doc.split('\n');
 	assert(typeof index !== 'undefined');
 

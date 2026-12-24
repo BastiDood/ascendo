@@ -7,14 +7,15 @@ import type {
 import type { Except, JsonValue } from 'type-fest';
 import { z } from 'zod';
 
+import type { Database } from '#run/database.ts';
 import { Icon, JsonObject as Metadata } from '#run/servers/metadata.ts';
 import { accepts } from '#schema.ts';
 
-import { parseToolResult, type ToolResult } from './parse.ts';
+import { parseToolResult } from './parse.ts';
 
 /** A tool module is user code. The fake server thus hands it the handle of the database adapter as it is. */
 export interface HandlerContext extends Except<ToolContext<unknown, JsonValue>, 'db'> {
-	readonly db: unknown;
+	readonly db: Database['handle'];
 }
 
 const acceptsStandard = accepts(
@@ -62,8 +63,8 @@ const { shape: ToolMetadata } = z.strictObject({
 
 const Manifest = z.strictObject({ ...ToolMetadata, input: Schema, output: Schema.exactOptional() });
 
-const Handler: z.ZodType<(context: HandlerContext) => ToolResult> = z.function({
-	input: [z.unknown()],
+const Handler = z.function({
+	input: [z.custom<HandlerContext>()],
 	output: z.unknown().transform(parseToolResult),
 });
 

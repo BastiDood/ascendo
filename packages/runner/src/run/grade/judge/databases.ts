@@ -1,5 +1,7 @@
 import type { JudgeDatabase } from '@ascendo/core/harness';
 
+import type { Snapshots } from '#run/snapshot.ts';
+
 import { querySnapshot } from './databases/query.ts';
 
 export interface DatabaseInputs {
@@ -7,7 +9,7 @@ export interface DatabaseInputs {
 	readonly world: readonly {
 		readonly server: { readonly id: string; readonly sql?: string };
 	}[];
-	readonly snapshots: { readonly get: (id: string) => Promise<Buffer> };
+	readonly snapshots: Snapshots;
 }
 
 /** Bind each query to a connected Fake Server. Reading its definition needs no snapshot. */

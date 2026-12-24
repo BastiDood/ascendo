@@ -1,4 +1,4 @@
-import type { CallRecord, EvidenceGap, GradeContext } from '@ascendo/core';
+import type { CallRecord, Database, EvidenceGap, GradeContext } from '@ascendo/core';
 import type { SessionRecord, Thread } from '@ascendo/core/harness';
 import {
 	agent,
@@ -16,7 +16,7 @@ import { z } from 'zod';
 import { createTrace } from '#run/trace/index.ts';
 import { TranscriptBuilder } from '#run/transcript/index.ts';
 
-import { workspaceOf } from './workspace.ts';
+import { SessionWorkspace } from './workspace.ts';
 
 const MAIN = { id: 'main' };
 const FIRST = { id: 'first', agent: 'extract', parentId: 'main', parentToolUseId: 'spawn-first' };
@@ -416,59 +416,53 @@ function nested(threadId: string, toolUseId: string, start: number, end: number)
 }
 
 describe('counts', () => {
-	test('counts direct children and all subagents', async () => {
+	test('counts direct children and all subagents', () => {
 		expect.assertions(2);
 
 		const nestedChild = { id: 'third', parentId: 'first' };
 		const ctx = context([], { threads: [MAIN, FIRST, nestedChild] });
-		await expect(agent().used.within('main').times(1).evaluate(ctx)).resolves.toMatchObject({
+		expect(agent().used.within('main').times(1).evaluate(ctx)).toMatchObject({
 			value: true,
 		});
-		await expect(agent().used.times(2).evaluate(ctx)).resolves.toMatchObject({
+		expect(agent().used.times(2).evaluate(ctx)).toMatchObject({
 			value: true,
 		});
 	});
 
-	test('a missing parent only makes the scope uncertain when the name can match', async () => {
+	test('a missing parent only makes the scope uncertain when the name can match', () => {
 		expect.assertions(3);
 		const ctx = context([], { threads: [MAIN, { id: 'child', agent: 'reader' }] });
-		await expect(agent('reader').used.times(1).evaluate(ctx)).resolves.toMatchObject({
+		expect(agent('reader').used.times(1).evaluate(ctx)).toMatchObject({
 			value: true,
 		});
-		await expect(
-			agent('reader').used.within('main').times(1).evaluate(ctx),
-		).resolves.toMatchObject({
+		expect(agent('reader').used.within('main').times(1).evaluate(ctx)).toMatchObject({
 			value: null,
 		});
-		await expect(
-			agent('writer').used.within('main').times(0).evaluate(ctx),
-		).resolves.toMatchObject({
+		expect(agent('writer').used.within('main').times(0).evaluate(ctx)).toMatchObject({
 			value: true,
 		});
 	});
 
-	test('a known parent outside the selection rules out an unnamed child', async () => {
+	test('a known parent outside the selection rules out an unnamed child', () => {
 		expect.assertions(2);
 		const ctx = context([], { threads: [MAIN, FIRST, { id: 'child', parentId: 'first' }] });
-		await expect(
-			agent('reader').used.within('main').times(0).evaluate(ctx),
-		).resolves.toMatchObject({
+		expect(agent('reader').used.within('main').times(0).evaluate(ctx)).toMatchObject({
 			value: true,
 		});
-		await expect(
+		expect(
 			agent('reader').used.within({ agentId: 'first' }).times(1).evaluate(ctx),
-		).resolves.toMatchObject({ value: null });
+		).toMatchObject({ value: null });
 	});
 
-	test('counts the skills of the selected agents', async () => {
+	test('counts the skills of the selected agents', () => {
 		expect.assertions(2);
 
 		const ctx = context([], { skills: ['first', 'second'] });
 		const { used } = skill({ name: 'compact' });
-		await expect(used.times(2).evaluate(ctx)).resolves.toMatchObject({
+		expect(used.times(2).evaluate(ctx)).toMatchObject({
 			value: true,
 		});
-		await expect(used.within('main').times(0).evaluate(ctx)).resolves.toMatchObject({
+		expect(used.within('main').times(0).evaluate(ctx)).toMatchObject({
 			value: true,
 		});
 	});
@@ -512,9 +506,7 @@ describe('counts', () => {
 		await expect(WRITE_TOOL.requested.times(0).evaluate(ctx)).resolves.toMatchObject({
 			value: null,
 		});
-		await expect(
-			agent('reader').used.within('main').times(0).evaluate(ctx),
-		).resolves.toMatchObject({
+		expect(agent('reader').used.within('main').times(0).evaluate(ctx)).toMatchObject({
 			value: null,
 		});
 		await expect(
@@ -654,8 +646,12 @@ function context(
 	return {
 		runtime,
 		trace: createTrace({ session: { errors: [] }, main: 'main', transcript, agents, gaps }),
-		workspace: workspaceOf({ kind: 'world', world: [], digest: 'start' }, 'unused', []),
-		db: {},
+		workspace: new SessionWorkspace(
+			{ kind: 'world', world: [], digest: 'start' },
+			{ root: 'unused' },
+			[],
+		),
+		db: new Map<string, Database>(),
 	} satisfies GradeContext;
 }
 
