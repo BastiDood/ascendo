@@ -16,8 +16,8 @@ const TRACKER = serverOf('tracker');
 const SETTINGS = {
 	concurrency: 1,
 	votes: 5,
-	run: { harness: 'stub', settings: {} },
-	judge: { harness: 'stub', settings: {} },
+	run: { harness: 'stub', runtime: 'stub', settings: {} },
+	judge: { harness: 'stub', runtime: 'stub', settings: {} },
 };
 const SCORING = {
 	weight: 1,
@@ -88,11 +88,17 @@ describe(caseDefinition, () => {
 			...judges.map(async item => await definitionOf({ judges: [item] })),
 			definitionOf({
 				judges: [JUDGE],
-				settings: { ...SETTINGS, judge: { harness: 'stub', settings: { model: 'other' } } },
+				settings: {
+					...SETTINGS,
+					judge: { harness: 'stub', runtime: 'stub', settings: { model: 'other' } },
+				},
 			}),
 			definitionOf({
 				judges: [{ ...JUDGE, overrides: new Map([['other', {}]]) }],
-				settings: { ...SETTINGS, judge: { harness: 'other', settings: {} } },
+				settings: {
+					...SETTINGS,
+					judge: { harness: 'other', runtime: 'other', settings: {} },
+				},
 			}),
 		]);
 		const { size } = new Set(definitions);

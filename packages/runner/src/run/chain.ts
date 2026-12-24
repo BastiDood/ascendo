@@ -2,12 +2,13 @@ import type { JsonObject } from 'type-fest';
 
 import type { Condition } from './condition.ts';
 import { digestValue } from './digest/index.ts';
-import { ownOverrides, type Case, type ServerStart, type Turn } from './discover/index.ts';
+import type { Case, ServerStart, Turn } from './discover/index.ts';
 import type { Invocation } from './invocation.ts';
 import type { Chain, TurnJob } from './plan/index.ts';
 import { loadedPlugins, surfaceDigests } from './plugin/set.ts';
 import type { ResumeData } from './resume.ts';
 import type { Server } from './servers/index.ts';
+import type { Overrides } from './settings.ts';
 import { startCopyOf, type StartCopy, type StartOrigin } from './starts.ts';
 import type { StoredEntry } from './store.ts';
 
@@ -74,11 +75,12 @@ const OBSERVATION_VERSION = 1;
 /** The start of a session and the plugins that its plugin condition loads. */
 interface KeyedStart extends Pick<Start, 'digest' | 'world'> {
 	readonly plugins: readonly string[];
+	readonly overrides: Overrides;
 }
 
 /** The chain key of the sessions of a case in a condition from `start`. */
 export function caseChainKey(
-	invocation: Pick<Invocation, 'settings' | 'servers' | 'plugins'>,
+	invocation: Pick<Invocation, 'agentSettings' | 'servers' | 'plugins'>,
 	{
 		case: { id, prompt, overrides, plugins },
 		condition,
@@ -88,30 +90,28 @@ export function caseChainKey(
 	return chainKey(
 		invocation,
 		condition,
-		{ digest, world, plugins },
+		{ digest, world, plugins, overrides },
 		{
 			case: id,
 			prompt,
-			overrides: ownOverrides(overrides, invocation.settings.run.harness),
 		},
 	);
 }
 
 /** The chain key of the recorded sessions of a turn in a condition from `start`. */
 export function turnChainKey(
-	invocation: Pick<Invocation, 'settings' | 'servers' | 'plugins'>,
+	invocation: Pick<Invocation, 'agentSettings' | 'servers' | 'plugins'>,
 	{ turn, condition }: Pick<TurnJob<Turn>, 'turn' | 'condition'>,
 	{ digest, world }: Pick<Start, 'digest' | 'world'>,
 ) {
 	return chainKey(
 		invocation,
 		condition,
-		{ digest, world, plugins: turn.plugins },
+		{ digest, world, plugins: turn.plugins, overrides: turn.overrides },
 		{
 			conversation: turn.conversation.id,
 			turn: turn.id,
 			prompt: turn.prompt,
-			overrides: ownOverrides(turn.overrides, invocation.settings.run.harness),
 		},
 	);
 }
@@ -124,9 +124,13 @@ export function turnChainKey(
  * digest. An edit of a server outside the world thus reuses the chain.
  */
 export function chainKey(
-	{ settings, servers, plugins: copies }: Pick<Invocation, 'settings' | 'servers' | 'plugins'>,
+	{
+		agentSettings,
+		servers,
+		plugins: copies,
+	}: Pick<Invocation, 'agentSettings' | 'servers' | 'plugins'>,
 	condition: Condition,
-	{ digest, world, plugins }: KeyedStart,
+	{ digest, world, plugins, overrides }: KeyedStart,
 	subject: JsonObject,
 ) {
 	return digestValue({
@@ -136,7 +140,7 @@ export function chainKey(
 		plugins: surfaceDigests(
 			loadedPlugins(copies, condition, plugins).map(({ digests }) => digests),
 		).toArray(),
-		run: settings.run,
+		run: agentSettings.get(overrides),
 		servers: serverDigests(servers, world, 'digest'),
 		start: digest,
 		subject,

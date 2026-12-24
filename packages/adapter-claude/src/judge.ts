@@ -13,7 +13,8 @@ import type {
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { Writable } from 'type-fest';
 
-import { runSession, sessionSettings, type Sandbox } from './session/index.ts';
+import { runSession, type Sandbox } from './session/index.ts';
+import type { ClaudeVoteSettings } from './settings.ts';
 
 const ALLOWED = ['Read', 'Grep', 'Glob', 'Bash'];
 const TOOLS = [...ALLOWED, 'Write', 'Edit'];
@@ -37,7 +38,7 @@ async function castVote(
 	{ instructions, output, home, cwd }: JudgeSetup,
 	allowedTools: string[],
 	tools: DatabaseTools | undefined,
-	{ prompt, overrides, temp, raw, signal, onTotals }: JudgeRun,
+	{ prompt, settings, temp, raw, signal, onTotals }: JudgeRun<ClaudeVoteSettings>,
 ) {
 	// An in-process MCP server accepts only one active transport.
 	await using resources = new AsyncDisposableStack();
@@ -60,7 +61,7 @@ async function castVote(
 	const session = await runSession({
 		prompt,
 		options: {
-			...sessionSettings(sandbox, overrides),
+			...settings,
 			cwd,
 			tools: TOOLS,
 			allowedTools,

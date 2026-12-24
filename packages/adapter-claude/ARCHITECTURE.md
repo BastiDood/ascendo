@@ -4,7 +4,9 @@ This package is the Harness of Claude Code through the Claude Agent SDK. It deri
 
 ## Settings
 
-The Harness takes `model`, `effort`, `thinking`, `maxTurns`, `maxBudgetUsd`, `tools`, and `allowedDomains`. Its `id` defaults to `claude`. A Suite that runs two Claude Harnesses gives each its own `id`. `judge` names the Harness whose Sessions cast the Votes. Without it, the Harness judges its own Runs. Votes keep their fixed built-in tools and accept only `model`, `effort`, `thinking`, `maxTurns`, and `maxBudgetUsd`.
+The Harness takes optional `model`, `effort`, `thinking`, `maxTurns`, `maxBudgetUsd`, `tools`, and `allowedDomains`. Its `id` defaults to `claude`. A Suite that runs two Claude Harnesses gives each its own `id`.
+
+Agent Sessions and Recordings default to `claude-sonnet-5-6` with `medium` effort. Votes default to `claude-haiku-5-5` with `low` effort. Without `judge`, the Harness judges its own Runs with the Vote defaults. When a Suite sets `judge` to a Claude Harness, the options of that Harness can override `model`, `effort`, `thinking`, `maxTurns`, and `maxBudgetUsd` for Votes. Votes keep their fixed built-in tools.
 
 `allowedDomains` lists exact hostnames for sandboxed shell commands. Sandboxed shell commands default to offline access. A Case or Turn inherits the setting unless it replaces it for both Conditions. With `null`, the `auto` classifier reviews hosts that a command requests. Votes reject the setting.
 

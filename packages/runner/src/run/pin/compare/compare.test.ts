@@ -17,7 +17,7 @@ test('rejects a duplicate Grader ID within a Condition', () => {
 	);
 });
 
-const SETTINGS = { harness: 'claude', settings: { model: 'opus' } };
+const SETTINGS = { harness: 'claude', runtime: 'claude', settings: { model: 'opus' } };
 
 const PLUGIN = {
 	full: 'digest',
@@ -280,7 +280,11 @@ describe(comparePin, () => {
 					plugin: { run: ['1.1.0'], judge: ['5.0.0'] },
 				},
 				plugins: { p: PLUGIN, q: { ...PLUGIN, full: 'added' } },
-				run: { harness: 'claude', settings: { model: 'sonnet', effort: 'high' } },
+				run: {
+					harness: 'claude',
+					runtime: 'codex',
+					settings: { model: 'sonnet', effort: 'high' },
+				},
 			},
 			[],
 		);
@@ -301,6 +305,7 @@ describe(comparePin, () => {
 				to: ['5.0.0'],
 			},
 			{ input: 'plugin', name: 'q' },
+			{ input: 'setting', key: 'runtime', from: 'claude', to: 'codex' },
 			{ input: 'setting', key: 'effort', from: null, to: 'high' },
 			{ input: 'setting', key: 'model', from: 'opus', to: 'sonnet' },
 		]);

@@ -4,14 +4,8 @@ import type { Codex, ThreadOptions } from '@openai/codex-sdk';
 import type { Writable } from 'type-fest';
 
 import { serveTools } from '#servers.ts';
-import {
-	codexFor,
-	configureCodex,
-	runTurn,
-	sessionSettings,
-	threadOptions,
-	type Sandbox,
-} from '#session/index.ts';
+import { codexFor, configureCodex, runTurn, threadOptions, type Sandbox } from '#session/index.ts';
+import type { CodexSettings } from '#settings.ts';
 
 import { installPlugins } from './plugins/index.ts';
 import { recordingOf, writeHistory } from './recording.ts';
@@ -22,7 +16,7 @@ export async function runAgent(
 	sandbox: Sandbox,
 	{
 		prompt,
-		overrides,
+		settings,
 		home,
 		temp,
 		cwd,
@@ -34,7 +28,7 @@ export async function runAgent(
 		raw,
 		signal,
 		onTotals,
-	}: AgentRun,
+	}: AgentRun<CodexSettings>,
 ) {
 	await using resources = new AsyncDisposableStack();
 	const mcpServers = await serveTools(resources, servers);
@@ -56,7 +50,6 @@ export async function runAgent(
 		for (const { skills: recordedSkills } of installs) skills.push(...recordedSkills);
 	}
 
-	const settings = sessionSettings(sandbox, overrides);
 	const environment = await configureCodex(
 		sandbox,
 		{ home, state, roots },
@@ -65,7 +58,7 @@ export async function runAgent(
 	);
 
 	const codex = codexFor(environment, temp);
-	const options = threadOptions(settings, cwd, 'workspace-write');
+	const options = threadOptions(settings, cwd, settings.webSearchMode);
 	const { thread, restored } = await threadFor(codex, options, state, continues);
 
 	const turn = await runTurn({

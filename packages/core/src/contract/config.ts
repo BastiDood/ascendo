@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import type { DatabaseProvider } from '#database.ts';
-import type { Harness } from '#harness/index.ts';
+import type { HarnessConfig } from '#harness/index.ts';
 
 import type { GraderSettings } from './grade.ts';
 
@@ -18,10 +18,10 @@ export type PluginReads = Readonly<Record<string, readonly string[]>>;
 /** The default export of `evals/+config.ts`. */
 export interface Config {
 	/**
-	 * Runs the sessions with its own settings, such as `claude({ model })` from `@ascendo/adapter-claude`.
+	 * Runs the sessions with its own settings, such as `claude()` from `@ascendo/adapter-claude`.
 	 * Several harnesses run the suite side by side on one scheduler, each with its own reports.
 	 */
-	readonly harness: readonly Harness[];
+	readonly harness: readonly HarnessConfig[];
 	/** The schema layer of the fake servers. Without one, `db` is a `DatabaseSync` and `+schema.ts` is an error. */
 	readonly database?: DatabaseProvider;
 	/** The most sessions that run at the same time: agent sessions, judge votes, and turn recordings together. Defaults to 1. */

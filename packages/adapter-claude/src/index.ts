@@ -1,14 +1,22 @@
 import { homedir, tmpdir } from 'node:os';
 
 import { packageVersion } from '@ascendo/adapter/version';
-import type { Harness } from '@ascendo/core/harness';
+import { AscendoError } from '@ascendo/core';
+import type { Harness, HarnessConfig } from '@ascendo/core/harness';
+import { z } from 'zod';
 
 import { runAgent } from './agent/index.ts';
 import { credentialsFrom, secretOf } from './credentials.ts';
 import { prepareJudge } from './judge.ts';
 import { normalize } from './normalize.ts';
 import { scope } from './plugin/scope.ts';
-import { Overrides, Settings, VoteOverrides, type ClaudeSettings } from './settings.ts';
+import {
+	Overrides,
+	VoteOverrides,
+	type ClaudeOverrides,
+	type ClaudeSettings,
+	type ClaudeVoteSettings,
+} from './settings.ts';
 import { spellIn } from './spellings.ts';
 
 declare module '@ascendo/core' {
@@ -18,20 +26,39 @@ declare module '@ascendo/core' {
 	}
 }
 
-export interface ClaudeOptions extends ClaudeSettings {
+export interface ClaudeOptions extends ClaudeOverrides {
 	/** Names the directories, the reports, the pin, and the front matter section of this harness. Defaults to `claude`; two harnesses of one suite need two IDs. */
 	readonly id?: string;
 	/** The harness whose sessions vote for the judges; without one, this harness judges its own runs. */
-	readonly judge?: Harness;
+	readonly judge?: HarnessConfig;
 }
+
+const VOTE_DEFAULTS = Object.freeze({
+	model: 'claude-haiku-5-5',
+	effort: 'low',
+} satisfies ClaudeVoteSettings);
 
 /**
  * Claude Code through the Claude Agent SDK with the fake servers in this process.
  * A Case or Turn overrides the defaults under the Harness ID. Votes have fixed built-in tools.
  */
-export function claude({ id = 'claude', judge, ...given }: ClaudeOptions) {
-	const settings = Settings.parse(given);
-	const { tools: _, allowedDomains: _domains, ...voting } = settings;
+export function claude({ id = 'claude', judge, ...given }: ClaudeOptions = {}) {
+	let configured: ClaudeOverrides;
+	try {
+		configured = Overrides.parse(given);
+	} catch (error) {
+		throw error instanceof z.ZodError
+			? new AscendoError(`Invalid settings for Harness \`${id}\`.`, { cause: error })
+			: error;
+	}
+
+	const settings = {
+		model: 'claude-sonnet-5-6',
+		effort: 'medium',
+		...configured,
+	} satisfies ClaudeSettings;
+	const { tools: _, allowedDomains: _domains, ...vote } = configured;
+	const voting = { ...VOTE_DEFAULTS, ...vote };
 	const harness = {
 		id,
 		runtime: 'claude',
@@ -43,7 +70,7 @@ export function claude({ id = 'claude', judge, ...given }: ClaudeOptions) {
 			),
 		settings,
 		overrides: Overrides,
-		voting: { settings: voting, overrides: VoteOverrides },
+		voting: { settings: voting, defaults: VOTE_DEFAULTS, overrides: VoteOverrides },
 		scope,
 		start({ env, onRateLimit }) {
 			// The temp folder is read once, when the invocation starts.
@@ -51,17 +78,16 @@ export function claude({ id = 'claude', judge, ...given }: ClaudeOptions) {
 			const spell = spellIn.bind(null, temp);
 			const credentials = credentialsFrom(env);
 			const machine = { platform: process.platform, temp, hostHome: homedir() };
-			const sandbox = { credentials, onRateLimit, settings, spell, machine };
-			const judgeSandbox = { ...sandbox, settings: voting };
+			const sandbox = { credentials, onRateLimit, spell, machine };
 			return {
 				normalize,
 				agent: runAgent.bind(null, sandbox),
-				prepareJudge: prepareJudge.bind(null, judgeSandbox),
+				prepareJudge: prepareJudge.bind(null, sandbox),
 				credential: secretOf(credentials),
 				spell,
 			};
 		},
-	} satisfies Harness;
+	} satisfies Harness<ClaudeSettings, ClaudeVoteSettings>;
 
 	return typeof judge === 'undefined' ? harness : { ...harness, judge };
 }

@@ -14,7 +14,7 @@ import type { Machine, PathMap } from './paths/index.ts';
 import type { ScopedCopy } from './plugin/index.ts';
 import type { Scheduler } from './schedule.ts';
 import type { Server, ToolListing } from './servers/index.ts';
-import type { Settings } from './settings.ts';
+import type { AgentSettings, Settings } from './settings.ts';
 import type { HarnessVersions } from './stale.ts';
 import type { StartCopy, StartOrigin } from './starts.ts';
 import type { Store } from './store.ts';
@@ -45,6 +45,7 @@ export interface Invocation {
 	/** The temporary directory of the invocation, which holds the plugin copy and every home. */
 	readonly directory: string;
 	readonly settings: Settings;
+	readonly agentSettings: AgentSettings;
 	/** The Runtime of the harness of the agent sessions, which its graders read. */
 	readonly runtime: Runtime;
 	/** Every plugin of the plugin source with the scope of this harness by name. A session loads the plugins of its set. */

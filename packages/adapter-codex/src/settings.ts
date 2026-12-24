@@ -1,3 +1,4 @@
+import type { SetRequired } from 'type-fest';
 import { z } from 'zod';
 
 /** The reasoning efforts that the Codex SDK accepts; a model advertises the ones it supports. */
@@ -24,6 +25,6 @@ export const Overrides = z.strictObject({
 	updatePlan: z.boolean().exactOptional(),
 });
 
-export const Settings = z.strictObject({ ...Overrides.shape, model: z.string() });
-
-export type CodexSettings = z.infer<typeof Settings>;
+export type CodexOverrides = z.infer<typeof Overrides>;
+export type CodexVoteSettings = SetRequired<z.infer<typeof VoteOverrides>, 'model' | 'effort'>;
+export type CodexSettings = SetRequired<CodexOverrides, 'model' | 'effort'>;

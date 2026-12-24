@@ -4,7 +4,9 @@ This package is the Harness of Codex through the Codex SDK. It derives the Plugi
 
 ## Settings
 
-The Harness takes `model`, `effort`, `allowedDomains`, and the built-in tool settings below. Its `id` defaults to `codex`. A Suite that runs two Codex Harnesses gives each its own `id`. `judge` names the Harness whose Sessions cast the Votes. Without it, the Harness judges its own Runs. The Harness prices no Session. Its reports give tokens and no cost.
+The Harness takes optional `model`, `effort`, `allowedDomains`, and the built-in tool settings below. Its `id` defaults to `codex`. A Suite that runs two Codex Harnesses gives each its own `id`. The Harness prices no Session. Its reports give tokens and no cost.
+
+Agent Sessions and Recordings default to `gpt-6.1-terra` with `medium` effort. Votes default to `gpt-6-luna` with `low` effort. Without `judge`, the Harness judges its own Runs with the Vote defaults. When a Suite sets `judge` to a Codex Harness, the options of that Harness can override `model` and `effort` for Votes.
 
 `allowedDomains` lists exact hostnames for sandboxed shell commands. Without the setting, shell access is offline as with `[]`. A Case or Turn inherits the setting unless it replaces it for both Conditions. Set `null` to allow all public hosts through the proxy. Votes reject the setting.
 

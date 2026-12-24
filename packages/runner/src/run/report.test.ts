@@ -149,7 +149,7 @@ test('a Pin preserves unavailable outcomes and failures outside completed Runs',
 function fixture() {
 	const harness = 'fixture';
 	const versions = { run: '1', judge: '1' };
-	const settings = { harness, settings: { model: 'fixture' } };
+	const settings = { harness, runtime: 'fixture', settings: { model: 'fixture' } };
 	const tokens = {
 		inputTokens: 0,
 		outputTokens: 0,

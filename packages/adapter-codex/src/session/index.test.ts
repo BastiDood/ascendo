@@ -5,7 +5,7 @@ import { describe, expect, test } from 'vitest';
 
 import { codex } from '#index.ts';
 
-import { isolation, permissionProfile, sessionSettings, threadOptions } from './index.ts';
+import { isolation, permissionProfile, threadOptions } from './index.ts';
 
 type HostCase = [label: string, hosts: string[] | null, domains: JsonObject];
 
@@ -57,36 +57,28 @@ describe(permissionProfile, () => {
 	});
 });
 
-describe('built-ins of Codex', () => {
-	test('allows online access at the Suite or Case level', () => {
-		expect.assertions(4);
-		const harness = codex({ model: 'm', allowedDomains: null });
-		expect(sessionSettings(harness, {})).toMatchObject({ allowedDomains: null });
-		expect(sessionSettings(harness, { allowedDomains: [] })).toMatchObject({
-			allowedDomains: [],
-		});
-		const offline = codex({ model: 'm' });
-		expect(sessionSettings(offline, { allowedDomains: null })).toMatchObject({
-			allowedDomains: null,
-		});
-		expect(() => harness.voting.overrides.parse({ allowedDomains: null })).toThrow(
-			'allowedDomains',
-		);
+describe(codex, () => {
+	test('supplies independent Agent and Vote defaults without options', () => {
+		expect.assertions(3);
+		const { settings, voting } = codex();
+		expect(settings).toStrictEqual({ model: 'gpt-6.1-terra', effort: 'medium' });
+		expect(voting.settings).toStrictEqual({ model: 'gpt-6-luna', effort: 'low' });
+		expect(voting.defaults).toStrictEqual({ model: 'gpt-6-luna', effort: 'low' });
 	});
 
-	test('replaces shell hosts independently of Votes', () => {
-		expect.assertions(6);
-		const harness = codex({ model: 'm', allowedDomains: ['registry.npmjs.org'] });
-		const { allowedDomains: inherited } = sessionSettings(harness, {});
-		const { allowedDomains: replaced } = sessionSettings(
-			harness,
-			harness.overrides.parse({ allowedDomains: ['EXAMPLE.ORG'] }),
-		);
-		const { allowedDomains: offline } = sessionSettings(harness, { allowedDomains: [] });
-		expect(inherited).toStrictEqual(['registry.npmjs.org']);
-		expect(replaced).toStrictEqual(['example.org']);
-		expect(offline).toStrictEqual([]);
-		expect(harness.voting.settings).toStrictEqual({ model: 'm' });
+	test('applies explicit options to the Agent and selected Judge', () => {
+		expect.assertions(3);
+		const options = { model: 'gpt-6.2-sol', effort: 'high' } as const;
+		const { settings, voting } = codex({ ...options, viewImage: false, allowedDomains: null });
+		expect(settings).toStrictEqual({ ...options, viewImage: false, allowedDomains: null });
+		expect(voting.settings).toStrictEqual(options);
+		expect(voting.defaults).toStrictEqual({ model: 'gpt-6-luna', effort: 'low' });
+	});
+
+	test('normalizes shell hosts for the Agent only', () => {
+		expect.assertions(3);
+		const harness = codex({ allowedDomains: ['EXAMPLE.ORG'] });
+		expect(harness.settings.allowedDomains).toStrictEqual(['example.org']);
 		expect(() => harness.voting.overrides.parse({ allowedDomains: [] })).toThrow(
 			'allowedDomains',
 		);
@@ -98,29 +90,25 @@ describe('built-ins of Codex', () => {
 	test('keeps hosted search independent of approvals and network access', () => {
 		expect.assertions(4);
 
-		const harness = codex({ model: 'm', webSearchMode: 'cached', shellTool: false });
-		const settings = sessionSettings(harness, { webSearchMode: 'live' });
-		expect(threadOptions(settings, 'work', 'workspace-write')).toMatchObject({
+		const { settings, voting } = codex({ model: 'm', webSearchMode: 'live', shellTool: false });
+		expect(threadOptions(settings, 'work', settings.webSearchMode)).toMatchObject({
 			webSearchMode: 'live',
 			approvalPolicy: 'never',
 		});
-		expect(threadOptions(settings, 'work', 'read-only')).toMatchObject({
+		expect(threadOptions(voting.settings, 'work')).toMatchObject({
 			webSearchMode: 'disabled',
 		});
-		expect(harness.voting.settings).toStrictEqual({ model: 'm' });
-		expect(() => harness.voting.overrides.parse({ webSearchMode: 'live' })).toThrow(
-			'webSearchMode',
-		);
+		expect(voting.settings).toStrictEqual({ model: 'm', effort: 'low' });
+		expect(() => voting.overrides.parse({ webSearchMode: 'live' })).toThrow('webSearchMode');
 	});
 
 	test('disables search by default and on explicit request', () => {
 		expect.assertions(3);
 
-		const harness = codex({ model: 'm', webSearchMode: 'indexed' });
-		const settings = sessionSettings(harness, { webSearchMode: 'disabled' });
-		const initial = threadOptions({ model: 'm' }, 'work', 'workspace-write');
-		const configured = threadOptions(harness.settings, 'work', 'workspace-write');
-		const overridden = threadOptions(settings, 'work', 'workspace-write');
+		const { settings } = codex({ model: 'm', webSearchMode: 'indexed' });
+		const initial = threadOptions(settings, 'work');
+		const configured = threadOptions(settings, 'work', settings.webSearchMode);
+		const overridden = threadOptions(settings, 'work', 'disabled');
 		expect(initial).toMatchObject({ webSearchMode: 'disabled' });
 		expect(configured).toMatchObject({ webSearchMode: 'indexed' });
 		expect(overridden).toMatchObject({ webSearchMode: 'disabled' });
@@ -129,9 +117,9 @@ describe('built-ins of Codex', () => {
 	test('applies individual switches without losing skill descriptions or changing vote defaults', () => {
 		expect.assertions(3);
 
-		const harness = codex({ model: 'm', shellTool: true, viewImage: false });
-		const settings = sessionSettings(harness, { shellTool: false, updatePlan: true });
-		expect(isolation([], settings)).toMatchObject({
+		expect(
+			isolation([], { shellTool: false, viewImage: false, updatePlan: true }),
+		).toMatchObject({
 			features: { omit_skill_descriptions: false, shell_tool: false, view_image: false },
 			tools: { update_plan: { enabled: true } },
 		});

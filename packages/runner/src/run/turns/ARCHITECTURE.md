@@ -17,7 +17,7 @@ The Chain Key of a Turn covers:
 
 - the IDs of the Conversation and the Turn
 - its prompt
-- its overrides of the Harness
+- its effective Harness settings and Runtime
 - the Recording of its parent or else `+world.ts` and `+workspace/` of the Conversation
 - the inputs that every Chain Key covers, such as the Condition
 

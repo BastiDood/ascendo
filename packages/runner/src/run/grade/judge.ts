@@ -5,15 +5,14 @@ import { Memo } from '@ascendo/adapter/memo';
 import { toPosix } from '@ascendo/adapter/paths';
 import { redactValue } from '@ascendo/adapter/redact';
 import { settleAll } from '@ascendo/adapter/settle';
-import { AscendoError } from '@ascendo/core';
+import { AscendoError, type AdapterSettings } from '@ascendo/core';
 import type { Scheduling } from '@ascendo/core/harness';
 import { VoteVerdict as Verdict } from '@ascendo/reporter';
-import type { JsonObject } from 'type-fest';
 import { z } from 'zod';
 
 import type { Sandbox } from '#run/agent/index.ts';
 import { digestValue } from '#run/digest/index.ts';
-import { ownOverrides, type Rubric } from '#run/discover/index.ts';
+import type { Rubric } from '#run/discover/index.ts';
 import { filesOf, restoredLines } from '#run/evidence/index.ts';
 import { AGENT_ORDER, STEP_ORDER } from '#run/evidence/schema.ts';
 import { ifExists } from '#run/files.ts';
@@ -26,7 +25,7 @@ import {
 	SessionDescription as StoredDescription,
 	type SessionDescription,
 } from '#run/session.ts';
-import type { HarnessSettings } from '#run/settings.ts';
+import { NO_OVERRIDES, ownOverrides, type HarnessSettings } from '#run/settings.ts';
 import { TemporaryDirectory } from '#run/temporary.ts';
 import { NORMALIZATION_VERSION, type TraceInput } from '#run/trace/index.ts';
 
@@ -170,8 +169,8 @@ export interface JudgeContext {
 
 export interface Ballot {
 	readonly rubric: string;
-	/** The section of the judge harness in the front matter of the judge. */
-	readonly overrides: JsonObject;
+	/** The effective settings of every Vote for this Judge. */
+	readonly settings: AdapterSettings;
 	readonly votes: number;
 	/** The log directory of the judgement, which receives `<vote>.jsonl`. */
 	readonly logs: string;
@@ -193,7 +192,7 @@ export async function judge(context: JudgeContext, id: string, ballot: Ballot) {
 async function castInSlot(
 	context: JudgeContext,
 	judgeId: string,
-	{ rubric, overrides, logs }: Ballot,
+	{ rubric, settings, logs }: Ballot,
 	{ vote, remaining }: { vote: number; remaining: number },
 ) {
 	return await context.slot(
@@ -204,7 +203,7 @@ async function castInSlot(
 				signal: context.signal,
 				vote: { judge: judgeId, vote },
 				rubric,
-				overrides,
+				settings,
 				prepared: await context.prepare(),
 				raw: join(logs, `${vote}.jsonl`),
 			}),
@@ -220,12 +219,15 @@ export function judgeDigests(harness: HarnessSettings) {
 		reference: REFERENCE,
 		normalization: NORMALIZATION_VERSION,
 		instructions: SYSTEM_PROMPT,
-		harness,
+		harness: harness.harness,
+		runtime: harness.runtime,
 	});
 	return new Memo(({ id, rubric, frontMatter, overrides }: Rubric) => {
+		const section = ownOverrides(overrides, harness.harness);
 		const ballot = {
 			rubric,
-			overrides: ownOverrides(overrides, harness.harness),
+			settings:
+				section === NO_OVERRIDES ? harness.settings : { ...harness.settings, ...section },
 			votes: frontMatter.votes,
 		};
 		return { ballot, digest: digestValue({ context, id, ...ballot }) };
@@ -235,7 +237,7 @@ export function judgeDigests(harness: HarnessSettings) {
 async function castVote({
 	vote,
 	rubric,
-	overrides,
+	settings,
 	prepared: { cast, cwd, temp: parent },
 	raw,
 	sandbox,
@@ -245,7 +247,7 @@ async function castVote({
 	const scratch = toPosix(relative(cwd, temp.path));
 	const reported = await cast({
 		prompt: `<grading_criteria>\n${rubric}\n</grading_criteria>\nPrivate temporary directory (already created): \`${scratch}/\``,
-		overrides,
+		settings,
 		temp: temp.path,
 		raw,
 		signal,
@@ -287,7 +289,7 @@ export function tally(verdicts: readonly Verdict[]) {
 interface BallotOptions extends Pick<JudgeContext, 'sandbox' | 'signal'> {
 	readonly vote: Vote;
 	readonly rubric: string;
-	readonly overrides: JsonObject;
+	readonly settings: AdapterSettings;
 	readonly prepared: PreparedJudge;
 	readonly raw: string;
 }

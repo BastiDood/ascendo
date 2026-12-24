@@ -5,19 +5,13 @@ import { ifExists } from '@ascendo/adapter/files';
 import { redact } from '@ascendo/adapter/redact';
 import { once } from '@ascendo/adapter/settle';
 import type { AgentRun, Totals } from '@ascendo/core/harness';
-import {
-	Codex,
-	type SandboxMode,
-	type Thread,
-	type ThreadOptions,
-	type TurnOptions,
-} from '@openai/codex-sdk';
+import { Codex, type Thread, type ThreadOptions, type TurnOptions } from '@openai/codex-sdk';
 import { stringify } from 'smol-toml';
 import type { JsonObject } from 'type-fest';
 
 import type { Install } from '#agent/plugins/index.ts';
 import { CACHE } from '#plugin/layout.ts';
-import type { CodexSettings } from '#settings.ts';
+import type { CodexSettings, CodexVoteSettings } from '#settings.ts';
 
 import { TurnRecord } from './turn.ts';
 
@@ -39,8 +33,6 @@ export interface Sandbox {
 	readonly host: Readonly<Record<string, string>>;
 	/** The `SKILL.md` files of the user that every session disables, listed once from the host. */
 	readonly userSkills: () => Promise<readonly string[]>;
-	/** What every session of the harness starts from, which the overrides of a session change. */
-	readonly settings: CodexSettings;
 	/**
 	 * The installs in the recorded Codex homes by their path. A history names the plugins there. The
 	 * sessions that continue it share each install.
@@ -66,14 +58,6 @@ export function hostVariables(env: Readonly<Record<string, string | undefined>>)
 			return variables;
 		}, []),
 	);
-}
-
-/** The settings of one session: the settings of the harness, then the overrides that `Overrides` checked. */
-export function sessionSettings(
-	{ settings }: Pick<Sandbox, 'settings'>,
-	overrides: Partial<CodexSettings>,
-) {
-	return { ...settings, ...overrides };
 }
 
 /**
@@ -213,19 +197,18 @@ interface CodexHome extends Pick<AgentRun, 'home' | 'state'> {
 
 /** Hosted search is independent of shell network access. Votes always run without search. */
 export function threadOptions(
-	{ model, effort, webSearchMode = 'disabled' }: CodexSettings,
+	{ model, effort }: CodexVoteSettings,
 	cwd: string,
-	sandboxMode: Extract<SandboxMode, 'workspace-write' | 'read-only'>,
+	webSearchMode: CodexSettings['webSearchMode'] = 'disabled',
 ) {
-	const options: ThreadOptions = {
+	return {
 		model,
+		modelReasoningEffort: effort,
 		workingDirectory: cwd,
 		skipGitRepoCheck: true,
 		approvalPolicy: 'never',
-		webSearchMode: sandboxMode === 'read-only' ? 'disabled' : webSearchMode,
-	};
-	if (typeof effort !== 'undefined') options.modelReasoningEffort = effort;
-	return options;
+		webSearchMode,
+	} satisfies ThreadOptions;
 }
 
 export interface TurnRun {

@@ -71,6 +71,15 @@ export function SettingsTable({ settings, versions, mode, power, sizing, plugins
 					)}
 				</For>
 				<tr>
+					<td class={LABEL}>Runtime</td>
+					<td class={CELL}>
+						<Value value={settings.run.runtime} />
+					</td>
+					<td class={CELL}>
+						<Value value={settings.judge.runtime} />
+					</td>
+				</tr>
+				<tr>
 					<td class={LABEL}>Harness Version</td>
 					<td class={CELL}>
 						<Value value={versions.run} />

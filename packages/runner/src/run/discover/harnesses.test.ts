@@ -277,7 +277,7 @@ describe(judgesOf, () => {
 
 		const judge = {
 			...harnessOf('judge'),
-			voting: { settings: {}, overrides: z.strictObject({}) },
+			voting: { defaults: {}, settings: {}, overrides: z.strictObject({}) },
 		};
 		const harness = { ...harnessOf('agent'), judge };
 		await expect(
@@ -306,7 +306,10 @@ describe(judgesOf, () => {
 				{ ...harnessOf('claude'), judge },
 				{
 					...harnessOf('codex'),
-					judge: { ...judge, voting: { settings: {}, overrides: z.strictObject({}) } },
+					judge: {
+						...judge,
+						voting: { defaults: {}, settings: {}, overrides: z.strictObject({}) },
+					},
 				},
 			]),
 		).toThrow(ConflictingJudgeHarnessError);

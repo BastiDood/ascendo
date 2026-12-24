@@ -11,7 +11,7 @@ import type { StoredEntry } from '#run/store.ts';
 /** What decides which stored sessions of one harness count. */
 export type Keying = Pick<
 	Invocation,
-	| 'settings'
+	| 'agentSettings'
 	| 'servers'
 	| 'plugins'
 	| 'starts'

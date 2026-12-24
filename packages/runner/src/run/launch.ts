@@ -6,12 +6,12 @@ import type { Except } from 'type-fest';
 import { prepareHome, runAgent, type AgentResult, type AgentRun } from './agent/index.ts';
 import { versionsOf, type OpenStart } from './chain.ts';
 import type { Condition } from './condition.ts';
-import { ownOverrides, type Overrides } from './discover/index.ts';
 import type { SessionPaths } from './homes.ts';
 import type { Invocation, ObservedCopy } from './invocation.ts';
 import { loadedPlugins } from './plugin/set.ts';
 import type { OpenServer } from './servers/index.ts';
 import type { SessionKind } from './session.ts';
+import type { Overrides } from './settings.ts';
 import { readDatabase } from './snapshot.ts';
 import type { StartCopy } from './starts.ts';
 
@@ -51,14 +51,16 @@ export async function launch(
 ) {
 	const plugins = loadedPlugins(invocation.plugins, condition, set);
 	const opened = await openStart(invocation, disposables, { start, paths });
-	const { settings, versions, sandbox, signal } = invocation;
+	const { agentSettings, versions, sandbox, signal } = invocation;
+	const { settings } = agentSettings.get(overrides);
+
 	const agent = await runAgent({
 		kind,
 		prompt,
 		raw: join(logs, '+raw.jsonl'),
 		...opened,
 		...paths,
-		overrides: ownOverrides(overrides, settings.run.harness),
+		settings,
 		plugins,
 		sandbox,
 		signal,

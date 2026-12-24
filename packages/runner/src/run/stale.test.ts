@@ -59,8 +59,8 @@ describe(staleText, () => {
 			},
 			{
 				settings: {
-					run: { harness: 'claude', settings: {} },
-					judge: { harness: 'codex', settings: {} },
+					run: { harness: 'claude', runtime: 'claude', settings: {} },
+					judge: { harness: 'codex', runtime: 'codex', settings: {} },
 				},
 				versions: CURRENT,
 			},

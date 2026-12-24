@@ -5,8 +5,8 @@ import { pathToFileURL } from 'node:url';
 import { toPosix } from '@ascendo/adapter/paths';
 import { AscendoError } from '@ascendo/core';
 import { SchemaModule, type DatabaseProvider } from '@ascendo/core/database';
-import type { Harness, PluginFiles } from '@ascendo/core/harness';
-import type { JsonObject, UnknownRecord, Writable } from 'type-fest';
+import type { PluginFiles } from '@ascendo/core/harness';
+import type { UnknownRecord, Writable } from 'type-fest';
 import { z } from 'zod';
 
 import { ServerDatabase } from '#run/database.ts';
@@ -14,6 +14,7 @@ import { parseFrontMatter, resolveScopes, splitFrontMatter } from '#run/plugin/i
 import { forEachInPool } from '#run/pool/index.ts';
 import type { Role } from '#run/role.ts';
 import { HandlerModule, ResourcesModule, ToolModule, type Server } from '#run/servers/index.ts';
+import type { Overrides } from '#run/settings.ts';
 import { assertSuiteDirectory } from '#suite/directory.ts';
 import { groupServerFiles, SERVER_FILES, type ServerFiles } from '#suite/servers.ts';
 
@@ -21,7 +22,7 @@ import { checkAdapters } from './adapters.ts';
 import { groupCaseFiles } from './cases.ts';
 import { continuedTurn, groupConversationFiles, linkTurns, turnKey } from './conversations.ts';
 import { parentGradingOf } from './groups.ts';
-import { checkHarnessIds, judgesOf } from './harnesses.ts';
+import { checkHarnessIds, judgesOf, type HarnessSection } from './harnesses.ts';
 import type { PromptFiles, GraderFile } from './layout.ts';
 import {
 	AssertionModule,
@@ -86,17 +87,6 @@ export class CaseStartStateError extends AscendoError {
 		);
 		this.case = evalCase;
 	}
-}
-
-/** Discovery supplies one section for each applicable Harness. */
-export type Overrides = ReadonlyMap<string, JsonObject>;
-
-export function ownOverrides(overrides: Overrides, harness: string) {
-	const section = overrides.get(harness);
-	if (typeof section === 'undefined') {
-		throw new TypeError(`Discovery resolved no overrides for \`${harness}\`.`);
-	}
-	return section;
 }
 
 export interface Rubric {
@@ -450,7 +440,7 @@ async function loadGraders(
 	suite: string,
 	graders: readonly GraderFile[],
 	judges: readonly GraderFile[],
-	judgeHarnesses: readonly Harness[],
+	judgeHarnesses: readonly HarnessSection[],
 ) {
 	return await Promise.all([
 		Promise.all(
@@ -463,7 +453,11 @@ async function loadGraders(
 	]);
 }
 
-async function loadJudge(suite: string, { id, file }: GraderFile, harnesses: readonly Harness[]) {
+async function loadJudge(
+	suite: string,
+	{ id, file }: GraderFile,
+	harnesses: readonly HarnessSection[],
+) {
 	const { frontMatter, overrides, body } = await loadMarkdown(
 		suite,
 		file,
@@ -478,7 +472,7 @@ async function loadMarkdown<FrontMatter extends { harness?: HarnessSelection }>(
 	suite: string,
 	file: string,
 	parse: (attributes: UnknownRecord) => FrontMatter,
-	harnesses: readonly Harness[],
+	harnesses: readonly HarnessSection[],
 ) {
 	// The split turns CRLF into LF. A CRLF checkout must give the agent, the judges, and the session keys the same text.
 	const { yaml, body } = splitFrontMatter(await importText(suite, file));
@@ -622,8 +616,8 @@ export { turnKey } from './conversations.ts';
 export type { ExpectedTrigger } from './triggers.ts';
 
 interface CaseDefaults {
-	readonly harnesses: readonly Harness[];
-	readonly judgeHarnesses: readonly Harness[];
+	readonly harnesses: readonly HarnessSection[];
+	readonly judgeHarnesses: readonly HarnessSection[];
 	readonly grading: GradingDefaults;
 }
 

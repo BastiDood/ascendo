@@ -16,15 +16,16 @@ import { Row, type DatabaseProvider } from '@ascendo/core/database';
 import type { Harness } from '@ascendo/core/harness';
 import type { Policy } from '@ascendo/reporter';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
-import type { JsonObject, UnknownRecord } from 'type-fest';
+import type { UnknownRecord } from 'type-fest';
 import { z } from 'zod';
 
 import { HarnessId } from '#run/harness-id.ts';
 import { ROLES } from '#run/role.ts';
+import { NO_OVERRIDES } from '#run/settings.ts';
 import { DEFAULT_MAX_RUNS, FIRST_WAVE } from '#run/wave.ts';
 import { accepts } from '#schema.ts';
 
-import { selectHarnesses } from './harnesses.ts';
+import { selectHarnesses, type HarnessSection } from './harnesses.ts';
 import { reduceRatio, UNIT_INTERVAL, PASS_RATE_CHANGE, EFFECT_DROP, type Bounds } from './ratio.ts';
 import type { NamedTrigger } from './triggers.ts';
 
@@ -64,7 +65,7 @@ export class InvalidOverridesError extends AscendoError {
 /** A Case runs only on the Harnesses that its map names. Each section holds the overrides of one. */
 export async function resolveHarnesses(
 	file: string,
-	harnesses: readonly Pick<Harness, 'id' | 'overrides'>[],
+	harnesses: readonly HarnessSection[],
 	selection?: HarnessSelection,
 ) {
 	const ids = new Set(harnesses.values().map(({ id }) => id));
@@ -72,13 +73,15 @@ export async function resolveHarnesses(
 	const entries = await Promise.all(
 		harnesses.map(async ({ id, overrides }) => {
 			const section = selection?.get(id);
-			if (typeof section === 'undefined') return [id, {}] satisfies [string, JsonObject];
+			if (typeof section === 'undefined') {
+				return [id, NO_OVERRIDES] satisfies [string, AdapterSettings];
+			}
 
 			const result = await overrides['~standard'].validate(section);
-			if (typeof result.issues !== 'undefined') {
-				throw new InvalidOverridesError(file, id, result.issues);
+			if (typeof result.issues === 'undefined') {
+				return [id, result.value] satisfies [string, AdapterSettings];
 			}
-			return [id, result.value] satisfies [string, JsonObject];
+			throw new InvalidOverridesError(file, id, result.issues);
 		}),
 	);
 	return { selected, overrides: new Map(entries) };
@@ -157,7 +160,6 @@ const MAX_FAILURE_RATE = z
 	.transform(({ failures, per }, { issues }) => {
 		const ratio = reduceRatio(failures, per, UNIT_INTERVAL);
 		if (typeof ratio !== 'undefined') return { failures: ratio.numerator, per: ratio.per };
-
 		issues.push({
 			code: 'custom',
 			input: failures,
@@ -173,7 +175,6 @@ const MIN_RESOLUTION_RATE = z
 	.transform(({ resolved, per }, { issues }) => {
 		const ratio = reduceRatio(resolved, per, UNIT_INTERVAL);
 		if (typeof ratio !== 'undefined') return { resolved: ratio.numerator, per: ratio.per };
-
 		issues.push({
 			code: 'custom',
 			input: resolved,
@@ -215,7 +216,6 @@ function passRate(bounds: Bounds) {
 		.transform(({ passes, per }, { issues }) => {
 			const ratio = reduceRatio(passes, per, bounds);
 			if (typeof ratio !== 'undefined') return { passes: ratio.numerator, per: ratio.per };
-
 			issues.push({
 				code: 'custom',
 				input: passes,
@@ -342,13 +342,13 @@ const OverridesShape = z.looseObject({
 });
 
 const SessionFields = {
-	// The adapter parsed them with a schema of its own.
-	settings: z.record(z.string(), z.unknown()),
+	settings: AdapterSettings,
 	overrides: OverridesShape,
 };
 
 const HarnessFields = {
 	id: HarnessId,
+	runtime: z.string().min(1),
 	version: AdapterFunction,
 	start: AdapterFunction,
 	...SessionFields,
@@ -358,7 +358,7 @@ const HarnessFields = {
 			votes: z.enum(['first-then-parallel', 'parallel']),
 		})
 		.exactOptional(),
-	voting: z.looseObject(SessionFields).exactOptional(),
+	voting: z.looseObject({ ...SessionFields, defaults: AdapterSettings }).exactOptional(),
 };
 
 /** A judge harness has the fields of a harness; its own `judge` plays no part. */
@@ -377,7 +377,7 @@ const DatabaseShape = z.looseObject({
 
 const HarnessExport = z.custom<Harness>(
 	accepts(HarnessShape),
-	'Expected a harness, such as `claude({ model })` from `@ascendo/adapter-claude`.',
+	'Expected a harness, such as `claude()` from `@ascendo/adapter-claude`.',
 );
 
 const DatabaseExport = z.custom<DatabaseProvider>(

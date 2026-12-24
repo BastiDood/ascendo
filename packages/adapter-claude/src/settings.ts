@@ -1,5 +1,6 @@
 import { BUILTIN_TOOL_NAMES, type Options } from '@anthropic-ai/claude-agent-sdk';
 import { AscendoError } from '@ascendo/core';
+import type { SetRequired, Writable } from 'type-fest';
 import { z } from 'zod';
 
 const Count = z.int().min(1);
@@ -35,16 +36,21 @@ export const Overrides = z.strictObject({
 		.exactOptional(),
 });
 
-export const Settings = z.strictObject({ ...Overrides.shape, model: z.string() });
+export type ClaudeOverrides = z.infer<typeof Overrides>;
+export type ClaudeVoteSettings = SetRequired<z.infer<typeof VoteOverrides>, 'model' | 'effort'>;
+export type ClaudeSettings = SetRequired<ClaudeOverrides, 'model' | 'effort'>;
 
-export type ClaudeSettings = z.infer<typeof Settings>;
+interface AgentOptions
+	extends ClaudeVoteSettings, Writable<Pick<Options, 'tools' | 'disallowedTools'>> {}
 
 /** Leave the SDK defaults intact unless the session selects or excludes built-ins. */
-export function agentOptions({ tools, ...options }: ClaudeSettings) {
+export function agentOptions({ tools, allowedDomains: _, ...model }: ClaudeSettings) {
+	const options: AgentOptions = model;
+
 	if (typeof tools === 'undefined' || tools === 'default') return options;
-	return Array.isArray(tools)
-		? ({ ...options, tools } satisfies Options)
-		: ({ ...options, disallowedTools: tools.except } satisfies Options);
+	if (Array.isArray(tools)) options.tools = tools;
+	else options.disallowedTools = tools.except;
+	return options;
 }
 
 /** A listed name can still be unavailable on this platform or model. */

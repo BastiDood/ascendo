@@ -3,7 +3,7 @@ import { basename, join } from 'node:path';
 
 import { Memo } from '@ascendo/adapter/memo';
 import { settleAll } from '@ascendo/adapter/settle';
-import type { Harness, RateLimit } from '@ascendo/core/harness';
+import type { RateLimit } from '@ascendo/core/harness';
 import type { RunRecord } from '@ascendo/reporter';
 
 import { writeReport } from '#report.ts';
@@ -13,7 +13,7 @@ import type { ChainRuns } from './chain-runs.ts';
 import { CONDITIONS } from './condition.ts';
 import type { EvaluationOptions, HarnessReport, InvocationEvent } from './contract.ts';
 import { createTemplate } from './database.ts';
-import type { Case } from './discover/index.ts';
+import type { Case, ConfigExport } from './discover/index.ts';
 import { FinalWorkspaces } from './finals/index.ts';
 import { codeDigests, graderSources, judgeDigests } from './grade/index.ts';
 import type { Invocation, ObservedCopy } from './invocation.ts';
@@ -31,7 +31,7 @@ import { ROLES, type Role } from './role.ts';
 import { Scheduler } from './schedule.ts';
 import { plannedRuns, sizedCasesOf, waveStopOf, type WaveStop } from './score/index.ts';
 import { selectCases } from './select.ts';
-import { judgeOf, resolveSettings } from './settings.ts';
+import { AgentSettings, resolveSettings } from './settings.ts';
 import { copyStarts } from './starts.ts';
 import { RateLimitedError, stopOf } from './stop.ts';
 import { Store } from './store.ts';
@@ -205,11 +205,15 @@ async function startHarness(
 		codeDigests,
 		preparePin,
 	}: SharedRun,
-	harness: Harness,
+	harness: ConfigExport['harness'][number],
 	cases: readonly Case[],
 ) {
-	const judgeHarness = judgeOf(harness);
-	const [run, judge] = await Promise.all([harness.version(), judgeHarness.version()]);
+	const judgeHarness = harness.judge ?? harness;
+	const version = harness.version();
+	const [run, judge] = await Promise.all([
+		version,
+		judgeHarness === harness ? version : judgeHarness.version(),
+	]);
 	const stop = new AbortController();
 	const halt = AbortSignal.any([signal, failure.signal, stop.signal]);
 	const host = {
@@ -234,6 +238,7 @@ async function startHarness(
 		restore,
 		directory,
 		settings,
+		agentSettings: new AgentSettings(settings.run),
 		runtime: harness.runtime,
 		plugins,
 		digests: observationDigests(plugins.values(), servers.values()),

@@ -19,7 +19,7 @@ import { forEachInPool } from '#run/pool/index.ts';
 import { harnessCopies, prepareSuite, type SuiteSource } from '#run/prepare.ts';
 import { observationDigests } from '#run/reuse.ts';
 import { selectCases } from '#run/select.ts';
-import { resolveSettings } from '#run/settings.ts';
+import { AgentSettings, resolveSettings } from '#run/settings.ts';
 import { copyStarts } from '#run/starts.ts';
 import { Store } from '#run/store.ts';
 import { TemporaryDirectory } from '#run/temporary.ts';
@@ -260,21 +260,21 @@ async function inspect(source: SuiteSource, directory: string, globs: readonly s
 		config.harness.values().map(harness => {
 			const { id } = harness;
 			const own = harnessCopies(plugins, id);
-			const settings = resolveSettings(harness, {
+			const { run, judge } = resolveSettings(harness, {
 				concurrency: config.concurrency,
 				votes: config.judge.votes,
 			});
 			return [
 				id,
 				{
-					settings,
+					agentSettings: new AgentSettings(run),
 					servers,
 					plugins: own,
 					digests: observationDigests(own.values(), servers.values()),
 					starts,
 					store: new Store(source.root, id),
 					codeDigests: checks,
-					judgeDigests: judgeDigests(settings.judge),
+					judgeDigests: judgeDigests(judge),
 					chains: planChains({
 						cases: cases.filter(({ harness }) => harness.has(id)),
 						conditions: CONDITIONS,

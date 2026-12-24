@@ -5,7 +5,7 @@ import { REPORT_VERSION } from '#run/version.ts';
 
 import { latestReport, pickSource, pinnableOf, PinSourceError, type FullSource } from './source.ts';
 
-const SETTINGS = { harness: 'claude', settings: { model: 'opus' } };
+const SETTINGS = { harness: 'claude', runtime: 'claude', settings: { model: 'opus' } };
 const RETAINED = `aa${'0'.repeat(30)}`;
 const LOCAL = `ab${'0'.repeat(30)}`;
 const STARTED = '2026-11-29T00:00:00Z';

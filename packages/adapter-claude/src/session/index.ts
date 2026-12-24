@@ -56,19 +56,9 @@ export interface Sandbox {
 	readonly credentials: Credentials;
 	/** After a rejection, no session of the invocation can succeed. */
 	readonly onRateLimit: (limit: RateLimit) => void;
-	/** What every session of the harness starts from, which the overrides of a session change. */
-	readonly settings: ClaudeSettings;
 	/** The spellings of a path on this machine, which a recording leaves out and restores. */
 	readonly spell: Spell;
 	readonly machine: Machine;
-}
-
-/** The settings of one session: the settings of the harness, then the overrides that `Overrides` checked. */
-export function sessionSettings(
-	{ settings }: Pick<Sandbox, 'settings'>,
-	overrides: Partial<ClaudeSettings>,
-) {
-	return { ...settings, ...overrides };
 }
 
 /**

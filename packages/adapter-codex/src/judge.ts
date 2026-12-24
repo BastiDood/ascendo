@@ -15,11 +15,11 @@ import {
 	codexFor,
 	configureCodex,
 	runTurn,
-	sessionSettings,
 	threadOptions,
 	type CodexEnvironment,
 	type Sandbox,
 } from './session/index.ts';
+import type { CodexVoteSettings } from './settings.ts';
 
 /** All Votes on the same Evidence use the same endpoints and config. */
 export async function prepareJudge(
@@ -66,11 +66,10 @@ interface PreparedJudge {
 
 async function castVote(
 	{ sandbox, environment, cwd, outputSchema }: PreparedJudge,
-	{ prompt, overrides, temp, raw, signal, onTotals }: JudgeRun,
+	{ prompt, settings, temp, raw, signal, onTotals }: JudgeRun<CodexVoteSettings>,
 ) {
-	const settings = sessionSettings(sandbox, overrides);
 	const codex = codexFor(environment, temp);
-	const thread = codex.startThread(threadOptions(settings, cwd, 'read-only'));
+	const thread = codex.startThread(threadOptions(settings, cwd));
 
 	const turn = await runTurn({
 		sandbox,

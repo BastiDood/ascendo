@@ -22,7 +22,7 @@ export {
 } from '@ascendo/reporter';
 
 /** The version of the pin format. */
-export const PIN_VERSION = 3;
+export const PIN_VERSION = 4;
 
 const { shape: SharedInputs } = PinInputs.omit({ definitions: true, observed: true });
 

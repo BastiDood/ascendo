@@ -1,6 +1,7 @@
 import type { StandardJSONSchemaV1, StandardSchemaV1 } from '@standard-schema/spec';
-import type { JsonObject, UnknownRecord } from 'type-fest';
+import type { UnknownRecord } from 'type-fest';
 
+import type { AdapterSettings } from '#contract/config.ts';
 import type { TriggerKind } from '#contract/grade.ts';
 import type { Runtime } from '#contract/runtimes.ts';
 import type { EvidenceGap, ServerTool, SkillRun } from '#contract/trace.ts';
@@ -33,7 +34,9 @@ interface SessionHome {
 }
 
 /** Inputs specific to one agent Session or one Vote. */
-interface SessionRun {
+interface SessionRun<Settings> {
+	/** Effective settings after the Runner applies the overrides for this Session. */
+	readonly settings: Settings;
 	/** A private temporary directory for this Session. The caller removes it. */
 	readonly temp: string;
 	/** The raw log, which the harness writes as the session runs, so that a crash still leaves it. */
@@ -47,11 +50,10 @@ interface SessionRun {
 	readonly onTotals: (totals: Totals) => void;
 }
 
-export interface AgentRun extends SessionHome, SessionRun {
+export interface AgentRun<Settings extends AdapterSettings = AdapterSettings>
+	extends SessionHome, SessionRun<Settings> {
 	readonly servers: readonly ToolServer[];
 	readonly prompt: string;
-	/** The output of the Harness override schema for the Case or Turn. An omitted section gives no overrides. */
-	readonly overrides: JsonObject;
 	/** The plugins under test, each at its read-only copy; none in the baseline condition. */
 	readonly plugins: readonly AgentPlugin[];
 	/** The recorded turn that this session continues. */
@@ -170,13 +172,15 @@ export interface JudgeSetup extends SessionHome {
 	readonly output: StandardJSONSchemaV1;
 }
 
-export interface JudgeRun extends SessionRun {
+export interface JudgeRun<
+	Settings extends AdapterSettings = AdapterSettings,
+> extends SessionRun<Settings> {
 	readonly prompt: string;
-	/** The output of the active Vote override schema. An omitted section gives no overrides. */
-	readonly overrides: JsonObject;
 }
 
-export type CastVote = (run: JudgeRun) => Promise<JudgeOutcome>;
+export type CastVote<Settings extends AdapterSettings = AdapterSettings> = (
+	run: JudgeRun<Settings>,
+) => Promise<JudgeOutcome>;
 
 export interface JudgeOutput {
 	readonly type: 'output';
@@ -225,7 +229,10 @@ export interface SessionIndex {
 	readonly gaps: readonly EvidenceGap[];
 }
 
-export interface HarnessSessions {
+export interface HarnessSessions<
+	Agent extends AdapterSettings = AdapterSettings,
+	Vote extends AdapterSettings = AdapterSettings,
+> {
 	/**
 	 * Reads the formats of the harness into records. The Runner joins them into the transcript. The Runner calls
 	 * it once when a session ends. Nothing reads the formats again after that.
@@ -235,9 +242,9 @@ export interface HarnessSessions {
 		tools: readonly ServerTool[],
 		sink: EvidenceSink,
 	) => Promise<SessionIndex>;
-	readonly agent: (run: AgentRun) => Promise<AgentOutcome>;
+	readonly agent: (run: AgentRun<Agent>) => Promise<AgentOutcome>;
 	/** Prepare database Tools only for the databases supplied in `setup`. Concurrent Votes may come from different Judges. */
-	readonly prepareJudge: (setup: JudgeSetup) => CastVote | Promise<CastVote>;
+	readonly prepareJudge: (setup: JudgeSetup) => CastVote<Vote> | Promise<CastVote<Vote>>;
 	/**
 	 * The secret of the host that the sessions authenticate with. A session can print it. The Runner
 	 * therefore redacts every text that it stores of a session. It never changes a file or a database. The harness redacts its raw log.
@@ -267,8 +274,28 @@ export interface Scheduling {
 	readonly votes: 'first-then-parallel' | 'parallel';
 }
 
-/** Runs the sessions with the tool servers in this process and with its own settings, such as `claude({ model })` from `@ascendo/adapter-claude`. */
-export interface Harness {
+type OverridesOf<T> = string extends keyof T ? AdapterSettings : Partial<T>;
+
+interface Voting<Settings> {
+	readonly settings: Settings;
+	readonly overrides: StandardSchemaV1<unknown, OverridesOf<Settings>>;
+	/** Independent Vote settings when no Judge Harness is selected. */
+	readonly defaults: Settings;
+}
+
+/**
+ * A Suite can list Harnesses with different Session inputs. Only the Runner supplies those
+ * inputs after Discovery checks the settings against the corresponding override schema.
+ */
+export interface HarnessConfig extends Omit<Harness, 'start' | 'judge'> {
+	readonly judge?: HarnessConfig;
+	readonly start: (host: HarnessHost) => HarnessSessions<never, never>;
+}
+
+export interface Harness<
+	Agent extends AdapterSettings = AdapterSettings,
+	Vote extends AdapterSettings = Agent,
+> {
 	/** Omission preserves sequential Runs and a separate first Vote for each Judge. */
 	readonly scheduling?: Scheduling;
 	/** Names the directories of the harness below `.ascendo/` and below the directory of the invocation, such as `claude`. */
@@ -278,15 +305,15 @@ export interface Harness {
 	/** The version that pins what the harness does. A reused session of another version is stale. */
 	readonly version: () => Promise<string>;
 	/** The defaults for cases and turns. The keys, reports, and pins hold these settings. */
-	readonly settings: JsonObject;
+	readonly settings: Agent;
 	/** Checks the section of this harness in the front matter of a case or turn. */
-	readonly overrides: StandardSchemaV1<unknown, JsonObject>;
+	readonly overrides: StandardSchemaV1<unknown, OverridesOf<Agent>>;
 	/** Defaults and accepted overrides for votes when they differ from those of agent sessions. */
-	readonly voting?: Pick<Harness, 'settings' | 'overrides'>;
+	readonly voting?: Voting<Vote>;
 	/** The harness whose sessions vote for the judges; absent when the harness judges its own runs. */
-	readonly judge?: Harness;
+	readonly judge?: Harness<Agent, Vote>;
 	/** Throws when the host lacks the credentials of the harness. */
-	readonly start: (host: HarnessHost) => HarnessSessions;
+	readonly start: (host: HarnessHost) => HarnessSessions<Agent, Vote>;
 	/**
 	 * How the sessions of this harness consume a plugin. Pure: it reads only the files that it gets.
 	 * Discovery calls it for every plugin before any session. It throws `PluginSourceError` for a

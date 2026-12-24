@@ -4,8 +4,8 @@ import type { Writable } from 'type-fest';
 
 import { secretOf } from '#credentials.ts';
 import { exposeServers } from '#servers.ts';
-import { runSession, sessionSettings, type Sandbox, type SessionOptions } from '#session/index.ts';
-import { agentOptions } from '#settings.ts';
+import { runSession, type Sandbox, type SessionOptions } from '#session/index.ts';
+import { agentOptions, type ClaudeSettings } from '#settings.ts';
 
 import { invokedOf } from './invoked.ts';
 import { completeLog, readMissed, type MissedContext, type MissedMessage } from './missed.ts';
@@ -16,7 +16,7 @@ export async function runAgent(
 	sandbox: Sandbox,
 	{
 		prompt,
-		overrides,
+		settings,
 		home,
 		temp,
 		cwd,
@@ -28,10 +28,9 @@ export async function runAgent(
 		raw,
 		signal,
 		onTotals,
-	}: AgentRun,
+	}: AgentRun<ClaudeSettings>,
 ) {
 	await using resources = new AsyncDisposableStack();
-	const { allowedDomains, ...settings } = sessionSettings(sandbox, overrides);
 	const options: Writable<SessionOptions['options']> = {
 		...agentOptions(settings),
 		cwd,
@@ -59,7 +58,9 @@ export async function runAgent(
 		raw,
 		onTotals,
 	};
-	if (typeof allowedDomains !== 'undefined') run.allowedDomains = allowedDomains;
+	if (typeof settings.allowedDomains !== 'undefined') {
+		run.allowedDomains = settings.allowedDomains;
+	}
 	if (typeof continues !== 'undefined') run.context = movedWorkspace(continues.places, cwd);
 
 	const session = await runSession(run);

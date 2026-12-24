@@ -1,8 +1,6 @@
 import { AscendoError } from '@ascendo/core';
 import type { Harness } from '@ascendo/core/harness';
 
-import { judgeOf } from '#run/settings.ts';
-
 /** Two harnesses of `+config.ts` share an ID, which names their directories and their front matter sections. */
 export class DuplicateHarnessError extends AscendoError {
 	override readonly name = 'DuplicateHarnessError';
@@ -48,15 +46,17 @@ export class ConflictingJudgeHarnessError extends AscendoError {
 	}
 }
 
+export type HarnessSection = Pick<Harness, 'id' | 'overrides'>;
+
 /** The Judge Harnesses whose sections the front matter of a Judge can hold. */
 export function judgesOf(harnesses: readonly Harness[]) {
-	const byId = new Map<string, Harness>();
+	const byId = new Map<string, HarnessSection>();
 	for (const harness of harnesses) {
-		const judge = judgeOf(harness);
-		const voting = { ...judge, ...judge.voting };
-		const previous = byId.getOrInsert(judge.id, voting);
-		if (previous.overrides !== voting.overrides) {
-			throw new ConflictingJudgeHarnessError(judge.id);
+		const { id, voting, overrides } = harness.judge ?? harness;
+		const schema = voting?.overrides ?? overrides;
+		const previous = byId.getOrInsert(id, { id, overrides: schema });
+		if (previous.overrides !== schema) {
+			throw new ConflictingJudgeHarnessError(id);
 		}
 	}
 	return byId.values().toArray();

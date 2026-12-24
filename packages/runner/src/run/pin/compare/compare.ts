@@ -104,8 +104,12 @@ function matchedOf<Case extends PinCase>(pinnedCases: Pin['cases'], cases: reado
 }
 
 function changesOf(
-	{ versions: pinnedVersions, plugins: pinnedPlugins, run: { settings: pinned } }: Pin,
-	{ versions, plugins, run: { settings: running } }: PinInputs,
+	{
+		versions: pinnedVersions,
+		plugins: pinnedPlugins,
+		run: { runtime: previous, settings: pinned },
+	}: Pin,
+	{ versions, plugins, run: { runtime, settings: running } }: PinInputs,
 ) {
 	const changes: PinChange[] = [];
 	for (const condition of CONDITIONS) {
@@ -127,6 +131,10 @@ function changesOf(
 		if (pinnedPlugins[name] !== plugins[name]?.full) {
 			changes.push({ input: 'plugin', name });
 		}
+	}
+
+	if (previous !== runtime) {
+		changes.push({ input: 'setting', key: 'runtime', from: previous, to: runtime });
 	}
 
 	const keys = new Set([...Object.keys(pinned), ...Object.keys(running)]);

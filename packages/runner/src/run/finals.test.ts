@@ -2,9 +2,8 @@ import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { create } from 'node:vfs';
 
-import type { WorkspaceChange } from '@ascendo/core';
+import type { AdapterSettings, WorkspaceChange } from '@ascendo/core';
 import { and, file, files as selectedFiles, not } from '@ascendo/core/presets';
-import type { JsonObject } from 'type-fest';
 import { expect, test } from 'vitest';
 
 import type { Start } from './chain.ts';
@@ -120,7 +119,7 @@ function turnStart(recorded: StoredEntry, origin: Start) {
 				id: 'ask',
 				conversation,
 				prompt: '',
-				overrides: new Map<string, JsonObject>(),
+				overrides: new Map<string, AdapterSettings>(),
 				plugins: [],
 				world: [],
 				directory: 'setup/ask',

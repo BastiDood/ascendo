@@ -1,4 +1,4 @@
-import type { JsonObject, JsonValue } from 'type-fest';
+import type { JsonValue } from 'type-fest';
 import { z } from 'zod';
 
 import { ComparisonDecision } from './comparisons.ts';
@@ -22,10 +22,14 @@ export type { Trigger } from './summaries.ts';
 const Strings = z.array(z.string()).readonly();
 const Digests = z.record(z.string(), z.string());
 const Value: z.ZodType<JsonValue> = z.json();
-const SettingsValues: z.ZodType<JsonObject> = z.record(z.string(), Value);
+const SettingsValues = z.record(z.string(), z.json());
 
 /** What the report gives of the settings of an Invocation. */
-export const HarnessSettings = z.strictObject({ harness: z.string(), settings: SettingsValues });
+export const HarnessSettings = z.strictObject({
+	harness: z.string(),
+	runtime: z.string(),
+	settings: SettingsValues,
+});
 export type HarnessSettings = Readonly<z.infer<typeof HarnessSettings>>;
 
 const Settings = z.strictObject({
@@ -461,7 +465,7 @@ export function checkTally({
 
 export type PinComparison = Readonly<z.infer<typeof PinComparison>>;
 /** The current saved report format. */
-export const REPORT_VERSION = 7;
+export const REPORT_VERSION = 8;
 
 const Mode = z.enum(['lite', 'full']);
 export type Mode = z.infer<typeof Mode>;

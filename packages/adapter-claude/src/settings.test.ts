@@ -1,39 +1,30 @@
 import { describe, expect, test } from 'vitest';
 
 import { claude } from './index.ts';
-import { sessionSettings } from './session/index.ts';
 import { agentOptions, checkTools } from './settings.ts';
 
-describe('built-ins of Claude Code', () => {
-	test('allows online access at the Suite or Case level', () => {
-		expect.assertions(4);
-		const harness = claude({ model: 'm', allowedDomains: null });
-		expect(sessionSettings(harness, {})).toMatchObject({ allowedDomains: null });
-		expect(sessionSettings(harness, { allowedDomains: [] })).toMatchObject({
-			allowedDomains: [],
-		});
-		const offline = claude({ model: 'm' });
-		expect(sessionSettings(offline, { allowedDomains: null })).toMatchObject({
-			allowedDomains: null,
-		});
-		expect(() => harness.voting.overrides.parse({ allowedDomains: null })).toThrow(
-			'allowedDomains',
-		);
+describe(claude, () => {
+	test('supplies independent Agent and Vote defaults without options', () => {
+		expect.assertions(3);
+		const { settings, voting } = claude();
+		expect(settings).toStrictEqual({ model: 'claude-sonnet-5-6', effort: 'medium' });
+		expect(voting.settings).toStrictEqual({ model: 'claude-haiku-5-5', effort: 'low' });
+		expect(voting.defaults).toStrictEqual({ model: 'claude-haiku-5-5', effort: 'low' });
 	});
 
-	test('replaces shell hosts independently of Votes', () => {
-		expect.assertions(6);
-		const harness = claude({ model: 'm', allowedDomains: ['registry.npmjs.org'] });
-		const { allowedDomains: inherited } = sessionSettings(harness, {});
-		const { allowedDomains: replaced } = sessionSettings(
-			harness,
-			harness.overrides.parse({ allowedDomains: ['EXAMPLE.ORG'] }),
-		);
-		const { allowedDomains: offline } = sessionSettings(harness, { allowedDomains: [] });
-		expect(inherited).toStrictEqual(['registry.npmjs.org']);
-		expect(replaced).toStrictEqual(['example.org']);
-		expect(offline).toStrictEqual([]);
-		expect(harness.voting.settings).toStrictEqual({ model: 'm' });
+	test('applies explicit options to the Agent and selected Judge', () => {
+		expect.assertions(3);
+		const options = { model: 'opus', effort: 'high', maxTurns: 7 } as const;
+		const { settings, voting } = claude({ ...options, tools: [], allowedDomains: null });
+		expect(settings).toStrictEqual({ ...options, tools: [], allowedDomains: null });
+		expect(voting.settings).toStrictEqual(options);
+		expect(voting.defaults).toStrictEqual({ model: 'claude-haiku-5-5', effort: 'low' });
+	});
+
+	test('normalizes shell hosts for the Agent only', () => {
+		expect.assertions(3);
+		const harness = claude({ allowedDomains: ['EXAMPLE.ORG'] });
+		expect(harness.settings.allowedDomains).toStrictEqual(['example.org']);
 		expect(() => harness.voting.overrides.parse({ allowedDomains: [] })).toThrow(
 			'allowedDomains',
 		);
@@ -42,37 +33,34 @@ describe('built-ins of Claude Code', () => {
 		);
 	});
 
-	test('replaces the exclusions of the harness without pre-approving a call', () => {
+	test('selects or excludes built-ins without pre-approving a call', () => {
 		expect.assertions(4);
 
 		const harness = claude({ model: 'sonnet', tools: { except: ['WebSearch', 'WebFetch'] } });
-		const tools = ['Skill', 'Read', 'WebSearch'];
+		const tools = ['Skill', 'Read', 'WebSearch'] as const;
 		expect(
-			agentOptions(sessionSettings(harness, harness.overrides.parse({ tools }))),
+			agentOptions({ model: 'sonnet', effort: 'medium', tools: [...tools] }),
 		).toStrictEqual({
 			model: 'sonnet',
+			effort: 'medium',
 			tools,
 		});
-		expect(agentOptions(sessionSettings(harness, {}))).toStrictEqual({
+		expect(agentOptions(harness.settings)).toStrictEqual({
 			model: 'sonnet',
+			effort: 'medium',
 			disallowedTools: ['WebSearch', 'WebFetch'],
 		});
-		expect(harness.voting.settings).toStrictEqual({ model: 'sonnet' });
+		expect(harness.voting.settings).toStrictEqual({ model: 'sonnet', effort: 'low' });
 		expect(() => harness.voting.overrides.parse({ tools })).toThrow('tools');
 	});
 
 	test('distinguishes no built-ins from the default set', () => {
 		expect.assertions(3);
 
-		const harness = claude({ model: 'sonnet', tools: ['WebSearch'] });
-		expect(agentOptions(sessionSettings(harness, { tools: [] }))).toStrictEqual({
-			model: 'sonnet',
-			tools: [],
-		});
-		expect(agentOptions(sessionSettings(harness, { tools: 'default' }))).toStrictEqual({
-			model: 'sonnet',
-		});
-		expect(agentOptions({ model: 'sonnet' })).toStrictEqual({ model: 'sonnet' });
+		const settings = { model: 'sonnet', effort: 'medium' } as const;
+		expect(agentOptions({ ...settings, tools: [] })).toStrictEqual({ ...settings, tools: [] });
+		expect(agentOptions({ ...settings, tools: 'default' })).toStrictEqual(settings);
+		expect(agentOptions(settings)).toStrictEqual(settings);
 	});
 
 	test('accepts only built-in names and no permission rules', () => {

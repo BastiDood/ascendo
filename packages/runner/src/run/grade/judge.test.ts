@@ -37,7 +37,7 @@ describe('judge votes', () => {
 
 describe('judge settings resolution', () => {
 	test('selects the active Harness overrides and omits scoring and enforcement from Votes', () => {
-		expect.assertions(5);
+		expect.assertions(7);
 
 		const judge = {
 			id: 'fruits',
@@ -60,19 +60,26 @@ describe('judge settings resolution', () => {
 			rubric: 'Is it ripe?',
 		} satisfies Judge;
 
-		const claude = judgeDigests({ harness: 'claude', settings: {} });
-		const codex = judgeDigests({ harness: 'codex', settings: {} });
+		const claude = judgeDigests({ harness: 'claude', runtime: 'claude', settings: {} });
+		const codex = judgeDigests({ harness: 'codex', runtime: 'codex', settings: {} });
 		const { ballot, digest } = claude.get(judge);
 		const { ballot: other, digest: otherDigest } = codex.get(judge);
 		expect(ballot).toMatchObject({
-			overrides: { effort: 'high' },
+			settings: { effort: 'high' },
 			votes: 3,
 		});
 		expect(other).toMatchObject({
-			overrides: {},
+			settings: {},
 			votes: 3,
 		});
 		expect(otherDigest).not.toBe(digest);
+
+		const defaults = { harness: 'claude', runtime: 'claude', settings: { effort: 'low' } };
+		const { digest: shadowed } = judgeDigests(defaults).get(judge);
+		const { digest: switched } = judgeDigests({ ...defaults, runtime: 'codex' }).get(judge);
+		expect(shadowed).toBe(digest);
+		expect(switched).not.toBe(digest);
+
 		const changed = {
 			...judge,
 			frontMatter: {
@@ -103,7 +110,7 @@ describe('judge settings resolution', () => {
 
 	test('computes each digest once and changes it with the rubric', () => {
 		expect.assertions(2);
-		const judges = judgeDigests({ harness: 'stub', settings: {} });
+		const judges = judgeDigests({ harness: 'stub', runtime: 'stub', settings: {} });
 		const judge = {
 			id: 'answer.md',
 			frontMatter: {
