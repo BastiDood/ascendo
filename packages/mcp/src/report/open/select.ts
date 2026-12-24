@@ -14,16 +14,14 @@ export interface DefaultReport {
  * @param ids Local report IDs from newest to oldest.
  * @param pin Report ID of the current Pin.
  */
-export function defaultReport(
-	harness: string,
-	ids: readonly string[],
-	pin?: string,
-): DefaultReport {
-	if (typeof pin !== 'undefined' && ids.includes(pin)) return { id: pin };
-
-	const { value: latest } = ids.values().next();
+export function defaultReport(harness: string, ids: Iterable<string>, pin?: string): DefaultReport {
+	const reports = Iterator.from(ids);
+	const { value: latest } = reports.next();
 	if (typeof latest === 'undefined') {
 		throw new AscendoError(`No local reports for \`${harness}\`. Run an evaluation first.`);
 	}
-	return typeof pin === 'undefined' ? { id: latest } : { id: latest, missingPin: pin };
+	if (typeof pin === 'undefined') return { id: latest };
+	return latest === pin || reports.some(id => id === pin)
+		? { id: pin }
+		: { id: latest, missingPin: pin };
 }

@@ -72,7 +72,7 @@ export function registerOpenReport(
 				typeof id === 'undefined'
 					? defaultReport(
 							harness,
-							files.map(({ id }) => id),
+							files.values().map(({ id }) => id),
 							pin,
 						)
 					: { id };
