@@ -8,9 +8,10 @@ import {
 	type SettingChange,
 } from '@ascendo/reporter';
 import { Pill } from '@ascendo/ui/pill.tsx';
-import { PopoverButton, PopoverPanel } from '@ascendo/ui/popover.tsx';
+import { PopoverButton, PopoverPanel, POPOVER_HEADING } from '@ascendo/ui/popover.tsx';
 import { Value } from '@ascendo/ui/value.tsx';
 import { For, Show } from 'solid-js';
+import { cn } from 'tailwind-variants';
 import type { JsonValue } from 'type-fest';
 
 import { DateTime } from '#render/page/date-time.tsx';
@@ -116,52 +117,47 @@ function ListChange({ change: { key, from, to } }: { change: SettingChange }) {
 	const label = key === 'allowedDomains' ? 'Allowed Domains' : setting;
 
 	return (
-		<details class="group/setting order-last min-w-0 basis-full rounded-md border wrap-anywhere">
-			<summary class="flex min-h-8 cursor-pointer list-none flex-wrap items-center gap-2 bg-muted/40 px-2 py-1 text-muted-foreground select-none hover:bg-muted/60">
-				<span class="flex w-4 shrink-0">
-					<span class="icon-[lucide--chevron-right] group-open/setting:hidden" />
-					<span class="hidden icon-[lucide--chevron-down] group-open/setting:inline-block" />
-				</span>
-				<span class="min-w-0 font-semibold text-foreground" title={setting}>
-					{label}
-				</span>
-				<span class="ml-auto flex">
-					<Pill compact kind="Count" tone="neutral">
-						<InputShift
-							from={Array.isArray(from) ? formatCount(from.length) : from}
-							to={Array.isArray(to) ? formatCount(to.length) : to}
-						/>
-					</Pill>
-				</span>
+		<details class="group/setting order-last min-w-0 basis-full wrap-anywhere only:-mt-3 last-of-type:not-open:-mb-3">
+			<summary
+				class={cn(
+					POPOVER_HEADING,
+					'-mx-3 flex cursor-pointer list-none items-center gap-2 border-t select-none hover:bg-muted/60',
+				)}
+				title={setting}
+			>
+				<span class="icon-[lucide--chevron-right] shrink-0 text-muted-foreground group-open/setting:rotate-90" />
+				{label}
 			</summary>
-			<div class="grid grid-cols-[minmax(0,1fr)_1px_minmax(0,1fr)] items-start gap-x-3 gap-y-2 border-t p-3">
-				<span class="text-muted-foreground">Pin</span>
-				<span aria-hidden="true" class="row-span-2 self-stretch bg-border" />
-				<span class="text-muted-foreground">Current</span>
-				<InputShift from={from} to={to} columns />
-			</div>
+			<table class="mt-2 w-full table-fixed text-xs">
+				<thead class="border-b">
+					<tr class="h-7 text-center *:font-semibold">
+						<th scope="col">Pin</th>
+						<th scope="col">Current</th>
+					</tr>
+				</thead>
+				<tbody>
+					<tr class="align-top *:pt-2">
+						<td class="border-r border-border/60 pr-2 text-muted-foreground">
+							<ShiftValue value={from} />
+						</td>
+						<td class="pl-2">
+							<ShiftValue value={to} />
+						</td>
+					</tr>
+				</tbody>
+			</table>
 		</details>
 	);
 }
 
 /** A pinned value, receding, then the current one, standing out. */
-function InputShift({
-	from,
-	to,
-	columns,
-}: {
-	from: JsonValue | undefined;
-	to: JsonValue | undefined;
-	columns?: boolean;
-}) {
+function InputShift({ from, to }: { from: JsonValue | undefined; to: JsonValue | undefined }) {
 	return (
 		<>
 			<span class="text-muted-foreground">
 				<ShiftValue value={from} />
 			</span>
-			<Show when={columns !== true}>
-				<span class="icon-[lucide--arrow-right] text-muted-foreground" />
-			</Show>
+			<span class="icon-[lucide--arrow-right] text-muted-foreground" />
 			<span class="font-semibold text-foreground">
 				<ShiftValue value={to} />
 			</span>
@@ -171,6 +167,5 @@ function InputShift({
 
 function ShiftValue({ value }: { value: JsonValue | undefined }) {
 	if (typeof value === 'undefined') return 'Default';
-	if (value === null) return <code>null</code>;
-	return Array.isArray(value) && value.length === 0 ? <code>[]</code> : <Value value={value} />;
+	return value === null ? <code>null</code> : <Value value={value} />;
 }
