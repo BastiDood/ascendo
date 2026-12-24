@@ -269,13 +269,13 @@ export function Outcome({ run }: { run: RunRecord }) {
 	switch (run.status) {
 		case 'interrupted':
 			return (
-				<span class={cn('inline-flex', OUTCOME_INTERRUPTED_TEXT)}>
+				<span class={cn('inline-flex items-center align-middle', OUTCOME_INTERRUPTED_TEXT)}>
 					<Icon class={OUTCOME_INTERRUPTED_ICON} label="A stop cut this attempt off." />
 				</span>
 			);
 		case 'errored':
 			return (
-				<span class={cn('inline-flex', OUTCOME_ERRORED_TEXT)}>
+				<span class={cn('inline-flex items-center align-middle', OUTCOME_ERRORED_TEXT)}>
 					<Icon
 						class={OUTCOME_ERRORED_ICON}
 						label={['The session errored.', ...run.session.errors].join(' ')}

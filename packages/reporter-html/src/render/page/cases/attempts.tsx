@@ -116,13 +116,13 @@ export function Attempts({ id, row }: AttemptsProps) {
 											<Show when={index() === 0}>
 												<FacetCell span={facet.runs.length}>
 													<span class="flex items-center gap-2">
-														{conditionLabel(facet.condition)}
 														<ReuseIcon
 															condition={facet.condition}
 															reuse={
 																row.summary.reuse[facet.condition]
 															}
 														/>
+														{conditionLabel(facet.condition)}
 													</span>
 												</FacetCell>
 											</Show>
@@ -259,7 +259,7 @@ function AttemptRow({ columns, id, run, expected, lead }: AttemptRowProps) {
 			class={cn(
 				FACET_ROW,
 				ATTEMPT_COLUMN,
-				'@max-2xl/detail:*:justify-center @max-2xl/detail:[&>th]:border-0 @max-2xl/detail:[&>th]:p-0 @max-2xl/detail:[&>th]:min-h-0 @max-2xl/detail:[&>td:first-of-type]:items-start',
+				'@max-2xl/detail:*:justify-center @max-2xl/detail:[&>th]:border-0 @max-2xl/detail:[&>th]:p-0 @max-2xl/detail:[&>th]:min-h-0',
 			)}
 		>
 			{lead}

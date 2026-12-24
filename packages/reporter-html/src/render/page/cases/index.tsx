@@ -545,7 +545,7 @@ function CaseLine({
 					<span
 						class={cn(
 							CACHE,
-							'case-cache flex justify-center @max-case-table:justify-self-end @max-xs:[grid-area:1/3] @xs:@max-xl:[grid-area:1/4] @xl:@max-2xl:[grid-area:1/3] @2xl:@max-case-table:[grid-area:1/5]',
+							'case-cache flex items-center justify-center @max-case-table:justify-self-end @max-xs:[grid-area:1/3] @xs:@max-xl:[grid-area:1/4] @xl:@max-2xl:[grid-area:1/3] @2xl:@max-case-table:[grid-area:1/5]',
 						)}
 					>
 						<ReuseIcon
@@ -651,7 +651,7 @@ function CostShift({ from, to }: { from: number | null; to: number | null }) {
 /** One cell for each attempt of a condition, colored by its score. */
 function RunStrip({ runs }: { runs: readonly RunRecord[] }) {
 	return (
-		<span class="flex min-h-2.5 max-w-42 flex-wrap gap-0.5">
+		<span class="flex min-h-2.5 max-w-42 flex-wrap items-center gap-0.5">
 			<For each={runs}>{run => <RunCell run={run} />}</For>
 		</span>
 	);
