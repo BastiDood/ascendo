@@ -137,6 +137,7 @@ When you adapt this handler to your own server, preserve the contract the agent 
 4. **Never throw for an expected failure.** If a handler throws, the whole `asc run` stops. Return `error(...)` for a missing row or a rejected request.
 5. **Write stateless handlers.**
    - Given the same input, call number, and starting database state, return the same result and make the same database changes.
+   - Define tables, indexes, and triggers in `+schema.ts` or `+schema.sql` before the first call. Handlers may query and change rows, use transactions, and use savepoints. SQLite rejects schema changes, database attachments, and all `PRAGMA` statements except `data_version` during calls.
    - Store all state shared across calls in `db`. Select the adapter with `database` in `+config.ts` or omit it to use raw SQLite.
    - Never read or write mutable globals in the handler or its imports. Keep module initialization free of side effects. Concurrent sessions share modules. A recording restores the database but cannot restore a global variable.
    - Use `call.attempt` for the call number. Store any other counters in `db`. Do not depend on the system clock or random values.
