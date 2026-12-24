@@ -1,7 +1,7 @@
 import { type GradeContext, AscendoError } from '@ascendo/core';
 
 import type { Condition } from '#run/condition.ts';
-import type { Case, CodeCheck } from '#run/discover/index.ts';
+import type { CodeCheck } from '#run/discover/index.ts';
 import type { CheckGrade, JudgeGrade, GraderOutcome } from '#run/score/index.ts';
 
 import { judge, type Ballot, type JudgeContext } from './judge.ts';
@@ -73,31 +73,29 @@ export async function castJudge(run: GradedRun, judging: JudgeContext, id: strin
 	);
 }
 
-export type GradeResult =
-	| Omit<CheckGrade, 'weight' | 'zeroOnFailure'>
-	| Omit<JudgeGrade, 'weight' | 'zeroOnFailure'>;
+type Settings = Pick<GraderOutcome, 'weight' | 'zeroOnFailure'>;
+type CheckResult = Omit<CheckGrade, keyof Settings>;
+type JudgeResult = Omit<JudgeGrade, keyof Settings>;
+export type GradeResult = CheckResult | JudgeResult;
 
-/** Apply the current Case settings even when the Store supplied the results. */
-export function caseGrades(
-	{ graders, judges }: Pick<Case, 'graders' | 'judges'>,
-	results: readonly GradeResult[],
-) {
-	const settings = new Map<string, Pick<GraderOutcome, 'weight' | 'zeroOnFailure'>>();
-	for (const { id, grader } of graders) settings.set(id, grader);
+interface CaseCheck extends CheckResult {
+	readonly settings: Settings;
+}
 
-	for (const { id, frontMatter } of judges) settings.set(id, frontMatter);
+interface CaseJudge extends JudgeResult {
+	readonly settings: Settings;
+}
 
-	const outcomes: GraderOutcome[] = [];
-	for (const result of results) {
-		const scoring = settings.get(result.id);
-		if (typeof scoring === 'undefined') {
-			throw new AscendoError(`No Case settings for Grader \`${result.id}\`.`);
-		}
-
-		const { weight, zeroOnFailure } = scoring;
-		outcomes.push({ ...result, weight, zeroOnFailure });
+/** Apply the current Case settings even when the Store supplied the result. */
+export function caseGrades(results: readonly (CaseCheck | CaseJudge)[]) {
+	const grades: GraderOutcome[] = [];
+	for (const {
+		settings: { weight, zeroOnFailure },
+		...result
+	} of results) {
+		grades.push({ ...result, weight, zeroOnFailure });
 	}
-	return outcomes;
+	return grades;
 }
 
 /** A stop rejects `task` with the reason of `signal`. The Grader did not fail then. */

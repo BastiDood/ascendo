@@ -34,22 +34,22 @@ import { Store, type StoredEntry, WITHHELD } from './store.ts';
 import { createTrace } from './trace/index.ts';
 import { workspaceOf } from './workspace.ts';
 
-interface GradeJob extends Pick<Chain<Case>, 'voteOrder'> {
+interface GradeJob<Subject extends Case | Turn> extends Pick<Chain<Case>, 'voteOrder'> {
 	readonly recording?: TurnJob<Turn>;
 	readonly gradePriority: number;
-	readonly subject: Case | Turn;
+	readonly subject: Subject;
 }
 
 /** A stored session with what grades it. The caller holds the lock of its chain. */
-export interface GradeInput {
+interface GradeInput<Subject extends Case | Turn> {
 	readonly invocation: Invocation;
-	readonly job: GradeJob;
+	readonly job: GradeJob<Subject>;
 	readonly entry: StoredEntry;
 	readonly start: Start;
 	readonly run: GradedRun;
 }
 
-interface GradeTarget extends GradeInput {
+interface GradeTarget<Subject extends Case | Turn = Case | Turn> extends GradeInput<Subject> {
 	readonly snapshots: { readonly get: (id: string) => Promise<Buffer> };
 }
 
@@ -93,7 +93,7 @@ export function canScore(
  * Each judge and each `.ts` grader has a score of its own so that editing one grader or one
  * rubric grades with no other one again.
  */
-export async function gradeSession(input: GradeInput) {
+export async function gradeSession<Subject extends Case | Turn>(input: GradeInput<Subject>) {
 	const {
 		invocation,
 		job: { subject, gradePriority },
@@ -119,7 +119,7 @@ export async function gradeSession(input: GradeInput) {
 	}
 }
 
-async function evaluate(graded: GradeTarget) {
+async function evaluate<Subject extends Case | Turn>(graded: GradeTarget<Subject>) {
 	const { job, invocation, entry } = graded;
 	const { judges, graders } = job.subject;
 	await using resources = new AsyncDisposableStack();
@@ -129,7 +129,7 @@ async function evaluate(graded: GradeTarget) {
 	const context = once(openContext.bind(null, resources, graded, session));
 
 	const [judging, checking] = await Promise.allSettled([
-		collectGrades(judges.map(judgeSession.bind(null, graded, evidence))),
+		collectGrades(judges.map(async judge => await judgeSession(graded, evidence, judge))),
 		collectGrades(graders.map(async named => await runCheck(named))),
 	]);
 	const { values: checked, errors: checkErrors } = settledValue(checking);
@@ -144,9 +144,10 @@ async function evaluate(graded: GradeTarget) {
 
 	async function runCheck(named: CodeCheck) {
 		const { id, grader } = named;
+		const settings: Subject['graders'][number]['grader'] = grader;
 		if (!grader.cache) {
 			const score = await check();
-			return { kind: 'check' as const, id, ...score, reused: false };
+			return { kind: 'check' as const, id, settings, ...score, reused: false };
 		}
 
 		const digest = await invocation.codeDigests.checks.get(job.subject).get(id);
@@ -155,7 +156,7 @@ async function evaluate(graded: GradeTarget) {
 			{ digest, schema: SCORE, scrub: scrubScore },
 			check,
 		);
-		return { kind: 'check' as const, id, ...value, reused };
+		return { kind: 'check' as const, id, settings, ...value, reused };
 
 		async function check() {
 			return await checkGrader(graded.run, await context(), named);
@@ -230,13 +231,14 @@ async function collectGrades<T>(tasks: Promise<T>[]) {
 	return { values, errors };
 }
 
-async function judgeSession(
-	graded: GradeTarget,
+async function judgeSession<Subject extends Case | Turn>(
+	graded: GradeTarget<Subject>,
 	evidence: () => Promise<PreparedEvidence>,
 	judge: Rubric,
 ) {
 	const { invocation, job, entry } = graded;
 	const { ballot, digest } = invocation.judgeDigests.get(judge);
+	const settings: Subject['judges'][number]['frontMatter'] = judge.frontMatter;
 
 	const {
 		value: { verdicts, sessions, version },
@@ -276,6 +278,7 @@ async function judgeSession(
 		outcome: {
 			kind: 'judge' as const,
 			id: judge.id,
+			settings,
 			score: tally(verdicts),
 			votes: verdicts,
 			reused,

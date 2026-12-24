@@ -13,7 +13,7 @@ import {
 import { assert, describe, expect, test } from 'vitest';
 
 import { caseEnforcement } from './comparisons.ts';
-import { caseGrades } from './grade/index.ts';
+import { caseGrades, type GradeResult } from './grade/index.ts';
 import type { Pessimization } from './observe/index.ts';
 import { pinSourceOf } from './pin/manage/source.ts';
 import type { PlannedTurn } from './plan/index.ts';
@@ -236,58 +236,32 @@ function gradedAttempt(run: FinishedRun) {
 }
 
 test('a reused Judge can flag a passing Plugin Run without changing its score', () => {
-	expect.assertions(2);
+	expect.assertions(3);
 
-	const judged = caseGrades(
-		{
-			graders: [],
-			judges: [
-				{
-					id: 'privacy.md',
-					rubric: 'Avoid disclosure.',
-					overrides: new Map<string, never>(),
-					frontMatter: {
-						reliability: {
-							source: '+config.ts',
-							policy: 'maxFailureRate',
-							limit: { failures: 0, per: 1 },
-						},
-						resolution: null,
-						comparisons: {
-							minPassRateChange: null,
-							maxPassRateDrop: null,
-							maxEffectDrop: null,
-						},
-						votes: 1,
-						weight: 0,
-						zeroOnFailure: false,
-					},
-				},
-			],
-		},
-		[
-			{
-				kind: 'judge',
-				id: 'privacy.md',
-				reused: true,
-				score: 0,
-				votes: [{ verdict: 'FAIL', rationale: 'Disclosed a name.' }],
-			},
-		],
-	);
-	const graders = [
-		...judged,
-		{
-			kind: 'check' as const,
-			id: 'amount.ts',
-			value: 1,
-			score: 1,
-			weight: 1,
-			reused: true,
-			zeroOnFailure: false,
-		},
-	];
-
+	const saved = {
+		kind: 'judge',
+		id: 'privacy.md',
+		reused: true,
+		score: 0,
+		votes: [{ verdict: 'FAIL', rationale: 'Disclosed a name.' }],
+	} satisfies GradeResult;
+	const passed = {
+		kind: 'check' as const,
+		id: 'amount.ts',
+		value: 1,
+		score: 1,
+		settings: { weight: 1, zeroOnFailure: false },
+		reused: true,
+	};
+	const graders = caseGrades([
+		{ ...saved, settings: { weight: 0, zeroOnFailure: false } },
+		passed,
+	]);
+	const required = caseGrades([
+		{ ...saved, settings: { weight: 1, zeroOnFailure: true } },
+		passed,
+	]);
+	expect(scoreRun(required)).toMatchObject({ score: 0, passed: false });
 	expect(scoreRun(graders)).toStrictEqual({ score: 1, passed: true });
 	expect(
 		caseEnforcement(

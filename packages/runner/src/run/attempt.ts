@@ -280,7 +280,7 @@ async function finishRun(
 	}
 
 	const { session, versions: ran, triggers } = entry.session;
-	const graders = caseGrades(evalCase, results);
+	const graders = caseGrades(results);
 	const { score, passed } = scoreRun(graders);
 	const versions = { run: ran, judge: judgeVersions } satisfies RunVersions;
 
