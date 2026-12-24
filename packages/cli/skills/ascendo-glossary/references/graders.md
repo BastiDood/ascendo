@@ -240,9 +240,9 @@ const check = tool('lookup').withInput(input).requested;
 
 ## Judges
 
-A `.md` Grader is a Judge. Its body is the rubric. A model grades the Run against the rubric in a read-only Session. Each Vote can inspect `+transcript.jsonl` and the final Workspace in `+workspace/`. Line two of `+evidence.md` holds a JSON index of the Session, agents, and gaps. The Markdown body describes the fields. The Judge gets the rules of [Order](#order) in its instructions.
+A `.md` Grader is a Judge. Its body is the rubric. A model grades the Run against the rubric in a read-only Session. Each Vote can inspect `+transcript.jsonl` and the final Workspace in `+workspace/`. The front matter of `+evidence.md` holds a JSON index of the Session, agents, and gaps. The Markdown body describes the fields. The Judge gets the rules of [Order](#order) in its instructions.
 
-A Judge can inspect each connected Fake Server with two read-only Tools. `describe_database` supplies generated definitions and authored SQL comments. `query_database` runs one SQLite query against the final snapshot, including changes from earlier Turns. Neither Tool requires a shell or an installed interpreter. The Judge can use a Tool error to correct the call and retry. A failed query does not prove that a row is absent. Ask the Judge to cite the relevant rows when the rubric depends on persisted state. Use a Code Grader for exact row checks.
+A Judge can inspect a connected Fake Server when `+schema.ts` generates nonblank SQL or `+schema.sql` contains nonblank text. SQL comments count. Without a qualifying Fake Server the Judge receives neither database Tool. `describe_database` supplies generated definitions and authored SQL comments. `query_database` runs one SQLite query against the final snapshot, including changes from earlier Turns. Neither Tool requires a shell or an installed interpreter. The Judge can use a Tool error to correct the call and retry. A failed query does not prove that a row is absent. Ask the Judge to cite the relevant rows when the rubric depends on persisted state. Use a Code Grader for exact row checks.
 
 Each Judge inherits the Case's effective `judge.votes`. For example, set `judge: { votes: 5 }` in a Group and `votes: 1` in one of its Judges. That Judge casts one Vote per Run. The other Judges inherit five unless their Cases override the Group default.
 
