@@ -1,7 +1,12 @@
-import type { DatabaseAdapter } from '#database.ts';
+import { z } from 'zod';
+
+import type { DatabaseProvider } from '#database.ts';
 import type { Harness } from '#harness/index.ts';
 
 import type { GraderSettings } from './grade.ts';
+
+export const AdapterSettings = z.record(z.string(), z.json());
+export type AdapterSettings = z.infer<typeof AdapterSettings>;
 
 /**
  * Each program of a plugin with the files that running it can read. A program is a script, a file in
@@ -18,7 +23,7 @@ export interface Config {
 	 */
 	readonly harness: readonly Harness[];
 	/** The schema layer of the fake servers. Without one, `db` is a `DatabaseSync` and `+schema.ts` is an error. */
-	readonly database?: DatabaseAdapter;
+	readonly database?: DatabaseProvider;
 	/** The most sessions that run at the same time: agent sessions, judge votes, and turn recordings together. Defaults to 1. */
 	readonly concurrency?: number;
 	/** Validate all selected Recordings before running Cases. A failure stops every Harness. Defaults to false. */

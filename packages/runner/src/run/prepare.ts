@@ -4,7 +4,7 @@ import { Memo } from '@ascendo/adapter/memo';
 
 import { artifactsDirectory } from '#artifacts.ts';
 
-import { digestServer, ImportRecorder } from './digest/index.ts';
+import { digestDatabase, digestServer, ImportRecorder } from './digest/index.ts';
 import { discoverSuite, type DiscoveredPlugin } from './discover/index.ts';
 import type { DigestedServer, ObservedCopy } from './invocation.ts';
 import { pathTrieOf } from './mention/index.ts';
@@ -45,9 +45,13 @@ export async function prepareSuite({ root, suite, source }: SuiteSource, directo
 		join(directory, '+plugins'),
 	);
 	const listings = new Memo(({ tools }: Server) => listTools(tools));
+	const database = digestDatabase(discovered.config.database);
 	const digested = await Promise.all(
 		servers.values().map(async server => {
-			const digests = await digestServer(modules, suite, server, listings.get(server));
+			const digests = await digestServer(modules, suite, server, {
+				catalog: listings.get(server),
+				database,
+			});
 			return [server.id, { server, ...digests } satisfies DigestedServer] as const;
 		}),
 	);

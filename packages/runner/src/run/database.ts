@@ -1,6 +1,6 @@
 import { DatabaseSync, constants } from 'node:sqlite';
 
-import type { DatabaseAdapter, Row, SchemaModule } from '@ascendo/core/database';
+import type { DatabaseProvider, Row, SchemaModule } from '@ascendo/core/database';
 
 const {
 	SQLITE_DELETE,
@@ -34,7 +34,10 @@ export interface DatabaseTemplate {
 }
 
 /** Each Session deserializes a copy. The DDL runs once per Fake Server. */
-export async function createTemplate({ schema, stateful, sql }: Schema, adapter?: DatabaseAdapter) {
+export async function createTemplate(
+	{ schema, stateful, sql }: Schema,
+	adapter?: DatabaseProvider,
+) {
 	// Discovery checked that a server with `+schema.ts` has an adapter.
 	const statements = stateful && typeof adapter !== 'undefined' ? await adapter.ddl(schema) : [];
 
@@ -51,10 +54,10 @@ export async function createTemplate({ schema, stateful, sql }: Schema, adapter?
 
 /** A Fake Server uses the same schema and adapter for its World, Recordings, and read-only copies. */
 export class ServerDatabase {
-	readonly #adapter: DatabaseAdapter | undefined;
+	readonly #adapter: DatabaseProvider | undefined;
 	readonly #schema: SchemaModule;
 
-	constructor(schema: SchemaModule, adapter?: DatabaseAdapter) {
+	constructor(schema: SchemaModule, adapter?: DatabaseProvider) {
 		this.#adapter = adapter;
 		this.#schema = schema;
 	}

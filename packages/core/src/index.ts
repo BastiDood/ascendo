@@ -1,3 +1,4 @@
+export { AdapterSettings } from '#contract/config.ts';
 export type { Config, GroupConfig, PluginReads } from '#contract/config.ts';
 export type {
 	Assertion,

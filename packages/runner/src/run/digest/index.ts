@@ -3,11 +3,20 @@ import { relative, resolve } from 'node:path';
 
 import { Memo } from '@ascendo/adapter/memo';
 import { posixBelow, toPosix } from '@ascendo/adapter/paths';
+import type { DatabaseProvider } from '@ascendo/core/database';
+import type { ToolDefinition } from '@ascendo/core/harness';
 
 import { ifExists, listFiles } from '#run/files.ts';
 import type { ServerFiles } from '#suite/servers.ts';
 
-import { digestEntries, digestSources, digestValue, hashFile, workspaceHashes } from './hash.ts';
+import {
+	digestCatalog,
+	digestEntries,
+	digestSources,
+	digestValue,
+	hashFile,
+	workspaceHashes,
+} from './hash.ts';
 import type { ModuleGraph } from './modules.ts';
 import { HANDLER_SQL_VERSION, serverDigests } from './server.ts';
 
@@ -59,22 +68,34 @@ export async function digestSnapshot(root: string, paths: readonly string[], wor
 	return { digest: digestEntries(entries), hashes };
 }
 
+/** Adapter upgrades alone preserve the digest. Raw SQLite has no adapter. */
+export function digestDatabase(adapter: Pick<DatabaseProvider, 'id' | 'settings'> | undefined) {
+	if (typeof adapter === 'undefined') return null;
+
+	const { id, settings = {} } = adapter;
+	return digestValue({ id, settings });
+}
+
+interface ServerDigestInputs {
+	readonly catalog: readonly ToolDefinition[];
+	readonly database: string | null;
+}
+
 /** Read one snapshot for both the full Pin definition and selective Session reuse. */
 export async function digestServer(
 	modules: ModuleGraph,
 	suite: string,
 	{ id, tools }: Pick<ServerFiles, 'id' | 'tools'>,
-	catalog: readonly unknown[],
+	{ catalog: listing, database }: ServerDigestInputs,
 ) {
 	const root = `+servers/${id}`;
 	const { external, loaded, resolutions } = modules.dependencies(suite, [root]);
 	const entries = await entriesAt(suite, [root, ...external], { loaded });
 	const sources = digestSources(entries, resolutions);
-	// JSON preserves the order of advertised fields and Tools.
-	const listing = JSON.stringify(catalog);
-	const full = digestValue({ catalog: listing, sources, sql: HANDLER_SQL_VERSION });
+	const catalog = digestCatalog(listing);
+	const full = digestValue({ catalog, database, sources, sql: HANDLER_SQL_VERSION });
 	const { common, handlers } = serverDigests(modules, root, tools, entries);
-	return { full, handlers, digest: digestValue({ catalog: listing, common }) };
+	return { full, handlers, digest: digestValue({ catalog, database, common }) };
 }
 
 interface SourceOptions {

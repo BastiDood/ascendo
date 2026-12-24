@@ -2,7 +2,7 @@ import { hash } from 'node:crypto';
 
 import { describe, expect, test } from 'vitest';
 
-import { digestEntries, digestValue, hashFile, workspaceHashes } from './hash.ts';
+import { digestCatalog, digestEntries, digestValue, hashFile, workspaceHashes } from './hash.ts';
 
 const encoder = new TextEncoder();
 
@@ -66,6 +66,23 @@ describe(digestEntries, () => {
 function entry(path: string, text: string) {
 	return { path, hash: hashFile(encoder.encode(text)) };
 }
+
+test('the Tool catalog preserves the order of Tools and schema fields', () => {
+	expect.assertions(2);
+
+	const text = { type: 'string' };
+	const inputSchema = { type: 'object', properties: { title: text, body: text } } as const;
+	const read = { name: 'read', description: 'Read', inputSchema };
+	const write = { name: 'write', description: 'Write', inputSchema };
+	const digest = digestCatalog([read, write]);
+	expect(digestCatalog([write, read])).not.toBe(digest);
+	expect(
+		digestCatalog([
+			{ ...read, inputSchema: { type: 'object', properties: { body: text, title: text } } },
+			write,
+		]),
+	).not.toBe(digest);
+});
 
 describe(digestValue, () => {
 	test('store digests preserve lexical key order and JSON escaping', () => {

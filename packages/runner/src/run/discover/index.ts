@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url';
 
 import { toPosix } from '@ascendo/adapter/paths';
 import { AscendoError } from '@ascendo/core';
-import { SchemaModule, type DatabaseAdapter } from '@ascendo/core/database';
+import { SchemaModule, type DatabaseProvider } from '@ascendo/core/database';
 import type { Harness, PluginFiles } from '@ascendo/core/harness';
 import type { JsonObject, UnknownRecord, Writable } from 'type-fest';
 import { z } from 'zod';
@@ -259,7 +259,7 @@ async function globSuite(suite: string, patterns: readonly string[]) {
 async function loadServer(
 	suite: string,
 	{ id, schema, sql, tools, resources }: ServerFiles,
-	adapter: DatabaseAdapter | undefined,
+	adapter: DatabaseProvider | undefined,
 ) {
 	const [exports, source, catalog, ...loaded] = await Promise.all([
 		typeof schema === 'undefined' ? {} : importModule(suite, schema, SchemaModule),
@@ -636,7 +636,7 @@ interface Links {
 	readonly known: ReadonlySet<string>;
 	readonly fallback: readonly string[];
 	readonly servers: ServerSelection<Server>;
-	readonly database: DatabaseAdapter | undefined;
+	readonly database: DatabaseProvider | undefined;
 	readonly scopes: PluginScopes;
 }
 

@@ -4,7 +4,7 @@
 
 - `@ascendo/core/presets` builds Assertions and Metrics over the trace and the Workspace. A selection describes Evidence. Only a completed check can grade a Session. The grading contract marks each Assertion and Metric so Discovery can recognize checks across copies of the package. Combinators accept Assertions. A threshold converts a Metric to an Assertion. Custom checks share the same synchronous or asynchronous evaluation contract.
 - `@ascendo/core/harness` defines how a Harness derives a Plugin Scope and receives Fake Servers and Session inputs. It defines the outcomes and Evidence that a Harness returns. The Harness prepares once for all Judges of a graded Session. The Runner supplies definitions and read-only queries for connected Fake Servers with nonblank schema definitions. The Harness exposes database Tools only when the Runner supplies at least one database. Concurrent Votes receive independent prompts, overrides, logs, and temporary directories. A Harness can declare independent scheduling policies for Runs and Votes. By default, the Runs of one Chain take turns. The first Vote of each Judge must then succeed before the others start.
-- `@ascendo/core/database` defines how the database adapter reads a schema, inserts the rows of a World, and wraps SQLite for Suite code.
+- `@ascendo/core/database` defines how the database adapter reads a schema, inserts the rows of a World, and wraps SQLite for Suite code. It declares a stable ID and can supply the effective settings that affect database behavior.
 
 The Runner reads the Suite and executes these contracts. Each Harness adapter defines the behavior of its Harness.
 

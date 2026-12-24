@@ -9,9 +9,10 @@ import {
 	type GraderSettings,
 	type PassRate,
 	type Fault as FaultContract,
+	AdapterSettings,
 	AscendoError,
 } from '@ascendo/core';
-import { Row, type DatabaseAdapter } from '@ascendo/core/database';
+import { Row, type DatabaseProvider } from '@ascendo/core/database';
 import type { Harness } from '@ascendo/core/harness';
 import type { Policy } from '@ascendo/reporter';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
@@ -367,6 +368,8 @@ const HarnessShape = z.looseObject({
 });
 
 const DatabaseShape = z.looseObject({
+	id: z.string().min(1),
+	settings: AdapterSettings.exactOptional(),
 	ddl: AdapterFunction,
 	isTable: AdapterFunction,
 	open: AdapterFunction,
@@ -377,7 +380,7 @@ const HarnessExport = z.custom<Harness>(
 	'Expected a harness, such as `claude({ model })` from `@ascendo/adapter-claude`.',
 );
 
-const DatabaseExport = z.custom<DatabaseAdapter>(
+const DatabaseExport = z.custom<DatabaseProvider>(
 	accepts(DatabaseShape),
 	'Expected a database adapter, such as `DRIZZLE` from `@ascendo/state-drizzle`.',
 );

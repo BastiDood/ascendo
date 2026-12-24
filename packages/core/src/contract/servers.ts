@@ -2,6 +2,8 @@ import type { DatabaseSync } from 'node:sqlite';
 
 import type { DatabaseAdapter } from '#database.ts';
 
+import type { AdapterSettings } from './config.ts';
+
 /** Augmented by the generated `.ascendo/+local/+types/+servers.d.ts`: server stem -> schema module, rows, and tool modules. */
 // oxlint-disable-next-line typescript/no-empty-object-type -- filled in by declaration merging
 export interface Servers {}
@@ -15,14 +17,14 @@ interface SuiteRegistration<Config> {
 }
 
 interface DatabaseConfig<Handle> {
-	readonly database: DatabaseAdapter<Handle>;
+	readonly database: DatabaseAdapter<Handle, AdapterSettings>;
 }
 
 type ConfiguredDatabase<Config> =
 	Config extends DatabaseConfig<infer Handle>
 		? Handle
 		: 'database' extends keyof Config
-			? unknown
+			? never
 			: DatabaseSync;
 
 /** The Suite database shared by Tool handlers, Resource readers, and Graders. */

@@ -1,5 +1,5 @@
 import { AscendoError } from '@ascendo/core';
-import type { DatabaseAdapter, SchemaModule } from '@ascendo/core/database';
+import type { DatabaseProvider, SchemaModule } from '@ascendo/core/database';
 
 import type { Insert } from '#run/database.ts';
 import type { FaultedTool } from '#run/servers/index.ts';
@@ -96,7 +96,7 @@ export function resolveWorld<Server extends WorldServer>(
 	owner: string,
 	world: WorldExport,
 	{ suite, set }: ServerSelection<Server>,
-	database?: Pick<DatabaseAdapter, 'isTable'>,
+	database?: Pick<DatabaseProvider, 'isTable'>,
 ) {
 	const known = new Set(suite.values().map(({ id }) => id));
 	const own = new Set(set.values().map(({ id }) => id));
@@ -114,7 +114,7 @@ function resolveServer<Server extends WorldServer>(
 	owner: string,
 	server: Server,
 	world: ServerWorld | undefined,
-	database?: Pick<DatabaseAdapter, 'isTable'>,
+	database?: Pick<DatabaseProvider, 'isTable'>,
 ) {
 	// A world seeds only the servers that it names. It seeds only the tables and faults that it lists.
 	const { rows = {}, faults = {} } = world ?? {};

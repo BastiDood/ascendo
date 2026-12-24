@@ -1,8 +1,11 @@
+import { mkdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { create } from 'node:vfs';
 
 import { expect, test } from 'vitest';
 
+import { digestDatabase, digestServer } from './index.ts';
 import { ModuleGraph } from './modules.ts';
 import { serverDigests } from './server.ts';
 
@@ -20,6 +23,37 @@ const TOOLS = [
 	{ name: 'search', handler: SEARCH, manifest: MANIFEST },
 	{ name: 'read', handler: READ, manifest: READ_MANIFEST },
 ];
+
+test('includes the database adapter and its effective settings in both Fake Server digests', async () => {
+	expect.assertions(8);
+
+	using fs = create();
+	const suite = fs.mount();
+	const directory = join(suite, ROOT);
+	await mkdir(directory, { recursive: true });
+	await writeFile(join(directory, '+schema.sql'), 'CREATE TABLE docs (title TEXT);');
+	const graph = new ModuleGraph(suite);
+	const adapter = { id: 'sqlite' };
+	const updated = { id: 'sqlite', settings: {}, version: 'other' };
+	const digest = digestServer.bind(null, graph, suite, { id: 'docs', tools: [] });
+	const [raw, first, repeated, other, tuned] = await Promise.all([
+		digest({ catalog: [], database: digestDatabase(void 0) }),
+		digest({ catalog: [], database: digestDatabase(adapter) }),
+		digest({ catalog: [], database: digestDatabase(updated) }),
+		digest({ catalog: [], database: digestDatabase({ id: 'other' }) }),
+		digest({
+			catalog: [],
+			database: digestDatabase({ id: 'sqlite', settings: { mode: 'strict' } }),
+		}),
+	]);
+
+	for (const field of ['full', 'digest'] as const) {
+		expect(first[field]).not.toBe(raw[field]);
+		expect(repeated[field]).toBe(first[field]);
+		expect(other[field]).not.toBe(first[field]);
+		expect(tuned[field]).not.toBe(first[field]);
+	}
+});
 
 test.for([SHARED, EXTERNAL])(
 	'%s changes only the handlers that reach it through a cycle',

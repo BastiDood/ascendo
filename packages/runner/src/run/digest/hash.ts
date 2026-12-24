@@ -1,6 +1,7 @@
 import { isUtf8 } from 'node:buffer';
 import { hash } from 'node:crypto';
 
+import type { ToolDefinition } from '@ascendo/core/harness';
 import { ascending } from 'd3-array';
 import stable from 'safe-stable-stringify';
 import type { JsonValue, UnknownRecord } from 'type-fest';
@@ -28,6 +29,12 @@ export function digestSources(entries: readonly Entry[], resolutions: readonly s
 export function digestEntries(entries: readonly Entry[]) {
 	const lines = entries.map(({ path, hash }) => `${path}\0${hash}\n`).sort(ascending);
 	return hash('sha256', lines.join(''));
+}
+
+/** The Harness sees the Tool order and the field order of each advertised schema. */
+export function digestCatalog(tools: readonly ToolDefinition[]) {
+	const listing = JSON.stringify(tools);
+	return hash('sha256', listing);
 }
 
 /** A digest of a JSON value that does not depend on the order of object keys. */

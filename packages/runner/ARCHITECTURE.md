@@ -308,13 +308,13 @@ The Chain Key covers what changes the Session:
 - the Condition
 - in the Plugin Condition, the surface digest and the scope digest of each Plugin of the Plugin Set (see [Plugins](./src/run/plugin/ARCHITECTURE.md#digests))
 - the Harness ID and the settings of the Harness
-- the Server Set and the ordered Tool catalog of each Fake Server in it. Each manifest counts even if no Session called its Tool. A Turn and a Case that continues it count the Server Set of the root Turn.
+- the Server Set and the ordered Tool catalog of each Fake Server in it. The catalog preserves the order of Tools and the fields of each advertised schema. The Chain Key and the Pin share its digest. Each manifest counts even if no Session called its Tool. A Turn and a Case that continues it count the Server Set of the root Turn.
 - the Case ID, or the Conversation ID and the Turn ID of a Recording
 - the prompt
 - the overrides of the Harness
 - the start: `+world.ts` and `+workspace/` of the Case, or the ID of the Recording that the Case continues
 
-The Chain Key covers every `+tool.ts` and the files outside Tool directories and `_shared/` in each Fake Server. It covers their transitive imports and resolutions. This includes the database schema and all inputs of `+resources.ts`. Even a file inside a Tool directory counts when a manifest or Resource imports it. A new Tool, a removed Tool, or a catalog change therefore affects both Conditions.
+The Chain Key covers every `+tool.ts` and the files outside Tool directories and `_shared/` in each Fake Server. It covers their transitive imports and resolutions. This includes the database schema and all inputs of `+resources.ts`. Both the Chain Key and the Pin cover the database adapter ID and its effective settings for each Fake Server in the Server Set. Raw SQLite has no adapter identity. An empty Server Set has no dependency on the database adapter. Even a file inside a Tool directory counts when a manifest or Resource imports it. A new Tool, a removed Tool, or a catalog change therefore affects both Conditions.
 
 Each Tool has a separate digest of the other files in its directory and their transitive imports and resolutions. A shared file that only handlers import counts for each of those handlers. This applies to `_shared/` at both the Fake Server and Suite levels and to other project imports. A Pin still includes the full Fake Server in the Case definition.
 
