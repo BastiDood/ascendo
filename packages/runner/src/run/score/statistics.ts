@@ -88,7 +88,7 @@ export function wilson({ successes, runs }: Pooled) {
 export type PairedSample = ReturnType<typeof paired>;
 
 /** The paired t-interval of the mean difference over the cases; one case has no spread to measure. */
-export function paired(differences: readonly number[], center: number) {
+export function paired(center: number, differences: readonly number[]) {
 	// The sample variance needs two values. It is thus absent for one case.
 	const spread = variance(differences);
 	if (typeof spread === 'undefined') return;
@@ -104,7 +104,7 @@ export function paired(differences: readonly number[], center: number) {
  * product even when starts have different sizes and expected gains. See the scoring
  * architecture for the inversion. Split each tail across scales before looking at the scores.
  */
-export function startInterval(sums: readonly number[], largest: number, cases: number) {
+export function startInterval(largest: number, cases: number, sums: readonly number[]) {
 	const groups = sums.length;
 	if (groups === 1) return { lower: -1, upper: 1 };
 

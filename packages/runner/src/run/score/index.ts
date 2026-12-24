@@ -92,12 +92,12 @@ export interface CaseInput {
 }
 
 /** Summarizes the plugin condition of each case and its triggers. */
-export function summarizeCases(cases: readonly CaseInput[], runs: Iterable<ScoredRun>) {
+export function summarizeCases(runs: Iterable<ScoredRun>, cases: readonly CaseInput[]) {
 	const byCase = runsByCase(runs, 'plugin');
 	return cases.map(({ id, role, triggers }) => {
 		const pluginRuns = byCase.get(id) ?? [];
 		const plugin = summarizeRuns(pluginRuns);
-		const reading = readTriggers(pluginRuns, triggers, plugin.summary);
+		const reading = readTriggers(pluginRuns, plugin.summary, triggers);
 		return {
 			id,
 			role,
@@ -110,9 +110,9 @@ export function summarizeCases(cases: readonly CaseInput[], runs: Iterable<Score
 
 /** A completed Run lists each Trigger once. Accumulate only the scores where it fired. */
 function readTriggers(
-	runs: readonly ScoredRun[],
-	expected: readonly Trigger[],
+	runs: Iterable<ScoredRun>,
 	{ runs: completed, total }: Summary,
+	expected: readonly Trigger[],
 ) {
 	const seen = new Map<string, { trigger: Trigger; scores: number[] }>();
 	for (const { status, triggers, score } of runs) {
@@ -130,7 +130,7 @@ function readTriggers(
 		const key = triggerKey(trigger);
 		listed.add(key);
 		const entry = seen.get(key);
-		return triggerCount(trigger, entry?.scores ?? [], completed, total);
+		return triggerCount(trigger, completed, total, entry?.scores ?? []);
 	});
 
 	return {
@@ -138,7 +138,7 @@ function readTriggers(
 		unexpected: seen
 			.entries()
 			.filter(([key]) => !listed.has(key))
-			.map(([, { trigger, scores }]) => triggerCount(trigger, scores, completed, total))
+			.map(([, { trigger, scores }]) => triggerCount(trigger, completed, total, scores))
 			.toArray()
 			.sort(compareTriggers),
 	} satisfies TriggerReading;
@@ -146,9 +146,9 @@ function readTriggers(
 
 function triggerCount(
 	{ plugin, kind, name }: Trigger,
-	scores: readonly number[],
 	completed: number,
 	total: number,
+	scores: readonly number[],
 ) {
 	const fired = scores.length;
 	const sum = fsum(scores);
@@ -164,7 +164,7 @@ function missed(expected: TriggerReading['expected'], completed: number) {
 }
 
 /** Adds the baseline condition to each case. It also adds the difference of the means and the `SATURATED` flag. */
-export function compareCases(cases: readonly CaseSummary[], runs: Iterable<ScoredRun>) {
+export function compareCases(runs: Iterable<ScoredRun>, cases: readonly CaseSummary[]) {
 	const byCase = runsByCase(runs, 'baseline');
 	return cases.map(({ id, role, plugin, triggers, flags }) => {
 		const baseline = summarizeRuns(byCase.get(id) ?? []);
@@ -308,7 +308,7 @@ function membersOf<T extends CaseSummary>(cases: readonly T[]) {
 }
 
 /** Each case counts equally, whatever its number of runs. */
-export function summarizeSuite(conditions: readonly SuiteCondition[]) {
+export function summarizeSuite(conditions: Iterable<SuiteCondition>) {
 	const cases: Summary[] = [];
 	const means: number[] = [];
 	const excluded: string[] = [];
@@ -326,8 +326,8 @@ export function summarizeSuite(conditions: readonly SuiteCondition[]) {
 	const suite: Writable<SuiteSummary> = {
 		cases: cases.length,
 		excluded,
-		passAtK: ratesUpTo(cases, depth, 'passAtK'),
-		passHatK: ratesUpTo(cases, depth, 'passHatK'),
+		passAtK: ratesUpTo(depth, 'passAtK', cases),
+		passHatK: ratesUpTo(depth, 'passHatK', cases),
 	};
 	const average = mean(means);
 	if (typeof average !== 'undefined') suite.mean = average;
@@ -335,7 +335,7 @@ export function summarizeSuite(conditions: readonly SuiteCondition[]) {
 }
 
 /** Average the Case rates already computed up to the shortest completed series. */
-function ratesUpTo(cases: readonly Summary[], depth: number, key: 'passAtK' | 'passHatK') {
+function ratesUpTo(depth: number, key: 'passAtK' | 'passHatK', cases: readonly Summary[]) {
 	return Array.from(
 		{ length: depth },
 		(_, index) => fsum(cases, entry => entry[key][index]) / cases.length,

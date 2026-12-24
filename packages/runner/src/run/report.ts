@@ -139,7 +139,7 @@ export function buildReport({
 	}
 
 	const finished = sorted.filter(run => run.status !== 'interrupted');
-	const compared = compareCases(summarizeCases(cases, finished), finished);
+	const compared = compareCases(finished, summarizeCases(finished, cases));
 	const blocked = new Set<string>();
 	for (const { blocked: own } of assertions) for (const id of own) blocked.add(id);
 
@@ -165,7 +165,7 @@ export function buildReport({
 		power: POWER,
 		runs: sorted,
 		cost,
-		cases: reportedCases(compared, chains, byCase, cases, pin),
+		cases: reportedCases(compared, chains, byCase, pin, cases),
 		roles: compareRoles(complete),
 		verdicts: judgeRoles(
 			complete.map(({ id, role, plugin, baseline }) => ({
@@ -234,11 +234,11 @@ export function recordingRoots(cases: Iterable<Pick<ReportCaseInput, 'id' | 'con
 }
 
 function reportedCases(
-	cases: readonly ComparedCaseSummary[],
+	cases: Iterable<ComparedCaseSummary>,
 	chains: Iterable<OpenedChain>,
 	runs: ReadonlyMap<string, readonly RunRecord[]>,
-	definitions: readonly ReportCaseInput[],
 	pin: PinComparison | undefined,
+	definitions: readonly ReportCaseInput[],
 ) {
 	const byId = new Map(definitions.values().map(entry => [entry.id, entry]));
 	const byCase = Map.groupBy(

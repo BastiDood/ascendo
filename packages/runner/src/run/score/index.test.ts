@@ -61,11 +61,11 @@ describe('run scoring', () => {
 		];
 		expect(scoreRun(graders)).toStrictEqual({ score: 0, passed: false });
 		const cases = summarizeCases(
-			[{ id: 'a', role: 'target', triggers: [] }],
 			[
 				{ ...run('a', 'plugin', 0), graders },
 				{ ...run('a', 'plugin', 0), graders, status: 'errored' },
 			],
+			[{ id: 'a', role: 'target', triggers: [] }],
 		);
 		expect(cases[0]?.plugin.graders[0]).toMatchObject({
 			unavailable: 1,
@@ -199,8 +199,8 @@ describe(summarizeCases, () => {
 		expect.assertions(2);
 		const skill = { plugin: 'p', kind: 'skill', name: 'review' } as const;
 		const [entry] = summarizeCases(
-			[{ id: 'a', role: 'target', triggers: [skill, skill] }],
 			[{ ...run('a', 'plugin', 0.75), triggers: [skill] }],
+			[{ id: 'a', role: 'target', triggers: [skill, skill] }],
 		);
 		const fired = { ...skill, fired: 1, firedMean: 0.75 };
 
@@ -224,16 +224,13 @@ describe(summarizeCases, () => {
 			},
 			run('a', 'plugin', 0.25),
 		] satisfies ScoredRun[];
-		const [a] = summarizeCases(
-			[
-				{
-					id: 'a',
-					role: 'target',
-					triggers: [{ plugin: 'p', kind: 'skill', name: 'triage' }],
-				},
-			],
-			runs,
-		);
+		const [a] = summarizeCases(runs, [
+			{
+				id: 'a',
+				role: 'target',
+				triggers: [{ plugin: 'p', kind: 'skill', name: 'triage' }],
+			},
+		]);
 
 		assert(typeof a !== 'undefined');
 
@@ -268,16 +265,13 @@ describe(summarizeCases, () => {
 				triggers: [{ plugin: 'p', kind: 'skill', name: 'triage' }],
 			},
 		] satisfies ScoredRun[];
-		const [a] = summarizeCases(
-			[
-				{
-					id: 'a',
-					role: 'target',
-					triggers: [{ plugin: 'p', kind: 'skill', name: 'triage' }],
-				},
-			],
-			runs,
-		);
+		const [a] = summarizeCases(runs, [
+			{
+				id: 'a',
+				role: 'target',
+				triggers: [{ plugin: 'p', kind: 'skill', name: 'triage' }],
+			},
+		]);
 
 		assert(typeof a !== 'undefined');
 
@@ -293,8 +287,8 @@ describe(summarizeCases, () => {
 		const skill = { plugin: 'p', kind: 'skill', name: 'review' } as const;
 		const agent = { plugin: 'p', kind: 'agent', name: 'review' } as const;
 		const [a] = summarizeCases(
-			[{ id: 'a', role: 'target', triggers: [skill] }],
 			[{ ...run('a', 'plugin', 1), triggers: [agent] }],
+			[{ id: 'a', role: 'target', triggers: [skill] }],
 		);
 
 		assert(typeof a !== 'undefined');
@@ -308,10 +302,9 @@ describe(summarizeCases, () => {
 	test('gives the Wilson interval of the pass rate, not of the fractional passes', () => {
 		expect.assertions(2);
 
-		const [a] = summarizeCases(
-			[{ id: 'a', role: 'target', triggers: [] }],
-			runsIn('a', 'plugin', [1, 0.5, 1]),
-		);
+		const [a] = summarizeCases(runsIn('a', 'plugin', 1, 0.5, 1), [
+			{ id: 'a', role: 'target', triggers: [] },
+		]);
 
 		// 2 passes of 3, though the scores sum to 2.5.
 
@@ -326,7 +319,7 @@ describe(compareCases, () => {
 	test('adds the difference of the means', () => {
 		expect.assertions(2);
 
-		const runs = [...runsIn('a', 'plugin', [1, 1, 1]), ...runsIn('a', 'baseline', [0, 0, 1])];
+		const runs = [...runsIn('a', 'plugin', 1, 1, 1), ...runsIn('a', 'baseline', 0, 0, 1)];
 		const [a] = compared([{ id: 'a', role: 'target', triggers: [] }], runs);
 		assert(typeof a !== 'undefined');
 
@@ -338,10 +331,10 @@ describe(compareCases, () => {
 		expect.assertions(2);
 
 		const runs = [
-			...runsIn('target', 'plugin', [1, 1]),
-			...runsIn('target', 'baseline', [1, 0.8]),
-			...runsIn('canary', 'plugin', [1, 1]),
-			...runsIn('canary', 'baseline', [1, 1]),
+			...runsIn('target', 'plugin', 1, 1),
+			...runsIn('target', 'baseline', 1, 0.8),
+			...runsIn('canary', 'plugin', 1, 1),
+			...runsIn('canary', 'baseline', 1, 1),
 		];
 		const [target, canary] = compared(
 			[
@@ -362,7 +355,7 @@ describe(compareCases, () => {
 		expect.assertions(3);
 
 		const runs = [
-			...runsIn('a', 'plugin', [1, 0]),
+			...runsIn('a', 'plugin', 1, 0),
 			{ ...run('a', 'baseline', 0), status: 'errored' },
 		] satisfies ScoredRun[];
 		const [a] = compared([{ id: 'a', role: 'canary', triggers: [] }], runs);
@@ -375,10 +368,10 @@ describe(compareCases, () => {
 });
 
 function compared(cases: readonly CaseInput[], runs: readonly ScoredRun[]) {
-	return compareCases(summarizeCases(cases, runs), runs);
+	return compareCases(runs, summarizeCases(runs, cases));
 }
 
-function runsIn(id: string, which: ScoredRun['condition'], scores: readonly number[]) {
+function runsIn(id: string, which: ScoredRun['condition'], ...scores: readonly number[]) {
 	return scores.map(score => run(id, which, score));
 }
 

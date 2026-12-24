@@ -63,7 +63,7 @@ export class Evidence {
 
 		if (largest > 1) {
 			for (const group of starts.values()) sums.push(fsum(group));
-			this.shared = startInterval(sums, largest, counted.length);
+			this.shared = startInterval(largest, counted.length, sums);
 		}
 
 		this.subject = pooledOf(counted, ({ subject }) => subject);
@@ -74,7 +74,7 @@ export class Evidence {
 
 	/** A shared Verdict never reads the paired spread. Planning first checks the start floor. */
 	get sample() {
-		this.#sample ??= paired(this.#differences, this.estimate);
+		this.#sample ??= paired(this.estimate, this.#differences);
 		return this.#sample;
 	}
 }

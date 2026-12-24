@@ -25,18 +25,18 @@ describe(startInterval, () => {
 		// One pair loses completely. Each of the other 35 standalone Cases gains one.
 		// At scale four the product is (1 - 2/4) * (1 + 1/4)^35. Its tail share is 1/240.
 		const sums = [-2, ...Array.from({ length: 35 }, () => 1)];
-		const { lower, upper } = startInterval(sums, 2, 37);
+		const { lower, upper } = startInterval(2, 37, sums);
 		const product = 0.5 * 1.25 ** 35;
 		expect(lower).toBeCloseTo(((36 * 4) / 37) * ((product / 240) ** (1 / 36) - 1), 10);
 		expect(upper).toBe(1);
-		const { lower: reversed } = startInterval(sums.toReversed(), 2, 37);
+		const { lower: reversed } = startInterval(2, 37, sums.toReversed());
 		expect(reversed).toBeCloseTo(lower, 12);
 	});
 
 	test('a complete gain at every start stays finite when the direct product overflows', () => {
 		expect.assertions(2);
 		const sums = Array.from({ length: 2048 }, () => 2);
-		const { lower, upper } = startInterval(sums, 2, 4096);
+		const { lower, upper } = startInterval(2, 4096, sums);
 		expect(lower).toBeCloseTo(2 * (1 / 80) ** (1 / 2048) - 1, 10);
 		expect(upper).toBe(1);
 	});

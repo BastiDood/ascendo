@@ -255,8 +255,8 @@ function summary(id: string, baseline: number[], plugin: number[]) {
 		}
 	}
 
-	const cases = summarizeCases([{ id, role: 'target', triggers: [SKILL] }], runs);
-	const [entry] = compareCases(cases, runs);
+	const cases = summarizeCases(runs, [{ id, role: 'target', triggers: [SKILL] }]);
+	const [entry] = compareCases(runs, cases);
 	if (typeof entry === 'undefined') throw new TypeError('Missing Case.');
 	return { ...entry, enforcement: { cleared: [], passed: [], failed: [], unresolved: [] } };
 }

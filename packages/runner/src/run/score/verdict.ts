@@ -47,7 +47,7 @@ export function judgeRoles(
 export function judgeRole(
 	role: Role,
 	hypothesis: Hypothesis,
-	members: readonly JudgedCase[],
+	members: Iterable<JudgedCase>,
 	roots?: ReadonlyMap<string, PlannedTurn>,
 ) {
 	const counted: CountedCase[] = [];

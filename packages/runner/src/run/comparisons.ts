@@ -61,7 +61,7 @@ export function caseEnforcement(
 	for (const { grader } of requirements) ids.add(grader);
 
 	const byCondition = Map.groupBy(runs, ({ condition }) => condition);
-	const plugin = collect(byCondition.get('plugin') ?? [], ids);
+	const plugin = collect(ids, byCondition.get('plugin') ?? []);
 
 	for (const requirement of limits) {
 		const { grader, policy, source } = requirement;
@@ -82,7 +82,7 @@ export function caseEnforcement(
 	if (typeof comparisons === 'undefined' || requirements.length === 0) return enforcement;
 
 	const { id, pin } = comparisons;
-	const baseline = collect(byCondition.get('baseline') ?? [], ids);
+	const baseline = collect(ids, byCondition.get('baseline') ?? []);
 
 	let missing: Evidence['missing'];
 	let pinned: NonNullable<PinComparison['graders']>[string] | undefined;
@@ -114,7 +114,7 @@ export function caseEnforcement(
 }
 
 /** Each planned Attempt contributes once to every Grader of its Condition. */
-function collect(runs: readonly Attempt[], ids: ReadonlySet<string>) {
+function collect(ids: ReadonlySet<string>, runs: readonly Attempt[]) {
 	const samples = new Map<
 		string,
 		{

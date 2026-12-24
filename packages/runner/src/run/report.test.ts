@@ -419,20 +419,20 @@ describe('plugin failure allowances', () => {
 	test('counts earlier misses once when a later Wave expands the sample', () => {
 		expect.assertions(5);
 
-		const first = sample([0, 0.5, 1]);
+		const first = sample(0, 0.5, 1);
 		const { failed: initial } = caseEnforcement(limits, first);
 		expect(initial).toMatchObject([{ misses: [1, 2] }]);
 
-		const { passed: four } = caseEnforcement(limits, sample([1, 0, 1, 1]));
+		const { passed: four } = caseEnforcement(limits, sample(1, 0, 1, 1));
 		expect(four).toHaveLength(1);
 
-		const { passed: expanded } = caseEnforcement(limits, sample([0, 0.5, 1, 1, 1, 1]));
+		const { passed: expanded } = caseEnforcement(limits, sample(0, 0.5, 1, 1, 1, 1));
 		expect(expanded).toHaveLength(1);
 
-		const { passed: reordered } = caseEnforcement(limits, sample([1, 1, 1, 1, 0, 0.5]));
+		const { passed: reordered } = caseEnforcement(limits, sample(1, 1, 1, 1, 0, 0.5));
 		expect(reordered).toHaveLength(1);
 
-		const { failed: five } = caseEnforcement(limits, sample([1, 1, 1, 0, 0]));
+		const { failed: five } = caseEnforcement(limits, sample(1, 1, 1, 0, 0));
 		expect(five).toHaveLength(1);
 	});
 
@@ -446,16 +446,16 @@ describe('plugin failure allowances', () => {
 			status: 'interrupted',
 		} as const;
 
-		const { unresolved: uncertain } = caseEnforcement(limits, [...sample([0, 1]), gap]);
+		const { unresolved: uncertain } = caseEnforcement(limits, [...sample(0, 1), gap]);
 		expect(uncertain).toMatchObject([{ misses: [1], incomplete: [3] }]);
 
-		const { failed: excess } = caseEnforcement(limits, [...sample([0, 0]), gap]);
+		const { failed: excess } = caseEnforcement(limits, [...sample(0, 0), gap]);
 		expect(excess).toMatchObject([{ misses: [1, 2], incomplete: [3] }]);
 	});
 
 	test('passes at a guaranteed boundary and enforces resolution independently', () => {
 		expect.assertions(3);
-		const runs = sample([1, 1, null]);
+		const runs = sample(1, 1, null);
 		const { passed, failed } = caseEnforcement(
 			[
 				timeline,
@@ -487,13 +487,13 @@ describe('plugin failure allowances', () => {
 					limit: maxFailureRate,
 				},
 			],
-			sample([0, 0, 1]),
+			sample(0, 0, 1),
 		);
 		expect(exact).toHaveLength(1);
 	});
 });
 
-function sample(scores: readonly (number | null)[]) {
+function sample(...scores: readonly (number | null)[]) {
 	return scores.map((score, index) => ({
 		case: 'refund',
 		attempt: index + 1,
