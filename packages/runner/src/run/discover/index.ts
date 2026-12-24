@@ -19,13 +19,7 @@ import { groupServerFiles, SERVER_FILES, type ServerFiles } from '#suite/servers
 
 import { checkAdapters } from './adapters.ts';
 import { groupCaseFiles } from './cases.ts';
-import {
-	continuedTurn,
-	groupConversationFiles,
-	linkTurns,
-	turnKey,
-	type ConversationFiles,
-} from './conversations.ts';
+import { continuedTurn, groupConversationFiles, linkTurns, turnKey } from './conversations.ts';
 import { parentGradingOf } from './groups.ts';
 import { checkHarnessIds, judgesOf } from './harnesses.ts';
 import type { PromptFiles, GraderFile } from './layout.ts';
@@ -207,11 +201,7 @@ export async function discoverSuite(suite: string, plugins: readonly DiscoveredP
 			),
 		),
 		loadCases(suite, casePaths, defaults),
-		Promise.all(
-			groupConversationFiles(conversationPaths).map(
-				async files => await loadConversation(suite, files, defaults),
-			),
-		),
+		loadConversations(suite, conversationPaths, defaults),
 	]);
 	checkAdapters(servers, config.database);
 
@@ -367,25 +357,43 @@ async function loadCase(
 	};
 }
 
-type LoadedConversation = Awaited<ReturnType<typeof loadConversation>>;
+interface LoadedConversation extends Conversation {
+	world: WorldExport;
+	readonly turns: LoadedTurn[];
+}
 
-async function loadConversation(
-	suite: string,
-	{ id, world, workspace, turns }: ConversationFiles,
-	defaults: CaseDefaults,
-) {
-	const [loadedWorld, loadedTurns] = await Promise.all([
-		loadWorld(suite, world),
-		Promise.all(turns.map(async turn => await loadTurn(suite, turn, defaults))),
-	]);
+async function loadConversations(suite: string, paths: readonly string[], defaults: CaseDefaults) {
+	const loaded: LoadedConversation[] = [];
 
-	return {
-		id,
-		directory: join(suite, '+conversations', id),
-		world: loadedWorld,
-		workspace: typeof workspace === 'undefined' ? workspace : join(suite, workspace),
-		turns: loadedTurns,
-	};
+	if (paths.length === 0) return loaded;
+
+	const reads = conversationReads(suite, paths, loaded);
+	await forEachInPool(reads, async ({ conversation, turn, world, index }) => {
+		if (typeof turn === 'undefined') {
+			conversation.world = await loadWorld(suite, world);
+			return;
+		}
+
+		conversation.turns[index] = await loadTurn(suite, turn, defaults);
+	});
+	return loaded;
+}
+
+// One pool serves every conversation. Discovery order must survive out-of-order reads.
+function* conversationReads(suite: string, paths: readonly string[], loaded: LoadedConversation[]) {
+	for (const { id, workspace, world, turns } of groupConversationFiles(paths)) {
+		const conversation: Writable<LoadedConversation> = {
+			id,
+			directory: join(suite, '+conversations', id),
+			world: {},
+			turns: [],
+		};
+		if (typeof workspace !== 'undefined') conversation.workspace = join(suite, workspace);
+		loaded.push(conversation);
+
+		if (typeof world !== 'undefined') yield { conversation, world };
+		for (const [index, turn] of turns.entries()) yield { conversation, index, turn };
+	}
 }
 
 async function loadWorld(suite: string, file: string | undefined) {
