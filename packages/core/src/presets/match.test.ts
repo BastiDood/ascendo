@@ -119,8 +119,9 @@ describe('times', () => {
 	test('checks an exact count or an inclusive range', () => {
 		expect.assertions(5);
 
-		expect(withinBounds(2, boundsOf(2))).toBe(true);
-		expect(withinBounds(3, boundsOf(2))).toBe(false);
+		const twice = boundsOf(2);
+		expect(withinBounds(2, twice)).toBe(true);
+		expect(withinBounds(3, twice)).toBe(false);
 		expect(withinBounds(0, boundsOf())).toBe(false);
 		expect(withinBounds(5, boundsOf({ max: 4 }))).toBe(false);
 		expect(withinBounds(3, boundsOf({ min: 1, max: 3 }))).toBe(true);

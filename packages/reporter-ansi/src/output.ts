@@ -236,8 +236,11 @@ function comparedRoleLines(
 	waves: readonly string[],
 	members: readonly ComparedCaseSummary[],
 ) {
+	const baselineLabel = conditionLabel('baseline');
+	const pluginLabel = conditionLabel('plugin');
+	const level = formatRate(confidence);
 	const cases = prepareTable({
-		header: ['Case', conditionLabel('baseline'), conditionLabel('plugin'), 'Change', 'Note'],
+		header: ['Case', baselineLabel, pluginLabel, 'Change', 'Note'],
 		numeric: [false, true, true, true, false],
 		rows: members.map(({ id, baseline, plugin, difference, flags }) => [
 			{ text: `\`${id}\`` },
@@ -251,11 +254,11 @@ function comparedRoleLines(
 	const verdictTable = prepareTable({
 		header: [
 			'Verdict',
-			conditionLabel('baseline'),
-			conditionLabel('plugin'),
-			`${formatRate(confidence)} Low`,
+			baselineLabel,
+			pluginLabel,
+			`${level} Low`,
 			'Change',
-			`${formatRate(confidence)} High`,
+			`${level} High`,
 			'Note',
 		],
 		numeric: [false, true, true, true, true, true, false],
@@ -664,7 +667,7 @@ function assertionStatus(
 function reasonLines(outcome: FinishedRun['graders'][number]) {
 	switch (outcome.kind) {
 		case 'check':
-			return (outcome.rationale ?? '').split('\n');
+			return outcome.rationale?.split('\n') ?? [''];
 		case 'judge':
 			return outcome.votes.flatMap(({ verdict, rationale }) =>
 				`${verdict}: ${rationale}`.split('\n'),
@@ -858,6 +861,7 @@ function pinLines(
 		]),
 	];
 
+	const level = formatRate(confidence);
 	const comparisons = plugin.map(subject => {
 		const reference = baseline.find(({ role }) => role === subject.role);
 		const rows =
@@ -872,9 +876,9 @@ function pinLines(
 				'Condition',
 				'Pinned',
 				'Current',
-				`${formatRate(confidence)} Low`,
+				`${level} Low`,
 				'Change',
-				`${formatRate(confidence)} High`,
+				`${level} High`,
 				'Verdict',
 				'Detectable',
 				'Note',
@@ -942,7 +946,10 @@ function listLines(listings: readonly Listing[]) {
 
 	const width = max(present, ({ label }) => label.length) ?? 0;
 	return present.flatMap(({ label, items }) =>
-		items.map((item, index) => `${INDENT}${(index === 0 ? label : '').padEnd(width)} ${item}`),
+		items.map((item, index) => {
+			const heading = index === 0 ? label : '';
+			return `${INDENT}${heading.padEnd(width)} ${item}`;
+		}),
 	);
 }
 

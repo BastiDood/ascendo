@@ -5,8 +5,8 @@ import type { HarnessConfig } from '#harness/index.ts';
 
 import type { GraderSettings } from './grade.ts';
 
-export const AdapterSettings = z.record(z.string(), z.json());
 export type AdapterSettings = z.infer<typeof AdapterSettings>;
+export const AdapterSettings = z.record(z.string(), z.json());
 
 /**
  * Each program of a plugin with the files that running it can read. A program is a script, a file in

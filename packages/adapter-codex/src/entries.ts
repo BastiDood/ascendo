@@ -61,6 +61,7 @@ const OutputItem = z.discriminatedUnion('type', [InputText, ImagePart, AudioPart
 /** The output of a tool call: the text itself or its content items. */
 const Output = z.union([z.string(), z.array(openUnion(OutputItem))]);
 
+export type Response = z.infer<typeof Response>;
 /**
  * An item that holds a tool call or its output. A `response_item` line holds an item of the history.
  * An `item_completed` event holds a step of a turn. Code mode runs each shell command inside the
@@ -110,7 +111,6 @@ const Response = z.discriminatedUnion('type', [
 		content: ReasoningParts,
 	}),
 ]);
-export type Response = z.infer<typeof Response>;
 
 /** The content blocks of MCP with bytes or text. */
 const McpPart = z.discriminatedUnion('type', [
@@ -135,6 +135,7 @@ const ParsedCommand = z.discriminatedUnion('type', [
 	}),
 ]);
 
+export type Operation = z.infer<typeof Operation>;
 const Operation = z.discriminatedUnion('type', [
 	z.looseObject({
 		type: z.literal('WebSearch'),
@@ -189,7 +190,6 @@ const Operation = z.discriminatedUnion('type', [
 		model: Id,
 	}),
 ]);
-export type Operation = z.infer<typeof Operation>;
 
 const Completed = z.looseObject({
 	item: z.looseObject(Tagged.shape),
@@ -198,8 +198,8 @@ const Completed = z.looseObject({
 	completed_at_ms: z.number().nullish(),
 });
 
-export const Line = z.object({ ...Tagged.shape, payload: z.unknown() });
 export type RolloutLine = z.infer<typeof Line>;
+export const Line = z.object({ ...Tagged.shape, payload: z.unknown() });
 
 /** Only the part of a rollout at or after its first owned ordinal can establish new activity. */
 export function entryOrigin(ordinal: number, inherited: number | undefined) {
@@ -207,6 +207,7 @@ export function entryOrigin(ordinal: number, inherited: number | undefined) {
 	return ordinal < inherited ? 'inherited' : 'owned';
 }
 
+export type Spent = z.infer<typeof Spent>;
 /** The tokens of one reply of the model. */
 const Spent = z.looseObject({
 	response_id: z.string(),
@@ -219,7 +220,6 @@ const Spent = z.looseObject({
 		reasoning_output_tokens: z.number().nullish(),
 	}),
 });
-export type Spent = z.infer<typeof Spent>;
 
 const TurnContext = z.looseObject({ effort: z.string().nullish() });
 

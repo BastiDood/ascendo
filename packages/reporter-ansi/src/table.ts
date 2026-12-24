@@ -1,8 +1,9 @@
-import type { styleText } from 'node:util';
+import type { InspectColor } from 'node:util';
 
 import { max } from 'd3-array';
 
-type Format = Parameters<typeof styleText>[0];
+type Color = InspectColor | `#${string}`;
+type Format = Color | readonly Color[];
 
 /** Styles a piece of text; `main.ts` passes `styleText` for stdout, which drops the style when stdout has no colors. */
 export type Paint = (format: Format, text: string) => string;

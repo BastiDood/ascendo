@@ -519,12 +519,13 @@ function* threadRecords(
 	}
 }
 
+type FilePaths = Map<string, string>;
 interface ViewedFiles {
 	readonly blobs: Blobs;
 	/** When the model began each block by its ID. Codex reports it before the block. */
-	readonly written: Map<string, string>;
+	readonly written: FilePaths;
 	/** The path of each viewed image by its call ID. */
-	readonly viewed: Map<string, string>;
+	readonly viewed: FilePaths;
 	/** The ID of each thread by the path that Codex gives it. */
 	readonly senders: ReadonlyMap<string, string>;
 }

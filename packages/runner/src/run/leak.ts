@@ -8,8 +8,8 @@ import {
 	type PathMap,
 } from './paths/index.ts';
 
-const KINDS = ['user', 'hostname', 'computer'] as const;
 type NameKind = (typeof KINDS)[number];
+const KINDS = ['user', 'hostname', 'computer'] as const;
 
 /** The names that identify this machine and its user. */
 export type MachineNames = Readonly<Record<NameKind, string>>;

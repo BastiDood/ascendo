@@ -59,8 +59,9 @@ export class Causality {
 	receive(agentId: string, senderId: string, order: number) {
 		const releases = this.#releasesOf(senderId);
 		const next = this.#nextOf(agentId);
+		const start = next.get(senderId) ?? 0;
 		const index = releases.findIndex(
-			({ to }, at) => at >= (next.get(senderId) ?? 0) && (to === null || to === agentId),
+			({ to }, at) => at >= start && (to === null || to === agentId),
 		);
 		this.#take(agentId, senderId, { index, order });
 	}
@@ -78,8 +79,11 @@ export class Causality {
 	#take(agentId: string, senderId: string, { index, order }: Taken) {
 		const releases = this.#releasesOf(senderId);
 		const release = releases[index];
+		if (typeof release === 'undefined') return;
+
 		const next = this.#nextOf(agentId);
-		if (typeof release === 'undefined' || index < (next.get(senderId) ?? 0)) return;
+		const start = next.get(senderId) ?? 0;
+		if (index < start) return;
 		next.set(senderId, index + 1);
 		this.#learn(agentId, release.known, order);
 	}
@@ -99,7 +103,10 @@ export class Causality {
 	#learn(agentId: string, news: Known, order: number) {
 		const known = this.#known.getOrInsertComputed(agentId, () => new Map<string, number>());
 		for (const [id, last] of news) {
-			if (id !== agentId && last > (known.get(id) ?? 0)) known.set(id, last);
+			if (id === agentId) continue;
+
+			const previous = known.get(id) ?? 0;
+			if (last > previous) known.set(id, last);
 		}
 
 		this.#horizons

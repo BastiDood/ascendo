@@ -86,7 +86,7 @@ export class Turns {
 		);
 		const best = chooseRecording(needed, candidates);
 		return {
-			start: best?.start ?? (await this.#localStart(turn)),
+			start: typeof best === 'undefined' ? await this.#localStart(turn) : best.start,
 			unscored:
 				(typeof best === 'undefined' || best.runs === 0) &&
 				candidates.some(({ unscored }) => unscored),
@@ -128,10 +128,10 @@ export class Turns {
 	/** Every case that needs a new session shares one recording of this machine. */
 	// oxlint-disable-next-line slopstopper/no-inferrable-return-type -- a turn continues the turn before it
 	async #localStart(job: TurnJob<Turn>): Promise<LocalStart | BlockedStart> {
-		const pending = this.#local.getOrInsertComputed(
-			job,
-			async () => (await this.#storedLocal(job)) ?? (await this.#record(job)),
-		);
+		const pending = this.#local.getOrInsertComputed(job, async () => {
+			const local = await this.#storedLocal(job);
+			return typeof local === 'undefined' ? await this.#record(job) : local;
+		});
 		const start = await pending;
 		if (start.kind === 'blocked' || !start.resume.lost) return start;
 

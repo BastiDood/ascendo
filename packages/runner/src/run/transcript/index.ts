@@ -146,7 +146,13 @@ export class TranscriptBuilder {
 
 			if (step.order.start > 0) {
 				// An operation can go on after the agent got a first output.
-				if (step.type === 'tool' && (step.endedAt ?? '') > time) continue;
+				if (
+					step.type === 'tool' &&
+					typeof step.endedAt !== 'undefined' &&
+					step.endedAt > time
+				) {
+					continue;
+				}
 
 				step.order.end = order;
 				if (typeof agentId === 'undefined') continue;

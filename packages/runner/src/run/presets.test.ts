@@ -431,11 +431,12 @@ describe('counts', () => {
 
 	test('a missing parent only makes the scope uncertain when the name can match', () => {
 		expect.assertions(3);
+		const { used } = agent('reader');
 		const ctx = context([], { threads: [MAIN, { id: 'child', agent: 'reader' }] });
-		expect(agent('reader').used.times(1).evaluate(ctx)).toMatchObject({
+		expect(used.times(1).evaluate(ctx)).toMatchObject({
 			value: true,
 		});
-		expect(agent('reader').used.within('main').times(1).evaluate(ctx)).toMatchObject({
+		expect(used.within('main').times(1).evaluate(ctx)).toMatchObject({
 			value: null,
 		});
 		expect(agent('writer').used.within('main').times(0).evaluate(ctx)).toMatchObject({
@@ -445,13 +446,14 @@ describe('counts', () => {
 
 	test('a known parent outside the selection rules out an unnamed child', () => {
 		expect.assertions(2);
+		const { used } = agent('reader');
 		const ctx = context([], { threads: [MAIN, FIRST, { id: 'child', parentId: 'first' }] });
-		expect(agent('reader').used.within('main').times(0).evaluate(ctx)).toMatchObject({
+		expect(used.within('main').times(0).evaluate(ctx)).toMatchObject({
 			value: true,
 		});
-		expect(
-			agent('reader').used.within({ agentId: 'first' }).times(1).evaluate(ctx),
-		).toMatchObject({ value: null });
+		expect(used.within({ agentId: 'first' }).times(1).evaluate(ctx)).toMatchObject({
+			value: null,
+		});
 	});
 
 	test('counts the skills of the selected agents', () => {
@@ -620,11 +622,12 @@ describe('fake Servers', () => {
 
 	test('separates causal and Fake Server order occurrences', () => {
 		expect.assertions(0);
-		expectTypeOf(read()).toExtend<Parameters<typeof inOrder>[0]>();
-		expectTypeOf(read()).not.toExtend<Parameters<typeof inDispatchOrder>[0]>();
-		expectTypeOf(first).not.toExtend<Parameters<typeof inOrder>[0]>();
-		expectTypeOf(first).toExtend<Parameters<typeof inReturnOrder>[0]>();
-		expectTypeOf(READ.times(1)).not.toExtend<Parameters<typeof inOrder>[0]>();
+		type StepOf<Order extends (...steps: never[]) => void> = Parameters<Order>[0];
+		expectTypeOf(read()).toExtend<StepOf<typeof inOrder>>();
+		expectTypeOf(read()).not.toExtend<StepOf<typeof inDispatchOrder>>();
+		expectTypeOf(first).not.toExtend<StepOf<typeof inOrder>>();
+		expectTypeOf(first).toExtend<StepOf<typeof inReturnOrder>>();
+		expectTypeOf(READ.times(1)).not.toExtend<StepOf<typeof inOrder>>();
 		expectTypeOf(tool('Read')).not.toHaveProperty('received');
 		expectTypeOf(first).not.toHaveProperty('within');
 	});

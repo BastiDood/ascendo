@@ -178,7 +178,8 @@ function skillFinderOf(
 	}
 
 	try {
-		const declared = skillPathsOf(plugin, (read?.manifest ?? entry)?.skills);
+		const manifest = read?.manifest ?? entry;
+		const declared = skillPathsOf(plugin, manifest?.skills);
 		const roots = declared.length > 0 ? declared : [SKILLS];
 		return (directory: string) => roots.some(root => isFoundBelow(root, directory));
 	} catch (error) {

@@ -16,11 +16,12 @@ describe(parseToolResult, () => {
 			}),
 		];
 
+		const result = structured({ id: 4820 });
+		const failure = error('Issue 4820 not found.');
+
 		expect(parseToolResult(blocks)).toStrictEqual(blocks);
-		expect(parseToolResult(structured({ id: 4820 }))).toStrictEqual(structured({ id: 4820 }));
-		expect(parseToolResult(error('Issue 4820 not found.'))).toStrictEqual(
-			error('Issue 4820 not found.'),
-		);
+		expect(parseToolResult(result)).toStrictEqual(result);
+		expect(parseToolResult(failure)).toStrictEqual(failure);
 	});
 
 	test.for([

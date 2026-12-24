@@ -116,8 +116,8 @@ function hidesRoot(text: string) {
 	).includes('claude_plugin_root');
 }
 
-const Events = z.record(z.string(), z.array(z.looseObject({ hooks: z.array(z.unknown()) })));
 type Events = z.infer<typeof Events>;
+const Events = z.record(z.string(), z.array(z.looseObject({ hooks: z.array(z.unknown()) })));
 
 const HookFile = z.looseObject({
 	hooks: Events,

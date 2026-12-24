@@ -25,7 +25,7 @@ const rateStyle = tv({
 export function curvesOf({ roles }: Report) {
 	return new Map(
 		roles.values().map(summary => {
-			const curves = (['baseline', 'plugin'] as const).map(condition => {
+			const curves = (['baseline', 'plugin'] as const).values().map(condition => {
 				const { passAtK, passHatK } = summary[condition];
 				return {
 					condition,
@@ -34,7 +34,7 @@ export function curvesOf({ roles }: Report) {
 					every: passHatK,
 				} satisfies Reliability;
 			});
-			return [summary.role, curves.filter(({ any }) => any.length >= 2)];
+			return [summary.role, curves.filter(({ any }) => any.length >= 2).toArray()];
 		}),
 	);
 }

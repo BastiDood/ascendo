@@ -54,6 +54,7 @@ const JSON_FILE = '.json';
 /** Stands for a text that quotes a session or a grader in what every teammate gets. */
 export const WITHHELD = 'This machine does not have this text.';
 
+export type StoredSession = Readonly<z.infer<typeof StoredSession>>;
 /**
  * What the reuse rule and the verdicts read of a session. It never changes. A team shares it by
  * default. `WITHHELD` replaces every quoted text.
@@ -77,8 +78,8 @@ export const StoredSession = z.strictObject({
 	/** Each mention of scripts that `dangerouslyDeclaredReads` declares in the session. */
 	disclosed: z.array(StoredDisclosure).readonly(),
 });
-export type StoredSession = Readonly<z.infer<typeof StoredSession>>;
 
+export type SessionDetails = Readonly<z.infer<typeof SessionDetails>>;
 /** The rest of the record. It is a part of the evidence, which can stay on this machine. */
 export const SessionDetails = z.strictObject({
 	/** The generated definitions of each Fake Server database. */
@@ -88,7 +89,6 @@ export const SessionDetails = z.strictObject({
 	pessimized: StoredSession.shape.pessimized,
 	disclosed: StoredSession.shape.disclosed,
 });
-export type SessionDetails = Readonly<z.infer<typeof SessionDetails>>;
 
 export interface StoredEvidence extends Pick<SessionDetails, 'ddl' | 'changes'> {
 	readonly directory: string;

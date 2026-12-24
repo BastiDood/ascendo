@@ -40,10 +40,13 @@ export function startupReadsOf(
 	let resident: Set<string> | null = null;
 	for (const command of commands) {
 		const { event } = command;
-		const reached =
-			typeof event === 'undefined'
-				? (resident ??= new Set<string>())
-				: events.getOrInsertComputed(event, () => new Set<string>());
+		let reached: Set<string>;
+		if (typeof event === 'undefined') {
+			resident ??= new Set<string>();
+			reached = resident;
+		} else {
+			reached = events.getOrInsertComputed(event, () => new Set<string>());
+		}
 		for (const { file, need } of readersOf(plugin, command, { names, closures })) {
 			const closure = closures.get(file);
 			if (typeof closure !== 'undefined') for (const path of closure) reached.add(path);

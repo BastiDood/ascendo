@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 const UNIT = z.number().min(0).max(1);
 
+export type Score = z.infer<typeof SCORE>;
 export const SCORE = z
 	.strictObject({
 		value: z.union([z.boolean(), UNIT]).nullable(),
@@ -18,7 +19,6 @@ export const SCORE = z
 		});
 		return z.NEVER;
 	}) satisfies z.ZodType<ScoreContract>;
-export type Score = z.infer<typeof SCORE>;
 
 export function scrubScore(score: Score, scrub: (text: string) => string) {
 	const { rationale } = score;

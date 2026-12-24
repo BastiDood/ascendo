@@ -7,13 +7,8 @@ import { paint, paintError } from '#style.ts';
 
 export async function select(harness: string, prefix?: string) {
 	const selection = { root: cwd(), harness };
-	const {
-		file,
-		pin: selected,
-		versions,
-	} = await (typeof prefix === 'undefined'
-		? setPin(selection)
-		: setPin({ ...selection, prefix }));
+	const options = typeof prefix === 'undefined' ? selection : { ...selection, prefix };
+	const { file, pin: selected, versions } = await setPin(options);
 
 	stdout.write(
 		`${paint('green', 'Pinned')} report ${paint('bold', `\`${shortReportId(selected.report)}\``)} of \`${harness}\` ${paint('dim', `(${selected.startedAt})`)}\n${paint('dim', `\`${file}\``)}\n`,

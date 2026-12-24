@@ -48,9 +48,13 @@ interface RuntimeTools extends Readonly<Partial<Record<Runtime, string>>> {
 
 type ToolTarget = string | RuntimeTools | ServerTarget;
 
-interface ToolOutcomes<Phase extends AgentPhase> extends AgentToolOccurrence<Phase> {
-	readonly successful: AgentToolOccurrence<Phase>;
-	readonly failed: AgentToolOccurrence<Phase>;
+interface Outcomes<Occurrence> {
+	readonly successful: Occurrence;
+	readonly failed: Occurrence;
+}
+
+interface ToolOutcomes<Phase extends AgentPhase>
+	extends AgentToolOccurrence<Phase>, Outcomes<AgentToolOccurrence<Phase>> {
 	readonly within: (scope: AgentSelector) => ToolOutcomes<Phase>;
 }
 
@@ -58,10 +62,15 @@ interface ReceivedTool<Result> extends ReceivedOccurrence {
 	readonly withResult: (expected: Expected<Result>) => ReceivedTool<Result>;
 }
 
+type SelectionOf<Call extends CallRecord<JsonValue, JsonValue>> = ServerToolSelection<
+	Call['input'],
+	Call['result']
+>;
+
 /** Selects a Runtime tool or a Tool of one Fake Server. */
 export function tool<S extends ServerName, N extends ToolName<NoInfer<S>>>(
 	target: ServerTarget<S, N>,
-): ServerToolSelection<CallOf<S, N>['input'], CallOf<S, N>['result']>;
+): SelectionOf<CallOf<S, N>>;
 export function tool(target: string | RuntimeTools): ToolSelection<JsonValue>;
 export function tool(target: ToolTarget) {
 	return typeof target === 'string' || typeof target.server === 'undefined'

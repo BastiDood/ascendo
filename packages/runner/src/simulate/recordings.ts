@@ -89,15 +89,15 @@ function recordingTrial(
 	starts: ReadonlyMap<string, PlannedTurn>,
 ) {
 	const rates = roots.flatMap(children => {
-		const baseline = 0.5 + (random() < 0.5 ? -spread : spread);
-		const plugin = 0.5 + gain + (random() < 0.5 ? -spread : spread);
+		const baseline = shifted(random, 0.5, spread);
+		const plugin = shifted(random, 0.5 + gain, spread);
 		return children.flatMap(size => {
 			const own =
 				children.length === 1
 					? { baseline, plugin }
 					: {
-							baseline: baseline + (random() < 0.5 ? -0.05 : 0.05),
-							plugin: plugin + (random() < 0.5 ? -0.05 : 0.05),
+							baseline: shifted(random, baseline, 0.05),
+							plugin: shifted(random, plugin, 0.05),
 						};
 			return Array.from({ length: size }, () => own);
 		});
@@ -117,4 +117,9 @@ function recordingTrial(
 			};
 		},
 	});
+}
+
+function shifted(random: Random, center: number, spread: number) {
+	const offset = random() < 0.5 ? -spread : spread;
+	return center + offset;
 }

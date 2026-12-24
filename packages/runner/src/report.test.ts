@@ -2,6 +2,10 @@ import { expect, test } from 'vitest';
 
 import { reportFilesOf, uniqueMatch } from './report.ts';
 
+const NO_REPORT = /No report/v;
+
+const AMBIGUOUS = /Ambiguous/v;
+
 test('report lookup keeps all matches for a prefix in chronological order from newest', () => {
 	expect.assertions(1);
 	const first = 'ab'.repeat(16);
@@ -43,6 +47,6 @@ test('a report ID prefix resolves only to its one match', () => {
 	];
 	const { id } = uniqueMatch('ab', reportFilesOf('reports', names, 'ab'));
 	expect(id).toBe(first);
-	expect(() => uniqueMatch('a', reportFilesOf('reports', names, 'a'))).toThrow(/Ambiguous/v);
-	expect(() => uniqueMatch('f', reportFilesOf('reports', names, 'f'))).toThrow(/No report/v);
+	expect(() => uniqueMatch('a', reportFilesOf('reports', names, 'a'))).toThrow(AMBIGUOUS);
+	expect(() => uniqueMatch('f', reportFilesOf('reports', names, 'f'))).toThrow(NO_REPORT);
 });

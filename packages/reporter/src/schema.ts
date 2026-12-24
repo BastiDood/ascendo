@@ -24,36 +24,37 @@ const Digests = z.record(z.string(), z.string());
 const Value: z.ZodType<JsonValue> = z.json();
 const SettingsValues = z.record(z.string(), z.json());
 
+export type HarnessSettings = Readonly<z.infer<typeof HarnessSettings>>;
 /** What the report gives of the settings of an Invocation. */
 export const HarnessSettings = z.strictObject({
 	harness: z.string(),
 	runtime: z.string(),
 	settings: SettingsValues,
 });
-export type HarnessSettings = Readonly<z.infer<typeof HarnessSettings>>;
 
+export type Settings = Readonly<z.infer<typeof Settings>>;
 const Settings = z.strictObject({
 	concurrency: z.int().positive(),
 	votes: z.int().positive(),
 	run: HarnessSettings,
 	judge: HarnessSettings,
 });
-export type Settings = Readonly<z.infer<typeof Settings>>;
 
-const HarnessVersions = z.strictObject({ run: z.string(), judge: z.string() });
 export type HarnessVersions = Readonly<z.infer<typeof HarnessVersions>>;
+const HarnessVersions = z.strictObject({ run: z.string(), judge: z.string() });
 
-export const RunVersions = z.strictObject({ run: Strings, judge: Strings });
 export type RunVersions = Readonly<z.infer<typeof RunVersions>>;
+export const RunVersions = z.strictObject({ run: Strings, judge: Strings });
 
+export type StaleRuns = Readonly<z.infer<typeof StaleRuns>>;
 const StaleRuns = z.strictObject({
 	condition: z.enum(CONDITIONS),
 	stale: Count,
 	finished: Count,
 	versions: RunVersions,
 });
-export type StaleRuns = Readonly<z.infer<typeof StaleRuns>>;
 
+export type Stop = Readonly<z.infer<typeof Stop>>;
 const Stop = z.discriminatedUnion('reason', [
 	z.strictObject({ reason: z.literal('interrupt') }),
 	z.strictObject({
@@ -63,7 +64,6 @@ const Stop = z.discriminatedUnion('reason', [
 	}),
 	z.strictObject({ reason: z.literal('error'), message: z.string() }),
 ]);
-export type Stop = Readonly<z.infer<typeof Stop>>;
 
 export const TokenUsage = z.strictObject({
 	inputTokens: z.number(),
@@ -72,12 +72,13 @@ export const TokenUsage = z.strictObject({
 	cacheCreationInputTokens: z.number(),
 });
 
-const KindTotals = z.strictObject({ ...TokenUsage.shape, costUsd: z.number().exactOptional() });
 export type KindTotals = Readonly<z.infer<typeof KindTotals>>;
+const KindTotals = z.strictObject({ ...TokenUsage.shape, costUsd: z.number().exactOptional() });
 
-const CostTotals = z.strictObject({ agent: KindTotals, judge: KindTotals, recording: KindTotals });
 export type CostTotals = Readonly<z.infer<typeof CostTotals>>;
+const CostTotals = z.strictObject({ agent: KindTotals, judge: KindTotals, recording: KindTotals });
 
+export type SessionDescription = z.infer<typeof SessionDescription>;
 export const SessionDescription = z.strictObject({
 	model: z.string().exactOptional(),
 	outcome: z.string().exactOptional(),
@@ -89,34 +90,35 @@ export const SessionDescription = z.strictObject({
 	usage: z.record(z.string(), TokenUsage).exactOptional(),
 	errors: z.array(z.string()),
 });
-export type SessionDescription = z.infer<typeof SessionDescription>;
 
-export const ObservedDigests = z.strictObject({ whole: Strings, excerpts: Digests.readonly() });
 export type ObservedDigests = z.infer<typeof ObservedDigests>;
+export const ObservedDigests = z.strictObject({ whole: Strings, excerpts: Digests.readonly() });
 
-export const Cause = z.strictObject({ kind: z.enum(['call', 'output']), text: z.string() });
 export type Cause = Readonly<z.infer<typeof Cause>>;
+export const Cause = z.strictObject({ kind: z.enum(['call', 'output']), text: z.string() });
 
+export type UncausedPessimization = Readonly<z.infer<typeof UncausedPessimization>>;
 const UncausedPessimization = z.strictObject({
 	plugin: z.string(),
 	reason: z.enum(['opaque', 'executes', 'unmapped']),
 });
-export type UncausedPessimization = Readonly<z.infer<typeof UncausedPessimization>>;
 
+export type CausedPessimization = Readonly<z.infer<typeof CausedPessimization>>;
 const CausedPessimization = z.strictObject({
 	plugin: z.string(),
 	reason: z.enum(['unexplained', 'file']),
 	cause: Cause,
 });
-export type CausedPessimization = Readonly<z.infer<typeof CausedPessimization>>;
 
+export type Pessimization = Readonly<z.infer<typeof Pessimization>>;
 export const Pessimization = z.discriminatedUnion('reason', [
 	UncausedPessimization,
 	CausedPessimization,
 ]);
-export type Pessimization = Readonly<z.infer<typeof Pessimization>>;
+
 export type PessimizationReason = Pessimization['reason'];
 
+export type ScriptDisclosure = Readonly<z.infer<typeof ScriptDisclosure>>;
 /** A session named declared scripts. */
 const ScriptDisclosure = z.strictObject({
 	plugin: z.string(),
@@ -124,13 +126,12 @@ const ScriptDisclosure = z.strictObject({
 	files: Strings,
 	cause: Cause,
 });
-export type ScriptDisclosure = Readonly<z.infer<typeof ScriptDisclosure>>;
 
 /** Declared code of the plugin ran without a call, such as a hook. */
 const HookDisclosure = z.strictObject({ plugin: z.string(), reason: z.literal('hooks') });
 
-export const Disclosure = z.discriminatedUnion('reason', [ScriptDisclosure, HookDisclosure]);
 export type Disclosure = Readonly<z.infer<typeof Disclosure>>;
+export const Disclosure = z.discriminatedUnion('reason', [ScriptDisclosure, HookDisclosure]);
 
 /** The recorded Turn of a warning as `<conversation>/<turn>`. Absent for the Session of the Run. */
 const Warning = { turn: z.string().exactOptional() };
@@ -138,23 +139,23 @@ export interface WarningTurn {
 	readonly turn?: string;
 }
 
+export type RunPessimization = Readonly<z.infer<typeof RunPessimization>>;
 const RunPessimization = z.discriminatedUnion('reason', [
 	z.strictObject({ ...UncausedPessimization.shape, ...Warning }),
 	z.strictObject({ ...CausedPessimization.shape, ...Warning }),
 ]);
-export type RunPessimization = Readonly<z.infer<typeof RunPessimization>>;
 
+export type RunDisclosure = Readonly<z.infer<typeof RunDisclosure>>;
 const RunDisclosure = z.discriminatedUnion('reason', [
 	z.strictObject({ ...ScriptDisclosure.shape, ...Warning }),
 	z.strictObject({ ...HookDisclosure.shape, ...Warning }),
 ]);
-export type RunDisclosure = Readonly<z.infer<typeof RunDisclosure>>;
 
+export type VoteVerdict = z.infer<typeof VoteVerdict>;
 export const VoteVerdict = z.strictObject({
 	verdict: z.enum(['PASS', 'FAIL']),
 	rationale: z.string(),
 });
-export type VoteVerdict = z.infer<typeof VoteVerdict>;
 
 const Grade = {
 	zeroOnFailure: z.boolean(),
@@ -163,6 +164,7 @@ const Grade = {
 	score: Probability,
 	reused: z.boolean(),
 };
+export type CheckGrade = Readonly<z.infer<typeof CHECK_GRADE>>;
 const CHECK_GRADE = z
 	.strictObject({
 		...Grade,
@@ -181,19 +183,21 @@ const CHECK_GRADE = z
 			});
 		}
 	});
-export type CheckGrade = Readonly<z.infer<typeof CHECK_GRADE>>;
+
+export type JudgeGrade = Readonly<z.infer<typeof JudgeGrade>>;
 const JudgeGrade = z.strictObject({
 	...Grade,
 	kind: z.literal('judge'),
 	votes: z.array(VoteVerdict).readonly(),
 });
-export type JudgeGrade = Readonly<z.infer<typeof JudgeGrade>>;
+
 export type GraderOutcome = CheckGrade | JudgeGrade;
 
 const Run = { case: z.string(), condition: z.enum(CONDITIONS), attempt: z.int().positive() };
-const InterruptedRun = z.strictObject({ ...Run, status: z.literal('interrupted') });
 export type InterruptedRun = Readonly<z.infer<typeof InterruptedRun>>;
+const InterruptedRun = z.strictObject({ ...Run, status: z.literal('interrupted') });
 
+export type FinishedRun = Readonly<z.infer<typeof FinishedRun>>;
 const FinishedRun = z.strictObject({
 	...Run,
 	status: z.enum(['completed', 'errored']),
@@ -229,7 +233,6 @@ const FinishedRun = z.strictObject({
 		.readonly(),
 	directory: z.string(),
 });
-export type FinishedRun = Readonly<z.infer<typeof FinishedRun>>;
 
 export type ScoredRun = Pick<
 	FinishedRun,
@@ -239,6 +242,7 @@ export type ScoredRun = Pick<
 const RunRecord = z.discriminatedUnion('status', [InterruptedRun, FinishedRun]);
 export type RunRecord = InterruptedRun | FinishedRun;
 
+export type Reuse = Readonly<z.infer<typeof Reuse>>;
 const Reuse = z.discriminatedUnion('type', [
 	/** `unscored` sessions lack the evidence that a new grader needs on this machine. */
 	z.strictObject({
@@ -249,10 +253,9 @@ const Reuse = z.discriminatedUnion('type', [
 		excerpts: z.tuple([z.string()], z.string()).readonly(),
 	}),
 ]);
-export type Reuse = Readonly<z.infer<typeof Reuse>>;
 
-export const DECISIONS = ['passed', 'failed', 'unresolved'] as const;
 export type Decision = (typeof DECISIONS)[number];
+export const DECISIONS = ['passed', 'failed', 'unresolved'] as const;
 
 export function absoluteLabel(policy: AbsolutePolicy) {
 	switch (policy) {
@@ -266,12 +269,12 @@ export function absoluteLabel(policy: AbsolutePolicy) {
 }
 export type AbsolutePolicy = Declaration['policy'];
 
+export type Declaration = Readonly<z.infer<typeof DECLARATION>>;
 const DECLARATION = z.strictObject({
 	grader: z.string(),
 	source: z.string(),
 	policy: z.enum(['minPassRate', 'maxFailureRate', 'minResolutionRate']),
 });
-export type Declaration = Readonly<z.infer<typeof DECLARATION>>;
 
 const EVIDENCE = {
 	...DECLARATION.shape,
@@ -280,8 +283,10 @@ const EVIDENCE = {
 	incomplete: z.array(Count).readonly(),
 	unavailable: z.array(Count).readonly(),
 };
-const FAILURE_RATE = z.strictObject({ failures: Count, per: z.int().positive() });
 export type FailureRate = Readonly<z.infer<typeof FAILURE_RATE>>;
+const FAILURE_RATE = z.strictObject({ failures: Count, per: z.int().positive() });
+
+export type Finding = Readonly<z.infer<typeof FINDING>>;
 const FINDING = z.discriminatedUnion('policy', [
 	z.strictObject({
 		...EVIDENCE,
@@ -295,9 +300,9 @@ const FINDING = z.discriminatedUnion('policy', [
 		limit: z.strictObject({ resolved: Count, per: z.int().positive() }),
 	}),
 ]);
-export type Finding = Readonly<z.infer<typeof FINDING>>;
 
 const FINDINGS = z.array(FINDING).readonly();
+export type Enforcement = Readonly<z.infer<typeof Enforcement>>;
 const Enforcement = z.strictObject({
 	passed: FINDINGS,
 	failed: FINDINGS,
@@ -305,16 +310,16 @@ const Enforcement = z.strictObject({
 	cleared: z.array(DECLARATION).readonly(),
 	comparisons: z.array(ComparisonDecision).readonly().exactOptional(),
 });
-export type Enforcement = Readonly<z.infer<typeof Enforcement>>;
 
+export type ReportedCase = Readonly<z.infer<typeof ReportedCase>>;
 const ReportedCase = z.strictObject({
 	...ComparedCaseSummary.shape,
 	enforcement: Enforcement,
 	/** Why each condition reused its stored sessions or ran them again. */
 	reuse: z.strictObject({ baseline: Reuse.exactOptional(), plugin: Reuse.exactOptional() }),
 });
-export type ReportedCase = Readonly<z.infer<typeof ReportedCase>>;
 
+export type PlannedInputs = z.infer<typeof PlannedInputs>;
 /** The inputs of a Pin that are known before any Run. */
 export const PlannedInputs = z.strictObject({
 	plugins: z.record(
@@ -337,27 +342,27 @@ export const PlannedInputs = z.strictObject({
 		}),
 	),
 });
-export type PlannedInputs = z.infer<typeof PlannedInputs>;
 
 const PluginObservation = z.strictObject({
 	surface: z.string(),
 	scope: z.string(),
 	excerpts: Digests,
 });
+export type CaseObservations = z.infer<typeof CaseObservations>;
 export const CaseObservations = z.record(
 	z.enum(CONDITIONS),
 	z.record(z.string(), PluginObservation),
 );
-export type CaseObservations = z.infer<typeof CaseObservations>;
 
+export type PinInputs = z.infer<typeof PinInputs>;
 /** The inputs and Observations that a report compares against a Pin. */
 export const PinInputs = z.strictObject({
 	...PlannedInputs.shape,
 	versions: z.strictObject({ baseline: RunVersions, plugin: RunVersions }),
 	observed: z.record(z.string(), CaseObservations),
 });
-export type PinInputs = z.infer<typeof PinInputs>;
 
+export type PinConflict = Readonly<z.infer<typeof PinConflict>>;
 export const PinConflict = z.strictObject({
 	harness: z.string(),
 	report: z.string(),
@@ -366,16 +371,16 @@ export const PinConflict = z.strictObject({
 	plugins: Strings,
 	shared: Strings,
 });
-export type PinConflict = Readonly<z.infer<typeof PinConflict>>;
 
+export type SettingChange = Readonly<z.infer<typeof SettingChange>>;
 const SettingChange = z.strictObject({
 	input: z.literal('setting'),
 	key: z.string(),
 	from: Value.exactOptional(),
 	to: Value.exactOptional(),
 });
-export type SettingChange = Readonly<z.infer<typeof SettingChange>>;
 
+export type PinChange = Readonly<z.infer<typeof PinChange>>;
 const PinChange = z.discriminatedUnion('input', [
 	z.strictObject({
 		input: z.literal('versions'),
@@ -387,7 +392,6 @@ const PinChange = z.discriminatedUnion('input', [
 	z.strictObject({ input: z.literal('plugin'), name: z.string() }),
 	SettingChange,
 ]);
-export type PinChange = Readonly<z.infer<typeof PinChange>>;
 
 export const PinTally = z
 	.strictObject({ runs: Count, total: z.number().nonnegative() })
@@ -414,11 +418,9 @@ export const ConditionGraders = z
 			})
 			.transform((tally, { issues }) => {
 				const { passes, total, runs, unavailable = 0, errored } = tally;
-				if (
-					passes <= total &&
-					total <= runs - unavailable &&
-					(typeof errored === 'undefined' ? runs > 0 : errored.failures <= errored.runs)
-				) {
+				const validRuns =
+					typeof errored === 'undefined' ? runs > 0 : errored.failures <= errored.runs;
+				if (passes <= total && total <= runs - unavailable && validRuns) {
 					return tally;
 				}
 				issues.push({ code: 'custom', message: 'Invalid Grader tally.', input: tally });
@@ -431,6 +433,7 @@ export const GraderTallies = z.strictObject({
 	baseline: ConditionGraders,
 	plugin: ConditionGraders,
 });
+export type PinComparison = Readonly<z.infer<typeof PinComparison>>;
 const PinComparison = z.strictObject({
 	report: z.string(),
 	startedAt: z.iso.datetime(),
@@ -463,12 +466,13 @@ export function checkTally({
 	}
 }
 
-export type PinComparison = Readonly<z.infer<typeof PinComparison>>;
 /** The current saved report format. */
 export const REPORT_VERSION = 8;
 
-const Mode = z.enum(['lite', 'full']);
 export type Mode = z.infer<typeof Mode>;
+const Mode = z.enum(['lite', 'full']);
+
+export type Report = z.infer<typeof ReportSchema>;
 export const ReportSchema = z
 	.strictObject({
 		version: z.literal(REPORT_VERSION),
@@ -533,8 +537,6 @@ export function uniqueIds(kind: 'Case' | 'Grader') {
 		}
 	};
 }
-
-export type Report = z.infer<typeof ReportSchema>;
 
 /** The current Invocation's finished and planned Runs as of one finished Run. */
 export interface Progress {

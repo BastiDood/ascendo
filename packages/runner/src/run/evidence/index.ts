@@ -32,6 +32,7 @@ const HISTORIES = '+histories';
 
 export { filesOf, type EvidenceFiles } from './files.ts';
 
+export type SessionManifest = z.infer<typeof Manifest>;
 const Manifest = z.strictObject({
 	session: SessionDescription,
 	main: z.string().exactOptional(),
@@ -156,8 +157,6 @@ function toolsOf(calls: AgentResult['calls']) {
 				.map(tool => ({ server, tool }) satisfies ServerTool),
 		);
 }
-
-export type SessionManifest = z.infer<typeof Manifest>;
 
 export async function readManifest(file: string, restore: PathMap) {
 	try {

@@ -1,8 +1,8 @@
 import type { SuiteSource } from '#run/prepare.ts';
 
+export type Cleanup = (typeof CLEANUPS)[number];
 /** What `asc clean` can delete. The order goes from free to costly to get back. */
 export const CLEANUPS = ['logs', 'unused', 'superseded', 'transcripts'] as const;
-export type Cleanup = (typeof CLEANUPS)[number];
 
 interface LocalCleaning extends Pick<SuiteSource, 'root'> {
 	/** `logs` deletes the output that is cheap to rebuild. `transcripts` keeps only the results. */

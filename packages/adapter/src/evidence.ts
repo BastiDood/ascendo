@@ -192,7 +192,8 @@ export function countReply(thread: ThreadDraft, reply: Reply) {
 	thread.replies.push(reply);
 	if (typeof effort === 'string') thread.effort = effort;
 	if (typeof reasoningTokens === 'number') {
-		thread.reasoningTokens = (thread.reasoningTokens ?? 0) + reasoningTokens;
+		thread.reasoningTokens ??= 0;
+		thread.reasoningTokens += reasoningTokens;
 	}
 }
 

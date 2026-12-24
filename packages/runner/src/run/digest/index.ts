@@ -119,19 +119,21 @@ async function entriesAt(
 		.filter(path => !files.has(path));
 
 	const found = await Promise.all(
-		remaining.map(async path => await (sources?.paths.get(path) ?? filesAt(path))),
+		remaining.map(async path => {
+			const pending = sources?.paths.get(path) ?? filesAt(path);
+			return await pending;
+		}),
 	);
 	for (const group of found) for (const file of group) files.add(file);
 
 	// Each file hashes as soon as it is read, so that only the files in flight hold their bytes.
 	const entries = await Promise.all(
-		files.values().map(async file => ({
-			path: toPosix(relative(root, file)),
-			hash:
-				loaded.get(file) ??
-				(await sources?.hashes.get(file)) ??
-				hashFile(await readFile(file)),
-		})),
+		files.values().map(async file => {
+			let hash = loaded.get(file);
+			if (typeof hash === 'undefined') hash = await sources?.hashes.get(file);
+			hash ??= hashFile(await readFile(file));
+			return { path: toPosix(relative(root, file)), hash };
+		}),
 	);
 
 	return entries;

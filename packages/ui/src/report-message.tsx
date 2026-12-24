@@ -1,6 +1,7 @@
 import type { JSX } from '@solidjs/web';
 import { tv } from 'tailwind-variants';
 
+export type MessageTone = keyof typeof iconStyle.variants.tone;
 const iconStyle = tv({
 	base: 'mt-0.5 size-4 shrink-0',
 	variants: {
@@ -11,8 +12,6 @@ const iconStyle = tv({
 		},
 	},
 });
-
-export type MessageTone = keyof typeof iconStyle.variants.tone;
 
 interface MessageProps {
 	readonly tone: MessageTone;

@@ -25,8 +25,10 @@ class Series {
 
 	add({ verdict, reason, finished, completed, runs, paid, triggered }: Outcome) {
 		++this.length;
-		this.verdicts.set(verdict.verdict, (this.verdicts.get(verdict.verdict) ?? 0) + 1);
-		this.stops.set(reason, (this.stops.get(reason) ?? 0) + 1);
+		const verdictCount = this.verdicts.get(verdict.verdict) ?? 0;
+		this.verdicts.set(verdict.verdict, verdictCount + 1);
+		const stopCount = this.stops.get(reason) ?? 0;
+		this.stops.set(reason, stopCount + 1);
 		this.finished += finished;
 		this.errors += finished - completed;
 		this.excluded += verdict.excluded.length;
@@ -37,7 +39,8 @@ class Series {
 			++this.estimates;
 		}
 		if (typeof triggered !== 'undefined') {
-			this.withoutTrigger = (this.withoutTrigger ?? 0) + Number(triggered === 0);
+			this.withoutTrigger ??= 0;
+			this.withoutTrigger += Number(triggered === 0);
 		}
 	}
 }
@@ -116,9 +119,10 @@ function summaryOf({
 	finished,
 	withoutTrigger,
 }: Series) {
-	const rates = VERDICTS.map(
-		verdict => `${verdict} ${percent((verdicts.get(verdict) ?? 0) / length)}`,
-	);
+	const rates = VERDICTS.map(verdict => {
+		const count = verdicts.get(verdict) ?? 0;
+		return `${verdict} ${percent(count / length)}`;
+	});
 	const reasons = stops
 		.entries()
 		.map(([reason, count]) => `${reason} ${percent(count / length)}`)

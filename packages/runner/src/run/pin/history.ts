@@ -8,6 +8,10 @@ import { ifExists, move, readJson, writeJson, StagedPath } from '#run/files.ts';
 
 import { InvalidPinError, Pin } from './file.ts';
 
+const REPORT_ID = /^[a-f0-9]{32}$/v;
+
+const FINAL_NEWLINE = /\r?\n$/v;
+
 /** Runs never enumerate history or fall back to another Pin. */
 export async function readPin(root: string, harness: string, known?: Snapshot) {
 	const selected = await selection(root, harness, known);
@@ -19,7 +23,7 @@ export async function selection(root: string, harness: string, known?: Snapshot)
 	const text = await ifExists(async () => await readFile(file, 'utf8'));
 	if (typeof text === 'undefined') return;
 
-	const name = text.replace(/\r?\n$/v, '');
+	const name = text.replace(FINAL_NEWLINE, '');
 	if (known?.name === name) return known;
 
 	const selected = snapshot(name);
@@ -66,7 +70,7 @@ export function snapshot(name: string) {
 
 	const separator = name.lastIndexOf('-');
 	const report = name.slice(separator + 1, -'.json'.length);
-	if (!/^[a-f0-9]{32}$/v.test(report)) return;
+	if (!REPORT_ID.test(report)) return;
 
 	const startedAt = parseTimestamp(name.slice(0, separator));
 	if (typeof startedAt === 'undefined') return;

@@ -125,7 +125,8 @@ export async function loadPlugins({ source, ...project }: PluginSource) {
 	const plugins = await Promise.all(
 		entries.map(async entry => {
 			const directory = directoryOfEntry(root, marketplace, entry);
-			if (typeof (await ifExists(async () => await stat(directory))) === 'undefined') {
+			const info = await ifExists(async () => await stat(directory));
+			if (typeof info === 'undefined') {
 				throw new PluginSourceError(entry.name, `is not at \`${directory}\`.`);
 			}
 
@@ -277,8 +278,10 @@ function agentDeclaration(root: string, value: unknown) {
 /** The servers of the manifest and of the MCP files that it names. An Agent Plugin names `mcp.json`. */
 async function serversOf(plugin: LoadedPlugin, declaration: Declaration) {
 	switch (declaration.format) {
-		case 'agent':
-			return (await readListed(plugin, 'mcp.json', AgentMcpFile)) ?? [];
+		case 'agent': {
+			const listed = await readListed(plugin, 'mcp.json', AgentMcpFile);
+			return listed ?? [];
+		}
 		case 'codex':
 		case 'claude': {
 			const { inline, named } = declaration;

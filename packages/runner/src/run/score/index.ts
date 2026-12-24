@@ -195,7 +195,8 @@ function summarizeRuns(finished: readonly ScoredRun[]) {
 			const { id, score } = grader;
 
 			if (grader.kind === 'check' && grader.value === null) {
-				unavailable.set(id, (unavailable.get(id) ?? 0) + 1);
+				const count = unavailable.get(id) ?? 0;
+				unavailable.set(id, count + 1);
 			}
 
 			const previous = graderScores.get(id);

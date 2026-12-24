@@ -64,9 +64,11 @@ export class TemporaryDirectory {
 	static async sweep(root: string) {
 		const { parent } = await resolveParent(root);
 		for (const name of await readdir(parent)) {
+			if (name === LOCKS) continue;
+
 			const path = join(parent, name);
 			// oxlint-disable-next-line no-await-in-loop -- few directories
-			if (name !== LOCKS && (await isAbandoned(path, name))) await removeTree(path);
+			if (await isAbandoned(path, name)) await removeTree(path);
 		}
 	}
 

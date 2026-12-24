@@ -1,5 +1,7 @@
 import ignore from 'ignore';
 
+const TRAILING_SPACES = /(?<!\\) +$/v;
+
 /** What no session of a plugin reads by default at any depth of the plugin. */
 const DEFAULTS = ['.git', 'node_modules/', '.DS_Store', 'Thumbs.db'];
 
@@ -66,7 +68,7 @@ export function patternsOf(text: string, directory: string) {
 		.replaceAll('\r\n', '\n')
 		.split('\n')
 		.filter(line => !line.startsWith('#'))
-		.map(line => line.replace(/(?<!\\) +$/v, ''))
+		.map(line => line.replace(TRAILING_SPACES, ''))
 		.filter(pattern => !isEmptyPattern(pattern))
 		.map(pattern => rebase(pattern, directory));
 }

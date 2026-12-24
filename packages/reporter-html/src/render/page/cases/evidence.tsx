@@ -110,26 +110,26 @@ function AttemptEvidence({
 					switch (outcome.kind) {
 						case 'judge':
 							return <Votes votes={outcome.votes} />;
-						case 'check':
+						case 'check': {
+							const rationale = outcome.rationale ?? '';
+							const fallback =
+								outcome.value === null ? 'No explanation recorded.' : null;
 							return (
 								<>
 									<Show
 										when={
 											typeof outcome.value === 'number' ||
-											(outcome.value !== null &&
-												(outcome.rationale ?? '') === '')
+											(outcome.value !== null && rationale === '')
 										}
 									>
 										<span class="mr-1 font-medium text-foreground">
 											{formatRate(outcome.score)}
 										</span>
 									</Show>
-									{outcome.rationale ??
-										(outcome.value === null
-											? 'No explanation recorded.'
-											: null)}
+									{outcome.rationale ?? fallback}
 								</>
 							);
+						}
 					}
 				}}
 			</Show>

@@ -594,7 +594,9 @@ export function ComparisonTable({
 													</span>
 													<span>
 														{formatPassRateChange(
-															(historical ? -passes : passes) / per,
+															historical
+																? -passes / per
+																: passes / per,
 														)}
 													</span>
 												</Badge>

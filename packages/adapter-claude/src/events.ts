@@ -69,7 +69,8 @@ export const WATCHED: ReadonlySet<string> = new Set([
 
 /** Whether the log of a session tells that the hooks of the event ran. */
 export function isReported(event: string) {
-	return (reports.get(event) ?? 'unknown') !== 'unknown';
+	const report = reports.get(event);
+	return typeof report !== 'undefined' && report !== 'unknown';
 }
 
 /** What the input of a callback adds to the records of the session. */

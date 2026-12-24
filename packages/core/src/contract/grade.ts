@@ -39,6 +39,7 @@ export interface Workspace {
 	readonly changes: readonly WorkspaceChange[];
 }
 
+export type EvidenceSource = Readonly<z.infer<typeof EvidenceSource>>;
 /** Evidence that a Code Grader can request from the Runner. */
 export const EvidenceSource = z.discriminatedUnion('kind', [
 	z.object({ kind: z.literal('database'), server: z.string().min(1) }),
@@ -55,7 +56,6 @@ export const EvidenceSource = z.discriminatedUnion('kind', [
 		]),
 	}),
 ]);
-export type EvidenceSource = Readonly<z.infer<typeof EvidenceSource>>;
 
 export interface GradeContext<Handle = Database> {
 	/** The Runtime of the harness that ran the session, such as `claude` for Claude Code. */

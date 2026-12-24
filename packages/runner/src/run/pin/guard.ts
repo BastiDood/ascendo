@@ -87,10 +87,10 @@ function* unheldOf(observed: CaseObservations[Condition], current: PlannedInputs
 		const holds =
 			link?.surface === surface &&
 			link.scope === scope &&
-			Object.entries(excerpts).every(
-				([id, digest]) =>
-					(id === `${name}:*` ? plugin?.full : plugin?.excerpts[id]) === digest,
-			);
+			Object.entries(excerpts).every(([id, digest]) => {
+				const currentDigest = id === `${name}:*` ? plugin?.full : plugin?.excerpts[id];
+				return currentDigest === digest;
+			});
 		if (!holds) yield name;
 	}
 }

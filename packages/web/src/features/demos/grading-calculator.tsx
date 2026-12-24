@@ -33,7 +33,7 @@ export function GradingCalculator() {
 		const [passed, setPassed] = createSignal(id !== 'amount');
 		const [weight, setWeight] = createSignal(1);
 		const [zero, setZero] = createSignal(false);
-		const [strict, setStrict] = createSignal(false);
+		const [strict, setStrict] = createSignal<boolean>(false);
 
 		return {
 			label,

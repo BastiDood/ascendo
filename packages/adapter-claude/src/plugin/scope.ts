@@ -384,10 +384,8 @@ function isReplaced(manifests: Iterable<UnknownRecord>, path: string) {
 			if (typeof own !== 'string') return false;
 
 			const source = normalizePath(own);
-			return (
-				source === directory ||
-				(directoryOf(source) === directory && source === (skill ? parent : path))
-			);
+			const target = skill ? parent : path;
+			return source === directory || (directoryOf(source) === directory && source === target);
 		});
 	});
 }

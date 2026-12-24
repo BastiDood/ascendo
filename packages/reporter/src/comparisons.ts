@@ -2,8 +2,8 @@ import { z } from 'zod';
 
 import { Interval } from './summaries.ts';
 
-export const POLICIES = ['minPassRateChange', 'maxPassRateDrop', 'maxEffectDrop'] as const;
 export type Policy = (typeof POLICIES)[number];
+export const POLICIES = ['minPassRateChange', 'maxPassRateDrop', 'maxEffectDrop'] as const;
 
 export function policyLabel(policy: Policy) {
 	switch (policy) {
@@ -37,6 +37,7 @@ export function comparisonReason(reason: ComparisonReason) {
 	}
 }
 
+export type ComparisonReason = (typeof GAPS)[number] | 'unattainable';
 const GAPS = [
 	'uncertain',
 	'incomplete-plugin',
@@ -46,12 +47,12 @@ const GAPS = [
 	'missing-pinned-plugin',
 	'missing-pinned-baseline',
 ] as const;
-export type ComparisonReason = (typeof GAPS)[number] | 'unattainable';
 
 const PASS_RATE = z.strictObject({ passes: z.int(), per: z.int().positive() });
 const DECLARATION = { grader: z.string(), source: z.string(), policy: z.enum(POLICIES) };
 const ACTIVE = { ...DECLARATION, limit: PASS_RATE };
 
+export type ComparisonDecision = Readonly<z.infer<typeof ComparisonDecision>>;
 export const ComparisonDecision = z.discriminatedUnion('decision', [
 	z.strictObject({ ...DECLARATION, limit: z.null(), decision: z.literal('cleared') }),
 	z.strictObject({
@@ -69,7 +70,6 @@ export const ComparisonDecision = z.discriminatedUnion('decision', [
 		ceiling: z.number(),
 	}),
 ]);
-export type ComparisonDecision = Readonly<z.infer<typeof ComparisonDecision>>;
 
 export interface Requirement extends Pick<ComparisonDecision, 'grader' | 'source' | 'policy'> {
 	readonly limit: ComparisonDecision['limit'];

@@ -24,6 +24,7 @@ export interface AgentAttributes extends Pick<Attributes, 'name'> {
 /** The longest `name` that Claude Code keeps. */
 const NAME_LIMIT = 256;
 
+type Problem = z.infer<typeof Problem>;
 /** A key of the wrong shape. */
 const Problem = z.enum([
 	'name',
@@ -32,7 +33,6 @@ const Problem = z.enum([
 	'disable-model-invocation',
 	'skills',
 ]);
-type Problem = z.infer<typeof Problem>;
 
 /** A front matter that Claude Code tolerates but reads otherwise than written. */
 export class FrontMatterValueError extends AscendoError {
@@ -83,7 +83,7 @@ export function attributesOf(front: unknown) {
 	} = parseKeys(PromptFront, front);
 	return {
 		name: name ?? '',
-		described: (description ?? '').trim() !== '' || (whenToUse ?? '') !== '',
+		described: Boolean(description?.trim()) || Boolean(whenToUse),
 		paths: Boolean(paths),
 		hooks: Boolean(hooks),
 		invocable: disabled !== true,

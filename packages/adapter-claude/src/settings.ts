@@ -13,6 +13,7 @@ const Thinking = z.discriminatedUnion('type', [
 
 const Effort = z.enum(['low', 'medium', 'high', 'xhigh', 'max']);
 
+export type ClaudeVoteSettings = SetRequired<z.infer<typeof VoteOverrides>, 'model' | 'effort'>;
 /** Votes share the model and budget settings only. */
 export const VoteOverrides = z.strictObject({
 	/** Model ID or alias. */
@@ -25,6 +26,7 @@ export const VoteOverrides = z.strictObject({
 
 const Builtins = z.array(z.enum(BUILTIN_TOOL_NAMES));
 
+export type ClaudeOverrides = z.infer<typeof Overrides>;
 /** One override replaces the whole selection. Only bare built-in names can reach the SDK. */
 export const Overrides = z.strictObject({
 	...VoteOverrides.shape,
@@ -40,8 +42,6 @@ export const Overrides = z.strictObject({
 		.exactOptional(),
 });
 
-export type ClaudeOverrides = z.infer<typeof Overrides>;
-export type ClaudeVoteSettings = SetRequired<z.infer<typeof VoteOverrides>, 'model' | 'effort'>;
 export type ClaudeSettings = SetRequired<ClaudeOverrides, 'model' | 'effort'>;
 
 interface AgentOptions

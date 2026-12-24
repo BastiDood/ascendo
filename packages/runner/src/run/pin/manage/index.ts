@@ -31,6 +31,8 @@ import {
 	type Rejection,
 } from './source.ts';
 
+const REPORT_PREFIX = /^[0-9a-fA-F]{1,32}$/v;
+
 export { pinConflictText, PinConflictError, type PinConflict } from '#run/pin/guard.ts';
 export { InvalidPinError } from '#run/pin/file.ts';
 export { PinSourceError, type Rejection } from './source.ts';
@@ -143,7 +145,7 @@ export async function listPins(root: string, harness: string) {
 
 function checkSelection(harness: string, prefix?: string) {
 	if (!validHarness(harness)) throw new AscendoError(`Invalid Harness ID: \`${harness}\`.`);
-	if (typeof prefix !== 'undefined' && !/^[0-9a-fA-F]{1,32}$/v.test(prefix)) {
+	if (typeof prefix !== 'undefined' && !REPORT_PREFIX.test(prefix)) {
 		throw new AscendoError('Give a report ID or its hexadecimal prefix.');
 	}
 }

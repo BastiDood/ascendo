@@ -64,6 +64,7 @@ export class JudgeError extends AscendoError implements Vote {
 	}
 }
 
+export type StoredJudgement = z.infer<typeof StoredJudgement>;
 /** The votes of one judge before the vote rule, its weight, and failure settings apply. */
 export const StoredJudgement = z.strictObject({
 	/** The version of the judge harness that cast the votes. */
@@ -73,8 +74,6 @@ export const StoredJudgement = z.strictObject({
 		z.strictObject({ judge: z.string(), vote: z.number(), session: StoredDescription }),
 	),
 }) satisfies z.ZodType<Judged>;
-
-export type StoredJudgement = z.infer<typeof StoredJudgement>;
 
 export function scrubJudgement(
 	{ version, verdicts, sessions }: StoredJudgement,

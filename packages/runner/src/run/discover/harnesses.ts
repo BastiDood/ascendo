@@ -24,8 +24,8 @@ export class UnknownHarnessError extends AscendoError {
 		super(
 			`${owner} names an unknown Harness ID \`${harness}\` under \`harness\`. Use a configured ID from \`+config.ts\`: ${ids
 				.values()
-				.toArray()
 				.map(id => `\`${id}\``)
+				.toArray()
 				.join(', ')}.`,
 		);
 		this.owner = owner;

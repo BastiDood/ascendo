@@ -118,13 +118,13 @@ const ToolUseResult = z.union([
 	z.unknown().transform(() => null),
 ]);
 
+type HookInput = z.infer<typeof HookInput>;
 const HookInput = z.looseObject({
 	hook_event_name: z.string(),
 	tool_input: z.unknown().exactOptional(),
 	tool_response: z.unknown().exactOptional(),
 	error: z.string().exactOptional(),
 });
-type HookInput = z.infer<typeof HookInput>;
 
 const Entry = z.discriminatedUnion('type', [
 	z.looseObject({
@@ -260,6 +260,7 @@ function decodeSystem(value: unknown) {
 	}
 }
 
+export type Fact = z.infer<typeof Fact>;
 /**
  * What only the history of a thread tells. The stream reports a reply before it ends. Only the history
  * holds its final tokens and the reason that it stopped.
@@ -309,7 +310,6 @@ const Fact = z.discriminatedUnion('type', [
 		sentAtMs: z.number(),
 	}),
 ]);
-export type Fact = z.infer<typeof Fact>;
 
 /** Null for any other line of the history. */
 export function decodeFact(value: unknown) {

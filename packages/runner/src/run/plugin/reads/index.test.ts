@@ -91,7 +91,7 @@ describe(resolveScopes, () => {
 		expect.assertions(1);
 
 		const scope = scopeOf([{ ...command, source: HOOKS }], [ORDERS]);
-		const others = [GUARD, HOOKS, ORDERS].filter(program => program !== file);
+		const others = [GUARD, HOOKS, ORDERS].values().filter(program => program !== file);
 		const reads = Object.fromEntries(others.map(program => [program, []]));
 		expect(() => resolved(scope, reads)).toThrow(`\n- \`${file}\`: `);
 	});

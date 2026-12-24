@@ -132,6 +132,7 @@ export const CASES = [
 ] as const;
 
 /** The verdict of each role, which the scoring of Ascendo computes from `CASES`. */
+export type Verdict = (typeof VERDICTS)[number];
 export const VERDICTS = [
 	{
 		role: 'target',

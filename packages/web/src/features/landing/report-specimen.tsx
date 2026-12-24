@@ -12,13 +12,11 @@ import { VERDICT_TONE } from '@ascendo/ui/verdict.ts';
 import { For } from 'solid-js';
 import { tv } from 'tailwind-variants';
 
-import { CASES, RELIABILITY, VERDICTS } from '#features/sample-suite.ts';
+import { CASES, RELIABILITY, VERDICTS, type Verdict } from '#features/sample-suite.ts';
 import { TabButton } from '#features/tab-button.tsx';
 
 const DOMAIN = { extent: 0.5 };
 const K = axisOf({ min: 1, max: 10, count: 9, format: String });
-
-type Verdict = (typeof VERDICTS)[number];
 
 const results = tv({
 	base: 'hidden',

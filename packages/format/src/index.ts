@@ -77,9 +77,10 @@ export function formatChange(delta: number) {
 
 function percentText(value: number, { whole, tenths, hundredths }: PercentFormats) {
 	const percent = value * 100;
-	return Math.abs(percent - Math.round(percent)) < EXACT
-		? whole.format(value)
-		: (Math.abs(percent) < TENS ? hundredths : tenths).format(value);
+	if (Math.abs(percent - Math.round(percent)) < EXACT) return whole.format(value);
+
+	const formatter = Math.abs(percent) < TENS ? hundredths : tenths;
+	return formatter.format(value);
 }
 
 /** A missing sample has no pass rate. */

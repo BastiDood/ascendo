@@ -18,7 +18,8 @@ export function formatError(error: unknown): string {
 	if (error instanceof AggregateError) {
 		const { message, errors }: { message: string; errors: readonly unknown[] } = error;
 		const items = errors.map(item => `- ${formatError(item).replaceAll('\n', '\n  ')}`);
-		return (message === '' ? items : [message, ...items]).join('\n');
+		if (message !== '') items.unshift(message);
+		return items.join('\n');
 	}
 	if (error instanceof z.ZodError) return z.prettifyError(error);
 	// An operating system error describes the environment. Its stack only points into Node.

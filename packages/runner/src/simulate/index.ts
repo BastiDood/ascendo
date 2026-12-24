@@ -94,8 +94,8 @@ function drawWave(draw: Trial['draw'], from: number, to: number, sample: Sample)
 				const { score, status, reused, triggered } = draw(index, condition, attempt);
 				if (reused !== true) ++sample.paid;
 				if (typeof triggered !== 'undefined') {
-					sample.triggered =
-						(sample.triggered ?? 0) + (triggered && status === 'completed' ? 1 : 0);
+					sample.triggered ??= 0;
+					if (triggered && status === 'completed') ++sample.triggered;
 				}
 				if (status !== 'completed') continue;
 				++sample.completed;

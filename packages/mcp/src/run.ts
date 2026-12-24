@@ -15,6 +15,7 @@ import { z } from 'zod';
 import { JSON_REPORT } from './report/index.ts';
 import { selection } from './selection.ts';
 
+type RunInput = z.infer<typeof RunInput>;
 const RunInput = z
 	.strictObject({
 		...selection,
@@ -31,8 +32,8 @@ const RunInput = z
 	.describe(
 		'`mode` applies to the Cases selected by `globs`. Refreshing shared Recordings can cause other Cases to rerun later. For a Pin, choose `full` and omit `globs`.',
 	);
-type RunInput = z.infer<typeof RunInput>;
 
+type RunOutput = z.infer<typeof RunOutput>;
 const RunOutput = z
 	.strictObject({
 		outcome: z
@@ -95,7 +96,6 @@ const RunOutput = z
 	.describe(
 		'Check every report even when `outcome` indicates a stop. Other Harnesses may have completed successfully.',
 	);
-type RunOutput = z.infer<typeof RunOutput>;
 
 const RUN_TOOL = {
 	description:

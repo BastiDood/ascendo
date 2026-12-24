@@ -57,6 +57,7 @@ export function PopoverButton({ id, label, class: classes, trigger }: ButtonProp
 	);
 }
 
+type Placement = keyof typeof panel.variants.placement;
 const panel = tv({
 	base: cn(
 		'inset-auto m-1 flex-col overflow-auto overscroll-contain open:flex',
@@ -74,7 +75,6 @@ const panel = tv({
 	},
 	defaultVariants: { placement: 'below' },
 });
-type Placement = keyof typeof panel.variants.placement;
 
 interface PanelProps {
 	readonly placement?: Placement | undefined;

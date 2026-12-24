@@ -29,7 +29,9 @@ export async function listPluginFiles(source: string, { root: project, reserved 
 	]);
 
 	const isInProject = typeof posixBelow(root, plugin) !== 'undefined';
-	const top = (await repositoryOf(plugin)) ?? (isInProject ? root : plugin);
+	const repository = await repositoryOf(plugin);
+	const fallback = isInProject ? root : plugin;
+	const top = repository ?? fallback;
 	const [own, ...outer] = await Promise.all([
 		isInProject ? readPatterns(join(root, '.ascignore')) : [],
 		...directoriesFrom(top, plugin)

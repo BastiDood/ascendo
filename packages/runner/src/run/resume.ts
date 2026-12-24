@@ -14,6 +14,7 @@ const HISTORY = '+history.jsonl';
 const WORKSPACE = '+workspace';
 const DATABASES = '+databases';
 
+export type ResumeContext = Readonly<z.infer<typeof Context>>;
 /**
  * What a recorded history depends on besides the account. The history names the directories of its
  * invocation. The harness writes the prompt before it.
@@ -24,8 +25,8 @@ const Context = z.strictObject({
 	/** The version of the harness. */
 	version: z.string(),
 });
-export type ResumeContext = Readonly<z.infer<typeof Context>>;
 
+type Meta = Readonly<z.infer<typeof Meta>>;
 const Meta = z.strictObject({
 	...Context.shape,
 	/** The ID of the history. */
@@ -35,7 +36,6 @@ const Meta = z.strictObject({
 	/** What the recorded session reported, which every session that continues it reports again. */
 	carried: Totals,
 });
-type Meta = Readonly<z.infer<typeof Meta>>;
 
 interface ResumeRequest extends ResumeContext {
 	/** Every Fake Server that the next session needs. */

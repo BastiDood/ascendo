@@ -282,7 +282,8 @@ function graderTallies(graders: readonly GraderSummary[], errors: readonly Finis
 				const { id } = grade;
 				tallies.getOrInsertComputed(id, () => ({ id, runs: 0, passes: 0, total: 0 }));
 				if (gradeResult(grade, 'errored') === 'failed') {
-					failures.set(id, (failures.get(id) ?? 0) + 1);
+					const count = failures.get(id) ?? 0;
+					failures.set(id, count + 1);
 				}
 			}
 		}

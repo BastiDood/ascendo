@@ -27,16 +27,17 @@ import {
 import type { PathMap } from '#run/paths/index.ts';
 import { isInert, type ResolvedScope } from '#run/plugin/index.ts';
 
+type ExcerptsByName = ReadonlyMap<string, readonly ExcerptId[]>;
 /** What observation looks up for one plugin under the scope of one harness. Discovery builds it once. */
 export interface ExcerptIndex {
 	/** The excerpts that the scope lists by the path of their file. A surface file has none. */
-	readonly excerpts: ReadonlyMap<string, readonly ExcerptId[]>;
+	readonly excerpts: ExcerptsByName;
 	/** The excerpts that the harness loads without a path with how it loads them. */
 	readonly activations: ReadonlyMap<ExcerptId, Activation>;
 	/** The excerpts of every file that running each declared program can read. */
-	readonly programs: ReadonlyMap<string, readonly ExcerptId[]>;
+	readonly programs: ExcerptsByName;
 	/** The excerpts of every file that the hooks of each event can read. */
-	readonly events: ReadonlyMap<string, readonly ExcerptId[]>;
+	readonly events: ExcerptsByName;
 }
 
 /** A plugin that a session loaded. Its scope and its index are those of the harness of the session. */

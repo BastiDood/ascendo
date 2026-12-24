@@ -58,9 +58,14 @@ export interface ResourceContext<Handle = Database> {
 	readonly db: Handle;
 }
 
-export interface TemplateContext<Pattern extends string> {
-	readonly params: ParamsOutput<NormalizeRouteDefinition<Pattern>>;
-	readonly search: SearchOutput<NormalizeRouteDefinition<Pattern>>;
+interface RouteContext<Route extends string> {
+	readonly params: ParamsOutput<Route>;
+	readonly search: SearchOutput<Route>;
+}
+
+export interface TemplateContext<Pattern extends string> extends RouteContext<
+	NormalizeRouteDefinition<Pattern>
+> {
 	readonly db: Database;
 }
 

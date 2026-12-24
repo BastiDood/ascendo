@@ -60,7 +60,10 @@ async function writeAsset(path: string, contents: string) {
 	} catch (error) {
 		// Windows can deny replacement when another Invocation has just published the asset.
 		const denied = Error.isError(error) && 'code' in error && error.code === 'EPERM';
-		if (!denied || !(await hasAsset(path, size))) throw error;
+		if (!denied) throw error;
+
+		const exists = await hasAsset(path, size);
+		if (!exists) throw error;
 	}
 }
 

@@ -11,6 +11,7 @@ import { flatten, type Leaf } from './flatten.ts';
 
 /** Every cell keeps the same height and inset. The rows then line up. */
 const CELL = 'h-7 px-2 whitespace-nowrap';
+const HEADING = cn(CELL, 'font-medium');
 const LABEL = cn(CELL, 'text-muted-foreground');
 
 interface SettingRow {
@@ -42,9 +43,9 @@ export function SettingsTable({ settings, versions, mode, power, sizing, plugins
 		<table class="text-xs">
 			<thead class="text-left text-xs text-muted-foreground">
 				<tr class="border-b">
-					<th class={cn(CELL, 'font-medium')}>Setting</th>
+					<th class={HEADING}>Setting</th>
 					<th class={cn(CELL, 'w-px font-medium')}>Run</th>
-					<th class={cn(CELL, 'font-medium')}>
+					<th class={HEADING}>
 						<span class="flex items-center gap-2">
 							Judge
 							<Show when={settings.judge.harness !== settings.run.harness}>

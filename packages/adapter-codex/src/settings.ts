@@ -4,6 +4,7 @@ import { z } from 'zod';
 /** The reasoning efforts that the Codex SDK accepts; a model advertises the ones it supports. */
 const Effort = z.enum(['minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra']);
 
+export type CodexVoteSettings = SetRequired<z.infer<typeof VoteOverrides>, 'model' | 'effort'>;
 /** Votes share the model settings only. */
 export const VoteOverrides = z.strictObject({
 	/** A model of the Codex model catalog, such as `gpt-6-luna`. */
@@ -11,6 +12,7 @@ export const VoteOverrides = z.strictObject({
 	effort: Effort.exactOptional(),
 });
 
+export type CodexOverrides = z.infer<typeof Overrides>;
 export const Overrides = z.strictObject({
 	...VoteOverrides.shape,
 	/** Sandboxed commands default to offline. Use `null` to lift the Harness host restriction. */
@@ -29,6 +31,4 @@ export const Overrides = z.strictObject({
 	updatePlan: z.boolean().exactOptional(),
 });
 
-export type CodexOverrides = z.infer<typeof Overrides>;
-export type CodexVoteSettings = SetRequired<z.infer<typeof VoteOverrides>, 'model' | 'effort'>;
 export type CodexSettings = SetRequired<CodexOverrides, 'model' | 'effort'>;

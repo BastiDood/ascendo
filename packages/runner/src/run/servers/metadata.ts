@@ -14,5 +14,5 @@ export const Icon = z.strictObject({
 	theme: z.enum(['light', 'dark']).exactOptional(),
 } satisfies Record<keyof IconContract, z.ZodType>);
 
-export const JsonObject = z.record(z.string(), z.json());
 export type JsonObject = z.infer<typeof JsonObject>;
+export const JsonObject = z.record(z.string(), z.json());

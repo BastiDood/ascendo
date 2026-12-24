@@ -1,7 +1,7 @@
 import type { HarnessVersions, PinConflict, Settings, StaleRuns, Trigger } from './schema.ts';
 
-export const PARTS = ['run', 'judge'] as const;
 export type Part = (typeof PARTS)[number];
+export const PARTS = ['run', 'judge'] as const;
 
 export function triggerName({ plugin, kind, name }: Trigger) {
 	return `${kind === 'skill' ? 'Skill' : 'Agent'}(${plugin}:${name})`;

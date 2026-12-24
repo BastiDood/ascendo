@@ -124,6 +124,7 @@ const HarnessOverrides = z.preprocess(
 			: new Map(Object.entries(value)),
 	z.map(z.string(), z.record(z.string(), z.unknown())),
 );
+export type HarnessSelection = z.infer<typeof HarnessSelection>;
 const HarnessSelection = HarnessOverrides.transform((sections, { issues }) => {
 	if (sections.size > 0) return sections;
 	issues.push({
@@ -133,7 +134,6 @@ const HarnessSelection = HarnessOverrides.transform((sections, { issues }) => {
 	});
 	return z.NEVER;
 });
-export type HarnessSelection = z.infer<typeof HarnessSelection>;
 
 // The plugins that a session loads together by the names of the plugin source.
 const PluginSet = z.array(z.string().min(1)).min(1);
@@ -238,12 +238,11 @@ const GRADER_SETTINGS_FIELDS = {
 const GRADER_OVERRIDES = z.strictObject(GRADER_SETTINGS_FIELDS);
 const JUDGE_OVERRIDES = z.strictObject({ votes: COUNT.exactOptional() });
 
+export type GradingOverrides = z.infer<typeof GroupConfigExport>;
 const GroupConfigExport = z.strictObject({
 	grader: GRADER_OVERRIDES.exactOptional(),
 	judge: JUDGE_OVERRIDES.exactOptional(),
 }) satisfies z.ZodType<GroupConfig>;
-
-export type GradingOverrides = z.infer<typeof GroupConfigExport>;
 
 const CaseFields = {
 	role: CaseRole,
@@ -393,6 +392,7 @@ const PluginReads = z
 	.record(z.string().min(1), z.array(z.string().min(1)).readonly())
 	.readonly() satisfies z.ZodType<PluginReads>;
 
+export type ConfigExport = z.infer<typeof ConfigExport>;
 const ConfigExport = z.strictObject({
 	harness: z.array(HarnessExport).min(1).readonly(),
 	database: DatabaseExport.exactOptional(),
@@ -466,8 +466,6 @@ export function inheritGrader<Fields extends GraderSettings>(
 	};
 }
 
-export type ConfigExport = z.infer<typeof ConfigExport>;
-
 const Fault = z.strictObject({
 	attempt: COUNT.exactOptional(),
 	error: z.string(),
@@ -481,8 +479,8 @@ const ServerWorld = z.strictObject({
 	faults: z.record(z.string(), z.array(Fault)).exactOptional(),
 });
 
-const WorldExport = z.record(z.string(), ServerWorld);
 export type WorldExport = z.infer<typeof WorldExport>;
+const WorldExport = z.record(z.string(), ServerWorld);
 
 // Preserve the lazy GradeContext. Only the Suite supplies the result.
 const CONTEXT = z.custom<GradeContext<Database['handle']>>();

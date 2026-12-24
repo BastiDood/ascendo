@@ -26,6 +26,7 @@ export const PIN_VERSION = 4;
 
 const { shape: SharedInputs } = PinInputs.omit({ definitions: true, observed: true });
 
+export type Pin = z.infer<typeof Pin>;
 /** The reference for both Conditions in either Mode. */
 export const Pin = z.strictObject({
 	...SharedInputs,
@@ -56,8 +57,6 @@ export const Pin = z.strictObject({
 		)
 		.check(uniqueIds('Case')),
 });
-
-export type Pin = z.infer<typeof Pin>;
 
 type Problem = 'selection' | 'missing' | 'mismatch' | 'immutable' | 'syntax' | 'schema';
 

@@ -54,9 +54,8 @@ interface LocatedComparison extends Pick<ComparisonDecision, 'grader' | 'policy'
 	readonly reason?: ComparisonReason;
 }
 
-const PRIORITY = ['interrupt', 'stopped', 'failed', 'regressed', 'unresolved', 'conflict'] as const;
-
 type Reason = (typeof PRIORITY)[number];
+const PRIORITY = ['interrupt', 'stopped', 'failed', 'regressed', 'unresolved', 'conflict'] as const;
 
 export type CommandOutcome<T extends GateInput = GateInput> = ReturnType<typeof commandOutcome<T>>;
 

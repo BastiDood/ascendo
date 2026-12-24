@@ -5,6 +5,7 @@ import { render } from 'astro:content';
 import { getSections } from '#features/docs/get-sections.ts';
 import DocsLayout from '#layout/docs/index.astro';
 
+type Props = InferGetStaticPropsType<typeof getStaticPaths>;
 export async function getStaticPaths() {
 	const sections = await getSections();
 	const pages = sections.flatMap(({ pages }) => pages);
@@ -14,7 +15,6 @@ export async function getStaticPaths() {
 	}));
 }
 
-type Props = InferGetStaticPropsType<typeof getStaticPaths>;
 const { entry, sections, previous, next } = Astro.props;
 const { Content, headings } = await render(entry);
 ---

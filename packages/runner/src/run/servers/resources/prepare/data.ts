@@ -36,8 +36,8 @@ export const Content = z
 	.optional() satisfies z.ZodType<ResourceData | undefined>;
 
 // Core supplies the context. Pass it through without opening the lazy database snapshot.
+export type Reader = z.infer<typeof Reader>;
 export const Reader = z.function({
 	input: [z.custom<ResourceContext<Database['handle']>>()],
 	output: z.promise(Content),
 });
-export type Reader = z.infer<typeof Reader>;

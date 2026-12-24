@@ -8,12 +8,13 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
+export type Share = (typeof SHARES)[number];
 /**
  * What a team commits. `results` holds what the reuse rule and the verdicts need. It quotes no agent, no
  * tool, and no grader.
  */
 export const SHARES = ['pins', 'results', 'transcripts'] as const;
-export type Share = (typeof SHARES)[number];
+
 export const DEFAULT_SHARE: Share = 'transcripts';
 
 /** An ignore file of the project, such as one with `*.db` or `dist/`, must not split a session. */

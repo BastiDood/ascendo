@@ -22,6 +22,7 @@ const OpenInput = z.strictObject({
 		),
 });
 
+type OpenOutput = z.infer<typeof OpenOutput>;
 const OpenOutput = z.strictObject({
 	harness: z.string().describe('Harness ID.'),
 	id: z.string().describe('Full report ID.'),
@@ -29,7 +30,6 @@ const OpenOutput = z.strictObject({
 	html: z.string().describe('Standalone HTML Resource URI.'),
 	pinned: z.boolean().describe('Whether this report is the current Pin of its Harness.'),
 });
-type OpenOutput = z.infer<typeof OpenOutput>;
 
 interface ReportUris {
 	readonly json: UriTemplate;

@@ -216,6 +216,7 @@ function isMessage(value: unknown) {
 	return typeof value === 'object' && value !== null && 'content' in value;
 }
 
+type MessageOrigin = z.infer<typeof StoredOrigin>;
 const StoredOrigin = z.looseObject({
 	kind: z.string(),
 	/** The subagent that sent a `peer` message. */
@@ -224,8 +225,7 @@ const StoredOrigin = z.looseObject({
 	runId: z.string().exactOptional(),
 });
 
-type MessageOrigin = z.infer<typeof StoredOrigin>;
-
+type StoredEntry = z.infer<typeof Entry>;
 const Entry = z.looseObject({
 	type: z.string(),
 	subtype: z.string().exactOptional(),
@@ -248,8 +248,6 @@ const Entry = z.looseObject({
 		})
 		.exactOptional(),
 });
-
-type StoredEntry = z.infer<typeof Entry>;
 
 function decodeEntry(value: unknown) {
 	return Entry.parse(value);

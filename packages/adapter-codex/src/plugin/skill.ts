@@ -14,12 +14,12 @@ const DELIMITER = '---';
 /** The longest `name` in characters that Codex keeps. */
 const NAME_LIMIT = 64;
 
+type Problem = z.infer<typeof Problem>;
 /**
  * A key that Codex rejects or reads otherwise than written. `missing` is a `SKILL.md` without front
  * matter. `encoding` is a `SKILL.md` that is no UTF-8.
  */
 const Problem = z.enum(['missing', 'encoding', 'name', 'description', 'metadata']);
-type Problem = z.infer<typeof Problem>;
 
 /** A `SKILL.md` or its front matter that Codex rejects or reads otherwise than written. */
 export class SkillFrontMatterError extends AscendoError {
