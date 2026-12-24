@@ -40,7 +40,7 @@ export async function writeHistory(home: string, { id, file }: ResumableHistory)
  * The recorded calls name files by absolute paths in the old workspaces. Claude reuses such a path
  * unless it learns that the files moved.
  */
-export function movedWorkspace(places: readonly Pick<RecordedPlace, 'cwd'>[], cwd: string) {
+export function movedWorkspace(cwd: string, places: readonly Pick<RecordedPlace, 'cwd'>[]) {
 	const old = places.map(({ cwd }) => `\`${cwd}\``).join(', ');
 	return `The working directory moved. Earlier messages name files in ${old}. Those files are now in \`${cwd}\` at the same relative paths. The old location no longer exists. Use only paths in the current working directory.`;
 }

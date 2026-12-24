@@ -55,8 +55,8 @@ export function localPlugins(plugins: readonly LoadedPlugin[]) {
 
 /** Claude Code skips a plugin that it cannot load. It gives the session no error. */
 export function checkLoaded(
-	plugins: readonly LoadedPlugin[],
 	{ plugins: loaded, plugin_errors: errors = [] }: ObservedPlugins,
+	plugins: readonly LoadedPlugin[],
 ) {
 	const names = new Set(loaded.values().map(({ name }) => name));
 	const missing = plugins.find(({ name }) => !names.has(name));

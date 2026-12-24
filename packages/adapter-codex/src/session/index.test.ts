@@ -51,7 +51,7 @@ describe(permissionProfile, () => {
 				ascendo: { network: { enabled: true, allow_upstream_proxy: false, domains } },
 			},
 		});
-		expect(isolation([], { allowedDomains })).toMatchObject({
+		expect(isolation({ allowedDomains }, [])).toMatchObject({
 			features: { network_proxy: true },
 		});
 	});
@@ -118,12 +118,12 @@ describe(codex, () => {
 		expect.assertions(3);
 
 		expect(
-			isolation([], { shellTool: false, viewImage: false, updatePlan: true }),
+			isolation({ shellTool: false, viewImage: false, updatePlan: true }, []),
 		).toMatchObject({
 			features: { omit_skill_descriptions: false, shell_tool: false, view_image: false },
 			tools: { update_plan: { enabled: true } },
 		});
-		const vote = isolation([], {});
+		const vote = isolation({}, []);
 		expect(vote.features).toStrictEqual({ omit_skill_descriptions: false });
 		expect(vote).not.toHaveProperty('tools');
 	});

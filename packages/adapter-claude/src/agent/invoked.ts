@@ -64,10 +64,10 @@ export function invokedOf(
 	plugins: readonly Pick<AgentPlugin, 'name' | 'scope'>[],
 ) {
 	const rejected = rejectedIn(messages);
-	const resolve = resolverOf(plugins, init);
+	const resolve = resolverOf(init, plugins);
 	const invoked: Invoked[] = [];
 	const result: Writable<Pick<AgentOutcome, 'invoked' | 'unmapped'>> = { invoked };
-	const nameCalls = nameCallsOf(messages, { expansions, started }, rejected);
+	const nameCalls = nameCallsOf({ expansions, started }, rejected, messages);
 	for (const { kind, name, accepted, ...origin } of nameCalls) {
 		const resolution = resolve(kind, name);
 		switch (resolution.type) {
@@ -108,9 +108,9 @@ function rejectedIn(messages: Iterable<ThreadMessage>) {
  * The hook gives their resolved names. A name without a plugin belongs to Claude Code.
  */
 function* nameCallsOf(
-	messages: readonly ThreadMessage[],
 	{ expansions, started }: Pick<NamedSession, 'expansions' | 'started'>,
 	rejected: ReadonlySet<string>,
+	messages: readonly ThreadMessage[],
 ) {
 	const agents = agentsByDispatch(messages);
 	for (const { id, name, input, message } of toolUsesOf(messages)) {

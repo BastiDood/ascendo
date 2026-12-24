@@ -7,17 +7,17 @@ const PROBE = {
 	name: 'probe',
 	scope: {
 		excerpts: [
-			anchor('skills/triage.v2/SKILL.md', 'skill', ['triage-v2', 'triage-issues']),
-			anchor('commands/sub/hello.md', 'skill', ['sub:hello', 'greet']),
-			anchor('skills/review/SKILL.md', 'skill', ['review']),
-			anchor('agents/review.md', 'agent', ['review']),
+			anchor('skills/triage.v2/SKILL.md', 'skill', 'triage-v2', 'triage-issues'),
+			anchor('commands/sub/hello.md', 'skill', 'sub:hello', 'greet'),
+			anchor('skills/review/SKILL.md', 'skill', 'review'),
+			anchor('agents/review.md', 'agent', 'review'),
 		],
 		startup: { commands: [], programs: [] },
 		roots: [],
 	} satisfies PluginScope,
 };
 
-function anchor(path: string, kind: Activation['kind'], names: string[]) {
+function anchor(path: string, kind: Activation['kind'], ...names: string[]) {
 	return {
 		path,
 		part: 'body',
@@ -36,7 +36,7 @@ const LISTED = {
 };
 
 describe(resolverOf, () => {
-	const resolve = resolverOf([PROBE], LISTED);
+	const resolve = resolverOf(LISTED, [PROBE]);
 
 	test.for([
 		['skill', 'probe:triage-v2', 'triage-v2', 'probe:body:skills/triage.v2/SKILL.md'],

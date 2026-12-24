@@ -33,7 +33,7 @@ test('uses only Codex read classifications and keeps the output of the command',
 		],
 	};
 	const entry = decode({ type: 'event_msg', payload: { type: 'item_completed', item } });
-	const { records } = await activityOf([{ id: 'root', inherited: 0, entries: [entry] }], 'root');
+	const { records } = await activityOf('root', [{ id: 'root', inherited: 0, entries: [entry] }]);
 
 	expect(entry).toMatchObject({
 		item: {
@@ -122,10 +122,10 @@ test('excludes inherited requests and links a child in either rollout order', as
 		},
 	];
 
-	const { threads, records, gaps } = await activityOf(rollouts, 'root');
+	const { threads, records, gaps } = await activityOf('root', rollouts);
 	const { threads: reversed, gaps: reversedGaps } = await activityOf(
-		rollouts.toReversed(),
 		'root',
+		rollouts.toReversed(),
 	);
 	expect(reversed).toStrictEqual(threads.toReversed());
 	expect([...gaps, ...reversedGaps]).toStrictEqual([]);
@@ -165,16 +165,13 @@ test('reports a subagent without a rollout', async () => {
 		id: 'spawn',
 		agent_thread_id: 'lost',
 	};
-	const { gaps, records } = await activityOf(
-		[
-			{
-				id: 'root',
-				inherited: 0,
-				entries: [decode({ type: 'event_msg', payload: { type: 'item_completed', item } })],
-			},
-		],
-		'root',
-	);
+	const { gaps, records } = await activityOf('root', [
+		{
+			id: 'root',
+			inherited: 0,
+			entries: [decode({ type: 'event_msg', payload: { type: 'item_completed', item } })],
+		},
+	]);
 
 	expect(records).toMatchObject([{ phase: 'started', childId: 'lost', toolUseId: 'spawn' }]);
 	expect(gaps).toStrictEqual([{ kind: 'missing-transcript', agentId: 'lost' }]);
@@ -212,7 +209,7 @@ test('keeps a rejected request and subsequent interaction without changing the s
 		),
 	];
 
-	const { records, threads } = await activityOf([{ id: 'root', inherited: 0, entries }], 'root');
+	const { records, threads } = await activityOf('root', [{ id: 'root', inherited: 0, entries }]);
 	expect(records).toMatchObject([
 		{ kind: 'content', content: { type: 'opaque', tag: 'citation' } },
 		{ kind: 'request', inputText: '', format: 'invalid-json' },
@@ -234,10 +231,9 @@ test('keeps zero timestamps and no output that Codex did not report', async () =
 	const payload = { type: 'item_completed', started_at_ms: 0, item };
 	const value = { type: 'event_msg', payload };
 	const decoded = decode(value);
-	const { records } = await activityOf(
-		[{ id: 'root', inherited: 0, entries: [decoded] }],
-		'root',
-	);
+	const { records } = await activityOf('root', [
+		{ id: 'root', inherited: 0, entries: [decoded] },
+	]);
 	expect(records).toMatchObject([{ kind: 'completion', startedAt: '1970-01-01T00:00:00.000Z' }]);
 	const [completion] = records;
 	expect(completion).not.toHaveProperty('completedAtMs');
@@ -255,7 +251,7 @@ test('keeps a child web search as a completion without inventing a request or su
 		decode({ type: 'event_msg', payload: { type: 'item_completed', item } }),
 	];
 
-	const { records } = await activityOf([{ id: 'child', inherited: 0, entries }], 'root');
+	const { records } = await activityOf('root', [{ id: 'child', inherited: 0, entries }]);
 
 	expect(records).toMatchObject([
 		{
@@ -289,10 +285,13 @@ test('keeps the text, the image, and the structured value of an MCP result', asy
 		},
 	};
 	const entry = decode({ type: 'event_msg', payload: { type: 'item_completed', item } });
-	const { records, blobs } = await activityOf(
-		[{ id: 'root', inherited: 0, entries: [entry] }],
-		'root',
-	);
+	const { records, blobs } = await activityOf('root', [
+		{
+			id: 'root',
+			inherited: 0,
+			entries: [entry],
+		},
+	]);
 
 	expect(records).toMatchObject([
 		{
@@ -311,7 +310,7 @@ test('omits an MCP operation with no native call ID', async () => {
 
 	const item = { type: 'McpToolCall', id: null, server: 'docs', tool: 'search', arguments: null };
 	const entry = decode({ type: 'event_msg', payload: { type: 'item_completed', item } });
-	const { records } = await activityOf([{ id: 'root', inherited: 0, entries: [entry] }], 'root');
+	const { records } = await activityOf('root', [{ id: 'root', inherited: 0, entries: [entry] }]);
 	expect(records).toStrictEqual([]);
 });
 
@@ -340,7 +339,7 @@ test('names a viewed image after its request and keeps an uploaded one opaque', 
 		},
 		{ type: 'function_call_output', call_id: 'v', output },
 	].map(payload => decode({ type: 'response_item', payload }));
-	const { records } = await activityOf([{ id: 'root', inherited: 0, entries }], 'root');
+	const { records } = await activityOf('root', [{ id: 'root', inherited: 0, entries }]);
 
 	expect(records).toMatchObject([
 		{ kind: 'request', name: 'view_image' },
@@ -368,7 +367,7 @@ test('keeps the report of a subagent in the thread that receives it', async () =
 			],
 		},
 	});
-	const { records } = await activityOf([{ id: 'root', inherited: 0, entries: [entry] }], 'root');
+	const { records } = await activityOf('root', [{ id: 'root', inherited: 0, entries: [entry] }]);
 
 	expect(records).toMatchObject([
 		{
@@ -417,13 +416,10 @@ test('counts the owned tokens, names the sender, and keeps the phase of a messag
 			content: [{ type: 'output_text', text: 'Done.' }],
 		},
 	});
-	const { records, threads } = await activityOf(
-		[
-			{ id: 'root', inherited: 1, entries: [spent, context, spent, report, answer, spent] },
-			{ id: 'child', inherited: 0, entries: [child] },
-		],
-		'root',
-	);
+	const { records, threads } = await activityOf('root', [
+		{ id: 'root', inherited: 1, entries: [spent, context, spent, report, answer, spent] },
+		{ id: 'child', inherited: 0, entries: [child] },
+	]);
 
 	expect(records).toMatchObject([
 		{ threadId: 'root', role: 'user', sender: 'child' },
@@ -461,43 +457,40 @@ test('counts the owned tokens, names the sender, and keeps the phase of a messag
 test('keeps the periods, the added instructions, and the start of each block', async () => {
 	expect.assertions(2);
 
-	const { records, threads } = await activityOf(
-		[
-			{
-				id: 'root',
-				inherited: 0,
-				entries: [
-					event('task_started', 'one', {}),
-					decode({
-						type: 'response_item',
-						payload: {
-							type: 'message',
-							role: 'developer',
-							content: [{ type: 'input_text', text: 'Use skills.' }],
-							internal_chat_message_metadata_passthrough: {
-								content_item_kinds: ['host_skills.instructions'],
-							},
+	const { records, threads } = await activityOf('root', [
+		{
+			id: 'root',
+			inherited: 0,
+			entries: [
+				event('task_started', 'one', {}),
+				decode({
+					type: 'response_item',
+					payload: {
+						type: 'message',
+						role: 'developer',
+						content: [{ type: 'input_text', text: 'Use skills.' }],
+						internal_chat_message_metadata_passthrough: {
+							content_item_kinds: ['host_skills.instructions'],
 						},
-					}),
-					event('item_completed', 'two', {
-						started_at_ms: 0,
-						item: { type: 'AgentMessage', id: 'block' },
-					}),
-					decode({
-						type: 'response_item',
-						payload: {
-							type: 'message',
-							id: 'block',
-							role: 'assistant',
-							content: [{ type: 'output_text', text: 'Checking.' }],
-						},
-					}),
-					event('turn_aborted', 'three', { reason: 'interrupted' }),
-				],
-			},
-		],
-		'root',
-	);
+					},
+				}),
+				event('item_completed', 'two', {
+					started_at_ms: 0,
+					item: { type: 'AgentMessage', id: 'block' },
+				}),
+				decode({
+					type: 'response_item',
+					payload: {
+						type: 'message',
+						id: 'block',
+						role: 'assistant',
+						content: [{ type: 'output_text', text: 'Checking.' }],
+					},
+				}),
+				event('turn_aborted', 'three', { reason: 'interrupted' }),
+			],
+		},
+	]);
 	expect(records).toMatchObject([
 		{ kind: 'system', label: 'host_skills.instructions', text: 'Use skills.' },
 		{ role: 'assistant', writingStartedAt: '1970-01-01T00:00:00.000Z' },
@@ -525,27 +518,24 @@ test('marks where a thread lost its earlier conversation', async () => {
 
 	const item = { type: 'ContextCompaction', id: 'compaction' };
 	const entry = decode({ type: 'event_msg', payload: { type: 'item_completed', item } });
-	const { records } = await activityOf([{ id: 'root', inherited: 0, entries: [entry] }], 'root');
+	const { records } = await activityOf('root', [{ id: 'root', inherited: 0, entries: [entry] }]);
 	expect(records).toMatchObject([{ kind: 'compaction', threadId: 'root' }]);
 });
 
 test('takes the message that Codex labels as the prompt', async () => {
 	expect.assertions(3);
 
-	const { records } = await activityOf(
-		[
-			{
-				id: 'root',
-				inherited: 0,
-				entries: [
-					messageOf('context', 'environments.environment_context'),
-					messageOf('Use the skill.', 'user.text'),
-					messageOf('body', 'skills.selected_skill_instructions'),
-				],
-			},
-		],
-		'root',
-	);
+	const { records } = await activityOf('root', [
+		{
+			id: 'root',
+			inherited: 0,
+			entries: [
+				messageOf('context', 'environments.environment_context'),
+				messageOf('Use the skill.', 'user.text'),
+				messageOf('body', 'skills.selected_skill_instructions'),
+			],
+		},
+	]);
 
 	const [context, prompt, skill] = records;
 	expect(context).not.toHaveProperty('prompt');
@@ -586,25 +576,17 @@ test.for([
 			},
 		},
 	});
-	const { records } = await activityOf(
-		[{ id: 'root', inherited: 0, entries: [command] }],
-		'root',
-	);
+	const { records } = await activityOf('root', [
+		{ id: 'root', inherited: 0, entries: [command] },
+	]);
 	expect(records.map(record => 'truncated' in record)).toStrictEqual([expected]);
 });
 
 /** Everything that the normalizer hands out one by one. */
-async function activityOf(rollouts: readonly Rollout[], main: string) {
+async function activityOf(main: string, rollouts: readonly Rollout[]) {
 	const records: SessionRecord[] = [];
 	const blobs = new Map<string, Uint8Array>();
 	const index = await codexActivity(
-		rollouts.map(({ id, inherited, entries }) => ({
-			id,
-			inherited,
-			async *entries() {
-				yield* await Promise.resolve(entries);
-			},
-		})),
 		main,
 		{
 			record(record) {
@@ -614,6 +596,13 @@ async function activityOf(rollouts: readonly Rollout[], main: string) {
 				await Promise.resolve(blobs.set(path, bytes));
 			},
 		},
+		rollouts.map(({ id, inherited, entries }) => ({
+			id,
+			inherited,
+			async *entries() {
+				yield* await Promise.resolve(entries);
+			},
+		})),
 	);
 	return { ...index, records, blobs };
 }

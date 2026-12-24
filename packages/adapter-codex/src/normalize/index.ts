@@ -55,13 +55,13 @@ export async function normalize(
 		inherited,
 		entries: () => decodeLines(lines(), decode),
 	}));
-	return await codexActivity(rollouts, main, sink);
+	return await codexActivity(main, sink, rollouts);
 }
 
 export async function codexActivity(
-	rollouts: readonly RolloutEntries[],
 	main: string | undefined,
 	sink: EvidenceSink,
+	rollouts: readonly RolloutEntries[],
 ) {
 	// Only the first line of a rollout describes its thread.
 	const headers = await settleAll(
@@ -167,7 +167,7 @@ class ThreadIndex {
 	readonly gaps: EvidenceGap[] = [];
 	readonly #main: string | undefined;
 
-	constructor(rollouts: readonly RolloutHeader[], main?: string) {
+	constructor(rollouts: Iterable<RolloutHeader>, main?: string) {
 		this.#main = main;
 		for (const { id, inherited, header } of rollouts) {
 			const thread: ThreadDraft = { id };

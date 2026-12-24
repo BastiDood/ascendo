@@ -37,14 +37,16 @@ interface OtherResolution {
  *    of any loaded plugin.
  */
 export function resolverOf(
-	plugins: readonly Pick<AgentPlugin, 'name' | 'scope'>[],
 	listed: Listed | undefined,
+	plugins: Iterable<Pick<AgentPlugin, 'name' | 'scope'>>,
 ) {
 	const excerpts = {
 		skill: new Map<string, ExcerptResolution>(),
 		agent: new Map<string, ExcerptResolution>(),
 	} satisfies Record<Kind, Map<string, ExcerptResolution>>;
+	const prefixes: string[] = [];
 	for (const { name: plugin, scope } of plugins) {
+		prefixes.push(`${plugin}:`);
 		for (const { path, part, activation } of scope.excerpts) {
 			if (typeof activation === 'undefined') continue;
 
@@ -61,7 +63,6 @@ export function resolverOf(
 	}
 
 	const harness = harnessNames(listed);
-	const prefixes = plugins.map(({ name }) => `${name}:`);
 
 	return (kind: Kind, name: string): Resolution => {
 		const excerpt = excerpts[kind].get(name);

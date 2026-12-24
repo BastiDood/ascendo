@@ -6,18 +6,14 @@ describe(skillOf, () => {
 	test('takes the name of the front matter over the directory', () => {
 		expect.assertions(1);
 
-		const { name } = skillOf(skill(['name: triage-issues']), 'triage.v2');
+		const { name } = skillOf(skill('name: triage-issues'), 'triage.v2');
 		expect(name).toBe('triage-issues');
 	});
 
 	test('collapses each run of whitespace in the name as Codex does', () => {
 		expect.assertions(1);
 
-		const { name } = skillOf(
-			skill([String.raw`name: "  triage \u0085 issues\t"`]),
-			'triage.v2',
-		);
-
+		const { name } = skillOf(skill(String.raw`name: "  triage \u0085 issues\t"`), 'triage.v2');
 		expect(name).toBe('triage issues');
 	});
 
@@ -25,9 +21,9 @@ describe(skillOf, () => {
 		expect.assertions(1);
 
 		const names = [
-			skillOf(skill([]), 'triage v2'),
-			skillOf(skill(['name: "  "']), 'triage.v2'),
-			skillOf(skill(['name: ~']), 'triage.v2'),
+			skillOf(skill(), 'triage v2'),
+			skillOf(skill('name: "  "'), 'triage.v2'),
+			skillOf(skill('name: ~'), 'triage.v2'),
 		].map(({ name }) => name);
 
 		expect(names).toStrictEqual(['triage v2', 'triage.v2', 'triage.v2']);
@@ -81,9 +77,9 @@ describe(skillOf, () => {
 		expect.assertions(1);
 
 		const names = [
-			skill(['metadata:']),
-			skill(['metadata:', '  short-description: Triage.', '  other: [1]']),
-			skill(['metadata:', '  short-description:']),
+			skill('metadata:'),
+			skill('metadata:', '  short-description: Triage.', '  other: [1]'),
+			skill('metadata:', '  short-description:'),
 		].map(text => {
 			const { name } = skillOf(text, 'triage');
 			return name;
@@ -95,13 +91,14 @@ describe(skillOf, () => {
 	test('rejects YAML that Codex quotes on its retry', () => {
 		expect.assertions(1);
 
-		expect(() => skillOf(skill(['name: Build for AWS: ECS']), 'triage')).toThrow(
+		expect(() => skillOf(skill('name: Build for AWS: ECS'), 'triage')).toThrow(
 			expect.objectContaining({ name: 'YAMLParseError' }),
 		);
 	});
 });
 
 /** A `SKILL.md` with `lines` and a description in its front matter. */
-function skill(lines: readonly string[]) {
-	return `---\n${[...lines, 'description: Triage issues.'].join('\n')}\n---\nBody.\n`;
+function skill(...lines: string[]) {
+	lines.push('description: Triage issues.');
+	return `---\n${lines.join('\n')}\n---\nBody.\n`;
 }

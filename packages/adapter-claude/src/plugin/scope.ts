@@ -318,13 +318,13 @@ export function scopeOf({
 		part: 'body',
 		activation: {
 			...activation,
-			surface: surfaced.has(anchor) || isAtOrBelowAny(loaded, anchor),
+			surface: surfaced.has(anchor) || isAtOrBelowAny(anchor, loaded),
 		},
 	}));
 
 	const anchored = new Set(anchors.values().map(({ anchor }) => anchor));
 	for (const path of paths) {
-		if (!anchored.has(path) && !isAtOrBelowAny(loaded, path)) {
+		if (!anchored.has(path) && !isAtOrBelowAny(path, loaded)) {
 			excerpts.push({ path, part: 'file' });
 		}
 	}
@@ -508,7 +508,7 @@ function skillPlaceOf(
 ) {
 	switch (origin) {
 		case 'root': {
-			const own = ownNameOf([plugin], name.trim());
+			const own = ownNameOf(name.trim(), plugin);
 			return { namespace: [plugin], leaf: sanitize(own === '' ? SKILLS : own) };
 		}
 		case 'child':
@@ -529,7 +529,7 @@ function originOf(skillDirectory: string) {
 }
 
 /** Whether `path` is at or below any of the lower-case `prefixes`. It matches in any letter case. */
-function isAtOrBelowAny(prefixes: readonly string[], path: string) {
+function isAtOrBelowAny(path: string, prefixes: readonly string[]) {
 	const lower = path.toLowerCase();
 	return prefixes.some(prefix => isAtOrBelow(prefix, lower));
 }
@@ -572,13 +572,13 @@ function namesOf({ namespace, leaf }: Place, { name }: Attributes) {
 
 	if (name === '') return [primary];
 
-	const alias = [...within, ownNameOf(namespace, name)].join(':');
+	const alias = [...within, ownNameOf(name, namespace.join(':'))].join(':');
 	return alias === primary ? [primary] : [primary, alias];
 }
 
 /** A name without the prefix of its namespace. */
-function ownNameOf(namespace: readonly string[], name: string) {
-	const prefix = `${namespace.join(':')}:`;
+function ownNameOf(name: string, namespace: string) {
+	const prefix = `${namespace}:`;
 	return name.startsWith(prefix) ? name.slice(prefix.length) : name;
 }
 

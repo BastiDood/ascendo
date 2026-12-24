@@ -18,16 +18,16 @@ const PROBE = {
 	name: 'probe',
 	scope: {
 		excerpts: [
-			anchor('skills/triage.v2/SKILL.md', 'skill', ['triage-v2', 'triage-issues']),
-			anchor('agents/reviewer.md', 'agent', ['code-reviewer']),
-			anchor('commands/hello.md', 'skill', ['hello']),
+			anchor('skills/triage.v2/SKILL.md', 'skill', 'triage-v2', 'triage-issues'),
+			anchor('agents/reviewer.md', 'agent', 'code-reviewer'),
+			anchor('commands/hello.md', 'skill', 'hello'),
 		],
 		startup: { commands: [], programs: [] },
 		roots: [],
 	} satisfies PluginScope,
 };
 
-function anchor(path: string, kind: Activation['kind'], names: string[]) {
+function anchor(path: string, kind: Activation['kind'], ...names: string[]) {
 	return {
 		path,
 		part: 'body',

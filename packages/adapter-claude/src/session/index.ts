@@ -220,7 +220,7 @@ async function streamSession(
 			switch (message.type) {
 				case 'system':
 					if (message.subtype === 'init') {
-						checkLoaded(plugins, message);
+						checkLoaded(message, plugins);
 						if (agent) checkTools(options, message.tools);
 					}
 					break;

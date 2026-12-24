@@ -15,9 +15,9 @@ export class MissingRolloutError extends AscendoError {
 	}
 }
 
-export function recordingOf(rollouts: readonly Rollout[], id: string) {
+export function recordingOf(id: string, rollouts: Iterable<Rollout>) {
 	// Codex finds the rollout of a thread by the thread ID at the end of its name.
-	const rollout = rollouts.find(({ name }) => name.endsWith(`-${id}.jsonl`));
+	const rollout = Iterator.from(rollouts).find(({ name }) => name.endsWith(`-${id}.jsonl`));
 	if (typeof rollout === 'undefined') throw new MissingRolloutError(id);
 
 	return { id, file: rollout.file } satisfies ResumableHistory;

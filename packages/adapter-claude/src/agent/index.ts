@@ -61,7 +61,7 @@ export async function runAgent(
 	if (typeof settings.allowedDomains !== 'undefined') {
 		run.allowedDomains = settings.allowedDomains;
 	}
-	if (typeof continues !== 'undefined') run.context = movedWorkspace(continues.places, cwd);
+	if (typeof continues !== 'undefined') run.context = movedWorkspace(cwd, continues.places);
 
 	const session = await runSession(run);
 	const started = session.init?.session_id;
@@ -79,7 +79,7 @@ export async function runAgent(
 			]),
 		});
 	}
-	if (missed.length > 0) await completeLog(raw, missed, secretOf(sandbox.credentials));
+	if (missed.length > 0) await completeLog(raw, secretOf(sandbox.credentials), missed);
 
 	// Several readers walk the messages.
 	const messages: (SDKMessage | MissedMessage)[] = [...session.messages];

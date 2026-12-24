@@ -92,7 +92,7 @@ export async function runAgent(
 
 	// Only a completed turn leaves a rollout that a later turn can continue.
 	if (record && typeof main !== 'undefined') {
-		outcome.recording = recordingOf(rollouts, main);
+		outcome.recording = recordingOf(main, rollouts);
 	}
 
 	return outcome;

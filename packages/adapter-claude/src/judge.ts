@@ -21,7 +21,7 @@ const TOOLS = [...ALLOWED, 'Write', 'Edit'];
 
 export function prepareJudge(sandbox: Sandbox, setup: JudgeSetup) {
 	if (typeof setup.databases === 'undefined') {
-		return castVote.bind(null, sandbox, setup, ALLOWED, void 0);
+		return castVote.bind(null, sandbox, setup, void 0, ALLOWED);
 	}
 
 	const tools = databaseTools(setup.databases);
@@ -30,14 +30,14 @@ export function prepareJudge(sandbox: Sandbox, setup: JudgeSetup) {
 		query: [query],
 	} = tools;
 	const allowedTools = [...ALLOWED, `mcp__evidence__${describe}`, `mcp__evidence__${query}`];
-	return castVote.bind(null, sandbox, setup, allowedTools, tools);
+	return castVote.bind(null, sandbox, setup, tools, allowedTools);
 }
 
 async function castVote(
 	sandbox: Sandbox,
 	{ instructions, output, home, cwd }: JudgeSetup,
-	allowedTools: string[],
 	tools: DatabaseTools | undefined,
+	allowedTools: string[],
 	{ prompt, settings, temp, raw, signal, onTotals }: JudgeRun<ClaudeVoteSettings>,
 ) {
 	// An in-process MCP server accepts only one active transport.

@@ -32,7 +32,8 @@ describe(readRollout, () => {
 		expect.assertions(1);
 
 		const skills = await runsOf(
-			log({ id: 'main', inherited: 0 }, [
+			log(
+				{ id: 'main', inherited: 0 },
 				item({
 					type: 'message',
 					role: 'user',
@@ -42,7 +43,7 @@ describe(readRollout, () => {
 					},
 				}),
 				reading('triage'),
-			]),
+			),
 		);
 		expect(skills).toStrictEqual([
 			{ kind: 'skill', name: 'greet', threadId: 'main' },
@@ -54,7 +55,7 @@ describe(readRollout, () => {
 		expect.assertions(1);
 
 		const skills = await runsOf(
-			log({ id: 'fork', inherited: 2 }, [reading('old'), reading('new')]),
+			log({ id: 'fork', inherited: 2 }, reading('old'), reading('new')),
 		);
 		expect(skills).toStrictEqual([{ kind: 'skill', name: 'new', threadId: 'main' }]);
 	});
@@ -69,7 +70,7 @@ describe(readRollout, () => {
 	] as const)('names the rollout and the line of a tool item that %s', async ([, line]) => {
 		expect.assertions(2);
 
-		const invalid = log({ id: 'a', inherited: 0 }, [line]);
+		const invalid = log({ id: 'a', inherited: 0 }, line);
 		await expect(runsOf(invalid)).rejects.toThrow(RolloutLineError);
 		await expect(runsOf(invalid)).rejects.toThrow(
 			'Line 2 of the Codex rollout `rollout-2026-01-01T00-00-00-a.jsonl` does not parse.',
@@ -79,10 +80,11 @@ describe(readRollout, () => {
 	test('skips the lines and the items of unknown types', async () => {
 		expect.assertions(1);
 
-		const unknown = log({ id: 'a', inherited: 0 }, [
+		const unknown = log(
+			{ id: 'a', inherited: 0 },
 			{ type: 'later_line', payload: [1] },
 			item({ type: 'later_call', arguments: 'cat x' }),
-		]);
+		);
 		await expect(runsOf(unknown)).resolves.toStrictEqual([]);
 	});
 });
@@ -106,7 +108,7 @@ function reading(name: string) {
 }
 
 /** The body starts at ordinal one after the metadata. */
-function log(boundary: RolloutLog['boundary'], lines: readonly RolloutLine[]) {
+function log(boundary: RolloutLog['boundary'], ...lines: readonly RolloutLine[]) {
 	return {
 		name: `rollout-2026-01-01T00-00-00-${boundary.id}.jsonl`,
 		boundary,

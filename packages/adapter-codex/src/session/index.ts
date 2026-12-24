@@ -95,7 +95,7 @@ export async function configureCodex(
 		join(state, 'config.toml'),
 		stringify({
 			...config,
-			...isolation(await userSkills(), tools ?? { shellTool: true }),
+			...isolation(tools ?? { shellTool: true }, await userSkills()),
 			...permissionProfile(roots, tools),
 		}),
 		{ flag: 'wx' },
@@ -126,8 +126,8 @@ export function codexFor(environment: CodexEnvironment, temp: string) {
  * keeps the description of each skill. Codex omits it by default. The model of Claude Code sees it.
  */
 export function isolation(
-	hidden: readonly string[],
 	{ shellTool, viewImage, updatePlan, allowedDomains }: AgentSettings,
+	hidden: readonly string[],
 ) {
 	const features: Features = { omit_skill_descriptions: false };
 	if (typeof shellTool !== 'undefined') features.shell_tool = shellTool;

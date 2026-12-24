@@ -73,7 +73,7 @@ export async function readMissed({ session, histories, started, streamed }: Stor
 		// oxlint-disable-next-line no-await-in-loop -- one history at a time bounds the open files
 		const entries = await Array.fromAsync(decodeLines(readLines(file), decodeEntry));
 		// oxlint-disable-next-line no-await-in-loop -- as above
-		const messages = await conversationOf(session, entries, agent);
+		const messages = await conversationOf(session, agent, entries);
 		const known = { messages, streamed, facts: factsOf(entries) };
 		for (const message of missedIn(entries, known, agent)) {
 			missed.push(message);
@@ -85,8 +85,8 @@ export async function readMissed({ session, histories, started, streamed }: Stor
 /** The normalization reads only the log. */
 export async function completeLog(
 	raw: string,
-	missed: readonly (MissedMessage | MissedContext)[],
 	secret: string,
+	missed: readonly (MissedMessage | MissedContext)[],
 ) {
 	await appendFile(
 		raw,
@@ -258,27 +258,27 @@ function decodeEntry(value: unknown) {
 /** The SDK returns only what follows the last compaction. Each earlier part is read on its own. */
 async function conversationOf(
 	session: string,
-	entries: StoredEntry[],
 	agent: StartedAgent | undefined,
+	entries: StoredEntry[],
 ) {
 	const messages = new Map<string, SessionMessage>();
 	for (const [end, { subtype }] of entries.entries()) {
 		if (subtype !== 'compact_boundary') continue;
 
 		// oxlint-disable-next-line no-await-in-loop -- few compactions
-		for (const message of await readPart(session, entries.slice(0, end), agent)) {
+		for (const message of await readPart(session, agent, entries.slice(0, end))) {
 			messages.getOrInsert(message.uuid, message);
 		}
 	}
 
-	for (const message of await readPart(session, entries, agent)) {
+	for (const message of await readPart(session, agent, entries)) {
 		messages.getOrInsert(message.uuid, message);
 	}
 	return messages;
 }
 
 /** The store hands over the lines of the file. Otherwise, the SDK finds the file by a variable of the process. */
-async function readPart(session: string, entries: StoredEntry[], agent: StartedAgent | undefined) {
+async function readPart(session: string, agent: StartedAgent | undefined, entries: StoredEntry[]) {
 	const sessionStore = {
 		append: async () => await Promise.resolve(),
 		load: async () => await Promise.resolve(entries),
