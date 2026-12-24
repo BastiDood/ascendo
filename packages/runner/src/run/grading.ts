@@ -362,8 +362,8 @@ class SessionScores {
 			const { cwd, home, state } = judgePathsOf(this.#invocation, this.#entry);
 			const locations = locationsOf(
 				{ invocation: directory, cwd, home, state },
-				[],
 				machine.spell,
+				[],
 			);
 			this.#redaction = new Redaction(locations, machine, names);
 		}

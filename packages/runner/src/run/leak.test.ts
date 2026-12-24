@@ -8,7 +8,7 @@ const ANA = { user: 'Ana', hostname: 'ANAS-LAPTOP', computer: 'ANAS-LAPTOP' };
 describe(Redaction, () => {
 	const invocation = '/tmp/ana/ascendo-1';
 	const cwd = `${invocation}/home/work`;
-	const locations = locationsOf({ invocation, cwd, home: `${invocation}/home` }, [], spell);
+	const locations = locationsOf({ invocation, cwd, home: `${invocation}/home` }, spell, []);
 	const machine = { host: '/home/ana', project: '/srv/ana/app', spell };
 	const text = 'Ana (ana, ANA) on anas-laptop read /srv/ana/app/b.md and a banana.';
 

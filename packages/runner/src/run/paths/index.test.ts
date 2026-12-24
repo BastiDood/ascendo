@@ -9,11 +9,11 @@ const PROBE = String.raw`${STATE}\plugins\cache\ascendo\probe`;
 
 const locations = locationsOf(
 	{ invocation: INVOCATION, cwd: String.raw`${HOME}\workspace`, home: HOME, state: STATE },
+	() => ({}),
 	[
 		{ name: 'probe', root: String.raw`${PROBE}\local` },
 		{ name: 'oncall', root: String.raw`${INVOCATION}\+plugins\plugins\oncall` },
 	],
-	() => ({}),
 );
 
 describe(scrubbedCauses, () => {

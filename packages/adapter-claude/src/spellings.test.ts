@@ -69,9 +69,9 @@ function escaped(path: string) {
 }
 
 function locationsIn({ temp, invocation, home, cwd, plugin }: Machine) {
-	return locationsOf({ invocation, cwd, home }, [{ name: 'triage', root: plugin }], path =>
-		spellIn(temp, path),
-	);
+	return locationsOf({ invocation, cwd, home }, path => spellIn(temp, path), [
+		{ name: 'triage', root: plugin },
+	]);
 }
 
 /** The drive form, written out by hand so that the test does not use the code that it checks. */

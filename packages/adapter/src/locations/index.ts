@@ -205,7 +205,7 @@ function longestFirst(replacements: ReadonlyMap<string, string>) {
 }
 
 /** The cursor of each search string that the text holds. Most lines hold none. */
-function cursorsOf(text: string, searches: readonly Search[]) {
+function cursorsOf(text: string, searches: Iterable<Search>) {
 	const cursors: Cursor[] = [];
 	for (const { search, replacement } of searches) {
 		const position = text.indexOf(search);
@@ -215,7 +215,7 @@ function cursorsOf(text: string, searches: readonly Search[]) {
 }
 
 /** The first of the cursors that are at the lowest position; absent when every one is at its end. */
-function earliest(cursors: readonly Cursor[]) {
+function earliest(cursors: Iterable<Cursor>) {
 	let first: Cursor | undefined;
 	let lowest = Number.POSITIVE_INFINITY;
 	for (const cursor of cursors) {
@@ -277,14 +277,16 @@ interface LocationPaths {
 /** The locations with the aliases that `spell` gives each one. */
 export function locationsOf(
 	{ invocation, cwd, home, state }: LocationPaths,
-	plugins: readonly PluginRoot[],
 	spell: Spell,
+	plugins: Iterable<PluginRoot>,
 ) {
 	const locations: Writable<Locations> = {
 		invocation: locate(invocation, spell),
 		cwd: locate(cwd, spell),
 		home: locate(home, spell),
-		plugins: Object.fromEntries(plugins.map(({ name, root }) => [name, locate(root, spell)])),
+		plugins: Object.fromEntries(
+			Iterator.from(plugins).map(({ name, root }) => [name, locate(root, spell)]),
+		),
 	};
 	if (typeof state !== 'undefined') locations.state = locate(state, spell);
 	return locations;

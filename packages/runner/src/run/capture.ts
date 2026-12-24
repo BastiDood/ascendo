@@ -62,7 +62,7 @@ export async function captureSession(invocation: Invocation, job: SessionJob) {
 		const places = [{ cwd, state }];
 		if (start.kind === 'turn') places.push(...start.resume.places);
 
-		const locations = locationsOf({ invocation: directory, cwd, home, state }, plugins, spell);
+		const locations = locationsOf({ invocation: directory, cwd, home, state }, spell, plugins);
 		const own = { ...machine, spell };
 		const redaction = new Redaction(locations, own, names);
 		// A failed turn ends the session before any write starts.
