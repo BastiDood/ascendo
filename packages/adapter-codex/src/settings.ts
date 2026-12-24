@@ -14,7 +14,11 @@ export const VoteOverrides = z.strictObject({
 export const Overrides = z.strictObject({
 	...VoteOverrides.shape,
 	/** Sandboxed commands default to offline. Use `null` to lift the Harness host restriction. */
-	allowedDomains: z.array(z.hostname().toLowerCase()).nullable().exactOptional(),
+	allowedDomains: z
+		.array(z.hostname().toLowerCase())
+		.transform(hosts => (hosts.length < 2 ? hosts : new Set(hosts).values().toArray().sort()))
+		.nullable()
+		.exactOptional(),
 	/** Hosted web access. This never grants shell network access. */
 	webSearchMode: z.enum(['disabled', 'cached', 'indexed', 'live']).exactOptional(),
 	/** Expose the native shell tools when supported by the model. */

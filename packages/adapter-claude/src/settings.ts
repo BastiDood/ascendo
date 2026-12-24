@@ -29,7 +29,11 @@ const Builtins = z.array(z.enum(BUILTIN_TOOL_NAMES));
 export const Overrides = z.strictObject({
 	...VoteOverrides.shape,
 	/** Sandboxed commands default to offline. Use `null` to lift the Harness host restriction. */
-	allowedDomains: z.array(z.hostname().toLowerCase()).nullable().exactOptional(),
+	allowedDomains: z
+		.array(z.hostname().toLowerCase())
+		.transform(hosts => (hosts.length < 2 ? hosts : new Set(hosts).values().toArray().sort()))
+		.nullable()
+		.exactOptional(),
 	/** Select built-ins without pre-approving calls. An empty list removes all built-ins. */
 	tools: z
 		.union([Builtins, z.literal('default'), z.strictObject({ except: Builtins })])

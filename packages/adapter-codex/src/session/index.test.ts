@@ -77,8 +77,8 @@ describe(codex, () => {
 
 	test('normalizes shell hosts for the Agent only', () => {
 		expect.assertions(3);
-		const harness = codex({ allowedDomains: ['EXAMPLE.ORG'] });
-		expect(harness.settings.allowedDomains).toStrictEqual(['example.org']);
+		const harness = codex({ allowedDomains: ['EXAMPLE.ORG', 'a.example.org', 'example.org'] });
+		expect(harness.settings.allowedDomains).toStrictEqual(['a.example.org', 'example.org']);
 		expect(() => harness.voting.overrides.parse({ allowedDomains: [] })).toThrow(
 			'allowedDomains',
 		);

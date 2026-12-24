@@ -8,7 +8,7 @@ The Harness takes optional `model`, `effort`, `allowedDomains`, and the built-in
 
 Agent Sessions and Recordings default to `gpt-6.1-terra` with `medium` effort. Votes default to `gpt-6-luna` with `low` effort. Without `judge`, the Harness judges its own Runs with the Vote defaults. When a Suite sets `judge` to a Codex Harness, the options of that Harness can override `model` and `effort` for Votes.
 
-`allowedDomains` lists exact hostnames for sandboxed shell commands. Without the setting, shell access is offline as with `[]`. A Case or Turn inherits the setting unless it replaces it for both Conditions. Set `null` to allow all public hosts through the proxy. Votes reject the setting.
+`allowedDomains` lists exact hostnames for sandboxed shell commands. The Harness lowercases, deduplicates, and sorts the hostnames before execution and reuse checks. Without the setting, shell access is offline as with `[]`. A Case or Turn inherits the setting unless it replaces it for both Conditions. Set `null` to allow all public hosts through the proxy. Votes reject the setting.
 
 A Case or Turn overrides each of these settings independently for both Conditions. Votes accept none of them.
 

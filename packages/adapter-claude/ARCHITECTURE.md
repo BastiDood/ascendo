@@ -8,7 +8,7 @@ The Harness takes optional `model`, `effort`, `thinking`, `maxTurns`, `maxBudget
 
 Agent Sessions and Recordings default to `claude-sonnet-5-6` with `medium` effort. Votes default to `claude-haiku-5-5` with `low` effort. Without `judge`, the Harness judges its own Runs with the Vote defaults. When a Suite sets `judge` to a Claude Harness, the options of that Harness can override `model`, `effort`, `thinking`, `maxTurns`, and `maxBudgetUsd` for Votes. Votes keep their fixed built-in tools.
 
-`allowedDomains` lists exact hostnames for sandboxed shell commands. Sandboxed shell commands default to offline access. A Case or Turn inherits the setting unless it replaces it for both Conditions. With `null`, the `auto` classifier reviews hosts that a command requests. Votes reject the setting.
+`allowedDomains` lists exact hostnames for sandboxed shell commands. The Harness lowercases, deduplicates, and sorts the hostnames before execution and reuse checks. Sandboxed shell commands default to offline access. A Case or Turn inherits the setting unless it replaces it for both Conditions. With `null`, the `auto` classifier reviews hosts that a command requests. Votes reject the setting.
 
 An agent Session or a Recording gets the `tools` of its Case or Turn in place of the selection of the Harness. Both Conditions use the same selection.
 
