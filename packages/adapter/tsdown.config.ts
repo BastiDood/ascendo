@@ -4,7 +4,7 @@ export default defineConfig({
 	entry: {
 		evidence: 'src/evidence.ts',
 		files: 'src/files.ts',
-		lines: 'src/lines.ts',
+		lines: 'src/lines/index.ts',
 		locations: 'src/locations/index.ts',
 		mcp: 'src/mcp.ts',
 		memo: 'src/memo.ts',

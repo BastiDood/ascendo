@@ -2,7 +2,7 @@ import { writeFile } from 'node:fs/promises';
 
 import { z } from 'zod';
 
-import { piecesOf } from './lines.ts';
+import { piecesOf } from './lines/index.ts';
 
 const Wrapped = z.strictObject({ value: z.unknown() });
 

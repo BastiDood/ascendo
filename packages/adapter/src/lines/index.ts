@@ -1,9 +1,6 @@
 import { createReadStream } from 'node:fs';
 
-import { z } from 'zod';
-
-/** Node types each chunk of a stream as `any`. */
-const Chunk = z.string();
+import { pieces } from './pieces.ts';
 
 /**
  * Each line of `text` with the offset of its start and of its end before its `\n`. A text that ends
@@ -27,19 +24,6 @@ export async function* readLines(file: string) {
 
 /** The text of the file line by line with each `\n`. No piece splits a line. */
 export async function* piecesOf(file: string) {
-	let open: string[] = [];
-	for await (const data of createReadStream(file, 'utf8')) {
-		const chunk = Chunk.parse(data);
-		let start = 0;
-		for (let end = chunk.indexOf('\n'); end !== -1; end = chunk.indexOf('\n', start)) {
-			open.push(chunk.slice(start, end + 1));
-			yield open.join('');
-			open = [];
-			start = end + 1;
-		}
-
-		if (start < chunk.length) open.push(chunk.slice(start));
-	}
-
-	if (open.length > 0) yield open.join('');
+	const stream = createReadStream(file, 'utf8');
+	yield* pieces(stream);
 }
