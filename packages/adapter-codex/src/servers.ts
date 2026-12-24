@@ -1,5 +1,5 @@
 import { once } from 'node:events';
-import { createServer, type Server as HttpServer } from 'node:http';
+import { createServer, type Server as HttpServer, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { callbackify } from 'node:util';
 
@@ -25,54 +25,64 @@ class ResourceNotFoundError extends ProtocolError {
 	}
 }
 
-/** Codex reaches each MCP server over its own loopback port for the life of the Session. */
-export async function serveTools(resources: AsyncDisposableStack, servers: readonly ToolServer[]) {
+/** Codex reaches each MCP server over its own loopback port until its owner closes the supplied scope. */
+export async function serveTools(
+	resources: Pick<AsyncDisposableStack, 'use' | 'defer'>,
+	servers: readonly ToolServer[],
+) {
 	const entries = await settleAll(
 		servers.map(async server => {
-			const handler = createMcpHandler(mcpServerOf.bind(null, server));
-			resources.defer(async () => {
-				await handler.close();
-			});
-
-			const handle = callbackify(toNodeHandler(handler));
-			const listener = createServer((request, response) => {
-				const { method, url, headers } = request;
-				if (typeof method === 'undefined' || typeof url === 'undefined') {
-					response.writeHead(400).end();
-					return;
-				}
-
-				const message = {
-					method,
-					url,
-					headers,
-					[Symbol.asyncIterator]: () => request[Symbol.asyncIterator](),
-				};
-
-				handle(message, response, error => {
-					if (Error.isError(error)) response.destroy(error);
-				});
-			});
-
-			listener.listen(0, '127.0.0.1');
-			await once(listener, 'listening');
-
-			resources.use(listener);
-			resources.defer(() => {
-				listener.closeAllConnections();
-			});
-
-			return [
-				server.id,
-				{
-					url: `http://127.0.0.1:${portOf(listener)}/`,
-					default_tools_approval_mode: 'approve',
-				},
-			] as const;
+			const config = await listen(resources, mcpServerOf.bind(null, server));
+			return [server.id, config] as const;
 		}),
 	);
 
 	return Object.fromEntries(entries);
+}
+
+export async function listen(
+	resources: Pick<AsyncDisposableStack, 'use' | 'defer'>,
+	create: () => McpServer,
+) {
+	const handler = createMcpHandler(create);
+	resources.defer(async () => {
+		await handler.close();
+	});
+
+	const handle = callbackify(toNodeHandler(handler));
+	const listener = createServer((request, response) => {
+		const { method, url, headers } = request;
+		if (typeof method === 'undefined' || typeof url === 'undefined') {
+			response.writeHead(400).end();
+			return;
+		}
+
+		const message = {
+			method,
+			url,
+			headers,
+			[Symbol.asyncIterator]: () => request[Symbol.asyncIterator](),
+		};
+
+		handle(message, response, onComplete.bind(null, response));
+	});
+
+	listener.listen(0, '127.0.0.1');
+	await once(listener, 'listening');
+
+	resources.use(listener);
+	resources.defer(() => {
+		listener.closeAllConnections();
+	});
+
+	return {
+		url: `http://127.0.0.1:${portOf(listener)}/`,
+		default_tools_approval_mode: 'approve',
+	};
+}
+
+function onComplete(response: ServerResponse, error: Error | null) {
+	if (Error.isError(error)) response.destroy(error);
 }
 
 function portOf(listener: HttpServer) {
