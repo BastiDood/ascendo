@@ -1,6 +1,6 @@
-import { mkdir, mkdtempDisposable, symlink, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { mkdir, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { create } from 'node:vfs';
 
 import type { GradeContext, Grader, TurnAssertion } from '@ascendo/core';
 import {
@@ -176,14 +176,16 @@ test('an empty initial Workspace and start cannot supply file contents', async (
 
 test('workspace views respect exact names, file types, and containment', async () => {
 	expect.assertions(12);
-	await using temp = await mkdtempDisposable(join(tmpdir(), 'ascendo-'));
-	const root = join(temp.path, 'workspace');
+
+	using fs = create();
+	const volume = fs.mount();
+	const root = join(volume, 'workspace');
 	await mkdir(root);
 	await writeFile(join(root, 'Case'), '[a.*]\r\nB');
-	await writeFile(join(root, 'invalid'), Uint8Array.of(255));
-	await writeFile(join(root, 'binary'), Uint8Array.of(0));
-	await writeFile(join(temp.path, 'outside'), 'secret');
-	await symlink(temp.path, join(root, 'link'), 'junction');
+	await writeFile(join(root, 'invalid'), Buffer.from([255]));
+	await writeFile(join(root, 'binary'), Buffer.from([0]));
+	await writeFile(join(volume, 'outside'), 'secret');
+	await symlink(volume, join(root, 'link'), 'junction');
 	const ctx = { ...CONTEXT, workspace: workspaceOf(WORLD, root, []) };
 	const { end: exact } = file('Case');
 	await expect(
@@ -212,8 +214,10 @@ test('workspace views respect exact names, file types, and containment', async (
 
 test('an I/O error propagates through negation and leaves the Workspace readable on retry', async () => {
 	expect.assertions(2);
-	await using temp = await mkdtempDisposable(join(tmpdir(), 'ascendo-'));
-	const root = join(temp.path, 'lost');
+
+	using fs = create();
+	const volume = fs.mount();
+	const root = join(volume, 'lost');
 	const ctx = {
 		...CONTEXT,
 		workspace: workspaceOf(WORLD, root, []),

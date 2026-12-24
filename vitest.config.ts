@@ -7,5 +7,6 @@ export default defineConfig({
 		isolate: false,
 		passWithNoTests: true,
 		pool: 'threads',
+		execArgv: ['--experimental-vfs'],
 	},
 });

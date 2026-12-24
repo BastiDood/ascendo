@@ -27,8 +27,20 @@ test('the index names each agent without its steps and each cut output', () => {
 		agents,
 		gaps,
 	};
-	expect(indexSession(session, { available: true, value: {} })).toMatchObject({
+	const databases = {
+		available: true,
+		value: {
+			library: {
+				snapshot: '+databases/0/+snapshot.sqlite',
+				schema: { available: true, value: '+databases/0/+schema.sql' },
+			},
+		},
+	} as const;
+
+	expect(indexSession(session, databases)).toMatchObject({
 		current: { session: { errors: [] }, main: 'main', agents, gaps, truncated: [3] },
+		ancestors: { available: false },
+		databases,
 	});
 });
 
