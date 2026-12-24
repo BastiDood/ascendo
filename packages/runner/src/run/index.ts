@@ -14,7 +14,7 @@ import { CONDITIONS } from './condition.ts';
 import type { EvaluationOptions, HarnessReport, InvocationEvent } from './contract.ts';
 import { createTemplate } from './database.ts';
 import type { Case } from './discover/index.ts';
-import { FinalWorkspaces } from './finals.ts';
+import { FinalWorkspaces } from './finals/index.ts';
 import { codeDigests, graderSources, judgeDigests } from './grade/index.ts';
 import type { Invocation, ObservedCopy } from './invocation.ts';
 import { machineNames, restoring } from './leak.ts';

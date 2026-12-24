@@ -5,7 +5,7 @@ import type { Scheduling } from '@ascendo/core/harness';
 import type { Sandbox } from './agent/index.ts';
 import type { Condition } from './condition.ts';
 import type { DatabaseTemplate } from './database.ts';
-import type { FinalWorkspaces } from './finals.ts';
+import type { FinalWorkspaces } from './finals/index.ts';
 import type { CodeDigests, JudgeDigests } from './grade/index.ts';
 import type { MachineNames } from './leak.ts';
 import type { PathTrie } from './mention/index.ts';

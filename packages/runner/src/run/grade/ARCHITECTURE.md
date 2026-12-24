@@ -4,6 +4,8 @@ This subsystem runs the Code Graders and the Judges on a stored Attempt or a Rec
 
 Code Graders and Judges of the same Session share one reconstruction of the final Workspace. The Runner keeps it until both finish. Votes read a separate staged copy. The Runner builds the trace only for Code Graders. The Judge index takes agent metadata directly from the stored Evidence.
 
+A Session without file changes can reuse its starting Workspace. For a changed Workspace, the Runner selects each surviving file from the start or the stored Evidence. It copies the selection into a private directory. A reader gets the path only after every copy succeeds. A failure discards the partial directory. Sessions that continue the same Recording share the result or the failure for the Invocation.
+
 ## Requirements
 
 A Grader inherits `zeroOnFailure` and the requirements of its Case. The nearest `plugin.minPassRate` or `plugin.maxFailureRate` supplies one reliability requirement. The same layer cannot set both. Either spelling can clear it with `null`. Each other leaf inherits independently. A ratio replaces its whole predecessor. Discovery reduces safe integer ratios with positive denominators to lowest terms. Reliability and resolution range from zero through one. Baseline Change ranges from -1 through 1. Pin pass rate Drop ranges from zero through one. Pin Effect Drop ranges from zero through two.

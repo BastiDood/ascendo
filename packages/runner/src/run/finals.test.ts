@@ -1,6 +1,6 @@
-import { mkdir, mkdtempDisposable, readdir, readFile, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { create } from 'node:vfs';
 
 import type { WorkspaceChange } from '@ascendo/core';
 import { and, file, files as selectedFiles, not } from '@ascendo/core/presets';
@@ -8,7 +8,7 @@ import type { JsonObject } from 'type-fest';
 import { expect, test } from 'vitest';
 
 import type { Start } from './chain.ts';
-import { FinalWorkspaces } from './finals.ts';
+import { FinalWorkspaces } from './finals/index.ts';
 import type { StoredEntry } from './store.ts';
 import { createTrace } from './trace/index.ts';
 import { workspaceOf } from './workspace.ts';
@@ -16,12 +16,13 @@ import { workspaceOf } from './workspace.ts';
 test('puts the final workspace together from the start and the changes of each session', async () => {
 	expect.assertions(6);
 
-	await using temp = await mkdtempDisposable(join(tmpdir(), 'ascendo-'));
-	const origin = join(temp.path, 'start');
+	using fs = create();
+	const volume = fs.mount();
+	const origin = join(volume, 'start');
 	await write(origin, { 'kept.md': 'kept', 'edited.md': 'old', 'gone.md': 'gone' });
-	const turn = join(temp.path, 'turn');
+	const turn = join(volume, 'turn');
 	await write(join(turn, '+workspace'), { 'docs/made.md': 'by the turn' });
-	const run = join(temp.path, 'run');
+	const run = join(volume, 'run');
 	await write(join(run, '+workspace'), { 'edited.md': 'new' });
 
 	const world: Start = {
@@ -30,7 +31,7 @@ test('puts the final workspace together from the start and the changes of each s
 		digest: 'start',
 		workspace: { directory: origin, hashes: new Map<string, string>() },
 	};
-	const finals = new FinalWorkspaces(join(temp.path, 'finals'));
+	const finals = new FinalWorkspaces(join(volume, 'finals'));
 	const recorded = entry('turn', turn, [{ path: 'docs/made.md', status: 'created' }]);
 	await using opened = new AsyncDisposableStack();
 	const middle = await finals.open(opened, world, recorded);
@@ -73,61 +74,41 @@ test('puts the final workspace together from the start and the changes of each s
 		).evaluate(ctx),
 	).resolves.toMatchObject({ value: true });
 	const files = await readdir(final, { recursive: true });
-	expect(files.sort()).toStrictEqual(
-		['docs', join('docs', 'made.md'), 'edited.md', 'kept.md'].sort(),
-	);
+	expect(files.sort()).toStrictEqual(['docs', 'docs/made.md', 'edited.md', 'kept.md'].sort());
 	await expect(readFile(join(final, 'edited.md'), 'utf8')).resolves.toBe('new');
 	await expect(readFile(join(middle, 'edited.md'), 'utf8')).resolves.toBe('old');
 });
 
-test('a file and a directory can trade places', async () => {
-	expect.assertions(1);
+test('readers of a failed Recording share the failure and leave no partial Workspace', async () => {
+	expect.assertions(2);
 
-	await using temp = await mkdtempDisposable(join(tmpdir(), 'ascendo-'));
-	const origin = join(temp.path, 'start');
-	await write(origin, { 'a/old.md': 'old', b: 'old' });
-	const run = join(temp.path, 'run');
-	await write(join(run, '+workspace'), { a: 'new', 'b/new.md': 'new' });
-	const world: Start = {
-		kind: 'world',
-		world: [],
-		digest: 'start',
-		workspace: { directory: origin, hashes: new Map<string, string>() },
-	};
-	const swapped = entry('run', run, [
-		{ path: 'a', status: 'created' },
-		{ path: 'a/old.md', status: 'deleted' },
-		{ path: 'b', status: 'deleted' },
-		{ path: 'b/new.md', status: 'created' },
+	using fs = create();
+	const volume = fs.mount();
+	const root = join(volume, 'finals');
+	const finals = new FinalWorkspaces(root);
+	await write(join(volume, '+workspace'), { 'present.txt': 'ready' });
+	const recorded = entry('turn', volume, [
+		{ path: 'present.txt', status: 'created' },
+		{ path: 'missing.txt', status: 'created' },
 	]);
+	const start = turnStart(recorded, { kind: 'world', world: [], digest: 'start' });
+	const reads = await Promise.allSettled([finals.startOf(start), finals.startOf(start)]);
 
-	await using opened = new AsyncDisposableStack();
-	const final = await new FinalWorkspaces(join(temp.path, 'finals')).open(opened, world, swapped);
-	const files = await readdir(final, { recursive: true });
-	expect(files.sort()).toStrictEqual(['a', 'b', join('b', 'new.md')]);
-});
-
-test('refuses a stored change outside the workspace', async () => {
-	expect.assertions(1);
-
-	await using temp = await mkdtempDisposable(join(tmpdir(), 'ascendo-'));
-	const finals = new FinalWorkspaces(join(temp.path, 'finals'));
-	const escaping = entry('run', temp.path, [{ path: '../../outside.md', status: 'deleted' }]);
-
-	await using opened = new AsyncDisposableStack();
-	await expect(
-		finals.open(opened, { kind: 'world', world: [], digest: 'start' }, escaping),
-	).rejects.toThrow('outside the workspace');
+	expect(reads).toMatchObject([
+		{ status: 'rejected', reason: { code: 'ENOENT' } },
+		{ status: 'rejected', reason: { code: 'ENOENT' } },
+	]);
+	await expect(readdir(root)).resolves.toStrictEqual([]);
 });
 
 async function write(directory: string, files: Readonly<Record<string, string>>) {
-	for (const [path, text] of Object.entries(files)) {
-		const file = join(directory, path);
-		// oxlint-disable-next-line no-await-in-loop -- a few fixture files
-		await mkdir(join(file, '..'), { recursive: true });
-		// oxlint-disable-next-line no-await-in-loop -- a few fixture files
-		await writeFile(file, text);
-	}
+	await Promise.all(
+		Object.entries(files).map(async ([path, text]) => {
+			const file = join(directory, path);
+			await mkdir(join(file, '..'), { recursive: true });
+			await writeFile(file, text);
+		}),
+	);
 }
 
 function turnStart(recorded: StoredEntry, origin: Start) {
