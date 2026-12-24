@@ -47,14 +47,7 @@ import {
 } from '@ascendo/reporter';
 import { fsum, max } from 'd3-array';
 
-import {
-	GAP,
-	padCell,
-	renderAligned,
-	withoutEmptyColumns,
-	type Cell,
-	type Paint,
-} from './table.ts';
+import { alignedWidths, GAP, padCell, prepareTable, type Cell, type Paint } from './table.ts';
 
 export type { Paint } from './table.ts';
 
@@ -243,7 +236,7 @@ function comparedRoleLines(
 	confidence: number,
 	paint: Paint,
 ) {
-	const cases = withoutEmptyColumns({
+	const cases = prepareTable({
 		header: ['Case', conditionLabel('baseline'), conditionLabel('plugin'), 'Change', 'Note'],
 		numeric: [false, true, true, true, false],
 		rows: members.map(({ id, baseline, plugin, difference, flags }) => [
@@ -255,7 +248,7 @@ function comparedRoleLines(
 		]),
 	});
 	const { lower, upper } = verdict.interval ?? {};
-	const verdictTable = withoutEmptyColumns({
+	const verdictTable = prepareTable({
 		header: [
 			'Verdict',
 			conditionLabel('baseline'),
@@ -278,13 +271,13 @@ function comparedRoleLines(
 			],
 		],
 	});
-	const [caseLines = [], verdictLines = []] = renderAligned([cases, verdictTable], 3, paint);
+	const widths = alignedWidths([cases.widths, verdictTable.widths], 3);
 	return [
 		titleLine(roleTitle(verdict.role), paint, verdict),
 		...[...waves, ...recordingLines(verdict, '')].map(paint.bind(null, 'dim')),
-		...caseLines,
+		...cases.render(paint, widths),
 		'',
-		...verdictLines,
+		...verdictTable.render(paint, widths),
 	];
 }
 
@@ -366,7 +359,7 @@ function graderLines({ cases, pin }: Report, paint: Paint) {
 
 	if (rows.length === 0) return [];
 
-	const table = withoutEmptyColumns({
+	const table = prepareTable({
 		header: [
 			'Case',
 			'Grader',
@@ -379,14 +372,13 @@ function graderLines({ cases, pin }: Report, paint: Paint) {
 		rows,
 	});
 
-	const [lines = []] = renderAligned([table], 0, paint);
 	const heading = [paint('bold', 'Grader Pass Rates')];
 	if (table.header.includes('Plugin Effect')) heading.push('Plugin Effect = Plugin - Baseline');
 	if (table.header.includes('Changes Since Pin')) {
 		heading.push('Changes Since Pin = current Plugin Effect - pinned Plugin Effect');
 	}
 
-	return [...heading, ...lines];
+	return [...heading, ...table.render(paint)];
 }
 
 function graderPassCount(
@@ -426,13 +418,12 @@ function comparisonLines(cases: Report['cases'], paint: Paint) {
 
 	if (rows.length === 0) return [];
 
-	const table = withoutEmptyColumns({
+	const table = prepareTable({
 		header: ['Case', 'Grader', 'Requirement', 'Limit', 'Change', 'Result', 'Reason', 'Source'],
 		numeric: [false, false, false, true, true, false, false, false],
 		rows,
 	});
-	const [lines = []] = renderAligned([table], 0, paint);
-	return [paint('bold', 'Grader Comparisons'), ...lines];
+	return [paint('bold', 'Grader Comparisons'), ...table.render(paint)];
 }
 
 function comparisonChange(comparison: ComparisonDecision) {
@@ -496,7 +487,7 @@ function requirementLines(cases: Report['cases'], paint: Paint) {
 
 	if (rows.length === 0) return [];
 
-	const table = withoutEmptyColumns({
+	const table = prepareTable({
 		header: [
 			'Case',
 			'Grader',
@@ -510,8 +501,7 @@ function requirementLines(cases: Report['cases'], paint: Paint) {
 		numeric: [false, false, false, true, true, false, false, false],
 		rows,
 	});
-	const [lines = []] = renderAligned([table], 0, paint);
-	return [paint('bold', 'Grader Requirements'), ...lines];
+	return [paint('bold', 'Grader Requirements'), ...table.render(paint)];
 }
 
 /** Group readings by Case so long names do not widen every row. */
@@ -695,7 +685,7 @@ function silentOf(triggers: FinishedRun['triggers'], expected: readonly string[]
 function reuseLines({ cases }: Report, paint: Paint) {
 	if (cases.length === 0) return [];
 
-	const table = withoutEmptyColumns({
+	const table = prepareTable({
 		header: ['Case', conditionLabel('baseline'), conditionLabel('plugin'), 'Changed'],
 		numeric: [false, false, false, false],
 		rows: cases.map(({ id, reuse: { baseline, plugin } }) => {
@@ -719,8 +709,7 @@ function reuseLines({ cases }: Report, paint: Paint) {
 			];
 		}),
 	});
-	const [lines = []] = renderAligned([table], 0, paint);
-	return [paint('bold', 'Session Reuse'), ...lines];
+	return [paint('bold', 'Session Reuse'), ...table.render(paint)];
 }
 
 function reuseCell(reuse: Reuse | undefined) {
@@ -869,11 +858,8 @@ function pinLines(
 		]),
 	];
 
-	const comparisons = plugin.map(subject => ({
-		subject,
-		reference: baseline.find(({ role }) => role === subject.role),
-	}));
-	const tables = comparisons.map(({ subject, reference }) => {
+	const comparisons = plugin.map(subject => {
+		const reference = baseline.find(({ role }) => role === subject.role);
 		const rows =
 			typeof reference === 'undefined'
 				? [pinRow(conditionLabel('plugin'), subject)]
@@ -881,7 +867,7 @@ function pinLines(
 						pinRow(conditionLabel('baseline'), reference),
 						pinRow(conditionLabel('plugin'), subject),
 					];
-		return withoutEmptyColumns({
+		const table = prepareTable({
 			header: [
 				'Condition',
 				'Pinned',
@@ -896,13 +882,15 @@ function pinLines(
 			numeric: [false, true, true, true, true, true, false, true, false],
 			rows,
 		});
+		return { subject, reference, table };
 	});
 
-	const rendered = renderAligned(tables, 7, paint);
-	for (const [index, { subject, reference }] of comparisons.entries()) {
-		lines.push('', paint('bold', roleTitle(subject.role)));
-		const table = rendered[index];
-		if (typeof table !== 'undefined') lines.push(...table);
+	const widths = alignedWidths(
+		comparisons.map(({ table }) => table.widths),
+		7,
+	);
+	for (const { subject, reference, table } of comparisons) {
+		lines.push('', paint('bold', roleTitle(subject.role)), ...table.render(paint, widths));
 
 		let label = 'Plugin · ';
 		if (typeof reference !== 'undefined') {
@@ -1092,7 +1080,7 @@ function usageLines({ cost: { agent, judge, recording }, settings }: Report, pai
 				rows.push(usageRow('Total', totalOf(members.map(({ totals }) => totals)), true));
 			}
 
-			const table = withoutEmptyColumns({
+			const table = prepareTable({
 				header: ['Sessions', 'Input', 'Cache Read', 'Cache Write', 'Output', 'Cost'],
 				numeric: [false, true, true, true, true, true],
 				rows,
@@ -1100,17 +1088,17 @@ function usageLines({ cost: { agent, judge, recording }, settings }: Report, pai
 			return { harness, table };
 		});
 
-	const rendered = renderAligned(
-		facets.map(({ table }) => table),
+	const widths = alignedWidths(
+		facets.map(({ table }) => table.widths),
 		6,
-		paint,
 	);
 	const lines: string[] = [];
-	for (const [index, { harness }] of facets.entries()) {
+	for (const { harness, table } of facets) {
 		if (lines.length > 0) lines.push('');
-		lines.push(`${paint('bold', 'Usage')}${paint('dim', ` · \`${harness}\``)}`);
-		const table = rendered[index];
-		if (typeof table !== 'undefined') lines.push(...table);
+		lines.push(
+			`${paint('bold', 'Usage')}${paint('dim', ` · \`${harness}\``)}`,
+			...table.render(paint, widths),
+		);
 	}
 	return lines;
 }

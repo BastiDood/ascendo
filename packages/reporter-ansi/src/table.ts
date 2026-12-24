@@ -22,8 +22,42 @@ interface Table {
 	readonly rows: readonly (readonly Cell[])[];
 }
 
+/** The widest values of the leading columns across the tables. */
+export function alignedWidths(tables: readonly (readonly number[])[], leading: number) {
+	return Array.from(
+		{ length: leading },
+		(_, column) => max(tables, widths => widths[column]) ?? 0,
+	);
+}
+
+/** Measure the text before it is painted. Render the same table with optional shared widths. */
+export function prepareTable(table: Table) {
+	const { header, numeric, rows } = withoutEmptyColumns(table);
+	const widths = header.map(({ length }, column) =>
+		Math.max(length, max(rows, row => row[column]?.text.length) ?? 0),
+	);
+	const heading = header.map(text => ({ text, format: 'dim' }) satisfies Cell);
+	return { header, widths, render };
+
+	function render(paint: Paint, shared: readonly number[] = []) {
+		return [heading, ...rows].map(row =>
+			row
+				.map((cell, column) =>
+					padCell(
+						cell,
+						shared[column] ?? widths[column] ?? 0,
+						numeric[column] === true,
+						paint,
+					),
+				)
+				.join(GAP)
+				.trimEnd(),
+		);
+	}
+}
+
 /** A column whose every row is empty adds nothing. It goes, header and all. */
-export function withoutEmptyColumns({ header, numeric, rows }: Table) {
+function withoutEmptyColumns({ header, numeric, rows }: Table) {
 	const kept = header.reduce<number[]>((filled, _, column) => {
 		if (
 			rows.some(row => {
@@ -45,36 +79,6 @@ export function withoutEmptyColumns({ header, numeric, rows }: Table) {
 		numeric: kept.map(column => numeric[column] ?? false),
 		rows: rows.map(row => kept.map(column => row[column] ?? { text: '' })),
 	} satisfies Table;
-}
-
-/**
- * The lines of each table. The first `leading` columns are as wide as the widest of all tables so
- * that those columns line up across them. The widths count the text before it is painted.
- */
-export function renderAligned(tables: readonly Table[], leading: number, paint: Paint) {
-	const own = tables.map(table => widthsOf(table));
-	const shared = Array.from(
-		{ length: leading },
-		(_, column) => max(own, widths => widths[column]) ?? 0,
-	);
-	return tables.map(({ header, numeric, rows }, index) => {
-		const widths = own[index]?.map((width, column) => shared[column] ?? width) ?? [];
-		const heading = header.map(text => ({ text, format: 'dim' }) satisfies Cell);
-		return [heading, ...rows].map(row =>
-			row
-				.map((cell, column) =>
-					padCell(cell, widths[column] ?? 0, numeric[column] === true, paint),
-				)
-				.join(GAP)
-				.trimEnd(),
-		);
-	});
-}
-
-function widthsOf({ header, rows }: Table) {
-	return header.map(({ length }, column) =>
-		Math.max(length, max(rows, row => row[column]?.text.length) ?? 0),
-	);
 }
 
 /** The padding stays outside the style, so that `trimEnd` removes it from the end of a line. */
