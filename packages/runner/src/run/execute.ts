@@ -37,8 +37,7 @@ export function bindRun(
 
 		const outcome = commandOutcome(reports);
 		await present?.(reports, htmlDirectory(options.root));
-		const result: RunResult = { reports, outcome };
-		return result;
+		return { outcome } satisfies RunResult;
 
 		function forward(event: InvocationEvent) {
 			if (observer.signal.aborted) return;

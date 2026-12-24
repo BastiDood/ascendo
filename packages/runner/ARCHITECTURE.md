@@ -23,7 +23,7 @@ The inlined entries for run, list, and clean discover the Suite once in the call
 
 Both entry points take the checkout lock in the caller. List and clean require exclusive access. A busy checkout rejects either operation before a worker starts. A run waits for shared access and holds it through presentation. Only the work that loads the Suite moves to the worker. The caller keeps its callbacks and forwards cancellation to the active Invocation.
 
-A run accepts an abort signal and sends structured events for Pin conflicts and finished Runs. The caller owns presentation. It can write derived output while the shared checkout lock is held. The result includes each Harness report and the outcome across Harnesses. The Runner lists and reads persisted reports under a shared lock without loading the Suite. Report interpretation depends only on the persisted data. The optional `pinConflict` of a Harness report preserves the conflict found before its Sessions started.
+A run accepts an abort signal and sends structured events for Pin conflicts and finished Runs. The caller owns presentation. It can write derived output while the shared checkout lock is held. The result pairs each Harness report with its findings and includes the outcome across Harnesses. The Runner lists and reads persisted reports under a shared lock without loading the Suite. Report interpretation depends only on the persisted data. The optional `pinConflict` of a Harness report preserves the conflict found before its Sessions started.
 
 ## Suite
 

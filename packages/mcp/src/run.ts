@@ -165,8 +165,8 @@ async function evaluate(
 			},
 		};
 
-		const result = await runSuite(invocation);
-		const structuredContent = summarize(result, html);
+		const { outcome } = await runSuite(invocation);
+		const structuredContent = summarize(outcome, html);
 		const text = `Evaluation outcome: \`${structuredContent.outcome}\`. Reports: ${structuredContent.reports.length}.`;
 		await task.complete({ structuredContent, content: [{ type: 'text', text }] });
 	} catch (error) {
@@ -181,62 +181,47 @@ async function evaluate(
 }
 
 type Detail = RunResult['outcome']['details'][number];
-interface HarnessOutcome extends Pick<Detail, 'harness' | 'failed' | 'unresolved' | 'regressions'> {
-	readonly stopped?: Detail['stopped'];
-	readonly pinConflict?: Detail['pinConflict'];
+interface ReportInput extends Pick<Detail['input'], 'harness' | 'file'> {
+	readonly report: Pick<Detail['input']['report'], 'id' | 'stopped' | 'pinConflict'>;
 }
 
-interface Evaluation {
-	readonly reports: readonly {
-		readonly harness: string;
-		readonly file: string;
-		readonly report: { readonly id: string };
-	}[];
-	readonly outcome: {
-		readonly reason: RunResult['outcome']['reason'];
-		readonly details: readonly HarnessOutcome[];
-	};
+interface HarnessOutcome extends Pick<Detail, 'failed' | 'unresolved' | 'regressions'> {
+	readonly input: ReportInput;
 }
 
-/** A Runner invariant failed before the Tool could associate a report with its findings. */
-export class MissingHarnessOutcomeError extends Error {
-	override readonly name = 'MissingHarnessOutcomeError';
-	readonly harness: string;
-	readonly report: string;
-
-	constructor(harness: string, report: string) {
-		super(`Missing outcome for report \`${report}\` of Harness \`${harness}\`.`);
-		this.harness = harness;
-		this.report = report;
-	}
+interface Evaluation extends Pick<RunResult['outcome'], 'reason'> {
+	readonly details: readonly HarnessOutcome[];
 }
 
 /** Evaluation outcomes belong to the completed Tool result regardless of CLI exit code. */
-export function summarize({ reports, outcome }: Evaluation, html?: UriTemplate) {
-	const details = new Map<string, HarnessOutcome>();
-	for (const detail of outcome.details) details.set(detail.harness, detail);
+export function summarize({ details, reason }: Evaluation, html?: UriTemplate) {
 	return {
-		outcome: outcome.reason,
-		reports: reports.map(({ harness, file, report }) => {
-			const detail = details.get(harness);
-			if (typeof detail === 'undefined') {
-				throw new MissingHarnessOutcomeError(harness, report.id);
-			}
-
-			const { failed, unresolved, regressions, stopped, pinConflict } = detail;
-			const address = { harness, id: report.id };
-			return {
-				harness,
-				id: report.id,
-				json: JSON_REPORT.uri.expand(address),
-				html: html?.expand(address),
-				file,
+		outcome: reason,
+		reports: details.map(
+			({
+				input: {
+					harness,
+					file,
+					report: { id, stopped, pinConflict },
+				},
 				failed,
 				unresolved,
 				regressions,
-				stopped: stopped?.reason,
-				pinConflict: typeof pinConflict !== 'undefined',
-			};
-		}),
+			}) => {
+				const address = { harness, id };
+				return {
+					harness,
+					id,
+					json: JSON_REPORT.uri.expand(address),
+					html: html?.expand(address),
+					file,
+					failed,
+					unresolved,
+					regressions,
+					stopped: stopped?.reason,
+					pinConflict: typeof pinConflict !== 'undefined',
+				};
+			},
+		),
 	} satisfies RunOutput;
 }

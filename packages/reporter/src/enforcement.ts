@@ -17,14 +17,11 @@ export interface GateInput {
 	readonly report: GateReport;
 }
 
-interface Detail {
-	readonly harness: string;
-	readonly stopped: Report['stopped'];
+interface Detail<T extends GateInput> {
+	readonly input: T;
 	readonly failed: number;
 	readonly unresolved: number;
 	readonly regressions: readonly Role[];
-	readonly pin: Report['pin'];
-	readonly pinConflict: Report['pinConflict'];
 }
 
 type LocatedFinding = Merge<Finding, UnresolvedCase>;
@@ -61,16 +58,14 @@ const PRIORITY = ['interrupt', 'stopped', 'failed', 'regressed', 'unresolved', '
 
 type Reason = (typeof PRIORITY)[number];
 
-export type CommandOutcome = ReturnType<typeof commandOutcome>;
+export type CommandOutcome<T extends GateInput = GateInput> = ReturnType<typeof commandOutcome<T>>;
 
 /** Precedence applies across Harnesses. Retain diagnostics even when another reason wins. */
-export function commandOutcome(reports: Iterable<GateInput>) {
+export function commandOutcome<T extends GateInput>(reports: Iterable<T>) {
 	const reasons = new Set<Reason>();
-	const details: Detail[] = [];
-	for (const {
-		harness,
-		report: { stopped, turnAssertions, pin, pinConflict, cases },
-	} of reports) {
+	const details: Detail<T>[] = [];
+	for (const input of reports) {
+		const { stopped, turnAssertions, pin, pinConflict, cases } = input.report;
 		if (typeof pinConflict !== 'undefined') reasons.add('conflict');
 		if (typeof stopped !== 'undefined') {
 			reasons.add(stopped.reason === 'interrupt' ? 'interrupt' : 'stopped');
@@ -91,13 +86,10 @@ export function commandOutcome(reports: Iterable<GateInput>) {
 				: [];
 		if (regressions.length > 0) reasons.add('regressed');
 		details.push({
-			harness,
-			stopped,
+			input,
 			failed: failed.length + invalid,
 			unresolved: unresolved.length,
 			regressions,
-			pin,
-			pinConflict,
 		});
 	}
 	return {

@@ -47,6 +47,5 @@ interface FinishedEvent {
 	readonly progress: Progress;
 }
 export interface RunResult {
-	readonly reports: readonly HarnessReport[];
-	readonly outcome: CommandOutcome;
+	readonly outcome: CommandOutcome<HarnessReport>;
 }
