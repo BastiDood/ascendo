@@ -9,7 +9,7 @@ import type { ServerFiles } from '#suite/servers.ts';
 
 import { digestEntries, digestSources, digestValue, hashFile, workspaceHashes } from './hash.ts';
 import type { ModuleGraph } from './modules.ts';
-import { serverDigests } from './server.ts';
+import { HANDLER_SQL_VERSION, serverDigests } from './server.ts';
 
 export { digestEntries, digestOpen, digestValue, hashFile } from './hash.ts';
 export { ImportRecorder, type ModuleGraph } from './modules.ts';
@@ -72,7 +72,7 @@ export async function digestServer(
 	const sources = digestSources(entries, resolutions);
 	// JSON preserves the order of advertised fields and Tools.
 	const listing = JSON.stringify(catalog);
-	const full = digestValue({ catalog: listing, sources });
+	const full = digestValue({ catalog: listing, sources, sql: HANDLER_SQL_VERSION });
 	const { common, handlers } = serverDigests(modules, root, tools, entries);
 	return { full, handlers, digest: digestValue({ catalog: listing, common }) };
 }

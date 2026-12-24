@@ -8,6 +8,8 @@ Each Fake Server has its own in-memory SQLite database on `node:sqlite`. The Run
 
 `+schema.sql` is optional. It holds the statements that the schema layer cannot define, such as FTS5 virtual tables and triggers. The Runner executes it after the DDL of `+schema.ts`. Use ordinary SQL comments in `+schema.sql` to document encoded values, units, and field meanings. For example, `-- kind = 7 identifies a library` explains a code that a table definition alone cannot convey. A comments-only file can accompany Drizzle tables in `+schema.ts`. The Runner retains generated statements from template creation in the `ddl` field of each Attempt and Recording. Grading reads these statements from there. It never calls the database adapter again.
 
+The template defines the schema before any Tool runs. The live database authorizes queries, row changes, transactions, and savepoints. It also allows the data version check that FTS5 uses. It rejects schema changes and database attachments. The SQL policy contributes to each handler digest and the full Fake Server digest.
+
 ## Tools
 
 Each public Tool directory in `+servers/<server>/` holds a manifest in `+tool.ts` and a handler in `+handler.ts`. Discovery imports both before the Runner reads the Store. Discovery follows static imports from both files. Only a call runs the handler.

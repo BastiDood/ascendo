@@ -2,8 +2,11 @@ import { posix } from 'node:path';
 
 import type { ToolFile } from '#suite/servers.ts';
 
-import { digestSources, type Entry } from './hash.ts';
+import { digestSources, digestValue, type Entry } from './hash.ts';
 import type { ModuleGraph } from './modules.ts';
+
+/** A change to permitted SQL invalidates Sessions that executed a handler. */
+export const HANDLER_SQL_VERSION = 1;
 
 /** Tool directories own their private files. Imports decide which digests cover shared files. */
 export function serverDigests(
@@ -42,7 +45,9 @@ export function serverDigests(
 	const handlers = new Map<string, string>();
 	for (const { tool, roots } of directories.values()) {
 		for (const path of roots) if (common.has(path)) roots.delete(path);
-		handlers.set(tool.handler, digestOf(roots, common));
+
+		const sources = digestOf(roots, common);
+		handlers.set(tool.handler, digestValue({ sources, sql: HANDLER_SQL_VERSION }));
 	}
 	return { common: digest, handlers };
 

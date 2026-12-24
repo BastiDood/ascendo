@@ -1,6 +1,21 @@
-import { DatabaseSync } from 'node:sqlite';
+import { DatabaseSync, constants } from 'node:sqlite';
 
 import type { DatabaseAdapter, Row, SchemaModule } from '@ascendo/core/database';
+
+const {
+	SQLITE_DELETE,
+	SQLITE_DENY,
+	SQLITE_FUNCTION,
+	SQLITE_INSERT,
+	SQLITE_OK,
+	SQLITE_PRAGMA,
+	SQLITE_READ,
+	SQLITE_RECURSIVE,
+	SQLITE_SAVEPOINT,
+	SQLITE_SELECT,
+	SQLITE_TRANSACTION,
+	SQLITE_UPDATE,
+} = constants;
 
 export interface Insert {
 	readonly table: string;
@@ -55,14 +70,37 @@ export class ServerDatabase {
 
 		if (start === 'read-only') {
 			client.exec('PRAGMA query_only = ON');
-		} else if (typeof opened !== 'undefined') {
-			for (const { table, rows } of start) {
-				if (rows.length > 0) opened.insert(table, rows);
+		} else {
+			if (typeof opened !== 'undefined') {
+				for (const { table, rows } of start) {
+					if (rows.length > 0) opened.insert(table, rows);
+				}
 			}
+			client.setAuthorizer(authorizeHandler);
 		}
 
 		return new Database(client, typeof opened === 'undefined' ? client : opened.handle, this);
 	}
+}
+
+/** The template owns the schema. Tool handlers can change rows within transactions. */
+function authorizeHandler(action: number, name: string | null) {
+	switch (action) {
+		case SQLITE_SELECT:
+		case SQLITE_READ:
+		case SQLITE_FUNCTION:
+		case SQLITE_RECURSIVE:
+		case SQLITE_INSERT:
+		case SQLITE_UPDATE:
+		case SQLITE_DELETE:
+		case SQLITE_TRANSACTION:
+		case SQLITE_SAVEPOINT:
+			return SQLITE_OK;
+		case SQLITE_PRAGMA:
+			// FTS5 checks the data version when it opens an existing index.
+			if (name === 'data_version') return SQLITE_OK;
+	}
+	return SQLITE_DENY;
 }
 
 /** The live database of a Fake Server in one Session. */
