@@ -116,7 +116,7 @@ export interface LoadedPlugin extends PluginRoot, ListedFiles {
 
 /** A plugin under test and its scope for the harness of the session. */
 export interface AgentPlugin extends LoadedPlugin {
-	readonly scope: Pick<PluginScope, 'excerpts'>;
+	readonly scope: Pick<PluginScope, 'excerpts' | 'installation'>;
 }
 
 /** The history of one thread. Its file lies in the directories of the session. */
@@ -352,6 +352,8 @@ export interface PluginScope {
 	readonly startup: Startup;
 	/** The places besides the copy where a session reaches the plugin root: the installs of the harness and the tokens of its environment. */
 	readonly roots: readonly Root[];
+	/** Adapter-owned data for installation. The Runner passes it to sessions without hashing or interpreting it. */
+	readonly installation?: unknown;
 }
 
 export interface Root {

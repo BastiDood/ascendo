@@ -2,7 +2,7 @@ import { packageVersion } from '@ascendo/adapter/version';
 import type { Harness } from '@ascendo/core/harness';
 
 import { runAgent } from './agent/index.ts';
-import { InstallManifests, type Install } from './agent/plugins/index.ts';
+import type { Install } from './agent/plugins/index.ts';
 import { credentialsFrom } from './credentials.ts';
 import { runJudge } from './judge.ts';
 import { normalize } from './normalize/index.ts';
@@ -54,7 +54,6 @@ export function codex({ id = 'codex', judge, ...given }: CodexOptions) {
 				key,
 				host: hostVariables(env),
 				userSkills: userSkills(env),
-				manifests: new InstallManifests(),
 				installs: new Map<string, Promise<Install>>(),
 				configs: new Map<string, Promise<void>>(),
 				settings,
@@ -74,6 +73,6 @@ export function codex({ id = 'codex', judge, ...given }: CodexOptions) {
 }
 
 export { MissingCredentialsError } from './credentials.ts';
-export { PluginLoadError } from './agent/plugins/entry.ts';
+export { PluginLoadError } from './plugin/manifests.ts';
 export { MissingRolloutError } from './agent/recording.ts';
 export type { CodexSettings } from './settings.ts';

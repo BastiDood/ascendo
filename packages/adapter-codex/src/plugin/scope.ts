@@ -23,6 +23,7 @@ import {
 	LOADED_PATHS,
 	VERSION,
 } from './layout.ts';
+import { InstallManifests } from './manifests.ts';
 import { SKILL, skillDirectoriesOf, SkillFrontMatterError, skillOf } from './skill.ts';
 
 /** The metadata of a skill, which Codex reads when it loads the skill into every session. */
@@ -98,7 +99,10 @@ export function scope(plugin: PluginFiles) {
 			.filter(([path]) => isManifest(path))
 			.map(([path, bytes]) => [path, parseManifest(plugin.name, path, bytes)] as const),
 	);
-	return scopeOf({ ...plugin, manifests });
+	return {
+		...scopeOf({ ...plugin, manifests }),
+		installation: new InstallManifests(plugin.name, manifests, plugin.entry),
+	};
 }
 
 /**

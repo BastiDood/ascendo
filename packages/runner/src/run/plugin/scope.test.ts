@@ -166,6 +166,14 @@ describe(surfaceDigest, () => {
 	});
 });
 
+test('excludes installation data from the Plugin Scope digest', () => {
+	expect.assertions(1);
+
+	const scope = scopeOf([]);
+	const installed = { ...scope, installation: { manifest: 'prepared' } };
+	expect(scopeDigest(installed)).toBe(scopeDigest(scope));
+});
+
 describe(surfaceDigests, () => {
 	test('gives every plugin of a set its full digest when any plugin of the set is opaque', () => {
 		expect.assertions(2);

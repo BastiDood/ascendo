@@ -13,6 +13,17 @@ const PATHS = [ORDERS, GUARD, HOOKS, RULES];
 const READS = { [GUARD]: [RULES] };
 
 describe(resolveScopes, () => {
+	test('preserves the identity of installation data in both resolution paths', () => {
+		expect.assertions(2);
+
+		const installation = { manifest: 'prepared' };
+		const scope = { ...scopeOf([]), installation };
+		const implicit = resolved(scope);
+		const declared = resolved(scope, READS);
+		expect(implicit?.installation).toBe(installation);
+		expect(declared?.installation).toBe(installation);
+	});
+
 	test('makes a plugin without a declaration opaque only when it starts code', () => {
 		expect.assertions(3);
 

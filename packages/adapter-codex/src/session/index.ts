@@ -15,7 +15,7 @@ import {
 import { stringify } from 'smol-toml';
 import type { JsonObject } from 'type-fest';
 
-import type { Install, InstallManifests } from '#agent/plugins/index.ts';
+import type { Install } from '#agent/plugins/index.ts';
 import { CACHE } from '#plugin/layout.ts';
 import type { CodexSettings } from '#settings.ts';
 
@@ -41,8 +41,6 @@ export interface Sandbox {
 	readonly userSkills: () => Promise<readonly string[]>;
 	/** What every session of the harness starts from, which the overrides of a session change. */
 	readonly settings: CodexSettings;
-	/** The manifests that each install writes, read once per plugin. */
-	readonly manifests: InstallManifests;
 	/**
 	 * The installs in the recorded Codex homes by their path. A history names the plugins there. The
 	 * sessions that continue it share each install.

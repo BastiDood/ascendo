@@ -31,10 +31,9 @@ export async function runAgent(
 ) {
 	await using resources = new AsyncDisposableStack();
 	const mcpServers = await serveTools(resources, servers);
-	const { skills, config } = await installPlugins(sandbox.manifests, state, plugins);
+	const { skills, config } = await installPlugins(state, plugins);
 	const roots = [state];
 	// The history names the skills below each recorded home. A session can run them there.
-	const readable = [...skills];
 	if (typeof continues !== 'undefined' && plugins.length > 0) {
 		const recorded = continues.places.map(({ state }) => state);
 		const installs = await settleAll(
@@ -42,12 +41,12 @@ export async function runAgent(
 				async codexHome =>
 					await sandbox.installs.getOrInsertComputed(
 						codexHome,
-						installPlugins.bind(null, sandbox.manifests, codexHome, plugins),
+						installPlugins.bind(null, codexHome, plugins),
 					),
 			),
 		);
 		roots.push(...recorded);
-		for (const { skills } of installs) readable.push(...skills);
+		for (const { skills: recordedSkills } of installs) skills.push(...recordedSkills);
 	}
 
 	const settings = sessionSettings(sandbox, overrides);
@@ -77,7 +76,7 @@ export async function runAgent(
 		rollouts,
 		restored,
 		main,
-		places: { skills: readable, ignoreCase: process.platform === 'win32' },
+		places: { skills, ignoreCase: process.platform === 'win32' },
 	});
 
 	const outcome: Writable<AgentOutcome> = {

@@ -90,6 +90,8 @@ The Runner copies the Plugin Source once for the Invocation, before any Session,
 
 Each Harness derives the Plugin Scope of each Plugin from its name, the name of its directory, the bytes of each listed file by POSIX path, and its marketplace entry. Discovery calls the Plugin Scope of every Harness of the Suite for every Plugin before any Session. It passes the bytes that the Runner wrote to the Plugin Copy. The keys and the Observations of each Harness use the checked Plugin Scopes. Each Session also receives the Plugin Scope of every Plugin that it loads.
 
+A Harness can prepare installation data from those inputs. The Runner passes that data through to the Sessions of the same Harness. It discards the snapshot bytes after scoping and digesting. The keys use the snapshot and the declared shape of the Plugin Scope.
+
 A Plugin Scope declares:
 
 - The on-demand **Excerpts**. The Harness splits the files of skills, commands, and agents. Every other file is one whole Excerpt.
